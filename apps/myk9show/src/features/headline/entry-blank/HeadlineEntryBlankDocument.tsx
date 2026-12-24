@@ -200,7 +200,12 @@ export function HeadlineEntryBlankDocument(props: EntryBlankProps) {
                     {trial.numeral}
                   </Text>
                   <Text style={{ fontSize: 8, width: 54, color: MUTE }}>{trial.dateLabel}</Text>
-                  <Text style={{ fontSize: 8, flex: 1 }}>{trial.elementsLabel}</Text>
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ fontSize: 8 }}>{trial.elementsLabel}</Text>
+                    {trial.eventNumberLabel && (
+                      <Text style={{ fontSize: 7, color: MUTE }}>{trial.eventNumberLabel}</Text>
+                    )}
+                  </View>
                   <Text style={{ fontSize: 8, width: 68, color: SOFT }}>{trial.judgeName}</Text>
                 </View>
               ))}

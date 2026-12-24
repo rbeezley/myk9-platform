@@ -143,8 +143,8 @@ describe('FinancialReport', () => {
 
   it('prints one section per entry form, headed by its person and confirmation number', () => {
     render(<FinancialReport {...baseProps} />);
-    expect(screen.getByText('Jane Mitchell · Entry form A-100')).toBeInTheDocument();
-    expect(screen.getByText('Bob Smith · Entry form A-200')).toBeInTheDocument();
+    expect(screen.getByText('Jane Mitchell · Confirmation number A-100')).toBeInTheDocument();
+    expect(screen.getByText('Bob Smith · Confirmation number A-200')).toBeInTheDocument();
   });
 
   it('shows per-entry gross fee', () => {

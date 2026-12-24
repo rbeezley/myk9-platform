@@ -67,7 +67,7 @@ export function buildEntryReceiptPreview(data: {
   confirmationNumber: string | null;
 }): string {
   const confirmation = data.confirmationNumber
-    ? ` Confirmation ${escapeHtml(data.confirmationNumber)}.`
+    ? ` Confirmation number ${escapeHtml(data.confirmationNumber)}.`
     : '';
   return `We received your entry for ${escapeHtml(data.showName)}.${confirmation}`;
 }
@@ -114,7 +114,7 @@ export function buildEntryReceiptBody(data: EntryReceiptBodyData): string {
   const confirmationSection = data.confirmationNumber
     ? `
       <div style="background-color: #f9fafb; border: 1px solid #e5e7eb; border-radius: 6px; padding: 16px; text-align: center; margin-bottom: 24px;">
-        <p style="margin: 0; color: #6b7280; font-size: 14px;">Confirmation Number</p>
+        <p style="margin: 0; color: #6b7280; font-size: 14px;">Confirmation number</p>
         <p style="margin: 4px 0 0; font-size: 20px; font-weight: 600; color: #1a1a1e; font-family: monospace; letter-spacing: 1px;">${escapeHtml(data.confirmationNumber)}</p>
       </div>
 `

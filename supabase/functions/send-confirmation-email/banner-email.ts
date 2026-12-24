@@ -70,6 +70,7 @@ export interface BannerEmailData {
   trialChairName: string | null;
   trialChairTitle: string | null;
   memberClubLanguage: string;
+  licensingLines: string[];
   /** The secretary's note to exhibitors (MYK9-1999). */
   secretaryNote?: string | null;
 }
@@ -194,7 +195,7 @@ export function buildBannerHtml(data: BannerEmailData): string {
   <!-- FLAG MASTHEAD -->
   <tr>
     <td bgcolor="${flag}" style="padding:36px 36px 32px;background:${flag};color:${textOnFlag};">
-      <p style="margin:0 0 14px;font-family:${BN_BODY};font-weight:500;font-size:10px;letter-spacing:0.32em;text-transform:uppercase;color:${textOnFlag};opacity:0.7;">Confirmed${data.receiptNumber ? ` · ${esc(data.receiptNumber)}` : ''}</p>
+      <p style="margin:0 0 14px;font-family:${BN_BODY};font-weight:500;font-size:10px;letter-spacing:0.32em;text-transform:uppercase;color:${textOnFlag};opacity:0.7;">${data.receiptNumber ? `Confirmation number ${esc(data.receiptNumber)}` : 'Confirmed'}</p>
       <h1 style="margin:0;font-family:${BN_DISPLAY};font-weight:900;font-size:40px;letter-spacing:-0.04em;line-height:0.95;color:${textOnFlag};">You&apos;re in.</h1>
       <p style="margin:14px 0 0;font-family:${BN_BODY};font-size:14px;line-height:1.5;color:${textOnFlag};opacity:0.85;">
         ${esc(data.showTitle)}<br/>
@@ -262,7 +263,7 @@ export function buildBannerHtml(data: BannerEmailData): string {
   <tr>
     <td bgcolor="${flagDeep}" style="padding:32px 36px;background:${flagDeep};color:${BN_PAPER};">
       <p style="margin:0;font-family:${BN_DISPLAY};font-weight:900;font-size:22px;letter-spacing:-0.025em;line-height:1.15;color:${BN_PAPER};">See you <span style="color:${flagBrightOnDeep};">ringside</span>.</p>
-      <p style="margin:10px 0 0;font-family:${BN_BODY};font-size:12px;line-height:1.5;color:${BN_PAPER};opacity:${BANNER_BAND_MUTED_OPACITY};">${esc(data.memberClubLanguage)}</p>
+      <p style="margin:10px 0 0;font-family:${BN_BODY};font-size:12px;line-height:1.5;color:${BN_PAPER};opacity:${BANNER_BAND_MUTED_OPACITY};">${[data.memberClubLanguage, ...data.licensingLines].map(esc).join('<br/>')}</p>
     </td>
   </tr>
 

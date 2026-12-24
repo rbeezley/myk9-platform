@@ -46,6 +46,7 @@ const BASE: MonogramEmailData = {
   trialChairName: 'Sarah Whitman',
   trialChairTitle: 'Trial Chair',
   memberClubLanguage: 'A member club of the American Kennel Club',
+  licensingLines: [],
 };
 
 describe('buildMonogramHtml', () => {

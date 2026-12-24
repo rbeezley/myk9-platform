@@ -50,7 +50,7 @@ describe('renderStripeEntryConfirmationEmail', () => {
 
   it('omits the confirmation block when the order has none, rather than minting one', () => {
     const html = renderStripeEntryConfirmationEmail({ ...base, confirmationNumber: null });
-    expect(html).not.toContain('Confirmation Number');
+    expect(html).not.toContain('Confirmation number');
   });
 
   it('links to My Shows and says where the armband will appear', () => {
@@ -127,7 +127,7 @@ describe('renderStripeEntryConfirmationEmail preview (MYK9-2654)', () => {
   it('previews the show and confirmation number, escaped', () => {
     const html = renderStripeEntryConfirmationEmail({ ...base, showName: 'Fall <Trial>' });
     expect(preheader(html)).toBe(
-      'We received your entry for Fall &lt;Trial&gt;. Confirmation CONF-1234.'
+      'We received your entry for Fall &lt;Trial&gt;. Confirmation number CONF-1234.'
     );
   });
 });

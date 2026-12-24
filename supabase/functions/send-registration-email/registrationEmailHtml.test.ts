@@ -117,7 +117,7 @@ describe('buildRegistrationEmailHtml confirmation number', () => {
 
   it('omits the confirmation number block when there is none', () => {
     const html = buildRegistrationEmailHtml({ ...base, confirmationNumber: null });
-    expect(html).not.toContain('Confirmation Number');
+    expect(html).not.toContain('Confirmation number');
   });
 });
 
@@ -128,7 +128,7 @@ describe('buildRegistrationEmailHtml preview (MYK9-2654)', () => {
   it('previews the show and confirmation number, escaped', () => {
     const html = buildRegistrationEmailHtml({ ...base, showName: 'Fall <Trial>' });
     expect(preheader(html)).toBe(
-      'We received your entry for Fall &lt;Trial&gt;. Confirmation CONF-1234.'
+      'We received your entry for Fall &lt;Trial&gt;. Confirmation number CONF-1234.'
     );
   });
 

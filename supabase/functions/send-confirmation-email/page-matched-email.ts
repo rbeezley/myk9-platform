@@ -40,8 +40,8 @@ export interface PageEmailTheme {
   footer?: { background: string; style: string };
   /** Words before the total, for a style that names it. */
   totalPrefix?: string;
-  /** Set when the masthead already states the confirmation number. */
-  hideReceipt?: boolean;
+  /** For a style whose masthead does not state the confirmation number. */
+  numberBesideTotal?: boolean;
 }
 
 /** Only a hosted image: mail clients block the `data:` URLs uploaded logos are stored as. */
@@ -85,7 +85,9 @@ function runsTable(theme: PageEmailTheme, runs: ConfirmationEmailRunRow[]): stri
 function dogCard(theme: PageEmailTheme, data: ConfirmationEmailBaseData, dogLine: string): string {
   const count = [
     formatRunCountLabel(data.runCount),
-    data.receiptNumber && !theme.hideReceipt ? `Receipt ${data.receiptNumber}` : null,
+    data.receiptNumber && theme.numberBesideTotal
+      ? `Confirmation number ${data.receiptNumber}`
+      : null,
   ]
     .filter(Boolean)
     .join(' · ');
@@ -164,7 +166,7 @@ export function renderPageMatchedEmail(args: {
           'padding-top:24px;'
         )
       : '';
-  const fine = footerLines
+  const fine = [...footerLines, ...data.licensingLines]
     .filter((line): line is string => !!line)
     .map(esc)
     .join('<br/>');

@@ -10,7 +10,6 @@ import type {
 } from './entryConfirmationRun';
 import {
   latestAcceptanceGenerations,
-  showRegistry,
   type AcceptanceHistoryRow,
   type ConfirmationEntry,
   type ConfirmationRecipient,
@@ -292,8 +291,7 @@ export function makeDeps(args: {
       }
     },
     sleep: async () => undefined,
-    render: (data, renderShow) =>
-      renderConfirmationEmail(data, renderShow, showRegistry(renderShow)),
+    render: renderConfirmationEmail,
     send: vi.fn(async email => {
       sends.push(email);
       const result = args.sendResult?.();

@@ -45,6 +45,7 @@ const BASE: GazetteEmailData = {
   trialChairName: 'Priya Raman',
   trialChairTitle: 'Trial Chairman',
   memberClubLanguage: 'Licensed by the American Kennel Club.',
+  licensingLines: [],
   secretaryNote: 'Gate opens at 6:30.',
 };
 
@@ -77,7 +78,7 @@ describe('buildGazetteHtml (MYK9-3402)', () => {
     expect(html).toContain('Confirmation number MK9-000137');
     expect(html).toContain('>Armband 114</span>');
     expect(html).not.toMatch(/entry number/i);
-    expect(html).toContain('Receipt MK9-000137');
+    expect(html).toContain('Confirmation number MK9-000137');
   });
 
   it('carries every fact of the entry', () => {

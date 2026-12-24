@@ -20,6 +20,7 @@ export interface GridTrial {
   numeral: string;
   dateLabel: string;
   judgeName: string;
+  eventNumberLabel?: string | undefined;
 }
 
 interface Box {
@@ -103,6 +104,7 @@ export function buildClassGrid(
       numeral: trial.numeral,
       dateLabel: trial.dateLabel,
       judgeName: trial.judgeName,
+      ...(trial.eventNumberLabel && { eventNumberLabel: trial.eventNumberLabel }),
       cells: elements.map(element =>
         columnsByElement.get(element.label)!.boxes.map((_, box) => {
           const matches = inTrial.filter(p => p.at?.element === element.label && p.at.box === box);

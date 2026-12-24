@@ -19,7 +19,6 @@ const DEFAULT_CLUB_COLOR = '#1f5c4a';
 export interface PosterEmailData extends ConfirmationEmailBaseData {
   /** Primary armband for the headline. Null when unassigned or the runs differ. */
   armband: string | null;
-  licenseLanguage: string;
   /** The show's accent color, and the club's logo. */
   accentColor?: string | null;
   clubLogoUrl?: string | null;
@@ -55,6 +54,7 @@ export function buildPosterHtml(data: PosterEmailData): string {
       headingStyle: `color:${club.ink};border-bottom:5px solid ${NAVY};`,
       cardBorder: `2px solid ${NAVY}`,
       buttonStyle: `background:${club.fill};color:${club.onFill};border:2px solid ${NAVY};`,
+      numberBesideTotal: true,
     },
     data,
     topRows: hero,
@@ -63,7 +63,6 @@ export function buildPosterHtml(data: PosterEmailData): string {
     footerLines: [
       data.memberClubLanguage,
       `You received this because you entered ${data.showTitle}.`,
-      data.licenseLanguage,
     ],
   });
 }

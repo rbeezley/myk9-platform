@@ -22,6 +22,7 @@ describe('buildRegistrationEntryBlankDownloads', () => {
           showId: 'show-1',
           trialDate: '2026-08-08',
           trialNumber: 'I',
+          eventNumber: '2026000001',
           order: '1',
           registryId: 'AKC',
           timezone: 'America/Chicago',
@@ -195,6 +196,8 @@ describe('buildRegistrationEntryBlankDownloads', () => {
         },
       },
     });
+    // MYK9-3488: the trial's saved event number reaches the blank.
+    expect(result.downloads[0]?.options.trials[0]).toMatchObject({ event_number: '2026000001' });
     // The show is hand-projected into the builder's options, so a field added to the
     // show can be dropped on the last hop: pin the fee on the real prop shape.
     expect(result.downloads[0]?.options.show).toMatchObject({

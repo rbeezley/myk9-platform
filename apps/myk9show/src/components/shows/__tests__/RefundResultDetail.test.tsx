@@ -176,7 +176,7 @@ describe('RefundResultDetail entry forms (MYK9-1862)', () => {
     await openDetails();
 
     // The soft-deleted entry, placed by the form read.
-    expect(await screen.findByText('Form MK9-000109 · Kim Diaz')).toBeVisible();
+    expect(await screen.findByText('Confirmation number MK9-000109 · Kim Diaz')).toBeVisible();
     // The online order: no form record, so no person, only the dog as secondary text.
     expect(screen.getByText('Entry form')).toBeVisible();
     expect(screen.getByText('(Max)')).toBeVisible();
@@ -187,7 +187,7 @@ describe('RefundResultDetail entry forms (MYK9-1862)', () => {
   it("names a payer with no entry of their own from the form's own record", async () => {
     await openDetails();
 
-    expect(await screen.findByText('Form MK9-000101 · Jo Park')).toBeVisible();
+    expect(await screen.findByText('Confirmation number MK9-000101 · Jo Park')).toBeVisible();
     // Never the dogs' owner in their place.
     expect(screen.queryByText(/Pat Lee/)).toBeNull();
   });
@@ -198,14 +198,14 @@ describe('RefundResultDetail entry forms (MYK9-1862)', () => {
     await openDetails(onlySkipped('a'));
 
     await waitFor(() => expect(mocks.getRefundEntryForms).toHaveBeenCalledTimes(1));
-    expect(await screen.findByText('Form MK9-000102')).toBeVisible();
+    expect(await screen.findByText('Confirmation number MK9-000102')).toBeVisible();
     expect(screen.queryByText(/Pat Lee|·/)).toBeNull();
   });
 
   it('two dogs on one form are one line, the dogs as secondary text', async () => {
     await openDetails();
 
-    expect(await screen.findAllByText('Form MK9-000101 · Jo Park')).toHaveLength(1);
+    expect(await screen.findAllByText('Confirmation number MK9-000101 · Jo Park')).toHaveLength(1);
     expect(screen.getByText('(Rocket, Blue)')).toBeVisible();
   });
 
@@ -214,8 +214,8 @@ describe('RefundResultDetail entry forms (MYK9-1862)', () => {
     mocks.getRefundEntryForms.mockResolvedValue([readRow('a', FORM_101), readRow('b', FORM_102)]);
     await openDetails(onlySkipped('a', 'b'));
 
-    expect(await screen.findByText('Form MK9-000101 · Jo Park')).toBeVisible();
-    expect(screen.getByText('Form MK9-000102 · Pat Lee')).toBeVisible();
+    expect(await screen.findByText('Confirmation number MK9-000101 · Jo Park')).toBeVisible();
+    expect(screen.getByText('Confirmation number MK9-000102 · Pat Lee')).toBeVisible();
     expect(screen.getAllByText('(Rocket)')).toHaveLength(2);
   });
 
@@ -225,14 +225,14 @@ describe('RefundResultDetail entry forms (MYK9-1862)', () => {
     mocks.getRefundEntryForms.mockResolvedValue([readRow('a', FORM_101), readRow('b', FORM_101)]);
     await openDetails(onlySkipped('a', 'b'));
 
-    expect(await screen.findAllByText('Form MK9-000101 · Jo Park')).toHaveLength(1);
+    expect(await screen.findAllByText('Confirmation number MK9-000101 · Jo Park')).toHaveLength(1);
     expect(screen.getByText('(Rocket, Blue)')).toBeVisible();
     expect(screen.queryByText('Entry form')).toBeNull();
   });
 
   it('reads every result id once, under the show entries key', async () => {
     await openDetails();
-    await screen.findByText('Form MK9-000109 · Kim Diaz');
+    await screen.findByText('Confirmation number MK9-000109 · Kim Diaz');
     expect(mocks.useSecretaryShowEntriesQuery).toHaveBeenCalledWith('show-7', true);
     expect(mocks.getRefundEntryForms).toHaveBeenCalledTimes(1);
     expect(mocks.getRefundEntryForms).toHaveBeenCalledWith([
@@ -255,7 +255,7 @@ describe('RefundResultDetail entry forms (MYK9-1862)', () => {
     mocks.getRefundEntryForms.mockReturnValue(new Promise(() => undefined));
     await openDetails();
 
-    expect(screen.getByText('Form MK9-000101')).toBeVisible();
+    expect(screen.getByText('Confirmation number MK9-000101')).toBeVisible();
     expect(screen.getByText('Entry form')).toBeVisible();
     expect(screen.getAllByText('Looking up…')).toHaveLength(1);
   });
@@ -266,14 +266,14 @@ describe('RefundResultDetail entry forms (MYK9-1862)', () => {
 
     expect(await screen.findByText('Could not look up names.')).toBeVisible();
     expect(screen.getByText('2 entries not named')).toBeVisible();
-    expect(screen.getByText('Form MK9-000101')).toBeVisible();
+    expect(screen.getByText('Confirmation number MK9-000101')).toBeVisible();
 
     await user.click(screen.getByRole('button', { name: 'Try again' }));
 
     await waitFor(() => expect(mocks.getRefundEntryForms).toHaveBeenCalledTimes(2));
     expect(mocks.rosterRefetch).not.toHaveBeenCalled();
-    expect(await screen.findByText('Form MK9-000101 · Jo Park')).toBeVisible();
-    expect(screen.getByText('Form MK9-000109 · Kim Diaz')).toBeVisible();
+    expect(await screen.findByText('Confirmation number MK9-000101 · Jo Park')).toBeVisible();
+    expect(screen.getByText('Confirmation number MK9-000109 · Kim Diaz')).toBeVisible();
     expect(screen.queryByText('Could not look up names.')).toBeNull();
   });
 
@@ -295,7 +295,7 @@ describe('RefundResultDetail entry forms (MYK9-1862)', () => {
     expect(screen.queryByText('Looking up…')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
     expect(screen.getByText('2 entries not named')).toBeVisible();
-    expect(screen.getByText('Form MK9-000101')).toBeVisible();
+    expect(screen.getByText('Confirmation number MK9-000101')).toBeVisible();
     expect(mocks.getRefundEntryForms).not.toHaveBeenCalled();
   });
 
@@ -309,7 +309,7 @@ describe('RefundResultDetail entry forms (MYK9-1862)', () => {
 
   it('keeps every raw id under Details for support', async () => {
     const user = await openDetails();
-    await screen.findByText('Form MK9-000109 · Kim Diaz');
+    await screen.findByText('Confirmation number MK9-000109 · Kim Diaz');
     await user.click(screen.getByRole('button', { name: /details for support/i }));
 
     expect(

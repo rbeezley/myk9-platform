@@ -35,15 +35,17 @@ import { SELECTED_SHOW_PARAM, splitShowsIntoSections } from './myShowSections';
 import { showSectionId, useShowAnchor } from './useShowAnchor';
 import type { WaitListEntry } from '@/types/waitlist-types';
 import type { WaitlistActions } from './useWaitlistActions';
-import { WaitlistPlaces } from './WaitlistPlaces';
-import { WaitlistOnlyShowRow } from './WaitlistOnlyShowRow';
+import { ShowStandings } from './ShowStandings';
+import { StandingOnlyShowRow } from './StandingOnlyShowRow';
 import {
-  groupWaitlistPlacesByShow,
+  groupStandingsByShow,
   showKeyOfPlace,
-  waitlistOnlyShows,
-  waitlistRowNote,
-  type WaitlistShow,
-} from './waitlistShowPlaces';
+  standingNotes,
+  standingOnlyShows,
+  type StandingShow,
+} from './standingShows';
+import type { DrawRequestsState } from './useDrawRequests';
+import { startOfLocalDay } from './myEntriesStats.helpers';
 
 /**
  * Group the filtered orders into the show groups the list renders.
@@ -107,6 +109,8 @@ export interface MyShowsListProps {
   waitlistActions?: WaitlistActions | undefined;
   /** The places are still being read: say so, so a list without them is not mistaken for final. */
   waitlistLoading?: boolean | undefined;
+  /** The draw entries, each listed in its show's row like a wait-list place. */
+  drawRequests?: DrawRequestsState | undefined;
 }
 
 const NO_PLACES: readonly WaitListEntry[] = [];
@@ -131,16 +135,13 @@ export const MyShowsList: React.FC<MyShowsListProps> = ({
   waitlistPlaces = NO_PLACES,
   waitlistActions,
   waitlistLoading = false,
+  drawRequests,
 }) => {
   const groups = useMyShowGroups(filteredEntries);
-  const waitlistShows = React.useMemo(
-    () =>
-      waitlistActions ? groupWaitlistPlacesByShow(waitlistPlaces) : new Map<string, WaitlistShow>(),
-    [waitlistPlaces, waitlistActions]
-  );
-  const waitOnlyShows = React.useMemo(
-    () => waitlistOnlyShows(waitlistShows, new Set(groups.map(group => group.showId))),
-    [waitlistShows, groups]
+  const drawLines = drawRequests?.lines;
+  const standingShows = React.useMemo(
+    () => groupStandingsByShow(waitlistActions ? waitlistPlaces : [], drawLines ?? []),
+    [waitlistPlaces, waitlistActions, drawLines]
   );
   const allOrders = allOrdersProp ?? filteredEntries;
   // Indexed once per unfiltered-set change, not per show group, so a page
@@ -154,6 +155,17 @@ export const MyShowsList: React.FC<MyShowsListProps> = ({
   // every gate (useEntryCloseNow).
   const capturedNow = useEntryCloseNow(allOrders, nowProp === undefined);
   const now = nowProp ?? capturedNow;
+  // Shows that hold only places or draw entries: upcoming rows, or rows under Past shows.
+  const standingOnly = React.useMemo(
+    () =>
+      standingOnlyShows(
+        standingShows,
+        new Set(groups.map(group => group.showId)),
+        startOfLocalDay(now).getTime()
+      ),
+    [standingShows, groups, now]
+  );
+  const waitOnlyShows = standingOnly.upcoming;
   // The same all-time ledger, under the same cache key, that My Payments lists:
   // the paid strip may only confirm a payment that page shows (MYK9-1275).
   const { data: onlinePayments } = useMyPayments(ALL_PAYMENT_YEARS, useViewerId());
@@ -192,7 +204,7 @@ export const MyShowsList: React.FC<MyShowsListProps> = ({
   const [searchParams] = useSearchParams();
   const requested = searchParams.get(SELECTED_SHOW_PARAM);
   // A `?waitlistOffer=` link opens the row (or Past shows) holding that place, so it can land there.
-  const linkedPlaceShow = showKeyOfPlace(waitlistShows, searchParams.get('waitlistOffer'));
+  const linkedPlaceShow = showKeyOfPlace(standingShows, searchParams.get('waitlistOffer'));
   // Past shows stay folded away unless the exhibitor is being sent to one (`?show=`, or a receipt
   // scope from My Payments) or has nothing else to look at.
   const wantsPast =
@@ -200,6 +212,7 @@ export const MyShowsList: React.FC<MyShowsListProps> = ({
       group =>
         group.key === requested || (linkedPlaceShow !== null && group.showId === linkedPlaceShow)
     ) ||
+    standingOnly.past.some(show => show.key === linkedPlaceShow) ||
     searchParams.has('entryIds') ||
     searchParams.has('showId') ||
     (sections.today.length === 0 && sections.upcoming.length === 0 && waitOnlyShows.length === 0);
@@ -232,17 +245,35 @@ export const MyShowsList: React.FC<MyShowsListProps> = ({
       Checking your waitlist places.
     </p>
   ) : null;
-  if (groups.length === 0 && waitOnlyShows.length === 0) return loadingPlaces ?? <>{emptyState}</>;
+  if (groups.length === 0 && standingShows.size === 0) return loadingPlaces ?? <>{emptyState}</>;
 
-  const placesFor = (group: MyShowGroup) => {
-    const show = group.showId ? waitlistShows.get(group.showId) : undefined;
-    return show && waitlistActions
+  const exhibitorId = drawRequests?.exhibitorId;
+  const standingFor = (group: MyShowGroup) => {
+    const show = group.showId ? standingShows.get(group.showId) : undefined;
+    return show
       ? {
-          node: <WaitlistPlaces places={show.places} actions={waitlistActions} />,
-          note: waitlistRowNote(show.places, waitlistActions.now),
+          node: (
+            <ShowStandings
+              show={show}
+              waitlistActions={waitlistActions}
+              exhibitorId={exhibitorId}
+            />
+          ),
+          notes: standingNotes(show, waitlistActions?.now ?? now),
         }
       : undefined;
   };
+  const renderStandingOnly = (show: StandingShow) => (
+    <li key={`standing:${show.key}`}>
+      <StandingOnlyShowRow
+        show={show}
+        waitlistActions={waitlistActions}
+        exhibitorId={exhibitorId}
+        open={isRowOpen(`standing:${show.key}`, show.key)}
+        onOpenChange={open => setRowOpen(`standing:${show.key}`, open)}
+      />
+    </li>
+  );
 
   const renderGroup = (group: MyShowGroup, asRow = false) => (
     <li
@@ -273,7 +304,7 @@ export const MyShowsList: React.FC<MyShowsListProps> = ({
         onLeaveClass={onLeaveClass}
         onClassChanged={onClassChanged}
         onResultRevealClick={onResultRevealClick}
-        standing={placesFor(group)}
+        standing={standingFor(group)}
         disclosure={
           asRow
             ? {
@@ -287,7 +318,7 @@ export const MyShowsList: React.FC<MyShowsListProps> = ({
     </li>
   );
 
-  // A show where the dogs only wait takes its place among the upcoming rows by its first day.
+  // A show the dogs only wait or draw for takes its place among the upcoming rows by its first day.
   const upcomingRows = [
     ...sections.upcoming.map(group => ({
       at: group.showDate?.getTime(),
@@ -295,19 +326,19 @@ export const MyShowsList: React.FC<MyShowsListProps> = ({
     })),
     ...waitOnlyShows.map(show => ({
       at: show.showDate?.getTime(),
-      node: (
-        <li key={`waitlist:${show.key}`}>
-          <WaitlistOnlyShowRow
-            show={show}
-            actions={waitlistActions as WaitlistActions}
-            open={isRowOpen(`waitlist:${show.key}`, show.key)}
-            onOpenChange={open => setRowOpen(`waitlist:${show.key}`, open)}
-          />
-        </li>
-      ),
+      node: renderStandingOnly(show),
     })),
   ].sort((a, b) => (a.at ?? Number.MAX_SAFE_INTEGER) - (b.at ?? Number.MAX_SAFE_INTEGER));
 
+  // Past shows, most recent first, whether entered or only waited or drawn for.
+  const pastRows = [
+    ...sections.past.map(group => ({ at: group.showDate?.getTime(), node: renderGroup(group) })),
+    ...standingOnly.past.map(show => ({
+      at: show.showDate?.getTime(),
+      node: renderStandingOnly(show),
+    })),
+  ].sort((a, b) => (b.at ?? Number.MIN_SAFE_INTEGER) - (a.at ?? Number.MIN_SAFE_INTEGER));
+  const pastCount = pastRows.length;
   const labelled = [
     { id: 'today', label: 'Today', count: sections.today.length },
     { id: 'upcoming', label: 'Upcoming shows', count: upcomingRows.length },
@@ -333,14 +364,14 @@ export const MyShowsList: React.FC<MyShowsListProps> = ({
           )}
         </section>
       ))}
-      {sections.past.length > 0 && (
+      {pastCount > 0 && (
         <Collapsible open={pastOpen} onOpenChange={setPastOpen}>
           <CollapsibleTrigger className="min-h-[44px] py-2 text-sm font-semibold uppercase tracking-wide text-muted-foreground hover:no-underline">
-            <span>Past shows ({sections.past.length})</span>
+            <span>Past shows ({pastCount})</span>
             <ChevronDown className="h-4 w-4" aria-hidden="true" />
           </CollapsibleTrigger>
           <CollapsibleContent>
-            <ul className="space-y-8 pt-2">{sections.past.map(group => renderGroup(group))}</ul>
+            <ul className="space-y-8 pt-2">{pastRows.map(row => row.node)}</ul>
           </CollapsibleContent>
         </Collapsible>
       )}

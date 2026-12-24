@@ -1412,7 +1412,7 @@ describe('Waitlist positions with no waitlisted entry row (MYK9-417)', () => {
 
     // MYK9-3433 step 5: no separate section; a show the dog only waits for gets its own row,
     // open by itself as the one upcoming show (the entries here are past).
-    const row = await screen.findByTestId('waitlist-only-show-row');
+    const row = await screen.findByTestId('standing-only-show-row');
     expect(row).toHaveTextContent('On a waitlist');
     const place = await within(row).findByRole('region', { name: /waitlist offer for Juni/i });
     expect(place).toHaveTextContent('Juni: #1 on the waitlist for Interior Advanced');
@@ -1638,7 +1638,7 @@ describe('Draw requests and the empty states (MYK9-3075)', () => {
   });
 
   afterEach(() => {
-    drawState.value = { ...drawState.value, mayHaveRequests: false, unavailable: false };
+    drawState.value = { ...drawState.value, mayHaveRequests: false, unavailable: false, lines: [] };
   });
 
   it('keeps the first-run welcome away while draw requests may exist', async () => {
@@ -1649,6 +1649,43 @@ describe('Draw requests and the empty states (MYK9-3075)', () => {
     await screen.findByRole('heading', { name: 'My Shows' });
     expect(screen.queryByText(/Welcome! Let’s get you set up/)).not.toBeInTheDocument();
     expect(screen.queryByText(/haven't entered any shows yet/)).not.toBeInTheDocument();
+  });
+
+  it('shows loaded draw entries beside the unconfirmed notice when the entries read is empty', async () => {
+    (getUserEntries as ReturnType<typeof vi.fn>).mockReset();
+    (getUserEntries as ReturnType<typeof vi.fn>).mockResolvedValue({
+      data: [],
+      error: null,
+      source: 'replica-offline',
+    });
+    drawState.value = {
+      ...drawState.value,
+      mayHaveRequests: true,
+      lines: [
+        {
+          id: 'r1',
+          status: 'requested',
+          dogName: 'Juno',
+          className: 'Interior Novice',
+          trialName: 'Sat',
+          offerStatus: null,
+          showName: 'Spring Trial',
+          unsuccessful: false,
+          showId: 'show-spring',
+          trialDate: '2999-03-06',
+        },
+      ],
+    };
+    renderWithProviders(<MyEntriesPage />);
+
+    // MYK9-3433 step 5b: its one row opens by itself, with Withdraw beside the request.
+    expect(
+      await screen.findByRole('button', {
+        name: 'Withdraw Juno from the draw for Interior Novice, Sat',
+      })
+    ).toBeInTheDocument();
+    // The entries read is still unconfirmed, so its notice and Retry stay too.
+    expect(screen.getByText(UNCONFIRMED_EMPTY_HEADLINE)).toBeInTheDocument();
   });
 
   it('shows the could-not-load note with Try again when the read did not finish', async () => {

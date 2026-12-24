@@ -1,9 +1,9 @@
 /**
- * An upcoming row for a show where the exhibitor's dogs only wait for a place (MYK9-3433 step 5):
- * no entry row exists for it (MYK9-417), so it has no money, status line or dog cards. It opens in
- * place like every other upcoming row, to its wait-list places and the show's page.
+ * A row for a show where the exhibitor's dogs only wait for a place or are in a random draw
+ * (MYK9-3433 step 5): no entry row exists for it (MYK9-417), so it has no money, status line or dog
+ * cards. It opens in place like every other row, to its places, draw entries and the show's page.
  *
- * @module MyEntriesPage/modules/WaitlistOnlyShowRow
+ * @module MyEntriesPage/modules/StandingOnlyShowRow
  */
 
 import { Collapsible, CollapsibleContent } from '@/components/ui/collapsible';
@@ -11,27 +11,31 @@ import { MyShowRowLinks } from './MyShowRowLinks';
 import { MyShowRowTrigger } from './MyShowRowTrigger';
 import { formatShowHeaderDateRange } from './myShowHeaderFormat';
 import type { WaitlistActions } from './useWaitlistActions';
-import { WaitlistPlaces } from './WaitlistPlaces';
-import { waitlistRowNote, type WaitlistShow } from './waitlistShowPlaces';
+import { ShowStandings } from './ShowStandings';
+import { standingNotes, type StandingShow } from './standingShows';
 
-interface WaitlistOnlyShowRowProps {
-  show: WaitlistShow;
-  actions: WaitlistActions;
+interface StandingOnlyShowRowProps {
+  show: StandingShow;
+  waitlistActions: WaitlistActions | undefined;
+  exhibitorId: string | undefined;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }
 
-export function WaitlistOnlyShowRow({
+export function StandingOnlyShowRow({
   show,
-  actions,
+  waitlistActions,
+  exhibitorId,
   open,
   onOpenChange,
-}: WaitlistOnlyShowRowProps) {
+}: StandingOnlyShowRowProps) {
   // A key can be a show name; an id with a space would split aria-labelledby in two.
   const nameId = `waitlist-show-${show.key.replace(/[^A-Za-z0-9_-]/g, '-')}`;
-  const dogs = [...new Set(show.places.map(place => place.dogName))].map(dogName => ({ dogName }));
+  const dogs = [...new Set([...show.places, ...show.drawLines].map(item => item.dogName))].map(
+    dogName => ({ dogName })
+  );
   return (
-    <section aria-labelledby={nameId} data-testid="waitlist-only-show-row">
+    <section aria-labelledby={nameId} data-testid="standing-only-show-row">
       <Collapsible open={open} onOpenChange={onOpenChange}>
         <MyShowRowTrigger
           group={{
@@ -44,7 +48,7 @@ export function WaitlistOnlyShowRow({
           countdown={null}
           dateRange={formatShowHeaderDateRange(show.showDate, show.showEndDate)}
           placeLabel=""
-          note={waitlistRowNote(show.places, actions.now)}
+          notes={standingNotes(show, waitlistActions?.now ?? new Date())}
         />
         <CollapsibleContent className="text-base">
           <div className="space-y-4 pt-2">
@@ -56,7 +60,11 @@ export function WaitlistOnlyShowRow({
               directionsUrl={null}
               mapAddress=""
             />
-            <WaitlistPlaces places={show.places} actions={actions} />
+            <ShowStandings
+              show={show}
+              waitlistActions={waitlistActions}
+              exhibitorId={exhibitorId}
+            />
           </div>
         </CollapsibleContent>
       </Collapsible>

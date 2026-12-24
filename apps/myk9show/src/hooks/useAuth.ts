@@ -395,7 +395,7 @@ export function useAuth() {
    */
   const signOut = useCallback(async (returnTo?: string) => {
     // MYK9-3447: first, because deleting this device's row needs the session.
-    const restorePushRow = await deleteDevicePushRow();
+    await deleteDevicePushRow();
     const { error: globalError } = await supabase.auth.signOut();
     if (globalError) {
       // supabase-js 2.119+ keeps the session when the server request fails (offline, 5xx).
@@ -405,7 +405,6 @@ export function useAuth() {
       if (localError) {
         const { data } = await supabase.auth.getSession();
         if (data.session) {
-          await restorePushRow();
           throw localError;
         }
       }

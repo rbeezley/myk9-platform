@@ -11,7 +11,6 @@ import {
   lookupExistingSubscription,
   unsubscribeFromPush,
 } from '@myk9/notifications';
-import { claimPushSubscription } from '@/services/notifications/claimPushSubscription';
 import { deriveDefaultAuthStorageKey } from '@/services/database/persistedAuthUserId';
 import { supabase } from '@/services/database/supabaseClient';
 import { useNotificationStore } from '@/store/notificationStore';
@@ -36,17 +35,12 @@ async function bounded<T>(step: () => PromiseLike<T>): Promise<T | undefined> {
   }
 }
 
-/** `null`: no worker, so nothing to release. `undefined`: could not ask. */
-async function workerRegistration(): Promise<ServiceWorkerRegistration | null | undefined> {
-  if (!isPushSupported()) return null;
-  return bounded(async () => (await navigator.serviceWorker.getRegistration()) ?? null);
-}
-
-/** The account auth-js holds, anonymous ones included. Throws if storage will not say. */
-function storedUser(): { id?: string; is_anonymous?: boolean } | null {
-  const key = deriveDefaultAuthStorageKey(import.meta.env.VITE_SUPABASE_URL || '');
-  const raw = window.localStorage.getItem(key);
-  return raw ? ((JSON.parse(raw) as { user?: ReturnType<typeof storedUser> }).user ?? null) : null;
+/** This device's endpoint, or nothing. Without a worker there is none to ask about. */
+async function deviceEndpoint(): Promise<string | undefined> {
+  if (!isPushSupported()) return undefined;
+  if (!(await bounded(() => navigator.serviceWorker.getRegistration()))) return undefined;
+  const lookup = await bounded(lookupExistingSubscription);
+  return lookup?.status === 'subscribed' ? lookup.subscription.endpoint : undefined;
 }
 
 /**
@@ -56,54 +50,40 @@ function storedUser(): { id?: string; is_anonymous?: boolean } | null {
  */
 function hasStoredAccount(): boolean {
   try {
-    const user = storedUser();
-    return !!user && user.is_anonymous !== true;
+    const key = deriveDefaultAuthStorageKey(import.meta.env.VITE_SUPABASE_URL || '');
+    const raw = window.localStorage.getItem(key);
+    if (!raw) return false;
+    const stored = JSON.parse(raw) as { user?: { is_anonymous?: boolean } | null };
+    return !!stored.user && stored.user.is_anonymous !== true;
   } catch {
     return true;
   }
 }
 
-/**
- * Call before the sign-out, while the session can still delete the row. Returns
- * an undo for a sign-out that then fails and keeps the session. Never throws.
- */
-export async function deleteDevicePushRow(): Promise<() => Promise<void>> {
-  const nothingToUndo = async () => undefined;
-  if (!(await workerRegistration())) return nothingToUndo;
-  const lookup = await bounded(lookupExistingSubscription);
-  if (lookup?.status !== 'subscribed') return nothingToUndo;
-  const { subscription } = lookup;
-  const deleted = await bounded(() =>
-    supabase
-      .from('push_subscriptions')
-      .delete()
-      .eq('endpoint', subscription.endpoint)
-      .select('user_id')
-  );
-  // Only a row this account really had: a claim would otherwise take over
-  // another's (a platform admin's delete can reach other people's rows).
-  const departing = await bounded(async () => storedUser()?.id);
-  if (!departing || !deleted?.data?.some(row => row.user_id === departing)) return nothingToUndo;
-  return async () => {
-    await bounded(() => claimPushSubscription(subscription));
-  };
+/** Call before the sign-out, while the session can still delete the row. Never throws. */
+export async function deleteDevicePushRow(): Promise<void> {
+  const endpoint = await deviceEndpoint();
+  if (!endpoint) return;
+  await bounded(() => supabase.from('push_subscriptions').delete().eq('endpoint', endpoint));
 }
 
-/** Popups already on screen carry the signed-out person's text. */
-async function closeShownNotices(registration: ServiceWorkerRegistration): Promise<void> {
-  const notices = await bounded(() => registration.getNotifications());
-  notices?.forEach(notice => notice.close());
+/** Popups already on screen carry the signed-out person's text (MYK9-3545). */
+async function closeShownNotices(): Promise<void> {
+  if (!isPushSupported()) return;
+  await bounded(async () => {
+    const registration = await navigator.serviceWorker.getRegistration();
+    const notices = await registration?.getNotifications();
+    notices?.forEach(notice => notice.close());
+  });
 }
 
 /** Unsubscribes the browser once no account is signed in. Never throws. */
 export async function dropSignedOutDevicePush(): Promise<void> {
   if (hasStoredAccount()) return;
-  const registration = await workerRegistration();
-  if (!registration) return;
-  await closeShownNotices(registration);
-  const lookup = await bounded(lookupExistingSubscription);
+  await closeShownNotices();
+  if (!(await deviceEndpoint())) return;
   // Asked again: someone may have signed in while the browser was answering.
-  if (lookup?.status !== 'subscribed' || hasStoredAccount()) return;
+  if (hasStoredAccount()) return;
   await bounded(unsubscribeFromPush);
   try {
     useNotificationStore.getState().updatePreferences({ pushEnabled: false });

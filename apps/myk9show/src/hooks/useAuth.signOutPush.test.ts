@@ -14,8 +14,6 @@ const rows = vi.hoisted(() => ({
   from: vi.fn(),
   delete: vi.fn(),
   eq: vi.fn(),
-  select: vi.fn(),
-  rpc: vi.fn(),
 }));
 const push = vi.hoisted(() => ({
   isPushSupported: vi.fn(),
@@ -41,7 +39,7 @@ vi.mock('@/lib/supabase', () => ({
   default: undefined,
 }));
 vi.mock('@/services/database/supabaseClient', () => ({
-  supabase: { from: rows.from, rpc: rows.rpc },
+  supabase: { from: rows.from },
 }));
 vi.mock('@/services/replication', () => ({
   replicatedClassesTable: { clearCachedHideCounts: vi.fn().mockResolvedValue(undefined) },
@@ -61,11 +59,10 @@ describe('useAuth sign-out releases the device push subscription', () => {
       localStorage.clear(); // auth-js removes the stored session
       return { error: null };
     });
-    rows.select.mockReset().mockImplementation(async () => {
+    rows.eq.mockReset().mockImplementation(async () => {
       order.push('delete');
-      return { data: [{ user_id: 'user-a' }], error: null };
+      return { error: null };
     });
-    rows.eq.mockReset().mockReturnValue({ select: rows.select });
     // A live session is in storage until auth-js removes it.
     localStorage.setItem(
       deriveDefaultAuthStorageKey(import.meta.env.VITE_SUPABASE_URL || ''),
@@ -73,7 +70,6 @@ describe('useAuth sign-out releases the device push subscription', () => {
     );
     rows.delete.mockReset().mockReturnValue({ eq: rows.eq });
     rows.from.mockReset().mockReturnValue({ delete: rows.delete });
-    rows.rpc.mockReset().mockResolvedValue({ error: null });
     push.isPushSupported.mockReturnValue(true);
     vi.stubGlobal('navigator', {
       onLine: true,
@@ -110,11 +106,6 @@ describe('useAuth sign-out releases the device push subscription', () => {
 
     await expect(result.current.signOut()).rejects.toThrow('storage blocked');
 
-    expect(rows.rpc).toHaveBeenCalledWith('claim_my_push_subscription', {
-      p_endpoint: ENDPOINT,
-      p_p256dh: 'p',
-      p_auth: 'a',
-    });
     expect(push.unsubscribeFromPush).not.toHaveBeenCalled();
   });
 

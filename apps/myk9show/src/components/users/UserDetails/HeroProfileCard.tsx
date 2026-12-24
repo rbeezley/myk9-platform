@@ -2,6 +2,7 @@ import React from 'react';
 import { Camera, Dog } from 'lucide-react';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { DetailHero } from '@/components/common/DetailHero';
+import { PersonEditRefusedNote } from '@/components/users/PersonEditRefusedNote';
 import { getInitials } from '@/lib/utils';
 import type { User as UserType } from '@/types/dog-types';
 
@@ -63,7 +64,7 @@ const HeroProfileCard: React.FC<HeroProfileCardProps> = ({
     </button>
   );
 
-  return (
+  const hero = (
     <DetailHero
       cover={avatar}
       coverClassName="w-28"
@@ -89,6 +90,15 @@ const HeroProfileCard: React.FC<HeroProfileCardProps> = ({
           : []
       }
     />
+  );
+
+  // MYK9-3437: a live person with no Edit offered gets the reason instead.
+  if (canEditPhoto || person.deletedAt) return hero;
+  return (
+    <div className="space-y-2">
+      {hero}
+      <PersonEditRefusedNote hasSignIn={Boolean(person.user_id)} />
+    </div>
   );
 };
 

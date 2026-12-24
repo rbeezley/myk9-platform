@@ -31,7 +31,8 @@ insert into public.classes (id, trial_id, name, status)
 values ('00000000-0000-0000-0000-000000712004', '00000000-0000-0000-0000-000000712003',
   'Container Novice', 'upcoming');
 
--- 011 secretary, 012 site admin (the victim: made manageable via handler_id),
+-- 011 secretary, 012 site admin (the victim: named as handler, so RLS keeps
+-- the secretary out, MYK9-3437),
 -- 013 a second site admin (the operator), 014 mail-in exhibitor (manageable via
 -- their dog), 015 signed-up exhibitor who will be suspended.
 -- Option C: 016 mail-in with no entries, 017 mail-in owner of an entered dog who
@@ -173,21 +174,22 @@ $$;
 -- MYK9-712
 -- ===========================================================================
 
--- Positive controls: RLS admits both target rows to the secretary.
-select pg_temp.expect('secretary can update an unguarded column on the victim site admin',
+-- A person with a sign-in is not the secretary's to update, handler or not;
+-- the no-account exhibitor is, which is the positive control for the guard.
+select pg_temp.expect('secretary cannot update the victim site admin at all',
   pg_temp.run_as('00000000-0000-0000-0000-000000712101',
     $s$update public.people set city = 'Anywhere' where id = '00000000-0000-0000-0000-000000712012'$s$),
-  'ok:1');
+  'ok:0');
 select pg_temp.expect('secretary can update an unguarded column on the mail-in exhibitor',
   pg_temp.run_as('00000000-0000-0000-0000-000000712101',
     $s$update public.people set city = 'Anywhere' where id = '00000000-0000-0000-0000-000000712014'$s$),
   'ok:1');
 
 -- A secretary cannot suspend a person they manage, a site admin included.
-select pg_temp.expect('secretary cannot suspend a site admin made manageable via handler_id',
+select pg_temp.expect('secretary cannot suspend a site admin named as handler',
   pg_temp.run_as('00000000-0000-0000-0000-000000712101',
     $s$update public.people set status = 'suspended' where id = '00000000-0000-0000-0000-000000712012'$s$),
-  '42501');
+  'ok:0');
 select pg_temp.expect('secretary cannot suspend a manageable mail-in exhibitor',
   pg_temp.run_as('00000000-0000-0000-0000-000000712101',
     $s$update public.people set status = 'suspended' where id = '00000000-0000-0000-0000-000000712014'$s$),
@@ -202,10 +204,10 @@ select pg_temp.expect('site admin can suspend a person',
 select pg_temp.expect('suspension stored', pg_temp.status_of('00000000-0000-0000-0000-000000712015'), 'suspended');
 
 -- Neither the managing secretary nor the suspended person can reinstate.
-select pg_temp.expect('secretary cannot reinstate a person they manage',
+select pg_temp.expect('secretary cannot reinstate a person with a sign-in',
   pg_temp.run_as('00000000-0000-0000-0000-000000712101',
     $s$update public.people set status = 'active' where id = '00000000-0000-0000-0000-000000712015'$s$),
-  '42501');
+  'ok:0');
 select pg_temp.expect('a suspended person can still update an unguarded column on their own row',
   pg_temp.run_as('00000000-0000-0000-0000-000000712105',
     $s$update public.people set city = 'Home' where id = '00000000-0000-0000-0000-000000712015'$s$),
@@ -247,9 +249,9 @@ select pg_temp.expect('secretary cannot change the email of a co-owner with entr
   pg_temp.run_as('00000000-0000-0000-0000-000000712101',
     $s$update public.people set email = 'attacker@example.test' where id = '00000000-0000-0000-0000-000000712018'$s$),
   '42501');
-select pg_temp.expect('secretary cannot change the email of a handler with entries',
+select pg_temp.expect('the guard holds for a handler with entries (definer path)',
   pg_temp.run_as('00000000-0000-0000-0000-000000712101',
-    $s$update public.people set email = 'attacker@example.test' where id = '00000000-0000-0000-0000-000000712019'$s$),
+    $s$select pg_temp.definer_set_email('00000000-0000-0000-0000-000000712019', 'attacker@example.test')$s$),
   '42501');
 select pg_temp.expect('nor through a definer RPC',
   pg_temp.run_as('00000000-0000-0000-0000-000000712101',
@@ -336,8 +338,11 @@ begin
 end;
 $$;
 
-select pg_temp.expect('lock facts for a manageable handler with entries',
-  pg_temp.facts_as('00000000-0000-0000-0000-000000712101', '00000000-0000-0000-0000-000000712019')::text,
+select pg_temp.expect('lock facts are NULL for a person only named as handler',
+  coalesce(pg_temp.facts_as('00000000-0000-0000-0000-000000712101', '00000000-0000-0000-0000-000000712019')::text, 'null'),
+  'null');
+select pg_temp.expect('lock facts for a handler with entries (as a site admin)',
+  pg_temp.facts_as('00000000-0000-0000-0000-000000712103', '00000000-0000-0000-0000-000000712019')::text,
   '{"has_roles": false, "has_entries": true, "has_sign_in": false}');
 select pg_temp.expect('lock facts for a manageable co-owner with entries',
   (pg_temp.facts_as('00000000-0000-0000-0000-000000712101', '00000000-0000-0000-0000-000000712018') ->> 'has_entries'),

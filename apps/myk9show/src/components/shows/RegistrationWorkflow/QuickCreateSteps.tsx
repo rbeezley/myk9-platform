@@ -13,6 +13,8 @@ import {
 } from './QuickCreateFlow.helpers';
 import type { QuickCreateFlowState } from './QuickCreateFlow.types';
 import { useCanEditDog } from '@/hooks/queries/useCanEditDog';
+import { PersonEditRefusedNote } from '@/components/users/PersonEditRefusedNote';
+import type { User } from '@/types/dog-types';
 import { useCanEditPerson } from '@/hooks/queries/useCanEditPerson';
 
 const ENTRY = { [QUICK_CREATE_ENTRY_ATTR]: '' };
@@ -58,12 +60,13 @@ const DogEditButton: React.FC<{ dogId: string; knownAllowed: boolean; onEdit: ()
  * picked from the duplicate prompt may be someone else's record, so the server is asked.
  */
 const PersonEditButton: React.FC<{
-  personId: string;
-  knownAllowed: boolean;
+  person: User;
+  madeHere: boolean;
   onEdit: () => void;
-}> = ({ personId, knownAllowed, onEdit }) => {
-  const canEdit = useCanEditPerson(personId, knownAllowed);
-  if (!canEdit) return null;
+}> = ({ person, madeHere, onEdit }) => {
+  const canEdit = useCanEditPerson(person, madeHere);
+  if (!canEdit)
+    return <PersonEditRefusedNote hasSignIn={Boolean(person.user_id)} className="mt-2" />;
   return (
     <Button variant="outline" size="sm" className="mt-2" onClick={onEdit} {...ENTRY}>
       Edit Details
@@ -130,8 +133,8 @@ export const QuickCreateSteps: React.FC<QuickCreateStepsProps> = ({
               </p>
               <p className="text-sm text-muted-foreground">{flowState.exhibitor.email}</p>
               <PersonEditButton
-                personId={flowState.exhibitor.id}
-                knownAllowed={!personIsExisting}
+                person={flowState.exhibitor}
+                madeHere={!personIsExisting}
                 onEdit={onEditPerson}
               />
             </div>

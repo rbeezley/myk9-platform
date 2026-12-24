@@ -66,8 +66,9 @@ export function BeforeTrialPacketCard({
   );
   const onlyTrialId = visible && rows.length === 1 ? rows[0]?.id : null;
   const openTrialId = picked === undefined ? onlyTrialId : picked;
-  // Retry only what failed: the report reads wait on the show and start when it arrives.
-  const retry = showFailed ? refetchShow : () => refetch();
+  // With no show (failed, or paused offline) only the show can be retried: the report reads
+  // wait on it, and asking them by hand would query with an empty show id.
+  const retry = currentShow ? () => refetch() : refetchShow;
   const readState: ReportDataState = showFailed ? 'error' : dataState;
 
   if (rows.length === 0) {

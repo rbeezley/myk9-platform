@@ -9,7 +9,7 @@ const mocks = vi.hoisted(() => ({
   data: {} as Record<string, unknown>,
   panel: vi.fn(),
   query: vi.fn(),
-  showRead: {} as { isError: boolean; refetch: () => void },
+  showRead: {} as { show?: null; isError: boolean; refetch: () => void },
 }));
 
 vi.mock('@/hooks/useFastShowDetails', () => ({
@@ -130,12 +130,23 @@ describe('BeforeTrialPacketCard', () => {
   it('retries the show itself when the show lookup failed', async () => {
     setData([], [], 'loading');
     mocks.showRead.isError = true;
+    mocks.showRead.show = null;
     render(<BeforeTrialPacketCard showId="show-1" visible />);
 
     expect(screen.getByRole('status')).toHaveTextContent('The trials could not be loaded.');
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(mocks.showRead.refetch).toHaveBeenCalled();
     // The report reads wait on the show; asking them now would query with no show.
+    expect(mocks.data.refetch).not.toHaveBeenCalled();
+  });
+
+  it('retries the show, not the report reads, while offline with no saved show', async () => {
+    setData([], [], 'loading');
+    mocks.showRead.show = null;
+    render(<BeforeTrialPacketCard showId="show-1" visible />);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(mocks.showRead.refetch).toHaveBeenCalled();
     expect(mocks.data.refetch).not.toHaveBeenCalled();
   });
 

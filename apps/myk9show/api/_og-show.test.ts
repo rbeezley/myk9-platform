@@ -18,7 +18,12 @@ vi.mock('@vercel/og', () => ({
 const SHOW_ID = '11111111-1111-4111-8111-111111111111';
 
 // PostgREST returns these timestamptz columns at midnight UTC of the calendar day.
-function stubShow(dates: { status?: string; start_date: string; end_date: string }) {
+function stubShow(dates: {
+  status?: string;
+  start_date: string;
+  end_date: string;
+  entry_close_date?: string;
+}) {
   const show = {
     id: SHOW_ID,
     name: 'Heartland Trial',
@@ -98,13 +103,16 @@ describe('shared show link previews', () => {
     expect(await sharedImageMarkup()).toContain('February 13, 2027');
   });
 
-  it('makes no claim about entry dates for a published show', async () => {
-    stubShow(oneDay);
+  // A show with a close date is what a restored deadline line would print.
+  it.each(['published', 'upcoming'])('makes no claim about entries (%s)', async status => {
+    stubShow({ ...oneDay, status, entry_close_date: '2027-01-30T00:00:00+00:00' });
 
-    expect(await sharedPageHtml()).toContain(
-      'content="ASCA Dog Show in Topeka, KS · Heartland Club"'
-    );
-    expect(await sharedImageMarkup()).not.toContain('Entr');
+    const html = await sharedPageHtml();
+    const markup = await sharedImageMarkup();
+    expect(markup).toContain('Heartland Trial');
+    for (const output of [html, markup]) {
+      expect(output).not.toMatch(/Entr|Accepting|January 30/);
+    }
   });
 
   it('still says when a show is cancelled', async () => {

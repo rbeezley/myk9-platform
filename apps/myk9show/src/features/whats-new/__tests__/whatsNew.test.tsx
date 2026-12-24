@@ -69,6 +69,7 @@ describe("What's new page", () => {
   it('groups by role, counts new entries, and records the visit', () => {
     render(<WhatsNewPage />);
 
+    expect(screen.getByText(/Updates marked New were added/)).toBeVisible();
     expect(screen.getAllByRole('heading', { level: 2 }).map(node => node.textContent)).toEqual([
       'For secretaries',
       'For exhibitors',

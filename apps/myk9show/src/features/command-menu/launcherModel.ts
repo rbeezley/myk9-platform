@@ -117,6 +117,7 @@ const FILLER_WORDS: ReadonlySet<string> = new Set([
   'a',
   'an',
   'and',
+  'as',
   'the',
   'to',
   'of',
@@ -125,10 +126,17 @@ const FILLER_WORDS: ReadonlySet<string> = new Set([
   'print',
 ]);
 
-/**
- * A text's words: a hyphenated or apostrophed one also counts in its parts and run together, and
- * a plural in -ies also counts as its singular ("entry" finds "Unpaid entries").
- */
+/** Spaces and punctuation removed: "Self check-in" and "selfcheckin" read the same. */
+const squash = (text: string): string => text.toLowerCase().replace(/[^a-z0-9]+/g, '');
+
+/** A plural's singular, near enough for search ("entries", "scratches", "trials"). */
+function singular(word: string): string {
+  if (word.endsWith('ies')) return `${word.slice(0, -3)}y`;
+  if (/(ch|sh|ss|x)es$/.test(word)) return word.slice(0, -2);
+  return word.length > 3 && /[^s]s$/.test(word) ? word.slice(0, -1) : word;
+}
+
+/** A text's words: a hyphenated or apostrophed one counts in its parts and run together. */
 function wordsOf(text: string): string[] {
   return text
     .toLowerCase()
@@ -137,16 +145,18 @@ function wordsOf(text: string): string[] {
       const parts = chunk.split(/[^a-z0-9]+/).filter(Boolean);
       return parts.length > 1 ? [...parts, parts.join('')] : parts;
     })
-    .flatMap(word => (word.endsWith('ies') ? [word, `${word.slice(0, -3)}y`] : [word]));
+    .flatMap(word => [word, singular(word)]);
 }
 
 /**
- * How one typed word matches a row's words: 2 it starts one, 1 its letters run in order inside one
- * word that starts with the same letter ("pymt" and "payment"), 0 not at all. Letters are never
- * gathered across words, so "catalog" does not find "Financial report ... outstanding".
+ * How one typed word matches a row's words: 2 it (or its singular) starts one, 1 its letters run in
+ * order inside one word that starts with the same letter ("pymt" and "payment"), 0 not at all.
+ * Letters are never gathered across words, so "catalog" does not find "Financial report ...
+ * outstanding".
  */
 function wordMatch(typed: string, words: readonly string[]): 0 | 1 | 2 {
-  if (words.some(word => word.startsWith(typed))) return 2;
+  const forms = [typed, singular(typed)];
+  if (forms.some(form => words.some(word => word.startsWith(form)))) return 2;
   const loose = words.some(word => {
     if (word[0] !== typed[0]) return false;
     let at = 0;
@@ -156,13 +166,19 @@ function wordMatch(typed: string, words: readonly string[]): 0 | 1 | 2 {
   return loose ? 1 : 0;
 }
 
-/** The loose match of a whole query: every word of it must match, or the score is 0. */
+/**
+ * The loose match of a whole query, 0 none: either it opens a text once spacing and punctuation are
+ * ignored ("wait list", "e-mail"), or every word of it matches a word of the texts.
+ */
 function looseScore(query: string, texts: readonly string[]): number {
-  const typed = query.split(/[\s-]+/).filter(Boolean);
+  const run = squash(query);
+  if (run.length >= 4 && texts.some(text => squash(text).startsWith(run))) return 1;
+  const typed = query.split(/\s+/).map(squash).filter(Boolean);
   const meaningful = typed.filter(word => !FILLER_WORDS.has(word));
+  const terms = meaningful.length > 0 ? meaningful : typed;
+  if (terms.length === 0) return 0;
   const words = texts.flatMap(wordsOf);
   let total = 0;
-  const terms = meaningful.length > 0 ? meaningful : typed;
   for (const term of terms) {
     const match = wordMatch(term, words);
     if (match === 0) return 0;

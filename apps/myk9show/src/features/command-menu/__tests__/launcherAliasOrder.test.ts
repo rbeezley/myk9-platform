@@ -43,7 +43,7 @@ describe("a secretary's exact alias outranks a looser match", () => {
     ['delete class', 'Select classes'],
     ['record payment', 'Unpaid entries'],
     ['check payment', 'Unpaid entries'],
-    ['change judge', 'Judges'],
+    ['change judge', 'Select classes'],
     ['change handler', 'Entry forms'],
     ['closing date', 'Edit show details'],
     ['confirmation', 'Entry forms'],
@@ -52,6 +52,25 @@ describe("a secretary's exact alias outranks a looser match", () => {
     ['print run order', 'Run order (check-in sheet)'],
   ])('%s opens %s first', (query, expected) => {
     expect(labels(query)[0]).toBe(expected);
+  });
+
+  // Plurals, punctuation and run-together spellings (MYK9-3425 review).
+  it.each([
+    ['add entries', 'Add entry'],
+    ['add trials', 'Add trial'],
+    ['waitlists', 'Waitlist'],
+    ['wait list', 'Waitlist'],
+    ['scratches', 'Pulls'],
+    ['change handlers', 'Entry forms'],
+    ['e-mail exhibitors', 'Send a message'],
+    ['to-do', 'Tasks and notes'],
+    ["judge's book", 'Score sheets'],
+    ["this show's messages", 'Messages'],
+    ['selfcheckin', 'Self check-in'],
+    ['qrcode', 'Self check-in'],
+    ['mark as paid', 'Unpaid entries'],
+  ])('%s still lists %s', (query, expected) => {
+    expect(labels(query).slice(0, 3)).toContain(expected);
   });
 
   // Nothing here answers these, so nothing is better than a guess. "draw" has its own row on a

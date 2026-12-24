@@ -35,8 +35,7 @@ import { SHOW_DESK_TOOL_PARAM, type ShowToolItem } from './showToolActions';
  * Reports, Details) offers these rows in these positions; a page only adds a row's live badge or
  * a reason it is unavailable here (`ShowToolItem` registrations, matched by tool id).
  *
- * Groups run in the order a secretary reaches for them. Close the show is its own block, never
- * a row among routine show-day tools.
+ * Groups run in the order a secretary reaches for them; Close the show is its own block.
  */
 export const SHOW_CATALOGUE_GROUPS = [
   { id: 'tools-entries', label: 'Entries and payments' },
@@ -113,6 +112,9 @@ const ROWS: readonly RowSpec[] = [
       'check payment',
       'cash payment',
       'mark paid',
+      'take payment',
+      'enter payment',
+      'unpaid fees',
     ],
     icon: 'payments',
     href: showId => getEntryManagementHref({ showId, payment: 'pending' }),

@@ -1,7 +1,7 @@
 import { useState, useMemo, useCallback, memo, startTransition } from 'react';
 import { Calendar, ViewName, Event } from 'react-big-calendar';
 import { dateFnsLocalizer } from 'react-big-calendar';
-import { format, parse, startOfWeek, getDay } from 'date-fns';
+import { addDays, format, parse, startOfWeek, getDay } from 'date-fns';
 import { enUS } from 'date-fns/locale';
 import { Card, CardContent, CardHeader, CardTitle } from '../../ui/card';
 import { Button } from '../../ui/button';
@@ -67,7 +67,8 @@ function ShowCalendarComponent({ className, height = 600, shows: propShows }: Sh
       id: show.id,
       title: show.name,
       start: getDate(show.startDate),
-      end: getDate(show.endDate || show.startDate),
+      // The grid reads a midnight end as exclusive: end the day after the last show day.
+      end: addDays(getDate(show.endDate || show.startDate), 1),
       resource: show as Show & Record<string, unknown>,
       allDay: true,
     }));
@@ -215,8 +216,7 @@ function ShowCalendarComponent({ className, height = 600, shows: propShows }: Sh
                   <span className="text-gray-900 dark:text-gray-100">
                     {format(selectedEvent.start, 'MMMM do, yyyy')}
                     {selectedEvent.resource.endDate &&
-                      selectedEvent.end instanceof Date &&
-                      ` - ${format(selectedEvent.end, 'MMMM do, yyyy')}`}
+                      ` - ${format(toLocalDate(selectedEvent.resource.endDate), 'MMMM do, yyyy')}`}
                   </span>
                 </div>
 

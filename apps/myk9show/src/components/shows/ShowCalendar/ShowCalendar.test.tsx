@@ -29,12 +29,18 @@ vi.mock('react-big-calendar', () => ({
     events,
     onSelectEvent,
   }: {
-    events: { id: string; title: string }[];
+    events: { id: string; title: string; start: Date; end: Date }[];
     onSelectEvent: (event: { id: string; title: string }) => void;
   }) => (
     <div data-testid="calendar-stub">
       {events.map(event => (
-        <button key={event.id} type="button" onClick={() => onSelectEvent(event)}>
+        <button
+          key={event.id}
+          type="button"
+          data-start={String(event.start)}
+          data-end={String(event.end)}
+          onClick={() => onSelectEvent(event)}
+        >
           {event.title}
         </button>
       ))}
@@ -115,6 +121,10 @@ describe('ShowCalendar', () => {
       render(<ShowCalendar shows={[show]} />);
       openDetailsDialog('Spring Agility Trial');
       expect(screen.getByText(/December 25th, 2026 - December 26th, 2026/)).toBeInTheDocument();
+      // The grid treats a midnight end as exclusive, so the last day needs the next midnight.
+      const button = screen.getByRole('button', { name: 'Spring Agility Trial', hidden: true });
+      expect(button).toHaveAttribute('data-start', new Date(2026, 11, 25).toString());
+      expect(button).toHaveAttribute('data-end', new Date(2026, 11, 27).toString());
     } finally {
       if (originalTz === undefined) delete process.env.TZ;
       else process.env.TZ = originalTz;

@@ -37,7 +37,6 @@ const SENDERS = [
   'send-push-notification/index.ts',
   'send-targeted-message/index.ts',
   'push-trigger-chat-message/index.ts',
-  'push-trigger-announcement/index.ts',
   'push-trigger-show-eve/index.ts',
   'push-trigger-waitlist/index.ts',
   'page-operator/index.ts',

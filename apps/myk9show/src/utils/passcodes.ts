@@ -1,13 +1,9 @@
-import { generatePasscodesFromShowId, type ShowPasscodes } from '@myk9/core';
-
-export { generatePasscodesFromShowId, type ShowPasscodes };
-
 /**
- * Returns the pre-filled show-access URL for the exhibitor passcode.
- * Returns '' if showId is not a valid UUID.
+ * The ringside sign-in link. `code` is a show's real exhibitor code, read from
+ * get_show_access_codes (MYK9-3465): the server stores random codes, so one can never be
+ * worked out from the show's id. With no code the link opens the empty sign-in form.
  */
-export function getExhibitorLoginUrl(showId: string): string {
-  const passcodes = generatePasscodesFromShowId(showId);
-  if (!passcodes) return '';
-  return `https://myk9show.com/at-show?code=${passcodes.exhibitor}`;
+export function getAtShowUrl(code?: string): string {
+  const base = 'https://myk9show.com/at-show';
+  return code ? `${base}?code=${encodeURIComponent(code)}` : base;
 }

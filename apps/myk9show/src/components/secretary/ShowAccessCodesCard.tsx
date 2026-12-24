@@ -18,6 +18,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { notifications } from '@/lib/notifications';
 import { supabase } from '@/lib/supabase';
 import { friendlyDbError, isPermissionDbError } from '@/utils/friendlyDbError';
+import { getAtShowUrl } from '@/utils/passcodes';
 import { JudgeNewCodeButton } from './JudgeNewCodeButton';
 import { printShowAccessSlip } from './printShowAccessSlip';
 import { rowsFromProvidedPasscodes, rowsFromRetrievedCodes } from './accessCodeRows';
@@ -366,7 +367,7 @@ function ShowAccessCodesCardForShow({
   }
 
   const exhibitorCode = rows.find(row => row.role === 'Exhibitor')?.code;
-  const exhibitorUrl = exhibitorCode ? `https://myk9show.com/at-show?code=${exhibitorCode}` : null;
+  const exhibitorUrl = exhibitorCode ? getAtShowUrl(exhibitorCode) : null;
 
   return (
     <Card>

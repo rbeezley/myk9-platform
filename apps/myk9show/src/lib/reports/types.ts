@@ -320,6 +320,8 @@ export interface ReportProps {
   waitlist?: ReportAsyncData<ReportWaitlistRow[]>;
   /** Hospitality plan days (MYK9-1695), resolved by the host. */
   hospitalityPlan?: ReportAsyncData<HospitalityPlanDay[]>;
+  /** The Show Flyer's real exhibitor passcode (MYK9-3465), resolved by the host. */
+  exhibitorPasscode?: string;
   /**
    * MYK9-2710: the Financial Report's money, one row per entry form, resolved by the host
    * from `financial_report_forms`. `isError` prints the connection message, never $0;

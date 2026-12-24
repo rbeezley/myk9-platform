@@ -24,7 +24,7 @@ import { LabelCalibrationPanel } from './LabelCalibrationPanel';
 import { LabelSheetStartPicker } from './LabelSheetStartPicker';
 import { ArmbandLabelChoiceControls } from './ArmbandLabelChoiceControls';
 import { useArmbandLabelChoice } from './useArmbandLabelChoice';
-import { generatePasscodesFromShowId } from '@myk9/core';
+import { useExhibitorPasscode } from '@/components/reports/useExhibitorPasscode';
 import { useLabelPreferences } from '@/hooks/useLabelPreferences';
 import { useArmbandLabelData } from '@/hooks/queries/useArmbandLabelData';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -79,7 +79,7 @@ export const ArmbandLabelsReport: React.FC<ArmbandLabelsReportProps> = ({
   const template = LABEL_TEMPLATES[templateId];
   // A skip saved for a bigger sheet never runs past this one (MYK9-2073).
   const skip = Math.min(Math.max(0, prefs.skip), template.labelsPerSheet - 1);
-  const passcodes = useMemo(() => (showId ? generatePasscodesFromShowId(showId) : null), [showId]);
+  const passcode = useExhibitorPasscode(showId, config.showAccessCode);
 
   const parsedArmbands = parseArmbandSelection(armbandText);
   const selectionInvalid =
@@ -118,7 +118,8 @@ export const ArmbandLabelsReport: React.FC<ArmbandLabelsReportProps> = ({
   const items = useMemo(() => prepareArmbandLabelItems(filtered), [filtered]);
   const oneDogPrint = choice.dogKey !== null;
   const paperworkDescriptor = useMemo(() => {
-    if (filtered.length === 0) return null;
+    // No print while the show code is still being read: the paper would go out without it.
+    if (filtered.length === 0 || passcode.isReading) return null;
     const descriptor = buildArmbandPaperworkDescriptor(
       scope,
       filtered.map(entry => ({
@@ -149,7 +150,7 @@ export const ArmbandLabelsReport: React.FC<ArmbandLabelsReportProps> = ({
     return oneDogPrint
       ? { ...descriptor, coverage: { ...descriptor.coverage, oneDog: true } }
       : descriptor;
-  }, [filtered, filteredCandidates, scope, oneDogPrint]);
+  }, [filtered, filteredCandidates, scope, oneDogPrint, passcode.isReading]);
   const pages = useMemo(() => buildLabelPages(template, items, skip), [template, items, skip]);
 
   const numberDigits = useMemo(
@@ -162,7 +163,7 @@ export const ArmbandLabelsReport: React.FC<ArmbandLabelsReportProps> = ({
       labelHeight: template.labelHeight,
       labelWidth: template.labelWidth,
       numberDigits,
-      passcode: passcodes?.exhibitor,
+      passcode: passcode.code,
       wifiNetwork: config.venueWifi ? (wifiNetwork ?? undefined) : undefined,
       wifiPassword: config.venueWifi ? (wifiPassword ?? undefined) : undefined,
     }),
@@ -171,7 +172,7 @@ export const ArmbandLabelsReport: React.FC<ArmbandLabelsReportProps> = ({
       template.labelHeight,
       template.labelWidth,
       numberDigits,
-      passcodes,
+      passcode.code,
       wifiNetwork,
       wifiPassword,
     ]
@@ -181,7 +182,8 @@ export const ArmbandLabelsReport: React.FC<ArmbandLabelsReportProps> = ({
     const iframe = externalIframeRef?.current;
     if (!iframe) return;
 
-    if (pages.length === 0) {
+    // The paper waits for the show code; the on-screen preview does not.
+    if (pages.length === 0 || passcode.isReading) {
       iframe.contentDocument?.open();
       iframe.contentDocument?.write('<!DOCTYPE html><html><head></head><body></body></html>');
       iframe.contentDocument?.close();
@@ -211,7 +213,16 @@ export const ArmbandLabelsReport: React.FC<ArmbandLabelsReportProps> = ({
     iframe.contentDocument?.open();
     iframe.contentDocument?.write(html);
     iframe.contentDocument?.close();
-  }, [pages, sharedCellProps, template, pitchAdjustment, offsetTop, offsetLeft, externalIframeRef]);
+  }, [
+    pages,
+    sharedCellProps,
+    template,
+    pitchAdjustment,
+    offsetTop,
+    offsetLeft,
+    externalIframeRef,
+    passcode.isReading,
+  ]);
 
   useEffect(() => {
     writeLabelIframe();
@@ -266,6 +277,13 @@ export const ArmbandLabelsReport: React.FC<ArmbandLabelsReportProps> = ({
       {usingCachedCopy && (
         <p role="status" className="mb-3 text-sm text-muted-foreground">
           Could not check for changes from other devices. These labels use this device&apos;s copy.
+        </p>
+      )}
+      {config.showAccessCode && !passcode.code && (
+        <p role="status" className="mb-3 text-sm text-muted-foreground">
+          {passcode.isReading
+            ? 'Checking the show code. Labels can print in a moment.'
+            : 'The show code could not be read, so these labels print without it. Connect to the internet and open the labels again.'}
         </p>
       )}
       <LabelSetupSection>

@@ -4,8 +4,8 @@ import { createClient } from 'npm:@supabase/supabase-js@2.49.1';
 import { verifyStandardWebhookSignature } from '../_shared/standardWebhookSignature.ts';
 import { persistAuthEmailDeliveryFailureAlert } from '../_shared/authEmailAlerts.ts';
 import {
+  findEmailLogByMessageId,
   handleResendEmailEvent,
-  type EmailLogDeliveryRow,
   type ResendEmailEvent,
 } from './handler.ts';
 
@@ -40,14 +40,11 @@ Deno.serve(async (req: Request) => {
     const supabase = createClient(supabaseUrl, supabaseServiceKey);
 
     await handleResendEmailEvent(event, {
-      findEmailLog: async messageId => {
-        const { data, error } = await supabase
-          .from('email_log')
-          .select('status, recipient_email, email_type')
-          .eq('resend_message_id', messageId)
-          .maybeSingle();
-        return { data: data as EmailLogDeliveryRow | null, error };
-      },
+      findEmailLog: messageId =>
+        findEmailLogByMessageId(
+          supabase as unknown as Parameters<typeof findEmailLogByMessageId>[0],
+          messageId
+        ),
       updateEmailLog: async (messageId, update) => {
         const { error } = await supabase
           .from('email_log')

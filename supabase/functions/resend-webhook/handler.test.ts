@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import {
+  findEmailLogByMessageId,
   handleResendEmailEvent,
   type EmailLogDeliveryRow,
   type ResendEmailEvent,
@@ -241,5 +242,20 @@ describe('handleResendEmailEvent', () => {
     await handleResendEmailEvent(event('email.opened'), deps);
 
     expect(deps.findEmailLog).not.toHaveBeenCalled();
+  });
+});
+
+describe('findEmailLogByMessageId', () => {
+  it('reads the first row when a replayed resend logged the message twice', async () => {
+    const maybeSingle = vi.fn().mockResolvedValue({ data: authLog, error: null });
+    const limit = vi.fn(() => ({ maybeSingle }));
+    const order = vi.fn(() => ({ limit }));
+    const client = { from: () => ({ select: () => ({ eq: () => ({ order }) }) }) };
+
+    const found = await findEmailLogByMessageId(client, 'email-1');
+
+    expect(order).toHaveBeenCalledWith('created_at', { ascending: true });
+    expect(limit).toHaveBeenCalledWith(1);
+    expect(found).toEqual({ data: authLog, error: null });
   });
 });

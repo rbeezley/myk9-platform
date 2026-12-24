@@ -30,6 +30,44 @@ export interface EmailLogDeliveryRow {
   email_type: string;
 }
 
+interface EmailLogLookupClient {
+  from(table: 'email_log'): {
+    select(columns: string): {
+      eq(
+        column: 'resend_message_id',
+        value: string
+      ): {
+        order(
+          column: 'created_at',
+          options: { ascending: boolean }
+        ): {
+          limit(count: number): {
+            maybeSingle(): PromiseLike<{ data: unknown; error: unknown }>;
+          };
+        };
+      };
+    };
+  };
+}
+
+/**
+ * The first row logged for a message. Resends replayed before MYK9-3458 logged a second row with
+ * the same message id, so reading must not require exactly one.
+ */
+export async function findEmailLogByMessageId(
+  client: EmailLogLookupClient,
+  messageId: string
+): Promise<{ data: EmailLogDeliveryRow | null; error: unknown }> {
+  const { data, error } = await client
+    .from('email_log')
+    .select('status, recipient_email, email_type')
+    .eq('resend_message_id', messageId)
+    .order('created_at', { ascending: true })
+    .limit(1)
+    .maybeSingle();
+  return { data: data as EmailLogDeliveryRow | null, error };
+}
+
 export interface ResendWebhookDependencies {
   findEmailLog: (
     messageId: string

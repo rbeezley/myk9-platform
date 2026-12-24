@@ -88,6 +88,14 @@ export function ReportPreviewBody(props: ReportPreviewBodyProps) {
   }
   return (
     <div className="w-fit max-w-full mx-auto">
+      {reportType === 'show-flyer' &&
+        props.hosted.hostedState === 'ready' &&
+        !props.hosted.exhibitorPasscode && (
+          <p role="status" className="mb-3 text-sm text-muted-foreground">
+            The show code could not be read, so this flyer prints without it. Connect to the
+            internet and open the flyer again.
+          </p>
+        )}
       <ReportPreview
         reportType={reportType}
         show={props.show}

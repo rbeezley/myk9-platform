@@ -1,7 +1,7 @@
 import React from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import type { ReportProps } from '@/lib/reports/types';
-import { generatePasscodesFromShowId, getExhibitorLoginUrl } from '@/utils/passcodes';
+import { getAtShowUrl } from '@/utils/passcodes';
 
 // ─── Page 1: QR code + passcode ───────────────────────────────────────────
 
@@ -9,19 +9,12 @@ interface FlyerPage1Props {
   showName: string;
   clubName?: string | undefined;
   showDates?: string | undefined;
-  exhibitorCode: string;
-  loginUrl: string;
+  /** Undefined when the code could not be read: the flyer then prints none. */
+  exhibitorCode?: string | undefined;
   dayOfEntry?: ReportProps['dayOfEntry'] | undefined;
 }
 
-function FlyerPage1({
-  showName,
-  clubName,
-  showDates,
-  exhibitorCode,
-  loginUrl,
-  dayOfEntry,
-}: FlyerPage1Props) {
+function FlyerPage1({ showName, clubName, showDates, exhibitorCode, dayOfEntry }: FlyerPage1Props) {
   const metaParts = [clubName, showDates].filter(Boolean);
 
   return (
@@ -36,17 +29,26 @@ function FlyerPage1({
 
       <div className="flyer-qr-section">
         <div className="flyer-qr-block">
-          <QRCodeSVG value={loginUrl} size={160} />
+          <QRCodeSVG value={getAtShowUrl(exhibitorCode)} size={160} />
           <div className="flyer-qr-label">Scan to log in</div>
         </div>
 
         <div className="flyer-passcode-block">
           <div className="flyer-passcode-label">Exhibitor Passcode</div>
-          <div className="flyer-passcode-value">{exhibitorCode}</div>
-          <div className="flyer-passcode-hint">
-            Scan the QR code or visit <strong>myk9show.com/at-show</strong> and enter this passcode
-            to open the show on any device.
-          </div>
+          {exhibitorCode ? (
+            <>
+              <div className="flyer-passcode-value">{exhibitorCode}</div>
+              <div className="flyer-passcode-hint">
+                Scan the QR code or visit <strong>myk9show.com/at-show</strong> and enter this
+                passcode to open the show on any device.
+              </div>
+            </>
+          ) : (
+            <div className="flyer-passcode-hint">
+              Ask the show secretary for the passcode. Scan the QR code or visit{' '}
+              <strong>myk9show.com/at-show</strong> and enter it to open the show on any device.
+            </div>
+          )}
           <div className="flyer-passcode-url">myk9show.com/at-show</div>
         </div>
       </div>
@@ -148,6 +150,7 @@ export const ShowFlyerReport: React.FC<ReportProps> = ({
   clubName,
   showDates,
   dayOfEntry,
+  exhibitorPasscode,
 }) => {
   if (!showId) {
     return (
@@ -159,27 +162,13 @@ export const ShowFlyerReport: React.FC<ReportProps> = ({
     );
   }
 
-  const passcodes = generatePasscodesFromShowId(showId);
-  if (!passcodes) {
-    return (
-      <div className="report-page">
-        <p style={{ color: '#888', textAlign: 'center', paddingTop: '2in' }}>
-          Unable to generate passcode for this show.
-        </p>
-      </div>
-    );
-  }
-
-  const loginUrl = getExhibitorLoginUrl(showId);
-
   return (
     <>
       <FlyerPage1
         showName={showName}
         clubName={clubName ?? undefined}
         showDates={showDates ?? undefined}
-        exhibitorCode={passcodes.exhibitor}
-        loginUrl={loginUrl}
+        exhibitorCode={exhibitorPasscode}
         dayOfEntry={dayOfEntry}
       />
       <FlyerPage2 />

@@ -1,0 +1,51 @@
+import { renderHook, waitFor } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import type React from 'react';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { fetchShowAccessCodes } from '@/components/secretary/fetchShowAccessCodes';
+import { useExhibitorPasscode } from '../useExhibitorPasscode';
+
+vi.mock('@/components/secretary/fetchShowAccessCodes', () => ({ fetchShowAccessCodes: vi.fn() }));
+
+const read = vi.mocked(fetchShowAccessCodes);
+
+function renderPasscode(enabled = true) {
+  const client = new QueryClient();
+  const wrapper = ({ children }: { children: React.ReactNode }) => (
+    <QueryClientProvider client={client}>{children}</QueryClientProvider>
+  );
+  return renderHook(() => useExhibitorPasscode('show-1', enabled), { wrapper });
+}
+
+describe('useExhibitorPasscode', () => {
+  beforeEach(() => {
+    read.mockReset();
+  });
+
+  it('returns the exhibitor row, not another role', async () => {
+    read.mockResolvedValue({
+      data: [
+        { role: 'admin', passcode: 'a1111', recoverable: true },
+        { role: 'exhibitor', passcode: 'eh2p9', recoverable: true },
+      ],
+      error: null,
+    });
+    const { result } = renderPasscode();
+    await waitFor(() => expect(result.current.code).toBe('eh2p9'));
+    expect(read).toHaveBeenCalledWith('show-1');
+  });
+
+  it('returns no code, and stops reading, when the read is refused', async () => {
+    read.mockResolvedValue({ data: null, error: { message: 'permission denied' } });
+    const { result } = renderPasscode();
+    await waitFor(() => expect(result.current.readiness.hasData).toBe(true));
+    expect(result.current.code).toBeUndefined();
+    expect(result.current.isReading).toBe(false);
+  });
+
+  it('does not read when the printout carries no code', () => {
+    const { result } = renderPasscode(false);
+    expect(result.current.isReading).toBe(false);
+    expect(read).not.toHaveBeenCalled();
+  });
+});

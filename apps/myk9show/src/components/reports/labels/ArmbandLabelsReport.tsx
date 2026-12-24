@@ -24,7 +24,7 @@ import { LabelCalibrationPanel } from './LabelCalibrationPanel';
 import { LabelSheetStartPicker } from './LabelSheetStartPicker';
 import { ArmbandLabelChoiceControls } from './ArmbandLabelChoiceControls';
 import { useArmbandLabelChoice } from './useArmbandLabelChoice';
-import { generatePasscodesFromShowId } from '@myk9/core';
+import { useExhibitorPasscode } from '@/components/reports/useExhibitorPasscode';
 import { useLabelPreferences } from '@/hooks/useLabelPreferences';
 import { useArmbandLabelData } from '@/hooks/queries/useArmbandLabelData';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -79,7 +79,7 @@ export const ArmbandLabelsReport: React.FC<ArmbandLabelsReportProps> = ({
   const template = LABEL_TEMPLATES[templateId];
   // A skip saved for a bigger sheet never runs past this one (MYK9-2073).
   const skip = Math.min(Math.max(0, prefs.skip), template.labelsPerSheet - 1);
-  const passcodes = useMemo(() => (showId ? generatePasscodesFromShowId(showId) : null), [showId]);
+  const passcode = useExhibitorPasscode(showId, config.showAccessCode);
 
   const parsedArmbands = parseArmbandSelection(armbandText);
   const selectionInvalid =
@@ -118,7 +118,8 @@ export const ArmbandLabelsReport: React.FC<ArmbandLabelsReportProps> = ({
   const items = useMemo(() => prepareArmbandLabelItems(filtered), [filtered]);
   const oneDogPrint = choice.dogKey !== null;
   const paperworkDescriptor = useMemo(() => {
-    if (filtered.length === 0) return null;
+    // No print while the show code is still being read: the paper would go out without it.
+    if (filtered.length === 0 || passcode.isReading) return null;
     const descriptor = buildArmbandPaperworkDescriptor(
       scope,
       filtered.map(entry => ({
@@ -149,8 +150,11 @@ export const ArmbandLabelsReport: React.FC<ArmbandLabelsReportProps> = ({
     return oneDogPrint
       ? { ...descriptor, coverage: { ...descriptor.coverage, oneDog: true } }
       : descriptor;
-  }, [filtered, filteredCandidates, scope, oneDogPrint]);
-  const pages = useMemo(() => buildLabelPages(template, items, skip), [template, items, skip]);
+  }, [filtered, filteredCandidates, scope, oneDogPrint, passcode.isReading]);
+  const pages = useMemo(
+    () => (passcode.isReading ? [] : buildLabelPages(template, items, skip)),
+    [template, items, skip, passcode.isReading]
+  );
 
   const numberDigits = useMemo(
     () => items.reduce((max, item) => Math.max(max, String(item.armband).length), 1),
@@ -162,7 +166,7 @@ export const ArmbandLabelsReport: React.FC<ArmbandLabelsReportProps> = ({
       labelHeight: template.labelHeight,
       labelWidth: template.labelWidth,
       numberDigits,
-      passcode: passcodes?.exhibitor,
+      passcode: passcode.code,
       wifiNetwork: config.venueWifi ? (wifiNetwork ?? undefined) : undefined,
       wifiPassword: config.venueWifi ? (wifiPassword ?? undefined) : undefined,
     }),
@@ -171,7 +175,7 @@ export const ArmbandLabelsReport: React.FC<ArmbandLabelsReportProps> = ({
       template.labelHeight,
       template.labelWidth,
       numberDigits,
-      passcodes,
+      passcode.code,
       wifiNetwork,
       wifiPassword,
     ]
@@ -228,7 +232,8 @@ export const ArmbandLabelsReport: React.FC<ArmbandLabelsReportProps> = ({
     }));
   };
 
-  if (isLoading) {
+  // Wait for the code too, so a quick Print cannot beat it onto paper without one.
+  if (isLoading || passcode.isReading) {
     return (
       <div
         role="status"
@@ -266,6 +271,12 @@ export const ArmbandLabelsReport: React.FC<ArmbandLabelsReportProps> = ({
       {usingCachedCopy && (
         <p role="status" className="mb-3 text-sm text-muted-foreground">
           Could not check for changes from other devices. These labels use this device&apos;s copy.
+        </p>
+      )}
+      {config.showAccessCode && !passcode.code && (
+        <p role="status" className="mb-3 text-sm text-muted-foreground">
+          The show code could not be read, so these labels print without it. Connect to the internet
+          and open the labels again.
         </p>
       )}
       <LabelSetupSection>

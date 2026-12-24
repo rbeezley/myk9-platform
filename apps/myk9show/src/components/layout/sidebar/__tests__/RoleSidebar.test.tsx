@@ -75,10 +75,10 @@ describe('RoleSidebar', () => {
   });
 
   it('identifies one current link for a club admin with club context', () => {
-    const config = buildUnifiedSidebarConfig(
-      [UserRole.CLUB_ADMIN],
-      { clubId: 'club-1', clubName: 'Heartland Club' }
-    );
+    const config = buildUnifiedSidebarConfig([UserRole.CLUB_ADMIN], {
+      clubId: 'club-1',
+      clubName: 'Heartland Club',
+    });
 
     render(<RoleSidebar config={config} />, { initialRoute: '/club-admin/members' });
 
@@ -90,10 +90,10 @@ describe('RoleSidebar', () => {
   });
 
   it('identifies the filtered club shows link instead of generic Shows', () => {
-    const config = buildUnifiedSidebarConfig(
-      [UserRole.CLUB_ADMIN],
-      { clubId: 'club-1', clubName: 'Heartland Club' }
-    );
+    const config = buildUnifiedSidebarConfig([UserRole.CLUB_ADMIN], {
+      clubId: 'club-1',
+      clubName: 'Heartland Club',
+    });
 
     render(<RoleSidebar config={config} />, { initialRoute: '/shows?club=club-1' });
 
@@ -102,10 +102,10 @@ describe('RoleSidebar', () => {
   });
 
   it('does not mark a filtered listing current on a show detail route', () => {
-    const config = buildUnifiedSidebarConfig(
-      [UserRole.CLUB_ADMIN],
-      { clubId: 'club-1', clubName: 'Heartland Club' }
-    );
+    const config = buildUnifiedSidebarConfig([UserRole.CLUB_ADMIN], {
+      clubId: 'club-1',
+      clubName: 'Heartland Club',
+    });
 
     render(<RoleSidebar config={config} />, { initialRoute: '/shows/show-1' });
 

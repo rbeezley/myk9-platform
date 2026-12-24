@@ -20,7 +20,8 @@ function renderRail(route: string, shows: RailShow[], variant: 'rail' | 'drawer'
 }
 
 const showsLink = () => screen.getByRole('link', { name: 'Shows' });
-const nextLink = () => screen.getByRole('link', {
+const nextLink = () =>
+  screen.getByRole('link', {
     name: new RegExp(`^Next: Heartland Spring…, .*Feb 13.*\\. ${LONG}$`),
   });
 

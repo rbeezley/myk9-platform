@@ -57,8 +57,7 @@ export const UnifiedAppLayout: React.FC = () => {
   const isSiteAdmin = roles.includes(UserRole.SITE_ADMIN);
   const { count: clubsWaiting } = useWaitingClubs({ enabled: isSiteAdmin });
   const sidebarConfig = useMemo(
-    () =>
-      buildUnifiedSidebarConfig(roles, clubContext, railShows, { clubsWaiting }),
+    () => buildUnifiedSidebarConfig(roles, clubContext, railShows, { clubsWaiting }),
     [roles, clubContext, railShows, clubsWaiting]
   );
   const { mobileOpen, setMobileOpen } = useSidebarLayoutState();

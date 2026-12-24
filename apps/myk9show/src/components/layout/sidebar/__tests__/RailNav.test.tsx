@@ -7,8 +7,11 @@ import { buildUnifiedSidebarConfig } from '../unifiedSidebarConfig';
 
 // No club context: the club is still resolving, so My Club stays the menu (no page to open).
 function renderClubAdminRail(initialRoute = '/dogs') {
-  const config = buildUnifiedSidebarConfig(
-    [UserRole.SECRETARY, UserRole.CLUB_ADMIN, UserRole.EXHIBITOR]);
+  const config = buildUnifiedSidebarConfig([
+    UserRole.SECRETARY,
+    UserRole.CLUB_ADMIN,
+    UserRole.EXHIBITOR,
+  ]);
   return render(<RoleSidebar config={config} variant="rail" />, { initialRoute });
 }
 

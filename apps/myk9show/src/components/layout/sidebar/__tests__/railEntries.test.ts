@@ -119,10 +119,7 @@ describe('buildRailEntries', () => {
 // MYK9-1525: a staff account that is also an exhibitor always has My Entries, entries or not.
 describe('My Entries for staff who are also exhibitors', () => {
   it('is on the secretary + exhibitor rail', () => {
-    const config = buildUnifiedSidebarConfig(
-      [UserRole.SECRETARY, UserRole.EXHIBITOR],
-      CLUB
-    );
+    const config = buildUnifiedSidebarConfig([UserRole.SECRETARY, UserRole.EXHIBITOR], CLUB);
     const hrefs = buildRailEntries(config.groups).flatMap(entry =>
       entry.kind === 'item' ? [entry.item.href] : []
     );
@@ -152,7 +149,17 @@ describe('rail order', () => {
   it('reads Home, the show, Ringside, the directories, My Entries, My Club for a secretary', () => {
     expect(
       railLabels([UserRole.SECRETARY, UserRole.CLUB_ADMIN, UserRole.EXHIBITOR], CURRENT)
-    ).toEqual(['Home', 'Fall Classic', 'Ringside', 'Shows', 'Dogs', 'People', 'Clubs', 'My Entries', 'My Club']);
+    ).toEqual([
+      'Home',
+      'Fall Classic',
+      'Ringside',
+      'Shows',
+      'Dogs',
+      'People',
+      'Clubs',
+      'My Entries',
+      'My Club',
+    ]);
   });
 
   it('puts Admin after My Entries and before My Club when the viewer holds every role', () => {
@@ -167,7 +174,18 @@ describe('rail order', () => {
         ],
         CURRENT
       )
-    ).toEqual(['Home', 'Fall Classic', 'Ringside', 'Shows', 'Dogs', 'People', 'Clubs', 'My Entries', 'Admin', 'My Club']);
+    ).toEqual([
+      'Home',
+      'Fall Classic',
+      'Ringside',
+      'Shows',
+      'Dogs',
+      'People',
+      'Clubs',
+      'My Entries',
+      'Admin',
+      'My Club',
+    ]);
   });
 
   it('starts a judge-only rail with Home, then Ringside', () => {

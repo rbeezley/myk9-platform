@@ -380,7 +380,11 @@ describe('buildUnifiedSidebarConfig — Phase 1 nav pruning', () => {
 });
 
 describe('buildUnifiedSidebarConfig — show shortcuts', () => {
-  const railShow = (id: string, name: string, reason: 'today' | 'pinned' | 'next' | 'finished') => ({
+  const railShow = (
+    id: string,
+    name: string,
+    reason: 'today' | 'pinned' | 'next' | 'finished'
+  ) => ({
     show: showFactory.build({ id, name, startDate: '2027-02-13', endDate: '2027-02-14' }),
     reason,
   });

@@ -157,6 +157,7 @@ const launchCriticalSqlTests = [
   'dogs_update_secretary_created_dogs_test.sql',
   'people_update_secretary_created_people_test.sql',
   'myk9_3437_account_holder_record_test.sql',
+  'myk9_3442_show_presence_channel_test.sql',
   'office_admin_rls_test.sql',
   'one_registry_per_show_test.sql',
   'entry_status_history_rls_test.sql',

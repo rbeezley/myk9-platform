@@ -151,9 +151,18 @@ export async function handleSmsOptIn(body: SmsOptInRequest, deps: SmsOptInDepend
     sms_consent_write_token: deps.createWriteToken(),
   };
 
-  if (!(await deps.preferences.saveConsent(write, current !== null))) {
-    throw new HttpError(409, 'Text alert settings changed. Please try again.');
+  // The code is used up by now, so every failure from here asks for a new one.
+  let saved: boolean;
+  try {
+    saved = await deps.preferences.saveConsent(write, current !== null);
+  } catch (error) {
+    console.error('sms-opt-in: failed to save consent', {
+      authUserId: deps.authUserId,
+      error: error instanceof Error ? error.message : 'unknown',
+    });
+    throw new HttpError(500, 'We could not turn on text alerts. Ask for a new code.');
   }
+  if (!saved) throw new HttpError(409, 'Text alert settings changed. Ask for a new code.');
 
   try {
     await deps.provider.send({ to: phone, body: buildSmsOptInConfirmation() });
@@ -170,7 +179,7 @@ export async function handleSmsOptIn(body: SmsOptInRequest, deps: SmsOptInDepend
       authUserId: deps.authUserId,
       error: error instanceof Error ? error.message : 'unknown',
     });
-    throw new HttpError(502, 'We could not send the confirmation. Please try again.');
+    throw new HttpError(502, 'We could not send the confirmation. Ask for a new code.');
   }
 
   return {

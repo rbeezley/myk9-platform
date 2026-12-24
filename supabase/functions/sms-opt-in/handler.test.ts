@@ -237,6 +237,15 @@ describe('handleSmsOptIn', () => {
     expect(claimSend).not.toHaveBeenCalled();
   });
 
+  it('asks for a new code when saving fails after the code is used', async () => {
+    saveConsent.mockRejectedValue(new Error('database unavailable'));
+    await expect(run()).rejects.toMatchObject({
+      status: 500,
+      message: expect.stringContaining('new code'),
+    });
+    expect(send).not.toHaveBeenCalled();
+  });
+
   it('clears consent when provider delivery fails', async () => {
     send.mockRejectedValue(new Error('network unavailable'));
 

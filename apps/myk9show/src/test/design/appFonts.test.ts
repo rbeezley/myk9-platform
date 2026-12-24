@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
@@ -10,7 +10,8 @@ import { describe, expect, it } from 'vitest';
 const appRoot = resolve(__dirname, '../../..');
 const fontsCss = readFileSync(join(appRoot, 'src/styles/fonts.css'), 'utf8');
 const faces = [...fontsCss.matchAll(/@font-face\s*{([^}]*)}/g)].map(match => match[1] ?? '');
-const fontFiles = faces.map(face => /url\(['"]([^'"]+)['"]\)/.exec(face)?.[1] ?? '');
+const fontUrls = faces.map(face => /url\(['"]([^'"]+)['"]\)/.exec(face)?.[1] ?? '');
+const fontFiles = fontUrls.map(url => url.replace(/\?no-inline$/, ''));
 
 function cssFiles(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap(entry => {
@@ -51,15 +52,33 @@ describe('app fonts', () => {
     expect(faces.filter(face => !/font-display:\s*swap/.test(face))).toEqual([]);
   });
 
-  it('covers Vietnamese names in every face, and lets the everyday files win an overlap', () => {
-    const subsets = fontFiles.map(
-      file => /-(vietnamese|latin-ext|latin)-(?:wght|opsz)-/.exec(file)?.[1]
+  it('offers every alphabet the Google stylesheet did, with the everyday files last', () => {
+    // Where two ranges overlap the last face declared wins, so the order matters too.
+    const alphabets: Record<string, string[]> = {};
+    for (const file of fontFiles) {
+      const [, font = file, alphabet = '', style = ''] =
+        /files\/(.+?)-(cyrillic-ext|cyrillic|greek|vietnamese|latin-ext|latin)-(?:wght|opsz)-(\w+)\.woff2$/.exec(
+          file
+        ) ?? [];
+      (alphabets[`${font} ${style}`] ??= []).push(alphabet);
+    }
+    const everyday = ['vietnamese', 'latin-ext', 'latin'];
+    expect(alphabets).toEqual({
+      'montserrat normal': ['cyrillic-ext', 'cyrillic', ...everyday],
+      'jetbrains-mono normal': ['cyrillic-ext', 'cyrillic', 'greek', ...everyday],
+      'fraunces normal': everyday,
+      'fraunces italic': everyday,
+      'playfair-display normal': ['cyrillic', ...everyday],
+      'playfair-display italic': ['cyrillic', ...everyday],
+    });
+  });
+
+  it('keeps every font a file of its own, which is all the security policy allows', () => {
+    // Vite embeds an asset under assetsInlineLimit (4096 bytes) as a data: URL unless told not to.
+    const embedded = fontUrls.filter(
+      url => !url.endsWith('?no-inline') && statSync(join(appRoot, 'node_modules', url)).size < 4096
     );
-    const faceCount = subsets.filter(subset => subset === 'latin').length;
-    expect(faceCount).toBe(6);
-    expect(subsets).toEqual(
-      Array.from({ length: faceCount }, () => ['vietnamese', 'latin-ext', 'latin']).flat()
-    );
+    expect(embedded).toEqual([]);
   });
 
   it('loads the font declarations with the app styles', () => {

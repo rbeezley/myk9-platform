@@ -26,6 +26,8 @@ test('exhibitor show page has no horizontal scroll at 390px (MYK9-1192)', async 
   await page.waitForTimeout(1500);
   // Positive control: without a rendered schedule row the width check proves nothing. A row is a
   // link whose accessible name is the class first and the armband last ("... — Armband 2001").
+  // The rows live under "By day"; the entries tab opens on "By dog".
+  await page.getByText('By day', { exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Where to be & when' })).toBeVisible();
   await expect(page.getByRole('link', { name: /Armband \d+$/ }).first()).toBeVisible();
 

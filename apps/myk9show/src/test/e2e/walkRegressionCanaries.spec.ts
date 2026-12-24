@@ -116,54 +116,31 @@ test('exhibitor schedule shows the confirmed judge, never "Judge TBD" (MYK9-494)
   }
   if (!target) dataAbsent('no show the demo exhibitor entered has a confirmed, named judge');
 
-  await page.goto(`/shows/${target.showId}?tab=schedule`);
-  await expect(page.getByRole('heading', { name: 'Show schedule' })).toBeVisible({
-    timeout: 30000,
-  });
-  await expect(page.getByTestId('compact-schedule-skeleton')).toHaveCount(0, { timeout: 30000 });
-  // Trial groups past the first of each day start collapsed; open them all.
-  // Their toggles read "Expand <trial> on <Weekday, Month D, YYYY>" and flip to
-  // "Collapse …" once open. Bounded, so a toggle that stops flipping fails
-  // instead of spinning.
-  const expanders = page.getByRole('button', { name: /^Expand .+ on \w+day, / });
-  for (let opened = 0; (await expanders.count()) > 0; opened += 1) {
-    expect(opened, 'a schedule trial group would not stay expanded').toBeLessThan(40);
-    await expanders.first().click();
-  }
-  // An instant count() read of rows still mounting is zero, and zero here
-  // means "skip as data-absent": the same empty-read trap judgeRead exists
-  // for. Wait until the rendered class rows exist and their count holds.
-  const classRows = page.locator('a[aria-label^="Open "][href*="/classes/"]');
-  let settled = -1;
-  await expect
-    .poll(
-      async () => {
-        const now = await classRows.count();
-        const stable = now > 0 && now === settled;
-        settled = now;
-        return stable;
-      },
-      { timeout: 30000, intervals: [500], message: 'the schedule never rendered its class rows' }
-    )
-    .toBe(true);
+  // A soft-deleted class keeps its assignment but has no schedule row.
+  const live = await requireRead<{ id: string }>(
+    page,
+    auth,
+    `classes?select=id&deleted_at=is.null&id=${inList([...target.judges.keys()])}`
+  );
+  if (live.length === 0) dataAbsent(`show ${target.showId}'s judged classes are all deleted`);
 
-  const checked: string[] = [];
-  for (const [classId, judgeName] of target.judges) {
-    // At most six rows render per trial, so a judged class may legitimately be
-    // behind "View N more classes". Only a rendered row is a claim.
-    const row = page.locator(`a[href$="/classes/${classId}"]`).first();
-    if ((await row.count()) === 0) continue;
+  await page.goto(`/shows/${target.showId}?tab=schedule`);
+  // The schedule shows one day and trial at a time, but its search spans them
+  // all, finds a class by its judge, and names that judge on every match.
+  const search = page.getByPlaceholder(/^Search \d+ class(es)? or a judge$/);
+  await expect(search).toBeVisible({ timeout: 30000 });
+
+  for (const { id } of live) {
+    const judgeName = target.judges.get(id)!;
+    await search.fill(judgeName);
+    const row = page.locator(`a[data-class-id="${id}"]`);
     await expect(
       row,
-      `class ${classId} has a confirmed judge, ${judgeName}; its schedule row must name them`
-    ).toContainText(judgeName);
-    await expect(row).not.toContainText('Judge TBD');
-    checked.push(classId);
+      `class ${id} has a confirmed judge, ${judgeName}; searching the schedule for them must list it`
+    ).toBeVisible({ timeout: 30000 });
+    await expect(row, `class ${id}'s row must name its judge`).toContainText(`Judge ${judgeName}`);
   }
-  if (checked.length === 0) {
-    dataAbsent(`none of show ${target.showId}'s judged classes is among the rendered rows`);
-  }
-  noteChecked(`${checked.length} judged class row(s) on show ${target.showId}`);
+  noteChecked(`${live.length} judged class row(s) on show ${target.showId}`);
   annotateBlockedWrites(ledger);
 });
 
@@ -490,11 +467,11 @@ test("a single-registry show's report catalog holds only that registry's forms (
   // the first version of this test passed on an empty list.
   const readCatalog = async () => {
     await expect(cards.first()).toBeVisible();
+    // The row's open button is named by its report (plus a hint on some rows);
+    // the icons beside the name carry no text.
     return await cards
-      .locator('button')
-      .evaluateAll(buttons =>
-        buttons.map(button => (button.querySelector('span')?.textContent ?? '').trim())
-      );
+      .locator('button[data-report-open]')
+      .evaluateAll(buttons => buttons.map(button => (button.textContent ?? '').trim()));
   };
   let names: string[] = [];
   await expect
@@ -507,6 +484,10 @@ test("a single-registry show's report catalog holds only that registry's forms (
     )
     .toEqual([]);
   expect(names.length, 'the report catalog must list reports').toBeGreaterThan(0);
+  expect(
+    names.filter(name => name === ''),
+    'every report row must be read by name'
+  ).toEqual([]);
   expect(names, `the ${target.registry} trial report must be offered`).toContain(
     TRIAL_REPORT[target.registry]
   );

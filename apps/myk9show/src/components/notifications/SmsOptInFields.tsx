@@ -31,7 +31,6 @@ export function SmsOptInFields({
   onRequestCode,
   onConfirmCode,
 }: SmsOptInFieldsProps) {
-  // Keyed to the typed number, so editing it goes back to the consent step.
   const [codeSentFor, setCodeSentFor] = useState<string | null>(null);
   const [code, setCode] = useState('');
   const awaitingCode = codeSentFor === phone;
@@ -53,7 +52,12 @@ export function SmsOptInFields({
           placeholder="(210) 555-0142"
           value={phone}
           disabled={disabled}
-          onChange={event => onPhoneChange(event.target.value)}
+          onChange={event => {
+            // An edited number starts again from consent, even if typed back.
+            setCodeSentFor(null);
+            setCode('');
+            onPhoneChange(event.target.value);
+          }}
           onBlur={onPhoneBlur}
         />
       </div>

@@ -70,4 +70,14 @@ describe('notification preference and SMS consent security migration', () => {
     expect(backfill).toContain('and sms_opt_out_at is null');
     expect(backfill).not.toContain('sms_enabled = true');
   });
+
+  it('serializes code sends and reaches both code functions only from the endpoint', () => {
+    const codes = readFileSync(
+      resolve(__dirname, '../../migrations/20261224194500_myk9_3444_sms_opt_in_codes.sql'),
+      'utf8'
+    );
+    expect(codes).toContain("hashtextextended('sms-code-send', 0)");
+    expect(endpoint).toContain("supabase.rpc('claim_sms_code_send'");
+    expect(endpoint).toContain("supabase.rpc('confirm_sms_opt_in_code'");
+  });
 });

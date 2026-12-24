@@ -312,6 +312,21 @@ describe('NotificationSettings', () => {
     await waitFor(() => expect(screen.queryByLabelText(/6-digit code/i)).not.toBeInTheDocument());
   });
 
+  it('goes back to consent when the number is edited, even if typed back', async () => {
+    render(<NotificationSettings />);
+    const input = await screen.findByLabelText(/mobile number/i);
+    fireEvent.change(input, { target: { value: '(210) 555-0142' } });
+    fireEvent.click(screen.getByRole('checkbox', { name: /Text me when my dog is close/i }));
+    fireEvent.click(screen.getByRole('button', { name: /text me a code/i }));
+    await screen.findByLabelText(/6-digit code/i);
+
+    fireEvent.change(input, { target: { value: '(210) 555-014' } });
+    fireEvent.change(input, { target: { value: '(210) 555-0142' } });
+
+    expect(screen.queryByLabelText(/6-digit code/i)).not.toBeInTheDocument();
+    expect(screen.getByRole('checkbox', { name: /Text me when my dog/i })).not.toBeChecked();
+  });
+
   it('rejects an unresolvable number before the opt-in request', async () => {
     render(<NotificationSettings />);
     fireEvent.change(await screen.findByLabelText(/mobile number/i), {

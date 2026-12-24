@@ -1,7 +1,7 @@
 import { HttpError } from '../_shared/http/responses.ts';
 import { isServedSmsNumber } from '../_shared/sms/servedNumbers.ts';
 import { buildSmsOptInCode, buildSmsOptInConfirmation, toE164 } from '../_shared/sms/smsMessage.ts';
-import type { SmsProvider } from '../_shared/sms/smsProvider.ts';
+import { smsDeliveryState, type SmsProvider } from '../_shared/sms/smsProvider.ts';
 
 export const SMS_CONSENT_TEXT_VERSION = 'sms-consent-v1';
 const SMS_CODE_TTL_MINUTES = 10;
@@ -186,24 +186,28 @@ async function sendCode(deps: SmsOptInDependencies, phone: string, source: SmsOp
   if (claim !== 'ok') throw new HttpError(...SEND_REFUSALS[claim]);
 
   const code = deps.createCode();
-  await deps.codes.save({
+  const pending: PendingSmsCode = {
     auth_user_id: deps.authUserId,
     phone_e164: phone,
     code_hash: await hashCode(deps.authUserId, phone, code),
     consent_text_version: SMS_CONSENT_TEXT_VERSION,
     opt_in_source: source,
     expires_at: new Date(deps.now().getTime() + SMS_CODE_TTL_MINUTES * 60_000).toISOString(),
-  });
+  };
 
+  // Stored after the send, so a refused resend leaves the earlier code working.
   try {
     await deps.provider.send({ to: phone, body: buildSmsOptInCode(code) });
   } catch (error) {
+    // Unless it was certainly not sent, the new code may still arrive.
+    if (smsDeliveryState(error) !== 'not-sent') await deps.codes.save(pending);
     console.error('sms-opt-in: code delivery failed', {
       authUserId: deps.authUserId,
       error: error instanceof Error ? error.message : 'unknown',
     });
     throw new HttpError(502, 'We could not send the code. Please try again.');
   }
+  await deps.codes.save(pending);
 
   return { status: 'code_sent' as const, phone };
 }

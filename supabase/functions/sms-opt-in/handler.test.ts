@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { SmsSendError } from '../_shared/sms/smsProvider';
 import { handleSmsOptIn, type SmsConsentRow } from './handler';
 
 const send = vi.fn();
@@ -152,6 +153,15 @@ describe('handleSmsOptIn', () => {
       body: expect.stringContaining('654321'),
     });
     expect(saveConsent).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['not-sent', 0],
+    ['unknown', 1],
+  ] as const)('after a %s delivery failure stores the new code %i times', async (state, saves) => {
+    send.mockRejectedValue(new SmsSendError('failed', state));
+    await expect(run({ code: undefined })).rejects.toMatchObject({ status: 502 });
+    expect(saveCode).toHaveBeenCalledTimes(saves);
   });
 
   it('confirms with the same hash it stored for that account and number', async () => {

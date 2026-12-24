@@ -153,6 +153,17 @@ revoke all on function public.confirm_sms_opt_in_code(uuid, text, text)
   from public, anon, authenticated;
 grant execute on function public.confirm_sms_opt_in_code(uuid, text, text) to service_role;
 
+-- An abandoned sign-up leaves a number and a code hash behind; nothing else
+-- would ever remove it.
+select cron.unschedule('sms-opt-in-code-cleanup')
+where exists (select 1 from cron.job where jobname = 'sms-opt-in-code-cleanup');
+
+select cron.schedule(
+  'sms-opt-in-code-cleanup',
+  '17 * * * *',
+  $cron$delete from public.sms_opt_in_codes where expires_at <= pg_catalog.now()$cron$
+);
+
 commit;
 
 notify pgrst, 'reload schema';

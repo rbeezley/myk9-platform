@@ -6,6 +6,19 @@ begin;
 insert into auth.users (id, email)
 values ('00000000-0000-0000-0000-000034440001', 'myk9-3444@example.test');
 
+do $$
+begin
+  if not has_function_privilege('service_role', 'public.claim_sms_code_send(uuid,text)', 'EXECUTE')
+     or not has_function_privilege(
+       'service_role', 'public.confirm_sms_opt_in_code(uuid,text,text)', 'EXECUTE')
+  then
+    raise exception 'FAIL service_role cannot run the code functions';
+  end if;
+  if not exists (select 1 from cron.job where jobname = 'sms-opt-in-code-cleanup') then
+    raise exception 'FAIL expired codes are never removed';
+  end if;
+end $$;
+
 set local role authenticated;
 do $$
 begin
@@ -42,6 +55,13 @@ begin
   select gen_random_uuid(), v_phone from generate_series(1, 3);
   v_answer := public.claim_sms_code_send(v_user, v_phone);
   if v_answer <> 'too_soon' then raise exception 'FAIL fourth send answered %', v_answer; end if;
+  delete from public.sms_opt_in_attempts;
+
+  -- Ten-minute window per account, across different numbers.
+  insert into public.sms_opt_in_attempts (auth_user_id, phone_e164)
+  select v_user, '+1210555' || (2000 + n) from generate_series(1, 3) n;
+  v_answer := public.claim_sms_code_send(v_user, v_phone);
+  if v_answer <> 'too_soon' then raise exception 'FAIL fourth account send answered %', v_answer; end if;
   delete from public.sms_opt_in_attempts;
 
   -- Per-account daily cap: four earlier today allow one more, five do not.

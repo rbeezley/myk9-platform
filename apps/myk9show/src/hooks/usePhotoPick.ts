@@ -1,5 +1,9 @@
 import { useCallback, useEffect, useRef } from 'react';
+import { notifications } from '@/lib/notifications';
+import { ALLOWED_IMAGE_TYPES, MAX_FILE_SIZE } from '@/services/imageUploadService';
 import { shrinkImageFile, type ImageKind } from '@/utils/shrinkImage';
+
+const ALLOWED_TYPES: readonly string[] = ALLOWED_IMAGE_TYPES;
 
 /**
  * Turn a chosen photo into the shrunk data URL a photo dialog previews and saves.
@@ -21,10 +25,20 @@ export function usePhotoPick(
 
   return useCallback(
     (file: File) => {
+      // A dropped file skips the input's `accept`, and this one is saved as it is read.
+      if (!ALLOWED_TYPES.includes(file.type)) {
+        notifications.error('Please choose a JPEG, PNG, WebP, or GIF image.');
+        return;
+      }
       const pick = ++latest.current;
       setPreview(null);
       void shrinkImageFile(file, kind).then(photo => {
         if (pick !== latest.current) return;
+        // Checked after shrinking, so a large phone photo still goes through.
+        if (photo.size > MAX_FILE_SIZE) {
+          notifications.error('That picture is too large. Maximum size is 5MB.');
+          return;
+        }
         const reader = new FileReader();
         reader.onload = ev => {
           if (pick === latest.current) setPreview(ev.target?.result as string);

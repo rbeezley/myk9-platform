@@ -73,6 +73,14 @@ describe('shrinkImageFile', () => {
     expect(result.name).toBe('logo.png');
   });
 
+  it('converts a small WebP logo, which the premium PDF cannot draw', async () => {
+    stubBitmap(300, 300);
+
+    const result = await shrinkImageFile(fileOf('mark.webp', 'image/webp', 500), 'logo');
+
+    expect(result.type).toBe('image/jpeg');
+  });
+
   it('leaves an already small photo alone', async () => {
     stubBitmap(500, 400);
     const file = fileOf('small.jpg', 'image/jpeg', 50_000);
@@ -116,6 +124,6 @@ describe('shrinkImageFile when re-encoding does not help', () => {
     });
     const file = fileOf('art.webp', 'image/webp', 500_000);
 
-    expect(await shrinkImageFile(file, 'cover')).toBe(file);
+    expect(await shrinkImageFile(file, 'dog')).toBe(file);
   });
 });

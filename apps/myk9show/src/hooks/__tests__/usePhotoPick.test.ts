@@ -43,6 +43,17 @@ describe('usePhotoPick', () => {
     expect(shrinkImageFile).toHaveBeenCalledWith(expect.any(File), 'dog');
   });
 
+  it('refuses a dropped file that is not a picture', async () => {
+    const setPreview = vi.fn();
+    const { result } = renderHook(() => usePhotoPick('person', true, setPreview));
+
+    act(() => result.current(new File(['%PDF'], 'entry.pdf', { type: 'application/pdf' })));
+    await settle();
+
+    expect(setPreview).not.toHaveBeenCalled();
+    expect(shrinkImageFile).not.toHaveBeenCalled();
+  });
+
   it('drops a pick that finishes after the dialog closed', async () => {
     const finish = deferShrinks();
     const setPreview = vi.fn();

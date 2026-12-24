@@ -11,6 +11,8 @@ const MAX_EDGE = { cover: 1600, dog: 1200, person: 800, logo: 600 } as const;
 export type ImageKind = keyof typeof MAX_EDGE;
 
 const TARGET_BYTES = 400 * 1024;
+/** The storage bucket's limit. */
+const MAX_BYTES = 5 * 1024 * 1024;
 const JPEG_QUALITIES = [0.82, 0.72, 0.62];
 
 function toBlob(canvas: HTMLCanvasElement, type: string, quality?: number): Promise<Blob | null> {
@@ -51,7 +53,9 @@ export async function shrinkImageFile(file: File, kind: ImageKind): Promise<File
     // 'from-image' applies the phone's rotation tag, which re-encoding drops.
     const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
     const scale = Math.min(1, MAX_EDGE[kind] / Math.max(bitmap.width, bitmap.height));
-    if (scale === 1 && file.size <= TARGET_BYTES) {
+    // The premium PDF cannot draw WebP, so covers and logos are converted even when small.
+    const mustConvert = file.type === 'image/webp' && (kind === 'cover' || kind === 'logo');
+    if (!mustConvert && scale === 1 && file.size <= TARGET_BYTES) {
       bitmap.close();
       return file;
     }
@@ -70,7 +74,7 @@ export async function shrinkImageFile(file: File, kind: ImageKind): Promise<File
 
     const blob = await encode(canvas, ctx, file.type);
     // A see-through picture re-encoded as PNG can come out bigger than it went in.
-    if (!blob || blob.size >= file.size) return file;
+    if (!blob || blob.size >= (mustConvert ? MAX_BYTES : file.size)) return file;
 
     const stem = file.name.replace(/\.[^.]*$/, '') || 'photo';
     const extension = blob.type === 'image/png' ? 'png' : 'jpg';

@@ -46,7 +46,8 @@ export function useAvatarUpload({ onSuccess }: UseAvatarUploadOptions) {
       }
 
       const photo = await shrinkImageFile(file, 'person');
-      const ext = photo.name.split('.').pop() || 'jpg';
+      // Named from the chosen file, so a replacement still overwrites the old object.
+      const ext = file.name.split('.').pop() || 'jpg';
       // Path must use auth.uid() as the second segment — Storage RLS policy
       // "Users can upload their own profile photos" checks foldername[2] = auth.uid().
       const path = `profiles/${authUid}/avatar.${ext}`;

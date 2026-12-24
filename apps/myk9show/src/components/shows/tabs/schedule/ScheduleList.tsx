@@ -9,7 +9,7 @@ import { usePageExportAction } from '@/features/actions/pageEditTarget';
 import { calendarDayInZone } from '@/pages/MyEntriesPage/modules/showPastInZones';
 import { exportRowsCsv } from '@/utils/downloadCsv';
 import { formatRingLabel } from '@/utils/ringLabel';
-import { classTrialLabel, type ClassInfo } from '../classInfo';
+import { trialLabelFor, type ClassInfo } from '../classInfo';
 import { ScheduleClassRow } from './ScheduleClassRow';
 import { ScheduleElementCard } from './ScheduleElementCard';
 import {
@@ -21,7 +21,7 @@ import {
   searchClasses,
 } from './scheduleModel';
 import { scheduleNames } from './scheduleNames';
-import { scheduleStatusText } from './scheduleStatus';
+import { scheduleStatusText } from './scheduleText';
 
 const CLASS_NOUN = ['class', 'classes'] as const;
 
@@ -77,8 +77,10 @@ export function ScheduleList({
       classExportRows(
         exported.map(cls => ({
           ...cls,
+          // The names on screen, so two that differ there differ in the file too.
+          level: [cls.level, names.extra(cls)].filter(Boolean).join(' '),
+          trialLabel: trialLabelFor({ trialDate: cls.trialDate, trialName: names.trial(cls) }),
           status: scheduleStatusText(cls),
-          trialLabel: classTrialLabel(cls),
         }))
       )
     );

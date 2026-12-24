@@ -1,21 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, userEvent } from '@/test/utils/testUtils';
+import {
+  captureCsvDownload,
+  registeredPageExports,
+  resetPageExports,
+} from '@/test/utils/csvDownload';
 import { ScheduleList } from '../ScheduleList';
 import { scheduleFixture } from './scheduleFixture';
 
-const exportRowsCsv = vi.hoisted(() => vi.fn());
-vi.mock('@/utils/downloadCsv', async importOriginal => ({
-  ...(await importOriginal<typeof import('@/utils/downloadCsv')>()),
-  exportRowsCsv,
-}));
-// The export button the header's Actions menu would press.
-const pageExport = vi.hoisted(() => ({ run: () => {}, enabled: false }));
-vi.mock('@/features/actions/pageEditTarget', () => ({
-  usePageExportAction: ({ run, enabled }: { run: () => void; enabled: boolean }) => {
-    pageExport.run = run;
-    pageExport.enabled = enabled;
-  },
-}));
+// The real export registration and CSV download run; only who is signed in is chosen.
+const auth = vi.hoisted(() => ({ user: { id: 'u1' } as { id: string } | null }));
+vi.mock('@/hooks/useAuthContext', () => ({ useAuthContext: () => ({ user: auth.user }) }));
 
 function renderList(classes = scheduleFixture()) {
   return render(
@@ -32,12 +27,21 @@ function renderList(classes = scheduleFixture()) {
 const rowIds = () =>
   Array.from(document.querySelectorAll('[data-class-id]'), a => a.getAttribute('data-class-id'));
 
-/** The rows of the last export, keyed by column. */
-function exportedRows() {
-  const [, headers, rows] = exportRowsCsv.mock.calls.at(-1)!;
-  return (rows as unknown[][]).map(row =>
-    Object.fromEntries((headers as string[]).map((header, i) => [header, row[i]]))
-  );
+/** The CSV the header's Actions export writes, one object per row. */
+function download(run = () => registeredPageExports()[0]!.run()) {
+  const capture = captureCsvDownload();
+  try {
+    run();
+    const [header, ...lines] = capture.csv().trim().split('\n');
+    const columns = header!.split(',');
+    const rows = lines.map(line => {
+      const cells = line.split(/,(?=(?:[^"]*"[^"]*")*[^"]*$)/).map(c => c.replace(/^"|"$/g, ''));
+      return Object.fromEntries(columns.map((column, i) => [column, cells[i]]));
+    });
+    return { header: header!, rows };
+  } finally {
+    capture.restore();
+  }
 }
 
 describe('ScheduleList (MYK9-3463)', () => {
@@ -45,9 +49,10 @@ describe('ScheduleList (MYK9-3463)', () => {
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2026-12-20T12:00:00Z'));
-    exportRowsCsv.mockClear();
+    auth.user = { id: 'u1' };
   });
   afterEach(() => {
+    resetPageExports();
     vi.useRealTimers();
   });
 
@@ -88,20 +93,19 @@ describe('ScheduleList (MYK9-3463)', () => {
     expect(rowIds()).toEqual(['d0t0-Container-Novice']);
   });
 
-  it('registers an export of the whole show, rings only where posted', () => {
+  it('registers one export of the whole show, rings only where posted', () => {
     renderList();
-    expect(pageExport.enabled).toBe(true);
-    pageExport.run();
-    expect(exportRowsCsv.mock.calls[0]![0]).toBe('classes');
-    const rows = exportedRows();
+    expect(registeredPageExports().map(item => item.id)).toEqual(['classes']);
+    const { header, rows } = download();
+    expect(header).toBe('Trial,Element,Level,Section,Judge,Time,Ring,Status,Entries');
     expect(rows).toHaveLength(16);
     expect(rows[0]).toMatchObject({
       Element: 'Interior',
       Level: 'Master',
       Judge: 'Pat Donovan',
-      Ring: null,
+      Ring: '',
       Status: 'Not started',
-      Entries: 4,
+      Entries: '4',
     });
     expect(rows.find(r => r.Element === 'Container')?.Ring).toBe('1');
   });
@@ -111,12 +115,40 @@ describe('ScheduleList (MYK9-3463)', () => {
     renderList();
     await user.click(screen.getByRole('switch', { name: 'Mine only' }));
     await user.type(screen.getByRole('textbox'), 'container');
-    pageExport.run();
     // Of 16 classes: the viewer's Container Novice, in each of the first day's trials.
-    expect(exportedRows().map(r => [r.Element, r.Level])).toEqual([
+    expect(download().rows.map(r => [r.Element, r.Level])).toEqual([
       ['Container', 'Novice'],
       ['Container', 'Novice'],
     ]);
+  });
+
+  it('keeps names that differ on screen different in the file', () => {
+    const [base] = scheduleFixture();
+    renderList([
+      { ...base!, id: 'a', className: 'Interior Master' },
+      { ...base!, id: 'b', className: 'Interior Master Preliminary' },
+    ]);
+    expect(download().rows.map(r => r.Level)).toEqual(['Master', 'Master Preliminary']);
+  });
+
+  it('writes "Awaiting results" for a past unscored class', () => {
+    vi.setSystemTime(new Date('2027-01-05T12:00:00Z'));
+    renderList();
+    expect(download().rows[0]!.Status).toBe('Awaiting results');
+  });
+
+  it('gives a signed-out visitor the same export on the page', async () => {
+    auth.user = null;
+    const user = userEvent.setup();
+    renderList();
+    const button = screen.getByRole('button', { name: 'Export CSV' });
+    const capture = captureCsvDownload();
+    try {
+      await user.click(button);
+      expect(capture.csv().trim().split('\n')).toHaveLength(17);
+    } finally {
+      capture.restore();
+    }
   });
 
   it('reads "Awaiting results" after the trial day, and says when no judge is named', () => {
@@ -149,7 +181,7 @@ describe('ScheduleList (MYK9-3463)', () => {
     renderList();
     await user.type(screen.getByRole('textbox'), 'zzz');
     expect(screen.getByRole('link', { name: 'Trial details' })).toBeInTheDocument();
-    expect(pageExport.enabled).toBe(false);
+    expect(registeredPageExports()).toEqual([]);
   });
 
   it('says so when no classes are set up', () => {

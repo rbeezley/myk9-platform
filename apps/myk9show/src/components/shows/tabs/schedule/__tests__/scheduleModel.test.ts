@@ -119,8 +119,17 @@ describe('search covers what a row says (MYK9-3463)', () => {
     'saturday',
     '4 entries',
     'my entry',
+    'judge to be announced',
   ])('finds a class by "%s"', query => {
     expect(searchClasses([cls], query)).toHaveLength(1);
+  });
+});
+
+describe('search matches the words as the row shows them', () => {
+  const [base] = scheduleFixture() as [ClassInfo];
+
+  it.each(['judge pat donovan', '1 entry'])('finds a class by "%s"', query => {
+    expect(searchClasses([{ ...base, entryCount: 1 }], query)).toHaveLength(1);
   });
 });
 

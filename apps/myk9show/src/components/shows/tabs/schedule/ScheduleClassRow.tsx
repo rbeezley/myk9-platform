@@ -4,7 +4,7 @@ import { getClassDetailHref } from '@/utils/classDetailHref';
 import { pastClassStatusLabel } from '@/utils/pastClassStatus';
 import type { ClassInfo } from '../classInfo';
 import { shortDogNames } from './dogNames';
-import { scheduleStatusText } from './scheduleStatus';
+import { entriesText, scheduleStatusText } from './scheduleText';
 
 interface ScheduleClassRowProps {
   showId: string;
@@ -26,10 +26,7 @@ export function ScheduleClassRow({
   dogNames,
   showTime = true,
 }: ScheduleClassRowProps) {
-  const entries =
-    cls.entryCount == null
-      ? 'Entries unavailable'
-      : `${cls.entryCount} ${cls.entryCount === 1 ? 'entry' : 'entries'}`;
+  const entries = entriesText(cls);
   const status =
     getStatusDescriptor('class', cls.status).shape === 'not-started'
       ? pastClassStatusLabel(cls)

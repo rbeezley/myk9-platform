@@ -9,17 +9,11 @@ import {
   type JudgePlacement,
 } from '@/features/_shared/judgePlacement';
 import { formatEntryDate } from '@/lib/format/dates';
-import {
-  isUnsetJudgeName,
-  judgeNameOrUnsetLabel,
-  UNSET_JUDGE_LABEL,
-  UNSET_JUDGE_STORED_TEXT,
-} from '@/utils/classJudgeDisplay';
-import { formatRingLabel } from '@/utils/ringLabel';
+import { isUnsetJudgeName } from '@/utils/classJudgeDisplay';
 import { compareLevels } from '@/utils/schedule-summary';
-import { classTrialLabel, type ClassInfo } from '../classInfo';
+import type { ClassInfo } from '../classInfo';
 import { scheduleNames, type ScheduleNames } from './scheduleNames';
-import { scheduleStatusText } from './scheduleStatus';
+import { classSearchText } from './scheduleText';
 
 export interface ScheduleElement {
   element: string;
@@ -136,10 +130,7 @@ export function defaultDayIndex(days: readonly ScheduleDay[], today: string): nu
   return index >= 0 ? index : Math.max(days.length - 1, 0);
 }
 
-/**
- * Every word typed must be found somewhere in what the row and its headings say: element, level,
- * class name, trial, time, status, entries, ring and judge (or that none is announced).
- */
+/** Every word typed must be found somewhere in what the class's row and headings say. */
 export function searchClasses(
   classes: readonly ClassInfo[],
   query: string,
@@ -148,26 +139,7 @@ export function searchClasses(
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
   if (words.length === 0) return [...classes];
   return classes.filter(cls => {
-    const judge =
-      judgeOfClass(cls)?.name ??
-      `${judgeNameOrUnsetLabel(cls.judgeName, { compact: true })} ${UNSET_JUDGE_LABEL} ${UNSET_JUDGE_STORED_TEXT}`;
-    const text = [
-      cls.element,
-      names.level(cls),
-      cls.section,
-      cls.className,
-      cls.name,
-      names.trial(cls),
-      classTrialLabel(cls),
-      cls.time,
-      scheduleStatusText(cls),
-      cls.entryCount == null ? 'entries unavailable' : `${cls.entryCount} entries`,
-      cls.userHasEntry ? 'my entry' : '',
-      formatRingLabel(cls.ring),
-      judge,
-    ]
-      .join(' ')
-      .toLowerCase();
+    const text = classSearchText(cls, names);
     return words.every(word => text.includes(word));
   });
 }

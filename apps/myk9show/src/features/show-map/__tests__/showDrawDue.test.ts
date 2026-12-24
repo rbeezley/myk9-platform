@@ -7,7 +7,11 @@ const facts: ShowDrawFacts = {
   status: 'published',
   ended: true,
   drawCloseDate: '2026-12-22',
+  drawCloseTime: null,
+  entryOpenDate: null,
+  entryOpenTime: null,
   entryCloseDate: '2027-01-30',
+  entryCloseTime: null,
   heldOn: null,
   heldTime: null,
 };
@@ -22,6 +26,16 @@ describe('buildDrawDue (MYK9-3423)', () => {
       reason:
         'The draw period ended Tue, Dec 22. Enter every mailed entry received by then first. Online entries are paused until the draw runs.',
     });
+  });
+
+  it('ignores a draw period end that falls before entries open, as the server does', () => {
+    const built = due({
+      drawCloseDate: '2026-11-01',
+      entryOpenDate: '2026-11-15',
+      entryCloseDate: '2026-12-22',
+    });
+    expect(built?.reason).toContain('The draw period ended Tue, Dec 22.');
+    expect(built?.reason).not.toContain('Online entries are paused');
   });
 
   it('says nothing before the period ends or on a show exhibitors cannot enter', () => {

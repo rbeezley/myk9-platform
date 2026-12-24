@@ -3,6 +3,7 @@
 // (`show_draw_period_ended`: draw period over and no draw yet), never worked out here.
 
 import { entryPickDay } from '@/features/_shared/entryWindowPick';
+import { drawPeriodEnd } from '@/features/premium/premiumEntryTerms';
 import { zonedTimeToUtcDate } from '@/features/lifecycle-emails/schedule';
 import { formatTime, formatWeekdayMonthDay } from '@/lib/format/dates';
 
@@ -10,7 +11,11 @@ export interface ShowDrawFacts {
   status: string | null;
   ended: boolean;
   drawCloseDate: string | null;
+  drawCloseTime: string | null;
+  entryOpenDate: string | null;
+  entryOpenTime: string | null;
   entryCloseDate: string | null;
+  entryCloseTime: string | null;
   /** shows.draw_held_on / draw_held_time: the announced draw day and time. */
   heldOn: string | null;
   heldTime: string | null;
@@ -19,6 +24,14 @@ export interface ShowDrawFacts {
 export interface DrawDue {
   label: string;
   reason: string;
+}
+
+/**
+ * The statuses the server will run a draw on. 'upcoming' is the older name its draw functions
+ * still accept; a draft cannot take entries yet, and a closed or cancelled show never draws.
+ */
+export function canDraw(status: string | null): boolean {
+  return status === 'published' || status === 'upcoming';
 }
 
 /** The instant of a wall-clock day and time in the show's zone. */
@@ -32,17 +45,16 @@ function instantOf(day: string, time: string | null, timeZone: string): Date {
 }
 
 export function buildDrawDue(facts: ShowDrawFacts, now: Date, timeZone: string): DrawDue | null {
-  // An unpublished show cannot take entries yet; publishing is what needs attention there.
-  // 'upcoming' is the older name the server's draw functions still accept.
-  if ((facts.status !== 'published' && facts.status !== 'upcoming') || !facts.ended) return null;
+  if (!canDraw(facts.status) || !facts.ended) return null;
 
-  const drawDay = entryPickDay(facts.drawCloseDate);
+  // Null when the draw period ends with entries, including an end the server ignores.
+  const ownEnd = drawPeriodEnd({ ...facts, drawRan: false });
   const closeDay = entryPickDay(facts.entryCloseDate);
-  const endDay = [drawDay, closeDay].filter((day): day is string => day !== null).sort()[0];
+  const endDay = ownEnd?.day ?? closeDay;
   const today = new Intl.DateTimeFormat('en-CA', { timeZone }).format(now);
   // Only say entries are paused when they would otherwise be open. On the closing day itself the
   // line is left out rather than guessed at.
-  const paused = drawDay !== null && (closeDay === null || today < closeDay);
+  const paused = ownEnd !== null && (closeDay === null || today < closeDay);
 
   const heldDay = entryPickDay(facts.heldOn);
   const announced = heldDay ? instantOf(heldDay, facts.heldTime, timeZone) : null;

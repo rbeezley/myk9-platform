@@ -95,4 +95,13 @@ describe('useShowDraw (MYK9-3423)', () => {
     await waitFor(() => expect(result.current.pending).toBe(false));
     expect(result.current.unread).toBe(false);
   });
+
+  it('neither waits for nor reports unchecked a closed show whose draw never ran', async () => {
+    window.localStorage.setItem('myk9.drawAwaiting.v1.show-1', '1');
+    server({ ...show, status: 'completed' }, []);
+    const { result } = mount();
+    await waitFor(() => expect(result.current.draw).toEqual({ run: false }));
+    expect(mocks.rpc).not.toHaveBeenCalled();
+    expect(window.localStorage.getItem('myk9.drawAwaiting.v1.show-1')).toBeNull();
+  });
 });

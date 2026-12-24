@@ -434,7 +434,7 @@ export const PINNED_SCRIPTS: readonly PinnedScript[] = [
 export const PINNED_RAW_INVOCATIONS: readonly string[] = [
   'pnpm install --frozen-lockfile',
   "pnpm -r --filter='./packages/*' build",
-  "pnpm exec vitest run --reporter=default --reporter=blob --outputFile.blob=.vitest-reports/shard-${{ matrix.shard }}.json --exclude '**/integration/**' --exclude '**/debug-*.test.*' --sequence.shuffle --shard=${{ matrix.shard }}/6 --coverage",
+  "pnpm exec vitest run --reporter=default --reporter=blob --outputFile.blob=.vitest-reports/shard-${{ matrix.shard }}.json --exclude '**/integration/**' --exclude '**/debug-*.test.*' --sequence.shuffle --shard=${{ matrix.shard }}/8 --coverage",
   'pnpm exec vitest run --coverage --coverage.reporter=text-summary --coverage.reporter=json-summary --mergeReports=.vitest-reports',
   'pnpm exec tsx scripts/verify-e2e-auth-preflight.ts --check-roles secretary admin judge',
   'pnpm exec tsx scripts/verify-e2e-auth-preflight.ts --check-roles secretary exhibitor',

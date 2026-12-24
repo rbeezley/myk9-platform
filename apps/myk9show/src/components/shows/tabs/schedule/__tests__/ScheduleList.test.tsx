@@ -95,6 +95,8 @@ describe('ScheduleList (MYK9-3463)', () => {
 
   it('registers one export of the whole show, rings only where posted', () => {
     renderList();
+    // Signed in, the export is in the header's Actions menu, not repeated on the page.
+    expect(screen.queryByRole('button', { name: 'Export CSV' })).not.toBeInTheDocument();
     expect(registeredPageExports().map(item => item.id)).toEqual(['classes']);
     const { header, rows } = download();
     expect(header).toBe('Trial,Element,Level,Section,Judge,Time,Ring,Status,Entries');
@@ -145,7 +147,9 @@ describe('ScheduleList (MYK9-3463)', () => {
     const capture = captureCsvDownload();
     try {
       await user.click(button);
-      expect(capture.csv().trim().split('\n')).toHaveLength(17);
+      const lines = capture.csv().trim().split('\n');
+      expect(lines[0]).toBe('Trial,Element,Level,Section,Judge,Time,Ring,Status,Entries');
+      expect(lines).toHaveLength(17);
     } finally {
       capture.restore();
     }

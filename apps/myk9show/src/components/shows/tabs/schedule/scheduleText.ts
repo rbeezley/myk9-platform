@@ -3,7 +3,12 @@
  * a viewer can see is what they can search for and what they download (MYK9-3463).
  */
 import { getStatusDescriptor } from '@/components/status';
-import { isUnsetJudgeName, judgeLine, UNSET_JUDGE_STORED_TEXT } from '@/utils/classJudgeDisplay';
+import {
+  isUnsetJudgeName,
+  judgeLine,
+  UNSET_JUDGE_SHORT_LABEL,
+  UNSET_JUDGE_STORED_TEXT,
+} from '@/utils/classJudgeDisplay';
 import { pastClassStatusLabel } from '@/utils/pastClassStatus';
 import { formatRingLabel } from '@/utils/ringLabel';
 import { classTrialLabel, type ClassInfo } from '../classInfo';
@@ -34,9 +39,10 @@ export function classSearchText(cls: ClassInfo, names: ScheduleNames): string {
     entriesText(cls),
     cls.userHasEntry ? 'My entry' : '',
     formatRingLabel(cls.ring),
-    // "Judge Pat Donovan" or "Judge to be announced"; TBD is how an unset judge is stored.
+    // "Judge Pat Donovan" or "Judge to be announced". An unset judge is also found by the short
+    // label other lists use and by TBD, which is how it is stored.
     judgeLine(isUnsetJudgeName(cls.judgeName) ? null : cls.judgeName),
-    isUnsetJudgeName(cls.judgeName) ? UNSET_JUDGE_STORED_TEXT : '',
+    isUnsetJudgeName(cls.judgeName) ? `${UNSET_JUDGE_SHORT_LABEL} ${UNSET_JUDGE_STORED_TEXT}` : '',
   ]
     .join(' ')
     .toLowerCase();

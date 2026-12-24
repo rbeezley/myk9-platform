@@ -120,6 +120,7 @@ describe('search covers what a row says (MYK9-3463)', () => {
     '4 entries',
     'my entry',
     'judge to be announced',
+    'no judge yet',
   ])('finds a class by "%s"', query => {
     expect(searchClasses([cls], query)).toHaveLength(1);
   });

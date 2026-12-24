@@ -15,7 +15,13 @@ import {
   notifyChunkUnavailable,
 } from './swOnDemandChunks';
 import { OFFLINE_SHELL_ALLOWLIST, loadRingsideNavigation } from './ringsideNavigation';
-import { VENUE_DISPLAY_HELD_TAG, presentPush } from './swVenueDisplay';
+import {
+  VENUE_DISPLAY_HELD_TAG,
+  VENUE_DISPLAY_HELD_TITLE,
+  presentPush,
+  venueDisplayHeldNoticeOptions,
+} from './swVenueDisplay';
+import { isPushReleaseOwed, presentReleasedPush } from './pushReleaseFlag';
 
 type ChunkCachePlugin = NonNullable<
   NonNullable<ConstructorParameters<typeof CacheFirst>[0]>['plugins']
@@ -97,15 +103,28 @@ self.addEventListener('push', (event: PushEvent) => {
       data: payload,
     };
 
-    // A visible venue display (the TV board) never shows the push: it waits in
-    // the owner's inbox instead (MYK9-3306).
     event.waitUntil(
-      presentPush(title, options, {
-        matchWindowClients: () =>
-          self.clients.matchAll({ type: 'window', includeUncontrolled: true }),
-        showNotification: (t, o) => self.registration.showNotification(t, o),
-        getNotifications: () => self.registration.getNotifications(),
-        userAgent: self.navigator.userAgent,
+      isPushReleaseOwed().then(owed => {
+        // MYK9-3545: meant for someone who signed out of this browser.
+        if (owed) {
+          return presentReleasedPush({
+            showNeutralNotice: () =>
+              self.registration.showNotification(
+                VENUE_DISPLAY_HELD_TITLE,
+                venueDisplayHeldNoticeOptions()
+              ),
+            getSubscription: () => self.registration.pushManager.getSubscription(),
+          });
+        }
+        // A visible venue display (the TV board) never shows the push: it waits
+        // in the owner's inbox instead (MYK9-3306).
+        return presentPush(title, options, {
+          matchWindowClients: () =>
+            self.clients.matchAll({ type: 'window', includeUncontrolled: true }),
+          showNotification: (t, o) => self.registration.showNotification(t, o),
+          getNotifications: () => self.registration.getNotifications(),
+          userAgent: self.navigator.userAgent,
+        });
       })
     );
   } catch {

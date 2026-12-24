@@ -208,6 +208,10 @@ export function useAuth() {
         }
       }
 
+      // MYK9-3545: an expired or revoked session turns push off at once, and a
+      // sign-in finishes a release that an earlier sign-out could not.
+      if (_event === 'SIGNED_OUT' || _event === 'SIGNED_IN') void dropSignedOutDevicePush();
+
       // Clear the cached per-user appearance preferences on ANY sign-out —
       // explicit signOut, suspension-forced, session expiry, or another tab —
       // so the next user on a shared browser doesn't inherit them.
@@ -392,7 +396,7 @@ export function useAuth() {
    */
   const signOut = useCallback(async (returnTo?: string) => {
     // MYK9-3447: first, because deleting this device's row needs the session.
-    await deleteDevicePushRow();
+    const restorePushRow = await deleteDevicePushRow();
     const { error: globalError } = await supabase.auth.signOut();
     if (globalError) {
       // supabase-js 2.119+ keeps the session when the server request fails (offline, 5xx).
@@ -402,6 +406,7 @@ export function useAuth() {
       if (localError) {
         const { data } = await supabase.auth.getSession();
         if (data.session) {
+          await restorePushRow();
           throw localError;
         }
       }

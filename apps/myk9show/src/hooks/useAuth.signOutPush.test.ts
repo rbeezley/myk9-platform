@@ -108,4 +108,14 @@ describe('useAuth sign-out releases the device push subscription', () => {
 
     expect(push.unsubscribeFromPush).not.toHaveBeenCalled();
   });
+
+  it('unsubscribes at once when the session ends on its own', async () => {
+    const { result } = renderHook(() => useAuth());
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    localStorage.clear(); // auth-js removes the expired or revoked session first
+
+    act(() => auth.listener?.('SIGNED_OUT', null));
+
+    await waitFor(() => expect(push.unsubscribeFromPush).toHaveBeenCalled());
+  });
 });

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const rows = vi.hoisted(() => ({ from: vi.fn(), delete: vi.fn(), eq: vi.fn() }));
+const rows = vi.hoisted(() => ({ from: vi.fn(), delete: vi.fn(), eq: vi.fn(), rpc: vi.fn() }));
 const push = vi.hoisted(() => ({
   isPushSupported: vi.fn(),
   lookupExistingSubscription: vi.fn(),
@@ -11,8 +11,14 @@ vi.mock('@myk9/notifications', async importOriginal => ({
   ...(await importOriginal<typeof import('@myk9/notifications')>()),
   ...push,
 }));
-vi.mock('@/services/database/supabaseClient', () => ({ supabase: { from: rows.from } }));
+vi.mock('@/services/database/supabaseClient', () => ({
+  supabase: { from: rows.from, rpc: rows.rpc },
+}));
 
+import { isPushReleaseOwed, presentReleasedPush } from '@/pushReleaseFlag';
+import { fakeCacheStorage } from '@/test/utils/fakeCacheStorage';
+import { useNotificationStore } from '@/store/notificationStore';
+import { claimPushSubscription } from './claimPushSubscription';
 import { deriveDefaultAuthStorageKey } from '@/services/database/persistedAuthUserId';
 import {
   PUSH_RELEASE_STEP_TIMEOUT_MS,
@@ -29,10 +35,19 @@ function storeSession(user: Record<string, unknown>) {
   );
 }
 
+const notice = { close: vi.fn() };
+
 describe('releaseDevicePush', () => {
   beforeEach(() => {
     localStorage.clear();
-    vi.stubGlobal('navigator', { serviceWorker: { getRegistration: async () => ({}) } });
+    notice.close.mockReset();
+    vi.stubGlobal('caches', fakeCacheStorage());
+    vi.stubGlobal('navigator', {
+      serviceWorker: {
+        getRegistration: async () => ({ getNotifications: async () => [notice] }),
+      },
+    });
+    rows.rpc.mockReset().mockResolvedValue({ error: null });
     rows.eq.mockReset().mockResolvedValue({ error: null });
     rows.delete.mockReset().mockReturnValue({ eq: rows.eq });
     rows.from.mockReset().mockReturnValue({ delete: rows.delete });
@@ -51,7 +66,7 @@ describe('releaseDevicePush', () => {
       rows.eq.mockReturnValue(new Promise(() => undefined));
       const done = deleteDevicePushRow();
       await vi.advanceTimersByTimeAsync(PUSH_RELEASE_STEP_TIMEOUT_MS);
-      await expect(done).resolves.toBeUndefined();
+      await expect(done).resolves.toBeTypeOf('function');
     } finally {
       vi.useRealTimers();
     }
@@ -99,5 +114,77 @@ describe('releaseDevicePush', () => {
     });
 
     await expect(dropSignedOutDevicePush()).resolves.toBeUndefined();
+  });
+
+  it('closes popups already on screen at sign-out', async () => {
+    await dropSignedOutDevicePush();
+
+    expect(notice.close).toHaveBeenCalled();
+  });
+
+  it('finishes a failed unsubscribe when another account signs in', async () => {
+    push.unsubscribeFromPush.mockRejectedValueOnce(new Error('offline'));
+    await dropSignedOutDevicePush();
+    storeSession({ id: 'user-b' });
+
+    await dropSignedOutDevicePush();
+
+    expect(push.unsubscribeFromPush).toHaveBeenCalledTimes(2);
+    expect(await isPushReleaseOwed()).toBe(false);
+  });
+
+  it('leaves a subscription the next account has claimed', async () => {
+    push.unsubscribeFromPush.mockRejectedValueOnce(new Error('offline'));
+    await dropSignedOutDevicePush();
+    storeSession({ id: 'user-b' });
+    await claimPushSubscription({ endpoint: ENDPOINT, keys: { p256dh: 'p', auth: 'a' } });
+
+    await dropSignedOutDevicePush();
+
+    expect(push.unsubscribeFromPush).toHaveBeenCalledTimes(1);
+  });
+
+  it('owes nothing once the browser is unsubscribed', async () => {
+    await dropSignedOutDevicePush();
+
+    expect(await isPushReleaseOwed()).toBe(false);
+  });
+
+  it('puts the row back when the sign-out keeps the session', async () => {
+    useNotificationStore.getState().updatePreferences({ pushEnabled: true });
+    const restore = await deleteDevicePushRow();
+
+    await restore();
+
+    expect(rows.rpc).toHaveBeenCalledWith('claim_my_push_subscription', {
+      p_endpoint: ENDPOINT,
+      p_p256dh: 'p',
+      p_auth: 'a',
+    });
+  });
+
+  it('does not claim a row for someone whose alerts were off', async () => {
+    useNotificationStore.getState().updatePreferences({ pushEnabled: false });
+    const restore = await deleteDevicePushRow();
+
+    await restore();
+
+    expect(rows.rpc).not.toHaveBeenCalled();
+  });
+
+  it('shows no private text for a push that arrives while the release is owed', async () => {
+    push.unsubscribeFromPush.mockRejectedValueOnce(new Error('offline'));
+    await dropSignedOutDevicePush();
+    const showNeutralNotice = vi.fn().mockResolvedValue(undefined);
+    const unsubscribe = vi.fn().mockResolvedValue(true);
+
+    await presentReleasedPush({
+      showNeutralNotice,
+      getSubscription: async () => ({ unsubscribe }),
+    });
+
+    expect(showNeutralNotice).toHaveBeenCalled();
+    expect(unsubscribe).toHaveBeenCalled();
+    expect(await isPushReleaseOwed()).toBe(false);
   });
 });

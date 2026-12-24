@@ -170,6 +170,13 @@ describe.each(FLAGS)('Banner entry blank with flag %s', flag => {
     expect(new Set(headings.map(p => p.color))).toEqual(new Set([colors.flagText]));
   });
 
+  it('paints the trial numerals in flagText too, and no text on paper in the raw flag', () => {
+    const onPaper = paintedTexts(blank().container).filter(p => p.surface === PAGE);
+    expect(onPaper.find(p => p.text === 'I')?.color).toBe(colors.flagText);
+    const rawFlag = onPaper.filter(p => p.color === colors.flag && colors.flag !== colors.flagText);
+    expect(rawFlag).toEqual([]);
+  });
+
   it('keeps the club flag on the band and the section rules', () => {
     const { container } = blank();
     expect(paintedTexts(container).some(p => p.surface === colors.flag)).toBe(true);

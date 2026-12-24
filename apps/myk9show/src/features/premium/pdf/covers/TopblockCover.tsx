@@ -211,7 +211,7 @@ export function renderTopblockCover(ctx: CoverContext) {
         style={{
           fontWeight: 700,
           fontSize: 12,
-          backgroundColor: '#f0eeea',
+          backgroundColor: colors.fill,
           paddingHorizontal: 40,
           paddingVertical: 12,
         }}

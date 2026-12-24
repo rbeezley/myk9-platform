@@ -95,7 +95,7 @@ handle<GeneratePremiumPayload>(
         `
         id, name, organization, start_date, end_date, location, venue_name, address, city, state, zip_code, ${SHOW_STYLE_COLUMN},
         entry_open_date, entry_close_date, entry_open_time, entry_close_time, pre_entry_fee, day_of_show_fee,
-        accept_check_payments, accept_cash_payments, max_total_entries, club_id, experience_published_content, accent_color,
+        accept_check_payments, accept_cash_payments, max_total_entries, club_id, experience_published_content, accent_color, logo_url,
         allow_waitlist, allow_class_changes_after_close, accepts_day_of_entries, early_discount_ends_on, waitlist_limit, waitlist_close_date, waitlist_close_time,
         entry_method, draw_close_date, draw_close_time, draw_held_on, draw_held_time, draw_held_place,
         asca_sanction_status, scents_by_level, spectators_policy, photographer_contact,
@@ -235,6 +235,7 @@ handle<GeneratePremiumPayload>(
       name: string;
       logo_url: string | null;
       accent_color: string | null;
+      logo_url: string | null;
     } | null;
     // MYK9-2635: the club and venue every public surface prints (null when unknown).
     const publicFields = premiumPublicFields(show, clubData);
@@ -322,7 +323,8 @@ handle<GeneratePremiumPayload>(
       },
       club: {
         name: publicFields.clubName,
-        logoUrl: clubData?.logo_url ?? null,
+        // The show's own logo first, as the public page and the email do.
+        logoUrl: show.logo_url || clubData?.logo_url || null,
         // MYK9-3403: the show's own color, else the club's, as the public page reads it.
         accentColor: show.accent_color || clubData?.accent_color || null,
       },

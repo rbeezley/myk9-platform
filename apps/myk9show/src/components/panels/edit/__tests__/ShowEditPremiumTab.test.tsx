@@ -15,6 +15,7 @@ const premiumEditorProps: Array<{
 let publishedExperienceContentMock: unknown = null;
 let officialsMock: unknown;
 let premiumFactsMock: { data?: unknown; isLoading: boolean } = { isLoading: false };
+let showMock: { accentColor?: string } | undefined;
 
 vi.mock('@/components/ui/tabs', () => import('../../../common/__tests__/mockTabs'));
 vi.mock('react-router-dom', () => ({
@@ -42,6 +43,10 @@ vi.mock('@/features/experience/usePublishedExperienceContent', () => ({
 
 vi.mock('@/features/premium/usePremiumFacts', () => ({
   usePremiumFacts: () => premiumFactsMock,
+}));
+
+vi.mock('@/hooks/queries/useShowsDatabase', () => ({
+  useShowQuery: () => ({ data: showMock }),
 }));
 
 vi.mock('@/hooks/queries/useShowOfficials', () => ({
@@ -96,6 +101,7 @@ beforeEach(() => {
   publishedExperienceContentMock = null;
   officialsMock = undefined;
   premiumFactsMock = { isLoading: false };
+  showMock = undefined;
 });
 
 describe('ShowEditPremiumTab', () => {
@@ -116,6 +122,24 @@ describe('ShowEditPremiumTab', () => {
       '/shows/show-1?preview=public&returnTo=%2Fshows%2Fshow-1%3Fedit%3Dtrue%26editTab%3Dpremium'
     );
     expect(screen.queryByRole('radio')).not.toBeInTheDocument();
+  });
+
+  it("carries the show's accent color into the offline draft", () => {
+    showMock = { accentColor: '#7a1f1f' };
+    publishedExperienceContentMock = { org: 'AKC', narratives: {}, supplemental: {} };
+    render(
+      <ShowEditPremiumTab
+        data={baseData}
+        clubId="c1"
+        showOrg="AKC"
+        isActive
+        handleCheckboxChange={vi.fn(() => vi.fn())}
+        handleValueChange={vi.fn(() => vi.fn())}
+      />
+    );
+
+    const draft = premiumEditorProps.at(-1)?.initialPremium as GeneratedPremium;
+    expect(draft.club.accentColor).toBe('#7a1f1f');
   });
 
   it('renders the shared show content editor in the same tab as style selection', () => {

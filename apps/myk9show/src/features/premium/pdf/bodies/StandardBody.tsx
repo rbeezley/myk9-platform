@@ -81,7 +81,7 @@ export function StandardBody({ data, org, inkSaver = false }: Props) {
       {data.style === 'monogram' && <MonogramRunningHeader data={data} facts={f} tokens={t} />}
       <Text style={s.sectionTitle}>Entry Information</Text>
       {['magazine', 'monogram', 'heritage', 'gazette', 'banner'].includes(data.style) ? (
-        <FeeBoxes facts={f} tokens={t} />
+        <FeeBoxes facts={f} tokens={t} fill={banner?.fill} />
       ) : (
         <View style={s.pullQuoteRow}>
           <View style={s.pullQuoteCell}>

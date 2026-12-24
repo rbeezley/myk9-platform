@@ -46,7 +46,16 @@ export function RunningHeader({
 }
 
 /** Pre-entry, day-of and accepted payment, boxed. */
-export function FeeBoxes({ facts, tokens }: { facts: PremiumFacts; tokens: StyleTokens }) {
+export function FeeBoxes({
+  facts,
+  tokens,
+  fill,
+}: {
+  facts: PremiumFacts;
+  tokens: StyleTokens;
+  /** Banner's box fill; white when printing friendly. */
+  fill?: string | undefined;
+}) {
   const { preEntry, dayOf, paymentMethods } = facts.fees;
   const fees = [
     { label: 'Pre-entry fee', amount: preEntry },
@@ -66,7 +75,7 @@ export function FeeBoxes({ facts, tokens }: { facts: PremiumFacts; tokens: Style
   const box = {
     flex: 1,
     ...(banner
-      ? { borderTopWidth: 2.25, backgroundColor: '#f0eeea' }
+      ? { borderTopWidth: 2.25, backgroundColor: fill ?? '#ffffff' }
       : monogram || heritage
         ? { borderTopWidth: 1, borderBottomWidth: 1 }
         : { borderWidth: 1 }),

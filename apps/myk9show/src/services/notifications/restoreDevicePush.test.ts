@@ -207,11 +207,22 @@ describe('restoreDevicePush', () => {
   it('says so when the browser refuses to subscribe without a tap', async () => {
     rememberPushOnThisDevice('user-a');
     signedOutThenInAs('user-a');
-    push.subscribeToPush.mockRejectedValueOnce(new Error('NotAllowedError'));
+    push.subscribeToPush.mockRejectedValueOnce(new DOMException('no tap', 'NotAllowedError'));
 
     await restoreDevicePush('user-a');
 
     expect(toast.warning.mock.calls[0]?.[1]?.action?.label).toBe('Open Settings');
+  });
+
+  it('retries an unreachable push service without using up the one message', async () => {
+    rememberPushOnThisDevice('user-a');
+    signedOutThenInAs('user-a');
+    push.subscribeToPush.mockRejectedValueOnce(new DOMException('offline', 'AbortError'));
+
+    await expect(restoreDevicePush('user-a')).resolves.toBe('retry');
+    expect(toast.warning).not.toHaveBeenCalled();
+
+    await expect(restoreDevicePush('user-a')).resolves.toBe('settled');
   });
 
   it('drops the new subscription if the account signs out while it is being made', async () => {

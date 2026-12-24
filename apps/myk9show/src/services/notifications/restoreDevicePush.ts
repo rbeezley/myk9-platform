@@ -59,7 +59,7 @@ function raiseNotice(description: string, openSettings: () => void): void {
   raiseRestorePushNotice(description, { label: 'Open Settings', onClick: openSettings });
 }
 
-/** `refused` by the browser may need a tap; `unreachable` is the server. */
+/** `refused` needs a tap or permission; `unreachable` is temporary. */
 type TurnOnResult = 'on' | 'refused' | 'unreachable';
 
 async function turnOn(userId: string, vapidKey: string): Promise<TurnOnResult> {
@@ -68,7 +68,8 @@ async function turnOn(userId: string, vapidKey: string): Promise<TurnOnResult> {
     subscription = await subscribeToPush(vapidKey);
   } catch (error) {
     console.error('Could not subscribe to push:', error);
-    return 'refused';
+    // Only this one is about consent; a push service that is unreachable retries quietly.
+    return (error as Error).name === 'NotAllowedError' ? 'refused' : 'unreachable';
   }
   // Checked first: the claim goes to whoever holds the session now.
   if (await isStillSignedIn(userId)) {
@@ -133,7 +134,7 @@ export async function restoreDevicePush(
   }
   const result = Notification.permission === 'granted' ? await turnOn(userId, vapidKey) : 'refused';
   if (result === 'on') return 'settled';
-  // Said once. A server failure is not something Settings can answer.
+  // Said once. A temporary failure is not something Settings can answer.
   if (result === 'refused' && !wasAskedToTurnPushOn(userId)) {
     markAskedToTurnPushOn(userId);
     raiseNotice('They were on the last time you signed in here.', openSettings);

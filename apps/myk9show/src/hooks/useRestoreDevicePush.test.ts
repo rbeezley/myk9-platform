@@ -60,6 +60,26 @@ describe('useRestoreDevicePush', () => {
     await waitFor(() => expect(restore).toHaveBeenCalledTimes(2));
   });
 
+  it('tries again once a slow service worker is ready', async () => {
+    let ready: (registration: unknown) => void = () => undefined;
+    Object.defineProperty(navigator, 'serviceWorker', {
+      configurable: true,
+      value: { ready: new Promise(resolve => (ready = resolve)) },
+    });
+    try {
+      restore.mockResolvedValueOnce('retry');
+      auth.user = { id: 'user-a' };
+      renderHook(() => useRestoreDevicePush());
+      await waitFor(() => expect(restore).toHaveBeenCalledTimes(1));
+
+      ready({});
+
+      await waitFor(() => expect(restore).toHaveBeenCalledTimes(2));
+    } finally {
+      Reflect.deleteProperty(navigator, 'serviceWorker');
+    }
+  });
+
   it('tries again when the network returns', async () => {
     restore.mockResolvedValueOnce('retry');
     auth.user = { id: 'user-a' };

@@ -20,6 +20,7 @@ export function useRestoreDevicePush(): void {
 
   useEffect(() => {
     if (!userId) return;
+    let active = true;
     let settled = false;
     let running = false;
     const run = async () => {
@@ -39,10 +40,15 @@ export function useRestoreDevicePush(): void {
     const onVisible = () => {
       if (document.visibilityState === 'visible') void run();
     };
-    void run();
+    // A slow first load can finish before the service worker is up.
+    void run()
+      .then(() => navigator.serviceWorker?.ready)
+      .then(registration => (active && registration ? run() : undefined))
+      .catch(() => undefined);
     window.addEventListener('online', onOnline);
     document.addEventListener('visibilitychange', onVisible);
     return () => {
+      active = false;
       window.removeEventListener('online', onOnline);
       document.removeEventListener('visibilitychange', onVisible);
       dismissRestorePushNotice();

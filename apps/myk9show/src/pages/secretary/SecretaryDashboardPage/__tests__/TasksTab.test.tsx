@@ -385,8 +385,7 @@ describe('TasksTab — personal-only', () => {
       expect.objectContaining({
         id: 'task-personal',
         update: expect.not.objectContaining({ showId: expect.anything() }),
-      }),
-      expect.any(Object)
+      })
     );
   });
 

@@ -18,4 +18,16 @@ describe('useDropSignedOutDevicePush', () => {
     window.dispatchEvent(new Event('online'));
     expect(drop).toHaveBeenCalledTimes(2);
   });
+
+  it('survives a browser that refuses access to the service worker', () => {
+    vi.stubGlobal('navigator', {
+      get serviceWorker(): never {
+        throw new DOMException('blocked', 'SecurityError');
+      },
+    });
+
+    expect(() => renderHook(() => useDropSignedOutDevicePush())).not.toThrow();
+
+    vi.unstubAllGlobals();
+  });
 });

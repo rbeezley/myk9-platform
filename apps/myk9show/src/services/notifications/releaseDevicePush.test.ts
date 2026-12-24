@@ -1,12 +1,20 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const rows = vi.hoisted(() => ({ from: vi.fn(), delete: vi.fn(), eq: vi.fn(), rpc: vi.fn() }));
+const rows = vi.hoisted(() => ({
+  from: vi.fn(),
+  delete: vi.fn(),
+  eq: vi.fn(),
+  eqUser: vi.fn(),
+  select: vi.fn(),
+  rpc: vi.fn(),
+}));
 const push = vi.hoisted(() => ({
   isPushSupported: vi.fn(),
   lookupExistingSubscription: vi.fn(),
   unsubscribeFromPush: vi.fn(),
 }));
 const closeNotices = vi.hoisted(() => vi.fn());
+const marker = vi.hoisted(() => vi.fn());
 
 vi.mock('@myk9/notifications', async importOriginal => ({
   ...(await importOriginal<typeof import('@myk9/notifications')>()),
@@ -15,6 +23,7 @@ vi.mock('@myk9/notifications', async importOriginal => ({
 vi.mock('@/services/database/supabaseClient', () => ({
   supabase: { from: rows.from, rpc: rows.rpc },
 }));
+vi.mock('@/utils/pushSignedOutMarker', () => ({ setPushSignedOut: marker }));
 vi.mock('@/utils/venueDisplayNotices', () => ({ closeNoticesExceptHeld: closeNotices }));
 
 import { deriveDefaultAuthStorageKey } from '@/services/database/persistedAuthUserId';
@@ -59,7 +68,10 @@ describe('releaseDevicePush', () => {
       serviceWorker: { getRegistration: async () => ({}) },
     });
     rows.rpc.mockReset().mockResolvedValue({ error: null });
-    rows.eq.mockReset().mockResolvedValue({ error: null });
+    rows.select.mockReset().mockResolvedValue({ data: [{ id: 'row' }], error: null });
+    rows.eqUser.mockReset().mockReturnValue({ select: rows.select });
+    rows.eq.mockReset().mockReturnValue({ eq: rows.eqUser });
+    marker.mockReset().mockResolvedValue(undefined);
     rows.delete.mockReset().mockReturnValue({ eq: rows.eq });
     rows.from.mockReset().mockReturnValue({ delete: rows.delete });
     closeNotices.mockReset().mockResolvedValue(undefined);
@@ -70,10 +82,14 @@ describe('releaseDevicePush', () => {
   });
 
   describe('explicit sign-out', () => {
-    it('deletes the row by endpoint and leaves the browser until signed out', async () => {
+    it("deletes this account's row and leaves the browser until signed out", async () => {
+      storeSession({ id: 'user-a' });
+
       await deleteDevicePushRow();
 
       expect(rows.eq).toHaveBeenCalledWith('endpoint', ENDPOINT);
+      expect(rows.eqUser).toHaveBeenCalledWith('user_id', 'user-a');
+      expect(marker).toHaveBeenCalledWith(true);
       expect(push.unsubscribeFromPush).not.toHaveBeenCalled();
     });
 
@@ -83,14 +99,26 @@ describe('releaseDevicePush', () => {
 
       await restore();
 
+      expect(marker).toHaveBeenLastCalledWith(false);
       expect(rows.rpc).toHaveBeenCalledWith(
         'claim_my_push_subscription',
         expect.objectContaining({ p_endpoint: ENDPOINT })
       );
     });
 
+    it('claims nothing on undo when no row was deleted', async () => {
+      storeSession({ id: 'user-a' });
+      rows.select.mockResolvedValue({ data: [], error: null });
+      const restore = await deleteDevicePushRow();
+
+      await restore();
+
+      expect(rows.rpc).not.toHaveBeenCalled();
+    });
+
     it('finishes when the row delete never answers', async () => {
-      rows.eq.mockReturnValue(new Promise(() => undefined));
+      storeSession({ id: 'user-a' });
+      rows.select.mockReturnValue(new Promise(() => undefined));
 
       await settleAfterTimeout(deleteDevicePushRow);
     });
@@ -150,6 +178,17 @@ describe('releaseDevicePush', () => {
       await dropStaleDevicePush();
 
       expect(push.unsubscribeFromPush).not.toHaveBeenCalled();
+    });
+
+    it('hides private text while signed out, until the claimant is back', async () => {
+      await claimDevicePush('user-a', subscribed.subscription);
+
+      await dropStaleDevicePush();
+      expect(marker).toHaveBeenLastCalledWith(true);
+
+      storeSession({ id: 'user-a' });
+      await dropStaleDevicePush();
+      expect(marker).toHaveBeenLastCalledWith(false);
     });
 
     it('closes popups on a sign-out, not on an ordinary start', async () => {

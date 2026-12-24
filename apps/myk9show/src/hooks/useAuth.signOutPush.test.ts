@@ -57,12 +57,22 @@ describe('useAuth sign-out releases the device push subscription', () => {
     order.length = 0;
     auth.signOut.mockReset().mockImplementation(async () => {
       order.push('signOut');
+      localStorage.clear(); // auth-js removes the stored session
       return { error: null };
     });
-    rows.eq.mockReset().mockImplementation(async () => {
-      order.push('delete');
-      return { error: null };
-    });
+    rows.eq.mockReset().mockImplementation(() => ({
+      eq: () => ({
+        select: async () => {
+          order.push('delete');
+          return { data: [{ id: 'row' }], error: null };
+        },
+      }),
+    }));
+    // A live session is in storage until auth-js removes it.
+    localStorage.setItem(
+      deriveDefaultAuthStorageKey(import.meta.env.VITE_SUPABASE_URL || ''),
+      JSON.stringify({ user: { id: 'user-a' } })
+    );
     rows.delete.mockReset().mockReturnValue({ eq: rows.eq });
     rows.from.mockReset().mockReturnValue({ delete: rows.delete });
     push.isPushSupported.mockReturnValue(true);
@@ -96,10 +106,6 @@ describe('useAuth sign-out releases the device push subscription', () => {
 
   it('keeps the browser subscription when the sign-out fails', async () => {
     auth.signOut.mockReset().mockResolvedValue({ error: new Error('storage blocked') });
-    localStorage.setItem(
-      deriveDefaultAuthStorageKey(import.meta.env.VITE_SUPABASE_URL || ''),
-      JSON.stringify({ user: { id: 'user-a' } })
-    );
     const { result } = renderHook(() => useAuth());
     await waitFor(() => expect(result.current.loading).toBe(false));
 
@@ -115,7 +121,10 @@ describe('useAuth sign-out releases the device push subscription', () => {
   it('unsubscribes on a sign-out this device did not ask for', async () => {
     renderHook(() => useAuth());
 
-    act(() => auth.listener?.('SIGNED_OUT', null));
+    act(() => {
+      localStorage.clear(); // auth-js clears storage before it fires
+      auth.listener?.('SIGNED_OUT', null);
+    });
 
     await waitFor(() => expect(push.unsubscribeFromPush).toHaveBeenCalled());
   });

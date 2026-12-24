@@ -8,7 +8,8 @@
  * reconnect or auth event, including under a different account. Only an
  * explicit sign-out can delete the server row (it needs the session); any other
  * row left behind points at a dead endpoint, which the push senders delete on
- * their next 404/410.
+ * their next 404/410. Until the unsubscribe succeeds, the signed-out marker keeps
+ * the service worker from showing private text.
  */
 import {
   isPushSupported,
@@ -18,6 +19,7 @@ import {
 import { deriveDefaultAuthStorageKey } from '@/services/database/persistedAuthUserId';
 import { supabase } from '@/services/database/supabaseClient';
 import { useNotificationStore } from '@/store/notificationStore';
+import { setPushSignedOut } from '@/utils/pushSignedOutMarker';
 import { closeNoticesExceptHeld } from '@/utils/venueDisplayNotices';
 
 const OWNER_KEY = 'myk9-push-owner';
@@ -67,6 +69,7 @@ export async function claimDevicePush(userId: string, data: Subscription) {
     } catch {
       // Without the record, only the signed-out half of the rule applies.
     }
+    await setPushSignedOut(false);
   }
   return result;
 }
@@ -115,20 +118,32 @@ async function closeShownNotices(): Promise<void> {
 
 /**
  * Explicit sign-out, while the session is still live: stops the server sending to
- * this device. The browser is left alone until the sign-out has happened. Never
- * throws. Resolves to an undo for a sign-out that failed.
+ * this device. The browser is left subscribed until the sign-out has happened.
+ * Never throws. Resolves to an undo for a sign-out that failed.
  */
 export async function deleteDevicePushRow(): Promise<() => Promise<void>> {
-  const nothing = async () => undefined;
-  if (!(await hasWorker())) return nothing;
+  const account = storedAccountId();
+  // First, so closing the app part-way still leaves private text hidden.
+  await setPushSignedOut(true);
+  const unmark = () => setPushSignedOut(false);
+  if (!account || !(await hasWorker())) return unmark;
   const lookup = await bounded(lookupExistingSubscription());
-  if (lookup?.status !== 'subscribed') return nothing;
+  if (lookup?.status !== 'subscribed') return unmark;
   const { subscription } = lookup;
-  // RLS limits the delete to the caller's own row.
-  await bounded(supabase.from('push_subscriptions').delete().eq('endpoint', subscription.endpoint));
+  // By user too: a platform admin's policy reaches other accounts' rows.
+  const deleted = await bounded(
+    supabase
+      .from('push_subscriptions')
+      .delete()
+      .eq('endpoint', subscription.endpoint)
+      .eq('user_id', account)
+      .select('id')
+  );
   return async () => {
-    const account = storedAccountId();
-    if (account) await bounded(claimDevicePush(account, subscription));
+    await unmark();
+    if (deleted?.data?.length && storedAccountId() === account) {
+      await bounded(claimDevicePush(account, subscription));
+    }
   };
 }
 
@@ -137,6 +152,10 @@ export async function deleteDevicePushRow(): Promise<() => Promise<void>> {
  * popups when there was no subscription. Never throws.
  */
 export async function dropStaleDevicePush({ signedOutNow = false } = {}): Promise<void> {
+  const account = storedAccountId();
+  if (account === null) await setPushSignedOut(true);
+  // The claimant is back: its alerts may show their text again.
+  else if (account && localStorage.getItem(OWNER_KEY) === account) await setPushSignedOut(false);
   if (ruleHolds() || !(await hasWorker())) return;
   const lookup = await bounded(lookupExistingSubscription());
   // Asked again: someone may have signed in while the browser was answering.

@@ -9,7 +9,12 @@ export function useDropSignedOutDevicePush(): void {
   useEffect(() => {
     const check = () => void dropStaleDevicePush();
     check();
-    if ('serviceWorker' in navigator) void navigator.serviceWorker.ready.then(check);
+    try {
+      // A locked-down browser throws on access; this must not take the app down.
+      void navigator.serviceWorker?.ready.then(check);
+    } catch {
+      // No worker, no push.
+    }
     window.addEventListener('online', check);
     return () => window.removeEventListener('online', check);
   }, []);

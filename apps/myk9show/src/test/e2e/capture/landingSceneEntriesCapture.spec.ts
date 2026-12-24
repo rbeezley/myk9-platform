@@ -7,12 +7,7 @@ import {
   ALLOW_PRODUCTION_FIXTURE_SIGN_IN,
   bundleFilesNamingProduction,
 } from '../../productionFixtureGuard';
-import {
-  OUTBOUND_PROBE,
-  captureStartProblem,
-  probeOutbound,
-  serveFontsFrom,
-} from '../helpers/landingCapture';
+import { OUTBOUND_PROBE, captureStartProblem, probeOutbound } from '../helpers/landingCapture';
 import { signIn } from '../helpers/testUsers';
 import {
   chipById,
@@ -159,7 +154,7 @@ async function reloadUntilVisible(page: Page, target: Locator, tries = 8) {
   }
 }
 
-/** The captures are set in the app's own fonts, served from the job's downloaded copy. */
+/** The captures are set in the app's own fonts, which the build carries. */
 async function expectAppFont(page: Page) {
   // `document.fonts.check` is true when no face is registered at all, so ask for a face of
   // the app's body font that has really loaded.
@@ -179,8 +174,6 @@ test('captures the Entries open scene on the exhibitor’s phone and the secreta
   baseURL,
 }) => {
   test.setTimeout(420_000);
-  const fontsDir = process.env.CAPTURE_FONTS_DIR;
-  if (!fontsDir) throw new Error('CAPTURE_FONTS_DIR is not set');
   if (!process.env.CAPTURE_OUT_DIR) throw new Error('CAPTURE_OUT_DIR is not set');
   if (existsSync(IMG_DIR) || existsSync(REGIONS_FILE)) {
     throw new Error(`${IMG_DIR} already exists; the capture writes to an empty folder`);
@@ -196,7 +189,6 @@ test('captures the Entries open scene on the exhibitor’s phone and the secreta
     stdio: ['ignore', 'ignore', 'inherit'],
   });
 
-  await serveFontsFrom(context, fontsDir);
   const heldPhoneSockets = await holdWebSockets(context);
   // The secretary's desktop is a second browser context, so everything the first one is
   // given is given to it as well, before it opens a page.
@@ -206,7 +198,6 @@ test('captures the Entries open scene on the exhibitor’s phone and the secreta
     deviceScaleFactor: DESK_SCALE,
     serviceWorkers: 'block',
   });
-  await serveFontsFrom(deskContext, fontsDir);
   const heldDeskSockets = await holdWebSockets(deskContext);
   const desk = await deskContext.newPage();
 

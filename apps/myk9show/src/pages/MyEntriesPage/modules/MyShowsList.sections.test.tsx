@@ -276,14 +276,6 @@ describe('MyShowsList sections', () => {
     );
   });
 
-  it('opens every upcoming row while a Status filter narrows the list', () => {
-    renderList('/exhibitor/entries', { selectedStatus: 'accepted' });
-
-    for (const name of ['Early Upcoming Trial', 'Later Upcoming Trial']) {
-      expect(screen.getByRole('button', { name })).toHaveAttribute('aria-expanded', 'true');
-    }
-  });
-
   it('is the same column at 1024 and 390', () => {
     for (const width of [1024, 390]) {
       mockViewportWidth(width);

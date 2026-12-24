@@ -23,8 +23,7 @@ import { EntryStatus } from '@/types/show-registration-types';
 import { MyShowsList } from './MyShowsList';
 import { MyShowsListHeading } from './MyShowsListHeading';
 import { LeaveClassDialog } from './LeaveClassDialog';
-import { orderMatchesStatusFilter } from './statusFilterPredicate';
-import type { EntryStatusFilter, LeaveClassDialogState, MyEntry } from './my-entries-types';
+import type { LeaveClassDialogState, MyEntry } from './my-entries-types';
 
 const mocks = vi.hoisted(() => ({
   withdrawEntry: vi.fn(),
@@ -84,23 +83,16 @@ function pulled(row: MyEntry): MyEntry {
  * nothing matches, as the page renders its empty state instead), the dialog,
  * and a refresh on success.
  */
-function Harness({
-  initialRows = [HEARTLAND, FALL],
-  status = 'any',
-}: {
-  initialRows?: MyEntry[];
-  status?: EntryStatusFilter;
-}) {
+function Harness({ initialRows = [HEARTLAND, FALL] }: { initialRows?: MyEntry[] }) {
   const [rows, setRows] = useState<MyEntry[]>(initialRows);
   const [dialog, setDialog] = useState<LeaveClassDialogState>({ open: false, target: null });
-  const filtered = toOrders(rows).filter(order => orderMatchesStatusFilter(order, status));
+  const filtered = toOrders(rows);
   return (
     <>
       <MyShowsListHeading />
       {filtered.length > 0 && (
         <MyShowsList
           filteredEntries={filtered}
-          selectedStatus={status}
           source="confirmed"
           seenResultReleaseKeys={new Set<string>()}
           now={NOW}
@@ -194,31 +186,5 @@ describe('Leaving a class keeps focus in THAT show (MYK9-658)', () => {
 
     await waitFor(() => expect(control).toHaveFocus());
     expect(mocks.withdrawEntry).not.toHaveBeenCalled();
-  });
-
-  it('falls back to the list heading when a filter removes the card', async () => {
-    const user = userEvent.setup();
-    render(<Harness initialRows={[FALL]} status="accepted" />);
-
-    const fall = screen.getByRole('region', { name: 'Fall Classic' });
-    await chooseDoorOption(
-      user,
-      within(fall).getByRole('button', { name: optionsButtonName() }),
-      /^Pull or withdraw/
-    );
-    const dialog = within(await screen.findByRole('alertdialog'));
-    await user.click(dialog.getByRole('button', { name: /^pull$/i }));
-    await user.click(dialog.getByRole('button', { name: /pull entry/i }));
-
-    // The pulled order no longer matches Accepted, so the card — and the list —
-    // are gone, taking the card's anchor with them.
-    await waitFor(() =>
-      expect(screen.queryByRole('region', { name: 'Fall Classic' })).not.toBeInTheDocument()
-    );
-    expect(anchors()).toHaveLength(0);
-
-    const heading = screen.getByRole('heading', { name: /Class entries/ });
-    await waitFor(() => expect(heading).toHaveFocus());
-    expect(document.activeElement).not.toBe(document.body);
   });
 });

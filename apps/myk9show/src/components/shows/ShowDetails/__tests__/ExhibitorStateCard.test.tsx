@@ -35,6 +35,20 @@ describe('ExhibitorStateCard', () => {
     expect(screen.getByRole('link', { name: /directions/i })).toBeInTheDocument();
   });
 
+  it('offers directions to a venue held only in its separate columns', () => {
+    vi.setSystemTime(new Date('2026-11-01T12:00:00Z'));
+    render(
+      <ExhibitorStateCard
+        show={{ ...show, location: '', venueName: 'Fairgrounds', city: 'Topeka', state: 'KS' }}
+        trials={[]}
+        canEnter
+      />
+    );
+    expect(screen.getByRole('link', { name: /directions/i }).getAttribute('href')).toContain(
+      'Fairgrounds'
+    );
+  });
+
   it.each([
     ['on a show day', '2026-11-21T15:00:00Z'],
     ['after the show', '2026-12-01T12:00:00Z'],

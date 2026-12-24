@@ -31,9 +31,17 @@ describe('showPhase', () => {
     expect(showPhase({ ...weekend, timeZones, now: early })).toBe('today');
   });
 
+  it('counts down from the trial zone furthest ahead', () => {
+    // Midnight has passed in New York only.
+    const now = at('2026-12-25T06:00:00Z');
+    expect(daysUntil('2026-12-26', ['America/Los_Angeles', 'America/New_York'], now)).toBe(
+      'Tomorrow'
+    );
+  });
+
   it('counts the days until the first one', () => {
-    expect(daysUntil('2026-12-26', zone, at('2026-12-20T12:00:00Z'))).toBe('In 6 days');
-    expect(daysUntil('2026-12-26', zone, at('2026-12-25T12:00:00Z'))).toBe('Tomorrow');
+    expect(daysUntil('2026-12-26', [zone], at('2026-12-20T12:00:00Z'))).toBe('In 6 days');
+    expect(daysUntil('2026-12-26', [zone], at('2026-12-25T12:00:00Z'))).toBe('Tomorrow');
   });
 });
 

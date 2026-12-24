@@ -4,6 +4,7 @@ import { useTodayClock } from '@/pages/MyEntriesPage/modules/useTodayClock';
 import { buildVenueMapsUrls } from '@/utils/venueMaps';
 import type { Show } from '@/types/show-types';
 import type { Trial } from '@/components/trials/types/trial.types';
+import { publicVenueLines } from '../../../../../../supabase/functions/_shared/showPublicFacts.ts';
 import { daysUntil, entryCloseLine, showPhase, zonesOf } from './showStateCard';
 
 interface ExhibitorStateCardProps {
@@ -21,9 +22,18 @@ export function ExhibitorStateCard({ show, trials, canEnter }: ExhibitorStateCar
   const timeZones = zonesOf(trials);
   if (showPhase({ ...show, timeZones, now }) !== 'before') return null;
 
-  const title = daysUntil(show.startDate, timeZones[0]!, now);
+  const title = daysUntil(show.startDate, timeZones, now);
   const closes = entryCloseLine(canEnter, show.entryCloseDate);
-  const directions = show.location ? buildVenueMapsUrls(show.location).directionsUrl : null;
+  // The same address the public pages print, typed or from the venue columns.
+  const venue = publicVenueLines({
+    location: show.location,
+    venue_name: show.venueName,
+    address: show.address,
+    city: show.city,
+    state: show.state,
+    zip_code: show.zipCode,
+  }).join(', ');
+  const directions = venue ? buildVenueMapsUrls(venue).directionsUrl : null;
   return (
     <section
       aria-label="Your show"

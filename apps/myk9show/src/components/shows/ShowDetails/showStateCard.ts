@@ -87,11 +87,15 @@ export function entryHistoryFor(
   };
 }
 
-export function daysUntil(startDate: string, timeZone: string, now: Date): string | null {
+/** Counted in the trial zone furthest ahead, so the nearest day any trial reckons. */
+export function daysUntil(
+  startDate: string,
+  timeZones: readonly string[],
+  now: Date
+): string | null {
   const toUtc = (day: string) => Date.parse(`${day}T00:00:00Z`);
-  const days = Math.round(
-    (toUtc(dayOf(startDate)) - toUtc(calendarDayInZone(now, timeZone))) / 86_400_000
-  );
+  const today = Math.max(...timeZones.map(zone => toUtc(calendarDayInZone(now, zone))));
+  const days = Math.round((toUtc(dayOf(startDate)) - today) / 86_400_000);
   return formatCountdown(days);
 }
 

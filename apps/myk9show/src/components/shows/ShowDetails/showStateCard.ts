@@ -115,12 +115,6 @@ export function entryCloseLine(canEnter: boolean, closeDate: string | undefined)
   return canEnter && date ? `Entries close ${formatEntryDate(date)}` : null;
 }
 
-export interface TodayRuns {
-  total: number;
-  /** Not checked in and not yet run, soonest first. */
-  unchecked: SyncableShowEntry[];
-}
-
 /** The instant a class starts, in its trial's zone; untimed classes sort last. */
 function startInstant(day: string, time: string, timeZone: string): number {
   const at = parseStoredClockTime(time);
@@ -141,15 +135,15 @@ function startInstant(day: string, time: string, timeZone: string): number {
 }
 
 /**
- * Today's held runs, each on its own trial's day. Null when any held run's class or trial has not
+ * Today's held runs not checked in and not yet run, soonest first, each on its own trial's day. Null when any held run's class or trial has not
  * loaded: a partial count would read as fact.
  */
-export function todayRuns(
+export function uncheckedToday(
   entries: readonly SyncableShowEntry[],
   classes: readonly ClassInfo[],
   trials: readonly Trial[],
   now: Date
-): TodayRuns | null {
+): SyncableShowEntry[] | null {
   const classById = new Map(classes.map(cls => [cls.id, cls]));
   const trialById = new Map(trials.map(trial => [trial.id, trial]));
   const today: { entry: SyncableShowEntry; starts: number }[] = [];
@@ -164,7 +158,7 @@ export function todayRuns(
     }
   }
   today.sort((a, b) => a.starts - b.starts);
-  const unchecked = today
+  return today
     .map(run => run.entry)
     .filter(
       entry =>
@@ -173,7 +167,6 @@ export function todayRuns(
         // At the gate, in the ring or done by the entry's own status.
         !['in_ring', 'completed'].includes(getEntryStatusKind(entry.status))
     );
-  return { total: today.length, unchecked };
 }
 
 /** "2 of 3 runs qualified · 1 placement", from released results only; null with none. */

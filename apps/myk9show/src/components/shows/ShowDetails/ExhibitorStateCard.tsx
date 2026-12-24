@@ -2,7 +2,9 @@ import { useMemo, type ReactNode } from 'react';
 import { ChevronRight, MapPin } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
+import { useLocalEntryForShowToday } from '@/features/at-show/useLocalEntryForShowToday';
 import { useMyShowResultsRead } from '@/features/at-show/useMyShowResults';
+import { useEntriesPersonId } from '@/hooks/useEntriesPersonId';
 import { mergeCanonicalEntry, normalizeCanonicalEntry } from '@/hooks/useShowEntriesForUser';
 import { useOnlineStatus } from '@/lib/networkUtils';
 import { useTodayClock } from '@/pages/MyEntriesPage/modules/useTodayClock';
@@ -20,11 +22,10 @@ import type {
 import {
   daysUntil,
   entryCloseLine,
-  isHeldRun,
   qualifiedLine,
   runCountLine,
   showPhase,
-  todayRuns,
+  uncheckedToday,
   zonesOf,
 } from './showStateCard';
 
@@ -90,7 +91,8 @@ export function ExhibitorStateCard(props: ExhibitorStateCardProps) {
 
 /**
  * The Ringside button is a plain link: opening it needs no network and writes nothing. It shows to
- * staff and to someone with a run today; `/at-show` decides admission itself.
+ * staff, and to an exhibitor the at-show gate would admit from this device's own entries, so the
+ * card keeps no rule of its own about who or which day.
  */
 function ShowDay({
   show,
@@ -101,14 +103,10 @@ function ShowDay({
   hasRingsideAccess,
   onShowEntry,
 }: ExhibitorStateCardProps & { entries: SyncableShowEntry[] | null; now: Date }) {
-  const runs = entries ? todayRuns(entries, classes, trials, now) : null;
-  const first = runs?.unchecked[0]?.id;
-  const count = runs?.unchecked.length ?? 0;
-  // With a class or trial still loading, any held run may be today's.
-  const mayRunToday = runs ? runs.total > 0 : !!entries?.some(isHeldRun);
-  // Name the view: Ringside would otherwise open "Your dogs today" on a day with none. While
-  // that is not yet known, leave the choice to Ringside.
-  const view = runs ? (runs.total > 0 ? '?view=mine' : '?view=all') : '';
+  const unchecked = entries ? uncheckedToday(entries, classes, trials, now) : null;
+  const first = unchecked?.[0]?.id;
+  const count = unchecked?.length ?? 0;
+  const { hasLocalEntryToday } = useLocalEntryForShowToday(useEntriesPersonId(), show.id);
   return (
     <Card
       title="Today"
@@ -119,14 +117,15 @@ function ShowDay({
             className="min-h-11 h-auto whitespace-normal px-0 text-left"
             onClick={() => onShowEntry(first)}
           >
-            {count} {count === 1 ? 'class' : 'classes'} not checked in
+            {count} {count === 1 ? 'run' : 'runs'} not checked in
           </Button>
         )
       }
     >
-      {(hasRingsideAccess || mayRunToday) && (
+      {(hasRingsideAccess || hasLocalEntryToday) && (
         <Button asChild size="touch">
-          <Link to={`${ringsideShowPath(show.id)}${view}`}>
+          {/* Named, so staff with no dog in do not open an empty "Your dogs today". */}
+          <Link to={`${ringsideShowPath(show.id)}?view=${hasLocalEntryToday ? 'mine' : 'all'}`}>
             Ringside
             <ChevronRight aria-hidden="true" className="h-4 w-4" />
           </Link>

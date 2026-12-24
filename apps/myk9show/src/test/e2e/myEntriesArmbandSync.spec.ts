@@ -74,7 +74,8 @@ async function visibleNames(page: Page): Promise<VisibleNames> {
   };
   return {
     shows: await read('.myk9-entries-show-title'),
-    classes: await read('.myk9-entries-class-name'),
+    // An opened upcoming row names each class in its dog's line (MYK9-3433 step 4b).
+    classes: await read('.myk9-entries-class-name, [data-testid="my-show-dog-line-class"]'),
   };
 }
 

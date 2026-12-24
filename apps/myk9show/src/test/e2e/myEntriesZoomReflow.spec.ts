@@ -100,6 +100,10 @@ function registerZoomReflowChecks(
         // nothing to expand — but the spec must still prove it found some.
         await expect(page.locator(ACTION_ROWS).first()).toBeVisible();
 
+        // Full dog cards now render only for a show on today (MYK9-3433 step 4b: an upcoming row
+        // opens to one line per dog). The seed's show-day fixture always runs today (seed-demo.sql
+        // section 19), so the cards measured here are today's; the upcoming lines are covered by the
+        // document-overflow check below.
         const cards = page.locator('.myk9-entries-dog-card');
         expect(
           await cards.count(),

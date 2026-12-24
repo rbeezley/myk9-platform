@@ -152,6 +152,7 @@ const launchCriticalSqlTests = [
   'myk9_3435_no_club_helper_catalog_test.sql',
   'myk9_3489_unapproved_club_person_links_test.sql',
   'myk9_3438_judge_assignment_same_show_test.sql',
+  'myk9_3441_show_club_fixed_after_money_test.sql',
   'myk9_3480_live_person_results_context_test.sql',
   'myk9_3434_entrants_read_hidden_shows_test.sql',
   'myk9_3436_account_only_writes_test.sql',

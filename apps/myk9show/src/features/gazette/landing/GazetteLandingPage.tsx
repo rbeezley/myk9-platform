@@ -148,12 +148,7 @@ export function GazetteLandingPage({
         />
 
         {/* MYK9-3402: trials and judges sit right under the front page, as numbered rows. */}
-        <OfferedClassesSection
-          show={show}
-          className="gz-classes"
-          title="Trials and judges"
-          judgeByTrial={data.trialJudgeLines}
-        />
+        <OfferedClassesSection show={show} className="gz-classes" title="Trials and judges" />
 
         <WelcomeSection
           welcomeText={data.welcomeText}

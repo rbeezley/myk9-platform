@@ -221,3 +221,24 @@ export function filterManagedShows<T extends { clubId?: string | null | undefine
   if (managed === null) return [...shows];
   return shows.filter((show): boolean => !!show.clubId && managed.has(show.clubId));
 }
+
+/**
+ * The viewer may manage at least one show: a site admin, secretary or club admin role, or a
+ * secretary, trial secretary or club admin grant anywhere. Such a viewer can reach a show page
+ * that opens in its management shell rather than the exhibitor view, so My Shows keeps their own
+ * class tools on their own entries (MYK9-3433 step 4b). Deliberately wider than
+ * `canManageShowSurface`: it is a fallback that keeps controls, never one that grants them.
+ */
+export function mayManageSomeShow(user: UserWithRoles | null | undefined): boolean {
+  if (!user) return false;
+  const managerRoles: readonly string[] = [
+    UserRole.SITE_ADMIN,
+    UserRole.SECRETARY,
+    UserRole.CLUB_ADMIN,
+  ];
+  if ((user.roles ?? []).some(role => managerRoles.includes(role))) return true;
+  return (user.scopes ?? []).some(
+    scope =>
+      CLUB_SECRETARY_ROLE_NAMES.includes(scope.roleId) || scope.roleId === UserRole.CLUB_ADMIN
+  );
+}

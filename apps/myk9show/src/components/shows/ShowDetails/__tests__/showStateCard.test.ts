@@ -7,7 +7,7 @@ import {
   qualifiedLine,
   runCountLine,
   showPhase,
-  todayRuns,
+  uncheckedToday,
 } from '../showStateCard';
 
 const zone = 'America/Chicago';
@@ -59,7 +59,7 @@ describe('showPhase', () => {
   });
 });
 
-describe('todayRuns', () => {
+describe('uncheckedToday', () => {
   const now = at('2026-12-26T14:00:00Z');
 
   it('lists only today, accepted, unchecked, unrun runs, soonest first', () => {
@@ -73,14 +73,13 @@ describe('todayRuns', () => {
       entry({ id: 'finished', isFinished: true }),
       entry({ id: 'pulled', checkInStatus: 'pulled' }),
     ];
-    const runs = todayRuns(rows, classes, trials, now);
-    expect(runs?.unchecked.map(e => e.id)).toEqual(['first', 'later']);
-    expect(runs?.total).toBe(4);
+    const runs = uncheckedToday(rows, classes, trials, now);
+    expect(runs?.map(e => e.id)).toEqual(['first', 'later']);
   });
 
   it('says nothing while a held run has no class or trial loaded', () => {
-    expect(todayRuns([entry({ classId: 'unknown' })], classes, trials, now)).toBeNull();
-    expect(todayRuns([entry()], classes, [], now)).toBeNull();
+    expect(uncheckedToday([entry({ classId: 'unknown' })], classes, trials, now)).toBeNull();
+    expect(uncheckedToday([entry()], classes, [], now)).toBeNull();
   });
 });
 

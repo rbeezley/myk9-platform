@@ -74,7 +74,6 @@ describe('buildLandingData', () => {
 
     expect(data.judgesComplete).toBe(true);
     expect(data.judgedTrials).toBe('1 trial');
-    expect([...(data.trialJudgeLines?.keys() ?? [])]).toEqual(['trial-1']);
   });
 
   it('derives the shared factual contract once for every landing style', () => {

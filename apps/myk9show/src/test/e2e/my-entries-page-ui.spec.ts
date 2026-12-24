@@ -334,39 +334,33 @@ test.describe('My Shows Page - Current Status', () => {
     // Wait for content to load
     await page.waitForTimeout(1000);
 
-    // One card per DOG now (MYK9-482), not one per order, and the rolled-up
-    // chip lives in the dog card's action row rather than a badge column.
-    // Upcoming shows are rows that open in place (MYK9-3433); the fixture always holds entries,
-    // so a missing card is a failure, not a reason to skip the chip checks.
+    // One entry per DOG (MYK9-482), not one per order. Upcoming shows are rows that open in place
+    // to one line per dog with its status word (MYK9-3433 step 4b); a show on today keeps its dog
+    // card with the rolled-up chip. The fixture always holds entries, so a missing dog is a
+    // failure, not a reason to skip the status checks.
     await openUpcomingShowRows(page);
-    const dogCards = page.locator('.myk9-entries-dog-card');
-    await expect(dogCards.first(), 'the three-show fixture renders a dog card').toBeVisible();
-    const dogCount = await dogCards.count();
+    const dogs = page.locator('.myk9-entries-dog-card, [data-testid="my-show-dog-line"]');
+    await expect(dogs.first(), 'the three-show fixture renders a dog').toBeVisible();
+    await expect(page.locator('.entry-status-stepper')).toHaveCount(0);
 
-    if (dogCount > 0) {
-      await expect(page.locator('.entry-status-stepper')).toHaveCount(0);
-      // Assert the card carries a status CHIP, not that its text is one of a
-      // hand-listed set. The previous whitelist regex drifted from
-      // `getEntryStatusBadge` twice over: it omitted "In Ring", which the page
-      // plainly renders, and every label added since — and "Scored" never
-      // covered "Partially scored" anyway, the capital S stops it matching. It
-      // passed only while the first card happened to land in a listed state,
-      // then failed on correct UI. Every chip resolves to a descriptor label,
-      // so the durable check is that one is there and says something, scoped
-      // to the action row so contextual copy elsewhere on the card cannot
-      // stand in for it.
-      const statusChip = dogCards
+    // Assert each dog says a status, not that its text is one of a hand-listed set: a whitelist
+    // drifted from `getEntryStatusBadge` twice. Non-empty TEXT, not just a rendered element, so a
+    // chip whose label span vanished cannot pass a test whose whole subject is the label.
+    const lineStatus = page.getByTestId('my-show-dog-line-status').first();
+    if ((await page.getByTestId('my-show-dog-line').count()) > 0) {
+      await expect(lineStatus).toBeVisible();
+      await expect(lineStatus).toHaveText(/\S/);
+    }
+    const cards = page.locator('.myk9-entries-dog-card');
+    if ((await cards.count()) > 0) {
+      // Scoped to the card's action row, so contextual copy elsewhere cannot stand in for it.
+      const statusChip = cards
         .first()
         .locator('.myk9-entries-dog-card-actions')
         .locator(':scope > *')
-        // The chip is the element carrying the entry-family icon; the day
-        // check-in button may sit beside it in the same row.
         .filter({ has: page.locator('[data-family="entry"]') })
         .first();
       await expect(statusChip).toBeVisible();
-      // Non-empty TEXT, not just a rendered chip: the icon alone would satisfy
-      // a container-level emptiness check, leaving a chip whose label span had
-      // vanished to pass a test whose whole subject is the label.
       await expect(statusChip).toHaveText(/\S/);
     }
   });

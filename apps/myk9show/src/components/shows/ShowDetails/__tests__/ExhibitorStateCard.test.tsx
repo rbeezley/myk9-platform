@@ -2,7 +2,15 @@ import { render, screen } from '@/test/utils/testUtils';
 import { ExhibitorStateCard } from '../ExhibitorStateCard';
 import type { Show } from '@/types/show-types';
 
-const { results, online } = vi.hoisted(() => ({ results: vi.fn(), online: vi.fn() }));
+const { results, online, localEntry } = vi.hoisted(() => ({
+  results: vi.fn(),
+  online: vi.fn(),
+  localEntry: vi.fn(),
+}));
+
+vi.mock('@/features/at-show/useLocalEntryForShowToday', () => ({
+  useLocalEntryForShowToday: localEntry,
+}));
 
 vi.mock('@/features/at-show/useMyShowResults', () => ({ useMyShowResultsRead: results }));
 vi.mock('@/lib/networkUtils', () => ({ useOnlineStatus: online }));
@@ -49,6 +57,7 @@ describe('ExhibitorStateCard', () => {
     vi.clearAllMocks();
     vi.useFakeTimers({ toFake: ['Date'] });
     online.mockReturnValue(true);
+    localEntry.mockReturnValue({ hasLocalEntryToday: true, isLoading: false });
     results.mockReturnValue({ results: new Map(), isLoading: false, isConfirmed: true });
   });
   afterEach(() => {
@@ -76,32 +85,21 @@ describe('ExhibitorStateCard', () => {
     const onShowEntry = vi.fn();
     const { user } = renderCard({ onShowEntry });
     expect(ringside()).toHaveAttribute('href', '/at-show/show-1?view=mine');
-    await user.click(screen.getByRole('button', { name: '2 classes not checked in' }));
+    await user.click(screen.getByRole('button', { name: '2 runs not checked in' }));
     expect(onShowEntry).toHaveBeenCalledWith('e1');
   });
 
   it('on a show day sends staff with no dog in to the class list', () => {
     vi.setSystemTime(new Date('2026-11-21T15:00:00Z'));
+    localEntry.mockReturnValue({ hasLocalEntryToday: false, isLoading: false });
     renderCard({ rows: [], hasRingsideAccess: true });
     expect(ringside()).toHaveAttribute('href', '/at-show/show-1?view=all');
   });
 
-  it('keeps Ringside for a dog already in the ring, with nothing left to check in', () => {
+  it('offers no Ringside link to someone the gate would not admit', () => {
     vi.setSystemTime(new Date('2026-11-21T15:00:00Z'));
-    renderCard({ rows: [{ ...row('e1'), entry_status: 'in-ring' }] });
-    expect(ringside()).toHaveAttribute('href', '/at-show/show-1?view=mine');
-    expect(screen.queryByRole('button', { name: /not checked in/ })).toBeNull();
-  });
-
-  it('leaves the view to Ringside while the entries have not loaded', () => {
-    vi.setSystemTime(new Date('2026-11-21T15:00:00Z'));
-    renderCard({ state: 'error' as 'ready', hasRingsideAccess: true });
-    expect(ringside()).toHaveAttribute('href', '/at-show/show-1');
-  });
-
-  it('offers no Ringside link to an exhibitor with no run today', () => {
-    vi.setSystemTime(new Date('2026-11-21T15:00:00Z'));
-    renderCard({ rows: [] });
+    localEntry.mockReturnValue({ hasLocalEntryToday: false, isLoading: false });
+    renderCard();
     expect(ringside()).toBeNull();
   });
 

@@ -218,3 +218,65 @@ describe('buildOfferedClasses', () => {
     expect(result[0]?.elements[0]?.levels).toEqual([{ level: 'Novice', sections: ['A', 'B'] }]);
   });
 });
+
+describe('buildOfferedClasses judges (MYK9-3431)', () => {
+  const judges: Record<string, { key: string; name: string } | null> = {
+    a: { key: 'p1', name: 'Dana Whitfield' },
+    b: null,
+    c: { key: 'p2', name: 'Lee Ortiz' },
+  };
+  const mixed = show([
+    {
+      id: 't1',
+      name: 'Saturday Trial',
+      classes: [
+        { id: 'a', element: 'Container', level: 'Novice' },
+        { id: 'b', element: 'Container', level: 'Advanced' },
+        { id: 'c', element: 'Buried', level: 'Novice' },
+      ],
+    },
+  ]);
+
+  it('splits an element only where its classes differ', () => {
+    const [trial] = buildOfferedClasses(mixed, new Map(), id => judges[id]);
+
+    expect(trial?.judgeLine).toBeUndefined();
+    const [container, buried] = trial?.elements ?? [];
+    expect(container?.judgeGroups?.map(g => g.judgeLine)).toEqual([
+      'Judge Dana Whitfield',
+      'Judge to be announced',
+    ]);
+    // One class: its level stays on the element's line, with the judge under it.
+    expect(buried?.judgeGroups).toBeUndefined();
+    expect(buried?.judgeLine).toBe('Judge Lee Ortiz');
+  });
+
+  it('names no judge on a cancelled trial', () => {
+    const cancelled = { ...mixed, trials: mixed.trials?.map(t => ({ ...t, status: 'cancelled' })) };
+    const [trial] = buildOfferedClasses(cancelled, new Map(), id => judges[id]);
+
+    expect(JSON.stringify(trial)).not.toMatch(/judge/i);
+  });
+
+  it('claims no judge for an element it cannot split in words', () => {
+    const unnamed = show([
+      {
+        id: 't1',
+        name: 'Saturday Trial',
+        classes: [
+          { id: 'a', element: 'Interior', level: 'Novice' },
+          { id: 'c', element: 'Interior' },
+        ],
+      },
+    ]);
+    const [trial] = buildOfferedClasses(unnamed, new Map(), id => judges[id]);
+
+    expect(JSON.stringify(trial)).not.toMatch(/judge/i);
+  });
+
+  it('says nothing about judges while they are unread', () => {
+    const [trial] = buildOfferedClasses(mixed, new Map(), () => undefined);
+
+    expect(JSON.stringify(trial)).not.toMatch(/judge/i);
+  });
+});

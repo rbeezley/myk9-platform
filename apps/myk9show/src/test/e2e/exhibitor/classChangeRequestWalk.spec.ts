@@ -15,7 +15,7 @@ import { signInAsExhibitor, signInAsSecretary } from '../helpers/testUsers';
  * MYK9-2573, Phase 5 of docs/plan-class-change-requests.md, as three tests that each own a
  * disposable dog and entry on the seed's Heartland show:
  *
- *   A. The exhibitor asks from My Entries and sees the waiting line; the secretary sees from, to,
+ *   A. The exhibitor asks from the show page and sees the waiting line; the secretary sees from, to,
  *      trial and reason in Class changes and Accepts; the exhibitor's card shows the new class.
  *   B. A request is put in place; the secretary Accepts and clicks Undo straight away (the Undo
  *      toast lasts 8 s, so nothing slow sits between); the exhibitor's card is back in the first
@@ -107,15 +107,35 @@ async function putRequestInPlace(admin: SupabaseClient, entryId: string) {
   );
 }
 
-/** This dog's card on My Entries, found by its exact call name (never another dog's). */
-const dogCard = (page: Page, dogName: string) =>
-  page.locator('.myk9-entries-dog-card').filter({ has: page.getByText(dogName, { exact: true }) });
+/**
+ * The row's own button on the show page's My Entries tab: it opens the class's actions sheet. Its
+ * name starts with the class and then the dog, so it is this dog's row and never another's.
+ * Changing or leaving a class lives on the show page; My Shows links there (MYK9-3433 step 4b).
+ */
+const rowButton = (page: Page, dogName: string, className: string) =>
+  page.getByRole('button', { name: new RegExp(`^${className}, ${dogName}(,|:)`) });
 
-/** The card's row for one class; an unresolved row fails the assertion that uses it. */
+/** The show page's row for one class; an unresolved row fails the assertion that uses it. */
 const classRow = (page: Page, dogName: string, className: string) =>
-  dogCard(page, dogName)
-    .locator('.myk9-entries-class-row')
-    .filter({ has: page.getByText(className, { exact: true }) });
+  page.locator('li').filter({ has: rowButton(page, dogName, className) });
+
+/** Every class row of one dog on the show page. */
+const dogRows = (page: Page, dogName: string) =>
+  page.locator('li').filter({
+    has: page.getByRole('button', { name: new RegExp(`^[^,]+, ${dogName}(,|:)`) }),
+  });
+
+/** Open the row's sheet and its "Change or leave this class" door. */
+async function openDoor(page: Page, dogName: string, className: string) {
+  await rowButton(page, dogName, className).click();
+  await page
+    .getByRole('button', {
+      name: new RegExp(`^Change or leave this class: ${dogName}, ${className}`),
+    })
+    .click();
+  // The door itself, by name: the class actions sheet it opens from is a dialog too.
+  await expect(page.getByRole('dialog', { name: 'Change or leave this class' })).toBeVisible();
+}
 
 const waitingLine = `Change requested: ${TO_CLASS_NAME}. Waiting for the secretary.`;
 
@@ -125,13 +145,14 @@ const waitingLine = `Change requested: ${TO_CLASS_NAME}. Waiting for the secreta
  * waiting line once took the whole width and left the name 0px wide, one letter per line.
  */
 async function expectReadableClassName(page: Page, dogName: string, className: string) {
-  const name = classRow(page, dogName, className).locator('.myk9-entries-class-name');
+  // The button is the name's whole column (block, full width), as the My Shows name once was.
+  const name = rowButton(page, dogName, className);
   for (const width of [1280, 768, 390]) {
     await page.setViewportSize({ width, height: 900 });
     const box = await name.evaluate(el => {
       const style = getComputedStyle(el);
       const lineHeight = parseFloat(style.lineHeight) || parseFloat(style.fontSize) * 1.5;
-      const row = el.closest('.myk9-entries-class-row')?.getBoundingClientRect().width ?? 0;
+      const row = el.closest('li')?.getBoundingClientRect().width ?? 0;
       const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
       const rect = el.getBoundingClientRect();
       return {
@@ -148,7 +169,7 @@ async function expectReadableClassName(page: Page, dogName: string, className: s
   await page.setViewportSize({ width: 1280, height: 720 });
 }
 
-/** Reload My Entries until the row shows what the server now holds. */
+/** Reload the show page until the row shows what the server now holds. */
 const expectAfterReload = (page: Page, check: () => Promise<void>) =>
   expect(async () => {
     await page.reload();
@@ -164,8 +185,8 @@ const requestCard = (page: Page, dogName: string) =>
     .filter({ hasText: dogName });
 
 const SECRETARY_PATH = `/shows/${SHOW_ID}/entries?tab=exceptions&exception=move-ups`;
-/** Named by `?show=`, so the show's row is open on My Shows even beside other upcoming shows. */
-const EXHIBITOR_PATH = `/exhibitor/entries?show=${SHOW_ID}`;
+/** The show page, which opens on its My Entries tab for an entered exhibitor. */
+const EXHIBITOR_PATH = `/shows/${SHOW_ID}`;
 
 /**
  * The card is on the secretary's list once the page has read it. A secretary's fresh browser has
@@ -271,18 +292,10 @@ test.describe('Class change requests, exhibitor and secretary', () => {
     const dogName = entry.callName;
     const exhibitor = await signedInPage(browser, signInAsExhibitor, EXHIBITOR_PATH);
 
-    // MYK9-3180/3294: the row's Options menu holds one "Change or leave this class" door; Move to
-    // a different class is its first choice.
-    const options = classRow(exhibitor, dogName, FROM_CLASS_NAME).getByRole('button', {
-      name: new RegExp(`^Options for ${dogName}, ${FROM_CLASS_NAME}`),
-    });
-    await expect(options).toBeVisible({ timeout: 60_000 });
-    await options.click();
-    await exhibitor
-      .getByRole('menuitem', {
-        name: new RegExp(`^Change or leave this class: ${dogName}, ${FROM_CLASS_NAME}`),
-      })
-      .click();
+    // MYK9-3365: the row opens a sheet whose "Change or leave this class" door offers Move to a
+    // different class first.
+    await expect(rowButton(exhibitor, dogName, FROM_CLASS_NAME)).toBeVisible({ timeout: 60_000 });
+    await openDoor(exhibitor, dogName, FROM_CLASS_NAME);
     await exhibitor.getByRole('button', { name: /^Move to a different class/ }).click();
     const sheet = exhibitor.getByRole('dialog');
     await sheet.getByRole('radio', { name: new RegExp(`^${TO_CLASS_NAME}`) }).click();
@@ -318,8 +331,8 @@ test.describe('Class change requests, exhibitor and secretary', () => {
     expect(await entryRow(admin, entry.entryId)).toMatchObject({ entry_status: 'moved' });
     await expectAfterReload(exhibitor, async () => {
       await expect(classRow(exhibitor, dogName, TO_CLASS_NAME)).toBeVisible({ timeout: 5_000 });
-      // Accepted: the card no longer says the change is waiting.
-      await expect(dogCard(exhibitor, dogName).getByText('Change requested')).toHaveCount(0);
+      // Accepted: none of this dog's rows still says a change is waiting.
+      await expect(dogRows(exhibitor, dogName).getByText(/^Change requested/)).toHaveCount(0);
     });
   });
 
@@ -381,18 +394,10 @@ test.describe('Class change requests, exhibitor and secretary', () => {
     const exhibitor = await signedInPage(browser, signInAsExhibitor, EXHIBITOR_PATH);
     const row = () => classRow(exhibitor, dogName, FROM_CLASS_NAME);
     // The door stays while the dog can still leave; only its Move choice follows the switch.
-    const openDoor = async () => {
-      await row()
-        .getByRole('button', { name: new RegExp(`^Options for ${dogName}, ${FROM_CLASS_NAME}`) })
-        .click();
-      await exhibitor
-        .getByRole('menuitem', {
-          name: new RegExp(`^Change or leave this class: ${dogName}, ${FROM_CLASS_NAME}`),
-        })
-        .click();
-      await expect(exhibitor.getByRole('dialog')).toBeVisible();
-    };
-    const moveChoice = () => exhibitor.getByRole('button', { name: /^Move to a different class/ });
+    const moveChoice = () =>
+      exhibitor
+        .getByRole('dialog', { name: 'Change or leave this class' })
+        .getByRole('button', { name: /^Move to a different class/ });
     await expectAfterReload(exhibitor, async () => {
       await expect(row()).toContainText(`Class change declined: ${DECLINE_REASON}`, {
         timeout: 5_000,
@@ -412,7 +417,7 @@ test.describe('Class change requests, exhibitor and secretary', () => {
     );
     await exhibitor.reload();
     await expect(row()).toBeVisible({ timeout: 60_000 });
-    await openDoor();
+    await openDoor(exhibitor, dogName, FROM_CLASS_NAME);
     await expect(moveChoice()).toBeVisible();
     await exhibitor.keyboard.press('Escape');
 
@@ -428,7 +433,7 @@ test.describe('Class change requests, exhibitor and secretary', () => {
     );
     await exhibitor.reload();
     await expect(row()).toBeVisible({ timeout: 60_000 });
-    await openDoor();
+    await openDoor(exhibitor, dogName, FROM_CLASS_NAME);
     await expect(moveChoice()).toHaveCount(0);
     await exhibitor.keyboard.press('Escape');
   });

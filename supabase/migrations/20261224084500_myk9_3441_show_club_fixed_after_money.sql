@@ -20,9 +20,32 @@ BEGIN
     RETURN NEW;
   END IF;
 
-  -- Every new money row references the show, so this waits for one that is
-  -- still being written and holds off later ones until the move commits.
+  -- Lock first, then check, as soft_delete_show does: the show row holds off
+  -- new money rows that reference it, and locking the rows already there waits
+  -- for one being marked paid.
   PERFORM 1 FROM public.shows WHERE id = OLD.id FOR UPDATE;
+  PERFORM 1 FROM public.entry_carts WHERE show_id = OLD.id FOR UPDATE;
+  PERFORM 1 FROM public.entry_payment_links WHERE show_id = OLD.id FOR UPDATE;
+  PERFORM 1 FROM public.enrollments WHERE show_id = OLD.id FOR UPDATE;
+  PERFORM 1 FROM public.stripe_orders so
+   WHERE so.show_id = OLD.id
+      OR so.enrollment_id IN (SELECT en.id FROM public.enrollments en WHERE en.show_id = OLD.id)
+     FOR UPDATE;
+  PERFORM 1 FROM public.refund_requests rr
+   WHERE rr.show_id = OLD.id
+      OR rr.cart_id IN (SELECT ec.id FROM public.entry_carts ec WHERE ec.show_id = OLD.id)
+      OR rr.entry_payment_link_id IN (
+        SELECT pl.id FROM public.entry_payment_links pl WHERE pl.show_id = OLD.id
+      )
+     FOR UPDATE;
+  PERFORM 1 FROM public.entries e
+   WHERE e.show_id = OLD.id
+      OR e.class_id IN (
+        SELECT c.id FROM public.classes c
+          JOIN public.trials t ON t.id = c.trial_id
+         WHERE t.show_id = OLD.id
+      )
+     FOR UPDATE;
 
   IF private.count_show_money_blockers(OLD.id) > 0
      OR EXISTS (

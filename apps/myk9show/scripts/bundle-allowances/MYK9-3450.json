@@ -1,0 +1,5 @@
+{
+  "issue": "MYK9-3450",
+  "kb": 46,
+  "reason": "The app's fonts are its own files instead of Google's: the body font (Montserrat, 37.1 KB, already compressed) is saved with the app, and the CSS that declares all 25 files is about 7 KB more. It measured 44.5 KB in all; the last 1 KB is there because main was 0.4 KB over its own ceiling that day (2026-12-24)."
+}

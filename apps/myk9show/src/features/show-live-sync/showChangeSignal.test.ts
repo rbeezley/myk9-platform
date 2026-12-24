@@ -5,7 +5,7 @@ const client = vi.hoisted(() => ({
   channel: vi.fn(),
   removeChannel: vi.fn(),
   getChannels: vi.fn(() => []),
-  realtime: { setAuth: vi.fn() },
+  realtime: { setAuth: vi.fn(), isConnected: vi.fn(() => true) },
 }));
 vi.mock('@/services/database/supabaseClient', () => ({ supabase: client }));
 
@@ -55,6 +55,7 @@ function createClient() {
     channels,
     removeChannel: client.removeChannel,
     setAuth: client.realtime.setAuth,
+    isConnected: client.realtime.isConnected,
   };
 }
 

@@ -37,11 +37,6 @@ import { ShowExhibitorView } from '@/components/shows/ShowDetails/ShowExhibitorV
 import { heroViewerFromUser } from '@/components/common/heroParentLink';
 import type { ShowPageTabsProps } from '@/components/shows/ShowDetails/showPageTabsProps';
 import { resolveShowAudience } from './ShowDetailsPage.audience';
-import {
-  defaultExhibitorTab,
-  entryHistoryFor,
-  showPhaseNow,
-} from '@/components/shows/ShowDetails/showStateCard';
 import { UnconfirmedReadNotice } from '@/pages/MyEntriesPage/modules/UnconfirmedReadNotice';
 import { useShowWaitlist } from '@/components/shows/tabs/showEntries/useShowWaitlist';
 import { useHasRingsideStaffAccess } from '@/features/at-show/useHasRingsideStaffAccess';
@@ -328,12 +323,11 @@ const ShowDetailsPage: React.FC = () => {
   // skeleton on `'pending'` before a tab is ever built. One gate, one place.
   const allowedTabs = useMemo(() => allowedExhibitorTabIds(isAuthenticated), [isAuthenticated]);
   const defaultTab =
-    isAuthenticated && !canManageShow && !isWaitingForExhibitorEntryDefault
-      ? defaultExhibitorTab({
-          phase: showPhaseNow(actualCurrentShow, effectiveTrials),
-          holdsEntry: hasUserEntries,
-          ...entryHistoryFor(submittedEntryProjection.ownedHistory, hasWaitlistPlace),
-        })
+    isAuthenticated &&
+    !canManageShow &&
+    !isWaitingForExhibitorEntryDefault &&
+    (hasUserEntries || hasWaitlistPlace)
+      ? 'my-entries'
       : 'schedule';
   const [activeTab, setTab] = useUrlTab(allowedTabs, defaultTab);
 

@@ -5,7 +5,7 @@ import { buildVenueMapsUrls } from '@/utils/venueMaps';
 import type { Show } from '@/types/show-types';
 import type { Trial } from '@/components/trials/types/trial.types';
 import { publicVenueLines } from '../../../../../../supabase/functions/_shared/showPublicFacts.ts';
-import { daysUntil, entryCloseLine, showPhase, zonesOf } from './showStateCard';
+import { daysUntil, entryCloseLine, isBeforeShow, zonesOf } from './showStateCard';
 
 interface ExhibitorStateCardProps {
   show: Show;
@@ -20,7 +20,8 @@ interface ExhibitorStateCardProps {
 export function ExhibitorStateCard({ show, trials, canEnter }: ExhibitorStateCardProps) {
   const now = useTodayClock();
   const timeZones = zonesOf(trials);
-  if (showPhase({ ...show, timeZones, now }) !== 'before') return null;
+  // Nothing until the trials say which zone to count in.
+  if (!isBeforeShow({ ...show, timeZones, now })) return null;
 
   const title = daysUntil(show.startDate, timeZones, now);
   const closes = entryCloseLine(canEnter, show.entryCloseDate);

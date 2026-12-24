@@ -11,14 +11,10 @@ const show = {
   entryCloseDate: '2026-11-14',
 } as Show;
 
-const renderCard = () =>
-  render(
-    <ExhibitorStateCard
-      show={show}
-      trials={[{ id: 't1', trialDate: '2026-11-21', timezone: 'America/Chicago' }] as never}
-      canEnter
-    />
-  );
+const trials = [{ id: 't1', trialDate: '2026-11-21', timezone: 'America/Chicago' }] as never;
+
+const renderCard = (overrides: Partial<Show> = {}, loaded = trials) =>
+  render(<ExhibitorStateCard show={{ ...show, ...overrides }} trials={loaded} canEnter />);
 
 describe('ExhibitorStateCard', () => {
   beforeEach(() => {
@@ -37,16 +33,16 @@ describe('ExhibitorStateCard', () => {
 
   it('offers directions to a venue held only in its separate columns', () => {
     vi.setSystemTime(new Date('2026-11-01T12:00:00Z'));
-    render(
-      <ExhibitorStateCard
-        show={{ ...show, location: '', venueName: 'Fairgrounds', city: 'Topeka', state: 'KS' }}
-        trials={[]}
-        canEnter
-      />
-    );
+    renderCard({ location: '', venueName: 'Fairgrounds', city: 'Topeka', state: 'KS' });
     expect(screen.getByRole('link', { name: /directions/i }).getAttribute('href')).toContain(
       'Fairgrounds'
     );
+  });
+
+  it('is absent until the trials say which zone to count in', () => {
+    vi.setSystemTime(new Date('2026-11-01T12:00:00Z'));
+    renderCard({}, [] as never);
+    expect(screen.queryByTestId('show-state-card')).toBeNull();
   });
 
   it.each([

@@ -40,13 +40,15 @@ while scrolling.
 Card and default tab. The card was cut down on 2026-12-24 (owner): its counts and Ringside button
 repeated what the Today panel and Results already do, and six reviews kept finding faults in them.
 
-| State           | Card                                               | Opens on   |
-| --------------- | -------------------------------------------------- | ---------- |
-| Before the show | Days until it starts, entry close date, Directions | My Entries |
-| Show day        | None; the Today panel has check-in and Ringside    | My Entries |
-| Completed       | None; Results shows their released results         | Results    |
+| State           | Card                                               |
+| --------------- | -------------------------------------------------- |
+| Before the show | Days until it starts, entry close date, Directions |
+| Show day        | None; the Today panel has check-in and Ringside    |
+| Completed       | None; Results shows their released results         |
 
-A show with only a wait list place or offer still opens on My Entries.
+The page opens on the same tab as before: My Entries for anyone holding an entry or a wait list
+place or offer, else the Schedule. Picking a tab by the state of the show was dropped with the
+larger card.
 
 ## Rules
 
@@ -80,8 +82,8 @@ A show with only a wait list place or offer still opens on My Entries.
    `MyEntriesTab.tsx` links.
 2. **Schedule.** New day / trial / element list with search, Mine only, judge and ring rules, CSV
    export and class detail links. Then delete the old Classes pieces.
-3. **Card.** The before-the-show card and the default tab per state. Results keeps its current
-   order (your results, then Podium, Show stats, Judge stats).
+3. **Card.** The before-the-show card. Results keeps its current order (your results, then
+   Podium, Show stats, Judge stats).
 4. **My Entries.** Drop the intro, after moving the wait list notice that sits inside it. The Today
    panel stays for show days. Give By day rows the same class actions as By dog, and show armbands.
 
@@ -100,8 +102,7 @@ Each step: tests first for the value that matters, `pnpm vitest related <changed
 - Step 2: grouping and judge-once over a two-day, four-trial fixture; search finds a class on a
   day and trial that are not selected; ring posted and missing, on both data paths; export and class
   links; past-day classes; cold offline load.
-- Step 3: card shows only before the show; default tab per state, including a waitlisted-only
-  exhibitor afterwards.
+- Step 3: card shows only before the show, and not until the trials load.
 - Step 4: every action reachable today stays reachable from both views (assert the call); multi-dog
   check-in and retry; an exhibitor with entries and an offer still sees the notice; a wait list
   place alone still shows.

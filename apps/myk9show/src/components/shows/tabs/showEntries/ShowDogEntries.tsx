@@ -272,6 +272,7 @@ export function ShowDogEntries({
         onShowPage
         isConfirmed={data.isCurrentRead}
         lastConfirmedAt={data.lastConfirmedAt}
+        onRefresh={refreshEntries}
       />
       {intro}
       <ViewSwitch

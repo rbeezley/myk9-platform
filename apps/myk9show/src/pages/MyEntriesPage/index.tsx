@@ -305,6 +305,7 @@ const MyEntriesPage: React.FC = () => {
               onCheckIn={dialogs.checkInClassesForDay}
               isConfirmed={entriesData.isCurrentRead}
               lastConfirmedAt={entriesData.lastConfirmedAt}
+              onRefresh={refreshEntries}
             />
             <FinishSetupLine />
             <DrawRequestsCard draw={drawRequests} />

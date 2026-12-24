@@ -11,12 +11,14 @@
  */
 
 import { Radio } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 import type React from 'react';
 import { formatClassTime } from '@/features/show-today/showTodayBanner.helpers';
 import { formatArmbandDisplay, UNASSIGNED_ARMBAND_DISPLAY } from '@/utils/armbandUtils';
 import { formatRingLabel } from '@/utils/ringLabel';
 import type { TodayRun } from './myShowsToday';
 import {
+  AGED_CALL_ADVICE,
   CALL_KICKER,
   STALE_CALL_ADVICE,
   callFacts,
@@ -33,13 +35,15 @@ function armbandOf(run: TodayRun): string | null {
 
 /**
  * One schedule tile. Tiles share a row while they fit and wrap onto the next line when they do
- * not (a 320 px phone at 150% text); the value never splits ("10:15 AM" stays on one line).
+ * not (a 320 px phone at 150% text). A time or running order never splits ("10:15 AM" stays on
+ * one line); a named ring ("South Building") wraps like any word.
  */
-function Tile({ label, value }: { label: string; value: string }) {
+function Tile({ label, value, keepWhole }: { label: string; value: string; keepWhole: boolean }) {
+  const wrap = keepWhole ? 'whitespace-nowrap' : 'break-words';
   return (
     <div className="min-w-[6.5rem] flex-1 rounded-md bg-success/10 px-2 py-1.5">
       <dt className="text-xs font-semibold leading-tight text-muted-foreground">{label}</dt>
-      <dd className="whitespace-nowrap text-lg font-bold leading-tight text-foreground">{value}</dd>
+      <dd className={`${wrap} text-lg font-bold leading-tight text-foreground`}>{value}</dd>
     </div>
   );
 }
@@ -48,12 +52,17 @@ export function LiveCallCard({
   run,
   multi,
   isCurrent,
+  isOnline = false,
+  onCheckAgain,
   lastUpdatedAt,
   judgeByClassId,
 }: {
   run: TodayRun;
   multi: boolean;
   isCurrent: boolean;
+  /** Online, an aged call offers Check again instead of waiting for a signal. */
+  isOnline?: boolean;
+  onCheckAgain?: (() => Promise<void> | void) | undefined;
   lastUpdatedAt: Date | null;
   judgeByClassId: JudgeByClassId;
 }) {
@@ -81,7 +90,20 @@ export function LiveCallCard({
         {ring && <p className="break-words font-semibold">{ring}</p>}
         {facts && <p className="break-words font-semibold">{facts}</p>}
         {footer && <p className="break-words text-sm">{footer}</p>}
-        <p className="mt-1 break-words text-sm font-semibold">{STALE_CALL_ADVICE}</p>
+        <p className="mt-1 break-words text-sm font-semibold">
+          {isOnline ? AGED_CALL_ADVICE : STALE_CALL_ADVICE}
+        </p>
+        {isOnline && onCheckAgain && (
+          <Button
+            type="button"
+            variant="outline"
+            size="touch"
+            className="mt-2"
+            onClick={() => void onCheckAgain()}
+          >
+            Check again
+          </Button>
+        )}
       </div>
     );
   }
@@ -141,7 +163,7 @@ export function NextScheduledCard({
       {tiles.length > 0 && (
         <dl className="mt-2 flex flex-wrap gap-2">
           {tiles.map(([label, value]) => (
-            <Tile key={label} label={label} value={value} />
+            <Tile key={label} label={label} value={value} keepWhole={label !== 'Ring'} />
           ))}
         </dl>
       )}

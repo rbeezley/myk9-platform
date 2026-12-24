@@ -28,8 +28,9 @@ import {
 } from './myShowsToday';
 import { classRowStatusText } from './classRowStatusText';
 import { useIsOnline } from '@/hooks/useNetworkStatus';
+import { useNow } from '@/hooks/useNow';
 import { LiveCallCard, NextScheduledCard } from './TodayPriorityCard';
-import { offlineLine } from './todayPriority';
+import { isCallCurrent, offlineLine } from './todayPriority';
 import { DayCheckInActions, RunCheckInControl, dayButtonCoversOnly } from './TodayCheckInControls';
 import {
   useTodayCheckIn,
@@ -105,18 +106,23 @@ export function TodayPanel({
   onShowPage = false,
   isConfirmed,
   lastConfirmedAt = null,
+  onRefresh,
 }: {
   /** The last read of these entries was the server's, and nothing has failed since. */
   isConfirmed: boolean;
   /** When the server last answered for these entries; null when this device has no such read. */
   lastConfirmedAt?: Date | null;
+  /** Reads these entries again: the Check again button on a call that has aged out. */
+  onRefresh?: () => Promise<void> | void;
   model: TodayPanelModel;
   onCheckIn: TodayCheckInHandler;
   /** On the show's own page: the show is not renamed, and Ringside sits beside the next run. */
   onShowPage?: boolean;
 }) {
   const isOnline = useIsOnline();
-  const isCurrent = isOnline && isConfirmed;
+  // A ticking clock, so a call ages out while the page stays open (no push for the next call).
+  const now = useNow(15_000);
+  const isCurrent = isCallCurrent({ isOnline, isConfirmed, lastConfirmedAt, now });
   const checkIn = useTodayCheckIn(onCheckIn);
   const preFavoriteShow = usePreFavoriteAccountTodayEntries();
   const openShow = useOpenShowDay(preFavoriteShow);
@@ -194,6 +200,8 @@ export function TodayPanel({
           run={call}
           multi={multi}
           isCurrent={isCurrent}
+          isOnline={isOnline}
+          onCheckAgain={onRefresh}
           lastUpdatedAt={lastConfirmedAt}
           judgeByClassId={judgeByClassId}
         />

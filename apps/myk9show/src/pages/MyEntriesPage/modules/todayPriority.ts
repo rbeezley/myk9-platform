@@ -66,6 +66,34 @@ export function staleCallLine(
 export const STALE_CALL_ADVICE =
   'This may be out of date. Ask the gate steward, or check again when you have signal.';
 
+/** The same warning while online: the read is old, and one tap checks again. */
+export const AGED_CALL_ADVICE = 'This may be out of date. Check again, or ask the gate steward.';
+
+/**
+ * How long a server answer vouches for a live call. My Shows has no push for a steward's next
+ * call, so past this age a call is shown as last updated, with Check again, never as current.
+ */
+export const CALL_FRESH_MS = 2 * 60 * 1000;
+
+/**
+ * The one rule for presenting a live call as current: online, the rows on screen are the
+ * server's, and that answer is recent. Anything else is the saved-call presentation.
+ */
+export function isCallCurrent(input: {
+  isOnline: boolean;
+  isConfirmed: boolean;
+  lastConfirmedAt: Date | null;
+  now: number;
+}): boolean {
+  const { isOnline, isConfirmed, lastConfirmedAt, now } = input;
+  return (
+    isOnline &&
+    isConfirmed &&
+    lastConfirmedAt !== null &&
+    now - lastConfirmedAt.getTime() <= CALL_FRESH_MS
+  );
+}
+
 /** "Armband 302 · Running order 4", each part only once posted. */
 export function callFacts(armband: string | null, runOrder: number | undefined): string {
   const parts: string[] = [];

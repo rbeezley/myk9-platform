@@ -33,14 +33,8 @@ export function useMonogramLandingData(
         credential: null,
         bio: null,
       })),
-      // MYK9-3183: a pre-entry-only show offers no day-of price, even a stored one. Filtered
-      // here so the headline price and the fee details read the same list.
-      fees:
-        show?.acceptsDayOfEntries === false
-          ? shared.fees.filter(fee => fee.label !== 'Day-of entry')
-          : shared.fees,
       officers: shared.clubOfficers ?? [],
     }),
-    [shared, show]
+    [shared]
   );
 }

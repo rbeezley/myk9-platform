@@ -89,6 +89,7 @@ function showRow(style: ShowStyle) {
     state: 'OK',
     pre_entry_fee: 30,
     day_of_show_fee: 35,
+    accepts_day_of_entries: true,
     club_id: CLUB_ID,
     deleted_at: null,
     experience_is_published: true,

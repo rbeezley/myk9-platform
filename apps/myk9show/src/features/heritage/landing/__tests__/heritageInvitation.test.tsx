@@ -1,21 +1,9 @@
 /** MYK9-3401: what the invitation and the classes rows say, against Monogram's review faults. */
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { screen } from '@testing-library/react';
-import { renderHook } from '@testing-library/react';
 import { render } from '@/test/utils/testUtils';
-import { useHeritageLandingData } from '../useHeritageLandingData';
 import { HeroBlock } from '../sections/HeroBlock';
 import { StickyNav } from '../sections/StickyNav';
-
-vi.mock('@/features/_shared/landing/useLandingShowData', () => ({
-  useLandingShowData: () => ({
-    trials: [],
-    fees: [
-      { label: 'First entry', amount: '$30.00' },
-      { label: 'Day-of entry', amount: '$35.00' },
-    ],
-  }),
-}));
 
 const HERO = {
   clubName: 'Heartland Scent Work Club',
@@ -44,13 +32,6 @@ describe('Heritage invitation', () => {
     render(<HeroBlock {...HERO} fee={{ amount: '$30.00', classesDiffer: true }} />);
     expect(screen.getByText('some classes differ')).toBeInTheDocument();
     expect(screen.queryByText('per dog, per class')).not.toBeInTheDocument();
-  });
-
-  it('offers no day-of price on a pre-entry-only show', () => {
-    const { result } = renderHook(() =>
-      useHeritageLandingData({ acceptsDayOfEntries: false } as never, null, [])
-    );
-    expect(result.current.fees.map(fee => fee.label)).toEqual(['First entry']);
   });
 
   it('holds the strip Enter back until the invitation button has scrolled away', () => {

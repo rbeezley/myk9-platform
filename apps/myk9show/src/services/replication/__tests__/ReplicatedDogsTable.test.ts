@@ -1153,7 +1153,7 @@ describe('ReplicatedDogsTable', () => {
       const removed = await dogsTable.reconcileDeleted();
 
       expect(removeSpy).not.toHaveBeenCalled();
-      expect(removed).toBe(0);
+      expect(removed).toBeNull();
     });
 
     it('aborts the prune if a later page errors mid-pagination', async () => {
@@ -1172,7 +1172,7 @@ describe('ReplicatedDogsTable', () => {
       const removed = await dogsTable.reconcileDeleted();
 
       expect(removeSpy).not.toHaveBeenCalled();
-      expect(removed).toBe(0);
+      expect(removed).toBeNull();
     });
 
     it('sync() invokes reconcileDeleted after a successful download', async () => {

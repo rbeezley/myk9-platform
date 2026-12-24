@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, waitFor } from '@/test/utils/testUtils';
+import { createTestQueryClient, render, waitFor } from '@/test/utils/testUtils';
 import { UserRole } from '@/types/auth-types';
 
 /**
@@ -12,6 +12,10 @@ let roles: UserRole[] | null = null;
 const dogSync = vi.fn();
 const registrationSync = vi.fn();
 const loadUsers = vi.fn();
+const setUsers = vi.fn();
+const dogPrune = vi.fn();
+const registrationPrune = vi.fn();
+const placeholderPrune = vi.fn();
 
 vi.mock('@/lib/supabase', () => ({
   supabase: {
@@ -30,6 +34,7 @@ vi.mock('@/hooks/useAuthContext', () => ({
 vi.mock('@/services/replication/ReplicatedDogsTable', () => ({
   replicatedDogsTable: {
     sync: (...args: unknown[]) => dogSync(...args),
+    reconcileDeleted: () => dogPrune(),
     // The exhibitor's own replica was first filled during this app session.
     getSyncMetadataOrThrow: vi.fn(async () => ({ lastFullSyncAt: Date.now() + 1000 })),
   },
@@ -37,16 +42,19 @@ vi.mock('@/services/replication/ReplicatedDogsTable', () => ({
 vi.mock('@/services/replication/ReplicatedDogRegistrationsTable', () => ({
   replicatedDogRegistrationsTable: {
     sync: (...args: unknown[]) => registrationSync(...args),
+    reconcileWithServerIds: () => registrationPrune(),
+    removeResolvedPlaceholders: () => placeholderPrune(),
   },
 }));
 vi.mock('@/store/userStore', () => ({
   useUserStore: {
-    getState: () => ({ loadUsers, error: null, directoryIncomplete: false }),
+    getState: () => ({ loadUsers, setUsers, error: null, directoryIncomplete: false }),
   },
 }));
 
 const { DirectoryAccessReconciler } = await import('./DirectoryAccessReconciler');
-const { readLastDirectoryAccess } = await import('./directoryAccessReconcile');
+const { readLastDirectoryAccess, writeLastDirectoryAccess } =
+  await import('./directoryAccessReconcile');
 
 describe('DirectoryAccessReconciler', () => {
   beforeEach(() => {
@@ -56,6 +64,10 @@ describe('DirectoryAccessReconciler', () => {
     dogSync.mockReset().mockResolvedValue({ success: true });
     registrationSync.mockReset().mockResolvedValue({ success: true });
     loadUsers.mockReset().mockResolvedValue(undefined);
+    setUsers.mockReset();
+    dogPrune.mockReset().mockResolvedValue(0);
+    registrationPrune.mockReset().mockResolvedValue({ removed: 0, fetched: 0 });
+    placeholderPrune.mockReset().mockResolvedValue(0);
   });
 
   async function expectFullRefresh(): Promise<void> {
@@ -99,6 +111,53 @@ describe('DirectoryAccessReconciler', () => {
 
     await expectFullRefresh();
     expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it('removes saved directory rows and caches when the staff role is removed (MYK9-3414)', async () => {
+    writeLastDirectoryAccess('user-1', true);
+    rpc.mockResolvedValue({ data: false, error: null });
+    roles = [UserRole.EXHIBITOR];
+    const client = createTestQueryClient();
+    const keys = [
+      ['person-picker', 'search', 'a'],
+      ['registration-dogs', 'x'],
+      ['person', 'p1'],
+    ];
+    keys.forEach(key => client.setQueryData(key, 'saved'));
+
+    render(<DirectoryAccessReconciler />, { queryClient: client });
+
+    await waitFor(() => expect(readLastDirectoryAccess('user-1')).toBe(false));
+    expect(dogPrune).toHaveBeenCalled();
+    expect(registrationPrune).toHaveBeenCalled();
+    expect(setUsers).toHaveBeenCalledWith([]);
+    expect(loadUsers).not.toHaveBeenCalled();
+    await waitFor(() => keys.forEach(key => expect(client.getQueryData(key)).toBeUndefined()));
+  });
+
+  it('reloads people, and retries later, when approval is revoked and a prune fails', async () => {
+    writeLastDirectoryAccess('user-1', true);
+    rpc.mockResolvedValue({ data: false, error: null });
+    dogPrune.mockResolvedValue(null);
+    roles = [UserRole.SECRETARY];
+
+    render(<DirectoryAccessReconciler />);
+
+    await waitFor(() => expect(loadUsers).toHaveBeenCalled());
+    await waitFor(() => expect(readLastDirectoryAccess('user-1')).toBe('closing'));
+    expect(setUsers).not.toHaveBeenCalled();
+  });
+
+  it('removes nothing when the roles fell back but the server still allows it', async () => {
+    writeLastDirectoryAccess('user-1', true);
+    roles = [UserRole.EXHIBITOR];
+
+    render(<DirectoryAccessReconciler />);
+
+    await waitFor(() => expect(rpc).toHaveBeenCalledWith('can_read_dog_directory'));
+    expect(readLastDirectoryAccess('user-1')).toBe(true);
+    expect(dogPrune).not.toHaveBeenCalled();
+    expect(setUsers).not.toHaveBeenCalled();
   });
 
   it('records nothing while the roles are unknown', () => {

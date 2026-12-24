@@ -1,10 +1,12 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import {
   applyDirectoryAccessChange,
+  applyDirectoryClosed,
   planDirectoryAccessChange,
   readLastDirectoryAccess,
   replicaPredatesSession,
   writeLastDirectoryAccess,
+  type DirectoryPruners,
   type DirectoryRefreshers,
 } from './directoryAccessReconcile';
 
@@ -13,6 +15,16 @@ function refreshers(overrides: Partial<DirectoryRefreshers> = {}): DirectoryRefr
     fullDogSync: vi.fn().mockResolvedValue({ success: true }),
     fullRegistrationSync: vi.fn().mockResolvedValue({ success: true }),
     reloadPeople: vi.fn().mockResolvedValue(true),
+    ...overrides,
+  };
+}
+
+function pruners(overrides: Partial<DirectoryPruners> = {}): DirectoryPruners {
+  return {
+    serverStillAllows: vi.fn().mockResolvedValue(false),
+    pruneDogs: vi.fn().mockResolvedValue(true),
+    pruneRegistrations: vi.fn().mockResolvedValue(true),
+    prunePeople: vi.fn().mockResolvedValue(true),
     ...overrides,
   };
 }
@@ -28,9 +40,17 @@ describe('planDirectoryAccessChange', () => {
     expect(planDirectoryAccessChange(null, true, false)).toBe('none');
   });
 
+  it('prunes when this device saw the directory open and now sees it closed (MYK9-3414)', () => {
+    expect(planDirectoryAccessChange(true, false, true)).toBe('closed');
+  });
+
+  it('finishes an unfinished removal, or refreshes if access came back first', () => {
+    expect(planDirectoryAccessChange('closing', false, false)).toBe('closed');
+    expect(planDirectoryAccessChange('closing', true, false)).toBe('opened');
+  });
+
   it('does nothing while the directory is closed', () => {
     expect(planDirectoryAccessChange(null, false, true)).toBe('none');
-    expect(planDirectoryAccessChange(true, false, true)).toBe('none');
     expect(planDirectoryAccessChange(false, false, true)).toBe('none');
   });
 });
@@ -87,4 +107,48 @@ describe('applyDirectoryAccessChange', () => {
     await expect(applyDirectoryAccessChange('none', r)).resolves.toBe(true);
     expect(r.fullDogSync).not.toHaveBeenCalled();
   });
+});
+
+describe('applyDirectoryClosed (MYK9-3414)', () => {
+  it('removes nothing when the server still allows the directory', async () => {
+    const p = pruners({ serverStillAllows: vi.fn().mockResolvedValue(true) });
+    const onConfirmed = vi.fn();
+    await expect(applyDirectoryClosed(p, onConfirmed)).resolves.toBe('still-open');
+    expect(onConfirmed).not.toHaveBeenCalled();
+    expect(p.pruneDogs).not.toHaveBeenCalled();
+    expect(p.prunePeople).not.toHaveBeenCalled();
+  });
+
+  it('removes nothing when the server cannot be asked', async () => {
+    const p = pruners({ serverStillAllows: vi.fn().mockRejectedValue(new Error('offline')) });
+    await expect(applyDirectoryClosed(p, vi.fn())).resolves.toBe('retry');
+    expect(p.pruneDogs).not.toHaveBeenCalled();
+  });
+
+  it('records the removal as started before removing anything', async () => {
+    const order: string[] = [];
+    const p = pruners({
+      pruneDogs: vi.fn(async () => (order.push('dogs'), true)),
+    });
+    await expect(applyDirectoryClosed(p, () => order.push('confirmed'))).resolves.toBe('done');
+    expect(order).toEqual(['confirmed', 'dogs']);
+    expect(p.pruneRegistrations).toHaveBeenCalled();
+    expect(p.prunePeople).toHaveBeenCalled();
+  });
+
+  it.each(['pruneDogs', 'pruneRegistrations', 'prunePeople'] as const)(
+    'asks for a retry, and still runs the rest, when %s is incomplete or throws',
+    async step => {
+      for (const result of [
+        vi.fn().mockResolvedValue(false),
+        vi.fn().mockRejectedValue(new Error('x')),
+      ]) {
+        const p = pruners({ [step]: result });
+        await expect(applyDirectoryClosed(p, vi.fn())).resolves.toBe('retry');
+        expect(p.pruneDogs).toHaveBeenCalled();
+        expect(p.pruneRegistrations).toHaveBeenCalled();
+        expect(p.prunePeople).toHaveBeenCalled();
+      }
+    }
+  );
 });

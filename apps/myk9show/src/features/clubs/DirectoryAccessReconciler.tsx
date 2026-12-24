@@ -1,15 +1,22 @@
 import { useEffect } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuthContext } from '@/hooks/useAuthContext';
+import { supabase } from '@/lib/supabase';
+import { shouldLoadPeopleDirectory } from '@/services/database/users/peopleDirectoryAccess';
 import { deviceDirectoryAccess, useDirectoryAccess } from './directoryWaitsForApproval';
 import {
   applyDirectoryAccessChange,
+  applyDirectoryClosed,
   planDirectoryAccessChange,
   readLastDirectoryAccess,
   replicaPredatesSession,
   writeLastDirectoryAccess,
+  type DirectoryPruners,
   type DirectoryRefreshers,
 } from './directoryAccessReconcile';
+
+/** Cached searches and owner lookups that hold directory rows. */
+const DIRECTORY_QUERY_KEYS = ['dogs', 'users', 'person', 'person-picker', 'registration-dogs'];
 
 /** When this app session started; a dog replica fully synced before it may be stale. */
 const SESSION_STARTED_AT = Date.now();
@@ -45,15 +52,47 @@ async function loadRefreshers(): Promise<DirectoryRefreshers> {
   };
 }
 
+async function loadPruners(keepsPeopleDirectory: boolean): Promise<DirectoryPruners> {
+  const [{ replicatedDogsTable }, { replicatedDogRegistrationsTable }, { useUserStore }] =
+    await Promise.all([
+      import('@/services/replication/ReplicatedDogsTable'),
+      import('@/services/replication/ReplicatedDogRegistrationsTable'),
+      import('@/store/userStore'),
+    ]);
+  const { reloadPeople } = await loadRefreshers();
+  return {
+    serverStillAllows: async () => {
+      const { data, error } = await supabase.rpc('can_read_dog_directory');
+      if (error) throw error;
+      return data === true;
+    },
+    pruneDogs: async () => (await replicatedDogsTable.reconcileDeleted()) !== null,
+    pruneRegistrations: async () => {
+      const pass = await replicatedDogRegistrationsTable.reconcileWithServerIds();
+      await replicatedDogRegistrationsTable.removeResolvedPlaceholders();
+      return pass !== null;
+    },
+    // Staff whose approval was revoked still load people (now only their own);
+    // anyone else keeps no directory at all (SA-008).
+    prunePeople: async () => {
+      if (keepsPeopleDirectory) return reloadPeople();
+      useUserStore.getState().setUsers([]);
+      return true;
+    },
+  };
+}
+
 /**
  * MYK9-3411: keeps this device's saved people and dogs in line with whether this
  * account may read the shared directory: the club gets approved, or (MYK9-3418) an
- * exhibitor becomes staff (see directoryAccessReconcile.ts). Renders nothing; mount once inside AuthProvider and the query client.
+ * exhibitor becomes staff, and (MYK9-3414) removes them when that access ends
+ * (see directoryAccessReconcile.ts). Renders nothing; mount once inside AuthProvider and the query client.
  */
 export function DirectoryAccessReconciler(): null {
   const { userWithRoles } = useAuthContext();
   const { userId, canRead: staffAnswer } = useDirectoryAccess();
   const canRead = deviceDirectoryAccess(userWithRoles?.roles, staffAnswer);
+  const keepsPeopleDirectory = shouldLoadPeopleDirectory(userWithRoles?.roles);
   const queryClient = useQueryClient();
 
   useEffect(() => {
@@ -68,6 +107,19 @@ export function DirectoryAccessReconciler(): null {
         writeLastDirectoryAccess(userId, canRead);
         return;
       }
+      if (change === 'closed') {
+        const pruners = await loadPruners(keepsPeopleDirectory);
+        if (cancelled) return;
+        const outcome = await applyDirectoryClosed(pruners, () =>
+          writeLastDirectoryAccess(userId, 'closing')
+        );
+        if (outcome === 'still-open') return;
+        await Promise.all(
+          DIRECTORY_QUERY_KEYS.map(key => queryClient.resetQueries({ queryKey: [key] }))
+        );
+        if (!cancelled && outcome === 'done') writeLastDirectoryAccess(userId, false);
+        return;
+      }
       const ok = await applyDirectoryAccessChange(change, await loadRefreshers());
       if (cancelled) return;
       // Show whatever did arrive, even when part of the refresh failed; the answer is
@@ -80,7 +132,7 @@ export function DirectoryAccessReconciler(): null {
     return () => {
       cancelled = true;
     };
-  }, [userId, canRead, queryClient]);
+  }, [userId, canRead, keepsPeopleDirectory, queryClient]);
 
   return null;
 }

@@ -33,6 +33,7 @@ import { usePanelValidationNavigation } from './usePanelValidationNavigation';
 import { ClubNumbersCard } from './ClubEditPanel/ClubNumbersCard';
 import type { ClubNumbersDraft } from './ClubEditPanel/useClubNumbersDraft';
 import { useClubPanelSave } from './ClubEditPanel/useClubPanelSave';
+import { shrinkImageFile } from '@/utils/shrinkImage';
 
 const VenueProfilesSection = onDemandOnline('VenueProfilesSection', () =>
   import('./ClubEditPanel/VenueProfilesSection').then(module => module.VenueProfilesSection)
@@ -102,7 +103,7 @@ const ClubEditForm: React.FC<{
       const result = ev.target?.result as string;
       setPreviewImage(result);
     };
-    reader.readAsDataURL(file);
+    void shrinkImageFile(file, 'logo').then(photo => reader.readAsDataURL(photo));
   }, []);
 
   // Drag & drop handlers

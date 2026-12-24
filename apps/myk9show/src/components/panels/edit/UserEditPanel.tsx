@@ -39,6 +39,7 @@ import { BasicInfoTab } from './BasicInfoTab';
 import { ContactInfoTab } from './ContactInfoTab';
 import { QualificationsTab } from './QualificationsTab';
 import { ComplimentaryPremiumSection } from './ComplimentaryPremiumSection';
+import { shrinkImageFile } from '@/utils/shrinkImage';
 
 // Re-export types for consumers that may need them
 export type { UserEditPanelProps, UserFormData } from './UserEditPanel.types';
@@ -164,7 +165,7 @@ const UserEditForm: React.FC<{
       const result = ev.target?.result as string;
       setPreviewImage(result);
     };
-    reader.readAsDataURL(file);
+    void shrinkImageFile(file, 'person').then(photo => reader.readAsDataURL(photo));
   }, []);
 
   // Drag & drop handlers

@@ -18,6 +18,7 @@ import { usePanelValidationNavigation } from './usePanelValidationNavigation';
 import { locateDogField, type DogTabValue } from './DogEditPanel.validationTab';
 import { useCanChangeDogOwner } from '@/hooks/queries/useCanEditDog';
 import { UserRole } from './DogEditPanel.types';
+import { shrinkImageFile } from '@/utils/shrinkImage';
 
 // eslint-disable-next-line react-refresh/only-export-components
 export const DogEditContext = createContext<DogEditContextType>({ isAdmin: false, people: [] });
@@ -58,7 +59,7 @@ const DogEditForm: React.FC<{
       const result = ev.target?.result as string;
       setPreviewImage(result);
     };
-    reader.readAsDataURL(file);
+    void shrinkImageFile(file, 'dog').then(photo => reader.readAsDataURL(photo));
   }, []);
 
   // Drag & drop handlers

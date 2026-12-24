@@ -19,6 +19,7 @@ import { useClubAuthorizationControl } from './useClubAuthorizationControl';
 import { useClubShows } from './useClubShows';
 import type { ClubTab } from './types';
 import { buildClubPageActions } from './clubPageActions';
+import { shrinkImageFile } from '@/utils/shrinkImage';
 
 /** Maximum photo file size in bytes (5 MB) */
 const MAX_PHOTO_SIZE_BYTES = 5 * 1024 * 1024;
@@ -38,7 +39,7 @@ function processPhotoFile(file: File, onResult: (dataUrl: string) => void): void
     const result = e.target?.result as string;
     onResult(result);
   };
-  reader.readAsDataURL(file);
+  void shrinkImageFile(file, 'logo').then(photo => reader.readAsDataURL(photo));
 }
 
 // Old links: ?tab=upcoming and ?tab=branding fall back to Shows (the default); ?tab=past opens

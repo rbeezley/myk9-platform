@@ -220,14 +220,16 @@ function groupTrial(
     levels: [...levels].sort(([a], [b]) => (levelRanks.get(a) ?? 0) - (levelRanks.get(b) ?? 0)),
   }));
   // The entry step's rule (MYK9-3430): say a name once, as high up as it is true.
+  // A cancelled trial has nobody judging it.
+  const judgeRead = trial.status === 'cancelled' ? undefined : judgeOf;
   const judges =
-    judgeOf &&
+    judgeRead &&
     placeJudges(
       sorted.map(({ element, levels }) => ({
         element,
         classIds: levels.flatMap(([, grouped]) => grouped.map(c => c.id)),
       })),
-      judgeOf
+      judgeRead
     );
 
   return {
@@ -242,8 +244,8 @@ function groupTrial(
       };
       const line = judges?.elementLines.get(element);
       if (line) return { ...offered, judgeLine: line };
-      if (!judgeOf || !judges || judges.trialLine) return offered;
-      const judgeGroups = splitByJudge(levels, judgeOf);
+      if (!judgeRead || !judges || judges.trialLine) return offered;
+      const judgeGroups = splitByJudge(levels, judgeRead);
       if (!judgeGroups) return offered;
       // One group names the whole element, so its levels stay on the element's own line.
       const [only, ...others] = judgeGroups;
@@ -272,11 +274,14 @@ function splitByJudge(
       group.levels.set(level, [...(group.levels.get(level) ?? []), cls]);
     }
   }
-  return [...byJudge].map(([key, group]) => ({
+  const groups = [...byJudge].map(([key, group]) => ({
     key,
     judgeLine: judgeLine(group.name),
     levels: [...group.levels].map(([level, grouped]) => toLevel(level, grouped)),
   }));
+  // A group with nothing to print would read as that judge having the whole element.
+  const unnamed = (level: OfferedLevel) => !level.level && !level.sections.length && !level.state;
+  return groups.length > 1 && groups.some(group => group.levels.every(unnamed)) ? null : groups;
 }
 
 /**

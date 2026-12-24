@@ -87,15 +87,3 @@ export function useDrawRequests(): DrawRequestsState {
     },
   };
 }
-
-/**
- * The unfiltered "you haven't entered any shows yet" is false while draw requests may exist. A
- * filtered empty state explains why a filter matched nothing and stays.
- */
-export function holdsBackUnfilteredEmptyState(
-  draw: Pick<DrawRequestsState, 'mayHaveRequests'>,
-  tab: string,
-  status: string
-): boolean {
-  return draw.mayHaveRequests && tab === 'all' && status === 'any';
-}

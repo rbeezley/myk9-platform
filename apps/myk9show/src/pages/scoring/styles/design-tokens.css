@@ -262,7 +262,7 @@
   --myk9-spring: cubic-bezier(0.175, 0.885, 0.32, 1.275);
 
   /* ===== TYPOGRAPHY ===== */
-  /* Primary: Montserrat (loaded via Google Fonts in index.html) */
+  /* Primary: Montserrat (src/styles/fonts.css) */
   /* Fallback: System fonts for offline/slow connections */
   --font-family:
     'Montserrat', -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', system-ui,

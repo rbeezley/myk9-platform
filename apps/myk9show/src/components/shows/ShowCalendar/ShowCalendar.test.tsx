@@ -121,10 +121,13 @@ describe('ShowCalendar', () => {
       render(<ShowCalendar shows={[show]} />);
       openDetailsDialog('Spring Agility Trial');
       expect(screen.getByText(/December 25th, 2026 - December 26th, 2026/)).toBeInTheDocument();
-      // The grid treats a midnight end as exclusive, so the last day needs the next midnight.
+      // The grid treats a midnight end as exclusive, so end at the close of the last day.
       const button = screen.getByRole('button', { name: 'Spring Agility Trial', hidden: true });
       expect(button).toHaveAttribute('data-start', new Date(2026, 11, 25).toString());
-      expect(button).toHaveAttribute('data-end', new Date(2026, 11, 27).toString());
+      expect(button).toHaveAttribute(
+        'data-end',
+        new Date(2026, 11, 26, 23, 59, 59, 999).toString()
+      );
     } finally {
       if (originalTz === undefined) delete process.env.TZ;
       else process.env.TZ = originalTz;

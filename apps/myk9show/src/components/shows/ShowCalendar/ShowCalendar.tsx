@@ -1,7 +1,7 @@
 import { useState, useMemo, useCallback, memo, startTransition } from 'react';
 import { Calendar, ViewName, Event } from 'react-big-calendar';
 import { dateFnsLocalizer } from 'react-big-calendar';
-import { addDays, format, parse, startOfWeek, getDay } from 'date-fns';
+import { endOfDay, format, parse, startOfWeek, getDay } from 'date-fns';
 import { enUS } from 'date-fns/locale';
 import { Card, CardContent, CardHeader, CardTitle } from '../../ui/card';
 import { Button } from '../../ui/button';
@@ -67,8 +67,9 @@ function ShowCalendarComponent({ className, height = 600, shows: propShows }: Sh
       id: show.id,
       title: show.name,
       start: getDate(show.startDate),
-      // The grid reads a midnight end as exclusive: end the day after the last show day.
-      end: addDays(getDate(show.endDate || show.startDate), 1),
+      // A midnight end is exclusive in the grid, and the next midnight makes the agenda
+      // view mark the show as continuing, so end at the close of the last day.
+      end: endOfDay(getDate(show.endDate || show.startDate)),
       resource: show as Show & Record<string, unknown>,
       allDay: true,
     }));

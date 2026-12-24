@@ -155,10 +155,10 @@ To leave a waitlist, open **My Shows**, open the show's row, tap the leave butto
 
 Go to **My Shows** in the navigation to see all your entries. The page is one column: a **Today** section for a show running today, then **Upcoming shows**, soonest first. Each upcoming show is one row with its dates and a status line. Tap a row to open it in place: each dog gets one line naming its classes and anything that needs attention, with a **Show page** link, the address or a **Directions** link, and the show's **Actions** menu. When you have only one upcoming show, its row opens by itself. Finished shows sit under **Past shows** at the bottom, folded to one line that says how many there were and how your dogs did at the latest one. Open it to see each finished show, and open a show to see your dogs' results there. On a phone, **My Dogs** is at the bottom of the page.
 
-![E-11: My Shows — an upcoming show with its Actions menu open](../screenshots/E-11.png)
+![E-11: My Shows — an upcoming show row opened in place, with its date block, status line, Show page link and the Actions menu open](../screenshots/E-11.png)
 
-![E-09: My Shows — entry with Pending review status](../screenshots/E-09.png)
-![E-10: My Shows — entry with Accepted status](../screenshots/E-10.png)
+![E-09: My Shows — inside an opened show row, one line per dog, with Juni and Maple reading Pending review](../screenshots/E-09.png)
+![E-10: My Shows — inside an opened show row, dogs whose entries read Accepted](../screenshots/E-10.png)
 
 Each show on **My Shows** has its own **Actions** menu (on a phone, the **…** button), separate from the search bar at the top of the page: **Add entry**, **Change handler or jump height**, **Receipts**, **Add to calendar**, **Message the show secretary** and **View show page**. Items that do not apply to that show are left out.
 
@@ -417,11 +417,11 @@ All shots from `docs/training/screenshot-shot-list.md`. Status as of 2026-12-07 
 | E-06    | § 4     | Registration wizard — Step 1 (class selection)         | captured 2026-12-10 (MYK9-2880) |
 | E-07    | § 4     | Registration wizard — Step 1 with class selected       | captured 2026-12-10 (MYK9-2880) |
 | E-08    | § 4     | Confirmation receipt                                   | captured 2026-06-20             |
-| E-09    | § 5     | My Shows — Pending entry card                          | captured 2026-12-10 (MYK9-2880) |
-| E-10    | § 5     | My Shows — Accepted entry card                         | captured 2026-12-10 (MYK9-2880) |
-| E-11    | § 5     | My Shows — show card                                   | captured 2026-12-10 (MYK9-2880) |
+| E-09    | § 5     | My Shows — dog lines, Pending review                   | captured 2026-12-24 (MYK9-3433) |
+| E-10    | § 5     | My Shows — dog lines, Accepted                         | captured 2026-12-24 (MYK9-3433) |
+| E-11    | § 5     | My Shows — opened show row, Actions menu               | captured 2026-12-24 (MYK9-3433) |
 | E-12    | § 6     | Class detail — the dog's result card after the class   | captured 2026-12-10 (MYK9-2880) |
-| E-13    | § 7     | Today panel on My Shows                                | captured 2026-12-23 (MYK9-3294) |
+| E-13    | § 7     | Today panel on My Shows                                | captured 2026-12-24 (MYK9-3433) |
 | E-14    | § 7     | Entry card — "Not Checked In" status pill              | captured 2026-12-10 (MYK9-2880) |
 | E-15    | § 7     | Entry card — Checked In state                          | captured 2026-12-10 (MYK9-2880) |
 | E-16    | § 8     | Entry card — class row with the result and Result card | captured 2026-12-10 (MYK9-2880) |

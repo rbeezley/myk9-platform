@@ -17,6 +17,7 @@ import { formatClassTime } from '@/features/show-today/showTodayBanner.helpers';
 import { buildVenueMapsUrls, formatVenueAddress } from '@/utils/venueMaps';
 import { buildDayCheckInContext, isShowPastInTrialZones, trialDayState } from './dayCheckIn';
 import type { MyShowClass, MyShowDog, MyShowGroup } from './groupEntriesByShow';
+import type { MyEntry } from './my-entries-types';
 import { isExpectedClass, isOutstandingClass } from './myShowLifecycle';
 import { deriveClassRowState, type ClassRowKind } from './myShowDogState';
 import { isExhibitorInEntry } from './statusFilterPredicate';
@@ -100,7 +101,18 @@ export interface TodayDog {
   allCheckedIn: boolean;
 }
 
-/** One show running today, with the dogs that have finished there. */
+/** A class this dog has finished today: its result, or "Run complete" until one is posted. */
+export interface TodayFinishedRun {
+  key: string;
+  dogId: string;
+  dogName: string;
+  className: string;
+  cls: MyShowClass;
+  /** The class's order, so the result reveal carries the owning dog's armband. */
+  order: MyEntry | undefined;
+}
+
+/** One show running today, with what each dog still has to run and what it has finished. */
 export interface TodayShow {
   showId: string;
   showName: string;
@@ -108,8 +120,8 @@ export interface TodayShow {
   place: string | undefined;
   /** The venue's Directions link; null when the show carries no address. */
   directionsUrl: string | null;
-  /** Dogs entered today whose classes are all done. */
-  finishedDogNames: string[];
+  /** Today's finished classes, in the show's dog order then class order. */
+  finished: TodayFinishedRun[];
   /** Dogs with classes still to run today, in the show's dog order. */
   dogs: TodayDog[];
   /** The show's later days for this exhibitor ("Later this show"), soonest first. */
@@ -222,13 +234,14 @@ export function buildTodayPanel(
       showName: group.showName,
       place: placeOf(group),
       directionsUrl: directionsOf(group),
-      finishedDogNames: [],
+      finished: [],
       dogs: [],
       laterDays: [],
     };
     // The one check-in context My Shows builds for a show, so every gate agrees with the card.
     const ctx = buildDayCheckInContext(group, now, selfCheckinByClassId);
     const showIndex = shows.length;
+    const ordersById = new Map(group.orders.map(order => [order.id, order]));
     let entered = false;
     for (const dog of group.dogs) {
       const todays = todaysClasses(dog.classes, now);
@@ -236,10 +249,17 @@ export function buildTodayPanel(
       entered = true;
       dayLabel ??= trialDayLabel(todays[0]!);
       const outstanding = todays.filter(isOutstandingClass);
-      if (outstanding.length === 0) {
-        show.finishedDogNames.push(dog.dogName);
-        continue;
+      for (const cls of todays.filter(cls => !isOutstandingClass(cls))) {
+        show.finished.push({
+          key: cls.id,
+          dogId: dog.dogId,
+          dogName: dog.dogName,
+          className: todayClassLabel(cls, dog),
+          cls,
+          order: ordersById.get(cls.orderId),
+        });
       }
+      if (outstanding.length === 0) continue;
       // The page passes every order, never a filtered list, so the write scope is the whole day.
       const day = todayCheckIn(dog, ctx, group.orders);
       show.dogs.push({

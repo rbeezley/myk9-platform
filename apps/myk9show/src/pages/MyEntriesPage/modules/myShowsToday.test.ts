@@ -164,7 +164,7 @@ describe('buildTodayPanel (MYK9-3294)', () => {
     expect(summary(model.untimed)).toEqual(['Willow: Exterior 1']);
   });
 
-  it('names a dog that has finished for the day instead of listing a run for it', () => {
+  it('lists each finished class under Finished today instead of as a run', () => {
     const scored = { isScored: true, resultStatus: 'qualified' as const };
     const model = build([
       dogRow('hazel', 'Hazel', [
@@ -175,7 +175,10 @@ describe('buildTodayPanel (MYK9-3294)', () => {
     ]);
     expect(model.next && summary([model.next])).toEqual(['Hazel: Interior 2']);
     expect(model.later).toEqual([]);
-    expect(model.shows[0]?.finishedDogNames).toEqual(['Bear']);
+    expect(model.shows[0]?.finished.map(run => `${run.dogName}: ${run.className}`)).toEqual([
+      'Bear: Interior 1',
+      'Hazel: Container 1',
+    ]);
   });
 
   it('leaves out a pending entry and a class pulled at the gate', () => {
@@ -191,7 +194,7 @@ describe('buildTodayPanel (MYK9-3294)', () => {
     expect(model.later).toEqual([]);
     expect(model.untimed).toEqual([]);
     // A dog whose only class today was pulled is neither running nor "finished".
-    expect(model.shows[0]?.finishedDogNames).toEqual([]);
+    expect(model.shows[0]?.finished).toEqual([]);
   });
 
   it('names the trial when one dog runs a same-named class in two trials', () => {

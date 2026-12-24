@@ -20,7 +20,6 @@ import { useOpenShowDay } from '@/features/show-today/useOpenShowDay';
 import { formatArmbandDisplay, UNASSIGNED_ARMBAND_DISPLAY } from '@/utils/armbandUtils';
 import { formatRingLabel } from '@/utils/ringLabel';
 import {
-  joinNames,
   travelNote,
   type TodayPanelModel,
   type TodayRun,
@@ -31,7 +30,9 @@ import { classRowStatusText } from './classRowStatusText';
 import { useIsOnline } from '@/hooks/useNetworkStatus';
 import { useNow } from '@/hooks/useNow';
 import { LiveCallCard, NextScheduledCard } from './TodayPriorityCard';
+import type { ResultCardModel } from '@/features/result-card';
 import { laterDayLine } from './laterThisShow';
+import { TodayFinishedList } from './TodayFinishedList';
 import { isCallCurrent, offlineLine } from './todayPriority';
 import { DayCheckInActions, RunCheckInControl, dayButtonCoversOnly } from './TodayCheckInControls';
 import {
@@ -125,6 +126,8 @@ export function TodayPanel({
   lastConfirmedAt = null,
   isSavingCheckIn,
   onRefresh,
+  seenResultReleaseKeys,
+  onResultRevealClick,
 }: {
   /** The last read of these entries was the server's, and nothing has failed since. */
   isConfirmed: boolean;
@@ -137,6 +140,10 @@ export function TodayPanel({
    * every page that shows the panel passes its own hold.
    */
   isSavingCheckIn: boolean;
+  /** Results this device has already revealed, so a finished class shows its sentence. */
+  seenResultReleaseKeys: ReadonlySet<string>;
+  /** Opens the page's result reveal for a finished class's unopened result. */
+  onResultRevealClick: (model: ResultCardModel) => void;
   model: TodayPanelModel;
   onCheckIn: TodayCheckInHandler;
   /** On the show's own page: the show is not renamed, and Ringside sits beside the next run. */
@@ -173,7 +180,6 @@ export function TodayPanel({
   const subtitle = [model.dayLabel, onShowPage ? undefined : single?.showName]
     .filter(Boolean)
     .join(' · ');
-  const finished = model.shows.filter(show => show.finishedDogNames.length > 0);
   const showOf = (run: TodayRun) => model.shows.find(show => show.showId === run.showId);
   const rowProps = (run: TodayRun) => ({
     run,
@@ -340,13 +346,12 @@ export function TodayPanel({
             </div>
           )}
 
-          {finished.map(show => (
-            <p key={show.showId} className="break-words text-sm text-foreground">
-              {joinNames(show.finishedDogNames)}{' '}
-              {show.finishedDogNames.length === 1 ? 'has' : 'have'} finished today's classes
-              {multi ? ` at ${show.showName}` : ''}.
-            </p>
-          ))}
+          <TodayFinishedList
+            shows={model.shows}
+            multi={multi}
+            seenResultReleaseKeys={seenResultReleaseKeys}
+            onResultRevealClick={onResultRevealClick}
+          />
 
           {links}
         </div>

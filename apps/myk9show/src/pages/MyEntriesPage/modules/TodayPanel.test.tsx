@@ -57,7 +57,7 @@ const heartland: TodayShow = {
   showName: 'Heartland Classic',
   place: 'Topeka, KS',
   directionsUrl: null,
-  finishedDogNames: [],
+  finished: [],
   dogs: [],
   laterDays: [],
 };
@@ -66,7 +66,7 @@ const redbud: TodayShow = {
   showName: 'Redbud Ridge',
   place: 'Lawrence, KS',
   directionsUrl: null,
-  finishedDogNames: [],
+  finished: [],
   dogs: [],
   laterDays: [],
 };
@@ -109,6 +109,7 @@ function AtShowStub() {
 }
 
 const onRefresh = vi.fn();
+const onResultRevealClick = vi.fn();
 
 /** Renders the panel as just answered by the server, unless a test says otherwise. */
 
@@ -138,6 +139,8 @@ function renderPanel(
             lastConfirmedAt={lastConfirmedAt}
             onRefresh={onRefresh}
             isSavingCheckIn={false}
+            seenResultReleaseKeys={new Set()}
+            onResultRevealClick={onResultRevealClick}
           />
         }
       />
@@ -221,9 +224,32 @@ describe('TodayPanel (MYK9-3294)', () => {
     expect(screen.getByText('No time yet')).toBeInTheDocument();
   });
 
-  it('says which dogs have finished for the day', () => {
-    renderPanel(model({ shows: [{ ...heartland, finishedDogNames: ['Bear', 'Juni'] }] }));
-    expect(screen.getByText("Bear and Juni have finished today's classes.")).toBeInTheDocument();
+  it('lists a finished class as Run complete until its result is posted', () => {
+    const done = classRow('c9', 'Container Novice A');
+    renderPanel(
+      model({
+        shows: [
+          {
+            ...heartland,
+            finished: [
+              {
+                key: 'c9',
+                dogId: 'dog-bear',
+                dogName: 'Bear',
+                className: 'Container Novice A',
+                cls: done,
+                order: undefined,
+              },
+            ],
+          },
+        ],
+      })
+    );
+
+    const heading = screen.getByRole('heading', { name: 'Finished today' });
+    expect(within(heading.parentElement!).getByRole('listitem')).toHaveTextContent(
+      'Bear, Container Novice ARun complete'
+    );
   });
 
   it('opens Ringside for the show after favoriting its dogs', async () => {
@@ -741,6 +767,8 @@ describe('TodayPanel call age (MYK9-3433)', () => {
         lastConfirmedAt={aged}
         onRefresh={onRefresh}
         isSavingCheckIn={isSavingCheckIn}
+        seenResultReleaseKeys={new Set()}
+        onResultRevealClick={onResultRevealClick}
       />
     );
     const { rerender } = render(panel(true));

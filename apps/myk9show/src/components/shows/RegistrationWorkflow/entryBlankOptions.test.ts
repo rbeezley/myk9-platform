@@ -269,7 +269,8 @@ describe('buildRegistrationEntryBlankDownloads — one blank per dog', () => {
       typeof buildRegistrationEntryBlankDownloads
     >[0]['handlerAssignments'] = {},
     judgeOfB?: string,
-    alsoRex: string[] = []
+    alsoRex: string[] = [],
+    paymentMethod: 'check' | 'waived' = 'check'
   ) =>
     buildRegistrationEntryBlankDownloads({
       show: { id: 'show-1', name: 'Show', startDate: '2026-08-08', endDate: '2026-08-09' },
@@ -294,7 +295,7 @@ describe('buildRegistrationEntryBlankDownloads — one blank per dog', () => {
       ],
       people: [],
       handlerAssignments,
-      paymentMethod: 'check',
+      paymentMethod,
     });
 
   it('carries every class and the full total, including a class with no judge yet', () => {
@@ -402,6 +403,19 @@ describe('buildRegistrationEntryBlankDownloads — one blank per dog', () => {
 
   it('says once that a dog’s blank cannot be assembled', () => {
     expect(build(['gone', 'also-gone']).unavailable).toHaveLength(1);
+  });
+
+  // The server still returns the class price for a Free entry; nothing is owed on it.
+  it('prints nothing owed on a Free entry’s blank', () => {
+    const { downloads } = build(['a', 'b'], {}, undefined, [], 'waived');
+
+    expect(downloads[0]?.options.entry?.entry_fee).toBe(0);
+  });
+
+  it('still offers the other dog’s blank when one dog’s cannot be assembled', () => {
+    const { downloads } = build(['a', 'gone'], {}, undefined, ['b']);
+
+    expect(downloads.map(d => d.label)).toEqual(['Rex entry blank']);
   });
 
   it('offers no partial blank when one of the dog’s classes cannot be assembled', () => {

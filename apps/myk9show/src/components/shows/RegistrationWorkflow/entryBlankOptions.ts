@@ -317,7 +317,11 @@ export function buildRegistrationEntryBlankDownloads(
         },
         entry: {
           selections: lines.map(line => ({ trial_id: line.trial.id, class_id: line.classItem.id })),
-          entry_fee: lines.reduce((sum, line) => sum + line.feeCents, 0) / 100,
+          // A Free entry owes nothing, though the server returns the class price (MYK9-1908).
+          entry_fee:
+            input.paymentMethod === 'waived'
+              ? 0
+              : lines.reduce((sum, line) => sum + line.feeCents, 0) / 100,
           payment_method: entryBlankPaymentMethod(input.paymentMethod),
         },
         dog: {

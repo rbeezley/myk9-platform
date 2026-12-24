@@ -87,7 +87,9 @@ export function ActiveUsersDay({
   const signedOutPeak = peakSlot(slots, 'signedOut');
   const signedOutText = signedOutPeak
     ? ` Signed-out devices: peak ${signedOutPeak.users} at ${clockTime(signedOutPeak.t)}.`
-    : ' Signed-out devices were not counted.';
+    : hasSignedOut(slots)
+      ? ''
+      : ' Signed-out devices were not counted.';
 
   return (
     <div className="flex flex-col gap-3">

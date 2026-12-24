@@ -77,16 +77,15 @@ export function buildSlots(data: PresenceDayData, nowMs: number): PresenceSlot[]
 /** The Central hour at which a signed-out device takes a new id (see signedOutDevice.ts). */
 export const ID_CHANGE_HOUR = 3;
 
+const CENTRAL_CLOCK = new Intl.DateTimeFormat('en-US', {
+  timeZone: 'America/Chicago',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+});
+
 export function centralHourMinute(at: number): { hour: number; minute: number } {
-  const [hour = 0, minute = 0] = new Intl.DateTimeFormat('en-US', {
-    timeZone: 'America/Chicago',
-    hour: '2-digit',
-    minute: '2-digit',
-    hourCycle: 'h23',
-  })
-    .format(at)
-    .split(':')
-    .map(Number);
+  const [hour = 0, minute = 0] = CENTRAL_CLOCK.format(at).split(':').map(Number);
   return { hour, minute };
 }
 
@@ -106,10 +105,9 @@ export function peakSlot(
 ): { t: number; users: number } | null {
   let best: { t: number; users: number } | null = null;
   for (const slot of slots) {
-    const count = line === 'signedOut' && countsIdsTwice(slot.t) ? null : slot[line];
-    if (count !== null && (best === null || count > best.users)) {
-      best = { t: slot.t, users: count };
-    }
+    const count = slot[line];
+    if (count === null || (line === 'signedOut' && countsIdsTwice(slot.t))) continue;
+    if (best === null || count > best.users) best = { t: slot.t, users: count };
   }
   return best;
 }

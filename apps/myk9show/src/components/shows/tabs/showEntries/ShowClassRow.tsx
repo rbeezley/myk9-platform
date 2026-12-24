@@ -11,6 +11,7 @@
 import { useState } from 'react';
 import { ArrowUpRight, ChevronRight } from 'lucide-react';
 import { ClassActionsSheet, classRowFacts } from './ClassActionsSheet';
+import { RowCheckInButton } from './RowCheckInButton';
 import type { ResultCardModel } from '@/features/result-card';
 import { classRowActions } from '@/pages/MyEntriesPage/modules/classRowActions';
 import {
@@ -19,9 +20,7 @@ import {
 } from '@/pages/MyEntriesPage/modules/showReviewCounts';
 import { ClassRowStatus } from '@/pages/MyEntriesPage/modules/ClassRowStatus';
 import { asDogOrder } from '@/pages/MyEntriesPage/modules/classRowView';
-import { CLASS_ROW_TEXT } from '@/pages/MyEntriesPage/modules/classRowStatusText';
 import { classDoorButtonId } from '@/pages/MyEntriesPage/modules/dogCardAnchor';
-import { LINK_CLASS } from '@/pages/MyEntriesPage/modules/MyShowClassRowTools';
 import type { DayCheckInContext } from '@/pages/MyEntriesPage/modules/dayCheckIn';
 import type { MyShowClass } from '@/pages/MyEntriesPage/modules/groupEntriesByShow';
 import type { MyEntry } from '@/pages/MyEntriesPage/modules/my-entries-types';
@@ -84,14 +83,11 @@ export function ShowClassRow({
   const dogOrder = asDogOrder(order, cls.id);
   const { facts, classWhen } = classRowFacts(cls, showTrialNumber, judgeName);
   const checkInButton = actions.checkIn && (
-    <button
-      type="button"
+    <RowCheckInButton
+      {...{ dogName, classWhen }}
+      className={cls.name}
       onClick={() => onCheckInClass(cls)}
-      aria-label={`Check in ${dogName} for ${cls.name}`}
-      className={`${LINK_CLASS} relative z-10`}
-    >
-      {CLASS_ROW_TEXT.checkIn}
-    </button>
+    />
   );
   return (
     <li className="relative flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-border px-4 py-3 pr-10 sm:flex-nowrap">

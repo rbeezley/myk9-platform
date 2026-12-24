@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
   data: {} as Record<string, unknown>,
   judges: {} as Record<string, string>,
   revealed: null as unknown,
+  dialogs: {} as Record<string, unknown>,
   dayRow: 'a',
 }));
 
@@ -35,8 +36,12 @@ vi.mock('@/features/at-show/usePaperClaims', () => ({
   usePaperClaims: () => ({ paperClassIds: new Set<string>() }),
 }));
 vi.mock('@/pages/MyEntriesPage/modules/MyEntriesDialogs', () => ({
-  MyEntriesDialogGroup: ({ resultRevealModel }: { resultRevealModel: unknown }) => {
-    mocks.revealed = resultRevealModel;
+  MyEntriesDialogGroup: (props: Record<string, unknown>) => {
+    mocks.revealed = props.resultRevealModel;
+    // What is open, without the handlers.
+    mocks.dialogs = Object.fromEntries(
+      Object.entries(props).filter(([key]) => /Dialog$/.test(key))
+    );
     return null;
   },
 }));
@@ -199,7 +204,7 @@ describe('ShowDogEntries', () => {
     renderDogs();
 
     await user.click(screen.getByRole('button', { name: view }));
-    await user.click(screen.getByRole('button', { name: 'Check in Daisy for Class b' }));
+    await user.click(screen.getByRole('button', { name: /^Check in Daisy for Class b, / }));
     expect(updateEntryCheckIn).toHaveBeenCalledTimes(1);
     expect(updateEntryCheckIn).toHaveBeenCalledWith('e2', 'b', 'checked-in');
   });
@@ -223,6 +228,50 @@ describe('ShowDogEntries', () => {
     const scope = view === 'By dog' ? within(card('Daisy')) : screen;
     await user.click(scope.getByRole('button', { name: /result/i }));
     expect(mocks.revealed).toMatchObject({ dogName: 'Daisy' });
+  });
+
+  it('wires every sheet item to the same thing from By day as from By dog', async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    vi.setSystemTime(new Date('2030-10-26T12:00:00Z'));
+    setData([makeEntry('e1', 'Maggie', [makeClass('a', { checkInStatus: 'checked-in' })])]);
+
+    const open = () =>
+      user.click(screen.getByRole('button', { name: /^Class a, Maggie.*open actions$/ }));
+    const itemsOf = () =>
+      within(screen.getByRole('dialog'))
+        .getAllByRole('button')
+        .map(button => button.getAttribute('aria-label') ?? button.textContent ?? '')
+        .filter(name => !/close/i.test(name));
+    const outcomes = async (view: string) => {
+      localStorage.clear();
+      const first = renderDogs();
+      await user.click(screen.getByRole('button', { name: view }));
+      await open();
+      const items = itemsOf();
+      first.unmount();
+      const seen: Record<string, unknown> = {};
+      for (const item of items) {
+        const each = renderDogs();
+        await user.click(screen.getByRole('button', { name: view }));
+        await open();
+        await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: item }));
+        await vi.waitFor(() => expect(screen.queryByText(/^Loading/)).not.toBeInTheDocument());
+        seen[item] = {
+          dialogs: mocks.dialogs,
+          onScreen: screen.queryByRole('dialog')?.textContent ?? null,
+        };
+        each.unmount();
+      }
+      return seen;
+    };
+
+    const byDog = await outcomes('By dog');
+    expect(Object.keys(byDog).length).toBe(4);
+    expect(await outcomes('By day')).toEqual(byDog);
+    // Each item did something of its own.
+    expect(new Set(Object.values(byDog).map(v => JSON.stringify(v))).size).toBe(
+      Object.keys(byDog).length
+    );
   });
 
   it.each(['By dog', 'By day'])('reads again from the retry button, %s', async view => {

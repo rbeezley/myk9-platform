@@ -9,11 +9,11 @@ import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { buildResultCardModel, buildResultCardVisibility } from '@/features/result-card';
 import { classRowActions } from '@/pages/MyEntriesPage/modules/classRowActions';
-import { CLASS_ROW_TEXT } from '@/pages/MyEntriesPage/modules/classRowStatusText';
 import { asDogOrder } from '@/pages/MyEntriesPage/modules/classRowView';
 import { classDoorButtonId } from '@/pages/MyEntriesPage/modules/dogCardAnchor';
 import { LINK_CLASS } from '@/pages/MyEntriesPage/modules/MyShowClassRowTools';
 import { ClassActionsSheet, classRowFacts } from './ClassActionsSheet';
+import { RowCheckInButton } from './RowCheckInButton';
 import type { ShowClassRowProps } from './ShowClassRow';
 
 export type ShowDayClassActionsProps = Omit<
@@ -55,17 +55,19 @@ export function ShowDayClassActions({
   return (
     <div className="flex flex-wrap items-center justify-end gap-x-4 gap-y-1 px-3">
       {actions.checkIn && (
-        <button
-          type="button"
+        <RowCheckInButton
+          {...{ dogName, classWhen }}
+          className={cls.name}
           onClick={() => onCheckInClass(cls)}
-          aria-label={`Check in ${dogName} for ${cls.name}`}
-          className={LINK_CLASS}
-        >
-          {CLASS_ROW_TEXT.checkIn}
-        </button>
+        />
       )}
       {result && (
-        <button type="button" onClick={() => onResultRevealClick(result)} className={LINK_CLASS}>
+        <button
+          type="button"
+          onClick={() => onResultRevealClick(result)}
+          aria-label={`Result card, ${cls.name}, ${dogName}${classWhen ? `, ${classWhen}` : ''}`}
+          className={LINK_CLASS}
+        >
           Result card
         </button>
       )}

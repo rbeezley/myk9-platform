@@ -15,6 +15,7 @@ import {
   type AKCOutcomeInput,
 } from '@myk9/secretary';
 import { isExpectedEntry } from '@/features/_shared/entryAccounting';
+import { isPendingEntryStatus } from '@/features/_shared/entryPendingStatus';
 import type { ReportEntry } from './types';
 
 /** The DQ placement sentinel older rows still carry (see `getPlacementText`). */
@@ -58,13 +59,32 @@ export function isQualifyingReportEntry(entry: OutcomeFields): boolean {
 }
 
 /**
+ * MYK9-2703: an entry nobody has accepted is not in the class, so it is neither a run nor an NQ,
+ * in the XML or on paper. Any recorded result or day-of check-in state means the dog was in the
+ * class and keeps its row: dropping a scored or absent dog is the one direction a re-send cannot
+ * undo.
+ */
+export function isWaitingForReview(entry: OutcomeFields): boolean {
+  // The Entries review lane's own rule: in-ring and absent dogs are not pending here.
+  if (!isPendingEntryStatus(entry.entryStatus)) return false;
+  const result = toAkcOutcomeInput(entry).resultStatus;
+  if (result != null && result !== 'pending') return false;
+  const checkIn = (entry.checkInStatus ?? '').trim().toLowerCase();
+  return checkIn === '' || checkIn === 'no-status';
+}
+
+/**
  * True when the AKC XML lists this dog. A held entry (awaiting a registration
  * number, MYK9-1162) is also left off paper until the number exists.
  */
 export function isListedOnReport(
   entry: OutcomeFields & Pick<ReportEntry, 'awaitingRegistrationNumber'>
 ): boolean {
-  return entry.awaitingRegistrationNumber !== true && reportEntryOutcome(entry) !== 'excluded';
+  return (
+    entry.awaitingRegistrationNumber !== true &&
+    !isWaitingForReview(entry) &&
+    reportEntryOutcome(entry) !== 'excluded'
+  );
 }
 
 /** The rows a report lists: everything the XML lists. */
@@ -83,7 +103,7 @@ export function listedReportEntries<
 export function tallyReportEntries(
   entries: ReadonlyArray<OutcomeFields & Pick<ReportEntry, 'awaitingRegistrationNumber'>>
 ): AKCClassTallies {
-  return tallyAKCClass(entries.map(toAkcOutcomeInput));
+  return tallyAKCClass(entries.filter(entry => !isWaitingForReview(entry)).map(toAkcOutcomeInput));
 }
 
 /**

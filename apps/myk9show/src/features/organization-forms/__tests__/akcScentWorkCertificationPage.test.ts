@@ -147,6 +147,10 @@ describe('AKC Scent Work Certification Page PDF', () => {
       row('moved', { ...notScored, entryStatus: 'moved' }),
       row('declined', { ...notScored, entryStatus: 'not_accepted' }),
       row('absent', { ...notScored, resultText: 'absent' }),
+      row('draft', { ...notScored, entryStatus: 'draft' }),
+      // Never accepted, so not in the class: the XML leaves these out (MYK9-2703).
+      row('waitlisted', { ...notScored, checkInStatus: 'no-status', entryStatus: 'waitlisted' }),
+      row('submitted', { ...notScored, checkInStatus: 'no-status', entryStatus: 'submitted' }),
       // A withdrawn dog's stored 'Q' is not a qualifying run anywhere on the page.
       row('withdrawn-q', { entryStatus: 'withdrawn' }),
     ];

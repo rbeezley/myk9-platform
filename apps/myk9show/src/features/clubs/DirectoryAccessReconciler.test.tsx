@@ -49,6 +49,7 @@ vi.mock('@/services/replication/ReplicatedDogRegistrationsTable', () => ({
 vi.mock('@/store/userStore', () => ({
   useUserStore: {
     getState: () => ({ loadUsers, setUsers, error: null, directoryIncomplete: false }),
+    persist: { rehydrate: vi.fn().mockResolvedValue(undefined) },
   },
 }));
 
@@ -122,6 +123,8 @@ describe('DirectoryAccessReconciler', () => {
       ['person-picker', 'search', 'a'],
       ['registration-dogs', 'x'],
       ['person', 'p1'],
+      ['registrations', 'dog', 'd1'],
+      ['some-other-cached-screen'],
     ];
     keys.forEach(key => client.setQueryData(key, 'saved'));
 
@@ -144,8 +147,55 @@ describe('DirectoryAccessReconciler', () => {
     render(<DirectoryAccessReconciler />);
 
     await waitFor(() => expect(loadUsers).toHaveBeenCalled());
-    await waitFor(() => expect(readLastDirectoryAccess('user-1')).toBe('closing'));
-    expect(setUsers).not.toHaveBeenCalled();
+    await waitFor(() => expect(readLastDirectoryAccess('user-1')).toBe('unsettled'));
+    // The old copy goes first: a failed or short reload must not keep it.
+    expect(setUsers).toHaveBeenCalledWith([]);
+    expect(setUsers.mock.invocationCallOrder[0]).toBeLessThan(
+      loadUsers.mock.invocationCallOrder[0]!
+    );
+  });
+
+  it('retries a failed removal when the device comes back online', async () => {
+    writeLastDirectoryAccess('user-1', true);
+    rpc.mockResolvedValue({ data: false, error: null });
+    dogPrune.mockResolvedValueOnce(null);
+    roles = [UserRole.EXHIBITOR];
+
+    render(<DirectoryAccessReconciler />);
+    await waitFor(() => expect(registrationPrune).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(readLastDirectoryAccess('user-1')).toBe('unsettled'));
+    window.dispatchEvent(new Event('online'));
+
+    await waitFor(() => expect(readLastDirectoryAccess('user-1')).toBe(false));
+    expect(dogPrune).toHaveBeenCalledTimes(2);
+  });
+
+  it('records a half-finished opening, so a later revocation still removes it', async () => {
+    writeLastDirectoryAccess('user-1', false);
+    registrationSync.mockResolvedValue({ success: false });
+    roles = [UserRole.SECRETARY];
+
+    render(<DirectoryAccessReconciler />);
+
+    await waitFor(() => expect(registrationSync).toHaveBeenCalled());
+    expect(readLastDirectoryAccess('user-1')).toBe('unsettled');
+  });
+
+  it('notices a revoked approval while the app stays open', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      roles = [UserRole.SECRETARY];
+      render(<DirectoryAccessReconciler />);
+      await waitFor(() => expect(readLastDirectoryAccess('user-1')).toBe(true));
+
+      rpc.mockResolvedValue({ data: false, error: null });
+      await vi.advanceTimersByTimeAsync(5 * 60_000 + 1000);
+
+      await waitFor(() => expect(readLastDirectoryAccess('user-1')).toBe(false));
+      expect(dogPrune).toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('removes nothing when the roles fell back but the server still allows it', async () => {

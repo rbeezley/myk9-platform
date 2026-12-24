@@ -24,12 +24,13 @@ import { logger } from '@/services/LoggingService';
  * MYK9-3414: the reverse change (open -> closed, a staff role removed or a club's
  * approval revoked) removes what this device saved and may no longer show. The
  * server is asked first, so a role lookup that fell back to exhibitor removes
- * nothing. `closing` is recorded before the removal starts: it is retried until it
- * completes, and access returning meanwhile still forces the full refresh.
+ * nothing. `unsettled` is recorded before a download or a removal starts, so a
+ * half-finished one is finished later: a full refresh if the directory is open by
+ * then, a removal if it is closed.
  */
 export type DirectoryAccessChange = 'opened' | 'closed' | 'none';
 
-export type DirectoryAccessRecord = boolean | 'closing';
+export type DirectoryAccessRecord = boolean | 'unsettled';
 
 const STORAGE_PREFIX = 'myk9-directory-access:';
 
@@ -38,7 +39,7 @@ export function planDirectoryAccessChange(
   current: boolean,
   replicaPredatesSession: boolean
 ): DirectoryAccessChange {
-  if (!current) return previous === true || previous === 'closing' ? 'closed' : 'none';
+  if (!current) return previous === true || previous === 'unsettled' ? 'closed' : 'none';
   if (previous === true) return 'none';
   return previous !== null || replicaPredatesSession ? 'opened' : 'none';
 }
@@ -56,7 +57,7 @@ export function readLastDirectoryAccess(userId: string): DirectoryAccessRecord |
     const value = window.localStorage.getItem(STORAGE_PREFIX + userId);
     if (value === 'open') return true;
     if (value === 'closed') return false;
-    if (value === 'closing') return 'closing';
+    if (value === 'unsettled') return 'unsettled';
   } catch {
     // Storage unavailable: treat as never seen.
   }
@@ -65,7 +66,7 @@ export function readLastDirectoryAccess(userId: string): DirectoryAccessRecord |
 
 export function writeLastDirectoryAccess(userId: string, record: DirectoryAccessRecord): void {
   try {
-    const value = record === 'closing' ? record : record ? 'open' : 'closed';
+    const value = record === 'unsettled' ? record : record ? 'open' : 'closed';
     window.localStorage.setItem(STORAGE_PREFIX + userId, value);
   } catch {
     // Storage unavailable: the refresh runs again next time, which is harmless.

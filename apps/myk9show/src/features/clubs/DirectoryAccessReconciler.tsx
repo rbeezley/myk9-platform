@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuthContext } from '@/hooks/useAuthContext';
 import { supabase } from '@/lib/supabase';
@@ -15,8 +15,24 @@ import {
   type DirectoryRefreshers,
 } from './directoryAccessReconcile';
 
-/** Cached searches and owner lookups that hold directory rows. */
-const DIRECTORY_QUERY_KEYS = ['dogs', 'users', 'person', 'person-picker', 'registration-dogs'];
+/** Cached searches and lookups a mounted screen may show directory rows from. */
+const DIRECTORY_QUERY_KEYS = [
+  'admin-deep-link-person',
+  'club-members',
+  'dog-eligibility-data',
+  'dogs',
+  'entry-form-dog-options',
+  'people',
+  'person',
+  'person-picker',
+  'registration-dogs',
+  'registrations',
+  'support-ticket-owner-person',
+  'users',
+];
+
+/** How soon a failed refresh or removal is tried again; reconnecting tries at once. */
+const RETRY_MS = 5 * 60_000;
 
 /** When this app session started; a dog replica fully synced before it may be stale. */
 const SESSION_STARTED_AT = Date.now();
@@ -72,12 +88,14 @@ async function loadPruners(keepsPeopleDirectory: boolean): Promise<DirectoryPrun
       await replicatedDogRegistrationsTable.removeResolvedPlaceholders();
       return pass !== null;
     },
-    // Staff whose approval was revoked still load people (now only their own);
+    // The saved copy goes first: a failed or short reload would otherwise keep it.
+    // Staff whose approval was revoked then load people (now only their own);
     // anyone else keeps no directory at all (SA-008).
     prunePeople: async () => {
-      if (keepsPeopleDirectory) return reloadPeople();
+      // A copy still being restored from storage would otherwise come back.
+      await useUserStore.persist.rehydrate();
       useUserStore.getState().setUsers([]);
-      return true;
+      return keepsPeopleDirectory ? reloadPeople() : true;
     },
   };
 }
@@ -94,11 +112,18 @@ export function DirectoryAccessReconciler(): null {
   const canRead = deviceDirectoryAccess(userWithRoles?.roles, staffAnswer);
   const keepsPeopleDirectory = shouldLoadPeopleDirectory(userWithRoles?.roles);
   const queryClient = useQueryClient();
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     if (!userId || canRead === undefined) return;
     const previous = readLastDirectoryAccess(userId);
     let cancelled = false;
+    let retryTimer: number | undefined;
+    const retryNow = () => setAttempt(n => n + 1);
+    const retryLater = () => {
+      retryTimer = window.setTimeout(retryNow, RETRY_MS);
+      window.addEventListener('online', retryNow, { once: true });
+    };
     const run = async () => {
       const predates = canRead && previous === null ? await dogReplicaPredatesSession() : false;
       if (cancelled) return;
@@ -111,28 +136,38 @@ export function DirectoryAccessReconciler(): null {
         const pruners = await loadPruners(keepsPeopleDirectory);
         if (cancelled) return;
         const outcome = await applyDirectoryClosed(pruners, () =>
-          writeLastDirectoryAccess(userId, 'closing')
+          writeLastDirectoryAccess(userId, 'unsettled')
         );
         if (outcome === 'still-open') return;
+        // Nothing unused stays cached; screens still open read their lists again.
+        queryClient.removeQueries({ type: 'inactive' });
         await Promise.all(
           DIRECTORY_QUERY_KEYS.map(key => queryClient.resetQueries({ queryKey: [key] }))
         );
-        if (!cancelled && outcome === 'done') writeLastDirectoryAccess(userId, false);
+        if (cancelled) return;
+        if (outcome === 'done') writeLastDirectoryAccess(userId, false);
+        else retryLater();
         return;
       }
-      const ok = await applyDirectoryAccessChange(change, await loadRefreshers());
+      const refreshers = await loadRefreshers();
+      if (cancelled) return;
+      writeLastDirectoryAccess(userId, 'unsettled');
+      const ok = await applyDirectoryAccessChange(change, refreshers);
       if (cancelled) return;
       // Show whatever did arrive, even when part of the refresh failed; the answer is
       // recorded only once everything succeeded, so the rest is tried again next time.
       await queryClient.invalidateQueries({ queryKey: ['dogs'] });
       await queryClient.invalidateQueries({ queryKey: ['users'] });
       if (ok) writeLastDirectoryAccess(userId, canRead);
+      else retryLater();
     };
     void run();
     return () => {
       cancelled = true;
+      window.clearTimeout(retryTimer);
+      window.removeEventListener('online', retryNow);
     };
-  }, [userId, canRead, keepsPeopleDirectory, queryClient]);
+  }, [userId, canRead, keepsPeopleDirectory, queryClient, attempt]);
 
   return null;
 }

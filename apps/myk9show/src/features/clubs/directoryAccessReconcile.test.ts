@@ -45,8 +45,8 @@ describe('planDirectoryAccessChange', () => {
   });
 
   it('finishes an unfinished removal, or refreshes if access came back first', () => {
-    expect(planDirectoryAccessChange('closing', false, false)).toBe('closed');
-    expect(planDirectoryAccessChange('closing', true, false)).toBe('opened');
+    expect(planDirectoryAccessChange('unsettled', false, false)).toBe('closed');
+    expect(planDirectoryAccessChange('unsettled', true, false)).toBe('opened');
   });
 
   it('does nothing while the directory is closed', () => {

@@ -58,11 +58,12 @@ export function useDirectoryAccess(): { userId: string | null; canRead: boolean 
     enabled,
     staleTime: 5 * 60_000,
     retry: false,
-    // Until the answer is known to be open (waiting, or the first check failed), ask
-    // again on every focus, and every few minutes while waiting, so approval during
-    // an open session lifts the note and starts the full refresh.
-    refetchOnWindowFocus: query => (query.state.data === true ? false : 'always'),
-    refetchInterval: query => (query.state.data === false ? WAITING_RECHECK_MS : false),
+    // Ask again every few minutes, so a change during an open session is seen: an
+    // approval lifts the note and starts the full refresh, and (MYK9-3414) a revoked
+    // approval removes the saved directory. Until the answer is known to be open,
+    // ask on every focus too.
+    refetchOnWindowFocus: query => (query.state.data === true ? true : 'always'),
+    refetchInterval: query => (query.state.data === undefined ? false : WAITING_RECHECK_MS),
   });
   return { userId, canRead: enabled ? data : undefined };
 }

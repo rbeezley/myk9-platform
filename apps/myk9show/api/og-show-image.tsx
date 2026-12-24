@@ -4,8 +4,15 @@ export const config = {
   runtime: 'edge',
 };
 
+// shows' date columns are timestamptz at midnight UTC, so keep only the calendar day.
+function calendarDay(value: string): string {
+  return value.slice(0, 10);
+}
+
 // Duplicated from src/utils/date-format.ts — API functions can't import from src/
-function formatDateRange(startDate: string, endDate: string): string {
+function formatDateRange(startValue: string, endValue: string): string {
+  const startDate = calendarDay(startValue);
+  const endDate = calendarDay(endValue);
   const start = new Date(startDate + 'T00:00:00');
   const end = new Date(endDate + 'T00:00:00');
 
@@ -22,7 +29,7 @@ function formatDateRange(startDate: string, endDate: string): string {
 
 function getStatusText(status: string, entryCloseDate: string | null): string | null {
   if (status !== 'accepting_entries' || !entryCloseDate) return null;
-  const date = new Date(entryCloseDate + 'T00:00:00');
+  const date = new Date(calendarDay(entryCloseDate) + 'T00:00:00');
   return `Entries close ${date.toLocaleDateString('en-US', { month: 'long', day: 'numeric' })}`;
 }
 

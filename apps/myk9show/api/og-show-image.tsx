@@ -330,7 +330,8 @@ export default async function handler(req: Request) {
         width: 1200,
         height: 630,
         headers: {
-          'Cache-Control': 'public, s-maxage=86400, max-age=86400',
+          // An hour, like the share page: the entry badge goes out of date.
+          'Cache-Control': 'public, s-maxage=3600, max-age=3600',
         },
       }
     );

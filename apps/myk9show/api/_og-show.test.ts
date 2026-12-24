@@ -19,6 +19,7 @@ const SHOW_ID = '11111111-1111-4111-8111-111111111111';
 
 // PostgREST returns these timestamptz columns at midnight UTC of the calendar day.
 function stubShow(dates: {
+  status?: string;
   start_date: string;
   end_date: string;
   entry_close_date: string | null;
@@ -126,13 +127,24 @@ describe('shared show link previews', () => {
     stubShow(dates);
 
     expect(await sharedPageHtml()).toContain('Entries closed');
-    expect(await sharedImageMarkup()).not.toContain('Entries close');
+    const markup = await sharedImageMarkup();
+    expect(markup).toContain('Heartland Trial');
+    expect(markup).not.toContain('Entries close');
   });
 
   it('says the entry dates are not set when there is no close date', async () => {
     stubShow({ ...dates, entry_close_date: null });
 
     expect(await sharedPageHtml()).toContain('Entry dates TBA');
-    expect(await sharedImageMarkup()).not.toContain('Entries close');
+    const markup = await sharedImageMarkup();
+    expect(markup).toContain('Heartland Trial');
+    expect(markup).not.toContain('Entries close');
+  });
+
+  it('gives the close date for an upcoming show too', async () => {
+    stubShow({ ...dates, status: 'upcoming' });
+
+    expect(await sharedPageHtml()).toContain('Entries close January 30');
+    expect(await sharedImageMarkup()).toContain('Entries close January 30');
   });
 });

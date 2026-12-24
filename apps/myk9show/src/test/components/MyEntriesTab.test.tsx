@@ -12,10 +12,16 @@ vi.mock('@/components/shows/tabs/WhereToBe', () => ({
   ),
 }));
 vi.mock('@/components/shows/tabs/showEntries/ShowDogEntries', () => ({
-  ShowDogEntries: ({ byDay, intro }: { byDay: React.ReactNode; intro: React.ReactNode }) => (
+  ShowDogEntries: ({
+    byDay,
+    notice,
+  }: {
+    byDay: (renderActions: () => null) => React.ReactNode;
+    notice: React.ReactNode;
+  }) => (
     <>
-      {intro}
-      {byDay}
+      {notice}
+      {byDay(() => null)}
     </>
   ),
 }));
@@ -89,18 +95,5 @@ describe('MyEntriesTab', () => {
     render(<MyEntriesTab showId="s1" />);
     expect(screen.getByTestId('where-to-be')).toBeInTheDocument();
     expect(screen.getByText('2 entries')).toBeInTheDocument();
-  });
-
-  it('shows summary count line', () => {
-    vi.mocked(useShowEntriesForUser).mockReturnValue(
-      makeHookResult({
-        dogGroups: [makeGroup('Maggie'), makeGroup('Daisy')],
-        allEntries: [{}] as never,
-        totalClasses: 3,
-        scheduleDogCount: 2,
-      })
-    );
-    render(<MyEntriesTab showId="s1" />);
-    expect(screen.getByText(/3 scheduled runs across 2 dogs/i)).toBeInTheDocument();
   });
 });

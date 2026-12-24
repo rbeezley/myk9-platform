@@ -46,9 +46,9 @@ vi.mock('@/hooks/queries/useMyEntryQueuePlaces', () => ({
 }));
 
 describe('WhereToBe', () => {
-  it('renders nothing when entries are empty', () => {
-    const { container } = render(<WhereToBe entries={[]} showId={SHOW_ID} />);
-    expect(container.firstChild).toBeNull();
+  it('says why the schedule is empty', () => {
+    render(<WhereToBe entries={[]} showId={SHOW_ID} />);
+    expect(screen.getByText(/No classes on your run schedule/)).toBeInTheDocument();
   });
 
   it('renders "Where to be & when" heading', () => {

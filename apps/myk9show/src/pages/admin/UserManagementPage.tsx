@@ -46,6 +46,7 @@ import { UserListToolbar } from './UserListToolbar';
 import { useRefreshingNow } from './useRefreshingNow';
 import { useDeepLinkedUser } from './useDeepLinkedUser';
 import { useSupportSummaryLink, supportSummaryFor } from './useSupportSummaryLink';
+import { usePanelPerson } from './usePanelPerson';
 import { DeepLinkLookupAlerts } from './DeepLinkLookupAlerts';
 // Shared primitives
 import { PageShell } from '@/components/common/PageShell';
@@ -257,7 +258,8 @@ const UserManagementPage: React.FC = () => {
     roleAssignTarget
   );
   const roleDialogTarget = roleAssignTarget ?? (isSummaryLink ? null : deepLinkUser);
-  const panelUser = summaryTarget ?? selectedUser;
+  const panel = usePanelPerson(summaryTarget, selectedUser, showUserEditPanel);
+  const panelUser = panel.person;
   const panelName =
     `${panelUser?.firstName || ''} ${panelUser?.lastName || ''}`.trim() || 'Unknown User';
 
@@ -456,7 +458,6 @@ const UserManagementPage: React.FC = () => {
         </>
       )}
 
-      {/* Create User Dialog */}
       <CreateUserDialog
         open={showCreateDialog}
         onOpenChange={setShowCreateDialog}
@@ -467,10 +468,9 @@ const UserManagementPage: React.FC = () => {
         }}
       />
 
-      {/* User Edit Panel */}
       {panelUser && (
         <UserEditPanel
-          open={!!summaryTarget || showUserEditPanel}
+          open={panel.ready}
           onClose={closeEditPanel}
           userId={panelUser.id}
           userName={panelName}

@@ -231,7 +231,8 @@ export const QuickCreatePersonEdit: React.FC<EditFormProps<User>> = ({
     await updateUser.mutateAsync({ id: exhibitor.id, updates: buildUserEditSavePayload(data) });
     const firstName = data.firstName ?? exhibitor.firstName;
     const lastName = data.lastName ?? exhibitor.lastName;
-    const street = data.address || undefined;
+    // An address part the panel left out was not changed (MYK9-3507).
+    const street = (data.address ?? exhibitor.streetAddress) || undefined;
     onSaved({
       ...exhibitor,
       firstName,
@@ -243,9 +244,9 @@ export const QuickCreatePersonEdit: React.FC<EditFormProps<User>> = ({
       phone: data.phone ?? exhibitor.phone,
       streetAddress: street,
       address: street,
-      city: data.city || undefined,
-      state: data.state || undefined,
-      zipCode: data.zipCode || undefined,
+      city: (data.city ?? exhibitor.city) || undefined,
+      state: (data.state ?? exhibitor.state) || undefined,
+      zipCode: (data.zipCode ?? exhibitor.zipCode) || undefined,
     });
   };
 

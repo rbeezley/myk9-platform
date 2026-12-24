@@ -29,10 +29,10 @@ interface ReadinessProbe {
 
 const PROBES: ReadinessProbe[] = [
   {
-    name: 'exhibitor-read / My run schedule',
+    name: 'exhibitor-read / My Entries',
     role: 'exhibitor',
     route: `/shows/${LOAD_SHOW_ID}?tab=my-entries`,
-    locate: page => page.getByRole('heading', { name: 'My run schedule' }),
+    locate: page => page.getByTestId('show-my-entries'),
   },
   {
     name: 'operations-read / Show Desk',

@@ -47,7 +47,7 @@ export interface LoadGenerationPlanOptions {
   readonly browserReaderSample: number;
   /**
    * Treat `browserReaderSample` as a count PER READER KIND rather than in total, so each route a
-   * reader drives (My run schedule, the run order) keeps browser coverage on every shard
+   * reader drives (My Entries, the run order) keeps browser coverage on every shard
    * (MYK9-3208). A sampled reader that would push a runner past `maxBrowserSessions` stays virtual
    * instead: the context budget is a hard ceiling, coverage is not. Default false.
    */

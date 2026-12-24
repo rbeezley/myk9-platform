@@ -402,7 +402,12 @@ export default function ReportsPage() {
               onPickTrial={setFinancialsTrialId}
             />
           )}
-          {isPacketView && <BeforeTrialPacketCard showId={linkShowId} />}
+          {isPacketView && (
+            <BeforeTrialPacketCard
+              showId={linkShowId}
+              visible={isDesktop || pane.showing === 'report'}
+            />
+          )}
           {/* Hidden, not unmounted, behind the trial view: switching back keeps the built preview. */}
           <div
             className={cn((isTrialFeesView || isPacketView) && 'hidden')}

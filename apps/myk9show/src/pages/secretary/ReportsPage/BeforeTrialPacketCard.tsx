@@ -35,7 +35,14 @@ const CLASSES_MESSAGE: Partial<Record<ReportDataState, string>> = {
  * MYK9-3424: the Reports entry for the before-trial packet. It lists the trials and opens the
  * existing packet panel for one; a show with a single trial opens it straight away.
  */
-export function BeforeTrialPacketCard({ showId }: { showId: string | undefined }) {
+export function BeforeTrialPacketCard({
+  showId,
+  visible,
+}: {
+  showId: string | undefined;
+  /** False while a phone shows the report list: the panel is a portal and would cover it. */
+  visible: boolean;
+}) {
   const {
     show: currentShow,
     isError: showFailed,
@@ -57,12 +64,10 @@ export function BeforeTrialPacketCard({ showId }: { showId: string | undefined }
         numeric: true,
       })
   );
-  const openTrialId = picked === undefined ? (rows.length === 1 ? rows[0]?.id : null) : picked;
-  // Without the show the report queries never run, so a retry has to start with the show.
-  const retry = () => {
-    if (showFailed) refetchShow();
-    refetch();
-  };
+  const onlyTrialId = visible && rows.length === 1 ? rows[0]?.id : null;
+  const openTrialId = picked === undefined ? onlyTrialId : picked;
+  // Retry only what failed: the report reads wait on the show and start when it arrives.
+  const retry = showFailed ? refetchShow : () => refetch();
   const readState: ReportDataState = showFailed ? 'error' : dataState;
 
   if (rows.length === 0) {

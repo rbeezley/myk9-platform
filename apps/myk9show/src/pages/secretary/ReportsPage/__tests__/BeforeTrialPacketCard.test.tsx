@@ -69,7 +69,7 @@ describe('BeforeTrialPacketCard', () => {
         { id: 'c4', trial_id: 't2' },
       ]
     );
-    render(<BeforeTrialPacketCard showId="show-1" />);
+    render(<BeforeTrialPacketCard showId="show-1" visible />);
 
     const rows = screen.getAllByRole('listitem');
     expect(rows[0]).toHaveTextContent('Trial 1');
@@ -83,7 +83,7 @@ describe('BeforeTrialPacketCard', () => {
 
   it('opens the existing packet panel for the chosen trial', async () => {
     setData([trial('t1', '1', '2027-02-06'), trial('t2', '2', '2027-02-07')]);
-    render(<BeforeTrialPacketCard showId="show-1" />);
+    render(<BeforeTrialPacketCard showId="show-1" visible />);
 
     await userEvent.click(screen.getByRole('button', { name: 'Open packet for Trial 2' }));
 
@@ -95,7 +95,7 @@ describe('BeforeTrialPacketCard', () => {
 
   it('opens a single trial straight away and stays closed once she closes it', async () => {
     setData([trial('t1', '1', '2027-02-06')]);
-    render(<BeforeTrialPacketCard showId="show-1" />);
+    render(<BeforeTrialPacketCard showId="show-1" visible />);
 
     await userEvent.click(await screen.findByRole('button', { name: 'Close' }));
 
@@ -105,23 +105,23 @@ describe('BeforeTrialPacketCard', () => {
 
   it('says to add a trial only once the trials have loaded', () => {
     setData([], [], 'loading');
-    const { rerender } = render(<BeforeTrialPacketCard showId="show-1" />);
+    const { rerender } = render(<BeforeTrialPacketCard showId="show-1" visible />);
     expect(screen.getByRole('status')).toHaveTextContent('Loading trials.');
 
     setData([]);
-    rerender(<BeforeTrialPacketCard showId="show-1" />);
+    rerender(<BeforeTrialPacketCard showId="show-1" visible />);
     expect(screen.getByRole('status')).toHaveTextContent('Add a trial before printing the packet.');
   });
 
   it('never counts classes it has not read, and offers a retry when the read failed', async () => {
     setData([trial('t1', '1', '2027-02-06'), trial('t2', '2', '2027-02-07')], [], 'loading');
     mocks.data.classes = undefined;
-    const { rerender } = render(<BeforeTrialPacketCard showId="show-1" />);
+    const { rerender } = render(<BeforeTrialPacketCard showId="show-1" visible />);
     expect(screen.getAllByText('Loading classes.')).toHaveLength(2);
     expect(screen.queryByText(/0 classes/)).not.toBeInTheDocument();
 
     mocks.data.dataState = 'error';
-    rerender(<BeforeTrialPacketCard showId="show-1" />);
+    rerender(<BeforeTrialPacketCard showId="show-1" visible />);
     expect(screen.getAllByText('The classes could not be loaded.')).toHaveLength(2);
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(mocks.data.refetch).toHaveBeenCalled();
@@ -130,11 +130,21 @@ describe('BeforeTrialPacketCard', () => {
   it('retries the show itself when the show lookup failed', async () => {
     setData([], [], 'loading');
     mocks.showRead.isError = true;
-    render(<BeforeTrialPacketCard showId="show-1" />);
+    render(<BeforeTrialPacketCard showId="show-1" visible />);
 
     expect(screen.getByRole('status')).toHaveTextContent('The trials could not be loaded.');
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(mocks.showRead.refetch).toHaveBeenCalled();
-    expect(mocks.data.refetch).toHaveBeenCalled();
+    // The report reads wait on the show; asking them now would query with no show.
+    expect(mocks.data.refetch).not.toHaveBeenCalled();
+  });
+
+  it('does not open a single trial over the report list on a phone', async () => {
+    setData([trial('t1', '1', '2027-02-06')]);
+    const { rerender } = render(<BeforeTrialPacketCard showId="show-1" visible={false} />);
+    expect(mocks.panel).not.toHaveBeenCalled();
+
+    rerender(<BeforeTrialPacketCard showId="show-1" visible />);
+    expect(await screen.findByRole('dialog')).toHaveTextContent('packet t1');
   });
 });

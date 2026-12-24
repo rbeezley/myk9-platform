@@ -162,9 +162,9 @@ Both Delete buttons are inside the edit panel, at the bottom left.
 - Delete a class: on **Show Desk**, click the class, open the **⋯** button at the top right of the class, choose **Edit class**, then **Delete class**.
 - Delete several classes, such as ones nobody uses: **Show tools → Select classes**, tick the classes (all in one trial), then **Delete** in the bar at the bottom.
 
-A box then says what goes with it: a trial takes its classes and their entries, and a class takes its entries. Read it before you accept. Afterwards you can undo for 10 minutes; after that, ask myK9Show support to restore it.
+A box then says what goes with it: a trial takes its classes and their entries, and a class takes its entries. Read it before you accept. When the delete finishes, a message with an **Undo** button shows for about 15 seconds. If you deleted the wrong thing, press it right away. Once the message has gone, ask myK9Show support to restore it.
 
-- Delete is off when an entry is paid or scored. The box says how many and asks you to withdraw or pull them. A paid entry still counts as paid after a withdrawal or pull until its refund is issued (online) or recorded (cash or check) on the Pulls list (card 8), so Delete stays off until then. A scored entry keeps Delete off.
+- Delete is off when an entry is paid or scored. For one trial or class, the box says how many and asks you to withdraw or pull them. For several classes, it names the classes that have them: untick those to delete the rest. A paid entry still counts as paid after a withdrawal or pull until its refund is issued (online) or recorded (cash or check) on the Pulls list (card 8), so Delete stays off until then. A scored entry keeps Delete off.
 - Deleting needs a connection.
 
 ---

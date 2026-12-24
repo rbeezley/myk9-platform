@@ -1,6 +1,4 @@
-import { HeritageSectionFolio } from '../../components/HeritageSectionFolio';
-import { HeritageHeading } from '../../components/HeritageHeading';
-import { HeritageOrnamentRule } from '../../components/HeritageOrnamentRule';
+import { HeritageSectionHead } from '../../components/HeritageSectionHead';
 import { useRevealOnScroll } from '../../hooks/useRevealOnScroll';
 import { useReducedMotion } from '../../../_shared/hooks/useReducedMotion';
 import { formatJourneyDate } from '../utils/dateFormat';
@@ -151,14 +149,10 @@ export function RosterSection({
   const { ref, revealed } = useRevealOnScroll<HTMLDivElement>();
 
   return (
-    <section className="mx-auto max-w-3xl px-6 py-16">
+    <section className="mx-auto max-w-3xl px-6 py-10">
       <div ref={ref} className={`hl-section-head flex flex-col gap-8 ${revealed ? 'in' : ''}`}>
-        <div className="flex items-center gap-3">
-          <HeritageSectionFolio numeral="IV" />
-          <HeritageHeading level={2}>The Roster</HeritageHeading>
-        </div>
+        <HeritageSectionHead title="The roster" />
         <CapacityMeter count={entryCount} limit={entryLimit} />
-        <HeritageOrnamentRule className="w-48" />
         {journeySteps.length > 0 && <JourneyTimeline steps={journeySteps} timezone={timezone} />}
       </div>
     </section>

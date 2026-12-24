@@ -133,9 +133,12 @@ BEGIN
          'confirmed', 'pending', true, 'qualified'
   FROM public.classes c WHERE c.id = v_class;
   UPDATE public.entries SET final_placement = 1 WHERE id = '00000000-0000-0000-0000-000000731603';
-  -- A judge assignment of the fixture's judge drifted into the other show's class.
+  -- A judge assignment of the fixture's judge drifted into the other show's class. The table
+  -- now refuses that (MYK9-3438), so the guard is off for this one row, as for older data.
+  ALTER TABLE public.judge_assignments DISABLE TRIGGER judge_assignments_require_same_show;
   UPDATE public.judge_assignments SET class_id = '00000000-0000-0000-0000-000000731720'
   WHERE id = (SELECT id FROM public.judge_assignments WHERE show_id = v_old ORDER BY id LIMIT 1);
+  ALTER TABLE public.judge_assignments ENABLE TRIGGER judge_assignments_require_same_show;
   -- A walk's entry on Willow at the non-fixture show, with a different armband.
   INSERT INTO public.entries (id, dog_id, class_id, trial_id, show_id, handler_id,
                               entry_status, payment_status, armband)

@@ -17,6 +17,7 @@ import {
   type PremiumRegistryStatementFact,
 } from '@/features/premium/premiumFacts';
 import { showPublicFacts } from '../../../../../../supabase/functions/_shared/showPublicFacts.ts';
+import { offeredDayOfFee } from '@/features/_shared/dayOfFee';
 import type { EntryWindow } from '@/features/_shared/entryWindowMoment';
 import { showEntryWindow } from './entryWindowContext';
 import { hasShowHappened } from './showResults';
@@ -292,7 +293,7 @@ export function buildLandingData(
           zip_code: show.zipCode,
           entry_close_date: show.entryCloseDate,
           max_total_entries: show.maxTotalEntries,
-          day_of_show_fee: show.dayOfShowFee,
+          day_of_show_fee: offeredDayOfFee(show),
         }
       : null,
     { name: show?.clubName }

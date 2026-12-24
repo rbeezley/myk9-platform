@@ -259,6 +259,11 @@ END;
 $$;
 
 -- 5c. A new club from an API role is never a demo club, whatever it sends.
+-- MYK9-3435: clubs_insert needs staff of an approved club.
+RESET ROLE;
+UPDATE public.clubs SET authorized_at = now() WHERE id = '00000000-0000-0000-0000-000000952001';
+SET LOCAL ROLE authenticated;
+
 DO $$
 DECLARE
   v_is_demo boolean;

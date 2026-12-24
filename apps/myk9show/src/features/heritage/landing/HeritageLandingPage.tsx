@@ -1,5 +1,5 @@
 import type { EntryPendingReason } from '@/utils/entryStatusUtils';
-import { useEffect } from 'react';
+import { useEffect, type CSSProperties } from 'react';
 import type { Show } from '@/types/show-types';
 import type { Trial } from '@/components/trials/types/trial.types';
 import { publicClassesHref } from '@/features/_shared/publicClassesHref';
@@ -8,6 +8,10 @@ import { WithdrawalPolicySection } from '@/features/_shared/landing/WithdrawalPo
 import { RecordingFeeSection } from '@/features/_shared/landing/RecordingFeeSection';
 import { ScoutingStatementSection } from '@/features/_shared/landing/ScoutingStatementSection';
 import { PremiumDownloadSection } from '@/features/_shared/landing/PremiumDownloadSection';
+import { buildOfferedClasses } from '@/features/_shared/landing/offeredClasses';
+import { heroFacts, judgesByTrial } from '@/features/_shared/landing/heroFacts';
+import { clubTheme } from '@/features/_shared/landing/clubTheme';
+import { useScrolledUnder } from '@/features/_shared/hooks/useScrolledUnder';
 import { useEntryCountdown } from '@/features/_shared/hooks/useEntryCountdown';
 import { ensureHeritageFontsLoaded } from '../fonts';
 import { useHeritageLandingData } from './useHeritageLandingData';
@@ -23,6 +27,7 @@ import { OfficersSection } from './sections/OfficersSection';
 import { FinalCtaBand } from './sections/FinalCtaBand';
 import { HeritageFooter } from './sections/HeritageFooter';
 import { StickyEntryCtaBar } from '@/features/_shared/landing/StickyEntryCtaBar';
+import { heritageColors } from '../tokens';
 import '../heritage.css';
 
 interface HeritageLandingPageProps {
@@ -63,15 +68,36 @@ export function HeritageLandingPage({
   // months from now must not advertise an entry CTA that dead-ends.
   const canEnterOnline = hasEntryClassInventory !== false && !entryClosed && !entryPendingReason;
 
+  const theme = clubTheme(show?.accentColor, heritageColors.claret, heritageColors.paper);
+  const themeVars = {
+    '--hl-claret': theme.ink,
+    '--hl-club': theme.fill,
+    '--hl-on-club': theme.onFill,
+    background: 'var(--hl-paper)',
+    color: 'var(--hl-ink)',
+  } as CSSProperties;
+
+  // The strip offers Enter only once the hero's button has gone under it.
+  const {
+    targetRef: enterRef,
+    barRef: stripRef,
+    under: enterScrolledAway,
+  } = useScrolledUnder<HTMLAnchorElement>(canEnterOnline);
+
+  const hero = heroFacts(show, data, buildOfferedClasses(show));
+  const hasVenueSection = Boolean(data.venueName || data.venueAddress);
+  const navLinks = [
+    { href: '#particulars', label: 'Particulars' },
+    ...(data.judges.length > 0 ? [{ href: '#judges', label: 'Judges' }] : []),
+    ...(classesHref ? [{ href: classesHref, label: 'Classes' }] : []),
+    ...(hasVenueSection ? [{ href: '#day', label: 'The venue' }] : []),
+  ];
+
   // INTENT: Heritage is a deliberately fixed-light public style. It keeps the
   // warm paper surface in dark app theme, while ink-band sections use separate
   // AA-safe dark-surface tokens guarded by heritagePaletteContrast tests.
   return (
-    <div
-      data-heritage
-      className="min-h-screen"
-      style={{ background: 'var(--hl-paper)', color: 'var(--hl-ink)' }}
-    >
+    <div data-heritage className="min-h-screen" style={themeVars}>
       {/* React 19 native head tag hoisting — SEO + OG (§13.5) */}
       <title>
         {data.showName} · {data.clubName}
@@ -87,27 +113,39 @@ export function HeritageLandingPage({
       <meta name="twitter:card" content="summary" />
 
       <StickyNav
-        clubName={data.clubName}
+        links={navLinks}
         entryWizardUrl={data.entryWizardUrl}
         canEnterOnline={canEnterOnline}
         entryClosed={entryClosed}
+        showCta={enterScrolledAway}
+        navRef={stripRef}
       />
 
       <main>
         <HeroBlock
           clubName={data.clubName}
+          logoUrl={show?.logoUrl}
           showName={data.showName}
           showSubtitle={data.showSubtitle}
-          entryCloseDate={data.entryCloseDate}
-          entryWindow={data.entryWindow}
           trialStartDate={data.trialStartDate}
           trialEndDate={data.trialEndDate}
-          venueName={data.venueName}
-          venueCity={data.venueCity}
+          entryCloseDate={data.entryCloseDate}
+          entryWindow={data.entryWindow}
           timezone={data.timezone}
           classesHref={classesHref}
+          entryWizardUrl={data.entryWizardUrl}
           canEnterOnline={canEnterOnline}
-          entryClosed={entryClosed}
+          enterRef={enterRef}
+          premium={<PremiumDownloadSection show={show} />}
+          {...hero}
+        />
+
+        {/* MYK9-3401: classes and judges sit right under the invitation, as numbered rows. */}
+        <OfferedClassesSection
+          show={show}
+          className="hl-classes"
+          title="Classes and judges"
+          judgeByTrial={judgesByTrial(data.judges)}
         />
 
         <WelcomeSection welcomeText={data.welcomeText} trialChairName={data.trialChairName} />
@@ -124,17 +162,15 @@ export function HeritageLandingPage({
           fees={data.fees}
           timezone={data.timezone}
         />
-        <WithdrawalPolicySection showId={show?.id} className="mx-auto max-w-4xl px-6 py-16" />
+        <WithdrawalPolicySection showId={show?.id} className="mx-auto max-w-4xl px-6 py-10" />
         <RecordingFeeSection
           statement={data.recordingFee}
-          className="mx-auto max-w-4xl px-6 py-16"
+          className="mx-auto max-w-4xl px-6 py-10"
         />
         <ScoutingStatementSection
           statement={data.scoutingStatement}
-          className="mx-auto max-w-4xl px-6 py-16"
+          className="mx-auto max-w-4xl px-6 py-10"
         />
-        <PremiumDownloadSection show={show} className="mx-auto max-w-4xl px-6 py-16" />
-
         <RosterSection
           entryCount={data.entryCount}
           entryLimit={data.entryLimit}
@@ -161,8 +197,6 @@ export function HeritageLandingPage({
           secretaryEmail={data.secretaryEmail}
         />
 
-        <OfferedClassesSection show={show} className="mx-auto max-w-4xl px-6 py-16" />
-
         <FinalCtaBand canEnterOnline={canEnterOnline} entryClosed={entryClosed} />
       </main>
 
@@ -186,9 +220,8 @@ export function HeritageLandingPage({
           buttonBackground: 'var(--hl-paper)',
           buttonColor: 'var(--hl-ink)',
           fontFamily: "'EB Garamond', Georgia, serif",
-          letterSpacing: '0.08em',
-          textTransform: 'uppercase',
-          fontSize: 14,
+          fontWeight: 600,
+          fontSize: 17,
         }}
       />
     </div>

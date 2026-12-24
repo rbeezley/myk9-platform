@@ -52,6 +52,8 @@ DELETE FROM public.people WHERE id IN ('$handler_person_id', '$admin_person_id')
 DELETE FROM auth.users WHERE id = '$admin_auth_id';
 DELETE FROM public.clubs WHERE id = '$club_id';
 SQL
+    psql "$DATABASE_URL" -X -c \
+      'ALTER TABLE public.entries ENABLE TRIGGER trg_03_entries_require_class_show;' >/dev/null 2>&1
   fi
   rm -rf "$scratch_dir"
 }
@@ -111,6 +113,11 @@ INSERT INTO public.classes (id, trial_id, name)
 VALUES ('$cross_class_id', '$cross_trial_id', 'entry race class');
 COMMIT;
 SQL
+
+# These races write an entry whose class is in another show, to prove hard delete refuses it.
+# The entries table now refuses that link (MYK9-3438), so the guard is off for this run.
+psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -c \
+  'ALTER TABLE public.entries DISABLE TRIGGER trg_03_entries_require_class_show;' >/dev/null
 
 wait_for_writer() {
   local app_name="$1"

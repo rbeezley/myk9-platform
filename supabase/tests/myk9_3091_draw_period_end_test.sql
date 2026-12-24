@@ -178,7 +178,8 @@ SELECT pg_temp.expect_eq(
 -- P5 after the draw: first received until entries close; draw requests are closed
 SELECT pg_temp.expect_eq(
   public.show_entry_phase(pg_temp.id('101')),
-  'first_received', 'P5a the show takes entries first received after the draw');
+  -- MYK9-3412: this draw held no online entry, so it can still be undone, and the phase says so.
+  'first_received_reversible', 'P5a the show takes entries first received after the draw');
 SELECT pg_temp.act_as(pg_temp.id('012'));
 SELECT pg_temp.expect_sqlstate(
   format('SELECT public.request_entry_draw(%L, %L, %L)', pg_temp.id('301'), current_setting('myk9.pa')::uuid, pg_temp.id('403')),

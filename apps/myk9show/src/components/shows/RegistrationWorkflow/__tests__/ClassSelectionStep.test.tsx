@@ -1009,7 +1009,7 @@ describe('ClassSelectionStep — add-only entry actions (6.4)', () => {
     );
 
     expect(await screen.findByText(/couldn’t open your entry/i)).toBeInTheDocument();
-    const retry = screen.getByRole('button', { name: /try again/i });
+    const retry = screen.getByRole('button', { name: /^try again$/i });
 
     await waitFor(() => expect(ensureCart).toHaveBeenCalledTimes(1));
     await user.click(retry);
@@ -1039,12 +1039,12 @@ describe('ClassSelectionStep — add-only entry actions (6.4)', () => {
     await screen.findByText(/couldn’t open your entry/i);
     await waitFor(() => expect(onCartOpenFailedChange).toHaveBeenLastCalledWith(true));
 
-    await user.click(screen.getByRole('button', { name: /try again/i }));
+    await user.click(screen.getByRole('button', { name: /^try again$/i }));
     await waitFor(() => expect(ensureCart).toHaveBeenCalledTimes(2));
     await screen.findByText(/couldn’t open your entry/i);
     expect(onCartOpenFailedChange).toHaveBeenLastCalledWith(true);
 
-    await user.click(screen.getByRole('button', { name: /try again/i }));
+    await user.click(screen.getByRole('button', { name: /^try again$/i }));
     await waitFor(() => expect(ensureCart).toHaveBeenCalledTimes(3));
     await waitFor(() => expect(onCartOpenFailedChange).toHaveBeenLastCalledWith(false));
   });

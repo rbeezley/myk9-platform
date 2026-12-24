@@ -60,6 +60,8 @@ export const AUTHENTICATED_TABLE_GRANTS: Readonly<Record<string, string>> = {
   // MYK9-3045: show managers read through RLS; only run_entry_draw and the server write.
   draw_runs: 'SELECT',
   entry_draw_requests: 'SELECT',
+  // MYK9-3412: show managers read through RLS; only undo_entry_draw and the server write.
+  draw_run_undos: 'SELECT',
   // MYK9-3064: library managers and the show secretary read through RLS; only the waiver functions write.
   club_waivers: 'SELECT',
   club_waiver_versions: 'SELECT',

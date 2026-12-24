@@ -53,7 +53,13 @@ function makeSupabase(table: ReturnType<typeof cappedEntriesTable>, dogIds: stri
       if (name === 'entries') return table.query();
       if (name === 'shows')
         return simpleChain({
-          data: { id: 'show-1', club_id: 'c', name: 'Fall Trial', secretary_email: 'sec@club.org' },
+          data: {
+            id: 'show-1',
+            club_id: 'c',
+            clubs: { authorized_at: '2026-01-01T00:00:00Z' },
+            name: 'Fall Trial',
+            secretary_email: 'sec@club.org',
+          },
         });
       if (name === 'classes')
         return simpleChain({ data: { id: 'class-1', class_number: 4, name: 'Novice' } });

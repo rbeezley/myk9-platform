@@ -264,6 +264,7 @@ export const MyShowGroupCard: React.FC<MyShowGroupProps> = ({
             showId={group.showId}
             showName={group.showName}
             isShowUnreadable={group.isShowUnreadable}
+            isShowHidden={group.isShowHidden}
             hasEditableOrders={editableOrders.length > 0}
             hasOrders={group.orders.length > 0}
             isPastShow={isPastShow}

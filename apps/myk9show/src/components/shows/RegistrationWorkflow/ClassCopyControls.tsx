@@ -23,6 +23,8 @@ interface ClassCopyControlsProps {
   onApplyToAll: () => void;
   /** The copy this trial started, while it is still on screen. */
   result: ClassCopyResult | null;
+  /** MYK9-3430: added classes whose judge is not the one picked. */
+  judgeNotes: readonly string[];
   trialName: (trialId: string) => string;
   onUndo: () => void;
   onDismiss: () => void;
@@ -60,6 +62,7 @@ export const ClassCopyControls: React.FC<ClassCopyControlsProps> = ({
   onCopyPrevious,
   onApplyToAll,
   result,
+  judgeNotes,
   trialName,
   onUndo,
   onDismiss,
@@ -118,6 +121,16 @@ export const ClassCopyControls: React.FC<ClassCopyControlsProps> = ({
           data-testid="class-copy-result"
         >
           <p className="font-medium text-foreground">{summarize(result, dogName, trialName)}</p>
+          {judgeNotes.length > 0 && (
+            <div className="mt-2 text-foreground">
+              <p className="font-medium">Check the judge.</p>
+              <ul className="space-y-1">
+                {judgeNotes.map(note => (
+                  <li key={note}>{note}</li>
+                ))}
+              </ul>
+            </div>
+          )}
           {skippedCount > 0 && (
             <details className="mt-2" open={skippedCount <= 5}>
               <summary className="cursor-pointer text-muted-foreground">

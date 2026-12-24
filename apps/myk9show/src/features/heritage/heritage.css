@@ -13,7 +13,10 @@
   --hl-paper: #f8f4ea;
   --hl-ink: #1a1612;
   --hl-claret: #8a1818;
-  --hl-gold: #8a6a45;
+  --hl-gold: #6e5130;
+  /* The club's accent, or the Heritage claret (set on the landing root). */
+  --hl-club: var(--hl-claret);
+  --hl-on-club: #fff;
   --hl-quill: #6b4f3a;
   /* Dark-surface variants — the paper-tuned gold/muted fail WCAG AA on the ink
    * band (gold-on-ink is 3.6:1). These lighter values restore ≥4.5:1 there. */
@@ -93,19 +96,7 @@
   opacity: 1;
 }
 
-/* ─── HeritageSectionFolio ────────────────────────────────────────────── */
-
-[data-heritage] .hl-sec-folio {
-  font-family: 'Cormorant Garamond', Georgia, serif;
-  font-style: italic;
-  font-weight: 500;
-  color: var(--hl-claret);
-  white-space: nowrap;
-  min-width: 32px;
-  letter-spacing: 0.04em;
-}
-
-/* ─── HeritageSectionHead (used by section headings) ──────────────────── */
+/* ─── Section reveal ──────────────────────────────────────────────────── */
 
 [data-heritage] .hl-section-head {
   opacity: 0;
@@ -120,74 +111,298 @@
   transform: translateY(0);
 }
 
-/* ─── HeritageEngravedFrame ───────────────────────────────────────────── */
+/* ─── Section heading ─────────────────────────────────────────────────── */
 
-[data-heritage] .hl-engraved {
-  position: relative;
-  border: 1px solid var(--hl-ink);
-  padding: 24px;
-}
-
-[data-heritage] .hl-engraved::before {
-  content: '';
-  position: absolute;
-  inset: 6px;
-  border: 1px solid var(--hl-ink);
-  pointer-events: none;
+[data-heritage] .hl-sec-head {
+  width: 100%;
+  text-align: center;
 }
 
-[data-heritage] .hl-engraved .hl-corner {
-  position: absolute;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: radial-gradient(circle, var(--hl-claret) 35%, transparent 70%);
-  pointer-events: none;
-}
-
-[data-heritage] .hl-engraved .hl-corner.tl {
-  top: -4px;
-  left: -4px;
-}
-[data-heritage] .hl-engraved .hl-corner.tr {
-  top: -4px;
-  right: -4px;
-}
-[data-heritage] .hl-engraved .hl-corner.bl {
-  bottom: -4px;
-  left: -4px;
-}
-[data-heritage] .hl-engraved .hl-corner.br {
-  bottom: -4px;
-  right: -4px;
-}
-
-/* ─── HeritageHeading ─────────────────────────────────────────────────── */
-
-[data-heritage] .hl-heading {
-  font-family: 'Cormorant Garamond', Georgia, serif;
-  color: var(--hl-ink);
+[data-heritage] .hl-sec-head h2,
+[data-heritage] .hl-classes > h2 {
   margin: 0;
-  letter-spacing: -0.005em;
-}
-
-[data-heritage] .hl-heading.italic {
-  font-style: italic;
-}
-
-[data-heritage] .hl-heading.h1 {
-  font-size: clamp(48px, 7vw, 84px);
-  line-height: 1.05;
-}
-
-[data-heritage] .hl-heading.h2 {
-  font-size: clamp(28px, 4vw, 40px);
+  color: var(--hl-claret);
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-weight: 600;
+  font-size: clamp(28px, 6vw, 36px);
   line-height: 1.15;
 }
 
-[data-heritage] .hl-heading.h3 {
-  font-size: clamp(20px, 2.4vw, 26px);
+[data-heritage] .hl-sec-head__rule {
+  max-width: 300px;
+  margin: 6px auto 0;
+}
+
+[data-heritage] h3 {
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-weight: 600;
+}
+
+/* ─── The invitation (hero) ───────────────────────────────────────────── */
+
+[data-heritage] .hl-hero {
+  padding: 18px 16px 32px;
+  font-family: 'EB Garamond', Georgia, serif;
+  text-align: center;
+}
+
+[data-heritage] .hl-frame {
+  max-width: 780px;
+  margin: 0 auto;
+  border: 1px solid var(--hl-ink);
+  padding: 6px;
+}
+
+[data-heritage] .hl-frame__inner {
+  border: 1px solid var(--hl-ink);
+  padding: 16px clamp(12px, 5vw, 40px) 20px;
+}
+
+[data-heritage] .hl-crest__logo {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+[data-heritage] .hl-hero__club {
+  margin: 6px 0 0;
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-weight: 600;
+  font-size: clamp(20px, 4vw, 25px);
+  overflow-wrap: anywhere;
+}
+
+[data-heritage] .hl-hero__rule {
+  max-width: 300px;
+  margin: 2px auto 6px;
+}
+
+[data-heritage] .hl-hero__title {
+  margin: 0;
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-weight: 600;
+  line-height: 1.08;
+}
+
+[data-heritage] .hl-hero__kicker {
+  margin: 4px 0 0;
+  font-style: italic;
+  font-size: 19px;
+}
+
+[data-heritage] .hl-hero__facts {
+  display: flex;
+  margin: 14px 0 0;
+  border-top: 1px solid var(--hl-gold);
+  border-bottom: 1px solid var(--hl-gold);
+  padding: 8px 0;
+}
+
+[data-heritage] .hl-hero__facts > div {
+  flex: 1;
+  min-width: 0;
+  padding: 0 8px;
+}
+
+[data-heritage] .hl-hero__facts > div + div {
+  border-left: 1px solid var(--hl-gold);
+}
+
+[data-heritage] .hl-hero__value {
+  display: block;
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-weight: 600;
+  font-size: clamp(23px, 5vw, 32px);
   line-height: 1.2;
+}
+
+[data-heritage] .hl-hero__status {
+  margin: 12px 0 0;
+  font-size: 17px;
+}
+
+[data-heritage] .hl-hero__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+[data-heritage] .hl-hero__enter,
+[data-heritage] .hl-hero__see {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 52px;
+  padding: 0 28px;
+  font-weight: 600;
+  font-size: 18px;
+}
+
+[data-heritage] .hl-hero__enter {
+  background: var(--hl-club);
+  color: var(--hl-on-club);
+}
+
+[data-heritage] .hl-hero__see {
+  border: 2px solid var(--hl-ink);
+}
+
+[data-heritage] .hl-hero__offered {
+  margin: 14px 0 0;
+  font-size: 17px;
+}
+
+/* The published premium reads as a quiet link under the buttons. */
+[data-heritage] .hl-hero [data-testid='landing-premium-download'] > * {
+  border: 0 !important;
+  padding: 0 !important;
+  font-weight: 400 !important;
+  font-size: 16px;
+  text-decoration: underline !important;
+  text-underline-offset: 4px;
+}
+
+/* ─── Section strip ───────────────────────────────────────────────────── */
+
+[data-heritage] .hl-nav {
+  position: sticky;
+  /* Below the fixed app header, not the viewport top. */
+  top: var(--app-top-inset, 3rem);
+  z-index: 30;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 0 20px;
+  border-bottom: 1px solid var(--hl-ink);
+  background: var(--hl-paper);
+  font-family: 'EB Garamond', Georgia, serif;
+}
+
+[data-heritage] .hl-nav__links {
+  grid-column: 2;
+  display: flex;
+  gap: 32px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-weight: 600;
+}
+
+[data-heritage] .hl-nav__links a,
+[data-heritage] .hl-nav__share {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+[data-heritage] .hl-nav__action {
+  grid-column: 3;
+  justify-self: end;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+/* ─── "Classes and judges": the shared list, set as numbered ruled rows ── */
+
+[data-heritage] .hl-classes {
+  max-width: 900px;
+  margin: 0 auto;
+  padding: 16px 16px 40px;
+  font-family: 'EB Garamond', Georgia, serif;
+  text-align: center;
+  counter-reset: hl-trial;
+}
+
+[data-heritage] .hl-classes > h2::after {
+  content: '\2726';
+  display: block;
+  font-size: 12px;
+}
+
+[data-heritage] .hl-classes [data-testid='offered-classes-trial'] {
+  counter-increment: hl-trial;
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: 16px;
+  align-items: baseline;
+  margin-top: 0 !important;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--hl-gold);
+  text-align: left;
+}
+
+[data-heritage] .hl-classes [data-testid='offered-classes-trial']::before {
+  content: counter(hl-trial);
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-weight: 600;
+  font-size: 22px;
+  color: var(--hl-claret);
+}
+
+[data-heritage] .hl-classes [data-testid='offered-classes-trial'] > h3 {
+  margin: 0 !important;
+  font-family: inherit;
+  font-weight: 700;
+  font-size: 1em !important;
+}
+
+[data-heritage] .hl-classes [data-testid='offered-classes-trial'] > ul {
+  grid-column: 3;
+  grid-row: 1;
+}
+
+[data-heritage] .hl-classes [data-testid='offered-classes-judge'] {
+  grid-column: 4;
+  grid-row: 1;
+  margin: 0;
+  font-style: italic;
+}
+
+@media (max-width: 639px) {
+  [data-heritage] .hl-nav {
+    display: flex;
+    justify-content: center;
+  }
+
+  [data-heritage] .hl-nav__links,
+  [data-heritage] .hl-nav__share {
+    display: none;
+  }
+
+  /* The bottom bar carries Enter on a phone; the strip shows only why there is none. */
+  [data-heritage] .hl-nav:not(.hl-nav--status) {
+    display: none;
+  }
+
+  [data-heritage] .hl-hero {
+    padding: 10px 10px 24px;
+  }
+
+  [data-heritage] .hl-hero__enter,
+  [data-heritage] .hl-hero__see {
+    padding: 0 18px;
+  }
+
+  [data-heritage] .hl-classes [data-testid='offered-classes-trial'] {
+    grid-template-columns: 30px minmax(0, 1fr);
+    gap: 2px 8px;
+  }
+
+  [data-heritage] .hl-classes [data-testid='offered-classes-trial']::before {
+    grid-row: span 3;
+    align-self: center;
+  }
+
+  [data-heritage] .hl-classes [data-testid='offered-classes-trial'] > ul,
+  [data-heritage] .hl-classes [data-testid='offered-classes-judge'] {
+    grid-column: 2;
+    grid-row: auto;
+  }
 }
 
 /* ─── CapacityMeter bar ───────────────────────────────────────────────── */

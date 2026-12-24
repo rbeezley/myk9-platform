@@ -5,6 +5,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Link } from 'react-router-dom';
 import { RootRouter } from './RootRouter';
 
+const loadRouter = () => import('../router');
+
 vi.mock('@/pages/Home', () => ({
   default: () => (
     <main>
@@ -34,7 +36,7 @@ describe('RootRouter', () => {
   it('shows the full app, at the current URL, to anyone who is not a guest on the landing page', async () => {
     window.history.replaceState({}, '', '/shows');
     const onRouter = vi.fn();
-    render(<RootRouter guestBoot={false} onRouter={onRouter} />);
+    render(<RootRouter loadRouter={loadRouter} guestBoot={false} onRouter={onRouter} />);
 
     expect(await screen.findByText('full app shows')).toBeInTheDocument();
     expect(onRouter).toHaveBeenCalledTimes(1);
@@ -42,7 +44,7 @@ describe('RootRouter', () => {
 
   it('shows a guest the light landing page, then the full app at the page they went to', async () => {
     const onRouter = vi.fn();
-    render(<RootRouter guestBoot onRouter={onRouter} />);
+    render(<RootRouter loadRouter={loadRouter} guestBoot onRouter={onRouter} />);
 
     expect(screen.getByText('light landing page')).toBeInTheDocument();
     expect(screen.queryByText('full app home')).toBeNull();

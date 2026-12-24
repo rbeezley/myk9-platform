@@ -1,6 +1,7 @@
 // supabase/functions/send-registration-email/index.ts
 import 'jsr:@supabase/functions-js/edge-runtime.d.ts';
 
+import { assertReceiptAllowed } from '../_shared/clubApproval.ts';
 import { sendResendEmailWithRetry } from '../_shared/resendEmail.ts';
 import { requireEmailLogWrite } from '../_shared/emailLog.ts';
 import { storeEmailContent } from '../_shared/emailLogContent.ts';
@@ -99,7 +100,7 @@ handle<SendRegistrationEmailPayload>(
     const { data: registration, error: regError } = await supabase
       .from('enrollments')
       .select(
-        '*, show:shows(name, start_date, end_date, location, venue_name, address, city, state, zip_code, club_id, secretary_email, cc_secretary_on_exhibitor_emails), person:people(first_name, last_name, email, auth_user_id)'
+        '*, show:shows(name, status, start_date, end_date, location, venue_name, address, city, state, zip_code, club_id, secretary_email, cc_secretary_on_exhibitor_emails, clubs(authorized_at)), person:people(first_name, last_name, email, auth_user_id)'
       )
       .eq('id', registrationId)
       .single();
@@ -129,6 +130,7 @@ handle<SendRegistrationEmailPayload>(
     if (!isSweep && !isOwner && !isManager) {
       throw new HttpError(403, 'Not authorized');
     }
+    assertReceiptAllowed(registration.show);
 
     // Fetch entries: the submission's own entries, or the whole registration for a resend.
     // Live entries only: a dog removed from the form is not on its receipt (MYK9-2506).

@@ -2645,6 +2645,61 @@ export type Database = {
           },
         ]
       }
+      draw_run_undos: {
+        Row: {
+          drawn_in_count: number
+          id: string
+          ordered_request_ids: NonNullable<Json>
+          reason: string
+          request_count: number
+          run_at: string
+          run_by: string | null
+          run_id: string
+          seed: string
+          show_id: string
+          undone_at: string
+          undone_by: string | null
+          unplaced_count: number
+          void_count: number
+          waitlisted_count: number
+        }
+        ComputedFields: never
+        Insert: {
+          drawn_in_count: number
+          id?: string
+          ordered_request_ids: NonNullable<Json>
+          reason: string
+          request_count: number
+          run_at: string
+          run_by?: string | null
+          run_id: string
+          seed: string
+          show_id: string
+          undone_at?: string
+          undone_by?: string | null
+          unplaced_count: number
+          void_count: number
+          waitlisted_count: number
+        }
+        Update: {
+          drawn_in_count?: number
+          id?: string
+          ordered_request_ids?: NonNullable<Json>
+          reason?: string
+          request_count?: number
+          run_at?: string
+          run_by?: string | null
+          run_id?: string
+          seed?: string
+          show_id?: string
+          undone_at?: string
+          undone_by?: string | null
+          unplaced_count?: number
+          void_count?: number
+          waitlisted_count?: number
+        }
+        Relationships: []
+      }
       draw_runs: {
         Row: {
           drawn_in_count: number
@@ -15649,6 +15704,7 @@ export type Database = {
         }
         Returns: string
       }
+      entry_draw_undo_status: { Args: { p_show_id: string }; Returns: Json }
       entry_enrollment_select_show_ids: {
         Args: Record<PropertyKey, never>
         Returns: string[]
@@ -17996,7 +18052,10 @@ export type Database = {
         }
         Returns: number
       }
-      run_entry_draw: { Args: { p_show_id: string }; Returns: Json }
+      run_entry_draw: {
+        Args: { p_expected_request_ids?: string[]; p_show_id: string }
+        Returns: Json
+      }
       run_system_health_check_now: {
         Args: Record<PropertyKey, never>
         Returns: Json
@@ -18382,6 +18441,10 @@ export type Database = {
           entry_count: number
           scored_count: number
         }[]
+      }
+      undo_entry_draw: {
+        Args: { p_reason: string; p_show_id: string }
+        Returns: Json
       }
       unfollow_club: { Args: { p_club_id: string }; Returns: boolean }
       unfollow_club_by_token: { Args: { p_token: string }; Returns: boolean }

@@ -47,6 +47,7 @@ import {
   resolveResultsTabCount,
 } from './ShowDetailsPage.tabDefs';
 import { useShowResults } from '@/hooks/queries/useShowResults';
+import { withHiddenShowStatus } from '@/utils/hiddenShowEntryStatus';
 import { getEntryStatus, entryPendingReasonFor } from '@/utils/entryStatusUtils';
 
 // Shared primitives
@@ -362,6 +363,7 @@ const ShowDetailsPage: React.FC = () => {
         resultsReleasedAt: cls.resultsReleasedAt ?? null,
         userHasEntry: userEntryClassIds.has(cls.id),
         trialDate: trial.trialDate || '',
+        trialTimezone: timeZone,
         trialNumber: trial.trialNumber || '',
         trialName: trial.name || '',
       }));
@@ -558,9 +560,11 @@ const ShowDetailsPage: React.FC = () => {
   }
 
   // Before the public branch: getEntryStatus always handled `not_yet_open`.
-  const entryStatus = getEntryStatus(actualCurrentShow, hasUserEntries, {
-    hasEntryClassInventory,
-  });
+  const entryStatus = withHiddenShowStatus(
+    getEntryStatus(actualCurrentShow, hasUserEntries, { hasEntryClassInventory }),
+    actualCurrentShow.status,
+    canManageShow
+  );
 
   const notManagerNotice = (
     <>

@@ -25,6 +25,7 @@ const baseShow: Partial<Show> = {
   entryCloseDate: '2026-04-15T23:59:00Z',
   preEntryFee: '$15.00',
   dayOfShowFee: '$20.00',
+  acceptsDayOfEntries: true,
   location: 'Dogtown Park',
   clubName: 'Happy Paws Club',
   onlineEntriesEnabled: true,
@@ -141,6 +142,11 @@ describe('QuickInfoCards — day-of fee (MYK9-2644)', () => {
     render(<QuickInfoCards show={{ ...baseShow, dayOfShowFee } as Show} />);
     expect(screen.queryByText(/Day of show/)).not.toBeInTheDocument();
   });
+
+  it('prints no day-of line on a pre-entry-only show, even with a stored fee (MYK9-3416)', () => {
+    render(<QuickInfoCards show={{ ...baseShow, acceptsDayOfEntries: false } as Show} />);
+    expect(screen.queryByText(/Day.of.show/i)).not.toBeInTheDocument();
+  });
 });
 
 // MYK9-3179 (C7): while an exhibitor can enter, the fee cell names the price that applies today.
@@ -151,6 +157,13 @@ describe('QuickInfoCards — the price that applies today', () => {
     render(<QuickInfoCards show={{ ...baseShow, ...openWindow, startDate: isoDay(25) } as Show} />);
     expect(screen.getByText('$15.00')).toBeInTheDocument();
     expect(screen.getByText('Day-of-show price: $20.00')).toBeInTheDocument();
+  });
+
+  it('names no day-of price on an open pre-entry-only show (MYK9-3416)', () => {
+    const show = { ...baseShow, ...openWindow, startDate: isoDay(25), acceptsDayOfEntries: false };
+    render(<QuickInfoCards show={show as Show} />);
+    expect(screen.getByText('$15.00')).toBeInTheDocument();
+    expect(screen.queryByText(/Day.of.show/i)).not.toBeInTheDocument();
   });
 
   it('shows the day-of price, and says so, from the first trial day', () => {

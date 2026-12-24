@@ -28,6 +28,9 @@ INSERT INTO auth.users (id, instance_id, aud, role, email, encrypted_password, e
 VALUES ('00000000-0000-0000-0000-000001151102', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'myk91151-ca@example.test', '', now(), now(), now(), '{}', '{}', false, false, false);
 UPDATE public.people SET auth_user_id = '00000000-0000-0000-0000-000001151102' WHERE id = '00000000-0000-0000-0000-000001151012';
 INSERT INTO public.clubs (id, name) VALUES ('00000000-0000-0000-0000-000001151301', 'MYK9-1151 Club');
+-- MYK9-3435: these staff act with no club named, which counts approved clubs only.
+UPDATE public.clubs SET authorized_at = now()
+ WHERE id IN ('00000000-0000-0000-0000-000001151301');
 INSERT INTO public.roles (name, description, is_system) VALUES ('club_admin', 'MYK9-1151 fixture', true) ON CONFLICT (name) DO NOTHING;
 INSERT INTO public.user_roles (user_id, role_id, club_id, is_active, auth_user_id)
 SELECT '00000000-0000-0000-0000-000001151012', roles.id, '00000000-0000-0000-0000-000001151301', true, '00000000-0000-0000-0000-000001151102'

@@ -23,6 +23,7 @@ import { getUserFriendlyError } from '@/utils/errorMessages';
 import { UserRole } from '@/types/auth-types';
 import { User as UserType } from '@/types/user-types';
 import { useAuthContext } from '@/hooks/useAuthContext';
+import { useMayWriteJudgeQualifications } from '@/features/clubs/approvalGatedWrites';
 import { canWriteJudgeQualifications } from '@/features/judges/canWriteJudgeQualifications';
 import { useCanEditPerson } from '@/hooks/queries/useCanEditPerson';
 import { useRoleBasedPeople } from '@/hooks/useRoleBasedData';
@@ -192,9 +193,12 @@ const UserDetailsView: React.FC<UserDetailsViewProps> = ({ person }) => {
   const photoSaveInFlight = useRef(false);
 
   // MYK9-2382: role lists can hide a judge, so writers see the card; a removed person's is read-only.
-  const canAddQualifications = canWriteJudgeQualifications(role => getUserRoles().includes(role));
+  const approved = useMayWriteJudgeQualifications();
+  const canAddQualifications =
+    approved && canWriteJudgeQualifications(role => getUserRoles().includes(role));
   const canManageQualifications = () => {
-    if (isRemoved) return false;
+    // Staff of an unapproved club get no fallback below: the server refuses their save.
+    if (isRemoved || !approved) return false;
     if (canAddQualifications || hasPermission('admin:manage')) return true;
     if (hasPermission('show:manage')) return true;
     if (person.id && currentUser?.id === person.id) {

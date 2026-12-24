@@ -1,4 +1,4 @@
--- Behavioral contract for 20261223213700_myk9_3437_account_holders_own_their_record.sql.
+-- Behavioral contract for 20261224011700_myk9_3437_account_holders_own_their_record.sql.
 --
 -- Show staff change contact details only for people who have no sign-in. Naming a person
 -- as handler on an entry does not make them a person the show manages. A secretary still
@@ -164,7 +164,7 @@ BEGIN
         '9 Other Rd', 'Elsewhere', 'TX', '75001');
       RAISE EXCEPTION 'FAIL an unapproved club''s secretary reached the address of %', expectation.label;
     EXCEPTION WHEN insufficient_privilege THEN
-      IF SQLERRM NOT LIKE 'Until your club is approved%' THEN
+      IF SQLERRM NOT LIKE 'Permission denied for the owner of dog%' THEN
         RAISE EXCEPTION 'FAIL refused for the wrong reason: %', SQLERRM;
       END IF;
     END;

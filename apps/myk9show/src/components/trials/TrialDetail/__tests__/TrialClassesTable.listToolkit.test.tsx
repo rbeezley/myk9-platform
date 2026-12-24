@@ -139,3 +139,23 @@ describe('TrialClassesTable list toolkit', () => {
     });
   });
 });
+
+describe('TrialClassesTable past trial day (MYK9-3464)', () => {
+  const past = { trialDate: '2020-01-01', trialTimezone: 'America/Chicago' };
+
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  it('words the cards and the table as awaiting results, and search finds it', async () => {
+    const { user } = renderTable(past);
+    expect(screen.getAllByText('Awaiting results')).toHaveLength(2);
+
+    await user.click(screen.getByRole('button', { name: 'Table view' }));
+    expect(screen.getAllByText('Awaiting results')).toHaveLength(2);
+
+    await user.type(screen.getByPlaceholderText('Search classes...'), 'Awaiting');
+    expect(screen.getByRole('status')).toHaveTextContent('2 classes');
+    expect(screen.getAllByText('Awaiting results')).toHaveLength(2);
+  });
+});

@@ -18,7 +18,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { cn } from '@/lib/utils';
 import type { ClubPersonRow } from './clubMemberRows';
-import { MoreVertical, Trash2, KeyRound, UserRound, ShieldCheck, Shield } from 'lucide-react';
+import { MoreHorizontal, Trash2, KeyRound, UserRound, ShieldCheck, Shield } from 'lucide-react';
 import {
   MEMBERSHIP_TYPE_LABELS,
   MEMBERSHIP_STATUS_LABELS,
@@ -79,7 +79,7 @@ export const MemberActionMenu: React.FC<ActionMenuProps> = ({
         className="inline-flex h-11 min-w-11 items-center justify-center gap-1.5 rounded-lg px-2 text-sm font-medium [@container(min-width:34rem)]:px-0 [@container(min-width:34rem)]:w-11 text-muted-foreground hover:text-foreground hover:bg-accent transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         aria-label={`Actions for ${row.name || 'member'}`}
       >
-        <MoreVertical className="h-4 w-4" />
+        <MoreHorizontal className="h-4 w-4" />
         {/* Labeled while the roster is narrow, where an icon alone is easy to miss; the aria-label names the person. */}
         <span className="[@container(min-width:34rem)]:hidden">Actions</span>
       </DropdownMenuTrigger>

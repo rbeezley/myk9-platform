@@ -28,6 +28,7 @@ export interface ShowChangedShow {
   state: string | null;
   zip_code: string | null;
   trials?: ShowChangedTrial[] | null;
+  clubs?: { authorized_at?: string | null } | null;
 }
 
 /** The statuses that count as published, the same set the confirmation email uses. */

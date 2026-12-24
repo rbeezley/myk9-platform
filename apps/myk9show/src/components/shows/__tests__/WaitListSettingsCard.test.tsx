@@ -515,7 +515,7 @@ describe('WaitListSettingsCard', () => {
       await user.click(screen.getByRole('button', { name: 'Save' }));
 
       expect(await screen.findByRole('alert')).toBeVisible();
-      expect(window.localStorage.getItem('myk9.showEntryPhase.v2.show-1')).toBeNull();
+      expect(window.localStorage.getItem('myk9.showEntryPhase.v3.show-1')).toBeNull();
     });
 
     it('says why the method cannot change once the show has entries', async () => {

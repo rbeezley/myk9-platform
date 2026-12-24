@@ -11,6 +11,7 @@ import {
 import { useClubStore } from '@/store/clubStore';
 import { getPublicDirectoryClubs } from '@/services/database/clubs';
 import { useShowStore } from '@/store/showStore';
+import { useDiscoverableShows } from '@/hooks/useDiscoverableShows';
 import type { Club } from '@/types/club-types';
 import { filterVisibleBrowseClubs } from './browseClubsVisibility';
 
@@ -53,7 +54,7 @@ export function useBrowseClubsData(): BrowseClubsData {
   const replicaClubs = useClubStore(state => (isSignedIn ? state.clubs : NO_CLUBS));
   const readiness = useClubStore(state => state.clubReadiness);
   const ensureClubsReady = useClubStore(state => state.ensureClubsReady);
-  const shows = useShowStore(state => state.shows);
+  const shows = useDiscoverableShows(useShowStore(state => state.shows));
 
   // INTENT: the guest club directory is ONLINE-ONLY by owner decision
   // (MYK9-747). The clubs replica is shared across sign-in states on one

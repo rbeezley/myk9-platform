@@ -48,7 +48,13 @@ function makeSupabase() {
   const supabase = {
     from: vi.fn((table: string) => {
       if (table === 'shows') {
-        return chain({ data: { id: 'show-1', club_id: 'club-1' } });
+        return chain({
+          data: {
+            id: 'show-1',
+            club_id: 'club-1',
+            clubs: { authorized_at: '2026-01-01T00:00:00Z' },
+          },
+        });
       }
 
       if (table === 'classes') {
@@ -163,7 +169,13 @@ function makePresenceSupabase() {
   return {
     from: vi.fn((table: string) => {
       if (table === 'shows') {
-        return chain({ data: { id: 'show-1', club_id: 'club-1' } });
+        return chain({
+          data: {
+            id: 'show-1',
+            club_id: 'club-1',
+            clubs: { authorized_at: '2026-01-01T00:00:00Z' },
+          },
+        });
       }
       if (table === 'classes') {
         return chain({ data: { id: 'class-1', class_number: 7, name: 'Open' } });
@@ -267,7 +279,14 @@ function makeChunkSupabase(recipientCount: number) {
 
   const supabase = {
     from: vi.fn((table: string) => {
-      if (table === 'shows') return recordingChain({ data: { id: 'show-1', club_id: 'club-1' } });
+      if (table === 'shows')
+        return recordingChain({
+          data: {
+            id: 'show-1',
+            club_id: 'club-1',
+            clubs: { authorized_at: '2026-01-01T00:00:00Z' },
+          },
+        });
       if (table === 'entries') return recordingChain({ data: entries });
       if (table === 'show_message_threads')
         return recordingChain({

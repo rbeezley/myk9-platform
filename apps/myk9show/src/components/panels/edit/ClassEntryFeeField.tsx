@@ -5,6 +5,7 @@ import { useShowStore } from '@/store/showStore';
 import { useEntriesByClassQuery } from '@/hooks/queries/useClassesDatabase';
 import { formatFeeDollars } from '@/features/_shared/juniorFeeLimit';
 import { useEditPanel } from './useEditPanel';
+import { CLASS_FIELD_LABEL } from './classFormSlots';
 import { classEntryFeeHint, EXISTING_ENTRIES_FEE_NOTE, parseShowFee } from './classEntryFeeCopy';
 
 interface ClassEntryFeeFormData extends Record<string, unknown> {
@@ -44,6 +45,7 @@ export function ClassEntryFeeField({
         label="Entry fee for this class"
         fieldId="classEntryFee"
         optional
+        labelClassName={CLASS_FIELD_LABEL}
         error={error}
         hint={classEntryFeeHint(showFee === null ? null : formatFeeDollars(showFee))}
       >

@@ -21,7 +21,7 @@ import type { ClassSelectionData, HandlerInfo } from '@/types/show-registration-
 
 // MYK9-3076: the offline desk trusts only an answer the server gave this device.
 const DESK_UNCONFIRMED_MESSAGE =
-  'This device has not confirmed how this show takes entries, so the desk cannot key one while offline. Connect once to check, then you can keep going offline.';
+  'This device has not confirmed how this show takes entries, so the desk cannot key one while offline. Connect and submit again. For up to two days after a draw, while it can still be undone, the desk needs a connection.';
 
 // MYK9-3072: the desk files a mailed entry into the draw, which needs the server; offline it waits.
 const DESK_DRAW_OFFLINE_MESSAGE =

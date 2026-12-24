@@ -69,6 +69,12 @@ describe("a secretary's exact alias outranks a looser match", () => {
     ['selfcheckin', 'Self check-in'],
     ['qrcode', 'Self check-in'],
     ['mark as paid', 'Unpaid entries'],
+    ['walk-in', 'Add entry'],
+    ['walkin', 'Add entry'],
+    ['judge-codes', 'Access codes'],
+    ['class-fees', 'Entry fees'],
+    ['check ins', 'Check-in desk'],
+    ['to dos', 'Tasks and notes'],
   ])('%s still lists %s', (query, expected) => {
     expect(labels(query).slice(0, 3)).toContain(expected);
   });

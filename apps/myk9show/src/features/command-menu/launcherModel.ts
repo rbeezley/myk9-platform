@@ -133,7 +133,7 @@ const squash = (text: string): string => text.toLowerCase().replace(/[^a-z0-9]+/
 function singular(word: string): string {
   if (word.endsWith('ies')) return `${word.slice(0, -3)}y`;
   if (/(ch|sh|ss|x)es$/.test(word)) return word.slice(0, -2);
-  return word.length > 3 && /[^s]s$/.test(word) ? word.slice(0, -1) : word;
+  return word.length > 2 && /[^s]s$/.test(word) ? word.slice(0, -1) : word;
 }
 
 /** A text's words: a hyphenated or apostrophed one counts in its parts and run together. */
@@ -149,14 +149,18 @@ function wordsOf(text: string): string[] {
 }
 
 /**
- * How one typed word matches a row's words: 2 it (or its singular) starts one, 1 its letters run in
- * order inside one word that starts with the same letter ("pymt" and "payment"), 0 not at all.
+ * How one typed word matches a row's words: 2 it (or its singular) starts one, 1 its letters (four
+ * or more) run in order inside one word that starts with the same letter ("pymt" and "payment"),
+ * 0 not at all.
  * Letters are never gathered across words, so "catalog" does not find "Financial report ...
  * outstanding".
  */
 function wordMatch(typed: string, words: readonly string[]): 0 | 1 | 2 {
-  const forms = [typed, singular(typed)];
+  // A two-letter singular is too little to go on: "dos" is not every word starting "do".
+  const stem = singular(typed);
+  const forms = stem.length >= 3 ? [typed, stem] : [typed];
   if (forms.some(form => words.some(word => word.startsWith(form)))) return 2;
+  if (typed.length < 4) return 0;
   const loose = words.some(word => {
     if (word[0] !== typed[0]) return false;
     let at = 0;
@@ -167,20 +171,33 @@ function wordMatch(typed: string, words: readonly string[]): 0 | 1 | 2 {
 }
 
 /**
+ * A typed chunk against a row's words, its punctuation dropped ("judge's"). A hyphenated chunk that
+ * matches nothing as one word may match by its parts ("judge-codes"), unless a part is a lone
+ * letter ("e-mail" must not find "entry" and "mail-in").
+ */
+function chunkMatch(chunk: string, words: readonly string[]): 0 | 1 | 2 {
+  const joined = wordMatch(squash(chunk), words);
+  const parts = chunk.split('-').map(squash).filter(Boolean);
+  if (joined > 0 || parts.length < 2 || parts.some(part => part.length < 2)) return joined;
+  return parts.every(part => wordMatch(part, words) > 0) ? 1 : 0;
+}
+
+/**
  * The loose match of a whole query, 0 none: either it opens a text once spacing and punctuation are
- * ignored ("wait list", "e-mail"), or every word of it matches a word of the texts.
+ * ignored ("wait list", "to dos"), or every word of it matches a word of the texts.
  */
 function looseScore(query: string, texts: readonly string[]): number {
   const run = squash(query);
-  if (run.length >= 4 && texts.some(text => squash(text).startsWith(run))) return 1;
-  const typed = query.split(/\s+/).map(squash).filter(Boolean);
-  const meaningful = typed.filter(word => !FILLER_WORDS.has(word));
+  const runs = [run, singular(run)].filter(form => form.length >= 4);
+  if (texts.some(text => runs.some(form => squash(text).startsWith(form)))) return 1;
+  const typed = query.split(/\s+/).filter(chunk => squash(chunk) !== '');
+  const meaningful = typed.filter(chunk => !FILLER_WORDS.has(squash(chunk)));
   const terms = meaningful.length > 0 ? meaningful : typed;
   if (terms.length === 0) return 0;
   const words = texts.flatMap(wordsOf);
   let total = 0;
   for (const term of terms) {
-    const match = wordMatch(term, words);
+    const match = chunkMatch(term, words);
     if (match === 0) return 0;
     total += match;
   }

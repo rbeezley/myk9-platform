@@ -406,7 +406,7 @@ export function buildShowToolsCatalogue(
       label: 'Add entry',
       description: 'Mail-in, phone or walk-up, new dogs too',
       // The reasons the label leaves out stay findable (MYK9-672, MYK9-3055).
-      aliases: ['mail-in', 'mailed', 'paper', 'phone', 'walk-up', 'on behalf'],
+      aliases: ['mail-in', 'mailed', 'paper', 'phone', 'walk-up', 'walk-in', 'on behalf'],
       href: buildSecretaryRegistrationPath(showId),
       group: 'tools-entries',
       icon: 'add-entry',

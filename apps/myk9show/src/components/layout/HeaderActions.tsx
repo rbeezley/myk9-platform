@@ -61,7 +61,12 @@ export function HeaderActions({ onOpen, open = false, shortcutHint }: HeaderActi
       )}
       data-testid="header-actions-trigger"
     >
-      <Search className={cn('h-4 w-4 shrink-0', hasActions && 'md:hidden')} aria-hidden="true" />
+      {/* Below 360px the word needs the room: with enlarged text the magnifier pushed it out of
+          the button once Help joined the header (MYK9-3561). */}
+      <Search
+        className={cn('h-4 w-4 shrink-0', hasActions && 'max-[359px]:hidden md:hidden')}
+        aria-hidden="true"
+      />
       {/* The name comes from the content, so the attention badge's words join it. The bar looks
           like a search field, so the name says "search" too (WCAG 2.5.3): one sr-only text node
           after the visible label, which is hidden from the name (two spans would join without a

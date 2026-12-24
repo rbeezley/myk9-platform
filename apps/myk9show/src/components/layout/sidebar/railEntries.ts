@@ -63,12 +63,15 @@ export function railLabel(item: NavItem): string {
 }
 
 /**
- * The rail item's accessible name. It starts with the visible words (WCAG
- * 2.5.3, label in name) and keeps the full title when the label is shortened.
- * A show says why it is listed, shown above it or in the Pinned heading.
+ * The rail item's accessible name. It contains the visible words in the order
+ * they read (WCAG 2.5.3, label in name), date included, and keeps the full
+ * title when the label is shortened. A show says why it is listed, shown above
+ * it or in the Pinned heading.
  */
 export function railAccessibleName(item: NavItem): string {
-  const name = item.railTitle ? `${item.railTitle}: ${item.title}` : item.title;
+  const full = item.railTitle && item.railTitle !== item.title ? item.title : null;
+  const words = item.meta ? `${railLabel(item)}, ${item.meta}` : railLabel(item);
+  const name = full ? `${words}${item.meta ? '.' : ':'} ${full}` : words;
   if (item.compact) return `${name}. Pinned`;
   return item.caption ? `${item.caption}: ${name}` : name;
 }

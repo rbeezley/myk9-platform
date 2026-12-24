@@ -20,7 +20,9 @@ function renderRail(route: string, shows: RailShow[], variant: 'rail' | 'drawer'
 }
 
 const showsLink = () => screen.getByRole('link', { name: 'Shows' });
-const nextLink = () => screen.getByRole('link', { name: `Next: Heartland Spring…: ${LONG}` });
+const nextLink = () => screen.getByRole('link', {
+    name: new RegExp(`^Next: Heartland Spring…, .*Feb 13.*\\. ${LONG}$`),
+  });
 
 describe('show shortcuts in the rail', () => {
   it('shows why, the shortened name and the date, and opens the show', () => {
@@ -48,8 +50,8 @@ describe('show shortcuts in the rail', () => {
     ]);
 
     const links = screen.getAllByRole('link');
-    const today = screen.getByRole('link', { name: 'Today: Fixture' });
-    const pinned = screen.getByRole('link', { name: 'Fall Classic. Pinned' });
+    const today = screen.getByRole('link', { name: /^Today: Fixture, .*Feb 13/ });
+    const pinned = screen.getByRole('link', { name: /^Fall Classic, .*Feb 13.*\. Pinned$/ });
     expect(links.indexOf(today)).toBeLessThan(links.indexOf(pinned));
     expect(screen.getByText('Pinned')).toBeInTheDocument();
   });

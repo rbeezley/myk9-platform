@@ -41,6 +41,8 @@ describe('ShowFlyerReport', () => {
 
   it('prints the given exhibitor passcode and puts it in the QR link (MYK9-3465)', () => {
     render(<ShowFlyerReport {...baseProps} exhibitorPasscode="eh2p9" />);
+    expect(screen.getByText('Exhibitor Passcode', { selector: 'div' })).toBeInTheDocument();
+    expect(document.body.textContent).toContain('Enter the Exhibitor Passcode shown on page 1');
     expect(document.querySelector('.flyer-passcode-value')?.textContent).toBe('eh2p9');
     expect(screen.getByTestId('qr').getAttribute('data-value')).toBe(
       'https://myk9show.com/at-show?code=eh2p9'
@@ -52,6 +54,10 @@ describe('ShowFlyerReport', () => {
     expect(document.querySelector('.flyer-passcode-value')).toBeNull();
     expect(document.body.textContent).not.toContain('e4466');
     expect(screen.getByText(/Ask the show secretary for the passcode/)).toBeInTheDocument();
+    expect(document.body.textContent).not.toContain('shown on page 1');
+    expect(document.body.textContent).toContain(
+      'Enter the Exhibitor Passcode from the show secretary'
+    );
     expect(screen.getByTestId('qr').getAttribute('data-value')).toBe(
       'https://myk9show.com/at-show'
     );

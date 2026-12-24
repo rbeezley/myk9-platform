@@ -81,7 +81,7 @@ function FlyerPage1({ showName, clubName, showDates, exhibitorCode, dayOfEntry }
 
 // ─── Page 2: Getting-started guide ────────────────────────────────────────
 
-function FlyerPage2() {
+function FlyerPage2({ hasCode }: { hasCode: boolean }) {
   return (
     <div className="flyer-page">
       <div className="flyer-brand">
@@ -116,7 +116,8 @@ function FlyerPage2() {
           </li>
           <li>
             <span>
-              Enter the <strong>Exhibitor Passcode</strong> shown on page 1
+              Enter the <strong>Exhibitor Passcode</strong>{' '}
+              {hasCode ? 'shown on page 1' : 'from the show secretary'}
             </span>
           </li>
           <li>
@@ -171,7 +172,7 @@ export const ShowFlyerReport: React.FC<ReportProps> = ({
         exhibitorCode={exhibitorPasscode}
         dayOfEntry={dayOfEntry}
       />
-      <FlyerPage2 />
+      <FlyerPage2 hasCode={Boolean(exhibitorPasscode)} />
     </>
   );
 };

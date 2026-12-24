@@ -36,10 +36,16 @@ export function useExhibitorPasscode(showId: string | undefined, enabled: boolea
     refetchOnMount: 'always',
   });
 
+  // A saved code may since have been regenerated, so it counts only once the read in front
+  // of it has finished: not while reading again, nor while an offline read sits paused.
+  const isCurrent = enabled && query.fetchStatus === 'idle' && !query.isError;
+
   return {
-    code: query.isError ? undefined : (query.data ?? undefined),
-    /** A first read is in flight. A paused (offline) read is not: it will print no code. */
-    isReading: query.isLoading,
+    code: isCurrent ? (query.data ?? undefined) : undefined,
+    /** Any read in flight: the printout must not be produced yet. */
+    isReading: query.isFetching,
+    /** The first read is in flight. A paused (offline) read is not: it will print no code. */
+    isFirstRead: query.isLoading,
     /** A failed or offline read settles: the printout goes out without a code, never blocked. */
     readiness: readinessOf(query, {
       hasData: query.data !== undefined || query.isError || query.fetchStatus === 'paused',

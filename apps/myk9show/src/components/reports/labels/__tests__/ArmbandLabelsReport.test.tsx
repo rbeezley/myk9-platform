@@ -77,6 +77,7 @@ vi.mock('@/hooks/useLabelPreferences', () => ({
 const passcodeState = vi.hoisted(() => ({
   code: 'eh2p9' as string | undefined,
   isReading: false,
+  isFirstRead: false,
 }));
 
 vi.mock('@/components/reports/useExhibitorPasscode', () => ({

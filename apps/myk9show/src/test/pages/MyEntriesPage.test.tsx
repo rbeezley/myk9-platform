@@ -1651,7 +1651,7 @@ describe('Draw requests and the empty states (MYK9-3075)', () => {
     expect(screen.queryByText(/haven't entered any shows yet/)).not.toBeInTheDocument();
   });
 
-  it('keeps loaded draw entries reachable when the entries read is unconfirmed and empty', async () => {
+  it('shows loaded draw entries beside the unconfirmed notice when the entries read is empty', async () => {
     (getUserEntries as ReturnType<typeof vi.fn>).mockReset();
     (getUserEntries as ReturnType<typeof vi.fn>).mockResolvedValue({
       data: [],
@@ -1684,7 +1684,8 @@ describe('Draw requests and the empty states (MYK9-3075)', () => {
         name: 'Withdraw Juno from the draw for Interior Novice, Sat',
       })
     ).toBeInTheDocument();
-    expect(screen.queryByText(UNCONFIRMED_EMPTY_HEADLINE)).not.toBeInTheDocument();
+    // The entries read is still unconfirmed, so its notice and Retry stay too.
+    expect(screen.getByText(UNCONFIRMED_EMPTY_HEADLINE)).toBeInTheDocument();
   });
 
   it('shows the could-not-load note with Try again when the read did not finish', async () => {

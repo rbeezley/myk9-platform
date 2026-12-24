@@ -40,6 +40,8 @@ ON CONFLICT (name) DO NOTHING;
 INSERT INTO public.clubs (id, name)
 VALUES ('00000000-0000-0000-0000-000000147101', 'MYK9-1476 Club'),
        ('00000000-0000-0000-0000-000000147102', 'MYK9-1476 Other Club');
+-- MYK9-3489: this test is not about approval; an approved club may list anyone.
+UPDATE public.clubs SET authorized_at = now() WHERE id IN ('00000000-0000-0000-0000-000000147101');
 
 INSERT INTO public.people (id, auth_user_id, first_name, last_name, email)
 VALUES

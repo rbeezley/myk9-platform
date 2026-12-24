@@ -80,4 +80,71 @@ describe('buildDogLine', () => {
   it('says Cancelled for a cancelled show', () => {
     expect(buildDogLine(dogWith([makeClass()]), true).status).toBe('Cancelled');
   });
+
+  it('says which class needs payment and which has a change waiting', () => {
+    const line = buildDogLine(
+      dogWith([
+        makeClass({ id: 'a', classId: 'ca', name: 'Container Advanced' }),
+        makeClass({
+          id: 'b',
+          classId: 'cb',
+          name: 'Interior Advanced',
+          entryStatus: EntryStatus.WAITLIST,
+          isOpenWaitlistOffer: true,
+        }),
+        makeClass({
+          id: 'c',
+          classId: 'cc',
+          name: 'Exterior Advanced',
+          entryStatus: EntryStatus.MOVE_UP_REQUESTED,
+        }),
+      ]),
+      false
+    );
+    expect(dogLineClassText(line)).toBe(
+      'Container Advanced, Interior Advanced (payment needed), Exterior Advanced (change requested)'
+    );
+  });
+
+  it('keeps one shared word when the dog status says something else', () => {
+    const line = buildDogLine(
+      dogWith([
+        makeClass({
+          id: 'a',
+          classId: 'ca',
+          name: 'Container Novice A',
+          entryStatus: EntryStatus.MOVE_UP_REQUESTED,
+        }),
+      ]),
+      false
+    );
+    expect(dogLineClassText(line)).toContain('(change requested)');
+  });
+
+  it('tells the same class in two trials apart by day and trial', () => {
+    const line = buildDogLine(
+      dogWith([
+        makeClass({
+          id: 'a',
+          classId: 'ca',
+          name: 'Container Novice A',
+          trialNumber: 'Trial 1',
+          trialName: 'Trial 1',
+        }),
+        makeClass({
+          id: 'b',
+          classId: 'cb',
+          name: 'Container Novice A',
+          trialNumber: 'Trial 2',
+          trialName: 'Trial 2',
+          entryStatus: EntryStatus.CANCELLED,
+        }),
+      ]),
+      false
+    );
+    const [first, second] = line.classes;
+    expect(first?.when).toMatch(/Trial 1/);
+    expect(second?.when).toMatch(/Trial 2/);
+    expect(second?.word).toBe('withdrawn');
+  });
 });

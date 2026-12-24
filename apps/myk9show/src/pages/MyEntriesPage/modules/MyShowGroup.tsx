@@ -357,7 +357,12 @@ export const MyShowGroupCard: React.FC<MyShowGroupProps> = ({
         {/* An opened upcoming row says each dog in one line; its class tools live on the show page.
             A show whose page cannot open keeps the full cards, so leaving a class stays possible. */}
         {compactDogs ? (
-          <MyShowDogLines dogs={dogs} isShowCancelled={group.isShowCancelled} refunds={refunds} />
+          <MyShowDogLines
+            dogs={dogs}
+            isShowCancelled={group.isShowCancelled}
+            refunds={refunds}
+            classRefunds={classRefunds}
+          />
         ) : (
           <ul className="space-y-4">
             {dogs.map(dog => (

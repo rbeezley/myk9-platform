@@ -348,6 +348,7 @@ test.describe('My Shows Page - Current Status', () => {
     // chip whose label span vanished cannot pass a test whose whole subject is the label.
     const lineStatus = page.getByTestId('my-show-dog-line-status').first();
     if ((await page.getByTestId('my-show-dog-line').count()) > 0) {
+      await expect(lineStatus).toBeVisible();
       await expect(lineStatus).toHaveText(/\S/);
     }
     const cards = page.locator('.myk9-entries-dog-card');
@@ -359,6 +360,7 @@ test.describe('My Shows Page - Current Status', () => {
         .locator(':scope > *')
         .filter({ has: page.locator('[data-family="entry"]') })
         .first();
+      await expect(statusChip).toBeVisible();
       await expect(statusChip).toHaveText(/\S/);
     }
   });

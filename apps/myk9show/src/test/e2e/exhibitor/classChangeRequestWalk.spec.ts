@@ -119,6 +119,12 @@ const rowButton = (page: Page, dogName: string, className: string) =>
 const classRow = (page: Page, dogName: string, className: string) =>
   page.locator('li').filter({ has: rowButton(page, dogName, className) });
 
+/** Every class row of one dog on the show page. */
+const dogRows = (page: Page, dogName: string) =>
+  page.locator('li').filter({
+    has: page.getByRole('button', { name: new RegExp(`^[^,]+, ${dogName}(,|:)`) }),
+  });
+
 /** Open the row's sheet and its "Change or leave this class" door. */
 async function openDoor(page: Page, dogName: string, className: string) {
   await rowButton(page, dogName, className).click();
@@ -324,8 +330,8 @@ test.describe('Class change requests, exhibitor and secretary', () => {
     expect(await entryRow(admin, entry.entryId)).toMatchObject({ entry_status: 'moved' });
     await expectAfterReload(exhibitor, async () => {
       await expect(classRow(exhibitor, dogName, TO_CLASS_NAME)).toBeVisible({ timeout: 5_000 });
-      // Accepted: the page no longer says the change is waiting.
-      await expect(exhibitor.getByText(waitingLine)).toHaveCount(0);
+      // Accepted: none of this dog's rows still says a change is waiting.
+      await expect(dogRows(exhibitor, dogName).getByText(/^Change requested/)).toHaveCount(0);
     });
   });
 

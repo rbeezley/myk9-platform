@@ -18,12 +18,15 @@ export interface MyShowDogLinesProps {
   isShowCancelled: boolean;
   /** dogId -> the refund recorded against that dog's order: a money fact stays on the line. */
   refunds: Readonly<Record<string, RefundNote>>;
+  /** class row id -> the refund for that withdrawn or pulled class, printed against it. */
+  classRefunds: Readonly<Record<string, RefundNote>>;
 }
 
 export const MyShowDogLines: React.FC<MyShowDogLinesProps> = ({
   dogs,
   isShowCancelled,
   refunds,
+  classRefunds,
 }) => (
   <ul className="divide-y divide-border" data-testid="my-show-dog-lines">
     {dogs.map(dog => {
@@ -45,11 +48,21 @@ export const MyShowDogLines: React.FC<MyShowDogLinesProps> = ({
               <React.Fragment key={cls.id}>
                 {index > 0 && ', '}
                 <span data-testid="my-show-dog-line-class">{cls.name}</span>
-                {cls.word && ` (${cls.word})`}
+                {(cls.when || cls.word) && ` (${[cls.when, cls.word].filter(Boolean).join(', ')})`}
               </React.Fragment>
             ))}
           </p>
           {refund && <p className="m-0 text-sm text-muted-foreground">{refundNoteText(refund)}</p>}
+          {line.classes.map(cls => {
+            const note = classRefunds[cls.id];
+            return (
+              note && (
+                <p key={cls.id} className="m-0 text-sm text-muted-foreground">
+                  {cls.name}: {refundNoteText(note)}
+                </p>
+              )
+            );
+          })}
         </li>
       );
     })}

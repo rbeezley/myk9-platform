@@ -32,6 +32,7 @@
  *
  */
 import type { PacketArmband } from '@/features/emergency-trial-packet/armband';
+import { isDeskConfirmableFlag } from '@/features/show-closeout/flaggedPulls';
 import type { ReportEntry } from '@/lib/reports/types';
 import { isQualified } from '@/lib/reports/reportUtils';
 import { AKC_SCENT_WORK_LEVELS } from '@/lib/reports/entryFormTypes';
@@ -125,6 +126,14 @@ export interface HighInTrialTeam<E extends string = HitElement> {
   tiedCount: number;
 }
 
+/** An unscored run whose check-in pull the secretary has not confirmed or cleared. */
+export interface HighInTrialFlaggedPull {
+  entryId: string;
+  armband: PacketArmband;
+  callName: string;
+  element: string;
+}
+
 export interface HighInTrialLevel<E extends string = HitElement> {
   level: string;
   /** The elements offered at this level, in `HIT_ELEMENTS` order. */
@@ -133,6 +142,12 @@ export interface HighInTrialLevel<E extends string = HitElement> {
   teams: HighInTrialTeam<E>[];
   /** Entries at this level still awaiting a result. */
   pendingCount: number;
+  /**
+   * The pending entries flagged as pulled. They still hold the level provisional, because a
+   * flag is not a removal until confirmed (docs/INTENT.md, Withdraw vs Pull), so the report
+   * names them (MYK9-3467).
+   */
+  flaggedPulls: HighInTrialFlaggedPull[];
   /** Eligible teams whose qualifying runs are missing a fault count or a time. */
   incompleteScoreCount: number;
   /**
@@ -346,14 +361,30 @@ export function buildCombinedAward<E extends string>(
         !(entry.classId != null && cancelledClassIds.has(entry.classId))
     );
 
-    const pendingCount = levelEntries.filter(entry =>
+    const pending = levelEntries.filter(entry =>
       rules.scoredOnly
         ? isEntered(entry) &&
           (!entry.isScored ||
             !entry.resultText?.trim() ||
             entry.resultText.trim().toLowerCase() === 'pending')
         : isPending(entry)
-    ).length;
+    );
+    const pendingCount = pending.length;
+    const flaggedPulls = pending
+      .filter(entry =>
+        isDeskConfirmableFlag({
+          id: entry.id,
+          entry_status: entry.entryStatus ?? null,
+          check_in_status: entry.checkInStatus ?? null,
+          is_scored: entry.isScored,
+        })
+      )
+      .map(({ id, armband, callName, classElement }) => ({
+        entryId: id,
+        armband,
+        callName,
+        element: classElement?.trim() ?? '',
+      }));
 
     // Best qualifying run per (team, element).
     const qualifyingByTeam = new Map<string, Map<E, ReportEntry>>();
@@ -427,6 +458,7 @@ export function buildCombinedAward<E extends string>(
       elements: offered,
       teams: ranked,
       pendingCount,
+      flaggedPulls,
       incompleteScoreCount,
       isFinal: pendingCount === 0 && incompleteScoreCount === 0,
       // Teams sharing the top rank only because neither has recorded faults are not a

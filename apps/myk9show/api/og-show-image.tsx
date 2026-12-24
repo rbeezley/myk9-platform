@@ -9,13 +9,6 @@ function calendarDay(value: string): string {
   return value.slice(0, 10);
 }
 
-// Honolulu, so a close date reads as past only once that day has ended across the US.
-function isPastDay(day: string): boolean {
-  return (
-    day < new Intl.DateTimeFormat('en-CA', { timeZone: 'Pacific/Honolulu' }).format(new Date())
-  );
-}
-
 // Duplicated from src/utils/date-format.ts — API functions can't import from src/
 function formatDateRange(startValue: string, endValue: string): string {
   const startDate = calendarDay(startValue);
@@ -32,14 +25,6 @@ function formatDateRange(startValue: string, endValue: string): string {
   }
 
   return `${start.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })} – ${end.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}`;
-}
-
-function getStatusText(status: string, entryCloseDate: string | null): string | null {
-  if ((status !== 'published' && status !== 'upcoming') || !entryCloseDate) return null;
-  const day = calendarDay(entryCloseDate);
-  if (isPastDay(day)) return null;
-  const date = new Date(day + 'T00:00:00');
-  return `Entries close ${date.toLocaleDateString('en-US', { month: 'long', day: 'numeric' })}`;
 }
 
 function getInitials(name: string): string {
@@ -98,7 +83,7 @@ export default async function handler(req: Request) {
   }
 
   try {
-    const showQuery = `id,name,organization,start_date,end_date,location,status,entry_close_date,accent_color,logo_url,clubs(name,logo_url)`;
+    const showQuery = `id,name,organization,start_date,end_date,location,accent_color,logo_url,clubs(name,logo_url)`;
 
     // Fetch show data and trials in parallel — they're independent queries
     const headers = { apikey: supabaseKey, Authorization: `Bearer ${supabaseKey}` };
@@ -145,7 +130,6 @@ export default async function handler(req: Request) {
     const disciplineList = [...disciplines].sort().join(' · ');
 
     const dateRange = formatDateRange(show.start_date as string, show.end_date as string);
-    const statusText = getStatusText(show.status as string, show.entry_close_date as string | null);
     const initials = getInitials(clubName);
 
     return new ImageResponse(
@@ -273,31 +257,14 @@ export default async function handler(req: Request) {
           </div>
         </div>
 
-        {/* Bottom: entry badge + org/disciplines */}
+        {/* Bottom: org/disciplines. INTENT: no entry deadline, see og-show.ts. */}
         <div
           style={{
             paddingLeft: '16px',
             display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'flex-end',
+            justifyContent: 'flex-end',
           }}
         >
-          {statusText ? (
-            <div
-              style={{
-                background: '#dbeafe',
-                color: '#1d4ed8',
-                padding: '6px 14px',
-                borderRadius: '20px',
-                fontSize: '13px',
-                fontWeight: 600,
-              }}
-            >
-              {statusText}
-            </div>
-          ) : (
-            <div />
-          )}
           <div
             style={{
               textAlign: 'right',
@@ -330,8 +297,7 @@ export default async function handler(req: Request) {
         width: 1200,
         height: 630,
         headers: {
-          // An hour, like the share page: the entry badge goes out of date.
-          'Cache-Control': 'public, s-maxage=3600, max-age=3600',
+          'Cache-Control': 'public, s-maxage=86400, max-age=86400',
         },
       }
     );

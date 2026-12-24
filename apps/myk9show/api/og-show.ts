@@ -8,7 +8,6 @@ interface ShowData {
   end_date: string;
   location: string;
   status: string;
-  entry_close_date: string | null;
   accent_color: string | null;
   logo_url: string | null;
   club_name: string;
@@ -23,13 +22,6 @@ function getBaseUrl(): string {
 // shows' date columns are timestamptz at midnight UTC, so keep only the calendar day.
 function calendarDay(value: string): string {
   return value.slice(0, 10);
-}
-
-// Honolulu, so a close date reads as past only once that day has ended across the US.
-function isPastDay(day: string): boolean {
-  return (
-    day < new Intl.DateTimeFormat('en-CA', { timeZone: 'Pacific/Honolulu' }).format(new Date())
-  );
 }
 
 // Duplicated from src/utils/date-format.ts — API functions can't import from src/
@@ -51,20 +43,14 @@ function formatDateRange(startValue: string, endValue: string): string {
   return `${start.toLocaleDateString('en-US', opts)} – ${end.toLocaleDateString('en-US', opts)}`;
 }
 
-function getStatusText(status: string, entryCloseDate: string | null): string {
+// INTENT: no entry deadline here. A preview is cached and re-shared, and a draw show's
+// deadline is not `entry_close_date`; the show page it links to says when entries close.
+function getStatusText(status: string): string {
   switch (status) {
-    case 'published':
-    case 'upcoming': {
-      if (!entryCloseDate) return 'Entry dates TBA';
-      const day = calendarDay(entryCloseDate);
-      if (isPastDay(day)) return 'Entries closed';
-      const date = new Date(day + 'T00:00:00');
-      return `Entries close ${date.toLocaleDateString('en-US', { month: 'long', day: 'numeric' })}`;
-    }
-    case 'completed':
-      return 'Show completed';
     case 'in_progress':
       return 'Show in progress';
+    case 'completed':
+      return 'Show completed';
     case 'cancelled':
       return 'Show cancelled';
     default:
@@ -76,7 +62,7 @@ function buildOgHtml(show: ShowData, baseUrl: string): string {
   const dateRange = formatDateRange(show.start_date, show.end_date);
   const title = `${show.name} — ${dateRange}`;
   const orgPrefix = show.organization ? `${show.organization} Dog Show in ` : 'Dog Show in ';
-  const statusText = getStatusText(show.status, show.entry_close_date);
+  const statusText = getStatusText(show.status);
   const descParts = [`${orgPrefix}${show.location}`, show.club_name, statusText].filter(Boolean);
   const description = descParts.join(' · ');
   const imageUrl = `${baseUrl}/api/og-show-image?id=${show.id}`;
@@ -140,7 +126,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
 
   try {
-    const query = `id,name,organization,start_date,end_date,location,status,entry_close_date,accent_color,logo_url,clubs(name,logo_url)`;
+    const query = `id,name,organization,start_date,end_date,location,status,accent_color,logo_url,clubs(name,logo_url)`;
     const response = await fetch(
       `${supabaseUrl}/rest/v1/shows?id=eq.${showId}&status=neq.draft&deleted_at=is.null&select=${encodeURIComponent(query)}`,
       {
@@ -171,7 +157,6 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       end_date: row.end_date as string,
       location: row.location as string,
       status: row.status as string,
-      entry_close_date: row.entry_close_date as string | null,
       accent_color: row.accent_color as string | null,
       logo_url: (row.logo_url as string | null) ?? (clubs?.logo_url as string | null) ?? null,
       club_name: (clubs?.name as string) ?? '',

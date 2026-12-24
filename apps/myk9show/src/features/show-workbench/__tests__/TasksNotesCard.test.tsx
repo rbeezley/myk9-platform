@@ -8,12 +8,6 @@ const mockUseSecretaryTasks = vi.hoisted(() => vi.fn());
 const mockCreateMutate = vi.hoisted(() => vi.fn());
 const mockUpdateMutate = vi.hoisted(() => vi.fn());
 const mockDeleteMutate = vi.hoisted(() => vi.fn());
-const mockToastError = vi.hoisted(() => vi.fn());
-
-vi.mock('sonner', async importOriginal => ({
-  ...(await importOriginal<typeof import('sonner')>()),
-  toast: { error: mockToastError },
-}));
 
 vi.mock('@/hooks/queries/useSecretaryTasks', () => ({
   useSecretaryTasks: (...args: unknown[]) => mockUseSecretaryTasks(...args),
@@ -126,8 +120,7 @@ describe('TasksNotesCard', () => {
       expect.objectContaining({
         id: 'task-x',
         update: expect.not.objectContaining({ showId: expect.anything() }),
-      }),
-      expect.any(Object)
+      })
     );
   });
 
@@ -150,24 +143,5 @@ describe('TasksNotesCard', () => {
   it('shows the empty-state copy when no tasks exist for this show', () => {
     render(<TasksNotesCard showId="show-1" clubId="club-1" />);
     expect(screen.getByText(/No tasks for this show yet\./i)).toBeInTheDocument();
-  });
-
-  it('says so when ticking a task done fails to save', () => {
-    mockUseSecretaryTasks.mockReturnValue({
-      data: [makeTask()],
-      isLoading: false,
-      isError: false,
-      refetch: vi.fn(),
-    });
-    mockUpdateMutate.mockImplementationOnce(
-      (_vars: unknown, options?: { onError?: () => void }) => options?.onError?.()
-    );
-    render(<TasksNotesCard showId="show-1" clubId="club-1" />);
-
-    fireEvent.click(screen.getByRole('checkbox'));
-
-    expect(mockToastError).toHaveBeenCalledWith(
-      "We couldn't save your change to this task. It is back the way it was. Try again."
-    );
   });
 });

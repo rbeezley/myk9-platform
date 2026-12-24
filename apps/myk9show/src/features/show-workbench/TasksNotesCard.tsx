@@ -50,11 +50,11 @@ export function TasksNotesCard({ showId, clubId }: TasksNotesCardProps) {
   function handleToggleDone(id: string) {
     const task = tasks.find((t: SecretaryTask) => t.id === id);
     if (!task) return;
-    handleUpdate(id, { status: task.status === 'done' ? 'todo' : 'done' });
+    updateTask.mutate({ id, update: { status: task.status === 'done' ? 'todo' : 'done' } });
   }
 
   function handleUpdate(id: string, update: UpdateTaskInput) {
-    updateTask.mutate({ id, update }, { onError: () => toast.error(TASK_COPY.updateFailed) });
+    updateTask.mutate({ id, update });
   }
 
   function handleDelete(id: string) {

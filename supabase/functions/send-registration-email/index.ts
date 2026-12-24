@@ -32,8 +32,8 @@ import {
   markReceiptsFailedBeforeClaim,
   parseEntryIds,
   releaseClaimOnThrow,
+  receiptIdempotencyKey,
   releaseSubmissionClaim,
-  submissionIdempotencyKey,
   summarizeSubmission,
   type EntryClaimClient,
   type EntryFailMarkClient,
@@ -283,9 +283,7 @@ handle<SendRegistrationEmailPayload>(
       if (secretaryCc.length > 0) {
         emailPayload.cc = secretaryCc;
       }
-      const idempotencyKey = claimedIds
-        ? await submissionIdempotencyKey(registrationId, claimedIds)
-        : registrationId;
+      const idempotencyKey = await receiptIdempotencyKey(registrationId, claimedIds);
       return { emailPayload, idempotencyKey };
     });
 

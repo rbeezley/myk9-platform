@@ -50,13 +50,14 @@ export interface BulkRetryOutcome<T> extends BulkDispatchOutcome<T> {
 export const BULK_DISPATCH_CONCURRENCY = 6;
 
 /**
- * Runs `runItem` over every item with at most `BULK_DISPATCH_CONCURRENCY` in
+ * Runs `runItem` over every item with at most `concurrency` in
  * flight, and folds the results. Never rejects: a failing item is captured in
  * `failed`, exactly as `Promise.allSettled` did.
  */
 export async function dispatchBulk<T>(
   items: readonly T[],
-  runItem: (item: T) => Promise<void>
+  runItem: (item: T) => Promise<void>,
+  concurrency: number = BULK_DISPATCH_CONCURRENCY
 ): Promise<BulkDispatchOutcome<T>> {
   const results: PromiseSettledResult<void>[] = new Array(items.length);
   let cursor = 0;
@@ -72,9 +73,7 @@ export async function dispatchBulk<T>(
     }
   }
 
-  await Promise.all(
-    Array.from({ length: Math.min(BULK_DISPATCH_CONCURRENCY, items.length) }, worker)
-  );
+  await Promise.all(Array.from({ length: Math.min(concurrency, items.length) }, worker));
   const succeeded: T[] = [];
   const failed: Array<{ item: T; error: unknown }> = [];
   const declined: Array<{ item: T; reason: string }> = [];

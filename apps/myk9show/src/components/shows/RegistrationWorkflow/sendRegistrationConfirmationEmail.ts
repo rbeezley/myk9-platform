@@ -7,10 +7,8 @@ import { supabase } from '@/lib/supabase';
  * the wizard's confirmation email is byte-for-byte the one secretaries can later
  * resend, and so idempotency lives in one place.
  *
- * Idempotency: the edge function passes `Idempotency-Key: registrationId` to
- * Resend and writes an `email_log` row, so calling this more than once for the
- * same registration will not deliver a duplicate email. Callers should still
- * guard against firing it repeatedly on re-render (see ConfirmationStep).
+ * Every call without `entryIds` sends an email (MYK9-3458); only a submission (`entryIds`) is
+ * sent once. Guard against firing it repeatedly on re-render (see ConfirmationStep).
  */
 export interface SendRegistrationConfirmationResult {
   ok: boolean;

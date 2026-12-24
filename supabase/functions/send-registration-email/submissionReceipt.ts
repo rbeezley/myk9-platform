@@ -168,6 +168,19 @@ export async function submissionIdempotencyKey(
   return `registration-submission:${registrationId}:${hex.slice(0, 32)}`;
 }
 
+/**
+ * The Resend key for one request. Resend answers a key it has seen in the last 24 hours without
+ * sending, so a manual resend (no claimed entries) gets a new key every time; the retries inside
+ * sendResendEmailWithRetry reuse it, so one request still sends one email (MYK9-3458).
+ */
+export async function receiptIdempotencyKey(
+  registrationId: string,
+  claimedIds: string[] | null
+): Promise<string> {
+  if (claimedIds) return submissionIdempotencyKey(registrationId, claimedIds);
+  return `registration-resend:${registrationId}:${crypto.randomUUID()}`;
+}
+
 export interface SubmittedEntryRow {
   entry_fee: number | null;
   payment_method: string | null;

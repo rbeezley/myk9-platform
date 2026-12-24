@@ -9,7 +9,7 @@ import { render } from '@/test/utils/testUtils';
 import { ShowPublicLanding } from '../ShowPublicLanding';
 import type { Show } from '@/types/show-types';
 import type { Trial } from '@/components/trials/types/trial.types';
-import type { ClassInfo } from '@/components/shows/tabs/ClassesTab';
+import type { ClassInfo } from '@/components/shows/tabs/classInfo';
 
 const rpc = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/supabase', async importOriginal => {

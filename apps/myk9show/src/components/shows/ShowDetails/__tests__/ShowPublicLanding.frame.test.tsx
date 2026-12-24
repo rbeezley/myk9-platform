@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Show } from '@/types/show-types';
 import type { Trial } from '@/components/trials/types/trial.types';
 import { render, screen, within } from '@/test/utils/testUtils';
-import type { ClassInfo } from '@/components/shows/tabs/ClassesTab';
+import type { ClassInfo } from '@/components/shows/tabs/classInfo';
 import { ShowPublicLanding } from '../ShowPublicLanding';
 
 const officials = vi.hoisted(() => ({

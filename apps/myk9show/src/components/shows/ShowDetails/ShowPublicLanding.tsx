@@ -41,7 +41,7 @@ import { VolunteerOfferBar, showTakesVolunteerOffers } from './VolunteerOfferBar
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import type { Show } from '@/types/show-types';
 import type { Trial } from '@/components/trials/types/trial.types';
-import type { ClassInfo } from '@/components/shows/tabs/ClassesTab';
+import type { ClassInfo } from '@/components/shows/tabs/classInfo';
 import { CLASS_STATUS, normalizeClassStatus } from '@myk9/core';
 
 export interface ShowPublicLandingProps {

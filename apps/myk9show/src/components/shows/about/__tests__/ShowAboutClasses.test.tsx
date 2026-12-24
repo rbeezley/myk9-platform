@@ -25,7 +25,7 @@ const cls = (
   judgeName,
   trialId,
   time: '',
-  ring: 0,
+  ring: null,
   status: 'Scheduled',
   entryCount: 0,
   userHasEntry: false,

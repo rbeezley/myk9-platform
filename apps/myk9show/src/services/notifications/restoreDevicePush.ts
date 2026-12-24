@@ -6,6 +6,7 @@ import {
   isPushSupported,
   lookupExistingSubscription,
   subscribeToPush,
+  unsubscribeFromPush,
   type PushSubscriptionLookup,
 } from '@myk9/notifications';
 import { supabase } from '@/services/database/supabaseClient';
@@ -27,6 +28,11 @@ export type RestoreOutcome = 'settled' | 'retry';
 async function isStillSignedIn(userId: string): Promise<boolean> {
   const { data } = await supabase.auth.getSession();
   return data.session?.user.id === userId;
+}
+
+/** Asked again after each wait: they may have signed out, or switched push off. */
+async function isStillWanted(userId: string): Promise<boolean> {
+  return (await isStillSignedIn(userId)) && hadPushOnThisDevice(userId);
 }
 
 /** Whether this account already holds the server row for this subscription. */
@@ -72,12 +78,15 @@ async function turnOn(userId: string, vapidKey: string): Promise<TurnOnResult> {
     return (error as Error).name === 'NotAllowedError' ? 'refused' : 'unreachable';
   }
   // Checked first: the claim goes to whoever holds the session now.
-  if (await isStillSignedIn(userId)) {
+  if (await isStillWanted(userId)) {
     const { error } = await claimPushSubscription(subscription);
     if (error) return 'unreachable';
   }
-  if (await isStillSignedIn(userId)) {
+  if (await isStillWanted(userId)) {
     showPushOn(userId);
+  } else if (await isStillSignedIn(userId)) {
+    // Switched off in Settings meanwhile: take back the subscription made here.
+    await unsubscribeFromPush();
   } else {
     // Signed out while the browser was answering. The first call may join a
     // release that looked before this subscription existed; the second sees it.
@@ -93,6 +102,9 @@ export async function restoreDevicePush(
 ): Promise<RestoreOutcome> {
   const vapidKey = import.meta.env.VITE_VAPID_PUBLIC_KEY as string | undefined;
   if (!vapidKey || !isPushSupported()) return 'settled';
+  // Only an account that turned push on here itself. A server row is not proof:
+  // Settings claims whatever subscription the browser holds.
+  if (!hadPushOnThisDevice(userId)) return 'settled';
   if (!navigator.onLine) return 'retry';
 
   // A sign-out a moment ago may still be unsubscribing.
@@ -103,16 +115,10 @@ export async function restoreDevicePush(
   const hasRow = await hasServerRow(userId, lookup);
   if (hasRow === null) return 'retry';
 
-  if (!hadPushOnThisDevice(userId)) {
-    // Push turned on before this device kept a list: the server row proves it.
-    if (hasRow) rememberPushOnThisDevice(userId);
-    return 'settled';
-  }
-
   // Turned off for the whole account, here or on another device.
   const optedIn = await serverPushEnabled(userId);
   if (optedIn === undefined) return 'retry';
-  if (!(await isStillSignedIn(userId))) return 'settled';
+  if (!(await isStillWanted(userId))) return 'settled';
   if (optedIn === false) {
     dismissRestorePushNotice();
     return 'settled';

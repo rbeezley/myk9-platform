@@ -59,6 +59,7 @@ vi.mock('@/services/database/supabaseClient', () => ({
 import { restoreDevicePush as restore } from './restoreDevicePush';
 import {
   PUSH_ACCOUNTS_STORAGE_KEY,
+  forgetPushOnThisDevice,
   hadPushOnThisDevice,
   rememberPushOnThisDevice,
 } from './pushOnThisDevice';
@@ -145,14 +146,31 @@ describe('restoreDevicePush', () => {
     expect(hadPushOnThisDevice('user-b')).toBe(false);
   });
 
-  it('records an account that already had push on, from its server row', async () => {
+  it('does not treat a server row as the person having turned push on', async () => {
     world.endpoint = 'https://push.example.test/existing';
     world.rows.set(world.endpoint, 'user-a');
 
     await restoreDevicePush('user-a');
 
-    expect(hadPushOnThisDevice('user-a')).toBe(true);
+    expect(hadPushOnThisDevice('user-a')).toBe(false);
     expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it('stays off when push is switched off while the restore is still running', async () => {
+    rememberPushOnThisDevice('user-a');
+    signedOutThenInAs('user-a');
+    push.subscribeToPush.mockImplementationOnce(async () => {
+      forgetPushOnThisDevice('user-a');
+      world.endpoint = 'https://push.example.test/late';
+      return subscription(world.endpoint);
+    });
+
+    await restoreDevicePush('user-a');
+
+    expect(rpc).not.toHaveBeenCalled();
+    expect(world.endpoint).toBeUndefined();
+    expect(store.updatePreferences).not.toHaveBeenCalled();
+    expect(hadPushOnThisDevice('user-a')).toBe(false);
   });
 
   it('does not claim again when the row is already there', async () => {

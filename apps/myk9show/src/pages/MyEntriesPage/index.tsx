@@ -51,7 +51,6 @@ import {
   EntryScopeBanner,
   ScopedPaymentSummary,
   MyEntriesDialogGroup,
-  WaitListSection,
   MyShowsListHeading,
 } from './modules';
 import type { MyEntriesPresentation } from './modules/entriesIdentityState';
@@ -188,14 +187,6 @@ const MyEntriesPage: React.FC = () => {
     () => buildRecentResults(showGroups, todayNow, reveal.seenResultReleaseKeys, true),
     [showGroups, todayNow, reveal.seenResultReleaseKeys]
   );
-
-  const waitlistSection = waitlistSurface.showPositions ? (
-    <WaitListSection
-      entries={waitlistEntries}
-      isLoading={waitlistLoading}
-      actions={waitlistActions}
-    />
-  ) : null;
 
   // INTENT: the dialogs below are siblings of the page body, never children of
   // it. `isInitialEntriesSyncing` flips on replication sync ticks the exhibitor
@@ -399,23 +390,13 @@ const MyEntriesPage: React.FC = () => {
                         dialogs.openReceipt(group.orders, moneyKind)
                       }
                       onResultRevealClick={reveal.openResultReveal}
+                      // Each place sits in its show's row (MYK9-3433 step 5); a receipt scope hides them.
+                      waitlistPlaces={waitlistSurface.showPositions ? waitlistEntries : undefined}
+                      waitlistActions={waitlistActions}
                     />
                   </div>
                 </div>
               </>
-            )}
-
-            {/* Wait List Queue. `waitlistSurface` decides when it renders, so
-              this section and the list's empty state always answer from the
-              same rule (MYK9-417). It sits outside
-              the entries branch on purpose — `add_to_waitlist` can queue a
-              dog with no entry row at all, so an exhibitor whose only
-              standing on this page is a wait-list position still sees it. */}
-            {waitlistSection && (
-              /* order-4 keeps the phone stack as it was when this section hung
-                 off the bottom of the page: entries (1), balance (2), wait list (4). Its siblings carry explicit orders, so an
-                 unordered flex child would default to 0 and jump to the top. */
-              <div className="max-[720px]:order-4">{waitlistSection}</div>
             )}
           </div>
         </div>

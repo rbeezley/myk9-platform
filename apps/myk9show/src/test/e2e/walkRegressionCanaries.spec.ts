@@ -6,6 +6,7 @@ import {
   summarizeSharedStagingWriteLedger,
   type SharedStagingWriteLedgerEntry,
 } from './helpers/sharedStagingWriteGuard';
+import { openUpcomingShowRows } from './helpers/myShowsRows';
 import { signInAsExhibitor, signInAsSecretary } from './helpers/testUsers';
 import {
   confirmedJudgeNames,
@@ -245,6 +246,9 @@ test('My Shows lists every waiting position (MYK9-498)', async ({ page }) => {
   const count = positions.length;
 
   await page.goto('/exhibitor/entries');
+  // Each place sits in its show's row (MYK9-3433 step 5): open the rows before counting.
+  await expect(page.getByTestId('entries-filter-section')).toBeVisible({ timeout: 30000 });
+  await openUpcomingShowRows(page);
   await expect(
     page.getByRole('region', { name: /^Waitlist offer for / }),
     `the database holds ${count} waiting position(s); each must be listed`

@@ -33,6 +33,16 @@ import { useMyShowJudges } from './useMyShowJudges';
 import type { LeaveClassTarget, MyEntry } from './my-entries-types';
 import { SELECTED_SHOW_PARAM, splitShowsIntoSections } from './myShowSections';
 import { showSectionId, useShowAnchor } from './useShowAnchor';
+import type { WaitListEntry } from '@/types/waitlist-types';
+import type { WaitlistActions } from './useWaitlistActions';
+import { WaitlistPlaces } from './WaitlistPlaces';
+import { WaitlistOnlyShowRow } from './WaitlistOnlyShowRow';
+import {
+  groupWaitlistPlacesByShow,
+  showKeyOfPlace,
+  waitlistOnlyShows,
+  type WaitlistShow,
+} from './waitlistShowPlaces';
 
 /**
  * Group the filtered orders into the show groups the list renders.
@@ -88,7 +98,15 @@ export interface MyShowsListProps {
   now?: Date | undefined;
   /** Shown in place of the list when there are no shows (the page's empty-state card). */
   emptyState?: React.ReactNode;
+  /**
+   * The wait-list places to list, each in its show's row (MYK9-3433 step 5); a show with places
+   * and no entries gets a row of its own. Empty while a receipt scope narrows the list.
+   */
+  waitlistPlaces?: readonly WaitListEntry[] | undefined;
+  waitlistActions?: WaitlistActions | undefined;
 }
+
+const NO_PLACES: readonly WaitListEntry[] = [];
 
 export const MyShowsList: React.FC<MyShowsListProps> = ({
   filteredEntries,
@@ -107,8 +125,19 @@ export const MyShowsList: React.FC<MyShowsListProps> = ({
   onResultRevealClick,
   now: nowProp,
   emptyState,
+  waitlistPlaces = NO_PLACES,
+  waitlistActions,
 }) => {
   const groups = useMyShowGroups(filteredEntries);
+  const waitlistShows = React.useMemo(
+    () =>
+      waitlistActions ? groupWaitlistPlacesByShow(waitlistPlaces) : new Map<string, WaitlistShow>(),
+    [waitlistPlaces, waitlistActions]
+  );
+  const waitOnlyShows = React.useMemo(
+    () => waitlistOnlyShows(waitlistShows, new Set(groups.map(group => group.showId))),
+    [waitlistShows, groups]
+  );
   const allOrders = allOrdersProp ?? filteredEntries;
   // Indexed once per unfiltered-set change, not per show group, so a page
   // with many shows still builds it a single time per render pass.
@@ -158,13 +187,18 @@ export const MyShowsList: React.FC<MyShowsListProps> = ({
   );
   const [searchParams] = useSearchParams();
   const requested = searchParams.get(SELECTED_SHOW_PARAM);
+  // A `?waitlistOffer=` link opens the row (or Past shows) holding that place, so it can land there.
+  const linkedPlaceShow = showKeyOfPlace(waitlistShows, searchParams.get('waitlistOffer'));
   // Past shows stay folded away unless the exhibitor is being sent to one (`?show=`, or a receipt
   // scope from My Payments) or has nothing else to look at.
   const wantsPast =
-    sections.past.some(group => group.key === requested) ||
+    sections.past.some(
+      group =>
+        group.key === requested || (linkedPlaceShow !== null && group.showId === linkedPlaceShow)
+    ) ||
     searchParams.has('entryIds') ||
     searchParams.has('showId') ||
-    (sections.today.length === 0 && sections.upcoming.length === 0);
+    (sections.today.length === 0 && sections.upcoming.length === 0 && waitOnlyShows.length === 0);
   const [pastOpen, setPastOpen] = React.useState(wantsPast);
   React.useEffect(() => {
     if (wantsPast) setPastOpen(true);
@@ -174,8 +208,14 @@ export const MyShowsList: React.FC<MyShowsListProps> = ({
   // narrowing the list; a tap then decides, and the choice holds for the visit.
   const [rowToggles, setRowToggles] = React.useState<ReadonlyMap<string, boolean>>(() => new Map());
   const openAllUpcoming =
-    sections.upcoming.length === 1 || searchParams.has('entryIds') || searchParams.has('showId');
-  const isRowOpen = (key: string) => rowToggles.get(key) ?? (openAllUpcoming || key === requested);
+    sections.upcoming.length + waitOnlyShows.length === 1 ||
+    searchParams.has('entryIds') ||
+    searchParams.has('showId');
+  const isRowOpen = (key: string, showKey?: string) =>
+    rowToggles.get(key) ??
+    (openAllUpcoming ||
+      key === requested ||
+      (showKey !== undefined && showKey === linkedPlaceShow));
   const setRowOpen = (key: string, open: boolean) =>
     setRowToggles(prev => new Map(prev).set(key, open));
   const highlightedKey = useShowAnchor(
@@ -183,7 +223,14 @@ export const MyShowsList: React.FC<MyShowsListProps> = ({
     pastOpen
   );
 
-  if (groups.length === 0) return <>{emptyState}</>;
+  if (groups.length === 0 && waitOnlyShows.length === 0) return <>{emptyState}</>;
+
+  const placesFor = (group: MyShowGroup) => {
+    const show = group.showId ? waitlistShows.get(group.showId) : undefined;
+    return show && waitlistActions ? (
+      <WaitlistPlaces places={show.places} actions={waitlistActions} />
+    ) : undefined;
+  };
 
   const renderGroup = (group: MyShowGroup, asRow = false) => (
     <li
@@ -214,10 +261,11 @@ export const MyShowsList: React.FC<MyShowsListProps> = ({
         onLeaveClass={onLeaveClass}
         onClassChanged={onClassChanged}
         onResultRevealClick={onResultRevealClick}
+        waitlistPlaces={placesFor(group)}
         disclosure={
           asRow
             ? {
-                open: isRowOpen(group.key),
+                open: isRowOpen(group.key, group.showId),
                 onOpenChange: open => setRowOpen(group.key, open),
                 compact: !viewerManagesShows,
               }
@@ -227,10 +275,31 @@ export const MyShowsList: React.FC<MyShowsListProps> = ({
     </li>
   );
 
+  // A show where the dogs only wait takes its place among the upcoming rows by its first day.
+  const upcomingRows = [
+    ...sections.upcoming.map(group => ({
+      at: group.showDate?.getTime(),
+      node: renderGroup(group, true),
+    })),
+    ...waitOnlyShows.map(show => ({
+      at: show.showDate?.getTime(),
+      node: (
+        <li key={`waitlist:${show.key}`}>
+          <WaitlistOnlyShowRow
+            show={show}
+            actions={waitlistActions as WaitlistActions}
+            open={isRowOpen(`waitlist:${show.key}`, show.key)}
+            onOpenChange={open => setRowOpen(`waitlist:${show.key}`, open)}
+          />
+        </li>
+      ),
+    })),
+  ].sort((a, b) => (a.at ?? Number.MAX_SAFE_INTEGER) - (b.at ?? Number.MAX_SAFE_INTEGER));
+
   const labelled = [
-    { id: 'today', label: 'Today', groups: sections.today },
-    { id: 'upcoming', label: 'Upcoming shows', groups: sections.upcoming },
-  ].filter(section => section.groups.length > 0);
+    { id: 'today', label: 'Today', count: sections.today.length },
+    { id: 'upcoming', label: 'Upcoming shows', count: upcomingRows.length },
+  ].filter(section => section.count > 0);
 
   return (
     <div className="space-y-8">
@@ -244,10 +313,10 @@ export const MyShowsList: React.FC<MyShowsListProps> = ({
           </h3>
           {section.id === 'upcoming' ? (
             <ul className="divide-y divide-border border-y border-border">
-              {section.groups.map(group => renderGroup(group, true))}
+              {upcomingRows.map(row => row.node)}
             </ul>
           ) : (
-            <ul className="space-y-8">{section.groups.map(group => renderGroup(group))}</ul>
+            <ul className="space-y-8">{sections.today.map(group => renderGroup(group))}</ul>
           )}
         </section>
       ))}

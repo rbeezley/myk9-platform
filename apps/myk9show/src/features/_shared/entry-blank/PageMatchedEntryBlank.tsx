@@ -6,6 +6,7 @@ import type { ReactNode } from 'react';
 import { Document, Page, Text, View } from '@react-pdf/renderer';
 import type { EntryBlankProps } from '@/features/heritage/entry-blank/types';
 import { ClassGrid } from './ClassGrid';
+import { LaterPageLabel } from './LaterPageLabel';
 import { Box, Field, Section, type BlankTheme } from './primitives';
 
 const PAYMENT_OPTIONS = [
@@ -77,6 +78,7 @@ export function PageMatchedEntryBlank({
           color: '#000000',
         }}
       >
+        <LaterPageLabel {...props} />
         {header}
 
         <Section

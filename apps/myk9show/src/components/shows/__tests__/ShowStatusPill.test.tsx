@@ -119,24 +119,20 @@ describe('ShowStatusPill', () => {
       expect(await screen.findByText('Move to Draft')).toBeInTheDocument();
     });
 
-    it('plain variant: the status in words and a real 44px button for the one change (MYK9-3190)', async () => {
+    it('plain variant: a published show is words only; hiding lives in the show menu (MYK9-3498)', () => {
       render(<ShowStatusPill showId="show-1" status="published" clubId="club-1" plain />);
       expect(screen.getByText('Published')).toBeInTheDocument();
-      const hide = screen.getByRole('button', { name: 'Hide show from exhibitors' });
-      expect(hide.className).toContain('min-h-11');
-      fireEvent.click(hide);
-      fireEvent.click(await screen.findByRole('button', { name: 'Hide show' }));
-      await waitFor(() =>
-        expect(mutateAsync).toHaveBeenCalledWith({ id: 'show-1', updates: { status: 'draft' } })
-      );
+      expect(screen.queryByRole('button')).not.toBeInTheDocument();
     });
 
     it('asks before hiding, and hides only on confirm (MYK9-3434)', async () => {
-      render(<ShowStatusPill showId="show-1" status="published" clubId="club-1" plain />);
-      fireEvent.click(screen.getByRole('button', { name: 'Hide show from exhibitors' }));
+      const user = userEvent.setup();
+      render(<ShowStatusPill showId="show-1" status="published" clubId="club-1" />);
+      await user.click(screen.getByRole('button', { name: /published/i }));
+      await user.click(await screen.findByText('Move to Draft'));
       expect(await screen.findByText('Hide this show from exhibitors?')).toBeInTheDocument();
       expect(mutateAsync).not.toHaveBeenCalled();
-      fireEvent.click(screen.getByRole('button', { name: 'Hide show' }));
+      await user.click(screen.getByRole('button', { name: 'Hide show' }));
       await waitFor(() =>
         expect(mutateAsync).toHaveBeenCalledWith({ id: 'show-1', updates: { status: 'draft' } })
       );
@@ -154,7 +150,7 @@ describe('ShowStatusPill', () => {
     it('plain variant: a draft offers "Publish show"', () => {
       render(<ShowStatusPill showId="show-1" status="draft" clubId="club-1" plain />);
       expect(screen.getByText('Draft')).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: 'Publish show' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Publish show' }).className).toContain('min-h-11');
     });
 
     it('plain variant: a completed show has words and no button', () => {

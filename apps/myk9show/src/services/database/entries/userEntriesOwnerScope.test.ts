@@ -78,4 +78,20 @@ describe('buildOwnEntryPrefilter (MYK9-3261)', () => {
     dogsRead.current.data = rows(...Array.from({ length: 151 }, (_, i) => `d${i}`));
     expect(await buildOwnEntryPrefilter(signal)).toBeNull();
   });
+
+  it('still narrows the read on an iPad with neither AbortSignal helper (MYK9-3540)', async () => {
+    const names = ['timeout', 'any'] as const;
+    const originals = names.map(name => Object.getOwnPropertyDescriptor(AbortSignal, name));
+    names.forEach(name =>
+      Object.defineProperty(AbortSignal, name, { configurable: true, value: undefined })
+    );
+    try {
+      expect(await buildOwnEntryPrefilter(signal)).toBe('handler_id.eq.person-1');
+    } finally {
+      names.forEach((name, i) => {
+        const original = originals[i];
+        if (original) Object.defineProperty(AbortSignal, name, original);
+      });
+    }
+  });
 });

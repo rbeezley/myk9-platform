@@ -1,3 +1,4 @@
+import { anySignal, timeoutSignal } from '@/lib/abortSignals';
 import { supabase } from '../supabaseClient';
 
 // MYK9-3261: `is_own_entry` is computed inside view_authenticated_entry_results, so filtering on it
@@ -28,7 +29,7 @@ export async function buildOwnEntryPrefilter(signal: AbortSignal): Promise<strin
     const response = await supabase
       .rpc('get_my_owned_dog_ids')
       .limit(MAX_OWNED_DOGS_IN_FILTER + 1)
-      .abortSignal(AbortSignal.any([signal, AbortSignal.timeout(OWNED_DOGS_LOOKUP_TIMEOUT_MS)]));
+      .abortSignal(anySignal([signal, timeoutSignal(OWNED_DOGS_LOOKUP_TIMEOUT_MS)]));
     if (response.error) return null;
     rows = response.data ?? null;
   } catch {

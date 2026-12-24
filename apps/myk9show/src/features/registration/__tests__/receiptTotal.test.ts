@@ -26,6 +26,19 @@ describe('receiptTotal', () => {
   });
 });
 
+describe('receiptTotal at $0 (MYK9-3498)', () => {
+  it('never calls $0.00 paid', () => {
+    expect(
+      receiptTotal({
+        paymentMethod: 'secretary_paid',
+        receivedMethod: 'check',
+        paymentStatus: PaymentStatus.PENDING,
+        totalFees: 0,
+      }).totalLabel
+    ).toBe('Total');
+  });
+});
+
 describe('receiptTotalLabel (MYK9-2235)', () => {
   it('says paid when the secretary recorded a check or cash with the entry', () => {
     expect(receiptTotalLabel('secretary_paid', 'check')).toBe('Total · Paid by check');

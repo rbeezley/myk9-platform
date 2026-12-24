@@ -17,7 +17,9 @@ export function receiptTotal(input: {
     input.paymentMethod === 'waived' || isFreeEntry({ paymentStatus: input.paymentStatus });
   return {
     totalFeesFormatted: isFree ? FREE_ENTRY_AMOUNT_LABEL : `$${input.totalFees.toFixed(2)}`,
-    totalLabel: receiptTotalLabel(input.paymentMethod, input.receivedMethod),
+    // Nothing to receive is never "Paid by check $0.00" (MYK9-3498).
+    totalLabel:
+      input.totalFees > 0 ? receiptTotalLabel(input.paymentMethod, input.receivedMethod) : 'Total',
   };
 }
 

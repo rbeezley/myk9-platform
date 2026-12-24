@@ -3,7 +3,7 @@
  */
 import { DEFAULT_TIMEOUT_MS, withTimeout } from '@myk9/core';
 import { chunk, ID_CHUNK_SIZE } from '@/utils/chunkIds';
-import { timeoutSignal } from '@/lib/serverReachability';
+import { timeoutSignal } from '@/lib/abortSignals';
 import type { ReplicatedEntry } from '@/services/replication/ReplicatedEntriesTable';
 import { supabase } from '../supabaseClient';
 import { isOffline } from './handlerHydration';

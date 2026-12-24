@@ -235,7 +235,6 @@ handle<GeneratePremiumPayload>(
       name: string;
       logo_url: string | null;
       accent_color: string | null;
-      logo_url: string | null;
     } | null;
     // MYK9-2635: the club and venue every public surface prints (null when unknown).
     const publicFields = premiumPublicFields(show, clubData);

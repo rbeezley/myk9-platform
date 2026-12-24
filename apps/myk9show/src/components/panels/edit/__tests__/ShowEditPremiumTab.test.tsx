@@ -15,7 +15,7 @@ const premiumEditorProps: Array<{
 let publishedExperienceContentMock: unknown = null;
 let officialsMock: unknown;
 let premiumFactsMock: { data?: unknown; isLoading: boolean } = { isLoading: false };
-let showMock: { accentColor?: string } | undefined;
+let accentMock: string | null = null;
 
 vi.mock('@/components/ui/tabs', () => import('../../../common/__tests__/mockTabs'));
 vi.mock('react-router-dom', () => ({
@@ -45,8 +45,8 @@ vi.mock('@/features/premium/usePremiumFacts', () => ({
   usePremiumFacts: () => premiumFactsMock,
 }));
 
-vi.mock('@/hooks/queries/useShowsDatabase', () => ({
-  useShowQuery: () => ({ data: showMock }),
+vi.mock('@/features/premium/useReplicatedAccentColor', () => ({
+  useReplicatedAccentColor: () => ({ accentColor: accentMock, isLoading: false }),
 }));
 
 vi.mock('@/hooks/queries/useShowOfficials', () => ({
@@ -101,7 +101,7 @@ beforeEach(() => {
   publishedExperienceContentMock = null;
   officialsMock = undefined;
   premiumFactsMock = { isLoading: false };
-  showMock = undefined;
+  accentMock = null;
 });
 
 describe('ShowEditPremiumTab', () => {
@@ -125,7 +125,7 @@ describe('ShowEditPremiumTab', () => {
   });
 
   it("carries the show's accent color into the offline draft", () => {
-    showMock = { accentColor: '#7a1f1f' };
+    accentMock = '#7a1f1f';
     publishedExperienceContentMock = { org: 'AKC', narratives: {}, supplemental: {} };
     render(
       <ShowEditPremiumTab

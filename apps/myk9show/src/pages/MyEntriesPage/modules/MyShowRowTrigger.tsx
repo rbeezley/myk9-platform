@@ -52,11 +52,17 @@ export function MyShowRowTrigger({
       >
         <ShowDateBlock start={group.showDate} end={group.showEndDate} />
         <span className="flex min-w-0 flex-1 flex-col gap-1">
-          <span id={nameId} className="myk9-entries-show-title myk9-entries-show-title--row">
+          <span
+            id={nameId}
+            className="myk9-entries-show-title myk9-entries-show-title--row [overflow-wrap:anywhere]"
+          >
             {group.showName}
           </span>
           {facts.length > 0 && (
-            <span id={`${nameId}-facts`} className="myk9-entries-show-meta font-normal">
+            <span
+              id={`${nameId}-facts`}
+              className="myk9-entries-show-meta font-normal [overflow-wrap:anywhere]"
+            >
               {facts.map((fact, index) => (
                 <span key={fact}>
                   {fact}

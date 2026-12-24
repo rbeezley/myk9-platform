@@ -1,6 +1,6 @@
 /**
  * The show workbench's breadcrumbs. A manager came from Home, not from the Shows list, so the
- * first crumb says so and the rail's current-show item (not Browse) is the lit one beside it
+ * first crumb says so and the rail's show shortcut (not Shows) is the lit one beside it
  * (MYK9-1293). Anyone else browsing the show keeps "Shows".
  *
  * Whether the viewer manages the show is unknown until the show (its club) has loaded, so until

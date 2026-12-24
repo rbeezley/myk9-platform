@@ -40,6 +40,7 @@ import { isWizardSurface, isPathInWizardAllowlist } from '@/config/surface';
 import type { SidebarConfig, NavGroup, NavItem, NavRailLink, NavRailMenu } from './types';
 import {
   directoryItemsForRoles,
+  hasAnyRole,
   hasExhibitorGroupRoles,
   isExhibitorOnlyRoles,
 } from './directoryItems';
@@ -70,10 +71,6 @@ const EXHIBITOR_SHOW_DAY_NAV_ITEM: NavItem = {
   icon: Radio,
   description: 'Find check-in, run order, and show-day details',
 };
-
-function hasAnyRole(userRoles: readonly UserRole[], required: readonly UserRole[]): boolean {
-  return required.some(r => userRoles.includes(r));
-}
 
 // The rail folds the two longest sections into one labeled item each, so a
 // secretary who is also club admin sees 9 rail items instead of 12, and a
@@ -139,8 +136,8 @@ export function buildUnifiedSidebarConfig(
 
   if (isExhibitorOnly) {
     // Plain rail items (owner decision 2026-10-27, MYK9-1287): My Shows and My Dogs are
-    // separate pages with no tablist and no remembered tab, unlike the staff Browse item. Finding
-    // a show is a button on the My Shows list, not a rail item.
+    // separate pages (no directory items). Finding a show is a button on the My Shows list,
+    // not a rail item.
     groups.push({
       title: '',
       items: [

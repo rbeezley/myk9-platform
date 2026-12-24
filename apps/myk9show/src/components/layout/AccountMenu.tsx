@@ -69,7 +69,6 @@ export function AccountMenu() {
           onAbout={() => setAboutOpen(true)}
           onGuardedSignOut={setSignOutWarning}
           onConfirmDevAction={setDevAction}
-          align="end"
         />
       </DropdownMenu>
       <AboutDialog open={aboutOpen} onOpenChange={setAboutOpen} />

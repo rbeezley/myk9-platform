@@ -73,7 +73,7 @@ describe('DogsMasterDetailPage', () => {
     renderAt('/dogs');
     expect(screen.getByText('dogs list (full)')).toBeInTheDocument();
     expect(screen.queryByText('Select a dog to see its details')).not.toBeInTheDocument();
-    // A phone's list view has no trail: the Browse tabs say where you are.
+    // A phone's list view has no trail: the lit sidebar item says where you are.
     expect(screen.queryByRole('navigation', { name: 'Breadcrumb' })).not.toBeInTheDocument();
   });
 

@@ -105,7 +105,7 @@ const ClassDetailsPage: React.FC = () => {
   const isStaff =
     manageScope.canOperate ||
     (manageScope.hasOperationalStaffRole && manageScope.status !== 'resolved');
-  // The header's "?" follows the view this page actually shows, which `isStaff` decides.
+  // AskQ's page-guide link follows the view this page actually shows, which `isStaff` decides.
   usePublishPageManagerView(isStaff);
   // A SCOPE failure is not an entry-load failure: when ownership was never verified, any rows
   // present came from the PUBLIC query, so the readiness strip must not report them as staff data.

@@ -57,7 +57,6 @@ interface AccountMenuContentProps {
    * unmounts the moment the menu closes.
    */
   onConfirmDevAction: (request: DevActionRequest) => void;
-  align?: 'start' | 'center' | 'end';
 }
 
 function AccountMenuSeparator() {
@@ -69,7 +68,6 @@ export function AccountMenuContent({
   onAbout,
   onGuardedSignOut,
   onConfirmDevAction,
-  align = 'end',
 }: AccountMenuContentProps) {
   const { user, signOut, userWithRoles, getUserRoles, hasRole } = useAuthContext();
   const globalSync = useGlobalSyncStatus();
@@ -138,7 +136,7 @@ export function AccountMenuContent({
     });
 
   return (
-    <DropdownMenuContent align={align} className="w-64">
+    <DropdownMenuContent align="end" className="w-64">
       {/* User Info */}
       <div className="px-3 py-2 border-b">
         <p className="text-sm font-medium">{user?.email}</p>

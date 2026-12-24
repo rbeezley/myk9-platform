@@ -24,6 +24,14 @@ describe('personIdentityCache', () => {
     });
   });
 
+  it('keeps a trimmed first name and omits a blank one', () => {
+    savePersonIdentityCache(USER_ID, PERSON_ID, '  Pat ');
+    expect(loadPersonIdentityCache(USER_ID)?.firstName).toBe('Pat');
+
+    savePersonIdentityCache(USER_ID, PERSON_ID, '   ');
+    expect(loadPersonIdentityCache(USER_ID)).not.toHaveProperty('firstName');
+  });
+
   it("does not expose another account's pairing", () => {
     savePersonIdentityCache(USER_ID, PERSON_ID);
 

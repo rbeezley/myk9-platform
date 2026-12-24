@@ -9,7 +9,7 @@ import { UserRole } from '@/types/auth-types';
 import { rosterIsOwnDogsOnlyForRoles } from '@/utils/dogRosterScope';
 import type { NavItem } from './types';
 
-function hasAnyRole(roles: readonly UserRole[], required: readonly UserRole[]): boolean {
+export function hasAnyRole(roles: readonly UserRole[], required: readonly UserRole[]): boolean {
   return required.some(role => roles.includes(role));
 }
 

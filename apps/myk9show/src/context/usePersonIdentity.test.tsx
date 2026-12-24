@@ -68,6 +68,34 @@ describe('usePersonIdentity durable pairing', () => {
     expect(result.current.personIdentityState).toBe('unresolved');
   });
 
+  it('returns the cached first name on an offline cold boot', () => {
+    savePersonIdentityCache(USER_ID, PERSON_ID, 'Pat');
+    onlineManager.setOnline(false);
+
+    const { result } = renderIdentity(newClient());
+
+    expect(result.current.firstName).toBe('Pat');
+  });
+
+  it("prefers the server's first name over the cached one", async () => {
+    savePersonIdentityCache(USER_ID, PERSON_ID, 'Old');
+    maybeSingle.mockResolvedValue({ data: profile, error: null });
+
+    const { result } = renderIdentity(newClient());
+
+    await waitFor(() => expect(result.current.firstName).toBe('Pat'));
+  });
+
+  it('drops the cached name when the person is confirmed missing', async () => {
+    savePersonIdentityCache(USER_ID, PERSON_ID, 'Pat');
+    maybeSingle.mockResolvedValue({ data: null, error: null });
+
+    const { result } = renderIdentity(newClient());
+
+    await waitFor(() => expect(result.current.personIdentityState).toBe('missing'));
+    expect(result.current.firstName).toBeFalsy();
+  });
+
   it('ignores a pairing older than the roles cache it pairs with', () => {
     const now = Date.now();
     vi.useFakeTimers({ toFake: ['Date'] });

@@ -70,7 +70,7 @@ describe('ScheduleList (MYK9-3463)', () => {
     ]);
     expect(screen.getByRole('link', { name: /Willow/ })).toHaveAttribute(
       'href',
-      expect.stringContaining('d0t0-Container-Novice')
+      '/shows/show-1/trials/d0t0/classes/d0t0-Container-Novice'
     );
   });
 

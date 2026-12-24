@@ -62,6 +62,9 @@ BEGIN
 END;
 $$;
 
+-- Trigger-only: no client calls it directly.
+REVOKE EXECUTE ON FUNCTION public.restrict_subscription_column_updates() FROM PUBLIC, anon, authenticated;
+
 DROP TRIGGER IF EXISTS trg_restrict_subscription_columns ON public.exhibitor_profiles;
 
 CREATE TRIGGER trg_restrict_subscription_columns

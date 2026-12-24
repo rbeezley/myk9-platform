@@ -168,8 +168,9 @@ export function ShowExhibitorView({
         <ExhibitorStateCard
           show={show}
           trials={tabs.trials}
+          classes={tabs.classes}
           canEnter={entryStatus.canEnter}
-          canonicalEntries={tabs.exhibitorEntryRows}
+          entryRows={tabs.exhibitorEntryRows}
           entryDataState={tabs.exhibitorEntryDataState ?? 'ready'}
           onShowEntry={entryId => {
             tabs.onTabChange('my-entries');

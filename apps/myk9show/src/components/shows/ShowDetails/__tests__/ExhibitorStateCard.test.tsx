@@ -2,9 +2,9 @@ import { render, screen } from '@/test/utils/testUtils';
 import { ExhibitorStateCard } from '../ExhibitorStateCard';
 import type { Show } from '@/types/show-types';
 
-const { read, results, online, openShow, navigate } = vi.hoisted(() => ({
+const { admission, results, online, openShow, navigate } = vi.hoisted(() => ({
   navigate: vi.fn(),
-  read: vi.fn(),
+  admission: vi.fn(),
   results: vi.fn(),
   online: vi.fn(),
   openShow: vi.fn(),
@@ -14,11 +14,11 @@ vi.mock('react-router-dom', async importOriginal => ({
   ...(await importOriginal<typeof import('react-router-dom')>()),
   useNavigate: () => navigate,
 }));
-vi.mock('@/hooks/useShowEntriesForUser', () => ({ useShowEntriesForUser: read }));
+vi.mock('@/features/at-show/useRingsideAdmission', () => ({ useRingsideAdmission: admission }));
 vi.mock('@/features/at-show/useMyShowResults', () => ({ useMyShowResultsRead: results }));
 vi.mock('@/lib/networkUtils', () => ({ useOnlineStatus: online }));
 vi.mock('@/features/show-today/accountTodayEntries', () => ({
-  usePreFavoriteAccountTodayEntries: () => [],
+  usePreFavoriteAccountTodayEntries: () => vi.fn(),
 }));
 vi.mock('@/features/show-today/useOpenShowDay', () => ({ useOpenShowDay: () => openShow }));
 
@@ -31,34 +31,27 @@ const show = {
   entryCloseDate: '2026-11-14',
 } as Show;
 
-const run = (over: Record<string, unknown> = {}) => ({
-  entryId: 'e1',
-  trialId: 't1',
-  trialDate: '2026-11-21',
-  entryStatus: 'confirmed',
-  checkInStatus: 'no-status',
-  hasResult: false,
-  didNotCompete: false,
-  ...over,
+const row = (id: string) => ({
+  id,
+  show_id: 'show-1',
+  class_id: 'c1',
+  dog_id: 'dog-1',
+  entry_status: 'accepted',
 });
 
-const released = (qualified: boolean) =>
-  run({
-    hasResult: true,
-    result: { isReleased: true, qualified },
-  });
-
-function entriesAre(scheduleEntries: unknown[], over: Record<string, unknown> = {}) {
-  read.mockReturnValue({ scheduleEntries, isLoading: false, isError: false, ...over });
-}
-
-function renderCard(onShowEntry = vi.fn()) {
+function renderCard({
+  rows = [row('e1'), row('e2')],
+  state = 'ready' as const,
+  onShowEntry = vi.fn(),
+} = {}) {
   return render(
     <ExhibitorStateCard
       show={show}
-      trials={[{ id: 't1', timezone: 'America/Chicago' }] as never}
+      trials={[{ id: 't1', trialDate: '2026-11-21', timezone: 'America/Chicago' }] as never}
+      classes={[{ id: 'c1', trialId: 't1', time: '9:00 AM' }] as never}
       canEnter
-      entryDataState="ready"
+      entryRows={rows}
+      entryDataState={state}
       onShowEntry={onShowEntry}
     />
   );
@@ -69,8 +62,8 @@ describe('ExhibitorStateCard', () => {
     vi.clearAllMocks();
     vi.useFakeTimers({ toFake: ['Date'] });
     online.mockReturnValue(true);
-    results.mockReturnValue({ isLoading: false, isConfirmed: true });
-    entriesAre([run(), run({ entryId: 'e2' })]);
+    admission.mockReturnValue({ admitted: true });
+    results.mockReturnValue({ results: new Map(), isLoading: false, isConfirmed: true });
   });
   afterEach(() => {
     vi.useRealTimers();
@@ -84,17 +77,16 @@ describe('ExhibitorStateCard', () => {
     expect(screen.queryByRole('button', { name: /ringside/i })).toBeNull();
   });
 
-  it.each([{ isLoading: true }, { isError: true }])('shows no count from %o', over => {
+  it.each(['loading', 'error'] as const)('shows no count while the entries are %s', state => {
     vi.setSystemTime(new Date('2026-11-01T12:00:00Z'));
-    entriesAre([run()], over);
-    renderCard();
+    renderCard({ state: state as 'ready' });
     expect(screen.queryByText(/\d+ runs?\b/)).toBeNull();
   });
 
   it('on a show day opens Ringside and jumps to the first run not checked in', async () => {
     vi.setSystemTime(new Date('2026-11-21T15:00:00Z'));
     const onShowEntry = vi.fn();
-    const { user } = renderCard(onShowEntry);
+    const { user } = renderCard({ onShowEntry });
     await user.click(screen.getByRole('button', { name: /ringside/i }));
     expect(openShow).toHaveBeenCalledWith('show-1');
     await user.click(screen.getByRole('button', { name: '2 classes not checked in' }));
@@ -103,26 +95,47 @@ describe('ExhibitorStateCard', () => {
 
   it('on a show day sends staff and guests with no dog in to the class list', async () => {
     vi.setSystemTime(new Date('2026-11-21T15:00:00Z'));
-    entriesAre([]);
-    const { user } = renderCard();
+    const { user } = renderCard({ rows: [] });
     await user.click(screen.getByRole('button', { name: /ringside/i }));
     expect(navigate).toHaveBeenCalledWith('/at-show/show-1');
     expect(openShow).not.toHaveBeenCalled();
   });
 
-  it('afterwards counts released results only', () => {
+  it('offers no Ringside button to someone the gate would turn away', () => {
+    vi.setSystemTime(new Date('2026-11-21T15:00:00Z'));
+    admission.mockReturnValue({ admitted: false });
+    renderCard({ rows: [] });
+    expect(screen.queryByRole('button', { name: /ringside/i })).toBeNull();
+  });
+
+  const released = {
+    isScored: true,
+    resultStatus: 'qualified',
+    resultsReleasedAt: '2026-11-22T22:00:00Z',
+    serverConfirmed: true,
+  };
+
+  it('afterwards counts released results', () => {
     vi.setSystemTime(new Date('2026-12-01T12:00:00Z'));
-    entriesAre([released(true), released(false), run({ hasResult: true })]);
+    results.mockReturnValue({
+      results: new Map([['e1', released]]),
+      isLoading: false,
+      isConfirmed: true,
+    });
     renderCard();
-    expect(screen.getByText('1 of 2 runs qualified')).toBeInTheDocument();
+    expect(screen.getByText('1 of 1 run qualified')).toBeInTheDocument();
   });
 
   it.each([
-    ['offline', () => online.mockReturnValue(false)],
-    ['unconfirmed', () => results.mockReturnValue({ isLoading: false, isConfirmed: false })],
-  ])('afterwards says nothing while %s', (_, arrange) => {
+    ['offline', () => online.mockReturnValue(false), true],
+    ['unconfirmed', () => undefined, false],
+  ])('afterwards says nothing while %s', (_, arrange, isConfirmed) => {
     vi.setSystemTime(new Date('2026-12-01T12:00:00Z'));
-    entriesAre([released(true)]);
+    results.mockReturnValue({
+      results: new Map([['e1', released]]),
+      isLoading: false,
+      isConfirmed,
+    });
     arrange();
     renderCard();
     expect(screen.queryByTestId('show-state-card')).toBeNull();

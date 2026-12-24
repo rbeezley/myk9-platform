@@ -1,28 +1,31 @@
 import { describe, expect, it } from 'vitest';
-import type { EnrichedShowEntry } from '@/hooks/useShowEntriesForUser';
+import type { OwnShowResult } from '@/features/at-show/myAtShowEntryDetails.helpers';
+import type { SyncableShowEntry } from '@/store/entry-store-types';
 import {
   daysUntil,
   defaultExhibitorTab,
-  notCheckedInToday,
   qualifiedLine,
   runCountLine,
   showPhase,
+  todayRuns,
 } from '../showStateCard';
 
 const zone = 'America/Chicago';
 const weekend = { startDate: '2026-12-26', endDate: '2026-12-27', timeZones: [zone] };
-const trials = [{ id: 't1', timezone: zone }] as never;
 const at = (iso: string) => new Date(iso);
 
-const entry = (over: Partial<EnrichedShowEntry>) =>
-  ({
-    entryId: 'e1',
-    trialId: 't1',
-    trialDate: '2026-12-26',
-    entryStatus: 'confirmed',
-    hasResult: false,
-    ...over,
-  }) as EnrichedShowEntry;
+const trials = [
+  { id: 't1', trialDate: '2026-12-26', timezone: zone },
+  { id: 't2', trialDate: '2026-12-27', timezone: zone },
+] as never;
+const classes = [
+  { id: 'today', trialId: 't1', time: '11:00 AM' },
+  { id: 'early', trialId: 't1', time: '9:00 AM' },
+  { id: 'tomorrow', trialId: 't2', time: '9:00 AM' },
+] as never;
+
+const entry = (over: Partial<SyncableShowEntry> = {}) =>
+  ({ id: 'e1', classId: 'today', status: 'confirmed', ...over }) as SyncableShowEntry;
 
 describe('showPhase', () => {
   it.each([
@@ -56,30 +59,37 @@ describe('showPhase', () => {
   });
 });
 
-describe('notCheckedInToday', () => {
-  it('counts only today, accepted, unchecked, unrun entries', () => {
+describe('todayRuns', () => {
+  const now = at('2026-12-26T14:00:00Z');
+
+  it('lists only today, accepted, unchecked, unrun runs, soonest first', () => {
     const rows = [
-      entry({ entryId: 'waiting' }),
-      entry({ entryId: 'noStatus', checkInStatus: 'no-status' }),
-      entry({ entryId: 'in', checkInStatus: 'checked-in' }),
-      entry({ entryId: 'pending', entryStatus: 'submitted' }),
-      entry({ entryId: 'tomorrow', trialDate: '2026-12-27' }),
-      entry({ entryId: 'run', hasResult: true }),
-      // Recorded by the secretary, not yet released: the queue still knows it ran.
-      entry({ entryId: 'finished', queue: { kind: 'done' } }),
-      entry({ entryId: 'pulled', checkInStatus: 'pulled' }),
+      entry({ id: 'later' }),
+      entry({ id: 'first', classId: 'early', checkInStatus: 'no-status' }),
+      entry({ id: 'in', checkInStatus: 'checked-in' }),
+      entry({ id: 'pending', status: 'submitted' }),
+      entry({ id: 'tomorrow', classId: 'tomorrow' }),
+      // Done in the ring, result not released.
+      entry({ id: 'finished', isFinished: true }),
+      entry({ id: 'pulled', checkInStatus: 'pulled' }),
     ];
-    const waiting = notCheckedInToday(rows, trials, at('2026-12-26T14:00:00Z'));
-    expect(waiting.map(e => e.entryId)).toEqual(['waiting', 'noStatus']);
+    const runs = todayRuns(rows, classes, trials, now);
+    expect(runs?.unchecked.map(e => e.id)).toEqual(['first', 'later']);
+    expect(runs?.total).toBe(4);
+  });
+
+  it('says nothing while a held run has no class or trial loaded', () => {
+    expect(todayRuns([entry({ classId: 'unknown' })], classes, trials, now)).toBeNull();
+    expect(todayRuns([entry()], classes, [], now)).toBeNull();
   });
 });
 
 describe('runCountLine', () => {
   it('counts only runs the exhibitor holds', () => {
     const rows = [
-      entry({}),
-      entry({ entryStatus: 'submitted' }),
-      entry({ entryStatus: 'waitlisted' }),
+      entry(),
+      entry({ status: 'submitted' }),
+      entry({ status: 'waitlist' as never }),
       entry({ checkInStatus: 'pulled' }),
     ];
     expect(runCountLine(rows)).toBe('1 run');
@@ -87,18 +97,29 @@ describe('runCountLine', () => {
 });
 
 describe('qualifiedLine', () => {
-  const released = (qualified: boolean, placement?: number) =>
-    entry({ result: { qualified, isReleased: true, ...(placement ? { placement } : {}) } });
+  const own = (over: Partial<OwnShowResult>) =>
+    ({
+      isScored: true,
+      resultStatus: 'qualified',
+      finalPlacement: null,
+      resultsReleasedAt: '2026-12-27T20:00:00Z',
+      serverConfirmed: true,
+      ...over,
+    }) as OwnShowResult;
 
   it('counts released runs and placements only', () => {
-    const unreleased = entry({ result: { qualified: true, isReleased: false, placement: 1 } });
-    expect(qualifiedLine([released(true, 2), released(false), unreleased])).toBe(
-      '1 of 2 runs qualified · 1 placement'
-    );
+    const rows = ['q', 'nq', 'held', 'absent'].map(id => entry({ id }));
+    const results = new Map([
+      ['q', own({ finalPlacement: 2 })],
+      ['nq', own({ resultStatus: 'nq' })],
+      ['held', own({ resultsReleasedAt: null, finalPlacement: 1 })],
+      ['absent', own({ resultStatus: 'absent' })],
+    ]);
+    expect(qualifiedLine(rows, results)).toBe('1 of 2 runs qualified · 1 placement');
   });
 
   it('says nothing before any result is released', () => {
-    expect(qualifiedLine([entry({})])).toBeNull();
+    expect(qualifiedLine([entry()], new Map())).toBeNull();
   });
 });
 

@@ -1,14 +1,20 @@
 /**
  * MYK9-3463: the one card above the exhibitor's tabs. Which of the three states a show is in, and
- * what that state can truthfully say. Pure; a count with unread data behind it is left out.
+ * what that state can truthfully say. Pure, and read only from what the page already holds: the
+ * exhibitor's own entry rows, the show's classes and trials, and their own masked results. A count
+ * with anything unresolved behind it is left out.
  */
 import { getTrialTimezone } from '@/features/registries';
-import type { EnrichedShowEntry } from '@/hooks/useShowEntriesForUser';
+import { buildScheduleResult } from '@/hooks/scheduleEntryResult';
+import type { OwnShowResult } from '@/features/at-show/myAtShowEntryDetails.helpers';
+import type { SyncableShowEntry } from '@/store/entry-store-types';
+import type { Trial } from '@/components/trials/types/trial.types';
+import type { ClassInfo } from '@/components/shows/tabs/classInfo';
+import { compareClassSchedule } from '@/features/_shared/classScheduleOrder';
 import { formatEntryDate } from '@/lib/format/dates';
 import { getEntryStatusKind } from '@/services/entryDisplay/entryDisplaySelectors';
 import { formatCountdown } from '@/pages/MyEntriesPage/modules/myShowCountdown';
 import { calendarDayInZone } from '@/pages/MyEntriesPage/modules/showPastInZones';
-import { isPosted, placementOf } from '../tabs/showResults/postedRuns';
 
 export type ShowPhase = 'before' | 'today' | 'completed';
 
@@ -39,8 +45,6 @@ export function showPhase({
   const last = dayOf(endDate) || first;
   return todays.every(today => today > last) ? 'completed' : 'today';
 }
-
-type Trial = Parameters<typeof getTrialTimezone>[0];
 
 /** The zones of a show's trials; the default zone while none is loaded. */
 export function zonesOf(trials: readonly Trial[]): string[] {
@@ -86,16 +90,16 @@ export function daysUntil(startDate: string, timeZone: string, now: Date): strin
 /** The dog is in: not pending, waiting, withdrawn or moved. */
 const IN_THE_CLASS: ReadonlySet<string> = new Set(['accepted', 'move_up_requested']);
 
-/** A run the exhibitor holds: accepted, and not pulled or recorded as not run. */
-export function isHeldRun(entry: EnrichedShowEntry): boolean {
+/** A run the exhibitor holds: accepted, and not pulled or deleted. */
+export function isHeldRun(entry: SyncableShowEntry): boolean {
   return (
-    IN_THE_CLASS.has(getEntryStatusKind(entry.entryStatus)) &&
+    IN_THE_CLASS.has(getEntryStatusKind(entry.status)) &&
     entry.checkInStatus !== 'pulled' &&
-    !entry.didNotCompete
+    !entry.deletedAt
   );
 }
 
-export function runCountLine(entries: readonly EnrichedShowEntry[] | null): string | null {
+export function runCountLine(entries: readonly SyncableShowEntry[] | null): string | null {
   const count = entries?.filter(isHeldRun).length;
   return count ? `${count} ${count === 1 ? 'run' : 'runs'}` : null;
 }
@@ -105,33 +109,64 @@ export function entryCloseLine(canEnter: boolean, closeDate: string | undefined)
   return canEnter && date ? `Entries close ${formatEntryDate(date)}` : null;
 }
 
+export interface TodayRuns {
+  total: number;
+  /** Not checked in and not yet run, soonest first. */
+  unchecked: SyncableShowEntry[];
+}
+
 /**
- * Today's held runs that carry no check-in and have not run, soonest first. "Today" is each
- * trial's own day. A finished run is finished whether or not its result is released.
+ * Today's held runs, each on its own trial's day. Null when any held run's class or trial has not
+ * loaded: a partial count would read as fact.
  */
-export function notCheckedInToday(
-  entries: readonly EnrichedShowEntry[],
-  trials: readonly (Trial & { id: string })[],
+export function todayRuns(
+  entries: readonly SyncableShowEntry[],
+  classes: readonly ClassInfo[],
+  trials: readonly Trial[],
   now: Date
-): EnrichedShowEntry[] {
-  const zoneByTrial = new Map(trials.map(trial => [trial.id, getTrialTimezone(trial)]));
-  const fallback = zonesOf(trials)[0]!;
-  return entries.filter(
-    entry =>
-      isHeldRun(entry) &&
-      entry.trialDate === calendarDayInZone(now, zoneByTrial.get(entry.trialId) ?? fallback) &&
-      (!entry.checkInStatus || entry.checkInStatus === 'no-status') &&
-      !entry.hasResult &&
-      entry.queue?.kind !== 'done'
-  );
+): TodayRuns | null {
+  const classById = new Map(classes.map(cls => [cls.id, cls]));
+  const trialById = new Map(trials.map(trial => [trial.id, trial]));
+  const today: { entry: SyncableShowEntry; time: string }[] = [];
+  for (const entry of entries.filter(isHeldRun)) {
+    const cls = classById.get(entry.classId);
+    const trial = cls ? trialById.get(cls.trialId) : undefined;
+    const day = dayOf(trial?.trialDate);
+    if (!cls || !trial || !day) return null;
+    if (day === calendarDayInZone(now, getTrialTimezone(trial))) {
+      today.push({ entry, time: cls.time });
+    }
+  }
+  today.sort((a, b) => compareClassSchedule({ time: a.time }, { time: b.time }));
+  const unchecked = today
+    .map(run => run.entry)
+    .filter(
+      entry => (!entry.checkInStatus || entry.checkInStatus === 'no-status') && !entry.isFinished
+    );
+  return { total: today.length, unchecked };
 }
 
 /** "2 of 3 runs qualified · 1 placement", from released results only; null with none. */
-export function qualifiedLine(entries: readonly EnrichedShowEntry[]): string | null {
-  const runs = entries.filter(isPosted);
+export function qualifiedLine(
+  entries: readonly SyncableShowEntry[],
+  results: ReadonlyMap<string, OwnShowResult>
+): string | null {
+  const runs = entries.flatMap(entry => {
+    const own = results.get(entry.id);
+    if (own?.resultStatus === 'absent' || own?.resultStatus === 'withdrawn') return [];
+    // The mapping "Your results" reads for an exhibitor, so the two count alike.
+    const result = buildScheduleResult(
+      false,
+      undefined,
+      own,
+      { resultsReleasedAt: null, judgeSignedOffAt: null },
+      { checkInStatus: entry.checkInStatus, entryStatus: entry.status }
+    );
+    return result?.isReleased && entry.checkInStatus !== 'pulled' ? [result] : [];
+  });
   if (runs.length === 0) return null;
-  const qualified = runs.filter(entry => entry.result?.qualified).length;
-  const placed = runs.filter(entry => placementOf(entry)).length;
+  const qualified = runs.filter(run => run.qualified).length;
+  const placed = runs.filter(run => run.qualified && (run.placement ?? 0) > 0).length;
   const line = `${qualified} of ${runs.length} ${runs.length === 1 ? 'run' : 'runs'} qualified`;
   return placed ? `${line} · ${placed} ${placed === 1 ? 'placement' : 'placements'}` : line;
 }

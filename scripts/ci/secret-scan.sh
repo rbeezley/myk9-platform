@@ -38,7 +38,13 @@ fi
 git -C "$root" rev-parse --verify --quiet "$head^{commit}" >/dev/null ||
   { echo "secret-scan: head commit '$head' is not available" >&2; exit 2; }
 if [[ -z $base || $base =~ ^0+$ ]]; then
-  range="-1 $head" # no previous commit reported (new branch): scan the tip
+  # No previous commit (new or rewritten branch): everything not already on
+  # main. On main itself that is nothing, so scan the tip.
+  range="-1 $head"
+  if git -C "$root" rev-parse --verify --quiet origin/main >/dev/null &&
+    ! git -C "$root" merge-base --is-ancestor "$head" origin/main; then
+    range="$head --not origin/main"
+  fi
 else
   git -C "$root" rev-parse --verify --quiet "$base^{commit}" >/dev/null ||
     { echo "secret-scan: base commit '$base' is not available" >&2; exit 2; }

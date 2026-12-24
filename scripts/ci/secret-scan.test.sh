@@ -35,10 +35,19 @@ expect 0 "an ordinary change passes" "$start" "$clean"
 
 jwt="$(b64url '{"alg":"HS256","typ":"JWT"}').$(b64url '{"iss":"supabase","role":"service_role"}').$(random 'A-Za-z0-9' 43)"
 previous=$clean
-for fixture in "const serviceKey = '$jwt';" "key=sb_secret_$(random 'A-Za-z0-9' 32)" "token=sbp_$(random 'a-f0-9' 40)"; do
-  echo "$fixture" >"$tmp/leak.txt"
+for case in "jwt|const serviceKey = '$jwt';" \
+  "supabase-secret-key|key=sb_secret_$(random 'A-Za-z0-9' 32)" \
+  "supabase-access-token|token=sbp_$(random 'a-f0-9' 40)"; do
+  rule=${case%%|*}
+  echo "${case#*|}" >"$tmp/leak.txt"
   added=$(commit add)
-  expect 3 "a committed credential fails (${fixture%%=*})" "$previous" "$added"
+  expect 3 "a committed credential fails ($rule)" "$previous" "$added"
+  # The exit code alone would still pass if this rule broke and another caught it.
+  grep -Eq "RuleID:[^a-z]*$rule([^a-z-]|$)" "$tmp.log" || {
+    echo "secret-scan self-test FAILED: expected rule $rule" >&2
+    cat "$tmp.log" >&2
+    exit 1
+  }
   rm "$tmp/leak.txt"
   removed=$(commit remove)
   expect 3 "and still fails after a later commit deletes it" "$previous" "$removed"
@@ -56,6 +65,16 @@ g merge -q side >/dev/null 2>&1 || true
 echo "key=sb_secret_$(random 'A-Za-z0-9' 32)" >"$tmp/a.txt"
 merged=$(commit merge)
 expect 3 "a credential added while resolving a merge fails" "$before_merge" "$merged"
+
+# A new branch reports no previous commit: all of its commits are scanned, not
+# just the tip.
+g update-ref refs/remotes/origin/main "$start"
+g checkout -q -b new-branch "$start"
+echo "key=sb_secret_$(random 'A-Za-z0-9' 32)" >"$tmp/leak.txt"
+commit add >/dev/null
+rm "$tmp/leak.txt"
+tip=$(commit remove)
+expect 3 "a new branch is scanned from where it left main" 0000000000000000000000000000000000000000 "$tip"
 
 expect 2 "an unreadable base is an error, not a pass" 1111111111111111111111111111111111111111 "$merged"
 rm -f "$tmp.log"

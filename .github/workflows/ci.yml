@@ -242,8 +242,8 @@ jobs:
 
       # MYK9-3446: scans every commit this pull request brings in, so a credential
       # added and removed again within it still fails. First, so it reports even
-      # when the install or typecheck would fail. Drafts and pushes to `main`
-      # are scanned by secret-scan.yml.
+      # when the install or typecheck would fail. secret-scan.yml also scans
+      # every push, which covers the runs this job skips.
       - name: Secret scan
         if: github.event_name != 'push'
         env:

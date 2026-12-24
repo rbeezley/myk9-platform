@@ -9,9 +9,15 @@
 // Pure on purpose: callers pass what they read. A source that could not be read is `null`, never
 // zero, and it makes the count a floor ("3+") or, when nothing reliable is known, "?".
 
+import { getEntryListHref } from '@/components/entries/management/entryManagementViews';
+
 import { namedWhenFolded } from './cockpit/attentionKinds';
 import type { SecretaryCockpitAttention } from './cockpit/secretaryCockpitTypes';
+import type { DrawDue } from './showDrawDue';
 import { getShowToolHref } from './showToolHref';
+
+/** Needs Attention lists this item first, under its own heading. */
+export const DRAW_DUE_ITEM_ID = 'random-draw-due';
 
 export interface ShowAttentionInput {
   showId: string;
@@ -40,6 +46,10 @@ export interface ShowAttentionInput {
   publishCount?: number | undefined;
   /** The publish or registry check has not answered, so the count is a floor. */
   publishUnread?: boolean | undefined;
+  /** MYK9-3423: a random draw waiting to be run. */
+  drawDue?: DrawDue | null | undefined;
+  /** A draw show's draw could not be checked, so the count is a floor. */
+  drawUnread?: boolean | undefined;
 }
 
 export interface ShowAttention {
@@ -72,7 +82,8 @@ export function buildShowAttention(input: ShowAttentionInput): ShowAttention {
     input.cockpitPartial === true ||
     input.incidentReportableCount === null ||
     input.tasksOpenCount === null ||
-    input.publishUnread === true;
+    input.publishUnread === true ||
+    input.drawUnread === true;
 
   const extra: SecretaryCockpitAttention[] = [];
   if (incidents > 0) {
@@ -84,6 +95,15 @@ export function buildShowAttention(input: ShowAttentionInput): ShowAttention {
       reason: label,
       destinationName: 'Incident log',
       destination: { kind: 'href', href: getShowToolHref(input.showId, 'incident-log') },
+    });
+  }
+  if (input.drawDue) {
+    extra.push({
+      id: DRAW_DUE_ITEM_ID,
+      kind: 'blocker',
+      ...input.drawDue,
+      destinationName: 'Random draw',
+      destination: { kind: 'href', href: getEntryListHref(input.showId, 'waitlist') },
     });
   }
   if (tasks > 0) {

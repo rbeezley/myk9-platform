@@ -58,7 +58,10 @@ export function DrawPeriodField({
       // A permission refusal can come back as success with no row changed.
       if (updated?.length !== 1) throw new Error('The draw period end was not saved');
     },
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: waitListSettingsKey(showId) }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: waitListSettingsKey(showId) });
+      void queryClient.invalidateQueries({ queryKey: drawStateKey(showId) });
+    },
   });
   const saveRefusedAfterDraw = (save.error as { code?: string } | null)?.code === '55000';
 

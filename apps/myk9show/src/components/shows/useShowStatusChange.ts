@@ -4,6 +4,7 @@ import { useIsOnline } from '@/hooks/useNetworkStatus';
 import { toast } from 'sonner';
 import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
+import { drawStateKey } from './drawState';
 import { useUpdateShowMutation } from '@/hooks/queries/useShowsDatabase';
 import {
   showPublishBlockersQueryKey,
@@ -155,6 +156,8 @@ export function useShowStatusChange({
 
     try {
       await mutateAsync({ id: showId, updates: { status: next } });
+      // MYK9-3423: only a published show is reminded about its draw.
+      void queryClient.invalidateQueries({ queryKey: drawStateKey(showId) });
       toast.success(
         next === 'published'
           ? 'Show published. Exhibitors can now see it.'

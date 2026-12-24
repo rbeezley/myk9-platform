@@ -149,7 +149,7 @@ function premiumDrawHeldText(show: DrawPeriodFacts): string {
  * has run, the end it recorded stands as it is. Before that, as the server: an end at or before
  * entries open is ignored, and one at or after the entry close is the entry close.
  */
-function drawPeriodEnd(show: DrawPeriodFacts): { day: string; time: string } | null {
+export function drawPeriodEnd(show: DrawPeriodFacts): { day: string; time: string } | null {
   if (show.drawRan) return entryPick(show.drawCloseDate, show.drawCloseTime, 'close') ?? null;
   const own = entryPick(show.drawCloseDate, show.drawCloseTime, 'close');
   if (!own) return null;

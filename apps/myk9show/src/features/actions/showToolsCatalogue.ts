@@ -60,6 +60,8 @@ export interface ShowCatalogueViewer {
   showStarted?: boolean | undefined;
   /** Show Desk tool ids a "This show uses..." switch has turned off. */
   hiddenToolIds?: ReadonlySet<string> | undefined;
+  /** Set for a random-draw show (MYK9-3423): it gets the Random draw row. */
+  draw?: { run: boolean } | undefined;
   /** What the page on screen registered: its badges and reasons, by tool id. */
   showTools?: readonly ShowToolItem[] | undefined;
 }
@@ -71,6 +73,8 @@ const deskTool = (id: string) => (showId: string, where: CatalogueWhere) => {
   return where.showHome ? query : getShowHomeHref({ showId, state: {} }) + query;
 };
 const messagesHref = (showId: string) => `/secretary/messages?showId=${encodeURIComponent(showId)}`;
+
+const RANDOM_DRAW_ROW_ID = 'random-draw';
 
 const ROWS: readonly RowSpec[] = [
   {
@@ -90,6 +94,16 @@ const ROWS: readonly RowSpec[] = [
     aliases: ['owe', 'owes', 'owed', 'money', 'balance', 'payment due', 'payments', 'unpaid'],
     icon: 'payments',
     href: showId => getEntryManagementHref({ showId, payment: 'pending' }),
+  },
+  {
+    // MYK9-3423: the draw card sits on the Waitlist tab; this is a way in, not a second screen.
+    id: RANDOM_DRAW_ROW_ID,
+    group: 'tools-entries',
+    label: 'Random draw',
+    description: 'Check the draw entries and run the draw',
+    aliases: ['draw', 'run the draw', 'drawing', 'lottery'],
+    icon: 'entry-forms',
+    href: showId => getEntryListHref(showId, 'waitlist'),
   },
   {
     id: 'entry-list-waitlist',
@@ -313,7 +327,9 @@ const ROWS: readonly RowSpec[] = [
 ];
 
 /** The static rows' ids, in catalogue order: what every show tab must offer. */
-export const SHOW_CATALOGUE_ROW_IDS: readonly string[] = ROWS.map(row => row.id);
+export const SHOW_CATALOGUE_ROW_IDS: readonly string[] = ROWS.map(row => row.id).filter(
+  id => id !== RANDOM_DRAW_ROW_ID
+);
 
 /**
  * The show's rows, in menu order, for a viewer who manages it. Rows that belong to the show but
@@ -328,7 +344,9 @@ export function buildShowToolsCatalogue(
 ): AppAction[] {
   const pageTools = new Map((viewer.showTools ?? []).map(tool => [tool.id, tool]));
   const secretaryReason = viewer.canOperateShow ? undefined : TRIAL_SECRETARY_ONLY_REASON;
-  const rows = ROWS.filter(row => !viewer.hiddenToolIds?.has(row.id)).map((row): AppAction => {
+  const rows = ROWS.filter(
+    row => !viewer.hiddenToolIds?.has(row.id) && (row.id !== RANDOM_DRAW_ROW_ID || viewer.draw)
+  ).map((row): AppAction => {
     const page = pageTools.get(row.id);
     const roleReason = row.secretaryOnly ? secretaryReason : undefined;
     const disabledReason = roleReason ?? page?.disabledReason;
@@ -339,6 +357,9 @@ export function buildShowToolsCatalogue(
       group: row.group,
       icon: row.icon,
       ...(row.description ? { description: row.description } : {}),
+      ...(row.id === RANDOM_DRAW_ROW_ID && viewer.draw?.run
+        ? { description: 'View draw results and waitlist order' }
+        : {}),
       ...(row.aliases ? { aliases: row.aliases } : {}),
       ...(page?.attentionLabel ? { badge: page.attentionLabel } : {}),
       ...(page?.attentionLabel && page.attentionTone ? { badgeTone: page.attentionTone } : {}),

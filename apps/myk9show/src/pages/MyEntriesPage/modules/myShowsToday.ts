@@ -20,7 +20,7 @@ import type { MyShowClass, MyShowDog, MyShowGroup } from './groupEntriesByShow';
 import type { MyEntry } from './my-entries-types';
 import { isExpectedClass, isOutstandingClass } from './myShowLifecycle';
 import { deriveClassRowState, type ClassRowKind } from './myShowDogState';
-import { isExhibitorInEntry } from './statusFilterPredicate';
+import { isExhibitorInEntry } from './exhibitorInEntry';
 import { laterThisShow, trialDayLabel, type LaterShowDay } from './laterThisShow';
 import { todayCheckIn } from './todayCheckIn';
 

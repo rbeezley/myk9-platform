@@ -13,7 +13,7 @@ import { isTrialDayAhead } from './dayCheckIn';
 import type { MyShowClass, MyShowGroup } from './groupEntriesByShow';
 import { isExpectedClass } from './myShowLifecycle';
 import { calendarDayOf } from './showPastInZones';
-import { isExhibitorInEntry } from './statusFilterPredicate';
+import { isExhibitorInEntry } from './exhibitorInEntry';
 
 export interface LaterShowDay {
   /** "Sun, Dec 27". */

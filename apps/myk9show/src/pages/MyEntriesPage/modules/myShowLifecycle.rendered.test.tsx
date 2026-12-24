@@ -19,8 +19,7 @@ import { render } from '@/test/utils/testUtils';
 import { makeClass, makeRow, NOW, toOrders } from '@/test/fixtures/myShowsFixtures';
 import { groupEntriesByShow } from './groupEntriesByShow';
 import { MyShowsList, type MyShowsListProps } from './MyShowsList';
-import { getPartiallyScoredState } from './myEntriesStats.helpers';
-import { TAB_PREDICATES } from './entryTabDefs';
+import { getPartiallyScoredState, isCompletedEntry } from './myEntriesStats.helpers';
 import type { EntryClass, MyEntry } from './my-entries-types';
 
 function renderRows(rows: MyEntry[]) {
@@ -185,7 +184,7 @@ describe('My Shows lifecycle — a result recorded as withdrawn', () => {
       mapleRow('maple-wd', 'Container Novice', 'confirmed', { resultStatus: 'withdrawn' }),
     ]);
 
-    expect(TAB_PREDICATES.upcoming(orders[0]!, NOW)).toBe(false);
+    expect(isCompletedEntry(orders[0]!, NOW)).toBe(true);
   });
 
   // A WD the judge recorded AS a result (`is_scored` true) is a result; the

@@ -9,7 +9,8 @@ import {
   useJudgeQualificationAlerts,
   useJudgeAssignmentTrends,
 } from '@/hooks/queries/useJudgeAnalyticsQuery';
-import { exportToCSV } from '@/lib/export';
+import { buildCsvContent } from '@/utils/csvEscape';
+import { downloadCsv } from '@/utils/downloadCsv';
 import { getTodayLocal } from '@/utils/dateLocal';
 import type { JudgeUtilizationRow } from '@/services/database/judges';
 import type { JudgeQualification } from '@/types/judge-management';
@@ -121,7 +122,10 @@ const JudgeAnalyticsPage: React.FC = () => {
           : 'Not recorded',
       'Total Fees': `$${row.total_fees.toFixed(2)}`,
     }));
-    exportToCSV(exportData, `judge-utilization-${new Date().toISOString().split('T')[0]}`);
+    downloadCsv(
+      `judge-utilization-${new Date().toISOString().split('T')[0]}.csv`,
+      buildCsvContent(Object.keys(exportData[0] ?? {}), exportData.map(Object.values))
+    );
   };
 
   const sortedUtilization = useMemo(

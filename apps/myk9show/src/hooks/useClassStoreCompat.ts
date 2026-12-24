@@ -2,12 +2,7 @@
 // Provides classStore-compatible API while using database operations
 
 import { useMemo } from 'react';
-import type {
-  ClassInput,
-  EntryInput,
-  SyncableClassData,
-  SyncableEntryData,
-} from '@/store/classStore';
+import type { ClassInput, SyncableClassData } from '@/store/classStore';
 import type { GeneratedClass } from '@/types/class-template-types';
 import {
   useClassesQuery,
@@ -15,19 +10,13 @@ import {
   useClassesByTrialQuery,
   useCreateClassMutation,
   useUpdateClassMutation,
-  useClassStatisticsQuery,
-  useEntriesQuery,
   useEntriesByClassQuery,
-  useUpdateEntryMutation,
 } from '@/hooks/queries/useClassesDatabase';
-import { useVerifiedEntriesByShowQuery } from '@/hooks/queries/useEntriesDatabase';
 import {
   mapClassInputToInsert,
   mapClassInputToUpdate,
   mapDatabaseToClass,
   mapDatabaseClassesArray,
-  mapEntryInputToUpdate,
-  mapDatabaseToEntry,
   mapDatabaseEntriesArray,
   type DbClassWithRelations,
   type DbEntryWithRelations,
@@ -63,18 +52,15 @@ const toDbClassWithRelations = (row: ClassRowWithoutResultsVerified): DbClassWit
 /**
  * Compatibility hook that provides classStore-like API using React Query
  * This allows existing components to work unchanged while using the database
+ *
+ * Classes only. It must not read entries (MYK9-3459): screens such as the registration wizard
+ * would then read every saved entry on the device. Use an entry query for entries.
  */
-export const useClassStoreCompat = (showId?: string) => {
+export const useClassStoreCompat = () => {
   const classesQuery = useClassesQuery();
-  const entriesQuery = useEntriesQuery();
-  const entriesByShowQuery = useVerifiedEntriesByShowQuery(showId ?? '', Boolean(showId));
-  const currentEntriesQuery = showId ? entriesByShowQuery : entriesQuery;
-  const statisticsQuery = useClassStatisticsQuery();
 
   const createClassMutation = useCreateClassMutation();
   const updateClassMutation = useUpdateClassMutation();
-
-  const updateEntryMutation = useUpdateEntryMutation();
 
   // Convert database results to classStore format for backward compatibility
   const classes = useMemo(() => {
@@ -82,40 +68,21 @@ export const useClassStoreCompat = (showId?: string) => {
     return mapDatabaseClassesArray(classesQuery.data as unknown as DbClassWithRelations[]);
   }, [classesQuery.data]);
 
-  const entries = useMemo(() => {
-    if (!currentEntriesQuery.data) return [];
-    const rows =
-      showId && !Array.isArray(currentEntriesQuery.data)
-        ? currentEntriesQuery.data.data
-        : currentEntriesQuery.data;
-    return mapDatabaseEntriesArray(rows as unknown as DbEntryWithRelations[]);
-  }, [currentEntriesQuery.data, showId]);
-
   // Aggregate loading and error states
   const isLoading = aggregateLoadingStates(
     classesQuery.isLoading,
-    currentEntriesQuery.isLoading,
     createClassMutation.isPending,
-    updateClassMutation.isPending,
-    updateEntryMutation.isPending
+    updateClassMutation.isPending
   );
 
   const error = useMemo(
     () =>
       aggregateQueryErrors(
         classesQuery.error,
-        currentEntriesQuery.error,
         createClassMutation.error,
-        updateClassMutation.error,
-        updateEntryMutation.error
+        updateClassMutation.error
       ),
-    [
-      classesQuery.error,
-      currentEntriesQuery.error,
-      createClassMutation.error,
-      updateClassMutation.error,
-      updateEntryMutation.error,
-    ]
+    [classesQuery.error, createClassMutation.error, updateClassMutation.error]
   );
 
   // ===== CLASS OPERATIONS =====
@@ -145,25 +112,6 @@ export const useClassStoreCompat = (showId?: string) => {
     return classes.filter(cls => cls.trialId === trialId);
   };
 
-  // ===== ENTRY OPERATIONS =====
-
-  const updateEntry = async (
-    id: string,
-    updates: Partial<EntryInput>
-  ): Promise<SyncableEntryData | null> => {
-    const dbUpdates = mapEntryInputToUpdate(updates);
-    const result = await updateEntryMutation.mutateAsync({ id, updates: dbUpdates });
-    return result ? mapDatabaseToEntry(result) : null;
-  };
-
-  const getEntryById = (id: string): SyncableEntryData | null => {
-    return entries.find(entry => entry.id === id) || null;
-  };
-
-  const getEntriesByClass = (classId: string): SyncableEntryData[] => {
-    return entries.filter(entry => entry.classId === classId);
-  };
-
   // ===== UTILITY FUNCTIONS =====
 
   const getSyncStatus = (): 'synced' | 'pending' | 'error' | 'conflict' => {
@@ -174,12 +122,10 @@ export const useClassStoreCompat = (showId?: string) => {
 
   const refetch = () => {
     classesQuery.refetch();
-    currentEntriesQuery.refetch();
   };
 
   // Legacy compatibility methods (no-op implementations)
   const setClasses = () => {};
-  const setEntries = () => {};
   const loadClasses = async (): Promise<void> => {
     await refetch();
   };
@@ -193,13 +139,10 @@ export const useClassStoreCompat = (showId?: string) => {
   const addClassLegacy = () => {};
   const updateClassLegacy = () => {};
   const deleteClassLegacy = () => {};
-  const addEntryLegacy = () => {};
-  const updateEntryLegacy = () => {};
 
   return {
     // Data
     classes,
-    entries,
     selectedClassId: null,
     isLoading,
     error,
@@ -210,14 +153,8 @@ export const useClassStoreCompat = (showId?: string) => {
     getClassById,
     getClassesByTrialId,
 
-    // Entry Operations (compatible with classStore API)
-    updateEntry,
-    getEntryById,
-    getEntriesByClass,
-
     // Data Management (deprecated in database mode)
     setClasses,
-    setEntries,
     loadClasses,
 
     // Sync Status
@@ -233,25 +170,15 @@ export const useClassStoreCompat = (showId?: string) => {
     addClassLegacy,
     updateClassLegacy,
     deleteClassLegacy,
-    addEntryLegacy,
-    updateEntryLegacy,
 
     // Additional React Query benefits
     refetch,
-    isStale: classesQuery.isStale || currentEntriesQuery.isStale,
-    isFetching: classesQuery.isFetching || currentEntriesQuery.isFetching,
-    isEntriesVerified:
-      !showId ||
-      (!Array.isArray(currentEntriesQuery.data) && currentEntriesQuery.data?.verified === true),
-
-    // Statistics
-    statistics: statisticsQuery.data,
-    isLoadingStatistics: statisticsQuery.isLoading,
+    isStale: classesQuery.isStale,
+    isFetching: classesQuery.isFetching,
 
     // Individual mutation states for fine-grained control
     isCreatingClass: createClassMutation.isPending,
     isUpdatingClass: updateClassMutation.isPending,
-    isUpdatingEntry: updateEntryMutation.isPending,
 
     // Legacy compatibility flags
     _usingDatabase: true,

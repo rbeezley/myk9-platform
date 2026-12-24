@@ -122,6 +122,11 @@ test('a finished class without judge initials is not cut off at 200% text', asyn
     await details.evaluate(el => ((el as HTMLDetailsElement).open = true));
   }
   await expect(panel.getByRole('link', { name: /^Fix score for/ }).first()).toBeVisible();
+  // Say outright that each part is on screen: the clipping check passes over what is not.
+  await expect(
+    panel.getByRole('checkbox', { name: 'Select Armband labels to print' })
+  ).toBeVisible();
+  await expect(panel.getByText("still needs the judge's initials")).toBeVisible();
   await expect(panel.getByTestId('class-entry-row').first()).toBeVisible();
   await expect.poll(() => cutOff(panel)).toEqual([]);
 });

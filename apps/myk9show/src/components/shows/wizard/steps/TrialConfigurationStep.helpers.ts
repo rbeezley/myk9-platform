@@ -117,7 +117,12 @@ export function resolveTrialTypeOptions(
   const options: string[] = SET_UP_SPORTS_ONLY.has(organization)
     ? getTrialTypesForOrganization(organization)
     : withTemplateTypes(organization, templates);
-  return currentValue && !options.includes(currentValue) ? [currentValue, ...options] : options;
+  if (!currentValue || options.includes(currentValue)) return options;
+  // A legacy spelling ("scent_work") takes its option's place, so one sport is never listed twice.
+  const label = formatTrialTypeLabel(currentValue);
+  return options.some(option => formatTrialTypeLabel(option) === label)
+    ? options.map(option => (formatTrialTypeLabel(option) === label ? currentValue : option))
+    : [currentValue, ...options];
 }
 
 function withTemplateTypes(organization: string, templates: TrialTypeTemplateOption[]): string[] {

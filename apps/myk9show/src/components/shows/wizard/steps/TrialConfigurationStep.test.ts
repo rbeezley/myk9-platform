@@ -28,15 +28,17 @@ describe('resolveTrialTypeOptions', () => {
   it('keeps the sport a trial already has', () => {
     expect(resolveTrialTypeOptions('AKC', [], 'FastCAT')).toEqual(['FastCAT', 'Scent Work']);
     expect(resolveTrialTypeOptions('AKC', [], 'Scent Work')).toEqual(['Scent Work']);
+    // A legacy spelling takes its option's place instead of listing the sport twice.
+    expect(resolveTrialTypeOptions('AKC', [], 'scent_work')).toEqual(['scent_work']);
   });
 
   it('leaves other registries with their full list and template additions', () => {
     const options = resolveTrialTypeOptions('UKC', [
-      { isActive: true, organization: 'UKC', trialType: 'weight_pull' },
+      { isActive: true, organization: 'UKC', trialType: 'tracking' },
     ]);
 
     expect(options).toContain(TrialType.AGILITY);
-    expect(options.filter(type => type === TrialType.WEIGHT_PULL)).toHaveLength(1);
+    expect(options.filter(type => type === TrialType.TRACKING)).toHaveLength(1);
     expect(options.at(-1)).toBe(TrialType.OTHER);
   });
 });

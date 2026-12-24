@@ -84,6 +84,27 @@ describe('ShowCreationWizardPage — whose draft it is', () => {
     expect(useWizardStore.getState().ownerId).toBe('account-b');
   });
 
+  it.each([
+    ['its own account', 'account-a', 'account-a', 'Spring Trial (A)'],
+    ['another account', 'account-a', 'account-b', ''],
+    ['any account when saved with no owner', null, 'account-b', ''],
+  ])('reloaded from the device, a draft is shown to %s only as expected', async (...args) => {
+    const [, ownerId, viewer, expected] = args;
+    saveDraftAs(ownerId);
+    await vi.waitFor(() => expect(localStorage.getItem(STORAGE_KEY)).toContain('Spring Trial (A)'));
+    const saved = localStorage.getItem(STORAGE_KEY)!;
+    // A fresh tab: empty memory, with only what the device holds.
+    await clearWizardDraft();
+    localStorage.setItem(STORAGE_KEY, saved);
+    await useWizardStore.persist.rehydrate();
+    expect(useWizardStore.getState().show.name).toBe('Spring Trial (A)');
+
+    auth.userId = viewer;
+    render(<ShowCreationWizardPage />);
+
+    await vi.waitFor(() => expect(shownName()).toBe(expected));
+  });
+
   it("drops another account's draft set aside for an edit visit", async () => {
     saveDraftAs('account-a');
     const { show } = useWizardStore.getState();

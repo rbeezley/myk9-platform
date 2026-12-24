@@ -12,7 +12,7 @@ import { MyShowRowTrigger } from './MyShowRowTrigger';
 import { formatShowHeaderDateRange } from './myShowHeaderFormat';
 import type { WaitlistActions } from './useWaitlistActions';
 import { WaitlistPlaces } from './WaitlistPlaces';
-import type { WaitlistShow } from './waitlistShowPlaces';
+import { waitlistRowNote, type WaitlistShow } from './waitlistShowPlaces';
 
 interface WaitlistOnlyShowRowProps {
   show: WaitlistShow;
@@ -44,7 +44,7 @@ export function WaitlistOnlyShowRow({
           countdown={null}
           dateRange={formatShowHeaderDateRange(show.showDate, show.showEndDate)}
           placeLabel=""
-          note="On a waitlist"
+          note={waitlistRowNote(show.places, actions.now)}
         />
         <CollapsibleContent className="text-base">
           <div className="space-y-4 pt-2">

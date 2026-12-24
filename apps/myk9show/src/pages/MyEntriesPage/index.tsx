@@ -393,6 +393,7 @@ const MyEntriesPage: React.FC = () => {
                       // Each place sits in its show's row (MYK9-3433 step 5); a receipt scope hides them.
                       waitlistPlaces={waitlistSurface.showPositions ? waitlistEntries : undefined}
                       waitlistActions={waitlistActions}
+                      waitlistLoading={waitlistSurface.showPositions && waitlistLoading}
                     />
                   </div>
                 </div>

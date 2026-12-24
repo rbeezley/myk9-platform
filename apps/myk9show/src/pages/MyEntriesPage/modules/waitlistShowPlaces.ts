@@ -7,6 +7,7 @@
  */
 
 import type { WaitListEntry } from '@/types/waitlist-types';
+import { getOfferDisplayState } from './waitlistOfferState';
 
 export interface WaitlistShow {
   /** The show id, or the show's name when the place could not read its show. */
@@ -65,6 +66,19 @@ export function waitlistOnlyShows(
         (a.showDate?.getTime() ?? Number.MAX_SAFE_INTEGER) -
         (b.showDate?.getTime() ?? Number.MAX_SAFE_INTEGER)
     );
+}
+
+/**
+ * The row fact for a show's places: "On a waitlist" while one is still in line or offered. A place
+ * a link pulled in only to explain a closed offer (expired, declined, withdrawn, paid) says nothing
+ * here, so the row never contradicts the explanation inside it.
+ */
+export function waitlistRowNote(places: readonly WaitListEntry[], now: Date): string | undefined {
+  const active = places.some(place => {
+    const state = getOfferDisplayState(place, now);
+    return state === 'waiting' || state === 'offered' || state === 'checking';
+  });
+  return active ? 'On a waitlist' : undefined;
 }
 
 /** The show key holding the place a `?waitlistOffer=` link names, so its row can open. */

@@ -139,6 +139,10 @@ describe('Wait-list places in show rows (MYK9-3433 step 5)', () => {
 
     const found = await screen.findByRole('region', { name: /waitlist offer for Ranger/i });
     expect(found).toHaveTextContent('This offer has expired.');
+    // The row does not claim a waitlist place that the offer inside it says has ended.
+    expect(screen.getByRole('button', { name: 'Early Trial' })).not.toHaveAccessibleDescription(
+      /On a waitlist/
+    );
     expect(screen.getByRole('button', { name: 'Late Trial' })).toHaveAttribute(
       'aria-expanded',
       'false'
@@ -165,5 +169,26 @@ describe('Wait-list places in show rows (MYK9-3433 step 5)', () => {
     expect(screen.queryByText('No entries yet')).toBeNull();
     expect(screen.getByRole('region', { name: /waitlist offer for Ranger/i })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /^Show page/ })).toBeNull();
+  });
+
+  it('says the places are still being read rather than showing an empty list', () => {
+    render(
+      <MyShowsList
+        filteredEntries={[]}
+        source="confirmed"
+        seenResultReleaseKeys={new Set<string>()}
+        now={NOW}
+        onCheckInDay={vi.fn()}
+        onOpenCheckIn={vi.fn()}
+        onOpenEdit={vi.fn()}
+        onOpenReceipts={vi.fn()}
+        onLeaveClass={vi.fn()}
+        emptyState={null}
+        waitlistPlaces={[]}
+        waitlistActions={actions}
+        waitlistLoading
+      />
+    );
+    expect(screen.getByRole('status')).toHaveTextContent('Checking your waitlist places.');
   });
 });

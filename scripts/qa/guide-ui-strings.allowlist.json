@@ -913,10 +913,6 @@
         "why": "unreachable"
       },
       {
-        "text": "Complete payment",
-        "why": "unreachable"
-      },
-      {
         "text": "Needs a connection",
         "why": "unreachable"
       },

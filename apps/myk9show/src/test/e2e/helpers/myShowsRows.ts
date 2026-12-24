@@ -12,3 +12,16 @@ export async function openUpcomingShowRows(page: Page): Promise<void> {
     await closed.first().click();
   }
 }
+
+/**
+ * Open Past shows and every closed show row, so whatever sits inside a row (a wait-list place,
+ * MYK9-3433 step 5) can be read. Rows can arrive after the first paint (the wait-list read is its
+ * own query), so a caller retries this together with its assertion.
+ */
+export async function openAllShowRows(page: Page): Promise<void> {
+  const past = page.getByRole('button', { name: /^Past shows \(\d+\)/ });
+  if ((await past.count()) > 0 && (await past.first().getAttribute('aria-expanded')) !== 'true') {
+    await past.first().click();
+  }
+  await openUpcomingShowRows(page);
+}

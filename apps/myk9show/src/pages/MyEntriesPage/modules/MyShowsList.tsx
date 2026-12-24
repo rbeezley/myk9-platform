@@ -41,6 +41,7 @@ import {
   groupWaitlistPlacesByShow,
   showKeyOfPlace,
   waitlistOnlyShows,
+  waitlistRowNote,
   type WaitlistShow,
 } from './waitlistShowPlaces';
 
@@ -104,6 +105,8 @@ export interface MyShowsListProps {
    */
   waitlistPlaces?: readonly WaitListEntry[] | undefined;
   waitlistActions?: WaitlistActions | undefined;
+  /** The places are still being read: say so, so a list without them is not mistaken for final. */
+  waitlistLoading?: boolean | undefined;
 }
 
 const NO_PLACES: readonly WaitListEntry[] = [];
@@ -127,6 +130,7 @@ export const MyShowsList: React.FC<MyShowsListProps> = ({
   emptyState,
   waitlistPlaces = NO_PLACES,
   waitlistActions,
+  waitlistLoading = false,
 }) => {
   const groups = useMyShowGroups(filteredEntries);
   const waitlistShows = React.useMemo(
@@ -223,13 +227,21 @@ export const MyShowsList: React.FC<MyShowsListProps> = ({
     pastOpen
   );
 
-  if (groups.length === 0 && waitOnlyShows.length === 0) return <>{emptyState}</>;
+  const loadingPlaces = waitlistLoading ? (
+    <p role="status" className="text-sm text-muted-foreground">
+      Checking your waitlist places.
+    </p>
+  ) : null;
+  if (groups.length === 0 && waitOnlyShows.length === 0) return loadingPlaces ?? <>{emptyState}</>;
 
   const placesFor = (group: MyShowGroup) => {
     const show = group.showId ? waitlistShows.get(group.showId) : undefined;
-    return show && waitlistActions ? (
-      <WaitlistPlaces places={show.places} actions={waitlistActions} />
-    ) : undefined;
+    return show && waitlistActions
+      ? {
+          node: <WaitlistPlaces places={show.places} actions={waitlistActions} />,
+          note: waitlistRowNote(show.places, waitlistActions.now),
+        }
+      : undefined;
   };
 
   const renderGroup = (group: MyShowGroup, asRow = false) => (
@@ -261,7 +273,7 @@ export const MyShowsList: React.FC<MyShowsListProps> = ({
         onLeaveClass={onLeaveClass}
         onClassChanged={onClassChanged}
         onResultRevealClick={onResultRevealClick}
-        waitlistPlaces={placesFor(group)}
+        standing={placesFor(group)}
         disclosure={
           asRow
             ? {
@@ -303,6 +315,7 @@ export const MyShowsList: React.FC<MyShowsListProps> = ({
 
   return (
     <div className="space-y-8">
+      {loadingPlaces}
       {labelled.map(section => (
         <section key={section.id} aria-labelledby={`my-shows-${section.id}`} className="space-y-4">
           <h3

@@ -128,4 +128,15 @@ describe('RoleSidebar', () => {
 
     expect(screen.getByRole('link', { name: 'Shows' })).toHaveAttribute('aria-current', 'page');
   });
+  it("leaves Clubs dark on a club admin's own club pages, which belong to My Club", () => {
+    const config = buildUnifiedSidebarConfig([UserRole.SECRETARY, UserRole.CLUB_ADMIN], {
+      clubId: 'club-1',
+      clubName: 'Heartland Club',
+    });
+
+    render(<RoleSidebar config={config} variant="rail" />, { initialRoute: '/clubs/club-1' });
+
+    expect(screen.getByRole('link', { name: 'My Club' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('link', { name: 'Clubs' })).not.toHaveAttribute('aria-current');
+  });
 });

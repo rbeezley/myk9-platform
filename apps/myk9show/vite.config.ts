@@ -2,7 +2,6 @@ import { defineConfig, type PluginOption } from 'vite';
 import react from '@vitejs/plugin-react';
 import path from 'path';
 import { execSync } from 'node:child_process';
-import { saveTemplatesPlugin } from './vite-plugins/saveTemplatesPlugin.js';
 import { auditServerIdentityPlugin } from './vite-plugins/auditServerIdentityPlugin.js';
 import { buildStampPlugin } from './vite-plugins/buildStampPlugin.js';
 import { chunkFileName, manualChunks } from './vite-plugins/chunkLayout.js';
@@ -53,7 +52,6 @@ export default defineConfig({
     buildStampPlugin({ time: new Date().toISOString(), ...gitInfo }),
     preloadStartPlugin(),
     ...(auditIdentityPlugin ? [auditIdentityPlugin] : []),
-    saveTemplatesPlugin() as PluginOption,
     // PWA Configuration - injectManifest strategy for custom service worker with push support
     VitePWA({
       strategies: 'injectManifest',
@@ -220,7 +218,8 @@ export default defineConfig({
   },
   server: {
     port: 5173,
-    host: '0.0.0.0', // Allow external connections for testing
+    // This machine only. To test from a phone on the LAN, pass `--host` on the command line.
+    host: '127.0.0.1',
     // Preload critical modules for faster loading
     warmup: {
       clientFiles: [

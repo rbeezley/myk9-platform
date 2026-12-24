@@ -297,7 +297,6 @@
     "apps/myk9show/src/utils/inputValidation.ts",
     "apps/myk9show/src/utils/performance.ts",
     "apps/myk9show/src/utils/replicationHelper.ts",
-    "apps/myk9show/src/utils/saveTemplatesAPI.ts",
     "apps/myk9show/src/utils/scoringUtils.ts",
     "apps/myk9show/src/utils/searchIndex.ts",
     "apps/myk9show/src/utils/secureStorage.ts",

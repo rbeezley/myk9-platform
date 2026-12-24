@@ -184,7 +184,7 @@ Under each show's name, one status line says where things stand: Paid, with how 
 
 > **Watch before show day:** [Show day: find your run order and check in (1 min 13 s)](https://youtu.be/fqcUTN1DS2I) The video needs an internet connection.
 
-Before show day, open the show page (**Actions → View show page**) and choose the **My Entries** tab. **Where to be & when** lists each of your classes by day, with the start time, your armband number, and your place.
+Before show day, open the show page (**Actions → View show page**) and choose the **My Entries** tab. Choose By day there to see **Where to be & when**: each of your classes by day, with the start time, your armband number, and your place. Each class has the same actions as when you list them by dog.
 
 On show day, My Shows has an **Open Ringside** button. Tap it, then **See all classes**. Open a class to see your dog and the other handlers' dogs in that class. Each dog has a **Favorite** control, so you can follow the dogs you care about.
 

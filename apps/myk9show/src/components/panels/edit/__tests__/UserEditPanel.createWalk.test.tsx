@@ -112,6 +112,11 @@ describe('UserEditPanel hidden-tab errors', () => {
         onSave={onSave}
       />
     );
+    // MYK9-3507: only an edited address is checked, so change it and leave the tab.
+    await screen.findByLabelText(/First Name/);
+    await user.click(tab(/^Contact/));
+    await user.type(await screen.findByLabelText(/Street/), 'x');
+    await user.click(tab(/^Basic/));
     await user.type(await screen.findByLabelText(/First Name/), 'x');
     expect(screen.getAllByRole('button', { name: 'Save Changes' }).length).toBeGreaterThan(0);
     await user.click(screen.getByRole('button', { name: 'Save Changes' }));

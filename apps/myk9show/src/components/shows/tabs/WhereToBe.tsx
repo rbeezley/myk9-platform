@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { judgeLine } from '@/utils/classJudgeDisplay';
 import { ArmbandBadge } from '@/components/common/ArmbandBadge';
 import { armbandAccessibleName } from '@/utils/armbandUtils';
@@ -31,9 +32,11 @@ import { ResultChip } from './ResultChip';
 interface WhereToBeProps {
   entries: EnrichedShowEntry[];
   showId: string;
+  /** The class actions for one row, the same ones its By dog row offers (MYK9-3463). */
+  renderActions?: ((entryId: string) => ReactNode) | undefined;
 }
 
-export function WhereToBe({ entries, showId }: WhereToBeProps) {
+export function WhereToBe({ entries, showId, renderActions }: WhereToBeProps) {
   const now = new Date(useNow(60_000));
   const scheduleEntries = entries.filter(entry => isRunnableScheduleStatus(entry.entryStatus));
   // Only dogs the row already calls waiting can take a server-counted place.
@@ -42,7 +45,13 @@ export function WhereToBe({ entries, showId }: WhereToBeProps) {
     showId
   );
   const { data: trials } = useShowTrials(showId);
-  if (scheduleEntries.length === 0) return null;
+  if (scheduleEntries.length === 0) {
+    return (
+      <p className="text-sm text-muted-foreground">
+        No classes on your run schedule. By dog lists withdrawn, pulled or expired entries.
+      </p>
+    );
+  }
   // Validated through the registries helper; a trial not loaded yet has no
   // entry, and an unresolved zone makes no "past day" claim (see neverRan).
   const timezoneByTrialId = new Map(
@@ -90,13 +99,15 @@ export function WhereToBe({ entries, showId }: WhereToBeProps) {
           )}
           <div className="space-y-1.5">
             {dayEntries.map(entry => (
-              <TimelineRow
-                key={entry.entryId}
-                entry={entry}
-                showId={showId}
-                places={places}
-                trialTimezone={timezoneByTrialId.get(entry.trialId)}
-              />
+              <div key={entry.entryId}>
+                <TimelineRow
+                  entry={entry}
+                  showId={showId}
+                  places={places}
+                  trialTimezone={timezoneByTrialId.get(entry.trialId)}
+                />
+                {renderActions?.(entry.entryId)}
+              </div>
             ))}
           </div>
         </div>

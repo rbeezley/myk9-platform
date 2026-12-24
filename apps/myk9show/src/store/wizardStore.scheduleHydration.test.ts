@@ -17,7 +17,6 @@ async function hydrate(trial: Record<string, unknown>, version = 1) {
     version,
     state: {
       trials: [trial],
-      judgeAssignments: [{ trialId: 'trial-1', judgeId: 'judge-1' }],
     },
   });
   useWizardStore.persist.setOptions({
@@ -87,9 +86,6 @@ describe('persisted wizard schedule recovery', () => {
       expect(combineTrialDateTime(trial.trialDate, trial.startTimeDraft)).toBe(dateTime);
       expect(trial.nameOverride).toBe('Evening custom');
       expect(trial.classes).toEqual(classes);
-      expect(useWizardStore.getState().judgeAssignments).toEqual([
-        { trialId: 'trial-1', judgeId: 'judge-1' },
-      ]);
     }
   );
 

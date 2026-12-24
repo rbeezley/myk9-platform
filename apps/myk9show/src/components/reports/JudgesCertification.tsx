@@ -1,7 +1,8 @@
 import React from 'react';
 import { formatTrialLabel } from '@myk9/core';
 import type { ReportProps } from '@/lib/reports/types';
-import { formatReportDate, isQualified } from '@/lib/reports/reportUtils';
+import { isQualifyingReportEntry } from '@/lib/reports/akcReportAccounting';
+import { formatReportDate } from '@/lib/reports/reportUtils';
 import { isUnsetJudgeName } from '@/utils/classJudgeDisplay';
 
 const BLANK_JUDGE = '___________';
@@ -50,7 +51,7 @@ const JudgeCertificationPage: React.FC<{
 }> = ({ slice, showName, clubName, trial }) => {
   const qualifyingByElement = new Map<string, number>();
   for (const entry of slice.entries) {
-    if (isQualified(entry) && entry.classElement) {
+    if (isQualifyingReportEntry(entry) && entry.classElement) {
       qualifyingByElement.set(
         entry.classElement,
         (qualifyingByElement.get(entry.classElement) ?? 0) + 1

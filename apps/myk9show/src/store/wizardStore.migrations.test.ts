@@ -219,3 +219,24 @@ describe('wizard store migration to the Limits step (MYK9-3043)', () => {
     expect(migrateWizardState(state, 6)).toBe(state);
   });
 });
+
+describe('v8 removed judges (MYK9-3506)', () => {
+  it('takes a judge who is no longer on the show off the classes of an old draft', () => {
+    const persisted = {
+      show: { judgeIds: ['ann'], onlineEntriesEnabled: true },
+      trials: [
+        {
+          id: 't1',
+          classes: [
+            { customizations: { className: 'A' }, judgeId: 'ann' },
+            { customizations: { className: 'B' }, judgeId: 'gone' },
+          ],
+        },
+      ],
+    };
+
+    const migrated = migrateWizardState(persisted, 7) as typeof persisted;
+
+    expect(migrated.trials[0]!.classes.map(c => c.judgeId)).toEqual(['ann', undefined]);
+  });
+});

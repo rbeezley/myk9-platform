@@ -20,7 +20,6 @@ export interface WizardActions {
   // Judge management
   addJudgeToShow: (judgeId: string, details: WizardState['judgeDetails'][string]) => void;
   removeJudgeFromShow: (judgeId: string) => void;
-  assignJudgeToClass: (classId: string, judgeId: string) => void;
 
   // State management
   setDirty: (isDirty: boolean) => void;

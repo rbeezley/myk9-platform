@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PDFDocument } from 'pdf-lib';
-import type { ReportProps } from '@/lib/reports/types';
+import type { ReportEntry, ReportProps } from '@/lib/reports/types';
 import {
   buildAKCScentWorkCertificationPageFilename,
   buildAKCScentWorkCertificationPagePdfBytes,
@@ -120,7 +120,7 @@ describe('AKC Scent Work Certification Page PDF', () => {
       [AKC_SCENT_WORK_CERTIFICATION_PAGE_FIELDS.exteriorQualifying]: 'X',
       [AKC_SCENT_WORK_CERTIFICATION_PAGE_FIELDS.buriedQualifying]: 'X',
       [AKC_SCENT_WORK_CERTIFICATION_PAGE_FIELDS.judgeTotalQualifying]: 1,
-      [AKC_SCENT_WORK_CERTIFICATION_PAGE_FIELDS.totalEntries]: 3,
+      [AKC_SCENT_WORK_CERTIFICATION_PAGE_FIELDS.totalEntries]: 2,
       [AKC_SCENT_WORK_CERTIFICATION_PAGE_FIELDS.totalRuns]: 2,
       [AKC_SCENT_WORK_CERTIFICATION_PAGE_FIELDS.totalWithdrawn]: 1,
       [AKC_SCENT_WORK_CERTIFICATION_PAGE_FIELDS.totalQualifying]: 1,
@@ -131,6 +131,40 @@ describe('AKC Scent Work Certification Page PDF', () => {
 
     expect(sam?.judgeName).toBe('Sam Judge');
     expect(sam?.values.text?.[AKC_SCENT_WORK_CERTIFICATION_PAGE_FIELDS.buriedQualifying]).toBe(0);
+  });
+
+  // MYK9-3533: the four trial totals are the ones on the Secretary's Certification and in the XML.
+  it('counts moved, declined, withdrawn and absent rows the way the results file does', () => {
+    const star: ReportEntry = props.entries[0]!;
+    const row = (id: string, fields: Partial<ReportEntry>): ReportEntry => ({
+      ...star,
+      id,
+      ...fields,
+    });
+    const notScored = { isScored: false, resultText: '', finalPlacement: 9996 };
+    const entries = [
+      ...props.entries,
+      row('moved', { ...notScored, entryStatus: 'moved' }),
+      row('declined', { ...notScored, entryStatus: 'not_accepted' }),
+      row('absent', { ...notScored, resultText: 'absent' }),
+      row('draft', { ...notScored, entryStatus: 'draft' }),
+      // Never accepted, so not in the class: the XML leaves these out (MYK9-2703).
+      row('waitlisted', { ...notScored, checkInStatus: 'no-status', entryStatus: 'waitlisted' }),
+      row('submitted', { ...notScored, checkInStatus: 'no-status', entryStatus: 'submitted' }),
+      // A withdrawn dog's stored 'Q' is not a qualifying run anywhere on the page.
+      row('withdrawn-q', { entryStatus: 'withdrawn' }),
+    ];
+
+    const [pat] = buildAKCScentWorkCertificationPageValues({ ...props, entries });
+
+    expect(pat?.values.text).toMatchObject({
+      [AKC_SCENT_WORK_CERTIFICATION_PAGE_FIELDS.totalEntries]: 3,
+      [AKC_SCENT_WORK_CERTIFICATION_PAGE_FIELDS.totalRuns]: 2,
+      [AKC_SCENT_WORK_CERTIFICATION_PAGE_FIELDS.totalWithdrawn]: 2,
+      [AKC_SCENT_WORK_CERTIFICATION_PAGE_FIELDS.totalQualifying]: 1,
+      [AKC_SCENT_WORK_CERTIFICATION_PAGE_FIELDS.containerQualifying]: 1,
+      [AKC_SCENT_WORK_CERTIFICATION_PAGE_FIELDS.judgeTotalQualifying]: 1,
+    });
   });
 
   it('builds a flattened official PDF page for each judge', async () => {

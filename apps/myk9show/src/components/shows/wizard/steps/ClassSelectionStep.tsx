@@ -8,6 +8,7 @@ import { AlertTriangle, Layers, ArrowLeft } from 'lucide-react';
 import { useShallow } from 'zustand/react/shallow';
 import { SimpleClassSelector } from '@/components/templates/secretary/SimpleClassSelector';
 import { useWizardStore } from '@/store/wizardStore';
+import { trialJudgeMap, withJudgeChoices, withOnlyJudge } from '@/store/wizardStore.judges';
 import { useTemplates } from '@/hooks/useTemplates';
 import { ClassTemplate, ClassDefinition } from '@/types/template.types';
 import { prewarmClassRulesCache } from '@/services/sportTemplateService';
@@ -70,22 +71,12 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
   addJudgeToShowId,
   feeSetup = false,
 }) => {
-  const {
-    trials,
-    updateTrial,
-    show,
-    judgeDetails,
-    judgeAssignments,
-    assignJudgeToClass,
-    setCurrentStep,
-  } = useWizardStore(
+  const { trials, updateTrial, show, judgeDetails, setCurrentStep } = useWizardStore(
     useShallow(state => ({
       trials: state.trials,
       updateTrial: state.updateTrial,
       show: state.show,
       judgeDetails: state.judgeDetails,
-      judgeAssignments: state.judgeAssignments,
-      assignJudgeToClass: state.assignJudgeToClass,
       setCurrentStep: state.setCurrentStep,
     }))
   );
@@ -283,26 +274,11 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
     const singleJudgeId = qualifiedJudgeIds[0];
 
     trials.forEach(trial => {
-      // Update flat judgeAssignments map for any unassigned class
-      trial.classes.forEach(cls => {
-        const className = cls.customizations?.className as string;
-        // Never change an existing assignment, only fill classes with no judge yet.
-        if (className && !judgeAssignments[className] && !cls.judgeId) {
-          assignJudgeToClass(className, singleJudgeId);
-        }
-      });
-
-      // Also sync judgeId into the trial class objects so ReviewStep can read it
-      const needsSync = trial.classes.some(cls => !cls.judgeId);
-      if (needsSync) {
-        updateTrial(trial.id, {
-          classes: trial.classes.map(cls =>
-            cls.judgeId ? cls : { ...cls, judgeId: singleJudgeId }
-          ),
-        });
-      }
+      // Never changes an existing judge or a chosen No Judge.
+      const classes = withOnlyJudge(trial, singleJudgeId);
+      if (classes) updateTrial(trial.id, { classes });
     });
-  }, [qualifiedJudgeIds, trials, judgeAssignments, assignJudgeToClass, updateTrial]);
+  }, [qualifiedJudgeIds, trials, updateTrial]);
 
   // Update trial state
   const updateTrialState = (trialId: string, updates: Partial<TrialClassState>) => {
@@ -338,6 +314,7 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
     // Update the trial with the selected classes
     if (currentTrial) {
       const templateId = currentTrialState.selectedTemplate?.id || '';
+      const judges = trialJudgeMap(currentTrial);
       const classItems =
         existingClassesForTrial.length > 0
           ? mergeSelectedClassesWithExisting(
@@ -345,7 +322,7 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
               selectedClasses,
               existingClassesForTrial,
               templateId,
-              judgeAssignments
+              judges
             )
           : selectedClasses.map(cls => {
               const previousClass = currentTrial.classes.find(
@@ -354,7 +331,7 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
               const nextClass = buildWizardClassItem(
                 cls,
                 templateId,
-                judgeAssignments[cls.className] || previousClass?.judgeId
+                judges[cls.className] || undefined
               );
               return {
                 ...nextClass,
@@ -365,36 +342,24 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
               };
             });
 
-      updateTrial(currentTrial.id, { classes: withShowFees(classItems, feeMapOf(trials)) });
+      updateTrial(currentTrial.id, {
+        classes: withShowFees(classItems, feeMapOf(trials)),
+        // A class unticked here keeps its judge for when it is ticked again.
+        judgePicks: judges,
+      });
     }
   };
 
-  // Handle judge assignment changes
-  const handleJudgeAssignmentChange = (assignments: Record<string, string>) => {
-    // Update global judge assignments
-    Object.entries(assignments).forEach(([classId, judgeId]) => {
-      assignJudgeToClass(classId, judgeId);
-    });
-
-    // Also update the trial classes with judge assignments
-    if (currentTrial && currentTrialState.selectedClasses.length > 0) {
-      const templateId = currentTrialState.selectedTemplate?.id || '';
-      const mergedAssignments = { ...judgeAssignments, ...assignments };
-      const classItems =
-        existingClassesForTrial.length > 0
-          ? mergeSelectedClassesWithExisting(
-              currentTrial.classes,
-              currentTrialState.selectedClasses,
-              existingClassesForTrial,
-              templateId,
-              mergedAssignments
-            )
-          : currentTrialState.selectedClasses.map(cls =>
-              buildWizardClassItem(cls, templateId, mergedAssignments[cls.className])
-            );
-
-      updateTrial(currentTrial.id, { classes: withShowFees(classItems, feeMapOf(trials)) });
-    }
+  // A judge choice changes this trial only.
+  const handleJudgeAssignmentChange = (choices: Record<string, string>) => {
+    if (!currentTrial) return;
+    const savedKeys = new Set(existingClassesForTrial.map(getClassIdentityKey));
+    updateTrial(
+      currentTrial.id,
+      withJudgeChoices(currentTrial, choices, item =>
+        savedKeys.has(getWizardClassIdentityKey(item))
+      )
+    );
   };
 
   return (
@@ -478,7 +443,7 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
                               ? { showId: addJudgeToShowId }
                               : { onAddJudge: () => setCurrentStep(WIZARD_STEP.OFFICIALS) }
                           }
-                          judgeAssignments={judgeAssignments}
+                          judgeAssignments={trialJudgeMap(trial)}
                           onJudgeAssignmentChange={handleJudgeAssignmentChange}
                         />
                       </CardContent>

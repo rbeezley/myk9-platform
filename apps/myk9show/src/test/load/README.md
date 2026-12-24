@@ -427,7 +427,7 @@ before leaving the load window.
 API virtual readers stand in for phones, so they must not do more or less than a phone does. Pinned
 by `loadReaderParity.test.ts`: a reader runs the app's four table downloads at a time (not all nine
 at once), an exhibitor reader asks for the armbands of its attended show only (MYK9-3018), and every
-shard drives one browser reader of each kind (My run schedule and the run order) while writers stay
+shard drives one browser reader of each kind (My Entries and the run order) while writers stay
 all-browser within the eight-context budget. Not modelled, and printed in every report: realtime
 channels, per-person identity (one identity per role and show), and painting. The initial download
 happens before the start barrier, so it is outside the measured window; the cold-start burst is the

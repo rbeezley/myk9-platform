@@ -45,7 +45,13 @@ export function WhereToBe({ entries, showId, renderActions }: WhereToBeProps) {
     showId
   );
   const { data: trials } = useShowTrials(showId);
-  if (scheduleEntries.length === 0) return null;
+  if (scheduleEntries.length === 0) {
+    return (
+      <p className="text-sm text-muted-foreground">
+        No classes on your run schedule. By dog lists withdrawn, pulled or expired entries.
+      </p>
+    );
+  }
   // Validated through the registries helper; a trial not loaded yet has no
   // entry, and an unresolved zone makes no "past day" claim (see neverRan).
   const timezoneByTrialId = new Map(

@@ -18,7 +18,7 @@ import type { ShowClassRowProps } from './ShowClassRow';
 
 export type ShowDayClassActionsProps = Omit<
   ShowClassRowProps,
-  'onPaper' | 'refundNote' | 'waitlistNothingDue' | 'movedUpFrom'
+  'onPaper' | 'refundNote' | 'waitlistNothingDue' | 'movedUpFrom' | 'seenResultReleaseKeys'
 >;
 
 export function ShowDayClassActions({
@@ -30,7 +30,6 @@ export function ShowDayClassActions({
   showId,
   checkInContext,
   showTrialNumber,
-  seenResultReleaseKeys,
   editableOrderIds,
   onCheckInClass,
   onOpenCheckIn,
@@ -52,7 +51,6 @@ export function ShowDayClassActions({
           visibility: buildResultCardVisibility(cls),
         })
       : null;
-  const unseen = result != null && !seenResultReleaseKeys.has(result.releaseKey);
 
   return (
     <div className="flex flex-wrap items-center justify-end gap-x-4 gap-y-1 px-3">
@@ -68,7 +66,7 @@ export function ShowDayClassActions({
       )}
       {result && (
         <button type="button" onClick={() => onResultRevealClick(result)} className={LINK_CLASS}>
-          {unseen ? 'New result' : 'Result card'}
+          Result card
         </button>
       )}
       <Button

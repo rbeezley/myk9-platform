@@ -33,8 +33,8 @@ vi.mock('@/hooks/useDogStoreCompat', () => ({ useDogStoreCompat: vi.fn() }));
 vi.mock('@/hooks/useShowStoreCompat', () => ({ useShowStoreCompat: vi.fn() }));
 vi.mock('@/hooks/useAuthContext', () => ({ useAuthContext: vi.fn() }));
 vi.mock('@/components/shows/tabs/WhereToBe', () => ({
-  WhereToBe: ({ entries }: { entries: unknown[] }) => (
-    <div data-testid="where-to-be">{entries.length}</div>
+  WhereToBe: ({ entries }: { entries: { entryId: string }[] }) => (
+    <div data-testid="where-to-be">{entries.map(entry => entry.entryId).join(',')}</div>
   ),
 }));
 vi.mock('@/components/shows/tabs/showEntries/ShowDogEntries', () => ({
@@ -107,7 +107,7 @@ const ROWS: SubmittedEntryDbRow[] = [
 ];
 
 const EXPECTED_HISTORY_COUNT = 5;
-const EXPECTED_SCHEDULED_RUNS = 3;
+const SCHEDULED_IDS = ['e1', 'e5', 'e6'];
 
 function tabBadgeCount(): number {
   const projection = buildSubmittedEntryProjection({
@@ -156,8 +156,8 @@ describe('show page entry counts reconcile (MYK9-387)', () => {
   it('lists only the runs that actually run under By day', () => {
     renderTab();
 
-    // The tab badge counts the history set; withdrawn and promotion-expired rows do not run.
-    expect(screen.getByTestId('where-to-be')).toHaveTextContent(String(EXPECTED_SCHEDULED_RUNS));
-    expect(EXPECTED_HISTORY_COUNT).toBeGreaterThan(EXPECTED_SCHEDULED_RUNS);
+    // The badge's history set is these runs plus the withdrawn and the promotion-expired row.
+    expect(screen.getByTestId('where-to-be')).toHaveTextContent(SCHEDULED_IDS.join(','));
+    expect(tabBadgeCount() - SCHEDULED_IDS.length).toBe(2);
   });
 });

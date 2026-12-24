@@ -177,7 +177,7 @@ export function ShowDogEntries({
   const renderDayActions = (entryId: string) => {
     if (!group || !shared) return null;
     const { ordersById, row } = shared;
-    for (const dog of group.dogs) {
+    for (const dog of group.dogs.map(withoutMovedSources)) {
       const cls = dog.classes.find(one => one.id === entryId);
       if (!cls) continue;
       return (

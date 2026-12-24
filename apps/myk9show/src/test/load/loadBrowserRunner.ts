@@ -634,7 +634,7 @@ async function runPrimaryWorkflow(
 
     case 'exhibitor-read':
       await timedGoto(page, `/shows/${target.showId}?tab=my-entries`, metrics);
-      await page.getByRole('heading', { name: 'My run schedule' }).waitFor();
+      await page.getByTestId('show-my-entries').waitFor();
       return emptySessionResult();
 
     case 'run-order-read':

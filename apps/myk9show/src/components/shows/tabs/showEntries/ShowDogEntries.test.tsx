@@ -179,6 +179,20 @@ describe('ShowDogEntries', () => {
     expect(byDog).toContain('Payment and receipt');
   });
 
+  it('leaves a moved class out of the By day actions too', async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    setData([
+      makeEntry('e1', 'Maggie', [
+        makeClass('a', { status: 'moved', entryStatusKind: 'moved' }),
+        makeClass('new'),
+      ]),
+    ]);
+    renderDogs();
+
+    await user.click(screen.getByRole('button', { name: 'By day' }));
+    expect(screen.queryByRole('button', { name: /open actions$/ })).not.toBeInTheDocument();
+  });
+
   it('drops the old row of a moved dog, as the tab badge does', () => {
     setData([
       makeEntry('e1', 'Maggie', [

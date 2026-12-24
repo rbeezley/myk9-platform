@@ -120,4 +120,12 @@ describe('RoleSidebar', () => {
 
     expect(screen.getByRole('link', { name: /Dashboard/ })).toHaveClass('min-h-11');
   });
+
+  it('keeps Shows lit for a judge on a show opened from it (MYK9-3561)', () => {
+    const config = buildUnifiedSidebarConfig([UserRole.JUDGE]);
+
+    render(<RoleSidebar config={config} variant="rail" />, { initialRoute: '/shows/abc' });
+
+    expect(screen.getByRole('link', { name: 'Shows' })).toHaveAttribute('aria-current', 'page');
+  });
 });

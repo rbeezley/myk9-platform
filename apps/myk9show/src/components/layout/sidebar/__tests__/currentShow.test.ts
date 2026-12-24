@@ -100,18 +100,31 @@ describe('pin memory', () => {
     expect(localStorage.getItem('myk9:current-show-choice')).toBeNull();
   });
 
-  it('answers none when storage throws', () => {
-    const spy = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+  it('reads none, and writes silently, when storage throws', () => {
+    const blocked = () => {
       throw new Error('blocked');
-    });
-    expect(readPinnedShowIds()).toEqual([]);
-    spy.mockRestore();
+    };
+    const spies = (['getItem', 'setItem', 'removeItem'] as const).map(method =>
+      vi.spyOn(Storage.prototype, method).mockImplementation(blocked)
+    );
+    try {
+      expect(readPinnedShowIds()).toEqual([]);
+      expect(() => writePinnedShowIds(['x'])).not.toThrow();
+      expect(() => writePinnedShowIds([])).not.toThrow();
+    } finally {
+      spies.forEach(spy => spy.mockRestore());
+    }
   });
 });
 
 describe('truncateRailTitle', () => {
-  it('keeps short names and cuts long ones at a word', () => {
-    expect(truncateRailTitle('Fall Classic')).toBe('Fall Classic');
-    expect(truncateRailTitle('Heartland Spring Nosework Trial')).toBe('Heartland Spring…');
+  it.each([
+    ['Spring Trial', 'Spring Trial'],
+    ['  Spring Trial  ', 'Spring Trial'],
+    ['Heartland Spring Nosework Trial', 'Heartland Spring…'],
+    ['Heartland Nosework Trial', 'Heartland Nosework…'],
+    ['Supercalifragilisticexpialidocious', 'Supercalifragilist…'],
+  ])('%s -> %s', (name, expected) => {
+    expect(truncateRailTitle(name)).toBe(expected);
   });
 });

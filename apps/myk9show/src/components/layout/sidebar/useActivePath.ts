@@ -73,7 +73,8 @@ export function useActivePath(allHrefs: string[], dashboardHref: string) {
     });
     if (hasMoreSpecificRoute) return false;
 
-    if (href === dashboardHref) return location.pathname === hrefPathname;
+    // A judge's fallback dashboard is /shows itself, which still owns the pages under it.
+    if (href === dashboardHref && href !== '/shows') return location.pathname === hrefPathname;
 
     return location.pathname.startsWith(hrefPathname + '/');
   };

@@ -54,6 +54,16 @@ for case in "jwt|const serviceKey = '$jwt';" \
   previous=$removed
 done
 
+# The remedy the failure message gives for a false positive.
+echo "key=sb_secret_$(random 'A-Za-z0-9' 32)" >"$tmp/fixture.txt"
+added=$(commit add)
+expect 3 "a flagged fixture fails" "$previous" "$added"
+sed -n 's/^.*Fingerprint: *//p' "$tmp.log" >"$tmp/.gitleaksignore"
+accepted=$(commit accept)
+expect 0 "and passes once a later commit accepts its fingerprint" "$previous" "$accepted"
+rm "$tmp/fixture.txt" "$tmp/.gitleaksignore"
+previous=$(commit tidy)
+
 # A credential typed into a merge conflict resolution is in no ordinary diff.
 g checkout -q -b side
 echo side >"$tmp/a.txt"

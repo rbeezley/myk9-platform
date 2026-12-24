@@ -1,5 +1,6 @@
 # Secret scanning for every pull request (scripts/ci/secret-scan.sh, MYK9-3446).
-# False positive? Put `gitleaks:allow` in a comment on that line.
+# False positive? Add its fingerprint to .gitleaksignore, or have `gitleaks:allow`
+# on the line in the commit that introduces it (a later commit is too late).
 title = "myk9-platform"
 
 [extend]

@@ -62,8 +62,10 @@ if [[ $status -eq 3 ]]; then
   cat >&2 <<'MSG'
 secret-scan: possible credential in this change.
   Real: rotate it now (the repository is public), then remove it from the branch's history.
-  False positive or test fixture: add `gitleaks:allow` in a comment on that line.
-  A later commit that only deletes the line does not clear the finding.
+  False positive or test fixture: add the Fingerprint printed above to .gitleaksignore,
+    in any commit. Or amend or rebase so that `gitleaks:allow` is on the line in the
+    commit that introduced it; adding the comment in a later commit does not clear it.
+  A later commit that only deletes the line does not clear the finding either.
 MSG
 fi
 exit "$status"

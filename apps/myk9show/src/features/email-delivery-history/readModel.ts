@@ -1,3 +1,5 @@
+import type { LifecycleEmailStepType } from '@/features/lifecycle-emails/types';
+
 export type EmailDeliveryStatus =
   'delivered' | 'sent' | 'bounced' | 'failed' | 'complained' | 'unavailable';
 
@@ -169,21 +171,34 @@ function formatRecipient(name: string | null, email: string | null): string {
   return safeName || safeEmail || 'Details unavailable';
 }
 
+/**
+ * MYK9-3501: each automatic email named in plain words. Typed by step so a new step cannot ship
+ * without a label.
+ */
+const LIFECYCLE_TYPE_LABELS: Record<LifecycleEmailStepType, string> = {
+  accepted: 'Entry accepted',
+  waitlisted: 'Entry waitlisted',
+  two_week_reminder: 'Two-week reminder',
+  day_before_reminder: 'Day-before reminder',
+  results_available: 'Results available',
+  registration_number_needed: 'Registration number needed',
+  // MYK9-2124: sent by the server on its own, so it names what happened to the show.
+  show_changed: 'Date or venue changed',
+  // MYK9-2125: the same, when a class's judge changes.
+  judge_changed: 'Judge changed',
+  // MYK9-2126: and when the secretary edits, moves or pulls their entry.
+  entry_changed: 'Entry changed',
+  // MYK9-2001: when she pulls or withdraws.
+  pulled_out: 'Pulled out',
+  // MYK9-2249: and when the secretary denies a refund.
+  refund_denied: 'Refund denied',
+  // MYK9-2127: and when the show is cancelled.
+  show_cancelled: 'Show cancelled',
+};
+
 function getEmailTypeLabel(sourceKind: string, lifecycleStepType: string | null): string {
   if (sourceKind === 'lifecycle' && lifecycleStepType) {
-    // MYK9-2124: sent by the server on its own, so it names what happened to the show.
-    if (lifecycleStepType === 'show_changed') return 'Date or venue changed';
-    // MYK9-2125: the same, when a class's judge changes.
-    if (lifecycleStepType === 'judge_changed') return 'Judge changed';
-    // MYK9-2126: and when the secretary edits, moves or pulls their entry.
-    if (lifecycleStepType === 'entry_changed') return 'Entry changed';
-    // MYK9-2001: when she pulls or withdraws.
-    if (lifecycleStepType === 'pulled_out') return 'Pulled out';
-    // MYK9-2249: and when the secretary denies a refund.
-    if (lifecycleStepType === 'refund_denied') return 'Refund denied';
-    // MYK9-2127: and when the show is cancelled.
-    if (lifecycleStepType === 'show_cancelled') return 'Show cancelled';
-    return `Lifecycle — ${lifecycleStepType.replace(/_/g, ' ')}`;
+    return LIFECYCLE_TYPE_LABELS[lifecycleStepType as LifecycleEmailStepType] ?? 'Email';
   }
   switch (sourceKind) {
     // MYK9-1999: the exhibitor's two entry emails, in the words her own email uses.

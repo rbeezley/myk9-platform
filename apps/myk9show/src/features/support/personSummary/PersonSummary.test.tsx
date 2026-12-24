@@ -130,6 +130,19 @@ describe('PersonSummary (MYK9-2400)', () => {
     ).toBeInTheDocument();
   });
 
+  // MYK9-3501: the status says who is waiting on whom.
+  it('says a waiting ticket is waiting on their reply', () => {
+    const ticket = {
+      id: 't1',
+      subject: 'Where is my entry?',
+      status: 'waiting',
+      createdAt: '2026-11-01T12:00:00Z',
+    };
+    mockAll({ tickets: done({ hasAccount: true, tickets: [ticket], errors: [] }) });
+    render(ui());
+    expect(screen.getByText(/Waiting on their reply/)).toBeInTheDocument();
+  });
+
   it('lists captured errors with a link to their ticket', () => {
     mockAll({
       tickets: {

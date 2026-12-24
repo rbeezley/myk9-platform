@@ -85,15 +85,22 @@ for (const width of [375, 1280]) {
     await expect(notice).toBeVisible({ timeout: 30000 });
     await expect(link).toBeVisible();
 
-    const noticeBox = (await notice.boundingBox())!;
-    const linkBox = (await link.boundingBox())!;
-    for (const box of [noticeBox, linkBox]) {
+    // Read both boxes in ONE frame. The page slides up as it enters, so two boundingBox() calls
+    // see it at two heights and the gap comes out short by however far it moved between them.
+    const [noticeBox, linkBox] = await hero.evaluate(element =>
+      ['.mg-hero__notice', '[data-testid="see-classes-link"]'].map(selector => {
+        const { x, y, width, height } = element.querySelector(selector)!.getBoundingClientRect();
+        return { x, y, width, height };
+      })
+    );
+    for (const box of [noticeBox!, linkBox!]) {
       expect(box.width).toBeGreaterThan(1);
       expect(box.height).toBeGreaterThan(1);
       expect(box.x).toBeGreaterThanOrEqual(0);
       expect(box.x + box.width).toBeLessThanOrEqual(width);
     }
-    // The link starts on a line below the box, with room between them.
-    expect(linkBox.y - (noticeBox.y + noticeBox.height)).toBeGreaterThanOrEqual(12);
+    // The link starts on a line below the box, with room between them: 12px on a phone by design.
+    // Half a pixel of slack for floating-point noise mid-slide.
+    expect(linkBox!.y - (noticeBox!.y + noticeBox!.height)).toBeGreaterThanOrEqual(11.5);
   });
 }

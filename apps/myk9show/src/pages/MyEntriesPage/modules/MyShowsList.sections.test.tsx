@@ -140,21 +140,86 @@ describe('MyShowsList sections', () => {
     expect(screen.getByRole('heading', { name: 'Prairie Past Trial' })).toBeInTheDocument();
   });
 
-  it('lists each upcoming show with its entries inline, no click needed', () => {
+  it("keeps today's show open and lists several upcoming shows as closed rows", () => {
     renderList();
+
+    const today = screen.getByRole('region', { name: 'Heartland Scent Work Classic' });
+    expect(within(today).getByText('Juni')).toBeInTheDocument();
+    expect(
+      within(today).getByRole('button', { name: 'Actions for Heartland Scent Work Classic' })
+    ).toBeInTheDocument();
 
     for (const [name, dog] of [
       ['Early Upcoming Trial', 'Biscuit'],
       ['Later Upcoming Trial', 'Nova'],
-      ['Heartland Scent Work Classic', 'Juni'],
     ] as const) {
       const region = screen.getByRole('region', { name });
-      expect(within(region).getByText(dog)).toBeInTheDocument();
-      expect(
-        within(region).getByRole('button', { name: `Actions for ${name}` })
-      ).toBeInTheDocument();
+      const row = within(region).getByRole('button', { name });
+      expect(row).toHaveAttribute('aria-expanded', 'false');
+      // The head names the dogs; the dog card and the Actions menu wait inside.
+      expect(row).toHaveAccessibleDescription(new RegExp(`${dog}$`));
+      expect(within(region).queryByRole('button', { name: `Actions for ${name}` })).toBeNull();
     }
     expect(screen.queryByTestId('master-detail-layout')).not.toBeInTheDocument();
+  });
+
+  it('opens an upcoming row in place, with its Actions menu and dog card inside', async () => {
+    const user = userEvent.setup();
+    renderList();
+    const region = screen.getByRole('region', { name: 'Early Upcoming Trial' });
+
+    await user.click(within(region).getByRole('button', { name: 'Early Upcoming Trial' }));
+
+    expect(within(region).getByRole('button', { name: 'Early Upcoming Trial' })).toHaveAttribute(
+      'aria-expanded',
+      'true'
+    );
+    expect(
+      within(region).getByRole('button', { name: 'Actions for Early Upcoming Trial' })
+    ).toBeInTheDocument();
+    expect(within(region).getByText('Early Upcoming Trial Container')).toBeInTheDocument();
+    // The other row stays as it was.
+    expect(screen.getByRole('button', { name: 'Later Upcoming Trial' })).toHaveAttribute(
+      'aria-expanded',
+      'false'
+    );
+  });
+
+  it('opens a single upcoming show by itself', () => {
+    renderList('/exhibitor/entries', {
+      filteredEntries: toOrders([
+        showRow('early', 'Early Upcoming Trial', 'Biscuit', '2026-11-07', '2026-11-08'),
+      ]),
+    });
+
+    expect(screen.getByRole('button', { name: 'Early Upcoming Trial' })).toHaveAttribute(
+      'aria-expanded',
+      'true'
+    );
+    expect(
+      screen.getByRole('button', { name: 'Actions for Early Upcoming Trial' })
+    ).toBeInTheDocument();
+  });
+
+  it('opens the row a link names, and only that one', () => {
+    renderList('/exhibitor/entries?show=show-later');
+
+    expect(screen.getByRole('button', { name: 'Later Upcoming Trial' })).toHaveAttribute(
+      'aria-expanded',
+      'true'
+    );
+    expect(screen.getByRole('button', { name: 'Early Upcoming Trial' })).toHaveAttribute(
+      'aria-expanded',
+      'false'
+    );
+  });
+
+  it('opens every upcoming row while a Status filter narrows the list', () => {
+    renderList('/exhibitor/entries', { selectedStatus: 'accepted' });
+
+    for (const name of ['Early Upcoming Trial', 'Later Upcoming Trial']) {
+      expect(screen.getByRole('button', { name })).toHaveAttribute('aria-expanded', 'true');
+    }
   });
 
   it('is the same column at 1024 and 390', () => {
@@ -162,9 +227,9 @@ describe('MyShowsList sections', () => {
       mockViewportWidth(width);
       const { unmount } = renderList();
       expect(screen.queryByTestId('master-detail-layout')).not.toBeInTheDocument();
-      expect(screen.getAllByRole('heading', { level: 3 }).map(h => h.textContent)).toContain(
-        'Early Upcoming Trial'
-      );
+      expect(
+        screen.getByRole('heading', { level: 3, name: 'Early Upcoming Trial' })
+      ).toBeInTheDocument();
       unmount();
     }
   });

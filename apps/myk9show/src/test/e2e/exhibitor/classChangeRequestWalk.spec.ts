@@ -164,6 +164,8 @@ const requestCard = (page: Page, dogName: string) =>
     .filter({ hasText: dogName });
 
 const SECRETARY_PATH = `/shows/${SHOW_ID}/entries?tab=exceptions&exception=move-ups`;
+/** Named by `?show=`, so the show's row is open on My Shows even beside other upcoming shows. */
+const EXHIBITOR_PATH = `/exhibitor/entries?show=${SHOW_ID}`;
 
 /**
  * The card is on the secretary's list once the page has read it. A secretary's fresh browser has
@@ -267,7 +269,7 @@ test.describe('Class change requests, exhibitor and secretary', () => {
   }) => {
     const entry = await seedDog('E2E CC Ask');
     const dogName = entry.callName;
-    const exhibitor = await signedInPage(browser, signInAsExhibitor, '/exhibitor/entries');
+    const exhibitor = await signedInPage(browser, signInAsExhibitor, EXHIBITOR_PATH);
 
     // MYK9-3180/3294: the row's Options menu holds one "Change or leave this class" door; Move to
     // a different class is its first choice.
@@ -342,7 +344,7 @@ test.describe('Class change requests, exhibitor and secretary', () => {
       class_change_target_class_id: TO_CLASS_ID,
     });
 
-    const exhibitor = await signedInPage(browser, signInAsExhibitor, '/exhibitor/entries');
+    const exhibitor = await signedInPage(browser, signInAsExhibitor, EXHIBITOR_PATH);
     await expectAfterReload(exhibitor, async () => {
       // The replica says "Change requested." first; the class name comes from an online read
       // after the page loads. 5 s per reload was too short on a busy runner (MYK9-2597 run).
@@ -376,7 +378,7 @@ test.describe('Class change requests, exhibitor and secretary', () => {
         special_requests: `Move-up denied: ${DECLINE_REASON}`,
       });
 
-    const exhibitor = await signedInPage(browser, signInAsExhibitor, '/exhibitor/entries');
+    const exhibitor = await signedInPage(browser, signInAsExhibitor, EXHIBITOR_PATH);
     const row = () => classRow(exhibitor, dogName, FROM_CLASS_NAME);
     // The door stays while the dog can still leave; only its Move choice follows the switch.
     const openDoor = async () => {

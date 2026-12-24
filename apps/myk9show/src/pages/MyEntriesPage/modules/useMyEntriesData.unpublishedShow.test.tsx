@@ -96,7 +96,8 @@ describe('My Shows: an entry in a show the exhibitor cannot read (MYK9-1147)', (
     expect(
       screen.getByRole('heading', { level: 3, name: 'Show not published yet' })
     ).toBeInTheDocument();
-    expect(screen.getByText('Juni')).toBeInTheDocument();
+    // Once in the row's head (its only fact: no date, no place) and once on the dog card.
+    expect(screen.getAllByText('Juni')).toHaveLength(2);
     expect(screen.getByText('Paid')).toBeInTheDocument();
     expect(screen.getByText('Class not published yet')).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/Unknown Show|Unknown Class/);

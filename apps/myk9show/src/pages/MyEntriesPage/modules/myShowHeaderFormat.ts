@@ -81,3 +81,40 @@ export function formatDogNamesPossessive(names: string[], maxNamed = 3): string 
   }
   return `${list.slice(0, -1).join(', ')} and ${list[list.length - 1]}'s`;
 }
+
+/** The calendar date block on a collapsed show row: a month band over the day or days. */
+export interface ShowDateBlockText {
+  /** "FEB", or "OCT–NOV" for a show that crosses a month boundary. */
+  month: string;
+  /** "6", "6–8", or "31–1" when the month band names both months. */
+  days: string;
+}
+
+/**
+ * The date block's text, read with the same local calendar getters as the header line. Returns
+ * null when the start date is missing or unparseable, so the row shows no block rather than a
+ * blank one. A backwards end date reads as one day, as in `formatShowHeaderDateRange`.
+ */
+export function formatShowDateBlock(
+  showDate: Date | undefined,
+  showEndDate?: Date
+): ShowDateBlockText | null {
+  if (!isRenderable(showDate)) return null;
+  const monthOf = (date: Date) =>
+    date.toLocaleDateString('en-US', { month: 'short' }).toUpperCase();
+  const single = { month: monthOf(showDate), days: String(showDate.getDate()) };
+  if (
+    !isRenderable(showEndDate) ||
+    sameCalendarDay(showDate, showEndDate) ||
+    showEndDate.getTime() < showDate.getTime()
+  ) {
+    return single;
+  }
+  const sameMonth =
+    showDate.getFullYear() === showEndDate.getFullYear() &&
+    showDate.getMonth() === showEndDate.getMonth();
+  return {
+    month: sameMonth ? single.month : `${single.month}–${monthOf(showEndDate)}`,
+    days: `${showDate.getDate()}–${showEndDate.getDate()}`,
+  };
+}

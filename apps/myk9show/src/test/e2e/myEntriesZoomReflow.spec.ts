@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { openUpcomingShowRows } from './helpers/myShowsRows';
 import { signInAsExhibitor } from './helpers/testUsers';
 import { expectNoHorizontalScroll } from './shared/horizontalOverflow';
 
@@ -93,6 +94,7 @@ function registerZoomReflowChecks(
         await expect(page.getByRole('heading', { name: 'My Shows', level: 1 })).toBeVisible({
           timeout: 15_000,
         });
+        await openUpcomingShowRows(page);
 
         // Every control is in the open on the dog-first card, so there is
         // nothing to expand — but the spec must still prove it found some.
@@ -258,6 +260,7 @@ test.describe('My Shows reflows with 150% text on a 320 px phone', () => {
     await expect(page.getByRole('heading', { name: 'My Shows', level: 1 })).toBeVisible({
       timeout: 15_000,
     });
+    await openUpcomingShowRows(page);
     await expect(page.locator('.myk9-entries-dog-card').first()).toBeVisible();
     // The control that overflowed must be on the page, or this case proves nothing: the seeded
     // demo exhibitor owes entry fees, so Needs your attention shows Finish paying.

@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { signInAsExhibitor } from './helpers/testUsers';
+import { openUpcomingShowRows } from './helpers/myShowsRows';
 import { goOffline, reportOffline } from './helpers/offlineBackend';
 import { addUnreadableShows, UNREADABLE_SHOWS } from './helpers/unreadableShows';
 import { SHOW_NOT_PUBLISHED_LABEL } from '../../lib/showNotPublished';
@@ -61,6 +62,7 @@ async function openPastShows(page: Page): Promise<void> {
 /** The show titles and class names My Entries shows, counted, without the missing-row fallbacks. */
 async function visibleNames(page: Page): Promise<VisibleNames> {
   await openPastShows(page);
+  await openUpcomingShowRows(page);
   const read = async (selector: string) => {
     const counts: Record<string, number> = {};
     for (const raw of await page.locator(selector).allInnerTexts()) {

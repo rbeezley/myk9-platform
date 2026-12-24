@@ -11,8 +11,6 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('../supabaseClient', () => ({
   supabase: { from: mocks.from },
-  createDatabaseError: vi.fn(),
-  logQuery: vi.fn(),
 }));
 vi.mock('@/services/replication/entriesShowSyncState', () => ({
   assertShowEntriesNotForeign: vi.fn(async () => undefined),

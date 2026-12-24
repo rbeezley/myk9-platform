@@ -33,6 +33,7 @@ import { useMyShowJudges } from '@/pages/MyEntriesPage/modules/useMyShowJudges';
 import {
   groupEntriesByShow,
   indexOrdersById,
+  type MyShowClass,
   type MyShowDog,
 } from '@/pages/MyEntriesPage/modules/groupEntriesByShow';
 import { buildDayCheckInContext, trialDayState } from '@/pages/MyEntriesPage/modules/dayCheckIn';
@@ -45,6 +46,7 @@ import {
 import { TodayPanel } from '@/pages/MyEntriesPage/modules/TodayPanel';
 import { buildTodayPanel } from '@/pages/MyEntriesPage/modules/myShowsToday';
 import { ShowDogCard } from './ShowDogCard';
+import { ShowDayClassActions } from './ShowDayClassActions';
 import { useShowEntriesViewChoice } from './useShowEntriesViewChoice';
 import { useShowDogData } from './useShowDogData';
 import { useShowWaitlist } from './useShowWaitlist';
@@ -59,10 +61,10 @@ import '@/styles/myk9-my-shows.css';
 
 export interface ShowDogEntriesProps {
   showId: string;
-  /** The day-by-day view (`WhereToBe`). */
-  byDay: ReactNode;
-  /** The tab's own blocks, kept below the Today panel. */
-  intro?: ReactNode;
+  /** The day-by-day view (`WhereToBe`), given each row's class actions. */
+  byDay: (renderActions: (entryId: string) => ReactNode) => ReactNode;
+  /** The wait list notice, kept below the Today panel. */
+  notice?: ReactNode;
   /** Set on a move-up destination row, keyed by entry id. */
   movedUpFromByEntryId: ReadonlyMap<string, string>;
   /** Changes when the page's own entries for this show do. */
@@ -86,7 +88,7 @@ function withoutMovedSources(dog: MyShowDog): MyShowDog {
 export function ShowDogEntries({
   showId,
   byDay,
-  intro,
+  notice,
   movedUpFromByEntryId,
   pageRevision,
 }: ShowDogEntriesProps) {
@@ -138,38 +140,22 @@ export function ShowDogEntries({
     [group, now, selfCheckinByClassId]
   );
 
-  const renderDogs = () => {
-    if (isLoading) return <EntriesLoadingSkeleton />;
-    if (!group) {
-      return isError ? (
-        <EntriesLoadErrorCard refreshing={refreshing} onRetry={refreshEntries} />
-      ) : (
-        <p className="text-sm text-muted-foreground">
-          Your class actions are not available here yet.{' '}
-          <Link to="/exhibitor/entries" className="font-medium text-primary hover:underline">
-            Open My Shows
-          </Link>
-        </p>
-      );
-    }
-
-    const checkInContext = buildDayCheckInContext(group, now, selfCheckinByClassId);
+  // What the rows of both views share.
+  const rowsOf = (shown: NonNullable<typeof group>) => {
+    const checkInContext = buildDayCheckInContext(shown, now, selfCheckinByClassId);
     const money = deriveShowMoneyState(orders, now, source);
-    const moneyUnknown = money.kind === 'unknown';
-    const orderStates = group.orders.map(order => ({
+    const orderStates = shown.orders.map(order => ({
       order,
       state: deriveMyEntryCardState(order, now, selfCheckinByClassId),
     }));
     const editableOrders = orderStates.filter(s => s.state.canEdit).map(s => s.order);
     const entryWindowText =
-      editableOrders.length > 0 && group.entryCloseDate
-        ? `Change entries through ${formatShortCalendarDate(group.entryCloseDate)}`
+      editableOrders.length > 0 && shown.entryCloseDate
+        ? `Change entries through ${formatShortCalendarDate(shown.entryCloseDate)}`
         : !checkInContext.isPastShow && orderStates.some(s => s.state.canRequestPostDeadlineHelp)
           ? 'Entries closed'
           : null;
-    const refunds = refundNotesByDog(group.orders, source);
-    const classRefunds = refundNotesByClass(group.orders, source);
-    const ordersById = indexOrdersById(group);
+    const ordersById = indexOrdersById(shown);
     const row = {
       showId,
       checkInContext,
@@ -182,6 +168,53 @@ export function ShowDogEntries({
       onClassChanged: refreshEntries,
       onResultRevealClick: reveal.openResultReveal,
     };
+    return { checkInContext, money, editableOrders, entryWindowText, ordersById, row };
+  };
+  const shared = group ? rowsOf(group) : null;
+  const leaveClass = (dog: MyShowDog, cls: MyShowClass, classWhen: string) =>
+    dialogs.openLeaveClass(leaveClassTarget(dog, cls, classWhen, showId));
+
+  const renderDayActions = (entryId: string) => {
+    if (!group || !shared) return null;
+    const { ordersById, row } = shared;
+    for (const dog of group.dogs) {
+      const cls = dog.classes.find(one => one.id === entryId);
+      if (!cls) continue;
+      return (
+        <ShowDayClassActions
+          {...row}
+          cls={cls}
+          dogName={dog.dogName}
+          dogClassIds={new Set(dog.classes.flatMap(one => one.classId ?? []))}
+          order={ordersById[cls.orderId]}
+          judgeName={cls.classId ? judgeByClassId[cls.classId] : undefined}
+          onCheckInClass={one => dialogs.checkInClassesForDay(dog, [one])}
+          onLeaveClass={(one, classWhen) => leaveClass(dog, one, classWhen)}
+        />
+      );
+    }
+    return null;
+  };
+
+  const renderDogs = () => {
+    if (isLoading) return <EntriesLoadingSkeleton />;
+    if (!group || !shared) {
+      return isError ? (
+        <EntriesLoadErrorCard refreshing={refreshing} onRetry={refreshEntries} />
+      ) : (
+        <p className="text-sm text-muted-foreground">
+          Your class actions are not available here yet.{' '}
+          <Link to="/exhibitor/entries" className="font-medium text-primary hover:underline">
+            Open My Shows
+          </Link>
+        </p>
+      );
+    }
+
+    const { checkInContext, money, editableOrders, entryWindowText, ordersById, row } = shared;
+    const moneyUnknown = money.kind === 'unknown';
+    const refunds = refundNotesByDog(group.orders, source);
+    const classRefunds = refundNotesByClass(group.orders, source);
 
     // An unpaid offer is not a submitted class, and its fee is not in the orders' money.
     const offerOpen =
@@ -247,9 +280,7 @@ export function ShowDogEntries({
             movedUpFromByEntryId={movedUpFromByEntryId}
             row={row}
             onCheckInDay={dialogs.checkInClassesForDay}
-            onLeaveClass={(leavingDog, cls, classWhen) =>
-              dialogs.openLeaveClass(leaveClassTarget(leavingDog, cls, classWhen, showId))
-            }
+            onLeaveClass={leaveClass}
           />
         ))}
         {calendarOpen && (
@@ -265,7 +296,7 @@ export function ShowDogEntries({
   };
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4" data-testid="show-my-entries">
       <TodayPanel
         model={today}
         onCheckIn={dialogs.checkInClassesForDay}
@@ -277,7 +308,7 @@ export function ShowDogEntries({
         seenResultReleaseKeys={reveal.seenResultReleaseKeys}
         onResultRevealClick={reveal.openResultReveal}
       />
-      {intro}
+      {notice}
       <ViewSwitch
         label="How to list your entries"
         options={ENTRY_VIEWS}
@@ -285,7 +316,7 @@ export function ShowDogEntries({
         onChange={chooseView}
       />
 
-      {view === 'day' ? byDay : renderDogs()}
+      {view === 'day' ? byDay(renderDayActions) : renderDogs()}
 
       {/* Outside the view switch so a dialog never unmounts under the exhibitor. */}
       <MyEntriesDialogGroup

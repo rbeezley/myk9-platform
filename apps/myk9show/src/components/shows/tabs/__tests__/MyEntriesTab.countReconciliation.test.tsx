@@ -38,10 +38,16 @@ vi.mock('@/components/shows/tabs/WhereToBe', () => ({
   ),
 }));
 vi.mock('@/components/shows/tabs/showEntries/ShowDogEntries', () => ({
-  ShowDogEntries: ({ byDay, intro }: { byDay: React.ReactNode; intro: React.ReactNode }) => (
+  ShowDogEntries: ({
+    byDay,
+    notice,
+  }: {
+    byDay: (renderActions: () => null) => React.ReactNode;
+    notice: React.ReactNode;
+  }) => (
     <>
-      {intro}
-      {byDay}
+      {notice}
+      {byDay(() => null)}
     </>
   ),
 }));
@@ -87,8 +93,7 @@ function row(
  * destination) — plus a second dog so the dog counts differ from the row count.
  *
  *   history (tab badge)  : 5  (6 rows − 1 superseded `moved` source)
- *   run schedule (header): 3  (− withdrawn, − promotion-expired)
- *   schedule dog count   : 2
+ *   run schedule (By day): 3  (− withdrawn, − promotion-expired)
  */
 const ROWS: SubmittedEntryDbRow[] = [
   row('e1', 'dog-1', 'class-1', 'confirmed'),
@@ -103,7 +108,6 @@ const ROWS: SubmittedEntryDbRow[] = [
 
 const EXPECTED_HISTORY_COUNT = 5;
 const EXPECTED_SCHEDULED_RUNS = 3;
-const EXPECTED_SCHEDULE_DOGS = 2;
 
 function tabBadgeCount(): number {
   const projection = buildSubmittedEntryProjection({
@@ -149,38 +153,11 @@ describe('show page entry counts reconcile (MYK9-387)', () => {
     expect(tabBadgeCount()).toBe(EXPECTED_HISTORY_COUNT);
   });
 
-  it('states the run-schedule figure in RUNS, not classes, and names the remainder', () => {
+  it('lists only the runs that actually run under By day', () => {
     renderTab();
 
-    expect(
-      screen.getByText(
-        new RegExp(
-          `${EXPECTED_SCHEDULED_RUNS} scheduled runs across ${EXPECTED_SCHEDULE_DOGS} dogs`
-        )
-      )
-    ).toBeInTheDocument();
-    // The gap between the two figures is stated, not left to be inferred.
-    expect(
-      // MYK9-632: "scratched" is the stored value, "pulled" is the word.
-      screen.getByText(/2 other entries \(withdrawn, pulled, moved up, or expired\)/)
-    ).toBeInTheDocument();
-    // The old wording called these "classes", which read as a contradiction of
-    // the tab badge. It must not come back.
-    expect(screen.queryByText(/scheduled runs.*classes across/)).toBeNull();
-  });
-
-  it('keeps the history set the two figures share identical', () => {
-    renderTab();
-
-    // WhereToBe receives the schedule set; the header states how many more the exhibitor
-    // holds. Together they are the history set the tab badge counts. The hook and the page
-    // projection implement move-up suppression separately; if either drifts, these numbers
-    // stop matching.
+    // The tab badge counts the history set; withdrawn and promotion-expired rows do not run.
     expect(screen.getByTestId('where-to-be')).toHaveTextContent(String(EXPECTED_SCHEDULED_RUNS));
-    const stated = screen.getByText(/other entries \(withdrawn/).textContent ?? '';
-    const offSchedule = Number(/(\d+) other entries/.exec(stated)?.[1]);
-    expect(EXPECTED_SCHEDULED_RUNS + offSchedule).toBe(tabBadgeCount());
-    expect(tabBadgeCount()).toBe(EXPECTED_HISTORY_COUNT);
     expect(EXPECTED_HISTORY_COUNT).toBeGreaterThan(EXPECTED_SCHEDULED_RUNS);
   });
 });

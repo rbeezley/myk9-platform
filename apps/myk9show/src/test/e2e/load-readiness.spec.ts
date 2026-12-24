@@ -28,9 +28,9 @@ const surfaces = [
   },
   { name: 'Show home', path: `/shows/${LOAD_SHOW_ID}`, heading: 'Your show' },
   {
-    name: 'My run schedule',
+    name: 'My Entries',
     path: `/shows/${LOAD_SHOW_ID}?tab=my-entries`,
-    heading: 'My run schedule',
+    testId: 'show-my-entries',
   },
 ];
 
@@ -56,7 +56,7 @@ for (const surface of surfaces) {
       const key = `${response.status()} ${url.pathname}`;
       failures.set(key, (failures.get(key) ?? 0) + 1);
     });
-    if (surface.name === 'My run schedule') {
+    if (surface.name === 'My Entries') {
       expect(TEST_USERS.DEMO_EXHIBITOR.email).toBe('exhibitor@myk9t.com');
       await signInAsExhibitor(page, '/shows');
     } else {

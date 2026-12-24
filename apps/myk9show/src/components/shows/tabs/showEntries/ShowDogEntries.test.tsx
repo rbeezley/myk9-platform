@@ -1,3 +1,4 @@
+import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { screen, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -113,7 +114,12 @@ function dogsView(movedUpFrom: ReadonlyMap<string, string>, pageRevision = 'firs
   return (
     <ShowDogEntries
       showId="show-1"
-      byDay={<p>day view</p>}
+      byDay={renderActions => (
+        <>
+          <p>day view</p>
+          {renderActions('a')}
+        </>
+      )}
       movedUpFromByEntryId={movedUpFrom}
       pageRevision={pageRevision}
     />
@@ -151,6 +157,26 @@ describe('ShowDogEntries', () => {
     expect(within(card('Maggie')).queryByText('Class b')).not.toBeInTheDocument();
     expect(within(card('Daisy')).getByText('11')).toBeInTheDocument();
     expect(screen.queryByText('Rex')).not.toBeInTheDocument();
+  });
+
+  it('offers a By day row the same actions as its By dog row', async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    setData([makeEntry('e1', 'Maggie', [makeClass('a')])]);
+    renderDogs();
+
+    await user.click(screen.getByRole('button', { name: /^Class a, Maggie.*open actions$/ }));
+    const names = () =>
+      within(screen.getByRole('dialog'))
+        .getAllByRole('button')
+        .map(button => button.getAttribute('aria-label') ?? button.textContent);
+    const byDog = names();
+    await user.keyboard('{Escape}');
+
+    await user.click(screen.getByRole('button', { name: 'By day' }));
+    expect(screen.getByText('day view')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /^Class a, Maggie.*open actions$/ }));
+    expect(names()).toEqual(byDog);
+    expect(byDog).toContain('Payment and receipt');
   });
 
   it('drops the old row of a moved dog, as the tab badge does', () => {

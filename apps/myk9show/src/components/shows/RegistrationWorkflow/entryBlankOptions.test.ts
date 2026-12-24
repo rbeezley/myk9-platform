@@ -267,7 +267,8 @@ describe('buildRegistrationEntryBlankDownloads — one blank per dog', () => {
     classIds: string[],
     handlerAssignments: Parameters<
       typeof buildRegistrationEntryBlankDownloads
-    >[0]['handlerAssignments'] = {}
+    >[0]['handlerAssignments'] = {},
+    judgeOfB?: string
   ) =>
     buildRegistrationEntryBlankDownloads({
       show: { id: 'show-1', name: 'Show', startDate: '2026-08-08', endDate: '2026-08-09' },
@@ -278,7 +279,7 @@ describe('buildRegistrationEntryBlankDownloads — one blank per dog', () => {
       ],
       classes: [
         { id: 'a', trialId: 'akc-1', className: 'Novice Containers', judge: 'Judge One' },
-        { id: 'b', trialId: 'akc-1', className: 'Novice Interiors' },
+        { id: 'b', trialId: 'akc-1', className: 'Novice Interiors', judge: judgeOfB },
         { id: 'c', trialId: 'akc-2', className: 'Novice Containers', judge: 'Judge Two' },
         { id: 'u', trialId: 'ukc-1', className: 'Novice Vehicle' },
       ],
@@ -337,6 +338,15 @@ describe('buildRegistrationEntryBlankDownloads — one blank per dog', () => {
     expect(downloads.map(d => d.label)).toEqual([
       'Tera AKC entry blank (owner handling)',
       'Tera UKC entry blank (Jamie Smith)',
+    ]);
+  });
+
+  it('names both judges when the entered classes in a trial have different ones', () => {
+    const { downloads } = build(['a', 'b', 'c'], {}, 'Judge Three');
+
+    expect(downloads[0]?.options.judges).toEqual([
+      { trial_id: 'akc-1', judgeName: 'Judge One / Judge Three' },
+      { trial_id: 'akc-2', judgeName: 'Judge Two' },
     ]);
   });
 

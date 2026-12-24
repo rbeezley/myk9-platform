@@ -547,3 +547,40 @@ describe('buildEntryBlankProps — several classes', () => {
     expect(props.fees.totalAmount).toContain('60');
   });
 });
+
+describe('buildEntryBlankProps — two elements and two levels in one trial', () => {
+  const base = CLASSES[0]!;
+  const props = buildEntryBlankProps({
+    show: SHOW,
+    trials: TRIALS,
+    classes: [
+      base,
+      { ...base, id: 'cls-int', element: 'Interior' },
+      { ...base, id: 'cls-adv', element: 'Exterior', level: 'Advanced', section: null },
+    ],
+    judges: JUDGES,
+    club: CLUB,
+    secretary: SECRETARY,
+    entry: {
+      selections: ['cls-1', 'cls-int', 'cls-adv'].map(class_id => ({
+        trial_id: 'trial-1',
+        class_id,
+      })),
+    },
+  });
+
+  it('groups the entered line by level', () => {
+    expect(props.trials[0]!.elementsLabel).toBe(
+      'Entered: Novice A Container, Interior; Advanced Exterior'
+    );
+  });
+
+  it('ticks each entered element and level, and no other', () => {
+    const ticked = props.levelCells.filter(cell => cell.checked);
+    expect(ticked.map(cell => `${cell.level} ${cell.element}`).sort()).toEqual([
+      'Advanced Exteriors',
+      'Novice Containers',
+      'Novice Interiors',
+    ]);
+  });
+});

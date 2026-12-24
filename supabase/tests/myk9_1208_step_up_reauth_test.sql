@@ -8,6 +8,8 @@ BEGIN;
 
 INSERT INTO public.clubs (id, name)
 VALUES ('00000000-0000-0000-0000-000000120801', 'Step-up Test Club');
+-- MYK9-3489: this test is not about approval; an approved club may list anyone.
+UPDATE public.clubs SET authorized_at = now() WHERE id IN ('00000000-0000-0000-0000-000000120801');
 
 INSERT INTO public.people (id, first_name, last_name, auth_user_id)
 VALUES

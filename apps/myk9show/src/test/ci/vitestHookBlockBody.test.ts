@@ -21,7 +21,7 @@ const REPO_ROOT = resolve(__dirname, '../../../../..');
 const HOOKS = new Set(['beforeEach', 'afterEach', 'beforeAll', 'afterAll']);
 /** `hook(` + optional `async` + params + optional return type + `=>` + anything but `{`. */
 const CONCISE_HOOK_HINT =
-  /\b(?:before|after)(?:Each|All)\(\s*(?:async\s+)?(?:\([^()]*\)|[A-Za-z_$][\w$]*)\s*(?::[^=]*)?=>\s*(?!\{)/;
+  /\b(?:before|after)(?:Each|All)\(\s*(?:async\s+)?(?:\([^()]*\)|[A-Za-z_$][\w$]*)\s*(?::[^=]*)?=>(?!\s*\{)/;
 
 /** 1-based line numbers of hook calls whose first argument is a concise-body arrow. */
 export function conciseHookLines(source: string): number[] {

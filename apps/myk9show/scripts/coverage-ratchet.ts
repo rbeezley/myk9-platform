@@ -10,7 +10,7 @@
  *
  * Input is a `coverage-summary.json` produced by the `json-summary` vitest/
  * istanbul reporter (v8 provider). In CI this is the report merged from all
- * three `test-show` shards via `vitest --mergeReports` (see
+ * `test-show` shards via `vitest --mergeReports` (see
  * .github/workflows/ci.yml), so the ratchet always compares against the same
  * "whole app" coverage the shards jointly produce — not a single shard's
  * partial view.

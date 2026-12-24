@@ -117,7 +117,9 @@ describe('useAKCSubmissionData', () => {
         return {
           select: vi.fn().mockReturnThis(),
           eq: vi.fn().mockReturnThis(),
-          is: vi.fn().mockResolvedValue({
+          is: vi.fn().mockReturnThis(),
+          order: vi.fn().mockReturnThis(),
+          range: vi.fn().mockResolvedValue({
             data: [
               {
                 id: 'entry-1',
@@ -246,7 +248,9 @@ describe('useAKCSubmissionData', () => {
         return {
           select: vi.fn().mockReturnThis(),
           eq: vi.fn().mockReturnThis(),
-          is: vi.fn().mockResolvedValue({
+          is: vi.fn().mockReturnThis(),
+          order: vi.fn().mockReturnThis(),
+          range: vi.fn().mockResolvedValue({
             data: [
               {
                 id: 'e1',
@@ -345,7 +349,9 @@ describe('useAKCSubmissionData', () => {
         return {
           select: vi.fn().mockReturnThis(),
           eq: vi.fn().mockReturnThis(),
-          is: vi.fn().mockResolvedValue({
+          is: vi.fn().mockReturnThis(),
+          order: vi.fn().mockReturnThis(),
+          range: vi.fn().mockResolvedValue({
             data: [
               {
                 id: 'e1',
@@ -495,7 +501,9 @@ describe('useAKCSubmissionData', () => {
         return {
           select: vi.fn().mockReturnThis(),
           eq: vi.fn().mockReturnThis(),
-          is: vi.fn().mockResolvedValue({
+          is: vi.fn().mockReturnThis(),
+          order: vi.fn().mockReturnThis(),
+          range: vi.fn().mockResolvedValue({
             data: [
               {
                 id: 'e1',
@@ -619,7 +627,9 @@ describe('useAKCSubmissionData', () => {
         return {
           select: vi.fn().mockReturnThis(),
           eq: vi.fn().mockReturnThis(),
-          is: vi.fn().mockResolvedValue({
+          is: vi.fn().mockReturnThis(),
+          order: vi.fn().mockReturnThis(),
+          range: vi.fn().mockResolvedValue({
             data: [
               {
                 id: 'e1',

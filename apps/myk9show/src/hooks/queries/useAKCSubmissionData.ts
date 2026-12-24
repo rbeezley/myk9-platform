@@ -4,6 +4,8 @@ import { useQuery } from '@tanstack/react-query';
 import { isPendingEntryStatus } from '@/features/_shared/entryPendingStatus';
 import { queryKeys } from '@/lib/queryClient';
 import { supabase } from '@/services/database/supabaseClient';
+import { compareRunOrder, readAllEntryPages } from '@/services/database/entries/entryPagedRead';
+import { chunk, ID_CHUNK_SIZE } from '@/utils/chunkIds';
 import { useAuthContext } from '@/hooks/useAuthContext';
 import {
   resolveDogIdentityForOrganization,
@@ -40,6 +42,21 @@ function isWaitingForReview(row: {
   return checkIn === '' || checkIn === 'no-status';
 }
 
+/**
+ * Rows for an id list, one URL-sized batch at a time (MYK9-3505). Any failed batch throws: a
+ * missing dog, registration or owner would put blanks in the file AKC receives.
+ */
+async function readByIds<T>(
+  ids: string[],
+  read: (batch: string[]) => PromiseLike<{ data: unknown; error: unknown }>
+): Promise<T[]> {
+  const results = await Promise.all(chunk(ids, ID_CHUNK_SIZE).map(batch => read(batch)));
+  return results.flatMap(({ data, error }) => {
+    if (error) throw error;
+    return (data ?? []) as T[];
+  });
+}
+
 export function useAKCSubmissionData(showId: string) {
   const { user } = useAuthContext();
 
@@ -48,7 +65,7 @@ export function useAKCSubmissionData(showId: string) {
     queryFn: async (): Promise<AKCSubmissionDataWithWaiting> => {
       // Round 1: show + club, secretary profile, trials, entries — all parallel
       // (entries only need show_id, not trialIds, so can run upfront)
-      const [showRes, secretaryRes, trialsRes, entriesRes] = await Promise.all([
+      const [showRes, secretaryRes, trialsRes, pagedEntries] = await Promise.all([
         supabase.from('shows').select('id, name, club_id, clubs(name)').eq('id', showId).single(),
         supabase
           .from('people')
@@ -61,18 +78,23 @@ export function useAKCSubmissionData(showId: string) {
           .eq('show_id', showId)
           .is('deleted_at', null)
           .order('date'),
-        supabase
-          .from('view_authenticated_entry_results')
-          .select(
-            'id, dog_id, class_id, trial_id, armband, search_time_seconds, final_placement, result_status, entry_status, check_in_status, run_order'
-          )
-          .eq('show_id', showId)
-          .is('deleted_at', null),
+        // MYK9-3505: one response holds at most 1,000 rows, so the read is paged. A failed
+        // page throws, so the page never builds a file from part of the show.
+        readAllEntryPages(
+          () =>
+            supabase
+              .from('view_authenticated_entry_results')
+              .select(
+                'id, dog_id, class_id, trial_id, armband, search_time_seconds, final_placement, result_status, entry_status, check_in_status, run_order'
+              )
+              .eq('show_id', showId)
+              .is('deleted_at', null),
+          'akc_submission_read'
+        ),
       ]);
 
       if (showRes.error) throw showRes.error;
       if (trialsRes.error) throw trialsRes.error;
-      if (entriesRes.error) throw entriesRes.error;
 
       const showRow = showRes.data;
       const clubRow = showRow.clubs as { name: string } | null;
@@ -137,7 +159,7 @@ export function useAKCSubmissionData(showId: string) {
         trial_id: string;
         name: string;
       }>;
-      const entryRows = (entriesRes.data ?? []) as Array<{
+      const entryRows = pagedEntries.sort(compareRunOrder) as Array<{
         id: string;
         dog_id: string | null;
         class_id: string | null;
@@ -174,47 +196,42 @@ export function useAKCSubmissionData(showId: string) {
       // `.eq('organization', 'AKC')`, because that column is free text and has
       // drifted: the database holds both `AKC` and `AKC (American Kennel
       // Club)`. The old equality filter matched only the minority spelling.
-      const [dogsRes, dogRegsRes] = await Promise.all([
-        supabase.from('dogs').select('id, sex, owner_id, name, call_name').in('id', dogIds),
-        supabase
-          .from('dog_registrations')
-          // `id` and `created_at` are the resolver's tiebreak fields and must be
-          // selected, not just the display columns. `UNIQUE (dog_id,
-          // organization)` is an EXACT-STRING constraint (verified against the
-          // applied schema), so one dog may legitimately hold both an `AKC` row
-          // and an `AKC (American Kennel Club)` row. Both normalize to AKC, so
-          // the resolver sees two candidates; without these fields the
-          // comparator ties and falls back to unspecified PostgREST row order,
-          // and the submitted registration number could vary between runs.
-          //
-          // `is_primary` is live and must survive this organization-scoped read
-          // so duplicate normalized organization rows use the same ordering as
-          // every other registration surface.
-          .select(
-            'dog_id, id, created_at, is_primary, organization, registration_number, registered_name, breed, variety'
-          )
-          .in('dog_id', dogIds),
+      const [dogRows, registrationRows] = await Promise.all([
+        readByIds<{
+          id: string;
+          sex: string | null;
+          owner_id: string | null;
+          name: string;
+          call_name: string | null;
+        }>(dogIds, batch =>
+          supabase.from('dogs').select('id, sex, owner_id, name, call_name').in('id', batch)
+        ),
+        readByIds<DogRegistrationLike & { dog_id: string }>(dogIds, batch =>
+          supabase
+            .from('dog_registrations')
+            // `id` and `created_at` are the resolver's tiebreak fields and must be
+            // selected, not just the display columns. `UNIQUE (dog_id,
+            // organization)` is an EXACT-STRING constraint (verified against the
+            // applied schema), so one dog may legitimately hold both an `AKC` row
+            // and an `AKC (American Kennel Club)` row. Both normalize to AKC, so
+            // the resolver sees two candidates; without these fields the
+            // comparator ties and falls back to unspecified PostgREST row order,
+            // and the submitted registration number could vary between runs.
+            //
+            // `is_primary` is live and must survive this organization-scoped read
+            // so duplicate normalized organization rows use the same ordering as
+            // every other registration surface.
+            .select(
+              'dog_id, id, created_at, is_primary, organization, registration_number, registered_name, breed, variety'
+            )
+            .in('dog_id', batch)
+        ),
       ]);
 
-      if (dogsRes.error) throw dogsRes.error;
-      if (dogRegsRes.error) throw dogRegsRes.error;
-
-      const dogMap = new Map(
-        (
-          (dogsRes.data ?? []) as Array<{
-            id: string;
-            sex: string | null;
-            owner_id: string | null;
-            name: string;
-            call_name: string | null;
-          }>
-        ).map(d => [d.id, d])
-      );
+      const dogMap = new Map(dogRows.map(d => [d.id, d]));
 
       const registrationsByDog = new Map<string, DogRegistrationLike[]>();
-      for (const row of (dogRegsRes.data ?? []) as Array<
-        DogRegistrationLike & { dog_id: string }
-      >) {
+      for (const row of registrationRows) {
         const list = registrationsByDog.get(row.dog_id);
         if (list) list.push(row);
         else registrationsByDog.set(row.dog_id, [row]);
@@ -227,26 +244,24 @@ export function useAKCSubmissionData(showId: string) {
       ];
 
       // Round 4: owners
-      const ownersRes = await supabase
-        .from('people')
-        .select('id, first_name, last_name, street_address, city, state, zip_code, country')
-        .in('id', ownerIds);
-
-      if (ownersRes.error) throw ownersRes.error;
+      const ownerRows = await readByIds<{
+        id: string;
+        first_name: string;
+        last_name: string;
+        street_address: string | null;
+        city: string | null;
+        state: string | null;
+        zip_code: string | null;
+        country: string | null;
+      }>(ownerIds, batch =>
+        supabase
+          .from('people')
+          .select('id, first_name, last_name, street_address, city, state, zip_code, country')
+          .in('id', batch)
+      );
 
       const ownerMap = new Map(
-        (
-          (ownersRes.data ?? []) as Array<{
-            id: string;
-            first_name: string;
-            last_name: string;
-            street_address: string | null;
-            city: string | null;
-            state: string | null;
-            zip_code: string | null;
-            country: string | null;
-          }>
-        ).map(o => [
+        ownerRows.map(o => [
           o.id,
           {
             name: `${o.first_name} ${o.last_name}`.trim(),

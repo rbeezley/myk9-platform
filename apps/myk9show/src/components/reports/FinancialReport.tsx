@@ -29,7 +29,7 @@ import {
 } from './financialReportTotals';
 
 export const FORM_DETAILS_NOT_LOADED =
-  'Some entry forms did not load, so their dogs show an Unknown status and Free entries may be short. The money totals are not affected. Reload the page to try again.';
+  'Some entry forms did not load, so their dogs show an Unknown status and Free entries may be short. The money totals are not affected. Restart the app to try again.';
 
 interface FeeTotals {
   count: number;

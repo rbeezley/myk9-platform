@@ -17,7 +17,6 @@ const callerPaths = [
   'supabase/functions/send-lifecycle-email/lifecycle-email-shared.ts',
   'supabase/functions/send-registration-email/index.ts',
   'supabase/functions/send-results/index.ts',
-  'supabase/functions/send-waitlist-invite/index.ts',
   'supabase/functions/push-trigger-support-message/index.ts',
   // cron-process-payouts sends its club money emails through this shared sender (MYK9-1986).
   'apps/myk9show/supabase/functions/_shared/clubMoneyEmails.ts',

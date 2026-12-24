@@ -78,8 +78,6 @@ export const ANON_TABLE_ALLOWLIST: Readonly<Record<string, string>> = {
   show_visibility_settings: 'r',
   trial_visibility_overrides: 'r',
   class_visibility_overrides: 'r',
-  // The one anon write path: the pre-launch waitlist signup form. INSERT only.
-  platform_waitlist: 'a',
   // The definer-rights public results release gate.
   view_public_entry_results: 'r',
 };

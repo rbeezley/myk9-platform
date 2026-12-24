@@ -27,7 +27,6 @@ export const anonGrants = (over: Record<string, unknown> = {}) => ({
       'trials',
       'user_guide',
     ].map(name => ({ name, kind: 'r', privs: 'r' })),
-    { name: 'platform_waitlist', kind: 'r', privs: 'a' },
     { name: 'view_public_entry_results', kind: 'v', privs: 'r' },
   ],
   columns: [

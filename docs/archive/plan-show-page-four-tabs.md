@@ -1,10 +1,10 @@
 # Exhibitor show page: four tabs (MYK9-3463)
 
-> **Status:** Active
+> **Status:** Complete
 
 Owner picked layout A on 2026-12-23. Mockups: <https://claude.ai/artifact/HuuxbRECVZHvsBq39UHoEa>
 (boards `A-*`). This replaces the layout in
-[`plan-entered-exhibitor-show-page.md`](archive/plan-entered-exhibitor-show-page.md) (MYK9-3365).
+[`plan-entered-exhibitor-show-page.md`](plan-entered-exhibitor-show-page.md) (MYK9-3365).
 
 ## What the page is for
 

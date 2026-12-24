@@ -34,6 +34,8 @@ export const REPORT_SEARCH_ALIASES = {
   'ribbon-counts': ['ribbon', 'ribbons', 'rosettes', 'placements count', 'pack ribbons'],
   'financial-report': [
     'money',
+    'finance',
+    'finances',
     'owe',
     'outstanding',
     'revenue',

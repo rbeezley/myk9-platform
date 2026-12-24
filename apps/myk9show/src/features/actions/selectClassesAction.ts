@@ -16,7 +16,15 @@ export function buildSelectClassesAction(showId: string, onShowHome = false): Ap
     label: 'Select classes',
     // Owner wording, 2026-12-03 (MYK9-2754).
     description: 'Change several classes at once',
-    aliases: ['manage classes', 'bulk classes', 'judges', 'delete class', 'change judge'],
+    aliases: [
+      'manage classes',
+      'bulk classes',
+      'judges',
+      'delete class',
+      'change judge',
+      'change class',
+      'change classes',
+    ],
     href: onShowHome ? `?select=${SELECT_CLASSES}` : getSelectClassesHref(showId),
     group: 'tools-setup',
     icon: 'select-classes',

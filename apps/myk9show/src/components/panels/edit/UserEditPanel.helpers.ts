@@ -69,30 +69,40 @@ const userFormObject = z.object({
   emergencyPhone: z.string().optional(),
 });
 
-// Edit: a partly filled address must at least name a city and state.
-// Zod schema for UserFormData
-export const userFormSchema: z.ZodSchema<UserFormData> = userFormObject.superRefine((data, ctx) => {
-  // Conditional address validation: if any address field is filled, city and state are required
-  const hasAddressInfo =
-    data.address?.trim() || data.city?.trim() || data.state?.trim() || data.zipCode?.trim();
+const ADDRESS_PARTS = ['address', 'city', 'state', 'zipCode'] as const;
 
-  if (hasAddressInfo) {
-    if (!data.city?.trim()) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        message: 'Please enter a city when providing address information',
-        path: ['city'],
-      });
+/**
+ * Edit: a partly filled address must at least name a city and state. An address left as the panel
+ * opened it is not checked (MYK9-3507): people added with only a ZIP or a street exist, and a
+ * name change must not require inventing the rest.
+ */
+export const userEditFormSchema = (baseline?: UserFormData): z.ZodSchema<UserFormData> =>
+  userFormObject.superRefine((data, ctx) => {
+    if (baseline && ADDRESS_PARTS.every(part => data[part] === baseline[part])) return;
+
+    const hasAddressInfo =
+      data.address?.trim() || data.city?.trim() || data.state?.trim() || data.zipCode?.trim();
+
+    if (hasAddressInfo) {
+      if (!data.city?.trim()) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: 'Please enter a city when providing address information',
+          path: ['city'],
+        });
+      }
+      if (!data.state?.trim()) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: 'Please enter a state when providing address information',
+          path: ['state'],
+        });
+      }
     }
-    if (!data.state?.trim()) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        message: 'Please enter a state when providing address information',
-        path: ['state'],
-      });
-    }
-  }
-}) as z.ZodSchema<UserFormData>;
+  }) as z.ZodSchema<UserFormData>;
+
+// Zod schema for UserFormData
+export const userFormSchema = userEditFormSchema();
 
 /**
  * Add Person (MYK9-931): every address part is optional and independent. A mail-in
@@ -187,6 +197,23 @@ function judgeAffiliationToSave(
   return next === (initialData?.judgeAffiliation ?? '').trim() ? {} : { judgeAffiliation: next };
 }
 
+/**
+ * MYK9-3507: an address part goes out only when it differs from the value the panel opened with.
+ * A surface that never loaded the stored address opens with '' and must not clear it by saving a
+ * name; a box cleared on purpose still differs. With no baseline (Add Person) every part is sent.
+ */
+function addressToSave(
+  formData: UserFormData,
+  initialData: UserFormData | undefined
+): Pick<Partial<UserType>, 'address' | 'city' | 'state' | 'zipCode'> {
+  return Object.fromEntries(
+    ADDRESS_PARTS.filter(part => !initialData || formData[part] !== initialData[part]).map(part => [
+      part,
+      formData[part],
+    ])
+  );
+}
+
 // Convert form data back to UserType
 export const formDataToUser = (
   formData: UserFormData,
@@ -196,10 +223,7 @@ export const formDataToUser = (
   lastName: formData.lastName,
   email: formData.email,
   phone: formData.phone,
-  address: formData.address,
-  city: formData.city,
-  state: formData.state,
-  zipCode: formData.zipCode,
+  ...addressToSave(formData, initialData),
   // MYK9-570 / MYK9-664: emitted only when somebody typed one (write-only).
   ...juniorHandlerFieldsToSave(formData),
   ...judgeAffiliationToSave(formData, initialData),

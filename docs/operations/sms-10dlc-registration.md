@@ -224,12 +224,17 @@ Copy these. They are written to match what the code actually sends.
 > transactional alert tied to an event the recipient paid to enter. No
 > marketing or promotional messages are sent.
 
-**Sample messages** — these are the literal output of `buildProximitySms()` in
+**Sample messages** — samples 1–2 are the literal output of `buildProximitySms()` in
 `supabase/functions/_shared/sms/smsMessage.ts`:
 
 1. `Cooper (#314) is 3 dogs out in Excellent Interiors - myK9Show`
 2. `Cooper is up next in Novice - myK9Show`
 3. `myK9Show: You're signed up for ring alerts. Msg & data rates may apply. Msg frequency varies. Reply HELP for help, STOP to cancel.`
+
+4. `myK9Show code: 123456. Enter it to turn on text ring alerts. If you did not ask for this, ignore it.`
+
+Sample 4 is the verification code (`buildSmsOptInCode()`), the only message
+sent before consent is recorded.
 
 Sample 3 is the opt-in confirmation. It carries the full disclosure so the
 recurring alerts do not have to — that is permitted, and it is why alerts 1–2
@@ -244,7 +249,9 @@ remains blocked by the checklist below until the campaign is approved.
 > box reading: "Text me when my dog is close to the ring. By checking this box
 > I agree to receive SMS ring alerts from myK9Show at the number above. Msg &
 > data rates may apply. Msg frequency varies. Reply STOP to cancel, HELP for
-> help." The box is never pre-checked, consent is not bundled with any other
+> help." The user then chooses "Text me a code", and myK9Show texts a 6-digit
+> code to that number. Alerts are turned on only after the user enters the code
+> in their signed-in account. The box is never pre-checked, consent is not bundled with any other
 > agreement, and SMS alerts are not required to enter a show. The wording
 > shown, the timestamp, and the consented number are stored per user. The same
 > disclosure is published at https://myk9show.com/sms.

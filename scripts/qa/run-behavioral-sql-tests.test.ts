@@ -192,6 +192,7 @@ const launchCriticalSqlTests = [
   'judge_qualification_rpc_authorization_test.sql',
   'judge_qualification_suspension_preserved_test.sql',
   'notification_preferences_sms_rls_test.sql',
+  'myk9_3444_sms_opt_in_code_test.sql',
   'paperwork_prints_rls_test.sql',
   'placement_soft_delete_ranking_test.sql',
   'pre_rule_table_grants_test.sql',

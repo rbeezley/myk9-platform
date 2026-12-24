@@ -57,13 +57,23 @@ async function bounded<T>(step: PromiseLike<T>): Promise<T | undefined> {
   }
 }
 
+/** Moves on every sign-out or lost claim, so a late claim answer can tell. */
+let generation = 0;
+
+async function hidePrivateText(): Promise<void> {
+  generation += 1;
+  await setPushSignedOut(true);
+}
+
 /** Saves the endpoint for the signed-in account and records who claimed it. */
 export async function claimDevicePush(userId: string, data: Subscription) {
+  const startedAt = generation;
   const result = await (supabase as unknown as PushSubscriptionRpc).rpc(
     'claim_my_push_subscription',
     { p_endpoint: data.endpoint, p_p256dh: data.keys.p256dh, p_auth: data.keys.auth }
   );
-  if (!result.error) {
+  // A sign-out or account change while the server was answering wins.
+  if (!result.error && generation === startedAt && storedAccountId() === userId) {
     try {
       localStorage.setItem(OWNER_KEY, userId);
     } catch {
@@ -124,7 +134,7 @@ async function closeShownNotices(): Promise<void> {
 export async function deleteDevicePushRow(): Promise<() => Promise<void>> {
   const account = storedAccountId();
   // First, so closing the app part-way still leaves private text hidden.
-  await setPushSignedOut(true);
+  await hidePrivateText();
   const unmark = () => setPushSignedOut(false);
   if (!account || !(await hasWorker())) return unmark;
   const lookup = await bounded(lookupExistingSubscription());
@@ -141,7 +151,9 @@ export async function deleteDevicePushRow(): Promise<() => Promise<void>> {
   );
   return async () => {
     await unmark();
-    if (deleted?.data?.length && storedAccountId() === account) {
+    // Only a delete the server answered with "nothing" needs no restore.
+    const untouched = deleted && !deleted.error && !deleted.data?.length;
+    if (!untouched && storedAccountId() === account) {
       await bounded(claimDevicePush(account, subscription));
     }
   };
@@ -153,7 +165,7 @@ export async function deleteDevicePushRow(): Promise<() => Promise<void>> {
  */
 export async function dropStaleDevicePush({ signedOutNow = false } = {}): Promise<void> {
   const account = storedAccountId();
-  if (account === null) await setPushSignedOut(true);
+  if (!ruleHolds()) await hidePrivateText();
   // The claimant is back: its alerts may show their text again.
   else if (account && localStorage.getItem(OWNER_KEY) === account) await setPushSignedOut(false);
   if (ruleHolds() || !(await hasWorker())) return;

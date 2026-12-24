@@ -116,11 +116,17 @@ describe('releaseDevicePush', () => {
       expect(rows.rpc).not.toHaveBeenCalled();
     });
 
-    it('finishes when the row delete never answers', async () => {
+    it('restores after a delete that never answered, since it may have landed', async () => {
       storeSession({ id: 'user-a' });
       rows.select.mockReturnValue(new Promise(() => undefined));
+      let restore: () => Promise<void> = async () => undefined;
 
-      await settleAfterTimeout(deleteDevicePushRow);
+      await settleAfterTimeout(async () => {
+        restore = await deleteDevicePushRow();
+      });
+      await restore();
+
+      expect(rows.rpc).toHaveBeenCalled();
     });
 
     it('asks nothing of a browser with no service worker', async () => {
@@ -164,6 +170,7 @@ describe('releaseDevicePush', () => {
     });
 
     it("drops another account's subscription", async () => {
+      storeSession({ id: 'user-a' });
       await claimDevicePush('user-a', subscribed.subscription);
       storeSession({ id: 'user-b' });
 
@@ -181,7 +188,9 @@ describe('releaseDevicePush', () => {
     });
 
     it('hides private text while signed out, until the claimant is back', async () => {
+      storeSession({ id: 'user-a' });
       await claimDevicePush('user-a', subscribed.subscription);
+      localStorage.removeItem(deriveDefaultAuthStorageKey(import.meta.env.VITE_SUPABASE_URL || ''));
 
       await dropStaleDevicePush();
       expect(marker).toHaveBeenLastCalledWith(true);
@@ -189,6 +198,30 @@ describe('releaseDevicePush', () => {
       storeSession({ id: 'user-a' });
       await dropStaleDevicePush();
       expect(marker).toHaveBeenLastCalledWith(false);
+    });
+
+    it('hides private text for an account that is not the claimant', async () => {
+      storeSession({ id: 'user-a' });
+      await claimDevicePush('user-a', subscribed.subscription);
+      storeSession({ id: 'user-b' });
+      push.unsubscribeFromPush.mockRejectedValue(new Error('stuck'));
+
+      await dropStaleDevicePush();
+
+      expect(marker).toHaveBeenLastCalledWith(true);
+    });
+
+    it('ignores a claim that answers after sign-out started', async () => {
+      storeSession({ id: 'user-a' });
+      let answer: (value: { error: null }) => void = () => undefined;
+      rows.rpc.mockReturnValue(new Promise(resolve => (answer = resolve)));
+      const claim = claimDevicePush('user-a', subscribed.subscription);
+
+      await deleteDevicePushRow();
+      answer({ error: null });
+      await claim;
+
+      expect(marker).toHaveBeenLastCalledWith(true);
     });
 
     it('closes popups on a sign-out, not on an ordinary start', async () => {

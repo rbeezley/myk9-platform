@@ -137,6 +137,7 @@ DECLARE
   v_dedupe_key text;
   v_title text;
   v_alert_id uuid;
+  v_own_show boolean := false;
 BEGIN
   IF v_uid IS NULL THEN
     RAISE EXCEPTION 'Permission denied' USING ERRCODE = '42501';
@@ -152,15 +153,19 @@ BEGIN
 
   -- MYK9-3436: a passcode session never reports for the whole platform. A report
   -- that names no show is filed under the passcode's own show, resolved here so the
-  -- show-local day and the dedupe key follow that show.
+  -- show-local day and the dedupe key follow that show. Every current passcode role
+  -- counts here, exhibitor included: it files a report and grants nothing else.
   IF p_show_id IS NULL AND coalesce((auth.jwt() ->> 'is_anonymous')::boolean, false) THEN
-    p_show_id := private.get_current_ringside_staff_show_id()::uuid;
+    IF public.ringside_claim_generation_current() IS TRUE THEN
+      p_show_id := nullif(auth.jwt() -> 'app_metadata' ->> 'show_id', '')::uuid;
+    END IF;
     IF p_show_id IS NULL THEN
       RAISE EXCEPTION 'Sign in with an account to do this' USING ERRCODE = '42501';
     END IF;
+    v_own_show := true;
   END IF;
 
-  IF p_show_id IS NOT NULL AND NOT private.caller_has_show_role(p_show_id) THEN
+  IF p_show_id IS NOT NULL AND NOT v_own_show AND NOT private.caller_has_show_role(p_show_id) THEN
     RAISE EXCEPTION 'Permission denied' USING ERRCODE = '42501';
   END IF;
 

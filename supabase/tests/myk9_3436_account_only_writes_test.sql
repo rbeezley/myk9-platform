@@ -116,8 +116,15 @@ INSERT INTO public.entries (
    '00000000-0000-0000-0000-000034360023', '00000000-0000-0000-0000-000034360021',
    '00000000-0000-0000-0000-000034360022', '00000000-0000-0000-0000-000034360012',
    'confirmed', 'paid', 25);
+INSERT INTO public.show_passcodes (show_id, role, passcode_hash, created_at, person_id) VALUES
+  ('00000000-0000-0000-0000-000034360021', 'judge', 'myk9-3436-judge',
+   '2026-10-10T00:00:00Z', '00000000-0000-0000-0000-000034360012');
 INSERT INTO public.show_passcodes (show_id, role, passcode_hash, created_at) VALUES
   ('00000000-0000-0000-0000-000034360021', 'admin', 'myk9-3436-admin',
+   '2026-10-10T00:00:00Z'),
+  ('00000000-0000-0000-0000-000034360021', 'steward', 'myk9-3436-steward',
+   '2026-10-10T00:00:00Z'),
+  ('00000000-0000-0000-0000-000034360021', 'exhibitor', 'myk9-3436-exhibitor',
    '2026-10-10T00:00:00Z');
 
 CREATE TEMPORARY TABLE myk9_3436 (version integer) ON COMMIT DROP;
@@ -260,6 +267,35 @@ BEGIN
 END;
 $$;
 SET LOCAL ROLE authenticated;
+
+-- Every passcode role can report a short download that names no show; a claim from
+-- a replaced passcode cannot.
+DO $$
+DECLARE
+  v_role text;
+  v_claims jsonb;
+  v_role_claims jsonb;
+BEGIN
+  PERFORM pg_temp.act_as_passcode('00000000-0000-0000-0000-000034360102');
+  v_claims := current_setting('request.jwt.claims')::jsonb;
+  FOREACH v_role IN ARRAY ARRAY['admin', 'judge', 'steward', 'exhibitor'] LOOP
+    v_role_claims := jsonb_set(v_claims, '{app_metadata,ringside_role}', to_jsonb(v_role));
+    IF v_role = 'judge' THEN
+      v_role_claims := jsonb_set(v_role_claims, '{app_metadata,ringside_person_id}',
+        '"00000000-0000-0000-0000-000034360012"');
+    END IF;
+    PERFORM set_config('request.jwt.claims', v_role_claims::text, true);
+    IF public.report_show_day_problem('short_download', NULL) IS DISTINCT FROM 'already_open' THEN
+      RAISE EXCEPTION 'FAIL MYK9-3436: a % passcode could not report a short download', v_role;
+    END IF;
+    PERFORM set_config('request.jwt.claims', jsonb_set(v_role_claims,
+      '{app_metadata,passcode_generation}', '"2026-01-01T00:00:00Z"')::text, true);
+    PERFORM pg_temp.refused('paging with a replaced ' || v_role || ' passcode',
+      $q$ SELECT public.report_show_day_problem('short_download', NULL) $q$);
+  END LOOP;
+  RAISE NOTICE 'PASS MYK9-3436 every passcode role reports a short download';
+END;
+$$;
 
 -- C. A new real account registers itself and pages a report with no show.
 SELECT pg_temp.act_as('00000000-0000-0000-0000-000034360104');

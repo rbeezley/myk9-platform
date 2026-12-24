@@ -42,7 +42,7 @@ export function StaleSchemaBanner() {
       role="alert"
       // Same offset mechanism as RingsideReturnBar: clear the fixed AppHeader
       // (and the install banner above it) so Reload is never covered.
-      className="sticky top-[calc(var(--pwa-banner-height,0px)+var(--app-header-height,3rem))] z-30 mt-[calc(var(--pwa-banner-height,0px)+var(--app-header-height,3rem))] flex flex-wrap items-center justify-between gap-3 border-b border-border bg-muted px-4 py-3 text-sm text-foreground"
+      className="sticky top-[calc(var(--pwa-banner-height,0px)+var(--app-header-height,3rem))] z-30 mt-[var(--app-header-height,3rem)] flex flex-wrap items-center justify-between gap-3 border-b border-border bg-muted px-4 py-3 text-sm text-foreground"
     >
       <span>
         {online

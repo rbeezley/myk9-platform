@@ -342,11 +342,9 @@ export function StandardBody({ data, org, inkSaver = false }: Props) {
             <Text style={s.sectionTitle}>Accommodations</Text>
           </View>
           {f.accommodations.map((a, i) => (
-            <View key={i} style={s.trialBlock} wrap={false}>
-              <Text style={s.trialTitle}>{a.name}</Text>
-              <Text style={s.body}>{a.address}</Text>
-              <Text style={s.body}>{a.phone}</Text>
-            </View>
+            <Text key={i} style={s.body} wrap={false}>
+              {[a.name, a.address, a.phone].filter(Boolean).join(' · ')}
+            </Text>
           ))}
         </>
       )}

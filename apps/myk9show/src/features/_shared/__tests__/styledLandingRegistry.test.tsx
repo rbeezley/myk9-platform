@@ -145,6 +145,24 @@ describe('STYLED_LANDING_BY_STYLE', () => {
     expect(link?.getAttribute('href')).toBe('#offered-classes');
   });
 
+  // MYK9-3482: "See classes first" sat under "Entries are closed." Heritage and Monogram never
+  // had that link; their "See classes" button beside Enter stays.
+  const STYLES_WITH_FIRST_LINK = ALL_STYLES.filter(s => s !== 'heritage' && s !== 'monogram');
+
+  it.each(STYLES_WITH_FIRST_LINK)('offers "See classes first" only while open in %s', style => {
+    const Component = STYLED_LANDING_BY_STYLE[style];
+    const open = render(
+      <Component show={SHOW_WITH_CLASSES} trial={MOCK_TRIAL} allTrials={ALL_TRIALS} />
+    );
+    expect(open.container.textContent).toContain('See classes first');
+    open.unmount();
+
+    const closed = { ...SHOW_WITH_CLASSES, entryCloseDate: isoDay(-YEAR_MS / 12) };
+    const after = render(<Component show={closed} trial={MOCK_TRIAL} allTrials={ALL_TRIALS} />);
+    expect(after.container.querySelector('#offered-classes')).not.toBeNull();
+    expect(after.container.textContent).not.toContain('See classes first');
+  });
+
   it.each(ALL_STYLES)('renders no offered-classes section in %s when the show has none', style => {
     const Component = STYLED_LANDING_BY_STYLE[style];
     const { container } = render(

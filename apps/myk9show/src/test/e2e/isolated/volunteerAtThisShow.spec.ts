@@ -179,6 +179,15 @@ test('signed out, the button leads to sign-in and back to this show', async ({ p
 
   const link = page.getByRole('link', { name: OFFER });
   await expect(link).toBeVisible({ timeout: 30_000 });
+  // MYK9-3493: not under the app's fixed header. Measured at the top of the page, before the
+  // click below, which scrolls first and would hide it.
+  await page.evaluate(() => window.scrollTo(0, 0));
+  expect(
+    await link.evaluate(element => {
+      const box = element.getBoundingClientRect();
+      return element.contains(document.elementFromPoint(box.x + box.width / 2, box.y + 2));
+    })
+  ).toBe(true);
   await link.click();
 
   await page.waitForURL(

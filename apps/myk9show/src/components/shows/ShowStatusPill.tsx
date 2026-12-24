@@ -69,7 +69,8 @@ export function ShowStatusPill({
   if (plain) {
     const change = transitions[0];
     const text = <span className="font-medium text-foreground">{config.label}</span>;
-    if (!change) return text;
+    // Hiding a published show lives in the show's three-dot menu (owner, MYK9-3498).
+    if (!change || change.next === 'draft') return text;
     const item = describeStatusChange(status, change.next, { online, blockers });
     return (
       <span className="inline-flex max-w-full flex-wrap items-center gap-x-3 gap-y-1">
@@ -87,10 +88,8 @@ export function ShowStatusPill({
         {item.failedCheck && (
           <span className="basis-full text-sm text-muted-foreground">
             Could not check what blocks publishing. myK9Show will tell you if it refuses.
-            <HideShowConfirmDialog {...hideConfirm} />
           </span>
         )}
-        <HideShowConfirmDialog {...hideConfirm} />
       </span>
     );
   }

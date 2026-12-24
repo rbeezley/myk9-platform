@@ -44,6 +44,30 @@ describe('email delivery history read model', () => {
     expect(row.relevantAt).toBe('2026-08-17T10:02:00Z');
   });
 
+  // MYK9-3501: an automatic email is named for what happened, never "Lifecycle — ...".
+  it.each([
+    ['accepted', 'Entry accepted'],
+    ['waitlisted', 'Entry waitlisted'],
+    ['day_before_reminder', 'Day-before reminder'],
+    ['some_future_step', 'Email'],
+  ])('labels the %s automatic email plainly', (step, label) => {
+    const row = normalizeEmailDeliveryRow({
+      id: 'attempt-3',
+      show_id: 'show-1',
+      source_kind: 'lifecycle',
+      lifecycle_step_type: step,
+      related_id: null,
+      recipient_name: null,
+      recipient_email: null,
+      attempted_at: '2026-08-17T10:00:00Z',
+      status_updated_at: null,
+      delivery_status: 'sent',
+      failure_summary: null,
+    });
+
+    expect(row.typeLabel).toBe(label);
+  });
+
   it('labels show message emails plainly', () => {
     const row = normalizeEmailDeliveryRow({
       id: 'attempt-2',

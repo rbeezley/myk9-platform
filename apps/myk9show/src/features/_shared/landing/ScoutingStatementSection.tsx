@@ -30,7 +30,9 @@ export function ScoutingStatementSection({
       className={className}
       style={{ color: 'currentColor', ...style }}
     >
-      <h2 id="landing-scouting-statement-heading">{statement.label}</h2>
+      <h2 className="landing-shared-heading" id="landing-scouting-statement-heading">
+        {statement.label}
+      </h2>
       <p style={{ marginTop: '0.75em' }}>{statement.text}</p>
     </section>
   );

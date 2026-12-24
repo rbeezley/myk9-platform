@@ -17,7 +17,7 @@ import { publicClassesHref } from '@/features/_shared/publicClassesHref';
 import { ServiceFeeLineInline } from '@/features/_shared/landing/ServiceFeeLineInline';
 import { OfferedClassesSection } from '@/features/_shared/landing/OfferedClassesSection';
 import { WithdrawalPolicySection } from '@/features/_shared/landing/WithdrawalPolicySection';
-import { RecordingFeeSection } from '@/features/_shared/landing/RecordingFeeSection';
+import { RecordingFeeLine } from '@/features/_shared/landing/RecordingFeeLine';
 import { ScoutingStatementSection } from '@/features/_shared/landing/ScoutingStatementSection';
 import { PremiumDownloadSection } from '@/features/_shared/landing/PremiumDownloadSection';
 import { entryCapacityPercent, formatEntryCount } from '@/features/_shared/landing/entryCount';
@@ -187,7 +187,7 @@ function Hero({
           <a className="hd-cta ghost" href="#particulars">
             Review details
           </a>
-          <SeeClassesLink href={classesHref} />
+          <SeeClassesLink href={entryClosed || pending.kind === 'cancelled' ? null : classesHref} />
           {/* Gate on countdown.closed (not just entryCloseDate presence) so a past
               close date doesn't keep reading as still-pending after close. */}
           {countdown.closeAhead && (
@@ -226,7 +226,13 @@ function Judges({ data }: { data: HeritageLandingData }) {
       <SectionHead
         index={1}
         kicker={judges.length > 0 ? 'Approved judging panel' : 'Judging panel'}
-        title={judges.length > 0 ? 'The bench is set.' : 'Judges to be announced.'}
+        title={
+          judges.length === 0
+            ? 'Judges to be announced.'
+            : (data.judgesComplete ?? true)
+              ? 'The bench is set.'
+              : 'Some judges to be announced.'
+        }
       />
       {judges.length > 0 && (
         <div className="hd-judges">
@@ -317,6 +323,7 @@ function Particulars({ data }: { data: HeritageLandingData }) {
           </div>
         </>
       )}
+      <RecordingFeeLine statement={data.recordingFee} />
       <ServiceFeeLineInline />
     </section>
   );
@@ -474,7 +481,6 @@ export function HeadlineLandingPage({
         <Judges data={data} />
         <Particulars data={data} />
         <WithdrawalPolicySection showId={show?.id} className="hd-section" />
-        <RecordingFeeSection statement={data.recordingFee} className="hd-section" />
         <ScoutingStatementSection statement={data.scoutingStatement} className="hd-section" />
         <PremiumDownloadSection show={show} className="hd-section" />
         <Roster data={data} canEnterOnline={canEnterOnline} entryClosed={entryClosed} />

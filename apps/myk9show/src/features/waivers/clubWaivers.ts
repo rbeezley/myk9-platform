@@ -10,7 +10,8 @@
  * exhibitor read it, the call is refused with `waiver_changed` and nothing is recorded, so an
  * acceptance is never attributed to text she did not see (Richard, 2026-12-15).
  */
-import { isTransportFailure, timeoutSignal } from '@/lib/serverReachability';
+import { isTransportFailure } from '@/lib/serverReachability';
+import { timeoutSignal } from '@/lib/abortSignals';
 import { supabase } from '@/services/database/supabaseClient';
 import { RECORD_WAIVER_ACCEPTANCES_RPC } from '@/services/replication/paperWaiverRpc';
 import { PlainEntryError } from '@/features/registration/entrySubmitErrorCopy';

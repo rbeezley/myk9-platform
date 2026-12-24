@@ -15,6 +15,8 @@ import { Button } from '@/components/ui/button';
 import { usePWAInstall } from '@/hooks/usePWAInstall';
 import { usePwaInstallTelemetry } from '@/features/pwa/usePwaInstallTelemetry';
 
+const HEIGHT_VAR = '--pwa-install-height';
+
 export function PWAInstallBanner() {
   const { isInstalled, canInstall, isIOSSafari, isDismissed, promptInstall, dismissInstallPrompt } =
     usePWAInstall();
@@ -23,16 +25,24 @@ export function PWAInstallBanner() {
 
   const shouldShow = !isInstalled && !isDismissed && (canInstall || isIOSSafari);
 
-  // Publish the banner's presence to the rest of the app shell. The fixed
-  // AppHeader, the sidebar, and sticky sub-headers all read --pwa-install-height (part of --pwa-banner-height)
-  // / --app-top-inset (index.css) so they stack BELOW this banner instead of
-  // hiding behind it. useLayoutEffect runs before paint, avoiding a flash where
-  // the header sits at top-0 for one frame.
+  // Publish the banner's measured height to the rest of the app shell. The fixed
+  // AppHeader, the sidebar, and sticky bars read --pwa-install-height (part of
+  // --pwa-banner-height) / --app-top-inset (index.css) so they stack BELOW this
+  // banner. Measured, because the text wraps on narrow phones and enlarged text.
+  // useLayoutEffect runs before paint, so the header never covers a frame.
+  const [node, setNode] = useState<HTMLDivElement | null>(null);
   useLayoutEffect(() => {
+    if (!node) return;
     const root = document.documentElement;
-    root.classList.toggle('pwa-banner-visible', shouldShow);
-    return () => root.classList.remove('pwa-banner-visible');
-  }, [shouldShow]);
+    const publish = () => root.style.setProperty(HEIGHT_VAR, `${node.offsetHeight}px`);
+    publish();
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(publish);
+    observer?.observe(node);
+    return () => {
+      observer?.disconnect();
+      root.style.removeProperty(HEIGHT_VAR);
+    };
+  }, [node]);
 
   if (!shouldShow) return null;
 
@@ -56,32 +66,43 @@ export function PWAInstallBanner() {
 
   return (
     <>
-      <div className="fixed top-0 left-0 right-0 z-[60] bg-gradient-to-r from-primary to-primary/80 text-primary-foreground shadow-md animate-in slide-in-from-top duration-300">
-        <div className="mx-auto flex max-w-5xl items-center gap-3 px-4 py-2.5 sm:px-6">
-          {isIOSSafari ? (
-            <Share className="h-5 w-5 shrink-0" />
-          ) : (
-            <Download className="h-5 w-5 shrink-0" />
-          )}
-          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-            <span className="truncate text-sm font-semibold">Install myK9Show</span>
-            <span className="truncate text-xs opacity-90">
-              {isIOSSafari
-                ? 'Use Ringside offline and get show alerts'
-                : 'One home-screen app for entries, Ringside, and alerts'}
-            </span>
+      {/* Below dialogs, sheets and top-of-screen error bars (z-50), which must
+          never be covered. The header does not overlap it: it starts below. */}
+      <div
+        ref={setNode}
+        className="fixed top-0 left-0 right-0 z-40 bg-gradient-to-r from-primary to-primary/80 text-primary-foreground shadow-md animate-in slide-in-from-top duration-300"
+      >
+        {/* Spacing is in px, not rem, so enlarged text does not also widen it (MYK9-3344). */}
+        <div className="mx-auto flex max-w-5xl items-center gap-[4px] py-[6px] pl-[12px] pr-[4px] sm:gap-[12px] sm:px-[24px]">
+          {/* Wraps: on a narrow phone or large text the button drops under the words. */}
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-[12px] gap-y-[4px]">
+            <div className="flex min-w-0 flex-1 basis-[min(11rem,100%)] items-center gap-[12px]">
+              {isIOSSafari ? (
+                <Share className="hidden h-5 w-5 shrink-0 sm:block" />
+              ) : (
+                <Download className="hidden h-5 w-5 shrink-0 sm:block" />
+              )}
+              <div className="flex min-w-0 flex-col gap-0.5 break-words">
+                <span className="text-sm font-semibold">Install myK9Show</span>
+                <span className="text-xs opacity-90">
+                  {isIOSSafari
+                    ? 'Use Ringside offline and get show alerts'
+                    : 'One home-screen app for entries, Ringside, and alerts'}
+                </span>
+              </div>
+            </div>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={handleInstall}
+              className="h-auto min-h-[44px] shrink-0 font-semibold"
+            >
+              {isIOSSafari ? 'Show me' : 'Install'}
+            </Button>
           </div>
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={handleInstall}
-            className="shrink-0 font-semibold"
-          >
-            {isIOSSafari ? 'Show me' : 'Install'}
-          </Button>
           <button
             onClick={handleDismiss}
-            className="shrink-0 rounded p-1 opacity-80 transition-opacity hover:opacity-100"
+            className="flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded opacity-80 transition-opacity hover:opacity-100"
             aria-label="Dismiss install banner"
           >
             <X className="h-4 w-4" />

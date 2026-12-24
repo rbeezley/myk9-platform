@@ -20,6 +20,7 @@ import { showPublicFacts } from '../../../../../../supabase/functions/_shared/sh
 import { offeredDayOfFee } from '@/features/_shared/dayOfFee';
 import type { EntryWindow } from '@/features/_shared/entryWindowMoment';
 import { showEntryWindow } from './entryWindowContext';
+import { everyClassHasJudge, judgedTrialsPhrase, trialJudgeLines } from './publicJudges';
 import { hasShowHappened } from './showResults';
 import { entryFeeToday, listedEntryFee } from '@/components/shows/overview/quickInfoLabels';
 import { buildLandingEntryWindow, type LandingEntryWindow } from './entryWindowLabels';
@@ -126,6 +127,12 @@ export interface LandingData<
   judges: TJudge[];
   /** `ready` only once the judge read settled: loading and failed reads are not "no judges". */
   judgesState?: LandingJudgesState;
+  /** False while any class or trial has no judge. Absent on a hand-built fixture (read as true). */
+  judgesComplete?: boolean;
+  /** Said beside the judge count: the trials needing judges, or what is missing. */
+  judgedTrials?: string;
+  /** The judge line per trial id. Absent until the judge read has succeeded. */
+  trialJudgeLines?: ReadonlyMap<string, string>;
   entryCount: number | null;
   entryLimit: number | null;
   fees: TFee[];
@@ -405,6 +412,18 @@ export function buildLandingData(
     })
   );
 
+  // A trial with every class cancelled needs no judge (MYK9-3493).
+  const cancelledTrialIds = new Set(
+    (show?.trials ?? []).filter(t => t.allClassesCancelled).map(t => t.id)
+  );
+  const openTrials = trials.filter(trial => !cancelledTrialIds.has(trial.id));
+  const trialClasses = openTrials.map(trial => ({
+    id: trial.id,
+    classIds: [...trialIdByClassId].flatMap(([classId, id]) => (id === trial.id ? [classId] : [])),
+  }));
+
+  const judgesComplete = everyClassHasJudge(trialClasses, resolvedAssignments);
+
   // The show's own total limit, the same value the premium PDF prints (a trial's own limit has
   // no screen that sets it, MYK9-2229).
   const entryLimit = facts.entryLimit;
@@ -419,7 +438,7 @@ export function buildLandingData(
     : false;
   if (show?.preEntryFee) {
     fees.push({
-      label: discountOver ? 'Early entry (ended)' : 'First entry',
+      label: discountOver ? 'Early entry (ended)' : 'Entry fee',
       amount: formatFee(show.preEntryFee),
     });
   }
@@ -454,6 +473,11 @@ export function buildLandingData(
     trials,
     judges,
     judgesState,
+    judgesComplete,
+    judgedTrials: judgedTrialsPhrase(judgesComplete, openTrials.length),
+    ...(judgesState === 'ready'
+      ? { trialJudgeLines: trialJudgeLines(trialClasses, resolvedAssignments) }
+      : {}),
     entryCount,
     entryLimit,
     fees,

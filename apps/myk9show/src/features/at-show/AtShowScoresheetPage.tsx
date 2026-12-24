@@ -349,7 +349,7 @@ const ScoresheetContent: React.FC<ScoresheetContentProps> = ({
         <div
           role="status"
           aria-live="polite"
-          className="fixed top-0 left-0 right-0 z-50 px-4 py-2 text-center text-sm"
+          className="pointer-events-none fixed top-[var(--pwa-banner-height,0px)] left-0 right-0 z-50 px-4 py-2 text-center text-sm"
         >
           <div className="inline-flex items-center gap-2 px-3 py-1.5 bg-info/10 text-info rounded-full">
             <Loader2 className="h-4 w-4 animate-spin" />

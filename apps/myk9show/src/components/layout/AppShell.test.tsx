@@ -18,4 +18,11 @@ describe('AppShellPage', () => {
       expect(page).toHaveClass(className);
     }
   });
+
+  // `<main>` already clears the fixed header, so a full-window floor under it gives every short
+  // page a scrollbar and lets the top of a list/detail split slide under the header (MYK9-3491).
+  it('floors the page at the window less the fixed chrome, never the whole window', () => {
+    const floors = APP_SHELL_PAGE_CLASS.split(' ').filter(name => name.startsWith('min-h-'));
+    expect(floors).toEqual(['min-h-[calc(100dvh-var(--app-top-inset,3rem))]']);
+  });
 });

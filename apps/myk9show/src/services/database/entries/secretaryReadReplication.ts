@@ -1,6 +1,7 @@
 import { DEFAULT_TIMEOUT_MS, withTimeout } from '@myk9/core';
 import { supabase } from '../supabaseClient';
 import { chunk, ID_CHUNK_SIZE } from '@/utils/chunkIds';
+import { timeoutSignal } from '@/lib/abortSignals';
 import { replicatedEntryResultsLine } from '@/services/replication/replicatedEntryResultsLine';
 import {
   replicatedArmbandsTable,
@@ -149,7 +150,7 @@ async function readRowsByIdChunks<T>(
   const batches = await Promise.all(
     chunk(ids, ID_CHUNK_SIZE).map(async batch => {
       const { data, error } = await withTimeout(
-        read(batch, AbortSignal.timeout(DEFAULT_TIMEOUT_MS)),
+        read(batch, timeoutSignal(DEFAULT_TIMEOUT_MS)),
         DEFAULT_TIMEOUT_MS,
         label
       );

@@ -95,6 +95,11 @@ async function releaseBrowserPush(): Promise<void> {
 
 let releasing: Promise<void> | undefined;
 
+/** Resolves once a release that is already running has finished. */
+export function whenDevicePushReleased(): Promise<void> {
+  return releasing ?? Promise.resolve();
+}
+
 /**
  * Unsubscribes the browser once no account is signed in. Never throws. Sign-out
  * and the auth listeners all ask at once, so overlapping callers share one run.

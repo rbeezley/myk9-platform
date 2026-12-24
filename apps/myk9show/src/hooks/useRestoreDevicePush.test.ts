@@ -1,0 +1,52 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { renderHook, waitFor } from '@testing-library/react';
+
+const auth = vi.hoisted(() => ({ user: null as { id: string; is_anonymous?: boolean } | null }));
+const restore = vi.hoisted(() => vi.fn());
+const dismiss = vi.hoisted(() => vi.fn());
+
+vi.mock('@/hooks/useAuthContext', () => ({ useAuthContext: () => auth }));
+vi.mock('@/services/notifications/restoreDevicePush', () => ({
+  dismissRestorePushNotice: dismiss,
+  restoreDevicePush: restore,
+}));
+
+import { useRestoreDevicePush } from './useRestoreDevicePush';
+
+describe('useRestoreDevicePush', () => {
+  beforeEach(() => {
+    restore.mockReset().mockResolvedValue('settled');
+    dismiss.mockReset();
+    auth.user = null;
+  });
+
+  it('runs for the signed-in account and clears its message at sign-out', async () => {
+    auth.user = { id: 'user-a' };
+    const { rerender } = renderHook(() => useRestoreDevicePush());
+    await waitFor(() => expect(restore).toHaveBeenCalledWith('user-a'));
+
+    auth.user = null;
+    rerender();
+
+    expect(dismiss).toHaveBeenCalled();
+  });
+
+  it('skips a ringside passcode session', () => {
+    auth.user = { id: 'anon', is_anonymous: true };
+    renderHook(() => useRestoreDevicePush());
+
+    expect(restore).not.toHaveBeenCalled();
+  });
+
+  it('tries again when the network returns', async () => {
+    restore.mockResolvedValueOnce('retry');
+    auth.user = { id: 'user-a' };
+    renderHook(() => useRestoreDevicePush());
+    await waitFor(() => expect(restore).toHaveBeenCalledTimes(1));
+    await Promise.resolve();
+
+    window.dispatchEvent(new Event('online'));
+
+    await waitFor(() => expect(restore).toHaveBeenCalledTimes(2));
+  });
+});

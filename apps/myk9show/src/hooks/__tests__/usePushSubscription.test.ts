@@ -44,6 +44,10 @@ const {
 });
 
 import { usePushSubscription } from '../usePushSubscription';
+import {
+  hadPushOnThisDevice,
+  rememberPushOnThisDevice,
+} from '@/services/notifications/pushOnThisDevice';
 
 // Mock @myk9/notifications — spread actual exports to avoid clobbering
 vi.mock('@myk9/notifications', async importOriginal => ({
@@ -92,6 +96,7 @@ describe('usePushSubscription', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    localStorage.clear();
     notificationDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'Notification');
     delete (globalThis as { Notification?: unknown }).Notification;
   });
@@ -128,9 +133,11 @@ describe('usePushSubscription', () => {
       p_auth: 'auth1',
     });
     expect(mockUpdatePreferences).toHaveBeenCalledWith({ pushEnabled: true });
+    expect(hadPushOnThisDevice('user-123')).toBe(true);
   });
 
   it('should unsubscribe and delete from Supabase', async () => {
+    rememberPushOnThisDevice('user-123');
     // Override mock to return existing subscription (otherwise delete is skipped)
     const { unsubscribeFromPush, lookupExistingSubscription } = await import('@myk9/notifications');
     vi.mocked(lookupExistingSubscription).mockResolvedValueOnce({
@@ -151,6 +158,7 @@ describe('usePushSubscription', () => {
     expect(mockFrom).toHaveBeenCalledWith('push_subscriptions');
     expect(mockDelete).toHaveBeenCalled();
     expect(mockUpdatePreferences).toHaveBeenCalledWith({ pushEnabled: false });
+    expect(hadPushOnThisDevice('user-123')).toBe(false);
   });
 
   // Test permission-denied flow

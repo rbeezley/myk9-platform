@@ -27,7 +27,7 @@ export type ShowTabId = (typeof SHOW_TAB_IDS)[number];
  * them (`overview`, `results`) share a word with a manager id: that is why a
  * tab is identified by audience AND id, never by id alone (MYK9-634).
  */
-export const EXHIBITOR_TAB_IDS = ['my-entries', 'results', 'details'] as const;
+export const EXHIBITOR_TAB_IDS = ['my-entries', 'schedule', 'results', 'info'] as const;
 
 export type ExhibitorTabId = (typeof EXHIBITOR_TAB_IDS)[number];
 
@@ -59,8 +59,7 @@ export type ShowTabDef = ManagerTabDef | ExhibitorTabDef;
 /**
  * Every tab, each with its audience. Within one audience the order is the strip's
  * order (owner, 2026-10-02: Setup and Show Day folded into Show Desk; 2026-11-03:
- * About). Phase 1b of `docs/plan-one-show-page.md`: the exhibitor's Overview,
- * Trials and Classes are sections of her one Details tab.
+ * About). The exhibitor's four are `docs/plan-show-page-four-tabs.md` (MYK9-3463).
  */
 export const SHOW_TABS: readonly ShowTabDef[] = [
   { audience: 'manager', id: 'overview', label: 'Show Desk', path: '' },
@@ -79,22 +78,38 @@ export const SHOW_TABS: readonly ShowTabDef[] = [
     path: null,
     requiresSignIn: true,
   },
+  { audience: 'exhibitor', id: 'schedule', label: 'Schedule', path: null },
   { audience: 'exhibitor', id: 'results', label: 'Results', path: null },
-  { audience: 'exhibitor', id: 'details', label: 'Details', path: null },
+  { audience: 'exhibitor', id: 'info', label: 'Show Info', path: null },
 ];
 
+/** The Schedule tab's two views, each named by an anchor. */
+const SCHEDULE_HASHES: readonly string[] = ['#classes', '#trials'];
+
 /**
- * The exhibitor's retired `?tab=` ids and where each one lands now
- * (`docs/plan-one-show-page.md` phase 1b): Overview, Trials and Classes are
- * sections of Details, and Classes keeps its own anchor.
+ * Where an exhibitor's old link lands now (MYK9-3463), or `undefined` when it needs no change.
+ * The retired ids are Overview, Trials, Classes and Details. Classes and Trials are views of the
+ * Schedule tab, so a link carrying only their anchor goes there too.
  */
-export const EXHIBITOR_RETIRED_TAB_TARGETS: Readonly<
-  Record<string, { tab: ExhibitorTabId; hash?: string }>
-> = {
-  overview: { tab: 'details' },
-  trials: { tab: 'details', hash: '#trials' },
-  classes: { tab: 'details', hash: '#classes' },
-};
+export function resolveRetiredExhibitorTab(
+  tab: string | null,
+  hash: string
+): { tab: ExhibitorTabId; hash: string } | undefined {
+  const scheduleHash = SCHEDULE_HASHES.includes(hash) ? hash : undefined;
+  switch (tab) {
+    case null:
+      return scheduleHash ? { tab: 'schedule', hash: scheduleHash } : undefined;
+    case 'trials':
+      return { tab: 'schedule', hash: '#trials' };
+    case 'classes':
+      return { tab: 'schedule', hash: '#classes' };
+    case 'overview':
+    case 'details':
+      return scheduleHash ? { tab: 'schedule', hash: scheduleHash } : { tab: 'info', hash };
+    default:
+      return undefined;
+  }
+}
 
 /** The tabs of one audience, in strip order. */
 export function showTabsFor<A extends ShowTabAudience>(
@@ -169,7 +184,7 @@ export const LEGACY_SHOW_TAB_PARAM_REDIRECTS: Readonly<
 /**
  * Where a `?tab=` link lands, by audience. A manager is redirected into the
  * matching page; an exhibitor stays on the `?tab=` strip (her retired ids go through
- * `EXHIBITOR_RETIRED_TAB_TARGETS`), so this returns `undefined` for her.
+ * `resolveRetiredExhibitorTab`), so this returns `undefined` for her.
  */
 export function resolveLegacyTabTarget(
   audience: ShowTabAudience,

@@ -93,7 +93,7 @@ describe('Trial Details Edit class: ring (MYK9-3294)', () => {
     expect(field).toHaveValue('Ring 1');
     await user.clear(field);
     await user.type(field, 'Gym');
-    await user.click(screen.getByRole('button', { name: 'Save Changes' }));
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
 
     await waitFor(() => expect(updateClass).toHaveBeenCalled());
     expect(updateClass.mock.calls[0]![1]).toMatchObject({ ring: 'Gym' });

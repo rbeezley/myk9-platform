@@ -6,11 +6,11 @@ import { useAuthContext } from '@/hooks/useAuthContext';
 import { isAccountSession } from '@/hooks/guestServerRead';
 import { fetchShowClubOfficers } from '@/services/database/club-memberships/officers';
 import { fetchShowCommittee } from '@/services/database/club-memberships/committee';
-import { fetchShowConfirmedJudgeAssignments } from '@/services/database/_shared/judgeNamesByClass';
 import { fetchPublicEntryCountsByShow } from '@/services/database/_shared/entryCounts';
 import type { Show } from '@/types/show-types';
 import { useShowOfficials } from '@/hooks/queries/useShowOfficials';
 import { pickLateEntryContact } from './lateEntryContactContext';
+import { usePublicShowJudges } from './publicJudges';
 import { useReplicatedClubName } from './useReplicatedClubName';
 import { useEntryOpenBoundaryTick } from '@/hooks/useEntryOpenBoundaryTick';
 import { useLandingEntryWindow } from './entryWindowContext';
@@ -49,19 +49,7 @@ export function useLandingShowData(
     enabled: !!showId && !authLoading && !isAuthenticatedUser && publicClassIds.length > 0,
     staleTime: 60_000,
   });
-  // MYK9-985: judges come from get_show_judges (the one anon-callable judge-name path;
-  // `people` is not readable by guests, so a judge_assignments -> people embed is empty for them).
-  const judgesQuery = useQuery({
-    queryKey: ['public-show-judges', showId],
-    queryFn: async () => {
-      const assignments = await fetchShowConfirmedJudgeAssignments(showId);
-      // null = the read failed: throw so React Query retries instead of caching "no judges".
-      if (assignments === null) throw new Error('get_show_judges failed');
-      return assignments;
-    },
-    enabled: !!showId,
-    staleTime: 60_000,
-  });
+  const judgesQuery = usePublicShowJudges(showId);
   const judgeAssignments = judgesQuery.data;
   // Retained data from an earlier success stays `ready` even if a refetch fails.
   const judgesState: LandingJudgesState = judgeAssignments

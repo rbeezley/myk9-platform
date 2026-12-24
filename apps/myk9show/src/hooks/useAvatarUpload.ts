@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { supabase } from '@/services/database/supabaseClient';
 import { notifications } from '@/lib/notifications';
 import { friendlyDbError } from '@/utils/friendlyDbError';
+import { shrinkImageFile } from '@/utils/shrinkImage';
 
 const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 const MAX_SIZE_BYTES = 5 * 1024 * 1024; // 5MB
@@ -44,6 +45,8 @@ export function useAvatarUpload({ onSuccess }: UseAvatarUploadOptions) {
         return;
       }
 
+      const photo = await shrinkImageFile(file, 'person');
+      // Named from the chosen file, so a replacement still overwrites the old object.
       const ext = file.name.split('.').pop() || 'jpg';
       // Path must use auth.uid() as the second segment — Storage RLS policy
       // "Users can upload their own profile photos" checks foldername[2] = auth.uid().
@@ -51,7 +54,7 @@ export function useAvatarUpload({ onSuccess }: UseAvatarUploadOptions) {
 
       const { error: uploadError } = await supabase.storage
         .from('images')
-        .upload(path, file, { upsert: true, contentType: file.type });
+        .upload(path, photo, { upsert: true, contentType: photo.type });
 
       if (uploadError) throw uploadError;
 

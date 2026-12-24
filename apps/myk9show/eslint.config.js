@@ -60,6 +60,26 @@ export default tseslint.config(
       ],
     },
   },
+  // MYK9-3540: the build targets Safari 14.1, where these throw.
+  {
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: ['src/lib/abortSignals.ts', 'src/test/**', 'src/**/*.test.{ts,tsx}'],
+    rules: {
+      'no-restricted-properties': [
+        'error',
+        {
+          object: 'AbortSignal',
+          property: 'timeout',
+          message: 'Missing before Safari 16: use timeoutSignal from @/lib/abortSignals.',
+        },
+        {
+          object: 'AbortSignal',
+          property: 'any',
+          message: 'Missing before Safari 17.4: use anySignal from @/lib/abortSignals.',
+        },
+      ],
+    },
+  },
   // MYK9-3259: load sessions run concurrently, so `total += await count()` reads
   // the total before the await and a session finishing with 0 erases another's count.
   {

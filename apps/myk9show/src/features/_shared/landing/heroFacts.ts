@@ -1,5 +1,5 @@
 /** The hero facts a style's invitation sets large, beyond the shared landing data (MYK9-3400, 3401). */
-import type { LandingData, LandingJudge } from './landingData';
+import type { LandingData } from './landingData';
 import type { OfferedClassesTrial } from './offeredClasses';
 import type { Show } from '@/types/show-types';
 import { formatVenueAddress } from '@/utils/venueMaps';
@@ -76,17 +76,6 @@ function venueFacts(show: Show | null | undefined) {
     venueDetail: details,
     mapsTarget: lines.join(', '),
   };
-}
-
-/** Trial id to everyone judging it, from the confirmed assignments. */
-export function judgesByTrial(judges: LandingJudge[]): Map<string, string> {
-  const names = new Map<string, string[]>();
-  for (const judge of judges) {
-    for (const trialId of judge.trialIds ?? []) {
-      names.set(trialId, [...(names.get(trialId) ?? []), judge.name]);
-    }
-  }
-  return new Map([...names].map(([trialId, list]) => [trialId, list.join(', ')]));
 }
 
 export function heroFacts(

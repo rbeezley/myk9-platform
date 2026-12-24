@@ -45,7 +45,7 @@ describe('ShowUsesSwitches (MYK9-1685)', () => {
     expect(screen.getByRole('switch', { name: 'Exhibitor self check-in' })).toBeChecked();
     expect(screen.getByRole('switch', { name: 'Judges score on devices' })).toBeChecked();
     // Unknown reads as on, like the Actions rows that stay visible until the value arrives.
-    expect(screen.getByRole('switch', { name: 'Paper fallback packet' })).toBeChecked();
+    expect(screen.getByRole('switch', { name: 'Emailed before-trial packet' })).toBeChecked();
     expect(screen.getByRole('switch', { name: 'Volunteer tracking' })).toBeChecked();
     expect(screen.queryByRole('switch', { name: 'Public landing page' })).toBeNull();
     expect(
@@ -55,7 +55,7 @@ describe('ShowUsesSwitches (MYK9-1685)', () => {
 
   it.each([
     ['Judges score on devices', 'usesDeviceScoring', false, { usesDeviceScoring: true }],
-    ['Paper fallback packet', 'usesPaperPacket', true, { usesPaperPacket: false }],
+    ['Emailed before-trial packet', 'usesPaperPacket', true, { usesPaperPacket: false }],
     ['Volunteer tracking', 'usesVolunteers', true, { usesVolunteers: false }],
     ['We publish our own premium list', 'publishesOwnPremium', true, {}],
   ])('toggling "%s" saves %s=%s through updateShow', async (label, field, next, seed) => {

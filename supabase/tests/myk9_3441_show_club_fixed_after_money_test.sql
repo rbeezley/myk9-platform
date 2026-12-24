@@ -1,4 +1,4 @@
--- MYK9-3441 (migration 20261224084500): once money is recorded on a show, only
+-- MYK9-3441 (migration 20261224204500): once money is recorded on a show, only
 -- a site admin may change its host club.
 --
 -- Asserted here, for a secretary of both clubs:

@@ -232,7 +232,7 @@ export async function deliverStoredPacket(
     .list(show.id, { search: filename, limit: 2 });
   if (objectError) throw new HttpError(500, 'Failed to verify the stored packet.');
   if (!objects?.some(object => object.name === filename)) {
-    throw new HttpError(404, 'Stored emergency packet not found.');
+    throw new HttpError(404, 'Stored before-trial packet not found.');
   }
 
   const lifetimeSeconds = resolveSignedLinkLifetimeSeconds(show.end_date, now());
@@ -317,8 +317,8 @@ export async function deliverStoredPacket(
   };
 
   const subject = packet.trialDate
-    ? `Print for the trial box — ${show.name} emergency packet (${packet.trialDate})`
-    : `Print for the trial box — ${show.name} emergency packet`;
+    ? `Print for the trial box — ${show.name} before-trial packet (${packet.trialDate})`
+    : `Print for the trial box — ${show.name} before-trial packet`;
   const html = buildTrialPacketEmailHtml({
     showName: show.name,
     generatedAt: packet.generatedAt,

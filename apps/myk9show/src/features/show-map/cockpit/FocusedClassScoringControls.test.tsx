@@ -101,7 +101,7 @@ describe('FocusedClassScoringControls (MYK9-1971, drafts MYK9-2805)', () => {
     ));
     await user.click(screen.getByRole('button', { name: 'On paper' }));
     expect(updateClass).not.toHaveBeenCalled();
-    await user.click(screen.getByRole('button', { name: 'Save Changes' }));
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
     await waitFor(() =>
       expect(updateClass).toHaveBeenCalledWith('class-1', { scoresOnPaper: true })
     );
@@ -168,7 +168,7 @@ describe('FocusedClassScoringControls (MYK9-1971, drafts MYK9-2805)', () => {
     await user.click(screen.getByRole('button', { name: 'On paper' }));
     await user.click(screen.getByRole('checkbox'));
     expect(updateClass).not.toHaveBeenCalled();
-    await user.click(screen.getByRole('button', { name: 'Save Changes' }));
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
     await waitFor(() => expect(updateClass).toHaveBeenCalledTimes(2));
     expect(savedWrites()).toEqual([
       ['c4', true],
@@ -181,7 +181,7 @@ describe('FocusedClassScoringControls (MYK9-1971, drafts MYK9-2805)', () => {
     const { user } = renderField(judgeClasses());
     await user.click(screen.getByRole('checkbox'));
     await user.click(screen.getByRole('button', { name: 'On paper' }));
-    await user.click(screen.getByRole('button', { name: 'Save Changes' }));
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
     await waitFor(() => expect(updateClass).toHaveBeenCalledTimes(2));
     expect(savedWrites()).toEqual([
       ['c4', true],
@@ -195,7 +195,7 @@ describe('FocusedClassScoringControls (MYK9-1971, drafts MYK9-2805)', () => {
     await user.click(screen.getByRole('button', { name: 'On paper' }));
     await user.click(screen.getByRole('checkbox'));
     await user.click(screen.getByRole('checkbox'));
-    await user.click(screen.getByRole('button', { name: 'Save Changes' }));
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
     await waitFor(() =>
       expect(updateClass).toHaveBeenCalledWith('class-1', { scoresOnPaper: true })
     );
@@ -219,7 +219,7 @@ describe('FocusedClassScoringControls (MYK9-1971, drafts MYK9-2805)', () => {
     expect(latest?.draft.judgeOnPaper).toBeUndefined();
     expect(latest?.dirty).toBe(false);
 
-    await user.click(screen.getByRole('button', { name: 'Save Changes' }));
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
     expect(updateClass).not.toHaveBeenCalled();
   });
 
@@ -267,7 +267,7 @@ describe('FocusedClassScoringControls (MYK9-1971, drafts MYK9-2805)', () => {
     rerender(field(cls({ id: 'class-1', lifecycle: 'complete' })));
 
     await waitFor(() => expect(latest?.dirty).toBe(false));
-    await user.click(screen.getByRole('button', { name: 'Save Changes' }));
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
     expect(updateClass).not.toHaveBeenCalled();
   });
 

@@ -93,6 +93,8 @@ INSERT INTO public.clubs (id, name)
 VALUES
   ('00000000-0000-0000-0000-000000398001', 'MYK9-398 Club A'),
   ('00000000-0000-0000-0000-000000398002', 'MYK9-398 Club B');
+-- MYK9-3489: this test is not about approval; an approved club may list anyone.
+UPDATE public.clubs SET authorized_at = now() WHERE id IN ('00000000-0000-0000-0000-000000398001');
 
 INSERT INTO public.shows (id, club_id, name, organization, start_date, end_date, status)
 VALUES

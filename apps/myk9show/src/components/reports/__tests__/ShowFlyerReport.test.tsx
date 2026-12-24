@@ -6,7 +6,6 @@ vi.mock('qrcode.react', () => ({
   QRCodeSVG: ({ value }: { value: string }) => <svg data-testid="qr" data-value={value} />,
 }));
 
-// A real UUID whose generated exhibitor passcode we can check is rendered
 const SHOW_ID = '550e8400-e29b-41d4-a716-446655440000';
 
 const baseProps = {
@@ -40,14 +39,28 @@ describe('ShowFlyerReport', () => {
     expect(brandEls.length).toBeGreaterThanOrEqual(2);
   });
 
-  it('renders an exhibitor passcode', () => {
+  it('prints the given exhibitor passcode and puts it in the QR link (MYK9-3465)', () => {
+    render(<ShowFlyerReport {...baseProps} exhibitorPasscode="eh2p9" />);
+    expect(screen.getByText('Exhibitor Passcode', { selector: 'div' })).toBeInTheDocument();
+    expect(document.body.textContent).toContain('Enter the Exhibitor Passcode shown on page 1');
+    expect(document.querySelector('.flyer-passcode-value')?.textContent).toBe('eh2p9');
+    expect(screen.getByTestId('qr').getAttribute('data-value')).toBe(
+      'https://myk9show.com/at-show?code=eh2p9'
+    );
+  });
+
+  it('prints no code when none could be read, never one made from the show id', () => {
     render(<ShowFlyerReport {...baseProps} />);
-    // The passcode label appears at least once (also referenced in page 2 guide text)
-    const labels = screen.getAllByText('Exhibitor Passcode');
-    expect(labels.length).toBeGreaterThan(0);
-    // A non-empty passcode value is rendered inside .flyer-passcode-value
-    const el = document.querySelector('.flyer-passcode-value');
-    expect(el?.textContent?.trim().length).toBeGreaterThan(0);
+    expect(document.querySelector('.flyer-passcode-value')).toBeNull();
+    expect(document.body.textContent).not.toContain('e4466');
+    expect(screen.getByText(/Ask the show secretary for the passcode/)).toBeInTheDocument();
+    expect(document.body.textContent).not.toContain('shown on page 1');
+    expect(document.body.textContent).toContain(
+      'Enter the Exhibitor Passcode from the show secretary'
+    );
+    expect(screen.getByTestId('qr').getAttribute('data-value')).toBe(
+      'https://myk9show.com/at-show'
+    );
   });
 
   it('renders the getting-started guide on page 2', () => {

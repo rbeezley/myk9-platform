@@ -543,12 +543,12 @@ describe('ShowDetailsPage', () => {
     expect(screen.getByText('Bluegrass Classic')).toBeInTheDocument();
   });
 
-  it('renders exhibitor tabs: My Entries, Results, Details', () => {
+  it('renders exhibitor tabs: My Entries, Schedule, Results, Show Info', () => {
     seedOwnedEntry();
     renderPage();
     expect(
       screen.getAllByRole('tab').map(tab => tab.textContent?.replace(/(\d+\+?|\?)$/, '').trim())
-    ).toEqual(['My Entries', 'Results', 'Details']);
+    ).toEqual(['My Entries', 'Schedule', 'Results', 'Show Info']);
     expect(screen.queryByRole('tab', { name: /Overview/ })).toBeNull();
     expect(screen.queryByRole('tab', { name: /Trials/ })).toBeNull();
     expect(screen.queryByRole('tab', { name: /Classes/ })).toBeNull();
@@ -560,18 +560,21 @@ describe('ShowDetailsPage', () => {
   });
 
   it.each([
-    ['overview', '?tab=details'],
-    ['trials', '?tab=details#trials'],
-    ['classes', '?tab=details#classes'],
-  ])('sends a retired exhibitor ?tab=%s link to Details', async (retired, landed) => {
-    // jsdom has no scrollIntoView; Details scrolls to `#trials` / `#classes`.
+    ['?tab=overview', '?tab=info', /Show Info/],
+    ['?tab=details', '?tab=info', /Show Info/],
+    ['?tab=details#classes', '?tab=schedule#classes', /Schedule/],
+    ['?tab=trials', '?tab=schedule#trials', /Schedule/],
+    ['?tab=classes', '?tab=schedule#classes', /Schedule/],
+    ['#classes', '?tab=schedule#classes', /Schedule/],
+  ])('sends an old exhibitor %s link to its tab', async (old, landed, tabName) => {
+    // jsdom has no scrollIntoView; Schedule scrolls to `#trials` / `#classes`.
     window.HTMLElement.prototype.scrollIntoView = vi.fn();
     seedOwnedEntry();
-    renderPage('show-1', '', `?tab=${retired}`);
+    renderPage('show-1', '', old);
     await waitFor(() =>
       expect(screen.getByTestId('page-location')).toHaveTextContent(`/shows/show-1${landed}`)
     );
-    expect(screen.getByRole('tab', { name: /Details/ })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tab', { name: tabName })).toHaveAttribute('aria-selected', 'true');
   });
 
   it('defaults to My Entries tab when user has entries', () => {
@@ -584,7 +587,7 @@ describe('ShowDetailsPage', () => {
   it('holds the exhibitor tabs while entry defaulting is loading', () => {
     mockShowEntriesLoading = true;
     renderPage();
-    expect(screen.queryByRole('tab', { name: /Details/ })).toBeNull();
+    expect(screen.queryByRole('tab', { name: /Schedule/ })).toBeNull();
     expect(document.querySelector('[class*="animate-pulse"]')).toBeInTheDocument();
   });
 
@@ -1791,7 +1794,7 @@ describe('ShowDetailsPage', () => {
 
       try {
         window.HTMLElement.prototype.scrollIntoView = vi.fn();
-        renderPage('show-1', '', '?tab=details#classes');
+        renderPage('show-1', '', '?tab=schedule#classes');
 
         await screen.findAllByText('Exterior');
         const row = document.querySelector<HTMLElement>('tr[data-row-id="class-ext"]');

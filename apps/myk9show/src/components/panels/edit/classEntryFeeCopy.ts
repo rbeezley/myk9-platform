@@ -3,8 +3,8 @@
 /** The field's hint; `showFee` is the show's pre-entry fee as "$25", or null when it has none. */
 export function classEntryFeeHint(showFee: string | null): string {
   return showFee === null
-    ? "Empty charges the show's fee."
-    : `Empty charges the show's ${showFee}.`;
+    ? "Blank charges the show's fee."
+    : `Blank charges the show's ${showFee}.`;
 }
 
 /** Shown when the class already has entries: their fee is fixed when they were made. */

@@ -21,6 +21,8 @@
  * the lost push this replaces.
  */
 
+import type { PushSendOutcome } from './resultsPushSend.ts';
+
 export interface ResultsPushTarget {
   classId: string;
   className: string | null;
@@ -52,64 +54,14 @@ export type ResultsPushLease =
   | { outcome: 'held' }
   | { outcome: 'none' };
 
-/**
- * What one send-push-notification call achieved for one user:
- *   delivered        at least one of their subscriptions accepted the push
- *   no_subscriptions they have none, so there is nothing to deliver
- *   gone             every subscription failed permanently (404/410: the
- *                    function deletes those), so nothing more can be delivered
- *   failed           anything else: the invoke failed, the body is unreadable,
- *                    or a subscription failed for a reason that may pass; the
- *                    retry reaches them
- * The first three are done for that user; only `failed` keeps the class pending.
- */
-export type PushSendOutcome =
-  | { kind: 'delivered' }
-  | { kind: 'no_subscriptions' }
-  | { kind: 'gone'; detail: string }
-  | { kind: 'failed'; detail: string };
-
-// INTENT: a person counts as delivered once ANY of their subscriptions
-// accepted the push (`sent > 0`), even if another device failed transiently.
-// Delivery is tracked per person (delivered_to holds auth user ids), so
-// retrying that person would re-send to the device that already got it. All
-// subscriptions expired (404/410) = done, nothing more can be delivered; all
-// failed transiently = not delivered, and the retry reaches them. Owner
-// decision: Richard, 2026-09-25 (Codex round 6 on #2477). Per-device delivery
-// tracking is MYK9-777; change this rule only as part of that.
-/**
- * Reads send-push-notification's 200 body. It answers
- * `{ sent: 0, message: 'No subscriptions found' }` or
- * `{ sent, errors?: string[], expired?: number }`, where `errors` has one
- * `"<endpoint>: <message>"` per failed subscription and `expired` counts the
- * ones that failed with 404/410. A 200 is NOT success on its own: every
- * subscription can fail inside it.
- */
-export function classifyPushResponse(
-  data: unknown,
-  invokeError: { message: string } | null
-): PushSendOutcome {
-  if (invokeError) return { kind: 'failed', detail: invokeError.message };
-  const body = data as { sent?: unknown; errors?: unknown; expired?: unknown } | null;
-  if (!body || typeof body !== 'object' || typeof body.sent !== 'number') {
-    return { kind: 'failed', detail: 'unreadable send-push-notification response' };
-  }
-  if (body.sent > 0) return { kind: 'delivered' };
-  const errors = Array.isArray(body.errors) ? body.errors.length : 0;
-  if (errors === 0) return { kind: 'no_subscriptions' };
-  // An older deployment without `expired` reads as transient; it has already
-  // deleted the dead subscriptions, so the retry then finds none and is done.
-  if (typeof body.expired === 'number' && body.expired >= errors) {
-    return { kind: 'gone', detail: `all ${errors} subscriptions expired` };
-  }
-  return { kind: 'failed', detail: `${errors} subscription sends failed` };
-}
-
 export interface ResultsPushDeps {
   begin(classId: string): Promise<ResultsPushLease>;
   /** One row per announceable entry (public.class_results_push_audience). */
   readScoredEntries(classId: string): Promise<ScoredEntryAudienceRow[]>;
-  sendPush(userId: string, payload: ResultsPushPayload): Promise<PushSendOutcome>;
+  /** Every recipient in one batch; the answer is per person (resultsPushSend.ts). */
+  sendPushes(
+    messages: ReadonlyMap<string, ResultsPushPayload>
+  ): Promise<ReadonlyMap<string, PushSendOutcome>>;
   finish(
     classId: string,
     claimToken: string,
@@ -256,23 +208,32 @@ export async function runResultsPush(
       : { status: 'no_users_to_notify' };
   }
 
-  const results = await Promise.allSettled(
-    recipients.map(([userId, dogNames]) =>
-      deps.sendPush(userId, buildResultsPushPayload(dogNames, target.className))
-    )
-  );
-  const outcomes: PushSendOutcome[] = results.map(result =>
-    result.status === 'fulfilled'
-      ? result.value
-      : { kind: 'failed', detail: errorMessage(result.reason) }
-  );
+  let sends: ReadonlyMap<string, PushSendOutcome>;
+  try {
+    sends = await deps.sendPushes(
+      new Map(
+        recipients.map(([userId, dogNames]) => [
+          userId,
+          buildResultsPushPayload(dogNames, target.className),
+        ])
+      )
+    );
+  } catch (err) {
+    const error = `send failed: ${errorMessage(err)}`;
+    await deps.finish(target.classId, lease.claimToken, 'error', [], error);
+    return {
+      status: 'push_failed',
+      failed: recipients.length,
+      recipients: recipients.length,
+      error,
+    };
+  }
+  const outcomes = recipients.map(([userId]) => sends.get(userId)?.kind ?? 'failed');
   // Done for a user = nothing more can be delivered to them. Only these go in
   // delivered_to, so a retry skips them and reaches everyone else.
-  const done = recipients
-    .filter((_, i) => outcomes[i]?.kind !== 'failed')
-    .map(([userId]) => userId);
-  const failed = outcomes.filter(outcome => outcome.kind === 'failed').length;
-  const gone = outcomes.filter(outcome => outcome.kind === 'gone').length;
+  const done = recipients.filter((_, i) => outcomes[i] !== 'failed').map(([userId]) => userId);
+  const failed = outcomes.filter(kind => kind === 'failed').length;
+  const gone = outcomes.filter(kind => kind === 'gone').length;
   const goneNote =
     gone > 0
       ? `${gone} ${gone === 1 ? 'recipient has' : 'recipients have'} only expired subscriptions`

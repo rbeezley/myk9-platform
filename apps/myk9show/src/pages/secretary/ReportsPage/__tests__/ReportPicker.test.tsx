@@ -44,11 +44,11 @@ describe('ReportPicker (MYK9-3251)', () => {
       expect(new Set(ids).size).toBe(reportRegistry.length);
     });
 
-    it('has exactly 42 reports, in the phase buckets of MYK9-630', () => {
-      expect(reportRegistry).toHaveLength(42);
+    it('has exactly 43 reports, in the phase buckets of MYK9-630', () => {
+      expect(reportRegistry).toHaveLength(43);
       const sizes: Record<string, number> = {};
       for (const report of reportRegistry) sizes[report.phase] = (sizes[report.phase] ?? 0) + 1;
-      expect(sizes).toEqual({ before: 16, during: 11, after: 14, anytime: 1 });
+      expect(sizes).toEqual({ before: 17, during: 11, after: 14, anytime: 1 });
     });
 
     it('never hides a report in any show phase', () => {
@@ -87,13 +87,14 @@ describe('ReportPicker (MYK9-3251)', () => {
       expect(screen.queryByText('Now')).not.toBeInTheDocument();
     });
 
-    it('shows the ten proposed everyday reports for an AKC show, in their groups', () => {
+    it('shows the everyday reports, the packet first, for an AKC show, in their groups', () => {
       renderPicker();
       const idsIn = (group: string) =>
         within(screen.getByRole('region', { name: group }))
           .getAllByTestId('report-card')
           .map(el => el.getAttribute('data-report-id'));
       expect(idsIn('Before')).toEqual([
+        'before-trial-packet',
         'show-catalog',
         'armband-labels',
         'judges-schedule',
@@ -415,6 +416,7 @@ describe('report registry names', () => {
   // Pinned so a copy-pasted name (MYK9-1033 audited for this) reds here. Each name below was
   // checked against the report's own title in its component.
   const EXPECTED_NAMES: Record<string, string> = {
+    'before-trial-packet': 'Before-trial packet',
     'check-in-sheet': 'Check-in Sheet',
     scoresheet: 'Score Sheet',
     'results-sheet': 'Results Sheet',

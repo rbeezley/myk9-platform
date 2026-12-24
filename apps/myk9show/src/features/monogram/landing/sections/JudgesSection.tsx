@@ -7,23 +7,19 @@ import type { MonogramJudge } from '../types';
 interface JudgesSectionProps {
   judges: MonogramJudge[];
   /** Total trial count, used to render "Two judges, six trials." */
-  trialsCount: number;
+  judgedTrials?: string | undefined;
 }
 
 /**
  * Judges — folio iii. 2-column grid of MonogramJudgeCard. Returns null when
  * no judges are assigned to keep the page tight on under-configured trials.
  */
-export function JudgesSection({ judges, trialsCount }: JudgesSectionProps) {
+export function JudgesSection({ judges, judgedTrials = 'panel' }: JudgesSectionProps) {
   const { ref, revealed } = useRevealOnScroll<HTMLDivElement>();
   if (!judges.length) return null;
 
   const judgesCount = judges.length;
   const judgesNumeral = judgesCount === 1 ? 'One judge' : `${judgesCount} judges`;
-  // Italic accent renders the trial count when known ("six trials"), else
-  // falls back to "panel" so the heading still reads as a complete sentence.
-  const trialsAccent =
-    trialsCount > 0 ? `${trialsCount} ${trialsCount === 1 ? 'trial' : 'trials'}` : 'panel';
 
   return (
     <section className="mg-section" id="judges">
@@ -33,7 +29,7 @@ export function JudgesSection({ judges, trialsCount }: JudgesSectionProps) {
           <>
             {judgesNumeral},{' '}
             <span style={{ fontStyle: 'italic', color: monogramColors.bronze }}>
-              {trialsAccent}
+              {judgedTrials}
             </span>
           </>
         }

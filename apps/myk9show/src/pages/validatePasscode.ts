@@ -9,6 +9,7 @@
 
 import { supabase } from '@/services/database/supabaseClient';
 import type { UserRole as RingsideRole } from '@myk9/ringside';
+import { getPasscodeDeviceId } from './passcodeDeviceId';
 
 export type ValidatePasscodeResult =
   | {
@@ -28,12 +29,23 @@ export type ValidatePasscodeResult =
 
 /** Calm, enumeration-resistant copy — never leak which part failed. */
 const GENERIC_INVALID = "That passcode didn't work. Check it with the secretary and try again.";
-const RATE_LIMITED = 'Too many attempts. Please wait a minute and try again.';
+const RATE_LIMITED = 'Too many attempts. Please wait 15 minutes and try again.';
 const SERVER_ERROR = "Couldn't connect. Check your signal and try again.";
+
+/** The server names the true wait and who can help; fall back if its body cannot be read. */
+async function rateLimitedMessage(error: unknown): Promise<string> {
+  try {
+    const response = (error as { context: Response }).context;
+    const body = (await response.json()) as { message?: unknown };
+    return typeof body.message === 'string' && body.message ? body.message : RATE_LIMITED;
+  } catch {
+    return RATE_LIMITED;
+  }
+}
 
 export async function validatePasscode(passcode: string): Promise<ValidatePasscodeResult> {
   const { data, error } = await supabase.functions.invoke('validate-passcode', {
-    body: { passcode },
+    body: { passcode, deviceId: getPasscodeDeviceId() },
   });
 
   if (!error && data?.success && data?.showData) {
@@ -49,7 +61,9 @@ export async function validatePasscode(passcode: string): Promise<ValidatePassco
   // Non-2xx: supabase-js exposes the Response on error.context. 401 = bad
   // passcode (generic copy), 429 = rate limited, everything else = server-side.
   const status = (error as { context?: { status?: number } } | null)?.context?.status;
-  if (status === 429) return { ok: false, kind: 'rate_limited', message: RATE_LIMITED };
+  if (status === 429) {
+    return { ok: false, kind: 'rate_limited', message: await rateLimitedMessage(error) };
+  }
   if (status === 401) return { ok: false, kind: 'invalid', message: GENERIC_INVALID };
   return { ok: false, kind: 'error', message: SERVER_ERROR };
 }

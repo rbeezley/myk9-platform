@@ -1,6 +1,7 @@
 import type { ReactElement } from 'react';
 import { EntryMomentText } from '@/features/_shared/landing/EntryMomentText';
 import { Tag } from 'lucide-react';
+import { RecordingFeeLine } from '@/features/_shared/landing/RecordingFeeLine';
 import { ServiceFeeLineInline } from '@/features/_shared/landing/ServiceFeeLineInline';
 import { formatEntryLimit } from '@/features/_shared/landing/entryLimit';
 import type { LandingFee } from '@/features/_shared/landing/landingData';
@@ -21,6 +22,8 @@ interface ParticularsSectionProps {
   fees: LandingFee[];
   trialsCount: number;
   timezone: string;
+  /** `LandingData.recordingFee`; null when the published premium states none. */
+  recordingFee?: string | null | undefined;
 }
 
 function momentValue(moment: LandingEntryMomentLabels | null | undefined) {
@@ -37,6 +40,7 @@ export function ParticularsSection({
   fees,
   trialsCount,
   timezone,
+  recordingFee,
 }: ParticularsSectionProps) {
   const day = (iso: string | null) => (iso ? formatDateInTimezone(iso, timezone, 'long') : null);
 
@@ -64,6 +68,7 @@ export function ParticularsSection({
           </div>
         ))}
       </dl>
+      <RecordingFeeLine statement={recordingFee} />
       <ServiceFeeLineInline />
     </GuideSection>
   );

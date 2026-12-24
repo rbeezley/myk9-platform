@@ -220,11 +220,12 @@ describe('the old counts read the one calculation', () => {
     expect(left.concerns).toEqual([
       '1 class still has unscored entries.',
       '2 entries are waiting for review.',
-      'No result submission has been recorded for this show.',
+      'No AKC result submission has been recorded for this show.',
       '2 reportable incidents are still in the incident log.',
     ]);
     expect(
       buildCloseoutReadiness({
+        trials: [{ id: 't1', registryId: 'AKC' }],
         classes: [
           { id: 'a', status: 'in_progress', entryCount: 4, scoredCount: 1 },
           { id: 'b', status: 'in_progress', entryCount: 4, scoredCount: 4 },
@@ -265,7 +266,35 @@ describe('calculateWhatIsLeft: a show with more than one registry', () => {
     const left = calc([], { trials, submissions: [undone] });
 
     expect(line(left, 'akc-results-file')?.open).toBe(true);
-    expect(left.concerns).toContain('No result submission has been recorded for this show.');
+    expect(left.concerns).toContain(
+      'No AKC or UKC result submission has been recorded for this show.'
+    );
+  });
+
+  it('warns at close about the registry still unsent when another was sent (MYK9-3471)', () => {
+    const left = calc([], { trials, submissions: [{ status: 'sent', organization: 'AKC' }] });
+
+    expect(left.concernItems.filter(item => item.kind === 'no-submission')).toEqual([
+      { kind: 'no-submission', text: 'No UKC result submission has been recorded for this show.' },
+    ]);
+  });
+
+  it('says nothing at close once every registry was sent', () => {
+    const left = calc([], {
+      trials,
+      submissions: [
+        { status: 'sent', organization: 'AKC' },
+        { status: 'submitted', organization: 'UKC' },
+      ],
+    });
+
+    expect(left.concernItems.some(item => item.kind === 'no-submission')).toBe(false);
+  });
+
+  it('warns at close when the one registry has no send, whatever else was recorded', () => {
+    const left = calc([], { submissions: [{ status: 'sent', organization: 'UKC' }] });
+
+    expect(left.concerns).toContain('No AKC result submission has been recorded for this show.');
   });
 
   it('lets a submission that names no registry cover them all', () => {

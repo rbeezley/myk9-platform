@@ -1,6 +1,10 @@
 {
   "_comment": "nonUi: intentional non-UI quotes (prose, lead-in sentences and questions, dynamic templates, glyphs, sample data, URLs). unreachable: per guide, every quote no read-only walk shows, with the reason (other-role: another role's screen; unreachable: a state or action a read-only walk cannot make; not-yet-walked: reachable, walk it and delete the entry). The check fails when an entry is on a walked screen now or the guide stops quoting it, so the list only shrinks.",
   "nonUi": [
+    "Edit a trial or class",
+    "Delete a trial",
+    "Delete a class",
+    "Delete several classes, such as ones nobody uses",
     "You manage your club's shows",
     "Entering scores from paper",
     "Enter results from scoresheet",
@@ -550,6 +554,10 @@
       },
       {
         "text": "Later today",
+        "why": "unreachable"
+      },
+      {
+        "text": "Next scheduled class",
         "why": "unreachable"
       },
       {
@@ -1143,6 +1151,14 @@
       {
         "text": "More options",
         "why": "not-yet-walked"
+      },
+      {
+        "text": "Random draw",
+        "why": "unreachable"
+      },
+      {
+        "text": "Prepare for the random draw",
+        "why": "unreachable"
       }
     ]
   }

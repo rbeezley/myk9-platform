@@ -18,8 +18,10 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { notifications } from '@/lib/notifications';
 import { supabase } from '@/lib/supabase';
 import { friendlyDbError, isPermissionDbError } from '@/utils/friendlyDbError';
+import { getAtShowUrl } from '@/utils/passcodes';
 import { JudgeNewCodeButton } from './JudgeNewCodeButton';
 import { printShowAccessSlip } from './printShowAccessSlip';
+import { SignInPauseNotice } from './SignInPauseNotice';
 import { rowsFromProvidedPasscodes, rowsFromRetrievedCodes } from './accessCodeRows';
 import { useShowAccessCodes } from './useShowAccessCodes';
 
@@ -116,7 +118,12 @@ function RegenerateButton({
 }
 
 export function ShowAccessCodesCard({ showId, ...props }: ShowAccessCodesCardProps) {
-  return <ShowAccessCodesCardForShow key={showId} showId={showId} {...props} />;
+  return (
+    <>
+      {props.canRegenerate && <SignInPauseNotice key={`pause-${showId}`} showId={showId} />}
+      <ShowAccessCodesCardForShow key={showId} showId={showId} {...props} />
+    </>
+  );
 }
 
 function ShowAccessCodesCardForShow({
@@ -366,7 +373,7 @@ function ShowAccessCodesCardForShow({
   }
 
   const exhibitorCode = rows.find(row => row.role === 'Exhibitor')?.code;
-  const exhibitorUrl = exhibitorCode ? `https://myk9show.com/at-show?code=${exhibitorCode}` : null;
+  const exhibitorUrl = exhibitorCode ? getAtShowUrl(exhibitorCode) : null;
 
   return (
     <Card>

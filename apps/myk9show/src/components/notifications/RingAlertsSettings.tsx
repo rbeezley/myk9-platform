@@ -10,20 +10,20 @@ import {
   isValidSmsConsent,
   loadSmsNotificationPreference,
   normalizeSmsPhone,
-  requestSmsOptIn,
+  confirmSmsCode,
+  requestSmsCode,
   setRingAlertsEnabled,
   setSmsDeliveryEnabled,
-  SMS_CONSENT_TEXT,
   SMS_CONSENT_TEXT_VERSION,
   type SmsNotificationPreference,
+  type SmsOptInResult,
 } from '@/features/notifications/smsPreferenceService';
 import { getSmsSendingNumber } from '@/features/notifications/smsSendingNumber';
 import { smsRingAlertsEnabled } from '@/features/notifications/smsRingAlertsFlag';
 import { notifications } from '@/lib/notifications';
 import { Button } from '@/components/ui/button';
+import { SmsOptInFields } from './SmsOptInFields';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Checkbox } from '@/components/ui/checkbox';
-import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Separator } from '@/components/ui/separator';
 import { Slider } from '@/components/ui/slider';
@@ -215,44 +215,59 @@ export function RingAlertsSettings() {
     setIsSmsSaving(false);
   }
 
-  async function handleSmsOptIn() {
-    const normalizedPhone = normalizeSmsPhone(phone);
-    if (!normalizedPhone) {
-      setError('Enter a valid mobile number, including area code.');
-      return;
-    }
-    if (!consentChecked) {
-      setError('Check the consent box to turn on text alerts.');
-      return;
-    }
+  function showEnabled(result: SmsOptInResult) {
+    setPhone(result.phone);
+    setSmsPreference({
+      auth_user_id: user?.id ?? '',
+      upcoming_runs: ringAlertsEnabled,
+      sms_enabled: true,
+      sms_phone_e164: result.phone,
+      sms_opt_in_at: result.optInAt,
+      sms_consent_text_version: SMS_CONSENT_TEXT_VERSION,
+      sms_opt_in_source: 'account-settings',
+      sms_opt_out_at: null,
+      sms_consent_write_token: result.writeToken,
+      sms_stop_muted_push_at: null,
+    });
+    setConsentChecked(false);
+  }
 
+  async function runOptInStep<T>(step: () => Promise<T>): Promise<T | null> {
     setIsSmsSaving(true);
     setError(null);
     try {
-      const result = await requestSmsOptIn(phone, 'account-settings');
-      setPhone(result.phone);
-      setSmsPreference({
-        auth_user_id: user?.id ?? '',
-        upcoming_runs: ringAlertsEnabled,
-        sms_enabled: true,
-        sms_phone_e164: result.phone,
-        sms_opt_in_at: result.optInAt,
-        sms_consent_text_version: SMS_CONSENT_TEXT_VERSION,
-        sms_opt_in_source: 'account-settings',
-        sms_opt_out_at: null,
-        sms_consent_write_token: result.writeToken,
-        sms_stop_muted_push_at: null,
-      });
-      setConsentChecked(false);
+      return await step();
     } catch (requestError) {
       setError(
         requestError instanceof Error
           ? requestError.message
           : 'We could not turn on text alerts. Please try again.'
       );
+      return null;
     } finally {
       setIsSmsSaving(false);
     }
+  }
+
+  async function handleRequestCode(): Promise<boolean> {
+    if (!normalizeSmsPhone(phone)) {
+      setError('Enter a valid mobile number, including area code.');
+      return false;
+    }
+    if (!consentChecked) {
+      setError('Check the consent box to turn on text alerts.');
+      return false;
+    }
+
+    const result = await runOptInStep(() => requestSmsCode(phone, 'account-settings'));
+    if (result?.status === 'code_sent') return true;
+    if (result) showEnabled(result);
+    return false;
+  }
+
+  async function handleConfirmCode(code: string) {
+    const result = await runOptInStep(() => confirmSmsCode(phone, 'account-settings', code));
+    if (result) showEnabled(result);
   }
 
   return (
@@ -428,52 +443,21 @@ export function RingAlertsSettings() {
                 )}
               </div>
             ) : (
-              <div className="pl-6 space-y-3">
-                <div className="space-y-1">
-                  <Label htmlFor="sms-phone">Mobile number</Label>
-                  <Input
-                    id="sms-phone"
-                    type="tel"
-                    inputMode="tel"
-                    autoComplete="tel"
-                    placeholder="(210) 555-0142"
-                    value={phone}
-                    disabled={isLoading || isSmsSaving || smsLoadFailed}
-                    onChange={event => {
-                      setPhone(event.target.value);
-                      setConsentChecked(false);
-                      setError(null);
-                    }}
-                    onBlur={handlePhoneBlur}
-                  />
-                </div>
-
-                {!hasValidConsent && !isLoading && !smsLoadFailed && (
-                  <div className="space-y-3 rounded-lg border border-border p-3">
-                    <label
-                      htmlFor="sms-consent"
-                      className="flex min-h-11 cursor-pointer items-start gap-3 text-sm"
-                    >
-                      <Checkbox
-                        id="sms-consent"
-                        checked={consentChecked}
-                        onCheckedChange={setConsentChecked}
-                        className="mt-0.5"
-                      />
-                      <span>{SMS_CONSENT_TEXT}</span>
-                    </label>
-                    <Button
-                      type="button"
-                      size="sm"
-                      className="min-h-11"
-                      disabled={isSmsSaving}
-                      onClick={handleSmsOptIn}
-                    >
-                      Turn on text alerts
-                    </Button>
-                  </div>
-                )}
-              </div>
+              <SmsOptInFields
+                phone={phone}
+                consentChecked={consentChecked}
+                disabled={isLoading || isSmsSaving || smsLoadFailed}
+                showConsent={!hasValidConsent && !isLoading && !smsLoadFailed}
+                onPhoneChange={value => {
+                  setPhone(value);
+                  setConsentChecked(false);
+                  setError(null);
+                }}
+                onPhoneBlur={handlePhoneBlur}
+                onConsentChange={setConsentChecked}
+                onRequestCode={handleRequestCode}
+                onConfirmCode={handleConfirmCode}
+              />
             )}
           </div>
         )}

@@ -44,7 +44,7 @@ const baseInput: ShowDetailTabDefsInput = {
  */
 function renderedBadge(input: ShowDetailTabDefsInput, label: string): string | null {
   render(
-    <PrimaryTabs tabs={buildShowDetailTabDefs(input)} value="details" onValueChange={() => {}} />
+    <PrimaryTabs tabs={buildShowDetailTabDefs(input)} value="info" onValueChange={() => {}} />
   );
   const trigger = screen.getByRole('tab', { name: new RegExp(`^${label}`) });
   const text = (trigger.textContent ?? '').trim();
@@ -102,6 +102,12 @@ describe('resolveResultsTabCount', () => {
     expect(
       resolveResultsTabCount({ data: [classResult('a', 1)], isLoading: false, isError: false })
     ).toBe(1);
+  });
+
+  it('withholds the badge on a cancelled show, whose public results are empty (MYK9-3498)', () => {
+    expect(
+      resolveResultsTabCount({ data: [], isLoading: false, isError: false }, 'cancelled')
+    ).toBeUndefined();
   });
 
   it('withholds the badge while loading', () => {
@@ -178,8 +184,8 @@ describe('the Show Map tab on the exhibitor strip', () => {
     ).not.toContain('map');
   });
 
-  it('ends on Details, with no Overview, Trials or Classes tab', () => {
+  it('ends on Show Info, with no Overview, Trials, Classes or Details tab', () => {
     const ids = buildShowDetailTabDefs(baseInput).map(tab => tab.id);
-    expect(ids).toEqual(['my-entries', 'results', 'details']);
+    expect(ids).toEqual(['my-entries', 'schedule', 'results', 'info']);
   });
 });

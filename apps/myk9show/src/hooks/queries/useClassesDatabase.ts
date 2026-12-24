@@ -13,18 +13,15 @@ import {
   restoreClass,
   getDeletedClasses,
   searchClasses,
-  getClassStatistics,
 } from '@/services/database/classes';
 import {
-  getAllEntries,
   getEntriesByClassId,
-  updateEntry,
   hardDeleteEntry,
   restoreEntry,
-  getDeletedEntries,
   entryInvalidationKeys,
+  getDeletedEntries,
 } from '@/services/database/entries';
-import type { DbClassInsert, DbClassUpdate, DbEntryUpdate } from '@/types/database-mappings';
+import type { DbClassInsert, DbClassUpdate } from '@/types/database-mappings';
 
 // ===== QUERY KEYS =====
 
@@ -36,7 +33,6 @@ export const classKeys = {
   detail: (id: string) => [...classKeys.details(), id] as const,
   byTrial: (trialId: string) => [...classKeys.all, 'trial', trialId] as const,
   search: (term: string) => [...classKeys.all, 'search', term] as const,
-  statistics: () => [...classKeys.all, 'statistics'] as const,
   deleted: () => [...classKeys.all, 'deleted'] as const,
 };
 
@@ -54,7 +50,6 @@ export function invalidateClassCaches(
   for (const trialId of new Set(trialIds)) {
     queryClient.invalidateQueries({ queryKey: classKeys.byTrial(trialId) });
   }
-  queryClient.invalidateQueries({ queryKey: classKeys.statistics() });
 }
 
 export const entryKeys = {
@@ -138,42 +133,7 @@ export const useClassSearchQuery = (searchTerm: string, enabled = true) => {
   });
 };
 
-/**
- * Get class statistics
- */
-export const useClassStatisticsQuery = () => {
-  return useQuery({
-    queryKey: classKeys.statistics(),
-    queryFn: async () => {
-      const { data, error } = await getClassStatistics();
-      if (error) throw error;
-      return data;
-    },
-    staleTime: 10 * 60 * 1000, // 10 minutes - statistics change less frequently
-    gcTime: 30 * 60 * 1000, // 30 minutes
-  });
-};
-
 // ===== ENTRY QUERIES =====
-
-/**
- * Get all entries with caching
- */
-export const useEntriesQuery = () => {
-  const { user, loading } = useAuthContext();
-
-  return useQuery({
-    queryKey: entryKeys.lists(),
-    queryFn: async () => {
-      const { data, error } = await getAllEntries();
-      if (error) throw error;
-      return data;
-    },
-    enabled: Boolean(user && user.is_anonymous !== true) && !loading,
-    staleTime: 2 * 60 * 1000, // 2 minutes - entry data changes frequently
-    gcTime: 5 * 60 * 1000, // 5 minutes
-  });
-};
 
 /**
  * Get entries by class ID
@@ -209,7 +169,7 @@ export const useCreateClassMutation = () => {
       return data;
     },
     onSuccess: newClass => {
-      // Lists, the trial's cache and statistics (shared with the wizard's class writes)
+      // Lists and the trial's cache (shared with the wizard's class writes)
       invalidateClassCaches(queryClient, newClass?.trial_id ? [newClass.trial_id] : []);
 
       // Set the new class in cache
@@ -245,35 +205,6 @@ export const useUpdateClassMutation = () => {
       // Invalidate trial-specific cache if trial changed
       if (updatedClass?.trial_id) {
         queryClient.invalidateQueries({ queryKey: classKeys.byTrial(updatedClass.trial_id) });
-      }
-    },
-  });
-};
-
-// ===== ENTRY MUTATIONS =====
-
-/**
- * Update an entry
- */
-export const useUpdateEntryMutation = () => {
-  const queryClient = useQueryClient();
-
-  return useMutation({
-    mutationFn: async ({ id, updates }: { id: string; updates: DbEntryUpdate }) => {
-      const { data, error } = await updateEntry({ id, updates });
-      if (error) throw error;
-      return data;
-    },
-    onSuccess: updatedEntry => {
-      if (updatedEntry?.class_id) {
-        entryInvalidationKeys({
-          classId: updatedEntry.class_id,
-          ...(updatedEntry.show_id ? { showId: updatedEntry.show_id } : {}),
-          ...(updatedEntry.dog_id ? { dogId: updatedEntry.dog_id } : {}),
-        }).forEach(k => queryClient.invalidateQueries({ queryKey: k }));
-        queryClient.invalidateQueries({ queryKey: classKeys.detail(updatedEntry.class_id) });
-      } else {
-        entryInvalidationKeys({}).forEach(k => queryClient.invalidateQueries({ queryKey: k }));
       }
     },
   });
@@ -320,7 +251,6 @@ export const useRestoreClassMutation = () => {
 
       // Invalidate all related queries
       queryClient.invalidateQueries({ queryKey: classKeys.deleted() });
-      queryClient.invalidateQueries({ queryKey: classKeys.statistics() });
     },
   });
 };
@@ -343,7 +273,6 @@ export const useHardDeleteClassMutation = () => {
 
       // Remove from all caches
       queryClient.removeQueries({ queryKey: classKeys.detail(id) });
-      queryClient.invalidateQueries({ queryKey: classKeys.statistics() });
     },
   });
 };

@@ -178,7 +178,7 @@ describe('rankLauncherRows: the order typed results rank in', () => {
     ]);
   });
 
-  it('ranks an exact alias above letters scattered through a label (MYK9-3316)', () => {
+  it('answers an exact alias without gathering its letters from another row (MYK9-3316)', () => {
     const ranked = rankLauncherRows(
       [
         row('financial', 'Financial report', 'action'),
@@ -186,18 +186,36 @@ describe('rankLauncherRows: the order typed results rank in', () => {
       ],
       'cap'
     );
-    expect(ranked.map(r => r.id)).toEqual(['limits', 'financial']);
+    expect(ranked.map(r => r.id)).toEqual(['limits']);
   });
 
-  it('ranks letters scattered through a label above letters scattered through an alias (MYK9-3316)', () => {
+  it('ranks a loose match on a label above one that needs an alias (MYK9-3316)', () => {
     const ranked = rankLauncherRows(
       [
-        row('alias-scatter', 'Zebra tools', 'action', ['cash payments']),
-        row('label-scatter', 'Financial report', 'action'),
+        row('alias', 'Zebra tools', 'action', ['payment report']),
+        row('label', 'Payment report', 'action'),
       ],
-      'cap'
+      'pymt rep'
     );
-    expect(ranked.map(r => r.id)).toEqual(['label-scatter', 'alias-scatter']);
+    expect(ranked.map(r => r.id)).toEqual(['label', 'alias']);
+  });
+
+  it('never gathers letters across words or from the middle of one (MYK9-3425)', () => {
+    const rows = [
+      row('financial', 'Financial report', 'action', ['Totals and outstanding']),
+      row('pulls', 'Pulls', 'action', ['withdraw']),
+      row('email', 'Email delivery status', 'action', ['delivery status']),
+    ];
+    for (const query of ['catalog', 'draw', 'delete class']) {
+      expect(rankLauncherRows(rows, query)).toEqual([]);
+    }
+  });
+
+  it('reads a hyphenated word typed with or without the hyphen, and skips filler words', () => {
+    const rows = [row('desk', 'Check-in desk', 'action')];
+    for (const query of ['checkin', 'check in', 'desk for check']) {
+      expect(rankLauncherRows(rows, query).map(r => r.id)).toEqual(['desk']);
+    }
   });
 
   it('finds an action by an alias it never displays', () => {

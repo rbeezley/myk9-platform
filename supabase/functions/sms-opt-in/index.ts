@@ -6,6 +6,9 @@ import { HttpError } from '../_shared/http/responses.ts';
 import { createTwilioSmsProvider, readTwilioConfig } from '../_shared/sms/twilioSmsProvider.ts';
 import {
   handleSmsOptIn,
+  SMS_CODE_SEND_CLAIMS,
+  type SmsCodeConfirmation,
+  type SmsCodeSendClaim,
   type SmsConsentRow,
   type SmsConsentWrite,
   type SmsOptInRequest,
@@ -29,19 +32,48 @@ handle<SmsOptInRequest>(
 
     return handleSmsOptIn(body, {
       authUserId: user.id,
+      isAnonymous: user.is_anonymous === true,
       createWriteToken: () => crypto.randomUUID(),
       now: () => new Date(),
+      createCode: () => {
+        // Rejection sampling keeps every 6-digit value equally likely.
+        const limit = Math.floor(0x1_0000_0000 / 1_000_000) * 1_000_000;
+        const value = new Uint32Array(1);
+        do crypto.getRandomValues(value);
+        while (value[0] >= limit);
+        return String(value[0] % 1_000_000).padStart(6, '0');
+      },
       provider,
-      rateLimit: {
-        async claim(authUserId, phone) {
-          const { data, error } = await supabase.rpc('claim_sms_opt_in_attempt', {
+      codes: {
+        async claimSend(authUserId, phone) {
+          const { data, error } = await supabase.rpc('claim_sms_code_send', {
             p_auth_user_id: authUserId,
             p_phone_e164: phone,
           });
-          if (error || typeof data !== 'boolean') {
+          if (error || !SMS_CODE_SEND_CLAIMS.includes(data)) {
             throw new HttpError(503, 'Text alert confirmation is temporarily unavailable');
           }
-          return data;
+          return data as SmsCodeSendClaim;
+        },
+        async save(pending) {
+          const { error } = await supabase
+            .from('sms_opt_in_codes')
+            .upsert({ ...pending, attempts: 0 }, { onConflict: 'auth_user_id' });
+          if (error) throw new HttpError(500, 'Could not start text alert confirmation');
+        },
+        async confirm(authUserId, phone, codeHash): Promise<SmsCodeConfirmation> {
+          const { data, error } = await supabase.rpc('confirm_sms_opt_in_code', {
+            p_auth_user_id: authUserId,
+            p_phone_e164: phone,
+            p_code_hash: codeHash,
+          });
+          const status = (data as { status?: unknown } | null)?.status;
+          if (error || (status !== 'ok' && status !== 'wrong' && status !== 'expired')) {
+            throw new HttpError(503, 'Text alert confirmation is temporarily unavailable');
+          }
+          if (status !== 'ok') return { status };
+          const row = data as { consent_text_version: string; source: string };
+          return { status, consentTextVersion: row.consent_text_version, source: row.source };
         },
       },
       preferences: {

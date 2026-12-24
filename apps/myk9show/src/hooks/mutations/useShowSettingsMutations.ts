@@ -6,7 +6,8 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/services/database/supabaseClient';
 import { useAuth } from '@/hooks/useAuth';
-import { markUnreachableIfTransportFailure, timeoutSignal } from '@/lib/serverReachability';
+import { markUnreachableIfTransportFailure } from '@/lib/serverReachability';
+import { timeoutSignal } from '@/lib/abortSignals';
 import type { TablesInsert } from '@/types/supabase';
 import type { VisibilityPreset, VisibilityTiming } from '@myk9/secretary';
 import { settingsQueryKeys, type ShowSettings } from '../queries/useShowSettingsDatabase';

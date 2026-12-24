@@ -85,7 +85,6 @@ vi.mock('@/hooks/queries/useDogsDatabase', () => ({
 }));
 vi.mock('@/hooks/queries/useEntriesDatabase', () => ({
   useEntryStatisticsQuery: () => ({ data: null }),
-  useEntriesQuery: () => ({ data: [] }),
 }));
 vi.mock('@/hooks/queries/useSelfCheckinEnabled', () => ({
   useSelfCheckinMap: (classIds: string[]) =>

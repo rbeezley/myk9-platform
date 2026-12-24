@@ -163,8 +163,8 @@ export {
 // Trial display label (MYK9-704)
 export { formatTrialLabel, TRIAL_LABEL_FALLBACK, type TrialLabelSource } from './utils/trialLabel';
 
-// Legacy passcode derivation
-export { generatePasscodesFromShowId, type ShowPasscodes } from './utils/passcodes';
+// Show passcodes
+export type { ShowPasscodes } from './utils/passcodes';
 
 // Nationals scoring constants
 export {

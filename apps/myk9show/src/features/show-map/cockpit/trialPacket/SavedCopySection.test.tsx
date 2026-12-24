@@ -259,7 +259,7 @@ describe('SavedCopySection', () => {
     await openSection('2027-01-01');
     expect(screen.getByRole('button', { name: 'Save and email a copy' })).toBeDisabled();
     expect(
-      screen.getByText('Add a trial before preparing the emergency packet.')
+      screen.getByText('Add a trial before preparing the before-trial packet.')
     ).toBeInTheDocument();
   });
 
@@ -268,7 +268,7 @@ describe('SavedCopySection', () => {
     await openSection();
     expect(screen.getByRole('button', { name: 'Save and email a copy' })).toBeDisabled();
     expect(
-      screen.getByText('No entries are ready for an emergency packet yet.')
+      screen.getByText('No entries are ready for a before-trial packet yet.')
     ).toBeInTheDocument();
   });
 
@@ -307,7 +307,7 @@ describe('SavedCopySection', () => {
     await openSection();
     expect(screen.getByRole('button', { name: 'Save and email a copy' })).toBeDisabled();
     expect(
-      screen.getByText('Add a trial before preparing the emergency packet.')
+      screen.getByText('Add a trial before preparing the before-trial packet.')
     ).toBeInTheDocument();
   });
 

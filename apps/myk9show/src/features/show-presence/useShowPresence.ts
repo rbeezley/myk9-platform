@@ -15,7 +15,9 @@ import { supabase } from '@/supabaseClient';
 import { eventEmitter } from '@/services/sync/eventEmitter';
 import { setupOptimizedPresence } from '@/utils/realtimeOptimization';
 import { features } from '@/config/features';
+import { isDenied } from '../show-live-sync/liveSignalChannel';
 import { showEditAwarenessEnabled } from './editAwarenessFlag';
+import { isStaffRole } from './presenceSelectors';
 import type { LocalPresenceIdentity } from './useLocalPresenceIdentity';
 import type { EditTarget, PresenceActivity, ShowPresence } from './types';
 
@@ -169,45 +171,77 @@ export function useShowPresence(
   // Channel lifecycle — only re-runs when the show or the user identity changes.
   // Declared after the identity effect so infoRef is populated first on mount.
   // Gated by the kill switch (plan §12): when off we open no channel at all.
+  // MYK9-3442: the channel is private and admits only show staff (realtime.messages
+  // policies), so an exhibitor identity never asks to join.
+  const mayJoin = !!role && isStaffRole(role);
   useEffect(() => {
-    if (!showPresenceEnabled() || !showId || !userId || !infoRef.current) return undefined;
+    if (!showPresenceEnabled() || !showId || !userId || !mayJoin || !infoRef.current) {
+      return undefined;
+    }
 
     const name = presenceChannelName(showId);
-    const channel = supabase.channel(name, { config: { presence: { key: userId } } });
-    channelRef.current = channel;
+    let cancelled = false;
+    let leave: (() => void) | undefined;
 
-    const stopPresence = setupOptimizedPresence(
-      channel,
-      infoRef.current as unknown as Record<string, unknown>
-    );
+    // A private channel must not join before setAuth supplies the session token. The channel is
+    // created only then, so leaving early never untracks a channel that was never joined.
+    const join = async () => {
+      await supabase.realtime.setAuth().catch(() => undefined);
+      if (cancelled) return;
+      // realtime-js returns a still-registered channel for this topic, e.g. one a remount is
+      // still leaving.
+      const stale = supabase.getChannels().find(c => c.topic === `realtime:${name}`);
+      if (stale) await supabase.removeChannel(stale);
+      if (cancelled) return;
 
-    // setupOptimizedPresence emits 'presence:sync' keyed by channel.topic, which
-    // Supabase prefixes with "realtime:" (e.g. "realtime:presence:show:<id>").
-    // Match that ACTUAL topic, not the un-prefixed name we passed to .channel() —
-    // otherwise every sync is discarded and the roster never populates.
-    const topic = channel.topic;
-    const onSync = (payload: unknown) => {
-      const evt = payload as PresenceSyncEvent;
-      if (evt.channel !== topic) return;
-      setPresent(dedupePresence(evt.state));
+      const channel = supabase.channel(name, {
+        config: { private: true, presence: { key: userId } },
+      });
+      channelRef.current = channel;
+
+      const stopPresence = setupOptimizedPresence(
+        channel,
+        infoRef.current as unknown as Record<string, unknown>
+      );
+
+      // setupOptimizedPresence emits 'presence:sync' keyed by channel.topic, which
+      // Supabase prefixes with "realtime:" (e.g. "realtime:presence:show:<id>").
+      // Match that ACTUAL topic, not the un-prefixed name we passed to .channel() —
+      // otherwise every sync is discarded and the roster never populates.
+      const topic = channel.topic;
+      const onSync = (payload: unknown) => {
+        const evt = payload as PresenceSyncEvent;
+        if (evt.channel !== topic) return;
+        setPresent(dedupePresence(evt.state));
+      };
+      eventEmitter.on('presence:sync', onSync);
+
+      leave = () => {
+        leave = undefined;
+        eventEmitter.off('presence:sync', onSync);
+        stopPresence();
+        void supabase.removeChannel(channel);
+        channelRef.current = null;
+        setPresent([]);
+      };
+
+      channel.subscribe((status, error) => {
+        if (status === 'SUBSCRIBED' && infoRef.current) {
+          infoRef.current.ts = Date.now();
+          channel.track(infoRef.current);
+        }
+        // Refused (staff of another show, or access since removed): leave for good, so the
+        // roster does not go stale and Realtime stops re-asking.
+        if (status === 'CHANNEL_ERROR' && isDenied(error)) leave?.();
+      });
     };
-    eventEmitter.on('presence:sync', onSync);
-
-    channel.subscribe(status => {
-      if (status === 'SUBSCRIBED' && infoRef.current) {
-        infoRef.current.ts = Date.now();
-        channel.track(infoRef.current);
-      }
-    });
+    void join();
 
     return () => {
-      eventEmitter.off('presence:sync', onSync);
-      stopPresence();
-      supabase.removeChannel(channel);
-      channelRef.current = null;
-      setPresent([]);
+      cancelled = true;
+      leave?.();
     };
-  }, [showId, userId]);
+  }, [showId, userId, mayJoin]);
 
   // Phase 3 soft edit-awareness (plan §6): mutate the SINGLE `editing` slot on the
   // live payload and push it immediately so others see "X is editing this" without

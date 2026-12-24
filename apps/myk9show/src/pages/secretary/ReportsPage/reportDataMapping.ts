@@ -143,6 +143,7 @@ function mapReportEntry(
           >,
         }
       : {}),
+    ...(e.registration_read_failed ? { enrollmentReadFailed: true } : {}),
     ...(e.discount_amount != null ? { discountAmount: Number(e.discount_amount) } : {}),
     ...(e.refund_amount != null ? { refundAmount: Number(e.refund_amount) } : {}),
     ...(e.comped != null ? { comped: Boolean(e.comped) } : {}),

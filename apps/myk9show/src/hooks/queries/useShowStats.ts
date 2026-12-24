@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/services/database/supabaseClient';
 import { queryKeys, cacheStrategies } from '@/lib/queryClient';
+import { fetchKeysetPages } from '@/services/replication/keysetPager';
 import type { StatsEntry } from '@/components/analytics/analytics-utils';
 import { ACTIVE_JUDGE_ASSIGNMENT_STATUSES } from '@/services/database/judges/assignmentStatus';
 import { attributeClassJudges, type ClassJudgeAssignmentRow } from './attributeClassJudges';
@@ -12,37 +13,41 @@ interface ShowStatsData {
 }
 
 async function fetchShowEntries(showId: string): Promise<ShowStatsData> {
-  const { data: entryData, error: entryError } = await supabase
-    .from('view_authenticated_entry_results')
-    .select(STATS_ENTRY_SELECT)
-    .eq('show_id', showId);
+  // MYK9-3456: paged, because one request stops at PostgREST's max_rows and says nothing.
+  const entryData = (await fetchKeysetPages({
+    base: () =>
+      supabase
+        .from('view_authenticated_entry_results')
+        .select(STATS_ENTRY_SELECT)
+        .eq('show_id', showId),
+    cursor: 'id',
+  })) as Record<string, unknown>[];
 
-  if (entryError) throw entryError;
-  if (!entryData || entryData.length === 0) return { entries: [], judgeLookupFailed: false };
+  if (entryData.length === 0) return { entries: [], judgeLookupFailed: false };
 
-  // Fetch trial metadata from classes table (can't join through views)
-  const classIds = [...new Set(entryData.map(r => r.class_id as string))];
-  const { data: classData, error: classError } = await supabase
-    .from('classes')
-    .select('id, trial_id, trials!inner(trial_date:date, trial_number, name)')
-    .in('id', classIds);
+  // Trial metadata from classes (can't join through views), by show rather than by id list: a
+  // large show's class ids do not fit in one URL. Beside it, which person judges each class,
+  // for the Judge filter.
+  const [{ data: classData, error: classError }, assignments] = await Promise.all([
+    supabase
+      .from('classes')
+      .select('id, trial_id, trials!inner(show_id, trial_date:date, trial_number, name)')
+      .eq('trials.show_id', showId),
+    supabase
+      .from('judge_assignments')
+      .select('class_id, person_id, status')
+      .eq('show_id', showId)
+      .in('status', [...ACTIVE_JUDGE_ASSIGNMENT_STATUSES]),
+  ]);
 
   if (classError) throw classError;
 
-  // Which person judges each class, for the Judge filter. A failed lookup must not discard
-  // the stats: return them with no attribution and let the filter say it is unavailable.
-  let classJudges = new Map<string, string>();
-  let judgeLookupFailed = false;
-  const { data: assignmentData, error: assignmentError } = await supabase
-    .from('judge_assignments')
-    .select('class_id, person_id, status')
-    .eq('show_id', showId)
-    .in('status', [...ACTIVE_JUDGE_ASSIGNMENT_STATUSES]);
-  if (assignmentError) {
-    judgeLookupFailed = true;
-  } else {
-    classJudges = attributeClassJudges((assignmentData ?? []) as ClassJudgeAssignmentRow[]);
-  }
+  // A failed judge lookup must not discard the stats: return them with no attribution and let
+  // the filter say it is unavailable.
+  const judgeLookupFailed = !!assignments.error;
+  const classJudges = judgeLookupFailed
+    ? new Map<string, string>()
+    : attributeClassJudges((assignments.data ?? []) as ClassJudgeAssignmentRow[]);
 
   const classTrialMap = new Map<string, StatsTrialMeta>();
   for (const cls of classData || []) {
@@ -56,7 +61,7 @@ async function fetchShowEntries(showId: string): Promise<ShowStatsData> {
   }
 
   return {
-    entries: entryData.map((row: Record<string, unknown>) =>
+    entries: entryData.map(row =>
       mapRowToStatsEntry(row, classTrialMap.get(row.class_id as string))
     ),
     judgeLookupFailed,

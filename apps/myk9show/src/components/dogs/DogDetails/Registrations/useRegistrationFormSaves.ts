@@ -3,7 +3,7 @@ import { dogSaveFailure } from '@/hooks/translateDogDbError';
 import type { RegistrationFormData } from '@/components/dogs/registrationForm';
 import type { useDogRegistrationManagement } from '@/hooks/queries/useRegistrationsDatabase';
 
-function toDbRegistration(data: RegistrationFormData) {
+export function toDbRegistration(data: RegistrationFormData) {
   return {
     organization: data.organization,
     registered_name: data.registeredName,

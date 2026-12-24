@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { cacheStrategies, queryKeys } from '@/lib/queryClient';
 import { getClassesByTrialId } from '@/services/database/classes';
+import { loadShowEntryCountsByClassMap } from '@/services/database/classes/entryCounts';
 import { replicatedClassesTable } from '@/services/replication';
 
 /**
@@ -14,8 +15,12 @@ import { replicatedClassesTable } from '@/services/replication';
  * their own: Overview's camelCase tree rows lack those facts, so a print confirmed on one surface
  * read as stale on the other. `getClassesByTrialId` is replication-backed, so this works offline.
  */
-export async function readTrialClassRows(trialIds: readonly string[]) {
-  const results = await Promise.all(trialIds.map(id => getClassesByTrialId(id)));
+export async function readTrialClassRows(showId: string, trialIds: readonly string[]) {
+  // One entries read per refresh, however many trials. Lazy, so a signed-out read, which
+  // never counts from the replica, does not touch the saved entries.
+  let counts: Promise<Map<string, number>> | undefined;
+  const loadEntryCounts = () => (counts ??= loadShowEntryCountsByClassMap(showId));
+  const results = await Promise.all(trialIds.map(id => getClassesByTrialId(id, loadEntryCounts)));
   const failed = results.find(result => result.error);
   if (failed?.error) throw failed.error;
   return results.flatMap(({ data }) => data ?? []);
@@ -53,7 +58,7 @@ export function useShowClassRows(input: {
 
   return useQuery({
     queryKey: [...queryKeys.showClasses(showId), trialId, trialId === 'all' ? trialIds : []],
-    queryFn: () => readTrialClassRows(trialId === 'all' ? trialIds : [trialId]),
+    queryFn: () => readTrialClassRows(showId, trialId === 'all' ? trialIds : [trialId]),
     enabled: Boolean(showId) && enabled,
     ...cacheStrategies.moderate,
     networkMode: 'always',

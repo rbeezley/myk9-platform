@@ -5,7 +5,6 @@ import type { Trial } from '@/components/trials/types/trial.types';
 import { publicClassesHref } from '@/features/_shared/publicClassesHref';
 import { OfferedClassesSection } from '@/features/_shared/landing/OfferedClassesSection';
 import { WithdrawalPolicySection } from '@/features/_shared/landing/WithdrawalPolicySection';
-import { RecordingFeeSection } from '@/features/_shared/landing/RecordingFeeSection';
 import { ScoutingStatementSection } from '@/features/_shared/landing/ScoutingStatementSection';
 import { PremiumDownloadSection } from '@/features/_shared/landing/PremiumDownloadSection';
 import { useScrolledUnder } from '@/features/_shared/hooks/useScrolledUnder';
@@ -165,14 +164,10 @@ export function PosterLandingPage({
           fees={data.fees}
           trialsCount={data.trials.length}
           timezone={data.timezone}
+          recordingFee={data.recordingFee}
         />
         <WithdrawalPolicySection
           showId={show?.id}
-          className="po-section"
-          style={SHARED_SECTION_STYLE}
-        />
-        <RecordingFeeSection
-          statement={data.recordingFee}
           className="po-section"
           style={SHARED_SECTION_STYLE}
         />
@@ -182,7 +177,7 @@ export function PosterLandingPage({
           style={SHARED_SECTION_STYLE}
         />
         <PremiumDownloadSection show={show} className="po-section" style={SHARED_SECTION_STYLE} />
-        <JudgesSection judges={data.judges} trialsCount={data.trials.length} />
+        <JudgesSection judges={data.judges} judgedTrials={data.judgedTrials} />
         <RosterSection
           entryCount={data.entryCount}
           entryLimit={data.entryLimit}

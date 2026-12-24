@@ -126,7 +126,9 @@ BEGIN
   FROM pg_policies
   WHERE schemaname = 'public'
     AND tablename IN ('platform_settings', 'sync_conflicts', 'club_waiver_versions', 'dogs',
-                      'entry_draw_requests', 'push_subscriptions', 'show_officials');
+                      'entry_draw_requests', 'push_subscriptions', 'show_officials')
+    -- MYK9-3436 restrictions; myk9_3436_account_only_writes_test.sql owns those.
+    AND policyname NOT LIKE 'account\_only\_%';
 
   IF actual IS DISTINCT FROM expected THEN
     RAISE EXCEPTION 'FAIL policy inventory changed. Expected: % Actual: %', expected, actual;

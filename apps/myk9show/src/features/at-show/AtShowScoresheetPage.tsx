@@ -35,7 +35,7 @@ import {
   toScoresheetClassInfo,
 } from '@/pages/scoring/types';
 import { MissingTrialTypeNotice } from '@/pages/scoring/MissingTrialTypeNotice';
-import { useAtShowScoresheet } from './useAtShowScoresheet';
+import { useAtShowScoresheet, SHEET_NOT_FOUND_MESSAGE } from './useAtShowScoresheet';
 import { useAtShowStoragePersistence } from './useAtShowStoragePersistence';
 import { AtShowAddToHomeNudge } from './AtShowAddToHomeNudge';
 import { MaxTimeNotSetNotice } from './MaxTimeNotSetNotice';
@@ -262,9 +262,7 @@ const ScoresheetContent: React.FC<ScoresheetContentProps> = ({
     return (
       <main className="ringside-root flex flex-col items-center justify-center h-96 gap-4">
         <AlertCircle className="h-12 w-12 text-destructive" />
-        <p className="text-lg font-medium text-destructive">
-          {error || 'Failed to load scoresheet'}
-        </p>
+        <p className="text-lg font-medium text-destructive">{error || SHEET_NOT_FOUND_MESSAGE}</p>
         <div className="flex flex-col gap-2 sm:flex-row">
           <Button onClick={retry}>Try again</Button>
           <RingsideUpButton label="Entries" onClick={onBack} />
@@ -351,7 +349,7 @@ const ScoresheetContent: React.FC<ScoresheetContentProps> = ({
         <div
           role="status"
           aria-live="polite"
-          className="fixed top-0 left-0 right-0 z-50 px-4 py-2 text-center text-sm"
+          className="pointer-events-none fixed top-[var(--pwa-banner-height,0px)] left-0 right-0 z-50 px-4 py-2 text-center text-sm"
         >
           <div className="inline-flex items-center gap-2 px-3 py-1.5 bg-info/10 text-info rounded-full">
             <Loader2 className="h-4 w-4 animate-spin" />

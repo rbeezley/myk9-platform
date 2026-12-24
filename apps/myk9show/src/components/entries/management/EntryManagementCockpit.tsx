@@ -1,6 +1,5 @@
-import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
+import { useEffect, useMemo, useReducer, useRef } from 'react';
 import type { EnrollmentLedgerControls } from '@/hooks/useEnrollmentLedgerActions';
-import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import type { RegistrationNumberDoor } from './registrationNumberDoor';
 import type { BirthDateDoor } from './formChecklist';
@@ -41,8 +40,7 @@ import type {
 } from '@/types/entry-management-types';
 import type { CheckInStatus } from '@myk9/core';
 import type { EntryStatus } from '@/types/show-registration-types';
-import { sendRegistrationConfirmationEmail } from '@/components/shows/RegistrationWorkflow/sendRegistrationConfirmationEmail';
-import { ENTRY_ACTION_COPY } from '@/hooks/entryManagementErrorCopy';
+import { useResendConfirmationEmails } from './useResendConfirmationEmails';
 import type { EntriesRefresh } from '@/components/entries/management/checkInDesk/entriesRefresh';
 
 // INTENT: `cockpit.state.queues` (the Filter menu's Status values) is
@@ -177,37 +175,11 @@ export function EntryManagementCockpit({
     entries,
     sendUnasked: sendDecisionEmailsUnasked,
   });
-  const [resendCooldowns, setResendCooldowns] = useState<Record<string, number>>({});
-  const isResendDisabled = (registrationId: string) =>
-    (resendCooldowns[registrationId] ?? 0) > Date.now();
+  const { isResendDisabled, handleResendEmail, resendBulk } = useResendConfirmationEmails(entries);
 
-  const handleResendEmail = async (registrationId: string) => {
-    setResendCooldowns(current => ({ ...current, [registrationId]: Date.now() + 60_000 }));
-    try {
-      const result = await sendRegistrationConfirmationEmail(registrationId);
-      if (!result.ok) throw new Error(result.error);
-      toast.success('Confirmation email resent');
-    } catch {
-      setResendCooldowns(current => {
-        const next = { ...current };
-        delete next[registrationId];
-        return next;
-      });
-      toast.error(ENTRY_ACTION_COPY.resendEmailFailed);
-    }
-  };
-
-  // Bulk resend (MYK9-795): dedupes to one send per registration, skips any
-  // target `isResendDisabled` now reports (re-checked here, at dispatch —
-  // `registrationIds` is already resolved fresh by the caller from the live
-  // selection), and clears the selection afterward the same way the existing
-  // Accept/Reject `runBulkAndClear` does, regardless of individual failures —
-  // a partial send still moves the selection out from under a spent action,
-  // and each attempt already reports its own toast.
-  const handleBulkResendEmail = async (registrationIds: string[]) => {
-    await Promise.allSettled(registrationIds.map(handleResendEmail));
-    cockpit.selection.clearSelection();
-  };
+  // The selection clears as the send starts, so a long send cannot wipe what is selected next.
+  const handleBulkResendEmail = (registrationIds: string[]) =>
+    resendBulk(registrationIds, cockpit.selection.clearSelection);
 
   const handleExportSelectedCSV = (selectedEntries: EntryManagementEntry[]) => {
     if (selectedEntries.length === 0) return;

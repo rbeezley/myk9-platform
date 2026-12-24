@@ -1,5 +1,6 @@
 import { isResultFinal } from '@myk9/core';
 import { publicSupabase, supabase } from '../supabaseClient';
+import { POSTGREST_MAX_ROWS } from '@/services/replication/postgrestMaxRows';
 import { fetchPublicEntryCountsByShow, type PublicClassCounts } from '../_shared/entryCounts';
 import { fetchJudgeNamesByClass } from '../_shared/judgeNamesByClass';
 import { isExpectedEntry } from '@/features/_shared/entryAccounting';
@@ -16,6 +17,37 @@ import type {
   TVEntry,
   TVPlacement,
 } from '@/pages/TVDisplay/types';
+
+/**
+ * Every qualified run in the released classes. One response stops at 1,000 rows,
+ * which a multi-trial weekend can pass, so the read is paged (MYK9-3473).
+ *
+ * Paged by offset, NOT by `id`: the public view hands a private entry a fresh
+ * random id on every read (MYK9-969), so an id cursor would count some rows twice
+ * and skip others. The order covers every column read, so rows that tie on it are
+ * interchangeable and a page boundary cannot change the tally.
+ */
+async function fetchQualifiedRows(classIds: string[]) {
+  const readPage = (from: number) =>
+    publicSupabase
+      .from('view_public_entry_results')
+      .select('class_id, search_time_seconds, entry_status, check_in_status')
+      .in('class_id', classIds)
+      .eq('result_status', 'qualified')
+      .order('class_id')
+      .order('search_time_seconds')
+      .order('entry_status')
+      .order('check_in_status')
+      .range(from, from + POSTGREST_MAX_ROWS - 1);
+
+  const rows: NonNullable<Awaited<ReturnType<typeof readPage>>['data']> = [];
+  for (;;) {
+    const { data, error } = await readPage(rows.length);
+    if (error) throw new Error(`Unable to refresh TV qualified: ${error.message}`);
+    rows.push(...(data ?? []));
+    if ((data?.length ?? 0) < POSTGREST_MAX_ROWS) return rows;
+  }
+}
 
 /**
  * Canonical entry totals for the board, or null when they cannot be read.
@@ -226,14 +258,7 @@ export async function getPostgrestTVDisplayResults(
     throw new Error(`Unable to refresh TV placements: ${placementError.message}`);
   }
 
-  const { data: qualifiedRows, error: qualifiedError } = await publicSupabase
-    .from('view_public_entry_results')
-    .select('class_id, search_time_seconds, entry_status, check_in_status')
-    .in('class_id', classIds)
-    .eq('result_status', 'qualified');
-  if (qualifiedError) {
-    throw new Error(`Unable to refresh TV qualified: ${qualifiedError.message}`);
-  }
+  const qualifiedRows = await fetchQualifiedRows(classIds);
 
   // An entry that was scored and only later withdrawn, scratched or pulled is
   // excluded from `entry_count` by tv_class_entry_counts, so it must drop out of
@@ -258,7 +283,7 @@ export async function getPostgrestTVDisplayResults(
     });
 
   const placementData = (placementRows ?? []).filter(isActiveResultRow);
-  const qualifiedData = (qualifiedRows ?? []).filter(isActiveResultRow);
+  const qualifiedData = qualifiedRows.filter(isActiveResultRow);
 
   const placementsByClass = new Map<string, TVPlacement[]>();
   for (const p of placementData) {

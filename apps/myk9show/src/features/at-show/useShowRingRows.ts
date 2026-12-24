@@ -37,6 +37,8 @@ export function useShowRingRows(showId: string | undefined, enabled: boolean) {
       return { entries, classes, usesDeviceScoring: show?.usesDeviceScoring };
     },
     enabled,
+    // Offline is normal: the replicated rows are the whole answer.
+    networkMode: 'always',
     staleTime: 15_000,
   });
 

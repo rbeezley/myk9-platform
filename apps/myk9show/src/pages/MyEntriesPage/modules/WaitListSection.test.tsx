@@ -166,7 +166,7 @@ describe('Wait-list offers: pay and decline in Needs your attention (MYK9-3294)'
       'Decline the spot for Scout, Novice Agility'
     );
     expect(place).toHaveTextContent(
-      'Review price and pay, or decline, under Needs your attention at the top of this page.'
+      'Review price and pay, or decline, under Needs your attention near the top of this page.'
     );
   });
 

@@ -480,3 +480,19 @@
     border-right: none !important;
   }
 }
+
+/* MYK9-3482: the headings of the sections every style shares (withdrawals, scouting, classes)
+   take this style's section-heading face. */
+[data-poster][data-poster-page] .landing-shared-heading {
+  font-family: 'Alfa Slab One', Georgia, serif;
+  font-weight: 400;
+  font-size: 52px;
+  line-height: 1.1;
+  letter-spacing: 0;
+}
+
+@media (max-width: 960px) {
+  [data-poster][data-poster-page] .landing-shared-heading {
+    font-size: 36px;
+  }
+}

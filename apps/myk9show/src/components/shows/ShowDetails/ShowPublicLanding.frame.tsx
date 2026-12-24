@@ -1,6 +1,8 @@
 import { useEffect } from 'react';
 import { ArrowLeft } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { useAuthContext } from '@/hooks/useAuthContext';
+import { cn } from '@/lib/utils';
 
 /** Opens the page at the top: a show opened from the Find Shows list must not inherit its scroll. */
 export function useScrollToTopOnShow(showId: string): void {
@@ -14,10 +16,20 @@ export function useScrollToTopOnShow(showId: string): void {
   }, [showId]);
 }
 
-/** The one way back to Find Shows, kept quiet so the page still feels like the club's. */
+/**
+ * The one way back to Find Shows, kept quiet so the page still feels like the club's.
+ *
+ * MYK9-3493: a signed-out visitor has no app shell to clear the fixed header, so this bar, the
+ * first thing on their page, does it; without that it and "Volunteer at this show" sit under it.
+ * Signed in, `main` already pads by the header.
+ */
 export function AllShowsBar() {
+  const { user } = useAuthContext();
   return (
-    <nav aria-label="Show page" className="mx-auto w-full max-w-5xl px-4">
+    <nav
+      aria-label="Show page"
+      className={cn('mx-auto w-full max-w-5xl px-4', !user && 'pt-[var(--app-header-height,3rem)]')}
+    >
       <Link
         to="/shows"
         className="inline-flex min-h-11 items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"

@@ -2,6 +2,7 @@ import {
   TrialType,
   formatTrialTypeLabel,
   getTrialTypesForOrganization,
+  SET_UP_SPORTS_ONLY,
 } from '@/types/template.types';
 import type { ReplicatedReadStatus } from '@/store/trial-store-types';
 import { addDays, format, startOfDay } from 'date-fns';
@@ -104,10 +105,27 @@ function normalizeTrialTypeOption(trialType: string | undefined): TrialType | un
   return Object.values(TrialType).includes(label as TrialType) ? (label as TrialType) : undefined;
 }
 
+/**
+ * The Trial Type choices for a show's registry. `currentValue` is the trial's saved sport: it
+ * stays selectable when no longer offered (or legacy, "scent_work"), so it is never blanked.
+ */
 export function resolveTrialTypeOptions(
   organization: string,
-  templates: TrialTypeTemplateOption[]
-): TrialType[] {
+  templates: TrialTypeTemplateOption[],
+  currentValue?: string
+): string[] {
+  const options: string[] = SET_UP_SPORTS_ONLY.has(organization)
+    ? getTrialTypesForOrganization(organization)
+    : withTemplateTypes(organization, templates);
+  if (!currentValue || options.includes(currentValue)) return options;
+  // A legacy spelling ("scent_work") takes its option's place, so one sport is never listed twice.
+  const label = formatTrialTypeLabel(currentValue);
+  return options.some(option => formatTrialTypeLabel(option) === label)
+    ? options.map(option => (formatTrialTypeLabel(option) === label ? currentValue : option))
+    : [currentValue, ...options];
+}
+
+function withTemplateTypes(organization: string, templates: TrialTypeTemplateOption[]): string[] {
   const mappedTypes = getTrialTypesForOrganization(organization);
   const templateTypes = templates
     .filter(t => t.isActive && t.organization === organization)

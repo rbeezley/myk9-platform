@@ -1,4 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { toast } from 'sonner';
 import { supabase } from '@/services/database/supabaseClient';
 import { useAuthContext } from '@/hooks/useAuthContext';
 import type { Tables, TablesInsert, TablesUpdate } from '@/types/supabase';
@@ -7,6 +8,7 @@ import type {
   CreateTaskInput,
   UpdateTaskInput,
 } from '@/pages/secretary/SecretaryDashboardPage/types';
+import { TASK_COPY } from '@/features/show-workbench/taskErrorCopy';
 
 const TASKS_KEY = 'secretary-tasks';
 
@@ -114,7 +116,10 @@ export function useUpdateTask() {
       );
       return { previous };
     },
+    // Here, not on `mutate`: per-call callbacks are dropped by a second tick or
+    // by closing the list, and the box would un-tick with nothing said.
     onError: (_err, _vars, context) => {
+      toast.error(TASK_COPY.updateFailed);
       if (context?.previous) {
         context.previous.forEach(([key, data]) => qc.setQueryData(key, data));
       }

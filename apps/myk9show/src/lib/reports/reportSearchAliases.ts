@@ -4,6 +4,14 @@
  * same report for the same word (MYK9-3057). Search-only, never shown.
  */
 export const REPORT_SEARCH_ALIASES = {
+  'before-trial-packet': [
+    'emergency packet',
+    'emergency',
+    'trial box',
+    'trial packet',
+    'judge sheets',
+    'judge packet',
+  ],
   'check-in-sheet': [
     'running order',
     'run order',
@@ -11,12 +19,23 @@ export const REPORT_SEARCH_ALIASES = {
     'armband order',
     'order of run',
   ],
-  scoresheet: ['scoresheet', 'scoresheets', 'score sheet', 'score sheets', 'paper', 'judge sheet'],
+  scoresheet: [
+    'scoresheet',
+    'scoresheets',
+    'score sheet',
+    'score sheets',
+    'paper',
+    'judge sheet',
+    'judge book',
+    'judges book',
+  ],
   'results-sheet': ['results report', 'placements'],
   'armband-labels': ['armbands', 'armband numbers', 'labels'],
   'ribbon-counts': ['ribbon', 'ribbons', 'rosettes', 'placements count', 'pack ribbons'],
   'financial-report': [
     'money',
+    'finance',
+    'finances',
     'owe',
     'outstanding',
     'revenue',

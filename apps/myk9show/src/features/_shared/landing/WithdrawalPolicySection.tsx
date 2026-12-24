@@ -37,7 +37,9 @@ export function WithdrawalPolicySection({
       className={className}
       style={{ color: 'currentColor', ...style }}
     >
-      <h2 id="landing-withdrawal-policy-heading">{WITHDRAWAL_POLICY_ROW_LABEL}</h2>
+      <h2 className="landing-shared-heading" id="landing-withdrawal-policy-heading">
+        {WITHDRAWAL_POLICY_ROW_LABEL}
+      </h2>
       {policy.data ? (
         <p style={{ whiteSpace: 'pre-line', marginTop: '0.75em' }}>{policy.data.text}</p>
       ) : (

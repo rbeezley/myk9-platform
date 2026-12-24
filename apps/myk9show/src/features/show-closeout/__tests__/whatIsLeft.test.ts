@@ -220,11 +220,12 @@ describe('the old counts read the one calculation', () => {
     expect(left.concerns).toEqual([
       '1 class still has unscored entries.',
       '2 entries are waiting for review.',
-      'No result submission has been recorded for this show.',
+      'No AKC result submission has been recorded for this show.',
       '2 reportable incidents are still in the incident log.',
     ]);
     expect(
       buildCloseoutReadiness({
+        trials: [{ id: 't1', registryId: 'AKC' }],
         classes: [
           { id: 'a', status: 'in_progress', entryCount: 4, scoredCount: 1 },
           { id: 'b', status: 'in_progress', entryCount: 4, scoredCount: 4 },
@@ -293,7 +294,7 @@ describe('calculateWhatIsLeft: a show with more than one registry', () => {
   it('warns at close when the one registry has no send, whatever else was recorded', () => {
     const left = calc([], { submissions: [{ status: 'sent', organization: 'UKC' }] });
 
-    expect(left.concerns).toContain('No result submission has been recorded for this show.');
+    expect(left.concerns).toContain('No AKC result submission has been recorded for this show.');
   });
 
   it('lets a submission that names no registry cover them all', () => {

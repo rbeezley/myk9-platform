@@ -81,3 +81,55 @@ export function formatDogNamesPossessive(names: string[], maxNamed = 3): string 
   }
   return `${list.slice(0, -1).join(', ')} and ${list[list.length - 1]}'s`;
 }
+
+/** The calendar date block on a collapsed show row: a month band over the day or days. */
+export interface ShowDateBlockText {
+  /** "FEB", or "OCT–NOV" for a show that crosses a month boundary. */
+  month: string;
+  /** "6", "6–8", or "31–1" when the month band names both months. */
+  days: string;
+}
+
+/**
+ * The date block's text, read with the same local calendar getters as the header line. Returns
+ * null when the start date is missing or unparseable, so the row shows no block rather than a
+ * blank one. A backwards end date reads as one day, as in `formatShowHeaderDateRange`.
+ */
+export function formatShowDateBlock(
+  showDate: Date | undefined,
+  showEndDate?: Date
+): ShowDateBlockText | null {
+  if (!isRenderable(showDate)) return null;
+  const monthOf = (date: Date) =>
+    date.toLocaleDateString('en-US', { month: 'short' }).toUpperCase();
+  const single = { month: monthOf(showDate), days: String(showDate.getDate()) };
+  if (
+    !isRenderable(showEndDate) ||
+    sameCalendarDay(showDate, showEndDate) ||
+    showEndDate.getTime() < showDate.getTime()
+  ) {
+    return single;
+  }
+  const sameMonth =
+    showDate.getFullYear() === showEndDate.getFullYear() &&
+    showDate.getMonth() === showEndDate.getMonth();
+  return {
+    month: sameMonth ? single.month : `${single.month}–${monthOf(showEndDate)}`,
+    days: `${showDate.getDate()}–${showEndDate.getDate()}`,
+  };
+}
+
+/**
+ * "Scout" / "Scout and Juni" / "Scout, Juni and Willow" / "Scout, Juni, Willow and 60 more dogs":
+ * the dogs on a collapsed show row. The same cap as `formatDogNamesPossessive`, for the same
+ * reason: one exhibitor can hold dozens of dogs at a show.
+ */
+export function formatDogNameList(names: string[], maxNamed = 3): string {
+  const list = names.filter(name => name.trim().length > 0);
+  if (list.length <= 1) return list[0] ?? '';
+  if (list.length > maxNamed) {
+    const rest = list.length - maxNamed;
+    return `${list.slice(0, maxNamed).join(', ')} and ${rest} more ${rest === 1 ? 'dog' : 'dogs'}`;
+  }
+  return `${list.slice(0, -1).join(', ')} and ${list[list.length - 1]}`;
+}

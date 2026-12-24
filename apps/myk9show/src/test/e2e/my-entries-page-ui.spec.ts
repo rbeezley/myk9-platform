@@ -3,6 +3,7 @@ import type { Page } from '@playwright/test';
 import { signInAsExhibitor } from './helpers/testUsers';
 import { entriesAcrossThreeShows, installExhibitorFixture } from './helpers/exhibitorFixture';
 import { exhibitorNav } from './helpers/exhibitorNav';
+import { openUpcomingShowRows } from './helpers/myShowsRows';
 
 /**
  * E2E Tests for My Shows Page UI/UX Improvements
@@ -335,7 +336,11 @@ test.describe('My Shows Page - Current Status', () => {
 
     // One card per DOG now (MYK9-482), not one per order, and the rolled-up
     // chip lives in the dog card's action row rather than a badge column.
+    // Upcoming shows are rows that open in place (MYK9-3433); the fixture always holds entries,
+    // so a missing card is a failure, not a reason to skip the chip checks.
+    await openUpcomingShowRows(page);
     const dogCards = page.locator('.myk9-entries-dog-card');
+    await expect(dogCards.first(), 'the three-show fixture renders a dog card').toBeVisible();
     const dogCount = await dogCards.count();
 
     if (dogCount > 0) {

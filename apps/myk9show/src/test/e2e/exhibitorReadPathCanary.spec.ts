@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test';
 import type { Response } from '@playwright/test';
 import { dataAbsent, judgeRead } from './helpers/liveCanary';
 import { signInAsExhibitor } from './helpers/testUsers';
+import { openUpcomingShowRows } from './helpers/myShowsRows';
 
 /**
  * The exhibitor read path, against LIVE data, with no fixture.
@@ -109,7 +110,9 @@ test('exhibitor read path works against live data', async ({ page }) => {
   assertNoBrokenRead();
   if (entryRows === 0) dataAbsent('the demo exhibitor has no entries');
 
-  // Entries came back from the real view: they must reach the page.
+  // Entries came back from the real view: they must reach the page. Upcoming shows are rows
+  // that open in place (MYK9-3433), so open them before looking for a dog card.
+  await openUpcomingShowRows(page);
   await expect(
     page.locator('.myk9-entries-dog-card').first(),
     `the real view returned ${entryRows} entry row(s) but no dog card rendered`

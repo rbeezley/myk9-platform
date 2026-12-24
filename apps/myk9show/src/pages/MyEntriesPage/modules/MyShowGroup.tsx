@@ -15,6 +15,7 @@ import { leaveClassTarget } from './classRowView';
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { Check } from 'lucide-react';
+import { Collapsible, CollapsibleContent } from '@/components/ui/collapsible';
 import { Button } from '@/components/ui/button';
 import { ResultsPublicPrompt } from '@/components/preferences/ResultsPublicPrompt';
 import { AddToCalendarDialog } from '@/features/calendar-subscribe';
@@ -31,6 +32,7 @@ import type { JudgeByClassId } from './useMyShowJudges';
 import { indexOrdersById, type MyShowClass, type MyShowDog } from './groupEntriesByShow';
 import type { MyShowGroup as MyShowGroupModel } from './groupEntriesByShow';
 import { MyShowActionsMenu } from './MyShowActionsMenu';
+import { MyShowRowTrigger } from './MyShowRowTrigger';
 import { MyShowDogCard } from './MyShowDogCard';
 import { findResultsPromptTarget } from './firstResultsPromptClass';
 import { isOpenOfferOnly } from './ownEntryVisibility';
@@ -101,6 +103,12 @@ export interface MyShowGroupProps {
   /** Re-read the entries after a class change request is sent or taken back. */
   onClassChanged?: (() => void | Promise<void>) | undefined;
   onResultRevealClick?: ((model: ResultCardModel) => void) | undefined;
+  /**
+   * An upcoming show on My Shows renders as a row that opens in place (MYK9-3433 Version D): the
+   * date block, name, place and dogs, with the status line always visible under it (a balance due
+   * is never hidden behind the disclosure). Today's and past shows leave this unset.
+   */
+  disclosure?: { open: boolean; onOpenChange: (open: boolean) => void } | undefined;
 }
 
 export const MyShowGroupCard: React.FC<MyShowGroupProps> = ({
@@ -122,6 +130,7 @@ export const MyShowGroupCard: React.FC<MyShowGroupProps> = ({
   onLeaveClass,
   onClassChanged,
   onResultRevealClick,
+  disclosure,
 }) => {
   const [calendarOpen, setCalendarOpen] = React.useState(false);
   // Strips dismissed in this render pass. The stored marker survives a reload;
@@ -219,70 +228,39 @@ export const MyShowGroupCard: React.FC<MyShowGroupProps> = ({
     new Set(group.dogs.flatMap(dog => dog.classes.map(cls => cls.trialNumber).filter(Boolean)))
       .size > 1;
 
-  return (
-    <section aria-labelledby={`show-${group.key}`}>
-      <div className="myk9-entries-show-header">
-        <div className="min-w-0 flex-1">
-          {/* h3: the page's h1 is "My Shows" and the list sits under the "All
-              entries" h2, so a show is the third level. */}
-          <h3 id={`show-${group.key}`} className="myk9-entries-show-title">
-            {group.showName}
-          </h3>
-          <p className="myk9-entries-show-meta">
-            {countdown && <span className="font-semibold text-foreground">{countdown}</span>}
-            {dateRange && <span>{dateRange}</span>}
-            {placeLabel && !street && (
-              <>
-                {directionsUrl ? (
-                  <a
-                    href={directionsUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    aria-label={`Get directions to ${mapAddress}`}
-                    className="inline-flex min-h-[44px] items-center rounded text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
-                  >
-                    {placeLabel}
-                  </a>
-                ) : (
-                  <span>{placeLabel}</span>
-                )}
-              </>
-            )}
-          </p>
-          {street && <MyShowAddressLine street={street} />}
-        </div>
-
-        {/* MYK9-631 AC2: ONE trigger, where four links used to sit. Every item
-            behind it is a link or a dialog that already existed — the menu
-            collapses the surface, it does not reimplement anything. What is
-            NOT here is deliberate: Finish payment stays on the money strip
-            below (a status banner keeps its own verb), Dismiss stays on the
-            strip it dismisses, and leaving a class is a row verb on the class
-            it acts on. */}
-        <div className="myk9-entries-show-actions shrink-0">
-          <MyShowActionsMenu
-            showId={group.showId}
-            showName={group.showName}
-            isShowUnreadable={group.isShowUnreadable}
-            isShowHidden={group.isShowHidden}
-            hasEditableOrders={editableOrders.length > 0}
-            hasOrders={group.orders.length > 0}
-            isPastShow={isPastShow}
-            onOpenEdit={() => onOpenEdit(editableOrders)}
-            onOpenReceipts={() => onOpenReceipts(group, money.kind)}
-            onAddToCalendar={() => setCalendarOpen(true)}
-          />
-        </div>
-      </div>
-
-      <ShowStatusLine
-        money={money}
-        orders={allOrders}
-        showId={group.showId}
-        isPastShow={isPastShow}
-        entryWindowText={entryWindowText}
-      />
-
+  const actionsMenu = (
+    <MyShowActionsMenu
+      showId={group.showId}
+      showName={group.showName}
+      isShowUnreadable={group.isShowUnreadable}
+      isShowHidden={group.isShowHidden}
+      hasEditableOrders={editableOrders.length > 0}
+      hasOrders={group.orders.length > 0}
+      isPastShow={isPastShow}
+      onOpenEdit={() => onOpenEdit(editableOrders)}
+      onOpenReceipts={() => onOpenReceipts(group, money.kind)}
+      onAddToCalendar={() => setCalendarOpen(true)}
+    />
+  );
+  const statusLine = (
+    <ShowStatusLine
+      money={money}
+      orders={allOrders}
+      showId={group.showId}
+      isPastShow={isPastShow}
+      entryWindowText={entryWindowText}
+    />
+  );
+  const calendarDialog = calendarOpen && (
+    <AddToCalendarDialog
+      open={calendarOpen}
+      onOpenChange={setCalendarOpen}
+      showId={group.showId}
+      showName={group.showName}
+    />
+  );
+  const body = (
+    <>
       {hasUnknownDayClass && (
         <div className="myk9-entries-strip border-border bg-muted/40 text-muted-foreground">
           <div className="min-w-0">
@@ -412,15 +390,95 @@ export const MyShowGroupCard: React.FC<MyShowGroupProps> = ({
           ))}
         </ul>
       </div>
+    </>
+  );
 
-      {calendarOpen && (
-        <AddToCalendarDialog
-          open={calendarOpen}
-          onOpenChange={setCalendarOpen}
-          showId={group.showId}
-          showName={group.showName}
-        />
-      )}
+  if (disclosure) {
+    return (
+      <section aria-labelledby={`show-${group.key}`}>
+        <Collapsible open={disclosure.open} onOpenChange={open => disclosure.onOpenChange(open)}>
+          <MyShowRowTrigger
+            group={group}
+            nameId={`show-${group.key}`}
+            countdown={countdown}
+            dateRange={dateRange}
+            placeLabel={placeLabel}
+          />
+          {statusLine}
+          <CollapsibleContent className="text-base">
+            <div className="space-y-4 pt-2">
+              <div className="myk9-entries-show-actions">
+                {actionsMenu}
+                {street ? (
+                  <MyShowAddressLine street={street} />
+                ) : (
+                  directionsUrl && (
+                    <a
+                      href={directionsUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label={`Get directions to ${mapAddress}`}
+                      className="inline-flex min-h-[44px] items-center rounded text-sm text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+                    >
+                      Directions
+                    </a>
+                  )
+                )}
+              </div>
+              {body}
+            </div>
+          </CollapsibleContent>
+        </Collapsible>
+        {calendarDialog}
+      </section>
+    );
+  }
+
+  return (
+    <section aria-labelledby={`show-${group.key}`}>
+      <div className="myk9-entries-show-header">
+        <div className="min-w-0 flex-1">
+          {/* h3: the page's h1 is "My Shows" and the list sits under the "All
+              entries" h2, so a show is the third level. */}
+          <h3 id={`show-${group.key}`} className="myk9-entries-show-title">
+            {group.showName}
+          </h3>
+          <p className="myk9-entries-show-meta">
+            {countdown && <span className="font-semibold text-foreground">{countdown}</span>}
+            {dateRange && <span>{dateRange}</span>}
+            {placeLabel && !street && (
+              <>
+                {directionsUrl ? (
+                  <a
+                    href={directionsUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={`Get directions to ${mapAddress}`}
+                    className="inline-flex min-h-[44px] items-center rounded text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+                  >
+                    {placeLabel}
+                  </a>
+                ) : (
+                  <span>{placeLabel}</span>
+                )}
+              </>
+            )}
+          </p>
+          {street && <MyShowAddressLine street={street} />}
+        </div>
+
+        {/* MYK9-631 AC2: ONE trigger, where four links used to sit. Every item
+            behind it is a link or a dialog that already existed — the menu
+            collapses the surface, it does not reimplement anything. What is
+            NOT here is deliberate: Finish payment stays on the money strip
+            below (a status banner keeps its own verb), Dismiss stays on the
+            strip it dismisses, and leaving a class is a row verb on the class
+            it acts on. */}
+        <div className="myk9-entries-show-actions shrink-0">{actionsMenu}</div>
+      </div>
+      {statusLine}
+      {body}
+      {calendarDialog}
     </section>
   );
 };

@@ -1,5 +1,10 @@
 import { describe, it, expect } from 'vitest';
-import { formatDogNamesPossessive, formatShowHeaderDateRange } from './myShowHeaderFormat';
+import {
+  formatDogNameList,
+  formatDogNamesPossessive,
+  formatShowDateBlock,
+  formatShowHeaderDateRange,
+} from './myShowHeaderFormat';
 
 /** Local midnight, the shape `parseShowDate` produces for a DATE column. */
 function day(iso: string): Date {
@@ -78,5 +83,61 @@ describe('formatDogNamesPossessive — long lists', () => {
 
   it('still spells out a list of three in full', () => {
     expect(formatDogNamesPossessive(['Juni', 'Scout', 'Willow'])).toBe("Juni, Scout and Willow's");
+  });
+});
+
+describe('formatShowDateBlock', () => {
+  it('shows one day under its month', () => {
+    expect(formatShowDateBlock(day('2027-02-06'))).toEqual({ month: 'FEB', days: '6' });
+  });
+
+  it('shows a same-month range of days', () => {
+    expect(formatShowDateBlock(day('2027-02-06'), day('2027-02-08'))).toEqual({
+      month: 'FEB',
+      days: '6–8',
+    });
+  });
+
+  it('names both months when the show crosses a month boundary', () => {
+    expect(formatShowDateBlock(day('2026-10-31'), day('2026-11-01'))).toEqual({
+      month: 'OCT–NOV',
+      days: '31–1',
+    });
+  });
+
+  it('reads a same-day or backwards end as one day', () => {
+    expect(formatShowDateBlock(day('2027-02-06'), day('2027-02-06'))).toEqual({
+      month: 'FEB',
+      days: '6',
+    });
+    expect(formatShowDateBlock(day('2027-02-06'), day('2027-02-01'))).toEqual({
+      month: 'FEB',
+      days: '6',
+    });
+  });
+
+  it('gives no block without a usable start date', () => {
+    expect(formatShowDateBlock(undefined)).toBeNull();
+    expect(formatShowDateBlock(new Date('nope'))).toBeNull();
+  });
+});
+
+describe('formatDogNameList', () => {
+  it('names one, two or three dogs', () => {
+    expect(formatDogNameList([])).toBe('');
+    expect(formatDogNameList(['Scout'])).toBe('Scout');
+    expect(formatDogNameList(['Scout', 'Juni'])).toBe('Scout and Juni');
+    expect(formatDogNameList(['Scout', 'Juni', 'Willow'])).toBe('Scout, Juni and Willow');
+  });
+
+  it('names three and counts the rest', () => {
+    expect(formatDogNameList(['Scout', 'Juni', 'Willow', 'Nova'])).toBe(
+      'Scout, Juni, Willow and 1 more dog'
+    );
+    expect(formatDogNameList(['A', 'B', 'C', 'D', 'E'])).toBe('A, B, C and 2 more dogs');
+  });
+
+  it('skips blank names', () => {
+    expect(formatDogNameList(['Scout', ' ', 'Juni'])).toBe('Scout and Juni');
   });
 });

@@ -9,12 +9,12 @@ import { buildUnifiedSidebarConfig } from '../unifiedSidebarConfig';
 
 const surface = vi.hoisted(() => ({ wizard: false }));
 
-vi.mock('@/config/surface', () => ({
+// Only the flag is faked: the allowlist is the real one.
+vi.mock('@/config/surface', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/config/surface')>()),
   get isWizardSurface() {
     return surface.wizard;
   },
-  // The wizard surface's allowlist, as far as these four directories go: Shows only.
-  isPathInWizardAllowlist: (path: string) => path === '/shows',
 }));
 
 const DIRECTORIES = ['/shows', '/dogs', '/people', '/clubs'];
@@ -40,7 +40,7 @@ describe('directory visibility', () => {
 
   it('drops the directories a wizard deployment would 404', () => {
     surface.wizard = true;
-    expect(directoriesOf([UserRole.SECRETARY])).toEqual(['/shows']);
+    expect(directoriesOf([UserRole.SECRETARY])).toEqual([]);
   });
 
   it('never wizard-gates a site admin', () => {

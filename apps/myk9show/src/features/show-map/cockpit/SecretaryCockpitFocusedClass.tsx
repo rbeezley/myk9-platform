@@ -351,7 +351,7 @@ export function SecretaryCockpitFocusedClass({
               >
                 <div className="flex items-start gap-2">
                   <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-destructive" />
-                  <div className="min-w-0 flex-1">
+                  <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
                     <div className="font-medium text-destructive">{item.label}</div>
                     <div className="mt-0.5 text-sm text-muted-foreground">{item.reason}</div>
                   </div>
@@ -363,7 +363,7 @@ export function SecretaryCockpitFocusedClass({
                     // Secondary: the section's one filled button is the checklist's next step or
                     // the finished class's post bar (MYK9-3081).
                     variant="outline"
-                    className="mt-3 w-full"
+                    className="mt-3 h-auto min-h-11 w-full whitespace-normal"
                   >
                     {item.label}
                   </CockpitActionLink>

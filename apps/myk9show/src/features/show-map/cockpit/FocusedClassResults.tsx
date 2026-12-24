@@ -138,7 +138,7 @@ export function FocusedClassResults({
         ref={barRef}
         role="region"
         aria-label={`Post ${className} results`}
-        className="sticky bottom-0 z-10 -mx-5 flex flex-wrap items-center justify-between gap-3 border-t bg-card/95 px-5 py-3 backdrop-blur supports-[backdrop-filter]:bg-card/80"
+        className="sticky bottom-0 z-10 mx-[calc(-1*min(1.25rem,6.25vw))] flex [container-type:inline-size] flex-wrap items-center justify-between gap-3 border-t bg-card/95 px-[min(1.25rem,6.25vw)] py-3 backdrop-blur supports-[backdrop-filter]:bg-card/80"
         data-testid="focused-class-results-bar"
       >
         <div id={noteId} className="min-w-0 space-y-0.5 text-sm" aria-live="polite">
@@ -161,7 +161,7 @@ export function FocusedClassResults({
             <Button
               type="button"
               variant={bar.action === 'print' ? 'outline' : 'default'}
-              className="min-h-11 gap-2"
+              className="min-h-11 gap-2 max-lg:[@container(width<12rem)]:h-auto max-lg:[@container(width<12rem)]:w-full max-lg:[@container(width<12rem)]:flex-wrap max-lg:[@container(width<12rem)]:whitespace-normal max-lg:[@container(width<12rem)]:px-1"
               disabled={bar.disabled}
               aria-describedby={bar.question || bar.note ? noteId : undefined}
               onClick={() => void press()}

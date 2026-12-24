@@ -10,12 +10,12 @@ const GENERIC_TRIAL_TYPES = [
   'Other',
 ];
 
-/** The Trial Type choices in the edit panel: the wizard's, with no templates to wait for. */
+/** The Trial Type choices in the edit panel: the same as the wizard's. */
 export function trialEditTypeOptions(
   organization: string | undefined,
   currentValue: string | undefined
 ): string[] {
-  if (organization) return resolveTrialTypeOptions(organization, [], currentValue);
+  if (organization) return resolveTrialTypeOptions(organization, currentValue);
   return currentValue && !GENERIC_TRIAL_TYPES.includes(currentValue)
     ? [currentValue, ...GENERIC_TRIAL_TYPES]
     : GENERIC_TRIAL_TYPES;

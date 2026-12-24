@@ -52,6 +52,8 @@ export interface ReportEntry {
   paymentStatus?: PaymentStatus | 'paid' | 'refunded';
   paymentMethod?: string;
   enrollmentPaymentStatus?: PaymentStatus | 'paid' | 'refunded';
+  /** MYK9-3472: the entry form read failed; the form's payment status and payer are unknown. */
+  enrollmentReadFailed?: boolean;
   /** MYK9-1637: server-derived `entries.card_paid`; see `resolveEffectivePaymentStatus`. */
   cardPaid?: boolean;
   /**
@@ -152,6 +154,8 @@ export type ReportDbEntry = DbEntry & {
   } | null;
   /** Canonical assigned-handler-first identity attached by the entry read boundary. */
   handler_identity?: ProjectedEntryHandler;
+  /** MYK9-3472: set when the entry form read failed (`registration` is then unknown). */
+  registration_read_failed?: boolean;
   registration?: {
     payment_status?: string | null;
     /** MYK9-2723: `enrollments.handler_id`, the person on the entry form who paid. */

@@ -307,6 +307,8 @@ const MyEntriesPage: React.FC = () => {
               lastConfirmedAt={entriesData.lastConfirmedAt}
               onRefresh={refreshEntries}
               isSavingCheckIn={entriesData.isSavingCheckIn}
+              seenResultReleaseKeys={reveal.seenResultReleaseKeys}
+              onResultRevealClick={reveal.openResultReveal}
             />
             <FinishSetupLine />
             <DrawRequestsCard draw={drawRequests} />

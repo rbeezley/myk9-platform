@@ -48,6 +48,7 @@ function todayDog(
     targets,
     label: `Check in ${name} for ${count} ${count === 1 ? 'class' : 'classes'} today`,
     confirmation,
+    allCheckedIn: false,
   };
 }
 
@@ -55,15 +56,19 @@ const heartland: TodayShow = {
   showId: 'show-1',
   showName: 'Heartland Classic',
   place: 'Topeka, KS',
-  finishedDogNames: [],
+  directionsUrl: null,
+  finished: [],
   dogs: [],
+  laterDays: [],
 };
 const redbud: TodayShow = {
   showId: 'show-2',
   showName: 'Redbud Ridge',
   place: 'Lawrence, KS',
-  finishedDogNames: [],
+  directionsUrl: null,
+  finished: [],
   dogs: [],
+  laterDays: [],
 };
 
 function run(overrides: Partial<TodayRun>): TodayRun {
@@ -104,8 +109,19 @@ function AtShowStub() {
 }
 
 const onRefresh = vi.fn();
+const onResultRevealClick = vi.fn();
 
 /** Renders the panel as just answered by the server, unless a test says otherwise. */
+
+/** A run row's facts line, which sets the ring and running order in bold. */
+function factsLine(text: string | RegExp) {
+  return screen.getByText((_, element) => {
+    if (!element?.classList.contains('text-muted-foreground')) return false;
+    const content = element.textContent ?? '';
+    return typeof text === 'string' ? content === text : text.test(content);
+  });
+}
+
 function renderPanel(
   value: TodayPanelModel,
   isConfirmed = true,
@@ -123,6 +139,8 @@ function renderPanel(
             lastConfirmedAt={lastConfirmedAt}
             onRefresh={onRefresh}
             isSavingCheckIn={false}
+            seenResultReleaseKeys={new Set()}
+            onResultRevealClick={onResultRevealClick}
           />
         }
       />
@@ -135,6 +153,7 @@ function renderPanel(
 describe('TodayPanel (MYK9-3294)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(useIsOnline).mockReturnValue(true);
     preFavoriteShow.mockResolvedValue(true);
     onCheckIn.mockResolvedValue(true);
     vi.mocked(usePreFavoriteAccountTodayEntries).mockReturnValue(preFavoriteShow);
@@ -187,7 +206,8 @@ describe('TodayPanel (MYK9-3294)', () => {
         ],
       })
     );
-    expect(screen.getByText('Gym · Armband 215')).toBeInTheDocument();
+    expect(factsLine('Gym · Armband 215')).toBeInTheDocument();
+    expect(screen.getByText('Gym').tagName).toBe('STRONG');
   });
 
   it('leaves out every fact that is not posted', () => {
@@ -204,9 +224,32 @@ describe('TodayPanel (MYK9-3294)', () => {
     expect(screen.getByText('No time yet')).toBeInTheDocument();
   });
 
-  it('says which dogs have finished for the day', () => {
-    renderPanel(model({ shows: [{ ...heartland, finishedDogNames: ['Bear', 'Juni'] }] }));
-    expect(screen.getByText("Bear and Juni have finished today's classes.")).toBeInTheDocument();
+  it('lists a finished class as Run complete until its result is posted', () => {
+    const done = classRow('c9', 'Container Novice A');
+    renderPanel(
+      model({
+        shows: [
+          {
+            ...heartland,
+            finished: [
+              {
+                key: 'c9',
+                dogId: 'dog-bear',
+                dogName: 'Bear',
+                className: 'Container Novice A',
+                cls: done,
+                order: undefined,
+              },
+            ],
+          },
+        ],
+      })
+    );
+
+    const heading = screen.getByRole('heading', { name: 'Finished today' });
+    expect(within(heading.parentElement!).getByRole('listitem')).toHaveTextContent(
+      'Bear, Container Novice ARun complete'
+    );
   });
 
   it('opens Ringside for the show after favoriting its dogs', async () => {
@@ -231,7 +274,7 @@ describe('TodayPanel (MYK9-3294)', () => {
     expect(
       within(screen.getByRole('group', { name: 'Next scheduled class' })).getByText('Redbud Ridge')
     ).toBeInTheDocument();
-    expect(screen.getByText(/Judge Pat Donovan · Heartland Classic/)).toBeInTheDocument();
+    expect(factsLine(/Judge Pat Donovan · Heartland Classic/)).toBeInTheDocument();
     expect(
       screen.getAllByRole('button', { name: /Open Ringside for/ }).map(b => b.textContent)
     ).toEqual(['Open Ringside for Redbud Ridge', 'Open Ringside for Heartland Classic']);
@@ -246,6 +289,52 @@ describe('TodayPanel (MYK9-3294)', () => {
   describe('check-in (part 2)', () => {
     const container = classRow('c1', 'Container Novice A');
     const interior = classRow('c2', 'Interior Novice A');
+
+    it('greys every check-in control offline, class rows included, and sends nothing', () => {
+      vi.mocked(useIsOnline).mockReturnValue(false);
+      const exterior = classRow('c3', 'Exterior Novice A');
+      const willow = todayDog('Willow', [container, interior, exterior]);
+      renderPanel(
+        model({
+          shows: [{ ...heartland, dogs: [willow] }],
+          next: run({ rowKind: 'check-in-available', cls: container }),
+          later: [
+            run({
+              key: 'e2',
+              className: 'Interior Novice A',
+              startTime: '1:00 PM',
+              rowKind: 'check-in-available',
+              cls: interior,
+            }),
+          ],
+          untimed: [
+            run({
+              key: 'e3',
+              className: 'Exterior Novice A',
+              startTime: undefined,
+              rowKind: 'check-in-available',
+              cls: exterior,
+            }),
+          ],
+        })
+      );
+
+      const controls = screen.getAllByRole('button', { name: /^Check in/ });
+      expect(
+        controls.map(button => button.getAttribute('aria-label') ?? button.textContent)
+      ).toEqual(
+        expect.arrayContaining([
+          'Check in for this class: Willow, Container Novice A',
+          'Check in Willow for Interior Novice A',
+          'Check in Willow for Exterior Novice A',
+        ])
+      );
+      for (const button of controls) {
+        expect(button).toBeDisabled();
+        fireEvent.click(button);
+      }
+      expect(onCheckIn).not.toHaveBeenCalled();
+    });
 
     it("offers the next dog's day check-in and writes exactly its open classes", async () => {
       const willow = todayDog('Willow', [container, interior]);
@@ -478,6 +567,7 @@ describe('TodayPanel (MYK9-3294)', () => {
 describe('TodayPanel live call (MYK9-3365, MYK9-3433)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(useIsOnline).mockReturnValue(true);
     vi.mocked(usePreFavoriteAccountTodayEntries).mockReturnValue(preFavoriteShow);
     vi.mocked(useMyShowJudges).mockReturnValue({});
     vi.mocked(useIsOnline).mockReturnValue(true);
@@ -626,6 +716,7 @@ describe('TodayPanel live call (MYK9-3365, MYK9-3433)', () => {
 describe('TodayPanel call age (MYK9-3433)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(useIsOnline).mockReturnValue(true);
     vi.mocked(usePreFavoriteAccountTodayEntries).mockReturnValue(preFavoriteShow);
     vi.mocked(useMyShowJudges).mockReturnValue({});
     vi.mocked(useIsOnline).mockReturnValue(true);
@@ -676,6 +767,8 @@ describe('TodayPanel call age (MYK9-3433)', () => {
         lastConfirmedAt={aged}
         onRefresh={onRefresh}
         isSavingCheckIn={isSavingCheckIn}
+        seenResultReleaseKeys={new Set()}
+        onResultRevealClick={onResultRevealClick}
       />
     );
     const { rerender } = render(panel(true));
@@ -727,5 +820,70 @@ describe('TodayPanel call age (MYK9-3433)', () => {
     expect(within(next).getByText('South Building')).toHaveClass('break-words');
     expect(within(next).getByText('9:00 AM')).toHaveClass('whitespace-nowrap');
     expect(within(next).getByText('4')).toHaveClass('whitespace-nowrap');
+  });
+});
+
+describe('TodayPanel body (MYK9-3433)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(useIsOnline).mockReturnValue(true);
+    vi.mocked(usePreFavoriteAccountTodayEntries).mockReturnValue(preFavoriteShow);
+    vi.mocked(useMyShowJudges).mockReturnValue({});
+    vi.mocked(useIsOnline).mockReturnValue(true);
+  });
+
+  it('lists the later days of the show', () => {
+    renderPanel(
+      model({
+        shows: [
+          {
+            ...heartland,
+            laterDays: [
+              { dayLabel: 'Sun, Dec 27', classCount: 4, firstStart: '8:30 AM' },
+              { dayLabel: 'Mon, Dec 28', classCount: 1, firstStart: undefined },
+            ],
+          },
+        ],
+        next: run({}),
+      })
+    );
+
+    const heading = screen.getByRole('heading', { name: 'Later this show' });
+    const items = within(heading.parentElement!).getAllByRole('listitem');
+    expect(items.map(item => item.textContent)).toEqual([
+      'Sun, Dec 27 · 4 classes from 8:30 AM',
+      'Mon, Dec 28 · 1 class',
+    ]);
+  });
+
+  it('has no Later this show on the last day', () => {
+    renderPanel(model({ next: run({}) }));
+    expect(screen.queryByRole('heading', { name: 'Later this show' })).not.toBeInTheDocument();
+  });
+
+  it('links Directions and the show page, and ends with Ringside', () => {
+    renderPanel(
+      model({
+        shows: [{ ...heartland, directionsUrl: 'https://maps.example/dir' }],
+        next: run({}),
+      })
+    );
+
+    expect(screen.getByRole('link', { name: 'Directions to Heartland Classic' })).toHaveAttribute(
+      'href',
+      'https://maps.example/dir'
+    );
+    expect(screen.getByRole('link', { name: 'Show page' })).toHaveAttribute(
+      'href',
+      '/shows/show-1'
+    );
+    const section = screen.getByRole('region', { name: 'Today' });
+    const buttons = within(section).getAllByRole('button');
+    expect(buttons.at(-1)).toHaveTextContent('Open Ringside');
+  });
+
+  it('offers no Directions link when the show has no address', () => {
+    renderPanel(model({ next: run({}) }));
+    expect(screen.queryByRole('link', { name: /Directions/ })).not.toBeInTheDocument();
   });
 });

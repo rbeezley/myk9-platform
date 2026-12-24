@@ -1,4 +1,4 @@
-import { beforeEach, describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@/test/utils/testUtils';
 import type { Trial } from '@/components/trials/types/trial.types';
 import { ExhibitorScheduleTab } from '../ExhibitorScheduleTab';
@@ -17,7 +17,7 @@ vi.mock('../ClassesTab', () => ({
   ),
 }));
 
-function renderSchedule(trials: Trial[] = [], hash = '') {
+function renderSchedule(trials: Trial[] = []) {
   return render(
     <ExhibitorScheduleTab
       showId="show-1"
@@ -26,17 +26,11 @@ function renderSchedule(trials: Trial[] = [], hash = '') {
       trialStats={{}}
       hasUserEntries={false}
     />,
-    { initialRoute: `/shows/show-1?tab=schedule${hash}` }
+    { initialRoute: '/shows/show-1?tab=schedule' }
   );
 }
 
 describe('ExhibitorScheduleTab', () => {
-  const scrollIntoView = vi.fn();
-  beforeEach(() => {
-    scrollIntoView.mockClear();
-    window.HTMLElement.prototype.scrollIntoView = scrollIntoView;
-  });
-
   it('opens with the schedule, trials and classes on screen', () => {
     renderSchedule();
     expect(screen.getByTestId('schedule-summary')).toBeInTheDocument();
@@ -60,14 +54,11 @@ describe('ExhibitorScheduleTab', () => {
     expect(screen.getByTestId('classes')).toHaveAttribute('data-hide-ring', hidden);
   });
 
-  it.each(['#classes', '#trials'])('scrolls to the section the link names with %s', hash => {
-    renderSchedule([], hash);
-    expect(scrollIntoView).toHaveBeenCalled();
-  });
-
-  it('keeps the late-loading schedule folded above a link to Classes', () => {
-    renderSchedule([], '#classes');
-    expect(screen.queryByTestId('schedule-summary')).not.toBeInTheDocument();
-    expect(screen.getByTestId('classes')).toBeInTheDocument();
+  it('puts Classes first, where a link to them lands', () => {
+    renderSchedule();
+    expect(screen.getAllByRole('heading', { level: 2 }).map(h => h.textContent)).toEqual([
+      'Classes',
+      'Schedule and trials',
+    ]);
   });
 });

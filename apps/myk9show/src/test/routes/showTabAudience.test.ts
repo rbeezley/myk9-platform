@@ -61,12 +61,12 @@ describe('SHOW_TABS audience', () => {
     ['overview', '', 'info', ''],
     ['details', '', 'info', ''],
     ['details', '#classes', 'schedule', '#classes'],
-    ['details', '#trials', 'schedule', '#trials'],
+    ['details', '#trials', 'schedule', ''],
     ['overview', '#classes', 'schedule', '#classes'],
-    ['trials', '', 'schedule', '#trials'],
+    ['trials', '', 'schedule', ''],
     ['classes', '', 'schedule', '#classes'],
     [null, '#classes', 'schedule', '#classes'],
-    [null, '#trials', 'schedule', '#trials'],
+    [null, '#trials', 'schedule', ''],
   ])('sends ?tab=%s%s to %s%s', (tab, hash, landedTab, landedHash) => {
     expect(resolveRetiredExhibitorTab(tab, hash)).toEqual({ tab: landedTab, hash: landedHash });
   });

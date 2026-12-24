@@ -1,4 +1,3 @@
-import { useLocation } from 'react-router-dom';
 import type { Trial } from '@/components/trials/types/trial.types';
 import { isScentTrialType } from '@/types/template.types';
 import { getTrialTimezone } from '@/features/registries';
@@ -17,8 +16,8 @@ interface ExhibitorScheduleTabProps {
 }
 
 /**
- * The exhibitor's Schedule tab (`docs/plan-show-page-four-tabs.md`). `#trials` and `#classes`
- * scroll to their section, so "See classes" and "View all classes" still land.
+ * The exhibitor's Schedule tab (`docs/plan-show-page-four-tabs.md`). Classes come first, so a link
+ * to them ("See classes", "View all classes") needs only the top of the tab.
  */
 export function ExhibitorScheduleTab({
   showId,
@@ -27,11 +26,17 @@ export function ExhibitorScheduleTab({
   trialStats,
   hasUserEntries,
 }: ExhibitorScheduleTabProps) {
-  const { hash } = useLocation();
   return (
     <div>
-      {/* Folded for a link to Classes: the schedule loads late and would push them off screen. */}
-      <DetailsSection id="trials" title="Schedule and trials" defaultOpen={hash !== '#classes'}>
+      <DetailsSection title="Classes" defaultOpen>
+        <ClassesTab
+          classes={classes}
+          showId={showId}
+          userHasEntries={hasUserEntries}
+          hideRing={trials.some(t => isScentTrialType(t.trialType))}
+        />
+      </DetailsSection>
+      <DetailsSection title="Schedule and trials" defaultOpen>
         <div className="space-y-6">
           <ScheduleSummary
             showId={showId}
@@ -41,14 +46,6 @@ export function ExhibitorScheduleTab({
           />
           <ShowTrialsSection trials={trials} showId={showId} trialStats={trialStats} />
         </div>
-      </DetailsSection>
-      <DetailsSection id="classes" title="Classes" defaultOpen>
-        <ClassesTab
-          classes={classes}
-          showId={showId}
-          userHasEntries={hasUserEntries}
-          hideRing={trials.some(t => isScentTrialType(t.trialType))}
-        />
       </DetailsSection>
     </div>
   );

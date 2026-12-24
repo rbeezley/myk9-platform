@@ -83,29 +83,29 @@ export const SHOW_TABS: readonly ShowTabDef[] = [
   { audience: 'exhibitor', id: 'info', label: 'Show Info', path: null },
 ];
 
-/** A link that opens at one of the Schedule tab's sections: `#trials` or `#classes`. */
-const SCHEDULE_HASHES: readonly string[] = ['#trials', '#classes'];
-
 /**
  * Where an exhibitor's old link lands now (MYK9-3463), or `undefined` when it needs no change.
- * The retired ids are Overview, Trials, Classes and Details; a `#trials` / `#classes` anchor is
- * on the Schedule tab, so a link carrying only the anchor goes there too.
+ * The retired ids are Overview, Trials, Classes and Details. Classes is on the Schedule tab, so a
+ * link carrying only its anchor goes there too.
  */
 export function resolveRetiredExhibitorTab(
   tab: string | null,
   hash: string
 ): { tab: ExhibitorTabId; hash: string } | undefined {
-  const scheduleHash = SCHEDULE_HASHES.includes(hash) ? hash : undefined;
+  const toClasses = { tab: 'schedule', hash: '#classes' } as const;
+  const toSchedule = { tab: 'schedule', hash: '' } as const;
   switch (tab) {
     case null:
-      return scheduleHash ? { tab: 'schedule', hash: scheduleHash } : undefined;
+      if (hash === '#classes') return toClasses;
+      return hash === '#trials' ? toSchedule : undefined;
     case 'trials':
-      return { tab: 'schedule', hash: '#trials' };
+      return toSchedule;
     case 'classes':
-      return { tab: 'schedule', hash: '#classes' };
+      return toClasses;
     case 'overview':
     case 'details':
-      return scheduleHash ? { tab: 'schedule', hash: scheduleHash } : { tab: 'info', hash };
+      if (hash === '#classes') return toClasses;
+      return hash === '#trials' ? toSchedule : { tab: 'info', hash };
     default:
       return undefined;
   }

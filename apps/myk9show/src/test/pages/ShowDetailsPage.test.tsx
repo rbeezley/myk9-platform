@@ -563,7 +563,7 @@ describe('ShowDetailsPage', () => {
     ['?tab=overview', '?tab=info', /Show Info/],
     ['?tab=details', '?tab=info', /Show Info/],
     ['?tab=details#classes', '?tab=schedule#classes', /Schedule/],
-    ['?tab=trials', '?tab=schedule#trials', /Schedule/],
+    ['?tab=trials', '?tab=schedule', /Schedule/],
     ['?tab=classes', '?tab=schedule#classes', /Schedule/],
     ['#classes', '?tab=schedule#classes', /Schedule/],
   ])('sends an old exhibitor %s link to its tab', async (old, landed, tabName) => {

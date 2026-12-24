@@ -144,6 +144,7 @@ export function MonogramLandingPage({
           show={show}
           className="mg-section mg-classes"
           title="Classes and judges"
+          judgeByTrial={data.trialJudgeLines}
         />
 
         <WelcomeSection

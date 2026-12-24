@@ -5,7 +5,7 @@ import { heroFacts } from '../heroFacts';
 const DATA = {
   feeToday: '$30.00',
   fees: [
-    { label: 'Entry fee', amount: '$30.00' },
+    { label: 'First entry', amount: '$30.00' },
     { label: 'Day-of entry', amount: '$35.00' },
   ],
 };

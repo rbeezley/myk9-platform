@@ -140,7 +140,12 @@ export function HeritageLandingPage({
         />
 
         {/* MYK9-3401: classes and judges sit right under the invitation, as numbered rows. */}
-        <OfferedClassesSection show={show} className="hl-classes" title="Classes and judges" />
+        <OfferedClassesSection
+          show={show}
+          className="hl-classes"
+          title="Classes and judges"
+          judgeByTrial={data.trialJudgeLines}
+        />
 
         <WelcomeSection welcomeText={data.welcomeText} trialChairName={data.trialChairName} />
 

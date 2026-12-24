@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { everyClassHasJudge, judgedTrialsPhrase } from '../publicJudges';
+import { everyClassHasJudge, judgedTrialsPhrase, trialJudgeLines } from '../publicJudges';
 
 const assignment = (trialId: string, classId: string | null) => ({
   personId: 'p1',
@@ -20,6 +20,21 @@ describe('everyClassHasJudge (MYK9-3493)', () => {
     expect(everyClassHasJudge(trials, all)).toBe(true);
     expect(everyClassHasJudge(trials, all.slice(1))).toBe(false);
     expect(everyClassHasJudge(trials, all.slice(0, 2))).toBe(false);
+  });
+
+  it('writes each trial line from its classes, not from a trial-level assignment', () => {
+    expect([
+      ...trialJudgeLines(
+        [
+          { id: 't1', classIds: ['a', 'b'] },
+          { id: 't2', classIds: ['c'] },
+        ],
+        [assignment('t1', 'a'), assignment('t2', null)]
+      ),
+    ]).toEqual([
+      ['t1', 'Pat Donovan, some to be announced'],
+      ['t2', 'Judge to be announced'],
+    ]);
   });
 
   it('words the trial count only when nothing is left to announce', () => {

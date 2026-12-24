@@ -7,7 +7,6 @@ import {
   type OfferedLevel,
 } from './offeredClasses';
 import { usePublicShowFullness, type PublicClassState } from './publicFullness';
-import { usePublicClassJudge } from './publicJudges';
 
 const STATE_LABEL: Record<PublicClassState, string> = {
   full: 'Full',
@@ -52,29 +51,6 @@ function LevelLabel({ level: { level, sections, state, sectionStates } }: { leve
   );
 }
 
-function Levels({ levels }: { levels: OfferedLevel[] }) {
-  return (
-    <span>
-      {levels
-        .filter(level => level.level || level.sections.length > 0 || level.state)
-        .map((level, index) => (
-          <Fragment key={level.level}>
-            {index > 0 && ' · '}
-            <LevelLabel level={level} />
-          </Fragment>
-        ))}
-    </span>
-  );
-}
-
-function JudgeLine({ children }: { children: string }) {
-  return (
-    <div data-testid="offered-classes-judge" style={{ fontSize: '0.9em', opacity: 0.8 }}>
-      {children}
-    </div>
-  );
-}
-
 interface OfferedClassesSectionProps {
   show: Show | null | undefined;
   /** Per-theme tuning from the hosting landing (borders, spacing, fonts). */
@@ -82,6 +58,8 @@ interface OfferedClassesSectionProps {
   style?: CSSProperties;
   /** Heading text. Each landing styles its own heads, so this stays plain. */
   title?: string;
+  /** A judge's name per trial id, for a style that lists judges beside the classes. */
+  judgeByTrial?: ReadonlyMap<string, string> | undefined;
 }
 
 // INTENT: answer "is this show worth entering?" for a signed-out exhibitor, in the
@@ -102,10 +80,10 @@ export function OfferedClassesSection({
   className,
   style,
   title = 'Classes offered',
+  judgeByTrial,
 }: OfferedClassesSectionProps) {
   const fullness = usePublicShowFullness(show);
-  const judgeOf = usePublicClassJudge(show?.id ?? '');
-  const trials = buildOfferedClasses(show, fullness.classes, judgeOf);
+  const trials = buildOfferedClasses(show, fullness.classes);
   const ref = useRef<HTMLElement>(null);
 
   // A cold load of `/shows/:id#offered-classes` cannot scroll itself: the
@@ -163,8 +141,6 @@ export function OfferedClassesSection({
             )}
           </h3>
 
-          {trial.judgeLine && <JudgeLine>{trial.judgeLine}</JudgeLine>}
-
           <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
             {trial.elements.map(element => (
               <li
@@ -173,20 +149,22 @@ export function OfferedClassesSection({
                 style={{ marginBottom: '0.35em' }}
               >
                 <strong>{element.element}</strong>{' '}
-                {element.judgeGroups ? (
-                  element.judgeGroups.map(group => (
-                    <div key={group.judgeLine} style={{ marginTop: '0.25em' }}>
-                      <Levels levels={group.levels} />
-                      <JudgeLine>{group.judgeLine}</JudgeLine>
-                    </div>
-                  ))
-                ) : (
-                  <Levels levels={element.levels} />
-                )}
-                {element.judgeLine && <JudgeLine>{element.judgeLine}</JudgeLine>}
+                <span>
+                  {element.levels
+                    .filter(level => level.level || level.sections.length > 0 || level.state)
+                    .map((level, index) => (
+                      <Fragment key={level.level}>
+                        {index > 0 && ' · '}
+                        <LevelLabel level={level} />
+                      </Fragment>
+                    ))}
+                </span>
               </li>
             ))}
           </ul>
+          {judgeByTrial?.get(trial.trialId) && (
+            <p data-testid="offered-classes-judge">{judgeByTrial.get(trial.trialId)}</p>
+          )}
         </div>
       ))}
     </section>

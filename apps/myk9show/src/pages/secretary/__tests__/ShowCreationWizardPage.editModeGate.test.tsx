@@ -9,6 +9,11 @@ const loadShows = vi.fn().mockResolvedValue(undefined);
 const originalShowStore = useShowStore.getState();
 const targetShow = { id: 'query-only-show', name: 'Spring Trial' } as Show;
 
+// These tests are about the wizard itself; draft ownership is ShowCreationWizardPage.draftOwner.
+vi.mock('@/pages/secretary/ShowCreationWizard/useOwnedWizardDraft', () => ({
+  useOwnedWizardDraft: () => true,
+}));
+
 vi.mock('@/pages/secretary/ShowCreationWizard/useShowCreationWizardActions', () => ({
   useShowCreationWizardActions: () => ({
     handleSaveDraft: vi.fn(),

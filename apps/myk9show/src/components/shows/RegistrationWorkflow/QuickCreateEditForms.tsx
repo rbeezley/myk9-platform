@@ -6,14 +6,17 @@ import React, {
   useState,
   type MutableRefObject,
 } from 'react';
-import { onlineManager } from '@tanstack/react-query';
+import { onlineManager, useQueryClient } from '@tanstack/react-query';
 import { DogEditPanel } from '@/components/panels/edit/DogEditPanel';
 import { UserEditPanel } from '@/components/panels/edit/UserEditPanel';
 import { PanelSaveHandledError } from '@/components/panels/edit/panelSaveErrors';
 import { convertDogToDogInput } from '@/components/dogs/DogDetailsMain/utils';
 import { buildUserEditSavePayload } from '@/components/users/UserDetails/userEditSavePayload';
 import { EditRegistrationPanel } from '@/components/dogs/DogDetails/Registrations/EditRegistrationPanel';
-import { useRegistrationFormSaves } from '@/components/dogs/DogDetails/Registrations/useRegistrationFormSaves';
+import {
+  toDbRegistration,
+  useRegistrationFormSaves,
+} from '@/components/dogs/DogDetails/Registrations/useRegistrationFormSaves';
 import { EDIT_REGISTRATION_ATTR } from '@/components/dogs/registrationAttrs';
 import type { RegistrationFormData } from '@/components/dogs/registrationForm';
 import type { AddDogSubMode } from '@/components/panels/edit/AddDogPanel/types';
@@ -23,6 +26,8 @@ import { useDogRegistrationManagement } from '@/hooks/queries/useRegistrationsDa
 import { useDogStoreCompat } from '@/hooks/useDogStoreCompat';
 import { useUpdateUserMutation } from '@/hooks/queries/useUsersQuery';
 import { notifications } from '@/lib/notifications';
+import { queryKeys } from '@/lib/queryClient';
+import type { RegistrationsForDog } from '@/services/database/registrations/replicaReads';
 import { UserRole } from '@/types/auth-types';
 import type { Dog, User } from '@/types/dog-types';
 import type { User as PersonRecord } from '@/types/user-types';
@@ -51,6 +56,7 @@ export const QuickCreateDogEdit: React.FC<
   EditFormProps<Dog> & { onSubModeChange: (subMode: AddDogSubMode) => void }
 > = ({ record: dog, onSaved, onClose, closeRequestRef, onSubModeChange }) => {
   const { updateDog } = useDogStoreCompat();
+  const queryClient = useQueryClient();
   const { registrations, createRegistration, updateRegistration } = useDogRegistrationManagement(
     dog.id
   );
@@ -107,6 +113,18 @@ export const QuickCreateDogEdit: React.FC<
 
   const saveRegistration = async (data: RegistrationFormData) => {
     await handleUpdate(data);
+    // The read refreshes a moment later. Until it does, the row must not offer the old
+    // values back: saving them again would undo the correction.
+    queryClient.setQueryData<RegistrationsForDog>(
+      queryKeys.registrationsByDog(dog.id),
+      read =>
+        read && {
+          ...read,
+          rows: read.rows.map(row =>
+            row.id === data.id ? ({ ...row, ...toDbRegistration(data) } as typeof row) : row
+          ),
+        }
+    );
     onSaved(withSavedRegistration(dog, data, editing?.organization ?? data.organization));
   };
 

@@ -10,8 +10,11 @@ const mocks = vi.hoisted(() => ({ updateDog: vi.fn(), updateRegistration: vi.fn(
 vi.mock('@/hooks/useDogStoreCompat', () => ({
   useDogStoreCompat: () => ({ updateDog: mocks.updateDog }),
 }));
-vi.mock('@/hooks/queries/useRegistrationsDatabase', () => {
-  const registrations = [
+// Reads through the real query cache, so what a save leaves there is what Edit Dog lists.
+vi.mock('@/hooks/queries/useRegistrationsDatabase', async () => {
+  const { useQuery } = await import('@tanstack/react-query');
+  const { queryKeys } = await import('@/lib/queryClient');
+  const rows = [
     {
       id: 'reg-1',
       organization: 'AKC (American Kennel Club)',
@@ -22,11 +25,18 @@ vi.mock('@/hooks/queries/useRegistrationsDatabase', () => {
     },
   ];
   return {
-    useDogRegistrationManagement: () => ({
-      registrations,
-      createRegistration: vi.fn(),
-      updateRegistration: mocks.updateRegistration,
-    }),
+    useDogRegistrationManagement: (dogId: string) => {
+      const query = useQuery({
+        queryKey: queryKeys.registrationsByDog(dogId),
+        queryFn: async () => ({ rows, source: 'server' }),
+        staleTime: Infinity,
+      });
+      return {
+        registrations: query.data?.rows,
+        createRegistration: vi.fn(),
+        updateRegistration: mocks.updateRegistration,
+      };
+    },
   };
 });
 
@@ -80,7 +90,7 @@ describe('QuickCreateDogEdit registered name', () => {
     const { user } = render(<Host />);
     fireEvent.change(screen.getByLabelText(/Call Name/i), { target: { value: 'Gus' } });
 
-    await user.click(screen.getByRole('button', { name: /Edit AKC .* registered name/ }));
+    await user.click(await screen.findByRole('button', { name: /Edit AKC .* registered name/ }));
     expect(onSubModeChange).toHaveBeenLastCalledWith('registration-edit');
     fireEvent.change(document.getElementById('registeredName') as HTMLElement, {
       target: { value: 'Hollow’s Fergus' },
@@ -96,6 +106,12 @@ describe('QuickCreateDogEdit registered name', () => {
       expect.anything()
     );
     expect(screen.getByLabelText(/Call Name/i)).toHaveValue('Gus');
+    // At once, not after the read comes back: reopening a stale row and saving it would
+    // write the old name again.
+    expect(screen.queryByText('Hollows’s Fergus')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Edit AKC .* registered name/ }));
+    expect(document.getElementById('registeredName')).toHaveValue('Hollow’s Fergus');
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
 
     await user.click(screen.getByRole('button', { name: 'Save Changes' }));
     await waitFor(() => expect(mocks.updateDog).toHaveBeenCalled());

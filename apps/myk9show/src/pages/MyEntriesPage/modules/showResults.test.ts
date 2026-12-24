@@ -66,7 +66,8 @@ describe('buildShowResults (MYK9-3433 step 6)', () => {
         'Container Novice A',
         { kind: 'result', text: 'Qualified, 0:52.40, 2nd of 14', official: true },
       ],
-      ['Interior Novice A', { kind: 'not-posted' }],
+      // Not scored: the card row's own word.
+      ['Interior Novice A', { kind: 'not-run', text: 'not run' }],
     ]);
     expect(model?.dogs[0].rows[0].when).toBe('Sat, Oct 24');
     expect(model?.hasPreliminary).toBe(false);
@@ -118,14 +119,14 @@ describe('buildShowResults (MYK9-3433 step 6)', () => {
     ]);
   });
 
-  it('leaves out withdrawn classes and a cancelled show', () => {
+  it('lists a withdrawn class by its word, and nothing for a cancelled show', () => {
     expect(
       build([
         dogRow('hazel', 'Hazel', [
-          makeClass({ ...released, status: 'withdrawn', entryStatusKind: 'withdrawn' }),
+          makeClass({ status: 'withdrawn', entryStatusKind: 'withdrawn' }),
         ]),
-      ])
-    ).toBeNull();
+      ])?.dogs[0]?.rows[0]?.state
+    ).toEqual({ kind: 'not-run', text: 'withdrawn' });
     expect(
       build([dogRow('hazel', 'Hazel', [makeClass(released)], { isShowCancelled: true })])
     ).toBeNull();
@@ -155,15 +156,34 @@ describe('buildShowResults (MYK9-3433 step 6)', () => {
     });
   });
 
-  it('leaves out wait-list places and entries still under review', () => {
-    expect(
-      build([
-        dogRow('hazel', 'Hazel', [
-          makeClass({ id: 'w', classId: 'w', entryStatus: EntryStatus.WAITLIST }),
-          makeClass({ id: 'p', classId: 'p', entryStatus: EntryStatus.PENDING }),
-        ]),
-      ])
-    ).toBeNull();
+  it('never reads a wait-list place or an entry still under review as a result', () => {
+    const rows = build([
+      dogRow('hazel', 'Hazel', [
+        makeClass({ id: 'w', classId: 'w', entryStatus: EntryStatus.WAITLIST }),
+        makeClass({ id: 'p', classId: 'p', entryStatus: EntryStatus.PENDING }),
+      ]),
+    ])?.dogs[0]?.rows;
+    expect(rows?.map(row => row.state.kind)).toEqual(['not-run', 'not-run']);
+  });
+
+  it('shows a recorded outcome over the entry lifecycle, and never counts it as a run', () => {
+    const rows = [
+      dogRow('hazel', 'Hazel', [
+        makeClass({
+          id: 'x',
+          classId: 'x',
+          status: 'withdrawn',
+          entryStatusKind: 'withdrawn',
+          resultStatus: 'excused',
+        }),
+        makeClass({ id: 'a', classId: 'a', resultStatus: 'absent' }),
+        makeClass({ id: 'q', classId: 'q', ...released }),
+      ]),
+    ];
+    const states = build(rows)?.dogs[0]?.rows.map(row => row.state);
+    expect(states?.[0]).toEqual({ kind: 'not-run', text: 'EX' });
+    expect(states?.[1]?.kind).toBe('not-run');
+    expect(summary(rows)).toBe('Heartland Scent Work Classic, Hazel qualified in 1 of 1');
   });
 });
 
@@ -222,7 +242,7 @@ describe('latestResultSummary (MYK9-3433 step 6)', () => {
   });
 
   it('says results are not posted yet before any is', () => {
-    expect(summary([dogRow('willow', 'Willow', [makeClass({})])])).toBe(
+    expect(summary([dogRow('willow', 'Willow', [makeClass({ isScored: true })])])).toBe(
       'Heartland Scent Work Classic, results not posted yet'
     );
   });
@@ -237,7 +257,7 @@ describe('latestResultSummary (MYK9-3433 step 6)', () => {
     expect(
       summary([
         dogRow('hazel', 'Hazel', [
-          makeClass({ ...released, status: 'withdrawn', entryStatusKind: 'withdrawn' }),
+          makeClass({ status: 'withdrawn', entryStatusKind: 'withdrawn' }),
         ]),
       ])
     ).toBeNull();
@@ -276,7 +296,7 @@ describe('buildShowResults, classes that did not run (MYK9-3433 step 6)', () => 
     ]);
     const rows = model?.dogs[0]?.rows ?? [];
     expect(rows.map(row => row.state.kind)).toEqual(['result', 'not-run', 'not-run']);
-    expect(rows[2]?.state).toEqual({ kind: 'not-run', text: 'review incomplete' });
+    expect(rows[1]?.state).toEqual({ kind: 'not-run', text: 'withdrawn' });
   });
 
   it('keeps an opened result card on the row', () => {

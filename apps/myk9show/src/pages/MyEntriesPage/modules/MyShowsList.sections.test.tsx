@@ -130,7 +130,7 @@ describe('MyShowsList sections', () => {
     const user = userEvent.setup();
     renderList();
     // Collapsed, it still says how many and the latest result (MYK9-3433 step 6).
-    const toggle = screen.getByRole('button', { name: /^1 show · latest: Prairie Past Trial, / });
+    const toggle = screen.getByRole('button', { name: /^1 show\b/ });
 
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
     expect(screen.queryByRole('heading', { name: 'Prairie Past Trial' })).not.toBeInTheDocument();
@@ -306,12 +306,9 @@ describe('MyShowsList sections', () => {
     // The only past show opens by itself, to its results rather than dog cards (step 6).
     const results = screen.getByTestId('past-show-results');
     expect(within(results).getByText('Pepper')).toBeInTheDocument();
-    expect(within(results).getAllByText('Not posted yet').length).toBeGreaterThan(0);
-    expect(
-      screen.getByRole('button', {
-        name: '1 show · latest: Prairie Past Trial, results not posted yet',
-      })
-    ).toBeInTheDocument();
+    expect(within(results).getAllByText('not run').length).toBeGreaterThan(0);
+    // Nothing was scored there, so the folded line claims no result.
+    expect(screen.getByRole('button', { name: '1 show' })).toBeInTheDocument();
   });
 });
 

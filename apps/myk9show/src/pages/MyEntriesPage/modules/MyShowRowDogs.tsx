@@ -1,8 +1,8 @@
 /**
  * The dogs of an opened compact show row: an upcoming show lists one line per dog
  * (`MyShowDogLines`, step 4b); a past show lists each dog's results (`PastShowResults`,
- * step 6), with the classes that did not run and any refund beside them. A past show where no
- * class ran keeps the dog lines.
+ * step 6), with the classes that were not scored and any refund beside them. A cancelled or
+ * unreadable past show keeps the dog lines.
  *
  * @module MyEntriesPage/modules/MyShowRowDogs
  */

@@ -11,11 +11,10 @@ import { formatTrialLabel } from '@myk9/core';
 import { formatWeekdayMonthDay } from '@/lib/format/dates';
 import type { ResultCardModel } from '@/features/result-card';
 import { formatOwnResultLine } from '@/features/result-card/ownResultLine';
-import { showLastDayOf } from './dayCheckIn';
-import type { MyShowClass, MyShowGroup } from './groupEntriesByShow';
+import { indexOrdersById, type MyShowClass, type MyShowGroup } from './groupEntriesByShow';
 import type { MyEntry } from './my-entries-types';
-import { dogLineClassWord } from './dogLineWords';
-import { isAcceptedExpectedClass } from './showReviewCounts';
+import { classRowDisplay } from './classRowStatusText';
+import { showLastDayOf, type DayCheckInContext } from './dayCheckIn';
 import { buildDogScopedResultModel } from './useResultReveal';
 
 export type ClassResultState =
@@ -30,7 +29,7 @@ export type ClassResultState =
 
 export type ShowResultState =
   | ClassResultState
-  /** A class the dog had no run in (withdrawn, pulled, waitlisted): its word, so it stays listed. */
+  /** A class with no score: the dog card row's own word (ABS, withdrawn, not run), so it stays. */
   | { kind: 'not-run'; text: string };
 
 export interface ShowResultRow {
@@ -86,17 +85,26 @@ export function classResultState(
     : { kind: 'not-posted' };
 }
 
-/** A class that never ran, in the dog line's own words, as a finished show reads them. */
-function notRunState(cls: MyShowClass): ShowResultState {
-  return { kind: 'not-run', text: dogLineClassWord(cls, true) ?? 'did not run' };
+/** A scored class reads its result; any other says the card row's own word (ABS, withdrawn). */
+function rowState(
+  cls: MyShowClass,
+  ctx: DayCheckInContext,
+  result: () => ClassResultState
+): ShowResultState {
+  const display = classRowDisplay(cls, ctx);
+  return display.kind === 'result' ? result() : { kind: 'not-run', text: display.text };
 }
 
 function buildDogs(
   group: MyShowGroup,
   seenResultReleaseKeys: ReadonlySet<string>,
-  revealEnabled: boolean
+  revealEnabled: boolean,
+  now: Date
 ): ShowResultDog[] {
-  const ordersById = new Map(group.orders.map(order => [order.id, order]));
+  const ordersById = indexOrdersById(group);
+  // The dog card's own precedence decides each row (`classRowDisplay`): a recorded outcome
+  // outranks the entry's lifecycle, and only a scored class is a result.
+  const ctx = { now, ordersById, isPastShow: true };
   const trialLabels = new Set(
     group.dogs.flatMap(dog =>
       dog.classes.map(cls =>
@@ -122,16 +130,15 @@ function buildDogs(
           .filter(Boolean)
           .join(' · '),
         resultStatus: cls.resultStatus ?? null,
-        // Only a class the dog had a place in ran: a wait-list place or a withdrawn entry did not.
-        state: isAcceptedExpectedClass(cls)
-          ? classResultState(
-              cls,
-              ordersById.get(cls.orderId),
-              dogId,
-              seenResultReleaseKeys,
-              revealEnabled
-            )
-          : notRunState(cls),
+        state: rowState(cls, ctx, () =>
+          classResultState(
+            cls,
+            ordersById[cls.orderId],
+            dogId,
+            seenResultReleaseKeys,
+            revealEnabled
+          )
+        ),
       })),
     });
   }
@@ -139,17 +146,18 @@ function buildDogs(
 }
 
 /**
- * A past show's results, or null when there is nothing to list: no class ran (all withdrawn,
- * waitlisted or under review), the show was cancelled, or its details cannot be read.
+ * A past show's classes with their results, or null when the show was cancelled, its details
+ * cannot be read, or it lists no class.
  */
 export function buildShowResults(
   group: MyShowGroup,
   seenResultReleaseKeys: ReadonlySet<string>,
-  revealEnabled: boolean
+  revealEnabled: boolean,
+  now: Date = new Date()
 ): ShowResults | null {
   if (!group.showId || group.isShowCancelled || group.isShowUnreadable) return null;
-  const dogs = buildDogs(group, seenResultReleaseKeys, revealEnabled);
-  if (!dogs.some(dog => dog.rows.some(row => row.state.kind !== 'not-run'))) return null;
+  const dogs = buildDogs(group, seenResultReleaseKeys, revealEnabled, now);
+  if (dogs.length === 0) return null;
   return {
     showId: group.showId,
     showName: group.showName,
@@ -162,9 +170,9 @@ export function buildShowResults(
 
 /**
  * The Past shows summary's latest result: "Red River Scent Days, Willow qualified in 2 of 3".
- * It reads the show that ended last among those where a class ran. A result still behind its
+ * It reads the show that ended last among those where a class was scored. A result still behind its
  * reveal is not counted or hinted at: the line says "results to open" instead. Null when no past
- * show had a class run.
+ * show had a class scored.
  */
 export function latestResultSummary(
   pastGroups: readonly MyShowGroup[],
@@ -176,7 +184,9 @@ export function latestResultSummary(
     const at = showLastDayOf(group)?.getTime() ?? Number.MIN_SAFE_INTEGER;
     if (latest && at <= latest.at) continue;
     const results = buildShowResults(group, seenResultReleaseKeys, revealEnabled);
-    if (results) latest = { at, results };
+    // Only a show where a class was scored: one the dogs never ran in has nothing to report.
+    const scored = results?.dogs.some(dog => dog.rows.some(row => row.state.kind !== 'not-run'));
+    if (results && scored) latest = { at, results };
   }
   if (!latest) return null;
   const { showName, dogs } = latest.results;

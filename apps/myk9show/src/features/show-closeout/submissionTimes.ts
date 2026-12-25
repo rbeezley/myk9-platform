@@ -9,6 +9,11 @@ import type { WhatIsLeftInput } from './whatIsLeft';
 
 export { coveredUntil, isWithdrawnSubmission, newestSubmissionAt };
 
+/** "Tue, Nov 24": when something went or happened, on this device's clock. */
+export function formatShortDay(date: Date): string {
+  return date.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+}
+
 type Submissions = NonNullable<WhatIsLeftInput['submissions']>;
 
 /**

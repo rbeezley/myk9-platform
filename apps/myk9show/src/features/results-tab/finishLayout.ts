@@ -1,50 +1,145 @@
 import type { FinishListItem } from '@/features/show-closeout/finishList';
 
+import type { FinishStage } from './finishStage';
+
 /**
- * How the Finish tab lays out the Finish list (MYK9-3249). The list itself (what is left, its
- * order and its links) is `buildFinishList`'s; this file only says which group a line sits in,
- * which line is promoted as the next step, and the short words on each line's action.
+ * How the Finish tab lays out the Finish list (MYK9-3249, MYK9-3591). The list itself (what is
+ * left, its order and its links) is `buildFinishList`'s; this file only says which group a line
+ * sits in, which line is promoted as the next step, and the short words around them.
  */
 export interface FinishLayout {
-  /** The first open line: shown once, promoted above both columns, never repeated below. */
+  /** The first open line that can be acted on now; none before the show or once closed. Shown once, promoted above both columns, never repeated below. */
   next: FinishListItem | undefined;
-  /** Entries, money, posting and printing: everything to look over before closing. */
-  review: FinishListItem[];
+  /** The left column's work: open and unchecked lines, then finished ones. */
+  work: { title: string; items: FinishListItem[] };
+  /** Information worth a look, never work left. */
+  advice: FinishListItem[];
   /** The registry submission and Close the show. */
   wrapUp: FinishListItem[];
+  /** Lines still open, the close step aside, and lines this screen could not check. */
+  openCount: number;
+  unknownCount: number;
 }
+
+/** What can already be waiting before the first dog is scored. */
+const WAITING_BEFORE = new Set([
+  'pending-review',
+  'payment-due',
+  'refund-review',
+  'flagged-pulls',
+  'incidents',
+]);
 
 export function layoutFinishList(
   items: readonly FinishListItem[],
-  options: { judgeDaysShown: boolean }
+  { judgeDaysShown, stage }: { judgeDaysShown: boolean; stage: FinishStage }
 ): FinishLayout {
-  const next = items.find(item => item.state === 'open');
-  const review: FinishListItem[] = [];
-  const wrapUp: FinishListItem[] = [];
-  for (const item of items) {
-    if (item === next) continue;
-    // The judge-day column answers an open initials step itself, so that line is not listed
-    // again. Once every initial is in, the quiet "collected" tick stays in the list.
-    if (item.isJudgeSignOff && options.judgeDaysShown && item.state !== 'done') continue;
-    if (item.isSubmission || item.key === 'close') wrapUp.push(item);
-    else review.push(item);
-  }
-  // Advice (the shared-handler note) and routine print information read after the work.
-  const isAdvice = (item: FinishListItem) => item.state === 'info';
+  const { closed, before, judgingAhead } = stage;
+  // Until the last show day, dogs without a result are expected: listed, never promoted, and
+  // neither is closing over them.
+  const next =
+    closed || before
+      ? undefined
+      : items.find(
+          item =>
+            item.state === 'open' &&
+            !(
+              judgingAhead &&
+              (item.key === 'unscored' ||
+                (item.key === 'close' && items.some(line => line.key === 'unscored')))
+            )
+        );
+  // The judge-day column answers an open initials step itself, so that line is not listed again.
+  // Once every initial is in, the quiet "collected" tick stays in the list.
+  const inColumn = (item: FinishListItem) =>
+    Boolean(item.isJudgeSignOff) && judgeDaysShown && item.state !== 'done';
+  const isWrap = (item: FinishListItem) => Boolean(item.isSubmission) || item.key === 'close';
+  const listed = items.filter(item => item !== next && !inColumn(item));
+  const waiting = (item: FinishListItem) => item.state === 'open' || item.state === 'unknown';
+  const work = closed
+    ? {
+        title: 'Still open',
+        items: listed.filter(item => waiting(item) && item.key !== 'close'),
+      }
+    : before
+      ? {
+          title: 'Already waiting for you',
+          items: listed.filter(item => waiting(item) && WAITING_BEFORE.has(item.key)),
+        }
+      : {
+          title: 'Before you close',
+          items: [
+            ...listed.filter(item => !isWrap(item) && waiting(item)),
+            ...listed.filter(item => !isWrap(item) && item.state === 'done'),
+          ],
+        };
   return {
     next,
-    review: [...review.filter(i => !isAdvice(i)), ...review.filter(isAdvice)],
-    wrapUp,
+    work,
+    advice: closed || before ? [] : listed.filter(item => !isWrap(item) && item.state === 'info'),
+    wrapUp: closed ? [] : listed.filter(isWrap),
+    openCount: items.filter(item => item.state === 'open' && item.key !== 'close').length,
+    unknownCount: items.filter(item => item.state === 'unknown').length,
   };
 }
 
-/** The verb on a line's action: the promoted button and the compact link beside each line. */
+export const itemCount = (count: number) => `${count} ${count === 1 ? 'item' : 'items'}`;
+
+/** The line under the "Finish the show" heading. */
+export function finishSubline(layout: FinishLayout, stage: FinishStage): string {
+  const { openCount, unknownCount } = layout;
+  const notChecked = unknownCount > 0 ? `${unknownCount} not checked` : null;
+  if (stage.closed) {
+    return ['Closed', openCount > 0 ? `${itemCount(openCount)} still open` : null, notChecked]
+      .filter(Boolean)
+      .join(' · ');
+  }
+  if (stage.before) {
+    return stage.startsOn ? `The show starts ${stage.startsOn}` : 'No dogs scored yet';
+  }
+  const left = openCount > 0 ? `${itemCount(openCount)} left before closing` : null;
+  return [left, notChecked].filter(Boolean).join(' · ') || 'Ready to close';
+}
+
+/** A submission still to be made, not a resend. */
+const isFirstSend = (item: FinishListItem) => item.label.startsWith('Send results');
+
+/**
+ * The words under the submission and Close rows: whether the results are complete and when they
+ * are due, and that the show can be closed over open items.
+ */
+export function wrapUpNote(
+  item: FinishListItem,
+  items: readonly FinishListItem[],
+  layout: FinishLayout,
+  stage: FinishStage
+): string | undefined {
+  if (item.key === 'close') {
+    if (stage.before) return 'Available any time';
+    const remaining = layout.openCount + layout.unknownCount;
+    return remaining > 0
+      ? `${itemCount(remaining)} still open. You can still close.`
+      : 'Ready to close';
+  }
+  if (item.state !== 'open' || !isFirstSend(item) || stage.before) {
+    return item.note;
+  }
+  const find = (key: string) => items.find(line => line.key === key);
+  const gap =
+    find('unscored')?.label ??
+    (find('unreleased')?.state === 'open' ? 'some classes are not posted' : null);
+  if (gap) return `Results not complete: ${gap}.`;
+  const unchecked = find('unknown-counts') !== undefined || find('unreleased')?.state === 'unknown';
+  return unchecked ? item.note : 'Results are ready to send.';
+}
+
+/** The verb on the promoted button. */
 export function finishActionLabel(item: FinishListItem): string {
   if (item.key === 'close') return 'Close the show';
   if (item.isJudgeSignOff) {
     return /signature/i.test(item.label) ? 'Collect signatures' : 'Record initials';
   }
-  if (item.isSubmission) return /^submit/i.test(item.label) ? 'Submit results' : 'Send again';
+  if (item.isSubmission) return isFirstSend(item) ? 'Submit results' : 'Send again';
   switch (item.key) {
     case 'pending-review':
       return 'Review entries';
@@ -58,8 +153,34 @@ export function finishActionLabel(item: FinishListItem): string {
       return 'Post results';
     case 'to-print':
       return 'Print results';
-    case 'handler-clash':
-      return 'View dogs';
+    case 'unscored':
+      return 'View classes';
+    case 'incidents':
+      return 'Open incident log';
+    default:
+      return 'Open';
+  }
+}
+
+/** The short verb beside a row of the list. */
+export function finishRowVerb(item: FinishListItem): string {
+  if (item.key === 'close') return 'Close';
+  if (item.isJudgeSignOff) return 'Record';
+  switch (item.key) {
+    case 'pending-review':
+    case 'payment-due':
+      return 'Review';
+    case 'refund-review':
+      return 'Decide';
+    case 'flagged-pulls':
+      return 'Check-in desk';
+    case 'unreleased':
+      return 'Post';
+    case 'to-print':
+      return 'Print';
+    case 'unscored':
+    case 'unknown-counts':
+      return 'View';
     default:
       return 'Open';
   }

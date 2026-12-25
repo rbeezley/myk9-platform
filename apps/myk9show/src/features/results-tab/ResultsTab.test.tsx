@@ -227,7 +227,7 @@ describe('ResultsTab Finish page', () => {
     const finish = within(screen.getByRole('region', { name: 'Finish the show' }));
     expect(finish.getByText("Judge's initials collected")).toBeInTheDocument();
     expect(finish.getByText('Every class is posted')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /Submit to AKC/ })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: /Send results to AKC/ })).toHaveAttribute(
       'href',
       '/shows/show-1/results?step=submit'
     );
@@ -333,6 +333,13 @@ describe('ResultsTab Finish page', () => {
 
 const judgeDays = () => screen.getByRole('region', { name: /^Judge (initials|signatures)$/ });
 
+/** Unfolds the classes behind each judge's day, from the day's status line. */
+async function openClasses(user: ReturnType<typeof renderAt>['user']) {
+  for (const toggle of screen.queryAllByRole('button', { name: / classes$/, expanded: false })) {
+    await user.click(toggle);
+  }
+}
+
 describe('ResultsTab judge sign-off: classes not marked complete', () => {
   it('shows the class as "Mark complete first" with the link, and still records the others', () => {
     hook.value = { ...hook.value, rows: buildRows({ dayOver: true, readyStatus: 'In Progress' }) };
@@ -388,6 +395,7 @@ describe('ResultsTab judge sign-off: a day across trials', () => {
   it('says which trial each class is, in the row and in the Undo label', async () => {
     hook.value = { ...hook.value, rows: crossTrialRows(), trials: [trial, trial2] };
     const { user } = renderAt();
+    await openClasses(user);
 
     const section = judgeDays();
     expect(within(section).getByText(/Trial 1/)).toBeInTheDocument();
@@ -402,20 +410,24 @@ describe('ResultsTab judge sign-off: a day across trials', () => {
     expect(clearSignOff).toHaveBeenCalledWith({ classIds: ['c2'], registryId: 'AKC' });
   });
 
-  it('stays quiet when the whole day is in one trial', () => {
-    renderAt();
+  it('stays quiet when the whole day is in one trial', async () => {
+    const { user } = renderAt();
+    await openClasses(user);
+    expect(
+      screen.getByRole('button', { name: 'Undo initials: Containers Advanced' })
+    ).toBeVisible();
 
     expect(within(judgeDays()).queryByText(/Trial 1/)).not.toBeInTheDocument();
   });
 });
 
 describe('ResultsTab judge sign-off', () => {
-  it("offers the judge's results so far, and no initials, while the judge still has a class to run", () => {
-    renderAt();
+  it("offers the judge's results so far, and no initials, while the judge still has a class to run", async () => {
+    const { user } = renderAt();
+    await openClasses(user);
 
     const section = judgeDays();
-    expect(within(section).getByText('3 of 4 classes done · Initials later')).toBeInTheDocument();
-    expect(within(section).getByText(/1 of 4 classes initialled/)).toBeInTheDocument();
+    expect(within(section).getByText('3 of 4 classes done')).toBeInTheDocument();
     expect(
       within(section).getByRole('button', { name: /^Print results so far: Pat Judge/ })
     ).toBeInTheDocument();
@@ -439,7 +451,7 @@ describe('ResultsTab judge sign-off', () => {
 
     const section = judgeDays();
     expect(
-      within(section).getByRole('button', { name: /^Print results for initials: Pat Judge/ })
+      within(section).getByRole('button', { name: /^Print for initials: Pat Judge/ })
     ).toBeInTheDocument();
     await user.click(
       within(section).getByRole('button', {
@@ -481,6 +493,7 @@ describe('ResultsTab judge sign-off', () => {
     hook.value = { ...hook.value, rows: buildRows({ dayOver: true }) };
     const { user } = renderAt();
 
+    await openClasses(user);
     await user.click(screen.getByRole('button', { name: 'Undo initials: Containers Advanced' }));
     expect(clearSignOff).toHaveBeenCalledWith({ classIds: ['class-done'], registryId: 'AKC' });
   });
@@ -501,7 +514,7 @@ describe('ResultsTab Submit and Close', () => {
   it('shows Submit and Close once, and offers no visibility settings (MYK9-2709)', () => {
     renderAt();
 
-    expect(screen.getByRole('link', { name: /Submit to AKC/ })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: /Send results to AKC/ })).toHaveAttribute(
       'href',
       '/shows/show-1/results?step=submit'
     );
@@ -511,7 +524,7 @@ describe('ResultsTab Submit and Close', () => {
     );
     expect(screen.getByRole('region', { name: 'Finish the show' })).toBeInTheDocument();
 
-    expect(screen.getAllByRole('link', { name: /Submit to/ })).toHaveLength(1);
+    expect(screen.getAllByRole('link', { name: /Send results to/ })).toHaveLength(1);
     expect(screen.getAllByRole('link', { name: /Close the show/ })).toHaveLength(1);
     expect(screen.queryByRole('button', { name: 'More' })).not.toBeInTheDocument();
     expect(screen.queryByText(/Visibility settings/)).not.toBeInTheDocument();

@@ -154,7 +154,7 @@ describe('ResultsFinishRow results file freshness', () => {
     mocks.submissions.mockReturnValue([]);
     renderRow();
     expect(mocks.getChanges).not.toHaveBeenCalled();
-    expect(screen.getByRole('link', { name: 'Submit to AKC' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Send results to AKC' })).toBeInTheDocument();
   });
 });
 

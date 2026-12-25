@@ -11,13 +11,14 @@ import { getShowDeskClassSetHref } from '@/features/show-map/cockpit/cockpitRout
 import { serializeListParam } from '@/components/list-toolkit';
 import { writeCockpitScope } from '@/components/entries/management/entryManagementCockpitParams';
 import { getCheckInDeskHref } from '@/components/entries/management/checkInDesk/checkInDeskRoutes';
+import { getShowToolHref } from '@/features/show-map/showToolHref';
 import {
   getEntryManagementHref,
   getShowPaymentDueHref,
 } from '@/features/entry-operations/entryAttentionRoutes';
 import { refundFinishItem } from './refundFinishItem';
-import { SENT_FILE_TEXT } from './submissionTimes';
-import type { WhatIsLeft, WhatIsLeftLine } from './whatIsLeft';
+import { formatShortDay, newestSubmissionAt, SENT_FILE_TEXT } from './submissionTimes';
+import type { WhatIsLeft, WhatIsLeftInput, WhatIsLeftLine } from './whatIsLeft';
 
 export interface FinishListItem {
   key: string;
@@ -39,6 +40,27 @@ export interface FinishListItem {
   isJudgeSignOff?: true;
   /** A registry submission line: Finish lists it under Wrap up with Close (MYK9-3249). */
   isSubmission?: true;
+}
+
+export interface FinishListOptions {
+  /** Each class's judge-day key; present = the show has judge-day rows (MYK9-2693). */
+  judgeDayKeys?: ReadonlyMap<string, string> | undefined;
+  /** Before the last show day a dog without a result is expected, not a gap (MYK9-3591). */
+  judgingAhead?: boolean | undefined;
+  /** How the incident log was read; absent = this caller does not look, so no line. */
+  incidentsRead?: 'read' | 'loading' | 'unavailable' | undefined;
+  /** The send records, to date a finished submission line. */
+  submissions?: WhatIsLeftInput['submissions'] | undefined;
+}
+
+/** "Sent Tue, Nov 24" for a finished submission line, when a record says when it went. */
+function sentNote(line: WhatIsLeftLine, submissions: FinishListOptions['submissions']) {
+  if (!line.registryId) return null;
+  const at =
+    newestSubmissionAt(submissions, line.registryId, 'sent') ??
+    newestSubmissionAt(submissions, line.registryId, 'submitted');
+  if (at === null) return null;
+  return `Sent ${formatShortDay(new Date(at))}`;
 }
 
 /** The classes the line counted and the exact dogs in them (MYK9-2704). */
@@ -65,8 +87,9 @@ function itemFor(
   showId: string,
   line: WhatIsLeftLine,
   releasedAndInitialed: boolean,
-  judgeDayKeys: ReadonlyMap<string, string> | undefined
+  options: FinishListOptions
 ): FinishListItem | null {
+  const { judgeDayKeys } = options;
   const count = line.count ?? 0;
   const state: FinishListItem['state'] =
     line.open === null ? 'unknown' : line.open ? 'open' : 'done';
@@ -77,6 +100,45 @@ function itemFor(
   });
   const base = { key: line.key, state, opensClassList: true as const };
   switch (line.kind) {
+    case 'unknown-counts':
+      // MYK9-3591: the close step warns about these, so Finish names them too, as not checked.
+      if (!line.open) return null;
+      return {
+        ...base,
+        state: 'unknown',
+        href: classListHref,
+        label: `Entries could not be read for ${count} ${count === 1 ? 'class' : 'classes'}`,
+      };
+    case 'unscored':
+      if (!line.open) return null;
+      return {
+        ...base,
+        href: classListHref,
+        label: options.judgingAhead
+          ? `${count} ${count === 1 ? 'class' : 'classes'} still to be scored`
+          : `${count} ${count === 1 ? 'class has' : 'classes have'} dogs without a result`,
+      };
+    case 'incidents':
+      if (line.open === false || options.incidentsRead === undefined) return null;
+      if (line.open === null) {
+        return {
+          key: line.key,
+          state: 'unknown',
+          opensClassList: false,
+          href: null,
+          label:
+            options.incidentsRead === 'loading'
+              ? 'Checking the incident log'
+              : 'Incident log not checked',
+        };
+      }
+      return {
+        key: line.key,
+        state: 'open',
+        opensClassList: false,
+        href: getShowToolHref(showId, 'incident-log'),
+        label: line.label,
+      };
     case 'handler-clash':
       // MYK9-2733: information, not work. One handler may really run two dogs, so the line never
       // holds the list open; it links to exactly those dogs (MYK9-2031, MYK9-2704).
@@ -168,19 +230,15 @@ function itemFor(
     case 'to-print':
       if (line.open === null) return null;
       // MYK9-2961: myK9 keeps no print record, so it never claims "printed". With nothing posted
-      // and waiting it says only what is known, as information rather than a tick.
+      // and waiting there is no line; an unreadable release is not an empty print queue.
       if (!line.open) {
+        if (!line.releaseUnknown) return null;
         return {
-          ...base,
-          state: 'info',
+          key: line.key,
+          state: 'unknown',
           opensClassList: false,
           href: null,
-          // MYK9-3249: routine print information is the secondary line under "Printing". An
-          // unreadable release is not an empty print queue: say so rather than "none waiting".
-          label: 'Printing',
-          note: line.releaseUnknown
-            ? 'Print status not known yet'
-            : 'No posted results waiting to print. myK9 cannot tell whether results were printed.',
+          label: 'Print status not known yet',
         };
       }
       return {
@@ -197,19 +255,8 @@ function itemFor(
         judgeDayKeys === undefined
           ? 0
           : new Set(line.classIds.map(id => judgeDayKeys?.get(id) ?? `class:${id}`)).size;
-      if (line.open === false && !releasedAndInitialed) {
-        // MYK9-2693: with judge-day rows nested in it the step stays, so "Print results so far" is
-        // reachable while a judge is still judging. Nothing is due yet, so it is never `open`.
-        if (!judgeDayKeys) return null;
-        return {
-          ...base,
-          state: 'info',
-          isJudgeSignOff: true,
-          opensClassList: false,
-          href: null,
-          label: wording.checklistEndOfDayDetail,
-        };
-      }
+      // Nothing due yet: the judge-day rows show each judge's day as it stands.
+      if (line.open === false && !releasedAndInitialed) return null;
       // MYK9-2693: initials are recorded once per judge per day, on the judge-day rows.
       return {
         ...base,
@@ -253,6 +300,12 @@ function itemFor(
         line.open === true && line.registryId
           ? describeResultsDeadline(line.registryId, line.deadline)
           : null;
+      const note =
+        line.open !== false
+          ? null
+          : line.sentFileCheck === 'unknown'
+            ? SENT_FILE_TEXT.unknown
+            : sentNote(line, options.submissions);
       return {
         key: line.key,
         state,
@@ -260,10 +313,9 @@ function itemFor(
         isSubmission: true,
         ...(deadlineText ? { deadlineText } : {}),
         href: line.open === false ? null : getResultsStepHref(showId, 'submit'),
-        label: line.open === false ? line.label : `Submit to ${line.registryId ?? 'the registry'}`,
-        ...(line.open === false && line.sentFileCheck === 'unknown'
-          ? { note: SENT_FILE_TEXT.unknown }
-          : {}),
+        label:
+          line.open === false ? line.label : `Send results to ${line.registryId ?? 'the registry'}`,
+        ...(note ? { note } : {}),
       };
     }
     default:
@@ -272,18 +324,16 @@ function itemFor(
 }
 
 /**
- * The list a secretary works down after the last class: the lines this screen can answer from its
- * classes (and, from its entries, unconfirmed pull flags), then the close step. Lines the screen
- * cannot read (incidents) are not shown here, and a line of `unknown` never claims a tick.
+ * The list a secretary works down after the last class: every line the close step would warn
+ * about, then the close step. A line of `unknown` never claims a tick.
  */
 export function buildFinishList(
   showId: string,
   left: WhatIsLeft,
-  /** Each class's judge-day key; present = the show has judge-day rows (MYK9-2693). */
-  options: { judgeDayKeys?: ReadonlyMap<string, string> | undefined } = {}
+  options: FinishListOptions = {}
 ): FinishListItem[] {
   const items = left.lines
-    .map(line => itemFor(showId, line, left.releasedAndInitialed, options.judgeDayKeys))
+    .map(line => itemFor(showId, line, left.releasedAndInitialed, options))
     .filter((item): item is FinishListItem => item !== null);
   items.push({
     key: 'close',

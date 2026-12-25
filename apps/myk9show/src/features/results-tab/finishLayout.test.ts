@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 
 import type { FinishListItem } from '@/features/show-closeout/finishList';
 
-import { finishActionLabel, layoutFinishList } from './finishLayout';
+import { finishActionLabel, finishSubline, layoutFinishList, wrapUpNote } from './finishLayout';
+import type { FinishStage } from './finishStage';
 
 const item = (key: string, state: FinishListItem['state'], extra: Partial<FinishListItem> = {}) =>
   ({
@@ -13,6 +14,14 @@ const item = (key: string, state: FinishListItem['state'], extra: Partial<Finish
     opensClassList: false,
     ...extra,
   }) as FinishListItem;
+
+const stage = (extra: Partial<FinishStage> = {}): FinishStage => ({
+  closed: false,
+  before: false,
+  judgingAhead: false,
+  startsOn: null,
+  ...extra,
+});
 
 describe('layoutFinishList (MYK9-3249)', () => {
   const items = [
@@ -25,30 +34,30 @@ describe('layoutFinishList (MYK9-3249)', () => {
   ];
 
   it('promotes the first open line once and leaves it out of the groups', () => {
-    const layout = layoutFinishList(items, { judgeDaysShown: true });
+    const layout = layoutFinishList(items, { judgeDaysShown: true, stage: stage() });
 
     expect(layout.next?.key).toBe('pending-review');
-    expect(layout.review.map(line => line.key)).toEqual(['payment-due', 'unreleased']);
+    expect(layout.work.items.map(line => line.key)).toEqual(['payment-due', 'unreleased']);
     expect(layout.wrapUp.map(line => line.key)).toEqual(['akc-results-file', 'close']);
   });
 
   it('keeps the initials line in the review group when no judge-day column is shown', () => {
-    const layout = layoutFinishList(items, { judgeDaysShown: false });
+    const layout = layoutFinishList(items, { judgeDaysShown: false, stage: stage() });
 
-    expect(layout.review.map(line => line.key)).toContain('akc-judge');
+    expect(layout.work.items.map(line => line.key)).toContain('akc-judge');
   });
 
   it('keeps the quiet collected tick in the list once every initial is in', () => {
     const layout = layoutFinishList(
       [item('akc-judge', 'done', { isJudgeSignOff: true }), item('close', 'open')],
-      { judgeDaysShown: true }
+      { judgeDaysShown: true, stage: stage() }
     );
 
-    expect(layout.review.map(line => line.key)).toEqual(['akc-judge']);
+    expect(layout.work.items.map(line => line.key)).toEqual(['akc-judge']);
   });
 
   it('promotes the initials line when it is first, even with the judge-day column shown', () => {
-    const layout = layoutFinishList(items.slice(2), { judgeDaysShown: true });
+    const layout = layoutFinishList(items.slice(2), { judgeDaysShown: true, stage: stage() });
 
     expect(layout.next?.key).toBe('akc-judge');
     expect(finishActionLabel(layout.next!)).toBe('Record initials');
@@ -57,7 +66,7 @@ describe('layoutFinishList (MYK9-3249)', () => {
   it('never promotes a done, unknown or information line', () => {
     const layout = layoutFinishList(
       [item('a', 'done'), item('b', 'unknown'), item('c', 'info'), item('close', 'open')],
-      { judgeDaysShown: false }
+      { judgeDaysShown: false, stage: stage() }
     );
 
     expect(layout.next?.key).toBe('close');
@@ -67,12 +76,64 @@ describe('layoutFinishList (MYK9-3249)', () => {
     expect(finishActionLabel(item('pending-review', 'open'))).toBe('Review entries');
     expect(finishActionLabel(item('close', 'open'))).toBe('Close the show');
     expect(
-      finishActionLabel(item('x', 'open', { isSubmission: true, label: 'Submit to AKC' }))
+      finishActionLabel(item('x', 'open', { isSubmission: true, label: 'Send results to AKC' }))
     ).toBe('Submit results');
     expect(
       finishActionLabel(
         item('x', 'open', { isJudgeSignOff: true, label: '1 judge day needs signature' })
       )
     ).toBe('Collect signatures');
+  });
+
+  const show = [
+    item('unscored', 'open', { label: '2 classes still to be scored' }),
+    item('pending-review', 'open'),
+    item('handler-clash', 'info'),
+    item('unreleased', 'done'),
+    item('akc-results-file', 'open', { isSubmission: true, label: 'Send results to AKC' }),
+    item('close', 'open'),
+  ];
+  const keys = (lines: FinishListItem[]) => lines.map(line => line.key);
+  const layoutAt = (extra: Partial<FinishStage>, lines = show) =>
+    layoutFinishList(lines, { judgeDaysShown: true, stage: stage(extra) });
+
+  it('never promotes unscored dogs, or closing over them, before the last show day', () => {
+    expect(layoutAt({ judgingAhead: true }).next?.key).toBe('pending-review');
+    expect(layoutAt({ judgingAhead: true }, [show[0]!, show[5]!]).next).toBeUndefined();
+    expect(layoutAt({}).next?.key).toBe('unscored');
+  });
+
+  it('lists everything still open on a closed show, and promotes nothing', () => {
+    const layout = layoutAt({ closed: true });
+
+    expect(layout.next).toBeUndefined();
+    expect(layout.work.title).toBe('Still open');
+    expect(keys(layout.work.items)).toEqual(['unscored', 'pending-review', 'akc-results-file']);
+    expect(layout.wrapUp).toEqual([]);
+    expect(layout.advice).toEqual([]);
+    expect(finishSubline(layout, stage({ closed: true }))).toBe('Closed · 3 items still open');
+  });
+
+  it('before the first score shows only what is already waiting', () => {
+    const layout = layoutAt({ before: true });
+
+    expect(layout.next).toBeUndefined();
+    expect(keys(layout.work.items)).toEqual(['pending-review']);
+    expect(layout.advice).toEqual([]);
+    expect(finishSubline(layout, stage({ before: true, startsOn: 'Mon, Feb 8' }))).toBe(
+      'The show starts Mon, Feb 8'
+    );
+  });
+
+  it('counts what is left and what was not checked', () => {
+    const layout = layoutAt({}, [...show, item('incidents', 'unknown')]);
+
+    expect(finishSubline(layout, stage())).toBe('3 items left before closing · 1 not checked');
+    expect(wrapUpNote(show[5]!, show, layout, stage())).toBe(
+      '4 items still open. You can still close.'
+    );
+    expect(wrapUpNote(show[4]!, show, layout, stage())).toBe(
+      'Results not complete: 2 classes still to be scored.'
+    );
   });
 });

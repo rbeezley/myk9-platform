@@ -4,7 +4,8 @@
 --
 -- request_new_club() is copied from 20261115184700_myk9_2046_request_new_club.sql,
 -- its latest definition, with one change: the "Enter at least one club number"
--- refusal is gone. normalize_club_numbers() still validates what is given.
+-- refusal is gone. normalize_club_numbers() still validates what is given. The
+-- search_path keeps the pg_temp pin that 20261123221500 (MYK9-2341) added by ALTER.
 --
 -- NOT PUSHED by the authoring agent.
 
@@ -19,7 +20,7 @@ CREATE OR REPLACE FUNCTION public.request_new_club(
 RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = public
+SET search_path = public, pg_temp
 AS $$
 DECLARE
   v_uid uuid := (SELECT auth.uid());

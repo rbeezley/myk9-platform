@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { isPast, isToday } from 'date-fns';
 import { formatMonthDay } from '@/lib/format/dates';
 import { Pencil, X } from 'lucide-react';
+import { getUrgency, parseDateOnly } from './taskTimelineUtils';
 import type { SecretaryTask, UpdateTaskInput } from './types';
 
 interface Show {
@@ -28,11 +28,11 @@ interface TaskRowProps {
 
 function borderColor(task: SecretaryTask): string {
   if (task.status === 'done') return 'border-l-border';
-  if (!task.dueDate) return 'border-l-border';
-  const date = new Date(task.dueDate);
-  if (isPast(date) || isToday(date)) return 'border-l-destructive';
-  const sevenDays = new Date(Date.now() + 7 * 86400000);
-  if (date <= sevenDays) return 'border-l-warning';
+  const date = task.dueDate ? parseDateOnly(task.dueDate) : null;
+  if (!date) return 'border-l-border';
+  const urgency = getUrgency(date, new Date());
+  if (urgency === 'overdue' || urgency === 'today') return 'border-l-destructive';
+  if (urgency === 'this-week') return 'border-l-warning';
   return 'border-l-border';
 }
 

@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { isToday } from 'date-fns';
 import { toast } from 'sonner';
 import {
   useSecretaryTasks,
@@ -16,6 +15,7 @@ import type { ListView } from '@/components/list-toolkit';
 import { TaskTimelineView } from './TaskTimelineView';
 import { useTaskViewPreference, TASK_VIEW_MODES } from './useTaskViewPreference';
 import type { SecretaryTask } from './types';
+import { getUrgency, parseDateOnly } from './taskTimelineUtils';
 import { TASK_COPY } from '@/features/show-workbench/taskErrorCopy';
 
 // Reserve vertical space while the tasks query is in flight so deferred-load
@@ -43,18 +43,13 @@ export function TasksTab({ clubId }: TasksTabProps) {
   const deleteTask = useDeleteTask();
 
   const now = new Date();
-  const sevenDays = new Date(now.getTime() + 7 * 86400000);
+  const urgencyRank = { overdue: 0, today: 1, 'this-week': 2, future: 3 } as const;
 
   const sorted = [...tasks].sort((a, b) => {
     const rank = (t: (typeof tasks)[number]) => {
       if (t.status === 'done') return 4;
-      if (!t.dueDate) return 3;
-      const d = new Date(t.dueDate);
-      if (isNaN(d.getTime())) return 3;
-      if (d < now && !isToday(d)) return 0;
-      if (isToday(d)) return 1;
-      if (d <= sevenDays) return 2;
-      return 3;
+      const due = t.dueDate ? parseDateOnly(t.dueDate) : null;
+      return due ? urgencyRank[getUrgency(due, now)] : 3;
     };
     return rank(a) - rank(b);
   });

@@ -237,6 +237,8 @@ describe('User Queries', () => {
       const selectArg = (chain.select as unknown as { mock: { calls: unknown[][] } }).mock
         .calls[0][0] as string;
       expect(selectArg).not.toContain('user_roles');
+      // MYK9-3507: `dogs` has no `active` column, and PostgREST fails the whole read (42703).
+      expect(selectArg).not.toMatch(/\bactive\b/);
       expect(mockSupabase.rpc).toHaveBeenCalledWith('get_visible_person_roles', {
         p_person_ids: [userId],
         p_limit: 500,

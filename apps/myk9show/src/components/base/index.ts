@@ -1,9 +1,3 @@
-export { BaseEntityDialog } from './BaseEntityDialog';
-export type { BaseEntityDialogProps } from './BaseEntityDialog';
-
-export { DeleteConfirmationDialog } from './DeleteConfirmationDialog';
-export type { DeleteConfirmationDialogProps } from './DeleteConfirmationDialog';
-
 export { EntityCard } from './EntityCard';
 export type { EntityCardProps } from './EntityCard';
 

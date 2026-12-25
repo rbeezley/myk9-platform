@@ -3,8 +3,28 @@ import { Button } from '@/components/ui/button';
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import { StatusIcon } from '@/components/status';
 import { CheckInClassRow } from './CheckInClassRow';
-import type { ExhibitorCheckInGroup } from '@/hooks/queries/useCheckInReport';
 import { ArmbandBadge } from '@/components/common/ArmbandBadge';
+
+interface CheckInClassEntry {
+  entryId: string;
+  classId: string;
+  className: string;
+  checkInStatus: string;
+  trialId: string;
+}
+
+export interface ExhibitorCheckInGroup {
+  key: string;
+  /** `null` when the dog has no armband assigned. */
+  armbandNumber: number | null;
+  handlerName: string;
+  dogName: string;
+  dogBreed: string;
+  entries: CheckInClassEntry[];
+  totalEntries: number;
+  checkedInCount: number;
+  summaryStatus: 'none' | 'partial' | 'checked-in';
+}
 
 function getSummaryEntryStatus(summaryStatus: ExhibitorCheckInGroup['summaryStatus']) {
   if (summaryStatus === 'checked-in') return 'checked-in';

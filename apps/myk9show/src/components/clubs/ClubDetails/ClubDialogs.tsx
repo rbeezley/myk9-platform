@@ -1,10 +1,8 @@
 import React from 'react';
 import { Club } from '@/types/club-types';
-import type { ClubMember } from '@/types/club-membership-types';
 import { ClubEditPanel } from '@/components/panels/edit/ClubEditPanel';
 import ClubPhotoDialog from '../ClubPhotoDialog';
 import { clubDeleteDetail } from '@/features/delete';
-import { AddMemberDialog } from '../members/AddMemberDialog';
 
 interface ClubDialogsProps {
   club: Club;
@@ -31,10 +29,6 @@ interface ClubDialogsProps {
   canDeleteClub: boolean;
   /** After the shared dialog deleted the club. */
   onClubDeleted: () => void;
-  // Add member dialog
-  showAddMemberDialog: boolean;
-  onAddMemberDialogChange: (open: boolean) => void;
-  members: ClubMember[];
 }
 
 export const ClubDialogs: React.FC<ClubDialogsProps> = ({
@@ -54,9 +48,6 @@ export const ClubDialogs: React.FC<ClubDialogsProps> = ({
   onPhotoSave,
   canDeleteClub,
   onClubDeleted,
-  showAddMemberDialog,
-  onAddMemberDialogChange,
-  members,
 }) => {
   return (
     <>
@@ -93,14 +84,6 @@ export const ClubDialogs: React.FC<ClubDialogsProps> = ({
         onFileInput={onPhotoFileInput}
         onCancel={onPhotoCancel}
         onSave={onPhotoSave}
-      />
-
-      {/* Add Member Dialog */}
-      <AddMemberDialog
-        open={showAddMemberDialog}
-        onOpenChange={onAddMemberDialogChange}
-        club={club}
-        members={members}
       />
     </>
   );

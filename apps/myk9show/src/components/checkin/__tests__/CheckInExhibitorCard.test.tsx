@@ -1,7 +1,6 @@
 import { render } from '@/test/utils/testUtils';
 import { screen } from '@testing-library/react';
-import { CheckInExhibitorCard } from '../CheckInExhibitorCard';
-import type { ExhibitorCheckInGroup } from '@/hooks/queries/useCheckInReport';
+import { CheckInExhibitorCard, type ExhibitorCheckInGroup } from '../CheckInExhibitorCard';
 
 const makeGroup = (overrides: Partial<ExhibitorCheckInGroup> = {}): ExhibitorCheckInGroup => ({
   key: 'dog-1:handler-1',

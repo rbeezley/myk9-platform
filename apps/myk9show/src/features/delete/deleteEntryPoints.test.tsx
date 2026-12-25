@@ -30,7 +30,6 @@ vi.mock('./deleteLocalState', () => ({ reconcileLocalDeletion: mocks.purge }));
 vi.mock('@/services/database/supabaseClient', () => ({ supabase: { from: vi.fn() } }));
 vi.mock('@/components/shows/WithdrawalPolicyCard', () => ({ WithdrawalPolicyCard: () => null }));
 vi.mock('@/components/clubs/ClubPhotoDialog', () => ({ default: () => null }));
-vi.mock('@/components/clubs/members/AddMemberDialog', () => ({ AddMemberDialog: () => null }));
 vi.mock('@/components/users/ProfilePhotoDialog', () => ({ default: () => null }));
 vi.mock('@/components/panels/edit', async importOriginal => ({
   ...(await importOriginal<typeof import('@/components/panels/edit')>()),
@@ -117,9 +116,6 @@ describe('club Edit panel footer', () => {
         onPhotoSave={async () => undefined}
         canDeleteClub
         onClubDeleted={onClubDeleted}
-        showAddMemberDialog={false}
-        onAddMemberDialogChange={noop}
-        members={[]}
       />
     );
 

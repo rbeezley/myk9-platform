@@ -172,9 +172,7 @@ const ClubDetails: React.FC<ClubDetailsProps> = ({ selectedClub }) => {
                     isRefreshing={state.isMembersRefreshing}
                     isError={state.isMembersError}
                     onRetry={() => void state.retryMembers()}
-                    canManageMembers={state.canManageMembers}
                     canSeeFullRoster={state.canReadRoster}
-                    onAddMember={state.handleAddMember}
                   />
                 </div>
               )}
@@ -221,9 +219,6 @@ const ClubDetails: React.FC<ClubDetailsProps> = ({ selectedClub }) => {
         onPhotoSave={state.handlePhotoSave}
         canDeleteClub={state.canDeleteClub}
         onClubDeleted={state.handleClubDeleted}
-        showAddMemberDialog={state.showAddMemberDialog}
-        onAddMemberDialogChange={state.setShowAddMemberDialog}
-        members={state.clubMembers}
       />
     </>
   );

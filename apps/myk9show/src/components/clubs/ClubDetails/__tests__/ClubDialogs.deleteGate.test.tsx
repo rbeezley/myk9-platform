@@ -19,7 +19,6 @@ vi.mock('@/components/panels/edit/ClubEditPanel', () => ({
   },
 }));
 vi.mock('../../ClubPhotoDialog', () => ({ default: () => null }));
-vi.mock('../../members/AddMemberDialog', () => ({ AddMemberDialog: () => null }));
 
 const club = { id: 'k1', name: 'Heartland KC', city: 'Omaha' } as unknown as Club;
 const noop = () => undefined;
@@ -44,9 +43,6 @@ function renderDialogs(canDeleteClub: boolean, onClubDeleted = noop) {
       onPhotoSave={async () => undefined}
       canDeleteClub={canDeleteClub}
       onClubDeleted={onClubDeleted}
-      showAddMemberDialog={false}
-      onAddMemberDialogChange={noop}
-      members={[]}
     />
   );
   return seen[seen.length - 1]?.onDelete;

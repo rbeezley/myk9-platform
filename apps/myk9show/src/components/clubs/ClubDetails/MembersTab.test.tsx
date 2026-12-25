@@ -35,8 +35,6 @@ const renderMembersTab = (overrides: Partial<ComponentProps<typeof MembersTab>> 
       isRefreshing={false}
       isError={false}
       onRetry={() => undefined}
-      canManageMembers={false}
-      onAddMember={() => undefined}
       {...overrides}
     />
   );
@@ -81,7 +79,6 @@ describe('MembersTab', () => {
     ).toBeInTheDocument();
     expect(screen.queryByText('No Members Yet')).not.toBeInTheDocument();
     expect(screen.queryByText(/doesn't have any members/)).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Add First Member/ })).not.toBeInTheDocument();
   });
 
   // Codex review of #4470: a member who is not an admin reads only her own row, and a list

@@ -58,8 +58,6 @@ export const DEFAULT_CONFIG: CodeQualityRatchetConfig = {
     'apps/myk9show/src/services/database/entries/secretaryReadReplication.ts',
     'apps/myk9show/src/services/database/entries/userEntriesReplication.ts',
     'apps/myk9show/src/services/database/day-of-operations/replicatedReadAdapter.ts',
-    'apps/myk9show/src/hooks/queries/useCheckInReportReplication.ts',
-    'apps/myk9show/src/hooks/queries/useCheckInReport.ts',
     'apps/myk9show/src/hooks/queries/useShowDayData.ts',
     'apps/myk9show/src/hooks/queries/showDayDataReplication.ts',
   ],

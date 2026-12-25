@@ -10,13 +10,8 @@ import { STATUS_UNDO_WINDOW_MS, showUndoToast } from '@/lib/undoToast';
 import { classChangedMessage } from './dayOfMessages';
 import { useMessageStore } from '@/store/messageStore';
 import { useIsOnline } from '@/hooks/useNetworkStatus';
-import type { ExhibitorCheckInGroup } from '@/hooks/queries/useCheckInReport';
 import type { ShowDayDetailRow } from '@/types/show-day-types';
-import {
-  markCheckInReportCheckedIn,
-  markRowCheckedIn,
-  markShowDayDetailsCheckedIn,
-} from './showMapCheckInOptimisticUpdates';
+import { markRowCheckedIn, markShowDayDetailsCheckedIn } from './showMapCheckInOptimisticUpdates';
 import { useShowMapMoveUpReversal } from './useShowMapMoveUpReversal';
 import type { ShowMapAction } from './showMapActions';
 import type { ExecutableShowMapActionExecution } from './showMapActionExecution';
@@ -127,7 +122,6 @@ export function useShowMapActionExecutor({
       await Promise.all([
         queryClient.cancelQueries({ queryKey: queryKeys.showEntries(showId) }),
         queryClient.cancelQueries({ queryKey: queryKeys.entries }),
-        queryClient.cancelQueries({ queryKey: queryKeys.checkInReport(showId) }),
         queryClient.cancelQueries({ queryKey: ['show-day'] }),
         ...(classId
           ? [
@@ -145,9 +139,6 @@ export function useShowMapActionExecutor({
       const previousEntries = queryClient.getQueriesData<Record<string, unknown>[]>({
         queryKey: queryKeys.entries,
       });
-      const previousCheckInReport = queryClient.getQueryData<ExhibitorCheckInGroup[]>(
-        queryKeys.checkInReport(showId)
-      );
       const previousShowDayDetails = queryClient.getQueriesData<ShowDayDetailRow[]>({
         queryKey: ['show-day', 'details'],
       });
@@ -169,9 +160,6 @@ export function useShowMapActionExecutor({
       queryClient.setQueriesData<Record<string, unknown>[]>({ queryKey: queryKeys.entries }, rows =>
         markRowCheckedIn(rows, entryId)
       );
-      queryClient.setQueryData<ExhibitorCheckInGroup[]>(queryKeys.checkInReport(showId), groups =>
-        markCheckInReportCheckedIn(groups, entryId)
-      );
       queryClient.setQueriesData<ShowDayDetailRow[]>({ queryKey: ['show-day', 'details'] }, rows =>
         markShowDayDetailsCheckedIn(rows, entryId)
       );
@@ -189,7 +177,6 @@ export function useShowMapActionExecutor({
       return {
         previousShowEntries,
         previousEntries,
-        previousCheckInReport,
         previousShowDayDetails,
         previousClassEntries,
         previousLegacyClassEntries,
@@ -208,9 +195,6 @@ export function useShowMapActionExecutor({
         for (const [key, data] of context.previousEntries) {
           queryClient.setQueryData(key, data);
         }
-      }
-      if (context?.previousCheckInReport) {
-        queryClient.setQueryData(queryKeys.checkInReport(showId), context.previousCheckInReport);
       }
       if (context?.previousShowDayDetails) {
         for (const [key, data] of context.previousShowDayDetails) {

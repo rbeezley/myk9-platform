@@ -79,6 +79,15 @@ describe('ClubDetails page frame (MYK9-930)', () => {
     expect(shell.querySelector('[class*="1440"]')).toBeNull();
   });
 
+  // MYK9-3586: the render below is signed out, so no app shell clears the fixed header.
+  it('keeps the breadcrumb below the fixed header for a signed-out visitor', () => {
+    render(<ClubDetails selectedClub={club} />);
+
+    expect(screen.getByTestId('app-shell-page')).toHaveClass(
+      'pt-[calc(var(--app-header-height,3rem)+var(--app-shell-page-gap,1.5rem))]'
+    );
+  });
+
   it('renders the breadcrumb Home › Clubs › the club, with Clubs linking to the list', () => {
     render(<ClubDetails selectedClub={club} />);
 

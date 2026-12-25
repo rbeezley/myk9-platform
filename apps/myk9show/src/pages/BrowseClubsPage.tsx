@@ -25,7 +25,7 @@ import { useCurrentValidatedClubContext } from '@/hooks/useValidatedClubContext'
 import { refreshScopesAfterClubUpload } from '@/components/clubs/refreshScopesAfterClubUpload';
 
 // Shared primitives
-import { PageShell } from '@/components/common/PageShell';
+import { GuestAwarePageShell } from '@/components/common/GuestAwarePageShell';
 import {
   ListEmptyState,
   ListFilterBar,
@@ -293,7 +293,7 @@ const BrowseClubsPage: React.FC<BrowseClubsPageProps> = ({ detail = null }) => {
     ) : null;
 
   return (
-    <PageShell {...(splitOpen ? { maxWidth: 'max-w-[110rem]' } : {})}>
+    <GuestAwarePageShell {...(splitOpen ? { maxWidth: 'max-w-[110rem]' } : {})}>
       {splitOpen ? (
         <>
           <MasterDetailLayout
@@ -358,7 +358,7 @@ const BrowseClubsPage: React.FC<BrowseClubsPageProps> = ({ detail = null }) => {
           onSave={handleClubCreated}
         />
       )}
-    </PageShell>
+    </GuestAwarePageShell>
   );
 };
 

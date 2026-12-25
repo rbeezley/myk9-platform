@@ -245,8 +245,8 @@ function PlatformIncomeError({ onRetry }: { onRetry: () => void }) {
         <p className="mt-1 text-sm text-muted-foreground">
           Figures are unavailable right now, not zero. The payout ledger below loads separately.
         </p>
-        {/* Not variant="outline" — bg-secondary === --card in dark, so the
-            control measures 1.00:1 against this card. See PayoutLedgerPage. */}
+        {/* Not variant="outline": it fills with --card, so the control
+            measures 1.00:1 against this card. See PayoutLedgerPage. */}
         <Button className="mt-4 min-h-11" onClick={onRetry}>
           Try again
         </Button>

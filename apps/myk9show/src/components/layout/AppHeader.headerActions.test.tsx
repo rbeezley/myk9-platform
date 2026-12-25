@@ -626,8 +626,8 @@ describe('AppHeader Actions trigger style (MYK9-1268)', () => {
     const fill = solidFillClasses();
     expect(fill).toContain('bg-primary');
     expect(trigger).toHaveClass(...fill);
-    // The grey outline's own classes are gone, and the 44px touch size stays.
-    expect(trigger).not.toHaveClass('bg-secondary');
+    // The outline's own classes are gone, and the 44px touch size stays.
+    expect(trigger).not.toHaveClass('bg-card');
     expect(trigger).not.toHaveClass('border');
     expect(trigger).toHaveClass('min-h-11');
     // Level with the 44px search box and icons at every width, never the touch size's 48px.

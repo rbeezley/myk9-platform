@@ -92,9 +92,8 @@ export function LedgerError({ onRetry }: { onRetry: () => void }) {
           Amounts are unavailable right now, not zero.
         </p>
         {/* NOT variant="outline": buttonVariants gives outline
-            `bg-secondary text-secondary-foreground`, and in `.dark`
-            --secondary (#1e1c19) is byte-identical to --card (#1e1c19), so the
-            control measures 1.00:1 against the card it sits on — invisible, on
+            `bg-card text-card-foreground`, so the control measures 1.00:1
+            against the card it sits on — invisible, on
             the one affordance that only appears when the money failed to load.
             The default filled variant clears 3:1 in both themes. */}
         <Button className="mt-4 min-h-11" onClick={onRetry}>

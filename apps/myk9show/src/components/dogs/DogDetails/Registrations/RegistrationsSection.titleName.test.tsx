@@ -241,3 +241,25 @@ describe('registration name editing', () => {
     expect(screen.getByText('pending')).toHaveClass('text-warning');
   });
 });
+
+describe('RegistrationsSection certificate', () => {
+  // MYK9-3531: no screen can upload a certificate, so there is nothing to download.
+  it('offers no certificate download, even for a row that carries a certificate value', () => {
+    mocks.registrations.mockReturnValue([
+      {
+        id: 'registration-1',
+        organization: 'AKC',
+        registeredName: 'CH Test Dog',
+        registrationNumber: 'SR12345',
+        breed: 'Beagle',
+        certificate: 'certificate.pdf',
+      },
+    ]);
+
+    render(<RegistrationsSection dog={{ id: 'dog-1' } as Dog} canEdit={false} />);
+
+    expect(screen.getByText('CH Test Dog')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /download/i })).not.toBeInTheDocument();
+    expect(screen.queryByText('Certificate')).not.toBeInTheDocument();
+  });
+});

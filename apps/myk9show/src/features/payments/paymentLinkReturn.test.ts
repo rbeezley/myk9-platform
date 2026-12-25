@@ -80,6 +80,18 @@ describe('paymentLinkNoticeFor', () => {
     ).toEqual({ kind: 'returnedUnverified' });
   });
 
+  it('gives no verdict for a failed, processing or refunded order of another show', () => {
+    for (const status of ['failed', 'processing', 'refunded'] as const) {
+      expect(
+        paymentLinkNoticeFor(
+          'cancelled',
+          { success: false, verificationStatus: status, error: '', showId: 'show-2' },
+          'show-1'
+        )
+      ).toEqual({ kind: 'leftUnverified' });
+    }
+  });
+
   it('keeps a refund in progress apart from an issued one', () => {
     const refund = (refundStatus: 'issued' | 'processing') =>
       paymentLinkNoticeFor(

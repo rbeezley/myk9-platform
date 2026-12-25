@@ -94,8 +94,9 @@ describe('PaymentLinkReturnNotice', () => {
     renderAt('/shows/show-1?payment=cancelled&session_id=cs_test_9');
 
     expect(
-      await screen.findByRole('heading', { name: 'Payment not finished on this visit' })
+      await screen.findByRole('heading', { name: 'Back from the payment page' })
     ).toBeInTheDocument();
+    expect(screen.queryByText(/not (finished|completed)/i)).toBeNull();
     expect(screen.getByText(/If you already paid, do not pay again/)).toBeInTheDocument();
     expect(screen.queryByText(/nothing was charged/i)).toBeNull();
     expect(verification.checkCheckoutSession).toHaveBeenCalledWith('cs_test_9');

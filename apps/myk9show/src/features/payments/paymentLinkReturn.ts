@@ -32,7 +32,10 @@ export type PaymentLinkNotice =
    * The address alone proves nothing (it can be revisited or typed), so no verdict.
    */
   | { kind: 'returnedUnverified' }
-  /** The payer came back from Stripe's cancel address, unverified: it is reachable after paying. */
+  /**
+   * The payer came back from Stripe's cancel address, unverified: it is reachable after paying, so
+   * it is no verdict either.
+   */
   | { kind: 'leftUnverified' };
 
 export const PAYMENT_LINK_RETURN_PARAM = 'payment';
@@ -80,10 +83,11 @@ export function paymentLinkNoticeFor(
   result: CheckoutVerificationResult,
   showId: string
 ): PaymentLinkNotice {
+  // Any order-backed answer (paid, processing, refunded, failed) names its show.
+  if (result.showId !== undefined && result.showId !== showId) {
+    return unverifiedPaymentLinkNotice(outcome);
+  }
   if (result.success) {
-    if (result.showId !== undefined && result.showId !== showId) {
-      return unverifiedPaymentLinkNotice(outcome);
-    }
     if (result.checkoutOutcome === 'full_overflow_refund') {
       return result.refundStatus === 'issued' ? { kind: 'refunded' } : { kind: 'refunding' };
     }

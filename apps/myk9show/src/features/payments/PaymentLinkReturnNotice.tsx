@@ -145,8 +145,8 @@ function noticeCopy(notice: PaymentLinkNotice, showName: string): NoticeCopy {
       };
     case 'leftUnverified':
       return {
-        title: 'Payment not finished on this visit',
-        body: `You came back from the payment page for ${showName} without finishing. If you already paid, do not pay again: sign in to check My Payments, or ask the show secretary.`,
+        title: 'Back from the payment page',
+        body: `We can't confirm a payment for ${showName} here. If you already paid, do not pay again: sign in to check My Payments, or ask the show secretary.`,
         done: false,
       };
   }

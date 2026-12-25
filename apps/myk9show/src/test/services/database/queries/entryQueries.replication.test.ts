@@ -174,7 +174,6 @@ vi.mock('@/services/database/supabaseClient', () => ({
 // Now import the functions under test
 import {
   getAllEntries,
-  getEntryById,
   getEntriesByShow,
   getEntriesByShowFromReplication,
   getEntriesByTrial,
@@ -381,36 +380,6 @@ describe('entryQueries (replication)', () => {
       expect(row.dog).toBeNull();
       expect(row.class).toBeNull();
       expect(row.show).toBeNull();
-    });
-  });
-
-  // -----------------------------------------------------------------------
-  // getEntryById
-  // -----------------------------------------------------------------------
-  describe('getEntryById', () => {
-    it('returns correct snake_case shape with joined data', async () => {
-      mockEntriesTable.getEntryById.mockResolvedValue(makeEntry());
-      mockDogsTable.getDogById.mockResolvedValue(makeDog());
-      mockClassesTable.getClassById.mockResolvedValue(makeClass());
-      mockShowsTable.getShowById.mockResolvedValue(makeShow());
-
-      const result = await getEntryById('entry-1');
-
-      expect(result.error).toBeNull();
-      const row = result.data as Record<string, unknown>;
-      expect(row.id).toBe('entry-1');
-      expect((row.dog as Record<string, unknown>).id).toBe('dog-1');
-      expect((row.class as Record<string, unknown>).id).toBe('class-1');
-      expect((row.show as Record<string, unknown>).id).toBe('show-1');
-    });
-
-    it('returns { data: null, error: null } for missing records', async () => {
-      mockEntriesTable.getEntryById.mockResolvedValue(null);
-
-      const result = await getEntryById('non-existent');
-
-      expect(result.data).toBeNull();
-      expect(result.error).toBeNull();
     });
   });
 

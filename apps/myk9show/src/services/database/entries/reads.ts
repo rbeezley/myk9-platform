@@ -51,7 +51,6 @@ import {
   HANDLER_PERSON_SELECT,
   attachPostgrestHandlerIdentity,
   mapReplicatedEntriesWithHandlerIdentity,
-  projectPostgrestEntryHandlerIdentity,
 } from './entryHandlerReadBoundary';
 import {
   ENROLLMENT_FINANCIAL_SELECT,
@@ -149,65 +148,6 @@ async function postgrestGetAllEntries() {
   if (error) throw createDatabaseError(error, 'entries', 'select_all');
   return {
     data: attachPostgrestHandlerIdentity((data || []) as Record<string, unknown>[]),
-    error: null,
-  };
-}
-
-async function postgrestGetEntryById(id: string) {
-  const { data, error } = await supabase
-    .from('entries')
-    .select(
-      `
-      ${AUTHENTICATED_ENTRY_READ_COLUMNS},
-      ${HANDLER_PERSON_SELECT},
-      dog:dog_id (
-        id,
-        name,
-        call_name,
-        breed,
-        registration_number,
-        owner:owner_id (
-          id,
-          first_name,
-          last_name,
-          email,
-          phone,
-          address,
-          city,
-          state,
-          postal_code
-        )
-      ),
-      class:class_id (
-        id,
-        name,
-        class_number,
-        description,
-        entry_fee,
-        max_entries,
-        jump_height
-      ),
-      show:show_id (
-        id,
-        name,
-        start_date,
-        end_date,
-        location,
-        status
-      )
-    `
-    )
-    .eq('id', id)
-    .single();
-
-  if (error) throw createDatabaseError(error, 'entries', 'select_by_id');
-  return {
-    data: data
-      ? {
-          ...data,
-          handler_identity: projectPostgrestEntryHandlerIdentity(data as Record<string, unknown>),
-        }
-      : data,
     error: null,
   };
 }
@@ -500,8 +440,7 @@ async function postgrestGetEntriesByStatus(status: EntryStatus) {
 // soft_delete_dog cascade in migration 20260616130000). The replication store
 // keeps tombstones around, so replication-backed reads must mirror the postgrest
 // `.is('deleted_at', null)` filter — otherwise a deleted dog's entries reappear
-// in rosters/scoring after sync. getEntryById is intentionally exempt (its
-// postgrest fallback also returns tombstones, for restore/detail lookups).
+// in rosters/scoring after sync.
 export const isLiveEntry = (entry: ReplicatedEntry): boolean =>
   !entry.deletedAt && !entry.deleted_at;
 
@@ -532,31 +471,6 @@ export const getAllEntries = async () => {
     table: 'entries',
     operation: 'select_all_with_details',
     errorData: [],
-  });
-};
-
-// Get entry by ID with full details
-export const getEntryById = async (id: string) => {
-  return readWithReplicationFallback({
-    replication: async () => {
-      const entry = await replicatedEntriesTable.getEntryById(id);
-      if (!entry) return { data: null, error: null };
-      const [dog, cls, show] = await Promise.all([
-        entry.dogId ? replicatedDogsTable.getDogById(entry.dogId) : Promise.resolve(null),
-        entry.classId ? replicatedClassesTable.getClassById(entry.classId) : Promise.resolve(null),
-        entry.showId ? replicatedShowsTable.getShowById(entry.showId) : Promise.resolve(null),
-      ]);
-      const data = await mapReplicatedEntriesWithHandlerIdentity(
-        [entry],
-        new Map(dog ? [[dog.id, dog]] : []),
-        current => mapReplicatedEntryToDbRow(current, { dog, cls, show })
-      ).then(([row]) => row ?? null);
-      return { data, error: null };
-    },
-    postgrest: () => postgrestGetEntryById(id),
-    table: 'entries',
-    operation: 'select_by_id_detailed',
-    errorData: null,
   });
 };
 

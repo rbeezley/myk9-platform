@@ -46,13 +46,8 @@ export const DateTimePicker: React.FC<DateTimePickerProps> = ({
     setSelectedDate(value);
   }
 
-  const handleDateSelect = (date: Date | undefined) => {
+  const handleDateSelect = (date: Date) => {
     setOpen(false);
-    if (!date) {
-      setSelectedDate(undefined);
-      onChange?.(undefined);
-      return;
-    }
 
     // Picking a day keeps the time the value already had (8:00 AM for a new one), so a date
     // change never moves a time that was set elsewhere.
@@ -90,6 +85,8 @@ export const DateTimePicker: React.FC<DateTimePickerProps> = ({
         <div className="p-3">
           <Calendar
             mode="single"
+            // Clicking the selected day again keeps it; the calendar closes on the same click.
+            required
             selected={selectedDate}
             defaultMonth={(selectedDate ?? defaultMonth) as Date}
             onSelect={handleDateSelect}

@@ -16,6 +16,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { useSportTemplatesQuery } from '@/hooks/queries/useSportTemplates';
 import { useCreateManualResultMutation } from '@/hooks/queries/useManualResultsDatabase';
 import { hasSection, levelOptionsForTemplate } from './LogManualResultPanel.helpers';
+import { toDateInputValue } from '@/components/list-toolkit/filterFieldState';
 import type { ManualResultStatus } from '@/types/manual-result-types';
 
 // ── Constants ────────────────────────────────────────────────────────────────
@@ -39,8 +40,6 @@ const RESULT_LABELS: Record<ManualResultStatus, string> = {
   excused: 'Excused',
   withdrawn: 'Withdrawn',
 };
-
-const today = new Date().toISOString().split('T')[0];
 
 // ── Schema ──────────────────────────────────────────────────────────────────
 
@@ -394,11 +393,10 @@ export interface LogManualResultPanelProps {
   ownerId: string;
 }
 
-const INITIAL_DATA: LogResultFormData = {
+const INITIAL_DATA: Omit<LogResultFormData, 'trialDate'> = {
   organization: '',
   sportTemplateId: '',
   showName: '',
-  trialDate: today,
   element: '',
   level: '',
   section: '',
@@ -420,6 +418,26 @@ const LogManualResultPanel: React.FC<LogManualResultPanelProps> = ({
 }) => {
   const createMutation = useCreateManualResultMutation();
   const { data: templates = [] } = useSportTemplatesQuery();
+
+  // MYK9-3528: today on this device, read again each time the panel opens or closes, so a
+  // closing panel keeps its fields and the next open never shows an old day.
+  const initialData = useMemo<LogResultFormData>(
+    () => ({ ...INITIAL_DATA, trialDate: toDateInputValue(new Date()) }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `open` is when to read the clock
+    [open]
+  );
+
+  // A result with no element counts toward no title, so sports with elements need one.
+  const schema = useMemo(
+    () =>
+      logResultSchema.superRefine((data, ctx) => {
+        const template = templates.find(t => t.id === data.sportTemplateId);
+        if (template && template.elements.length > 0 && !data.element) {
+          ctx.addIssue({ code: 'custom', path: ['element'], message: 'Choose an element' });
+        }
+      }),
+    [templates]
+  );
 
   const handleSave = async (data: LogResultFormData) => {
     const min = parseInt(data.searchMin || '0') || 0;
@@ -455,8 +473,8 @@ const LogManualResultPanel: React.FC<LogManualResultPanelProps> = ({
       onClose={onClose}
       title="Log Result"
       subtitle="Record a result from a previous trial"
-      schema={logResultSchema}
-      initialData={INITIAL_DATA}
+      schema={schema}
+      initialData={initialData}
       onSave={handleSave}
       forceHasChanges
       saveLabel="Log Result"

@@ -1,5 +1,5 @@
 /** MYK9-3390/3391: the hand-entry form records only what the owner chooses. */
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { render } from '@/test/utils/testUtils';
@@ -40,6 +40,10 @@ describe('LogManualResultPanel', () => {
   beforeEach(() => {
     save.mockReset();
   });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllEnvs();
+  });
 
   const open = () =>
     render(<LogManualResultPanel open onClose={vi.fn()} dogId="d1" ownerId="o1" />);
@@ -67,5 +71,36 @@ describe('LogManualResultPanel', () => {
         expect.objectContaining({ result_status: 'nq', section: 'B', placement: null })
       )
     );
+  });
+
+  // MYK9-3528: the date is the device's own day, read when the panel opens.
+  it('defaults the trial date to the local day the panel opens', () => {
+    vi.stubEnv('TZ', 'America/Chicago');
+    vi.useFakeTimers({ toFake: ['Date'] });
+    // 8 PM on June 6 in Chicago, already June 7 in UTC.
+    vi.setSystemTime(new Date('2027-06-07T01:00:00Z'));
+    const view = render(
+      <LogManualResultPanel open={false} onClose={vi.fn()} dogId="d1" ownerId="o1" />
+    );
+
+    // The app stays up overnight, then the panel opens.
+    vi.setSystemTime(new Date('2027-06-09T01:00:00Z'));
+    view.rerender(<LogManualResultPanel open onClose={vi.fn()} dogId="d1" ownerId="o1" />);
+
+    expect(screen.getByLabelText(/trial date/i)).toHaveValue('2027-06-08');
+  });
+
+  it('saves nothing without an element when the sport has elements', async () => {
+    const user = userEvent.setup();
+    open();
+    await choose(user, /organization/i, 'UKC');
+    await choose(user, /sport/i, 'Nosework');
+    await choose(user, /level/i, 'Novice');
+    await choose(user, /result/i, 'Qualified (Q)');
+    await user.type(screen.getByLabelText(/show name/i), 'Spring Trial');
+    await user.click(screen.getByRole('button', { name: 'Log Result' }));
+
+    expect(await screen.findByText('Choose an element')).toBeInTheDocument();
+    expect(save).not.toHaveBeenCalled();
   });
 });

@@ -1,0 +1,5 @@
+{
+  "issue": "MYK9-3484",
+  "kb": 3,
+  "reason": "The two venue details pointers. CI Build measured the precache at 13,197.6 KB against a 13,197.2 KB cap, 0.4 KB over; 3 KB clears that."
+}

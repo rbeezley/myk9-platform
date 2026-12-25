@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@/test/utils/testUtils';
+import { render, screen, waitFor } from '@/test/utils/testUtils';
 import { ShowStyleSaveError } from '@/features/premium/showStylePersistence';
 import StylePickerDialog, { type StylePickerDialogProps } from '../StylePickerDialog';
 
@@ -37,6 +37,7 @@ function renderPicker(overrides: Partial<StylePickerDialogProps> = {}) {
   return { props, rerenderPicker, ...view };
 }
 
+const focused = () => document.activeElement as HTMLElement;
 const card = (name: string) => screen.getByRole('button', { name: new RegExp(`^${name}`) });
 
 describe('StylePickerDialog (MYK9-3405)', () => {
@@ -64,6 +65,7 @@ describe('StylePickerDialog (MYK9-3405)', () => {
     const { user } = renderPicker();
 
     // Headline is selected; Tab can leave focus on another card.
+    await waitFor(() => expect(screen.getByRole('dialog')).toContainElement(focused()));
     card('Monogram').focus();
     await user.keyboard('{ArrowRight}');
 

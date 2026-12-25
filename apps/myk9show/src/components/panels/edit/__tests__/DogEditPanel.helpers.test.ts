@@ -14,8 +14,6 @@ const baseFormData: DogFormData = {
   ownerId: 'person-1',
   registrations: [],
   healthRecords: {},
-  notes: '',
-  specialNeeds: '',
   spayedNeutered: false,
 };
 

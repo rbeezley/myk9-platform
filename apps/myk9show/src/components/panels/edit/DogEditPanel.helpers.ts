@@ -25,8 +25,6 @@ export const dogFormSchema = z.object({
   healthRecords: z.custom<DogType['healthRecords']>(
     val => val === undefined || val === null || typeof val === 'object'
   ),
-  notes: z.string().optional(),
-  specialNeeds: z.string().optional(),
   spayedNeutered: z.boolean().optional(),
 }) as unknown as z.ZodSchema<DogFormData>;
 
@@ -49,8 +47,6 @@ export const dogToFormData = (dog: Partial<DogType>): DogFormData => {
     ownerId: dog.ownerId || '',
     registrations: (dog.registrations as Registration[]) || [],
     healthRecords: dog.healthRecords || {},
-    notes: ((dog as Record<string, unknown>).notes as string) || '',
-    specialNeeds: ((dog as Record<string, unknown>).specialNeeds as string) || '',
     spayedNeutered: dog.spayedNeutered ?? false,
   };
 };
@@ -80,9 +76,6 @@ export const formDataToDog = (formData: DogFormData): Partial<DogType> => {
     ownerId: formData.ownerId,
     registrations: formData.registrations,
     healthRecords: formData.healthRecords,
-    ...(formData.notes && ({ notes: formData.notes } as Record<string, unknown>)),
-    ...(formData.specialNeeds &&
-      ({ specialNeeds: formData.specialNeeds } as Record<string, unknown>)),
     spayedNeutered: formData.spayedNeutered,
   };
 };

@@ -52,7 +52,6 @@ export function useClubDetailsState(selectedClub: Club | null) {
   const pickPhoto = usePhotoPick('logo', showPhotoDialog, setPreviewImage);
 
   // Add member dialog state
-  const [showAddMemberDialog, setShowAddMemberDialog] = useState(false);
 
   // Auth context for RBAC
   const { userWithRoles, user, rbacLoading } = useAuthContext();
@@ -331,11 +330,6 @@ export function useClubDetailsState(selectedClub: Club | null) {
     navigate(`/secretary/create-show/wizard${params}`);
   }, [navigate, selectedClub]);
 
-  // Add Member handler
-  const handleAddMember = useCallback(() => {
-    setShowAddMemberDialog(true);
-  }, []);
-
   return {
     // Tab
     activeTab: visibleActiveTab,
@@ -348,7 +342,6 @@ export function useClubDetailsState(selectedClub: Club | null) {
     retryShows: clubShows.retry,
     // Members — sourced from club_members, with inactive records retained for
     // cache consistency but only active records exposed to the profile roster.
-    clubMembers,
     activeMembers,
     canReadRoster,
     memberCountReady,
@@ -396,9 +389,6 @@ export function useClubDetailsState(selectedClub: Club | null) {
     // Show wizard
     handleAddShow,
     // Members
-    showAddMemberDialog,
-    setShowAddMemberDialog,
-    handleAddMember,
     // Navigation
     handleViewShowDetails,
   };

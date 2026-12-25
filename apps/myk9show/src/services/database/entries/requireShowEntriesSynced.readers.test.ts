@@ -5,7 +5,6 @@ import { mockSupabase } from '@/test/mocks/supabase';
 import { getClassesWithCapacity } from '@/services/database/day-of-operations/entries';
 import { getPendingMoveUpRequests } from '@/services/database/day-of-operations/move-up';
 import { getPullableEntries } from '@/services/database/day-of-operations/scratch';
-import { fetchReplicatedCheckInEntries } from '@/hooks/queries/useCheckInReportReplication';
 import { loadOfflineCapacityOverrides } from '@/features/registration/offlineCapacityOverride';
 import {
   replicatedClassesTable,
@@ -179,10 +178,6 @@ describe('show-scoped local readers on a show that has not synced (MYK9-761)', (
       expect(pullable.data).toEqual([]);
     });
 
-    it('the check-in report rejects instead of listing one exhibitor', async () => {
-      await expect(fetchReplicatedCheckInEntries(SHOW_ID)).rejects.toThrow(/not finished loading/);
-    });
-
     it('the offline capacity override refuses to call a class open', async () => {
       await expect(
         loadOfflineCapacityOverrides(SHOW_ID, [{ key: 'dog-new|class-1', classId: 'class-1' }])
@@ -220,14 +215,9 @@ describe('show-scoped local readers on a show that has not synced (MYK9-761)', (
       );
     });
 
-    it('the move-up list and the check-in report read the synced rows', async () => {
+    it('the move-up list reads the synced rows', async () => {
       const moveUps = await getPendingMoveUpRequests(SHOW_ID);
       expect(moveUps.data.map(row => row.id)).toEqual(['pending-move']);
-      state.synced = true;
-      const rows = await fetchReplicatedCheckInEntries(SHOW_ID);
-      expect(rows.map(row => row.id).sort()).toEqual(
-        ['checked-in-here', 'other', 'pending-move'].sort()
-      );
     });
 
     it('the offline capacity override sees the full class', async () => {

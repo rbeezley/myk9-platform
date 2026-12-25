@@ -1,5 +1,5 @@
 import React from 'react';
-import { AlertTriangle, Users, Plus } from 'lucide-react';
+import { AlertTriangle, Users } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Club } from '@/types/club-types';
 import type { ClubMember } from '@/types/club-membership-types';
@@ -13,10 +13,8 @@ interface MembersTabProps {
   isRefreshing: boolean;
   isError: boolean;
   onRetry: () => void;
-  canManageMembers: boolean;
-  /** Whether this viewer reads the whole roster, not just her own row. Defaults to `canManageMembers`. */
+  /** Whether this viewer reads the whole roster, not just her own row. */
   canSeeFullRoster?: boolean;
-  onAddMember: () => void;
 }
 
 export const MembersTab: React.FC<MembersTabProps> = ({
@@ -26,9 +24,7 @@ export const MembersTab: React.FC<MembersTabProps> = ({
   isRefreshing,
   isError,
   onRetry,
-  canManageMembers,
-  canSeeFullRoster = canManageMembers,
-  onAddMember,
+  canSeeFullRoster = false,
 }) => {
   if (isLoading) {
     return (
@@ -69,20 +65,10 @@ export const MembersTab: React.FC<MembersTabProps> = ({
           {/* MYK9-2467: this list is read by people who are not the club's admin, and they can
               read at most their own row. An empty list here says nothing about the club, so it
               never claims the club has no members. */}
-          <div className="text-lg font-medium mb-2 text-foreground">
-            {canManageMembers ? 'No Members Yet' : 'Member list'}
-          </div>
+          <div className="text-lg font-medium mb-2 text-foreground">Member list</div>
           <div className="text-sm text-muted-foreground leading-relaxed mb-5">
-            {canManageMembers
-              ? "This club doesn't have any members yet. Add your first member to get started."
-              : "Only this club's admins can see the member list."}
+            Only this club&apos;s admins can see the member list.
           </div>
-          {canManageMembers && (
-            <Button onClick={onAddMember} className="inline-flex items-center gap-2">
-              <Plus className="w-4 h-4" />
-              Add First Member
-            </Button>
-          )}
         </div>
       </div>
     );
@@ -112,17 +98,9 @@ export const MembersTab: React.FC<MembersTabProps> = ({
               Updating members…
             </span>
           )}
-          <div className="flex items-center gap-2">
-            <RequestShowAccessCard key={club.id} club={club} />
-            {canManageMembers && (
-              <Button onClick={onAddMember} className="min-h-[44px]">
-                <Plus className="w-5 h-5 mr-2" />
-                Add Member
-              </Button>
-            )}
-          </div>
+          <RequestShowAccessCard key={club.id} club={club} />
         </div>
-        <MemberList club={club} members={members} canManageMembers={canManageMembers} />
+        <MemberList members={members} />
       </div>
     </div>
   );

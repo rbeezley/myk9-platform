@@ -189,6 +189,23 @@ function stringValue(
     );
   }
   if (ts.isIdentifier(node)) return resolveConst(ctx, file, info, node.text, depth, seen);
+  // `'a, ' + B` and `['a', B].join(', ')`, the other ways a column list is assembled.
+  if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.PlusToken) {
+    const left = rec(node.left);
+    const right = rec(node.right);
+    return left === null && right === null ? null : (left ?? ' ') + (right ?? ' ');
+  }
+  if (
+    ts.isCallExpression(node) &&
+    ts.isPropertyAccessExpression(node.expression) &&
+    node.expression.name.text === 'join' &&
+    ts.isArrayLiteralExpression(node.expression.expression)
+  ) {
+    const separator = node.arguments.length ? rec(node.arguments[0]) : ',';
+    return separator === null
+      ? null
+      : node.expression.expression.elements.map(el => rec(el) ?? ' ').join(separator);
+  }
   if (
     ts.isParenthesizedExpression(node) ||
     ts.isAsExpression(node) ||

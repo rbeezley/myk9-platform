@@ -54,8 +54,7 @@ function relationshipsOf(type: ts.TypeNode | undefined): Relationship[] {
 export function parseSchema(source: string): Schema {
   const sf = ts.createSourceFile('database.types.ts', source, ts.ScriptTarget.Latest, true);
   const database = sf.statements.find(
-    (s): s is ts.TypeAliasDeclaration =>
-      ts.isTypeAliasDeclaration(s) && s.name.text === 'Database'
+    (s): s is ts.TypeAliasDeclaration => ts.isTypeAliasDeclaration(s) && s.name.text === 'Database'
   );
   const publicSchema = member(database?.type, 'public');
   const schema: Schema = new Map();

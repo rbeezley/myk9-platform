@@ -400,7 +400,7 @@ export const PINNED_SCRIPTS: readonly PinnedScript[] = [
     pkgDir: '.',
     script: 'test:packages',
     command:
-      'turbo test --filter=@myk9/core --filter=@myk9/replication --filter=@myk9/ringside --filter=@myk9/scoring --filter=@myk9/scoring-ui --filter=@myk9/supabase --filter=@myk9/ui',
+      'turbo test --filter=@myk9/core --filter=@myk9/replication --filter=@myk9/ringside --filter=@myk9/scoring-ui --filter=@myk9/supabase --filter=@myk9/ui',
   },
   {
     pkgDir: 'apps/myk9show',

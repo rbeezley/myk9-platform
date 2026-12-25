@@ -187,7 +187,6 @@ jobs:
               packages/core/*|\
               packages/replication/*|\
               packages/ringside/*|\
-              packages/scoring/*|\
               packages/scoring-ui/*|\
               packages/supabase/*|\
               packages/ui/*|\

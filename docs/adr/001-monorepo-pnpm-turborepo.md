@@ -61,7 +61,7 @@ All orchestration commands (`build`, `typecheck`, `lint`, `test`, `dev`) are del
 ### Positive
 
 - Single `pnpm install` sets up all apps and packages with linked workspace dependencies
-- Shared packages (`@myk9/core`, `@myk9/replication`, `@myk9/scoring`, etc.) are imported like any other dependency
+- Shared packages (`@myk9/core`, `@myk9/replication`, `@myk9/scoring-ui`, etc.) are imported like any other dependency
 - Turborepo caching eliminates redundant builds -- unchanged packages are skipped
 - Atomic commits can span both apps and shared packages, keeping everything in sync
 - A single CI pipeline can build, lint, and test the entire platform

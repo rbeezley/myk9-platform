@@ -29,7 +29,7 @@ We adopted **Zustand** as the primary client-side state management library, with
 
 2. **myK9Show stores** use plain Zustand (no persistence middleware) -- data persistence is handled by `@myk9/replication`, which manages its own IndexedDB sync cycle.
 
-3. **Shared stores** (`@myk9/scoring` package) expose a **factory pattern** so each app can configure middleware:
+3. **Shared stores** (`@myk9/scoring` package, deleted 2026-12-25 by MYK9-3578 as unused) expose a **factory pattern** so each app can configure middleware:
    ```typescript
    export function createScoringStore(enableDevtools = false) {
      return create<ScoringState>()(
@@ -72,4 +72,4 @@ State management responsibilities are clearly divided:
 ### Neutral
 
 - Store naming convention is `use<Domain>Store` (e.g., `useScoringStore`, `useTimerStore`, `useShowStore`)
-- Stores live in `src/store/` (myK9Show) or `src/stores/` (myK9Q), and shared stores live in `packages/scoring/src/stores/`
+- Stores live in `src/store/` (myK9Show) or `src/stores/` (myK9Q), and shared stores lived in `packages/scoring/src/stores/` until that package was deleted

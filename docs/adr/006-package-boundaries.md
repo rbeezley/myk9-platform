@@ -11,6 +11,9 @@ Accepted
 > moved into myK9Show), `secretary`, and `test-utils`. Each new package follows the same leaf-respecting
 > dependency direction (packages never depend on apps). The "6 packages" figures in the body below
 > describe the original decision and are kept for historical context.
+>
+> **Update (2026-12-25, MYK9-3578):** `@myk9/scoring` was deleted because nothing imported it. Scoring
+> types and hooks live in `@myk9/scoring-ui`. Mentions of `@myk9/scoring` below are historical.
 
 ## Date
 

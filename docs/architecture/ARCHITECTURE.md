@@ -45,9 +45,6 @@ The shared packages follow a strict directed acyclic graph (DAG) to prevent circ
   |-- @myk9/ui
   |-- @myk9/core
 
-@myk9/scoring
-  (standalone)
-
 @myk9/ui
   (standalone)
 
@@ -70,7 +67,6 @@ The shared packages follow a strict directed acyclic graph (DAG) to prevent circ
 | `@myk9/supabase`      | Supabase client singleton and generated database types   | `supabase` client, `Database` type, `Json` type, query helpers                   |
 | `@myk9/replication`   | Offline-first data layer with IndexedDB caching and sync | `ReplicatedTable`, `DatabaseManager`, `detectDirtyRowConflict`, sync utilities   |
 | `@myk9/ui`            | Accessible UI components built on Base UI + Tailwind     | `Button`, `Dialog`, `Select`, tailwind preset, `cn()` utility                    |
-| `@myk9/scoring`       | Scoring domain stores and types (pure logic, no UI)      | `useScoringStore`, `useTimerStore`, score types, scoring configs                 |
 | `@myk9/scoring-ui`    | Shared behavioral hooks for scoring UIs                  | `useStopwatch`, `useDebounce`, `useHapticFeedback`, scoresheet components        |
 | `@myk9/ringside`      | The `/at-show` ringside scoring UI and feature package   | Ringside screens, gates, show-day scoring flows, `useEntryListFilters`           |
 | `@myk9/secretary`     | Secretary show-management feature package                | Show setup, entry management, and secretary workflow surfaces                    |
@@ -145,13 +141,6 @@ See [docs/adr/004-offline-first-indexeddb.md](../adr/004-offline-first-indexeddb
 - **Optimistic updates:** Update Zustand state immediately, let the replication layer sync in the background
 - **Ringside / offline stores** use `devtools` + `persist` middleware so state survives across show-day reloads (Zustand persists to localStorage)
 - **Most myK9Show stores** are plain Zustand (persistence is handled by React Query cache and the server)
-- **Shared stores** in `@myk9/scoring` expose a factory function and a default instance:
-  ```typescript
-  export function createScoringStore(enableDevtools = false) {
-    /* ... */
-  }
-  export const useScoringStore = createScoringStore();
-  ```
 
 ### Anti-Patterns
 
@@ -276,7 +265,7 @@ The platform supports scoring for multiple dog sport organizations and formats:
 | Scent Detection | ASCA         | Pass/Fail + time                 |
 | Nationals       | AKC          | Multi-element aggregate scoring  |
 
-Each sport has its own scoring configuration defined in `@myk9/scoring` and a corresponding scoresheet UI component in `@myk9/scoring-ui`. The scoring model determines which fields are collected (time, faults, points, pass/fail), how results are calculated, and how placements are determined.
+Each sport has a corresponding scoresheet UI component in `@myk9/scoring-ui`. The scoring model determines which fields are collected (time, faults, points, pass/fail), how results are calculated, and how placements are determined.
 
 ---
 
@@ -284,9 +273,9 @@ Each sport has its own scoring configuration defined in `@myk9/scoring` and a co
 
 ### Adding a new scoring format
 
-1. Define the score type and configuration in `@myk9/scoring` (packages/scoring)
-2. Create a scoresheet component in `@myk9/scoring-ui` (packages/scoring-ui)
-3. Register the format in `scoresheetRouter.ts` so the correct scoresheet is rendered based on the sport/format
+1. Define the score type in `@myk9/scoring-ui` (`packages/scoring-ui/src/types`)
+2. Create a scoresheet component in `@myk9/scoring-ui` (`packages/scoring-ui/src/components/scoresheets`)
+3. Register the format in `packages/scoring-ui/src/utils/getScoresheetComponent.ts` so the correct scoresheet is rendered based on the sport/format
 
 ### Adding a new Edge Function
 

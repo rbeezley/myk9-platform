@@ -249,7 +249,7 @@ export function FieldGuideBody({ data, tokens }: Props) {
               <Text style={{ fontWeight: 700, marginBottom: 1 }}>
                 {trial.name} — {trial.date}
               </Text>
-              {labels && text(labels)}
+              {labels ? text(labels) : null}
               {trial.classFees && text(trial.classFees)}
               {trial.waitlist && text(trial.waitlist)}
             </View>

@@ -311,3 +311,22 @@ describe.each(STYLES)('premium layout at the venue limits, style %s (MYK9-3128)'
     expect(lost).toEqual([]);
   }, 90_000);
 });
+
+// MYK9-3485: a live show always carries a waitlist line, and a gridded trial has no class list beside it. The
+// real renderer throws on a bare '' child, which the DOM mock ignores.
+describe.each(STYLES)(
+  'premium with a judge grid and a waitlist line, style %s (MYK9-3485)',
+  style => {
+    it('renders, with each grid row under its trial', async () => {
+      const premium = threeDayPremium(style, 'AKC');
+      premium.show.allowWaitlist = false;
+      const pages = await renderPremiumPages(premium);
+      const text = squash(pages.flatMap(page => bodyWords(page).map(w => w.str)).join(''));
+      expect(text).toContain(squash('No waitlist is offered.'));
+      // A grid row reads level then judges, so this is only there when the rows print.
+      for (const row of ['Novice A Blake Judgetwo', 'Novice B Blake Judgetwo']) {
+        expect(includesInOrder(text, row)).toBe(true);
+      }
+    }, 90_000);
+  }
+);

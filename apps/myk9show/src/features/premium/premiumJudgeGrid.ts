@@ -49,27 +49,20 @@ export function buildJudgeGrid(
   const elements = [...new Set(gridded.map(c => c.element.trim()))];
   // The classes arrive element first, so the levels are put in the registry's own progression order here.
   // Novice A and Novice B are separate rows: the section is part of what the exhibitor enters.
+  const rowLabel = (c: Trial['classes'][number]) =>
+    [c.level.trim(), c.section?.trim()].filter(Boolean).join(' ');
   const rowKeys = new Map(
-    gridded.map(c => {
-      const level = c.level.trim();
-      const section = c.section?.trim() ?? '';
-      return [section ? `${level} ${section}` : level, { level, section }] as const;
-    })
+    gridded.map(c => [rowLabel(c), { level: c.level.trim(), section: c.section?.trim() ?? '' }])
   );
   const ordered = [...rowKeys].sort(
     ([, a], [, b]) =>
       compareLevelsByProgression(a.level, b.level, registry) || a.section.localeCompare(b.section)
   );
   let anyJudge = false;
-  const rows = ordered.map(([label, key]) => ({
+  const rows = ordered.map(([label]) => ({
     level: label,
     cells: elements.map(element => {
-      const classes = gridded.filter(
-        c =>
-          c.element.trim() === element &&
-          c.level.trim() === key.level &&
-          (c.section?.trim() ?? '') === key.section
-      );
+      const classes = gridded.filter(c => c.element.trim() === element && rowLabel(c) === label);
       // No class of this element at this level: the cell stays empty.
       if (classes.length === 0) return '';
       const names = classes.flatMap(c => judgesOf(trial, formatPremiumClassLabel(c)));

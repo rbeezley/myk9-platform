@@ -63,6 +63,17 @@ describe('buildJudgeGrid (MYK9-3129)', () => {
     ]);
   });
 
+  it('keeps both classes when a legacy level spells the section and a newer row splits it', () => {
+    const g = grid(
+      [
+        { name: 'Ann', classes: ['Container Novice A'] },
+        { name: 'Bob', classes: ['Interior Novice A'] },
+      ],
+      [cls('Container', 'Novice A'), cls('Interior', 'Novice', 'A')]
+    );
+    expect(g?.rows).toEqual([{ level: 'Novice A', cells: ['Ann', 'Bob'] }]);
+  });
+
   it('keeps every class in the grid: one with no judge yet reads To be announced', () => {
     const g = grid(
       [

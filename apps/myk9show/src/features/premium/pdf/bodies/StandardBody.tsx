@@ -76,6 +76,9 @@ export function StandardBody({ data, org, inkSaver = false }: Props) {
     </>
   );
 
+  const { borderTopWidth, borderTopColor, paddingTop } = s.trialBlock;
+  const firstTrialRule = { borderTopWidth, borderTopColor, paddingTop };
+
   return (
     <Page size="LETTER" style={s.page}>
       <PdfFooter style={data.style} color={t.secondaryColor} />
@@ -259,11 +262,17 @@ export function StandardBody({ data, org, inkSaver = false }: Props) {
 
       {trials.length === 0 && trialsHeading}
       {trials.map((trial, i) => (
-        <View key={i} style={s.trialBlock}>
+        <View key={i} style={i === 0 ? { marginBottom: s.trialBlock.marginBottom } : s.trialBlock}>
           {/* A trial's name, date and event number never sit alone at a page bottom. */}
           <View wrap={false} minPresenceAhead={90}>
             {/* The section heading sits inside the first trial's head, so it cannot orphan. */}
-            {i === 0 && trialsHeading}
+            {i === 0 && (
+              <>
+                {trialsHeading}
+                {/* The first trial's rule goes under the heading, not above it. */}
+                <View style={firstTrialRule} />
+              </>
+            )}
             <Text style={s.trialTitle}>
               {data.style === 'monogram' && (
                 <Text style={{ fontStyle: 'italic', color: t.secondaryColor }}>{`${i + 1}  `}</Text>

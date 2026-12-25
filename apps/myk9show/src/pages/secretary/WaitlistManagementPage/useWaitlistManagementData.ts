@@ -20,7 +20,9 @@ import {
 import { WaitlistEntryNotDeletedError } from '@/services/database/waitlists/deleteWaitlistEntryErrors';
 import { findOpenWaitlistSpots, offerWaitlistSpot, toSpotClass } from '@/features/waiting-for-you';
 import { WAITLIST_READ_TABLES } from '@/services/database/waitlists/replicaDependencies';
+import { withRegisteredNames } from '@/services/database/waitlists/registeredNames';
 import { toSpotEntry } from './spotEntry';
+import { matchesDogSearch } from './dogSearch';
 import { useWaitlistOffers } from './useWaitlistOffers';
 import { withdrawOutcomeNotice } from './withdrawOutcomeNotice';
 import type { ActionDialogState, WaitlistClassGroup, WaitlistEntry } from './types';
@@ -137,7 +139,7 @@ export function useWaitlistManagementData(showId: string) {
         logger.error('Error loading waitlist:', 'secretary', {}, failed.error as Error);
         throw failed.error;
       }
-      return results.flatMap(r => r.data ?? []);
+      return withRegisteredNames(results.flatMap(r => r.data ?? []));
     },
     enabled: !!showId && targetClassIds.length > 0,
     ...REPLICA_READ_OPTIONS,
@@ -278,14 +280,9 @@ export function useWaitlistManagementData(showId: string) {
   // Derived state: one group per class, each in join order, narrowed by the dog search. Classes
   // with nobody (left) waiting are omitted rather than rendered as empty cards.
   const groups = useMemo<WaitlistClassGroup[]>(() => {
-    const search = searchTerm.toLowerCase();
-    const matches = (entry: WaitlistEntry) =>
-      !search ||
-      (entry.dog?.call_name ?? entry.dog?.name)?.toLowerCase().includes(search) ||
-      entry.dog?.call_name?.toLowerCase().includes(search);
     const byClass = new Map<string, WaitlistEntry[]>();
     for (const entry of waitlistEntries) {
-      if (!matches(entry)) continue;
+      if (!matchesDogSearch(entry, searchTerm)) continue;
       byClass.set(entry.class_id, [...(byClass.get(entry.class_id) ?? []), entry]);
     }
     return classes

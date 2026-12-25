@@ -9,6 +9,8 @@ import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { logger } from '@/services/LoggingService';
 import { getWaitlistOffersByClass } from '@/services/database/waitlists';
+import { withRegisteredNames } from '@/services/database/waitlists/registeredNames';
+import { matchesDogSearch } from './dogSearch';
 import type { WaitlistOffer } from './types';
 
 export function useWaitlistOffers(
@@ -29,20 +31,18 @@ export function useWaitlistOffers(
       }
       const byOfferMade = (a: WaitlistOffer, b: WaitlistOffer) =>
         (a.offered_at ?? '').localeCompare(b.offered_at ?? '');
-      return {
-        open: results.flatMap(r => r.data ?? []).sort(byOfferMade),
-        runOut: results.flatMap(r => r.runOut ?? []).sort(byOfferMade),
-      };
+      const [open, runOut] = await Promise.all([
+        withRegisteredNames(results.flatMap(r => r.data ?? []).sort(byOfferMade)),
+        withRegisteredNames(results.flatMap(r => r.runOut ?? []).sort(byOfferMade)),
+      ]);
+      return { open, runOut };
     },
     enabled: enabled && classIds.length > 0,
     ...readOptions,
   });
 
   const { offers, runOutOffers } = useMemo(() => {
-    const search = searchTerm.toLowerCase();
-    const matches = (offer: WaitlistOffer) =>
-      !search ||
-      [offer.dog?.call_name, offer.dog?.name].some(name => name?.toLowerCase().includes(search));
+    const matches = (offer: WaitlistOffer) => matchesDogSearch(offer, searchTerm);
     return {
       offers: (offersQuery.data?.open ?? []).filter(matches),
       runOutOffers: (offersQuery.data?.runOut ?? []).filter(matches),

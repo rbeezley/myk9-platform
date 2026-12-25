@@ -8,6 +8,7 @@
  * table that is not listed here, so a new dependency cannot be forgotten.
  */
 import { replicatedClassesTable } from '@/services/replication/ReplicatedClassesTable';
+import { replicatedDogRegistrationsTable } from '@/services/replication/ReplicatedDogRegistrationsTable';
 import { replicatedDogsTable } from '@/services/replication/ReplicatedDogsTable';
 import { replicatedEntriesTable } from '@/services/replication/ReplicatedEntriesTable';
 import { replicatedTrialsTable } from '@/services/replication/ReplicatedTrialsTable';
@@ -15,6 +16,7 @@ import { replicatedWaitlistEntriesTable } from '@/services/replication/Replicate
 
 export const WAITLIST_READ_TABLES = [
   { module: 'ReplicatedClassesTable', table: replicatedClassesTable },
+  { module: 'ReplicatedDogRegistrationsTable', table: replicatedDogRegistrationsTable },
   { module: 'ReplicatedDogsTable', table: replicatedDogsTable },
   { module: 'ReplicatedEntriesTable', table: replicatedEntriesTable },
   { module: 'ReplicatedTrialsTable', table: replicatedTrialsTable },

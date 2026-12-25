@@ -59,6 +59,8 @@ export interface WaitlistEntry {
     // says something different.
     name: string | null;
     call_name: string | null;
+    /** From the dog's registrations, added by `withRegisteredNames`. */
+    registered_names?: string[];
   } | null;
   class: {
     id: string;

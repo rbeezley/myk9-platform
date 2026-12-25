@@ -6,10 +6,11 @@ import { WAITLIST_READ_TABLES } from '@/services/database/waitlists/replicaDepen
 
 describe('Waitlist tab replica dependencies', () => {
   it('lists exactly the replica tables the waitlist readers import', () => {
-    const source = readFileSync(
-      resolve(__dirname, '../../../../services/database/waitlists/reads.ts'),
-      'utf8'
-    );
+    const source = ['reads.ts', 'registeredNames.ts']
+      .map(file =>
+        readFileSync(resolve(__dirname, '../../../../services/database/waitlists', file), 'utf8')
+      )
+      .join('\n');
     const read = [
       ...source.matchAll(
         /^import \{[^}]*\} from '@\/services\/replication\/(Replicated\w+Table)';$/gm

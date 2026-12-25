@@ -50,7 +50,7 @@ export function useDrawUndoStatus(showId: string) {
 /**
  * MYK9-3558: an undo removes places (entries the secretary's view then hides, waitlist rows deleted
  * outright), and an incremental pass never sees a removal. Only a full read drops them from this
- * device. Never throws: the undo is already decided, and a later full sync catches up.
+ * device. Never throws: the server has already answered, and a later full sync catches up.
  */
 async function rereadAfterUndo(showId: string): Promise<void> {
   const full = { forceFullSync: true };
@@ -72,12 +72,11 @@ export function useUndoDraw(showId: string) {
       });
       if (error) throw error;
     },
-    // A success waits for the re-read, so she cannot run the draw again while this device still lists
-    // the removed places. A failure is reported at once: on a dropped connection the reads retry for
-    // a long time, and they still run behind it in case the server had committed.
-    onSettled: (_data, error) => {
-      const caughtUp = rereadAfterUndo(showId).then(() => invalidateAfterDraw(queryClient, showId));
-      return error ? undefined : caughtUp;
+    // Re-read only on the server's own answer: done, or refused because the show changed (55000). The
+    // mutation stays pending until it ends, so a second attempt never joins a read begun before it.
+    onSettled: async (_data, error) => {
+      if (!error || (error as { code?: string }).code === '55000') await rereadAfterUndo(showId);
+      invalidateAfterDraw(queryClient, showId);
     },
   });
 }

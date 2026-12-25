@@ -70,6 +70,7 @@ describe('waitlist table sync forceFullSync', () => {
 
   it('stays incremental by default', async () => {
     await new ReplicatedWaitlistEntriesTable().sync();
+    expect(engine).toHaveBeenCalledTimes(1);
     expect(engine.mock.calls[0]?.[3]).not.toMatchObject({ forceFullSync: true });
   });
 });

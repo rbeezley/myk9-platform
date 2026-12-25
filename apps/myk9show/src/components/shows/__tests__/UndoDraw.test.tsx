@@ -59,16 +59,24 @@ describe('UndoDraw', () => {
     expect(waitlistSync).toHaveBeenCalledWith('', { forceFullSync: true });
   });
 
-  it('reports a failed undo at once, without waiting on the re-read', async () => {
-    // A dropped connection: the reads retry for a long time, and the answer must not wait on them.
+  it('starts no re-read when the server never answered, and says so at once', async () => {
+    // A dropped connection: a re-read left running would answer the retry with pre-undo rows.
     rpcMock.mockResolvedValue({ error: { message: 'Failed to fetch' } });
-    entriesSync.mockReturnValue(new Promise(() => {}));
     const user = userEvent.setup();
     render(<UndoDraw showId="show-1" status={allowed} />);
     await confirmUndo(user, 'Missed one');
     expect(await screen.findByRole('alert')).toHaveTextContent('The draw was not undone');
-    expect(screen.getByRole('button', { name: 'Undo the draw' })).toBeEnabled();
-    // The server may still have committed it, so the device re-reads in the background.
+    expect(entriesSync).not.toHaveBeenCalled();
+    expect(waitlistSync).not.toHaveBeenCalled();
+  });
+
+  // The server's refusal can mean it was already undone (a retry after a lost answer).
+  it('re-reads when the server refuses because the show has changed', async () => {
+    rpcMock.mockResolvedValue({ error: { code: '55000', message: 'There is no draw to undo.' } });
+    const user = userEvent.setup();
+    render(<UndoDraw showId="show-1" status={allowed} />);
+    await confirmUndo(user, 'Missed one');
+    expect(await screen.findByRole('alert')).toHaveTextContent('There is no draw to undo.');
     expect(entriesSync).toHaveBeenCalledWith('show-1', { forceFullSync: true });
   });
 

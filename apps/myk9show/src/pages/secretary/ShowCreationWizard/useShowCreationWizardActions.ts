@@ -41,6 +41,7 @@ import {
   transformWizardDataToShow,
 } from './showCreationWizardTransformers';
 import { saveWizardShowOfficials } from './saveWizardShowOfficials';
+import { publishInfoQueryKey } from '@/features/premium/usePublishInfo';
 import {
   completePartialShowSave,
   isOfficialsNotAssignedError,
@@ -367,6 +368,7 @@ export function useShowCreationWizardActions({
         // writes the difference from it. Not the live store, which can gain
         // judges after the draft was built and would turn them into removals.
         const loadedJudges = wizardEditJudgeBaseline();
+        const loadedOfficials = useWizardStore.getState().editBaselineOfficials;
 
         // Save to show store and get the real DB UUID back
         let savedShow: Show;
@@ -442,10 +444,12 @@ export function useShowCreationWizardActions({
           showId: realShowId,
           isEdit: Boolean(editMode?.showId),
           officials: show.officials,
+          baseline: loadedOfficials,
           isOnline,
         });
         queryClient.invalidateQueries({ queryKey: ['shows', realShowId, 'officials'] });
         queryClient.invalidateQueries({ queryKey: queryKeys.showOfficialsReports(realShowId) });
+        queryClient.invalidateQueries({ queryKey: publishInfoQueryKey(realShowId) });
 
         // Second sync pass to flush the child INSERTs (trials/classes) we just
         // queued. Fire-and-forget — any failure flows through the global

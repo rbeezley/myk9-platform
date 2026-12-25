@@ -4,7 +4,6 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { saveWizardShowOfficials } from '../saveWizardShowOfficials';
-import { useWizardStore } from '@/store/wizardStore';
 
 const rpc = vi.hoisted(() => vi.fn());
 const warning = vi.hoisted(() => vi.fn());
@@ -24,6 +23,7 @@ const save = (chairman: string[], secretary: string[], isOnline = true) =>
   saveWizardShowOfficials({
     showId: 'show-1',
     isEdit: true,
+    baseline: { chairman: ['old-chair'], secretary: ['sec'] },
     officials: { chairman, secretary, steward: [] },
     isOnline,
   });
@@ -36,9 +36,6 @@ beforeEach(() => {
     data: name === 'get_show_officials' ? holders : null,
     error: null,
   }));
-  useWizardStore.setState({
-    editBaselineOfficials: { chairman: ['old-chair'], secretary: ['sec'] },
-  });
 });
 
 describe('saveWizardShowOfficials on an existing show', () => {
@@ -75,6 +72,24 @@ describe('saveWizardShowOfficials on an existing show', () => {
     await expect(save(['new-chair'], ['sec'])).resolves.toBe(false);
 
     expect(warning).toHaveBeenCalledWith(expect.stringContaining('is still listed'));
+  });
+
+  it('can make the old Secretary the Chair while naming a new Secretary', async () => {
+    rpc.mockImplementation(async (name: string, args: Record<string, string>) => {
+      const role = args.p_role_name;
+      if (name === 'grant_show_official') holders.push(row(args.p_person_id!, role!));
+      if (name === 'revoke_show_official') {
+        holders = holders.filter(h => h.user_id !== args.p_person_id || h.role !== role);
+      }
+      return { data: name === 'get_show_officials' ? holders : null, error: null };
+    });
+
+    await expect(save(['sec'], ['new-sec'])).resolves.toBe(true);
+
+    expect(holders.map(h => [h.role, h.user_id]).sort()).toEqual([
+      ['chairman', 'sec'],
+      ['secretary', 'new-sec'],
+    ]);
   });
 
   it('writes nothing offline and counts only the changed roles', async () => {

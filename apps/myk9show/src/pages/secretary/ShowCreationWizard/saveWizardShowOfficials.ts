@@ -10,7 +10,7 @@ import { savePersonnel } from '@/components/panels/edit/savePersonnel';
 import type { PersonnelDraft } from '@/components/panels/edit/personnelDraft';
 import { notifications } from '@/lib/notifications';
 import { useUserStore } from '@/store/userStore';
-import { useWizardStore } from '@/store/wizardStore';
+import type { WizardState } from '@/store/wizardStore';
 import { grantShowOfficials, officialsDeferredOfflineMessage } from './grantShowOfficials';
 
 interface WizardOfficials {
@@ -19,9 +19,13 @@ interface WizardOfficials {
   steward: string[];
 }
 
-function changedPicks(officials: WizardOfficials): PersonnelDraft['picks'] {
-  // Null when the show's officials could not be read: every pick is then one she made.
-  const baseline = useWizardStore.getState().editBaselineOfficials;
+/** Null when the show's officials could not be read: every pick is then one she made. */
+type OfficialsBaseline = WizardState['editBaselineOfficials'];
+
+function changedPicks(
+  officials: WizardOfficials,
+  baseline: OfficialsBaseline
+): PersonnelDraft['picks'] {
   const { people } = useUserStore.getState();
   const picks: PersonnelDraft['picks'] = {};
   for (const role of ['chairman', 'secretary'] as const) {
@@ -44,9 +48,12 @@ export async function saveWizardShowOfficials({
   isEdit,
   officials,
   isOnline,
+  baseline,
 }: {
   showId: string;
   isEdit: boolean;
+  /** Captured when the save began: a draft rebuild during the save resets the store's copy. */
+  baseline: OfficialsBaseline;
   officials: WizardOfficials;
   isOnline: boolean;
 }): Promise<boolean> {
@@ -58,7 +65,7 @@ export async function saveWizardShowOfficials({
     return true;
   }
 
-  const picks = changedPicks(officials);
+  const picks = changedPicks(officials, baseline);
   const changed = Object.keys(picks).length;
   if (changed === 0) return true;
   if (!isOnline) {
@@ -66,13 +73,23 @@ export async function saveWizardShowOfficials({
     return true;
   }
 
-  const { errors } = await savePersonnel(showId, {
-    picks,
-    addresses: {},
-    addressHolders: {},
-    committee: null,
-  });
-  const messages = Object.values(errors);
+  // The server refuses a Chair who is still Secretary, and the shared save writes Chair first.
+  // So when the old Secretary becomes Chair, their replacement is saved before them.
+  const { chairman, secretary } = picks;
+  const batches: PersonnelDraft['picks'][] =
+    chairman && secretary && baseline?.secretary.includes(chairman.personId)
+      ? [{ secretary }, { chairman }]
+      : [picks];
+  const messages: string[] = [];
+  for (const batch of batches) {
+    const { errors } = await savePersonnel(showId, {
+      picks: batch,
+      addresses: {},
+      addressHolders: {},
+      committee: null,
+    });
+    messages.push(...Object.values(errors));
+  }
   if (messages.length === 0) return true;
   notifications.warning(
     `The show was saved, but check its officials under Edit Show, Personnel. ${messages.join(' ')}`

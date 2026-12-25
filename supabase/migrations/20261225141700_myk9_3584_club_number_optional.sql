@@ -216,6 +216,28 @@ REVOKE ALL ON FUNCTION public.request_new_club(text, jsonb, text, text) FROM PUB
 REVOKE ALL ON FUNCTION public.request_new_club(text, jsonb, text, text) FROM anon;
 GRANT EXECUTE ON FUNCTION public.request_new_club(text, jsonb, text, text) TO authenticated;
 
+-- Approval is about to stop copying numbers for these clubs, so refuse to apply
+-- while a waiting one still depends on that copy (an older request upgraded by the
+-- previous function). Nothing is filled in here: a missing number may have been
+-- deleted on purpose, which a person decides.
+DO $$
+BEGIN
+  IF EXISTS (
+    SELECT 1
+    FROM public.club_access_requests r
+    JOIN public.clubs c ON c.id = r.created_club_id AND c.deleted_at IS NULL
+    CROSS JOIN LATERAL jsonb_each_text(r.club_numbers) AS kv
+    WHERE r.status = 'pending'
+      AND NOT EXISTS (
+        SELECT 1 FROM public.club_registry_numbers n
+        WHERE n.club_id = r.created_club_id AND n.organization = kv.key
+      )
+  ) THEN
+    RAISE EXCEPTION 'MYK9-3584: a waiting club request holds a number its club lacks. Settle it before pushing.';
+  END IF;
+END;
+$$;
+
 -- A club request_new_club() made already holds its numbers, and its secretary may
 -- change or delete them while it waits. Copying the request's snapshot on approval
 -- would put a deleted number back, so only requests that name no club copy theirs.

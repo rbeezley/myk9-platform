@@ -92,7 +92,6 @@ myk9-platform/
 │   ├── supabase/               # @myk9/supabase — Client and generated DB types
 │   ├── ui/                     # @myk9/ui — Shared UI components (Base UI + Tailwind)
 │   ├── ringside/               # @myk9/ringside — Shared show-day/ringside logic
-│   ├── scoring/                # @myk9/scoring — Scoring logic and Zustand stores
 │   ├── scoring-ui/             # @myk9/scoring-ui — Shared scoring UI hooks
 │   └── test-utils/             # @myk9/test-utils — Testing utilities
 ├── supabase/
@@ -176,7 +175,7 @@ myK9Show ── @myk9/* packages ── Supabase (DB + auth + Edge Functions)
 ```
 
 - **myK9Show** uses React Query for server state and Zustand for client state.
-- Ringside `/at-show` flows use shared logic from `@myk9/ringside`, `@myk9/scoring`,
+- Ringside `/at-show` flows use shared logic from `@myk9/ringside`,
   `@myk9/scoring-ui`, and `@myk9/replication`.
 - See the [Architecture Decision Records](docs/adr/) for rationale behind key technical choices.
 

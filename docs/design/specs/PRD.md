@@ -304,7 +304,6 @@ myk9-platform/
 │   ├── replication/  # Offline-first sync (IndexedDB + Supabase)
 │   ├── supabase/     # Client and generated types
 │   ├── ui/           # Shared UI components
-│   ├── scoring/      # Scoring logic and stores
 │   └── scoring-ui/   # Shared scoring UI hooks
 ├── supabase/
 │   ├── migrations/   # Database schema (001-006)
@@ -446,7 +445,6 @@ See [ONLINE-ENTRY-SYSTEM.md](../../archive/architecture/ONLINE-ENTRY-SYSTEM.md) 
 | App entry (myK9Show) | [apps/myk9show/src/main.tsx](../apps/myk9show/src/main.tsx) |
 | Ringside scoring (`/at-show`) | [packages/ringside/src/](../packages/ringside/src/) (route wired in [apps/myk9show/src/routes/routeRegistry.ts](../apps/myk9show/src/routes/routeRegistry.ts)) — the former `apps/myk9q` app has been removed |
 | Replication logic | [packages/replication/src/](../packages/replication/src/) |
-| Scoring stores | [packages/scoring/src/stores/](../packages/scoring/src/stores/) |
 | Design tokens | [apps/myk9show/src/index.css](../apps/myk9show/src/index.css) |
 | Database schema | [supabase/migrations/](../supabase/migrations/) |
 | RBAC service | [apps/myk9show/src/services/rbac/](../apps/myk9show/src/services/rbac/) |
@@ -460,9 +458,6 @@ import { logger, formatDate, ValidationError } from '@myk9/core';
 
 // @myk9/replication - Offline-first data
 import { ReplicatedTable, replicatedClassesTable } from '@myk9/replication';
-
-// @myk9/scoring - Scoring logic
-import { useScoringStore, useTimerStore, QualifyingResult } from '@myk9/scoring';
 
 // @myk9/scoring-ui - Scoring UI hooks
 import { useStopwatch, useDebounce } from '@myk9/scoring-ui';

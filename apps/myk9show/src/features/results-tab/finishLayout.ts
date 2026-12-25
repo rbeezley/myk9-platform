@@ -39,14 +39,11 @@ export function layoutFinishList(
     judgeDaysShown,
     stage,
     stale = false,
-    unsent = false,
   }: {
     judgeDaysShown: boolean;
     stage: FinishStage;
     /** Offline, or a read failed or is not confirmed: what is on screen may be out of date. */
     stale?: boolean;
-    /** Changes wait in this device's queue, so posting and sending are held back. */
-    unsent?: boolean;
   }
 ): FinishLayout {
   const { closed, unpublished, statusUnknown, before, judgingAhead } = stage;
@@ -67,14 +64,11 @@ export function layoutFinishList(
           item =>
             item.state === 'open' &&
             !item.notYet &&
-            !(unsent && (item.key === 'unreleased' || item.isSubmission)) &&
             !(incomplete && item.isSubmission) &&
             !(unpublished && item.key === 'close') &&
-            !(
-              judgingAhead &&
-              (item.key === 'unscored' ||
-                (item.key === 'close' && items.some(line => line.key === 'unscored')))
-            )
+            // Closing is only the next step once nothing else is open, held back or not.
+            !(item.key === 'close' && items.some(line => line !== item && line.state === 'open')) &&
+            !(judgingAhead && item.key === 'unscored')
         );
   // The judge-day column answers an open initials step itself, so that line is not listed again.
   // Once every initial is in, the quiet "collected" tick stays in the list.

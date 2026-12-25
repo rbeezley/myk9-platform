@@ -63,15 +63,17 @@ describe('with something unread (MYK9-3591)', () => {
 
 describe('a next step Show Desk would not accept yet (MYK9-3591)', () => {
   const items = [item('unreleased', 'open'), item('payment-due', 'open')];
-  const nextWith = (extra: { stale?: boolean; unsent?: boolean }) =>
+  const nextWith = (extra: { stale?: boolean }) =>
     layoutFinishList(items, { judgeDaysShown: false, stage: stage(), ...extra }).next?.key;
 
   it('is not offered from stale data', () => {
     expect(nextWith({ stale: true })).toBeUndefined();
   });
 
-  it('skips posting while changes wait to be sent', () => {
-    expect(nextWith({ unsent: true })).toBe('payment-due');
+  it('never offers Close over work that is held back', () => {
+    const held = [item('unreleased', 'open', { notYet: true }), item('close', 'open')];
+
+    expect(layoutFinishList(held, { judgeDaysShown: false, stage: stage() }).next).toBeUndefined();
   });
 
   it('counts a partly unread line as not checked and offers nothing', () => {

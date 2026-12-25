@@ -114,6 +114,7 @@ export function ResultsFinishRow({
         showId,
         calculateResultsRowsLeft(rows, trials, {
           ...sent,
+          submissions: sent.submissionsStale ? null : sent.submissions,
           handlerClashes: entriesTrusted ? readHandlerClashes(entries) : undefined,
           flaggedPulls,
           paymentDue,
@@ -129,7 +130,7 @@ export function ResultsFinishRow({
           printUnread: rows.some(row => row.paperworkAvailable === false),
           recordableClassIds: new Set(rows.filter(row => row.signOffRecordable).map(row => row.id)),
           incidentsRead: incidents.status,
-          submissions: sent.submissions,
+          submissions: sent.submissionsStale ? null : sent.submissions,
         }
       ),
     [
@@ -155,9 +156,7 @@ export function ResultsFinishRow({
     judgeDaysShown: judgeDays !== undefined,
     stage,
     // `entriesTrusted` is false after any of the tab's refreshes failed.
-    stale: !online || !entriesTrusted || !scheduleReady || sent.submissionsStale,
-    // Show Desk and the send step wait for this device's scores to reach the server.
-    unsent: sent.scoresUnsent,
+    stale: !online || !entriesTrusted || !scheduleReady,
   });
   const { next, work, advice, wrapUp } = layout;
   const packet = onOpenAfterShow && trials.length > 0 && !closed;

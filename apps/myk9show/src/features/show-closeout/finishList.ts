@@ -359,10 +359,9 @@ export function buildFinishList(
   const items = left.lines
     .map(line => itemFor(showId, line, left.releasedAndInitialed, options))
     .filter((item): item is FinishListItem => item !== null)
-    // With classes still to run, "to post" counts them too; only a scored one can be posted.
+    // "To post" counts every unposted class; only one Show Desk will post is a next step.
     .map(item =>
       item.key === 'unreleased' &&
-      options.judgingAhead &&
       !left.lines.some(line => line.key === 'unreleased' && line.postable)
         ? { ...item, notYet: true as const }
         : item

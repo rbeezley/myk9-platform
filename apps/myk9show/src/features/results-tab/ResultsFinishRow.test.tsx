@@ -12,7 +12,7 @@ import type { CloseoutFlaggedPulls } from '@/features/show-closeout/useCloseoutF
 import type { SecretaryEntry } from '@/services/database/entries';
 import type { SyncableTrial } from '@/store/trial-store-types';
 import { useTrialStore } from '@/store/trialStore';
-import { render, waitFor } from '@/test/utils/testUtils';
+import { render } from '@/test/utils/testUtils';
 import type { ResultsClassRow } from './buildResultsClassRows';
 import type { ResultsClassPhase } from './resultsNextAction';
 import { FinishNextStep } from './FinishListLines';
@@ -125,14 +125,6 @@ function renderList(
   );
   return within(screen.getByRole('region', { name: 'Finish the show' }));
 }
-
-/** Posting is offered only once this device's queue has been read. */
-const waitForPostStep = (list: ReturnType<typeof within>) =>
-  waitFor(() =>
-    expect(
-      list.getByRole('link', { name: '1 class to post' }).closest('[data-next-step]')
-    ).not.toBe(null)
-  );
 
 describe('ResultsFinishRow', () => {
   beforeEach(() => {
@@ -279,7 +271,7 @@ describe('ResultsFinishRow', () => {
     expect(list.queryByText('Print status not known yet')).not.toBeInTheDocument();
   });
 
-  it('marks each line by state: done, to do, and unavailable (MYK9-2961)', async () => {
+  it('marks each line by state: done, to do, and unavailable (MYK9-2961)', () => {
     const stateIn = (rows: ResultsClassRow[], text: string | RegExp) =>
       renderList(rows, [trialFor('AKC')])
         .getByText(text)
@@ -293,7 +285,6 @@ describe('ResultsFinishRow', () => {
       [row('a', 'ready-to-release'), row('b', 'released')],
       [trialFor('AKC')]
     );
-    await waitForPostStep(list);
     expect(list.getByText(/to print/).closest('li')).toHaveAttribute('data-state', 'open');
     cleanup();
     expect(
@@ -304,12 +295,11 @@ describe('ResultsFinishRow', () => {
     ).toBe('unknown');
   });
 
-  it('promotes only the first open line as the next step, and shows it once (MYK9-3249)', async () => {
+  it('promotes only the first open line as the next step, and shows it once (MYK9-3249)', () => {
     const list = renderList(
       [row('a', 'ready-to-release'), row('b', 'released')],
       [trialFor('AKC')]
     );
-    await waitForPostStep(list);
     const promoted = list.getByRole('link', { name: '1 class to post' });
 
     expect(promoted.closest('[data-next-step]')).toHaveAttribute('data-next-step', 'unreleased');

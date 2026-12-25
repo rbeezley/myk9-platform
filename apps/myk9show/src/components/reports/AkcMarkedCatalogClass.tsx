@@ -52,6 +52,22 @@ const COLUMNS: ReadonlyArray<{ label: string; width: string }> = [
  * class header the regulations require, then one line per dog with the owner's
  * name and address inline. Rendered as a <tbody> of the catalog's single table.
  */
+/** The one heading line both catalog layouts print above a class. */
+export function ClassHeading({
+  trialHeading,
+  className,
+}: {
+  trialHeading?: string | undefined;
+  className: string;
+}) {
+  return (
+    <>
+      {trialHeading ? `${trialHeading} — ` : ''}
+      {className}
+    </>
+  );
+}
+
 const AkcMarkedCatalogClass: React.FC<{ data: AkcMarkedCatalogClassData }> = ({ data }) => {
   const rows = catalogRows(data.entries);
   const counts = countCatalogClass(rows);
@@ -70,8 +86,7 @@ const AkcMarkedCatalogClass: React.FC<{ data: AkcMarkedCatalogClassData }> = ({ 
       <tr>
         <td colSpan={COLUMNS.length} className="catalog-class-heading">
           <h2>
-            {data.trialHeading ? `${data.trialHeading} — ` : ''}
-            {data.className}
+            <ClassHeading {...data} />
           </h2>
         </td>
       </tr>

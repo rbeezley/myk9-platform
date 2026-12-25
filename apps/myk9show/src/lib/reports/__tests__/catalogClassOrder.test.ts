@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { sortClassesForAkcCatalog } from '../catalogClassOrder';
+import { sortClassesForCatalog } from '../catalogClassOrder';
 
 function cls(
   id: string,
@@ -16,7 +16,7 @@ const trials = [
   { id: 't2', date: '2026-11-08', trialNumber: '2' },
 ];
 
-describe('sortClassesForAkcCatalog (AKC Ch.3 §37)', () => {
+describe('sortClassesForCatalog (AKC Ch.3 §37)', () => {
   it('lists every Container class, then Interior, Exterior, Buried, Handler Discrimination, then Detective', () => {
     // Given in run order, which interleaves elements.
     const runOrder = [
@@ -28,7 +28,7 @@ describe('sortClassesForAkcCatalog (AKC Ch.3 §37)', () => {
       cls('int-n', 'Interior', 'Novice', 'A'),
       cls('cont-n', 'Container', 'Novice', 'A'),
     ];
-    expect(sortClassesForAkcCatalog(runOrder, trials).map(c => c.id)).toEqual([
+    expect(sortClassesForCatalog(runOrder, trials, 'AKC').map(c => c.id)).toEqual([
       'cont-n',
       'cont-m',
       'int-n',
@@ -47,7 +47,7 @@ describe('sortClassesForAkcCatalog (AKC Ch.3 §37)', () => {
       cls('adv', 'Container', 'Advanced'),
       cls('nova', 'Container', 'Novice', 'A'),
     ];
-    expect(sortClassesForAkcCatalog(shuffled, trials).map(c => c.id)).toEqual([
+    expect(sortClassesForCatalog(shuffled, trials, 'AKC').map(c => c.id)).toEqual([
       'nova',
       'novb',
       'adv',
@@ -62,7 +62,7 @@ describe('sortClassesForAkcCatalog (AKC Ch.3 §37)', () => {
       cls('t1-buried', 'Buried', 'Novice', 'A', 't1'),
       cls('t1-cont', 'Container', 'Novice', 'A', 't1'),
     ];
-    expect(sortClassesForAkcCatalog(classes, trials).map(c => c.id)).toEqual([
+    expect(sortClassesForCatalog(classes, trials, 'AKC').map(c => c.id)).toEqual([
       't1-cont',
       't1-buried',
       't2-cont',
@@ -75,10 +75,46 @@ describe('sortClassesForAkcCatalog (AKC Ch.3 §37)', () => {
       cls('weird-a', 'Mystery', 'Novice'),
       cls('cont', 'Container', 'Novice', 'A'),
     ];
-    expect(sortClassesForAkcCatalog(classes, trials).map(c => c.id)).toEqual([
+    expect(sortClassesForCatalog(classes, trials, 'AKC').map(c => c.id)).toEqual([
       'cont',
       'weird-b',
       'weird-a',
+    ]);
+  });
+});
+
+describe('sortClassesForCatalog outside AKC (MYK9-3515)', () => {
+  it('uses the UKC element and level lists', () => {
+    const classes = [
+      cls('hd', 'Handler Discrimination', 'Novice'),
+      cls('veh', 'Vehicle', 'Novice'),
+      cls('cont-master', 'Container', 'Master'),
+      cls('cont-elite', 'Container', 'Elite'),
+      cls('cont-superior', 'Container', 'Superior'),
+    ];
+    expect(sortClassesForCatalog(classes, trials, 'UKC').map(c => c.id)).toEqual([
+      'cont-superior',
+      'cont-master',
+      'cont-elite',
+      'veh',
+      'hd',
+    ]);
+  });
+
+  it('uses the ASCA lists, its plural element names and Level C', () => {
+    const classes = [
+      cls('veh', 'Vehicle', 'Novice'),
+      cls('cont-adv', 'Containers', 'Advanced'),
+      cls('cont-open', 'Container', 'Open'),
+      cls('cont-nov-c', 'Container', 'Novice', 'C'),
+      cls('cont-nov', 'Container', 'Novice'),
+    ];
+    expect(sortClassesForCatalog(classes, trials, 'ASCA').map(c => c.id)).toEqual([
+      'cont-nov',
+      'cont-nov-c',
+      'cont-open',
+      'cont-adv',
+      'veh',
     ]);
   });
 });

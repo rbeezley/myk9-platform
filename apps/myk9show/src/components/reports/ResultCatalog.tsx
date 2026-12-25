@@ -13,10 +13,10 @@ import {
 import { formatArmbandDisplay } from '@/utils/armbandUtils';
 import { formatTrialLabel } from '@myk9/core';
 import { getRegistrySportName, resolveConfiguredRegistryId } from '@/features/registries';
-import { sortClassesForAkcCatalog } from '@/lib/reports/catalogClassOrder';
+import { sortClassesForCatalog } from '@/lib/reports/catalogClassOrder';
 import { savedTimeText } from '@/lib/reports/savedTime';
 import { catalogRows, countCatalogClass, formatCatalogDate } from '@/lib/reports/catalogFields';
-import { AkcMarkedCatalogTable } from './AkcMarkedCatalogClass';
+import { AkcMarkedCatalogTable, ClassHeading } from './AkcMarkedCatalogClass';
 
 function trialHeading(
   trial: { name?: string | undefined; trialNumber: string; date: string } | undefined
@@ -69,15 +69,32 @@ export const ResultCatalog: React.FC<ReportProps> = ({
     return sortByPlacement(classEntries); // default: 'placement'
   }
 
-  // A class is AKC when its trial names AKC; a trial with no registry falls back
-  // to the show's organization, then to AKC (the same default the mapper uses).
+  // A class takes its trial's registry; a trial with none falls back to the
+  // show's organization, then to AKC (the same default the mapper uses).
   // A show never mixes registries (MYK9-490), so the layout is chosen per show.
-  function isAkcClass(trialId: string): boolean {
+  function classRegistry(trialId: string) {
     const trial = allTrials.find(item => item.id === trialId);
-    return (resolveConfiguredRegistryId(trial?.registryId ?? organization) ?? 'AKC') === 'AKC';
+    return resolveConfiguredRegistryId(trial?.registryId ?? organization) ?? 'AKC';
   }
 
-  const showIsAkc = allClasses.length > 0 && allClasses.every(cls => isAkcClass(cls.trialId));
+  const showIsAkc =
+    allClasses.length > 0 && allClasses.every(cls => classRegistry(cls.trialId) === 'AKC');
+  const sortedClasses = sortClassesForCatalog(
+    allClasses,
+    allTrials,
+    classRegistry(allClasses[0]?.trialId ?? '')
+  );
+
+  // Every class is headed with its trial, date and section, so a multi-trial
+  // show is unambiguous (same convention as the Show Catalog and Judge's Schedule).
+  function classHeading(cls: (typeof allClasses)[number]) {
+    return {
+      trialHeading: trialHeading(allTrials.find(item => item.id === cls.trialId)),
+      className: [cls.element, cls.level, isValidSection(cls.section) ? cls.section : '']
+        .filter(Boolean)
+        .join(' '),
+    };
+  }
   const orgTitle = organization
     ? `${organization} ${getRegistrySportName(organization)}`
     : getRegistrySportName(organization);
@@ -102,14 +119,9 @@ export const ResultCatalog: React.FC<ReportProps> = ({
 
       {showIsAkc ? (
         <AkcMarkedCatalogTable
-          classes={sortClassesForAkcCatalog(allClasses, allTrials).map(cls => ({
+          classes={sortedClasses.map(cls => ({
             id: cls.id,
-            // Same convention as the Show Catalog and Judge's Schedule: trial label,
-            // then the date, shown on every class so a multi-trial show is unambiguous.
-            trialHeading: trialHeading(allTrials.find(item => item.id === cls.trialId)),
-            className: [cls.element, cls.level, isValidSection(cls.section) ? cls.section : '']
-              .filter(Boolean)
-              .join(' '),
+            ...classHeading(cls),
             judgeName: cls.judgeName,
             timeLimitSeconds: cls.timeLimitSeconds,
             entries: sortClassEntries(entriesByClass.get(cls.id) ?? []),
@@ -117,14 +129,15 @@ export const ResultCatalog: React.FC<ReportProps> = ({
         />
       ) : (
         <>
-          {allClasses.map(cls => {
+          {sortedClasses.map(cls => {
             const classEntries = sortClassEntries(catalogRows(entriesByClass.get(cls.id) ?? []));
-            const className = `${cls.element} ${cls.level}`.trim();
             const counts = countCatalogClass(classEntries);
 
             return (
               <div key={cls.id} className="catalog-class-section">
-                <h2 className="catalog-class-header">{className}</h2>
+                <h2 className="catalog-class-header">
+                  <ClassHeading {...classHeading(cls)} />
+                </h2>
                 {classEntries.length === 0 ? (
                   <p className="catalog-empty">No results for this class.</p>
                 ) : (

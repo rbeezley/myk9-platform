@@ -1,8 +1,15 @@
 import React from 'react';
+import { formatTrialLabel } from '@myk9/core';
 import { liveReportEntries } from '@/lib/reports/akcReportAccounting';
 import type { ReportProps } from '@/lib/reports/types';
-import { trialHeading } from '@/lib/reports/trialHeading';
+import { formatReportDate } from '@/lib/reports/reportUtils';
 import { judgeNameOrUnsetLabel } from '@/utils/classJudgeDisplay';
+
+function trialHeading(trial: NonNullable<ReportProps['allTrials']>[number] | undefined): string {
+  if (!trial) return '';
+  const label = formatTrialLabel({ name: trial.name, trialNumber: trial.trialNumber });
+  return trial.date ? `${label}, ${formatReportDate(trial.date)}` : label;
+}
 
 function formatEstTime(seconds: number): string {
   const m = Math.floor(seconds / 60);

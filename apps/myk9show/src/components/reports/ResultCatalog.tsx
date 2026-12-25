@@ -11,12 +11,21 @@ import {
   isQualified,
 } from '@/lib/reports/reportUtils';
 import { formatArmbandDisplay } from '@/utils/armbandUtils';
+import { formatTrialLabel } from '@myk9/core';
 import { getRegistrySportName, resolveConfiguredRegistryId } from '@/features/registries';
 import { sortClassesForCatalog } from '@/lib/reports/catalogClassOrder';
 import { savedTimeText } from '@/lib/reports/savedTime';
-import { catalogRows, countCatalogClass } from '@/lib/reports/catalogFields';
-import { trialHeading } from '@/lib/reports/trialHeading';
+import { catalogRows, countCatalogClass, formatCatalogDate } from '@/lib/reports/catalogFields';
 import { AkcMarkedCatalogTable, ClassHeading } from './AkcMarkedCatalogClass';
+
+function trialHeading(
+  trial: { name?: string | undefined; trialNumber: string; date: string } | undefined
+): string {
+  if (!trial) return '';
+  const label = formatTrialLabel({ name: trial.name, trialNumber: trial.trialNumber });
+  const date = formatCatalogDate(trial.date);
+  return date ? `${label} — ${date}` : label;
+}
 
 /**
  * INTENT: on an AKC show the Result Catalog is the AKC marked catalog (Scent Work

@@ -68,6 +68,7 @@ import { markCurrentUserEntryClasses } from './ShowDetailsPage.publicClasses';
 import { classTimeLabel, countExpectedEntriesByClass } from './ShowDetailsPage.classRows';
 import { getTrialTimezone } from '@/features/registries';
 import { NotShowManagerNotice } from '@/components/shows/NotShowManagerNotice';
+import { PaymentLinkReturnNotice } from '@/features/payments/PaymentLinkReturnNotice';
 import { isValidUUID } from '@/utils/validation';
 
 const NO_STORE_TRIALS: never[] = [];
@@ -565,6 +566,7 @@ const ShowDetailsPage: React.FC = () => {
   const notManagerNotice = (
     <>
       <NotShowManagerNotice visible={isAuthenticated && !canManageShow && !viewerRolesUnresolved} />
+      <PaymentLinkReturnNotice showName={actualCurrentShow.name} />
       <PastShowNotDownloadedNotice state={pastShowLoad} />
     </>
   );

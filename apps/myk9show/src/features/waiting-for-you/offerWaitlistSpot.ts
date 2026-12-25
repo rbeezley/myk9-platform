@@ -3,15 +3,16 @@ import { supabase } from '@/lib/supabase';
 import { logger } from '@/services/LoggingService';
 import { readPaymentLinkServerMessage } from '@/components/entries/management/paymentLinkMessages';
 import { WITHDRAWAL_DISCLOSURE_TOO_LONG_MESSAGE } from '@/features/payments/withdrawalPolicyText';
+import { paymentLinkReturnUrls } from '@/features/payments/paymentLinkReturn';
 import { promoteWaitlistEntry, sendWaitlistOfferMessage } from '@/services/database/waitlists';
 
 async function createWaitlistPaymentLink(entryId: string, showId: string): Promise<string> {
-  const origin = window.location.origin;
+  const { successUrl, cancelUrl } = paymentLinkReturnUrls(window.location.origin, showId);
   const { data, error } = await supabase.functions.invoke('stripe-payment-link', {
     body: {
       entry_ids: [entryId],
-      success_url: `${origin}/shows/${showId}?payment=success`,
-      cancel_url: `${origin}/shows/${showId}?payment=cancelled`,
+      success_url: successUrl,
+      cancel_url: cancelUrl,
     },
   });
   if (error) throw error;

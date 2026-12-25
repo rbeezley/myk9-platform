@@ -13,6 +13,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { requestEntryPaymentLink } from './requestEntryPaymentLink';
 import { WithdrawalPolicyDisclosure } from '@/features/payments/WithdrawalPolicyDisclosure';
+import { paymentLinkReturnUrls } from '@/features/payments/paymentLinkReturn';
 import type { EntryManagementEntry } from '@/types/entry-management-types';
 import { formatCents } from '@/lib/format/cents';
 
@@ -70,12 +71,11 @@ export function RequestPaymentDialog({
     setError(null);
     try {
       // success/cancel point at the show's PUBLIC page so an unauthenticated
-      // payer (the mailed-in exhibitor) never hits an auth wall after paying.
-      const origin = window.location.origin;
+      // payer (the mailed-in exhibitor) never hits an auth wall after paying;
+      // the page says what happened to the payment (MYK9-3509).
       const link = await requestEntryPaymentLink({
         entryIds: [entry.moneyRootEntryId ?? entry.id],
-        successUrl: `${origin}/shows/${entry.showId}?payment=success`,
-        cancelUrl: `${origin}/shows/${entry.showId}?payment=cancelled`,
+        ...paymentLinkReturnUrls(window.location.origin, entry.showId),
       });
       if (!link.ok) {
         setError(link.message);

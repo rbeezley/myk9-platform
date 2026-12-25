@@ -181,3 +181,35 @@ describe('junior handler mark (MYK9-570)', () => {
     expect(screen.queryByText(/Jr\./)).not.toBeInTheDocument();
   });
 });
+
+// MYK9-3515: at show scope a UKC or ASCA show holds every trial's classes.
+describe('trial headings outside AKC (MYK9-3515)', () => {
+  const entry = baseProps.entries[0]!;
+  const classIds = ['t2-cont', 't1-int', 't1-cont-b', 't1-cont-a'];
+
+  it('names each class by trial, date and section, in trial then element order', () => {
+    render(
+      <ResultCatalog
+        {...baseProps}
+        entries={classIds.map(classId => ({ ...entry, id: `e-${classId}`, classId }))}
+        allTrials={[
+          { id: 't2', date: '2026-04-13', trialNumber: '2', registryId: 'UKC' },
+          { id: 't1', date: '2026-04-12', trialNumber: '1', registryId: 'UKC' },
+        ]}
+        allClasses={[
+          { id: 't2-cont', trialId: 't2', element: 'Container', level: 'Novice', section: 'A' },
+          { id: 't1-int', trialId: 't1', element: 'Interior', level: 'Novice', section: '' },
+          { id: 't1-cont-b', trialId: 't1', element: 'Container', level: 'Novice', section: 'B' },
+          { id: 't1-cont-a', trialId: 't1', element: 'Container', level: 'Novice', section: 'A' },
+        ]}
+      />
+    );
+
+    expect(screen.getAllByRole('heading', { level: 2 }).map(h => h.textContent)).toEqual([
+      '1 — 4/12/2026 — Container Novice A',
+      '1 — 4/12/2026 — Container Novice B',
+      '1 — 4/12/2026 — Interior Novice',
+      '2 — 4/13/2026 — Container Novice A',
+    ]);
+  });
+});

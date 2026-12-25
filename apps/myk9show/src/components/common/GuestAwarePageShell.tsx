@@ -1,20 +1,24 @@
-import { useSyncExternalStore, type ReactNode } from 'react';
+import { useSyncExternalStore, type ComponentProps } from 'react';
 import { PageShell } from '@/components/common/PageShell';
 import { useAuthContext } from '@/hooks/useAuthContext';
 import { getStaleSchemaSnapshot, subscribeStaleSchema } from '@/services/pwa/staleSchemaRecovery';
 
 /**
- * The Shows page's shell. MYK9-3548: signed out there is no app shell to clear the fixed header,
- * so the page does. "Signed out" is the session `user`, as the app layout reads it, never the
- * roles, which arrive later. The stale-schema banner sits above the page and clears the header
- * itself.
+ * PageShell for pages a signed-out visitor can open. MYK9-3548, MYK9-3581: signed out there is no
+ * app shell to clear the fixed header, so the page does. "Signed out" is the session `user`, as the
+ * app layout reads it, never the roles, which arrive later. The stale-schema banner sits above the
+ * page and clears the header itself.
  */
-export function ShowsPageShell({ children }: { children: ReactNode }) {
+export function GuestAwarePageShell({
+  children,
+  maxWidth,
+}: Pick<ComponentProps<typeof PageShell>, 'children' | 'maxWidth'>) {
   const { user } = useAuthContext();
   const bannerClearsHeader = useSyncExternalStore(subscribeStaleSchema, getStaleSchemaSnapshot);
   const needsClearance = !user && !bannerClearsHeader;
   return (
     <PageShell
+      {...(maxWidth ? { maxWidth } : {})}
       {...(needsClearance
         ? {
             className: 'pt-[calc(var(--app-header-height,3rem)+var(--app-shell-page-gap,1.5rem))]',

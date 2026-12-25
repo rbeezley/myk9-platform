@@ -69,7 +69,6 @@ import { classTimeLabel, countExpectedEntriesByClass } from './ShowDetailsPage.c
 import { getTrialTimezone } from '@/features/registries';
 import { NotShowManagerNotice } from '@/components/shows/NotShowManagerNotice';
 import { isValidUUID } from '@/utils/validation';
-import { saveShowDraftStyle } from '@/features/premium/showStylePersistence';
 
 const NO_STORE_TRIALS: never[] = [];
 const NO_STORE_TRIAL_CLASSES: Record<string, never[]> = {};
@@ -592,13 +591,6 @@ const ShowDetailsPage: React.FC = () => {
           refreshFailed={refreshFailed}
           onRetry={() => void refetchShow()}
           styleMode={canManageShow ? 'manager-draft-preview' : 'public'}
-          onSaveDraftStyle={style =>
-            saveShowDraftStyle({
-              show: actualCurrentShow,
-              style,
-              ownerId: user?.id ?? '',
-            }).then(() => undefined)
-          }
         />
       </>
     );

@@ -96,6 +96,8 @@ export interface WizardState {
     // to the browser's zone at draft-creation time and at save time.
     timezone?: string | undefined;
     style?: PremiumStyle | undefined;
+    /** MYK9-3405: the secretary chose the style, so the club's last one no longer applies. */
+    stylePicked?: boolean | undefined;
   };
 
   // Trials data

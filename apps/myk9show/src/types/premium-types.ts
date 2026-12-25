@@ -27,16 +27,6 @@ export function resolvePremiumStyle(style: string | null | undefined): PremiumSt
   return _VALID_PREMIUM_STYLES.has(style ?? '') ? (style as PremiumStyle) : DEFAULT_PREMIUM_STYLE;
 }
 
-export function getPremiumStyleOptions(): Array<{ value: PremiumStyle; label: string }> {
-  return (Object.keys(PREMIUM_STYLE_LABELS) as PremiumStyle[]).map(value => ({
-    value,
-    label:
-      value === DEFAULT_PREMIUM_STYLE
-        ? `${PREMIUM_STYLE_LABELS[value]} (default)`
-        : PREMIUM_STYLE_LABELS[value],
-  }));
-}
-
 export interface ClubPremiumTemplate {
   id: string;
   clubId: string;

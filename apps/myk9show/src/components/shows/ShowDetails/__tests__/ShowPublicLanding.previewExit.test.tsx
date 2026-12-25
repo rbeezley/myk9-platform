@@ -40,7 +40,6 @@ function renderPreview(initialRoute: string) {
         hasEntryClassInventory={null}
         entryPendingReason={undefined}
         styleMode="manager-draft-preview"
-        onSaveDraftStyle={vi.fn().mockResolvedValue(undefined)}
       />
     </>,
     { initialRoute }

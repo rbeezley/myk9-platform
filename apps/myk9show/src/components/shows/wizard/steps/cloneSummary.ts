@@ -97,6 +97,7 @@ export const CLONE_SHOW_FIELD_RULES: Record<ShowKey, FieldRule> = {
   longitude: { kind: 'carried', label: PIN_LABEL },
   officials: { kind: 'cleared', label: 'Officials' },
   style: { kind: 'cleared', label: 'Premium style' },
+  stylePicked: { kind: 'cleared', label: 'Premium style' },
 };
 
 export const CLONE_TRIAL_FIELD_RULES: Record<TrialKey, FieldRule> = {

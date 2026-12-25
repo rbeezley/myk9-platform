@@ -168,7 +168,7 @@ describe('ShowDetailsStep — Payment Methods section', () => {
     expect(mockUpdateShowData).toHaveBeenCalledWith({ acceptCashPayments: true });
   });
 
-  it('keeps Premium List Style and Starting Armband collapsed by default', () => {
+  it('keeps Starting Armband collapsed by default', () => {
     render(<ShowDetailsStep part="entries" />);
     // Role queries exclude hidden/unmounted nodes, so this holds whether Base UI
     // unmounts the closed panel or just hides it.
@@ -178,12 +178,12 @@ describe('ShowDetailsStep — Payment Methods section', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('reveals Premium List Style (default monogram) + armband after expanding More options', async () => {
+  it('shows the premium style in view and keeps the armband under More options (MYK9-3405)', async () => {
     const user = userEvent.setup();
     render(<ShowDetailsStep part="entries" />);
+    expect(screen.getByText('Premium style: Monogram')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Change style' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /more options/i }));
-    const styleCombo = await screen.findByRole('combobox', { name: /premium list style/i });
-    expect(styleCombo).toHaveTextContent(/monogram \(default\)/i);
     expect(
       await screen.findByRole('spinbutton', { name: /starting armband number/i })
     ).toBeInTheDocument();

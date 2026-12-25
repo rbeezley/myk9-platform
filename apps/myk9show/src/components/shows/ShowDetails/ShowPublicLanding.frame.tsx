@@ -5,15 +5,16 @@ import { useAuthContext } from '@/hooks/useAuthContext';
 import { cn } from '@/lib/utils';
 
 /** Opens the page at the top: a show opened from the Find Shows list must not inherit its scroll. */
-export function useScrollToTopOnShow(showId: string): void {
+export function useScrollToTopOnShow(showId: string, enabled = true): void {
   useEffect(() => {
+    if (!enabled) return;
     if (typeof window.scrollTo !== 'function') return;
     try {
       window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
     } catch {
       // jsdom and a few embedded webviews implement scrollTo as a throwing stub.
     }
-  }, [showId]);
+  }, [showId, enabled]);
 }
 
 /**
@@ -39,4 +40,9 @@ export function AllShowsBar() {
       </Link>
     </nav>
   );
+}
+
+/** A note that stops applying once entries have closed. Read at render, with no timer. */
+export function untilClosed<T>(closesAt: Date | null | undefined, note: T): T | null {
+  return closesAt && Date.now() >= closesAt.getTime() ? null : note;
 }

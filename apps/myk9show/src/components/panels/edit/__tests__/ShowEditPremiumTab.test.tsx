@@ -107,7 +107,7 @@ beforeEach(() => {
 });
 
 describe('ShowEditPremiumTab', () => {
-  it('links the settings surface to the canonical show Preview editor', () => {
+  it('offers the style picker rather than sending the secretary elsewhere (MYK9-3405)', () => {
     render(
       <ShowEditPremiumTab
         data={baseData}
@@ -119,11 +119,7 @@ describe('ShowEditPremiumTab', () => {
       />
     );
 
-    expect(screen.getByRole('link', { name: /open show preview/i })).toHaveAttribute(
-      'href',
-      '/shows/show-1?preview=public&returnTo=%2Fshows%2Fshow-1%3Fedit%3Dtrue%26editTab%3Dpremium'
-    );
-    expect(screen.queryByRole('radio')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Change style' })).toBeInTheDocument();
   });
 
   it("carries the show's accent color into the offline draft", () => {
@@ -174,7 +170,7 @@ describe('ShowEditPremiumTab', () => {
       />
     );
 
-    expect(screen.getByText('Show Experience Style')).toBeInTheDocument();
+    expect(screen.getByText('Premium style')).toBeInTheDocument();
     expect(screen.getByText('Shared Show Content')).toBeInTheDocument();
     expect(screen.getByTestId('premium-content-editor')).toBeInTheDocument();
   });
@@ -952,7 +948,7 @@ describe('ShowEditPremiumTab current style', () => {
         handleValueChange={vi.fn(() => vi.fn())}
       />
     );
-    expect(screen.getByText('Field Guide')).toBeInTheDocument();
+    expect(screen.getByText('Style: Field Guide')).toBeInTheDocument();
     expect(screen.queryByText('fieldGuide')).not.toBeInTheDocument();
   });
 });

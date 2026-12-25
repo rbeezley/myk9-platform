@@ -4,7 +4,6 @@ import { isLivePremiumTrial } from '@myk9/core';
 import { useShowOfficials } from '@/hooks/queries/useShowOfficials';
 import { useReplicatedAccentColor } from '@/features/premium/useReplicatedAccentColor';
 import { applyOfficialsToPremium } from '@/features/premium/premiumOfficials';
-import { Link } from 'react-router-dom';
 import { FileText, Palette } from 'lucide-react';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -12,11 +11,10 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { TabsContent } from '@/components/ui/tabs';
 import { usePublishedExperienceContent } from '@/features/experience/usePublishedExperienceContent';
 import { PremiumContentEditor } from '@/features/premium/PremiumContentEditor';
-import { getShowPreviewHref } from '@/components/shows/showPreviewRoutes';
-import { getShowEditHref } from '@/components/shows/showEditRoutes';
+import { StyleRow } from '@/features/premium/stylePicker/StyleRow';
+import { useShowScentWork } from '@/features/premium/stylePicker/useShowScentWork';
 import type { ShowExperienceSnapshot } from '@/features/experience/experienceSnapshot';
 import {
-  PREMIUM_STYLE_LABELS,
   resolvePremiumStyle,
   type GeneratedPremium,
   type PremiumStyle,
@@ -69,6 +67,7 @@ export function ShowEditPremiumTab({
 }: ShowEditPremiumTabProps) {
   const hasShowId = typeof data.id === 'string' && data.id.length > 0;
   const showId = hasShowId ? (data.id as string) : undefined;
+  const scentWork = useShowScentWork(showId ?? '');
   const { data: fetchedPublishedContent, isLoading: publishedContentLoading } =
     usePublishedExperienceContent(hasShowId ? (data.id as string) : undefined);
   const publishedContent = data.experiencePublishedContent ?? fetchedPublishedContent ?? null;
@@ -168,7 +167,7 @@ export function ShowEditPremiumTab({
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Palette className="h-5 w-5" />
-            Show Experience Style
+            Premium style
           </CardTitle>
           <p className="text-sm text-muted-foreground">
             Sets the look and feel for the premium list, landing page, entry form, and confirmation
@@ -177,22 +176,17 @@ export function ShowEditPremiumTab({
         </CardHeader>
         <CardContent>
           {showId ? (
-            <div className="space-y-3">
-              <p className="text-sm text-muted-foreground">
-                The current draft style is{' '}
-                <span className="font-medium text-foreground">
-                  {PREMIUM_STYLE_LABELS[resolvePremiumStyle(data.style)]}
-                </span>
-                . Choose and save presentation styles in the show Preview so the live rendering and
-                draft stay together.
-              </p>
-              <Link
-                to={getShowPreviewHref(showId, getShowEditHref(showId, 'premium'))}
-                className="inline-flex min-h-11 items-center rounded-md border border-border px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-              >
-                Open show Preview
-              </Link>
-            </div>
+            <StyleRow
+              picker={{
+                showId,
+                showName: data.name,
+                value: resolvePremiumStyle(data.style),
+                published: null,
+                scentWork,
+                mode: 'form',
+                onChoose: style => handleValueChange('style')(style),
+              }}
+            />
           ) : (
             <Alert>
               <AlertDescription>

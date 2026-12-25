@@ -25,12 +25,7 @@ import {
 } from '../../../../hooks/queries/usePremiumTemplates';
 import { useRecentPremiumGenerations } from '../../../../hooks/queries/usePremiumGenerations';
 import { detectFrequentOverrides } from '../../../../features/premium/detectFrequentOverrides';
-import {
-  PREMIUM_STYLE_LABELS,
-  resolvePremiumStyle,
-  type ClubPremiumTemplate,
-  type PremiumStyle,
-} from '../../../../types/premium-types';
+import { type ClubPremiumTemplate } from '../../../../types/premium-types';
 import { TemplateHotelsEditor } from './TemplateHotelsEditor';
 import { cleanTemplateHotels } from './templateHotels';
 import { SuggestedWordingButton } from './SuggestedWordingButton';
@@ -52,8 +47,6 @@ const FIELD_LABELS: Record<string, string> = {
   coverImageUrl: 'Cover Image',
   style: 'Style',
 };
-
-const STYLES: PremiumStyle[] = ['monogram', 'banner', 'headline'];
 
 export function PremiumTemplatesTab({ clubId, onClose }: Props) {
   const { data: templates = [], isLoading } = useClubPremiumTemplates(clubId);
@@ -161,7 +154,6 @@ export function PremiumTemplatesTab({ clubId, onClose }: Props) {
               </Badge>
             )}
             {t.trialType && <Badge variant="outline">{t.trialType}</Badge>}
-            <Badge variant="outline">{PREMIUM_STYLE_LABELS[resolvePremiumStyle(t.style)]}</Badge>
             <div className="ml-auto flex gap-2">
               <Button size="sm" variant="ghost" onClick={() => openEdit(t)}>
                 Edit
@@ -224,26 +216,6 @@ export function PremiumTemplatesTab({ clubId, onClose }: Props) {
                 onChange={e => setForm(f => ({ ...f, trialType: e.target.value || null }))}
                 placeholder="Scent Work"
               />
-            </div>
-          </div>
-
-          <div className="space-y-1">
-            <Label className="text-xs">Default Style</Label>
-            <div className="flex gap-2">
-              {STYLES.map(s => (
-                <button
-                  key={s}
-                  type="button"
-                  onClick={() => setForm(f => ({ ...f, style: s }))}
-                  className={`flex-1 py-1.5 text-xs rounded border transition-colors ${
-                    form.style === s
-                      ? 'border-primary bg-primary/10 text-primary font-medium'
-                      : 'border-border text-muted-foreground hover:border-primary/50'
-                  }`}
-                >
-                  {PREMIUM_STYLE_LABELS[s]}
-                </button>
-              ))}
             </div>
           </div>
 

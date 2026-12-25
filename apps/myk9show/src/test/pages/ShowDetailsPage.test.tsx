@@ -266,6 +266,7 @@ vi.mock('@/lib/notifications', () => ({
     success: notificationsSuccessMock,
   },
 }));
+vi.mock('@/features/premium/stylePicker/StylePreview', () => ({ StylePreview: () => null }));
 vi.mock('@/features/heritage/landing/HeritageLandingPage', () => ({
   HeritageLandingPage: ({ show }: { show: { style?: string | null } }) => (
     <div data-testid="heritage-landing">{show.style}</div>
@@ -1294,6 +1295,12 @@ describe('ShowDetailsPage', () => {
     );
   });
 
+  async function saveStyle(user: ReturnType<typeof userEvent.setup>, name: string) {
+    await user.click(screen.getByRole('button', { name: 'Change style' }));
+    await user.click(await screen.findByRole('button', { name: new RegExp(`^${name}`) }));
+    await user.click(screen.getByRole('button', { name: `Save ${name}` }));
+  }
+
   it('keeps the acknowledged preview local without rewriting cold-query readers', async () => {
     const user = userEvent.setup();
     mockAuthContext.isSecretary = true;
@@ -1306,10 +1313,9 @@ describe('ShowDetailsPage', () => {
     queryClient.setQueryData(['shows', 'status', 'Upcoming'], [mockShow]);
     queryClient.setQueryData(['shows', 'upcoming'], [mockShow]);
 
-    await user.click(screen.getByRole('radio', { name: 'Heritage' }));
-    await user.click(screen.getByRole('button', { name: 'Save style' }));
+    await saveStyle(user, 'Heritage');
 
-    await waitFor(() => expect(screen.getByText('Current: Heritage')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText('Style: Heritage')).toBeInTheDocument());
     expect(screen.getByTestId('heritage-landing')).toHaveTextContent('heritage');
     expect(saveShowDraftStyleMock).toHaveBeenCalledWith(
       expect.objectContaining({ ownerId: 'user-1', style: 'heritage' })
@@ -1341,10 +1347,9 @@ describe('ShowDetailsPage', () => {
     queryClient.setQueryData(['shows', 'detail', 'show-1'], mockShow);
     queryClient.setQueryData(['shows', 'list'], [mockShow]);
 
-    await user.click(screen.getByRole('radio', { name: 'Heritage' }));
-    await user.click(screen.getByRole('button', { name: 'Save style' }));
+    await saveStyle(user, 'Heritage');
 
-    await waitFor(() => expect(screen.getByText('Current: Heritage')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText('Style: Heritage')).toBeInTheDocument());
     expect(screen.getByTestId('heritage-landing')).toHaveTextContent('heritage');
     expect(queryClient.getQueryData(['shows', 'detail', 'show-1'])).toMatchObject({
       style: 'monogram',

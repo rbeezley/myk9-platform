@@ -50,6 +50,7 @@ describe('listManualWork', () => {
           startingArmbandNumber: 300,
           juniorHandlerFee: 12.5,
           style: 'compact' as never,
+          stylePicked: true,
           latitude: 35.1,
           longitude: -97.4,
         },
@@ -58,7 +59,7 @@ describe('listManualWork', () => {
       { label: 'Organization', value: 'UKC' },
       { label: 'Starting armband', value: '300' },
       { label: 'Junior handler fee', value: '$12.50' },
-      { label: 'Premium list style' },
+      { label: 'Premium style' },
       { label: 'Venue pin' },
     ]);
   });

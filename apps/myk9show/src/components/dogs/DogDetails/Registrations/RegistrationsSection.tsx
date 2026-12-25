@@ -32,7 +32,6 @@ interface RegistrationRecord {
   registration_date?: string;
   submissionDate?: string;
   submission_date?: string;
-  certificate?: string;
 }
 
 interface RegistrationsSectionProps {
@@ -276,14 +275,6 @@ export default function RegistrationsSection({ dog, canEdit }: RegistrationsSect
                 <div className="font-semibold">
                   {formatRegistrationDate(reg.submissionDate || reg.submission_date)}
                 </div>
-              </div>
-            )}
-            {reg.certificate && (
-              <div className="flex flex-col mt-2">
-                <div className="text-xs text-muted-foreground">Certificate</div>
-                <Button variant="outline" size="sm" className="mt-1 w-fit">
-                  <span className="mr-1">⬇️</span>Download
-                </Button>
               </div>
             )}
           </div>

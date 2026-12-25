@@ -1,4 +1,5 @@
 import { brandedEmail, brandedEmailButton } from '../_shared/brandedEmail.ts';
+import { whenAndWhere } from './when.ts';
 
 export interface FollowAlert {
   showId: string;
@@ -7,6 +8,11 @@ export interface FollowAlert {
   unsubscribeToken: string;
   closesAt: string | null;
   timeZone: string;
+  /** The show's calendar dates, YYYY-MM-DD. */
+  startDate: string | null;
+  endDate: string | null;
+  /** "City, ST", or null when the show names no town. */
+  place: string | null;
 }
 
 export function escapeHtml(value: string): string {
@@ -52,6 +58,8 @@ export function unfollowUrl(appOrigin: string, token: string): string {
 export function buildFollowAlertHtml(alert: FollowAlert, appOrigin: string): string {
   const show = escapeHtml(alert.showName);
   const club = escapeHtml(alert.clubName);
+  const facts = whenAndWhere(alert.startDate, alert.endDate, alert.place);
+  const when = facts ? `<p style="margin: 0 0 8px;"><strong>${escapeHtml(facts)}</strong></p>` : '';
   const closes = alert.closesAt
     ? `<p style="margin: 0 0 8px;">Entries close ${escapeHtml(formatClose(alert.closesAt, alert.timeZone))}.</p>`
     : '';
@@ -60,7 +68,7 @@ export function buildFollowAlertHtml(alert: FollowAlert, appOrigin: string): str
   return brandedEmail({
     title: `Entries are open: ${show}`,
     preview: `${club} just opened entries.`,
-    body: `<p style="margin: 0 0 8px;">${club} just opened entries for ${show}.</p>${closes}${brandedEmailButton(
+    body: `<p style="margin: 0 0 8px;">${club} just opened entries for ${show}.</p>${when}${closes}${brandedEmailButton(
       escapeHtml(showUrl(appOrigin, alert.showId)),
       'Enter your dogs'
     )}`,

@@ -1,7 +1,8 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from 'vitest';
 import { buildFollowAlertHtml, formatClose } from './email.ts';
-import { runClubFollowAlerts, type ClaimedAlert, type RunDeps } from './run.ts';
+import { runClubFollowAlerts, withPlaces, type ClaimedAlert, type RunDeps } from './run.ts';
+import { formatShowDates, showPlace } from './when.ts';
 
 const alert = (over: Partial<ClaimedAlert> = {}): ClaimedAlert => ({
   showId: 'show-1',
@@ -11,6 +12,9 @@ const alert = (over: Partial<ClaimedAlert> = {}): ClaimedAlert => ({
   unsubscribeToken: 'tok-1',
   closesAt: '2027-02-10T23:01:00Z',
   timeZone: 'America/Chicago',
+  startDate: '2027-01-30',
+  endDate: '2027-01-30',
+  place: 'Wichita, KS',
   ...over,
 });
 
@@ -105,5 +109,73 @@ describe('follow alert email', () => {
 
   it('falls back to UTC for an unknown zone', () => {
     expect(formatClose('2027-02-10T23:01:00Z', 'Not/AZone')).toBe('Feb 10 at 11:00 PM UTC');
+  });
+});
+
+describe('when and where (MYK9-3566)', () => {
+  const line = (over: Partial<ClaimedAlert>) => buildFollowAlertHtml(alert(over), 'https://x.test');
+
+  it('prints one day with its weekday, then the town', () => {
+    expect(line({})).toContain('<strong>Saturday, January 30, 2027 · Wichita, KS</strong>');
+  });
+
+  it('prints a range over several days, across two months and across two years', () => {
+    expect(formatShowDates('2027-01-30', '2027-01-31')).toBe(
+      'Saturday, January 30 to Sunday, January 31, 2027'
+    );
+    expect(formatShowDates('2027-01-30', '2027-02-01')).toBe(
+      'Saturday, January 30 to Monday, February 1, 2027'
+    );
+    expect(formatShowDates('2027-12-31', '2028-01-01')).toBe(
+      'Friday, December 31, 2027 to Saturday, January 1, 2028'
+    );
+  });
+
+  it('keeps the stored calendar day whatever the time part says', () => {
+    expect(formatShowDates('2027-01-30T00:00:00+00:00', null)).toBe('Saturday, January 30, 2027');
+  });
+
+  it('leaves no stray separator with no town, and no line with neither', () => {
+    expect(line({ place: null })).toContain('<strong>Saturday, January 30, 2027</strong>');
+    expect(line({ place: null, startDate: null, endDate: null })).not.toContain('<strong>');
+  });
+
+  it('reads the town from the typed address, which is all the show wizard saves', () => {
+    expect(showPlace({ location: 'Holton, Kansas' })).toBe('Holton, KS');
+    expect(showPlace({ location: 'Expo Hall\n100 Main St\nWichita, KS 67202, USA' })).toBe(
+      'Wichita, KS'
+    );
+    // The typed address wins over separate columns, which the wizard never updates.
+    expect(showPlace({ location: 'Holton, KS', city: 'Tulsa', state: 'OK' })).toBe('Holton, KS');
+  });
+
+  it('prints no place rather than a guess', () => {
+    expect(showPlace({ location: '4352 north winkle lane' })).toBeNull();
+    expect(showPlace({ location: 'Expo Center, Hall B' })).toBeNull();
+    expect(showPlace({ location: '100 Main St, KS' })).toBeNull();
+    expect(showPlace({})).toBeNull();
+  });
+
+  it('falls back to the city and state columns when no address is typed', () => {
+    expect(showPlace({ location: ' ', city: 'Tulsa', state: 'Oklahoma' })).toBe('Tulsa, OK');
+    expect(showPlace({ city: 'Tulsa' })).toBe('Tulsa');
+  });
+
+  const client = (result: { data: unknown; error: unknown }) =>
+    ({
+      from: () => ({ select: () => ({ in: async () => result }) }),
+    }) as unknown as Parameters<typeof withPlaces>[0];
+
+  it('adds the town to each claimed alert', async () => {
+    const data = [{ id: 'show-1', location: 'Holton, Kansas', city: null, state: null }];
+    const [got] = await withPlaces(client({ data, error: null }), [alert({ place: null })]);
+    expect(got?.place).toBe('Holton, KS');
+  });
+
+  it('still sends, without the town, when the show read fails', async () => {
+    const [got] = await withPlaces(client({ data: null, error: { code: 'X' } }), [
+      alert({ place: null }),
+    ]);
+    expect(got).toMatchObject({ showId: 'show-1', place: null });
   });
 });

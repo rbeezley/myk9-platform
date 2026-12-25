@@ -4,6 +4,7 @@ import { HttpError } from '../_shared/http/responses.ts';
 import { recordEmailLog, type EmailAttempt } from '../_shared/trialPacket/emailLog.ts';
 import { sendTrialPacketEmail, TrialPacketProviderError } from '../_shared/trialPacket/email.ts';
 import { buildFollowAlertHtml, buildFollowAlertSubject, type FollowAlert } from './email.ts';
+import { showPlace, type ShowPlaceFields } from './when.ts';
 
 const FROM_EMAIL = 'myK9Show <notifications@myk9show.com>';
 /** One run sends at most this many; the next run (10 minutes later) takes the rest. */
@@ -100,6 +101,31 @@ interface ClaimRow {
   unsubscribe_token: string;
   closes_at: string | null;
   tz: string;
+  start_date: string | null;
+  end_date: string | null;
+}
+
+/**
+ * Adds each show's town to its claimed alerts, in one read (the claim does not return it). A failed
+ * read is not a failed alert: entries are open either way, so the email goes without the place.
+ */
+export async function withPlaces(
+  supabase: SupabaseClient,
+  alerts: ClaimedAlert[]
+): Promise<ClaimedAlert[]> {
+  if (alerts.length === 0) return alerts;
+  const { data, error } = await supabase
+    .from('shows')
+    .select('id, location, city, state')
+    .in('id', [...new Set(alerts.map(alert => alert.showId))]);
+  if (error) {
+    console.error('send-club-follow-alerts: place lookup failed', { code: error.code });
+    return alerts;
+  }
+  const places = new Map(
+    ((data ?? []) as (ShowPlaceFields & { id: string })[]).map(row => [row.id, showPlace(row)])
+  );
+  return alerts.map(alert => ({ ...alert, place: places.get(alert.showId) ?? null }));
 }
 
 /** Production wiring: the service-role client, the environment and the real clock. */
@@ -113,7 +139,7 @@ export async function runWithSupabase(supabase: SupabaseClient): Promise<RunSumm
         console.error('send-club-follow-alerts: claim failed', { code: error.code });
         throw new HttpError(500, 'Failed to claim alerts.');
       }
-      return ((data ?? []) as ClaimRow[]).map(row => ({
+      const alerts = ((data ?? []) as ClaimRow[]).map(row => ({
         showId: row.show_id,
         showName: row.show_name,
         clubName: row.club_name,
@@ -121,7 +147,11 @@ export async function runWithSupabase(supabase: SupabaseClient): Promise<RunSumm
         unsubscribeToken: row.unsubscribe_token,
         closesAt: row.closes_at,
         timeZone: row.tz,
+        startDate: row.start_date,
+        endDate: row.end_date,
+        place: null,
       }));
+      return await withPlaces(supabase, alerts);
     },
     addressFor: async authUserId => {
       const { data, error } = await supabase

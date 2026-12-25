@@ -59,7 +59,9 @@ describe('ShowPublicLanding full show (MYK9-3368)', () => {
     answer(true);
     renderLanding();
 
-    expect(await screen.findByRole('note', { name: 'Full: waitlist open' })).toBeInTheDocument();
+    expect(await screen.findByRole('note', { name: 'Full: waitlist open' })).toHaveTextContent(
+      /^This show is full\. You can still join the waitlist\.$/
+    );
     expect(screen.getByTestId('waitlist')).toHaveTextContent('true');
     expect(screen.getByTestId('reason')).toHaveTextContent('enter-open');
   });

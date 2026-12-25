@@ -11,7 +11,7 @@ import { usePublicClassJudge } from './publicJudges';
 
 const STATE_LABEL: Record<PublicClassState, string> = {
   full: 'Full',
-  waitlist: 'Full, waitlist',
+  waitlist: 'Waitlist only',
 };
 
 /** MYK9-3368: inherits the host's colour and font, like the rest of the section. */
@@ -20,13 +20,17 @@ function StateTag({ state }: { state: PublicClassState }) {
     <span
       data-testid="offered-class-state"
       style={{
-        border: '1px solid currentColor',
-        borderRadius: '0.25em',
-        padding: '0 0.35em',
-        marginLeft: '0.35em',
-        fontSize: '0.8em',
-        fontWeight: 700,
-        textTransform: 'uppercase',
+        // A soft grey tint: shows on all eight styles and on browsers without color-mix().
+        background: 'rgba(128, 128, 128, 0.16)',
+        // Invisible, except in forced-colors mode, where the tint is dropped.
+        border: '1px solid transparent',
+        borderRadius: '999px',
+        padding: '0.1em 0.65em',
+        marginLeft: '0.4em',
+        fontSize: '0.85em',
+        fontWeight: 600,
+        // Some styles set their lists in capitals.
+        textTransform: 'none',
         whiteSpace: 'nowrap',
       }}
     >

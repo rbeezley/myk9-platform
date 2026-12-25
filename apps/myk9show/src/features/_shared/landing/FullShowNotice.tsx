@@ -1,3 +1,4 @@
+import { SHOW_FULL_COPY } from './pendingEntryCopy';
 import { WAITLIST_SENTENCE, WAITLIST_STATUS_LABEL } from './showWaitlistContext';
 
 /**
@@ -11,7 +12,7 @@ export function FullShowNotice() {
       role="note"
       aria-label={WAITLIST_STATUS_LABEL}
     >
-      <strong>{WAITLIST_STATUS_LABEL}.</strong> {WAITLIST_SENTENCE}
+      <strong>{SHOW_FULL_COPY.sentence}</strong> {WAITLIST_SENTENCE}
     </div>
   );
 }

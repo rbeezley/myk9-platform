@@ -97,7 +97,7 @@ describe('OfferedClassesSection full states', () => {
 
     await waitFor(() => expect(screen.getAllByTestId('offered-class-state')).toHaveLength(2));
     expect(rpc).toHaveBeenCalledWith('get_public_show_fullness', { p_show_id: 'show-1' });
-    expect(element('Interior')).toHaveTextContent('Novice A, BFull, waitlist · Advanced');
+    expect(element('Interior')).toHaveTextContent('Novice A, BWaitlist only · Advanced');
     expect(element('Container')).toHaveTextContent('Novice AFull, B');
   });
 

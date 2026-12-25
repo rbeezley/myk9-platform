@@ -4,7 +4,11 @@ import { render } from '@/test/utils/testUtils';
 import { HeadlineLandingPage } from '../HeadlineLandingPage';
 import { mockViewportWidth } from '@/test/utils/mockViewportWidth';
 import { PendingEntryCopyProvider } from '@/features/_shared/landing/PendingEntryCopyContext';
-import { CARD_PAUSED_COPY, NO_CLASSES_COPY } from '@/features/_shared/landing/pendingEntryCopy';
+import {
+  CARD_PAUSED_COPY,
+  NO_CLASSES_COPY,
+  SHOW_FULL_COPY,
+} from '@/features/_shared/landing/pendingEntryCopy';
 import { ShowFullStateContext } from '@/features/_shared/landing/showWaitlistContext';
 import { ShowHasHappenedContext } from '@/features/_shared/landing/lateEntryContactContext';
 
@@ -208,6 +212,22 @@ describe('HeadlineLandingPage', () => {
     expect(screen.queryByText(/closes in/)).toBeNull();
   });
 
+  it('states a full show in the nav as text, not as a button (MYK9-3490)', () => {
+    render(
+      <PendingEntryCopyProvider value={SHOW_FULL_COPY}>
+        <HeadlineLandingPage
+          show={null}
+          trial={null}
+          allTrials={[]}
+          entryPendingReason="show_full"
+        />
+      </PendingEntryCopyProvider>
+    );
+
+    const nav = screen.getByRole('navigation', { name: 'Show sections' });
+    expect(within(nav).getByText('Full')).toHaveClass('hd-nav-state');
+  });
+
   it('keeps date-only show dates on their own day east of Greenwich', () => {
     process.env.TZ = 'Asia/Tokyo';
 
@@ -279,7 +299,7 @@ describe('HeadlineLandingPage', () => {
     );
 
     expect(screen.queryByRole('link', { name: /enter this show/i })).toBeNull();
-    expect(screen.getByText('Entries closed')).toBeTruthy();
+    expect(screen.getByText('Entries closed')).toHaveClass('hd-nav-cta');
     expect(screen.queryByText('Classes pending')).toBeNull();
     expect(
       screen.getAllByText(/Contact the show secretary for late-entry help/i).length

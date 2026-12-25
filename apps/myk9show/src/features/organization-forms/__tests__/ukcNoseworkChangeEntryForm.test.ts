@@ -84,7 +84,6 @@ describe('UKC Nosework change entry form PDF', () => {
         dog,
         entry,
         props,
-        secretary: null,
       })
     ).toEqual({
       checkboxes: {
@@ -109,7 +108,7 @@ describe('UKC Nosework change entry form PDF', () => {
   it('fills the official UKC change entry PDF with mapped values', async () => {
     const filledBytes = await fillPdfForm(
       await readChangeEntryTemplate(),
-      buildUKCNoseworkChangeEntryFormValues({ dog, entry, props, secretary: null })
+      buildUKCNoseworkChangeEntryFormValues({ dog, entry, props })
     );
     const pdf = await PDFDocument.load(filledBytes);
     const form = pdf.getForm();

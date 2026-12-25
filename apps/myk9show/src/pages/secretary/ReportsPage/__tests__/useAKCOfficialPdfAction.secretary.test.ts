@@ -1,6 +1,6 @@
 /**
- * MYK9-3572: the transfer and change-entry forms print the show Secretary, so they must not
- * download while that name is unread, being re-read, or failed to read.
+ * MYK9-3572: the AKC transfer form prints the show Secretary, so it must not download while that
+ * name is unread, being re-read, or failed to read. The UKC change-entry form has no Secretary.
  */
 import { describe, it, expect, vi } from 'vitest';
 import { renderHook } from '@testing-library/react';
@@ -12,23 +12,27 @@ const read = {
   secretaryRead: { isError: false, hasData: true, fetchStatus: 'idle' },
 };
 
+const useEntryFormDataMock = vi.fn();
 vi.mock('@/hooks/queries/useEntryFormData', () => ({
-  useEntryFormData: () => ({
-    ...read,
-    dogs: [
-      {
-        dogId: 'd1',
-        callName: 'Rex',
-        breed: 'Beagle',
-        owner: {},
-        entries: [{ id: 'e1', classId: 'c1', element: 'Interior', level: 'Novice' }],
-      },
-    ],
-    secretary: null,
-    trials: [],
-    isLoading: false,
-    isError: false,
-  }),
+  useEntryFormData: (options: unknown) => {
+    useEntryFormDataMock(options);
+    return {
+      ...read,
+      dogs: [
+        {
+          dogId: 'd1',
+          callName: 'Rex',
+          breed: 'Beagle',
+          owner: {},
+          entries: [{ id: 'e1', classId: 'c1', element: 'Interior', level: 'Novice' }],
+        },
+      ],
+      secretary: null,
+      trials: [],
+      isLoading: false,
+      isError: false,
+    };
+  },
 }));
 
 const propsFor = (registryId: 'AKC' | 'UKC'): ReportProps => ({
@@ -59,37 +63,58 @@ function action(reportType: string, registryId: 'AKC' | 'UKC') {
   return result.current;
 }
 
-describe.each([
-  ['akc-scent-work-transfer-form', 'AKC'],
-  ['ukc-nosework-change-entry-form', 'UKC'],
-] as const)('%s and the Secretary read', (reportType, registry) => {
-  it('downloads once the Secretary is read', () => {
-    Object.assign(read, { secretaryUnread: false, secretaryRead: { isError: false } });
-    expect(action(reportType, registry)?.disabled).toBe(false);
+describe('AKC transfer form and the Secretary read', () => {
+  const transfer = () => action('akc-scent-work-transfer-form', 'AKC');
+  const given = (secretaryUnread: boolean, isError: boolean, fetchStatus = 'idle') =>
+    Object.assign(read, {
+      secretaryUnread,
+      secretaryRead: { isError, hasData: fetchStatus !== 'paused', fetchStatus },
+    });
+
+  it('asks for the Secretary and downloads once it is read', () => {
+    given(false, false);
+    expect(transfer()?.disabled).toBe(false);
+    expect(useEntryFormDataMock).toHaveBeenLastCalledWith(
+      expect.objectContaining({ withSecretary: true })
+    );
+    // The mock has no Secretary, so the settled read is genuinely missing one.
+    expect(transfer()?.missingFieldLabels).toContain('Trial Secretary');
   });
 
-  it('waits while the Secretary is being re-read', () => {
-    Object.assign(read, { secretaryUnread: true, secretaryRead: { isError: false } });
-    expect(action(reportType, registry)?.disabled).toBe(true);
-    expect(action(reportType, registry)?.disabledReason).toBeUndefined();
+  it('waits while the Secretary is being re-read, without calling it missing', () => {
+    given(true, false, 'fetching');
+    expect(transfer()?.disabled).toBe(true);
+    expect(transfer()?.disabledReason).toBeUndefined();
+    expect(transfer()?.missingFieldLabels).toEqual([]);
   });
 
   it('says so when the Secretary could not be read', () => {
-    Object.assign(read, { secretaryUnread: true, secretaryRead: { isError: true } });
-    expect(action(reportType, registry)?.disabled).toBe(true);
-    expect(action(reportType, registry)?.disabledReason).toBe(
+    given(true, true);
+    expect(transfer()?.disabled).toBe(true);
+    expect(transfer()?.disabledReason).toBe(
       'The show Secretary could not be read. Reload the page to try again.'
     );
+    expect(transfer()?.missingFieldLabels).toEqual([]);
   });
 
   it('says to reconnect when offline with no Secretary read yet', () => {
+    given(true, false, 'paused');
+    expect(transfer()?.disabled).toBe(true);
+    expect(transfer()?.disabledReason).toBe(
+      'You are offline. Reconnect to read the show Secretary.'
+    );
+  });
+});
+
+describe('UKC change-entry form', () => {
+  it('neither reads nor waits for a Secretary it does not print', () => {
     Object.assign(read, {
       secretaryUnread: true,
-      secretaryRead: { isError: false, hasData: false, fetchStatus: 'paused' },
+      secretaryRead: { isError: true, hasData: false, fetchStatus: 'idle' },
     });
-    expect(action(reportType, registry)?.disabled).toBe(true);
-    expect(action(reportType, registry)?.disabledReason).toBe(
-      'You are offline. Reconnect to read the show Secretary.'
+    expect(action('ukc-nosework-change-entry-form', 'UKC')?.disabled).toBe(false);
+    expect(useEntryFormDataMock).toHaveBeenLastCalledWith(
+      expect.objectContaining({ withSecretary: false })
     );
   });
 });

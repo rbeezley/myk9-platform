@@ -1,8 +1,4 @@
-import type {
-  EntryFormDog,
-  EntryFormEntry,
-  EntryFormSecretary,
-} from '@/lib/reports/entryFormTypes';
+import type { EntryFormDog, EntryFormEntry } from '@/lib/reports/entryFormTypes';
 import type { ReportProps } from '@/lib/reports/types';
 import type { PdfFormFillValues } from './pdfForm';
 import { UKC_NOSEWORK_CHANGE_ENTRY_FORM_FIELDS } from './ukcNoseworkChangeEntryFormFields';
@@ -11,7 +7,6 @@ export function buildUKCNoseworkChangeEntryFormValues(input: {
   dog: EntryFormDog;
   entry: EntryFormEntry;
   props: ReportProps;
-  secretary: EntryFormSecretary | null;
 }): PdfFormFillValues {
   const { dog, entry, props } = input;
   const text: NonNullable<PdfFormFillValues['text']> = {};

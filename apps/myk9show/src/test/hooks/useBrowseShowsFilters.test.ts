@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { describe, it, expect } from 'vitest';
 import { useBrowseShowsFilters, disciplineMatchesEvent } from '@/hooks/useBrowseShowsFilters';
 import type { Show } from '@/types/show-types';
+import type { SyncableShowEntry } from '@/store/entryStore';
 
 // The browse filter hooks read their state from the query string
 // (MYK9-221, `useUrlFilters`), so they need a router in scope.
@@ -427,6 +428,38 @@ describe('useBrowseShowsFilters — Managing view (status) filter (MYK9-798)', (
     expect(result.current.hasActiveFilters).toBe(true);
   });
 
+  it('keeps a show the manager entered under Open on Managing (MYK9-3562)', async () => {
+    const show = makeShow({
+      id: 'entered',
+      status: 'published',
+      entryOpenDate: localISODate(-5),
+      entryCloseDate: localISODate(40),
+      onlineEntriesEnabled: true,
+    });
+    const entries = [{ showId: 'entered', status: 'submitted' } as unknown as SyncableShowEntry];
+
+    const { result } = renderHook(
+      () =>
+        useBrowseShowsFilters({
+          // A draft with the same window is not open for entries.
+          shows: [show, { ...show, id: 'draft', status: 'draft' }],
+          entries,
+          userContext: null,
+          selectedTab: 'managing',
+        }),
+      { wrapper }
+    );
+
+    act(() => {
+      result.current.setFilters(prev => ({ ...prev, entryStatus: 'open' }));
+    });
+
+    await waitFor(() => {
+      expect(result.current.hasActiveFilters).toBe(true);
+      expect(result.current.filteredShows.map(s => s.id)).toEqual(['entered']);
+    });
+  });
+
   it('is inert on any tab other than managing', async () => {
     const shows = [
       makeShow({ id: 'draft-1', status: 'draft' }),
@@ -450,7 +483,7 @@ describe('useBrowseShowsFilters — Managing view (status) filter (MYK9-798)', (
       result.current.setFilters(prev => ({ ...prev, status: 'completed' }));
     });
 
-    // `status` is only ever set by the Managing tab's own view tabs; on any
+    // `status` is only ever set by the Managing tab's own filter; on any
     // other tab it must not silently hide shows.
     await waitFor(() => {
       expect(result.current.filteredShows.map(s => s.id).sort()).toEqual([

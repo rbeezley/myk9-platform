@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useState } from 'react';
 import { act, fireEvent, render, screen } from '@/test/utils/testUtils';
 import { MonthScrubber } from './MonthScrubber';
+import type { Show } from '@/types/show-types';
 
 const scrollIntoViewMock = vi.fn();
 
@@ -284,5 +285,23 @@ describe('MonthScrubber', () => {
 
     expect(screen.getByText('Swipe for later months')).toHaveClass('sm:hidden');
     expect(screen.getByRole('radiogroup')).not.toHaveTextContent('Swipe for later months');
+  });
+});
+
+describe('MonthScrubber counts on a manager page (MYK9-3562)', () => {
+  const show = (id: string, date: string) =>
+    ({ id, startDate: date, endDate: date, status: 'published' }) as Show;
+  const shows = [show('past', '2001-01-10'), show('next', '2999-01-10')];
+
+  it('counts every show on All when the set includes past shows', () => {
+    render(<MonthScrubber shows={shows} value="all" onChange={() => {}} countScope="all" />);
+    expect(screen.getByRole('radio', { name: 'All, 2 shows' })).toHaveTextContent('2shows');
+  });
+
+  it('counts upcoming shows on All, and says so, otherwise', () => {
+    render(<MonthScrubber shows={shows} value="all" onChange={() => {}} countScope="upcoming" />);
+    expect(screen.getByRole('radio', { name: 'All upcoming, 1 show' })).toHaveTextContent(
+      '1upcoming'
+    );
   });
 });

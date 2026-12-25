@@ -200,9 +200,9 @@ export function useBrowseShowsFilters({
     let filtered = filterShowsForTab(selectedTab, shows, entries, userContext);
 
     // Managing view (status): inert everywhere but the Managing tab, whose own
-    // view tabs are the only UI that ever sets it.
+    // Filter button's Show status group (or a `?status=` link) sets it.
     if (selectedTab === 'managing' && filters.status !== 'all') {
-      filtered = filtered.filter(show => matchesManagingView(show, entries, filters.status));
+      filtered = filtered.filter(show => matchesManagingView(show, filters.status));
     }
 
     // Search filter
@@ -234,6 +234,13 @@ export function useBrowseShowsFilters({
     // Entry status filter
     if (filters.entryStatus !== 'all') {
       filtered = filtered.filter(show => {
+        // Managing asks about the show, not about the manager's own entry in it, and a draft,
+        // running or finished show is never open for entries (MYK9-3562).
+        const windowBucket =
+          filters.entryStatus === 'open' || filters.entryStatus === 'closing_soon';
+        if (selectedTab === 'managing' && windowBucket) {
+          return matchesManagingView(show, filters.entryStatus);
+        }
         const hasUserEntries = userHasEntriesForShow(show.id, entries);
         const status = getEntryStatus(show, hasUserEntries);
         // Each bucket names the ONE status it holds. `not_yet_open`,

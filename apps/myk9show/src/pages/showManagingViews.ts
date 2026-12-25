@@ -1,5 +1,5 @@
 /**
- * Find Shows' Managing tab built-in views (list-toolkit rollout, MYK9-798):
+ * The Shows page's Managing tab built-in views (list-toolkit rollout, MYK9-798):
  * Draft, Open for entries, Closing soon, In progress, Completed, Cancelled —
  * plus All. Each is a filter preset over the secretary/admin's own shows;
  * `filters.status` (`useBrowseShowsFilters.ts`) carries the selected id and is
@@ -12,10 +12,9 @@
  * lifecycle status and never overlap with the entry-window views.
  */
 
-import type { ListView } from '@/components/list-toolkit';
+import type { ListOptionsFilterField, ListView } from '@/components/list-toolkit';
 import type { Show } from '@/types/show-types';
-import type { SyncableShowEntry } from '@/store/entryStore';
-import { getEntryStatus, userHasEntriesForShow } from '@/utils/entryStatusUtils';
+import { getEntryStatus } from '@/utils/entryStatusUtils';
 
 interface ManagingViewDefinition {
   id: string;
@@ -40,36 +39,57 @@ export const MANAGING_VIEW_IDS: readonly string[] = MANAGING_VIEWS.filter(
 const LIFECYCLE_VIEW_IDS = new Set(['draft', 'in_progress', 'completed', 'cancelled']);
 
 /** The single source of truth for the Managing tab's visible rows AND every view count. */
-export function matchesManagingView(
-  show: Show,
-  entries: SyncableShowEntry[],
-  viewId: string
-): boolean {
+export function matchesManagingView(show: Show, viewId: string): boolean {
   if (viewId === 'all') return true;
   if (LIFECYCLE_VIEW_IDS.has(viewId)) return show.status === viewId;
   if (viewId === 'open' || viewId === 'closing_soon') {
     // A draft, completed, or cancelled show is never "open" or "closing soon"
     // for entries, whatever its entry-window dates say.
     if (LIFECYCLE_VIEW_IDS.has(show.status)) return false;
-    const status = getEntryStatus(show, userHasEntriesForShow(show.id, entries));
+    // The show's own entry state: the manager's own entry must not turn it into "submitted".
+    const status = getEntryStatus(show);
     return viewId === 'open' ? status.status === 'accepting' : status.status === 'closing_soon';
   }
   return false;
 }
 
-export function activeManagingViewId(status: string): string {
-  return MANAGING_VIEWS.some(view => view.id === status) ? status : 'all';
-}
+/** Views that read the entry window; "Entry status" offers these, so "Show status" does not. */
+const ENTRY_WINDOW_VIEW_IDS = new Set(['open', 'closing_soon']);
 
-export function managingViewFilters(id: string): string {
-  return MANAGING_VIEWS.find(view => view.id === id)?.id ?? 'all';
+/**
+ * The Filter button's "Show status" group (MYK9-3562): the lifecycle views with their counts. An
+ * old `?status=open` or `closing_soon` link still narrows, so its value is listed while picked.
+ */
+export function buildShowStatusField(
+  views: ListView[],
+  status: string,
+  onChange: (status: string) => void
+): ListOptionsFilterField {
+  const all = views.find(view => view.id === 'all');
+  return {
+    kind: 'options',
+    key: 'showStatus',
+    label: 'Show status',
+    allOption: { label: 'All', ...(typeof all?.count === 'number' ? { count: all.count } : {}) },
+    value: status === 'all' ? null : status,
+    onChange: value => onChange(value ?? 'all'),
+    options: views
+      .filter(
+        view => view.id !== 'all' && (!ENTRY_WINDOW_VIEW_IDS.has(view.id) || view.id === status)
+      )
+      .map(view => ({
+        value: view.id,
+        label: view.label,
+        ...(typeof view.count === 'number' ? { count: view.count } : {}),
+      })),
+  };
 }
 
 /** Every built-in Managing view with its count over the secretary/admin's own shows. */
-export function buildManagingViews(shows: Show[], entries: SyncableShowEntry[]): ListView[] {
+export function buildManagingViews(shows: Show[]): ListView[] {
   return MANAGING_VIEWS.map(view => ({
     id: view.id,
     label: view.label,
-    count: shows.filter(show => matchesManagingView(show, entries, view.id)).length,
+    count: shows.filter(show => matchesManagingView(show, view.id)).length,
   }));
 }

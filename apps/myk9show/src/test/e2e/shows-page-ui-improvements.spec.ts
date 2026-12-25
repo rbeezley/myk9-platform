@@ -46,7 +46,8 @@ test.describe('Shows Page - Labelled Filters', () => {
     await expect(page.getByText(/^Showing \d+ of \d+ shows?\.$/)).toBeVisible();
 
     await page.getByRole('button', { name: 'Show all shows' }).click();
-    await expect(page.getByText(/^Showing (all )?\d+ shows?\.$/)).toBeVisible();
+    // A manager's unfiltered list draws no count sentence; the month All tile is the count.
+    await expect(page.getByRole('button', { name: 'Show all shows' })).toHaveCount(0);
   });
 });
 

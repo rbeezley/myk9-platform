@@ -113,7 +113,7 @@ test.describe('Shows list with a detail pane', () => {
     await openWideList(page);
 
     // Nothing open: Find Shows is the page, full width, with one search and no list pane.
-    await expect(page.getByRole('heading', { name: 'Find Shows', level: 1 })).toBeVisible({
+    await expect(page.getByRole('heading', { name: 'Shows', exact: true, level: 1 })).toBeVisible({
       timeout: 20_000,
     });
     await expect(showsList(page)).toHaveCount(0);
@@ -229,7 +229,7 @@ test.describe('Shows list with a detail pane', () => {
     await page.setViewportSize({ width: 800, height: 1000 });
     await signInAsSecretary(page, '/shows');
 
-    await expect(page.getByRole('heading', { name: 'Find Shows', level: 1 })).toBeVisible({
+    await expect(page.getByRole('heading', { name: 'Shows', exact: true, level: 1 })).toBeVisible({
       timeout: 20_000,
     });
     await expect(showsList(page)).toHaveCount(0);

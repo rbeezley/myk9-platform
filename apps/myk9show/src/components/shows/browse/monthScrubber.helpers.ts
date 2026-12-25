@@ -5,7 +5,7 @@ import { getEntryStatus } from '@/utils/entryStatusUtils';
 export type MonthDot = 'open' | 'closing' | 'muted';
 
 export interface MonthTile {
-  /** `'all'` for the All-upcoming tile, else `YYYY-MM` (local calendar). */
+  /** `'all'` for the All tile, else `YYYY-MM` (local calendar). */
   key: string;
   /** Short label: `ALL` or a three-letter month. */
   label: string;
@@ -22,7 +22,14 @@ export const MONTHS_AHEAD = 12;
 export const MAX_DOTS = 6;
 export const ALL_MONTHS_KEY = 'all';
 
+export type MonthAllScope = 'upcoming' | 'all';
+
 const MONTH_KEY_PATTERN = /^\d{4}-(0[1-9]|1[0-2])$/;
+
+/** The month key of a local `Date`. */
+export function monthKeyOfDate(date: Date): string {
+  return keyFor(date.getFullYear(), date.getMonth());
+}
 
 /** `YYYY-MM` from local calendar components of a date-only or ISO string. */
 export function monthKeyOf(dateValue: string | undefined): string | null {
@@ -78,7 +85,8 @@ function unknownDot(status: never): MonthDot {
   return 'muted';
 }
 
-function isUpcoming(show: Show, startOfToday: Date): boolean {
+/** Whether the show has not ended before `startOfToday` (local calendar). */
+export function isUpcomingShow(show: Show, startOfToday: Date): boolean {
   const end = show.endDate || show.startDate;
   const [y, m, d] = end.split('T')[0].split('-').map(Number);
   if (![y, m, d].every(Number.isFinite)) return false;
@@ -86,7 +94,7 @@ function isUpcoming(show: Show, startOfToday: Date): boolean {
 }
 
 /**
- * Build the scrubber tiles: an All-upcoming tile followed by one tile per month
+ * Build the scrubber tiles: an All tile followed by one tile per month
  * from `MONTHS_BACK` months before `now` through `MONTHS_AHEAD` months after.
  * Shows outside that window are counted on no tile unless that month is the
  * selected URL value (the All tile still counts upcoming ones); a show with no
@@ -95,7 +103,9 @@ function isUpcoming(show: Show, startOfToday: Date): boolean {
 export function buildMonthTiles(
   shows: Show[],
   now: Date = new Date(),
-  selectedKey?: string
+  selectedKey?: string,
+  /** What the All tile counts: upcoming shows, or every show given (the Managing tab). */
+  allScope: MonthAllScope = 'upcoming'
 ): MonthTile[] {
   const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   const currentKey = keyFor(now.getFullYear(), now.getMonth());
@@ -110,14 +120,15 @@ export function buildMonthTiles(
     byMonth.set(key, bucket);
   }
 
-  const upcoming = sorted.filter(show => isUpcoming(show, startOfToday));
+  const inAll =
+    allScope === 'all' ? sorted : sorted.filter(show => isUpcomingShow(show, startOfToday));
   const tiles: MonthTile[] = [
     {
       key: ALL_MONTHS_KEY,
       label: 'ALL',
       year: null,
-      count: upcoming.length,
-      dots: upcoming.slice(0, MAX_DOTS).map(dotFor),
+      count: inAll.length,
+      dots: inAll.slice(0, MAX_DOTS).map(dotFor),
       isPast: false,
     },
   ];

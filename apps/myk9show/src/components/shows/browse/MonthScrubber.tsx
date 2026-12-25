@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, type KeyboardEvent } from 'react';
 import { cn } from '@/lib/utils';
+import { pluralize } from '@/utils/pluralize';
 import type { Show } from '@/types/show-types';
 import {
   ALL_MONTHS_KEY,
   buildMonthTiles,
+  type MonthAllScope,
   type MonthDot,
   type MonthTile,
 } from './monthScrubber.helpers';
@@ -15,6 +17,11 @@ interface MonthScrubberProps {
   value: string;
   onChange: (key: string) => void;
   className?: string;
+  /**
+   * Managers' page (MYK9-3562): every tile says what its number counts ("2 shows"), and the All
+   * tile says whether it holds upcoming shows or all of them. Absent: the number stands alone.
+   */
+  countScope?: MonthAllScope;
 }
 
 const DOT_CLASS: Record<MonthDot, string> = {
@@ -23,13 +30,16 @@ const DOT_CLASS: Record<MonthDot, string> = {
   muted: 'bg-muted-foreground',
 };
 
-function tileAriaLabel(tile: MonthTile): string {
-  if (tile.key === ALL_MONTHS_KEY) return `All upcoming, ${tile.count} shows`;
+function tileAriaLabel(tile: MonthTile, allScope: MonthAllScope = 'upcoming'): string {
+  if (tile.key === ALL_MONTHS_KEY) {
+    const set = allScope === 'all' ? 'All' : 'All upcoming';
+    return `${set}, ${tile.count} ${pluralize(tile.count, 'show')}`;
+  }
   const month = new Date(`${tile.key}-01T00:00:00`).toLocaleDateString('en-US', {
     month: 'long',
     year: 'numeric',
   });
-  return `${month}, ${tile.count} ${tile.count === 1 ? 'show' : 'shows'}`;
+  return `${month}, ${tile.count} ${pluralize(tile.count, 'show')}`;
 }
 
 /**
@@ -64,8 +74,17 @@ function startStripAt(strip: HTMLElement, tile: HTMLElement) {
   strip.scrollLeft = tileRight > left + strip.clientWidth + 0.5 ? goal : left;
 }
 
-export function MonthScrubber({ shows, value, onChange, className }: MonthScrubberProps) {
-  const tiles = useMemo(() => buildMonthTiles(shows, new Date(), value), [shows, value]);
+export function MonthScrubber({
+  shows,
+  value,
+  onChange,
+  className,
+  countScope,
+}: MonthScrubberProps) {
+  const tiles = useMemo(
+    () => buildMonthTiles(shows, new Date(), value, countScope),
+    [shows, value, countScope]
+  );
   const selectedRef = useRef<HTMLButtonElement>(null);
   const stripRef = useRef<HTMLDivElement>(null);
   const groupRef = useRef<HTMLDivElement>(null);
@@ -160,7 +179,7 @@ export function MonthScrubber({ shows, value, onChange, className }: MonthScrubb
         type="button"
         role="radio"
         aria-checked={selected}
-        aria-label={tileAriaLabel(tile)}
+        aria-label={tileAriaLabel(tile, countScope)}
         data-past={tile.isPast ? 'true' : undefined}
         tabIndex={selected ? 0 : -1}
         onClick={() => onChange(tile.key)}
@@ -197,9 +216,18 @@ export function MonthScrubber({ shows, value, onChange, className }: MonthScrubb
           )}
         >
           {tile.count}
+          {countScope && tile.key !== ALL_MONTHS_KEY && (
+            <span className="ml-1 text-xs font-medium text-muted-foreground">
+              {pluralize(tile.count, 'show')}
+            </span>
+          )}
         </span>
         {tile.key === ALL_MONTHS_KEY ? (
-          <span className="hidden text-xs font-semibold text-primary sm:inline">upcoming</span>
+          <span
+            className={cn('text-xs font-semibold text-primary sm:inline', !countScope && 'hidden')}
+          >
+            {countScope === 'all' ? pluralize(tile.count, 'show') : 'upcoming'}
+          </span>
         ) : (
           <span className="hidden h-1.5 gap-[3px] sm:flex" aria-hidden="true">
             {tile.dots.map((dot, i) => (

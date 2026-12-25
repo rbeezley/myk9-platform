@@ -2,9 +2,8 @@ import { describe, it, expect } from 'vitest';
 import type { Show } from '@/types/show-types';
 import {
   MANAGING_VIEW_IDS,
-  activeManagingViewId,
   buildManagingViews,
-  managingViewFilters,
+  buildShowStatusField,
   matchesManagingView,
 } from '../showManagingViews';
 
@@ -56,19 +55,17 @@ describe('showManagingViews', () => {
   });
 
   it('matches lifecycle views (draft/in_progress/completed/cancelled) directly on show.status', () => {
-    expect(matchesManagingView(makeShow({ id: 's1', status: 'draft' }), [], 'draft')).toBe(true);
-    expect(
-      matchesManagingView(makeShow({ id: 's2', status: 'in_progress' }), [], 'in_progress')
-    ).toBe(true);
-    expect(matchesManagingView(makeShow({ id: 's3', status: 'completed' }), [], 'completed')).toBe(
+    expect(matchesManagingView(makeShow({ id: 's1', status: 'draft' }), 'draft')).toBe(true);
+    expect(matchesManagingView(makeShow({ id: 's2', status: 'in_progress' }), 'in_progress')).toBe(
       true
     );
-    expect(matchesManagingView(makeShow({ id: 's4', status: 'cancelled' }), [], 'cancelled')).toBe(
+    expect(matchesManagingView(makeShow({ id: 's3', status: 'completed' }), 'completed')).toBe(
       true
     );
-    expect(matchesManagingView(makeShow({ id: 's5', status: 'draft' }), [], 'completed')).toBe(
-      false
+    expect(matchesManagingView(makeShow({ id: 's4', status: 'cancelled' }), 'cancelled')).toBe(
+      true
     );
+    expect(matchesManagingView(makeShow({ id: 's5', status: 'draft' }), 'completed')).toBe(false);
   });
 
   it('"open" matches a published show currently accepting entries', () => {
@@ -78,8 +75,8 @@ describe('showManagingViews', () => {
       entryOpenDate: localISODate(-5),
       entryCloseDate: localISODate(20),
     });
-    expect(matchesManagingView(show, [], 'open')).toBe(true);
-    expect(matchesManagingView(show, [], 'closing_soon')).toBe(false);
+    expect(matchesManagingView(show, 'open')).toBe(true);
+    expect(matchesManagingView(show, 'closing_soon')).toBe(false);
   });
 
   it('"closing_soon" matches a published show within 7 days of its entry close', () => {
@@ -89,8 +86,8 @@ describe('showManagingViews', () => {
       entryOpenDate: localISODate(-10),
       entryCloseDate: localISODate(3),
     });
-    expect(matchesManagingView(show, [], 'closing_soon')).toBe(true);
-    expect(matchesManagingView(show, [], 'open')).toBe(false);
+    expect(matchesManagingView(show, 'closing_soon')).toBe(true);
+    expect(matchesManagingView(show, 'open')).toBe(false);
   });
 
   it('a draft show never matches "open" or "closing_soon" even with an entry window set', () => {
@@ -100,8 +97,8 @@ describe('showManagingViews', () => {
       entryOpenDate: localISODate(-5),
       entryCloseDate: localISODate(20),
     });
-    expect(matchesManagingView(show, [], 'open')).toBe(false);
-    expect(matchesManagingView(show, [], 'closing_soon')).toBe(false);
+    expect(matchesManagingView(show, 'open')).toBe(false);
+    expect(matchesManagingView(show, 'closing_soon')).toBe(false);
   });
 
   it('"all" matches every show', () => {
@@ -110,7 +107,7 @@ describe('showManagingViews', () => {
       makeShow({ id: 's2', status: 'cancelled' }),
     ];
     for (const show of shows) {
-      expect(matchesManagingView(show, [], 'all')).toBe(true);
+      expect(matchesManagingView(show, 'all')).toBe(true);
     }
   });
 
@@ -134,8 +131,8 @@ describe('showManagingViews', () => {
       makeShow({ id: 'cancelled-1', status: 'cancelled' }),
     ];
 
-    const views = buildManagingViews(shows, []);
-    const countFor = (id: string) => shows.filter(s => matchesManagingView(s, [], id)).length;
+    const views = buildManagingViews(shows);
+    const countFor = (id: string) => shows.filter(s => matchesManagingView(s, id)).length;
 
     expect(views).toEqual([
       { id: 'all', label: 'All', count: countFor('all') },
@@ -152,12 +149,20 @@ describe('showManagingViews', () => {
     expect(views.find(v => v.id === 'closing_soon')?.count).toBe(1);
   });
 
-  it('activeManagingViewId and managingViewFilters round-trip every id, falling back to "all"', () => {
-    for (const id of ['all', ...MANAGING_VIEW_IDS]) {
-      expect(activeManagingViewId(id)).toBe(id);
-      expect(managingViewFilters(id)).toBe(id);
-    }
-    expect(activeManagingViewId('bogus')).toBe('all');
-    expect(managingViewFilters('bogus')).toBe('all');
+  it('"Show status" lists the lifecycle views; the entry-window ones only while picked', () => {
+    const views = buildManagingViews([makeShow({ id: 's1', status: 'draft' })]);
+    const field = buildShowStatusField(views, 'all', () => {});
+    expect(field.value).toBeNull();
+    expect(field.allOption).toEqual({ label: 'All', count: 1 });
+    expect(field.options.map(o => o.value)).toEqual([
+      'draft',
+      'in_progress',
+      'completed',
+      'cancelled',
+    ]);
+    // An old ?status=open link still narrows, so it stays visible and removable.
+    expect(buildShowStatusField(views, 'open', () => {}).options.map(o => o.value)).toContain(
+      'open'
+    );
   });
 });

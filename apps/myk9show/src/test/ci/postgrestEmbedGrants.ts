@@ -24,7 +24,7 @@ export interface EmbedItem {
 }
 
 /** Top-level comma-separated items of one paren level of a select string. */
-function splitTopLevel(s: string): string[] {
+export function splitTopLevel(s: string): string[] {
   let depth = 0;
   let start = 0;
   const items: string[] = [];
@@ -189,6 +189,23 @@ function stringValue(
     );
   }
   if (ts.isIdentifier(node)) return resolveConst(ctx, file, info, node.text, depth, seen);
+  // `'a, ' + B` and `['a', B].join(', ')`, the other ways a column list is assembled.
+  if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.PlusToken) {
+    const left = rec(node.left);
+    const right = rec(node.right);
+    return left === null && right === null ? null : (left ?? ' ') + (right ?? ' ');
+  }
+  if (
+    ts.isCallExpression(node) &&
+    ts.isPropertyAccessExpression(node.expression) &&
+    node.expression.name.text === 'join' &&
+    ts.isArrayLiteralExpression(node.expression.expression)
+  ) {
+    const separator = node.arguments.length ? rec(node.arguments[0]) : ',';
+    return separator === null
+      ? null
+      : node.expression.expression.elements.map(el => rec(el) ?? ' ').join(separator);
+  }
   if (
     ts.isParenthesizedExpression(node) ||
     ts.isAsExpression(node) ||
@@ -220,16 +237,23 @@ function baseOfChain(expr: ts.Expression, val: (n: ts.Node) => string | null): s
   }
 }
 
+export interface SelectSite {
+  line: number;
+  base: string;
+  /** The select string after constant resolution. */
+  select: string;
+}
+
 /**
- * Every `.from('<base>')...select('<string with embeds>')` chain in a source file.
+ * Every `.from('<base>')...select('<string>')` chain in a source file.
  * `${CONST}` substitutions resolve through top-level string constants in this file
  * or imported (relative / `@/`) from a file `readFile` can supply.
  */
-export function findEmbedSites(
+export function findSelectSites(
   source: string,
   fileName = 'f.ts',
   readFile?: ReadFile
-): EmbedSite[] {
+): SelectSite[] {
   if (!source.includes('.select(')) return [];
   const sf = parse(fileName, source);
   const info = infoOf(sf);
@@ -237,7 +261,7 @@ export function findEmbedSites(
   if (readFile && !cache) parsedFiles.set(readFile, (cache = new Map()));
   const ctx: Ctx = { readFile, cache: cache ?? new Map() };
   const val = (n: ts.Node) => stringValue(n, ctx, fileName, info);
-  const sites: EmbedSite[] = [];
+  const sites: SelectSite[] = [];
   const visit = (node: ts.Node) => {
     if (
       ts.isCallExpression(node) &&
@@ -245,14 +269,12 @@ export function findEmbedSites(
       node.expression.name.text === 'select' &&
       node.arguments.length >= 1
     ) {
-      const sel = val(node.arguments[0]);
-      if (sel && sel.includes('(')) {
+      const select = val(node.arguments[0]);
+      if (select) {
         const base = baseOfChain(node.expression.expression, val);
         if (base) {
           const line = sf.getLineAndCharacterOfPosition(node.getStart()).line + 1;
-          for (const { name, star } of extractEmbedItems(sel)) {
-            sites.push({ line, base, embed: name, star, select: sel.replace(/\s+/g, ' ').trim() });
-          }
+          sites.push({ line, base, select });
         }
       }
     }
@@ -260,4 +282,22 @@ export function findEmbedSites(
   };
   visit(sf);
   return sites;
+}
+
+/** The embeds of every select chain in a source file (see `findSelectSites`). */
+export function findEmbedSites(
+  source: string,
+  fileName = 'f.ts',
+  readFile?: ReadFile
+): EmbedSite[] {
+  return findSelectSites(source, fileName, readFile).flatMap(({ line, base, select }) => {
+    const collapsed = select.replace(/\s+/g, ' ').trim();
+    return extractEmbedItems(select).map(({ name, star }) => ({
+      line,
+      base,
+      embed: name,
+      star,
+      select: collapsed,
+    }));
+  });
 }

@@ -355,7 +355,7 @@ describe('postgrest embed grants guard: repository', () => {
   it('every embed target is readable by the roles that read its base table', () => {
     const tracked = execFileSync(
       'git',
-      ['ls-files', '-z', '--', 'apps/myk9show/src', 'packages/*/src'],
+      ['ls-files', '-z', '--', 'apps/myk9show/src', 'packages/*/src/**'],
       { cwd: REPO_ROOT, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }
     )
       .split('\0')

@@ -42,10 +42,15 @@ export const FK_HINT_TARGETS: Readonly<Record<string, string>> = {
 
 /**
  * Base relations (`.from('<name>')`) that are real but outside the section A
- * contract, e.g. views, so there is no grant row to compare against. Empty:
- * add one only with a reason naming what the relation is.
+ * contract, e.g. views, so there is no grant row to compare against. Add one
+ * only with a reason naming what the relation is.
  */
-export const UNKNOWN_BASES: ReadonlyMap<string, string> = new Map<string, string>([]);
+export const UNKNOWN_BASES: ReadonlyMap<string, string> = new Map<string, string>([
+  [
+    'view_authenticated_entry_results',
+    'owner-run view over entries, granted SELECT to authenticated only (20261029043900)',
+  ],
+]);
 
 /** Embed names that cannot be checked at all. Empty: add one only with a reason. */
 export const UNRESOLVABLE_EMBEDS: ReadonlySet<string> = new Set<string>();

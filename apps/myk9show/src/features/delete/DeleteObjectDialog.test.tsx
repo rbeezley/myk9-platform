@@ -317,7 +317,7 @@ describe('DeleteObjectDialog three states', () => {
   it.each(['trial', 'class', 'entry'] as const)(
     'blocked %s: links to Withdraw / Pull on the entries page',
     async kind => {
-      mocks.preview.mockResolvedValue(counts({ entries: 2, scored: 1, blocking: 1 }));
+      mocks.preview.mockResolvedValue(counts({ entries: 2, paid: 1, blocking: 1 }));
       renderDialog(kind, [{ id: `${kind}-1`, name: 'X', context: ctx }]);
 
       const dialog = await screen.findByRole('alertdialog');
@@ -329,6 +329,16 @@ describe('DeleteObjectDialog three states', () => {
       expect(within(dialog).getByRole('button', { name: `Delete ${kind}` })).toBeDisabled();
     }
   );
+
+  // MYK9-3544: no Withdraw or Pull clears a score, so the box offers neither.
+  it.each(['trial', 'class'] as const)('scored %s: no Withdraw / Pull link', async kind => {
+    mocks.preview.mockResolvedValue(counts({ entries: 2, paid: 1, scored: 1, blocking: 2 }));
+    renderDialog(kind, [{ id: `${kind}-1`, name: 'X', context: ctx }]);
+
+    const dialog = await screen.findByRole('alertdialog');
+    expect(await within(dialog).findByTestId('delete-blocked-reason')).toBeVisible();
+    expect(within(dialog).queryByRole('link', { name: 'Withdraw / Pull entries' })).toBeNull();
+  });
 
   it('following the blocked-action link closes the dialog (the target page may already be open)', async () => {
     mocks.preview.mockResolvedValue(counts({ entries: 2, scored: 1, blocking: 1 }));

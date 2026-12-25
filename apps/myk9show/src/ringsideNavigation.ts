@@ -1,6 +1,6 @@
 /**
- * Paths that get the offline document shell: ringside scoring, Find Shows and
- * My Shows, `/exhibitor/entries` (MYK9-1539). The shell is account-agnostic
+ * Paths that get the offline document shell: ringside scoring, the judge home,
+ * Find Shows and My Shows, `/exhibitor/entries` (MYK9-1539). The shell is account-agnostic
  * HTML; what a visitor sees offline is decided by the app's own boot. A
  * signed-out boot never reads the shows replica (useBrowseShowsList, MYK9-780)
  * and My Shows is behind the auth guard. Only `/exhibitor/entries` is listed,
@@ -21,6 +21,9 @@ export const OFFLINE_SHELL_ALLOWLIST: RegExp[] = [
   // The installed app's start_url (MYK9-1674): a cold offline launch must get the shell.
   /^\/app(?:[/?]|$)/,
   /^\/at-show(?:[/?]|$)/,
+  // MYK9-3568: judge home. Behind ProtectedRoute (JUDGE or SITE_ADMIN), and it
+  // reads the saved assignments, so a reload at the ring opens the app.
+  /^\/judge\/dashboard\/?(?:\?|$)/,
   /^\/shows(?:[/?]|$)/,
   /^\/exhibitor\/entries(?:[/?]|$)/,
   // MYK9-3134: paper scoresheet class list and single entry.

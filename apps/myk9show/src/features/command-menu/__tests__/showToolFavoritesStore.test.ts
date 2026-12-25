@@ -325,4 +325,15 @@ describe('My Tools favorites store (MYK9-3255)', () => {
     expect(readDeviceFavorites('ann')).toMatchObject({ ids: [], pending: true });
     expect(readDeviceFavorites('ann').unmerged).toBeUndefined();
   });
+
+  it('drops the additions mark in a tab still holding it once another tab has sent', async () => {
+    useShowToolFavoritesStore.getState().load('ann');
+    useShowToolFavoritesStore.getState().toggle('show-tool-access-codes');
+    const otherTab = useShowToolFavoritesStore.getState().favorites;
+    service.loadPreferences.mockResolvedValue(serverWith());
+    await useShowToolFavoritesStore.getState().sync();
+    useShowToolFavoritesStore.setState({ userId: 'ann', favorites: otherTab });
+    useShowToolFavoritesStore.getState().load('ann');
+    expect(useShowToolFavoritesStore.getState().favorites.unmerged).toBeUndefined();
+  });
 });

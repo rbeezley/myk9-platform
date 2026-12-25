@@ -55,7 +55,11 @@ function writeDeviceFavorites(userId: string, favorites: DeviceFavorites): void 
  */
 function freshest(userId: string, inMemory: DeviceFavorites | null): DeviceFavorites {
   const saved = readDeviceFavorites(userId);
-  return inMemory && inMemory.changedAt >= saved.changedAt ? inMemory : saved;
+  if (!inMemory || inMemory.changedAt < saved.changedAt) return saved;
+  // Same list, but another tab has since sent it: its copy no longer marks the stars as additions.
+  const sentElsewhere =
+    inMemory.changedAt === saved.changedAt && inMemory.unmerged && !saved.unmerged;
+  return sentElsewhere ? saved : inMemory;
 }
 
 interface ShowToolFavoritesState {

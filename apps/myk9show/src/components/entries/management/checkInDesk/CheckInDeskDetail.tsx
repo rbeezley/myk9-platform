@@ -3,7 +3,13 @@ import { ClipboardCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { CheckInDeskDogCard } from './CheckInDeskDogCard';
 import { deskOwedHref, type DeskOwedLine } from './deskAmountOwed';
-import { rowsOnDay, tallyDogs, type DeskDays, isViewingToday } from './checkInDeskDay';
+import {
+  rowsOnDay,
+  tallyDogs,
+  type DeskDays,
+  isViewingToday,
+  rowIdsShownOnDay,
+} from './checkInDeskDay';
 import { groupCheckInDeskDogs, type CheckInDeskDog } from './checkInDeskModel';
 import { checkedInAllLine, checkedInDogLine } from './checkInResultLines';
 import { firstClassLine } from './firstClassForExhibitor';
@@ -58,12 +64,7 @@ export function CheckInDeskDetail({
   const dayRows = rowsOnDay(person.classRows, days, day);
   // The same count the list's chip shows: a waitlisted or pulled dog is not one of "both".
   const dogsOnDay = tallyDogs(dayRows).total;
-  // A run with no date is never folded away: nobody could tell which day to open for it.
-  const shownRowIds = new Set(dayRows.map(row => row.id));
-  for (const row of person.classRows) {
-    if (!days.dayOfClass.has(row.sourceClass.classId ?? row.sourceClass.id))
-      shownRowIds.add(row.id);
-  }
+  const shownRowIds = rowIdsShownOnDay(person.classRows, days, day);
   const anyOtherDay = person.classRows.some(row => row.dayLabel);
   const anyBusy = person.classRows.some(row => busyIds.has(row.entryId));
   const firstClass = viewingToday ? firstClassLine(person.classRows, dayClassIds) : null;

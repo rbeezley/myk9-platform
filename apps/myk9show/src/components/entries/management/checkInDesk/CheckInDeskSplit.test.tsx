@@ -210,6 +210,15 @@ describe('split-pane Check-in desk', () => {
     expect(card).toHaveTextContent('Interior');
   });
 
+  it('keeps a searched-for exhibitor open when the screen turns narrow', async () => {
+    const { user, rerender } = renderDesk();
+    await user.type(search(), '208');
+    h.width = 390;
+    rerender(<StoredRowsDesk initial={ENTRIES} reRead={() => Promise.resolve()} />);
+    expect(screen.getByRole('region', { name: 'Bea Moss' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'All exhibitors' })).toBeInTheDocument();
+  });
+
   it('takes turns on a narrow screen, keeping the day in view', async () => {
     h.width = 390;
     const { user } = renderDesk();

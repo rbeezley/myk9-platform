@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { useShowDeskScheduleRead } from '@/pages/secretary/useShowDeskScheduleRead';
 import type { EntryManagementEntry } from '@/types/entry-management-types';
@@ -49,53 +49,54 @@ export function CheckInDesk({
     () => buildCheckInDeskPeople(entries, classes, now),
     [classes, now, entries]
   );
-  const viewSwitch = <EntryFormsViewSwitch showId={showId} current="check-in" />;
+  const waiting = loading || (readPending && trials.length === 0);
+  const failed = !waiting && (unknown || readFailed);
+  const ready = !waiting && !failed;
+  // Once opened the board stays mounted through any later re-read or failure, so the search, the
+  // chosen exhibitor, a pending Undo and an open pull question are all still there afterwards.
+  const [opened, setOpened] = useState(ready);
+  if (ready && !opened) setOpened(true);
 
-  if (loading || (readPending && trials.length === 0)) {
-    return (
-      <div className="space-y-3">
-        {viewSwitch}
-        <div className="py-6 text-sm text-muted-foreground">Loading exhibitors...</div>
-      </div>
-    );
-  }
-  // The board stays mounted under a failed re-read, so the search, the chosen exhibitor, a pending
-  // Undo and an open pull question are all still there when it recovers.
-  const failed = unknown || readFailed;
   return (
     <>
-      {failed && (
+      {!ready && (
         <div className="space-y-3">
-          {viewSwitch}
-          <div className="rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm">
-            <p className="font-medium text-destructive">Couldn't load exhibitors.</p>
-            <p className="mt-1 text-muted-foreground">
-              We could not load the exhibitor list. Retry, or carry on from the class schedule.
-            </p>
-            <Button
-              variant="outline"
-              size="sm"
-              className="mt-3"
-              onClick={() => {
-                if (unknown) onRetry();
-                if (readFailed) void retry();
-              }}
-            >
-              Try again
-            </Button>
-          </div>
+          <EntryFormsViewSwitch showId={showId} current="check-in" />
+          {waiting ? (
+            <div className="py-6 text-sm text-muted-foreground">Loading exhibitors...</div>
+          ) : (
+            <div className="rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm">
+              <p className="font-medium text-destructive">Couldn't load exhibitors.</p>
+              <p className="mt-1 text-muted-foreground">
+                We could not load the exhibitor list. Retry, or carry on from the class schedule.
+              </p>
+              <Button
+                variant="outline"
+                size="sm"
+                className="mt-3"
+                onClick={() => {
+                  if (unknown) onRetry();
+                  if (readFailed) void retry();
+                }}
+              >
+                Try again
+              </Button>
+            </div>
+          )}
         </div>
       )}
-      <div hidden={failed}>
-        <CheckInDeskBoard
-          showId={showId}
-          entries={entries}
-          classes={classes}
-          people={people}
-          now={now}
-          onRefreshEntries={onRefreshEntries}
-        />
-      </div>
+      {(ready || opened) && (
+        <div hidden={!ready}>
+          <CheckInDeskBoard
+            showId={showId}
+            entries={entries}
+            classes={classes}
+            people={people}
+            now={now}
+            onRefreshEntries={onRefreshEntries}
+          />
+        </div>
+      )}
     </>
   );
 }

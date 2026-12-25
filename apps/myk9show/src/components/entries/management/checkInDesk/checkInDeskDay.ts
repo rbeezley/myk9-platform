@@ -30,26 +30,28 @@ export interface DeskDays {
   today: string | null;
   /** The day the desk opens on: today, else the next day, else the last. */
   fallback: string | null;
+  /** Where a run COUNTS: a cancelled class counts on no day. */
   dayOfClass: ReadonlyMap<string, string>;
+  /** Where a run is SHOWN: a cancelled class still sits under its own date. */
+  dateOfClass: ReadonlyMap<string, string>;
 }
 
 export function buildDeskDays(classes: readonly PeopleRosterClassInfo[], now: Date): DeskDays {
   const dayOfClass = new Map<string, string>();
-  const showDays = new Set<string>();
+  const dateOfClass = new Map<string, string>();
   let today: string | null = null;
   for (const cls of classes) {
     if (!cls.trialDate) continue;
     const day = cls.trialDate.slice(0, 10);
-    // A cancelled class's runs still belong to its day, but it does not make a show day.
-    dayOfClass.set(cls.id, day);
+    dateOfClass.set(cls.id, day);
     if (cls.cancelled) continue;
-    showDays.add(day);
+    dayOfClass.set(cls.id, day);
     if (isTrialDateToday(cls.trialDate, cls.timezone, now)) today = day;
   }
-  const all = [...showDays].sort();
+  const all = [...new Set(dayOfClass.values())].sort();
   const nowKey = now.toISOString().slice(0, 10);
   const fallback = today ?? all.find(day => day >= nowKey) ?? all.at(-1) ?? null;
-  return { all, today, fallback, dayOfClass };
+  return { all, today, fallback, dayOfClass, dateOfClass };
 }
 
 /** "Wed Mar 10" */
@@ -76,6 +78,25 @@ export function rowsOnDay(
   if (!day) return [...rows];
   return rows.filter(
     row => days.dayOfClass.get(row.sourceClass.classId ?? row.sourceClass.id) === day
+  );
+}
+
+/**
+ * The runs a day's view lists: that day's, and any with no date, which is never folded away
+ * because nobody could tell which day to open for it.
+ */
+export function rowIdsShownOnDay(
+  rows: readonly PeopleRosterClassRow[],
+  days: DeskDays,
+  day: string | null
+): Set<string> {
+  return new Set(
+    rows
+      .filter(row => {
+        const date = days.dateOfClass.get(row.sourceClass.classId ?? row.sourceClass.id);
+        return !day || !date || date === day;
+      })
+      .map(row => row.id)
   );
 }
 

@@ -417,6 +417,27 @@ describe('CheckInDesk', () => {
     expect(h.schedule.retry).toHaveBeenCalledTimes(1);
   });
 
+  it('keeps the chosen exhibitor through a failed re-read and its retry', () => {
+    const desk = (loading: boolean, unknown: boolean) => (
+      <CheckInDesk
+        showId="show-1"
+        entries={[entry()]}
+        loading={loading}
+        unknown={unknown}
+        onRetry={vi.fn()}
+        currentDate={NOW}
+      />
+    );
+    const { rerender } = render(desk(false, false));
+    pickExhibitor();
+    rerender(desk(false, true));
+    expect(screen.getByText("Couldn't load exhibitors.")).toBeInTheDocument();
+    rerender(desk(true, false));
+    expect(screen.getByText('Loading exhibitors...')).toBeInTheDocument();
+    rerender(desk(false, false));
+    expect(screen.getByRole('region', { name: 'Alice Martin' })).toBeInTheDocument();
+  });
+
   it('lets refreshed data win over the local check-in once the entry is pulled', async () => {
     const { user, rerender } = renderDesk([entry()]);
     await user.click(screen.getByRole('button', { name: /^Check in \d+ runs? today, Poppy$/ }));

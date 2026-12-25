@@ -182,11 +182,12 @@ export function CheckInDeskBoard({
 
   const onSearch = (text: string) => {
     setSearch(text);
-    // Typing is always done at the list; a stacked screen must not swap it away mid-word.
-    setDetailOpen(false);
     if (!text.trim()) return;
     const found = matching(text, filter);
     setSelectedId(found.length === 1 ? found[0]!.id : null);
+    // Side by side, a match is on screen, so turning the tablet keeps it open. A stacked screen
+    // must not swap the list away mid-word.
+    setDetailOpen(split && found.length === 1);
   };
 
   const onSearchKeyDown = (event: KeyboardEvent) => {
@@ -286,7 +287,7 @@ export function CheckInDeskBoard({
               className="min-h-11"
               onClick={() => {
                 setPickedDay(null);
-                setFocusRequest({ target: 'day' });
+                setFocusRequest({ target: showDetail ? 'heading' : 'day' });
               }}
             >
               Back to today

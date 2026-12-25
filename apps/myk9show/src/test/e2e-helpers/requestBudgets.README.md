@@ -10,6 +10,8 @@
   lowers a count, lower the ceiling in the same PR. Never raise one without saying why in the PR.
 - `exhibitor-returning-reload` lowered 163 -> 145 (MYK9-3275): My Entries no longer re-saves every entered show on a
   reload it saved in the last 10 minutes. CI measured 116 (was 177), so 116 plus 25%.
+- `secretary-returning-reload` lowered 155 -> 132 (MYK9-3550): a reload keeps the saved people directory (one
+  `people_directory_stamp` call replaces its count and pages). Measured 105, plus 25%.
 - Measure: `REQUEST_BUDGET_REPORT=1` writes `request-budgets.json` (with suggested budgets) and does not fail.
 
 - A `*-first-minute` window starts when sign-in starts and closes exactly 60 s later; the screen check runs after it closes, so

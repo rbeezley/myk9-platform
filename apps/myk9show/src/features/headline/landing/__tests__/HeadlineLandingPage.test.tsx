@@ -299,7 +299,7 @@ describe('HeadlineLandingPage', () => {
     );
 
     expect(screen.queryByRole('link', { name: /enter this show/i })).toBeNull();
-    expect(screen.getByText('Entries closed')).toBeTruthy();
+    expect(screen.getByText('Entries closed')).toHaveClass('hd-nav-cta');
     expect(screen.queryByText('Classes pending')).toBeNull();
     expect(
       screen.getAllByText(/Contact the show secretary for late-entry help/i).length

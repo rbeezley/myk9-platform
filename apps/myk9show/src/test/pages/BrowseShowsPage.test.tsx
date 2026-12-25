@@ -500,10 +500,12 @@ describe('BrowseShowsPage - Tab Rendering Logic', () => {
       await waitFor(() => {
         expect(screen.getByTestId('shows-table')).toBeInTheDocument();
       });
-      const resultLine = screen.getByText(/^Showing/).parentElement as HTMLElement;
-      expect(
-        within(resultLine).queryByRole('button', { name: 'Export CSV' })
-      ).not.toBeInTheDocument();
+      // The mocked table draws its own button; nothing outside the table may.
+      const table = screen.getByTestId('shows-table');
+      const outside = screen
+        .queryAllByRole('button', { name: 'Export CSV' })
+        .filter(button => !table.contains(button));
+      expect(outside).toEqual([]);
       resetPageExports();
     });
 
@@ -683,34 +685,41 @@ describe('BrowseShowsPage - Tab Rendering Logic', () => {
       });
     });
 
-    it('uses the visible enhanced count for the selected Browse All tab badge', async () => {
-      const shows = Array.from({ length: 9 }, (_, index) => ({
-        ...mockShows[0],
-        id: `show-${index + 1}`,
-        name: `Show ${index + 1}`,
-      }));
-      const enhancedShows = shows.slice(0, 5).map(show => ({
-        ...show,
-        relationship: ['all' as const],
-        userCanManage: false,
-        userIsJudging: false,
-        userHasEntries: false,
-      }));
+    it("badges a manager's Browse All tab with every upcoming show, not the filtered list", async () => {
+      // mockShows[0] starts tomorrow and mockShows[1] ended two days ago.
+      const upcoming = [1, 2, 3].map(n => ({ ...mockShows[0], id: `next-${n}` }));
+      const shows = [...upcoming, mockShows[1]];
 
       // A secretary, because an exhibitor has no tab strip to carry a badge.
       setupMocks({
         user: createMockUser(UserRole.SECRETARY, 'secretary-1'),
         shows,
-        enhancedShows,
+        enhancedShows: [
+          {
+            ...upcoming[0],
+            relationship: ['all' as const],
+            userCanManage: false,
+            userIsJudging: false,
+            userHasEntries: false,
+          },
+        ],
       });
 
       renderWithProviders(<BrowseShowsPage />, { route: '/shows?tab=all' });
 
       await waitFor(() => {
-        const browseAllTab = screen.getByRole('tab', { name: /browse all/i });
-        expect(browseAllTab.textContent).toContain('5');
-        expect(browseAllTab.textContent).not.toContain('9');
+        expect(screen.getByRole('tab', { name: /browse all/i })).toHaveTextContent('Browse All3');
       });
+    });
+
+    it('heads a secretary\'s page "Shows", with one view button and no View select', async () => {
+      setupMocks({ user: createMockUser(UserRole.SECRETARY, 'secretary-1') });
+      renderWithProviders(<BrowseShowsPage />, { route: '/shows?tab=managing' });
+
+      expect(await screen.findByRole('heading', { level: 1, name: 'Shows' })).toBeInTheDocument();
+      expect(screen.queryByTestId('page-header')).not.toBeInTheDocument();
+      expect(screen.queryByRole('combobox', { name: /view/i })).not.toBeInTheDocument();
+      expect(screen.getByTestId('view-menu')).toHaveTextContent('Table');
     });
   });
 
@@ -799,7 +808,10 @@ describe('BrowseShowsPage - Tab Rendering Logic', () => {
 
   describe('Site Admin Tab Rendering', () => {
     beforeEach(() => {
-      setupMocks({ user: createMockUser(UserRole.SITE_ADMIN) });
+      setupMocks({
+        managedShowIds: mockShows.map(s => s.id),
+        user: createMockUser(UserRole.SITE_ADMIN),
+      });
     });
 
     it('should render Managing and Browse All for site admins (no Past Shows, My Shows or Assignments)', async () => {
@@ -1015,19 +1027,23 @@ describe('BrowseShowsPage - Tab Rendering Logic', () => {
 
       renderWithProviders(<BrowseShowsPage />, { route: '/shows?tab=managing' });
 
-      const select = await screen.findByRole('combobox', { name: 'View: Show views' });
-      // The Draft view is selected, so the trigger reads Draft's own count.
-      expect(select).toHaveTextContent(/^Draft \(1\)/);
-      await userEvent.click(select);
-      const listbox = await screen.findByRole('listbox');
-      // Two completed shows exist regardless of the Draft view being selected.
-      expect(within(listbox).getByRole('option', { name: /^Completed/ }).textContent).toBe(
-        'Completed (2)'
-      );
-      expect(within(listbox).getByRole('option', { name: /^Cancelled/ }).textContent).toBe(
-        'Cancelled (1)'
-      );
-      expect(within(listbox).getByRole('option', { name: /^All/ }).textContent).toBe('All (4)');
+      // cmdk scrolls its picked row into view; jsdom has no layout.
+      Element.prototype.scrollIntoView = vi.fn();
+      await userEvent.click(await screen.findByRole('button', { name: /^Filter/ }));
+      // Each row's text is its name, "Selected" when picked, and its own count.
+      const row = (name: RegExp) => screen.getByRole('option', { name });
+      expect(row(/^Draft/)).toHaveTextContent('DraftSelected1');
+      // Two completed shows exist regardless of Draft being picked.
+      expect(row(/^Completed/)).toHaveTextContent('Completed2');
+      expect(row(/^Cancelled/)).toHaveTextContent('Cancelled1');
+      expect(row(/^All/)).toHaveTextContent('All4');
+      // The All row clears the picked status.
+      await userEvent.click(row(/^All/));
+      const { setFilters } = mockUseBrowseShowsFilters.mock.results.at(-1)!.value as {
+        setFilters: ReturnType<typeof vi.fn>;
+      };
+      const update = setFilters.mock.calls.at(-1)![0] as (prev: ShowFilters) => ShowFilters;
+      expect(update({ ...defaultFilters, status: 'draft' }).status).toBe('all');
     });
   });
 });

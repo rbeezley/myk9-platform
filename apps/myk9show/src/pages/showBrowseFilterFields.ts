@@ -10,10 +10,11 @@
  * is optional) and keeps this page's filters at the same shape as before.
  */
 
-import type { ListFilterField } from '@/components/list-toolkit';
+import type { ListFilterField, ListView } from '@/components/list-toolkit';
 import { RADIUS_OPTIONS } from '@/features/location/distance';
 import type { ShowFilters } from '@/hooks/useBrowseShowsFilters';
 import { DISCIPLINE_MAP, ENTRY_STATUS_OPTIONS } from './showBrowseDisciplineOptions';
+import { buildShowStatusField } from './showManagingViews';
 
 export interface ShowBrowseClubOption {
   label: string;
@@ -26,6 +27,8 @@ interface BuildShowBrowseFilterFieldsArgs {
   clubOptions: ShowBrowseClubOption[];
   /** Whether the visitor's location is known — the Distance field is inert without one. */
   hasLocation: boolean;
+  /** The Managing tab's views with counts; adds its "Show status" group. */
+  managingViews?: ListView[];
 }
 
 export function buildShowBrowseFilterFields({
@@ -33,6 +36,7 @@ export function buildShowBrowseFilterFields({
   onFiltersChange,
   clubOptions,
   hasLocation,
+  managingViews,
 }: BuildShowBrowseFilterFieldsArgs): ListFilterField[] {
   const fields: ListFilterField[] = [
     {
@@ -46,7 +50,7 @@ export function buildShowBrowseFilterFields({
     {
       kind: 'options',
       key: 'entryStatus',
-      label: 'Entry Status',
+      label: managingViews ? 'Entry status' : 'Entry Status',
       value: filters.entryStatus === 'all' ? null : filters.entryStatus,
       onChange: value => onFiltersChange(prev => ({ ...prev, entryStatus: value ?? 'all' })),
       options: [...ENTRY_STATUS_OPTIONS],
@@ -60,6 +64,15 @@ export function buildShowBrowseFilterFields({
       options: clubOptions,
     },
   ];
+
+  if (managingViews) {
+    // Managing leads with its two status groups: Show status, then Entry status (MYK9-3562).
+    const showStatus = buildShowStatusField(managingViews, filters.status, status =>
+      onFiltersChange(prev => ({ ...prev, status }))
+    );
+    const entryIndex = fields.findIndex(field => field.key === 'entryStatus');
+    fields.unshift(showStatus, ...fields.splice(entryIndex, 1));
+  }
 
   if (hasLocation) {
     fields.push({

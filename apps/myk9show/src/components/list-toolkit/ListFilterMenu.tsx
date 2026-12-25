@@ -26,6 +26,8 @@ import { cn } from '@/lib/utils';
 import { appliedPickCount, isFieldLoading, toggleListValue } from './filterFieldState';
 import type { ListFilterMenuField, ListFilterOption } from './types';
 
+const ALL_ROW = '__all__';
+
 /** Joins field and option into one unique row id; a character no key or id contains. */
 const ROW_SEPARATOR = '\u001f';
 
@@ -43,6 +45,7 @@ interface ListFilterMenuProps {
 const PHONE_QUERY = '(max-width: 767px)';
 
 function isPicked(field: ListFilterMenuField, option: ListFilterOption): boolean {
+  if (option.value === ALL_ROW) return field.kind === 'options' && field.value === null;
   return field.kind === 'multiOptions'
     ? field.values.includes(option.value)
     : field.value === option.value;
@@ -52,12 +55,17 @@ function pick(field: ListFilterMenuField, option: ListFilterOption): void {
   if (field.kind === 'multiOptions') {
     field.onChange(toggleListValue(field.values, option.value));
   } else {
-    field.onChange(field.value === option.value ? null : option.value);
+    const clears = option.value === ALL_ROW || field.value === option.value;
+    field.onChange(clears ? null : option.value);
   }
 }
 
 function FieldGroup({ field }: { field: ListFilterMenuField }) {
   const loading = isLoading(field);
+  const options =
+    field.kind === 'options' && field.allOption
+      ? [{ value: ALL_ROW, ...field.allOption }, ...field.options]
+      : field.options;
   return (
     // A group that only carries a message has no rows to match a search, so keep it on screen.
     <CommandGroup heading={field.label} forceMount={loading || field.options.length === 0}>
@@ -66,7 +74,7 @@ function FieldGroup({ field }: { field: ListFilterMenuField }) {
         <p className="px-2 py-2 text-sm text-muted-foreground">Nothing to choose yet.</p>
       )}
       {!loading &&
-        field.options.map(option => {
+        options.map(option => {
           const picked = isPicked(field, option);
           return (
             <CommandItem

@@ -23,6 +23,8 @@ export interface ListOptionsFilterField extends ListFilterFieldBase {
   options: ListFilterOption[];
   /** The unfiltered option's wording, e.g. "All classes". Defaults to "Any <label>". */
   allLabel?: string;
+  /** Filter menu only: a first row for the unfiltered state, picked while `value` is null. */
+  allOption?: { label: string; count?: number };
   value: string | null;
   onChange: (value: string | null) => void;
   /** The options are not known yet; see `ListMultiOptionsFilterField.loading`. Read by the Filter menu. */

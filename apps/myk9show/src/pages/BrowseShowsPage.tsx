@@ -1,27 +1,15 @@
 import React, { useState, useEffect, useCallback, useMemo, Suspense } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { logger } from '@/services/LoggingService';
-import { Button } from '@/components/ui/button';
-import { TabsContent } from '@/components/ui/tabs';
-import { PrimaryTabs, type PrimaryTabDef } from '@/components/common/PrimaryTabs';
+import { Tabs, TabsContent } from '@/components/ui/tabs';
+import { PrimaryTabs } from '@/components/common/PrimaryTabs';
 import { useUrlTab } from '@/hooks/useUrlTab';
 import { useRealTimeUpdates } from '@/hooks/useRealTimeUpdates';
 import { auditService } from '@/services/AuditService';
 import { AuditAction } from '@/types/audit-types';
 import type { Show } from '@/types/show-types';
-import {
-  Search,
-  Calendar,
-  Plus,
-  Users,
-  Download,
-  Settings,
-  FileText,
-  BarChart3,
-} from 'lucide-react';
 import { EntryClosedNotice } from '@/components/shows/browse/EntryClosedNotice';
 import { ShowCalendar } from '@/components/common/LazyComponents';
-import { PermissionGuard } from '@/components/rbac/PermissionGuard';
 import '@/styles/myk9-show-details.css';
 
 import {
@@ -34,17 +22,16 @@ import { canManageShowSurface, filterManagedShows, managedClubIds } from '@/util
 
 // Shared primitives
 import { PageShell } from '@/components/common/PageShell';
-import { PageHeader } from '@/components/common/PageHeader';
 import {
   GuestExportButton,
   ListFilterBar,
   ListResultLine,
   ListViewMenu,
-  ListViewTabs,
   ListViewToggle,
 } from '@/components/list-toolkit';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useViewPreference } from '@/hooks/useViewPreference';
+import { cn } from '@/lib/utils';
 import { usePageExportAction } from '@/features/actions/pageEditTarget';
 import { dropExportColumns, exportRowsCsv } from '@/utils/downloadCsv';
 import {
@@ -61,6 +48,8 @@ import { useBrowseShowsFilters } from '@/hooks/useBrowseShowsFilters';
 import { useBrowseShowsData } from '@/hooks/useBrowseShowsData';
 import { ShowCardGrid, ShowsTableView, ShowBulkActionsBar } from '@/components/shows/browse';
 import { MonthScrubber } from '@/components/shows/browse/MonthScrubber';
+import { ShowsQuickActions } from '@/components/shows/browse/ShowsQuickActions';
+import { ShowsPageHeader } from '@/components/shows/browse/ShowsPageHeader';
 import { ShowLocationField } from '@/components/shows/browse/ShowLocationField';
 import { ShowsMapPanel } from '@/components/shows/browse/ShowsMapPanel';
 import { ShowsEmptyState } from '@/components/shows/browse/ShowsEmptyState';
@@ -72,15 +61,18 @@ import {
 } from '@/components/shows/browse/pastShowsSummary';
 import { useViewerLocation } from '@/features/location/useViewerLocation';
 import { useBulkSelection } from '@/hooks/useBulkSelection';
-import { getBrowseShowsCountUserId, getBrowseShowsTabCount } from '@/utils/browseShowsUtils';
+import { getBrowseShowsCountUserId } from '@/utils/browseShowsUtils';
+import { useShowsTabCounts } from '@/hooks/useShowsTabCounts';
 import { VIEW_MODES, VIEW_MODE_KEYS, parseViewMode, type ViewMode } from './browseShowsViewModes';
 import { getDefaultViewMode, SHOWS_OFFLINE, SHOWS_UNAVAILABLE } from './browseShowsPage.helpers';
 import { buildShowBrowseFilterFields } from './showBrowseFilterFields';
-import { activeManagingViewId, buildManagingViews, managingViewFilters } from './showManagingViews';
+import { buildManagingViews } from './showManagingViews';
 
 const SHOW_NOUN = ['show', 'shows'] as const;
 // Below Tailwind's `sm`: the compact controls (MYK9-2989).
 const PHONE_QUERY = '(max-width: 639px)';
+// Below `lg` a manager's search shares its row with Filter, Near and the view button.
+const NARROW_QUERY = '(max-width: 1023px)';
 
 const BrowseShowsPage: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -101,6 +93,7 @@ const BrowseShowsPage: React.FC = () => {
   // chip. Resolved from a device choice, the profile, or the connection; never
   // a permission prompt on load (MYK9-427 PR 2).
   const isPhone = useMediaQuery(PHONE_QUERY);
+  const isNarrow = useMediaQuery(NARROW_QUERY);
   const viewer = useViewerLocation(authUser?.databaseUserId);
   const origin = viewer.location;
 
@@ -108,6 +101,9 @@ const BrowseShowsPage: React.FC = () => {
   const tabConfig = useMemo(() => getTabsForUser(authUser), [authUser]);
   const allowedTabIds = useMemo(() => tabConfig.tabs.map(t => t.id), [tabConfig.tabs]);
   const [selectedTab, setSelectedTab] = useUrlTab(allowedTabIds, tabConfig.defaultTab);
+  // Secretaries and club admins (anyone with a Managing tab) get the "Shows" page: tabs beside
+  // the heading, one toolbar row, counts that name their set (MYK9-3562). Exhibitors keep theirs.
+  const hasManagingTab = allowedTabIds.includes('managing');
   // Bulk selection and the Managing views only ever apply on the secretary/
   // admin's own-shows tab — every other tab is public or exhibitor-facing
   // (MYK9-798: "Public pages: no bulk bar").
@@ -170,6 +166,18 @@ const BrowseShowsPage: React.FC = () => {
       .map(([id, name]) => ({ label: name, value: id }));
   }, [shows]);
 
+  // The tab's own total, before search/discipline/club/radius/status narrow it
+  // further — what the result line's "of N" names (list-toolkit, MYK9-798).
+  const tabShows = useMemo(
+    () => filterShowsForTab(selectedTab, shows, entries, userContext),
+    [selectedTab, shows, entries, userContext]
+  );
+  // Each Managing view counted over every show she manages, before `filters.status` narrows them.
+  const managingViews = useMemo(
+    () => (isManagingTab ? buildManagingViews(tabShows) : undefined),
+    [isManagingTab, tabShows]
+  );
+
   const filterFields = useMemo(
     () =>
       buildShowBrowseFilterFields({
@@ -177,15 +185,9 @@ const BrowseShowsPage: React.FC = () => {
         onFiltersChange: setFilters,
         clubOptions: clubFilterOptions,
         hasLocation: origin !== null,
+        ...(managingViews ? { managingViews } : {}),
       }),
-    [filters, setFilters, clubFilterOptions, origin]
-  );
-
-  // The tab's own total, before search/discipline/club/radius/status narrow it
-  // further — what the result line's "of N" names (list-toolkit, MYK9-798).
-  const tabShows = useMemo(
-    () => filterShowsForTab(selectedTab, shows, entries, userContext),
-    [selectedTab, shows, entries, userContext]
+    [filters, setFilters, clubFilterOptions, origin, managingViews]
   );
 
   const handleMonthChange = useCallback(
@@ -193,7 +195,15 @@ const BrowseShowsPage: React.FC = () => {
     [setFilters]
   );
 
-  const enhancedShows = allEnhancedShows;
+  // On Managing the entry chip is the show's own state ("Accepting Entries"), never the
+  // manager's "Entry Submitted".
+  const enhancedShows = useMemo(
+    () =>
+      isManagingTab
+        ? allEnhancedShows.map(show => ({ ...show, userHasEntries: false }))
+        : allEnhancedShows,
+    [allEnhancedShows, isManagingTab]
+  );
   // Phone: the guest export link only joins the result line in the table view or while filtering,
   // so the unfiltered line can stay quiet (MYK9-2989).
   const showResultExtras = !isPhone || hasActiveFilters || viewMode === 'table';
@@ -225,22 +235,6 @@ const BrowseShowsPage: React.FC = () => {
     // a filter that no longer describes it (Design Decision 4).
     resetKey: `${selectedTab}:${filters.status}`,
   });
-
-  // Managing tab's built-in views (list-toolkit, MYK9-798) — counted over the
-  // manager's own shows for this tab BEFORE `filters.status` narrows them
-  // (from `tabShows`, not `manageableShows`/`enhancedShows`: those already
-  // have the selected view applied via `filteredShows` → `useBrowseShowsData`,
-  // which made every view's count read as the CURRENTLY selected view's count
-  // — Codex P2). Search/discipline/club/radius narrow WITHIN a view, same as
-  // the Users roster's views; they do not change what a view's own count is.
-  const managingTabShows = useMemo(
-    () => filterManagedShows(tabShows, managedClubIds({ isAdmin, userWithRoles: authUser })),
-    [authUser, isAdmin, tabShows]
-  );
-  const managingViews = useMemo(
-    () => buildManagingViews(managingTabShows, entries),
-    [managingTabShows, entries]
-  );
 
   const handleBulkComplete = useCallback(() => {
     bulkSelection.clearSelection();
@@ -320,59 +314,6 @@ const BrowseShowsPage: React.FC = () => {
     [searchParams, setSearchParams, setStoredViewMode, viewMode]
   );
 
-  // Breadcrumb items for PageHeader
-  const breadcrumbs = useMemo(() => {
-    // 'Find Shows', matching the sidebar entry and the page title. All three
-    // named the same destination differently before F6.
-    const items = [{ label: 'Find Shows', href: '/shows', onClick: () => handleTabChange('all') }];
-
-    if (selectedTab !== 'all') {
-      const currentTab = tabConfig.tabs.find(tab => tab.id === selectedTab);
-      if (currentTab) {
-        items.push({ label: currentTab.label, href: '#', onClick: () => {} });
-      }
-    }
-
-    return items;
-  }, [selectedTab, tabConfig.tabs, handleTabChange]);
-
-  // Quick action buttons for PageHeader
-  const actionButtons = useMemo(
-    () => (
-      <div className="flex flex-wrap gap-2">
-        {tabQuickActions.map(action => {
-          const IconComponent =
-            { Plus, Users, Search, Download, Settings, BarChart3, Calendar, FileText }[
-              action.icon
-            ] || Plus;
-          return action.permission ? (
-            <PermissionGuard key={action.id} permission={action.permission} showFallback={false}>
-              <Button
-                variant={action.variant}
-                size="default"
-                onClick={() => action.onClick({} as Show)}
-              >
-                <IconComponent className="h-4 w-4 mr-2" />
-                <span>{action.label}</span>
-              </Button>
-            </PermissionGuard>
-          ) : (
-            <Button
-              key={action.id}
-              variant={action.variant}
-              size="default"
-              onClick={() => action.onClick({} as Show)}
-            >
-              <IconComponent className="h-4 w-4 mr-2" />
-              <span>{action.label}</span>
-            </Button>
-          );
-        })}
-      </div>
-    ),
-    [tabQuickActions]
-  );
-
   // Audit page access
   useEffect(() => {
     auditService.log({
@@ -388,28 +329,18 @@ const BrowseShowsPage: React.FC = () => {
     });
   }, [user]);
 
-  // Map ShowTab[] → PrimaryTabDef[] with computed counts
-  const tabDefs: PrimaryTabDef[] = useMemo(
-    () =>
-      tabConfig.tabs.map(tab => {
-        const def: PrimaryTabDef = { id: tab.id, label: tab.label };
-        if (tab.icon) def.icon = tab.icon;
-        // The active tab badge mirrors the enhanced list the user is looking at.
-        // Inactive tab badges advertise tab totals.
-        const count =
-          tab.id === selectedTab
-            ? enhancedShows.length
-            : getBrowseShowsTabCount({
-                tab,
-                shows,
-                entries,
-                userId: countUserId,
-              });
-        if (count !== undefined) def.count = count;
-        return def;
-      }),
-    [countUserId, enhancedShows.length, entries, selectedTab, shows, tabConfig.tabs]
-  );
+  const { tabDefs, resultTotal } = useShowsTabCounts({
+    tabs: tabConfig.tabs,
+    selectedTab,
+    manager: hasManagingTab,
+    shows,
+    entries,
+    userContext,
+    userId: countUserId,
+    visibleCount: enhancedShows.length,
+    tabShowCount: tabShows.length,
+    month: filters.month,
+  });
 
   // Render shows in different view modes
   const renderShowsView = () => {
@@ -479,6 +410,125 @@ const BrowseShowsPage: React.FC = () => {
     }
   };
 
+  const header = (
+    <ShowsPageHeader
+      manager={hasManagingTab}
+      tabs={tabDefs}
+      selectedTab={selectedTab}
+      onTabChange={handleTabChange}
+      actions={<ShowsQuickActions actions={tabQuickActions} />}
+    />
+  );
+
+  const controls = (
+    <>
+      <div className="flex flex-col gap-3">
+        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+          <ListFilterBar
+            searchValue={filters.search}
+            onSearchChange={value => setFilters(prev => ({ ...prev, search: value }))}
+            searchPlaceholder="Search shows"
+            fields={filterFields}
+            // MYK9-1490: the four option fields sit behind one Filter button here only.
+            layout="panel"
+            onClearAll={clearAllFilters}
+            // Phone: Search and Filter share a row instead of stacking (MYK9-2989).
+            compact={isPhone || (hasManagingTab && isNarrow)}
+            className="min-w-0 flex-1"
+          />
+          <div
+            className={cn(
+              'flex items-center gap-2',
+              hasManagingTab ? 'sm:ml-auto sm:gap-3' : 'sm:contents'
+            )}
+          >
+            <ShowLocationField
+              location={viewer.location}
+              isResolvingLocation={viewer.isResolving}
+              onChooseTyped={viewer.chooseTyped}
+              onUseDeviceLocation={viewer.useDeviceLocation}
+              onChooseAnywhere={viewer.chooseAnywhere}
+              className={isPhone ? 'min-w-0 flex-1' : ''}
+            />
+            {(isPhone || hasManagingTab) && (
+              <ListViewMenu modes={VIEW_MODES} active={viewMode} onChange={handleViewModeChange} />
+            )}
+          </div>
+        </div>
+        {!isManagingTab && (
+          <SavedSearchBar
+            filters={filters}
+            hasLocation={origin !== null}
+            saved={savedSearch.saved}
+            onSave={savedSearch.save}
+            onUseSaved={saved => setFilters(prev => applySavedSearch(prev, saved))}
+            onForget={savedSearch.forget}
+          />
+        )}
+        <ListResultLine
+          shown={allEnhancedShows.length}
+          total={resultTotal}
+          noun={SHOW_NOUN}
+          filtered={hasActiveFilters}
+          onShowAll={clearAllFilters}
+          showAllInEmptyState={enhancedShows.length === 0 && viewMode !== 'map'}
+          // Phone, and managers at any width (the month All tile is their count): read aloud but
+          // not drawn until
+          // a search or filter narrows the list (MYK9-2989, MYK9-3562).
+          quietWhenUnfiltered={isPhone || hasManagingTab}
+          {...(isManagingTab
+            ? {
+                selectAll: {
+                  selectedCount: bulkSelection.selectedCount,
+                  onSelectAll: bulkSelection.selectAll,
+                },
+              }
+            : {})}
+        >
+          {showResultExtras && !hasManagingTab && (
+            <GuestExportButton enabled={enhancedShows.length > 0} onExport={exportShowsAsGuest} />
+          )}
+          {!isPhone && !hasManagingTab && (
+            <ListViewToggle modes={VIEW_MODES} active={viewMode} onChange={handleViewModeChange} />
+          )}
+        </ListResultLine>
+      </div>
+
+      {/* Floating bulk bar — Managing tab only (MYK9-798) */}
+      {isManagingTab && (
+        <ShowBulkActionsBar
+          selectedShows={bulkSelection.selectedItems}
+          onClearSelection={bulkSelection.clearSelection}
+          onBulkComplete={handleBulkComplete}
+        />
+      )}
+
+      {/* Month scrubber — counts reflect every filter except the month, so
+              the tiles answer "when?" for the list the visitor is looking at. */}
+      <MonthScrubber
+        shows={monthScopedShows}
+        value={filters.month}
+        onChange={handleMonthChange}
+        {...(hasManagingTab
+          ? { countScope: isManagingTab ? ('all' as const) : ('upcoming' as const) }
+          : {})}
+      />
+    </>
+  );
+
+  const panel = (
+    <TabsContent value={selectedTab}>
+      {isTabSwitching || isViewModeChanging ? (
+        <TabContentSkeleton viewMode={viewMode} count={4} />
+      ) : (
+        <>
+          <EntryClosedNotice shows={enhancedShows} selectedTab={selectedTab} />
+          {renderShowsView()}
+        </>
+      )}
+    </TabsContent>
+  );
+
   return (
     <PageShell>
       {/* Loading state */}
@@ -493,143 +543,30 @@ const BrowseShowsPage: React.FC = () => {
       )}
 
       {/* Normal content */}
-      {!isLoading && !hasError && (
-        <>
-          {/* "Find Shows", matching the sidebar entry that leads here (F6). The page
-            said "Shows" while the sidebar said "Find Shows", so the two named the
-            same destination differently — and with the "Entered as exhibitor" tab
-            gone this page is unambiguously about finding, not about what you
-            already entered. */}
-          <PageHeader
-            breadcrumbs={breadcrumbs}
-            title="Find Shows"
-            actions={actionButtons}
-            showTitle
-            hideBreadcrumbOnPhone={selectedTab === 'all'}
-          />
-
-          <div className="flex flex-col gap-3">
-            {isManagingTab && managingViews.length > 0 && (
-              <ListViewTabs
-                label="Show views"
-                views={managingViews}
-                activeId={activeManagingViewId(filters.status)}
-                onSelect={id => setFilters(prev => ({ ...prev, status: managingViewFilters(id) }))}
-              />
-            )}
-            <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
-              <ListFilterBar
-                searchValue={filters.search}
-                onSearchChange={value => setFilters(prev => ({ ...prev, search: value }))}
-                searchPlaceholder="Search shows"
-                fields={filterFields}
-                // MYK9-1490: the four option fields sit behind one Filter button here only.
-                layout="panel"
-                onClearAll={clearAllFilters}
-                // Phone: Search and Filter share a row instead of stacking (MYK9-2989).
-                compact={isPhone}
-                className="flex-1"
-              />
-              <div className="flex items-center gap-2 sm:contents">
-                <ShowLocationField
-                  location={viewer.location}
-                  isResolvingLocation={viewer.isResolving}
-                  onChooseTyped={viewer.chooseTyped}
-                  onUseDeviceLocation={viewer.useDeviceLocation}
-                  onChooseAnywhere={viewer.chooseAnywhere}
-                  className={isPhone ? 'min-w-0 flex-1' : ''}
-                />
-                {isPhone && (
-                  <ListViewMenu
-                    modes={VIEW_MODES}
-                    active={viewMode}
-                    onChange={handleViewModeChange}
-                  />
-                )}
-              </div>
-            </div>
-            {!isManagingTab && (
-              <SavedSearchBar
-                filters={filters}
-                hasLocation={origin !== null}
-                saved={savedSearch.saved}
-                onSave={savedSearch.save}
-                onUseSaved={saved => setFilters(prev => applySavedSearch(prev, saved))}
-                onForget={savedSearch.forget}
-              />
-            )}
-            <ListResultLine
-              shown={allEnhancedShows.length}
-              total={tabShows.length}
-              noun={SHOW_NOUN}
-              filtered={hasActiveFilters}
-              onShowAll={clearAllFilters}
-              showAllInEmptyState={enhancedShows.length === 0 && viewMode !== 'map'}
-              // Phone: the count is read aloud but not drawn until a search or filter narrows the
-              // list, which saves a row above the first card (MYK9-2989).
-              quietWhenUnfiltered={isPhone}
-              {...(isManagingTab
-                ? {
-                    selectAll: {
-                      selectedCount: bulkSelection.selectedCount,
-                      onSelectAll: bulkSelection.selectAll,
-                    },
-                  }
-                : {})}
+      {!isLoading &&
+        !hasError &&
+        (hasManagingTab ? (
+          // The same spacing PageShell gives its own children.
+          <Tabs value={selectedTab} onValueChange={handleTabChange} className="space-y-6">
+            {header}
+            {controls}
+            {panel}
+          </Tabs>
+        ) : (
+          <>
+            {header}
+            {controls}
+            {/* Tabs — hidden for guests and exhibitors, who only have Browse All */}
+            <PrimaryTabs
+              tabs={tabDefs}
+              value={selectedTab}
+              onValueChange={handleTabChange}
+              hideWhenSingle
             >
-              {showResultExtras && (
-                <GuestExportButton
-                  enabled={enhancedShows.length > 0}
-                  onExport={exportShowsAsGuest}
-                />
-              )}
-              {!isPhone && (
-                <ListViewToggle
-                  modes={VIEW_MODES}
-                  active={viewMode}
-                  onChange={handleViewModeChange}
-                />
-              )}
-            </ListResultLine>
-          </div>
-
-          {/* Floating bulk bar — Managing tab only (MYK9-798) */}
-          {isManagingTab && (
-            <ShowBulkActionsBar
-              selectedShows={bulkSelection.selectedItems}
-              onClearSelection={bulkSelection.clearSelection}
-              onBulkComplete={handleBulkComplete}
-            />
-          )}
-
-          {/* Month scrubber — counts reflect every filter except the month, so
-              the tiles answer "when?" for the list the visitor is looking at. */}
-          <MonthScrubber
-            shows={monthScopedShows}
-            value={filters.month}
-            onChange={handleMonthChange}
-          />
-
-          {/* Tabs — hidden for guests and exhibitors, who only have Browse All */}
-          <PrimaryTabs
-            tabs={tabDefs}
-            value={selectedTab}
-            onValueChange={handleTabChange}
-            hideWhenSingle
-          >
-            <TabsContent value={selectedTab}>
-              {isTabSwitching || isViewModeChanging ? (
-                <TabContentSkeleton viewMode={viewMode} count={4} />
-              ) : (
-                <>
-                  <EntryClosedNotice shows={enhancedShows} selectedTab={selectedTab} />
-                  {renderShowsView()}
-                </>
-              )}
-            </TabsContent>
-          </PrimaryTabs>
-        </>
-      )}
+              {panel}
+            </PrimaryTabs>
+          </>
+        ))}
     </PageShell>
   );
 };

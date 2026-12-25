@@ -30,7 +30,7 @@ test.describe('Shows UI — Browse (secretary)', () => {
 
   test('browse loads with toolbar, view toggle, tabs', async ({ page }) => {
     await page.goto('/shows');
-    await expect(page.getByRole('heading', { name: 'Find Shows', level: 1 })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Shows', exact: true, level: 1 })).toBeVisible();
     // Add Show lives in the header Actions menu, not on the page (MYK9-1490).
     await expect(page.getByRole('button', { name: 'Add Show', exact: true })).toHaveCount(0);
     await expect(page.getByPlaceholder('Search shows')).toBeVisible();
@@ -38,16 +38,17 @@ test.describe('Shows UI — Browse (secretary)', () => {
     // The option fields sit behind one Filter button (MYK9-1490); the month scrubber below
     // covers Date Range.
     await page.getByRole('button', { name: /^Filter/ }).click();
-    for (const label of ['Discipline', 'Entry Status', 'Club']) {
+    for (const label of ['Show status', 'Entry status', 'Discipline', 'Club']) {
       await expect(page.getByRole('group', { name: label })).toBeVisible();
     }
     await page.keyboard.press('Escape');
 
-    // View toggles — target the exact aria-label ("<Mode> view") so "Table"
-    // doesn't also match the "Reset table view" button.
+    // One view button names the current view and lists the rest (MYK9-3562).
+    await page.getByTestId('view-menu').click();
     for (const view of ['Cards', 'Table', 'Calendar']) {
-      await expect(page.getByRole('button', { name: `${view} view`, exact: true })).toBeVisible();
+      await expect(page.getByRole('menuitemradio', { name: view })).toBeVisible();
     }
+    await page.keyboard.press('Escape');
 
     // Tabs — Past Shows is gone; its months live in the scrubber (MYK9-427)
     for (const tab of ['Managing', 'Browse All']) {

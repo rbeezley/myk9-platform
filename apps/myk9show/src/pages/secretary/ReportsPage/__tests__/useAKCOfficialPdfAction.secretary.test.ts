@@ -92,7 +92,7 @@ describe('AKC transfer form and the Secretary read', () => {
     given(true, true);
     expect(transfer()?.disabled).toBe(true);
     expect(transfer()?.disabledReason).toBe(
-      'The show Secretary could not be read. Reload the page to try again.'
+      'The show Secretary could not be read. Restart the app to try again.'
     );
     expect(transfer()?.missingFieldLabels).toEqual([]);
   });

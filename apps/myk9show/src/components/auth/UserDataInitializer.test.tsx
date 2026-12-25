@@ -51,7 +51,12 @@ describe('UserDataInitializer (MYK9-3350)', () => {
     auth.roles = [UserRole.SECRETARY];
     render(<UserDataInitializer />);
 
-    await waitFor(() => expect(loadUsers).toHaveBeenCalledWith({ includeRoleLabels: false }));
+    await waitFor(() =>
+      expect(loadUsers).toHaveBeenCalledWith({
+        includeRoleLabels: false,
+        reuseSavedCopyFor: 'auth-1',
+      })
+    );
     expect(useUserStore.getState().people).toEqual(saved);
     expect(redactShowDeskRows).not.toHaveBeenCalled();
   });

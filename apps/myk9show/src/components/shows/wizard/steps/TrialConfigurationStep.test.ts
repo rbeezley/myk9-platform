@@ -7,6 +7,7 @@ import {
 } from './TrialConfigurationStep.helpers';
 import {
   createWizardTrialView,
+  savedTrialSources,
   getEffectiveTrialNames,
   getTrialLocalDay,
 } from '@/utils/wizardTrialNames';
@@ -97,6 +98,35 @@ describe('trial creation wording', () => {
         { id: 'remaining', trialDate: '2026-08-01T10:00:00' },
       ])
     ).toEqual(['Sunday Trial 1', 'Saturday Trial 1']);
+  });
+
+  it('skips a suggested name a saved trial already holds (MYK9-3516)', () => {
+    expect(
+      getEffectiveTrialNames(
+        [
+          { id: 'a', trialDate: '2026-08-01' },
+          { id: 'b', trialDate: '2026-08-01' },
+        ],
+        [{ id: 'saved', name: 'Saturday Trial 2', trialDate: '2026-08-01' }]
+      )
+    ).toEqual(['Saturday Trial 3', 'Saturday Trial 4']);
+  });
+
+  it('carries the saved trials, so their names and numbers can be checked (MYK9-3516)', () => {
+    const saved = [{ id: 'saved', name: 'Trial 1', trialDate: '2026-08-01', eventNumber: 'E1' }];
+
+    expect(createWizardTrialView([], saved).persistedTrials).toEqual(saved);
+  });
+
+  it('takes the name and event number of this show’s saved trials only (MYK9-3516)', () => {
+    const rows = [
+      { id: 'mine', showId: 's1', name: 'Trial 1', trialDate: '2026-08-01', eventNumber: 'E1' },
+      { id: 'other', showId: 's2', name: 'Trial 2', trialDate: '2026-08-01', eventNumber: 'E2' },
+    ];
+
+    expect(savedTrialSources(rows, 's1')).toEqual([
+      { id: 'mine', name: 'Trial 1', trialDate: '2026-08-01', eventNumber: 'E1' },
+    ]);
   });
 
   it('keeps an explicit override and restores the generated default when cleared', () => {

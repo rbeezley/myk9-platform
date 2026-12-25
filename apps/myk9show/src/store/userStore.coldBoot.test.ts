@@ -37,6 +37,15 @@ describe('cold boot with a pending removal marker (MYK9-2255)', () => {
     vi.restoreAllMocks();
   });
 
+  // MYK9-3550: the start-up load waits for this, so a fresh browser must not stall.
+  it('finishes hydrating when nothing is saved yet', async () => {
+    const { useUserStore } = await import('@/store/userStore');
+
+    await useUserStore.persist.rehydrate();
+
+    expect(useUserStore.persist.hasHydrated()).toBe(true);
+  });
+
   it('strips the saved copy on rehydrate', async () => {
     localStorage.setItem(MARKER, '1');
     localStorage.setItem(STORAGE_KEY, JSON.stringify({ state: { users: [person] }, version: 1 }));

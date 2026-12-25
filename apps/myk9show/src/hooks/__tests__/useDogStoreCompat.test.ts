@@ -820,8 +820,8 @@ describe('useDogStoreCompat.updateDog — one normalized value reaches both dest
 
   it('drops a stale deceased date when the status moves off deceased', async () => {
     // The realistic shape of this edit, and the one the first retire test missed
-    // by omitting the date: `mapDogToDogInput` carries `deceasedDate` alongside
-    // `status`, so `UserDetailsTabs` sends BOTH — the old date rides along with
+    // by omitting the date: a caller that sends `deceasedDate` alongside
+    // `status` sends BOTH — the old date rides along with
     // the new status. Passing it through would store `deceased: false` next to a
     // populated `deceased_date`: a row contradicting itself, on both paths.
     mockGetReplicatedDogById.mockResolvedValue({

@@ -685,7 +685,7 @@ describe('ResultsFinishRow: where the show stands (MYK9-3591)', () => {
     expect(list.getByRole('link', { name: 'Close the show' })).not.toHaveAccessibleDescription(
       /Next step/
     );
-    expect(list.queryByText('Every check myK9 can make is done.')).toBeNull();
+    expect(list.queryByText(/Every check myK9 can make is done/)).toBeNull();
   });
 
   it('says there is nothing to finish before the first score', () => {

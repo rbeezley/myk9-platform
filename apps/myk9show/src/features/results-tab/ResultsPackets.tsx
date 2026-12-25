@@ -96,6 +96,8 @@ export function ResultsPackets({
       onUndo={(classId, id) => signOff.clearSignOff({ classIds: [classId], registryId: id })}
     />
   );
+  // One status for both close checks: the replica's, else the one the page already holds.
+  const status = showStatus ?? show?.status;
   return (
     <>
       <ResultsFinishRow
@@ -109,8 +111,8 @@ export function ResultsPackets({
         entriesReadable={entriesReadable}
         onOpenAfterShow={trialId => setPacket({ kind: 'after-show', trialId })}
         headerAction={headerAction}
-        closed={isShowClosedOut(showStatus ?? show?.status)}
-        unpublished={!!showStatus && !canCloseShowStatus(showStatus)}
+        closed={isShowClosedOut(status)}
+        unpublished={!!status && !canCloseShowStatus(status)}
         closedAt={closedAt}
         judgeDays={
           records.length > 0 || unjudged.length > 0

@@ -40,6 +40,7 @@ import type { FlaggedPullsRead } from './flaggedPulls';
 import { paymentDueLine, type PaymentDueRead } from './paymentDue';
 import { countRawEntryManagementPendingBucket } from '@/utils/entryCountSelectors';
 import { isCancelledStatus, needsCascade, normalizeCloseoutStatus } from './closeoutStatus';
+import { unfinishedClassIds } from './unfinishedClasses';
 import { isCancelledClass as isCancelled, readUnreleased } from './unreleasedLine';
 
 const SUBMITTED_STATUSES = new Set(['sent', 'submitted']);
@@ -171,6 +172,8 @@ export interface WhatIsLeftLine {
 export interface WhatIsLeft {
   unknownCountClassIds: readonly string[];
   unscoredClassIds: readonly string[];
+  /** Work by phase that no line's count names; see `PHASE_WORK` (MYK9-3591). */
+  unfinishedClassIds: readonly string[];
   /** Not cancelled, with a dog to release, and known not released (MYK9-2817). */
   unreleasedClassIds: readonly string[];
   /** Released, paperwork not printed (`phase === 'released'`). */
@@ -259,7 +262,7 @@ export function calculateWhatIsLeft(input: WhatIsLeftInput): WhatIsLeft {
   // A pending entry is out of the scoring count (#2712) but is not resolved. One rule, Show Desk's
   // (MYK9-2752): counted over the show's entries, not summed per class.
   const waitingReview = countRawEntryManagementPendingBucket(input.entries);
-  const { unreleased, line: unreleasedLine } = readUnreleased(classes);
+  const { unreleased, releaseUnknown, line: unreleasedLine } = readUnreleased(classes);
   const phased = classes.filter(cls => cls.phase !== undefined);
   const byPhase = (phase: ResultsClassPhase) => phased.filter(cls => cls.phase === phase);
   const toPrint = byPhase('released');
@@ -463,6 +466,12 @@ export function calculateWhatIsLeft(input: WhatIsLeftInput): WhatIsLeft {
   return {
     unknownCountClassIds: ids(unknown),
     unscoredClassIds: ids(unscored),
+    unfinishedClassIds: unfinishedClassIds(classes, [
+      ...unknown,
+      ...unscored,
+      ...unreleased,
+      ...releaseUnknown,
+    ]),
     unreleasedClassIds: ids(unreleased),
     toPrintClassIds: ids(toPrint),
     needsInitialsClassIds: ids(needsInitials),

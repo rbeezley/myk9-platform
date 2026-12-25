@@ -44,7 +44,10 @@ export function readFinishStage({
   const today = todayInTimeZone(now, getTrialTimezone(trials[0]));
   const known = Boolean(first && last && today);
   // An unread score count is never "no dog scored".
-  const noScores = entriesReadable && rows.every(row => row.scoredCount === 0);
+  // Nor is a day with a sign-off already owed or recorded (every dog absent).
+  const noScores =
+    entriesReadable &&
+    rows.every(row => row.scoredCount === 0 && !['needs-initials', 'done'].includes(row.phase));
   return {
     closed,
     unpublished: !closed && unpublished,

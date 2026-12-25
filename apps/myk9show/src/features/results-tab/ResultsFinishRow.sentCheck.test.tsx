@@ -111,7 +111,7 @@ describe('ResultsFinishRow results file freshness', () => {
     // Not a tick, so the list never says every check is done over it.
     const line = screen.getByText(FILE_LINE).closest('li') as HTMLElement;
     expect(within(line).queryByLabelText('Done')).toBeNull();
-    expect(screen.queryByText('Every check myK9 can make is done.')).toBeNull();
+    expect(screen.queryByText(/Every check myK9 can make is done/)).toBeNull();
     expect(screen.getByText('1 not checked')).toBeInTheDocument();
   });
 

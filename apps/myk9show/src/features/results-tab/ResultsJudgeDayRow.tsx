@@ -135,7 +135,7 @@ export function ResultsJudgeDayRow({
           {step === 'so-far' && hasResults && printButton('Print results so far')}
           {step === 'for-initials' && (
             <>
-              {printButton('Print for initials')}
+              {printButton(`Print for ${signed ? 'signature' : 'initials'}`)}
               {recordButton(true)}
             </>
           )}

@@ -130,6 +130,7 @@ export function wrapUpNote(
   const find = (key: string) => items.find(line => line.key === key);
   const gap =
     find('unscored')?.label ??
+    find('unfinished')?.label ??
     (find('unreleased')?.state === 'open' ? 'some classes are not posted' : null);
   if (gap) return `Results not complete: ${gap}.`;
   const unchecked = find('unknown-counts') !== undefined || find('unreleased')?.state === 'unknown';
@@ -157,6 +158,7 @@ export function finishActionLabel(item: FinishListItem): string {
     case 'to-print':
       return 'Print results';
     case 'unscored':
+    case 'unfinished':
       return 'View classes';
     case 'incidents':
       return 'Open incident log';
@@ -182,6 +184,7 @@ export function finishRowVerb(item: FinishListItem): string {
     case 'to-print':
       return 'Print';
     case 'unscored':
+    case 'unfinished':
     case 'unknown-counts':
       return 'View';
     default:

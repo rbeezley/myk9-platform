@@ -1,0 +1,40 @@
+import { describe, expect, it } from 'vitest';
+
+import type { ResultsClassPhase } from '@/features/results-tab/resultsNextAction';
+
+import { buildFinishList } from '../finishList';
+import { PHASE_WORK } from '../unfinishedClasses';
+import { calculateWhatIsLeft } from '../whatIsLeft';
+
+const phases = Object.keys(PHASE_WORK) as ResultsClassPhase[];
+/** Every dog is in, so only the phase can say there is still work. */
+const listFor = (phase: ResultsClassPhase) =>
+  buildFinishList(
+    'show-1',
+    calculateWhatIsLeft({
+      classes: [{ id: 'c1', trialId: 't1', expectedCount: 4, scoredCount: 4, phase }],
+      trials: [{ id: 't1', registryId: 'AKC' }],
+      entries: [],
+      incidents: { reportableCount: 0, urgentCount: 0 },
+      submissions: [],
+    })
+  );
+
+describe('a class with work left never drops off the Finish list (MYK9-3591)', () => {
+  it.each(phases.filter(phase => PHASE_WORK[phase] === 'unfinished'))(
+    '%s is listed as work',
+    phase => {
+      expect(listFor(phase).find(item => item.key === 'unfinished')).toMatchObject({
+        state: 'open',
+        label: '1 class needs scores checked or finished',
+      });
+    }
+  );
+
+  it.each(phases.filter(phase => PHASE_WORK[phase] !== 'unfinished'))(
+    '%s adds no line of its own',
+    phase => {
+      expect(listFor(phase).find(item => item.key === 'unfinished')).toBeUndefined();
+    }
+  );
+});

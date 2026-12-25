@@ -333,6 +333,16 @@ export function buildFinishList(
   const items = left.lines
     .map(line => itemFor(showId, line, left.releasedAndInitialed, options))
     .filter((item): item is FinishListItem => item !== null);
+  const unfinished = left.unfinishedClassIds;
+  if (unfinished.length > 0) {
+    items.push({
+      key: 'unfinished',
+      state: 'open',
+      opensClassList: true,
+      href: getShowDeskClassSetHref({ showId, classes: unfinished.map(id => ({ id })) }),
+      label: `${unfinished.length} ${unfinished.length === 1 ? 'class needs' : 'classes need'} scores checked or finished`,
+    });
+  }
   items.push({
     key: 'close',
     state: 'open',

@@ -1,8 +1,12 @@
 import { ArrowLeft } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
+import { EntryFormsViewSwitch } from './EntryFormsViewSwitch';
 import { ENTRY_LIST_LABELS } from './entryManagementViews';
-import type { EntryManagementException } from './entryManagementCockpitParams';
+import type {
+  EntryManagementCockpitState,
+  EntryManagementException,
+} from './entryManagementCockpitParams';
 
 /** Lists whose pane already renders its own heading; a second one would read twice. */
 const PANE_HAS_OWN_TITLE: ReadonlySet<EntryManagementException> = new Set([
@@ -12,14 +16,26 @@ const PANE_HAS_OWN_TITLE: ReadonlySet<EntryManagementException> = new Set([
 ]);
 
 /**
- * The title row of an entry list opened from the header Actions menu (Pulls, Move-ups,
- * Registration number needed, Waitlist; MYK9-1594). Those lists swap the whole pane for a
- * different component with its own controls, so this says which one you are in and the way back.
- * Panes that already carry a heading (Pull Management, Move-Up Requests, Registration number
- * needed) get only the way back; Waitlist has none, so it gets a title. The way back is a link to this same page with no list named: a real history entry, so the
+ * The row above an Entries view. The forms and the Check-in desk are a persistent pair
+ * (`EntryFormsViewSwitch`, MYK9-3588; the desk draws its own, beside its progress). The other
+ * lists, opened from the header Actions menu (Pulls, Move-ups, Registration number needed,
+ * Waitlist; MYK9-1594), swap the whole pane, so this says which one you are in and the way back.
+ * Panes that already carry a heading get only the way back; Waitlist has none, so it gets a title.
+ * The way back is a link to this same page with no list named: a real history entry, so the
  * browser's Back returns to the list.
  */
-export function EntryListViewHeader({ exception }: { exception: EntryManagementException }) {
+export function EntryListViewHeader({
+  showId,
+  state,
+}: {
+  showId: string;
+  state: Pick<EntryManagementCockpitState, 'tab' | 'exception'>;
+}) {
+  if (state.tab === 'registrations') {
+    return <EntryFormsViewSwitch showId={showId} current="forms" />;
+  }
+  if (state.tab !== 'exceptions' || state.exception === 'check-in') return null;
+  const { exception } = state;
   return (
     <div className="flex flex-wrap items-center justify-between gap-2">
       {!PANE_HAS_OWN_TITLE.has(exception) && (

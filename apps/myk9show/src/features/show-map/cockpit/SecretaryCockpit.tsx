@@ -53,6 +53,7 @@ export function SecretaryCockpit({
   putBackEntries,
   showName,
   attentionLink,
+  checkInDoor,
 }: {
   snapshot: SecretaryCockpitSnapshot;
   canManageShow: boolean;
@@ -72,6 +73,8 @@ export function SecretaryCockpit({
   showName?: string | undefined;
   /** The one line across the top that opens the Needs Attention tab (MYK9-3254). */
   attentionLink?: ReactNode;
+  /** On a show day, the way into the Check-in desk (MYK9-3588). */
+  checkInDoor?: ReactNode;
 }) {
   const { state: urlState, updateState } = useSecretaryCockpitUrlState();
   // A Select classes link's trial or class (MYK9-1324) opens and scrolls like the cockpit's own.
@@ -300,6 +303,7 @@ export function SecretaryCockpit({
           showId={snapshot.showId}
           split={isSplit}
           panelLifted={panelLifted}
+          checkInDoor={checkInDoor}
           entryBreakdownByClassId={entryBreakdownByClassId}
           renderTrialActions={canManageShow ? renderTrialActions : undefined}
           model={model}

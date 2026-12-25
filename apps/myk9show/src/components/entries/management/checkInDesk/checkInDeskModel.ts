@@ -16,14 +16,17 @@ import type { EntryManagementEntry } from '@/types/entry-management-types';
 import type { Trial, TrialClass } from '@/components/trials/types/trial.types';
 import { getTrialTimezone } from '@/features/registries';
 
-export type CheckInDeskFilter = 'all' | 'not-checked-in';
+export type CheckInDeskFilter = 'all' | 'not-checked-in' | 'checked-in';
 
 /** The URL spelling of the "not checked in" filter (`?checkin=pending`). */
 export const CHECK_IN_FILTER_PARAM = 'checkin';
 export const CHECK_IN_PENDING_VALUE = 'pending';
+const CHECK_IN_DONE_VALUE = 'done';
 
 export function readCheckInFilter(params: URLSearchParams): CheckInDeskFilter {
-  return params.get(CHECK_IN_FILTER_PARAM) === CHECK_IN_PENDING_VALUE ? 'not-checked-in' : 'all';
+  const value = params.get(CHECK_IN_FILTER_PARAM);
+  if (value === CHECK_IN_PENDING_VALUE) return 'not-checked-in';
+  return value === CHECK_IN_DONE_VALUE ? 'checked-in' : 'all';
 }
 
 export function writeCheckInFilter(
@@ -32,6 +35,7 @@ export function writeCheckInFilter(
 ): URLSearchParams {
   const next = new URLSearchParams(source);
   if (filter === 'not-checked-in') next.set(CHECK_IN_FILTER_PARAM, CHECK_IN_PENDING_VALUE);
+  else if (filter === 'checked-in') next.set(CHECK_IN_FILTER_PARAM, CHECK_IN_DONE_VALUE);
   else next.delete(CHECK_IN_FILTER_PARAM);
   return next;
 }
@@ -93,6 +97,7 @@ export function filterCheckInDesk(
   search: string,
   filter: CheckInDeskFilter
 ): PeopleRosterPerson[] {
+  // "Checked in" is judged per show day, by the desk (`checkInDeskDay.ts`).
   return filterPeopleRoster(people, search, filter === 'not-checked-in' ? 'needs-check-in' : 'all');
 }
 

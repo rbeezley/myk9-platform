@@ -5,6 +5,7 @@ import { EntryStatus, PaymentStatus } from '@/types/show-registration-types';
 import type { CheckInStatus } from '@myk9/core';
 import type { EntryManagementEntry } from '@/types/entry-management-types';
 import { CheckInDesk } from './CheckInDesk';
+import { pickExhibitor } from './storedRowsTestUtils';
 
 const h = vi.hoisted(() => ({
   updateReplicatedCheckInStatus: vi.fn(),
@@ -114,6 +115,7 @@ describe('a flagged pull on the Check-in desk (MYK9-1753)', () => {
     const { user } = render(
       <CheckInDesk {...props} entries={[poppy('pulled')]} onRefreshEntries={onRefreshEntries} />
     );
+    pickExhibitor();
     await user.click(
       screen.getByRole('button', { name: 'Clear the pull flag for Poppy, Container Novice A' })
     );
@@ -131,6 +133,7 @@ describe('a flagged pull on the Check-in desk (MYK9-1753)', () => {
   it('shows a failed Clear as an error', async () => {
     h.clearFlaggedPull.mockRejectedValue(new Error('Entry is no longer flagged pulled'));
     const { user } = render(<CheckInDesk {...props} entries={[poppy('pulled')]} />);
+    pickExhibitor();
     await user.click(screen.getByRole('button', { name: /^Clear the pull flag/ }));
 
     await waitFor(() => expect(h.toastError).toHaveBeenCalledTimes(1));
@@ -139,6 +142,7 @@ describe('a flagged pull on the Check-in desk (MYK9-1753)', () => {
 
   it('Confirm Pull is the desk Pull: it asks first, then pulls through the shared write', async () => {
     const { user } = render(<CheckInDesk {...props} entries={[poppy('pulled')]} />);
+    pickExhibitor();
     await user.click(
       screen.getByRole('button', { name: 'Confirm the pull for Poppy, Container Novice A' })
     );
@@ -158,6 +162,7 @@ describe('a flagged pull on the Check-in desk (MYK9-1753)', () => {
 
   it('says it is flagged, with Clear and Confirm Pull', () => {
     render(<CheckInDesk {...props} entries={[poppy('pulled')]} />);
+    pickExhibitor();
 
     const card = screen.getByRole('article', { name: 'Poppy' });
     expect(within(card).getByText(/Flagged as pulled\./)).toBeVisible();
@@ -174,6 +179,7 @@ describe('a flagged pull on the Check-in desk (MYK9-1753)', () => {
         <CheckInDesk {...props} entries={[realPull]} />
       </>
     );
+    pickExhibitor();
 
     expect(screen.queryByRole('button', { name: /^Clear the pull flag/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Confirm the pull/ })).not.toBeInTheDocument();

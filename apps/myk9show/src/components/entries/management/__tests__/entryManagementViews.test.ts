@@ -68,6 +68,10 @@ describe('buildEntryListTools', () => {
     );
     expect(kept.state.exception).toBe('check-in');
     expect(kept.params.toString()).toBe('tab=exceptions&exception=check-in&checkin=pending');
+    const done = normalizeEntryManagementCockpitParams(
+      new URLSearchParams('tab=exceptions&exception=check-in&checkin=done')
+    );
+    expect(done.params.toString()).toBe('tab=exceptions&exception=check-in&checkin=done');
     // The filter belongs to the desk: any other list drops it.
     const dropped = normalizeEntryManagementCockpitParams(
       new URLSearchParams('tab=exceptions&exception=pulls&checkin=pending')

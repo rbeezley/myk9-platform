@@ -30,6 +30,7 @@ export function SecretaryCockpitSchedule({
   inlineFocusedContent,
   split = false,
   panelLifted = false,
+  checkInDoor,
   entryBreakdownByClassId,
   renderTrialActions,
   onTrialOpenChange,
@@ -51,6 +52,8 @@ export function SecretaryCockpitSchedule({
   split?: boolean;
   /** The focused panel starts beside this heading (MYK9-1989), so the heading takes the rail column only. */
   panelLifted?: boolean;
+  /** On a show day, the Check-in desk button; it takes the visible heading's place. */
+  checkInDoor?: ReactNode;
   /** Entered/pending per class (MYK9-943); absent until entries are read. */
   entryBreakdownByClassId?: ReadonlyMap<string, ClassEntryBreakdown> | undefined;
   renderTrialActions?: ((trialId: string, label: string) => ReactNode) | undefined;
@@ -97,8 +100,12 @@ export function SecretaryCockpitSchedule({
           // One compact row (MYK9-2968): the list's name with its Filter beside it; the entries
           // keep the window. The heading stays a heading for screen readers and the load probes.
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            {checkInDoor}
             <div>
-              <h2 id="cockpit-schedule-title" className="text-base font-semibold">
+              <h2
+                id="cockpit-schedule-title"
+                className={checkInDoor ? 'sr-only' : 'text-base font-semibold'}
+              >
                 {model.day.isToday ? "Today's schedule" : 'Show schedule'}
               </h2>
               {narrowed && onShowAll && (

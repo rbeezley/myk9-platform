@@ -221,8 +221,9 @@ export function normalizeEntryManagementCockpitParams(
     params.set('tab', 'exceptions');
     if (exception !== 'move-ups') params.set('exception', exception);
     // The Check-in desk's "not checked in" filter (a link the Overview chip can target).
-    if (exception === 'check-in' && source.get('checkin') === 'pending') {
-      params.set('checkin', 'pending');
+    const checkin = source.get('checkin');
+    if (exception === 'check-in' && (checkin === 'pending' || checkin === 'done')) {
+      params.set('checkin', checkin);
     }
     // The Waitlist tab's scroll target ("Entry limits" in the Show tools): kept so it survives
     // this rewrite, which runs before the judge-day cards have loaded.

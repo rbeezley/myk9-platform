@@ -71,5 +71,5 @@ export function useCheckInDeskActions(onRefreshEntries?: EntriesRefresh) {
     [onRefreshEntries]
   );
 
-  return { busyIds, error, errorIds, notice, setStatus };
+  return { busyIds, error, errorIds, notice, setStatus, say: setNotice };
 }

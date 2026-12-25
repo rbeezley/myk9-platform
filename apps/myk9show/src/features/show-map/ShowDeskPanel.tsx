@@ -1,6 +1,7 @@
 import { useCallback, useMemo } from 'react';
 
 import { SecretaryCockpit } from './cockpit/SecretaryCockpit';
+import { ShowDeskCheckInDoor, useCheckInDoor } from './cockpit/ShowDeskCheckInDoor';
 import { ReadyForShowDaySection } from './cockpit/ReadyForShowDaySection';
 import { FocusedClassResultsDataProvider } from './cockpit/FocusedClassResultsData';
 import { ShowMapMessageHandlerDialog } from './ShowMapMessageHandlerDialog';
@@ -137,6 +138,8 @@ export default function ShowDeskPanel({
   } = executor;
   const { byClassId: paperworkByClassId, available: paperworkAvailable } = paperwork;
 
+  const checkInTally = useCheckInDoor(show.id, putBackEntries, effectiveScopeNow);
+
   const runCommand = useCallback(
     (commandId: string) => {
       const action = getRankedActions('root', { tree, now: effectiveScopeNow }).find(
@@ -180,6 +183,10 @@ export default function ShowDeskPanel({
       putBackEntries={putBackEntries}
       showName={show.name}
       snapshot={snapshot}
+      {...(canManageShow &&
+        checkInTally && {
+          checkInDoor: <ShowDeskCheckInDoor showId={show.id} tally={checkInTally} />,
+        })}
       {...(canManageShow && {
         attentionLink: <ShowDeskIncidentLine attention={attention} />,
       })}

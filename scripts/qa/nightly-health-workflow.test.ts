@@ -118,6 +118,17 @@ describe('nightly health workflow', () => {
     expect(sweepAt).toBeGreaterThan(previewAt);
   });
 
+  // The script's flag does nothing unless the config reads it for both the server and the guard.
+  it('serves the built app and guards it as a preview when the flag is set', () => {
+    const config = readFileSync(
+      resolve(process.cwd(), 'apps/myk9show/playwright.config.ts'),
+      'utf8'
+    );
+    expect(config).toContain("process.env.PLAYWRIGHT_APP_SERVER === 'preview' ? 'preview' : 'dev'");
+    expect(config).toContain('mode: appServerMode,');
+    expect(config).toContain('command: `pnpm run ${appServerMode} --host');
+  });
+
   it('keeps the chromium job blocking', () => {
     const job = jobs.get('nightly-health')!;
     expect(job).not.toContain('continue-on-error');

@@ -294,6 +294,15 @@ describe('MessageCenterPanel', () => {
     expect(acknowledgeAccountNotifications).toHaveBeenCalledOnce();
   });
 
+  it('opens a show-day alert View link without reloading the page (MYK9-3530)', () => {
+    useNotificationStore.getState().addAlert(makePayload('show-day'));
+    renderPanel();
+
+    fireEvent.click(screen.getByRole('link', { name: /view/i }));
+
+    expect(navigateMock).toHaveBeenCalledWith('/test');
+  });
+
   it('acknowledges an account notice when dismissed', () => {
     useNotificationStore.getState().addAlert({
       ...makePayload('account-1'),

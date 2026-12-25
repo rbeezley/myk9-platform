@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
-import { render, screen, fireEvent, act } from '@testing-library/react';
+import { screen, fireEvent, act } from '@testing-library/react';
+import { render } from '@/test/utils/testUtils';
 import { ToastContainer } from '../ToastContainer';
 import { useToastStore } from '@/store/toastStore';
 import type { NotificationPayload } from '@myk9/notifications';
@@ -12,7 +13,15 @@ function makePayload(
   return { id, type, title: `Alert ${id}`, body: `Body ${id}`, priority, timestamp: Date.now() };
 }
 
+const navigateMock = vi.fn();
+
+vi.mock('react-router-dom', async () => {
+  const actual = await vi.importActual<typeof import('react-router-dom')>('react-router-dom');
+  return { ...actual, useNavigate: () => navigateMock };
+});
+
 beforeEach(() => {
+  navigateMock.mockReset();
   vi.useFakeTimers();
   useToastStore.setState({ toasts: [] });
 });
@@ -135,6 +144,38 @@ describe('ToastContainer', () => {
     expect(link).toHaveClass('underline');
     expect(link.className).not.toContain('text-orange-500');
     expect(link.className).not.toContain('text-primary');
+  });
+
+  it('opens an in-app View link without reloading the page (MYK9-3530)', () => {
+    useToastStore.getState().addToast({ ...makePayload('1'), actionUrl: '/shows/s1?tab=my-day' });
+    render(<ToastContainer />);
+
+    const followed = fireEvent.click(screen.getByRole('link', { name: /view/i }));
+
+    expect(navigateMock).toHaveBeenCalledWith('/shows/s1?tab=my-day');
+    expect(followed).toBe(false);
+    expect(useToastStore.getState().toasts).toHaveLength(0);
+  });
+
+  it.each(['https://example.org/x', '//example.org/x'])(
+    'leaves the off-site View link %s to the browser',
+    actionUrl => {
+      useToastStore.getState().addToast({ ...makePayload('1'), actionUrl });
+      render(<ToastContainer />);
+
+      fireEvent.click(screen.getByRole('link', { name: /view/i }));
+
+      expect(navigateMock).not.toHaveBeenCalled();
+    }
+  );
+
+  it('leaves a modified View click to the browser, to open another tab', () => {
+    useToastStore.getState().addToast({ ...makePayload('1'), actionUrl: '/shows/s1' });
+    render(<ToastContainer />);
+
+    fireEvent.click(screen.getByRole('link', { name: /view/i }), { ctrlKey: true });
+
+    expect(navigateMock).not.toHaveBeenCalled();
   });
 
   it('pauses auto-dismiss on hover and resumes on mouse leave', () => {

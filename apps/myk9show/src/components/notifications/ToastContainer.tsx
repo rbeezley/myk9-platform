@@ -5,6 +5,7 @@ import type { ToastEntry } from '@/store/toastStore';
 import type { NotificationType } from '@myk9/notifications';
 import { formatRelativeTime } from '@/lib/timeUtils';
 import { PRIORITY_BORDER } from './notification-styles';
+import { AlertViewLink } from './AlertViewLink';
 
 const AUTO_DISMISS_MS = 8000;
 
@@ -74,13 +75,11 @@ function Toast({ entry, onDismiss }: { entry: ToastEntry; onDismiss: (id: string
           <p className="mt-1 text-xs text-muted-foreground">{payload.body}</p>
           <div className="mt-2 flex items-center gap-2">
             {payload.actionUrl && (
-              <a
-                href={payload.actionUrl}
+              <AlertViewLink
+                url={payload.actionUrl}
                 onClick={dismiss}
                 className="text-xs font-medium text-foreground underline underline-offset-2 hover:opacity-80"
-              >
-                View &rarr;
-              </a>
+              />
             )}
             <span className="text-[10px] text-muted-foreground">
               {formatRelativeTime(new Date(payload.timestamp))}

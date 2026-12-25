@@ -14,6 +14,7 @@ import {
 import { juniorHandlerFeeError, wizardJuniorHandlerFee } from './wizardJuniorHandlerFee';
 import { classFeeIssues } from '@/components/shows/wizard/steps/classFeeIssues';
 import { SHOW_FIELD, trialClassesFieldId, trialFieldId } from './wizardFieldIds';
+import { getTrialConflicts } from './trialConflictIssues';
 
 /**
  * One thing blocking a step. `field` is the id of the control it belongs to, so it can be
@@ -85,16 +86,16 @@ export function getReviewBlockingErrors(input: {
   trials: readonly {
     id?: string;
     trialDate?: string;
+    eventNumber?: string | undefined;
     startTimeDraft?: string | undefined;
     classes: readonly unknown[];
   }[];
-  /** Names a trial in its messages. */
-  trialNameOf?: (trialId: string) => string;
+  trialView: WizardTrialView;
   /** True when the show's officials could not be READ; unknown is not absent. */
   officialsUnknown: boolean;
   scope: ValidationScope;
 }): string[] {
-  const { show, trials, officialsUnknown, scope, trialNameOf } = input;
+  const { show, trials, officialsUnknown, scope, trialView } = input;
   const result: string[] = [];
   const totalClasses = trials.reduce((sum, trial) => sum + trial.classes.length, 0);
 
@@ -109,12 +110,20 @@ export function getReviewBlockingErrors(input: {
     }
     if (trials.length === 0) result.push('Please add at least one trial');
     // The typed start time is what is validated: a cleared or invalid box blocks Review too.
+    const nameOf = (trialId: string | undefined, index: number) =>
+      (trialId ? trialView.effectiveNamesByTrialId.get(trialId) : undefined) ||
+      `Trial ${index + 1}`;
     trials.forEach((trial, index) => {
-      const name = (trial.id ? trialNameOf?.(trial.id) : undefined) || `Trial ${index + 1}`;
+      const name = nameOf(trial.id, index);
       if (!trial.trialDate) result.push(`Please select a date for ${name}`);
       const issue = trialStartTimeIssues(trial);
       if (issue) result.push(trialStartTimeMessage(issue, name));
     });
+    const identified = trials.map((trial, index) => ({ ...trial, id: trial.id ?? `${index}` }));
+    for (const { trialId, message } of getTrialConflicts(identified, trialView, show)) {
+      const index = identified.findIndex(trial => trial.id === trialId);
+      result.push(`${message} (${nameOf(trialId, index)})`);
+    }
   }
   if (totalClasses === 0) result.push('Please add at least one class');
 
@@ -206,10 +215,10 @@ function toDatePart(value: string | undefined | null): string {
 export function getTrialValidationIssues(
   trials: Trial[],
   trialView: WizardTrialView,
-  organization?: string
+  show: { organization?: string; startDate?: string; endDate?: string } = {}
 ): WizardIssue[] {
   const issues: WizardIssue[] = [];
-  const requiresEventNumber = organization === 'AKC';
+  const requiresEventNumber = show.organization === 'AKC';
   if (trials.length === 0) {
     issues.push({ field: null, message: 'Please add at least one trial' });
   } else {
@@ -229,6 +238,9 @@ export function getTrialValidationIssues(
           `Please enter an event number for ${trialName} (required for AKC events)`
         );
     });
+    for (const { trialId, field, message } of getTrialConflicts(trials, trialView, show)) {
+      issues.push({ field: trialFieldId(trialId, field), message });
+    }
   }
 
   return issues;
@@ -240,9 +252,9 @@ export function getTrialValidationIssues(
 export function getTrialValidationMessages(
   trials: Trial[],
   trialView: WizardTrialView,
-  organization?: string
+  show?: { organization?: string; startDate?: string; endDate?: string }
 ): string[] {
-  return getTrialValidationIssues(trials, trialView, organization).map(issue => issue.message);
+  return getTrialValidationIssues(trials, trialView, show).map(issue => issue.message);
 }
 
 /**
@@ -347,7 +359,7 @@ export function getValidationIssuesForStep(
     case WIZARD_STEP.OFFICIALS:
       return showIssuesForStep(step, show, showDetailsOptions);
     case WIZARD_STEP.TRIALS:
-      return getTrialValidationIssues(trials, trialView, show.organization);
+      return getTrialValidationIssues(trials, trialView, show);
     case WIZARD_STEP.CLASSES:
       return [
         ...getClassValidationIssues(trials, trialView, show.organization, persistedClasses, scope),

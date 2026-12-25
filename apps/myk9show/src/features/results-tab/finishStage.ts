@@ -11,6 +11,8 @@ export interface FinishStage {
   closed: boolean;
   /** Not closed and not published, so the close step will refuse. */
   unpublished: boolean;
+  /** The show's status is not read, so closing is never the recommended step. */
+  statusUnknown: boolean;
   /** No dog has a score yet, and the show's days are not over. */
   before: boolean;
   /** The last show day is still to come: a dog without a result is expected. */
@@ -22,6 +24,7 @@ export interface FinishStage {
 export function readFinishStage({
   closed,
   unpublished = false,
+  statusUnknown = false,
   rows,
   trials,
   entriesReadable,
@@ -29,6 +32,7 @@ export function readFinishStage({
 }: {
   closed: boolean;
   unpublished?: boolean | undefined;
+  statusUnknown?: boolean | undefined;
   rows: readonly ResultsClassRow[];
   trials: readonly SyncableTrial[];
   entriesReadable: boolean;
@@ -51,6 +55,7 @@ export function readFinishStage({
   return {
     closed,
     unpublished: !closed && unpublished,
+    statusUnknown,
     before: !closed && known && noScores && today! <= last!,
     judgingAhead: !closed && known && today! < last!,
     startsOn: !closed && known && today! < first! ? formatDeadlineDay(first!) : null,

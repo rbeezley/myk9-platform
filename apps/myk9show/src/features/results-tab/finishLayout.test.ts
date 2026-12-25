@@ -18,6 +18,7 @@ const item = (key: string, state: FinishListItem['state'], extra: Partial<Finish
 const stage = (extra: Partial<FinishStage> = {}): FinishStage => ({
   closed: false,
   unpublished: false,
+  statusUnknown: false,
   before: false,
   judgingAhead: false,
   startsOn: null,
@@ -36,6 +37,17 @@ describe('an unpublished show (MYK9-3591)', () => {
     expect(wrapUpNote(items[0]!, items, layout, unpublished)).toBe(
       'A show can be closed once it is published.'
     );
+  });
+});
+
+describe('a show whose status is not read (MYK9-3591)', () => {
+  it('never promotes Close', () => {
+    const layout = layoutFinishList([item('close', 'open')], {
+      judgeDaysShown: false,
+      stage: stage({ statusUnknown: true }),
+    });
+
+    expect(layout.next).toBeUndefined();
   });
 });
 

@@ -7,6 +7,12 @@
 import { isCancelledStatus } from './closeoutStatus';
 import type { WhatIsLeftClass, WhatIsLeftLine } from './whatIsLeft';
 
+/** Show Desk can post these now: a scored class is checked and posted in one step. */
+export const POSTABLE_PHASES = ['needs-checking', 'ready-to-release'] as const;
+
+const postableFirst = (cls: WhatIsLeftClass) =>
+  POSTABLE_PHASES.some(phase => phase === cls.phase) ? 0 : 1;
+
 function plural(count: number, one: string, many: string): string {
   return `${count} ${count === 1 ? one : many}`;
 }
@@ -28,7 +34,9 @@ export function readUnreleased(classes: readonly WhatIsLeftClass[]): UnreleasedR
     cls => cls.releasedAt !== undefined && !isCancelledClass(cls) && cls.expectedCount !== 0
   );
   const releaseUnknown = tracked.filter(cls => cls.phase === 'release-unknown');
-  const unreleased = tracked.filter(cls => cls.phase !== 'release-unknown' && !cls.releasedAt);
+  const unreleased = tracked
+    .filter(cls => cls.phase !== 'release-unknown' && !cls.releasedAt)
+    .sort((a, b) => postableFirst(a) - postableFirst(b));
   const tracksRelease = classes.some(cls => cls.releasedAt !== undefined);
   const unknownCount = releaseUnknown.length;
   const unknownText = `${plural(unknownCount, 'class', 'classes')} whose posting could not be checked`;

@@ -37,7 +37,7 @@ export function layoutFinishList(
   items: readonly FinishListItem[],
   { judgeDaysShown, stage }: { judgeDaysShown: boolean; stage: FinishStage }
 ): FinishLayout {
-  const { closed, unpublished, before, judgingAhead } = stage;
+  const { closed, unpublished, statusUnknown, before, judgingAhead } = stage;
   // The results are sent only once everything they hold is in, so the send is not promoted while
   // any class is still to be scored, checked or posted.
   const incomplete = items.some(
@@ -53,7 +53,7 @@ export function layoutFinishList(
             item.state === 'open' &&
             !item.notYet &&
             !(incomplete && item.isSubmission) &&
-            !(unpublished && item.key === 'close') &&
+            !((unpublished || statusUnknown) && item.key === 'close') &&
             !(
               judgingAhead &&
               (item.key === 'unscored' ||

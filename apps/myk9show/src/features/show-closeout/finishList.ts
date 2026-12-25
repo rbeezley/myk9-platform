@@ -17,6 +17,7 @@ import {
   getShowPaymentDueHref,
 } from '@/features/entry-operations/entryAttentionRoutes';
 import { refundFinishItem } from './refundFinishItem';
+import { POSTABLE_PHASES } from './unreleasedLine';
 import { formatShortDay, coveredUntil, SENT_FILE_TEXT } from './submissionTimes';
 import type { WhatIsLeft, WhatIsLeftInput, WhatIsLeftLine } from './whatIsLeft';
 
@@ -47,6 +48,8 @@ export interface FinishListItem {
 export interface FinishListOptions {
   /** Each class's judge-day key; present = the show has judge-day rows (MYK9-2693). */
   judgeDayKeys?: ReadonlyMap<string, string> | undefined;
+  /** The print records could not be read. */
+  printUnread?: boolean | undefined;
   /** Before the last show day a dog without a result is expected, not a gap (MYK9-3591). */
   judgingAhead?: boolean | undefined;
   /** How the incident log was read; absent = this caller does not look, so no line. */
@@ -238,11 +241,12 @@ function itemFor(
         label: line.open === false ? 'Every class is posted' : line.label,
       };
     case 'to-print':
-      if (line.open === null) return null;
+      // Unread print records are not "still to print", nor an empty queue (the close step warns).
+      if (line.open === null && !options.printUnread) return null;
       // MYK9-2961: myK9 keeps no print record, so it never claims "printed". With nothing posted
       // and waiting there is no line; an unreadable release is not an empty print queue.
-      if (!line.open) {
-        if (!line.releaseUnknown) return null;
+      if (options.printUnread || !line.open) {
+        if (!options.printUnread && !line.releaseUnknown) return null;
         return {
           key: line.key,
           state: 'unknown',
@@ -343,9 +347,11 @@ export function buildFinishList(
   const items = left.lines
     .map(line => itemFor(showId, line, left.releasedAndInitialed, options))
     .filter((item): item is FinishListItem => item !== null)
-    // With classes still to run, "to post" counts them too; only a finished one can be posted.
+    // With classes still to run, "to post" counts them too; only a scored one can be posted.
     .map(item =>
-      item.key === 'unreleased' && options.judgingAhead && !left.phaseCounts['ready-to-release']
+      item.key === 'unreleased' &&
+      options.judgingAhead &&
+      !POSTABLE_PHASES.some(phase => left.phaseCounts[phase])
         ? { ...item, notYet: true as const }
         : item
     );

@@ -113,6 +113,7 @@ export function ResultsPackets({
         headerAction={headerAction}
         closed={isShowClosedOut(status)}
         unpublished={!!status && !canCloseShowStatus(status)}
+        statusUnknown={!status}
         closedAt={closedAt}
         judgeDays={
           records.length > 0 || unjudged.length > 0

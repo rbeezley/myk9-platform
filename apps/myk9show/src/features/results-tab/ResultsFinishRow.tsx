@@ -46,6 +46,8 @@ interface ResultsFinishRowProps {
   closed?: boolean;
   /** A show that is not published cannot be closed yet. */
   unpublished?: boolean;
+  /** The show's status is not read. */
+  statusUnknown?: boolean;
   /** When it did, from the show's close record; absent for a show closed before it was kept. */
   closedAt?: string | null | undefined;
   /** Opens the after-show packet for a trial (MYK9-1924 phase 2a); absent = no packet button. */
@@ -86,6 +88,7 @@ export function ResultsFinishRow({
   judgeDays,
   closed = false,
   unpublished = false,
+  statusUnknown = false,
   closedAt,
 }: ResultsFinishRowProps) {
   // Until the schedule is confirmed the rows may be partial: not loaded reads as "checking".
@@ -98,6 +101,7 @@ export function ResultsFinishRow({
   const stage = readFinishStage({
     closed,
     unpublished,
+    statusUnknown,
     rows,
     trials,
     entriesReadable: scheduleReady && entriesReadable !== false,
@@ -121,6 +125,7 @@ export function ResultsFinishRow({
         {
           judgeDayKeys: judgeDays?.dayKeyByClassId,
           judgingAhead: stage.judgingAhead,
+          printUnread: rows.some(row => row.paperworkAvailable === false),
           incidentsRead: incidents.status,
           submissions: sent.submissions,
         }

@@ -66,3 +66,67 @@ describe('unread submission records (MYK9-3591)', () => {
     });
   });
 });
+
+describe('posting on an earlier show day (MYK9-3591)', () => {
+  const unposted = (id: string, phase: ResultsClassPhase, scored: number) => ({
+    id,
+    trialId: 't1',
+    expectedCount: 4,
+    scoredCount: scored,
+    releasedAt: null,
+    phase,
+  });
+  const post = (classes: ReturnType<typeof unposted>[]) =>
+    buildFinishList(
+      'show-1',
+      calculateWhatIsLeft({
+        classes,
+        trials: [{ id: 't1', registryId: 'AKC' }],
+        entries: [],
+        incidents: { reportableCount: 0, urgentCount: 0 },
+        submissions: [],
+      }),
+      { judgingAhead: true }
+    ).find(item => item.key === 'unreleased');
+
+  it('can be done for a scored, unchecked class, and lands on that class', () => {
+    const line = post([
+      unposted('waiting', 'not-started', 0),
+      unposted('scored', 'needs-checking', 4),
+    ]);
+
+    expect(line?.notYet).toBeUndefined();
+    expect(line?.href).toContain('scored');
+    expect(line?.href?.indexOf('scored')).toBeLessThan(line!.href!.indexOf('waiting'));
+  });
+
+  it('is not offered while no class is scored', () => {
+    expect(post([unposted('waiting', 'not-started', 0)])?.notYet).toBe(true);
+  });
+});
+
+describe('unread print records (MYK9-3591)', () => {
+  it('say print status is not known, never that classes still need printing', () => {
+    const left = calculateWhatIsLeft({
+      classes: [
+        {
+          id: 'c1',
+          trialId: 't1',
+          expectedCount: 4,
+          scoredCount: 4,
+          releasedAt: '2026-12-25T00:00:00Z',
+          phase: 'released',
+        },
+      ],
+      trials: [{ id: 't1', registryId: 'AKC' }],
+      entries: [],
+      incidents: { reportableCount: 0, urgentCount: 0 },
+      submissions: [],
+    });
+    const line = buildFinishList('show-1', left, { printUnread: true }).find(
+      item => item.key === 'to-print'
+    );
+
+    expect(line).toMatchObject({ state: 'unknown', label: 'Print status not known yet' });
+  });
+});

@@ -472,6 +472,8 @@ describe('ResultsJudgeProgress', () => {
     expect(screen.getByText('Complete')).toBeInTheDocument();
     // A finished day is folded until it is asked for.
     await user.click(screen.getByText('Mon, Dec 7'));
+    await user.click(screen.getByRole('button', { name: 'Print again: Pat Donovan, Mon, Dec 7' }));
+    expect(p.onPrint).toHaveBeenCalledWith(expect.objectContaining({ key: 'judge:p1|2026-12-07' }));
     await user.click(
       screen.getByRole('button', { name: "Judge's record: Pat Donovan, Mon, Dec 7" })
     );

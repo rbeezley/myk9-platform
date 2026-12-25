@@ -677,6 +677,17 @@ describe('ResultsFinishRow: where the show stands (MYK9-3591)', () => {
     }
   });
 
+  it('does not offer to close a show that is not published', () => {
+    const list = renderShow([row('done', 'done', { scoredCount: 4 })], { unpublished: true });
+
+    expect(list.getByText('A show can be closed once it is published.')).toBeInTheDocument();
+    // The Close row stays as a way to the step, never promoted as the next thing to do.
+    expect(list.getByRole('link', { name: 'Close the show' })).not.toHaveAccessibleDescription(
+      /Next step/
+    );
+    expect(list.queryByText('Every check myK9 can make is done.')).toBeNull();
+  });
+
   it('says there is nothing to finish before the first score', () => {
     useTrialStore.setState({
       trialsHasConfirmedSnapshot: true,

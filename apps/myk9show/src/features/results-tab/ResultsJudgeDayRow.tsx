@@ -3,14 +3,10 @@ import { CheckCircle2, ChevronRight, Circle } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
-import {
-  judgeRecordReminder,
-  type JudgeRecord,
-} from '@/features/show-map/cockpit/trialPacket/judgeRecord';
+import type { JudgeRecord } from '@/features/show-map/cockpit/trialPacket/judgeRecord';
 import { judgeSignOffWording } from '@/features/show-map/judgeSignOff';
 
 import { judgeDayAnchorId } from './resultsTabRoutes';
-import { JudgeRecordDeliveryNote } from './JudgeRecordDeliveryNote';
 import { ResultsJudgeSignOff } from './ResultsJudgeSignOff';
 import type { JudgeSignOffGroup } from './judgeSignOffGroup';
 import { judgeDayStep } from './judgeDayStep';
@@ -21,9 +17,6 @@ interface ResultsJudgeDayRowProps {
   /** The sign-off group for this judge's day, or null when no class of it takes one. */
   group: JudgeSignOffGroup | null;
   printed: boolean;
-  /** The day is unfolded; folded, the day shows any delivery note itself. */
-  dayOpen: boolean;
-  doneWord: string;
   /** A class has finished or a dog is scored: there is something for "Print results so far". */
   hasResults: boolean;
   returnTo: string;
@@ -40,8 +33,6 @@ export function ResultsJudgeDayRow({
   record,
   group,
   printed,
-  dayOpen,
-  doneWord,
   hasResults,
   returnTo,
   pending,
@@ -56,7 +47,8 @@ export function ResultsJudgeDayRow({
   const finished = record.review.finishedCount;
   const recordIds = group?.recordClassIds ?? [];
   const needsCompletion = group?.classes.some(item => item.needsCompletion) ?? false;
-  const signed = doneWord === 'signed';
+  // This judge's registry, not the day's first: a show can mix them.
+  const signed = wording !== judgeSignOffWording('AKC');
   const status =
     step === 'initialled'
       ? `${signed ? 'Signature' : 'Initials'} recorded`
@@ -104,7 +96,6 @@ export function ResultsJudgeDayRow({
       {label}
     </Button>
   );
-  const reminder = judgeRecordReminder(record.registryId);
   return (
     <li
       id={group ? judgeDayAnchorId(group.key) : undefined}
@@ -139,12 +130,6 @@ export function ResultsJudgeDayRow({
             <span className="block text-muted-foreground">{status}</span>
           )}
           {blocked && <span className="block text-muted-foreground">{blocked}</span>}
-          {step === 'initialled' && reminder && (
-            <span className="block text-muted-foreground">{reminder}</span>
-          )}
-          {dayOpen && step === 'initialled' && record.judgeId && (
-            <JudgeRecordDeliveryNote showId={showId} judgeId={record.judgeId} day={record.day} />
-          )}
         </span>
         <span className="ml-auto flex flex-wrap items-center gap-2">
           {step === 'so-far' && hasResults && printButton('Print results so far')}

@@ -351,7 +351,10 @@ describe('ResultsJudgeProgress', () => {
       />
     );
 
-    expect(screen.getAllByText('Not started').length).toBeGreaterThan(0);
+    const day = document.querySelector('[data-judge-day-group]') as HTMLDetailsElement;
+    day.open = true;
+    fireEvent(day, new Event('toggle'));
+    expect(screen.getByRole('button', { name: /^Not started: Pat Donovan/ })).toBeVisible();
     expect(screen.queryByRole('button', { name: /Print results so far/ })).toBeNull();
   });
 
@@ -489,6 +492,23 @@ describe('ResultsJudgeProgress', () => {
     expect(screen.getByText('1 of 1 recorded')).toBeInTheDocument();
     expect(
       screen.getByText("UKC: give the judge a copy of the signed judge's book before they leave.")
+    ).toBeVisible();
+  });
+
+  it("words each judge's row from that judge's registry on a mixed day", () => {
+    const ukc = record({
+      judgeKey: 'judge:p2',
+      judgeId: 'p2',
+      judgeName: 'Sam Lee',
+      registryId: 'UKC',
+    });
+    render(<ResultsJudgeProgress {...props({ records: [record({}), ukc] })} />);
+
+    expect(
+      screen.getByRole('button', { name: /^Ready for signature: Sam Lee/ })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: /^Ready for initials: Pat Donovan/ })
     ).toBeInTheDocument();
   });
 

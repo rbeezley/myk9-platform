@@ -17,10 +17,26 @@ const item = (key: string, state: FinishListItem['state'], extra: Partial<Finish
 
 const stage = (extra: Partial<FinishStage> = {}): FinishStage => ({
   closed: false,
+  unpublished: false,
   before: false,
   judgingAhead: false,
   startsOn: null,
   ...extra,
+});
+
+describe('an unpublished show (MYK9-3591)', () => {
+  const items = [item('close', 'open')];
+
+  it('never promotes Close or calls the show ready to close', () => {
+    const unpublished = stage({ unpublished: true });
+    const layout = layoutFinishList(items, { judgeDaysShown: false, stage: unpublished });
+
+    expect(layout.next).toBeUndefined();
+    expect(finishSubline(layout, unpublished)).toBe('Publish the show before closing');
+    expect(wrapUpNote(items[0]!, items, layout, unpublished)).toBe(
+      'A show can be closed once it is published.'
+    );
+  });
 });
 
 describe('layoutFinishList (MYK9-3249)', () => {

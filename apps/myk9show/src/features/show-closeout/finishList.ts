@@ -17,7 +17,7 @@ import {
   getShowPaymentDueHref,
 } from '@/features/entry-operations/entryAttentionRoutes';
 import { refundFinishItem } from './refundFinishItem';
-import { formatShortDay, newestSubmissionAt, SENT_FILE_TEXT } from './submissionTimes';
+import { formatShortDay, coveredUntil, SENT_FILE_TEXT } from './submissionTimes';
 import type { WhatIsLeft, WhatIsLeftInput, WhatIsLeftLine } from './whatIsLeft';
 
 export interface FinishListItem {
@@ -56,9 +56,8 @@ export interface FinishListOptions {
 /** "Sent Tue, Nov 24" for a finished submission line, when a record says when it went. */
 function sentNote(line: WhatIsLeftLine, submissions: FinishListOptions['submissions']) {
   if (!line.registryId) return null;
-  const at =
-    newestSubmissionAt(submissions, line.registryId, 'sent') ??
-    newestSubmissionAt(submissions, line.registryId, 'submitted');
+  // The later of the app's send and a filing recorded by hand.
+  const at = coveredUntil(submissions, line.registryId);
   if (at === null) return null;
   return `Sent ${formatShortDay(new Date(at))}`;
 }

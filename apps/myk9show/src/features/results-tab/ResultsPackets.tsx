@@ -5,6 +5,7 @@ import { buildJudgeRecords } from '@/features/show-map/cockpit/trialPacket/judge
 import { useJudgeSignOffMutations } from '@/features/show-map/useJudgeSignOffMutations';
 import { TrialPacketPanel } from '@/features/show-map/cockpit/trialPacket/TrialPacketPanel';
 import { isShowClosedOut } from '@/features/show-workbench/showCloseOutShow';
+import { canCloseShowStatus } from '@/features/show-workbench/reopenShow';
 import { useFastShowDetails } from '@/hooks/useFastShowDetails';
 import type { SecretaryEntry } from '@/services/database/entries';
 import type { CloseoutFlaggedPulls } from '@/features/show-closeout/useCloseoutFlaggedPulls';
@@ -109,6 +110,7 @@ export function ResultsPackets({
         onOpenAfterShow={trialId => setPacket({ kind: 'after-show', trialId })}
         headerAction={headerAction}
         closed={isShowClosedOut(showStatus ?? show?.status)}
+        unpublished={!!showStatus && !canCloseShowStatus(showStatus)}
         closedAt={closedAt}
         judgeDays={
           records.length > 0 || unjudged.length > 0

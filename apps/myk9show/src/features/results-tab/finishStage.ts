@@ -9,6 +9,8 @@ import type { ResultsClassRow } from './buildResultsClassRows';
 /** Where the show stands, for how Finish words itself (MYK9-3591). */
 export interface FinishStage {
   closed: boolean;
+  /** Not closed and not published, so the close step will refuse. */
+  unpublished: boolean;
   /** No dog has a score yet, and the show's days are not over. */
   before: boolean;
   /** The last show day is still to come: a dog without a result is expected. */
@@ -19,12 +21,14 @@ export interface FinishStage {
 
 export function readFinishStage({
   closed,
+  unpublished = false,
   rows,
   trials,
   entriesReadable,
   now,
 }: {
   closed: boolean;
+  unpublished?: boolean | undefined;
   rows: readonly ResultsClassRow[];
   trials: readonly SyncableTrial[];
   entriesReadable: boolean;
@@ -43,6 +47,7 @@ export function readFinishStage({
   const noScores = entriesReadable && rows.every(row => row.scoredCount === 0);
   return {
     closed,
+    unpublished: !closed && unpublished,
     before: !closed && known && noScores && today! <= last!,
     judgingAhead: !closed && known && today! < last!,
     startsOn: !closed && known && today! < first! ? formatDeadlineDay(first!) : null,

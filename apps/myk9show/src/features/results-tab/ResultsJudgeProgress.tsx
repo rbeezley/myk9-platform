@@ -8,7 +8,7 @@ import type { ResultsClassRow } from './buildResultsClassRows';
 import { buildJudgeSignOffGroup, type JudgeSignOffGroup } from './judgeSignOffGroup';
 import { isUnsetJudgeName } from '@/utils/classJudgeDisplay';
 
-import { JudgeRecordDeliveryNote } from './JudgeRecordDeliveryNote';
+import { ResultsJudgeDayNotes } from './ResultsJudgeDayNotes';
 
 import { ResultsJudgeDayRow } from './ResultsJudgeDayRow';
 import { ResultsUnjudgedDayRow } from './ResultsUnjudgedDayRow';
@@ -235,8 +235,6 @@ export function ResultsJudgeProgress({
                     record={record}
                     group={groups.get(record.key) ?? null}
                     printed={printed.has(record.key)}
-                    dayOpen={open}
-                    doneWord={doneWord}
                     hasResults={hasAnyScore(record, rowsById)}
                     {...rowProps}
                   />
@@ -254,23 +252,7 @@ export function ResultsJudgeProgress({
                 ))}
               </ul>
             </details>
-            {/* A record email that did not arrive is never folded away with its day. */}
-            {!open && (
-              <div className="space-y-1 px-3 pb-1 text-sm empty:hidden">
-                {day.records.map(
-                  record =>
-                    record.ready &&
-                    record.judgeId && (
-                      <JudgeRecordDeliveryNote
-                        key={record.key}
-                        showId={showId}
-                        judgeId={record.judgeId}
-                        day={record.day}
-                      />
-                    )
-                )}
-              </div>
-            )}
+            <ResultsJudgeDayNotes showId={showId} records={day.records} />
           </div>
         );
       })}

@@ -34,7 +34,7 @@ export function layoutFinishList(
   items: readonly FinishListItem[],
   { judgeDaysShown, stage }: { judgeDaysShown: boolean; stage: FinishStage }
 ): FinishLayout {
-  const { closed, before, judgingAhead } = stage;
+  const { closed, unpublished, before, judgingAhead } = stage;
   // Until the last show day, dogs without a result are expected: listed, never promoted, and
   // neither is closing over them.
   const next =
@@ -43,6 +43,7 @@ export function layoutFinishList(
       : items.find(
           item =>
             item.state === 'open' &&
+            !(unpublished && item.key === 'close') &&
             !(
               judgingAhead &&
               (item.key === 'unscored' ||
@@ -98,7 +99,8 @@ export function finishSubline(layout: FinishLayout, stage: FinishStage): string 
     return stage.startsOn ? `The show starts ${stage.startsOn}` : 'No dogs scored yet';
   }
   const left = openCount > 0 ? `${itemCount(openCount)} left before closing` : null;
-  return [left, notChecked].filter(Boolean).join(' · ') || 'Ready to close';
+  const idle = stage.unpublished ? 'Publish the show before closing' : 'Ready to close';
+  return [left, notChecked].filter(Boolean).join(' · ') || idle;
 }
 
 /** A submission still to be made, not a resend. */
@@ -115,6 +117,7 @@ export function wrapUpNote(
   stage: FinishStage
 ): string | undefined {
   if (item.key === 'close') {
+    if (stage.unpublished) return 'A show can be closed once it is published.';
     if (stage.before) return 'Available any time';
     const remaining = layout.openCount + layout.unknownCount;
     return remaining > 0

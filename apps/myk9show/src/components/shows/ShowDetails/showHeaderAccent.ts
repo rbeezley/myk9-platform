@@ -6,7 +6,7 @@
  */
 
 import type { CSSProperties } from 'react';
-import { getShowStyle, type ShowStyle } from '@/features/registries';
+import { getExhibitorShowStyle, type ShowStyle } from '@/features/registries';
 import { deriveBannerBrandColors } from '@/features/banner/hooks/useBannerBrandColor';
 import type { Show } from '@/types/show-types';
 
@@ -109,7 +109,7 @@ function accentFor(style: ShowStyle, show: Show): Accent {
 }
 
 export function showHeaderAccent(show: Show): ShowHeaderAccent {
-  const style = getShowStyle(show);
+  const style = getExhibitorShowStyle(show);
   const accent = accentFor(style, show);
   return {
     style,

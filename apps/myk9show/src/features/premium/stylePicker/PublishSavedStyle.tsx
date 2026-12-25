@@ -48,7 +48,7 @@ export function PublishSavedStyle({
       <p className="mt-2 text-base text-foreground">
         {ownPremium
           ? 'To change what they see, publish your show again from Show details.'
-          : 'Publishing updates your show page and premium list, including any other changes you have made to the show.'}
+          : 'Publishing updates your show page and premium list with the show details you have saved.'}
       </p>
       {publishFailed && (
         <p role="alert" className="mt-3 text-base text-destructive">

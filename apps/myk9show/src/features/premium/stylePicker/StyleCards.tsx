@@ -10,6 +10,13 @@ interface StyleCardsProps {
   onSelect: (style: PremiumStyle) => void;
 }
 
+const ARROW_STEPS: Record<string, number> = {
+  ArrowLeft: -1,
+  ArrowRight: 1,
+  ArrowUp: -2,
+  ArrowDown: 2,
+};
+
 export function StyleCards({
   selected,
   published,
@@ -18,13 +25,26 @@ export function StyleCards({
   onSelect,
 }: StyleCardsProps) {
   return (
-    <ul className="grid grid-cols-2 gap-2.5" aria-label="Premium styles">
+    <ul
+      className="grid grid-cols-2 gap-2.5"
+      aria-label="Premium styles"
+      onKeyDown={event => {
+        // Arrow keys move between neighbouring cards of the two-column grid.
+        const step = ARROW_STEPS[event.key];
+        const next = STYLE_PICKER_ORDER[STYLE_PICKER_ORDER.indexOf(selected) + (step ?? 0)];
+        if (step === undefined || !next || disabled) return;
+        event.preventDefault();
+        event.currentTarget.querySelector<HTMLElement>(`[data-style="${next}"]`)?.focus();
+        onSelect(next);
+      }}
+    >
       {STYLE_PICKER_ORDER.map(style => {
         const isSelected = style === selected;
         return (
           <li key={style}>
             <button
               type="button"
+              data-style={style}
               aria-current={isSelected ? 'true' : undefined}
               disabled={disabled}
               onClick={() => onSelect(style)}

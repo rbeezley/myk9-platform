@@ -12,13 +12,16 @@ import { useStylePremiumPdf } from './useStylePremiumPdf';
 export default function PremiumListPreview({
   showId,
   style,
+  ownPremium = false,
 }: {
   showId: string | undefined;
   style: PremiumStyle;
+  /** The club publishes its own premium file, which no style changes. */
+  ownPremium?: boolean | undefined;
 }) {
   const online = useIsOnline();
   const canEmbed = useMediaQuery('(min-width: 768px) and (pointer: fine)', true);
-  const live = Boolean(showId) && online;
+  const live = Boolean(showId) && online && !ownPremium;
   const { url, failed } = useStylePremiumPdf(showId ?? '', style, live);
   const name = PREMIUM_STYLE_LABELS[style];
 
@@ -26,17 +29,19 @@ export default function PremiumListPreview({
     <div className="flex h-full min-h-0 flex-col gap-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm text-foreground" role="status">
-          {!showId
-            ? 'Sample cover. Your own premium list appears here after you save the show.'
-            : !online
-              ? 'Sample cover. Reconnect to see your own premium list.'
-              : failed
-                ? "We couldn't build your premium list just now. This is a sample cover."
-                : url && canEmbed
-                  ? `Your premium list in ${name}.`
-                  : url
-                    ? `Sample cover in ${name}. Open full PDF to see yours.`
-                    : 'Building your premium list…'}
+          {ownPremium
+            ? 'Sample only. You publish your own premium list, which the style does not change.'
+            : !showId
+              ? 'Sample cover. Your own premium list appears here after you save the show.'
+              : !online
+                ? 'Sample cover. Reconnect to see your own premium list.'
+                : failed
+                  ? "We couldn't build your premium list just now. This is a sample cover."
+                  : url && canEmbed
+                    ? `Your premium list in ${name}.`
+                    : url
+                      ? `Sample cover in ${name}. Open full PDF to see yours.`
+                      : 'Building your premium list…'}
         </p>
         {url && (
           <a

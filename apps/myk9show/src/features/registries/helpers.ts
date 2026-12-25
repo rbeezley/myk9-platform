@@ -67,6 +67,24 @@ export function getShowStyle(show: ShowLike | null | undefined): ShowStyle {
 }
 
 /**
+ * The style exhibitors see: the published one while a newer choice waits to be published
+ * (MYK9-3405), otherwise the show's.
+ */
+export function getExhibitorShowStyle(
+  show:
+    | (ShowLike & {
+        experienceIsPublished?: boolean | null | undefined;
+        experiencePublishedStyle?: string | null | undefined;
+      })
+    | null
+    | undefined
+): ShowStyle {
+  return show?.experienceIsPublished && show.experiencePublishedStyle
+    ? getShowStyle({ style: show.experiencePublishedStyle })
+    : getShowStyle(show);
+}
+
+/**
  * MYK9-2043: the registry's fixed premium-list statement about not scouting the trial
  * location, in the rulebook's words, or `null` when the registry requires none (UKC, ASCA).
  */

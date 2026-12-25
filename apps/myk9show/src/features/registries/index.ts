@@ -25,6 +25,7 @@ export { ukcRegistry, UKC_EXHIBITOR_AGREEMENT } from './ukc';
 export { ascaRegistry, ASCA_EXHIBITOR_AGREEMENT, ASCA_PREMIUM_REQUIRED_STATEMENT } from './asca';
 export {
   getShowStyle,
+  getExhibitorShowStyle,
   getTrialRegistry,
   getTrialTimezone,
   resolveBrowserTrialTimezone,

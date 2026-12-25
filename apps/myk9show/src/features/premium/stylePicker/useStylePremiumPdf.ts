@@ -2,12 +2,20 @@ import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import type { PremiumStyle } from '@/types/premium-types';
 import { fetchPremiumFacts } from '@/features/premium/fetchPremium';
+import { keepPublishedContent } from '@/features/premium/keepPublishedContent';
+import { fetchPublishedExperienceContent } from '@/features/experience/usePublishedExperienceContent';
 
 /** This show's premium list rendered in any style, on this device. Nothing is stored. */
 export function useStylePremiumPdf(showId: string, style: PremiumStyle, enabled: boolean) {
   const facts = useQuery({
     queryKey: ['shows', showId, 'premium-facts', 'style-picker'],
-    queryFn: () => fetchPremiumFacts(showId),
+    queryFn: async () => {
+      const [fresh, published] = await Promise.all([
+        fetchPremiumFacts(showId),
+        fetchPublishedExperienceContent(showId),
+      ]);
+      return keepPublishedContent(fresh, published, fresh.style);
+    },
     enabled,
     staleTime: 60_000,
     placeholderData: () => undefined,

@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/services/database/supabaseClient';
-import { resolvePremiumStyle } from '@/types/premium-types';
+import { getShowStyle } from '@/features/registries';
 import { classifyPremiumPublishState } from '@/features/show-workbench/premiumPublishState';
 
 export interface PublishInfo {
@@ -124,7 +124,7 @@ async function readFactsChanged(
 function isStyleUnpublished(row: Record<string, unknown> | null): boolean {
   const published = row?.experience_published_style;
   if (!row?.experience_is_published || typeof published !== 'string') return false;
-  return resolvePremiumStyle(row.style as string | null) !== resolvePremiumStyle(published);
+  return getShowStyle(row as { style?: string | null }) !== getShowStyle({ style: published });
 }
 
 export async function fetchPublishInfo(showId: string): Promise<PublishInfo> {

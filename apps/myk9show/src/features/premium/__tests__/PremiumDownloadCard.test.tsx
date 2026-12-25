@@ -20,6 +20,10 @@ const getUserMock = vi.hoisted(() =>
   }))
 );
 
+vi.mock('@/features/experience/usePublishedExperienceContent', () => ({
+  fetchPublishedExperienceContent: vi.fn().mockResolvedValue(null),
+  usePublishedExperienceContent: () => ({ data: null, isLoading: false }),
+}));
 vi.mock('@/services/database/supabaseClient', () => ({
   supabase: {
     functions: { invoke: invokeMock },

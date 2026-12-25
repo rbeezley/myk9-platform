@@ -18,9 +18,14 @@ const edges = vi.hoisted(() => ({
   getUser: vi.fn(async () => ({ data: { user: { id: 'user-a' } }, error: null })),
   rpc: vi.fn(async () => ({ data: { status: 'reserved', version: 1 }, error: null })),
   publishExperience: vi.fn(async (_options: Record<string, unknown>) => undefined),
+  published: vi.fn(async (): Promise<unknown> => null),
   release: {} as Record<string, (value?: unknown) => void>,
 }));
 
+vi.mock('@/features/experience/usePublishedExperienceContent', () => ({
+  fetchPublishedExperienceContent: edges.published,
+  usePublishedExperienceContent: () => ({ data: null, isLoading: false }),
+}));
 vi.mock('../useGeneratePremium', () => ({
   useGeneratePremium: () => ({
     generate: edges.generate,
@@ -259,5 +264,34 @@ describe('premium publish state is per SHOW, not global', () => {
     await waitFor(() => expect(edges.rpc).toHaveBeenCalledTimes(1));
     expect(edges.generate).toHaveBeenCalledTimes(1);
     expect(edges.publishExperience).not.toHaveBeenCalled();
+  });
+
+  it('keeps the published cover when republishing in a new style (MYK9-3405)', async () => {
+    const facts = generatedPremium();
+    edges.generate.mockResolvedValue(facts);
+    edges.published.mockResolvedValueOnce({
+      org: facts.org,
+      style: facts.style === 'poster' ? 'headline' : 'poster',
+      supplemental: { ...facts.supplemental, coverImageUrl: 'https://example.com/mine.jpg' },
+    });
+
+    const hook = renderHook(() => useGenerateAndPublishPremium(SHOW_A), { wrapper });
+    await act(async () => void (await hook.result.current.run()));
+
+    expect(edges.publishExperience).toHaveBeenCalledWith(
+      expect.objectContaining({
+        // Draft mode stores no facts fingerprint, so kept content is not read as stale.
+        attempt: expect.objectContaining({
+          mode: 'draft',
+          intent: expect.objectContaining({
+            premium: expect.objectContaining({
+              supplemental: expect.objectContaining({
+                coverImageUrl: 'https://example.com/mine.jpg',
+              }),
+            }),
+          }),
+        }),
+      })
+    );
   });
 });

@@ -200,6 +200,7 @@ export default function StylePickerDialog({
                     onTabChange={setTab}
                     fullScreen={fullScreen}
                     onFullScreenChange={setFullScreen}
+                    ownPremium={ownPremium}
                   />
                 </div>
               )}

@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { useShowsQuery } from '@/hooks/queries/useShowsDatabase';
-import { resolvePremiumStyle, type PremiumStyle } from '@/types/premium-types';
+import { getShowStyle } from '@/features/registries';
+import type { PremiumStyle } from '@/types/premium-types';
 import type { Show } from '@/types/show-types';
 
 /** The style of the club's most recently published show, which a new show starts from. */
@@ -12,7 +13,7 @@ export function lastPublishedStyle(shows: readonly Show[], clubId: string): Prem
     }
     if (!latest || show.experiencePublishedAt > (latest.experiencePublishedAt ?? '')) latest = show;
   }
-  return latest ? resolvePremiumStyle(latest.experiencePublishedStyle) : null;
+  return latest ? getShowStyle({ style: latest.experiencePublishedStyle ?? null }) : null;
 }
 
 /** `undefined` until the club's shows are read, `null` when it has published none. */

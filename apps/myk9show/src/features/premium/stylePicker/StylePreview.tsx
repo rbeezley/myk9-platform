@@ -18,6 +18,7 @@ interface StylePreviewProps {
   onTabChange: (tab: PreviewTab) => void;
   fullScreen: boolean;
   onFullScreenChange: (fullScreen: boolean) => void;
+  ownPremium?: boolean | undefined;
 }
 
 export function StylePreview({
@@ -27,6 +28,7 @@ export function StylePreview({
   onTabChange,
   fullScreen,
   onFullScreenChange,
+  ownPremium,
 }: StylePreviewProps) {
   const name = PREMIUM_STYLE_LABELS[style];
   return (
@@ -74,7 +76,7 @@ export function StylePreview({
       <div className="min-h-0 flex-1">
         <Suspense fallback={<p className="text-base text-foreground">Loading preview…</p>}>
           {tab === 'premium' ? (
-            <PremiumListPreview showId={showId} style={style} />
+            <PremiumListPreview ownPremium={ownPremium} showId={showId} style={style} />
           ) : showId ? (
             <ShowPagePreview showId={showId} style={style} />
           ) : (

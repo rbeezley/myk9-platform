@@ -58,6 +58,17 @@ describe('StylePickerDialog (MYK9-3405)', () => {
     expect(items[7]).toContain('Published');
   });
 
+  it('moves between styles with the arrow keys', async () => {
+    const { user } = renderPicker();
+
+    card('Monogram').focus();
+    await user.click(card('Monogram'));
+    await user.keyboard('{ArrowRight}');
+
+    expect(card('Field Guide')).toHaveFocus();
+    expect(screen.getByText('previewing fieldGuide')).toBeInTheDocument();
+  });
+
   it('recommends nothing on a show without scent work', () => {
     renderPicker({ scentWork: false });
     expect(screen.queryByText('Recommended for scent work')).not.toBeInTheDocument();

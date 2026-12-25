@@ -4,6 +4,9 @@ import { useQueryClient } from '@tanstack/react-query';
 import { notifications } from '@/lib/notifications';
 import { publishInfoQueryKey } from './usePublishInfo';
 import { useGeneratePremium } from './useGeneratePremium';
+import { fetchPublishedExperienceContent } from '@/features/experience/usePublishedExperienceContent';
+import { keepPublishedContent } from './keepPublishedContent';
+import { premiumPublishDraftKey } from './premiumPublishIntent';
 import {
   classifyPremiumPublishError,
   GENERIC_PREMIUM_PUBLISH_FAILURE,
@@ -105,12 +108,25 @@ export function useGenerateAndPublishPremium(showId: string): GenerateAndPublish
     }
     begin(showId);
     try {
+      // A change of style alone must not put the club template's content back (MYK9-3405).
+      const published = await fetchPublishedExperienceContent(showId);
+      const facts = published ? await generate(showId) : null;
+      const restyled =
+        published && facts && published.style !== facts.style
+          ? keepPublishedContent(facts, published, facts.style)
+          : null;
       await runPremiumPublishOperation({
         showId,
-        mode: 'generated',
-        intentKey: GENERATED_PREMIUM_INTENT_KEY,
+        // Kept content is authored, not the show's facts, so like an Edit show publish it is a
+        // draft: a fingerprint of it would never match the facts and would read stale forever.
+        ...(restyled
+          ? {
+              mode: 'draft' as const,
+              intentKey: premiumPublishDraftKey({ premium: restyled, inkSaver: false }),
+            }
+          : { mode: 'generated' as const, intentKey: GENERATED_PREMIUM_INTENT_KEY }),
         inkSaver: false,
-        createPremium: () => generate(showId),
+        createPremium: async () => restyled ?? facts ?? generate(showId),
       });
       await Promise.all([
         queryClient.refetchQueries({ queryKey: publishInfoQueryKey(showId), type: 'active' }),

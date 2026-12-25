@@ -5,7 +5,7 @@
  * reports success. That is what happened to the junior handler fields.
  */
 import { describe, expect, it } from 'vitest';
-import { buildUserEditSavePayload } from './userEditSavePayload';
+import { buildSavedFormDataUpdates, buildUserEditSavePayload } from './userEditSavePayload';
 
 describe('buildUserEditSavePayload', () => {
   it('forwards the junior handler fields the panel collects', () => {
@@ -69,5 +69,15 @@ describe('buildUserEditSavePayload, judge affiliation (MYK9-2292)', () => {
 
   it('omits it when the panel did not produce one, so a save never clears it', () => {
     expect('judgeAffiliation' in buildUserEditSavePayload({ firstName: 'Jane' })).toBe(false);
+  });
+});
+
+// MYK9-3519: the panel uploads the photo; this hand-listed payload must not drop its address.
+describe('person photo', () => {
+  const url = 'https://cdn.test/images/profiles/u/1-me.jpg';
+
+  it('forwards the uploaded address to the update and to the page', () => {
+    expect(buildUserEditSavePayload({ profileImage: url })).toEqual({ profileImage: url });
+    expect(buildSavedFormDataUpdates({ profileImage: url })).toEqual({ photo: url });
   });
 });

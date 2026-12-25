@@ -35,6 +35,8 @@ export function buildUserEditSavePayload(userData: Partial<UserType>): Partial<U
     ...(userData.juniorHandlerNumbers !== undefined && {
       juniorHandlerNumbers: userData.juniorHandlerNumbers,
     }),
+    // MYK9-3519: present only when the panel uploaded or changed the photo.
+    ...(userData.profileImage !== undefined && { profileImage: userData.profileImage }),
   };
 }
 
@@ -54,5 +56,6 @@ export function buildSavedFormDataUpdates(userData: Partial<UserType>): Partial<
     ...(userData.city !== undefined && { city: userData.city }),
     ...(userData.state !== undefined && { state: userData.state }),
     ...(userData.zipCode !== undefined && { zipCode: userData.zipCode }),
+    ...(userData.profileImage !== undefined && { photo: userData.profileImage }),
   };
 }

@@ -242,6 +242,7 @@ export const QuickCreatePersonEdit: React.FC<EditFormProps<User>> = ({
       name: `${firstName} ${lastName}`.trim(),
       email: data.email ?? exhibitor.email,
       phone: data.phone ?? exhibitor.phone,
+      ...(data.profileImage !== undefined && { profileImage: data.profileImage }),
       streetAddress: street,
       address: street,
       city: (data.city ?? exhibitor.city) || undefined,

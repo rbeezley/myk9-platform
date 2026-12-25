@@ -1,11 +1,15 @@
 import { readPersistedAuthUser } from '@/hooks/authSessionUser';
 
 /**
- * MYK9-3556: which accounts signed out and still owe their show draft's removal. Kept apart from
- * the wizard, and loaded with the app, so a sign-out can note it even when the wizard cannot load.
+ * MYK9-3556: accounts that signed out and whose show draft the wizard has not yet dropped for
+ * itself. Kept apart from the wizard, and loaded with the app, so a sign-out can note it even
+ * when the wizard cannot load. A cleanup never clears a mark: it cannot prove the draft is gone
+ * (the device storage hides read errors), and a spare mark only empties an already empty wizard.
  */
 
 const PENDING_KEY = 'myk9show-wizard-draft-cleanup';
+// Only the wizard clears a mark, so accounts that never open it are trimmed oldest first.
+const MAX_PENDING = 20;
 
 /** From the stored session every tab shares; none when the browser blocks storage. */
 export function signedInAccountId(): string | undefined {
@@ -41,7 +45,7 @@ function savePendingAccounts(ids: string[]): void {
 /** A sign-out that reaches a tab after the account is back again is old news. */
 export function markShowDraftSignedOut(userId: string): void {
   if (isAccountSignedIn(userId) || isShowDraftCleanupPending(userId)) return;
-  savePendingAccounts([...pendingAccounts(), userId]);
+  savePendingAccounts([...pendingAccounts(), userId].slice(-MAX_PENDING));
 }
 
 export function isShowDraftCleanupPending(userId: string): boolean {
@@ -50,12 +54,4 @@ export function isShowDraftCleanupPending(userId: string): boolean {
 
 export function clearShowDraftCleanupMark(userId: string): void {
   savePendingAccounts(pendingAccounts().filter(id => id !== userId));
-}
-
-/**
- * Once a cleanup has run, no signed-out account's draft is left on the device. An account that is
- * back keeps its mark: the cleanup spared its draft.
- */
-export function settleShowDraftCleanupMarks(): void {
-  savePendingAccounts(pendingAccounts().filter(isAccountSignedIn));
 }

@@ -9,6 +9,8 @@ export const WIZARD_PERSIST_DEBOUNCE_MS = 300;
 export interface DebouncedPersistStorage<S> extends PersistStorage<S> {
   /** Writes every pending value now. Resolves once the underlying writes settle. */
   flush: () => Promise<void>;
+  /** Drops a pending value without touching what is stored, so `getItem` reads the device. */
+  discard: (name: string) => void;
 }
 
 /**
@@ -39,6 +41,11 @@ export function createDebouncedPersistStorage<S>(
       clearTimeout(timer);
       timers.delete(name);
     }
+  };
+
+  const discard = (name: string) => {
+    clearTimer(name);
+    pending.delete(name);
   };
 
   const flushOne = async (name: string): Promise<void> => {
@@ -85,11 +92,11 @@ export function createDebouncedPersistStorage<S>(
       );
     },
     removeItem: name => {
-      clearTimer(name);
-      pending.delete(name);
+      discard(name);
       return inner.removeItem(name);
     },
     flush,
+    discard,
   };
 }
 

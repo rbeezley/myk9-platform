@@ -159,25 +159,31 @@ describe('ShowCreationWizardPage — whose draft it is', () => {
     expect(useWizardStore.getState().show.name).toBe('');
   });
 
-  // MYK9-3556: a suspended tab runs account A's sign-out cleanup after B has a draft.
+  // MYK9-3556: a suspended tab holds an old draft and runs that sign-out's cleanup late.
   it.each([
-    ['never read the draft', false],
-    ['still holds the old draft in memory', true],
-  ])("a late cleanup in a tab that %s keeps the next account's draft", async (_label, stale) => {
-    saveDraftAs('account-b');
-    await vi.waitFor(() => expect(localStorage.getItem(STORAGE_KEY)).toContain('Spring Trial (A)'));
+    ['the next account', 'account-b'],
+    ['the same account, signed in again', 'account-a'],
+  ])('a late cleanup keeps the newer draft of %s, on disk and in the tab', async (_label, next) => {
+    saveDraftAs(next);
+    useWizardStore.getState().updateShowData({ name: 'Newer Trial' });
+    await vi.waitFor(() => expect(localStorage.getItem(STORAGE_KEY)).toContain('Newer Trial'));
     const saved = localStorage.getItem(STORAGE_KEY)!;
-    if (stale) useWizardStore.setState({ ownerId: 'account-a' });
+    // The tab's memory is from before the sign-out, with a write it never finished.
+    useWizardStore.setState({ ownerId: 'account-a' });
+    useWizardStore.getState().updateShowData({ name: 'Old Trial' });
 
     await clearWizardDraft();
     await new Promise(resolve => setTimeout(resolve, WIZARD_PERSIST_DEBOUNCE_MS * 2));
 
     expect(localStorage.getItem(STORAGE_KEY)).toBe(saved);
+    expect(useWizardStore.getState().show.name).toBe('Newer Trial');
+    expect(useWizardStore.getState().ownerId).toBe(next);
   });
 
   // MYK9-3556: the cleanup code did not load at sign-out, and the same account comes back.
   it('finishes a cleanup that never ran before showing the draft again', async () => {
     saveDraftAs('account-a');
+    await vi.waitFor(() => expect(localStorage.getItem(STORAGE_KEY)).toContain('Spring Trial (A)'));
     signOutOnDevice();
     markShowDraftSignedOut('account-a');
     signInOnDevice('account-a');

@@ -2,7 +2,6 @@ import { useWizardStore } from './wizardStore';
 import type { DebouncedPersistStorage } from './wizardStorage';
 import {
   clearShowDraftCleanupMark,
-  settleShowDraftCleanupMarks,
   isAccountSignedIn,
   isShowDraftCleanupPending,
 } from './showDraftCleanup';
@@ -30,26 +29,30 @@ export function claimWizardDraft(userId: string): void {
 }
 
 /**
- * Sign-out cleanup: removes a draft whose account is no longer signed in on this device, from
- * memory and from disk. A tab that runs this late leaves the next account's draft (MYK9-3556).
+ * Sign-out cleanup. This tab's copy predates the sign-out, so it is never written: the tab
+ * takes the device's draft if its account is signed in (a tab that runs late, MYK9-3556), and
+ * otherwise empties itself and removes that draft.
  */
 export async function clearWizardDraft(): Promise<void> {
   // Absent when no device storage could be opened.
   const persist = (useWizardStore as { persist?: typeof useWizardStore.persist }).persist;
   // A read still in flight would otherwise land after the reset and bring the draft back.
   if (persist && !persist.hasHydrated()) await persist.rehydrate();
-  const { storage, name } = persist?.getOptions() ?? {};
-  // Writes or refuses what this tab still holds, so the read below is what the device holds.
-  await (storage as DebouncedPersistStorage<unknown> | undefined)?.flush();
-  const saved = storage && name ? await storage.getItem(name) : null;
+  const { storage: persistStorage, name = '' } = persist?.getOptions() ?? {};
+  const storage = persistStorage as DebouncedPersistStorage<unknown> | undefined;
+  storage?.discard(name);
+  const saved = await storage?.getItem(name);
+  const savedOwner = (saved?.state as { ownerId?: string | null } | undefined)?.ownerId;
 
-  const { ownerId } = useWizardStore.getState();
-  // Keeps the owner's name on the emptied wizard, so its write is refused.
-  if (ownerId && !isAccountSignedIn(ownerId)) resetForOwner(ownerId);
-  if (storage && name && saved) {
-    const savedOwner = (saved.state as { ownerId?: string | null }).ownerId;
-    // After the reset: this also drops the debounced write the reset queued.
-    if (!savedOwner || !isAccountSignedIn(savedOwner)) await storage.removeItem(name);
+  if (savedOwner && isAccountSignedIn(savedOwner)) {
+    resetForOwner(savedOwner);
+    // Drops the write the reset queued, so the read below is the device's copy.
+    storage?.discard(name);
+    await persist?.rehydrate();
+    return;
   }
-  settleShowDraftCleanupMarks();
+  // Keeps the owner's name on the emptied wizard, so its write is refused.
+  resetForOwner(useWizardStore.getState().ownerId ?? null);
+  // After the reset: this also drops the debounced write the reset queued.
+  if (saved) await storage?.removeItem(name);
 }

@@ -7,7 +7,6 @@ import {
   evidence,
   fixture,
   isolatedClient,
-  replicaShowSwitches,
   rolePage,
   screenshot,
   type Client,
@@ -473,11 +472,14 @@ test('tool switches save per show, hide and restore Actions rows, and lose no da
 
   // A fresh browser proves the server copy, not this tab's replica.
   const fresh = await rolePage(browser, 'SECRETARY', `/shows/${showId}`);
-  // A switch that has not loaded keeps its row, so wait for the fresh device to hold the show:
-  // otherwise all three rows are also what an empty replica lists (MYK9-3577).
-  await expect
-    .poll(() => replicaShowSwitches(fresh.page, showId), { timeout: 30_000 })
-    .toEqual({ usesDeviceScoring: true, usesVolunteers: true });
+  // A value that has not loaded keeps its Actions row, so the rows alone cannot prove the fresh
+  // device read the switches. Each switch stays disabled until it has its value (MYK9-3577).
+  await openUsesSwitches(fresh.page, showId);
+  for (const name of TOOL_SWITCHES) {
+    const control = fresh.page.getByRole('switch', { name, exact: true });
+    await expect(control).toBeEnabled({ timeout: 30_000 });
+    await expect(control).toHaveAttribute('aria-checked', 'true');
+  }
   await expectGatedRows(fresh.page, showId, GATED_ROWS);
   await fresh.page.goto(`/secretary/volunteers?showId=${showId}`);
   // The page shows a first name and last initial ("Proof Volunteer e."), not the stored name.

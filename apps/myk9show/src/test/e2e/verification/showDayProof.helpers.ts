@@ -167,27 +167,6 @@ export function secretaryPath(f: Fixture) {
   // Staff run a class on Show Desk (MYK9-2119); no day means every day, so the class is listed.
   return `/shows/${f.showId}?focus=${f.classId}`;
 }
-/** The show switches this device's replica holds, or null before the show has downloaded. */
-export async function replicaShowSwitches(page: Page, showId: string) {
-  return page.evaluate(async id => {
-    const db = await new Promise<IDBDatabase>((resolve, reject) => {
-      const request = indexedDB.open('myK9_Replication');
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error);
-    });
-    const records = await new Promise<unknown[]>((resolve, reject) => {
-      const request = db.transaction('replicated_tables').objectStore('replicated_tables').getAll();
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error);
-    });
-    db.close();
-    type Stored = { id: string; tableName?: string; data?: Record<string, unknown> };
-    const show = (records as Stored[]).find(r => r.tableName === 'shows' && r.id === id)?.data;
-    if (!show) return null;
-    return { usesDeviceScoring: show.usesDeviceScoring, usesVolunteers: show.usesVolunteers };
-  }, showId);
-}
-
 export async function replica(page: Page, entryId: string) {
   return page.evaluate(async id => {
     const db = await new Promise<IDBDatabase>((resolve, reject) => {

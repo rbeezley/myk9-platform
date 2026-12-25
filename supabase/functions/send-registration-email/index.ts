@@ -249,6 +249,31 @@ handle<SendRegistrationEmailPayload>(
         if (judgeError) console.error('Could not read class judges for the receipt');
         judgeRows = (judgeData ?? []) as unknown as JudgeAssignmentNameRow[];
       }
+      // MYK9-3553: the dog's number is assigned before it is copied onto the entry rows. A failed
+      // read leaves each entry's own number.
+      const dogIds = [
+        ...new Set(
+          entries
+            .map((entry: { dog_id?: string | null }) => entry.dog_id)
+            .filter((id: string | null | undefined): id is string => !!id)
+        ),
+      ];
+      let armbandByDog = new Map<string, string>();
+      if (dogIds.length > 0) {
+        const { data: armbandData, error: armbandError } = await supabase
+          .from('armbands')
+          .select('dog_id, armband_number')
+          .eq('show_id', registration.show_id)
+          .in('dog_id', dogIds)
+          .eq('is_available', false);
+        if (armbandError) console.error('Could not read armband numbers for the receipt');
+        armbandByDog = new Map(
+          (armbandData ?? []).map((row: { dog_id: string; armband_number: string }) => [
+            row.dog_id,
+            row.armband_number,
+          ])
+        );
+      }
       const html = buildRegistrationEmailHtml({
         firstName: registration.person?.first_name || 'there',
         confirmationNumber: registration.confirmation_number || null,
@@ -257,7 +282,8 @@ handle<SendRegistrationEmailPayload>(
         showLocation: facts.venue,
         entries: mapRegistrationEntries(
           entries as unknown as Parameters<typeof mapRegistrationEntries>[0],
-          judgeNamesByClass(judgeRows)
+          judgeNamesByClass(judgeRows),
+          armbandByDog
         ),
         subtotal: submission ? submission.totalCents : registration.total_amount || 0,
         discount: submission ? 0 : registration.discount_amount,

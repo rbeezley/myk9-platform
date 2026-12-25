@@ -83,7 +83,7 @@ function conflictDogsAhead(entries: ShowEntry[], dogId: string): number | null {
   const context: ClassContext = {
     classId: CLASS_ID,
     className: 'Master Interior',
-    status: 'In Progress',
+    status: 'in_progress',
     entries,
   };
   // Scan from an unrelated class so the target class is not skipped as "self".

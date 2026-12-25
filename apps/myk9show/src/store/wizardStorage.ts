@@ -1,7 +1,7 @@
 import { createJSONStorage, type PersistStorage, type StorageValue } from 'zustand/middleware';
 import { getOptimalStorage } from '@/services/database/storage-adapter';
 import { logger } from '@/services/LoggingService';
-import { readPersistedAuthUser } from '@/hooks/authSessionUser';
+import { isAccountSignedIn } from './showDraftCleanup';
 
 /** Trailing window for coalescing wizard draft writes (typing in a text field). */
 export const WIZARD_PERSIST_DEBOUNCE_MS = 300;
@@ -9,6 +9,8 @@ export const WIZARD_PERSIST_DEBOUNCE_MS = 300;
 export interface DebouncedPersistStorage<S> extends PersistStorage<S> {
   /** Writes every pending value now. Resolves once the underlying writes settle. */
   flush: () => Promise<void>;
+  /** Drops a pending value without touching what is stored, so `getItem` reads the device. */
+  discard: (name: string) => void;
 }
 
 /**
@@ -39,6 +41,11 @@ export function createDebouncedPersistStorage<S>(
       clearTimeout(timer);
       timers.delete(name);
     }
+  };
+
+  const discard = (name: string) => {
+    clearTimer(name);
+    pending.delete(name);
   };
 
   const flushOne = async (name: string): Promise<void> => {
@@ -85,11 +92,11 @@ export function createDebouncedPersistStorage<S>(
       );
     },
     removeItem: name => {
-      clearTimer(name);
-      pending.delete(name);
+      discard(name);
       return inner.removeItem(name);
     },
     flush,
+    discard,
   };
 }
 
@@ -100,12 +107,7 @@ export function createDebouncedPersistStorage<S>(
  */
 function ownerIsSignedIn<S>({ state }: StorageValue<S>): boolean {
   const ownerId = (state as { ownerId?: string | null } | null)?.ownerId;
-  if (!ownerId) return true;
-  try {
-    return readPersistedAuthUser()?.id === ownerId;
-  } catch {
-    return false; // Storage the browser blocks: nobody can be shown to be the owner.
-  }
+  return !ownerId || isAccountSignedIn(ownerId);
 }
 
 /** The wizard store's persist storage: optimal backend (IndexedDB/localStorage), debounced writes. */

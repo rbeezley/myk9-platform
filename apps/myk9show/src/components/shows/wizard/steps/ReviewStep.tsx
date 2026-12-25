@@ -99,12 +99,15 @@ export const ReviewStep: React.FC<ReviewStepProps> = ({
     }))
   );
   const errors = useMemo(() => {
+    // Nothing is judged mid-save: an add-trials save puts its own trials in the saved list,
+    // where the draft would read as their duplicate.
+    if (isLoading) return [];
     const blocking = getReviewBlockingErrors({
       show,
       trials,
       officialsUnknown,
       scope,
-      trialNameOf: id => trialView.effectiveNamesByTrialId.get(id) ?? '',
+      trialView,
     });
     // MYK9-3270: a random draw with a draw period the database would refuse or move is not saved
     // silently as first received; Edit show's own checks decide (one rule, one place).
@@ -115,7 +118,7 @@ export const ReviewStep: React.FC<ReviewStepProps> = ({
       if (drawProblem) blocking.push(drawProblem);
     }
     return blocking;
-  }, [show, trials, officialsUnknown, scope, trialView, entryAcceptance, isNewShow]);
+  }, [show, trials, officialsUnknown, scope, trialView, entryAcceptance, isNewShow, isLoading]);
 
   const reportBlockingErrors = () => {
     const [first] = errors;

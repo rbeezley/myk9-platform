@@ -84,7 +84,13 @@ vi.mock('@/hooks/queries/useDogsDatabase', () => ({
 vi.mock('@/features/at-show/dogFavoritesSync', () => ({
   useFavoriteArmbandsByShow: () => new Map<string, ReadonlySet<number>>(),
 }));
-vi.mock('@/utils/conflictDetection', () => ({ detectConflicts: vi.fn(() => []) }));
+vi.mock('@/utils/conflictDetection', () => ({
+  STORED_CLASS_IN_PROGRESS: 'in_progress',
+  detectConflicts: vi.fn(() => []),
+}));
+vi.mock('@/hooks/queries/selfCheckinBatch', () => ({
+  createSelfCheckinBatchLoader: () => () => Promise.resolve(true),
+}));
 
 let client: QueryClient;
 
@@ -181,7 +187,7 @@ describe('useNotificationMonitor polling (MYK9-1306)', () => {
     await advance(95_000);
     expect(fromCalls('classes')).toBe(1);
 
-    setServer({ status: 'In Progress' });
+    setServer({ status: 'in_progress' });
     await broadcast();
     expect(fromCalls('classes')).toBe(2);
     expect(deliveredTypes()).toContain('class_starting');
@@ -193,7 +199,7 @@ describe('useNotificationMonitor polling (MYK9-1306)', () => {
     await flush();
     expect(fromCalls('classes')).toBe(1);
 
-    setServer({ status: 'In Progress' });
+    setServer({ status: 'in_progress' });
     await advance(30_000);
     expect(fromCalls('classes')).toBe(2);
     expect(deliveredTypes()).toContain('class_starting');
@@ -229,7 +235,7 @@ describe('useNotificationMonitor polling (MYK9-1306)', () => {
     await flush();
     expect(fromCalls('classes')).toBe(1);
 
-    setServer({ status: 'In Progress' });
+    setServer({ status: 'in_progress' });
     vi.spyOn(Math, 'random').mockReturnValue(0.5);
     await act(async () => {
       statusListener?.('SUBSCRIBED');
@@ -261,14 +267,14 @@ describe('useNotificationMonitor polling (MYK9-1306)', () => {
     mocks.dogs = [];
     rerender();
     await flush();
-    setServer({ status: 'In Progress' });
+    setServer({ status: 'in_progress' });
     mocks.dogs = [{ id: 'dog-1' }];
     rerender();
     await flush();
     await advance(1_000);
     expect(deliveredTypes()).toEqual([]);
 
-    setServer({ status: 'In Progress', results_released_at: '2026-06-19T16:00:00.000Z' });
+    setServer({ status: 'in_progress', results_released_at: '2026-06-19T16:00:00.000Z' });
     await advance(30_000);
     expect(deliveredTypes()).toContain('results_posted');
   });
@@ -338,7 +344,7 @@ describe('useNotificationMonitor polling (MYK9-1306)', () => {
       expect(inValues('classes', 'id')).toEqual([['class-1']]);
       expect(showReads()).toBe(1);
 
-      setServer({ status: 'In Progress' });
+      setServer({ status: 'in_progress' });
       await act(async () => {
         changeListener?.({ table: 'entries', classIds: ['class-1'] });
         await vi.advanceTimersByTimeAsync(400);
@@ -437,7 +443,7 @@ describe('useNotificationMonitor polling (MYK9-1306)', () => {
       await flush();
       const started = {
         id: 'class-new',
-        status: 'In Progress',
+        status: 'in_progress',
         results_released_at: '2026-06-19T16:00:00.000Z',
       };
       mocks.tables.classes = [...classesWithShow(), ...classesWithShow(started)];
@@ -500,7 +506,7 @@ describe('useNotificationMonitor polling (MYK9-1306)', () => {
       await flush();
       expect(inValues('view_authenticated_entry_results', 'dog_id')).toEqual([['dog-1']]);
 
-      const running = { id: 'class-2', status: 'In Progress' };
+      const running = { id: 'class-2', status: 'in_progress' };
       mocks.tables.classes = [...classesWithShow(), ...classesWithShow(running)];
       mocks.tables.view_authenticated_entry_results = [
         entry({ check_in_status: 'no-status' }),
@@ -587,7 +593,7 @@ describe('useNotificationMonitor polling (MYK9-1306)', () => {
     it('keeps the query cache as new as the narrow read', async () => {
       renderHook(() => useNotificationMonitor(), { wrapper });
       await flush();
-      setServer({ status: 'In Progress' });
+      setServer({ status: 'in_progress' });
       await act(async () => {
         changeListener?.({ table: 'entries', classIds: ['class-1'] });
         await vi.advanceTimersByTimeAsync(400);
@@ -597,7 +603,7 @@ describe('useNotificationMonitor polling (MYK9-1306)', () => {
         'entries',
         ['show-1'],
       ]);
-      expect(cached?.classes[0].status).toBe('In Progress');
+      expect(cached?.classes[0].status).toBe('in_progress');
     });
 
     it('stays silent about what happened while notifications were off, even if the re-enable read fails', async () => {
@@ -606,7 +612,7 @@ describe('useNotificationMonitor polling (MYK9-1306)', () => {
       mocks.dogs = [];
       rerender();
       await flush();
-      setServer({ status: 'In Progress' });
+      setServer({ status: 'in_progress' });
       failReads = true;
       mocks.dogs = [{ id: 'dog-1' }];
       rerender();

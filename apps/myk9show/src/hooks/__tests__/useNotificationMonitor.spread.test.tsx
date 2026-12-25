@@ -88,7 +88,10 @@ vi.mock('@/hooks/queries/useDogsDatabase', () => ({
 vi.mock('@/features/at-show/dogFavoritesSync', () => ({
   useFavoriteArmbandsByShow: () => new Map<string, ReadonlySet<number>>(),
 }));
-vi.mock('@/utils/conflictDetection', () => ({ detectConflicts: vi.fn(() => []) }));
+vi.mock('@/utils/conflictDetection', () => ({
+  STORED_CLASS_IN_PROGRESS: 'in_progress',
+  detectConflicts: vi.fn(() => []),
+}));
 
 let client: QueryClient;
 

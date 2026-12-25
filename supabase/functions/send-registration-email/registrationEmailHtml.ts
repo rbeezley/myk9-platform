@@ -43,6 +43,7 @@ export function buildRegistrationEmailHtml(data: {
     dogName: string;
     className: string;
     armband?: string | undefined;
+    decision?: 'accepted' | 'removed' | undefined;
     /** The class's confirmed judge; absent prints "Judge to be announced". */
     judgeName?: string | null | undefined;
   }>;
@@ -70,6 +71,7 @@ export function buildRegistrationEmailHtml(data: {
         dogName: e.dogName,
         className: e.className,
         armband: e.armband,
+        decision: e.decision,
         judgeName: e.judgeName,
       })),
       subtotalCents: data.subtotal,

@@ -1,4 +1,4 @@
-import { isSupersededMoveUpEntry } from '@/features/financial/moneyRoot';
+import { isEntryAtClosing } from '@/lib/reports/akcReportAccounting';
 import { UKC_NOSEWORK_REPORT_FEE_PER_ENTRY } from '@/lib/reports/reportConstants';
 import { REPORT_ENTRY_SOURCE } from '@/lib/reports/types';
 import type { ReportEntry, ReportProps, UKCTrialReportOfficial } from '@/lib/reports/types';
@@ -127,11 +127,11 @@ function trialNumberCheckbox(dayTrialNumber: number | undefined): Record<string,
 export function countUKCNoseworkEntries(entries: ReportEntry[]): UKCEntryCounts {
   return entries.reduce<UKCEntryCounts>(
     (counts, entry) => {
-      // MYK9-639: the superseded half of a move-up is not a second run, so it
-      // is not a second UKC recording fee. Deliberately just this one state:
-      // whether `withdrawn` / `scratched` / `absent` are billable is MYK9-317
-      // and MYK9-445, and nothing here changes how they are counted.
-      if (isSupersededMoveUpEntry(entry)) return counts;
+      // MYK9-317: only accepted entries are billed. A declined, draft, unpaid,
+      // waitlisted or unreviewed entry is not, and the superseded half of a
+      // move-up is not a second run (MYK9-639). Withdrawn, scratched and absent
+      // dogs held an accepted entry and stay counted (MYK9-445).
+      if (!isEntryAtClosing(entry)) return counts;
 
       counts.totalEntries += 1;
 

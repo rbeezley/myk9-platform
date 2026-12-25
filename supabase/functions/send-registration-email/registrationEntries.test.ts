@@ -15,11 +15,20 @@ describe('registration email entries', () => {
       mapRegistrationEntries([
         {
           armband: '142',
+          entry_status: 'confirmed',
           dog: { call_name: 'Cooper' },
           class: { name: 'Excellent' },
         },
       ])
-    ).toEqual([{ dogName: 'Cooper', className: 'Excellent', armband: '142', judgeName: null }]);
+    ).toEqual([
+      {
+        dogName: 'Cooper',
+        className: 'Excellent',
+        armband: '142',
+        decision: 'accepted',
+        judgeName: null,
+      },
+    ]);
   });
 
   it("names each class's confirmed judge", () => {
@@ -38,6 +47,45 @@ describe('registration email entries', () => {
     ).toEqual([
       { dogName: 'Cooper', className: 'Novice', armband: undefined, judgeName: 'Dana Whitlock' },
     ]);
+  });
+
+  // MYK9-3553: the receipt is asked for before the number is copied onto the entry rows.
+  describe('the armband of an accepted entry', () => {
+    const row = (over: Record<string, unknown> = {}) => ({
+      armband: null,
+      entry_status: 'confirmed',
+      dog_id: 'd1',
+      dog: { call_name: 'Lucky' },
+      class: { name: 'Interior' },
+      ...over,
+    });
+    const ledger = new Map([['d1', '109']]);
+    const map = (rows: ReturnType<typeof row>[]) => mapRegistrationEntries(rows, new Map(), ledger);
+
+    it("is the dog's number even before the entry row has it", () => {
+      expect(map([row()])[0]).toMatchObject({ armband: '109', decision: 'accepted' });
+    });
+
+    it("prefers the dog's number and falls back to the entry's own", () => {
+      expect(map([row({ armband: '7' })])[0]?.armband).toBe('109');
+      expect(map([row({ armband: '7', dog_id: 'd2' })])[0]?.armband).toBe('7');
+    });
+
+    it('is not shown while the entry waits on the secretary', () => {
+      for (const entry_status of ['submitted', 'waitlisted', 'pending-payment']) {
+        const [mapped] = map([row({ entry_status, armband: '109' })]);
+        expect(mapped?.armband).toBeUndefined();
+        expect(mapped?.decision).toBeUndefined();
+      }
+    });
+
+    it('is not shown, and not promised, for an entry that will not run', () => {
+      for (const entry_status of ['withdrawn', 'scratched', 'not_accepted', 'moved']) {
+        const [mapped] = map([row({ entry_status })]);
+        expect(mapped?.armband).toBeUndefined();
+        expect(mapped?.decision).toBe('removed');
+      }
+    });
   });
 
   // MYK9-2506: a dog removed from the form is not on its receipt, so its owner is not emailed.

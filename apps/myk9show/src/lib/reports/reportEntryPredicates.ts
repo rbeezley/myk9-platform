@@ -41,7 +41,7 @@ export const REPORT_ROW_PREDICATES: Readonly<Record<string, ReportRowPredicate>>
   'breed-entry-counts': live,
   'akc-scent-work-entry-form': live,
   'akc-scent-work-transfer-form': live,
-  // `entriesAtClosing`: every row but the superseded half of a move-up.
+  // `entriesAtClosing`: accepted entries, without the superseded half of a move-up.
   'trial-secretary-report': entry => entriesAtClosing([entry]).length > 0,
 };
 

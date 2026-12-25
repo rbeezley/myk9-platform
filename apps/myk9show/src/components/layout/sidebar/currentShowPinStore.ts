@@ -32,10 +32,11 @@ interface CurrentShowPinState {
   pin: (id: string, keep: readonly string[]) => void;
   unpin: (id: string) => void;
   /**
-   * Moves this device's old, ownerless pins to the signed-in person: only those for a show they
-   * manage (`openIds`), so another person's pins stay for them.
+   * Moves this device's old pins, which name no owner, to the signed-in person, once their account
+   * has been read: the account's pins stay, and these fill what room is left. Only pins for a show
+   * they manage (`openIds`) move; the first of two managers of one show to sign in takes them.
    */
-  adoptDevicePins: (openIds: readonly string[]) => void;
+  adoptDevicePins: (openIds: readonly string[], closedIds: readonly string[]) => void;
   /** Settles this device's pins with the account's; a failure leaves the change pending. */
   sync: (closedIds: readonly string[]) => Promise<void>;
 }
@@ -80,7 +81,10 @@ export const useCurrentShowPinStore = create<CurrentShowPinState>((set, get) => 
     const from = storage.freshest(userId, get().list);
     const current = from.ids.filter(pinned => keep.includes(pinned));
     if (current.includes(id) || current.length >= MAX_PINNED_SHOWS) return;
-    set(holding(storage.change(userId, from, [...current, id])));
+    // A pin not shown here (its show has not reached this device) keeps any room left over.
+    const unseen = from.ids.filter(pinned => !keep.includes(pinned));
+    const ids = [...current, id, ...unseen].slice(0, MAX_PINNED_SHOWS);
+    set(holding(storage.change(userId, from, ids)));
   },
 
   unpin: id => {
@@ -91,15 +95,21 @@ export const useCurrentShowPinStore = create<CurrentShowPinState>((set, get) => 
     set(holding(storage.change(userId, from, ids)));
   },
 
-  adoptDevicePins: openIds => {
+  adoptDevicePins: (openIds, closedIds) => {
     const { userId } = get();
-    if (!userId) return;
+    if (!userId || !storage.hasRead(userId)) return;
     const devicePins = readDevicePins();
     const mine = devicePins.filter(id => openIds.includes(id));
     if (mine.length === 0) return;
     const from = storage.freshest(userId, get().list);
-    const ids = unionIds(from.ids, mine).slice(0, MAX_PINNED_SHOWS);
-    set(holding(storage.change(userId, from, ids)));
+    const kept = from.ids.filter(id => !closedIds.includes(id));
+    const ids = unionIds(kept, mine).slice(0, MAX_PINNED_SHOWS);
+    if (ids.some(id => !from.ids.includes(id))) {
+      set(holding(storage.change(userId, from, ids)));
+    }
+    // The old copy goes only once the new one is really saved (storage can be full).
+    const saved = storage.read(userId).ids;
+    if (ids.some(id => !saved.includes(id))) return;
     writeDevicePins(devicePins.filter(id => !mine.includes(id)));
   },
 
@@ -112,9 +122,9 @@ export const useCurrentShowPinStore = create<CurrentShowPinState>((set, get) => 
         apply: list => {
           if (get().userId === userId) set(holding(list));
         },
-        // The account's pins first, then this device's additions, two at most.
+        // Pins made here before the account was read are the newest choice, so they come first.
         mergeIds: (account, device) =>
-          unionIds(account, device)
+          unionIds(device, account)
             .filter(id => !closedIds.includes(id))
             .slice(0, MAX_PINNED_SHOWS),
       })

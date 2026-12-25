@@ -24,6 +24,8 @@ export interface DeviceIdList extends IdListRecord {
    * whole of it (MYK9-3574). Cleared once the two are settled.
    */
   unmerged?: true | undefined;
+  /** Removed while unmerged, so joining the account's list does not bring them back. */
+  removed?: string[] | undefined;
 }
 
 export const EMPTY_ID_LIST: DeviceIdList = {
@@ -78,7 +80,10 @@ export function reconcileIdList(
 ): ReconcileResult {
   if (device.unmerged && server) {
     const merged = {
-      ids: mergeIds(server.ids, device.ids),
+      ids: mergeIds(
+        server.ids.filter(id => !device.removed?.includes(id)),
+        device.ids
+      ),
       // Later than both, so other devices and this one's other tabs adopt it.
       changedAt: Math.max(device.changedAt, server.changedAt) + 1,
     };
@@ -89,7 +94,7 @@ export function reconcileIdList(
   }
   if (device.pending && (!server || device.changedAt >= server.changedAt)) {
     // With no account list to add to, this device's list is the whole of it from here on.
-    const { unmerged: _settled, ...settled } = device;
+    const { unmerged: _settled, removed: _removed, ...settled } = device;
     return { device: settled, push: { ids: device.ids, changedAt: device.changedAt } };
   }
   if (!server || server.changedAt <= device.changedAt) {

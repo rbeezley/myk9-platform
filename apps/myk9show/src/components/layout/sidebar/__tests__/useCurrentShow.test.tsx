@@ -222,6 +222,45 @@ describe('useCurrentShow', () => {
     });
   });
 
+  it('carries nothing over until the account has answered', async () => {
+    localStorage.setItem('myk9:current-show-choice', 'mine-soon');
+    service.loadPreferences.mockRejectedValue(new Error('offline'));
+    const { result } = renderCurrent();
+    await waitFor(() => expect(service.loadPreferences).toHaveBeenCalled());
+    expect(result.current.pinnedShowIds).toEqual([]);
+    expect(localStorage.getItem('myk9:current-show-choice')).toBe('mine-soon');
+  });
+
+  it('does not bring back a pin removed before the account answered', async () => {
+    let answer: (value: unknown) => void = () => undefined;
+    service.loadPreferences.mockReturnValue(new Promise(resolve => (answer = resolve)));
+    renderCurrent();
+    act(() => pin('mine-soon'));
+    act(() => useCurrentShowPinStore.getState().unpin('mine-soon'));
+    await act(async () => answer({ data: { pinnedShows: { ids: ['mine-soon'], changedAt: 1 } } }));
+    await waitFor(() => expect(service.updatePreferences).toHaveBeenCalled());
+    expect(savedPins()).toEqual([]);
+  });
+
+  it('keeps a pin made before the account answered, even when the account holds two', async () => {
+    let answer: (value: unknown) => void = () => undefined;
+    service.loadPreferences.mockReturnValue(new Promise(resolve => (answer = resolve)));
+    renderCurrent();
+    act(() => pin('mine-soon'));
+    await act(async () => answer({ data: { pinnedShows: { ids: ['a', 'b'], changedAt: 1 } } }));
+    await waitFor(() => expect(savedPins()).toEqual(['mine-soon', 'a']));
+  });
+
+  it('keeps a pin for a show not yet on this device when there is room', () => {
+    localStorage.setItem(
+      'myk9-pinned-shows:user-1',
+      JSON.stringify({ ids: ['unseen'], changedAt: 5, starredOnce: true })
+    );
+    renderCurrent();
+    act(() => useCurrentShowPinStore.getState().pin('mine', []));
+    expect(savedPins()).toEqual(['mine', 'unseen']);
+  });
+
   it("leaves another person's old device pins alone", () => {
     localStorage.setItem('myk9:current-show-choice', 'other');
     const { result } = renderCurrent();

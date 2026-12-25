@@ -69,15 +69,18 @@ export function useCurrentShow(): CurrentShowState {
 
   const openShows = useMemo(() => managedShows.filter(isOpenShow), [managedShows]);
 
-  // Only someone with a show to pin asks the account, so an exhibitor costs no request. Carrying
-  // over the device's old pins comes first, so the first sync sends them.
+  // Only someone with a show to pin asks the account, so an exhibitor costs no request. The
+  // device's old pins are carried over after the account has answered, never merged blind.
   const canPin = openShows.length > 0;
   useEffect(() => {
     if (!canPin || pinsOwner !== accountId) return;
     const store = useCurrentShowPinStore.getState();
-    store.adoptDevicePins(openShows.map(show => show.id));
+    const closed = managedShows.filter(show => !isOpenShow(show)).map(show => show.id);
+    store.adoptDevicePins(
+      openShows.map(show => show.id),
+      closed
+    );
     if (isOnline && pinsNeedSync(useCurrentShowPinStore.getState())) {
-      const closed = managedShows.filter(show => !isOpenShow(show)).map(show => show.id);
       void store.sync(closed);
     }
   }, [accountId, pinsOwner, canPin, openShows, managedShows, isOnline, pinList]);

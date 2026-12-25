@@ -24,6 +24,12 @@ interface SyncTarget {
   mergeIds?: MergeIds | undefined;
 }
 
+/** The `removed` field, left off when nothing was. */
+function removedFrom(value: unknown): { removed?: string[] } {
+  const removed = cleanIds(value);
+  return removed.length > 0 ? { removed } : {};
+}
+
 export function createSyncedIdListStorage(storagePrefix: string, field: ListField) {
   const keyFor = (userId: string) => `${storagePrefix}:${userId}`;
   /** Users whose list has been read from the server this session. */
@@ -43,6 +49,7 @@ export function createSyncedIdListStorage(storagePrefix: string, field: ListFiel
         pending: parsed.pending === true,
         starredOnce: parsed.starredOnce === true,
         ...(parsed.unmerged === true && { unmerged: true as const }),
+        ...(parsed.unmerged === true && removedFrom(parsed.removed)),
       };
     } catch {
       return EMPTY_ID_LIST;
@@ -72,14 +79,19 @@ export function createSyncedIdListStorage(storagePrefix: string, field: ListFiel
 
   /** Saves `ids` as this person's newest change, waiting to be sent. */
   function change(userId: string, from: DeviceIdList, ids: string[]): DeviceIdList {
+    // No list has ever been saved here, so the account may hold one this must not replace.
+    const unmerged = from.unmerged === true || from.changedAt === 0;
+    const removed = cleanIds([...(from.removed ?? []), ...from.ids]).filter(
+      id => !ids.includes(id)
+    );
     const next: DeviceIdList = {
       ids,
       // Strictly later than anything this device saved before, even within one millisecond.
       changedAt: Math.max(Date.now(), from.changedAt + 1),
       pending: true,
       starredOnce: true,
-      // No list has ever been saved here, so the account may hold one this must not replace.
-      ...((from.unmerged || from.changedAt === 0) && { unmerged: true as const }),
+      ...(unmerged && { unmerged: true as const }),
+      ...(unmerged && removedFrom(removed)),
     };
     write(userId, next);
     return next;
@@ -110,7 +122,7 @@ export function createSyncedIdListStorage(storagePrefix: string, field: ListFiel
       // A change made while this ran is newer than anything settled here: it stays, still pending.
       const latest = freshest(userId, inMemory());
       // The account now holds these ids, so a newer copy is no longer only additions either.
-      const { unmerged: _sent, ...newer } = latest;
+      const { unmerged: _sent, removed: _removed, ...newer } = latest;
       const saved = latest.changedAt > device.changedAt ? newer : { ...device, pending: false };
       write(userId, saved);
       apply(saved);
@@ -127,11 +139,14 @@ export function createSyncedIdListStorage(storagePrefix: string, field: ListFiel
     return list.pending || (!synced.has(userId) && sending === undefined);
   }
 
+  /** Whether the account's list has been read this session. */
+  const hasRead = (userId: string) => synced.has(userId);
+
   /** Test seam: forget which users were read this session. */
   function reset(): void {
     synced.clear();
     running.clear();
   }
 
-  return { keyFor, read, freshest, change, sync, needsSync, reset };
+  return { keyFor, read, freshest, change, sync, needsSync, hasRead, reset };
 }

@@ -11,14 +11,12 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { StatCard, StatCardSkeleton, StatsGrid } from '@myk9/ui';
 import { Badge } from '@/components/ui/badge';
 import { formatShortCalendarDate } from '@/lib/format/dates';
-import { useAuthContext } from '@/hooks/useAuthContext';
-import {
-  useMyJudgeStats,
-  useUpcomingJudgeAssignments,
-  useJudgeQualificationSummary,
-} from '@/hooks/queries/useJudgeAnalyticsQuery';
+import { useJudgeStatsReads } from './useJudgeStatsReads';
+import { JudgeStatsReadNotice, JudgeStatsUnavailable } from './JudgeStatsReadNotice';
 import { Trophy, Calendar, DollarSign, Scale, Clock } from 'lucide-react';
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip } from 'recharts';
+
+const NOT_LOADED = 'N/A';
 
 const CHART_TOOLTIP_STYLE: React.CSSProperties = {
   backgroundColor: 'var(--card)',
@@ -43,14 +41,18 @@ const STATUS_LABELS: Record<string, string> = {
 };
 
 const JudgeStatsPage: React.FC = () => {
-  const { userWithRoles } = useAuthContext();
-  // Analytics tables key assignments by the database person ID, not the
-  // Supabase auth UUID. Using user.id made an assigned judge see empty stats.
-  const personId = userWithRoles?.databaseUserId;
-
-  const { data: stats, isLoading: statsLoading } = useMyJudgeStats(personId);
-  const { data: upcoming, isLoading: upcomingLoading } = useUpcomingJudgeAssignments(personId);
-  const { data: qualSummary, isLoading: qualLoading } = useJudgeQualificationSummary(personId);
+  const {
+    stats,
+    statsState,
+    upcoming,
+    upcomingState,
+    qualSummary,
+    qualState,
+    notice,
+    retrying,
+    retry,
+  } = useJudgeStatsReads();
+  const statsUnavailable = statsState === 'unavailable';
 
   const currentYear = new Date().getFullYear();
 
@@ -73,12 +75,12 @@ const JudgeStatsPage: React.FC = () => {
         <p className="text-muted-foreground text-lg">{currentYear} season overview</p>
       </div>
 
+      {notice && <JudgeStatsReadNotice message={notice} retrying={retrying} onRetry={retry} />}
+
       {/* Season Summary Cards */}
       <StatsGrid columns={4}>
-        {statsLoading ? (
+        {statsState === 'loading' ? (
           <>
-            <StatCardSkeleton />
-            <StatCardSkeleton />
             <StatCardSkeleton />
             <StatCardSkeleton />
           </>
@@ -86,36 +88,40 @@ const JudgeStatsPage: React.FC = () => {
           <>
             <StatCard
               title="Shows Judged"
-              value={stats?.showsJudged ?? 0}
+              value={statsUnavailable ? NOT_LOADED : (stats?.showsJudged ?? 0)}
               icon={Trophy}
-              subtitle={`${currentYear} season`}
+              subtitle={statsUnavailable ? "Couldn't load" : `${currentYear} season`}
               color="primary"
             />
             <StatCard
               title="Classes Judged"
-              value={stats?.classesJudged ?? 0}
+              value={statsUnavailable ? NOT_LOADED : (stats?.classesJudged ?? 0)}
               icon={Scale}
-              subtitle="Total assignments"
+              subtitle={statsUnavailable ? "Couldn't load" : 'Total assignments'}
               color="purple"
-            />
-            <StatCard
-              title="Upcoming"
-              value={upcoming?.length ?? 0}
-              icon={Calendar}
-              subtitle="Confirmed or invited"
-              color="blue"
-            />
-            <StatCard
-              title="Total Fees"
-              value={stats?.totalFees == null ? '—' : `$${stats.totalFees.toFixed(0)}`}
-              icon={DollarSign}
-              subtitle={
-                stats?.totalFees == null ? 'Not shown on this dashboard' : `${currentYear} earnings`
-              }
-              color="emerald"
             />
           </>
         )}
+        {upcomingState === 'loading' ? (
+          <StatCardSkeleton />
+        ) : (
+          <StatCard
+            title="Upcoming"
+            value={upcomingState === 'unavailable' ? NOT_LOADED : (upcoming?.length ?? 0)}
+            icon={Calendar}
+            subtitle={upcomingState === 'unavailable' ? "Couldn't load" : 'Confirmed or invited'}
+            color="blue"
+          />
+        )}
+        <StatCard
+          title="Total Fees"
+          value={stats?.totalFees == null ? '—' : `$${stats.totalFees.toFixed(0)}`}
+          icon={DollarSign}
+          subtitle={
+            stats?.totalFees == null ? 'Not shown on this dashboard' : `${currentYear} earnings`
+          }
+          color="emerald"
+        />
       </StatsGrid>
 
       {/* Bottom row: Status breakdown + Upcoming + Qualifications */}
@@ -126,8 +132,10 @@ const JudgeStatsPage: React.FC = () => {
             <CardTitle className="text-xl font-semibold">Assignment Status</CardTitle>
           </CardHeader>
           <CardContent>
-            {statsLoading ? (
+            {statsState === 'loading' ? (
               <div className="h-[200px] bg-muted/30 rounded animate-pulse" />
+            ) : statsUnavailable ? (
+              <JudgeStatsUnavailable />
             ) : pieData.length === 0 ? (
               <div className="text-center py-8 text-muted-foreground">
                 <p>No assignments this year.</p>
@@ -177,7 +185,9 @@ const JudgeStatsPage: React.FC = () => {
             <CardTitle className="text-xl font-semibold">Upcoming Assignments</CardTitle>
           </CardHeader>
           <CardContent>
-            {upcomingLoading ? (
+            {upcomingState === 'unavailable' ? (
+              <JudgeStatsUnavailable />
+            ) : upcomingState === 'loading' ? (
               <div className="space-y-3">
                 {Array.from({ length: 3 }).map((_, i) => (
                   <div key={i} className="h-12 bg-muted/50 rounded animate-pulse" />
@@ -229,7 +239,9 @@ const JudgeStatsPage: React.FC = () => {
             <CardTitle className="text-xl font-semibold">My Qualifications</CardTitle>
           </CardHeader>
           <CardContent>
-            {qualLoading ? (
+            {qualState === 'unavailable' ? (
+              <JudgeStatsUnavailable />
+            ) : qualState === 'loading' ? (
               <div className="space-y-3">
                 {Array.from({ length: 3 }).map((_, i) => (
                   <div key={i} className="h-12 bg-muted/50 rounded animate-pulse" />

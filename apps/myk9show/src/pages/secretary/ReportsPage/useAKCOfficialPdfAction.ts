@@ -594,6 +594,14 @@ export function useAKCOfficialPdfAction({
   const canShowUKCChangeEntryFormAction =
     isUKCChangeEntryFormReport && selectedTrialAllowsUKCAction && selectedClassAllowsUKCAction;
 
+  // Why a form that names the Secretary (transfer, change entry) is off.
+  const secretaryFormReason =
+    trialId === 'all' || classId === 'all' || dogId === 'all'
+      ? NEEDS_DOG_AND_CLASS
+      : entryFormData.secretaryRead.isError
+        ? SECRETARY_UNREAD
+        : undefined;
+
   if (officialPdfConfig && selectedTrialAllowsOfficialPdfConfig) {
     const waitingOnUKCContext = isUKCRegistry(officialPdfProps) && ukcTrialReportContextLoading;
     const hasNoEntries =
@@ -646,12 +654,7 @@ export function useAKCOfficialPdfAction({
         !officialUKCChangeEntryPdfValues,
       isLoading: isDownloadingOfficialPdf,
       label: 'Download UKC Change Entry PDF',
-      disabledReason:
-        trialId === 'all' || classId === 'all' || dogId === 'all'
-          ? NEEDS_DOG_AND_CLASS
-          : entryFormData.secretaryRead?.isError
-            ? SECRETARY_UNREAD
-            : undefined,
+      disabledReason: secretaryFormReason,
       missingFieldLabels: officialUKCChangeEntryPdfMissingFieldLabels,
       onClick: handleOfficialUKCChangeEntryPdfDownload,
     };
@@ -700,12 +703,7 @@ export function useAKCOfficialPdfAction({
         !officialTransferPdfValues,
       isLoading: isDownloadingOfficialPdf,
       label: 'Download AKC Transfer Form PDF',
-      disabledReason:
-        trialId === 'all' || classId === 'all' || dogId === 'all'
-          ? NEEDS_DOG_AND_CLASS
-          : entryFormData.secretaryRead?.isError
-            ? SECRETARY_UNREAD
-            : undefined,
+      disabledReason: secretaryFormReason,
       missingFieldLabels: officialTransferPdfMissingFieldLabels,
       onClick: handleOfficialTransferPdfDownload,
     };

@@ -47,7 +47,7 @@ describe('the dog name in an accepted-entry email', () => {
   it.each([
     ['AKC', 'AKC Vesper'],
     ['UKC', 'UKC Vesper'],
-  ])("prints the %s name at a %s show for a dog with two registries", (registryId, expected) => {
+  ])('prints the %s name at a %s show for a dog with two registries', (registryId, expected) => {
     const registrations = [
       registration('AKC', 'AKC Vesper'),
       registration('UKC (United Kennel Club)', 'UKC Vesper'),
@@ -58,9 +58,7 @@ describe('the dog name in an accepted-entry email', () => {
   });
 
   it("does not borrow another registry's name", () => {
-    const data = dataFor([
-      entry({ dog: dog('Record Name', [registration('UKC', 'UKC Vesper')]) }),
-    ]);
+    const data = dataFor([entry({ dog: dog('Record Name', [registration('UKC', 'UKC Vesper')]) })]);
 
     expect(data.dogName).toBe('Record Name');
   });

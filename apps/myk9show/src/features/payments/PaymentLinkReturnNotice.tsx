@@ -21,7 +21,13 @@ import {
   unverifiedPaymentLinkNotice,
 } from './paymentLinkReturn';
 
-export function PaymentLinkReturnNotice({ showName }: { showName: string }) {
+export function PaymentLinkReturnNotice({
+  showId,
+  showName,
+}: {
+  showId: string;
+  showName: string;
+}) {
   const [searchParams, setSearchParams] = useSearchParams();
   const linkReturn = readPaymentLinkReturn(searchParams);
   if (!linkReturn) return null;
@@ -41,6 +47,7 @@ export function PaymentLinkReturnNotice({ showName }: { showName: string }) {
     <VerifiedNotice
       outcome={linkReturn.outcome}
       sessionId={linkReturn.sessionId}
+      showId={showId}
       showName={showName}
       onDismiss={dismiss}
     />
@@ -49,14 +56,15 @@ export function PaymentLinkReturnNotice({ showName }: { showName: string }) {
 
 function usePaymentLinkNotice(
   outcome: PaymentLinkReturnOutcome,
-  sessionId: string | null
+  sessionId: string | null,
+  showId: string
 ): PaymentLinkNotice {
   const { user, loading: authLoading } = useAuthContext();
   const userId = user?.id ?? null;
   const canVerify = !authLoading && userId !== null && sessionId !== null;
   // The answer is kept with the lookup it answers, so a new session or account never shows the
   // previous one's verdict.
-  const lookupKey = canVerify ? `${userId}:${outcome}:${sessionId}` : null;
+  const lookupKey = canVerify ? `${userId}:${outcome}:${sessionId}:${showId}` : null;
   const [answer, setAnswer] = useState<{ key: string; notice: PaymentLinkNotice } | null>(null);
 
   useEffect(() => {
@@ -70,10 +78,10 @@ function usePaymentLinkNotice(
         : checkCheckoutSession(sessionId);
     void lookup.then(result => {
       if (controller.signal.aborted || !result) return;
-      setAnswer({ key: lookupKey, notice: paymentLinkNoticeFor(outcome, result) });
+      setAnswer({ key: lookupKey, notice: paymentLinkNoticeFor(outcome, result, showId) });
     });
     return () => controller.abort();
-  }, [lookupKey, outcome, sessionId]);
+  }, [lookupKey, outcome, sessionId, showId]);
 
   if (authLoading) return { kind: 'checking' };
   if (!lookupKey) return unverifiedPaymentLinkNotice(outcome);
@@ -111,22 +119,34 @@ function noticeCopy(notice: PaymentLinkNotice, showName: string): NoticeCopy {
         body: `Stripe is still confirming your payment for ${showName}. It will show in My Payments when it is done.`,
         done: false,
       };
+    case 'refunding':
+      return {
+        title: 'Your payment is being refunded',
+        body: `Your payment for ${showName} is being refunded. It will show in My Payments when it is done.`,
+        done: false,
+      };
     case 'refunded':
       return {
         title: 'Your payment was refunded',
-        body: `Your payment for ${showName} was refunded. Stripe emails the details.`,
+        body: `Your payment for ${showName} was refunded.`,
         done: false,
-      };
-    case 'sent':
-      return {
-        title: 'Payment sent',
-        body: `Stripe accepted your payment for ${showName} and will email your receipt. The show's records can take a few minutes to update.`,
-        done: true,
       };
     case 'notCharged':
       return {
         title: 'Payment not completed',
-        body: `Nothing was charged for ${showName}. To pay, open the payment link again, or ask the show secretary for a new one.`,
+        body: `Your payment for ${showName} did not go through, so nothing was charged. To pay, open the payment link again, or ask the show secretary for a new one.`,
+        done: false,
+      };
+    case 'returnedUnverified':
+      return {
+        title: 'Back from the payment page',
+        body: `We can't confirm your payment for ${showName} here. Sign in as the exhibitor to see it in My Payments, or ask the show secretary.`,
+        done: false,
+      };
+    case 'leftUnverified':
+      return {
+        title: 'Payment not finished on this visit',
+        body: `You came back from the payment page for ${showName} without finishing. If you already paid, do not pay again: sign in to check My Payments, or ask the show secretary.`,
         done: false,
       };
   }
@@ -135,15 +155,17 @@ function noticeCopy(notice: PaymentLinkNotice, showName: string): NoticeCopy {
 function VerifiedNotice({
   outcome,
   sessionId,
+  showId,
   showName,
   onDismiss,
 }: {
   outcome: PaymentLinkReturnOutcome;
   sessionId: string | null;
+  showId: string;
   showName: string;
   onDismiss: () => void;
 }) {
-  const notice = usePaymentLinkNotice(outcome, sessionId);
+  const notice = usePaymentLinkNotice(outcome, sessionId, showId);
   const copy = noticeCopy(notice, showName);
   const Icon = notice.kind === 'checking' ? Loader2 : copy.done ? CheckCircle : Info;
 
@@ -166,7 +188,9 @@ function VerifiedNotice({
             <span className="font-mono">{notice.confirmationNumber}</span>
           </p>
         )}
-        {(notice.kind === 'paid' || notice.kind === 'processing') && (
+        {(notice.kind === 'paid' ||
+          notice.kind === 'processing' ||
+          notice.kind === 'refunding') && (
           <Link to="/exhibitor/payments" className="inline-block text-sm font-medium underline">
             See it in My Payments
           </Link>

@@ -23,11 +23,17 @@ export type PaymentLinkNotice =
   | { kind: 'checking' }
   | { kind: 'paid'; amountCents: number | null; confirmationNumber: string | null }
   | { kind: 'processing' }
+  | { kind: 'refunding' }
   | { kind: 'refunded' }
-  /** Stripe sent the payer to the success address, but this viewer cannot read the order. */
-  | { kind: 'sent' }
-  /** The payer left Stripe's page, or the order says the payment did not complete. */
-  | { kind: 'notCharged' };
+  /** The order says the payment did not complete. */
+  | { kind: 'notCharged' }
+  /**
+   * The payer came back from Stripe's success address, but this viewer cannot read the order.
+   * The address alone proves nothing (it can be revisited or typed), so no verdict.
+   */
+  | { kind: 'returnedUnverified' }
+  /** The payer came back from Stripe's cancel address, unverified: it is reachable after paying. */
+  | { kind: 'leftUnverified' };
 
 export const PAYMENT_LINK_RETURN_PARAM = 'payment';
 export const PAYMENT_LINK_SESSION_PARAM = 'session_id';
@@ -60,18 +66,27 @@ export function readPaymentLinkReturn(params: URLSearchParams): PaymentLinkRetur
   return { outcome, sessionId };
 }
 
-/** What a viewer who cannot verify the order is told: only what the redirect itself proves. */
+/** What a viewer who cannot verify the order is told: no verdict either way (MYK9-509). */
 export function unverifiedPaymentLinkNotice(outcome: PaymentLinkReturnOutcome): PaymentLinkNotice {
-  return outcome === 'success' ? { kind: 'sent' } : { kind: 'notCharged' };
+  return outcome === 'success' ? { kind: 'returnedUnverified' } : { kind: 'leftUnverified' };
 }
 
-/** The notice for a verified (or unverifiable) order lookup. */
+/**
+ * The notice for an order lookup. `showId` is the show the page is for: an order for another show
+ * (a hand-combined address) is not this page's to describe.
+ */
 export function paymentLinkNoticeFor(
   outcome: PaymentLinkReturnOutcome,
-  result: CheckoutVerificationResult
+  result: CheckoutVerificationResult,
+  showId: string
 ): PaymentLinkNotice {
   if (result.success) {
-    if (result.checkoutOutcome === 'full_overflow_refund') return { kind: 'refunded' };
+    if (result.showId !== undefined && result.showId !== showId) {
+      return unverifiedPaymentLinkNotice(outcome);
+    }
+    if (result.checkoutOutcome === 'full_overflow_refund') {
+      return result.refundStatus === 'issued' ? { kind: 'refunded' } : { kind: 'refunding' };
+    }
     return {
       kind: 'paid',
       amountCents: result.totalAmountCents ?? null,
@@ -87,7 +102,7 @@ export function paymentLinkNoticeFor(
       return { kind: 'notCharged' };
     default:
       // not_found / unavailable: this viewer cannot read the order (signed in as someone other
-      // than the payer, or the webhook has not written it yet). Fall back to the redirect.
+      // than the payer, or the webhook has not written it yet). No verdict.
       return unverifiedPaymentLinkNotice(outcome);
   }
 }

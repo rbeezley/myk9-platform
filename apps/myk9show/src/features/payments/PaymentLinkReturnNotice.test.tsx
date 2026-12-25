@@ -26,7 +26,7 @@ function renderAt(route: string) {
         path="/shows/:id"
         element={
           <>
-            <PaymentLinkReturnNotice showName="Topeka Spring Trial" />
+            <PaymentLinkReturnNotice showId="show-1" showName="Topeka Spring Trial" />
             <LocationProbe />
           </>
         }
@@ -53,6 +53,7 @@ describe('PaymentLinkReturnNotice', () => {
       success: true,
       verificationStatus: 'succeeded',
       checkoutOutcome: 'paid_entries',
+      showId: 'show-1',
       totalAmountCents: 3745,
       confirmationNumber: 'AB12',
     });
@@ -70,18 +71,21 @@ describe('PaymentLinkReturnNotice', () => {
     );
   });
 
-  it('tells a signed-out payer what Stripe confirmed, without looking up the order', async () => {
+  it('makes no claim about the payment to a signed-out visitor', async () => {
     auth.value = { user: null, loading: false };
     renderAt('/shows/show-1?payment=success&session_id=cs_test_9');
 
-    expect(await screen.findByRole('heading', { name: 'Payment sent' })).toBeInTheDocument();
     expect(
-      screen.getByText(/Stripe accepted your payment for Topeka Spring Trial/)
+      await screen.findByRole('heading', { name: 'Back from the payment page' })
     ).toBeInTheDocument();
+    expect(
+      screen.getByText(/We can't confirm your payment for Topeka Spring Trial here/)
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/received|accepted|receipt/i)).toBeNull();
     expect(verification.pollCheckoutSession).not.toHaveBeenCalled();
   });
 
-  it('says nothing was charged after a cancel with no paid order', async () => {
+  it('never says "nothing was charged" after a cancel it cannot verify', async () => {
     verification.checkCheckoutSession.mockResolvedValue({
       success: false,
       verificationStatus: 'not_found',
@@ -90,10 +94,25 @@ describe('PaymentLinkReturnNotice', () => {
     renderAt('/shows/show-1?payment=cancelled&session_id=cs_test_9');
 
     expect(
+      await screen.findByRole('heading', { name: 'Payment not finished on this visit' })
+    ).toBeInTheDocument();
+    expect(screen.getByText(/If you already paid, do not pay again/)).toBeInTheDocument();
+    expect(screen.queryByText(/nothing was charged/i)).toBeNull();
+    expect(verification.checkCheckoutSession).toHaveBeenCalledWith('cs_test_9');
+  });
+
+  it('says nothing was charged only when the order says the payment failed', async () => {
+    verification.checkCheckoutSession.mockResolvedValue({
+      success: false,
+      verificationStatus: 'failed',
+      error: '',
+    });
+    renderAt('/shows/show-1?payment=cancelled&session_id=cs_test_9');
+
+    expect(
       await screen.findByRole('heading', { name: 'Payment not completed' })
     ).toBeInTheDocument();
-    expect(screen.getByText(/Nothing was charged for Topeka Spring Trial/)).toBeInTheDocument();
-    expect(verification.checkCheckoutSession).toHaveBeenCalledWith('cs_test_9');
+    expect(screen.getByText(/nothing was charged/)).toBeInTheDocument();
   });
 
   it('shows no verdict while the lookup is still running', () => {

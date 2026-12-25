@@ -566,7 +566,7 @@ const ShowDetailsPage: React.FC = () => {
   const notManagerNotice = (
     <>
       <NotShowManagerNotice visible={isAuthenticated && !canManageShow && !viewerRolesUnresolved} />
-      <PaymentLinkReturnNotice showName={actualCurrentShow.name} />
+      <PaymentLinkReturnNotice showId={actualCurrentShow.id} showName={actualCurrentShow.name} />
       <PastShowNotDownloadedNotice state={pastShowLoad} />
     </>
   );

@@ -45,69 +45,90 @@ describe('readPaymentLinkReturn', () => {
 describe('paymentLinkNoticeFor', () => {
   it('names the amount and confirmation number of a paid order', () => {
     expect(
-      paymentLinkNoticeFor('success', {
-        success: true,
-        verificationStatus: 'succeeded',
-        checkoutOutcome: 'paid_entries',
-        totalAmountCents: 3745,
-        confirmationNumber: 'AB12',
-      })
+      paymentLinkNoticeFor(
+        'success',
+        {
+          success: true,
+          verificationStatus: 'succeeded',
+          checkoutOutcome: 'paid_entries',
+          showId: 'show-1',
+          totalAmountCents: 3745,
+          confirmationNumber: 'AB12',
+        },
+        'show-1'
+      )
     ).toEqual({ kind: 'paid', amountCents: 3745, confirmationNumber: 'AB12' });
   });
 
   it('says paid, not "nothing charged", when a cancel address is reached after paying', () => {
     expect(
-      paymentLinkNoticeFor('cancelled', { success: true, verificationStatus: 'succeeded' })
+      paymentLinkNoticeFor(
+        'cancelled',
+        { success: true, verificationStatus: 'succeeded' },
+        'show-1'
+      )
     ).toEqual({ kind: 'paid', amountCents: null, confirmationNumber: null });
   });
 
-  it('maps a refunded checkout to refunded', () => {
+  it('gives no verdict for an order that belongs to another show', () => {
     expect(
-      paymentLinkNoticeFor('success', {
-        success: true,
-        verificationStatus: 'succeeded',
-        checkoutOutcome: 'full_overflow_refund',
-      })
-    ).toEqual({ kind: 'refunded' });
+      paymentLinkNoticeFor(
+        'success',
+        { success: true, verificationStatus: 'succeeded', showId: 'show-2' },
+        'show-1'
+      )
+    ).toEqual({ kind: 'returnedUnverified' });
+  });
+
+  it('keeps a refund in progress apart from an issued one', () => {
+    const refund = (refundStatus: 'issued' | 'processing') =>
+      paymentLinkNoticeFor(
+        'success',
+        {
+          success: true,
+          verificationStatus: 'succeeded',
+          checkoutOutcome: 'full_overflow_refund',
+          refundStatus,
+        },
+        'show-1'
+      );
+    expect(refund('processing')).toEqual({ kind: 'refunding' });
+    expect(refund('issued')).toEqual({ kind: 'refunded' });
     expect(
-      paymentLinkNoticeFor('success', { success: false, verificationStatus: 'refunded', error: '' })
+      paymentLinkNoticeFor(
+        'success',
+        { success: false, verificationStatus: 'refunded', error: '' },
+        'show-1'
+      )
     ).toEqual({ kind: 'refunded' });
   });
 
   it('maps processing and failed orders', () => {
     expect(
-      paymentLinkNoticeFor('success', {
-        success: false,
-        verificationStatus: 'processing',
-        error: '',
-      })
+      paymentLinkNoticeFor(
+        'success',
+        { success: false, verificationStatus: 'processing', error: '' },
+        'show-1'
+      )
     ).toEqual({ kind: 'processing' });
     expect(
-      paymentLinkNoticeFor('success', { success: false, verificationStatus: 'failed', error: '' })
+      paymentLinkNoticeFor(
+        'success',
+        { success: false, verificationStatus: 'failed', error: '' },
+        'show-1'
+      )
     ).toEqual({ kind: 'notCharged' });
   });
 
-  it('falls back to the redirect when this viewer cannot read the order', () => {
-    expect(
-      paymentLinkNoticeFor('success', {
-        success: false,
-        verificationStatus: 'not_found',
-        error: '',
-      })
-    ).toEqual({ kind: 'sent' });
-    expect(
-      paymentLinkNoticeFor('cancelled', {
-        success: false,
-        verificationStatus: 'not_found',
-        error: '',
-      })
-    ).toEqual({ kind: 'notCharged' });
-    expect(
-      paymentLinkNoticeFor('success', {
-        success: false,
-        verificationStatus: 'unavailable',
-        error: '',
-      })
-    ).toEqual({ kind: 'sent' });
+  it('gives no verdict when this viewer cannot read the order', () => {
+    const unread = (outcome: 'success' | 'cancelled', status: 'not_found' | 'unavailable') =>
+      paymentLinkNoticeFor(
+        outcome,
+        { success: false, verificationStatus: status, error: '' },
+        'show-1'
+      );
+    expect(unread('success', 'not_found')).toEqual({ kind: 'returnedUnverified' });
+    expect(unread('success', 'unavailable')).toEqual({ kind: 'returnedUnverified' });
+    expect(unread('cancelled', 'not_found')).toEqual({ kind: 'leftUnverified' });
   });
 });

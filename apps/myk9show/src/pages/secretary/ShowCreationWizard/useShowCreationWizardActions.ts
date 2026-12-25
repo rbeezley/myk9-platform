@@ -443,7 +443,7 @@ export function useShowCreationWizardActions({
           officials: show.officials,
           isOnline,
         });
-        void refreshShowOfficials(queryClient, realShowId);
+        if (deferredOffline === 0) void refreshShowOfficials(queryClient, realShowId);
         if (deferredOffline > 0) {
           notifications.warning(officialsDeferredOfflineMessage(deferredOffline));
         }

@@ -60,7 +60,5 @@ export function useUKCTrialReportContext(
     queryFn: () => fetchUKCTrialReportContext(showId!),
     enabled: Boolean(showId) && enabled,
     ...cacheStrategies.moderate,
-    // A reset read must come back empty, not as the previous officials.
-    placeholderData: () => undefined,
   });
 }

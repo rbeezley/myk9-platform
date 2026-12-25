@@ -99,7 +99,5 @@ export function useTrialOfficials(
     queryFn: () => fetchTrialOfficials(showId!),
     enabled: Boolean(showId) && enabled,
     ...cacheStrategies.moderate,
-    // A reset read must come back empty, not as the previous officials.
-    placeholderData: () => undefined,
   });
 }

@@ -12,6 +12,7 @@ import { useTrialOfficials } from '../useTrialOfficials';
 import { useUKCTrialReportContext } from '../useUKCTrialReportContext';
 
 let chairFirstName = 'Old';
+let serverChanged = true;
 const peopleRead = vi.fn(async () => ({
   data: [{ id: 'p-chair', first_name: chairFirstName, last_name: 'Chair' }],
   error: null,
@@ -39,6 +40,7 @@ vi.mock('@/components/panels/edit/savePersonnel', () => ({
     remaining: draft,
     errors: {},
     wroteOfficials: true,
+    changedOfficials: serverChanged,
     wroteCommittee: false,
     committeeStale: false,
   })),
@@ -47,6 +49,7 @@ vi.mock('@/components/panels/edit/savePersonnel', () => ({
 describe('officials save refreshes the trial report reads', () => {
   beforeEach(() => {
     chairFirstName = 'Old';
+    serverChanged = true;
   });
 
   const cases = [
@@ -92,9 +95,45 @@ describe('officials save refreshes the trial report reads', () => {
     await waitFor(() => expect(view.result.current.read.data?.chairperson?.name).toBe('Old Chair'));
 
     chairFirstName = 'New';
+    let release = () => {};
+    peopleRead.mockImplementationOnce(
+      () =>
+        new Promise(resolve => {
+          release = () =>
+            resolve({
+              data: [{ id: 'p-chair', first_name: 'New', last_name: 'Chair' }],
+              error: null,
+            });
+        })
+    );
+    let saved: Promise<boolean> | undefined;
+    act(() => {
+      saved = view.result.current.editor.save();
+    });
+    // While the re-read is still out, the old Chair must already be gone.
+    await waitFor(() => expect(view.result.current.read.data).toBeUndefined());
     await act(async () => {
-      await view.result.current.editor.save();
+      release();
+      await saved;
     });
     await waitFor(() => expect(view.result.current.read.data?.chairperson?.name).toBe('New Chair'));
+  });
+
+  it.each(cases)('%s report keeps its Chair when the save reached nothing', async (_n, useRead) => {
+    const client = createAppQueryClient();
+    const wrapper = ({ children }: { children: React.ReactNode }) =>
+      React.createElement(QueryClientProvider, { client }, children);
+    const before = renderHook(useRead, { wrapper });
+    await waitFor(() => expect(before.result.current.data?.chairperson?.name).toBe('Old Chair'));
+    before.unmount();
+
+    serverChanged = false;
+    const editor = renderHook(() => usePersonnelDraftState('show-1'), { wrapper });
+    await act(async () => {
+      await editor.result.current.save();
+    });
+
+    const after = renderHook(useRead, { wrapper });
+    expect(after.result.current.data?.chairperson?.name).toBe('Old Chair');
   });
 });

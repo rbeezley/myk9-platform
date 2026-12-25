@@ -47,7 +47,7 @@ describe('detectConflicts', () => {
       {
         classId: 'class-A',
         className: 'Novice A',
-        status: 'In Progress',
+        status: 'in_progress',
         entries: [
           makeEntry({ classId: 'class-A', dogId: 'dog-1', armband: '100' }),
           makeEntry({ classId: 'class-A', dogId: 'dog-2', armband: '200' }),
@@ -57,7 +57,7 @@ describe('detectConflicts', () => {
       {
         classId: 'class-B',
         className: 'Excellent B',
-        status: 'In Progress',
+        status: 'in_progress',
         entries: [
           makeEntry({
             classId: 'class-B',
@@ -84,13 +84,13 @@ describe('detectConflicts', () => {
       {
         classId: 'class-A',
         className: 'Novice A',
-        status: 'In Progress',
+        status: 'in_progress',
         entries: [makeEntry({ classId: 'class-A', dogId: 'dog-1', armband: '100' })],
       },
       {
         classId: 'class-B',
         className: 'Excellent B',
-        status: 'In Progress',
+        status: 'in_progress',
         entries: [makeEntry({ classId: 'class-B', dogId: 'dog-2', armband: '100' })],
       },
     ];
@@ -102,13 +102,13 @@ describe('detectConflicts', () => {
       {
         classId: 'class-A',
         className: 'Novice A',
-        status: 'In Progress',
+        status: 'in_progress',
         entries: [makeEntry({ classId: 'class-A', dogId: 'dog-1', armband: '100' })],
       },
       {
         classId: 'class-B',
         className: 'Excellent B',
-        status: 'In Progress',
+        status: 'in_progress',
         entries: [
           makeEntry({
             classId: 'class-B',
@@ -122,7 +122,7 @@ describe('detectConflicts', () => {
       {
         classId: 'class-C',
         className: 'Open C',
-        status: 'In Progress',
+        status: 'in_progress',
         entries: [
           makeEntry({
             classId: 'class-C',
@@ -146,7 +146,7 @@ describe('detectConflicts', () => {
       {
         classId: 'class-A',
         className: 'Novice A',
-        status: 'In Progress',
+        status: 'in_progress',
         entries: [makeEntry({ classId: 'class-A', dogId: 'dog-1', armband: '100' })],
       },
       {
@@ -164,7 +164,7 @@ describe('detectConflicts', () => {
       {
         classId: 'class-A',
         className: 'Novice A',
-        status: 'In Progress',
+        status: 'in_progress',
         entries: [
           makeEntry({
             classId: 'class-A',
@@ -184,13 +184,13 @@ describe('detectConflicts', () => {
       {
         classId: 'class-A',
         className: 'Novice A',
-        status: 'In Progress',
+        status: 'in_progress',
         entries: [makeEntry({ classId: 'class-A', dogId: 'dog-1', armband: '100' })],
       },
       {
         classId: 'class-B',
         className: 'Excellent B',
-        status: 'In Progress',
+        status: 'in_progress',
         entries: [
           makeEntry({
             classId: 'class-B',
@@ -213,13 +213,13 @@ describe('detectConflicts', () => {
       {
         classId: 'class-A',
         className: 'Novice A',
-        status: 'In Progress',
+        status: 'in_progress',
         entries: [makeEntry({ classId: 'class-A', dogId: 'dog-1', armband: '100' })],
       },
       {
         classId: 'class-B',
         className: 'Excellent B',
-        status: 'In Progress',
+        status: 'in_progress',
         entries: [makeEntry({ classId: 'class-B', dogId: 'dog-1', armband: '200', runOrder: 0 })],
       },
     ];

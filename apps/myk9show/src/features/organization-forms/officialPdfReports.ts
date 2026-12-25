@@ -59,7 +59,7 @@ const AKC_TRIAL_SECRETARY_CONFIG = {
 const UKC_TRIAL_REPORT_CONFIG = {
   actionLabel: 'Download UKC Trial Report PDF',
   filenamePrefix: 'ukc-nosework-trial-report',
-  // `countUKCNoseworkEntries` bills withdrawn, scratched and absent dogs; only a move-up half is left out.
+  // `countUKCNoseworkEntries` bills accepted entries (withdrawn, scratched and absent included).
   hasEntriesToFill: props => countUKCNoseworkEntries(props.entries).totalEntries > 0,
   templateId: 'ukc-nosework-trial-report',
   values: buildUKCNoseworkTrialReportValues,

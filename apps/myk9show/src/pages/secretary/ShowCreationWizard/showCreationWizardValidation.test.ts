@@ -19,6 +19,12 @@ import {
   getValidationMessagesForStep,
 } from './showCreationWizardValidation';
 
+const noTrialView = {
+  effectiveNamesByTrialId: new Map<string, string>(),
+  persistedTrialCount: 0,
+  hasAnyTrials: false,
+};
+
 const CLOSE_RULE = 'Entry close date must be on or before the show start date';
 
 // Local wall-clock times, serialised the way DateRangePicker does.
@@ -303,12 +309,19 @@ describe('validation scope: add-classes evaluates only the class rules (MYK9-899
 
   it('Review blocks nothing about the show; only an empty class set blocks', () => {
     expect(
-      getReviewBlockingErrors({ show: brokenShow, trials: [trial], officialsUnknown: false, scope })
+      getReviewBlockingErrors({
+        show: brokenShow,
+        trials: [trial],
+        trialView: noTrialView,
+        officialsUnknown: false,
+        scope,
+      })
     ).toEqual([]);
     expect(
       getReviewBlockingErrors({
         show: brokenShow,
         trials: [{ classes: [] }],
+        trialView: noTrialView,
         officialsUnknown: false,
         scope,
       })
@@ -325,6 +338,7 @@ describe('validation scope: add-classes evaluates only the class rules (MYK9-899
       ...getReviewBlockingErrors({
         show: brokenShow,
         trials: [trial],
+        trialView: noTrialView,
         officialsUnknown: false,
         scope: 'full',
       }),
@@ -405,12 +419,12 @@ describe('trial start time draft (MYK9-931)', () => {
           ...(startTimeDraft !== undefined ? { startTimeDraft } : {}),
         },
       ] as unknown as Parameters<typeof getTrialValidationMessages>[0];
-    expect(getTrialValidationMessages(trial(), view, 'UKC')).toEqual([]);
-    expect(getTrialValidationMessages(trial('1:30 PM'), view, 'UKC')).toEqual([]);
-    expect(getTrialValidationMessages(trial(''), view, 'UKC')).toEqual([
+    expect(getTrialValidationMessages(trial(), view, { organization: 'UKC' })).toEqual([]);
+    expect(getTrialValidationMessages(trial('1:30 PM'), view, { organization: 'UKC' })).toEqual([]);
+    expect(getTrialValidationMessages(trial(''), view, { organization: 'UKC' })).toEqual([
       'Please enter a start time for Saturday Trial',
     ]);
-    expect(getTrialValidationMessages(trial('soon'), view, 'UKC')).toEqual([
+    expect(getTrialValidationMessages(trial('soon'), view, { organization: 'UKC' })).toEqual([
       'Please enter a valid start time for Saturday Trial (e.g., 9:00 AM)',
     ]);
   });
@@ -433,10 +447,89 @@ describe('a hosting club is required (MYK9-1008)', () => {
       getReviewBlockingErrors({
         show: baseShow({ clubId }),
         trials: [trial],
+        trialView: noTrialView,
         officialsUnknown: false,
         scope: 'full',
       });
     expect(review('')).toEqual([CLUB]);
     expect(review('club-1')).toEqual([]);
+  });
+});
+
+// MYK9-3516: the red messages on the Trials step are also the gate, on Next and on Create.
+describe('duplicate and out-of-range trials block Next and Create (MYK9-3516)', () => {
+  const show = baseShow({ startDate: '2026-08-29', endDate: '2026-08-30' });
+  const trial = (id: string, over: Record<string, unknown> = {}) => ({
+    id,
+    trialDate: '2026-08-29',
+    startTimeDraft: '08:00 AM',
+    eventNumber: id,
+    trialType: 'Scent Work',
+    classes: [{ templateId: 'c', customizations: {} }],
+    ...over,
+  });
+  const view = (
+    names: Record<string, string>,
+    persistedTrials: { name: string; trialDate: string; eventNumber?: string }[] = []
+  ) => ({
+    effectiveNamesByTrialId: new Map(Object.entries(names)),
+    persistedTrialCount: persistedTrials.length,
+    persistedTrials,
+    hasAnyTrials: true,
+  });
+  const two = { a: 'Trial 1', b: 'Trial 2' };
+  const saved = [{ name: 'Trial 1', trialDate: '2026-08-29', eventNumber: 'E1' }];
+
+  it.each([
+    [
+      'event number',
+      [trial('a', { eventNumber: 'E1' }), trial('b', { eventNumber: ' E1 ' })],
+      view(two),
+      'Event numbers must be unique',
+    ],
+    [
+      'trial name',
+      [trial('a'), trial('b')],
+      view({ a: 'Trial 1', b: 'trial 1' }),
+      'Trial names must be unique',
+    ],
+    [
+      'trial date',
+      [trial('b', { trialDate: '2026-08-31' })],
+      view(two),
+      'Trial date must be within show dates',
+    ],
+    [
+      'event number of a saved trial',
+      [trial('b', { eventNumber: 'E1' })],
+      view(two, saved),
+      'Event numbers must be unique',
+    ],
+    [
+      'name of a saved trial',
+      [trial('b')],
+      view({ b: 'Trial 1' }, saved),
+      'Trial names must be unique',
+    ],
+  ])('a repeated or out-of-range %s blocks both', (_, trials, trialView, message) => {
+    expect(
+      getValidationMessagesForStep(WIZARD_STEP.TRIALS, show, trials as never, trialView)
+    ).toEqual([message]);
+    const review = getReviewBlockingErrors({
+      show,
+      trials,
+      trialView,
+      officialsUnknown: false,
+      scope: 'full',
+    });
+    expect(review).toEqual([expect.stringContaining(message)]);
+  });
+
+  it('ignores a leftover event number on a UKC show, which has no such field', () => {
+    const trials = [trial('a', { eventNumber: 'E1' }), trial('b', { eventNumber: 'E1' })];
+    const ukc = baseShow({ organization: 'UKC', startDate: '2026-08-29', endDate: '2026-08-30' });
+    expect(
+      getValidationMessagesForStep(WIZARD_STEP.TRIALS, ukc, trials as never, view(two))
+    ).toEqual([]);
   });
 });

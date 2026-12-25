@@ -17,12 +17,12 @@ describe('mergeClassSnapshot (MYK9-3205)', () => {
   it('replaces only the named class and its entries, leaving other classes and shows alone', () => {
     const merged = mergeClassSnapshot(
       base,
-      { classes: [cls('c1', 's1', 'In Progress')], entries: [ent('e1', 'c1'), ent('e9', 'c1')] },
+      { classes: [cls('c1', 's1', 'in_progress')], entries: [ent('e1', 'c1'), ent('e9', 'c1')] },
       new Set(['c1']),
       's1'
     );
     expect(merged?.startedAt).toBe(5);
-    expect(merged?.classes).toContainEqual(cls('c1', 's1', 'In Progress'));
+    expect(merged?.classes).toContainEqual(cls('c1', 's1', 'in_progress'));
     expect(merged?.classes).toContainEqual(cls('c2', 's1'));
     expect(merged?.classes).toContainEqual(cls('c3', 's2'));
     expect(merged?.entries.map(e => (e as { id: string }).id).sort()).toEqual([

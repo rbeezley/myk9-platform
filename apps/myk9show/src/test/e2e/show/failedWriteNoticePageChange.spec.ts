@@ -183,11 +183,8 @@ test('a failed-write notice stays across page changes until Discard', async ({ p
   await page.goBack();
   await expectNoticeStays(page, SCORES_NOT_SENT_PATH);
 
-  // The ringside "1 score not sent" toast stacks in front and covers Discard; close it first.
   await expectNotReloaded(page);
   await expect(scoreNotSentToast(page)).toHaveCount(1);
-  await scoreNotSentToast(page).getByRole('button', { name: 'Close toast' }).click();
-  await expect(scoreNotSentToast(page)).toHaveCount(0);
 
   // Only a choice closes it: Discard drops the notice's write, the check-in change, and nothing
   // else. The refused score stays queued as failed and stays listed on Scores not sent.
@@ -196,6 +193,9 @@ test('a failed-write notice stays across page changes until Discard', async ({ p
   const scores = before.filter(write => write.isScore);
   expect(checkIns).toHaveLength(1);
   expect(scores).toHaveLength(1);
+  // The "1 score not sent" toast shares the stack and either one can be in front. Hovering the
+  // front toast spreads the stack, so Discard is clickable in both orders.
+  await page.locator('[data-sonner-toast][data-front="true"]').hover();
   await failedWriteNotice(page).getByRole('button', { name: 'Discard' }).click();
   await expect(failedWriteNotice(page)).toHaveCount(0);
   await expect

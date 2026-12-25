@@ -98,6 +98,23 @@ interface PaperworkPagedQuery extends KeysetQuery<PaperworkPagedQuery> {
   eq(column: string, value: string): PaperworkPagedQuery;
 }
 
+/** MYK9-3579: the server stamps `updated_at` itself and no queued write sends it. */
+const PAPERWORK_PRINT_COMPARE_POLICY = { serverOwnedFields: ['updatedAt'] };
+
+/** The queued columns of a void (`toVoidPayload`). */
+const VOID_COLUMNS = ['voided_at', 'voided_by', 'void_reason'] as const;
+
+/** The server row carries the very void this device holds: who, why and when. */
+function isSameVoid(local: ReplicatedPaperworkPrint, remote: ReplicatedPaperworkPrint): boolean {
+  return (
+    !!local.voidedAt &&
+    !!remote.voidedAt &&
+    Date.parse(local.voidedAt) === Date.parse(remote.voidedAt) &&
+    local.voidedBy === remote.voidedBy &&
+    local.voidReason === remote.voidReason
+  );
+}
+
 const paperworkPagedClient = supabase as unknown as {
   from(table: 'paperwork_prints'): { select(columns: string): PaperworkPagedQuery };
 };
@@ -158,7 +175,25 @@ export class ReplicatedPaperworkPrintsTable extends ReplicatedTable<ReplicatedPa
       getRemoteId: row => row.id,
       toLocalRow: rowToPaperworkPrint,
       rebuildUpdatePayload: row => this.toVoidPayload(row),
+      dirtyRowComparePolicy: PAPERWORK_PRINT_COMPARE_POLICY,
     };
+  }
+
+  /**
+   * MYK9-3579: a void that landed before its reply (a reload, a lost connection) is
+   * already done. Sending it again is refused, because a voided record is immutable,
+   * so the queued write is dropped and the row goes clean.
+   */
+  override async reconcileDirtyRow(
+    id: string,
+    params: Parameters<ReplicatedTable<ReplicatedPaperworkPrint>['reconcileDirtyRow']>[1]
+  ): Promise<boolean> {
+    const local = (await this.getReplicatedRow(id))?.data;
+    const landed = !!local && isSameVoid(local, params.remote);
+    return super.reconcileDirtyRow(
+      id,
+      landed ? { ...params, dropQueuedFields: VOID_COLUMNS } : params
+    );
   }
 
   async sync(syncScopeId?: string, options?: Partial<SyncOptions>): Promise<SyncResult> {

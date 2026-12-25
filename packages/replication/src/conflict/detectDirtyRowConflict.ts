@@ -61,6 +61,8 @@ const INSTANT_FIELDS_BY_TABLE: Readonly<Record<string, ReadonlySet<string>>> = {
     'revisedExpectedStart',
     'revised_expected_start',
   ]),
+  // MYK9-3579: "Mark not printed" queues `voidedAt` as `…Z`; the echo reads `…+00:00`.
+  paperwork_prints: new Set(['printedAt', 'voidedAt']),
 };
 
 const NO_INSTANT_FIELDS: ReadonlySet<string> = new Set();

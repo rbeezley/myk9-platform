@@ -129,12 +129,7 @@ export const QuickCreateDogEdit: React.FC<
   };
 
   const handleSave = async (data: Partial<Dog>) => {
-    // The registrations card is read-only, so they are not sent: updateDog would
-    // re-sync them against the server, and a dog made seconds ago offline may not
-    // have its rows there yet.
-    const input = convertDogToDogInput(data, dog);
-    delete input.registrations;
-    const saved = await updateDog(dog.id, input);
+    const saved = await updateDog(dog.id, convertDogToDogInput(data, dog));
     // updateDog has already told the user why (the dog is not on this device yet).
     if (!saved) throw new PanelSaveHandledError();
     // What the flow holds is the dog as it was plus what the form submitted. `saved` is
@@ -143,8 +138,6 @@ export const QuickCreateDogEdit: React.FC<
     const edited = Object.fromEntries(
       Object.entries(data).filter(([, value]) => value !== undefined)
     ) as Partial<Dog>;
-    // The form's registrations are the ones it opened with; a name corrected since must stand.
-    delete edited.registrations;
     onSaved({ ...dog, ...edited });
   };
 

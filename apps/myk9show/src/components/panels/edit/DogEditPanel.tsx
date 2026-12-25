@@ -252,6 +252,8 @@ export const DogEditPanel: React.FC<DogEditPanelProps> = ({
       });
       const dogData = formDataToDog(formData);
       delete dogData.imageUrl;
+      // Read-only here: the opening copy could undo a newer correction (MYK9-3569).
+      delete dogData.registrations;
       await onSave(photo.url === undefined ? dogData : { ...dogData, imageUrl: photo.url });
       if (photo.failed) warnPhotoNotSaved('dog');
     },

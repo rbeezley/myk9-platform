@@ -47,6 +47,8 @@ export interface WizardState {
   editBaselineJudgeIds: string[] | null;
   /** Edit mode only: the entry window the draft was built from; the save writes what differs. */
   editBaselineEntryWindow: EntryWindowFields | null;
+  /** Edit mode only: the Chair and Secretary the draft loaded; null until (unless) read. */
+  editBaselineOfficials: { chairman: string[]; secretary: string[] } | null;
   /** Transient: trial dates the last realignment moved, shown once on Trials (MYK9-884). */
   trialsMovedCount: number;
   /** Ids of the Trial 1s the wizard added per show day; null = none yet, [] = never (MYK9-3046). */
@@ -169,6 +171,7 @@ const initialState: WizardState = {
   suggestedShowName: null,
   editBaselineJudgeIds: null,
   editBaselineEntryWindow: null,
+  editBaselineOfficials: null,
   trialsMovedCount: 0,
   seededTrialIds: null,
   cloneSourceShowId: null,

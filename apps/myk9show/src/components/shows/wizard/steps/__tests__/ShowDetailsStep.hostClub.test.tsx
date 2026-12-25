@@ -10,6 +10,7 @@ import { ScopeType, UserRole } from '@/types/auth-types';
 const h = vi.hoisted(() => ({
   clubId: '',
   userWithRoles: null as unknown,
+  updateShowData: vi.fn(),
 }));
 
 vi.mock('@/store/wizardStore', () => ({
@@ -35,7 +36,7 @@ vi.mock('@/store/wizardStore', () => ({
     },
     trials: [],
     cloneHydration: { status: 'idle', sourceShowId: null, sourceShowName: null },
-    updateShowData: vi.fn(),
+    updateShowData: h.updateShowData,
     addJudgeToShow: vi.fn(),
     removeJudgeFromShow: vi.fn(),
     judgeDetails: {},
@@ -155,5 +156,25 @@ describe('ShowDetailsStep opened from an existing club (MYK9-889)', () => {
     expect(
       screen.getByRole('link', { name: "Your club isn't listed? Add your club" })
     ).toBeVisible();
+  });
+});
+
+describe('ShowDetailsStep secretary auto-fill (MYK9-3571)', () => {
+  beforeEach(() => {
+    h.clubId = 'c1';
+    h.userWithRoles = { ...secretaryOf('c1'), databaseUserId: 'me' };
+    h.updateShowData.mockReset();
+  });
+
+  it('fills a new show with the signed-in user', () => {
+    render(<ShowDetailsStep part="officials" />);
+    expect(h.updateShowData).toHaveBeenCalledWith({
+      officials: { secretary: ['me'], chairman: [], steward: [] },
+    });
+  });
+
+  it('leaves an existing show alone, so a failed officials read cannot replace its secretary', () => {
+    render(<ShowDetailsStep part="officials" mode="add-trials" />);
+    expect(h.updateShowData).not.toHaveBeenCalled();
   });
 });

@@ -79,6 +79,17 @@ describe('edit draft initialization and the saved new-show draft', () => {
     );
   });
 
+  it('records the loaded officials, so the save can tell which pick changed (MYK9-3571)', async () => {
+    setup(true);
+
+    await waitFor(() =>
+      expect(useWizardStore.getState().editBaselineOfficials).toEqual({
+        chairman: [],
+        secretary: ['person-existing-secretary'],
+      })
+    );
+  });
+
   it('does not write those officials onto the new-show draft she has gone back to', async () => {
     let answer: (value: typeof officials) => void = () => {};
     vi.mocked(getShowOfficials).mockReturnValue(

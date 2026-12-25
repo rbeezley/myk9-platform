@@ -40,7 +40,7 @@ import {
   wizardEditShowUpdates,
   transformWizardDataToShow,
 } from './showCreationWizardTransformers';
-import { grantShowOfficials, officialsDeferredOfflineMessage } from './grantShowOfficials';
+import { saveWizardShowOfficials } from './saveWizardShowOfficials';
 import {
   completePartialShowSave,
   isOfficialsNotAssignedError,
@@ -435,19 +435,17 @@ export function useShowCreationWizardActions({
         warnEntryAcceptanceNeedsConnection(notifications);
         warnCloneSettingsNeedConnection(notifications, editMode);
 
-        // Grant official roles scoped to the show. Throws
-        // OfficialsNotAssignedError on failure (a PARTIAL success -- the show
-        // exists), and defers instead of failing when offline.
-        const { deferredOffline } = await grantShowOfficials({
+        // A new show throws OfficialsNotAssignedError on failure (a PARTIAL success -- the
+        // show exists); an existing show replaces changed officials and reports here.
+        // Both defer instead of failing when offline.
+        const officialsSaved = await saveWizardShowOfficials({
           showId: realShowId,
+          isEdit: Boolean(editMode?.showId),
           officials: show.officials,
           isOnline,
         });
         queryClient.invalidateQueries({ queryKey: ['shows', realShowId, 'officials'] });
         queryClient.invalidateQueries({ queryKey: queryKeys.showOfficialsReports(realShowId) });
-        if (deferredOffline > 0) {
-          notifications.warning(officialsDeferredOfflineMessage(deferredOffline));
-        }
 
         // Second sync pass to flush the child INSERTs (trials/classes) we just
         // queued. Fire-and-forget — any failure flows through the global
@@ -489,7 +487,7 @@ export function useShowCreationWizardActions({
 
         // Edit saves return to the existing show; creation saves may use the
         // overlay instead of a toast so one-time passcodes remain visible.
-        if (!judgesSaved) {
+        if (!judgesSaved || !officialsSaved) {
           // The warning above already says what saved and what did not.
         } else if (editMode?.showId) {
           notifications.success(`${savedShow.name} saved`);

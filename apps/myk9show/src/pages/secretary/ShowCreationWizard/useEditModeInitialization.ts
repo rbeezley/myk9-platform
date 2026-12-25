@@ -135,15 +135,15 @@ export function useEditModeInitialization({
         // She may have left before this answered. Outside an edit visit the store holds a
         // new-show draft (or nothing), and this show's officials do not belong on it.
         if (useWizardStore.getState().parkedCreateDraft === null) return;
+        const loaded = {
+          secretary: officials.secretaries.map(s => s.personId),
+          chairman: officials.chairmen.map(c => c.personId),
+          steward: officials.stewards.map(s => s.personId),
+        };
         useWizardStore.setState(state => ({
-          show: {
-            ...state.show,
-            officials: {
-              secretary: officials.secretaries.map(s => s.personId),
-              chairman: officials.chairmen.map(c => c.personId),
-              steward: officials.stewards.map(s => s.personId),
-            },
-          },
+          show: { ...state.show, officials: loaded },
+          // The save replaces only the officials that differ from these (MYK9-3571).
+          editBaselineOfficials: { chairman: loaded.chairman, secretary: loaded.secretary },
         }));
       })
       .catch(() => {

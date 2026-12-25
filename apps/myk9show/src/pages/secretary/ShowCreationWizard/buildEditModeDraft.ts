@@ -168,6 +168,8 @@ export function buildEditModeDraft({
     editBaselineJudgeIds: showJudges.map(j => j.judgeId),
     // The entry window this draft starts from (MYK9-2679), for the same reason.
     editBaselineEntryWindow: entryWindowFieldsOf(entryWindow),
+    // Filled with the officials read; the previous show's must not carry over.
+    editBaselineOfficials: null,
     currentStep: openStep,
     // An existing show's own steps are done: every step before the one the mode opens on.
     completedSteps: Array.from({ length: openStep }, (_, step) => step),

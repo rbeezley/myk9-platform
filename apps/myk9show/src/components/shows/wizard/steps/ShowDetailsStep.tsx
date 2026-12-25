@@ -132,15 +132,22 @@ export const ShowDetailsStep: React.FC<ShowDetailsStepProps> = ({
     }
   }, [people.length, loadPeople]);
 
-  // Auto-fill secretary with the logged-in user (overridable)
+  // Auto-fill secretary with the logged-in user (overridable). New shows only: an existing
+  // show's officials are loaded, and a guess here would replace them on save (MYK9-3571).
   useEffect(() => {
-    if (cloneHydrating) return;
+    if (cloneHydrating || isExistingShow) return;
     if (!show.officials.secretary[0] && userWithRoles?.databaseUserId) {
       updateShowData({
         officials: { ...show.officials, secretary: [userWithRoles.databaseUserId] },
       });
     }
-  }, [cloneHydrating, show.officials, userWithRoles?.databaseUserId, updateShowData]);
+  }, [
+    cloneHydrating,
+    isExistingShow,
+    show.officials,
+    userWithRoles?.databaseUserId,
+    updateShowData,
+  ]);
 
   // Search states
   const [clubSearchTerm, setClubSearchTerm] = useState('');

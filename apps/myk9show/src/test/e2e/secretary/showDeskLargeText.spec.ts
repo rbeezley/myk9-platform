@@ -1,3 +1,4 @@
+import { UNRESOLVED_TIE_LABEL } from '@myk9/core';
 import { expect, test, type Page } from '@playwright/test';
 import { isIsolatedTarget } from '../helpers/isolatedFixtures';
 import { installSharedStagingWriteGuard } from '../helpers/sharedStagingWriteGuard';
@@ -150,6 +151,12 @@ for (const width of [320, 390]) {
       timeout: 90_000,
     });
     await expect(scores.getByText('0:52.40')).toBeVisible();
+    await expect.poll(() => cutOff(scores)).toEqual([]);
+    // An unresolved tie makes the place label long. No seeded class has one, so write it in: the
+    // dog's name must drop to its own line, not be squeezed into what is left beside it.
+    const cells = scores.getByRole('row').nth(1).getByRole('cell');
+    await cells.first().evaluate((el, label) => (el.textContent = label), UNRESOLVED_TIE_LABEL);
+    await expect.poll(async () => (await cells.nth(2).boundingBox())?.width).toBeGreaterThan(90);
     await expect.poll(() => cutOff(scores)).toEqual([]);
   });
 }

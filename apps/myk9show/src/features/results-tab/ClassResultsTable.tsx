@@ -17,7 +17,7 @@ import { getFixScoreHref } from './resultsTabRoutes';
 
 // Under 34rem (a phone) each dog's row stacks and labels its own numbers, because seven columns
 // side by side scroll sideways there and hide Time, Faults and Fix (MYK9-3552). Line one is the
-// place, armband and dog; line two the result, time, faults and Fix. Changing `display` can drop
+// place, armband and dog (the dog drops below a long place label); line two the result, time, faults and Fix. Changing `display` can drop
 // the native table semantics, so the roles are spelled out.
 const STACK_BLOCK = 'max-lg:[@container(width<34rem)]:block';
 // The full-width `after` item is the line break between the two lines.
@@ -83,7 +83,7 @@ export function ClassResultsTable({
               </TableCell>
               <TableCell
                 role="cell"
-                className={`${STACK_CELL} max-lg:[@container(width<34rem)]:flex-1 max-lg:[@container(width<12rem)]:basis-full`}
+                className={`${STACK_CELL} max-lg:[@container(width<34rem)]:flex-[1_1_6rem] max-lg:[@container(width<12rem)]:!basis-full`}
               >
                 <span className="font-medium">{entry.dogName}</span>
                 {entry.handlerName && (

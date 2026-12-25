@@ -363,4 +363,31 @@ BEGIN
 END;
 $$;
 
+-- 11. MYK9-3584: an older request's numbers reach the club when the form is blank.
+INSERT INTO public.club_access_requests (
+  requester_person_id, requester_auth_user_id, requested_club_name, club_numbers
+) VALUES (
+  '00000000-0000-0000-0000-000002046013',
+  '00000000-0000-0000-0000-000002046103',
+  'MYK9-2046 Numbered Path Club',
+  '{"UKC":"U-old"}'::jsonb
+);
+CREATE TEMP TABLE result_fifth (r jsonb);
+GRANT ALL ON result_fifth TO PUBLIC;
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000002046103', true);
+INSERT INTO result_fifth
+SELECT public.request_new_club('MYK9-2046 Numbered Path Club', '{}'::jsonb);
+RESET ROLE;
+DO $$
+BEGIN
+  IF (SELECT jsonb_object_agg(organization, number) FROM public.club_registry_numbers
+      WHERE club_id = (SELECT (r->>'club_id')::uuid FROM result_fifth))
+     IS DISTINCT FROM '{"UKC":"U-old"}'::jsonb THEN
+    RAISE EXCEPTION 'FAIL 2046.14 the older request''s number did not reach the club';
+  END IF;
+  RAISE NOTICE 'PASS 2046.14 an older request''s number reaches the new club';
+END;
+$$;
+
 ROLLBACK;

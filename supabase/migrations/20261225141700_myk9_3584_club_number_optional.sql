@@ -3,8 +3,9 @@
 -- report or results file uses.
 --
 -- request_new_club() is copied from 20261115184700_myk9_2046_request_new_club.sql,
--- its latest definition, with one change: the "Enter at least one club number"
--- refusal is gone. normalize_club_numbers() still validates what is given. The
+-- its latest definition, with two changes: the "Enter at least one club number"
+-- refusal is gone, and the numbers are written after the request is settled so an
+-- older request's numbers reach the club too. normalize_club_numbers() still validates what is given. The
 -- search_path keeps the pg_temp pin that 20261123221500 (MYK9-2341) added by ALTER.
 --
 -- NOT PUSHED by the authoring agent.
@@ -151,11 +152,6 @@ BEGIN
     jsonb_build_object('person_id', v_person_id, 'club_id', v_club_id, 'role', 'secretary')
   );
 
-  INSERT INTO public.club_registry_numbers (club_id, organization, number)
-  SELECT v_club_id, kv.key, kv.value
-  FROM jsonb_each_text(v_numbers) AS kv
-  ON CONFLICT (club_id, organization) DO NOTHING;
-
   -- She may already have a pending request for this name from an older path (the
   -- signup trigger, submit_club_access_request). A second row would hit
   -- club_access_requests_pending_person_club_unique, so that row is upgraded to point
@@ -186,6 +182,15 @@ BEGIN
     )
     RETURNING id INTO v_request_id;
   END IF;
+
+  -- MYK9-3584: the one place a new club gets its numbers. An older request's
+  -- numbers fill what the form left blank; the form wins. Approval copies nothing
+  -- for this club, so a number deleted afterwards stays deleted.
+  INSERT INTO public.club_registry_numbers (club_id, organization, number)
+  SELECT v_club_id, kv.key, kv.value
+  FROM public.club_access_requests r, jsonb_each_text(r.club_numbers || v_numbers) AS kv
+  WHERE r.id = v_request_id
+  ON CONFLICT (club_id, organization) DO NOTHING;
 
   INSERT INTO public.permission_audit_log (user_id, action, target_type, target_id, new_value)
   VALUES (

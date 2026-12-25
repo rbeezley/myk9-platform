@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { useNavigate } from 'react-router-dom';
 
 import type { JudgeRecord } from '@/features/show-map/cockpit/trialPacket/judgeRecord';
-import { render, screen, waitFor } from '@/test/utils/testUtils';
+import { fireEvent, render, screen, waitFor } from '@/test/utils/testUtils';
 
 import type { ResultsClassRow } from './buildResultsClassRows';
 
@@ -548,6 +548,34 @@ describe('ResultsJudgeProgress', () => {
         judgeId: 'p1',
         day: '2026-12-07',
       });
+    });
+
+    it('keeps the warning when a day with a judge still judging is folded', async () => {
+      preview({
+        at: '2026-12-07T19:05:00Z',
+        to: 'pat@example.com',
+        status: 'suppressed',
+        error: null,
+      });
+      const stillJudging = record({
+        judgeKey: 'judge:p2',
+        judgeId: 'p2',
+        judgeName: 'Sam Lee',
+        done: false,
+        finished: 1,
+      });
+      render(
+        <ResultsJudgeProgress {...props({ records: [record({ ready: true }), stillJudging] })} />
+      );
+      const day = document.querySelector('[data-judge-day-group]') as HTMLDetailsElement;
+      day.open = false;
+      fireEvent(day, new Event('toggle'));
+
+      expect(await screen.findByText(/did not arrive/)).toBeInTheDocument();
+      expect(screen.getAllByText(/did not arrive/)).toHaveLength(1);
+      expect(mocks.previewJudgeRecipient).not.toHaveBeenCalledWith(
+        expect.objectContaining({ judgeId: 'p2' })
+      );
     });
 
     it('says a spam complaint as a complaint, not as non-delivery', async () => {

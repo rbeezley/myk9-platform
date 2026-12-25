@@ -82,7 +82,7 @@ describe('the results file line after a score changes', () => {
 
   it('says plainly when the history could not be read', () => {
     const item = listFor({ status: 'unreadable' });
-    expect(item).toMatchObject({ state: 'done', label: 'Results file sent to AKC' });
+    expect(item).toMatchObject({ state: 'unknown', label: 'Results file sent to AKC' });
     expect(item?.note).toBe(SENT_FILE_TEXT.unknown);
   });
 

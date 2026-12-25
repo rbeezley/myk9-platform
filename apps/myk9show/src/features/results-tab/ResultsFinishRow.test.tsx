@@ -24,8 +24,11 @@ vi.mock('@/services/database/show-incidents', () => ({
   showIncidentCloseoutQueryKey: (showId: string) => ['show-incidents', 'closeout', showId],
 }));
 
+const sync = vi.hoisted(() => ({
+  current: { queueSize: 2, queueKnown: true, refusedCount: 0, isOnline: false },
+}));
 vi.mock('@/hooks/useGlobalSyncStatus', () => ({
-  useGlobalSyncStatus: () => ({ queueSize: 2, isOnline: false }),
+  useGlobalSyncStatus: () => sync.current,
 }));
 
 /** The flags `useCloseoutFlaggedPulls` hands the list, set per test. */
@@ -651,6 +654,27 @@ describe('ResultsFinishRow: where the show stands (MYK9-3591)', () => {
       'href',
       '/shows/show-1/results?step=submit'
     );
+  });
+
+  it.each([
+    [
+      { queueSize: 3, queueKnown: true, refusedCount: 1, isOnline: false },
+      '1 change on this device could not be sent and needs your attention. ' +
+        'Closed on this device. 2 changes will send when you are back online.',
+    ],
+    [
+      { queueSize: 0, queueKnown: false, refusedCount: 0, isOnline: true },
+      'Unsent changes on this device not checked.',
+    ],
+  ])('a closed show never promises to send refused or unread work (%o)', (state, note) => {
+    const usual = sync.current;
+    sync.current = state;
+    try {
+      const list = renderShow([half()], { closed: true, closedAt: '2026-11-15T23:00:00Z' });
+      expect(list.getByText(note)).toBeInTheDocument();
+    } finally {
+      sync.current = usual;
+    }
   });
 
   it('says there is nothing to finish before the first score', () => {

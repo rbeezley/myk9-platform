@@ -284,8 +284,12 @@ function itemFor(
           label: SENT_FILE_TEXT.changed,
         };
       }
-      // Not yet known is not a tick: while the history loads the line says so.
-      if (line.open === false && line.sentFileCheck === 'checking') {
+      // Not known is not a tick: while the history loads, or when it cannot be read, the line
+      // says so (the close step warns about both).
+      if (
+        line.open === false &&
+        (line.sentFileCheck === 'checking' || line.sentFileCheck === 'unknown')
+      ) {
         return {
           key: line.key,
           state: 'unknown',
@@ -293,19 +297,14 @@ function itemFor(
           isSubmission: true,
           href: null,
           label: line.label,
-          note: SENT_FILE_TEXT.checking,
+          note: SENT_FILE_TEXT[line.sentFileCheck],
         };
       }
       const deadlineText =
         line.open === true && line.registryId
           ? describeResultsDeadline(line.registryId, line.deadline)
           : null;
-      const note =
-        line.open !== false
-          ? null
-          : line.sentFileCheck === 'unknown'
-            ? SENT_FILE_TEXT.unknown
-            : sentNote(line, options.submissions);
+      const note = line.open !== false ? null : sentNote(line, options.submissions);
       return {
         key: line.key,
         state,

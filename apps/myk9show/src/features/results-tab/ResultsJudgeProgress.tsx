@@ -255,10 +255,11 @@ export function ResultsJudgeProgress({
               </ul>
             </details>
             {/* A record email that did not arrive is never folded away with its day. */}
-            {!open && allDone && (
+            {!open && (
               <div className="space-y-1 px-3 pb-1 text-sm empty:hidden">
                 {day.records.map(
                   record =>
+                    record.ready &&
                     record.judgeId && (
                       <JudgeRecordDeliveryNote
                         key={record.key}

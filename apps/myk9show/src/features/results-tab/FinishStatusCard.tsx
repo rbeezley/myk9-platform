@@ -24,16 +24,30 @@ export function FinishNotStarted() {
   );
 }
 
-/** Changes this device has not sent yet, so "closed" is not read as "everyone has it". */
+/**
+ * Changes this device has not sent, so "closed" is not read as "everyone has it". Refused changes
+ * will not send on their own, and an unread queue is not an empty one.
+ */
 function UnsentNote() {
-  const { queueSize, isOnline } = useGlobalSyncStatus();
-  if (queueSize === 0) return null;
-  const changes = `${queueSize} ${queueSize === 1 ? 'change' : 'changes'}`;
+  const { queueSize, queueKnown, refusedCount, isOnline } = useGlobalSyncStatus();
+  const changes = (count: number) => `${count} ${count === 1 ? 'change' : 'changes'}`;
+  const waiting = queueSize - refusedCount;
+  const notes = !queueKnown
+    ? ['Unsent changes on this device not checked.']
+    : [
+        refusedCount > 0
+          ? `${changes(refusedCount)} on this device could not be sent and ${refusedCount === 1 ? 'needs' : 'need'} your attention.`
+          : null,
+        waiting > 0
+          ? isOnline
+            ? `${changes(waiting)} on this device not sent yet.`
+            : `Closed on this device. ${changes(waiting)} will send when you are back online.`
+          : null,
+      ].filter(Boolean);
+  if (notes.length === 0) return null;
   return (
     <p role="status" className="mt-1 text-sm font-medium">
-      {isOnline
-        ? `${changes} on this device not sent yet.`
-        : `Closed on this device. ${changes} will send when you are back online.`}
+      {notes.join(' ')}
     </p>
   );
 }

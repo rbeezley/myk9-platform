@@ -61,7 +61,8 @@ export function ResultsJudgeDayRow({
     step === 'initialled'
       ? `${signed ? 'Signature' : 'Initials'} recorded`
       : step === 'record'
-        ? `Printed. Waiting for ${signed ? 'signature' : 'initials'}`
+        ? // Not "Printed": a cancelled print window looks the same as a printed one.
+          `Waiting for ${signed ? 'signature' : 'initials'}`
         : step === 'for-initials'
           ? `Ready for ${signed ? 'signature' : 'initials'}`
           : finished === 0 && !hasResults

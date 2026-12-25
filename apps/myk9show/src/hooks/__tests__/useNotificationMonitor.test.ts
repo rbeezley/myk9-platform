@@ -86,6 +86,10 @@ vi.mock('@tanstack/react-query', async () => ({
   useQuery: () => mockUseQueryResult(),
   useQueryClient: () => ({ setQueryData: vi.fn() }),
 }));
+const { mockSelfCheckin } = vi.hoisted(() => ({ mockSelfCheckin: vi.fn() }));
+vi.mock('@/hooks/queries/selfCheckinBatch', () => ({
+  createSelfCheckinBatchLoader: () => mockSelfCheckin,
+}));
 vi.mock('@myk9/notifications', () => ({
   buildYourTurnPayload: vi.fn(() => ({ id: '1', type: 'your_turn' })),
   buildClassStartingPayload: vi.fn(() => ({ id: '2', type: 'class_starting' })),
@@ -98,7 +102,10 @@ vi.mock('@/features/at-show/dogFavoritesSync', () => ({
 }));
 // The channel-status hook has its own tests; here it would add a second subscriber.
 vi.mock('@/hooks/useShowChannelsLive', () => ({ useShowChannelsLive: () => false }));
-vi.mock('@/utils/conflictDetection', () => ({ detectConflicts: vi.fn(() => []) }));
+vi.mock('@/utils/conflictDetection', () => ({
+  STORED_CLASS_IN_PROGRESS: 'in_progress',
+  detectConflicts: vi.fn(() => []),
+}));
 const { mockReadClaims } = vi.hoisted(() => ({ mockReadClaims: vi.fn() }));
 // The server's claim state per own entry (MYK9-1969); empty = no answer, the class flag decides.
 vi.mock('@/hooks/queries/useMyEntryQueuePlaces', () => ({ readOwnClaimStates: mockReadClaims }));
@@ -124,6 +131,7 @@ describe('useNotificationMonitor', () => {
     resetShowNudgeGate();
     setShowNudgeRandom(() => 0);
     vi.clearAllMocks();
+    mockSelfCheckin.mockResolvedValue(true);
     mockReadClaims.mockResolvedValue(new Map());
     mockPreferences.enabled = true;
     mockAuth.userId = 'auth-user-1';
@@ -160,7 +168,7 @@ describe('useNotificationMonitor', () => {
   it('refetches authoritative state before delivering class and check-in alerts', async () => {
     mockRefetch.mockResolvedValue({
       data: {
-        classes: [classRow({ status: 'In Progress' })],
+        classes: [classRow({ status: 'in_progress' })],
         entries: [entry({ check_in_status: 'no-status' })],
       },
     });
@@ -185,7 +193,7 @@ describe('useNotificationMonitor', () => {
   it('recomputes dogs ahead from the refreshed in-ring snapshot', async () => {
     mockRefetch.mockResolvedValue({
       data: {
-        classes: [classRow({ status: 'In Progress' })],
+        classes: [classRow({ status: 'in_progress' })],
         entries: [
           entry({
             id: 'in-ring-entry',
@@ -197,7 +205,7 @@ describe('useNotificationMonitor', () => {
         ],
       },
     });
-    mountWithBaseline({ classes: [classRow({ status: 'In Progress' })], entries: [entry()] });
+    mountWithBaseline({ classes: [classRow({ status: 'in_progress' })], entries: [entry()] });
 
     await emitShowChange();
 
@@ -215,7 +223,7 @@ describe('useNotificationMonitor', () => {
     // The hand-set run order is 50, 40, then the owned dog, so two dogs run ahead.
     mockRefetch.mockResolvedValue({
       data: {
-        classes: [classRow({ status: 'In Progress' })],
+        classes: [classRow({ status: 'in_progress' })],
         entries: [
           entry({ id: 'ring', dog_id: 'ring-dog', armband: '1', check_in_status: 'in-ring' }),
           entry({
@@ -231,7 +239,7 @@ describe('useNotificationMonitor', () => {
         ],
       },
     });
-    mountWithBaseline({ classes: [classRow({ status: 'In Progress' })], entries: [entry()] });
+    mountWithBaseline({ classes: [classRow({ status: 'in_progress' })], entries: [entry()] });
 
     await emitShowChange();
 
@@ -243,7 +251,7 @@ describe('useNotificationMonitor', () => {
   it('does not count a Pending dog between two running dogs as a dog ahead (MYK9-2412)', async () => {
     mockRefetch.mockResolvedValue({
       data: {
-        classes: [classRow({ status: 'In Progress' })],
+        classes: [classRow({ status: 'in_progress' })],
         entries: [
           entry({ id: 'ring', dog_id: 'ring-dog', armband: '1', check_in_status: 'in-ring' }),
           entry({ id: 'first', dog_id: 'f-dog', armband: '50', run_order: 1 }),
@@ -259,7 +267,7 @@ describe('useNotificationMonitor', () => {
         ],
       },
     });
-    mountWithBaseline({ classes: [classRow({ status: 'In Progress' })], entries: [entry()] });
+    mountWithBaseline({ classes: [classRow({ status: 'in_progress' })], entries: [entry()] });
 
     await emitShowChange();
 
@@ -271,14 +279,14 @@ describe('useNotificationMonitor', () => {
   it('sends no place-based alert for an entry with no run order, as Ringside shows none (MYK9-1941)', async () => {
     mockRefetch.mockResolvedValue({
       data: {
-        classes: [classRow({ status: 'In Progress' })],
+        classes: [classRow({ status: 'in_progress' })],
         entries: [
           entry({ id: 'ring', dog_id: 'ring-dog', armband: '1', check_in_status: 'in-ring' }),
           entry({ run_order: null }),
         ],
       },
     });
-    mountWithBaseline({ classes: [classRow({ status: 'In Progress' })], entries: [entry()] });
+    mountWithBaseline({ classes: [classRow({ status: 'in_progress' })], entries: [entry()] });
 
     await emitShowChange();
 
@@ -296,14 +304,14 @@ describe('useNotificationMonitor', () => {
       mockReadClaims.mockResolvedValue(claims);
       mockRefetch.mockResolvedValue({
         data: {
-          classes: [classRow({ status: 'In Progress', ...classFlags })],
+          classes: [classRow({ status: 'in_progress', ...classFlags })],
           entries: [
             entry({ id: 'ring', dog_id: 'ring-dog', armband: '1', check_in_status: 'in-ring' }),
             entry(),
           ],
         },
       });
-      mountWithBaseline({ classes: [classRow({ status: 'In Progress' })], entries: [entry()] });
+      mountWithBaseline({ classes: [classRow({ status: 'in_progress' })], entries: [entry()] });
 
       await emitShowChange();
 
@@ -318,7 +326,7 @@ describe('useNotificationMonitor', () => {
       data: {
         classes: [
           classRow({
-            status: 'In Progress',
+            status: 'in_progress',
             scores_on_paper: null,
             trial: { show_id: 'show-1', show: { uses_device_scoring: false } },
           }),
@@ -329,7 +337,7 @@ describe('useNotificationMonitor', () => {
         ],
       },
     });
-    mountWithBaseline({ classes: [classRow({ status: 'In Progress' })], entries: [entry()] });
+    mountWithBaseline({ classes: [classRow({ status: 'in_progress' })], entries: [entry()] });
 
     await emitShowChange();
 
@@ -342,7 +350,7 @@ describe('useNotificationMonitor', () => {
       data: {
         classes: [
           classRow({
-            status: 'In Progress',
+            status: 'in_progress',
             scores_on_paper: null,
             trial: { show_id: 'show-1', show: { uses_device_scoring: true } },
           }),
@@ -353,7 +361,7 @@ describe('useNotificationMonitor', () => {
         ],
       },
     });
-    mountWithBaseline({ classes: [classRow({ status: 'In Progress' })], entries: [entry()] });
+    mountWithBaseline({ classes: [classRow({ status: 'in_progress' })], entries: [entry()] });
 
     await emitShowChange();
 
@@ -364,14 +372,14 @@ describe('useNotificationMonitor', () => {
     mockReadClaims.mockResolvedValue(new Map([['owned-entry', 'live']]));
     mockRefetch.mockResolvedValue({
       data: {
-        classes: [classRow({ status: 'In Progress' })],
+        classes: [classRow({ status: 'in_progress' })],
         entries: [
           entry({ id: 'ring', dog_id: 'ring-dog', armband: '1', check_in_status: 'in-ring' }),
           entry(),
         ],
       },
     });
-    mountWithBaseline({ classes: [classRow({ status: 'In Progress' })], entries: [entry()] });
+    mountWithBaseline({ classes: [classRow({ status: 'in_progress' })], entries: [entry()] });
 
     await emitShowChange();
 
@@ -382,7 +390,7 @@ describe('useNotificationMonitor', () => {
   it('does not repeat dogs-ahead alerts while the same entry remains in-ring', async () => {
     mockRefetch.mockResolvedValue({
       data: {
-        classes: [classRow({ status: 'In Progress' })],
+        classes: [classRow({ status: 'in_progress' })],
         entries: [
           entry({
             id: 'in-ring-entry',
@@ -394,7 +402,7 @@ describe('useNotificationMonitor', () => {
         ],
       },
     });
-    mountWithBaseline({ classes: [classRow({ status: 'In Progress' })], entries: [entry()] });
+    mountWithBaseline({ classes: [classRow({ status: 'in_progress' })], entries: [entry()] });
 
     await emitShowChange();
     expect(buildYourTurnPayload).toHaveBeenCalledOnce();
@@ -416,7 +424,7 @@ describe('useNotificationMonitor', () => {
     async function classStartedOn(date: string) {
       mockRefetch.mockResolvedValue({
         data: {
-          classes: [classRow({ status: 'In Progress', trial: trial(date) })],
+          classes: [classRow({ status: 'in_progress', trial: trial(date) })],
           entries: [entry({ check_in_status: 'no-status' })],
         },
       });
@@ -448,7 +456,7 @@ describe('useNotificationMonitor', () => {
       vi.setSystemTime(new Date('2026-06-19T20:00:00Z'));
       mockRefetch.mockResolvedValue({
         data: {
-          classes: [classRow({ status: 'In Progress', trial: trial('2026-06-19') })],
+          classes: [classRow({ status: 'in_progress', trial: trial('2026-06-19') })],
           entries: [
             entry({ id: 'ring', dog_id: 'ring-dog', armband: '1', check_in_status: 'in-ring' }),
             entry(),
@@ -456,7 +464,7 @@ describe('useNotificationMonitor', () => {
         },
       });
       mountWithBaseline({
-        classes: [classRow({ status: 'In Progress', trial: trial('2026-06-19') })],
+        classes: [classRow({ status: 'in_progress', trial: trial('2026-06-19') })],
         entries: [entry()],
       });
       await emitShowChange();
@@ -471,7 +479,7 @@ describe('useNotificationMonitor', () => {
         data: {
           classes: [
             classRow({
-              status: 'Complete',
+              status: 'completed',
               is_scoring_finalized: true,
               results_released_at: '2026-06-19T16:00:00.000Z',
               trial: trial('2026-06-19'),
@@ -496,7 +504,7 @@ describe('useNotificationMonitor', () => {
       data: {
         classes: [
           classRow({
-            status: 'Complete',
+            status: 'completed',
             is_scoring_finalized: true,
             results_released_at: '2026-06-19T16:00:00.000Z',
           }),
@@ -504,7 +512,7 @@ describe('useNotificationMonitor', () => {
         entries: [entry({ is_scored: true, result_status: 'qualified' })],
       },
     });
-    mountWithBaseline({ classes: [classRow({ status: 'Complete' })], entries: [entry()] });
+    mountWithBaseline({ classes: [classRow({ status: 'completed' })], entries: [entry()] });
 
     await emitShowChange();
 

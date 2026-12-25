@@ -2,6 +2,9 @@ import { resolveClaim } from '@myk9/ringside/run-queue';
 import type { ShowEntry } from '@/store/entry-store-types';
 import { dogsAheadInClass, hasRunOrder } from './showEntryRunQueue';
 
+/** `classes.status` as the database stores a running class, not the display label. */
+export const STORED_CLASS_IN_PROGRESS = 'in_progress';
+
 export interface ConflictInfo {
   className: string;
   dogsAhead: number;
@@ -37,7 +40,7 @@ export function detectConflicts(
 
   for (const cls of allClasses) {
     if (cls.classId === currentClassId) continue;
-    if (cls.status !== 'In Progress') continue;
+    if (cls.status !== STORED_CLASS_IN_PROGRESS) continue;
     // A paper class has no countdown, so it makes no conflict (MYK9-1970).
     if (
       resolveClaim({

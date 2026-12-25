@@ -1,4 +1,9 @@
-import { toRunOrderRow } from '../../../../supabase/functions/_shared/runOrder';
+import {
+  EXCLUDED_ENTRY_STATUSES,
+  NOT_ACCEPTED_ENTRY_STATUSES,
+  notRunningStateOf,
+  toRunOrderRow,
+} from '../../../../supabase/functions/_shared/runOrder';
 import type { ShowEntry } from '@/store/entry-store-types';
 
 /** One row of the notification snapshot's entry read. */
@@ -46,4 +51,23 @@ export function queueCheckInStatus(
   if (!queue.inLine) return 'pulled';
   if (queue.inRing) return 'in-ring';
   return (row.check_in_status as ShowEntry['checkInStatus']) ?? undefined;
+}
+
+/**
+ * Is this dog still entered in this class (MYK9-3508)? Who hears that it is starting, as
+ * push-trigger-class-status decides it: not withdrawn, moved, declined, pulled or deleted. A
+ * scored dog counts, because the first score is what turns the class `in_progress`.
+ */
+export function isStillInClass(row: NotificationEntryRow): boolean {
+  const lifecycle = row.entry_status?.trim().toLowerCase() ?? '';
+  if (row.deleted_at != null) return false;
+  if (EXCLUDED_ENTRY_STATUSES.has(lifecycle) || NOT_ACCEPTED_ENTRY_STATUSES.has(lifecycle)) {
+    return false;
+  }
+  const notRunning = notRunningStateOf({
+    entryStatus: lifecycle,
+    checkInStatus: row.check_in_status,
+    resultStatus: row.result_status,
+  });
+  return notRunning === null || notRunning === 'pending';
 }

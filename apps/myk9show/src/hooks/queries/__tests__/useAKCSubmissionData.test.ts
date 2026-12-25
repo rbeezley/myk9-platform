@@ -4,7 +4,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import React from 'react';
-import { useAKCSubmissionData } from '../useAKCSubmissionData';
+import { useAKCSubmissionData, useReadAKCSubmissionData } from '../useAKCSubmissionData';
 import { AKCScentWorkFormatter, mapAKCClassCodes } from '@myk9/secretary';
 
 // ---------------------------------------------------------------------------
@@ -716,5 +716,70 @@ describe('useAKCSubmissionData', () => {
     expect(xml).toContain('primaryClass="SWDC"');
     expect(xml).not.toContain('primaryClass="SWNOVA"');
     expect(xml).not.toContain('secondaryClass=');
+  });
+});
+
+describe('useReadAKCSubmissionData (MYK9-3559)', () => {
+  /** A show with no trials: the smallest read the hook can complete. */
+  function mockShow(read: { name: string; error?: Error }) {
+    mockSupabase.from.mockImplementation(() => {
+      const chain: Record<string, unknown> = {};
+      for (const method of ['select', 'eq', 'is', 'order']) chain[method] = vi.fn(() => chain);
+      chain.single = vi.fn().mockResolvedValue({
+        data: { id: 'show-1', name: read.name, clubs: null },
+        error: read.error ?? null,
+      });
+      chain.maybeSingle = vi.fn().mockResolvedValue({ data: null, error: null });
+      chain.range = vi.fn().mockResolvedValue({ data: [], error: null });
+      chain.then = (resolve: (value: unknown) => void) => resolve({ data: [], error: null });
+      return chain;
+    });
+  }
+
+  function sharedClient() {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const shared = ({ children }: { children: React.ReactNode }) =>
+      React.createElement(QueryClientProvider, { client }, children);
+    return { client, wrapper: shared };
+  }
+
+  it('reads again and updates what the open page holds', async () => {
+    mockShow({ name: 'Before' });
+    const { wrapper: shared } = sharedClient();
+    const { result } = renderHook(
+      () => ({ page: useAKCSubmissionData('show-1'), read: useReadAKCSubmissionData('show-1') }),
+      { wrapper: shared }
+    );
+    await waitFor(() => expect(result.current.page.data?.show.name).toBe('Before'));
+
+    mockShow({ name: 'After' });
+    const fresh = await result.current.read();
+
+    expect(fresh.show.name).toBe('After');
+    await waitFor(() => expect(result.current.page.data?.show.name).toBe('After'));
+  });
+
+  it('does not put back an entry the page no longer holds', async () => {
+    mockShow({ name: 'After' });
+    const { client, wrapper: shared } = sharedClient();
+    const { result } = renderHook(() => useReadAKCSubmissionData('show-1'), { wrapper: shared });
+
+    await result.current();
+
+    expect(client.getQueryCache().getAll()).toHaveLength(0);
+  });
+
+  it('rejects when the read fails, rather than handing back earlier data', async () => {
+    mockShow({ name: 'Before' });
+    const { wrapper: shared } = sharedClient();
+    const { result } = renderHook(
+      () => ({ page: useAKCSubmissionData('show-1'), read: useReadAKCSubmissionData('show-1') }),
+      { wrapper: shared }
+    );
+    await waitFor(() => expect(result.current.page.data?.show.name).toBe('Before'));
+
+    mockShow({ name: 'After', error: new Error('offline') });
+
+    await expect(result.current.read()).rejects.toThrow('offline');
   });
 });

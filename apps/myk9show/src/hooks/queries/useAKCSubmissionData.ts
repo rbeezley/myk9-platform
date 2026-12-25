@@ -349,7 +349,11 @@ export function useReadAKCSubmissionData(showId: string) {
 
   return async () => {
     const data = await fetchAKCSubmissionData(showId, user!.id);
-    queryClient.setQueryData(queryKeys.akcSubmissionData(showId), data);
+    // Only an entry the page still holds is updated. If the page closed during the read, writing
+    // would recreate the dropped entry and a later visit would show it (MYK9-2735).
+    queryClient.setQueryData(queryKeys.akcSubmissionData(showId), (held: unknown) =>
+      held === undefined ? undefined : data
+    );
     return data;
   };
 }

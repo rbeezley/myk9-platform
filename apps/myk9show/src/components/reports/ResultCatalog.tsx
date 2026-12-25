@@ -16,7 +16,7 @@ import { getRegistrySportName, resolveConfiguredRegistryId } from '@/features/re
 import { sortClassesForCatalog } from '@/lib/reports/catalogClassOrder';
 import { savedTimeText } from '@/lib/reports/savedTime';
 import { catalogRows, countCatalogClass, formatCatalogDate } from '@/lib/reports/catalogFields';
-import { AkcMarkedCatalogTable } from './AkcMarkedCatalogClass';
+import { AkcMarkedCatalogTable, ClassHeading } from './AkcMarkedCatalogClass';
 
 function trialHeading(
   trial: { name?: string | undefined; trialNumber: string; date: string } | undefined
@@ -131,14 +131,12 @@ export const ResultCatalog: React.FC<ReportProps> = ({
         <>
           {sortedClasses.map(cls => {
             const classEntries = sortClassEntries(catalogRows(entriesByClass.get(cls.id) ?? []));
-            const { trialHeading: heading, className } = classHeading(cls);
             const counts = countCatalogClass(classEntries);
 
             return (
               <div key={cls.id} className="catalog-class-section">
                 <h2 className="catalog-class-header">
-                  {heading ? `${heading} — ` : ''}
-                  {className}
+                  <ClassHeading {...classHeading(cls)} />
                 </h2>
                 {classEntries.length === 0 ? (
                   <p className="catalog-empty">No results for this class.</p>

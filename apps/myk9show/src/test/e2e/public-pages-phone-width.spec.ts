@@ -167,6 +167,43 @@ test('the signed-out Find Shows heading starts below the top bar at 390px (MYK9-
   await expect.poll(headingGapBelowBar, { timeout: 30_000 }).toBeGreaterThanOrEqual(0);
 });
 
+/**
+ * MYK9-3581: the same for the stop-alerts link from a follow email, at phone and computer widths.
+ * The page changes nothing until the button is pressed, so this reads and writes nothing.
+ */
+for (const viewport of [
+  { width: 375, height: 812 },
+  { width: 1280, height: 800 },
+]) {
+  test(`the signed-out stop-alerts heading starts below the top bar at ${viewport.width}px (MYK9-3581)`, async ({
+    page,
+  }) => {
+    test.setTimeout(200_000);
+    await page.setViewportSize(viewport);
+    await page.route('**/rest/v1/**', route => fulfillRows(route, []));
+    await page.goto('/unfollow?t=00000000-0000-4000-8000-000000003581', {
+      waitUntil: 'domcontentloaded',
+      timeout: 200_000,
+    });
+    const heading = page.getByRole('heading', { level: 1, name: 'Stop these alerts?' });
+    await expect(heading).toBeVisible({ timeout: 60_000 });
+    // Polled: the page slides in.
+    await expect
+      .poll(
+        () =>
+          heading.evaluate(h => {
+            // The app header is the page's first fixed `nav`.
+            const bar = [...document.querySelectorAll('nav')].find(
+              n => getComputedStyle(n).position === 'fixed'
+            );
+            return bar ? h.getBoundingClientRect().top - bar.getBoundingClientRect().bottom : null;
+          }),
+        { timeout: 30_000 }
+      )
+      .toBeGreaterThanOrEqual(0);
+  });
+}
+
 async function pickPublishedShowId(): Promise<string> {
   const anon = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { persistSession: false } });
   const { data, error } = await anon

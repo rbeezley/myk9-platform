@@ -1,6 +1,6 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { render, screen } from '@/test/utils/testUtils';
-import { ShowsPageShell } from '../ShowsPageShell';
+import { GuestAwarePageShell } from './GuestAwarePageShell';
 
 const state = vi.hoisted(() => ({
   user: null as { id: string } | null,
@@ -20,11 +20,11 @@ vi.mock('@/services/pwa/staleSchemaRecovery', () => ({
 const CLEARANCE = 'pt-[calc(var(--app-header-height,3rem)+var(--app-shell-page-gap,1.5rem))]';
 
 function renderShell() {
-  render(<ShowsPageShell>content</ShowsPageShell>);
+  render(<GuestAwarePageShell>content</GuestAwarePageShell>);
   return screen.getByTestId('app-shell-page');
 }
 
-describe('ShowsPageShell header clearance (MYK9-3548)', () => {
+describe('GuestAwarePageShell header clearance (MYK9-3548)', () => {
   beforeEach(() => {
     state.user = null;
     state.stale = false;

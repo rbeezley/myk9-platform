@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
-import { PageShell } from '@/components/common/PageShell';
+import { GuestAwarePageShell } from '@/components/common/GuestAwarePageShell';
 import { isUnfollowToken, unfollowByToken } from './clubFollowApi';
 
 /**
@@ -26,7 +26,7 @@ const UnfollowPage: React.FC = () => {
 
   if (!isUnfollowToken(token)) {
     return (
-      <PageShell maxWidth="max-w-xl">
+      <GuestAwarePageShell maxWidth="max-w-xl">
         <h1 className="text-2xl font-semibold">This link is not complete</h1>
         <p className="mt-2 text-muted-foreground">
           Open the link from the email again, or change the clubs you follow in your notification
@@ -35,7 +35,7 @@ const UnfollowPage: React.FC = () => {
         <Button asChild className="mt-4 min-h-11">
           <Link to="/account?section=notifications">Notification settings</Link>
         </Button>
-      </PageShell>
+      </GuestAwarePageShell>
     );
   }
 
@@ -50,7 +50,7 @@ const UnfollowPage: React.FC = () => {
   };
 
   return (
-    <PageShell maxWidth="max-w-xl">
+    <GuestAwarePageShell maxWidth="max-w-xl">
       {state === 'done' ? (
         <>
           <h1 className="text-2xl font-semibold">You will not get these alerts</h1>
@@ -81,7 +81,7 @@ const UnfollowPage: React.FC = () => {
           </Button>
         </>
       )}
-    </PageShell>
+    </GuestAwarePageShell>
   );
 };
 

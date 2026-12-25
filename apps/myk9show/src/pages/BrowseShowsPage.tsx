@@ -21,7 +21,7 @@ import { ShowPermissionValidator } from '@/utils/permissionValidation';
 import { canManageShowSurface, filterManagedShows, managedClubIds } from '@/utils/roleScopes';
 
 // Shared primitives
-import { ShowsPageShell } from '@/components/shows/browse/ShowsPageShell';
+import { GuestAwarePageShell } from '@/components/common/GuestAwarePageShell';
 import {
   GuestExportButton,
   ListFilterBar,
@@ -531,7 +531,7 @@ const BrowseShowsPage: React.FC = () => {
   );
 
   return (
-    <ShowsPageShell>
+    <GuestAwarePageShell>
       {/* Loading state */}
       {isLoading && shows.length === 0 && <ShowsPageSkeleton viewMode={viewMode} count={6} />}
 
@@ -568,7 +568,7 @@ const BrowseShowsPage: React.FC = () => {
             </PrimaryTabs>
           </>
         ))}
-    </ShowsPageShell>
+    </GuestAwarePageShell>
   );
 };
 

@@ -1,22 +1,17 @@
-import type { QueryClient } from '@tanstack/react-query';
 import { buildCheckInReminderPayload, type NotificationPayload } from '@myk9/notifications';
 import { createSelfCheckinBatchLoader } from '@/hooks/queries/selfCheckinBatch';
-import { selfCheckinKeys } from '@/hooks/queries/selfCheckinRefresh';
 import type { ShowEntry } from '@/store/entry-store-types';
 
 const loadSelfCheckin = createSelfCheckinBatchLoader();
 
 /**
- * The server refuses a self check-in the show has turned off, so anything but a
- * clear yes (also a failed or offline read) means no reminder (MYK9-800).
+ * Read fresh, never from the 5-minute query cache: a secretary may have just turned
+ * self check-in off, and the server then refuses it. Anything but a clear yes (also a
+ * failed or offline read) means no reminder (MYK9-800).
  */
-async function canSelfCheckIn(queryClient: QueryClient, classId: string): Promise<boolean> {
+async function canSelfCheckIn(classId: string): Promise<boolean> {
   try {
-    return await queryClient.fetchQuery({
-      queryKey: selfCheckinKeys.forClass(classId),
-      queryFn: () => loadSelfCheckin(classId),
-      staleTime: 5 * 60 * 1000,
-    });
+    return await loadSelfCheckin(classId);
   } catch {
     return false;
   }
@@ -27,7 +22,6 @@ async function canSelfCheckIn(queryClient: QueryClient, classId: string): Promis
  * takes self check-in (MYK9-3508).
  */
 export async function deliverCheckInReminders(input: {
-  queryClient: QueryClient;
   classId: string;
   className: string;
   entries: readonly ShowEntry[];
@@ -42,7 +36,7 @@ export async function deliverCheckInReminders(input: {
   );
   if (due.length === 0) return;
   const userId = input.userIdRef.current;
-  if (!(await canSelfCheckIn(input.queryClient, input.classId))) return;
+  if (!(await canSelfCheckIn(input.classId))) return;
   if (input.userIdRef.current !== userId) return;
   for (const entry of due) {
     const reminder = buildCheckInReminderPayload({

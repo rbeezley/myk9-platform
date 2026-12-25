@@ -34,7 +34,11 @@ import {
   watchedUpcomingEntries,
   type NotificationWatchSet,
 } from '@/hooks/notificationWatchSet';
-import { queueCheckInStatus, type NotificationEntryRow } from '@/hooks/queueCheckInStatus';
+import {
+  isStillInClass,
+  queueCheckInStatus,
+  type NotificationEntryRow,
+} from '@/hooks/queueCheckInStatus';
 import { detectConflicts, STORED_CLASS_IN_PROGRESS } from '@/utils/conflictDetection';
 import { deliverCheckInReminders } from '@/hooks/notificationCheckInGate';
 import type { ClassContext } from '@/utils/conflictDetection';
@@ -322,6 +326,7 @@ export function useNotificationMonitor(): void {
       const entriesByClass = new Map<string, ShowEntry[]>();
       const nextDogNames = new Map<string, string>();
       const nextResultStatuses = new Map<string, string | null>();
+      const stillInClass = new Set<string>();
 
       for (const rawClass of snapshot.classes) {
         const classRow = rawClass as ClassRow;
@@ -332,6 +337,7 @@ export function useNotificationMonitor(): void {
         const row = rawEntry as NotificationEntryRow;
         if (row.dog_id && row.dog_call_name) nextDogNames.set(row.dog_id, row.dog_call_name);
         nextResultStatuses.set(row.id, row.result_status);
+        if (isStillInClass(row)) stillInClass.add(row.id);
 
         const mapped: ShowEntry = {
           id: row.id,
@@ -411,7 +417,7 @@ export function useNotificationMonitor(): void {
         const userEntries = context.entries.filter(entry => userDogIdsRef.current.has(entry.dogId));
 
         const startedNow = now.inProgress && !before.inProgress;
-        if (startedNow && userEntries.length > 0) {
+        if (startedNow && userEntries.some(entry => stillInClass.has(entry.id))) {
           const starting = buildClassStartingPayload({ className: context.className });
           starting.actionUrl = exhibitorAlertUrl(classRow);
           deliverRef.current(starting);
@@ -419,7 +425,6 @@ export function useNotificationMonitor(): void {
 
         if (now.inProgress) {
           void deliverCheckInReminders({
-            queryClient: queryClientRef.current,
             classId,
             className: context.className,
             // Every entry when the class just started, then only ones that appear while it runs.

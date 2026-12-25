@@ -84,10 +84,7 @@ vi.mock('@/hooks/queries/useDogsDatabase', () => ({
 vi.mock('@tanstack/react-query', async () => ({
   ...(await vi.importActual('@tanstack/react-query')),
   useQuery: () => mockUseQueryResult(),
-  useQueryClient: () => ({
-    setQueryData: vi.fn(),
-    fetchQuery: (options: { queryFn: () => Promise<boolean> }) => options.queryFn(),
-  }),
+  useQueryClient: () => ({ setQueryData: vi.fn() }),
 }));
 const { mockSelfCheckin } = vi.hoisted(() => ({ mockSelfCheckin: vi.fn() }));
 vi.mock('@/hooks/queries/selfCheckinBatch', () => ({

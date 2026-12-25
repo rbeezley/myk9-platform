@@ -78,10 +78,7 @@ vi.mock('@/hooks/queries/useDogsDatabase', () => ({
 vi.mock('@tanstack/react-query', async () => ({
   ...(await vi.importActual('@tanstack/react-query')),
   useQuery: () => mockUseQueryResult(),
-  useQueryClient: () => ({
-    setQueryData: vi.fn(),
-    fetchQuery: (options: { queryFn: () => Promise<boolean> }) => options.queryFn(),
-  }),
+  useQueryClient: () => ({ setQueryData: vi.fn() }),
 }));
 const { mockSelfCheckin } = vi.hoisted(() => ({ mockSelfCheckin: vi.fn() }));
 vi.mock('@/hooks/queries/selfCheckinBatch', () => ({
@@ -294,6 +291,53 @@ describe('useNotificationMonitor alerts only on changes seen while open', () => 
     expect(mockSelfCheckin).toHaveBeenCalledWith('class-1');
     expect(countOf('class_starting')).toBe(1);
     expect(countOf('check_in_reminder')).toBe(0);
+  });
+
+  it.each([
+    ['withdrawn', { entry_status: 'withdrawn' }],
+    ['moved to another class', { entry_status: 'moved' }],
+    ['pulled', { check_in_status: 'pulled' }],
+    ['deleted', { deleted_at: '2026-06-19T12:00:00.000Z' }],
+  ])('does not announce the class to an exhibitor whose only entry is %s', async (_why, row) => {
+    const gone = { check_in_status: 'no-status', ...row };
+    loadSnapshot({ classes: [classRow()], entries: [entry(gone)] });
+    const { rerender } = renderHook(() => useNotificationMonitor());
+
+    loadSnapshot({ classes: [classRow({ status: 'in_progress' })], entries: [entry(gone)] });
+    rerender();
+    await act(async () => {});
+
+    expect(mockDeliver).not.toHaveBeenCalled();
+  });
+
+  it('announces the class to the exhibitor whose dog was scored first', async () => {
+    loadSnapshot(pending);
+    const { rerender } = renderHook(() => useNotificationMonitor());
+
+    loadSnapshot({ ...inProgress, entries: [entry({ is_scored: true })] });
+    rerender();
+    await act(async () => {});
+
+    expect(countOf('class_starting')).toBe(1);
+  });
+
+  it('reads the self check-in setting again for a later reminder', async () => {
+    loadSnapshot(pending);
+    const { rerender } = renderHook(() => useNotificationMonitor());
+    loadSnapshot(inProgress);
+    rerender();
+    await act(async () => {});
+
+    mockSelfCheckin.mockResolvedValue(false);
+    loadSnapshot({
+      ...inProgress,
+      entries: [...inProgress.entries, entry({ id: 'late', check_in_status: 'no-status' })],
+    });
+    rerender();
+    await act(async () => {});
+
+    expect(mockSelfCheckin).toHaveBeenCalledTimes(2);
+    expect(countOf('check_in_reminder')).toBe(1);
   });
 
   it('reminds about a new unchecked entry that appears in a class already running', async () => {

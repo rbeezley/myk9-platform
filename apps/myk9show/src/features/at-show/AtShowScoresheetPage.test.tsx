@@ -533,7 +533,7 @@ describe('AtShowScoresheetPage (Phase 1h live scoresheet)', () => {
 
     await waitFor(() =>
       expect(submitScoreOptimistically).toHaveBeenCalledWith(
-        expect.objectContaining({ entryId: 'entry-1', classId: 'class-1', armband: 105 })
+        expect.objectContaining({ entryId: 'entry-1', classId: 'class-1' })
       )
     );
   });

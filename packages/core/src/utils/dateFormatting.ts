@@ -184,19 +184,6 @@ export function dateDifferenceInDays(startDate: string, endDate: string): number
 }
 
 /**
- * Formats a date to abbreviated day name (e.g., 'Mon', 'Tue').
- *
- * @param dateStr - Date string
- * @returns Abbreviated day name
- */
-export function formatDayAbbreviation(dateStr?: string): string {
-  if (!dateStr) return '';
-  const date = new Date(dateStr);
-  if (isNaN(date.getTime())) return '';
-  return date.toLocaleDateString('en-US', { weekday: 'short' });
-}
-
-/**
  * Formats time from Date object or time string.
  *
  * @param date - Date object or date string

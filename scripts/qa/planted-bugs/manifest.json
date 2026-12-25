@@ -106,14 +106,6 @@
     "kind": "local"
   },
   {
-    "id": "results-release/03-class-override-applied-before-trial",
-    "area": "results-release",
-    "patch": "results-release/03-class-override-applied-before-trial.patch",
-    "rationale": "Class override applied before trial (trial wins over class)",
-    "checks": ["cd packages/secretary && pnpm vitest run src/visibility"],
-    "kind": "local"
-  },
-  {
     "id": "sql-placement/01-deleted-entry-eligible",
     "area": "sql-placement",
     "patch": "sql-placement/01-deleted-entry-eligible.patch",

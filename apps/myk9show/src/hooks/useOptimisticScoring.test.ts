@@ -5,7 +5,7 @@
  * (onSuccess / navigation) unless the score was durably queued. If the queue
  * write throws (overflow, IDB/quota failure, entry missing) or returns a null
  * mutation id (no MutationManager wired), the submit must fail closed —
- * onError fires, onSuccess does not, and the local session is not written.
+ * onError fires and onSuccess does not.
  *
  * Assertion-first (per CLAUDE.md): these assertions describe the fixed
  * behavior; before the fix, updateEntry failures were swallowed and onSuccess
@@ -17,17 +17,11 @@ import { renderHook, act } from '@testing-library/react';
 import { useOptimisticScoring } from './useOptimisticScoring';
 
 const updateEntry = vi.fn();
-const addScoreToSession = vi.fn();
 
 vi.mock('@/services/replication/ReplicatedEntriesTable', () => ({
   replicatedEntriesTable: {
     updateEntry: (...args: unknown[]) => updateEntry(...args),
   },
-}));
-
-vi.mock('@/store/scoringStore', () => ({
-  useScoringStore: (selector: (state: { submitScore: typeof addScoreToSession }) => unknown) =>
-    selector({ submitScore: addScoreToSession }),
 }));
 
 vi.mock('@/services/LoggingService', () => ({
@@ -43,7 +37,6 @@ function baseOptions(overrides: Record<string, unknown> = {}) {
   return {
     entryId: 'entry-1',
     classId: 'class-1',
-    armband: 42,
     className: 'Novice A',
     scoreData: { resultText: 'Qualified', searchTime: '0:45.00', faultCount: 0 },
     onSuccess: vi.fn(),
@@ -55,7 +48,6 @@ function baseOptions(overrides: Record<string, unknown> = {}) {
 describe('useOptimisticScoring — fail-closed durability', () => {
   beforeEach(() => {
     updateEntry.mockReset();
-    addScoreToSession.mockReset();
     // Force the online branch so the no-op serverUpdate resolves to success.
     Object.defineProperty(navigator, 'onLine', { configurable: true, value: true });
   });
@@ -89,8 +81,6 @@ describe('useOptimisticScoring — fail-closed durability', () => {
     expect(opts.onSuccess).not.toHaveBeenCalled();
     expect(opts.onError).toHaveBeenCalledTimes(1);
     expect((opts.onError.mock.calls[0][0] as Error).message).toContain('queue is full');
-    // Score was not durably saved → do not write the local session either.
-    expect(addScoreToSession).not.toHaveBeenCalled();
     // Exposed as hook state so EVERY caller (incl. the secretary ScoresheetPage,
     // which renders from the hook, not its own state) can show a blocking error.
     expect(result.current.submitError).toBeInstanceOf(Error);
@@ -124,7 +114,6 @@ describe('useOptimisticScoring — fail-closed durability', () => {
 
     expect(opts.onSuccess).not.toHaveBeenCalled();
     expect(opts.onError).toHaveBeenCalledTimes(1);
-    expect(addScoreToSession).not.toHaveBeenCalled();
   });
 
   it('calls onSuccess only when the queue returns a real mutation id', async () => {
@@ -138,7 +127,6 @@ describe('useOptimisticScoring — fail-closed durability', () => {
 
     expect(opts.onError).not.toHaveBeenCalled();
     expect(opts.onSuccess).toHaveBeenCalledTimes(1);
-    expect(addScoreToSession).toHaveBeenCalledTimes(1);
   });
 
   it('durably queues a score and reports local success while offline', async () => {
@@ -161,7 +149,6 @@ describe('useOptimisticScoring — fail-closed durability', () => {
     );
     expect(opts.onError).not.toHaveBeenCalled();
     expect(opts.onSuccess).toHaveBeenCalledTimes(1);
-    expect(addScoreToSession).toHaveBeenCalledTimes(1);
     expect(result.current.hasError).toBe(true);
   });
 

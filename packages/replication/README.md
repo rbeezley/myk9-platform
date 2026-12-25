@@ -206,7 +206,6 @@ interface ReplicatedTableOptions<T> {
   supabase: SupabaseClient; // Supabase client
   syncIntervalMs?: number; // Sync interval (default: 30000)
   batchSize?: number; // Batch size (default: 100)
-  conflictStrategy?: ConflictStrategy; // Conflict resolution
   logger?: Logger; // Custom logger
 }
 ```
@@ -266,244 +265,13 @@ off(event: string, handler: Function): void
 - 'sync:start': () => void
 - 'sync:success': (result: SyncResult) => void
 - 'sync:error': (error: Error) => void
-- 'conflict:detected': (conflict: Conflict<T>) => void
 ```
 
-### Conflict Resolution
+### Conflict Handling
 
-The package provides multiple conflict resolution strategies:
-
-#### Last-Write-Wins (LWW)
-
-```typescript
-import { ConflictResolver } from '@myk9/replication';
-
-const resolver = new ConflictResolver();
-
-// Resolve using timestamps
-const result = resolver.resolveLWW(localEntity, remoteEntity);
-// Returns the entity with the latest updated_at timestamp
-```
-
-#### Field-Level Merge
-
-```typescript
-// Merge specific fields with authority
-const result = resolver.resolveFieldLevel(localEntity, remoteEntity, {
-  // Field authorities: 'local', 'remote', 'latest'
-  name: 'local', // Local always wins
-  score: 'remote', // Remote always wins
-  notes: 'latest', // Latest timestamp wins
-});
-```
-
-#### Server Authoritative
-
-```typescript
-// Remote always wins
-const result = resolver.resolveServerAuthoritative(local, remote);
-```
-
-#### Client Authoritative
-
-```typescript
-// Local always wins
-const result = resolver.resolveClientAuthoritative(local, remote);
-```
-
-#### Custom Strategy
-
-```typescript
-class CustomDogsTable extends ReplicatedTable<Dog> {
-  protected async resolveConflict(local: Dog, remote: Dog): Promise<Dog> {
-    // Custom logic: Handler name from local, rest from remote
-    return {
-      ...remote,
-      handler_name: local.handler_name,
-    };
-  }
-}
-```
-
-### DatabaseManager
-
-Manages IndexedDB connections and stores.
-
-```typescript
-import { databaseManager, REPLICATION_STORES } from '@myk9/replication';
-
-// Initialize database
-await databaseManager.init();
-
-// Get transaction
-const tx = await databaseManager.transaction(['dogs'], 'readwrite');
-
-// Access store
-const store = tx.objectStore('dogs');
-
-// Close database
-await databaseManager.close();
-```
-
-### Replica retention
-
-Replicated rows do not expire by wall clock, online or offline. Incremental
-sync may leave unchanged rows untouched; those rows remain readable. Authoritative
-server reconciliation and explicit deletes remove rows. Capacity-based LRU/LFU
-eviction still protects dirty/recent edits. Sync timestamps remain metadata;
-no data migration or cache clear is needed for the TTL removal.
-
-### Constants
-
-```typescript
-import {
-  // Database
-  DB_NAME, // 'myk9-replication'
-  DB_VERSION, // 1
-  TOTAL_REPLICATED_TABLES, // 16
-
-  // Sync
-  SYNC_INTERVAL_MS, // 30 seconds
-  MAX_SYNC_RETRIES, // 3
-
-  // Batch
-  DEFAULT_CHUNK_SIZE, // 100
-  MAX_CHUNK_SIZE, // 500
-} from '@myk9/replication';
-```
-
-## Advanced Usage
-
-### Custom Sync Options
-
-```typescript
-// Sync with custom options
-await table.sync({
-  forcePull: true, // Force pull even if no changes
-  forcePush: true, // Force push all local changes
-  batchSize: 50, // Custom batch size
-  filter: { show_id: '123' }, // Filter what to sync
-});
-```
-
-### Querying with Filters
-
-```typescript
-// Complex query
-const results = await table.query({
-  where: {
-    breed: 'Golden Retriever',
-    handler_name: { $like: 'John%' },
-  },
-  orderBy: 'name',
-  order: 'asc',
-  limit: 20,
-  offset: 0,
-});
-```
-
-### Performance Monitoring
-
-```typescript
-table.on('sync:success', (result: SyncResult) => {
-  console.log('Performance:', {
-    duration: result.durationMs,
-    pulled: result.pulledCount,
-    pushed: result.pushedCount,
-    conflicts: result.conflictsCount,
-  });
-});
-```
-
-### Prefetching Data
-
-```typescript
-// Prefetch related data before needed
-await table.prefetch({
-  show_id: currentShowId,
-  trial_id: currentTrialId,
-});
-```
-
-### Transaction Tracking
-
-```typescript
-import {
-  trackTransaction,
-  getActiveTransactionCount,
-  waitForActiveTransactions,
-} from '@myk9/replication';
-
-// Track transaction
-const txEnd = trackTransaction();
-try {
-  // Perform operations
-} finally {
-  txEnd();
-}
-
-// Wait for all transactions to complete
-await waitForActiveTransactions();
-```
-
-## Type Definitions
-
-### Core Types
-
-```typescript
-// Replicated row with sync metadata
-interface ReplicatedRow<T> extends T {
-  _synced_at?: number;
-  _last_modified_at?: number;
-  _sync_version?: number;
-}
-
-// Sync result
-interface SyncResult {
-  success: boolean;
-  pulledCount: number;
-  pushedCount: number;
-  conflictsCount: number;
-  durationMs: number;
-  errors?: Error[];
-}
-
-// Pending mutation
-interface PendingMutation<T = any> {
-  id: string;
-  table: string;
-  operation: 'create' | 'update' | 'delete';
-  data: T;
-  timestamp: number;
-  retries: number;
-  status: 'pending' | 'syncing' | 'error';
-}
-
-// Conflict
-interface Conflict<T> {
-  table: string;
-  id: string;
-  local: T;
-  remote: T;
-  timestamp: number;
-}
-```
-
-### Conflict Resolution Types
-
-```typescript
-type ConflictStrategy =
-  'last-write-wins' | 'server-authoritative' | 'client-authoritative' | 'field-level' | 'manual';
-
-interface ConflictResolutionResult<T> {
-  resolvedEntity: T;
-  strategy: ConflictStrategy;
-  hadConflict: boolean;
-  automatic: boolean;
-}
-
-type FieldAuthority = 'local' | 'remote' | 'latest';
-```
+A download that meets a row with unsent local changes is compared by
+`detectDirtyRowConflict` and settled by `reconcileDirtyRemoteRow`; a person's choice is
+saved by `commitConflictChoice`. Uploads are version-checked in `mutation-occ.ts`.
 
 ## Architecture
 
@@ -513,8 +281,7 @@ type FieldAuthority = 'local' | 'remote' | 'latest';
 packages/replication/
 ├── src/
 │   ├── conflict/
-│   │   ├── ConflictManager.ts      # Conflict detection & tracking
-│   │   └── ConflictResolver.ts     # Conflict resolution strategies
+│   │   └── detectDirtyRowConflict.ts # Unsent local row vs server row
 │   ├── core/
 │   │   ├── DatabaseManager.ts      # IndexedDB management
 │   │   ├── ReplicatedTable.ts      # Base replicated table
@@ -533,7 +300,7 @@ packages/replication/
 The package uses dependency injection for flexibility:
 
 ```typescript
-import { noopLogger, noopDiagnostics } from '@myk9/replication';
+import { noopLogger } from '@myk9/replication';
 
 // Custom logger
 const customLogger = {
@@ -623,9 +390,7 @@ setLogLevel('debug');
 ### Conflicts Not Resolving
 
 1. Verify `updated_at` timestamps exist
-2. Check conflict strategy configuration
-3. Listen for `conflict:detected` events
-4. Implement custom resolution if needed
+2. Check the row's `_conflict` snapshot and the pending mutations
 
 ### Performance Issues
 

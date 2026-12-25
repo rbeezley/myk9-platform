@@ -74,8 +74,7 @@ export type {
   EntryListDataDependencies,
 } from './pages/EntryList';
 
-export type { StatusBorderClass } from './pages/EntryList';
-export { normalizeResultText, getStatusBorderClass, getPlacementText } from './pages/EntryList';
+export { normalizeResultText, getPlacementText } from './pages/EntryList';
 
 // PR E2d-2b — SortableEntryCard + narrow permission union +
 // EntryListContent drag-and-drop grid wrapper.

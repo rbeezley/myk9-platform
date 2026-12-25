@@ -1,4 +1,4 @@
-import { resolveVisibilityCascade, getVisibleResultFields, PRESET_CONFIGS } from '@myk9/secretary';
+import { getVisibleResultFields, PRESET_CONFIGS } from '@myk9/secretary';
 import type { VisibilitySettings } from '@myk9/secretary';
 import { deriveClassState, postedOnlyResultFields } from '../useVisibleResultFields';
 
@@ -19,49 +19,6 @@ describe('postedOnlyResultFields (MYK9-2709: one rule for every show)', () => {
     for (const role of ['judge', 'admin', 'secretary'] as const) {
       expect(postedOnlyResultFields('in_progress', role)).toEqual(ALL);
     }
-  });
-});
-
-describe('resolveVisibilityCascade', () => {
-  const showDefaults: VisibilitySettings = {
-    ...PRESET_CONFIGS.open,
-    inheritedFrom: 'show',
-    preset: 'open',
-  };
-
-  it('returns show defaults when no overrides', () => {
-    const result = resolveVisibilityCascade(showDefaults);
-    expect(result.qualification).toBe('immediate');
-    expect(result.placement).toBe('class_complete');
-  });
-
-  it('applies trial override over show default', () => {
-    const result = resolveVisibilityCascade(showDefaults, { preset: 'review' });
-    expect(result.qualification).toBe('manual_release');
-    expect(result.inheritedFrom).toBe('trial');
-  });
-
-  it('applies class override over trial override', () => {
-    const result = resolveVisibilityCascade(showDefaults, { preset: 'review' }, { preset: 'open' });
-    expect(result.qualification).toBe('immediate');
-    expect(result.inheritedFrom).toBe('class');
-  });
-
-  it('per-field override wins over preset at same level', () => {
-    const result = resolveVisibilityCascade(showDefaults, {
-      preset: 'review',
-      qualification: 'immediate',
-    });
-    expect(result.qualification).toBe('immediate');
-    expect(result.time).toBe('manual_release');
-  });
-
-  it('null override fields inherit from parent', () => {
-    const result = resolveVisibilityCascade(showDefaults, {
-      qualification: 'class_complete',
-    });
-    expect(result.qualification).toBe('class_complete');
-    expect(result.time).toBe('immediate');
   });
 });
 

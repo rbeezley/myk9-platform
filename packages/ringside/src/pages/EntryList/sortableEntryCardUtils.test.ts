@@ -1,17 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { getPlacementText, getStatusBorderClass } from './sortableEntryCardUtils';
-
-describe('getStatusBorderClass for a disqualified entry', () => {
-  const scored = (resultText: string) =>
-    ({ isScored: true, resultText }) as unknown as Parameters<typeof getStatusBorderClass>[0];
-
-  it('uses the non-qualifying border, never the generic scored one', () => {
-    expect(getStatusBorderClass(scored('disqualified'))).toBe('result-ex');
-    expect(getStatusBorderClass(scored('DQ'))).toBe('result-ex');
-    expect(getStatusBorderClass(scored('excused'))).toBe('result-ex');
-    expect(getStatusBorderClass(scored('mystery'))).toBe('scored');
-  });
-});
+import { getPlacementText } from './sortableEntryCardUtils';
 
 describe('getPlacementText', () => {
   it('returns the correct English ordinal, including the 11th to 13th teens', () => {

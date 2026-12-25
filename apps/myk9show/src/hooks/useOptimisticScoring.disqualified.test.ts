@@ -16,11 +16,6 @@ vi.mock('@/services/replication/ReplicatedEntriesTable', () => ({
   },
 }));
 
-vi.mock('@/store/scoringStore', () => ({
-  useScoringStore: (selector: (state: { submitScore: () => void }) => unknown) =>
-    selector({ submitScore: vi.fn() }),
-}));
-
 vi.mock('@/services/LoggingService', () => ({
   logger: { debug: vi.fn(), warn: vi.fn(), error: vi.fn(), log: vi.fn() },
 }));
@@ -29,7 +24,6 @@ function options(resultText: string, nonQualifyingReason?: string) {
   return {
     entryId: 'entry-1',
     classId: 'class-1',
-    armband: 42,
     className: 'Novice A',
     scoreData: {
       resultText,

@@ -68,7 +68,7 @@ The shared packages follow a strict directed acyclic graph (DAG) to prevent circ
 | --------------------- | -------------------------------------------------------- | -------------------------------------------------------------------------------- |
 | `@myk9/core`          | Utilities, types, and constants shared by everything     | `logger`, `BaseEntity`, `SyncableEntity`, network utilities, nationals constants |
 | `@myk9/supabase`      | Supabase client singleton and generated database types   | `supabase` client, `Database` type, `Json` type, query helpers                   |
-| `@myk9/replication`   | Offline-first data layer with IndexedDB caching and sync | `ReplicatedTable`, `DatabaseManager`, `ConflictResolver`, sync utilities         |
+| `@myk9/replication`   | Offline-first data layer with IndexedDB caching and sync | `ReplicatedTable`, `DatabaseManager`, `detectDirtyRowConflict`, sync utilities   |
 | `@myk9/ui`            | Accessible UI components built on Base UI + Tailwind     | `Button`, `Dialog`, `Select`, tailwind preset, `cn()` utility                    |
 | `@myk9/scoring`       | Scoring domain stores and types (pure logic, no UI)      | `useScoringStore`, `useTimerStore`, score types, scoring configs                 |
 | `@myk9/scoring-ui`    | Shared behavioral hooks for scoring UIs                  | `useStopwatch`, `useDebounce`, `useHapticFeedback`, scoresheet components        |

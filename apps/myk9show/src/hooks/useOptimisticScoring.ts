@@ -15,7 +15,6 @@ import { useCallback, useState, useEffect } from 'react';
 import { useOptimisticUpdate } from './useOptimisticUpdate';
 import { replicatedEntriesTable } from '@/services/replication/ReplicatedEntriesTable';
 import type { ReplicatedEntry } from '@/services/replication/ReplicatedEntriesTable.mapper';
-import { useScoringStore, type QualifyingResult } from '@/store/scoringStore';
 import { logger } from '@/services/LoggingService';
 import { mapQualificationToResultStatus } from '@/utils/scoringMappings';
 import { parseDuration } from '@myk9/core';
@@ -52,8 +51,6 @@ export interface OptimisticScoringOptions {
   scoreData: ScoreSubmissionData['scoreData'];
   /** Class ID for offline queue */
   classId?: string | number;
-  /** Armband for offline queue */
-  armband?: number;
   /** Class name for offline queue */
   className?: string;
   /**
@@ -79,7 +76,6 @@ function convertTimeToSeconds(timeStr: string): number {
 
 export function useOptimisticScoring() {
   const { update, isSyncing, hasError, error, retryCount, clearError } = useOptimisticUpdate();
-  const addScoreToSession = useScoringStore(state => state.submitScore);
   const [isOnline, setIsOnline] = useState(
     typeof navigator !== 'undefined' ? navigator.onLine : true
   );
@@ -106,7 +102,7 @@ export function useOptimisticScoring() {
 
   const submitScoreOptimistically = useCallback(
     async (options: OptimisticScoringOptions) => {
-      const { entryId, scoreData, armband, onSuccess, onError } = options;
+      const { entryId, scoreData, onSuccess, onError } = options;
       // One instant for both spellings: Show Desk's Absent Undo compares this stamp (MYK9-2037).
       const completedAt = options.completedAt ?? new Date().toISOString();
       // Clear any prior fail-closed error before this attempt.
@@ -198,7 +194,7 @@ export function useOptimisticScoring() {
         );
       } catch (queueError) {
         // Fatal: the score is not durably saved. Surface a blocking error and
-        // do NOT run the optimistic-success path (no session write, no navigate).
+        // do NOT run the optimistic-success path (no success callback, no navigate).
         const err = queueError instanceof Error ? queueError : new Error(String(queueError));
         logger.error(
           '❌ [useOptimisticScoring] Failed to queue score — NOT saved',
@@ -210,19 +206,6 @@ export function useOptimisticScoring() {
         onError?.(err);
         return;
       }
-
-      // Add to scoring session for local tracking
-      addScoreToSession({
-        entryId,
-        armband: armband || 0,
-        time: scoreData.searchTime || '0:00.00',
-        qualifying: optimisticResult as QualifyingResult,
-        areas: scoreData.areas || {},
-        ...(scoreData.nonQualifyingReason !== undefined && {
-          nonQualifyingReason: scoreData.nonQualifyingReason,
-        }),
-        ...(scoreData.faultCount !== undefined && { faults: scoreData.faultCount }),
-      });
 
       // Step 2: Sync with server in background
       await update({
@@ -258,7 +241,7 @@ export function useOptimisticScoring() {
         retryDelay: 1000,
       });
     },
-    [update, addScoreToSession, isOnline]
+    [update, isOnline]
   );
 
   return {

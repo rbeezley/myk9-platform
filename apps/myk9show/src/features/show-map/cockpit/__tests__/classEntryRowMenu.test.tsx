@@ -288,7 +288,6 @@ describe('Mark absent: one tap, says what happened, Undo (MYK9-1940)', () => {
       expect.objectContaining({
         entryId: 'e-110',
         classId: 'class-1',
-        armband: 110,
         className: 'Novice Interior',
         scoreData: toOptimisticScorePayload(ABSENT_SCORE),
       })

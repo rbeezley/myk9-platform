@@ -32,10 +32,6 @@ vi.mock('@/services/replication/ReplicatedEntriesTable', () => ({
     }),
   },
 }));
-vi.mock('@/store/scoringStore', () => ({
-  useScoringStore: (selector: (state: { submitScore: () => void }) => unknown) =>
-    selector({ submitScore: () => undefined }),
-}));
 vi.mock('@/services/LoggingService', () => ({
   logger: { debug: vi.fn(), warn: vi.fn(), error: vi.fn(), log: vi.fn() },
 }));
@@ -108,7 +104,6 @@ async function save(data: ScoreData): Promise<ReplicatedEntry> {
     await result.current.submitScoreOptimistically({
       entryId: 'entry-1',
       classId: 'class-1',
-      armband: 101,
       className: classInfo.name,
       scoreData: toOptimisticScorePayload(data),
       onSuccess: () => {},

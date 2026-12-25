@@ -32,37 +32,3 @@ export function matchesAny(values: (string | null | undefined)[], searchTerm: st
   const normalizedTerm = searchTerm.toLowerCase();
   return values.some(value => value?.toLowerCase().includes(normalizedTerm));
 }
-
-/**
- * Creates a debounced search callback that only triggers after the user stops typing.
- *
- * @example
- * ```typescript
- * const [searchTerm, setSearchTerm] = useState('');
- * const debouncedSearch = useMemo(
- *   () => createDebouncedSearch((term) => {
- *     // Perform search
- *     fetchResults(term);
- *   }, 300),
- *   []
- * );
- *
- * // In onChange handler:
- * debouncedSearch(newValue);
- * ```
- */
-export function createDebouncedSearch(
-  callback: (term: string) => void,
-  delayMs: number = 300
-): (term: string) => void {
-  let timeoutId: ReturnType<typeof setTimeout> | null = null;
-
-  return (term: string) => {
-    if (timeoutId) {
-      clearTimeout(timeoutId);
-    }
-    timeoutId = setTimeout(() => {
-      callback(term);
-    }, delayMs);
-  };
-}

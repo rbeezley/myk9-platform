@@ -4,7 +4,6 @@ import {
   EXHIBITOR_ALLOWED_STATUSES,
   isCheckInStatus,
   isExhibitorAllowedStatus,
-  isEntryStatus,
 } from './check-in-status';
 import type { CheckInStatus } from './check-in-status';
 
@@ -18,13 +17,6 @@ describe('isCheckInStatus', () => {
   it('returns false for an unknown string', () => {
     expect(isCheckInStatus('unknown-status')).toBe(false);
     expect(isCheckInStatus('')).toBe(false);
-  });
-});
-
-describe('isEntryStatus (deprecated alias)', () => {
-  it('behaves identically to isCheckInStatus', () => {
-    expect(isEntryStatus('checked-in')).toBe(true);
-    expect(isEntryStatus('bogus')).toBe(false);
   });
 });
 

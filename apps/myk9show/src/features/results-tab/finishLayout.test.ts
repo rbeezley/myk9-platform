@@ -39,6 +39,30 @@ describe('an unpublished show (MYK9-3591)', () => {
   });
 });
 
+describe('sending ahead of the results (MYK9-3591)', () => {
+  const send = item('akc-results-file', 'open', { isSubmission: true });
+
+  it.each(['unknown-counts', 'unscored', 'unfinished', 'unreleased'])(
+    'does not promote the send while %s is outstanding',
+    key => {
+      const items = [item(key, key === 'unknown-counts' ? 'unknown' : 'open'), send];
+      const layout = layoutFinishList(items, {
+        judgeDaysShown: false,
+        stage: stage({ judgingAhead: true }),
+      });
+
+      expect(layout.next?.isSubmission).toBeUndefined();
+    }
+  );
+
+  it('promotes the send once nothing is missing', () => {
+    const items = [item('unreleased', 'done'), send];
+    const layout = layoutFinishList(items, { judgeDaysShown: false, stage: stage() });
+
+    expect(layout.next?.key).toBe('akc-results-file');
+  });
+});
+
 describe('posting ahead of judging (MYK9-3591)', () => {
   it('does not promote a line with nothing to do about it yet', () => {
     const items = [item('unreleased', 'open', { notYet: true }), item('payment-due', 'open')];

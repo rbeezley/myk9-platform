@@ -64,6 +64,15 @@ function sentNote(line: WhatIsLeftLine, submissions: FinishListOptions['submissi
   return `Sent ${formatShortDay(new Date(at))}`;
 }
 
+/** A send that is owed, one that was made, or records that could not be read. */
+function submissionLabel(line: WhatIsLeftLine): string {
+  if (line.open === false) return line.label;
+  const registry = line.registryId ?? 'the registry';
+  return line.open === null
+    ? `Results to ${registry}: submission records not checked`
+    : `Send results to ${registry}`;
+}
+
 /** The classes the line counted and the exact dogs in them (MYK9-2704). */
 function writeHandlerClashScope(line: WhatIsLeftLine): URLSearchParams {
   const params = writeCockpitScope(new URLSearchParams(), [], line.classIds);
@@ -313,8 +322,7 @@ function itemFor(
         isSubmission: true,
         ...(deadlineText ? { deadlineText } : {}),
         href: line.open === false ? null : getResultsStepHref(showId, 'submit'),
-        label:
-          line.open === false ? line.label : `Send results to ${line.registryId ?? 'the registry'}`,
+        label: submissionLabel(line),
         ...(note ? { note } : {}),
       };
     }

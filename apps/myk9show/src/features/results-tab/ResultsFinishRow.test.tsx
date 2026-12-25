@@ -19,6 +19,15 @@ import { FinishNextStep } from './FinishListLines';
 import { ResultsFinishRow } from './ResultsFinishRow';
 
 // The incident log is online-only; here it reads as empty.
+// Read and empty: nothing sent yet, which is not the same as records that could not be read.
+vi.mock('@/hooks/mutations/useResultSubmission', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/hooks/mutations/useResultSubmission')>()),
+  useResultSubmissions: () => ({ data: sends.current }),
+}));
+const sends = vi.hoisted(() => ({ current: [] as object[] | undefined }));
+beforeEach(() => {
+  sends.current = [];
+});
 vi.mock('@/services/database/show-incidents', () => ({
   listShowIncidentCloseout: vi.fn(async () => []),
   showIncidentCloseoutQueryKey: (showId: string) => ['show-incidents', 'closeout', showId],
@@ -294,6 +303,8 @@ describe('ResultsFinishRow', () => {
   });
 
   it('promotes Close the show once nothing else is open, without claiming the show can close', async () => {
+    // Unread records leave no send to promote ahead of what this test is about.
+    sends.current = undefined;
     const list = renderList([row('a', 'done')], [trialFor('AKC')]);
     const close = list.getByRole('link', { name: 'Close the show' });
 
@@ -525,6 +536,8 @@ describe('ResultsFinishRow', () => {
     });
 
   it('off-desk flags with no link are still the next action, not Close the show (MYK9-2961)', () => {
+    // Unread records leave no send to promote ahead of what this test is about.
+    sends.current = undefined;
     flags.current = readFlags([orphan('entry-e22222')]);
     const list = renderList([row('a', 'done')], [trialFor('AKC')]);
     const next = list.getByText(/pull/i, { selector: '[data-next-step] span' });

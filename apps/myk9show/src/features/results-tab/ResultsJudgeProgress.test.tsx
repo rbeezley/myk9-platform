@@ -591,7 +591,7 @@ describe('ResultsJudgeProgress', () => {
       day.open = false;
       fireEvent(day, new Event('toggle'));
 
-      expect(await screen.findByText(/did not arrive/)).toBeInTheDocument();
+      expect(await screen.findByText(/did not arrive/)).toBeVisible();
       expect(screen.getAllByText(/did not arrive/)).toHaveLength(1);
       expect(mocks.previewJudgeRecipient).not.toHaveBeenCalledWith(
         expect.objectContaining({ judgeId: 'p2' })

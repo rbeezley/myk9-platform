@@ -156,6 +156,7 @@ export function ResultsJudgeDayRow({
               Judge&apos;s record
             </Button>
           )}
+          {step === 'initialled' && printButton('Print again', 'ghost')}
         </span>
       </div>
       {group && open && (

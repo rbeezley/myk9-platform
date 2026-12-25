@@ -30,11 +30,19 @@ const WAITING_BEFORE = new Set([
   'incidents',
 ]);
 
+/** Lines that mean the results file is not complete yet. */
+const RESULTS_GAPS = new Set(['unknown-counts', 'unscored', 'unfinished', 'unreleased']);
+
 export function layoutFinishList(
   items: readonly FinishListItem[],
   { judgeDaysShown, stage }: { judgeDaysShown: boolean; stage: FinishStage }
 ): FinishLayout {
   const { closed, unpublished, before, judgingAhead } = stage;
+  // The results are sent only once everything they hold is in, so the send is not promoted while
+  // any class is still to be scored, checked or posted.
+  const incomplete = items.some(
+    item => RESULTS_GAPS.has(item.key) && (item.state === 'open' || item.state === 'unknown')
+  );
   // Until the last show day, dogs without a result are expected: listed, never promoted, and
   // neither is closing over them.
   const next =
@@ -44,6 +52,7 @@ export function layoutFinishList(
           item =>
             item.state === 'open' &&
             !item.notYet &&
+            !(incomplete && item.isSubmission) &&
             !(unpublished && item.key === 'close') &&
             !(
               judgingAhead &&

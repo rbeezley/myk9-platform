@@ -140,6 +140,11 @@ const hook = vi.hoisted(() => ({
     retry: vi.fn(),
   },
 }));
+// Read and empty: nothing sent yet, which is not the same as records that could not be read.
+vi.mock('@/hooks/mutations/useResultSubmission', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/hooks/mutations/useResultSubmission')>()),
+  useResultSubmissions: () => ({ data: [] }),
+}));
 vi.mock('./useResultsTabData', () => ({ useResultsTabData: () => hook.value }));
 
 vi.mock('@/hooks/useShowManageScope', () => ({

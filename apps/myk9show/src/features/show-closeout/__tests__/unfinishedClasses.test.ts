@@ -46,3 +46,23 @@ describe('where the unfinished line sits (MYK9-3591)', () => {
     expect(keys.indexOf('unfinished')).toBeLessThan(keys.indexOf('akc-results-file'));
   });
 });
+
+describe('unread submission records (MYK9-3591)', () => {
+  it('say they were not checked, never that the results still need sending', () => {
+    const line = buildFinishList(
+      'show-1',
+      calculateWhatIsLeft({
+        classes: [],
+        trials: [{ id: 't1', registryId: 'AKC' }],
+        entries: [],
+        incidents: { reportableCount: 0, urgentCount: 0 },
+        submissions: null,
+      })
+    ).find(item => item.key === 'akc-results-file');
+
+    expect(line).toMatchObject({
+      state: 'unknown',
+      label: 'Results to AKC: submission records not checked',
+    });
+  });
+});

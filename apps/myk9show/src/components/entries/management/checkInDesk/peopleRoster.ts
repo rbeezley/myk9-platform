@@ -267,7 +267,7 @@ function checkInEligibility(
     };
   }
 
-  if (TERMINAL_ENTRY_STATUSES.has(entry.entryStatus) || TERMINAL_CLASS_STATUSES.has(cls.status)) {
+  if (info?.cancelled || TERMINAL_CLASS_STATUSES.has(cls.status)) {
     return { eligible: false, reason: 'Not active' };
   }
 

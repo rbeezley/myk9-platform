@@ -45,7 +45,7 @@ interface WebhookPayload {
   record: {
     id: string;
     class_id: string;
-    show_id: string;
+    show_id: string | null;
     check_in_status: string | null;
   };
   old_record: {
@@ -218,6 +218,7 @@ handle<WebhookPayload>(
       webpush,
       supabase,
       classId,
+      showId,
       pushUserIds: [
         ...new Set(
           recipients.map(r => r.authUserId).filter(authUserId => channelFor(authUserId).push)

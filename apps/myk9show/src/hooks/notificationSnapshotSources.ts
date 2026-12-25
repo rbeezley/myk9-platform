@@ -4,9 +4,7 @@ import type { NotificationWatchSet } from '@/hooks/notificationWatchSet';
 // MYK9-1306: the snapshot is read over PostgREST only. The local replica is not
 // read because nothing tells the monitor that a show's replica is whole and fresh
 // without syncing it, and the monitor must never sync: it also mounts on account
-// surfaces, which deliberately never seed show replicas. Classes would stay on
-// PostgREST regardless, since the replica spells status `in_progress` where the
-// processor compares `'In Progress'`.
+// surfaces, which deliberately never seed show replicas.
 
 const CLASS_SNAPSHOT_COLUMNS = `id, name, status, is_scoring_finalized, results_released_at, scores_on_paper,
          trial:trials!inner(show_id, date, timezone, show:shows(uses_device_scoring))`;

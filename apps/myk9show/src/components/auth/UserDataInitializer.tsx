@@ -35,7 +35,10 @@ export function UserDataInitializer() {
           // management route. Role labels are loaded by the role-aware surfaces
           // themselves; skipping them here keeps code-before-migration previews
           // from requesting an RPC that has not been deployed yet.
-          await useUserStore.getState().loadUsers({ includeRoleLabels: false });
+          // MYK9-3550: a reload keeps the saved copy when the server confirms it.
+          await useUserStore
+            .getState()
+            .loadUsers({ includeRoleLabels: false, reuseSavedCopyFor: user.id });
         } catch (error) {
           logger.error('Failed to load user data after auth:', 'app', {}, error as Error);
         }

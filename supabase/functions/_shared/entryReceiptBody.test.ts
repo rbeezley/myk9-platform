@@ -116,3 +116,52 @@ describe('a show with no venue yet (MYK9-2635)', () => {
     expect(RECEIPT_VENUE_TO_BE_ANNOUNCED).toBe(VENUE_TO_BE_ANNOUNCED);
   });
 });
+
+describe('the armband note (MYK9-3553)', () => {
+  const NOTE = 'Your armband number is given when the show secretary accepts your entry.';
+  const accepted = (dogName: string, armband: string, className = 'Novice') => ({
+    dogName,
+    className,
+    armband,
+    decision: 'accepted' as const,
+  });
+
+  it('says an accepted entry is accepted and names the number', () => {
+    const html = check({
+      entries: [accepted('Lucky', '109', 'Interior'), accepted('Lucky', '109', 'Exterior')],
+    });
+    expect(html).toContain("Your entry is accepted. Lucky's armband number is 109.");
+    expect(html).not.toContain(NOTE);
+  });
+
+  it('names each dog and its number', () => {
+    const html = check({ entries: [accepted('Lucky', '109'), accepted('Bella', '110')] });
+    expect(html).toContain(
+      "Your entry is accepted. Lucky's armband number is 109 and Bella's is 110."
+    );
+    const three = check({
+      entries: [accepted('Lucky', '109'), accepted('Bella', '110'), accepted('Max', '111')],
+    });
+    expect(three).toContain("Lucky's armband number is 109, Bella's is 110, and Max's is 111.");
+  });
+
+  it('keeps the later note when any entry still waits', () => {
+    const html = check({
+      entries: [accepted('Lucky', '109'), { dogName: 'Bella', className: 'Novice' }],
+    });
+    expect(html).toContain(NOTE);
+    expect(html).not.toContain('Your entry is accepted');
+    expect(html).toContain('#109');
+  });
+
+  it('claims nothing when an entry will not run', () => {
+    const html = check({
+      entries: [
+        accepted('Lucky', '109'),
+        { dogName: 'Bella', className: 'Novice', decision: 'removed' },
+      ],
+    });
+    expect(html).not.toContain(NOTE);
+    expect(html).not.toContain('Your entry is accepted');
+  });
+});

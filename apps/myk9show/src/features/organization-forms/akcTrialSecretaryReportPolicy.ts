@@ -1,5 +1,5 @@
 import { recordingFeeRateInForce, toCalendarDate, type RecordingFeeRate } from '@myk9/core';
-import { isSupersededMoveUpEntry } from '@/features/financial/moneyRoot';
+import { isEntryAtClosing } from '@/lib/reports/akcReportAccounting';
 import type { ReportEntry } from '@/lib/reports/types';
 
 // MYK9-2044: the per-entry rate is the AKC row of the dated table in @myk9/core
@@ -37,12 +37,12 @@ export type AKCTrialSecretaryReportPolicy =
     };
 
 /**
- * MYK9-2721: "Total # of Entries at closing". A move-up is one entry recorded in two rows, so the
- * superseded `moved` half is not counted. A withdrawal after closing IS counted here: the AKC form
- * subtracts it on its own line (`excludedRuns`).
+ * MYK9-2721 / MYK9-317: "Total # of Entries at closing", by `isEntryAtClosing`: accepted entries
+ * only, and the superseded `moved` half of a move-up is not counted. A withdrawal after closing IS
+ * counted here: the AKC form subtracts it on its own line (`excludedRuns`).
  */
 export function entriesAtClosing(entries: ReportEntry[]): ReportEntry[] {
-  return entries.filter(entry => !isSupersededMoveUpEntry(entry));
+  return entries.filter(isEntryAtClosing);
 }
 
 function isExcludedRun(entry: ReportEntry): boolean {
@@ -97,13 +97,10 @@ export function resolveAKCTrialSecretaryReportPolicy(
     };
   }
 
-  // MYK9-639: the superseded half of a move-up is not a run. The dog enters the
-  // ring once, in the destination class, and AKC is owed one recording fee for
-  // it — counting the vacated source too billed the club $9.00 for one $4.50
-  // run. This is NOT the same question as MYK9-317 / MYK9-445 (whether
-  // withdrawn / scratched / absent entries are billable), which `isExcludedRun`
-  // owns and this change does not touch: those dogs held a real accepted entry,
-  // and the pair here is one entry recorded in two rows.
+  // `entriesAtClosing` leaves out entries nobody accepted (MYK9-317) and the
+  // superseded half of a move-up (MYK9-639: one run, one recording fee).
+  // Withdrawn / scratched / absent dogs held an accepted entry and stay in it;
+  // `isExcludedRun` then takes off only the AKC post-closing withdrawals (MYK9-445).
   const countedEntries = entriesAtClosing(entries);
   const totalEntries = countedEntries.length;
   const excludedRuns = countedEntries.filter(isExcludedRun).length;

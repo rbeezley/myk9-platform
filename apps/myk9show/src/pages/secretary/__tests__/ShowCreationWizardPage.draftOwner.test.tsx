@@ -9,6 +9,7 @@ import { useWizardStore } from '@/store/wizardStore';
 import { clearWizardDraft } from '@/store/wizardStore.owner';
 import { WIZARD_PERSIST_DEBOUNCE_MS } from '@/store/wizardStorage';
 import { deriveDefaultAuthStorageKey } from '@/services/database/persistedAuthUserId';
+import { isShowDraftCleanupPending, markShowDraftSignedOut } from '@/store/showDraftCleanup';
 import ShowCreationWizardPage from '../ShowCreationWizardPage';
 
 const auth = vi.hoisted(() => ({ userId: 'account-a' }));
@@ -47,6 +48,10 @@ function signInOnDevice(userId: string) {
   );
 }
 
+function signOutOnDevice() {
+  localStorage.removeItem(deriveDefaultAuthStorageKey(import.meta.env.VITE_SUPABASE_URL || ''));
+}
+
 function saveDraftAs(ownerId: string | null) {
   if (ownerId) signInOnDevice(ownerId);
   useWizardStore.setState({ ownerId });
@@ -60,6 +65,7 @@ describe('ShowCreationWizardPage — whose draft it is', () => {
   beforeEach(async () => {
     Element.prototype.scrollIntoView = vi.fn<typeof Element.prototype.scrollIntoView>();
     auth.userId = 'account-a';
+    localStorage.clear();
     await clearWizardDraft();
   });
 
@@ -94,7 +100,9 @@ describe('ShowCreationWizardPage — whose draft it is', () => {
     await vi.waitFor(() => expect(localStorage.getItem(STORAGE_KEY)).toContain('Spring Trial (A)'));
     const saved = localStorage.getItem(STORAGE_KEY)!;
     // A fresh tab: empty memory, with only what the device holds.
+    signOutOnDevice();
     await clearWizardDraft();
+    if (ownerId) signInOnDevice(ownerId);
     localStorage.setItem(STORAGE_KEY, saved);
     await useWizardStore.persist.rehydrate();
     expect(useWizardStore.getState().show.name).toBe('Spring Trial (A)');
@@ -129,8 +137,8 @@ describe('ShowCreationWizardPage — whose draft it is', () => {
 
   it('a tab left open cannot write the draft back after sign-out', async () => {
     saveDraftAs('account-a');
+    signOutOnDevice();
     await clearWizardDraft();
-    localStorage.removeItem(deriveDefaultAuthStorageKey(import.meta.env.VITE_SUPABASE_URL || ''));
 
     // The other tab still holds account A's draft in memory and writes it.
     useWizardStore.setState({ ownerId: 'account-a' });
@@ -144,10 +152,83 @@ describe('ShowCreationWizardPage — whose draft it is', () => {
     saveDraftAs('account-a');
     await vi.waitFor(() => expect(localStorage.getItem(STORAGE_KEY)).toContain('Spring Trial (A)'));
 
+    signOutOnDevice();
     await clearWizardDraft();
 
     expect(localStorage.getItem(STORAGE_KEY)).toBeNull();
     expect(useWizardStore.getState().show.name).toBe('');
-    expect(useWizardStore.getState().ownerId).toBeNull();
+  });
+
+  // MYK9-3556: a suspended tab holds an old draft and runs that sign-out's cleanup late.
+  it.each([
+    ['the next account', 'account-b'],
+    ['the same account, signed in again', 'account-a'],
+  ])('a late cleanup keeps the newer draft of %s, on disk and in the tab', async (_label, next) => {
+    saveDraftAs(next);
+    useWizardStore.getState().updateShowData({ name: 'Newer Trial' });
+    await vi.waitFor(() => expect(localStorage.getItem(STORAGE_KEY)).toContain('Newer Trial'));
+    const saved = localStorage.getItem(STORAGE_KEY)!;
+    // The tab's memory is from before the sign-out, with a write it never finished.
+    useWizardStore.setState({ ownerId: 'account-a' });
+    useWizardStore.getState().updateShowData({ name: 'Old Trial' });
+
+    await clearWizardDraft();
+    await new Promise(resolve => setTimeout(resolve, WIZARD_PERSIST_DEBOUNCE_MS * 2));
+
+    expect(localStorage.getItem(STORAGE_KEY)).toBe(saved);
+    expect(useWizardStore.getState().show.name).toBe('Newer Trial');
+    expect(useWizardStore.getState().ownerId).toBe(next);
+  });
+
+  // The device storage answers a failed read with "nothing there".
+  it('a late cleanup whose read fails writes nothing over the newer draft', async () => {
+    saveDraftAs('account-a');
+    await vi.waitFor(() => expect(localStorage.getItem(STORAGE_KEY)).toContain('Spring Trial (A)'));
+    const saved = localStorage.getItem(STORAGE_KEY)!;
+    vi.spyOn(useWizardStore.persist.getOptions().storage!, 'getItem').mockResolvedValueOnce(null);
+
+    await clearWizardDraft();
+    await new Promise(resolve => setTimeout(resolve, WIZARD_PERSIST_DEBOUNCE_MS * 2));
+
+    expect(localStorage.getItem(STORAGE_KEY)).toBe(saved);
+  });
+
+  // MYK9-3556: the cleanup code did not load at sign-out, and the same account comes back.
+  it('finishes a cleanup that never ran before showing the draft again', async () => {
+    saveDraftAs('account-a');
+    await vi.waitFor(() => expect(localStorage.getItem(STORAGE_KEY)).toContain('Spring Trial (A)'));
+    signOutOnDevice();
+    markShowDraftSignedOut('account-a');
+    signInOnDevice('account-a');
+
+    render(<ShowCreationWizardPage />);
+
+    await vi.waitFor(() => expect(shownName()).toBe(''));
+    expect(screen.queryByText(RESUME)).toBeNull();
+    await vi.waitFor(() =>
+      expect(localStorage.getItem(STORAGE_KEY) ?? '').not.toContain('Spring Trial (A)')
+    );
+    expect(isShowDraftCleanupPending('account-a')).toBe(false);
+  });
+
+  it('still owes a missed cleanup after a later one that had to keep the draft', async () => {
+    saveDraftAs('account-a');
+    signOutOnDevice();
+    markShowDraftSignedOut('account-a');
+    signInOnDevice('account-a');
+
+    await clearWizardDraft();
+
+    expect(isShowDraftCleanupPending('account-a')).toBe(true);
+  });
+
+  it('keeps the draft for a sign-out that arrives after the account is back', async () => {
+    saveDraftAs('account-a');
+
+    markShowDraftSignedOut('account-a');
+    render(<ShowCreationWizardPage />);
+
+    expect(await screen.findByText(RESUME)).toBeInTheDocument();
+    expect(shownName()).toBe('Spring Trial (A)');
   });
 });

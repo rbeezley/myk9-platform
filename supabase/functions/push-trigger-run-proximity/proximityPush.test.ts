@@ -47,6 +47,7 @@ describe('createProximityPushPort', () => {
       webpush,
       supabase: client,
       classId: 'class-1',
+      showId: 'show-1',
       pushUserIds: ['u1', 'u2'],
     });
 
@@ -58,9 +59,26 @@ describe('createProximityPushPort', () => {
     const [, body] = webpush.sendNotification.mock.calls[0];
     expect(JSON.parse(body)).toMatchObject({
       type: 'your_turn',
-      actionUrl: '/classes/class-1',
+      actionUrl: '/at-show/show-1',
     });
     expect(JSON.parse(body).title).toContain("You're up!");
+  });
+
+  it('lands on My Shows when the entry carries no show', async () => {
+    const { client } = fakeSupabase([row('u1', 'a')]);
+    const webpush = { sendNotification: vi.fn().mockResolvedValue({}) };
+    const sendPush = createProximityPushPort({
+      webpush,
+      supabase: client,
+      classId: 'class-1',
+      showId: null,
+      pushUserIds: ['u1'],
+    });
+
+    await sendPush(recipient('u1'), context);
+
+    const [, body] = webpush.sendNotification.mock.calls[0];
+    expect(JSON.parse(body).actionUrl).toBe('/exhibitor/entries');
   });
 
   it('resolves without sending when the user has no subscription (counted as sent, as before)', async () => {
@@ -70,6 +88,7 @@ describe('createProximityPushPort', () => {
       webpush,
       supabase: client,
       classId: 'class-1',
+      showId: 'show-1',
       pushUserIds: ['u1'],
     });
 
@@ -90,6 +109,7 @@ describe('createProximityPushPort', () => {
       webpush,
       supabase: client,
       classId: 'class-1',
+      showId: 'show-1',
       pushUserIds: ['u1', 'u2'],
     });
 
@@ -106,6 +126,7 @@ describe('createProximityPushPort', () => {
       webpush,
       supabase: client,
       classId: 'class-1',
+      showId: 'show-1',
       pushUserIds: ['u1'],
     });
 

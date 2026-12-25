@@ -26,7 +26,6 @@ import {
 import {
   buildYourTurnPayload,
   buildClassStartingPayload,
-  buildCheckInReminderPayload,
   buildResultsPostedPayload,
 } from '@myk9/notifications';
 import { useFavoriteArmbandsByShow } from '@/features/at-show/dogFavoritesSync';
@@ -35,8 +34,13 @@ import {
   watchedUpcomingEntries,
   type NotificationWatchSet,
 } from '@/hooks/notificationWatchSet';
-import { queueCheckInStatus, type NotificationEntryRow } from '@/hooks/queueCheckInStatus';
-import { detectConflicts } from '@/utils/conflictDetection';
+import {
+  isStillInClass,
+  queueCheckInStatus,
+  type NotificationEntryRow,
+} from '@/hooks/queueCheckInStatus';
+import { detectConflicts, STORED_CLASS_IN_PROGRESS } from '@/utils/conflictDetection';
+import { deliverCheckInReminders } from '@/hooks/notificationCheckInGate';
 import type { ClassContext } from '@/utils/conflictDetection';
 import { hasRunOrder } from '@/utils/showEntryRunQueue';
 import { resolveClaim } from '@myk9/ringside/run-queue';
@@ -87,10 +91,6 @@ interface ObservedClass {
 interface Observed {
   userId: string | null;
   classes: ReadonlyMap<string, ObservedClass>;
-}
-
-function isUnchecked(entry: ShowEntry): boolean {
-  return !entry.checkInStatus || entry.checkInStatus === 'no-status';
 }
 
 function isRevealableResult(
@@ -326,6 +326,7 @@ export function useNotificationMonitor(): void {
       const entriesByClass = new Map<string, ShowEntry[]>();
       const nextDogNames = new Map<string, string>();
       const nextResultStatuses = new Map<string, string | null>();
+      const stillInClass = new Set<string>();
 
       for (const rawClass of snapshot.classes) {
         const classRow = rawClass as ClassRow;
@@ -336,6 +337,7 @@ export function useNotificationMonitor(): void {
         const row = rawEntry as NotificationEntryRow;
         if (row.dog_id && row.dog_call_name) nextDogNames.set(row.dog_id, row.dog_call_name);
         nextResultStatuses.set(row.id, row.result_status);
+        if (isStillInClass(row)) stillInClass.add(row.id);
 
         const mapped: ShowEntry = {
           id: row.id,
@@ -385,7 +387,7 @@ export function useNotificationMonitor(): void {
         const entries = entriesByClass.get(classId) ?? [];
         nextObserved.set(classId, {
           released: Boolean(classRow.results_released_at),
-          inProgress: classRow.status === 'In Progress',
+          inProgress: classRow.status === STORED_CLASS_IN_PROGRESS,
           entryIds: new Set(entries.map(entry => entry.id)),
           inRingEntryId: entries.find(entry => entry.checkInStatus === 'in-ring')?.id ?? null,
         });
@@ -415,24 +417,23 @@ export function useNotificationMonitor(): void {
         const userEntries = context.entries.filter(entry => userDogIdsRef.current.has(entry.dogId));
 
         const startedNow = now.inProgress && !before.inProgress;
-        if (startedNow && userEntries.length > 0) {
+        if (startedNow && userEntries.some(entry => stillInClass.has(entry.id))) {
           const starting = buildClassStartingPayload({ className: context.className });
           starting.actionUrl = exhibitorAlertUrl(classRow);
           deliverRef.current(starting);
         }
 
         if (now.inProgress) {
-          for (const entry of userEntries) {
-            // Remind for every unchecked entry when the class just started, and
-            // for an unchecked entry that appeared while it was running.
-            if (!isUnchecked(entry) || (!startedNow && before.entryIds.has(entry.id))) continue;
-            const reminder = buildCheckInReminderPayload({
-              dogName: nextDogNames.get(entry.dogId) ?? 'Your dog',
-              className: context.className,
-            });
-            reminder.actionUrl = exhibitorAlertUrl(classRow);
-            deliverRef.current(reminder);
-          }
+          void deliverCheckInReminders({
+            classId,
+            className: context.className,
+            // Every entry when the class just started, then only ones that appear while it runs.
+            entries: userEntries.filter(entry => startedNow || !before.entryIds.has(entry.id)),
+            dogNames: nextDogNames,
+            actionUrl: exhibitorAlertUrl(classRow),
+            deliver: deliverRef.current,
+            userIdRef,
+          });
         }
 
         if (now.released && !before.released && userEntries.length > 0) {

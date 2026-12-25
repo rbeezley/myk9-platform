@@ -105,6 +105,32 @@ describe('countUKCNoseworkEntries', () => {
     expect(counts.onlineEntries).toBe(0);
   });
 
+  it('does not bill entries nobody accepted (MYK9-317)', () => {
+    const counts = countUKCNoseworkEntries([
+      makeEntry({ id: 'accepted', entryStatus: 'confirmed' }),
+      makeEntry({ id: 'withdrawn', entryStatus: 'withdrawn' }),
+      makeEntry({ id: 'absent', entryStatus: 'absent', isDayOfShow: true }),
+      makeEntry({ id: 'declined', entryStatus: 'not_accepted' }),
+      makeEntry({ id: 'draft', entryStatus: 'draft' }),
+      makeEntry({ id: 'unpaid', entryStatus: 'pending-payment', isDayOfShow: true }),
+      makeEntry({ id: 'lapsed', entryStatus: 'promotion-expired' }),
+      makeEntry({ id: 'waitlisted', entryStatus: 'waitlisted' }),
+      makeEntry({
+        id: 'unreviewed-online',
+        entryStatus: 'submitted',
+        entrySource: REPORT_ENTRY_SOURCE.UKC_ONLINE,
+      }),
+    ]);
+
+    // Withdrawn and absent dogs held an accepted entry and stay counted (MYK9-445).
+    expect(counts).toEqual({
+      dayOfShowEntries: 1,
+      onlineEntries: 0,
+      preEntries: 2,
+      totalEntries: 3,
+    });
+  });
+
   it('splits entries into UKC online, pre-entry, and day-of-show buckets', () => {
     expect(countUKCNoseworkEntries(reportProps.entries)).toEqual({
       dayOfShowEntries: 2,

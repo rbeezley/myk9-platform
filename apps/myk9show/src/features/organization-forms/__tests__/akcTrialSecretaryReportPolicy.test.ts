@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { ReportEntry } from '@/lib/reports/types';
-import { resolveAKCTrialSecretaryReportPolicy } from '../akcTrialSecretaryReportPolicy';
+import { tallyReportEntries } from '@/lib/reports/akcReportAccounting';
+import { reportRowPredicate } from '@/lib/reports/reportEntryPredicates';
+import {
+  entriesAtClosing,
+  resolveAKCTrialSecretaryReportPolicy,
+} from '../akcTrialSecretaryReportPolicy';
 import { NEW_YEAR_SHOW } from '@/test/fixtures/recordingFeeCalendar';
 
 function entry(overrides: Partial<ReportEntry> = {}): ReportEntry {
@@ -53,6 +58,74 @@ describe('resolveAKCTrialSecretaryReportPolicy', () => {
     ]);
 
     expect(result).toMatchObject({ ok: true, totalEntries: 2, excludedRuns: 1, paidRuns: 1 });
+  });
+
+  describe('entries nobody accepted are not billed (MYK9-317)', () => {
+    // The recurrence: a decline is stored as `not_accepted`, which the old
+    // count (only the `moved` half left out) billed as a run at closing.
+    const neverAccepted = [
+      'not_accepted',
+      'not-accepted',
+      'draft',
+      'pending-payment',
+      'promotion-expired',
+      'waitlisted',
+      'submitted',
+      'paid',
+    ].map(status =>
+      entry({
+        id: `never-${status}`,
+        entryStatus: status,
+        checkInStatus: null,
+        isScored: false,
+        resultText: null,
+      })
+    );
+    const accepted = [
+      entry({ id: 'ran', entryStatus: 'confirmed' }),
+      entry({ id: 'withdrawn', entryStatus: 'withdrawn', resultText: null, isScored: false }),
+      entry({ id: 'scratched', entryStatus: 'scratched', resultText: null, isScored: false }),
+      entry({ id: 'absent', entryStatus: 'absent', resultText: 'absent' }),
+      entry({
+        id: 'judge-change',
+        entryStatus: 'withdrawn',
+        withdrawalReasonCode: 'judge_change',
+        resultText: null,
+        isScored: false,
+      }),
+    ];
+    const rows = [...neverAccepted, ...accepted];
+
+    it('leaves them out of entries at closing and the fee', () => {
+      const result = resolveAKCTrialSecretaryReportPolicy('2027-06-12', rows);
+
+      expect(entriesAtClosing(rows).map(row => row.id)).toEqual(accepted.map(row => row.id));
+      // Withdrawn, scratched and absent dogs stay billed (MYK9-445); only the
+      // AKC judge-change withdrawal comes off.
+      expect(result).toMatchObject({
+        ok: true,
+        totalEntries: 5,
+        excludedRuns: 1,
+        paidRuns: 4,
+        formattedTotal: '22.00',
+      });
+    });
+
+    it('agrees with the certification page and the results file', () => {
+      const tallies = tallyReportEntries(rows);
+      expect(entriesAtClosing(rows)).toHaveLength(tallies.numEntries + tallies.numWithdrawals);
+    });
+
+    it('still bills a declined dog the judge scored', () => {
+      const scored = entry({ id: 'scored', entryStatus: 'not_accepted', resultText: 'qualified' });
+      expect(entriesAtClosing([scored])).toEqual([scored]);
+    });
+
+    it('drives the Print button the same way', () => {
+      const predicate = reportRowPredicate('trial-secretary-report');
+      expect(neverAccepted.some(row => predicate?.(row))).toBe(false);
+      expect(accepted.every(row => predicate?.(row))).toBe(true);
+    });
   });
 
   it.each([

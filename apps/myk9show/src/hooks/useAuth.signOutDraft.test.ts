@@ -8,7 +8,13 @@ const auth = vi.hoisted(() => ({
 }));
 const draft = vi.hoisted(() => ({ clearWizardDraft: vi.fn() }));
 
+const marks = vi.hoisted(() => ({
+  markShowDraftSignedOut: vi.fn(),
+  signedInAccountId: vi.fn(),
+}));
+
 vi.mock('@/store/wizardStore.owner', () => draft);
+vi.mock('@/store/showDraftCleanup', () => marks);
 vi.mock('@/lib/supabase', () => ({
   supabase: {
     auth: {
@@ -56,6 +62,17 @@ describe('useAuth sign-out and the unfinished show draft', () => {
     act(() => auth.listener?.('SIGNED_OUT', null));
 
     await waitFor(() => expect(draft.clearWizardDraft).toHaveBeenCalledTimes(1));
+  });
+
+  // MYK9-3556: noted before the cleanup code is loaded, which can fail.
+  it('notes which account signed out, even when the cleanup cannot run', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    draft.clearWizardDraft.mockRejectedValue(new Error('chunk not cached'));
+    await signedIn();
+    act(() => auth.listener?.('INITIAL_SESSION', { user: { id: 'user-a' } }));
+    act(() => auth.listener?.('SIGNED_OUT', null));
+
+    expect(marks.markShowDraftSignedOut).toHaveBeenCalledWith('user-a');
   });
 
   it('keeps the draft when the sign-out fails', async () => {

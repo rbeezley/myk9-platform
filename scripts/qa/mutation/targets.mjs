@@ -67,15 +67,10 @@ export const MUTATION_TARGET_DEFS = {
   },
   'replication-conflict': {
     mutate: [
-      'packages/replication/src/conflict/ConflictResolver.ts',
       'packages/replication/src/conflict/detectDirtyRowConflict.ts',
       'packages/replication/src/core/ReplicatedTableConflict.ts',
     ],
     testFiles: [
-      'packages/replication/src/conflict/ConflictManager.test.ts',
-      'packages/replication/src/conflict/ConflictResolver.lww.test.ts',
-      'packages/replication/src/conflict/ConflictResolver.merge.test.ts',
-      'packages/replication/src/conflict/ConflictResolver.test.ts',
       'packages/replication/src/conflict/detectDirtyRowConflict.fieldGroups.test.ts',
       'packages/replication/src/conflict/detectDirtyRowConflict.instants.test.ts',
       'packages/replication/src/conflict/detectDirtyRowConflict.outcomes.test.ts',

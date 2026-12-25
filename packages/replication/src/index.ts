@@ -31,21 +31,13 @@ export type {
   PerformanceReport,
   SyncProgress,
   SyncFailure,
-  Conflict,
-  ResolutionContext,
-  ConflictStrategy,
-  ConflictResolutionResult,
-  FieldAuthority,
   TableFilter,
   QueryOptions,
   CacheStats,
   ReplicatedReadResult,
 } from './types';
 
-// Conflict Resolution
-export { ConflictResolver, conflictResolver } from './conflict/ConflictResolver';
-export { ConflictManager, conflictManager } from './conflict/ConflictManager';
-export type { ConflictEvent, ConflictEventType, ConflictStats } from './conflict/ConflictManager';
+// Conflict detection
 export {
   detectDirtyRowConflict,
   type DirtyRowComparePolicy,
@@ -63,49 +55,26 @@ export type {
   DatabaseManagerDependencies,
 } from './dependencies';
 
-export { noopLogger, noopDiagnostics, noopCorruptionHandler } from './dependencies';
+export { noopLogger } from './dependencies';
 
 // Constants
 export {
   // Database
   DB_NAME,
   DB_VERSION,
-  TOTAL_REPLICATED_TABLES,
   // Batch Operations
-  DEFAULT_CHUNK_SIZE,
   MAX_CHUNK_SIZE,
   // Sync Engine
   SYNC_INTERVAL_MS,
-  SYNC_BACKOFF_MULTIPLIER,
-  MAX_SYNC_BACKOFF_MS,
-  INITIAL_SYNC_BACKOFF_MS,
-  MAX_SYNC_RETRIES,
-  // Conflict Resolution
-  TIMESTAMP_PRECISION_TOLERANCE_MS,
-  MAX_CONFLICT_AGE_MS,
-  // Prefetch
-  PREFETCH_FRESH_WINDOW_MS,
-  PREFETCH_START_DELAY_MS,
-  PREFETCH_BATCH_INTERVAL_MS,
   // Debouncing
   NOTIFY_DEBOUNCE_MS,
-  DIRTY_ROW_DEBOUNCE_MS,
   // Initialization
-  TABLE_INIT_QUEUE_DELAY_MS,
   DB_INIT_TIMEOUT_MS,
   INIT_RETRY_DELAY_MS,
   GET_ALL_TIMEOUT_MS,
   CIRCUIT_BREAKER_THRESHOLD,
-  // Replication Manager
-  SUBSCRIPTION_HEALTH_CHECK_INTERVAL_MS,
-  SUBSCRIPTION_INIT_TIMEOUT_MS,
-  MAX_CONCURRENT_SUBSCRIPTIONS,
   // Optimistic Updates
   MAX_OPTIMISTIC_UPDATE_RETRIES,
-  OPTIMISTIC_UPDATE_BACKOFF_BASE_MS,
-  // Transaction
-  MAX_TRANSACTION_DURATION_MS,
-  TRANSACTION_ABORT_DELAY_MS,
 } from './constants';
 
 // Core classes

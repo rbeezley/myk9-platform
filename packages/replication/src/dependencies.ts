@@ -60,13 +60,3 @@ export const noopLogger: Logger = {
   error: () => {},
   debug: () => {},
 };
-
-/**
- * Default no-op diagnostics
- */
-export const noopDiagnostics: LogDiagnostics = () => {};
-
-/**
- * Default no-op corruption handler
- */
-export const noopCorruptionHandler: HandleDatabaseCorruption = () => {};

@@ -9,6 +9,7 @@ import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { logger } from '@/services/LoggingService';
 import { getWaitlistOffersByClass } from '@/services/database/waitlists';
+import { matchesDogSearch } from './dogSearch';
 import type { WaitlistOffer } from './types';
 
 export function useWaitlistOffers(
@@ -39,10 +40,7 @@ export function useWaitlistOffers(
   });
 
   const { offers, runOutOffers } = useMemo(() => {
-    const search = searchTerm.toLowerCase();
-    const matches = (offer: WaitlistOffer) =>
-      !search ||
-      [offer.dog?.call_name, offer.dog?.name].some(name => name?.toLowerCase().includes(search));
+    const matches = (offer: WaitlistOffer) => matchesDogSearch(offer, searchTerm);
     return {
       offers: (offersQuery.data?.open ?? []).filter(matches),
       runOutOffers: (offersQuery.data?.runOut ?? []).filter(matches),

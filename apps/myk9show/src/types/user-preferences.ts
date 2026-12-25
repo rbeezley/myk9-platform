@@ -5,6 +5,8 @@
  * Type definitions for user preferences system with cross-device synchronization
  */
 
+import type { IdListRecord } from '@/services/preferences/syncedIdList';
+
 // Matches actual user_preferences table in Supabase
 export type UserPreferencesRow = {
   id: string;
@@ -112,7 +114,12 @@ export interface DataPreferences {
    * The show tools starred into My Tools (MYK9-3255): catalogue ids only, never a show, link or
    * code. Absent until the first star; the newer list (by `changedAt`, ms) wins as a whole.
    */
-  showToolFavorites?: { ids: string[]; changedAt: number };
+  showToolFavorites?: IdListRecord;
+  /**
+   * The shows pinned to the sidebar (MYK9-3563): show ids only, two at most. Absent until the
+   * first pin; the newer list (by `changedAt`, ms) wins as a whole.
+   */
+  pinnedShows?: IdListRecord;
 }
 
 // Privacy preferences

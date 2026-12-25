@@ -13,9 +13,6 @@
 import type { Show } from '@/types/show-types';
 import { showsPaneGroupFor } from '@/components/shows/browse/showsPaneGroups';
 
-/** Kept from the single pin it grew out of, so a show pinned before stays pinned. */
-export const PINNED_SHOWS_KEY = 'myk9:current-show-choice';
-
 export const MAX_PINNED_SHOWS = 2;
 /** The sidebar never lists more shows than this; a second pin waits while today's show is on. */
 export const MAX_RAIL_SHOWS = 2;
@@ -86,23 +83,4 @@ export function truncateRailTitle(name: string, max: number = RAIL_LABEL_MAX): s
   const lastSpace = head.lastIndexOf(' ');
   const wholeWords = trimmed[max] === ' ' || lastSpace <= 0 ? head : head.slice(0, lastSpace);
   return `${wholeWords.trimEnd()}…`;
-}
-
-/** Per-device memory. Storage can throw (private window, blocked site data): the answer is "none". */
-export function readPinnedShowIds(): string[] {
-  try {
-    const stored = window.localStorage.getItem(PINNED_SHOWS_KEY);
-    return stored ? stored.split(',').filter(Boolean) : [];
-  } catch {
-    return [];
-  }
-}
-
-export function writePinnedShowIds(ids: readonly string[]): void {
-  try {
-    if (ids.length === 0) window.localStorage.removeItem(PINNED_SHOWS_KEY);
-    else window.localStorage.setItem(PINNED_SHOWS_KEY, ids.join(','));
-  } catch {
-    // A lost memory only means the rail falls back to the automatic pick.
-  }
 }

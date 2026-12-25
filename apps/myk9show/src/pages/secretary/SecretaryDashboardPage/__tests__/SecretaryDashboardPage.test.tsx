@@ -103,7 +103,8 @@ function renderPage() {
 describe('SecretaryDashboardPage', () => {
   beforeEach(() => {
     localStorage.clear();
-    useCurrentShowPinStore.setState({ pinnedIds: [] });
+    useCurrentShowPinStore.setState(useCurrentShowPinStore.getInitialState());
+    useCurrentShowPinStore.getState().load('user-1');
     mockCurrentShow.openShows = [];
     mockPendingEntries = [];
     mockScopes.value = [{ scopeType: ScopeType.CLUB, scopeId: 'club-1' }];
@@ -219,7 +220,7 @@ describe('SecretaryDashboardPage', () => {
     fireEvent.click(pinOf('Spring Trial'));
     fireEvent.click(pinOf('Fall Trial'));
     expect(pinned()).toEqual([]);
-    expect(localStorage.getItem('myk9:current-show-choice')).toBeNull();
+    expect(localStorage.getItem('myk9-pinned-shows:user-1')).toContain('"ids":[]');
 
     // A closed show offers no pin (Past starts collapsed; open it to look).
     fireEvent.click(screen.getByRole('button', { name: /Past shows/ }));
@@ -237,7 +238,7 @@ describe('SecretaryDashboardPage', () => {
     });
     mockUseMissionControlData.mockReturnValue({ shows: [past] as Show[], isLoading: false });
     mockCurrentShow.openShows = [past];
-    useCurrentShowPinStore.setState({ pinnedIds: ['unclosed'] });
+    useCurrentShowPinStore.getState().pin('unclosed', []);
     renderPage();
     fireEvent.click(screen.getByRole('button', { name: /Past shows/ }));
 

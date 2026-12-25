@@ -1,6 +1,6 @@
 import { useQuery, type UseQueryResult } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
-import { cacheStrategies } from '@/lib/queryClient';
+import { cacheStrategies, queryKeys } from '@/lib/queryClient';
 import type { TrialOfficials, UKCTrialReportOfficial } from '@/lib/reports/types';
 
 /**
@@ -95,9 +95,11 @@ export function useTrialOfficials(
   enabled: boolean
 ): UseQueryResult<TrialOfficials> {
   return useQuery({
-    queryKey: ['trial-officials', showId ?? ''],
+    queryKey: [...queryKeys.showOfficialReports(showId ?? ''), 'akc'],
     queryFn: () => fetchTrialOfficials(showId!),
     enabled: Boolean(showId) && enabled,
     ...cacheStrategies.moderate,
+    // A reset read must come back empty, not as the previous officials.
+    placeholderData: () => undefined,
   });
 }

@@ -3,6 +3,7 @@
  * Handles save, create, and publish operations
  */
 
+import { refreshShowOfficials } from '@/lib/showOfficialsCache';
 import {
   dayTrialNumbers,
   fallbackTrialName,
@@ -442,7 +443,7 @@ export function useShowCreationWizardActions({
           officials: show.officials,
           isOnline,
         });
-        queryClient.invalidateQueries({ queryKey: ['shows', realShowId, 'officials'] });
+        void refreshShowOfficials(queryClient, realShowId);
         if (deferredOffline > 0) {
           notifications.warning(officialsDeferredOfflineMessage(deferredOffline));
         }

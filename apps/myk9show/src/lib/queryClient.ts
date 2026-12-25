@@ -306,6 +306,8 @@ export const queryKeys = {
 
   // Show Officials
   showOfficials: (showId: string) => ['shows', showId, 'officials'] as const,
+  /** Prefix of the report reads that print the officials; see `refreshShowOfficials`. */
+  showOfficialReports: (showId: string) => ['show-official-reports', showId] as const,
 
   // Volunteers
   volunteers: (showId: string) => ['volunteers', showId] as const,

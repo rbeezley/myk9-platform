@@ -1,6 +1,6 @@
 import { useQuery, type UseQueryResult } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
-import { cacheStrategies } from '@/lib/queryClient';
+import { cacheStrategies, queryKeys } from '@/lib/queryClient';
 import type { UKCTrialReportContext } from '@/lib/reports/types';
 import { resolveTrialOfficials } from './useTrialOfficials';
 
@@ -56,9 +56,11 @@ export function useUKCTrialReportContext(
   enabled: boolean
 ): UseQueryResult<UKCTrialReportContext> {
   return useQuery({
-    queryKey: ['ukc-trial-report-context', showId ?? ''],
+    queryKey: [...queryKeys.showOfficialReports(showId ?? ''), 'ukc'],
     queryFn: () => fetchUKCTrialReportContext(showId!),
     enabled: Boolean(showId) && enabled,
     ...cacheStrategies.moderate,
+    // A reset read must come back empty, not as the previous officials.
+    placeholderData: () => undefined,
   });
 }

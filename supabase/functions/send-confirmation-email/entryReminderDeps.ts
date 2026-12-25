@@ -4,7 +4,11 @@
 // they are sent.
 
 import { readAllPages, type PageResult } from './pagedRead.ts';
-import { ENTRY_CLASS_EMBED, type ConfirmationEntry } from './entryConfirmations.ts';
+import {
+  ENTRY_CLASS_EMBED,
+  ENTRY_DOG_EMBED,
+  type ConfirmationEntry,
+} from './entryConfirmations.ts';
 import type { EntryConfirmationDeps } from './entryConfirmationRun.ts';
 import type { EntryReminderDeps } from './entryReminderRun.ts';
 
@@ -16,7 +20,7 @@ type Client = { from(table: string): any };
 const claimable = (staleBeforeIso: string) =>
   `reminder_email_sent_at.is.null,and(reminder_email_status.eq.pending,reminder_email_sent_at.lt.${staleBeforeIso})`;
 
-const REMINDER_ENTRY_SELECT = `id, show_id, trial_id, class_id, registration_id, handler_id, dog_id, armband, entry_fee, reminder_email_status, reminder_email_sent_at, updated_at, dog:dogs(name, call_name, breed, sex, owner_id), ${ENTRY_CLASS_EMBED}`;
+const REMINDER_ENTRY_SELECT = `id, show_id, trial_id, class_id, registration_id, handler_id, dog_id, armband, entry_fee, reminder_email_status, reminder_email_sent_at, updated_at, ${ENTRY_DOG_EMBED}, ${ENTRY_CLASS_EMBED}`;
 
 export function reminderDeps(
   supabase: Client,

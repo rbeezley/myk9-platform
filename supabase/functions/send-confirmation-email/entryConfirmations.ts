@@ -29,6 +29,10 @@ import { formatClassLabel } from '../generate-premium/trialJudges.ts';
 import { myShowsUrl } from '../_shared/exhibitorEmailDetails.ts';
 import { showPublicFacts } from '../_shared/showPublicFacts.ts';
 import { entryOwnerId } from '../_shared/exhibitorRecipient.ts';
+import {
+  resolveDogIdentityForOrganization,
+  type DogRegistrationLike,
+} from '../_shared/dogIdentity.ts';
 import type { HeritageEmailData } from './heritage-email.ts';
 import type { ConfirmationEmailRunRow } from './confirmation-email-shared.ts';
 import { registryEmailLanguage, type RegistryEmailLanguage } from './registryLanguage.ts';
@@ -137,6 +141,7 @@ export interface ConfirmationEntry {
     sex: string | null;
     /** MYK9-2506: the email goes to this person, the dog's owner. */
     owner_id?: string | null;
+    registrations?: readonly DogRegistrationLike[] | null;
   } | null;
   class: {
     name: string | null;
@@ -146,6 +151,9 @@ export interface ConfirmationEntry {
   } | null;
 }
 
+/** The dog embed both entry reads select. */
+export const ENTRY_DOG_EMBED =
+  'dog:dogs(name, call_name, breed, sex, owner_id, registrations:dog_registrations(id, organization, registered_name, is_primary, created_at))';
 /** The class embed both entry reads select (confirmation and reminder). */
 export const ENTRY_CLASS_EMBED = 'class:classes(name, level, element, section)';
 
@@ -403,8 +411,11 @@ export function buildConfirmationEmailData(args: {
     showTitle: show.name,
     dateRange: formatDateRange(show.start_date, show.end_date),
     salutation,
+    // MYK9-3554: the name the entry blank prints: this registry's registration.
     dogName: only
-      ? only.dog?.name?.trim() || dogLabel(only)
+      ? resolveDogIdentityForOrganization(only.dog?.registrations, registry.id).registeredName ||
+        only.dog?.name?.trim() ||
+        dogLabel(only)
       : joinNames(dogs.map(entry => dogLabel(entry))),
     dogCallName: only?.dog?.call_name ?? null,
     dogBreed: only?.dog?.breed ?? null,

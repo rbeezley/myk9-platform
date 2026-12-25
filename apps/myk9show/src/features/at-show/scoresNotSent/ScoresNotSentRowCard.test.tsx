@@ -31,6 +31,14 @@ function goOffline() {
   vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
 }
 
+const hang = () =>
+  retry.mockImplementation(
+    (_id, signal) =>
+      new Promise((_resolve, reject) => {
+        signal?.addEventListener('abort', () => reject(new Error('aborted')));
+      })
+  );
+
 const tryAgain = () =>
   act(async () => {
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
@@ -61,21 +69,56 @@ describe('ScoresNotSentRowCard Try again', () => {
 
   it('stops waiting on a hung sign-in lookup and says so', async () => {
     goOffline();
-    retry.mockImplementation(
-      (_id, signal) =>
-        new Promise((_resolve, reject) => {
-          signal?.addEventListener('abort', () => reject(new Error('aborted')));
-        })
-    );
+    hang();
     render(<ScoresNotSentRowCard row={ROW} />);
     vi.useFakeTimers();
 
     await tryAgain();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Trying...' })).toBeDisabled();
     await act(() => vi.advanceTimersByTimeAsync(TRY_AGAIN_TIMEOUT_MS));
 
     expect(screen.getByRole('alert')).toHaveTextContent(OFFLINE);
     expect(screen.getByRole('button', { name: 'Try again' })).toBeEnabled();
+  });
+
+  it('says myK9Show cannot be reached when the lookup hangs with no uplink', async () => {
+    hang();
+    render(<ScoresNotSentRowCard row={ROW} />);
+    vi.useFakeTimers();
+
+    await tryAgain();
+    await act(() => vi.advanceTimersByTimeAsync(TRY_AGAIN_TIMEOUT_MS));
+
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      "Can't reach myK9Show right now, so this score could not be tried again. It is still saved on this phone."
+    );
+  });
+
+  it('drops the message when signal returns', async () => {
+    goOffline();
+    retry.mockRejectedValue(new Error('no user'));
+    render(<ScoresNotSentRowCard row={ROW} />);
+    await tryAgain();
+    expect(screen.getByRole('alert')).toBeInTheDocument();
+
+    act(() => {
+      window.dispatchEvent(new Event('online'));
+    });
+
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('drops the message when the row moves on, and does not bring it back', async () => {
+    retry.mockRejectedValue(new Error('no user'));
+    const { rerender } = render(<ScoresNotSentRowCard row={ROW} />);
+    await tryAgain();
+    expect(screen.getByRole('alert')).toBeInTheDocument();
+
+    rerender(<ScoresNotSentRowCard row={{ ...ROW, state: 'waiting' }} />);
+    rerender(<ScoresNotSentRowCard row={ROW} />);
+
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
   it('asks to check the sign-in when the retry is refused online', async () => {
@@ -85,7 +128,7 @@ describe('ScoresNotSentRowCard Try again', () => {
     await tryAgain();
 
     expect(screen.getByRole('alert')).toHaveTextContent(
-      'This score could not be tried again. It is still saved on this phone. Check that you are signed in, then try again.'
+      'This score could not be tried again. It is still saved on this phone. Check your sign-in or passcode, then try again.'
     );
   });
 
@@ -94,6 +137,7 @@ describe('ScoresNotSentRowCard Try again', () => {
     render(<ScoresNotSentRowCard row={ROW} />);
 
     await tryAgain();
+    expect(screen.getByRole('alert')).toBeInTheDocument();
     await tryAgain();
 
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();

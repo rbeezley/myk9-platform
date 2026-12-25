@@ -28,5 +28,5 @@ export async function retryUnsentScore(ids: readonly string[]): Promise<string |
   if (retry.signal.aborted) {
     return `Can't reach myK9Show right now, so this score could not be tried again. ${KEPT} Try again in a moment.`;
   }
-  return `This score could not be tried again. ${KEPT} Check that you are signed in, then try again.`;
+  return `This score could not be tried again. ${KEPT} Check your sign-in or passcode, then try again.`;
 }

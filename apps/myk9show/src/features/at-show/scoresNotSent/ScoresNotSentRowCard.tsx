@@ -4,7 +4,7 @@
  * Removing asks first and names the dog and the score, because removing deletes the only copy,
  * and it removes only the score: a refused check-in or ring change on the same dog is kept.
  */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { AlertCircle, CloudUpload, History } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/alert-dialog';
@@ -17,7 +17,21 @@ import { removeScoreDescription } from './unsentScoreDetails';
 export function ScoresNotSentRowCard({ row }: { row: ScoresNotSentRow }) {
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [retrying, setRetrying] = useState(false);
   const [retryProblem, setRetryProblem] = useState<string | null>(null);
+  // MYK9-3576: the message describes one attempt. Drop it when the row moves on or signal
+  // returns, or it goes on saying something that is no longer true.
+  const attemptKey = `${row.state}:${row.retryIds.join()}`;
+  const [messageKey, setMessageKey] = useState(attemptKey);
+  if (messageKey !== attemptKey) {
+    setMessageKey(attemptKey);
+    setRetryProblem(null);
+  }
+  useEffect(() => {
+    const clear = () => setRetryProblem(null);
+    window.addEventListener('online', clear);
+    return () => window.removeEventListener('online', clear);
+  }, []);
   const refused = row.state === 'refused';
   const needsPerson = row.state !== 'waiting';
 
@@ -85,10 +99,17 @@ export function ScoresNotSentRowCard({ row }: { row: ScoresNotSentRow }) {
               className="min-h-11 px-4"
               disabled={busy}
               onClick={() =>
-                void act(async () => setRetryProblem(await retryUnsentScore(row.retryIds)))
+                void act(async () => {
+                  setRetrying(true);
+                  try {
+                    setRetryProblem(await retryUnsentScore(row.retryIds));
+                  } finally {
+                    setRetrying(false);
+                  }
+                })
               }
             >
-              Try again
+              {retrying ? 'Trying...' : 'Try again'}
             </Button>
           )}
           {row.removeIds.length > 0 && (

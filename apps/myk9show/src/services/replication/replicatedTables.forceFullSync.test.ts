@@ -28,6 +28,7 @@ vi.mock('@/services/database/supabaseClient', () => ({
 import { ReplicatedTrialsTable } from './ReplicatedTrialsTable';
 import { ReplicatedClassesTable } from './ReplicatedClassesTable';
 import { ReplicatedShowsTable } from './ReplicatedShowsTable';
+import { ReplicatedWaitlistEntriesTable } from './ReplicatedWaitlistEntriesTable';
 import { classColumnsBackfill } from './classReplicaColumnBackfill';
 
 const tables = [
@@ -53,6 +54,23 @@ describe.each(tables)('%s table sync forceFullSync', (_name, make) => {
   it('stays incremental by default', async () => {
     await make().sync('scope-1');
     expect(engine.mock.calls[0]?.[3]).toMatchObject({ forceFullSync: false });
+  });
+});
+
+// MYK9-3558: undoing a draw hard-deletes waitlist rows; only a full sync removes them.
+describe('waitlist table sync forceFullSync', () => {
+  beforeEach(() => {
+    engine.mockClear();
+  });
+
+  it('passes forceFullSync: true to the engine when asked', async () => {
+    await new ReplicatedWaitlistEntriesTable().sync('', { forceFullSync: true });
+    expect(engine.mock.calls[0]?.[3]).toMatchObject({ forceFullSync: true });
+  });
+
+  it('stays incremental by default', async () => {
+    await new ReplicatedWaitlistEntriesTable().sync();
+    expect(engine.mock.calls[0]?.[3]).not.toMatchObject({ forceFullSync: true });
   });
 });
 

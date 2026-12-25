@@ -3,7 +3,18 @@ import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { render } from '@/test/utils/testUtils';
 
-const { rpcMock } = vi.hoisted(() => ({ rpcMock: vi.fn() }));
+const { rpcMock, entriesSync, waitlistSync } = vi.hoisted(() => ({
+  rpcMock: vi.fn(),
+  entriesSync: vi.fn(),
+  waitlistSync: vi.fn(),
+}));
+
+vi.mock('@/services/replication/ReplicatedEntriesTable', () => ({
+  replicatedEntriesTable: { sync: entriesSync },
+}));
+vi.mock('@/services/replication/ReplicatedWaitlistEntriesTable', () => ({
+  replicatedWaitlistEntriesTable: { sync: waitlistSync },
+}));
 
 vi.mock('@/lib/supabase', () => ({
   supabase: {
@@ -33,6 +44,40 @@ describe('UndoDraw', () => {
   beforeEach(() => {
     rpcMock.mockReset();
     rpcMock.mockResolvedValue({ error: null });
+    entriesSync.mockReset().mockResolvedValue({ success: true });
+    waitlistSync.mockReset().mockResolvedValue({ success: true });
+  });
+
+  // MYK9-3558: an incremental pass never sees the places an undo removes.
+  it('re-reads the whole entry list and waitlist after the undo', async () => {
+    const user = userEvent.setup();
+    render(<UndoDraw showId="show-1" status={allowed} />);
+    await confirmUndo(user, 'Missed one');
+    await waitFor(() =>
+      expect(entriesSync).toHaveBeenCalledWith('show-1', { forceFullSync: true })
+    );
+    expect(waitlistSync).toHaveBeenCalledWith('', { forceFullSync: true });
+  });
+
+  it('stays busy until this device has dropped the removed places', async () => {
+    let finish = () => {};
+    entriesSync.mockReturnValue(new Promise<void>(resolve => (finish = resolve)));
+    const client = new QueryClient();
+    const invalidate = vi.spyOn(client, 'invalidateQueries');
+    const user = userEvent.setup();
+    render(
+      <QueryClientProvider client={client}>
+        <UndoDraw showId="show-1" status={allowed} />
+      </QueryClientProvider>
+    );
+    await confirmUndo(user, 'Missed one');
+    await waitFor(() => expect(entriesSync).toHaveBeenCalled());
+    expect(screen.getByRole('button', { name: 'Undoing the draw…' })).toBeDisabled();
+    expect(invalidate).not.toHaveBeenCalled();
+    finish();
+    await waitFor(() =>
+      expect(invalidate).toHaveBeenCalledWith({ queryKey: ['waitlist', 'show-1'] })
+    );
   });
 
   it('undoes with the reason she typed', async () => {

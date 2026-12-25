@@ -78,7 +78,14 @@ vi.mock('@/hooks/queries/useDogsDatabase', () => ({
 vi.mock('@tanstack/react-query', async () => ({
   ...(await vi.importActual('@tanstack/react-query')),
   useQuery: () => mockUseQueryResult(),
-  useQueryClient: () => ({ setQueryData: vi.fn() }),
+  useQueryClient: () => ({
+    setQueryData: vi.fn(),
+    fetchQuery: (options: { queryFn: () => Promise<boolean> }) => options.queryFn(),
+  }),
+}));
+const { mockSelfCheckin } = vi.hoisted(() => ({ mockSelfCheckin: vi.fn() }));
+vi.mock('@/hooks/queries/selfCheckinBatch', () => ({
+  createSelfCheckinBatchLoader: () => mockSelfCheckin,
 }));
 vi.mock('@myk9/notifications', () => ({
   buildYourTurnPayload: vi.fn(() => ({ id: '1', type: 'your_turn' })),
@@ -92,7 +99,10 @@ vi.mock('@/features/at-show/dogFavoritesSync', () => ({
 }));
 // The channel-status hook has its own tests; here it would add a second subscriber.
 vi.mock('@/hooks/useShowChannelsLive', () => ({ useShowChannelsLive: () => false }));
-vi.mock('@/utils/conflictDetection', () => ({ detectConflicts: vi.fn(() => []) }));
+vi.mock('@/utils/conflictDetection', () => ({
+  STORED_CLASS_IN_PROGRESS: 'in_progress',
+  detectConflicts: vi.fn(() => []),
+}));
 const { mockReadClaims } = vi.hoisted(() => ({ mockReadClaims: vi.fn() }));
 // The server's claim state per own entry (MYK9-1969); empty = no answer, the class flag decides.
 vi.mock('@/hooks/queries/useMyEntryQueuePlaces', () => ({ readOwnClaimStates: mockReadClaims }));
@@ -117,6 +127,7 @@ describe('useNotificationMonitor alerts only on changes seen while open', () => 
     setShowNudgeRandom(() => 0);
     mockReadClaims.mockResolvedValue(new Map());
     vi.clearAllMocks();
+    mockSelfCheckin.mockResolvedValue(true);
     mockPreferences.enabled = true;
     mockAuth.userId = 'auth-user-1';
     mockUseShowDayData.mockReturnValue({ activeShows: [{ showId: 'show-1' }] });
@@ -156,13 +167,13 @@ describe('useNotificationMonitor alerts only on changes seen while open', () => 
   };
 
   const inProgress: NotificationSnapshot = {
-    classes: [classRow({ status: 'In Progress' })],
+    classes: [classRow({ status: 'in_progress' })],
     entries: [entry({ check_in_status: 'no-status' })],
   };
 
   // MYK9-2855: scoring done but the secretary has not posted results yet.
   const scoringFinalized: NotificationSnapshot = {
-    classes: [classRow({ status: 'Complete', is_scoring_finalized: true })],
+    classes: [classRow({ status: 'completed', is_scoring_finalized: true })],
     entries: [entry({ is_scored: true })],
   };
 
@@ -170,7 +181,7 @@ describe('useNotificationMonitor alerts only on changes seen while open', () => 
   const finalized: NotificationSnapshot = {
     classes: [
       classRow({
-        status: 'Complete',
+        status: 'completed',
         is_scoring_finalized: true,
         results_released_at: '2026-06-19T16:00:00.000Z',
       }),
@@ -180,7 +191,7 @@ describe('useNotificationMonitor alerts only on changes seen while open', () => 
 
   function withInRing(inRingEntryId: string): NotificationSnapshot {
     return {
-      classes: [classRow({ status: 'In Progress' })],
+      classes: [classRow({ status: 'in_progress' })],
       entries: [
         entry({
           id: 'in-ring-a',
@@ -200,8 +211,8 @@ describe('useNotificationMonitor alerts only on changes seen while open', () => 
   it('delivers nothing on mount or remount for a class already finalized and one already In Progress', () => {
     loadSnapshot({
       classes: [
-        classRow({ status: 'Complete', results_released_at: '2026-06-19T16:00:00.000Z' }),
-        classRow({ id: 'class-2', status: 'In Progress' }),
+        classRow({ status: 'completed', results_released_at: '2026-06-19T16:00:00.000Z' }),
+        classRow({ id: 'class-2', status: 'in_progress' }),
       ],
       entries: [
         entry({ is_scored: true }),
@@ -216,7 +227,7 @@ describe('useNotificationMonitor alerts only on changes seen while open', () => 
   });
 
   it('does not announce results when scoring finalizes but results_released_at is still null', async () => {
-    loadSnapshot({ classes: [classRow({ status: 'Complete' })], entries: [entry()] });
+    loadSnapshot({ classes: [classRow({ status: 'completed' })], entries: [entry()] });
     renderHook(() => useNotificationMonitor());
 
     mockRefetch.mockResolvedValue({ data: scoringFinalized });
@@ -241,7 +252,7 @@ describe('useNotificationMonitor alerts only on changes seen while open', () => 
   });
 
   it('announces results once when results_released_at is set while mounted', async () => {
-    loadSnapshot({ classes: [classRow({ status: 'Complete' })], entries: [entry()] });
+    loadSnapshot({ classes: [classRow({ status: 'completed' })], entries: [entry()] });
     renderHook(() => useNotificationMonitor());
     expect(mockDeliver).not.toHaveBeenCalled();
 
@@ -253,7 +264,7 @@ describe('useNotificationMonitor alerts only on changes seen while open', () => 
     expect(mockDeliver).toHaveBeenCalledTimes(1);
   });
 
-  it('announces class-starting and a check-in reminder when a class goes In Progress', () => {
+  it('announces class-starting and a check-in reminder when a class goes in_progress', async () => {
     loadSnapshot(pending);
     const { rerender } = renderHook(() => useNotificationMonitor());
     expect(mockDeliver).not.toHaveBeenCalled();
@@ -262,23 +273,42 @@ describe('useNotificationMonitor alerts only on changes seen while open', () => 
     rerender();
     loadSnapshot({ ...inProgress });
     rerender();
+    await act(async () => {});
 
     expect(countOf('class_starting')).toBe(1);
     expect(countOf('check_in_reminder')).toBe(1);
   });
 
-  it('reminds about a new unchecked entry that appears in a class already In Progress', () => {
-    loadSnapshot({ classes: [classRow({ status: 'In Progress' })], entries: [entry()] });
+  it.each([
+    ['is turned off for the class', () => mockSelfCheckin.mockResolvedValue(false)],
+    ['cannot be read', () => mockSelfCheckin.mockRejectedValue(new Error('offline'))],
+  ])('sends no check-in reminder when self check-in %s', async (_why, arrange) => {
+    arrange();
+    loadSnapshot(pending);
+    const { rerender } = renderHook(() => useNotificationMonitor());
+
+    loadSnapshot(inProgress);
+    rerender();
+    await act(async () => {});
+
+    expect(mockSelfCheckin).toHaveBeenCalledWith('class-1');
+    expect(countOf('class_starting')).toBe(1);
+    expect(countOf('check_in_reminder')).toBe(0);
+  });
+
+  it('reminds about a new unchecked entry that appears in a class already running', async () => {
+    loadSnapshot({ classes: [classRow({ status: 'in_progress' })], entries: [entry()] });
     const { rerender } = renderHook(() => useNotificationMonitor());
 
     const withNewEntry: NotificationSnapshot = {
-      classes: [classRow({ status: 'In Progress' })],
+      classes: [classRow({ status: 'in_progress' })],
       entries: [entry(), entry({ id: 'owned-entry-2', check_in_status: 'no-status' })],
     };
     loadSnapshot(withNewEntry);
     rerender();
     loadSnapshot({ ...withNewEntry });
     rerender();
+    await act(async () => {});
 
     expect(countOf('class_starting')).toBe(0);
     expect(countOf('check_in_reminder')).toBe(1);
@@ -327,14 +357,14 @@ describe('useNotificationMonitor alerts only on changes seen while open', () => 
   // re-baselines from a refetch taken the moment it is visible again.
   it('re-baselines after the app was hidden, then alerts on later changes', async () => {
     await withVisibility(async setVisibility => {
-      loadSnapshot({ classes: [classRow({ status: 'Complete' })], entries: [entry()] });
+      loadSnapshot({ classes: [classRow({ status: 'completed' })], entries: [entry()] });
       renderHook(() => useNotificationMonitor());
 
       await setVisibility('hidden');
       // While away: the class finalizes and the in-ring dog changes.
       const whileAway: NotificationSnapshot = {
         classes: [
-          classRow({ status: 'Complete', results_released_at: '2026-06-19T16:00:00.000Z' }),
+          classRow({ status: 'completed', results_released_at: '2026-06-19T16:00:00.000Z' }),
         ],
         entries: [entry({ id: 'in-ring-b', dog_id: 'dog-b', check_in_status: 'in-ring' }), entry()],
       };
@@ -367,7 +397,7 @@ describe('useNotificationMonitor alerts only on changes seen while open', () => 
       await setVisibility('visible');
       expect(mockRefetch).toHaveBeenCalledOnce();
 
-      refetchFresh({ classes: [classRow({ status: 'In Progress' })], entries: [entry()] });
+      refetchFresh({ classes: [classRow({ status: 'in_progress' })], entries: [entry()] });
       await emitShowChange();
 
       expect(countOf('class_starting')).toBe(1);
@@ -378,7 +408,7 @@ describe('useNotificationMonitor alerts only on changes seen while open', () => 
   it('keeps the away baseline through a failed refetch that returns cached data', async () => {
     await withVisibility(async setVisibility => {
       const before: NotificationSnapshot = {
-        classes: [classRow({ status: 'Complete' })],
+        classes: [classRow({ status: 'completed' })],
         entries: [entry()],
       };
       loadSnapshot(before);
@@ -398,7 +428,7 @@ describe('useNotificationMonitor alerts only on changes seen while open', () => 
       // The next successful fetch carries what changed while away.
       const whileAway: NotificationSnapshot = {
         classes: [
-          classRow({ status: 'Complete', results_released_at: '2026-06-19T16:00:00.000Z' }),
+          classRow({ status: 'completed', results_released_at: '2026-06-19T16:00:00.000Z' }),
         ],
         entries: [entry({ id: 'in-ring-b', dog_id: 'dog-b', check_in_status: 'in-ring' }), entry()],
       };
@@ -428,7 +458,7 @@ describe('useNotificationMonitor alerts only on changes seen while open', () => 
   it('keeps the away baseline through a refresh that started while hidden', async () => {
     await withVisibility(async setVisibility => {
       const before: NotificationSnapshot = {
-        classes: [classRow({ status: 'Complete' })],
+        classes: [classRow({ status: 'completed' })],
         entries: [entry()],
       };
       loadSnapshot(before);
@@ -452,7 +482,7 @@ describe('useNotificationMonitor alerts only on changes seen while open', () => 
 
       const whileAway: NotificationSnapshot = {
         classes: [
-          classRow({ status: 'Complete', results_released_at: '2026-06-19T16:00:00.000Z' }),
+          classRow({ status: 'completed', results_released_at: '2026-06-19T16:00:00.000Z' }),
         ],
         entries: [entry({ id: 'in-ring-b', dog_id: 'dog-b', check_in_status: 'in-ring' }), entry()],
       };
@@ -494,7 +524,7 @@ describe('useNotificationMonitor alerts only on changes seen while open', () => 
   it('lets a later successful poll end the away baseline after a failed resume refresh', async () => {
     await withVisibility(async setVisibility => {
       const before: NotificationSnapshot = {
-        classes: [classRow({ status: 'Complete' })],
+        classes: [classRow({ status: 'completed' })],
         entries: [entry()],
       };
       loadSnapshot(before);
@@ -511,7 +541,7 @@ describe('useNotificationMonitor alerts only on changes seen while open', () => 
       // The 30-second poll lands, requested after the resume: a baseline.
       const whileAway: NotificationSnapshot = {
         classes: [
-          classRow({ status: 'Complete', results_released_at: '2026-06-19T16:00:00.000Z' }),
+          classRow({ status: 'completed', results_released_at: '2026-06-19T16:00:00.000Z' }),
         ],
         entries: [entry({ id: 'in-ring-b', dog_id: 'dog-b', check_in_status: 'in-ring' }), entry()],
         startedAt: Date.now(),
@@ -540,7 +570,7 @@ describe('useNotificationMonitor alerts only on changes seen while open', () => 
 
   it('re-baselines on a user change instead of bursting alerts for the new user', () => {
     loadSnapshot({
-      classes: [classRow({ status: 'Complete' }), classRow({ id: 'class-2' })],
+      classes: [classRow({ status: 'completed' }), classRow({ id: 'class-2' })],
       entries: [
         entry({ is_scored: true }),
         entry({ id: 'owned-entry-2', class_id: 'class-2', check_in_status: 'no-status' }),
@@ -551,8 +581,8 @@ describe('useNotificationMonitor alerts only on changes seen while open', () => 
     mockAuth.userId = 'auth-user-2';
     loadSnapshot({
       classes: [
-        classRow({ status: 'Complete', results_released_at: '2026-06-19T16:00:00.000Z' }),
-        classRow({ id: 'class-2', status: 'In Progress' }),
+        classRow({ status: 'completed', results_released_at: '2026-06-19T16:00:00.000Z' }),
+        classRow({ id: 'class-2', status: 'in_progress' }),
       ],
       entries: [
         entry({ is_scored: true }),

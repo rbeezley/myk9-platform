@@ -38,3 +38,11 @@ describe('a class with work left never drops off the Finish list (MYK9-3591)', (
     }
   );
 });
+
+describe('where the unfinished line sits (MYK9-3591)', () => {
+  it('comes before sending the results', () => {
+    const keys = listFor('needs-checking').map(item => item.key);
+
+    expect(keys.indexOf('unfinished')).toBeLessThan(keys.indexOf('akc-results-file'));
+  });
+});

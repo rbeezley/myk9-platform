@@ -40,6 +40,8 @@ export interface FinishListItem {
   isJudgeSignOff?: true;
   /** A registry submission line: Finish lists it under Wrap up with Close (MYK9-3249). */
   isSubmission?: true;
+  /** Listed, but nothing to do about it yet, so never the next step (MYK9-3591). */
+  notYet?: true;
 }
 
 export interface FinishListOptions {
@@ -332,10 +334,18 @@ export function buildFinishList(
 ): FinishListItem[] {
   const items = left.lines
     .map(line => itemFor(showId, line, left.releasedAndInitialed, options))
-    .filter((item): item is FinishListItem => item !== null);
+    .filter((item): item is FinishListItem => item !== null)
+    // With classes still to run, "to post" counts them too; only a finished one can be posted.
+    .map(item =>
+      item.key === 'unreleased' && options.judgingAhead && !left.phaseCounts['ready-to-release']
+        ? { ...item, notYet: true as const }
+        : item
+    );
   const unfinished = left.unfinishedClassIds;
   if (unfinished.length > 0) {
-    items.push({
+    // Ahead of the submission: a score to check comes before sending it anywhere.
+    const submission = items.findIndex(item => item.isSubmission);
+    items.splice(submission === -1 ? items.length : submission, 0, {
       key: 'unfinished',
       state: 'open',
       opensClassList: true,

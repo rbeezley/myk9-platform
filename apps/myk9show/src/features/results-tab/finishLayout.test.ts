@@ -39,6 +39,15 @@ describe('an unpublished show (MYK9-3591)', () => {
   });
 });
 
+describe('posting ahead of judging (MYK9-3591)', () => {
+  it('does not promote a line with nothing to do about it yet', () => {
+    const items = [item('unreleased', 'open', { notYet: true }), item('payment-due', 'open')];
+    const layout = layoutFinishList(items, { judgeDaysShown: false, stage: stage() });
+
+    expect(layout.next?.key).toBe('payment-due');
+  });
+});
+
 describe('layoutFinishList (MYK9-3249)', () => {
   const items = [
     item('pending-review', 'open'),

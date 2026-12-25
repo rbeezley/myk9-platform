@@ -710,17 +710,9 @@ describe('ResultsFinishRow: where the show stands (MYK9-3591)', () => {
     expect(line.closest('[data-next-step]')).toBeNull();
   });
 
-  it('claims nothing about being ready while the send is owed', async () => {
-    const list = renderShow([row('a', 'done')]);
-
-    expect(await list.findByRole('link', { name: 'Send results to AKC' })).toBeInTheDocument();
-    expect(list.queryByText('Ready to close')).toBeNull();
-  });
-
-  it('words the close step as ready, saying what it cannot tell', () => {
+  it('never claims the show is ready: it offers Close and says nothing else (MYK9-3591)', () => {
     render(
       <FinishNextStep
-        ready
         item={{
           key: 'close',
           state: 'open',
@@ -731,9 +723,9 @@ describe('ResultsFinishRow: where the show stands (MYK9-3591)', () => {
       />
     );
 
-    expect(screen.getByText('Ready to close')).toBeInTheDocument();
+    expect(screen.queryByText(/ready|every check/i)).toBeNull();
     expect(screen.getByRole('link', { name: 'Close the show' })).toHaveAccessibleDescription(
-      /cannot tell whether results were printed/
+      'Next step'
     );
   });
 });

@@ -145,7 +145,6 @@ export function ResultsFinishRow({
   // The judge-day column answers the initials line itself, so that line is not listed again.
   const layout = layoutFinishList(items, { judgeDaysShown: judgeDays !== undefined, stage });
   const { next, work, advice, wrapUp } = layout;
-  const ready = next?.key === 'close' && layout.openCount === 0 && layout.unknownCount === 0;
   const packet = onOpenAfterShow && trials.length > 0 && !closed;
   const ref = useRef<HTMLElement>(null);
   const headingId = useId();
@@ -180,7 +179,7 @@ export function ResultsFinishRow({
         />
       )}
       {stage.before && <FinishNotStarted />}
-      {next && <FinishNextStep item={next} ready={ready} inline={flaggedList(next)} />}
+      {next && <FinishNextStep item={next} inline={flaggedList(next)} />}
       <div
         className={cn(
           'grid gap-x-8 gap-y-5',

@@ -43,6 +43,7 @@ export function layoutFinishList(
       : items.find(
           item =>
             item.state === 'open' &&
+            !item.notYet &&
             !(unpublished && item.key === 'close') &&
             !(
               judgingAhead &&
@@ -99,7 +100,7 @@ export function finishSubline(layout: FinishLayout, stage: FinishStage): string 
     return stage.startsOn ? `The show starts ${stage.startsOn}` : 'No dogs scored yet';
   }
   const left = openCount > 0 ? `${itemCount(openCount)} left before closing` : null;
-  const idle = stage.unpublished ? 'Publish the show before closing' : 'Ready to close';
+  const idle = stage.unpublished ? 'Publish the show before closing' : 'Nothing left on this list';
   return [left, notChecked].filter(Boolean).join(' · ') || idle;
 }
 
@@ -120,9 +121,7 @@ export function wrapUpNote(
     if (stage.unpublished) return 'A show can be closed once it is published.';
     if (stage.before) return 'Available any time';
     const remaining = layout.openCount + layout.unknownCount;
-    return remaining > 0
-      ? `${itemCount(remaining)} still open. You can still close.`
-      : 'Ready to close';
+    return remaining > 0 ? `${itemCount(remaining)} still open. You can still close.` : undefined;
   }
   if (item.state !== 'open' || !isFirstSend(item) || stage.before) {
     return item.note;
@@ -133,8 +132,7 @@ export function wrapUpNote(
     find('unfinished')?.label ??
     (find('unreleased')?.state === 'open' ? 'some classes are not posted' : null);
   if (gap) return `Results not complete: ${gap}.`;
-  const unchecked = find('unknown-counts') !== undefined || find('unreleased')?.state === 'unknown';
-  return unchecked ? item.note : 'Results are ready to send.';
+  return item.note;
 }
 
 /** The verb on the promoted button. */

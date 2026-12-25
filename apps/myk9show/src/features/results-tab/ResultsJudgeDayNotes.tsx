@@ -36,6 +36,7 @@ export function ResultsJudgeDayNotes({
               key={record.key}
               showId={showId}
               judgeId={record.judgeId}
+              judgeName={record.judgeName}
               day={record.day}
             />
           )

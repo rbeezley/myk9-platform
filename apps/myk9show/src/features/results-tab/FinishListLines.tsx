@@ -21,30 +21,19 @@ function StateMark({ state }: { state: FinishListItem['state'] }) {
   return <Mark className="h-5 w-5 flex-none text-muted-foreground" aria-hidden="true" />;
 }
 
-const READY_TEXT =
-  'Every check myK9 can make is done. It cannot tell whether results were printed.';
-
 /**
  * The next step, promoted above both columns (MYK9-3249): the first line that can be acted on,
  * shown here once and not again below. The whole card is one link; its filled "button" is the
  * page's one primary action. A line whose action is inline (off-desk pull flags) has no link, so
- * the card holds that inline list instead. `ready` = nothing is left but closing.
+ * the card holds that inline list instead.
  */
-export function FinishNextStep({
-  item,
-  ready,
-  inline,
-}: {
-  item: FinishListItem;
-  ready: boolean;
-  inline?: ReactNode;
-}) {
+export function FinishNextStep({ item, inline }: { item: FinishListItem; inline?: ReactNode }) {
   const detailId = useId();
-  const subtitle = ready ? READY_TEXT : (item.deadlineText ?? 'Next step');
+  const subtitle = item.deadlineText ?? 'Next step';
   const body = (
     <>
       <span className="min-w-0 flex-1">
-        <span className="block font-semibold">{ready ? 'Ready to close' : item.label}</span>
+        <span className="block font-semibold">{item.label}</span>
         <span id={detailId}>
           <span className="block text-sm text-muted-foreground">{subtitle}</span>
           {item.note && <span className="block text-sm text-muted-foreground">{item.note}</span>}
@@ -61,13 +50,7 @@ export function FinishNextStep({
     </>
   );
   return (
-    <div
-      data-next-step={item.key}
-      className={cn(
-        'rounded-lg border',
-        ready ? 'border-success/40 bg-success/10' : 'border-primary/20 bg-primary/5'
-      )}
-    >
+    <div data-next-step={item.key} className="rounded-lg border border-primary/20 bg-primary/5">
       {item.href === null ? (
         <div className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center">{body}</div>
       ) : (

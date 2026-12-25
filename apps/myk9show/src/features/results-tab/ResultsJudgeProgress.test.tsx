@@ -561,7 +561,7 @@ describe('ResultsJudgeProgress', () => {
       renderRow();
 
       expect(await screen.findByText(/did not arrive/)).toHaveTextContent(
-        'The email to pat@example.com did not arrive.'
+        'Pat Donovan: the email to pat@example.com did not arrive.'
       );
       expect(mocks.previewJudgeRecipient).toHaveBeenCalledWith({
         showId: 'show-1',
@@ -608,7 +608,7 @@ describe('ResultsJudgeProgress', () => {
       renderRow();
 
       expect(await screen.findByText(/marked this as spam/)).toHaveTextContent(
-        'pat@example.com was emailed this record. The judge marked this as spam.'
+        'Pat Donovan: pat@example.com was emailed this record. The judge marked this as spam.'
       );
       expect(screen.queryByText(/did not arrive/)).toBeNull();
     });
@@ -654,7 +654,7 @@ describe('ResultsJudgeProgress', () => {
         renderRow();
 
         expect(await screen.findByText(/have not heard whether it arrived/)).toHaveTextContent(
-          'The email to pat@example.com was sent, but we have not heard whether it arrived.'
+          'Pat Donovan: the email to pat@example.com was sent, but we have not heard whether it arrived.'
         );
         await vi.advanceTimersByTimeAsync(60_000);
         expect(mocks.previewJudgeRecipient).toHaveBeenCalledTimes(1);

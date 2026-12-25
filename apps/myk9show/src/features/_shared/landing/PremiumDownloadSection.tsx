@@ -1,6 +1,7 @@
 import { useState, type CSSProperties } from 'react';
 import { isPremiumFilePublished, openPublishedPremium } from '@/features/premium/usePublishInfo';
 import type { Show } from '@/types/show-types';
+import { usePublicSubmission } from './publicSubmission';
 
 interface PremiumDownloadSectionProps {
   show: Show | null | undefined;
@@ -34,7 +35,26 @@ export const PREMIUM_DOWNLOAD_LABEL = 'Download premium (PDF)';
  * `get-premium-download` for a fresh signed URL (anon-callable for a public show), exactly as
  * the secretary's PremiumDownloadCard does.
  */
-export function PremiumDownloadSection({ show, className, style }: PremiumDownloadSectionProps) {
+export function PremiumDownloadSection(props: PremiumDownloadSectionProps) {
+  // MYK9-3496: the entry blank sits with the premium, so all eight styles place it for free.
+  const { blank } = usePublicSubmission();
+  return (
+    <>
+      <PremiumDownload {...props} />
+      {blank && (
+        <section
+          aria-label="Entry blank"
+          className={props.className}
+          style={{ color: 'currentColor', ...props.style }}
+        >
+          {blank}
+        </section>
+      )}
+    </>
+  );
+}
+
+function PremiumDownload({ show, className, style }: PremiumDownloadSectionProps) {
   const [state, setState] = useState<'idle' | 'opening' | 'failed'>('idle');
   const showId = show?.id;
   // MYK9-2054: a club that publishes its own premium may share it as a link; the page offers

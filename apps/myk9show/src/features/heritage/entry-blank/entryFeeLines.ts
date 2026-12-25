@@ -32,7 +32,7 @@ function priceText(prices: readonly number[]): string {
 
 const levelName = (c: FeeClass) => c.level ?? '';
 const className = (c: FeeClass) =>
-  [c.level, c.section, c.element || c.name].filter(Boolean).join(' ');
+  [c.level, c.section === '-' ? '' : c.section, c.element || c.name].filter(Boolean).join(' ');
 
 /** A level bought whole is named once; otherwise each of its classes is named. */
 function classNames(group: readonly FeeClass[], all: readonly FeeClass[]): string[] {
@@ -72,13 +72,14 @@ export function entryFeeLines(show: FeeShow, classes: readonly FeeClass[]): stri
   if (groups.size === 0) return [priceText(pricesOf(undefined))];
   if (groups.size === 1) return [priceText(JSON.parse([...groups.keys()][0]!) as number[])];
 
+  // The same class at two prices (two trials) cannot say which line it belongs on. Checked on
+  // class names, before a whole level is collapsed to its name.
+  const perGroup = [...groups.values()].flatMap(group => [...new Set(group.map(className))]);
+  if (groups.size > MAX_FEE_LINES || new Set(perGroup).size !== perGroup.length) return [VARIES];
   const named = [...groups].map(([key, group]) => ({
     prices: JSON.parse(key) as number[],
     names: classNames(group, classes),
   }));
-  // A name priced two ways (the same class in two trials) cannot say which line it belongs on.
-  const names = named.flatMap(line => line.names);
-  if (named.length > MAX_FEE_LINES || new Set(names).size !== names.length) return [VARIES];
   return named
     .sort((a, b) => (a.prices[0] ?? 0) - (b.prices[0] ?? 0))
     .map(line => `${priceText(line.prices)} (${line.names.join(', ')})`);

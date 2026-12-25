@@ -84,6 +84,7 @@ interface SecretaryInput {
   cityStateZip?: string | null;
   email?: string | null;
   emailSubject?: string | null;
+  methods?: EntryBlankMailTo['methods'];
 }
 
 interface EntryInput {
@@ -393,6 +394,7 @@ export function buildEntryBlankProps(opts: BuildEntryBlankOptions): EntryBlankPr
     cityStateZip: secretary.cityStateZip ?? null,
     email: secretary.email ?? null,
     emailSubject: secretary.emailSubject ?? null,
+    ...(secretary.methods && { methods: secretary.methods }),
   };
 
   const timezone = getTrialTimezone(sortedTrials[0]);

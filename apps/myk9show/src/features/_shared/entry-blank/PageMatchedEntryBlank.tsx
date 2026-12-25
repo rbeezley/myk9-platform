@@ -186,21 +186,25 @@ export function PageMatchedEntryBlank({
 
         <Section theme={theme} title="6. Where to send it">
           <View style={{ flexDirection: 'row', gap: 14, marginTop: 4, ...theme.panelStyle }}>
-            <View style={{ flex: 1 }}>
-              <Text style={bold}>Mail with payment</Text>
-              {mailing.map(line => (
-                <Text key={line}>{line}</Text>
-              ))}
-              {!mailTo.poBox && !mailTo.cityStateZip && (
-                <Text>See the premium list for the address</Text>
-              )}
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={bold}>Email a PDF to</Text>
-              <Text>{mailTo.email?.trim() || 'See the premium list for the address'}</Text>
-              {mailTo.emailSubject && <Text>Subject: {mailTo.emailSubject}</Text>}
-              <Text>Include payment confirmation</Text>
-            </View>
+            {mailTo.methods?.mail !== false && (
+              <View style={{ flex: 1 }}>
+                <Text style={bold}>Mail with payment</Text>
+                {mailing.map(line => (
+                  <Text key={line}>{line}</Text>
+                ))}
+                {!mailTo.poBox && !mailTo.cityStateZip && (
+                  <Text>See the premium list for the address</Text>
+                )}
+              </View>
+            )}
+            {mailTo.methods?.email !== false && (
+              <View style={{ flex: 1 }}>
+                <Text style={bold}>Email a PDF to</Text>
+                <Text>{mailTo.email?.trim() || 'See the premium list for the address'}</Text>
+                {mailTo.emailSubject && <Text>Subject: {mailTo.emailSubject}</Text>}
+                <Text>Include payment confirmation</Text>
+              </View>
+            )}
             <View style={{ flex: 1 }}>
               <Text style={bold}>Entries close</Text>
               <Text>{props.closeDate ?? 'See the premium list'}</Text>

@@ -31,6 +31,11 @@ import {
   pickLateEntryContact,
 } from '@/features/_shared/landing/lateEntryContactContext';
 import { useShowOfficials } from '@/hooks/queries/useShowOfficials';
+import { PublicEntryBlank } from '@/features/_shared/landing/PublicEntryBlank';
+import {
+  PublicSubmissionContext,
+  paperEntryMethods,
+} from '@/features/_shared/landing/publicSubmission';
 import { PreviewExitBar } from './PreviewExitBar';
 import { AllShowsBar, useScrollToTopOnShow, untilClosed } from './ShowPublicLanding.frame';
 import { VolunteerOfferBar, showTakesVolunteerOffers } from './VolunteerOfferBar';
@@ -258,6 +263,31 @@ export function ShowPublicLanding({
     ]
   );
 
+  // Paper entries follow the show's window, not the online switches: a club with card payments
+  // paused still takes a mailed check.
+  const secretary = officialsQuery.data?.secretaries[0];
+  const methods = paperEntryMethods(show, secretary);
+  const takesPaper =
+    (methods.mail || methods.email) &&
+    fullState !== 'full' &&
+    show.status !== 'cancelled' &&
+    !hasShowHappened(previewShow) &&
+    entryPendingReason !== 'not_yet_open' &&
+    entryPendingReason !== 'window_unknown' &&
+    untilClosed(entryWindow.closesAt, true) === true;
+  const submission = {
+    ...methods,
+    blank: takesPaper ? (
+      <PublicEntryBlank
+        show={show}
+        style={publicShowStyle}
+        trials={landingTrials}
+        secretary={secretary}
+        methods={methods}
+      />
+    ) : null,
+  };
+
   return (
     <>
       {isManagerDraftPreview && !embedded && <PreviewExitBar showId={show.id} />}
@@ -288,14 +318,16 @@ export function ShowPublicLanding({
               <EntryWindowProvider value={entryWindow}>
                 <PendingEntryCopyProvider value={pendingCopy}>
                   <ShowFullStateContext.Provider value={fullState}>
-                    {fullState === 'waitlist' && <FullShowNotice />}
-                    <StyledLanding
-                      show={previewShow}
-                      trial={landingTrials[0] ?? null}
-                      allTrials={landingTrials}
-                      hasEntryClassInventory={hasEntryClassInventory}
-                      entryPendingReason={effectivePendingReason}
-                    />
+                    <PublicSubmissionContext.Provider value={submission}>
+                      {fullState === 'waitlist' && <FullShowNotice />}
+                      <StyledLanding
+                        show={previewShow}
+                        trial={landingTrials[0] ?? null}
+                        allTrials={landingTrials}
+                        hasEntryClassInventory={hasEntryClassInventory}
+                        entryPendingReason={effectivePendingReason}
+                      />
+                    </PublicSubmissionContext.Provider>
                   </ShowFullStateContext.Provider>
                 </PendingEntryCopyProvider>
               </EntryWindowProvider>

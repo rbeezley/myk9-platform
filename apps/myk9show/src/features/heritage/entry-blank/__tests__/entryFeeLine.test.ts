@@ -122,6 +122,26 @@ describe('buildEntryBlankProps — entry fee (MYK9-3386)', () => {
     ).toBe('varies by class, see the premium list');
   });
 
+  // A whole-level line beside a one-class line would price that class twice.
+  it('points to the premium list when a level name would hide a second price', () => {
+    expect(
+      entryFee({ day_of_show_fee: null }, [
+        cls('a', 'Novice', 'Container', 25),
+        cls('b', 'Novice', 'Interior', 25),
+        { ...cls('c', 'Novice', 'Container', 40), trial_id: 'trial-2' },
+      ])
+    ).toBe('varies by class, see the premium list');
+  });
+
+  it('leaves a "-" section out of a class name', () => {
+    expect(
+      entryFee({ day_of_show_fee: null }, [
+        { ...cls('a', 'Master', 'Interior', 25), section: '-' },
+        { ...cls('b', 'Master', 'Buried', 40), section: '-' },
+      ])
+    ).toBe('$25.00 per class (Master Interior) | $40.00 per class (Master Buried)');
+  });
+
   it('points to the premium list rather than print more than four prices', () => {
     const classes = ['A', 'B', 'C', 'D', 'E'].map((level, i) =>
       cls(level, level, 'Buried', 20 + i)

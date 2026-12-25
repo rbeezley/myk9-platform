@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { PageShell } from '@/components/common/PageShell';
 import { isUnfollowToken, unfollowByToken } from './clubFollowApi';
@@ -11,12 +11,16 @@ import { isUnfollowToken, unfollowByToken } from './clubFollowApi';
  */
 const UnfollowPage: React.FC = () => {
   const [params] = useSearchParams();
+  const location = useLocation();
   const navigate = useNavigate();
-  // Read the private token once, then take it out of the address so support tickets, history and
-  // analytics never capture it.
-  const [token] = useState(() => params.get('t'));
+  // Take the private token out of the address so support tickets and analytics never capture it, and
+  // keep it in the history entry, which survives a reload or remount (MYK9-3565).
+  const token =
+    params.get('t') ?? (location.state as { unfollowToken?: string } | null)?.unfollowToken;
   useEffect(() => {
-    if (params.has('t')) navigate('/unfollow', { replace: true });
+    if (params.has('t')) {
+      navigate('/unfollow', { replace: true, state: { unfollowToken: params.get('t') } });
+    }
   }, [navigate, params]);
   const [state, setState] = useState<'ready' | 'working' | 'done' | 'failed'>('ready');
 

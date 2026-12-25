@@ -3,6 +3,7 @@ import { getRegistrySportName } from '@/features/registries';
 import { formatTrialLabel } from '@myk9/core';
 import { liveReportEntries } from '@/lib/reports/akcReportAccounting';
 import type { ReportProps } from '@/lib/reports/types';
+import { countUniqueDogs } from '@/lib/reports/countUniqueDogs';
 import { formatReportDate } from '@/lib/reports/reportUtils';
 
 type ClassGroup = { level: string; section: string; count: number };
@@ -28,7 +29,7 @@ export const TrialEntryCounts: React.FC<ReportProps> = ({
   }
 
   const uniquePeople = new Set(entries.map(e => e.handler)).size;
-  const uniqueDogs = new Set(entries.map(e => e.registrationNumber ?? e.callName)).size;
+  const uniqueDogs = countUniqueDogs(entries);
   const orgTitle = organization
     ? `${organization} ${getRegistrySportName(organization)}`
     : getRegistrySportName(organization);

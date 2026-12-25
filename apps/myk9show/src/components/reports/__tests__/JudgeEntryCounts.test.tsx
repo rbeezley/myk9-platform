@@ -125,4 +125,32 @@ describe('JudgeEntryCounts', () => {
     expect(screen.getAllByText('Judge to be announced')).toHaveLength(1);
     expect(screen.queryByText('TBD')).not.toBeInTheDocument();
   });
+
+  it('names the trial and day over each judge’s classes (MYK9-3527)', () => {
+    render(
+      <JudgeEntryCounts
+        {...baseProps}
+        allTrials={[
+          { id: 't1', date: '2026-03-14', name: 'Trial A', trialNumber: '1' },
+          { id: 't2', date: '2026-03-15', name: 'Trial B', trialNumber: '2' },
+        ]}
+        allClasses={[
+          { id: 'c2', trialId: 't2', element: 'Buried', level: 'Novice', judgeName: 'Dr. Smith' },
+          {
+            id: 'c1',
+            trialId: 't1',
+            element: 'Container',
+            level: 'Novice',
+            judgeName: 'Dr. Smith',
+          },
+        ]}
+      />
+    );
+    const tables = screen.getAllByRole('table');
+    expect(tables).toHaveLength(2);
+    expect(tables[0]).toHaveTextContent(/Trial A.*3\/14\/2026.*Container/);
+    expect(tables[0]).not.toHaveTextContent('Buried');
+    expect(tables[1]).toHaveTextContent(/Trial B.*3\/15\/2026.*Buried/);
+    expect(screen.getByText(/Dr\. Smith: 3 entries/)).toBeInTheDocument();
+  });
 });

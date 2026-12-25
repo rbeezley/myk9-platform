@@ -10,7 +10,6 @@ export type {
 export {
   getWaitlistByClass,
   getWaitlistOffersByClass,
-  getRegisteredNamesByDog,
   getClassesWithWaitlistCounts,
   bulkPromoteWaitlistEntries,
   closeWaitlistForClasses,

@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { cn } from '@/lib/utils';
 import { getEntryManagementHref } from '@/features/entry-operations/entryAttentionRoutes';
 import { ENTRY_LIST_LABELS } from './entryManagementViews';
@@ -17,6 +17,7 @@ export function EntryFormsViewSwitch({
   current: 'forms' | 'check-in';
   className?: string;
 }) {
+  const { search } = useLocation();
   const views = [
     {
       id: 'forms',
@@ -37,7 +38,8 @@ export function EntryFormsViewSwitch({
       {views.map(view => (
         <Link
           key={view.id}
-          to={view.to}
+          // Tapping the view you are on keeps its queue, search and filter.
+          to={view.id === current ? { search } : view.to}
           aria-current={view.id === current ? 'page' : undefined}
           className={cn(
             'flex min-h-11 flex-auto items-center justify-center rounded-md px-3 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',

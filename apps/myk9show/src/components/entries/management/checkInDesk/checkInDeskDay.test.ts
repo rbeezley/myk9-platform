@@ -47,6 +47,17 @@ describe('buildDeskDays', () => {
   });
 });
 
+describe('a cancelled class', () => {
+  it('keeps its runs on its own day', () => {
+    const days = buildDeskDays(
+      [cls('a', '2026-07-08'), cls('b', '2026-07-09', true)],
+      new Date('2026-07-08T15:00:00Z')
+    );
+    expect(days.dayOfClass.get('b')).toBe('2026-07-09');
+    expect(days.all).toEqual(['2026-07-08']);
+  });
+});
+
 describe('tallyDogs', () => {
   it('counts a dog as in only when every expected run is in, and as partly in otherwise', () => {
     expect(

@@ -19,7 +19,6 @@ import {
   buildDeskDays,
   deskDayName,
   deskDayTitle,
-  isViewingToday,
   rowsOnDay,
   tallyDay,
   tallyDogs,
@@ -31,7 +30,13 @@ import {
   writeCheckInFilter,
   type CheckInDeskFilter,
 } from './checkInDeskModel';
-import { deskOwedForms, deskOwedLines, type DeskOwedLine } from './deskAmountOwed';
+import {
+  AMOUNT_NOT_AVAILABLE,
+  deskOwedForms,
+  deskOwedLines,
+  type DeskOwedLine,
+} from './deskAmountOwed';
+import { useCheckInDeskUndo } from './useCheckInDeskUndo';
 import { classIdsOnDay } from './firstClassForExhibitor';
 import type { PeopleRosterClassInfo, PeopleRosterPerson } from './peopleRoster';
 import type { EntriesRefresh } from './entriesRefresh';
@@ -40,6 +45,7 @@ import { useDeskPull } from './useDeskPull';
 
 /** Below this much room (sidebar already taken out) the list and the exhibitor take turns. */
 const SPLIT_MIN_WIDTH = 720;
+const UNKNOWN_SUFFIX = AMOUNT_NOT_AVAILABLE.slice(AMOUNT_NOT_AVAILABLE.indexOf('mount'));
 const EXHIBITOR_NOUN = ['exhibitor', 'exhibitors'] as const;
 /** Where the desk's own bar pins: under the app header, and from `lg` under the show's too. */
 const STICKY_TOP =
@@ -48,8 +54,14 @@ const STICKY_TOP =
 function owedSummary(lines: readonly DeskOwedLine[]): string | null {
   const [first, ...rest] = lines;
   if (!first) return null;
-  return rest.length === 0 && first.label.startsWith('Owes') ? first.label : 'Balance due';
+  if (rest.length === 0) return first.label;
+  // Money that could not be read is never reported as owed.
+  return lines.every(line => line.label.endsWith(UNKNOWN_SUFFIX))
+    ? AMOUNT_NOT_AVAILABLE
+    : 'Balance due';
 }
+
+type FocusTarget = 'search' | 'check-in' | 'heading' | 'row' | 'day';
 
 interface CheckInDeskBoardProps {
   showId: string;
@@ -79,18 +91,18 @@ export function CheckInDeskBoard({
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [detailOpen, setDetailOpen] = useState(false);
   const [pickedDay, setPickedDay] = useState<string | null>(null);
-  const [undo, setUndo] = useState<{ subject: string; ids: readonly string[] } | null>(null);
-  const [focusRequest, setFocusRequest] = useState<{ target: 'search' | 'check-in' } | null>(null);
+  const [focusRequest, setFocusRequest] = useState<{ target: FocusTarget } | null>(null);
   const { ref: boardRef, width } = useElementWidth<HTMLDivElement>();
   const barRef = useRef<HTMLDivElement>(null);
   usePublishedHeightVar(barRef, '--desk-bar-h');
   const searchRef = useRef<HTMLDivElement>(null);
-  const detailRef = useRef<HTMLDivElement>(null);
   // A touch screen would raise its keyboard over the list, so focus is offered, not forced.
   const touch = useMediaQuery('(pointer: coarse)');
   const split = width === null || width >= SPLIT_MIN_WIDTH;
 
-  const { busyIds, error, errorIds, notice, setStatus } = useCheckInDeskActions(onRefreshEntries);
+  const { busyIds, error, errorIds, notice, setStatus, say } =
+    useCheckInDeskActions(onRefreshEntries);
+  const { offer, setOffer, undo } = useCheckInDeskUndo(setStatus, say);
   const rowsByEntryId = useMemo(
     () => new Map(people.flatMap(person => person.classRows.map(row => [row.entryId, row]))),
     [people]
@@ -100,8 +112,9 @@ export function CheckInDeskBoard({
   const dayClassIds = useMemo(() => classIdsOnDay(classes, now), [classes, now]);
   const days = useMemo(() => buildDeskDays(classes, now), [classes, now]);
   const day = pickedDay && days.all.includes(pickedDay) ? pickedDay : days.fallback;
-  const viewingToday = isViewingToday(days, day);
-  const filter = viewingToday ? readCheckInFilter(searchParams) : 'all';
+  // The filters ask about today's runs, so a show that is not running today has none to offer.
+  const filterable = days.today ? day === days.today : days.all.length === 0;
+  const filter = filterable ? readCheckInFilter(searchParams) : 'all';
   const tally = useMemo(() => tallyDay(people, days, day), [day, days, people]);
   // Every dog still waiting today, across all exhibitors, for the "what is left" line (MYK9-2963).
   const dogsWaitingToday = useMemo(
@@ -117,13 +130,15 @@ export function CheckInDeskBoard({
     const running = people.filter(person => rowsOnDay(person.classRows, days, day).length > 0);
     return running.length > 0 ? running : people;
   }, [day, days, people]);
+  const allIn = (person: PeopleRosterPerson) => {
+    const own = tallyDogs(rowsOnDay(person.classRows, days, day));
+    return own.total > 0 && own.in === own.total;
+  };
   const matching = (text: string, view: CheckInDeskFilter) => {
     const found = filterCheckInDesk(text.trim() ? people : onDay, text, view);
-    if (view !== 'checked-in') return found;
-    return found.filter(person => {
-      const own = tallyDogs(rowsOnDay(person.classRows, days, day));
-      return own.total > 0 && own.in === own.total;
-    });
+    if (view === 'all') return found;
+    // A run scored without a check-in still counts as arrived, so the two views never share anyone.
+    return found.filter(person => allIn(person) === (view === 'checked-in'));
   };
   const visible = matching(search, filter);
   const counts = {
@@ -135,20 +150,31 @@ export function CheckInDeskBoard({
     person,
     tally: tallyDogs(rowsOnDay(person.classRows, days, day)),
     owed: owedSummary(deskOwedLines(owedForms, person.id)),
+    pullFlagged: rowsOnDay(person.classRows, days, day).some(
+      row => row.checkInStatus === 'pulled' && row.deskStatusEditable
+    ),
   }));
   const selected = people.find(person => person.id === selectedId) ?? null;
   const showDetail = !split && detailOpen && selected !== null;
 
   useEffect(() => {
     if (!focusRequest) return;
-    if (focusRequest.target === 'search') {
-      searchRef.current?.querySelector('input')?.focus();
-    } else {
-      detailRef.current
-        ?.querySelector<HTMLButtonElement>('[data-checkin-primary]:not(:disabled)')
-        ?.focus();
-    }
-  }, [focusRequest]);
+    const find = (selector: string) => boardRef.current?.querySelector<HTMLElement>(selector);
+    const { target } = focusRequest;
+    const element =
+      target === 'search'
+        ? searchRef.current?.querySelector('input')
+        : target === 'check-in'
+          ? (find('[data-checkin-primary]:not(:disabled)') ?? find('[data-desk-heading]'))
+          : find(
+              {
+                heading: '[data-desk-heading]',
+                row: '[aria-current="true"]',
+                day: '[data-desk-day]',
+              }[target]
+            );
+    element?.focus();
+  }, [boardRef, focusRequest]);
 
   useEffect(() => {
     if (showDetail) boardRef.current?.scrollIntoView?.({ block: 'start' });
@@ -156,12 +182,16 @@ export function CheckInDeskBoard({
 
   const onSearch = (text: string) => {
     setSearch(text);
+    // Typing is always done at the list; a stacked screen must not swap it away mid-word.
+    setDetailOpen(false);
     if (!text.trim()) return;
     const found = matching(text, filter);
     setSelectedId(found.length === 1 ? found[0]!.id : null);
   };
 
   const onSearchKeyDown = (event: KeyboardEvent) => {
+    // The box's own "Clear search" button keeps its Enter.
+    if (!(event.target instanceof HTMLInputElement)) return;
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault();
       const at = visible.findIndex(person => person.id === selectedId);
@@ -169,7 +199,9 @@ export function CheckInDeskBoard({
       const person = visible[Math.max(0, Math.min(visible.length - 1, next))];
       if (person) setSelectedId(person.id);
     } else if (event.key === 'Enter') {
-      const person = selected ?? (visible.length === 1 ? visible[0] : undefined);
+      const person =
+        visible.find(candidate => candidate.id === selectedId) ??
+        (visible.length === 1 ? visible[0] : undefined);
       if (!person) return;
       event.preventDefault();
       setSelectedId(person.id);
@@ -180,7 +212,7 @@ export function CheckInDeskBoard({
 
   // Any other write retires the last Undo, so it can only take back the check-in just made.
   const write: typeof setStatus = (...args) => {
-    setUndo(null);
+    setOffer(null);
     return setStatus(...args);
   };
 
@@ -192,7 +224,7 @@ export function CheckInDeskBoard({
   ) => {
     const applied = await write(subject, ids, 'checked-in', line);
     if (applied.length === 0) return;
-    setUndo({ subject, ids: applied });
+    setOffer({ subject, ids: applied });
     if (!finishes || applied.length !== ids.length) return;
     // The exhibitor is done: ready for the next one in line.
     setSearch('');
@@ -200,22 +232,9 @@ export function CheckInDeskBoard({
     if (!touch) setFocusRequest({ target: 'search' });
   };
 
-  const undoCheckIn = () => {
-    if (!undo) return;
-    // Only what is still merely checked in: ringside may have moved a run on since.
-    const ids = undo.ids.filter(id => {
-      const row = rowsByEntryId.get(id);
-      return (
-        row?.deskStatusEditable &&
-        (row.checkInStatus === 'checked-in' || row.checkInStatus === 'no-status')
-      );
-    });
-    void write(undo.subject, ids, 'no-status', `Check-in undone for ${undo.subject}.`);
-  };
-
   const backToList = (focusSearch: boolean) => {
     setDetailOpen(false);
-    if (focusSearch) setFocusRequest({ target: 'search' });
+    setFocusRequest({ target: focusSearch ? 'search' : 'row' });
   };
 
   const setFilter = (next: CheckInDeskFilter) =>
@@ -265,7 +284,10 @@ export function CheckInDeskBoard({
               type="button"
               variant="outline"
               className="min-h-11"
-              onClick={() => setPickedDay(null)}
+              onClick={() => {
+                setPickedDay(null);
+                setFocusRequest({ target: 'day' });
+              }}
             >
               Back to today
             </Button>
@@ -315,26 +337,26 @@ export function CheckInDeskBoard({
                 autoFocus={!touch}
               />
             </div>
-            {viewingToday && (
+            {filterable && (
               <CheckInDeskFilterSwitch filter={filter} counts={counts} onSelect={setFilter} />
             )}
           </div>
         )}
-        <div className={cn('flex items-center gap-2 sm:flex-wrap', !notice && 'sr-only')}>
+        <div className={cn('flex items-center gap-2 sm:flex-wrap', !notice && !offer && 'sr-only')}>
           <p
             role="status"
             aria-live="polite"
             className="min-w-0 text-sm font-medium"
             data-testid="check-in-result"
           >
-            {notice ?? ''}
+            {notice ?? (offer ? error : null) ?? ''}
           </p>
-          {notice && undo && (
+          {offer && (notice || error) && (
             <Button
               type="button"
               variant="outline"
               className="min-h-11 shrink-0 gap-1.5"
-              onClick={undoCheckIn}
+              onClick={() => void undo()}
             >
               <Undo2 className="h-4 w-4" aria-hidden="true" />
               Undo
@@ -346,7 +368,7 @@ export function CheckInDeskBoard({
       {!showDetail && (
         <ListResultLine
           shown={visible.length}
-          total={onDay.length}
+          total={search.trim() ? people.length : onDay.length}
           noun={EXHIBITOR_NOUN}
           filtered={filter !== 'all' || search.trim() !== ''}
           onShowAll={() => {
@@ -360,33 +382,36 @@ export function CheckInDeskBoard({
         <div className="rounded-md border border-dashed p-4 text-sm text-muted-foreground">
           No exhibitors are entered for this show yet.
         </div>
-      ) : showDetail ? (
-        <div ref={detailRef}>{detail}</div>
       ) : (
+        // One tree for both layouts, so turning a tablet keeps the open picker and "View all days".
         <div className={cn(split && 'grid grid-cols-[minmax(15rem,20rem)_minmax(0,1fr)] gap-4')}>
-          <div
-            className={cn(
-              split &&
-                'sticky max-h-[calc(100dvh-var(--app-top-inset,3rem)-var(--desk-bar-h)-1rem)] self-start overflow-y-auto top-[calc(var(--app-top-inset,3rem)+var(--desk-bar-h))] lg:max-h-[calc(100dvh-var(--app-top-inset,3rem)-var(--show-header-h,0px)-3rem-var(--desk-bar-h)-1rem)] lg:top-[calc(var(--app-top-inset,3rem)+var(--show-header-h,0px)+3rem+var(--desk-bar-h))]'
-            )}
-          >
-            {visible.length === 0 ? (
-              <div className="rounded-md border border-dashed p-4 text-sm text-muted-foreground">
-                No exhibitors match this view.
-              </div>
-            ) : (
-              <CheckInDeskList
-                rows={listRows}
-                selectedId={selectedId}
-                onSelect={id => {
-                  setSelectedId(id);
-                  setDetailOpen(true);
-                }}
-              />
-            )}
-          </div>
-          {split && (
-            <div ref={detailRef} className="min-w-0">
+          {!showDetail && (
+            <div
+              key="list"
+              className={cn(
+                split &&
+                  'sticky max-h-[calc(100dvh-var(--app-top-inset,3rem)-var(--desk-bar-h)-1rem)] self-start overflow-y-auto top-[calc(var(--app-top-inset,3rem)+var(--desk-bar-h))] lg:max-h-[calc(100dvh-var(--app-top-inset,3rem)-var(--show-header-h,0px)-3rem-var(--desk-bar-h)-1rem)] lg:top-[calc(var(--app-top-inset,3rem)+var(--show-header-h,0px)+3rem+var(--desk-bar-h))]'
+              )}
+            >
+              {visible.length === 0 ? (
+                <div className="rounded-md border border-dashed p-4 text-sm text-muted-foreground">
+                  No exhibitors match this view.
+                </div>
+              ) : (
+                <CheckInDeskList
+                  rows={listRows}
+                  selectedId={selectedId}
+                  onSelect={id => {
+                    setSelectedId(id);
+                    setDetailOpen(true);
+                    if (!split) setFocusRequest({ target: 'heading' });
+                  }}
+                />
+              )}
+            </div>
+          )}
+          {(split || showDetail) && (
+            <div key="detail" className="min-w-0">
               {detail ?? (
                 <div className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">
                   <p className="font-medium text-foreground">Who is at the table?</p>

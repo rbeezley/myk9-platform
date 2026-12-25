@@ -7,10 +7,8 @@ import { useIsOnline } from '@/hooks/useNetworkStatus';
 import { ArmbandBadge } from '@/components/common/ArmbandBadge';
 
 import type { SecretaryCockpitClassEntry } from './cockpitClassEntries';
-import { readStoredCheckInFacts, type StoredCheckInFacts } from '@/services/show-day/checkInStatus';
-import { deskStatusEditableFor } from '@/components/entries/management/checkInDesk/deskEditable';
-import { mapEntryStatus } from '@/services/entryDisplay/entryStatusUiAdapter';
-import { mapClassEntryStatus } from '@/utils/entryManagementUtils';
+import { readStoredCheckInFacts } from '@/services/show-day/checkInStatus';
+import { canUndoCheckIn } from '@/components/entries/management/checkInDesk/canUndoCheckIn';
 
 import { useCheckInDismissalStore } from './checkInDismissalStore';
 import { waitingForCheckIn } from './CheckInFoldButton';
@@ -18,19 +16,6 @@ import type { ClassCheckIn } from './useClassCheckIn';
 
 const NAMES_SHOWN = 5;
 
-/**
- * Whether Undo may put this dog back: it is still checked in, and the Check-in desk would still let
- * its status change. A score does not touch the check-in status, so a dog scored since is kept.
- */
-function canUndoCheckIn(stored: StoredCheckInFacts | null): boolean {
-  if (!stored || stored.checkInStatus !== 'checked-in') return false;
-  return deskStatusEditableFor({
-    entryStatus: mapEntryStatus(stored.entryStatus),
-    classStatus: mapClassEntryStatus(stored.entryStatus),
-    checkInStatus: stored.checkInStatus,
-    isScored: stored.isScored,
-  });
-}
 const LIST_SCROLLS_AT = 'max-h-80 overflow-y-auto';
 
 function dogs(count: number): string {

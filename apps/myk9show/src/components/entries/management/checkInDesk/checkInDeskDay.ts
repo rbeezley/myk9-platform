@@ -35,14 +35,18 @@ export interface DeskDays {
 
 export function buildDeskDays(classes: readonly PeopleRosterClassInfo[], now: Date): DeskDays {
   const dayOfClass = new Map<string, string>();
+  const showDays = new Set<string>();
   let today: string | null = null;
   for (const cls of classes) {
-    if (!cls.trialDate || cls.cancelled) continue;
+    if (!cls.trialDate) continue;
     const day = cls.trialDate.slice(0, 10);
+    // A cancelled class's runs still belong to its day, but it does not make a show day.
     dayOfClass.set(cls.id, day);
+    if (cls.cancelled) continue;
+    showDays.add(day);
     if (isTrialDateToday(cls.trialDate, cls.timezone, now)) today = day;
   }
-  const all = [...new Set(dayOfClass.values())].sort();
+  const all = [...showDays].sort();
   const nowKey = now.toISOString().slice(0, 10);
   const fallback = today ?? all.find(day => day >= nowKey) ?? all.at(-1) ?? null;
   return { all, today, fallback, dayOfClass };

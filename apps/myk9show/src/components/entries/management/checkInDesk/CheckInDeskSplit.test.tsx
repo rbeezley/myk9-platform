@@ -8,7 +8,11 @@ import type { EntryManagementEntry } from '@/types/entry-management-types';
 import { resetReplica, writeReplicaRow } from './storedRowsReplica';
 import { StoredRowsDesk } from './storedRowsTestUtils';
 
-const h = vi.hoisted(() => ({ updateReplicatedCheckInStatus: vi.fn(), width: 1200 }));
+const h = vi.hoisted(() => ({
+  updateReplicatedCheckInStatus: vi.fn(),
+  readStoredCheckInFacts: vi.fn(),
+  width: 1200,
+}));
 
 vi.mock('@/services/replication/ReplicatedEntriesTable', async () => ({
   replicatedEntriesTable: (await import('./storedRowsReplica')).replicaEntriesTable,
@@ -18,6 +22,7 @@ vi.mock('@/services/replication/ReplicatedClassesTable', async () => ({
 }));
 vi.mock('@/services/show-day/checkInStatus', () => ({
   updateReplicatedCheckInStatus: h.updateReplicatedCheckInStatus,
+  readStoredCheckInFacts: h.readStoredCheckInFacts,
 }));
 vi.mock('@/hooks/useElementWidth', () => ({
   useElementWidth: () => ({ ref: { current: null }, width: h.width }),
@@ -89,6 +94,9 @@ const search = () => screen.getByPlaceholderText('Search name, dog, armband');
 const progress = () => screen.getByTestId('check-in-progress');
 const list = () => screen.getByRole('list', { name: 'Exhibitors' });
 
+/** What each run holds on the device, which Undo reads instead of the screen. */
+const stored = new Map<string, string>();
+
 describe('split-pane Check-in desk', () => {
   beforeEach(() => {
     h.width = 1200;
@@ -96,8 +104,16 @@ describe('split-pane Check-in desk', () => {
     h.updateReplicatedCheckInStatus.mockReset();
     h.updateReplicatedCheckInStatus.mockImplementation(async (id: string, status: string) => {
       writeReplicaRow(id, { entryStatus: 'confirmed', checkInStatus: status });
+      stored.set(id, status);
       return null;
     });
+    stored.clear();
+    h.readStoredCheckInFacts.mockReset();
+    h.readStoredCheckInFacts.mockImplementation(async (id: string) => ({
+      entryStatus: 'confirmed',
+      checkInStatus: stored.get(id) ?? 'no-status',
+      isScored: false,
+    }));
   });
 
   it('shows nobody until asked, then the one search match', async () => {
@@ -129,6 +145,21 @@ describe('split-pane Check-in desk', () => {
     expect(screen.queryByRole('button', { name: 'Undo' })).not.toBeInTheDocument();
   });
 
+  it('leaves a run ringside has moved on when undoing, and says so', async () => {
+    const { user } = renderDesk();
+    await user.type(search(), 'alice');
+    await user.click(screen.getByRole('button', { name: /^Check in both dogs/ }));
+    await waitFor(() => expect(progress()).toHaveTextContent('2 of 3 dogs checked in'));
+    stored.set('e2', 'conflict');
+
+    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(() =>
+      expect(screen.getByTestId('check-in-result')).toHaveTextContent('except 1 run changed')
+    );
+    expect(h.updateReplicatedCheckInStatus).toHaveBeenCalledWith('e1', 'no-status');
+    expect(h.updateReplicatedCheckInStatus).not.toHaveBeenCalledWith('e2', 'no-status');
+  });
+
   it('marks a partly checked-in exhibitor and lists the finished ones under Checked in', async () => {
     const { user } = renderDesk([
       entry('e1', 'Poppy', 'Alice Martin', '114', 'class-1', 'checked-in'),
@@ -142,6 +173,14 @@ describe('split-pane Check-in desk', () => {
     await user.click(screen.getByRole('radio', { name: /^Checked in/ }));
     expect(within(list()).queryByRole('button', { name: /^Alice/ })).not.toBeInTheDocument();
     expect(within(list()).getByRole('button', { name: /^Bea Moss/ })).toBeInTheDocument();
+  });
+
+  it('never lists a dog scored without a check-in as not checked in', async () => {
+    const scored = entry('e3', 'Biscuit', 'Bea Moss', '208');
+    const { user } = renderDesk([ENTRIES[0]!, { ...scored, isScored: true }]);
+    await user.click(screen.getByRole('radio', { name: /^Not checked in/ }));
+    expect(within(list()).queryByRole('button', { name: /^Bea Moss/ })).not.toBeInTheDocument();
+    expect(within(list()).getByRole('button', { name: /^Alice Martin/ })).toBeInTheDocument();
   });
 
   it('offers no one-tap check-in on another day', async () => {

@@ -59,39 +59,43 @@ export function CheckInDesk({
       </div>
     );
   }
-  if (unknown || readFailed) {
-    return (
-      <div className="space-y-3">
-        {viewSwitch}
-        <div className="rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm">
-          <p className="font-medium text-destructive">Couldn't load exhibitors.</p>
-          <p className="mt-1 text-muted-foreground">
-            We could not load the exhibitor list. Retry, or carry on from the class schedule.
-          </p>
-          <Button
-            variant="outline"
-            size="sm"
-            className="mt-3"
-            onClick={() => {
-              if (unknown) onRetry();
-              if (readFailed) void retry();
-            }}
-          >
-            Try again
-          </Button>
-        </div>
-      </div>
-    );
-  }
-
+  // The board stays mounted under a failed re-read, so the search, the chosen exhibitor, a pending
+  // Undo and an open pull question are all still there when it recovers.
+  const failed = unknown || readFailed;
   return (
-    <CheckInDeskBoard
-      showId={showId}
-      entries={entries}
-      classes={classes}
-      people={people}
-      now={now}
-      onRefreshEntries={onRefreshEntries}
-    />
+    <>
+      {failed && (
+        <div className="space-y-3">
+          {viewSwitch}
+          <div className="rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm">
+            <p className="font-medium text-destructive">Couldn't load exhibitors.</p>
+            <p className="mt-1 text-muted-foreground">
+              We could not load the exhibitor list. Retry, or carry on from the class schedule.
+            </p>
+            <Button
+              variant="outline"
+              size="sm"
+              className="mt-3"
+              onClick={() => {
+                if (unknown) onRetry();
+                if (readFailed) void retry();
+              }}
+            >
+              Try again
+            </Button>
+          </div>
+        </div>
+      )}
+      <div hidden={failed}>
+        <CheckInDeskBoard
+          showId={showId}
+          entries={entries}
+          classes={classes}
+          people={people}
+          now={now}
+          onRefreshEntries={onRefreshEntries}
+        />
+      </div>
+    </>
   );
 }

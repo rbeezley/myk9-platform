@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { CalendarDays, ChevronDown } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -16,6 +16,7 @@ export function CheckInDeskDayPicker({
   onSelect: (day: string) => void;
 }) {
   const [open, setOpen] = useState(false);
+  const toggleRef = useRef<HTMLButtonElement>(null);
   const label = deskDayTitle(day, days.today);
   if (days.all.length < 2) {
     return (
@@ -28,9 +29,11 @@ export function CheckInDeskDayPicker({
   return (
     <div className="flex flex-wrap items-center gap-2">
       <Button
+        ref={toggleRef}
         type="button"
         variant="outline"
         className="min-h-11 gap-1.5"
+        data-desk-day
         aria-expanded={open}
         onClick={() => setOpen(value => !value)}
       >
@@ -50,6 +53,7 @@ export function CheckInDeskDayPicker({
                 onClick={() => {
                   onSelect(option);
                   setOpen(false);
+                  toggleRef.current?.focus();
                 }}
               >
                 {deskDayTitle(option, days.today)}

@@ -154,6 +154,10 @@ describe('CheckInDesk money (MYK9-1937)', () => {
       '/shows/show-1/entries?registration=reg-1'
     );
     expect(card).not.toHaveTextContent(/\$/);
+    // The list never calls unread money a balance.
+    const row = screen.getByRole('button', { name: /^Alice Martin/ });
+    expect(row).toHaveTextContent('Amount not available');
+    expect(row).not.toHaveTextContent('Balance due');
   });
 
   it('says the amount is not available when the money could not be traced', () => {

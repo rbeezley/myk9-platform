@@ -9,6 +9,8 @@ export interface CheckInDeskListRow {
   tally: DeskTally;
   /** "Owes $40.00", or "Balance due" when one line cannot say it. */
   owed: string | null;
+  /** A pull the exhibitor flagged is still waiting for the desk's answer. */
+  pullFlagged: boolean;
 }
 
 /** Where one exhibitor stands: grey not in, amber partly in, green in (MYK9-3588). */
@@ -62,7 +64,7 @@ export function CheckInDeskList({
 
   return (
     <ul aria-label="Exhibitors" className="space-y-1.5 p-0.5">
-      {rows.map(({ person, tally, owed }) => {
+      {rows.map(({ person, tally, owed, pullFlagged }) => {
         const selected = person.id === selectedId;
         return (
           <li key={person.id}>
@@ -89,6 +91,9 @@ export function CheckInDeskList({
                   {dogsLine(person)}
                 </span>
                 {owed && <span className="block text-xs font-medium text-warning">{owed}</span>}
+                {pullFlagged && (
+                  <span className="block text-xs font-medium text-warning">Pull to confirm</span>
+                )}
               </span>
               <StatusChip tally={tally} />
             </button>

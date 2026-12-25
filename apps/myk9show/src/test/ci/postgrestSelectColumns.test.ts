@@ -18,7 +18,8 @@ import { parseSchema, selectProblems } from './postgrestSelectColumns';
  * Every `.from('<relation>')...select('<string>')` in app and package source is
  * checked against the generated database types (`qa:types-drift` compares those
  * with the live schema). Known limits, none of them checked here: a select built
- * by a function or from a function-local constant; a query started by a wrapper
+ * by a function or from a function-local constant; either branch of a ternary;
+ * `.join` on a named array (only an inline one is read); a query started by a wrapper
  * (`preferencesTable()`) or held in a variable; a `!hint`, or an embed of a real
  * relation the base has no foreign key to; filter and order column names.
  */

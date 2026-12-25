@@ -48,7 +48,7 @@ export const FK_HINT_TARGETS: Readonly<Record<string, string>> = {
 export const UNKNOWN_BASES: ReadonlyMap<string, string> = new Map<string, string>([
   [
     'view_authenticated_entry_results',
-    'owner-run view over entries, granted SELECT to authenticated only (20260624163000)',
+    'owner-run view over entries, granted SELECT to authenticated only (20261029043900)',
   ],
 ]);
 

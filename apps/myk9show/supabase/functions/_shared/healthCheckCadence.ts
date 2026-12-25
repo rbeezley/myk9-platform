@@ -81,6 +81,23 @@ export function healthCheckSourceStaleAfterMs(key: string): number {
     : healthCheckStaleAfterMs(key);
 }
 
+/** Cron jobs that run less often than daily, by jobname. The probe does not
+ * report a job's schedule; cronJobCadence.test.ts checks this list against the
+ * migrations. */
+const SLOW_CRON_JOB_INTERVAL_MS: Record<string, number> = {
+  // Mondays, 13:00 and 14:00 UTC.
+  'support-question-digest': 7 * 24 * 60 * 60 * 1000,
+};
+
+/** How old a cron job's last run may be before it is overdue. A slower job gets
+ * its own interval plus two hours, the allowance a daily job has in 26. */
+export function cronJobStaleAfterMs(jobname: string): number {
+  const interval = SLOW_CRON_JOB_INTERVAL_MS[jobname];
+  return interval === undefined
+    ? healthCheckSourceStaleAfterMs('background_jobs')
+    : interval + 2 * 60 * 60 * 1000;
+}
+
 export function shouldRunHealthCheck(key: string, mode: HealthCheckRunMode): boolean {
   return mode === 'full' || CONTINUOUS_HEALTH_CHECK_KEYS.includes(key as HealthCheckKey);
 }

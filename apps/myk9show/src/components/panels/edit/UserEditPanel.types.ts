@@ -1,3 +1,4 @@
+import type { PendingPhoto } from './formPhoto';
 import type { User as UserType, JudgeQualification } from '@/types/user-types';
 import type { EditPanelDeleteOption } from './EditPanelDelete';
 import type { EditPanelSaveContext, EditPanelVariant } from './EditPanelWrapper.types';
@@ -64,6 +65,8 @@ export interface UserFormData extends Record<string, unknown> {
   /** MYK9-2292 (ASCA §1.5.7): a judge's affiliation, free text; '' when none. Judges only. */
   judgeAffiliation: string;
   profileImage?: string;
+  /** Chosen but not yet uploaded. */
+  pendingPhoto?: PendingPhoto | null;
   judgeQualifications: JudgeQualification[];
   roles: string[];
   // Optional advanced fields

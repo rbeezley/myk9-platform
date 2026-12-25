@@ -209,9 +209,12 @@ describe('BasicInfoTab', () => {
       expect(screen.getByRole('button', { name: 'Add dog photo' })).toBeInTheDocument();
     });
 
-    it('names the photo action for a dog that already has a photo', () => {
+    it('names the photo action once a photo has been chosen', () => {
       renderBasicInfoTab(UserRole.EXHIBITOR, 'person-123', {
-        imageUrl: 'https://example.com/dog.jpg',
+        pendingPhoto: {
+          file: new File(['x'], 'dog.jpg', { type: 'image/jpeg' }),
+          previewUrl: 'data:image/jpeg;base64,eA==',
+        },
       });
       expect(screen.getByRole('button', { name: 'Change dog photo' })).toBeInTheDocument();
     });

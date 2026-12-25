@@ -1,3 +1,4 @@
+import type { PendingPhoto } from '../formPhoto';
 import type { MutableRefObject } from 'react';
 import type { Dog as DogType, Registration } from '@/types/dog-types';
 import { UserRole } from '@/types/auth-types';
@@ -74,7 +75,7 @@ export interface DogFormData extends Record<string, unknown> {
   weight: string;
   microchip: string;
   spayedNeutered: boolean;
-  imageUrl: string;
+  pendingPhoto: PendingPhoto | null;
 
   // Owner Information
   ownerId: string;
@@ -96,7 +97,7 @@ export const createInitialFormData = (): DogFormData => ({
   weight: '',
   microchip: '',
   spayedNeutered: false,
-  imageUrl: '',
+  pendingPhoto: null,
   ownerId: '',
   registrations: [],
 });

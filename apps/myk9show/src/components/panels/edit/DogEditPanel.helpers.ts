@@ -19,6 +19,7 @@ export const dogFormSchema = z.object({
   height: z.string(),
   microchip: z.string(),
   imageUrl: z.string().optional(),
+  pendingPhoto: z.custom<DogFormData['pendingPhoto']>().optional(),
   ownerId: z.string(),
   registrations: z.custom<Registration[]>(val => Array.isArray(val)),
   healthRecords: z.custom<DogType['healthRecords']>(

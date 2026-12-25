@@ -1,12 +1,13 @@
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { notifications } from '@/lib/notifications';
 import { ALLOWED_IMAGE_TYPES, MAX_FILE_SIZE } from '@/services/imageUploadService';
 import { shrinkImageFile, type ImageKind } from '@/utils/shrinkImage';
+import type { PendingPhoto } from '@/components/panels/edit/formPhoto';
 
 const ALLOWED_TYPES: readonly string[] = ALLOWED_IMAGE_TYPES;
 
 /**
- * Turn a chosen photo into the shrunk data URL a photo dialog previews and saves.
+ * Shrink a chosen photo and hand back its preview data URL and the shrunk file.
  *
  * Shrinking takes a moment, so only the newest pick may land: an earlier one, or one
  * still running when the dialog closes, is dropped. The old preview is cleared at once
@@ -15,7 +16,7 @@ const ALLOWED_TYPES: readonly string[] = ALLOWED_IMAGE_TYPES;
 export function usePhotoPick(
   kind: ImageKind,
   isOpen: boolean,
-  setPreview: (dataUrl: string | null) => void
+  setPreview: (dataUrl: string | null, file?: File) => void
 ) {
   const latest = useRef(0);
 
@@ -25,7 +26,7 @@ export function usePhotoPick(
 
   return useCallback(
     (file: File) => {
-      // A dropped file skips the input's `accept`, and this one is saved as it is read.
+      // A dropped file skips the input's `accept`.
       if (!ALLOWED_TYPES.includes(file.type)) {
         notifications.error('Please choose a JPEG, PNG, WebP, or GIF image.');
         return;
@@ -41,11 +42,22 @@ export function usePhotoPick(
         }
         const reader = new FileReader();
         reader.onload = ev => {
-          if (pick === latest.current) setPreview(ev.target?.result as string);
+          if (pick === latest.current) setPreview(ev.target?.result as string, photo);
         };
         reader.readAsDataURL(photo);
       });
     },
     [kind, setPreview]
   );
+}
+
+/** `usePhotoPick` for a panel that uploads on save: keeps the file with its preview. */
+export function usePendingPhotoPick(kind: ImageKind, isOpen: boolean) {
+  const [pick, setPick] = useState<PendingPhoto | null>(null);
+  const showPick = useCallback((previewUrl: string | null, file?: File) => {
+    setPick(previewUrl && file ? { file, previewUrl } : null);
+  }, []);
+  const handleFileUpload = usePhotoPick(kind, isOpen, showPick);
+  const clearPick = useCallback(() => setPick(null), []);
+  return { pick, clearPick, handleFileUpload };
 }

@@ -3,8 +3,6 @@ import { REGISTRATION_STATUS_VALUES, type Registration } from '@/types/dog-types
 import { parseLocalDateString } from '@/utils/dateLocal';
 import type { DogFormData } from './types';
 
-const MAX_IMAGE_URL_LENGTH = 7 * 1024 * 1024; // ~5 MB of image data as base64 (JS string length, not bytes)
-
 /**
  * Strict DOB parser. Only accepts ISO `YYYY-MM-DD` (what `<input type="date">`
  * produces) and rejects inputs that silently roll over like Feb 30 → March 1.
@@ -142,13 +140,8 @@ export const addDogSchema = z.object({
       'Microchip must be 9-20 alphanumeric characters'
     ),
   spayedNeutered: z.boolean(),
-  imageUrl: z
-    .string()
-    .max(MAX_IMAGE_URL_LENGTH, 'Photo is too large')
-    .refine(
-      val => !val || val.startsWith('data:image/') || /^https?:\/\//i.test(val),
-      'Photo must be an image'
-    ),
+  // Uploaded on save; the dog's row only ever gets the storage address (MYK9-3519).
+  pendingPhoto: z.custom<DogFormData['pendingPhoto']>(),
   registrations: registrationsSchema,
 });
 

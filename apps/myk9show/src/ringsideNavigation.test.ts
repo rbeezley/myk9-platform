@@ -186,6 +186,21 @@ describe('OFFLINE_SHELL_ALLOWLIST', () => {
     }
   );
 
+  it.each([
+    '/judge/scores-not-sent',
+    '/judge/scores-not-sent/',
+    '/judge/scores-not-sent?source=pwa',
+  ])('covers unsent scores path %s (MYK9-3575)', path => {
+    expect(covered(path)).toBe(true);
+  });
+
+  it.each(['/judge/scores-not-sentx', '/judge/scores-not-sent/extra'])(
+    'leaves %s untouched (MYK9-3575)',
+    path => {
+      expect(covered(path)).toBe(false);
+    }
+  );
+
   it.each(['/judge', '/judge/dashboardx', '/judge/dashboard/extra', '/judge/stats'])(
     'leaves %s untouched (MYK9-3568)',
     path => {

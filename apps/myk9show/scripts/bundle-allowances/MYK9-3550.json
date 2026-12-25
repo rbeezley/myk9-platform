@@ -1,0 +1,5 @@
+{
+  "issue": "MYK9-3550",
+  "kb": 4,
+  "reason": "About 3 KB of code to reuse the saved people directory only after the server confirms access, which avoids downloading the whole directory on each reload."
+}

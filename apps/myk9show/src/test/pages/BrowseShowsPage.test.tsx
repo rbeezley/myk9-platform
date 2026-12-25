@@ -99,8 +99,10 @@ vi.mock('@/components/rbac/PermissionGuard', () => ({
 vi.mock('@/styles/myk9-show-details.css', () => ({}));
 // Mock shared primitives
 vi.mock('@/components/common/PageShell', () => ({
-  PageShell: ({ children }: { children: React.ReactNode }) => (
-    <div data-testid="page-shell">{children}</div>
+  PageShell: ({ children, className }: { children: React.ReactNode; className?: string }) => (
+    <div data-testid="page-shell" className={className}>
+      {children}
+    </div>
   ),
 }));
 vi.mock('@/components/common/PageHeader', () => ({
@@ -643,6 +645,12 @@ describe('BrowseShowsPage - Tab Rendering Logic', () => {
   describe('Guest User Tab Rendering', () => {
     beforeEach(() => {
       setupMocks({ user: null });
+    });
+
+    // MYK9-3548: the page, not just its shell, has to clear the fixed header for a guest.
+    it('clears the fixed header', () => {
+      renderWithProviders(<BrowseShowsPage />);
+      expect(screen.getByTestId('page-shell').className).toContain('--app-header-height');
     });
 
     it('hides the tab strip for guests — Browse All is their only tab', async () => {

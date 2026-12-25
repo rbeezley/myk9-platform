@@ -58,10 +58,9 @@ const JudgeStatsSubTab = lazyWithRetry(() =>
 interface VisibilityGatedPodiumCardProps {
   cls: ClassResult;
   showId: string;
-  trialName?: string | undefined;
 }
 
-function VisibilityGatedPodiumCard({ cls, showId, trialName }: VisibilityGatedPodiumCardProps) {
+function VisibilityGatedPodiumCard({ cls, showId }: VisibilityGatedPodiumCardProps) {
   const classState = deriveClassState('completed', cls.resultsReleasedAt);
   const { showPlacement, isLoading } = useVisibleResultFields(
     showId,
@@ -73,7 +72,7 @@ function VisibilityGatedPodiumCard({ cls, showId, trialName }: VisibilityGatedPo
   if (isLoading) {
     return (
       <Card className="overflow-hidden">
-        <PlainCardHeading className={cls.className} trialName={trialName} />
+        <PlainCardHeading className={cls.className} trialName={cls.trialName} />
         <div className="flex items-center justify-center p-6">
           <LoadingSpinner />
         </div>
@@ -84,7 +83,7 @@ function VisibilityGatedPodiumCard({ cls, showId, trialName }: VisibilityGatedPo
   if (!showPlacement) {
     return (
       <Card className="overflow-hidden">
-        <PlainCardHeading className={cls.className} trialName={trialName} />
+        <PlainCardHeading className={cls.className} trialName={cls.trialName} />
         <div className="flex items-center justify-center p-6 text-sm text-muted-foreground">
           Results pending review
         </div>
@@ -95,7 +94,7 @@ function VisibilityGatedPodiumCard({ cls, showId, trialName }: VisibilityGatedPo
   return (
     <PodiumCard
       classTitle={cls.className}
-      trialName={trialName}
+      trialName={cls.trialName}
       placements={cls.placements}
       isPreliminary={!isResultFinal(cls.resultsReleasedAt, cls.judgeSignedOffAt)}
     />
@@ -168,7 +167,6 @@ function PodiumContent({ showId, availability, showKnown }: PodiumContentProps) 
   const { data: results = [], isLoading, error, refetch } = useShowResults(showId);
   const {
     data: classProgress = [],
-    isLoading: progressLoading,
     isError: progressError,
     refetch: refetchProgress,
   } = useShowClassProgress(showId);
@@ -205,9 +203,9 @@ function PodiumContent({ showId, availability, showKnown }: PodiumContentProps) 
   );
 
   const filtered = useMemo(
-    () => sortByTrial(filterClasses(results, filters).filter(matchesSearch), trials),
+    () => filterClasses(results, filters).filter(matchesSearch),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [results, filters, query, trials]
+    [results, filters, query]
   );
 
   const withPlacements = filtered;
@@ -220,9 +218,7 @@ function PodiumContent({ showId, availability, showKnown }: PodiumContentProps) 
     clearFilters(RESULTS_FILTER_KEYS);
   };
 
-  // The trial names come with the progress read; without waiting, cards would appear unnamed
-  // and then reorder.
-  if (isLoading || progressLoading) {
+  if (isLoading) {
     return <LoadingSpinner message="Loading results..." />;
   }
 
@@ -274,12 +270,7 @@ function PodiumContent({ showId, availability, showKnown }: PodiumContentProps) 
       ) : withPlacements.length > 0 ? (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {withPlacements.map(cls => (
-            <VisibilityGatedPodiumCard
-              key={cls.classId}
-              cls={cls}
-              showId={showId}
-              trialName={trials.get(cls.trialId)}
-            />
+            <VisibilityGatedPodiumCard key={cls.classId} cls={cls} showId={showId} />
           ))}
         </div>
       ) : (

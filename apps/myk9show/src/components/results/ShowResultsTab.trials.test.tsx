@@ -41,8 +41,9 @@ function progress(classId: string, trial: 'sat' | 'sun', element: string, releas
   };
 }
 
-function result(classId: string, trialId: string, element: string) {
+function result(classId: string, trialId: string, element: string, trialName?: string) {
   return {
+    trialName,
     classId,
     className: `${element} Novice`,
     element,
@@ -76,38 +77,29 @@ function cards() {
 }
 
 describe('ShowResultsTab trial names (MYK9-3517)', () => {
-  it('names the trial on every card and pending row, Saturday first', () => {
+  it('names the trial on every card and pending row, Saturday pending first', () => {
     setup(
-      // The database orders by element, so Sunday's Buried arrives ahead of Saturday's Container.
-      [
-        result('b-sun', 'sun', 'Buried'),
-        result('c-sun', 'sun', 'Container'),
-        result('c-sat', 'sat', 'Container'),
-      ],
-      [
-        progress('p-sun', 'sun', 'Exterior', false),
-        progress('p-sat', 'sat', 'Interior', false),
-        progress('b-sun', 'sun', 'Buried', true),
-        progress('c-sun', 'sun', 'Container', true),
-        progress('c-sat', 'sat', 'Container', true),
-      ]
+      [result('c-sat', 'sat', 'Container', SATURDAY), result('c-sun', 'sun', 'Container', SUNDAY)],
+      [progress('p-sun', 'sun', 'Exterior', false), progress('p-sat', 'sat', 'Interior', false)]
     );
 
-    expect(cards()).toEqual([
-      `Container Novice${SATURDAY}`,
-      `Buried Novice${SUNDAY}`,
-      `Container Novice${SUNDAY}`,
-    ]);
+    expect(cards()).toEqual([`Container Novice${SATURDAY}`, `Container Novice${SUNDAY}`]);
     expect(screen.getAllByRole('listitem').map(li => li.textContent)).toEqual([
       `Interior Novice${SATURDAY}Not scored yet`,
       `Exterior Novice${SUNDAY}Not scored yet`,
     ]);
   });
 
+  it('keeps the names on the cards when the class progress read has nothing', () => {
+    setup([result('c-sat', 'sat', 'Container', SATURDAY)], []);
+
+    expect(cards()).toEqual([`Container Novice${SATURDAY}`]);
+  });
+
   it('leaves a one-trial show as it was', () => {
     setup(
       [result('b', 'sat', 'Buried'), result('c', 'sat', 'Container')],
-      [progress('p', 'sat', 'Interior', false), progress('b', 'sat', 'Buried', true)]
+      [progress('p', 'sat', 'Interior', false)]
     );
 
     expect(cards()).toEqual(['Buried Novice', 'Container Novice']);

@@ -8,6 +8,7 @@ import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/services/database/supabaseClient';
 import { cacheStrategies } from '@/lib/queryClient';
 import { isPrivateResultRow } from '@/lib/resultsPrivacy';
+import { deriveShowTrials, sortByTrial } from '@/components/results/resultsClassFilters';
 
 export interface Placement {
   placement: 1 | 2 | 3 | 4;
@@ -26,6 +27,8 @@ export interface ClassResult {
   level: string;
   section: string | null;
   trialId: string;
+  /** Set only when the show has more than one trial (MYK9-3517). */
+  trialName?: string | undefined;
   resultsReleasedAt: string | null;
   /** `classes.judge_signed_off_at`: a posted podium reads preliminary until it is set (MYK9-2709). */
   judgeSignedOffAt: string | null;
@@ -106,7 +109,24 @@ async function fetchShowResults(showId: string): Promise<ClassResult[]> {
     }
   }
 
-  return Array.from(classMap.values());
+  // The trial names are read here, with the podium, so a cached podium never loses them.
+  const { data: trialRows, error: trialsError } = await supabase
+    .from('trials')
+    .select('id, date, trial_number, name')
+    .eq('show_id', showId)
+    .is('deleted_at', null);
+  if (trialsError) throw trialsError;
+  const trials = deriveShowTrials(
+    (trialRows ?? []).map(trial => ({
+      trialId: trial.id,
+      trialName: trial.name ?? '',
+      trialNumber: String(trial.trial_number ?? ''),
+      trialDate: trial.date ?? '',
+    }))
+  );
+  for (const cls of classMap.values()) cls.trialName = trials.get(cls.trialId);
+
+  return sortByTrial(Array.from(classMap.values()), trials);
 }
 
 export const showResultsQueryKey = (showId: string | undefined) =>

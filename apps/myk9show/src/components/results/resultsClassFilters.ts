@@ -49,25 +49,33 @@ export function derivePendingClasses(classes: readonly ShowClassProgress[]): Pen
     );
 }
 
+type TrialParts = Pick<ShowClassProgress, 'trialId' | 'trialName' | 'trialNumber' | 'trialDate'>;
+
 /**
  * MYK9-3517: the show's trials in running order (date, then trial number), so two trials'
  * "Container Novice" can be told apart. Empty when the show has one trial: nothing to tell apart.
  */
-export function deriveShowTrials(progress: readonly ShowClassProgress[]): Map<string, string> {
-  const trials = new Map<string, ShowClassProgress>();
-  for (const cls of progress) {
-    if (cls.trialId) trials.set(cls.trialId, cls);
+export function deriveShowTrials(rows: readonly TrialParts[]): Map<string, string> {
+  const trials = new Map<string, TrialParts>();
+  for (const row of rows) {
+    if (row.trialId) trials.set(row.trialId, row);
   }
   if (trials.size < 2) return new Map();
+  const ordered = [...trials.values()].sort(
+    (a, b) =>
+      a.trialDate.localeCompare(b.trialDate) ||
+      a.trialNumber.localeCompare(b.trialNumber, undefined, { numeric: true }) ||
+      a.trialName.localeCompare(b.trialName)
+  );
+  // Two trials can end up with one name on one date; number those so they still differ.
+  const labels = ordered.map(trialLabel);
   return new Map(
-    [...trials.values()]
-      .sort(
-        (a, b) =>
-          a.trialDate.localeCompare(b.trialDate) ||
-          a.trialNumber.localeCompare(b.trialNumber, undefined, { numeric: true }) ||
-          trialLabel(a).localeCompare(trialLabel(b))
-      )
-      .map(cls => [cls.trialId, trialLabel(cls)])
+    ordered.map((row, i) => {
+      const label = labels[i]!;
+      const same = labels.filter(other => other === label).length;
+      const nth = labels.slice(0, i + 1).filter(other => other === label).length;
+      return [row.trialId, same > 1 ? `${label} (${nth})` : label];
+    })
   );
 }
 

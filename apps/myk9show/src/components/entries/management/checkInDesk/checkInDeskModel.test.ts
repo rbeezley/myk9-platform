@@ -65,15 +65,6 @@ function rowsOf(entries: EntryManagementEntry[]) {
 }
 
 describe('groupCheckInDeskDogs', () => {
-  it('leaves a cancelled class out of one tap', () => {
-    const [person] = buildCheckInDeskPeople(
-      [entry('e1', 'class-1', 'no-status'), entry('e2', 'class-2', 'no-status')],
-      CLASSES.map(cls => (cls.id === 'class-2' ? { ...cls, cancelled: true } : cls)),
-      NOW
-    );
-    expect(groupCheckInDeskDogs(person!)[0]!.pendingEntryIds).toEqual(['e1']);
-  });
-
   it('gives a dog one card per armband, and leaves Conflict and underway runs out of one tap', () => {
     const [person] = buildCheckInDeskPeople(
       [

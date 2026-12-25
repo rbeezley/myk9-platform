@@ -23,7 +23,8 @@ export function useCheckInDeskUndo(
   const undo = async () => {
     if (!offer || running.current) return;
     running.current = true;
-    const { subject, ids } = offer;
+    const started = offer;
+    const { subject, ids } = started;
     const reads = await Promise.allSettled(ids.map(id => readStoredCheckInFacts(id)));
     const undoable: string[] = [];
     const unread: string[] = [];
@@ -47,7 +48,9 @@ export function useCheckInDeskUndo(
       const applied = await setStatus(subject, undoable, 'no-status', line);
       left = [...unread, ...undoable.filter(id => !applied.includes(id))];
     }
-    setOffer(left.length > 0 ? { subject, ids: left } : null);
+    // A check-in made while this was running has its own offer; leave that one alone.
+    const next = left.length > 0 ? { subject, ids: left } : null;
+    setOffer(current => (current === null || current === started ? next : current));
     running.current = false;
   };
 

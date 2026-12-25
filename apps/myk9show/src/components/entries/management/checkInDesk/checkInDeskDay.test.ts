@@ -48,13 +48,12 @@ describe('buildDeskDays', () => {
 });
 
 describe('a cancelled class', () => {
-  it('counts on no day but is still listed under its own', () => {
+  it('keeps its runs on its own day without making a show day', () => {
     const days = buildDeskDays(
       [cls('a', '2026-07-08'), cls('b', '2026-07-09', true)],
       new Date('2026-07-08T15:00:00Z')
     );
-    expect(days.dayOfClass.has('b')).toBe(false);
-    expect(days.dateOfClass.get('b')).toBe('2026-07-09');
+    expect(days.dayOfClass.get('b')).toBe('2026-07-09');
     expect(days.all).toEqual(['2026-07-08']);
   });
 });

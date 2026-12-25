@@ -30,28 +30,27 @@ export interface DeskDays {
   today: string | null;
   /** The day the desk opens on: today, else the next day, else the last. */
   fallback: string | null;
-  /** Where a run COUNTS: a cancelled class counts on no day. */
+  /** Every dated class, cancelled ones too: the desk treats their runs as the rest of the app does. */
   dayOfClass: ReadonlyMap<string, string>;
-  /** Where a run is SHOWN: a cancelled class still sits under its own date. */
-  dateOfClass: ReadonlyMap<string, string>;
 }
 
 export function buildDeskDays(classes: readonly PeopleRosterClassInfo[], now: Date): DeskDays {
   const dayOfClass = new Map<string, string>();
-  const dateOfClass = new Map<string, string>();
+  const showDays = new Set<string>();
   let today: string | null = null;
   for (const cls of classes) {
     if (!cls.trialDate) continue;
     const day = cls.trialDate.slice(0, 10);
-    dateOfClass.set(cls.id, day);
-    if (cls.cancelled) continue;
     dayOfClass.set(cls.id, day);
+    // A cancelled class does not make a show day.
+    if (cls.cancelled) continue;
+    showDays.add(day);
     if (isTrialDateToday(cls.trialDate, cls.timezone, now)) today = day;
   }
-  const all = [...new Set(dayOfClass.values())].sort();
+  const all = [...showDays].sort();
   const nowKey = now.toISOString().slice(0, 10);
   const fallback = today ?? all.find(day => day >= nowKey) ?? all.at(-1) ?? null;
-  return { all, today, fallback, dayOfClass, dateOfClass };
+  return { all, today, fallback, dayOfClass };
 }
 
 /** "Wed Mar 10" */
@@ -93,7 +92,7 @@ export function rowIdsShownOnDay(
   return new Set(
     rows
       .filter(row => {
-        const date = days.dateOfClass.get(row.sourceClass.classId ?? row.sourceClass.id);
+        const date = days.dayOfClass.get(row.sourceClass.classId ?? row.sourceClass.id);
         return !day || !date || date === day;
       })
       .map(row => row.id)

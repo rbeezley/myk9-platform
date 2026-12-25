@@ -294,19 +294,27 @@ for (const root of [...new Set(roots.flatMap((r) => [r, encodeURI(r)]))].sort((a
   text = text.replace(new RegExp("(?:file://)?" + esc(root) + "(?![\\w-])", "g"), ".");
 }
 
-// 2. Any other home path loses the account name and keeps the rest. Only the
-// prefix and the name are matched, so the text after them is never consumed.
-// Separators may be doubled (JSON escaping), and a Windows or WSL prefix counts.
+// 2. The account of the machine that posts, which is the machine the review
+// read files on. Match that known name, never "whatever follows /Users/": an
+// unknown name has no reliable end (spaces, quotes), and a pattern that guesses
+// one either leaks part of it or eats the text after it. Shared names are words.
+const os = require("os");
+let login = "";
+try { login = os.userInfo().username; } catch (e) {}
+const names = [...new Set([require("path").basename(process.env.HOME || os.homedir()), login])]
+  .filter((n) => n.length >= 3 && !/^(root|runner|user|users|home|admin|ubuntu|node)$/i.test(n))
+  .sort((a, b) => b.length - a.length);
 const sep = "[\\\\/]+";
-const word = "[^\\\\/\\s\\x60\"<>()\\[\\]:,;|\\x27]+";
-// An account name with spaces: further words only when a separator follows.
-const name = word + "(?:(?:(?: " + word + "){1,2}(?=\\\\))|(?:(?: [A-Z]" + word.slice(0, -1) + "*){1,2}(?=" + sep + ")))?";
-const home = "(?:file://)?(?:(?:file:///)?[A-Za-z]:" + sep + "|(?<![\\w.~-])(?:(?:" + sep + "mnt)?" + sep + "[a-z](?=" + sep + "))?" + sep + ")(?:Users|home)" + sep;
-text = text.replace(new RegExp(home + name, "g"), "<home>");
+for (const n of names) {
+  // Spaces and dots are also written as %20 or dashes.
+  const name = n.split(/[\s._-]+/).map(esc).join("(?:[ ._-]|%20)*") + "(?![A-Za-z])";
+  // Separators may be doubled (JSON escaping); Windows and WSL prefixes count.
+  const prefix = "(?:file://)?(?:(?:file:///)?[A-Za-z]:|(?:" + sep + "mnt)?" + sep + "[a-z](?=" + sep + "))?" + sep + "(?:Users|home)" + sep;
+  text = text.replace(new RegExp(prefix + name, "gi"), "<home>");
+  text = text.replace(new RegExp("(?<![A-Za-z])" + name, "gi"), "<user>");
+}
 text = text.replace(/\.(?:claude|codex)\/worktrees\/[^\/\s]+\//g, "");
 
-// Scratchpad folders spell the home path with dashes.
-text = text.replace(/-(?:Users|home)-[A-Za-z0-9_.]+/g, "-home");
 text = text.replace(/file:\/\/(?=\/)/g, "");
 process.stdout.write(text);
 '

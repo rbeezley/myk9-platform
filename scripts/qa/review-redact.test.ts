@@ -7,8 +7,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 /**
  * MYK9-3593: review comments are public, and reviewers link files by the
- * absolute path of the worktree on the reviewing machine. Every path here is
- * made up.
+ * absolute path of the worktree on the reviewing machine. Every path and name
+ * here is made up; HOME stands in for the posting machine's account.
  */
 const POSTER = resolve(import.meta.dirname, 'post-review-gate.sh');
 const REPO = execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim();
@@ -31,7 +31,7 @@ function fixture(log: string): { gh: string; body: () => string; log: string } {
   return { gh, body: () => readFileSync(posted, 'utf8'), log: logPath };
 }
 
-function redact(text: string): string {
+function redact(text: string, home = '/Users/jdoe'): string {
   const f = fixture(text);
   execFileSync(
     'bash',
@@ -43,7 +43,7 @@ function redact(text: string): string {
       f.gh,
       f.log,
     ],
-    { cwd: REPO }
+    { cwd: REPO, env: { ...process.env, HOME: home } }
   );
   return f.body();
 }
@@ -60,7 +60,7 @@ describe('review comments carry no local paths', () => {
     const f = fixture(log);
     execFileSync('bash', [POSTER, '1', 'agy', 'aaaaaaaaa', 'bbbbbbbbb', 'no findings', f.log], {
       cwd: REPO,
-      env: { ...process.env, GH_BIN: f.gh, PHONE_WALK_BIN: '' },
+      env: { ...process.env, HOME: '/Users/jdoe', GH_BIN: f.gh, PHONE_WALK_BIN: '' },
     });
     const body = f.body();
     expect(body).toContain('[gate](scripts/qa/post-review-gate.sh#L10)');
@@ -74,28 +74,35 @@ describe('review comments carry no local paths', () => {
     [`${REPO}/.logs/agy.diff`, '.logs/agy.diff'],
     [`file://${ELSEWHERE.replace(' ', '%20')}/docs/a.md`, '<home>/My%20Projects/clone/docs/a.md'],
     ['C:\\Users\\jdoe\\clone\\x.ts', '<home>\\clone\\x.ts'],
-    ['C:\\\\Users\\\\jdoe\\\\repo\\\\apps\\\\x', '<home>\\\\repo\\\\apps\\\\x'],
-    ['C:\\Users\\Jo Smith\\notes.txt', '<home>\\notes.txt'],
-    ['C:\\Users\\jo smith\\notes.txt', '<home>\\notes.txt'],
-    ['/Users/Jo Smith/notes.txt', '<home>/notes.txt'],
-    ['/mnt/c/Users/jdoe/projects/apps/a.ts', '<home>/projects/apps/a.ts'],
+    ['c:\\users\\JDoe\\clone', '<home>\\clone'],
+    ['C:\\\\Users\\\\jdoe\\\\repo', '<home>\\\\repo'],
+    ['/mnt/c/Users/jdoe/apps/a.ts', '<home>/apps/a.ts'],
     ['\\/Users\\/jdoe\\/clone', '<home>\\/clone'],
-    ['`/Users/jdoe/notes.txt`', '`<home>/notes.txt`'],
-    ['/home/jdoe', '<home>'],
     [
       `- [P2] /Users/jdoe/a.ts differs from ${REPO}/scripts/qa/a.ts here`,
       '- [P2] <home>/a.ts differs from scripts/qa/a.ts here',
     ],
-    [
-      '/home/jdoe and scripts/qa differ from /Users/jdoe/b and docs/c',
-      '<home> and scripts/qa differ from <home>/b and docs/c',
-    ],
-    ['/private/tmp/c/-Users-jdoe-clone/x', '/private/tmp/c/-home-clone/x'],
+    ['/private/tmp/c/-Users-jdoe-clone/x', '/private/tmp/c/-Users-<user>-clone/x'],
+    ['owned by jdoe, not jdoes', 'owned by <user>, not jdoes'],
     ['file:///tmp/x.log', '/tmp/x.log'],
     ['https://example.com/home/settings', 'https://example.com/home/settings'],
     ['- `apps/a.ts:3` — [P2] `file://` links', '- `apps/a.ts:3` — [P2] `file://` links'],
   ])('rewrites %s', (input, expected) => {
     expect(redact(input)).toBe(expected);
+  });
+
+  it.each([
+    ['C:\\Users\\jo smith\\notes.txt', '/Users/Jo Smith', '<home>\\notes.txt'],
+    ["/Users/O'Neil/repo and more", "/Users/O'Neil", '<home>/repo and more'],
+    ['/Users/Jo%20Smith/x by Jo-Smith', '/Users/Jo Smith', '<home>/x by <user>'],
+    ['C:/Users/jo smith/repo', '/Users/Jo Smith', '<home>/repo'],
+  ])('rewrites %s for the account %s', (input, home, expected) => {
+    expect(redact(input, home)).toBe(expected);
+  });
+
+  it('leaves a shared account name alone, since it is an ordinary word', () => {
+    const text = 'the root cause is in /root/notes';
+    expect(redact(text, '/root')).toBe(text);
   });
 
   it('posts nothing when the rewrite cannot run', () => {

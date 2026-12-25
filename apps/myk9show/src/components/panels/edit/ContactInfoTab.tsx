@@ -7,16 +7,7 @@ import { Phone, MapPin } from 'lucide-react';
 import { useEditPanel } from './useEditPanel';
 import type { UserFormData } from './UserEditPanel.types';
 
-interface ContactInfoTabProps {
-  canEditAdvancedFields: boolean;
-  /** Create mode hides emergency contact: no create path stores it. */
-  isCreate?: boolean;
-}
-
-export const ContactInfoTab: React.FC<ContactInfoTabProps> = ({
-  canEditAdvancedFields,
-  isCreate = false,
-}) => {
+export const ContactInfoTab: React.FC = () => {
   const { data, form } = useEditPanel<UserFormData>();
 
   const phoneError = form?.getError('phone');
@@ -98,40 +89,6 @@ export const ContactInfoTab: React.FC<ContactInfoTabProps> = ({
             </FormField>
           </div>
         </div>
-
-        {canEditAdvancedFields && !isCreate && (
-          <>
-            <Separator />
-            <div className="space-y-4">
-              <h4 className="text-sm font-medium text-muted-foreground uppercase tracking-wide">
-                Emergency Contact
-              </h4>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <FormField label="Emergency Contact Name" fieldId="emergencyContact">
-                  <Input
-                    id="emergencyContact"
-                    value={data.emergencyContact || ''}
-                    onChange={e => form?.setValue('emergencyContact', e.target.value)}
-                    onBlur={() => form?.touchField('emergencyContact')}
-                    placeholder="Enter emergency contact name"
-                  />
-                </FormField>
-
-                <FormField label="Emergency Phone" fieldId="emergencyPhone">
-                  <Input
-                    id="emergencyPhone"
-                    type="tel"
-                    value={data.emergencyPhone || ''}
-                    onChange={e => form?.setValue('emergencyPhone', e.target.value)}
-                    onBlur={() => form?.touchField('emergencyPhone')}
-                    placeholder="Enter emergency phone number"
-                  />
-                </FormField>
-              </div>
-            </div>
-          </>
-        )}
       </CardContent>
     </Card>
   );

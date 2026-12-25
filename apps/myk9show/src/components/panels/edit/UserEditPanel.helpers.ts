@@ -64,10 +64,6 @@ const userFormObject = z.object({
   pendingPhoto: z.custom<UserFormData['pendingPhoto']>().optional(),
   judgeQualifications: z.array(judgeQualificationSchema),
   roles: z.array(z.string()),
-  bio: z.string().optional(),
-  website: z.string().optional(),
-  emergencyContact: z.string().optional(),
-  emergencyPhone: z.string().optional(),
 });
 
 const ADDRESS_PARTS = ['address', 'city', 'state', 'zipCode'] as const;
@@ -134,10 +130,6 @@ export const userToFormData = (user: Partial<UserType>): UserFormData => {
     profileImage: user.profileImage || (userRecord.profile_image_url as string) || '',
     judgeQualifications: (user.judgeQualifications as JudgeQualification[]) || [],
     roles: (user.roles || []) as unknown as string[], // Handle UserRole[] type
-    bio: (userRecord.bio as string) || '', // Extended field
-    website: (userRecord.website as string) || '', // Extended field
-    emergencyContact: (userRecord.emergencyContact as string) || '', // Extended field
-    emergencyPhone: (userRecord.emergencyPhone as string) || '', // Extended field
   };
 
   logger.debug('UserEditPanel userToFormData debug:', 'panels', {
@@ -231,10 +223,4 @@ export const formDataToUser = (
   profileImage: formData.profileImage,
   judgeQualifications: formData.judgeQualifications,
   roles: formData.roles as UserRole[],
-  ...(formData.bio && ({ bio: formData.bio } as Record<string, unknown>)),
-  ...(formData.website && ({ website: formData.website } as Record<string, unknown>)),
-  ...(formData.emergencyContact &&
-    ({ emergencyContact: formData.emergencyContact } as Record<string, unknown>)),
-  ...(formData.emergencyPhone &&
-    ({ emergencyPhone: formData.emergencyPhone } as Record<string, unknown>)),
 });

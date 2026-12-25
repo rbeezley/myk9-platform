@@ -34,12 +34,7 @@ function renderTab(data: UserFormData) {
   } as unknown as EditPanelContextValue;
   return render(
     <EditPanelContext.Provider value={context}>
-      <BasicInfoTab
-        personId="person-1"
-        hasAdminPermission={false}
-        canEditAdvancedFields={false}
-        onOpenPhotoModal={() => {}}
-      />
+      <BasicInfoTab personId="person-1" hasAdminPermission={false} onOpenPhotoModal={() => {}} />
     </EditPanelContext.Provider>
   );
 }

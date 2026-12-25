@@ -155,10 +155,6 @@ const UserEditForm: React.FC<{
     return false;
   }, [hasPermission, currentUser?.id]);
 
-  const canEditAdvancedFields = useMemo(() => {
-    return hasPermission('admin:manage') || hasPermission('user:manage_advanced');
-  }, [hasPermission]);
-
   // Shared by drag & drop and the file input
   const { pick, clearPick, handleFileUpload } = usePendingPhotoPick('person', isPhotoModalOpen);
 
@@ -249,7 +245,6 @@ const UserEditForm: React.FC<{
           <BasicInfoTab
             personId={userId}
             hasAdminPermission={hasPermission('admin:manage')}
-            canEditAdvancedFields={canEditAdvancedFields}
             onOpenPhotoModal={() => setIsPhotoModalOpen(true)}
             isCreate={!userId}
             hideRoleAssignmentNote={hideRoleAssignmentNote}
@@ -265,7 +260,7 @@ const UserEditForm: React.FC<{
           value="contact"
           className="space-y-6 animate-in slide-in-from-bottom-2 duration-300 ease-out"
         >
-          <ContactInfoTab canEditAdvancedFields={canEditAdvancedFields} isCreate={!userId} />
+          <ContactInfoTab />
         </TabsContent>
 
         {/* Support summary - site admins only (MYK9-2400) */}

@@ -37,11 +37,7 @@ describe('BasicInfoTab User Management link', () => {
   it('opens in a new tab', () => {
     render(
       <EditPanelContext.Provider value={context}>
-        <BasicInfoTab
-          hasAdminPermission={false}
-          canEditAdvancedFields={false}
-          onOpenPhotoModal={() => {}}
-        />
+        <BasicInfoTab hasAdminPermission={false} onOpenPhotoModal={() => {}} />
       </EditPanelContext.Provider>
     );
 
@@ -56,7 +52,6 @@ describe('BasicInfoTab User Management link', () => {
       <EditPanelContext.Provider value={context}>
         <BasicInfoTab
           hasAdminPermission={false}
-          canEditAdvancedFields={false}
           onOpenPhotoModal={() => {}}
           hideRoleAssignmentNote
         />

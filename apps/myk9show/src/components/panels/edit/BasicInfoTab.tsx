@@ -66,11 +66,10 @@ const EMAIL_LOCK_NOTE = {
 interface BasicInfoTabProps {
   personId?: string;
   hasAdminPermission: boolean;
-  canEditAdvancedFields: boolean;
   onOpenPhotoModal: () => void;
   /**
    * Create mode shows only what the create paths persist (name, email, phone,
-   * address). Photo, junior handler and bio are edited after the person exists.
+   * address). Photo and junior handler are edited after the person exists.
    */
   isCreate?: boolean;
   /** MYK9-2020: the entry flow's Add Person has no roles to point at. */
@@ -80,7 +79,6 @@ interface BasicInfoTabProps {
 export const BasicInfoTab: React.FC<BasicInfoTabProps> = ({
   personId,
   hasAdminPermission,
-  canEditAdvancedFields,
   onOpenPhotoModal,
   isCreate = false,
   hideRoleAssignmentNote = false,
@@ -258,28 +256,6 @@ export const BasicInfoTab: React.FC<BasicInfoTabProps> = ({
           </Link>{' '}
           page so club and show scopes remain visible.
         </p>
-      )}
-
-      {canEditAdvancedFields && !isCreate && (
-        <>
-          <Separator />
-          <div className="space-y-4">
-            <h4 className="text-sm font-medium text-muted-foreground uppercase tracking-wide">
-              Additional Information
-            </h4>
-
-            <FormField label="Bio" fieldId="bio">
-              <Input
-                id="bio"
-                value={data.bio || ''}
-                onChange={e => form?.setValue('bio', e.target.value)}
-                onBlur={() => form?.touchField('bio')}
-                placeholder="Enter bio or description"
-                name="bio"
-              />
-            </FormField>
-          </div>
-        </>
       )}
     </div>
   );

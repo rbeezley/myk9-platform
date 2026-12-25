@@ -59,7 +59,6 @@ function tabUi(personId: string, isSiteAdmin: boolean) {
       <BasicInfoTab
         personId={personId}
         hasAdminPermission={isSiteAdmin}
-        canEditAdvancedFields={false}
         onOpenPhotoModal={() => {}}
       />
     </EditPanelContext.Provider>

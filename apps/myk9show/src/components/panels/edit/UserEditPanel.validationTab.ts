@@ -16,15 +16,12 @@ const FIELD_LOCATION: Record<string, FieldLocation<UserTabValue>> = {
   dateOfBirth: { tab: 'basic', elementId: 'user-edit-date-of-birth' },
   juniorHandlerNumbers: { tab: 'basic', elementId: 'user-edit-date-of-birth' },
   judgeAffiliation: { tab: 'basic', elementId: 'judgeAffiliation' },
-  bio: { tab: 'basic', elementId: 'bio' },
   profileImage: { tab: 'basic', elementId: 'firstName' },
   phone: { tab: 'contact', elementId: 'phone' },
   address: { tab: 'contact', elementId: 'address' },
   city: { tab: 'contact', elementId: 'city' },
   state: { tab: 'contact', elementId: 'state' },
   zipCode: { tab: 'contact', elementId: 'zipCode' },
-  emergencyContact: { tab: 'contact', elementId: 'emergencyContact' },
-  emergencyPhone: { tab: 'contact', elementId: 'emergencyPhone' },
   judgeQualifications: { tab: 'qualifications', elementId: 'person-qualifications-heading' },
 };
 

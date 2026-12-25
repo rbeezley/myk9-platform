@@ -28,12 +28,7 @@ function renderEditorFor(person: Parameters<typeof userToFormData>[0]) {
 
   return render(
     <EditPanelContext.Provider value={context}>
-      <BasicInfoTab
-        personId="person-1"
-        hasAdminPermission={false}
-        canEditAdvancedFields={false}
-        onOpenPhotoModal={() => {}}
-      />
+      <BasicInfoTab personId="person-1" hasAdminPermission={false} onOpenPhotoModal={() => {}} />
     </EditPanelContext.Provider>
   );
 }

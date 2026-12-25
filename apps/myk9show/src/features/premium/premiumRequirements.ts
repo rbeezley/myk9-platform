@@ -8,7 +8,7 @@
  */
 import { formatCalendarDateLong, recordingFeeRateInForce } from '@myk9/core';
 import type { RegistryId } from '@/features/registries';
-import { getShowEditHref } from '@/components/shows/showEditRoutes';
+import { getShowEditHref, getShowEditTrialHref } from '@/components/shows/showEditRoutes';
 import { getSelectClassesHref } from '@/pages/secretary/selectClassesRoutes';
 import {
   PREMIUM_FACT_CATALOG,
@@ -176,13 +176,14 @@ const CHECKS: Partial<Record<PremiumFactId, Check>> = {
     href: editShow('basic'),
   },
   eventNumber: {
-    missing: (f, r) =>
+    missing: (f, r, _min, targets) =>
       f.trials.flatMap((t, i) =>
         blank(t.eventNumber)
           ? [
               {
                 key: `eventNumber:${i}`,
-                message: `${r} requires an event number for ${trialLabel(t, i)}. Open Trials and choose Edit on that trial.`,
+                message: `${r} requires an event number for ${trialLabel(t, i)}. Add it in Edit trial.`,
+                ...(t.id && { href: getShowEditTrialHref(targets.showId, t.id) }),
               },
             ]
           : []

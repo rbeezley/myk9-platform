@@ -219,7 +219,14 @@ export function useTrialRowActions(showId: string, enabled: boolean) {
     [openTrialAction]
   );
 
+  /** Opens the trial's Edit Trial on Basic Info, where its event number is (MYK9-3585). */
+  const editTrial = useCallback(
+    (trialId: string) => void openTrialAction(trialId, 'edit'),
+    [openTrialAction]
+  );
+
   return {
+    editTrial,
     trialRowMenu,
     trialDialogs,
     changeTrialDay,

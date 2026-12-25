@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { Routes, Route, useNavigate } from 'react-router-dom';
+import { Routes, Route, useLocation, useNavigate } from 'react-router-dom';
 import { render, screen, waitFor, within } from '@/test/utils/testUtils';
 import { ShowManagementShell, type ShowManagementShellProps } from '../ShowManagementShell';
 import { buildShowManagementTabDefs } from '@/pages/ShowDetailsPage.tabDefs';
@@ -153,6 +153,11 @@ function ReopenEditShow() {
   );
 }
 
+function LocationProbe() {
+  const { pathname, search } = useLocation();
+  return <div data-testid="location">{pathname + search}</div>;
+}
+
 function renderShell() {
   return render(
     <>
@@ -210,6 +215,27 @@ describe('ShowManagementShell: Edit Show trial day buttons', () => {
     ).toBeVisible();
     expect(screen.queryByRole('button', { name: /Dec 13, 2026/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Saturday Trial 1/ })).not.toBeInTheDocument();
+  });
+
+  // MYK9-3585: Needs Attention's "Add event number" lands on the field itself.
+  it("opens that trial's Edit Trial on Basic Info from an editTrial link and stays on the tab", async () => {
+    render(
+      <>
+        <LocationProbe />
+        <Routes>
+          <Route path="/shows/:id" element={<ShowManagementShell {...props()} />}>
+            <Route path="attention" element={<div>section</div>} />
+          </Route>
+        </Routes>
+      </>,
+      { initialRoute: '/shows/show-1/attention?editTrial=trial-2' }
+    );
+
+    await screen.findByText('Editing details for Sunday Trial 2');
+    const panel = screen.getByRole('dialog');
+    expect(within(panel).getByRole('tab', { selected: true })).toHaveTextContent(/basic info/i);
+    expect(within(panel).getByLabelText(/event number/i)).toBeInTheDocument();
+    expect(screen.getByTestId('location')).toHaveTextContent(/^\/shows\/show-1\/attention$/);
   });
 
   it('offers exactly one button on a one-trial show', async () => {

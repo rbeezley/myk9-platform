@@ -174,6 +174,9 @@ function RegistryGroup({ publish }: { publish: PublishAttention }) {
                 item.href ? (
                   <Link
                     to={item.href}
+                    // The event number opens over this tab (MYK9-3585): a pushed entry would leave
+                    // two of it, and Back would seem to do nothing.
+                    replace={item.id === 'eventNumber'}
                     aria-label={`${label}: ${item.message}`}
                     className={ACTION_CLASS}
                   >

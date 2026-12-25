@@ -81,6 +81,18 @@ export function getShowEditHref(
   return `/shows/${showId}?${params.toString()}`;
 }
 
+/** Query param naming the trial whose Edit Trial panel the shell should open (MYK9-3585). */
+export const SHOW_EDIT_TRIAL_PARAM = 'editTrial';
+
+/**
+ * Open one trial's Edit Trial panel over Needs Attention, so closing it returns to the list.
+ * A one-shot instruction, read and stripped by `ShowManagementShell`.
+ */
+export function getShowEditTrialHref(showId: string, trialId: string): string {
+  const params = new URLSearchParams({ [SHOW_EDIT_TRIAL_PARAM]: trialId });
+  return `/shows/${showId}/attention?${params.toString()}`;
+}
+
 /** Show settings at when entries open and close. */
 export function getShowEntryDatesHref(showId: string): string {
   return getShowEditHref(showId, 'basic', 'entry-dates');

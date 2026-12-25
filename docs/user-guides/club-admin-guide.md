@@ -35,7 +35,7 @@ Your club receives entry fees through a payment processor called Stripe. Here is
 
 ### If you asked for a new club
 
-You ask for a club once, on the myK9Show home page. Choose **Add your club**, sign in or create a free account, and fill in the form: club name, organization (AKC, UKC or ASCA), your club numbers if you have them (they are optional) and your contact details. When you are signed in, your name and email are already filled in; change them if they are wrong. Then choose **Add my club**.
+You ask for a club once, on the myK9Show home page. Choose **Add your club**, sign in or create a free account, and fill in the form: the club name is the only thing you must enter. You can add your AKC, UKC or ASCA club numbers, a phone number, your first show date and a message. Your name and email come from your account. Then choose **Add my club**.
 
 The club exists right away, and you are its **Club Admin** and its **Show secretary**. You can build a show and connect the club's bank account the same day. The screen reads "Your club is waiting for myK9Show approval." Nothing is public until myK9Show approves the club, usually within a day. You get an email when you ask and another when the club is approved or not.
 

@@ -109,13 +109,15 @@ describe('ClubEditPanel club numbers', () => {
     );
   });
 
-  it('clears the last number (MYK9-3584)', async () => {
+  it('clears the last number and leaves the club row alone (MYK9-3584)', async () => {
     const user = userEvent.setup();
-    renderPanel();
+    const { onSave, onClose } = renderPanel();
     await user.clear(await loadedAkc());
     await user.click(saveButton());
 
     await waitFor(() => expect(mocks.save).toHaveBeenCalledWith('club-1', { AKC: '' }));
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(onSave).not.toHaveBeenCalled();
   });
 
   it('writes the numbers before the club row', async () => {

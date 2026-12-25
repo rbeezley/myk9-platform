@@ -13,10 +13,11 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Plus, Trash2, GripVertical, CalendarPlus, HelpCircle } from 'lucide-react';
-import { format, isWithinInterval, startOfDay } from 'date-fns';
+import { format, startOfDay } from 'date-fns';
 import { Label } from '@/components/ui/label';
 import { FieldError, fieldErrorControlProps } from '@/components/forms';
 import { trialFieldId } from '@/pages/secretary/ShowCreationWizard/wizardFieldIds';
+import { getTrialConflicts } from '@/pages/secretary/ShowCreationWizard/trialConflictIssues';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { useWizardStore } from '@/store/wizardStore';
 import type { ReplicatedReadStatus } from '@/store/trial-store-types';
@@ -85,15 +86,6 @@ export const TrialConfigurationStep: React.FC<TrialConfigurationStepProps> = ({
 
       if (!trial.trialDate) {
         newErrors[`${prefix}-dateTime`] = 'Please select a trial date';
-      } else if (show.startDate && show.endDate) {
-        // Check if trial date is within show date range
-        const trialDate = parseWizardDay(trial.trialDate) ?? new Date(trial.trialDate);
-        const showStart = parseWizardDay(show.startDate) ?? new Date();
-        const showEnd = parseWizardDay(show.endDate) ?? new Date();
-
-        if (!isWithinInterval(trialDate, { start: showStart, end: showEnd })) {
-          newErrors[`${prefix}-dateTime`] = 'Trial date must be within show dates';
-        }
       }
 
       // Shown once the box was touched or Next was tried; Next and Review refuse regardless.
@@ -113,25 +105,14 @@ export const TrialConfigurationStep: React.FC<TrialConfigurationStepProps> = ({
       }
     });
 
-    // Duplicates are flagged on the later trial's own field, not in a summary.
-    const seenNames = new Set<string>();
-    effectiveTrialNames.forEach((name, index) => {
-      const key = name.trim().toLowerCase();
-      if (!key) return;
-      if (seenNames.has(key)) newErrors[`trial-${index}-name`] ??= 'Trial names must be unique';
-      seenNames.add(key);
-    });
-    const seenEvents = new Set<string>();
-    trials.forEach((trial, index) => {
-      const key = trial.eventNumber.trim();
-      if (!key) return;
-      if (seenEvents.has(key))
-        newErrors[`trial-${index}-eventNumber`] ??= 'Event numbers must be unique';
-      seenEvents.add(key);
-    });
+    // Duplicates and out-of-range dates: the same list Next and Review refuse on.
+    for (const { trialId, field, message } of getTrialConflicts(trials, trialView, show)) {
+      const index = trials.findIndex(trial => trial.id === trialId);
+      newErrors[`trial-${index}-${field}`] ??= message;
+    }
 
     return newErrors;
-  }, [trials, effectiveTrialNames, show.startDate, show.endDate, show.organization, submitted]);
+  }, [trials, trialView, effectiveTrialNames, show, submitted]);
 
   const handleAddTrial = () => {
     if (!canAddTrial) return;

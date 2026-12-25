@@ -159,6 +159,7 @@ const ShowCreationWizardPageContent: React.FC = () => {
             .map(trial => ({
               id: trial.id,
               name: trial.name ?? '',
+              eventNumber: trial.eventNumber,
               trialDate: trial.trialDate ?? '',
             }))
         : [],

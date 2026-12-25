@@ -6,6 +6,7 @@ export interface TrialNameSource {
   trialDate: string;
   name?: string | undefined;
   nameOverride?: string | undefined;
+  eventNumber?: string | undefined;
 }
 
 export interface WizardTrialView {
@@ -13,6 +14,8 @@ export interface WizardTrialView {
   effectiveNamesByTrialId: ReadonlyMap<string, string>;
   /** Persisted trials already belonging to this show. */
   persistedTrialCount: number;
+  /** Those trials, so a new one cannot repeat a saved name or event number. */
+  persistedTrials?: readonly TrialNameSource[] | undefined;
   /** True when this show has persisted trials or the wizard already has drafts. */
   hasAnyTrials: boolean;
 }
@@ -51,7 +54,15 @@ export function getEffectiveTrialName(
     .slice(0, trialIndex < 0 ? 0 : trialIndex)
     .filter(candidate => getTrialLocalDay(candidate.trialDate) === day).length;
 
-  return `${dayName} Trial ${persistedCount + precedingDraftCount + 1}`;
+  // A saved trial may already hold a later number (an earlier one was removed): skip it.
+  const taken = new Set(persistedTrials.map(candidate => candidate.name?.trim()));
+  let number = persistedCount;
+  for (let draft = 0; draft <= precedingDraftCount; draft += 1) {
+    do number += 1;
+    while (taken.has(`${dayName} Trial ${number}`));
+  }
+
+  return `${dayName} Trial ${number}`;
 }
 
 /** "Sunday Trial 2": the shape `getEffectiveTrialName` generates, a weekday then a count. */
@@ -106,6 +117,7 @@ export function createWizardTrialView(
       draftTrials.map((trial, index) => [trial.id, effectiveNames[index] ?? ''])
     ),
     persistedTrialCount: persistedTrials.length,
+    persistedTrials,
     hasAnyTrials: persistedTrials.length > 0 || draftTrials.length > 0,
   };
 }

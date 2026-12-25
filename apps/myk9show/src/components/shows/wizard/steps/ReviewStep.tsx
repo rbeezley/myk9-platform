@@ -104,7 +104,7 @@ export const ReviewStep: React.FC<ReviewStepProps> = ({
       trials,
       officialsUnknown,
       scope,
-      trialNameOf: id => trialView.effectiveNamesByTrialId.get(id) ?? '',
+      trialView,
     });
     // MYK9-3270: a random draw with a draw period the database would refuse or move is not saved
     // silently as first received; Edit show's own checks decide (one rule, one place).

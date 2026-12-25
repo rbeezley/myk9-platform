@@ -99,6 +99,18 @@ describe('trial creation wording', () => {
     ).toEqual(['Sunday Trial 1', 'Saturday Trial 1']);
   });
 
+  it('skips a suggested name a saved trial already holds (MYK9-3516)', () => {
+    expect(
+      getEffectiveTrialNames(
+        [
+          { id: 'a', trialDate: '2026-08-01' },
+          { id: 'b', trialDate: '2026-08-01' },
+        ],
+        [{ id: 'saved', name: 'Saturday Trial 2', trialDate: '2026-08-01' }]
+      )
+    ).toEqual(['Saturday Trial 3', 'Saturday Trial 4']);
+  });
+
   it('keeps an explicit override and restores the generated default when cleared', () => {
     const draft = { id: 'draft-1', trialDate: '2026-08-01' };
     expect(getEffectiveTrialNames([{ ...draft, nameOverride: 'Veteran Sweepstakes' }])).toEqual([

@@ -13,7 +13,7 @@ One card per job, in the order you'll do them. Each card tells you where to go, 
 
 ## Before you start
 
-**Sign in** at the show's URL and you land on **Home**. It lists the shows you manage with entry counts and anything needing attention. **Go to show** opens a show. **Pin** keeps one show as the show in the left rail; pin it again to let the rail pick for you.
+**Sign in** at the show's URL and you land on **Home**. It lists the shows you manage with entry counts and anything needing attention. **Go to show** opens a show. The left sidebar lists your show under **Home** on its own: a show running today, otherwise your next one. When you have more than one, **Pin** keeps up to two of them there; select the pin again to remove one.
 
 ![Home listing managed shows with a needs-attention summary](../screenshots/S-01.png)
 
@@ -30,7 +30,7 @@ Open a show and you get **one row of six tabs**. Everything in this guide lives 
 
 **Show tools** in the top bar opens one panel where you search or pick a task. On a computer it is a bar that reads **Show tools** _search dogs, people, or pick a task_, and pressing Ctrl K (⌘K on a Mac) opens it too. On a phone it is the **Show tools** button with a magnifier, left of the bell. Type a dog, a person or a task to find it (try a plain word such as limit, fee, owe, run order or email everyone), or pick a task from the list. The list is the same on **Show Desk**, **Entry Forms**, **Finish**, **Reports** and **Details**, in the same order: **Entries and payments**, **Show day**, **Messages**, **Show setup**, **Printing and reports**, **Logistics** and **End of show**. Pages outside a show, such as **Home**, keep a button called **Actions**. In this guide, **Show tools → Edit show details** means: open **Show tools**, then choose **Edit show details**.
 
-On a computer, **Help** in the top bar answers questions about myK9Show. On a phone, open your account menu and choose **Ask for help**. Your account menu also switches between **Dark mode** and **Light mode**.
+**Help**, the circled question mark in the top bar, answers questions about myK9Show and links to these guides; on a phone it is the icon alone. Your account menu, at the top right, switches between **Dark mode** and **Light mode**.
 
 | Show day                                                                               | Logistics                                                    |
 | -------------------------------------------------------------------------------------- | ------------------------------------------------------------ |

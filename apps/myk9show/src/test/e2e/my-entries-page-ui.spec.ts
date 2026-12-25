@@ -109,10 +109,7 @@ test.describe('My Shows Page - Find a show button', () => {
     await expect(page).toHaveURL(/\/shows$/);
   });
 
-  test('has no My Shows / My Dogs tabs; they are separate rail items (MYK9-1287)', async ({
-    page,
-  }) => {
-    await expect(page.getByRole('tablist', { name: 'Browse' })).toHaveCount(0);
+  test('has My Shows and My Dogs as separate rail items (MYK9-1287)', async ({ page }) => {
     // The rail from `lg`, the header drawer on phones (the helper opens it).
     const nav = await exhibitorNav(page);
     await expect(nav.getByRole('link', { name: 'My Shows', exact: true })).toHaveAttribute(

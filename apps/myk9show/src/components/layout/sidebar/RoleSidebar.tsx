@@ -9,7 +9,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { X } from 'lucide-react';
-import { AccountMenu } from '@/components/layout/AccountMenu';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import type { SidebarConfig } from './types';
@@ -28,7 +27,7 @@ export const RoleSidebar: React.FC<RoleSidebarProps> = ({
   variant = 'drawer',
 }) => {
   const isRail = variant === 'rail';
-  const { groups, accountName, accountRoleLabel } = config;
+  const { groups } = config;
 
   // Pre-computed once per config identity (UnifiedAppLayout memoizes the config)
   const allHrefs = React.useMemo(() => collectNavHrefs(groups), [groups]);
@@ -36,7 +35,7 @@ export const RoleSidebar: React.FC<RoleSidebarProps> = ({
 
   return (
     <div className="flex h-full flex-col bg-[var(--sidebar)] overflow-hidden">
-      {/* Mobile sidebar close control. Desktop identity lives in the footer. */}
+      {/* Mobile sidebar close control. The account menu is in the header. */}
       {onCloseMobile && (
         <div className="flex h-16 items-center justify-end border-b border-border px-4 md:hidden">
           <Button
@@ -60,7 +59,7 @@ export const RoleSidebar: React.FC<RoleSidebarProps> = ({
             {groups.map((group, groupIndex) => (
               <div key={groupIndex}>
                 {groupIndex > 0 && !group.title && (
-                  <div className="mx-2 mb-4 border-t border-border/40" />
+                  <div className="mx-2 mb-4 border-t border-border" />
                 )}
                 {group.title && (
                   <h3 className="mb-3 px-2 text-xs font-medium text-muted-foreground uppercase tracking-wide">
@@ -72,59 +71,65 @@ export const RoleSidebar: React.FC<RoleSidebarProps> = ({
                     const active = isActive(item.href);
                     const badgeLabel = item.badge;
                     return (
-                      <Link
-                        // Multiple static nav items can intentionally share the same fallback href.
-                        key={`${groupIndex}:${item.title}:${item.href}`}
-                        to={item.href}
-                        onClick={() => onCloseMobile?.()}
-                        aria-label={item.title}
-                        aria-current={active ? 'page' : undefined}
-                        className={cn(
-                          'group flex items-center gap-3 rounded-lg text-sm transition-all duration-200',
-                          // Keyboard users had NO focus indicator here: the link
-                          // carried hover styling only, so tabbing through the
-                          // sidebar moved an invisible cursor (WCAG 2.4.7).
-                          // Matches the ring pattern used elsewhere in the app.
-                          'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2',
-                          'min-h-11 px-3 py-2.5',
-                          active
-                            ? 'bg-gradient-to-r from-primary/10 to-primary/5 text-primary shadow-sm border-l-2 border-primary'
-                            : 'text-muted-foreground hover:bg-muted/50 hover:text-foreground'
+                      <React.Fragment key={`${groupIndex}:${item.title}:${item.href}`}>
+                        {item.heading && (
+                          <p className="flex items-center gap-1.5 px-3 text-xs text-muted-foreground">
+                            <item.heading.icon className="h-3.5 w-3.5" />
+                            {item.heading.title}
+                          </p>
                         )}
-                      >
-                        <div className="relative flex-shrink-0">
-                          <item.icon
-                            className={cn(
-                              'transition-colors',
-                              'h-4 w-4',
-                              active
-                                ? 'text-primary'
-                                : 'text-muted-foreground group-hover:text-foreground'
-                            )}
-                          />
-                        </div>
-                        <div className="flex-1 min-w-0">
-                          <div
-                            className={cn(
-                              'font-medium transition-colors',
-                              active ? 'text-primary' : ''
-                            )}
-                            style={{ fontWeight: active ? 500 : 400 }}
-                          >
-                            {item.title}
-                          </div>
-                          {item.description && (
-                            <div className="mt-0.5 text-xs text-muted-foreground">
-                              {item.description}
-                            </div>
+                        <Link
+                          to={item.href}
+                          onClick={() => onCloseMobile?.()}
+                          aria-label={item.title}
+                          aria-current={active ? 'page' : undefined}
+                          className={cn(
+                            'group flex items-center gap-3 rounded-lg text-sm transition-all duration-200',
+                            // Keyboard users had NO focus indicator here: the link
+                            // carried hover styling only, so tabbing through the
+                            // sidebar moved an invisible cursor (WCAG 2.4.7).
+                            // Matches the ring pattern used elsewhere in the app.
+                            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2',
+                            'min-h-11 px-3 py-2.5',
+                            active
+                              ? 'bg-gradient-to-r from-primary/10 to-primary/5 text-primary shadow-sm border-l-2 border-primary'
+                              : 'text-muted-foreground hover:bg-muted/50 hover:text-foreground'
                           )}
-                        </div>
-                        {badgeLabel && (
-                          <span className="inline-flex items-center rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
-                            {badgeLabel}
-                          </span>
-                        )}
-                      </Link>
+                        >
+                          <div className="relative flex-shrink-0">
+                            <item.icon
+                              className={cn(
+                                'transition-colors',
+                                'h-4 w-4',
+                                active
+                                  ? 'text-primary'
+                                  : 'text-muted-foreground group-hover:text-foreground'
+                              )}
+                            />
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <div
+                              className={cn(
+                                'font-medium transition-colors',
+                                active ? 'text-primary' : ''
+                              )}
+                              style={{ fontWeight: active ? 500 : 400 }}
+                            >
+                              {item.title}
+                            </div>
+                            {item.description && (
+                              <div className="mt-0.5 text-xs text-muted-foreground">
+                                {item.description}
+                              </div>
+                            )}
+                          </div>
+                          {badgeLabel && (
+                            <span className="inline-flex items-center rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
+                              {badgeLabel}
+                            </span>
+                          )}
+                        </Link>
+                      </React.Fragment>
                     );
                   })}
                 </div>
@@ -132,16 +137,6 @@ export const RoleSidebar: React.FC<RoleSidebarProps> = ({
             ))}
           </nav>
         )}
-      </div>
-
-      {/* Desktop account access; mobile keeps the trigger in AppHeader. */}
-      <div className={cn('hidden border-t border-border md:block', isRail ? 'p-1.5' : 'p-3')}>
-        <AccountMenu
-          variant="sidebar"
-          displayName={accountName}
-          roleLabel={accountRoleLabel}
-          rail={isRail}
-        />
       </div>
     </div>
   );

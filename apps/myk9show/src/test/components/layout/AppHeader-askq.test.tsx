@@ -98,9 +98,10 @@ describe('AppHeader AskQ integration', () => {
     const askQButton = screen.getByRole('button', { name: 'Help' });
     expect(askQButton).toHaveTextContent(/^Help$/);
     expect(askQButton).toBeInTheDocument();
-    expect(askQButton).toHaveAttribute('title', 'Ask for help (AskQ)');
-    expect(askQButton).toHaveClass('hidden', 'md:flex');
-    expect(askQButton.querySelector('[data-icon="askq"]')).toBeInTheDocument();
+    expect(askQButton).toHaveAttribute('title', 'Help');
+    expect(askQButton).not.toHaveClass('hidden');
+    // The circled question mark, not a speech bubble (MYK9-3561).
+    expect(askQButton.querySelector('.lucide-circle-question-mark')).toBeInTheDocument();
   });
 
   it('does not emit the Base UI native button warning for the account menu trigger', () => {

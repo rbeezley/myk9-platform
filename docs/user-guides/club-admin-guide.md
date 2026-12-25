@@ -79,7 +79,7 @@ Changes take effect immediately on all future shows. Existing shows that have al
 
 The **Shows** page lists every show your club is hosting or has hosted. To start a new show for your club, open your club's page and use **Actions → Add show for this club**.
 
-1. In the sidebar, open **My Club**, then **Our Shows**. (**Browse** opens every show you can see, with tabs for Shows and Dogs.) Your club's page also lists them on its **Shows** tab, with **Upcoming** and **Past** buttons above the list.
+1. In the sidebar, open **My Club**, then **Our Shows**. (**Shows** in the sidebar opens every show you can see.) Your club's page also lists them on its **Shows** tab, with **Upcoming** and **Past** buttons above the list.
 2. Each show card displays the show name, dates, and entry status.
 3. Click a show to open it.
 

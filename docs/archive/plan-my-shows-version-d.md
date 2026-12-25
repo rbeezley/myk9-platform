@@ -1,6 +1,6 @@
 # My Shows Version D: a show-day page that adapts to the day
 
-> **Status:** Active
+> **Status:** Complete
 
 Tracking: MYK9-3433. Approved design: Version D on the canvas https://claude.ai/artifact/JjWd1LSxqQTj5rxArZzX7M (Richard, 2026-12-23: "D is the winner", with five refinements, after two Codex Astra 6.3 critiques). Generator and screenshots: `/mnt/project-files/myk9-3433/`. This follows `docs/archive/plan-my-shows-redesign.md` (MYK9-3294), whose phases have all merged.
 

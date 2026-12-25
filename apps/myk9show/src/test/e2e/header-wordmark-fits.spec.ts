@@ -195,6 +195,18 @@ function assertWordmarkFits(m: Awaited<ReturnType<typeof measureWordmark>>, wher
   ).toBeGreaterThanOrEqual(m.needs);
 }
 
+/**
+ * MYK9-3561: signed in, the header also holds Help and the account chevron, so on a phone the
+ * name gives way to the mark (the owner's call). It is still never clipped.
+ */
+function assertBrandWhole(m: Awaited<ReturnType<typeof measureWordmark>>, where: string) {
+  if (!m.rendered) {
+    expect(m.markVisible, `${where}: the mark must carry the brand`).toBe(true);
+    return;
+  }
+  assertWordmarkFits(m, where);
+}
+
 test.describe('header wordmark fits', () => {
   test('signed out', async ({ page }) => {
     for (const width of PHONE_WIDTHS) {
@@ -308,16 +320,17 @@ test.describe('header wordmark fits', () => {
           .poll(
             async () => {
               const m = await measureWordmark(page);
-              return m.has - m.needs;
+              return m.rendered ? m.has - m.needs : 0;
             },
-            { message: `signed in @ ${width}, cart ${cartCount}: wordmark must fit` }
+            { message: `signed in @ ${width}, cart ${cartCount}: brand must not be clipped` }
           )
           .toBeGreaterThanOrEqual(0);
-        assertWordmarkFits(await measureWordmark(page), `signed in @ ${width}, cart ${cartCount}`);
+        assertBrandWhole(await measureWordmark(page), `signed in @ ${width}, cart ${cartCount}`);
         for (const name of [
           'Open navigation',
           'Search',
           'Message Center',
+          'Help',
           'Account menu',
           ...(cartCount > 0 ? ['Entry in progress'] : []),
         ]) {
@@ -326,7 +339,7 @@ test.describe('header wordmark fits', () => {
             name === 'Message Center'
               ? /^Message Center( \d+\+? unread)?$/
               : name === 'Account menu'
-                ? /^Account menu( ?, new changes)?$/
+                ? /^Account menu( for [^,]+)?( ?, new changes)?$/
                 : name;
           const bounds = await page
             .locator('nav')
@@ -348,6 +361,7 @@ test.describe('header wordmark fits', () => {
       await assertHeaderFitsEnlargedText(page, `exhibitor, cart ${cartCount}`, [
         'Open navigation',
         'Message Center',
+        'Help',
         'Account menu',
         ...(cartCount > 0 ? ['Entry in progress'] : []),
       ]);
@@ -376,7 +390,7 @@ test.describe('header wordmark fits', () => {
       // `expect.poll` toward "it fits": that passes on the first frame, and so
       // passes on the very regression it is there to catch.
       await waitForSettledTriggerWidth(trigger, width);
-      assertWordmarkFits(await measureWordmark(page), `secretary @ ${width}`);
+      assertBrandWhole(await measureWordmark(page), `secretary @ ${width}`);
 
       const bounds = await trigger.boundingBox();
       expect(bounds, `Actions trigger @ ${width}`).not.toBeNull();
@@ -409,6 +423,7 @@ test.describe('header wordmark fits', () => {
       'Open navigation',
       'Actions',
       'Message Center',
+      'Help',
       'Account menu',
     ]);
 
@@ -440,6 +455,7 @@ test.describe('header wordmark fits', () => {
       'Open navigation',
       'Show tools',
       'Message Center',
+      'Help',
       'Account menu',
     ]);
   });

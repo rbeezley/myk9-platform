@@ -19,7 +19,7 @@ interface MasterDetailRouteProps {
    * The list's own place in the trail (`{ label: 'Dogs', href: '/dogs' }`). Rendered at the top of
    * the right pane while nothing is open (Home > Dogs), where an open record's own header (its
    * breadcrumb and hero) takes over. The list column carries no title or trail of its own, so the
-   * title and trail live in the detail column on every Browse tab, as on Shows.
+   * title and trail live in the detail column on every directory list.
    */
   crumb: { label: string; href: string };
 }

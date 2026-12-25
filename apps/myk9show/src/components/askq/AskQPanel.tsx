@@ -13,6 +13,7 @@ import { AskQExampleQueries } from './AskQExampleQueries';
 import { TeraDock } from './TeraDock';
 import { AskQInput } from './AskQInput';
 import { AskQAnswer } from './AskQAnswer';
+import { AskQGuideLinks } from './AskQGuideLinks';
 import { AskQSources } from './AskQSources';
 import { AskQFeedback } from './AskQFeedback';
 import { RATE_LIMIT_DEFAULTS } from './askq-config';
@@ -201,6 +202,12 @@ export function AskQPanel({ portal = false }: { portal?: boolean } = {}) {
   ]);
 
   const ticketStepActive = support.state.status !== 'idle';
+  const footerWithGuides = (
+    <div className="space-y-1">
+      {footer}
+      <AskQGuideLinks />
+    </div>
+  );
   // A finished turn with nothing to show is a handoff too, never an empty bubble with feedback.
   const handoffMessage =
     askq.status !== 'done'
@@ -337,7 +344,7 @@ export function AskQPanel({ portal = false }: { portal?: boolean } = {}) {
         title="Ask for help"
         subtitle="AskQ"
         headerActions={remainingChip}
-        footer={footer}
+        footer={footerWithGuides}
       >
         {body}
       </DockedPanel>
@@ -353,7 +360,7 @@ export function AskQPanel({ portal = false }: { portal?: boolean } = {}) {
       subtitle="AskQ"
       size="sm"
       headerActions={remainingChip}
-      footer={footer}
+      footer={footerWithGuides}
     >
       {body}
     </SlideOverPanel>

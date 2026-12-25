@@ -3,11 +3,9 @@ import { Link } from 'react-router-dom';
 import {
   CircleAlert,
   CircleCheck,
-  CircleHelp,
   ClipboardCheck,
   Code2,
   Info,
-  LifeBuoy,
   LogOut,
   Moon,
   RefreshCw,
@@ -29,16 +27,12 @@ import { resolveSignOutWarning } from '@/components/layout/signOutWarning';
 import { useAuthContext } from '@/hooks/useAuthContext';
 import { useNetworkStatus } from '@/hooks/useNetworkStatus';
 import { useGlobalSyncStatus } from '@/hooks/useGlobalSyncStatus';
-import { useAskQPanelStore } from '@/store/useAskQPanelStore';
-import { usePageGuideUrl } from '@/features/admin-help/hooks/usePageGuideUrl';
 import { useTheme } from '@/hooks/useTheme';
-import { helpUrl } from '@/lib/help';
 import { resetAllMockData } from '@/utils/debugUtils';
 import { clearDevelopmentCache } from '@/utils/clearDevelopmentCache';
 import { UserRole } from '@/types/auth-types';
 import { refreshApp } from '@/services/pwa/refreshApp';
 import { formatRoleLabel } from '@/lib/roleLabel';
-import { AskQIcon } from '@/components/layout/AskQIcon';
 import { useHasUnseenWhatsNew } from '@/features/whats-new/useHasUnseenWhatsNew';
 import { useMockShowTestAccess } from '@/features/mockShow/useMockShowTestAccess';
 
@@ -63,25 +57,21 @@ interface AccountMenuContentProps {
    * unmounts the moment the menu closes.
    */
   onConfirmDevAction: (request: DevActionRequest) => void;
-  align?: 'start' | 'center' | 'end';
 }
 
 function AccountMenuSeparator() {
   return <DropdownMenuSeparator className="bg-muted-foreground/40" />;
 }
 
-/** Shared account dropdown body used by the mobile header and desktop sidebar. */
+/** The account menu's dropdown body. */
 export function AccountMenuContent({
   onAbout,
   onGuardedSignOut,
   onConfirmDevAction,
-  align = 'end',
 }: AccountMenuContentProps) {
   const { user, signOut, userWithRoles, getUserRoles, hasRole } = useAuthContext();
   const globalSync = useGlobalSyncStatus();
   const networkStatus = useNetworkStatus();
-  const { toggle: toggleAskQ } = useAskQPanelStore();
-  const pageHelpUrl = usePageGuideUrl();
   const { theme, toggleTheme } = useTheme();
   // MYK9-2022: temporary, only for managers of a test club.
   const mockShowTest = useMockShowTestAccess();
@@ -146,7 +136,7 @@ export function AccountMenuContent({
     });
 
   return (
-    <DropdownMenuContent align={align} className="w-64">
+    <DropdownMenuContent align="end" className="w-64">
       {/* User Info */}
       <div className="px-3 py-2 border-b">
         <p className="text-sm font-medium">{user?.email}</p>
@@ -189,48 +179,14 @@ export function AccountMenuContent({
       )}
       <AccountMenuSeparator />
 
-      {/* Ask for help (AskQ) is here for phone widths, where the header cannot afford its
-          Help button without truncating the myK9Show wordmark to "myK9S…". Light mode /
-          Dark mode lives only here, at every width: the signed-in header has no theme
-          icon (MYK9-2764). */}
-      <DropdownMenuItem
-        onClick={toggleAskQ}
-        className="w-full flex items-center gap-2 cursor-pointer"
-      >
-        <AskQIcon className="h-4 w-4" />
-        Ask for help
-      </DropdownMenuItem>
+      {/* Light mode / Dark mode lives only here, at every width: the signed-in header has no
+          theme icon (MYK9-2764). Help is the header's own button (MYK9-3561). */}
       <DropdownMenuItem
         onClick={toggleTheme}
         className="w-full flex items-center gap-2 cursor-pointer"
       >
         {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
         {theme === 'dark' ? 'Light mode' : 'Dark mode'}
-      </DropdownMenuItem>
-      {pageHelpUrl && (
-        // The header's "?" is md+ only; this is the same link for phones (MYK9-2396).
-        <DropdownMenuItem asChild className="md:hidden">
-          <a
-            href={pageHelpUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="w-full flex items-center gap-2 cursor-pointer"
-          >
-            <CircleHelp className="h-4 w-4" />
-            Help for this page
-          </a>
-        </DropdownMenuItem>
-      )}
-      <DropdownMenuItem asChild>
-        <a
-          href={helpUrl()}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="w-full flex items-center gap-2 cursor-pointer"
-        >
-          <LifeBuoy className="h-4 w-4" />
-          Help &amp; Guides
-        </a>
       </DropdownMenuItem>
       <DropdownMenuItem asChild>
         <Link to="/whats-new" className="w-full flex items-center gap-2">

@@ -5,16 +5,13 @@ import { signInAsExhibitor } from '../helpers/testUsers';
 import { openActionsMenu, chooseAction } from '../helpers/actionsMenu';
 
 /**
- * MYK9-1227 (docs/plan-sidebar-browse-pane.md, phase 3): one Browse rail item for Shows, Dogs,
- * People and Clubs, opening the list used last, and a tablist above each list. MYK9-1228: Clubs
- * is a list with a detail pane from `lg`. Runs against the shared staging data; it only reads and
- * navigates (Add Club is opened and cancelled, never saved).
+ * MYK9-3561: Shows, Dogs, People and Clubs are each their own sidebar item, with no tabs over the
+ * lists. MYK9-1228: Clubs is a list with a detail pane from `lg`. Runs against the shared staging
+ * data; it only reads and navigates (Add Club is opened and cancelled, never saved).
  */
 
 const rail = (page: Page) => page.getByRole('navigation', { name: 'Main' });
-const browse = (page: Page) => rail(page).getByRole('link', { name: 'Browse' });
-const tablist = (page: Page) => page.getByRole('tablist', { name: 'Browse' });
-const tab = (page: Page, name: string) => tablist(page).getByRole('tab', { name, exact: true });
+const item = (page: Page, name: string) => rail(page).getByRole('link', { name, exact: true });
 
 async function expectNoSidewaysScroll(page: Page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
@@ -22,77 +19,35 @@ async function expectNoSidewaysScroll(page: Page) {
   );
 }
 
-async function expectSelected(page: Page, name: string) {
-  await expect(tab(page, name)).toHaveAttribute('aria-selected', 'true', { timeout: 20_000 });
-  await expect(browse(page)).toHaveAttribute('aria-current', 'page');
+async function expectCurrent(page: Page, name: string) {
+  await expect(item(page, name)).toHaveAttribute('aria-current', 'page', { timeout: 20_000 });
 }
 
-test.describe('Browse: one rail item and a tablist over the lists', () => {
-  test('at 1440 a secretary switches lists by tab and key, Back returns, and Browse remembers', async ({
+test.describe('Directories: one sidebar item per list', () => {
+  test('at 1440 a secretary opens each list from the sidebar, and Back returns', async ({
     page,
   }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await signInAsSecretary(page, '/secretary/dashboard');
 
-    // One Browse item, labelled, in place of the four; the first time it opens Shows.
-    await expect(browse(page)).toHaveText('Browse', { timeout: 20_000 });
-    for (const name of ['Shows', 'Dogs', 'People', 'Clubs']) {
-      await expect(rail(page).getByRole('link', { name, exact: true })).toHaveCount(0);
+    await expect(item(page, 'Shows')).toBeVisible({ timeout: 20_000 });
+    await expect(rail(page).getByRole('link', { name: 'Browse' })).toHaveCount(0);
+    for (const [name, url] of [
+      ['Shows', /\/shows$/],
+      ['Dogs', /\/dogs(\/[\w-]+)?$/],
+      ['People', /\/people$/],
+      ['Clubs', /\/clubs$/],
+    ] as const) {
+      await item(page, name).click();
+      await expect(page).toHaveURL(url);
+      await expectCurrent(page, name);
+      await expect(page.getByRole('tablist', { name: 'Browse' })).toHaveCount(0);
+      await expectNoSidewaysScroll(page);
     }
-    await expect(browse(page)).toHaveAttribute('href', '/shows');
-    await browse(page).click();
-    await expect(page).toHaveURL(/\/shows$/);
-
-    // With no show open, Find Shows is the full-width page: the tabs sit above it and there is
-    // no Shows list pane (the list pane appears only beside an open record, MYK9-1489).
-    await expect(tablist(page)).toBeVisible({ timeout: 20_000 });
-    await expect(page.getByRole('region', { name: 'Shows list' })).toHaveCount(0);
-    await expect(page.getByPlaceholder('Search shows')).toHaveCount(1);
-    await expectSelected(page, 'Shows');
-    expect(await tablist(page).getByRole('tab').allTextContents()).toEqual([
-      'Shows',
-      'Dogs',
-      'People',
-      'Clubs',
-    ]);
-    await expectNoSidewaysScroll(page);
-
-    await tab(page, 'Dogs').click();
-    // Wide, the Dogs list opens its first dog, so the URL may carry a dog id.
-    await expect(page).toHaveURL(/\/dogs(\/[\w-]+)?$/);
-    await expectSelected(page, 'Dogs');
-
-    // Arrow keys move along the tabs; the URL follows and focus stays on the tab.
-    await tab(page, 'Dogs').focus();
-    await page.keyboard.press('ArrowRight');
-    await expect(page).toHaveURL(/\/people$/);
-    await expectSelected(page, 'People');
-    await expect(tab(page, 'People')).toBeFocused();
 
     await page.goBack();
-    await expect(page).toHaveURL(/\/dogs(\/[\w-]+)?$/);
-    await expectSelected(page, 'Dogs');
-
-    // Clubs is a list with a detail pane: a club opens beside the list.
-    await tab(page, 'Clubs').click();
-    await expect(page).toHaveURL(/\/clubs$/);
-    const clubsList = page.getByRole('region', { name: 'Clubs list' });
-    await expect(clubsList.getByRole('link').first()).toBeVisible({ timeout: 20_000 });
-    await clubsList.getByRole('link').first().click();
-    await expect(page).toHaveURL(/\/clubs\/[\w-]+$/);
-    await expect(page.getByRole('region', { name: 'Club details' })).toBeVisible();
-    await expect(clubsList).toBeVisible();
-    await tab(page, 'Clubs').click();
-    await expect(page).toHaveURL(/\/clubs$/);
-    await expectSelected(page, 'Clubs');
-    await expectNoSidewaysScroll(page);
-
-    // Elsewhere, Browse goes back to the list used last.
-    await page.goto('/secretary/dashboard');
-    await expect(browse(page)).toHaveAttribute('href', '/clubs', { timeout: 20_000 });
-    await expect(browse(page)).not.toHaveAttribute('aria-current', 'page');
-    await browse(page).click();
-    await expect(page).toHaveURL(/\/clubs$/);
+    await expect(page).toHaveURL(/\/people$/);
+    await expectCurrent(page, 'People');
   });
 
   test('at 1440 a club opens beside the Clubs list, which keeps its search, export and Add Club', async ({
@@ -158,17 +113,6 @@ test.describe('Browse: one rail item and a tablist over the lists', () => {
         await expect(page.locator('h1')).toHaveClass('sr-only');
       }
       await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
-      // The list starts directly under the Browse tabs: search top within 40px of the tablist bottom.
-      const tabsBottom =
-        (await tablist(page).boundingBox())!.y + (await tablist(page).boundingBox())!.height;
-      const searchTop = (await page
-        .getByRole('region', { name: /list$/ })
-        .getByRole('textbox')
-        .first()
-        .boundingBox())!.y;
-      expect(searchTop - tabsBottom).toBeGreaterThanOrEqual(0);
-      // Dogs adds its title row with Add Dog above the search (MYK9-2991).
-      expect(searchTop - tabsBottom).toBeLessThanOrEqual(noun === 'Dog' ? 100 : 40);
       // No visible h1 on the empty list page (the one h1 is screen-reader only). Dogs has no such
       // page: it opens a dog.
       if (noun !== 'Dog') {
@@ -249,62 +193,35 @@ test.describe('Browse: one rail item and a tablist over the lists', () => {
     });
   }
 
-  test('the tablist and its selected tab pass axe', async ({ page }) => {
+  test('the sidebar passes axe', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await signInAsSecretary(page, '/people');
-    await expectSelected(page, 'People');
+    await expectCurrent(page, 'People');
 
     const results = await new AxeBuilder({ page })
-      .include('[role="tablist"]')
       .include('nav[aria-label="Main"]')
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
       .analyze();
     expect(results.violations).toEqual([]);
   });
 
-  test('at 1024 the tabs sit above the list and the rail keeps Browse current', async ({
-    page,
-  }) => {
-    await page.setViewportSize({ width: 1024, height: 800 });
-    await signInAsSecretary(page, '/dogs');
-
-    await expectSelected(page, 'Dogs');
-    await tab(page, 'People').click();
-    await expect(page).toHaveURL(/\/people$/);
-    await expectSelected(page, 'People');
-    await expectNoSidewaysScroll(page);
-  });
-
-  test('at 390 the drawer lists the four lists by name and the tabs fit the screen', async ({
+  test('at 390 the drawer lists the four directories, and a club opens as its own page', async ({
     page,
   }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await signInAsSecretary(page, '/secretary/dashboard');
 
     await page.getByRole('button', { name: 'Open navigation' }).click();
-    // The drawer's nav, found by its Browse heading (the drawer itself carries no dialog role).
     const drawer = page
       .getByRole('navigation')
-      .filter({ has: page.getByRole('heading', { name: 'Browse', exact: true }) });
+      .filter({ has: page.getByRole('link', { name: 'People', exact: true }) });
     for (const name of ['Shows', 'Dogs', 'People', 'Clubs']) {
       await expect(drawer.getByRole('link', { name, exact: true })).toBeVisible();
     }
     await drawer.getByRole('link', { name: 'Clubs', exact: true }).click();
     await expect(page).toHaveURL(/\/clubs$/);
-    await expectSelectedTab(page, 'Clubs');
     await expectNoSidewaysScroll(page);
 
-    // Each tab is at least the 44px touch floor and fits without scrolling sideways.
-    for (const box of await tablist(page)
-      .getByRole('tab')
-      .evaluateAll(tabs =>
-        tabs.map(element => element.getBoundingClientRect().toJSON() as DOMRect)
-      )) {
-      expect(box.height).toBeGreaterThanOrEqual(44);
-      expect(box.right).toBeLessThanOrEqual(390);
-    }
-
-    // A club opens as its own page, with no tabs (a record, not a list).
     // Cards or table, whichever this device last chose: either way the club's name opens it.
     const firstClub = page
       .getByRole('main')
@@ -313,7 +230,6 @@ test.describe('Browse: one rail item and a tablist over the lists', () => {
     await expect(firstClub).toBeVisible({ timeout: 20_000 });
     await firstClub.click();
     await expect(page).toHaveURL(/\/clubs\/[\w-]+$/);
-    await expect(tablist(page)).toHaveCount(0);
     // Narrow screens keep the page hop: the club replaces the list.
     await expect(page.getByRole('region', { name: 'Clubs list' })).toHaveCount(0);
     // The show card's 44px Actions button must stay inside the card, not push the page sideways.
@@ -370,18 +286,13 @@ test.describe('Browse: one rail item and a tablist over the lists', () => {
     await expect(menu.getByRole('option', { name: /^Select/ })).toHaveCount(0);
   });
 
-  test('a judge browses Shows and their own dogs, and never People or Clubs', async ({ page }) => {
+  test('a judge gets Shows and their own dogs, and never People or Clubs', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await signInAsJudge(page, '/dogs');
 
-    await expect(tab(page, 'My Dogs')).toHaveAttribute('aria-selected', 'true', {
-      timeout: 20_000,
-    });
-    expect(await tablist(page).getByRole('tab').allTextContents()).toEqual(['Shows', 'My Dogs']);
-    await expect(browse(page)).toHaveAttribute('aria-current', 'page');
+    await expectCurrent(page, 'My Dogs');
+    await expect(item(page, 'Shows')).toBeVisible();
+    await expect(item(page, 'People')).toHaveCount(0);
+    await expect(item(page, 'Clubs')).toHaveCount(0);
   });
 });
-
-async function expectSelectedTab(page: Page, name: string) {
-  await expect(tab(page, name)).toHaveAttribute('aria-selected', 'true', { timeout: 20_000 });
-}

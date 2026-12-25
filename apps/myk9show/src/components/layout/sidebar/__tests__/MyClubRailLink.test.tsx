@@ -1,18 +1,14 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { render, screen } from '@/test/utils/testUtils';
 import { UserRole } from '@/types/auth-types';
 import { RoleSidebar } from '../RoleSidebar';
 import { buildUnifiedSidebarConfig, type ClubContext } from '../unifiedSidebarConfig';
 
-vi.mock('@/components/layout/AccountMenuContent', () => ({
-  AccountMenuContent: () => null,
-}));
-
 const CLUB = { clubId: 'club-1', clubName: 'Heartland Club' };
 const ROLES = [UserRole.SECRETARY, UserRole.CLUB_ADMIN];
 
 function renderRail(initialRoute: string, clubContext?: ClubContext) {
-  const config = buildUnifiedSidebarConfig(ROLES, clubContext, 'Jordan');
+  const config = buildUnifiedSidebarConfig(ROLES, clubContext);
   return render(<RoleSidebar config={config} variant="rail" />, { initialRoute });
 }
 
@@ -44,16 +40,16 @@ describe('My Club rail item (MYK9-1293)', () => {
   });
 
   it.each(['/clubs/club-1', '/shows?club=club-1'])(
-    "keeps Browse from claiming the admin's own club on %s",
+    "keeps Clubs from claiming the admin's own club on %s",
     route => {
       renderRail(route, CLUB);
 
-      expect(screen.getByRole('link', { name: 'Browse' })).not.toHaveAttribute('aria-current');
+      expect(screen.getByRole('link', { name: 'Clubs' })).not.toHaveAttribute('aria-current');
     }
   );
 
   it('lists Our Shows, Members, Payments and Club Profile by name in the drawer', () => {
-    const config = buildUnifiedSidebarConfig(ROLES, CLUB, 'Jordan');
+    const config = buildUnifiedSidebarConfig(ROLES, CLUB);
     render(<RoleSidebar config={config} variant="drawer" />, {
       initialRoute: '/secretary/dashboard',
     });

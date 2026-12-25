@@ -5,9 +5,7 @@ import { AccountMenuContent } from '@/components/layout/AccountMenuContent';
 import { AccountMenu } from '@/components/layout/AccountMenu';
 import { resetAllMockData } from '@/utils/debugUtils';
 import { clearDevelopmentCache } from '@/utils/clearDevelopmentCache';
-import { useAskQPanelStore } from '@/store/useAskQPanelStore';
 import { UserRole } from '@/types/auth-types';
-import { usePublishPageManagerView } from '@/features/admin-help/pageManagerView';
 import { refreshApp } from '@/services/pwa/refreshApp';
 
 const { authState, networkState, syncState, signOutSpy, themeState, toggleThemeSpy } = vi.hoisted(
@@ -24,6 +22,10 @@ const { authState, networkState, syncState, signOutSpy, themeState, toggleThemeS
   })
 );
 // MYK9-2013: the sign-out guard reads this device's unsent work at the click.
+const identity = vi.hoisted(() => ({
+  firstName: null as string | null,
+  email: 'test@example.com',
+}));
 const unsentState = vi.hoisted(() => ({ scores: 0, other: 0, fail: false }));
 vi.mock('@/services/replication/unsentWork', async importOriginal => {
   const actual = await importOriginal<typeof import('@/services/replication/unsentWork')>();
@@ -47,7 +49,8 @@ vi.mock('@/hooks/useProfileForm', () => ({
 
 vi.mock('@/hooks/useAuthContext', () => ({
   useAuthContext: () => ({
-    user: { id: 'test-user', email: 'test@example.com' },
+    user: { id: 'test-user', email: identity.email },
+    firstName: identity.firstName,
     hasRole: (role: string) => authState.roles.includes(role),
     signOut: signOutSpy,
     userWithRoles: {
@@ -100,7 +103,7 @@ function renderOpenAccountMenu(initialRoute?: string) {
 
 /** Full host render — the guard dialog lives in AccountMenu, above the menu. */
 async function renderAccountMenuAndOpen() {
-  const view = render(<AccountMenu variant="header" />);
+  const view = render(<AccountMenu />);
   await view.user.click(screen.getByRole('button', { name: 'Account menu' }));
   await screen.findByRole('menuitem', { name: 'Sign out' });
   return view;
@@ -120,49 +123,6 @@ beforeEach(() => {
   themeState.theme = 'light';
   toggleThemeSpy.mockClear();
   vi.mocked(refreshApp).mockClear();
-  useAskQPanelStore.getState().close();
-});
-
-describe('AccountMenuContent page help (MYK9-2396)', () => {
-  it('offers the guide section for the manager view a page reports', () => {
-    function ReportsManagerView() {
-      usePublishPageManagerView(true);
-      return null;
-    }
-    render(
-      <>
-        <ReportsManagerView />
-        <DropdownMenu open>
-          <DropdownMenuTrigger>Account menu</DropdownMenuTrigger>
-          <AccountMenuContent
-            onAbout={vi.fn()}
-            onGuardedSignOut={vi.fn()}
-            onConfirmDevAction={vi.fn()}
-          />
-        </DropdownMenu>
-      </>,
-      { initialRoute: '/shows/abc' }
-    );
-    expect(screen.getByRole('menuitem', { name: 'Help for this page' })).toHaveAttribute(
-      'href',
-      'https://help.myk9show.com/guides/secretary-guide#check-the-show-is-ready'
-    );
-  });
-
-  it('keeps the exhibitor section for a secretary whose page reports no manager view (another club)', () => {
-    authState.roles.push(UserRole.SECRETARY);
-    renderOpenAccountMenu('/shows/abc');
-    expect(screen.getByRole('menuitem', { name: 'Help for this page' })).toHaveAttribute(
-      'href',
-      'https://help.myk9show.com/guides/exhibitor-guide#section-1--find-a-show'
-    );
-  });
-
-  it('offers nothing on a page without a guide section', () => {
-    authState.roles.push(UserRole.SITE_ADMIN);
-    renderOpenAccountMenu('/admin/users');
-    expect(screen.queryByRole('menuitem', { name: 'Help for this page' })).not.toBeInTheDocument();
-  });
 });
 
 describe('AccountMenuContent developer tools', () => {
@@ -262,18 +222,6 @@ describe('AccountMenuContent developer tools', () => {
   });
 });
 
-describe('AccountMenuContent AskQ item (phone consolidation)', () => {
-  it('fires the same AskQ handler as the header icon', async () => {
-    const { user } = renderOpenAccountMenu();
-
-    const askQItem = screen.getByRole('menuitem', { name: 'Ask for help' });
-    expect(askQItem).toBeInTheDocument();
-    expect(askQItem.querySelector('[data-icon="askq"]')).toBeInTheDocument();
-    await user.click(askQItem);
-    expect(useAskQPanelStore.getState().isOpen).toBe(true);
-  });
-});
-
 describe('AccountMenuContent Restart the app item (MYK9-1549)', () => {
   it('is offered to a non-admin outside development builds and runs the refresh', async () => {
     process.env.NODE_ENV = 'production';
@@ -355,12 +303,10 @@ describe('AccountMenuContent organization', () => {
 
     const itemNames = screen.getAllByRole('menuitem').map(item => item.textContent?.trim());
 
-    // Appearance sits beside AskQ, at every width (MYK9-2764).
+    // Help is the header's own button (MYK9-3561); appearance lives here (MYK9-2764).
     expect(itemNames).toEqual([
       'Account',
-      'Ask for help',
       'Dark mode',
-      'Help & Guides',
       "What's new",
       'About',
       'Restart the app',
@@ -509,21 +455,27 @@ describe('AccountMenuContent save status', () => {
   });
 });
 
-describe('AccountMenu accessible trigger', () => {
-  it.each([false, true])(
-    'keeps the avatar decorative while naming the sidebar control (rail=%s)',
-    rail => {
-      render(<AccountMenu variant="sidebar" rail={rail} displayName="Pat" roleLabel="Judge" />);
-      expect(
-        screen.getByRole('button', { name: 'Account menu for Pat, Judge' })
-      ).toBeInTheDocument();
-      expect(screen.getByText('Pat')).toBeVisible();
-      expect(isInaccessible(screen.getByText('P'))).toBe(true);
-    }
-  );
-  it('names the header control without announcing the decorative fallback', () => {
-    render(<AccountMenu variant="header" displayName="Pat" />);
-    expect(screen.getByRole('button', { name: 'Account menu' })).toBeInTheDocument();
-    expect(isInaccessible(screen.getByText('P'))).toBe(true);
+describe('AccountMenu identity (MYK9-3561)', () => {
+  afterEach(() => {
+    identity.firstName = null;
+    identity.email = 'test@example.com';
+  });
+
+  it('shows the first name and its initial, and names the button for the person', () => {
+    identity.firstName = 'Pat';
+    render(<AccountMenu />);
+
+    const trigger = screen.getByRole('button', { name: 'Account menu for Pat' });
+    expect(within(trigger).getByText('Pat')).toBeInTheDocument();
+    expect(isInaccessible(within(trigger).getByText('P'))).toBe(true);
+  });
+
+  it('falls back to the email initial without a first name', () => {
+    identity.email = 'zed@example.com';
+    render(<AccountMenu />);
+
+    expect(
+      within(screen.getByRole('button', { name: 'Account menu' })).getByText('Z')
+    ).toBeInTheDocument();
   });
 });

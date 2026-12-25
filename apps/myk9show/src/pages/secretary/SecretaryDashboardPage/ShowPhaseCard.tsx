@@ -181,20 +181,26 @@ function DraftCard({
   );
 }
 
-function PastCard({ show, entryCount }: Pick<ShowPhaseCardProps, 'show' | 'entryCount'>) {
+function PastCard({
+  show,
+  entryCount,
+  pin,
+}: Pick<ShowPhaseCardProps, 'show' | 'entryCount' | 'pin'>) {
   return (
-    <div className="flex items-center gap-4 rounded-xl border border-border bg-card px-5 py-3">
-      <div className="flex-1 min-w-0">
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-xl border border-border bg-card px-5 py-3">
+      <div className="min-w-[12rem] flex-1">
         <p className="text-sm font-medium text-foreground break-words">{show.name}</p>
         <ShowDateVenueLine show={show} />
         <EntryCountLine entryCount={entryCount} />
       </div>
-      <Button asChild variant="ghost" size="touch" className="shrink-0 text-muted-foreground">
-        <Link to={workbenchHref(show.id)} aria-label={`View ${show.name}`}>
-          View
-          <ArrowRight className="ml-1 h-3.5 w-3.5" />
-        </Link>
-      </Button>
+      <CardActions show={show} pin={pin}>
+        <Button asChild variant="ghost" size="touch" className="shrink-0 text-muted-foreground">
+          <Link to={workbenchHref(show.id)} aria-label={`View ${show.name}`}>
+            View
+            <ArrowRight className="ml-1 h-3.5 w-3.5" />
+          </Link>
+        </Button>
+      </CardActions>
     </div>
   );
 }
@@ -208,6 +214,6 @@ export function ShowPhaseCard({ show, phase, classCounts, entryCount, pin }: Sho
     case 'draft':
       return <DraftCard show={show} entryCount={entryCount} pin={pin} />;
     case 'past':
-      return <PastCard show={show} entryCount={entryCount} />;
+      return <PastCard show={show} entryCount={entryCount} pin={pin} />;
   }
 }

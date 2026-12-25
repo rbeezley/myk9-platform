@@ -15,10 +15,6 @@ vi.mock('@/services/database/supabaseClient', () => ({
   createDatabaseError,
 }));
 
-vi.mock('../entries/lifecycle', () => ({
-  denyMoveUpRequest: vi.fn(),
-}));
-
 // This show has completed a scoped entries sync on this device (MYK9-761).
 vi.mock('@/services/replication/ReplicatedEntriesTable', () => ({
   replicatedEntriesTable: {

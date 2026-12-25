@@ -202,63 +202,6 @@ export const competitionMappers = {
 
     return errors;
   },
-
-  // Parse time from various formats (e.g., "1:23.45", "83.45", "1m 23.45s")
-  parseTime(timeString: string): number | undefined {
-    if (!timeString) return undefined;
-
-    // Remove whitespace and convert to lowercase
-    const cleaned = timeString.trim().toLowerCase();
-
-    // Try to match common time formats
-    const patterns = [
-      /^(\d+):(\d+)\.(\d+)$/, // MM:SS.ss
-      /^(\d+):(\d+)$/, // MM:SS
-      /^(\d+)\.(\d+)$/, // SS.ss
-      /^(\d+)$/, // SS
-      /^(\d+)m\s*(\d+)\.(\d+)s$/, // XmYY.ssS
-      /^(\d+)m\s*(\d+)s$/, // XmYYs
-    ];
-
-    for (const pattern of patterns) {
-      const match = cleaned.match(pattern);
-      if (match) {
-        return this.convertToSeconds(match);
-      }
-    }
-
-    // Try parsing as a direct number
-    const directNumber = parseFloat(cleaned);
-    if (!isNaN(directNumber)) {
-      return directNumber;
-    }
-
-    return undefined;
-  },
-
-  // Convert regex match to seconds
-  convertToSeconds(match: RegExpMatchArray): number {
-    const groups = match.slice(1).map(g => parseFloat(g));
-
-    if (match[0].includes(':')) {
-      // Time format with colon (MM:SS or MM:SS.ss)
-      const minutes = groups[0];
-      const seconds = groups[1];
-      const milliseconds = groups[2] || 0;
-      return minutes * 60 + seconds + milliseconds / 100;
-    } else if (match[0].includes('m')) {
-      // Text format with 'm' and 's'
-      const minutes = groups[0];
-      const seconds = groups[1];
-      const milliseconds = groups[2] || 0;
-      return minutes * 60 + seconds + milliseconds / 100;
-    } else {
-      // Direct seconds format
-      const seconds = groups[0];
-      const milliseconds = groups[1] || 0;
-      return seconds + milliseconds / 100;
-    }
-  },
 };
 
 export const pastResultMappers = {

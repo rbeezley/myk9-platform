@@ -45,6 +45,27 @@ describe('useAKCSubmissionData', () => {
     expect(result.current.isLoading).toBe(false);
   });
 
+  it('builds nothing when the secretary profile cannot be read (MYK9-3559)', async () => {
+    mockSupabase.from.mockImplementation((table: string) => {
+      const chain: Record<string, unknown> = {};
+      for (const method of ['select', 'eq', 'is', 'order']) chain[method] = vi.fn(() => chain);
+      chain.single = vi.fn().mockResolvedValue({ data: { clubs: null }, error: null });
+      chain.maybeSingle = vi
+        .fn()
+        .mockResolvedValue({ data: null, error: new Error('profile read failed') });
+      chain.range = vi.fn().mockResolvedValue({ data: [], error: null });
+      chain.then = (resolve: (value: unknown) => void) => resolve({ data: [], error: null });
+      expect(['shows', 'people', 'trials', 'view_authenticated_entry_results']).toContain(table);
+      return chain;
+    });
+
+    const { result } = renderHook(() => useAKCSubmissionData('show-1'), { wrapper });
+
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    expect(result.current.data).toBeUndefined();
+    expect(result.current.error?.message).toBe('profile read failed');
+  });
+
   it('maps dogs.sex Male to dogGender D', async () => {
     // Arrange: show + club
     mockSupabase.from.mockImplementation((table: string) => {

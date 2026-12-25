@@ -531,7 +531,12 @@ const BrowseShowsPage: React.FC = () => {
   );
 
   return (
-    <PageShell>
+    // MYK9-3548: signed out there is no app shell to clear the fixed header, so the page does.
+    <PageShell
+      className={cn(
+        !user && 'pt-[calc(var(--app-header-height,3rem)+var(--app-shell-page-gap,1.5rem))]'
+      )}
+    >
       {/* Loading state */}
       {isLoading && shows.length === 0 && <ShowsPageSkeleton viewMode={viewMode} count={6} />}
 

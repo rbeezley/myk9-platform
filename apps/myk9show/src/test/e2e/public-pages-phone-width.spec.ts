@@ -131,6 +131,42 @@ test('Find Shows has no horizontal scroll and the view menu is on screen at 390p
   await expectNoHorizontalOverflow(page, 'Find Shows (table view)');
 });
 
+/**
+ * MYK9-3548: a signed-out visitor has no app shell to clear the fixed header, so the Find Shows
+ * heading sat 20px under it, with or without the install banner.
+ */
+test('the signed-out Find Shows heading starts below the top bar at 390px (MYK9-3548)', async ({
+  page,
+}) => {
+  test.setTimeout(200_000);
+  await routeFixtureShows(page);
+  await page.goto('/shows', { waitUntil: 'domcontentloaded', timeout: 200_000 });
+  const heading = page.getByRole('heading', { level: 1, name: 'Find Shows' });
+  await expect(heading).toBeVisible({ timeout: 60_000 });
+  const headingGapBelowBar = () =>
+    heading.evaluate(h => {
+      // The app header is the page's first fixed `nav`.
+      const bar = [...document.querySelectorAll('nav')].find(
+        n => getComputedStyle(n).position === 'fixed'
+      );
+      return bar ? h.getBoundingClientRect().top - bar.getBoundingClientRect().bottom : null;
+    });
+  // Polled: the page and the banner both slide in.
+  await expect.poll(headingGapBelowBar, { timeout: 30_000 }).toBeGreaterThanOrEqual(0);
+
+  await page.evaluate(() => {
+    window.dispatchEvent(
+      Object.assign(new Event('beforeinstallprompt'), {
+        prompt: async () => {},
+        userChoice: Promise.resolve({ outcome: 'dismissed' }),
+      })
+    );
+  });
+  await expect(page.getByRole('button', { name: 'Dismiss install banner' })).toBeVisible();
+  await page.waitForTimeout(1500);
+  await expect.poll(headingGapBelowBar, { timeout: 30_000 }).toBeGreaterThanOrEqual(0);
+});
+
 async function pickPublishedShowId(): Promise<string> {
   const anon = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { persistSession: false } });
   const { data, error } = await anon

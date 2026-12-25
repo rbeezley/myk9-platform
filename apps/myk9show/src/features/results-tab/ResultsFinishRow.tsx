@@ -178,7 +178,8 @@ export function ResultsFinishRow({
           showId={showId}
           closedAt={closedAt}
           submissionLines={items.filter(item => item.isSubmission && item.state === 'done')}
-          openCount={layout.openCount + layout.unknownCount}
+          openCount={layout.openCount}
+          unknownCount={layout.unknownCount}
           trials={trials}
           onOpenAfterShow={onOpenAfterShow}
         />

@@ -43,17 +43,19 @@ export function layoutFinishList(
   const incomplete = items.some(
     item => RESULTS_GAPS.has(item.key) && (item.state === 'open' || item.state === 'unknown')
   );
+  // One rule: with anything unread (the status, or any line), no step is recommended at all.
+  const unsure = statusUnknown || items.some(item => item.state === 'unknown');
   // Until the last show day, dogs without a result are expected: listed, never promoted, and
   // neither is closing over them.
   const next =
-    closed || before
+    closed || before || unsure
       ? undefined
       : items.find(
           item =>
             item.state === 'open' &&
             !item.notYet &&
             !(incomplete && item.isSubmission) &&
-            !((unpublished || statusUnknown) && item.key === 'close') &&
+            !(unpublished && item.key === 'close') &&
             !(
               judgingAhead &&
               (item.key === 'unscored' ||
@@ -96,6 +98,14 @@ export function layoutFinishList(
 
 export const itemCount = (count: number) => `${count} ${count === 1 ? 'item' : 'items'}`;
 
+/** What is left, keeping "open" apart from "could not be checked"; null when neither. */
+export function leftText(openCount: number, unknownCount: number): string | null {
+  const open = openCount > 0 ? `${itemCount(openCount)} still open` : null;
+  const unchecked =
+    unknownCount > 0 ? `${open ? unknownCount : itemCount(unknownCount)} not checked` : null;
+  return [open, unchecked].filter(Boolean).join(', ') || null;
+}
+
 /** The line under the "Finish the show" heading. */
 export function finishSubline(layout: FinishLayout, stage: FinishStage): string {
   const { openCount, unknownCount } = layout;
@@ -128,9 +138,11 @@ export function wrapUpNote(
 ): string | undefined {
   if (item.key === 'close') {
     if (stage.unpublished) return 'A show can be closed once it is published.';
+    // An unread status cannot say the show can be closed.
+    if (stage.statusUnknown) return undefined;
     if (stage.before) return 'Available any time';
-    const remaining = layout.openCount + layout.unknownCount;
-    return remaining > 0 ? `${itemCount(remaining)} still open. You can still close.` : undefined;
+    const left = leftText(layout.openCount, layout.unknownCount);
+    return left ? `${left}. You can still close.` : undefined;
   }
   if (item.state !== 'open' || !isFirstSend(item) || stage.before) {
     return item.note;

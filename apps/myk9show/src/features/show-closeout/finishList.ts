@@ -17,7 +17,6 @@ import {
   getShowPaymentDueHref,
 } from '@/features/entry-operations/entryAttentionRoutes';
 import { refundFinishItem } from './refundFinishItem';
-import { POSTABLE_PHASES } from './unreleasedLine';
 import { formatShortDay, coveredUntil, SENT_FILE_TEXT } from './submissionTimes';
 import type { WhatIsLeft, WhatIsLeftInput, WhatIsLeftLine } from './whatIsLeft';
 
@@ -351,7 +350,7 @@ export function buildFinishList(
     .map(item =>
       item.key === 'unreleased' &&
       options.judgingAhead &&
-      !POSTABLE_PHASES.some(phase => left.phaseCounts[phase])
+      !left.lines.some(line => line.key === 'unreleased' && line.postable)
         ? { ...item, notYet: true as const }
         : item
     );

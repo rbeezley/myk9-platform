@@ -100,6 +100,15 @@ describe('posting on an earlier show day (MYK9-3591)', () => {
     expect(line?.href?.indexOf('scored')).toBeLessThan(line!.href!.indexOf('waiting'));
   });
 
+  it('is not offered for a corrected class that was already posted', () => {
+    const corrected = {
+      ...unposted('corrected', 'needs-checking', 4),
+      releasedAt: '2026-12-25T00:00:00Z' as unknown as null,
+    };
+
+    expect(post([corrected, unposted('waiting', 'not-started', 0)])?.notYet).toBe(true);
+  });
+
   it('is not offered while no class is scored', () => {
     expect(post([unposted('waiting', 'not-started', 0)])?.notYet).toBe(true);
   });

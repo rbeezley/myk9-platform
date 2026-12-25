@@ -151,6 +151,8 @@ export interface WhatIsLeftLine {
   open: boolean | null;
   /** A to-print line only: a class's release could not be read, so its print queue is unknown (MYK9-2961). */
   releaseUnknown?: true;
+  /** An unreleased line only: a class still to post can be posted now. */
+  postable?: true;
   registryId?: RegistryId;
   /**
    * A results-submission line only: the `YYYY-MM-DD` the registry wants the results by, counted

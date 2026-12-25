@@ -10,7 +10,7 @@ import { cn } from '@/lib/utils';
 import type { SyncableTrial } from '@/store/trial-store-types';
 
 import { AfterShowPacketControl } from './AfterShowPacketControl';
-import { itemCount } from './finishLayout';
+import { leftText } from './finishLayout';
 
 /** Before the first dog is scored there is nothing to finish, and Finish says so. */
 export function FinishNotStarted() {
@@ -62,6 +62,7 @@ export function FinishClosedCard({
   closedAt,
   submissionLines,
   openCount,
+  unknownCount,
   trials,
   onOpenAfterShow,
 }: {
@@ -69,8 +70,9 @@ export function FinishClosedCard({
   closedAt: string | null | undefined;
   /** Finished submission lines, with when each went. */
   submissionLines: readonly FinishListItem[];
-  /** Lines still open or unchecked. */
   openCount: number;
+  /** Lines this screen could not check. */
+  unknownCount: number;
   trials: readonly SyncableTrial[];
   onOpenAfterShow?: ((trialId: string) => void) | undefined;
 }) {
@@ -82,12 +84,13 @@ export function FinishClosedCard({
     when,
     ...submissionLines.map(line => [line.label, line.note].filter(Boolean).join(' · ')),
   ].filter(Boolean);
+  const left = leftText(openCount, unknownCount);
   return (
     <div
       data-testid="finish-closed"
       className={cn(
         'flex items-start gap-3 rounded-lg border px-4 py-3',
-        openCount > 0 ? 'bg-card' : 'border-success/40 bg-success/10'
+        left ? 'bg-card' : 'border-success/40 bg-success/10'
       )}
     >
       <CheckCircle2 className="h-6 w-6 flex-none text-success" aria-hidden="true" />
@@ -95,11 +98,7 @@ export function FinishClosedCard({
         <p className="font-semibold">Show closed</p>
         {facts.length > 0 && <p className="text-sm text-muted-foreground">{facts.join(' · ')}</p>}
         <UnsentNote />
-        {openCount > 0 && (
-          <p className="mt-1 text-sm">
-            {itemCount(openCount)} {openCount === 1 ? 'is' : 'are'} still open, listed below.
-          </p>
-        )}
+        {left && <p className="mt-1 text-sm">{left}, listed below.</p>}
         <div className="mt-2 flex flex-wrap gap-2">
           {onOpenAfterShow && <AfterShowPacketControl trials={trials} onOpen={onOpenAfterShow} />}
           <Button asChild variant="outline" className="min-h-11">

@@ -28,6 +28,13 @@ vi.mock('@/store/trialStore', () => ({
 vi.mock('@/services/database/entries/scoreAudit', () => ({
   getFileScoreChangesSince: mocks.getChanges,
 }));
+// The incident log, read and empty: an unread one recommends no step at all.
+vi.mock('./useFinishIncidents', () => ({
+  useFinishIncidents: () => ({
+    status: 'read' as const,
+    summary: { reportableCount: 0, urgentCount: 0 },
+  }),
+}));
 vi.mock('@/hooks/mutations/useResultSubmission', () => ({
   useResultSubmissions: () => ({ data: mocks.submissions() }),
 }));

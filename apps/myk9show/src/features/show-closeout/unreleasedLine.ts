@@ -8,7 +8,7 @@ import { isCancelledStatus } from './closeoutStatus';
 import type { WhatIsLeftClass, WhatIsLeftLine } from './whatIsLeft';
 
 /** Show Desk can post these now: a scored class is checked and posted in one step. */
-export const POSTABLE_PHASES = ['needs-checking', 'ready-to-release'] as const;
+const POSTABLE_PHASES = ['needs-checking', 'ready-to-release'] as const;
 
 const postableFirst = (cls: WhatIsLeftClass) =>
   POSTABLE_PHASES.some(phase => phase === cls.phase) ? 0 : 1;
@@ -64,6 +64,7 @@ export function readUnreleased(classes: readonly WhatIsLeftClass[]): UnreleasedR
       // Only the classes known to be unposted are counted; the unknown ones are named in the label.
       count: unreleased.length,
       classIds: [...unreleased, ...releaseUnknown].map(cls => cls.id),
+      ...(unreleased.some(cls => !postableFirst(cls)) ? { postable: true as const } : {}),
       open,
       // MYK9-2810: a warning only for classes known unposted. A class with no release record has the
       // close step's own `release-unknown` concern; a caller that does not track release says nothing.

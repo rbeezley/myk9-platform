@@ -137,8 +137,17 @@ const hook = vi.hoisted(() => ({
     rankingKeyState: 'ready' as const,
     refreshFailed: false,
     paperworkAvailable: true,
+    // Read and published; an unread status recommends no step.
+    showStatus: 'published',
     retry: vi.fn(),
   },
+}));
+// The incident log, read and empty: an unread one recommends no step at all.
+vi.mock('./useFinishIncidents', () => ({
+  useFinishIncidents: () => ({
+    status: 'read' as const,
+    summary: { reportableCount: 0, urgentCount: 0 },
+  }),
 }));
 // Read and empty: nothing sent yet, which is not the same as records that could not be read.
 vi.mock('@/hooks/mutations/useResultSubmission', async importOriginal => ({
@@ -196,6 +205,7 @@ beforeEach(() => {
     rankingKeyState: 'ready' as const,
     refreshFailed: false,
     paperworkAvailable: true,
+    showStatus: 'published',
     retry: vi.fn(),
   };
 });

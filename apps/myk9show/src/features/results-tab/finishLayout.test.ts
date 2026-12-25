@@ -51,6 +51,16 @@ describe('a show whose status is not read (MYK9-3591)', () => {
   });
 });
 
+describe('with something unread (MYK9-3591)', () => {
+  it('recommends no step at all', () => {
+    const items = [item('payment-due', 'open'), item('incidents', 'unknown')];
+    const layout = layoutFinishList(items, { judgeDaysShown: false, stage: stage() });
+
+    expect(layout.next).toBeUndefined();
+    expect(layout.work.items).toContain(items[0]);
+  });
+});
+
 describe('sending ahead of the results (MYK9-3591)', () => {
   const send = item('akc-results-file', 'open', { isSubmission: true });
 
@@ -124,11 +134,11 @@ describe('layoutFinishList (MYK9-3249)', () => {
     expect(finishActionLabel(layout.next!)).toBe('Record initials');
   });
 
-  it('never promotes a done, unknown or information line', () => {
-    const layout = layoutFinishList(
-      [item('a', 'done'), item('b', 'unknown'), item('c', 'info'), item('close', 'open')],
-      { judgeDaysShown: false, stage: stage() }
-    );
+  it('never promotes a done or information line', () => {
+    const layout = layoutFinishList([item('a', 'done'), item('c', 'info'), item('close', 'open')], {
+      judgeDaysShown: false,
+      stage: stage(),
+    });
 
     expect(layout.next?.key).toBe('close');
   });
@@ -191,7 +201,7 @@ describe('layoutFinishList (MYK9-3249)', () => {
 
     expect(finishSubline(layout, stage())).toBe('3 items left before closing · 1 not checked');
     expect(wrapUpNote(show[5]!, show, layout, stage())).toBe(
-      '4 items still open. You can still close.'
+      '3 items still open, 1 not checked. You can still close.'
     );
     expect(wrapUpNote(show[4]!, show, layout, stage())).toBe(
       'Results not complete: 2 classes still to be scored.'

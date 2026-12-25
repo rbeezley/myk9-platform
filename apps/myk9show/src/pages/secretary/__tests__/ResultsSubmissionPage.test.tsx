@@ -64,13 +64,18 @@ vi.mock('@myk9/secretary', async () => {
       organization: 'AKC',
       sportType: 'scent_work',
       submissionEmail: 'eresults@akc.org',
-      formatXml: () => '<?xml version="1.0"?><sender xmlns="http://www.akc.org"></sender>',
+      // The show name is in the file so a test can tell which read it was built from.
+      formatXml: (data: AKCSubmissionData) =>
+        `<?xml version="1.0"?><sender xmlns="http://www.akc.org" show="${data.show?.name}"></sender>`,
     },
   };
 });
 
+// What Send's own read returns. By default, the same data the page is showing.
+const mockFreshRead = vi.hoisted(() => vi.fn());
 vi.mock('@/hooks/queries/useAKCSubmissionData', () => ({
   useAKCSubmissionData: () => mockAKCData,
+  useReadAKCSubmissionData: () => mockFreshRead,
 }));
 
 const mockMutate = vi.hoisted(() => vi.fn());
@@ -165,6 +170,8 @@ describe('ResultsSubmissionPage', () => {
     mockShowState.organization = 'AKC';
     mockInvoke.mockResolvedValue({ data: { success: true }, error: null });
     vi.clearAllMocks();
+    mockFreshRead.mockReset();
+    mockFreshRead.mockImplementation(async () => mockAKCData.data);
   });
 
   it('renders the page heading matching the nav label ("Submit Results")', async () => {
@@ -770,6 +777,56 @@ describe('ResultsSubmissionPage', () => {
       expect(mockMutateAsync).toHaveBeenCalledWith(
         expect.objectContaining({ organization: 'AKC', status: 'sent' })
       );
+    });
+  });
+
+  describe('Send reads the results again first (MYK9-3559)', () => {
+    async function confirmSend() {
+      renderPage();
+      fireEvent.click(await screen.findByTestId('send-btn'));
+      fireEvent.click(await screen.findByTestId('send-confirm-btn'));
+    }
+
+    it('sends and records the file built from the fresh read', async () => {
+      mockAKCData.data = makeAKCSubmissionData();
+      const fresh = makeAKCSubmissionData();
+      mockFreshRead.mockResolvedValue({ ...fresh, show: { ...fresh.show, name: 'Rescored' } });
+
+      await confirmSend();
+
+      await waitFor(() => expect(mockMutateAsync).toHaveBeenCalled());
+      const xml = expect.stringContaining('show="Rescored"');
+      expect(mockInvoke).toHaveBeenCalledWith('send-results', {
+        body: expect.objectContaining({ xml }),
+      });
+      expect(mockMutateAsync).toHaveBeenCalledWith(
+        expect.objectContaining({ xml_payload: xml, status: 'sent' })
+      );
+    });
+
+    it('sends nothing and says why when the read fails', async () => {
+      mockAKCData.data = makeAKCSubmissionData();
+      mockFreshRead.mockRejectedValue(new Error('offline'));
+
+      await confirmSend();
+
+      expect(await screen.findByTestId('send-error')).toHaveTextContent(
+        'Nothing was sent, because we could not re-read the results.'
+      );
+      expect(mockInvoke).not.toHaveBeenCalled();
+      expect(mockMutateAsync).not.toHaveBeenCalled();
+    });
+
+    it('sends nothing when the fresh read has a blocker the page did not', async () => {
+      mockAKCData.data = makeAKCSubmissionData();
+      mockFreshRead.mockResolvedValue({ ...makeAKCSubmissionData(), entries: [] });
+
+      await confirmSend();
+
+      expect(await screen.findByTestId('send-error')).toHaveTextContent(
+        'Nothing was sent. There are no entries to send.'
+      );
+      expect(mockInvoke).not.toHaveBeenCalled();
     });
   });
 

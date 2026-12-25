@@ -288,7 +288,7 @@ test.describe('Trial Details — Delete', () => {
     // The user's request: the copy says what goes with it, as counts in words, and
     // is honest that the delete can be undone.
     await expect(dialog).toContainText(/This also removes its .*classes? and .*entr(y|ies)\./);
-    await expect(dialog).toContainText(/You can undo this for 10 minutes/);
+    await expect(dialog).toContainText(/an Undo button shows for about 15 seconds/);
     await expect(dialog).not.toContainText(/cannot be undone/i);
 
     // Keep it doesn't delete — sanity check before running the destructive path.

@@ -83,7 +83,7 @@ describe('delete dialog copy', () => {
 
   it('is honest about Undo and never claims a permanent delete', () => {
     expect(undoSentence(1)).toBe(
-      'You can undo this for 10 minutes. After that, ask myK9Show support to restore it.'
+      'After you delete, an Undo button shows for about 15 seconds. After that, ask myK9Show support to restore it.'
     );
     expect(undoSentence(3)).toMatch(/restore them\.$/);
     const everything = [
@@ -120,8 +120,23 @@ describe('delete dialog copy', () => {
     expect(blockedReason('show', preview({ paid: 1, money: 1, blocking: 2 }))).toBe(
       '1 entry is paid, so this show cannot be deleted. If it is not going ahead, cancel it. Refunds are not automatic: after cancelling, open Show details to refund online-paid entries.'
     );
+    // MYK9-3544: Withdraw and Pull leave an entry paid, so the box names the refund.
+    expect(blockedReason('trial', preview({ paid: 3, blocking: 3 }))).toBe(
+      '3 entries are paid, so this trial cannot be deleted yet. Withdraw or Pull them, then issue or record each refund under Show tools → Pulls.'
+    );
+    expect(blockedReason('class', preview({ paid: 1, blocking: 1 }))).toBe(
+      '1 entry is paid, so this class cannot be deleted yet. Withdraw or Pull it, then issue or record its refund under Show tools → Pulls.'
+    );
+    // A dog's owner reads this too, and has no Pulls list.
+    expect(blockedReason('dog', preview({ paid: 1, blocking: 1 }))).toBe(
+      '1 entry is paid, so this dog cannot be deleted yet. It stays paid after Withdraw or Pull, until the club refunds it.'
+    );
+    // Nothing unblocks a scored entry, so no path is offered.
     expect(blockedReason('trial', preview({ scored: 2, blocking: 2 }))).toBe(
-      '2 entries are scored. Withdraw or Pull those entries first.'
+      '2 entries are scored, so this trial cannot be deleted.'
+    );
+    expect(blockedReason('dog', preview({ paid: 3, scored: 2, blocking: 5 }))).toBe(
+      '3 entries are paid and 2 are scored, so this dog cannot be deleted.'
     );
     expect(blockedReason('entry', preview({ paid: 1, blocking: 1 }))).toBe(
       'This entry is paid. Use Withdraw or Pull instead of deleting it.'

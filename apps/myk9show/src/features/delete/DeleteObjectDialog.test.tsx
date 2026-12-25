@@ -190,7 +190,7 @@ describe('DeleteObjectDialog names the item, its detail, what goes with it, and 
     if (cascade) expect(within(dialog).getByText(cascade)).toBeVisible();
     expect(
       within(dialog).getByText(
-        'You can undo this for 10 minutes. After that, ask myK9Show support to restore it.'
+        'After you delete, an Undo button shows for about 15 seconds. After that, ask myK9Show support to restore it.'
       )
     ).toBeVisible();
     expect(within(dialog).getByRole('button', { name: 'Keep it' })).toBeEnabled();

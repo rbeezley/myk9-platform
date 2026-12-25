@@ -22,7 +22,9 @@ import {
   RESULTS_FILTER_KEYS,
   deriveClassFilterOptions,
   derivePendingClasses,
+  deriveShowTrials,
   filterClasses,
+  sortByTrial,
 } from './resultsClassFilters';
 import { ShowStatsFilterBar } from '@/components/analytics/ShowStatsFilterBar';
 import { useListUrlParams } from '@/hooks/useListUrlParams';
@@ -70,9 +72,7 @@ function VisibilityGatedPodiumCard({ cls, showId }: VisibilityGatedPodiumCardPro
   if (isLoading) {
     return (
       <Card className="overflow-hidden">
-        <div className="border-b bg-muted/40 px-4 py-2.5">
-          <h3 className="text-sm font-semibold tracking-tight">{cls.className}</h3>
-        </div>
+        <PlainCardHeading className={cls.className} trialName={cls.trialName} />
         <div className="flex items-center justify-center p-6">
           <LoadingSpinner />
         </div>
@@ -83,9 +83,7 @@ function VisibilityGatedPodiumCard({ cls, showId }: VisibilityGatedPodiumCardPro
   if (!showPlacement) {
     return (
       <Card className="overflow-hidden">
-        <div className="border-b bg-muted/40 px-4 py-2.5">
-          <h3 className="text-sm font-semibold tracking-tight">{cls.className}</h3>
-        </div>
+        <PlainCardHeading className={cls.className} trialName={cls.trialName} />
         <div className="flex items-center justify-center p-6 text-sm text-muted-foreground">
           Results pending review
         </div>
@@ -96,9 +94,25 @@ function VisibilityGatedPodiumCard({ cls, showId }: VisibilityGatedPodiumCardPro
   return (
     <PodiumCard
       classTitle={cls.className}
+      trialName={cls.trialName}
       placements={cls.placements}
       isPreliminary={!isResultFinal(cls.resultsReleasedAt, cls.judgeSignedOffAt)}
     />
+  );
+}
+
+function PlainCardHeading({
+  className,
+  trialName,
+}: {
+  className: string;
+  trialName?: string | undefined;
+}) {
+  return (
+    <div className="border-b bg-muted/40 px-4 py-2.5">
+      <h3 className="text-sm font-semibold tracking-tight">{className}</h3>
+      {trialName && <p className="text-xs text-muted-foreground">{trialName}</p>}
+    </div>
   );
 }
 
@@ -174,6 +188,7 @@ function PodiumContent({ showId, availability, showKnown }: PodiumContentProps) 
 
   // Narrowing happens here, after useShowResults/useVisibleResultFields own what may be shown.
   const pendingAll = useMemo(() => derivePendingClasses(classProgress), [classProgress]);
+  const trials = useMemo(() => deriveShowTrials(classProgress), [classProgress]);
   const options = useMemo(
     () => deriveClassFilterOptions([...results, ...pendingAll], classProgress),
     [results, pendingAll, classProgress]
@@ -182,9 +197,9 @@ function PodiumContent({ showId, availability, showKnown }: PodiumContentProps) 
   const matchesSearch = (cls: { className: string }) =>
     !query || cls.className.toLowerCase().includes(query);
   const pending = useMemo(
-    () => filterClasses(pendingAll, filters).filter(matchesSearch),
+    () => sortByTrial(filterClasses(pendingAll, filters).filter(matchesSearch), trials),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [pendingAll, filters, query]
+    [pendingAll, filters, query, trials]
   );
 
   const filtered = useMemo(
@@ -275,7 +290,7 @@ function PodiumContent({ showId, availability, showKnown }: PodiumContentProps) 
           </button>
         </div>
       ) : (
-        <PendingClassesList classes={pending} />
+        <PendingClassesList classes={pending} trials={trials} />
       )}
     </div>
   );

@@ -144,6 +144,14 @@
   min-height: 44px;
 }
 
+[data-headline] .hd-nav-state {
+  flex-shrink: 0;
+  padding: 10px 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--hd-ink);
+}
+
 [data-headline] a.hd-nav-cta:hover {
   background: var(--hd-ink);
   color: var(--hd-paper);

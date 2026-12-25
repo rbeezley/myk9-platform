@@ -97,7 +97,12 @@ function HeadlineNav({
             <a href="#schedule">Schedule</a>
           </div>
           {!canEnterOnline ? (
-            <span className="hd-nav-cta">{entryClosed ? 'Entries closed' : pending.nav}</span>
+            // A full show is a statement, not a disabled button (MYK9-3490).
+            <span
+              className={!entryClosed && pending.kind === 'full' ? 'hd-nav-state' : 'hd-nav-cta'}
+            >
+              {entryClosed ? 'Entries closed' : pending.nav}
+            </span>
           ) : (
             showCta && (
               <a className="hd-nav-cta" href={data.entryWizardUrl}>

@@ -152,13 +152,15 @@ export function PageMatchedEntryBlank({
             </View>
             <View style={{ width: 150, gap: 3 }}>
               <Text style={bold}>Payment</Text>
-              {PAYMENT_OPTIONS.map(option => (
+              {PAYMENT_OPTIONS.filter(
+                option => mailTo.methods?.mail !== false || option.key === 'online'
+              ).map(option => (
                 <View key={option.key} style={{ flexDirection: 'row', gap: 4 }}>
                   <Box checked={fees.paymentMethod === option.key} />
                   <Text>{option.label}</Text>
                 </View>
               ))}
-              <Text>Check no. ________</Text>
+              {mailTo.methods?.mail !== false && <Text>Check no. ________</Text>}
             </View>
           </View>
         </Section>
@@ -186,21 +188,25 @@ export function PageMatchedEntryBlank({
 
         <Section theme={theme} title="6. Where to send it">
           <View style={{ flexDirection: 'row', gap: 14, marginTop: 4, ...theme.panelStyle }}>
-            <View style={{ flex: 1 }}>
-              <Text style={bold}>Mail with payment</Text>
-              {mailing.map(line => (
-                <Text key={line}>{line}</Text>
-              ))}
-              {!mailTo.poBox && !mailTo.cityStateZip && (
-                <Text>See the premium list for the address</Text>
-              )}
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={bold}>Email a PDF to</Text>
-              <Text>{mailTo.email?.trim() || 'See the premium list for the address'}</Text>
-              {mailTo.emailSubject && <Text>Subject: {mailTo.emailSubject}</Text>}
-              <Text>Include payment confirmation</Text>
-            </View>
+            {mailTo.methods?.mail !== false && (
+              <View style={{ flex: 1 }}>
+                <Text style={bold}>Mail with payment</Text>
+                {mailing.map(line => (
+                  <Text key={line}>{line}</Text>
+                ))}
+                {!mailTo.poBox && !mailTo.cityStateZip && (
+                  <Text>See the premium list for the address</Text>
+                )}
+              </View>
+            )}
+            {mailTo.methods?.email !== false && (
+              <View style={{ flex: 1 }}>
+                <Text style={bold}>Email a PDF to</Text>
+                <Text>{mailTo.email?.trim() || 'See the premium list for the address'}</Text>
+                {mailTo.emailSubject && <Text>Subject: {mailTo.emailSubject}</Text>}
+                <Text>Include payment confirmation</Text>
+              </View>
+            )}
             <View style={{ flex: 1 }}>
               <Text style={bold}>Entries close</Text>
               <Text>{props.closeDate ?? 'See the premium list'}</Text>

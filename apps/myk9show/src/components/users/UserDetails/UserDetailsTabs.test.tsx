@@ -14,7 +14,7 @@
  * `dogDeceasedDate={dog.deceasedDate ? formatDisplayDate(dog.deceasedDate) : undefined}`).
  */
 import { describe, expect, it, vi, beforeEach } from 'vitest';
-import { screen, fireEvent } from '@testing-library/react';
+import { screen, fireEvent, waitFor } from '@testing-library/react';
 import { render } from '@/test/utils/testUtils';
 import PeopleDetailsTabs from './UserDetailsTabs';
 import type { Dog, User } from '@/types/dog-types';
@@ -37,7 +37,7 @@ vi.mock('../AssociatedDogsSection', () => ({
 vi.mock('@/hooks/useDogStoreCompat', () => ({
   useDogStoreCompat: () => ({
     dogs: mockDogs,
-    updateDog: vi.fn(),
+    updateDog: mockUpdateDog,
     deleteDog: vi.fn(),
   }),
 }));
@@ -51,6 +51,7 @@ vi.mock('@/hooks/useAuthContext', async importOriginal => {
 });
 
 let mockDogs: Dog[] = [];
+const mockUpdateDog = vi.hoisted(() => vi.fn());
 
 const selectedUser: User = {
   id: 'owner-1',
@@ -97,5 +98,51 @@ describe('UserDetailsTabs — Status row plumbing (person-detail Dogs tab)', () 
 
     // `formatDisplayDate` renders M/D/YYYY, the same form DogDialogs' hop uses.
     expect(screen.getByRole('group', { name: 'Status' })).toHaveTextContent('Deceased — 3/3/2026');
+  });
+});
+
+describe('UserDetailsTabs — saving the Edit Dog panel', () => {
+  beforeEach(() => {
+    mockUpdateDog.mockReset();
+    mockUpdateDog.mockResolvedValue(makeDog());
+  });
+
+  it('sends a changed call name and a cleared weight and height (MYK9-3518)', async () => {
+    mockDogs = [makeDog({ weight: '40', height: '20', imageUrl: 'data:image/png;base64,AAAA' })];
+    const { user } = render(<PeopleDetailsTabs selectedUser={selectedUser} />);
+    await user.click(screen.getByRole('button', { name: 'Edit Juni' }));
+
+    const callName = await screen.findByRole('textbox', { name: /call name/i });
+    await user.clear(callName);
+    await user.type(callName, 'Junebug');
+    await user.click(screen.getByRole('button', { name: /more details/i }));
+    await user.clear(screen.getByLabelText(/weight/i));
+    await user.clear(screen.getByLabelText(/height/i));
+    await user.click(screen.getByRole('button', { name: 'Save Changes' }));
+
+    await waitFor(() =>
+      expect(mockUpdateDog).toHaveBeenCalledWith(
+        'dog-1',
+        expect.objectContaining({ callName: 'Junebug', weight: null, height: null })
+      )
+    );
+    // An untouched photo is not sent back through the save.
+    expect(mockUpdateDog.mock.calls[0]?.[1]).not.toHaveProperty('imageUrl');
+  });
+
+  it('keeps the panel open when the save could not be made', async () => {
+    mockDogs = [makeDog()];
+    mockUpdateDog.mockResolvedValue(null);
+    const { user } = render(<PeopleDetailsTabs selectedUser={selectedUser} />);
+    await user.click(screen.getByRole('button', { name: 'Edit Juni' }));
+
+    const callName = await screen.findByRole('textbox', { name: /call name/i });
+    await user.clear(callName);
+    await user.type(callName, 'Junebug');
+    await user.click(screen.getByRole('button', { name: 'Save Changes' }));
+
+    await waitFor(() => expect(mockUpdateDog).toHaveBeenCalled());
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Save Changes' })).toBeEnabled());
+    expect(screen.getByRole('textbox', { name: /call name/i })).toHaveValue('Junebug');
   });
 });

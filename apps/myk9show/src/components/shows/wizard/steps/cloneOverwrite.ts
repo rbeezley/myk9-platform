@@ -58,7 +58,7 @@ export function listManualWork(draft: DraftSlice): CloneOverwriteItem[] {
   if (positive(show.juniorHandlerFee)) {
     items.push({ label: 'Junior handler fee', value: money(show.juniorHandlerFee) });
   }
-  if (show.stylePicked && show.style !== DEFAULT_PREMIUM_STYLE) {
+  if (!show.styleInherited && show.style !== undefined && show.style !== DEFAULT_PREMIUM_STYLE) {
     items.push({ label: 'Premium style' });
   }
   if (show.timezone && show.timezone !== resolveBrowserTrialTimezone()) {

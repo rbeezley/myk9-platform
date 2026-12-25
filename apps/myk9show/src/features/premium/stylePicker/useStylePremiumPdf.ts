@@ -39,7 +39,11 @@ export function useStylePremiumPdf(showId: string, style: PremiumStyle, enabled:
     })();
     return () => {
       cancelled = true;
-      if (url) URL.revokeObjectURL(url);
+      if (url) {
+        URL.revokeObjectURL(url);
+        // A revoked address must not stay on screen (for one, after going offline).
+        setResult({ key: '', url: null });
+      }
     };
   }, [enabled, facts.data, key, showId, style]);
 

@@ -12,7 +12,7 @@ import { TabsContent } from '@/components/ui/tabs';
 import { usePublishedExperienceContent } from '@/features/experience/usePublishedExperienceContent';
 import { PremiumContentEditor } from '@/features/premium/PremiumContentEditor';
 import { ShowStyleControl } from '@/features/premium/stylePicker/ShowStyleControl';
-import { useSavedStyle } from '@/features/premium/stylePicker/savedStyle';
+import { useShowStyle } from '@/features/premium/stylePicker/useShowStyle';
 import type { ShowExperienceSnapshot } from '@/features/experience/experienceSnapshot';
 import { type GeneratedPremium, type PremiumStyle } from '@/types/premium-types';
 import { normalizeEntryLimit } from '@/features/premium/premiumEntryLimit';
@@ -63,8 +63,8 @@ export function ShowEditPremiumTab({
 }: ShowEditPremiumTabProps) {
   const hasShowId = typeof data.id === 'string' && data.id.length > 0;
   const showId = hasShowId ? (data.id as string) : undefined;
-  const savedStyle = useSavedStyle(showId ?? '');
-  const style = savedStyle ?? data.style;
+  // The style is not a field of this form: it is saved on its own, so it is read from the show.
+  const style = useShowStyle(showId) ?? 'monogram';
   const { data: fetchedPublishedContent, isLoading: publishedContentLoading } =
     usePublishedExperienceContent(hasShowId ? (data.id as string) : undefined);
   const publishedContent = data.experiencePublishedContent ?? fetchedPublishedContent ?? null;
@@ -109,7 +109,7 @@ export function ShowEditPremiumTab({
       // templateId null: a published show's cover edits never write to the club's shared template.
       return {
         ...applyEditorCopyToPremium(serverFacts, {
-          style: style || 'monogram',
+          style,
           // MYK9-2216: a snapshot built for another organization carries nothing over.
           supplemental:
             publishedContent.org === showOrg
@@ -227,7 +227,7 @@ export function ShowEditPremiumTab({
               showOrg={showOrg}
               {...(regenerateBlockedReason ? { regenerateBlockedReason } : {})}
               unsavedShowInputs={hasUnsavedNarrativeInputs(savedFormData, data)}
-              style={(style || 'monogram') as PremiumStyle}
+              style={style}
               active={isActive}
               {...(initialPremium ? { initialPremium } : {})}
               deferGeneration={
@@ -259,7 +259,7 @@ function currencyToNumber(value: string): number {
 }
 
 function buildLocalPremiumDraft(
-  data: ShowEditFormData,
+  data: ShowEditFormData & { style: PremiumStyle },
   showOrg: 'AKC' | 'UKC' | 'ASCA' | null,
   publishedContent: ShowExperienceSnapshot | null,
   affiliationByJudgeId: ReadonlyMap<string, string | null>,
@@ -279,7 +279,7 @@ function buildLocalPremiumDraft(
 
   return {
     org: showOrg,
-    style: (data.style || 'monogram') as PremiumStyle,
+    style: data.style,
     templateId: null,
     show: {
       name: data.name,

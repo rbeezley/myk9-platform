@@ -78,7 +78,8 @@ test.describe('Secretary QA regression proof', () => {
     // MYK9-3405: the style is in view on Entries and opens the picker with all eight.
     await page.getByRole('button', { name: 'Change style' }).click();
     const picker = page.getByRole('dialog');
-    await expect(picker.getByRole('listitem')).toHaveCount(8);
+    const styles = picker.getByRole('list', { name: 'Premium styles' });
+    await expect(styles.getByRole('listitem')).toHaveCount(8);
     for (const name of [
       'Monogram',
       'Field Guide',
@@ -89,7 +90,7 @@ test.describe('Secretary QA regression proof', () => {
       'Banner',
       'Headline',
     ]) {
-      await expect(picker.getByRole('button', { name: new RegExp(`^${name}`) })).toBeVisible();
+      await expect(styles.getByRole('button', { name: new RegExp(`^${name}`) })).toBeVisible();
     }
     await picker.getByRole('button', { name: 'Close' }).click();
 

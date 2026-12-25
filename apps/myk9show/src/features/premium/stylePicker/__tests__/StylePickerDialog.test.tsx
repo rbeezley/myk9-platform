@@ -16,7 +16,9 @@ vi.mock('@/features/premium/usePremiumPublishControl', () => ({
     action: { label: 'Publish changes', disabledReason: undefined },
   }),
 }));
-vi.mock('../StylePreview', () => ({ StylePreview: () => <div /> }));
+vi.mock('../StylePreview', () => ({
+  StylePreview: ({ style }: { style: string }) => <div>previewing {style}</div>,
+}));
 
 function renderPicker(overrides: Partial<StylePickerDialogProps> = {}) {
   const props: StylePickerDialogProps = {
@@ -127,6 +129,38 @@ describe('StylePickerDialog (MYK9-3405)', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'We could not confirm whether the style was saved.'
     );
+  });
+
+  it('previews the chosen style before anything is saved, and Cancel saves nothing', async () => {
+    const { props, user } = renderPicker();
+    expect(screen.getByText('previewing headline')).toBeInTheDocument();
+
+    await user.click(card('Heritage'));
+    expect(screen.getByText('previewing heritage')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+
+    expect(props.onChoose).not.toHaveBeenCalled();
+    expect(props.onClose).toHaveBeenCalled();
+  });
+
+  it('offers to save again once reconnected', async () => {
+    online.current = false;
+    const { user } = renderPicker();
+    await user.click(card('Heritage'));
+    online.current = true;
+    await user.click(card('Poster'));
+
+    expect(screen.getByRole('button', { name: 'Save Poster' })).toBeEnabled();
+  });
+
+  it('holds the choice still while it is being saved', async () => {
+    const { user } = renderPicker({ onChoose: vi.fn(() => new Promise<void>(() => {})) });
+
+    await user.click(card('Heritage'));
+    await user.click(screen.getByRole('button', { name: 'Save Heritage' }));
+
+    expect(card('Poster')).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Close' })).toBeDisabled();
   });
 
   it('keeps the picker open and repeats the guidance when the save is refused', async () => {

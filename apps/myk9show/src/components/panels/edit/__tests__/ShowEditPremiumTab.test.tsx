@@ -19,6 +19,10 @@ let accentMock: string | null = null;
 let accentLoadingMock = false;
 
 vi.mock('@/components/ui/tabs', () => import('../../../common/__tests__/mockTabs'));
+const showStyle = vi.hoisted(() => ({ current: 'monogram' as string }));
+vi.mock('@/features/premium/stylePicker/useShowStyle', () => ({
+  useShowStyle: () => showStyle.current,
+}));
 vi.mock('@/features/premium/stylePicker/ShowStyleControl', () => ({
   ShowStyleControl: ({ showId }: { showId: string }) => <div>style row for {showId}</div>,
 }));
@@ -95,12 +99,12 @@ const baseData: ShowEditFormData = {
   assignedJudges: [],
   acceptCheckPayments: false,
   acceptCashPayments: false,
-  style: 'monogram',
 };
 
 // Every describe below reads these module-level mocks, so each test starts from the same state
 // whatever order CI shuffles them into (a facts call left loading hands over no premium).
 beforeEach(() => {
+  showStyle.current = 'monogram';
   premiumEditorProps.length = 0;
   publishedExperienceContentMock = null;
   officialsMock = undefined;
@@ -201,12 +205,13 @@ describe('ShowEditPremiumTab', () => {
   });
 
   it('passes stable premium editor callbacks and the selected style', () => {
+    showStyle.current = 'poster';
     const handleValueChange = vi.fn(
       () => (_value: ShowEditFormData[keyof ShowEditFormData]) => undefined
     );
     const { rerender } = render(
       <ShowEditPremiumTab
-        data={{ ...baseData, style: 'poster' }}
+        data={baseData}
         clubId="c1"
         showOrg="AKC"
         isActive
@@ -217,7 +222,7 @@ describe('ShowEditPremiumTab', () => {
 
     rerender(
       <ShowEditPremiumTab
-        data={{ ...baseData, style: 'poster' }}
+        data={baseData}
         clubId="c1"
         showOrg="AKC"
         isActive
@@ -232,6 +237,7 @@ describe('ShowEditPremiumTab', () => {
   });
 
   it('seeds shared content from the local published experience snapshot', () => {
+    showStyle.current = 'poster';
     render(
       <ShowEditPremiumTab
         data={{
@@ -310,7 +316,7 @@ describe('ShowEditPremiumTab', () => {
     const renderTab = () =>
       render(
         <ShowEditPremiumTab
-          data={{ ...baseData, style: 'poster' }}
+          data={baseData}
           clubId="c1"
           showOrg="AKC"
           isActive
@@ -320,6 +326,7 @@ describe('ShowEditPremiumTab', () => {
       );
 
     it('hands the editor the server facts with only its own copy and style laid over them', () => {
+      showStyle.current = 'poster';
       publishedExperienceContentMock = published;
       const facts = {
         ...baseGeneratedPremium(),
@@ -491,6 +498,7 @@ describe('ShowEditPremiumTab', () => {
   });
 
   it('seeds shared content from the fetched published snapshot when replication has not cached it', () => {
+    showStyle.current = 'heritage';
     publishedExperienceContentMock = {
       org: 'AKC',
       style: 'fieldGuide',
@@ -512,7 +520,7 @@ describe('ShowEditPremiumTab', () => {
 
     render(
       <ShowEditPremiumTab
-        data={{ ...baseData, style: 'heritage', clubName: 'Test Club' }}
+        data={{ ...baseData, clubName: 'Test Club' }}
         clubId="c1"
         showOrg="AKC"
         isActive

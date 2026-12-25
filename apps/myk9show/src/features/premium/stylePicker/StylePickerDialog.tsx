@@ -58,7 +58,7 @@ export default function StylePickerDialog({
   const name = PREMIUM_STYLE_LABELS[selected];
   const position = STYLE_PICKER_ORDER.indexOf(selected);
   const showList = !fullScreen && (!isPhone || phoneView === 'list');
-  const showPreview = !isPhone || phoneView === 'preview';
+  const showPreview = !isPhone || phoneView === 'preview' || fullScreen;
   const showFooter = !fullScreen && showPreview;
 
   const select = (style: PremiumStyle) => {
@@ -103,6 +103,7 @@ export default function StylePickerDialog({
                 type="button"
                 variant="outline"
                 size="touch"
+                disabled={saving}
                 onClick={() => {
                   setPhoneView('list');
                   setFullScreen(false);
@@ -121,6 +122,7 @@ export default function StylePickerDialog({
                   type="button"
                   variant="outline"
                   size="touch"
+                  disabled={saving}
                   aria-label="Previous style"
                   onClick={() => step(-1)}
                 >
@@ -130,6 +132,7 @@ export default function StylePickerDialog({
                   type="button"
                   variant="outline"
                   size="touch"
+                  disabled={saving}
                   aria-label="Next style"
                   onClick={() => step(1)}
                 >

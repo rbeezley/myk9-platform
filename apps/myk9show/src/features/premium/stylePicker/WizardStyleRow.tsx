@@ -17,15 +17,17 @@ interface WizardStyleRowProps {
 
 /** Create Show: a new show starts in the club's last published style until one is picked. */
 export function WizardStyleRow({ show, trialTypes, onUpdate }: WizardStyleRowProps) {
-  const last = useLastPublishedStyle(show.clubId, !show.stylePicked);
   const style = resolvePremiumStyle(show.style);
   const scentWork = isScentWork(trialTypes);
+  // A style chosen before (here, or in an older draft) is never replaced.
+  const followsClub = show.styleInherited ?? style === DEFAULT_PREMIUM_STYLE;
+  const last = useLastPublishedStyle(show.clubId, followsClub);
 
   useEffect(() => {
     // `undefined` is "not read yet"; `null` is a club that has never published.
     if (last === undefined) return;
     const wanted = last ?? DEFAULT_PREMIUM_STYLE;
-    if (wanted !== style) onUpdate({ style: wanted });
+    if (wanted !== style) onUpdate({ style: wanted, styleInherited: true });
   }, [last, style, onUpdate]);
 
   return (
@@ -38,7 +40,7 @@ export function WizardStyleRow({ show, trialTypes, onUpdate }: WizardStyleRowPro
           published: null,
           scentWork,
           mode: 'form',
-          onChoose: (chosen: PremiumStyle) => onUpdate({ style: chosen, stylePicked: true }),
+          onChoose: (chosen: PremiumStyle) => onUpdate({ style: chosen, styleInherited: false }),
         }}
       >
         <p className="text-sm text-foreground">

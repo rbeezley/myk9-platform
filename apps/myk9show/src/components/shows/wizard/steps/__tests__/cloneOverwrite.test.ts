@@ -50,7 +50,6 @@ describe('listManualWork', () => {
           startingArmbandNumber: 300,
           juniorHandlerFee: 12.5,
           style: 'compact' as never,
-          stylePicked: true,
           latitude: 35.1,
           longitude: -97.4,
         },

@@ -7,7 +7,6 @@
 
 import type { Show } from '@/types/show-types';
 import type { ShowAscaFacts } from '@/services/replication/showAscaFactColumns';
-import { getShowStyle } from '@/features/registries';
 import { entryPick } from '@/features/_shared/entryWindowPick';
 import { entryWindowDay } from '@/features/_shared/entryWindowMoment';
 import { readExperienceSnapshot } from '@/features/experience/experienceSnapshot';
@@ -81,10 +80,6 @@ export const showToFormData = (show: Partial<Show>): ShowEditFormData => {
     },
     // MYK9-2285: never hand the Premium tab the empty column default as a snapshot.
     experiencePublishedContent: readExperienceSnapshot(show.experiencePublishedContent),
-    // Read show.style (migration 195) with fallback to landing_style (migration 192).
-    // Map 'default' → 'monogram' so legacy rows never produce a value rejected by
-    // the new shows_style_check constraint.
-    style: getShowStyle(show),
     publishExperience: false,
     inkSaver: false,
   };
@@ -109,7 +104,6 @@ export const formDataToShow = (formData: ShowEditFormData): Partial<Show> => ({
   isNationals: formData.isNationals,
   acceptCheckPayments: formData.acceptCheckPayments,
   acceptCashPayments: formData.acceptCashPayments,
-  style: formData.style,
   // An emptied box saves '', which the mapper and the replicated row turn into null.
   ...(formData.confirmationMessage !== undefined && {
     confirmationMessage: formData.confirmationMessage.trim(),

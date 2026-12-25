@@ -5,7 +5,6 @@ import type { ShowEditTab } from '@/components/shows/showEditRoutes';
 
 import type { Show } from '@/types/show-types';
 import type { ShowJudgeAssignment } from '@/types/judge-types';
-import type { ShowStyle } from '@/features/registries';
 import type { GeneratedPremium } from '@/types/premium-types';
 import type { EditPanelDeleteOption } from './EditPanelDelete';
 import type { ShowFormFees } from '@/features/_shared/juniorFeeLimit';
@@ -89,8 +88,6 @@ export interface ShowEditFormData extends Record<string, unknown> {
   trials?: Show['trials'];
   /** The fees the form opened with; the junior fee limit checks only a changed fee (MYK9-1975). */
   feesAsOpened?: ShowFormFees;
-  /** Experience style — drives all 4 touchpoints (migration 195) */
-  style: ShowStyle;
   publishExperience?: boolean;
   generatedPremium?: GeneratedPremium;
   inkSaver?: boolean;

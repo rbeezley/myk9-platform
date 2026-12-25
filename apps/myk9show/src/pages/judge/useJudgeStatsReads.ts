@@ -31,10 +31,11 @@ export function useJudgeStatsReads() {
 
   // With no id the reads are switched off. That is still "loading" while the
   // lookup can answer, and unavailable once it cannot.
+  // "Missing" is an answer, so a background re-check does not withdraw it.
   const identityUnavailable =
     !id &&
-    !personIdentityLookup?.fetching &&
-    (personIdentityState === 'missing' || personIdentityLookup?.failed === true || !isOnline);
+    (personIdentityState === 'missing' ||
+      (!personIdentityLookup?.fetching && (personIdentityLookup?.failed === true || !isOnline)));
 
   const stateOf = (query: {
     data: unknown;
@@ -87,7 +88,7 @@ export function useJudgeStatsReads() {
     upcomingState: stateOf(upcoming),
     qualSummary: qualifications.data,
     qualState: stateOf(qualifications),
-    notice: noticeText ?? (retrying ? "Couldn't load your stats. Asking again now." : null),
+    notice: noticeText ?? (retrying ? 'Asking again now.' : null),
     retrying,
     // Offline, a paused read cannot be restarted by hand; it resumes on its own.
     retry: isOnline ? retry : undefined,

@@ -226,7 +226,12 @@ describe('JudgeStatsPage', () => {
     });
 
     it('does not blame the connection when the account has no person record', () => {
-      mockAuth.current = { personId: null, personIdentityState: 'missing' };
+      // A background re-check (window focus) is in flight.
+      mockAuth.current = {
+        personId: null,
+        personIdentityState: 'missing',
+        personIdentityLookup: { fetching: true, failed: false, retry: vi.fn() },
+      };
       setAll(unanswered({}));
 
       render(<JudgeStatsPage />, { initialRoute: '/judge/stats' });

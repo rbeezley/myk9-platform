@@ -119,7 +119,8 @@ export function useOfficialReportDownload(input: {
     ukcTrialReportContextLoading:
       UKC_TRIAL_REPORT_TYPES.has(reportType) &&
       selectedTrialIsUKC &&
-      ukcTrialReportContextQuery.isLoading,
-    officialsLoading: officialsQuery.isLoading,
+      ukcTrialReportContextQuery.isFetching,
+    // MYK9-3513: isFetching, so a re-read after an officials save is not downloaded over.
+    officialsLoading: officialsQuery.isFetching,
   });
 }

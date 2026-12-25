@@ -195,14 +195,16 @@ export function useHostedReportData({
     ...formMoneyRead.readiness,
     // MYK9-1386: a failed or offline officials read prints the form's blank
     // lines (what it always did), so it settles rather than blocking Print;
-    // only an in-flight read does, so the names are not printed late.
+    // only an in-flight read does, so the names are not printed late. That includes
+    // a re-read over cached officials, which may be the previous ones (MYK9-3513).
     ...(needsOfficials
       ? [
           readinessOf(officialsQuery, {
             hasData:
-              officialsQuery.data !== undefined ||
-              officialsQuery.isError ||
-              officialsQuery.fetchStatus === 'paused',
+              officialsQuery.fetchStatus !== 'fetching' &&
+              (officialsQuery.data !== undefined ||
+                officialsQuery.isError ||
+                officialsQuery.fetchStatus === 'paused'),
             isError: false,
           }),
         ]

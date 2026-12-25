@@ -306,8 +306,9 @@ export const queryKeys = {
 
   // Show Officials
   showOfficials: (showId: string) => ['shows', showId, 'officials'] as const,
-  /** Prefix of the report reads that print the officials; see `refreshShowOfficials`. */
-  showOfficialReports: (showId: string) => ['show-official-reports', showId] as const,
+  /** MYK9-3513: under `showOfficials`, so every officials write also refreshes the report reads. */
+  showOfficialsReport: (showId: string, report: 'akc' | 'ukc') =>
+    ['shows', showId, 'officials', report] as const,
 
   // Volunteers
   volunteers: (showId: string) => ['volunteers', showId] as const,

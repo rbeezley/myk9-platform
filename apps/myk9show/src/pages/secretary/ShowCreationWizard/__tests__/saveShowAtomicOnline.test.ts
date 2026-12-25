@@ -101,7 +101,6 @@ function makeQueryClient(): QueryClient {
   return {
     setQueryData: vi.fn(),
     invalidateQueries: vi.fn(),
-    resetQueries: vi.fn(),
   } as unknown as QueryClient;
 }
 

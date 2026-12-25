@@ -1,5 +1,4 @@
 import type { QueryClient } from '@tanstack/react-query';
-import { refreshShowOfficials } from '@/lib/showOfficialsCache';
 import type { ShowPasscodes } from '@myk9/core';
 import { supabase } from '@/services/database/supabaseClient';
 import { replicatedShowsTable } from '@/services/replication/ReplicatedShowsTable';
@@ -235,7 +234,7 @@ export async function saveShowAtomicOnline(
       error: err instanceof Error ? err.message : String(err),
     });
   });
-  void refreshShowOfficials(queryClient, showId);
+  queryClient.invalidateQueries({ queryKey: ['shows', showId, 'officials'] });
   if (grantFailures.length > 0) {
     // The show row is committed at this point. Signal a PARTIAL success so the
     // caller keeps it and stops inviting a retry -- a second press would mint a

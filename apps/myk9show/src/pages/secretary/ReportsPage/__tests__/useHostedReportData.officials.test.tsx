@@ -83,6 +83,14 @@ describe('useHostedReportData officials (MYK9-1386)', () => {
     expect(result.current.officials).toBe(officials);
   });
 
+  // MYK9-3513: cached officials being re-read may be the previous Chair.
+  it('holds Print while cached officials are re-read', () => {
+    useTrialOfficialsMock.mockReturnValue(
+      queryResult({ data: officials, fetchStatus: 'fetching' })
+    );
+    expect(run('trial-chairman-report', 'trial-1').result.current.hostedState).toBe('loading');
+  });
+
   it.each([
     ['an error', { isError: true }],
     ['a paused (offline) read', { fetchStatus: 'paused' }],

@@ -42,8 +42,6 @@ export interface SavePersonnelResult {
   errors: PersonnelErrors;
   /** True when anything was written, so the officials and premium reads must be refetched. */
   wroteOfficials: boolean;
-  /** True only when a write reached the server, so what was read before is now out of date. */
-  changedOfficials: boolean;
   wroteCommittee: boolean;
   /**
    * The committee save was refused because the server's list changed after the editor loaded
@@ -188,7 +186,6 @@ export async function savePersonnel(
   };
   const errors: PersonnelErrors = {};
   let wroteOfficials = false;
-  let changedOfficials = false;
   let wroteCommittee = false;
   let committeeStale = false;
 
@@ -217,7 +214,6 @@ export async function savePersonnel(
     if (!pick) continue;
     const outcome = await saveOfficialPick(showId, role, pick.personId, pick.name);
     wroteOfficials = true;
-    changedOfficials ||= outcome.ok || Boolean(outcome.granted);
     if (outcome.ok) continue;
     errors[role] = outcome.message;
     if (!outcome.granted) {
@@ -246,7 +242,6 @@ export async function savePersonnel(
     }
     const message = await saveMailingAddress(showId, role, personId, text);
     wroteOfficials = true;
-    changedOfficials ||= !message;
     if (message) {
       errors[field] = message;
       keepAddress(role, text);
@@ -269,12 +264,5 @@ export async function savePersonnel(
     }
   }
 
-  return {
-    remaining,
-    errors,
-    wroteOfficials,
-    changedOfficials,
-    wroteCommittee,
-    committeeStale,
-  };
+  return { remaining, errors, wroteOfficials, wroteCommittee, committeeStale };
 }

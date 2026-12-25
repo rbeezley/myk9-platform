@@ -5,8 +5,6 @@
 
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { queryKeys } from '@/lib/queryClient';
-import { refreshShowOfficials } from '@/lib/showOfficialsCache';
 import { publishInfoQueryKey } from '@/features/premium/usePublishInfo';
 import { COMMITTEE_QUERY_KEY } from '@/components/committee/useCommittee';
 import { savePersonnel } from './savePersonnel';
@@ -124,10 +122,7 @@ export function usePersonnelDraftState(showId: string): PersonnelDraftApi {
     const refreshes: Promise<unknown>[] = [];
     if (result.wroteOfficials) {
       refreshes.push(
-        // A save that reached nothing (offline) keeps the report's officials: they still hold.
-        result.changedOfficials
-          ? refreshShowOfficials(queryClient, showId)
-          : queryClient.invalidateQueries({ queryKey: queryKeys.showOfficials(showId) }),
+        queryClient.invalidateQueries({ queryKey: ['shows', showId, 'officials'] }),
         queryClient.invalidateQueries({ queryKey: publishInfoQueryKey(showId) })
       );
     }

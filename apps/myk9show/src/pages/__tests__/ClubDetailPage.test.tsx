@@ -77,6 +77,8 @@ const club: Club = {
   pastShows: [],
 };
 
+const CLEARANCE = 'pt-[calc(var(--app-header-height,3rem)+var(--app-shell-page-gap,1.5rem))]';
+
 function renderPage(path: string, queryClient = createTestQueryClient()) {
   return render(
     <Routes>
@@ -350,5 +352,35 @@ describe('ClubDetailPage states that are not ready keep the page heading and tra
     const trail = screen.getByRole('navigation', { name: 'Breadcrumb' });
     expect(within(trail).getByText('Clubs')).toHaveAttribute('aria-current', 'page');
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+  });
+});
+
+// MYK9-3586: signed out there is no app shell to clear the fixed header.
+describe('ClubDetailPage clears the fixed header', () => {
+  const path = '/clubs/11111111-1111-4111-8111-111111111111';
+  const signOut = () => {
+    auth.value = { user: null, userWithRoles: null, loading: false };
+  };
+
+  it.each([
+    ['loading', () => getPublicClubById.mockReturnValue(new Promise(() => {})), /Loading/],
+    ['unavailable', () => getPublicClubById.mockRejectedValue(new Error('x')), /unavailable/],
+    ['not found', () => getPublicClubById.mockResolvedValue(null), 'Club Not Found'],
+    ['offline', () => onlineManager.setOnline(false), "You're offline"],
+  ])('in the signed-out %s state', async (_state, arrange, text) => {
+    signOut();
+    arrange();
+
+    renderPage(path);
+
+    expect(await screen.findByText(text)).toBeInTheDocument();
+    expect(screen.getByTestId('app-shell-page')).toHaveClass(CLEARANCE);
+  });
+
+  it('leaves the signed-in loading state as it was', () => {
+    renderPage(path);
+
+    expect(screen.getByTestId('detail-skeleton')).toBeInTheDocument();
+    expect(screen.queryByTestId('app-shell-page')).not.toBeInTheDocument();
   });
 });

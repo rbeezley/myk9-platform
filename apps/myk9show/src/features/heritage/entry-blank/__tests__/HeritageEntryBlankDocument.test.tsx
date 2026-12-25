@@ -108,14 +108,4 @@ describe('HeritageEntryBlankDocument', () => {
     render(<HeritageEntryBlankDocument {...props} />);
     expect(screen.getByText('C. Beagles')).toBeTruthy();
   });
-
-  it('names only the ways the club takes a paper entry (MYK9-3496)', () => {
-    const props = buildEntryBlankProps({
-      ...BASE_OPTS,
-      secretary: { ...BASE_OPTS.secretary, methods: { mail: false, email: true } },
-    });
-    render(<HeritageEntryBlankDocument {...props} />);
-    expect(screen.queryByText('Mail with payment')).toBeNull();
-    expect(screen.getByText('Email a PDF to')).toBeTruthy();
-  });
 });

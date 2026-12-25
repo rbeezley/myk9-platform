@@ -7,7 +7,7 @@ import type { HandlerInfo, PaymentMethod } from '@/types/show-registration-types
 import { makeHandlerKey } from '@/types/show-registration-types';
 
 interface ShowSource {
-  id?: string;
+  id: string;
   name: string;
   organization?: string | null;
   startDate: string;
@@ -206,38 +206,6 @@ interface BlankGroup {
   lines: { entryId: string; classItem: ClassSource; trial: TrialSource; feeCents: number }[];
 }
 
-/** The show facts a blank prints. */
-export function toBlankShow(show: ShowSource): BuildEntryBlankOptions['show'] {
-  return {
-    name: show.name,
-    start_date: show.startDate,
-    end_date: show.endDate,
-    entry_close_date: show.entryCloseDate ?? null,
-    entry_close_time: show.entryCloseTime ?? null,
-    entry_window_time_zone: show.entryWindowTimeZone ?? null,
-    pre_entry_fee: parseOptionalNumber(show.preEntryFee),
-    day_of_show_fee: offeredDayOfFee(show),
-    junior_handler_fee: parseOptionalNumber(show.juniorHandlerFee),
-    organization: show.organization ?? null,
-    logo_url: show.logoUrl ?? null,
-    accent_color: show.accentColor ?? null,
-  };
-}
-
-export function toBlankTrials(
-  trials: readonly Omit<TrialSource, 'showId'>[]
-): BuildEntryBlankOptions['trials'] {
-  return trials.map((trial, index) => ({
-    id: trial.id,
-    date: trial.trialDate,
-    trial_number: trial.trialNumber ?? null,
-    event_number: trial.eventNumber ?? null,
-    display_order: parseOptionalNumber(trial.order) ?? index + 1,
-    registry_id: trial.registryId ?? null,
-    timezone: trial.timezone ?? null,
-  }));
-}
-
 /**
  * One blank per dog, carrying every class it entered and their total (MYK9-3542). A form
  * goes to one registry and has one handler line, so a dog entered under two registries, or
@@ -316,8 +284,29 @@ export function buildRegistrationEntryBlankDownloads(
         handlerSuffix ? ` (${handler?.handlerName ?? 'owner handling'})` : '',
       ].join(''),
       options: {
-        show: toBlankShow(currentShow),
-        trials: toBlankTrials(showTrials),
+        show: {
+          name: currentShow.name,
+          start_date: currentShow.startDate,
+          end_date: currentShow.endDate,
+          entry_close_date: currentShow.entryCloseDate ?? null,
+          entry_close_time: currentShow.entryCloseTime ?? null,
+          entry_window_time_zone: currentShow.entryWindowTimeZone ?? null,
+          pre_entry_fee: parseOptionalNumber(currentShow.preEntryFee),
+          day_of_show_fee: offeredDayOfFee(currentShow),
+          junior_handler_fee: parseOptionalNumber(currentShow.juniorHandlerFee),
+          organization: currentShow.organization ?? null,
+          logo_url: currentShow.logoUrl ?? null,
+          accent_color: currentShow.accentColor ?? null,
+        },
+        trials: showTrials.map((showTrial, index) => ({
+          id: showTrial.id,
+          date: showTrial.trialDate,
+          trial_number: showTrial.trialNumber ?? null,
+          event_number: showTrial.eventNumber ?? null,
+          display_order: parseOptionalNumber(showTrial.order) ?? index + 1,
+          registry_id: showTrial.registryId ?? null,
+          timezone: showTrial.timezone ?? null,
+        })),
         classes: showClasses.map(classItem => ({
           id: classItem.id,
           trial_id: classItem.trialId,

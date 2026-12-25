@@ -83,16 +83,3 @@ export async function getPublicClassById(
 
   return mapDatabaseToClass(data as unknown as DbClassWithRelations);
 }
-
-/** The classes a public entry blank lists, with the fee each one costs (MYK9-3496). */
-export async function getPublicEntryBlankClasses(trialIds: string[]) {
-  const { data, error } = await supabase
-    .from('classes')
-    .select('id, trial_id, name, element, level, section, entry_fee, status')
-    .in('trial_id', trialIds)
-    .is('deleted_at', null)
-    .order('display_order');
-
-  if (error) throw createDatabaseError(error, 'class', 'select_public_entry_blank');
-  return data ?? [];
-}

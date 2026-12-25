@@ -2,7 +2,6 @@ import { usePendingEntryCopy } from '@/features/_shared/landing/PendingEntryCopy
 import { HeritageOrnamentRule } from '../../components/HeritageOrnamentRule';
 import { heritageOrnaments } from '../../tokens';
 import { LateEntryContact } from '@/features/_shared/landing/LateEntryContact';
-import { usePublicSubmission } from '@/features/_shared/landing/publicSubmission';
 
 interface FinalCtaBandProps {
   canEnterOnline?: boolean;
@@ -11,15 +10,6 @@ interface FinalCtaBandProps {
 
 export function FinalCtaBand({ canEnterOnline = true, entryClosed = false }: FinalCtaBandProps) {
   const pending = usePendingEntryCopy();
-  const submission = usePublicSubmission();
-  // MYK9-3496: only the ways this club takes an entry.
-  const methods = [
-    { title: 'Online', desc: 'Via the entry portal above' },
-    ...(submission.mail
-      ? [{ title: 'By Post', desc: 'Mail completed entry blank to the secretary' }]
-      : []),
-    ...(submission.email ? [{ title: 'By Email', desc: 'Scan and email your entry blank' }] : []),
-  ];
   return (
     <section
       className="hl-on-ink px-6 py-12 text-center"
@@ -71,11 +61,15 @@ export function FinalCtaBand({ canEnterOnline = true, entryClosed = false }: Fin
             <HeritageOrnamentRule variant="gold" className="w-48" />
 
             {/* Entry method cards */}
-            <div className="flex w-full flex-wrap justify-center gap-4">
-              {methods.map(method => (
+            <div className="grid w-full grid-cols-1 gap-4 sm:grid-cols-3">
+              {[
+                { title: 'Online', desc: 'Via the entry portal above' },
+                { title: 'By Post', desc: 'Mail completed entry blank to the secretary' },
+                { title: 'By Email', desc: 'Scan and email your entry blank' },
+              ].map(method => (
                 <div
                   key={method.title}
-                  className="min-w-40 flex-1 border p-4 text-center"
+                  className="border p-4 text-center"
                   style={{ borderColor: 'var(--hl-ink-border)' }}
                 >
                   <p

@@ -255,7 +255,6 @@ describe('Edit Trial start time is its own field; the draft is what is validated
     const date = await screen.findByTestId('trial-date-field');
     await user.click(within(date).getByRole('button'));
     await user.click(await screen.findByRole('button', { name: /May 15th/ }));
-    await user.keyboard('{Escape}');
 
     expect(within(date).getByRole('button')).toHaveTextContent(/May 15, 2026/);
     expect(within(screen.getByTestId('trial-start-time-field')).getByRole('textbox')).toHaveValue(

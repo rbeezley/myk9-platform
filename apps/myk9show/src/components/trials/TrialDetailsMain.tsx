@@ -1,6 +1,6 @@
 import React from 'react';
 import { Trial, TrialClass } from './types/trial.types';
-import { TrialStatisticsData } from './TrialDetail/TrialStatistics';
+import type { TrialStatisticsData } from '@/hooks/useTrialStats';
 import { StatCard, StatsGrid, type StatColor } from '@myk9/ui';
 import type { LucideIcon } from 'lucide-react';
 import { Users, Trophy, Gavel } from 'lucide-react';
@@ -18,12 +18,11 @@ const STAT_CONFIG: Record<string, { icon: LucideIcon; color: StatColor }> = {
   judges: { icon: Gavel, color: 'amber' },
   classes: { icon: Trophy, color: 'purple' },
   entries: { icon: Users, color: 'primary' },
-  qualified: { icon: Trophy, color: 'emerald' },
 };
 
 const TrialDetailsMain: React.FC<TrialDetailsMainProps> = ({ trial, statistics }) => {
   // Build stats array with contextual subtitles
-  const baseStats = [
+  const stats = [
     {
       title: 'Judges',
       value: statistics.judges.total.toString(),
@@ -60,25 +59,10 @@ const TrialDetailsMain: React.FC<TrialDetailsMainProps> = ({ trial, statistics }
     },
   ];
 
-  // Only show Qualified Rate when there are completed entries
-  const stats =
-    statistics.classes.completed > 0
-      ? [
-          ...baseStats,
-          {
-            title: 'Qualified Rate',
-            value: `${statistics.qualifiedRate.percent}%`,
-            subtitle: `${statistics.qualifiedRate.qualified} of ${statistics.qualifiedRate.total} qualified`,
-            progress: statistics.qualifiedRate.percent,
-            type: 'qualified',
-          },
-        ]
-      : baseStats;
-
   return (
     <div className="space-y-6">
       {/* Statistics Cards */}
-      <StatsGrid columns={4}>
+      <StatsGrid columns={3}>
         {stats.map((stat, index) => {
           const config = STAT_CONFIG[stat.type];
           return (

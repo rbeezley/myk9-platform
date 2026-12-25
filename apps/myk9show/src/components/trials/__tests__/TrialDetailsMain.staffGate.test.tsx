@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react';
 import { describe, it, expect, vi } from 'vitest';
 import TrialDetailsMain from '../TrialDetailsMain';
 import type { Trial, TrialClass } from '../types/trial.types';
-import type { TrialStatisticsData } from '../TrialDetail/TrialStatistics';
+import type { TrialStatisticsData } from '@/hooks/useTrialStats';
 
 // Trial Details is a public route. This file pins the one rule that makes it
 // safe for exhibitors: staff-only sections are gated on `canManage`, while the
@@ -20,7 +20,6 @@ const statistics: TrialStatisticsData = {
   judges: { total: 2, active: 1, onBreak: 0, percentChange: 0 },
   classes: { total: 4, upcoming: 3, completed: 1, percentChange: 0 },
   entries: { total: 12, upcoming: 10, completed: 2, percentChange: 0 },
-  qualifiedRate: { percent: 50, qualified: 1, total: 2, percentChange: 0 },
 };
 
 const trial = {

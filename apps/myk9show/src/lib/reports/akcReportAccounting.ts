@@ -15,6 +15,7 @@ import {
   type AKCOutcomeInput,
 } from '@myk9/secretary';
 import { isExpectedEntry } from '@/features/_shared/entryAccounting';
+import { isSupersededMoveUpEntry } from '@/features/financial/moneyRoot';
 import { isPendingEntryStatus } from '@/features/_shared/entryPendingStatus';
 import type { ReportEntry } from './types';
 
@@ -85,6 +86,20 @@ export function isListedOnReport(
     !isWaitingForReview(entry) &&
     reportEntryOutcome(entry) !== 'excluded'
   );
+}
+
+/**
+ * MYK9-317: an entry the club owes a recording fee for, "entered at closing" on the AKC Trial
+ * Secretary Report and counted on the UKC Trial Report. The same rows the certification page and
+ * the XML count (before their withdrawal line): an entry nobody accepted (declined, draft, unpaid,
+ * lapsed, still waiting for review, or waitlisted) never held a place in the class, so it is not
+ * billed. Withdrawn, scratched and absent dogs held an accepted entry and stay counted (MYK9-445,
+ * MYK9-2721). The superseded `moved` half of a move-up is one entry recorded in two rows, so it is
+ * never counted, even when it carries a result (MYK9-639).
+ */
+export function isEntryAtClosing(entry: OutcomeFields): boolean {
+  if (isSupersededMoveUpEntry(entry)) return false;
+  return !isWaitingForReview(entry) && reportEntryOutcome(entry) !== 'excluded';
 }
 
 /** The rows a report lists: everything the XML lists. */

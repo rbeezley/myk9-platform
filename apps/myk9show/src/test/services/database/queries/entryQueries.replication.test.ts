@@ -176,7 +176,6 @@ import {
   getAllEntries,
   getEntryById,
   getEntriesByShow,
-  getEntriesByShowForFinancials,
   getEntriesByShowFromReplication,
   getEntriesByTrial,
   getEntriesByClass,
@@ -459,29 +458,6 @@ describe('entryQueries (replication)', () => {
         'last-created',
         'first-created',
       ]);
-    });
-  });
-
-  // -----------------------------------------------------------------------
-  // getEntriesByShowForFinancials
-  // -----------------------------------------------------------------------
-  describe('getEntriesByShowForFinancials', () => {
-    it('returns entries with dog, class, and trial joins', async () => {
-      setupListMocks();
-
-      const result = await getEntriesByShowForFinancials('show-1');
-
-      expect(result.error).toBeNull();
-      expect(result.data).toHaveLength(1);
-
-      const row = result.data[0] as Record<string, unknown>;
-      expect(row.dog).toBeDefined();
-      expect(row.class).toBeDefined();
-      // Trial should be attached via class's trialId
-      expect(row.trial).toBeDefined();
-      const trial = row.trial as Record<string, unknown>;
-      expect(trial.id).toBe('trial-1');
-      expect(trial.name).toBe('Trial 1');
     });
   });
 

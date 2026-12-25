@@ -108,11 +108,9 @@ export const DEFAULT_DOG_STATUS: DogStatus = 'active';
  * ask.
  *
  * The date is dropped for any non-deceased status rather than passed through.
- * That is not defensive tidying — it is the reachable case: `mapDogToDogInput`
- * carries `deceasedDate` alongside `status`, so a `UserDetailsTabs` edit moving
- * a dog from deceased back to retired arrives here with the old date still
- * attached, and passing it through would store `deceased: false` next to a
- * populated `deceased_date` on every write path at once.
+ * That is not defensive tidying: a patch that moves a dog from deceased back to
+ * retired can still carry the old date, and passing it through would store
+ * `deceased: false` next to a populated `deceased_date` on every write path at once.
  */
 export const deriveDeceasedColumns = (
   status: string,

@@ -28,15 +28,12 @@ import { WaitingReviewNotice } from './WaitingReviewNotice';
 import { PriorSendNotice, ScoresChangedNotice, useSentFileCheckForSend } from './PriorSendNotice';
 import { useFastShowDetails } from '@/hooks/useFastShowDetails';
 import { supabase } from '@/services/database/supabaseClient';
+import { listFormatters } from '@myk9/secretary';
 import {
-  listFormatters,
-  AKCScentWorkFormatter,
-  countUnscoredAKCEntries,
-  countMissingArmbandAKCEntries,
-  selectSubmittableAKCEntries,
-  collectUnmappableAKCClasses,
-} from '@myk9/secretary';
-import { useAKCSubmissionData } from '@/hooks/queries/useAKCSubmissionData';
+  useAKCSubmissionData,
+  useReadAKCSubmissionData,
+} from '@/hooks/queries/useAKCSubmissionData';
+import { checkAKCSubmission } from './akcPreflight';
 import { useResultSubmission, useResultSubmissions } from '@/hooks/mutations/useResultSubmission';
 import { buildFilename, buildAKCSubmissionReadiness, downloadXml, priorRecord } from './helpers';
 import { TestClubNotice } from './TestClubNotice';
@@ -139,6 +136,7 @@ export default function ResultsSubmissionPage() {
     isLoading: isAKCLoading,
     refetch: refetchAKCData,
   } = useAKCSubmissionData(isAKCScentWork ? (showId ?? '') : '');
+  const readAKCData = useReadAKCSubmissionData(showId ?? '');
   /**
    * The AKC results read settled without producing data.
    *
@@ -150,47 +148,17 @@ export default function ResultsSubmissionPage() {
    */
   const akcDataUnavailable = isAKCScentWork && !isAKCLoading && !akcData;
 
-  /**
-   * The entries that actually go to AKC. `useAKCSubmissionData` reads every row
-   * for the show with no lifecycle filter, so drafts, unpaid entries and rows
-   * moved to another class arrive here too. They compete in no class, the
-   * formatter drops them from the file, and every pre-flight count below must
-   * agree — otherwise a draft entry blocks a submission it was never part of.
-   */
   const waitingReviewCount = akcData?.waitingReviewCount ?? 0;
-  const submittableAKCEntries = akcData ? selectSubmittableAKCEntries(akcData.entries) : [];
-
-  // Pre-flight: count entries missing AKC reg numbers
-  const missingAKCCount = submittableAKCEntries.filter(e => !e.registrationNumber).length;
-  /**
-   * Entries with no result recorded (MYK9-323). AKC's schema has no "unscored"
-   * code, so these can only leave as NQ — a permanent record against a real
-   * dog. Block sending, the same way a missing registration number does.
-   */
-  const unscoredAKCCount = countUnscoredAKCEntries(submittableAKCEntries);
-  /** AKC's catalog number is the armband; an entry without one cannot be sent. */
-  const missingArmbandAKCCount = countMissingArmbandAKCEntries(submittableAKCEntries);
-  /**
-   * Classes AKC has no code for (MYK9-547). The formatter now refuses to build
-   * a file for one rather than reporting it as Novice A, so this blocks the
-   * draft download too — there is no honest draft to produce.
-   */
-  const unmappableAKCClasses = collectUnmappableAKCClasses(submittableAKCEntries);
-  /** Nothing to send. An empty XML is still valid XML, so this must be its own gate. */
-  const hasNoAKCEntries = isAKCScentWork && Boolean(akcData) && submittableAKCEntries.length === 0;
-  const hasBlockingAKCPreflightIssue =
-    isAKCScentWork &&
-    (missingAKCCount > 0 ||
-      unscoredAKCCount > 0 ||
-      missingArmbandAKCCount > 0 ||
-      hasNoAKCEntries ||
-      unmappableAKCClasses.length > 0);
-  // Guarded, not try/caught: `formatXml` throws on an unmappable class, and
-  // this runs during render.
-  const xmlPreview =
-    isAKCScentWork && akcData && unmappableAKCClasses.length === 0
-      ? AKCScentWorkFormatter.formatXml(akcData)
-      : '';
+  const akcCheck = checkAKCSubmission(isAKCScentWork ? akcData : undefined);
+  const {
+    entries: submittableAKCEntries,
+    missingRegistrationCount: missingAKCCount,
+    unscoredCount: unscoredAKCCount,
+    missingArmbandCount: missingArmbandAKCCount,
+    unmappableClasses: unmappableAKCClasses,
+    xml: xmlPreview,
+  } = akcCheck;
+  const hasBlockingAKCPreflightIssue = akcCheck.blockedMessage !== null;
   /**
    * The AKC data loaded but produced no file. Only an unmappable class does
    * this: every other blocker still yields a draft the secretary can inspect.
@@ -256,27 +224,14 @@ export default function ResultsSubmissionPage() {
 
   const handleSend = async () => {
     if (!activeFormatter || !showId) return;
-    // The blocker check runs BEFORE the empty-preview return. An unmappable
-    // class is the one blocker that leaves `xmlPreview` empty, so testing the
-    // preview first swallowed it and the secretary got silence instead of a
-    // reason.
+    // Blockers BEFORE the empty-preview return: an unmappable class leaves the preview empty, and
+    // testing the preview first left the secretary with silence instead of a reason (MYK9-547).
     if (hasBlockingAKCPreflightIssue) {
-      // The blocker is no longer always a missing registration number, so name
-      // the one that actually fired rather than sending the secretary to fix
-      // data that is already correct (MYK9-323).
-      setSendError(
-        unmappableAKCClasses.length > 0
-          ? 'One or more classes are not set up as AKC classes, so no file can be prepared. See the checklist below.'
-          : unscoredAKCCount > 0
-            ? 'Record a result for every entry before sending results.'
-            : missingArmbandAKCCount > 0
-              ? 'Assign an armband to every entry before sending results.'
-              : 'Add AKC registration numbers before sending results.'
-      );
+      setSendError(akcCheck.blockedMessage);
       setShowConfirm(false);
       return;
     }
-    if (!xmlPreview || !akcData) return;
+    if (!xmlPreview) return;
 
     setSendError(null);
     setSendSuccess(false);
@@ -285,9 +240,24 @@ export default function ResultsSubmissionPage() {
     setShowConfirm(false);
 
     try {
+      // MYK9-3559: the file sent and recorded comes from a read made now, not when the page opened.
+      let fresh: ReturnType<typeof checkAKCSubmission>;
+      try {
+        fresh = checkAKCSubmission(await readAKCData());
+      } catch {
+        setSendError(
+          'Nothing was sent, because we could not re-read the results. Check your connection and try again.'
+        );
+        return;
+      }
+      if (fresh.blockedMessage !== null) {
+        setSendError(`Nothing was sent. ${fresh.blockedMessage}`);
+        return;
+      }
+
       const { error } = await supabase.functions.invoke('send-results', {
         body: {
-          xml: xmlPreview,
+          xml: fresh.xml,
           filename,
           organization: activeFormatter.organization,
           sportType: activeFormatter.sportType,
@@ -320,7 +290,7 @@ export default function ResultsSubmissionPage() {
             show_id: showId,
             organization: activeFormatter.organization,
             sport_type: activeFormatter.sportType,
-            xml_payload: xmlPreview,
+            xml_payload: fresh.xml,
             status: 'sent',
           }),
           new Promise((_resolve, reject) =>

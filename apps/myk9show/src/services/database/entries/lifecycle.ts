@@ -11,9 +11,9 @@
  * Out of scope:
  *  - The dual `EntryStatus` enum (`@/types/entry-lifecycle` vs
  *    `@/types/show-registration-types`). `mapStatusToDb` stays as-is.
- *  - Refund accounting (`refund_status`, `refund_amount`, `updateRefundStatus`).
- *  - Entry creation (INSERT) — the day-of walk-in and waitlist-acceptance
- *    paths are creations, not transitions, and stay where they are.
+ *  - Refund accounting (`refund_status`, `refund_amount`).
+ *  - Entry creation (INSERT) — the waitlist-acceptance path is a creation,
+ *    not a transition, and stays where it is.
  */
 import type { EntryStatus } from '@/types/entry-lifecycle';
 import { auditService } from '@/services/AuditService';
@@ -21,7 +21,6 @@ import { AuditAction } from '@/types/audit-types';
 import type { EntryManagementEntry } from '@/types/entry-management-types';
 import { EntryStatus as SecretaryEntryStatus } from '@/types/show-registration-types';
 import { mapStatusToDb } from '@/utils/entryManagementUtils';
-import { supabase, logQuery, createDatabaseError } from '../supabaseClient';
 import { updateEntryStatus } from './secretary';
 import type { EntryStatusCheckInContext } from './statusCheckIn';
 import type { CheckInStatus } from '@myk9/core';
@@ -132,73 +131,6 @@ export const removeEntryAsManager = async (
     ...(code ? { metadata: { withdrawalReasonCode: code } } : {}),
   });
   return result;
-};
-
-// ---------------------------------------------------------------------------
-// Move-up workflow
-// ---------------------------------------------------------------------------
-
-/**
- * Secretary denies a pending move-up request — restores `entry_status='confirmed'`
- * and records the denial reason in `special_requests`. Guarded by
- * `entry_status='move-up-requested'`.
- */
-export const denyMoveUpRequest = async (entryId: string, reason?: string) => {
-  const startTime = Date.now();
-  const note = reason ? `Move-up denied: ${reason}` : 'Move-up request denied';
-
-  try {
-    const { data, error } = await supabase
-      .from('entries')
-      .update({
-        entry_status: 'confirmed',
-        special_requests: note,
-        updated_at: new Date().toISOString(),
-      })
-      .eq('id', entryId)
-      .eq('entry_status', 'move-up-requested')
-      .select(
-        `
-        id,
-        entry_status,
-        handler,
-        armband,
-        dog:dog_id (
-          id,
-          name,
-          call_name
-        ),
-        class:class_id (
-          id,
-          name,
-          class_number
-        )
-      `
-      )
-      .single();
-
-    const duration = Date.now() - startTime;
-    logQuery('entries', 'deny_move_up_request', duration, error?.message);
-
-    if (error) {
-      throw createDatabaseError(error, 'entries', 'deny_move_up_request');
-    }
-
-    await logEntryStatusChange({
-      entryId,
-      fromStatus: 'move-up-requested',
-      toStatus: 'confirmed',
-      action: 'deny_move_up_request',
-      reason,
-    });
-
-    return { data, error: null };
-  } catch (error) {
-    const duration = Date.now() - startTime;
-    const dbError = createDatabaseError(error, 'entries', 'deny_move_up_request');
-    logQuery('entries', 'deny_move_up_request', duration, dbError.message);
-    return { data: null, error: dbError };
-  }
 };
 
 // ---------------------------------------------------------------------------

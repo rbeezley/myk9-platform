@@ -1,4 +1,3 @@
-import { createDatabaseError } from '@/services/database/databaseError';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   EntryStatus as SecretaryEntryStatus,
@@ -6,7 +5,6 @@ import {
 } from '@/types/show-registration-types';
 import {
   changeSecretaryEntryStatus,
-  denyMoveUpRequest,
   removeEntryAsManager,
   setEntryLifecycleStatus,
 } from './lifecycle';
@@ -26,36 +24,9 @@ vi.mock('@/services/AuditService', () => ({
   },
 }));
 
-// In-memory Supabase mock — captures the update payload for assertions.
-const supabaseUpdates: Array<{ table: string; payload: Record<string, unknown> }> = [];
-
-vi.mock('../supabaseClient', () => {
-  const buildChain = (table: string) => {
-    const chain: Record<string, unknown> = {};
-    chain.update = vi.fn((payload: Record<string, unknown>) => {
-      supabaseUpdates.push({ table, payload });
-      return chain;
-    });
-    chain.eq = vi.fn().mockReturnValue(chain);
-    chain.select = vi.fn().mockReturnValue(chain);
-    chain.single = vi.fn().mockResolvedValue({ data: { id: 'entry-1' }, error: null });
-    // Make the chain thenable so a bare `await chain` (no .single()) resolves.
-    chain.then = (resolve: (v: unknown) => void) => resolve({ data: null, error: null });
-    return chain;
-  };
-  return {
-    supabase: {
-      from: (table: string) => buildChain(table),
-    },
-    logQuery: vi.fn(),
-    createDatabaseError,
-  };
-});
-
 describe('Entry lifecycle transitions', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    supabaseUpdates.length = 0;
     updateEntryStatus.mockResolvedValue({ data: { id: 'entry-1' }, error: null });
   });
 
@@ -193,24 +164,5 @@ describe('Entry lifecycle transitions', () => {
       'in_season',
       undefined
     );
-  });
-
-  describe('move-up workflow', () => {
-    it('denyMoveUpRequest restores confirmed status and records denial reason', async () => {
-      await denyMoveUpRequest('entry-1', 'Class is full');
-
-      expect(supabaseUpdates[0]!.payload).toEqual(
-        expect.objectContaining({
-          entry_status: 'confirmed',
-          special_requests: 'Move-up denied: Class is full',
-        })
-      );
-      expect(auditLog).toHaveBeenCalledWith(
-        expect.objectContaining({
-          changes: { entryStatus: { from: 'move-up-requested', to: 'confirmed' } },
-          metadata: expect.objectContaining({ action: 'deny_move_up_request' }),
-        })
-      );
-    });
   });
 });

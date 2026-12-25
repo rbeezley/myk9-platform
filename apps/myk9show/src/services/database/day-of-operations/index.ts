@@ -1,17 +1,10 @@
 // Authoritative data access module for day-of-show operations.
 // All callers import from here — never from supabaseClient directly.
 
-export type {
-  DayOfEntry,
-  DayOfEntryDogResult,
-  MoveUpRequest,
-  ClassWithCapacity,
-  CreateDayOfEntryDogInput,
-} from './types';
+export type { MoveUpRequest, ClassWithCapacity } from './types';
 
-export { getClassesWithCapacity, createDayOfEntry, searchDogs } from './entries';
-export { createDayOfEntryDog } from './late-entry-dog';
+export { getClassesWithCapacity, searchDogs } from './entries';
 
-export { getMoveUpEligibleEntries, getPendingMoveUpRequests, denyMoveUpRequest } from './move-up';
+export { getMoveUpEligibleEntries, getPendingMoveUpRequests } from './move-up';
 
-export { getPullableEntries, getPulledEntries, updateRefundStatus } from './scratch';
+export { getPullableEntries, getPulledEntries } from './scratch';

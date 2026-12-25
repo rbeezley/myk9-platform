@@ -25,7 +25,6 @@ import {
 import { replicatedDogsTable } from '@/services/replication/ReplicatedDogsTable';
 import { replicatedClassesTable } from '@/services/replication/ReplicatedClassesTable';
 import { replicatedShowsTable } from '@/services/replication/ReplicatedShowsTable';
-import { replicatedTrialsTable } from '@/services/replication/ReplicatedTrialsTable';
 import { mapReplicatedEntryToDbRow } from '@/services/mappers/entryMappers';
 import { buildMapFromArray } from '../_shared/maps';
 import type { ReplicatedEntry } from '@/services/replication/ReplicatedEntriesTable';
@@ -48,7 +47,6 @@ import { compareNewestFirst, compareRunOrder, readAllEntryPages } from './entryP
 import { backfillMissingArmbands } from './armbandBackfill';
 import { withLocalPlacementRows } from './secretaryLocalPlacements';
 import { refreshShowEntriesForRead } from './refreshShowEntriesForRead';
-import { ensureShowEntriesSynced } from './requireShowEntriesSynced';
 import {
   HANDLER_PERSON_SELECT,
   attachPostgrestHandlerIdentity,
@@ -260,76 +258,16 @@ async function postgrestGetEntriesByShow(showId: string) {
 }
 
 /**
- * The two money reads name MYK9-639's `moved_from_entry_id`; every other entry
- * read does not.
+ * The trial money read names MYK9-639's `moved_from_entry_id`, as does the class
+ * read below; every other entry read does not.
  *
- * Both variants of each are written out in full rather than composed from a
+ * Both variants are written out in full rather than composed from a
  * shared fragment: the typed PostgREST builder parses the select at COMPILE
  * time, and an extra level of interpolation exhausts its parser, degrading the
  * whole query's type to `ParserError`. The duplication is the price of the
- * select being type-checked at all, and each pair is kept adjacent so a change
+ * select being type-checked at all, and the pair is kept adjacent so a change
  * to one is obvious in the other.
  */
-const SHOW_FINANCIALS_SELECT_WITH_LINK = `
-      ${AUTHENTICATED_ENTRY_READ_COLUMNS_WITH_MOVE_UP_LINK},
-      ${HANDLER_PERSON_SELECT},
-      dog:dog_id (
-        id,
-        name,
-        call_name,
-        breed,
-        owner:owner_id (
-          id,
-          first_name,
-          last_name,
-          email
-        )
-      ),
-      class:class_id (
-        id,
-        name,
-        class_number,
-        entry_fee
-      ),
-      registration:registration_id (
-        ${ENROLLMENT_FINANCIAL_SELECT}
-      ),
-      trial:trial_id (
-        id,
-        name
-      )
-    `;
-
-const SHOW_FINANCIALS_SELECT = `
-      ${AUTHENTICATED_ENTRY_READ_COLUMNS},
-      ${HANDLER_PERSON_SELECT},
-      dog:dog_id (
-        id,
-        name,
-        call_name,
-        breed,
-        owner:owner_id (
-          id,
-          first_name,
-          last_name,
-          email
-        )
-      ),
-      class:class_id (
-        id,
-        name,
-        class_number,
-        entry_fee
-      ),
-      registration:registration_id (
-        ${ENROLLMENT_FINANCIAL_SELECT}
-      ),
-      trial:trial_id (
-        id,
-        name
-      )
-    `;
-
 const TRIAL_ENTRIES_SELECT_WITH_LINK = `
       ${AUTHENTICATED_ENTRY_READ_COLUMNS_WITH_MOVE_UP_LINK},
       ${HANDLER_PERSON_SELECT},
@@ -384,35 +322,9 @@ const TRIAL_ENTRIES_SELECT = `
       )
     `;
 
-async function postgrestGetEntriesByShowForFinancials(showId: string) {
-  // MYK9-639: this read is SUMMED as money, so it names the supersession link.
-  // MYK9-761: paged past PostgREST's `max_rows` (see readAllEntryPages).
-  // The ternary is on the WHOLE query, not inside `.select()`: the typed
-  // builder parses each select literal at compile time, and a union of two of
-  // them exhausts its parser.
-  const rows = await readAllEntryPages(
-    withLink =>
-      withLink
-        ? supabase
-            .from('entries')
-            .select(SHOW_FINANCIALS_SELECT_WITH_LINK)
-            .eq('show_id', showId)
-            .is('deleted_at', null)
-        : supabase
-            .from('entries')
-            .select(SHOW_FINANCIALS_SELECT)
-            .eq('show_id', showId)
-            .is('deleted_at', null),
-    'select_by_show_financials'
-  );
-  // Paged by id alone; callers list rows newest first.
-  rows.sort(compareNewestFirst);
-  return { data: attachPostgrestHandlerIdentity(rows), error: null };
-}
-
 async function postgrestGetEntriesByTrial(trialId: string) {
   // MYK9-639: the trial-scoped Financial Report sums this one.
-  // MYK9-767: paged past `max_rows` exactly like the show-scoped read.
+  // MYK9-767: paged past `max_rows` (see readAllEntryPages).
   const rows = await readAllEntryPages(
     withLink =>
       withLink
@@ -762,59 +674,6 @@ export const getEntriesByShowFromReplication = async (showId: string) => {
     postgrest: () => withServerHeldFlags(postgrestGetEntriesByShow(showId)),
     table: 'entries',
     operation: 'select_by_show_report',
-    errorData: [],
-    verifyOnlineWhenEmpty: true,
-    errorOnOnlineVerificationFailure: true,
-  });
-};
-
-// Get entries by show ID with financial joins (trial name).
-// MYK9-761: summed as money, so a never-synced show is read online or reported
-// as an error, the same rule as the staff report read above.
-export const getEntriesByShowForFinancials = async (showId: string) => {
-  // A failed local sync-metadata read must not block the online read: the
-  // replication branch below re-reads it, and a throw there falls back to
-  // PostgREST (Codex P2 on #2463).
-  await ensureShowEntriesSynced(showId).catch(() => false);
-  return readWithReplicationFallback({
-    replication: async () => {
-      const [rawEntries, scopeSynced, dogsMap, classesMap, trials] = await Promise.all([
-        replicatedEntriesTable.getEntriesByShow(showId),
-        hasShowEntriesSynced(showId),
-        loadDogsMap(),
-        loadClassesMap(),
-        replicatedTrialsTable.getTrialsByShow(showId),
-      ]);
-      // Exclude tombstoned entries (mirrors the postgrest deleted_at filter).
-      const entries = rawEntries.filter(isLiveEntry);
-
-      // Build trial lookup map
-      const trialsMap = new Map(trials.map(t => [t.id, { id: t.id, name: t.name }]));
-
-      const sortedEntries = sortedCopy(entries, compareDateDesc(getEntryCreatedSortValue));
-      const financials = await loadEnrollmentFinancials(sortedEntries);
-      const data = await mapReplicatedEntriesWithHandlerIdentity(sortedEntries, dogsMap, entry => {
-        const cls = entry.classId ? classesMap.get(entry.classId) : null;
-        const trialRow = cls?.trialId ? (trialsMap.get(cls.trialId) ?? null) : null;
-        return mapReplicatedEntryToDbRow(entry, {
-          dog: entry.dogId ? (dogsMap.get(entry.dogId) ?? null) : null,
-          cls: cls ?? null,
-          ...registrationJoin(entry, financials),
-          trial: trialRow,
-        });
-      });
-
-      return {
-        data,
-        error: null,
-        locallyDeletedIds: rawEntries.filter(e => !isLiveEntry(e)).map(e => e.id),
-        scopeUnsynced: !scopeSynced,
-        unsavedLocalWrites: !scopeSynced && (await hasUnsavedWritesAmong(rawEntries)),
-      };
-    },
-    postgrest: () => postgrestGetEntriesByShowForFinancials(showId),
-    table: 'entries',
-    operation: 'select_by_show_financials',
     errorData: [],
     verifyOnlineWhenEmpty: true,
     errorOnOnlineVerificationFailure: true,

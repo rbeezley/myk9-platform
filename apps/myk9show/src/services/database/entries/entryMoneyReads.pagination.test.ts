@@ -48,6 +48,7 @@ const { mockEntriesTable, mockClassesTable, server } = vi.hoisted(() => ({
     schemaHasMoveUpLink: true,
     pagesServed: 0,
     selects: [] as string[],
+    afterPage: null as null | ((page: number) => void),
   },
 }));
 
@@ -101,10 +102,9 @@ vi.mock('@/services/database/supabaseClient', () => {
         });
       }
       const visible = [...server.rows].sort(byIdDesc).filter(row => !cursor || row.id < cursor);
-      return Promise.resolve({
-        data: visible.slice(from, Math.min(to + 1, from + MAX_ROWS)),
-        error: null,
-      });
+      const data = visible.slice(from, Math.min(to + 1, from + MAX_ROWS));
+      server.afterPage?.(page);
+      return Promise.resolve({ data, error: null });
     };
     const builder = {
       select: (selected: string) => {
@@ -128,11 +128,7 @@ vi.mock('@/services/database/supabaseClient', () => {
   return { supabase: { from: () => query() }, logQuery: vi.fn(), createDatabaseError };
 });
 
-import {
-  getEntriesByClass,
-  getEntriesByShowForFinancials,
-  getEntriesByTrial,
-} from '@/services/database/entries';
+import { getEntriesByClass, getEntriesByTrial } from '@/services/database/entries';
 
 const ROW_COUNT = 2345;
 
@@ -152,7 +148,6 @@ const ids = (rows: unknown[]) => rows.map(row => (row as Record<string, unknown>
 const reads = [
   { name: 'getEntriesByTrial', read: () => getEntriesByTrial('t1') },
   { name: 'getEntriesByClass', read: () => getEntriesByClass('c1') },
-  { name: 'getEntriesByShowForFinancials', read: () => getEntriesByShowForFinancials('s1') },
 ] as const;
 
 beforeEach(() => {
@@ -180,6 +175,7 @@ beforeEach(() => {
   server.schemaHasMoveUpLink = true;
   server.pagesServed = 0;
   server.selects = [];
+  server.afterPage = null;
 });
 
 describe.each(reads)('$name online read, larger than one PostgREST page', ({ read }) => {
@@ -188,6 +184,36 @@ describe.each(reads)('$name online read, larger than one PostgREST page', ({ rea
 
     expect(result.error).toBeNull();
     expect(result.data).toHaveLength(ROW_COUNT);
+    expect(new Set(ids(result.data)).size).toBe(ROW_COUNT);
+  });
+
+  // Codex P2 on #2463: created_at is nullable. A page boundary on a null
+  // timestamp used to fail the whole read, and an insert between two pages
+  // used to shift OFFSET boundaries.
+  it('neither double-counts nor skips a row when an entry is inserted between pages', async () => {
+    const original = server.rows.map(row => row.id);
+    server.afterPage = page => {
+      if (page === 0) {
+        server.rows.push({ ...server.rows[0]!, id: 'entry-registered-mid-read' });
+      }
+    };
+
+    const result = await read();
+
+    expect(result.error).toBeNull();
+    const returned = ids(result.data);
+    expect(new Set(returned).size).toBe(returned.length);
+    expect(returned.filter(id => id !== 'entry-registered-mid-read').sort()).toEqual(
+      original.sort()
+    );
+  });
+
+  it('reads every row when page boundaries fall on null created_at values', async () => {
+    server.rows = makeRows(ROW_COUNT).map(row => ({ ...row, created_at: null }));
+
+    const result = await read();
+
+    expect(result.error).toBeNull();
     expect(new Set(ids(result.data)).size).toBe(ROW_COUNT);
   });
 
@@ -256,5 +282,27 @@ describe('row order after paging by id', () => {
     const result = await getEntriesByClass('c1');
 
     expect(ids(result.data)).toEqual(['d', 'b', 'c', 'a']);
+  });
+});
+
+describe('getEntriesByTrial online read order', () => {
+  it('returns rows newest first, null timestamps last', async () => {
+    const row = (id: string, created_at: string | null): Row => ({
+      id,
+      created_at,
+      run_order: null,
+      show_id: 's1',
+      class: { id: 'c1' },
+    });
+    server.rows = [
+      row('b', '2026-09-02T00:00:00.000Z'),
+      row('a', null),
+      row('c', '2026-09-03T00:00:00.000Z'),
+      row('d', '2026-09-02T00:00:00.000Z'),
+    ];
+
+    const result = await getEntriesByTrial('t1');
+
+    expect(ids(result.data)).toEqual(['c', 'd', 'b', 'a']);
   });
 });

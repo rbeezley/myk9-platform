@@ -1,7 +1,7 @@
 /**
  * Whole-scope PostgREST reads of `entries` that name MYK9-639's
- * `moved_from_entry_id`: the show and trial Financial reads (summed as money)
- * and the class read. Two things every one of them needs, kept in one place:
+ * `moved_from_entry_id`: the trial Financial read (summed as money) and the
+ * class read. Two things every one of them needs, kept in one place:
  *
  * - PostgREST caps one response at `max_rows` (1000, supabase/config.toml), so
  *   a scope larger than that must be paged or it is silently understated

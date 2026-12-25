@@ -12,8 +12,9 @@ const actionMock = vi.fn();
 vi.mock('@/hooks/queries/useTrialOfficials', () => ({
   useTrialOfficials: (...args: unknown[]) => useTrialOfficialsMock(...args),
 }));
+const ukcRead = vi.fn(() => ({ data: undefined, isFetching: false }));
 vi.mock('@/hooks/queries/useUKCTrialReportContext', () => ({
-  useUKCTrialReportContext: () => ({ data: undefined, isFetching: false }),
+  useUKCTrialReportContext: () => ukcRead(),
 }));
 vi.mock('../useAKCOfficialPdfAction', () => ({
   useAKCOfficialPdfAction: (input: unknown) => {
@@ -66,6 +67,7 @@ function run(reportType: string, registry: string, trialId = 'trial-1') {
   return actionMock.mock.lastCall![0] as {
     officialPdfProps: ReportProps | null;
     officialsLoading: boolean;
+    ukcTrialReportContextLoading: boolean;
   };
 }
 
@@ -116,5 +118,11 @@ describe('useOfficialReportDownload officials (MYK9-1386)', () => {
   it('holds the download while cached officials are re-read', () => {
     useTrialOfficialsMock.mockReturnValue({ data: officials, isFetching: true });
     expect(run('trial-chairman-report', 'AKC').officialsLoading).toBe(true);
+  });
+
+  it('holds the UKC download while its officials are re-read', () => {
+    useTrialOfficialsMock.mockReturnValue({ data: undefined, isFetching: false });
+    ukcRead.mockReturnValueOnce({ data: undefined, isFetching: true });
+    expect(run('trial-secretary-report', 'UKC').ukcTrialReportContextLoading).toBe(true);
   });
 });

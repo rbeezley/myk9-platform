@@ -85,4 +85,17 @@ describe('officials save refreshes the trial report reads', () => {
     await waitFor(() => expect(after.result.current.data?.chairperson?.name).toBe('New Chair'));
     expect(settled).not.toContain('Old Chair');
   });
+
+  it.each(cases)('%s report is left alone by a background sync', async (_name, useRead) => {
+    const client = createAppQueryClient();
+    const wrapper = ({ children }: { children: React.ReactNode }) =>
+      React.createElement(QueryClientProvider, { client }, children);
+    const view = renderHook(useRead, { wrapper });
+    await waitFor(() => expect(view.result.current.data?.chairperson?.name).toBe('Old Chair'));
+
+    act(() => {
+      void client.invalidateQueries({ queryKey: ['shows'] });
+    });
+    expect(client.isFetching()).toBe(0);
+  });
 });

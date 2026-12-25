@@ -306,9 +306,11 @@ export const queryKeys = {
 
   // Show Officials
   showOfficials: (showId: string) => ['shows', showId, 'officials'] as const,
-  /** MYK9-3513: under `showOfficials`, so every officials write also refreshes the report reads. */
-  showOfficialsReport: (showId: string, report: 'akc' | 'ukc') =>
-    ['shows', showId, 'officials', report] as const,
+  /**
+   * MYK9-3513: the trial reports' officials reads, which every officials write must invalidate.
+   * Not under 'shows': each background sync invalidates that prefix, and would re-read these.
+   */
+  showOfficialsReports: (showId: string) => ['show-officials-reports', showId] as const,
 
   // Volunteers
   volunteers: (showId: string) => ['volunteers', showId] as const,

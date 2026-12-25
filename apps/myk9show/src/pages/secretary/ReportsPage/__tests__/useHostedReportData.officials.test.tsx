@@ -88,7 +88,7 @@ describe('useHostedReportData officials (MYK9-1386)', () => {
     useTrialOfficialsMock.mockReturnValue(
       queryResult({ data: officials, fetchStatus: 'fetching' })
     );
-    expect(run('trial-chairman-report', 'trial-1').result.current.hostedState).toBe('loading');
+    expect(run('trial-chairman-report', 'trial-1').result.current.hostedState).toBe('refreshing');
   });
 
   it.each([

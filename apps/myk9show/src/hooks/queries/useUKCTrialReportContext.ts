@@ -56,7 +56,7 @@ export function useUKCTrialReportContext(
   enabled: boolean
 ): UseQueryResult<UKCTrialReportContext> {
   return useQuery({
-    queryKey: queryKeys.showOfficialsReport(showId ?? '', 'ukc'),
+    queryKey: [...queryKeys.showOfficialsReports(showId ?? ''), 'ukc'],
     queryFn: () => fetchUKCTrialReportContext(showId!),
     enabled: Boolean(showId) && enabled,
     ...cacheStrategies.moderate,

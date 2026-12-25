@@ -95,7 +95,7 @@ export function useTrialOfficials(
   enabled: boolean
 ): UseQueryResult<TrialOfficials> {
   return useQuery({
-    queryKey: queryKeys.showOfficialsReport(showId ?? '', 'akc'),
+    queryKey: [...queryKeys.showOfficialsReports(showId ?? ''), 'akc'],
     queryFn: () => fetchTrialOfficials(showId!),
     enabled: Boolean(showId) && enabled,
     ...cacheStrategies.moderate,

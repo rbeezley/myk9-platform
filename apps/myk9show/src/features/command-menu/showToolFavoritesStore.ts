@@ -17,6 +17,7 @@ import {
   EMPTY_FAVORITES,
   parseRecord,
   reconcileFavorites,
+  replayChanges,
   toggleId,
   type DeviceFavorites,
 } from './showToolFavorites';
@@ -34,6 +35,7 @@ export function readDeviceFavorites(userId: string): DeviceFavorites {
       changedAt: Number.isFinite(changedAt) ? changedAt : 0,
       pending: parsed.pending === true,
       starredOnce: parsed.starredOnce === true,
+      ...(parsed.unmerged === true && { unmerged: true as const }),
     };
   } catch {
     return EMPTY_FAVORITES;
@@ -102,6 +104,8 @@ export const useShowToolFavoritesStore = create<ShowToolFavoritesState>()((set, 
       changedAt: Math.max(Date.now(), favorites.changedAt + 1),
       pending: true,
       starredOnce: true,
+      // No list has ever been saved here, so the account may hold one this star must not replace.
+      ...((favorites.unmerged || favorites.changedAt === 0) && { unmerged: true as const }),
     };
     writeDeviceFavorites(userId, next);
     set({ favorites: next });
@@ -127,7 +131,19 @@ export const useShowToolFavoritesStore = create<ShowToolFavoritesState>()((set, 
       syncedUsers.add(userId);
       // A star made while this ran is newer than anything settled here: it stays, still pending.
       const latest = freshest(userId, inMemory());
-      const saved = latest.changedAt > before.changedAt ? latest : { ...device, pending: false };
+      let saved: DeviceFavorites = { ...device, pending: false };
+      if (latest.changedAt > before.changedAt) {
+        saved = latest;
+        if (before.unmerged) {
+          // Carry that star onto the merged list; keeping it as it is would drop the account's.
+          const { unmerged: _merged, ...rest } = latest;
+          saved = {
+            ...rest,
+            ids: replayChanges(device.ids, before.ids, latest.ids),
+            changedAt: Math.max(latest.changedAt, device.changedAt + 1),
+          };
+        }
+      }
       writeDeviceFavorites(userId, saved);
       if (get().userId === userId) set({ favorites: saved });
     }).catch(err => reportStoreError('syncShowToolFavorites', 'showToolFavorites', err));

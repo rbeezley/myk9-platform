@@ -48,6 +48,11 @@ export interface DeviceFavorites extends FavoritesRecord {
   pending: boolean;
   /** Set by the first star; the first-use tip never comes back after it. */
   starredOnce: boolean;
+  /**
+   * Starred before this device ever had a list: `ids` are additions to the account's list, not the
+   * whole of it (MYK9-3574). Cleared once the two are settled.
+   */
+  unmerged?: true | undefined;
 }
 
 export const EMPTY_FAVORITES: DeviceFavorites = {
@@ -78,6 +83,19 @@ export function parseRecord(value: unknown): FavoritesRecord | null {
   return { ids: cleanIds(ids), changedAt };
 }
 
+/**
+ * Replays the stars and unstars made between `from` and `to` onto `onto`: for a star made while a
+ * new device's additions were being merged into the account's list.
+ */
+export function replayChanges(
+  onto: readonly string[],
+  from: readonly string[],
+  to: readonly string[]
+): string[] {
+  const kept = onto.filter(id => to.includes(id) || !from.includes(id));
+  return cleanIds([...kept, ...to.filter(id => !from.includes(id))]);
+}
+
 /** Adds the id at the end, or removes it: the list keeps the order she starred in. */
 export function toggleId(ids: readonly string[], id: string): string[] {
   return ids.includes(id) ? ids.filter(other => other !== id) : [...ids, id];
@@ -90,7 +108,8 @@ export interface ReconcileResult {
 }
 
 /**
- * The newer list wins as a whole. A device change the server has not accepted yet is pushed unless
+ * The newer list wins as a whole, except on a device that never had one: its stars are added to the
+ * account's list. A device change the server has not accepted yet is pushed unless
  * the server's list changed later (another device starred meanwhile); otherwise the server's list
  * replaces the device copy. A server with no list keeps the device's.
  */
@@ -98,8 +117,21 @@ export function reconcileFavorites(
   device: DeviceFavorites,
   server: FavoritesRecord | null
 ): ReconcileResult {
+  if (device.unmerged && server) {
+    const merged = {
+      ids: cleanIds([...server.ids, ...device.ids]),
+      // Later than the account's, so other devices adopt it.
+      changedAt: Math.max(device.changedAt, server.changedAt + 1),
+    };
+    return {
+      device: { ...merged, pending: true, starredOnce: true },
+      push: merged,
+    };
+  }
   if (device.pending && (!server || device.changedAt >= server.changedAt)) {
-    return { device, push: { ids: device.ids, changedAt: device.changedAt } };
+    // With no account list to add to, this device's list is the whole of it from here on.
+    const { unmerged: _settled, ...settled } = device;
+    return { device: settled, push: { ids: device.ids, changedAt: device.changedAt } };
   }
   if (!server || server.changedAt <= device.changedAt) {
     return { device: { ...device, pending: false }, push: null };

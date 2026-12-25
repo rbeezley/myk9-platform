@@ -46,6 +46,7 @@ export const useUserStore = create<UserStore>()(
         error: null,
         directoryIncomplete: false,
         directoryStamp: null,
+        fromServer: false,
 
         // Database-First Implementation
         addUser: async (userData: UserInput): Promise<User> => {
@@ -232,7 +233,7 @@ export const useUserStore = create<UserStore>()(
               const answer = await readDirectoryStamp(reuseFor);
               stamp = answer.stamp;
               // Lost access: drop the copy before the download, which may fail.
-              if (answer.denied) set({ users: [], people: [] });
+              if (answer.denied) set({ users: [], people: [], fromServer: true });
               if (
                 stamp !== null &&
                 stamp === get().directoryStamp &&
@@ -287,6 +288,7 @@ export const useUserStore = create<UserStore>()(
               error: null,
               directoryIncomplete: short !== null,
               directoryStamp: short ? null : stamp,
+              fromServer: true,
             });
           } catch (error) {
             const errorMessage = error instanceof Error ? error.message : 'Failed to load users';
@@ -386,6 +388,7 @@ export const useUserStore = create<UserStore>()(
             error: null,
             directoryIncomplete: false,
             directoryStamp: null,
+            fromServer: false,
             selectedUser: null,
             isAddUserDialogOpen: false,
             isEditUserDialogOpen: false,
@@ -413,6 +416,8 @@ export const useUserStore = create<UserStore>()(
       // MYK9-2255: a rehydration after a sign-out (this page, or one whose strip
       // failed) must not bring contact details back.
       merge: (persistedState, currentState) => {
+        // MYK9-3550: what the server said on this page beats a copy read after it.
+        if (currentState.fromServer) return currentState;
         // Nothing saved yet arrives as undefined; throwing here left hydration unfinished.
         const persisted = (persistedState ?? {}) as Partial<UserStore>;
         const redact = mustStripContacts();

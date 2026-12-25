@@ -35,15 +35,31 @@ export async function readDirectoryStamp(accountId: string): Promise<DirectoryAn
   }
 }
 
+/** A blocked database must not hold up the directory. */
+const HYDRATION_WAIT_MS = 3000;
+
+let hydrating: Promise<void> | null = null;
+
 /**
- * Finishes reading the saved copy before anything compares or drops it, so a late read
- * cannot bring a dropped copy back. No timeout for the same reason: `rehydrate` resolves
- * on success and on failure, and supersedes a read already running. Call it before the
- * store is written, which would replace the saved copy with what is in memory.
+ * Waits for the saved copy before the load compares it. All loads share one read,
+ * because a second `rehydrate` supersedes the first, whose promise then resolves early.
+ * The wait is bounded; a copy that arrives after the server has answered is ignored by
+ * the store's merge (`fromServer`). Call it before the store is written.
  */
-export async function ensureHydrated(api: {
+export function ensureHydrated(api: {
   hasHydrated: () => boolean;
   rehydrate: () => Promise<void> | void;
 }): Promise<void> {
-  if (!api.hasHydrated()) await api.rehydrate();
+  if (api.hasHydrated()) return Promise.resolve();
+  hydrating ??= Promise.resolve(api.rehydrate()).finally(() => {
+    hydrating = null;
+  });
+  const read = hydrating;
+  return new Promise(resolve => {
+    const timer = setTimeout(resolve, HYDRATION_WAIT_MS);
+    void read.finally(() => {
+      clearTimeout(timer);
+      resolve();
+    });
+  });
 }

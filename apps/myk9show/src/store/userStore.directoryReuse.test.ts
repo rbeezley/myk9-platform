@@ -2,7 +2,7 @@
  * MYK9-3550: a reload reuses the saved directory only when the server confirms
  * this account may read it and the content is what was downloaded.
  */
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { User } from '@/types/user-types';
 
 const server = vi.hoisted(() => ({ getAllUsers: vi.fn(), rpc: vi.fn() }));
@@ -30,7 +30,7 @@ describe('userStore directory reuse (MYK9-3550)', () => {
     server.rpc.mockReset();
     server.getAllUsers.mockResolvedValue({ data: [row], error: null, short: null });
     useUserStore.getState().setUsers([] as User[]);
-    useUserStore.setState({ directoryIncomplete: false });
+    useUserStore.setState({ directoryIncomplete: false, fromServer: false });
     answer('stamp-1');
     await load();
     server.getAllUsers.mockClear();
@@ -48,6 +48,7 @@ describe('userStore directory reuse (MYK9-3550)', () => {
   it('keeps the stamp with the saved copy, so a reload of the page reuses it', async () => {
     const saved = localStorage.getItem(STORAGE_KEY) as string;
     useUserStore.getState().setUsers([]);
+    useUserStore.setState({ fromServer: false }); // as a fresh page is
     localStorage.setItem(STORAGE_KEY, saved);
     await useUserStore.persist.rehydrate();
 
@@ -100,29 +101,90 @@ describe('userStore directory reuse (MYK9-3550)', () => {
     }
   );
 
-  // Slow storage: a saved copy read after the denial must not come back.
-  it('keeps a denied copy gone when the saved copy is slow to read', async () => {
-    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) as string);
-    answer(null);
-    server.getAllUsers.mockResolvedValue({
+  describe('slow or blocked storage', () => {
+    const emptyShort = {
       data: [],
       error: null,
       short: { tableName: 'people_directory', serverCount: 1, deviceCount: 0 },
+    };
+    let getItem: ReturnType<typeof vi.spyOn>;
+    let releaseHung: (() => void)[] = [];
+
+    /** The next reads of the saved copy take `delays` ms each; no delay means never. */
+    const slowStorage = (...delays: (number | undefined)[]) => {
+      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) as string);
+      vi.useFakeTimers();
+      getItem = vi.spyOn(useUserStore.persist.getOptions().storage!, 'getItem');
+      for (const delay of delays) {
+        getItem.mockImplementationOnce(
+          () =>
+            new Promise(resolve => {
+              if (delay === undefined) releaseHung.push(() => resolve(saved));
+              else setTimeout(() => resolve(saved), delay);
+            })
+        );
+      }
+      // The app-start read, still running when the load begins.
+      useUserStore.setState({ users: [], people: [], directoryStamp: null });
+      void useUserStore.persist.rehydrate();
+    };
+    const settle = async (...loads: Promise<void>[]) => {
+      await vi.advanceTimersByTimeAsync(30_000);
+      await Promise.all(loads);
+    };
+
+    afterEach(async () => {
+      // A read left hanging would stay shared with the next test's loads.
+      releaseHung.forEach(release => release());
+      releaseHung = [];
+      await vi.advanceTimersByTimeAsync(0);
+      getItem.mockRestore();
+      vi.useRealTimers();
     });
-    vi.useFakeTimers();
-    const storage = useUserStore.persist.getOptions().storage!;
-    const slowRead = vi
-      .spyOn(storage, 'getItem')
-      .mockImplementation(() => new Promise(resolve => setTimeout(() => resolve(saved), 10_000)));
-    void useUserStore.persist.rehydrate();
 
-    const loading = load();
-    await vi.advanceTimersByTimeAsync(30_000);
-    await loading;
+    it('still asks the server and downloads when the saved copy never reads', async () => {
+      slowStorage(undefined, undefined);
 
-    expect(useUserStore.getState().users).toEqual([]);
-    slowRead.mockRestore();
-    vi.useRealTimers();
+      await settle(load());
+
+      expect(server.getAllUsers).toHaveBeenCalledTimes(1);
+      expect(phones()).toEqual(['555-0100']);
+    });
+
+    it('never lets a late saved copy replace what the server sent', async () => {
+      slowStorage(10_000, 10_000);
+      server.getAllUsers.mockResolvedValue({
+        data: [{ ...row, phone: '555-0199' }],
+        error: null,
+        short: null,
+      });
+
+      await settle(load());
+
+      expect(phones()).toEqual(['555-0199']);
+    });
+
+    it('keeps a denied copy gone when it is read late', async () => {
+      answer(null);
+      server.getAllUsers.mockResolvedValue(emptyShort);
+      slowStorage(10_000, 10_000);
+
+      await settle(load());
+
+      expect(useUserStore.getState().users).toEqual([]);
+    });
+
+    it('shares one read between overlapping loads', async () => {
+      answer(null);
+      server.getAllUsers.mockResolvedValue(emptyShort);
+      slowStorage(500, 1000, 2000);
+
+      await settle(load(), load());
+
+      // The app-start read, then one more shared by both loads.
+      expect(getItem).toHaveBeenCalledTimes(2);
+      expect(useUserStore.getState().users).toEqual([]);
+    });
   });
 
   it('does not use the saved copy after sign-out', async () => {

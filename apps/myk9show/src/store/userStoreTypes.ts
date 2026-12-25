@@ -40,6 +40,11 @@ export interface UserStore {
   directoryIncomplete: boolean;
   /** MYK9-3550: server stamp of the saved copy; null once anything else wrote it. */
   directoryStamp: string | null;
+  /**
+   * The server has sent or refused the directory on this page, so a saved copy read
+   * late must not replace it. Not saved.
+   */
+  fromServer: boolean;
 
   // Local-First Actions
   addUser: (userData: UserInput) => Promise<User>;

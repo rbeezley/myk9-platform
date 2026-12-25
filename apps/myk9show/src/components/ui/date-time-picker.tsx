@@ -47,6 +47,7 @@ export const DateTimePicker: React.FC<DateTimePickerProps> = ({
   }
 
   const handleDateSelect = (date: Date | undefined) => {
+    setOpen(false);
     if (!date) {
       setSelectedDate(undefined);
       onChange?.(undefined);

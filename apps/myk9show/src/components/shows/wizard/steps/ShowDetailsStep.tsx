@@ -4,6 +4,7 @@ import { logger } from '@/services/LoggingService';
 import { CloneFromShowCombobox } from './CloneFromShowCombobox';
 import { CloneStatusBanner } from './CloneStatusBanner';
 import { useWizardStore } from '@/store/wizardStore';
+import { WizardStyleRow } from '@/features/premium/stylePicker/WizardStyleRow';
 import { useClubStore } from '@/store/clubStore';
 import { useUserStore } from '@/store/userStore';
 import { useUserClubIds } from '@/hooks/useUserClubIds';
@@ -274,6 +275,14 @@ export const ShowDetailsStep: React.FC<ShowDetailsStepProps> = ({
                 onUpdate={updateShowData}
                 juniorHandlerFeeEditable={!isExistingShow}
               />
+
+              {!isExistingShow && (
+                <WizardStyleRow
+                  show={show}
+                  trialTypes={trials.map(trial => trial.trialType)}
+                  onUpdate={updateShowData}
+                />
+              )}
 
               <MoreOptionsSection show={show} onUpdate={updateShowData} />
             </>

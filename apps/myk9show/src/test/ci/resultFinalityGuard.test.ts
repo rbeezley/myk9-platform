@@ -69,6 +69,7 @@ const ALLOWLIST: Record<string, string> = {
     'Reads rows for the class results table, which marks preliminary.',
   'apps/myk9show/src/hooks/useVisibleResultFields.ts': `${GATE} Field visibility by class state.`,
   'apps/myk9show/src/pages/MyEntriesPage/modules/firstResultsPromptClass.ts': `${GATE} Picks the class for the result card, which marks preliminary.`,
+  'apps/myk9show/src/features/premium/stylePicker/useLandingPreviewData.ts': `${GATE} Class list mapping for the manager's preview.`,
   'apps/myk9show/src/pages/ShowDetailsPage.publicClasses.ts': `${GATE} Class list mapping.`,
   'apps/myk9show/src/pages/ShowDetailsPage.tsx': `${GATE} Class list mapping and the Results badge count.`,
   'apps/myk9show/src/services/database/entries/publicReads.ts':

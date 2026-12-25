@@ -5,7 +5,6 @@ import { OwnPremiumCard } from '@/features/premium/OwnPremiumCard';
 import { publishAnchorFromHash } from '@/features/show-workbench/setupReadinessSignals';
 import { resolveShowUses } from '@/features/show-workbench/showUses';
 import { useShowWithLiveUses } from '@/features/show-workbench/useShowWithLiveUses';
-import { getShowStyle } from '@/features/registries';
 import { getPublishRequirementsHref } from '@/features/publishing/publishAttention';
 import { ShowAboutEntries, ShowAboutWhere } from '@/components/shows/about/ShowAboutFacts';
 import {
@@ -50,7 +49,6 @@ export default function ShowAboutPage() {
   const anchor = detailsAnchorFromHash(hash);
   const liveShow = useShowWithLiveUses(show);
   const { publishesOwnPremium } = resolveShowUses(liveShow);
-  const showStyle = getShowStyle(show);
 
   // A router link to `#anchor` is a pushState, not fragment navigation, so the browser never
   // scrolls on its own. Keyed on the navigation so a repeat click scrolls again; opening or
@@ -96,7 +94,6 @@ export default function ShowAboutPage() {
               showStaleBadge={true}
               canManageShow={canManageShow}
               entryCount={managerEntryCount}
-              showStyle={showStyle}
             />
           )
         }

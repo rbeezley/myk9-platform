@@ -96,6 +96,11 @@ export interface WizardState {
     // to the browser's zone at draft-creation time and at save time.
     timezone?: string | undefined;
     style?: PremiumStyle | undefined;
+    /**
+     * MYK9-3405: the style was filled in from the club's last published show, so it follows a
+     * change of club. False once picked. Absent on an untouched or older draft.
+     */
+    styleInherited?: boolean | undefined;
   };
 
   // Trials data

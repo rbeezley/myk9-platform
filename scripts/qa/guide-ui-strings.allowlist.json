@@ -1151,6 +1151,14 @@
       {
         "text": "Prepare for the random draw",
         "why": "unreachable"
+      },
+      {
+        "text": "Premium style",
+        "why": "not-yet-walked"
+      },
+      {
+        "text": "Change style",
+        "why": "not-yet-walked"
       }
     ]
   }

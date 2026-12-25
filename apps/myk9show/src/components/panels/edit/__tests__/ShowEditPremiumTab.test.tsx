@@ -19,6 +19,13 @@ let accentMock: string | null = null;
 let accentLoadingMock = false;
 
 vi.mock('@/components/ui/tabs', () => import('../../../common/__tests__/mockTabs'));
+const showStyle = vi.hoisted(() => ({ current: 'monogram' as string }));
+vi.mock('@/features/premium/stylePicker/useShowStyle', () => ({
+  useShowStyle: () => showStyle.current,
+}));
+vi.mock('@/features/premium/stylePicker/ShowStyleControl', () => ({
+  ShowStyleControl: ({ showId }: { showId: string }) => <div>style row for {showId}</div>,
+}));
 vi.mock('react-router-dom', () => ({
   Link: ({ to, children, ...props }: { to: string; children: ReactNode }) => (
     <a href={to} {...props}>
@@ -92,12 +99,12 @@ const baseData: ShowEditFormData = {
   assignedJudges: [],
   acceptCheckPayments: false,
   acceptCashPayments: false,
-  style: 'monogram',
 };
 
 // Every describe below reads these module-level mocks, so each test starts from the same state
 // whatever order CI shuffles them into (a facts call left loading hands over no premium).
 beforeEach(() => {
+  showStyle.current = 'monogram';
   premiumEditorProps.length = 0;
   publishedExperienceContentMock = null;
   officialsMock = undefined;
@@ -107,7 +114,7 @@ beforeEach(() => {
 });
 
 describe('ShowEditPremiumTab', () => {
-  it('links the settings surface to the canonical show Preview editor', () => {
+  it('offers the style picker rather than sending the secretary elsewhere (MYK9-3405)', () => {
     render(
       <ShowEditPremiumTab
         data={baseData}
@@ -119,11 +126,7 @@ describe('ShowEditPremiumTab', () => {
       />
     );
 
-    expect(screen.getByRole('link', { name: /open show preview/i })).toHaveAttribute(
-      'href',
-      '/shows/show-1?preview=public&returnTo=%2Fshows%2Fshow-1%3Fedit%3Dtrue%26editTab%3Dpremium'
-    );
-    expect(screen.queryByRole('radio')).not.toBeInTheDocument();
+    expect(screen.getByText('style row for show-1')).toBeInTheDocument();
   });
 
   it("carries the show's accent color into the offline draft", () => {
@@ -174,7 +177,7 @@ describe('ShowEditPremiumTab', () => {
       />
     );
 
-    expect(screen.getByText('Show Experience Style')).toBeInTheDocument();
+    expect(screen.getByText('Premium style')).toBeInTheDocument();
     expect(screen.getByText('Shared Show Content')).toBeInTheDocument();
     expect(screen.getByTestId('premium-content-editor')).toBeInTheDocument();
   });
@@ -202,12 +205,13 @@ describe('ShowEditPremiumTab', () => {
   });
 
   it('passes stable premium editor callbacks and the selected style', () => {
+    showStyle.current = 'poster';
     const handleValueChange = vi.fn(
       () => (_value: ShowEditFormData[keyof ShowEditFormData]) => undefined
     );
     const { rerender } = render(
       <ShowEditPremiumTab
-        data={{ ...baseData, style: 'poster' }}
+        data={baseData}
         clubId="c1"
         showOrg="AKC"
         isActive
@@ -218,7 +222,7 @@ describe('ShowEditPremiumTab', () => {
 
     rerender(
       <ShowEditPremiumTab
-        data={{ ...baseData, style: 'poster' }}
+        data={baseData}
         clubId="c1"
         showOrg="AKC"
         isActive
@@ -233,6 +237,7 @@ describe('ShowEditPremiumTab', () => {
   });
 
   it('seeds shared content from the local published experience snapshot', () => {
+    showStyle.current = 'poster';
     render(
       <ShowEditPremiumTab
         data={{
@@ -311,7 +316,7 @@ describe('ShowEditPremiumTab', () => {
     const renderTab = () =>
       render(
         <ShowEditPremiumTab
-          data={{ ...baseData, style: 'poster' }}
+          data={baseData}
           clubId="c1"
           showOrg="AKC"
           isActive
@@ -321,6 +326,7 @@ describe('ShowEditPremiumTab', () => {
       );
 
     it('hands the editor the server facts with only its own copy and style laid over them', () => {
+      showStyle.current = 'poster';
       publishedExperienceContentMock = published;
       const facts = {
         ...baseGeneratedPremium(),
@@ -492,6 +498,7 @@ describe('ShowEditPremiumTab', () => {
   });
 
   it('seeds shared content from the fetched published snapshot when replication has not cached it', () => {
+    showStyle.current = 'heritage';
     publishedExperienceContentMock = {
       org: 'AKC',
       style: 'fieldGuide',
@@ -513,7 +520,7 @@ describe('ShowEditPremiumTab', () => {
 
     render(
       <ShowEditPremiumTab
-        data={{ ...baseData, style: 'heritage', clubName: 'Test Club' }}
+        data={{ ...baseData, clubName: 'Test Club' }}
         clubId="c1"
         showOrg="AKC"
         isActive
@@ -937,22 +944,5 @@ describe('ShowEditPremiumTab ASCA show details (MYK9-2290)', () => {
     const show = (premiumEditorProps.at(-1)?.initialPremium as GeneratedPremium).show;
     expect(show.scentsByLevel).toBe('Birch');
     expect(show.ascaSanctionStatus).toBeNull();
-  });
-});
-
-describe('ShowEditPremiumTab current style', () => {
-  it('names the style as the picker does, not by its stored value', () => {
-    render(
-      <ShowEditPremiumTab
-        data={{ ...baseData, style: 'fieldGuide' }}
-        clubId="c1"
-        showOrg="AKC"
-        isActive
-        handleCheckboxChange={vi.fn(() => vi.fn())}
-        handleValueChange={vi.fn(() => vi.fn())}
-      />
-    );
-    expect(screen.getByText('Field Guide')).toBeInTheDocument();
-    expect(screen.queryByText('fieldGuide')).not.toBeInTheDocument();
   });
 });

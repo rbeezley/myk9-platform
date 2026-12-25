@@ -12,6 +12,7 @@ import type { ShowEditSaveData } from '../ShowEditPanel.types';
 vi.mock('@/hooks/queries/useJudgesWithQualifications', () => ({
   useJudgesWithQualifications: () => ({ data: [] }),
 }));
+vi.mock('@/features/premium/stylePicker/useShowStyle', () => ({ useShowStyle: () => 'monogram' }));
 vi.mock('@/store/showStore', () => ({ useShowStore: () => ({ shows: [] }) }));
 vi.mock('@/store/userStore', () => ({
   useUserStore: () => ({ people: [], loadUsers: vi.fn() }),

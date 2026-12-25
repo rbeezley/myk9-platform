@@ -41,6 +41,12 @@ registerRoute(
   new CacheFirst({ cacheName: 'registry-form-pdfs' })
 );
 
+// The sample pictures of the premium styles are not precached either: stored once shown (MYK9-3405).
+registerRoute(
+  ({ url, sameOrigin }) => sameOrigin && url.pathname.startsWith('/style-previews/'),
+  new CacheFirst({ cacheName: 'premium-style-previews' })
+);
+
 // The body font is precached. The app's other fonts (numbers, headings, accented letters) are stored
 // on first use, so a page a device has shown before looks the same with no signal (MYK9-3450).
 registerRoute(

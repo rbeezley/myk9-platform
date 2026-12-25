@@ -69,7 +69,7 @@ export default defineConfig({
         ],
         // MYK9-2585: the chunks in ON_DEMAND_CHUNKS stay in this manifest so the worker knows their
         // hashed names, and sw-custom.ts (splitManifest) leaves them out of the first download.
-        globIgnores: ['landing/**'],
+        globIgnores: ['landing/**', 'style-previews/**'],
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024, // 5MB limit for large chunks
       },
       includeAssets: [

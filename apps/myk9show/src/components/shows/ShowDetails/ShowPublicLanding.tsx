@@ -1,6 +1,5 @@
 import type { EntryPendingReason } from '@/utils/entryStatusUtils';
-import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
-import { onlineManager } from '@tanstack/react-query';
+import { useMemo } from 'react';
 import { getShowStyle } from '@/features/registries';
 import type { EntryWindow } from '@/features/_shared/entryWindowMoment';
 import {
@@ -9,11 +8,8 @@ import {
 } from '@/features/_shared/landing/entryWindowContext';
 import { CancelledClassIdsContext } from '@/features/_shared/landing/publicJudges';
 import { STYLED_LANDING_BY_STYLE } from '@/features/_shared/styledLandingRegistry';
-import type { ShowStyle } from '@/features/registries';
-import { PremiumStyleSelector } from '@/components/panels/edit/PremiumStyleSelector';
-import { PREMIUM_STYLE_LABELS } from '@/types/premium-types';
-import { Button } from '@/components/ui/button';
-import { ShowStyleSaveError } from '@/features/premium/showStylePersistence';
+import { ShowStyleControl } from '@/features/premium/stylePicker/ShowStyleControl';
+import { useSavedStyle } from '@/features/premium/stylePicker/savedStyle';
 import { StaleShowNotice } from './StaleShowNotice';
 import { useServiceFeeApplies } from '@/features/payments/ServiceFeeNote';
 import { ServiceFeeLineContext } from '@/features/_shared/landing/serviceFeeLineContext';
@@ -36,7 +32,7 @@ import {
 } from '@/features/_shared/landing/lateEntryContactContext';
 import { useShowOfficials } from '@/hooks/queries/useShowOfficials';
 import { PreviewExitBar } from './PreviewExitBar';
-import { AllShowsBar, useScrollToTopOnShow } from './ShowPublicLanding.frame';
+import { AllShowsBar, useScrollToTopOnShow, untilClosed } from './ShowPublicLanding.frame';
 import { VolunteerOfferBar, showTakesVolunteerOffers } from './VolunteerOfferBar';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import type { Show } from '@/types/show-types';
@@ -74,8 +70,8 @@ export interface ShowPublicLandingProps {
   onRetry?: (() => void) | undefined;
   /** Which persisted experience should drive this landing. */
   styleMode?: 'public' | 'manager-draft-preview';
-  /** Persists the manager's draft style; published style is unchanged here. */
-  onSaveDraftStyle?: (style: ShowStyle) => Promise<void>;
+  /** Drawn inside the style picker: no bars, style row, tab title or scrolling of its own. */
+  embedded?: boolean | undefined;
 }
 
 /**
@@ -97,11 +93,13 @@ export function ShowPublicLanding({
   refreshFailed,
   onRetry,
   styleMode = 'public',
-  onSaveDraftStyle,
+  embedded = false,
 }: ShowPublicLandingProps) {
-  useScrollToTopOnShow(show.id);
-  useDocumentTitle(`${show.name} | myK9Show`);
-  const draftStyle = getShowStyle(show);
+  useScrollToTopOnShow(show.id, !embedded);
+  useDocumentTitle(`${show.name} | myK9Show`, !embedded);
+  const savedStyle = useSavedStyle(show.id);
+  // Inside the picker the style being looked at wins over the one just saved.
+  const draftStyle = (embedded ? undefined : savedStyle) ?? getShowStyle(show);
   const publishedStyle =
     show.experienceIsPublished && show.experiencePublishedStyle
       ? getShowStyle({ style: show.experiencePublishedStyle })
@@ -141,8 +139,7 @@ export function ShowPublicLanding({
     () => entryWindowProp ?? showEntryWindow(show),
     [entryWindowProp, show]
   );
-  const cardNote =
-    entryWindow.closesAt && Date.now() >= entryWindow.closesAt.getTime() ? null : cardLanding.note;
+  const cardNote = untilClosed(entryWindow.closesAt, cardLanding.note);
 
   // Public visitors render the last published experience. Managers in Preview
   // intentionally render the current draft instead; changing the draft must
@@ -151,32 +148,9 @@ export function ShowPublicLanding({
     () => ({ ...show, style: publishedStyle ?? draftStyle }),
     [draftStyle, publishedStyle, show]
   );
-  const persistedPreviewStyle = isManagerDraftPreview ? draftStyle : (publishedStyle ?? draftStyle);
-  const styleEditorEnabled = isManagerDraftPreview && onSaveDraftStyle !== undefined;
-  const [committedStyle, setCommittedStyle] = useState<ShowStyle>(persistedPreviewStyle);
-  const [pendingStyle, setPendingStyle] = useState<ShowStyle | null>(null);
-  const [saveError, setSaveError] = useState(false);
-  const [saveErrorMessage, setSaveErrorMessage] = useState<string | null>(null);
-  const [isSaving, setIsSaving] = useState(false);
-  const isOnline = useSyncExternalStore(
-    listener => onlineManager.subscribe(listener),
-    () => onlineManager.isOnline(),
-    () => true
-  );
-
-  useEffect(() => {
-    setCommittedStyle(persistedPreviewStyle);
-    setPendingStyle(null);
-    setSaveError(false);
-    setSaveErrorMessage(null);
-  }, [persistedPreviewStyle, show.id, styleEditorEnabled]);
-
-  const previewStyle = styleEditorEnabled
-    ? (pendingStyle ?? committedStyle)
-    : persistedPreviewStyle;
   const previewLandingShow = useMemo(
-    () => ({ ...publicLandingShow, style: previewStyle }),
-    [previewStyle, publicLandingShow]
+    () => (isManagerDraftPreview ? { ...publicLandingShow, style: draftStyle } : publicLandingShow),
+    [draftStyle, isManagerDraftPreview, publicLandingShow]
   );
 
   // Not offered, as on the Details tab (MYK9-3493): read by the class list and the judge read.
@@ -284,53 +258,17 @@ export function ShowPublicLanding({
     ]
   );
 
-  const handleSaveStyle = async (style: ShowStyle) => {
-    if (!onSaveDraftStyle || isSaving) return;
-    setIsSaving(true);
-    setSaveError(false);
-    setSaveErrorMessage(null);
-    try {
-      await onSaveDraftStyle(style);
-      setCommittedStyle(style);
-      setPendingStyle(null);
-    } catch (error) {
-      setPendingStyle(null);
-      setSaveError(true);
-      setSaveErrorMessage(error instanceof ShowStyleSaveError ? error.message : null);
-    } finally {
-      setIsSaving(false);
-    }
-  };
-
   return (
     <>
-      {isManagerDraftPreview && <PreviewExitBar showId={show.id} />}
+      {isManagerDraftPreview && !embedded && <PreviewExitBar showId={show.id} />}
       {!isManagerDraftPreview && <AllShowsBar />}
       {!isManagerDraftPreview && showTakesVolunteerOffers(show) && (
         <VolunteerOfferBar showId={show.id} />
       )}
-      {styleEditorEnabled && (
-        <PremiumStylePreviewControls
-          committedStyle={committedStyle}
-          publishedStyle={publishedStyle}
-          previewStyle={previewStyle}
-          pendingStyle={pendingStyle}
-          saveError={saveError}
-          saveErrorMessage={saveErrorMessage}
-          isSaving={isSaving}
-          isOnline={isOnline}
-          onSelect={style => {
-            setPendingStyle(style === committedStyle ? null : style);
-            setSaveError(false);
-            setSaveErrorMessage(null);
-          }}
-          onCancel={() => {
-            setPendingStyle(null);
-            setSaveError(false);
-            setSaveErrorMessage(null);
-          }}
-          onSave={style => void handleSaveStyle(style)}
-        />
+      {isManagerDraftPreview && !embedded && (
+        <div className="mx-auto mb-4 w-full max-w-5xl rounded-lg border bg-card p-4">
+          <ShowStyleControl showId={show.id} />
+        </div>
       )}
       {showResults && <ShowResultsSection released={showResults.released} />}
       {refreshFailed && onRetry && <StaleShowNotice onRetry={onRetry} />}
@@ -366,101 +304,5 @@ export function ShowPublicLanding({
         </CancelledClassIdsContext.Provider>
       </LateEntryContactContext.Provider>
     </>
-  );
-}
-
-interface PremiumStylePreviewControlsProps {
-  committedStyle: ShowStyle;
-  publishedStyle: ShowStyle | null;
-  previewStyle: ShowStyle;
-  pendingStyle: ShowStyle | null;
-  saveError: boolean;
-  saveErrorMessage: string | null;
-  isSaving: boolean;
-  isOnline: boolean;
-  onSelect: (style: ShowStyle) => void;
-  onCancel: () => void;
-  onSave: (style: ShowStyle) => void;
-}
-
-function PremiumStylePreviewControls({
-  committedStyle,
-  publishedStyle,
-  previewStyle,
-  pendingStyle,
-  saveError,
-  saveErrorMessage,
-  isSaving,
-  isOnline,
-  onSelect,
-  onCancel,
-  onSave,
-}: PremiumStylePreviewControlsProps) {
-  const handleSave = () => {
-    if (!pendingStyle || isSaving) return;
-    onSave(pendingStyle);
-  };
-
-  return (
-    <section
-      aria-label="Premium presentation style"
-      className="mx-auto mb-6 w-full max-w-5xl rounded-lg border bg-card p-4 shadow-sm"
-    >
-      <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
-        <div>
-          <h2 className="text-lg font-semibold">Premium presentation style</h2>
-          <p className="text-sm text-muted-foreground">Choose how exhibitors will see this show.</p>
-        </div>
-        <div className="text-sm text-muted-foreground">
-          <span>
-            {publishedStyle ? 'Draft' : 'Current'}: {PREMIUM_STYLE_LABELS[committedStyle]}
-          </span>
-          {publishedStyle && (
-            <span className="ml-3">Published: {PREMIUM_STYLE_LABELS[publishedStyle]}</span>
-          )}
-          {pendingStyle && (
-            <span className="ml-3 font-medium text-foreground">
-              Pending: {PREMIUM_STYLE_LABELS[pendingStyle]}
-            </span>
-          )}
-        </div>
-      </div>
-      <PremiumStyleSelector
-        selectedStyle={previewStyle}
-        onSelect={onSelect}
-        disabled={isSaving}
-        ariaLabel="Premium presentation style options"
-      />
-      {!isOnline && (
-        <p className="mt-3 text-sm text-muted-foreground">
-          Reconnect to save this style. Style changes are not stored offline.
-        </p>
-      )}
-      {saveError && (
-        <p role="alert" className="mt-3 text-sm text-destructive">
-          {saveErrorMessage ??
-            'We could not confirm whether the style was saved. Restart the app before trying again.'}
-        </p>
-      )}
-      <div className="mt-4 flex flex-wrap justify-end gap-2">
-        <Button
-          type="button"
-          variant="outline"
-          size="touch"
-          disabled={!pendingStyle || isSaving}
-          onClick={onCancel}
-        >
-          Cancel style
-        </Button>
-        <Button
-          type="button"
-          size="touch"
-          disabled={!pendingStyle || isSaving || !isOnline}
-          onClick={handleSave}
-        >
-          {isSaving ? 'Saving…' : 'Save style'}
-        </Button>
-      </div>
-    </section>
   );
 }

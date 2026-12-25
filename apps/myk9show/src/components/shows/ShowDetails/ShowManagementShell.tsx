@@ -446,9 +446,7 @@ function AuthorizedShowManagementShell({
                   );
                 }
                 const premium = applyEditorCopyToPremium(facts, {
-                  style:
-                    (showData as Partial<ShowInput>).style ??
-                    publishableShowData.generatedPremium.style,
+                  style: facts.style,
                   supplemental: publishableShowData.generatedPremium.supplemental,
                   narratives: publishableShowData.generatedPremium.narratives,
                 });

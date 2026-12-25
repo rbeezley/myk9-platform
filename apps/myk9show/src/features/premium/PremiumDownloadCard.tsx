@@ -8,8 +8,7 @@ import { PREMIUM_CARD_ANCHOR } from '@/features/show-workbench/publishReadiness'
 import { PREMIUM_UP_TO_DATE_REASON } from './premiumPublishAction';
 import { openPublishedPremium } from './usePublishInfo';
 import { UnpublishPremiumButton } from './UnpublishPremiumButton';
-import type { ShowStyle } from '@/features/registries';
-import { PREMIUM_STYLE_LABELS } from '@/types/premium-types';
+import { ShowStyleControl } from './stylePicker/ShowStyleControl';
 import { PublishStateChip } from '@/components/shows/about/detailsStyles';
 
 // `scroll-mt-20` only. The `target:ring-*` classes that used to live here could
@@ -31,8 +30,6 @@ interface PremiumDownloadCardProps {
   showStaleBadge?: boolean;
   /** Entries made so far; the unpublish confirmation says they are not affected. */
   entryCount?: number | null | undefined;
-  /** The show's presentation style; shown as a line so the secretary can see which one is set. */
-  showStyle?: ShowStyle;
 }
 
 function PublishFailureNotice({
@@ -69,7 +66,6 @@ export function PremiumDownloadCard({
   canManageShow,
   showStaleBadge = false,
   entryCount,
-  showStyle,
 }: PremiumDownloadCardProps) {
   // Read, derivation and flow all come from one hook, because the header
   // Actions menu offers the SAME publish from every section and the two must
@@ -141,11 +137,6 @@ export function PremiumDownloadCard({
             {infoState !== 'ready' && (
               <p className="mt-0.5 text-xs text-muted-foreground">{action.disabledReason}</p>
             )}
-            {showStyle && (
-              <p className="text-xs text-muted-foreground">
-                Draft style: {PREMIUM_STYLE_LABELS[showStyle] ?? showStyle}
-              </p>
-            )}
           </div>
           {/* size="touch": publishing the premium is a PRIMARY action, which
               docs/INTENT.md § 3 never permits below the 44px floor. */}
@@ -191,11 +182,6 @@ export function PremiumDownloadCard({
             <p className="text-xs text-muted-foreground mt-0.5">
               Premium PDF published {publishedLabel}
             </p>
-            {showStyle && (
-              <p className="text-xs text-muted-foreground">
-                Draft style: {PREMIUM_STYLE_LABELS[showStyle] ?? showStyle}
-              </p>
-            )}
           </div>
           {(needsRepublish ||
             (action.disabledReason !== undefined &&
@@ -235,6 +221,11 @@ export function PremiumDownloadCard({
             </p>
           )}
         </>
+      )}
+      {canManageShow && (
+        <div className="basis-full">
+          <ShowStyleControl showId={showId} />
+        </div>
       )}
     </div>
   );

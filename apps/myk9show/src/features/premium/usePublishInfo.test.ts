@@ -218,7 +218,7 @@ describe('usePublishInfo', () => {
         factsChanged: null,
       });
       expect(selectMock.mock.calls.map(([columns]) => columns)[1]).toBe(
-        'published_premium_path, published_premium_url, published_premium_at, updated_at, experience_is_published'
+        'published_premium_path, published_premium_url, published_premium_at, updated_at, experience_is_published, style, experience_published_style'
       );
     });
   });
@@ -275,8 +275,8 @@ describe('usePublishInfo', () => {
       });
       expect(invokeMock).not.toHaveBeenCalled();
       expect(selectMock.mock.calls.map(([columns]) => columns)).toEqual([
-        'published_premium_path, published_premium_fingerprint, published_premium_url, published_premium_at, updated_at, experience_is_published',
-        'published_premium_url, published_premium_at, updated_at, experience_is_published',
+        'published_premium_path, published_premium_fingerprint, published_premium_url, published_premium_at, updated_at, experience_is_published, style, experience_published_style',
+        'published_premium_url, published_premium_at, updated_at, experience_is_published, style, experience_published_style',
       ]);
     }
   );

@@ -100,22 +100,24 @@ test.describe('Trial Secretary - Show Creation Wizard', () => {
     // A clone fills the rest of Basics, so the show dates alone let Next through.
     const { dates, showRange } = await cloneAndOpenEntries(page);
 
-    // Premium List Style + armband are collapsed by default under "More options".
-    await page.getByRole('button', { name: /More options/i }).click();
-    await page.getByLabel('Premium List Style').click();
-    for (const label of [
-      'Monogram (default)',
-      'Banner',
-      'Headline',
+    // MYK9-3405: the style is in view on Entries and opens the picker with all eight.
+    await page.getByRole('button', { name: 'Change style' }).click();
+    const picker = page.getByRole('dialog');
+    const styles = picker.getByRole('list', { name: 'Premium styles' });
+    await expect(styles.getByRole('listitem')).toHaveCount(8);
+    for (const name of [
+      'Monogram',
+      'Field Guide',
       'Magazine',
       'Poster',
-      'Gazette',
-      'Field Guide',
       'Heritage',
+      'Gazette',
+      'Banner',
+      'Headline',
     ]) {
-      await expect(page.getByRole('option', { name: label, exact: true })).toBeVisible();
+      await expect(styles.getByRole('button', { name: new RegExp(`^${name}`) })).toBeVisible();
     }
-    await page.keyboard.press('Escape');
+    await picker.getByRole('button', { name: 'Close' }).click();
 
     await selectRange(page, page.getByRole('button', { name: /Entry Period/i }), {
       start: dates.entry.start.pick,

@@ -7,6 +7,9 @@ const controlMock = vi.hoisted(() => vi.fn());
 vi.mock('../usePremiumPublishControl', () => ({
   usePremiumPublishControl: controlMock,
 }));
+vi.mock('../stylePicker/ShowStyleControl', () => ({
+  ShowStyleControl: ({ showId }: { showId: string }) => <div>style row for {showId}</div>,
+}));
 vi.mock('../usePublishInfo', () => ({ openPublishedPremium: vi.fn() }));
 
 function control(hasPublishedPremium: boolean) {
@@ -25,27 +28,19 @@ function control(hasPublishedPremium: boolean) {
   };
 }
 
-describe('PremiumDownloadCard style line (MYK9-2910)', () => {
+describe('PremiumDownloadCard publish button', () => {
   beforeEach(() => {
     controlMock.mockReset();
   });
 
-  it('names the show style before the premium is published', () => {
-    controlMock.mockReturnValue(control(false));
-    render(<PremiumDownloadCard showId="s1" canManageShow showStyle="heritage" />);
-    expect(screen.getByText('Draft style: Heritage')).toBeInTheDocument();
-  });
-
-  it('names the show style after the premium is published', () => {
+  it('shows the style row to a manager only (MYK9-3405)', () => {
     controlMock.mockReturnValue(control(true));
-    render(<PremiumDownloadCard showId="s1" canManageShow showStyle="fieldGuide" />);
-    expect(screen.getByText('Draft style: Field Guide')).toBeInTheDocument();
-  });
+    const view = render(<PremiumDownloadCard showId="s1" canManageShow />);
+    expect(screen.getByText('style row for s1')).toBeInTheDocument();
+    view.unmount();
 
-  it('prints no style line when the caller passes none', () => {
-    controlMock.mockReturnValue(control(false));
-    render(<PremiumDownloadCard showId="s1" canManageShow />);
-    expect(screen.queryByText(/^Draft style:/)).not.toBeInTheDocument();
+    render(<PremiumDownloadCard showId="s1" canManageShow={false} />);
+    expect(screen.queryByText('style row for s1')).not.toBeInTheDocument();
   });
 
   it('lets the generate button wrap its label (MYK9-3253)', () => {

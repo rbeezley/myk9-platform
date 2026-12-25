@@ -58,7 +58,7 @@ describe('listManualWork', () => {
       { label: 'Organization', value: 'UKC' },
       { label: 'Starting armband', value: '300' },
       { label: 'Junior handler fee', value: '$12.50' },
-      { label: 'Premium list style' },
+      { label: 'Premium style' },
       { label: 'Venue pin' },
     ]);
   });

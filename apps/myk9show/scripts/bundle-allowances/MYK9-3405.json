@@ -1,0 +1,5 @@
+{
+  "issue": "MYK9-3405",
+  "kb": 24,
+  "reason": "Premium style picker: full-screen picker, its previews and publishing states. The sample pictures are left out of the precache."
+}

@@ -1,46 +1,20 @@
 import React from 'react';
 import { Input } from '@/components/ui/input';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
 import { Label } from '@/components/ui/label';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { ChevronDown, HelpCircle } from 'lucide-react';
 import type { ShowDraft } from '@/store/wizardStore';
-import {
-  getPremiumStyleOptions,
-  resolvePremiumStyle,
-  type PremiumStyle,
-} from '@/types/premium-types';
-
-const PREMIUM_STYLE_OPTIONS = getPremiumStyleOptions();
-const PREMIUM_STYLE_LABEL_BY_VALUE: Record<PremiumStyle, string> = PREMIUM_STYLE_OPTIONS.reduce(
-  (acc, opt) => {
-    acc[opt.value] = opt.label;
-    return acc;
-  },
-  {} as Record<PremiumStyle, string>
-);
-
-function getPremiumStyleLabel(style: PremiumStyle | undefined): string {
-  return PREMIUM_STYLE_LABEL_BY_VALUE[resolvePremiumStyle(style)];
-}
-
 interface MoreOptionsSectionProps {
   show: ShowDraft;
   onUpdate: (patch: Partial<ShowDraft>) => void;
 }
 
 /* ------------------------------------------------------------------ */
-/*  More options — premium-list style and starting armband number.     */
-/*  Both ship with sensible defaults (monogram premium, armband 100),  */
-/*  so they're collapsed by default: a first-time secretary can ignore */
-/*  them entirely, an experienced one can open and tune them.          */
+/*  More options — starting armband number.                            */
+/*  It ships with a sensible default (armband 100), so it is           */
+/*  collapsed by default: a first-time secretary can ignore it,        */
+/*  and an experienced one can open and change it.                     */
 /* ------------------------------------------------------------------ */
 
 export const MoreOptionsSection: React.FC<MoreOptionsSectionProps> = ({ show, onUpdate }) => (
@@ -49,35 +23,12 @@ export const MoreOptionsSection: React.FC<MoreOptionsSectionProps> = ({ show, on
       <CollapsibleTrigger className="text-foreground">
         <span className="flex items-center gap-2 text-sm">
           More options
-          <span className="font-normal text-muted-foreground">
-            Premium list style, starting armband number
-          </span>
+          <span className="font-normal text-muted-foreground">Starting armband number</span>
         </span>
         <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" />
       </CollapsibleTrigger>
       <CollapsibleContent>
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          <div className="space-y-2">
-            <Label htmlFor="show-premium-style">Premium List Style</Label>
-            <Select
-              value={resolvePremiumStyle(show.style)}
-              onValueChange={value => onUpdate({ style: value as PremiumStyle })}
-            >
-              <SelectTrigger id="show-premium-style" className="bg-input">
-                <SelectValue placeholder="Select style">
-                  {getPremiumStyleLabel(show.style)}
-                </SelectValue>
-              </SelectTrigger>
-              <SelectContent>
-                {PREMIUM_STYLE_OPTIONS.map(option => (
-                  <SelectItem key={option.value} value={option.value}>
-                    {option.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
           <div className="space-y-2">
             <Label htmlFor="show-starting-armband" className="flex items-center gap-1.5">
               Starting Armband Number

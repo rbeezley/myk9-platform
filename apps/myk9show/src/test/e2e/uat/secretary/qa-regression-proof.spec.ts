@@ -75,23 +75,24 @@ test.describe('Secretary QA regression proof', () => {
     // (MYK9-3047).
     const { dates, showRange } = await cloneAndOpenEntries(page);
 
-    // Premium List Style is collapsed by default under "More options".
-    await page.getByRole('button', { name: /More options/i }).click();
-    await page.getByLabel('Premium List Style').click();
-    const styleOptions = [
-      'Monogram (default)',
-      'Banner',
-      'Headline',
+    // MYK9-3405: the style is in view on Entries and opens the picker with all eight.
+    await page.getByRole('button', { name: 'Change style' }).click();
+    const picker = page.getByRole('dialog');
+    const styles = picker.getByRole('list', { name: 'Premium styles' });
+    await expect(styles.getByRole('listitem')).toHaveCount(8);
+    for (const name of [
+      'Monogram',
+      'Field Guide',
       'Magazine',
       'Poster',
-      'Gazette',
-      'Field Guide',
       'Heritage',
-    ];
-    for (const label of styleOptions) {
-      await expect(page.getByRole('option', { name: label, exact: true })).toBeVisible();
+      'Gazette',
+      'Banner',
+      'Headline',
+    ]) {
+      await expect(styles.getByRole('button', { name: new RegExp(`^${name}`) })).toBeVisible();
     }
-    await page.keyboard.press('Escape');
+    await picker.getByRole('button', { name: 'Close' }).click();
 
     await selectRange(page, page.getByRole('button', { name: /Entry Period/i }), {
       start: dates.entry.start.pick,

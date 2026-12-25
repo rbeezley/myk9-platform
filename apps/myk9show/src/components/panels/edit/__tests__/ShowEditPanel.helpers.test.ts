@@ -12,8 +12,8 @@ import type { ShowEditFormData } from '../ShowEditPanel.types';
 
 const generatedPremium: GeneratedPremium = {
   org: 'AKC',
-  style: 'fieldGuide',
   templateId: null,
+  style: 'fieldGuide',
   show: {
     name: 'QA Walk Show',
     startDate: '2026-05-22',
@@ -60,7 +60,6 @@ const baseFormData: ShowEditFormData = {
   assignedJudges: [],
   acceptCheckPayments: false,
   acceptCashPayments: false,
-  style: 'fieldGuide',
 };
 
 describe('ShowEditPanel helpers', () => {
@@ -79,15 +78,9 @@ describe('ShowEditPanel helpers', () => {
     expect(result.publishExperience).toBe(false);
   });
 
-  it.each([
-    [{ style: 'poster', landing_style: 'banner' }, 'poster'],
-    [{ style: null, landing_style: 'banner' }, 'banner'],
-    [{ style: 'default' }, 'monogram'],
-    [{ style: null, landing_style: null }, 'monogram'],
-    [{ style: '' }, 'monogram'],
-    [{ style: 'not-a-style' }, 'monogram'],
-  ])('reads the show style of %j as %s', (show, expected) => {
-    expect(showToFormData(show as Parameters<typeof showToFormData>[0]).style).toBe(expected);
+  // MYK9-3405: the style is saved on its own, so this form must hold no copy to publish.
+  it('keeps no show style in the form', () => {
+    expect(showToFormData({ style: 'poster' })).not.toHaveProperty('style');
   });
 
   it('round-trips the isNationals flag through form mapping', () => {
@@ -177,7 +170,6 @@ describe('ShowEditPanel helpers', () => {
       inkSaver: true,
     });
 
-    expect(result.style).toBe('fieldGuide');
     expect(result.publishExperience).toBe(true);
     expect(result.generatedPremium).toBe(generatedPremium);
     expect(result.inkSaver).toBe(true);

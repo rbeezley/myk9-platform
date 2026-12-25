@@ -4,7 +4,6 @@ import { isLivePremiumTrial } from '@myk9/core';
 import { useShowOfficials } from '@/hooks/queries/useShowOfficials';
 import { useReplicatedAccentColor } from '@/features/premium/useReplicatedAccentColor';
 import { applyOfficialsToPremium } from '@/features/premium/premiumOfficials';
-import { Link } from 'react-router-dom';
 import { FileText, Palette } from 'lucide-react';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -12,15 +11,10 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { TabsContent } from '@/components/ui/tabs';
 import { usePublishedExperienceContent } from '@/features/experience/usePublishedExperienceContent';
 import { PremiumContentEditor } from '@/features/premium/PremiumContentEditor';
-import { getShowPreviewHref } from '@/components/shows/showPreviewRoutes';
-import { getShowEditHref } from '@/components/shows/showEditRoutes';
+import { ShowStyleControl } from '@/features/premium/stylePicker/ShowStyleControl';
+import { useShowStyle } from '@/features/premium/stylePicker/useShowStyle';
 import type { ShowExperienceSnapshot } from '@/features/experience/experienceSnapshot';
-import {
-  PREMIUM_STYLE_LABELS,
-  resolvePremiumStyle,
-  type GeneratedPremium,
-  type PremiumStyle,
-} from '@/types/premium-types';
+import { type GeneratedPremium, type PremiumStyle } from '@/types/premium-types';
 import { normalizeEntryLimit } from '@/features/premium/premiumEntryLimit';
 import { getEntryWindowTimezone } from '@/utils/entryWindowDate';
 import { usePremiumFacts } from '@/features/premium/usePremiumFacts';
@@ -69,6 +63,8 @@ export function ShowEditPremiumTab({
 }: ShowEditPremiumTabProps) {
   const hasShowId = typeof data.id === 'string' && data.id.length > 0;
   const showId = hasShowId ? (data.id as string) : undefined;
+  // The style is not a field of this form: it is saved on its own, so it is read from the show.
+  const style = useShowStyle(showId) ?? 'monogram';
   const { data: fetchedPublishedContent, isLoading: publishedContentLoading } =
     usePublishedExperienceContent(hasShowId ? (data.id as string) : undefined);
   const publishedContent = data.experiencePublishedContent ?? fetchedPublishedContent ?? null;
@@ -113,7 +109,7 @@ export function ShowEditPremiumTab({
       // templateId null: a published show's cover edits never write to the club's shared template.
       return {
         ...applyEditorCopyToPremium(serverFacts, {
-          style: data.style || 'monogram',
+          style,
           // MYK9-2216: a snapshot built for another organization carries nothing over.
           supplemental:
             publishedContent.org === showOrg
@@ -134,7 +130,7 @@ export function ShowEditPremiumTab({
       ? queryClient.getQueryData<ShowJudgeAffiliation[]>([PREMIUM_JUDGE_AFFILIATIONS_KEY, showId])
       : undefined;
     const draft = buildLocalPremiumDraft(
-      data,
+      { ...data, style },
       showOrg,
       publishedContent,
       new Map((cachedAffiliations ?? []).map(judge => [judge.id, judge.affiliation])),
@@ -143,6 +139,7 @@ export function ShowEditPremiumTab({
     return draft && officials ? applyOfficialsToPremium(draft, officials) : draft;
   }, [
     data,
+    style,
     publishedContent,
     showOrg,
     officials,
@@ -168,7 +165,7 @@ export function ShowEditPremiumTab({
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Palette className="h-5 w-5" />
-            Show Experience Style
+            Premium style
           </CardTitle>
           <p className="text-sm text-muted-foreground">
             Sets the look and feel for the premium list, landing page, entry form, and confirmation
@@ -176,23 +173,9 @@ export function ShowEditPremiumTab({
           </p>
         </CardHeader>
         <CardContent>
+          {/* Saves at once: the style is not part of this form's own save. */}
           {showId ? (
-            <div className="space-y-3">
-              <p className="text-sm text-muted-foreground">
-                The current draft style is{' '}
-                <span className="font-medium text-foreground">
-                  {PREMIUM_STYLE_LABELS[resolvePremiumStyle(data.style)]}
-                </span>
-                . Choose and save presentation styles in the show Preview so the live rendering and
-                draft stay together.
-              </p>
-              <Link
-                to={getShowPreviewHref(showId, getShowEditHref(showId, 'premium'))}
-                className="inline-flex min-h-11 items-center rounded-md border border-border px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-              >
-                Open show Preview
-              </Link>
-            </div>
+            <ShowStyleControl showId={showId} />
           ) : (
             <Alert>
               <AlertDescription>
@@ -244,7 +227,7 @@ export function ShowEditPremiumTab({
               showOrg={showOrg}
               {...(regenerateBlockedReason ? { regenerateBlockedReason } : {})}
               unsavedShowInputs={hasUnsavedNarrativeInputs(savedFormData, data)}
-              style={(data.style || 'monogram') as PremiumStyle}
+              style={style}
               active={isActive}
               {...(initialPremium ? { initialPremium } : {})}
               deferGeneration={
@@ -276,7 +259,7 @@ function currencyToNumber(value: string): number {
 }
 
 function buildLocalPremiumDraft(
-  data: ShowEditFormData,
+  data: ShowEditFormData & { style: PremiumStyle },
   showOrg: 'AKC' | 'UKC' | 'ASCA' | null,
   publishedContent: ShowExperienceSnapshot | null,
   affiliationByJudgeId: ReadonlyMap<string, string | null>,
@@ -296,7 +279,7 @@ function buildLocalPremiumDraft(
 
   return {
     org: showOrg,
-    style: (data.style || 'monogram') as PremiumStyle,
+    style: data.style,
     templateId: null,
     show: {
       name: data.name,

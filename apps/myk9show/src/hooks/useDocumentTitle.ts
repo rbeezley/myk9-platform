@@ -5,12 +5,13 @@ import { useEffect, useRef } from 'react';
  * unmount. The original is captured once: a show renamed while mounted re-runs the effect, and
  * restoring the previous run's title would leave the tab on the old show name.
  */
-export function useDocumentTitle(title: string): void {
+export function useDocumentTitle(title: string, enabled = true): void {
   const original = useRef<string | null>(null);
   useEffect(() => {
+    if (!enabled) return;
     if (original.current === null) original.current = document.title;
     document.title = title;
-  }, [title]);
+  }, [title, enabled]);
   useEffect(() => {
     return () => {
       if (original.current !== null) document.title = original.current;

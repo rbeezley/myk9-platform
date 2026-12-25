@@ -19,7 +19,7 @@ import { useTrialStore } from '@/store/trialStore';
 import { useUserStore } from '@/store/userStore';
 import { useDogStoreCompat } from '@/hooks/useDogStoreCompat';
 import { useClassStoreCompat } from '@/hooks/useClassStoreCompat';
-import { deriveRegistryId, getShowStyle, getTrialRegistry } from '@/features/registries';
+import { deriveRegistryId, getExhibitorShowStyle, getTrialRegistry } from '@/features/registries';
 import { STYLED_RECEIPT_BY_STYLE } from '@/features/_shared/styledReceiptRegistry';
 import { receiptTotal } from '@/features/registration/receiptTotal';
 import { STYLED_ENTRY_BLANK_BY_STYLE } from '@/features/_shared/styledEntryBlankRegistry';
@@ -218,7 +218,7 @@ export function WorkflowStepContent({
     // earlier per-style allow-list was tautological once the registry
     // landed; dropping it removes a class of "added a style but forgot
     // to wire the gate" bugs.
-    const style = getShowStyle(currentShow);
+    const style = getExhibitorShowStyle(currentShow);
 
     return {
       style,

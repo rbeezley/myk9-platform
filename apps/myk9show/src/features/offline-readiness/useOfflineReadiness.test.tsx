@@ -4,6 +4,7 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createTestQueryClient } from '@/test/utils/testUtils';
 import { replicatedShowsTable, replicatedTrialsTable } from '@/services/replication';
+import { storeShowForms } from './officialFormStore';
 import { useOfflineReadiness } from './useOfflineReadiness';
 
 /**
@@ -58,6 +59,7 @@ const { tables, rbacCache, syncSpy, refreshSpy, authState, replicationState } = 
     userId: 'user-1' as string | undefined,
     isAnonymous: false,
     isJudge: false,
+    isSecretary: false,
     databaseUserId: 'person-1' as string | undefined,
   },
   replicationState: { lastSyncAt: null as number | null },
@@ -143,10 +145,19 @@ function settleAtShowSync(showId: string) {
 vi.mock('@/hooks/useAuthContext', () => ({
   useAuthContext: () => ({
     user: authState.userId ? { id: authState.userId, is_anonymous: authState.isAnonymous } : null,
-    hasRole: (role: string) => (authState.isJudge ? role === 'judge' : false),
+    hasRole: (role: string) =>
+      (authState.isJudge && role === 'judge') || (authState.isSecretary && role === 'secretary'),
     userWithRoles: authState.userId ? { databaseUserId: authState.databaseUserId } : null,
     personId: authState.userId ? (authState.databaseUserId ?? null) : null,
     refreshPermissions: refreshSpy,
+  }),
+}));
+
+const { formStore } = vi.hoisted(() => ({ formStore: { stored: false, storeSucceeds: true } }));
+vi.mock('./officialFormStore', () => ({
+  hasShowForms: vi.fn(async () => formStore.stored),
+  storeShowForms: vi.fn(async () => {
+    formStore.stored = formStore.storeSucceeds;
   }),
 }));
 
@@ -194,6 +205,9 @@ describe('useOfflineReadiness', () => {
     tables.judgeAssignments.readFails = false;
     authState.userId = 'user-1';
     authState.isJudge = false;
+    authState.isSecretary = false;
+    formStore.stored = false;
+    formStore.storeSucceeds = true;
     authState.isAnonymous = false;
     authState.databaseUserId = 'person-1';
     replicationState.lastSyncAt = null;
@@ -209,6 +223,44 @@ describe('useOfflineReadiness', () => {
       expect(result.current.readiness?.ready).toBe(true);
     });
     expect(result.current.readiness?.asOf).toBe(1_000);
+  });
+
+  it('is not ready for a secretary until the official forms are stored (MYK9-3534)', async () => {
+    primeAllSignals();
+    authState.isSecretary = true;
+
+    const { result } = renderHook(() => useOfflineReadiness('show-1'));
+    await waitFor(() => {
+      expect(result.current.readiness?.missing).toEqual(['official forms']);
+    });
+
+    await act(() => result.current.prime());
+
+    expect(storeShowForms).toHaveBeenCalledWith('show-1');
+    expect(result.current.readiness?.ready).toBe(true);
+    expect(result.current.primeFailed).toBe(false);
+  });
+
+  it('stays not ready when the forms cannot be downloaded', async () => {
+    primeAllSignals();
+    authState.isSecretary = true;
+    formStore.storeSucceeds = false;
+
+    const { result } = renderHook(() => useOfflineReadiness('show-1'));
+    await act(() => result.current.prime());
+
+    expect(result.current.readiness?.missing).toEqual(['official forms']);
+    expect(result.current.primeFailed).toBe(true);
+  });
+
+  it('neither asks for nor downloads the forms for anyone else', async () => {
+    primeAllSignals();
+
+    const { result } = renderHook(() => useOfflineReadiness('show-1'));
+    await act(() => result.current.prime());
+
+    expect(result.current.readiness?.ready).toBe(true);
+    expect(storeShowForms).not.toHaveBeenCalled();
   });
 
   it('reports not-ready on a cold device, naming the missing signals', async () => {

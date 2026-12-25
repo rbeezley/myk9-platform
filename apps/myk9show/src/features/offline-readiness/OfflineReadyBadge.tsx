@@ -10,6 +10,7 @@ import { OfflineStatusLine } from './OfflineStatusLine';
 import { cn } from '@/lib/utils';
 import { hasTriedAutoSave, markAutoSaveTried } from './autoSaveAttempts';
 import { SavedOnDeviceButton } from './SavedOnDeviceButton';
+import { onlyFormsMissing } from './computeOfflineReadiness';
 import { useOfflineReadiness } from './useOfflineReadiness';
 
 interface OfflineReadyBadgeProps {
@@ -223,7 +224,9 @@ function OfflineReadyStatus({
           <CloudDownload className="h-4 w-4" aria-hidden />
           {primeFailed
             ? "Couldn't save the offline copy"
-            : 'Offline copy: not saved on this device'}
+            : onlyFormsMissing(readiness)
+              ? 'Official forms need one online download'
+              : 'Offline copy: not saved on this device'}
         </span>
         {noteText && (
           <span aria-hidden="true" className="max-sm:hidden">

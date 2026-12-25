@@ -1,7 +1,10 @@
 import { calendarDateInTimeZone } from '@/utils/calendarDate';
 import { getEntryManagementHref } from '@/features/entry-operations/entryAttentionRoutes';
 import type { ClassEntryBreakdown } from '@/features/entry-operations/classEntryBreakdown';
-import type { OfflineReadiness } from '@/features/offline-readiness/computeOfflineReadiness';
+import {
+  onlyFormsMissing,
+  type OfflineReadiness,
+} from '@/features/offline-readiness/computeOfflineReadiness';
 import type { PremiumPublishStateInput } from '@/features/show-workbench/premiumPublishState';
 import {
   computeSetupReadinessSignals,
@@ -207,8 +210,11 @@ export function buildReadyForShowDay(input: ReadyForShowDayInput): ReadyForShowD
         : {
             ...offlineBase,
             status: 'fail',
-            detail:
-              'This device is not saved for offline use. Use the Save for show day button at the top of the page.',
+            detail: `${
+              onlyFormsMissing(input.offline)
+                ? 'The official forms need one online download.'
+                : 'This device is not saved for offline use.'
+            } Use the Save for show day button at the top of the page.`,
           };
 
   const lines: ReadyLine[] = [

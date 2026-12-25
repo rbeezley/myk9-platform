@@ -16,19 +16,29 @@ import { isTrustExpired } from '@/context/rbacLifecycleState';
 import { subscribeAtShowSyncSettled, syncAtShowData } from '@/features/at-show/atShowDataAdapter';
 import { useAuthContext } from '@/hooks/useAuthContext';
 import { useOptionalReplicationSync } from '@/hooks/useOptionalReplicationSync';
+import { UserRole } from '@/types/auth-types';
 import { logger } from '@/services/LoggingService';
 import { getScopeOwnership } from '@/services/replication/scopeAccountStamp';
 import {
   computeOfflineReadiness,
+  OFFICIAL_FORMS_SCOPE,
   type OfflineReadiness,
   type ScopeReadiness,
 } from './computeOfflineReadiness';
+import { hasShowForms, storeShowForms } from './officialFormStore';
 import {
   gatherShowStructureScopes,
   isJudgeAssignmentsTableHydrated,
   toScope,
   type ScopedMeta,
 } from './showStructureScopes';
+
+const FORM_PRINTING_ROLES = [
+  UserRole.SITE_ADMIN,
+  UserRole.SECRETARY,
+  UserRole.CLUB_ADMIN,
+  UserRole.CHAIRMAN,
+];
 
 /**
  * The show's entries scope metadata, or null when another account (or a build
@@ -46,7 +56,8 @@ async function readOwnEntriesMeta(showId: string): Promise<ScopedMeta | null> {
 async function gatherReadiness(
   showId: string,
   userId: string,
-  judge: { required: boolean; personId: string | null }
+  judge: { required: boolean; personId: string | null },
+  formsRequired: boolean
 ): Promise<OfflineReadiness> {
   const cacheEntry = loadRbacPermissionsCache(userId);
   // A saved copy past its earliest grant expiry hydrates as exhibitor only, so it
@@ -109,6 +120,15 @@ async function gatherReadiness(
     });
   }
 
+  // MYK9-3534: whoever can print the show's registry forms needs the blank forms too.
+  if (formsRequired) {
+    scopes.push({
+      label: OFFICIAL_FORMS_SCOPE,
+      hydrated: await hasShowForms(showId),
+      lastSyncAt: null,
+    });
+  }
+
   return computeOfflineReadiness({ permissionsCachedAt, scopes });
 }
 
@@ -134,6 +154,8 @@ export function useOfflineReadiness(showId: string | undefined) {
   );
   const judgePersonId = judgeAssignmentsRequired ? (personId ?? null) : null;
   const isAnonymous = user?.is_anonymous === true;
+  // Only the people who print show paperwork; exhibitors and judges never download the forms.
+  const formsRequired = Boolean(user && !isAnonymous && FORM_PRINTING_ROLES.some(hasRole));
   const [readiness, setReadiness] = useState<OfflineReadiness | null>(null);
   const [checking, setChecking] = useState(false);
   const [priming, setPriming] = useState(false);
@@ -152,10 +174,12 @@ export function useOfflineReadiness(showId: string | undefined) {
     const generation = ++generationRef.current;
     setChecking(true);
     try {
-      const result = await gatherReadiness(showId, userId, {
-        required: judgeAssignmentsRequired,
-        personId: judgePersonId,
-      });
+      const result = await gatherReadiness(
+        showId,
+        userId,
+        { required: judgeAssignmentsRequired, personId: judgePersonId },
+        formsRequired
+      );
       if (generationRef.current === generation) setReadiness(result);
       return result;
     } catch (error) {
@@ -170,7 +194,7 @@ export function useOfflineReadiness(showId: string | undefined) {
     } finally {
       if (generationRef.current === generation) setChecking(false);
     }
-  }, [showId, userId, isAnonymous, judgeAssignmentsRequired, judgePersonId]);
+  }, [showId, userId, isAnonymous, judgeAssignmentsRequired, judgePersonId, formsRequired]);
 
   useEffect(() => {
     void check();
@@ -217,6 +241,8 @@ export function useOfflineReadiness(showId: string | undefined) {
         judgeAssignmentsRequired ? replicatedJudgeAssignmentsTable.sync(showId) : Promise.resolve(),
         refreshPermissions?.(),
       ]);
+      // After the syncs: which forms the show needs is read from its saved trials.
+      if (formsRequired) await storeShowForms(showId);
     } catch {
       // Priming needs the network, and the likeliest reason someone clicks
       // this badge is that they are already offline. Surface the failure on
@@ -246,7 +272,15 @@ export function useOfflineReadiness(showId: string | undefined) {
     // Invalidate unconditionally: a partial prime still changed local rows,
     // and re-reading them is an IndexedDB read, not a network call.
     await queryClient.invalidateQueries({ queryKey: ['shows'] });
-  }, [showId, isAnonymous, judgeAssignmentsRequired, refreshPermissions, check, queryClient]);
+  }, [
+    showId,
+    isAnonymous,
+    judgeAssignmentsRequired,
+    formsRequired,
+    refreshPermissions,
+    check,
+    queryClient,
+  ]);
 
   return { readiness, checking, priming, primeFailed, prime };
 }

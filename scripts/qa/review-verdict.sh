@@ -294,15 +294,17 @@ for (const root of [...new Set(roots.flatMap((r) => [r, encodeURI(r)]))].sort((a
   text = text.replace(new RegExp("(?:file://)?" + esc(root) + "(?![\\w-])", "g"), ".");
 }
 
-// 2. A checkout we cannot see (the review ran elsewhere): cut up to the first
-// folder or file that is a top-level entry of this repository.
-const home = "(?:file://)?(?:(?<![\\w.~-])/(?:Users|home)/|(?:file:///)?[A-Za-z]:[\\\\/]Users[\\\\/])";
-const tops = git("ls-tree", "--full-tree", "--name-only", "HEAD").split("\n").filter(Boolean).concat(".logs", "node_modules");
-text = text.replace(new RegExp(home + "(?:[^\\\\/\\n\\x60\"<>()|,;:]{1,80}[\\\\/])+?(?=(?:" + tops.map(esc).join("|") + ")(?![\\w-]))", "g"), "");
+// 2. Any other home path loses the account name and keeps the rest. Only the
+// prefix and the name are matched, so the text after them is never consumed.
+// Separators may be doubled (JSON escaping), and a Windows or WSL prefix counts.
+const sep = "[\\\\/]+";
+const word = "[^\\\\/\\s\\x60\"<>()\\[\\]:,;|\\x27]+";
+// An account name with spaces: further words only when a separator follows.
+const name = word + "(?:(?:(?: " + word + "){1,2}(?=\\\\))|(?:(?: [A-Z]" + word.slice(0, -1) + "*){1,2}(?=" + sep + ")))?";
+const home = "(?:file://)?(?:(?:file:///)?[A-Za-z]:" + sep + "|(?<![\\w.~-])(?:(?:" + sep + "mnt)?" + sep + "[a-z](?=" + sep + "))?" + sep + ")(?:Users|home)" + sep;
+text = text.replace(new RegExp(home + name, "g"), "<home>");
 text = text.replace(/\.(?:claude|codex)\/worktrees\/[^\/\s]+\//g, "");
 
-// 3. Any other home path keeps its tail and loses the account name.
-text = text.replace(new RegExp(home + "[^\\\\/\\s\\x60\"<>()\\[\\]:,;|\\x27]+", "g"), "<home>");
 // Scratchpad folders spell the home path with dashes.
 text = text.replace(/-(?:Users|home)-[A-Za-z0-9_.]+/g, "-home");
 text = text.replace(/file:\/\/(?=\/)/g, "");

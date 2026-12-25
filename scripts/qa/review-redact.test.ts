@@ -53,7 +53,7 @@ describe('review comments carry no local paths', () => {
     const log = [
       `No actionable findings. See [gate](file://${REPO}/scripts/qa/post-review-gate.sh#L10),`,
       `[app](file://${ELSEWHERE}/apps/myk9show/src/main.tsx) and`,
-      `[tree](file://${ELSEWHERE}/.claude/worktrees/review-1/scripts/qa/codex-review.sh:12).`,
+      `[tree](file://${REPO}/.claude/worktrees/review-1/scripts/qa/codex-review.sh:12).`,
       'END OF REVIEW',
       '',
     ].join('\n');
@@ -64,7 +64,7 @@ describe('review comments carry no local paths', () => {
     });
     const body = f.body();
     expect(body).toContain('[gate](scripts/qa/post-review-gate.sh#L10)');
-    expect(body).toContain('[app](apps/myk9show/src/main.tsx)');
+    expect(body).toContain('[app](<home>/My Projects/clone/apps/myk9show/src/main.tsx)');
     expect(body).toContain('[tree](scripts/qa/codex-review.sh:12)');
     expect(body).not.toMatch(/file:\/\/|\/Users\/|jdoe/);
     expect(body).toContain(`log sha256: ${createHash('sha256').update(log).digest('hex')}`);
@@ -72,10 +72,24 @@ describe('review comments carry no local paths', () => {
 
   it.each([
     [`${REPO}/.logs/agy.diff`, '.logs/agy.diff'],
-    [`file://${ELSEWHERE.replace(' ', '%20')}/docs/README.md`, 'docs/README.md'],
-    ['C:\\Users\\jdoe\\code\\clone\\scripts\\qa\\x.ts', 'scripts\\qa\\x.ts'],
+    [`file://${ELSEWHERE.replace(' ', '%20')}/docs/a.md`, '<home>/My%20Projects/clone/docs/a.md'],
+    ['C:\\Users\\jdoe\\clone\\x.ts', '<home>\\clone\\x.ts'],
+    ['C:\\\\Users\\\\jdoe\\\\repo\\\\apps\\\\x', '<home>\\\\repo\\\\apps\\\\x'],
+    ['C:\\Users\\Jo Smith\\notes.txt', '<home>\\notes.txt'],
+    ['C:\\Users\\jo smith\\notes.txt', '<home>\\notes.txt'],
+    ['/Users/Jo Smith/notes.txt', '<home>/notes.txt'],
+    ['/mnt/c/Users/jdoe/projects/apps/a.ts', '<home>/projects/apps/a.ts'],
+    ['\\/Users\\/jdoe\\/clone', '<home>\\/clone'],
     ['`/Users/jdoe/notes.txt`', '`<home>/notes.txt`'],
     ['/home/jdoe', '<home>'],
+    [
+      `- [P2] /Users/jdoe/a.ts differs from ${REPO}/scripts/qa/a.ts here`,
+      '- [P2] <home>/a.ts differs from scripts/qa/a.ts here',
+    ],
+    [
+      '/home/jdoe and scripts/qa differ from /Users/jdoe/b and docs/c',
+      '<home> and scripts/qa differ from <home>/b and docs/c',
+    ],
     ['/private/tmp/c/-Users-jdoe-clone/x', '/private/tmp/c/-home-clone/x'],
     ['file:///tmp/x.log', '/tmp/x.log'],
     ['https://example.com/home/settings', 'https://example.com/home/settings'],

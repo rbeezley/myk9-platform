@@ -24,14 +24,14 @@ interface Options {
 
 /**
  * Edit Club's save, numbers first and all or nothing. When the online-only club numbers
- * changed they are validated and written before anything else; if they cannot be (invalid,
- * offline, or the write fails) nothing is written and the panel keeps the draft open. Only
+ * changed they are written before anything else; if they cannot be (offline, or the write
+ * fails) nothing is written and the panel keeps the draft open. Only
  * then does the offline-first club row save, exactly as it did before the numbers moved in.
  * When the numbers did not change this is the plain club save.
  */
 export function useClubPanelSave({ clubId, mode, onSave, setActiveTab }: Options) {
   const numbers = useClubNumbersDraft(clubId, mode === 'edit');
-  const { dirty: numbersDirty, editable, validate, persist } = numbers;
+  const { dirty: numbersDirty, editable, persist } = numbers;
 
   // The wrapper's own dirty flag for the club row.
   const [clubDirty, setClubDirty] = useState(false);
@@ -46,10 +46,6 @@ export function useClubPanelSave({ clubId, mode, onSave, setActiveTab }: Options
   const handleSave = useCallback(
     async (formData: ClubEditFormData, context: EditPanelSaveContext) => {
       if (numbersDirty) {
-        if (!validate()) {
-          setActiveTab('basic');
-          throw new PanelSaveHandledError();
-        }
         if (!editable) {
           setActiveTab('basic');
           notifications.error(CLUB_NUMBERS_OFFLINE_MESSAGE);
@@ -78,7 +74,7 @@ export function useClubPanelSave({ clubId, mode, onSave, setActiveTab }: Options
         }
       }
     },
-    [numbersDirty, editable, validate, persist, onSave, clubDirty, setActiveTab, clubId]
+    [numbersDirty, editable, persist, onSave, clubDirty, setActiveTab, clubId]
   );
 
   return { numbers, schema, handleSave, handleDataChange };

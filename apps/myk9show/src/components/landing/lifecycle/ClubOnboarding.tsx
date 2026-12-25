@@ -14,10 +14,8 @@ import { logger } from '@/services/LoggingService';
 import {
   CLUB_NUMBER_HELP_TEXT,
   CLUB_NUMBER_LABEL,
-  CLUB_NUMBER_REQUIRED_MESSAGE,
   CLUB_REGISTRY_ORGS,
   EMPTY_CLUB_REGISTRY_NUMBER_INPUTS,
-  hasClubRegistryNumber,
   normalizeClubRegistryNumbers,
   type ClubRegistryNumberInputs,
 } from '@/utils/clubRegistryNumbers';
@@ -81,12 +79,9 @@ export function ClubOnboarding() {
 
   // Required-field and format errors sit under their own field; `error` keeps only
   // what belongs to no field (a failed submission).
-  const firstClubNumberId = `onb-${CLUB_REGISTRY_ORGS[0].toLowerCase()}-number`;
   const errors: Record<string, string> = {};
   if (!clubName.trim()) errors['onb-club-name'] = 'Enter the club name.';
-  if (!hasClubRegistryNumber(clubNumbers)) errors[firstClubNumberId] = CLUB_NUMBER_REQUIRED_MESSAGE;
   const { shown, fail } = useSubmitFieldErrors(errors);
-  const clubNumberError = shown[firstClubNumberId];
 
   // Contact name and email come from her account, never from typed fields.
   const { profile } = useExhibitorProfile();
@@ -313,15 +308,8 @@ export function ClubOnboarding() {
                   onChange={e => setClubNumbers(prev => ({ ...prev, [org]: e.target.value }))}
                   maxLength={50}
                   autoComplete="off"
-                  {...fieldErrorControlProps(
-                    org === CLUB_REGISTRY_ORGS[0] ? firstClubNumberId : '',
-                    org === CLUB_REGISTRY_ORGS[0] ? clubNumberError : undefined,
-                    'onb-club-numbers-help'
-                  )}
+                  aria-describedby="onb-club-numbers-help"
                 />
-                {org === CLUB_REGISTRY_ORGS[0] && (
-                  <FieldError field={firstClubNumberId} message={shown[firstClubNumberId]} />
-                )}
               </div>
             ))}
           </fieldset>

@@ -279,18 +279,14 @@ DECLARE
   v_person constant uuid := '00000000-0000-0000-0000-000001235014';
   v_auth_user constant uuid := '00000000-0000-0000-0000-000001235104';
 BEGIN
-  BEGIN
-    PERFORM public.request_new_club('MYK9-1235 Empty Club', '{}'::jsonb);
-    RAISE EXCEPTION 'FAIL 1235.14 a club request with no number was accepted';
-  EXCEPTION WHEN invalid_parameter_value THEN
-    RAISE NOTICE 'PASS 1235.14 a club request with no club number is refused';
-  END;
-  BEGIN
-    PERFORM public.request_new_club('MYK9-1235 Empty Club', '{"UKC":" "}'::jsonb);
-    RAISE EXCEPTION 'FAIL 1235.14 a club request with a blank number was accepted';
-  EXCEPTION WHEN invalid_parameter_value THEN
-    NULL;
-  END;
+  -- MYK9-3584: the number is optional; a blank one is dropped, not stored.
+  v_result := public.request_new_club('MYK9-1235 Empty Club', '{"UKC":" "}'::jsonb);
+  IF v_result->>'club_id' IS NULL
+     OR EXISTS (SELECT 1 FROM public.club_registry_numbers
+                WHERE club_id = (v_result->>'club_id')::uuid) THEN
+    RAISE EXCEPTION 'FAIL 1235.14 a club request with no number did not make a club without one';
+  END IF;
+  RAISE NOTICE 'PASS 1235.14 a club can be added with no club number';
 
   v_result := public.request_new_club('MYK9-1235 New Club', '{"AKC":"777","UKC":"U-8"}'::jsonb);
   IF v_result->>'club_id' IS NULL OR v_result->>'request_id' IS NULL

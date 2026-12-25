@@ -10,7 +10,7 @@ import type { ClubNumbersDraft } from './useClubNumbersDraft';
  * beside them, and the rest of the club still saves.
  */
 export const ClubNumbersCard: React.FC<{ numbers: ClubNumbersDraft }> = ({ numbers }) => {
-  const { status, values, editable, offline, refreshFailed, error } = numbers;
+  const { status, values, editable, offline, refreshFailed } = numbers;
   if (status === 'off') return null;
 
   return (
@@ -20,7 +20,6 @@ export const ClubNumbersCard: React.FC<{ numbers: ClubNumbersDraft }> = ({ numbe
           values={values}
           idFor={org => `club-number-${org.toLowerCase()}`}
           onChange={numbers.setValue}
-          error={error}
           disabled={!editable}
         />
         {status === 'loading' && (

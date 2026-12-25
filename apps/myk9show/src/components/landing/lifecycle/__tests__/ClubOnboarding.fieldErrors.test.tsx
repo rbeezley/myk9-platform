@@ -37,10 +37,9 @@ describe('ClubOnboarding required-field callouts', () => {
     expect(mockSubmit).not.toHaveBeenCalled();
     const club = screen.getByLabelText(/club name/i);
     expect(screen.getByText('Enter the club name.')).toBeInTheDocument();
-    expect(screen.getByText('Enter at least one club number.')).toBeInTheDocument();
     expect(club).toHaveAttribute('aria-invalid', 'true');
     expect(club).toHaveAttribute('aria-describedby', 'onb-club-name-error');
-    expect(screen.getByLabelText('AKC club number')).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByLabelText('AKC club number')).not.toHaveAttribute('aria-invalid');
     expect(club).toHaveFocus();
     expect(document.querySelector('.l-error')).toBeNull();
 

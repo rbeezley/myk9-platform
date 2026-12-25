@@ -5,9 +5,7 @@ import { useIsOnline } from '@/hooks/useNetworkStatus';
 import { queryKeys } from '@/lib/queryClient';
 import { saveClubRegistryNumbers } from '@/services/database/clubs';
 import {
-  CLUB_NUMBER_REQUIRED_MESSAGE,
   formatClubRegistryNumbers,
-  hasClubRegistryNumber,
   type ClubRegistryNumberInputs,
   type ClubRegistryOrg,
 } from '@/utils/clubRegistryNumbers';
@@ -35,13 +33,10 @@ export interface ClubNumbersDraft {
   refreshFailed: boolean;
   /** Typed values differ from the stored numbers. */
   dirty: boolean;
-  error: string | null;
   setValue: (org: ClubRegistryOrg, value: string) => void;
   retry: () => void;
   /** Drops the typed changes, back to the stored numbers. */
   reset: () => void;
-  /** False (and sets the error) when a club that has a number would be left with none. */
-  validate: () => boolean;
   /** Writes the typed fields. Throws when the write fails. */
   persist: () => Promise<void>;
 }
@@ -56,7 +51,6 @@ export function useClubNumbersDraft(clubId: string, enabled: boolean): ClubNumbe
     refetch,
   } = useClubRegistryNumbers(enabled ? clubId : undefined);
   const [edits, setEdits] = useState<Partial<ClubRegistryNumberInputs>>({});
-  const [error, setError] = useState<string | null>(null);
 
   const values: ClubRegistryNumberInputs = {
     AKC: edits.AKC ?? loaded?.AKC ?? '',
@@ -86,23 +80,12 @@ export function useClubNumbersDraft(clubId: string, enabled: boolean): ClubNumbe
     offline: status === 'ready' && !isOnline,
     refreshFailed: status === 'ready' && isError,
     dirty,
-    error,
     setValue: (org, value) => {
       setEdits(previous => ({ ...previous, [org]: value }));
-      setError(null);
     },
     retry: () => void refetch(),
     reset: () => {
       setEdits({});
-      setError(null);
-    },
-    validate: () => {
-      // A club that has a number keeps at least one.
-      if (hasClubRegistryNumber(loaded) && !hasClubRegistryNumber(values)) {
-        setError(CLUB_NUMBER_REQUIRED_MESSAGE);
-        return false;
-      }
-      return true;
     },
     persist: async () => {
       // Only the fields the user typed in; every other organization stays as stored.

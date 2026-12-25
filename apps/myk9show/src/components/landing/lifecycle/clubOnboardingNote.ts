@@ -15,8 +15,9 @@ export interface ClubOnboardingNoteFields {
 }
 
 export function buildClubOnboardingNote(fields: ClubOnboardingNoteFields): string {
+  const registries = formatClubRegistryNumbers(fields.clubNumbers);
   const lines = [
-    `Registries: ${formatClubRegistryNumbers(fields.clubNumbers)}`,
+    registries ? `Registries: ${registries}` : '',
     `Contact: ${fields.contactName.trim()} <${fields.contactEmail.trim()}>`,
     fields.contactPhone.trim() ? `Phone: ${fields.contactPhone.trim()}` : '',
     fields.firstShowDate ? `First show date: ${fields.firstShowDate}` : '',

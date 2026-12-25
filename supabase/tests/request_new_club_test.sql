@@ -156,12 +156,6 @@ BEGIN
     END IF;
     RAISE NOTICE 'PASS 2046.4 a taken name is refused';
   END;
-  BEGIN
-    PERFORM public.request_new_club('MYK9-2046 Other Club', '{}'::jsonb);
-    RAISE EXCEPTION 'FAIL 2046.5 a request with no club number was accepted';
-  EXCEPTION WHEN invalid_parameter_value THEN
-    RAISE NOTICE 'PASS 2046.5 no club number is refused';
-  END;
 END;
 $$;
 RESET ROLE;

@@ -79,8 +79,7 @@ export const getUserById = async (id: string) => {
           name,
           breed,
           call_name,
-          date_of_birth,
-          active
+          date_of_birth
         ),
         ${JUDGE_QUALIFICATIONS_SELECT}
       `

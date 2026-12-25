@@ -12,21 +12,7 @@
  * keep working unchanged.
  */
 
-import type { Entry } from '../../stores/entryStore';
 import { ordinal } from './ordinal';
-
-// ========================================
-// TYPES
-// ========================================
-
-export type StatusBorderClass =
-  | 'result-qualified'
-  | 'result-nq'
-  | 'result-ex'
-  | 'result-abs'
-  | 'result-wd'
-  | 'scored'
-  | 'no-status';
 
 // ========================================
 // HELPER FUNCTIONS
@@ -44,26 +30,6 @@ export function normalizeResultText(result: string | null | undefined): string {
   if (normalized === 'dq' || normalized === 'disqualified') return 'DQ';
   if (normalized === 'wd' || normalized === 'withdrawn') return 'WD';
   return result || 'N/A';
-}
-
-/**
- * Get result-border reinforcement without duplicating entry lifecycle status.
- */
-export function getStatusBorderClass(entry: Entry): StatusBorderClass {
-  if (entry.isScored) {
-    const result = (entry.resultText || '').toLowerCase();
-    if (result === 'q' || result === 'qualified') return 'result-qualified';
-    if (result === 'nq' || result === 'non-qualifying') return 'result-nq';
-    // A DQ is a non-qualifying outcome like Excused; it shares that border.
-    if (result === 'ex' || result === 'excused' || result === 'dq' || result === 'disqualified') {
-      return 'result-ex';
-    }
-    if (result === 'abs' || result === 'absent') return 'result-abs';
-    if (result === 'wd' || result === 'withdrawn') return 'result-wd';
-    return 'scored'; // Fallback to generic scored
-  }
-
-  return 'no-status';
 }
 
 /**

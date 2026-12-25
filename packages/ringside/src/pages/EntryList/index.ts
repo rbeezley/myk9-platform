@@ -39,12 +39,7 @@ export type {
 } from './types';
 
 // ── Sortable card utilities (moved from sortableEntryCardUtils.ts) ───────
-export type { StatusBorderClass } from './sortableEntryCardUtils';
-export {
-  normalizeResultText,
-  getStatusBorderClass,
-  getPlacementText,
-} from './sortableEntryCardUtils';
+export { normalizeResultText, getPlacementText } from './sortableEntryCardUtils';
 
 // ── Exhibitor ownership annotations (own-dog highlight + dogs-ahead) ────
 // Pure utils + the `ownership` bag builder the host shim calls with its

@@ -50,7 +50,9 @@ const SAT = { id: 'sat', date: '2026-03-14', trial_number: '1', name: null };
 const SUN = { id: 'sun', date: '2026-03-15', trial_number: '2', name: null };
 
 describe('useShowResults trials (MYK9-3517)', () => {
-  beforeEach(() => resetMockSupabase());
+  beforeEach(() => {
+    resetMockSupabase();
+  });
 
   it('names each class and runs in trial order, keeping element order inside a trial', async () => {
     expect(await read([SUN, SAT])).toEqual([

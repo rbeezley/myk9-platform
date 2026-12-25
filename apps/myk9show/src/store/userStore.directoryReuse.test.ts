@@ -189,6 +189,10 @@ describe('userStore directory reuse (MYK9-3550)', () => {
       expect(ids.sort()).toEqual(['p1', 'p2']);
       expect(useUserStore.getState().people).toEqual(useUserStore.getState().users);
       expect(useUserStore.getState().directoryIncomplete).toBe(true);
+      // Saved too, so a reload keeps them without another write.
+      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}').state;
+      expect(saved.users.map((user: User) => user.id).sort()).toEqual(['p1', 'p2']);
+      expect(saved.directoryIncomplete).toBe(true);
     });
 
     // Sign-out must not wait for storage that may never answer.
@@ -222,6 +226,15 @@ describe('userStore directory reuse (MYK9-3550)', () => {
     await load();
 
     expect(server.getAllUsers).toHaveBeenCalledTimes(1);
+  });
+
+  it('writes the directory once for memory and once to confirm at sign-out', async () => {
+    const setItem = vi.spyOn(useUserStore.persist.getOptions().storage!, 'setItem');
+
+    await useUserStore.getState().redactContacts();
+
+    expect(setItem).toHaveBeenCalledTimes(2);
+    setItem.mockRestore();
   });
 
   it('does not use the saved copy for another account', async () => {

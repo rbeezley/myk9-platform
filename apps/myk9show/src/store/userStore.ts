@@ -413,6 +413,10 @@ export const useUserStore = create<UserStore>()(
         directoryIncomplete: state.directoryIncomplete,
         directoryStamp: state.directoryStamp,
       }),
+      // MYK9-3550: a short load saved only its own rows; save the ones a late copy filled in.
+      onRehydrateStorage: () => state => {
+        if (state?.serverSaid === 'partial') state.setUsers(state.users);
+      },
       // Sync `people` from `users` after rehydration so the two arrays
       // are always in sync.  `people` is NOT persisted (redundant copy),
       // so without this merge it would stay as [] after rehydration while

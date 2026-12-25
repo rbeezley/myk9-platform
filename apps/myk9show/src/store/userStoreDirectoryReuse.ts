@@ -12,9 +12,6 @@ import { JUDGE_QUALIFICATIONS_SELECT } from '@/services/database/users/allPeople
 /** A deploy that changes the columns read must not reuse a copy that lacks them. */
 const COPY_SHAPE = `${PEOPLE_MAPPER_COLUMNS}|${JUDGE_QUALIFICATIONS_SELECT}`;
 
-/** A read that never answers must not hold up the directory. */
-const HYDRATION_WAIT_MS = 3000;
-
 /**
  * `denied` is the server saying this account may not read the directory, so the saved
  * copy has to go. A null `stamp` otherwise means it could not say (offline, or no such
@@ -38,26 +35,15 @@ export async function readDirectoryStamp(accountId: string): Promise<DirectoryAn
   }
 }
 
-/** A saved copy read after a denial (slow storage) must not come back. */
-let savedCopyDenied = false;
-export const setSavedCopyDenied = (denied: boolean): void => {
-  savedCopyDenied = denied;
-};
-export const isSavedCopyDenied = (): boolean => savedCopyDenied;
-
-/** The saved copy is read asynchronously at app start; comparing before that misses it. */
-export function whenHydrated(api: {
+/**
+ * Finishes reading the saved copy before anything compares or drops it, so a late read
+ * cannot bring a dropped copy back. No timeout for the same reason: `rehydrate` resolves
+ * on success and on failure, and supersedes a read already running. Call it before the
+ * store is written, which would replace the saved copy with what is in memory.
+ */
+export async function ensureHydrated(api: {
   hasHydrated: () => boolean;
-  onFinishHydration: (listener: () => void) => () => void;
+  rehydrate: () => Promise<void> | void;
 }): Promise<void> {
-  if (api.hasHydrated()) return Promise.resolve();
-  return new Promise(resolve => {
-    const done = () => {
-      clearTimeout(timer);
-      unsubscribe();
-      resolve();
-    };
-    const timer = setTimeout(done, HYDRATION_WAIT_MS);
-    const unsubscribe = api.onFinishHydration(done);
-  });
+  if (!api.hasHydrated()) await api.rehydrate();
 }

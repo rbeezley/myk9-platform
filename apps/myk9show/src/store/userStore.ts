@@ -21,12 +21,7 @@ import {
   stripPeopleContacts,
   withoutContacts,
 } from './userStoreContactRedaction';
-import {
-  isSavedCopyDenied,
-  readDirectoryStamp,
-  setSavedCopyDenied,
-  whenHydrated,
-} from './userStoreDirectoryReuse';
+import { ensureHydrated, readDirectoryStamp } from './userStoreDirectoryReuse';
 
 export type { PersonInput, UserInput } from './userStoreTypes';
 
@@ -225,20 +220,19 @@ export const useUserStore = create<UserStore>()(
               await retryPendingPeopleRedaction();
             }
             generation = currentSignOutGeneration();
-            set({ isLoading: true, error: null });
-
             // MYK9-3550: a saved copy the server confirms is current is not downloaded
             // again. Role labels are not covered by the stamp, so such a load never is.
+            const reuseFor =
+              options.includeRoleLabels === false ? options.reuseSavedCopyFor : undefined;
+            if (reuseFor) await ensureHydrated(useUserStore.persist);
+            set({ isLoading: true, error: null });
+
             let stamp: string | null = null;
-            if (options.reuseSavedCopyFor && options.includeRoleLabels === false) {
-              await whenHydrated(useUserStore.persist);
-              const answer = await readDirectoryStamp(options.reuseSavedCopyFor);
+            if (reuseFor) {
+              const answer = await readDirectoryStamp(reuseFor);
               stamp = answer.stamp;
               // Lost access: drop the copy before the download, which may fail.
-              if (answer.denied) {
-                setSavedCopyDenied(true);
-                set({ users: [], people: [] });
-              }
+              if (answer.denied) set({ users: [], people: [] });
               if (
                 stamp !== null &&
                 stamp === get().directoryStamp &&
@@ -285,7 +279,6 @@ export const useUserStore = create<UserStore>()(
             // and it also settles any removal still pending (it replaces the directory).
             markDirectoryLoaded(generation);
             clearRedactionPending();
-            setSavedCopyDenied(false);
             rawSet({
               users,
               // Explicitly set people for backward compatibility
@@ -421,7 +414,7 @@ export const useUserStore = create<UserStore>()(
       // failed) must not bring contact details back.
       merge: (persistedState, currentState) => {
         // Nothing saved yet arrives as undefined; throwing here left hydration unfinished.
-        const persisted = (isSavedCopyDenied() ? {} : (persistedState ?? {})) as Partial<UserStore>;
+        const persisted = (persistedState ?? {}) as Partial<UserStore>;
         const redact = mustStripContacts();
         const users =
           redact && persisted.users ? stripPeopleContacts(persisted.users) : persisted.users;

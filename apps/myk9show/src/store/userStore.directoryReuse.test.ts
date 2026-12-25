@@ -100,6 +100,31 @@ describe('userStore directory reuse (MYK9-3550)', () => {
     }
   );
 
+  // Slow storage: a saved copy read after the denial must not come back.
+  it('keeps a denied copy gone when the saved copy is slow to read', async () => {
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) as string);
+    answer(null);
+    server.getAllUsers.mockResolvedValue({
+      data: [],
+      error: null,
+      short: { tableName: 'people_directory', serverCount: 1, deviceCount: 0 },
+    });
+    vi.useFakeTimers();
+    const storage = useUserStore.persist.getOptions().storage!;
+    const slowRead = vi
+      .spyOn(storage, 'getItem')
+      .mockImplementation(() => new Promise(resolve => setTimeout(() => resolve(saved), 10_000)));
+    void useUserStore.persist.rehydrate();
+
+    const loading = load();
+    await vi.advanceTimersByTimeAsync(30_000);
+    await loading;
+
+    expect(useUserStore.getState().users).toEqual([]);
+    slowRead.mockRestore();
+    vi.useRealTimers();
+  });
+
   it('does not use the saved copy after sign-out', async () => {
     await useUserStore.getState().redactContacts();
 

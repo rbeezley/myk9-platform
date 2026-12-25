@@ -164,7 +164,9 @@ export function VenueProfilesSection({ clubId }: Props) {
 
       {profiles.map(profile => (
         <div key={profile.id} className="border rounded-md p-3 flex items-center gap-2">
-          <span className="font-medium text-sm flex-1 min-w-0 break-words">{profile.venueName}</span>
+          <span className="font-medium text-sm flex-1 min-w-0 break-words">
+            {profile.venueName}
+          </span>
           <Button
             size="sm"
             variant="ghost"

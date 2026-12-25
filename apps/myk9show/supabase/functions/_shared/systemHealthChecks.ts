@@ -21,6 +21,7 @@ import { anonGrantsCheck } from './anonGrantChecks.ts';
 import { appliedAclCheck } from './appliedAclChecks.ts';
 import { classResultsPushCheck } from './classResultsPushChecks.ts';
 import {
+  cronJobStaleAfterMs,
   healthCheckStaleAfterMs,
   healthCheckSourceStaleAfterMs,
   LEGACY_HEALTH_CHECK_STALE_AFTER_MS,
@@ -440,7 +441,7 @@ function payoutLedgerCheck(facts: RawProbeFacts, probedAt: string): SnapshotChec
 function backgroundJobsCheck(
   jobs: CronJob[],
   now: number,
-  staleAfterMs: number,
+  staleAfterFor: (jobname: string) => number,
   probedAt: string
 ): SnapshotCheck {
   const others = jobs.filter(j => j.jobname !== PAYOUT_CRON_JOB);
@@ -451,7 +452,10 @@ function backgroundJobsCheck(
       detail: 'no other scheduled jobs',
     };
   }
-  const evaluated = others.map(job => ({ job, ...evaluateJob(job, now, staleAfterMs) }));
+  const evaluated = others.map(job => ({
+    job,
+    ...evaluateJob(job, now, staleAfterFor(job.jobname)),
+  }));
   const failed = evaluated.filter(e => e.status === 'fail').map(e => e.job.jobname);
   const warned = evaluated.filter(e => e.status === 'warn').map(e => e.job.jobname);
 
@@ -736,7 +740,12 @@ export function buildSnapshot(facts: unknown, opts: BuildSnapshotOptions): Healt
   const computedChecks: SnapshotCheck[] = [
     payoutCronCheck(jobs, opts.now, sourceThresholdFor('payout_cron'), probedAt, f.payout_run),
     payoutLedgerCheck(f, probedAt),
-    backgroundJobsCheck(jobs, opts.now, sourceThresholdFor('background_jobs'), probedAt),
+    backgroundJobsCheck(
+      jobs,
+      opts.now,
+      jobname => staleAfterMs ?? cronJobStaleAfterMs(jobname),
+      probedAt
+    ),
     migrationsCheck(f, probedAt),
     signInEmailDriftCheck(f, probedAt),
     ringsideConflictsCheck(f, opts.previousConflictCounter, probedAt, {

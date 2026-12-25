@@ -510,7 +510,8 @@ const BrowseShowsPage: React.FC = () => {
         value={filters.month}
         onChange={handleMonthChange}
         {...(hasManagingTab
-          ? { countScope: isManagingTab ? ('all' as const) : ('upcoming' as const) }
+          ? // Only Browse All hides ended shows; Managing and My Assignments list every one.
+            { countScope: selectedTab === 'all' ? ('upcoming' as const) : ('all' as const) }
           : {})}
       />
     </>

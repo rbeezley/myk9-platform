@@ -69,10 +69,10 @@ export function useShowsTabCounts({
     [entries, manager, selectedTab, shows, tabs, upcomingCount, userContext, userId, visibleCount]
   );
 
-  // A past month reaches past shows, so "of N" then counts them too.
-  const pickedPastMonth = month !== 'all' && month < monthKeyOfDate(now);
+  // A past month, or the current one, reaches shows that have ended, so "of N" counts them too.
+  const reachesEndedShows = month !== 'all' && month <= monthKeyOfDate(now);
   const resultTotal =
-    manager && selectedTab === 'all' && !pickedPastMonth ? upcomingCount : tabShowCount;
+    manager && selectedTab === 'all' && !reachesEndedShows ? upcomingCount : tabShowCount;
 
   return { tabDefs, resultTotal };
 }

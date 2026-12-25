@@ -46,7 +46,10 @@ export function ShowsPageHeader({
   return (
     <div className="flex flex-wrap items-center gap-x-7 gap-y-2">
       <h1 className="text-2xl font-semibold text-foreground">Shows</h1>
-      <TabsList aria-label="Which shows" className="w-auto gap-4 rounded-none bg-transparent p-0">
+      <TabsList
+        aria-label="Which shows"
+        className="w-auto max-w-full flex-wrap gap-x-4 rounded-none bg-transparent p-0"
+      >
         {tabs.map(tab => (
           <TabsTrigger
             key={tab.id}

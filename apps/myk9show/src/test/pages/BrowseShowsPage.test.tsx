@@ -712,6 +712,25 @@ describe('BrowseShowsPage - Tab Rendering Logic', () => {
       });
     });
 
+    it('never says "of N" with an N smaller than the current month can show', async () => {
+      const ended = { ...mockShows[1], id: 'ended' };
+      const month = new Date().toLocaleDateString('en-CA').slice(0, 7);
+      setupMocks({
+        user: createMockUser(UserRole.SECRETARY, 'secretary-1'),
+        shows: [mockShows[0], ended],
+        filters: { ...defaultFilters, month },
+      });
+      mockUseBrowseShowsFilters.mockReturnValue({
+        ...mockUseBrowseShowsFilters(),
+        hasActiveFilters: true,
+      });
+
+      renderWithProviders(<BrowseShowsPage />, { route: '/shows?tab=all' });
+
+      // Two shows in the set, one of them ended: the current month reaches both.
+      expect(await screen.findByText('Showing 2 of 2 shows.')).toBeInTheDocument();
+    });
+
     it('heads a secretary\'s page "Shows", with one view button and no View select', async () => {
       setupMocks({ user: createMockUser(UserRole.SECRETARY, 'secretary-1') });
       renderWithProviders(<BrowseShowsPage />, { route: '/shows?tab=managing' });

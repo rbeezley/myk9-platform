@@ -1,6 +1,7 @@
 import { createElement, useState, type ComponentType, type ReactElement } from 'react';
 import type { DocumentProps } from '@react-pdf/renderer';
 import { loadReactPdf } from './loadReactPdf';
+import { useOnlineStatus } from '@/lib/networkUtils';
 import { saveAs } from 'file-saver';
 import { Download, FileWarning } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -48,6 +49,7 @@ export function EntryBlankDownloadControl<P extends object>({
   const [missingRegistrationAcknowledged, setMissingRegistrationAcknowledged] = useState(false);
   const [preparing, setPreparing] = useState(false);
   const [failed, setFailed] = useState(false);
+  const online = useOnlineStatus();
   const requiresAcknowledgement = dog.missingRegistration && !missingRegistrationAcknowledged;
 
   const warm = () => {
@@ -75,6 +77,11 @@ export function EntryBlankDownloadControl<P extends object>({
   return (
     <>
       <MissingRegistrationNotice dog={dog} />
+      {online ? null : (
+        <p className="text-sm text-muted-foreground">
+          You’re offline. If this form doesn’t download, try again when you’re connected.
+        </p>
+      )}
       {requiresAcknowledgement ? (
         <Button
           type="button"

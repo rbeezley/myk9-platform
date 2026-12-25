@@ -81,19 +81,6 @@ describe('BannerEntryReceived', () => {
     expect(screen.getByText('$69.00')).toBeInTheDocument();
   });
 
-  it('disables the "Print my entry blank" button when onPrintEntryBlank is undefined', () => {
-    render(<BannerEntryReceived {...BASE_PROPS} onPrintEntryBlank={undefined} />);
-    expect(screen.getByRole('button', { name: /print my entry blank/i })).toBeDisabled();
-  });
-
-  it('invokes onPrintEntryBlank when the print button is clicked', async () => {
-    const onPrint = vi.fn();
-    const user = userEvent.setup();
-    render(<BannerEntryReceived {...BASE_PROPS} onPrintEntryBlank={onPrint} />);
-    await user.click(screen.getByRole('button', { name: /print my entry blank/i }));
-    expect(onPrint).toHaveBeenCalledTimes(1);
-  });
-
   it('navigates home on "Return to dashboard"', async () => {
     const user = userEvent.setup();
     render(<BannerEntryReceived {...BASE_PROPS} />);

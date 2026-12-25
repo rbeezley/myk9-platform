@@ -1,6 +1,5 @@
 import { Fragment, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Download } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { clubTheme } from '@/features/_shared/landing/clubTheme';
 import { formatConfirmationNumberLabel } from '@/features/registration/confirmationNumberDisplay';
@@ -46,7 +45,6 @@ export function MonogramEntryReceived({
   registrationNumber,
   fullConfirmationNote,
   entryBlankActions,
-  onPrintEntryBlank,
   hideReturnToDashboard = false,
   logoUrl,
   accentColor,
@@ -137,18 +135,7 @@ export function MonogramEntryReceived({
         </div>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-          {entryBlankActions ?? (
-            <Button
-              onClick={onPrintEntryBlank}
-              disabled={!onPrintEntryBlank}
-              style={{ ...BUTTON, background: club.fill, color: club.onFill, border: 'none' }}
-              className="w-full"
-              aria-label="Print my entry blank"
-            >
-              <Download className="mr-2 h-4 w-4" />
-              Print my entry blank
-            </Button>
-          )}
+          {entryBlankActions}
           {!hideReturnToDashboard && (
             <Button
               variant="outline"

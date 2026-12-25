@@ -442,7 +442,11 @@ describe('buildRegistrationEntryBlankDownloads — one blank per dog', () => {
 
     expect(downloads).toEqual([]);
     expect(unavailable).toEqual([
-      { key: 'dog-1', reason: 'We could not assemble the entry blank for Tera.' },
+      {
+        key: 'dog-1',
+        reason:
+          'The entry blank for Tera can’t be made here because this device doesn’t have all of its class details. The entry itself was filed.',
+      },
     ]);
   });
 });

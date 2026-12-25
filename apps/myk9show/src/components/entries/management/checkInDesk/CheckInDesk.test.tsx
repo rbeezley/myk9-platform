@@ -430,12 +430,16 @@ describe('CheckInDesk', () => {
     );
     const { rerender } = render(desk(false, false));
     pickExhibitor();
+    const search = screen.getByPlaceholderText('Search name, dog, armband');
+    search.focus();
     rerender(desk(false, true));
     expect(screen.getByText("Couldn't load exhibitors.")).toBeInTheDocument();
+    search.blur(); // what a browser does to a hidden control
     rerender(desk(true, false));
     expect(screen.getByText('Loading exhibitors...')).toBeInTheDocument();
     rerender(desk(false, false));
     expect(screen.getByRole('region', { name: 'Alice Martin' })).toBeInTheDocument();
+    expect(search).toHaveFocus();
   });
 
   it('lets refreshed data win over the local check-in once the entry is pulled', async () => {

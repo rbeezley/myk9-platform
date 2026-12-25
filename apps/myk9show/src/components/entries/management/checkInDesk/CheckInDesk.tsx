@@ -88,6 +88,7 @@ export function CheckInDesk({
       {(ready || opened) && (
         <div hidden={!ready}>
           <CheckInDeskBoard
+            active={ready}
             showId={showId}
             entries={entries}
             classes={classes}

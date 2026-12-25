@@ -1,0 +1,5 @@
+{
+  "issue": "MYK9-3588",
+  "kb": 12,
+  "reason": "New Check-in desk code the owner approved (split pane, day picker, progress, Undo, Show Desk button). CI Build measured the precache at 13,192.9 KB against a 13,185.2 KB cap, 7.7 KB over; 12 KB clears that."
+}

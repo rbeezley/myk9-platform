@@ -64,6 +64,8 @@ function owedSummary(lines: readonly DeskOwedLine[]): string | null {
 type FocusTarget = 'search' | 'check-in' | 'heading' | 'row' | 'day';
 
 interface CheckInDeskBoardProps {
+  /** False while a load or a failure has the board hidden. */
+  active: boolean;
   showId: string;
   entries: readonly EntryManagementEntry[];
   classes: readonly PeopleRosterClassInfo[];
@@ -79,6 +81,7 @@ interface CheckInDeskBoardProps {
  * screen, where it would raise the keyboard over the list.
  */
 export function CheckInDeskBoard({
+  active,
   showId,
   entries,
   classes,
@@ -156,6 +159,12 @@ export function CheckInDeskBoard({
   }));
   const selected = people.find(person => person.id === selectedId) ?? null;
   const showDetail = !split && detailOpen && selected !== null;
+
+  // Hiding the board for a later load drops focus, so the search takes it back on return.
+  useEffect(() => {
+    if (!active || touch || document.activeElement !== document.body) return;
+    searchRef.current?.querySelector('input')?.focus();
+  }, [active, touch]);
 
   useEffect(() => {
     if (!focusRequest) return;

@@ -211,6 +211,19 @@ REVOKE ALL ON FUNCTION public.request_new_club(text, jsonb, text, text) FROM PUB
 REVOKE ALL ON FUNCTION public.request_new_club(text, jsonb, text, text) FROM anon;
 GRANT EXECUTE ON FUNCTION public.request_new_club(text, jsonb, text, text) TO authenticated;
 
+-- A club request_new_club() made already holds its numbers, and its secretary may
+-- change or delete them while it waits. Copying the request's snapshot on approval
+-- would put a deleted number back, so only requests that name no club copy theirs.
+-- Trigger copied from 20261017171300_myk9_1235_club_registry_numbers.sql with the
+-- created_club_id condition added.
+DROP TRIGGER IF EXISTS trg_copy_request_club_numbers_on_approval ON public.club_access_requests;
+CREATE TRIGGER trg_copy_request_club_numbers_on_approval
+  AFTER UPDATE OF status ON public.club_access_requests
+  FOR EACH ROW
+  WHEN (OLD.status = 'pending' AND NEW.status = 'approved' AND NEW.approved_club_id IS NOT NULL
+        AND NEW.created_club_id IS NULL)
+  EXECUTE FUNCTION public.copy_request_club_numbers_on_approval();
+
 NOTIFY pgrst, 'reload schema';
 
 COMMIT;

@@ -301,6 +301,9 @@ BEGIN
   -- approved onto an existing club by an admin. No function files them any
   -- more, so the fixture writes them directly as the table owner.
   RESET ROLE;
+  -- MYK9-3584: she deletes the number before anyone approves the club.
+  DELETE FROM public.club_registry_numbers WHERE club_id = (v_result->>'club_id')::uuid;
+  PERFORM set_config('myk9.test_1235_cleared', v_result->>'request_id', true);
   INSERT INTO public.club_access_requests (
     id, requester_person_id, requester_auth_user_id, requested_club_name, club_numbers
   ) VALUES
@@ -339,6 +342,14 @@ BEGIN
     RAISE EXCEPTION 'FAIL 1235.16 re-approval changed the new club''s numbers';
   END IF;
   RAISE NOTICE 'PASS 1235.16 approving a new-club request copies its numbers to the new club';
+
+  v_club_id := public.review_club_access_request(
+    current_setting('myk9.test_1235_cleared')::uuid, 'approved', NULL, NULL, NULL
+  );
+  IF EXISTS (SELECT 1 FROM public.club_registry_numbers WHERE club_id = v_club_id) THEN
+    RAISE EXCEPTION 'FAIL 1235.20 approval restored a number the secretary had deleted';
+  END IF;
+  RAISE NOTICE 'PASS 1235.20 approving a club request_new_club made leaves its numbers alone';
 
   -- Existing club B has a UKC number only: approval fills its blank AKC from the
   -- request (888) and leaves its own UKC alone.

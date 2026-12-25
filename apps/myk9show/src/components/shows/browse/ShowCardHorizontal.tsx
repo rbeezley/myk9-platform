@@ -7,6 +7,7 @@ import { formatFee } from '@/utils/format';
 import { useEntryDogLink } from '@/features/registration/entryDogContext';
 import { DateCircle } from '@/components/shows/DateCircle';
 import { EntryStatusBadge } from '@/components/shows/EntryStatusBadge';
+import { StatusBadge } from '@/components/status';
 import { getEntryStatus } from '@/utils/entryStatusUtils';
 import { getTypeBadge } from '@/utils/browseShowsUtils';
 import { getShowCardStatus } from '@/utils/showCardUtils';
@@ -23,6 +24,8 @@ export interface ShowCardHorizontalProps {
   onToggleSelect?: () => void;
   /** Miles from the visitor's chosen location; omitted when unknown. */
   distanceMiles?: number | null;
+  /** Name a draft show, for the manager's own list. */
+  markDraft?: boolean;
 }
 
 /** "Tulsa, OK" from the show's own city and state; the full location text when either is missing. */
@@ -43,6 +46,7 @@ export const ShowCardHorizontal: React.FC<ShowCardHorizontalProps> = ({
   isSelected = false,
   onToggleSelect,
   distanceMiles = null,
+  markDraft = false,
 }) => {
   const entryDogLink = useEntryDogLink();
   const entryStatus = getEntryStatus(show, userHasEntries);
@@ -125,6 +129,9 @@ export const ShowCardHorizontal: React.FC<ShowCardHorizontalProps> = ({
 
           {/* Registry, fee and entry status share the last row. */}
           <div className="flex items-center gap-x-2 gap-y-1 flex-wrap pt-0.5">
+            {markDraft && show.status === 'draft' && (
+              <StatusBadge family="show" status="draft" className="text-xs" />
+            )}
             {getTypeBadge(show.organization)}
             {show.events
               .filter(e => e !== show.organization)

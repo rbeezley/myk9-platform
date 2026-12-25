@@ -59,6 +59,28 @@ afterEach(() => {
 });
 
 describe('ShowCardHorizontal', () => {
+  // MYK9-3587: Managing opens on cards on a phone, where the table's Status column named a draft.
+  it('names a draft when the list asks for it, and only a draft', () => {
+    const { rerender } = renderCard(
+      <ShowCardHorizontal show={createMockShow({ status: 'draft' })} markDraft />
+    );
+    expect(screen.getByText('Draft')).toBeInTheDocument();
+
+    rerender(
+      <MemoryRouter>
+        <ShowCardHorizontal show={createMockShow({ status: 'published' })} markDraft />
+      </MemoryRouter>
+    );
+    expect(screen.queryByText('Draft')).not.toBeInTheDocument();
+
+    rerender(
+      <MemoryRouter>
+        <ShowCardHorizontal show={createMockShow({ status: 'draft' })} />
+      </MemoryRouter>
+    );
+    expect(screen.queryByText('Draft')).not.toBeInTheDocument();
+  });
+
   // MYK9-519: "Enter a show" from Dog Details lands on /shows?dogId=... The
   // card is the default browse hop, so it must carry the context onward or the
   // wizard has nothing to preselect.

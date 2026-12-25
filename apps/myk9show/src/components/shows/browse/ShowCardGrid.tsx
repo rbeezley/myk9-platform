@@ -21,6 +21,7 @@ interface ShowCardGridProps {
 export const ShowCardGrid: React.FC<ShowCardGridProps> = ({
   shows,
   canManageShow,
+  selectedTab,
   isSelected,
   onToggleSelect,
   origin = null,
@@ -37,6 +38,7 @@ export const ShowCardGrid: React.FC<ShowCardGridProps> = ({
           userHasEntries={show.userHasEntries}
           isSelected={isSelected?.(show) ?? false}
           distanceMiles={showDistanceMiles(origin, show)}
+          markDraft={selectedTab === 'managing'}
           {...toggleProps}
         />
       );

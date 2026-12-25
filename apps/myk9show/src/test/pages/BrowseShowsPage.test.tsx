@@ -3,7 +3,7 @@ import {
   registeredPageExports,
   resetPageExports,
 } from '@/test/utils/csvDownload';
-import { describe, it, onTestFinished, expect, vi, beforeEach } from 'vitest';
+import { describe, it, onTestFinished, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, act, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
@@ -417,6 +417,41 @@ describe('BrowseShowsPage - Tab Rendering Logic', () => {
         expect(screen.getByTestId('shows-table')).toBeInTheDocument();
       });
       expect(screen.queryByTestId('shows-cards')).not.toBeInTheDocument();
+    });
+
+    // MYK9-3587: on a phone the Managing table scrolled sideways and cut off Location and on.
+    describe('on a phone, Managing', () => {
+      const originalMatchMedia = window.matchMedia;
+      beforeEach(() => {
+        window.matchMedia = (query: string) => ({
+          ...originalMatchMedia(query),
+          matches: query === '(max-width: 639px)',
+        });
+        setupMocks({ user: createMockUser(UserRole.SECRETARY, 'secretary-1') });
+      });
+      afterEach(() => {
+        window.matchMedia = originalMatchMedia;
+      });
+
+      it('opens on cards', async () => {
+        renderWithProviders(<BrowseShowsPage />, { route: '/shows?tab=managing' });
+
+        await waitFor(() => {
+          expect(screen.getByTestId('shows-cards')).toBeInTheDocument();
+        });
+        expect(screen.queryByTestId('shows-table')).not.toBeInTheDocument();
+        expect(registeredPageExports().map(item => item.id)).toEqual(['shows']);
+        resetPageExports();
+      });
+
+      it('still opens on the table once she has chosen it', async () => {
+        localStorage.setItem('view-pref-shows-managing', 'table');
+        renderWithProviders(<BrowseShowsPage />, { route: '/shows?tab=managing' });
+
+        await waitFor(() => {
+          expect(screen.getByTestId('shows-table')).toBeInTheDocument();
+        });
+      });
     });
 
     // MYK9-929 (M9): her own choice is remembered, not parked in the URL where the next visit

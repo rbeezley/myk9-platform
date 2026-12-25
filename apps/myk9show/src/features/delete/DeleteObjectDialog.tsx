@@ -255,7 +255,7 @@ export function DeleteObjectDialog({
       isDeleting={isDeleting}
       errorMessage={refusal?.message ?? null}
       errorHelpUrl={refusal?.helpUrl ?? null}
-      blockedAction={blockedActionFor(kind, liveTargets)}
+      blockedAction={blockedActionFor(kind, liveTargets, blockedPreview)}
       onBlockedAction={onBlockedAction}
       overrideArmed={armed}
       {...(allowDogOverride

@@ -78,7 +78,7 @@ export function deleteErrorMessage(kind: DeleteObjectKind, error: unknown): stri
       if (kind === 'entry') {
         return 'This entry has been paid for or scored. Use Withdraw or Pull instead of deleting it.';
       }
-      return `This ${objectNoun(kind)} has paid or scored entries. Withdraw or Pull those entries first.`;
+      return `This ${objectNoun(kind)} has paid or scored entries, so it cannot be deleted. A paid entry has to be refunded first, and a scored entry always blocks delete.`;
     case 'forbidden':
       return `You don't have permission to delete ${thisThing(kind)}.`;
     case 'still-saving':

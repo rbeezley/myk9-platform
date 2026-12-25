@@ -157,7 +157,7 @@ test.describe('Classes UI — Delete class confirmation', () => {
     // The shared delete dialog (CRUD standard Phase 2): honest about Undo.
     const alert = page.getByRole('alertdialog', { name: /^Delete the class / });
     await expect(alert).toBeVisible();
-    await expect(alert.getByText(/You can undo this for 10 minutes/)).toBeVisible();
+    await expect(alert.getByText(/an Undo button shows for about 15 seconds/)).toBeVisible();
     await expect(alert).toHaveAccessibleName(/Container Master/i);
 
     // Keep it — no DELETE/PATCH/RPC should fire.

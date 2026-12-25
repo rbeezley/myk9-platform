@@ -239,12 +239,12 @@ describe('server refusals in plain language (no raw error text)', () => {
     [
       'trial',
       'MK010',
-      'This trial has paid or scored entries. Withdraw or Pull those entries first.',
+      'This trial has paid or scored entries, so it cannot be deleted. A paid entry has to be refunded first, and a scored entry always blocks delete.',
     ],
     [
       'class',
       'MK010',
-      'This class has paid or scored entries. Withdraw or Pull those entries first.',
+      'This class has paid or scored entries, so it cannot be deleted. A paid entry has to be refunded first, and a scored entry always blocks delete.',
     ],
     [
       'entry',

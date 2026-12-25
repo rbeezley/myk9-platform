@@ -69,9 +69,4 @@ export interface UserFormData extends Record<string, unknown> {
   pendingPhoto?: PendingPhoto | null;
   judgeQualifications: JudgeQualification[];
   roles: string[];
-  // Optional advanced fields
-  bio?: string;
-  website?: string;
-  emergencyContact?: string;
-  emergencyPhone?: string;
 }

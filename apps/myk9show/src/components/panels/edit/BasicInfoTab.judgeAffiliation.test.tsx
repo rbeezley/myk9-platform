@@ -37,7 +37,6 @@ function renderTab(data: UserFormData) {
       <BasicInfoTab
         personId="person-1"
         hasAdminPermission={false}
-        canEditAdvancedFields={false}
         onOpenPhotoModal={() => {}}
       />
     </EditPanelContext.Provider>

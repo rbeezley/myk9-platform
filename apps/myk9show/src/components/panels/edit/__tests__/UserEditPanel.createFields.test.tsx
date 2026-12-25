@@ -1,8 +1,8 @@
 /**
  * MYK9-931 (Codex P1): create mode must show exactly the fields the create paths
  * persist (createUser, replicated createPerson, BrowsePeoplePage.handleCreateUser:
- * name, email, phone, street, city, state, ZIP). Photo, junior handler, bio and
- * emergency contact are edited after creation, so create hides them. Even an
+ * name, email, phone, street, city, state, ZIP). Photo and junior handler are
+ * edited after creation, so create hides them. Even an
  * admin with advanced-field permission sees none of them while adding.
  */
 import { describe, it, expect, vi } from 'vitest';
@@ -62,7 +62,8 @@ describe('UserEditPanel create mode shows only persisted fields', () => {
     expect(screen.queryByRole('button', { name: /change photo/i })).not.toBeInTheDocument();
   });
 
-  it('edit mode still offers photo, junior handler and bio', async () => {
+  it('edit mode offers no bio or emergency contact, which nothing stores (MYK9-3521)', async () => {
+    const user = userEvent.setup();
     render(
       <UserEditPanel
         open
@@ -74,7 +75,10 @@ describe('UserEditPanel create mode shows only persisted fields', () => {
       />
     );
     expect(await screen.findByRole('button', { name: /change photo/i })).toBeInTheDocument();
-    expect(screen.getByLabelText('Bio')).toBeInTheDocument();
     expect(screen.getByLabelText(/Date of birth/i)).toBeInTheDocument();
+    expect(screen.queryByLabelText(/^Bio/)).not.toBeInTheDocument();
+    await user.click(screen.getByRole('tab', { name: /^Contact/ }));
+    await screen.findByLabelText(/Phone Number/);
+    expect(screen.queryByLabelText(/Emergency/)).not.toBeInTheDocument();
   });
 });

@@ -1,0 +1,5 @@
+{
+  "issue": "MYK9-3591",
+  "kb": 8,
+  "reason": "New Finish page code the owner approved (closed state, before-show view, incident and unscored lines, next-step banner). CI Build measured the precache at 13,200.3 KB against a 13,197.2 KB cap, 3.1 KB over; 8 KB clears that with room for main moving under the PR."
+}

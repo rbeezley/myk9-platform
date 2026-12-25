@@ -4,7 +4,7 @@
  * Database queries for day-of-show entry operations:
  * - Class capacity checking
  * - Dog search for new entries
- * */
+ */
 
 import { supabase, logQuery, createDatabaseError } from '../supabaseClient';
 import { requireShowEntriesSynced } from '../entries/requireShowEntriesSynced';

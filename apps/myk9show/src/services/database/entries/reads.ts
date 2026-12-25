@@ -324,7 +324,7 @@ const TRIAL_ENTRIES_SELECT = `
 
 async function postgrestGetEntriesByTrial(trialId: string) {
   // MYK9-639: the trial-scoped Financial Report sums this one.
-  // MYK9-767: paged past `max_rows` exactly like the show-scoped read.
+  // MYK9-767: paged past `max_rows` (see readAllEntryPages).
   const rows = await readAllEntryPages(
     withLink =>
       withLink

@@ -163,4 +163,19 @@ describe('ShowEntryCounts', () => {
       'UKC Nosework Entry Counts'
     );
   });
+
+  it('counts two dogs with the same call name as two (MYK9-3527)', () => {
+    const bella = { ...baseProps.entries[0]!, callName: 'Bella', registrationNumber: null };
+    render(
+      <ShowEntryCounts
+        {...baseProps}
+        entries={[
+          { ...bella, id: 'a', dogId: 'dog-1' },
+          { ...bella, id: 'b', dogId: 'dog-2' },
+          { ...bella, id: 'c', dogId: 'dog-2' },
+        ]}
+      />
+    );
+    expect(screen.getByText(/Entry Total: 3/)).toHaveTextContent(/Dogs:\s*2$/);
+  });
 });

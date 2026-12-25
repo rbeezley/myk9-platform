@@ -109,17 +109,15 @@ describe('ClubEditPanel club numbers', () => {
     );
   });
 
-  it('refuses to clear the last number and writes nothing', async () => {
+  it('clears the last number and leaves the club row alone (MYK9-3584)', async () => {
     const user = userEvent.setup();
     const { onSave, onClose } = renderPanel();
-    await loadedAkc();
     await user.clear(await loadedAkc());
     await user.click(saveButton());
 
-    expect(await screen.findByText('Enter at least one club number.')).toBeInTheDocument();
-    expect(mocks.save).not.toHaveBeenCalled();
+    await waitFor(() => expect(mocks.save).toHaveBeenCalledWith('club-1', { AKC: '' }));
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
     expect(onSave).not.toHaveBeenCalled();
-    expect(onClose).not.toHaveBeenCalled();
   });
 
   it('writes the numbers before the club row', async () => {

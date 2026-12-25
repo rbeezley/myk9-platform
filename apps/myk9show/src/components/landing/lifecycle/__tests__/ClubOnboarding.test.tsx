@@ -356,16 +356,22 @@ describe('ClubOnboarding', () => {
       for (const label of ['AKC club number', 'UKC club number', 'ASCA club number']) {
         expect(screen.getByLabelText(label)).toBeInTheDocument();
       }
-      expect(screen.getByText(/enter at least one/i)).toBeInTheDocument();
+      expect(screen.getByText(/^Optional\./)).toHaveTextContent(/paperwork/);
     });
 
-    it('refuses to submit with no club number', async () => {
+    it('adds a club with no number (MYK9-3584)', async () => {
+      mockSubmit.mockResolvedValue(created);
       await openForm();
       fireEvent.change(screen.getByLabelText('UKC club number'), { target: { value: '   ' } });
       submitForm();
 
-      expect(await screen.findByText('Enter at least one club number.')).toBeInTheDocument();
-      expect(mockSubmit).not.toHaveBeenCalled();
+      await waitFor(() => expect(mockSubmit).toHaveBeenCalledTimes(1));
+      expect(mockSubmit).toHaveBeenCalledWith(
+        expect.objectContaining({
+          clubNumbers: {},
+          note: 'Contact: Pat Morgan <club@example.com>',
+        })
+      );
     });
 
     it('submits an AKC-only club with just that number', async () => {

@@ -18,10 +18,8 @@ export const EMPTY_CLUB_REGISTRY_NUMBER_INPUTS: ClubRegistryNumberInputs = {
   ASCA: '',
 };
 
-export const CLUB_NUMBER_REQUIRED_MESSAGE = 'Enter at least one club number.';
-
 export const CLUB_NUMBER_HELP_TEXT =
-  "Your club's number from AKC, UKC or ASCA. Enter at least one.";
+  "Optional. You can find these on your club's paperwork from AKC, UKC or ASCA, such as an event application, or add them later from Edit Club.";
 
 export const CLUB_NUMBER_LABEL: Record<ClubRegistryOrg, string> = {
   AKC: 'AKC club number',
@@ -39,12 +37,6 @@ export function normalizeClubRegistryNumbers(
     if (value) result[org] = value;
   }
   return result;
-}
-
-export function hasClubRegistryNumber(
-  input: Partial<Record<ClubRegistryOrg, string | null | undefined>> | null | undefined
-): boolean {
-  return Object.keys(normalizeClubRegistryNumbers(input)).length > 0;
 }
 
 /** "AKC #123 · UKC #456", in AKC, UKC, ASCA order; empty when the club has none. */

@@ -279,18 +279,14 @@ DECLARE
   v_person constant uuid := '00000000-0000-0000-0000-000001235014';
   v_auth_user constant uuid := '00000000-0000-0000-0000-000001235104';
 BEGIN
-  BEGIN
-    PERFORM public.request_new_club('MYK9-1235 Empty Club', '{}'::jsonb);
-    RAISE EXCEPTION 'FAIL 1235.14 a club request with no number was accepted';
-  EXCEPTION WHEN invalid_parameter_value THEN
-    RAISE NOTICE 'PASS 1235.14 a club request with no club number is refused';
-  END;
-  BEGIN
-    PERFORM public.request_new_club('MYK9-1235 Empty Club', '{"UKC":" "}'::jsonb);
-    RAISE EXCEPTION 'FAIL 1235.14 a club request with a blank number was accepted';
-  EXCEPTION WHEN invalid_parameter_value THEN
-    NULL;
-  END;
+  -- MYK9-3584: the number is optional; a blank one is dropped, not stored.
+  v_result := public.request_new_club('MYK9-1235 Empty Club', '{"UKC":" "}'::jsonb);
+  IF v_result->>'club_id' IS NULL
+     OR EXISTS (SELECT 1 FROM public.club_registry_numbers
+                WHERE club_id = (v_result->>'club_id')::uuid) THEN
+    RAISE EXCEPTION 'FAIL 1235.14 a club request with no number did not make a club without one';
+  END IF;
+  RAISE NOTICE 'PASS 1235.14 a club can be added with no club number';
 
   v_result := public.request_new_club('MYK9-1235 New Club', '{"AKC":"777","UKC":"U-8"}'::jsonb);
   IF v_result->>'club_id' IS NULL OR v_result->>'request_id' IS NULL
@@ -305,6 +301,9 @@ BEGIN
   -- approved onto an existing club by an admin. No function files them any
   -- more, so the fixture writes them directly as the table owner.
   RESET ROLE;
+  -- MYK9-3584: she deletes the number before anyone approves the club.
+  DELETE FROM public.club_registry_numbers WHERE club_id = (v_result->>'club_id')::uuid;
+  PERFORM set_config('myk9.test_1235_cleared', v_result->>'request_id', true);
   INSERT INTO public.club_access_requests (
     id, requester_person_id, requester_auth_user_id, requested_club_name, club_numbers
   ) VALUES
@@ -343,6 +342,14 @@ BEGIN
     RAISE EXCEPTION 'FAIL 1235.16 re-approval changed the new club''s numbers';
   END IF;
   RAISE NOTICE 'PASS 1235.16 approving a new-club request copies its numbers to the new club';
+
+  v_club_id := public.review_club_access_request(
+    current_setting('myk9.test_1235_cleared')::uuid, 'approved', NULL, NULL, NULL
+  );
+  IF EXISTS (SELECT 1 FROM public.club_registry_numbers WHERE club_id = v_club_id) THEN
+    RAISE EXCEPTION 'FAIL 1235.20 approval restored a number the secretary had deleted';
+  END IF;
+  RAISE NOTICE 'PASS 1235.20 approving a club request_new_club made leaves its numbers alone';
 
   -- Existing club B has a UKC number only: approval fills its blank AKC from the
   -- request (888) and leaves its own UKC alone.

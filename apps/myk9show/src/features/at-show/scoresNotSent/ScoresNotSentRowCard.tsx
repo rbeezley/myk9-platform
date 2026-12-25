@@ -4,25 +4,42 @@
  * Removing asks first and names the dog and the score, because removing deletes the only copy,
  * and it removes only the score: a refused check-in or ring change on the same dog is kept.
  */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { AlertCircle, CloudUpload, History } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/alert-dialog';
 import { announceUnsentChanged } from '@/hooks/useUnsentWork';
 import { mutationManager } from '@/services/replication/sharedMutationManager';
 import type { ScoresNotSentRow } from './useScoresNotSent';
+import { retryUnsentScore } from './retryUnsentScore';
 import { removeScoreDescription } from './unsentScoreDetails';
 
 export function ScoresNotSentRowCard({ row }: { row: ScoresNotSentRow }) {
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [retrying, setRetrying] = useState(false);
+  const [retryProblem, setRetryProblem] = useState<string | null>(null);
+  // MYK9-3576: the message describes one attempt. Drop it when the row moves on or signal
+  // returns, or it goes on saying something that is no longer true.
+  const attemptKey = `${row.state}:${row.retryIds.join()}`;
+  const [messageKey, setMessageKey] = useState(attemptKey);
+  if (messageKey !== attemptKey) {
+    setMessageKey(attemptKey);
+    setRetryProblem(null);
+  }
+  useEffect(() => {
+    const clear = () => setRetryProblem(null);
+    window.addEventListener('online', clear);
+    return () => window.removeEventListener('online', clear);
+  }, []);
   const refused = row.state === 'refused';
   const needsPerson = row.state !== 'waiting';
 
-  const act = async (ids: readonly string[], run: (id: string) => Promise<unknown>) => {
+  const act = async (run: () => Promise<unknown>) => {
     setBusy(true);
+    setRetryProblem(null);
     try {
-      await Promise.allSettled(ids.map(run));
+      await run();
     } finally {
       announceUnsentChanged();
       setBusy(false);
@@ -81,9 +98,18 @@ export function ScoresNotSentRowCard({ row }: { row: ScoresNotSentRow }) {
               type="button"
               className="min-h-11 px-4"
               disabled={busy}
-              onClick={() => void act(row.retryIds, id => mutationManager.retryFailedMutation(id))}
+              onClick={() =>
+                void act(async () => {
+                  setRetrying(true);
+                  try {
+                    setRetryProblem(await retryUnsentScore(row.retryIds));
+                  } finally {
+                    setRetrying(false);
+                  }
+                })
+              }
             >
-              Try again
+              {retrying ? 'Trying...' : 'Try again'}
             </Button>
           )}
           {row.removeIds.length > 0 && (
@@ -99,6 +125,11 @@ export function ScoresNotSentRowCard({ row }: { row: ScoresNotSentRow }) {
           )}
         </div>
       )}
+      {needsPerson && retryProblem && (
+        <p role="alert" className="mt-2 text-sm text-destructive">
+          {retryProblem}
+        </p>
+      )}
       <ConfirmDialog
         open={confirming}
         onOpenChange={setConfirming}
@@ -107,7 +138,11 @@ export function ScoresNotSentRowCard({ row }: { row: ScoresNotSentRow }) {
         confirmLabel="Remove score"
         cancelLabel="Keep it"
         destructive
-        onConfirm={() => void act(row.removeIds, id => mutationManager.discardFailedMutation(id))}
+        onConfirm={() =>
+          void act(() =>
+            Promise.allSettled(row.removeIds.map(id => mutationManager.discardFailedMutation(id)))
+          )
+        }
       />
     </li>
   );

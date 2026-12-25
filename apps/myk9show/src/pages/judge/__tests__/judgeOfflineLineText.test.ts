@@ -67,4 +67,15 @@ describe('judgeOfflineLineText edge cases', () => {
       })?.text
     ).toMatch(/you are offline/);
   });
+
+  it('counts the classes as saved when only the blank registry forms are missing', () => {
+    const line = judgeOfflineLineText({
+      readiness: { ready: false, missing: ['official forms'], asOf: null },
+      primeFailed: false,
+      classCount: 2,
+      dogCount: 5,
+    });
+
+    expect(line).toEqual({ tone: 'ready', text: 'Ready for offline: 2 classes, 5 dogs saved' });
+  });
 });

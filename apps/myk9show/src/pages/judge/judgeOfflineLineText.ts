@@ -1,4 +1,7 @@
-import type { OfflineReadiness } from '@/features/offline-readiness/computeOfflineReadiness';
+import {
+  onlyFormsMissing,
+  type OfflineReadiness,
+} from '@/features/offline-readiness/computeOfflineReadiness';
 
 export interface JudgeOfflineLineText {
   tone: 'ready' | 'warning';
@@ -28,7 +31,8 @@ export function judgeOfflineLineText({
 }): JudgeOfflineLineText | null {
   if (readiness === null) return null;
   const prefix = showName ? `${showName} · ` : '';
-  if (readiness.ready) {
+  // Blank registry forms are a manager's paperwork: scoring does not need them (MYK9-3534).
+  if (readiness.ready || onlyFormsMissing(readiness)) {
     const classes = `${classCount} ${classCount === 1 ? 'class' : 'classes'}`;
     // Dog totals are the judge's class counts, left out (never shown as 0) when unavailable.
     const text =

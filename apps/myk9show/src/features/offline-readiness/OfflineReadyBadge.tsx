@@ -10,6 +10,7 @@ import { OfflineStatusLine } from './OfflineStatusLine';
 import { cn } from '@/lib/utils';
 import { hasTriedAutoSave, markAutoSaveTried } from './autoSaveAttempts';
 import { SavedOnDeviceButton } from './SavedOnDeviceButton';
+import { onlyFormsMissing } from './computeOfflineReadiness';
 import { useOfflineReadiness } from './useOfflineReadiness';
 
 interface OfflineReadyBadgeProps {
@@ -174,9 +175,13 @@ function OfflineReadyStatus({
     );
   }
 
-  const actionDetail = primeFailed
-    ? "Couldn't save the show to this device. You may be offline. Try again once you have a connection."
-    : 'This device would not survive losing internet for this show. Save the show to this device.';
+  // Said plainly, also after a failed download: the show itself is saved (MYK9-3534).
+  const formsOnly = onlyFormsMissing(readiness);
+  const actionDetail = formsOnly
+    ? 'The show is saved. The official forms still need one online download.'
+    : primeFailed
+      ? "Couldn't save the show to this device. You may be offline. Try again once you have a connection."
+      : 'This device would not survive losing internet for this show. Save the show to this device.';
 
   // Outside the window nothing is wrong yet, but the action stays reachable. A failed save is the
   // user's own action coming back, so it keeps its message.
@@ -218,12 +223,14 @@ function OfflineReadyStatus({
         {/* Phones keep the amber button as the one visible signal for the routine reminder and read
             the sentence aloud only; a failed save keeps its message on screen (MYK9-2969). */}
         <span
-          className={`inline-flex items-center gap-2 text-warning ${primeFailed ? '' : 'max-sm:sr-only'}`}
+          className={`inline-flex items-center gap-2 text-warning ${primeFailed || formsOnly ? '' : 'max-sm:sr-only'}`}
         >
           <CloudDownload className="h-4 w-4" aria-hidden />
-          {primeFailed
-            ? "Couldn't save the offline copy"
-            : 'Offline copy: not saved on this device'}
+          {formsOnly
+            ? 'Official forms need one online download'
+            : primeFailed
+              ? "Couldn't save the offline copy"
+              : 'Offline copy: not saved on this device'}
         </span>
         {noteText && (
           <span aria-hidden="true" className="max-sm:hidden">

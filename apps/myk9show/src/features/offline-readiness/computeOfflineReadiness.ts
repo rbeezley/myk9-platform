@@ -17,6 +17,14 @@ export interface ScopeReadiness {
   lastSyncAt: number | null;
 }
 
+/** The blank registry forms (MYK9-3534). */
+export const OFFICIAL_FORMS_SCOPE = 'official forms';
+
+/** Everything else is saved; only the blank forms still need one online download. */
+export function onlyFormsMissing(readiness: OfflineReadiness): boolean {
+  return readiness.missing.length === 1 && readiness.missing[0] === OFFICIAL_FORMS_SCOPE;
+}
+
 export interface OfflineReadiness {
   ready: boolean;
   /** Which signals are missing — 'permissions' and/or cold scope labels. */

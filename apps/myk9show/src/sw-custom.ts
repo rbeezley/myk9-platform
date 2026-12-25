@@ -16,6 +16,7 @@ import {
 } from './swOnDemandChunks';
 import { OFFLINE_SHELL_ALLOWLIST, loadRingsideNavigation } from './ringsideNavigation';
 import { VENUE_DISPLAY_HELD_TAG, presentPush } from './swVenueDisplay';
+import { FORM_TEMPLATE_CACHE, isFormPdf } from './features/offline-readiness/formTemplateCache';
 import { APP_FONT_CACHE, cacheableFontResponse, isAppFontRequest } from './swFonts';
 
 type ChunkCachePlugin = NonNullable<
@@ -34,11 +35,15 @@ precacheAndRoute(precacheManifest);
 // Registry form PDFs (/assets/pdf/*) are NOT precached. Secretaries download
 // them on demand, so a ~3.4 MB install cost for every exhibitor and judge on
 // venue wifi is the wrong trade. CacheFirst keeps the offline guarantee for
-// anyone who has opened a form: the first fetch is stored, later ones are
+// anyone who has opened a form, or whose "Save for show day" stored them
+// (officialFormStore.ts): the first fetch is stored, later ones are
 // served from cache with no network (MYK9-1356).
 registerRoute(
   ({ url, sameOrigin }) => sameOrigin && url.pathname.startsWith('/assets/pdf/'),
-  new CacheFirst({ cacheName: 'registry-form-pdfs' })
+  new CacheFirst({
+    cacheName: FORM_TEMPLATE_CACHE,
+    plugins: [{ cacheWillUpdate: async ({ response }) => (isFormPdf(response) ? response : null) }],
+  })
 );
 
 // The sample pictures of the premium styles are not precached either: stored once shown (MYK9-3405).

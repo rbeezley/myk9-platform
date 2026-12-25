@@ -4,6 +4,7 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createTestQueryClient } from '@/test/utils/testUtils';
 import { replicatedShowsTable, replicatedTrialsTable } from '@/services/replication';
+import { storeShowForms } from './officialFormStore';
 import { useOfflineReadiness } from './useOfflineReadiness';
 
 /**
@@ -42,7 +43,7 @@ const { tables, rbacCache, syncSpy, refreshSpy, authState, replicationState } = 
       rows: [] as Array<{ id: string }>,
       pendingDeleteIds: new Set<string>(),
     },
-    shows: { row: null as { id: string } | null },
+    shows: { row: null as { id: string; clubId?: string } | null },
     judgeAssignments: {
       rows: [] as Array<{ id: string }>,
       meta: null as unknown,
@@ -58,6 +59,7 @@ const { tables, rbacCache, syncSpy, refreshSpy, authState, replicationState } = 
     userId: 'user-1' as string | undefined,
     isAnonymous: false,
     isJudge: false,
+    managesShow: false,
     databaseUserId: 'person-1' as string | undefined,
   },
   replicationState: { lastSyncAt: null as number | null },
@@ -143,10 +145,27 @@ function settleAtShowSync(showId: string) {
 vi.mock('@/hooks/useAuthContext', () => ({
   useAuthContext: () => ({
     user: authState.userId ? { id: authState.userId, is_anonymous: authState.isAnonymous } : null,
-    hasRole: (role: string) => (authState.isJudge ? role === 'judge' : false),
-    userWithRoles: authState.userId ? { databaseUserId: authState.databaseUserId } : null,
+    hasRole: (role: string) =>
+      (authState.isJudge && role === 'judge') || (authState.managesShow && role === 'secretary'),
+    userWithRoles: authState.userId
+      ? {
+          databaseUserId: authState.databaseUserId,
+          scopes: authState.managesShow
+            ? [{ scopeType: 'club', scopeId: 'club-1', roleId: 'secretary' }]
+            : [],
+        }
+      : null,
     personId: authState.userId ? (authState.databaseUserId ?? null) : null,
     refreshPermissions: refreshSpy,
+  }),
+}));
+
+const { formStore } = vi.hoisted(() => ({ formStore: { stored: false, storeSucceeds: true } }));
+vi.mock('./officialFormStore', () => ({
+  SHOW_FORMS_STORED_EVENT: 'myk9:show-forms-stored',
+  hasShowForms: vi.fn(async () => formStore.stored),
+  storeShowForms: vi.fn(async () => {
+    formStore.stored = formStore.storeSucceeds;
   }),
 }));
 
@@ -160,7 +179,7 @@ const rows = (count: number) => Array.from({ length: count }, (_, i) => ({ id: `
 
 function primeAllSignals() {
   rbacCache.entry = { cachedAt: new Date(1_000).toISOString(), data: { roles: [] } };
-  tables.shows.row = { id: 'show-1' };
+  tables.shows.row = { id: 'show-1', clubId: 'club-1' };
   tables.trials.meta = meta(2_000, 2);
   tables.trials.rows = [{ id: 'trial-1' }, { id: 'trial-2' }];
   tables.classes.metaByTrial.set('trial-1', meta(3_000, 1));
@@ -194,6 +213,9 @@ describe('useOfflineReadiness', () => {
     tables.judgeAssignments.readFails = false;
     authState.userId = 'user-1';
     authState.isJudge = false;
+    authState.managesShow = false;
+    formStore.stored = false;
+    formStore.storeSucceeds = true;
     authState.isAnonymous = false;
     authState.databaseUserId = 'person-1';
     replicationState.lastSyncAt = null;
@@ -209,6 +231,85 @@ describe('useOfflineReadiness', () => {
       expect(result.current.readiness?.ready).toBe(true);
     });
     expect(result.current.readiness?.asOf).toBe(1_000);
+  });
+
+  it('is not ready for a show manager until the official forms are stored (MYK9-3534)', async () => {
+    primeAllSignals();
+    authState.managesShow = true;
+
+    const { result } = renderHook(() => useOfflineReadiness('show-1'));
+    await waitFor(() => {
+      expect(result.current.readiness?.missing).toEqual(['official forms']);
+    });
+
+    await act(() => result.current.prime());
+
+    expect(storeShowForms).toHaveBeenCalledWith('show-1');
+    expect(result.current.readiness?.ready).toBe(true);
+    expect(result.current.primeFailed).toBe(false);
+  });
+
+  it('stays not ready when the forms cannot be downloaded', async () => {
+    primeAllSignals();
+    authState.managesShow = true;
+    formStore.storeSucceeds = false;
+
+    const { result } = renderHook(() => useOfflineReadiness('show-1'));
+    await act(() => result.current.prime());
+
+    expect(result.current.readiness?.missing).toEqual(['official forms']);
+    expect(result.current.primeFailed).toBe(true);
+  });
+
+  it('downloads the forms when the manager role arrives while the save runs', async () => {
+    primeAllSignals();
+    const { result, rerender } = renderHook(() => useOfflineReadiness('show-1'));
+    await waitFor(() => {
+      expect(result.current.readiness?.ready).toBe(true);
+    });
+    let finishSync = () => {};
+    syncSpy.mockImplementation(
+      () =>
+        new Promise<void>(resolve => {
+          finishSync = resolve;
+        })
+    );
+
+    let saving: Promise<void> = Promise.resolve();
+    act(() => {
+      saving = result.current.prime();
+    });
+    authState.managesShow = true;
+    rerender();
+    await act(async () => {
+      finishSync();
+      await saving;
+    });
+
+    expect(storeShowForms).toHaveBeenCalledWith('show-1');
+    expect(result.current.readiness?.ready).toBe(true);
+  });
+
+  it('asks a secretary of another club for no forms', async () => {
+    primeAllSignals();
+    tables.shows.row = { id: 'show-1', clubId: 'club-2' };
+    authState.managesShow = true;
+
+    const { result } = renderHook(() => useOfflineReadiness('show-1'));
+
+    await waitFor(() => {
+      expect(result.current.readiness?.ready).toBe(true);
+    });
+  });
+
+  it('neither asks for nor downloads the forms for anyone else', async () => {
+    primeAllSignals();
+
+    const { result } = renderHook(() => useOfflineReadiness('show-1'));
+    await act(() => result.current.prime());
+
+    expect(result.current.readiness?.ready).toBe(true);
+    expect(storeShowForms).not.toHaveBeenCalled();
   });
 
   it('reports not-ready on a cold device, naming the missing signals', async () => {

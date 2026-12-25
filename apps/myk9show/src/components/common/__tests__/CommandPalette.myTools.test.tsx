@@ -14,10 +14,23 @@ import type { ShowToolItem } from '@/features/actions/showToolActions';
 import { EMPTY_FAVORITES } from '@/features/command-menu/showToolFavorites';
 import {
   readDeviceFavorites,
+  resetFavoritesSyncForTests,
   useShowToolFavoritesStore,
 } from '@/features/command-menu/showToolFavoritesStore';
 
-const state = vi.hoisted(() => ({ actions: [] as unknown[], userId: 'ann' }));
+const state = vi.hoisted(() => ({
+  actions: [] as unknown[],
+  userId: 'ann',
+  online: false,
+  account: vi.fn(),
+}));
+
+vi.mock('@/services/preferences/userPreferencesService', () => ({
+  userPreferencesService: {
+    loadPreferences: state.account,
+    updatePreferences: vi.fn().mockResolvedValue(undefined),
+  },
+}));
 
 vi.mock('@/components/common/launcher/useLauncherEntryRows', () => ({
   ENTRY_ROW_PREFIX: 'launcher-entry-',
@@ -63,10 +76,10 @@ vi.mock('@/hooks/useAuthContext', () => ({
   }),
 }));
 
-// Offline: nothing here reaches the account; the store has its own sync test.
+// Offline unless a test says otherwise; the store has its own sync test.
 vi.mock('@/lib/networkUtils', async importOriginal => ({
   ...(await importOriginal<typeof import('@/lib/networkUtils')>()),
-  useOnlineStatus: () => false,
+  useOnlineStatus: () => state.online,
 }));
 
 const TOOLS: ShowToolItem[] = [
@@ -142,6 +155,9 @@ function renderLauncher() {
 beforeEach(() => {
   localStorage.clear();
   state.userId = 'ann';
+  state.online = false;
+  resetFavoritesSyncForTests();
+  state.account.mockReset();
   useShowToolFavoritesStore.setState({ userId: null, favorites: EMPTY_FAVORITES });
   Element.prototype.scrollIntoView = vi.fn();
   showPage();
@@ -187,6 +203,40 @@ describe('My Tools in Show tools (MYK9-3255)', () => {
     expect(screen.queryByTestId('launcher-tip')).toBeNull();
     // The original row stays in its group, starred.
     expect(star('show-tool-access-codes')).toHaveAttribute('data-starred', 'true');
+  });
+
+  /** An account read that answers only when the test says so. */
+  function slowAccount() {
+    let answer: (ids: string[]) => void = () => {};
+    state.online = true;
+    state.account.mockReturnValue(
+      new Promise(resolve => {
+        answer = ids => resolve({ data: { showToolFavorites: { ids, changedAt: 5 } } });
+      })
+    );
+    return (ids: string[]) => act(async () => answer(ids));
+  }
+
+  it('shows My Tools on the first open of a new device, once the account answers', async () => {
+    const answer = slowAccount();
+    renderLauncher();
+    await waitFor(() => expect(state.account).toHaveBeenCalledWith('ann'));
+    expect(strip()).toBeNull();
+
+    await answer(['show-tool-access-codes']);
+    await waitFor(() => expect(strip()).not.toBeNull());
+    expect(launcherRowLabels(strip() as HTMLElement)).toEqual(['Access codes']);
+  });
+
+  it('does not move the menu for a tool starred before the account answers', async () => {
+    const answer = slowAccount();
+    renderLauncher();
+    await waitFor(() => expect(state.account).toHaveBeenCalledWith('ann'));
+    fireEvent.click(star('show-tool-check-in-desk'));
+
+    await answer(['show-tool-access-codes']);
+    await waitFor(() => expect(readDeviceFavorites('ann').pending).toBe(false));
+    expect(strip()).toBeNull();
   });
 
   it('lists favorites in starred order, with the same badge, and starts the highlight there', async () => {

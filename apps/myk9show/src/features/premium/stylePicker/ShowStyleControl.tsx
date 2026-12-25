@@ -44,6 +44,8 @@ export function ShowStyleControl({ showId }: { showId: string }) {
 
   return (
     <StyleRow
+      // An open picker, its choice and its error belong to one show.
+      key={showId}
       picker={{
         showId,
         showName: show.name,

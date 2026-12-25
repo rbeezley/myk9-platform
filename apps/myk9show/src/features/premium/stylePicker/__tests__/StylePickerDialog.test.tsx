@@ -32,7 +32,9 @@ function renderPicker(overrides: Partial<StylePickerDialogProps> = {}) {
     onChoose: vi.fn().mockResolvedValue(undefined),
     ...overrides,
   };
-  return { props, ...render(<StylePickerDialog {...props} />) };
+  const view = render(<StylePickerDialog {...props} />);
+  const rerenderPicker = () => view.rerender(<StylePickerDialog {...props} />);
+  return { props, rerenderPicker, ...view };
 }
 
 const card = (name: string) => screen.getByRole('button', { name: new RegExp(`^${name}`) });
@@ -145,12 +147,15 @@ describe('StylePickerDialog (MYK9-3405)', () => {
 
   it('offers to save again once reconnected', async () => {
     online.current = false;
-    const { user } = renderPicker();
+    const { props, rerenderPicker, user } = renderPicker();
     await user.click(card('Heritage'));
-    online.current = true;
-    await user.click(card('Poster'));
+    expect(screen.getByRole('button', { name: 'Save Heritage' })).toBeDisabled();
 
-    expect(screen.getByRole('button', { name: 'Save Poster' })).toBeEnabled();
+    online.current = true;
+    rerenderPicker();
+    await user.click(screen.getByRole('button', { name: 'Save Heritage' }));
+
+    expect(props.onChoose).toHaveBeenCalledWith('heritage');
   });
 
   it('holds the choice still while it is being saved', async () => {

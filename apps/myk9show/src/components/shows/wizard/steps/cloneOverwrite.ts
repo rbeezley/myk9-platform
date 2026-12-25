@@ -4,8 +4,8 @@
  * only holds what the app filled in (the suggested name, the club she belongs to), clones
  * straight away as before.
  */
+import { isStyleChosen } from '@/features/premium/stylePicker/isStyleChosen';
 import type { WizardState } from '@/store/wizardStore';
-import { DEFAULT_PREMIUM_STYLE } from '@/types/premium-types';
 import { resolveBrowserTrialTimezone } from '@/features/registries';
 
 export interface CloneOverwriteItem {
@@ -58,7 +58,7 @@ export function listManualWork(draft: DraftSlice): CloneOverwriteItem[] {
   if (positive(show.juniorHandlerFee)) {
     items.push({ label: 'Junior handler fee', value: money(show.juniorHandlerFee) });
   }
-  if (!show.styleInherited && show.style !== undefined && show.style !== DEFAULT_PREMIUM_STYLE) {
+  if (isStyleChosen(show)) {
     items.push({ label: 'Premium style' });
   }
   if (show.timezone && show.timezone !== resolveBrowserTrialTimezone()) {

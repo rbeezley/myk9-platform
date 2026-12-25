@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor } from '@/test/utils/testUtils';
+import { act, render, screen, waitFor } from '@/test/utils/testUtils';
 import { ShowStyleControl } from '../ShowStyleControl';
 import { setSavedStyle } from '../savedStyle';
 
@@ -11,7 +11,10 @@ vi.mock('@/features/premium/showStylePersistence', async importOriginal => ({
   saveShowDraftStyle: save,
 }));
 vi.mock('@/hooks/useFastShowDetails', () => ({
-  useFastShowDetails: () => ({ show: show.current, isLoading: false }),
+  useFastShowDetails: (id: string) => ({
+    show: id === 'show-2' ? { id, name: 'Other Show', style: 'poster' } : show.current,
+    isLoading: false,
+  }),
 }));
 vi.mock('@/hooks/useAuthContext', () => ({
   useAuthContext: () => ({ user: { id: 'user-1' } }),
@@ -53,5 +56,21 @@ describe('ShowStyleControl (MYK9-3405)', () => {
     expect(await screen.findByText('Style: Heritage')).toBeInTheDocument();
     expect(screen.getByText('Draft')).toBeInTheDocument();
     expect(screen.getByText('Exhibitors see Field Guide.')).toBeInTheDocument();
+  });
+
+  it('leaves the next show alone when a save finishes after switching shows', async () => {
+    let fail: (error: Error) => void = () => {};
+    save.mockReturnValue(new Promise<void>((_, reject) => (fail = reject)));
+    const { user, rerender } = render(<ShowStyleControl showId="show-1" />);
+    await user.click(screen.getByRole('button', { name: 'Change style' }));
+    await user.click(await screen.findByRole('button', { name: /^Heritage/ }));
+    await user.click(screen.getByRole('button', { name: 'Save Heritage' }));
+
+    rerender(<ShowStyleControl showId="show-2" />);
+    await act(async () => fail(new Error('lost')));
+
+    expect(screen.getByText('Style: Poster')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 });

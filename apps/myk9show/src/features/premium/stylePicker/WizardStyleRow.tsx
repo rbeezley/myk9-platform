@@ -7,6 +7,7 @@ import {
 } from '@/types/premium-types';
 import { isScentWork } from './catalog';
 import { StyleRow } from './StyleRow';
+import { isStyleChosen } from './isStyleChosen';
 import { useLastPublishedStyle } from './useLastPublishedStyle';
 
 interface WizardStyleRowProps {
@@ -20,7 +21,7 @@ export function WizardStyleRow({ show, trialTypes, onUpdate }: WizardStyleRowPro
   const style = resolvePremiumStyle(show.style);
   const scentWork = isScentWork(trialTypes);
   // A style chosen before (here, or in an older draft) is never replaced.
-  const followsClub = show.styleInherited ?? style === DEFAULT_PREMIUM_STYLE;
+  const followsClub = !isStyleChosen(show);
   const last = useLastPublishedStyle(show.clubId, followsClub);
 
   useEffect(() => {

@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render } from '@/test/utils/testUtils';
 import { WizardStyleRow } from '../WizardStyleRow';
+import { isStyleChosen } from '../isStyleChosen';
 import type { PremiumStyle } from '@/types/premium-types';
 
 const last = vi.hoisted(() => ({ current: 'headline' as PremiumStyle }));
@@ -39,5 +40,10 @@ describe('WizardStyleRow default style (MYK9-3405)', () => {
     ['a picked default', { style: 'monogram' as const, styleInherited: false }],
   ])('keeps %s', (_, show) => {
     expect(renderRow(show)).not.toHaveBeenCalled();
+  });
+
+  it('counts a deliberately picked default as a choice a clone would lose', () => {
+    expect(isStyleChosen({ style: 'monogram', styleInherited: false })).toBe(true);
+    expect(isStyleChosen({ style: 'headline', styleInherited: true })).toBe(false);
   });
 });

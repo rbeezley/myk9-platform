@@ -15,10 +15,14 @@ export function lastPublishedStyle(shows: readonly Show[], clubId: string): Prem
   return latest ? resolvePremiumStyle(latest.experiencePublishedStyle) : null;
 }
 
-export function useLastPublishedStyle(clubId: string, enabled: boolean) {
+/** `undefined` until the club's shows are read, `null` when it has published none. */
+export function useLastPublishedStyle(
+  clubId: string,
+  enabled: boolean
+): PremiumStyle | null | undefined {
   const { data: shows } = useShowsQuery({ enabled: enabled && Boolean(clubId) });
   return useMemo(
-    () => (enabled && clubId && shows ? lastPublishedStyle(shows, clubId) : null),
+    () => (enabled && clubId && shows ? lastPublishedStyle(shows, clubId) : undefined),
     [enabled, clubId, shows]
   );
 }

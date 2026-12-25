@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/services/database/supabaseClient';
+import { resolvePremiumStyle } from '@/types/premium-types';
 import { classifyPremiumPublishState } from '@/features/show-workbench/premiumPublishState';
 
 export interface PublishInfo {
@@ -21,6 +22,8 @@ export interface PublishInfo {
   factsChanged?: boolean | null;
   /** Whether the exhibitor-facing experience snapshot is published. */
   experienceIsPublished: boolean | null;
+  /** MYK9-3405: the saved style differs from the published one. The fingerprint leaves style out. */
+  styleChanged?: boolean;
   /** False only when the migration's versioned publish API is not installed. */
   versionedSchemaAvailable?: boolean;
 }
@@ -79,7 +82,7 @@ function laterOf(a: string | null, b: string | null): string | null {
 }
 
 const PUBLISH_COLUMNS_BASE =
-  'published_premium_url, published_premium_at, updated_at, experience_is_published';
+  'published_premium_url, published_premium_at, updated_at, experience_is_published, style, experience_published_style';
 
 /** Newest schema first; each older one is what a database that has not had a migration serves. */
 const PUBLISH_COLUMN_SETS = [
@@ -116,6 +119,12 @@ async function readFactsChanged(
   } catch {
     return null;
   }
+}
+
+function isStyleUnpublished(row: Record<string, unknown> | null): boolean {
+  const published = row?.experience_published_style;
+  if (!row?.experience_is_published || typeof published !== 'string') return false;
+  return resolvePremiumStyle(row.style as string | null) !== resolvePremiumStyle(published);
 }
 
 export async function fetchPublishInfo(showId: string): Promise<PublishInfo> {
@@ -174,6 +183,7 @@ export async function fetchPublishInfo(showId: string): Promise<PublishInfo> {
     publishedAt,
     updatedAt,
     factsChanged,
+    styleChanged: isStyleUnpublished(row),
     experienceIsPublished: (row?.experience_is_published as boolean | null) ?? null,
     versionedSchemaAvailable,
   };

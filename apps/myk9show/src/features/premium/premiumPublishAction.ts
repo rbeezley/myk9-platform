@@ -74,12 +74,13 @@ export function derivePremiumPublish({
   );
   const stale =
     showStaleBadge &&
-    classifyPremiumPublishState({
-      publishedPremiumUrl: publishedLocator,
-      publishedPremiumAt: publishedAt,
-      updatedAt: info?.updatedAt,
-      factsChanged: info?.factsChanged,
-    }) === 'published-stale';
+    ((hasPublishedPremium && info?.styleChanged === true) ||
+      classifyPremiumPublishState({
+        publishedPremiumUrl: publishedLocator,
+        publishedPremiumAt: publishedAt,
+        updatedAt: info?.updatedAt,
+        factsChanged: info?.factsChanged,
+      }) === 'published-stale');
   const landingUnpublished = showStaleBadge && info?.experienceIsPublished === false;
   const needsRepublish = stale || landingUnpublished;
 

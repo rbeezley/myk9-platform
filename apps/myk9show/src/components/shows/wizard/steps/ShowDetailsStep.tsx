@@ -276,12 +276,13 @@ export const ShowDetailsStep: React.FC<ShowDetailsStepProps> = ({
                 juniorHandlerFeeEditable={!isExistingShow}
               />
 
-              <WizardStyleRow
-                show={show}
-                trialTypes={trials.map(trial => trial.trialType)}
-                isExistingShow={isExistingShow}
-                onUpdate={updateShowData}
-              />
+              {!isExistingShow && (
+                <WizardStyleRow
+                  show={show}
+                  trialTypes={trials.map(trial => trial.trialType)}
+                  onUpdate={updateShowData}
+                />
+              )}
 
               <MoreOptionsSection show={show} onUpdate={updateShowData} />
             </>

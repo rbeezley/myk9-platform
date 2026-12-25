@@ -7,7 +7,9 @@ const controlMock = vi.hoisted(() => vi.fn());
 vi.mock('../usePremiumPublishControl', () => ({
   usePremiumPublishControl: controlMock,
 }));
-vi.mock('../stylePicker/ShowStyleControl', () => ({ ShowStyleControl: () => null }));
+vi.mock('../stylePicker/ShowStyleControl', () => ({
+  ShowStyleControl: ({ showId }: { showId: string }) => <div>style row for {showId}</div>,
+}));
 vi.mock('../usePublishInfo', () => ({ openPublishedPremium: vi.fn() }));
 
 function control(hasPublishedPremium: boolean) {
@@ -29,6 +31,16 @@ function control(hasPublishedPremium: boolean) {
 describe('PremiumDownloadCard publish button', () => {
   beforeEach(() => {
     controlMock.mockReset();
+  });
+
+  it('shows the style row to a manager only (MYK9-3405)', () => {
+    controlMock.mockReturnValue(control(true));
+    const view = render(<PremiumDownloadCard showId="s1" canManageShow />);
+    expect(screen.getByText('style row for s1')).toBeInTheDocument();
+    view.unmount();
+
+    render(<PremiumDownloadCard showId="s1" canManageShow={false} />);
+    expect(screen.queryByText('style row for s1')).not.toBeInTheDocument();
   });
 
   it('lets the generate button wrap its label (MYK9-3253)', () => {

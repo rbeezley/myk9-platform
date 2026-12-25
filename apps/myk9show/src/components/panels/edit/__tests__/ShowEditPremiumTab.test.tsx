@@ -19,6 +19,9 @@ let accentMock: string | null = null;
 let accentLoadingMock = false;
 
 vi.mock('@/components/ui/tabs', () => import('../../../common/__tests__/mockTabs'));
+vi.mock('@/features/premium/stylePicker/ShowStyleControl', () => ({
+  ShowStyleControl: ({ showId }: { showId: string }) => <div>style row for {showId}</div>,
+}));
 vi.mock('react-router-dom', () => ({
   Link: ({ to, children, ...props }: { to: string; children: ReactNode }) => (
     <a href={to} {...props}>
@@ -119,7 +122,7 @@ describe('ShowEditPremiumTab', () => {
       />
     );
 
-    expect(screen.getByRole('button', { name: 'Change style' })).toBeInTheDocument();
+    expect(screen.getByText('style row for show-1')).toBeInTheDocument();
   });
 
   it("carries the show's accent color into the offline draft", () => {
@@ -933,22 +936,5 @@ describe('ShowEditPremiumTab ASCA show details (MYK9-2290)', () => {
     const show = (premiumEditorProps.at(-1)?.initialPremium as GeneratedPremium).show;
     expect(show.scentsByLevel).toBe('Birch');
     expect(show.ascaSanctionStatus).toBeNull();
-  });
-});
-
-describe('ShowEditPremiumTab current style', () => {
-  it('names the style as the picker does, not by its stored value', () => {
-    render(
-      <ShowEditPremiumTab
-        data={{ ...baseData, style: 'fieldGuide' }}
-        clubId="c1"
-        showOrg="AKC"
-        isActive
-        handleCheckboxChange={vi.fn(() => vi.fn())}
-        handleValueChange={vi.fn(() => vi.fn())}
-      />
-    );
-    expect(screen.getByText('Style: Field Guide')).toBeInTheDocument();
-    expect(screen.queryByText('fieldGuide')).not.toBeInTheDocument();
   });
 });

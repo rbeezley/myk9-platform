@@ -43,7 +43,8 @@ export default function StylePickerDialog({
   mode,
   onChoose,
 }: StylePickerDialogProps) {
-  const isPhone = useMediaQuery('(max-width: 767px)');
+  // Below this the list and a readable preview cannot sit side by side.
+  const isPhone = useMediaQuery('(max-width: 1023px)');
   const [selected, setSelected] = useState<PremiumStyle>(value);
   const [tab, setTab] = useState<PreviewTab>('page');
   const [phoneView, setPhoneView] = useState<'list' | 'preview'>('list');
@@ -210,7 +211,6 @@ export default function StylePickerDialog({
                     </p>
                   )}
                   <p className="text-sm sm:text-base">{ALSO_CHANGES}</p>
-                  {mode === 'form' && showId && <p>Save the show to keep your choice.</p>}
                   {cannotSave && <p>Reconnect to save a style.</p>}
                   {error && (
                     <p role="alert" className="text-destructive">

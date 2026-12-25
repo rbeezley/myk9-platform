@@ -4,6 +4,8 @@ import { ShowStyleSaveError } from '@/features/premium/showStylePersistence';
 import StylePickerDialog, { type StylePickerDialogProps } from '../StylePickerDialog';
 
 const publish = vi.hoisted(() => vi.fn());
+const online = vi.hoisted(() => ({ current: true }));
+vi.mock('@/hooks/useNetworkStatus', () => ({ useIsOnline: () => online.current }));
 
 vi.mock('@/features/premium/usePremiumPublishControl', () => ({
   usePremiumPublishControl: () => ({
@@ -36,6 +38,7 @@ const card = (name: string) => screen.getByRole('button', { name: new RegExp(`^$
 describe('StylePickerDialog (MYK9-3405)', () => {
   beforeEach(() => {
     publish.mockReset();
+    online.current = true;
   });
 
   it('offers all eight styles in the approved order, Field Guide recommended for scent work', () => {
@@ -101,6 +104,29 @@ describe('StylePickerDialog (MYK9-3405)', () => {
 
     expect(props.onChoose).toHaveBeenCalledWith('poster');
     expect(props.onClose).toHaveBeenCalled();
+  });
+
+  it('does not offer to save while offline', async () => {
+    online.current = false;
+    const { user } = renderPicker();
+
+    await user.click(card('Heritage'));
+
+    expect(screen.getByRole('button', { name: 'Save Heritage' })).toBeDisabled();
+    expect(screen.getByText('Reconnect to save a style.')).toBeInTheDocument();
+  });
+
+  it('does not claim nothing changed after an ambiguous save error', async () => {
+    const { user } = renderPicker({
+      onChoose: vi.fn().mockRejectedValue(new Error('server response was lost')),
+    });
+
+    await user.click(card('Heritage'));
+    await user.click(screen.getByRole('button', { name: 'Save Heritage' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'We could not confirm whether the style was saved.'
+    );
   });
 
   it('keeps the picker open and repeats the guidance when the save is refused', async () => {

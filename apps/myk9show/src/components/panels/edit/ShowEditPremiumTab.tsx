@@ -11,14 +11,10 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { TabsContent } from '@/components/ui/tabs';
 import { usePublishedExperienceContent } from '@/features/experience/usePublishedExperienceContent';
 import { PremiumContentEditor } from '@/features/premium/PremiumContentEditor';
-import { StyleRow } from '@/features/premium/stylePicker/StyleRow';
-import { useShowScentWork } from '@/features/premium/stylePicker/useShowScentWork';
+import { ShowStyleControl } from '@/features/premium/stylePicker/ShowStyleControl';
+import { useSavedStyle } from '@/features/premium/stylePicker/savedStyle';
 import type { ShowExperienceSnapshot } from '@/features/experience/experienceSnapshot';
-import {
-  resolvePremiumStyle,
-  type GeneratedPremium,
-  type PremiumStyle,
-} from '@/types/premium-types';
+import { type GeneratedPremium, type PremiumStyle } from '@/types/premium-types';
 import { normalizeEntryLimit } from '@/features/premium/premiumEntryLimit';
 import { getEntryWindowTimezone } from '@/utils/entryWindowDate';
 import { usePremiumFacts } from '@/features/premium/usePremiumFacts';
@@ -67,7 +63,8 @@ export function ShowEditPremiumTab({
 }: ShowEditPremiumTabProps) {
   const hasShowId = typeof data.id === 'string' && data.id.length > 0;
   const showId = hasShowId ? (data.id as string) : undefined;
-  const scentWork = useShowScentWork(showId ?? '');
+  const savedStyle = useSavedStyle(showId ?? '');
+  const style = savedStyle ?? data.style;
   const { data: fetchedPublishedContent, isLoading: publishedContentLoading } =
     usePublishedExperienceContent(hasShowId ? (data.id as string) : undefined);
   const publishedContent = data.experiencePublishedContent ?? fetchedPublishedContent ?? null;
@@ -112,7 +109,7 @@ export function ShowEditPremiumTab({
       // templateId null: a published show's cover edits never write to the club's shared template.
       return {
         ...applyEditorCopyToPremium(serverFacts, {
-          style: data.style || 'monogram',
+          style: style || 'monogram',
           // MYK9-2216: a snapshot built for another organization carries nothing over.
           supplemental:
             publishedContent.org === showOrg
@@ -133,7 +130,7 @@ export function ShowEditPremiumTab({
       ? queryClient.getQueryData<ShowJudgeAffiliation[]>([PREMIUM_JUDGE_AFFILIATIONS_KEY, showId])
       : undefined;
     const draft = buildLocalPremiumDraft(
-      data,
+      { ...data, style },
       showOrg,
       publishedContent,
       new Map((cachedAffiliations ?? []).map(judge => [judge.id, judge.affiliation])),
@@ -142,6 +139,7 @@ export function ShowEditPremiumTab({
     return draft && officials ? applyOfficialsToPremium(draft, officials) : draft;
   }, [
     data,
+    style,
     publishedContent,
     showOrg,
     officials,
@@ -175,18 +173,9 @@ export function ShowEditPremiumTab({
           </p>
         </CardHeader>
         <CardContent>
+          {/* Saves at once: the style is not part of this form's own save. */}
           {showId ? (
-            <StyleRow
-              picker={{
-                showId,
-                showName: data.name,
-                value: resolvePremiumStyle(data.style),
-                published: null,
-                scentWork,
-                mode: 'form',
-                onChoose: style => handleValueChange('style')(style),
-              }}
-            />
+            <ShowStyleControl showId={showId} />
           ) : (
             <Alert>
               <AlertDescription>
@@ -238,7 +227,7 @@ export function ShowEditPremiumTab({
               showOrg={showOrg}
               {...(regenerateBlockedReason ? { regenerateBlockedReason } : {})}
               unsavedShowInputs={hasUnsavedNarrativeInputs(savedFormData, data)}
-              style={(data.style || 'monogram') as PremiumStyle}
+              style={(style || 'monogram') as PremiumStyle}
               active={isActive}
               {...(initialPremium ? { initialPremium } : {})}
               deferGeneration={

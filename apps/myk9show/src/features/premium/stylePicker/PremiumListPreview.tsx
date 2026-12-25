@@ -32,9 +32,11 @@ export default function PremiumListPreview({
               ? 'Sample cover. Reconnect to see your own premium list.'
               : failed
                 ? "We couldn't build your premium list just now. This is a sample cover."
-                : url
+                : url && canEmbed
                   ? `Your premium list in ${name}.`
-                  : 'Building your premium list…'}
+                  : url
+                    ? `Sample cover in ${name}. Open full PDF to see yours.`
+                    : 'Building your premium list…'}
         </p>
         {url && (
           <a

@@ -104,6 +104,18 @@ test.describe('Trial Secretary - Show Creation Wizard', () => {
     await page.getByRole('button', { name: 'Change style' }).click();
     const picker = page.getByRole('dialog');
     await expect(picker.getByRole('listitem')).toHaveCount(8);
+    for (const name of [
+      'Monogram',
+      'Field Guide',
+      'Magazine',
+      'Poster',
+      'Heritage',
+      'Gazette',
+      'Banner',
+      'Headline',
+    ]) {
+      await expect(picker.getByRole('button', { name: new RegExp(`^${name}`) })).toBeVisible();
+    }
     await picker.getByRole('button', { name: 'Close' }).click();
 
     await selectRange(page, page.getByRole('button', { name: /Entry Period/i }), {

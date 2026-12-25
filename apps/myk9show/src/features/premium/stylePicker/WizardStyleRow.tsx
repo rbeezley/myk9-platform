@@ -1,6 +1,10 @@
 import { useEffect } from 'react';
 import type { ShowDraft } from '@/store/wizardStore';
-import { resolvePremiumStyle, type PremiumStyle } from '@/types/premium-types';
+import {
+  DEFAULT_PREMIUM_STYLE,
+  resolvePremiumStyle,
+  type PremiumStyle,
+} from '@/types/premium-types';
 import { isScentWork } from './catalog';
 import { StyleRow } from './StyleRow';
 import { useLastPublishedStyle } from './useLastPublishedStyle';
@@ -8,24 +12,20 @@ import { useLastPublishedStyle } from './useLastPublishedStyle';
 interface WizardStyleRowProps {
   show: ShowDraft;
   trialTypes: ReadonlyArray<string | null | undefined>;
-  /** True when the wizard is adding to a saved show, whose style is left as it is. */
-  isExistingShow: boolean;
   onUpdate: (patch: Partial<ShowDraft>) => void;
 }
 
 /** Create Show: a new show starts in the club's last published style until one is picked. */
-export function WizardStyleRow({
-  show,
-  trialTypes,
-  isExistingShow,
-  onUpdate,
-}: WizardStyleRowProps) {
-  const last = useLastPublishedStyle(show.clubId, !isExistingShow && !show.stylePicked);
+export function WizardStyleRow({ show, trialTypes, onUpdate }: WizardStyleRowProps) {
+  const last = useLastPublishedStyle(show.clubId, !show.stylePicked);
   const style = resolvePremiumStyle(show.style);
   const scentWork = isScentWork(trialTypes);
 
   useEffect(() => {
-    if (last && last !== style) onUpdate({ style: last });
+    // `undefined` is "not read yet"; `null` is a club that has never published.
+    if (last === undefined) return;
+    const wanted = last ?? DEFAULT_PREMIUM_STYLE;
+    if (wanted !== style) onUpdate({ style: wanted });
   }, [last, style, onUpdate]);
 
   return (

@@ -40,7 +40,8 @@ import {
   wizardEditShowUpdates,
   transformWizardDataToShow,
 } from './showCreationWizardTransformers';
-import { grantShowOfficials, officialsDeferredOfflineMessage } from './grantShowOfficials';
+import { saveWizardShowOfficials } from './saveWizardShowOfficials';
+import { publishInfoQueryKey } from '@/features/premium/usePublishInfo';
 import {
   completePartialShowSave,
   isOfficialsNotAssignedError,
@@ -367,6 +368,7 @@ export function useShowCreationWizardActions({
         // writes the difference from it. Not the live store, which can gain
         // judges after the draft was built and would turn them into removals.
         const loadedJudges = wizardEditJudgeBaseline();
+        const loadedOfficials = useWizardStore.getState().editBaselineOfficials;
 
         // Save to show store and get the real DB UUID back
         let savedShow: Show;
@@ -435,19 +437,19 @@ export function useShowCreationWizardActions({
         warnEntryAcceptanceNeedsConnection(notifications);
         warnCloneSettingsNeedConnection(notifications, editMode);
 
-        // Grant official roles scoped to the show. Throws
-        // OfficialsNotAssignedError on failure (a PARTIAL success -- the show
-        // exists), and defers instead of failing when offline.
-        const { deferredOffline } = await grantShowOfficials({
+        // A new show throws OfficialsNotAssignedError on failure (a PARTIAL success -- the
+        // show exists); an existing show replaces changed officials and reports here.
+        // Both defer instead of failing when offline.
+        const officialsSaved = await saveWizardShowOfficials({
           showId: realShowId,
+          isEdit: Boolean(editMode?.showId),
           officials: show.officials,
+          baseline: loadedOfficials,
           isOnline,
         });
         queryClient.invalidateQueries({ queryKey: ['shows', realShowId, 'officials'] });
         queryClient.invalidateQueries({ queryKey: queryKeys.showOfficialsReports(realShowId) });
-        if (deferredOffline > 0) {
-          notifications.warning(officialsDeferredOfflineMessage(deferredOffline));
-        }
+        queryClient.invalidateQueries({ queryKey: publishInfoQueryKey(realShowId) });
 
         // Second sync pass to flush the child INSERTs (trials/classes) we just
         // queued. Fire-and-forget — any failure flows through the global
@@ -489,7 +491,7 @@ export function useShowCreationWizardActions({
 
         // Edit saves return to the existing show; creation saves may use the
         // overlay instead of a toast so one-time passcodes remain visible.
-        if (!judgesSaved) {
+        if (!judgesSaved || !officialsSaved) {
           // The warning above already says what saved and what did not.
         } else if (editMode?.showId) {
           notifications.success(`${savedShow.name} saved`);

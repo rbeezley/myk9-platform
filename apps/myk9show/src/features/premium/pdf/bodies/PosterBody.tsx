@@ -46,6 +46,8 @@ export function PosterBody({ data, tokens }: Props) {
     marginBottom: 18,
   };
   const sectionGap = { marginBottom: 22 };
+  // Judges are a short list of names, set close (MYK9-3485).
+  const judgeStyle = { ...bodyStyle, marginBottom: 4 };
 
   // An empty fact prints nothing: no placeholder, no dangling "Opens · Closes" (MYK9-2053).
   const entryWindowText = [
@@ -175,11 +177,11 @@ export function PosterBody({ data, tokens }: Props) {
               {trial.eventNumber ? ` · Event ${trial.eventNumber}` : ''}
             </Text>
             {trial.judges[0] && (
-              <Text style={bodyStyle}>Judged by {judgeLine(trial.judges[0], trial)}</Text>
+              <Text style={judgeStyle}>Judged by {judgeLine(trial.judges[0], trial)}</Text>
             )}
           </View>
           {trial.judges.slice(1).map((j, ji) => (
-            <Text key={ji} style={bodyStyle} wrap={false}>
+            <Text key={ji} style={judgeStyle} wrap={false}>
               {judgeLine(j, trial)}
             </Text>
           ))}

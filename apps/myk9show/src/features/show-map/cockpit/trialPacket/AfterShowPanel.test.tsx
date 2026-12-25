@@ -12,15 +12,16 @@ const mocks = vi.hoisted(() => ({
   buildAfterShowDocuments: vi.fn(),
   savePdf: vi.fn(),
   registryId: 'AKC',
+  officialsFetching: false,
 }));
 
 vi.mock('sonner', () => ({ toast: Object.assign(vi.fn(), { error: vi.fn() }) }));
 vi.mock('@/hooks/useFastShowDetails', () => ({ useFastShowDetails: () => ({ show: SHOW }) }));
 vi.mock('@/hooks/queries/useTrialOfficials', () => ({
-  useTrialOfficials: () => ({ data: null, isLoading: false }),
+  useTrialOfficials: () => ({ data: null, isFetching: mocks.officialsFetching }),
 }));
 vi.mock('@/hooks/queries/useUKCTrialReportContext', () => ({
-  useUKCTrialReportContext: () => ({ data: null, isLoading: false }),
+  useUKCTrialReportContext: () => ({ data: null, isFetching: false }),
 }));
 const TRIALS_BY_REGISTRY = new Map<string, DbTrial[]>();
 vi.mock('@/hooks/queries/useReportData', () => ({
@@ -73,6 +74,7 @@ function renderPanel(registryId: string) {
 describe('after-show packet panel', () => {
   beforeEach(async () => {
     vi.clearAllMocks();
+    mocks.officialsFetching = false;
     mocks.printIframeAndWait.mockResolvedValue(true);
     mocks.buildAfterShowDocuments.mockResolvedValue({
       reportsHtml: '<html><body><p>Catalog</p></body></html>',
@@ -81,6 +83,16 @@ describe('after-show packet panel', () => {
       formNames: ['AKC Trial Secretary Report'],
       notes: ["AKC Judge's Report could not be built."],
     });
+  });
+
+  // MYK9-3513: officials being re-read may still be the previous Chair.
+  it('builds nothing while the officials are being re-read', async () => {
+    mocks.officialsFetching = true;
+    renderPanel('AKC');
+
+    expect(await screen.findByRole('button', { name: /Registry forms/ })).toBeInTheDocument();
+    await new Promise(resolve => setTimeout(resolve, 100));
+    expect(mocks.buildAfterShowDocuments).not.toHaveBeenCalled();
   });
 
   it("opens on the trial's registry, lists what is in each part, and says what could not be built", async () => {

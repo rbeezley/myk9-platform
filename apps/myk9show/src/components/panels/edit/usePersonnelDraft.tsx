@@ -5,6 +5,7 @@
 
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
+import { queryKeys } from '@/lib/queryClient';
 import { publishInfoQueryKey } from '@/features/premium/usePublishInfo';
 import { COMMITTEE_QUERY_KEY } from '@/components/committee/useCommittee';
 import { savePersonnel } from './savePersonnel';
@@ -123,6 +124,7 @@ export function usePersonnelDraftState(showId: string): PersonnelDraftApi {
     if (result.wroteOfficials) {
       refreshes.push(
         queryClient.invalidateQueries({ queryKey: ['shows', showId, 'officials'] }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.showOfficialsReports(showId) }),
         queryClient.invalidateQueries({ queryKey: publishInfoQueryKey(showId) })
       );
     }

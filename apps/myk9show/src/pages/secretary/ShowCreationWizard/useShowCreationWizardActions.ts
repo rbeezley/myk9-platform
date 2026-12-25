@@ -16,6 +16,7 @@ import type { SelfNavigationRef } from '@/components/navigation/UnsavedChangesRo
 import { useQueryClient } from '@tanstack/react-query';
 import type { ShowPasscodes } from '@myk9/core';
 import { logger } from '@/services/LoggingService';
+import { queryKeys } from '@/lib/queryClient';
 import { copyCloneShowSettings, warnCloneSettingsNeedConnection } from './copyCloneShowSettings';
 import { notifications } from '@/lib/notifications';
 import { useWizardStore } from '@/store/wizardStore';
@@ -443,6 +444,7 @@ export function useShowCreationWizardActions({
           isOnline,
         });
         queryClient.invalidateQueries({ queryKey: ['shows', realShowId, 'officials'] });
+        queryClient.invalidateQueries({ queryKey: queryKeys.showOfficialsReports(realShowId) });
         if (deferredOffline > 0) {
           notifications.warning(officialsDeferredOfflineMessage(deferredOffline));
         }

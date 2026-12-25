@@ -46,7 +46,7 @@ export function AfterShowPanelBody({ showId, trialId }: { showId: string; trialI
   const ids = afterShowReportsFor(registryId);
   const officials = useTrialOfficials(show?.id, ids.forms.length > 0);
   const ukcContext = useUKCTrialReportContext(show?.id, registryId === 'UKC');
-  const hostedSettled = !officials.isLoading && (registryId !== 'UKC' || !ukcContext.isLoading);
+  const hostedSettled = !officials.isFetching && (registryId !== 'UKC' || !ukcContext.isFetching);
 
   const [attempt, setAttempt] = useState(0);
   const inputs = useMemo(

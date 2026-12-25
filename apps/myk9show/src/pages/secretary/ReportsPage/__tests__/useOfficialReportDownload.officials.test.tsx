@@ -12,8 +12,9 @@ const actionMock = vi.fn();
 vi.mock('@/hooks/queries/useTrialOfficials', () => ({
   useTrialOfficials: (...args: unknown[]) => useTrialOfficialsMock(...args),
 }));
+const ukcRead = vi.fn(() => ({ data: undefined, isFetching: false }));
 vi.mock('@/hooks/queries/useUKCTrialReportContext', () => ({
-  useUKCTrialReportContext: () => ({ data: undefined, isLoading: false }),
+  useUKCTrialReportContext: () => ukcRead(),
 }));
 vi.mock('../useAKCOfficialPdfAction', () => ({
   useAKCOfficialPdfAction: (input: unknown) => {
@@ -66,6 +67,7 @@ function run(reportType: string, registry: string, trialId = 'trial-1') {
   return actionMock.mock.lastCall![0] as {
     officialPdfProps: ReportProps | null;
     officialsLoading: boolean;
+    ukcTrialReportContextLoading: boolean;
   };
 }
 
@@ -78,7 +80,7 @@ describe('useOfficialReportDownload officials (MYK9-1386)', () => {
   it.each(['trial-chairman-report', 'trial-secretary-report'])(
     'merges the officials into the %s props for an AKC trial',
     reportType => {
-      useTrialOfficialsMock.mockReturnValue({ data: officials, isLoading: false });
+      useTrialOfficialsMock.mockReturnValue({ data: officials, isFetching: false });
       const input = run(reportType, 'AKC');
 
       expect(useTrialOfficialsMock).toHaveBeenLastCalledWith('show-1', true);
@@ -88,12 +90,12 @@ describe('useOfficialReportDownload officials (MYK9-1386)', () => {
   );
 
   it('passes the in-flight read as officialsLoading', () => {
-    useTrialOfficialsMock.mockReturnValue({ data: undefined, isLoading: true });
+    useTrialOfficialsMock.mockReturnValue({ data: undefined, isFetching: true });
     expect(run('trial-chairman-report', 'AKC').officialsLoading).toBe(true);
   });
 
   it('does not read officials for a UKC trial', () => {
-    useTrialOfficialsMock.mockReturnValue({ data: undefined, isLoading: false });
+    useTrialOfficialsMock.mockReturnValue({ data: undefined, isFetching: false });
     const input = run('trial-secretary-report', 'UKC');
 
     expect(useTrialOfficialsMock).toHaveBeenLastCalledWith('show-1', false);
@@ -101,14 +103,26 @@ describe('useOfficialReportDownload officials (MYK9-1386)', () => {
   });
 
   it("does not read officials for 'all' trials", () => {
-    useTrialOfficialsMock.mockReturnValue({ data: undefined, isLoading: false });
+    useTrialOfficialsMock.mockReturnValue({ data: undefined, isFetching: false });
     run('trial-chairman-report', 'AKC', 'all');
     expect(useTrialOfficialsMock).toHaveBeenLastCalledWith('show-1', false);
   });
 
   it('does not read officials for another official report', () => {
-    useTrialOfficialsMock.mockReturnValue({ data: undefined, isLoading: false });
+    useTrialOfficialsMock.mockReturnValue({ data: undefined, isFetching: false });
     run('akc-judge-report', 'AKC');
     expect(useTrialOfficialsMock).toHaveBeenLastCalledWith('show-1', false);
+  });
+
+  // MYK9-3513: cached officials being re-read may be the previous Chair.
+  it('holds the download while cached officials are re-read', () => {
+    useTrialOfficialsMock.mockReturnValue({ data: officials, isFetching: true });
+    expect(run('trial-chairman-report', 'AKC').officialsLoading).toBe(true);
+  });
+
+  it('holds the UKC download while its officials are re-read', () => {
+    useTrialOfficialsMock.mockReturnValue({ data: undefined, isFetching: false });
+    ukcRead.mockReturnValueOnce({ data: undefined, isFetching: true });
+    expect(run('trial-secretary-report', 'UKC').ukcTrialReportContextLoading).toBe(true);
   });
 });

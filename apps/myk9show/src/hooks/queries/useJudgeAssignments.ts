@@ -300,24 +300,28 @@ export interface JudgeAssignmentsResult {
 
 /** All confirmed/invited class assignments for the signed-in judge, sorted by scheduled time. */
 export function useJudgeAssignments(): JudgeAssignmentsResult {
-  const { userWithRoles } = useAuthContext();
-  const personId = userWithRoles?.databaseUserId ?? '';
+  // `personId`, not `userWithRoles.databaseUserId`: it is cached on the device, so a
+  // cold offline start still knows whose classes to read (MYK9-3512).
+  const { personId } = useAuthContext();
 
-  const { data, isLoading, isFetching, isError, error, refetch } = useQuery({
-    queryKey: queryKeys.judges.assignments(personId),
+  const { data, isPending, isFetching, isError, error, refetch } = useQuery({
+    queryKey: queryKeys.judges.assignments(personId ?? ''),
     enabled: !!personId,
     // Class status changes while the judge is in the ring; refresh on every
     // return to the dashboard so "Continue Judging" doesn't go stale.
     refetchOnMount: 'always',
-    queryFn: () => fetchJudgeAssignments(personId),
+    // MYK9-3512: the read starts on the device, so it must run with no connection too.
+    networkMode: 'always',
+    queryFn: () => fetchJudgeAssignments(personId ?? ''),
   });
 
-  // databaseUserId resolves asynchronously after sign-in; while it is missing
-  // the query is disabled and React Query reports isLoading=false, which would
-  // flash "no assignments" at the judge. Treat unresolved identity as loading.
+  // Loading means "not answered yet", so the empty state only follows a real
+  // answer (MYK9-3512). `isPending` covers the disabled query while personId
+  // is still resolving, and a retry React Query is holding back; its `isLoading`
+  // is false in both.
   return {
     assignments: data ?? [],
-    isLoading: isLoading || !personId,
+    isLoading: isPending,
     isFetching,
     isError,
     error: error instanceof Error ? error.message : error ? String(error) : null,

@@ -14,11 +14,11 @@ import {
 import type { ReplicatedJudgeAssignment } from '@/services/replication';
 
 // ── Auth context mock ──────────────────────────────────────────────────────────
-const mockDatabaseUserId = vi.hoisted(() => ({ current: 'person-123' as string | undefined }));
+const mockPersonId = vi.hoisted(() => ({ current: 'person-123' as string | undefined }));
 
 vi.mock('@/hooks/useAuthContext', () => ({
   useAuthContext: () => ({
-    userWithRoles: { databaseUserId: mockDatabaseUserId.current },
+    personId: mockPersonId.current ?? null,
   }),
 }));
 
@@ -331,7 +331,7 @@ describe('useJudgeAssignments', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockShowsIn.mockReset();
-    mockDatabaseUserId.current = 'person-123';
+    mockPersonId.current = 'person-123';
     // Default: no class rows replicated → dashboard uses the embedded snapshot.
     mockClassesGetAll.mockResolvedValue([]);
     mockEntriesSync.mockResolvedValue({ success: true });
@@ -568,7 +568,7 @@ describe('useJudgeAssignments', () => {
   });
 
   it('reports loading (not empty) while the judge identity is still resolving', () => {
-    mockDatabaseUserId.current = undefined;
+    mockPersonId.current = undefined;
 
     const { result } = renderHook(() => useJudgeAssignments(), { wrapper: createWrapper() });
 

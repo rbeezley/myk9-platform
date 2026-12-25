@@ -245,7 +245,7 @@ describe('registration name editing', () => {
 describe('RegistrationsSection certificate', () => {
   // MYK9-3531: no screen can upload a certificate, so there is nothing to download.
   it('offers no certificate download, even for a row that carries a certificate value', () => {
-    mocks.registrations.mockReturnValueOnce([
+    mocks.registrations.mockReturnValue([
       {
         id: 'registration-1',
         organization: 'AKC',

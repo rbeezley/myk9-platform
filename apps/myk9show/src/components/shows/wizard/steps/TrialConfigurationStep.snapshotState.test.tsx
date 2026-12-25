@@ -227,7 +227,7 @@ describe('TrialConfigurationStep existing snapshot state', () => {
               },
             ],
             trialView,
-            'AKC'
+            { organization: 'AKC' }
           )}
           expanded
           onToggle={vi.fn()}

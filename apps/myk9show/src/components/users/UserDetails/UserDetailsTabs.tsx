@@ -10,8 +10,12 @@ import { AddDogPanel } from '@/components/panels/edit';
 import { getDogDisplayName, type User, type Dog } from '@/types/dog-types';
 import { useDogStoreCompat } from '@/hooks/useDogStoreCompat';
 import { useAuthContext, getPrimaryRole } from '@/hooks/useAuthContext';
-import { mapDogToDogInput } from '@/services/mappers/dogMappers';
-import { saveDogPhoto, formatDisplayDate } from '@/components/dogs/DogDetailsMain/utils';
+import { PanelSaveHandledError } from '@/components/panels/edit/panelSaveErrors';
+import {
+  convertDogToDogInput,
+  saveDogPhoto,
+  formatDisplayDate,
+} from '@/components/dogs/DogDetailsMain/utils';
 import { selectOwnedDogs } from '@/utils/dogOwnership';
 import { useCanDeleteDog } from '@/hooks/useRoleBasedData';
 import { DeleteObjectDialog, dogDeleteDetail } from '@/features/delete';
@@ -40,7 +44,12 @@ const PeopleDetailsTabs: React.FC<PeopleDetailsTabsProps> = ({ selectedUser }) =
   // Handler for saving dog edits from DogEditPanel
   const handleSaveDogEdit = async (updatedDogData: Partial<Dog>) => {
     if (!dogToEdit) return;
-    await updateDog(dogToEdit.id, mapDogToDogInput({ ...dogToEdit, ...updatedDogData } as Dog));
+    const input = convertDogToDogInput(updatedDogData, dogToEdit);
+    // Read-only in this panel: sending the opening snapshot could undo a newer correction.
+    delete input.registrations;
+    const saved = await updateDog(dogToEdit.id, input);
+    // updateDog has already told the user why; keep the panel open with their edits.
+    if (!saved) throw new PanelSaveHandledError();
     setIsEditDialogOpen(false);
     setDogToEdit(null);
   };

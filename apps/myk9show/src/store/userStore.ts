@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
-import type { User, JudgeInfo } from '@/types/user-types';
+import type { User } from '@/types/user-types';
+import type { UserInput, UserStore } from './userStoreTypes';
 // import type { Dog } from '@/types/dog-types'; // Unused import
 import { getOptimalStorage } from '@/services/database/storage-adapter';
 // syncService removed - using database-first approach
@@ -20,97 +21,9 @@ import {
   stripPeopleContacts,
   withoutContacts,
 } from './userStoreContactRedaction';
+import { ensureHydrated, readDirectoryStamp } from './userStoreDirectoryReuse';
 
-// Input types for creating/updating users
-export interface UserInput {
-  firstName: string;
-  lastName: string;
-  email?: string;
-  phone?: string;
-  address?: {
-    street?: string;
-    city?: string;
-    state?: string;
-    zipCode?: string;
-    country?: string;
-  };
-  dogs?: string[]; // Changed to match User type - dog IDs only
-  roles?: string[]; // User roles (chairman, secretary, admin, etc.)
-  judgeInfo?: JudgeInfo; // Judge-specific data (qualifications, certifications, availability)
-  emergencyContact?: {
-    name: string;
-    phone: string;
-    relationship: string;
-  };
-}
-
-// Backward compatibility alias
-export type PersonInput = UserInput;
-
-interface UserStore {
-  users: User[];
-  // Backward compatibility property
-  people: User[];
-  isLoading: boolean;
-  error: string | null;
-  /**
-   * MYK9-2253: the last refresh of the directory came back short of the server's
-   * count, or failed, so the saved copy may be missing people. Saved with the copy,
-   * so it is still known after an offline reload; a full load clears it.
-   */
-  directoryIncomplete: boolean;
-
-  // Local-First Actions
-  addUser: (userData: UserInput) => Promise<User>;
-  updateUser: (id: string, updates: Partial<UserInput>) => Promise<User | null>;
-  getUserById: (id: string) => User | null;
-
-  // Data Management
-  setUsers: (users: User[]) => void;
-  loadUsers: (options?: { includeRoleLabels?: boolean }) => Promise<void>;
-  /** MYK9-2255: drop contact details from the directory, in memory and saved. True once saved. */
-  redactContacts: () => Promise<boolean>;
-
-  // Sync Status
-  getSyncStatus: (id: string) => 'synced' | 'pending' | 'error' | 'conflict';
-
-  // Legacy methods for compatibility
-  addUserLegacy: (user: User) => void;
-  updateUserLegacy: (user: User) => void;
-  removeUser: (id: string | number) => void;
-
-  // Legacy aliases for backward compatibility
-  addPersonLegacy: (person: User) => void;
-  updatePersonLegacy: (person: User) => void;
-  removePerson: (id: string | number) => void;
-  getPersonById: (id: string) => User | null;
-  setPeople: (people: User[]) => void;
-  loadPeople: () => Promise<void>;
-
-  // Dialog and selection state
-  isAddUserDialogOpen: boolean;
-  setIsAddUserDialogOpen: (open: boolean) => void;
-  isEditUserDialogOpen: boolean;
-  setIsEditUserDialogOpen: (open: boolean) => void;
-
-  // Legacy aliases for dialog state
-  isAddPersonDialogOpen: boolean;
-  setIsAddPersonDialogOpen: (open: boolean) => void;
-  isEditPersonDialogOpen: boolean;
-  setIsEditPersonDialogOpen: (open: boolean) => void;
-  isDeleteDialogOpen: boolean;
-  setIsDeleteDialogOpen: (open: boolean) => void;
-  isViewDetailsDialogOpen: boolean;
-  setIsViewDetailsDialogOpen: (open: boolean) => void;
-  selectedUser: User | null;
-  setSelectedUser: (user: User | null) => void;
-
-  // Legacy alias
-  setSelectedPerson: (person: User | null) => void;
-
-  // Cleanup
-  reset?: () => void;
-}
+export type { PersonInput, UserInput } from './userStoreTypes';
 
 export const useUserStore = create<UserStore>()(
   persist(
@@ -121,7 +34,9 @@ export const useUserStore = create<UserStore>()(
       const set = (
         partial: Partial<UserStore> | ((state: UserStore) => Partial<UserStore>)
       ): void => {
-        const next = typeof partial === 'function' ? partial(get()) : partial;
+        const update = typeof partial === 'function' ? partial(get()) : partial;
+        // MYK9-3550: only a full download (rawSet below) leaves a copy that can be reused.
+        const next = update.users || update.people ? { ...update, directoryStamp: null } : update;
         rawSet(mustStripContacts() ? withoutContacts(next) : next);
       };
       return {
@@ -130,6 +45,8 @@ export const useUserStore = create<UserStore>()(
         isLoading: false,
         error: null,
         directoryIncomplete: false,
+        directoryStamp: null,
+        serverSaid: null,
 
         // Database-First Implementation
         addUser: async (userData: UserInput): Promise<User> => {
@@ -304,7 +221,31 @@ export const useUserStore = create<UserStore>()(
               await retryPendingPeopleRedaction();
             }
             generation = currentSignOutGeneration();
+            // MYK9-3550: a saved copy the server confirms is current is not downloaded
+            // again. Role labels are not covered by the stamp, so such a load never is.
+            const reuseFor =
+              options.includeRoleLabels === false ? options.reuseSavedCopyFor : undefined;
+            if (reuseFor) await ensureHydrated(useUserStore.persist);
             set({ isLoading: true, error: null });
+
+            let stamp: string | null = null;
+            if (reuseFor) {
+              const answer = await readDirectoryStamp(reuseFor);
+              stamp = answer.stamp;
+              // Lost access: drop the copy before the download, which may fail.
+              if (answer.denied) set({ users: [], people: [], serverSaid: 'denied' });
+              if (
+                stamp !== null &&
+                stamp === get().directoryStamp &&
+                generation === currentSignOutGeneration() &&
+                !mustStripContacts() &&
+                !get().directoryIncomplete &&
+                get().users.length > 0
+              ) {
+                set({ isLoading: false });
+                return;
+              }
+            }
 
             // Import here to avoid circular dependencies
             const { getAllUsers } = await import('@/services/database/users');
@@ -346,6 +287,13 @@ export const useUserStore = create<UserStore>()(
               isLoading: false,
               error: null,
               directoryIncomplete: short !== null,
+              directoryStamp: short ? null : stamp,
+              // A short load after a refusal still refuses the saved copy.
+              serverSaid: !short
+                ? 'complete'
+                : get().serverSaid === 'denied'
+                  ? 'denied'
+                  : 'partial',
             });
           } catch (error) {
             const errorMessage = error instanceof Error ? error.message : 'Failed to load users';
@@ -444,6 +392,8 @@ export const useUserStore = create<UserStore>()(
             isLoading: false,
             error: null,
             directoryIncomplete: false,
+            directoryStamp: null,
+            serverSaid: null,
             selectedUser: null,
             isAddUserDialogOpen: false,
             isEditUserDialogOpen: false,
@@ -461,7 +411,12 @@ export const useUserStore = create<UserStore>()(
       partialize: state => ({
         users: state.users,
         directoryIncomplete: state.directoryIncomplete,
+        directoryStamp: state.directoryStamp,
       }),
+      // MYK9-3550: a short load saved only its own rows; save the ones a late copy filled in.
+      onRehydrateStorage: () => state => {
+        if (state?.serverSaid === 'partial') state.setUsers(state.users);
+      },
       // Sync `people` from `users` after rehydration so the two arrays
       // are always in sync.  `people` is NOT persisted (redundant copy),
       // so without this merge it would stay as [] after rehydration while
@@ -470,15 +425,24 @@ export const useUserStore = create<UserStore>()(
       // MYK9-2255: a rehydration after a sign-out (this page, or one whose strip
       // failed) must not bring contact details back.
       merge: (persistedState, currentState) => {
-        const persisted = persistedState as Partial<UserStore>;
+        // Nothing saved yet arrives as undefined; throwing here left hydration unfinished.
+        const persisted = (persistedState ?? {}) as Partial<UserStore>;
         const redact = mustStripContacts();
         const users =
           redact && persisted.users ? stripPeopleContacts(persisted.users) : persisted.users;
+        // MYK9-3550: what the server said on this page beats a copy read after it.
+        const { serverSaid } = currentState;
+        if (serverSaid === 'partial' && users) {
+          const merged = mergeShortDirectoryLoad(currentState.users, users);
+          return { ...currentState, users: merged, people: merged };
+        }
+        if (serverSaid) return currentState;
         return {
           ...currentState,
           ...persisted,
           ...(users && { users }),
           people: users ?? currentState.users,
+          directoryStamp: redact ? null : (persisted.directoryStamp ?? null),
           // A load that failed or came back short before hydration finished keeps its mark (MYK9-2253).
           directoryIncomplete: Boolean(
             currentState.directoryIncomplete || persisted.directoryIncomplete

@@ -31,6 +31,8 @@ export interface EntryReceiptEntry {
   judgeName?: string | null | undefined;
   /** Printed under the fee once the secretary has assigned one. */
   armband?: string | undefined;
+  /** The secretary's decision; absent while the entry waits, and on a card receipt. */
+  decision?: 'accepted' | 'removed' | undefined;
   /** Cents; the fee column is left out when no entry carries one. */
   entryFeeCents?: number | undefined;
 }
@@ -85,6 +87,24 @@ function escapeHtml(value: string): string {
 }
 
 const MUTED = 'color: #6b7280; font-size: 14px;';
+
+/**
+ * What the receipt says about armbands (MYK9-3553). Every entry accepted and numbered: say so and
+ * name each dog's number. Any entry still due a number: the "later" note. Otherwise (an entry that
+ * will not run beside accepted ones) say nothing.
+ */
+function armbandNote(entries: EntryReceiptEntry[]): string {
+  if (entries.length > 0 && entries.every(e => e.decision === 'accepted' && e.armband)) {
+    const dogs = [...new Map(entries.map(e => [`${e.dogName}\n${e.armband}`, e])).values()];
+    const named = dogs.map((dog, i) => {
+      const number = i === 0 ? 'armband number is ' : 'is ';
+      return `${dog.dogName}'s ${number}${dog.armband}`;
+    });
+    const list = new Intl.ListFormat('en-US').format(named);
+    return escapeHtml(`Your entry is accepted. ${list}.`);
+  }
+  return entries.some(e => !e.armband && e.decision !== 'removed') ? RECEIPT_ARMBAND_NOTE : '';
+}
 
 function totalRow(label: string, amount: string, amountStyle = 'font-size: 14px;'): string {
   return `<tr>
@@ -146,7 +166,7 @@ export function buildEntryReceiptBody(data: EntryReceiptBodyData): string {
   const paymentLine = data.paymentLine
     ? `<p style="${MUTED} margin-top: 4px;">${escapeHtml(data.paymentLine)}</p>`
     : '';
-  const needsArmband = data.entries.some(e => !e.armband);
+  const note = armbandNote(data.entries);
   // MYK9-2635: a show with no venue yet says so on every receipt, card or pay at the show.
   const location = `<p style="margin: 2px 0 0; ${MUTED}">${escapeHtml(
     data.showLocation?.trim() || RECEIPT_VENUE_TO_BE_ANNOUNCED
@@ -174,7 +194,7 @@ export function buildEntryReceiptBody(data: EntryReceiptBodyData): string {
       </tr>
       </table>
       ${paymentLine}
-      ${needsArmband ? `<p style="${MUTED}">${RECEIPT_ARMBAND_NOTE}</p>` : ''}
+      ${note ? `<p style="${MUTED}">${note}</p>` : ''}
       ${brandedEmailButton(escapeHtml(data.entriesUrl), 'See your entries in My Shows')}
 
       <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 24px 0 16px;">

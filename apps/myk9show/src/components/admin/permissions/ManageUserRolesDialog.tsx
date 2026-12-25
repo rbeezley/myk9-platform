@@ -20,6 +20,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { ErrorState } from '@/components/common/ErrorState';
 import { Select, SelectContent, SelectItem, SelectTrigger } from '@/components/ui/select';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/services/database/supabaseClient';
@@ -31,15 +32,11 @@ import {
   ROLE_LABELS,
 } from '@/services/rbac/roleUiConstants';
 import type { User } from '@/types/user-types';
-
-interface CurrentRoleAssignment {
-  userRoleId: string;
-  roleId: string;
-  roleName: string;
-  clubId: string | null;
-  showId: string | null;
-  expiresAt: string | null;
-}
+import {
+  fetchRoleAssignments,
+  sameAssignments,
+  type CurrentRoleAssignment,
+} from './userRoleAssignments';
 
 interface ManageUserRolesDialogProps {
   open: boolean;
@@ -48,7 +45,12 @@ interface ManageUserRolesDialogProps {
   onSaved: () => void;
 }
 
-export const ManageUserRolesDialog: React.FC<ManageUserRolesDialogProps> = ({
+// Keyed by person: moving to another one must not carry this form's roles across
+export const ManageUserRolesDialog: React.FC<ManageUserRolesDialogProps> = props => (
+  <ManageUserRolesForm key={props.user.id} {...props} />
+);
+
+const ManageUserRolesForm: React.FC<ManageUserRolesDialogProps> = ({
   open,
   onOpenChange,
   user,
@@ -63,32 +65,20 @@ export const ManageUserRolesDialog: React.FC<ManageUserRolesDialogProps> = ({
   // - Scoped role: ['clubId1', 'clubId2'] (one entry per club)
   // - Not in map = role not assigned
   const [roleState, setRoleState] = useState<Map<string, string[]>>(new Map());
-  const [originalAssignments, setOriginalAssignments] = useState<CurrentRoleAssignment[]>([]);
+  // The roles the form was seeded from; null until this opening has read them.
+  const [originalAssignments, setOriginalAssignments] = useState<CurrentRoleAssignment[] | null>(
+    null
+  );
 
-  const { data: currentAssignments = [], isLoading: loadingRoles } = useQuery<
-    CurrentRoleAssignment[]
-  >({
+  const rolesQuery = useQuery<CurrentRoleAssignment[]>({
     queryKey: ['user-role-assignments', user.id],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from('user_roles')
-        .select('id, role_id, club_id, show_id, expires_at, roles(name)')
-        .eq('user_id', user.id)
-        .eq('is_active', true);
-      if (error) throw error;
-      return (data ?? []).map((row: Record<string, unknown>) => ({
-        userRoleId: row.id as string,
-        roleId: row.role_id as string,
-        roleName: (row.roles as { name: string } | null)?.name ?? '',
-        clubId: (row.club_id as string | null) ?? null,
-        showId: (row.show_id as string | null) ?? null,
-        expiresAt: (row.expires_at as string | null) ?? null,
-      }));
-    },
+    queryFn: () => fetchRoleAssignments(user.id),
     enabled: open,
+    // Never seed the form from roles cached by an earlier opening.
+    refetchOnMount: 'always',
   });
 
-  const { data: clubs = [], isLoading: loadingClubs } = useQuery<{ id: string; name: string }[]>({
+  const clubsQuery = useQuery<{ id: string; name: string }[]>({
     queryKey: ['clubs-list'],
     queryFn: async () => {
       const { data, error } = await supabase
@@ -102,11 +92,16 @@ export const ManageUserRolesDialog: React.FC<ManageUserRolesDialogProps> = ({
     enabled: open,
   });
 
-  // Build initial state from current assignments once both queries are ready
+  const clubs = clubsQuery.data ?? [];
+  const freshAssignments =
+    rolesQuery.isSuccess && rolesQuery.isFetchedAfterMount ? rolesQuery.data : undefined;
+  const clubsReady = clubsQuery.data !== undefined;
+
+  // Seed the form once, so a later read cannot undo the admin's edits
   useEffect(() => {
-    if (!open || loadingRoles || loadingClubs) return;
+    if (!open || originalAssignments || !freshAssignments || !clubsReady) return;
     const map = new Map<string, string[]>();
-    for (const a of currentAssignments) {
+    for (const a of freshAssignments) {
       if (!CLUB_SCOPED_ROLES.has(a.roleName)) {
         map.set(a.roleName, []);
       } else if (a.clubId) {
@@ -115,9 +110,17 @@ export const ManageUserRolesDialog: React.FC<ManageUserRolesDialogProps> = ({
       }
     }
     setRoleState(map);
-    setOriginalAssignments(currentAssignments);
-    setError(null);
-  }, [open, currentAssignments, loadingRoles, loadingClubs]);
+    setOriginalAssignments(freshAssignments);
+  }, [open, originalAssignments, freshAssignments, clubsReady]);
+
+  // A paused read (offline) is a failure too: unticked boxes would read as "no roles".
+  const stuck = (q: { isError: boolean; isPaused: boolean }) => q.isError || q.isPaused;
+  const readFailed =
+    !originalAssignments && (stuck(rolesQuery) || (!clubsReady && stuck(clubsQuery)));
+  const retryReads = () => {
+    void rolesQuery.refetch();
+    void clubsQuery.refetch();
+  };
 
   const clubName = (clubId: string) => clubs.find(c => c.id === clubId)?.name ?? clubId;
 
@@ -161,6 +164,7 @@ export const ManageUserRolesDialog: React.FC<ManageUserRolesDialogProps> = ({
   };
 
   const handleSave = async () => {
+    if (!originalAssignments) return;
     setError(null);
 
     // Validate scoped roles have at least one club
@@ -175,6 +179,15 @@ export const ManageUserRolesDialog: React.FC<ManageUserRolesDialogProps> = ({
 
     setSaving(true);
     try {
+      // Another admin may have changed these since the form read them
+      const latest = await fetchRoleAssignments(user.id);
+      if (!sameAssignments(latest, originalAssignments)) {
+        queryClient.setQueryData(['user-role-assignments', user.id], latest);
+        setOriginalAssignments(null);
+        setError("This person's roles changed while you were editing. Check them and save again.");
+        return;
+      }
+
       const allRoles = await rbacService.getAllRoles();
       const roleMap = new Map(allRoles.map(r => [r.name, r.id]));
 
@@ -262,12 +275,14 @@ export const ManageUserRolesDialog: React.FC<ManageUserRolesDialogProps> = ({
   };
 
   const userName = `${user.firstName || ''} ${user.lastName || ''}`.trim() || 'this user';
-  const isLoading = loadingRoles || loadingClubs;
+  const isLoading = !originalAssignments;
 
   // Grants this dialog cannot edit: show-scoped or expiring rows, which only
   // approve_role_request writes today. Surfacing them read-only keeps them from
   // becoming invisible now that /admin/permissions/users is retired.
-  const otherGrants = currentAssignments.filter(a => a.showId !== null || a.expiresAt !== null);
+  const otherGrants = (originalAssignments ?? []).filter(
+    a => a.showId !== null || a.expiresAt !== null
+  );
 
   // A role with any uneditable grant must not be touchable here at all: revoking
   // an unscoped role wipes every row for that role (no scope filter), and
@@ -295,93 +310,101 @@ export const ManageUserRolesDialog: React.FC<ManageUserRolesDialogProps> = ({
           </Alert>
         )}
 
-        <div className="space-y-4 py-2">
-          {MANAGEABLE_ROLES.map(roleName => {
-            const checked = isChecked(roleName);
-            const isScoped = CLUB_SCOPED_ROLES.has(roleName);
-            const assignedClubs = roleState.get(roleName) ?? [];
-            const availableToAdd = clubs.filter(c => !assignedClubs.includes(c.id));
+        {readFailed ? (
+          <ErrorState
+            className="py-4"
+            message="Couldn't load this person's roles"
+            onRetry={retryReads}
+          />
+        ) : (
+          <div className="space-y-4 py-2">
+            {MANAGEABLE_ROLES.map(roleName => {
+              const checked = isChecked(roleName);
+              const isScoped = CLUB_SCOPED_ROLES.has(roleName);
+              const assignedClubs = roleState.get(roleName) ?? [];
+              const availableToAdd = clubs.filter(c => !assignedClubs.includes(c.id));
 
-            const isLocked = LOCKED_ROLES.has(roleName);
-            const isOtherGranted = rolesWithOtherGrants.has(roleName);
+              const isLocked = LOCKED_ROLES.has(roleName);
+              const isOtherGranted = rolesWithOtherGrants.has(roleName);
 
-            return (
-              <div key={roleName} className="space-y-2">
-                {/* The label, stretched to the full row, carries the 44px touch
-                    target; the checkbox stays its visual size. */}
-                <div className="flex min-h-11 items-center gap-3">
-                  <Checkbox
-                    id={`role-${roleName}`}
-                    checked={isLocked ? true : checked}
-                    onCheckedChange={c => handleToggle(roleName, !!c)}
-                    disabled={isLoading || isLocked || isOtherGranted}
-                  />
-                  <Label
-                    htmlFor={`role-${roleName}`}
-                    className={`flex min-h-11 flex-1 items-center font-medium ${
-                      isLocked || isOtherGranted ? 'text-muted-foreground' : 'cursor-pointer'
-                    }`}
-                  >
-                    {ROLE_LABELS[roleName] ?? roleName}
-                    {isLocked && <span className="ml-2 text-xs">(always assigned)</span>}
-                    {!isLocked && isOtherGranted && (
-                      <span className="ml-2 text-xs">(managed on the assignments ledger)</span>
-                    )}
-                  </Label>
-                </div>
-
-                {checked && isScoped && (
-                  <div className="ml-7 space-y-2">
-                    {/* Assigned clubs list */}
-                    {assignedClubs.length > 0 && (
-                      <div className="flex flex-wrap gap-1.5">
-                        {assignedClubs.map(clubId => (
-                          <Badge key={clubId} variant="secondary" className="gap-1 pr-1">
-                            {clubName(clubId)}
-                            {!isOtherGranted && (
-                              <button
-                                onClick={() => handleRemoveClub(roleName, clubId)}
-                                className="ml-0.5 rounded hover:text-destructive"
-                                aria-label={`Remove ${clubName(clubId)}`}
-                              >
-                                <X className="h-3 w-3" />
-                              </button>
-                            )}
-                          </Badge>
-                        ))}
-                      </div>
-                    )}
-
-                    {/* Add another club */}
-                    {!isOtherGranted && availableToAdd.length > 0 && (
-                      <Select onValueChange={v => handleAddClub(roleName, v)}>
-                        <SelectTrigger className="h-8 text-sm w-full">
-                          <div className="flex items-center gap-1.5 text-muted-foreground">
-                            <Plus className="h-3 w-3" />
-                            <span>Add a club…</span>
-                          </div>
-                        </SelectTrigger>
-                        <SelectContent>
-                          {availableToAdd.map(club => (
-                            <SelectItem key={club.id} value={club.id}>
-                              {club.name}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    )}
-
-                    {!isOtherGranted &&
-                      assignedClubs.length === 0 &&
-                      availableToAdd.length === 0 && (
-                        <p className="text-xs text-muted-foreground">No clubs available.</p>
+              return (
+                <div key={roleName} className="space-y-2">
+                  {/* The label, stretched to the full row, carries the 44px touch
+                      target; the checkbox stays its visual size. */}
+                  <div className="flex min-h-11 items-center gap-3">
+                    <Checkbox
+                      id={`role-${roleName}`}
+                      checked={isLocked ? true : checked}
+                      onCheckedChange={c => handleToggle(roleName, !!c)}
+                      disabled={isLoading || isLocked || isOtherGranted}
+                    />
+                    <Label
+                      htmlFor={`role-${roleName}`}
+                      className={`flex min-h-11 flex-1 items-center font-medium ${
+                        isLocked || isOtherGranted ? 'text-muted-foreground' : 'cursor-pointer'
+                      }`}
+                    >
+                      {ROLE_LABELS[roleName] ?? roleName}
+                      {isLocked && <span className="ml-2 text-xs">(always assigned)</span>}
+                      {!isLocked && isOtherGranted && (
+                        <span className="ml-2 text-xs">(managed on the assignments ledger)</span>
                       )}
+                    </Label>
                   </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
+
+                  {checked && isScoped && (
+                    <div className="ml-7 space-y-2">
+                      {/* Assigned clubs list */}
+                      {assignedClubs.length > 0 && (
+                        <div className="flex flex-wrap gap-1.5">
+                          {assignedClubs.map(clubId => (
+                            <Badge key={clubId} variant="secondary" className="gap-1 pr-1">
+                              {clubName(clubId)}
+                              {!isOtherGranted && (
+                                <button
+                                  onClick={() => handleRemoveClub(roleName, clubId)}
+                                  className="ml-0.5 rounded hover:text-destructive"
+                                  aria-label={`Remove ${clubName(clubId)}`}
+                                >
+                                  <X className="h-3 w-3" />
+                                </button>
+                              )}
+                            </Badge>
+                          ))}
+                        </div>
+                      )}
+
+                      {/* Add another club */}
+                      {!isOtherGranted && availableToAdd.length > 0 && (
+                        <Select onValueChange={v => handleAddClub(roleName, v)}>
+                          <SelectTrigger className="h-8 text-sm w-full">
+                            <div className="flex items-center gap-1.5 text-muted-foreground">
+                              <Plus className="h-3 w-3" />
+                              <span>Add a club…</span>
+                            </div>
+                          </SelectTrigger>
+                          <SelectContent>
+                            {availableToAdd.map(club => (
+                              <SelectItem key={club.id} value={club.id}>
+                                {club.name}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      )}
+
+                      {!isOtherGranted &&
+                        assignedClubs.length === 0 &&
+                        availableToAdd.length === 0 && (
+                          <p className="text-xs text-muted-foreground">No clubs available.</p>
+                        )}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
 
         {otherGrants.length > 0 && (
           <div className="space-y-2 border-t border-border pt-4">

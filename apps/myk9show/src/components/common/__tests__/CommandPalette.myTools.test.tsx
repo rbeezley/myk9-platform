@@ -157,6 +157,7 @@ beforeEach(() => {
   state.userId = 'ann';
   state.online = false;
   resetFavoritesSyncForTests();
+  state.account.mockReset();
   useShowToolFavoritesStore.setState({ userId: null, favorites: EMPTY_FAVORITES });
   Element.prototype.scrollIntoView = vi.fn();
   showPage();

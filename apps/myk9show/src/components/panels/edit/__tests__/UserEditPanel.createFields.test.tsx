@@ -3,7 +3,7 @@
  * persist (createUser, replicated createPerson, BrowsePeoplePage.handleCreateUser:
  * name, email, phone, street, city, state, ZIP). Photo and junior handler are
  * edited after creation, so create hides them. Even an
- * admin with advanced-field permission sees none of them while adding.
+ * admin sees neither of them while adding.
  */
 import { describe, it, expect, vi } from 'vitest';
 import { screen } from '@testing-library/react';

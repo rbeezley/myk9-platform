@@ -1,0 +1,5 @@
+{
+  "issue": "MYK9-3509",
+  "kb": 7,
+  "reason": "The show page tells a payer what happened after paying or leaving a payment link (verified order or neutral wording); the build measured 5.3 KB more than its base; 7 leaves room for main growing under it (CI measured 0.2 KB over at 6)."
+}

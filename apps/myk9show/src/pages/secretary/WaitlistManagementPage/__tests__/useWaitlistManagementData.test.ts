@@ -111,8 +111,10 @@ describe('useWaitlistManagementData — offer notification', () => {
     expect(supabase.functions.invoke).toHaveBeenCalledWith('stripe-payment-link', {
       body: {
         entry_ids: ['pending-payment-entry-1'],
-        success_url: 'http://localhost:3000/shows/show-77?payment=success',
-        cancel_url: 'http://localhost:3000/shows/show-77?payment=cancelled',
+        success_url:
+          'http://localhost:3000/shows/show-77?payment=success&session_id={CHECKOUT_SESSION_ID}',
+        cancel_url:
+          'http://localhost:3000/shows/show-77?payment=cancelled&session_id={CHECKOUT_SESSION_ID}',
       },
     });
     expect(sendWaitlistOfferMessage).toHaveBeenCalledWith(

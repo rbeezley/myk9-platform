@@ -271,6 +271,8 @@ export type CheckoutVerificationResult =
       success: false;
       verificationStatus: 'processing' | 'not_found' | 'failed' | 'refunded' | 'unavailable';
       error: string;
+      /** The order's show, when an order was found (MYK9-3509: a page checks it is its own). */
+      showId?: string;
     };
 
 function getOrderCartId(metadata: unknown): string | undefined {
@@ -366,6 +368,7 @@ export async function verifyCheckoutSession(
       success: false,
       verificationStatus: 'processing',
       error: 'Your payment is still processing.',
+      ...(order.show_id != null && { showId: order.show_id }),
     };
   }
 
@@ -374,6 +377,7 @@ export async function verifyCheckoutSession(
       success: false,
       verificationStatus: 'refunded',
       error: 'Your payment was refunded.',
+      ...(order.show_id != null && { showId: order.show_id }),
     };
   }
 
@@ -387,6 +391,7 @@ export async function verifyCheckoutSession(
       success: false,
       verificationStatus: 'failed',
       error: terminalMessage,
+      ...(order.show_id != null && { showId: order.show_id }),
     };
   }
 

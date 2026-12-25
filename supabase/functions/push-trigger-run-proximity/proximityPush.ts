@@ -23,9 +23,15 @@ export function createProximityPushPort(options: {
   webpush: WebPushSender;
   supabase: SupabaseClient;
   classId: string;
+  showId: string | null;
   pushUserIds: readonly string[];
 }): (recipient: ProximityRecipient, context: ProximityAlertContext) => Promise<void> {
-  const { webpush, supabase, classId, pushUserIds } = options;
+  const { webpush, supabase, classId, showId, pushUserIds } = options;
+
+  // MYK9-3510: the show-day page, the same address the in-app alert uses
+  // (exhibitorShowDayLink.ts), not the class page. `entries.show_id` is
+  // nullable, so a missing one lands on My Shows.
+  const actionUrl = showId ? `/at-show/${showId}` : '/exhibitor/entries';
 
   // A failed read must not throw here: SMS dispatch is independent of push, so
   // the failure is surfaced per recipient (counted as pushFailed) instead of
@@ -63,7 +69,7 @@ export function createProximityPushPort(options: {
       webpush,
       supabase,
       subscriptions,
-      JSON.stringify({ ...payload, actionUrl: `/classes/${classId}` }),
+      JSON.stringify({ ...payload, actionUrl }),
       { label: 'push-trigger-run-proximity', quiet: true }
     );
 

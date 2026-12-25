@@ -8,12 +8,10 @@
  * The move-up *mutation* (capacity check, mark original `moved`, insert the
  * new row, offline-safe rollback) lives in the live Show Map path,
  * `features/show-map/showMapActionMutations.ts:moveUpShowMapEntry`, which
- * writes through the replication layer. Denial (`entry_status` back to
- * 'confirmed') routes through `entries/lifecycle.ts` and is re-exported here.
+ * writes through the replication layer.
  */
 
 import { logQuery, createDatabaseError } from '../supabaseClient';
-import { denyMoveUpRequest as denyMoveUpRequestTransition } from '../entries/lifecycle';
 import { getReplicatedDayOfEntries } from './replicatedReadAdapter';
 
 /**
@@ -57,10 +55,3 @@ export const getPendingMoveUpRequests = async (showId: string) => {
     return { data: [], error: dbError };
   }
 };
-
-/**
- * Deny a move-up request — re-exported from the lifecycle seam. Restores
- * `entry_status='confirmed'` (guarded by `entry_status='move-up-requested'`)
- * and records the denial reason in `special_requests`.
- */
-export const denyMoveUpRequest = denyMoveUpRequestTransition;

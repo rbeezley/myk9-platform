@@ -11,11 +11,7 @@ import { createDatabaseError } from '@/services/database/databaseError';
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import {
-  getMoveUpEligibleEntries,
-  denyMoveUpRequest,
-  getPullableEntries,
-} from '../../day-of-operations';
+import { getMoveUpEligibleEntries, getPullableEntries } from '../../day-of-operations';
 import { getNextArmbandForShow } from '../../armbands';
 
 const replicationMocks = vi.hoisted(() => ({
@@ -146,20 +142,6 @@ describe('entry_status enum values used by query layer', () => {
       expect(replicationMocks.getEntriesByShow).toHaveBeenCalledWith('show-1');
       expect(mockFrom).not.toHaveBeenCalledWith('entries');
       expect(data.map(entry => entry.id)).toEqual(['canonical-checked-in', 'canonical-confirmed']);
-    });
-
-    it('denyMoveUpRequest reverts status to "confirmed" and matches "move-up-requested"', async () => {
-      const chain = chainMock({
-        single: vi.fn().mockResolvedValue({ data: { id: 'e1' }, error: null }),
-      });
-      mockFrom.mockReturnValue(chain);
-
-      await denyMoveUpRequest('entry-1', 'not eligible');
-
-      expect(chain.update).toHaveBeenCalledWith(
-        expect.objectContaining({ entry_status: 'confirmed' })
-      );
-      expect(chain.eq).toHaveBeenCalledWith('entry_status', 'move-up-requested');
     });
   });
 

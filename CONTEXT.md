@@ -18,7 +18,7 @@ The canonical seam for every Entry `entry_status` change is
 `services/database/entries/lifecycle.ts`. Every status transition has a
 named function (`scratchEntry`, `scratchEntryDayOf`, `requestScratch`,
 `approveScratchRequest`, `denyScratchRequest`, `markEntryMoved`,
-`rollbackEntryMove`, `denyMoveUpRequest`) that:
+`rollbackEntryMove`) that:
 
 - Writes the status field + any side-effect fields the transition implies
   (e.g., `check_in_status='pulled'` for day-of scratch).
@@ -36,8 +36,7 @@ and stay where they are.
 
 Out of scope for this seam: the dual `EntryStatus` enum
 (`@/types/entry-lifecycle` vs `@/types/show-registration-types`) and
-refund accounting (`refund_status`, `refund_amount`,
-`updateRefundStatus`). Both stay as-is.
+refund accounting (`refund_status`, `refund_amount`). Both stay as-is.
 
 The canonical query-invalidation contract for Entry mutations is
 `entryInvalidationKeys(change: EntryChange)` in

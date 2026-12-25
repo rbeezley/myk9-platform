@@ -126,10 +126,6 @@ vi.mock('@/services/database/supabaseClient', () => ({
   createDatabaseError,
 }));
 
-vi.mock('@/services/database/entries/lifecycle', () => ({
-  denyMoveUpRequest: vi.fn(),
-}));
-
 function entry(id: string, entryStatus: string, moveUp = false) {
   return {
     id,

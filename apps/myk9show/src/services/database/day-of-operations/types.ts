@@ -2,44 +2,15 @@
  * Day-of Operations Types
  *
  * Shared interfaces for day-of-show operations:
- * - Day-of entries (walk-in registrations)
  * - Move-up requests
  * - Pull records (show-day pulls — offline-first, no refund state)
  * - Class capacity tracking
  */
 
-export interface DayOfEntry {
-  dogId: string;
-  showId: string;
-  classIds: string[];
-  handler: string;
-  paymentMethod: 'cash' | 'check' | 'waived';
-  jumpHeight?: string;
-  notes?: string;
-}
-
 export interface DayOfEntryDogOwner {
   id: string;
   first_name: string | null;
   last_name: string | null;
-}
-
-export interface DayOfEntryDogResult {
-  id: string;
-  name: string;
-  call_name: string | null;
-  breed: string | null;
-  owner: DayOfEntryDogOwner | null;
-}
-
-export interface CreateDayOfEntryDogInput {
-  ownerFirstName: string;
-  ownerLastName: string;
-  ownerEmail?: string;
-  ownerPhone?: string;
-  dogName: string;
-  dogCallName?: string;
-  dogBreed?: string;
 }
 
 export interface MoveUpRequest {

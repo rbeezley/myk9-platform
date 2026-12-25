@@ -34,6 +34,7 @@ export function readDeviceFavorites(userId: string): DeviceFavorites {
       changedAt: Number.isFinite(changedAt) ? changedAt : 0,
       pending: parsed.pending === true,
       starredOnce: parsed.starredOnce === true,
+      ...(parsed.unmerged === true && { unmerged: true as const }),
     };
   } catch {
     return EMPTY_FAVORITES;
@@ -54,7 +55,11 @@ function writeDeviceFavorites(userId: string, favorites: DeviceFavorites): void 
  */
 function freshest(userId: string, inMemory: DeviceFavorites | null): DeviceFavorites {
   const saved = readDeviceFavorites(userId);
-  return inMemory && inMemory.changedAt >= saved.changedAt ? inMemory : saved;
+  if (!inMemory || inMemory.changedAt < saved.changedAt) return saved;
+  // Same list, but another tab has since sent it: its copy no longer marks the stars as additions.
+  const sentElsewhere =
+    inMemory.changedAt === saved.changedAt && inMemory.unmerged && !saved.unmerged;
+  return sentElsewhere ? saved : inMemory;
 }
 
 interface ShowToolFavoritesState {
@@ -102,6 +107,8 @@ export const useShowToolFavoritesStore = create<ShowToolFavoritesState>()((set, 
       changedAt: Math.max(Date.now(), favorites.changedAt + 1),
       pending: true,
       starredOnce: true,
+      // No list has ever been saved here, so the account may hold one this star must not replace.
+      ...((favorites.unmerged || favorites.changedAt === 0) && { unmerged: true as const }),
     };
     writeDeviceFavorites(userId, next);
     set({ favorites: next });
@@ -115,10 +122,15 @@ export const useShowToolFavoritesStore = create<ShowToolFavoritesState>()((set, 
       const server = await userPreferencesService.loadPreferences(userId);
       const inMemory = () => (get().userId === userId ? get().favorites : null);
       const before = freshest(userId, inMemory());
-      const { device, push } = reconcileFavorites(
-        before,
-        parseRecord(server.data.showToolFavorites)
-      );
+      const account = parseRecord(server.data.showToolFavorites);
+      const { device, push } = reconcileFavorites(before, account);
+      // Once the account's list is merged in, this is a whole list: saved before it is sent, so an
+      // unstar holds even if the account gets it and the answer never comes back. With no account
+      // list there is nothing merged yet, and a failed send must leave the stars as additions.
+      if (before.unmerged && account) {
+        writeDeviceFavorites(userId, device);
+        if (get().userId === userId) set({ favorites: device });
+      }
       if (push) {
         await userPreferencesService.updatePreferences(userId, {
           data: { showToolFavorites: push },
@@ -127,7 +139,9 @@ export const useShowToolFavoritesStore = create<ShowToolFavoritesState>()((set, 
       syncedUsers.add(userId);
       // A star made while this ran is newer than anything settled here: it stays, still pending.
       const latest = freshest(userId, inMemory());
-      const saved = latest.changedAt > before.changedAt ? latest : { ...device, pending: false };
+      // The account now holds these stars, so a newer copy is no longer only additions either.
+      const { unmerged: _sent, ...newer } = latest;
+      const saved = latest.changedAt > device.changedAt ? newer : { ...device, pending: false };
       writeDeviceFavorites(userId, saved);
       if (get().userId === userId) set({ favorites: saved });
     }).catch(err => reportStoreError('syncShowToolFavorites', 'showToolFavorites', err));

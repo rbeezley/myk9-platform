@@ -61,7 +61,6 @@ export function HeritageEntryBlankDocument(props: EntryBlankProps) {
       {...props}
       header={header}
       classNote="Mark one level for each element entered"
-      countedFees
       theme={{
         body: 'EB Garamond',
         display: DISPLAY,

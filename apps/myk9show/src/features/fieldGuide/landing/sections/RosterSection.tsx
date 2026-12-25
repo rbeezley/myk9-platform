@@ -18,7 +18,7 @@ export function RosterSection({ entryCount, entryLimit }: RosterSectionProps) {
       <p className="fgl-address">
         {percent == null
           ? `Entry count unavailable. Entry limit ${entryLimit}.`
-          : `${formatEntryCount(entryCount)} of ${entryLimit} entries claimed`}
+          : `${formatEntryCount(entryCount)} of ${entryLimit} entries received`}
       </p>
       {percent != null && (
         <div

@@ -11,11 +11,9 @@ import {
 } from '@/features/registries/scentWork';
 import { toRoman } from '@/features/heritage/landing/useHeritageLandingData';
 import { formatFee } from '@/utils/format';
-import {
-  getShowEntryFee,
-  type ShowFeeInfo,
-} from '@/components/shows/RegistrationWorkflow/PaymentStep/utils';
+import { formatPremiumClockTime, formatPremiumZone } from '@/features/premium/premiumEntryWindow';
 import { buildClassGrid } from './classGrid';
+import { entryFeeLines } from './entryFeeLines';
 import type {
   EntryBlankDog,
   EntryBlankFees,
@@ -37,6 +35,9 @@ interface ShowInput {
   start_date: string;
   end_date: string;
   entry_close_date?: string | null;
+  entry_close_time?: string | null;
+  /** The zone the entry window is read in; absent, the first trial's. */
+  entry_window_time_zone?: string | null;
   pre_entry_fee?: number | null;
   day_of_show_fee?: number | null;
   organization?: string | null;
@@ -127,35 +128,6 @@ interface PersonInput {
   city?: string | null;
   state?: string | null;
   zip_code?: string | null;
-}
-
-// ─── Entry fee ────────────────────────────────────────────────────────────────
-
-/**
- * The fee a mail-in exhibitor should expect, asked of checkout's own `getShowEntryFee` for an
- * early and a late entry. WHEN the later price starts depends on the close date, the first show
- * day, the early-discount date and the time zone, so the blank names both prices and leaves the
- * dates to the premium list. No fee set means checkout refuses the entry, so none is guessed.
- */
-function entryFeeLine(show: ShowInput, classes: readonly ClassInput[]): string {
-  const feeInfo: ShowFeeInfo = {
-    preEntryFee: show.pre_entry_fee?.toString() ?? '',
-    dayOfShowFee: show.day_of_show_fee?.toString(),
-    startDate: show.start_date,
-  };
-  const classFees = classes.length ? classes.map(c => c.entry_fee ?? undefined) : [undefined];
-  // Per class, the prices checkout can actually charge: 0 is never one (it refuses the entry).
-  const priceSets = new Set(
-    classFees.map(fee => {
-      const prices = [false, true].map(late => getShowEntryFee(feeInfo, fee, late));
-      return JSON.stringify([...new Set(prices.filter(price => price > 0))]);
-    })
-  );
-  if (priceSets.size > 1) return 'varies by class, see the premium list';
-  const [first, second] = JSON.parse([...priceSets][0]!) as number[];
-  if (first === undefined) return 'ask the trial secretary';
-  if (second === undefined) return `${formatFee(first)} per class`;
-  return `${formatFee(first)} or ${formatFee(second)} per class by entry date, see the premium list`;
 }
 
 // ─── Date formatting ──────────────────────────────────────────────────────────
@@ -391,7 +363,7 @@ export function buildEntryBlankProps(opts: BuildEntryBlankOptions): EntryBlankPr
   };
 
   // §IV — fees. Only what checkout charges, per class (MYK9-3386).
-  const entryFee = entryFeeLine(show, formClasses);
+  const entryFees = entryFeeLines(show, formClasses);
   const total = entry?.entry_fee != null ? formatFee(entry.entry_fee) : null;
   // Only mail-in payment methods (check/money_order/online) appear on the physical blank.
   // 'paid' and other system statuses map to null (blank checkbox row on the form).
@@ -406,7 +378,7 @@ export function buildEntryBlankProps(opts: BuildEntryBlankOptions): EntryBlankPr
       ? formatFee(show.junior_handler_fee)
       : 'Not applicable';
   const feesProps: EntryBlankFees = {
-    entryFee,
+    entryFees,
     juniorHandlerFee,
     totalAmount: total,
     paymentMethod: MAIL_PAYMENT_METHODS.has(paymentMethod ?? '')
@@ -426,6 +398,12 @@ export function buildEntryBlankProps(opts: BuildEntryBlankOptions): EntryBlankPr
   const timezone = getTrialTimezone(sortedTrials[0]);
   const closeIso = show.entry_close_date ?? null;
 
+  // The same time and zone the premium prints (MYK9-3496); the day alone when none is stored.
+  const closeClock = formatPremiumClockTime(show.entry_close_time);
+  const closeTime = closeClock
+    ? `, ${closeClock} ${formatPremiumZone(show.entry_window_time_zone ?? timezone)}`
+    : '';
+
   return {
     clubName: club.name,
     showTitle: show.name,
@@ -444,7 +422,7 @@ export function buildEntryBlankProps(opts: BuildEntryBlankOptions): EntryBlankPr
     fees: feesProps,
     agreementText: registry.exhibitorAgreement,
     mailTo,
-    closeDate: closeIso ? formatCloseDate(calendarDay(closeIso)) : null,
+    closeDate: closeIso ? `${formatCloseDate(calendarDay(closeIso))}${closeTime}` : null,
     confirmationDate: null,
     onlineEntryUrl: null,
   };

@@ -97,8 +97,8 @@ export interface EntryBlankOwner {
 
 /** Fee line items (§IV). */
 export interface EntryBlankFees {
-  /** What checkout charges, e.g. "$30.00 per class" (MYK9-3386). */
-  entryFee: string;
+  /** What checkout charges, one line per price, e.g. "$30.00 per class" (MYK9-3386). */
+  entryFees: string[];
   juniorHandlerFee: string;
   /** Pre-filled total; null in blank mode. */
   totalAmount: string | null;
@@ -157,7 +157,7 @@ export interface EntryBlankProps {
   mailTo: EntryBlankMailTo;
 
   // ── Footer ──
-  /** Formatted close date for footer line, e.g. "3 June 2026". */
+  /** Formatted closing moment, e.g. "3 June 2026, 8:00 PM Central"; the day alone with no time. */
   closeDate: string | null;
   /** Formatted confirmation date, e.g. "6 June". */
   confirmationDate: string | null;

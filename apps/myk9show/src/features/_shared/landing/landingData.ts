@@ -231,17 +231,17 @@ export function buildJourneySteps(
   };
 
   return [
-    makeStep(entryOpenDate, 'Entries open', 'Online entry portal opens', {
+    makeStep(entryOpenDate, 'Entries open', 'Online entry opens', {
       instant: entryWindow?.opensAt ?? null,
       time: entryWindow?.open?.clock,
     }),
-    makeStep(entryCloseDate, 'Entries close', 'Final deadline for all entries', {
+    makeStep(entryCloseDate, 'Entries close', 'Online entry closes', {
       instant: entryWindow?.closesAt ?? null,
       time: entryWindow?.close?.clock,
     }),
-    makeStep(confirmationDate, 'Confirmations sent', 'Draw complete — armbands assigned'),
-    makeStep(trialStartDate, 'Trial begins', 'First runs of the event'),
-    makeStep(trialEndDate, 'Trial concludes', 'Final runs, awards ceremony'),
+    makeStep(confirmationDate, 'Confirmations sent', 'Entry confirmations go out'),
+    makeStep(trialStartDate, 'Trial begins', 'First day of the show'),
+    makeStep(trialEndDate, 'Trial concludes', 'Last day of the show'),
   ].filter(step => step.date !== null);
 }
 

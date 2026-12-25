@@ -33,10 +33,10 @@ const STYLES: Array<[string, Roster, string | null]> = [
   ['monogram', MonogramRoster as unknown as Roster, null],
   ['banner', BannerRoster as unknown as Roster, null],
   ['poster', PosterRoster as unknown as Roster, null],
-  ['gazette', GazetteRoster as unknown as Roster, 'entries claimed at this hour'],
-  ['magazine', MagazineRoster as unknown as Roster, 'entries claimed at this hour'],
-  ['heritage', HeritageRoster as unknown as Roster, 'entries claimed at this hour'],
-  ['fieldGuide', FieldGuideRoster as unknown as Roster, 'entries claimed'],
+  ['gazette', GazetteRoster as unknown as Roster, 'entries received'],
+  ['magazine', MagazineRoster as unknown as Roster, 'entries received'],
+  ['heritage', HeritageRoster as unknown as Roster, 'entries received'],
+  ['fieldGuide', FieldGuideRoster as unknown as Roster, 'entries received'],
 ];
 
 function rosterText(Roster: Roster, props: Record<string, unknown>): string {

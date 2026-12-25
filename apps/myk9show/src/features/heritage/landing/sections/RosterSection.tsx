@@ -4,7 +4,6 @@ import { useReducedMotion } from '../../../_shared/hooks/useReducedMotion';
 import { formatJourneyDate } from '../utils/dateFormat';
 import type { HeritageJourneyStep } from '../types';
 import { entryCapacityPercent, formatEntryCount } from '@/features/_shared/landing/entryCount';
-import { usePendingEntryCopy } from '@/features/_shared/landing/PendingEntryCopyContext';
 
 interface RosterSectionProps {
   entryCount: number | null;
@@ -14,7 +13,6 @@ interface RosterSectionProps {
 }
 
 function CapacityMeter({ count, limit }: { count: number | null; limit: number | null }) {
-  const cancelled = usePendingEntryCopy().kind === 'cancelled';
   const { ref, revealed } = useRevealOnScroll<HTMLDivElement>();
   const pct = entryCapacityPercent(count, limit);
 
@@ -48,11 +46,7 @@ function CapacityMeter({ count, limit }: { count: number | null; limit: number |
         className="text-sm italic"
         style={{ color: 'var(--hl-quill)', fontFamily: "'EB Garamond', Georgia, serif" }}
       >
-        {count == null
-          ? 'entry count unavailable'
-          : cancelled
-            ? 'entries received'
-            : 'entries claimed at this hour'}
+        {count == null ? 'entry count unavailable' : 'entries received'}
       </p>
       {pct != null && (
         <div

@@ -26,7 +26,7 @@ describe('buildEntryBlankProps — entry fee (MYK9-3386)', () => {
       judges: JUDGES,
       club: CLUB,
       secretary: SECRETARY,
-    }).fees.entryFee;
+    }).fees.entryFees.join(' | ');
 
   const BY_DATE = '$25.00 or $28.00 per class by entry date, see the premium list';
 
@@ -84,12 +84,76 @@ describe('buildEntryBlankProps — entry fee (MYK9-3386)', () => {
     );
   });
 
-  it('points to the premium list when classes are priced differently', () => {
+  // MYK9-3496: one counted line per price, named by the classes it buys.
+  const cls = (id: string, level: string, element: string, fee: number) => ({
+    id,
+    trial_id: 'trial-1',
+    level,
+    element,
+    entry_fee: fee,
+  });
+
+  it('gives each price its own line, naming whole levels', () => {
+    expect(
+      entryFee({ day_of_show_fee: null }, [
+        cls('a', 'Novice', 'Container', 25),
+        cls('b', 'Novice', 'Interior', 25),
+        cls('c', 'Master', 'Container', 40),
+        cls('d', 'Master', 'Interior', 40),
+      ])
+    ).toBe('$25.00 per class (Novice) | $40.00 per class (Master)');
+  });
+
+  it('names the elements when a price covers only part of a level', () => {
+    expect(
+      entryFee({ day_of_show_fee: null }, [
+        cls('a', 'Novice', 'Container', 25),
+        cls('b', 'Novice', 'Interior', 40),
+      ])
+    ).toBe('$25.00 per class (Novice Container) | $40.00 per class (Novice Interior)');
+  });
+
+  it('points to the premium list when one class name has two prices', () => {
     expect(
       entryFee({}, [
         { ...CLASSES[0], entry_fee: 40 },
         { ...CLASSES[0], id: 'cls-2' },
       ])
     ).toBe('varies by class, see the premium list');
+  });
+
+  it('points to the premium list rather than print more than four prices', () => {
+    const classes = ['A', 'B', 'C', 'D', 'E'].map((level, i) =>
+      cls(level, level, 'Buried', 20 + i)
+    );
+    expect(entryFee({ day_of_show_fee: null }, classes)).toBe(
+      'varies by class, see the premium list'
+    );
+  });
+});
+
+describe('buildEntryBlankProps — closing time (MYK9-3496)', () => {
+  const closeDate = (show: object) =>
+    buildEntryBlankProps({
+      show: { ...SHOW, entry_close_date: '2027-02-07T00:00:00+00:00', ...show },
+      trials: [{ ...TRIALS[0]!, timezone: 'America/New_York' }],
+      classes: CLASSES,
+      judges: JUDGES,
+      club: CLUB,
+      secretary: SECRETARY,
+    }).closeDate;
+
+  it("prints the time in the show's entry-window zone", () => {
+    expect(
+      closeDate({ entry_close_time: '08:00:00', entry_window_time_zone: 'America/Chicago' })
+    ).toBe('7 February 2027, 8:00 AM Central');
+  });
+
+  it("falls back to the trial's zone", () => {
+    expect(closeDate({ entry_close_time: '17:00' })).toBe('7 February 2027, 5:00 PM Eastern');
+  });
+
+  it('prints the day alone when no time is stored', () => {
+    expect(closeDate({})).toBe('7 February 2027');
   });
 });

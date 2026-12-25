@@ -13,6 +13,8 @@ interface ShowSource {
   startDate: string;
   endDate: string;
   entryCloseDate?: string | null;
+  entryCloseTime?: string | null | undefined;
+  entryWindowTimeZone?: string | null | undefined;
   preEntryFee?: string | number | null;
   dayOfShowFee?: string | number | null | undefined;
   acceptsDayOfEntries?: boolean | undefined;
@@ -287,6 +289,8 @@ export function buildRegistrationEntryBlankDownloads(
           start_date: currentShow.startDate,
           end_date: currentShow.endDate,
           entry_close_date: currentShow.entryCloseDate ?? null,
+          entry_close_time: currentShow.entryCloseTime ?? null,
+          entry_window_time_zone: currentShow.entryWindowTimeZone ?? null,
           pre_entry_fee: parseOptionalNumber(currentShow.preEntryFee),
           day_of_show_fee: offeredDayOfFee(currentShow),
           junior_handler_fee: parseOptionalNumber(currentShow.juniorHandlerFee),

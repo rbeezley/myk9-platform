@@ -21,7 +21,7 @@ import { ShowPermissionValidator } from '@/utils/permissionValidation';
 import { canManageShowSurface, filterManagedShows, managedClubIds } from '@/utils/roleScopes';
 
 // Shared primitives
-import { PageShell } from '@/components/common/PageShell';
+import { ShowsPageShell } from '@/components/shows/browse/ShowsPageShell';
 import {
   GuestExportButton,
   ListFilterBar,
@@ -531,12 +531,7 @@ const BrowseShowsPage: React.FC = () => {
   );
 
   return (
-    // MYK9-3548: signed out there is no app shell to clear the fixed header, so the page does.
-    <PageShell
-      className={cn(
-        !user && 'pt-[calc(var(--app-header-height,3rem)+var(--app-shell-page-gap,1.5rem))]'
-      )}
-    >
+    <ShowsPageShell>
       {/* Loading state */}
       {isLoading && shows.length === 0 && <ShowsPageSkeleton viewMode={viewMode} count={6} />}
 
@@ -552,7 +547,7 @@ const BrowseShowsPage: React.FC = () => {
       {!isLoading &&
         !hasError &&
         (hasManagingTab ? (
-          // The same spacing PageShell gives its own children.
+          // The same spacing the page shell gives its own children.
           <Tabs value={selectedTab} onValueChange={handleTabChange} className="space-y-6">
             {header}
             {controls}
@@ -573,7 +568,7 @@ const BrowseShowsPage: React.FC = () => {
             </PrimaryTabs>
           </>
         ))}
-    </PageShell>
+    </ShowsPageShell>
   );
 };
 

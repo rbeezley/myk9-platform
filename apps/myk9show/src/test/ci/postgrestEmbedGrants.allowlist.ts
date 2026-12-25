@@ -144,7 +144,7 @@ export const SITE_ALLOWLIST: readonly SiteAllow[] = [
     base: 'people',
     embed: 'judge_qualifications',
     role: 'anon',
-    match: 'active ), judge_qualifications(',
+    match: 'date_of_birth ), judge_qualifications(',
     reason:
       'getUserById: ' +
       'PEOPLE_MAPPER_COLUMNS includes phone, address and others beyond the anon people columns (id, first_name, last_name, email), so anon is denied on the base before the embed',

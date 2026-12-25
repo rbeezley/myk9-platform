@@ -1,6 +1,6 @@
 # Check-in desk: split pane and easy to find (MYK9-3588)
 
-> **Status:** Active
+> **Status:** Complete
 
 ## Why
 

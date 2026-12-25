@@ -12,6 +12,7 @@ import type { PaymentDueRead } from '@/features/show-closeout/paymentDue';
 import { FINISH_LIST_ANCHOR } from '@/features/show-map/cockpit/cockpitRoutes';
 import type { SecretaryEntry } from '@/services/database/entries';
 import { cn } from '@/lib/utils';
+import { useIsOnline } from '@/hooks/useNetworkStatus';
 import { useNow } from '@/hooks/useNow';
 import { useTrialStore } from '@/store/trialStore';
 import type { SyncableTrial } from '@/store/trial-store-types';
@@ -126,6 +127,7 @@ export function ResultsFinishRow({
           judgeDayKeys: judgeDays?.dayKeyByClassId,
           judgingAhead: stage.judgingAhead,
           printUnread: rows.some(row => row.paperworkAvailable === false),
+          recordableClassIds: new Set(rows.filter(row => row.signOffRecordable).map(row => row.id)),
           incidentsRead: incidents.status,
           submissions: sent.submissions,
         }
@@ -148,7 +150,15 @@ export function ResultsFinishRow({
   );
   // MYK9-3249: the first line that can be acted on is the next step, promoted above both columns and shown once.
   // The judge-day column answers the initials line itself, so that line is not listed again.
-  const layout = layoutFinishList(items, { judgeDaysShown: judgeDays !== undefined, stage });
+  const online = useIsOnline();
+  const layout = layoutFinishList(items, {
+    judgeDaysShown: judgeDays !== undefined,
+    stage,
+    // `entriesTrusted` is false after any of the tab's refreshes failed.
+    stale: !online || !entriesTrusted || !scheduleReady || sent.submissionsStale,
+    // Show Desk and the send step wait for this device's scores to reach the server.
+    unsent: sent.scoresUnsent,
+  });
   const { next, work, advice, wrapUp } = layout;
   const packet = onOpenAfterShow && trials.length > 0 && !closed;
   const ref = useRef<HTMLElement>(null);

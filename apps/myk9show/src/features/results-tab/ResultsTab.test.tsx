@@ -5,6 +5,7 @@ import { render, screen, within } from '@/test/utils/testUtils';
 import type { SecretaryCockpitPaperwork } from '@/features/show-map/cockpit/secretaryCockpitTypes';
 import type { SecretaryEntry } from '@/services/database/entries';
 import type { SyncableTrial, SyncableTrialClass } from '@/store/trial-store-types';
+import { useTrialStore } from '@/store/trialStore';
 import { buildResultsClassRows } from './buildResultsClassRows';
 import ResultsTab from './ResultsTab';
 import type { ResultsTabReadState } from './useResultsTabData';
@@ -142,6 +143,17 @@ const hook = vi.hoisted(() => ({
     retry: vi.fn(),
   },
 }));
+// Nothing waits in this device's queue.
+vi.mock('./useClassUnsyncedScores', async importOriginal => ({
+  ...(await importOriginal<typeof import('./useClassUnsyncedScores')>()),
+  classHasUnsyncedScores: vi.fn(async () => false),
+}));
+beforeEach(() => {
+  useTrialStore.setState({
+    trialsHasConfirmedSnapshot: true,
+    trialClassesHasConfirmedSnapshot: true,
+  });
+});
 // The incident log, read and empty: an unread one recommends no step at all.
 vi.mock('./useFinishIncidents', () => ({
   useFinishIncidents: () => ({

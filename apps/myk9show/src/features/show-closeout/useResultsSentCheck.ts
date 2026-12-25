@@ -35,7 +35,12 @@ export type QueueState = boolean | 'error';
 export function useResultsSentCheck(
   showId: string,
   classes: readonly { id: string }[] | null
-): Pick<WhatIsLeftInput, 'submissions' | 'scoreChanges'> {
+): Pick<WhatIsLeftInput, 'submissions' | 'scoreChanges'> & {
+  /** The send records on screen are from before a read that failed. */
+  submissionsStale: boolean;
+  /** A score may still be waiting in this device's queue (or that is not known yet). */
+  scoresUnsent: boolean;
+} {
   const queryClient = useQueryClient();
   const submissionsQuery = useResultSubmissions(showId);
   // An undone record (MYK9-2432) stays in the history but says nothing about what was sent.
@@ -47,6 +52,7 @@ export function useResultsSentCheck(
   const since = useMemo(() => oldestNewestSentAt(submissions), [submissions]);
   const classKey = useMemo(() => (classes ?? []).map(cls => cls.id).join(','), [classes]);
   const ready = classes !== null;
+  // The queue is read for any schedule; the history only once the app has sent a file.
   const enabled = since !== null && ready;
 
   // `dirtyAt` is when the history last went out of date (a queued change just synced, or the
@@ -57,7 +63,7 @@ export function useResultsSentCheck(
   const stateRef = useRef<QueueState | null>(null);
   const dirtyRef = useRef(0);
   useEffect(() => {
-    if (!enabled) return;
+    if (!ready) return;
     const ids = classKey ? classKey.split(',') : [];
     let cancelled = false;
     let debounce: ReturnType<typeof setTimeout> | undefined;
@@ -108,8 +114,8 @@ export function useResultsSentCheck(
       clearInterval(interval);
       unsubscribe();
     };
-  }, [classKey, enabled, queryClient, showId]);
-  const current = enabled && queue?.key === classKey ? queue : null;
+  }, [classKey, ready, queryClient, showId]);
+  const current = ready && queue?.key === classKey ? queue : null;
   const queueState = current?.state ?? null;
 
   const audits = useQuery({
@@ -143,7 +149,12 @@ export function useResultsSentCheck(
       since,
     ]
   );
-  return useMemo(() => ({ submissions, scoreChanges }), [submissions, scoreChanges]);
+  const submissionsStale = submissionsQuery.isError;
+  const scoresUnsent = classKey !== '' && queueState !== false;
+  return useMemo(
+    () => ({ submissions, scoreChanges, submissionsStale, scoresUnsent }),
+    [submissions, scoreChanges, submissionsStale, scoresUnsent]
+  );
 }
 
 /**

@@ -18,6 +18,10 @@ export function resultsRowToLeftClass(row: ResultsClassRow): WhatIsLeftClass {
     scoredCount: row.scoredCount,
     releasedAt: row.releasedAt,
     phase: row.phase,
+    // Show Desk's own gates for checking and posting a scored class.
+    ...(row.phase === 'needs-checking' && (!row.statusCompleted || row.resultsCanonical === null)
+      ? { postBlocked: true as const }
+      : {}),
     takesJudgeSignOff: row.takesJudgeSignOff,
     judgeSignedOffAt: row.judgeSignedOffAt,
   };

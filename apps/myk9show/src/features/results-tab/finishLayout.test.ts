@@ -61,6 +61,30 @@ describe('with something unread (MYK9-3591)', () => {
   });
 });
 
+describe('a next step Show Desk would not accept yet (MYK9-3591)', () => {
+  const items = [item('unreleased', 'open'), item('payment-due', 'open')];
+  const nextWith = (extra: { stale?: boolean; unsent?: boolean }) =>
+    layoutFinishList(items, { judgeDaysShown: false, stage: stage(), ...extra }).next?.key;
+
+  it('is not offered from stale data', () => {
+    expect(nextWith({ stale: true })).toBeUndefined();
+  });
+
+  it('skips posting while changes wait to be sent', () => {
+    expect(nextWith({ unsent: true })).toBe('payment-due');
+  });
+
+  it('counts a partly unread line as not checked and offers nothing', () => {
+    const layout = layoutFinishList([item('unreleased', 'open', { partlyUnknown: true })], {
+      judgeDaysShown: false,
+      stage: stage(),
+    });
+
+    expect(layout.next).toBeUndefined();
+    expect(layout.unknownCount).toBe(1);
+  });
+});
+
 describe('sending ahead of the results (MYK9-3591)', () => {
   const send = item('akc-results-file', 'open', { isSubmission: true });
 

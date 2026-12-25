@@ -35,7 +35,19 @@ const RESULTS_GAPS = new Set(['unknown-counts', 'unscored', 'unfinished', 'unrel
 
 export function layoutFinishList(
   items: readonly FinishListItem[],
-  { judgeDaysShown, stage }: { judgeDaysShown: boolean; stage: FinishStage }
+  {
+    judgeDaysShown,
+    stage,
+    stale = false,
+    unsent = false,
+  }: {
+    judgeDaysShown: boolean;
+    stage: FinishStage;
+    /** Offline, or a read failed or is not confirmed: what is on screen may be out of date. */
+    stale?: boolean;
+    /** Changes wait in this device's queue, so posting and sending are held back. */
+    unsent?: boolean;
+  }
 ): FinishLayout {
   const { closed, unpublished, statusUnknown, before, judgingAhead } = stage;
   // The results are sent only once everything they hold is in, so the send is not promoted while
@@ -43,8 +55,9 @@ export function layoutFinishList(
   const incomplete = items.some(
     item => RESULTS_GAPS.has(item.key) && (item.state === 'open' || item.state === 'unknown')
   );
-  // One rule: with anything unread (the status, or any line), no step is recommended at all.
-  const unsure = statusUnknown || items.some(item => item.state === 'unknown');
+  // One rule: with anything stale or unread, no step is recommended at all.
+  const notChecked = (item: FinishListItem) => item.state === 'unknown' || item.partlyUnknown;
+  const unsure = stale || statusUnknown || items.some(notChecked);
   // Until the last show day, dogs without a result are expected: listed, never promoted, and
   // neither is closing over them.
   const next =
@@ -54,6 +67,7 @@ export function layoutFinishList(
           item =>
             item.state === 'open' &&
             !item.notYet &&
+            !(unsent && (item.key === 'unreleased' || item.isSubmission)) &&
             !(incomplete && item.isSubmission) &&
             !(unpublished && item.key === 'close') &&
             !(
@@ -92,7 +106,7 @@ export function layoutFinishList(
     advice: closed || before ? [] : listed.filter(item => !isWrap(item) && item.state === 'info'),
     wrapUp: closed ? [] : listed.filter(isWrap),
     openCount: items.filter(item => item.state === 'open' && item.key !== 'close').length,
-    unknownCount: items.filter(item => item.state === 'unknown').length,
+    unknownCount: items.filter(notChecked).length,
   };
 }
 

@@ -42,11 +42,15 @@ export interface FinishListItem {
   isSubmission?: true;
   /** Listed, but nothing to do about it yet, so never the next step (MYK9-3591). */
   notYet?: true;
+  /** Open, and part of what it covers could not be checked. */
+  partlyUnknown?: true;
 }
 
 export interface FinishListOptions {
   /** Each class's judge-day key; present = the show has judge-day rows (MYK9-2693). */
   judgeDayKeys?: ReadonlyMap<string, string> | undefined;
+  /** Classes whose judge initials can be recorded now; absent = not known to this caller. */
+  recordableClassIds?: ReadonlySet<string> | undefined;
   /** The print records could not be read. */
   printUnread?: boolean | undefined;
   /** Before the last show day a dog without a result is expected, not a gap (MYK9-3591). */
@@ -225,6 +229,10 @@ function itemFor(
       if (line.open === null && line.classIds.length === 0) return null;
       return {
         ...base,
+        // Some posted state is unread beside the known work.
+        ...(line.open === true && line.classIds.length > (line.count ?? 0)
+          ? { partlyUnknown: true as const }
+          : {}),
         // MYK9-2877: open on the first class still to post (`classIds` lists those before the
         // unknown ones), so the line lands on a class that has a Post button.
         href:
@@ -268,12 +276,17 @@ function itemFor(
         judgeDayKeys === undefined
           ? 0
           : new Set(line.classIds.map(id => judgeDayKeys?.get(id) ?? `class:${id}`)).size;
+      // Initials that cannot be recorded yet (a class not marked complete) are not a next step.
+      const blocked =
+        options.recordableClassIds !== undefined &&
+        !line.classIds.some(id => options.recordableClassIds?.has(id));
       // Nothing due yet: the judge-day rows show each judge's day as it stands.
       if (line.open === false && !releasedAndInitialed) return null;
       // MYK9-2693: initials are recorded once per judge per day, on the judge-day rows.
       return {
         ...base,
         isJudgeSignOff: true,
+        ...(line.open && blocked ? { notYet: true as const } : {}),
         opensClassList: false,
         href: line.open ? getJudgeDaysHref(showId) : null,
         label: line.open ? judgeDayLabel(wording, count, dueDays) : line.label,

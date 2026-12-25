@@ -109,6 +109,12 @@ describe('posting on an earlier show day (MYK9-3591)', () => {
     expect(post([corrected, unposted('waiting', 'not-started', 0)])?.notYet).toBe(true);
   });
 
+  it('is not offered for a class Show Desk would refuse to post', () => {
+    const open = { ...unposted('not-complete', 'needs-checking', 4), postBlocked: true as const };
+
+    expect(post([open, unposted('waiting', 'not-started', 0)])?.notYet).toBe(true);
+  });
+
   it('is not offered while no class is scored', () => {
     expect(post([unposted('waiting', 'not-started', 0)])?.notYet).toBe(true);
   });

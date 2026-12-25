@@ -12,7 +12,7 @@ import type { CloseoutFlaggedPulls } from '@/features/show-closeout/useCloseoutF
 import type { SecretaryEntry } from '@/services/database/entries';
 import type { SyncableTrial } from '@/store/trial-store-types';
 import { useTrialStore } from '@/store/trialStore';
-import { render } from '@/test/utils/testUtils';
+import { render, waitFor } from '@/test/utils/testUtils';
 import type { ResultsClassRow } from './buildResultsClassRows';
 import type { ResultsClassPhase } from './resultsNextAction';
 import { FinishNextStep } from './FinishListLines';
@@ -26,6 +26,17 @@ vi.mock('@/hooks/mutations/useResultSubmission', async importOriginal => ({
 const sends = vi.hoisted(() => ({ current: [] as object[] }));
 beforeEach(() => {
   sends.current = [];
+});
+// Nothing waits in this device's queue.
+vi.mock('./useClassUnsyncedScores', async importOriginal => ({
+  ...(await importOriginal<typeof import('./useClassUnsyncedScores')>()),
+  classHasUnsyncedScores: vi.fn(async () => false),
+}));
+beforeEach(() => {
+  useTrialStore.setState({
+    trialsHasConfirmedSnapshot: true,
+    trialClassesHasConfirmedSnapshot: true,
+  });
 });
 // The incident log, read and empty: an unread one recommends no step at all.
 vi.mock('./useFinishIncidents', () => ({
@@ -67,6 +78,7 @@ function row(
     releasedAt: released ? RELEASED : null,
     judgeSignedOffAt: phase === 'done' || phase === 'released' ? RELEASED : null,
     takesJudgeSignOff: !cancelled && !noDogs,
+    signOffRecordable: phase === 'needs-initials',
     ...overrides,
   });
 }
@@ -113,6 +125,14 @@ function renderList(
   );
   return within(screen.getByRole('region', { name: 'Finish the show' }));
 }
+
+/** Posting is offered only once this device's queue has been read. */
+const waitForPostStep = (list: ReturnType<typeof within>) =>
+  waitFor(() =>
+    expect(
+      list.getByRole('link', { name: '1 class to post' }).closest('[data-next-step]')
+    ).not.toBe(null)
+  );
 
 describe('ResultsFinishRow', () => {
   beforeEach(() => {
@@ -259,7 +279,7 @@ describe('ResultsFinishRow', () => {
     expect(list.queryByText('Print status not known yet')).not.toBeInTheDocument();
   });
 
-  it('marks each line by state: done, to do, and unavailable (MYK9-2961)', () => {
+  it('marks each line by state: done, to do, and unavailable (MYK9-2961)', async () => {
     const stateIn = (rows: ResultsClassRow[], text: string | RegExp) =>
       renderList(rows, [trialFor('AKC')])
         .getByText(text)
@@ -269,7 +289,12 @@ describe('ResultsFinishRow', () => {
     expect(stateIn([row('a', 'done')], 'Every class is posted')).toBe('done');
     cleanup();
     // The first open line is promoted above the list; the second keeps its open mark in the list.
-    expect(stateIn([row('a', 'ready-to-release'), row('b', 'released')], /to print/)).toBe('open');
+    const list = renderList(
+      [row('a', 'ready-to-release'), row('b', 'released')],
+      [trialFor('AKC')]
+    );
+    await waitForPostStep(list);
+    expect(list.getByText(/to print/).closest('li')).toHaveAttribute('data-state', 'open');
     cleanup();
     expect(
       stateIn(
@@ -279,11 +304,12 @@ describe('ResultsFinishRow', () => {
     ).toBe('unknown');
   });
 
-  it('promotes only the first open line as the next step, and shows it once (MYK9-3249)', () => {
+  it('promotes only the first open line as the next step, and shows it once (MYK9-3249)', async () => {
     const list = renderList(
       [row('a', 'ready-to-release'), row('b', 'released')],
       [trialFor('AKC')]
     );
+    await waitForPostStep(list);
     const promoted = list.getByRole('link', { name: '1 class to post' });
 
     expect(promoted.closest('[data-next-step]')).toHaveAttribute('data-next-step', 'unreleased');

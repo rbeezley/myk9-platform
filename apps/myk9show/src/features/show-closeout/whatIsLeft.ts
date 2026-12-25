@@ -57,6 +57,8 @@ export interface WhatIsLeftClass {
   scoredCount: number | null;
   /** `results_released_at`. `undefined` = this caller does not track release. */
   releasedAt?: string | null | undefined;
+  /** Show Desk would refuse to check and post it: not marked complete, or scores not readable. */
+  postBlocked?: true;
   /** The Results tab's phase for the class. `undefined` = this caller has no print or sign-off facts. */
   phase?: ResultsClassPhase | undefined;
   /** The class owes the judge's sign-off (Results tab only). */

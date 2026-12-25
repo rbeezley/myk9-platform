@@ -108,7 +108,17 @@ describe('UserDetailsTabs — saving the Edit Dog panel', () => {
   });
 
   it('sends a changed call name and a cleared weight and height (MYK9-3518)', async () => {
-    mockDogs = [makeDog({ weight: '40', height: '20', imageUrl: 'data:image/png;base64,AAAA' })];
+    const registrations = [
+      { id: 'r1', organization: 'AKC', registrationNumber: 'A1', registeredName: 'Old Name' },
+    ] as Dog['registrations'];
+    mockDogs = [
+      makeDog({
+        weight: '40',
+        height: '20',
+        imageUrl: 'data:image/png;base64,AAAA',
+        registrations,
+      }),
+    ];
     const { user } = render(<PeopleDetailsTabs selectedUser={selectedUser} />);
     await user.click(screen.getByRole('button', { name: 'Edit Juni' }));
 
@@ -128,6 +138,8 @@ describe('UserDetailsTabs — saving the Edit Dog panel', () => {
     );
     // An untouched photo is not sent back through the save.
     expect(mockUpdateDog.mock.calls[0]?.[1]).not.toHaveProperty('imageUrl');
+    // Registrations are read-only here; re-saving them could undo a newer correction.
+    expect(mockUpdateDog.mock.calls[0]?.[1]).not.toHaveProperty('registrations');
   });
 
   it('keeps the panel open when the save could not be made', async () => {

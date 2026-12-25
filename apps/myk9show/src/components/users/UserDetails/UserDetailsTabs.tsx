@@ -44,7 +44,10 @@ const PeopleDetailsTabs: React.FC<PeopleDetailsTabsProps> = ({ selectedUser }) =
   // Handler for saving dog edits from DogEditPanel
   const handleSaveDogEdit = async (updatedDogData: Partial<Dog>) => {
     if (!dogToEdit) return;
-    const saved = await updateDog(dogToEdit.id, convertDogToDogInput(updatedDogData, dogToEdit));
+    const input = convertDogToDogInput(updatedDogData, dogToEdit);
+    // Read-only in this panel: sending the opening snapshot could undo a newer correction.
+    delete input.registrations;
+    const saved = await updateDog(dogToEdit.id, input);
     // updateDog has already told the user why; keep the panel open with their edits.
     if (!saved) throw new PanelSaveHandledError();
     setIsEditDialogOpen(false);

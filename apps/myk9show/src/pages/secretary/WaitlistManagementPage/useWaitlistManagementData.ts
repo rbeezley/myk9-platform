@@ -21,7 +21,7 @@ import { WaitlistEntryNotDeletedError } from '@/services/database/waitlists/dele
 import { findOpenWaitlistSpots, offerWaitlistSpot, toSpotClass } from '@/features/waiting-for-you';
 import { WAITLIST_READ_TABLES } from '@/services/database/waitlists/replicaDependencies';
 import { toSpotEntry } from './spotEntry';
-import { matchesDogSearch } from './dogSearch';
+import { useWaitlistDogSearch } from './useWaitlistDogSearch';
 import { useWaitlistOffers } from './useWaitlistOffers';
 import { withdrawOutcomeNotice } from './withdrawOutcomeNotice';
 import type { ActionDialogState, WaitlistClassGroup, WaitlistEntry } from './types';
@@ -148,9 +148,22 @@ export function useWaitlistManagementData(showId: string) {
   const offersRead = useWaitlistOffers(
     waitlistKey(showId),
     targetClassIds,
-    searchTerm,
     !!showId,
     REPLICA_READ_OPTIONS
+  );
+  const matchesSearch = useWaitlistDogSearch(
+    waitlistKey(showId),
+    [...waitlistEntries, ...offersRead.allOpenOffers, ...offersRead.runOutOffers],
+    searchTerm,
+    REPLICA_READ_OPTIONS
+  );
+  const offers = useMemo(
+    () => offersRead.allOpenOffers.filter(matchesSearch),
+    [offersRead.allOpenOffers, matchesSearch]
+  );
+  const runOutOffers = useMemo(
+    () => offersRead.runOutOffers.filter(matchesSearch),
+    [offersRead.runOutOffers, matchesSearch]
   );
 
   const isLoading =
@@ -281,7 +294,7 @@ export function useWaitlistManagementData(showId: string) {
   const groups = useMemo<WaitlistClassGroup[]>(() => {
     const byClass = new Map<string, WaitlistEntry[]>();
     for (const entry of waitlistEntries) {
-      if (!matchesDogSearch(entry, searchTerm)) continue;
+      if (!matchesSearch(entry)) continue;
       byClass.set(entry.class_id, [...(byClass.get(entry.class_id) ?? []), entry]);
     }
     return classes
@@ -290,7 +303,7 @@ export function useWaitlistManagementData(showId: string) {
         cls,
         entries: [...byClass.get(cls.id)!].sort((a, b) => a.position - b.position),
       }));
-  }, [classes, waitlistEntries, searchTerm]);
+  }, [classes, waitlistEntries, matchesSearch]);
 
   // Where a spot is open and who is next in line: the one calculation the Show Desk pill reads
   // too. The judge-day figures are the server's own answer; until they are loaded nothing is
@@ -323,8 +336,8 @@ export function useWaitlistManagementData(showId: string) {
     waitlistEntries,
     groups,
     spots,
-    offers: offersRead.offers,
-    runOutOffers: offersRead.runOutOffers,
+    offers,
+    runOutOffers,
     isLoading,
     isProcessing,
     error,

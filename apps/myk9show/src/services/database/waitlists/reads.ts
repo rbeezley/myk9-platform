@@ -18,6 +18,7 @@ import { replicatedTrialsTable } from '@/services/replication/ReplicatedTrialsTa
 import { replicatedClassesTable } from '@/services/replication/ReplicatedClassesTable';
 import { replicatedDogsTable } from '@/services/replication/ReplicatedDogsTable';
 import { replicatedEntriesTable } from '@/services/replication/ReplicatedEntriesTable';
+import { replicatedDogRegistrationsTable } from '@/services/replication/ReplicatedDogRegistrationsTable';
 import {
   deleteWaitlistEntryAndEvict,
   WaitlistEntryNotDeletedError,
@@ -107,6 +108,20 @@ export interface WaitlistOffer extends WaitlistEntry {
   trial_name: string | null;
   trial_date: string | null;
 }
+
+/**
+ * Each dog's registered names, from the replica's registrations (`dogs.name` is not one: it is
+ * NULL on new dogs and reads as the call name). The Waitlist tab's search matches them.
+ */
+export const getRegisteredNamesByDog = async (dogIds: string[]) => {
+  const names = new Map<string, string[]>();
+  for (const row of await replicatedDogRegistrationsTable.getRegistrationsForDogs(dogIds)) {
+    const dogId = row.dog_id as string;
+    const name = row.registered_name as string | null | undefined;
+    if (name) names.set(dogId, [...(names.get(dogId) ?? []), name]);
+  }
+  return names;
+};
 
 /**
  * Get waitlisted entries for a specific class

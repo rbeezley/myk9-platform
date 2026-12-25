@@ -15,14 +15,17 @@ import type { ResultsClassRow } from './buildResultsClassRows';
 import { withReturnTo } from '@/features/show-map/cockpit/cockpitRoutes';
 import { getFixScoreHref } from './resultsTabRoutes';
 
-// Under 12rem (a small phone at very large text) each dog's row stacks and labels its own numbers,
-// because seven columns side by side are cut off there (MYK9-3397). Changing `display` can drop the
-// native table semantics, so the roles are spelled out.
-const STACK_BLOCK = 'max-lg:[@container(width<12rem)]:block';
+// Under 34rem (a phone) each dog's row stacks and labels its own numbers, because seven columns
+// side by side scroll sideways there and hide Time, Faults and Fix (MYK9-3552). Line one is the
+// place, armband and dog; line two the result, time, faults and Fix. Changing `display` can drop
+// the native table semantics, so the roles are spelled out.
+const STACK_BLOCK = 'max-lg:[@container(width<34rem)]:block';
+// The full-width `after` item is the line break between the two lines.
 const STACK_ROW =
-  'max-lg:[@container(width<12rem)]:flex max-lg:[@container(width<12rem)]:flex-wrap max-lg:[@container(width<12rem)]:items-center max-lg:[@container(width<12rem)]:py-1';
+  "max-lg:[@container(width<34rem)]:flex max-lg:[@container(width<34rem)]:flex-wrap max-lg:[@container(width<34rem)]:items-center max-lg:[@container(width<34rem)]:py-1 max-lg:[@container(width<34rem)]:after:order-1 max-lg:[@container(width<34rem)]:after:basis-full max-lg:[@container(width<34rem)]:after:content-['']";
 const STACK_CELL =
-  'max-lg:[@container(width<12rem)]:block max-lg:[@container(width<12rem)]:min-w-0 max-lg:[@container(width<12rem)]:p-1 max-lg:[@container(width<12rem)]:[overflow-wrap:anywhere]';
+  'max-lg:[@container(width<34rem)]:block max-lg:[@container(width<34rem)]:min-w-0 max-lg:[@container(width<34rem)]:p-1 max-lg:[@container(width<34rem)]:[overflow-wrap:anywhere]';
+const STACK_SECOND_LINE = `${STACK_CELL} max-lg:[@container(width<34rem)]:order-2`;
 
 /**
  * One class's scores in place order, each with its Fix link (MYK9-1031). Shared by the Results
@@ -51,7 +54,7 @@ export function ClassResultsTable({
   return (
     <div className="overflow-x-auto rounded-lg border [container-type:inline-size]">
       <Table role="table" className={STACK_BLOCK}>
-        <TableHeader role="rowgroup" className="max-lg:[@container(width<12rem)]:sr-only">
+        <TableHeader role="rowgroup" className="max-lg:[@container(width<34rem)]:sr-only">
           <TableRow role="row">
             <TableHead role="columnheader">Place</TableHead>
             <TableHead role="columnheader">Armband</TableHead>
@@ -69,7 +72,7 @@ export function ClassResultsTable({
             <TableRow role="row" key={entry.entryId} className={STACK_ROW}>
               <TableCell
                 role="cell"
-                className={`${STACK_CELL} max-lg:[@container(width<12rem)]:before:content-['Place_']`}
+                className={`${STACK_CELL} max-lg:[@container(width<34rem)]:before:content-['Place_']`}
               >
                 {isUnresolvedTie(entry.placementTie)
                   ? UNRESOLVED_TIE_LABEL
@@ -80,29 +83,32 @@ export function ClassResultsTable({
               </TableCell>
               <TableCell
                 role="cell"
-                className={`${STACK_CELL} max-lg:[@container(width<12rem)]:w-full`}
+                className={`${STACK_CELL} max-lg:[@container(width<34rem)]:flex-1 max-lg:[@container(width<12rem)]:basis-full`}
               >
                 <span className="font-medium">{entry.dogName}</span>
                 {entry.handlerName && (
                   <span className="text-muted-foreground"> · {entry.handlerName}</span>
                 )}
               </TableCell>
-              <TableCell role="cell" className={STACK_CELL}>
+              <TableCell role="cell" className={STACK_SECOND_LINE}>
                 {entry.resultLabel}
               </TableCell>
               <TableCell
                 role="cell"
-                className={`font-mono ${STACK_CELL} max-lg:[@container(width<12rem)]:before:content-['Time_']`}
+                className={`font-mono ${STACK_SECOND_LINE} max-lg:[@container(width<34rem)]:before:content-['Time_']`}
               >
                 {entry.timeLabel || '—'}
               </TableCell>
               <TableCell
                 role="cell"
-                className={`${STACK_CELL} max-lg:[@container(width<12rem)]:before:content-['Faults_']`}
+                className={`${STACK_SECOND_LINE} max-lg:[@container(width<34rem)]:before:content-['Faults_']`}
               >
                 {entry.faults ?? '—'}
               </TableCell>
-              <TableCell role="cell" className={STACK_CELL}>
+              <TableCell
+                role="cell"
+                className={`${STACK_SECOND_LINE} max-lg:[@container(width<34rem)]:ml-auto`}
+              >
                 <Link
                   to={
                     canOperate

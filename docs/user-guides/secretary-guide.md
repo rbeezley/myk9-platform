@@ -13,7 +13,7 @@ One card per job, in the order you'll do them. Each card tells you where to go, 
 
 ## Before you start
 
-**Sign in** at the show's URL and you land on **Home**. It lists the shows you manage with entry counts and anything needing attention. **Go to show** opens a show. The left sidebar lists your show under **Home** on its own: a show running today, otherwise your next one. When you have more than one, **Pin** keeps up to two of them there; select the pin again to remove one.
+**Sign in** at the show's URL and you land on **Home**. It lists the shows you manage with entry counts and anything needing attention. **Go to show** opens a show. The left sidebar lists your show under **Home** on its own: a show running today, otherwise your next one. When you have more than one, **Pin** keeps up to two of them there; select the pin again to remove one. Pins are saved to your account, so they are there on your other devices too.
 
 ![Home listing managed shows with a needs-attention summary](../screenshots/S-01.png)
 

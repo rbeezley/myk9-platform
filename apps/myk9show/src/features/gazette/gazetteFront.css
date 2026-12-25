@@ -140,7 +140,7 @@
 }
 
 /* The published premium reads as a quiet link beside the status. */
-[data-gazette] .gz-hero [data-testid='landing-premium-download'] > * {
+[data-gazette] .gz-hero [data-testid='landing-premium-download'] .landing-download {
   border: 0 !important;
   padding: 0 !important;
   font-weight: 400 !important;

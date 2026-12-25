@@ -113,6 +113,8 @@ export interface EntryBlankMailTo {
   cityStateZip: string | null;
   email: string | null;
   emailSubject: string | null;
+  /** The ways the club takes a paper entry; absent, the blank prints both (MYK9-3496). */
+  methods?: { mail: boolean; email: boolean };
 }
 
 /** Full props bundle consumed by HeritageEntryBlankDocument. */

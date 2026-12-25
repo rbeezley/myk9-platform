@@ -267,7 +267,7 @@
   margin: 0;
 }
 /* The shared premium download control reads as an inline link here. */
-[data-monogram] .mg-hero__links [data-testid='landing-premium-download'] > * {
+[data-monogram] .mg-hero__links [data-testid='landing-premium-download'] .landing-download {
   border: 0 !important;
   padding: 0 4px !important;
   font-weight: 400 !important;

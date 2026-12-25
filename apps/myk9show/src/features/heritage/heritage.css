@@ -257,7 +257,7 @@
 }
 
 /* The published premium reads as a quiet link under the buttons. */
-[data-heritage] .hl-hero [data-testid='landing-premium-download'] > * {
+[data-heritage] .hl-hero [data-testid='landing-premium-download'] .landing-download {
   border: 0 !important;
   padding: 0 !important;
   font-weight: 400 !important;

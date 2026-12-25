@@ -146,7 +146,7 @@
 }
 
 /* The published premium reads as a link under the buttons. */
-[data-banner] .bn-mast__premium [data-testid='landing-premium-download'] > * {
+[data-banner] .bn-mast__premium [data-testid='landing-premium-download'] .landing-download {
   border: 0 !important;
   padding: 0 !important;
   font-weight: 400 !important;

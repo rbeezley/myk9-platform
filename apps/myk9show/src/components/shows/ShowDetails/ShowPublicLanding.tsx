@@ -20,7 +20,7 @@ import {
 } from '@/features/payments/useShowCardEntriesPaused';
 import { PendingEntryCopyProvider } from '@/features/_shared/landing/PendingEntryCopyContext';
 import { FullShowNotice } from '@/features/_shared/landing/FullShowNotice';
-import { useLandingFullness } from '@/features/_shared/landing/publicFullness';
+import { usePaperEntryRoom, useLandingFullness } from '@/features/_shared/landing/publicFullness';
 import { ShowFullStateContext } from '@/features/_shared/landing/showWaitlistContext';
 import { pendingEntryCopy } from '@/features/_shared/landing/pendingEntryCopy';
 import { ShowResultsSection } from '@/features/_shared/landing/ShowResultsSection';
@@ -31,6 +31,11 @@ import {
   pickLateEntryContact,
 } from '@/features/_shared/landing/lateEntryContactContext';
 import { useShowOfficials } from '@/hooks/queries/useShowOfficials';
+import { usePublicEntryBlanks } from '@/features/_shared/landing/usePublicEntryBlanks';
+import {
+  PublicSubmissionContext,
+  paperEntryMethods,
+} from '@/features/_shared/landing/publicSubmission';
 import { PreviewExitBar } from './PreviewExitBar';
 import { AllShowsBar, useScrollToTopOnShow, untilClosed } from './ShowPublicLanding.frame';
 import { VolunteerOfferBar, showTakesVolunteerOffers } from './VolunteerOfferBar';
@@ -258,6 +263,28 @@ export function ShowPublicLanding({
     ]
   );
 
+  // Paper entries follow the show's window, not the online switches: a club with card payments
+  // paused still takes a mailed check.
+  const secretary = officialsQuery.data?.secretaries[0];
+  const methods = paperEntryMethods(show, secretary);
+  const paperRoom = usePaperEntryRoom(
+    show,
+    entryWindow,
+    (methods.mail || methods.email) &&
+      show.status !== 'cancelled' &&
+      entryPendingReason !== 'window_unknown'
+  );
+  const blanks = usePublicEntryBlanks({
+    show,
+    style: publicShowStyle,
+    trials: landingTrials,
+    secretary,
+    methods,
+    timeZone: entryWindow.timeZone,
+    enabled: paperRoom && !hasShowHappened(previewShow),
+  });
+  const submission = { ...methods, blanks };
+
   return (
     <>
       {isManagerDraftPreview && !embedded && <PreviewExitBar showId={show.id} />}
@@ -288,14 +315,16 @@ export function ShowPublicLanding({
               <EntryWindowProvider value={entryWindow}>
                 <PendingEntryCopyProvider value={pendingCopy}>
                   <ShowFullStateContext.Provider value={fullState}>
-                    {fullState === 'waitlist' && <FullShowNotice />}
-                    <StyledLanding
-                      show={previewShow}
-                      trial={landingTrials[0] ?? null}
-                      allTrials={landingTrials}
-                      hasEntryClassInventory={hasEntryClassInventory}
-                      entryPendingReason={effectivePendingReason}
-                    />
+                    <PublicSubmissionContext.Provider value={submission}>
+                      {fullState === 'waitlist' && <FullShowNotice />}
+                      <StyledLanding
+                        show={previewShow}
+                        trial={landingTrials[0] ?? null}
+                        allTrials={landingTrials}
+                        hasEntryClassInventory={hasEntryClassInventory}
+                        entryPendingReason={effectivePendingReason}
+                      />
+                    </PublicSubmissionContext.Provider>
                   </ShowFullStateContext.Provider>
                 </PendingEntryCopyProvider>
               </EntryWindowProvider>

@@ -112,3 +112,23 @@ export function useLandingFullness(
   if (fullness.showFull) return { fullState: 'full', entryPendingReason: 'show_full' };
   return { fullState: 'open', entryPendingReason: statusReason };
 }
+
+/**
+ * Whether a mailed or emailed entry could still be taken: inside the entry window and known not to
+ * be full (a waitlist counts). Asked apart from the online switches, which paper does not follow,
+ * and false until the answer is in, so a full show never flashes an offer.
+ */
+export function usePaperEntryRoom(show: Show, entryWindow: EntryWindow, asked: boolean): boolean {
+  const inWindow = asked && isEntryWindowOpen(entryWindow, new Date());
+  const query = useQuery({
+    queryKey: ['public-show-fullness', show.id],
+    queryFn: () => fetchPublicShowFullness(show.id),
+    enabled: inWindow,
+    staleTime: REFRESH_MS,
+    refetchInterval: REFRESH_MS,
+    refetchOnWindowFocus: true,
+    retry: false,
+  });
+  if (!inWindow || query.isError || !query.data) return false;
+  return !query.data.showFull || query.data.showWaitlist;
+}

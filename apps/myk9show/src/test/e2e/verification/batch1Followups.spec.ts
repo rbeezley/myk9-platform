@@ -454,6 +454,11 @@ test('tool switches save per show, hide and restore Actions rows, and lose no da
     });
   await settleWriteQueue(page);
   await expectGatedRows(page, showId, []);
+  // A fresh device reads the switches while they are off: a value that has not loaded keeps its
+  // row, so only hidden rows prove the device read it (MYK9-3577).
+  const freshOff = await rolePage(browser, 'SECRETARY', `/shows/${showId}`);
+  await expectGatedRows(freshOff.page, showId, []);
+  await freshOff.context.close();
   const kept = await client.from('volunteers').select('name').eq('show_id', showId);
   if (kept.error) throw kept.error;
   expect(kept.data).toEqual([{ name: volunteer }]);
@@ -472,14 +477,6 @@ test('tool switches save per show, hide and restore Actions rows, and lose no da
 
   // A fresh browser proves the server copy, not this tab's replica.
   const fresh = await rolePage(browser, 'SECRETARY', `/shows/${showId}`);
-  // A value that has not loaded keeps its Actions row, so the rows alone cannot prove the fresh
-  // device read the switches. Each switch stays disabled until it has its value (MYK9-3577).
-  await openUsesSwitches(fresh.page, showId);
-  for (const name of TOOL_SWITCHES) {
-    const control = fresh.page.getByRole('switch', { name, exact: true });
-    await expect(control).toBeEnabled({ timeout: 30_000 });
-    await expect(control).toHaveAttribute('aria-checked', 'true');
-  }
   await expectGatedRows(fresh.page, showId, GATED_ROWS);
   await fresh.page.goto(`/secretary/volunteers?showId=${showId}`);
   // The page shows a first name and last initial ("Proof Volunteer e."), not the stored name.

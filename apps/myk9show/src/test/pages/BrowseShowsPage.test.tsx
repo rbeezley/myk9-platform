@@ -739,8 +739,10 @@ describe('BrowseShowsPage - Tab Rendering Logic', () => {
     });
 
     it("badges a non-manager's selected tab with the list on screen", async () => {
+      // Three upcoming shows and one on screen, so only the on-screen count reads 1.
       setupMocks({
         user: createMockUser([UserRole.EXHIBITOR, UserRole.JUDGE], 'judge-1'),
+        shows: [1, 2, 3].map(n => ({ ...mockShows[0], id: `next-${n}` })),
         enhancedShows: [
           {
             ...mockShows[0],

@@ -164,15 +164,18 @@ describe('missingPremiumFacts (MYK9-2053)', () => {
         targets
       );
       expect(items.map(i => [i.key, i.message])).toEqual([
-        [
-          'eventNumber:1',
-          'AKC requires an event number for Sunday. Open Trials and choose Edit on that trial.',
-        ],
-        [
-          'eventNumber:2',
-          'AKC requires an event number for Monday. Open Trials and choose Edit on that trial.',
-        ],
+        ['eventNumber:1', 'AKC requires an event number for Sunday. Add it in Edit trial.'],
+        ['eventNumber:2', 'AKC requires an event number for Monday. Add it in Edit trial.'],
       ]);
+    });
+
+    it("sends the event number row to that trial's Edit Trial (MYK9-3585)", () => {
+      const [item] = missingPremiumFacts(
+        { ...completeFacts(), trials: [{ ...trial('Sunday', { eventNumber: null }), id: 't2' }] },
+        'AKC',
+        targets
+      );
+      expect(item!.href).toBe('/shows/show-1/attention?editTrial=t2');
     });
 
     it('leaves a trial with no classes yet to the classes item, with no judge item of its own', () => {
@@ -211,7 +214,7 @@ describe('missingPremiumFacts (MYK9-2053)', () => {
         targets
       );
       expect(items.map(i => i.message)).toEqual([
-        'AKC requires an event number for Trial 1. Open Trials and choose Edit on that trial.',
+        'AKC requires an event number for Trial 1. Add it in Edit trial.',
         'AKC requires a judge for Trial 1. Assign one to its classes in Select classes.',
         'AKC requires a judge for Trial 2. Assign one to its classes in Select classes.',
       ]);

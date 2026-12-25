@@ -36,6 +36,7 @@ import { refreshShowBeforeSave } from './refreshShowBeforeSave';
 import {
   SHOW_EDIT_FOCUS_PARAM,
   SHOW_EDIT_TAB_PARAM,
+  SHOW_EDIT_TRIAL_PARAM,
   normalizeShowEditFocus,
   normalizeShowEditTab,
   DEFAULT_SHOW_EDIT_TAB,
@@ -227,7 +228,18 @@ function AuthorizedShowManagementShell({
   useScrollToEditFocus(showEditPanel ? editFocus : null, editPanelTab, () => setEditFocus(null));
 
   // Show Edit's "Change day" buttons open the trial's own Edit Trial here, on this page (MYK9-2375).
-  const { trialDialogs, changeTrialDay } = useTrialRowActions(show.id || '', canManageShow);
+  // So does Needs Attention's "Add event number" (MYK9-3585), through a one-shot query param.
+  const { trialDialogs, changeTrialDay, editTrial } = useTrialRowActions(
+    show.id || '',
+    canManageShow
+  );
+  const editTrialId = searchParams.get(SHOW_EDIT_TRIAL_PARAM);
+  useEffect(() => {
+    if (!editTrialId) return;
+    searchParams.delete(SHOW_EDIT_TRIAL_PARAM);
+    setSearchParams(searchParams, { replace: true });
+    editTrial(editTrialId);
+  }, [editTrialId]);
 
   // Hidden for a viewer `soft_delete_show` would refuse (a show-scoped secretary, say).
   const { userWithRoles } = useAuthContext();

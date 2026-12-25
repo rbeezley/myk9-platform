@@ -195,7 +195,7 @@ describe('NeedsAttentionPage (MYK9-3254)', () => {
           {
             id: 'eventNumber',
             key: 'eventNumber-0',
-            message: 'AKC requires an event number for link-one. Open Trials and choose Edit.',
+            message: 'AKC requires an event number for link-one. Add it in Edit trial.',
             href: '/shows/show-1',
           },
         ],

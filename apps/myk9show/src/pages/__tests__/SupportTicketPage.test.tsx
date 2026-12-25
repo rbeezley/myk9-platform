@@ -1,24 +1,18 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen } from '@/test/utils/testUtils';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { onlineManager } from '@tanstack/react-query';
+import { fireEvent, render, screen } from '@/test/utils/testUtils';
 import SupportTicketPage from '../SupportTicketPage';
 import type { SupportTicket } from '@/features/support/supportTickets';
 
-const hookState = vi.hoisted(() => ({
-  tickets: [] as SupportTicket[],
-  isLoading: false,
-  error: null as Error | null,
-}));
+const listSupportTickets = vi.hoisted(() => vi.fn());
 
 vi.mock('@/hooks/useAuthContext', () => ({
   useAuthContext: () => ({ user: { id: 'owner-1' } }),
 }));
 
-vi.mock('@/features/support/useSupportTickets', () => ({
-  useSupportTickets: () => ({
-    data: hookState.tickets,
-    isLoading: hookState.isLoading,
-    error: hookState.error,
-  }),
+vi.mock('@/features/support/supportTickets', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/features/support/supportTickets')>()),
+  listSupportTickets,
 }));
 
 vi.mock('@/features/support/SupportTicketThread', () => ({
@@ -66,18 +60,52 @@ function makeTicket(): SupportTicket {
   };
 }
 
+const ROUTE = '/support?ticketId=ticket-1';
+
 describe('SupportTicketPage', () => {
   beforeEach(() => {
-    hookState.tickets = [makeTicket()];
-    hookState.isLoading = false;
-    hookState.error = null;
+    listSupportTickets.mockReset().mockResolvedValue([makeTicket()]);
   });
 
-  it('renders the support ticket thread from the notification URL', () => {
-    render(<SupportTicketPage />, { initialRoute: '/support?ticketId=ticket-1' });
+  afterEach(() => {
+    onlineManager.setOnline(true);
+  });
 
+  it('renders the support ticket thread from the notification URL', async () => {
+    render(<SupportTicketPage />, { initialRoute: ROUTE });
+
+    expect(await screen.findByTestId('support-thread')).toHaveTextContent('ticket-1:owner-1');
     expect(screen.getAllByRole('heading', { name: 'Support' })).toHaveLength(2);
     expect(screen.getByText('How do I update my entry?')).toBeInTheDocument();
-    expect(screen.getByTestId('support-thread')).toHaveTextContent('ticket-1:owner-1');
+  });
+
+  it('says not found only after a successful read without the ticket', async () => {
+    listSupportTickets.mockResolvedValue([]);
+    render(<SupportTicketPage />, { initialRoute: ROUTE });
+
+    expect(await screen.findByText('Ticket not found')).toBeInTheDocument();
+  });
+
+  it('offers a retry, without the raw error or "not found", when the read fails', async () => {
+    listSupportTickets.mockRejectedValueOnce(new Error('JWT expired (PGRST301)'));
+    render(<SupportTicketPage />, { initialRoute: ROUTE });
+
+    const retry = await screen.findByRole('button', { name: 'Try Again' });
+    expect(screen.getByText("We couldn't load your ticket.")).toBeInTheDocument();
+    expect(screen.queryByText(/PGRST301/)).not.toBeInTheDocument();
+    expect(screen.queryByText('Ticket not found')).not.toBeInTheDocument();
+
+    fireEvent.click(retry);
+
+    expect(await screen.findByTestId('support-thread')).toBeInTheDocument();
+  });
+
+  it('shows could not load, not "not found", when the read is paused offline', async () => {
+    onlineManager.setOnline(false);
+    render(<SupportTicketPage />, { initialRoute: ROUTE });
+
+    expect(await screen.findByText("We couldn't load your ticket.")).toBeInTheDocument();
+    expect(screen.queryByText('Ticket not found')).not.toBeInTheDocument();
+    expect(listSupportTickets).not.toHaveBeenCalled();
   });
 });

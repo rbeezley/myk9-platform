@@ -83,20 +83,6 @@ describe('MonogramEntryReceived', () => {
     expect(screen.getByText('$69.00')).toBeInTheDocument();
   });
 
-  it('disables the "Print my entry blank" button when no handler is supplied', () => {
-    render(<MonogramEntryReceived {...BASE_PROPS} onPrintEntryBlank={undefined} />);
-    const btn = screen.getByRole('button', { name: /print my entry blank/i });
-    expect(btn).toBeDisabled();
-  });
-
-  it('invokes onPrintEntryBlank when the print button is clicked', async () => {
-    const onPrint = vi.fn();
-    const user = userEvent.setup();
-    render(<MonogramEntryReceived {...BASE_PROPS} onPrintEntryBlank={onPrint} />);
-    await user.click(screen.getByRole('button', { name: /print my entry blank/i }));
-    expect(onPrint).toHaveBeenCalledTimes(1);
-  });
-
   it('navigates home when "Return to dashboard" is clicked', async () => {
     const user = userEvent.setup();
     render(<MonogramEntryReceived {...BASE_PROPS} />);

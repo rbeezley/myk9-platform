@@ -1,6 +1,5 @@
 import { Fragment, useEffect, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Download } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ClubEmblem } from '@/features/_shared/landing/ClubEmblem';
 import { clubTheme } from '@/features/_shared/landing/clubTheme';
@@ -23,8 +22,6 @@ export interface GazetteEntryReceivedProps {
   fullConfirmationNote: string;
   /** Entry-specific download controls rendered in the existing primary CTA slot. */
   entryBlankActions?: ReactNode;
-  /** Called when "Print my entry blank" is clicked. Disabled when omitted. */
-  onPrintEntryBlank?: (() => void) | undefined;
   /** Staff flows: the wizard footer already carries the exits, so the card hides its own. */
   hideReturnToDashboard?: boolean | undefined;
   logoUrl?: string | null | undefined;
@@ -58,7 +55,6 @@ export function GazetteEntryReceived({
   registrationNumber,
   fullConfirmationNote,
   entryBlankActions,
-  onPrintEntryBlank,
   hideReturnToDashboard = false,
   logoUrl,
   accentColor,
@@ -68,7 +64,6 @@ export function GazetteEntryReceived({
   useEffect(() => {
     ensureGazetteFontsLoaded();
   }, []);
-  const ink = clubTheme(accentColor, INK, PAPER);
   const accent = clubTheme(accentColor, gazetteColors.brown, PAPER).ink;
   const label = { margin: 0, fontWeight: 700, fontSize: 14, color: accent } as const;
 
@@ -150,18 +145,7 @@ export function GazetteEntryReceived({
       </div>
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 16 }}>
-        {entryBlankActions ?? (
-          <Button
-            onClick={onPrintEntryBlank}
-            disabled={!onPrintEntryBlank}
-            style={{ ...BUTTON, background: ink.fill, color: ink.onFill, border: 'none' }}
-            className="w-full"
-            aria-label="Print my entry blank"
-          >
-            <Download className="mr-2 h-4 w-4" />
-            Print my entry blank
-          </Button>
-        )}
+        {entryBlankActions}
         {!hideReturnToDashboard && (
           <Button
             variant="outline"

@@ -22,7 +22,7 @@ import { useClassStoreCompat } from '@/hooks/useClassStoreCompat';
 import { deriveRegistryId, getExhibitorShowStyle, getTrialRegistry } from '@/features/registries';
 import { STYLED_RECEIPT_BY_STYLE } from '@/features/_shared/styledReceiptRegistry';
 import { receiptTotal } from '@/features/registration/receiptTotal';
-import { STYLED_ENTRY_BLANK_BY_STYLE } from '@/features/_shared/styledEntryBlankRegistry';
+import { ReceiptEntryBlanks } from './ReceiptEntryBlanks';
 import {
   ClassSelectionData,
   RegistrationFormData,
@@ -32,7 +32,6 @@ import {
 } from '@/types/show-registration-types';
 import type { PaymentMethod, PaymentDetails } from '@/types/show-registration-types';
 import { notifyStatusSaveFailed } from './statusSaveError';
-import { notifications } from '@/lib/notifications';
 import { NoDogsYetAlert } from './NoDogsYetAlert';
 import type { WorkflowConfig } from './RegistrationWorkflow.types';
 import type { WorkflowMode } from './RegistrationWorkflow.types';
@@ -265,11 +264,7 @@ export function WorkflowStepContent({
   ]);
 
   const entryBlankResult = useMemo(() => {
-    if (
-      currentStepId !== 'confirmation' ||
-      currentWorkflowMode === 'exhibitor' ||
-      !hasCreatedCapacityOutcome
-    ) {
+    if (currentStepId !== 'confirmation' || !hasCreatedCapacityOutcome) {
       return { downloads: [], unavailable: [] };
     }
 
@@ -285,7 +280,6 @@ export function WorkflowStepContent({
     });
   }, [
     currentStepId,
-    currentWorkflowMode,
     hasCreatedCapacityOutcome,
     currentShow,
     allTrials,
@@ -297,36 +291,6 @@ export function WorkflowStepContent({
     optimisticState.handlerAssignments,
     optimisticState.formData.paymentMethod,
   ]);
-
-  const printEntryBlankUnavailable = () =>
-    notifications.info('Entry blank', {
-      description: 'A printable entry blank will be available after the draw is complete.',
-    });
-
-  const entryBlankActions =
-    styledReceipt !== null && currentWorkflowMode !== 'exhibitor' ? (
-      <div className="space-y-3" aria-label="Entry blanks">
-        {entryBlankResult.downloads.map(download => (
-          <div key={download.key}>
-            {STYLED_ENTRY_BLANK_BY_STYLE[styledReceipt.style]({
-              ...download.options,
-              label: `Download ${download.label}`,
-              filename: `${download.key}-entry-blank.pdf`,
-              className: 'min-h-11 w-full',
-            })}
-          </div>
-        ))}
-        {entryBlankResult.unavailable.map(item => (
-          <div
-            key={item.key}
-            role="alert"
-            className="rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive"
-          >
-            {item.reason}
-          </div>
-        ))}
-      </div>
-    ) : undefined;
 
   const styledReceiptProps =
     styledReceipt === null
@@ -341,12 +305,12 @@ export function WorkflowStepContent({
           fullConfirmationNote: styledReceipt.fullConfirmationNote,
           // MYK9-2474: the wizard footer's ReceiptExits already gives staff their exits.
           hideReturnToDashboard: currentWorkflowMode !== 'exhibitor',
-          // INTENT: Exhibitor self-service still waits for the post-draw blank.
-          // Staff workflows can print a specific created entry here because the
-          // replication-backed class data already carries its judge assignment.
-          ...(entryBlankActions
-            ? { entryBlankActions }
-            : { onPrintEntryBlank: printEntryBlankUnavailable }),
+          // INTENT (owner, MYK9-3487): exhibitors and staff print the filled-in blank as soon as
+          // the entry is filed; a blank that cannot be made says why, never a button that
+          // only promises one.
+          entryBlankActions: (
+            <ReceiptEntryBlanks style={styledReceipt.style} {...entryBlankResult} />
+          ),
         };
   return (
     <div className="min-h-[300px]">

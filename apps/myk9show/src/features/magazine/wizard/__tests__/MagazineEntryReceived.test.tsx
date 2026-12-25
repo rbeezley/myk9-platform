@@ -108,27 +108,6 @@ describe('MagazineEntryReceived', () => {
     expect(screen.getByText(/we will email you a full confirmation/)).toBeTruthy();
   });
 
-  it('renders "Print my entry blank" button enabled when handler is provided', () => {
-    render(<MagazineEntryReceived {...BASE_PROPS} onPrintEntryBlank={() => {}} />);
-    const btn = screen.getByRole('button', { name: /print my entry blank/i });
-    expect(btn).toBeTruthy();
-    expect((btn as HTMLButtonElement).disabled).toBe(false);
-  });
-
-  it('disables print button when no handler is provided', () => {
-    render(<MagazineEntryReceived {...BASE_PROPS} />);
-    expect(
-      (screen.getByRole('button', { name: /print my entry blank/i }) as HTMLButtonElement).disabled
-    ).toBe(true);
-  });
-
-  it('calls onPrintEntryBlank when print button clicked', async () => {
-    const onPrint = vi.fn();
-    render(<MagazineEntryReceived {...BASE_PROPS} onPrintEntryBlank={onPrint} />);
-    await userEvent.click(screen.getByRole('button', { name: /print my entry blank/i }));
-    expect(onPrint).toHaveBeenCalledOnce();
-  });
-
   it('navigates home when "Return to dashboard" is clicked', async () => {
     render(<MagazineEntryReceived {...BASE_PROPS} />);
     await userEvent.click(screen.getByRole('button', { name: /return to dashboard/i }));

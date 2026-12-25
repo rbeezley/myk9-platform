@@ -198,7 +198,11 @@ function renderConfirmation(
   outcomes: EntrySubmissionOutcome[] | undefined,
   createdEntryOutcomes?: EntrySubmissionOutcome[],
   paymentMethod: PaymentMethod = 'credit_card',
-  options: { receivedMethod?: 'check' | 'cash'; lastEditedFirstDog?: boolean } = {}
+  options: {
+    receivedMethod?: 'check' | 'cash';
+    lastEditedFirstDog?: boolean;
+    mode?: 'secretary_new' | 'exhibitor';
+  } = {}
 ) {
   const pickOrder = [
     { dogId: 'dog-1', trialId: 'trial-1', selectedClasses: [{ classId: 'class-1' }] },
@@ -212,7 +216,7 @@ function renderConfirmation(
       paymentResolution={makePaymentResolution()}
       currentStepId="confirmation"
       currentWorkflowConfig={workflowConfig}
-      currentWorkflowMode="secretary_new"
+      currentWorkflowMode={options.mode ?? 'secretary_new'}
       registrationData={{
         selectedDogs: ['dog-1', 'dog-2'],
         entries: [],
@@ -324,6 +328,76 @@ describe('WorkflowStepContent entry blanks', () => {
         }),
       ])
     );
+  });
+});
+
+// MYK9-3487: the exhibitor's button only promised a form "after the draw" and never made one.
+describe('WorkflowStepContent exhibitor entry blank', () => {
+  const asExhibitor = () => {
+    // An exhibitor's device keeps no people directory; the owner comes with the dog.
+    mockUseUserStore.mockImplementation((selector: (state: { people: [] }) => unknown) =>
+      selector({ people: [] })
+    );
+    dogs[0] = {
+      ...dogs[0],
+      owner: {
+        id: 'owner-1',
+        name: 'Pat Example',
+        email: 'pat@example.com',
+        phone: '555-0100',
+        streetAddress: '1 Elm St',
+        city: 'Topeka',
+        state: 'KS',
+        zipCode: '66603',
+      },
+    };
+  };
+
+  it('downloads a filled-in blank carrying the owner read with the dog', async () => {
+    asExhibitor();
+    const { user } = renderConfirmation(
+      undefined,
+      [createdOutcome('dog-1', 'class-1', 'entry-1')],
+      'credit_card',
+      { mode: 'exhibitor' }
+    );
+
+    expect(screen.queryByRole('button', { name: /print my entry blank/i })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Download First entry blank' }));
+    await waitFor(() =>
+      expect(mockSaveAs).toHaveBeenCalledWith(expect.any(Blob), 'first-entry-blank.pdf')
+    );
+
+    const document = mockPdf.mock.calls[0]?.[0] as ReactElement<{
+      owner: Record<string, unknown>;
+      dog: { registrationNumber: string };
+    }>;
+    expect(document.props.dog.registrationNumber).toBe('AKC-FIRST');
+    expect(JSON.stringify(document.props.owner)).toContain('Pat Example');
+    expect(JSON.stringify(document.props.owner)).toContain('1 Elm St');
+    expect(JSON.stringify(document.props.owner)).toContain('pat@example.com');
+  });
+
+  it('says why before any press when the blank cannot be made', () => {
+    asExhibitor();
+    mockUseClassStoreCompat.mockImplementation(() => ({ classes: [] }));
+    renderConfirmation(undefined, [createdOutcome('dog-1', 'class-1', 'entry-1')], 'credit_card', {
+      mode: 'exhibitor',
+    });
+
+    expect(screen.getByText(/entry blank for First can’t be made here/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /entry blank/i })).not.toBeInTheDocument();
+  });
+
+  it('warns beside the button while the device is offline', () => {
+    asExhibitor();
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    renderConfirmation(undefined, [createdOutcome('dog-1', 'class-1', 'entry-1')], 'credit_card', {
+      mode: 'exhibitor',
+    });
+
+    expect(screen.getByText(/You’re offline/)).toBeInTheDocument();
+    vi.restoreAllMocks();
   });
 });
 

@@ -55,20 +55,6 @@ describe('HeadlineEntryReceived', () => {
     expect(screen.getByText(/we will email you a full confirmation/)).toBeTruthy();
   });
 
-  it('disables print when no print handler is provided', () => {
-    render(<HeadlineEntryReceived {...BASE_PROPS} />);
-    const btn = screen.getByRole('button', { name: /print my entry blank/i });
-    expect((btn as HTMLButtonElement).disabled).toBe(true);
-  });
-
-  it('calls onPrintEntryBlank when the print button is clicked', async () => {
-    const onPrint = vi.fn();
-    render(<HeadlineEntryReceived {...BASE_PROPS} onPrintEntryBlank={onPrint} />);
-
-    await userEvent.click(screen.getByRole('button', { name: /print my entry blank/i }));
-    expect(onPrint).toHaveBeenCalledOnce();
-  });
-
   it('navigates to the dashboard', async () => {
     render(<HeadlineEntryReceived {...BASE_PROPS} />);
 

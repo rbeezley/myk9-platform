@@ -1,6 +1,5 @@
 import { Fragment, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Download } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ClubEmblem } from '@/features/_shared/landing/ClubEmblem';
 import { BANNER_BODY_FAMILY, BANNER_DISPLAY_FAMILY, ensureBannerFontsLoaded } from '../fonts';
@@ -39,7 +38,6 @@ export function BannerEntryReceived({
   registrationNumber,
   fullConfirmationNote,
   entryBlankActions,
-  onPrintEntryBlank,
   accentColor,
   logoUrl,
   place,
@@ -116,18 +114,7 @@ export function BannerEntryReceived({
       </div>
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: '16px 18px 0' }}>
-        {entryBlankActions ?? (
-          <Button
-            onClick={onPrintEntryBlank}
-            disabled={!onPrintEntryBlank}
-            style={{ ...BUTTON, background: colors.flag, color: colors.textOnFlag, border: 'none' }}
-            className="w-full"
-            aria-label="Print my entry blank"
-          >
-            <Download className="mr-2 h-4 w-4" />
-            Print my entry blank
-          </Button>
-        )}
+        {entryBlankActions}
         {!hideReturnToDashboard && (
           <Button
             variant="outline"

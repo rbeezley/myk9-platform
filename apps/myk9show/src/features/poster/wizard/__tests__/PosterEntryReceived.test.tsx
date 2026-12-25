@@ -77,27 +77,6 @@ describe('PosterEntryReceived', () => {
     expect(screen.getByText('$69.00')).toBeInTheDocument();
   });
 
-  it('renders both CTAs', () => {
-    render(<PosterEntryReceived {...BASE_PROPS} />);
-    expect(screen.getByRole('button', { name: /print my entry blank/i })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /return to dashboard/i })).toBeInTheDocument();
-  });
-
-  it('disables the print button when onPrintEntryBlank is undefined', () => {
-    render(<PosterEntryReceived {...BASE_PROPS} />);
-    const print = screen.getByRole('button', { name: /print my entry blank/i });
-    expect((print as HTMLButtonElement).disabled).toBe(true);
-  });
-
-  it('enables the print button and invokes the callback on click', async () => {
-    const onPrint = vi.fn();
-    render(<PosterEntryReceived {...BASE_PROPS} onPrintEntryBlank={onPrint} />);
-    const print = screen.getByRole('button', { name: /print my entry blank/i });
-    expect((print as HTMLButtonElement).disabled).toBe(false);
-    await userEvent.click(print);
-    expect(onPrint).toHaveBeenCalledTimes(1);
-  });
-
   it('navigates to "/" when the dashboard button is clicked', async () => {
     mockNavigate.mockClear();
     render(<PosterEntryReceived {...BASE_PROPS} />);

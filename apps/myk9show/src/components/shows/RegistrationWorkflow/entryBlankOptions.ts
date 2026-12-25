@@ -59,12 +59,24 @@ interface RegistrationSource {
   status?: string | null | undefined;
 }
 
+interface OwnerSource {
+  name?: string | null | undefined;
+  email?: string | null | undefined;
+  phone?: string | null | undefined;
+  streetAddress?: string | null | undefined;
+  city?: string | null | undefined;
+  state?: string | null | undefined;
+  zipCode?: string | null | undefined;
+}
+
 interface DogSource {
   id: string;
   name?: string | null | undefined;
   callName?: string | null | undefined;
   ownerId?: string | null | undefined;
   ownerName?: string | null | undefined;
+  /** The owner as read with the roster; an exhibitor's device has no people directory. */
+  owner?: OwnerSource | null | undefined;
   color?: string | null | undefined;
   sex?: string | null | undefined;
   dateOfBirth?: string | null | undefined;
@@ -137,20 +149,22 @@ function splitDisplayName(name: string | null | undefined): {
 function buildPerson(
   personId: string | null | undefined,
   fallbackName: string | null | undefined,
-  people: readonly PersonSource[]
+  people: readonly PersonSource[],
+  dogOwner?: OwnerSource | null
 ): NonNullable<BuildEntryBlankOptions['handler']> {
-  const person = people.find(candidate => candidate.id === personId);
-  const fallback = splitDisplayName(fallbackName);
+  const directory = people.find(candidate => candidate.id === personId);
+  const contact = directory ?? dogOwner;
+  const fallback = splitDisplayName(fallbackName ?? dogOwner?.name);
 
   return {
-    first_name: person?.firstName ?? fallback.first_name,
-    last_name: person?.lastName ?? fallback.last_name,
-    email: person?.email ?? null,
-    phone: person?.phone ?? null,
-    address: person?.streetAddress ?? person?.address ?? null,
-    city: person?.city ?? null,
-    state: person?.state ?? null,
-    zip_code: person?.zipCode ?? null,
+    first_name: directory?.firstName ?? fallback.first_name,
+    last_name: directory?.lastName ?? fallback.last_name,
+    email: contact?.email ?? null,
+    phone: contact?.phone ?? null,
+    address: contact?.streetAddress ?? directory?.address ?? null,
+    city: contact?.city ?? null,
+    state: contact?.state ?? null,
+    zip_code: contact?.zipCode ?? null,
   };
 }
 
@@ -169,7 +183,7 @@ function buildEntryPeople(
   assignment: HandlerInfo | null,
   people: readonly PersonSource[]
 ): Pick<BuildEntryBlankOptions, 'owner' | 'handler'> {
-  const owner = buildPerson(dog.ownerId, dog.ownerName, people);
+  const owner = buildPerson(dog.ownerId, dog.ownerName, people, dog.owner);
   if (!assignment) return { owner };
   return { owner, handler: buildPerson(assignment.handlerId, assignment.handlerName, people) };
 }
@@ -269,7 +283,7 @@ export function buildRegistrationEntryBlankDownloads(
       if (!incompleteDogs.has(outcome.dogId)) {
         unavailable.push({
           key: outcome.dogId,
-          reason: `We could not assemble the entry blank for ${dog?.callName || dog?.name || 'one dog'}.`,
+          reason: `The entry blank for ${dog?.callName || dog?.name || 'one dog'} can’t be made here because this device doesn’t have all of its class details. The entry itself was filed.`,
         });
       }
       incompleteDogs.add(outcome.dogId);

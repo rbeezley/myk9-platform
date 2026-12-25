@@ -1,6 +1,5 @@
 import { Fragment, useEffect, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Download } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { clubTheme } from '@/features/_shared/landing/clubTheme';
 import { HeritageCrest } from '../components/HeritageCrest';
@@ -25,8 +24,6 @@ export interface HeritageEntryReceivedProps {
   fullConfirmationNote: string;
   /** Entry-specific download controls rendered in the existing primary CTA slot. */
   entryBlankActions?: ReactNode;
-  /** Called when "Print my entry blank" is clicked. If omitted, button is disabled. */
-  onPrintEntryBlank?: (() => void) | undefined;
   /** Staff flows: the wizard footer already carries the exits, so the card hides its own. */
   hideReturnToDashboard?: boolean | undefined;
   /** The club's logo, shown in place of the crest of initials. */
@@ -63,7 +60,6 @@ export function HeritageEntryReceived({
   registrationNumber,
   fullConfirmationNote,
   entryBlankActions,
-  onPrintEntryBlank,
   hideReturnToDashboard = false,
   logoUrl,
   accentColor,
@@ -128,18 +124,7 @@ export function HeritageEntryReceived({
           </div>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            {entryBlankActions ?? (
-              <Button
-                onClick={onPrintEntryBlank}
-                disabled={!onPrintEntryBlank}
-                style={{ ...BUTTON, background: club.fill, color: club.onFill, border: 'none' }}
-                className="w-full"
-                aria-label="Print my entry blank"
-              >
-                <Download className="mr-2 h-4 w-4" />
-                Print my entry blank
-              </Button>
-            )}
+            {entryBlankActions}
             {!hideReturnToDashboard && (
               <Button
                 variant="outline"

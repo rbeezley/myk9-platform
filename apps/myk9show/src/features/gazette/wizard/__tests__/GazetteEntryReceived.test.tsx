@@ -95,20 +95,6 @@ describe('GazetteEntryReceived', () => {
     expect(screen.getByText(/we will email you a full confirmation/)).toBeTruthy();
   });
 
-  it('disables the print button when no handler is supplied', () => {
-    render(<GazetteEntryReceived {...BASE_PROPS} />);
-    const btn = screen.getByRole('button', { name: /print my entry blank/i });
-    expect(btn).toBeDisabled();
-  });
-
-  it('invokes onPrintEntryBlank when print button clicked', async () => {
-    const onPrint = vi.fn();
-    render(<GazetteEntryReceived {...BASE_PROPS} onPrintEntryBlank={onPrint} />);
-    const btn = screen.getByRole('button', { name: /print my entry blank/i });
-    await userEvent.click(btn);
-    expect(onPrint).toHaveBeenCalledOnce();
-  });
-
   it('navigates home on "Return to dashboard" click', async () => {
     mockNavigate.mockClear();
     render(<GazetteEntryReceived {...BASE_PROPS} />);

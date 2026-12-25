@@ -45,13 +45,3 @@ export function deriveAccountEntryReadState({
   }
   return 'unconfirmed';
 }
-
-/** An empty result is safe to state only after an authoritative read. */
-export function canClaimConfirmedEmpty(state: AccountEntryReadState): boolean {
-  return state === 'confirmed';
-}
-
-/** Existing rows remain useful when a read is degraded, but not while identity is unknown. */
-export function canRenderKnownRows(state: AccountEntryReadState, rowCount: number): boolean {
-  return rowCount > 0 && (state === 'confirmed' || state === 'unconfirmed' || state === 'error');
-}

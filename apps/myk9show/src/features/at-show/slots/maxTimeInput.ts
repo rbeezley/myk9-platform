@@ -1,15 +1,5 @@
 /** Max-time helpers for the ringside Set Max Time dialog. */
-import { formatDuration, parseDuration } from '@myk9/core';
-
-/**
- * What a judge types → seconds, or null when it is not a readable max time. The
- * rules live in `parseDuration(…, 'max')` (@myk9/core): "4:30", "4.30" and "430"
- * are 270 s, a bare "4" is four minutes, seconds past 59 are refused.
- */
-export function parseMaxTimeInput(raw: string): number | null {
-  const parsed = parseDuration(raw, 'max');
-  return parsed.ok ? parsed.seconds : null;
-}
+import { formatDuration } from '@myk9/core';
 
 /** The class fields holding each area's max time, area 1 first (MYK9-1098). */
 export const AREA_TIME_FIELDS = [

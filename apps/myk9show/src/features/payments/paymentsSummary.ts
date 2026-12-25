@@ -15,15 +15,6 @@
  * net value are excluded by status.
  */
 
-export interface CurrencyTotal {
-  /** Lowercased ISO currency code (e.g. 'usd'). */
-  currency: string;
-  /** Total of paid, non-refunded orders in this currency. */
-  totalPaidCents: number;
-  /** How many paid, non-refunded orders fed this total. */
-  paymentCount: number;
-}
-
 export interface PaymentDisplaySummaryRow {
   amountCents: number;
   currency: string;

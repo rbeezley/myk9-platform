@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { EntryStatus, PaymentStatus } from '@/types/show-registration-types';
 import {
-  buildEntryBalanceRecoveryHref,
   mapEntryRowToBalanceSource,
   summarizeEntryBalances,
   summarizeEntryBalancesFromSource,
@@ -138,7 +137,6 @@ describe('summarizeEntryBalances', () => {
     expect(summary.amountDueCents).toBe(9000);
     expect(summary.onlineDueCents).toBe(9000);
     expect(summary.onlineShowBalances[0].isPastShow).toBe(true);
-    expect(buildEntryBalanceRecoveryHref(summary)).toBe('/exhibitor/payments?due=1');
   });
 
   it('keeps pay-at-show balances in amount due without adding them to cart checkout links', () => {
@@ -157,18 +155,6 @@ describe('summarizeEntryBalances', () => {
     expect(summary.onlineShowBalances[0].entryIds).toEqual(['online']);
   });
 
-  it('routes mixed online and pay-at-show balances to My Payments instead of a partial cart', () => {
-    const summary = summarizeEntryBalances(
-      [
-        entry({ id: 'online', paymentMethod: 'online', totalFee: 25 }),
-        entry({ id: 'cash', paymentMethod: 'cash', totalFee: 30 }),
-      ],
-      now
-    );
-
-    expect(buildEntryBalanceRecoveryHref(summary)).toBe('/exhibitor/payments?due=1');
-  });
-
   it('builds an exact cart recovery link for one online show', () => {
     const summary = summarizeEntryBalances(
       [
@@ -180,21 +166,9 @@ describe('summarizeEntryBalances', () => {
       now
     );
 
-    expect(buildEntryBalanceRecoveryHref(summary)).toBe(
+    expect(summary.onlineShowBalances[0].paymentHref).toBe(
       '/cart?showId=show-1&entryIds=entry-a%2Centry-b'
     );
-  });
-
-  it('sends multi-show balances to My Payments instead of choosing the wrong cart', () => {
-    const summary = summarizeEntryBalances(
-      [
-        entry({ id: 'entry-a', showId: 'show-1', showName: 'A Trial' }),
-        entry({ id: 'entry-b', showId: 'show-2', showName: 'B Trial' }),
-      ],
-      now
-    );
-
-    expect(buildEntryBalanceRecoveryHref(summary)).toBe('/exhibitor/payments?due=1');
   });
 
   it('attributes a move-up destination balance to the original paid entry', () => {

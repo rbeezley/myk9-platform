@@ -2,7 +2,6 @@ import { describe, it, expect } from 'vitest';
 import type { ClassStatusValue } from '@myk9/ringside';
 import {
   toRingsideClassStatus,
-  toShowClassStatus,
   toShowClassStatusWrite,
   toStatusUpdateFields,
 } from './ringsideClassStatusMap';
@@ -51,7 +50,10 @@ describe('toShowClassStatusWrite', () => {
       classStatus: 'upcoming',
       ringPhase: null,
     });
-    expect(toShowClassStatus('no-status')).toBe('upcoming');
+    expect(toShowClassStatusWrite('no-status')).toEqual({
+      classStatus: 'upcoming',
+      ringPhase: null,
+    });
   });
 });
 

@@ -27,10 +27,6 @@ export const CLASS_LIST_SORTS: readonly { id: ClassListSort; label: string }[] =
 export const DEFAULT_CLASS_LIST_TAB: ClassListTab = 'pending';
 export const DEFAULT_CLASS_LIST_SORT: ClassListSort = 'run-order';
 
-export function isClassListTab(value: unknown): value is ClassListTab {
-  return CLASS_LIST_TABS.some(tab => tab.id === value);
-}
-
 export function isClassListSort(value: unknown): value is ClassListSort {
   return CLASS_LIST_SORTS.some(sort => sort.id === value);
 }

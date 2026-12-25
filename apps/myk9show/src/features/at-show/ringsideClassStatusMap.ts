@@ -80,11 +80,6 @@ export function toStatusUpdateFields(
   }
 }
 
-/** myK9Show class status → the status half of the write, for callers that need only that. */
-export function toShowClassStatus(ringsideStatus: ClassStatusValue): ShowClassStatus {
-  return toShowClassStatusWrite(ringsideStatus).classStatus;
-}
-
 /** The slice of a replicated class the display mapping reads. */
 export interface RingsideStatusSource {
   classStatus?: string | undefined;

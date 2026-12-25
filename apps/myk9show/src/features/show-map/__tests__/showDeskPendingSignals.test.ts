@@ -6,7 +6,7 @@ import type { SyncableTrial } from '@/store/trial-store-types';
 import type { ShowMapClassInput } from '../showMapTypes';
 import {
   classifyRawEntryAttention,
-  matchesOperationalAttentionFilter,
+  getOperationalEntryState,
 } from '@/features/entry-operations/attentionClassification';
 import { normalizeEntryManagementSearchParams } from '@/components/entries/management/entryManagementFilters';
 
@@ -383,8 +383,9 @@ describe('computeShowDeskPendingSignals', () => {
 
       const review = signals.find(s => s.id === 'entries-waiting-review');
       expect(review).toBeDefined();
-      const destinationCount = rawEntries.filter(entry =>
-        matchesOperationalAttentionFilter({ rawEntryStatus: entry.entry_status }, 'pending')
+      const destinationCount = rawEntries.filter(
+        entry =>
+          getOperationalEntryState({ rawEntryStatus: entry.entry_status }) === 'pending_review'
       ).length;
       expect(review?.count).toBe(destinationCount);
       expect(review?.href).toBeTruthy();

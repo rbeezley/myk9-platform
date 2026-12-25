@@ -1,12 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { PersonIdentityState } from '@/context/authContextTypes';
 import type { UserEntriesSource } from '@/services/database/entries/userEntriesRead';
-import {
-  canClaimConfirmedEmpty,
-  canRenderKnownRows,
-  deriveAccountEntryReadState,
-  type AccountEntryReadState,
-} from './accountEntryReadState';
+import { deriveAccountEntryReadState, type AccountEntryReadState } from './accountEntryReadState';
 
 describe('deriveAccountEntryReadState', () => {
   const cases: Array<
@@ -59,9 +54,4 @@ describe('deriveAccountEntryReadState', () => {
       ).toBe(expected);
     }
   );
-
-  it('does not claim an unconfirmed empty read, but keeps known rows renderable', () => {
-    expect(canRenderKnownRows('unconfirmed', 2)).toBe(true);
-    expect(canClaimConfirmedEmpty('unconfirmed')).toBe(false);
-  });
 });

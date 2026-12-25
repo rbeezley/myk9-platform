@@ -62,7 +62,6 @@ const PastResultEditDialog: React.FC<PastResultEditDialogProps> = ({
     const newErrors: { [key: string]: string } = {};
     if (!form.showName) newErrors.showName = 'Please enter a show name';
     if (!form.date) newErrors.date = 'Please select a date';
-    if (!form.className) newErrors.className = 'Please enter a class';
     return newErrors;
   };
 
@@ -112,16 +111,14 @@ const PastResultEditDialog: React.FC<PastResultEditDialogProps> = ({
         <FormField label="Judge" fieldId="judge">
           <Input id="judge" name="judge" value={form.judge} onChange={handleChange} />
         </FormField>
-        <FormField label="Class" fieldId="className" required error={errors.className}>
-          <Input
-            id="className"
-            name="className"
-            value={form.className}
-            onChange={handleChange}
-            aria-invalid={!!errors.className}
-            aria-describedby={errors.className ? 'className-error' : undefined}
-          />
-        </FormField>
+        {/* MYK9-3573: shown, not offered. Save does not send the class. */}
+        <div className="space-y-1">
+          <div className="text-sm font-medium">Class</div>
+          <div>{form.className}</div>
+          <p className="text-sm text-muted-foreground">
+            To change the class, delete this result and log it again.
+          </p>
+        </div>
         <FormField label="Placement" fieldId="placement">
           <Input id="placement" name="placement" value={form.placement} onChange={handleChange} />
         </FormField>

@@ -49,6 +49,37 @@ export function derivePendingClasses(classes: readonly ShowClassProgress[]): Pen
     );
 }
 
+/**
+ * MYK9-3517: the show's trials in running order (date, then trial number), so two trials'
+ * "Container Novice" can be told apart. Empty when the show has one trial: nothing to tell apart.
+ */
+export function deriveShowTrials(progress: readonly ShowClassProgress[]): Map<string, string> {
+  const trials = new Map<string, ShowClassProgress>();
+  for (const cls of progress) {
+    if (cls.trialId) trials.set(cls.trialId, cls);
+  }
+  if (trials.size < 2) return new Map();
+  return new Map(
+    [...trials.values()]
+      .sort(
+        (a, b) =>
+          a.trialDate.localeCompare(b.trialDate) ||
+          a.trialNumber.localeCompare(b.trialNumber, undefined, { numeric: true }) ||
+          trialLabel(a).localeCompare(trialLabel(b))
+      )
+      .map(cls => [cls.trialId, trialLabel(cls)])
+  );
+}
+
+/** Groups classes by trial in `trials` order, keeping the order they arrived in within a trial. */
+export function sortByTrial<T extends ClassLike>(
+  items: readonly T[],
+  trials: ReadonlyMap<string, string>
+): T[] {
+  const order = [...trials.keys()];
+  return [...items].sort((a, b) => order.indexOf(a.trialId) - order.indexOf(b.trialId));
+}
+
 export function deriveClassFilterOptions(
   classes: readonly ClassLike[],
   progress: readonly ShowClassProgress[]

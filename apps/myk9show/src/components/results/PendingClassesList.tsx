@@ -8,7 +8,14 @@ function statusText(cls: PendingClass): string {
 }
 
 /** Classes with no podium yet, always visible so a novice can tell "not done" from "missing". */
-export function PendingClassesList({ classes }: { classes: PendingClass[] }) {
+export function PendingClassesList({
+  classes,
+  trials,
+}: {
+  classes: PendingClass[];
+  /** Trial names by id; empty on a one-trial show (MYK9-3517). */
+  trials: ReadonlyMap<string, string>;
+}) {
   if (classes.length === 0) return null;
 
   return (
@@ -26,7 +33,14 @@ export function PendingClassesList({ classes }: { classes: PendingClass[] }) {
       <ul className="divide-y border-t px-4">
         {classes.map(cls => (
           <li key={cls.classId} className="flex items-center justify-between gap-3 py-2 text-sm">
-            <span>{cls.className}</span>
+            <span>
+              {cls.className}
+              {trials.has(cls.trialId) && (
+                <span className="block text-xs text-muted-foreground">
+                  {trials.get(cls.trialId)}
+                </span>
+              )}
+            </span>
             <span className="text-muted-foreground">{statusText(cls)}</span>
           </li>
         ))}

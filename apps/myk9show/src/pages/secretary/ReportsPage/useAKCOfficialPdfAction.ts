@@ -36,6 +36,7 @@ import {
   buildOfficialPdfFilename,
   getOfficialPdfMissingFieldLabels,
   getOfficialPdfReportConfig,
+  officialPdfCopies,
 } from '@/features/organization-forms/officialPdfReports';
 import {
   buildUKCNoseworkChangeEntryFormFilename,
@@ -300,9 +301,15 @@ export function useAKCOfficialPdfAction({
     try {
       const { buildOfficialPdfBytes } =
         await import('@/features/organization-forms/officialPdfDownload');
-      const bytes = await buildOfficialPdfBytes(officialPdfConfig, officialPdfProps);
-      downloadPdfBytes(bytes, buildOfficialPdfFilename(officialPdfConfig, officialPdfProps));
-      toast.success('Official PDF downloaded');
+      // One file per copy, so each judge's report stays fillable.
+      const copies = officialPdfCopies(officialPdfConfig, officialPdfProps);
+      for (const copy of copies) {
+        const bytes = await buildOfficialPdfBytes(officialPdfConfig, copy);
+        downloadPdfBytes(bytes, buildOfficialPdfFilename(officialPdfConfig, copy));
+      }
+      toast.success(
+        copies.length > 1 ? `${copies.length} official PDFs downloaded` : 'Official PDF downloaded'
+      );
     } catch (error) {
       reportOfficialPdfDownloadFailed(error);
     } finally {

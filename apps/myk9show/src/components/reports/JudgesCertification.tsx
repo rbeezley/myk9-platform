@@ -3,7 +3,7 @@ import { formatTrialLabel } from '@myk9/core';
 import type { ReportProps } from '@/lib/reports/types';
 import { isQualifyingReportEntry } from '@/lib/reports/akcReportAccounting';
 import { formatReportDate } from '@/lib/reports/reportUtils';
-import { isUnsetJudgeName } from '@/utils/classJudgeDisplay';
+import { classesByJudge } from '@/lib/reports/trialJudges';
 
 const BLANK_JUDGE = '___________';
 
@@ -29,12 +29,11 @@ function sliceByJudge(
   }
   const judgeOfClass = new Map<string, string>();
   const slices = new Map<string, JudgeSlice>();
-  for (const cls of allClasses) {
-    const name = isUnsetJudgeName(cls.judgeName) ? BLANK_JUDGE : (cls.judgeName ?? BLANK_JUDGE);
-    judgeOfClass.set(cls.id, name);
-    const slice = slices.get(name) ?? { judgeName: name, elements: [], entries: [] };
-    if (!slice.elements.includes(cls.element)) slice.elements.push(cls.element);
-    slices.set(name, slice);
+  for (const group of classesByJudge(allClasses)) {
+    const name = group.judgeName ?? BLANK_JUDGE;
+    for (const cls of group.classes) judgeOfClass.set(cls.id, name);
+    const elements = [...new Set(group.classes.map(cls => cls.element))];
+    slices.set(name, { judgeName: name, elements, entries: [] });
   }
   for (const entry of entries) {
     const name = entry.classId ? judgeOfClass.get(entry.classId) : undefined;

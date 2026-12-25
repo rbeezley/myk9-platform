@@ -2,22 +2,18 @@ import React from 'react';
 import { formatTrialLabel } from '@myk9/core';
 import type { ReportProps } from '@/lib/reports/types';
 import { formatReportDate } from '@/lib/reports/reportUtils';
+import { trialJudgeNames } from '@/lib/reports/trialJudges';
 import {
   AKC_TRIAL_SECRETARY_CANONICAL_FORM,
   entriesAtClosing,
   resolveAKCTrialSecretaryReportPolicy,
 } from '@/features/organization-forms/akcTrialSecretaryReportPolicy';
 
-export const TrialSecretaryReport: React.FC<ReportProps> = ({
-  showName,
-  clubName,
-  trial,
-  entries,
-  officials,
-}) => {
+export const TrialSecretaryReport: React.FC<ReportProps> = props => {
+  const { showName, clubName, trial, entries, officials } = props;
   const secretaryName = officials?.secretary?.name;
   const trialDate = trial?.date ? formatReportDate(trial.date) : '___________';
-  const judgeName = trial?.judgeName ?? '___________';
+  const judgeName = trialJudgeNames(props).join(', ') || '___________';
   const policy = resolveAKCTrialSecretaryReportPolicy(trial?.date, entries);
 
   return (

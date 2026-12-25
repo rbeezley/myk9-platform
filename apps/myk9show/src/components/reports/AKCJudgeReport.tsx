@@ -1,28 +1,12 @@
 import React from 'react';
-import { formatTrialLabel } from '@myk9/core';
 import type { ReportProps } from '@/lib/reports/types';
 import { formatReportDate } from '@/lib/reports/reportUtils';
+import { judgeReportCopies } from '@/lib/reports/trialJudges';
 
-export const AKCJudgeReport: React.FC<ReportProps> = ({
-  showName,
-  clubName,
-  trial,
-  allClasses = [],
-}) => {
+const JudgeReportPage: React.FC<ReportProps> = ({ showName, clubName, trial, allClasses = [] }) => {
   const trialDate = trial?.date ? formatReportDate(trial.date) : '___________';
-  const judgeName = trial?.judgeName ?? '___________';
-  const trialLabel = trial
-    ? formatTrialLabel({ name: trial.name, trialNumber: trial.trialNumber })
-    : '___';
-
-  // Collect elements judged by this judge
-  const judgedElements = [
-    ...new Set(
-      allClasses
-        .filter(c => !c.judgeName || c.judgeName === trial?.judgeName)
-        .map(c => `${c.element} ${c.level}`.trim())
-    ),
-  ];
+  const judgeName = trial?.judgeName || '___________';
+  const judgedElements = [...new Set(allClasses.map(c => `${c.element} ${c.level}`.trim()))];
 
   return (
     <div className="report-page">
@@ -45,7 +29,7 @@ export const AKCJudgeReport: React.FC<ReportProps> = ({
               <span>☐ Match</span>
             </td>
             <td className="form-label">Event Number(s):</td>
-            <td className="form-value">{trialLabel}</td>
+            <td className="form-value">{trial?.eventNumber || '___________'}</td>
           </tr>
           <tr>
             <td className="form-label">Event Date(s):</td>
@@ -208,3 +192,12 @@ export const AKCJudgeReport: React.FC<ReportProps> = ({
     </div>
   );
 };
+
+/** One report per judge of the trial (MYK9-3514). */
+export const AKCJudgeReport: React.FC<ReportProps> = props => (
+  <>
+    {judgeReportCopies(props).map(copy => (
+      <JudgeReportPage key={copy.trial?.judgeName ?? ''} {...copy} />
+    ))}
+  </>
+);

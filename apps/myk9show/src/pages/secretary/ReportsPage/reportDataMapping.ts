@@ -20,7 +20,7 @@ import { resolveConfiguredRegistryId } from '@/features/registries';
 import { projectHandlerIdentity } from '@/features/registries/handlerIdentity';
 import { mapCatalogEntryFields } from '@/lib/reports/catalogFields';
 import { buildDayOfEntryFlyerFact } from './dayOfEntryFlyerFact';
-import { computeDayTrialNumber } from './dayTrialNumber';
+import { computeDayTrialNumber, sortTrialsInDayOrder } from './dayTrialNumber';
 import { resolveHandlerJunior } from './reportHandlerJunior';
 import { resolveReportPayer } from './reportPayer';
 import { isReportEntryHeld, omitHeldEntries } from './reportHeldEntries';
@@ -379,12 +379,9 @@ export function buildShowReportProps({
       return mapReportEntries([e], trial, cls, show.assignedJudges ?? [])[0];
     });
 
-  // Day order (number, else start time, else creation order): the Result Catalog
-  // keeps it for same-day trials whose `trial_number` is a name (MYK9-3515).
-  const dayOrder = (t: DbTrial) => computeDayTrialNumber(t, trials) ?? 0;
-  const allTrials = trials
+  // The one place show-scope trial order is decided; reports print in this order.
+  const allTrials = sortTrialsInDayOrder(trials)
     .filter(t => targetTrialIds.includes(t.id))
-    .sort((a, b) => (a.date ?? '').localeCompare(b.date ?? '') || dayOrder(a) - dayOrder(b))
     .map(t => ({
       id: t.id,
       ...mapReportTrialFields(t),

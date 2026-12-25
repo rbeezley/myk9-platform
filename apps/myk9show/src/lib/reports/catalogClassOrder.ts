@@ -5,8 +5,7 @@
  * Advanced, Excellent, then Master, in that order), all Interior classes (same
  * order), all Exterior, all Buried, all Handler Discrimination (same order),
  * followed by the Detective Class -- regardless of run order. Within the show,
- * trials come in date then trial-number order. `trial_number` can hold a name,
- * so same-day trials without a real number keep the order they arrive in.
+ * trials keep the order they are given in (`sortTrialsInDayOrder` decides it).
  *
  * UKC and ASCA shows use the same shape with their own registry's lists
  * (MYK9-3515). Element order is the registry's element list and level order is
@@ -15,7 +14,6 @@
  */
 import { levelProgressionRank } from '@/features/premium/pdf/bodies/classOrder';
 import { getScentWorkSport } from '@/features/registries/scentWork';
-import { parseExplicitTrialNumber } from '@/pages/secretary/ReportsPage/dayTrialNumber';
 import type { RegistryId } from '@/features/registries';
 import { isValidSection } from './reportUtils';
 
@@ -28,8 +26,6 @@ interface OrderableClass {
 
 interface OrderableTrial {
   id: string;
-  date: string;
-  trialNumber: string;
 }
 
 const UNKNOWN_RANK = Number.MAX_SAFE_INTEGER;
@@ -42,23 +38,13 @@ function elementRank(element: string, registryId: RegistryId): number {
   return index === -1 ? UNKNOWN_RANK : index;
 }
 
-function trialOrder(trials: readonly OrderableTrial[]): Map<string, number> {
-  const sorted = [...trials].sort((a, b) => {
-    const aNumber = parseExplicitTrialNumber(a.trialNumber);
-    const bNumber = parseExplicitTrialNumber(b.trialNumber);
-    const numberDiff = aNumber && bNumber ? aNumber - bNumber : 0;
-    return a.date.localeCompare(b.date) || numberDiff;
-  });
-  return new Map(sorted.map((trial, index) => [trial.id, index]));
-}
-
 /** The classes in catalog order. Pure: returns a new array. */
 export function sortClassesForCatalog<T extends OrderableClass>(
   classes: readonly T[],
   trials: readonly OrderableTrial[],
   registryId: RegistryId
 ): T[] {
-  const trialRank = trialOrder(trials);
+  const trialRank = new Map(trials.map((trial, index) => [trial.id, index]));
   return classes
     .map((cls, index) => ({ cls, index }))
     .sort((a, b) => {

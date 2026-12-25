@@ -222,27 +222,45 @@ describe('entries awaiting a registration number reach ReportEntry (MYK9-1162)',
   });
 });
 
-describe('same-day trial order (MYK9-3515)', () => {
-  const sameDay = (id: string, start: string) =>
+describe('show-scope trial order (MYK9-3515)', () => {
+  const at = (id: string, date: string, number: string, start: string) =>
     fromAny<DbTrial, unknown>({
       ...trial,
       id,
-      trial_number: id,
+      date,
+      trial_number: number,
       planned_start_time: start,
     });
-
-  it('lists trials whose numbers are names by start time', () => {
-    const props = buildShowReportProps({
+  const order = (trials: DbTrial[]) =>
+    buildShowReportProps({
       report: reportRegistry.find(item => item.id === 'result-catalog')!,
       show,
-      trials: [sameDay('Afternoon', '13:00'), sameDay('Morning', '08:00')],
+      trials,
       classes: [],
       entries: [],
       trialId: 'all',
       classId: 'all',
       dogId: 'all',
       sortOrder: 'placement',
-    });
-    expect(props.allTrials?.map(t => t.id)).toEqual(['Morning', 'Afternoon']);
+    }).allTrials?.map(t => t.id);
+
+  it('lists days first, then typed numbers when every trial has its own', () => {
+    expect(
+      order([
+        at('sun', '2026-04-13', '1', '08:00'),
+        at('sat-2', '2026-04-12', '2', '08:00'),
+        at('sat-1', '2026-04-12', '1', '13:00'),
+      ])
+    ).toEqual(['sat-1', 'sat-2', 'sun']);
+  });
+
+  it('falls back to start time when numbers are names or repeat, ties included', () => {
+    expect(
+      order([
+        at('pm-a', '2026-04-12', 'Saturday Afternoon', '13:00'),
+        at('pm-b', '2026-04-12', '1', '13:00'),
+        at('am', '2026-04-12', '1', '08:00'),
+      ])
+    ).toEqual(['am', 'pm-a', 'pm-b']);
   });
 });

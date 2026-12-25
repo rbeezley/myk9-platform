@@ -193,8 +193,8 @@ describe('trial headings outside AKC (MYK9-3515)', () => {
         {...baseProps}
         entries={classIds.map(classId => ({ ...entry, id: `e-${classId}`, classId }))}
         allTrials={[
-          { id: 't2', date: '2026-04-13', trialNumber: '2', registryId: 'UKC' },
           { id: 't1', date: '2026-04-12', trialNumber: '1', registryId: 'UKC' },
+          { id: 't2', date: '2026-04-13', trialNumber: '2', registryId: 'UKC' },
         ]}
         allClasses={[
           { id: 't2-cont', trialId: 't2', element: 'Container', level: 'Novice', section: 'A' },
@@ -210,6 +210,24 @@ describe('trial headings outside AKC (MYK9-3515)', () => {
       '1 — 4/12/2026 — Container Novice B',
       '1 — 4/12/2026 — Interior Novice',
       '2 — 4/13/2026 — Container Novice A',
+    ]);
+  });
+
+  it('sorts with the show registry, so UKC Vehicle precedes Handler Discrimination', () => {
+    render(
+      <ResultCatalog
+        {...baseProps}
+        entries={['hd', 'veh'].map(classId => ({ ...entry, id: `e-${classId}`, classId }))}
+        allClasses={[
+          { id: 'hd', trialId: 't1', element: 'Handler Discrimination', level: 'Novice' },
+          { id: 'veh', trialId: 't1', element: 'Vehicle', level: 'Novice' },
+        ]}
+      />
+    );
+
+    expect(screen.getAllByRole('heading', { level: 2 }).map(h => h.textContent)).toEqual([
+      '1 — 4/12/2026 — Vehicle Novice',
+      '1 — 4/12/2026 — Handler Discrimination Novice',
     ]);
   });
 });

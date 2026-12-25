@@ -19,10 +19,6 @@ export function parseExplicitTrialNumber(stored: string | null | undefined): num
   return value;
 }
 
-function explicitTrialNumber(trial: DbTrial): number | undefined {
-  return parseExplicitTrialNumber(trial.trial_number);
-}
-
 type SortKey = readonly [number, number, string];
 
 function sortKeyFor(trial: DbTrial): SortKey {
@@ -41,6 +37,40 @@ function sortKeysEqual(a: SortKey, b: SortKey): boolean {
   return a[0] === b[0] && a[1] === b[1] && a[2] === b[2];
 }
 
+/** Each trial's typed number, only when every one of them has a clean, distinct one. */
+function explicitDayNumbers(sameDay: readonly DbTrial[]): Map<string, number> | undefined {
+  const byId = new Map<string, number>();
+  for (const trial of sameDay) {
+    const value = parseExplicitTrialNumber(trial.trial_number);
+    if (value !== undefined) byId.set(trial.id, value);
+  }
+  return byId.size === sameDay.length && new Set(byId.values()).size === sameDay.length
+    ? byId
+    : undefined;
+}
+
+/**
+ * A show's trials by date, then within a day by the same two tiers
+ * `computeDayTrialNumber` uses. Ties keep their input order (MYK9-3515).
+ */
+export function sortTrialsInDayOrder(trials: readonly DbTrial[]): DbTrial[] {
+  const days = new Map<string, DbTrial[]>();
+  for (const trial of trials) {
+    const date = trial.date ?? '';
+    days.set(date, [...(days.get(date) ?? []), trial]);
+  }
+  return [...days.keys()].sort().flatMap(date => {
+    const sameDay = days.get(date)!;
+    if (sameDay.length <= 1) return sameDay;
+    const numbers = explicitDayNumbers(sameDay);
+    return [...sameDay].sort((a, b) =>
+      numbers
+        ? numbers.get(a.id)! - numbers.get(b.id)!
+        : compareSortKeys(sortKeyFor(a), sortKeyFor(b))
+    );
+  });
+}
+
 /**
  * This trial's 1-based position among trials sharing its calendar day in the
  * show. Undefined when the day has only one trial, or when the position
@@ -49,7 +79,7 @@ function sortKeysEqual(a: SortKey, b: SortKey): boolean {
  *
  * Two-tier rule:
  * 1. If every same-day trial carries a clean, pairwise-distinct explicit
- *    number (see `explicitTrialNumber`), use it directly -- it's what the
+ *    number (see `parseExplicitTrialNumber`), use it directly -- it's what the
  *    secretary typed into "Trial Number", not a guess.
  * 2. Otherwise derive the position from start time, then `display_order`
  *    (the field the show-creation wizard sets to creation sequence), then
@@ -61,16 +91,8 @@ export function computeDayTrialNumber(trial: DbTrial, allTrials: DbTrial[]): num
   const sameDay = allTrials.filter(t => t.date === trial.date);
   if (sameDay.length <= 1) return undefined;
 
-  const explicitById = new Map(sameDay.map(t => [t.id, explicitTrialNumber(t)]));
-  const explicitValues = sameDay
-    .map(t => explicitById.get(t.id))
-    .filter((value): value is number => value !== undefined);
-  const everyTrialHasAnUnambiguousExplicitNumber =
-    explicitValues.length === sameDay.length && new Set(explicitValues).size === sameDay.length;
-
-  if (everyTrialHasAnUnambiguousExplicitNumber) {
-    return explicitById.get(trial.id);
-  }
+  const numbers = explicitDayNumbers(sameDay);
+  if (numbers) return numbers.get(trial.id);
 
   const sorted = [...sameDay].sort((a, b) => compareSortKeys(sortKeyFor(a), sortKeyFor(b)));
   const position = sorted.findIndex(t => t.id === trial.id);

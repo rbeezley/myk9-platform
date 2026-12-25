@@ -117,19 +117,4 @@ describe('sortClassesForCatalog outside AKC (MYK9-3515)', () => {
       'veh',
     ]);
   });
-
-  it('keeps same-day trials in the order given when their numbers are names', () => {
-    const named = [
-      { id: 'am', date: '2026-11-07', trialNumber: 'Saturday Morning' },
-      { id: 'pm', date: '2026-11-07', trialNumber: 'Saturday Afternoon' },
-    ];
-    const classes = [
-      cls('pm-cont', 'Container', 'Novice', null, 'pm'),
-      cls('am-cont', 'Container', 'Novice', null, 'am'),
-    ];
-    expect(sortClassesForCatalog(classes, named, 'UKC').map(c => c.id)).toEqual([
-      'am-cont',
-      'pm-cont',
-    ]);
-  });
 });

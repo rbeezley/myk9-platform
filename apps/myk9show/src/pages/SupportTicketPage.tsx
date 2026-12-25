@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, LifeBuoy } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -15,8 +16,15 @@ export default function SupportTicketPage() {
   const ticketId = searchParams.get('ticketId');
   const tickets = useSupportTickets();
   const ticket = tickets.data?.find(item => item.id === ticketId) ?? null;
-  // "Not found" is a claim about the account, so only a read that succeeded may make it.
-  const isReading = !ticket && tickets.isFetching;
+  // "Not found" is a claim about the account, so only a read that succeeded may make it,
+  // and not one saved before the link was followed: a newer ticket is missing from that.
+  const [recheckedId, setRecheckedId] = useState<string | null>(null);
+  const needsRecheck = !ticket && !!ticketId && tickets.isSuccess && recheckedId !== ticketId;
+  const { refetch } = tickets;
+  useEffect(() => {
+    if (needsRecheck) void refetch().finally(() => setRecheckedId(ticketId));
+  }, [needsRecheck, refetch, ticketId]);
+  const isReading = !ticket && !tickets.isPaused && (tickets.isFetching || needsRecheck);
   const readFailed = !ticket && !isReading && (!tickets.isSuccess || tickets.isPaused);
 
   return (
@@ -62,7 +70,7 @@ export default function SupportTicketPage() {
           <ErrorState
             className="mt-6 py-6"
             message="We couldn't load your ticket."
-            onRetry={() => void tickets.refetch()}
+            onRetry={() => void refetch()}
           />
         )}
 

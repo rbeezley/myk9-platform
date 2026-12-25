@@ -86,6 +86,14 @@ describe('SupportTicketPage', () => {
     expect(await screen.findByText('Ticket not found')).toBeInTheDocument();
   });
 
+  it('reads again before saying not found, so a list older than the ticket is not trusted', async () => {
+    listSupportTickets.mockResolvedValueOnce([]);
+    render(<SupportTicketPage />, { initialRoute: ROUTE });
+
+    expect(await screen.findByTestId('support-thread')).toBeInTheDocument();
+    expect(listSupportTickets).toHaveBeenCalledTimes(2);
+  });
+
   it('offers a retry, without the raw error or "not found", when the read fails', async () => {
     listSupportTickets.mockRejectedValueOnce(new Error('JWT expired (PGRST301)'));
     render(<SupportTicketPage />, { initialRoute: ROUTE });

@@ -18,7 +18,8 @@ const reportProps = {
   trial: {
     date: '2026-06-12',
     judgeName: 'Pat Judge',
-    trialNumber: '2026123401',
+    eventNumber: '2026123401',
+    trialNumber: '1',
   },
 } satisfies ReportProps;
 

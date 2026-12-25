@@ -5,6 +5,7 @@ import { TrialChairmanReport } from '@/components/reports/TrialChairmanReport';
 import { TrialSecretaryReport } from '@/components/reports/TrialSecretaryReport';
 import { buildAKCJudgeReportValues } from '@/features/organization-forms/akcJudgeReport';
 import { AKC_JUDGE_REPORT_FIELDS } from '@/features/organization-forms/akcJudgeReportFields';
+import { buildAKCScentWorkCertificationPageValues } from '@/features/organization-forms/akcScentWorkCertificationPage';
 import { buildAKCTrialChairmanReportValues } from '@/features/organization-forms/akcTrialChairmanReport';
 import { AKC_TRIAL_CHAIRMAN_REPORT_FIELDS } from '@/features/organization-forms/akcTrialChairmanReportFields';
 import {
@@ -92,6 +93,16 @@ describe('official forms for a two-judge trial (MYK9-3514)', () => {
     expect(text(container)).toContain('Anthony Ginter, Pat Donovan');
     expect(text(container)).not.toContain('Multiple judges');
     expect(text(container)).not.toContain('TBD');
+  });
+
+  it('leaves a cancelled class off the Certification Page PDF, as on screen', () => {
+    const cancelled = {
+      ...twoJudges,
+      allClasses: [...twoJudges.allClasses!, cls('d', 'Exterior', 'Casey Lee', 'cancelled')],
+    };
+    expect(buildAKCScentWorkCertificationPageValues(cancelled).map(page => page.judgeName)).toEqual(
+      ['Anthony Ginter', 'Pat Donovan']
+    );
   });
 
   it('fills the Trial Chairman PDF with the same judges', () => {

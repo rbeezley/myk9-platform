@@ -308,7 +308,9 @@ export function useAKCOfficialPdfAction({
         downloadPdfBytes(bytes, buildOfficialPdfFilename(officialPdfConfig, copy));
       }
       toast.success(
-        copies.length > 1 ? `${copies.length} official PDFs downloaded` : 'Official PDF downloaded'
+        copies.length > 1
+          ? `Downloaded ${copies.length} PDFs, one per judge. If you see only one, allow multiple downloads for this site.`
+          : 'Official PDF downloaded'
       );
     } catch (error) {
       reportOfficialPdfDownloadFailed(error);

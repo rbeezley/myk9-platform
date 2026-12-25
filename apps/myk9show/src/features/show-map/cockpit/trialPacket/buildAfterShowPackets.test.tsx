@@ -73,6 +73,16 @@ describe('buildAfterShowDocuments', () => {
     expect(docs.notes).toEqual([]);
   });
 
+  it("builds one AKC Judge's Report for each judge (MYK9-3514)", async () => {
+    // The fixture trial has two judges.
+    await buildAfterShowDocuments(input('AKC'));
+
+    const judges = mocks.buildOfficialPdfBytes.mock.calls
+      .filter(call => call[0].templateId === 'akc-scent-work-judge-report')
+      .map(call => call[1].trial.judgeName);
+    expect(judges.sort()).toEqual(['Pat Donovan', 'Sam Lee']);
+  });
+
   it('builds the UKC set with no AKC or ASCA form in it', async () => {
     const docs = await buildAfterShowDocuments(input('UKC'));
 

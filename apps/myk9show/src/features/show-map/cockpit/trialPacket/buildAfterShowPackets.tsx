@@ -145,9 +145,12 @@ export async function buildAfterShowDocuments(input: AfterShowInput): Promise<Af
       } else {
         const config = getOfficialPdfReportConfig(reportId, withContext);
         if (!config) continue;
+        // All copies or none: a note must not sit beside half of a report.
+        const copies: Uint8Array[] = [];
         for (const copy of officialPdfCopies(config, withContext)) {
-          forms.push(await buildOfficialPdfBytes(config, copy));
+          copies.push(await buildOfficialPdfBytes(config, copy));
         }
+        forms.push(...copies);
       }
       formNames.push(report.name);
     } catch {

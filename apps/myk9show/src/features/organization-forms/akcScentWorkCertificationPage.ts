@@ -2,6 +2,7 @@ import { PDFDocument } from 'pdf-lib';
 import type { ReportEntry, ReportProps } from '@/lib/reports/types';
 import { isQualifyingReportEntry, tallyReportEntries } from '@/lib/reports/akcReportAccounting';
 import { formatReportDate } from '@/lib/reports/reportUtils';
+import { classesByJudge } from '@/lib/reports/trialJudges';
 import { isUnsetJudgeName } from '@/utils/classJudgeDisplay';
 import { fillPdfForm, type PdfFormFillValues } from './pdfForm';
 import { trialEventNumber } from './reportValueHelpers';
@@ -97,8 +98,8 @@ function buildJudgeCertificationValues(props: ReportProps, judgeName: string): P
 
 function certificationJudges(props: ReportProps): string[] {
   const classJudges = new Set(
-    (props.allClasses ?? [])
-      .map(cls => cleanJudgeName(cls.judgeName))
+    classesByJudge(props.allClasses ?? [])
+      .map(group => cleanJudgeName(group.judgeName))
       .filter((name): name is string => Boolean(name))
   );
 
@@ -109,8 +110,9 @@ function certificationJudges(props: ReportProps): string[] {
 
 function elementsJudgedBy(props: ReportProps, judgeName: string): Set<CertificationElement> {
   return new Set(
-    (props.allClasses ?? [])
-      .filter(cls => cleanJudgeName(cls.judgeName) === judgeName)
+    classesByJudge(props.allClasses ?? [])
+      .filter(group => cleanJudgeName(group.judgeName) === judgeName)
+      .flatMap(group => group.classes)
       .map(cls => normalizeElement(cls.element))
       .filter((element): element is CertificationElement => Boolean(element))
   );

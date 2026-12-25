@@ -56,13 +56,15 @@ describe('StylePickerDialog (MYK9-3405)', () => {
     expect(items[1]).toContain('Recommended for scent work');
     expect(items[7]).toContain('Headline');
     expect(items[7]).toContain('Published');
+    // Every style is free: nothing offers an upgrade.
+    expect(screen.queryByText(/Premium access|entitlement|Upgrade/i)).not.toBeInTheDocument();
   });
 
-  it('moves between styles with the arrow keys', async () => {
+  it('moves with the arrow keys from the focused card, not the selected one', async () => {
     const { user } = renderPicker();
 
+    // Headline is selected; Tab can leave focus on another card.
     card('Monogram').focus();
-    await user.click(card('Monogram'));
     await user.keyboard('{ArrowRight}');
 
     expect(card('Field Guide')).toHaveFocus();

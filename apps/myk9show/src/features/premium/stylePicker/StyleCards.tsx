@@ -31,7 +31,9 @@ export function StyleCards({
       onKeyDown={event => {
         // Arrow keys move between neighbouring cards of the two-column grid.
         const step = ARROW_STEPS[event.key];
-        const next = STYLE_PICKER_ORDER[STYLE_PICKER_ORDER.indexOf(selected) + (step ?? 0)];
+        // From the focused card, which Tab can move away from the selected one.
+        const from = (event.target as HTMLElement).dataset.style as PremiumStyle;
+        const next = STYLE_PICKER_ORDER[STYLE_PICKER_ORDER.indexOf(from) + (step ?? 0)];
         if (step === undefined || !next || disabled) return;
         event.preventDefault();
         event.currentTarget.querySelector<HTMLElement>(`[data-style="${next}"]`)?.focus();

@@ -10,12 +10,16 @@ import type { Trial } from '@/components/trials/types/trial.types';
 import type { Show } from '@/types/show-types';
 import { usePublicEntryBlanks } from '../usePublicEntryBlanks';
 
-const reads = vi.hoisted(() => ({ classes: vi.fn(), blank: vi.fn() }));
+const reads = vi.hoisted(() => ({
+  classes: vi.fn(),
+  blank: vi.fn(),
+  judges: [] as object[],
+}));
 
 vi.mock('@/services/database/classes/publicReads', () => ({
   getPublicEntryBlankClasses: reads.classes,
 }));
-vi.mock('../publicJudges', () => ({ usePublicShowJudges: () => ({ data: [] }) }));
+vi.mock('../publicJudges', () => ({ usePublicShowJudges: () => ({ data: reads.judges }) }));
 vi.mock('@/features/_shared/styledEntryBlankRegistry', () => ({
   STYLED_ENTRY_BLANK_BY_STYLE: {
     monogram: (props: { label: string }) => {
@@ -67,6 +71,7 @@ describe('usePublicEntryBlanks (MYK9-3496)', () => {
   beforeEach(() => {
     reads.classes.mockReset();
     reads.blank.mockReset();
+    reads.judges = [];
   });
 
   it('leaves out cancelled trials and trials with every class cancelled', async () => {
@@ -87,6 +92,33 @@ describe('usePublicEntryBlanks (MYK9-3496)', () => {
     };
     expect(trials.map(t => t.id)).toEqual(['t1']);
     expect(show.entry_window_time_zone).toBe('America/Chicago');
+  });
+
+  it('leaves off a judge whose only class is cancelled', async () => {
+    const judge = (firstName: string, classId: string) => ({
+      firstName,
+      lastName: 'Lee',
+      trialId: 't1',
+      classId,
+    });
+    reads.judges = [judge('Ann', 'c-gone'), judge('Bo', 'c-t1')];
+    reads.classes.mockResolvedValue([klass('t1'), { ...klass('t1', 'cancelled'), id: 'c-gone' }]);
+    render(<Harness trials={[trial('t1')]} />);
+
+    await screen.findByRole('button', { name: 'Download entry blank (PDF)' });
+    const { judges } = reads.blank.mock.lastCall![0] as { judges: object[] };
+    expect(judges).toEqual([{ trial_id: 't1', judgeName: 'Bo Lee' }]);
+  });
+
+  it('names each registry\u2019s file apart', async () => {
+    reads.classes.mockResolvedValue([klass('t1'), klass('t2')]);
+    render(<Harness trials={[trial('t1'), trial('t2', 'UKC')]} />);
+
+    await screen.findByRole('button', { name: 'Download UKC entry blank (PDF)' });
+    const names = reads.blank.mock.calls.map(([props]) => (props as { filename: string }).filename);
+    expect(new Set(names)).toEqual(
+      new Set(['fall-trial-akc-entry-blank.pdf', 'fall-trial-ukc-entry-blank.pdf'])
+    );
   });
 
   it('offers nothing when there is nothing to enter', async () => {

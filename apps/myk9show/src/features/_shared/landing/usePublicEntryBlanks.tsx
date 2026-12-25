@@ -71,11 +71,17 @@ export function usePublicEntryBlanks({
     const ownIds = new Set(own.map(t => t.id));
     const suffix = registries.length > 1 ? ` ${registryId}` : '';
     const Blank = STYLED_ENTRY_BLANK_BY_STYLE[style];
+    // With one blank the button's own name is fine; two need telling apart once saved.
+    const slug = `${show.name} ${registryId}`
+      .toLowerCase()
+      .replace(/\s+/g, '-')
+      .replace(/[^a-z0-9-]/g, '');
     return (
       // Unstyled, so the landing's `.landing-download` rules reach the button itself.
       <div key={registryId}>
         {Blank({
           label: `Download${suffix} entry blank (PDF)`,
+          ...(suffix && { filename: `${slug}-entry-blank.pdf` }),
           className:
             'landing-download min-h-11 border-2 border-current bg-transparent text-current hover:bg-transparent hover:text-current',
           show: toBlankShow({ ...show, entryWindowTimeZone: timeZone }),
@@ -83,7 +89,8 @@ export function usePublicEntryBlanks({
           classes: offered.filter(c => ownIds.has(c.trial_id)),
           judges: (judges.data ?? []).flatMap(a => {
             const judgeName = `${a.firstName ?? ''} ${a.lastName ?? ''}`.trim();
-            const trialId = a.trialId ?? offered.find(c => c.id === a.classId)?.trial_id;
+            // A class assignment counts only while its class is still offered.
+            const trialId = a.classId ? offered.find(c => c.id === a.classId)?.trial_id : a.trialId;
             return trialId && judgeName ? [{ trial_id: trialId, judgeName }] : [];
           }),
           club: { name: show.clubName?.trim() || show.name },

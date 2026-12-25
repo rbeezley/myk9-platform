@@ -11,7 +11,7 @@ import { getPublicEntryBlankClasses } from '@/services/database/classes/publicRe
 import type { Show } from '@/types/show-types';
 import { CLASS_STATUS, normalizeClassStatus } from '@myk9/core';
 import { usePublicShowJudges } from './publicJudges';
-import type { PaperEntryMethods } from './publicSubmission';
+import type { BlankSection, PaperEntryMethods } from './publicSubmission';
 
 interface PublicEntryBlankProps {
   show: Show;
@@ -19,6 +19,7 @@ interface PublicEntryBlankProps {
   trials: readonly Trial[];
   secretary: ShowOfficial | undefined;
   methods: PaperEntryMethods;
+  section?: BlankSection;
 }
 
 /** The blank entry form, one per sanctioning body, offered on the public show page. */
@@ -28,6 +29,7 @@ export function PublicEntryBlank({
   trials,
   secretary,
   methods,
+  section,
 }: PublicEntryBlankProps) {
   const trialIds = trials.map(trial => trial.id);
   // Read for the class fees, which the landing's own class list does not carry. A blank with a
@@ -42,17 +44,24 @@ export function PublicEntryBlank({
   const offered = (classes.data ?? []).filter(
     c => normalizeClassStatus(c.status ?? '') !== CLASS_STATUS.CANCELLED
   );
-  if (offered.length === 0) return null;
+  // A trial with nothing left to enter stays off the form: the blank prints a trial with no
+  // classes as open in every box.
+  const openTrials = trials.filter(t => offered.some(c => c.trial_id === t.id));
+  if (openTrials.length === 0) return null;
 
   const registries = [
-    ...new Set(trials.map(t => getTrialRegistry({ registry_id: t.registryId ?? null }).id)),
+    ...new Set(openTrials.map(t => getTrialRegistry({ registry_id: t.registryId ?? null }).id)),
   ];
   const secretaryName = `${secretary?.firstName ?? ''} ${secretary?.lastName ?? ''}`.trim();
 
   return (
-    <>
+    <section
+      aria-label="Entry blank"
+      className={section?.className}
+      style={{ color: 'currentColor', ...section?.style }}
+    >
       {registries.map(registryId => {
-        const own = trials.filter(
+        const own = openTrials.filter(
           t => getTrialRegistry({ registry_id: t.registryId ?? null }).id === registryId
         );
         const ownIds = new Set(own.map(t => t.id));
@@ -83,6 +92,6 @@ export function PublicEntryBlank({
           </div>
         );
       })}
-    </>
+    </section>
   );
 }

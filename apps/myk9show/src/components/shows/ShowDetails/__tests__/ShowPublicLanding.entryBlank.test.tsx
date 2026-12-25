@@ -182,6 +182,7 @@ describe('ShowPublicLanding entry blank (MYK9-3496)', () => {
     renderLanding({ entryOpenDate: isoDay(5) }, 'not_yet_open');
 
     noBlankButton();
+    expect(reads.classes).not.toHaveBeenCalled();
   });
 
   it('offers nothing once entries have closed', () => {

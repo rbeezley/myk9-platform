@@ -38,25 +38,21 @@ export const PREMIUM_DOWNLOAD_LABEL = 'Download premium (PDF)';
 export function PremiumDownloadSection(props: PremiumDownloadSectionProps) {
   // MYK9-3496: the entry blank sits with the premium, so all eight styles place it for free.
   const { blank } = usePublicSubmission();
+  const { ownLink, published } = premiumSources(props.show);
+  const underPremium = !!ownLink || (!!props.show?.id && published);
   return (
     <>
       <PremiumDownload {...props} />
-      {blank && (
-        <section
-          aria-label="Entry blank"
-          className={props.className}
-          style={{ color: 'currentColor', ...props.style }}
-        >
-          {blank}
-        </section>
-      )}
+      {blank?.({
+        className: props.className,
+        // Under the premium button the two read as one group, not two padded sections.
+        style: underPremium ? { ...props.style, paddingTop: 0, marginTop: 12 } : props.style,
+      })}
     </>
   );
 }
 
-function PremiumDownload({ show, className, style }: PremiumDownloadSectionProps) {
-  const [state, setState] = useState<'idle' | 'opening' | 'failed'>('idle');
-  const showId = show?.id;
+function premiumSources(show: Show | null | undefined) {
   // MYK9-2054: a club that publishes its own premium may share it as a link; the page offers
   // that link as is. Only a web address is ever rendered as one. One rule with the server
   // (the shows guard trigger): the link is in force only while the show publishes its own
@@ -72,6 +68,13 @@ function PremiumDownload({ show, className, style }: PremiumDownloadSectionProps
       url: show.publishedPremiumUrl,
       at: show.publishedPremiumAt,
     });
+  return { ownLink, published };
+}
+
+function PremiumDownload({ show, className, style }: PremiumDownloadSectionProps) {
+  const [state, setState] = useState<'idle' | 'opening' | 'failed'>('idle');
+  const showId = show?.id;
+  const { ownLink, published } = premiumSources(show);
   if (ownLink) {
     return (
       <section

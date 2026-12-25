@@ -34,6 +34,7 @@ import { useShowOfficials } from '@/hooks/queries/useShowOfficials';
 import { PublicEntryBlank } from '@/features/_shared/landing/PublicEntryBlank';
 import {
   PublicSubmissionContext,
+  type BlankSection,
   paperEntryMethods,
 } from '@/features/_shared/landing/publicSubmission';
 import { PreviewExitBar } from './PreviewExitBar';
@@ -277,15 +278,18 @@ export function ShowPublicLanding({
     untilClosed(entryWindow.closesAt, true) === true;
   const submission = {
     ...methods,
-    blank: takesPaper ? (
-      <PublicEntryBlank
-        show={show}
-        style={publicShowStyle}
-        trials={landingTrials}
-        secretary={secretary}
-        methods={methods}
-      />
-    ) : null,
+    blank: takesPaper
+      ? (section: BlankSection) => (
+          <PublicEntryBlank
+            show={show}
+            style={publicShowStyle}
+            trials={landingTrials}
+            secretary={secretary}
+            methods={methods}
+            section={section}
+          />
+        )
+      : null,
   };
 
   return (

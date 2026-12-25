@@ -3,7 +3,7 @@
  * (owner, 2026-12-24): by mail when it takes checks and the secretary has a mailing address,
  * by email when the secretary has an email.
  */
-import { createContext, useContext, type ReactNode } from 'react';
+import { createContext, useContext, type CSSProperties, type ReactNode } from 'react';
 import type { ShowOfficial } from '@/hooks/queries/useShowOfficials';
 
 export interface PaperEntryMethods {
@@ -21,9 +21,18 @@ export function paperEntryMethods(
   };
 }
 
+/** How the hosting landing places the entry blank's section. */
+export interface BlankSection {
+  className?: string | undefined;
+  style?: CSSProperties | undefined;
+}
+
 export interface PublicSubmission extends PaperEntryMethods {
-  /** The entry blank download, or null when no paper entry can be sent now. */
-  blank: ReactNode;
+  /**
+   * Renders the entry blank download in its own section, or null when no paper entry can be sent
+   * now. The section is the blank's to draw, so none appears when there is nothing to download.
+   */
+  blank: ((section: BlankSection) => ReactNode) | null;
 }
 
 /** The default claims no paper method: nothing is offered until the page owner has said so. */

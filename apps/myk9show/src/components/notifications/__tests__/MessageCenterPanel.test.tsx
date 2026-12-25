@@ -298,8 +298,9 @@ describe('MessageCenterPanel', () => {
     useNotificationStore.getState().addAlert(makePayload('show-day'));
     renderPanel();
 
-    fireEvent.click(screen.getByRole('link', { name: /view/i }));
+    const followed = fireEvent.click(screen.getByRole('link', { name: /view/i }));
 
+    expect(followed).toBe(false);
     expect(navigateMock).toHaveBeenCalledWith('/test');
   });
 

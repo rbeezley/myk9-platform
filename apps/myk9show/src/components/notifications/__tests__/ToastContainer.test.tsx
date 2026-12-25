@@ -163,8 +163,9 @@ describe('ToastContainer', () => {
       useToastStore.getState().addToast({ ...makePayload('1'), actionUrl });
       render(<ToastContainer />);
 
-      fireEvent.click(screen.getByRole('link', { name: /view/i }));
+      const followed = fireEvent.click(screen.getByRole('link', { name: /view/i }));
 
+      expect(followed).toBe(true);
       expect(navigateMock).not.toHaveBeenCalled();
     }
   );
@@ -173,8 +174,10 @@ describe('ToastContainer', () => {
     useToastStore.getState().addToast({ ...makePayload('1'), actionUrl: '/shows/s1' });
     render(<ToastContainer />);
 
-    fireEvent.click(screen.getByRole('link', { name: /view/i }), { ctrlKey: true });
+    const link = screen.getByRole('link', { name: /view/i });
+    const followed = fireEvent.click(link, { ctrlKey: true });
 
+    expect(followed).toBe(true);
     expect(navigateMock).not.toHaveBeenCalled();
   });
 

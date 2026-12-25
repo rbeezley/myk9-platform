@@ -1,12 +1,16 @@
 import type { GeneratedPremium } from '@/types/premium-types';
 import type { RegistryId } from '@/features/registries';
+import { TO_BE_ANNOUNCED_LABEL } from '@/lib/format/fallbackLabels';
 import { compareLevelsByProgression } from './pdf/bodies/classOrder';
 import { formatPremiumClassLabel } from './premiumClassLabel';
 
 /**
- * MYK9-3129: who judges what on one day, as a grid of level (rows) by element (columns), with the classes that
- * have no element or level (Detective) listed under it. Built from the trial's own classes and judge assignments,
- * so nothing is typed twice. Every style prints the same grid.
+ * MYK9-3129: who judges what on one day, as a grid of level and section (rows) by element (columns), with the
+ * classes that have no element or level (Detective) listed under it. Built from the trial's own classes and judge
+ * assignments, so nothing is typed twice. Every style prints the same grid.
+ *
+ * MYK9-3485: where a trial prints a grid, the grid is its only class listing, so it holds every class the trial
+ * runs (ASCA §1.5.10, AKC Chapter 3 Section 15): a class with no judge yet reads "To be announced".
  */
 export interface PremiumJudgeGrid {
   elements: string[];
@@ -44,15 +48,33 @@ export function buildJudgeGrid(
   const gridded = sortedClasses.filter(c => c.element.trim() !== '' && c.level.trim() !== '');
   const elements = [...new Set(gridded.map(c => c.element.trim()))];
   // The classes arrive element first, so the levels are put in the registry's own progression order here.
-  const levels = [...new Set(gridded.map(c => c.level.trim()))].sort((a, b) =>
-    compareLevelsByProgression(a, b, registry)
+  // Novice A and Novice B are separate rows: the section is part of what the exhibitor enters.
+  const rowKeys = new Map(
+    gridded.map(c => {
+      const level = c.level.trim();
+      const section = c.section?.trim() ?? '';
+      return [section ? `${level} ${section}` : level, { level, section }] as const;
+    })
   );
-  const rows = levels.map(level => ({
-    level,
+  const ordered = [...rowKeys].sort(
+    ([, a], [, b]) =>
+      compareLevelsByProgression(a.level, b.level, registry) || a.section.localeCompare(b.section)
+  );
+  let anyJudge = false;
+  const rows = ordered.map(([label, key]) => ({
+    level: label,
     cells: elements.map(element => {
-      const names = gridded
-        .filter(c => c.level.trim() === level && c.element.trim() === element)
-        .flatMap(c => judgesOf(trial, formatPremiumClassLabel(c)));
+      const classes = gridded.filter(
+        c =>
+          c.element.trim() === element &&
+          c.level.trim() === key.level &&
+          (c.section?.trim() ?? '') === key.section
+      );
+      // No class of this element at this level: the cell stays empty.
+      if (classes.length === 0) return '';
+      const names = classes.flatMap(c => judgesOf(trial, formatPremiumClassLabel(c)));
+      if (names.length === 0) return TO_BE_ANNOUNCED_LABEL;
+      anyJudge = true;
       return [...new Set(names)].join(', ');
     }),
   }));
@@ -62,7 +84,11 @@ export function buildJudgeGrid(
       label: formatPremiumClassLabel(c),
       judges: judgesOf(trial, formatPremiumClassLabel(c)).join(', '),
     }))
-    .filter(o => o.label !== '' && o.judges !== '');
-  const printsAnything = rows.some(r => r.cells.some(Boolean)) || others.length > 0;
-  return printsAnything ? { elements, rows, others } : null;
+    .filter(o => o.label !== '');
+  if (!anyJudge && !others.some(o => o.judges !== '')) return null;
+  return {
+    elements,
+    rows,
+    others: others.map(o => ({ ...o, judges: o.judges || TO_BE_ANNOUNCED_LABEL })),
+  };
 }

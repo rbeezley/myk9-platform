@@ -30,6 +30,8 @@ function premiumWith(
         classes: [
           { element: 'Container', level: 'Novice', section: 'A' },
           { element: 'Interior', level: 'Advanced', section: null },
+          // A third class no judge has, so a single judge's own classes are worth printing.
+          { element: 'Exterior', level: 'Master', section: null },
         ],
       },
     ],

@@ -32,7 +32,13 @@ function expectedFacts(p: GeneratedPremium): string[] {
     t.eventNumber ?? '',
     ...t.judges.map(j => j.name),
     // Every class the trial runs is printed, so a class cannot vanish from the page unnoticed.
-    ...t.classes.map(c => formatPremiumClassLabel(c)),
+    // MYK9-3485: a trial with several judges lists classes once, in its grid: element columns, level and
+    // section rows, and the classes with neither under it.
+    ...t.classes.flatMap(c =>
+      c.element
+        ? [c.element, [c.level, c.section].filter(Boolean).join(' ')]
+        : [formatPremiumClassLabel(c)]
+    ),
   ]);
   return [
     p.show.name,

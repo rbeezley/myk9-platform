@@ -69,6 +69,13 @@ export function StandardBody({ data, org, inkSaver = false }: Props) {
     secretary.name || secretary.email || secretary.phone || secretary.mailingAddress
   );
 
+  const trialsHeading = (
+    <>
+      {divider}
+      <Text style={s.sectionTitle}>Trials &amp; Judges</Text>
+    </>
+  );
+
   return (
     <Page size="LETTER" style={s.page}>
       <PdfFooter style={data.style} color={t.secondaryColor} />
@@ -250,15 +257,13 @@ export function StandardBody({ data, org, inkSaver = false }: Props) {
         </Section>
       )}
 
-      {/* Keep the divider and heading with the first trial: alone at a page bottom they orphan. */}
-      <View wrap={false} minPresenceAhead={180}>
-        {divider}
-        <Text style={s.sectionTitle}>Trials &amp; Judges</Text>
-      </View>
+      {trials.length === 0 && trialsHeading}
       {trials.map((trial, i) => (
         <View key={i} style={s.trialBlock}>
           {/* A trial's name, date and event number never sit alone at a page bottom. */}
           <View wrap={false} minPresenceAhead={90}>
+            {/* The section heading sits inside the first trial's head, so it cannot orphan. */}
+            {i === 0 && trialsHeading}
             <Text style={s.trialTitle}>
               {data.style === 'monogram' && (
                 <Text style={{ fontStyle: 'italic', color: t.secondaryColor }}>{`${i + 1}  `}</Text>
@@ -289,13 +294,13 @@ export function StandardBody({ data, org, inkSaver = false }: Props) {
           {trial.judges.map((j, ji) => (
             <View key={ji} style={s.row} wrap={false}>
               <Text style={s.label}>{ji === 0 ? 'Judge' : ''}</Text>
-              <Text style={s.value}>{judgeBlockText(j, trial.classLabels)}</Text>
+              <Text style={s.value}>{judgeBlockText(j, trial)}</Text>
             </View>
           ))}
           {trial.judgeGrid && (
             <JudgeGridTable grid={trial.judgeGrid} textStyle={s.body} borderColor={t.accentColor} />
           )}
-          {trial.classLabels.length > 0 && (
+          {!trial.judgeGrid && trial.classLabels.length > 0 && (
             <View style={s.row} wrap={false}>
               <Text style={s.label}>Classes</Text>
               <Text style={s.value}>{trial.classLabels.join(', ')}</Text>

@@ -2,11 +2,11 @@ import { JudgeGridTable } from '../JudgeGridTable';
 import { Fragment } from 'react';
 import { Page, Text, View } from '@react-pdf/renderer';
 import { TO_BE_ANNOUNCED_LABEL } from '@/lib/format/fallbackLabels';
-import { judgeHeading } from './judgeLine';
+import { judgeHeading, judgeOwnClassesLine } from './judgeLine';
 import type { GeneratedPremium } from '../../../../types/premium-types';
 import type { StyleTokens } from '../pdfStyles';
 import { PdfFooter } from '../PdfFooter';
-import { buildPremiumFacts } from '../../premiumFacts';
+import { buildPremiumFacts, type PremiumTrialFacts } from '../../premiumFacts';
 import { FeeBoxes, RunningHeader } from './inside';
 
 interface Props {
@@ -21,8 +21,10 @@ interface Props {
  * `<View break>` to force a clean page break at the typography shift so
  * @react-pdf doesn't try to interleave the hero with body sections.
  */
-const judgeLine = (j: { classes: string[] } & Parameters<typeof judgeHeading>[0]) =>
-  j.classes.length ? `${judgeHeading(j)} (${j.classes.join(', ')})` : judgeHeading(j);
+const judgeLine = (judge: PremiumTrialFacts['judges'][number], trial: PremiumTrialFacts) => {
+  const classes = judgeOwnClassesLine(judge, trial);
+  return classes ? `${judgeHeading(judge)} (${classes})` : judgeHeading(judge);
+};
 
 export function PosterBody({ data, tokens }: Props) {
   const f = buildPremiumFacts(data);
@@ -173,12 +175,12 @@ export function PosterBody({ data, tokens }: Props) {
               {trial.eventNumber ? ` · Event ${trial.eventNumber}` : ''}
             </Text>
             {trial.judges[0] && (
-              <Text style={bodyStyle}>Judged by {judgeLine(trial.judges[0])}</Text>
+              <Text style={bodyStyle}>Judged by {judgeLine(trial.judges[0], trial)}</Text>
             )}
           </View>
           {trial.judges.slice(1).map((j, ji) => (
             <Text key={ji} style={bodyStyle} wrap={false}>
-              {judgeLine(j)}
+              {judgeLine(j, trial)}
             </Text>
           ))}
           {trial.judgeGrid && (
@@ -188,7 +190,7 @@ export function PosterBody({ data, tokens }: Props) {
               borderColor={tokens.accentColor}
             />
           )}
-          {trial.classLabels.length > 0 && (
+          {!trial.judgeGrid && trial.classLabels.length > 0 && (
             <Text style={{ ...bodyStyle, marginTop: 4 }}>{trial.classLabels.join(' · ')}</Text>
           )}
           {trial.classFees && <Text style={bodyStyle}>{trial.classFees}</Text>}

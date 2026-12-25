@@ -32,15 +32,11 @@ import {
   ROLE_LABELS,
 } from '@/services/rbac/roleUiConstants';
 import type { User } from '@/types/user-types';
-
-interface CurrentRoleAssignment {
-  userRoleId: string;
-  roleId: string;
-  roleName: string;
-  clubId: string | null;
-  showId: string | null;
-  expiresAt: string | null;
-}
+import {
+  fetchRoleAssignments,
+  sameAssignments,
+  type CurrentRoleAssignment,
+} from './userRoleAssignments';
 
 interface ManageUserRolesDialogProps {
   open: boolean;
@@ -49,7 +45,12 @@ interface ManageUserRolesDialogProps {
   onSaved: () => void;
 }
 
-export const ManageUserRolesDialog: React.FC<ManageUserRolesDialogProps> = ({
+// Keyed by person: moving to another one must not carry this form's roles across
+export const ManageUserRolesDialog: React.FC<ManageUserRolesDialogProps> = props => (
+  <ManageUserRolesForm key={props.user.id} {...props} />
+);
+
+const ManageUserRolesForm: React.FC<ManageUserRolesDialogProps> = ({
   open,
   onOpenChange,
   user,
@@ -71,22 +72,7 @@ export const ManageUserRolesDialog: React.FC<ManageUserRolesDialogProps> = ({
 
   const rolesQuery = useQuery<CurrentRoleAssignment[]>({
     queryKey: ['user-role-assignments', user.id],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from('user_roles')
-        .select('id, role_id, club_id, show_id, expires_at, roles(name)')
-        .eq('user_id', user.id)
-        .eq('is_active', true);
-      if (error) throw error;
-      return (data ?? []).map((row: Record<string, unknown>) => ({
-        userRoleId: row.id as string,
-        roleId: row.role_id as string,
-        roleName: (row.roles as { name: string } | null)?.name ?? '',
-        clubId: (row.club_id as string | null) ?? null,
-        showId: (row.show_id as string | null) ?? null,
-        expiresAt: (row.expires_at as string | null) ?? null,
-      }));
-    },
+    queryFn: () => fetchRoleAssignments(user.id),
     enabled: open,
     // Never seed the form from roles cached by an earlier opening.
     refetchOnMount: 'always',
@@ -193,6 +179,15 @@ export const ManageUserRolesDialog: React.FC<ManageUserRolesDialogProps> = ({
 
     setSaving(true);
     try {
+      // Another admin may have changed these since the form read them
+      const latest = await fetchRoleAssignments(user.id);
+      if (!sameAssignments(latest, originalAssignments)) {
+        queryClient.setQueryData(['user-role-assignments', user.id], latest);
+        setOriginalAssignments(null);
+        setError("This person's roles changed while you were editing. Check them and save again.");
+        return;
+      }
+
       const allRoles = await rbacService.getAllRoles();
       const roleMap = new Map(allRoles.map(r => [r.name, r.id]));
 

@@ -1,8 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { act, render, screen } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router-dom';
-import { QueryClient, QueryClientProvider, onlineManager } from '@tanstack/react-query';
+import { QueryClient, onlineManager } from '@tanstack/react-query';
+import { act, render, screen, userEvent } from '@/test/utils/testUtils';
 import type { User } from '@/types/user-types';
 
 type Result = { data: unknown[] | null; error: Error | null };
@@ -29,24 +27,27 @@ vi.mock('@/services/database/supabaseClient', () => ({
 }));
 
 vi.mock('@/services/rbac/RBACService', () => ({
-  rbacService: { getAllRoles: vi.fn(), assignRole: vi.fn(), revokeRole: vi.fn() },
+  rbacService: {
+    getAllRoles: vi.fn().mockResolvedValue([]),
+    assignRole: vi.fn(),
+    revokeRole: vi.fn(),
+    clearAllCache: vi.fn(),
+  },
 }));
 
+import { rbacService } from '@/services/rbac/RBACService';
 import { ManageUserRolesDialog } from '../ManageUserRolesDialog';
 
 const user = { id: 'user-1', firstName: 'Jane', lastName: 'Doe' } as User;
 
-function renderDialog(
-  queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-) {
-  return render(
-    <QueryClientProvider client={queryClient}>
-      <MemoryRouter>
-        <ManageUserRolesDialog open onOpenChange={vi.fn()} user={user} onSaved={vi.fn()} />
-      </MemoryRouter>
-    </QueryClientProvider>
-  );
-}
+const dialog = (forUser: User) => (
+  <ManageUserRolesDialog open onOpenChange={vi.fn()} user={forUser} onSaved={vi.fn()} />
+);
+
+const newClient = (staleTime = 0) =>
+  new QueryClient({ defaultOptions: { queries: { retry: false, staleTime } } });
+
+const renderDialog = (queryClient = newClient()) => render(dialog(user), { queryClient });
 
 const roleBox = (name: RegExp) => screen.queryByRole('checkbox', { name });
 
@@ -88,7 +89,7 @@ describe('ManageUserRolesDialog — reading the current roles', () => {
   });
 
   it('keeps an edit when the roles are read again', async () => {
-    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const queryClient = newClient();
     renderDialog(queryClient);
     await screen.findByText('Blue Ridge');
 
@@ -104,13 +105,42 @@ describe('ManageUserRolesDialog — reading the current roles', () => {
   });
 
   it('starts from a new read, not from roles cached by an earlier opening', async () => {
-    const queryClient = new QueryClient({
-      defaultOptions: { queries: { retry: false, staleTime: 60_000 } },
-    });
+    const queryClient = newClient(60_000);
     queryClient.setQueryData(['user-role-assignments', user.id], []);
     renderDialog(queryClient);
 
     expect(await screen.findByText('Blue Ridge')).toBeInTheDocument();
     expect(roleBox(/secretary/i)).toBeChecked();
+  });
+
+  it('starts over when the dialog moves to another person', async () => {
+    const { rerender } = renderDialog();
+    await screen.findByText('Blue Ridge');
+
+    roleResult = { data: [], error: null };
+    rerender(dialog({ ...user, id: 'user-2' }));
+    await screen.findByRole('checkbox', { name: /secretary/i, checked: false });
+
+    expect(screen.queryByText('Blue Ridge')).not.toBeInTheDocument();
+  });
+
+  it('saves nothing when the roles changed after the dialog read them', async () => {
+    renderDialog();
+    await screen.findByText('Blue Ridge');
+    await userEvent.click(screen.getByRole('checkbox', { name: /secretary/i }));
+
+    // Another admin grants a show-scoped secretary role in the meantime
+    roleResult = {
+      data: [secretaryRow, { ...secretaryRow, id: 'ur-9', show_id: 'show-9' }],
+      error: null,
+    };
+    await userEvent.click(screen.getByRole('button', { name: /save roles/i }));
+
+    expect(await screen.findByText(/roles changed/i)).toBeInTheDocument();
+    expect(rbacService.revokeRole).not.toHaveBeenCalled();
+    expect(screen.getByRole('checkbox', { name: /secretary/i })).toHaveAttribute(
+      'aria-disabled',
+      'true'
+    );
   });
 });

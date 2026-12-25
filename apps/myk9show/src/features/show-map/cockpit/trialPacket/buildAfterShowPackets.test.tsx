@@ -83,6 +83,22 @@ describe('buildAfterShowDocuments', () => {
     expect(judges.sort()).toEqual(['Pat Donovan', 'Sam Lee']);
   });
 
+  it("adds no Judge's Report at all when one judge's copy cannot be built", async () => {
+    let judgeCopies = 0;
+    mocks.buildOfficialPdfBytes.mockImplementation(async config => {
+      if (config.templateId === 'akc-scent-work-judge-report' && (judgeCopies += 1) === 2) {
+        throw new Error('template missing');
+      }
+      return onePagePdf();
+    });
+
+    const docs = await buildAfterShowDocuments(input('AKC'));
+
+    expect(docs.notes).toEqual(["AKC Judge's Report could not be built."]);
+    // Secretary, certification and chairman pages only, not the first judge's copy.
+    expect((await PDFDocument.load(docs.formsPdf!)).getPageCount()).toBe(3);
+  });
+
   it('builds the UKC set with no AKC or ASCA form in it', async () => {
     const docs = await buildAfterShowDocuments(input('UKC'));
 

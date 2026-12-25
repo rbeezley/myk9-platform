@@ -150,6 +150,21 @@ describe('UnfollowPage', () => {
     expect(api.unfollowByToken).toHaveBeenCalledWith(TOKEN);
   });
 
+  // MYK9-3565: the app can reload (or remount the page) after the token left the address.
+  it('still asks and stops the alerts after a reload before the tap', async () => {
+    vi.mocked(api.unfollowByToken).mockResolvedValue();
+    window.history.replaceState(null, '', `/unfollow?t=${TOKEN}`);
+    // An empty initialRoute renders a BrowserRouter, so the second render reads what a reload would.
+    const first = render(<UnfollowPage />, { initialRoute: '' });
+    await waitFor(() => expect(window.location.search).toBe(''));
+    first.unmount();
+
+    render(<UnfollowPage />, { initialRoute: '' });
+    await userEvent.click(await screen.findByRole('button', { name: /stop these alerts/i }));
+    expect(api.unfollowByToken).toHaveBeenCalledWith(TOKEN);
+    window.history.replaceState(null, '', '/');
+  });
+
   it('never calls the server for a mangled link', async () => {
     render(<UnfollowPage />, { initialRoute: '/unfollow?t=not-a-token' });
     expect(await screen.findByText(/this link is not complete/i)).toBeInTheDocument();

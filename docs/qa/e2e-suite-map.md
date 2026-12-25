@@ -72,7 +72,7 @@ Run both health phases with:
 pnpm qa:nightly:health
 ```
 
-Its Playwright phase runs `route-health-by-role.spec.ts` and `walkRegressionCanaries.spec.ts` (see "Walk regression canaries" below). The command runs the promoted registration service/store checks that used to be stale Playwright wrappers:
+Its Playwright phase runs `route-health-by-role.spec.ts` and `walkRegressionCanaries.spec.ts` (see "Walk regression canaries" below). The command builds myK9Show first and sweeps the built app (`PLAYWRIGHT_APP_SERVER=preview`), because a cold dev server failed healthy routes as blank or unsettled (MYK9-3582). The command runs the promoted registration service/store checks that used to be stale Playwright wrappers:
 
 ```bash
 cd apps/myk9show

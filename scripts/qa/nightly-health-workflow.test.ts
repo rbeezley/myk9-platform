@@ -107,6 +107,17 @@ describe('nightly health workflow', () => {
     expect(job!.indexOf(BUILD_STEP)).toBeLessThan(job!.indexOf(HEALTH_STEP));
   });
 
+  // MYK9-3582: a cold dev server failed healthy routes as blank or unsettled.
+  it('builds the app and serves that build to the route sweep', () => {
+    const script = readFileSync(resolve(process.cwd(), 'scripts/qa/run-nightly-health.sh'), 'utf8');
+    const buildAt = script.indexOf('pnpm --dir apps/myk9show build');
+    const previewAt = script.indexOf('export PLAYWRIGHT_APP_SERVER=preview');
+    const sweepAt = script.indexOf('pnpm --dir apps/myk9show test:e2e:clean');
+    expect(buildAt).toBeGreaterThan(-1);
+    expect(previewAt).toBeGreaterThan(buildAt);
+    expect(sweepAt).toBeGreaterThan(previewAt);
+  });
+
   it('keeps the chromium job blocking', () => {
     const job = jobs.get('nightly-health')!;
     expect(job).not.toContain('continue-on-error');

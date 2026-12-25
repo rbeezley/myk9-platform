@@ -82,8 +82,7 @@ describe('review comments carry no local paths', () => {
       `- [P2] /Users/jdoe/a.ts differs from ${REPO}/scripts/qa/a.ts here`,
       '- [P2] <home>/a.ts differs from scripts/qa/a.ts here',
     ],
-    ['/private/tmp/c/-Users-jdoe-clone/x', '/private/tmp/c/-Users-<user>-clone/x'],
-    ['owned by jdoe, not jdoes', 'owned by <user>, not jdoes'],
+    ['/private/tmp/c/-Users-jdoe-clone/x', '/private/tmp<home>-clone/x'],
     ['file:///tmp/x.log', '/tmp/x.log'],
     ['https://example.com/home/settings', 'https://example.com/home/settings'],
     ['- `apps/a.ts:3` — [P2] `file://` links', '- `apps/a.ts:3` — [P2] `file://` links'],
@@ -93,16 +92,19 @@ describe('review comments carry no local paths', () => {
 
   it.each([
     ['C:\\Users\\jo smith\\notes.txt', '/Users/Jo Smith', '<home>\\notes.txt'],
-    ["/Users/O'Neil/repo and more", "/Users/O'Neil", '<home>/repo and more'],
-    ['/Users/Jo%20Smith/x by Jo-Smith', '/Users/Jo Smith', '<home>/x by <user>'],
     ['C:/Users/jo smith/repo', '/Users/Jo Smith', '<home>/repo'],
+    ["/Users/O'Neil/repo and more", "/Users/O'Neil", '<home>/repo and more'],
+    ['/Users/Jo%20Smith/x', '/Users/Jo Smith', '<home>/x'],
+    ['/Users/jo/x and /Users/john/y', '/Users/jo', '<home>/x and /Users/john/y'],
+    ['/Users/Jos%C3%A9/x', '/Users/José', '<home>/x'],
   ])('rewrites %s for the account %s', (input, home, expected) => {
     expect(redact(input, home)).toBe(expected);
   });
 
-  it('leaves a shared account name alone, since it is an ordinary word', () => {
-    const text = 'the root cause is in /root/notes';
-    expect(redact(text, '/root')).toBe(text);
+  it('leaves the bare account name alone, so commands and hashes survive', () => {
+    const text = 'run pnpm dev:show at 12deb34, says jdoe';
+    for (const home of ['/Users/dev', '/Users/deb', '/Users/jdoe'])
+      expect(redact(text, home)).toBe(text);
   });
 
   it('posts nothing when the rewrite cannot run', () => {

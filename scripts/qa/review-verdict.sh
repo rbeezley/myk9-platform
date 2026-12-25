@@ -294,24 +294,21 @@ for (const root of [...new Set(roots.flatMap((r) => [r, encodeURI(r)]))].sort((a
   text = text.replace(new RegExp("(?:file://)?" + esc(root) + "(?![\\w-])", "g"), ".");
 }
 
-// 2. The account of the machine that posts, which is the machine the review
-// read files on. Match that known name, never "whatever follows /Users/": an
-// unknown name has no reliable end (spaces, quotes), and a pattern that guesses
-// one either leaks part of it or eats the text after it. Shared names are words.
+// 2. The home folder of the machine that posts, which is the machine the review
+// read files on. Only "Users|home, then that known account" is rewritten: an
+// unknown name has no reliable end, and the bare name outside a path is not a
+// path (replacing it anywhere would rewrite commands and hashes).
 const os = require("os");
 let login = "";
 try { login = os.userInfo().username; } catch (e) {}
 const names = [...new Set([require("path").basename(process.env.HOME || os.homedir()), login])]
-  .filter((n) => n.length >= 3 && !/^(root|runner|user|users|home|admin|ubuntu|node)$/i.test(n))
-  .sort((a, b) => b.length - a.length);
-const sep = "[\\\\/]+";
+  .filter(Boolean).sort((a, b) => b.length - a.length);
+// Also escaped, URL-encoded and dashed (scratchpad folder) spellings.
+const sep = "(?:[\\\\/-]|%2F|%5C)+";
 for (const n of names) {
-  // Spaces and dots are also written as %20 or dashes.
-  const name = n.split(/[\s._-]+/).map(esc).join("(?:[ ._-]|%20)*") + "(?![A-Za-z])";
-  // Separators may be doubled (JSON escaping); Windows and WSL prefixes count.
-  const prefix = "(?:file://)?(?:(?:file:///)?[A-Za-z]:|(?:" + sep + "mnt)?" + sep + "[a-z](?=" + sep + "))?" + sep + "(?:Users|home)" + sep;
-  text = text.replace(new RegExp(prefix + name, "gi"), "<home>");
-  text = text.replace(new RegExp("(?<![A-Za-z])" + name, "gi"), "<user>");
+  const name = n.split(/[\s._-]+/).map((w) => "(?:" + esc(w) + "|" + esc(encodeURIComponent(w)) + ")").join("(?:[ ._-]|%20)*");
+  const prefix = "(?:file://)?(?:(?:file:///)?[A-Za-z]:|(?:[\\\\/]+mnt)?[\\\\/]+[a-z](?=[\\\\/]))?" + sep + "(?:Users|home)" + sep;
+  text = text.replace(new RegExp(prefix + name + "(?![A-Za-z0-9])", "gi"), "<home>");
 }
 text = text.replace(/\.(?:claude|codex)\/worktrees\/[^\/\s]+\//g, "");
 

@@ -292,4 +292,37 @@ describe('My Tools favorites store (MYK9-3255)', () => {
       'show-tool-access-codes',
     ]);
   });
+
+  it('still adds to a list another device saved after a first send here failed', async () => {
+    useShowToolFavoritesStore.getState().load('ann');
+    useShowToolFavoritesStore.getState().toggle('show-tool-access-codes');
+    service.loadPreferences.mockResolvedValueOnce(serverWith());
+    service.updatePreferences.mockRejectedValueOnce(new Error('offline'));
+    await useShowToolFavoritesStore.getState().sync();
+    useShowToolFavoritesStore.getState().toggle('show-tool-check-in-desk');
+    service.loadPreferences.mockResolvedValue(
+      serverWith({ ids: ['show-tool-volunteers'], changedAt: 5 })
+    );
+    await useShowToolFavoritesStore.getState().sync();
+    expect(readDeviceFavorites('ann').ids).toEqual([
+      'show-tool-volunteers',
+      'show-tool-access-codes',
+      'show-tool-check-in-desk',
+    ]);
+  });
+
+  it('holds an unstar made while the very first list was being sent', async () => {
+    useShowToolFavoritesStore.getState().load('ann');
+    useShowToolFavoritesStore.getState().toggle('show-tool-access-codes');
+    let release: (value: unknown) => void = () => {};
+    service.loadPreferences.mockResolvedValue(serverWith());
+    service.updatePreferences.mockReturnValueOnce(new Promise(resolve => (release = resolve)));
+    const running = useShowToolFavoritesStore.getState().sync();
+    await vi.waitFor(() => expect(service.updatePreferences).toHaveBeenCalled());
+    useShowToolFavoritesStore.getState().toggle('show-tool-access-codes');
+    release({});
+    await running;
+    expect(readDeviceFavorites('ann')).toMatchObject({ ids: [], pending: true });
+    expect(readDeviceFavorites('ann').unmerged).toBeUndefined();
+  });
 });

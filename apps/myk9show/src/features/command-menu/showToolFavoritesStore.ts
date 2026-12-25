@@ -118,13 +118,12 @@ export const useShowToolFavoritesStore = create<ShowToolFavoritesState>()((set, 
       const server = await userPreferencesService.loadPreferences(userId);
       const inMemory = () => (get().userId === userId ? get().favorites : null);
       const before = freshest(userId, inMemory());
-      const { device, push } = reconcileFavorites(
-        before,
-        parseRecord(server.data.showToolFavorites)
-      );
-      // A new device's stars are merged here before they are sent: from now on this is a whole
-      // list, so an unstar holds even if the account got it and the answer never came back.
-      if (before.unmerged) {
+      const account = parseRecord(server.data.showToolFavorites);
+      const { device, push } = reconcileFavorites(before, account);
+      // Once the account's list is merged in, this is a whole list: saved before it is sent, so an
+      // unstar holds even if the account gets it and the answer never comes back. With no account
+      // list there is nothing merged yet, and a failed send must leave the stars as additions.
+      if (before.unmerged && account) {
         writeDeviceFavorites(userId, device);
         if (get().userId === userId) set({ favorites: device });
       }
@@ -136,7 +135,9 @@ export const useShowToolFavoritesStore = create<ShowToolFavoritesState>()((set, 
       syncedUsers.add(userId);
       // A star made while this ran is newer than anything settled here: it stays, still pending.
       const latest = freshest(userId, inMemory());
-      const saved = latest.changedAt > device.changedAt ? latest : { ...device, pending: false };
+      // The account now holds these stars, so a newer copy is no longer only additions either.
+      const { unmerged: _sent, ...newer } = latest;
+      const saved = latest.changedAt > device.changedAt ? newer : { ...device, pending: false };
       writeDeviceFavorites(userId, saved);
       if (get().userId === userId) set({ favorites: saved });
     }).catch(err => reportStoreError('syncShowToolFavorites', 'showToolFavorites', err));

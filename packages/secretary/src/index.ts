@@ -1,8 +1,8 @@
 /**
  * @myk9/secretary — Secretary tools package
  *
- * Pure types and cascade resolution logic for:
- * - Results visibility (show → trial → class cascade with presets)
+ * Pure types and resolution logic for:
+ * - Results visibility (presets and field timing)
  * - Self check-in (show → trial → class cascade)
  */
 
@@ -16,22 +16,13 @@ export type {
   ClassState,
   VisibilityUserRole,
   VisibilityOverride,
-  PresetInfo,
-  FieldTimings,
 } from './visibility/visibility-types';
 
 // Visibility presets
-export {
-  PRESET_CONFIGS,
-  PRESET_INFO,
-  resolvePreset,
-  fieldTimingsFromVisibility,
-  detectPreset,
-  hasVisibilityOverride,
-} from './visibility/visibility-presets';
+export { PRESET_CONFIGS, resolvePreset } from './visibility/visibility-presets';
 
 // Visibility cascade
-export { resolveVisibilityCascade, getVisibleResultFields } from './visibility/visibility-cascade';
+export { getVisibleResultFields } from './visibility/visibility-cascade';
 
 // Check-in cascade
 export { resolveCheckinCascade } from './checkin/checkin-cascade';

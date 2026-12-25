@@ -180,6 +180,19 @@ describe('ShowCreationWizardPage — whose draft it is', () => {
     expect(useWizardStore.getState().ownerId).toBe(next);
   });
 
+  // The device storage answers a failed read with "nothing there".
+  it('a late cleanup whose read fails writes nothing over the newer draft', async () => {
+    saveDraftAs('account-a');
+    await vi.waitFor(() => expect(localStorage.getItem(STORAGE_KEY)).toContain('Spring Trial (A)'));
+    const saved = localStorage.getItem(STORAGE_KEY)!;
+    vi.spyOn(useWizardStore.persist.getOptions().storage!, 'getItem').mockResolvedValueOnce(null);
+
+    await clearWizardDraft();
+    await new Promise(resolve => setTimeout(resolve, WIZARD_PERSIST_DEBOUNCE_MS * 2));
+
+    expect(localStorage.getItem(STORAGE_KEY)).toBe(saved);
+  });
+
   // MYK9-3556: the cleanup code did not load at sign-out, and the same account comes back.
   it('finishes a cleanup that never ran before showing the draft again', async () => {
     saveDraftAs('account-a');

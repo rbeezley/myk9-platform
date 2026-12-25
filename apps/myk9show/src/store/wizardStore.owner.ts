@@ -29,9 +29,10 @@ export function claimWizardDraft(userId: string): void {
 }
 
 /**
- * Sign-out cleanup. This tab's copy predates the sign-out, so it is never written: the tab
- * takes the device's draft if its account is signed in (a tab that runs late, MYK9-3556), and
- * otherwise empties itself and removes that draft.
+ * Sign-out cleanup. It never writes: this tab's copy predates the sign-out, and the device
+ * storage answers a failed read with "nothing there". It empties the tab, removes a stored draft
+ * only once it has read one whose account is signed out, and reloads one whose account is signed
+ * in (a tab that runs late, MYK9-3556).
  */
 export async function clearWizardDraft(): Promise<void> {
   // Absent when no device storage could be opened.
@@ -43,16 +44,11 @@ export async function clearWizardDraft(): Promise<void> {
   storage?.discard(name);
   const saved = await storage?.getItem(name);
   const savedOwner = (saved?.state as { ownerId?: string | null } | undefined)?.ownerId;
+  const keptOwner = savedOwner && isAccountSignedIn(savedOwner) ? savedOwner : null;
 
-  if (savedOwner && isAccountSignedIn(savedOwner)) {
-    resetForOwner(savedOwner);
-    // Drops the write the reset queued, so the read below is the device's copy.
-    storage?.discard(name);
-    await persist?.rehydrate();
-    return;
-  }
-  // Keeps the owner's name on the emptied wizard, so its write is refused.
-  resetForOwner(useWizardStore.getState().ownerId ?? null);
-  // After the reset: this also drops the debounced write the reset queued.
-  if (saved) await storage?.removeItem(name);
+  resetForOwner(keptOwner ?? useWizardStore.getState().ownerId ?? null);
+  // Drops the write the reset queued.
+  storage?.discard(name);
+  if (keptOwner) await persist?.rehydrate();
+  else if (saved) await storage?.removeItem(name);
 }

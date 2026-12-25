@@ -17,7 +17,6 @@ import {
   EMPTY_FAVORITES,
   parseRecord,
   reconcileFavorites,
-  replayChanges,
   toggleId,
   type DeviceFavorites,
 } from './showToolFavorites';
@@ -123,6 +122,12 @@ export const useShowToolFavoritesStore = create<ShowToolFavoritesState>()((set, 
         before,
         parseRecord(server.data.showToolFavorites)
       );
+      // A new device's stars are merged here before they are sent: from now on this is a whole
+      // list, so an unstar holds even if the account got it and the answer never came back.
+      if (before.unmerged) {
+        writeDeviceFavorites(userId, device);
+        if (get().userId === userId) set({ favorites: device });
+      }
       if (push) {
         await userPreferencesService.updatePreferences(userId, {
           data: { showToolFavorites: push },
@@ -131,19 +136,7 @@ export const useShowToolFavoritesStore = create<ShowToolFavoritesState>()((set, 
       syncedUsers.add(userId);
       // A star made while this ran is newer than anything settled here: it stays, still pending.
       const latest = freshest(userId, inMemory());
-      let saved: DeviceFavorites = { ...device, pending: false };
-      if (latest.changedAt > before.changedAt) {
-        saved = latest;
-        if (before.unmerged) {
-          // Carry that star onto the merged list; keeping it as it is would drop the account's.
-          const { unmerged: _merged, ...rest } = latest;
-          saved = {
-            ...rest,
-            ids: replayChanges(device.ids, before.ids, latest.ids),
-            changedAt: Math.max(latest.changedAt, device.changedAt + 1),
-          };
-        }
-      }
+      const saved = latest.changedAt > device.changedAt ? latest : { ...device, pending: false };
       writeDeviceFavorites(userId, saved);
       if (get().userId === userId) set({ favorites: saved });
     }).catch(err => reportStoreError('syncShowToolFavorites', 'showToolFavorites', err));

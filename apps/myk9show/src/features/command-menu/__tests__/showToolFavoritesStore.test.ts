@@ -239,4 +239,57 @@ describe('My Tools favorites store (MYK9-3255)', () => {
     await useShowToolFavoritesStore.getState().sync();
     expect(readDeviceFavorites('ann').ids).toEqual([]);
   });
+
+  it('keeps an unstar when the merge reached the account but its answer was lost', async () => {
+    useShowToolFavoritesStore.getState().load('ann');
+    useShowToolFavoritesStore.getState().toggle('show-tool-access-codes');
+    let account = { ids: ['show-tool-volunteers'], changedAt: 5 };
+    service.loadPreferences.mockImplementation(async () => serverWith(account));
+    service.updatePreferences.mockImplementationOnce(async (_user, update) => {
+      account = update.data.showToolFavorites;
+      throw new Error('connection lost');
+    });
+    await useShowToolFavoritesStore.getState().sync();
+    useShowToolFavoritesStore.getState().toggle('show-tool-access-codes');
+    await useShowToolFavoritesStore.getState().sync();
+    expect(readDeviceFavorites('ann').ids).toEqual(['show-tool-volunteers']);
+    expect(service.updatePreferences).toHaveBeenLastCalledWith('ann', {
+      data: { showToolFavorites: expect.objectContaining({ ids: ['show-tool-volunteers'] }) },
+    });
+  });
+
+  it('shows the merged list to a tab still holding the new stars', async () => {
+    useShowToolFavoritesStore.getState().load('ann');
+    useShowToolFavoritesStore.getState().toggle('show-tool-access-codes');
+    const otherTab = useShowToolFavoritesStore.getState().favorites;
+    service.loadPreferences.mockResolvedValue(
+      serverWith({ ids: ['show-tool-volunteers'], changedAt: 5 })
+    );
+    await useShowToolFavoritesStore.getState().sync();
+    useShowToolFavoritesStore.setState({ userId: 'ann', favorites: otherTab });
+    useShowToolFavoritesStore.getState().load('ann');
+    expect(useShowToolFavoritesStore.getState().favorites.ids).toEqual([
+      'show-tool-volunteers',
+      'show-tool-access-codes',
+    ]);
+  });
+
+  it('adds a star made while the account list was still on its way', async () => {
+    useShowToolFavoritesStore.getState().load('ann');
+    let arrive: (value: unknown) => void = () => {};
+    service.loadPreferences.mockReturnValue(new Promise(resolve => (arrive = resolve)));
+    const running = useShowToolFavoritesStore.getState().sync();
+    await vi.waitFor(() => expect(service.loadPreferences).toHaveBeenCalled());
+    useShowToolFavoritesStore.getState().toggle('show-tool-access-codes');
+    arrive(serverWith({ ids: ['show-tool-volunteers'], changedAt: 5 }));
+    await running;
+    service.loadPreferences.mockResolvedValue(
+      serverWith({ ids: ['show-tool-volunteers'], changedAt: 5 })
+    );
+    await useShowToolFavoritesStore.getState().sync();
+    expect(readDeviceFavorites('ann').ids).toEqual([
+      'show-tool-volunteers',
+      'show-tool-access-codes',
+    ]);
+  });
 });

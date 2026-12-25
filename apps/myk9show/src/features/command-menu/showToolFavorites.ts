@@ -83,19 +83,6 @@ export function parseRecord(value: unknown): FavoritesRecord | null {
   return { ids: cleanIds(ids), changedAt };
 }
 
-/**
- * Replays the stars and unstars made between `from` and `to` onto `onto`: for a star made while a
- * new device's additions were being merged into the account's list.
- */
-export function replayChanges(
-  onto: readonly string[],
-  from: readonly string[],
-  to: readonly string[]
-): string[] {
-  const kept = onto.filter(id => to.includes(id) || !from.includes(id));
-  return cleanIds([...kept, ...to.filter(id => !from.includes(id))]);
-}
-
 /** Adds the id at the end, or removes it: the list keeps the order she starred in. */
 export function toggleId(ids: readonly string[], id: string): string[] {
   return ids.includes(id) ? ids.filter(other => other !== id) : [...ids, id];
@@ -120,8 +107,8 @@ export function reconcileFavorites(
   if (device.unmerged && server) {
     const merged = {
       ids: cleanIds([...server.ids, ...device.ids]),
-      // Later than the account's, so other devices adopt it.
-      changedAt: Math.max(device.changedAt, server.changedAt + 1),
+      // Later than both, so other devices and this one's other tabs adopt it.
+      changedAt: Math.max(device.changedAt, server.changedAt) + 1,
     };
     return {
       device: { ...merged, pending: true, starredOnce: true },

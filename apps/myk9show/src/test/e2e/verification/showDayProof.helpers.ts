@@ -146,7 +146,12 @@ export async function rolePage(
   });
   const account = TEST_USERS[role];
   if (!account) throw new Error('Missing role');
-  await signIn(page, account.email, account.password, path, { reuseSession: false });
+  // A proof walk is not about the first download: without the skip, every fresh context sits behind
+  // the paced "Getting your show ready" screen, which can outlast a locator's timeout (MYK9-3577).
+  await signIn(page, account.email, account.password, path, {
+    reuseSession: false,
+    skipFirstDownload: true,
+  });
   return {
     context,
     page,

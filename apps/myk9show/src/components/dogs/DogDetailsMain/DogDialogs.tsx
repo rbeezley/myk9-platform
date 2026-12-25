@@ -112,12 +112,6 @@ const DogDialogs: React.FC<DogDialogsProps> = ({
 
               // Save to database if onUpdate prop is available
               if (onUpdate) {
-                logger.debug('updatedDogData from edit panel', 'dogs', {
-                  dogId: dog.id,
-                  hasRegistrations: !!updatedDogData.registrations,
-                  registrationsCount: updatedDogData.registrations?.length || 0,
-                  registrations: updatedDogData.registrations,
-                });
                 const dogInputData = convertDogToDogInput(updatedDogData, dog);
                 logger.debug('Saving dog data to database', 'dogs', {
                   dogId: dog.id,

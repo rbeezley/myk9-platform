@@ -29,6 +29,8 @@ import {
   type DogRegistrationIdentity,
 } from '@/utils/dogIdentity';
 import { useIsOnline } from '@/hooks/useNetworkStatus';
+import { uploadDogPhoto } from '@/services/imageUploadService';
+import { resolvePhotoChange, warnPhotoNotSaved } from '../formPhoto';
 import { isRegistryIdentityTaken } from '@/services/database/registrations';
 import { lookupRegistrationIdentity } from './registrationLookup';
 
@@ -193,6 +195,12 @@ const AddDogPanelSession: React.FC<AddDogPanelProps> = ({
       }
     }
 
+    // Uploaded first, so the dog is written once. The path does not depend on the new dog's id.
+    const photo = await resolvePhotoChange({
+      pending: formData.pendingPhoto,
+      upload: file => uploadDogPhoto('new', file),
+    });
+
     const weight = formData.weight ? parseFloat(formData.weight) : undefined;
     const height = formData.height ? parseFloat(formData.height) : undefined;
     const dogInput: DogInput = {
@@ -213,7 +221,7 @@ const AddDogPanelSession: React.FC<AddDogPanelProps> = ({
       height: typeof height === 'number' && Number.isFinite(height) ? height : undefined,
       ownerId: formData.ownerId,
       microchipNumber: formData.microchip || undefined,
-      imageUrl: formData.imageUrl || undefined,
+      imageUrl: photo.url,
       spayedNeutered: formData.spayedNeutered,
       registrations: formData.registrations?.map(reg => ({
         organization: reg.organization,
@@ -245,6 +253,7 @@ const AddDogPanelSession: React.FC<AddDogPanelProps> = ({
     // only appears where the caller opts in (standalone Dogs page).
     const savedToast = buildDogSavedToast(formData.callName, newDog, onEnterShowWithDog);
     notifications.success(savedToast.message, savedToast.options);
+    if (photo.failed) warnPhotoNotSaved('dog');
     // Once the dog is persisted, a failure in the parent callback must not
     // bubble up as a save error — the dog already exists in the DB.
     try {

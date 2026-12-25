@@ -190,32 +190,6 @@ describe('addDogSchema', () => {
     expect(result.success).toBe(true);
   });
 
-  it('rejects non-image imageUrl', () => {
-    const result = addDogSchema.safeParse(validFormData({ imageUrl: 'javascript:alert(1)' }));
-    expect(result.success).toBe(false);
-  });
-
-  it('rejects data:text/html imageUrl (XSS attempt)', () => {
-    const result = addDogSchema.safeParse(
-      validFormData({ imageUrl: 'data:text/html,<script>alert(1)</script>' })
-    );
-    expect(result.success).toBe(false);
-  });
-
-  it('accepts a valid https imageUrl', () => {
-    const result = addDogSchema.safeParse(
-      validFormData({ imageUrl: 'https://example.com/dog.jpg' })
-    );
-    expect(result.success).toBe(true);
-  });
-
-  it('accepts a valid data:image/ imageUrl', () => {
-    const result = addDogSchema.safeParse(
-      validFormData({ imageUrl: 'data:image/png;base64,iVBORw0KGgo=' })
-    );
-    expect(result.success).toBe(true);
-  });
-
   describe('registrations array validation', () => {
     it('accepts an empty registrations array', () => {
       const result = addDogSchema.safeParse(validFormData({ registrations: [] }));

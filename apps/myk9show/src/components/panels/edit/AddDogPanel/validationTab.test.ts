@@ -20,7 +20,7 @@ describe('locateInvalidField (MYK9-885)', () => {
       tab: 'registration',
       elementId: REGISTRATION_HEADING_ID,
     });
-    expect(locateInvalidField('imageUrl')?.elementId).toBe('dog-photo-button');
+    expect(locateInvalidField('pendingPhoto')?.elementId).toBe('dog-photo-button');
   });
 
   it('returns undefined for an unknown field', () => {

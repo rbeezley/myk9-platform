@@ -39,7 +39,9 @@ import { BasicInfoTab } from './BasicInfoTab';
 import { ContactInfoTab } from './ContactInfoTab';
 import { QualificationsTab } from './QualificationsTab';
 import { ComplimentaryPremiumSection } from './ComplimentaryPremiumSection';
-import { usePhotoPick } from '@/hooks/usePhotoPick';
+import { usePendingPhotoPick } from '@/hooks/usePhotoPick';
+import { warnPhotoNotSaved } from './formPhoto';
+import { userDataWithPhoto } from './userPhotoSave';
 
 // Re-export types for consumers that may need them
 export type { UserEditPanelProps, UserFormData } from './UserEditPanel.types';
@@ -80,7 +82,6 @@ const UserEditForm: React.FC<{
   // Profile photo dialog state
   const [isPhotoModalOpen, setIsPhotoModalOpen] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
-  const [previewImage, setPreviewImage] = useState<string | null>(null);
 
   // Judge availability state
   const isJudge = data.roles.includes('judge');
@@ -159,7 +160,7 @@ const UserEditForm: React.FC<{
   }, [hasPermission]);
 
   // Shared by drag & drop and the file input
-  const handleFileUpload = usePhotoPick('person', isPhotoModalOpen, setPreviewImage);
+  const { pick, clearPick, handleFileUpload } = usePendingPhotoPick('person', isPhotoModalOpen);
 
   // Drag & drop handlers
   const handleDragOver = useCallback((e: React.DragEvent) => {
@@ -339,8 +340,8 @@ const UserEditForm: React.FC<{
       <ProfilePhotoDialog
         open={isPhotoModalOpen}
         onOpenChange={setIsPhotoModalOpen}
-        previewImage={previewImage}
-        currentPhoto={data.profileImage || ''}
+        previewImage={pick?.previewUrl ?? null}
+        currentPhoto={data.pendingPhoto?.previewUrl || data.profileImage || ''}
         isDragging={isDragging}
         onDrop={handleDrop}
         onDragOver={handleDragOver}
@@ -348,14 +349,12 @@ const UserEditForm: React.FC<{
         onFileInput={handleFileInput}
         onCancel={() => {
           setIsPhotoModalOpen(false);
-          setPreviewImage(null);
+          clearPick();
         }}
         onSave={() => {
-          if (previewImage) {
-            form?.setValue('profileImage', previewImage);
-          }
+          if (pick) form?.setValue('pendingPhoto', pick);
           setIsPhotoModalOpen(false);
-          setPreviewImage(null);
+          clearPick();
         }}
       />
     </div>
@@ -411,14 +410,17 @@ export const UserEditPanel: React.FC<UserEditPanelProps> = ({
   // scope-aware surface in User Management.
   const handleSave = useCallback(
     async (formData: UserFormData, context: EditPanelSaveContext) => {
-      const userData = formDataToUser(formData, baseline);
-
-      if (onSave) {
-        // Forward the context so a create can route to its record inside runSelfNavigation.
-        await onSave(userData, context);
-      }
+      if (!onSave) return;
+      const { userData, photoFailed } = await userDataWithPhoto(
+        formData,
+        baseline,
+        initialFormData
+      );
+      // Forward the context so a create can route to its record inside runSelfNavigation.
+      await onSave(userData, context);
+      if (photoFailed) warnPhotoNotSaved('person');
     },
-    [onSave, baseline]
+    [onSave, baseline, initialFormData]
   );
 
   return (

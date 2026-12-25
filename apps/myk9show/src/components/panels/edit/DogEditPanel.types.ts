@@ -1,3 +1,4 @@
+import type { PendingPhoto } from './formPhoto';
 import type { Dog as DogType, DogStatus, Registration } from '@/types/dog-types';
 import type { User as PersonType } from '@/types/user-types';
 import { UserRole } from '@/types/auth-types';
@@ -92,6 +93,8 @@ export interface DogFormData extends Record<string, unknown> {
   height: string;
   microchip: string;
   imageUrl?: string;
+  /** Chosen but not yet uploaded. */
+  pendingPhoto?: PendingPhoto | null;
   ownerId: string;
   registrations: Registration[];
   healthRecords: DogType['healthRecords'];

@@ -21,7 +21,7 @@ const FIELD_LOCATION: Record<string, FieldLocation<TabValue>> = {
   gender: { tab: 'basic', elementId: 'gender' },
   dateOfBirth: { tab: 'basic', elementId: 'dateOfBirth' },
   ownerId: { tab: 'basic', elementId: 'owner' },
-  imageUrl: { tab: 'basic', elementId: 'dog-photo-button' },
+  pendingPhoto: { tab: 'basic', elementId: 'dog-photo-button' },
   registrations: { tab: 'registration', elementId: REGISTRATION_HEADING_ID },
   color: { tab: 'optional', elementId: 'color' },
   height: { tab: 'optional', elementId: 'height' },

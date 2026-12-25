@@ -34,12 +34,18 @@ describe('usePhotoPick', () => {
     });
     act(() => finish[1]!());
     await waitFor(() =>
-      expect(setPreview).toHaveBeenLastCalledWith(`data:image/jpeg;base64,${btoa('small')}`)
+      expect(setPreview).toHaveBeenLastCalledWith(
+        `data:image/jpeg;base64,${btoa('small')}`,
+        expect.any(File)
+      )
     );
     act(() => finish[0]!());
     await settle();
 
-    expect(setPreview).toHaveBeenLastCalledWith(`data:image/jpeg;base64,${btoa('small')}`);
+    expect(setPreview).toHaveBeenLastCalledWith(
+      `data:image/jpeg;base64,${btoa('small')}`,
+      expect.any(File)
+    );
     expect(shrinkImageFile).toHaveBeenCalledWith(expect.any(File), 'dog');
   });
 

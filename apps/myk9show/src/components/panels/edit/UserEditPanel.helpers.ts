@@ -61,6 +61,7 @@ const userFormObject = z.object({
   juniorHandlerNumbers: z.record(z.string(), z.string()),
   judgeAffiliation: z.string().max(200, 'Keep the affiliation under 200 characters'),
   profileImage: z.string().optional(),
+  pendingPhoto: z.custom<UserFormData['pendingPhoto']>().optional(),
   judgeQualifications: z.array(judgeQualificationSchema),
   roles: z.array(z.string()),
   bio: z.string().optional(),

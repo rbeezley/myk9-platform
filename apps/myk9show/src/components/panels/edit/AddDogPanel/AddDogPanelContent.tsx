@@ -289,7 +289,7 @@ export const AddDogPanelContent: React.FC<AddDogPanelContentProps> = ({
           open={isPhotoDialogOpen}
           onOpenChange={handlePhotoDialogOpen}
           previewImage={photoPreview}
-          currentPhoto={formData.imageUrl || ''}
+          currentPhoto={formData.pendingPhoto?.previewUrl || ''}
           isDragging={isPhotoDragging}
           onDrop={handlePhotoDrop}
           onDragOver={e => {

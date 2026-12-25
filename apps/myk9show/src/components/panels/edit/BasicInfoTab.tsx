@@ -96,6 +96,7 @@ export const BasicInfoTab: React.FC<BasicInfoTabProps> = ({
   const dateOfBirthError = form?.getError('dateOfBirth');
   const judgeAffiliationError = form?.getError('judgeAffiliation');
   const isJudge = isJudgePerson(data);
+  const photoSrc = data.pendingPhoto?.previewUrl ?? data.profileImage;
   const emailInputProps = { id: 'email', type: 'email', value: data.email, name: 'email' } as const;
 
   return (
@@ -106,8 +107,8 @@ export const BasicInfoTab: React.FC<BasicInfoTabProps> = ({
           <CardContent className="p-0">
             <div className="flex items-center gap-4">
               <Avatar className="h-16 w-16">
-                {data.profileImage ? (
-                  <AvatarImage src={data.profileImage} alt={`${data.firstName} ${data.lastName}`} />
+                {photoSrc ? (
+                  <AvatarImage src={photoSrc} alt={`${data.firstName} ${data.lastName}`} />
                 ) : null}
                 <AvatarFallback className="text-lg bg-muted">
                   {data.firstName && data.lastName ? (

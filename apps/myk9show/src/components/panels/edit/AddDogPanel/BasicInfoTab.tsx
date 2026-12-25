@@ -98,12 +98,16 @@ export const BasicInfoTab: React.FC<BasicInfoTabProps> = ({
               type="button"
               id="dog-photo-button"
               onClick={onPhotoOpen}
-              aria-label={formData.imageUrl ? 'Change dog photo' : 'Add dog photo'}
+              aria-label={formData.pendingPhoto ? 'Change dog photo' : 'Add dog photo'}
               className="relative group focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background transition-all duration-300 hover:scale-105 active:scale-95"
             >
               <Avatar className="w-24 h-24 border-2 border-border/30 group-hover:border-primary/50 transition-all duration-500 shadow-lg group-hover:shadow-xl group-hover:shadow-primary/10">
-                {formData.imageUrl ? (
-                  <AvatarImage src={formData.imageUrl} alt="Dog photo" className="object-cover" />
+                {formData.pendingPhoto ? (
+                  <AvatarImage
+                    src={formData.pendingPhoto.previewUrl}
+                    alt="Dog photo"
+                    className="object-cover"
+                  />
                 ) : (
                   <AvatarFallback className="bg-transparent bg-gradient-to-br from-primary/15 to-primary/8 text-2xl font-semibold text-primary">
                     {formData.callName ? (

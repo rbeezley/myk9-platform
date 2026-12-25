@@ -119,7 +119,7 @@ export const BasicInfoTab: React.FC<BasicInfoTabProps> = ({
         {/* Profile Image Section */}
         <div className="flex items-center gap-4 pb-4 border-b border-border/30">
           <Avatar className="h-16 w-16">
-            <AvatarImage src={data.imageUrl} alt={data.callName} />
+            <AvatarImage src={data.pendingPhoto?.previewUrl ?? data.imageUrl} alt={data.callName} />
             <AvatarFallback className="bg-primary/10 text-primary text-lg font-semibold">
               {data.callName?.[0]}
             </AvatarFallback>
@@ -139,12 +139,12 @@ export const BasicInfoTab: React.FC<BasicInfoTabProps> = ({
                 <Camera className="h-4 w-4" />
                 Change Photo
               </Button>
-              {data.imageUrl && (
+              {(data.pendingPhoto || data.imageUrl) && (
                 <Button
                   type="button"
                   variant="ghost"
                   size="sm"
-                  onClick={() => updateData({ imageUrl: '' })}
+                  onClick={() => updateData({ imageUrl: '', pendingPhoto: null })}
                   aria-label="Remove photo"
                   className="gap-2 text-muted-foreground hover:text-destructive"
                 >

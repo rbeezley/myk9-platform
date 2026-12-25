@@ -29,6 +29,9 @@ export function useAddDogForm({ open, form, onOpenRegistration }: UseAddDogFormO
   const [isAddEditRegDialogOpen, setIsAddEditRegDialogOpen] = useState(false);
   const [currentRegToEdit, setCurrentRegToEdit] = useState<Registration | undefined>(undefined);
 
+  // The file behind the preview, uploaded when the dog is saved.
+  const pickedFileRef = useRef<File | null>(null);
+
   // Track active FileReader so we can abort on unmount / re-open
   const activeReaderRef = useRef<FileReader | null>(null);
 
@@ -96,7 +99,9 @@ export function useAddDogForm({ open, form, onOpenRegistration }: UseAddDogFormO
     };
     void shrinkImageFile(file, 'dog').then(photo => {
       // A newer pick, or closing the panel, replaces the ref while this one shrinks.
-      if (activeReaderRef.current === reader) reader.readAsDataURL(photo);
+      if (activeReaderRef.current !== reader) return;
+      pickedFileRef.current = photo;
+      reader.readAsDataURL(photo);
     });
   }, []);
 
@@ -161,8 +166,8 @@ export function useAddDogForm({ open, form, onOpenRegistration }: UseAddDogFormO
   const handlePhotoSave = (preview: string | null) => {
     // A pick still shrinking must not land in the closed dialog.
     activeReaderRef.current = null;
-    if (preview && form) {
-      form.setValue('imageUrl', preview);
+    if (preview && form && pickedFileRef.current) {
+      form.setValue('pendingPhoto', { file: pickedFileRef.current, previewUrl: preview });
     }
     setIsPhotoDialogOpen(false);
     setPhotoPreview(null);

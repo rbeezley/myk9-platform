@@ -18,7 +18,9 @@ import { usePanelValidationNavigation } from './usePanelValidationNavigation';
 import { locateDogField, type DogTabValue } from './DogEditPanel.validationTab';
 import { useCanChangeDogOwner } from '@/hooks/queries/useCanEditDog';
 import { UserRole } from './DogEditPanel.types';
-import { usePhotoPick } from '@/hooks/usePhotoPick';
+import { usePendingPhotoPick } from '@/hooks/usePhotoPick';
+import { uploadDogPhoto } from '@/services/imageUploadService';
+import { resolvePhotoChange, warnPhotoNotSaved } from './formPhoto';
 
 // eslint-disable-next-line react-refresh/only-export-components
 export const DogEditContext = createContext<DogEditContextType>({ isAdmin: false, people: [] });
@@ -33,7 +35,6 @@ const DogEditForm: React.FC<{
   // Photo dialog state
   const [isPhotoModalOpen, setIsPhotoModalOpen] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
-  const [previewImage, setPreviewImage] = useState<string | null>(null);
 
   // Handle input changes
   const handleInputChange = useCallback(
@@ -53,7 +54,7 @@ const DogEditForm: React.FC<{
   );
 
   // Shared by drag & drop and the file input
-  const handleFileUpload = usePhotoPick('dog', isPhotoModalOpen, setPreviewImage);
+  const { pick, clearPick, handleFileUpload } = usePendingPhotoPick('dog', isPhotoModalOpen);
 
   // Drag & drop handlers
   const handleDragOver = useCallback((e: React.DragEvent) => {
@@ -89,16 +90,11 @@ const DogEditForm: React.FC<{
     [handleFileUpload]
   );
 
-  const handlePhotoSave = useCallback(
-    (preview: string | null) => {
-      if (preview) {
-        updateData({ imageUrl: preview });
-      }
-      setIsPhotoModalOpen(false);
-      setPreviewImage(null);
-    },
-    [updateData]
-  );
+  const handlePhotoSave = useCallback(() => {
+    if (pick) updateData({ pendingPhoto: pick });
+    setIsPhotoModalOpen(false);
+    clearPick();
+  }, [updateData, pick, clearPick]);
 
   return (
     <div className="space-y-6 p-6">
@@ -166,8 +162,8 @@ const DogEditForm: React.FC<{
       <PhotoDialog
         open={isPhotoModalOpen}
         onOpenChange={setIsPhotoModalOpen}
-        previewImage={previewImage}
-        currentPhoto={data.imageUrl || ''}
+        previewImage={pick?.previewUrl ?? null}
+        currentPhoto={data.pendingPhoto?.previewUrl || data.imageUrl || ''}
         isDragging={isDragging}
         onDrop={handleDrop}
         onDragOver={handleDragOver}
@@ -175,7 +171,7 @@ const DogEditForm: React.FC<{
         onFileInput={handleFileInput}
         onCancel={() => {
           setIsPhotoModalOpen(false);
-          setPreviewImage(null);
+          clearPick();
         }}
         onSave={handlePhotoSave}
         title="Change Dog Photo"
@@ -247,12 +243,19 @@ export const DogEditPanel: React.FC<DogEditPanelProps> = ({
   // Handle save
   const handleSave = useCallback(
     async (formData: DogFormData) => {
+      if (!onSave) return;
+      const photo = await resolvePhotoChange({
+        pending: formData.pendingPhoto,
+        current: formData.imageUrl,
+        initial: initialFormData.imageUrl,
+        upload: file => uploadDogPhoto(dogId, file),
+      });
       const dogData = formDataToDog(formData);
-      if (onSave) {
-        await onSave(dogData);
-      }
+      delete dogData.imageUrl;
+      await onSave(photo.url === undefined ? dogData : { ...dogData, imageUrl: photo.url });
+      if (photo.failed) warnPhotoNotSaved('dog');
     },
-    [onSave]
+    [onSave, dogId, initialFormData.imageUrl]
   );
 
   return (

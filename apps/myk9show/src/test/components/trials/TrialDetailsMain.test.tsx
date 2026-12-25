@@ -4,7 +4,7 @@ import { render, screen } from '@testing-library/react';
 import { BrowserRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import TrialDetailsMain from '@/components/trials/TrialDetailsMain';
-import { TrialStatisticsData } from '@/components/trials/TrialDetail/TrialStatistics';
+import { TrialStatisticsData } from '@/hooks/useTrialStats';
 import { Trial, TrialClass } from '@/components/trials/types/trial.types';
 import { createTestQueryClient } from '@/test/utils/testUtils';
 
@@ -84,7 +84,6 @@ const mockStatistics: TrialStatisticsData = {
   judges: { total: 2, active: 1, onBreak: 1, percentChange: 50 },
   classes: { total: 12, upcoming: 9, completed: 3, percentChange: 25 },
   entries: { total: 96, upcoming: 72, completed: 24, percentChange: 25 },
-  qualifiedRate: { percent: 75, qualified: 18, total: 24, percentChange: 10 },
 };
 
 // Mock statistics with no completed classes
@@ -92,7 +91,6 @@ const mockStatisticsNoCompleted: TrialStatisticsData = {
   judges: { total: 2, active: 0, onBreak: 2, percentChange: 0 },
   classes: { total: 12, upcoming: 12, completed: 0, percentChange: 0 },
   entries: { total: 96, upcoming: 96, completed: 0, percentChange: 0 },
-  qualifiedRate: { percent: 0, qualified: 0, total: 0, percentChange: 0 },
 };
 
 describe('TrialDetailsMain', () => {
@@ -123,21 +121,10 @@ describe('TrialDetailsMain', () => {
       expect(screen.getByText('24 scored')).toBeInTheDocument();
     });
 
-    it('hides Qualified Rate card when no completed classes', () => {
-      renderWithProviders(
-        <TrialDetailsMain trial={mockTrial} statistics={mockStatisticsNoCompleted} />
-      );
-
-      // Should not show Qualified Rate card
-      expect(screen.queryByText('Qualified Rate')).not.toBeInTheDocument();
-    });
-
-    it('shows Qualified Rate card when classes are completed', () => {
+    it('shows no qualified rate, even with completed classes (MYK9-3522)', () => {
       renderWithProviders(<TrialDetailsMain trial={mockTrial} statistics={mockStatistics} />);
 
-      // Should show Qualified Rate
-      expect(screen.getByText('Qualified Rate')).toBeInTheDocument();
-      expect(screen.getByText('18 of 24 qualified')).toBeInTheDocument();
+      expect(screen.queryByText('Qualified Rate')).not.toBeInTheDocument();
     });
 
     it('shows "None active" when no judges are active', () => {
@@ -201,14 +188,6 @@ describe('TrialDetailsMain', () => {
 
       // Entries subtitle: "24 scored"
       expect(screen.getByText('24 scored')).toBeInTheDocument();
-    });
-
-    it('displays qualified rate details when completed classes exist', () => {
-      renderWithProviders(<TrialDetailsMain trial={mockTrial} statistics={mockStatistics} />);
-
-      // Qualified Rate subtitle: "18 of 24 qualified"
-      expect(screen.getByText('18 of 24 qualified')).toBeInTheDocument();
-      expect(screen.getByText('75%')).toBeInTheDocument();
     });
   });
 });

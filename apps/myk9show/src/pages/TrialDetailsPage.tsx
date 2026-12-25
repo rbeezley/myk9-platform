@@ -30,7 +30,7 @@ import { useEnsureShowLoaded } from '@/hooks/useEnsureShowLoaded';
 import { PastShowNotDownloadedNotice } from '@/components/shows/PastShowNotDownloadedNotice';
 
 // Extracted hooks
-import { useTrialStats, type EntryForStats } from '@/hooks/useTrialStats';
+import { useTrialStats } from '@/hooks/useTrialStats';
 import { useTrialEntries } from '@/hooks/queries/useTrialEntries';
 import { deriveTrialCompositeStatus, deriveTrialStatusKey, formatTrialLabel } from '@myk9/core';
 import { StatusIcon, getStatusDescriptor } from '@/components/status';
@@ -129,18 +129,12 @@ const TrialDetailsPage: React.FC = () => {
     }
   };
 
-  // Single pass over trialEntries: build count map + stats array
-  const { entryCountByClass, trialEntriesForStats } = useMemo(() => {
+  const entryCountByClass = useMemo(() => {
     const countMap = new Map<string, number>();
-    const statsArr: EntryForStats[] = [];
     for (const e of trialEntries) {
       countMap.set(e.class_id, (countMap.get(e.class_id) ?? 0) + 1);
-      const status = e.entry_status ?? undefined;
-      statsArr.push(
-        status !== undefined ? { classId: e.class_id, status } : { classId: e.class_id }
-      );
     }
-    return { entryCountByClass: countMap, trialEntriesForStats: statsArr };
+    return countMap;
   }, [trialEntries]);
 
   // Compute trial with classes
@@ -156,7 +150,7 @@ const TrialDetailsPage: React.FC = () => {
     };
   }, [currentTrial, classes, entryCountByClass]);
 
-  const trialStatistics = useTrialStats(trialWithClasses, trialEntriesForStats);
+  const trialStatistics = useTrialStats(trialWithClasses);
 
   // Tab definitions with icons and counts
   const classCount = trialWithClasses?.classes?.length ?? 0;

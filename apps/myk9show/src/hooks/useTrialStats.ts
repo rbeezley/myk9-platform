@@ -1,5 +1,4 @@
 import { useMemo } from 'react';
-import type { TrialStatisticsData } from '@/components/trials/TrialDetail/TrialStatistics';
 import type { TrialClass } from '@/components/trials/types/trial.types';
 
 interface TrialForStats {
@@ -7,22 +6,19 @@ interface TrialForStats {
   classes?: TrialClass[];
 }
 
-export interface EntryForStats {
-  classId: string;
-  status?: string;
+export interface TrialStatisticsData {
+  judges: { total: number; active: number; onBreak: number; percentChange: number };
+  classes: { total: number; upcoming: number; completed: number; percentChange: number };
+  entries: { total: number; upcoming: number; completed: number; percentChange: number };
 }
 
 const EMPTY_STATS: TrialStatisticsData = {
   judges: { total: 0, active: 0, onBreak: 0, percentChange: 0 },
   classes: { total: 0, upcoming: 0, completed: 0, percentChange: 0 },
   entries: { total: 0, upcoming: 0, completed: 0, percentChange: 0 },
-  qualifiedRate: { percent: 0, qualified: 0, total: 0, percentChange: 0 },
 };
 
-export function useTrialStats(
-  trial: TrialForStats | undefined,
-  allEntries: EntryForStats[]
-): TrialStatisticsData {
+export function useTrialStats(trial: TrialForStats | undefined): TrialStatisticsData {
   return useMemo(() => {
     if (!trial?.classes) return EMPTY_STATS;
 
@@ -56,14 +52,6 @@ export function useTrialStats(
             }, new Set<string>()).size
         : 0;
 
-    // Count qualified entries from actual competition results
-    const classIdSet = new Set(trial.classes.map((c: TrialClass) => c.id));
-    const trialEntries = allEntries.filter(e => classIdSet.has(e.classId));
-    const qualifiedEntries = trialEntries.filter(e => e.status === 'Qualified').length;
-    const scoredEntries = trialEntries.filter(
-      e => e.status === 'Qualified' || e.status === 'Not Qualified'
-    ).length;
-
     return {
       judges: {
         total: totalJudges,
@@ -83,12 +71,6 @@ export function useTrialStats(
         completed: completedEntries,
         percentChange: totalEntries > 0 ? Math.round((completedEntries / totalEntries) * 100) : 0,
       },
-      qualifiedRate: {
-        percent: scoredEntries > 0 ? Math.round((qualifiedEntries / scoredEntries) * 100) : 0,
-        qualified: qualifiedEntries,
-        total: scoredEntries,
-        percentChange: scoredEntries > 0 ? Math.round((qualifiedEntries / scoredEntries) * 100) : 0,
-      },
     };
-  }, [trial, allEntries]);
+  }, [trial]);
 }

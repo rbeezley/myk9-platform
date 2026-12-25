@@ -2,6 +2,8 @@ import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
 import { cacheStrategies } from '@/lib/queryClient';
 import { readinessOf, type ReadinessQuery } from './reportReadiness';
+import { useTrialOfficials } from './useTrialOfficials';
+import type { UKCTrialReportOfficial } from '@/lib/reports/types';
 import { groupEntriesByDog, isActiveGridEntry } from '@/lib/reports/entryFormUtils';
 import {
   resolveDogIdentityForOrganization,
@@ -34,14 +36,12 @@ function formatPersonName(person: {
   return `${person.first_name ?? ''} ${person.last_name ?? ''}`.trim();
 }
 
-function buildSecretary(person: Record<string, unknown>): EntryFormSecretary {
-  return {
-    name: formatPersonName(person as { first_name?: string | null; last_name?: string | null }),
-    streetAddress: (person.street_address as string) ?? null,
-    city: (person.city as string) ?? null,
-    state: (person.state as string) ?? null,
-    zipCode: (person.zip_code as string) ?? null,
-  };
+function toEntryFormSecretary(
+  official: UKCTrialReportOfficial | null | undefined
+): EntryFormSecretary | null {
+  if (!official) return null;
+  const { name, streetAddress, city, state, zipCode } = official;
+  return { name, streetAddress, city, state, zipCode };
 }
 
 /** The private row RLS let this caller read for `person`, if any (MYK9-664). */
@@ -58,8 +58,8 @@ function privateDetailsFor(
  * every one of them returned `data: null`, which assembled into a VALID, EMPTY
  * entry form -- a blank page with nothing to say it was blank because the
  * question was never answered. The reads the form is built from now throw, so
- * the failure surfaces as `isError`. Registrations, pedigree, people and the
- * secretary stay ancillary: a failure there leaves a field blank, not the form.
+ * the failure surfaces as `isError`. Registrations, pedigree and people stay
+ * ancillary: a failure there leaves a field blank, not the form.
  */
 function throwIfUnread(error: unknown): void {
   if (error) throw error;
@@ -71,11 +71,17 @@ export interface UseEntryFormDataOptions {
   dogId?: string | undefined;
   preferredRegistrationOrganization?: string | undefined;
   enabled?: boolean | undefined;
+  /** Read the show Secretary, for the forms that print them. */
+  withSecretary?: boolean | undefined;
 }
 
 export interface UseEntryFormDataResult {
   dogs: EntryFormDog[];
   secretary: EntryFormSecretary | null;
+  /** The Secretary read, kept apart from the form's own: only some forms print them. */
+  secretaryRead: ReadinessQuery;
+  /** Not yet read, being re-read, or failed: a form printing now could be wrong. */
+  secretaryUnread: boolean;
   trials: EntryFormTrial[];
   classes: EntryFormClass[];
   show: {
@@ -95,7 +101,6 @@ async function fetchEntryFormData(
   preferredRegistrationOrganization = 'AKC'
 ): Promise<{
   dogs: EntryFormDog[];
-  secretary: EntryFormSecretary | null;
   trials: EntryFormTrial[];
   classes: EntryFormClass[];
   show: {
@@ -183,7 +188,7 @@ async function fetchEntryFormData(
   throwIfUnread(entriesError);
 
   if (!entriesRaw || entriesRaw.length === 0) {
-    return { dogs: [], secretary: null, trials, classes, show };
+    return { dogs: [], trials, classes, show };
   }
 
   const classMap = new Map(classes.map(c => [c.id, c]));
@@ -287,34 +292,7 @@ async function fetchEntryFormData(
     regsByDog.set(r.dog_id, list);
   }
 
-  // 6. Fetch secretary via the get_show_officials RPC.
-  // SA-006: user_roles is no longer directly SELECT-able cross-user, so the
-  // show's officials come from the SECURITY DEFINER RPC (migration 20260703180000).
-  const { data: officialsData } = await supabase.rpc('get_show_officials', {
-    p_show_id: showId,
-  });
-  const secretaryRow = (
-    (officialsData as Array<{ user_id: string; role: string }> | null) || []
-  ).find(o => o.role === 'secretary');
-  const secretaryRole = secretaryRow ? { user_id: secretaryRow.user_id } : null;
-
-  let secretary: EntryFormSecretary | null = null;
-  if (secretaryRole?.user_id) {
-    let secPerson = personMap.get(secretaryRole.user_id);
-    if (!secPerson) {
-      const { data: secData } = await supabase
-        .from('people')
-        .select('first_name, last_name, street_address, city, state, zip_code')
-        .eq('id', secretaryRole.user_id)
-        .maybeSingle();
-      secPerson = (secData as unknown as typeof secPerson) ?? undefined;
-    }
-    if (secPerson) {
-      secretary = buildSecretary(secPerson as Record<string, unknown>);
-    }
-  }
-
-  // 7. Assemble EntryFormDog[] with all joined data
+  // 6. Assemble EntryFormDog[] with all joined data
   const dogs: EntryFormDog[] = [];
   for (const dog of dogsRaw ?? []) {
     const dogEntries = entriesByDog.get(dog.id) ?? [];
@@ -418,7 +396,7 @@ async function fetchEntryFormData(
     });
   }
 
-  return { dogs, secretary, trials, classes, show };
+  return { dogs, trials, classes, show };
 }
 
 export function useEntryFormData({
@@ -427,6 +405,7 @@ export function useEntryFormData({
   trialId,
   dogId,
   preferredRegistrationOrganization,
+  withSecretary = false,
 }: UseEntryFormDataOptions): UseEntryFormDataResult {
   const query = useQuery({
     queryKey: [
@@ -446,9 +425,17 @@ export function useEntryFormData({
     // a paused refetch over settled rows stays printable.
   });
 
+  // MYK9-3572: the reports' officials read, so an officials save refreshes the
+  // Secretary here too and a failed read is an error rather than "no Secretary".
+  const officials = useTrialOfficials(showId, enabled && withSecretary);
+  const secretaryRead = readinessOf(officials);
+
   return {
     dogs: query.data?.dogs ?? [],
-    secretary: query.data?.secretary ?? null,
+    secretary: toEntryFormSecretary(officials.data?.secretary),
+    secretaryRead,
+    secretaryUnread:
+      !secretaryRead.hasData || secretaryRead.isError || secretaryRead.fetchStatus === 'fetching',
     trials: query.data?.trials ?? [],
     classes: query.data?.classes ?? [],
     show: query.data?.show ?? null,

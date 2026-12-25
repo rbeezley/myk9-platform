@@ -138,6 +138,13 @@ vi.mock('@/hooks/queries/useReportData', () => ({
 
 vi.mock('@/hooks/queries/useEntryFormData', () => ({
   useEntryFormData: () => ({
+    secretaryRead: {
+      hasData: true,
+      isPlaceholderData: false,
+      fetchStatus: 'idle',
+      isError: false,
+    },
+    secretaryUnread: false,
     dogs: [
       {
         dogId: 'dog-1',

@@ -101,6 +101,7 @@ function isUKCRegistry(props: ReportProps | null | undefined): boolean {
 const NEEDS_TRIAL = 'Pick a trial above to enable this.';
 const NEEDS_CLASS = 'Pick a trial and a class above to enable this.';
 const NEEDS_DOG_AND_CLASS = 'Pick a trial, a class, and a dog above to enable this.';
+const SECRETARY_UNREAD = 'The show Secretary could not be read. Reload the page to try again.';
 /** MYK9-3317: a form filled from entries has nothing to fill when the selection has none. */
 const NEEDS_ENTRIES = 'This form fills in from entries, and nobody has entered this selection yet.';
 /** Entries exist, but none is a dog this form lists (withdrawn, moved or held). */
@@ -136,6 +137,7 @@ export function useAKCOfficialPdfAction({
     dogId: dogId === 'all' ? undefined : dogId,
     preferredRegistrationOrganization:
       isUKCEntryFormReport || isUKCChangeEntryFormReport ? 'UKC' : 'AKC',
+    withSecretary: isAKCTransferFormReport || isUKCChangeEntryFormReport,
     enabled:
       isAKCEntryFormReport ||
       isAKCTransferFormReport ||
@@ -637,6 +639,7 @@ export function useAKCOfficialPdfAction({
         !isDataReady ||
         entryFormData.isLoading ||
         entryFormData.isError ||
+        entryFormData.secretaryUnread ||
         trialId === 'all' ||
         classId === 'all' ||
         dogId === 'all' ||
@@ -644,7 +647,11 @@ export function useAKCOfficialPdfAction({
       isLoading: isDownloadingOfficialPdf,
       label: 'Download UKC Change Entry PDF',
       disabledReason:
-        trialId === 'all' || classId === 'all' || dogId === 'all' ? NEEDS_DOG_AND_CLASS : undefined,
+        trialId === 'all' || classId === 'all' || dogId === 'all'
+          ? NEEDS_DOG_AND_CLASS
+          : entryFormData.secretaryRead?.isError
+            ? SECRETARY_UNREAD
+            : undefined,
       missingFieldLabels: officialUKCChangeEntryPdfMissingFieldLabels,
       onClick: handleOfficialUKCChangeEntryPdfDownload,
     };
@@ -686,6 +693,7 @@ export function useAKCOfficialPdfAction({
         !isDataReady ||
         entryFormData.isLoading ||
         entryFormData.isError ||
+        entryFormData.secretaryUnread ||
         trialId === 'all' ||
         classId === 'all' ||
         dogId === 'all' ||
@@ -693,7 +701,11 @@ export function useAKCOfficialPdfAction({
       isLoading: isDownloadingOfficialPdf,
       label: 'Download AKC Transfer Form PDF',
       disabledReason:
-        trialId === 'all' || classId === 'all' || dogId === 'all' ? NEEDS_DOG_AND_CLASS : undefined,
+        trialId === 'all' || classId === 'all' || dogId === 'all'
+          ? NEEDS_DOG_AND_CLASS
+          : entryFormData.secretaryRead?.isError
+            ? SECRETARY_UNREAD
+            : undefined,
       missingFieldLabels: officialTransferPdfMissingFieldLabels,
       onClick: handleOfficialTransferPdfDownload,
     };

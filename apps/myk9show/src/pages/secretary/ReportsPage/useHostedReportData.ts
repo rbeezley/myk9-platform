@@ -111,6 +111,15 @@ export interface HostedReportData {
 /** For hosts that render no hosted report (tests, and the default prop). */
 export const NO_HOSTED_REPORT_DATA: HostedReportData = { hostedState: 'ready', refetch: () => {} };
 
+/** An officials read that is not in flight counts as settled, read or not. */
+function settledOfficials(read: ReadinessQuery): ReadinessQuery {
+  return {
+    ...read,
+    hasData: read.hasData || read.isError || read.fetchStatus === 'paused',
+    isError: false,
+  };
+}
+
 export function useHostedReportData({
   reportType,
   showId,
@@ -130,6 +139,7 @@ export function useHostedReportData({
     trialId,
     dogId,
     enabled: needsEntryForm,
+    withSecretary: true,
   });
 
   const supplies = useQuery({
@@ -196,17 +206,8 @@ export function useHostedReportData({
     // MYK9-1386: a failed or offline officials read prints the form's blank
     // lines (what it always did), so it settles rather than blocking Print;
     // only an in-flight read does, so the names are not printed late.
-    ...(needsOfficials
-      ? [
-          readinessOf(officialsQuery, {
-            hasData:
-              officialsQuery.data !== undefined ||
-              officialsQuery.isError ||
-              officialsQuery.fetchStatus === 'paused',
-            isError: false,
-          }),
-        ]
-      : []),
+    ...(needsOfficials ? [settledOfficials(readinessOf(officialsQuery))] : []),
+    ...(needsEntryForm ? [settledOfficials(entryForm.secretaryRead)] : []),
   ];
   const hostedState = resolveReportReadiness(needed);
 
@@ -271,6 +272,9 @@ export function useHostedReportData({
     refetch: () => {
       if (needsEntryForm) {
         void queryClient.invalidateQueries({ queryKey: ['entry-form-data', showId] });
+        void queryClient.invalidateQueries({
+          queryKey: queryKeys.showOfficialsReports(showId ?? ''),
+        });
       }
       if (needsSupplies) {
         void supplies.refetch();

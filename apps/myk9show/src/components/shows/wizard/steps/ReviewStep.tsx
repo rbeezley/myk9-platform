@@ -167,7 +167,8 @@ export const ReviewStep: React.FC<ReviewStepProps> = ({
       <div className="space-y-6">
         <div className="max-w-6xl mx-auto space-y-6">
           {/* Validation Errors */}
-          {errors.length > 0 && <ReviewErrorCard errors={errors} />}
+          {/* Not while saving: an add-trials save would list its own new trials as duplicates. */}
+          {errors.length > 0 && !isLoading && <ReviewErrorCard errors={errors} />}
 
           <ReviewReadinessNotices
             unassignedPoolJudgeNames={unassignedPoolJudgeNames}

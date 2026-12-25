@@ -55,11 +55,11 @@ export function getEffectiveTrialName(
     .filter(candidate => getTrialLocalDay(candidate.trialDate) === day).length;
 
   // A saved trial may already hold a later number (an earlier one was removed): skip it.
-  const taken = new Set(persistedTrials.map(candidate => candidate.name?.trim()));
+  const taken = new Set(persistedTrials.map(candidate => candidate.name?.trim().toLowerCase()));
   let number = persistedCount;
   for (let draft = 0; draft <= precedingDraftCount; draft += 1) {
     do number += 1;
-    while (taken.has(`${dayName} Trial ${number}`));
+    while (taken.has(`${dayName} Trial ${number}`.toLowerCase()));
   }
 
   return `${dayName} Trial ${number}`;

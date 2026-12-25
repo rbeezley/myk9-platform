@@ -111,6 +111,12 @@ describe('trial creation wording', () => {
     ).toEqual(['Saturday Trial 3', 'Saturday Trial 4']);
   });
 
+  it('carries the saved trials, so their names and numbers can be checked (MYK9-3516)', () => {
+    const saved = [{ id: 'saved', name: 'Trial 1', trialDate: '2026-08-01', eventNumber: 'E1' }];
+
+    expect(createWizardTrialView([], saved).persistedTrials).toEqual(saved);
+  });
+
   it('keeps an explicit override and restores the generated default when cleared', () => {
     const draft = { id: 'draft-1', trialDate: '2026-08-01' };
     expect(getEffectiveTrialNames([{ ...draft, nameOverride: 'Veteran Sweepstakes' }])).toEqual([

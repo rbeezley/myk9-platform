@@ -63,6 +63,13 @@ describe('ReviewStep — blocking errors must actually block', () => {
     expect(screen.queryByText(/show configuration complete/i)).not.toBeInTheDocument();
   });
 
+  // MYK9-3516: the save puts its own trials in the store, which would read as duplicates.
+  it('does not list errors while the save is running', () => {
+    render(<ReviewStep trialView={trialView} isLoading />);
+
+    expect(screen.queryByText(/please address the following/i)).not.toBeInTheDocument();
+  });
+
   it('refuses create and says why', async () => {
     const onCreateShow = vi.fn();
     render(<ReviewStep trialView={trialView} onCreateShow={onCreateShow} />);

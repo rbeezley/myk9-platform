@@ -12,8 +12,6 @@ const BASIC_FIELDS = [
   'microchip',
   'imageUrl',
   'ownerId',
-  'notes',
-  'specialNeeds',
   'spayedNeutered',
 ] as const;
 

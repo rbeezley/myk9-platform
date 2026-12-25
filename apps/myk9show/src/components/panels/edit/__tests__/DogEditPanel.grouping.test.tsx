@@ -63,13 +63,12 @@ describe('BasicInfoTab — Basics / More details grouping', () => {
     expect(screen.queryByLabelText(/Registered Name/)).not.toBeInTheDocument();
   });
 
-  it('keeps advanced fields (weight, height, microchip, notes) collapsed by default', () => {
+  it('keeps advanced fields (weight, height, microchip) collapsed by default', () => {
     renderBasicInfoTab();
 
     expect(screen.queryByLabelText(/Weight/)).not.toBeInTheDocument();
     expect(screen.queryByLabelText(/Height/)).not.toBeInTheDocument();
     expect(screen.queryByLabelText(/Microchip/)).not.toBeInTheDocument();
-    expect(screen.queryByLabelText(/Notes/)).not.toBeInTheDocument();
   });
 
   it('reveals the advanced fields after expanding "More details"', async () => {
@@ -81,6 +80,9 @@ describe('BasicInfoTab — Basics / More details grouping', () => {
     expect(await screen.findByLabelText(/Weight/)).toBeInTheDocument();
     expect(screen.getByLabelText(/Height/)).toBeInTheDocument();
     expect(screen.getByLabelText(/Microchip/)).toBeInTheDocument();
+    // MYK9-3520: `dogs` has nowhere to store these, so the panel must not ask for them.
+    expect(screen.queryByLabelText(/Notes/)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/Special Needs/)).not.toBeInTheDocument();
   });
 
   it('shows date-of-birth format helper text', () => {

@@ -6,7 +6,6 @@ import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { Separator } from '@/components/ui/separator';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import {
   Accordion,
@@ -296,34 +295,6 @@ export const BasicInfoTab: React.FC<BasicInfoTabProps> = ({
 
               {/* Owner Selection - Only shown for admins */}
               <OwnerSelectionField />
-
-              <Separator />
-
-              <div className="space-y-4">
-                <h4 className="text-sm font-medium text-muted-foreground uppercase tracking-wide">
-                  Additional Information
-                </h4>
-
-                <FormField label="Notes" fieldId="notes">
-                  <textarea
-                    id="notes"
-                    value={data.notes || ''}
-                    onChange={handleInputChange('notes')}
-                    placeholder="Enter additional notes about the dog"
-                    className="min-h-[80px] w-full rounded-xl border-0 bg-input px-3.5 py-2.5 text-sm font-medium tracking-tight placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:bg-background focus-visible:shadow-sm transition-all duration-200"
-                  />
-                </FormField>
-
-                <FormField label="Special Needs" fieldId="specialNeeds">
-                  <textarea
-                    id="specialNeeds"
-                    value={data.specialNeeds || ''}
-                    onChange={handleInputChange('specialNeeds')}
-                    placeholder="Enter any special needs or requirements"
-                    className="min-h-[60px] w-full rounded-xl border-0 bg-input px-3.5 py-2.5 text-sm font-medium tracking-tight placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:bg-background focus-visible:shadow-sm transition-all duration-200"
-                  />
-                </FormField>
-              </div>
             </AccordionContent>
           </AccordionItem>
         </Accordion>

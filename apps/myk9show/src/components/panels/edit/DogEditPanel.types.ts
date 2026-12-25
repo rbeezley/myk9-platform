@@ -98,8 +98,5 @@ export interface DogFormData extends Record<string, unknown> {
   ownerId: string;
   registrations: Registration[];
   healthRecords: DogType['healthRecords'];
-  // Optional advanced fields
-  notes?: string;
-  specialNeeds?: string;
   spayedNeutered?: boolean;
 }

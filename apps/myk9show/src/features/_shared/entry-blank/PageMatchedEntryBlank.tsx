@@ -28,7 +28,7 @@ function FeeRow({ label, value }: { label: ReactNode; value?: string | null }) {
   );
 }
 
-/** A price with its own writing lines for how many and how much (MYK9-3401). */
+/** A price with its own writing lines for how many and how much (MYK9-3401, MYK9-3496). */
 function CountedFeeRow({ label }: { label: string }) {
   const space = { borderBottomWidth: 1, paddingBottom: 1 } as const;
   return (
@@ -55,14 +55,12 @@ export function PageMatchedEntryBlank({
   theme,
   header,
   classNote = 'In each trial, mark the level',
-  countedFees = false,
   ...props
 }: EntryBlankProps & {
   theme: BlankTheme;
   header: ReactNode;
   /** The instruction before the level letters. */
   classNote?: string;
-  countedFees?: boolean;
 }) {
   const { dog, owner, fees, mailTo } = props;
   const mailing = [mailTo.secretaryName, mailTo.poBox, mailTo.cityStateZip].filter(Boolean);
@@ -146,11 +144,9 @@ export function PageMatchedEntryBlank({
         <Section theme={theme} title="4. Fees tendered">
           <View style={{ flexDirection: 'row', gap: 22, marginTop: 3 }}>
             <View style={{ flex: 1 }}>
-              {countedFees ? (
-                <CountedFeeRow label={`Entry fee · ${fees.entryFee}`} />
-              ) : (
-                <FeeRow label={`Entry fee · ${fees.entryFee}`} />
-              )}
+              {fees.entryFees.map(price => (
+                <CountedFeeRow key={price} label={`Entry fee · ${price}`} />
+              ))}
               <FeeRow label={`Junior handler · ${fees.juniorHandlerFee}`} />
               <FeeRow label={<Text style={bold}>Total enclosed</Text>} value={fees.totalAmount} />
             </View>

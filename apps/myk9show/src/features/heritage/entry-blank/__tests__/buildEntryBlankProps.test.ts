@@ -307,7 +307,7 @@ describe('buildEntryBlankProps — pre-filled mode', () => {
     expect(ukcEntry.registryId).toBe('UKC');
     expect(ukcEntry.agreementText).toBe(getRegistry('UKC').exhibitorAgreement);
     expect(ukcEntry.trials).toHaveLength(1);
-    expect(ukcEntry.fees.entryFee).not.toContain('varies');
+    expect(ukcEntry.fees.entryFees.join()).not.toContain('varies');
     expect(ukcEntry.dog.registrationNumber).toBe('P-555-222');
     expect(ukcEntry.dog.registeredName).toBe('Quantum Leap Of Riverside');
     // The leak this guards against: trials[0] is AKC, so the old code printed

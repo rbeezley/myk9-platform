@@ -62,7 +62,6 @@ export function GazetteEntryBlankDocument(props: EntryBlankProps) {
       {...props}
       header={header}
       classNote="Mark one level for each element entered"
-      countedFees
       theme={{
         body: 'Source Serif 4',
         display: DISPLAY,

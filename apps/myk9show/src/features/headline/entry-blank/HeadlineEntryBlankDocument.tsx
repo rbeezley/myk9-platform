@@ -66,7 +66,6 @@ export function HeadlineEntryBlankDocument(props: EntryBlankProps) {
       {...props}
       header={header}
       classNote="Mark one level for each element entered"
-      countedFees
       theme={{
         body: 'Inter',
         display: DISPLAY,

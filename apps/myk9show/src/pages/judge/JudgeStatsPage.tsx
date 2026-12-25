@@ -16,6 +16,8 @@ import { JudgeStatsReadNotice, JudgeStatsUnavailable } from './JudgeStatsReadNot
 import { Trophy, Calendar, DollarSign, Scale, Clock } from 'lucide-react';
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip } from 'recharts';
 
+const NOT_LOADED = 'N/A';
+
 const CHART_TOOLTIP_STYLE: React.CSSProperties = {
   backgroundColor: 'var(--card)',
   border: '1px solid var(--border)',
@@ -46,8 +48,8 @@ const JudgeStatsPage: React.FC = () => {
     upcomingState,
     qualSummary,
     qualState,
-    hasUnavailable,
-    hasStale,
+    notice,
+    retrying,
     retry,
   } = useJudgeStatsReads();
   const statsUnavailable = statsState === 'unavailable';
@@ -73,9 +75,7 @@ const JudgeStatsPage: React.FC = () => {
         <p className="text-muted-foreground text-lg">{currentYear} season overview</p>
       </div>
 
-      {(hasUnavailable || hasStale) && (
-        <JudgeStatsReadNotice stale={!hasUnavailable} onRetry={retry} />
-      )}
+      {notice && <JudgeStatsReadNotice message={notice} retrying={retrying} onRetry={retry} />}
 
       {/* Season Summary Cards */}
       <StatsGrid columns={4}>
@@ -88,14 +88,14 @@ const JudgeStatsPage: React.FC = () => {
           <>
             <StatCard
               title="Shows Judged"
-              value={statsUnavailable ? '—' : (stats?.showsJudged ?? 0)}
+              value={statsUnavailable ? NOT_LOADED : (stats?.showsJudged ?? 0)}
               icon={Trophy}
               subtitle={statsUnavailable ? "Couldn't load" : `${currentYear} season`}
               color="primary"
             />
             <StatCard
               title="Classes Judged"
-              value={statsUnavailable ? '—' : (stats?.classesJudged ?? 0)}
+              value={statsUnavailable ? NOT_LOADED : (stats?.classesJudged ?? 0)}
               icon={Scale}
               subtitle={statsUnavailable ? "Couldn't load" : 'Total assignments'}
               color="purple"
@@ -107,29 +107,21 @@ const JudgeStatsPage: React.FC = () => {
         ) : (
           <StatCard
             title="Upcoming"
-            value={upcomingState === 'unavailable' ? '—' : (upcoming?.length ?? 0)}
+            value={upcomingState === 'unavailable' ? NOT_LOADED : (upcoming?.length ?? 0)}
             icon={Calendar}
             subtitle={upcomingState === 'unavailable' ? "Couldn't load" : 'Confirmed or invited'}
             color="blue"
           />
         )}
-        {statsState === 'loading' ? (
-          <StatCardSkeleton />
-        ) : (
-          <StatCard
-            title="Total Fees"
-            value={stats?.totalFees == null ? '—' : `$${stats.totalFees.toFixed(0)}`}
-            icon={DollarSign}
-            subtitle={
-              statsUnavailable
-                ? "Couldn't load"
-                : stats?.totalFees == null
-                  ? 'Not shown on this dashboard'
-                  : `${currentYear} earnings`
-            }
-            color="emerald"
-          />
-        )}
+        <StatCard
+          title="Total Fees"
+          value={stats?.totalFees == null ? '—' : `$${stats.totalFees.toFixed(0)}`}
+          icon={DollarSign}
+          subtitle={
+            stats?.totalFees == null ? 'Not shown on this dashboard' : `${currentYear} earnings`
+          }
+          color="emerald"
+        />
       </StatsGrid>
 
       {/* Bottom row: Status breakdown + Upcoming + Qualifications */}

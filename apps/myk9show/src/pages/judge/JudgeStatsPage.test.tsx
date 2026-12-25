@@ -123,6 +123,7 @@ describe('JudgeStatsPage', () => {
       data: undefined,
       isError: false,
       fetchStatus: 'idle',
+      errorUpdateCount: 0,
       refetch: vi.fn(),
       ...state,
     });
@@ -142,7 +143,7 @@ describe('JudgeStatsPage', () => {
 
     it.each([
       ['failed', { isError: true }],
-      ['is paused offline', { fetchStatus: 'paused' }],
+      ['is paused', { fetchStatus: 'paused' }],
     ])('offers Try again, not zeros, when the read %s', (_name, state) => {
       const result = unanswered(state);
       setAll(result);
@@ -166,6 +167,7 @@ describe('JudgeStatsPage', () => {
       render(<JudgeStatsPage />, { initialRoute: '/judge/stats' });
 
       expect(screen.getByText('9')).toBeInTheDocument();
+      expect(screen.getByRole('alert')).toHaveTextContent('some of your stats');
       expect(screen.queryByText('No upcoming assignments.')).not.toBeInTheDocument();
       fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
       expect(failed.refetch).toHaveBeenCalledTimes(1);
@@ -195,16 +197,12 @@ describe('JudgeStatsPage', () => {
       expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     });
 
-    it.each([
-      ['the lookup failed', { failed: true }, true],
-      ['there is no connection', { failed: false }, false],
-    ])('offers Try again for the identity when %s', (_name, { failed }, online) => {
+    it('offers Try again for the identity when the lookup failed', () => {
       const retry = vi.fn();
-      mockOnline.current = online;
       mockAuth.current = {
         personId: null,
         personIdentityState: 'unresolved',
-        personIdentityLookup: { fetching: false, failed, retry },
+        personIdentityLookup: { fetching: false, failed: true, retry },
       };
       setAll(unanswered({}));
 
@@ -213,6 +211,40 @@ describe('JudgeStatsPage', () => {
       expectNoClaims();
       fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
       expect(retry).toHaveBeenCalledTimes(1);
+    });
+
+    it('says it is offline, with no button that could do nothing', () => {
+      mockOnline.current = false;
+      mockAuth.current = { personId: null, personIdentityState: 'unresolved' };
+      setAll(unanswered({}));
+
+      render(<JudgeStatsPage />, { initialRoute: '/judge/stats' });
+
+      expectNoClaims();
+      expect(screen.getByRole('alert')).toHaveTextContent("You're offline");
+      expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
+    });
+
+    it('does not blame the connection when the account has no person record', () => {
+      mockAuth.current = { personId: null, personIdentityState: 'missing' };
+      setAll(unanswered({}));
+
+      render(<JudgeStatsPage />, { initialRoute: '/judge/stats' });
+
+      expect(screen.getByRole('alert')).toHaveTextContent('person record');
+      expect(screen.getByRole('alert')).not.toHaveTextContent('connection');
+    });
+
+    it('keeps the notice and ignores presses while asking again', () => {
+      const result = unanswered({ fetchStatus: 'fetching' });
+      result.errorUpdateCount = 1;
+      setAll(result);
+
+      render(<JudgeStatsPage />, { initialRoute: '/judge/stats' });
+
+      fireEvent.click(screen.getByRole('button', { name: /Trying again/ }));
+      expect(result.refetch).not.toHaveBeenCalled();
+      expectNoClaims();
     });
   });
 });

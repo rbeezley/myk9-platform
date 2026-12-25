@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useAuthContext } from '@/hooks/useAuthContext';
 import {
   useMyJudgeStats,
@@ -9,6 +10,7 @@ import {
   type QualificationsReadState,
 } from '@/features/judges/qualificationsReadState';
 import { useOnlineStatus } from '@/lib/networkUtils';
+import { judgeStatsNoticeText } from './judgeStatsNoticeText';
 
 /**
  * The three My Stats reads, each with what we actually know about it (MYK9-3523).
@@ -25,6 +27,7 @@ export function useJudgeStatsReads() {
   const stats = useMyJudgeStats(id);
   const upcoming = useUpcomingJudgeAssignments(id);
   const qualifications = useJudgeQualificationSummary(id);
+  const [askedIdentityAgain, setAskedIdentityAgain] = useState(false);
 
   // With no id the reads are switched off. That is still "loading" while the
   // lookup can answer, and unavailable once it cannot.
@@ -49,8 +52,20 @@ export function useJudgeStatsReads() {
   const reads = [stats, upcoming, qualifications];
   const states = reads.map(stateOf);
 
+  // Asking again puts a failed read with no data back to "loading". Remember that
+  // it failed, so the notice (and the focused button) stays put while it runs.
+  const retrying =
+    reads.some(
+      query =>
+        query.fetchStatus === 'fetching' &&
+        query.errorUpdateCount > 0 &&
+        (query.data === undefined || query.isError)
+    ) ||
+    (askedIdentityAgain && !id && personIdentityLookup?.fetching === true);
+
   const retry = () => {
     if (identityUnavailable) {
+      setAskedIdentityAgain(true);
       personIdentityLookup?.retry();
       return;
     }
@@ -59,6 +74,12 @@ export function useJudgeStatsReads() {
     });
   };
 
+  const noticeText = judgeStatsNoticeText({
+    states,
+    isOnline,
+    noPersonRecord: !id && personIdentityState === 'missing',
+  });
+
   return {
     stats: stats.data,
     statsState: stateOf(stats),
@@ -66,8 +87,9 @@ export function useJudgeStatsReads() {
     upcomingState: stateOf(upcoming),
     qualSummary: qualifications.data,
     qualState: stateOf(qualifications),
-    hasUnavailable: states.includes('unavailable'),
-    hasStale: states.includes('stale'),
-    retry,
+    notice: noticeText ?? (retrying ? "Couldn't load your stats. Asking again now." : null),
+    retrying,
+    // Offline, a paused read cannot be restarted by hand; it resumes on its own.
+    retry: isOnline ? retry : undefined,
   };
 }

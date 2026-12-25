@@ -1,20 +1,33 @@
 import { Button } from '@/components/ui/button';
 
-/** Says that My Stats figures are missing or old, with one way to ask again (MYK9-3523). */
-export function JudgeStatsReadNotice({ stale, onRetry }: { stale: boolean; onRetry: () => void }) {
-  const problem = stale
-    ? "Couldn't refresh your stats. Showing what loaded last."
-    : "Couldn't load your stats.";
+interface JudgeStatsReadNoticeProps {
+  message: string;
+  /** A retry is in flight. The button stays focusable and ignores presses. */
+  retrying: boolean;
+  /** Left out when pressing could do nothing (no connection). */
+  onRetry?: (() => void) | undefined;
+}
 
+/** Says that My Stats figures are missing or old (MYK9-3523). */
+export function JudgeStatsReadNotice({ message, retrying, onRetry }: JudgeStatsReadNoticeProps) {
   return (
     <div
       role="alert"
       className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-warning/30 bg-warning/10 p-4"
     >
-      <p>{problem} Check your connection and try again.</p>
-      <Button variant="outline" className="min-h-11" onClick={onRetry}>
-        Try again
-      </Button>
+      <p>{message}</p>
+      {onRetry && (
+        <Button
+          variant="outline"
+          className="min-h-11"
+          aria-disabled={retrying}
+          onClick={() => {
+            if (!retrying) onRetry();
+          }}
+        >
+          {retrying ? 'Trying again…' : 'Try again'}
+        </Button>
+      )}
     </div>
   );
 }

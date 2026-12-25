@@ -462,32 +462,3 @@ export const mapPartialDogInputToReplicated = (
   }
   return partial;
 };
-
-/**
- * Utility to create a DogInput from a Dog (for editing)
- */
-export const mapDogToDogInput = (dog: Dog): DogInput => {
-  return {
-    name: dog.name,
-    breed: dog.breed,
-    birthDate: dog.birthDate,
-    sex: dog.sex,
-    color: dog.color,
-    weight: dog.weight ? parseFloat(dog.weight) : undefined,
-    height: dog.height ? parseFloat(dog.height) : undefined,
-    ownerId: dog.ownerId,
-    ownerName: dog.ownerName,
-    microchipNumber: dog.microchipNumber,
-    imageUrl: dog.imageUrl,
-    spayedNeutered: dog.spayedNeutered,
-    status: dog.status,
-    deceasedDate: dog.deceasedDate,
-    registrations: dog.registrations?.map(reg => ({
-      organization: reg.organization,
-      number: reg.registrationNumber,
-      type: reg.breed,
-      status: reg.status,
-    })),
-    healthRecords: dog.healthRecords,
-  };
-};

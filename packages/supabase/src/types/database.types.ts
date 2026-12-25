@@ -17233,6 +17233,7 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: Json
       }
+      people_directory_stamp: { Args: never; Returns: string }
       person_can_sign_in: { Args: { p_person_id: string }; Returns: boolean }
       person_edit_allowed: {
         Args: {

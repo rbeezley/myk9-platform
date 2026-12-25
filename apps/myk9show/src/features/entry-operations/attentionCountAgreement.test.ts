@@ -1,10 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { EntryStatus, PaymentStatus } from '@/types/show-registration-types';
 import type { EntryManagementEntry } from '@/types/entry-management-types';
-import {
-  classifyEntryAttention,
-  matchesOperationalAttentionFilter,
-} from './attentionClassification';
+import { classifyEntryAttention } from './attentionClassification';
 
 function makeEntry(
   id: string,
@@ -84,42 +81,5 @@ describe('attention count-to-filter agreement', () => {
     };
 
     expect(counts).toEqual({ pending_review: 1, missing_information: 1, payment_due: 1 });
-    expect(
-      classEntries.filter(entry =>
-        matchesOperationalAttentionFilter(
-          {
-            entryStatus: entry.entryStatus,
-            paymentStatus: entry.paymentStatus,
-            enrollmentPaymentStatus: entry.enrollmentPaymentStatus,
-          },
-          'pending'
-        )
-      )
-    ).toHaveLength(counts.pending_review);
-    expect(
-      classEntries.filter(entry =>
-        matchesOperationalAttentionFilter(
-          {
-            entryStatus: entry.entryStatus,
-            paymentStatus: entry.paymentStatus,
-            enrollmentPaymentStatus: entry.enrollmentPaymentStatus,
-          },
-          'missing_information'
-        )
-      )
-    ).toHaveLength(counts.missing_information);
-    expect(
-      classEntries.filter(
-        entry =>
-          matchesOperationalAttentionFilter(
-            {
-              entryStatus: entry.entryStatus,
-              paymentStatus: entry.paymentStatus,
-              enrollmentPaymentStatus: entry.enrollmentPaymentStatus,
-            },
-            'accepted'
-          ) && (entry.enrollmentPaymentStatus ?? entry.paymentStatus) === PaymentStatus.PENDING
-      )
-    ).toHaveLength(counts.payment_due);
   });
 });

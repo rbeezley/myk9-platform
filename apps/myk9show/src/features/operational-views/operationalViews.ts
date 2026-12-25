@@ -1,5 +1,5 @@
 /**
- * Operational views — typed model, curated presets, and per-surface validators.
+ * Operational views — typed model and curated presets.
  *
  * See openspec/changes/operational-views-and-display-presets/{proposal,design}.md
  * and specs/operational-views/spec.md for the binding contract (Decisions 1-6).
@@ -33,15 +33,11 @@
  * (MYK9-924), so it has no operational-view model.
  */
 
-import {
-  ENTRY_WORK_MODE_VALUES,
-  ENTRY_VIEW_MODE_VALUES,
-  isEntryAttentionFilter,
-  isEntryPaymentFilter,
-  type EntryAttentionFilter,
-  type EntryPaymentFilter,
-  type EntryWorkMode,
-  type EntryManagementViewMode,
+import type {
+  EntryAttentionFilter,
+  EntryPaymentFilter,
+  EntryWorkMode,
+  EntryManagementViewMode,
 } from '@/components/entries/management/entryManagementFilters';
 import { PaymentStatus } from '@/types/show-registration-types';
 
@@ -49,25 +45,8 @@ import { PaymentStatus } from '@/types/show-registration-types';
 // Serialization version
 // ---------------------------------------------------------------------------
 
-/**
- * Bump when the shape of `OperationalView` (or a surface's filter set) changes
- * in a way that makes previously serialized views unsafe to reapply.
- * Validation rejects a mismatched version.
- */
+/** Stamped on every view. Bump when the shape of `OperationalView` or its filter set changes. */
 export const OPERATIONAL_VIEW_SERIALIZATION_VERSION = 1;
-
-// ---------------------------------------------------------------------------
-// Surface ownership
-// ---------------------------------------------------------------------------
-
-export const OPERATIONAL_VIEW_SURFACE_IDS = ['entry-management'] as const;
-export type OperationalViewSurfaceId = (typeof OPERATIONAL_VIEW_SURFACE_IDS)[number];
-
-export function isOperationalViewSurfaceId(
-  value: string | null | undefined
-): value is OperationalViewSurfaceId {
-  return OPERATIONAL_VIEW_SURFACE_IDS.includes(value as OperationalViewSurfaceId);
-}
 
 // ---------------------------------------------------------------------------
 // Allowlisted display settings (Design Decision 3)
@@ -120,29 +99,6 @@ export interface OperationalViewDisplaySettings<TColumn extends string> {
   columns?: readonly TColumn[];
 }
 
-function sanitizeColumns<TColumn extends string>(
-  columns: readonly unknown[] | undefined,
-  allowlist: readonly TColumn[]
-): TColumn[] | undefined {
-  if (!columns) return undefined;
-  const allowed = new Set<string>(allowlist);
-  const sanitized = columns.filter(
-    (value): value is TColumn => typeof value === 'string' && allowed.has(value)
-  );
-  return sanitized.length > 0 ? sanitized : undefined;
-}
-
-function sanitizeDisplaySettings<TColumn extends string>(
-  display: OperationalViewDisplaySettings<TColumn> | undefined,
-  columnAllowlist: readonly TColumn[]
-): OperationalViewDisplaySettings<TColumn> | undefined {
-  if (!display) return undefined;
-  const density = isOperationalViewDensity(display.density) ? display.density : undefined;
-  const columns = sanitizeColumns(display.columns, columnAllowlist);
-  if (!density && !columns) return undefined;
-  return { ...(density ? { density } : {}), ...(columns ? { columns } : {}) };
-}
-
 // ---------------------------------------------------------------------------
 // Typed operational-view model (Design Decision 1)
 // ---------------------------------------------------------------------------
@@ -168,84 +124,6 @@ export interface EntryManagementOperationalView {
 export type OperationalView = EntryManagementOperationalView;
 
 // ---------------------------------------------------------------------------
-// Per-surface validators
-// ---------------------------------------------------------------------------
-
-function isNonEmptyString(value: unknown): value is string {
-  return typeof value === 'string' && value.length > 0;
-}
-
-function sanitizeScope(
-  scope: unknown
-): { showId?: string; trialId?: string; classId?: string } | undefined {
-  if (!scope || typeof scope !== 'object') return undefined;
-  const raw = scope as Record<string, unknown>;
-  const showId = isNonEmptyString(raw.showId) ? raw.showId : undefined;
-  const trialId = isNonEmptyString(raw.trialId) ? raw.trialId : undefined;
-  const classId = isNonEmptyString(raw.classId) ? raw.classId : undefined;
-  if (!showId && !trialId && !classId) return undefined;
-  return {
-    ...(showId ? { showId } : {}),
-    ...(trialId ? { trialId } : {}),
-    ...(classId ? { classId } : {}),
-  };
-}
-
-/**
- * Validate an unknown value as an EntryManagementOperationalView. Unsupported
- * filter/display values are dropped to documented safe defaults rather than
- * rejecting the whole view, matching the spec's "Invalid view parameter"
- * scenario. Returns null only when the value isn't shaped like a view for
- * this surface at all.
- */
-export function validateEntryManagementView(value: unknown): EntryManagementOperationalView | null {
-  if (!value || typeof value !== 'object') return null;
-  const raw = value as Record<string, unknown>;
-  if (raw.surface !== 'entry-management') return null;
-  if (raw.version !== OPERATIONAL_VIEW_SERIALIZATION_VERSION) return null;
-
-  const filtersRaw = (raw.filters ?? {}) as Record<string, unknown>;
-  const attention = isEntryAttentionFilter(
-    typeof filtersRaw.attention === 'string' ? filtersRaw.attention : null
-  )
-    ? (filtersRaw.attention as EntryAttentionFilter)
-    : 'all';
-  const payment = isEntryPaymentFilter(
-    typeof filtersRaw.payment === 'string' ? filtersRaw.payment : null
-  )
-    ? (filtersRaw.payment as EntryPaymentFilter)
-    : 'all';
-  const mode = ENTRY_WORK_MODE_VALUES.includes(filtersRaw.mode as EntryWorkMode)
-    ? (filtersRaw.mode as EntryWorkMode)
-    : 'review';
-  const view = ENTRY_VIEW_MODE_VALUES.includes(filtersRaw.view as EntryManagementViewMode)
-    ? (filtersRaw.view as EntryManagementViewMode)
-    : 'table';
-
-  const scope = sanitizeScope(raw.scope);
-  const display = sanitizeDisplaySettings(
-    raw.display as OperationalViewDisplaySettings<EntryManagementOptionalColumn> | undefined,
-    ENTRY_MANAGEMENT_OPTIONAL_COLUMN_VALUES
-  );
-
-  return {
-    surface: 'entry-management',
-    version: OPERATIONAL_VIEW_SERIALIZATION_VERSION,
-    filters: { attention, payment, mode, view },
-    ...(scope ? { scope } : {}),
-    ...(display ? { display } : {}),
-  };
-}
-
-/** Validate an unknown value against whichever surface it claims to be. Returns null on a shape/surface mismatch. */
-export function validateOperationalView(value: unknown): OperationalView | null {
-  if (!value || typeof value !== 'object') return null;
-  const surface = (value as Record<string, unknown>).surface;
-  if (surface === 'entry-management') return validateEntryManagementView(value);
-  return null;
-}
-
-// ---------------------------------------------------------------------------
 // Curated presets (Design Decision 2)
 // ---------------------------------------------------------------------------
 
@@ -256,14 +134,6 @@ export const ENTRY_MANAGEMENT_PRESET_IDS = [
   'all-entries',
 ] as const;
 export type EntryManagementPresetId = (typeof ENTRY_MANAGEMENT_PRESET_IDS)[number];
-
-export type OperationalViewPresetId = EntryManagementPresetId;
-
-export function isEntryManagementPresetId(
-  value: string | null | undefined
-): value is EntryManagementPresetId {
-  return ENTRY_MANAGEMENT_PRESET_IDS.includes(value as EntryManagementPresetId);
-}
 
 export interface OperationalViewPresetDefinition<TView extends OperationalView> {
   id: string;

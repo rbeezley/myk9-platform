@@ -7,12 +7,11 @@
 // here claims to match its totals (Codex 4869 r2).
 //
 // DRY / single source of truth: the per-line money math is NOT re-derived here. Each line
-// delegates to `buildFinancialReportLine` and then converts to integer cents.
+// delegates to `buildFinancialReportLines` and then converts to integer cents.
 //
 // Pure TypeScript only: no React, no hooks, no I/O. Money is integer cents.
 import type { ReportEntry } from '@/lib/reports/types';
 import {
-  buildFinancialReportLine,
   buildFinancialReportLines,
   isEntryIncludedInFinancialReport,
   type FinancialReportLine,
@@ -59,17 +58,6 @@ export interface EntryAccountingProjection {
   lines: EntryAccountingLine[];
   /** Totals across EVERY financially active entry (no lifecycle exclusion). */
   totals: EntryAccountingTotals;
-}
-
-/** Project one entry into a cent-based accounting line, delegating the money
- *  rules to `buildFinancialReportLine`. */
-export function buildEntryAccountingLine(
-  entry: ReportEntry,
-  // MYK9-639: where this run's money is recorded. Defaults to the entry, which
-  // is the answer for everything that was never moved up.
-  moneyRoot: ReportEntry = entry
-): EntryAccountingLine {
-  return toAccountingLine(buildFinancialReportLine(entry, moneyRoot));
 }
 
 function toAccountingLine(line: FinancialReportLine): EntryAccountingLine {

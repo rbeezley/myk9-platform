@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Show } from '@/types/show-types';
 import type { SyncableTrial } from '@/store/trial-store-types';
 import type { ShowWorkbenchClassSummary } from '../showWorkbenchTypes';
-import { computeSetupReadinessSignals, isSetupReady } from '../setupReadinessSignals';
+import { computeSetupReadinessSignals } from '../setupReadinessSignals';
 
 function show(overrides: Partial<Show> = {}): Show {
   return {
@@ -333,29 +333,7 @@ describe('computeSetupReadinessSignals', () => {
   });
 });
 
-describe('isSetupReady', () => {
-  it('is true when no signals', () => {
-    expect(
-      isSetupReady({
-        show: show(),
-        trials: [trial()],
-        classes: [cls()],
-        judges: ['j1'],
-      })
-    ).toBe(true);
-  });
-
-  it('is false with any pending signal', () => {
-    expect(
-      isSetupReady({
-        show: show(),
-        trials: [],
-        classes: [cls()],
-        judges: ['j1'],
-      })
-    ).toBe(false);
-  });
-
+describe('computeSetupReadinessSignals switches', () => {
   describe('show uses switches (MYK9-1686)', () => {
     const base = { trials: [trial()], classes: [cls()], judges: ['j1'] };
     const ids = (overrides: Partial<Show>) =>

@@ -33,7 +33,3 @@ export function classifyPremiumPublishState(input: PremiumPublishStateInput): Pr
   }
   return isStale(input) ? 'published-stale' : 'published-current';
 }
-
-export function isPremiumPublished(input: PremiumPublishStateInput): boolean {
-  return classifyPremiumPublishState(input) !== 'unpublished';
-}

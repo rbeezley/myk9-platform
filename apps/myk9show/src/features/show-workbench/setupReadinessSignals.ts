@@ -183,7 +183,3 @@ export function computeSetupReadinessSignals(input: SetupReadinessInput): SetupR
   }
   return signals;
 }
-
-export function isSetupReady(input: SetupReadinessInput): boolean {
-  return computeSetupReadinessSignals(input).length === 0;
-}

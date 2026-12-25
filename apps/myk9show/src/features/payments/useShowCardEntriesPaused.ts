@@ -7,12 +7,6 @@ import {
 } from '@/hooks/guestServerRead';
 import { isPublicShowStatus } from './onlineEntryGate';
 
-/**
- * MYK9-2192: what a signed-out visitor sees when the club's payouts are off. Neutral on purpose:
- * it never says why, and never names Stripe, the club's bank account or its money.
- */
-export const CARD_ENTRIES_PAUSED_MESSAGE = 'Card entries are paused. Contact the secretary.';
-
 /** The paused line names only the methods this show takes: never offer cash to a check-only show. */
 function payOtherMessage(show: PaymentMethodShow): string {
   const check = show.acceptCheckPayments ?? true;

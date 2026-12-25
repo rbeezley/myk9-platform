@@ -9,27 +9,6 @@ import { classHasUnsyncedScores } from './useClassUnsyncedScores';
 
 export const OFFLINE_RELEASE_REASON = 'Connect to post from here';
 
-/** What a class's tick box does: a live box, a disabled one that says why, or no box at all. */
-export type ReleaseTick =
-  { kind: 'tick' } | { kind: 'disabled'; reason: string } | { kind: 'none' };
-
-/**
- * The one rule for "this class can be released now", shared by the single-class button and the tick
- * boxes. A checked class releases; an unchecked, completed class with results on this device is
- * checked and released in one go. A released class, or one still to coin-flip or finish scoring,
- * has no Release.
- */
-export function canReleaseRow(row: ResultsClassRow): boolean {
-  if (row.releasedAt) return false;
-  if (row.phase === 'ready-to-release') return true;
-  return row.phase === 'needs-checking' && row.statusCompleted && row.resultsCanonical !== null;
-}
-
-export function getReleaseTick(row: ResultsClassRow, online: boolean): ReleaseTick {
-  if (!canReleaseRow(row)) return { kind: 'none' };
-  return online ? { kind: 'tick' } : { kind: 'disabled', reason: OFFLINE_RELEASE_REASON };
-}
-
 export type ReleaseOutcome =
   /** Queued (`announce`) or nothing left to do because the class was already released. */
   | { kind: 'released'; announce: boolean }

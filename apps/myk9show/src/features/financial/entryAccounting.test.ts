@@ -1,9 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  buildEntryAccountingLine,
-  calculateEntryAccounting,
-  dollarsToCents,
-} from './entryAccounting';
+import { calculateEntryAccounting, dollarsToCents } from './entryAccounting';
 import { PaymentStatus } from '@/types/show-registration-types';
 import type { ReportEntry } from '@/lib/reports/types';
 
@@ -31,6 +27,10 @@ function entry(overrides: Partial<ReportEntry>): ReportEntry {
   };
 }
 
+function lineFor(input: ReportEntry) {
+  return calculateEntryAccounting([input]).lines[0]!;
+}
+
 describe('dollarsToCents', () => {
   it('converts dollars to integer cents and clamps non-finite', () => {
     expect(dollarsToCents(50)).toBe(5000);
@@ -39,9 +39,9 @@ describe('dollarsToCents', () => {
   });
 });
 
-describe('buildEntryAccountingLine', () => {
+describe('entry accounting line', () => {
   it('projects a paid check entry into cents', () => {
-    const line = buildEntryAccountingLine(
+    const line = lineFor(
       entry({ entryFee: 50, discountAmount: 5, paymentStatus: PaymentStatus.PAID_BY_CHECK })
     );
     expect(line).toMatchObject({
@@ -58,7 +58,7 @@ describe('buildEntryAccountingLine', () => {
   });
 
   it('prints a paid-then-withdrawn entry for its money without counting it as an entry (MYK9-2708)', () => {
-    const line = buildEntryAccountingLine(
+    const line = lineFor(
       entry({
         id: 'paid-withdrawn',
         entryStatus: 'withdrawn',
@@ -73,7 +73,7 @@ describe('buildEntryAccountingLine', () => {
   });
 
   it('does not count an unpaid withdrawn entry as an entry', () => {
-    const line = buildEntryAccountingLine(
+    const line = lineFor(
       entry({
         id: 'unpaid-withdrawn',
         entryStatus: 'withdrawn',
@@ -84,7 +84,7 @@ describe('buildEntryAccountingLine', () => {
   });
 
   it('captures refunded and waived cent facts', () => {
-    const refunded = buildEntryAccountingLine(
+    const refunded = lineFor(
       entry({
         id: 'refunded',
         entryFee: 60,
@@ -96,7 +96,7 @@ describe('buildEntryAccountingLine', () => {
     expect(refunded.refundedCents).toBe(2000);
     expect(refunded.netRetainedCents).toBe(4000); // 60 collected - 20 refunded
 
-    const waived = buildEntryAccountingLine(
+    const waived = lineFor(
       entry({ id: 'waived', entryFee: 25, paymentStatus: PaymentStatus.WAIVED, comped: true })
     );
     expect(waived.waivedCents).toBe(2500);

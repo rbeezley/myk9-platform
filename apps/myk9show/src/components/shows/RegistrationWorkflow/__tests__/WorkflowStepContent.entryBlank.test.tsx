@@ -364,7 +364,9 @@ describe('WorkflowStepContent exhibitor entry blank', () => {
 
     expect(screen.queryByRole('button', { name: /print my entry blank/i })).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Download First entry blank' }));
-    await waitFor(() => expect(mockSaveAs).toHaveBeenCalledTimes(1));
+    await waitFor(() =>
+      expect(mockSaveAs).toHaveBeenCalledWith(expect.any(Blob), 'first-entry-blank.pdf')
+    );
 
     const document = mockPdf.mock.calls[0]?.[0] as ReactElement<{
       owner: Record<string, unknown>;

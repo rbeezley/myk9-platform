@@ -44,8 +44,8 @@ export function MissingRegistrationNotice({
         <p className="font-medium">This dog has no registration for this trial’s organization.</p>
         <p>
           The registered name, breed, and registration number will print blank. Sanctioning
-          organizations reject entries with a missing registration number — add the registration to
-          the dog, or have the exhibitor complete those fields by hand before mailing.
+          organizations reject entries with a missing registration number. Add the registration to
+          the dog, or write those fields in by hand before sending the form.
         </p>
       </div>
     </div>

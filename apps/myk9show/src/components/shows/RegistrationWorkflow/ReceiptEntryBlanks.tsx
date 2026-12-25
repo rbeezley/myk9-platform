@@ -15,6 +15,13 @@ interface ReceiptEntryBlanksProps {
   unavailable: readonly UnavailableRegistrationEntryBlank[];
 }
 
+/** "Juni entry blank (Sam Lee)" saves as juni-entry-blank-sam-lee.pdf. */
+const fileSlug = (label: string) =>
+  label
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '') || 'entry-blank';
+
 export function ReceiptEntryBlanks({ style, downloads, unavailable }: ReceiptEntryBlanksProps) {
   const reasons = unavailable.length
     ? unavailable
@@ -23,14 +30,19 @@ export function ReceiptEntryBlanks({ style, downloads, unavailable }: ReceiptEnt
       : [{ key: 'none', reason: 'No entry blank can be made on this device for this entry.' }];
 
   return (
-    <div className="space-y-3" aria-label="Entry blanks">
+    // The receipts are fixed light paper in both themes, so these lines bring their own
+    // themed surface; otherwise dark-mode text lands on cream.
+    <div
+      className="space-y-3 rounded-md bg-card p-2 text-card-foreground"
+      aria-label="Entry blanks"
+    >
       {downloads.map(download => (
         <div key={download.key}>
           {STYLED_ENTRY_BLANK_BY_STYLE[style]({
             ...download.options,
             label: `Download ${download.label}`,
-            filename: `${download.key}-entry-blank.pdf`,
-            className: 'min-h-11 w-full',
+            filename: `${fileSlug(download.label)}.pdf`,
+            className: 'h-auto min-h-11 w-full whitespace-normal py-2',
           })}
         </div>
       ))}

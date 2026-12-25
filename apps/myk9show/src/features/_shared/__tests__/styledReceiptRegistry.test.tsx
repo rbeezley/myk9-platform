@@ -46,6 +46,16 @@ describe('STYLED_RECEIPT_BY_STYLE', () => {
     }
   });
 
+  // MYK9-3487: the download slot is the only way to print, in every style.
+  it.each(ALL_STYLES)('renders the entry-blank actions in the %s receipt', style => {
+    const element = STYLED_RECEIPT_BY_STYLE[style](
+      { ...BASE_PROPS, entryBlankActions: <button type="button">Download blank</button> },
+      {}
+    );
+    const { getByRole } = render(element);
+    expect(getByRole('button', { name: 'Download blank' })).toBeInTheDocument();
+  });
+
   it('renders the heritage receipt for style=heritage', () => {
     const element = STYLED_RECEIPT_BY_STYLE.heritage(BASE_PROPS, {});
     const { container } = render(element);

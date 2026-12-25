@@ -221,3 +221,28 @@ describe('entries awaiting a registration number reach ReportEntry (MYK9-1162)',
     expect(catalogRows(mapped).map(row => row.id)).toEqual(['entry-ok']);
   });
 });
+
+describe('same-day trial order (MYK9-3515)', () => {
+  const sameDay = (id: string, start: string) =>
+    fromAny<DbTrial, unknown>({
+      ...trial,
+      id,
+      trial_number: id,
+      planned_start_time: start,
+    });
+
+  it('lists trials whose numbers are names by start time', () => {
+    const props = buildShowReportProps({
+      report: reportRegistry.find(item => item.id === 'result-catalog')!,
+      show,
+      trials: [sameDay('Afternoon', '13:00'), sameDay('Morning', '08:00')],
+      classes: [],
+      entries: [],
+      trialId: 'all',
+      classId: 'all',
+      dogId: 'all',
+      sortOrder: 'placement',
+    });
+    expect(props.allTrials?.map(t => t.id)).toEqual(['Morning', 'Afternoon']);
+  });
+});

@@ -5,7 +5,8 @@
  * Advanced, Excellent, then Master, in that order), all Interior classes (same
  * order), all Exterior, all Buried, all Handler Discrimination (same order),
  * followed by the Detective Class -- regardless of run order. Within the show,
- * trials come in date then trial-number order.
+ * trials come in date then trial-number order. `trial_number` can hold a name,
+ * so same-day trials without a real number keep the order they arrive in.
  *
  * UKC and ASCA shows use the same shape with their own registry's lists
  * (MYK9-3515). Element order is the registry's element list and level order is
@@ -14,6 +15,7 @@
  */
 import { levelProgressionRank } from '@/features/premium/pdf/bodies/classOrder';
 import { getScentWorkSport } from '@/features/registries/scentWork';
+import { parseExplicitTrialNumber } from '@/pages/secretary/ReportsPage/dayTrialNumber';
 import type { RegistryId } from '@/features/registries';
 import { isValidSection } from './reportUtils';
 
@@ -41,11 +43,12 @@ function elementRank(element: string, registryId: RegistryId): number {
 }
 
 function trialOrder(trials: readonly OrderableTrial[]): Map<string, number> {
-  const sorted = [...trials].sort(
-    (a, b) =>
-      a.date.localeCompare(b.date) ||
-      a.trialNumber.localeCompare(b.trialNumber, undefined, { numeric: true })
-  );
+  const sorted = [...trials].sort((a, b) => {
+    const aNumber = parseExplicitTrialNumber(a.trialNumber);
+    const bNumber = parseExplicitTrialNumber(b.trialNumber);
+    const numberDiff = aNumber && bNumber ? aNumber - bNumber : 0;
+    return a.date.localeCompare(b.date) || numberDiff;
+  });
   return new Map(sorted.map((trial, index) => [trial.id, index]));
 }
 

@@ -379,8 +379,12 @@ export function buildShowReportProps({
       return mapReportEntries([e], trial, cls, show.assignedJudges ?? [])[0];
     });
 
+  // Day order (number, else start time, else creation order): the Result Catalog
+  // keeps it for same-day trials whose `trial_number` is a name (MYK9-3515).
+  const dayOrder = (t: DbTrial) => computeDayTrialNumber(t, trials) ?? 0;
   const allTrials = trials
     .filter(t => targetTrialIds.includes(t.id))
+    .sort((a, b) => (a.date ?? '').localeCompare(b.date ?? '') || dayOrder(a) - dayOrder(b))
     .map(t => ({
       id: t.id,
       ...mapReportTrialFields(t),

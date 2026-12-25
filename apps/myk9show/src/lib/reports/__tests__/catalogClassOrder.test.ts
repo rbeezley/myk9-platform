@@ -82,3 +82,54 @@ describe('sortClassesForCatalog (AKC Ch.3 §37)', () => {
     ]);
   });
 });
+
+describe('sortClassesForCatalog outside AKC (MYK9-3515)', () => {
+  it('uses the UKC element and level lists', () => {
+    const classes = [
+      cls('hd', 'Handler Discrimination', 'Novice'),
+      cls('veh', 'Vehicle', 'Novice'),
+      cls('cont-master', 'Container', 'Master'),
+      cls('cont-elite', 'Container', 'Elite'),
+      cls('cont-superior', 'Container', 'Superior'),
+    ];
+    expect(sortClassesForCatalog(classes, trials, 'UKC').map(c => c.id)).toEqual([
+      'cont-superior',
+      'cont-master',
+      'cont-elite',
+      'veh',
+      'hd',
+    ]);
+  });
+
+  it('uses the ASCA lists, its plural element names and Level C', () => {
+    const classes = [
+      cls('veh', 'Vehicle', 'Novice'),
+      cls('cont-adv', 'Containers', 'Advanced'),
+      cls('cont-open', 'Container', 'Open'),
+      cls('cont-nov-c', 'Container', 'Novice', 'C'),
+      cls('cont-nov', 'Container', 'Novice'),
+    ];
+    expect(sortClassesForCatalog(classes, trials, 'ASCA').map(c => c.id)).toEqual([
+      'cont-nov',
+      'cont-nov-c',
+      'cont-open',
+      'cont-adv',
+      'veh',
+    ]);
+  });
+
+  it('keeps same-day trials in the order given when their numbers are names', () => {
+    const named = [
+      { id: 'am', date: '2026-11-07', trialNumber: 'Saturday Morning' },
+      { id: 'pm', date: '2026-11-07', trialNumber: 'Saturday Afternoon' },
+    ];
+    const classes = [
+      cls('pm-cont', 'Container', 'Novice', null, 'pm'),
+      cls('am-cont', 'Container', 'Novice', null, 'am'),
+    ];
+    expect(sortClassesForCatalog(classes, named, 'UKC').map(c => c.id)).toEqual([
+      'am-cont',
+      'pm-cont',
+    ]);
+  });
+});

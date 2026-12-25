@@ -125,6 +125,8 @@ export interface ReportEntry {
   awaitingRegistrationNumber?: boolean;
   /** `entries.withdrawal_reason_code`: `in_season` (AIS) or `judge_change` (AJC). */
   withdrawalReasonCode?: string | null;
+  /** MYK9-3567: withdrawn or pulled before anyone accepted it. Present only when true. */
+  leftBeforeAcceptance?: boolean;
   /** `entries.disqualification_reason`: the judge's note on an excused / DQ'd dog. */
   resultReason?: string | null;
 }

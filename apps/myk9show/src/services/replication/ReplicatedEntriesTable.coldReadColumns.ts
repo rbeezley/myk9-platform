@@ -47,6 +47,7 @@ export const ENTRY_VIEW_MAPPER_COLUMNS = [
   'payment_notes',
   'withdrawal_reason',
   'withdrawal_reason_code',
+  'left_before_acceptance',
   'moved_from_entry_id',
   'submitted_at',
   'registration_id',

@@ -79,6 +79,7 @@ export function buildReportPaperworkDescriptor(input: {
             ...(entry.entry_status ? { entryStatus: entry.entry_status } : {}),
             checkInStatus: entry.check_in_status,
             finalPlacement: printedPlacement(entry),
+            leftBeforeAcceptance: entry.left_before_acceptance === true,
             awaitingRegistrationNumber: isReportEntryHeld(entry),
           })
         )

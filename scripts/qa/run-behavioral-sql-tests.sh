@@ -262,6 +262,7 @@ TEST_FILES=(
   "$TEST_DIR/myk9_3114_show_delete_money_guard_test.sql"
   "$TEST_DIR/myk9_1753_flagged_pull_test.sql"
   "$TEST_DIR/myk9_1757_pull_source_test.sql"
+  "$TEST_DIR/myk9_3567_left_before_acceptance_test.sql"
   "$TEST_DIR/myk9_1911_self_checkin_expected_status_test.sql"
   "$TEST_DIR/myk9_980_move_up_pending_and_reentry_test.sql"
   "$TEST_DIR/myk9_1265_change_class_check_in_test.sql"

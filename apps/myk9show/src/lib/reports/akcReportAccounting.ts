@@ -24,7 +24,7 @@ const DQ_PLACEMENT = 10000;
 
 type OutcomeFields = Pick<
   ReportEntry,
-  'resultText' | 'entryStatus' | 'checkInStatus' | 'finalPlacement'
+  'resultText' | 'entryStatus' | 'checkInStatus' | 'finalPlacement' | 'leftBeforeAcceptance'
 >;
 
 /** Report rows spell a qualifying result 'Q' / 'q' as well as 'qualified'. */
@@ -46,6 +46,7 @@ export function toAkcOutcomeInput(entry: OutcomeFields): AKCOutcomeInput {
     entryStatus: entry.entryStatus ?? null,
     checkInStatus: entry.checkInStatus,
     finalPlacement: placement == null || Number.isNaN(placement) ? null : placement,
+    leftBeforeAcceptance: entry.leftBeforeAcceptance === true,
   };
 }
 
@@ -94,8 +95,9 @@ export function isListedOnReport(
  * the XML count (before their withdrawal line): an entry nobody accepted (declined, draft, unpaid,
  * lapsed, still waiting for review, or waitlisted) never held a place in the class, so it is not
  * billed. Withdrawn, scratched and absent dogs held an accepted entry and stay counted (MYK9-445,
- * MYK9-2721). The superseded `moved` half of a move-up is one entry recorded in two rows, so it is
- * never counted, even when it carries a result (MYK9-639).
+ * MYK9-2721), except one that left before anyone accepted it (MYK9-3567). The superseded `moved`
+ * half of a move-up is one entry recorded in two rows, so it is never counted, even when it carries
+ * a result (MYK9-639).
  */
 export function isEntryAtClosing(entry: OutcomeFields): boolean {
   if (isSupersededMoveUpEntry(entry)) return false;

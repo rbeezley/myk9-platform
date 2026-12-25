@@ -15,9 +15,15 @@ import type { DirtyRowComparePolicy } from '@myk9/replication';
  * MYK9-1757: columns only a SERVER trigger writes. `check_in_pulled_by` says who flagged the
  * current pull; a device never writes it, so its copy differing from the server's (null vs
  * undefined vs 'staff') is staleness and must neither hold a dirty row for manual resolution nor
- * survive a reconcile. Both spellings the local row carries are listed.
+ * survive a reconcile. Both spellings the local row carries are listed. MYK9-3567's
+ * `left_before_acceptance` is the same: a device only predicts it until the next download.
  */
-export const ENTRY_SERVER_OWNED_FIELDS = ['check_in_pulled_by', 'checkInPulledBy'] as const;
+export const ENTRY_SERVER_OWNED_FIELDS = [
+  'check_in_pulled_by',
+  'checkInPulledBy',
+  'left_before_acceptance',
+  'leftBeforeAcceptance',
+] as const;
 
 /**
  * MYK9-2010 (owner decision 5, restructure approved 2026-11-14): an entry's day-of facts fall in

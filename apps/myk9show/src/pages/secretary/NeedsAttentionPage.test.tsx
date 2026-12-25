@@ -1,7 +1,8 @@
 import { useEffect } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { screen } from '@testing-library/react';
-import { Route, Routes } from 'react-router-dom';
+import userEvent from '@testing-library/user-event';
+import { Route, Routes, useNavigationType } from 'react-router-dom';
 
 import { render } from '@/test/utils/testUtils';
 import type { ShowAttentionView } from '@/features/show-map/useShowAttention';
@@ -211,5 +212,44 @@ describe('NeedsAttentionPage (MYK9-3254)', () => {
     expect(
       screen.getByRole('link', { name: /^Add event number: AKC requires an event number/ })
     ).toHaveAttribute('href', '/shows/show-1');
+  });
+
+  // MYK9-3585: a pushed entry would leave this tab in history twice.
+  it('replaces the history entry when Add event number opens over this tab', async () => {
+    state.attention = attention({
+      count: 1,
+      countLabel: '1',
+      publish: {
+        show: { id: 'show-1' } as never,
+        isDraft: false,
+        required: { state: 'ready', blockers: [] },
+        registryItems: [
+          {
+            id: 'eventNumber',
+            key: 'eventNumber:0',
+            message: 'AKC requires an event number for link-one. Add it in Edit trial.',
+            href: '/shows/show-1/attention?editTrial=t1',
+          },
+        ],
+        registry: 'AKC',
+        registryChecking: false,
+        count: 1,
+        unread: false,
+      },
+    });
+    function NavigationProbe() {
+      return <div data-testid="navigation">{useNavigationType()}</div>;
+    }
+    render(
+      <>
+        <NavigationProbe />
+        <Routes>
+          <Route path="/shows/:id/attention" element={<NeedsAttentionPage />} />
+        </Routes>
+      </>,
+      { initialRoute: '/shows/show-1/attention' }
+    );
+    await userEvent.click(screen.getByRole('link', { name: /^Add event number/ }));
+    expect(screen.getByTestId('navigation')).toHaveTextContent('REPLACE');
   });
 });

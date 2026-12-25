@@ -1,5 +1,5 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { matchesSearch, matchesAny, createDebouncedSearch } from './search';
+import { describe, it, expect } from 'vitest';
+import { matchesSearch, matchesAny } from './search';
 
 describe('matchesSearch', () => {
   it('should match case-insensitively', () => {
@@ -66,68 +66,5 @@ describe('matchesAny', () => {
 
   it('should handle empty array with empty search', () => {
     expect(matchesAny([], '')).toBe(true);
-  });
-});
-
-describe('createDebouncedSearch', () => {
-  beforeEach(() => {
-    vi.useFakeTimers();
-  });
-
-  afterEach(() => {
-    vi.useRealTimers();
-  });
-
-  it('should call the callback after the delay', () => {
-    const callback = vi.fn();
-    const debounced = createDebouncedSearch(callback, 300);
-
-    debounced('test');
-    expect(callback).not.toHaveBeenCalled();
-
-    vi.advanceTimersByTime(300);
-    expect(callback).toHaveBeenCalledWith('test');
-    expect(callback).toHaveBeenCalledTimes(1);
-  });
-
-  it('should reset timer on rapid calls', () => {
-    const callback = vi.fn();
-    const debounced = createDebouncedSearch(callback, 300);
-
-    debounced('a');
-    vi.advanceTimersByTime(100);
-    debounced('ab');
-    vi.advanceTimersByTime(100);
-    debounced('abc');
-    vi.advanceTimersByTime(300);
-
-    expect(callback).toHaveBeenCalledTimes(1);
-    expect(callback).toHaveBeenCalledWith('abc');
-  });
-
-  it('should use default delay of 300ms', () => {
-    const callback = vi.fn();
-    const debounced = createDebouncedSearch(callback);
-
-    debounced('test');
-    vi.advanceTimersByTime(299);
-    expect(callback).not.toHaveBeenCalled();
-
-    vi.advanceTimersByTime(1);
-    expect(callback).toHaveBeenCalledWith('test');
-  });
-
-  it('should allow multiple separate invocations', () => {
-    const callback = vi.fn();
-    const debounced = createDebouncedSearch(callback, 100);
-
-    debounced('first');
-    vi.advanceTimersByTime(100);
-    expect(callback).toHaveBeenCalledWith('first');
-
-    debounced('second');
-    vi.advanceTimersByTime(100);
-    expect(callback).toHaveBeenCalledWith('second');
-    expect(callback).toHaveBeenCalledTimes(2);
   });
 });

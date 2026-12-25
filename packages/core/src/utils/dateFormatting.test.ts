@@ -8,7 +8,6 @@ import {
   isValidDateFormat,
   dateDifferenceInDays,
   formatTrialDate,
-  formatDayAbbreviation,
   formatTime,
 } from './dateFormatting';
 
@@ -275,26 +274,6 @@ describe('formatTrialDate', () => {
  * produces "Invalid Date" in the UI) plus the parts of the output that are
  * stable across ICU versions.
  */
-describe('formatDayAbbreviation', () => {
-  it('returns the abbreviated weekday', () => {
-    // 2024-01-15 is a Monday. Constructed via the local-date parser so the
-    // assertion does not depend on the runner's timezone.
-    expect(formatDayAbbreviation('2024-01-15T12:00:00')).toBe('Mon');
-  });
-
-  it('returns an empty string for undefined', () => {
-    expect(formatDayAbbreviation()).toBe('');
-  });
-
-  it('returns an empty string for an empty string', () => {
-    expect(formatDayAbbreviation('')).toBe('');
-  });
-
-  it('returns an empty string for an unparseable date, never "Invalid Date"', () => {
-    expect(formatDayAbbreviation('not-a-date')).toBe('');
-  });
-});
-
 describe('formatTime', () => {
   const at = (h: number, m: number, s = 0) => new Date(2024, 0, 15, h, m, s);
 

@@ -119,7 +119,6 @@ export {
   getTodayLocal,
   isValidDateFormat,
   dateDifferenceInDays,
-  formatDayAbbreviation,
   formatTime,
   formatTrialDate,
 } from './utils/dateFormatting';
@@ -135,17 +134,7 @@ export { isObject, isArray, assert, assertNever } from './utils/typeGuards';
 
 // Search and filter utilities
 export { UNRESOLVED_TIE_LABEL, isUnresolvedTie } from './utils/unresolvedTie';
-export { matchesSearch, matchesAny, createDebouncedSearch } from './utils/search';
-
-// Device detection utilities
-export {
-  detectDeviceCapabilities,
-  getDeviceTier,
-  type DeviceTier,
-  type ConnectionSpeed,
-  type ScreenSize,
-  type DeviceCapabilities,
-} from './utils/deviceDetection';
+export { matchesSearch, matchesAny } from './utils/search';
 
 // Check-in status constants
 export {
@@ -154,7 +143,6 @@ export {
   EXHIBITOR_ALLOWED_STATUSES,
   STAFF_CHECK_IN_STATUSES,
   isCheckInStatus,
-  isEntryStatus,
   isExhibitorAllowedStatus,
   type CheckInStatus,
   type EntryStatus,

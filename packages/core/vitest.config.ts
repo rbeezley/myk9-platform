@@ -40,7 +40,6 @@ export default defineConfig({
         '**/*.config.*',
         '**/types/**',
         // Browser-API adapters — not unit-testable in a Node environment
-        '**/utils/deviceDetection.ts',
       ],
     },
   },

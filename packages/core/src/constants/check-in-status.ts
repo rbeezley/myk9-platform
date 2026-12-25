@@ -85,11 +85,6 @@ export function isCheckInStatus(value: string): value is CheckInStatus {
   return CHECKIN_STATUSES.includes(value as CheckInStatus);
 }
 
-/**
- * @deprecated Use isCheckInStatus instead.
- */
-export const isEntryStatus = isCheckInStatus;
-
 /** Whether this status can be set by an exhibitor via self-check-in */
 export function isExhibitorAllowedStatus(status: CheckInStatus): boolean {
   return (EXHIBITOR_ALLOWED_STATUSES as readonly string[]).includes(status);

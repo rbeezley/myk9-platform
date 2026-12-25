@@ -45,7 +45,7 @@ describe('RemoveFromClassDialog — copy and button hierarchy (MYK9-988)', () =>
 
     const keep = dialog.getByRole('button', { name: 'Keep my entry' });
     expect(keep).not.toHaveClass('bg-primary');
-    expect(keep).not.toHaveClass('bg-secondary');
+    expect(keep).not.toHaveClass('bg-card');
     expect(keep).toHaveClass('bg-transparent');
     // Withdraw and Pull are the bold, full-width choices.
     expect(dialog.getByRole('button', { name: 'Withdraw' })).toHaveClass('font-semibold');

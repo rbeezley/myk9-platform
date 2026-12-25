@@ -272,3 +272,50 @@ review_verdict_is_clean() {
   _review_clean_match '[.!?][[:space:]]+' "$paragraph" && return 0
   return 1
 }
+
+# Local paths never reach a PR comment (MYK9-3593): the repository is public and
+# a reviewer links files by the absolute path of its worktree, which carries the
+# account's home folder name. Only the POSTED text is rewritten; verdict parsing
+# and the log sha256 still read the log as the reviewer wrote it.
+REVIEW_PATH_REDACTOR='
+const fs = require("fs");
+const git = (...args) => {
+  try { return require("child_process").execFileSync("git", args, { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }); }
+  catch (e) { return ""; }
+};
+const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+let text = fs.readFileSync(0, "utf8");
+
+// 1. Every worktree of this repository: exact, so untracked paths work too.
+const roots = git("worktree", "list", "--porcelain").split("\n")
+  .filter((l) => l.startsWith("worktree ")).map((l) => l.slice(9));
+for (const root of [...new Set(roots.flatMap((r) => [r, encodeURI(r)]))].sort((a, b) => b.length - a.length)) {
+  text = text.replace(new RegExp("(?:file://)?" + esc(root) + "/", "g"), "");
+  text = text.replace(new RegExp("(?:file://)?" + esc(root) + "(?![\\w-])", "g"), ".");
+}
+
+// 2. A checkout we cannot see (the review ran elsewhere): cut up to the first
+// folder or file that is a top-level entry of this repository.
+const home = "(?:file://)?(?:(?<![\\w.~-])/(?:Users|home)/|(?:file:///)?[A-Za-z]:[\\\\/]Users[\\\\/])";
+const tops = git("ls-tree", "--full-tree", "--name-only", "HEAD").split("\n").filter(Boolean).concat(".logs", "node_modules");
+text = text.replace(new RegExp(home + "(?:[^\\\\/\\n\\x60\"<>()|,;:]{1,80}[\\\\/])+?(?=(?:" + tops.map(esc).join("|") + ")(?![\\w-]))", "g"), "");
+text = text.replace(/\.(?:claude|codex)\/worktrees\/[^\/\s]+\//g, "");
+
+// 3. Any other home path keeps its tail and loses the account name.
+text = text.replace(new RegExp(home + "[^\\\\/\\s\\x60\"<>()\\[\\]:,;|\\x27]+", "g"), "<home>");
+// Scratchpad folders spell the home path with dashes.
+text = text.replace(/-(?:Users|home)-[A-Za-z0-9_.]+/g, "-home");
+text = text.replace(/file:\/\/(?=\/)/g, "");
+process.stdout.write(text);
+'
+
+# Post a PR comment with local paths removed. Every review comment goes through
+# here. Fails closed: when the rewrite cannot run, nothing is posted.
+review_post_comment() {  # GH PR BODY
+  local safe
+  if ! safe="$(printf '%s' "$3" | "${REVIEW_NODE_BIN:-node}" -e "$REVIEW_PATH_REDACTOR")" || [ -z "$safe" ]; then
+    echo "review_post_comment: could not remove local paths from the comment; nothing posted" >&2
+    return 1
+  fi
+  "$1" pr comment "$2" --body "$safe"
+}

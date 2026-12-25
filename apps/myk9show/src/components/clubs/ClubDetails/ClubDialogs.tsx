@@ -8,6 +8,7 @@ interface ClubDialogsProps {
   club: Club;
   // Edit panel
   showEditPanel: boolean;
+  openOnVenues?: boolean;
   onCloseEditPanel: () => void;
   onSaveEdit: (formData: Partial<Club>) => Promise<void>;
   // Photo dialog
@@ -34,6 +35,7 @@ interface ClubDialogsProps {
 export const ClubDialogs: React.FC<ClubDialogsProps> = ({
   club,
   showEditPanel,
+  openOnVenues = false,
   onCloseEditPanel,
   onSaveEdit,
   showPhotoDialog,
@@ -54,6 +56,7 @@ export const ClubDialogs: React.FC<ClubDialogsProps> = ({
       {/* Edit Club Panel */}
       <ClubEditPanel
         open={showEditPanel}
+        openOnVenues={openOnVenues}
         onClose={onCloseEditPanel}
         clubId={club.id}
         clubName={club.name}

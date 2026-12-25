@@ -345,6 +345,14 @@
       {
         "text": "Remove admin",
         "why": "unreachable"
+      },
+      {
+        "text": "Venue details",
+        "why": "not-yet-walked"
+      },
+      {
+        "text": "Open venue details",
+        "why": "not-yet-walked"
       }
     ],
     "docs/user-guides/exhibitor-guide.md": [
@@ -1158,6 +1166,18 @@
       },
       {
         "text": "Change style",
+        "why": "not-yet-walked"
+      },
+      {
+        "text": "Venue details",
+        "why": "not-yet-walked"
+      },
+      {
+        "text": "Add venue details",
+        "why": "not-yet-walked"
+      },
+      {
+        "text": "Edit venue details",
         "why": "not-yet-walked"
       }
     ]

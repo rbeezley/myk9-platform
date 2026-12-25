@@ -20,6 +20,7 @@ import { useClubShows } from './useClubShows';
 import type { ClubTab } from './types';
 import { buildClubPageActions } from './clubPageActions';
 import { usePhotoPick } from '@/hooks/usePhotoPick';
+import { useVenueDetailsEntry } from './useVenueDetailsEntry';
 
 /** Maximum photo file size in bytes (5 MB) */
 const MAX_PHOTO_SIZE_BYTES = 5 * 1024 * 1024;
@@ -158,9 +159,13 @@ export function useClubDetailsState(selectedClub: Club | null) {
 
   // --- Handlers ---
 
-  const handleEditClub = useCallback(() => {
-    setShowEditPanel(true);
-  }, []);
+  const openEditPanel = useCallback(() => setShowEditPanel(true), []);
+  const venueEntry = useVenueDetailsEntry({
+    canEditClub,
+    rolesLoading: rbacLoading || !selectedClub,
+    openEditPanel,
+  });
+  const handleEditClub = venueEntry.openEdit;
 
   // Every action on this club lives in the header Actions menu (MYK9-928; CRUD standard
   // decision 6). Edit sits behind the clubs_update gate the ghost Edit button carried; the
@@ -366,6 +371,8 @@ export function useClubDetailsState(selectedClub: Club | null) {
     showRevokeConfirm,
     setShowRevokeConfirm,
     // Edit panel
+    openOnVenues: venueEntry.openOnVenues,
+    openVenueDetails: venueEntry.openVenueDetails,
     showEditPanel,
     setShowEditPanel,
     handleEditClub,

@@ -20,6 +20,11 @@ let accentLoadingMock = false;
 
 vi.mock('@/components/ui/tabs', () => import('../../../common/__tests__/mockTabs'));
 const showStyle = vi.hoisted(() => ({ current: 'monogram' as string }));
+// The venue card reads the signed-in user; it has its own test.
+vi.mock('@/components/panels/edit/ShowEditVenueDetailsCard', () => ({
+  ShowEditVenueDetailsCard: () => null,
+}));
+
 vi.mock('@/features/premium/stylePicker/useShowStyle', () => ({
   useShowStyle: () => showStyle.current,
 }));

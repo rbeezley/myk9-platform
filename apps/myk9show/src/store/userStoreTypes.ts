@@ -41,10 +41,10 @@ export interface UserStore {
   /** MYK9-3550: server stamp of the saved copy; null once anything else wrote it. */
   directoryStamp: string | null;
   /**
-   * The server has sent or refused the directory on this page, so a saved copy read
-   * late must not replace it. Not saved.
+   * What the server answered on this page, which a saved copy read late must not undo:
+   * 'partial' (a short load) may still take the people it missed. Not saved.
    */
-  fromServer: boolean;
+  serverSaid: 'complete' | 'partial' | 'denied' | null;
 
   // Local-First Actions
   addUser: (userData: UserInput) => Promise<User>;

@@ -46,7 +46,7 @@ export const useUserStore = create<UserStore>()(
         error: null,
         directoryIncomplete: false,
         directoryStamp: null,
-        fromServer: false,
+        serverSaid: null,
 
         // Database-First Implementation
         addUser: async (userData: UserInput): Promise<User> => {
@@ -233,7 +233,7 @@ export const useUserStore = create<UserStore>()(
               const answer = await readDirectoryStamp(reuseFor);
               stamp = answer.stamp;
               // Lost access: drop the copy before the download, which may fail.
-              if (answer.denied) set({ users: [], people: [], fromServer: true });
+              if (answer.denied) set({ users: [], people: [], serverSaid: 'denied' });
               if (
                 stamp !== null &&
                 stamp === get().directoryStamp &&
@@ -288,7 +288,12 @@ export const useUserStore = create<UserStore>()(
               error: null,
               directoryIncomplete: short !== null,
               directoryStamp: short ? null : stamp,
-              fromServer: true,
+              // A short load after a refusal still refuses the saved copy.
+              serverSaid: !short
+                ? 'complete'
+                : get().serverSaid === 'denied'
+                  ? 'denied'
+                  : 'partial',
             });
           } catch (error) {
             const errorMessage = error instanceof Error ? error.message : 'Failed to load users';
@@ -388,7 +393,7 @@ export const useUserStore = create<UserStore>()(
             error: null,
             directoryIncomplete: false,
             directoryStamp: null,
-            fromServer: false,
+            serverSaid: null,
             selectedUser: null,
             isAddUserDialogOpen: false,
             isEditUserDialogOpen: false,
@@ -416,13 +421,18 @@ export const useUserStore = create<UserStore>()(
       // MYK9-2255: a rehydration after a sign-out (this page, or one whose strip
       // failed) must not bring contact details back.
       merge: (persistedState, currentState) => {
-        // MYK9-3550: what the server said on this page beats a copy read after it.
-        if (currentState.fromServer) return currentState;
         // Nothing saved yet arrives as undefined; throwing here left hydration unfinished.
         const persisted = (persistedState ?? {}) as Partial<UserStore>;
         const redact = mustStripContacts();
         const users =
           redact && persisted.users ? stripPeopleContacts(persisted.users) : persisted.users;
+        // MYK9-3550: what the server said on this page beats a copy read after it.
+        const { serverSaid } = currentState;
+        if (serverSaid === 'partial' && users) {
+          const merged = mergeShortDirectoryLoad(currentState.users, users);
+          return { ...currentState, users: merged, people: merged };
+        }
+        if (serverSaid) return currentState;
         return {
           ...currentState,
           ...persisted,

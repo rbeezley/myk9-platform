@@ -30,7 +30,7 @@ describe('userStore directory reuse (MYK9-3550)', () => {
     server.rpc.mockReset();
     server.getAllUsers.mockResolvedValue({ data: [row], error: null, short: null });
     useUserStore.getState().setUsers([] as User[]);
-    useUserStore.setState({ directoryIncomplete: false, fromServer: false });
+    useUserStore.setState({ directoryIncomplete: false, serverSaid: null });
     answer('stamp-1');
     await load();
     server.getAllUsers.mockClear();
@@ -48,7 +48,7 @@ describe('userStore directory reuse (MYK9-3550)', () => {
   it('keeps the stamp with the saved copy, so a reload of the page reuses it', async () => {
     const saved = localStorage.getItem(STORAGE_KEY) as string;
     useUserStore.getState().setUsers([]);
-    useUserStore.setState({ fromServer: false }); // as a fresh page is
+    useUserStore.setState({ serverSaid: null }); // as a fresh page is
     localStorage.setItem(STORAGE_KEY, saved);
     await useUserStore.persist.rehydrate();
 
@@ -172,6 +172,35 @@ describe('userStore directory reuse (MYK9-3550)', () => {
       await settle(load());
 
       expect(useUserStore.getState().users).toEqual([]);
+    });
+
+    it('keeps saved people a short download missed, read late', async () => {
+      server.getAllUsers.mockResolvedValue({
+        data: [{ ...row, id: 'p2', first_name: 'Bea' }],
+        error: null,
+        short: { tableName: 'people_directory', serverCount: 2, deviceCount: 1 },
+      });
+      answer('stamp-2');
+      slowStorage(10_000, 10_000);
+
+      await settle(load());
+
+      const ids = useUserStore.getState().users.map(user => user.id);
+      expect(ids.sort()).toEqual(['p1', 'p2']);
+      expect(useUserStore.getState().people).toEqual(useUserStore.getState().users);
+      expect(useUserStore.getState().directoryIncomplete).toBe(true);
+    });
+
+    // Sign-out must not wait for storage that may never answer.
+    it('removes contacts from memory while the saved copy never reads', async () => {
+      slowStorage(undefined, undefined);
+      await settle(load());
+      expect(phones()).toEqual(['555-0100']);
+
+      void useUserStore.getState().redactContacts();
+
+      expect(phones()).toEqual([undefined]);
+      expect(useUserStore.getState().users).toHaveLength(1);
     });
 
     it('shares one read between overlapping loads', async () => {

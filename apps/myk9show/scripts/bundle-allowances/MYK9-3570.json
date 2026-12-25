@@ -1,5 +1,5 @@
 {
   "issue": "MYK9-3570",
   "kb": 12,
-  "reason": "Cannot shrink: the growth is merged bug fixes and their wording, with no new dependency. Main at 8c67a2b1 built at 13,162.4 of 13,162.2 KB after three merges added 1.5 KB. Open fix PRs measure up to 2.2 KB more each (PR 5902 built at 13,164.4) with more of the approved batch queued, so 12 KB keeps them from failing Build on each other."
+  "reason": "Cannot shrink: merged bug fixes and their wording, no new dependency. Main at 8c67a2b1 failed Build at 13,162.4 KB against a 13,162.2 KB cap. The 12 KB is a judgment, not a measurement: it clears that 0.2 KB and leaves shared room for the approved fix batch still landing, so those merges do not push main over again."
 }

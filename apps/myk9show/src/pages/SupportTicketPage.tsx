@@ -1,7 +1,8 @@
+import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, LifeBuoy } from 'lucide-react';
-import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import { ErrorState } from '@/components/common/ErrorState';
 import { PageHeader } from '@/components/common/PageHeader';
 import { PageShell } from '@/components/common/PageShell';
 import { useAuthContext } from '@/hooks/useAuthContext';
@@ -15,6 +16,16 @@ export default function SupportTicketPage() {
   const ticketId = searchParams.get('ticketId');
   const tickets = useSupportTickets();
   const ticket = tickets.data?.find(item => item.id === ticketId) ?? null;
+  // "Not found" is a claim about the account, so only a read that succeeded may make it,
+  // and not one saved before the link was followed: a newer ticket is missing from that.
+  const [recheckedId, setRecheckedId] = useState<string | null>(null);
+  const needsRecheck = !ticket && !!ticketId && tickets.isSuccess && recheckedId !== ticketId;
+  const { refetch } = tickets;
+  useEffect(() => {
+    if (needsRecheck) void refetch().finally(() => setRecheckedId(ticketId));
+  }, [needsRecheck, refetch, ticketId]);
+  const isReading = !ticket && !tickets.isPaused && (tickets.isFetching || needsRecheck);
+  const readFailed = !ticket && !isReading && (!tickets.isSuccess || tickets.isPaused);
 
   return (
     <PageShell maxWidth="max-w-4xl">
@@ -48,24 +59,22 @@ export default function SupportTicketPage() {
           {ticket && <StatusBadge status={ticket.status} />}
         </div>
 
-        {tickets.isLoading && (
+        {isReading && (
           <div className="mt-6 space-y-2 animate-pulse">
             <div className="h-12 rounded-md bg-muted" />
             <div className="h-32 rounded-md bg-muted" />
           </div>
         )}
 
-        {tickets.error && (
-          <Alert variant="destructive" className="mt-6">
-            <AlertDescription>
-              {tickets.error instanceof Error
-                ? tickets.error.message
-                : 'Could not load your support ticket.'}
-            </AlertDescription>
-          </Alert>
+        {readFailed && (
+          <ErrorState
+            className="mt-6 py-6"
+            message="We couldn't load your ticket."
+            onRetry={() => void refetch()}
+          />
         )}
 
-        {!tickets.isLoading && !ticket && (
+        {!ticket && !isReading && !readFailed && (
           <div className="mt-6 rounded-md border border-border bg-background p-6 text-center">
             <h3 className="text-base font-semibold">Ticket not found</h3>
             <p className="mt-1 text-sm text-muted-foreground">

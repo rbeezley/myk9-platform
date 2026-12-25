@@ -234,9 +234,14 @@ export function useBrowseShowsFilters({
     // Entry status filter
     if (filters.entryStatus !== 'all') {
       filtered = filtered.filter(show => {
-        // Managing asks about the show, not about the manager's own entry in it (MYK9-3562).
-        const hasUserEntries =
-          selectedTab !== 'managing' && userHasEntriesForShow(show.id, entries);
+        // Managing asks about the show, not about the manager's own entry in it, and a draft,
+        // running or finished show is never open for entries (MYK9-3562).
+        const windowBucket =
+          filters.entryStatus === 'open' || filters.entryStatus === 'closing_soon';
+        if (selectedTab === 'managing' && windowBucket) {
+          return matchesManagingView(show, filters.entryStatus);
+        }
+        const hasUserEntries = userHasEntriesForShow(show.id, entries);
         const status = getEntryStatus(show, hasUserEntries);
         // Each bucket names the ONE status it holds. `not_yet_open`,
         // `window_unknown`, `submitted` and `setup_incomplete` match no bucket:

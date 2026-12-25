@@ -441,7 +441,8 @@ describe('useBrowseShowsFilters — Managing view (status) filter (MYK9-798)', (
     const { result } = renderHook(
       () =>
         useBrowseShowsFilters({
-          shows: [show],
+          // A draft with the same window is not open for entries.
+          shows: [show, { ...show, id: 'draft', status: 'draft' }],
           entries,
           userContext: null,
           selectedTab: 'managing',

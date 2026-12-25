@@ -3,7 +3,7 @@ import {
   registeredPageExports,
   resetPageExports,
 } from '@/test/utils/csvDownload';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, onTestFinished, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, act, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
@@ -240,6 +240,14 @@ const defaultFilters: ShowFilters = {
   club: 'all',
   status: 'all',
 };
+
+/** Ended on any clock: a "yesterday" built from UTC reads as today in an American evening. */
+const endedShow = (base: Show): Show => ({
+  ...base,
+  id: 'ended',
+  startDate: '2001-01-10',
+  endDate: '2001-01-11',
+});
 
 /** Set up the mock hooks for a specific user scenario */
 function setupMocks(options: {
@@ -686,9 +694,9 @@ describe('BrowseShowsPage - Tab Rendering Logic', () => {
     });
 
     it("badges a manager's Browse All tab with every upcoming show, not the filtered list", async () => {
-      // mockShows[0] starts tomorrow and mockShows[1] ended two days ago.
+      // mockShows[0] starts tomorrow.
       const upcoming = [1, 2, 3].map(n => ({ ...mockShows[0], id: `next-${n}` }));
-      const shows = [...upcoming, mockShows[1]];
+      const shows = [...upcoming, endedShow(mockShows[0])];
 
       // A secretary, because an exhibitor has no tab strip to carry a badge.
       setupMocks({
@@ -713,11 +721,10 @@ describe('BrowseShowsPage - Tab Rendering Logic', () => {
     });
 
     it('never says "of N" with an N smaller than the current month can show', async () => {
-      const ended = { ...mockShows[1], id: 'ended' };
       const month = new Date().toLocaleDateString('en-CA').slice(0, 7);
       setupMocks({
         user: createMockUser(UserRole.SECRETARY, 'secretary-1'),
-        shows: [mockShows[0], ended],
+        shows: [mockShows[0], endedShow(mockShows[0])],
         filters: { ...defaultFilters, month },
       });
       mockUseBrowseShowsFilters.mockReturnValue({
@@ -729,6 +736,27 @@ describe('BrowseShowsPage - Tab Rendering Logic', () => {
 
       // Two shows in the set, one of them ended: the current month reaches both.
       expect(await screen.findByText('Showing 2 of 2 shows.')).toBeInTheDocument();
+    });
+
+    it("badges a non-manager's selected tab with the list on screen", async () => {
+      setupMocks({
+        user: createMockUser([UserRole.EXHIBITOR, UserRole.JUDGE], 'judge-1'),
+        enhancedShows: [
+          {
+            ...mockShows[0],
+            relationship: ['all' as const],
+            userCanManage: false,
+            userIsJudging: false,
+            userHasEntries: false,
+          },
+        ],
+      });
+
+      renderWithProviders(<BrowseShowsPage />, { route: '/shows?tab=all' });
+
+      await waitFor(() => {
+        expect(screen.getByRole('tab', { name: /browse all/i })).toHaveTextContent('Browse All1');
+      });
     });
 
     it('heads a secretary\'s page "Shows", with one view button and no View select', async () => {
@@ -1047,6 +1075,10 @@ describe('BrowseShowsPage - Tab Rendering Logic', () => {
       renderWithProviders(<BrowseShowsPage />, { route: '/shows?tab=managing' });
 
       // cmdk scrolls its picked row into view; jsdom has no layout.
+      const scrollIntoView = Element.prototype.scrollIntoView;
+      onTestFinished(() => {
+        Element.prototype.scrollIntoView = scrollIntoView;
+      });
       Element.prototype.scrollIntoView = vi.fn();
       await userEvent.click(await screen.findByRole('button', { name: /^Filter/ }));
       // Each row's text is its name, "Selected" when picked, and its own count.

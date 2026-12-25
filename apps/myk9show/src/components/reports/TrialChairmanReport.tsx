@@ -2,16 +2,13 @@ import React from 'react';
 import { formatTrialLabel } from '@myk9/core';
 import type { ReportProps } from '@/lib/reports/types';
 import { formatReportDate } from '@/lib/reports/reportUtils';
+import { trialJudgeNames } from '@/lib/reports/trialJudges';
 
-export const TrialChairmanReport: React.FC<ReportProps> = ({
-  showName,
-  clubName,
-  trial,
-  officials,
-}) => {
+export const TrialChairmanReport: React.FC<ReportProps> = props => {
+  const { showName, clubName, trial, officials } = props;
   const chair = officials?.chairperson ?? null;
   const trialDate = trial?.date ? formatReportDate(trial.date) : '___________';
-  const judgeName = trial?.judgeName ?? '___________';
+  const judgeName = trialJudgeNames(props).join(', ') || '___________';
 
   return (
     <div className="report-page">

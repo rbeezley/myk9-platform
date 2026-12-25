@@ -1,12 +1,13 @@
 import type { ReportProps } from '@/lib/reports/types';
 import type { PdfFormFillValues } from './pdfForm';
 import { AKC_JUDGE_REPORT_FIELDS } from './akcJudgeReportFields';
-import { formattedTrialDate, textOrUndefined, trialEventNumber } from './reportValueHelpers';
+import { formattedTrialDate, textOrUndefined } from './reportValueHelpers';
 
 export function buildAKCJudgeReportValues(props: ReportProps): PdfFormFillValues {
   const text: NonNullable<PdfFormFillValues['text']> = {};
 
-  const eventNumber = trialEventNumber(props);
+  // The AKC event number only, as on the printed page: the trial number is not what AKC assigned.
+  const eventNumber = textOrUndefined(props.trial?.eventNumber);
   if (eventNumber) text[AKC_JUDGE_REPORT_FIELDS.eventNumbers] = eventNumber;
 
   const eventDate = formattedTrialDate(props);

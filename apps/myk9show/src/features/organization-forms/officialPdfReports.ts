@@ -12,6 +12,7 @@ import {
 } from './organizationFormTemplates';
 import { findMissingPdfRequiredFieldLabels } from './pdfFormCompleteness';
 import type { PdfFormFillValues } from './pdfForm';
+import { judgeReportCopies } from '@/lib/reports/trialJudges';
 import {
   buildUKCNoseworkTrialReportValues,
   countUKCNoseworkEntries,
@@ -42,6 +43,8 @@ export interface OfficialPdfReportConfig {
    * form filled only from event details, never sets this and stays downloadable.
    */
   hasEntriesToFill?: (props: ReportProps) => boolean;
+  /** MYK9-3514: a form each judge files for themselves, one filled copy per returned props. */
+  copies?: (props: ReportProps) => ReportProps[];
   templateId: OrganizationFormTemplateId;
   values: (props: ReportProps) => PdfFormFillValues;
 }
@@ -138,6 +141,7 @@ const ASCA_POST_EVENT_EVALUATION_CONFIG = {
 const AKC_JUDGE_REPORT_CONFIG = {
   actionLabel: 'Download AKC Judge PDF',
   filenamePrefix: 'akc-judge-report',
+  copies: judgeReportCopies,
   templateId: 'akc-scent-work-judge-report',
   values: buildAKCJudgeReportValues,
 } as const satisfies OfficialPdfReportConfig;
@@ -202,7 +206,17 @@ export function getOfficialPdfMissingFieldLabels(reportId: string, props: Report
   if (!config) return [];
 
   const template = getOrganizationFormTemplate(config.templateId);
-  return findMissingPdfRequiredFieldLabels(template.requiredFields, config.values(props));
+  const labels = officialPdfCopies(config, props).flatMap(copy =>
+    findMissingPdfRequiredFieldLabels(template.requiredFields, config.values(copy))
+  );
+  return [...new Set(labels)];
+}
+
+export function officialPdfCopies(
+  config: OfficialPdfReportConfig,
+  props: ReportProps
+): ReportProps[] {
+  return config.copies?.(props) ?? [props];
 }
 
 export function buildOfficialPdfFilename(
@@ -210,7 +224,9 @@ export function buildOfficialPdfFilename(
   props: ReportProps
 ): string {
   const trialNumber = sanitizeFilenameToken(props.trial?.trialNumber) || 'trial';
-  return `${config.filenamePrefix}-${trialNumber}.pdf`;
+  // Only a form split by judge needs the name, to keep its files apart.
+  const judge = config.copies ? sanitizeFilenameToken(props.trial?.judgeName) : '';
+  return `${config.filenamePrefix}-${trialNumber}${judge ? `-${judge}` : ''}.pdf`;
 }
 
 function isReportIdWithOfficialPdf(reportId: string): reportId is ReportIdWithOfficialPdf {

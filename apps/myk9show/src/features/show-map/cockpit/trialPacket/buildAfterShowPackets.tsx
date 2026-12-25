@@ -5,7 +5,10 @@ import { getTrialRegistry } from '@/features/registries';
 import { buildAKCScentWorkCertificationPagePdfBytes } from '@/features/organization-forms/akcScentWorkCertificationPage';
 import { getOrganizationFormTemplateUrl } from '@/features/organization-forms/organizationFormTemplates';
 import { buildOfficialPdfBytes } from '@/features/organization-forms/officialPdfDownload';
-import { getOfficialPdfReportConfig } from '@/features/organization-forms/officialPdfReports';
+import {
+  getOfficialPdfReportConfig,
+  officialPdfCopies,
+} from '@/features/organization-forms/officialPdfReports';
 import { renderReportToHtml } from '@/lib/reports/reportRenderer';
 import { getReportById } from '@/lib/reports/reportRegistry';
 import type { TrialOfficials, UKCTrialReportContext } from '@/lib/reports/types';
@@ -142,7 +145,12 @@ export async function buildAfterShowDocuments(input: AfterShowInput): Promise<Af
       } else {
         const config = getOfficialPdfReportConfig(reportId, withContext);
         if (!config) continue;
-        forms.push(await buildOfficialPdfBytes(config, withContext));
+        // All copies or none: a note must not sit beside half of a report.
+        const copies: Uint8Array[] = [];
+        for (const copy of officialPdfCopies(config, withContext)) {
+          copies.push(await buildOfficialPdfBytes(config, copy));
+        }
+        forms.push(...copies);
       }
       formNames.push(report.name);
     } catch {

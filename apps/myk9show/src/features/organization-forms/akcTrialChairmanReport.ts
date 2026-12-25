@@ -1,12 +1,8 @@
 import type { ReportProps } from '@/lib/reports/types';
 import type { PdfFormFillValues } from './pdfForm';
+import { trialJudgeNames } from '@/lib/reports/trialJudges';
 import { AKC_TRIAL_CHAIRMAN_REPORT_FIELDS } from './akcTrialChairmanReportFields';
-import {
-  formattedTrialDate,
-  textOrUndefined,
-  trialEventNumber,
-  uniqueTrialJudgeNames,
-} from './reportValueHelpers';
+import { formattedTrialDate, textOrUndefined, trialEventNumber } from './reportValueHelpers';
 
 const JUDGE_FIELDS = [
   AKC_TRIAL_CHAIRMAN_REPORT_FIELDS.judge1,
@@ -35,9 +31,7 @@ export function buildAKCTrialChairmanReportValues(props: ReportProps): PdfFormFi
   const chairEmail = textOrUndefined(chair?.email);
   if (chairName && chairEmail) text[AKC_TRIAL_CHAIRMAN_REPORT_FIELDS.email] = chairEmail;
 
-  for (const [index, judgeName] of uniqueTrialJudgeNames(props)
-    .slice(0, JUDGE_FIELDS.length)
-    .entries()) {
+  for (const [index, judgeName] of trialJudgeNames(props).slice(0, JUDGE_FIELDS.length).entries()) {
     const field = JUDGE_FIELDS[index];
     if (field) text[field] = judgeName;
   }

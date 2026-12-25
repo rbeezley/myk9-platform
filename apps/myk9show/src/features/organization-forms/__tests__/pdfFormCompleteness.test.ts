@@ -51,7 +51,10 @@ describe('findMissingPdfRequiredFields', () => {
   it('surfaces AKC Judge Report fields intentionally left for the secretary', () => {
     const missing = findMissingPdfRequiredFieldLabels(
       AKC_JUDGE_REPORT_REQUIRED_FIELDS,
-      buildAKCJudgeReportValues(reportProps)
+      buildAKCJudgeReportValues({
+        ...reportProps,
+        trial: { ...reportProps.trial, eventNumber: '2026123401' },
+      })
     );
 
     expect(missing).toEqual(['Location', 'Judge Email']);

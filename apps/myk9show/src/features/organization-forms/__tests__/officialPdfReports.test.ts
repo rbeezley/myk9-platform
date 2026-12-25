@@ -186,7 +186,8 @@ describe('isStaticOfficialPdfReport', () => {
 
 describe('getOfficialPdfMissingFieldLabels', () => {
   it('reuses the generic missing-field warning contract', () => {
-    expect(getOfficialPdfMissingFieldLabels('akc-judge-report', reportProps)).toEqual([
+    const numbered = { ...reportProps, trial: { ...reportProps.trial, eventNumber: '2026/1234' } };
+    expect(getOfficialPdfMissingFieldLabels('akc-judge-report', numbered)).toEqual([
       'Location',
       'Judge Email',
     ]);

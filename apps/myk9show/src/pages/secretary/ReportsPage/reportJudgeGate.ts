@@ -53,9 +53,9 @@ const isCancelledClass = (cls: GateClass): boolean =>
   (cls.status ?? '').toLowerCase() === 'cancelled';
 
 /**
- * The trial-level forms print only the trial's judge, which skips unset classes. So a cancelled
- * class with no judge does not reach the form, unless no class in its trial has a judge at all
- * (then the trial's judge itself is unset).
+ * The trial-level forms print the judges of the classes held. So a cancelled class with no judge
+ * does not reach the form, unless no class in its trial has a judge at all (then the form has no
+ * judge to print).
  */
 function trialFormClassesMissingJudge(
   classes: ReadonlyArray<GateClass>,

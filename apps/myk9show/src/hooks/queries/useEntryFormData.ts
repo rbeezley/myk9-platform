@@ -432,7 +432,8 @@ export function useEntryFormData({
 
   return {
     dogs: query.data?.dogs ?? [],
-    secretary: toEntryFormSecretary(officials.data?.secretary),
+    // A failed re-read keeps the last rows, which may name the old Secretary.
+    secretary: officials.isError ? null : toEntryFormSecretary(officials.data?.secretary),
     secretaryRead,
     secretaryUnread:
       !secretaryRead.hasData || secretaryRead.isError || secretaryRead.fetchStatus === 'fetching',

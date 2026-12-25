@@ -7,7 +7,10 @@ import { renderHook } from '@testing-library/react';
 import { useAKCOfficialPdfAction } from '../useAKCOfficialPdfAction';
 import type { ReportProps } from '@/lib/reports/types';
 
-const read = { secretaryUnread: false, secretaryRead: { isError: false } };
+const read = {
+  secretaryUnread: false,
+  secretaryRead: { isError: false, hasData: true, fetchStatus: 'idle' },
+};
 
 vi.mock('@/hooks/queries/useEntryFormData', () => ({
   useEntryFormData: () => ({
@@ -76,6 +79,17 @@ describe.each([
     expect(action(reportType, registry)?.disabled).toBe(true);
     expect(action(reportType, registry)?.disabledReason).toBe(
       'The show Secretary could not be read. Reload the page to try again.'
+    );
+  });
+
+  it('says to reconnect when offline with no Secretary read yet', () => {
+    Object.assign(read, {
+      secretaryUnread: true,
+      secretaryRead: { isError: false, hasData: false, fetchStatus: 'paused' },
+    });
+    expect(action(reportType, registry)?.disabled).toBe(true);
+    expect(action(reportType, registry)?.disabledReason).toBe(
+      'You are offline. Reconnect to read the show Secretary.'
     );
   });
 });

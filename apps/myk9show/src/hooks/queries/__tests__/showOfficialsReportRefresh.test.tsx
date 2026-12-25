@@ -6,7 +6,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { QueryClientProvider } from '@tanstack/react-query';
 import React from 'react';
-import { createAppQueryClient } from '@/lib/queryClient';
+import { createAppQueryClient, queryKeys } from '@/lib/queryClient';
 import { usePersonnelDraftState } from '@/components/panels/edit/usePersonnelDraft';
 import { useTrialOfficials } from '../useTrialOfficials';
 import { useUKCTrialReportContext } from '../useUKCTrialReportContext';
@@ -164,5 +164,22 @@ describe('officials save refreshes the trial report reads', () => {
     const view = renderHook(useForm, { wrapper });
     await waitFor(() => expect(view.result.current.secretaryRead.isError).toBe(true));
     expect(view.result.current.secretaryUnread).toBe(true);
+  });
+
+  it('drops the old Secretary when the re-read fails', async () => {
+    const client = createAppQueryClient();
+    client.setDefaultOptions({ queries: { retry: false } });
+    const wrapper = ({ children }: { children: React.ReactNode }) =>
+      React.createElement(QueryClientProvider, { client }, children);
+    const view = renderHook(useForm, { wrapper });
+    await waitFor(() => expect(view.result.current.secretary?.name).toBe('Old Secretary'));
+
+    failOfficials = true;
+    await act(async () => {
+      await client.invalidateQueries({ queryKey: queryKeys.showOfficialsReports('show-1') });
+    });
+
+    await waitFor(() => expect(view.result.current.secretaryRead.isError).toBe(true));
+    expect(view.result.current.secretary).toBeNull();
   });
 });

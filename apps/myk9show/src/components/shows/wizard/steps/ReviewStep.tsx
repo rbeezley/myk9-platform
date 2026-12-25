@@ -99,6 +99,9 @@ export const ReviewStep: React.FC<ReviewStepProps> = ({
     }))
   );
   const errors = useMemo(() => {
+    // Nothing is judged mid-save: an add-trials save puts its own trials in the saved list,
+    // where the draft would read as their duplicate.
+    if (isLoading) return [];
     const blocking = getReviewBlockingErrors({
       show,
       trials,
@@ -115,7 +118,7 @@ export const ReviewStep: React.FC<ReviewStepProps> = ({
       if (drawProblem) blocking.push(drawProblem);
     }
     return blocking;
-  }, [show, trials, officialsUnknown, scope, trialView, entryAcceptance, isNewShow]);
+  }, [show, trials, officialsUnknown, scope, trialView, entryAcceptance, isNewShow, isLoading]);
 
   const reportBlockingErrors = () => {
     const [first] = errors;
@@ -167,8 +170,7 @@ export const ReviewStep: React.FC<ReviewStepProps> = ({
       <div className="space-y-6">
         <div className="max-w-6xl mx-auto space-y-6">
           {/* Validation Errors */}
-          {/* Not while saving: an add-trials save would list its own new trials as duplicates. */}
-          {errors.length > 0 && !isLoading && <ReviewErrorCard errors={errors} />}
+          {errors.length > 0 && <ReviewErrorCard errors={errors} />}
 
           <ReviewReadinessNotices
             unassignedPoolJudgeNames={unassignedPoolJudgeNames}

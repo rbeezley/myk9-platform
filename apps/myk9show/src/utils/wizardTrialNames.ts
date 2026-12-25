@@ -98,6 +98,27 @@ export function followWizardTrialNumber(
     : updates.trialNumber;
 }
 
+/** The show's saved trials, as a new draft must be checked against them (MYK9-3516). */
+export function savedTrialSources(
+  trials: readonly {
+    id: string;
+    showId?: string | undefined;
+    name?: string | undefined;
+    trialDate?: string | undefined;
+    eventNumber?: string | undefined;
+  }[],
+  showId: string
+): TrialNameSource[] {
+  return trials
+    .filter(trial => trial.showId === showId)
+    .map(({ id, name, trialDate, eventNumber }) => ({
+      id,
+      name: name ?? '',
+      trialDate: trialDate ?? '',
+      eventNumber,
+    }));
+}
+
 export function getEffectiveTrialNames(
   draftTrials: readonly TrialNameSource[],
   persistedTrials: readonly TrialNameSource[] = []

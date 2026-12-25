@@ -59,7 +59,7 @@ import {
 import { FieldErrorsProvider, useFieldErrorRegistry } from '@/components/forms';
 import { useFailedNextFeedback } from './ShowCreationWizard/useFailedNextFeedback';
 import { failedNextAnnouncement } from './ShowCreationWizard/failedNextAnnouncement';
-import { createWizardTrialView } from '@/utils/wizardTrialNames';
+import { createWizardTrialView, savedTrialSources } from '@/utils/wizardTrialNames';
 import { isShowListingLive } from '@/features/show-workbench/publishReadiness';
 
 const NO_RETAINED_CLASSES: readonly never[] = [];
@@ -153,16 +153,7 @@ const ShowCreationWizardPageContent: React.FC = () => {
   if (existingTrialsReady) trialsReadyOnceRef.current = true;
   const persistedNameSources = useMemo(
     () =>
-      editMode?.mode === 'add-trials'
-        ? existingTrials
-            .filter(trial => trial.showId === editMode.showId)
-            .map(trial => ({
-              id: trial.id,
-              name: trial.name ?? '',
-              eventNumber: trial.eventNumber,
-              trialDate: trial.trialDate ?? '',
-            }))
-        : [],
+      editMode?.mode === 'add-trials' ? savedTrialSources(existingTrials, editMode.showId) : [],
     [editMode, existingTrials]
   );
   const trialView = useMemo(

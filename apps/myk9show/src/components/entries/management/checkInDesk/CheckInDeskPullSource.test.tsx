@@ -14,6 +14,7 @@ import type { EntryManagementEntry } from '@/types/entry-management-types';
 import { rowToEntry, type EntryRow } from '@/services/replication/ReplicatedEntriesTable.mapper';
 import { projectReplicatedToDeskEntry } from './pullSourceTestUtils';
 import { CheckInDesk } from './CheckInDesk';
+import { pickExhibitor } from './storedRowsTestUtils';
 
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock('@/services/database/entries/flaggedPull', () => ({ clearFlaggedPull: vi.fn() }));
@@ -103,6 +104,7 @@ describe('the flagged-pull line names who flagged it (MYK9-1757)', () => {
     ['something-new', FLAGGED],
   ])('source %s reads "%s"', (source, line) => {
     render(<CheckInDesk {...deskProps} entries={[poppy(source)]} />);
+    pickExhibitor();
 
     const card = screen.getByRole('article', { name: 'Poppy' });
     expect(within(card).getByText(new RegExp(`^${line.replace('.', '\\.')}`))).toBeVisible();
@@ -188,6 +190,8 @@ describe('a re-flag after a Clear is credited to the new flagger (createAppQuery
       </>,
       { queryClient }
     );
+    await screen.findByRole('list', { name: 'Exhibitors' });
+    pickExhibitor();
 
     // Positive control: the first flag is the exhibitor's.
     expect(await screen.findByText(new RegExp(`^${EXHIBITOR}`))).toBeVisible();

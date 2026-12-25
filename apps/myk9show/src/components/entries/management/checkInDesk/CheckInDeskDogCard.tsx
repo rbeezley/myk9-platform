@@ -7,7 +7,9 @@ import { Button } from '@/components/ui/button';
 import { ArmbandBadge } from '@/components/common/ArmbandBadge';
 import { StatusPickerDialog } from '@/components/common/StatusPickerDialog';
 import { StatusBadge } from '@/components/status';
+import { cn } from '@/lib/utils';
 import type { CheckInDeskDog } from './checkInDeskModel';
+import { ARRIVED } from './checkInDeskDay';
 import { deskClassLine } from './deskClassLine';
 import { deskPutBackReason, flaggedPullLabel, isFlaggedPull } from './deskStatus';
 import { useIsOnline } from '@/hooks/useNetworkStatus';
@@ -20,6 +22,10 @@ import {
 interface CheckInDeskDogCardProps {
   dog: CheckInDeskDog;
   personName: string;
+  /** The chosen day's runs; the dog's others wait behind "View all days". Absent shows every run. */
+  shownRowIds?: ReadonlySet<string>;
+  /** False while another day is on screen: one-tap check-in is for today only. */
+  allowCheckIn?: boolean;
   busyIds: ReadonlySet<string>;
   /** A failed write for one of this dog's classes, shown on the card where the secretary is. */
   error: string | null;
@@ -33,13 +39,6 @@ interface CheckInDeskDogCardProps {
   onClearFlag: (row: PeopleRosterClassRow) => void;
 }
 
-/** A dog checked in, at the gate or called to it has arrived; Conflict and Pulled have not. */
-const ARRIVED_STATUSES: ReadonlySet<CheckInStatus> = new Set([
-  'checked-in',
-  'at-gate',
-  'come-to-gate',
-]);
-
 /**
  * One dog on the Check-in desk (MYK9-1736): the armband badge the entry cards use, one tap to
  * check the dog in to everything waiting today, and a tappable status per class for the
@@ -49,6 +48,8 @@ const ARRIVED_STATUSES: ReadonlySet<CheckInStatus> = new Set([
 export function CheckInDeskDogCard({
   dog,
   personName,
+  shownRowIds,
+  allowCheckIn = true,
   busyIds,
   error,
   onCheckIn,
@@ -64,6 +65,10 @@ export function CheckInDeskDogCard({
   const pickerRow = dog.rows.find(row => row.entryId === pickerId && row.deskStatusEditable);
   // Forget the closed picker too, so it never reopens on its own if the class comes back.
   if (pickerId && !pickerRow) setPickerId(null);
+  const [allDays, setAllDays] = useState(false);
+  const shownRows =
+    !shownRowIds || allDays ? dog.rows : dog.rows.filter(row => shownRowIds.has(row.id));
+  const hiddenCount = dog.rows.length - shownRows.length;
   const busy = dog.rows.some(row => busyIds.has(row.entryId));
   // Judged over the classes the desk handles today: another day's class or a real Pull never
   // keeps the confirmation away. A flagged pull or a Conflict does, since it needs the secretary.
@@ -71,35 +76,38 @@ export function CheckInDeskDogCard({
   // A dog with classes on other days: the tap covers today only. The button always says "today"
   // and how many runs (MYK9-2963); other days' lines are marked (MYK9-2960).
   const multiDay = dog.rows.some(row => row.dayLabel);
-  const allCheckedIn =
-    deskRows.length > 0 && deskRows.every(row => ARRIVED_STATUSES.has(row.checkInStatus));
+  const allCheckedIn = deskRows.length > 0 && deskRows.every(row => ARRIVED.has(row.checkInStatus));
 
   return (
-    <article aria-label={dog.dogName} className="rounded-lg border bg-card p-2.5">
+    <article
+      aria-label={dog.dogName}
+      className={cn('rounded-lg border bg-card p-3', allCheckedIn && 'bg-muted/50')}
+    >
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <ArmbandBadge armband={dog.armband} className="h-10 min-w-10" />
+        <ArmbandBadge armband={dog.armband} className="h-12 min-w-12 text-lg" />
         {/* The name keeps room (basis-32) so a long action wraps below it on a phone instead of crushing the name (MYK9-3104). */}
         <p className="min-w-0 flex-1 basis-32 break-words font-semibold">{dog.dogName}</p>
-        {dog.pendingEntryIds.length > 0 ? (
+        {allowCheckIn && dog.pendingEntryIds.length > 0 ? (
           <Button
             type="button"
+            data-checkin-primary
             size="sm"
-            className="min-h-11 shrink-0 px-4 max-sm:w-full"
+            className="h-auto min-h-12 shrink-0 whitespace-normal px-4 py-2 max-sm:w-full max-sm:px-2"
             disabled={busy}
             aria-label={checkInDogAriaLabel(dog.dogName, dog.pendingEntryIds.length)}
             onClick={() => onCheckIn(dog)}
           >
             {busy ? 'Checking in...' : checkInDogLabel(dog.pendingEntryIds.length)}
           </Button>
-        ) : allCheckedIn ? (
+        ) : allowCheckIn && allCheckedIn ? (
           <span className="flex shrink-0 items-center gap-1 text-sm font-medium text-success">
             <Check className="h-4 w-4" aria-hidden="true" />
             Checked in
           </span>
         ) : null}
       </div>
-      <ul className="mt-2 space-y-1 sm:pl-[3.25rem]">
-        {dog.rows.map(row => {
+      <ul className="mt-2 space-y-1 sm:pl-[3.75rem]">
+        {shownRows.map(row => {
           const putBackReason = deskPutBackReason(row, isOnline);
           const badge = (
             <StatusChange value={row.statusLabel}>
@@ -180,6 +188,21 @@ export function CheckInDeskDogCard({
           );
         })}
       </ul>
+      {shownRows.length === 0 && (
+        <p className="mt-2 text-sm text-muted-foreground">No runs on this day.</p>
+      )}
+      {(hiddenCount > 0 || allDays) && (
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className="mt-1 min-h-11"
+          aria-expanded={allDays}
+          onClick={() => setAllDays(value => !value)}
+        >
+          {allDays ? 'Show this day only' : `View all days (+${hiddenCount})`}
+        </Button>
+      )}
       {error && (
         <p
           role="alert"

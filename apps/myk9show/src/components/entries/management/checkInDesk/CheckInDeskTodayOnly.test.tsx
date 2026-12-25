@@ -5,6 +5,7 @@ import { EntryStatus, PaymentStatus } from '@/types/show-registration-types';
 import type { CheckInStatus } from '@myk9/core';
 import type { EntryManagementEntry } from '@/types/entry-management-types';
 import { CheckInDesk } from './CheckInDesk';
+import { pickExhibitor } from './storedRowsTestUtils';
 
 const h = vi.hoisted(() => ({ updateReplicatedCheckInStatus: vi.fn() }));
 
@@ -115,6 +116,7 @@ describe('Check-in desk says one tap covers today only (MYK9-2960)', () => {
     const { user } = render(
       <CheckInDesk {...props} currentDate={NOW} entries={[entry('dog-1', 'Poppy', 'conflict')]} />
     );
+    pickExhibitor();
     const card = screen.getByRole('article', { name: 'Poppy' });
     expect(within(card).getByText('Today')).toBeInTheDocument();
     const button = within(card).getByRole('button', {
@@ -138,6 +140,7 @@ describe('Check-in desk says one tap covers today only (MYK9-2960)', () => {
           entries={[entry('dog-1', 'Poppy', 'no-status', [['class-3', status]])]}
         />
       );
+      pickExhibitor();
       const card = screen.getByRole('article', { name: 'Poppy' });
       expect(within(card).getAllByText('Today')).toHaveLength(1);
     }
@@ -151,8 +154,9 @@ describe('Check-in desk says one tap covers today only (MYK9-2960)', () => {
         entries={[entry('dog-1', 'Poppy', 'no-status'), entry('dog-2', 'Rex', 'no-status')]}
       />
     );
+    pickExhibitor();
     expect(
-      screen.getByRole('button', { name: "Check in all 2 dogs today, today's classes only" })
-    ).toHaveTextContent('Check in all 2 dogs today');
+      screen.getByRole('button', { name: "Check in both dogs today, today's classes only" })
+    ).toHaveTextContent('Check in both dogs today');
   });
 });

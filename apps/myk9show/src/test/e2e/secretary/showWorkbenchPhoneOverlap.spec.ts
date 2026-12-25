@@ -222,6 +222,9 @@ test('375x812: the Check-in desk shows every dog name whole', async ({ page }) =
   await openAt375(page, getCheckInDeskHref({ showId: LIVE_SECRETARY_SHOW_ID }));
   await expectShowToolsClearOfBell(page);
 
+  const exhibitors = page.getByRole('list', { name: 'Exhibitors' }).getByRole('button');
+  await exhibitors.first().click({ timeout: 60_000 });
+
   // One card per dog, labelled with the dog's name, which is the card's only paragraph heading it.
   const cards = page.getByRole('article');
   await expect(cards.first()).toBeVisible({ timeout: 60_000 });

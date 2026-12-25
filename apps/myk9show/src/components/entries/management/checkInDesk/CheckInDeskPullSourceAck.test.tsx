@@ -19,6 +19,7 @@ import {
   type SecretaryEntryRelations,
 } from '@/services/database/entries/secretaryReadReplication';
 import { CheckInDesk } from './CheckInDesk';
+import { pickExhibitor } from './storedRowsTestUtils';
 import { projectReplicatedToDeskEntry } from './pullSourceTestUtils';
 
 vi.mock('@myk9/core', async importOriginal => ({
@@ -149,6 +150,7 @@ describe('upload acknowledgement does not resurrect the earlier flagger', () => 
         entries={[projectReplicatedToDeskEntry(acked)]}
       />
     );
+    pickExhibitor();
     const card = screen.getByRole('article', { name: 'Poppy' });
     expect(within(card).getByText(/^Flagged as pulled\./)).toBeVisible();
     expect(screen.queryByText(/exhibitor flagged/)).not.toBeInTheDocument();

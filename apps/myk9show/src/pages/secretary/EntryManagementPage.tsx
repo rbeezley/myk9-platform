@@ -422,9 +422,7 @@ const EntryManagementPage: React.FC = () => {
           Move-ups, Registration number needed, Waitlist), Export CSV and Add late
           entry are rows of the header Actions menu (`useEntryManagementHeaderActions`). A list
           swaps this toolbar for its own title and a way back. */}
-        {selectedShowId && cockpitUrl.state.tab === 'exceptions' && (
-          <EntryListViewHeader exception={cockpitUrl.state.exception} />
-        )}
+        {selectedShowId && <EntryListViewHeader showId={selectedShowId} state={cockpitUrl.state} />}
         {selectedShowId && cockpitUrl.state.tab === 'registrations' && missedClassId && (
           <CarriedClassNotice
             name={trialClassScope.classNameById.get(missedClassId) ?? undefined}

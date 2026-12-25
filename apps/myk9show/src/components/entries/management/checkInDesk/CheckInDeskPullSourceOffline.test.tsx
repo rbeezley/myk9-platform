@@ -21,6 +21,7 @@ import {
 import { rowToEntry, type EntryRow } from '@/services/replication/ReplicatedEntriesTable.mapper';
 import { ENTRY_DIRTY_ROW_COMPARE_POLICY } from '@/services/replication/entriesDirtyRowComparePolicy';
 import { CheckInDesk } from './CheckInDesk';
+import { pickExhibitor } from './storedRowsTestUtils';
 import { projectReplicatedToDeskEntry } from './pullSourceTestUtils';
 
 vi.mock('@myk9/core', async importOriginal => ({
@@ -120,6 +121,7 @@ describe('offline clear then re-flag never credits the earlier flagger', () => {
         entries={[projectReplicatedToDeskEntry(row as ReplicatedEntry)]}
       />
     );
+    pickExhibitor();
     const card = screen.getByRole('article', { name: 'Poppy' });
     expect(within(card).getByText(/^Flagged as pulled\./)).toBeVisible();
     expect(screen.queryByText(/exhibitor flagged/)).not.toBeInTheDocument();
@@ -143,6 +145,7 @@ describe('offline clear then re-flag never credits the earlier flagger', () => {
         entries={[projectReplicatedToDeskEntry(seed)]}
       />
     );
+    pickExhibitor();
     expect(screen.getByText(/^The exhibitor flagged this pull\./)).toBeVisible();
   });
 
@@ -264,6 +267,7 @@ describe('reconnect: the pull source is server-owned in dirty-row reconciliation
         entries={[projectReplicatedToDeskEntry(reconciled as unknown as ReplicatedEntry)]}
       />
     );
+    pickExhibitor();
     expect(screen.getByText(/^Ringside staff flagged this pull\./)).toBeVisible();
   });
 });

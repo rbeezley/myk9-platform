@@ -8,7 +8,7 @@ import type { CheckInStatus } from '@myk9/core';
 import type { EntryManagementEntry } from '@/types/entry-management-types';
 import { CheckInDesk } from './CheckInDesk';
 import { resetReplica, writeReplicaRow } from './storedRowsReplica';
-import { StoredRowsDesk } from './storedRowsTestUtils';
+import { StoredRowsDesk, pickExhibitor } from './storedRowsTestUtils';
 import { buildCheckInDeskClasses } from './checkInDeskModel';
 import type { Trial } from '@/components/trials/types/trial.types';
 
@@ -177,13 +177,15 @@ function storeWrites() {
 }
 
 function renderDesk(entries: EntryManagementEntry[], route = '/shows/show-1/entries') {
-  return render(
+  const view = render(
     <>
       <StoredEntriesDesk initial={entries} />
       <Probe />
     </>,
     { initialRoute: route }
   );
+  pickExhibitor();
+  return view;
 }
 
 describe('CheckInDesk', () => {
@@ -204,6 +206,7 @@ describe('CheckInDesk', () => {
     expect(alice).toHaveTextContent('Trial 1');
     expect(alice).toHaveTextContent('9:00');
     expect(alice).toHaveTextContent('Not checked in');
+    pickExhibitor('Bea Handler');
     const beaRow = screen.getByRole('region', { name: 'Bea Handler' });
     expect(beaRow).toHaveTextContent('208');
     expect(beaRow).toHaveTextContent('Checked-in');
@@ -218,11 +221,13 @@ describe('CheckInDesk', () => {
       classes: [{ ...poppyInterior().classes[0]!, id: 'entry-4' }],
     });
     renderDesk([cooper, entry(), bea()]);
+    pickExhibitor('Alice Martin');
 
     const alice = screen.getByRole('region', { name: 'Alice Martin' });
     expect(within(alice).getByText(/^First class:/)).toHaveTextContent(
       'First class: Container Novice A · Trial 1 · 9:00 AM (Poppy)'
     );
+    pickExhibitor('Bea Handler');
     expect(
       within(screen.getByRole('region', { name: 'Bea Handler' })).getByText(/^First class:/)
     ).toHaveTextContent('First class: Interior Novice A · Trial 1 · 10:30 AM (Biscuit)');
@@ -375,7 +380,7 @@ describe('CheckInDesk', () => {
     });
     const { user } = renderDesk([entry(), second, waitlisted]);
 
-    await user.click(screen.getByRole('button', { name: 'Check in all 2 dogs' }));
+    await user.click(screen.getByRole('button', { name: 'Check in both dogs' }));
 
     await waitFor(() => expect(h.updateReplicatedCheckInStatus).toHaveBeenCalledTimes(2));
     expect(h.updateReplicatedCheckInStatus).toHaveBeenCalledWith('entry-1', 'checked-in');
@@ -395,12 +400,13 @@ describe('CheckInDesk', () => {
 
   it('opens on the not-checked-in filter from the URL and writes it back', async () => {
     const { user } = renderDesk([entry(), bea()], '/shows/show-1/entries?checkin=pending');
+    const list = () => screen.getByRole('list', { name: 'Exhibitors' });
 
-    expect(screen.getByRole('region', { name: 'Alice Martin' })).toBeInTheDocument();
-    expect(screen.queryByRole('region', { name: 'Bea Handler' })).not.toBeInTheDocument();
+    expect(within(list()).getByRole('button', { name: /^Alice Martin/ })).toBeInTheDocument();
+    expect(within(list()).queryByRole('button', { name: /^Bea Handler/ })).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /show all/i }));
-    expect(screen.getByRole('region', { name: 'Bea Handler' })).toBeInTheDocument();
+    expect(within(list()).getByRole('button', { name: /^Bea Handler/ })).toBeInTheDocument();
     expect(screen.getByTestId('location').textContent).not.toContain('checkin');
   });
 
@@ -426,6 +432,7 @@ describe('CheckInDesk', () => {
         currentDate={NOW}
       />
     );
+    pickExhibitor();
     expect(screen.getByRole('region', { name: 'Alice Martin' })).toHaveTextContent(
       'Flagged pulled'
     );
@@ -444,6 +451,7 @@ describe('CheckInDesk', () => {
         currentDate={NOW}
       />
     );
+    pickExhibitor();
     await user.click(screen.getByRole('button', { name: /^Check in \d+ runs? today, Poppy$/ }));
 
     await waitFor(() => expect(onRefreshEntries).toHaveBeenCalledTimes(1));
@@ -461,6 +469,7 @@ describe('CheckInDesk', () => {
     storeWrites();
     const refresh = vi.fn(reRead);
     const { user } = render(<StoredRowsDesk initial={[entry()]} reRead={refresh} />);
+    pickExhibitor();
 
     await user.click(screen.getByRole('button', { name: /^Check in \d+ runs? today, Poppy$/ }));
 
@@ -478,6 +487,7 @@ describe('CheckInDesk', () => {
     const { user } = render(
       <StoredRowsDesk initial={[entry()]} reRead={() => new Promise<void>(() => {})} />
     );
+    pickExhibitor();
     await user.click(screen.getByRole('button', { name: /^Check in \d+ runs? today, Poppy$/ }));
     await user.click(await screen.findByRole('button', { name: /^Change status for Poppy/ }));
     const picker = await screen.findByRole('dialog');
@@ -520,6 +530,7 @@ describe('CheckInDesk — runs already underway (MYK9-1690)', () => {
     'shows a %s run as %s with no Check in button (changeable: %s)',
     (status, label, changeable) => {
       render(<CheckInDesk {...props} entries={[at('entry-1', 'class-1', status)]} />);
+      pickExhibitor();
       const region = screen.getByRole('region', { name: 'Alice Martin' });
       expect(region).toHaveTextContent(label);
       expect(region).not.toHaveTextContent('Not checked in');
@@ -540,6 +551,7 @@ describe('CheckInDesk — runs already underway (MYK9-1690)', () => {
         entries={[at('entry-1', 'class-1', 'at-gate'), at('entry-3', 'class-2', 'no-status')]}
       />
     );
+    pickExhibitor();
 
     await user.click(screen.getByRole('button', { name: /^Check in \d+ runs? today, Poppy$/ }));
 

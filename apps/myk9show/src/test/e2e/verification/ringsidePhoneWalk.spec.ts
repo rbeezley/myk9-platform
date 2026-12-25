@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { TEST_USERS } from '../helpers/testUsers';
 import { disposableClass, registerDisposableProofHooks } from './disposableClass';
 import {
@@ -197,6 +197,12 @@ test('Scoresheet header at 390 px offline keeps the dog name on one line (MYK9-2
   await evidence(info, 'phone-390-offline-header', { viewport: PHONE_390, offline });
 });
 
+/** At phone width the desk is a list first: the search picks the one match and Enter opens it. */
+async function openDeskExhibitor(search: Locator, dogName: string) {
+  await search.fill(dogName);
+  await search.press('Enter');
+}
+
 test('Check-in desk at 375 px: check in, clear a flagged pull, undo (MYK9-1787)', async ({
   browser,
 }, info) => {
@@ -213,7 +219,7 @@ test('Check-in desk at 375 px: check in, clear a flagged pull, undo (MYK9-1787)'
   const page = secretary.page;
   const search = page.getByRole('textbox', { name: 'Search name, dog, armband' });
   await expect(search).toBeVisible({ timeout: 60_000 });
-  await search.fill('Willow');
+  await openDeskExhibitor(search, 'Willow');
   const dog = page.getByRole('article', { name: 'Willow', exact: true });
   const checkIn = dog.getByRole('button', { name: /^Check in \d+ runs? today, Willow/ });
   await expect(checkIn).toBeVisible({ timeout: 60_000 });
@@ -235,7 +241,7 @@ test('Check-in desk at 375 px: check in, clear a flagged pull, undo (MYK9-1787)'
   await setState(client, f.willowId, { check_in_status: 'pulled' });
   await page.goto(`/shows/${f.showId}/entries?tab=exceptions&exception=check-in`);
   await expect(search).toBeVisible({ timeout: 60_000 });
-  await search.fill('Willow');
+  await openDeskExhibitor(search, 'Willow');
   const clearFlag = dog.getByRole('button', { name: /^Clear the pull flag for Willow, / });
   await expect(clearFlag).toBeVisible({ timeout: 60_000 });
   await expectFitsPhone(page, 'check-in desk, flagged pull');
@@ -328,8 +334,9 @@ test('Check-in desk status picker tells repeated classes apart by day and trial 
   const page = secretary.page;
   const search = page.getByRole('textbox', { name: 'Search name, dog, armband' });
   await expect(search).toBeVisible({ timeout: 60_000 });
-  await search.fill('Willow');
+  await openDeskExhibitor(search, 'Willow');
   const dog = page.getByRole('article', { name: 'Willow', exact: true });
+  await dog.getByRole('button', { name: /^View all days/ }).click();
   const changeButtons = dog.getByRole('button', { name: /^Change status for Willow, / });
   // Scored entries (left by the specs that run before this one) get no status button, so wait
   // for the other days' rows themselves, not for a count of every entry.

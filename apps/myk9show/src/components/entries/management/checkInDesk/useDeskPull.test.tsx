@@ -6,7 +6,7 @@ import { EntryStatus, PaymentStatus } from '@/types/show-registration-types';
 import type { EntryManagementEntry } from '@/types/entry-management-types';
 import { CheckInDesk } from './CheckInDesk';
 import { resetReplica, writeReplicaRow } from './storedRowsReplica';
-import { StoredRowsDesk } from './storedRowsTestUtils';
+import { StoredRowsDesk, pickExhibitor } from './storedRowsTestUtils';
 
 const h = vi.hoisted(() => ({
   updateReplicatedCheckInStatus: vi.fn(),
@@ -127,6 +127,7 @@ describe('Pulled on the Check-in desk is the real Pull (MYK9-1749)', () => {
         currentDate={NOW}
       />
     );
+    pickExhibitor();
     await choosePulled(user);
 
     const confirm = await screen.findByRole('dialog', { name: 'Pull Poppy?' });
@@ -171,6 +172,7 @@ describe('Pulled on the Check-in desk is the real Pull (MYK9-1749)', () => {
         currentDate={NOW}
       />
     );
+    pickExhibitor();
     await choosePulled(user);
     const confirm = await screen.findByRole('dialog', { name: 'Pull Poppy?' });
     await user.click(within(confirm).getByRole('button', { name: 'Pull' }));
@@ -199,8 +201,8 @@ describe('Pulled on the Check-in desk is the real Pull (MYK9-1749)', () => {
       armbandNumber: '115',
       classes: [{ ...poppy.classes[0]!, id: 'entry-2' }],
     };
-    const renderDesk = (onRefreshEntries: () => Promise<void>) =>
-      render(
+    const renderDesk = (onRefreshEntries: () => Promise<void>) => {
+      const view = render(
         <CheckInDesk
           showId="show-1"
           entries={[poppy, pip]}
@@ -211,6 +213,9 @@ describe('Pulled on the Check-in desk is the real Pull (MYK9-1749)', () => {
           currentDate={NOW}
         />
       );
+      pickExhibitor();
+      return view;
+    };
     const pullDog = async (user: ReturnType<typeof render>['user'], dog: string) => {
       await user.click(
         screen.getByRole('button', { name: new RegExp(`^Change status for ${dog}`) })
@@ -279,6 +284,7 @@ describe('Pulled on the Check-in desk is the real Pull (MYK9-1749)', () => {
       const { user } = render(
         <StoredRowsDesk initial={[poppy]} reRead={() => Promise.reject(new Error('not synced'))} />
       );
+      pickExhibitor();
       await pullDog(user, 'Poppy');
 
       await waitFor(() =>
@@ -316,6 +322,7 @@ describe('Pulled on the Check-in desk is the real Pull (MYK9-1749)', () => {
           currentDate={NOW}
         />
       );
+      pickExhibitor();
       await choosePulled(user);
       const confirm = await screen.findByRole('dialog', { name: 'Pull Poppy?' });
       await user.click(within(confirm).getByRole('button', { name: 'Pull' }));
@@ -341,6 +348,7 @@ describe('Pulled on the Check-in desk is the real Pull (MYK9-1749)', () => {
         currentDate={NOW}
       />
     );
+    pickExhibitor();
     await choosePulled(user);
     const confirm = await screen.findByRole('dialog', { name: 'Pull Poppy?' });
     await user.click(within(confirm).getByRole('button', { name: 'Cancel' }));
@@ -361,6 +369,7 @@ describe('Pulled on the Check-in desk is the real Pull (MYK9-1749)', () => {
       currentDate: NOW,
     };
     const { user, rerender } = render(<CheckInDesk {...props} entries={[poppy]} />);
+    pickExhibitor();
     await choosePulled(user);
     expect(await screen.findByRole('dialog', { name: 'Pull Poppy?' })).toBeInTheDocument();
 
@@ -406,6 +415,7 @@ describe('Putting a pulled class back from the desk (MYK9-1749)', () => {
 
   it('asks first, then puts an accepted entry back with Entries’ own Accept', async () => {
     const { user } = render(<CheckInDesk {...props} currentDate={NOW} entries={[pulledPoppy]} />);
+    pickExhibitor();
     const confirm = await openPutBack(user);
     expect(h.changeSecretaryEntryStatus).not.toHaveBeenCalled();
     await user.click(within(confirm).getByRole('button', { name: 'Put back' }));
@@ -434,6 +444,7 @@ describe('Putting a pulled class back from the desk (MYK9-1749)', () => {
         reRead={() => Promise.reject(new Error('not synced'))}
       />
     );
+    pickExhibitor();
     const confirm = await openPutBack(user);
     await user.click(within(confirm).getByRole('button', { name: 'Put back' }));
 
@@ -448,6 +459,7 @@ describe('Putting a pulled class back from the desk (MYK9-1749)', () => {
     async before => {
       h.getEntryStatusHistory.mockResolvedValue(history(before));
       const { user } = render(<CheckInDesk {...props} currentDate={NOW} entries={[pulledPoppy]} />);
+      pickExhibitor();
       const confirm = await openPutBack(user);
       await user.click(within(confirm).getByRole('button', { name: 'Put back' }));
 
@@ -464,6 +476,7 @@ describe('Putting a pulled class back from the desk (MYK9-1749)', () => {
         entries={[{ ...pulledPoppy, refundDecision: 'denied' }]}
       />
     );
+    pickExhibitor();
     expect(screen.getByRole('article', { name: 'Poppy' })).toHaveTextContent(
       'Pulled · refund decided, see Entries'
     );

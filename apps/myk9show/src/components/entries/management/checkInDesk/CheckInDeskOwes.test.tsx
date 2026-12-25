@@ -4,6 +4,7 @@ import { render } from '@/test/utils/testUtils';
 import { EntryStatus, PaymentStatus } from '@/types/show-registration-types';
 import type { EntryManagementEntry } from '@/types/entry-management-types';
 import { CheckInDesk } from './CheckInDesk';
+import { pickExhibitor } from './storedRowsTestUtils';
 
 vi.mock('@/pages/secretary/useShowDeskScheduleRead', () => ({
   useShowDeskScheduleRead: () => ({
@@ -70,7 +71,7 @@ function entry(overrides: Partial<EntryManagementEntry> = {}): EntryManagementEn
 }
 
 function renderDesk(entries: EntryManagementEntry[]) {
-  return render(
+  const view = render(
     <CheckInDesk
       showId="show-1"
       entries={entries}
@@ -80,6 +81,8 @@ function renderDesk(entries: EntryManagementEntry[]) {
       currentDate={NOW}
     />
   );
+  pickExhibitor();
+  return view;
 }
 
 describe('CheckInDesk money (MYK9-1937)', () => {

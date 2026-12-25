@@ -2,7 +2,12 @@ import { describe, expect, it } from 'vitest';
 import type { CheckInStatus } from '@myk9/core';
 import { EntryStatus, PaymentStatus } from '@/types/show-registration-types';
 import type { EntryManagementEntry } from '@/types/entry-management-types';
-import { buildCheckInDeskPeople, groupCheckInDeskDogs } from './checkInDeskModel';
+import {
+  buildCheckInDeskPeople,
+  groupCheckInDeskDogs,
+  readCheckInFilter,
+  writeCheckInFilter,
+} from './checkInDeskModel';
 import type { PeopleRosterClassInfo } from './peopleRoster';
 import {
   PUT_BACK_OFFLINE_REASON,
@@ -280,5 +285,13 @@ describe('deskPutBackReason (MYK9-2038)', () => {
     expect(deskPutBackReason(settled, true)).toBe(PUT_BACK_SETTLED_REASON);
     expect(deskPutBackReason(settled, false)).toBe(PUT_BACK_SETTLED_REASON);
     expect(deskPutBackReason({ deskCanUnpull: false, putBackReason: null }, false)).toBeNull();
+  });
+});
+
+describe('check-in filter in the address', () => {
+  it.each(['all', 'not-checked-in', 'checked-in'] as const)('reads back %s', filter => {
+    const written = writeCheckInFilter(new URLSearchParams('tab=exceptions'), filter);
+    expect(readCheckInFilter(written)).toBe(filter);
+    expect(written.get('tab')).toBe('exceptions');
   });
 });

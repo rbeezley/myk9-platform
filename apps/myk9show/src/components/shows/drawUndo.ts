@@ -72,10 +72,12 @@ export function useUndoDraw(showId: string) {
       });
       if (error) throw error;
     },
-    // Awaited, so she cannot run the draw again while this device still lists the removed places.
-    onSettled: async () => {
-      await rereadAfterUndo(showId);
-      invalidateAfterDraw(queryClient, showId);
+    // A success waits for the re-read, so she cannot run the draw again while this device still lists
+    // the removed places. A failure is reported at once: on a dropped connection the reads retry for
+    // a long time, and they still run behind it in case the server had committed.
+    onSettled: (_data, error) => {
+      const caughtUp = rereadAfterUndo(showId).then(() => invalidateAfterDraw(queryClient, showId));
+      return error ? undefined : caughtUp;
     },
   });
 }

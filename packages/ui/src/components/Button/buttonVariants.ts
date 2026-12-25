@@ -48,8 +48,9 @@ export const buttonVariants = cva(
         success: 'bg-success text-success-foreground hover:bg-success/90',
         // Warning (waitlist/caution actions)
         warning: 'bg-warning text-warning-foreground hover:bg-warning/90',
-        // Outline button - matches myK9Q dialog-button-secondary
-        outline: 'border border-border bg-secondary text-secondary-foreground hover:bg-muted',
+        // Outline button: the secondary action. A bordered card surface, never a
+        // grey fill, which reads as disabled (MYK9-3592).
+        outline: 'border border-border bg-card text-card-foreground hover:bg-muted',
         // Secondary button - muted background
         secondary: 'bg-muted text-muted-foreground hover:bg-muted/80',
         // Ghost button

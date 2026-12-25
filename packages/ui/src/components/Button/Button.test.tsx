@@ -192,6 +192,15 @@ describe('buttonVariants', () => {
     expect(defaultClasses).not.toBe(destructiveClasses);
   });
 
+  // MYK9-3592: a filled grey outline reads as disabled.
+  it('draws outline as a bordered card surface, not a grey fill', () => {
+    const classes = buttonVariants({ variant: 'outline' }).split(' ');
+    expect(classes).toEqual(
+      expect.arrayContaining(['border', 'border-border', 'bg-card', 'text-card-foreground'])
+    );
+    expect(classes).not.toContain('bg-secondary');
+  });
+
   it('should include size-specific classes', () => {
     const defaultSize = buttonVariants({ size: 'default' });
     const smSize = buttonVariants({ size: 'sm' });

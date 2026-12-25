@@ -131,6 +131,7 @@ async function secretaryOnShowDesk(browser: Browser, s: Setup, blockRealtime: bo
   const account = TEST_USERS.SECRETARY;
   await signIn(page, account.email, account.password, `/shows/${s.showId}?focus=${s.classId}`, {
     reuseSession: false,
+    skipFirstDownload: true,
   });
   return {
     context,

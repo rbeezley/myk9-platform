@@ -179,6 +179,20 @@ describe('OFFLINE_SHELL_ALLOWLIST', () => {
     expect(covered(path)).toBe(false);
   });
 
+  it.each(['/judge/dashboard', '/judge/dashboard/', '/judge/dashboard?source=pwa'])(
+    'covers judge home path %s (MYK9-3568)',
+    path => {
+      expect(covered(path)).toBe(true);
+    }
+  );
+
+  it.each(['/judge', '/judge/dashboardx', '/judge/dashboard/extra', '/judge/stats'])(
+    'leaves %s untouched (MYK9-3568)',
+    path => {
+      expect(covered(path)).toBe(false);
+    }
+  );
+
   it.each([
     '/exhibitor',
     '/exhibitor/account',

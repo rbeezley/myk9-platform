@@ -5,6 +5,7 @@
  * registries. sw-custom.ts answers every later fetch of one from the same cache.
  */
 import { getTrialRegistry } from '@/features/registries';
+import { timeoutSignal } from '@/lib/abortSignals';
 import { logger } from '@/services/LoggingService';
 import { replicatedTrialsTable } from '@/services/replication';
 import { FORM_TEMPLATE_CACHE, isFormPdf } from './formTemplateCache';
@@ -58,7 +59,7 @@ export async function storeShowForms(showId: string): Promise<void> {
         if (held && isFormPdf(held)) return;
         // Drop a bad copy first: the service worker would answer the fetch with it.
         if (held) await cache.delete(url);
-        const response = await fetch(url, { signal: AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS) });
+        const response = await fetch(url, { signal: timeoutSignal(DOWNLOAD_TIMEOUT_MS) });
         if (isFormPdf(response)) await cache.put(url, response);
       })
     );

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { countCoveredRows } from '@myk9/replication';
 import {
@@ -16,9 +16,10 @@ import { isTrustExpired } from '@/context/rbacLifecycleState';
 import { subscribeAtShowSyncSettled, syncAtShowData } from '@/features/at-show/atShowDataAdapter';
 import { useAuthContext } from '@/hooks/useAuthContext';
 import { useOptionalReplicationSync } from '@/hooks/useOptionalReplicationSync';
-import { useShowManageScope } from '@/hooks/useShowManageScope';
 import { logger } from '@/services/LoggingService';
 import { getScopeOwnership } from '@/services/replication/scopeAccountStamp';
+import { UserRole } from '@/types/auth-types';
+import { canManageShowSurface, type ShowSurfaceViewer } from '@/utils/roleScopes';
 import {
   computeOfflineReadiness,
   OFFICIAL_FORMS_SCOPE,
@@ -32,6 +33,19 @@ import {
   toScope,
   type ScopedMeta,
 } from './showStructureScopes';
+
+type FormViewer = Pick<ShowSurfaceViewer, 'isAdmin' | 'isSecretary' | 'hasRole' | 'userWithRoles'>;
+
+/**
+ * Only this show's managers can open Reports and print its forms (MYK9-3534). The club is read
+ * from the saved show row, never the network, so the answer does not wait on venue wifi. No row
+ * means the `show` scope is already missing.
+ */
+async function canPrintShowForms(showId: string, viewer: FormViewer): Promise<boolean> {
+  if (viewer.isAdmin) return true;
+  const show = await replicatedShowsTable.getShowById(showId);
+  return canManageShowSurface({ ...viewer, clubId: show?.clubId || undefined });
+}
 
 /**
  * The show's entries scope metadata, or null when another account (or a build
@@ -50,7 +64,7 @@ async function gatherReadiness(
   showId: string,
   userId: string,
   judge: { required: boolean; personId: string | null },
-  formsRequired: boolean
+  viewer: FormViewer
 ): Promise<OfflineReadiness> {
   const cacheEntry = loadRbacPermissionsCache(userId);
   // A saved copy past its earliest grant expiry hydrates as exhibitor only, so it
@@ -114,7 +128,7 @@ async function gatherReadiness(
   }
 
   // MYK9-3534: whoever can print the show's registry forms needs the blank forms too.
-  if (formsRequired) {
+  if (await canPrintShowForms(showId, viewer)) {
     scopes.push({
       label: OFFICIAL_FORMS_SCOPE,
       hydrated: await hasShowForms(showId),
@@ -137,7 +151,8 @@ async function gatherReadiness(
  * red for them.
  */
 export function useOfflineReadiness(showId: string | undefined) {
-  const { user, hasRole, personId, refreshPermissions, rbacAccessExpiredAt } = useAuthContext();
+  const { user, hasRole, userWithRoles, personId, refreshPermissions, rbacAccessExpiredAt } =
+    useAuthContext();
   const userId = user?.id;
   // Only a judge-ONLY account depends on the assignment cache; a secretary who
   // also judges gets the full picker, so demanding assignments from them would
@@ -147,9 +162,14 @@ export function useOfflineReadiness(showId: string | undefined) {
   );
   const judgePersonId = judgeAssignmentsRequired ? (personId ?? null) : null;
   const isAnonymous = user?.is_anonymous === true;
-  // Only this show's managers can open Reports and print the forms; nobody else downloads them.
-  const { canManage } = useShowManageScope(showId);
-  const formsRequired = canManage && !isAnonymous;
+  const isAdmin = !isAnonymous && hasRole(UserRole.SITE_ADMIN);
+  const isSecretary = !isAnonymous && hasRole(UserRole.SECRETARY);
+  // Read through a ref, so a save already running sees a role that arrives while it runs.
+  const viewerRef = useRef<FormViewer>({ isAdmin, isSecretary, hasRole, userWithRoles });
+  useLayoutEffect(() => {
+    viewerRef.current = { isAdmin, isSecretary, hasRole, userWithRoles };
+  });
+  const viewerKey = JSON.stringify([isAdmin, isSecretary, userWithRoles?.scopes]);
   const [readiness, setReadiness] = useState<OfflineReadiness | null>(null);
   const [checking, setChecking] = useState(false);
   const [priming, setPriming] = useState(false);
@@ -172,7 +192,7 @@ export function useOfflineReadiness(showId: string | undefined) {
         showId,
         userId,
         { required: judgeAssignmentsRequired, personId: judgePersonId },
-        formsRequired
+        viewerRef.current
       );
       if (generationRef.current === generation) setReadiness(result);
       return result;
@@ -188,12 +208,12 @@ export function useOfflineReadiness(showId: string | undefined) {
     } finally {
       if (generationRef.current === generation) setChecking(false);
     }
-  }, [showId, userId, isAnonymous, judgeAssignmentsRequired, judgePersonId, formsRequired]);
+  }, [showId, userId, isAnonymous, judgeAssignmentsRequired, judgePersonId]);
 
   useEffect(() => {
     void check();
     // Saved access ending (rbacAccessExpiredAt) re-checks the badge without a focus event.
-  }, [check, lastSyncAt, rbacAccessExpiredAt]);
+  }, [check, lastSyncAt, rbacAccessExpiredAt, viewerKey]);
 
   useEffect(() => {
     const handleRecheck = () => void check();
@@ -238,7 +258,7 @@ export function useOfflineReadiness(showId: string | undefined) {
         refreshPermissions?.(),
       ]);
       // After the syncs: which forms the show needs is read from its saved trials.
-      if (formsRequired) await storeShowForms(showId);
+      if (await canPrintShowForms(showId, viewerRef.current)) await storeShowForms(showId);
     } catch {
       // Priming needs the network, and the likeliest reason someone clicks
       // this badge is that they are already offline. Surface the failure on
@@ -268,15 +288,7 @@ export function useOfflineReadiness(showId: string | undefined) {
     // Invalidate unconditionally: a partial prime still changed local rows,
     // and re-reading them is an IndexedDB read, not a network call.
     await queryClient.invalidateQueries({ queryKey: ['shows'] });
-  }, [
-    showId,
-    isAnonymous,
-    judgeAssignmentsRequired,
-    formsRequired,
-    refreshPermissions,
-    check,
-    queryClient,
-  ]);
+  }, [showId, isAnonymous, judgeAssignmentsRequired, refreshPermissions, check, queryClient]);
 
   return { readiness, checking, priming, primeFailed, prime };
 }

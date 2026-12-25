@@ -22,6 +22,8 @@ export function usePersonIdentity(userId: string | undefined): {
   personId: string | null;
   personIdentityState: PersonIdentityState;
   hasUsablePersonId: boolean;
+  /** The confirmed first name, else the one cached with the pairing. */
+  firstName: string | null;
   lookup: PersonIdentityLookup;
 } {
   const {
@@ -118,17 +120,34 @@ export function usePersonIdentity(userId: string | undefined): {
   useEffect(() => {
     if (!userId || !authoritativeLookupSucceeded) return;
     if (authoritativeUserProfile?.id) {
-      savePersonIdentityCache(userId, authoritativeUserProfile.id);
+      savePersonIdentityCache(
+        userId,
+        authoritativeUserProfile.id,
+        authoritativeUserProfile.first_name
+      );
     } else {
       clearPersonIdentityCache(userId);
     }
-  }, [userId, authoritativeUserProfile?.id, authoritativeLookupSucceeded, userProfileUpdatedAt]);
+  }, [
+    userId,
+    authoritativeUserProfile?.id,
+    authoritativeUserProfile?.first_name,
+    authoritativeLookupSucceeded,
+    userProfileUpdatedAt,
+  ]);
+
+  const firstName = authoritativeUserProfile
+    ? authoritativeUserProfile.first_name
+    : personIdentityState === 'missing'
+      ? null
+      : (cachedPersonIdentity?.firstName ?? null);
 
   return {
     userProfile: authoritativeUserProfile,
     personId,
     personIdentityState,
     hasUsablePersonId: Boolean(personId),
+    firstName,
     lookup,
   };
 }

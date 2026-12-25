@@ -1,32 +1,10 @@
-import { describe, expect, it, vi } from 'vitest';
-import { render, screen, within } from '@/test/utils/testUtils';
+import { describe, expect, it } from 'vitest';
+import { render, screen } from '@/test/utils/testUtils';
 import { RoleSidebar } from '../RoleSidebar';
 import { buildUnifiedSidebarConfig } from '../unifiedSidebarConfig';
 import { UserRole } from '@/types/auth-types';
 
-vi.mock('@/components/layout/AccountMenuContent', () => ({
-  AccountMenuContent: () => null,
-}));
-
 describe('RoleSidebar', () => {
-  it('combines the user name and primary role in one desktop account control', () => {
-    const config = buildUnifiedSidebarConfig(
-      [UserRole.SITE_ADMIN, UserRole.EXHIBITOR],
-      undefined,
-      'Jamie'
-    );
-
-    render(<RoleSidebar config={config} />, { initialRoute: '/admin/dashboard' });
-
-    const accountMenu = screen.getByRole('button', {
-      name: 'Account menu for Jamie, Site Admin +1',
-    });
-    expect(accountMenu).toHaveTextContent('Jamie');
-    expect(accountMenu).toHaveTextContent('Site Admin +1');
-    expect(screen.queryByRole('heading', { name: 'Jamie' })).not.toBeInTheDocument();
-    expect(screen.queryByLabelText('Access level')).not.toBeInTheDocument();
-  });
-
   it('gives every rail link a visible label that is its accessible name', () => {
     const config = buildUnifiedSidebarConfig([UserRole.SECRETARY]);
 
@@ -43,9 +21,14 @@ describe('RoleSidebar', () => {
     const home = screen.getByRole('link', { name: 'Home' });
     expect(home).toHaveTextContent(/^Home$/);
     expect(home).toHaveAttribute('href', '/secretary/dashboard');
-    // One Browse item stands for Shows, Dogs, People and Clubs; first time, it opens Shows.
-    expect(screen.getByRole('link', { name: 'Browse' })).toHaveAttribute('href', '/shows');
-    expect(screen.queryByRole('link', { name: 'Shows' })).not.toBeInTheDocument();
+    for (const [name, href] of [
+      ['Shows', '/shows'],
+      ['Dogs', '/dogs'],
+      ['People', '/people'],
+      ['Clubs', '/clubs'],
+    ]) {
+      expect(screen.getByRole('link', { name })).toHaveAttribute('href', href);
+    }
   });
 
   it('labels the secretary dashboard Home in the mobile drawer too', () => {
@@ -54,6 +37,20 @@ describe('RoleSidebar', () => {
     render(<RoleSidebar config={config} />, { initialRoute: '/secretary/dashboard' });
 
     expect(screen.getByRole('link', { name: 'Home' })).toHaveTextContent('Home');
+  });
+
+  it.each([
+    ['/dogs/dog-1', 'Dogs'],
+    ['/people/person-1', 'People'],
+    ['/clubs/club-9', 'Clubs'],
+    ['/classes/class-1', 'Shows'],
+    ['/trials/trial-1', 'Shows'],
+  ])('lights %s under %s', (route, name) => {
+    const config = buildUnifiedSidebarConfig([UserRole.SECRETARY]);
+
+    render(<RoleSidebar config={config} variant="rail" />, { initialRoute: route });
+
+    expect(screen.getByRole('link', { name })).toHaveAttribute('aria-current', 'page');
   });
 
   it('keeps expanded link names concise and renders descriptions in full', () => {
@@ -78,11 +75,10 @@ describe('RoleSidebar', () => {
   });
 
   it('identifies one current link for a club admin with club context', () => {
-    const config = buildUnifiedSidebarConfig(
-      [UserRole.CLUB_ADMIN],
-      { clubId: 'club-1', clubName: 'Heartland Club' },
-      'Jamie'
-    );
+    const config = buildUnifiedSidebarConfig([UserRole.CLUB_ADMIN], {
+      clubId: 'club-1',
+      clubName: 'Heartland Club',
+    });
 
     render(<RoleSidebar config={config} />, { initialRoute: '/club-admin/members' });
 
@@ -94,11 +90,10 @@ describe('RoleSidebar', () => {
   });
 
   it('identifies the filtered club shows link instead of generic Shows', () => {
-    const config = buildUnifiedSidebarConfig(
-      [UserRole.CLUB_ADMIN],
-      { clubId: 'club-1', clubName: 'Heartland Club' },
-      'Jamie'
-    );
+    const config = buildUnifiedSidebarConfig([UserRole.CLUB_ADMIN], {
+      clubId: 'club-1',
+      clubName: 'Heartland Club',
+    });
 
     render(<RoleSidebar config={config} />, { initialRoute: '/shows?club=club-1' });
 
@@ -107,11 +102,10 @@ describe('RoleSidebar', () => {
   });
 
   it('does not mark a filtered listing current on a show detail route', () => {
-    const config = buildUnifiedSidebarConfig(
-      [UserRole.CLUB_ADMIN],
-      { clubId: 'club-1', clubName: 'Heartland Club' },
-      'Jamie'
-    );
+    const config = buildUnifiedSidebarConfig([UserRole.CLUB_ADMIN], {
+      clubId: 'club-1',
+      clubName: 'Heartland Club',
+    });
 
     render(<RoleSidebar config={config} />, { initialRoute: '/shows/show-1' });
 
@@ -127,13 +121,22 @@ describe('RoleSidebar', () => {
     expect(screen.getByRole('link', { name: /Dashboard/ })).toHaveClass('min-h-11');
   });
 
-  it('shows the first name under the avatar in the rail account control', () => {
-    const config = buildUnifiedSidebarConfig([UserRole.SITE_ADMIN], undefined, 'Jamie');
+  it('keeps Shows lit for a judge on a show opened from it (MYK9-3561)', () => {
+    const config = buildUnifiedSidebarConfig([UserRole.JUDGE]);
 
-    render(<RoleSidebar config={config} variant="rail" />, { initialRoute: '/admin/dashboard' });
+    render(<RoleSidebar config={config} variant="rail" />, { initialRoute: '/shows/abc' });
 
-    const account = screen.getByRole('button', { name: 'Account menu for Jamie, Site Admin' });
-    expect(account).toHaveTextContent('Jamie');
-    expect(within(account).getByText(', Site Admin')).toHaveClass('sr-only');
+    expect(screen.getByRole('link', { name: 'Shows' })).toHaveAttribute('aria-current', 'page');
+  });
+  it("leaves Clubs dark on a club admin's own club pages, which belong to My Club", () => {
+    const config = buildUnifiedSidebarConfig([UserRole.SECRETARY, UserRole.CLUB_ADMIN], {
+      clubId: 'club-1',
+      clubName: 'Heartland Club',
+    });
+
+    render(<RoleSidebar config={config} variant="rail" />, { initialRoute: '/clubs/club-1' });
+
+    expect(screen.getByRole('link', { name: 'My Club' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('link', { name: 'Clubs' })).not.toHaveAttribute('aria-current');
   });
 });

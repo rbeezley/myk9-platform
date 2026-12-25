@@ -3,18 +3,14 @@
  *
  * Builds a single SidebarConfig from the user's active roles.
  *
- * Section Ordering, top to bottom (MYK9-1490):
- * 1. Home (if SECRETARY, else if JUDGE)
- * 2. The current show (if the viewer manages one)
- * 3. Show Day / Ringside (staff roles; first for a judge)
- * 4. Browse (always visible for non-exhibitor-only users)
- * 5. As Exhibitor / My Entries (if EXHIBITOR with other roles)
- * 6. Admin (if SITE_ADMIN)
- * 7. My Club (if CLUB_ADMIN; club-scoped links require context)
- * 8. Resources (if SITE_ADMIN; folds into the Admin rail menu)
+ * Order, top to bottom (MYK9-3561):
+ * 1. Home (if SECRETARY, else if JUDGE), the show shortcuts, Ringside: one block
+ * 2. Shows, Dogs, People, Clubs (never for exhibitor-only users)
+ * 3. My Entries (if EXHIBITOR with other roles)
+ * 4. Admin (if SITE_ADMIN)
+ * 5. My Club (if CLUB_ADMIN; club-scoped links require context)
+ * 6. Resources (if SITE_ADMIN; folds into the Admin rail menu)
  *
- * Home is the hub and the current show its workspace, with Ringside (that show's live view)
- * beside it; then discovery, then the role-specific sections.
  * Exhibitor-only users get a simplified, role-agnostic sidebar.
  */
 
@@ -22,6 +18,7 @@ import {
   LayoutDashboard,
   House,
   Calendar,
+  CalendarCheck,
   Users,
   Building2,
   FileText,
@@ -35,18 +32,20 @@ import {
   Activity,
   LifeBuoy,
   Flag,
-  LayoutList,
-  CalendarCheck,
   Trash2,
+  Pin,
 } from 'lucide-react';
-import { UserRole, USER_ROLE_HIERARCHY } from '@/types/auth-types';
-import { ROLE_LABELS } from '@/services/rbac/roleUiConstants';
+import { UserRole } from '@/types/auth-types';
 import { isWizardSurface, isPathInWizardAllowlist } from '@/config/surface';
 import type { SidebarConfig, NavGroup, NavItem, NavRailLink, NavRailMenu } from './types';
-import { browseTabsForRoles, hasExhibitorGroupRoles, isExhibitorOnlyRoles } from './browseTabs';
-import { formatShowDateRange } from '@/lib/format/dates';
-import { truncateRailTitle } from './currentShow';
-import type { Show } from '@/types/show-types';
+import {
+  directoryItemsForRoles,
+  hasAnyRole,
+  hasExhibitorGroupRoles,
+  isExhibitorOnlyRoles,
+} from './directoryItems';
+import { formatMonthDay, formatShowDateRange } from '@/lib/format/dates';
+import { truncateRailTitle, type RailShow, type RailShowReason } from './currentShow';
 
 export interface ClubContext {
   clubId: string;
@@ -73,71 +72,52 @@ const EXHIBITOR_SHOW_DAY_NAV_ITEM: NavItem = {
   description: 'Find check-in, run order, and show-day details',
 };
 
-function hasAnyRole(userRoles: readonly UserRole[], required: readonly UserRole[]): boolean {
-  return required.some(r => userRoles.includes(r));
-}
-
 // The rail folds the two longest sections into one labeled item each, so a
 // secretary who is also club admin sees 9 rail items instead of 12, and a
 // site admin 10 instead of 22 (docs/plan-sidebar-browse-pane.md, phase 1).
 const ADMIN_RAIL_MENU: NavRailMenu = { id: 'admin', title: 'Admin', icon: Shield };
-// Flag, not Building2: Building2 is the Clubs list's icon (browseTabs.ts).
+// Flag, not Building2: Building2 is the Clubs item's icon (directoryItems.ts).
 const CLUB_RAIL_MENU: NavRailMenu = { id: 'club', title: 'My Club', icon: Flag };
-const BROWSE_RAIL_LINK: NavRailLink = { id: 'browse', title: 'Browse', icon: LayoutList };
 
 export interface AdminNavBadges {
   /** Clubs waiting for approval (`useWaitingClubs`), shown on Onboarding when not zero. */
   clubsWaiting?: number | undefined;
 }
 
-export interface CurrentShowNav {
-  /** Changed only by the pin on a Home show card (MYK9-1490); the rail has no Switch. */
-  currentShow: ShowRef | null;
-  /**
-   * The show the route is inside. Pinning is deliberate, so the rail keeps pointing at the pinned
-   * show; when the two differ the rail also names the open one (MYK9-3056).
-   */
-  openedShow?: ShowRef | null;
-}
+/** Why a show is listed, in the words the sidebar uses. A pinned show says so in its heading. */
+const SHOW_REASON: Record<RailShowReason, { word: string; icon: NavItem['icon'] }> = {
+  today: { word: 'Today', icon: CalendarCheck },
+  pinned: { word: 'Pinned', icon: Pin },
+  next: { word: 'Next', icon: Calendar },
+  finished: { word: 'Wrap Up', icon: CalendarCheck },
+};
 
-type ShowRef = Pick<Show, 'id' | 'name'> & Partial<Pick<Show, 'startDate' | 'endDate'>>;
-
-/** "Open show: [name]", for a show the viewer is inside that is not the rail's Current show. */
-function openShowItem(show: ShowRef): NavItem {
-  const dates = formatShowDateRange(show.startDate, show.endDate);
-  const title = `Open show: ${show.name}`;
-  // The rail label holds about 18 characters: a longer title shortens the NAME, keeping a lead-in
-  // that still says which item this is, and the full title stays for hover and assistive tech.
-  const fits = truncateRailTitle(title) === title;
-  return {
-    title,
-    ...(fits ? {} : { railTitle: `Open: ${truncateRailTitle(show.name, 12)}`, tooltip: title }),
-    href: `/shows/${show.id}`,
-    icon: CalendarCheck,
-    description: 'The show you are in now',
-    ...(dates ? { subtitle: dates } : {}),
-  };
-}
-
-function currentShowItem(show: ShowRef): NavItem {
+function showItem({ show, reason }: RailShow, firstPinned: boolean): NavItem {
   const short = truncateRailTitle(show.name);
   const dates = formatShowDateRange(show.startDate, show.endDate);
+  const { word, icon } = SHOW_REASON[reason];
+  const pinned = reason === 'pinned';
+  const shortDate = formatMonthDay(show.startDate);
+  const detail = dates ? `${word} · ${dates}` : word;
   return {
     title: show.name,
-    // Only when it differs: the accessible name is "short: full" for a shortened label.
-    ...(short === show.name ? {} : { railTitle: short, tooltip: show.name }),
+    ...(short === show.name ? {} : { railTitle: short }),
+    // The full name with why and when, for hover and keyboard focus.
+    tooltip: `${show.name}. ${detail}`,
     href: `/shows/${show.id}`,
-    icon: CalendarCheck,
-    description: 'Your current show',
-    ...(dates ? { subtitle: dates } : {}),
+    icon,
+    description: detail,
+    ...(shortDate ? { meta: shortDate } : {}),
+    ...(pinned
+      ? { compact: true, ...(firstPinned ? { heading: { title: word, icon } } : {}) }
+      : { caption: word }),
   };
 }
 
 export function buildUnifiedSidebarConfig(
   userRoles: readonly UserRole[],
   clubContext?: ClubContext,
-  firstName?: string | null,
-  currentShowNav?: CurrentShowNav,
+  railShows: readonly RailShow[] = [],
   adminBadges?: AdminNavBadges
 ): SidebarConfig {
   const groups: NavGroup[] = [];
@@ -156,8 +136,8 @@ export function buildUnifiedSidebarConfig(
 
   if (isExhibitorOnly) {
     // Plain rail items (owner decision 2026-10-27, MYK9-1287): My Shows and My Dogs are
-    // separate pages with no tablist and no remembered tab, unlike the staff Browse item. Finding
-    // a show is a button on the My Shows list, not a rail item.
+    // separate pages (no directory items). Finding a show is a button on the My Shows list,
+    // not a rail item.
     groups.push({
       title: '',
       items: [
@@ -188,68 +168,32 @@ export function buildUnifiedSidebarConfig(
       ],
     });
   } else {
-    // Multi-role users: Build sections in priority order
-    // 1. Home (secretary): the cross-show home, first because every other item is reached from it
-    // (MYK9-1490; it was "Manage" / "Show Management").
-    if (hasSecretaryRole) {
-      groups.push({
-        title: 'Home',
-        items: [{ title: 'Home', href: '/secretary/dashboard', icon: House }],
-      });
-    } else if (hasAnyRole(userRoles, [UserRole.JUDGE])) {
-      // A judge's home is their assignments page (MYK9-2878). A secretary who also judges keeps
-      // the secretary Home, one Home per rail.
-      groups.push({
-        title: 'Home',
-        items: [{ title: 'Home', href: '/judge/dashboard', icon: House }],
-      });
+    // 1. Home, the show shortcuts and Ringside: the hub, the shows being worked, and their live
+    // view. The shortcuts are ruled off as their own group (owner, 2026-12-24); with none to
+    // show, Home and Ringside stay one block. A judge's home is their assignments page (MYK9-2878).
+    const homeHref = hasSecretaryRole
+      ? '/secretary/dashboard'
+      : hasAnyRole(userRoles, [UserRole.JUDGE])
+        ? '/judge/dashboard'
+        : null;
+    const firstPinned = railShows.findIndex(rail => rail.reason === 'pinned');
+    const home: NavItem[] = homeHref ? [{ title: 'Home', href: homeHref, icon: House }] : [];
+    const shows = railShows.map((rail, index) => showItem(rail, index === firstPinned));
+    const ringside = hasRingsideRole ? [STAFF_RINGSIDE_NAV_ITEM] : [];
+    for (const items of shows.length > 0 ? [home, shows, ringside] : [[...home, ...ringside]]) {
+      if (items.length > 0) groups.push({ title: '', items });
     }
 
-    // 2. The current show, right under Home: a secretary or club admin's way back into the one show
-    // being worked for days or weeks (MYK9-1269, moved up by MYK9-1490). Absent when they manage none.
-    if (currentShowNav?.currentShow) {
-      const { currentShow, openedShow } = currentShowNav;
-      groups.push({
-        title: 'Current show',
-        items: [
-          currentShowItem(currentShow),
-          ...(openedShow && openedShow.id !== currentShow.id ? [openShowItem(openedShow)] : []),
-        ],
-      });
-    }
+    // 2. The directories, one item each.
+    const directoryItems = directoryItemsForRoles(userRoles);
+    if (directoryItems.length > 0) groups.push({ title: '', items: directoryItems });
 
-    // 3. Show Day — the always-available Ringside entry. Beside the current show, which it is the
-    // live view of; and first of all for a judge, for whom it may be the only section that matters.
-    if (hasRingsideRole) {
-      groups.push({ title: 'Show Day', items: [STAFF_RINGSIDE_NAV_ITEM] });
-    }
-
-    // 4. Browse section: one rail item, Browse, opening the list used last; the list pages carry
-    // the switch between them (BrowseTabs). The drawer keeps the lists by name under the "Browse"
-    // heading, one tap each on a phone (docs/plan-sidebar-browse-pane.md, phase 3).
-    const browseTabs = browseTabsForRoles(userRoles);
-    if (browseTabs.length > 0) {
-      groups.push({
-        title: 'Browse',
-        railLink: BROWSE_RAIL_LINK,
-        items: browseTabs,
-      });
-    }
-
-    // 5. As Exhibitor section (exhibitor with other roles): the rarest destination, so last of the
-    // shared items
-    // Always shown to an exhibitor with other roles, entries or not: hiding it until a first
-    // entry could not be kept fresh (MYK9-1491, removed by owner decision in MYK9-1525).
+    // 3. My Entries, for an exhibitor with other roles. Always shown, entries or not: hiding it
+    // until a first entry could not be kept fresh (MYK9-1491, removed in MYK9-1525).
     if (hasExhibitorGroupRoles(userRoles)) {
       groups.push({
-        title: 'As Exhibitor',
-        items: [
-          {
-            title: 'My Entries',
-            href: '/exhibitor/entries',
-            icon: FileText,
-          },
-        ],
+        title: '',
+        items: [{ title: 'My Entries', href: '/exhibitor/entries', icon: FileText }],
       });
     }
 
@@ -388,17 +332,7 @@ export function buildUnifiedSidebarConfig(
     });
   }
 
-  // Keep identity and role context together in the account footer. The
-  // canonical hierarchy determines which role leads for multi-role users;
-  // the full role list remains available inside the account menu.
   const isAdmin = hasAnyRole(userRoles, [UserRole.SITE_ADMIN]);
-  const uniqueRoles = [...new Set(userRoles)];
-  const primaryRole = USER_ROLE_HIERARCHY.find(role => uniqueRoles.includes(role));
-  const primaryRoleLabel = primaryRole ? ROLE_LABELS[primaryRole] : 'Browse';
-  const additionalRoleCount = Math.max(0, uniqueRoles.length - 1);
-  const accountName = firstName?.trim() || 'myK9';
-  const accountRoleLabel =
-    additionalRoleCount > 0 ? `${primaryRoleLabel} +${additionalRoleCount}` : primaryRoleLabel;
 
   // Dashboard href = first role-specific dashboard, or /shows for browse-only
   const dashboardHref = isAdmin
@@ -428,7 +362,5 @@ export function buildUnifiedSidebarConfig(
   return {
     groups: filteredGroups,
     dashboardHref,
-    accountName,
-    accountRoleLabel,
   };
 }

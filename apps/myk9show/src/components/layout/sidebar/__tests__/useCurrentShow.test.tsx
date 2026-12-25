@@ -65,18 +65,22 @@ describe('useCurrentShow', () => {
     auth.userWithRoles = secretaryOf('club-mine');
     auth.isAdmin = false;
     localStorage.clear();
-    useCurrentShowPinStore.setState({ pinnedId: null });
+    useCurrentShowPinStore.setState({ pinnedIds: [] });
   });
 
-  it("is the first show of the Shows list's Managing section, never someone else's show", () => {
+  const listed = (result: { current: ReturnType<typeof useCurrentShow> }) =>
+    result.current.railShows.map(pick => `${pick.reason}:${pick.show.id}`);
+  const pin = (id: string) => useCurrentShowPinStore.getState().pin(id, ['mine', 'mine-soon']);
+
+  it("lists the managed show happening today, never someone else's show", () => {
     const { result } = renderCurrent();
-    expect(result.current.currentShow?.id).toBe('mine');
-    expect(result.current.managingShows.map(s => s.id)).toEqual(['mine', 'mine-soon']);
+    expect(listed(result)).toEqual(['today:mine']);
+    expect(result.current.openShows.map(s => s.id).sort()).toEqual(['mine', 'mine-soon']);
   });
 
-  it('is none for a site admin, who manages every show', () => {
+  it('lists none for a site admin, who manages every show', () => {
     auth.isAdmin = true;
-    expect(renderCurrent().result.current.currentShow).toBeNull();
+    expect(renderCurrent().result.current.railShows).toEqual([]);
   });
 
   it.each([
@@ -85,93 +89,71 @@ describe('useCurrentShow', () => {
   ])('reads no shows for %s, even when the store holds some', (_label, user) => {
     auth.user = user;
     const { result } = renderCurrent();
-    expect(result.current.currentShow).toBeNull();
-    expect(result.current.managingShows).toEqual([]);
+    expect(result.current.railShows).toEqual([]);
+    expect(result.current.openShows).toEqual([]);
   });
 
-  it('is none for a viewer who manages no show', () => {
+  it('lists none for a viewer who manages no show', () => {
     auth.userWithRoles = secretaryOf('club-nobody');
-    expect(renderCurrent().result.current.currentShow).toBeNull();
+    expect(renderCurrent().result.current.railShows).toEqual([]);
   });
 
-  // MYK9-1490: the pin on a Home show card replaces the rail's Switch menu.
-  it('follows a pin at once and remembers it on this device', () => {
-    const { result } = renderCurrent();
-    act(() => useCurrentShowPinStore.getState().pin('mine-soon'));
-    expect(result.current.currentShow?.id).toBe('mine-soon');
-    expect(result.current.pinnedShowId).toBe('mine-soon');
-    expect(localStorage.getItem('myk9:current-show-choice')).toBe('mine-soon');
-  });
-
-  it('keeps the rail and the Home card in step: a pin from one shows in the other', () => {
+  // MYK9-1490: the pins live on the Home show cards.
+  it('follows a pin at once, in the rail and on the card, and remembers it', () => {
     const rail = renderCurrent('/shows').result;
     const card = renderCurrent('/secretary/dashboard').result;
 
-    act(() => useCurrentShowPinStore.getState().pin('mine-soon'));
-    expect(rail.current.currentShow?.id).toBe('mine-soon');
-    expect(card.current.pinnedShowId).toBe('mine-soon');
+    act(() => pin('mine-soon'));
 
-    act(() => useCurrentShowPinStore.getState().pin('mine'));
-    expect(rail.current.currentShow?.id).toBe('mine');
-    expect(card.current.pinnedShowId).toBe('mine');
+    expect(listed(rail)).toEqual(['today:mine', 'pinned:mine-soon']);
+    expect(card.current.pinnedShowIds).toEqual(['mine-soon']);
+    expect(localStorage.getItem('myk9:current-show-choice')).toBe('mine-soon');
   });
 
-  it('unpinning returns to the automatic pick and forgets the pin', () => {
+  it('adds a second pin without replacing the first, and refuses a third', () => {
+    const open = ['mine', 'mine-soon', 'third'];
+    const press = (id: string) => useCurrentShowPinStore.getState().pin(id, open);
+    act(() => press('mine-soon'));
+    act(() => press('mine'));
+    act(() => press('third'));
+
+    expect(useCurrentShowPinStore.getState().pinnedIds).toEqual(['mine-soon', 'mine']);
+    expect(localStorage.getItem('myk9:current-show-choice')).toBe('mine-soon,mine');
+  });
+
+  it('unpins one show and forgets it', () => {
     const { result } = renderCurrent();
-    act(() => useCurrentShowPinStore.getState().pin('mine-soon'));
-    act(() => useCurrentShowPinStore.getState().unpin());
-    expect(result.current.currentShow?.id).toBe('mine');
-    expect(result.current.pinnedShowId).toBeNull();
+    act(() => pin('mine-soon'));
+    act(() => useCurrentShowPinStore.getState().unpin('mine-soon'));
+
+    expect(result.current.pinnedShowIds).toEqual([]);
     expect(localStorage.getItem('myk9:current-show-choice')).toBeNull();
   });
 
-  it("drops an ended show's pin", () => {
-    const ended = show({
-      id: 'ended',
-      name: 'Ended',
+  it("ignores a closed show's pin, which holds no slot", () => {
+    const closed = show({
+      id: 'closed',
+      name: 'Closed',
       clubId: 'club-mine',
+      status: 'completed',
       startDate: '2026-10-01',
       endDate: '2026-10-02',
     });
-    data.shows = [ended, mineSoon, mine];
-    act(() => useCurrentShowPinStore.getState().pin('ended'));
+    data.shows = [closed, mineSoon, mine];
+    useCurrentShowPinStore.setState({ pinnedIds: ['closed', 'mine'] });
     const { result } = renderCurrent();
-    expect(result.current.pinnedShowId).toBeNull();
-    expect(result.current.currentShow?.id).toBe('mine');
+    expect(result.current.pinnedShowIds).toEqual(['mine']);
+
+    act(() => pin('mine-soon'));
+    expect(result.current.pinnedShowIds).toEqual(['mine', 'mine-soon']);
   });
 
   it('follows a pin made in another tab (the storage event)', () => {
     const { result } = renderCurrent();
     act(() => {
-      window.dispatchEvent(
-        new StorageEvent('storage', { key: 'myk9:current-show-choice', newValue: 'mine-soon' })
-      );
+      localStorage.setItem('myk9:current-show-choice', 'mine-soon');
+      window.dispatchEvent(new StorageEvent('storage', { key: 'myk9:current-show-choice' }));
     });
-    expect(result.current.currentShow?.id).toBe('mine-soon');
-  });
-
-  it('remembers a managed show opened, and not one the viewer does not manage', () => {
-    renderCurrent('/shows/mine/results');
-    expect(localStorage.getItem('myk9:current-show-last-opened')).toBe('mine');
-    localStorage.clear();
-    renderCurrent('/shows/mine');
-    expect(localStorage.getItem('myk9:current-show-last-opened')).toBe('mine');
-    localStorage.clear();
-    renderCurrent('/shows/other');
-    expect(localStorage.getItem('myk9:current-show-last-opened')).toBeNull();
-  });
-
-  it('falls back to the last managed show opened once every show is over', () => {
-    data.shows = [
-      show({
-        id: 'done',
-        name: 'Done',
-        clubId: 'club-mine',
-        startDate: '2026-10-01',
-        endDate: '2026-10-02',
-      }),
-    ];
-    localStorage.setItem('myk9:current-show-last-opened', 'done');
-    expect(renderCurrent().result.current.currentShow?.id).toBe('done');
+    expect(listed(result)).toEqual(['today:mine', 'pinned:mine-soon']);
   });
 });

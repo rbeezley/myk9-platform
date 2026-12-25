@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Calendar } from 'lucide-react';
 import { UserRole } from '@/types/auth-types';
+import { showFactory } from '@/test/utils/factories';
 import { buildRailEntries, railAccessibleName, railLabel } from '../railEntries';
 import { buildUnifiedSidebarConfig } from '../unifiedSidebarConfig';
 import type { NavGroup } from '../types';
@@ -8,7 +9,7 @@ import type { NavGroup } from '../types';
 const CLUB = { clubId: 'club-1', clubName: 'Heartland Club' };
 
 function railCount(roles: UserRole[]): number {
-  const config = buildUnifiedSidebarConfig(roles, CLUB, 'Jamie');
+  const config = buildUnifiedSidebarConfig(roles, CLUB);
   return buildRailEntries(config.groups).length;
 }
 
@@ -65,7 +66,7 @@ describe('buildRailEntries', () => {
   });
 
   it('folds a group with a rail link into one link entry carrying all its items', () => {
-    const link = { id: 'browse' as const, title: 'Browse', icon: Calendar };
+    const link = { id: 'my-club' as const, title: 'My Club', icon: Calendar, href: '/clubs/c1' };
     const groups: NavGroup[] = [
       { title: 'Show Day', items: [{ title: 'Ringside', href: '/at-show', icon: Calendar }] },
       {
@@ -86,18 +87,17 @@ describe('buildRailEntries', () => {
     expect(entries[1].items.map(i => i.href)).toEqual(['/shows', '/dogs']);
   });
 
-  // Recorded in docs/plan-sidebar-browse-pane.md (phases 1 and 3): the counts the
-  // rail menus were sized against. A change here is a design change. Phase 3 folds
-  // Shows, Dogs, People and Clubs into one Browse item.
+  // The counts the rail menus and the short-screen spacing were sized against (MYK9-3561:
+  // Shows, Dogs, People and Clubs are their own items). A change here is a design change.
   it.each([
     ['exhibitor only', [UserRole.EXHIBITOR], 4],
-    ['judge only', [UserRole.JUDGE], 3],
-    ['secretary + exhibitor', [UserRole.SECRETARY, UserRole.EXHIBITOR], 4],
-    ['club admin + exhibitor', [UserRole.CLUB_ADMIN, UserRole.EXHIBITOR], 4],
+    ['judge only', [UserRole.JUDGE], 4],
+    ['secretary + exhibitor', [UserRole.SECRETARY, UserRole.EXHIBITOR], 7],
+    ['club admin + exhibitor', [UserRole.CLUB_ADMIN, UserRole.EXHIBITOR], 5],
     [
       'secretary + club admin + exhibitor',
       [UserRole.SECRETARY, UserRole.CLUB_ADMIN, UserRole.EXHIBITOR],
-      5,
+      8,
     ],
     ['site admin only', [UserRole.SITE_ADMIN], 1],
     [
@@ -109,7 +109,7 @@ describe('buildRailEntries', () => {
         UserRole.JUDGE,
         UserRole.EXHIBITOR,
       ],
-      6,
+      9,
     ],
   ])('a %s rail (%j) has %i items', (_label, roles, expected) => {
     expect(railCount(roles)).toBe(expected);
@@ -119,11 +119,7 @@ describe('buildRailEntries', () => {
 // MYK9-1525: a staff account that is also an exhibitor always has My Entries, entries or not.
 describe('My Entries for staff who are also exhibitors', () => {
   it('is on the secretary + exhibitor rail', () => {
-    const config = buildUnifiedSidebarConfig(
-      [UserRole.SECRETARY, UserRole.EXHIBITOR],
-      CLUB,
-      'Jamie'
-    );
+    const config = buildUnifiedSidebarConfig([UserRole.SECRETARY, UserRole.EXHIBITOR], CLUB);
     const hrefs = buildRailEntries(config.groups).flatMap(entry =>
       entry.kind === 'item' ? [entry.item.href] : []
     );
@@ -131,14 +127,16 @@ describe('My Entries for staff who are also exhibitors', () => {
   });
 });
 
-// MYK9-1490: Home is the hub and the current show its workspace, with Ringside (that show's live
-// view) beside it; then Browse, My Entries, and the role-specific groups. A change here is a
-// design change.
+// MYK9-1490, MYK9-3561: Home is the hub and the listed shows its workspaces, with Ringside (their
+// live view) beside them; then the directories, My Entries, and the role-specific groups. A change
+// here is a design change.
 describe('rail order', () => {
-  const CURRENT = { currentShow: { id: 's1', name: 'Fall Classic' } };
+  const CURRENT = [
+    { show: showFactory.build({ id: 's1', name: 'Fall Classic' }), reason: 'next' as const },
+  ];
 
-  function railLabels(roles: UserRole[], currentShowNav?: typeof CURRENT): string[] {
-    const config = buildUnifiedSidebarConfig(roles, CLUB, 'Jamie', currentShowNav);
+  function railLabels(roles: UserRole[], railShows?: typeof CURRENT): string[] {
+    const config = buildUnifiedSidebarConfig(roles, CLUB, railShows);
     return buildRailEntries(config.groups).map(entry =>
       entry.kind === 'item'
         ? railLabel(entry.item)
@@ -148,10 +146,20 @@ describe('rail order', () => {
     );
   }
 
-  it('reads Home, current show, Ringside, Browse, My Entries, then My Club for a secretary', () => {
+  it('reads Home, the show, Ringside, the directories, My Entries, My Club for a secretary', () => {
     expect(
       railLabels([UserRole.SECRETARY, UserRole.CLUB_ADMIN, UserRole.EXHIBITOR], CURRENT)
-    ).toEqual(['Home', 'Fall Classic', 'Ringside', 'Browse', 'My Entries', 'My Club']);
+    ).toEqual([
+      'Home',
+      'Fall Classic',
+      'Ringside',
+      'Shows',
+      'Dogs',
+      'People',
+      'Clubs',
+      'My Entries',
+      'My Club',
+    ]);
   });
 
   it('puts Admin after My Entries and before My Club when the viewer holds every role', () => {
@@ -166,7 +174,18 @@ describe('rail order', () => {
         ],
         CURRENT
       )
-    ).toEqual(['Home', 'Fall Classic', 'Ringside', 'Browse', 'My Entries', 'Admin', 'My Club']);
+    ).toEqual([
+      'Home',
+      'Fall Classic',
+      'Ringside',
+      'Shows',
+      'Dogs',
+      'People',
+      'Clubs',
+      'My Entries',
+      'Admin',
+      'My Club',
+    ]);
   });
 
   it('starts a judge-only rail with Home, then Ringside', () => {

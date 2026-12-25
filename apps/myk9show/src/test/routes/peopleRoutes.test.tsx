@@ -201,11 +201,9 @@ describe('/people/:id route', () => {
 // ---------------------------------------------------------------------------
 
 describe('sidebar "People" link visibility', () => {
-  it('appears in Browse section for secretary', () => {
+  it('is in the sidebar for secretary', () => {
     const config = buildUnifiedSidebarConfig([UserRole.SECRETARY]);
-    const browse = config.groups.find(g => g.title === 'Browse');
-    expect(browse).toBeDefined();
-    const people = browse!.items.find(i => i.href === '/people');
+    const people = config.groups.flatMap(g => g.items).find(i => i.href === '/people');
     expect(people).toBeDefined();
     expect(people!.title).toBe('People');
   });
@@ -216,11 +214,9 @@ describe('sidebar "People" link visibility', () => {
     expect(allHrefs).not.toContain('/people');
   });
 
-  it('appears in Browse section for site_admin with secretary workflow', () => {
+  it('is in the sidebar for site_admin with secretary workflow', () => {
     const config = buildUnifiedSidebarConfig([UserRole.SITE_ADMIN, UserRole.SECRETARY]);
-    const browse = config.groups.find(g => g.title === 'Browse');
-    expect(browse).toBeDefined();
-    const people = browse?.items.find(i => i.href === '/people');
+    const people = config.groups.flatMap(g => g.items).find(i => i.href === '/people');
     expect(people).toBeDefined();
     expect(people?.title).toBe('People');
   });

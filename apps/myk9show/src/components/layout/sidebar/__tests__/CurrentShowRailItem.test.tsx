@@ -1,105 +1,91 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
+import userEvent from '@testing-library/user-event';
 import { render, screen } from '@/test/utils/testUtils';
+import { showFactory } from '@/test/utils/factories';
 import { UserRole } from '@/types/auth-types';
 import { RoleSidebar } from '../RoleSidebar';
 import { buildUnifiedSidebarConfig } from '../unifiedSidebarConfig';
-
-vi.mock('@/components/layout/AccountMenuContent', () => ({
-  AccountMenuContent: () => null,
-}));
+import type { RailShow, RailShowReason } from '../currentShow';
 
 const LONG = 'Heartland Spring Nosework Trial';
-const show = { id: 'show-1', name: LONG };
-const second = { id: 'show-2', name: 'Fall Classic' };
 
-function renderRail(
-  route: string,
-  currentShow: typeof show | null,
-  variant: 'rail' | 'drawer' = 'rail'
-) {
-  const config = buildUnifiedSidebarConfig([UserRole.SECRETARY], undefined, 'Jordan', {
-    currentShow,
-  });
+const railShow = (id: string, name: string, reason: RailShowReason): RailShow => ({
+  show: showFactory.build({ id, name, startDate: '2027-02-13', endDate: '2027-02-14' }),
+  reason,
+});
+
+function renderRail(route: string, shows: RailShow[], variant: 'rail' | 'drawer' = 'rail') {
+  const config = buildUnifiedSidebarConfig([UserRole.SECRETARY], undefined, shows);
   return render(<RoleSidebar config={config} variant={variant} />, { initialRoute: route });
 }
 
-const showLink = () => screen.getByRole('link', { name: `Heartland Spring…: ${LONG}` });
-const browseLink = () => screen.getByRole('link', { name: 'Browse' });
-
-describe('current show rail item', () => {
-  it('shows the truncated name, keeps the full name accessible and in the tooltip, and opens the Overview', () => {
-    renderRail('/secretary/dashboard', show);
-
-    expect(showLink()).toHaveTextContent(/^Heartland Spring…$/);
-    expect(showLink()).toHaveAttribute('title', LONG);
-    expect(showLink()).toHaveAttribute('href', '/shows/show-1');
-    expect(screen.queryByRole('button', { name: 'Switch' })).not.toBeInTheDocument();
+const showsLink = () => screen.getByRole('link', { name: 'Shows' });
+const nextLink = () =>
+  screen.getByRole('link', {
+    name: new RegExp(`^Next: Heartland Spring…, .*Feb 13.*\\. ${LONG}$`),
   });
 
-  it('shortens a 40-character name to a two-line label, the full name on hover and in its name (MYK9-2755)', () => {
-    const forty = 'Show-day fixture: Heartland Nosework Club';
-    expect(forty.length).toBeGreaterThanOrEqual(40);
-    renderRail('/secretary/dashboard', { id: 'show-1', name: forty });
+describe('show shortcuts in the rail', () => {
+  it('shows why, the shortened name and the date, and opens the show', () => {
+    renderRail('/secretary/dashboard', [railShow('show-1', LONG, 'next')]);
 
-    const link = screen.getByRole('link', { name: `Show-day fixture:…: ${forty}` });
-    expect(link).toHaveAttribute('title', forty);
-    // The browser draws this label at most two lines tall (line-clamp-2 in RailNav); jsdom cannot
-    // measure that, so the clamp itself is checked in the desktop browser walk.
-    expect(link).toHaveTextContent(/^Show-day fixture:…$/);
+    expect(nextLink()).toHaveTextContent(/^Next Heartland Spring… .*Feb 13/);
+    expect(nextLink()).toHaveAttribute('href', '/shows/show-1');
   });
 
-  it('sits directly under Home (MYK9-1490)', () => {
-    renderRail('/secretary/dashboard', show);
+  it('gives the full name in a tooltip on keyboard focus', async () => {
+    const user = userEvent.setup();
+    renderRail('/secretary/dashboard', [railShow('show-1', LONG, 'next')]);
+
+    await user.tab();
+    await user.tab();
+
+    expect(nextLink()).toHaveFocus();
+    expect(await screen.findByText(new RegExp(`${LONG}\\. Next`))).toBeInTheDocument();
+  });
+
+  it('puts today above the pinned shows, under one Pinned heading', () => {
+    renderRail('/secretary/dashboard', [
+      railShow('show-1', 'Fixture', 'today'),
+      railShow('show-2', 'Fall Classic', 'pinned'),
+    ]);
 
     const links = screen.getAllByRole('link');
-    const home = screen.getByRole('link', { name: 'Home' });
-    expect(links.indexOf(showLink())).toBe(links.indexOf(home) + 1);
-  });
-
-  it('uses a short name whole, with no tooltip or doubled accessible name', () => {
-    renderRail('/secretary/dashboard', second);
-
-    const link = screen.getByRole('link', { name: 'Fall Classic' });
-    expect(link).not.toHaveAttribute('title');
+    const today = screen.getByRole('link', { name: /^Today: Fixture, .*Feb 13/ });
+    const pinned = screen.getByRole('link', { name: /^Fall Classic, .*Feb 13.*\. Pinned$/ });
+    expect(links.indexOf(today)).toBeLessThan(links.indexOf(pinned));
+    expect(screen.getByText('Pinned')).toBeInTheDocument();
   });
 
   it.each(['/shows/show-1', '/shows/show-1/results'])(
-    'is the current page on %s while Browse is not',
+    'is the current page on %s while Shows is not',
     route => {
-      renderRail(route, show);
+      renderRail(route, [railShow('show-1', LONG, 'next')]);
 
-      expect(showLink()).toHaveAttribute('aria-current', 'page');
-      expect(showLink()).toHaveClass('bg-primary/10');
-      expect(browseLink()).not.toHaveAttribute('aria-current');
+      expect(nextLink()).toHaveAttribute('aria-current', 'page');
+      expect(showsLink()).not.toHaveAttribute('aria-current');
     }
   );
 
-  it('leaves Browse current on a show the viewer does not manage', () => {
-    renderRail('/shows/other-show', show);
+  it('leaves Shows current on a show that is not listed', () => {
+    renderRail('/shows/other-show', [railShow('show-1', LONG, 'next')]);
 
-    expect(browseLink()).toHaveAttribute('aria-current', 'page');
-    expect(showLink()).not.toHaveAttribute('aria-current');
+    expect(showsLink()).toHaveAttribute('aria-current', 'page');
+    expect(nextLink()).not.toHaveAttribute('aria-current');
   });
 
-  it('is absent when the viewer manages no show', () => {
-    renderRail('/secretary/dashboard', null);
+  it('adds nothing when there is no show to list', () => {
+    renderRail('/secretary/dashboard', []);
 
     expect(screen.queryByRole('link', { name: /Heartland/ })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Switch' })).not.toBeInTheDocument();
   });
 
-  it('lists only the current show under its own heading in the mobile drawer', () => {
-    renderRail('/shows/show-1', show, 'drawer');
+  it('names the show and why in the mobile drawer, with no section heading', () => {
+    renderRail('/shows/show-1', [railShow('show-1', LONG, 'next')], 'drawer');
 
-    expect(screen.getByRole('heading', { name: 'Current show' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: LONG })).toHaveAttribute('aria-current', 'page');
-    expect(screen.queryByRole('link', { name: 'Fall Classic' })).not.toBeInTheDocument();
-  });
-
-  // MYK9-1490: the pin on a Home show card is the only override; the rail has no Switch.
-  it('has no Switch control', () => {
-    renderRail('/secretary/dashboard', show);
-
-    expect(screen.queryByRole('button', { name: /switch/i })).not.toBeInTheDocument();
+    const link = screen.getByRole('link', { name: LONG });
+    expect(link).toHaveAttribute('aria-current', 'page');
+    expect(link).toHaveTextContent(/Next · /);
+    expect(screen.queryByRole('heading')).not.toBeInTheDocument();
   });
 });

@@ -14,12 +14,10 @@ import { useSettingsStore } from '@/store/settingsStore';
 import { useActiveCartItemCount } from '@/hooks/queries/useActiveCartItemCount';
 import { useExhibitorProfile } from '@/hooks/useExhibitorProfile';
 import { AccountMenu } from '@/components/layout/AccountMenu';
-import { AskQIcon } from '@/components/layout/AskQIcon';
 import { NotificationBell } from '@/components/notifications/NotificationBell';
 import { HeaderActions } from '@/components/layout/HeaderActions';
 import { AddEntryShowPicker } from '@/features/actions/AddEntryShowPicker';
 import { useAskQPanelStore } from '@/store/useAskQPanelStore';
-import { usePageGuideUrl } from '@/features/admin-help/hooks/usePageGuideUrl';
 import { useAppShellMobileNav } from './useAppShellMobileNav';
 import { useIsGuestLanding } from './useIsGuestLanding';
 
@@ -54,7 +52,6 @@ const AppHeader: React.FC = () => {
   const { user } = useAuthContext();
   const navigate = useNavigate();
   const location = useLocation();
-  const pageHelpUrl = usePageGuideUrl();
   const { isMobileNavOpen, openMobileNav } = useAppShellMobileNav();
   const isMobileSidebarViewport = useIsMobileSidebarViewport();
   // The marketing landing renders its own editorial sticky header
@@ -219,47 +216,22 @@ const AppHeader: React.FC = () => {
                   </Button>
                 )}
 
-                {!isOnboardingRoute && pageHelpUrl && (
-                  // The guide section for this page (MYK9-2396). A plain link, so it renders
-                  // offline; the help site says it needs a connection. Phones use the account menu.
-                  <Button
-                    asChild
-                    variant="ghost"
-                    size="sm"
-                    className="hidden md:flex min-h-11 min-w-11 rounded-lg p-2"
-                  >
-                    <a
-                      href={pageHelpUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      aria-label="Help for this page (opens the guide in a new tab)"
-                      title="Help for this page"
-                      data-testid="page-help-link"
-                    >
-                      <CircleHelp className="h-4 w-4" aria-hidden="true" />
-                    </a>
-                  </Button>
-                )}
-                {/* Help (AskQ), labelled so it does not read as feedback or chat (MYK9-2764).
-                    From md up only; the account menu's "Ask for help" covers phone widths with
-                    the same handler. Light/dark lives in the account menu at every width. */}
-                {!isOnboardingRoute && (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={toggleAskQ}
-                    className="hidden md:flex min-h-11 gap-1.5 rounded-lg px-3"
-                    title="Ask for help (AskQ)"
-                  >
-                    <AskQIcon className="h-4 w-4" aria-hidden="true" />
-                    Help
-                  </Button>
-                )}
+                {/* Help, one circled question mark at every width (MYK9-3561): it opens AskQ, which
+                    carries the guide links. Sized like the bell; the word joins it from md up. */}
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={toggleAskQ}
+                  className="min-h-11 min-w-[44px] gap-1.5 rounded-lg px-[2px] md:min-w-11 md:px-2 [&_svg]:size-5"
+                  aria-label="Help"
+                  title="Help"
+                  data-testid="header-help"
+                >
+                  <CircleHelp aria-hidden="true" />
+                  <span className="hidden md:inline">Help</span>
+                </Button>
 
-                {/* Account access lives in the sidebar on desktop. Routes
-                    without a registered sidebar keep this trigger at every
-                    width so Account and Sign out are never stranded. */}
-                <AccountMenu variant="header" {...(openMobileNav && { className: 'md:hidden' })} />
+                <AccountMenu />
               </>
             ) : (
               <>

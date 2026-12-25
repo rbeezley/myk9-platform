@@ -3,7 +3,6 @@ import { Link } from 'react-router-dom';
 import { SearchBar } from '@/components/common/SearchBar';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
-import { BrowseTabs } from '@/components/layout/BrowseTabs';
 import { CompactRecordList } from '@/components/layout/CompactRecordList';
 import { useAuthContext } from '@/hooks/useAuthContext';
 import { useBrowseShowsList } from '@/hooks/useBrowseShowsList';
@@ -150,26 +149,20 @@ export const ShowsPaneList: React.FC<ShowsPaneListProps> = ({ selectedId, header
 
   return (
     <div className="flex h-full flex-col">
-      {/* The switch to Dogs, People and Clubs sits above the list; only the rows scroll. */}
-      <BrowseTabs
-        tablistClassName="mb-3 shrink-0 sm:w-full"
-        panelClassName="flex min-h-0 flex-1 flex-col"
-      >
-        {/* MYK9-1727: a size container, so a narrow list's Hide drops to its icon and the box keeps
+      {/* MYK9-1727: a size container, so a narrow list's Hide drops to its icon and the box keeps
             room for "Search shows"; the 2px inset keeps its focus ring inside the list's clip. */}
-        <div className="flex shrink-0 items-center gap-2 px-0.5 pb-3 pt-0.5 [container-type:inline-size]">
-          <SearchBar
-            size="sm"
-            value={search}
-            onChange={setSearch}
-            placeholder="Search shows"
-            aria-label="Search the shows list"
-            className="min-w-0 flex-1"
-          />
-          {headerAction}
-        </div>
-        <div className="min-h-0 flex-1 overflow-y-auto pb-2">{body}</div>
-      </BrowseTabs>
+      <div className="flex shrink-0 items-center gap-2 px-0.5 pb-3 pt-0.5 [container-type:inline-size]">
+        <SearchBar
+          size="sm"
+          value={search}
+          onChange={setSearch}
+          placeholder="Search shows"
+          aria-label="Search the shows list"
+          className="min-w-0 flex-1"
+        />
+        {headerAction}
+      </div>
+      <div className="min-h-0 flex-1 overflow-y-auto pb-2">{body}</div>
     </div>
   );
 };

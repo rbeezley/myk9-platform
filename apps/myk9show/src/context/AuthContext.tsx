@@ -343,7 +343,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // Cache management
       refreshPermissions,
 
-      firstName: userProfile?.first_name ?? null,
+      firstName: identity.firstName,
       lastName: userProfile?.last_name ?? null,
       personIdentityState,
       personIdentityLookup: lookup,
@@ -379,7 +379,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       assignRole,
       revokeRole,
       refreshPermissions,
-      userProfile?.first_name,
+      identity.firstName,
       userProfile?.last_name,
       personId,
       personIdentityState,

@@ -93,14 +93,12 @@ export function getTabQuickActions(
       // lands on. Neither button is wanted, so neither is wired.
       //
       // Nor should this tab gain a "go to my ring" action instead. A judge does
-      // not arrive here on the way to work: `buildUnifiedSidebarConfig` gives
-      // every ringside role a "Show Day" group carrying STAFF_RINGSIDE_NAV_ITEM,
-      // placed beside the current show (and first for a judge) precisely because "for a judge it may be
-      // the only section that matters". An action here would be a second door to
-      // a destination already one click away in the sidebar. The tab itself
-      // still earns its place as a FILTER — a judge reaching Find Shows through
-      // Browse wants their assignments separated from every other show — but a
-      // filter needs no header buttons to justify it.
+      // not arrive here on the way to work: every ringside role already has
+      // STAFF_RINGSIDE_NAV_ITEM in the sidebar's top block. An action here would
+      // be a second door to a destination one click away. The tab itself still
+      // earns its place as a FILTER (a judge reaching Find Shows through Shows
+      // wants their assignments separated from every other show), but a filter
+      // needs no header buttons to justify it.
       break;
   }
 

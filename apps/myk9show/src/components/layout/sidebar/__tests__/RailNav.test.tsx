@@ -1,21 +1,17 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import userEvent from '@testing-library/user-event';
 import { render, screen, waitFor } from '@/test/utils/testUtils';
 import { UserRole } from '@/types/auth-types';
 import { RoleSidebar } from '../RoleSidebar';
 import { buildUnifiedSidebarConfig } from '../unifiedSidebarConfig';
 
-vi.mock('@/components/layout/AccountMenuContent', () => ({
-  AccountMenuContent: () => null,
-}));
-
 // No club context: the club is still resolving, so My Club stays the menu (no page to open).
 function renderClubAdminRail(initialRoute = '/dogs') {
-  const config = buildUnifiedSidebarConfig(
-    [UserRole.SECRETARY, UserRole.CLUB_ADMIN, UserRole.EXHIBITOR],
-    undefined,
-    'Jordan'
-  );
+  const config = buildUnifiedSidebarConfig([
+    UserRole.SECRETARY,
+    UserRole.CLUB_ADMIN,
+    UserRole.EXHIBITOR,
+  ]);
   return render(<RoleSidebar config={config} variant="rail" />, { initialRoute });
 }
 
@@ -56,7 +52,7 @@ describe('RailNav', () => {
     const myClub = screen.getByRole('button', { name: 'My Club' });
     expect(myClub).toHaveAttribute('aria-current', 'true');
     expect(myClub).toHaveClass('bg-primary/10');
-    expect(screen.getByRole('link', { name: 'Browse' })).not.toHaveAttribute('aria-current');
+    expect(screen.getByRole('link', { name: 'Dogs' })).not.toHaveAttribute('aria-current');
   });
 
   it('does not mark the My Club button current on a page outside it', () => {
@@ -67,7 +63,7 @@ describe('RailNav', () => {
 
   it('puts the admin pages and Resources in one Admin panel with section headings', async () => {
     const user = userEvent.setup();
-    const config = buildUnifiedSidebarConfig([UserRole.SITE_ADMIN], undefined, 'Jamie');
+    const config = buildUnifiedSidebarConfig([UserRole.SITE_ADMIN]);
     render(<RoleSidebar config={config} variant="rail" />, { initialRoute: '/admin/dashboard' });
 
     await user.click(screen.getByRole('button', { name: 'Admin' }));

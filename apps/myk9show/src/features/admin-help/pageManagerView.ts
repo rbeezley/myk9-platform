@@ -13,7 +13,7 @@ export const useIsPageManagerView = (): boolean => usePageManagerViewStore(s => 
 /**
  * Called by the pages whose guide differs for the people running the show (show home, trial,
  * class). They pass the club-scoped manage check they already use to pick their own controls, so
- * the header's "?" never disagrees with what the page shows. Resets when the page unmounts.
+ * AskQ's page-guide link never disagrees with what the page shows. Resets when the page unmounts.
  */
 export function usePublishPageManagerView(isManager: boolean): void {
   useEffect(() => {

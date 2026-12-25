@@ -128,5 +128,9 @@ test('a finished class without judge initials is not cut off at 200% text', asyn
   ).toBeVisible();
   await expect(panel.getByText("still needs the judge's initials")).toBeVisible();
   await expect(panel.getByTestId('class-entry-row').first()).toBeVisible();
+  // A scored dog's check-in is locked, and its wrapped button was one of the cut-off controls.
+  await expect(
+    panel.getByRole('button', { name: /^Check-in for .+, locked$/ }).first()
+  ).toBeVisible();
   await expect.poll(() => cutOff(panel)).toEqual([]);
 });

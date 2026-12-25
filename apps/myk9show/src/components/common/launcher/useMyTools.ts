@@ -55,7 +55,8 @@ interface UseMyToolsArgs {
  * My Tools in the launcher (MYK9-3255): decorates the show tool rows with their stars, builds the
  * strip from her saved list, and owns the one confirmation line. The strip is the list as it stood
  * when the menu opened: a new star joins it on the next open, so nothing moves under her pointer,
- * while a removal applies at once and the highlight moves to the next favorite.
+ * while a removal applies at once and the highlight moves to the next favorite. The one exception is
+ * a device with no saved list, where the account's list fills the strip when it arrives (MYK9-3551).
  */
 export function useMyTools({
   groups,
@@ -99,14 +100,22 @@ export function useMyTools({
     }
   }, [open, isShowToolsMenu, online, sync, loadedFor]);
 
-  // The strip's list as it stood when the menu opened.
+  // The strip's list as it stood when the menu opened. A device that has never had a list opens with
+  // none, so the account's answer fills the strip once, unless she has starred here meanwhile.
+  const neverSaved = !current?.changedAt;
   const [message, setMessage] = useState('');
   const [shown, setShown] = useState<readonly string[]>(ids);
   const [wasOpen, setWasOpen] = useState(open);
+  const [awaitingList, setAwaitingList] = useState(open && neverSaved);
   if (wasOpen !== open) {
     setWasOpen(open);
-    if (open) setShown(ids);
-    else setMessage('');
+    if (open) {
+      setShown(ids);
+      setAwaitingList(neverSaved);
+    } else setMessage('');
+  } else if (open && awaitingList && !neverSaved && !current?.pending) {
+    setShown(ids);
+    setAwaitingList(false);
   }
 
   const messageTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -155,6 +164,7 @@ export function useMyTools({
       const id = row.favoriteId;
       if (!id) return;
       const added = toggle(id);
+      setAwaitingList(false);
       setMessage(favoriteChangeMessage(row.label, added));
       if (messageTimer.current) clearTimeout(messageTimer.current);
       messageTimer.current = setTimeout(() => setMessage(''), MESSAGE_MS);

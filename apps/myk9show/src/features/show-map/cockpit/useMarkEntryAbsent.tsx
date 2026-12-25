@@ -73,7 +73,6 @@ export function useMarkEntryAbsent({
     await submitScoreOptimistically({
       entryId: entry.entryId,
       classId,
-      armband: entry.queue.armband ?? 0,
       className,
       scoreData: toOptimisticScorePayload(ABSENT_SCORE),
       completedAt: absentStamp,

@@ -185,7 +185,6 @@ export function ScoresheetPage() {
     await submitScoreOptimistically({
       entryId: entry.entryId,
       classId: classInfo.id,
-      armband: entry.armband,
       className: classInfo.name,
       scoreData: toOptimisticScorePayload(scoreData),
       onSuccess: () => {

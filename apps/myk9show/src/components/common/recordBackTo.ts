@@ -27,7 +27,7 @@ export interface RecordBackTo {
 export type BreadcrumbTrailItem = Crumb;
 
 /** In-app absolute paths only — never protocol-relative, never off-site. */
-function isInternalHref(value: unknown): value is string {
+export function isInternalHref(value: unknown): value is string {
   return typeof value === 'string' && value.startsWith('/') && !value.startsWith('//');
 }
 

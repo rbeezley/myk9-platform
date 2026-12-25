@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState, type MouseEvent } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { CheckCheck, Inbox, MessageSquare, Plus, X } from 'lucide-react';
 import { SlideOverPanel } from '@/components/panels/SlideOverPanel';
@@ -13,6 +13,7 @@ import { acknowledgeAccountNotifications } from '@/services/notifications/accoun
 import { formatRelativeTime } from '@/lib/timeUtils';
 import { PRIORITY_BORDER } from './notification-styles';
 import { PriorityIcon } from './MessageCenterPriorityIcon';
+import { AlertViewLink } from './AlertViewLink';
 import { MESSAGE_CENTER_TABS, pickOpenTab, type MessageCenterTab } from './messageCenterTabs';
 import { AnnouncementItem } from '@/components/announcements/AnnouncementItem';
 import { getAnnouncementAuthor } from '@/types/announcement-types';
@@ -38,7 +39,7 @@ function NotificationItem({
   onDismiss,
 }: {
   entry: AlertEntry;
-  onView: (alert: AlertEntry, event: MouseEvent<HTMLAnchorElement>) => void;
+  onView: (alert: AlertEntry) => void;
   onDismiss: (alert: AlertEntry) => void;
 }) {
   const { payload, read } = entry;
@@ -72,13 +73,11 @@ function NotificationItem({
             </span>
             <div className="flex items-center gap-2">
               {!read && payload.actionUrl && (
-                <a
-                  href={payload.actionUrl}
-                  onClick={event => onView(entry, event)}
+                <AlertViewLink
+                  url={payload.actionUrl}
+                  onClick={() => onView(entry)}
                   className="rounded bg-orange-500/10 px-2 py-0.5 text-[11px] font-medium text-orange-500 hover:text-orange-400"
-                >
-                  View &rarr;
-                </a>
+                />
               )}
               <button
                 type="button"
@@ -266,24 +265,10 @@ export function MessageCenterPanel() {
           <NotificationItem
             key={entry.payload.id}
             entry={entry}
-            onView={(alert, event) => {
+            onView={alert => {
               acknowledgeAccountNotifications([alert], userWithRoles?.id ?? null);
               markRead(alert.payload.id);
               closeCenter();
-              // Keep account-notice navigation inside the SPA so its read update
-              // can finish before the browser unloads the current page.
-              if (
-                alert.payload.data?.accountNotificationUserId === userWithRoles?.id &&
-                alert.payload.actionUrl?.startsWith('/') &&
-                event.button === 0 &&
-                !event.metaKey &&
-                !event.ctrlKey &&
-                !event.shiftKey &&
-                !event.altKey
-              ) {
-                event.preventDefault();
-                navigate(alert.payload.actionUrl);
-              }
             }}
             onDismiss={alert => {
               acknowledgeAccountNotifications([alert], userWithRoles?.id ?? null);

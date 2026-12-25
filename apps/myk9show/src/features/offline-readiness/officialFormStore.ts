@@ -7,7 +7,7 @@
 import { getTrialRegistry } from '@/features/registries';
 import { logger } from '@/services/LoggingService';
 import { replicatedTrialsTable } from '@/services/replication';
-import { FORM_TEMPLATE_CACHE } from './formTemplateCacheName';
+import { FORM_TEMPLATE_CACHE, isFormPdf } from './formTemplateCache';
 
 /** Every blank form of the registries this show's trials run under. */
 async function showFormUrls(showId: string): Promise<string[]> {
@@ -21,21 +21,26 @@ async function showFormUrls(showId: string): Promise<string[]> {
   );
 }
 
+/** Fired on `window` after a download attempt, so every readiness check reads the cache again. */
+export const SHOW_FORMS_STORED_EVENT = 'myk9:show-forms-stored';
+
+/** Venue wifi that connects but carries nothing must not hold "Saving to this device" for ever. */
+const DOWNLOAD_TIMEOUT_MS = 60_000;
+
 /**
  * Are all of the show's blank forms on this device? A browser without Cache Storage has no offline
- * install either, so there is nothing to wait for.
+ * install either, so there is nothing to wait for. A cache that cannot be read holds nothing.
  */
 export async function hasShowForms(showId: string): Promise<boolean> {
   if (typeof caches === 'undefined') return true;
   const urls = await showFormUrls(showId);
-  const cache = await caches.open(FORM_TEMPLATE_CACHE);
-  const stored = await Promise.all(urls.map(url => cache.match(url)));
-  return stored.every(Boolean);
-}
-
-async function isPdf(response: Response): Promise<boolean> {
-  const head = new Uint8Array(await response.clone().arrayBuffer(), 0, 4);
-  return String.fromCharCode(...head) === '%PDF';
+  try {
+    const cache = await caches.open(FORM_TEMPLATE_CACHE);
+    const stored = await Promise.all(urls.map(url => cache.match(url)));
+    return stored.every(response => response !== undefined && isFormPdf(response));
+  } catch {
+    return false;
+  }
 }
 
 /**
@@ -49,15 +54,19 @@ export async function storeShowForms(showId: string): Promise<void> {
     const cache = await caches.open(FORM_TEMPLATE_CACHE);
     await Promise.all(
       urls.map(async url => {
-        if (await cache.match(url)) return;
-        const response = await fetch(url);
-        // A removed file can come back as the app's index.html with a 200.
-        if (response.ok && (await isPdf(response))) await cache.put(url, response);
+        const held = await cache.match(url);
+        if (held && isFormPdf(held)) return;
+        // Drop a bad copy first: the service worker would answer the fetch with it.
+        if (held) await cache.delete(url);
+        const response = await fetch(url, { signal: AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS) });
+        if (isFormPdf(response)) await cache.put(url, response);
       })
     );
   } catch (error) {
     logger.warn('Could not save the official forms for offline use', 'app', {
       message: error instanceof Error ? error.message : String(error),
     });
+  } finally {
+    window.dispatchEvent(new Event(SHOW_FORMS_STORED_EVENT));
   }
 }

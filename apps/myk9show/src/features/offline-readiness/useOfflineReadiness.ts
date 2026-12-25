@@ -16,7 +16,7 @@ import { isTrustExpired } from '@/context/rbacLifecycleState';
 import { subscribeAtShowSyncSettled, syncAtShowData } from '@/features/at-show/atShowDataAdapter';
 import { useAuthContext } from '@/hooks/useAuthContext';
 import { useOptionalReplicationSync } from '@/hooks/useOptionalReplicationSync';
-import { UserRole } from '@/types/auth-types';
+import { useShowManageScope } from '@/hooks/useShowManageScope';
 import { logger } from '@/services/LoggingService';
 import { getScopeOwnership } from '@/services/replication/scopeAccountStamp';
 import {
@@ -25,20 +25,13 @@ import {
   type OfflineReadiness,
   type ScopeReadiness,
 } from './computeOfflineReadiness';
-import { hasShowForms, storeShowForms } from './officialFormStore';
+import { hasShowForms, SHOW_FORMS_STORED_EVENT, storeShowForms } from './officialFormStore';
 import {
   gatherShowStructureScopes,
   isJudgeAssignmentsTableHydrated,
   toScope,
   type ScopedMeta,
 } from './showStructureScopes';
-
-const FORM_PRINTING_ROLES = [
-  UserRole.SITE_ADMIN,
-  UserRole.SECRETARY,
-  UserRole.CLUB_ADMIN,
-  UserRole.CHAIRMAN,
-];
 
 /**
  * The show's entries scope metadata, or null when another account (or a build
@@ -154,8 +147,9 @@ export function useOfflineReadiness(showId: string | undefined) {
   );
   const judgePersonId = judgeAssignmentsRequired ? (personId ?? null) : null;
   const isAnonymous = user?.is_anonymous === true;
-  // Only the people who print show paperwork; exhibitors and judges never download the forms.
-  const formsRequired = Boolean(user && !isAnonymous && FORM_PRINTING_ROLES.some(hasRole));
+  // Only this show's managers can open Reports and print the forms; nobody else downloads them.
+  const { canManage } = useShowManageScope(showId);
+  const formsRequired = canManage && !isAnonymous;
   const [readiness, setReadiness] = useState<OfflineReadiness | null>(null);
   const [checking, setChecking] = useState(false);
   const [priming, setPriming] = useState(false);
@@ -205,6 +199,7 @@ export function useOfflineReadiness(showId: string | undefined) {
     const handleRecheck = () => void check();
     window.addEventListener('online', handleRecheck);
     window.addEventListener('focus', handleRecheck);
+    window.addEventListener(SHOW_FORMS_STORED_EVENT, handleRecheck);
     // The at-show page hydrates this show through syncAtShowData, which never
     // advances lastSyncAt. Without this, a check that ran before those rows
     // landed left a ready device reading "not saved on this device" (MYK9-766).
@@ -213,6 +208,7 @@ export function useOfflineReadiness(showId: string | undefined) {
       generationRef.current += 1;
       window.removeEventListener('online', handleRecheck);
       window.removeEventListener('focus', handleRecheck);
+      window.removeEventListener(SHOW_FORMS_STORED_EVENT, handleRecheck);
       unsubscribeSettled?.();
     };
   }, [check, showId]);

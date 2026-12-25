@@ -16,7 +16,7 @@ import {
 } from './swOnDemandChunks';
 import { OFFLINE_SHELL_ALLOWLIST, loadRingsideNavigation } from './ringsideNavigation';
 import { VENUE_DISPLAY_HELD_TAG, presentPush } from './swVenueDisplay';
-import { FORM_TEMPLATE_CACHE } from './features/offline-readiness/formTemplateCacheName';
+import { FORM_TEMPLATE_CACHE, isFormPdf } from './features/offline-readiness/formTemplateCache';
 import { APP_FONT_CACHE, cacheableFontResponse, isAppFontRequest } from './swFonts';
 
 type ChunkCachePlugin = NonNullable<
@@ -40,7 +40,10 @@ precacheAndRoute(precacheManifest);
 // served from cache with no network (MYK9-1356).
 registerRoute(
   ({ url, sameOrigin }) => sameOrigin && url.pathname.startsWith('/assets/pdf/'),
-  new CacheFirst({ cacheName: FORM_TEMPLATE_CACHE })
+  new CacheFirst({
+    cacheName: FORM_TEMPLATE_CACHE,
+    plugins: [{ cacheWillUpdate: async ({ response }) => (isFormPdf(response) ? response : null) }],
+  })
 );
 
 // The sample pictures of the premium styles are not precached either: stored once shown (MYK9-3405).

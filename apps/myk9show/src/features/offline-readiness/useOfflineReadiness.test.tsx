@@ -59,7 +59,7 @@ const { tables, rbacCache, syncSpy, refreshSpy, authState, replicationState } = 
     userId: 'user-1' as string | undefined,
     isAnonymous: false,
     isJudge: false,
-    isSecretary: false,
+    managesShow: false,
     databaseUserId: 'person-1' as string | undefined,
   },
   replicationState: { lastSyncAt: null as number | null },
@@ -145,8 +145,7 @@ function settleAtShowSync(showId: string) {
 vi.mock('@/hooks/useAuthContext', () => ({
   useAuthContext: () => ({
     user: authState.userId ? { id: authState.userId, is_anonymous: authState.isAnonymous } : null,
-    hasRole: (role: string) =>
-      (authState.isJudge && role === 'judge') || (authState.isSecretary && role === 'secretary'),
+    hasRole: (role: string) => (authState.isJudge ? role === 'judge' : false),
     userWithRoles: authState.userId ? { databaseUserId: authState.databaseUserId } : null,
     personId: authState.userId ? (authState.databaseUserId ?? null) : null,
     refreshPermissions: refreshSpy,
@@ -154,7 +153,11 @@ vi.mock('@/hooks/useAuthContext', () => ({
 }));
 
 const { formStore } = vi.hoisted(() => ({ formStore: { stored: false, storeSucceeds: true } }));
+vi.mock('@/hooks/useShowManageScope', () => ({
+  useShowManageScope: () => ({ canManage: authState.managesShow }),
+}));
 vi.mock('./officialFormStore', () => ({
+  SHOW_FORMS_STORED_EVENT: 'myk9:show-forms-stored',
   hasShowForms: vi.fn(async () => formStore.stored),
   storeShowForms: vi.fn(async () => {
     formStore.stored = formStore.storeSucceeds;
@@ -205,7 +208,7 @@ describe('useOfflineReadiness', () => {
     tables.judgeAssignments.readFails = false;
     authState.userId = 'user-1';
     authState.isJudge = false;
-    authState.isSecretary = false;
+    authState.managesShow = false;
     formStore.stored = false;
     formStore.storeSucceeds = true;
     authState.isAnonymous = false;
@@ -225,9 +228,9 @@ describe('useOfflineReadiness', () => {
     expect(result.current.readiness?.asOf).toBe(1_000);
   });
 
-  it('is not ready for a secretary until the official forms are stored (MYK9-3534)', async () => {
+  it('is not ready for a show manager until the official forms are stored (MYK9-3534)', async () => {
     primeAllSignals();
-    authState.isSecretary = true;
+    authState.managesShow = true;
 
     const { result } = renderHook(() => useOfflineReadiness('show-1'));
     await waitFor(() => {
@@ -243,7 +246,7 @@ describe('useOfflineReadiness', () => {
 
   it('stays not ready when the forms cannot be downloaded', async () => {
     primeAllSignals();
-    authState.isSecretary = true;
+    authState.managesShow = true;
     formStore.storeSucceeds = false;
 
     const { result } = renderHook(() => useOfflineReadiness('show-1'));

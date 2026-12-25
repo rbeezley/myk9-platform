@@ -21,7 +21,12 @@ import {
   stripPeopleContacts,
   withoutContacts,
 } from './userStoreContactRedaction';
-import { readDirectoryStamp, whenHydrated } from './userStoreDirectoryReuse';
+import {
+  isSavedCopyDenied,
+  readDirectoryStamp,
+  setSavedCopyDenied,
+  whenHydrated,
+} from './userStoreDirectoryReuse';
 
 export type { PersonInput, UserInput } from './userStoreTypes';
 
@@ -227,7 +232,13 @@ export const useUserStore = create<UserStore>()(
             let stamp: string | null = null;
             if (options.reuseSavedCopyFor && options.includeRoleLabels === false) {
               await whenHydrated(useUserStore.persist);
-              stamp = await readDirectoryStamp(options.reuseSavedCopyFor);
+              const answer = await readDirectoryStamp(options.reuseSavedCopyFor);
+              stamp = answer.stamp;
+              // Lost access: drop the copy before the download, which may fail.
+              if (answer.denied) {
+                setSavedCopyDenied(true);
+                set({ users: [], people: [] });
+              }
               if (
                 stamp !== null &&
                 stamp === get().directoryStamp &&
@@ -274,6 +285,7 @@ export const useUserStore = create<UserStore>()(
             // and it also settles any removal still pending (it replaces the directory).
             markDirectoryLoaded(generation);
             clearRedactionPending();
+            setSavedCopyDenied(false);
             rawSet({
               users,
               // Explicitly set people for backward compatibility
@@ -408,7 +420,8 @@ export const useUserStore = create<UserStore>()(
       // MYK9-2255: a rehydration after a sign-out (this page, or one whose strip
       // failed) must not bring contact details back.
       merge: (persistedState, currentState) => {
-        const persisted = persistedState as Partial<UserStore>;
+        // Nothing saved yet arrives as undefined; throwing here left hydration unfinished.
+        const persisted = (isSavedCopyDenied() ? {} : (persistedState ?? {})) as Partial<UserStore>;
         const redact = mustStripContacts();
         const users =
           redact && persisted.users ? stripPeopleContacts(persisted.users) : persisted.users;

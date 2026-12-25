@@ -75,6 +75,31 @@ describe('userStore directory reuse (MYK9-3550)', () => {
     expect(useUserStore.getState().users).toEqual([]);
   });
 
+  // The download after a denial can fail or come back short; the copy is gone either way.
+  it.each([
+    ['fails', { data: [], error: new Error('offline'), short: null }],
+    [
+      'comes back short',
+      {
+        data: [],
+        error: null,
+        short: { tableName: 'people_directory', serverCount: 1, deviceCount: 0 },
+      },
+    ],
+  ])(
+    'drops the saved copy of an account that lost access when the download %s',
+    async (_n, result) => {
+      answer(null);
+      server.getAllUsers.mockResolvedValue(result);
+
+      await load();
+
+      expect(useUserStore.getState().users).toEqual([]);
+      expect(useUserStore.getState().people).toEqual([]);
+      expect(localStorage.getItem(STORAGE_KEY)).not.toContain('555-0100');
+    }
+  );
+
   it('does not use the saved copy after sign-out', async () => {
     await useUserStore.getState().redactContacts();
 

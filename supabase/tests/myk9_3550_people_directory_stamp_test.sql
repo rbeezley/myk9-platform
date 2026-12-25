@@ -69,23 +69,23 @@ BEGIN
   -- An edit that leaves updated_at alone still moves it.
   UPDATE public.people SET phone = '555-0199' WHERE id = someone;
   current := pg_temp.stamp_as(sec);
-  IF current = previous THEN RAISE EXCEPTION 'FAIL a phone edit did not move the stamp'; END IF;
+  IF current IS NULL OR current = previous THEN RAISE EXCEPTION 'FAIL a phone edit did not move the stamp'; END IF;
   previous := current;
 
   INSERT INTO public.judge_qualifications (person_id, organization, qualification_level)
   VALUES (someone, 'AKC', 'approved');
   current := pg_temp.stamp_as(sec);
-  IF current = previous THEN RAISE EXCEPTION 'FAIL a new judge qualification did not move the stamp'; END IF;
+  IF current IS NULL OR current = previous THEN RAISE EXCEPTION 'FAIL a new judge qualification did not move the stamp'; END IF;
   previous := current;
 
   UPDATE public.judge_qualifications SET is_active = false WHERE person_id = someone;
   current := pg_temp.stamp_as(sec);
-  IF current = previous THEN RAISE EXCEPTION 'FAIL a qualification edit did not move the stamp'; END IF;
+  IF current IS NULL OR current = previous THEN RAISE EXCEPTION 'FAIL a qualification edit did not move the stamp'; END IF;
   previous := current;
 
   UPDATE public.people SET deleted_at = now() WHERE id = someone;
   current := pg_temp.stamp_as(sec);
-  IF current = previous THEN RAISE EXCEPTION 'FAIL removing a person did not move the stamp'; END IF;
+  IF current IS NULL OR current = previous THEN RAISE EXCEPTION 'FAIL removing a person did not move the stamp'; END IF;
 
   -- Access taken away: nothing to match the saved copy against.
   UPDATE public.clubs SET authorized_at = NULL WHERE id = '00000000-0000-0000-0000-000003550c01';

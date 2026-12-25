@@ -16,20 +16,34 @@ const COPY_SHAPE = `${PEOPLE_MAPPER_COLUMNS}|${JUDGE_QUALIFICATIONS_SELECT}`;
 const HYDRATION_WAIT_MS = 3000;
 
 /**
- * The stamp a copy downloaded now for `accountId` should be saved with, or null when
- * the server cannot confirm it (no access, offline, or no such function), which means
- * download as before. Read BEFORE the download: a change in between only costs one
- * more download next time.
+ * `denied` is the server saying this account may not read the directory, so the saved
+ * copy has to go. A null `stamp` otherwise means it could not say (offline, or no such
+ * function), which keeps the copy and downloads as before.
  */
-export async function readDirectoryStamp(accountId: string): Promise<string | null> {
+export interface DirectoryAnswer {
+  denied: boolean;
+  /** What a copy downloaded now should be saved with. */
+  stamp: string | null;
+}
+
+/** Read BEFORE the download: a change in between only costs one more download next time. */
+export async function readDirectoryStamp(accountId: string): Promise<DirectoryAnswer> {
   try {
     const { data, error } = await supabase.rpc('people_directory_stamp');
-    if (error || !data) return null;
-    return `${accountId}|${data}|${COPY_SHAPE}`;
+    if (error) return { denied: false, stamp: null };
+    if (data === null) return { denied: true, stamp: null };
+    return { denied: false, stamp: `${accountId}|${data}|${COPY_SHAPE}` };
   } catch {
-    return null;
+    return { denied: false, stamp: null };
   }
 }
+
+/** A saved copy read after a denial (slow storage) must not come back. */
+let savedCopyDenied = false;
+export const setSavedCopyDenied = (denied: boolean): void => {
+  savedCopyDenied = denied;
+};
+export const isSavedCopyDenied = (): boolean => savedCopyDenied;
 
 /** The saved copy is read asynchronously at app start; comparing before that misses it. */
 export function whenHydrated(api: {

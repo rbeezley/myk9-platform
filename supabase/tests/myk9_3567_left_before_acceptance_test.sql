@@ -149,13 +149,21 @@ begin
   perform pg_temp.expect_flag(pg_temp.entry_id(22), true, 'the secretary scratching a paid entry');
   perform pg_temp.expect_flag(pg_temp.entry_id(23), false, 'the secretary scratching an accepted entry');
 
-  -- A dog checked in at the show was in the class; a pulled flag says it is not there.
+  -- A dog checked in at the show was in the class, also when it was flagged pulled afterwards.
   v_id := pg_temp.new_entry(24, 'submitted', 'checked-in');
   update public.entries set entry_status = 'withdrawn' where id = v_id;
   perform pg_temp.expect_flag(v_id, false, 'a checked-in dog on a waiting entry');
-  v_id := pg_temp.new_entry(25, 'submitted', 'pulled');
+  v_id := pg_temp.new_entry(25, 'submitted');
+  update public.entries set check_in_status = 'pulled' where id = v_id;
   update public.entries set entry_status = 'scratched' where id = v_id;
-  perform pg_temp.expect_flag(v_id, true, 'a waiting entry already flagged pulled');
+  perform pg_temp.expect_flag(v_id, true, 'a waiting entry flagged pulled, never checked in');
+  v_id := pg_temp.new_entry(32, 'submitted', 'checked-in');
+  update public.entries set check_in_status = 'pulled' where id = v_id;
+  update public.entries set entry_status = 'scratched' where id = v_id;
+  perform pg_temp.expect_flag(v_id, false, 'a checked-in dog flagged pulled, then scratched');
+  v_id := pg_temp.new_entry(33, 'submitted', 'checked-in');
+  update public.entries set check_in_status = 'pulled', entry_status = 'scratched' where id = v_id;
+  perform pg_temp.expect_flag(v_id, false, 'a checked-in dog pulled and scratched in one write');
 
   raise notice 'PASS the desk writes record it too';
 end;
@@ -239,12 +247,18 @@ begin
   perform pg_temp.act_as('00000000-0000-0000-0000-000000356793');
   select count(*), count(left_before_acceptance) into v_rows, v_n_unmasked
     from public.view_authenticated_entry_results where id = v_id;
+  if v_rows <> 1 or v_n_unmasked <> 0 then
+    raise exception 'FAIL fellow exhibitor, base view: % row, % unmasked', v_rows, v_n_unmasked;
+  end if;
+  select count(*), count(left_before_acceptance) into v_rows, v_n_unmasked
+    from public.view_authenticated_entry_results_replication where id = v_id;
   reset role;
-  if v_n_unmasked <> 0 then
-    raise exception 'FAIL a fellow exhibitor reads left_before_acceptance';
+  if v_rows <> 1 or v_n_unmasked <> 0 then
+    raise exception 'FAIL fellow exhibitor, replication view: % row, % unmasked',
+      v_rows, v_n_unmasked;
   end if;
 
-  raise notice 'PASS the views carry it to the desk only (fellow exhibitor saw % row)', v_rows;
+  raise notice 'PASS the views carry it to the desk only';
 end;
 $$;
 

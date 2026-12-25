@@ -16,8 +16,12 @@
 -- NOT accepted: no-status, draft, submitted, waitlisted, paid (a payment fact, still waiting for
 -- the secretary), pending-payment, promotion-expired, not_accepted. An open class-change request
 -- (move-up-requested) is only ever made by an accepted entry, so it counts as accepted. A dog
--- already checked in at the show was in the class, whatever its status said (MYK9-2703); a
--- `pulled` check-in says the dog is not there, so it proves nothing.
+-- already checked in at the show was in the class, whatever its status said (MYK9-2703). `pulled`
+-- says nothing either way, so a pulled dog is judged by check_in_status_before_pull.
+--
+-- ORDER: push this before the front end that reads the column. The app selects it outright, like
+-- withdrawal_reason_code (MYK9-654): Deploy myK9Show refuses a commit with an unapplied migration
+-- (scripts/qa/deploy-migration-guard.ts), so a pre-migration schema never meets that front end.
 --
 -- No privacy-epoch stamp: a device that lacks the column reads it as false, and the backfill moves
 -- updated_at on exactly the rows where it is true, so only those are pulled again.
@@ -47,7 +51,9 @@ UPDATE public.entries e
   ) AS gave_up
  WHERE gave_up.entry_id = e.id
    AND e.entry_status IN ('withdrawn', 'scratched')
-   AND coalesce(e.check_in_status, 'no-status') IN ('no-status', 'pulled')
+   AND coalesce(
+     CASE WHEN e.check_in_status = 'pulled' THEN e.check_in_status_before_pull
+          ELSE e.check_in_status END, 'no-status') = 'no-status'
    AND gave_up.previous_status IN (
      'no-status', 'draft', 'submitted', 'waitlisted', 'paid',
      'pending-payment', 'promotion-expired', 'not_accepted'
@@ -74,7 +80,9 @@ BEGIN
         'no-status', 'draft', 'submitted', 'waitlisted', 'paid',
         'pending-payment', 'promotion-expired', 'not_accepted'
       )
-      AND coalesce(old.check_in_status, 'no-status') IN ('no-status', 'pulled');
+      AND coalesce(
+        CASE WHEN old.check_in_status = 'pulled' THEN old.check_in_status_before_pull
+             ELSE old.check_in_status END, 'no-status') = 'no-status';
   ELSE
     -- Freeze: ignore any caller-supplied change to withdrawn_at.
     new.withdrawn_at := old.withdrawn_at;

@@ -126,6 +126,9 @@ const hasLeft = (status: string | undefined): boolean =>
  * MYK9-3567: what the server's trigger will stamp for a status write, for the LOCAL row only
  * (never in an upload payload: the column is server-owned), so a report printed before the write
  * uploads already leaves a never-accepted entry out, and counts one that was put back.
+ *
+ * A dog already flagged `pulled` may have been checked in first. Only the server knows
+ * (`check_in_status_before_pull`), so it stays counted here until the server's value downloads.
  */
 export function leftBeforeAcceptancePatch(
   current: ReplicatedEntry,
@@ -139,6 +142,6 @@ export function leftBeforeAcceptancePatch(
   const value =
     hasLeft(nextStatus) &&
     NEVER_ACCEPTED_ENTRY_STATUSES.has(currentStatus ?? '') &&
-    (checkIn === 'no-status' || checkIn === 'pulled');
+    checkIn === 'no-status';
   return { leftBeforeAcceptance: value, left_before_acceptance: value };
 }

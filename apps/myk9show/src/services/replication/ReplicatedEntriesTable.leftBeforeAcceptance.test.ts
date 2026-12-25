@@ -74,9 +74,9 @@ describe('leftBeforeAcceptancePatch', () => {
     expect(flagAfter(current(status), 'scratched')).toBe(false);
   });
 
-  it('does not flag a dog that was checked in, but does flag one marked pulled', () => {
+  it('leaves a checked-in dog counted, and a pulled one until the server decides', () => {
     expect(flagAfter(current('submitted', 'checked-in'), 'withdrawn')).toBe(false);
-    expect(flagAfter(current('submitted', 'pulled'), 'scratched')).toBe(true);
+    expect(flagAfter(current('submitted', 'pulled'), 'scratched')).toBe(false);
   });
 
   it('leaves the value alone between withdrawn and scratched, and on a non-status write', () => {

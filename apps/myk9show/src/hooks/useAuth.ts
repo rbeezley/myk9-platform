@@ -18,6 +18,7 @@ import {
 import { ringsideClaimMatchesUser } from '@/features/at-show/ringsideClaimCache';
 import { useRingsideGrantStore } from '@/store/ringsideGrantStore';
 import { bumpSignOutGeneration, setRedactionPending } from '@/store/userStoreContactRedaction';
+import { markShowDraftSignedOut, signedInAccountId } from '@/store/showDraftCleanup';
 import type { Session, User } from '@supabase/supabase-js';
 import {
   isBrowserOffline,
@@ -43,7 +44,7 @@ import {
 
 const SIGN_IN_TIMEOUT_MS = 15_000;
 
-/** A failure must not block sign-out; the wizard also checks who owns the draft (MYK9-3511). */
+/** A failure must not block sign-out; the wizard finishes a missed cleanup (MYK9-3556). */
 function clearShowDraft(): Promise<void> {
   return import('@/store/wizardStore.owner')
     .then(m => m.clearWizardDraft())
@@ -159,6 +160,8 @@ export function useAuth() {
 
     let authEventReceived = false;
     let disposed = false;
+    // MYK9-3556: a sign-out event has no session, so remember whose it was.
+    let sessionUserId = signedInAccountId();
     // MYK9-2814: reopened offline past the token's expiry, auth-js spends ~25 s retrying the
     // refresh (200 ms doubling backoff) before getSession() or INITIAL_SESSION answer, and the
     // app sat on a skeleton the whole time. Known offline, that wait can only end in the saved
@@ -191,6 +194,7 @@ export function useAuth() {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((_event, session) => {
       authEventReceived = true;
+      sessionUserId = session?.user?.id ?? sessionUserId;
       // MYK9-2547: drafts the previous release left behind hold contact details.
       clearLegacyClubOnboardingDrafts();
       // Only SIGNED_OUT is a verdict; a null INITIAL_SESSION is an unresolved refresh (MYK9-1992).
@@ -241,6 +245,7 @@ export function useAuth() {
           .then(m => m.redactPeopleContactsOnDevice())
           .catch(error => console.error('Could not remove saved contact details:', error));
         // MYK9-3511: every sign-out, including an expired session or another tab's.
+        if (sessionUserId) markShowDraftSignedOut(sessionUserId);
         void clearShowDraft();
         clearAllRbacWarmTokens();
         useRingsideGrantStore.getState().clearGrant();

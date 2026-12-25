@@ -11,18 +11,21 @@ import { ConfirmDialog } from '@/components/ui/alert-dialog';
 import { announceUnsentChanged } from '@/hooks/useUnsentWork';
 import { mutationManager } from '@/services/replication/sharedMutationManager';
 import type { ScoresNotSentRow } from './useScoresNotSent';
+import { retryUnsentScore } from './retryUnsentScore';
 import { removeScoreDescription } from './unsentScoreDetails';
 
 export function ScoresNotSentRowCard({ row }: { row: ScoresNotSentRow }) {
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [retryProblem, setRetryProblem] = useState<string | null>(null);
   const refused = row.state === 'refused';
   const needsPerson = row.state !== 'waiting';
 
-  const act = async (ids: readonly string[], run: (id: string) => Promise<unknown>) => {
+  const act = async (run: () => Promise<unknown>) => {
     setBusy(true);
+    setRetryProblem(null);
     try {
-      await Promise.allSettled(ids.map(run));
+      await run();
     } finally {
       announceUnsentChanged();
       setBusy(false);
@@ -81,7 +84,9 @@ export function ScoresNotSentRowCard({ row }: { row: ScoresNotSentRow }) {
               type="button"
               className="min-h-11 px-4"
               disabled={busy}
-              onClick={() => void act(row.retryIds, id => mutationManager.retryFailedMutation(id))}
+              onClick={() =>
+                void act(async () => setRetryProblem(await retryUnsentScore(row.retryIds)))
+              }
             >
               Try again
             </Button>
@@ -99,6 +104,11 @@ export function ScoresNotSentRowCard({ row }: { row: ScoresNotSentRow }) {
           )}
         </div>
       )}
+      {needsPerson && retryProblem && (
+        <p role="alert" className="mt-2 text-sm text-destructive">
+          {retryProblem}
+        </p>
+      )}
       <ConfirmDialog
         open={confirming}
         onOpenChange={setConfirming}
@@ -107,7 +117,11 @@ export function ScoresNotSentRowCard({ row }: { row: ScoresNotSentRow }) {
         confirmLabel="Remove score"
         cancelLabel="Keep it"
         destructive
-        onConfirm={() => void act(row.removeIds, id => mutationManager.discardFailedMutation(id))}
+        onConfirm={() =>
+          void act(() =>
+            Promise.allSettled(row.removeIds.map(id => mutationManager.discardFailedMutation(id)))
+          )
+        }
       />
     </li>
   );

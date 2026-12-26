@@ -18,6 +18,7 @@ const tap = (target: Element, spot: Spot) => {
 /** Tap the spot Save sits on, then open the dialog as the sheet does. */
 function openAfterSaveTap() {
   const onConfirm = vi.fn();
+  const onCancel = vi.fn();
   press(window, SAVE);
   render(
     <ScoreConfirmationDialog
@@ -28,11 +29,16 @@ function openAfterSaveTap() {
       result="Q"
       rows={[]}
       isSubmitting={false}
-      onCancel={vi.fn()}
+      onCancel={onCancel}
       onConfirm={onConfirm}
     />
   );
-  return { onConfirm, confirm: screen.getByTestId('confirm-submit-btn') };
+  return {
+    onConfirm,
+    onCancel,
+    confirm: screen.getByTestId('confirm-submit-btn'),
+    cancel: screen.getByRole('button', { name: 'Cancel' }),
+  };
 }
 
 const wait = (ms: number) => act(() => vi.advanceTimersByTime(ms));
@@ -69,5 +75,16 @@ describe('ScoreConfirmationDialog double tap on Save (MYK9-3617)', () => {
     const { onConfirm, confirm } = openAfterSaveTap();
     fireEvent.click(confirm);
     expect(onConfirm).toHaveBeenCalledTimes(1);
+  });
+
+  // MYK9-3612: stacked on a narrow phone, Cancel can sit where Save was.
+  it('keeps the read-back open when the second tap lands on Cancel', () => {
+    const { onCancel, cancel } = openAfterSaveTap();
+    wait(200);
+    tap(cancel, SAVE);
+    expect(onCancel).not.toHaveBeenCalled();
+    wait(700);
+    tap(cancel, SAVE);
+    expect(onCancel).toHaveBeenCalledTimes(1);
   });
 });

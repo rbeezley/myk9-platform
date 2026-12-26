@@ -19,7 +19,8 @@
  * cannot submit, and stays inside. Cancel or Escape returns it to Save (neither
  * while sending); a press outside does nothing.
  *
- * A double tap on Save never reaches Confirm (MYK9-3617, useRepeatTapGuard).
+ * A double tap on Save never reaches Confirm (MYK9-3617, useRepeatTapGuard), nor
+ * Cancel, which can sit on Save's spot when the buttons stack (MYK9-3612).
  */
 
 import React, { useId, useRef, type ReactNode } from 'react';
@@ -93,6 +94,7 @@ export const ScoreConfirmationDialog: React.FC<ScoreConfirmationDialogProps> = (
   const popupRef = useRef<HTMLDivElement>(null);
   const readBackId = useId();
   const confirm = useRepeatTapGuard(onConfirm);
+  const cancel = useRepeatTapGuard(onCancel);
   const showReason =
     (result === 'NQ' || result === 'EX' || result === 'DQ') && Boolean(reason?.trim());
   // The reason sits right under the result, as large as it, so the judge reads
@@ -157,7 +159,7 @@ export const ScoreConfirmationDialog: React.FC<ScoreConfirmationDialogProps> = (
                   >
                     {dogName}
                   </div>
-                  <div className="truncate text-xs text-muted-foreground">
+                  <div className="break-words text-xs text-muted-foreground">
                     Handler: {handlerName}
                   </div>
                 </div>
@@ -195,7 +197,7 @@ export const ScoreConfirmationDialog: React.FC<ScoreConfirmationDialogProps> = (
               <Button
                 variant="outline"
                 className="h-auto min-h-12 flex-1"
-                onClick={onCancel}
+                onClick={cancel}
                 disabled={isSubmitting}
               >
                 Cancel

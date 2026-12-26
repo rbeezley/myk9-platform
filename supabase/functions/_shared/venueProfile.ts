@@ -20,6 +20,7 @@ export interface VenueProfileRow {
   emergency_line?: string | null;
   hospitals?: unknown;
   campgrounds?: unknown;
+  restaurants?: unknown;
   directions?: string | null;
 }
 
@@ -98,13 +99,14 @@ export function resolveVenueSupplemental(
 }
 
 /**
- * The venue profile's extra printed facts: hospitals, campgrounds, emergency line, directions. They exist only on the
+ * The venue profile's extra printed facts: hospitals, campgrounds, places to eat, emergency line, directions. They exist only on the
  * profile (the club template has none), so a show with no matching profile prints nothing for them (null).
  */
 export function resolveVenueInfo(profile: VenueProfileRow | null): {
   emergencyLine: string | null;
   hospitals: VenueContact[];
   campgrounds: VenueContact[];
+  restaurants: VenueContact[];
   directions: string | null;
 } | null {
   if (!profile) return null;
@@ -114,12 +116,14 @@ export function resolveVenueInfo(profile: VenueProfileRow | null): {
     emergencyLine: text(profile.emergency_line),
     hospitals: contactList(profile.hospitals),
     campgrounds: contactList(profile.campgrounds),
+    restaurants: contactList(profile.restaurants),
     directions: text(profile.directions),
   };
   const empty =
     !info.emergencyLine &&
     !info.directions &&
     info.hospitals.length === 0 &&
-    info.campgrounds.length === 0;
+    info.campgrounds.length === 0 &&
+    info.restaurants.length === 0;
   return empty ? null : info;
 }

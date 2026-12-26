@@ -59,6 +59,7 @@ describe('applyEditorCopyToPremium', () => {
       emergencyLine: '555-0199',
       hospitals: [{ name: 'New ER', address: '1 St', phone: '555-0150' }],
       campgrounds: [],
+      restaurants: [],
       directions: 'North',
     };
     const facts = generatedPremium();

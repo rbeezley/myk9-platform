@@ -247,7 +247,7 @@ handle<GeneratePremiumPayload>(
       ? await userClient
           .from('club_venue_profiles')
           .select(
-            'venue_key, vet_clinic_name, vet_clinic_address, vet_clinic_phone, accommodations, emergency_line, hospitals, campgrounds, directions'
+            'venue_key, vet_clinic_name, vet_clinic_address, vet_clinic_phone, accommodations, emergency_line, hospitals, campgrounds, restaurants, directions'
           )
           .eq('club_id', show.club_id)
       : { data: [], error: null };

@@ -118,7 +118,13 @@ describe('resolveVenueInfo (MYK9-3128)', () => {
       emergencyLine: '555-0199',
       hospitals: [{ name: 'ER', address: '1 St', phone: '555-0150' }],
       campgrounds: [{ name: 'Camp', address: '', phone: '' }],
+      restaurants: [],
       directions: 'North 2 miles',
     });
+  });
+  it('keeps a profile whose only extra fact is a place to eat (MYK9-3483)', () => {
+    expect(resolveVenueInfo({ restaurants: [{ name: 'Diner' }] })?.restaurants).toEqual([
+      { name: 'Diner', address: '', phone: '' },
+    ]);
   });
 });

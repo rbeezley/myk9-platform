@@ -33,6 +33,7 @@ export function venueDraftProblem(
     hospitals: VenueContact[];
     accommodations: VenueContact[];
     campgrounds: VenueContact[];
+    restaurants: VenueContact[];
   }
 ): string | null {
   for (const [key, max, label] of TEXT_LIMITS) {
@@ -44,6 +45,7 @@ export function venueDraftProblem(
     [draft.hospitals, 'hospitals'],
     [draft.accommodations, 'hotels'],
     [draft.campgrounds, 'campgrounds'],
+    [draft.restaurants, 'places to eat'],
   ];
   for (const [list, label] of lists) {
     if (list.length > MAX_CONTACTS) return `Keep ${label} to ${MAX_CONTACTS} or fewer.`;

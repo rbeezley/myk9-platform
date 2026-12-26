@@ -37,6 +37,7 @@ const blankDraft = (clubId: string): Draft => ({
   hospitals: [],
   accommodations: [],
   campgrounds: [],
+  restaurants: [],
   directions: null,
 });
 
@@ -47,7 +48,7 @@ interface Props {
 }
 
 /**
- * MYK9-3128: the club's saved facts about each venue (vet, hospitals, hotels, campgrounds, directions).
+ * MYK9-3128: the club's saved facts about each venue (vet, hospitals, hotels, campgrounds, places to eat, directions).
  * A show's premium reads the profile whose name matches the show's venue name, so moving a show to another
  * venue changes what the premium prints without touching the club template.
  */
@@ -87,6 +88,7 @@ export function VenueProfilesSection({ clubId }: Props) {
       hospitals: profile.hospitals,
       accommodations: profile.accommodations,
       campgrounds: profile.campgrounds,
+      restaurants: profile.restaurants,
       directions: profile.directions,
     };
     setForm(draft);
@@ -106,6 +108,7 @@ export function VenueProfilesSection({ clubId }: Props) {
       hospitals: cleanContacts(form.hospitals),
       accommodations: cleanContacts(form.accommodations),
       campgrounds: cleanContacts(form.campgrounds),
+      restaurants: cleanContacts(form.restaurants),
     };
     const tooLong = venueDraftProblem(payload);
     setProblem(tooLong);
@@ -262,6 +265,12 @@ export function VenueProfilesSection({ clubId }: Props) {
             heading="Campgrounds"
             items={form.campgrounds}
             onChange={campgrounds => setForm(f => ({ ...f, campgrounds }))}
+          />
+          <ContactListEditor
+            noun="Place to eat"
+            heading="Places to eat"
+            items={form.restaurants}
+            onChange={restaurants => setForm(f => ({ ...f, restaurants }))}
           />
           <div className="space-y-1">
             <Label htmlFor="venue-directions" className="text-xs">

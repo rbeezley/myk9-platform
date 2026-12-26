@@ -10,6 +10,8 @@
 -- V5  the lists must be arrays of at most 20 (23514)
 -- V6  the secretary edits a profile and updated_at moves
 --
+-- V7  places to eat (MYK9-3483) starts empty, is saved by the secretary and holds the same array limits
+--
 -- All fixtures roll back. Run with psql -X -v ON_ERROR_STOP=1 after migrations.
 
 BEGIN;
@@ -164,6 +166,22 @@ UPDATE public.club_venue_profiles SET emergency_line = '555-0199' WHERE club_id 
 SELECT pg_temp.expect_eq(
   (SELECT emergency_line FROM public.club_venue_profiles WHERE club_id = pg_temp.id('021')),
   '555-0199', 'V6 the secretary edits her profile');
+
+-- V7
+SELECT pg_temp.expect_eq(
+  (SELECT restaurants::text FROM public.club_venue_profiles WHERE club_id = pg_temp.id('021')),
+  '[]', 'V7 places to eat starts empty');
+UPDATE public.club_venue_profiles SET restaurants = '[{"name":"Diner","address":"2 Main","phone":"555-0101"}]'::jsonb
+  WHERE club_id = pg_temp.id('021');
+SELECT pg_temp.expect_eq(
+  (SELECT restaurants -> 0 ->> 'name' FROM public.club_venue_profiles WHERE club_id = pg_temp.id('021')),
+  'Diner', 'V7 the secretary saves a place to eat');
+SELECT pg_temp.expect_sqlstate(
+  format($q$UPDATE public.club_venue_profiles SET restaurants = '{"a":1}'::jsonb WHERE club_id = %L$q$, pg_temp.id('021')),
+  '23514', 'V7 places to eat must be an array');
+SELECT pg_temp.expect_sqlstate(
+  format($q$UPDATE public.club_venue_profiles SET restaurants = (SELECT jsonb_agg('{}'::jsonb) FROM generate_series(1, 21)) WHERE club_id = %L$q$, pg_temp.id('021')),
+  '23514', 'V7 more than 20 places to eat are refused');
 RESET ROLE;
 
 ROLLBACK;

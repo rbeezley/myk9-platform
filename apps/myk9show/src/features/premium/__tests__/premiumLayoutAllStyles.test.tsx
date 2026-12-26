@@ -60,6 +60,7 @@ function expectedFacts(p: GeneratedPremium): string[] {
     p.supplemental.venueInfo?.emergencyLine ?? '',
     ...(p.supplemental.venueInfo?.hospitals ?? []).flatMap(h => [h.name, h.address, h.phone]),
     ...(p.supplemental.venueInfo?.campgrounds ?? []).flatMap(c => [c.name, c.address, c.phone]),
+    ...(p.supplemental.venueInfo?.restaurants ?? []).flatMap(r => [r.name, r.address, r.phone]),
     p.supplemental.venueInfo?.directions ?? '',
     p.supplemental.hospitalityNotes ?? '',
     p.supplemental.awardsDescription ?? '',
@@ -295,6 +296,7 @@ describe.each(STYLES)('premium layout at the venue limits, style %s (MYK9-3128)'
       emergencyLine: 'Example Emergency Line 555-0199',
       hospitals: contacts('Hospital'),
       campgrounds: contacts('Campground'),
+      restaurants: contacts('Restaurant'),
       directions,
     };
     const pages = await renderPremiumPages(premium);
@@ -303,6 +305,7 @@ describe.each(STYLES)('premium layout at the venue limits, style %s (MYK9-3128)'
     const facts = [
       ...info.hospitals.flatMap(h => [h.name, h.address, h.phone]),
       ...info.campgrounds.flatMap(c => [c.name, c.address, c.phone]),
+      ...(info.restaurants ?? []).flatMap(r => [r.name, r.address, r.phone]),
     ];
     expect(facts.filter(fact => !includesInOrder(text, fact))).toEqual([]);
     // The gazette sets columns side by side, so its lines of directions are read out of order; check every word is there.

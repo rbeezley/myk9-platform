@@ -20,6 +20,8 @@ const premiumStyle = z.enum([
   'heritage',
 ]);
 
+const venueContacts = z.array(z.object({ name: looseText, address: looseText, phone: looseText }));
+
 const generatedPremiumSchema = z.object({
   org: z.enum(['AKC', 'UKC', 'ASCA']),
   style: premiumStyle,
@@ -163,8 +165,10 @@ const generatedPremiumSchema = z.object({
     venueInfo: z
       .object({
         emergencyLine: nullableText,
-        hospitals: z.array(z.object({ name: looseText, address: looseText, phone: looseText })),
-        campgrounds: z.array(z.object({ name: looseText, address: looseText, phone: looseText })),
+        hospitals: venueContacts,
+        campgrounds: venueContacts,
+        // MYK9-3483: optional, so an older premium parses and zod keeps them on a new one.
+        restaurants: venueContacts.optional(),
         directions: nullableText,
       })
       .nullable()

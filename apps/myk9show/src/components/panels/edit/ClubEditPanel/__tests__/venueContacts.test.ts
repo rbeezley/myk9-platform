@@ -11,6 +11,7 @@ const base = {
   hospitals: [],
   accommodations: [],
   campgrounds: [],
+  restaurants: [],
 };
 
 describe('venueDraftProblem (MYK9-3128)', () => {

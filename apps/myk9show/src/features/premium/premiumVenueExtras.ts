@@ -1,8 +1,8 @@
 import type { PremiumSupplemental, VenueContact } from '@/types/premium-types';
 
 /**
- * MYK9-3128: what a club knows about the venue beyond the vet and hotels (animal hospitals, campgrounds, an
- * emergency number, directions), turned into printable blocks that every premium style renders the same way.
+ * MYK9-3128: what a club knows about the venue beyond the vet and hotels (animal hospitals, campgrounds, places
+ * to eat, an emergency number, directions), turned into printable blocks that every premium style renders the same way.
  * No block is returned for an empty list, so no style prints a heading with nothing under it.
  */
 export interface VenueExtraBlock {
@@ -35,6 +35,8 @@ export function buildVenueExtraBlocks(
   if (hospitals.length > 0) blocks.push({ title: 'Animal Hospitals', entries: hospitals });
   const camps = contactEntries(info.campgrounds, formatPhone);
   if (camps.length > 0) blocks.push({ title: 'Camping', entries: camps });
+  const eateries = contactEntries(info.restaurants, formatPhone);
+  if (eateries.length > 0) blocks.push({ title: 'Places to Eat', entries: eateries });
   const directions = info.directions?.trim();
   if (directions) blocks.push({ title: 'Directions', entries: [{ name: '', detail: directions }] });
   return blocks;

@@ -284,22 +284,43 @@ describe('RingsideEntryPage', () => {
   });
 
   // A passcode session is anonymous and never has a person record; that is not a fault.
-  it('shows no account notice to a passcode (anonymous) session', () => {
-    mockAuth.mockReturnValue({
-      user: { id: 'anon', is_anonymous: true },
-      loading: false,
-      hasRole: () => false,
-    } as never);
+  it.each(['missing', 'failed'] as const)(
+    'shows no account notice to a passcode (anonymous) session when the lookup is %s',
+    problem => {
+      mockAuth.mockReturnValue({
+        user: { id: 'anon', is_anonymous: true },
+        loading: false,
+        hasRole: () => false,
+      } as never);
+      mockShows.mockReturnValue({
+        ...NO_SHOWS,
+        identity: { problem, retrying: false, retry: vi.fn() },
+      });
+      renderPage();
+      expect(screen.queryByText(/for staff working another show/i)).not.toBeInTheDocument();
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+      expect(screen.queryByText(/nothing is running/i)).not.toBeInTheDocument();
+      expect(screen.queryByText(/nothing to sign in to/i)).not.toBeInTheDocument();
+      expect(screen.getByText(/enter your show passcode to get back/i)).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /enter a show passcode/i })).toBeInTheDocument();
+    }
+  );
+
+  it('keeps the live show above the notice, with a busy Try again while retrying', () => {
     mockShows.mockReturnValue({
       ...NO_SHOWS,
-      identity: { problem: 'missing', retrying: false, retry: vi.fn() },
+      liveShows: [{ showId: 'show-9', showName: 'Heartland', phase: 'live' }],
+      identity: { problem: 'failed', retrying: true, retry: vi.fn() },
     });
     renderPage();
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-    expect(screen.queryByText(/nothing is running/i)).not.toBeInTheDocument();
-    expect(screen.queryByText(/nothing to sign in to/i)).not.toBeInTheDocument();
-    expect(screen.getByText(/enter your show passcode to get back/i)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /enter a show passcode/i })).toBeInTheDocument();
+    const live = screen.getByRole('link', { name: /Heartland/ });
+    const notice = screen.getByRole('alert');
+    expect(live.compareDocumentPosition(notice)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(screen.getByRole('button', { name: 'Trying again…' })).toHaveAttribute(
+      'aria-disabled',
+      'true'
+    );
+    expect(screen.getByRole('heading', { level: 2, name: /couldn't check/i })).toBeInTheDocument();
   });
 
   it('does not jump staff into the one upcoming show when the lookup failed', () => {

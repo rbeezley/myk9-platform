@@ -115,7 +115,7 @@ export function RingsideHome({
     : emptyForSure
       ? "You're signed in — nothing is running yet."
       : passcodeSession
-        ? 'Enter your show passcode to get back to your show.'
+        ? 'Enter your show passcode to get back to your show. You need a connection to do it.'
         : null;
 
   return (
@@ -184,9 +184,11 @@ export function RingsideHome({
           <KeyRound className="h-4 w-4" aria-hidden />
           Enter a show passcode
         </button>
-        <p className="mt-1 text-center text-sm text-muted-foreground">
-          For staff working another show.
-        </p>
+        {!passcodeSession && (
+          <p className="mt-1 text-center text-sm text-muted-foreground">
+            For staff working another show.
+          </p>
+        )}
 
         <div className="mt-6 text-center">
           <Link

@@ -58,7 +58,8 @@ export const ScoresheetTimerCard: React.FC<ScoresheetTimerCardProps> = ({
     className="relative flex flex-col overflow-hidden p-2 sm:block sm:p-3"
     data-testid="scoresheet-timer-card"
   >
-    {above && <div className="order-last mt-2 sm:order-none sm:mb-2 sm:mt-0">{above}</div>}
+    {/* mt-6 on phones: Finish ends the run, so keep it clear of a low tap on Stop. */}
+    {above && <div className="order-last mt-6 sm:order-none sm:mb-2 sm:mt-0">{above}</div>}
     {/* INTENT: nothing here may wrap by content width. "Remaining: 2:54.72" is
         wider than "Max Time: 3:00", so a wrapping row moves Stop away from where
         the judge just tapped Start. Phones always stack (MYK9-3611). */}

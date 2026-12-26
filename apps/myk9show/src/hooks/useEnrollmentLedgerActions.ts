@@ -27,6 +27,7 @@ import {
   withDeskLedgerHold,
 } from '@/features/payments/deskPayments/deskLedgerWrites';
 import { isTypedDeskPayment } from '@/features/payments/deskPayments/deskPaymentDevice';
+import { useServerMoneyAfterDeskPayment } from '@/features/payments/deskPayments/useServerMoneyAfterDeskPayment';
 import type { PaymentStatus } from '@/types/show-registration-types';
 import {
   getEntryPaidAmount,
@@ -155,6 +156,30 @@ export function useEnrollmentLedgerActions({
   const queryClient = useQueryClient();
   const todayInShowZone = currentCalendarDate(new Date(), showTimeZone);
 
+  /** Puts the server's answer for one form on the page, as the RPC left it. */
+  const applyServerMoney = useCallback(
+    (enrollmentId: string, recorded: RecordedEnrollmentPayment, classEntryId?: string) => {
+      setEntries(prev =>
+        withClassRefundAttribution(
+          prev.map(entry =>
+            entry.registrationId === enrollmentId
+              ? applyRecordedEnrollmentPayment(entry, recorded)
+              : entry
+          ),
+          // MYK9-2806: the class this write refunded is named by its ledger row; the marks
+          // already on the page stay, and any class "Payment Due" reopened loses its mark.
+          classRefundedIdsOf(prev, classEntryId)
+        )
+      );
+      void queryClient.invalidateQueries({ queryKey: ['show-payments'] });
+    },
+    [queryClient, setEntries]
+  );
+
+  // MYK9-2479: a saved payment confirmed in the dialog or later in the background puts the
+  // server's form money and per-entry statuses on the page, as the direct path's answer does.
+  const refreshAfterDeskPayment = useServerMoneyAfterDeskPayment(applyServerMoney, reloadEntries);
+
   const apply = useCallback(
     async (
       enrollmentId: string,
@@ -164,19 +189,7 @@ export function useEnrollmentLedgerActions({
     ): Promise<LedgerWriteOutcome> => {
       try {
         const recorded = await write();
-        setEntries(prev =>
-          withClassRefundAttribution(
-            prev.map(entry =>
-              entry.registrationId === enrollmentId
-                ? applyRecordedEnrollmentPayment(entry, recorded)
-                : entry
-            ),
-            // MYK9-2806: the class this write refunded is named by its ledger row; the marks
-            // already on the page stay, and any class "Payment Due" reopened loses its mark.
-            classRefundedIdsOf(prev, classEntryId)
-          )
-        );
-        void queryClient.invalidateQueries({ queryKey: ['show-payments'] });
+        applyServerMoney(enrollmentId, recorded, classEntryId);
         return 'saved';
       } catch (err) {
         const failure = describeFailure(err);
@@ -185,27 +198,26 @@ export function useEnrollmentLedgerActions({
         return failure.outcome;
       }
     },
-    [queryClient, setEntries]
+    [applyServerMoney]
   );
 
   // MYK9-2479: a typed cash or check payment goes only through the upload queue. Paid in Full and
   // Payment Due stay direct, and wait while this device holds an unconfirmed payment for the form.
+  // A refund records money already handed back, so it never waits.
   const record = useCallback(
-    (enrollmentId: string, action: EnrollmentLedgerAction) =>
-      isTypedDeskPayment(action)
-        ? recordTypedDeskPayment({
-            enrollmentId,
-            showId,
-            payment: action,
-            onConfirmed: () => {
-              reloadEntries?.();
-              void queryClient.invalidateQueries({ queryKey: ['show-payments'] });
-            },
-          })
-        : withDeskLedgerHold(enrollmentId, () =>
-            apply(enrollmentId, () => recordEnrollmentPayment(enrollmentId, action))
-          ),
-    [apply, queryClient, reloadEntries, showId]
+    (enrollmentId: string, action: EnrollmentLedgerAction) => {
+      if (isTypedDeskPayment(action)) {
+        return recordTypedDeskPayment({
+          enrollmentId,
+          showId,
+          payment: action,
+          onConfirmed: () => refreshAfterDeskPayment(enrollmentId),
+        });
+      }
+      const write = () => apply(enrollmentId, () => recordEnrollmentPayment(enrollmentId, action));
+      return action.kind === 'refund' ? write() : withDeskLedgerHold(enrollmentId, write);
+    },
+    [apply, refreshAfterDeskPayment, showId]
   );
 
   const markPaidOnline = useCallback(

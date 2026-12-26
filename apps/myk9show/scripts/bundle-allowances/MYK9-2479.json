@@ -1,5 +1,5 @@
 {
   "issue": "MYK9-2479",
-  "kb": 13,
+  "kb": 18,
   "reason": "Cash and check desk payments save on the device and send later: the send-and-wait path, the form's payment lines, the per-form lock and the device reader load with the entry form."
 }

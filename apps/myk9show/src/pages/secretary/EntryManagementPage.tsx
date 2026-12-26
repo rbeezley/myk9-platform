@@ -1,5 +1,4 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { useReloadAfterDeskPaymentSent } from '@/features/payments/deskPayments/useDeskPaymentsOnDevice';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -193,7 +192,6 @@ const EntryManagementPage: React.FC = () => {
   const reloadShownEntries = useCallback(() => {
     if (selectedShowId) void loadEntries(selectedShowId);
   }, [loadEntries, selectedShowId]);
-  useReloadAfterDeskPaymentSent(reloadShownEntries);
   const paymentLedger = useEnrollmentLedgerActions({
     setEntries,
     showTimeZone,

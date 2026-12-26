@@ -7,9 +7,12 @@ const mocks = vi.hoisted(() => ({
   requestUpload: vi.fn(),
   toastError: vi.fn(),
   toastInfo: vi.fn(),
+  toastWarning: vi.fn(),
 }));
 
-vi.mock('sonner', () => ({ toast: { error: mocks.toastError, info: mocks.toastInfo } }));
+vi.mock('sonner', () => ({
+  toast: { error: mocks.toastError, info: mocks.toastInfo, warning: mocks.toastWarning },
+}));
 vi.mock('@/services/replication/sharedMutationManager', () => ({
   mutationManager: { requestUpload: mocks.requestUpload },
 }));
@@ -23,6 +26,7 @@ vi.mock('../deskPaymentDevice', async importOriginal => ({
 import {
   DESK_PAYMENT_ACCOUNT_CHANGED,
   DESK_PAYMENT_KEPT,
+  DESK_PAYMENT_STOPPED,
   recordTypedDeskPayment,
   withDeskLedgerHold,
 } from '../deskLedgerWrites';
@@ -64,6 +68,20 @@ describe('desk ledger writes', () => {
       ownerId: 'sec-a',
     });
     expect(onConfirmed).toHaveBeenCalledTimes(1);
+  });
+
+  it('says a stopped payment needs attention instead of promising it sends on its own', async () => {
+    mocks.recordDeskPayment.mockResolvedValue({ kind: 'stopped' });
+    const outcome = await recordTypedDeskPayment({
+      enrollmentId: 'form-1',
+      showId: 'show-1',
+      payment,
+      onConfirmed: vi.fn(),
+    });
+    expect(outcome).toBe('kept');
+    expect(mocks.toastWarning).toHaveBeenCalledWith(DESK_PAYMENT_STOPPED);
+    expect(mocks.toastInfo).not.toHaveBeenCalled();
+    expect(mocks.requestUpload).not.toHaveBeenCalled();
   });
 
   it('records nothing when no sign-in is saved on the device', async () => {

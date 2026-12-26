@@ -4,11 +4,15 @@ import { refreshSelfCheckinAfterClassSync } from '@/hooks/queries/selfCheckinRef
 import { getPostSyncInvalidationKeys } from './replicationSyncStatus';
 
 /**
- * Invalidate one replicated table's queries after it synced. The self check-in answers left the
+ * Invalidate one replicated table's queries after it synced (or, for `show_payments`, uploaded). The self check-in answers left the
  * `['classes']` prefix (MYK9-3252), so a class download also sends their one shared refresh.
  */
 export function invalidateSyncedTable(queryClient: QueryClient, tableName: string): void {
   void queryClient.invalidateQueries({ queryKey: [tableName] });
+  // MYK9-2479: a saved desk payment reached the ledger; closeout and the forms read it under
+  // `['show-payments', showId]`, whichever screen is open.
+  if (tableName === 'show_payments')
+    void queryClient.invalidateQueries({ queryKey: ['show-payments'] });
   if (tableName === 'classes') void refreshSelfCheckinAfterClassSync(queryClient);
 }
 

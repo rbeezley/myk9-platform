@@ -5,7 +5,12 @@ import { formatFeeDollars } from '@/features/_shared/juniorFeeLimit';
 import { ledgerFailure } from '@/features/payments/ledgerFailure';
 import { mutationManager } from '@/services/replication/sharedMutationManager';
 import { announceDeskPaymentsChanged, type DevicePayment } from './deskPaymentDevice';
-import { checkRefusedPayment, refusalText, removeSavedPayment } from './sendDeskPayment';
+import {
+  checkRefusedPayment,
+  refusalText,
+  removeSavedPayment,
+  type RefusalCheck,
+} from './sendDeskPayment';
 import type { ConfirmedDeskPayment, DeskPaymentsOnDevice } from './useDeskPaymentsOnDevice';
 
 const NOT_ALLOWED = ' This account is not allowed to record payments for this show.';
@@ -28,7 +33,12 @@ function refusedReason(payment: Pick<DevicePayment, 'error'>): string {
   return ledgerFailure(error).message;
 }
 
-const SavedLine: React.FC<{ payment: DevicePayment }> = ({ payment }) => {
+const SavedLine: React.FC<{
+  payment: DevicePayment;
+  /** The ledger's answer for a refused payment; undefined while it is being asked. */
+  refusalCheck: RefusalCheck | undefined;
+  onRecheck: () => void;
+}> = ({ payment, refusalCheck, onRecheck }) => {
   const [busy, setBusy] = useState(false);
   const [confirmRemove, setConfirmRemove] = useState(false);
 
@@ -55,6 +65,7 @@ const SavedLine: React.FC<{ payment: DevicePayment }> = ({ payment }) => {
         await removeSavedPayment(payment.mutationId);
       } else {
         toast.error('Could not check the ledger, so the payment was kept. Try again online.');
+        onRecheck();
       }
     } catch {
       toast.error('Could not remove the payment. Try again.');
@@ -82,6 +93,26 @@ const SavedLine: React.FC<{ payment: DevicePayment }> = ({ payment }) => {
         <Button size="sm" variant="outline" disabled={busy} onClick={() => void tryAgain()}>
           Try again
         </Button>
+      </li>
+    );
+  }
+  if (refusalCheck !== 'not-recorded') {
+    // Refused, but the ledger has not said it was never recorded: nothing is offered for removal.
+    const unknown = refusalCheck === 'unknown';
+    return (
+      <li data-testid="desk-payment-refusal-checking" className="space-y-1">
+        <p>
+          {describe(payment)} Payment not confirmed.{' '}
+          {unknown
+            ? 'Could not check whether it was recorded.'
+            : 'Checking whether it was recorded.'}{' '}
+          Do not record it again.
+        </p>
+        {unknown && (
+          <Button size="sm" variant="outline" onClick={onRecheck}>
+            Check again
+          </Button>
+        )}
       </li>
     );
   }
@@ -163,7 +194,8 @@ export const DeskPaymentLines: React.FC<{
   /** The form's paid figure from the server, or null when its money did not load. */
   paidDollars: number | null;
 }> = ({ device, paidDollars }) => {
-  const { status, mine, othersCount, confirmed, dismissConfirmed } = device;
+  const { status, mine, othersCount, confirmed, dismissConfirmed, refusalChecks, recheckRefusal } =
+    device;
   // The form's paid figure while each payment still waited: the line clears once it moves.
   const [paidWhileWaiting, setPaidWhileWaiting] = useState<Record<string, number | null>>({});
   const stale = mine.filter(p => paidWhileWaiting[p.clientPaymentId] !== paidDollars);
@@ -185,7 +217,12 @@ export const DeskPaymentLines: React.FC<{
   return (
     <ul className="space-y-2 text-sm" data-testid="desk-payment-lines">
       {mine.map(payment => (
-        <SavedLine key={payment.mutationId} payment={payment} />
+        <SavedLine
+          key={payment.mutationId}
+          payment={payment}
+          refusalCheck={refusalChecks[payment.mutationId]}
+          onRecheck={() => recheckRefusal(payment)}
+        />
       ))}
       {confirmed.map(payment => (
         <ConfirmedLine

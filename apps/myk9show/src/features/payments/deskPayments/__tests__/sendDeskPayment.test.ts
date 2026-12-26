@@ -141,7 +141,17 @@ describe('recordDeskPayment', () => {
     mocks.readDeskPaymentEntry.mockResolvedValue({ state: 'failed', payment: stopped() });
     mocks.ledgerHasClientPayment.mockRejectedValue(new Error('Failed to fetch'));
 
-    await expect(recordDeskPayment(input)).resolves.toEqual({ kind: 'kept' });
+    await expect(recordDeskPayment(input)).resolves.toEqual({ kind: 'stopped' });
+    expect(mocks.discardFailedMutation).not.toHaveBeenCalled();
+  });
+
+  it('stops waiting on a ledger lookup that does not answer, and keeps the payment', async () => {
+    mocks.readDeskPaymentEntry.mockResolvedValue({ state: 'failed', payment: stopped() });
+    mocks.ledgerHasClientPayment.mockReturnValue(new Promise(() => undefined));
+
+    const started = Date.now();
+    await expect(recordDeskPayment(input)).resolves.toEqual({ kind: 'stopped' });
+    expect(Date.now() - started).toBeLessThan(3_000);
     expect(mocks.discardFailedMutation).not.toHaveBeenCalled();
   });
 
@@ -152,7 +162,7 @@ describe('recordDeskPayment', () => {
     });
     mocks.ledgerHasClientPayment.mockResolvedValue(false);
 
-    await expect(recordDeskPayment(input)).resolves.toEqual({ kind: 'kept' });
+    await expect(recordDeskPayment(input)).resolves.toEqual({ kind: 'stopped' });
     expect(mocks.ledgerHasClientPayment).not.toHaveBeenCalled();
     expect(mocks.discardFailedMutation).not.toHaveBeenCalled();
   });

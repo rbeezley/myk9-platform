@@ -17,6 +17,8 @@ import { recordDeskPayment } from './sendDeskPayment';
 
 export const DESK_PAYMENT_KEPT =
   'Saved on this device. Not confirmed yet: it sends on its own. Do not record it again.';
+export const DESK_PAYMENT_STOPPED =
+  'Saved on this device, but not confirmed, and automatic retries stopped. The entry form shows what to do. Do not record it again.';
 export const DESK_PAYMENT_ACCOUNT_CHANGED =
   "This device's sign-in changed. Nothing was recorded. Sign in again, then record the payment.";
 export const DESK_PAYMENT_NOT_SAVED =
@@ -45,6 +47,10 @@ export async function recordTypedDeskPayment(input: {
     case 'kept':
       mutationManager.requestUpload();
       toast.info(DESK_PAYMENT_KEPT);
+      return 'kept';
+    case 'stopped':
+      // Closes the dialog like `kept`: the form's line carries it, with Try again or the reason.
+      toast.warning(DESK_PAYMENT_STOPPED);
       return 'kept';
     case 'refused': {
       const failure = ledgerFailure(outcome.error);

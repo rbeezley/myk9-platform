@@ -1,13 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ledgerHasClientPayment } from '@/services/database/show-payments';
-import type { UploadCompleteEventDetail } from '@myk9/replication';
 import {
-  DESK_PAYMENT_TABLE,
   DESK_PAYMENTS_CHANGED_EVENT,
   deviceAccount,
   readDeskPaymentsOnDevice,
   type DevicePayment,
 } from './deskPaymentDevice';
+import { checkRefusedPayment, type RefusalCheck } from './sendDeskPayment';
 
 /** Queue events after which a form's saved payments may have changed. */
 const REREAD_EVENTS = [
@@ -30,6 +29,13 @@ export interface DeskPaymentsOnDevice {
    */
   confirmed: ConfirmedDeskPayment[];
   dismissConfirmed: (clientPaymentId: string) => void;
+  /**
+   * What the ledger says of each refused payment, by queue entry. Missing: still being asked. A
+   * refused payment is offered for removal only once this says `not-recorded`.
+   */
+  refusalChecks: Readonly<Record<string, RefusalCheck>>;
+  /** Asks the ledger again about one refused payment. */
+  recheckRefusal: (payment: DevicePayment) => void;
 }
 
 export type ConfirmedDeskPayment = DevicePayment & { check: 'found' | 'unknown' };
@@ -54,8 +60,20 @@ export function useDeskPaymentsOnDevice(enrollmentId: string | undefined): DeskP
   const [mine, setMine] = useState<DevicePayment[]>([]);
   const [othersCount, setOthersCount] = useState(0);
   const [confirmed, setConfirmed] = useState<ConfirmedDeskPayment[]>([]);
+  const [refusalChecks, setRefusalChecks] = useState<Record<string, RefusalCheck>>({});
   const lastMine = useRef<DevicePayment[]>([]);
   const readNumber = useRef(0);
+  const asked = useRef(new Set<string>());
+
+  // MYK9-2479: a refused payment is checked against the ledger as soon as it is read, so its line
+  // never says "not recorded" (or offers Remove) before the ledger has said so. One the ledger
+  // holds is settled by the check and comes back as confirmed.
+  const askLedger = useCallback((payment: DevicePayment) => {
+    asked.current.add(payment.mutationId);
+    void checkRefusedPayment(payment).then(check =>
+      setRefusalChecks(current => ({ ...current, [payment.mutationId]: check }))
+    );
+  }, []);
 
   useEffect(() => {
     if (!enrollmentId) return undefined;
@@ -70,6 +88,11 @@ export function useDeskPaymentsOnDevice(enrollmentId: string | undefined): DeskP
       setMine(nextMine);
       setOthersCount(forForm.length - nextMine.length);
       setStatus('ready');
+      for (const payment of nextMine) {
+        if (payment.state === 'refused' && !asked.current.has(payment.mutationId)) {
+          askLedger(payment);
+        }
+      }
       for (const payment of left) {
         void checkLeft(payment).then(result => {
           if (!result) return;
@@ -96,26 +119,31 @@ export function useDeskPaymentsOnDevice(enrollmentId: string | undefined): DeskP
       readNumber.current += 1;
       for (const name of REREAD_EVENTS) window.removeEventListener(name, reread);
     };
-  }, [enrollmentId]);
+  }, [enrollmentId, askLedger]);
 
   const dismissConfirmed = useCallback((clientPaymentId: string) => {
     setConfirmed(current => current.filter(p => p.clientPaymentId !== clientPaymentId));
   }, []);
 
-  return { status, mine, othersCount, confirmed, dismissConfirmed };
-}
+  const recheckRefusal = useCallback(
+    (payment: DevicePayment) => {
+      setRefusalChecks(current => {
+        const next = { ...current };
+        delete next[payment.mutationId];
+        return next;
+      });
+      askLedger(payment);
+    },
+    [askLedger]
+  );
 
-/**
- * MYK9-2479: a saved payment the queue sent in the background (on reconnect, or after the dialog
- * stopped waiting) moved the form's money on the server, so the page reloads its entries.
- */
-export function useReloadAfterDeskPaymentSent(reload: () => void): void {
-  useEffect(() => {
-    const handler = (event: Event) => {
-      const detail = (event as CustomEvent<UploadCompleteEventDetail>).detail;
-      if (detail?.mutations?.some(m => m.tableName === DESK_PAYMENT_TABLE)) reload();
-    };
-    window.addEventListener('replication:upload-complete', handler);
-    return () => window.removeEventListener('replication:upload-complete', handler);
-  }, [reload]);
+  return {
+    status,
+    mine,
+    othersCount,
+    confirmed,
+    dismissConfirmed,
+    refusalChecks,
+    recheckRefusal,
+  };
 }

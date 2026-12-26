@@ -24,8 +24,13 @@ const POLL_MS = 250;
 export type DeskPaymentOutcome =
   /** The server recorded it. */
   | { kind: 'saved' }
-  /** Saved on this device and not confirmed yet: it sends on its own, or waits for Try again. */
+  /** Saved on this device and not confirmed yet: it sends on its own. */
   | { kind: 'kept' }
+  /**
+   * Saved on this device, not confirmed, and automatic retries stopped (not allowed, retries used
+   * up, or a refusal the ledger could not be asked about). Its form's line offers what to do.
+   */
+  | { kind: 'stopped' }
   /** The server refused it and the ledger has no such payment: nothing was recorded. Removed. */
   | { kind: 'refused'; error: Error & { code?: string } }
   /** The saved sign-in is not the account that pressed Save: nothing was written. */
@@ -66,6 +71,18 @@ const isOffline = () =>
 
 const pause = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 
+/** The shortest time a refusal's ledger lookup is given, even when the dialog's wait is spent. */
+const MIN_LOOKUP_MS = 1_500;
+
+/** The ledger's answer, or `unknown` once the dialog's wait is over. */
+function checkWithin(payment: DevicePayment, ms: number): Promise<RefusalCheck> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const expired = new Promise<RefusalCheck>(resolve => {
+    timer = setTimeout(() => resolve('unknown'), ms);
+  });
+  return Promise.race([checkRefusedPayment(payment), expired]).finally(() => clearTimeout(timer));
+}
+
 export async function recordDeskPayment(input: {
   ownerId: string;
   enrollmentId: string;
@@ -101,24 +118,29 @@ export async function recordDeskPayment(input: {
       announceDeskPaymentsChanged();
       return { kind: 'saved' };
     }
-    if (entry.state === 'failed') return settleFailedInDialog(entry.payment);
+    if (entry.state === 'failed') {
+      return settleFailedInDialog(entry.payment, Math.max(deadline - Date.now(), MIN_LOOKUP_MS));
+    }
     if (Date.now() >= deadline) return { kind: 'kept' };
     await pause(POLL_MS);
   }
 }
 
-async function settleFailedInDialog(payment: DevicePayment): Promise<DeskPaymentOutcome> {
-  const check = await checkRefusedPayment(payment);
+async function settleFailedInDialog(
+  payment: DevicePayment,
+  lookupMs: number
+): Promise<DeskPaymentOutcome> {
+  const check = await checkWithin(payment, lookupMs);
   if (check === 'recorded') return { kind: 'saved' };
   if (check === 'unknown') {
     announceDeskPaymentsChanged();
-    return { kind: 'kept' };
+    return { kind: 'stopped' };
   }
   try {
     await removeSavedPayment(payment.mutationId);
   } catch (err) {
     logger.warn('Could not remove a refused desk payment', 'secretary', {}, err as Error);
-    return { kind: 'kept' };
+    return { kind: 'stopped' };
   }
   const error = Object.assign(new Error(refusalText(payment.error)), { code: '22023' });
   return { kind: 'refused', error };

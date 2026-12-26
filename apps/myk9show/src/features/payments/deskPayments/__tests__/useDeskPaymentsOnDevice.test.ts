@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   read: vi.fn(),
   account: vi.fn(),
   ledgerHas: vi.fn(),
+  checkRefused: vi.fn(),
 }));
 
 vi.mock('../deskPaymentDevice', () => ({
@@ -15,6 +16,7 @@ vi.mock('../deskPaymentDevice', () => ({
   deviceAccount: mocks.account,
   readDeskPaymentsOnDevice: mocks.read,
 }));
+vi.mock('../sendDeskPayment', () => ({ checkRefusedPayment: mocks.checkRefused }));
 vi.mock('@/services/database/show-payments', () => ({
   ledgerHasClientPayment: mocks.ledgerHas,
 }));
@@ -89,5 +91,21 @@ describe('useDeskPaymentsOnDevice (MYK9-2479)', () => {
     mocks.read.mockResolvedValue([]);
     act(changed);
     await waitFor(() => expect(result.current.confirmed[0]).toMatchObject({ check: 'unknown' }));
+  });
+
+  it('asks the ledger about a refused payment as soon as it is read, once', async () => {
+    const refused = payment({ state: 'refused', errorCode: '22023' });
+    mocks.read.mockResolvedValue([refused]);
+    mocks.checkRefused.mockResolvedValue('not-recorded');
+    const { result } = renderHook(() => useDeskPaymentsOnDevice('form-1'));
+    await waitFor(() => expect(result.current.refusalChecks).toEqual({ m1: 'not-recorded' }));
+    act(changed);
+    await waitFor(() => expect(mocks.read).toHaveBeenCalledTimes(2));
+    expect(mocks.checkRefused).toHaveBeenCalledTimes(1);
+
+    mocks.checkRefused.mockResolvedValue('unknown');
+    act(() => result.current.recheckRefusal(refused));
+    await waitFor(() => expect(result.current.refusalChecks).toEqual({ m1: 'unknown' }));
+    expect(mocks.checkRefused).toHaveBeenCalledTimes(2);
   });
 });

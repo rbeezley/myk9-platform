@@ -45,6 +45,8 @@ function device(overrides: Partial<DeskPaymentsOnDevice> = {}): DeskPaymentsOnDe
     othersCount: 0,
     confirmed: [],
     dismissConfirmed: vi.fn(),
+    refusalChecks: {},
+    recheckRefusal: vi.fn(),
     ...overrides,
   };
 }
@@ -89,7 +91,12 @@ describe('DeskPaymentLines (MYK9-2479)', () => {
   it('removes a refused payment only after the ledger says it was not recorded', async () => {
     mocks.checkRefusedPayment.mockResolvedValue('not-recorded');
     const refused = payment({ state: 'refused', errorCode: '22023', error: 'Show is closed' });
-    render(<DeskPaymentLines device={device({ mine: [refused] })} paidDollars={0} />);
+    render(
+      <DeskPaymentLines
+        device={device({ mine: [refused], refusalChecks: { m1: 'not-recorded' } })}
+        paidDollars={0}
+      />
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Remove' }));
     fireEvent.click(screen.getByRole('button', { name: 'Remove it from this device' }));
     await waitFor(() => expect(mocks.removeSavedPayment).toHaveBeenCalledWith('m1'));
@@ -102,7 +109,10 @@ describe('DeskPaymentLines (MYK9-2479)', () => {
       mocks.checkRefusedPayment.mockResolvedValue(check);
       render(
         <DeskPaymentLines
-          device={device({ mine: [payment({ state: 'refused', errorCode: '22023' })] })}
+          device={device({
+            mine: [payment({ state: 'refused', errorCode: '22023' })],
+            refusalChecks: { m1: 'not-recorded' },
+          })}
           paidDollars={0}
         />
       );
@@ -112,6 +122,28 @@ describe('DeskPaymentLines (MYK9-2479)', () => {
       expect(mocks.removeSavedPayment).not.toHaveBeenCalled();
     }
   );
+
+  it('offers no Remove until the ledger says a refused payment was never recorded', () => {
+    const refused = payment({ state: 'refused', errorCode: '22023', error: 'Show is closed' });
+    const recheckRefusal = vi.fn();
+    const { rerender } = render(
+      <DeskPaymentLines device={device({ mine: [refused], recheckRefusal })} paidDollars={0} />
+    );
+    expect(screen.getByTestId('desk-payment-refusal-checking')).toHaveTextContent(
+      'Checking whether it was recorded. Do not record it again.'
+    );
+    expect(screen.queryByRole('button', { name: 'Remove' })).toBeNull();
+
+    rerender(
+      <DeskPaymentLines
+        device={device({ mine: [refused], recheckRefusal, refusalChecks: { m1: 'unknown' } })}
+        paidDollars={0}
+      />
+    );
+    expect(screen.queryByRole('button', { name: 'Remove' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Check again' }));
+    expect(recheckRefusal).toHaveBeenCalledWith(refused);
+  });
 
   it('clears a confirmed line once the paid figure moves', () => {
     const dismissConfirmed = vi.fn();

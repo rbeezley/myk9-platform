@@ -228,6 +228,13 @@ export const SAVED_ON_DEVICE_PAYMENT_NOTE =
   "Saved on this device. You can record the payment once you're back online.";
 
 /**
+ * MYK9-2481: the same card for someone who may record money. A cash or check payment typed here
+ * is saved on this device and sent after the entry, onto the form the server gives it.
+ */
+export const SAVED_ON_DEVICE_RECORD_NOTE =
+  'Entry saved on this device. A payment recorded now is sent after the entry.';
+
+/**
  * The form has an enrollment row, but the row did not load (MYK9-1968). The enrollments read
  * is online-only and comes back empty offline or on an error, so the group fell back to summing
  * entry fees, which ignores desk money and reads a part-paid form as fully due.

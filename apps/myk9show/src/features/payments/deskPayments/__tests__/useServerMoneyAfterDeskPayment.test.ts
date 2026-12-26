@@ -95,4 +95,16 @@ describe('useServerMoneyAfterDeskPayment (MYK9-2479)', () => {
     expect(reloadEntries).not.toHaveBeenCalled();
     expect(applyAll).not.toHaveBeenCalled();
   });
+
+  it('finds the form of a payment saved on a late entry, and reads the entries again (MYK9-2481)', async () => {
+    mocks.enrollmentsOf.mockResolvedValue(['form-1']);
+    mocks.readMoney.mockResolvedValue(new Map([['form-1', form1]]));
+    const { applyAll, reloadEntries } = setup();
+
+    act(() => announceDeskPaymentConfirmed('', 'pay-9'));
+
+    await waitFor(() => expect(reloadEntries).toHaveBeenCalledTimes(1));
+    expect(mocks.enrollmentsOf).toHaveBeenCalledWith(['pay-9']);
+    expect(applyAll).toHaveBeenCalledWith(new Map([['form-1', form1]]));
+  });
 });

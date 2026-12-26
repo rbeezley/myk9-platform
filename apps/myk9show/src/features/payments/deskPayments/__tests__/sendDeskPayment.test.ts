@@ -40,13 +40,21 @@ const payment: TypedDeskPayment = {
   clientPaymentId: 'pay-1',
 };
 
-const input = { ownerId: 'sec-a', enrollmentId: 'form-1', showId: 'show-1', payment, waitMs: 50 };
+const input = {
+  ownerId: 'sec-a',
+  form: { enrollmentId: 'form-1', entryIds: [] },
+  showId: 'show-1',
+  payment,
+  waitMs: 50,
+};
 
 function stopped(overrides: Partial<DevicePayment> = {}): DevicePayment {
   return {
     mutationId: 'm-1',
     clientPaymentId: 'pay-1',
     enrollmentId: 'form-1',
+    entryId: undefined,
+    entryNotSaved: false,
     showId: 'show-1',
     ownerId: 'sec-a',
     state: 'refused',
@@ -138,7 +146,7 @@ describe('recordDeskPayment', () => {
     await expect(recordDeskPayment(input)).resolves.toEqual({ kind: 'saved' });
     expect(mocks.discardFailedMutation).toHaveBeenCalledWith('m-1');
     // Settled where it is found, so the form's money is read again whichever screen is open.
-    expect(mocks.confirmed).toHaveBeenCalledWith(stopped().enrollmentId);
+    expect(mocks.confirmed).toHaveBeenCalledWith(stopped().enrollmentId, 'pay-1');
   });
 
   it('keeps a refusal it cannot check against the ledger', async () => {

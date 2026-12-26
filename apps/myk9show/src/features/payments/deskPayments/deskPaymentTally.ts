@@ -1,4 +1,5 @@
 import type { DevicePayment } from './deskPaymentDevice';
+import { isSendingOnItsOwn } from './deskPaymentState';
 
 /**
  * MYK9-2480: how many cash and check payments for one show are saved on this device and not
@@ -13,7 +14,10 @@ export type DeskPaymentTally =
       status: 'ready';
       /** This account's payments still sending on their own. */
       waiting: number;
-      /** This account's payments whose automatic sending stopped, or that the server refused. */
+      /**
+       * This account's payments whose automatic sending stopped, that the server refused, or that
+       * wait behind a late entry whose save stopped.
+       */
       needsAction: number;
       /** The dollars in `waiting` and `needsAction` together. */
       amount: number;
@@ -36,7 +40,7 @@ export function tallyDeskPayments(
       others += 1;
       continue;
     }
-    if (payment.state === 'waiting') waiting += 1;
+    if (isSendingOnItsOwn(payment)) waiting += 1;
     else needsAction += 1;
     cents += Math.round(payment.amount * 100);
   }

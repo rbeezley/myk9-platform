@@ -242,24 +242,28 @@ export class MutationManager {
    * MYK9-2479: queue a write for the account the caller captured, and only that one. Under the
    * write lock, the saved sign-in is read synchronously (never the live session); if none is saved
    * or it is another account, nothing is written and `QueueOwnerChangedError` is thrown.
+   * MYK9-2481: `dependsOn` holds it behind other queued writes (a late entry's own insert).
    */
   async queueMutationAsOwner(
     expectedAuthUserId: string,
-    input: Pick<PendingMutation, 'tableName' | 'operation' | 'rowId' | 'data' | 'rpc' | 'showId'>
+    input: Pick<
+      PendingMutation,
+      'tableName' | 'operation' | 'rowId' | 'data' | 'rpc' | 'showId' | 'dependsOn'
+    >
   ): Promise<string> {
     const release = await this.acquireMutationWriteLock();
     try {
       const owner = this.identity.readPersistedOwner();
       if (owner === null || owner !== expectedAuthUserId) throw new QueueOwnerChangedError();
       await this.assertQueueCapacity();
-      const { tableName, operation, rowId, data, rpc, showId } = input;
+      const { tableName, operation, rowId, data, rpc, showId, dependsOn } = input;
       const id = await this.queueStore.queueMutation(
         tableName,
         operation,
         rowId,
         data,
         owner,
-        undefined,
+        dependsOn && dependsOn.length > 0 ? dependsOn : undefined,
         undefined,
         rpc,
         undefined,

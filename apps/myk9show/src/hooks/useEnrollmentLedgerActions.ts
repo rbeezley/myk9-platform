@@ -111,9 +111,18 @@ function classRefundFailure(err: unknown): ReturnType<typeof ledgerFailure> {
 
 export interface EnrollmentLedgerControls {
   /** Records one cash/check payment, refund or "Payment Due" reset (MYK9-2156: says how it ended). */
-  record: (enrollmentId: string, action: EnrollmentLedgerAction) => Promise<LedgerWriteOutcome>;
+  record: (
+    enrollmentId: string,
+    action: EnrollmentLedgerAction,
+    /**
+     * MYK9-2481: the form's entries. A saved payment on any of them holds a form-wide change; with
+     * no `enrollmentId` (a late entry saved on this device before it had a form) a typed payment
+     * is recorded through the first of them.
+     */
+    entryIds?: readonly string[]
+  ) => Promise<LedgerWriteOutcome>;
   /** "Paid in Full: Online" (MYK9-773): no ledger row, the same server cascade. */
-  markPaidOnline: (enrollmentId: string) => Promise<boolean>;
+  markPaidOnline: (enrollmentId: string, entryIds?: readonly string[]) => Promise<boolean>;
   /** Today on the show's calendar: what a received-date input starts at. */
   todayInShowZone: string;
 }
@@ -221,24 +230,27 @@ export function useEnrollmentLedgerActions({
   // Payment Due stay direct, and wait while this device holds an unconfirmed payment for the form.
   // A refund records money already handed back, so it never waits.
   const record = useCallback(
-    (enrollmentId: string, action: EnrollmentLedgerAction) => {
+    (enrollmentId: string, action: EnrollmentLedgerAction, entryIds: readonly string[] = []) => {
+      const form = { enrollmentId, entryIds };
       if (isTypedDeskPayment(action)) {
         return recordTypedDeskPayment({
-          enrollmentId,
+          form,
           showId,
           payment: action,
-          onConfirmed: () => announceDeskPaymentConfirmed(enrollmentId),
+          onConfirmed: () => announceDeskPaymentConfirmed(enrollmentId, action.clientPaymentId),
         });
       }
+      // Everything else names a form the server knows.
+      if (!enrollmentId) return Promise.resolve<LedgerWriteOutcome>('failed');
       const write = () => apply(enrollmentId, () => recordEnrollmentPayment(enrollmentId, action));
-      return action.kind === 'refund' ? write() : withDeskLedgerHold(enrollmentId, write);
+      return action.kind === 'refund' ? write() : withDeskLedgerHold(form, write);
     },
     [apply, showId]
   );
 
   const markPaidOnline = useCallback(
-    async (enrollmentId: string) =>
-      (await withDeskLedgerHold(enrollmentId, () =>
+    async (enrollmentId: string, entryIds: readonly string[] = []) =>
+      (await withDeskLedgerHold({ enrollmentId, entryIds }, () =>
         apply(enrollmentId, () => markEnrollmentPaidOnline(enrollmentId))
       )) === 'saved',
     [apply]

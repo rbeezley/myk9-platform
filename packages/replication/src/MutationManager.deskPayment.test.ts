@@ -149,4 +149,67 @@ describe('MutationManager: offline desk payments (MYK9-2479)', () => {
     expect(failed).toHaveLength(1);
     expect(failed[0]).toMatchObject({ errorCode: '22023', failureKind: 'permanent' });
   });
+
+  it('holds a payment behind the late entry it depends on, then sends it after (MYK9-2481)', async () => {
+    const manager = build();
+    const entryWrite = await manager.queueMutation(
+      'entries',
+      'INSERT',
+      'entry-1',
+      { p_entry: 'entry-1' },
+      undefined,
+      undefined,
+      { name: 'save_late_entry' }
+    );
+    await manager.queueMutationAsOwner(SECRETARY, {
+      ...payment(),
+      data: { p_entry_id: 'entry-1', p_amount: 25, p_client_payment_id: 'pay-1' },
+      rpc: { name: 'record_entry_form_payment' },
+      dependsOn: [entryWrite],
+    });
+    const queued = (await db.getAll(REPLICATION_STORES.PENDING_MUTATIONS)) as PendingMutation[];
+    expect(queued.find(m => m.rowId === 'pay-1')?.dependsOn).toEqual([entryWrite]);
+
+    // The entry's insert fails (no answer): the payment is not sent.
+    rpcAnswers = [{ data: null, error: { message: 'Failed to fetch' }, status: 0 }];
+    await manager.uploadPendingMutations();
+    expect(sent.map(call => call.name)).toEqual(['save_late_entry']);
+
+    // The entry is saved: the payment follows it, under its own id.
+    for (const waiting of (await db.getAll(
+      REPLICATION_STORES.PENDING_MUTATIONS
+    )) as PendingMutation[]) {
+      await db.put(REPLICATION_STORES.PENDING_MUTATIONS, { ...waiting, nextRetryAt: 0 });
+    }
+    await manager.uploadPendingMutations();
+    expect(sent.map(call => call.name)).toEqual([
+      'save_late_entry',
+      'save_late_entry',
+      'record_entry_form_payment',
+    ]);
+    expect(sent[2]).toMatchObject({ p_entry_id: 'entry-1', p_client_payment_id: 'pay-1' });
+    expect(await db.getAll(REPLICATION_STORES.PENDING_MUTATIONS)).toHaveLength(0);
+  });
+
+  it('stops a 22023 refusal of a payment named by its entry at once (MYK9-2481)', async () => {
+    const manager = build();
+    rpcAnswers = [
+      {
+        data: null,
+        error: { code: '22023', message: 'entry entry-1 has no entry form' },
+        status: 400,
+      },
+    ];
+    await manager.queueMutationAsOwner(SECRETARY, {
+      ...payment(),
+      data: { p_entry_id: 'entry-1', p_amount: 25, p_client_payment_id: 'pay-1' },
+      rpc: { name: 'record_entry_form_payment' },
+    });
+
+    await manager.uploadPendingMutations();
+
+    expect(sent).toHaveLength(1);
+    const failed = await manager.getFailedMutations();
+    expect(failed[0]).toMatchObject({ errorCode: '22023', failureKind: 'permanent' });
+  });
 });

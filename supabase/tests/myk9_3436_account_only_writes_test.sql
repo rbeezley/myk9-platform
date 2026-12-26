@@ -425,6 +425,7 @@ DECLARE
     'move_show_trial_days', 'move_up_entry', 'promote_waitlist_entry', 'publish_premium_artifact',
     'queue_substitute_judge_emails', 'recompute_entry_handler_junior_flags',
     'reconcile_cart_closed_classes', 'record_enrollment_payment', 'record_entry_desk_refund',
+    'record_entry_form_payment',
     'record_waiver_acceptances', 'regenerate_judge_passcode', 'regenerate_show_passcodes',
     'replace_judge_qualifications', 'replace_show_committee', 'request_entry_draw',
     'request_new_club', 'request_own_entry_class_change', 'reserve_operator_support_query',

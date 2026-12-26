@@ -68,6 +68,18 @@ export const SavedLine: React.FC<{
     }
   };
 
+  if (payment.state === 'waiting' && payment.entryNotSaved) {
+    // MYK9-2481: the late entry it was saved on stopped first. The entry's own notice offers Try
+    // again or Discard; this payment follows whichever happens.
+    return (
+      <li data-testid="desk-payment-entry-not-saved">
+        {lead}
+        {describeDeskPayment(payment)} Not confirmed yet: the late entry it belongs to was not
+        saved. It sends after the entry is saved. Do not record it again.
+        {children}
+      </li>
+    );
+  }
   if (payment.state === 'waiting') {
     return (
       <li data-testid="desk-payment-waiting">

@@ -53,7 +53,7 @@ describe('desk ledger writes', () => {
     const onConfirmed = vi.fn();
 
     const outcome = await recordTypedDeskPayment({
-      enrollmentId: 'form-1',
+      form: { enrollmentId: 'form-1', entryIds: [] },
       showId: 'show-1',
       payment,
       onConfirmed,
@@ -61,7 +61,7 @@ describe('desk ledger writes', () => {
 
     expect(outcome).toBe('saved');
     expect(mocks.recordDeskPayment).toHaveBeenCalledWith({
-      enrollmentId: 'form-1',
+      form: { enrollmentId: 'form-1', entryIds: [] },
       showId: 'show-1',
       payment,
       onConfirmed,
@@ -73,7 +73,7 @@ describe('desk ledger writes', () => {
   it('says a stopped payment needs attention instead of promising it sends on its own', async () => {
     mocks.recordDeskPayment.mockResolvedValue({ kind: 'stopped' });
     const outcome = await recordTypedDeskPayment({
-      enrollmentId: 'form-1',
+      form: { enrollmentId: 'form-1', entryIds: [] },
       showId: 'show-1',
       payment,
       onConfirmed: vi.fn(),
@@ -87,7 +87,7 @@ describe('desk ledger writes', () => {
   it('records nothing when no sign-in is saved on the device', async () => {
     mocks.owner = null;
     const outcome = await recordTypedDeskPayment({
-      enrollmentId: 'form-1',
+      form: { enrollmentId: 'form-1', entryIds: [] },
       showId: undefined,
       payment,
       onConfirmed: vi.fn(),
@@ -101,7 +101,12 @@ describe('desk ledger writes', () => {
     mocks.recordDeskPayment.mockResolvedValue({ kind: 'kept' });
     const onConfirmed = vi.fn();
     await expect(
-      recordTypedDeskPayment({ enrollmentId: 'form-1', showId: undefined, payment, onConfirmed })
+      recordTypedDeskPayment({
+        form: { enrollmentId: 'form-1', entryIds: [] },
+        showId: undefined,
+        payment,
+        onConfirmed,
+      })
     ).resolves.toBe('kept');
     expect(mocks.toastInfo).toHaveBeenCalledWith(DESK_PAYMENT_KEPT);
     expect(onConfirmed).not.toHaveBeenCalled();
@@ -116,7 +121,7 @@ describe('desk ledger writes', () => {
     });
     await expect(
       recordTypedDeskPayment({
-        enrollmentId: 'form-1',
+        form: { enrollmentId: 'form-1', entryIds: [] },
         showId: undefined,
         payment,
         onConfirmed: vi.fn(),
@@ -132,7 +137,9 @@ describe('desk ledger writes', () => {
     async hold => {
       mocks.hold = hold;
       const write = vi.fn();
-      await expect(withDeskLedgerHold('form-1', write)).resolves.toBe('failed');
+      await expect(
+        withDeskLedgerHold({ enrollmentId: 'form-1', entryIds: [] }, write)
+      ).resolves.toBe('failed');
       expect(write).not.toHaveBeenCalled();
       expect(mocks.toastError).toHaveBeenCalledWith(DESK_HOLD_MESSAGE[hold]);
     }
@@ -140,7 +147,9 @@ describe('desk ledger writes', () => {
 
   it('runs a form-wide change when nothing on the device holds it', async () => {
     const write = vi.fn().mockResolvedValue('saved');
-    await expect(withDeskLedgerHold('form-1', write)).resolves.toBe('saved');
+    await expect(withDeskLedgerHold({ enrollmentId: 'form-1', entryIds: [] }, write)).resolves.toBe(
+      'saved'
+    );
     expect(write).toHaveBeenCalledTimes(1);
   });
 });

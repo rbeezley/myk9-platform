@@ -14,6 +14,7 @@ import {
   announceDeskPaymentsChanged,
   queueDeskPayment,
   readDeskPaymentEntry,
+  type DeskForm,
   type DevicePayment,
   type TypedDeskPayment,
 } from './deskPaymentDevice';
@@ -59,7 +60,7 @@ export async function checkRefusedPayment(payment: DevicePayment): Promise<Refus
   if (!recorded) return 'not-recorded';
   await removeSavedPayment(payment.mutationId);
   // Settled here, whichever screen asked: the form's money is read again from the server.
-  announceDeskPaymentConfirmed(payment.enrollmentId);
+  announceDeskPaymentConfirmed(payment.enrollmentId, payment.clientPaymentId);
   return 'recorded';
 }
 
@@ -88,7 +89,7 @@ function checkWithin(payment: DevicePayment, ms: number): Promise<RefusalCheck> 
 
 export async function recordDeskPayment(input: {
   ownerId: string;
-  enrollmentId: string;
+  form: DeskForm;
   showId: string | undefined;
   payment: TypedDeskPayment;
   waitMs?: number;

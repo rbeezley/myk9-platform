@@ -12,6 +12,8 @@ function payment(overrides: Partial<DevicePayment> = {}): DevicePayment {
     mutationId: 'm1',
     clientPaymentId: 'pay-1',
     enrollmentId: 'form-1',
+    entryId: undefined,
+    entryNotSaved: false,
     showId: 'show-1',
     ownerId: 'user-1',
     state: 'waiting',
@@ -41,6 +43,16 @@ describe('tallyDeskPayments (MYK9-2480)', () => {
     );
     expect(tally).toEqual({ status: 'ready', waiting: 1, needsAction: 2, amount: 35.3, others: 1 });
     expect(deskPaymentTallyCount(tally)).toBe(4);
+  });
+
+  it('counts a payment held behind an unsaved late entry as needing attention (MYK9-2481)', () => {
+    expect(tallyDeskPayments([payment({ entryNotSaved: true })], 'show-1', 'user-1')).toEqual({
+      status: 'ready',
+      waiting: 0,
+      needsAction: 1,
+      amount: 25,
+      others: 0,
+    });
   });
 
   it("counts every payment as another account's when no one is signed in on the device", () => {

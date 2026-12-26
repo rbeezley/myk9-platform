@@ -26,6 +26,8 @@ function payment(overrides: Partial<DevicePayment> = {}): DevicePayment {
     mutationId: 'm1',
     clientPaymentId: 'pay-1',
     enrollmentId: 'form-1',
+    entryId: undefined,
+    entryNotSaved: false,
     showId: 'show-1',
     ownerId: 'user-1',
     state: 'waiting',
@@ -129,9 +131,24 @@ describe('useDeskPaymentsOnDevice (MYK9-2479)', () => {
       await waitFor(() => expect(confirmed).toHaveBeenCalledTimes(1));
       expect((confirmed.mock.calls[0]![0] as CustomEvent).detail).toEqual({
         enrollmentId: 'form-1',
+        clientPaymentId: 'pay-1',
       });
     } finally {
       window.removeEventListener('myk9:desk-payment-confirmed', confirmed);
     }
+  });
+
+  it('finds a payment saved on a late entry by that entry, before and after it has a form (MYK9-2481)', async () => {
+    mocks.read.mockResolvedValue([
+      payment({ mutationId: 'm1', enrollmentId: '', entryId: 'late-1' }),
+      payment({ mutationId: 'm2', enrollmentId: '', entryId: 'late-2' }),
+    ]);
+    const formless = renderHook(() => useDeskPaymentsOnDevice(undefined, ['late-1']));
+    await waitFor(() => expect(formless.result.current.status).toBe('ready'));
+    expect(formless.result.current.mine.map(p => p.mutationId)).toEqual(['m1']);
+
+    const joined = renderHook(() => useDeskPaymentsOnDevice('form-1', ['entry-9', 'late-1']));
+    await waitFor(() => expect(joined.result.current.status).toBe('ready'));
+    expect(joined.result.current.mine.map(p => p.mutationId)).toEqual(['m1']);
   });
 });

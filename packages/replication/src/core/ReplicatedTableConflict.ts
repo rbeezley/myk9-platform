@@ -3,12 +3,12 @@ import type { ReplicatedRow, ReplicationConflictSnapshot } from '../types';
 import { isOlderThanRow } from './ReplicatedTableRowState';
 
 /**
- * Whether two detections put the same question to the person: the same local
- * revision against the same server copy. Only `detectedAt` may differ.
+ * Whether two detections put the same question to the person about the server
+ * copy. The local revision is left out: an edit keeps the stored snapshot while
+ * the prompt shows the row as it is now, and the choice checks that revision.
  */
 function asksTheSame<T>(a: ReplicationConflictSnapshot<T>, b: ReplicationConflictSnapshot<T>) {
   const question = (c: ReplicationConflictSnapshot<T>) => [
-    c.localVersion,
     c.remoteServerVersion,
     c.fields,
     c.serverWonFields,

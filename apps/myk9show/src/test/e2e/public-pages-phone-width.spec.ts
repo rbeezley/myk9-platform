@@ -263,6 +263,53 @@ for (const viewport of [
   }
 }
 
+/**
+ * MYK9-3623: the Magazine cover's phone set piece (drawing, day numbers, month and town in one
+ * row) pushed the page sideways when the days had two digits. The real-show walks below only meet
+ * those dates by chance, so this one answers every read from a fixture with wide ones.
+ */
+for (const width of [PHONE.width, SMALL_PHONE.width]) {
+  test(`Magazine cover dates fit ${width}px with two-digit days and a long town (MYK9-3623)`, async ({
+    page,
+  }) => {
+    test.setTimeout(200_000);
+    await page.setViewportSize({ width, height: 800 });
+    const trials = ['2027-09-28', '2027-09-29'].map((date, index) => ({
+      id: `c3623c36-0000-0000-0000-00000000000${index}`,
+      date,
+      timezone: 'America/Chicago',
+      deleted_at: null,
+    }));
+    const show = {
+      ...fixtureShow(0),
+      style: 'magazine',
+      landing_style: 'magazine',
+      start_date: '2027-09-28',
+      end_date: '2027-09-29',
+      city: 'Independence',
+      state: 'MO',
+      trials,
+    };
+    await page.route('**/rest/v1/**', route => fulfillRows(route, []));
+    await page.route('**/rest/v1/shows?*', route => fulfillRows(route, [show]));
+    await page.route('**/rest/v1/trials?*', route => fulfillRows(route, trials));
+    await page.goto(`/shows/${show.id}`, { waitUntil: 'domcontentloaded', timeout: 200_000 });
+    // Positive control: the set piece itself, with its two-digit days, is what is measured.
+    await expect(page.locator('[data-magazine] .mz-typeart__days')).toContainText('29', {
+      timeout: 200_000,
+    });
+    await expect(page.locator('[data-magazine] .mz-typeart__month')).toContainText('Independence');
+    // Measure in the real display face, which is wider than the fallback it swaps from.
+    await page.waitForFunction(
+      () => [...document.fonts].some(f => f.family.includes('Fraunces') && f.status === 'loaded'),
+      undefined,
+      { timeout: 30_000 }
+    );
+    await page.evaluate(() => document.fonts.ready);
+    await expectNoHorizontalOverflow(page, 'Magazine cover');
+  });
+}
+
 async function pickPublishedShowId(): Promise<string> {
   const anon = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { persistSession: false } });
   const { data, error } = await anon

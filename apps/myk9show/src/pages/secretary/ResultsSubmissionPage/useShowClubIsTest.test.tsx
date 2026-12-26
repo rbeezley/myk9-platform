@@ -46,6 +46,18 @@ describe('useShowClubIsTest', () => {
     const noClub = renderHook(() => useShowClubIsTest('show-2'), { wrapper });
     await waitFor(() => expect(noClub.result.current.isPending).toBe(false));
     expect(noClub.result.current.isTestClub).toBe(false);
+    expect(noClub.result.current.isOrdinaryClub).toBe(false);
+  });
+
+  it.each([
+    ['no show row', null],
+    ['a club with no flag', { clubs: { is_demo: null } }],
+  ])('is neither a test club nor an ordinary one for %s', async (_name, data) => {
+    maybeSingle.mockResolvedValue({ data, error: null });
+    const { result } = renderHook(() => useShowClubIsTest('show-3'), { wrapper });
+    await waitFor(() => expect(result.current.isPending).toBe(false));
+    expect(result.current.isTestClub).toBe(false);
+    expect(result.current.isOrdinaryClub).toBe(false);
   });
 
   it('is not pending and queries nothing without a show id', () => {

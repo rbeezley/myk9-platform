@@ -14,7 +14,8 @@ export function useShowClubIsTest(showId: string | undefined) {
     // One retry: a failed lookup falls back to showing Send (the server refuses),
     // so a long backoff would only hold the button row back.
     retry: 1,
-    queryFn: async (): Promise<boolean> => {
+    // `null` = the read named no club or no flag, which is not the same answer as "not a test club".
+    queryFn: async (): Promise<boolean | null> => {
       const { data, error } = await supabase
         .from('shows')
         .select('clubs(is_demo)')
@@ -22,13 +23,13 @@ export function useShowClubIsTest(showId: string | undefined) {
         .maybeSingle();
       if (error) throw error;
       const club = data?.clubs as { is_demo: boolean | null } | null | undefined;
-      return club?.is_demo === true;
+      return club?.is_demo ?? null;
     },
   });
   return {
     isTestClub: query.data === true,
     isPending: !!showId && query.isPending,
-    /** A read said this club is not a test club; a failed or missing read says neither. */
+    /** A read said this club is not a test club; a failed, missing or empty one says neither. */
     isOrdinaryClub: query.data === false && !query.isRefetchError,
   };
 }

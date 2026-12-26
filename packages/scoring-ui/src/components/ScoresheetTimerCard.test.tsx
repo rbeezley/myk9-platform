@@ -28,6 +28,21 @@ describe('ScoresheetTimerCard with large text', () => {
     expect(timerSecondaryButtonClass.split(' ')).toContain('ml-auto');
   });
 
+  // MYK9-3619: on phones the element row sits under Start/Stop, not above it.
+  it('orders the element row after the controls on phones only', () => {
+    render(
+      <ScoresheetTimerCard clock="0:05.27" above={<span>Element Time</span>}>
+        <button type="button">Stop</button>
+      </ScoresheetTimerCard>
+    );
+    expect(screen.getByText('Element Time').parentElement).toHaveClass(
+      'order-last',
+      'mt-6',
+      'sm:order-none'
+    );
+    expect(screen.getByTestId('scoresheet-timer-card')).toHaveClass('flex', 'flex-col', 'sm:block');
+  });
+
   it('keeps timer button labels whole', () => {
     for (const className of [timerPrimaryButtonClass, timerSecondaryButtonClass]) {
       expect(className.split(' ')).not.toContain('min-w-0');

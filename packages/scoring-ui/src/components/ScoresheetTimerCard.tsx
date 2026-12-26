@@ -35,7 +35,8 @@ export interface ScoresheetTimerCardProps {
   aside?: ReactNode;
   /** The thin remaining-time bar. */
   progress?: ReactNode;
-  /** Anything that belongs above the clock (the dual timer's element row). */
+  /** The dual timer's element row: above the clock, but under the controls on
+   * phones so Start and Stop stay above the Save bar at large text (MYK9-3619). */
   above?: ReactNode;
   /** What a reload did to this run; says so plainly under the controls (MYK9-2007). */
   recovery?: TimerRecovery;
@@ -53,8 +54,12 @@ export const ScoresheetTimerCard: React.FC<ScoresheetTimerCardProps> = ({
   recovery,
   children,
 }) => (
-  <Card className="relative overflow-hidden p-2 sm:p-3" data-testid="scoresheet-timer-card">
-    {above}
+  <Card
+    className="relative flex flex-col overflow-hidden p-2 sm:block sm:p-3"
+    data-testid="scoresheet-timer-card"
+  >
+    {/* mt-6 on phones: Finish ends the run, so keep it clear of a low tap on Stop. */}
+    {above && <div className="order-last mt-6 sm:order-none sm:mb-2 sm:mt-0">{above}</div>}
     {/* INTENT: nothing here may wrap by content width. "Remaining: 2:54.72" is
         wider than "Max Time: 3:00", so a wrapping row moves Stop away from where
         the judge just tapped Start. Phones always stack (MYK9-3611). */}

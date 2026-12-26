@@ -26,15 +26,22 @@ vi.mock('@/hooks/useAuthContext', () => ({
 }));
 
 vi.mock('@/lib/supabase', () => {
+  const read = async () => {
+    supabaseCalls.push({ op: 'select', args: null });
+    if (failServerRead) return { data: null, error: new Error('offline') };
+    return { data: serverRows, error: null };
+  };
+  // The monitor's read of every show: `.eq(user).order().order().range(from, to)`.
+  const ordered = {
+    order: () => ordered,
+    range: async (from: number, to: number) => {
+      const result = await read();
+      return { ...result, data: result.data?.slice(from, to + 1) ?? null };
+    },
+  };
   const table = {
     select: () => ({
-      eq: () => ({
-        in: async () => {
-          supabaseCalls.push({ op: 'select', args: null });
-          if (failServerRead) return { data: null, error: new Error('offline') };
-          return { data: serverRows, error: null };
-        },
-      }),
+      eq: () => ({ in: read, order: () => ordered }),
     }),
     upsert: async (rows: unknown) => {
       supabaseCalls.push({ op: 'upsert', args: rows });
@@ -66,6 +73,7 @@ import {
   removeFavorite,
   useAtShowDogFavoritesSynced,
   buildFavoritesSeededKey,
+  useFavoriteArmbandsByShow,
 } from './dogFavoritesSync';
 import {
   buildDogFavoritesKey,
@@ -230,6 +238,43 @@ describe('useAtShowDogFavoritesSynced', () => {
 
     await waitFor(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: ['dog-favorites'] }));
     expect(supabaseCalls.some(call => call.op === 'upsert')).toBe(true);
+  });
+
+  // MYK9-3606: the monitor's show list grows while the dashboard loads.
+  it('reads the server favorites once however the watched shows arrive', async () => {
+    authState.user = { id: USER_ID };
+    serverRows = [
+      { show_id: 'show-a', armband: '1' },
+      { show_id: 'show-b', armband: '2' },
+      { show_id: 'show-unwatched', armband: '3' },
+    ];
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const clientWrapper = ({ children }: { children: React.ReactNode }) =>
+      React.createElement(QueryClientProvider, { client }, children);
+    const { result, rerender } = renderHook(({ showIds }) => useFavoriteArmbandsByShow(showIds), {
+      wrapper: clientWrapper,
+      initialProps: { showIds: ['show-a'] },
+    });
+    await waitFor(() => expect([...result.current.keys()]).toEqual(['show-a']));
+
+    rerender({ showIds: ['show-a', 'show-b'] });
+
+    await waitFor(() => expect([...result.current.keys()]).toEqual(['show-a', 'show-b']));
+    expect(supabaseCalls.filter(call => call.op === 'select')).toHaveLength(1);
+  });
+
+  it('pages past the API row limit when reading every show', async () => {
+    authState.user = { id: USER_ID };
+    serverRows = Array.from({ length: 1001 }, (_, i) => ({ show_id: 'show-a', armband: `${i}` }));
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const clientWrapper = ({ children }: { children: React.ReactNode }) =>
+      React.createElement(QueryClientProvider, { client }, children);
+
+    const { result } = renderHook(() => useFavoriteArmbandsByShow(['show-a']), {
+      wrapper: clientWrapper,
+    });
+
+    await waitFor(() => expect(result.current.get('show-a')?.size).toBe(1001));
   });
 
   it('keeps the local favorite when the server write fails offline', async () => {

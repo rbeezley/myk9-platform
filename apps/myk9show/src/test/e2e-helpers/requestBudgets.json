@@ -4,7 +4,7 @@
     "targetApi": 60
   },
   "secretary-returning-reload": {
-    "maxApi": 132
+    "maxApi": 130
   },
   "secretary-steady-idle-60s": {
     "maxApi": 44

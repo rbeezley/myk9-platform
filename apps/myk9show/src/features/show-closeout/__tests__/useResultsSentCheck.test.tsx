@@ -20,7 +20,12 @@ vi.mock('@/services/database/entries/scoreAudit', () => ({
   getFileScoreChangesSince: mocks.getChanges,
 }));
 vi.mock('@/hooks/mutations/useResultSubmission', () => ({
-  useResultSubmissions: () => ({ data: mocks.submissions() }),
+  useResultSubmissions: () => ({
+    data: mocks.submissions(),
+    isSuccess: true,
+    isRefetchError: false,
+    fetchStatus: 'idle',
+  }),
 }));
 vi.mock('@/features/results-tab/useClassUnsyncedScores', () => ({
   classHasUnsyncedScores: (id: string) => mocks.unsynced(id),

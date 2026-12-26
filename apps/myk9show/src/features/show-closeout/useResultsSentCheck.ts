@@ -3,6 +3,8 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { classHasUnsyncedScores } from '@/features/results-tab/useClassUnsyncedScores';
 import { useResultSubmissions } from '@/hooks/mutations/useResultSubmission';
+import { useIsOnline } from '@/hooks/useNetworkStatus';
+import { isQueryCurrent } from '@/lib/queryIsCurrent';
 import { getFileScoreChangesSince } from '@/services/database/entries/scoreAudit';
 import { replicatedEntriesTable } from '@/services/replication';
 import { isWithdrawnSubmission, oldestNewestSentAt } from './submissionTimes';
@@ -36,11 +38,12 @@ export function useResultsSentCheck(
   showId: string,
   classes: readonly { id: string }[] | null
 ): Pick<WhatIsLeftInput, 'submissions' | 'scoreChanges'> & {
-  /** The send records on screen are from before a read that failed. */
+  /** The send records on screen are not a current read: failed, paused, offline or not yet read. */
   submissionsStale: boolean;
 } {
   const queryClient = useQueryClient();
   const submissionsQuery = useResultSubmissions(showId);
+  const online = useIsOnline();
   // An undone record (MYK9-2432) stays in the history but says nothing about what was sent.
   const submissionsData = submissionsQuery.data;
   const submissions = useMemo(
@@ -146,7 +149,8 @@ export function useResultsSentCheck(
       since,
     ]
   );
-  const submissionsStale = submissionsQuery.isError;
+  // A cached answer kept after a failed re-read, or while offline, confirms nothing (MYK9-3595).
+  const submissionsStale = !isQueryCurrent(submissionsQuery, online);
   return useMemo(
     () => ({ submissions, scoreChanges, submissionsStale }),
     [submissions, scoreChanges, submissionsStale]

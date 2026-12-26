@@ -22,7 +22,9 @@ import { finishSubline, layoutFinishList, wrapUpNote } from './finishLayout';
 import { FinishAdvice, FinishLine, FinishListGroup, FinishNextStep } from './FinishListLines';
 import { readFinishStage } from './finishStage';
 import { FinishClosedCard, FinishNotStarted } from './FinishStatusCard';
+import { useClearToPostClassIds } from './useClearToPostClassIds';
 import { useFinishIncidents } from './useFinishIncidents';
+import { useHoldUnsendableResults } from './useHoldUnsendableResults';
 
 interface ResultsFinishRowProps {
   showId: string;
@@ -97,6 +99,7 @@ export function ResultsFinishRow({
     state => state.trialsHasConfirmedSnapshot && state.trialClassesHasConfirmedSnapshot
   );
   const sent = useResultsSentCheck(showId, scheduleReady ? rows : null);
+  const clearToPost = useClearToPostClassIds(rows);
   const incidents = useFinishIncidents(showId);
   const now = useNow(60_000);
   const stage = readFinishStage({
@@ -123,6 +126,7 @@ export function ResultsFinishRow({
           // The entries read's own state (not the tab's other reads): a stale snapshot cannot say
           // a refund was decided or that none is waiting, so the line reads unknown.
           entriesReadable,
+          clearToPost,
         }),
         {
           judgeDayKeys: judgeDays?.dayKeyByClassId,
@@ -139,6 +143,7 @@ export function ResultsFinishRow({
       flaggedPulls,
       paymentDue,
       entriesReadable,
+      clearToPost,
       incidents.summary,
       incidents.status,
       stage.judgingAhead,
@@ -152,12 +157,18 @@ export function ResultsFinishRow({
   // MYK9-3249: the first line that can be acted on is the next step, promoted above both columns and shown once.
   // The judge-day column answers the initials line itself, so that line is not listed again.
   const online = useIsOnline();
-  const layout = layoutFinishList(items, {
+  const layoutOptions = {
     judgeDaysShown: judgeDays !== undefined,
     stage,
     // `entriesTrusted` is false after any of the tab's refreshes failed.
     stale: !online || !entriesTrusted || !scheduleReady,
-  });
+  };
+  const listed = useHoldUnsendableResults(
+    showId,
+    items,
+    layoutFinishList(items, layoutOptions).next
+  );
+  const layout = layoutFinishList(listed, layoutOptions);
   const { next, work, advice, wrapUp } = layout;
   const packet = onOpenAfterShow && trials.length > 0 && !closed;
   const ref = useRef<HTMLElement>(null);
@@ -186,7 +197,7 @@ export function ResultsFinishRow({
         <FinishClosedCard
           showId={showId}
           closedAt={closedAt}
-          submissionLines={items.filter(item => item.isSubmission && item.state === 'done')}
+          submissionLines={listed.filter(item => item.isSubmission && item.state === 'done')}
           openCount={layout.openCount}
           unknownCount={layout.unknownCount}
           trials={trials}
@@ -229,7 +240,7 @@ export function ResultsFinishRow({
                   <FinishLine
                     // Before the show there is nothing to send yet: the row only dates it.
                     item={stage.before && item.isSubmission ? { ...item, href: null } : item}
-                    note={wrapUpNote(item, items, layout, stage)}
+                    note={wrapUpNote(item, listed, layout, stage)}
                   />
                 </li>
               ))}

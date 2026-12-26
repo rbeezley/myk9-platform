@@ -9,7 +9,16 @@ import {
 } from './whatIsLeft';
 
 /** A Results tab row, as the calculation of what is left reads a class. */
-export function resultsRowToLeftClass(row: ResultsClassRow): WhatIsLeftClass {
+export function resultsRowToLeftClass(
+  row: ResultsClassRow,
+  clearToPost?: ReadonlySet<string>
+): WhatIsLeftClass {
+  const held =
+    (row.phase === 'needs-checking' && (!row.statusCompleted || row.resultsCanonical === null)) ||
+    // Unsent changes on this device (`useClearToPostClassIds`); absent: the caller does not look.
+    ((row.phase === 'needs-checking' || row.phase === 'ready-to-release') &&
+      clearToPost !== undefined &&
+      !clearToPost.has(row.id));
   return {
     id: row.id,
     trialId: row.trialId,
@@ -19,9 +28,7 @@ export function resultsRowToLeftClass(row: ResultsClassRow): WhatIsLeftClass {
     releasedAt: row.releasedAt,
     phase: row.phase,
     // Show Desk's own gates for checking and posting a scored class.
-    ...(row.phase === 'needs-checking' && (!row.statusCompleted || row.resultsCanonical === null)
-      ? { postBlocked: true as const }
-      : {}),
+    ...(held ? { postBlocked: true as const } : {}),
     takesJudgeSignOff: row.takesJudgeSignOff,
     judgeSignedOffAt: row.judgeSignedOffAt,
   };
@@ -44,12 +51,14 @@ export function calculateResultsRowsLeft(
     Partial<Pick<WhatIsLeftInput, 'entries' | 'incidents'>> & {
       /** False = the entries read is stale or failed: the refund and review lines read unknown, whatever it holds. */
       entriesReadable?: boolean | undefined;
+      /** The classes Show Desk would post right now; absent: unsent changes are not looked at. */
+      clearToPost?: ReadonlySet<string> | undefined;
     } = {
     submissions: null,
   }
 ): WhatIsLeft {
   const left = calculateWhatIsLeft({
-    classes: rows.map(resultsRowToLeftClass),
+    classes: rows.map(row => resultsRowToLeftClass(row, sent.clearToPost)),
     trials,
     entries: sent.entries ?? [],
     incidents: sent.incidents ?? null,

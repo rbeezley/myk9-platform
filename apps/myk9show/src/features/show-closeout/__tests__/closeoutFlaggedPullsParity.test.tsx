@@ -50,7 +50,7 @@ vi.mock('@/services/replication', () => ({
     subscribe: () => () => {},
   },
   replicatedTrialsTable: { updateTrial: vi.fn() },
-  replicatedClassesTable: { updateClass: vi.fn() },
+  replicatedClassesTable: { updateClass: vi.fn(), subscribe: () => () => {} },
 }));
 // The Results tab's print and release reads are not what this test is about.
 vi.mock('@/features/show-map/cockpit/useShowClassPaperwork', () => ({

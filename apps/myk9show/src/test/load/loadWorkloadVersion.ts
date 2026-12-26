@@ -16,11 +16,13 @@ import { features } from '@/config/features';
  * - `g9-readers-4` (MYK9-3343): each staff browser acts as its own show's secretary, not show 0's.
  * - `g9-readers-5` (MYK9-3343): the secretary class edit really edits: it changes the class's status
  *   a judge-set class's max time through Class Options, instead of only opening the class page.
+ * - `g9-readers-6` (MYK9-3608): seeded rows carry past `updated_at` times spread apart, so a
+ *   "what changed" read returns the newest row, not whole tables.
  *
  * Runs on different versions are different workloads: compare them only through the original
  * stress profile, never as a before and after of an app change.
  */
-export const LOAD_WORKLOAD_VERSION = 'g9-readers-5';
+export const LOAD_WORKLOAD_VERSION = 'g9-readers-6';
 
 /**
  * MYK9-3244: the version a run records. A run with the class bundle on (the rehearsal's

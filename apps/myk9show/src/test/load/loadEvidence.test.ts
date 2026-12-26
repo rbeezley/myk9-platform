@@ -155,7 +155,7 @@ describe('load evidence', () => {
       supportedCeiling: `${RINGSIDE} concurrent rings across ${LOAD_SHOWS.length} shows and ${LOAD_TOTAL_ENTRY_COUNT} entries`,
     });
     const serialized = JSON.stringify(evidence);
-    expect(evidence.workloadVersion).toBe('g9-readers-5');
+    expect(evidence.workloadVersion).toBe('g9-readers-6');
     expect(serialized).not.toContain('supabase.co');
     expect(renderLoadEvidenceMarkdown(evidence)).toContain('Result: PASS');
     expect(renderLoadEvidenceMarkdown(evidence)).toContain(
@@ -165,7 +165,7 @@ describe('load evidence', () => {
       `Sessions configured/prepared/started/completed/failed/peak-active: ${TOTAL} / ${TOTAL} / ${TOTAL} / ${TOTAL - 3} / 3 / ${TOTAL}`
     );
     expect(renderLoadEvidenceMarkdown(evidence)).toContain(
-      'Workload version (never compare runs across versions as an app change): g9-readers-5'
+      'Workload version (never compare runs across versions as an app change): g9-readers-6'
     );
     expect(renderLoadEvidenceMarkdown(evidence)).toContain('Not modelled by virtual readers:');
     // MYK9-3244: shards that recorded no workload are never relabelled with the current one.

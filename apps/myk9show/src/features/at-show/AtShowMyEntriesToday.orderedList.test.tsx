@@ -7,7 +7,7 @@ import '@/test/utils/pageRenderWait';
  * offline path rather than a mock that pre-blanks the places.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { screen, waitFor, within } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { render } from '@/test/utils/testUtils';
 import { AtShowMyEntriesToday } from './AtShowMyEntriesToday';
@@ -103,7 +103,10 @@ function renderList(entries: AtShowEntryDetail[] = ENTRIES, loadFailed = false) 
 const rowIds = () =>
   screen.getAllByTestId(/^at-show-my-entry-(?!place|conflict)/).map(el => el.dataset.testid);
 
-beforeEach(() => {
+beforeEach(async () => {
+  // A test that ended early may still have its request a timer turn away (MYK9-3605): let it
+  // leave before the counts are cleared.
+  await new Promise(r => setTimeout(r, 20));
   rpc.mockReset();
   rpc.mockResolvedValue({ data: [], error: null });
   online.current = true;
@@ -229,7 +232,9 @@ describe('AtShowMyEntriesToday — saved information (MYK9-1046)', () => {
     expect(screen.getByText(NOTICE)).toBeInTheDocument();
     expect(rowIds()).toHaveLength(3);
     expect(screen.getAllByText('Waiting').length).toBeGreaterThan(0);
-    await waitFor(() => expect(rpc).not.toHaveBeenCalled());
+    // The request leaves one timer turn after a query starts (MYK9-3605): give it that turn.
+    await new Promise(r => setTimeout(r, 20));
+    expect(rpc).not.toHaveBeenCalled();
     expect(screen.queryByText(/updated/)).not.toBeInTheDocument();
   });
 });

@@ -8,6 +8,7 @@ import { parseClaimState, type ClaimState } from '@myk9/ringside/run-queue';
 import { useShowChannelsLive } from '@/hooks/useShowChannelsLive';
 import { replicatedEntriesTable } from '@/services/replication';
 import { queuePlacesScopeSignature } from './queuePlacesScope';
+import { createQueuePlacesBatch } from './queuePlacesBatch';
 
 /**
  * MYK9-995: the caller's place in line for their own entries, counted on the
@@ -70,15 +71,21 @@ interface QueuePlacesRpcClient {
   ) => Promise<{ data: unknown; error: unknown }>;
 }
 
-export async function fetchMyEntryQueueAnswer(entryIds: readonly string[]): Promise<QueueAnswer> {
+const askInOneRequest = createQueuePlacesBatch(async ids => {
   const { data, error } = await (supabase as unknown as QueuePlacesRpcClient).rpc(
     'get_my_entry_queue_places',
-    { p_entry_ids: [...entryIds] }
+    { p_entry_ids: ids }
   );
   if (error) throw error;
+  return Array.isArray(data) ? data : [];
+});
+
+export async function fetchMyEntryQueueAnswer(entryIds: readonly string[]): Promise<QueueAnswer> {
+  const wanted = new Set(entryIds);
+  const rows = (await askInOneRequest(entryIds)).flat();
   const places = new Map<string, QueuePlace>();
   const classProgress = new Map<string, ClassProgress>();
-  for (const row of Array.isArray(data) ? data : []) {
+  for (const row of rows) {
     const {
       entry_id: entryId,
       place,
@@ -94,7 +101,8 @@ export async function fetchMyEntryQueueAnswer(entryIds: readonly string[]): Prom
       class_total?: unknown;
       class_claim_state?: unknown;
     };
-    if (typeof entryId !== 'string') continue;
+    // The request is shared (MYK9-3605): keep only this asker's entries.
+    if (typeof entryId !== 'string' || !wanted.has(entryId)) continue;
     if (typeof place === 'number' && place >= 1) {
       // A claim the client does not recognise is not a live count: read it as stale.
       places.set(entryId, { place, claimState: parseClaimState(claimState) ?? 'stale' });

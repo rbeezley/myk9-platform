@@ -46,13 +46,18 @@ function answer(rows: { entry_id: string; place: number | null; claim_state?: st
 }
 
 describe('ExhibitorClassCallout with a server place in line', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
+    // Let an earlier test's request leave before the counts are cleared (MYK9-3605).
+    await new Promise(r => setTimeout(r, 20));
     rpc.mockReset();
     online = true;
     onlineManager.setOnline(true);
   });
-  afterEach(() => {
+  afterEach(async () => {
+    // Coming back online resumes a paused query, and its request leaves one timer turn later
+    // (MYK9-3605): wait for it here, so it is not counted against the next test.
     onlineManager.setOnline(true);
+    await new Promise(r => setTimeout(r, 20));
   });
 
   it('says "Next up" when the server counts the dog first in line', async () => {
@@ -124,7 +129,7 @@ describe('ExhibitorClassCallout with a server place in line', () => {
     expect(screen.queryByText(/\bup$|dogs? ahead/)).not.toBeInTheDocument();
   });
 
-  it('shows the paper line from the class this device holds when the server cannot answer', () => {
+  it('shows the paper line from the class this device holds when the server cannot answer', async () => {
     online = false;
     onlineManager.setOnline(false);
     showMyEntries([classEntry({ queue: { kind: 'paper' } })]);
@@ -133,6 +138,7 @@ describe('ExhibitorClassCallout with a server place in line', () => {
     expect(
       screen.getByText('This class is scored on paper. Listen for your number at the ring.')
     ).toBeInTheDocument();
+    await new Promise(r => setTimeout(r, 20));
     expect(rpc).not.toHaveBeenCalled();
     expect(useMyEntriesInClass).toHaveBeenCalledWith('c1', undefined, true, undefined, undefined);
   });
@@ -156,7 +162,9 @@ describe('ExhibitorClassCallout with a server place in line', () => {
 });
 
 describe('WhereToBe with a server place in line', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
+    // Let an earlier test's request leave before the counts are cleared (MYK9-3605).
+    await new Promise(r => setTimeout(r, 20));
     rpc.mockReset();
     online = true;
   });
@@ -203,13 +211,15 @@ describe('WhereToBe with a server place in line', () => {
     expect(rpc).toHaveBeenCalledWith('get_my_entry_queue_places', { p_entry_ids: ['e1'] });
   });
 
-  it('asks the server only for dogs whose place can be shown (MYK9-2715)', () => {
+  it('asks the server only for dogs whose place can be shown (MYK9-2715)', async () => {
     showMyEntries([
       classEntry({ entryId: 'e1', queue: { kind: 'done' } }),
       classEntry({ entryId: 'e2', queue: { kind: 'pulled' } }),
     ]);
     answer([]);
     render(<ExhibitorClassCallout classId="c1" />);
+    // The request leaves one timer turn after a query starts (MYK9-3605): give it that turn.
+    await new Promise(r => setTimeout(r, 20));
     expect(rpc).not.toHaveBeenCalled();
   });
 

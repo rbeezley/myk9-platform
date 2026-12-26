@@ -31,6 +31,9 @@ const entry: MyClassEntry = {
   hasResult: false,
 };
 
+// The request leaves one timer turn after a query starts (MYK9-3605): give it that turn.
+const letRequestLeave = () => new Promise(r => setTimeout(r, 20));
+
 function setup(
   props: { trialDate?: string; trialTimezone?: string },
   queue: MyClassEntry['queue'] = entry.queue
@@ -44,7 +47,9 @@ function setup(
 }
 
 describe('ExhibitorClassCallout on a future trial day', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
+    // Let an earlier test's request leave before the counts are cleared (MYK9-3605).
+    await new Promise(r => setTimeout(r, 20));
     rpc.mockReset();
     vi.useFakeTimers({ toFake: ['Date'] });
   });
@@ -57,7 +62,7 @@ describe('ExhibitorClassCallout on a future trial day', () => {
     setup({ trialDate: '2026-10-18', trialTimezone: 'America/Chicago' });
     expect(screen.getByText('Maggie')).toBeInTheDocument();
     expect(screen.getByText(/Armband/)).toBeInTheDocument();
-    await Promise.resolve();
+    await letRequestLeave();
     expect(screen.queryByText('Next up')).not.toBeInTheDocument();
     expect(screen.queryByText(/3rd up|in line|ahead/)).not.toBeInTheDocument();
     expect(screen.queryByText('Waiting')).not.toBeInTheDocument();
@@ -69,6 +74,7 @@ describe('ExhibitorClassCallout on a future trial day', () => {
     vi.setSystemTime(new Date('2026-10-17T15:00:00Z')); // Saturday
     setup({ trialDate: '2026-10-18', trialTimezone: 'America/Chicago' }, { kind: 'withdrawn' });
     expect(screen.getByText(formatRunQueueState({ kind: 'withdrawn' }))).toBeInTheDocument();
+    await letRequestLeave();
     expect(rpc).not.toHaveBeenCalled();
   });
 
@@ -83,7 +89,7 @@ describe('ExhibitorClassCallout on a future trial day', () => {
   it('uses the trial zone: 04:30Z Oct 15 is still Oct 14 in Chicago, so Oct 15 is a future day', async () => {
     vi.setSystemTime(new Date('2026-10-15T04:30:00Z'));
     setup({ trialDate: '2026-10-15', trialTimezone: 'America/Chicago' });
-    await Promise.resolve();
+    await letRequestLeave();
     expect(screen.queryByText(/up$|ahead|Waiting/)).not.toBeInTheDocument();
     expect(rpc).not.toHaveBeenCalled();
   });

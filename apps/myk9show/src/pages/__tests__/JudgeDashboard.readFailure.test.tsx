@@ -166,6 +166,9 @@ describe('JudgeDashboard with no person id (MYK9-3603)', () => {
 
     render(<JudgeDashboard />);
 
+    expect(
+      screen.getByRole('heading', { name: 'No person record for this account' })
+    ).toBeInTheDocument();
     expect(screen.getByText(/isn.t linked to a person record/i)).toBeInTheDocument();
     expect(screen.queryByText(/loading your assignments/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/no judging assignments/i)).not.toBeInTheDocument();

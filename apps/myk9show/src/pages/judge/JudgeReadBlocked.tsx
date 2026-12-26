@@ -1,5 +1,5 @@
 import { AlertCircle } from 'lucide-react';
-import { Button } from '@/components/ui/button';
+import { JudgeRetryButton } from './JudgeRetryButton';
 
 interface JudgeReadBlockedProps {
   title: string;
@@ -17,19 +17,7 @@ export function JudgeReadBlocked({ title, body, retrying, retry }: JudgeReadBloc
       <AlertCircle className="mb-4 h-12 w-12 text-warning" />
       <h3 className="mb-2 text-lg font-semibold text-foreground">{title}</h3>
       <p className="mb-6 max-w-sm text-muted-foreground">{body}</p>
-      {retry && (
-        // aria-disabled, not disabled: a disabled button drops keyboard focus.
-        <Button
-          variant="outline"
-          className="min-h-11"
-          aria-disabled={retrying}
-          onClick={() => {
-            if (!retrying) retry();
-          }}
-        >
-          {retrying ? 'Trying again…' : 'Try again'}
-        </Button>
-      )}
+      {retry && <JudgeRetryButton retrying={retrying} onRetry={() => retry()} />}
     </div>
   );
 }

@@ -135,7 +135,7 @@ describe('AKCNationalsLiveScoresheet: a Qualified needs a valid time in every ar
 
   it('"Use max time" fills the area limit, not the class time', () => {
     renderSheet();
-    fireEvent.click(screen.getByRole('button', { name: 'Use max time' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Use max time/ }));
     expect(screen.getByLabelText('Area 1 time')).toHaveValue('1:00.00');
   });
 });

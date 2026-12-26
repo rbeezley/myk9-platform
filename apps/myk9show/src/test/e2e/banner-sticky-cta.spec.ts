@@ -167,6 +167,18 @@ test.describe('Banner sticky sub-bar CTA — reachable at any scroll position', 
     await expect(page.locator('.bn-mast__enter')).toBeVisible({ timeout: 60000 });
     await expect(entryLink).toHaveCount(0);
 
+    // Still the only one with the button scrolled up to the sub-bar but not under it.
+    await page.evaluate(() => {
+      const enter = document.querySelector('.bn-mast__enter')!;
+      const bar = document.querySelector('.bn-subbar')!;
+      const line = parseFloat(getComputedStyle(bar).top) + bar.getBoundingClientRect().height;
+      const top = enter.getBoundingClientRect().top + window.scrollY - line - 1;
+      window.scrollTo({ top: Math.max(top, 0), behavior: 'instant' });
+    });
+    await page.waitForTimeout(300);
+    await expect(page.locator('.bn-mast__enter')).toBeInViewport();
+    await expect(entryLink).toHaveCount(0);
+
     // The regression: FlagMasthead's CTA scrolled off-screen with the
     // masthead and nothing took its place. Checked as soon as it is gone,
     // where a late hand-over would leave a gap, and again at the footer.
@@ -258,6 +270,8 @@ test.describe('Banner sub-bar — one row at every width, for every status strin
         // go quiet first so nothing is left to overwrite the override.
         await page.waitForLoadState('networkidle', { timeout: 10000 }).catch(() => {});
         const expectedMaxHeight = width === 375 ? 65 : 73;
+        // Until entry is known to be open, the CTA slot holds a placeholder.
+        await expect(page.locator('.bn-mast__enter')).toBeVisible({ timeout: 30000 });
         const restingBox = await page.locator('.bn-subbar').boundingBox();
         expect(restingBox, 'sub-bar did not render').not.toBeNull();
         expect(

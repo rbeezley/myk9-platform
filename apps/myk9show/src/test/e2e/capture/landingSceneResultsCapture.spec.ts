@@ -260,18 +260,16 @@ test('captures the Results scene on the secretaryâ€™s desktop and the exhibitorâ
       delete classShot.regions.card;
     });
 
-    // The exhibitor's phone, before the release: My Entries holds the dog's class and no
-    // "New result" yet.
+    // The exhibitor's phone, before the release: it is show day (the setup dates the show today),
+    // so My Shows' Today panel lists the run as finished, with no result and no "New result" yet.
     const exhibitorPassword = process.env.E2E_EXHIBITOR2_PASSWORD ?? '';
     await signIn(page, EXHIBITOR_EMAIL, exhibitorPassword, '/exhibitor/entries');
-    const dogCard = page.locator('.myk9-entries-dog-card').filter({
-      has: page.locator('.myk9-entries-dog-card-name', { hasText: DOG }),
-    });
-    const classLine = dogCard.locator('.myk9-entries-class-row').filter({ hasText: CLASS_NAME });
+    const classLine = page.getByRole('listitem').filter({ hasText: `${DOG}, ${CLASS_NAME}` });
     await stage('My Entries, before the release', page, async () => {
       await reloadUntilVisible(page, classLine.first());
       await expectAppFont(page);
-      await expect(page.getByRole('button', { name: 'New result' })).toHaveCount(0);
+      await expect(page.getByRole('button', { name: /^New result/ })).toHaveCount(0);
+      await expect(classLine.getByText('Run complete', { exact: true })).toBeVisible();
       await scrollToMiddle(classLine);
       await page.waitForTimeout(1200);
       console.log(
@@ -311,10 +309,12 @@ test('captures the Results scene on the secretaryâ€™s desktop and the exhibitorâ
       });
     });
 
-    // Line 4: the release reaches the phone, as New result on the dog's class and then its card.
+    // Line 4: the release reaches the phone, as New result on the finished run and then its card.
     // Only the motion is stilled (the card celebrates with confetti), never the words.
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    const newResult = classLine.getByRole('button', { name: 'New result' });
+    const newResult = classLine.getByRole('button', {
+      name: `New result: ${DOG}, ${CLASS_NAME}`,
+    });
     await stage('My Entries, New result', page, async () => {
       await page.reload();
       await reloadUntilVisible(page, newResult, 10);

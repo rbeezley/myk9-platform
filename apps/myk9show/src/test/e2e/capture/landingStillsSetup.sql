@@ -50,6 +50,21 @@ UPDATE public.classes SET
   results_released_at = NULL, results_verified_at = NULL, results_verified_by = NULL
 WHERE id IN ('dec1a55e-0000-0000-0000-000000000031', 'dec1a55e-0000-0000-0000-000000000032');
 
+-- The Results setup dated the demo show today; here it is weeks away again, as the seed has it.
+UPDATE public.shows SET
+  entry_close_date = (CURRENT_DATE + 38)::timestamp AT TIME ZONE 'UTC'
+WHERE id = 'dededede-0000-0000-0000-000000000010';
+UPDATE public.trials SET date = CURRENT_DATE
+  + CASE WHEN id = 'dededede-0000-0000-0000-000000000021' THEN 45 ELSE 46 END
+WHERE show_id = 'dededede-0000-0000-0000-000000000010';
+
+-- The seed's waiting dog (Juni) would show under Willow in the show's row; the picture is Willow's.
+DELETE FROM public.waitlist_entries
+WHERE class_id IN (
+  SELECT c.id FROM public.classes c JOIN public.trials t ON t.id = c.trial_id
+  WHERE t.show_id = 'dededede-0000-0000-0000-000000000010'
+);
+
 -- The exhibitor has answered the one-time results question, so My Entries never asks it.
 INSERT INTO public.exhibitor_profiles (person_id, auth_user_id, results_public_prompt_answered_at)
 SELECT p.id, p.auth_user_id, now()

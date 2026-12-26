@@ -53,8 +53,8 @@ const DESK_SCALE = 1;
 // Whitcomb, who has no sign-in; the workflow clears that show, landingClubDemoClear.sql, only to keep it
 // off the capture screens); landingEntriesSetup.sql gives her two dogs and
 // one form at the show (the job's own database, before the walk). Piper is the dog the walk
-// enters; Tessa is already in the full class, so for Piper it reads Full. Her card on My Entries
-// reads Pending review before the walk and Accepted after it.
+// enters; Tessa is already in the full class, so for Piper it reads Full. Piper's line in the show's
+// row on My Shows reads Pending review before the walk and Accepted after it.
 const DOG = 'Piper';
 const EXHIBITOR_EMAIL = 'exhibitor2@myk9t.com';
 const SETUP_SQL = join(dirname(fileURLToPath(import.meta.url)), 'landingEntriesSetup.sql');
@@ -358,19 +358,18 @@ test('captures the Entries open scene on the exhibitor’s phone and the secreta
       (await page.locator('body').innerText()).replace(/\s+/g, ' ').slice(0, 1200)
     );
 
-    // Line 3: My Entries reads Pending review.
-    const dogCard = page.locator('.myk9-entries-dog-card').filter({
-      has: page.locator('.myk9-entries-dog-card-name', { hasText: DOG }),
-    });
+    // Line 3: My Shows reads Pending review. With one upcoming show its row is already open, one
+    // line per dog.
+    const dogLine = page.getByTestId('my-show-dog-line').filter({ hasText: DOG });
     await stage('My Entries, pending', page, async () => {
       await page.goto('/exhibitor/entries');
-      const pending = dogCard.getByText('Pending review', { exact: true }).first();
+      const pending = dogLine.getByText('Pending review', { exact: true }).first();
       await reloadUntilVisible(page, pending);
-      await scrollToMiddle(dogCard);
+      await scrollToMiddle(dogLine);
       await page.waitForTimeout(1200);
       console.log(
-        'the dog’s card reads ::',
-        (await dogCard.first().innerText()).replace(/\s+/g, ' ')
+        'the dog’s line reads ::',
+        (await dogLine.first().innerText()).replace(/\s+/g, ' ')
       );
       await shoot('phone', page, phoneShots, 'pending', { badge: [pending, 120, 24] });
     });
@@ -438,9 +437,9 @@ test('captures the Entries open scene on the exhibitor’s phone and the secreta
     // Line 5, on the phone: the entry changes to Accepted.
     await stage('My Entries, accepted', page, async () => {
       await page.reload();
-      const accepted = dogCard.getByText('Accepted', { exact: true }).first();
+      const accepted = dogLine.getByText('Accepted', { exact: true }).first();
       await reloadUntilVisible(page, accepted, 10);
-      await scrollToMiddle(dogCard);
+      await scrollToMiddle(dogLine);
       await page.waitForTimeout(1200);
       await shoot('phone', page, phoneShots, 'accepted', { badge: [accepted, 90, 24] });
     });

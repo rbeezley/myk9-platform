@@ -249,23 +249,24 @@ test('captures the four stills from the secretary’s desktop, the exhibitor’s
       await still(desk, 'club-create-show.png', CLUBS_WINDOW);
     });
 
-    // The exhibitor's phone: My Entries, then Willow's Past Results.
+    // The exhibitor's phone: My Shows, then Willow's Past Results.
     const exhibitorPassword = process.env.E2E_DEMO_EXHIBITOR_PASSWORD ?? '';
     await signIn(page, 'exhibitor@myk9t.com', exhibitorPassword, '/exhibitor/entries');
-    // Willow's card at the demo show (her past show's card is in the same page, further down).
-    const dogCard = page
-      .locator('.myk9-entries-dog-card')
-      .filter({ has: page.locator('.myk9-entries-dog-card-name', { hasText: 'Willow' }) })
-      .filter({ hasText: 'Interior Advanced' });
+    // Willow's line in the demo show's row, which is open: it is the one upcoming show.
+    const show = page.getByRole('region', { name: 'Heartland Scent Work Classic' });
+    const dogLine = show.getByTestId('my-show-dog-line').filter({ hasText: 'Willow' });
     await stage('My Entries', page, async () => {
-      await reloadUntilVisible(page, dogCard.first());
+      await reloadUntilVisible(page, dogLine);
       await expectAppFont(page);
-      await expect(dogCard.locator('.myk9-entries-class-row')).toHaveCount(2);
-      await expect(dogCard.first()).toContainText('100');
+      await expect(dogLine.getByText('Accepted', { exact: true })).toBeVisible();
+      await expect(dogLine.getByTestId('my-show-dog-line-class')).toHaveText([
+        'Interior Advanced',
+        'Container Novice A',
+      ]);
       await expectNothingMisleading(page);
       await expect(page.getByText('Show day is here')).toHaveCount(0);
-      // From the show's own heading (name, date, place), with Willow's card under it.
-      await scrollToTop(page.getByRole('region', { name: 'Heartland Scent Work Classic' }), 56);
+      // From the show's own heading (name, date, place), with Willow's line under it.
+      await scrollToTop(show, 56);
       await page.mouse.move(0, 0);
       await page.waitForTimeout(1200);
       await still(page, 'exhibitor-my-entries.png');

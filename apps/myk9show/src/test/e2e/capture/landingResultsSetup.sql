@@ -26,6 +26,18 @@ UPDATE public.shows
 SET name = 'Prairie Scent Work Trial'
 WHERE name LIKE 'Show-day fixture%';
 
+-- It is show day: results are released at a trial that has started, and only then does My Shows
+-- carry the run and its "New result" (Today panel). The stills setup puts the dates back.
+UPDATE public.shows SET
+  start_date = d.today::timestamp AT TIME ZONE 'UTC',
+  end_date = (d.today + 2)::timestamp AT TIME ZONE 'UTC',
+  entry_close_date = (d.today - 7)::timestamp AT TIME ZONE 'UTC'
+FROM (SELECT (now() AT TIME ZONE 'America/Chicago')::date AS today) d
+WHERE id = 'dededede-0000-0000-0000-000000000010';
+UPDATE public.trials SET date = (now() AT TIME ZONE 'America/Chicago')::date
+  + CASE WHEN id = 'dededede-0000-0000-0000-000000000021' THEN 0 ELSE 1 END
+WHERE show_id = 'dededede-0000-0000-0000-000000000010';
+
 -- Results are held until the club releases them: the "After Review" choice in Visibility settings
 -- (preset 'review', every field on manual release; packages/secretary visibility-presets.ts). The
 -- seed's own 'open' preset shows scores as they are entered, which would put the result on the

@@ -69,7 +69,10 @@ import { replicatedArmbandsTable } from '@/services/replication/ReplicatedArmban
 import { replicatedWaitlistEntriesTable } from '@/services/replication/ReplicatedWaitlistEntriesTable';
 import { replicatedPaperworkPrintsTable } from '@/services/replication/ReplicatedPaperworkPrintsTable';
 import { isAbortSyncError } from '@/services/replication/syncErrorUtils';
-import { invalidateEnrichmentForUpload } from '@/services/replication/classJudgePick';
+import {
+  invalidateEnrichmentForUpload,
+  invalidatesClassEnrichment,
+} from '@/services/replication/classJudgePick';
 import { requestPersistentStorage } from '@/lib/persistentStorage';
 import { mutationManager } from '@/services/replication/sharedMutationManager';
 import type { SyncFailedEventDetail } from './replicationSyncFormatters';
@@ -203,6 +206,8 @@ export const ReplicationSyncProvider: React.FC<ReplicationSyncProviderProps> = (
   const pendingUploadTargets = useRef(new Map<string, UploadSyncTarget>());
   const scopedSyncInFlight = useRef(false);
   const pendingFullSync = useRef(false);
+  /** True once the pass in flight has started reading tables (MYK9-3633). */
+  const passIsReading = useRef(false);
   // MYK9-3015: one limiter per provider (one per device) shared by passes and single-table syncs.
   const tableDownloadLimiter = useMemo(
     () => createConcurrencyLimiter(MAX_PARALLEL_TABLE_DOWNLOADS),
@@ -480,6 +485,7 @@ export const ReplicationSyncProvider: React.FC<ReplicationSyncProviderProps> = (
           : await probeTableChanges(selectedTables, syncScopeId, signal);
 
         // Phase 2: parallel download — one failure must not block others.
+        passIsReading.current = true;
         setStatus(prev => ({
           ...prev,
           tablesStatus: { ...prev.tablesStatus, ...createTablesStatus(selectedNames, 'syncing') },
@@ -670,6 +676,7 @@ export const ReplicationSyncProvider: React.FC<ReplicationSyncProviderProps> = (
       } finally {
         if (passControllerRef.current === controller) passControllerRef.current = null;
         scopedSyncInFlight.current = false;
+        passIsReading.current = false;
         if (pendingFullSync.current) {
           pendingFullSync.current = false;
           void triggerSyncRef.current?.();
@@ -860,6 +867,11 @@ export const ReplicationSyncProvider: React.FC<ReplicationSyncProviderProps> = (
       // queue. (The overflow handler shows it with this fixed id.)
       toast.dismiss('replication-queue-overflow');
       invalidateEnrichmentForUpload(detail);
+      // MYK9-3633: a pass already reading can write the class as it was before a judge pick (the
+      // pick moves no server version), and a full pass drops the request below. Run one after it.
+      if (invalidatesClassEnrichment(detail) && passIsReading.current) {
+        pendingFullSync.current = true;
+      }
       // MYK9-3139: a class change made with no connection reached the server; swap the
       // destination preview for the server's rows.
       for (const uploaded of detail.mutations ?? []) {

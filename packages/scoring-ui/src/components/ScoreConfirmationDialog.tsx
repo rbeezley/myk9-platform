@@ -14,9 +14,14 @@
  * One component so every sport reads back the same words, the same reasons and
  * the same layout, and the longest case (a DQ with a reason, or a multi-area
  * class) still fits a 375 x 667 phone.
+ *
+ * Modal (MYK9-3598): focus starts on the read-back itself, so a second Enter
+ * cannot submit, and stays inside. Cancel or Escape returns it to Save; a press
+ * on the backdrop does nothing.
  */
 
-import React, { type ReactNode } from 'react';
+import React, { useId, useRef, type ReactNode } from 'react';
+import { Dialog } from '@base-ui/react/dialog';
 import { Button, Card, cn } from '@myk9/ui';
 import { resultLabel } from '../utils/resultLabel';
 
@@ -82,6 +87,8 @@ export const ScoreConfirmationDialog: React.FC<ScoreConfirmationDialogProps> = (
   onCancel,
   onConfirm,
 }) => {
+  const popupRef = useRef<HTMLDivElement>(null);
+  const readBackId = useId();
   const showReason =
     (result === 'NQ' || result === 'EX' || result === 'DQ') && Boolean(reason?.trim());
   // The reason sits right under the result, as large as it, so the judge reads
@@ -101,81 +108,99 @@ export const ScoreConfirmationDialog: React.FC<ScoreConfirmationDialogProps> = (
   ];
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-3 backdrop-blur-sm"
-      data-testid="confirmation-dialog"
+    <Dialog.Root
+      open
+      disablePointerDismissal
+      onOpenChange={open => {
+        if (!open) onCancel();
+      }}
     >
-      <Card
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="score-confirmation-title"
-        className="max-h-[calc(100dvh-1.5rem)] w-full max-w-md space-y-3 overflow-y-auto p-4 animate-in fade-in zoom-in-95"
-      >
-        <div>
-          <h2 id="score-confirmation-title" className="text-xl font-semibold">
-            Score Confirmation
-          </h2>
-          <p className="text-sm text-muted-foreground">{subtitle}</p>
-        </div>
-
-        {/* A long name drops below the armband at full width instead of being cut. */}
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-muted/50 p-2">
-          <div className="flex h-14 min-w-14 flex-shrink-0 items-center justify-center rounded-lg bg-primary px-2 shadow-sm">
-            <span
-              className="text-3xl font-bold tabular-nums text-primary-foreground"
-              data-testid="confirmation-armband"
-            >
-              {armband}
-            </span>
-          </div>
-          <div className="min-w-0 max-w-full">
-            <div
-              className="break-words text-2xl font-semibold leading-tight"
-              data-testid="confirmation-dog-name"
-            >
-              {dogName}
-            </div>
-            <div className="truncate text-xs text-muted-foreground">Handler: {handlerName}</div>
-          </div>
-        </div>
-
-        <div>
-          {allRows.map((row, i) => (
-            <div
-              key={`${row.label}-${i}`}
-              className="flex items-baseline justify-between gap-4 border-b border-border py-2"
-            >
-              <span className="flex-shrink-0 text-lg text-muted-foreground">{row.label}</span>
-              <span
-                className={cn(
-                  'text-2xl font-semibold',
-                  row.mono && 'font-mono',
-                  row.label === 'Result' && result && RESULT_CLASS[result],
-                  row.className
-                )}
-              >
-                {row.value}
-              </span>
-            </div>
-          ))}
-        </div>
-
-        {children}
-
-        <div className="flex gap-3 pt-1">
-          <Button variant="outline" className="h-12 flex-1" onClick={onCancel}>
-            Cancel
-          </Button>
-          <Button
-            className="h-12 flex-1"
-            onClick={onConfirm}
-            disabled={isSubmitting}
-            data-testid="confirm-submit-btn"
+      <Dialog.Portal>
+        <Dialog.Backdrop
+          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm"
+          data-testid="confirmation-backdrop"
+        />
+        <Dialog.Viewport
+          className="fixed inset-0 z-50 flex items-center justify-center p-3"
+          data-testid="confirmation-dialog"
+        >
+          <Dialog.Popup
+            ref={popupRef}
+            initialFocus={popupRef}
+            aria-modal="true"
+            aria-describedby={readBackId}
+            render={<Card />}
+            className="max-h-[calc(100dvh-1.5rem)] w-full max-w-md space-y-3 overflow-y-auto p-4 animate-in fade-in zoom-in-95"
           >
-            {isSubmitting ? 'Submitting...' : 'Confirm & Submit'}
-          </Button>
-        </div>
-      </Card>
-    </div>
+            <div id={readBackId} className="space-y-3">
+              <div>
+                <Dialog.Title className="text-xl font-semibold">Score Confirmation</Dialog.Title>
+                <p className="text-sm text-muted-foreground">{subtitle}</p>
+              </div>
+
+              {/* A long name drops below the armband at full width instead of being cut. */}
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-muted/50 p-2">
+                <div className="flex h-14 min-w-14 flex-shrink-0 items-center justify-center rounded-lg bg-primary px-2 shadow-sm">
+                  <span
+                    className="text-3xl font-bold tabular-nums text-primary-foreground"
+                    data-testid="confirmation-armband"
+                  >
+                    {armband}
+                  </span>
+                </div>
+                <div className="min-w-0 max-w-full">
+                  <div
+                    className="break-words text-2xl font-semibold leading-tight"
+                    data-testid="confirmation-dog-name"
+                  >
+                    {dogName}
+                  </div>
+                  <div className="truncate text-xs text-muted-foreground">
+                    Handler: {handlerName}
+                  </div>
+                </div>
+              </div>
+
+              <div>
+                {allRows.map((row, i) => (
+                  <div
+                    key={`${row.label}-${i}`}
+                    className="flex items-baseline justify-between gap-4 border-b border-border py-2"
+                  >
+                    <span className="flex-shrink-0 text-lg text-muted-foreground">{row.label}</span>
+                    <span
+                      className={cn(
+                        'text-2xl font-semibold',
+                        row.mono && 'font-mono',
+                        row.label === 'Result' && result && RESULT_CLASS[result],
+                        row.className
+                      )}
+                    >
+                      {row.value}
+                    </span>
+                  </div>
+                ))}
+              </div>
+
+              {children}
+            </div>
+
+            <div className="flex gap-3 pt-1">
+              <Button variant="outline" className="h-12 flex-1" onClick={onCancel}>
+                Cancel
+              </Button>
+              <Button
+                className="h-12 flex-1"
+                onClick={onConfirm}
+                disabled={isSubmitting}
+                data-testid="confirm-submit-btn"
+              >
+                {isSubmitting ? 'Submitting...' : 'Confirm & Submit'}
+              </Button>
+            </div>
+          </Dialog.Popup>
+        </Dialog.Viewport>
+      </Dialog.Portal>
+    </Dialog.Root>
   );
 };

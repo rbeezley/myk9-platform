@@ -363,10 +363,7 @@
   }
 
   [data-magazine][data-magazine-page] .mz-typeart__days--cross {
-    text-wrap: balance;
-    flex: 1 1 80px;
-    min-width: min-content;
-    max-width: max-content;
+    min-width: 0;
     font-size: 26px;
     line-height: 1.15;
     white-space: normal;
@@ -382,8 +379,34 @@
     font-size: 17px;
   }
 
+  /* Two months: the dates break onto two lines, so the month stays beside them. */
+  [data-magazine][data-magazine-page] .mz-typeart:has(.mz-typeart__days--cross) {
+    flex-wrap: nowrap;
+  }
+
+  [data-magazine][data-magazine-page] .mz-typeart__days--cross + .mz-typeart__month {
+    flex: 0 1 auto;
+  }
+
   [data-magazine][data-magazine-page] .mz-story {
     padding: 14px 18px 18px;
+  }
+}
+
+/* Too narrow for two months beside the month and town, which goes underneath. */
+@media (max-width: 359px) {
+  [data-magazine][data-magazine-page] .mz-typeart:has(.mz-typeart__days--cross) {
+    flex-wrap: wrap;
+  }
+
+  [data-magazine][data-magazine-page] .mz-typeart__days--cross {
+    flex: 1 1 0;
+    min-width: min-content;
+  }
+
+  [data-magazine][data-magazine-page] .mz-typeart__days--cross + .mz-typeart__month {
+    flex-basis: 100%;
+    max-width: none;
   }
 }
 

@@ -275,7 +275,8 @@ const COVER_DATES = {
 } as const;
 
 for (const [label, [first, last]] of Object.entries(COVER_DATES)) {
-  for (const width of [PHONE.width, SMALL_PHONE.width]) {
+  // 280px is where two-month dates were once printed over the town.
+  for (const width of [PHONE.width, SMALL_PHONE.width, 280]) {
     test(`Magazine cover fits ${width}px with ${label} and a long town (MYK9-3623)`, async ({
       page,
     }) => {

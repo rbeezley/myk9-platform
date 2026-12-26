@@ -78,7 +78,9 @@ async function openBannerShow(page: Page): Promise<BannerShow> {
     const forceBannerOpen = (row: unknown) => {
       if (!row || typeof row !== 'object' || (row as { id?: unknown }).id !== showId) return;
       const r = row as Record<string, unknown>;
+      r.entry_open_date = '2020-01-01T00:00:00+00:00';
       r.entry_close_date = '2099-01-01T00:00:00+00:00';
+      r.online_entries_enabled = true;
       r.style = 'banner';
       r.experience_is_published = false;
       r.experience_published_style = null;
@@ -97,28 +99,54 @@ async function openBannerShow(page: Page): Promise<BannerShow> {
   return { showId };
 }
 
+type ScrollTarget = 'just past the masthead button' | 'the footer';
+
 /**
- * Scrolls to the end of the page, so the masthead's Enter button is gone and the sub-bar takes
- * over. Waits for that button first: scrolling a page that has not rendered yet goes nowhere.
- * Polls because the sections below the masthead keep growing the page as their data arrives.
+ * Scrolls until the masthead's Enter button is gone and the sub-bar takes over. Waits for that
+ * button first: scrolling a page that has not rendered yet goes nowhere. The jump is instant
+ * (the app scrolls smoothly by default), and it polls because the sections below the masthead
+ * keep growing the page as their data arrives.
  */
-async function scrollPastMastheadCta(page: Page) {
+async function scrollPastMastheadCta(page: Page, to: ScrollTarget) {
   await expect(
     page.locator('.bn-mast__enter'),
     'masthead entry button did not render -- forced style/entry-window rewrite may not have taken'
   ).toBeVisible({ timeout: 30000 });
   await expect(async () => {
-    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-    await expect(page.locator('.bn-mast__enter')).not.toBeInViewport({ timeout: 500 });
+    const arrived = await page.evaluate(target => {
+      const enter = document.querySelector('.bn-mast__enter');
+      const bar = document.querySelector('.bn-subbar');
+      if (!enter || !bar) return false;
+      const root = document.documentElement;
+      const max = root.scrollHeight - window.innerHeight;
+      const past =
+        enter.getBoundingClientRect().bottom +
+        window.scrollY -
+        parseFloat(getComputedStyle(bar).top);
+      const top = Math.min(target === 'the footer' ? max : past, max);
+      window.scrollTo({ top, behavior: 'instant' });
+      return Math.abs(window.scrollY - top) < 2;
+    }, to);
+    expect(arrived, `page did not reach ${to}`).toBe(true);
     await expect(page.locator('a.bn-subbar-cta')).toBeVisible({ timeout: 500 });
   }).toPass({ timeout: 15000 });
 }
 
+/** The sub-bar's link is what a tap at its centre would hit: on screen and not covered. */
+async function expectSubBarCtaTappable(page: Page, where: ScrollTarget) {
+  const tappable = await page.locator('a.bn-subbar-cta').evaluate(el => {
+    const box = el.getBoundingClientRect();
+    const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+    return box.top >= 0 && box.bottom <= window.innerHeight && el.contains(hit);
+  });
+  expect(tappable, `sub-bar entry link must be tappable at ${where}`).toBe(true);
+}
+
 test.describe('Banner sticky sub-bar CTA — reachable at any scroll position', () => {
-  test('scrolled to the footer, the entry link is within the viewport', async ({ page }) => {
+  test('an entry link stays reachable once the masthead button scrolls away', async ({ page }) => {
     // A cold Vite dev-server compile of this route's first request can
     // exceed the default 30s navigation timeout; give this one more room.
-    test.setTimeout(60000);
+    test.setTimeout(120000);
     test.skip(
       !SUPABASE_URL || !SUPABASE_ANON_KEY,
       'Needs VITE_SUPABASE_URL + VITE_SUPABASE_ANON_KEY (apps/myk9show/.env).'
@@ -134,20 +162,19 @@ test.describe('Banner sticky sub-bar CTA — reachable at any scroll position', 
     // `getByRole('link', { name: ... })` would ambiguously match both.
     // This spec is specifically about the sub-bar's own CTA.
     const entryLink = page.locator('a.bn-subbar-cta');
-    await scrollPastMastheadCta(page);
-    await expect(entryLink).toHaveCount(1);
 
-    const linkBox = await entryLink.boundingBox();
-    expect(linkBox).not.toBeNull();
-    const viewport = page.viewportSize();
-    expect(viewport).not.toBeNull();
+    // At the top, the masthead's button is the only one of the two.
+    await expect(page.locator('.bn-mast__enter')).toBeVisible({ timeout: 60000 });
+    await expect(entryLink).toHaveCount(0);
 
     // The regression: FlagMasthead's CTA scrolled off-screen with the
-    // masthead and nothing took its place. StickyNav's `position: sticky` keeps the CTA's
-    // bounding box within the viewport at any scroll position, whatever
-    // that viewport is for the active project.
-    expect(linkBox!.y).toBeGreaterThanOrEqual(0);
-    expect(linkBox!.y + linkBox!.height).toBeLessThanOrEqual(viewport!.height);
+    // masthead and nothing took its place. Checked as soon as it is gone,
+    // where a late hand-over would leave a gap, and again at the footer.
+    for (const where of ['just past the masthead button', 'the footer'] as const) {
+      await scrollPastMastheadCta(page, where);
+      await expect(entryLink).toHaveCount(1);
+      await expectSubBarCtaTappable(page, where);
+    }
   });
 });
 
@@ -230,7 +257,14 @@ test.describe('Banner sub-bar — one row at every width, for every status strin
         // load (round 6 caught this in local runs). Wait for the network to
         // go quiet first so nothing is left to overwrite the override.
         await page.waitForLoadState('networkidle', { timeout: 10000 }).catch(() => {});
-        await scrollPastMastheadCta(page);
+        const expectedMaxHeight = width === 375 ? 65 : 73;
+        const restingBox = await page.locator('.bn-subbar').boundingBox();
+        expect(restingBox, 'sub-bar did not render').not.toBeNull();
+        expect(
+          restingBox!.height,
+          `sub-bar without its CTA at ${width}px must be a single row`
+        ).toBeLessThanOrEqual(expectedMaxHeight);
+        await scrollPastMastheadCta(page, 'the footer');
 
         // Simulate the variant directly -- this spec is about layout
         // robustness to the STRING, not about reproducing the exact
@@ -246,7 +280,6 @@ test.describe('Banner sub-bar — one row at every width, for every status strin
         const barBox = await bar.boundingBox();
         expect(barBox, 'sub-bar did not render').not.toBeNull();
 
-        const expectedMaxHeight = width === 375 ? 65 : 73;
         expect(
           barBox!.height,
           `sub-bar height at ${width}px ("${variant.label}") must stay a single row`

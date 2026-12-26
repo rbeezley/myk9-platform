@@ -363,7 +363,10 @@
   }
 
   [data-magazine][data-magazine-page] .mz-typeart__days--cross {
-    min-width: 0;
+    text-wrap: balance;
+    flex: 1 1 80px;
+    min-width: min-content;
+    max-width: max-content;
     font-size: 26px;
     line-height: 1.15;
     white-space: normal;
@@ -377,15 +380,6 @@
     padding: 0;
     border: 0;
     font-size: 17px;
-  }
-
-  /* Two months: the dates can break onto more lines, so this row never needs to wrap. */
-  [data-magazine][data-magazine-page] .mz-typeart--cross {
-    flex-wrap: nowrap;
-  }
-
-  [data-magazine][data-magazine-page] .mz-typeart--cross .mz-typeart__month {
-    flex: 0 1 auto;
   }
 
   [data-magazine][data-magazine-page] .mz-story {

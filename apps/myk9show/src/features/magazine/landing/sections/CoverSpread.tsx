@@ -112,7 +112,7 @@ export function CoverSpread({
             {coverCaption && <figcaption>{coverCaption}</figcaption>}
           </figure>
         ) : (
-          <div className={`mz-typeart${date?.cross ? ' mz-typeart--cross' : ''}`}>
+          <div className="mz-typeart">
             <img src="/landing/scent-dog.svg" alt="" loading="lazy" />
             {date && (
               <p className={`mz-typeart__days${date.cross ? ' mz-typeart__days--cross' : ''}`}>

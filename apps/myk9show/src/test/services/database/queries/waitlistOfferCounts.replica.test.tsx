@@ -71,6 +71,7 @@ vi.mock('@/services/database/supabaseClient', () => {
           offered_at: '2026-10-05T15:00:00Z',
           offer_expires_at: '2026-10-07T15:00:00Z',
           updated_at: '2026-10-05T15:00:00Z',
+          version: 2,
         });
         return { data: 'entry-new', error: null };
       },
@@ -146,6 +147,7 @@ const waitingRow = (id: string, dog: string, position: number): Row => ({
   promoted_entry_id: null,
   created_at: '2026-10-01T10:00:00Z',
   updated_at: '2026-10-01T10:00:00Z',
+  version: 1,
 });
 
 const confirmedEntry = (id: string): Row => ({
@@ -174,7 +176,13 @@ async function seed(entryIds: string[], waitlist: Row[]) {
     server.waitlist.set(row.id as string, row);
     const { rowToWaitlistEntry } =
       await import('@/services/replication/ReplicatedWaitlistEntriesTable');
-    await replicatedWaitlistEntriesTable.set(row.id as string, rowToWaitlistEntry(row as never));
+    await replicatedWaitlistEntriesTable.set(
+      row.id as string,
+      rowToWaitlistEntry(row as never),
+      false,
+      undefined,
+      row.version as number
+    );
   }
 }
 
@@ -237,6 +245,25 @@ describe('offer actions keep the replica counts equal to the server', () => {
     expect(await offerSpotShown()).toBe(false);
     expect((await getWaitlistByClass('class-1')).data.map(e => e.id)).toEqual(['wl-2']);
     expect((await replicatedEntriesTable.get('entry-new'))?.entryStatus).toBe('pending-payment');
+  });
+
+  // MYK9-3628: a sync that read the server before the offer can finish after the offer's
+  // read-back. It carries the older row version, so it must not put the dog back in the queue.
+  it('keeps the offer when a download that began before it lands afterwards', async () => {
+    const before = waitingRow('wl-1', 'dog-a', 1);
+    await seed(['e1'], [before]);
+    await promoteWaitlistEntry('wl-1');
+
+    const { rowToWaitlistEntry } =
+      await import('@/services/replication/ReplicatedWaitlistEntriesTable');
+    // The write a sync makes: the downloaded rows and their server versions.
+    await replicatedWaitlistEntriesTable.batchSet(
+      [rowToWaitlistEntry(before as never)],
+      new Map([['wl-1', before.version as number]])
+    );
+
+    expect((await replicatedWaitlistEntriesTable.get('wl-1'))?.status).toBe('offered');
+    expect((await getWaitlistByClass('class-1')).data).toEqual([]);
   });
 
   it('frees the seat a withdrawn offer held, so "Offer" shows for the next dog', async () => {

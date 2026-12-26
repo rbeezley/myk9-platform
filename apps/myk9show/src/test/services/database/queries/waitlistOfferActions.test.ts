@@ -54,6 +54,7 @@ const serverRow = {
   promoted_entry_id: 'entry-1',
   created_at: '2026-10-01T12:00:00Z',
   updated_at: '2026-10-05T13:00:00Z',
+  version: 3,
 };
 
 describe('withdrawWaitlistOffer (client)', () => {
@@ -79,7 +80,10 @@ describe('withdrawWaitlistOffer (client)', () => {
     });
     expect(m.set).toHaveBeenCalledWith(
       'wl-1',
-      expect.objectContaining({ id: 'wl-1', status: 'withdrawn', promotedEntryId: 'entry-1' })
+      expect.objectContaining({ id: 'wl-1', status: 'withdrawn', promotedEntryId: 'entry-1' }),
+      false,
+      undefined,
+      3
     );
     // The entry the offer created is refreshed too, so the tab's seat count frees the seat.
     expect(m.refreshEntries).toHaveBeenCalledWith(['entry-1'], {
@@ -218,7 +222,10 @@ describe('refreshOfferRowsInReplica after an offer (MYK9-1988)', () => {
     expect(refilledQuery.eq).toHaveBeenCalledWith('refilled_by_offer_id', 'wl-new');
     expect(m.set).toHaveBeenCalledWith(
       'wl-old',
-      expect.objectContaining({ id: 'wl-old', status: 'expired', refilledByOfferId: 'wl-new' })
+      expect.objectContaining({ id: 'wl-old', status: 'expired', refilledByOfferId: 'wl-new' }),
+      false,
+      undefined,
+      3
     );
   });
 });

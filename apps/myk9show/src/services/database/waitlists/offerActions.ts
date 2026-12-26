@@ -40,7 +40,22 @@ export class WaitlistOfferNotWithdrawnError extends Error {
  * Best effort: a failure is logged and the next sync settles the rows.
  */
 const OFFER_ROW_COLUMNS =
-  'id, class_id, dog_id, exhibitor_id, handler_id, position, status, joined_via, offered_at, offer_expires_at, promoted_entry_id, refilled_by_offer_id, created_at, updated_at';
+  'id, class_id, dog_id, exhibitor_id, handler_id, position, status, joined_via, offered_at, offer_expires_at, promoted_entry_id, refilled_by_offer_id, created_at, updated_at, version';
+
+/**
+ * Stores a read-back row with its server version (MYK9-3628). Without it the row keeps the
+ * version it had before the server change, so a download that started earlier and lands later
+ * passes the engine's older-version guard and puts the old row back.
+ */
+function storeOfferRow(row: Parameters<typeof rowToWaitlistEntry>[0] & { version: number }) {
+  return replicatedWaitlistEntriesTable.set(
+    row.id,
+    rowToWaitlistEntry(row),
+    false,
+    undefined,
+    row.version
+  );
+}
 
 export async function refreshOfferRowsInReplica(waitlistEntryId: string): Promise<void> {
   try {
@@ -51,7 +66,7 @@ export async function refreshOfferRowsInReplica(waitlistEntryId: string): Promis
       .maybeSingle();
     if (error) throw error;
     if (!data) return;
-    await replicatedWaitlistEntriesTable.set(waitlistEntryId, rowToWaitlistEntry(data));
+    await storeOfferRow(data);
     if (data.status === 'offered') {
       const refilled = await supabase
         .from('waitlist_entries')
@@ -59,7 +74,7 @@ export async function refreshOfferRowsInReplica(waitlistEntryId: string): Promis
         .eq('refilled_by_offer_id', waitlistEntryId);
       if (refilled.error) throw refilled.error;
       for (const row of refilled.data ?? []) {
-        await replicatedWaitlistEntriesTable.set(row.id, rowToWaitlistEntry(row));
+        await storeOfferRow(row);
       }
     }
     if (data.promoted_entry_id) {

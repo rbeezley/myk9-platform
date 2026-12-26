@@ -158,10 +158,12 @@ describe('useEnrollmentLedgerActions', () => {
       () => useEnrollmentLedgerActions({ setEntries, showTimeZone: 'America/New_York' }),
       { wrapper }
     );
+    // Paid in Full (no typed amount) is the direct write; a typed amount goes through the upload
+    // queue (MYK9-2479, deskLedgerWrites tests).
     const action = {
       kind: 'payment' as const,
       method: 'cash' as const,
-      amount: 15,
+      amount: null,
       receivedOn: '2026-09-17',
       clientPaymentId: '9a4e2c61-0b7d-4f38-8e15-3d6c2a9f7b40',
     };

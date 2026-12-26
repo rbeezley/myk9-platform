@@ -1,0 +1,121 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { ledgerHasClientPayment } from '@/services/database/show-payments';
+import type { UploadCompleteEventDetail } from '@myk9/replication';
+import {
+  DESK_PAYMENT_TABLE,
+  DESK_PAYMENTS_CHANGED_EVENT,
+  deviceAccount,
+  readDeskPaymentsOnDevice,
+  type DevicePayment,
+} from './deskPaymentDevice';
+
+/** Queue events after which a form's saved payments may have changed. */
+const REREAD_EVENTS = [
+  DESK_PAYMENTS_CHANGED_EVENT,
+  'replication:upload-complete',
+  'replication:sync-failed',
+] as const;
+
+export interface DeskPaymentsOnDevice {
+  /** `unknown`: the device could not be read, which is never "none". */
+  status: 'loading' | 'ready' | 'unknown';
+  /** The signed-in account's saved payments for this form. */
+  mine: DevicePayment[];
+  /** Other accounts' saved payments for this form, as a count only. */
+  othersCount: number;
+  /**
+   * This account's payments that left the device while the form was open. `found`: the ledger has
+   * it. `unknown`: the ledger could not be asked. One the ledger does not have was removed, not
+   * sent, and is not listed.
+   */
+  confirmed: ConfirmedDeskPayment[];
+  dismissConfirmed: (clientPaymentId: string) => void;
+}
+
+export type ConfirmedDeskPayment = DevicePayment & { check: 'found' | 'unknown' };
+
+async function checkLeft(payment: DevicePayment): Promise<ConfirmedDeskPayment | null> {
+  try {
+    return (await ledgerHasClientPayment(payment.clientPaymentId))
+      ? { ...payment, check: 'found' }
+      : null;
+  } catch {
+    return { ...payment, check: 'unknown' };
+  }
+}
+
+/**
+ * MYK9-2479: what this device holds for one entry form, re-read on mount and after every queue
+ * event (a send, a failure, a new save, Try again, Remove), so a refused payment's line changes at
+ * once and never keeps promising an automatic send.
+ */
+export function useDeskPaymentsOnDevice(enrollmentId: string | undefined): DeskPaymentsOnDevice {
+  const [status, setStatus] = useState<DeskPaymentsOnDevice['status']>('loading');
+  const [mine, setMine] = useState<DevicePayment[]>([]);
+  const [othersCount, setOthersCount] = useState(0);
+  const [confirmed, setConfirmed] = useState<ConfirmedDeskPayment[]>([]);
+  const lastMine = useRef<DevicePayment[]>([]);
+  const readNumber = useRef(0);
+
+  useEffect(() => {
+    if (!enrollmentId) return undefined;
+    const apply = (read: number, all: DevicePayment[]) => {
+      if (read !== readNumber.current) return;
+      const me = deviceAccount();
+      const forForm = all.filter(p => p.enrollmentId === enrollmentId);
+      const nextMine = forForm.filter(p => me !== null && p.ownerId === me);
+      const stillHere = new Set(forForm.map(p => p.mutationId));
+      const left = lastMine.current.filter(p => !stillHere.has(p.mutationId));
+      lastMine.current = nextMine;
+      setMine(nextMine);
+      setOthersCount(forForm.length - nextMine.length);
+      setStatus('ready');
+      for (const payment of left) {
+        void checkLeft(payment).then(result => {
+          if (!result) return;
+          setConfirmed(current =>
+            current.some(c => c.clientPaymentId === result.clientPaymentId)
+              ? current
+              : [...current, result]
+          );
+        });
+      }
+    };
+    const reread = () => {
+      const read = ++readNumber.current;
+      readDeskPaymentsOnDevice().then(
+        all => apply(read, all),
+        () => {
+          if (read === readNumber.current) setStatus('unknown');
+        }
+      );
+    };
+    reread();
+    for (const name of REREAD_EVENTS) window.addEventListener(name, reread);
+    return () => {
+      readNumber.current += 1;
+      for (const name of REREAD_EVENTS) window.removeEventListener(name, reread);
+    };
+  }, [enrollmentId]);
+
+  const dismissConfirmed = useCallback((clientPaymentId: string) => {
+    setConfirmed(current => current.filter(p => p.clientPaymentId !== clientPaymentId));
+  }, []);
+
+  return { status, mine, othersCount, confirmed, dismissConfirmed };
+}
+
+/**
+ * MYK9-2479: a saved payment the queue sent in the background (on reconnect, or after the dialog
+ * stopped waiting) moved the form's money on the server, so the page reloads its entries.
+ */
+export function useReloadAfterDeskPaymentSent(reload: () => void): void {
+  useEffect(() => {
+    const handler = (event: Event) => {
+      const detail = (event as CustomEvent<UploadCompleteEventDetail>).detail;
+      if (detail?.mutations?.some(m => m.tableName === DESK_PAYMENT_TABLE)) reload();
+    };
+    window.addEventListener('replication:upload-complete', handler);
+    return () => window.removeEventListener('replication:upload-complete', handler);
+  }, [reload]);
+}

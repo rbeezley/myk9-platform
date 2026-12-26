@@ -178,4 +178,43 @@ describe('EnrollmentPartialPaymentDialog', () => {
     expect(screen.queryByTestId('partial-payment-excess')).toBeNull();
     expect(screen.queryByTestId('partial-payment-balance')).toBeNull();
   });
+  describe('MYK9-2479 desk payments', () => {
+    it('locks the fields and Cancel while the payment is being saved', () => {
+      render(
+        <EnrollmentPartialPaymentDialog
+          {...baseProps}
+          saveStatus="saving"
+          state={makeState({ amountPaid: '25', method: 'cash' })}
+        />
+      );
+      expect(screen.getByLabelText('Amount received now ($)')).toBeDisabled();
+      expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled();
+      expect(screen.getByRole('button', { name: 'Record $25 cash payment' })).toBeDisabled();
+    });
+
+    it('refuses a received-on date after today', () => {
+      render(
+        <EnrollmentPartialPaymentDialog
+          {...baseProps}
+          state={makeState({ amountPaid: '25', method: 'cash', receivedOn: '2026-09-18' })}
+        />
+      );
+      expect(screen.getByRole('button', { name: 'Record $25 cash payment' })).toBeDisabled();
+    });
+
+    it('shows the waiting note and offers no balance projection', () => {
+      render(
+        <EnrollmentPartialPaymentDialog
+          {...baseProps}
+          deskNote="A payment on this device is not confirmed yet."
+          state={makeState({ amountPaid: '20', method: 'cash' })}
+        />
+      );
+      expect(screen.getByTestId('partial-payment-desk-note')).toHaveTextContent(
+        'A payment on this device is not confirmed yet.'
+      );
+      expect(screen.queryByText('Still due after this payment: $30')).toBeNull();
+      expect(screen.queryByText(/Covers the full balance/)).toBeNull();
+    });
+  });
 });

@@ -74,6 +74,7 @@ import { requestPersistentStorage } from '@/lib/persistentStorage';
 import { mutationManager } from '@/services/replication/sharedMutationManager';
 import type { SyncFailedEventDetail } from './replicationSyncFormatters';
 import { withoutListedScores } from '@/features/at-show/scoresNotSent/scoresNotSentFilter';
+import { withoutDeskPayments } from '@/features/payments/deskPayments/deskPaymentNotice';
 import {
   isPasscodeRegeneratedMessage,
   revokeRingsidePasscodeAccess,
@@ -927,7 +928,8 @@ export const ReplicationSyncProvider: React.FC<ReplicationSyncProviderProps> = (
       }
 
       // MYK9-2011: refused scores live on the Scores not sent list (ScoresNotSentNotice).
-      const listed = withoutListedScores(detail);
+      // MYK9-2479: saved desk payments are shown on their entry forms, never offered for Discard.
+      const listed = withoutDeskPayments(withoutListedScores(detail));
       if (listed.mutations.length === 0) return;
       for (const failureDetail of splitPermanentScoreAuthorizationFailures(listed)) {
         const ids = failureDetail.mutations.map(m => m.id).filter(Boolean);

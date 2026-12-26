@@ -17,7 +17,7 @@ import type { Logger } from './dependencies';
 import { noopLogger } from './dependencies';
 import { getMutationQueueCapacity } from './mutation-queue-capacity';
 import { MutationQueueStore } from './MutationQueueStore';
-import { MutationIdentity } from './mutation-identity';
+import { MutationIdentity, QueueOwnerChangedError } from './mutation-identity';
 import { abortableWait } from './abortable';
 import { abortReason } from './mutation-utils';
 import type { DiscardResult } from './mutation-retry-commit';
@@ -238,6 +238,45 @@ export class MutationManager {
    * before opening the transaction. Then call {@link announceQueued} once the
    * transaction has committed.
    */
+  /**
+   * MYK9-2479: queue a write for the account the caller captured, and only that one. Under the
+   * write lock, the saved sign-in is read synchronously (never the live session); if none is saved
+   * or it is another account, nothing is written and `QueueOwnerChangedError` is thrown.
+   */
+  async queueMutationAsOwner(
+    expectedAuthUserId: string,
+    input: Pick<PendingMutation, 'tableName' | 'operation' | 'rowId' | 'data' | 'rpc' | 'showId'>
+  ): Promise<string> {
+    const release = await this.acquireMutationWriteLock();
+    try {
+      const owner = this.identity.readPersistedOwner();
+      if (owner === null || owner !== expectedAuthUserId) throw new QueueOwnerChangedError();
+      await this.assertQueueCapacity();
+      const { tableName, operation, rowId, data, rpc, showId } = input;
+      const id = await this.queueStore.queueMutation(
+        tableName,
+        operation,
+        rowId,
+        data,
+        owner,
+        undefined,
+        undefined,
+        rpc,
+        undefined,
+        this.identity.readAdoptionStamp(owner, showId)
+      );
+      await this.announceQueued(rowId);
+      return id;
+    } finally {
+      release?.();
+    }
+  }
+
+  /** MYK9-2479: the saved sign-in's account, read synchronously; null when none is saved. */
+  readPersistedOwner(): string | null {
+    return this.identity.readPersistedOwner();
+  }
+
   async prepareMutation(
     tableName: string,
     operation: PendingMutation['operation'],

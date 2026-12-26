@@ -286,4 +286,22 @@ describe('readDeviceUnsentWork', () => {
     await expect(readDeviceUnsentWork(readEntry)).rejects.toThrow('idb gone');
     expect(readEntry).toHaveBeenCalledWith('entry-2');
   });
+
+  it('counts each desk payment once, waiting or stopped (MYK9-2479)', () => {
+    const payment = (id: string, rowId: string, status: 'pending' | 'failed') =>
+      mutation({
+        id,
+        rowId,
+        status,
+        tableName: 'show_payments',
+        operation: 'INSERT',
+        rpc: { name: 'record_enrollment_payment', fields: {} },
+      });
+    const work = summarizeUnsentWork(
+      [payment('p1', 'pay-1', 'pending'), payment('p2', 'pay-2', 'pending')],
+      [payment('f1', 'pay-2', 'failed')]
+    );
+    expect(work.paymentCount).toBe(2);
+    expect(work.otherChangeCount).toBe(2);
+  });
 });

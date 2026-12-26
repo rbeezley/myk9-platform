@@ -266,8 +266,7 @@ export function isAuthorizationError(error: unknown): boolean {
  * RPC raises them only for input that cannot become valid on retry. Keyed by RPC name, as
  * CONTAINABLE_RPC_NAMES is in MutationUploadRunner: a code is never permanent for every RPC.
  *
- * MYK9-1327: `set_class_judge` raises P0002 (class or person not found) and 22023
- * (invalid_parameter_value, a deleted person).
+ * MYK9-1327: `set_class_judge` raises P0002 (class or person not found) and 22023 (a deleted person).
  *
  * MYK9-3139: `move_up_entry` raises 22023 for a refusal that only a change of the data can cure
  * (the dog is already in that class, the entry was pulled or has run, a different show). Its
@@ -281,6 +280,7 @@ export const RPC_PERMANENT_CODES: ReadonlyMap<string, ReadonlySet<string>> = new
   ['move_up_entry', new Set(['22023'])],
   ['update_entry_handler_for_entry_management', new Set(['22023'])],
   ['record_waiver_acceptances', new Set(['22023'])], // MYK9-3109: dropped waiver, unknown signer
+  ['record_enrollment_payment', new Set(['22023'])], // MYK9-2479: a refusal no resend can cure
 ]);
 
 /** HTTP statuses of a gateway that answered but could not reach a healthy backend (MYK9-1488). */

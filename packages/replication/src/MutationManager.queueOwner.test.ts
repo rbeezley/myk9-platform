@@ -89,7 +89,7 @@ describe('MutationManager queue owner (MYK9-1204)', () => {
       await expect(owner).resolves.toBe('live-user');
     });
 
-    it('reads the persisted account at the deadline, not before it', async () => {
+    it('keeps the account that started the write when another signs in during the wait', async () => {
       vi.useFakeTimers();
       vi.stubGlobal('navigator', { onLine: true });
       let persisted = 'first-user';
@@ -100,7 +100,7 @@ describe('MutationManager queue owner (MYK9-1204)', () => {
       const owner = queueOwner(m);
       persisted = 'second-user';
       await vi.advanceTimersByTimeAsync(LIVE_OWNER_LOOKUP_DEADLINE_MS);
-      await expect(owner).resolves.toBe('second-user');
+      await expect(owner).resolves.toBe('first-user');
     });
 
     it('with nothing persisted, keeps waiting for the live lookup', async () => {

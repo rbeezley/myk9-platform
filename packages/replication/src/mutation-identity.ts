@@ -76,20 +76,20 @@ export class MutationIdentity {
     }
   }
 
-  /** The live user id, or the persisted one when the live lookup misses the deadline. */
+  /**
+   * The live user id, or past the deadline the account that was persisted when the
+   * lookup began. Never one that signed in during the wait: that would hand one
+   * person's score to another. Nothing persisted: only the live lookup answers.
+   */
   private async preferLiveUserId(): Promise<string> {
-    const live = this.requireCurrentUserId();
+    const initiator = this.readCachedUserId();
+    if (!initiator) return this.requireCurrentUserId();
     let timer: ReturnType<typeof setTimeout> | undefined;
     const overdue = new Promise<string>(resolve => {
-      // Read at the deadline, so a sign-in that changed during the wait is seen.
-      // Nothing persisted: leave the live lookup as the only answer.
-      timer = setTimeout(() => {
-        const cached = this.readCachedUserId();
-        if (cached) resolve(cached);
-      }, LIVE_OWNER_LOOKUP_DEADLINE_MS);
+      timer = setTimeout(() => resolve(initiator), LIVE_OWNER_LOOKUP_DEADLINE_MS);
     });
     try {
-      return await Promise.race([live, overdue]);
+      return await Promise.race([this.requireCurrentUserId(), overdue]);
     } finally {
       clearTimeout(timer);
     }

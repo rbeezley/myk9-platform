@@ -31,8 +31,8 @@
 # asserting "no actionable findings" from a review that never happened, and
 # an honest log ("Codex unavailable, no review was run") was REFUSED. A tool
 # whose own escape hatch can only be used by lying is worse than no escape
-# hatch. <log> is still hashed and quoted verbatim when the caller supplies
-# one (real provenance, never fabricated); codex/claude/adversarial keep
+# hatch. <log> is still hashed and quoted when the caller supplies
+# one (local paths removed; never fabricated); codex/claude/adversarial keep
 # every check as before, because those tiers DO have a log.
 #
 # The `adversarial` tier requires REVIEW_LENSES in the environment: the
@@ -590,5 +590,5 @@ if [ "$WITHDRAW" != 1 ] && { [ -n "${PHONE_WALK_BIN:-}" ] || [ -z "${GH_BIN:-}" 
     exit 2
   fi
 fi
-"$GH" pr comment "$PR" --body "$BODY"
+review_post_comment "$GH" "$PR" "$BODY"
 echo "post-review-gate: posted '$VERDICT' for ${HEAD:0:9} on #$PR (log sha256 ${HASH:0:12})"

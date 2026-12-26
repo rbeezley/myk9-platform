@@ -272,3 +272,68 @@ review_verdict_is_clean() {
   _review_clean_match '[.!?][[:space:]]+' "$paragraph" && return 0
   return 1
 }
+
+# Local paths never reach a PR comment (MYK9-3593): the repository is public and
+# a reviewer links files by the absolute path of its worktree, which carries the
+# account's home folder name. Only the POSTED text is rewritten; verdict parsing
+# and the log sha256 still read the log as the reviewer wrote it.
+REVIEW_PATH_REDACTOR='
+const fs = require("fs");
+const git = (...args) => {
+  try { return require("child_process").execFileSync("git", args, { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }); }
+  catch (e) { return ""; }
+};
+const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+let text = fs.readFileSync(0, "utf8");
+
+// 1. Every worktree of this repository: exact, so untracked paths work too.
+const roots = git("worktree", "list", "--porcelain").split("\n")
+  .filter((l) => l.startsWith("worktree ")).map((l) => l.slice(9));
+for (const root of [...new Set(roots.flatMap((r) => [r, encodeURI(r)]))].sort((a, b) => b.length - a.length)) {
+  text = text.replace(new RegExp("(?:file://)?" + esc(root) + "/", "g"), "");
+  text = text.replace(new RegExp("(?:file://)?" + esc(root) + "(?![\\w-])", "g"), ".");
+}
+
+// 2. The home folder of the machine that posts, which is the machine the review
+// read files on. Only "Users|home, then that known account" is rewritten: an
+// unknown name has no reliable end, and the bare name outside a path is not a
+// path (replacing it anywhere would rewrite commands and hashes).
+const os = require("os");
+let login = "";
+try { login = os.userInfo().username; } catch (e) {}
+const names = [...new Set([require("path").basename(process.env.HOME || os.homedir()), login])]
+  .filter(Boolean).sort((a, b) => b.length - a.length);
+// Also dashed (scratchpad folder) spellings. Every character of the name may
+// be written as itself, backslash-escaped, percent-encoded, a \u escape or an
+// HTML entity, so match it character by character rather than list whole names.
+const sep = "(?:[\\\\/-]|%2F|%5C)+";
+const hex = (v, width) => v.toString(16).padStart(width, "0");
+const char = (c) => "(?:" + [
+  "\\\\*" + esc(c),
+  [...Buffer.from(c, "utf8")].map((v) => "%" + hex(v, 2)).join(""),
+  c.split("").map((u) => "\\\\+u" + hex(u.charCodeAt(0), 4)).join(""),
+  "&#" + c.codePointAt(0) + ";",
+].concat(c === "\x27" ? ["&apos;", "\x27\\\\\x27\x27"] : []).join("|") + ")";
+const gap = "(?:\\\\*[ ._-]|%20|%2E|%5F|%2D|\\+)*";
+// macOS file names decompose accents; match both forms.
+for (const n of names.flatMap((v) => [...new Set([v.normalize("NFC"), v.normalize("NFD")])])) {
+  const name = n.split(/[\s._-]+/).map((w) => [...w].map(char).join("")).join(gap);
+  const prefix = "(?:file://)?(?:(?:file:///)?[A-Za-z]:|(?:[\\\\/]+mnt)?[\\\\/]+[a-z](?=[\\\\/]))?" + sep + "(?:Users|home)" + sep;
+  text = text.replace(new RegExp(prefix + name + "(?![A-Za-z0-9])", "gi"), "<home>");
+}
+text = text.replace(/\.(?:claude|codex)\/worktrees\/[^\/\s]+\//g, "");
+
+text = text.replace(/file:\/\/(?=\/)/g, "");
+process.stdout.write(text);
+'
+
+# Post a PR comment with local paths removed. Every review comment goes through
+# here. Fails closed: when the rewrite cannot run, nothing is posted.
+review_post_comment() {  # GH PR BODY
+  local safe
+  if ! safe="$(printf '%s' "$3" | "${REVIEW_NODE_BIN:-node}" -e "$REVIEW_PATH_REDACTOR")" || [ -z "$safe" ]; then
+    echo "review_post_comment: could not remove local paths from the comment; nothing posted" >&2
+    return 1
+  fi
+  "$1" pr comment "$2" --body "$safe"
+}

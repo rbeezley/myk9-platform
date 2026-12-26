@@ -101,6 +101,8 @@ function isUKCRegistry(props: ReportProps | null | undefined): boolean {
 const NEEDS_TRIAL = 'Pick a trial above to enable this.';
 const NEEDS_CLASS = 'Pick a trial and a class above to enable this.';
 const NEEDS_DOG_AND_CLASS = 'Pick a trial, a class, and a dog above to enable this.';
+const SECRETARY_UNREAD = 'The show Secretary could not be read. Restart the app to try again.';
+const SECRETARY_OFFLINE = 'You are offline. Reconnect to read the show Secretary.';
 /** MYK9-3317: a form filled from entries has nothing to fill when the selection has none. */
 const NEEDS_ENTRIES = 'This form fills in from entries, and nobody has entered this selection yet.';
 /** Entries exist, but none is a dog this form lists (withdrawn, moved or held). */
@@ -136,6 +138,8 @@ export function useAKCOfficialPdfAction({
     dogId: dogId === 'all' ? undefined : dogId,
     preferredRegistrationOrganization:
       isUKCEntryFormReport || isUKCChangeEntryFormReport ? 'UKC' : 'AKC',
+    // The one form here that prints the Secretary: its download, reason and warnings follow the read.
+    withSecretary: isAKCTransferFormReport,
     enabled:
       isAKCEntryFormReport ||
       isAKCTransferFormReport ||
@@ -219,12 +223,15 @@ export function useAKCOfficialPdfAction({
     officialTransferPdfEntry,
   ]);
   const officialTransferPdfMissingFieldLabels = useMemo(() => {
-    if (!isAKCTransferFormReport || !officialTransferPdfValues) return [];
+    // MYK9-3572: a Secretary still unread is not missing; the button is off meanwhile.
+    if (!isAKCTransferFormReport || !officialTransferPdfValues || entryFormData.secretaryUnread) {
+      return [];
+    }
     return findMissingPdfRequiredFieldLabels(
       AKC_SCENT_WORK_TRANSFER_FORM_REQUIRED_FIELDS,
       officialTransferPdfValues
     );
-  }, [isAKCTransferFormReport, officialTransferPdfValues]);
+  }, [entryFormData.secretaryUnread, isAKCTransferFormReport, officialTransferPdfValues]);
 
   const officialUKCEntryPdfDog =
     isUKCEntryFormReport && dogId !== 'all' ? (entryFormData.dogs[0] ?? null) : null;
@@ -274,14 +281,8 @@ export function useAKCOfficialPdfAction({
       dog: officialUKCChangeEntryPdfDog,
       entry: officialUKCChangeEntryPdfEntry,
       props: officialClassPdfProps,
-      secretary: entryFormData.secretary,
     });
-  }, [
-    entryFormData.secretary,
-    officialClassPdfProps,
-    officialUKCChangeEntryPdfDog,
-    officialUKCChangeEntryPdfEntry,
-  ]);
+  }, [officialClassPdfProps, officialUKCChangeEntryPdfDog, officialUKCChangeEntryPdfEntry]);
   const officialUKCChangeEntryPdfMissingFieldLabels = useMemo(() => {
     if (!isUKCChangeEntryFormReport || !officialUKCChangeEntryPdfValues) return [];
     return findMissingPdfRequiredFieldLabels(
@@ -680,20 +681,31 @@ export function useAKCOfficialPdfAction({
     };
   }
 
+  // Why the transfer form is off.
+  const transferFormReason =
+    trialId === 'all' || classId === 'all' || dogId === 'all'
+      ? NEEDS_DOG_AND_CLASS
+      : entryFormData.secretaryRead.isError
+        ? SECRETARY_UNREAD
+        : !entryFormData.secretaryRead.hasData &&
+            entryFormData.secretaryRead.fetchStatus === 'paused'
+          ? SECRETARY_OFFLINE
+          : undefined;
+
   if (canShowTransferFormAction) {
     return {
       disabled:
         !isDataReady ||
         entryFormData.isLoading ||
         entryFormData.isError ||
+        entryFormData.secretaryUnread ||
         trialId === 'all' ||
         classId === 'all' ||
         dogId === 'all' ||
         !officialTransferPdfValues,
       isLoading: isDownloadingOfficialPdf,
       label: 'Download AKC Transfer Form PDF',
-      disabledReason:
-        trialId === 'all' || classId === 'all' || dogId === 'all' ? NEEDS_DOG_AND_CLASS : undefined,
+      disabledReason: transferFormReason,
       missingFieldLabels: officialTransferPdfMissingFieldLabels,
       onClick: handleOfficialTransferPdfDownload,
     };

@@ -149,6 +149,7 @@ const JudgeDashboard: React.FC = () => {
               title="Today"
               subtitle="Your classes for today."
               count={buckets.today.length}
+              unconfirmed={isError}
               empty={
                 assignments.length === 0 ? (
                   <SectionEmpty
@@ -208,6 +209,7 @@ const JudgeDashboard: React.FC = () => {
               title="Upcoming"
               subtitle="Classes on later show days."
               count={buckets.upcoming.length}
+              unconfirmed={isError}
               defaultCollapsed
               empty={
                 <SectionEmpty
@@ -225,6 +227,7 @@ const JudgeDashboard: React.FC = () => {
               phase="past"
               title="Past"
               count={pastClasses.length}
+              unconfirmed={isError}
               defaultCollapsed
               empty={
                 <SectionEmpty

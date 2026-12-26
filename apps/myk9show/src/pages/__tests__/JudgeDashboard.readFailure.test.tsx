@@ -109,5 +109,7 @@ describe('JudgeDashboard when the read fails', () => {
     expect(await screen.findByRole('alert')).toBeInTheDocument();
     expect(screen.queryByText(/no classes today/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/you have no classes/i)).not.toBeInTheDocument();
+    expect(screen.queryByTestId('judge-section-count-today')).not.toBeInTheDocument();
+    expect(screen.getByTestId('judge-section-count-upcoming')).toHaveTextContent('1 class');
   });
 });

@@ -15,6 +15,8 @@ interface JudgeAssignmentSectionProps {
   title: string;
   subtitle?: string;
   count: number;
+  /** The list may be out of date, so an empty one is not counted (MYK9-3597). */
+  unconfirmed?: boolean;
   defaultCollapsed?: boolean;
   /** Shown instead of the rows when the section has none. */
   empty: ReactNode;
@@ -31,6 +33,7 @@ export function JudgeAssignmentSection({
   title,
   subtitle,
   count,
+  unconfirmed = false,
   defaultCollapsed = false,
   empty,
   children,
@@ -57,12 +60,14 @@ export function JudgeAssignmentSection({
           )}
         </span>
         <span className="flex shrink-0 items-center gap-2">
-          <span
-            data-testid={`judge-section-count-${phase}`}
-            className="rounded-full border border-border bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground"
-          >
-            {count} {count === 1 ? 'class' : 'classes'}
-          </span>
+          {!(unconfirmed && count === 0) && (
+            <span
+              data-testid={`judge-section-count-${phase}`}
+              className="rounded-full border border-border bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground"
+            >
+              {count} {count === 1 ? 'class' : 'classes'}
+            </span>
+          )}
           <span className="text-muted-foreground">
             {open ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
           </span>

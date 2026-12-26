@@ -48,4 +48,12 @@ describe('resolveSignOutWarning (MYK9-2013)', () => {
       otherChanges: 1,
     });
   });
+
+  it('names desk payments on their own, out of the other-changes count (MYK9-2479)', async () => {
+    expect(await readSignOutUnsent(async () => ({ ...work(0, 3), paymentCount: 2 }))).toEqual({
+      scores: 0,
+      otherChanges: 1,
+      payments: 2,
+    });
+  });
 });

@@ -72,4 +72,13 @@ describe('unsentPhrase', () => {
       '2 scores and 1 other change not sent'
     );
   });
+
+  it('leads with payments not confirmed (MYK9-2479)', () => {
+    expect(unsentPhrase({ scores: 0, otherChanges: 0, payments: 1 })).toBe(
+      '1 payment not confirmed'
+    );
+    expect(unsentPhrase({ scores: 2, otherChanges: 1, payments: 2 })).toBe(
+      '2 payments not confirmed, and 2 scores and 1 other change not sent'
+    );
+  });
 });

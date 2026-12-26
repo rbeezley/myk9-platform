@@ -17,11 +17,15 @@ export type LedgerSaveStatus = 'idle' | 'saving' | 'failed' | 'unconfirmed';
 export function useLedgerDialogSave() {
   const [status, setStatus] = useState<LedgerSaveStatus>('idle');
   const inFlight = useRef(false);
+  // MYK9-2479: each opening of the dialog is its own attempt. A write that finishes after the
+  // dialog was closed and opened again never closes or changes the newer opening.
+  const opening = useRef(0);
 
   const save = useCallback(
     async (write: () => Promise<LedgerWriteOutcome>, onSaved: () => void) => {
       if (inFlight.current) return;
       inFlight.current = true;
+      const started = opening.current;
       setStatus('saving');
       // A write that throws gave no answer: it may have reached the server.
       let outcome: LedgerWriteOutcome = 'unconfirmed';
@@ -32,7 +36,9 @@ export function useLedgerDialogSave() {
       } finally {
         inFlight.current = false;
       }
-      if (outcome === 'saved') {
+      if (opening.current !== started) return;
+      // `kept`: saved on this device (MYK9-2479); the form's line carries it from here.
+      if (outcome === 'saved' || outcome === 'kept') {
         setStatus('idle');
         onSaved();
       } else {
@@ -43,7 +49,10 @@ export function useLedgerDialogSave() {
   );
 
   /** A freshly opened dialog starts with no message from an earlier attempt. */
-  const reset = useCallback(() => setStatus('idle'), []);
+  const reset = useCallback(() => {
+    opening.current += 1;
+    setStatus('idle');
+  }, []);
 
   return { status, save, reset };
 }

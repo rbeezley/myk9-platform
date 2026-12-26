@@ -18,7 +18,13 @@ export async function readSignOutUnsent(
 ): Promise<SignOutUnsent | null> {
   try {
     const work = await read();
-    return { scores: work.unsentScoreCount, otherChanges: work.otherChangeCount };
+    // MYK9-2479: payments are named on their own, so they leave the "other changes" count.
+    const payments = work.paymentCount ?? 0;
+    return {
+      scores: work.unsentScoreCount,
+      otherChanges: work.otherChangeCount - payments,
+      ...(payments > 0 ? { payments } : {}),
+    };
   } catch {
     return null;
   }

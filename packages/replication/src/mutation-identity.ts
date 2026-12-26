@@ -56,6 +56,14 @@ export class MutationIdentity {
     return this.readCachedUserId() ?? this.requireCurrentUserId();
   }
 
+  /**
+   * MYK9-2479: the saved sign-in's account, read synchronously, or null. No live lookup: a desk
+   * payment is stamped only with the account the device already holds, never one resolved mid-save.
+   */
+  readPersistedOwner(): string | null {
+    return this.readCachedUserId();
+  }
+
   /** The anonymous-owner stamp for a new entry. A throwing reader means "not adoptable". */
   readOwnerIsAnonymous(authUserId: string): boolean {
     try {
@@ -113,5 +121,13 @@ export class MutationIdentity {
     if ((await this.requireCurrentUserId()) !== expectedAuthUserId) {
       throw new Error('[MutationManager] Authenticated user changed during queue operation');
     }
+  }
+}
+
+/** MYK9-2479: the saved sign-in is missing or is not the account that started the write. */
+export class QueueOwnerChangedError extends Error {
+  constructor() {
+    super('[MutationManager] The signed-in account changed before the write was saved');
+    this.name = 'QueueOwnerChangedError';
   }
 }

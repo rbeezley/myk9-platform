@@ -27,6 +27,7 @@
  */
 import { databaseManager, REPLICATION_STORES, type PendingMutation } from '@myk9/replication';
 import { RINGSIDE_RPC_FUNCTION } from './ringsideEntryRpc';
+import { isDeskPaymentMutation } from '@/features/payments/deskPayments/deskPaymentIds';
 import { replicatedEntriesTable } from './ReplicatedEntriesTable';
 import type { ReplicatedEntry } from './ReplicatedEntriesTable.mapper';
 
@@ -63,6 +64,8 @@ export interface UnsentWork {
   unsentScoreCount: number;
   /** Rows changed by anything other than a score (a check-in, a show edit). */
   otherChangeCount: number;
+  /** MYK9-2479: how many of `otherChangeCount` are cash or check payments saved at the desk. */
+  paymentCount?: number;
   /** Refused scores plus refused other changes: the work that needs a person. */
   refusedCount: number;
   /** Unsent scores plus other changes: zero, and only zero, is "all sent". */
@@ -241,12 +244,16 @@ export function summarizeUnsentWork(
   for (const mutation of failed) countOther(mutation, true);
   for (const mutation of pending) countOther(mutation, false);
 
+  const paymentRows = new Set(
+    [...failed, ...pending].filter(isDeskPaymentMutation).map(m => `${m.tableName}:${m.rowId}`)
+  );
   const unsent = scores.filter(score => score.state !== 'superseded');
   const refusedScores = unsent.filter(score => score.state === 'refused').length;
   return {
     scores,
     unsentScoreCount: unsent.length,
     otherChangeCount: otherRows.size,
+    paymentCount: paymentRows.size,
     refusedCount: refusedScores + refusedOtherRows.size,
     total: unsent.length + otherRows.size,
   };

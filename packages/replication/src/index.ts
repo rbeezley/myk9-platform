@@ -183,6 +183,7 @@ export { describeError, UNKNOWN_ERROR_MESSAGE } from './error-message';
 
 // MutationManager
 export { MutationManager } from './MutationManager';
+export { QueueOwnerChangedError } from './mutation-identity';
 export { QUEUE_MAX_SIZE, QUEUE_WARNING_THRESHOLD } from './mutation-queue-capacity';
 export type { MutationManagerOptions, MutationUploadAuthContext } from './MutationManager';
 export type { DiscardResult } from './mutation-retry-commit';

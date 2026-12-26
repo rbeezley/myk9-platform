@@ -189,7 +189,15 @@ const EntryManagementPage: React.FC = () => {
   // open show would be the worse mistake.
   const isShowClosed = isShowClosedForEntries(selectedShowRecord?.status);
   const showTimeZone = useMemo(() => getEntryWindowTimezone(trials), [trials]);
-  const paymentLedger = useEnrollmentLedgerActions({ setEntries, showTimeZone });
+  const reloadShownEntries = useCallback(() => {
+    if (selectedShowId) void loadEntries(selectedShowId);
+  }, [loadEntries, selectedShowId]);
+  const paymentLedger = useEnrollmentLedgerActions({
+    setEntries,
+    showTimeZone,
+    showId: selectedShowId || undefined,
+    reloadEntries: reloadShownEntries,
+  });
 
   // One shared cockpit for the page's Filter menu (Status, Trial, Class) AND the
   // registration list itself (MYK9-795) — previously computed inside

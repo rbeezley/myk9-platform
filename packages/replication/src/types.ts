@@ -189,6 +189,8 @@ export interface PendingMutation {
    * letter so user-facing recovery does not have to parse display text.
    */
   failureKind?: 'authorization' | 'permanent' | 'max-retries';
+  /** The server's error code (SQLSTATE) for the failure that stopped it, when it gave one (MYK9-2479). */
+  errorCode?: string;
 
   /** Causal dependency tracking */
   dependsOn?: string[]; // IDs of mutations that must complete before this one

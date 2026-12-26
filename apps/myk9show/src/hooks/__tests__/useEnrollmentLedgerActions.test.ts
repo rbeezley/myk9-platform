@@ -10,13 +10,22 @@ import {
   useEnrollmentLedgerActions,
 } from '../useEnrollmentLedgerActions';
 
-const mocks = vi.hoisted(() => ({ record: vi.fn(), markOnline: vi.fn(), toastError: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+  record: vi.fn(),
+  markOnline: vi.fn(),
+  toastError: vi.fn(),
+  hold: null as null | 'own',
+}));
 
 vi.mock('@/services/database/show-payments', () => ({
   recordEnrollmentPayment: mocks.record,
   markEnrollmentPaidOnline: mocks.markOnline,
 }));
 vi.mock('sonner', () => ({ toast: { error: mocks.toastError } }));
+vi.mock('@/features/payments/deskPayments/deskPaymentDevice', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/features/payments/deskPayments/deskPaymentDevice')>()),
+  readDeskLedgerHold: async () => mocks.hold,
+}));
 
 function entry(overrides: Partial<EntryManagementEntry> = {}): EntryManagementEntry {
   return {
@@ -148,6 +157,36 @@ describe('useEnrollmentLedgerActions', () => {
     }
   });
 
+  it('records a refund while a payment waits on the device, but holds Payment Due (MYK9-2479)', async () => {
+    mocks.hold = 'own';
+    mocks.record.mockResolvedValue(PAID_IN_FULL);
+    const { result } = renderHook(
+      () => useEnrollmentLedgerActions({ setEntries: vi.fn(), showTimeZone: 'America/Chicago' }),
+      { wrapper }
+    );
+    const refund = {
+      kind: 'refund' as const,
+      method: 'cash' as const,
+      amount: 10,
+      receivedOn: '2026-09-17',
+      notes: null,
+    };
+    let refundOutcome = '';
+    let reversalOutcome = '';
+    try {
+      await act(async () => {
+        refundOutcome = await result.current.record('enr-1', refund);
+        reversalOutcome = await result.current.record('enr-1', { kind: 'reversal' });
+      });
+    } finally {
+      mocks.hold = null;
+    }
+    expect(refundOutcome).toBe('saved');
+    expect(reversalOutcome).toBe('failed');
+    expect(mocks.record).toHaveBeenCalledTimes(1);
+    expect(mocks.record).toHaveBeenCalledWith('enr-1', refund);
+  });
+
   it("records once and patches only that enrollment's entries from the server's answer", async () => {
     mocks.record.mockResolvedValue(PAID_IN_FULL);
     let entries = [entry(), entry({ id: 'other', registrationId: 'enr-2' })];
@@ -158,10 +197,12 @@ describe('useEnrollmentLedgerActions', () => {
       () => useEnrollmentLedgerActions({ setEntries, showTimeZone: 'America/New_York' }),
       { wrapper }
     );
+    // Paid in Full (no typed amount) is the direct write; a typed amount goes through the upload
+    // queue (MYK9-2479, deskLedgerWrites tests).
     const action = {
       kind: 'payment' as const,
       method: 'cash' as const,
-      amount: 15,
+      amount: null,
       receivedOn: '2026-09-17',
       clientPaymentId: '9a4e2c61-0b7d-4f38-8e15-3d6c2a9f7b40',
     };

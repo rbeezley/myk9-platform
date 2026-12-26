@@ -32,6 +32,7 @@ import {
 } from './enrollmentPayment';
 import { EnrollmentFullPaymentDialog } from './EnrollmentFullPaymentDialog';
 import { EnrollmentPartialPaymentDialog } from './EnrollmentPartialPaymentDialog';
+import { DeskPaymentLines } from '@/features/payments/deskPayments/DeskPaymentLines';
 import { EnrollmentRefundDialog } from './EnrollmentRefundDialog';
 import { EntryFormClassRefunds } from './entryFormClassRefunds';
 import { EnrollmentEmailDialog } from './EnrollmentEmailDialog';
@@ -104,6 +105,8 @@ export const EnrollmentCard: React.FC<EnrollmentCardProps> = ({
     openPartialPayment,
     confirmFullPayment,
     confirmPartialPayment,
+    partialDeskNote,
+    deskDevice,
     email,
   } = dialogControls ?? ownControls;
   // The form belongs to the exhibitor; a handler is named on each entry line instead.
@@ -374,6 +377,7 @@ export const EnrollmentCard: React.FC<EnrollmentCardProps> = ({
             )}
           </div>
         </div>
+        <DeskPaymentLines device={deskDevice} paidDollars={amountUnknown ? null : paidDollars} />
         <EntryFormClassRefunds entries={group.entries} />
         <EnrollmentWaiversSection {...waiverSection} />
       </div>
@@ -419,6 +423,7 @@ export const EnrollmentCard: React.FC<EnrollmentCardProps> = ({
         amountUnknown={amountUnknown}
         todayInShowZone={today}
         saveStatus={partialSaveStatus}
+        deskNote={partialDeskNote}
         onClose={() => setPartialDialog(EMPTY_PARTIAL_DIALOG)}
         onConfirm={confirmPartialPayment}
       />

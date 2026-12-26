@@ -27,6 +27,13 @@ export interface MutationFailureClassification {
   permanentlyFailed: boolean;
 }
 
+/** MYK9-2479: the server's code travels with a dead letter, so recovery need not parse its text. */
+function errorCodeOf(error: unknown): Pick<PendingMutation, 'errorCode'> {
+  const code =
+    typeof error === 'object' && error !== null ? (error as { code?: unknown }).code : undefined;
+  return typeof code === 'string' && code.length > 0 ? { errorCode: code } : {};
+}
+
 export function classifyMutationFailure({
   mutation,
   error,
@@ -79,6 +86,7 @@ export function classifyMutationFailure({
           ? 'authorization'
           : 'permanent',
       failedAt: now,
+      ...errorCodeOf(error),
     };
     delete failed.nextRetryAt;
 

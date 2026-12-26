@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { queryKeys } from '@/lib/queryClient';
 import {
   invalidatePostSyncQueries,
+  invalidateSyncedTable,
   refetchShowEntriesAfterScopedSync,
 } from '../showEntriesPostSync';
 
@@ -124,5 +125,15 @@ describe('post-sync show entries refetch (MYK9-1066)', () => {
 
     expect(s.showEntriesFn).toHaveBeenCalledTimes(1);
     stop();
+  });
+});
+
+describe('invalidateSyncedTable (MYK9-2479)', () => {
+  it("reaches the ledger's ['show-payments'] queries when a desk payment uploads", () => {
+    const queryClient = new QueryClient();
+    const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
+    invalidateSyncedTable(queryClient, 'show_payments');
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['show_payments'] });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['show-payments'] });
   });
 });

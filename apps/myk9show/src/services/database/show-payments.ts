@@ -100,6 +100,21 @@ export async function listShowPayments(showId: string): Promise<ShowPaymentLedge
 }
 
 /** Throws the server's message (authorization, validation) on failure. */
+/**
+ * MYK9-2479: whether the ledger holds a payment saved under this client payment id. A refused
+ * resend does not prove the payment was never recorded (the server checks other things before it
+ * de-duplicates), so a saved payment is removed only after this says no. Throws when it cannot ask.
+ */
+export async function ledgerHasClientPayment(clientPaymentId: string): Promise<boolean> {
+  const { data, error } = await db
+    .from('show_payments')
+    .select('id')
+    .eq('client_payment_id', clientPaymentId)
+    .range(0, 0);
+  if (error) throw new Error(error.message);
+  return (data ?? []).length > 0;
+}
+
 export async function recordEnrollmentPayment(
   enrollmentId: string,
   action: EnrollmentLedgerAction

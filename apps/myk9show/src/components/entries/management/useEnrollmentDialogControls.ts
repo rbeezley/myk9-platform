@@ -1,4 +1,11 @@
 import { useState } from 'react';
+import { onlineManager } from '@tanstack/react-query';
+import { toast } from 'sonner';
+import {
+  DESK_HOLD_MESSAGE,
+  type DeskLedgerHold,
+} from '@/features/payments/deskPayments/deskPaymentDevice';
+import { useDeskPaymentsOnDevice } from '@/features/payments/deskPayments/useDeskPaymentsOnDevice';
 import { useShowStore } from '@/store/showStore';
 import { useCanRecordDeskPayment } from '@/components/shows/RegistrationWorkflow/PaymentStep/useCanRecordDeskPayment';
 import type { EnrollmentLedgerControls } from '@/hooks/useEnrollmentLedgerActions';
@@ -66,12 +73,38 @@ export function useEnrollmentDialogControls(
   // reading these controls says the amount is not available instead of quoting them.
   const amountUnknown = formMoneyUnknown(group);
   const today = paymentLedger.todayInShowZone;
+  // MYK9-2479: this form's cash and check payments saved on this device and not confirmed yet.
+  const deskDevice = useDeskPaymentsOnDevice(enrollmentId || undefined);
+  const partialDeskNote =
+    deskDevice.status === 'unknown'
+      ? 'Payments saved on this device could not be read, so the balance shown may not include them.'
+      : deskDevice.mine.length + deskDevice.othersCount > 0
+        ? 'A payment for this form is saved on this device and not confirmed yet. The balance shown does not include it.'
+        : null;
+
+  // MYK9-2479: Paid in Full and Payment Due change the whole form, so they do not open while this
+  // device holds an unconfirmed payment for it, from the form's last device read. The ledger reads
+  // the device again, under the form's lock, when the change is confirmed.
+  const openHold: DeskLedgerHold =
+    deskDevice.status === 'unknown'
+      ? 'unknown'
+      : deskDevice.othersCount > 0
+        ? 'other-account'
+        : deskDevice.mine.length > 0
+          ? 'own'
+          : null;
+  const whenNotHeld = (open: () => void) => {
+    if (openHold) toast.error(DESK_HOLD_MESSAGE[openHold]);
+    else open();
+  };
 
   // MYK9-1841: "Paid in Full: Online" and "Payment Due" change what the whole
   // form owes, so both ask once first, like every other item in the menu. Both
   // menus (the Payment section's and the checklist's) call these openers.
-  const askMarkPaidOnline = () => setLedgerConfirm({ open: true, kind: 'paid-online' });
-  const askMarkPaymentDue = () => setLedgerConfirm({ open: true, kind: 'payment-due' });
+  const askMarkPaidOnline = () =>
+    whenNotHeld(() => setLedgerConfirm({ open: true, kind: 'paid-online' }));
+  const askMarkPaymentDue = () =>
+    whenNotHeld(() => setLedgerConfirm({ open: true, kind: 'payment-due' }));
   const closeLedgerConfirm = () => setLedgerConfirm(current => ({ ...current, open: false }));
 
   const confirmLedgerChange = () => {
@@ -89,10 +122,18 @@ export function useEnrollmentDialogControls(
 
   // MYK9-677: cash and check money goes through the payments ledger, one row
   // per payment with the day it was received.
+  // MYK9-2479: Paid in Full sends no amount (the server fills in the due), so it is never saved
+  // on the device: offline, the secretary records the amount she was handed instead.
   const openFullPayment = (method: FullPaymentDialog['method']) => {
-    fullSave.reset();
-    fullAttempt.clear();
-    setFullDialog({ open: true, method, checkNumber: '', receivedOn: today });
+    if (!onlineManager.isOnline() || navigator.onLine === false) {
+      toast.error('Offline: use Record payment and type the amount you received.');
+      return;
+    }
+    whenNotHeld(() => {
+      fullSave.reset();
+      fullAttempt.clear();
+      setFullDialog({ open: true, method, checkNumber: '', receivedOn: today });
+    });
   };
 
   const openPartialPayment = () => {
@@ -136,6 +177,8 @@ export function useEnrollmentDialogControls(
       partialDialog.receivedOn
     );
     if (!result || !enrollmentId) return;
+    // MYK9-2479: a payment saved on the device meets the server's date check only when it sends.
+    if (result.receivedOn > today) return;
     const action = partialAttempt.withId(enrollmentId, result);
     void partialSave.save(
       () => paymentLedger.record(enrollmentId, action),
@@ -162,6 +205,8 @@ export function useEnrollmentDialogControls(
     partialDialog,
     setPartialDialog,
     partialSaveStatus: partialSave.status,
+    partialDeskNote,
+    deskDevice,
     askMarkPaidOnline,
     askMarkPaymentDue,
     ledgerConfirm,

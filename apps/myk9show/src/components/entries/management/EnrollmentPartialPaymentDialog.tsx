@@ -26,6 +26,11 @@ interface EnrollmentPartialPaymentDialogProps {
   todayInShowZone: string;
   /** MYK9-2156: the ledger write's state; confirm is disabled while it is pending. */
   saveStatus?: LedgerSaveStatus | undefined;
+  /**
+   * MYK9-2479: set while this device holds an unconfirmed payment for the form, or cannot read
+   * them. The balance shown then may not include that money, so no projection is offered.
+   */
+  deskNote?: string | null | undefined;
   onClose: () => void;
   onConfirm: () => void;
 }
@@ -49,9 +54,13 @@ export const EnrollmentPartialPaymentDialog: React.FC<EnrollmentPartialPaymentDi
   amountUnknown = false,
   todayInShowZone,
   saveStatus = 'idle',
+  deskNote = null,
   onClose,
   onConfirm,
 }) => {
+  // MYK9-2479: until the payment is saved on this device, the dialog cannot be closed or changed.
+  const saving = saveStatus === 'saving';
+  const dateInFuture = Boolean(state.receivedOn) && state.receivedOn > todayInShowZone;
   const dueDollars = Math.max(0, totalDollars - paidDollars);
   const amount = parseFloat(state.amountPaid);
   const amountValid = Boolean(state.amountPaid) && !isNaN(amount) && amount > 0;
@@ -65,7 +74,7 @@ export const EnrollmentPartialPaymentDialog: React.FC<EnrollmentPartialPaymentDi
       : 'Record payment';
 
   return (
-    <Dialog open={state.open} onOpenChange={next => !next && onClose()}>
+    <Dialog open={state.open} onOpenChange={next => !next && !saving && onClose()}>
       <DialogContent className="sm:max-w-sm">
         <DialogHeader>
           <DialogTitle>Record part payment</DialogTitle>
@@ -83,64 +92,78 @@ export const EnrollmentPartialPaymentDialog: React.FC<EnrollmentPartialPaymentDi
               </p>
             </div>
           )}
-
-          <div className="space-y-1.5">
-            <Label htmlFor="partial-payment-amount">Amount received now ($)</Label>
-            <Input
-              id="partial-payment-amount"
-              type="number"
-              min="0.01"
-              step="0.01"
-              inputMode="decimal"
-              placeholder="Amount of this payment ($)"
-              value={state.amountPaid}
-              onChange={e => onChange({ ...state, amountPaid: e.target.value })}
-              autoFocus
-            />
-          </div>
-
-          <fieldset className="space-y-1.5">
-            <legend className="text-sm font-medium">How did the payment arrive?</legend>
-            <div className="flex gap-2">
-              {(['cash', 'check'] as const).map(method => (
-                <Button
-                  key={method}
-                  type="button"
-                  variant={state.method === method ? 'default' : 'outline'}
-                  size="sm"
-                  className="min-h-11 flex-1"
-                  aria-pressed={state.method === method}
-                  onClick={() => onChange({ ...state, method })}
-                >
-                  {method === 'cash' ? 'Cash' : 'Check'}
-                </Button>
-              ))}
-            </div>
-          </fieldset>
-
-          {state.method === 'check' && (
-            <Input
-              aria-label="Check number (optional)"
-              placeholder="Check number (optional)"
-              value={state.checkNumber}
-              onChange={e => onChange({ ...state, checkNumber: e.target.value })}
-            />
+          {deskNote && (
+            <p className="text-sm font-medium text-warning" data-testid="partial-payment-desk-note">
+              {deskNote}
+            </p>
           )}
 
-          <ReceivedOnField
-            id="partial-payment-received-on"
-            value={state.receivedOn}
-            max={todayInShowZone}
-            onChange={receivedOn => onChange({ ...state, receivedOn })}
-          />
+          <fieldset disabled={saving} className="space-y-3">
+            <div className="space-y-1.5">
+              <Label htmlFor="partial-payment-amount">Amount received now ($)</Label>
+              <Input
+                id="partial-payment-amount"
+                type="number"
+                min="0.01"
+                step="0.01"
+                inputMode="decimal"
+                placeholder="Amount of this payment ($)"
+                value={state.amountPaid}
+                onChange={e => onChange({ ...state, amountPaid: e.target.value })}
+                autoFocus
+              />
+            </div>
+
+            <fieldset className="space-y-1.5">
+              <legend className="text-sm font-medium">How did the payment arrive?</legend>
+              <div className="flex gap-2">
+                {(['cash', 'check'] as const).map(method => (
+                  <Button
+                    key={method}
+                    type="button"
+                    variant={state.method === method ? 'default' : 'outline'}
+                    size="sm"
+                    className="min-h-11 flex-1"
+                    aria-pressed={state.method === method}
+                    onClick={() => onChange({ ...state, method })}
+                  >
+                    {method === 'cash' ? 'Cash' : 'Check'}
+                  </Button>
+                ))}
+              </div>
+            </fieldset>
+
+            {state.method === 'check' && (
+              <Input
+                aria-label="Check number (optional)"
+                placeholder="Check number (optional)"
+                value={state.checkNumber}
+                onChange={e => onChange({ ...state, checkNumber: e.target.value })}
+              />
+            )}
+
+            <ReceivedOnField
+              id="partial-payment-received-on"
+              value={state.receivedOn}
+              max={todayInShowZone}
+              onChange={receivedOn => onChange({ ...state, receivedOn })}
+            />
+          </fieldset>
+          {dateInFuture && (
+            <p className="text-sm font-medium text-warning">
+              The received date cannot be after today.
+            </p>
+          )}
 
           {!amountValid ? (
             <p className="text-xs text-muted-foreground">
               Enter a payment amount greater than $0 to record this payment.
             </p>
-          ) : amountUnknown ? (
+          ) : amountUnknown || deskNote ? (
             <p className="text-xs text-muted-foreground">
-              The payment record has not loaded, so the balance after this payment is not known.
+              {deskNote
+                ? 'The balance after this payment is not known yet.'
+                : 'The payment record has not loaded, so the balance after this payment is not known.'}
             </p>
           ) : overBy > 0 ? (
             <p className="text-sm font-medium text-warning" data-testid="partial-payment-excess">
@@ -160,12 +183,12 @@ export const EnrollmentPartialPaymentDialog: React.FC<EnrollmentPartialPaymentDi
           <LedgerNotSavedNote status={saveStatus} />
         </div>
         <DialogFooter>
-          <Button variant="outline" onClick={onClose}>
+          <Button variant="outline" onClick={onClose} disabled={saving}>
             Cancel
           </Button>
           <Button
             onClick={onConfirm}
-            disabled={!amountValid || !state.method || !state.receivedOn || saveStatus === 'saving'}
+            disabled={!amountValid || !state.method || !state.receivedOn || dateInFuture || saving}
           >
             {confirmLabel}
           </Button>

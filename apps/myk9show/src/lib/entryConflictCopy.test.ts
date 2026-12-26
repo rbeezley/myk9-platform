@@ -104,3 +104,51 @@ describe('entryConflictCopy (MYK9-2010)', () => {
     expect(copy.takeRemoteLabel).toBe('Keep the saved status: another status');
   });
 });
+
+describe('timestamps in the conflict notice (MYK9-3622)', () => {
+  const scored = (result: string, at: string) => ({
+    is_scored: true,
+    result_status: result,
+    scoring_completed_at: at,
+  });
+
+  it('does not report the two scoring times as another change', () => {
+    const copy = entryConflictCopy(
+      scored('nq', '2026-12-26T20:44:19.606Z'),
+      scored('qualified', '2026-12-26T20:44:19.147+00:00'),
+      ['result_status', 'scoring_completed_at']
+    );
+    expect(copy.title).toContain('was scored two ways');
+    expect(copy.description).not.toMatch(/scoring completed at|Also changed/);
+  });
+
+  it('shows any other colliding time as a date and time, never raw ISO', () => {
+    const copy = entryConflictCopy(
+      { payment_received_at: '2026-12-26T20:44:19.606Z' },
+      { payment_received_at: '2026-12-25T18:00:00.000+00:00' },
+      ['payment_received_at']
+    );
+    expect(copy.description).toContain('payment received at');
+    expect(copy.description).not.toMatch(/\d{4}-\d{2}-\d{2}T/);
+  });
+
+  it('still shows both scores when only the scoring time collided', () => {
+    const copy = entryConflictCopy(
+      scored('qualified', '2026-12-26T20:44:19.606Z'),
+      scored('qualified', '2026-12-26T20:41:00.000+00:00'),
+      ['scoring_completed_at', 'scoringCompletedAt']
+    );
+    expect(copy.title).toContain('was scored two ways');
+    expect(copy.keepLocalLabel).toBe('Keep my score: Qualified');
+    expect(copy.description).toContain('drops anything else');
+  });
+
+  it('leaves a note that only starts with a date as typed', () => {
+    const copy = entryConflictCopy(
+      { judge_notes: '2026-12-26T14:00 dog limping' },
+      { judge_notes: 'fine' },
+      ['judge_notes']
+    );
+    expect(copy.description).toContain('2026-12-26T14:00 dog limping');
+  });
+});

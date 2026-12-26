@@ -24,6 +24,14 @@ const OPEN_MY_SHOWS = { label: 'Open My Shows', to: '/exhibitor/entries' };
 
 export const WHATS_NEW_ENTRIES: readonly WhatsNewEntry[] = [
   {
+    id: 'secretary-welcome-tour',
+    date: '2026-12-25',
+    audience: 'secretary',
+    title: 'A quick tour of your show',
+    body: 'Show Desk offers a short, optional tour. You can take it again any time from Help, with Show me around.',
+    link: OPEN_SHOWS,
+  },
+  {
     id: 'show-entry-limit',
     date: '2026-12-22',
     audience: 'secretary',

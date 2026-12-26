@@ -130,6 +130,10 @@ export function buildShowDetailTabDefs(input: ShowDetailTabDefsInput): PrimaryTa
  * counts, and those counts live on its own segmented control.
  */
 export function buildShowManagementTabDefs(): PrimaryTabDef[] {
+  return managementTabDefs().map(def => ({ ...def, tourId: `tab-${def.id}` }));
+}
+
+function managementTabDefs(): PrimaryTabDef[] {
   return MANAGER_SHOW_TABS.map(tab => {
     if (tab.id === 'entries') {
       return {

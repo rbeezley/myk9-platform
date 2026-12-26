@@ -10,6 +10,8 @@ import { createSupportTicket } from '@/features/support/supportTickets';
 import { ASKQ_HISTORY_MAX_ENTRIES, saveAskQHistory } from '@/hooks/askqHistory';
 
 vi.mock('@/services/askqService');
+// Gated on the show's secretary; its own test covers it.
+vi.mock('@/features/welcome-tour/TourReplayRow', () => ({ TourReplayRow: () => null }));
 vi.mock('@/features/support/supportTickets', () => ({
   createSupportTicket: vi.fn(),
 }));

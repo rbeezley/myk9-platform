@@ -120,6 +120,8 @@ export interface DataPreferences {
    * first pin; the newer list (by `changedAt`, ms) wins as a whole.
    */
   pinnedShows?: IdListRecord;
+  /** When the secretary welcome tour invitation was answered (MYK9-3590), ms. Absent until then. */
+  secretaryTour?: { answeredAt: number };
 }
 
 // Privacy preferences

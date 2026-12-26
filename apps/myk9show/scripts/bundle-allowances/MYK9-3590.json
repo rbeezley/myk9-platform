@@ -1,0 +1,5 @@
+{
+  "issue": "MYK9-3590",
+  "kb": 10,
+  "reason": "The secretary welcome tour: its cards load only when shown but are precached so it opens with no signal; main had about 2 KB of room."
+}

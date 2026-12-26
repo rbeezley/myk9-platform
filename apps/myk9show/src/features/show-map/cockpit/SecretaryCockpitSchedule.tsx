@@ -143,6 +143,7 @@ export function SecretaryCockpitSchedule({
         id={COCKPIT_SCHEDULE_ID}
         className={cn('space-y-3', split && 'col-start-1 row-start-2')}
         aria-label="Trial schedule"
+        data-tour="schedule"
       >
         {model.trialGroups.length === 0 && (
           <div className="rounded-xl border bg-card px-4 py-8 text-center text-sm text-muted-foreground">

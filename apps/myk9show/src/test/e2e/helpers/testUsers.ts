@@ -215,6 +215,8 @@ export async function signIn(
   if (options.skipFirstDownload ?? reuseSession) {
     await page.addInitScript(() => localStorage.setItem('myk9:first-download-off', '1'));
   }
+  // The welcome tour invitation (MYK9-3590) is a card over the corner of Show Desk; no spec wants it.
+  await page.addInitScript(() => localStorage.setItem('myk9:welcome-tour:off', '1'));
 
   if (reuseSession && (await restoreSharedSession(page, email, returnTo))) return;
 

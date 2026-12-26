@@ -124,6 +124,8 @@ export async function runClip<K extends string>(
   });
   blockHostedBackend(ctx);
   await ctx.addInitScript(OVERLAY);
+  // No welcome tour invitation in a recorded clip (MYK9-3590).
+  await ctx.addInitScript(() => localStorage.setItem('myk9:welcome-tour:off', '1'));
   const page = await ctx.newPage();
 
   const events: NarrationEvent[] = [];

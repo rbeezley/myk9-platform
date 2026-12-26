@@ -110,7 +110,7 @@ export function checkStripePlatformRunbook(rootDir: string): Phase3Check {
   const runbook = readOptional(path.join(rootDir, 'docs/operations/stripe-platform-setup.md'));
   const requiredTokens = [
     'Payout schedule → Manual',
-    'go-live-runbook.md',
+    'go-live-runbook.md) **3.4**',
     'STRIPE_SECRET_KEY=sk_live_',
     'STRIPE_WEBHOOK_SECRET=whsec_',
     'STRIPE_CONNECT_WEBHOOK_SECRET=whsec_',

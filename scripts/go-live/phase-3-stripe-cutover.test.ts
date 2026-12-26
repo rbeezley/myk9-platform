@@ -79,7 +79,7 @@ function writeCompleteRoot(root: string): void {
     path.join(root, 'docs/operations/stripe-platform-setup.md'),
     [
       'Payout schedule → Manual',
-      'go-live-runbook.md',
+      'go-live-runbook.md) **3.4**',
       'STRIPE_SECRET_KEY=sk_live_',
       'STRIPE_WEBHOOK_SECRET=whsec_',
       'STRIPE_CONNECT_WEBHOOK_SECRET=whsec_',
@@ -126,7 +126,7 @@ describe('phase 3 stripe cutover preflight', () => {
       path.join(root, 'docs/operations/stripe-platform-setup.md'),
       [
         'Payout schedule → Manual',
-        'go-live-runbook.md',
+        'go-live-runbook.md) **3.4**',
         'STRIPE_SECRET_KEY=sk_live_',
         'STRIPE_WEBHOOK_SECRET=whsec_',
         'low-value entry payment + refund',
@@ -137,6 +137,28 @@ describe('phase 3 stripe cutover preflight', () => {
       key: 'stripe_platform_runbook_coverage',
       status: 'fail',
       detail: 'missing: STRIPE_CONNECT_WEBHOOK_SECRET=whsec_',
+    });
+  });
+
+  it('blocks when Task 6.3 drops its pointer to the runbook purge step', () => {
+    const root = makeRoot();
+    writeCompleteRoot(root);
+    writeFileSync(
+      path.join(root, 'docs/operations/stripe-platform-setup.md'),
+      [
+        'Run this from [`go-live-runbook.md`](go-live-runbook.md) Phase 3, not on its own.',
+        'Payout schedule → Manual',
+        'STRIPE_SECRET_KEY=sk_live_',
+        'STRIPE_WEBHOOK_SECRET=whsec_',
+        'STRIPE_CONNECT_WEBHOOK_SECRET=whsec_',
+        'low-value entry payment + refund',
+      ].join('\n')
+    );
+
+    expect(checkStripePlatformRunbook(root)).toEqual({
+      key: 'stripe_platform_runbook_coverage',
+      status: 'fail',
+      detail: 'missing: go-live-runbook.md) **3.4**',
     });
   });
 });

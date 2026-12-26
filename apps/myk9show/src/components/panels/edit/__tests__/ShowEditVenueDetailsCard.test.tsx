@@ -6,13 +6,16 @@ import { ScopeType, UserRole } from '@/types/auth-types';
 const mocks = vi.hoisted(() => ({
   profiles: { value: undefined as unknown },
   scopes: { value: [] as unknown[] },
+  online: { value: true },
+  isError: { value: false },
 }));
 
 vi.mock('@/hooks/useAuthContext', () => ({
   useAuthContext: () => ({ userWithRoles: { roles: [], scopes: mocks.scopes.value } }),
 }));
+vi.mock('@/hooks/useNetworkStatus', () => ({ useIsOnline: () => mocks.online.value }));
 vi.mock('@/hooks/queries/useClubVenueProfiles', () => ({
-  useClubVenueProfiles: () => ({ data: mocks.profiles.value, isError: false }),
+  useClubVenueProfiles: () => ({ data: mocks.profiles.value, isError: mocks.isError.value }),
 }));
 vi.mock('@/components/clubs/ClubDetails/useClubOfficials', () => ({
   useClubOfficials: () => ({ data: { adminNames: ['Pat Lee'] } }),
@@ -44,6 +47,8 @@ describe('ShowEditVenueDetailsCard', () => {
   beforeEach(() => {
     mocks.profiles.value = [PROFILE];
     mocks.scopes.value = [ADMIN];
+    mocks.online.value = true;
+    mocks.isError.value = false;
   });
 
   it('says what is saved for this location and links to the club page in a new tab', () => {
@@ -58,6 +63,21 @@ describe('ShowEditVenueDetailsCard', () => {
     renderCard('Town Hall');
     expect(screen.getByText(/Nothing saved for "Town Hall"/)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Add venue details' })).toBeInTheDocument();
+  });
+
+  it('offers no link offline, and does not call the cached list current', () => {
+    mocks.online.value = false;
+    renderCard('Fairgrounds');
+    expect(screen.getByText(/Connect to the internet/)).toBeInTheDocument();
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
+  });
+
+  it('does not say nothing is saved when the refresh failed', () => {
+    mocks.profiles.value = [];
+    mocks.isError.value = true;
+    renderCard('Fairgrounds');
+    expect(screen.getByText("Could not check the club's saved venues.")).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Open venue details' })).toBeInTheDocument();
   });
 
   it('asks for a location first', () => {

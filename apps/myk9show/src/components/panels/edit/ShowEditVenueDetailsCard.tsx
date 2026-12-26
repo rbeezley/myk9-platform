@@ -7,6 +7,7 @@ import { useClubOfficials } from '@/components/clubs/ClubDetails/useClubOfficial
 import { clubVenueDetailsPath } from '@/features/clubs/venueDetailsLink';
 import { profileForShow } from '@/features/premium/venueProfileForShow';
 import { useClubVenueProfiles } from '@/hooks/queries/useClubVenueProfiles';
+import { useIsOnline } from '@/hooks/useNetworkStatus';
 import type { ClubVenueProfile } from '@/types/premium-types';
 import { cn } from '@/lib/utils';
 
@@ -34,22 +35,27 @@ function savedParts(profile: ClubVenueProfile): string[] {
  * The link opens a new tab so the unsaved edits in this panel stay.
  */
 export function ShowEditVenueDetailsCard({ clubId, location, savedVenueName }: Props) {
+  const isOnline = useIsOnline();
   const { data: profiles, isError } = useClubVenueProfiles(clubId);
   const canEditClub = useCanEditClub(clubId);
   const { data: officials } = useClubOfficials(canEditClub ? undefined : clubId);
 
   // The premium matches on the Location's first line, else the saved venue name.
   const venue = location?.trim().split(/\r?\n/)[0]?.trim() || savedVenueName?.trim() || '';
-  const profile = profiles
-    ? profileForShow(profiles, { location, venueName: savedVenueName })
-    : null;
+  // A cached list after a failed refresh, or offline, may be missing what was just added.
+  const current = isOnline && !isError ? profiles : undefined;
+  const profile = current ? profileForShow(current, { location, venueName: savedVenueName }) : null;
   const parts = profile ? savedParts(profile) : [];
 
   let status: string;
   if (!venue) {
     status = "Set the show's location on Basic Info to see its venue details here.";
-  } else if (profiles === undefined) {
-    status = isError ? "Could not check the club's saved venues." : 'Checking saved venues…';
+  } else if (!isOnline) {
+    status = 'Connect to the internet to check the saved venue details.';
+  } else if (isError) {
+    status = "Could not check the club's saved venues.";
+  } else if (current === undefined) {
+    status = 'Checking saved venues…';
   } else if (!profile) {
     status = `Nothing saved for "${venue}". The premium prints the vet and hotels from the club's template.`;
   } else if (parts.length === 0) {
@@ -74,14 +80,18 @@ export function ShowEditVenueDetailsCard({ clubId, location, savedVenueName }: P
       </CardHeader>
       <CardContent className="space-y-3">
         <p className="text-sm font-medium">{status}</p>
-        {canEditClub ? (
+        {canEditClub && !isOnline ? null : canEditClub ? (
           <>
             <Link
               to={clubVenueDetailsPath(clubId)}
               target="_blank"
               className={cn(buttonVariants({ variant: 'outline' }), 'h-11 gap-2')}
             >
-              {profile ? 'Edit venue details' : 'Add venue details'}
+              {current === undefined
+                ? 'Open venue details'
+                : profile
+                  ? 'Edit venue details'
+                  : 'Add venue details'}
               <ExternalLink className="h-4 w-4" aria-hidden="true" />
             </Link>
             <p className="text-xs text-muted-foreground">

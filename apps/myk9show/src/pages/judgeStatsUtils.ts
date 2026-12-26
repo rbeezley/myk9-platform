@@ -125,8 +125,11 @@ export interface JudgeDashboardStats {
   entryCountsStatus: 'complete' | 'partial' | 'unavailable';
   entryCountsAvailableAssignments: number;
   entryCountsAssignmentCount: number;
+  /** The next timed class; unset while one is in progress, and for classes with no start time. */
   nextClass: JudgeClass | undefined;
   minutesUntilNext: number | null;
+  /** The show the Ringside shortcut opens; null when there is none or it could be either. */
+  ringsideShowId: string | null;
 }
 
 export function deriveJudgeDashboardStats(
@@ -154,9 +157,19 @@ export function deriveJudgeDashboardStats(
     totalEntries !== null && totalEntries > 0 && judgedEntries !== null
       ? Math.round((judgedEntries / totalEntries) * 100)
       : null;
-  const nextClass = assignments
+  // MYK9-3596: an untimed class's scheduledTime is a midnight sort placeholder, so it
+  // never counts as next and never gets a countdown.
+  const open = assignments
     .filter(c => c.status !== 'completed')
-    .sort((a, b) => a.scheduledTime.getTime() - b.scheduledTime.getTime())[0];
+    .sort((a, b) => a.scheduledTime.getTime() - b.scheduledTime.getTime());
+  const running = open.filter(c => c.status === 'in-progress');
+  const nextClass = running.length ? undefined : open.find(c => c.hasStartTime !== false);
+  // An untimed class could be running order first, so its show counts beside the next one's.
+  const candidates = running.length
+    ? running
+    : open.filter(c => !nextClass || c === nextClass || c.hasStartTime === false);
+  const showIds = new Set(candidates.map(c => c.showId));
+  const ringsideShowId = showIds.size === 1 ? candidates[0].showId : null;
   const minutesUntilNext = nextClass
     ? Math.max(0, Math.round((nextClass.scheduledTime.getTime() - now) / 60000))
     : null;
@@ -170,5 +183,6 @@ export function deriveJudgeDashboardStats(
     entryCountsAssignmentCount: assignments.length,
     nextClass,
     minutesUntilNext,
+    ringsideShowId,
   };
 }

@@ -13,7 +13,8 @@ import { UserRole } from '@/types/auth-types';
 import type { Show } from '@/types/show-types';
 import { showFactory } from '@/test/utils/factories';
 
-const judgeAssignments = { assignments: [] as unknown[], isLoading: false };
+const noProblem = { problem: null as 'missing' | 'failed' | null, retrying: false };
+const judgeAssignments = { assignments: [] as unknown[], isLoading: false, identity: noProblem };
 const banner = { items: [] as unknown[], isLoading: false };
 const exhibitorUpcoming = {
   upcomingShows: [] as { showId: string; showName: string }[],
@@ -53,6 +54,8 @@ describe('useRingsideEntryShows', () => {
     banner.items = [];
     exhibitorUpcoming.upcomingShows = [];
     exhibitorUpcoming.isLoading = false;
+    judgeAssignments.isLoading = false;
+    judgeAssignments.identity = noProblem;
   });
 
   it('lists a manager multi-day in-progress show as live on its second day', () => {
@@ -108,6 +111,28 @@ describe('useRingsideEntryShows', () => {
 
   it('keeps the chooser loading while the exhibitor entry lookup is in flight', () => {
     exhibitorUpcoming.isLoading = true;
+
+    const { result } = renderHook(() => useRingsideEntryShows());
+
+    expect(result.current.isLoading).toBe(true);
+  });
+
+  // MYK9-3609: with no person the judge query is off and stays pending for good.
+  it.each(['missing', 'failed'] as const)(
+    'stops loading when the person lookup is %s, and reports why',
+    problem => {
+      judgeAssignments.isLoading = true;
+      judgeAssignments.identity = { problem, retrying: false };
+
+      const { result } = renderHook(() => useRingsideEntryShows());
+
+      expect(result.current.isLoading).toBe(false);
+      expect(result.current.identity.problem).toBe(problem);
+    }
+  );
+
+  it('keeps loading while the judge read is pending with no identity problem', () => {
+    judgeAssignments.isLoading = true;
 
     const { result } = renderHook(() => useRingsideEntryShows());
 

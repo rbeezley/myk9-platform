@@ -9,7 +9,10 @@
 
 import { useMemo } from 'react';
 import { format } from 'date-fns';
-import { useJudgeAssignments } from '@/hooks/queries/useJudgeAssignments';
+import {
+  useJudgeAssignments,
+  type JudgeAssignmentsResult,
+} from '@/hooks/queries/useJudgeAssignments';
 import { useShowTodayBanner } from '@/features/show-today/useShowTodayBanner';
 import { useShowStore } from '@/store/showStore';
 import { useMyShows } from '@/hooks/useMyShows';
@@ -26,6 +29,8 @@ export interface RingsideEntryShows {
   liveShows: RingsideShowRef[];
   upcomingShows: RingsideShowRef[];
   isLoading: boolean;
+  /** Why the entries and assignments can't be read, when there is no person to read for. */
+  identity: JudgeAssignmentsResult['identity'];
 }
 
 export function useRingsideEntryShows(): RingsideEntryShows {
@@ -47,7 +52,8 @@ export function useRingsideEntryShows(): RingsideEntryShows {
   // show day and the chooser fell through to its empty state.
   const exhibitorUpcomingShows = useExhibitorUpcomingShows();
 
-  return useMemo(() => {
+  const identityProblem = judge.identity.problem;
+  const lists = useMemo(() => {
     const todayISO = format(new Date(), 'yyyy-MM-dd');
 
     const exhibitorToday: NamedShowSource[] = banner.items.map(i => ({
@@ -95,12 +101,18 @@ export function useRingsideEntryShows(): RingsideEntryShows {
     return {
       liveShows: resolved.liveShows.map(enrich),
       upcomingShows: resolved.upcomingShows.map(enrich),
+      // With no person the judge read is switched off and stays pending (MYK9-3609),
+      // so a reported identity problem ends the wait for it.
       isLoading:
-        judge.isLoading || banner.isLoading || showsLoading || exhibitorUpcomingShows.isLoading,
+        (judge.isLoading && !identityProblem) ||
+        banner.isLoading ||
+        showsLoading ||
+        exhibitorUpcomingShows.isLoading,
     };
   }, [
     judge.assignments,
     judge.isLoading,
+    identityProblem,
     banner.items,
     banner.isLoading,
     exhibitorUpcomingShows.upcomingShows,
@@ -110,4 +122,6 @@ export function useRingsideEntryShows(): RingsideEntryShows {
     shows,
     showsLoading,
   ]);
+
+  return { ...lists, identity: judge.identity };
 }

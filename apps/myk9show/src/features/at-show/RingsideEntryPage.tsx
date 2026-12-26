@@ -8,6 +8,7 @@
  *    `/at-show/:showId`.
  *  - Signed in, anything else to choose (several live, or live plus upcoming,
  *    or nothing) → RingsideHome (chooser, today's show first / empty state).
+ *  - The person lookup failed or there is no person record → RingsideHome says so.
  *  - "Enter a show passcode" from the home → SmartSignInPage, for at-venue staff whose
  *    show isn't tied to their account.
  *
@@ -56,7 +57,11 @@ const RingsideEntryPage: React.FC = () => {
   // the ring, no extra tap. With another show coming up the chooser shows instead
   // (today's show listed first): auto-jumping left no way to reach the other
   // show, and "Back to Ringside" looped back into the live one (owner, MYK9-1086).
-  if (entry.liveShows.length === 1 && entry.upcomingShows.length === 0) {
+  // A passcode session is anonymous and has no person record by design.
+  const identity = user.is_anonymous ? { ...entry.identity, problem: null } : entry.identity;
+  // A failed person lookup leaves the lists partial, so it never jumps either.
+  const listsComplete = identity.problem !== 'failed';
+  if (listsComplete && entry.liveShows.length === 1 && entry.upcomingShows.length === 0) {
     return <Navigate to={`/at-show/${entry.liveShows[0].showId}`} replace />;
   }
 
@@ -64,6 +69,7 @@ const RingsideEntryPage: React.FC = () => {
   // show-day setup. Their signed-in account is sufficient; passcodes remain
   // the pre-show override for exhibitors and devices without an account link.
   if (
+    listsComplete &&
     entry.liveShows.length === 0 &&
     entry.upcomingShows.length === 1 &&
     hasRingsideStaffRole(hasRole)
@@ -75,6 +81,8 @@ const RingsideEntryPage: React.FC = () => {
     <RingsideHome
       liveShows={entry.liveShows}
       upcomingShows={entry.upcomingShows}
+      identity={identity}
+      passcodeSession={user.is_anonymous === true}
       onEnterPasscode={() => setShowPasscode(true)}
     />
   );

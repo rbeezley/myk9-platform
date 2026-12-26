@@ -39,7 +39,12 @@ function renderPage() {
   );
 }
 
-const NO_SHOWS = { liveShows: [], upcomingShows: [], isLoading: false };
+const NO_SHOWS = {
+  liveShows: [],
+  upcomingShows: [],
+  isLoading: false,
+  identity: { problem: null, retrying: false, retry: undefined },
+};
 
 beforeEach(() => {
   mockAuth.mockReset();
@@ -75,6 +80,7 @@ describe('RingsideEntryPage', () => {
 
   it('auto-jumps into the ring when exactly one show is live', () => {
     mockShows.mockReturnValue({
+      ...NO_SHOWS,
       liveShows: [{ showId: 'show-9', showName: 'Heartland', phase: 'live' }],
       upcomingShows: [],
       isLoading: false,
@@ -87,6 +93,7 @@ describe('RingsideEntryPage', () => {
   // button jumped into Heartland and Darboshes was unreachable.
   it('shows the chooser instead of jumping when another show is also coming up', () => {
     mockShows.mockReturnValue({
+      ...NO_SHOWS,
       liveShows: [{ showId: 'show-9', showName: 'Heartland', phase: 'live' }],
       upcomingShows: [{ showId: 'show-10', showName: 'Darboshes', phase: 'upcoming' }],
       isLoading: false,
@@ -107,6 +114,7 @@ describe('RingsideEntryPage', () => {
   ])('lets a signed-in %s verify one upcoming show without a passcode', role => {
     mockRoles = [role];
     mockShows.mockReturnValue({
+      ...NO_SHOWS,
       liveShows: [],
       upcomingShows: [{ showId: 'show-9', showName: 'Heartland', phase: 'upcoming' }],
       isLoading: false,
@@ -123,6 +131,7 @@ describe('RingsideEntryPage', () => {
   it('keeps an exhibitor on the pre-show landing with the passcode option', () => {
     mockRoles = [UserRole.EXHIBITOR];
     mockShows.mockReturnValue({
+      ...NO_SHOWS,
       liveShows: [],
       upcomingShows: [{ showId: 'show-9', showName: 'Heartland', phase: 'upcoming' }],
       isLoading: false,
@@ -137,6 +146,7 @@ describe('RingsideEntryPage', () => {
 
   it('renders the chooser (not a jump) when several shows are live', () => {
     mockShows.mockReturnValue({
+      ...NO_SHOWS,
       liveShows: [
         { showId: 'a', showName: 'Alpha', phase: 'live' },
         { showId: 'b', showName: 'Bravo', phase: 'live' },
@@ -167,6 +177,7 @@ describe('RingsideEntryPage', () => {
 
   it('marks live rows with LIVE text and leaves upcoming rows neutral, with place and dates', () => {
     mockShows.mockReturnValue({
+      ...NO_SHOWS,
       liveShows: [
         {
           showId: 'a',
@@ -207,5 +218,120 @@ describe('RingsideEntryPage', () => {
     renderPage();
     fireEvent.click(screen.getByRole('button', { name: /enter a show passcode/i }));
     expect(screen.getByText('SIGN IN STUB')).toBeInTheDocument();
+  });
+
+  // MYK9-3609: with no person record to read for, say so instead of loading forever.
+  it('explains a failed person lookup, with Try again and the passcode still reachable', () => {
+    const retry = vi.fn();
+    mockShows.mockReturnValue({
+      ...NO_SHOWS,
+      identity: { problem: 'failed', retrying: false, retry },
+    });
+    renderPage();
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      "We couldn't check your entries and assignments"
+    );
+    // The empty state must not claim there is nothing when the lookup never answered.
+    expect(screen.queryByText(/nothing is running yet/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/there is nothing to sign in to/i)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(retry).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole('button', { name: /enter a show passcode/i }));
+    expect(screen.getByText('SIGN IN STUB')).toBeInTheDocument();
+  });
+
+  it('offers no Try again offline', () => {
+    mockShows.mockReturnValue({
+      ...NO_SHOWS,
+      identity: { problem: 'failed', retrying: false, retry: undefined },
+    });
+    renderPage();
+    expect(screen.getByRole('alert')).toHaveTextContent("You're offline");
+    expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
+  });
+
+  it('says when the account has no person record', () => {
+    mockShows.mockReturnValue({
+      ...NO_SHOWS,
+      identity: { problem: 'missing', retrying: false, retry: vi.fn() },
+    });
+    renderPage();
+    expect(screen.getByRole('alert')).toHaveTextContent('No person record for this account');
+    expect(screen.getByRole('button', { name: /enter a show passcode/i })).toBeInTheDocument();
+  });
+
+  // A failed lookup leaves the list partial, so jumping would hide shows (MYK9-1086).
+  it('lists the one known live show instead of jumping when the lookup failed', () => {
+    mockShows.mockReturnValue({
+      ...NO_SHOWS,
+      liveShows: [{ showId: 'show-9', showName: 'Heartland', phase: 'live' }],
+      identity: { problem: 'failed', retrying: false, retry: vi.fn() },
+    });
+    renderPage();
+    expect(screen.queryByText('IN THE RING: show-9')).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Heartland/ })).toBeInTheDocument();
+  });
+
+  // No person record means no entries or assignments exist to be missing.
+  it('still jumps into the one live show when there is no person record', () => {
+    mockShows.mockReturnValue({
+      ...NO_SHOWS,
+      liveShows: [{ showId: 'show-9', showName: 'Heartland', phase: 'live' }],
+      identity: { problem: 'missing', retrying: false, retry: vi.fn() },
+    });
+    renderPage();
+    expect(screen.getByText('IN THE RING: show-9')).toBeInTheDocument();
+  });
+
+  // A passcode session is anonymous and never has a person record; that is not a fault.
+  it.each(['missing', 'failed'] as const)(
+    'shows no account notice to a passcode (anonymous) session when the lookup is %s',
+    problem => {
+      mockAuth.mockReturnValue({
+        user: { id: 'anon', is_anonymous: true },
+        loading: false,
+        hasRole: () => false,
+      } as never);
+      mockShows.mockReturnValue({
+        ...NO_SHOWS,
+        identity: { problem, retrying: false, retry: vi.fn() },
+      });
+      renderPage();
+      expect(screen.queryByText(/for staff working another show/i)).not.toBeInTheDocument();
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+      expect(screen.queryByText(/nothing is running/i)).not.toBeInTheDocument();
+      expect(screen.queryByText(/nothing to sign in to/i)).not.toBeInTheDocument();
+      expect(screen.getByText(/enter your show passcode to get back/i)).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /enter a show passcode/i })).toBeInTheDocument();
+    }
+  );
+
+  it('keeps the live show above the notice, with a busy Try again while retrying', () => {
+    mockShows.mockReturnValue({
+      ...NO_SHOWS,
+      liveShows: [{ showId: 'show-9', showName: 'Heartland', phase: 'live' }],
+      identity: { problem: 'failed', retrying: true, retry: vi.fn() },
+    });
+    renderPage();
+    const live = screen.getByRole('link', { name: /Heartland/ });
+    const notice = screen.getByRole('alert');
+    expect(live.compareDocumentPosition(notice)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(screen.getByRole('button', { name: 'Trying again…' })).toHaveAttribute(
+      'aria-disabled',
+      'true'
+    );
+    expect(screen.getByRole('heading', { level: 2, name: /couldn't check/i })).toBeInTheDocument();
+  });
+
+  it('does not jump staff into the one upcoming show when the lookup failed', () => {
+    mockRoles = [UserRole.SECRETARY];
+    mockShows.mockReturnValue({
+      ...NO_SHOWS,
+      upcomingShows: [{ showId: 'show-9', showName: 'Heartland', phase: 'upcoming' }],
+      identity: { problem: 'failed', retrying: false, retry: vi.fn() },
+    });
+    renderPage();
+    expect(screen.queryByText('IN THE RING: show-9')).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Heartland/ })).toBeInTheDocument();
   });
 });

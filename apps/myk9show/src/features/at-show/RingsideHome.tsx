@@ -12,12 +12,17 @@
 
 import { ArrowLeft, ChevronRight, KeyRound, Radio } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { JudgeReadBlocked } from '@/pages/judge/JudgeReadBlocked';
 import type { RingsideShowRef } from './ringsideEntryResolver';
+import type { RingsideEntryShows } from './useRingsideEntryShows';
 import { ringsideShowDetailLine } from './ringsideShowDetails';
 
 interface RingsideHomeProps {
   liveShows: RingsideShowRef[];
   upcomingShows: RingsideShowRef[];
+  identity: RingsideEntryShows['identity'];
+  /** An anonymous passcode session: its show is not in these lists, so never say there is none. */
+  passcodeSession: boolean;
   /** Reveal the passcode entry flow (reuses SmartSignInPage in the parent). */
   onEnterPasscode: () => void;
 }
@@ -71,8 +76,47 @@ function ShowCard({ show }: { show: RingsideShowRef }) {
   );
 }
 
-export function RingsideHome({ liveShows, upcomingShows, onEnterPasscode }: RingsideHomeProps) {
+/** Says why entries and assignments are missing when there is no person to read for. */
+function identityNotice({ problem, retry, retrying }: RingsideEntryShows['identity']) {
+  if (problem === 'missing') {
+    return {
+      title: 'No person record for this account',
+      body: "Your account isn't linked to a person record, so your entries and ring assignments can't be shown. Contact support if this looks wrong.",
+      retrying: false,
+    };
+  }
+  if (problem === 'failed') {
+    return {
+      title: "We couldn't check your entries and assignments",
+      body: retry
+        ? 'Some of your shows may be missing. Check your connection and try again.'
+        : "You're offline, so some of your shows may be missing until you reconnect.",
+      retry,
+      retrying,
+    };
+  }
+  return null;
+}
+
+export function RingsideHome({
+  liveShows,
+  upcomingShows,
+  identity,
+  passcodeSession,
+  onEnterPasscode,
+}: RingsideHomeProps) {
   const hasShows = liveShows.length > 0 || upcomingShows.length > 0;
+  const notice = identityNotice(identity);
+  // With a notice up, or on a passcode session, "nothing is running" would be a claim
+  // nobody checked.
+  const emptyForSure = !hasShows && !notice && !passcodeSession;
+  const subtitle = hasShows
+    ? 'Select your show'
+    : emptyForSure
+      ? "You're signed in — nothing is running yet."
+      : passcodeSession
+        ? 'Enter your show passcode to get back to your show. You need a connection to do it.'
+        : null;
 
   return (
     <div className="flex min-h-dvh flex-col items-center justify-center bg-background px-4 py-12">
@@ -82,9 +126,7 @@ export function RingsideHome({ liveShows, upcomingShows, onEnterPasscode }: Ring
             <Radio className="h-6 w-6" aria-hidden />
           </span>
           <h1 className="text-2xl font-bold text-foreground">Ringside</h1>
-          <p className="mt-1 text-muted-foreground">
-            {hasShows ? 'Select your show' : "You're signed in — nothing is running yet."}
-          </p>
+          {subtitle && <p className="mt-1 text-muted-foreground">{subtitle}</p>}
         </div>
 
         {liveShows.length > 0 && (
@@ -119,7 +161,10 @@ export function RingsideHome({ liveShows, upcomingShows, onEnterPasscode }: Ring
           </section>
         )}
 
-        {!hasShows && (
+        {/* Below the lists, so a live show stays the first thing on a phone. */}
+        {notice && <JudgeReadBlocked {...notice} />}
+
+        {emptyForSure && (
           <div className="mb-6 rounded-lg border border-dashed border-input bg-background p-6 text-center text-muted-foreground">
             Shows you&apos;ve entered and rings you&apos;re assigned to appear here on their own —
             there is nothing to sign in to.
@@ -139,9 +184,11 @@ export function RingsideHome({ liveShows, upcomingShows, onEnterPasscode }: Ring
           <KeyRound className="h-4 w-4" aria-hidden />
           Enter a show passcode
         </button>
-        <p className="mt-1 text-center text-sm text-muted-foreground">
-          For staff working another show.
-        </p>
+        {!passcodeSession && (
+          <p className="mt-1 text-center text-sm text-muted-foreground">
+            For staff working another show.
+          </p>
+        )}
 
         <div className="mt-6 text-center">
           <Link

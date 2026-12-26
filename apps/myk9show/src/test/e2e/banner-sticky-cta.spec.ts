@@ -18,6 +18,10 @@ import { createClient } from '@supabase/supabase-js';
  * not that it stays on-screen or that the row never wraps. This spec
  * proves the on-screen geometry.
  *
+ * MYK9-3403 / MYK9-3625: the redesigned page offers one Enter button at a
+ * time. The masthead carries it first, and the sub-bar's appears only once
+ * that one has scrolled away, so both tests below scroll before looking.
+ *
  * No fixture dependency, same technique as monogram-sticky-cta.spec.ts:
  * pick any published show with a class at runtime, then force its style
  * to Banner and its entry window open by rewriting the PostgREST response
@@ -93,6 +97,23 @@ async function openBannerShow(page: Page): Promise<BannerShow> {
   return { showId };
 }
 
+/**
+ * Scrolls to the end of the page, so the masthead's Enter button is gone and the sub-bar takes
+ * over. Waits for that button first: scrolling a page that has not rendered yet goes nowhere.
+ * Polls because the sections below the masthead keep growing the page as their data arrives.
+ */
+async function scrollPastMastheadCta(page: Page) {
+  await expect(
+    page.locator('.bn-mast__enter'),
+    'masthead entry button did not render -- forced style/entry-window rewrite may not have taken'
+  ).toBeVisible({ timeout: 30000 });
+  await expect(async () => {
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    await expect(page.locator('.bn-mast__enter')).not.toBeInViewport({ timeout: 500 });
+    await expect(page.locator('a.bn-subbar-cta')).toBeVisible({ timeout: 500 });
+  }).toPass({ timeout: 15000 });
+}
+
 test.describe('Banner sticky sub-bar CTA — reachable at any scroll position', () => {
   test('scrolled to the footer, the entry link is within the viewport', async ({ page }) => {
     // A cold Vite dev-server compile of this route's first request can
@@ -112,15 +133,9 @@ test.describe('Banner sticky sub-bar CTA — reachable at any scroll position', 
     // design (MYK9-633's "header plus sticky" rule) -- a generic
     // `getByRole('link', { name: ... })` would ambiguously match both.
     // This spec is specifically about the sub-bar's own CTA.
-    const entryLink = page.locator('.bn-subbar-cta');
-    await expect(
-      entryLink,
-      'entry CTA did not render -- forced style/entry-window rewrite may not have taken'
-    ).toBeVisible({ timeout: 15000 });
+    const entryLink = page.locator('a.bn-subbar-cta');
+    await scrollPastMastheadCta(page);
     await expect(entryLink).toHaveCount(1);
-
-    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-    await page.waitForTimeout(300);
 
     const linkBox = await entryLink.boundingBox();
     expect(linkBox).not.toBeNull();
@@ -128,7 +143,7 @@ test.describe('Banner sticky sub-bar CTA — reachable at any scroll position', 
     expect(viewport).not.toBeNull();
 
     // The regression: FlagMasthead's CTA scrolled off-screen with the
-    // masthead. Fixed: StickyNav's `position: sticky` keeps the CTA's
+    // masthead and nothing took its place. StickyNav's `position: sticky` keeps the CTA's
     // bounding box within the viewport at any scroll position, whatever
     // that viewport is for the active project.
     expect(linkBox!.y).toBeGreaterThanOrEqual(0);
@@ -215,6 +230,7 @@ test.describe('Banner sub-bar — one row at every width, for every status strin
         // load (round 6 caught this in local runs). Wait for the network to
         // go quiet first so nothing is left to overwrite the override.
         await page.waitForLoadState('networkidle', { timeout: 10000 }).catch(() => {});
+        await scrollPastMastheadCta(page);
 
         // Simulate the variant directly -- this spec is about layout
         // robustness to the STRING, not about reproducing the exact

@@ -18,6 +18,7 @@ import { lazyWithRetry } from '@/utils/lazyWithRetry';
 import { AdminTabFallback } from './AdminTabFallback';
 import { ClubDialogs } from './ClubDialogs';
 import { ClubShowsPanel } from './ClubShowsPanel';
+import { ClubVenueDetailsRow } from './ClubVenueDetailsRow';
 import { useClubDetailsState } from './useClubDetailsState';
 import { useLandOnClubTask } from './useLandOnClubTask';
 import { RevokeClubAuthorizationDialog } from './RevokeClubAuthorizationDialog';
@@ -121,6 +122,8 @@ const ClubDetails: React.FC<ClubDetailsProps> = ({ selectedClub }) => {
           </div>
         )}
 
+        {state.canEditClub && <ClubVenueDetailsRow onOpen={state.openVenueDetails} />}
+
         {/* Tabs Section */}
         <div
           ref={tabsRef}
@@ -205,6 +208,7 @@ const ClubDetails: React.FC<ClubDetailsProps> = ({ selectedClub }) => {
       <ClubDialogs
         club={selectedClub}
         showEditPanel={state.showEditPanel}
+        openOnVenues={state.openOnVenues}
         onCloseEditPanel={() => state.setShowEditPanel(false)}
         onSaveEdit={state.handleClubEditComplete}
         showPhotoDialog={state.showPhotoDialog}

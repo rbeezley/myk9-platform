@@ -3,7 +3,7 @@
  * removal. Companion to useAuth.signOutPeople.test.ts.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, renderHook, waitFor } from '@testing-library/react';
+import { act, renderHook } from '@testing-library/react';
 import { databaseManager } from '@myk9/replication';
 import type { User } from '@/types/user-types';
 
@@ -96,12 +96,16 @@ function expectNoContacts(users: User[]) {
 }
 const flush = () => new Promise(resolve => setTimeout(resolve, 20));
 
+// No wall-clock waits here (MYK9-3631): waitFor's 1s limit expired when a loaded CI
+// shard stalled. Each step is awaited instead, so only the test timeout applies.
 async function signOut(subscribers = 1) {
   const hooks = Array.from({ length: subscribers }, () => renderHook(() => useAuth()));
-  for (const { result } of hooks) await waitFor(() => expect(result.current.loading).toBe(false));
+  await act(async () => {});
+  for (const { result } of hooks) expect(result.current.loading).toBe(false);
   const runsBefore = peopleRedactionRunCount();
   act(() => auth.listener?.('SIGNED_OUT', null));
-  await vi.waitFor(() => expect(peopleRedactionRunCount()).toBeGreaterThan(runsBefore));
+  await vi.dynamicImportSettled();
+  expect(peopleRedactionRunCount()).toBeGreaterThan(runsBefore);
   await peopleRedactionSettled();
 }
 

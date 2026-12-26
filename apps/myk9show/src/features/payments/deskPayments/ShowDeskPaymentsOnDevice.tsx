@@ -59,7 +59,7 @@ export function ShowDeskPaymentsOnDevice({
         <>
           <p className="mt-1 text-sm text-muted-foreground">
             {summary.length > 0 ? `${summary.join(', ')}. ` : ''}
-            Until the server confirms them, the payment totals may not include them. Do not record
+            Until myK9Show confirms them, the payment totals may not include them. Do not record
             them again, and keep this device until they are confirmed.
           </p>
           <ul className="mt-3 space-y-3 text-sm">

@@ -198,7 +198,7 @@ if review_has_findings "$VERDICT"; then
     PR="$("$GH" pr view --json number -q .number)"
     COVERAGE=""
     if review_finished; then COVERAGE="Coverage: complete from ${COVERED_FROM:0:9}"; fi
-    if ! "$GH" pr comment "$PR" --body "$(printf 'Agy findings for %s (not gate evidence):\n%s\n\n%s\n' "${HEAD_SHA:0:9}" "$COVERAGE" "$VERDICT")"; then
+    if ! review_post_comment "$GH" "$PR" "$(printf 'Agy findings for %s (not gate evidence):\n%s\n\n%s\n' "${HEAD_SHA:0:9}" "$COVERAGE" "$VERDICT")"; then
       echo "agy-review: findings were NOT posted (gh failed). Exit 2; nothing recorded. Re-run once gh works." >&2
       exit 2
     fi

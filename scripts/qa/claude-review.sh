@@ -321,7 +321,7 @@ if review_has_findings "$VERDICT"; then
   if [ "$POST" = 1 ]; then
     # A lost findings comment is not cosmetic: the findings would exist only
     # in a local log (Codex review of #2115, P2).
-    if ! "$GH" pr comment "$PR" --body "$(printf 'Claude findings for %s (not gate evidence):\n\n%s\n' "${HEAD_SHA:0:9}" "$VERDICT")"; then
+    if ! review_post_comment "$GH" "$PR" "$(printf 'Claude findings for %s (not gate evidence):\n\n%s\n' "${HEAD_SHA:0:9}" "$VERDICT")"; then
       echo "claude-review: findings were NOT posted (gh failed). Exit 2; nothing recorded — re-run once gh works." >&2
       exit 2
     fi

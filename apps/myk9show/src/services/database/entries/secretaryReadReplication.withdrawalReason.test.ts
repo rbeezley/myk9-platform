@@ -45,6 +45,15 @@ describe('withdrawal reason code read from the replicated row (MYK9-2741)', () =
     expect(toSecretaryEntry(replicated({}), relations).withdrawal_reason_code).toBeNull();
   });
 
+  it('reads left_before_acceptance from the row, and a masked or missing one as false (MYK9-3567)', () => {
+    const read = (extra: Record<string, unknown>) =>
+      toSecretaryEntry(replicated(extra), relations).left_before_acceptance;
+    expect(read({ left_before_acceptance: true })).toBe(true);
+    expect(read({ leftBeforeAcceptance: true })).toBe(true);
+    expect(read({ left_before_acceptance: null })).toBe(false);
+    expect(read({})).toBe(false);
+  });
+
   it('ignores a side-read code and keeps the refund decision unknown when the side read failed', () => {
     const failed = toSecretaryEntry(replicated({ withdrawal_reason_code: 'in_season' }), {
       ...relations,

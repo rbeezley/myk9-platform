@@ -85,6 +85,8 @@ export const mapReplicatedEntryToDbRow = (
       awaiting_registration_number: 'awaitingRegistrationNumber',
       // MYK9-2786: the server says the dog is done in this class, without the outcome.
       is_finished: 'isFinished',
+      // MYK9-3567: withdrawn or pulled before anyone accepted it.
+      left_before_acceptance: 'leftBeforeAcceptance',
     }),
     check_in_status: entry.checkInStatus ?? entry.check_in_status ?? null,
     discount_amount: entry.discountAmount ?? entry.discount_amount ?? null,

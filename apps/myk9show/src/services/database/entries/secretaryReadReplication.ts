@@ -331,6 +331,8 @@ export function toSecretaryEntry(
     withdrawal_reason_code: stringFrom(
       replicatedField(entry, 'withdrawalReasonCode', 'withdrawal_reason_code')
     ),
+    left_before_acceptance:
+      replicatedField(entry, 'leftBeforeAcceptance', 'left_before_acceptance') === true,
     withdrawn_at: pullMetadata?.withdrawn_at ?? null,
     payment_method: entry.paymentMethod ?? null,
     refund_amount: numberFrom(replicatedField(entry, 'refundAmount', 'refund_amount')),

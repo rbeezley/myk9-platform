@@ -1,0 +1,5 @@
+{
+  "issue": "MYK9-3485",
+  "kb": 6,
+  "reason": "Cannot shrink: this is app code already on main. A build of main at 07d5027b9 measured the precache at 13,199.3 KB against a 13,197.2 KB cap, 2.1 KB over; 6 KB clears that."
+}

@@ -28,6 +28,13 @@ vi.mock('@/store/trialStore', () => ({
 vi.mock('@/services/database/entries/scoreAudit', () => ({
   getFileScoreChangesSince: mocks.getChanges,
 }));
+// The incident log, read and empty: an unread one recommends no step at all.
+vi.mock('./useFinishIncidents', () => ({
+  useFinishIncidents: () => ({
+    status: 'read' as const,
+    summary: { reportableCount: 0, urgentCount: 0 },
+  }),
+}));
 vi.mock('@/hooks/mutations/useResultSubmission', () => ({
   useResultSubmissions: () => ({ data: mocks.submissions() }),
 }));
@@ -108,6 +115,11 @@ describe('ResultsFinishRow results file freshness', () => {
     mocks.getChanges.mockRejectedValue(new Error('offline'));
     renderRow();
     expect(await screen.findByText(COULD_NOT_CHECK)).toBeInTheDocument();
+    // Not a tick, so the list never says every check is done over it.
+    const line = screen.getByText(FILE_LINE).closest('li') as HTMLElement;
+    expect(within(line).queryByLabelText('Done')).toBeNull();
+    expect(screen.queryByText(/Every check myK9 can make is done/)).toBeNull();
+    expect(screen.getByText('1 not checked')).toBeInTheDocument();
   });
 
   it('cannot tell while a score change waits in this device queue, and does not read', async () => {
@@ -154,7 +166,7 @@ describe('ResultsFinishRow results file freshness', () => {
     mocks.submissions.mockReturnValue([]);
     renderRow();
     expect(mocks.getChanges).not.toHaveBeenCalled();
-    expect(screen.getByRole('link', { name: 'Submit to AKC' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Send results to AKC' })).toBeInTheDocument();
   });
 });
 

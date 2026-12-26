@@ -1,11 +1,12 @@
 import type { DeleteBlockedAction } from './DeleteObjectDialogView';
 import { getShowEditHref } from '@/components/shows/showEditRoutes';
-import type { DeleteObjectKind, DeleteTarget } from './deleteTypes';
+import type { DeleteObjectKind, DeletePreview, DeleteTarget } from './deleteTypes';
 
 /** Where a blocked delete points: the Edit show panel (Status: Cancelled), or Withdraw / Pull on the entries page. */
 export function blockedActionFor(
   kind: DeleteObjectKind,
-  targets: readonly DeleteTarget[]
+  targets: readonly DeleteTarget[],
+  preview?: DeletePreview
 ): DeleteBlockedAction | undefined {
   const first = targets[0];
   if (!first || targets.length !== 1) return undefined;
@@ -25,7 +26,8 @@ export function blockedActionFor(
       to: `/shows/${encodeURIComponent(showId)}/entries?queue=all&entry=${encodeURIComponent(first.id)}`,
     };
   }
-  if ((kind === 'trial' || kind === 'class') && showId) {
+  // A scored entry blocks for good (MYK9-3544), so there is nowhere to send them.
+  if ((kind === 'trial' || kind === 'class') && showId && !preview?.scored) {
     return { to: `/shows/${showId}/entries` };
   }
   return undefined;

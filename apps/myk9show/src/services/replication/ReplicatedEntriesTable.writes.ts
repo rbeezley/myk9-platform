@@ -15,7 +15,7 @@ import {
 import { COLD_ENTRY_ROW_SELECT } from './ReplicatedEntriesTable.coldReadColumns';
 import { buildRingsideRpcFields, RINGSIDE_RPC_FUNCTION } from './ringsideEntryRpc';
 import { ringTimeClearPayload, staleRingTimeClear } from './entryRingTime';
-import { clearStalePullSource } from './ReplicatedEntriesTable.support';
+import { clearStalePullSource, leftBeforeAcceptancePatch } from './ReplicatedEntriesTable.support';
 import { ReplicatedEntriesSync } from './ReplicatedEntriesTable.sync';
 
 export abstract class ReplicatedEntriesWrites extends ReplicatedEntriesSync {
@@ -86,6 +86,7 @@ export abstract class ReplicatedEntriesWrites extends ReplicatedEntriesSync {
       status,
       entryStatus: status,
       entry_status: status,
+      ...leftBeforeAcceptancePatch(entry, { entryStatus: status }),
       _lastModified: new Date(),
       _syncStatus: 'pending',
     };
@@ -189,6 +190,7 @@ export abstract class ReplicatedEntriesWrites extends ReplicatedEntriesSync {
       ...entry,
       ...updates,
       ...clearStalePullSource(entry, updates),
+      ...leftBeforeAcceptancePatch(entry, updates),
       _lastModified: new Date(),
       _syncStatus: 'pending',
     };
@@ -289,6 +291,7 @@ export abstract class ReplicatedEntriesWrites extends ReplicatedEntriesSync {
         ...updates,
         ...ringTimeClear,
         ...clearStalePullSource(entry, updates),
+        ...leftBeforeAcceptancePatch(entry, updates),
         _lastModified: new Date(),
         _syncStatus: 'pending',
       };

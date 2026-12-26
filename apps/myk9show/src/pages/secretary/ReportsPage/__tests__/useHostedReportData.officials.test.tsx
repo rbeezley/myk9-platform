@@ -11,8 +11,9 @@ const useTrialOfficialsMock = vi.fn();
 vi.mock('@/hooks/queries/useTrialOfficials', () => ({
   useTrialOfficials: (...args: unknown[]) => useTrialOfficialsMock(...args),
 }));
+const useEntryFormDataMock = vi.fn();
 vi.mock('@/hooks/queries/useEntryFormData', () => ({
-  useEntryFormData: () => ({ readiness: {}, dogs: [], trials: [] }),
+  useEntryFormData: (options: unknown) => useEntryFormDataMock(options),
 }));
 vi.mock('../useWaitlistReportQuery', () => ({
   useWaitlistReportQuery: () => ({
@@ -60,6 +61,8 @@ function run(reportType: string, trialId: string | undefined) {
 describe('useHostedReportData officials (MYK9-1386)', () => {
   beforeEach(() => {
     useTrialOfficialsMock.mockReset();
+    useEntryFormDataMock.mockReset();
+    useEntryFormDataMock.mockReturnValue({ readiness: {}, dogs: [], trials: [] });
   });
 
   it('returns the officials for the chair report with a trial selected, once settled', () => {
@@ -117,5 +120,32 @@ describe('useHostedReportData officials (MYK9-1386)', () => {
 
     expect(useTrialOfficialsMock).toHaveBeenCalledWith('show-1', false);
     expect(result.current.officials).toBeUndefined();
+  });
+});
+
+// MYK9-3572: the AKC entry form prints the Secretary in its header.
+describe('useHostedReportData entry form Secretary', () => {
+  const settled = { hasData: true, isPlaceholderData: false, fetchStatus: 'idle', isError: false };
+
+  function entryForm(secretaryRead: Record<string, unknown>) {
+    useEntryFormDataMock.mockReturnValue({
+      readiness: settled,
+      secretaryRead: { ...settled, ...secretaryRead },
+      dogs: [],
+      trials: [],
+    });
+    useTrialOfficialsMock.mockReturnValue(queryResult({}));
+    return run('akc-scent-work-entry-form', undefined).result.current;
+  }
+
+  it('asks for the Secretary and holds Print while they are re-read', () => {
+    expect(entryForm({ fetchStatus: 'fetching' }).hostedState).toBe('refreshing');
+    expect(useEntryFormDataMock).toHaveBeenCalledWith(
+      expect.objectContaining({ withSecretary: true })
+    );
+  });
+
+  it('prints a blank Secretary rather than blocking when the read failed', () => {
+    expect(entryForm({ hasData: false, isError: true }).hostedState).toBe('ready');
   });
 });

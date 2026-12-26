@@ -142,7 +142,7 @@
     "Drag … to change run order",
     "It stays out of the way until you use it",
     "click the class, then press Edit class",
-    "Submit to AKC (or UKC, or ASCA",
+    "Send results to AKC (or UKC, or ASCA",
     "If the registry accepts electronic submission (AKC",
     "If Send to AKC is greyed out",
     "If the registry files manually (UKC, ASCA",
@@ -1081,8 +1081,20 @@
         "why": "unreachable"
       },
       {
-        "text": "Print results for initials",
+        "text": "Print for initials",
         "why": "unreachable"
+      },
+      {
+        "text": "Judging",
+        "why": "unreachable"
+      },
+      {
+        "text": "Nothing to finish yet",
+        "why": "unreachable"
+      },
+      {
+        "text": "Send results to AKC",
+        "why": "not-yet-walked"
       },
       {
         "text": "Record signature",

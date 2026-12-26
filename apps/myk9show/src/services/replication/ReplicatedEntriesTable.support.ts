@@ -103,3 +103,45 @@ export function clearStalePullSource(
   if (nextStatus === currentStatus) return {};
   return { checkInPulledBy: null, check_in_pulled_by: null } as Partial<ReplicatedEntry>;
 }
+
+/**
+ * MYK9-3567: the statuses of an entry nobody has accepted. The same list as
+ * `stamp_entry_withdrawn_at()` in the database, which decides the stored value.
+ */
+export const NEVER_ACCEPTED_ENTRY_STATUSES: ReadonlySet<string> = new Set([
+  'no-status',
+  'draft',
+  'submitted',
+  'waitlisted',
+  'paid',
+  'pending-payment',
+  'promotion-expired',
+  'not_accepted',
+]);
+
+const hasLeft = (status: string | undefined): boolean =>
+  status === 'withdrawn' || status === 'scratched';
+
+/**
+ * MYK9-3567: what the server's trigger will stamp for a status write, for the LOCAL row only
+ * (never in an upload payload: the column is server-owned), so a report printed before the write
+ * uploads already leaves a never-accepted entry out, and counts one that was put back.
+ *
+ * A dog already flagged `pulled` may have been checked in first. Only the server knows
+ * (`check_in_status_before_pull`), so it stays counted here until the server's value downloads.
+ */
+export function leftBeforeAcceptancePatch(
+  current: ReplicatedEntry,
+  next: Partial<ReplicatedEntry>
+): Partial<ReplicatedEntry> {
+  const nextStatus = next.entryStatus ?? next.entry_status ?? next.status;
+  if (nextStatus === undefined) return {};
+  const currentStatus = current.entryStatus ?? current.entry_status ?? current.status;
+  if (hasLeft(nextStatus) && hasLeft(currentStatus)) return {};
+  const checkIn = current.checkInStatus ?? current.check_in_status ?? 'no-status';
+  const value =
+    hasLeft(nextStatus) &&
+    NEVER_ACCEPTED_ENTRY_STATUSES.has(currentStatus ?? '') &&
+    checkIn === 'no-status';
+  return { leftBeforeAcceptance: value, left_before_acceptance: value };
+}

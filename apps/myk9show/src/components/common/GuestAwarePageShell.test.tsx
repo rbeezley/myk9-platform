@@ -1,5 +1,6 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { render, screen } from '@/test/utils/testUtils';
+import { EmbeddedDetailProvider } from '@/components/layout/embeddedDetail';
 import { GuestAwarePageShell } from './GuestAwarePageShell';
 
 const state = vi.hoisted(() => ({
@@ -42,5 +43,14 @@ describe('GuestAwarePageShell header clearance (MYK9-3548)', () => {
   it('adds nothing while the stale-schema banner already clears the header', () => {
     state.stale = true;
     expect(renderShell()).not.toHaveClass(CLEARANCE);
+  });
+
+  it('adds nothing inside a split pane, where the outer page has already cleared it', () => {
+    render(
+      <EmbeddedDetailProvider value>
+        <GuestAwarePageShell>content</GuestAwarePageShell>
+      </EmbeddedDetailProvider>
+    );
+    expect(screen.getByText('content')).not.toHaveClass(CLEARANCE);
   });
 });

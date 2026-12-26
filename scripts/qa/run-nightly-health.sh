@@ -42,6 +42,12 @@ if [[ "$SKIP_VITEST" != 'true' ]]; then
     src/hooks/useInfiniteScroll.performanceCaching.test.ts
 fi
 
+# MYK9-3582: sweep the built app, as the PR checks do. A cold dev server compiles each page on
+# first visit, which failed healthy routes as blank or unsettled.
+echo '=== Nightly health: build myK9Show ==='
+NODE_OPTIONS="${NODE_OPTIONS:---max-old-space-size=6144}" pnpm --dir apps/myk9show build
+export PLAYWRIGHT_APP_SERVER=preview
+
 # walkRegressionCanaries pins walk-verified fixes (MYK9-730). Read-only. In CI it
 # runs on the seeded isolated stack with MYK9_PLAYWRIGHT_REGRESSION_ENABLED=true,
 # where a canary with no qualifying row FAILS (MYK9-1467); without that flag it

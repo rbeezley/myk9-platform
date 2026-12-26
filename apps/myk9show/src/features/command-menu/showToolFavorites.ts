@@ -16,11 +16,6 @@ export { MY_TOOLS_GROUP_ID };
 export const MY_TOOLS_HEADING = 'My Tools';
 export const MY_TOOLS_VALUE_PREFIX = `${MY_TOOLS_GROUP_ID}:`;
 
-/** The most ids kept, a guard against a damaged copy rather than a limit she meets. */
-const MAX_SAVED = 100;
-/** A catalogue id is short lowercase words joined by hyphens; anything else is never saved. */
-const TOOL_ID = /^[a-z0-9-]{1,80}$/;
-
 const ROUTINE_GROUPS: ReadonlySet<string> = new Set(
   SHOW_CATALOGUE_GROUPS.map(group => group.id).filter(id => id !== CLOSE_SHOW_GROUP_ID)
 );
@@ -37,101 +32,18 @@ export function isFavoriteEligible(
   return ROUTINE_GROUPS.has(action.group) && !action.destructive && !action.roleLocked;
 }
 
-/** The saved list: ids in the order she starred them, and when the list last changed (ms). */
-export interface FavoritesRecord {
-  ids: string[];
-  changedAt: number;
-}
-
-/** The device copy adds whether the server has it yet, and whether she has ever starred a tool. */
-export interface DeviceFavorites extends FavoritesRecord {
-  pending: boolean;
-  /** Set by the first star; the first-use tip never comes back after it. */
-  starredOnce: boolean;
-  /**
-   * Starred before this device ever had a list: `ids` are additions to the account's list, not the
-   * whole of it (MYK9-3574). Cleared once the two are settled.
-   */
-  unmerged?: true | undefined;
-}
-
-export const EMPTY_FAVORITES: DeviceFavorites = {
-  ids: [],
-  changedAt: 0,
-  pending: false,
-  starredOnce: false,
-};
-
-/** The ids worth keeping from untrusted input, in order, once each. */
-export function cleanIds(value: unknown): string[] {
-  if (!Array.isArray(value)) return [];
-  const seen = new Set<string>();
-  for (const id of value) {
-    if (typeof id === 'string' && TOOL_ID.test(id) && !seen.has(id)) seen.add(id);
-    if (seen.size >= MAX_SAVED) break;
-  }
-  return [...seen];
-}
-
-/** A saved record read back from the server or the device, or null when it is not one. */
-export function parseRecord(value: unknown): FavoritesRecord | null {
-  if (!value || typeof value !== 'object') return null;
-  const { ids, changedAt } = value as Record<string, unknown>;
-  if (!Array.isArray(ids) || typeof changedAt !== 'number' || !Number.isFinite(changedAt)) {
-    return null;
-  }
-  return { ids: cleanIds(ids), changedAt };
-}
+export {
+  cleanIds,
+  parseRecord,
+  EMPTY_ID_LIST as EMPTY_FAVORITES,
+  reconcileIdList as reconcileFavorites,
+  type DeviceIdList as DeviceFavorites,
+  type IdListRecord as FavoritesRecord,
+} from '@/services/preferences/syncedIdList';
 
 /** Adds the id at the end, or removes it: the list keeps the order she starred in. */
 export function toggleId(ids: readonly string[], id: string): string[] {
   return ids.includes(id) ? ids.filter(other => other !== id) : [...ids, id];
-}
-
-export interface ReconcileResult {
-  device: DeviceFavorites;
-  /** The list to send to the server, when this device holds the newer one. */
-  push: FavoritesRecord | null;
-}
-
-/**
- * The newer list wins as a whole, except on a device that never had one: its stars are added to the
- * account's list. A device change the server has not accepted yet is pushed unless
- * the server's list changed later (another device starred meanwhile); otherwise the server's list
- * replaces the device copy. A server with no list keeps the device's.
- */
-export function reconcileFavorites(
-  device: DeviceFavorites,
-  server: FavoritesRecord | null
-): ReconcileResult {
-  if (device.unmerged && server) {
-    const merged = {
-      ids: cleanIds([...server.ids, ...device.ids]),
-      // Later than both, so other devices and this one's other tabs adopt it.
-      changedAt: Math.max(device.changedAt, server.changedAt) + 1,
-    };
-    return {
-      device: { ...merged, pending: true, starredOnce: true },
-      push: merged,
-    };
-  }
-  if (device.pending && (!server || device.changedAt >= server.changedAt)) {
-    // With no account list to add to, this device's list is the whole of it from here on.
-    const { unmerged: _settled, ...settled } = device;
-    return { device: settled, push: { ids: device.ids, changedAt: device.changedAt } };
-  }
-  if (!server || server.changedAt <= device.changedAt) {
-    return { device: { ...device, pending: false }, push: null };
-  }
-  return {
-    device: {
-      ids: server.ids,
-      changedAt: server.changedAt,
-      pending: false,
-      starredOnce: device.starredOnce || server.ids.length > 0,
-    },
-    push: null,
-  };
 }
 
 /**

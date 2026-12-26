@@ -33,7 +33,7 @@ import type { AKCResultStatus, AKCSubmissionEntry } from '../types';
  */
 export type AKCOutcomeInput = Pick<
   AKCSubmissionEntry,
-  'resultStatus' | 'entryStatus' | 'checkInStatus' | 'finalPlacement'
+  'resultStatus' | 'entryStatus' | 'checkInStatus' | 'finalPlacement' | 'leftBeforeAcceptance'
 >;
 
 /**
@@ -106,7 +106,9 @@ const WITHDRAWN_ENTRY_STATUSES = new Set(['withdrawn', 'scratched']);
  * different class (where it appears under its new class instead).
  *
  * These differ from `withdrawn` / `scratched` / `absent`, which ARE reported:
- * those dogs held an accepted entry and AKC accounts for them.
+ * those dogs held an accepted entry and AKC accounts for them. A withdrawn or
+ * scratched row that left BEFORE anyone accepted it (`leftBeforeAcceptance`,
+ * MYK9-3567) never held one, so it is not reported either.
  *
  * A pending REQUEST — 'move-up-requested' — is not in
  * this set. The entry is live until a secretary acts on the request.
@@ -146,7 +148,8 @@ export function classifyAKCEntryOutcome(entry: AKCOutcomeInput): AKCEntryOutcome
   // the one direction of this call that cannot be undone by a re-send.
   if (
     (result == null || !RECORDED_RESULTS.has(result)) &&
-    NON_PARTICIPATING_ENTRY_STATUSES.has(entryStatus)
+    (NON_PARTICIPATING_ENTRY_STATUSES.has(entryStatus) ||
+      (entry.leftBeforeAcceptance === true && WITHDRAWN_ENTRY_STATUSES.has(entryStatus)))
   ) {
     return 'excluded';
   }

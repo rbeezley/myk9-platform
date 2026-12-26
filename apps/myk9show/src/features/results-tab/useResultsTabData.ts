@@ -272,6 +272,9 @@ function useResultsTabRows(
     paymentDue,
     /** The entries read's own state: false while it failed or is stale (MYK9-2427). */
     entriesReadable: flaggedPulls.status === 'read',
+    /** The show's status and close record, as this device holds it (MYK9-3591). */
+    showStatus: showQuery.data?.status ?? null,
+    closedAt: showQuery.data?.closedAt ?? null,
     /** The show's first day, which the leaderboard counts competition days from. */
     showStartDate: showQuery.data?.startDate ?? null,
     /** The show ranks by points (nationals); null while the show row is unread. */

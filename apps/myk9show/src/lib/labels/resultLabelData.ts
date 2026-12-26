@@ -55,7 +55,9 @@ export function entryGetsResultLabel(
   entry: Pick<ReportEntry, 'resultText' | 'entryStatus' | 'checkInStatus' | 'finalPlacement'>
 ): boolean {
   if (entry.checkInStatus?.trim().toLowerCase() === 'pulled') return false;
-  return reportEntryOutcome(entry) !== 'withdrawn';
+  // MYK9-3567: one withdrawn before acceptance is `excluded` from the reports, and it never ran
+  // either, so it is judged here as the plain withdrawal it still is.
+  return reportEntryOutcome({ ...entry, leftBeforeAcceptance: false }) !== 'withdrawn';
 }
 
 /**

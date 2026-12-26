@@ -1,3 +1,4 @@
+import { UNRESOLVED_TIE_LABEL } from '@myk9/core';
 import { expect, test, type Page } from '@playwright/test';
 import { isIsolatedTarget } from '../helpers/isolatedFixtures';
 import { installSharedStagingWriteGuard } from '../helpers/sharedStagingWriteGuard';
@@ -134,3 +135,28 @@ test('a finished class without judge initials is not cut off at 200% text', asyn
   ).toBeVisible();
   await expect.poll(() => cutOff(panel)).toEqual([]);
 });
+
+// MYK9-3552: seven columns side by side scrolled sideways on a phone, hiding Time, Faults and Fix.
+// The clipping check above measures at 200% text only, where the rows were already stacked.
+for (const width of [320, 390]) {
+  test(`a finished class's results need no sideways scroll at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 740 });
+    await installSharedStagingWriteGuard(page);
+    await signInAsSecretary(
+      page,
+      `/shows/${LIVE_SECRETARY_SHOW_ID}?focus=${FINISHED_CLASS_ID}&anchor=${FINISHED_CLASS_ID}`
+    );
+    const scores = page.getByTestId('cockpit-inline-focus').getByRole('table');
+    await expect(scores.getByRole('link', { name: /^Fix score for/ }).first()).toBeVisible({
+      timeout: 90_000,
+    });
+    await expect(scores.getByText('0:52.40')).toBeVisible();
+    await expect.poll(() => cutOff(scores)).toEqual([]);
+    // An unresolved tie makes the place label long. No seeded class has one, so write it in: the
+    // dog's name must drop to its own line, not be squeezed into what is left beside it.
+    const cells = scores.getByRole('row').nth(1).getByRole('cell');
+    await cells.first().evaluate((el, label) => (el.textContent = label), UNRESOLVED_TIE_LABEL);
+    await expect.poll(async () => (await cells.nth(2).boundingBox())?.width).toBeGreaterThan(90);
+    await expect.poll(() => cutOff(scores)).toEqual([]);
+  });
+}

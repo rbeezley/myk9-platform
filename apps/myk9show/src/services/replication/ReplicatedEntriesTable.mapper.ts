@@ -30,6 +30,15 @@ function isFinishedColumn(row: unknown): boolean | undefined {
 }
 
 /**
+ * `left_before_acceptance` (MYK9-3567) from a view row, or undefined when the view lacks it or
+ * masks it (NULL), which reads as "it held an accepted entry".
+ */
+function leftBeforeAcceptanceColumn(row: unknown): boolean | undefined {
+  const value = (row as Record<string, unknown>).left_before_acceptance;
+  return typeof value === 'boolean' ? value : undefined;
+}
+
+/**
  * Database row type from Supabase schema.
  */
 
@@ -172,6 +181,13 @@ export interface ReplicatedEntry {
    */
   isFinished?: boolean | undefined;
   is_finished?: boolean | undefined;
+  /**
+   * MYK9-3567: this withdrawn or scratched entry left before anyone accepted it, so the AKC and
+   * UKC reports and fees leave it out. Server-stamped: never projected back in
+   * `entryToSupabaseRow`. A local status write predicts it (`leftBeforeAcceptancePatch`).
+   */
+  leftBeforeAcceptance?: boolean | undefined;
+  left_before_acceptance?: boolean | undefined;
 
   // MYK9-1473: read-only tie state, derived by the server's placement recalculation. Never part of
   // `entryToSupabaseRow`: a write carrying either column is refused by the direct-write guard.
@@ -507,6 +523,8 @@ export function rowToEntry(row: EntryRow): ReplicatedEntry {
     awaiting_registration_number: awaitingRegistrationNumberColumn(row),
     isFinished: isFinishedColumn(row),
     is_finished: isFinishedColumn(row),
+    leftBeforeAcceptance: leftBeforeAcceptanceColumn(row),
+    left_before_acceptance: leftBeforeAcceptanceColumn(row),
     // MYK9-1473. `optionalColumn` on purpose: until the migration is pushed the view does not
     // return these, and the generated row type cannot know them. Absent reads as no tie.
     placementTie: optionalColumn(row, 'placement_tie'),

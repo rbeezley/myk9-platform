@@ -139,6 +139,11 @@ export function FieldGuideBody({ data, tokens }: Props) {
     </Text>,
   ]);
 
+  const classNotes = trials.flatMap(trial => {
+    const labels = trial.judgeGrid ? '' : trial.classLabels.join(' · ');
+    return labels || trial.classFees || trial.waitlist ? [{ trial, labels }] : [];
+  });
+
   return (
     <Page
       size="LETTER"
@@ -179,9 +184,6 @@ export function FieldGuideBody({ data, tokens }: Props) {
       {trials.length > 0 && (
         <View style={section}>
           {trials.map((trial, i) => {
-            const elements = [
-              ...new Set((data.trials[i]?.classes ?? []).map(c => c.element).filter(Boolean)),
-            ].join(', ');
             return (
               <Fragment key={i}>
                 <View wrap={false}>
@@ -208,10 +210,9 @@ export function FieldGuideBody({ data, tokens }: Props) {
                         )}
                       </Text>
                     </View>
-                    <Text style={{ width: 90 }}>{elements}</Text>
                     <View style={{ flex: 1 }}>
                       {trial.judges.map((judge, ji) => (
-                        <Text key={ji}>{judgeBlockText(judge)}</Text>
+                        <Text key={ji}>{judgeBlockText(judge, trial)}</Text>
                       ))}
                     </View>
                   </View>
@@ -239,15 +240,16 @@ export function FieldGuideBody({ data, tokens }: Props) {
           </View>
         ))}
 
-      {trials.length > 0 && (
+      {/* MYK9-3485: a trial with a grid above lists no classes again; only its fees and waitlist. */}
+      {classNotes.length > 0 && (
         <View style={section}>
-          {trials.map((trial, i) => (
+          {classNotes.map(({ trial, labels }, i) => (
             <View key={i} style={{ marginBottom: 6 }} wrap={false}>
               {i === 0 && <Text style={heading}>Classes</Text>}
               <Text style={{ fontWeight: 700, marginBottom: 1 }}>
                 {trial.name} — {trial.date}
               </Text>
-              {trial.classLabels.length > 0 && text(trial.classLabels.join(' · '))}
+              {labels ? text(labels) : null}
               {trial.classFees && text(trial.classFees)}
               {trial.waitlist && text(trial.waitlist)}
             </View>

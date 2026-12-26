@@ -185,6 +185,17 @@ describe('BrowseClubsPage signed-out directory (MYK9-747)', () => {
     expect(screen.queryByText('No clubs yet')).not.toBeInTheDocument();
   });
 
+  // MYK9-3586: signed out there is no app shell to clear the fixed header.
+  it('clears the fixed header', () => {
+    getPublicDirectoryClubs.mockReturnValue(new Promise(() => {}));
+
+    render(<BrowseClubsPage />, { initialRoute: '/clubs' });
+
+    expect(screen.getByTestId('app-shell-page')).toHaveClass(
+      'pt-[calc(var(--app-header-height,3rem)+var(--app-shell-page-gap,1.5rem))]'
+    );
+  });
+
   it('keeps the replica path for a signed-in viewer', async () => {
     auth.value = {
       user: { id: 'user-1', is_anonymous: false },

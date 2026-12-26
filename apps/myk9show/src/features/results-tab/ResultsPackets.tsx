@@ -4,6 +4,8 @@ import { useLocation } from 'react-router-dom';
 import { buildJudgeRecords } from '@/features/show-map/cockpit/trialPacket/judgeRecord';
 import { useJudgeSignOffMutations } from '@/features/show-map/useJudgeSignOffMutations';
 import { TrialPacketPanel } from '@/features/show-map/cockpit/trialPacket/TrialPacketPanel';
+import { isShowClosedOut } from '@/features/show-workbench/showCloseOutShow';
+import { canCloseShowStatus } from '@/features/show-workbench/reopenShow';
 import { useFastShowDetails } from '@/hooks/useFastShowDetails';
 import type { SecretaryEntry } from '@/services/database/entries';
 import type { CloseoutFlaggedPulls } from '@/features/show-closeout/useCloseoutFlaggedPulls';
@@ -37,6 +39,8 @@ export function ResultsPackets({
   flaggedPulls,
   paymentDue,
   entriesReadable,
+  showStatus,
+  closedAt,
   timeZone,
   headerAction,
 }: {
@@ -48,6 +52,9 @@ export function ResultsPackets({
   flaggedPulls: CloseoutFlaggedPulls;
   paymentDue: PaymentDueRead;
   entriesReadable: boolean;
+  /** The show's status on this device; absent = read the page's show. */
+  showStatus?: string | null | undefined;
+  closedAt?: string | null | undefined;
   timeZone: string;
   /** Beside the "Finish the show" heading (Show Stats, MYK9-3249). */
   headerAction?: ReactNode;
@@ -89,6 +96,8 @@ export function ResultsPackets({
       onUndo={(classId, id) => signOff.clearSignOff({ classIds: [classId], registryId: id })}
     />
   );
+  // One status for both close checks: the replica's, else the one the page already holds.
+  const status = showStatus ?? show?.status;
   return (
     <>
       <ResultsFinishRow
@@ -102,6 +111,10 @@ export function ResultsPackets({
         entriesReadable={entriesReadable}
         onOpenAfterShow={trialId => setPacket({ kind: 'after-show', trialId })}
         headerAction={headerAction}
+        closed={isShowClosedOut(status)}
+        unpublished={!!status && !canCloseShowStatus(status)}
+        statusUnknown={!status}
+        closedAt={closedAt}
         judgeDays={
           records.length > 0 || unjudged.length > 0
             ? { dayKeyByClassId, rows: judgeDayRows }

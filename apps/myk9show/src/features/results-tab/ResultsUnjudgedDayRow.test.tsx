@@ -54,15 +54,15 @@ function outlined(): HTMLElement[] {
 }
 
 describe('ResultsUnjudgedDayRow', () => {
-  it('shows one outline action when Record initials and Set judge are both offered', () => {
+  it('makes Set judge the one outline action, with recording still offered quietly', () => {
     renderRow(makeGroup());
 
     const record = screen.getByRole('button', { name: /Record/ });
     const setJudge = screen.getByRole('link', { name: /Set judge/ });
 
-    expect(outlined()).toEqual([record]);
-    expect(setJudge).not.toHaveClass('border-border');
-    expect(setJudge).toHaveClass('min-h-11');
+    expect(outlined()).toEqual([setJudge]);
+    expect(record).not.toHaveClass('border-border');
+    expect(record).toHaveClass('min-h-11');
   });
 
   it('keeps Set judge as the outline action when Record initials is not showing', () => {
@@ -74,7 +74,7 @@ describe('ResultsUnjudgedDayRow', () => {
     expect(setJudge).toHaveClass('min-h-11');
   });
 
-  it('drops Set judge to ghost when Mark complete first is the outline action', () => {
+  it('keeps Mark complete first quiet beside Set judge', () => {
     renderRow(
       makeGroup({
         recordClassIds: [],
@@ -84,9 +84,9 @@ describe('ResultsUnjudgedDayRow', () => {
 
     const markComplete = screen.getByRole('link', { name: /Mark complete first/ });
     const setJudge = screen.getByRole('link', { name: /Set judge/ });
-    expect(outlined()).toEqual([markComplete]);
-    expect(setJudge).not.toHaveClass('border-border');
-    expect(setJudge).toHaveClass('min-h-11');
+    expect(outlined()).toEqual([setJudge]);
+    expect(markComplete).not.toHaveClass('border-border');
+    expect(markComplete).toHaveClass('min-h-11');
   });
 
   it('keeps Set judge as the outline action after sign-off, with Undo quiet', () => {

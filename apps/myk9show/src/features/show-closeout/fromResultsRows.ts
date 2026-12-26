@@ -18,15 +18,19 @@ export function resultsRowToLeftClass(row: ResultsClassRow): WhatIsLeftClass {
     scoredCount: row.scoredCount,
     releasedAt: row.releasedAt,
     phase: row.phase,
+    // Show Desk's own gates for checking and posting a scored class.
+    ...(row.phase === 'needs-checking' && (!row.statusCompleted || row.resultsCanonical === null)
+      ? { postBlocked: true as const }
+      : {}),
     takesJudgeSignOff: row.takesJudgeSignOff,
     judgeSignedOffAt: row.judgeSignedOffAt,
   };
 }
 
 /**
- * What the Results tab's rows leave to do. The tab carries no incidents or submissions, so only
+ * What the Results tab's rows leave to do. The rows carry no incidents or submissions, so only
  * the class lines are answered here; the rest report unknown rather than nothing, unless the
- * caller passes the send records (and the score history) it has read. Pass the show's trials to
+ * caller passes the send records, score history or incident summary it has read. Pass the show's trials to
  * get each registry's own lines, and the shared flag read (`useCloseoutFlaggedPulls`, MYK9-2180)
  * for the unconfirmed pull flags; without it there is no such line.
  */
@@ -37,7 +41,7 @@ export function calculateResultsRowsLeft(
     WhatIsLeftInput,
     'submissions' | 'scoreChanges' | 'handlerClashes' | 'flaggedPulls' | 'paymentDue'
   > &
-    Partial<Pick<WhatIsLeftInput, 'entries'>> & {
+    Partial<Pick<WhatIsLeftInput, 'entries' | 'incidents'>> & {
       /** False = the entries read is stale or failed: the refund and review lines read unknown, whatever it holds. */
       entriesReadable?: boolean | undefined;
     } = {
@@ -48,7 +52,7 @@ export function calculateResultsRowsLeft(
     classes: rows.map(resultsRowToLeftClass),
     trials,
     entries: sent.entries ?? [],
-    incidents: null,
+    incidents: sent.incidents ?? null,
     submissions: sent.submissions,
     scoreChanges: sent.scoreChanges,
     handlerClashes: sent.handlerClashes,

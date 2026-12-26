@@ -65,7 +65,7 @@ async function fetchAKCSubmissionData(
         supabase
           .from('view_authenticated_entry_results')
           .select(
-            'id, dog_id, class_id, trial_id, armband, search_time_seconds, final_placement, result_status, entry_status, check_in_status, run_order'
+            'id, dog_id, class_id, trial_id, armband, search_time_seconds, final_placement, result_status, entry_status, check_in_status, run_order, left_before_acceptance'
           )
           .eq('show_id', showId)
           .is('deleted_at', null),
@@ -153,6 +153,7 @@ async function fetchAKCSubmissionData(
     entry_status: string | null;
     check_in_status: string | null;
     run_order: number | null;
+    left_before_acceptance: boolean | null;
   }>;
 
   const classMap = new Map(classRows.map(c => [c.id, c]));
@@ -306,6 +307,7 @@ async function fetchAKCSubmissionData(
       timeLimitSeconds: cls.time_limit_seconds,
       entryStatus: e.entry_status,
       checkInStatus: e.check_in_status,
+      leftBeforeAcceptance: e.left_before_acceptance === true,
       // Narrowed at the boundary (MYK9-323 AC2). PostgREST hands back
       // `string | null`; anything outside the CHECK constraint becomes
       // null, which reads downstream as "no result recorded" and blocks

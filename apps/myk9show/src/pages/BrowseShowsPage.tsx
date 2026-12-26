@@ -113,7 +113,7 @@ const BrowseShowsPage: React.FC = () => {
   // defaults differ. A shared `?view=` link still wins for the visit that opened it.
   const [storedViewMode, setStoredViewMode] = useViewPreference<ViewMode>(
     isManagingTab ? 'shows-managing' : 'shows-find',
-    getDefaultViewMode(selectedTab),
+    getDefaultViewMode(selectedTab, isPhone),
     VIEW_MODE_KEYS
   );
   const viewMode = parseViewMode(searchParams.get('view')) ?? storedViewMode;
@@ -278,7 +278,8 @@ const BrowseShowsPage: React.FC = () => {
   // as filtered, in the table view.
   usePageExportAction({
     id: 'shows',
-    enabled: viewMode === 'table' && enhancedShows.length > 0,
+    // Managing on a phone opens on cards (MYK9-3587) and keeps the export the table gave it.
+    enabled: (viewMode === 'table' || (isPhone && isManagingTab)) && enhancedShows.length > 0,
     run: () => exportRowsCsv('shows', SHOWS_EXPORT_HEADERS, showsExportRows(enhancedShows)),
   });
   // A signed-out visitor has no header Actions menu: the same list, minus the columns the public

@@ -22,6 +22,7 @@ import {
 } from './ReplicatedEntriesTable.mapper';
 import { COLD_ENTRY_ROW_SELECT } from './ReplicatedEntriesTable.coldReadColumns';
 import { ENTRY_DIRTY_ROW_COMPARE_POLICY } from './entriesDirtyRowComparePolicy';
+import { leftBeforeAcceptancePatch } from './ReplicatedEntriesTable.support';
 
 export abstract class ReplicatedEntriesBase extends ReplicatedTable<ReplicatedEntry> {
   /** Rows are kept per signed-in account: another account's cache is invisible (MYK9-1133). */
@@ -426,6 +427,7 @@ export abstract class ReplicatedEntriesBase extends ReplicatedTable<ReplicatedEn
             entryStatus: confirmedStatus,
             entry_status: confirmedStatus,
             status: confirmedStatus,
+            ...leftBeforeAcceptancePatch(cached, { entryStatus: confirmedStatus }),
           },
           false,
           undefined,

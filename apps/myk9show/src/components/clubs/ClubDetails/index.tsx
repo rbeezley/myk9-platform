@@ -2,7 +2,7 @@ import React, { Suspense, useMemo, useRef } from 'react';
 import { Calendar, Info, Users, CreditCard } from 'lucide-react';
 import { TabsContent } from '@/components/ui/tabs';
 import { PrimaryTabs, type PrimaryTabDef } from '@/components/common/PrimaryTabs';
-import { PageShell } from '@/components/common/PageShell';
+import { GuestAwarePageShell } from '@/components/common/GuestAwarePageShell';
 import { PageHeader } from '@/components/common/PageHeader';
 import { Link, useSearchParams } from 'react-router-dom';
 import { CloseDetailLink } from '@/components/layout/CloseDetailLink';
@@ -88,7 +88,7 @@ const ClubDetails: React.FC<ClubDetailsProps> = ({ selectedClub }) => {
 
   return (
     <>
-      <PageShell>
+      <GuestAwarePageShell>
         <PageHeader
           breadcrumbs={[
             { label: 'Clubs', href: '/clubs' },
@@ -201,7 +201,7 @@ const ClubDetails: React.FC<ClubDetailsProps> = ({ selectedClub }) => {
             Browse the club directory
           </Link>
         </p>
-      </PageShell>
+      </GuestAwarePageShell>
 
       {/* All Dialogs and Panels: OUTSIDE PageShell. SlideOverPanel is not portaled, so inside
           the shell's `space-y-6` a fixed overlay would pick up a 24px top margin. */}

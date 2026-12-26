@@ -301,7 +301,7 @@ describe('DogsBulkActionsBar blocked deletes', () => {
 
     expect(
       await within(dialog).findByText(
-        'Dog 2 has paid or scored entries. Withdraw or Pull those entries first. Leave it out of the selection to delete the rest.'
+        'Dog 2 has paid or scored entries, so it cannot be deleted. A paid entry has to be refunded first, and a scored entry always blocks delete. Leave it out of the selection to delete the rest.'
       )
     ).toBeVisible();
     expect(within(dialog).getByRole('button', { name: 'Delete 2 dogs' })).toBeDisabled();

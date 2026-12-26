@@ -3,13 +3,15 @@
  * Phase 2). The rules, from docs/archive/plan-crud-standard.md and docs/INTENT.md:
  *
  * - Delete is a SOFT delete everywhere, so nothing here says "permanently" or
- *   "cannot be undone". The deleter has a 10-minute Undo; after that only a site
- *   admin restores, and the dialog says exactly that.
+ *   "cannot be undone". The server gives the deleter 10 minutes, but the only
+ *   Undo button is on a toast that stays about 15 seconds, so the dialog promises
+ *   15 seconds and then support (MYK9-3544).
  * - The title names the type AND the item. The buttons say what they do:
  *   "Delete ‹object›" and "Keep it", never OK / Confirm / Yes.
  * - A blocked delete names the paid or scored work and points at the path that
  *   is allowed: Cancel show for a show, Withdraw or Pull for entries. Pull and
- *   Withdraw are different things and are always named as two.
+ *   Withdraw are different things and are always named as two. Neither one
+ *   unblocks a paid or scored entry: only a refund clears "paid".
  */
 import type {
   DeleteObjectKind,
@@ -97,7 +99,7 @@ export const CLUB_ACCESS_SENTENCE =
   "Everyone's access to this club (administrators, secretaries, officials) is switched off. Restoring the club does not bring it back; grant the roles again.";
 
 export function undoSentence(count: number): string {
-  return `You can undo this for 10 minutes. After that, ask myK9Show support to restore ${
+  return `After you delete, an Undo button shows for about 15 seconds. After that, ask myK9Show support to restore ${
     count === 1 ? 'it' : 'them'
   }.`;
 }
@@ -136,6 +138,23 @@ function showBlockedPhrase(preview: DeletePreview): string {
  */
 export const SHOW_MONEY_PHRASE = 'Payments are on record';
 
+/**
+ * Why a trial, class or dog with paid or scored entries stays. Withdraw and Pull
+ * leave an entry paid until its refund is issued or recorded, and a scored entry
+ * never stops blocking (`private.is_blocking_entry`), so only paid-only work says
+ * "yet" and offers a way through.
+ */
+function entriesBlockedReason(kind: 'trial' | 'class' | 'dog', preview: DeletePreview): string {
+  const lead = `${paidScoredPhrase(preview.paid, preview.scored)}, so this ${objectNoun(kind)} cannot be deleted`;
+  if (preview.paid === 0 || preview.scored > 0) return `${lead}.`;
+  const one = preview.paid === 1;
+  // A dog's owner deletes it too, and cannot open a show's Pulls list.
+  if (kind === 'dog') {
+    return `${lead} yet. ${one ? 'It stays' : 'They stay'} paid after Withdraw or Pull, until the club refunds ${one ? 'it' : 'them'}.`;
+  }
+  return `${lead} yet. Withdraw or Pull ${one ? 'it' : 'them'}, then issue or record ${one ? 'its' : 'each'} refund under Show tools → Pulls.`;
+}
+
 /** Why a single item cannot be deleted, naming the paid or scored work. */
 export function blockedReason(
   kind: DeleteObjectKind,
@@ -158,11 +177,10 @@ export function blockedReason(
     }
     case 'trial':
     case 'class':
-      return `${paidScoredPhrase(preview.paid, preview.scored)}. Withdraw or Pull those entries first.`;
+    case 'dog':
+      return entriesBlockedReason(kind, preview);
     case 'entry':
       return `${entryState(preview)}. Use Withdraw or Pull instead of deleting it.`;
-    case 'dog':
-      return `${paidScoredPhrase(preview.paid, preview.scored)}. Withdraw or Pull those entries before deleting the dog.`;
     case 'club':
       return `This club still has ${countOf('show', preview.shows)}. Delete or move its shows first.`;
     case 'person':
@@ -189,7 +207,7 @@ export function bulkBlockedReason(
     case 'entry':
       return `${names} ${plural ? 'are' : 'is'} paid or scored. Use Withdraw or Pull instead. ${leaveOut}`;
     default:
-      return `${names} ${has} paid or scored entries. Withdraw or Pull those entries first. ${leaveOut}`;
+      return `${names} ${has} paid or scored entries, so ${plural ? 'they cannot' : 'it cannot'} be deleted. A paid entry has to be refunded first, and a scored entry always blocks delete. ${leaveOut}`;
   }
 }
 

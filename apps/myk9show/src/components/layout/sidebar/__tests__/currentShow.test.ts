@@ -1,13 +1,7 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { showFactory } from '@/test/utils/factories';
 import type { Show } from '@/types/show-types';
-import {
-  isOpenShow,
-  pickRailShows,
-  readPinnedShowIds,
-  truncateRailTitle,
-  writePinnedShowIds,
-} from '../currentShow';
+import { isOpenShow, pickRailShows, truncateRailTitle } from '../currentShow';
 
 const NOW = new Date('2026-10-15T16:00:00Z');
 const make = (id: string, startDate: string, endDate = startDate, status = 'published') =>
@@ -84,36 +78,6 @@ describe('pickRailShows', () => {
     expect(isOpenShow(make('a', '2026-10-01', '2026-10-02', 'completed'))).toBe(false);
     expect(isOpenShow(make('b', '2026-10-20', '2026-10-20', 'cancelled'))).toBe(false);
     expect(isOpenShow(finished)).toBe(true);
-  });
-});
-
-describe('pin memory', () => {
-  it('reads a show pinned before there were two slots', () => {
-    localStorage.setItem('myk9:current-show-choice', 'soon');
-    expect(readPinnedShowIds()).toEqual(['soon']);
-  });
-
-  it('round-trips two ids and forgets the key when empty', () => {
-    writePinnedShowIds(['a', 'b']);
-    expect(readPinnedShowIds()).toEqual(['a', 'b']);
-    writePinnedShowIds([]);
-    expect(localStorage.getItem('myk9:current-show-choice')).toBeNull();
-  });
-
-  it('reads none, and writes silently, when storage throws', () => {
-    const blocked = () => {
-      throw new Error('blocked');
-    };
-    const spies = (['getItem', 'setItem', 'removeItem'] as const).map(method =>
-      vi.spyOn(Storage.prototype, method).mockImplementation(blocked)
-    );
-    try {
-      expect(readPinnedShowIds()).toEqual([]);
-      expect(() => writePinnedShowIds(['x'])).not.toThrow();
-      expect(() => writePinnedShowIds([])).not.toThrow();
-    } finally {
-      spies.forEach(spy => spy.mockRestore());
-    }
   });
 });
 

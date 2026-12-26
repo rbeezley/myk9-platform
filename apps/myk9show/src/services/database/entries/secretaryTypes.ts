@@ -59,6 +59,8 @@ export interface SecretaryEntry {
   withdrawal_reason: string | null;
   /** MYK9-632: the recognised withdrawal reason code, or null for a pull. */
   withdrawal_reason_code?: string | null;
+  /** MYK9-3567: it was withdrawn or pulled before anyone accepted it (server-stamped). */
+  left_before_acceptance?: boolean | null;
   withdrawn_at?: string | null;
   payment_method: string | null;
   refund_amount: number | null;

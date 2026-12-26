@@ -93,6 +93,7 @@ describe('EnrollmentCard: a late entry and its entry form (MYK9-1930)', () => {
     renderGroupOf(lateEntry());
 
     expect(screen.queryByText(SAVED_ON_DEVICE_PAYMENT_NOTE)).not.toBeInTheDocument();
+    expect(screen.queryByText(SAVED_ON_DEVICE_RECORD_NOTE)).not.toBeInTheDocument();
   });
 
   it('once synced, groups under its entry form with the form’s Cash and Check controls', () => {
@@ -109,6 +110,7 @@ describe('EnrollmentCard: a late entry and its entry form (MYK9-1930)', () => {
 
     expect(group.enrollmentId).toBe('form-1');
     expect(screen.queryByText(SAVED_ON_DEVICE_PAYMENT_NOTE)).not.toBeInTheDocument();
+    expect(screen.queryByText(SAVED_ON_DEVICE_RECORD_NOTE)).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Change payment' }));
     expect(screen.getByText('Record cash payment in full')).toBeInTheDocument();
     expect(screen.getByText('Record check payment in full')).toBeInTheDocument();
@@ -119,6 +121,8 @@ describe('EnrollmentCard: a late entry and its entry form (MYK9-1930)', () => {
     renderGroupOf(lateEntry({ savedOnDeviceOnly: true }));
 
     fireEvent.click(screen.getByRole('button', { name: 'Record payment' }));
+    // The form it joins is not known yet, so no balance is quoted from this one entry.
+    expect(screen.queryByTestId('partial-payment-balance')).not.toBeInTheDocument();
     fireEvent.change(screen.getByPlaceholderText('Amount of this payment ($)'), {
       target: { value: '20' },
     });
@@ -135,6 +139,38 @@ describe('EnrollmentCard: a late entry and its entry form (MYK9-1930)', () => {
           clientPaymentId: expect.any(String),
         }),
         ['late-1']
+      )
+    );
+  });
+
+  it('matches a moved-up entry’s payments by the entry its money stayed on', async () => {
+    ledger.record.mockClear();
+    renderGroupOf(
+      lateEntry({
+        id: 'late-2',
+        moneyRootEntryId: 'late-1',
+        registrationId: 'form-1',
+        confirmationNumber: 'MK9-001930',
+        enrollmentPaymentStatus: PaymentStatus.PENDING,
+        enrollmentTotalAmount: 3500,
+        enrollmentPaidAmount: 0,
+        enrollmentCardCoveredCents: 0,
+      })
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Change payment' }));
+    fireEvent.click(screen.getByText('Record part payment'));
+    fireEvent.change(screen.getByPlaceholderText('Amount of this payment ($)'), {
+      target: { value: '20' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Cash' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Record $20 cash payment' }));
+
+    await waitFor(() =>
+      expect(ledger.record).toHaveBeenCalledWith(
+        'form-1',
+        expect.objectContaining({ kind: 'payment', amount: 20 }),
+        ['late-2', 'late-1']
       )
     );
   });

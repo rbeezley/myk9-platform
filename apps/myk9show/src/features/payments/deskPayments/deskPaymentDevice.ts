@@ -43,8 +43,9 @@ export interface DevicePayment {
   /** MYK9-2481: the late entry a payment was saved on before that entry had a form. */
   entryId: string | undefined;
   /**
-   * MYK9-2481: waiting behind its late entry, whose own save stopped. It sends once the entry is
-   * saved; if the entry is discarded instead, the server refuses it and its line offers Remove.
+   * MYK9-2481: waiting behind its late entry, whose own save stopped (or waits on a write that
+   * stopped). It sends once the entry is saved; if the entry is discarded instead, the server
+   * refuses it and its line offers Remove.
    */
   entryNotSaved: boolean;
   showId: string | undefined;
@@ -109,11 +110,35 @@ export async function readDeskPaymentsOnDevice(): Promise<DevicePayment[]> {
     tx.objectStore(REPLICATION_STORES.FAILED_MUTATIONS).getAll(),
   ])) as [PendingMutation[], PendingMutation[]];
   await tx.done;
-  const stoppedIds = new Set(failed.map(m => m.id));
+  const stoppedIds = blockedMutationIds(pending, failed);
   return [
     ...pending.filter(isDeskPaymentMutation).map(m => toDevicePayment(m, false, stoppedIds)),
     ...failed.filter(isDeskPaymentMutation).map(m => toDevicePayment(m, true)),
   ];
+}
+
+/**
+ * Every queue entry that cannot send on its own: each stopped one, and each waiting one that
+ * depends, directly or through other waiting entries, on a stopped one. A late entry held by a
+ * stopped waiver or dog write holds its payment too (MYK9-2481).
+ */
+function blockedMutationIds(
+  pending: readonly PendingMutation[],
+  failed: readonly PendingMutation[]
+): Set<string> {
+  const blocked = new Set(failed.map(m => m.id));
+  let grew = true;
+  while (grew) {
+    grew = false;
+    for (const mutation of pending) {
+      if (blocked.has(mutation.id)) continue;
+      if ((mutation.dependsOn ?? []).some(id => blocked.has(id))) {
+        blocked.add(mutation.id);
+        grew = true;
+      }
+    }
+  }
+  return blocked;
 }
 
 /** One queue entry: still waiting, stopped (with its record), or gone (acknowledged or removed). */

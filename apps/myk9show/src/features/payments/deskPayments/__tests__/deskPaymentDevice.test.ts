@@ -252,6 +252,24 @@ describe('desk payments on this device', () => {
       ]);
     });
 
+    it('says the entry is not saved when the entry waits on a write that stopped', async () => {
+      mocks.pending = [
+        entryPayment({ dependsOn: ['entry-insert'] }),
+        queued({
+          id: 'entry-insert',
+          tableName: 'entries',
+          rowId: 'late-1',
+          rpc: undefined,
+          dependsOn: ['waiver-1'],
+        }),
+      ];
+      mocks.failed = [queued({ id: 'waiver-1', tableName: 'show_waivers', rpc: undefined })];
+
+      const payments = await readDeskPaymentsOnDevice();
+
+      expect(payments.map(p => [p.state, p.entryNotSaved])).toEqual([['waiting', true]]);
+    });
+
     it('holds the form the entry joined, found by its entries', async () => {
       mocks.pending = [entryPayment()];
 

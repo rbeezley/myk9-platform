@@ -90,6 +90,7 @@ export const EnrollmentCard: React.FC<EnrollmentCardProps> = ({
     remainingDollars,
     fullPaymentDollars,
     amountUnknown,
+    partialAmountUnknown,
     today,
     fullDialog,
     setFullDialog,
@@ -433,7 +434,7 @@ export const EnrollmentCard: React.FC<EnrollmentCardProps> = ({
         onChange={setPartialDialog}
         totalDollars={totalDollars}
         paidDollars={paidDollars}
-        amountUnknown={amountUnknown}
+        amountUnknown={partialAmountUnknown}
         todayInShowZone={today}
         saveStatus={partialSaveStatus}
         deskNote={partialDeskNote}

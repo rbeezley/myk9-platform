@@ -55,8 +55,18 @@ export function useEnrollmentDialogControls(
 
   const enrollmentId = group.enrollmentId ?? '';
   // MYK9-2481: the form's entries. A payment saved on one of them before it had a form belongs
-  // to this form too.
-  const entryIds = useMemo(() => group.entries.map(entry => entry.id), [group.entries]);
+  // to this form too. A moved-up entry keeps its money on the entry it moved from (its money
+  // root), which the form no longer lists, so that id counts as well.
+  const entryIds = useMemo(
+    () => [
+      ...new Set(
+        group.entries.flatMap(entry =>
+          entry.moneyRootEntryId ? [entry.id, entry.moneyRootEntryId] : [entry.id]
+        )
+      ),
+    ],
+    [group.entries]
+  );
   // MYK9-1930 / MYK9-2481: an owed desk entry not uploaded yet has no entry form. Its payment is
   // saved on this device, named by the entry, and sent after the entry.
   const awaitingFormOnDevice =
@@ -82,6 +92,9 @@ export function useEnrollmentDialogControls(
   // move-up's money root is missing), so the figures above are not the form's: every surface
   // reading these controls says the amount is not available instead of quoting them.
   const amountUnknown = formMoneyUnknown(group);
+  // MYK9-2481: a late entry not saved yet joins a form myK9Show picks when it saves, which may
+  // already hold other entries and money, so the payment dialog quotes no balance for it.
+  const partialAmountUnknown = amountUnknown || awaitingFormOnDevice;
   const today = paymentLedger.todayInShowZone;
   // MYK9-2479: this form's cash and check payments saved on this device and not confirmed yet.
   const deskDevice = useDeskPaymentsOnDevice(enrollmentId || undefined, entryIds);
@@ -212,6 +225,7 @@ export function useEnrollmentDialogControls(
     remainingDollars,
     fullPaymentDollars,
     amountUnknown,
+    partialAmountUnknown,
     today,
     fullDialog,
     setFullDialog,

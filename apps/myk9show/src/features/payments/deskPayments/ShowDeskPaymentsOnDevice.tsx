@@ -3,6 +3,7 @@ import { getEntryManagementHref } from '@/features/entry-operations/entryAttenti
 import { SavedLine } from './DeskPaymentLines';
 import { describeDeskPayment } from './describeDeskPayment';
 import { useShowDeskPaymentsOnDevice } from './useDeskPaymentsOnDevice';
+import { isSendingOnItsOwn } from './deskPaymentState';
 
 export const SHOW_DESK_PAYMENTS_ANCHOR = 'payments-on-this-device';
 
@@ -33,7 +34,7 @@ export function ShowDeskPaymentsOnDevice({
     return null;
   }
 
-  const waiting = mine.filter(payment => payment.state === 'waiting').length;
+  const waiting = mine.filter(isSendingOnItsOwn).length;
   const notSending = mine.length - waiting;
   const summary = [
     waiting > 0 ? `${countPayments(waiting)} waiting to send` : null,

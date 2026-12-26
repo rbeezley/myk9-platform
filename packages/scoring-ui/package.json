@@ -20,7 +20,7 @@
     "test:coverage": "vitest run --coverage"
   },
   "dependencies": {
-    "@base-ui/react": "1.9.0",
+    "@base-ui/react": "1.10.0",
     "@myk9/core": "workspace:*",
     "@myk9/ui": "workspace:*"
   },
@@ -36,11 +36,11 @@
   },
   "devDependencies": {
     "@myk9/test-utils": "workspace:*",
-    "@tanstack/react-query": "^5.108.7",
+    "@tanstack/react-query": "^5.108.9",
     "@testing-library/jest-dom": "^6.9.1",
     "@testing-library/react": "^16.3.3",
     "@testing-library/user-event": "^14.6.15",
-    "@types/react": "^19.3.3",
+    "@types/react": "^19.3.4",
     "@vitest/coverage-v8": "^5.1.2",
     "jsdom": "^27.4.0",
     "lucide-react": "^0.577.0",

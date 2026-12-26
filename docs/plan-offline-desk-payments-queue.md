@@ -2,49 +2,74 @@
 
 > **Status:** Active
 
-Linear: MYK9-2479 (part 1 of 3, parent MYK9-1936; parts 2 and 3 are MYK9-2480 and MYK9-2481). Restarted 2026-12-26 when Richard un-parked it. App paths are under `apps/myk9show/src/`, queue paths under `packages/replication/src/`.
+Linear: MYK9-2479 (part 1 of 3, parent MYK9-1936; parts 2 and 3 are MYK9-2480 and MYK9-2481). Restarted 2026-12-26 when Richard un-parked it. App paths are under `apps/myk9show/src/`, queue paths under `packages/replication/src/`. Revision 2, after the Codex design critique of revision 1 (7 P1, 2 P2, verdict "restructure"; log on the Mac at `~/tmp/codex-design-2479.log`).
 
 ## 0. Why a third design, and what it does not repeat
 
-Two earlier tries failed review on the same two things:
+- **#4461 (Nov 27, 8 Codex rounds)** used the queue but added a replicated `desk_payments` table, a second direct send path and a form-wide hold whose reader waited on live account lookups. Rounds 6 to 8 each found a P1 there. Plans: [`archive/plan-offline-desk-payments.md`](archive/plan-offline-desk-payments.md), [`archive/plan-offline-desk-payments-shared-device.md`](archive/plan-offline-desk-payments-shared-device.md).
+- **#5207 (Dec 13, 4 rounds)** used its own localStorage store and sender. Every P1 was about which account a payment is sent under, because the session was resolved again in the middle of a save.
+- **Revision 1 of this plan** kept a direct first send. Codex: a reload during that request loses the id (a second payment), and the direct send uses the shared client, not the captured account.
 
-- **#4461 (Nov 27, 8 Codex rounds)** used the upload queue but built a replicated `desk_payments` table, four payment states and a hold on form-wide changes. Rounds 6 to 8 each found a P1 in the hold or in the reader behind it, which waited on live account lookups (`readAsCurrentUser`). Plan: [`archive/plan-offline-desk-payments.md`](archive/plan-offline-desk-payments.md), [`archive/plan-offline-desk-payments-shared-device.md`](archive/plan-offline-desk-payments-shared-device.md).
-- **#5207 (Dec 13, 4 rounds)** dropped the queue for its own localStorage store and sender loop. Every round's P1 was about which account a kept payment is sent under, because it resolved the session again in the middle of a save.
-
-What changed since: the queue now has what both lacked. Its owner stamp is read synchronously from the saved sign-in (`requireQueueOwnerUserId`, MYK9-1204 and MYK9-3602), its local reads use that same owner offline (MYK9-2337), an upload sends only entries stamped with the account whose live session it holds (`holdForPassOwner`, `holdAfterOwnerChange`), and a queued RPC with per-RPC permanent codes has shipped three times since (class change #5348, late entry #5361, paper waivers #5649). This design adds nothing to how ownership works. It uses the queue as those three do.
+So this revision has exactly **one send path, the queue, for every typed desk payment, online or not**, and **one local reader, one IndexedDB transaction with no account lookup**.
 
 ## 1. Shape
 
-- **Only a typed amount is saved on the device.** Record Payment (the Partial Payment dialog: amount, cash or check, received date, check number). "Paid in Full" by cash or check sends no amount (the server fills in the due), so it stays online-only. Offline, its menu item is disabled with "Offline: use Record payment and type the amount." Paid in Full: Online, Payment Due and refunds stay online-only, as today.
-- **One id, one call.** The queued write is `record_enrollment_payment` with the same arguments the dialog sends today, including the client payment id the dialog already holds (`usePaymentAttemptId`). The server records an id once and answers a repeat with the form as it stands (MYK9-1936 step 1, live since Nov 26). So any number of sends, direct or queued, record the payment once. No migration.
-- **Which path, decided once per submit.**
-  - The app knows it is offline (`onlineManager.isOnline()` false or `navigator.onLine` false): queue it. No direct request is made.
-  - Otherwise send it directly, as today, with one 10-second deadline for the whole call. A refusal (22023, 42501) is shown as today and nothing is saved on the device. Any other failure (a transport error, a 5xx, no answer in 10 s) is queued under the same id with the same arguments. If the first request did land, the queued send returns the recorded payment and writes nothing.
-- **The account, captured once.** At the start of the submit the dialog reads the queue owner once (`resolveLocalQueueOwner`, the saved sign-in, no network). `queueMutation` gets a new optional `expectedAuthUserId`: inside its queue lock, if the owner it would stamp is not that account, it writes nothing and throws. The dialog then stays open and says the account changed; it never stamps the payment to someone else. Nothing reads the session again after that, and the queue already sends an entry only under its stamped account.
-- **The queue entry.** Table name `show_payments`, operation `INSERT`, row id = the client payment id, `data` = the RPC arguments (no `rpc.args`, as paper waivers do), `rpc: { name: 'record_enrollment_payment' }`, `showId` stamped. `record_enrollment_payment` is added to `RPC_PERMANENT_CODES` with `22023`, so a refusal stops at once and is never retried. 42501 stays as the queue treats it today.
-- **On the form, never inside the balance.** The total, paid and due stay the server's figures (owner, 2026-11-26). Under them, one line per payment this account has waiting for this form: "Cash $25.00, received Dec 26, saved on this device. Not in the balance yet. It sends on its own when the connection returns. Do not record it again." Read from `getPendingMutationsForTable('show_payments')` and `getFailedMutations()`, filtered by `p_enrollment_id`. Another account's waiting payments for the form show as a count from the device-wide read (`readDeviceUnsentWork`, which needs no account lookup).
-- **After it sends.** When an upload pass acknowledges a `show_payments` entry, the entries list and `['show-payments', showId]` refresh, so the balance moves and the line goes in the same render.
-- **Refused later.** Decision card (§ 4, question 2).
-- **Payment Due and Paid in Full: Online while one waits.** Decision card (§ 4, question 1).
-- **Received date.** The dialog refuses a date after today before saving, because a queued payment meets the server's date check only when it sends.
-- **Sign-out.** The existing warning already counts queued work; it says payments are among it.
+### Saving
+
+- **What is queued.** Record Payment (the Partial Payment dialog: amount, cash or check, received date, check number). The queue entry is written **before any network request**: table `show_payments`, operation `INSERT`, row id = the client payment id the dialog already holds (`usePaymentAttemptId`), `data` = exactly the `record_enrollment_payment` arguments sent today, `rpc: { name: 'record_enrollment_payment' }`, `showId` stamped. The entry is never edited after it is written. Once written, a reload cannot mint a second id for the same money: the form shows the saved payment (below), and the hold stops a second full payment.
+- **The account, captured once and only from the device.** The dialog submit passes `requirePersistedOwner: true` and `expectedAuthUserId` (the persisted sign-in read once when Save is pressed) to `queueMutation`. Under the async write lock (`acquireMutationWriteLock`), the queue reads the persisted account synchronously. If none is persisted, or it is not the expected account, nothing is written and the dialog says "This device's sign-in changed. Sign in again, then record the payment." No live `getSession()` is used on this path.
+- **Sending.** After writing, the dialog asks the queue to send that row now (`sendRowNow`), which runs a normal upload pass. The pass sends an entry only under a live session for its stamped account (`holdForPassOwner`, `holdAfterOwnerChange`), so the payment is never sent as anyone else. There is no other way a desk payment reaches the server.
+- **Waiting in the dialog.** The dialog waits up to 10 seconds for that row to leave the queue:
+  - **Acknowledged:** the form's entries reload from the server (`loadEntries`) and `['show-payments', showId]` refreshes; the dialog closes as it does today. The balance is the server's.
+  - **Refused:** see "Refused" below.
+  - **Offline, or no outcome in 10 s:** the dialog closes and the form shows the saved line. Toast: "Saved on this device. Not confirmed yet: it sends on its own. Do not record it again."
+- **One server rule makes every resend safe.** `record_enrollment_payment` records an id once and returns the form for a repeat (MYK9-1936 step 1, live since Nov 26). `record_enrollment_payment` is added to `RPC_PERMANENT_CODES` with `22023`, so a refusal is not retried.
+- **Paid in Full by cash or check** keeps its own online dialog with no amount (the server fills in the due); it is never queued. Offline it is disabled. It is also subject to the hold below.
+
+### Reading what is on the device
+
+- **One reader.** A new queue store read, `readTableEntriesForDevice('show_payments')`, opens ONE IndexedDB transaction over the pending and failed stores and returns every entry with its owner, state and stored error code. No account lookup. The app groups it by `p_enrollment_id`: the signed-in account's entries in full, other accounts' as a count. "Signed in" is the persisted account, read synchronously. If the read fails, the result is `unknown`, never empty.
+- **On the form, never inside the balance.** The total, paid and due stay the server's figures (owner, 2026-11-26). Under them, one line per payment of this account for this form: "Cash $25.00, received Dec 26. Not confirmed yet. It sends on its own. Do not record it again." Another account's: "1 payment saved on this device by another account is not confirmed yet." `unknown`: "Payments saved on this device could not be read."
+- **After it sends.** On `replication:upload-complete`, an open form re-reads the device entries. When a line's entry has gone, the line reads "Confirmed. Updating the balance." until the entries reload succeeds, then it goes. A second tab is not refreshed (accepted since #4461 round 4).
+
+### The hold (owner rule, 2026-11-27, kept)
+
+Paid in Full (cash, check and online) and Payment Due do not run on a form while this device holds an unconfirmed payment for it, from any account, or while the device read is `unknown`. The check runs when the dialog opens and again at its confirm, through one function used by both entry points (the payment menu and `EntryFormChecklist`). Copy, own payment: "A payment for this form is saved on this device and not confirmed yet. Wait until it is confirmed." Another account's: "This device cannot confirm a payment for this form that was saved under another account. That account needs to sign in on this device." Record Payment and refunds stay open. A payment waiting on another device still lands later, on top (accepted 2026-11-27).
+
+The hold's earlier P1s came from its reader waiting on a live account lookup and from reading one account. This reader does neither.
+
+### Refused
+
+- **The error code is kept.** A failed queue entry stores its SQLSTATE (new `errorCode` field), not only its category.
+- **A refusal is not proof.** The RPC checks permission and a deleted show before it de-duplicates, so a replay can be refused for a payment already recorded. So on any refusal of a payment (in the dialog or later), the app looks it up on the ledger by `client_payment_id` (`show_payments`, a read the secretary already has):
+  - **Found:** it is recorded. The entry is settled (removed from the queue) and the form reloads.
+  - **Refused with 42501 (not allowed):** never Remove, whatever the lookup says, because the same missing permission can hide the ledger row. The line says "Not sent: this account is not allowed to record payments for this show." with **Try again**.
+  - **Refused with 22023 and not found:** the line turns red: "Not recorded: <reason>." with **Remove**. In the dialog, the dialog stays open with today's message instead, and the entry is removed, so the money is typed again if still wanted.
+  - **The lookup cannot run:** the line says "Not confirmed. Try again." with **Try again**, never Remove.
+- **Stopped for any other reason** (retries exhausted, sign-in lapsed): "Not sent. Try again." with **Try again** (`retryFailedMutation`), never Remove.
+- **Generic Discard never removes a payment.** The sync-failure notice and its Discard / Discard all skip `show_payments` entries and say "Payments are on their entry forms." Remove on the form line is the only way, and only after the ledger lookup says "not found".
+
+### Other
+
+- **Received date** after today is refused in the dialog before saving.
+- **Sign-out warning** names payments: "N payments are saved on this device and not confirmed."
 
 ## 2. Designed with parts 2 and 3 in mind
 
-- **Part 2 (MYK9-2480):** close-out, Financial Report line and Show Desk pill read the same queue entries by `showId`. No second store.
-- **Part 3 (MYK9-2481):** a payment on a late entry not yet synced is the same queue entry with `dependsOn` = the entry's unsent writes, and a new `record_entry_form_payment(p_entry_id, …)` RPC (its own migration). The queue already orders dependent writes (paper waivers before entries).
+- **Part 2 (MYK9-2480):** close-out, Financial Report line and Show Desk pill use the same device reader by `showId`; a payment whose form is gone stays reachable there (Codex's "reachable when the form disappears").
+- **Part 3 (MYK9-2481):** a payment on a late entry not yet synced is the same queue entry with `dependsOn` = the entry's unsent writes, sent by a new `record_entry_form_payment(p_entry_id, …)` (its own migration).
 
 ## 3. Not included
 
-Card payments at the table, any change to what the Financial Report counts, a second tab refreshing its balance when another tab's payment sends (accepted in #4461 round 4), and parts 2 and 3.
+Card payments at the table, any change to what the Financial Report counts, a second tab's refresh, parts 2 and 3.
 
-## 4. Owner questions
+## 4. Owner question
 
-1. **Payment Due or Paid in Full: Online on a form with a payment waiting on this device.** (a) Hold the change while any account on this device has one waiting (the Nov 27 rule; it is where rounds 6 to 8 found their P1s). (b) Allow it, with a warning in the confirm dialog that the waiting payment will still be recorded when it sends (the rule already accepted for a payment waiting on another device).
-2. **What she sees when the server refuses a saved payment later** (for example the show was deleted, or the form is gone). The line turns red with the reason and "Not recorded", and offers Remove; Remove appears only for that proven refusal. A payment that stopped for any other reason offers Try again, never Remove.
+What she sees when a saved payment is refused later (card in the thread): the red line with Remove only after the ledger check, as § 1 "Refused".
 
 ## 5. Testing
 
-- Unit: the submit path (offline queues with no request; online refusal saves nothing; transport error, 5xx and timeout queue under the same id; account changed refuses to queue); `queueMutation` with `expectedAuthUserId`; `RPC_PERMANENT_CODES` for the payment RPC; the form lines (own, other-account count, refused, stopped); refresh after an acknowledged upload; Paid in Full disabled offline; the received-date check.
-- Replay twice: the same queued payment sent twice (first answer lost) records one ledger row. The server half is `supabase/tests/myk9_677_show_payments_ledger_test.sql`; the client half sends the same id both times.
-- Manual (offline device walk on MYK9-3133 after deploy): DevTools offline, record $25 cash, see the line under an unchanged balance, go online, see the line clear and the balance move, one ledger row.
+- Queue (`packages/replication`): `queueMutation` with `requirePersistedOwner` / `expectedAuthUserId` (no persisted account, changed account, under the async lock); `readTableEntriesForDevice` (one transaction, owners, failed entries with `errorCode`, a failing read); `RPC_PERMANENT_CODES` for the payment RPC; the error code stored on failure.
+- App: the dialog (written before any request; acknowledged, refused found/not found, timeout, offline); a reload after the write shows the line and not a fresh form; the hold from both entry points, at open and at confirm, own / other account / unknown; the lines (own, other count, refused, stopped, confirmed-updating); generic Discard skips payments; Paid in Full disabled offline; the received-date check; the sign-out count.
+- Replay twice: the same entry sent twice with the first answer lost records one ledger row (server half: `supabase/tests/myk9_677_show_payments_ledger_test.sql`).
+- Manual, offline device walk on MYK9-3133 after deploy.

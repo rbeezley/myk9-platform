@@ -152,3 +152,42 @@ for (const size of SIDE_PANEL_SIZES) {
     });
   }
 }
+
+/**
+ * MYK9-3589: docked Help narrows a desktop page, and the show tabs cut "Needs Attention" to
+ * "Need..." and pushed Details off the edge. Only rendered geometry can see this.
+ */
+for (const width of [1280, 1366]) {
+  test(`show tabs stay readable at ${width}px with Help docked (MYK9-3589)`, async ({ page }) => {
+    await installSharedStagingWriteGuard(page);
+    await keepBrowserStorage(page);
+    await page.setViewportSize({ width, height: 820 });
+    await signInAsSecretary(page, `/shows/${SHOW_ID}`);
+    await page.goto(`/shows/${SHOW_ID}`);
+    const strip = page.locator('.show-workbench [role="tablist"]');
+    await expect(strip.getByRole('tab')).toHaveCount(6, { timeout: 30_000 });
+    await page.getByRole('button', { name: 'Help', exact: true }).click();
+    await expect(page.locator('html')).toHaveClass(/has-docked-panel/);
+
+    // The count arrives after the first paint and is what crowded the label: measure with it in.
+    await expect(strip.getByRole('tab', { name: /^Needs Attention, .*\d+ tasks?/ })).toBeVisible({
+      timeout: 30_000,
+    });
+
+    // Both checks retry together, so neither reads the strip before it has re-laid out.
+    await expect(async () => {
+      expect(
+        await strip.evaluate(el => el.scrollWidth - el.clientWidth),
+        'the tab strip has nothing to scroll'
+      ).toBeLessThanOrEqual(0);
+      const cut = await strip.getByRole('tab').evaluateAll(tabs =>
+        tabs.flatMap(tab =>
+          Array.from(tab.querySelectorAll('span'))
+            .filter(span => span.scrollWidth > span.clientWidth + 1 && span.clientWidth > 0)
+            .map(span => span.textContent)
+        )
+      );
+      expect(cut, 'no tab label is truncated').toEqual([]);
+    }).toPass({ timeout: 10_000 });
+  });
+}

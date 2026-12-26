@@ -170,7 +170,7 @@ function TabContent({
       {icon &&
         (fit ? (
           // Phones (below `sm`): one line of text, no icon (MYK9-2969).
-          <span className="inline-flex max-sm:hidden">
+          <span data-tab-icon="" className="inline-flex max-sm:hidden">
             {React.isValidElement(icon)
               ? icon
               : React.createElement(icon as LucideIcon, { className: 'h-4 w-4' })}
@@ -202,7 +202,10 @@ function TabContent({
       {tab.locked && <Lock className="ml-0.5 h-3 w-3 opacity-40" aria-label="Premium feature" />}
       {/* In the grid the count always takes its own line under the label, so the cell's height
           never depends on how wide the count is. */}
-      {fit && grid && hasCornerCount(tab) && <span aria-hidden="true" className="h-0 basis-full" />}
+      {/* Below `lg` only: in the desktop row it would squeeze the label (MYK9-3589). */}
+      {fit && grid && hasCornerCount(tab) && (
+        <span aria-hidden="true" className="h-0 basis-full lg:hidden" />
+      )}
       {(tab.count !== undefined || (measureCount && tab.reserveCount)) && (
         <Badge
           variant="secondary"

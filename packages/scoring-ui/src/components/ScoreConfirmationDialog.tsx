@@ -163,14 +163,14 @@ export const ScoreConfirmationDialog: React.FC<ScoreConfirmationDialogProps> = (
                 {allRows.map((row, i) => (
                   <div
                     key={`${row.label}-${i}`}
-                    className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b border-border py-2"
+                    className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b border-border py-2 sm:flex-nowrap"
                   >
-                    <span className="min-w-0 break-words text-lg text-muted-foreground">
+                    <span className="min-w-0 break-words text-lg text-muted-foreground sm:shrink-0">
                       {row.label}
                     </span>
                     <span
                       className={cn(
-                        // Too wide to sit beside its label: takes its own line (MYK9-3612).
+                        // Phones: too wide to sit beside its label: takes its own line (MYK9-3612).
                         'ml-auto min-w-0 max-w-full break-words text-right text-2xl font-semibold',
                         row.mono && 'font-mono',
                         row.label === 'Result' && result && RESULT_CLASS[result],
@@ -190,14 +190,14 @@ export const ScoreConfirmationDialog: React.FC<ScoreConfirmationDialogProps> = (
             <div className="flex flex-wrap gap-3 pt-1">
               <Button
                 variant="outline"
-                className="h-auto min-h-12 flex-1 basis-32"
+                className="h-auto min-h-12 flex-1"
                 onClick={onCancel}
                 disabled={isSubmitting}
               >
                 Cancel
               </Button>
               <Button
-                className="h-auto min-h-12 flex-1 basis-32"
+                className="h-auto min-h-12 flex-1"
                 onClick={onConfirm}
                 disabled={isSubmitting}
                 data-testid="confirm-submit-btn"

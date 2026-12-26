@@ -62,6 +62,14 @@ describe('PrimaryTabs wrapRows', () => {
     expect(list).toHaveClass('max-[359px]:min-[310px]:justify-around');
   });
 
+  // MYK9-3589: a desktop screen beside docked Help picks a grid layout but shows one `lg` row.
+  it('keeps the grid line break out of the desktop row', () => {
+    stubWidths(100, 320);
+    renderSix({ wrapRows: true });
+    const counted = screen.getByRole('tab', { name: /Needs Attention/ });
+    expect(counted.querySelector('[aria-hidden="true"].basis-full')).toHaveClass('lg:hidden');
+  });
+
   it('wraps into three equal columns, then two, with every tab in order', () => {
     stubWidths(100, 320);
     const { unmount } = renderSix({ wrapRows: true });

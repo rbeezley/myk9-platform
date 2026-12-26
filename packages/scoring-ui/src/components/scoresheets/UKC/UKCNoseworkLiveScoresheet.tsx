@@ -343,7 +343,7 @@ export const UKCNoseworkLiveScoresheet: React.FC<LiveScoresheetProps> = ({
           above={
             isDual && (
               <div
-                className="mb-2 flex items-center justify-between gap-2 rounded-lg bg-violet-500/10 p-2"
+                className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-violet-500/10 p-2"
                 data-testid="element-timer-row"
               >
                 <span className="text-sm font-medium text-violet-600">Element Time:</span>

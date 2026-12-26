@@ -22,12 +22,12 @@ export function RecordAreaTimeButton({
   const areaName = areaNames[timedArea];
   return (
     <Button
-      className="h-12 w-full rounded-xl text-base font-semibold"
+      className="h-auto min-h-12 w-full whitespace-normal rounded-xl py-2 text-base font-semibold"
       onClick={onRecord}
       data-testid="timer-record-area"
     >
       <ClipboardCheck className="size-5 shrink-0" aria-hidden="true" />
-      <span className="truncate">
+      <span>
         Record {formatTime(elapsedMs)} to {areaName ?? 'area'}
       </span>
     </Button>

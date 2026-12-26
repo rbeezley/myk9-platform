@@ -13,13 +13,16 @@ import React, { type ReactNode } from 'react';
 import { Card } from '@myk9/ui';
 import { recoveryNotice, type TimerRecovery } from '../utils/runTimerStorage';
 
+// No `min-w-0` on either button: a label that does not fit beside its neighbour
+// wraps the row instead of being clipped (MYK9-3611). A wrapped Reset keeps its
+// own size, on the right where it was.
 /** Primary timer button (Start, Stop, Resume): fills the row beside Reset. */
 export const timerPrimaryButtonClass =
-  'h-20 min-w-0 flex-[2] rounded-xl text-2xl font-semibold shadow-sm hover:brightness-110';
+  'h-20 flex-[2] whitespace-normal rounded-xl text-2xl font-semibold leading-none shadow-sm hover:brightness-110';
 
 /** Secondary timer button (Reset, Finish): the smaller half of the row. */
 export const timerSecondaryButtonClass =
-  'h-20 flex-none gap-2 rounded-xl px-4 text-base font-semibold';
+  'ml-auto h-20 flex-none gap-2 rounded-xl px-4 text-base font-semibold';
 
 export interface ScoresheetTimerCardProps {
   /** The big elapsed time. */
@@ -52,8 +55,10 @@ export const ScoresheetTimerCard: React.FC<ScoresheetTimerCardProps> = ({
 }) => (
   <Card className="relative overflow-hidden p-3" data-testid="scoresheet-timer-card">
     {above}
-    <div className="flex items-center justify-between gap-3">
-      <div className="min-w-0">
+    {/* Large text on a phone: the limit drops under the clock rather than
+        painting over its digits (MYK9-3611). */}
+    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+      <div>
         {label && (
           <div className="text-xs uppercase leading-none tracking-wider text-muted-foreground">
             {label}
@@ -61,7 +66,7 @@ export const ScoresheetTimerCard: React.FC<ScoresheetTimerCardProps> = ({
         )}
         <div className="text-4xl font-bold tabular-nums leading-tight tracking-tight">{clock}</div>
       </div>
-      <div className="flex min-w-0 items-center gap-2">
+      <div className="ml-auto flex min-w-0 items-center gap-2">
         {limit && (
           <div className="text-right text-sm tabular-nums text-muted-foreground">{limit}</div>
         )}

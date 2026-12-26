@@ -303,10 +303,21 @@ let login = "";
 try { login = os.userInfo().username; } catch (e) {}
 const names = [...new Set([require("path").basename(process.env.HOME || os.homedir()), login])]
   .filter(Boolean).sort((a, b) => b.length - a.length);
-// Also escaped, URL-encoded and dashed (scratchpad folder) spellings.
+// Also dashed (scratchpad folder) spellings. Every character of the name may
+// be written as itself, backslash-escaped, percent-encoded, a \u escape or an
+// HTML entity, so match it character by character rather than list whole names.
 const sep = "(?:[\\\\/-]|%2F|%5C)+";
-for (const n of names) {
-  const name = n.split(/[\s._-]+/).map((w) => "(?:" + esc(w) + "|" + esc(encodeURIComponent(w)) + ")").join("(?:[ ._-]|%20)*");
+const hex = (v, width) => v.toString(16).padStart(width, "0");
+const char = (c) => "(?:" + [
+  "\\\\*" + esc(c),
+  [...Buffer.from(c, "utf8")].map((v) => "%" + hex(v, 2)).join(""),
+  c.split("").map((u) => "\\\\+u" + hex(u.charCodeAt(0), 4)).join(""),
+  "&#" + c.codePointAt(0) + ";",
+].concat(c === "\x27" ? ["&apos;", "\x27\\\\\x27\x27"] : []).join("|") + ")";
+const gap = "(?:\\\\*[ ._-]|%20|%2E|%5F|%2D|\\+)*";
+// macOS file names decompose accents; match both forms.
+for (const n of names.flatMap((v) => [...new Set([v.normalize("NFC"), v.normalize("NFD")])])) {
+  const name = n.split(/[\s._-]+/).map((w) => [...w].map(char).join("")).join(gap);
   const prefix = "(?:file://)?(?:(?:file:///)?[A-Za-z]:|(?:[\\\\/]+mnt)?[\\\\/]+[a-z](?=[\\\\/]))?" + sep + "(?:Users|home)" + sep;
   text = text.replace(new RegExp(prefix + name + "(?![A-Za-z0-9])", "gi"), "<home>");
 }

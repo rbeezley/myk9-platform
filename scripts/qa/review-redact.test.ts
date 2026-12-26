@@ -97,6 +97,13 @@ describe('review comments carry no local paths', () => {
     ['/Users/Jo%20Smith/x', '/Users/Jo Smith', '<home>/x'],
     ['/Users/jo/x and /Users/john/y', '/Users/jo', '<home>/x and /Users/john/y'],
     ['/Users/Jos%C3%A9/x', '/Users/José', '<home>/x'],
+    ['/Users/Jo\\ Smith/clone', '/Users/Jo Smith', '<home>/clone'],
+    ['file:///Users/O%27Neil/clone', "/Users/O'Neil", '<home>/clone'],
+    ["/Users/O'\\''Neil/x", "/Users/O'Neil", '<home>/x'],
+    ['/Users/O\\u0027Neil/x', "/Users/O'Neil", '<home>/x'],
+    ['/Users/O&#39;Neil/x', "/Users/O'Neil", '<home>/x'],
+    ['/Users/%4A%6F+Smith/x', '/Users/Jo Smith', '<home>/x'],
+    ['/Users/Jose\u0301/x', '/Users/Jos\u00e9', '<home>/x'],
   ])('rewrites %s for the account %s', (input, home, expected) => {
     expect(redact(input, home)).toBe(expected);
   });

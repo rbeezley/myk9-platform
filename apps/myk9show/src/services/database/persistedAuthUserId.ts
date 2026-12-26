@@ -1,6 +1,6 @@
 /**
  * The signed-in account's id, read from supabase-js's persisted session
- * (MYK9-1133), for the replica account stamp only.
+ * (MYK9-1133), for replica account stamps and the local queue owner (MYK9-3602).
  *
  * `supabase.auth.getSession()` errors when the access token has expired and the
  * network is gone (jwt_expiry is 3600), which is most of a show day for a

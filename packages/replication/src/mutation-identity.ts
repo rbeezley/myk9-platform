@@ -44,45 +44,16 @@ export class MutationIdentity {
   }
 
   /**
-   * Owner for a NEW queue entry (MYK9-1204) and for every LOCAL queue read or
-   * reconcile helper (MYK9-2337). Offline past jwt_expiry the
-   * live lookup throws, which would refuse a ringside write (or, after its dirty
-   * local write, strand it unqueued). A throw falls back to the persisted
-   * account; the stamp is only a label, since upload still needs a live session
-   * for that same id, so a different sign-in holds the entry. No persisted
-   * account rethrows the live error.
+   * Owner for a NEW queue entry (MYK9-1204) and for LOCAL queue work (MYK9-2337):
+   * the persisted account answers first, online or not. It is the session the live
+   * lookup would read, without the token refresh, which offline or on a hotspot
+   * with no uplink retries for tens of seconds while the judge waits to save
+   * (MYK9-3602) or to discard (MYK9-2609). Read synchronously on every call, so an
+   * account switch is seen. The stamp is only a label: upload still needs a live
+   * session for that same id. The live lookup answers only when nothing is saved.
    */
   async requireQueueOwnerUserId(): Promise<string> {
-    // Offline, the live lookup can only fail, and only after its refresh retries
-    // back off for tens of seconds: a judge must not wait on that to score.
-    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-      const persisted = this.readCachedUserId();
-      if (persisted) return persisted;
-    }
-    try {
-      return await this.requireCurrentUserId();
-    } catch (liveError) {
-      const cached = this.readCachedUserId();
-      if (cached) return cached;
-      throw liveError;
-    }
-  }
-
-  /**
-   * Owner for an action that only changes this device's queue (Discard, MYK9-2609): the saved
-   * account answers first, online or not. On a hotspot with no uplink `navigator.onLine` stays
-   * true and the live lookup waits out a token refresh with backoff, which must not hold a local
-   * action. The live lookup answers only when nothing is saved.
-   */
-  async requireLocalQueueOwnerUserId(): Promise<string> {
-    return this.readCachedUserId() ?? this.requireQueueOwnerUserId();
-  }
-
-  /** The same-user guard for `requireLocalQueueOwnerUserId`. */
-  async requireSameLocalQueueOwnerUserId(expectedAuthUserId: string): Promise<void> {
-    if ((await this.requireLocalQueueOwnerUserId()) !== expectedAuthUserId) {
-      throw new Error('[MutationManager] Authenticated user changed during queue operation');
-    }
+    return this.readCachedUserId() ?? this.requireCurrentUserId();
   }
 
   /** The anonymous-owner stamp for a new entry. A throwing reader means "not adoptable". */

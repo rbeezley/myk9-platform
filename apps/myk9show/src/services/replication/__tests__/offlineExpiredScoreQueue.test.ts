@@ -193,16 +193,16 @@ describe('latency of the owner lookup (MYK9-1204)', () => {
     expect(await pending()).toMatchObject([{ rowId: ENTRY_ID, authUserId: 'judge-1' }]);
   });
 
-  it('online, still waits for the live lookup (measured: waits the full delay, then queues)', async () => {
-    fake.sessionDelayMs = 300;
-    tokenExpiredOffline();
+  // MYK9-3602: a hotspot with no uplink reports online while the token refresh retries.
+  it('online with a hanging getSession, queues promptly under the persisted account', async () => {
+    fake.sessionDelayMs = 'never';
 
     const started = performance.now();
-    await replicatedEntriesTable.updateEntry(ENTRY_ID, SCORE_UPDATES);
-    const elapsed = performance.now() - started;
+    const mutationId = await replicatedEntriesTable.updateEntry(ENTRY_ID, SCORE_UPDATES);
 
-    expect(elapsed).toBeGreaterThanOrEqual(290);
-    expect(await pending()).toMatchObject([{ authUserId: 'judge-1' }]);
+    expect(mutationId).not.toBeNull();
+    expect(performance.now() - started).toBeLessThan(1500);
+    expect(await pending()).toMatchObject([{ rowId: ENTRY_ID, authUserId: 'judge-1' }]);
   });
 });
 

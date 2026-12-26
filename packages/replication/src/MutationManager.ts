@@ -365,7 +365,7 @@ export class MutationManager {
    * anything else (the atomic conflict choice, MYK9-2357). Answers offline past sign-in expiry.
    */
   resolveLocalQueueOwner(): Promise<string> {
-    return this.identity.requireLocalQueueOwnerUserId();
+    return this.requireQueueOwnerUserId();
   }
 
   /** This user's queued mutations for one row, or (ForTable, MYK9-762) a whole table. */
@@ -427,10 +427,9 @@ export class MutationManager {
    * be sent), `gone` when there was nothing of this user's to remove.
    */
   async discardFailedMutation(mutationId: string): Promise<DiscardResult> {
-    // MYK9-2609: the saved owner answers first, so a sign-in refresh never holds Discard.
-    const authUserId = await this.identity.requireLocalQueueOwnerUserId();
+    const authUserId = await this.requireQueueOwnerUserId();
     const discarded = await this.queueStore.discardFailedMutation(mutationId, authUserId, () =>
-      this.identity.requireSameLocalQueueOwnerUserId(authUserId)
+      this.requireSameQueueOwnerUserId(authUserId)
     );
     if (discarded === 'discarded') {
       this.logger.log(`[MutationManager] Discarded failed mutation ${mutationId}`);

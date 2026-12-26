@@ -21,6 +21,8 @@ interface RingsideHomeProps {
   liveShows: RingsideShowRef[];
   upcomingShows: RingsideShowRef[];
   identity: RingsideEntryShows['identity'];
+  /** An anonymous passcode session: its show is not in these lists, so never say there is none. */
+  passcodeSession: boolean;
   /** Reveal the passcode entry flow (reuses SmartSignInPage in the parent). */
   onEnterPasscode: () => void;
 }
@@ -85,10 +87,10 @@ function identityNotice({ problem, retry, retrying }: RingsideEntryShows['identi
   }
   if (problem === 'failed') {
     return {
-      title: "We couldn't check your shows",
+      title: "We couldn't check your entries and assignments",
       body: retry
-        ? 'Check your connection and try again.'
-        : "You're offline, so this will load when you reconnect.",
+        ? 'Some of your shows may be missing. Check your connection and try again.'
+        : "You're offline, so some of your shows may be missing until you reconnect.",
       retry,
       retrying,
     };
@@ -100,12 +102,21 @@ export function RingsideHome({
   liveShows,
   upcomingShows,
   identity,
+  passcodeSession,
   onEnterPasscode,
 }: RingsideHomeProps) {
   const hasShows = liveShows.length > 0 || upcomingShows.length > 0;
   const notice = identityNotice(identity);
-  // With a notice up, "nothing is running" would be a claim nobody checked.
-  const emptyForSure = !hasShows && !notice;
+  // With a notice up, or on a passcode session, "nothing is running" would be a claim
+  // nobody checked.
+  const emptyForSure = !hasShows && !notice && !passcodeSession;
+  const subtitle = hasShows
+    ? 'Select your show'
+    : emptyForSure
+      ? "You're signed in — nothing is running yet."
+      : passcodeSession
+        ? 'Enter your show passcode to get back to your show.'
+        : null;
 
   return (
     <div className="flex min-h-dvh flex-col items-center justify-center bg-background px-4 py-12">
@@ -115,14 +126,8 @@ export function RingsideHome({
             <Radio className="h-6 w-6" aria-hidden />
           </span>
           <h1 className="text-2xl font-bold text-foreground">Ringside</h1>
-          {(hasShows || emptyForSure) && (
-            <p className="mt-1 text-muted-foreground">
-              {hasShows ? 'Select your show' : "You're signed in — nothing is running yet."}
-            </p>
-          )}
+          {subtitle && <p className="mt-1 text-muted-foreground">{subtitle}</p>}
         </div>
-
-        {notice && <JudgeReadBlocked {...notice} />}
 
         {liveShows.length > 0 && (
           <section className="mb-6" aria-labelledby="ringside-live-heading">
@@ -155,6 +160,9 @@ export function RingsideHome({
             </div>
           </section>
         )}
+
+        {/* Below the lists, so a live show stays the first thing on a phone. */}
+        {notice && <JudgeReadBlocked {...notice} />}
 
         {emptyForSure && (
           <div className="mb-6 rounded-lg border border-dashed border-input bg-background p-6 text-center text-muted-foreground">

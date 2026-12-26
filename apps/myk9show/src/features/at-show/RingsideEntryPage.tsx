@@ -82,6 +82,7 @@ const RingsideEntryPage: React.FC = () => {
       liveShows={entry.liveShows}
       upcomingShows={entry.upcomingShows}
       identity={identity}
+      passcodeSession={user.is_anonymous === true}
       onEnterPasscode={() => setShowPasscode(true)}
     />
   );

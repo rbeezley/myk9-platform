@@ -228,7 +228,9 @@ describe('RingsideEntryPage', () => {
       identity: { problem: 'failed', retrying: false, retry },
     });
     renderPage();
-    expect(screen.getByRole('alert')).toHaveTextContent("We couldn't check your shows");
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      "We couldn't check your entries and assignments"
+    );
     // The empty state must not claim there is nothing when the lookup never answered.
     expect(screen.queryByText(/nothing is running yet/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/there is nothing to sign in to/i)).not.toBeInTheDocument();
@@ -294,6 +296,21 @@ describe('RingsideEntryPage', () => {
     });
     renderPage();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.queryByText(/nothing is running/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/nothing to sign in to/i)).not.toBeInTheDocument();
+    expect(screen.getByText(/enter your show passcode to get back/i)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /enter a show passcode/i })).toBeInTheDocument();
+  });
+
+  it('does not jump staff into the one upcoming show when the lookup failed', () => {
+    mockRoles = [UserRole.SECRETARY];
+    mockShows.mockReturnValue({
+      ...NO_SHOWS,
+      upcomingShows: [{ showId: 'show-9', showName: 'Heartland', phase: 'upcoming' }],
+      identity: { problem: 'failed', retrying: false, retry: vi.fn() },
+    });
+    renderPage();
+    expect(screen.queryByText('IN THE RING: show-9')).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Heartland/ })).toBeInTheDocument();
   });
 });

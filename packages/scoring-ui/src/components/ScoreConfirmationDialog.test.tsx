@@ -54,11 +54,15 @@ describe.each(['Q', 'NQ'] as const)('Score Confirmation keyboard focus (%s)', re
     }
   });
 
-  it('takes the sheet behind out of the accessibility tree', async () => {
-    const { save, dialog } = await openFromSave(result);
-    expect(save.closest('[aria-hidden="true"], [inert]')).not.toBeNull();
+  it('makes the sheet behind inert until the read-back closes', async () => {
+    const { user, save, dialog } = await openFromSave(result);
+    expect(save.closest('[inert]')).not.toBeNull();
     expect(dialog.closest('[aria-hidden="true"], [inert]')).toBeNull();
     expect(dialog).toHaveAccessibleDescription(/Rex.*Result/);
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(save.closest('[inert]')).toBeNull();
+    await waitFor(() => expect(save).toHaveFocus());
   });
 
   it.each(['Cancel button', 'Escape'])(

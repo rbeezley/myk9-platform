@@ -39,6 +39,9 @@ vi.mock('@/hooks/queries/useAKCSubmissionData', () => ({
 vi.mock('@/pages/secretary/ResultsSubmissionPage/akcPreflight', () => ({
   checkAKCSubmission: () => ({ blockedMessage: null }),
 }));
+vi.mock('@/pages/secretary/ResultsSubmissionPage/useShowClubIsTest', () => ({
+  useShowClubIsTest: () => ({ isTestClub: false, isPending: false }),
+}));
 const sends = vi.hoisted(() => ({ current: [] as object[] }));
 beforeEach(() => {
   sends.current = [];

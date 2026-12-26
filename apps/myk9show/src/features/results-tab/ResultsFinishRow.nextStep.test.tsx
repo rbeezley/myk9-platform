@@ -7,6 +7,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 
 import { NO_FLAGS } from '@/features/show-closeout/flaggedPullsTestUtils';
 import type { SyncableTrial } from '@/store/trial-store-types';
+import { TEST_CLUB_NOT_SENT_MESSAGE } from '@/pages/secretary/ResultsSubmissionPage/testClubRefusal';
 import { render } from '@/test/utils/testUtils';
 import type { ResultsClassRow } from './buildResultsClassRows';
 import { ResultsFinishRow } from './ResultsFinishRow';
@@ -19,6 +20,7 @@ const mocks = vi.hoisted(() => ({
   preflight: vi.fn(),
   records: { isRefetchError: false, fetchStatus: 'idle' },
   online: true,
+  club: { isTestClub: false, isPending: false },
 }));
 
 vi.mock('@/hooks/useNetworkStatus', async importOriginal => ({
@@ -49,6 +51,9 @@ vi.mock('@/hooks/queries/useAKCSubmissionData', () => ({
 }));
 vi.mock('@/pages/secretary/ResultsSubmissionPage/akcPreflight', () => ({
   checkAKCSubmission: () => mocks.preflight(),
+}));
+vi.mock('@/pages/secretary/ResultsSubmissionPage/useShowClubIsTest', () => ({
+  useShowClubIsTest: () => mocks.club,
 }));
 vi.mock('@/services/replication', () => ({
   replicatedEntriesTable: { subscribe: () => () => {} },
@@ -89,6 +94,7 @@ const nextStep = () => document.querySelector('[data-next-step]')?.getAttribute(
 
 beforeEach(() => {
   mocks.online = true;
+  mocks.club = { isTestClub: false, isPending: false };
   mocks.records = { isRefetchError: false, fetchStatus: 'idle' };
   mocks.unsynced.mockReset().mockResolvedValue(false);
   mocks.classSync.mockReset().mockResolvedValue('settled');
@@ -152,6 +158,19 @@ describe('Submit results', () => {
     expect(nextStep()).toBeUndefined();
     expect(screen.queryByText(RESULTS_FILE_REFUSED_NOTE)).toBeNull();
     expect(line()).toBeInTheDocument();
+  });
+
+  it('is not recommended for a practice club, which cannot send', () => {
+    mocks.club = { isTestClub: true, isPending: false };
+    show(ALL_DONE);
+    expect(nextStep()).toBeUndefined();
+    expect(within(line()).getByText(TEST_CLUB_NOT_SENT_MESSAGE)).toBeInTheDocument();
+  });
+
+  it('is not recommended until the club is read', () => {
+    mocks.club = { isTestClub: false, isPending: true };
+    show(ALL_DONE);
+    expect(nextStep()).toBeUndefined();
   });
 
   it('does not read the file while something else comes first', () => {

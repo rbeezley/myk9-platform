@@ -182,6 +182,9 @@ vi.mock('@/hooks/queries/useAKCSubmissionData', () => ({
 vi.mock('@/pages/secretary/ResultsSubmissionPage/akcPreflight', () => ({
   checkAKCSubmission: () => ({ blockedMessage: null }),
 }));
+vi.mock('@/pages/secretary/ResultsSubmissionPage/useShowClubIsTest', () => ({
+  useShowClubIsTest: () => ({ isTestClub: false, isPending: false }),
+}));
 vi.mock('./useResultsTabData', () => ({ useResultsTabData: () => hook.value }));
 
 vi.mock('@/hooks/useShowManageScope', () => ({

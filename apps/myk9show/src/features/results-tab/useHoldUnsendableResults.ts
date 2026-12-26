@@ -1,7 +1,8 @@
 /**
  * "Send results" is recommended only when the submission page would accept the file (MYK9-3595).
- * The answer is that page's own read and preflight, made only while the send would be the next
- * step. Until it is read, and while it refuses, the line stays listed but is never promoted.
+ * The answer is that page's own reads (practice club, file preflight), made only while the send
+ * would be the next step. Until they are read, and while either refuses, the line stays listed but
+ * is never promoted.
  */
 import { useMemo } from 'react';
 
@@ -9,6 +10,8 @@ import { useAKCSubmissionData } from '@/hooks/queries/useAKCSubmissionData';
 import { useIsOnline } from '@/hooks/useNetworkStatus';
 import { isQueryCurrent } from '@/lib/queryIsCurrent';
 import { checkAKCSubmission } from '@/pages/secretary/ResultsSubmissionPage/akcPreflight';
+import { TEST_CLUB_NOT_SENT_MESSAGE } from '@/pages/secretary/ResultsSubmissionPage/testClubRefusal';
+import { useShowClubIsTest } from '@/pages/secretary/ResultsSubmissionPage/useShowClubIsTest';
 import type { FinishListItem } from '@/features/show-closeout/finishList';
 
 /** The one results file myK9 sends itself (`closeoutDuties`), so the one with a preflight. */
@@ -30,16 +33,20 @@ export function useHoldUnsendableResults(
     () => (data ? checkAKCSubmission(data).blockedMessage !== null : undefined),
     [data]
   );
+  const club = useShowClubIsTest(asking ? showId : undefined);
+  const testClub = asking && club.isTestClub;
+  const ready = refused === false && !club.isPending && !testClub;
   return useMemo(() => {
-    if (!asking || refused === false) return items;
+    if (!asking || ready) return items;
+    const note = testClub
+      ? TEST_CLUB_NOT_SENT_MESSAGE
+      : refused
+        ? RESULTS_FILE_REFUSED_NOTE
+        : undefined;
     return items.map(item =>
       item.key === AKC_FILE_KEY
-        ? {
-            ...item,
-            notYet: true as const,
-            ...(refused ? { note: RESULTS_FILE_REFUSED_NOTE } : {}),
-          }
+        ? { ...item, notYet: true as const, ...(note ? { note } : {}) }
         : item
     );
-  }, [asking, items, refused]);
+  }, [asking, items, ready, refused, testClub]);
 }

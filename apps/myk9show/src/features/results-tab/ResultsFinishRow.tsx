@@ -1,4 +1,5 @@
 import { useEffect, useId, useMemo, useRef, type ReactNode } from 'react';
+import { Printer } from 'lucide-react';
 import { useLocation } from 'react-router-dom';
 
 import { calculateResultsRowsLeft } from '@/features/show-closeout/fromResultsRows';
@@ -11,12 +12,17 @@ import type { PaymentDueRead } from '@/features/show-closeout/paymentDue';
 import { FINISH_LIST_ANCHOR } from '@/features/show-map/cockpit/cockpitRoutes';
 import type { SecretaryEntry } from '@/services/database/entries';
 import { cn } from '@/lib/utils';
+import { useIsOnline } from '@/hooks/useNetworkStatus';
+import { useNow } from '@/hooks/useNow';
 import { useTrialStore } from '@/store/trialStore';
 import type { SyncableTrial } from '@/store/trial-store-types';
 import { AfterShowPacketControl } from './AfterShowPacketControl';
 import type { ResultsClassRow } from './buildResultsClassRows';
-import { layoutFinishList } from './finishLayout';
-import { FinishListGroup, FinishNextStep } from './FinishListLines';
+import { finishSubline, layoutFinishList, wrapUpNote } from './finishLayout';
+import { FinishAdvice, FinishLine, FinishListGroup, FinishNextStep } from './FinishListLines';
+import { readFinishStage } from './finishStage';
+import { FinishClosedCard, FinishNotStarted } from './FinishStatusCard';
+import { useFinishIncidents } from './useFinishIncidents';
 
 interface ResultsFinishRowProps {
   showId: string;
@@ -37,6 +43,14 @@ interface ResultsFinishRowProps {
   paymentDue?: PaymentDueRead;
   /** False = the entries read failed or is stale: the refund line reads unknown (MYK9-2427). */
   entriesReadable?: boolean;
+  /** The close step has completed the show (MYK9-3591). */
+  closed?: boolean;
+  /** A show that is not published cannot be closed yet. */
+  unpublished?: boolean;
+  /** The show's status is not read. */
+  statusUnknown?: boolean;
+  /** When it did, from the show's close record; absent for a show closed before it was kept. */
+  closedAt?: string | null | undefined;
   /** Opens the after-show packet for a trial (MYK9-1924 phase 2a); absent = no packet button. */
   onOpenAfterShow?: (trialId: string) => void;
   /**
@@ -73,27 +87,51 @@ export function ResultsFinishRow({
   onOpenAfterShow,
   headerAction,
   judgeDays,
+  closed = false,
+  unpublished = false,
+  statusUnknown = false,
+  closedAt,
 }: ResultsFinishRowProps) {
   // Until the schedule is confirmed the rows may be partial: not loaded reads as "checking".
   const scheduleReady = useTrialStore(
     state => state.trialsHasConfirmedSnapshot && state.trialClassesHasConfirmedSnapshot
   );
   const sent = useResultsSentCheck(showId, scheduleReady ? rows : null);
+  const incidents = useFinishIncidents(showId);
+  const now = useNow(60_000);
+  const stage = readFinishStage({
+    closed,
+    unpublished,
+    statusUnknown,
+    rows,
+    trials,
+    entriesReadable: scheduleReady && entriesReadable !== false,
+    now: new Date(now),
+  });
   const items = useMemo(
     () =>
       buildFinishList(
         showId,
         calculateResultsRowsLeft(rows, trials, {
           ...sent,
+          submissions: sent.submissionsStale ? null : sent.submissions,
           handlerClashes: entriesTrusted ? readHandlerClashes(entries) : undefined,
           flaggedPulls,
           paymentDue,
           entries,
+          incidents: incidents.summary,
           // The entries read's own state (not the tab's other reads): a stale snapshot cannot say
           // a refund was decided or that none is waiting, so the line reads unknown.
           entriesReadable,
         }),
-        { judgeDayKeys: judgeDays?.dayKeyByClassId }
+        {
+          judgeDayKeys: judgeDays?.dayKeyByClassId,
+          judgingAhead: stage.judgingAhead,
+          printUnread: rows.some(row => row.paperworkAvailable === false),
+          recordableClassIds: new Set(rows.filter(row => row.signOffRecordable).map(row => row.id)),
+          incidentsRead: incidents.status,
+          submissions: sent.submissionsStale ? null : sent.submissions,
+        }
       ),
     [
       entries,
@@ -101,6 +139,9 @@ export function ResultsFinishRow({
       flaggedPulls,
       paymentDue,
       entriesReadable,
+      incidents.summary,
+      incidents.status,
+      stage.judgingAhead,
       rows,
       sent,
       showId,
@@ -108,10 +149,17 @@ export function ResultsFinishRow({
       judgeDays?.dayKeyByClassId,
     ]
   );
-  // MYK9-3249: the first open line is the next step, promoted above both columns and shown once.
+  // MYK9-3249: the first line that can be acted on is the next step, promoted above both columns and shown once.
   // The judge-day column answers the initials line itself, so that line is not listed again.
-  const layout = layoutFinishList(items, { judgeDaysShown: judgeDays !== undefined });
-  const { next } = layout;
+  const online = useIsOnline();
+  const layout = layoutFinishList(items, {
+    judgeDaysShown: judgeDays !== undefined,
+    stage,
+    // `entriesTrusted` is false after any of the tab's refreshes failed.
+    stale: !online || !entriesTrusted || !scheduleReady,
+  });
+  const { next, work, advice, wrapUp } = layout;
+  const packet = onOpenAfterShow && trials.length > 0 && !closed;
   const ref = useRef<HTMLElement>(null);
   const headingId = useId();
   const { hash } = useLocation();
@@ -120,50 +168,80 @@ export function ResultsFinishRow({
   }, [hash]);
   const flaggedList = (item: FinishListItem) =>
     item.key === 'flagged-pulls' ? <FlaggedPullsOffDesk flags={flaggedPulls} /> : null;
-  // One reading order for narrow screens: next step, judge initials, review, wrap up, packet. On
-  // wide screens the judge initials take the right column beside the other three.
+  // One reading order for narrow screens: next step, judge initials, the work, wrap up. On wide
+  // screens the judge initials take the right column beside the other two.
   const twoColumns = judgeDays !== undefined;
   return (
     <section id={FINISH_LIST_ANCHOR} ref={ref} aria-labelledby={headingId} className="space-y-4">
       <div className="flex flex-wrap items-center gap-3">
-        <h2 id={headingId} className="flex-1 text-lg font-semibold sm:text-xl">
-          Finish the show
-        </h2>
+        <div className="min-w-0 flex-1">
+          <h2 id={headingId} className="text-lg font-semibold sm:text-xl">
+            Finish the show
+          </h2>
+          <p className="text-sm text-muted-foreground">{finishSubline(layout, stage)}</p>
+        </div>
         {headerAction}
       </div>
+      {closed && (
+        <FinishClosedCard
+          showId={showId}
+          closedAt={closedAt}
+          submissionLines={items.filter(item => item.isSubmission && item.state === 'done')}
+          openCount={layout.openCount}
+          unknownCount={layout.unknownCount}
+          trials={trials}
+          onOpenAfterShow={onOpenAfterShow}
+        />
+      )}
+      {stage.before && <FinishNotStarted />}
       {next && <FinishNextStep item={next} inline={flaggedList(next)} />}
       <div
         className={cn(
           'grid gap-x-8 gap-y-5',
-          twoColumns && 'lg:grid-cols-2 lg:grid-rows-[auto_auto_1fr]'
+          twoColumns && 'lg:grid-cols-2 lg:grid-rows-[auto_1fr]'
         )}
       >
         {judgeDays && (
-          <div className="min-w-0 lg:col-start-2 lg:row-span-3 lg:row-start-1">
+          <div className="min-w-0 lg:col-start-2 lg:row-span-2 lg:row-start-1">
             {judgeDays.rows}
           </div>
         )}
-        <FinishListGroup
-          title="Review before closing"
-          items={layout.review}
-          renderAfter={flaggedList}
-          className="min-w-0 lg:col-start-1 lg:row-start-1"
-        />
-        <FinishListGroup
-          title="Wrap up"
-          items={layout.wrapUp}
-          className="min-w-0 lg:col-start-1 lg:row-start-2"
-        />
-        {onOpenAfterShow && trials.length > 0 && (
-          <section
-            aria-label="After-show packet"
-            className="min-w-0 space-y-2 lg:col-start-1 lg:row-start-3"
-          >
-            <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-              After-show packet
-            </h3>
-            <AfterShowPacketControl trials={trials} onOpen={onOpenAfterShow} />
-          </section>
+        {(work.items.length > 0 || advice.length > 0) && (
+          <FinishListGroup title={work.title} className="min-w-0 lg:col-start-1 lg:row-start-1">
+            <ul className="divide-y">
+              {work.items.map(item => (
+                <li key={item.key} data-state={item.state}>
+                  <FinishLine item={item} />
+                  {flaggedList(item)}
+                </li>
+              ))}
+            </ul>
+            {advice.map(item => (
+              <FinishAdvice key={item.key} item={item} />
+            ))}
+          </FinishListGroup>
+        )}
+        {(wrapUp.length > 0 || packet) && (
+          <FinishListGroup title="Wrap up" className="min-w-0 lg:col-start-1 lg:row-start-2">
+            <ul className="divide-y">
+              {wrapUp.map(item => (
+                <li key={item.key} data-state={item.state}>
+                  <FinishLine
+                    // Before the show there is nothing to send yet: the row only dates it.
+                    item={stage.before && item.isSubmission ? { ...item, href: null } : item}
+                    note={wrapUpNote(item, items, layout, stage)}
+                  />
+                </li>
+              ))}
+              {packet && (
+                <li className="flex min-h-11 flex-wrap items-center gap-3 py-2 text-sm">
+                  <Printer className="h-5 w-5 flex-none text-muted-foreground" aria-hidden="true" />
+                  <span className="min-w-0 flex-1 font-medium">After-show packet</span>
+                  <AfterShowPacketControl trials={trials} onOpen={onOpenAfterShow} inRow />
+                </li>
+              )}
+            </ul>
+          </FinishListGroup>
         )}
       </div>
     </section>

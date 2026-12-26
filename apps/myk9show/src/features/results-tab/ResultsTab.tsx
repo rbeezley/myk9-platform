@@ -35,6 +35,8 @@ export default function ResultsTab({ showStatsLink }: { showStatsLink?: ReactNod
     flaggedPulls,
     paymentDue,
     entriesReadable,
+    showStatus,
+    closedAt,
   } = useResultsTabData(showId);
 
   // A direct leaderboard URL waits on the nationals flag instead of guessing (MYK9-1516).
@@ -97,6 +99,8 @@ export default function ResultsTab({ showStatsLink }: { showStatsLink?: ReactNod
         flaggedPulls={flaggedPulls}
         paymentDue={paymentDue}
         entriesReadable={entriesReadable}
+        showStatus={showStatus}
+        closedAt={closedAt}
         timeZone={getTrialTimezone(trials[0])}
         // MYK9-3249: Show Stats sits beside the "Finish the show" heading, once a dog is scored.
         headerAction={

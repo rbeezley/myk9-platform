@@ -11,10 +11,47 @@ import { FAILED_FLAGS, NO_FLAGS, readFlags } from '@/features/show-closeout/flag
 import type { CloseoutFlaggedPulls } from '@/features/show-closeout/useCloseoutFlaggedPulls';
 import type { SecretaryEntry } from '@/services/database/entries';
 import type { SyncableTrial } from '@/store/trial-store-types';
+import { useTrialStore } from '@/store/trialStore';
 import { render } from '@/test/utils/testUtils';
 import type { ResultsClassRow } from './buildResultsClassRows';
 import type { ResultsClassPhase } from './resultsNextAction';
+import { FinishNextStep } from './FinishListLines';
 import { ResultsFinishRow } from './ResultsFinishRow';
+
+// Read and empty: nothing sent yet, which is not the same as records that could not be read.
+vi.mock('@/hooks/mutations/useResultSubmission', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/hooks/mutations/useResultSubmission')>()),
+  useResultSubmissions: () => ({ data: sends.current }),
+}));
+const sends = vi.hoisted(() => ({ current: [] as object[] }));
+beforeEach(() => {
+  sends.current = [];
+});
+// Nothing waits in this device's queue.
+vi.mock('./useClassUnsyncedScores', async importOriginal => ({
+  ...(await importOriginal<typeof import('./useClassUnsyncedScores')>()),
+  classHasUnsyncedScores: vi.fn(async () => false),
+}));
+beforeEach(() => {
+  useTrialStore.setState({
+    trialsHasConfirmedSnapshot: true,
+    trialClassesHasConfirmedSnapshot: true,
+  });
+});
+// The incident log, read and empty: an unread one recommends no step at all.
+vi.mock('./useFinishIncidents', () => ({
+  useFinishIncidents: () => ({
+    status: 'read' as const,
+    summary: { reportableCount: 0, urgentCount: 0 },
+  }),
+}));
+
+const sync = vi.hoisted(() => ({
+  current: { queueSize: 2, queueKnown: true, refusedCount: 0, isOnline: false },
+}));
+vi.mock('@/hooks/useGlobalSyncStatus', () => ({
+  useGlobalSyncStatus: () => sync.current,
+}));
 
 /** The flags `useCloseoutFlaggedPulls` hands the list, set per test. */
 const flags: { current: CloseoutFlaggedPulls } = { current: NO_FLAGS };
@@ -41,6 +78,7 @@ function row(
     releasedAt: released ? RELEASED : null,
     judgeSignedOffAt: phase === 'done' || phase === 'released' ? RELEASED : null,
     takesJudgeSignOff: !cancelled && !noDogs,
+    signOffRecordable: phase === 'needs-initials',
     ...overrides,
   });
 }
@@ -121,7 +159,7 @@ describe('ResultsFinishRow', () => {
       'href',
       '/shows/show-1/results#judge-days'
     );
-    expect(list.getByRole('link', { name: 'Submit to AKC' })).toHaveAttribute(
+    expect(list.getByRole('link', { name: 'Send results to AKC' })).toHaveAttribute(
       'href',
       '/shows/show-1/results?step=submit'
     );
@@ -191,7 +229,7 @@ describe('ResultsFinishRow', () => {
     const list = renderList([row('a', 'done'), row('b', 'cancelled')], [trialFor('AKC')]);
 
     expect(list.getByText('Every class is posted')).toBeInTheDocument();
-    expect(list.getByText(/^No posted results waiting to print/)).toBeInTheDocument();
+    expect(list.queryByText(/print/i)).not.toBeInTheDocument();
     expect(list.getByText("Judge's initials collected")).toBeInTheDocument();
     expect(list.getAllByLabelText('Done')).toHaveLength(2);
     expect(list.queryByRole('link', { name: /to release/ })).not.toBeInTheDocument();
@@ -206,12 +244,9 @@ describe('ResultsFinishRow', () => {
     ]) {
       const list = renderList(rows, [trialFor('AKC')]);
 
-      // MYK9-3249: the routine line is the quiet text under "Printing", and never a "printed" claim.
-      const note = list.getByText(
-        'No posted results waiting to print. myK9 cannot tell whether results were printed.'
-      );
-      expect(note.closest('li')).toHaveTextContent(/^Printing/);
-      expect(note.closest('a')).toBeNull();
+      // Nothing posted and waiting: no print line, and never a "printed" claim.
+      expect(list.queryByText(/results to print|Print status/)).not.toBeInTheDocument();
+      expect(list.queryByText(/printed/i)).not.toBeInTheDocument();
       cleanup();
     }
   });
@@ -224,7 +259,6 @@ describe('ResultsFinishRow', () => {
       const list = renderList(rows, [trialFor('AKC')]);
 
       expect(list.getByText('Print status not known yet')).toBeInTheDocument();
-      expect(list.queryByText(/No posted results waiting to print/)).not.toBeInTheDocument();
       expect(list.queryByText(/printed/i)).not.toBeInTheDocument();
       cleanup();
     }
@@ -234,7 +268,7 @@ describe('ResultsFinishRow', () => {
     const list = renderList([row('a', 'released')], [trialFor('AKC')]);
 
     expect(list.getByRole('link', { name: '1 class with results to print' })).toBeInTheDocument();
-    expect(list.queryByText(/No posted results waiting to print/)).not.toBeInTheDocument();
+    expect(list.queryByText('Print status not known yet')).not.toBeInTheDocument();
   });
 
   it('marks each line by state: done, to do, and unavailable (MYK9-2961)', () => {
@@ -247,14 +281,18 @@ describe('ResultsFinishRow', () => {
     expect(stateIn([row('a', 'done')], 'Every class is posted')).toBe('done');
     cleanup();
     // The first open line is promoted above the list; the second keeps its open mark in the list.
-    expect(stateIn([row('a', 'ready-to-release'), row('b', 'released')], /to print/)).toBe('open');
+    const list = renderList(
+      [row('a', 'ready-to-release'), row('b', 'released')],
+      [trialFor('AKC')]
+    );
+    expect(list.getByText(/to print/).closest('li')).toHaveAttribute('data-state', 'open');
     cleanup();
     expect(
       stateIn(
         [row('a', 'release-unknown', { releasedAt: undefined })],
         'Print status not known yet'
       )
-    ).toBe('info');
+    ).toBe('unknown');
   });
 
   it('promotes only the first open line as the next step, and shows it once (MYK9-3249)', () => {
@@ -271,7 +309,7 @@ describe('ResultsFinishRow', () => {
     const print = list.getByRole('link', { name: '1 class with results to print' });
     expect(print.closest('[data-next-step]')).toBeNull();
     expect(
-      within(list.getByRole('region', { name: 'Review before closing' })).getByRole('link', {
+      within(list.getByRole('region', { name: 'Before you close' })).getByRole('link', {
         name: '1 class with results to print',
       })
     ).toBe(print);
@@ -282,12 +320,14 @@ describe('ResultsFinishRow', () => {
     ).toBeInTheDocument();
   });
 
-  it('promotes Close the show once nothing else is open, without claiming the show can close', () => {
+  it('promotes Close the show once nothing else is open, without claiming the show can close', async () => {
+    // Already sent, so no send is promoted ahead of what this test is about.
+    sends.current = [{ organization: 'AKC', status: 'submitted' }];
     const list = renderList([row('a', 'done')], [trialFor('AKC')]);
     const close = list.getByRole('link', { name: 'Close the show' });
 
     expect(close.closest('[data-next-step]')).toHaveAttribute('data-next-step', 'close');
-    expect(close).toHaveAccessibleDescription(/Opens the close step and its checks/);
+    expect(close).toHaveAccessibleDescription(/Next step/);
     expect(list.queryByRole('region', { name: 'Wrap up' })).toBeInTheDocument();
   });
 
@@ -306,9 +346,9 @@ describe('ResultsFinishRow', () => {
   });
 
   it.each([
-    ['AKC', 'Submit to AKC', ['Submit to UKC', 'Submit to ASCA']],
-    ['UKC', 'Submit to UKC', ['Submit to AKC', 'Submit to ASCA']],
-    ['ASCA', 'Submit to ASCA', ['Submit to AKC', 'Submit to UKC']],
+    ['AKC', 'Send results to AKC', ['Send results to UKC', 'Send results to ASCA']],
+    ['UKC', 'Send results to UKC', ['Send results to AKC', 'Send results to ASCA']],
+    ['ASCA', 'Send results to ASCA', ['Send results to AKC', 'Send results to UKC']],
   ])('%s shows its own lines and none of the others', (registryId, own, others) => {
     const list = renderList(SHOW_ROWS, [trialFor(registryId)]);
 
@@ -368,7 +408,7 @@ describe('ResultsFinishRow', () => {
     expect(onOpen).toHaveBeenCalledTimes(1);
   });
 
-  it('calls the single trial\'s button plain "After-show packet"', () => {
+  it("names the single trial's button for what it opens", () => {
     render(
       <ResultsFinishRow
         showId="show-1"
@@ -381,7 +421,7 @@ describe('ResultsFinishRow', () => {
       />
     );
 
-    expect(screen.getByRole('button', { name: 'After-show packet' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Open after-show packet' })).toBeInTheDocument();
   });
 
   // MYK9-2184: one accessible query for presence AND absence, so an absence check cannot pass
@@ -514,6 +554,8 @@ describe('ResultsFinishRow', () => {
     });
 
   it('off-desk flags with no link are still the next action, not Close the show (MYK9-2961)', () => {
+    // Already sent, so no send is promoted ahead of what this test is about.
+    sends.current = [{ organization: 'AKC', status: 'submitted' }];
     flags.current = readFlags([orphan('entry-e22222')]);
     const list = renderList([row('a', 'done')], [trialFor('AKC')]);
     const next = list.getByText(/pull/i, { selector: '[data-next-step] span' });
@@ -598,5 +640,123 @@ describe('ResultsFinishRow', () => {
   it('says the refund count is unknown when the entries read failed, even with nothing in the snapshot', () => {
     const list = renderList(SHOW_ROWS, [trialFor('AKC')], [], false);
     expect(list.getByText(/Refunds to decide: the entries could not be refreshed/)).toBeVisible();
+  });
+});
+
+describe('ResultsFinishRow: where the show stands (MYK9-3591)', () => {
+  const dated = (day: string) =>
+    ({ ...trialFor('AKC'), trialDate: day }) as unknown as SyncableTrial;
+  const renderShow = (
+    rows: ResultsClassRow[],
+    props: Partial<ComponentProps<typeof ResultsFinishRow>> = {}
+  ) => {
+    render(
+      <ResultsFinishRow
+        showId="show-1"
+        trials={[trialFor('AKC')]}
+        rows={rows}
+        entries={[]}
+        entriesTrusted
+        flaggedPulls={NO_FLAGS}
+        onOpenAfterShow={vi.fn()}
+        {...props}
+      />
+    );
+    return within(screen.getByRole('region', { name: 'Finish the show' }));
+  };
+  const half = () => row('half', 'in-ring', { scoredCount: 2 });
+
+  it('a closed show promotes nothing and no longer offers to close', () => {
+    const list = renderShow([half()], { closed: true, closedAt: '2026-11-15T23:00:00Z' });
+
+    expect(list.getByText('Show closed')).toBeInTheDocument();
+    expect(
+      list.getByText('Closed on this device. 2 changes will send when you are back online.')
+    ).toBeInTheDocument();
+    expect(list.queryByRole('link', { name: 'Close the show' })).toBeNull();
+    expect(
+      list.getByRole('link', { name: '1 class has dogs without a result' })
+    ).toBeInTheDocument();
+    expect(list.getByRole('link', { name: 'Reopen show' })).toHaveAttribute(
+      'href',
+      '/shows/show-1/results?step=close'
+    );
+    expect(list.getByRole('link', { name: 'Submission records' })).toHaveAttribute(
+      'href',
+      '/shows/show-1/results?step=submit'
+    );
+  });
+
+  it.each([
+    [
+      { queueSize: 3, queueKnown: true, refusedCount: 1, isOnline: false },
+      '1 change on this device could not be sent and needs your attention. ' +
+        'Closed on this device. 2 changes will send when you are back online.',
+    ],
+    [
+      { queueSize: 0, queueKnown: false, refusedCount: 0, isOnline: true },
+      'Unsent changes on this device not checked.',
+    ],
+  ])('a closed show never promises to send refused or unread work (%o)', (state, note) => {
+    const usual = sync.current;
+    sync.current = state;
+    try {
+      const list = renderShow([half()], { closed: true, closedAt: '2026-11-15T23:00:00Z' });
+      expect(list.getByText(note)).toBeInTheDocument();
+    } finally {
+      sync.current = usual;
+    }
+  });
+
+  it('does not offer to close a show that is not published', () => {
+    const list = renderShow([row('done', 'done', { scoredCount: 4 })], { unpublished: true });
+
+    expect(list.getByText('A show can be closed once it is published.')).toBeInTheDocument();
+    // The Close row stays as a way to the step, never promoted as the next thing to do.
+    expect(list.getByRole('link', { name: 'Close the show' })).not.toHaveAccessibleDescription(
+      /Next step/
+    );
+    expect(list.queryByText(/Every check myK9 can make is done/)).toBeNull();
+  });
+
+  it('says there is nothing to finish before the first score', () => {
+    useTrialStore.setState({
+      trialsHasConfirmedSnapshot: true,
+      trialClassesHasConfirmedSnapshot: true,
+    });
+    const list = renderShow([row('a', 'not-started', { scoredCount: 0 })], {
+      trials: [dated('2099-02-08')],
+    });
+
+    expect(list.getByText('Nothing to finish yet')).toBeInTheDocument();
+    expect(list.getByText(/^The show starts/)).toBeInTheDocument();
+    expect(list.queryByRole('link', { name: /without a result|still to be scored/ })).toBeNull();
+    expect(list.getByText('Available any time')).toBeInTheDocument();
+  });
+
+  it('lists dogs still to be scored, without promoting them before the last show day', () => {
+    const list = renderShow([half()], { trials: [dated('2099-02-08')] });
+    const line = list.getByRole('link', { name: '1 class still to be scored' });
+
+    expect(line.closest('[data-next-step]')).toBeNull();
+  });
+
+  it('never claims the show is ready: it offers Close and says nothing else (MYK9-3591)', () => {
+    render(
+      <FinishNextStep
+        item={{
+          key: 'close',
+          state: 'open',
+          label: 'Close the show',
+          href: '/shows/show-1/results?step=close',
+          opensClassList: false,
+        }}
+      />
+    );
+
+    expect(screen.queryByText(/ready|every check/i)).toBeNull();
+    expect(screen.getByRole('link', { name: 'Close the show' })).toHaveAccessibleDescription(
+      'Next step'
+    );
   });
 });

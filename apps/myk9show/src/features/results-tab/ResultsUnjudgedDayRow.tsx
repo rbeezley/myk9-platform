@@ -1,4 +1,4 @@
-import { Printer } from 'lucide-react';
+import { Printer, UserPlus } from 'lucide-react';
 import { Link } from 'react-router-dom';
 
 import { Button } from '@/components/ui/button';
@@ -13,9 +13,10 @@ import { getOverviewFocusHref, judgeDayAnchorId } from './resultsTabRoutes';
  * judge's record to print (nobody to address them to). Its row records the initials and lists the
  * class, so the Finish list's initials line always has somewhere to land (MYK9-2693).
  *
- * MYK9-3249: one class is named once, with "Judge not set", its status and Record initials
- * together; Set judge opens that class on Show Desk, where its judge is chosen. Several classes
- * keep their own list (each with its status and undo) under one "Judge not set" heading.
+ * MYK9-3249: one class is named once, under "Judge not set", with its status and actions. Set
+ * judge is the stronger action (MYK9-3591): it opens that class on Show Desk, where its judge is
+ * chosen, and the initials can still be recorded without one. Several classes keep their own list
+ * (each with its status and undo).
  */
 export function ResultsUnjudgedDayRow({
   showId,
@@ -53,26 +54,35 @@ export function ResultsUnjudgedDayRow({
   const showsRecordInitials = !signed && group.recordClassIds.length > 0;
   const showsUndo = Boolean(single?.signedOffAt);
   const showsMarkComplete = Boolean(single?.needsCompletion && !single.signedOffAt);
-  // Undo is a rare reversal, so it stays quiet; setting the judge is still the open work.
-  const hasOtherOutlineAction = showsRecordInitials || showsMarkComplete;
   return (
     // A Needs Attention link to this judge's day (an assigned judge whose name is not on this
     // device lands here too) scrolls to this row.
     <li id={judgeDayAnchorId(group.key)} className="space-y-1 px-3 py-2 text-sm">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="min-w-0">
-          <span className="block font-medium">
-            {single ? `${single.name} · ${single.trialLabel}` : 'Judge not set'}
-          </span>
+          <span className="block font-medium">Judge not set</span>
           <span className="block text-muted-foreground">
-            {single ? `Judge not set · ${status}` : `${group.classes[0]?.trialLabel ?? ''}`}
+            {single
+              ? `${single.name} · ${single.trialLabel} · ${status}`
+              : (group.classes[0]?.trialLabel ?? '')}
           </span>
         </span>
         <span className="flex flex-wrap items-center gap-2">
+          {firstClass && (
+            <Button asChild variant="outline" className="min-h-11 gap-2">
+              <Link
+                to={getOverviewFocusHref(showId, firstClass.id)}
+                aria-label={`Set judge: ${where}`}
+              >
+                <UserPlus className="h-4 w-4" aria-hidden="true" />
+                Set judge
+              </Link>
+            </Button>
+          )}
           {showsRecordInitials && (
             <Button
               type="button"
-              variant="outline"
+              variant="ghost"
               className="min-h-11"
               disabled={pending}
               aria-label={wording.recordActionLabel(undefined, where)}
@@ -94,26 +104,12 @@ export function ResultsUnjudgedDayRow({
             </Button>
           )}
           {single && showsMarkComplete && (
-            <Button asChild variant="outline" className="min-h-11">
+            <Button asChild variant="ghost" className="min-h-11">
               <Link
                 to={getOverviewFocusHref(showId, single.id)}
                 aria-label={`Mark complete first: ${where}`}
               >
                 Mark complete first
-              </Link>
-            </Button>
-          )}
-          {firstClass && (
-            <Button
-              asChild
-              variant={hasOtherOutlineAction ? 'ghost' : 'outline'}
-              className="min-h-11"
-            >
-              <Link
-                to={getOverviewFocusHref(showId, firstClass.id)}
-                aria-label={`Set judge: ${where}`}
-              >
-                Set judge
               </Link>
             </Button>
           )}

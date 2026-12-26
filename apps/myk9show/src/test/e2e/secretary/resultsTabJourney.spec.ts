@@ -420,7 +420,7 @@ test.describe('Show Desk and Finish: scored -> posted -> hidden -> posted -> pri
     await test.step('9. on Finish, record the judge initials for the day', async () => {
       await page.goto(finishUrl, { waitUntil: 'domcontentloaded' });
       await expect(signOff).toBeVisible({ timeout: 30_000 });
-      const record = signOff.getByRole('button', { name: /^(Already printed\? )?Record initials/ });
+      const record = signOff.getByRole('button', { name: /^Record initials/ });
       await expect(record).toBeEnabled({ timeout: 20_000 });
       await record.click();
       await expect(page.getByText('Initials recorded on 1 class').first()).toBeVisible({
@@ -428,13 +428,14 @@ test.describe('Show Desk and Finish: scored -> posted -> hidden -> posted -> pri
       });
     });
 
-    await test.step('10. reload: the day reads all initialled, with Undo on the class', async () => {
+    await test.step('10. reload: the day reads complete, with Undo on the class', async () => {
       await page.reload({ waitUntil: 'domcontentloaded' });
-      await expect(signOff.getByText(/^All initialled$/).first()).toBeVisible({
-        timeout: 30_000,
-      });
-      // The per-class state and its Undo sit in the row's class list, folded by default.
-      await signOff.locator('summary').first().click();
+      // A finished day is folded until it is asked for.
+      const day = page.locator(`section#judge-days details[data-judge-day-group="${today}"]`);
+      await expect(day.locator('summary')).toContainText('Complete', { timeout: 30_000 });
+      await day.locator('summary').click();
+      // The per-class state and its Undo sit behind the row's status.
+      await signOff.getByRole('button', { name: /^Initials recorded: .* classes$/ }).click();
       await expect(signOff.getByText('Initialed by judge').first()).toBeVisible();
       await expect(
         signOff.getByRole('button', { name: `Undo initials: ${CLASS_NAME}` })

@@ -12,10 +12,13 @@ import {
 export function JudgeRecordDeliveryNote({
   showId,
   judgeId,
+  judgeName,
   day,
 }: {
   showId: string;
   judgeId: string;
+  /** Named first: the note sits under the day, not on the judge's row. */
+  judgeName: string;
   day: string;
 }) {
   // Polls while the newest attempt is still `sent`: a provider can refuse it after the secretary
@@ -28,17 +31,18 @@ export function JudgeRecordDeliveryNote({
     if (!unconfirmed) return null;
     return (
       <span className="block text-muted-foreground" role="status">
-        The email to {data?.latestAttempt?.to ?? data?.email ?? 'the judge'} was sent, but we have
-        not heard whether it arrived. Open the record to check or save the PDF.
+        {judgeName}: the email to {data?.latestAttempt?.to ?? data?.email ?? 'the judge'} was sent,
+        but we have not heard whether it arrived. Open the record to check or save the PDF.
       </span>
     );
   }
   return (
     <span className="block text-destructive" role="status">
+      {judgeName}:{' '}
       {notArrived.spam ? (
         <>{notArrived.to} was emailed this record.</>
       ) : (
-        <>The email to {notArrived.to} did not arrive.</>
+        <>the email to {notArrived.to} did not arrive.</>
       )}{' '}
       {notArrived.reason} Open the record to save the PDF.
     </span>

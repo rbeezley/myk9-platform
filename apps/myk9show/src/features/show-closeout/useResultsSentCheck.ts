@@ -35,7 +35,10 @@ export type QueueState = boolean | 'error';
 export function useResultsSentCheck(
   showId: string,
   classes: readonly { id: string }[] | null
-): Pick<WhatIsLeftInput, 'submissions' | 'scoreChanges'> {
+): Pick<WhatIsLeftInput, 'submissions' | 'scoreChanges'> & {
+  /** The send records on screen are from before a read that failed. */
+  submissionsStale: boolean;
+} {
   const queryClient = useQueryClient();
   const submissionsQuery = useResultSubmissions(showId);
   // An undone record (MYK9-2432) stays in the history but says nothing about what was sent.
@@ -143,7 +146,11 @@ export function useResultsSentCheck(
       since,
     ]
   );
-  return useMemo(() => ({ submissions, scoreChanges }), [submissions, scoreChanges]);
+  const submissionsStale = submissionsQuery.isError;
+  return useMemo(
+    () => ({ submissions, scoreChanges, submissionsStale }),
+    [submissions, scoreChanges, submissionsStale]
+  );
 }
 
 /**

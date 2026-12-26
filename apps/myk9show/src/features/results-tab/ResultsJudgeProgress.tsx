@@ -8,6 +8,8 @@ import type { ResultsClassRow } from './buildResultsClassRows';
 import { buildJudgeSignOffGroup, type JudgeSignOffGroup } from './judgeSignOffGroup';
 import { isUnsetJudgeName } from '@/utils/classJudgeDisplay';
 
+import { ResultsJudgeDayNotes } from './ResultsJudgeDayNotes';
+
 import { ResultsJudgeDayRow } from './ResultsJudgeDayRow';
 import { ResultsUnjudgedDayRow } from './ResultsUnjudgedDayRow';
 import { JUDGE_DAYS_ANCHOR, judgeDayAnchorId, judgeDayKeyFromHash } from './resultsTabRoutes';
@@ -146,14 +148,19 @@ export function ResultsJudgeProgress({
   }, [linkedFound, linkedDayKey, key]);
   const dayKeys = days.map(day => day.day || 'no-date');
   const dayTallies = days.map(day => tallyJudgeDays(day.records, day.unjudged));
+  const dayHasScores = days.map(
+    day =>
+      day.records.some(record => hasAnyScore(record, rowsById)) ||
+      day.unjudged.some(group =>
+        group.classes.some(item => (rowsById.get(item.id)?.scoredCount ?? 0) > 0)
+      )
+  );
   const tally = tallyJudgeDays(records, unjudged);
-  const firstInProgress = dayTallies.findIndex(item => item.inProgress > 0);
-  // A day still being judged waits for a tap, except the first one when nothing is due anywhere.
-  // A day with initials due, or with any judge done (and so any delivery note), opens by itself.
-  const openByDefault = (index: number) =>
-    dayTallies[index]!.due > 0 ||
-    dayTallies[index]!.done > 0 ||
-    (tally.due === 0 && index === firstInProgress);
+  // A day with work or scores opens by itself. A finished day and one not started stay compact.
+  const openByDefault = (index: number) => {
+    const { due, done, total } = dayTallies[index]!;
+    return due > 0 || (done < total && dayHasScores[index]!);
+  };
   const defaultOpenKeys = dayKeys.filter((_, index) => openByDefault(index)).join('|');
   // Remember each day that opened by itself (React's adjust-state-while-rendering pattern).
   const [seenDefaults, setSeenDefaults] = useState('');
@@ -170,83 +177,83 @@ export function ResultsJudgeProgress({
     (records[0]?.registryId ?? unjudged[0]?.registryId ?? 'AKC').trim().toUpperCase() === 'AKC'
       ? 'initialled'
       : 'signed';
-  const detail = [
-    tally.due > 0 ? `${tally.due} due now` : null,
-    tally.inProgress > 0 ? `${tally.inProgress} still in progress` : null,
-    `${tally.done} of ${tally.total} judge ${tally.total === 1 ? 'day' : 'days'} ${doneWord}`,
-  ].filter(Boolean);
   return (
     <section id={JUDGE_DAYS_ANCHOR} ref={ref} aria-labelledby={headingId} className="space-y-2">
-      <h3
-        id={headingId}
-        className="text-xs font-semibold uppercase tracking-wide text-muted-foreground"
-      >
-        {doneWord === 'initialled' ? 'Judge initials' : 'Judge signatures'}
-      </h3>
-      <p className="text-sm text-muted-foreground">{detail.join(' · ')}</p>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-2">
+        <h3
+          id={headingId}
+          className="text-xs font-semibold uppercase tracking-wide text-muted-foreground"
+        >
+          {doneWord === 'initialled' ? 'Judge initials' : 'Judge signatures'}
+        </h3>
+        <span className="text-sm text-muted-foreground">
+          {`${tally.done} of ${tally.total} recorded`}
+        </span>
+      </div>
       {days.map((day, index) => {
         const dayTally = dayTallies[index]!;
         const allDone = dayTally.done === dayTally.total;
+        const open = isOpen(index);
         return (
-          <details
-            key={day.day || 'no-date'}
-            data-judge-day-group={day.day || 'no-date'}
-            open={isOpen(index)}
-            onToggle={event => {
-              const open = event.currentTarget.open;
-              const key = dayKeys[index]!;
-              if (open !== isOpen(index)) setChosen(current => ({ ...current, [key]: open }));
-            }}
-            className="group rounded-lg border bg-card"
-          >
-            <summary className="flex min-h-11 cursor-pointer list-none flex-wrap items-center gap-x-2 px-3 py-2 text-sm [&::-webkit-details-marker]:hidden">
-              <ChevronRight
-                className="h-4 w-4 flex-none text-muted-foreground transition-transform group-open:rotate-90"
-                aria-hidden="true"
-              />
-              <h4 className="font-semibold">{day.label}</h4>
-              <span className="text-muted-foreground">
-                {allDone ? (
-                  <span className="inline-flex items-center gap-1">
-                    <CheckCircle2 className="h-4 w-4 text-emerald-600" aria-hidden="true" />
-                    {doneWord === 'initialled' ? 'Initials complete' : 'Signatures complete'}
-                  </span>
-                ) : (
-                  [
-                    dayTally.due > 0 ? `${dayTally.due} due now` : null,
-                    dayTally.inProgress > 0 ? `${dayTally.inProgress} in progress` : null,
-                  ]
-                    .filter(Boolean)
-                    .join(' · ')
-                )}
-              </span>
-            </summary>
-            <ul className="divide-y divide-border border-t">
-              {day.records.map(record => (
-                <ResultsJudgeDayRow
-                  key={record.key}
-                  showId={showId}
-                  record={record}
-                  group={groups.get(record.key) ?? null}
-                  printed={printed.has(record.key)}
-                  doneWord={doneWord}
-                  hasResults={hasAnyScore(record, rowsById)}
-                  {...rowProps}
+          <div key={day.day || 'no-date'} className="rounded-lg border bg-card">
+            <details
+              data-judge-day-group={day.day || 'no-date'}
+              open={open}
+              onToggle={event => {
+                const next = event.currentTarget.open;
+                const key = dayKeys[index]!;
+                if (next !== isOpen(index)) setChosen(current => ({ ...current, [key]: next }));
+              }}
+              className="group"
+            >
+              <summary className="flex min-h-11 cursor-pointer list-none flex-wrap items-center gap-x-2 px-3 py-2 text-sm [&::-webkit-details-marker]:hidden">
+                <ChevronRight
+                  className="h-4 w-4 flex-none text-muted-foreground transition-transform group-open:rotate-90"
+                  aria-hidden="true"
                 />
-              ))}
-              {day.unjudged.map(group => (
-                <ResultsUnjudgedDayRow
-                  key={group.key}
-                  showId={showId}
-                  group={group}
-                  returnTo={returnTo}
-                  pending={pending}
-                  onRecordInitials={onRecordInitials}
-                  onUndo={onUndo}
-                />
-              ))}
-            </ul>
-          </details>
+                <h4 className="font-semibold">{day.label}</h4>
+                <span className="ml-auto text-muted-foreground">
+                  {allDone ? (
+                    <span className="inline-flex items-center gap-1">
+                      <CheckCircle2 className="h-4 w-4 text-success" aria-hidden="true" />
+                      Complete
+                    </span>
+                  ) : dayTally.due > 0 ? (
+                    <span className="font-medium text-foreground">{`${dayTally.due} ready`}</span>
+                  ) : dayHasScores[index] ? (
+                    'Judging'
+                  ) : (
+                    'Not started'
+                  )}
+                </span>
+              </summary>
+              <ul className="divide-y divide-border border-t">
+                {day.records.map(record => (
+                  <ResultsJudgeDayRow
+                    key={record.key}
+                    showId={showId}
+                    record={record}
+                    group={groups.get(record.key) ?? null}
+                    printed={printed.has(record.key)}
+                    hasResults={hasAnyScore(record, rowsById)}
+                    {...rowProps}
+                  />
+                ))}
+                {day.unjudged.map(group => (
+                  <ResultsUnjudgedDayRow
+                    key={group.key}
+                    showId={showId}
+                    group={group}
+                    returnTo={returnTo}
+                    pending={pending}
+                    onRecordInitials={onRecordInitials}
+                    onUndo={onUndo}
+                  />
+                ))}
+              </ul>
+            </details>
+            <ResultsJudgeDayNotes showId={showId} records={day.records} />
+          </div>
         );
       })}
     </section>

@@ -226,12 +226,19 @@ Toggle: **Live mode ON**. Five things exist per-mode and must be redone:
            and stripe_customers.livemode = true
       );
 
-   delete from public.club_stripe_accounts
-    where livemode = false;
+   delete from public.club_stripe_accounts a
+    where a.livemode = false
+      and not exists (
+        select 1
+          from public.show_payouts sp
+         where sp.club_stripe_account_id = a.id
+      );
    ```
 
    This keeps any live-mode rows intact while removing cached sandbox customers/accounts
-   that live-mode Stripe cannot resolve.
+   that live-mode Stripe cannot resolve. A sandbox club account with completed payout history
+   stays, so that history keeps its foreign key (owner decision 2026-12-26); every live read
+   filters on `livemode`, so it is never used for live money.
 
 5. **Prune the live-mode payment-methods configuration to Cards + wallets.** Settings →
    Payments → **Payment methods** → open the configuration for **Your platform account** →

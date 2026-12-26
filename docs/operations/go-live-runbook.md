@@ -951,6 +951,8 @@ recorded.
          where e.payment_method = 'online'
            and e.payment_status in ('paid', 'refunded')
            and s.status not in ('draft', 'cancelled')
+           and not exists (select 1 from public.show_payouts paid
+                           where paid.show_id = s.id and paid.status = 'completed')
          group by s.id, s.name, s.status, s.end_date
          having sum(greatest(0, round(coalesce(e.entry_fee, 0) * 100)
                                - round(coalesce(e.refund_amount, 0) * 100))) > 0
@@ -960,7 +962,9 @@ recorded.
          (show status control). Both the payout run and this query skip cancelled shows, so its
          sandbox money is never paid from the live balance. Re-run until empty. A show that is
          not a rehearsal (real exhibitors paid it in sandbox) is not touched here: file a
-         `needs:decision` Linear issue and do not cut over.
+         `needs:decision` Linear issue and do not cut over. A show that already has a
+         `completed` payout row is left out: the run never picks it up again
+         (`cron-process-payouts/eligibleShows.ts`), so its sandbox money is never paid twice.
       4. **Rows the nightly run can never settle.** If the drain query keeps returning a row after a
          drained run, it is one of these. Do not edit `show_payouts` by hand, and never record a
          transfer or flip a status yourself.
@@ -974,10 +978,12 @@ recorded.
            show; for a real show file a `needs:decision` issue with the row id.
          - Anything else, or any `processing` row that stays: stop, file a `needs:operator`
            issue with the row id and the run's alert email, and do not cut over.
-         Also run this (read-only); it must return zero rows or 3.4 will fail on a foreign key
-         (`show_payouts.club_stripe_account_id` has no cascade). A row here is completed
-         sandbox payout history, which this runbook does not authorize editing: file a
-         `needs:decision` issue:
+         Also run this (read-only). It lists sandbox payout history: payout rows that point at a
+         sandbox club account. Every row must be `completed`; any other status means the drain
+         is not finished, so stop as above. Completed rows stay as history (owner decision
+         2026-12-26), and 3.4 keeps the sandbox account rows they point at
+         (`show_payouts.club_stripe_account_id` has no cascade). Every live read is mode-scoped
+         (`.eq('livemode', …)`), so a kept sandbox row is never used for live money:
          ```sql
          select sp.id, sp.show_id, sp.status, a.club_id
          from public.show_payouts sp
@@ -1022,8 +1028,8 @@ recorded.
       rollback step as 3.3.
 - [ ] **3.4** **Purge sandbox-scoped Stripe IDs** (the 2026-06-10 "No such customer" failure in
       reverse; interim gate until MP-04 code makes it structural):
-      `delete from stripe_customers where livemode = false; update exhibitor_profiles set stripe_customer_id = null where stripe_customer_id is not null and not exists (select 1 from stripe_customers where stripe_customers.stripe_customer_id = exhibitor_profiles.stripe_customer_id and stripe_customers.livemode = true); delete from club_stripe_accounts where livemode = false;`
-      _Verify:_ sandbox-scoped counts = 0; any `livemode = true` rows remain.
+      `delete from stripe_customers where livemode = false; update exhibitor_profiles set stripe_customer_id = null where stripe_customer_id is not null and not exists (select 1 from stripe_customers where stripe_customers.stripe_customer_id = exhibitor_profiles.stripe_customer_id and stripe_customers.livemode = true); delete from club_stripe_accounts a where a.livemode = false and not exists (select 1 from show_payouts sp where sp.club_stripe_account_id = a.id);`
+      _Verify:_ sandbox customers = 0; the only sandbox club accounts left are the ones the 3.2a step 4 history query lists; any `livemode = true` rows remain.
 - [ ] **3.5** Branding: rename the Stripe account display name "Myk9t" → **myK9Show**
       (Settings → Connect → Branding: name, icon, brand color).
 - [ ] **3.6** **Set the live platform payout schedule to Manual** (Balances → Manage payouts).

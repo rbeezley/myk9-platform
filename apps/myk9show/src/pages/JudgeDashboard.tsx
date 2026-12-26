@@ -20,6 +20,7 @@ import { UnsentScoresBanner } from './judge/UnsentScoresBanner';
 import { ShowSecretaryLine } from './judge/ShowSecretaryLine';
 import { JudgeOfflineLine } from './judge/JudgeOfflineLine';
 import { judgeSummaryLine } from './judge/judgeSummaryLine';
+import { JudgeStatsReadNotice } from './judge/JudgeStatsReadNotice';
 
 const SectionEmpty: React.FC<{ title: string; body: string }> = ({ title, body }) => (
   <div className="rounded-xl border border-dashed border-border bg-muted/30 px-5 py-6 text-center">
@@ -60,6 +61,9 @@ const JudgeDashboard: React.FC = () => {
   const showNames = new Map(assignments.map(c => [c.showId, c.showName]));
   const todayIds = new Set(buckets.today.map(c => c.id));
   const pastClasses = buckets.completed.filter(c => !todayIds.has(c.id));
+  // A failed read says nothing about today (MYK9-3597). Classes that loaded earlier stay on
+  // screen under a notice; with none, the error block stands alone.
+  const loadFailed = isError && assignments.length === 0;
   // One secretary line per show with a class today; named only when there is more than one.
   const todayShows = [
     ...new Map(
@@ -94,11 +98,13 @@ const JudgeDashboard: React.FC = () => {
             firstName={firstName}
             className="text-2xl font-semibold tracking-tight"
           />
-          <p className="mt-0.5 text-sm text-muted-foreground">
-            {isLoading
-              ? 'Loading your assignments…'
-              : judgeSummaryLine(buckets.today.length, stats)}
-          </p>
+          {!isError && (
+            <p className="mt-0.5 text-sm text-muted-foreground">
+              {isLoading
+                ? 'Loading your assignments…'
+                : judgeSummaryLine(buckets.today.length, stats)}
+            </p>
+          )}
         </div>
         {/* INTENT: judge — "invisible technology". One tap from the landing page
             to the ring: this deep-links into ringside for today's active show. */}
@@ -112,7 +118,16 @@ const JudgeDashboard: React.FC = () => {
 
       <div className="px-5 pb-6">
         <UnsentScoresBanner showNames={showNames} />
-        {isError ? (
+        {isError && !loadFailed && (
+          <div className="mb-4">
+            <JudgeStatsReadNotice
+              message="Couldn't refresh your assignments. Showing what loaded last."
+              retrying={isFetching}
+              onRetry={refetch}
+            />
+          </div>
+        )}
+        {loadFailed ? (
           <div className="flex flex-col items-center justify-center py-16 text-center">
             <AlertCircle className="mb-4 h-12 w-12 text-warning" />
             <h3 className="mb-2 text-lg font-semibold text-foreground">
@@ -139,6 +154,11 @@ const JudgeDashboard: React.FC = () => {
                   <SectionEmpty
                     title="No Judging Assignments Yet"
                     body="When a club assigns you to judge a class, it will appear here automatically. No setup needed."
+                  />
+                ) : isError ? (
+                  <SectionEmpty
+                    title="Couldn't Check Today"
+                    body="Nothing for today in what loaded last."
                   />
                 ) : (
                   <SectionEmpty

@@ -8,7 +8,7 @@ interface JudgeStatsReadNoticeProps {
   onRetry?: (() => void) | undefined;
 }
 
-/** Says that My Stats figures are missing or old (MYK9-3523). */
+/** Says that a judge page's figures or classes are missing or old (MYK9-3523, MYK9-3597). */
 export function JudgeStatsReadNotice({ message, retrying, onRetry }: JudgeStatsReadNoticeProps) {
   return (
     <div

@@ -77,7 +77,9 @@ describe('JudgeDashboard when the read fails', () => {
     await screen.findByRole('button', { name: /^start judging/i });
     await act(() => queryClient.refetchQueries());
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(/couldn.t refresh your assignments/i);
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      /couldn.t refresh your assignments/i
+    );
     expect(screen.getByRole('button', { name: /^start judging/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /open ringside scoring/i })).toBeInTheDocument();
     expect(screen.queryByText(/classes? today ·/)).not.toBeInTheDocument();

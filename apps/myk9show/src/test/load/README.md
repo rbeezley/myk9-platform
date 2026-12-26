@@ -343,8 +343,11 @@ its newest row, less a 30 to 60 second margin, so straight after a reseed every 
 margin and each "what changed" read returned whole tables on every pass: 517 entry results, 264
 dogs, 792 registrations, 266 armbands. No real show looks like that, except briefly after a bulk
 change, and it added 1 to 2 MB of false load per device per pass. `supabase/seed-load-age-rows.sql`
-runs after the other seed files, spreads the seeded rows into the past two minutes apart, and fails
-the run if any is still fresh. The restore rewrites them with fresh times. Runs from workload
+runs after the other seed files and spreads the seeded rows into the past two minutes apart. The
+entry-results view also dates an entry by the tied people and profiles, the privacy epoch and the
+reader's last role change. Account rows are never written, so the file fails the run if a seeded row
+is still fresh or one of those changed in the last 7 minutes (run again later). The restore rewrites
+the seeded rows with fresh times. Runs from workload
 `g9-readers-6` on are therefore not comparable with earlier ones.
 
 The browser runner scores deterministic entries through the live scoresheet,

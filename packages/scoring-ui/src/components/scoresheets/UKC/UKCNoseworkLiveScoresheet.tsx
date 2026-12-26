@@ -343,25 +343,40 @@ export const UKCNoseworkLiveScoresheet: React.FC<LiveScoresheetProps> = ({
           above={
             isDual && (
               <div
-                className="mb-2 flex items-center justify-between gap-2 rounded-lg bg-violet-500/10 p-2"
+                className="mb-2 flex flex-col gap-1 rounded-lg bg-violet-500/10 p-2 sm:flex-row sm:items-center sm:justify-between sm:gap-2"
                 data-testid="element-timer-row"
               >
-                <span className="text-sm font-medium text-violet-600">Element Time:</span>
-                <span
-                  className={cn(
-                    'font-mono text-xl font-bold',
-                    elementTimer.isRunning ? 'text-violet-600' : 'text-muted-foreground'
-                  )}
-                  data-testid="element-timer-display"
-                >
-                  <ElementTimeValue saved={savedElement.keepSaved} clock={elementTimer} />
-                </span>
-                {(stopwatch.isRunning || elementTimer.isRunning) && (
-                  <Button size="sm" variant="secondary" className="h-11" onClick={handleFinish}>
-                    Finish
-                  </Button>
-                )}
-                {renderRing('shrink-0')}
+                {/* Phones: two independent lines, so Finish's width never squeezes
+                    the time and ring. From sm up both dissolve into one row. */}
+                <div className="flex items-center justify-between gap-2 sm:contents">
+                  <span className="text-sm font-medium text-violet-600">Element Time:</span>
+                  {/* Holds Finish's place while idle, so the row below never
+                      moves when the clocks start (MYK9-3611). */}
+                  <span className="flex h-11 w-20 shrink-0 sm:order-1" data-testid="finish-slot">
+                    {(stopwatch.isRunning || elementTimer.isRunning) && (
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        className="h-11 w-full"
+                        onClick={handleFinish}
+                      >
+                        Finish
+                      </Button>
+                    )}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between gap-2 sm:contents">
+                  <span
+                    className={cn(
+                      'font-mono text-xl font-bold',
+                      elementTimer.isRunning ? 'text-violet-600' : 'text-muted-foreground'
+                    )}
+                    data-testid="element-timer-display"
+                  >
+                    <ElementTimeValue saved={savedElement.keepSaved} clock={elementTimer} />
+                  </span>
+                  {renderRing('shrink-0 sm:order-2')}
+                </div>
               </div>
             )
           }

@@ -145,6 +145,22 @@ describe('UKCNoseworkLiveScoresheet', () => {
     expect(screen.getByTestId('element-timer-row')).toBeInTheDocument();
   });
 
+  // MYK9-3611: a Finish that appears from nowhere reflows the row and moves the
+  // search button the judge just tapped.
+  it("dual timer: holds Finish's place while the clocks are idle", () => {
+    const { rerender } = render(<UKCNoseworkLiveScoresheet {...defaultProps} rules={dualRules} />);
+
+    const slot = screen.getByTestId('finish-slot');
+    expect(slot).toBeEmptyDOMElement();
+    // Reserved at the button's size, or the row still grows when Start is tapped.
+    expect(slot).toHaveClass('h-11', 'w-20');
+
+    // Running: Finish appears inside the slot, not beside it.
+    stopwatchState.isRunning = true;
+    rerender(<UKCNoseworkLiveScoresheet {...defaultProps} rules={dualRules} />);
+    expect(slot).toContainElement(screen.getByRole('button', { name: 'Finish' }));
+  });
+
   // MYK9-2068 (live check 2026-11-25): Correct reopened the sheet reading
   // "Element Time: 0:00.00" though the saved element time was 0:09.26.
   it('Correct this score shows the saved element time, not a zeroed clock', () => {

@@ -44,6 +44,7 @@ const SECRETARY_ENTRIES_BASE_SELECT = `
         check_in_status,
         withdrawal_reason,
         withdrawal_reason_code,
+        left_before_acceptance,
         payment_method,
         refund_amount,
         card_paid,

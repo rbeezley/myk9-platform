@@ -134,6 +134,11 @@ export interface AKCSubmissionEntry extends SubmissionEntry {
    * database must go through `parseAKCResultStatus` at the query boundary.
    */
   resultStatus: AKCResultStatus | null;
+  /**
+   * entries.left_before_acceptance (MYK9-3567): withdrawn or scratched before anyone accepted it.
+   * Absent reads as false: the dog held an accepted entry.
+   */
+  leftBeforeAcceptance?: boolean;
 }
 
 export interface AKCSubmissionData {

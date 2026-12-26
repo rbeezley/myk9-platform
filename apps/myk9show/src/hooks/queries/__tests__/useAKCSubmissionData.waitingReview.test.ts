@@ -53,7 +53,9 @@ function entryRow(
   };
 }
 
-function mockTables(entries: ReturnType<typeof entryRow>[]) {
+function mockTables(
+  entries: (ReturnType<typeof entryRow> & { left_before_acceptance?: boolean })[]
+) {
   mockSupabase.from.mockImplementation((table: string) => {
     switch (table) {
       case 'shows':
@@ -142,6 +144,21 @@ describe('useAKCSubmissionData: entries waiting for review (MYK9-2703)', () => {
     expect(xml).toContain('catalogNumber="101"');
     expect(xml).not.toContain('catalogNumber="999"');
     expect(xml).not.toContain('catalogNumber="998"');
+  });
+
+  it('leaves out an entry withdrawn before it was accepted, and keeps an accepted one (MYK9-3567)', async () => {
+    mockTables([
+      { ...entryRow('e-early', '997', 'pending', 'withdrawn'), left_before_acceptance: true },
+      { ...entryRow('e-late', '105', 'pending', 'withdrawn'), left_before_acceptance: false },
+    ]);
+
+    const { result } = renderHook(() => useAKCSubmissionData('show-1'), { wrapper });
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+
+    const xml = AKCScentWorkFormatter.formatXml(result.current.data!);
+    expect(xml).toContain('catalogNumber="105"');
+    expect(xml).not.toContain('catalogNumber="997"');
+    expect(xml).toContain('numWithdrawals="1"');
   });
 
   it('keeps a scored entry even when its status still reads paid', async () => {

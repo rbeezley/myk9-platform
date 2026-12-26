@@ -3052,6 +3052,7 @@ export type Database = {
           junior_fee_declared: boolean
           junior_fee_override_by: string | null
           last_synced_at: string | null
+          left_before_acceptance: boolean
           license_key: string | null
           local_id: string | null
           move_up_requested: boolean | null
@@ -3170,6 +3171,7 @@ export type Database = {
           junior_fee_declared?: boolean
           junior_fee_override_by?: string | null
           last_synced_at?: string | null
+          left_before_acceptance?: boolean
           license_key?: string | null
           local_id?: string | null
           move_up_requested?: boolean | null
@@ -3287,6 +3289,7 @@ export type Database = {
           junior_fee_declared?: boolean
           junior_fee_override_by?: string | null
           last_synced_at?: string | null
+          left_before_acceptance?: boolean
           license_key?: string | null
           local_id?: string | null
           move_up_requested?: boolean | null
@@ -13604,6 +13607,7 @@ export type Database = {
           judge_signature_timestamp: string | null
           jump_height: string | null
           last_synced_at: string | null
+          left_before_acceptance: boolean | null
           license_key: string | null
           local_id: string | null
           move_up_requested: boolean | null
@@ -13930,6 +13934,7 @@ export type Database = {
           judge_signature_timestamp: string | null
           jump_height: string | null
           last_synced_at: string | null
+          left_before_acceptance: boolean | null
           license_key: string | null
           local_id: string | null
           move_up_requested: boolean | null

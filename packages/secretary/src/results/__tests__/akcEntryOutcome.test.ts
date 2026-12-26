@@ -228,6 +228,23 @@ describe('classifyAKCEntryOutcome', () => {
       expect(classifyAKCEntryOutcome(makeEntry({ entryStatus: 'absent' }))).toBe('absent');
     });
 
+    it('leaves out a withdrawn or scratched entry nobody had accepted (MYK9-3567)', () => {
+      for (const entryStatus of ['withdrawn', 'scratched']) {
+        const row = { entryStatus, checkInStatus: 'no-status', leftBeforeAcceptance: true };
+        expect(classifyAKCEntryOutcome(makeEntry(row))).toBe('excluded');
+        expect(classifyAKCEntryOutcome(makeEntry({ ...row, leftBeforeAcceptance: false }))).toBe(
+          'withdrawn'
+        );
+        // A recorded result means the dog was in the class.
+        expect(classifyAKCEntryOutcome(makeEntry({ ...row, resultStatus: 'qualified' }))).toBe(
+          'withdrawn'
+        );
+      }
+      expect(
+        classifyAKCEntryOutcome(makeEntry({ entryStatus: 'confirmed', leftBeforeAcceptance: true }))
+      ).not.toBe('excluded');
+    });
+
     it('does not let an excluded row block a submission as unscored', () => {
       const entries = [
         makeEntry({ armbandNumber: 1, resultStatus: 'qualified' }),

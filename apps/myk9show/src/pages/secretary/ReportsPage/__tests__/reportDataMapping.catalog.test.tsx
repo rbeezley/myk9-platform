@@ -111,6 +111,14 @@ describe('AKC marked catalog fields reach ReportEntry', () => {
     );
   });
 
+  it('carries left_before_acceptance from the replicated row (MYK9-3567)', () => {
+    const early = { entry_status: 'withdrawn', left_before_acceptance: true };
+    expect(mapOne(hydratedEntry(early, owner, null)).leftBeforeAcceptance).toBe(true);
+    expect(
+      mapOne(hydratedEntry({ ...early, left_before_acceptance: false }, owner, null))
+    ).not.toHaveProperty('leftBeforeAcceptance');
+  });
+
   it('carries the withdrawal reason code and the judge-recorded reason from the replicated row', () => {
     const withdrawn = mapOne(
       hydratedEntry({ entry_status: 'withdrawn', withdrawal_reason_code: 'in_season' }, owner, null)

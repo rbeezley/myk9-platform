@@ -1,24 +1,14 @@
 import { MapPin } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { useClubVenueProfiles } from '@/hooks/queries/useClubVenueProfiles';
 import { useIsOnline } from '@/hooks/useNetworkStatus';
 
 interface Props {
-  clubId: string;
   onOpen: () => void;
 }
 
 /** MYK9-3484: the visible way in to the saved venues, for someone who can edit the club. */
-export function ClubVenueDetailsRow({ clubId, onOpen }: Props) {
+export function ClubVenueDetailsRow({ onOpen }: Props) {
   const isOnline = useIsOnline();
-  const { data: profiles, isError } = useClubVenueProfiles(clubId);
-  // No count unless the read answered just now: offline, loading and failed are not "none".
-  let saved = '';
-  if (!isOnline) saved = 'Connect to the internet to open them.';
-  else if (isError) saved = 'Could not check the saved venues.';
-  else if (profiles?.length === 0) saved = 'No venues saved yet.';
-  else if (profiles)
-    saved = `${profiles.length} ${profiles.length === 1 ? 'venue' : 'venues'} saved.`;
 
   return (
     <section
@@ -29,7 +19,8 @@ export function ClubVenueDetailsRow({ clubId, onOpen }: Props) {
       <div className="min-w-0 flex-1 basis-56">
         <h2 className="text-sm font-semibold">Venue details</h2>
         <p className="text-sm text-muted-foreground">
-          Vet, hospitals, hotels, campgrounds and directions for your show premiums. {saved}
+          Vet, hospitals, hotels, campgrounds and directions for your show premiums.
+          {isOnline ? '' : ' Connect to the internet to open them.'}
         </p>
       </div>
       <Button

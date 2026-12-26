@@ -122,9 +122,7 @@ const ClubDetails: React.FC<ClubDetailsProps> = ({ selectedClub }) => {
           </div>
         )}
 
-        {state.canEditClub && (
-          <ClubVenueDetailsRow clubId={selectedClub.id} onOpen={state.openVenueDetails} />
-        )}
+        {state.canEditClub && <ClubVenueDetailsRow onOpen={state.openVenueDetails} />}
 
         {/* Tabs Section */}
         <div

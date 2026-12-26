@@ -14,8 +14,6 @@ export function useClubVenueProfiles(clubId: string) {
     queryKey: key(clubId),
     queryFn: () => getClubVenueProfiles(clubId),
     enabled: !!clubId,
-    // MYK9-3484: venues are edited from a second tab; the show's card must not stay stale.
-    refetchOnWindowFocus: 'always',
   });
 }
 

@@ -205,13 +205,7 @@ export function ShowEditPremiumTab({
         </CardContent>
       </Card>
 
-      {clubId && (
-        <ShowEditVenueDetailsCard
-          clubId={clubId}
-          location={data.location}
-          savedVenueName={data.savedVenue?.venueName}
-        />
-      )}
+      {clubId && <ShowEditVenueDetailsCard clubId={clubId} />}
 
       {showOrg === 'ASCA' && (
         <ShowAscaFactsCard data={data} handleValueChange={handleValueChange} />

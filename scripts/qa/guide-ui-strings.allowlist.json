@@ -1173,11 +1173,7 @@
         "why": "not-yet-walked"
       },
       {
-        "text": "Add venue details",
-        "why": "not-yet-walked"
-      },
-      {
-        "text": "Edit venue details",
+        "text": "Open venue details",
         "why": "not-yet-walked"
       }
     ]

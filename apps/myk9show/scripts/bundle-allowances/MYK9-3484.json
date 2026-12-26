@@ -1,5 +1,5 @@
 {
   "issue": "MYK9-3484",
   "kb": 8,
-  "reason": "The two venue details pointers and their offline and failed-refresh wording. CI Build measured the precache at 13,202.9 KB against a 13,200.2 KB cap with a 3 KB allowance; 8 KB clears that."
+  "reason": "The two venue details pointers. Headroom above what CI Build measured (13,202.9 KB against a 13,200.2 KB cap) for an earlier, larger version of this change."
 }

@@ -86,10 +86,6 @@ const ARIA_PRESSED_DECLARED: Record<string, { count: number; reason: string }> =
     count: 1,
     reason: 'picks which trial the Trial financials card shows (MYK9-1320), not a list filter',
   },
-  'features/operational-views/EntryDisplayPresetControl.tsx': {
-    count: 1,
-    reason: 'display preset, not a filter',
-  },
   'components/dogs/DogDetails/TrainingJournal/RichTextEditor.tsx': {
     count: 1,
     reason: 'text formatting toggle',

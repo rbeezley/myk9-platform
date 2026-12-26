@@ -60,8 +60,4 @@ sed -i '/PedigreeNode/d' src/types/index.ts 2>/dev/null || true
 sed -i '/export type DogWithOwner.*Dog.*Owner/d' src/types/index.ts 2>/dev/null || true
 sed -i '/export type PersonWithDogs.*Person.*Dog/d' src/types/index.ts 2>/dev/null || true
 
-# Fix null checks
-echo "Adding null safety checks..."
-sed -i 's/canvas\.toBlob/canvas?.toBlob/g' src/utils/image.ts 2>/dev/null || true
-
 echo "Done fixing remaining errors!"

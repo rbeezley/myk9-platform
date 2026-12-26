@@ -13,19 +13,31 @@ export function judgeHeading(judge: JudgeFact): string {
 }
 
 /** The judge's classes as one line, or null when they have none (a judge on every class). */
-export function judgeClassesLine(judge: JudgeFact): string | null {
+function judgeClassesLine(judge: JudgeFact): string | null {
   return judge.classes.length > 0 ? judge.classes.join(', ') : null;
 }
 
 /**
- * The heading with the classes on a second line, for the bodies that give a judge a row. A judge
- * on every class the trial lists gets the heading alone: the trial's own class list follows it
- * and would print the same line twice.
+ * The judge's classes, or null when the line would repeat another listing: a judge on every class
+ * the trial lists (the trial's own class list follows), or a trial that prints a judge grid, which
+ * is then its one record of who judges what (MYK9-3485).
  */
-export function judgeBlockText(judge: JudgeFact, trialClassLabels: readonly string[] = []): string {
+export function judgeOwnClassesLine(
+  judge: JudgeFact,
+  trial: { judgeGrid: unknown; classLabels: readonly string[] }
+): string | null {
+  if (trial.judgeGrid) return null;
   const covers =
-    judge.classes.length === trialClassLabels.length &&
-    judge.classes.every(label => trialClassLabels.includes(label));
-  const classes = covers ? null : judgeClassesLine(judge);
+    judge.classes.length === trial.classLabels.length &&
+    judge.classes.every(label => trial.classLabels.includes(label));
+  return covers ? null : judgeClassesLine(judge);
+}
+
+/** The heading with the classes on a second line, for the bodies that give a judge a row. */
+export function judgeBlockText(
+  judge: JudgeFact,
+  trial: { judgeGrid: unknown; classLabels: readonly string[] }
+): string {
+  const classes = judgeOwnClassesLine(judge, trial);
   return classes ? `${judgeHeading(judge)}\n${classes}` : judgeHeading(judge);
 }

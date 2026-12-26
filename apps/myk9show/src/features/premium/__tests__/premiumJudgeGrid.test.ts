@@ -48,7 +48,7 @@ describe('buildJudgeGrid (MYK9-3129)', () => {
     ]);
   });
 
-  it('joins the judges of two sections of one class and treats a judge with no classes as judging all', () => {
+  it('gives Novice A and Novice B their own rows and treats a judge with no classes as judging all', () => {
     const g = grid(
       [
         { name: 'Ann', classes: ['Container Novice A'] },
@@ -57,7 +57,42 @@ describe('buildJudgeGrid (MYK9-3129)', () => {
       ],
       [cls('Container', 'Novice', 'A'), cls('Container', 'Novice', 'B')]
     );
-    expect(g?.rows[0].cells[0]).toBe('Ann, Cy, Bob');
+    expect(g?.rows).toEqual([
+      { level: 'Novice A', cells: ['Ann, Cy'] },
+      { level: 'Novice B', cells: ['Bob, Cy'] },
+    ]);
+  });
+
+  it('keeps both classes when a legacy level spells the section and a newer row splits it', () => {
+    const g = grid(
+      [
+        { name: 'Ann', classes: ['Container Novice A'] },
+        { name: 'Bob', classes: ['Interior Novice A'] },
+      ],
+      [cls('Container', 'Novice A'), cls('Interior', 'Novice', 'A')]
+    );
+    expect(g?.rows).toEqual([{ level: 'Novice A', cells: ['Ann', 'Bob'] }]);
+  });
+
+  it('keeps every class in the grid: one with no judge yet reads To be announced', () => {
+    const g = grid(
+      [
+        { name: 'Ann', classes: ['Container Novice'] },
+        { name: 'Bob', classes: ['Interior Advanced'] },
+      ],
+      [
+        cls('Container', 'Novice'),
+        cls('Interior', 'Advanced'),
+        cls('Buried', 'Novice'),
+        cls('', '', null, 'Games'),
+      ]
+    );
+    expect(g?.elements).toEqual(['Buried', 'Container', 'Interior']);
+    expect(g?.rows).toEqual([
+      { level: 'Novice', cells: ['To be announced', 'Ann', ''] },
+      { level: 'Advanced', cells: ['', '', 'Bob'] },
+    ]);
+    expect(g?.others).toEqual([{ label: 'Games', judges: 'To be announced' }]);
   });
 
   it('lists a class with no element or level (Detective) under the grid with its judge', () => {

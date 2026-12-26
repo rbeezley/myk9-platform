@@ -1,5 +1,5 @@
 import type { EntryPendingReason } from '@/utils/entryStatusUtils';
-import { useMemo } from 'react';
+import { type ReactNode, useMemo } from 'react';
 import { getShowStyle } from '@/features/registries';
 import type { EntryWindow } from '@/features/_shared/entryWindowMoment';
 import {
@@ -77,6 +77,11 @@ export interface ShowPublicLandingProps {
   styleMode?: 'public' | 'manager-draft-preview';
   /** Drawn inside the style picker: no bars, style row, tab title or scrolling of its own. */
   embedded?: boolean | undefined;
+  /**
+   * A page notice (MYK9-3509: the payment-link return) drawn under the top bars, so it clears
+   * the fixed signed-out header the way the All shows bar does.
+   */
+  topNotice?: ReactNode;
 }
 
 /**
@@ -99,6 +104,7 @@ export function ShowPublicLanding({
   onRetry,
   styleMode = 'public',
   embedded = false,
+  topNotice,
 }: ShowPublicLandingProps) {
   useScrollToTopOnShow(show.id, !embedded);
   useDocumentTitle(`${show.name} | myK9Show`, !embedded);
@@ -289,6 +295,7 @@ export function ShowPublicLanding({
     <>
       {isManagerDraftPreview && !embedded && <PreviewExitBar showId={show.id} />}
       {!isManagerDraftPreview && <AllShowsBar />}
+      {topNotice}
       {!isManagerDraftPreview && showTakesVolunteerOffers(show) && (
         <VolunteerOfferBar showId={show.id} />
       )}

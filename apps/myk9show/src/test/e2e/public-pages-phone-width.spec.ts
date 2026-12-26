@@ -204,6 +204,65 @@ for (const viewport of [
   });
 }
 
+/**
+ * MYK9-3509 / MYK9-3600: the "Back from the payment page" notice a payment-link payer lands on
+ * rendered above the public landing's own clearance for the fixed signed-out header, so the bar
+ * hid it at every width. Signed out, the notice makes no payment lookup, so this reads only the
+ * published show the other public-page checks read.
+ */
+for (const viewport of [
+  { width: 390, height: 844 },
+  { width: 1440, height: 900 },
+]) {
+  for (const outcome of ['success', 'cancelled'] as const) {
+    test(`the signed-out payment-link notice (${outcome}) starts below the top bar at ${viewport.width}px (MYK9-3600)`, async ({
+      page,
+    }) => {
+      test.setTimeout(200_000);
+      test.skip(
+        !SUPABASE_URL || !SUPABASE_ANON_KEY,
+        'Needs VITE_SUPABASE_URL + VITE_SUPABASE_ANON_KEY (apps/myk9show/.env).'
+      );
+      await page.setViewportSize(viewport);
+      const showId = await pickPublishedShowId();
+      await page.goto(
+        `/shows/${showId}?payment=${outcome}&session_id=cs_test_myk9_3600_${outcome}`,
+        { waitUntil: 'domcontentloaded', timeout: 200_000 }
+      );
+      const notice = page.getByTestId('payment-link-return-notice');
+      await expect(notice).toContainText('Back from the payment page', { timeout: 200_000 });
+      // Measure once the page has finished sliding in, and only a notice that is really painted.
+      await page.evaluate(() =>
+        Promise.all(
+          document
+            .getAnimations()
+            .filter(a => a.effect?.getComputedTiming().endTime !== Infinity)
+            .map(a => a.finished.catch(() => undefined))
+        )
+      );
+      await expect
+        .poll(
+          () =>
+            notice.evaluate(el => {
+              const box = el.getBoundingClientRect();
+              const painted =
+                el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true }) &&
+                box.width > 1 &&
+                box.height > 1;
+              // The app header is the page's first fixed `nav`.
+              const bar = [...document.querySelectorAll('nav')].find(
+                n => getComputedStyle(n).position === 'fixed'
+              );
+              if (!painted || !bar) return null;
+              return box.top - bar.getBoundingClientRect().bottom;
+            }),
+          { timeout: 30_000 }
+        )
+        .toBeGreaterThanOrEqual(0);
+    });
+  }
+}
+
 async function pickPublishedShowId(): Promise<string> {
   const anon = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { persistSession: false } });
   const { data, error } = await anon

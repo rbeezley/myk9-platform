@@ -21,6 +21,7 @@ export interface DirtyRemoteRowOutcome {
  *   `replication:conflict`. The queued write is left untouched for the resolver.
  * - A collision the table's compare policy reads as the same outcome (MYK9-1104)
  *   is no collision: the server's spelling or stamp is adopted, the write rebases.
+ * - A snapshot at the base's own server version raises nothing (MYK9-3634).
  * - A write of this device that is in flight counts as part of the base when
  *   the snapshot is that write landing (MYK9-1221, `resolveInFlightMergeBase`).
  * - Anything else reconciles: server fields the client never touched merge in,
@@ -52,8 +53,14 @@ export async function reconcileDirtyRemoteRow<TRemote, TLocal extends { id: stri
     instantFields: instantFieldsFor(table.getTableName()),
     comparePolicy: adapter.dirtyRowComparePolicy,
   });
+  // MYK9-3634: every server write moves `version`, so a snapshot at the version
+  // the base is labelled with is the row this edit was made on. Where the two
+  // differ, the device's copy is behind (a placement the server computed as the
+  // score landed), not someone else's change: nothing to ask about.
+  const serverUnmoved =
+    remoteServerVersion !== undefined && remoteServerVersion === existing.baseServerVersion;
   const detection = detectDirtyRowConflict({
-    base,
+    base: serverUnmoved ? remoteLocal : base,
     local: existing.data,
     remote: remoteLocal,
     instantFields: instantFieldsFor(table.getTableName()),

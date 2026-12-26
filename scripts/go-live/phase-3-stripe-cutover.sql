@@ -73,6 +73,18 @@ WITH checks(ordinal, check_key, ok, detail) AS (
 
   SELECT
     6,
+    'sandbox_payout_history_completed_only',
+    count(*) = 0,
+    count(*)::text || ' unfinished payouts on sandbox club accounts (runbook 3.2a step 4)'
+  FROM public.show_payouts sp
+  JOIN public.club_stripe_accounts a ON a.id = sp.club_stripe_account_id
+  WHERE a.livemode = false
+    AND sp.status <> 'completed'
+
+  UNION ALL
+
+  SELECT
+    7,
     'nightly_show_payouts_cron_active',
     count(*) > 0,
     count(*)::text || ' active cron rows'

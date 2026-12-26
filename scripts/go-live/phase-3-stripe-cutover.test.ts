@@ -14,6 +14,11 @@ const STRIPE_CUSTOMER = 'apps/myk9show/supabase/functions/_shared/stripeCustomer
 const STRIPE_CUSTOMER_SOURCE =
   ".eq('livemode', stripeLivemode); (error as { code?: string }).code === 'resource_missing'";
 
+const PAYOUT_GUARD = 'apps/myk9show/supabase/functions/cron-process-payouts/processShow.ts';
+const PAYOUT_GUARD_SOURCE =
+  'find(row => row.livemode === stripeLivemode); if (!account && mismatchedAccount) { summary.mode_mismatch++; }';
+const PAYOUT_COUNTER_ONLY = 'const summary = { mode_mismatch: 0 };';
+
 function makeRoot(): string {
   const root = mkdtempSync(path.join(tmpdir(), 'myk9-phase3-'));
   mkdirSync(path.join(root, 'supabase/migrations'), { recursive: true });
@@ -51,8 +56,9 @@ function writeCompleteRoot(root: string): void {
   );
   writeFileSync(
     path.join(root, 'apps/myk9show/supabase/functions/cron-process-payouts/index.ts'),
-    "reason: 'mode_mismatch'"
+    PAYOUT_COUNTER_ONLY
   );
+  writeFileSync(path.join(root, PAYOUT_GUARD), PAYOUT_GUARD_SOURCE);
   writeFileSync(
     path.join(root, 'apps/myk9show/supabase/functions/stripe-webhook/index.ts'),
     'STRIPE_CONNECT_WEBHOOK_SECRET account.updated account.application.deauthorized'
@@ -162,6 +168,18 @@ describe('phase 3 stripe cutover preflight', () => {
       status: 'fail',
       detail:
         "missing: from '../_shared/stripeCustomer.ts' in apps/myk9show/supabase/functions/stripe-checkout/index.ts",
+    });
+  });
+
+  it('blocks when the payout mode guard is gone even though the counter remains', () => {
+    const root = makeRoot();
+    writeCompleteRoot(root);
+    writeFileSync(path.join(root, PAYOUT_GUARD), PAYOUT_COUNTER_ONLY);
+
+    expect(checkMp04SourceGate(root)).toEqual({
+      key: 'mp04_mode_scoping_source_gate',
+      status: 'fail',
+      detail: `missing: row.livemode === stripeLivemode in ${PAYOUT_GUARD}, summary.mode_mismatch++ in ${PAYOUT_GUARD}`,
     });
   });
 

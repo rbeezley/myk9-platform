@@ -51,7 +51,12 @@ const MP04_MARKERS: ReadonlyArray<{ source: string; tokens: readonly string[] }>
   },
   { source: `${FUNCTIONS_DIR}/stripe-customer-portal/index.ts`, tokens: [".eq('livemode'"] },
   { source: `${FUNCTIONS_DIR}/stripe-connect-onboard/index.ts`, tokens: [".eq('livemode'"] },
-  { source: `${FUNCTIONS_DIR}/cron-process-payouts/index.ts`, tokens: ['mode_mismatch'] },
+  {
+    // The guard itself (pick the account for this mode, skip and count otherwise), not the
+    // summary counter that index.ts only initializes.
+    source: `${FUNCTIONS_DIR}/cron-process-payouts/processShow.ts`,
+    tokens: ['row.livemode === stripeLivemode', 'summary.mode_mismatch++'],
+  },
   {
     source: `${FUNCTIONS_DIR}/_shared/connectAccountMapper.ts`,
     tokens: ['livemode', 'accountToRowPatch'],

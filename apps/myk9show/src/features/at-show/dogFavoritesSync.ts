@@ -48,6 +48,16 @@ export interface DogFavoriteRow {
   armband: string;
 }
 
+type FavoriteRowsResult = { data: DogFavoriteRow[] | null; error: unknown };
+
+interface OrderedFavorites {
+  order: (column: string) => OrderedFavorites;
+  range: (from: number, to: number) => Promise<FavoriteRowsResult>;
+}
+
+/** The API caps a read at `max_rows` (1000, supabase/config.toml); a full page means more. */
+const PAGE_SIZE = 1000;
+
 /**
  * `dog_favorites` is newer than the checked-in generated `Database` types, so
  * the client is narrowed structurally here — the usual escape
@@ -60,10 +70,8 @@ interface DogFavoritesTable {
       column: string,
       value: string
     ) => {
-      in: (
-        column: string,
-        values: string[]
-      ) => Promise<{ data: DogFavoriteRow[] | null; error: unknown }>;
+      in: (column: string, values: string[]) => Promise<FavoriteRowsResult>;
+      order: (column: string) => OrderedFavorites;
     };
   };
   upsert: (
@@ -229,8 +237,24 @@ function sameFavoriteArmbands(left: readonly string[], right: readonly string[])
   return left.every(armband => rightSet.has(armband));
 }
 
-export const dogFavoritesQueryKey = (showIds: readonly string[]) =>
-  ['dog-favorites', [...showIds].sort().join(',')] as const;
+/**
+ * Every favorite of the account, for all shows. One read whose key does not depend on the watched
+ * shows, so a show joining the list while a screen loads costs no second read (MYK9-3606).
+ */
+async function fetchAllFavoriteRows(userId: string): Promise<DogFavoriteRow[]> {
+  const rows: DogFavoriteRow[] = [];
+  for (let from = 0; ; from += PAGE_SIZE) {
+    const { data, error } = await dogFavoritesTable()
+      .select('show_id, armband')
+      .eq('user_id', userId)
+      .order('show_id')
+      .order('armband')
+      .range(from, from + PAGE_SIZE - 1);
+    if (error) throw error;
+    rows.push(...(data ?? []));
+    if ((data?.length ?? 0) < PAGE_SIZE) return rows;
+  }
+}
 
 /**
  * Favorited armbands per show for the signed-in user — the monitor's half of
@@ -244,8 +268,8 @@ export function useFavoriteArmbandsByShow(showIds: string[]): Map<string, Set<st
   const stableShowIds = useMemo(() => (showIdsKey ? showIdsKey.split(',') : []), [showIdsKey]);
 
   const { data } = useQuery({
-    queryKey: [...dogFavoritesQueryKey(stableShowIds), userId],
-    queryFn: () => fetchFavoriteRows(userId, stableShowIds),
+    queryKey: ['dog-favorites', userId],
+    queryFn: () => fetchAllFavoriteRows(userId),
     enabled: Boolean(userId) && stableShowIds.length > 0,
     staleTime: 30_000,
     // Server-only (MYK9-1368). This device's own toggles invalidate the key
@@ -254,7 +278,10 @@ export function useFavoriteArmbandsByShow(showIds: string[]): Map<string, Set<st
     refetchOnWindowFocus: true,
   });
 
-  return useMemo(() => toFavoriteArmbandsByShow(data ?? []), [data]);
+  return useMemo(() => {
+    const watched = new Set(stableShowIds);
+    return toFavoriteArmbandsByShow((data ?? []).filter(row => watched.has(row.show_id)));
+  }, [data, stableShowIds]);
 }
 
 /**

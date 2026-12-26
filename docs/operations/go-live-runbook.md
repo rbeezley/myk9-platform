@@ -1028,7 +1028,7 @@ recorded.
       rollback step as 3.3.
 - [ ] **3.4** **Purge sandbox-scoped Stripe IDs** (the 2026-06-10 "No such customer" failure in
       reverse; interim gate until MP-04 code makes it structural):
-      `delete from stripe_customers where livemode = false; update exhibitor_profiles set stripe_customer_id = null where stripe_customer_id is not null and not exists (select 1 from stripe_customers where stripe_customers.stripe_customer_id = exhibitor_profiles.stripe_customer_id and stripe_customers.livemode = true); delete from club_stripe_accounts a where a.livemode = false and not exists (select 1 from show_payouts sp where sp.club_stripe_account_id = a.id);`
+      `delete from stripe_customers where livemode = false; update exhibitor_profiles set stripe_customer_id = null where stripe_customer_id is not null and not exists (select 1 from stripe_customers where stripe_customers.stripe_customer_id = exhibitor_profiles.stripe_customer_id and stripe_customers.livemode = true); delete from club_stripe_accounts a where a.livemode = false and not exists (select 1 from show_payouts sp where sp.club_stripe_account_id = a.id and sp.status = 'completed');` A foreign-key error here means a sandbox account still has an unfinished payout: the 3.2a drain was not finished, so stop.
       _Verify:_ sandbox customers = 0; the only sandbox club accounts left are the ones the 3.2a step 4 history query lists; any `livemode = true` rows remain.
 - [ ] **3.5** Branding: rename the Stripe account display name "Myk9t" → **myK9Show**
       (Settings → Connect → Branding: name, icon, brand color).

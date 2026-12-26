@@ -195,7 +195,14 @@ show payouts — Manual is simpler and safer at this scale).
 
 ## Go-live — Task 6.3 (later, ~30 min)
 
-Toggle: **Live mode ON**. Five things exist per-mode and must be redone:
+Toggle: **Live mode ON**. Five things exist per-mode and must be redone.
+
+**Run this from [`go-live-runbook.md`](go-live-runbook.md) Phase 3, not on its own.** That
+runbook carries the gates this list leans on: the 3.2a payout freeze and drain (every check
+returns zero rows before any key changes), and 3.3a, which flips
+`platform_settings.stripe_livemode` in the same window as the key, so the publish gate and
+`useClubStripeAccount` read live accounts. Skip either and sandbox obligations can be paid from
+live money, or every club looks unready.
 
 1. **Enable Connect in live mode** (same questionnaire; live mode may include a short Stripe
    review of the platform before activation — plan a few days of buffer, don't do this the
@@ -232,13 +239,16 @@ Toggle: **Live mode ON**. Five things exist per-mode and must be redone:
         select 1
           from public.show_payouts sp
          where sp.club_stripe_account_id = a.id
+           and sp.status = 'completed'
       );
    ```
 
    This keeps any live-mode rows intact while removing cached sandbox customers/accounts
    that live-mode Stripe cannot resolve. A sandbox club account with completed payout history
    stays, so that history keeps its foreign key (owner decision 2026-12-26); every live read
-   filters on `livemode`, so it is never used for live money.
+   filters on `livemode`, so it is never used for live money. A sandbox account with any
+   unfinished payout is still deleted, and the foreign key then stops this step: that means the
+   3.2a drain was not finished, so stop and go back to it.
 
 5. **Prune the live-mode payment-methods configuration to Cards + wallets.** Settings →
    Payments → **Payment methods** → open the configuration for **Your platform account** →

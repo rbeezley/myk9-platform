@@ -11,6 +11,7 @@ import {
   deviceAccount,
   readDeskLedgerHold,
   withDeskLedgerLock,
+  type DeskForm,
   type TypedDeskPayment,
 } from './deskPaymentDevice';
 import { recordDeskPayment } from './sendDeskPayment';
@@ -25,7 +26,7 @@ export const DESK_PAYMENT_NOT_SAVED =
   'This payment could not be saved on this device. Nothing was recorded. Try again.';
 
 export async function recordTypedDeskPayment(input: {
-  enrollmentId: string;
+  form: DeskForm;
   showId: string | undefined;
   payment: TypedDeskPayment;
   /** The server recorded it: reload the form's money from the server. */
@@ -37,7 +38,7 @@ export async function recordTypedDeskPayment(input: {
     toast.error(DESK_PAYMENT_ACCOUNT_CHANGED);
     return 'failed';
   }
-  const outcome = await withDeskLedgerLock(input.enrollmentId, () =>
+  const outcome = await withDeskLedgerLock(input.form, () =>
     recordDeskPayment({ ...input, ownerId })
   );
   switch (outcome.kind) {
@@ -71,11 +72,11 @@ export async function recordTypedDeskPayment(input: {
  * inside the form's lock and keeping the lock until the change has its answer.
  */
 export async function withDeskLedgerHold(
-  enrollmentId: string,
+  form: DeskForm,
   write: () => Promise<LedgerWriteOutcome>
 ): Promise<LedgerWriteOutcome> {
-  return withDeskLedgerLock(enrollmentId, async () => {
-    const hold = await readDeskLedgerHold(enrollmentId);
+  return withDeskLedgerLock(form, async () => {
+    const hold = await readDeskLedgerHold(form);
     if (hold) {
       toast.error(DESK_HOLD_MESSAGE[hold]);
       return 'failed';

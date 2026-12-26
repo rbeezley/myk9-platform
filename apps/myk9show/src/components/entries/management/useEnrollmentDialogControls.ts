@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { onlineManager } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import {
@@ -7,6 +7,7 @@ import {
 } from '@/features/payments/deskPayments/deskPaymentDevice';
 import { useDeskPaymentsOnDevice } from '@/features/payments/deskPayments/useDeskPaymentsOnDevice';
 import { useShowStore } from '@/store/showStore';
+import { PaymentStatus } from '@/types/show-registration-types';
 import { useCanRecordDeskPayment } from '@/components/shows/RegistrationWorkflow/PaymentStep/useCanRecordDeskPayment';
 import type { EnrollmentLedgerControls } from '@/hooks/useEnrollmentLedgerActions';
 import type { EnrollmentGroup } from '@/utils/enrollmentGrouping';
@@ -53,6 +54,15 @@ export function useEnrollmentDialogControls(
   const partialAttempt = usePaymentAttemptId();
 
   const enrollmentId = group.enrollmentId ?? '';
+  // MYK9-2481: the form's entries. A payment saved on one of them before it had a form belongs
+  // to this form too.
+  const entryIds = useMemo(() => group.entries.map(entry => entry.id), [group.entries]);
+  // MYK9-1930 / MYK9-2481: an owed desk entry not uploaded yet has no entry form. Its payment is
+  // saved on this device, named by the entry, and sent after the entry.
+  const awaitingFormOnDevice =
+    !enrollmentId &&
+    group.paymentStatus === PaymentStatus.PENDING &&
+    group.entries.some(entry => entry.savedOnDeviceOnly === true);
   // MYK9-2791: who may RECORD money on this show, the server's is_show_operator (a site admin or
   // a club-wide secretary of the show's club). A club admin without that grant still reads the
   // ledger, but is offered no payment action: every save would be refused. Fails closed while
@@ -74,7 +84,7 @@ export function useEnrollmentDialogControls(
   const amountUnknown = formMoneyUnknown(group);
   const today = paymentLedger.todayInShowZone;
   // MYK9-2479: this form's cash and check payments saved on this device and not confirmed yet.
-  const deskDevice = useDeskPaymentsOnDevice(enrollmentId || undefined);
+  const deskDevice = useDeskPaymentsOnDevice(enrollmentId || undefined, entryIds);
   const partialDeskNote =
     deskDevice.status === 'unknown'
       ? 'Payments saved on this device could not be read, so the balance shown may not include them.'
@@ -112,9 +122,9 @@ export function useEnrollmentDialogControls(
       if (ledgerConfirm.kind === 'paid-online') {
         // Online money is not the desk's (no ledger row), but the server runs the
         // same entries cascade as a desk payment (MYK9-773).
-        void paymentLedger.markPaidOnline(enrollmentId);
+        void paymentLedger.markPaidOnline(enrollmentId, entryIds);
       } else {
-        void paymentLedger.record(enrollmentId, { kind: 'reversal' });
+        void paymentLedger.record(enrollmentId, { kind: 'reversal' }, entryIds);
       }
     }
     closeLedgerConfirm();
@@ -161,7 +171,7 @@ export function useEnrollmentDialogControls(
       reference: fullDialog.method === 'check' ? fullDialog.checkNumber : null,
     });
     void fullSave.save(
-      () => paymentLedger.record(enrollmentId, action),
+      () => paymentLedger.record(enrollmentId, action, entryIds),
       () => {
         fullAttempt.clear();
         setFullDialog(EMPTY_FULL_PAYMENT_DIALOG);
@@ -176,12 +186,12 @@ export function useEnrollmentDialogControls(
       partialDialog.checkNumber,
       partialDialog.receivedOn
     );
-    if (!result || !enrollmentId) return;
+    if (!result || (!enrollmentId && !awaitingFormOnDevice)) return;
     // MYK9-2479: a payment saved on the device meets the server's date check only when it sends.
     if (result.receivedOn > today) return;
-    const action = partialAttempt.withId(enrollmentId, result);
+    const action = partialAttempt.withId(enrollmentId || `entry:${entryIds[0] ?? ''}`, result);
     void partialSave.save(
-      () => paymentLedger.record(enrollmentId, action),
+      () => paymentLedger.record(enrollmentId, action, entryIds),
       () => {
         partialAttempt.clear();
         setPartialDialog(EMPTY_PARTIAL_DIALOG);
@@ -191,6 +201,7 @@ export function useEnrollmentDialogControls(
 
   return {
     enrollmentId,
+    awaitingFormOnDevice,
     canRecordPayment,
     totalDollars,
     paidDollars,

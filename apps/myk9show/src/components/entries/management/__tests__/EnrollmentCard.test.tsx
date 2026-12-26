@@ -243,7 +243,7 @@ describe('EnrollmentCard', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Mark Paid Online' }));
 
     expect(markPaidOnline).toHaveBeenCalledTimes(1);
-    expect(markPaidOnline).toHaveBeenCalledWith('enroll-1');
+    expect(markPaidOnline).toHaveBeenCalledWith('enroll-1', expect.any(Array));
     expect(record).not.toHaveBeenCalled();
   });
 
@@ -277,7 +277,7 @@ describe('EnrollmentCard', () => {
 
       fireEvent.click(screen.getByRole('button', { name: 'Mark Paid Online' }));
       expect(markPaidOnline).toHaveBeenCalledTimes(1);
-      expect(markPaidOnline).toHaveBeenCalledWith('enroll-1');
+      expect(markPaidOnline).toHaveBeenCalledWith('enroll-1', expect.any(Array));
       expect(record).not.toHaveBeenCalled();
     });
 
@@ -300,7 +300,7 @@ describe('EnrollmentCard', () => {
 
       fireEvent.click(screen.getByRole('button', { name: 'Mark as Unpaid' }));
       expect(record).toHaveBeenCalledTimes(1);
-      expect(record).toHaveBeenCalledWith('enroll-1', { kind: 'reversal' });
+      expect(record).toHaveBeenCalledWith('enroll-1', { kind: 'reversal' }, expect.any(Array));
       expect(markPaidOnline).not.toHaveBeenCalled();
     });
 
@@ -339,14 +339,18 @@ describe('EnrollmentCard', () => {
       expect((screen.getByLabelText('Received on') as HTMLInputElement).value).toBe('2026-09-17');
       fireEvent.click(screen.getByText('Confirm'));
 
-      expect(record).toHaveBeenCalledWith('enroll-1', {
-        kind: 'payment',
-        method: 'cash',
-        amount: null,
-        receivedOn: '2026-09-17',
-        reference: null,
-        clientPaymentId: expect.any(String),
-      });
+      expect(record).toHaveBeenCalledWith(
+        'enroll-1',
+        {
+          kind: 'payment',
+          method: 'cash',
+          amount: null,
+          receivedOn: '2026-09-17',
+          reference: null,
+          clientPaymentId: expect.any(String),
+        },
+        expect.any(Array)
+      );
       expect(markPaidOnline).not.toHaveBeenCalled();
     });
 
@@ -359,14 +363,18 @@ describe('EnrollmentCard', () => {
       fireEvent.change(screen.getByLabelText('Received on'), { target: { value: '2026-08-27' } });
       fireEvent.click(screen.getByText('Confirm'));
 
-      expect(record).toHaveBeenCalledWith('enroll-1', {
-        kind: 'payment',
-        method: 'check',
-        amount: null,
-        receivedOn: '2026-08-27',
-        reference: '1042',
-        clientPaymentId: expect.any(String),
-      });
+      expect(record).toHaveBeenCalledWith(
+        'enroll-1',
+        {
+          kind: 'payment',
+          method: 'check',
+          amount: null,
+          receivedOn: '2026-08-27',
+          reference: '1042',
+          clientPaymentId: expect.any(String),
+        },
+        expect.any(Array)
+      );
     });
 
     it('a partial payment records its own method and amount', () => {
@@ -378,14 +386,18 @@ describe('EnrollmentCard', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Check' }));
       fireEvent.click(screen.getByRole('button', { name: 'Record $35 check payment' }));
 
-      expect(record).toHaveBeenCalledWith('enroll-1', {
-        kind: 'payment',
-        method: 'check',
-        amount: 35,
-        receivedOn: '2026-09-17',
-        reference: null,
-        clientPaymentId: expect.any(String),
-      });
+      expect(record).toHaveBeenCalledWith(
+        'enroll-1',
+        {
+          kind: 'payment',
+          method: 'check',
+          amount: 35,
+          receivedOn: '2026-09-17',
+          reference: null,
+          clientPaymentId: expect.any(String),
+        },
+        expect.any(Array)
+      );
     });
 
     it('offers a refund of what is still held after an earlier refund, not the gross paid', () => {
@@ -413,7 +425,7 @@ describe('EnrollmentCard', () => {
       fireEvent.click(screen.getByText('Payment Due…'));
       fireEvent.click(screen.getByRole('button', { name: 'Mark as Unpaid' }));
 
-      expect(record).toHaveBeenCalledWith('enroll-1', { kind: 'reversal' });
+      expect(record).toHaveBeenCalledWith('enroll-1', { kind: 'reversal' }, expect.any(Array));
       expect(markPaidOnline).not.toHaveBeenCalled();
     });
   });

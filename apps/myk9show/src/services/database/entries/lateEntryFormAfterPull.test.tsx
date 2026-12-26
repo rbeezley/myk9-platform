@@ -88,7 +88,10 @@ import { getReplicatedSecretaryEntriesForShow } from './secretaryReadReplication
 import { mapSecretaryEntryToEntryManagementEntry } from '@/hooks/useEntryManagementData';
 import { groupEntriesByEnrollment } from '@/utils/enrollmentGrouping';
 import { EnrollmentCard } from '@/components/entries/management/EnrollmentCard';
-import { SAVED_ON_DEVICE_PAYMENT_NOTE } from '@/components/entries/management/enrollmentPayment';
+import {
+  SAVED_ON_DEVICE_PAYMENT_NOTE,
+  SAVED_ON_DEVICE_RECORD_NOTE,
+} from '@/components/entries/management/enrollmentPayment';
 
 const lateEntry = {
   id: 'late-1',
@@ -150,7 +153,7 @@ beforeEach(() => {
 });
 
 describe('a desk late entry after the show’s entries pull (MYK9-1930)', () => {
-  it('before the pull: no form to read, and the card says so', async () => {
+  it('before the pull: no form to read, and the card says so (MYK9-2481: payment saved, sent after)', async () => {
     mocks.entries = [{ ...lateEntry, _localOnly: true }];
 
     const { row, group } = await readGroup();
@@ -160,7 +163,8 @@ describe('a desk late entry after the show’s entries pull (MYK9-1930)', () => 
     expect(mocks.inCalls.some(call => call.table === 'enrollments')).toBe(false);
     expect(group.enrollmentId).toBeNull();
     renderCard(group);
-    expect(screen.getByText(SAVED_ON_DEVICE_PAYMENT_NOTE)).toBeInTheDocument();
+    expect(screen.getByText(SAVED_ON_DEVICE_RECORD_NOTE)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Record payment' })).toBeInTheDocument();
   });
 
   it('after the pull: the form id is on the row, its money is read, and Cash / Check are there', async () => {

@@ -24,6 +24,7 @@ import {
   AMOUNT_NOT_AVAILABLE,
   balanceLine,
   SAVED_ON_DEVICE_PAYMENT_NOTE,
+  SAVED_ON_DEVICE_RECORD_NOTE,
   EMPTY_FULL_PAYMENT_DIALOG,
   EMPTY_PARTIAL_DIALOG,
   EMPTY_REFUND_DIALOG,
@@ -107,6 +108,7 @@ export const EnrollmentCard: React.FC<EnrollmentCardProps> = ({
     confirmPartialPayment,
     partialDeskNote,
     deskDevice,
+    awaitingFormOnDevice,
     email,
   } = dialogControls ?? ownControls;
   // The form belongs to the exhibitor; a handler is named on each entry line instead.
@@ -131,11 +133,6 @@ export const EnrollmentCard: React.FC<EnrollmentCardProps> = ({
   // gating this on the status hid the shortfall exactly when it mattered
   // (MYK9-495 round 2).
   const isPartiallyPaid = !amountUnknown && paidDollars > 0 && paidDollars < totalDollars;
-  // MYK9-1930: an owed desk entry not uploaded yet has no entry form to record money on.
-  const awaitingFormOnDevice =
-    !group.enrollmentId &&
-    group.paymentStatus === PaymentStatus.PENDING &&
-    group.entries.some(entry => entry.savedOnDeviceOnly === true);
 
   const openRefundDialog = (isPartial: boolean) => {
     refundSave.reset();
@@ -274,8 +271,24 @@ export const EnrollmentCard: React.FC<EnrollmentCardProps> = ({
                   payment lands (the checkout sync gives them one), and "Record money already returned" would
                   read like a real card refund; their status follows Stripe via the
                   per-entry Withdrawn → refund flow. A desk entry gets its form from the
-                  server when it syncs (MYK9-1930); until then it says so. */}
-            {!group.enrollmentId || !canRecordPayment ? (
+                  server when it syncs (MYK9-1930); until then it says so, and (MYK9-2481) a
+                  cash or check payment can be saved on this device and is sent after the
+                  entry. Only a typed amount: the form's due is the server's to work out. */}
+            {awaitingFormOnDevice && canRecordPayment ? (
+              <>
+                {getPaymentStatusBadge(group.paymentStatus)}
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="min-h-11 px-3"
+                  onClick={openPartialPayment}
+                >
+                  Record payment
+                </Button>
+                <span className="text-xs text-muted-foreground">{SAVED_ON_DEVICE_RECORD_NOTE}</span>
+              </>
+            ) : !group.enrollmentId || !canRecordPayment ? (
               <>
                 {getPaymentStatusBadge(group.paymentStatus)}
                 {awaitingFormOnDevice && (

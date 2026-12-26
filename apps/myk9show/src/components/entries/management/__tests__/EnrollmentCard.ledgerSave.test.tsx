@@ -284,14 +284,18 @@ describe('payment and refund dialogs keep what was typed when the save fails (MY
     fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(record).toHaveBeenCalledTimes(2);
-    expect(record).toHaveBeenLastCalledWith('enroll-1', {
-      kind: 'payment',
-      method: 'check',
-      amount: null,
-      receivedOn: '2026-08-27',
-      reference: '1042',
-      clientPaymentId: expect.any(String),
-    });
+    expect(record).toHaveBeenLastCalledWith(
+      'enroll-1',
+      {
+        kind: 'payment',
+        method: 'check',
+        amount: null,
+        receivedOn: '2026-08-27',
+        reference: '1042',
+        clientPaymentId: expect.any(String),
+      },
+      expect.any(Array)
+    );
   });
 });
 

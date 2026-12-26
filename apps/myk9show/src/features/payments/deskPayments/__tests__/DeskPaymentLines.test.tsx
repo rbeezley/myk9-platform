@@ -25,6 +25,8 @@ function payment(overrides: Partial<DevicePayment> = {}): DevicePayment {
     mutationId: 'm1',
     clientPaymentId: 'pay-1',
     enrollmentId: 'form-1',
+    entryId: undefined,
+    entryNotSaved: false,
     showId: 'show-1',
     ownerId: 'user-1',
     state: 'waiting',
@@ -66,6 +68,21 @@ describe('DeskPaymentLines (MYK9-2479)', () => {
     expect(screen.getByTestId('desk-payment-waiting')).toHaveTextContent(
       'Not confirmed yet. It sends on its own. Do not record it again.'
     );
+  });
+
+  it('says a payment waiting on a late entry that was not saved follows the entry (MYK9-2481)', () => {
+    render(
+      <DeskPaymentLines
+        device={device({
+          mine: [payment({ enrollmentId: '', entryId: 'late-1', entryNotSaved: true })],
+        })}
+        paidDollars={0}
+      />
+    );
+    const line = screen.getByTestId('desk-payment-entry-not-saved');
+    expect(line).toHaveTextContent('the late entry it belongs to was not saved');
+    expect(line).toHaveTextContent('Do not record it again.');
+    expect(screen.queryByRole('button', { name: 'Remove' })).toBeNull();
   });
 
   it('never reads an unreadable device as "no payments"', () => {

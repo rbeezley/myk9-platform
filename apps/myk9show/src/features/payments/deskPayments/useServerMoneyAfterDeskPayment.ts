@@ -43,17 +43,23 @@ export function useServerMoneyAfterDeskPayment({
     let timer: ReturnType<typeof setTimeout> | undefined;
     const forms = new Set<string>();
     const payments = new Set<string>();
+    // MYK9-2481: a payment on a late entry the page still shows without a form. Its form is new to
+    // the page, so the entries are read again as well.
+    let formlessConfirmed = false;
 
     const flush = async () => {
       timer = undefined;
       const formIds = [...forms];
       const paymentIds = [...payments];
+      const reloadToo = formlessConfirmed;
       forms.clear();
       payments.clear();
+      formlessConfirmed = false;
       try {
         const found = await enrollmentsOfClientPayments(paymentIds);
         const money = await readEnrollmentsMoney([...new Set([...formIds, ...found])]);
         if (live && money.size > 0) latest.current.applyAll(money);
+        if (live && reloadToo) latest.current.reloadEntries?.();
       } catch (err) {
         logger.warn('Could not read forms after desk payments', 'secretary', {}, err as Error);
         if (live) latest.current.reloadEntries?.();
@@ -63,9 +69,16 @@ export function useServerMoneyAfterDeskPayment({
       if (timer === undefined) timer = setTimeout(() => void flush(), COALESCE_MS);
     };
     const onConfirmed = (event: Event) => {
-      const enrollmentId = (event as CustomEvent<{ enrollmentId?: string }>).detail?.enrollmentId;
-      if (!enrollmentId) return;
-      forms.add(enrollmentId);
+      const detail = (event as CustomEvent<{ enrollmentId?: string; clientPaymentId?: string }>)
+        .detail;
+      if (detail?.enrollmentId) {
+        forms.add(detail.enrollmentId);
+      } else if (detail?.clientPaymentId) {
+        payments.add(detail.clientPaymentId);
+        formlessConfirmed = true;
+      } else {
+        return;
+      }
       schedule();
     };
     const onUploaded = (event: Event) => {

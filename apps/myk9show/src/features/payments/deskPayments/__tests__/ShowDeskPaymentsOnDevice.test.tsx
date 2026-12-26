@@ -35,6 +35,8 @@ function payment(overrides: Partial<DevicePayment> = {}): DevicePayment {
     mutationId: 'm1',
     clientPaymentId: 'pay-1',
     enrollmentId: 'form-1',
+    entryId: undefined,
+    entryNotSaved: false,
     showId: 'show-1',
     ownerId: 'user-1',
     state: 'waiting',

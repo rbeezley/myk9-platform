@@ -69,11 +69,19 @@ export function ShowDeskPaymentsOnDevice({
                 payment={payment}
                 refusalCheck={refusalChecks[payment.mutationId]}
                 onRecheck={() => recheckRefusal(payment)}
-                heading={payerByForm?.get(payment.enrollmentId) ?? 'Entry form'}
+                heading={
+                  payment.enrollmentId
+                    ? (payerByForm?.get(payment.enrollmentId) ?? 'Entry form')
+                    : 'Late entry saved on this device'
+                }
               >
                 <div>
                   <Link
-                    to={getEntryManagementHref({ showId, registrationId: payment.enrollmentId })}
+                    to={getEntryManagementHref(
+                      payment.enrollmentId
+                        ? { showId, registrationId: payment.enrollmentId }
+                        : { showId, ...(payment.entryId ? { entryId: payment.entryId } : {}) }
+                    )}
                     className="inline-flex min-h-11 items-center font-medium text-primary underline underline-offset-4"
                   >
                     Open the entry form

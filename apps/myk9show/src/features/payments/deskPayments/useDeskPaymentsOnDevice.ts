@@ -6,6 +6,7 @@ import {
   readDeskPaymentsOnDevice,
   type DevicePayment,
 } from './deskPaymentDevice';
+import { isPaymentForForm } from './deskPaymentForm';
 import { checkRefusedPayment, type RefusalCheck } from './sendDeskPayment';
 import { announceDeskPaymentConfirmed } from './deskPaymentIds';
 
@@ -56,8 +57,16 @@ async function checkLeft(payment: DevicePayment): Promise<ConfirmedDeskPayment |
  * event (a send, a failure, a new save, Try again, Remove), so a refused payment's line changes at
  * once and never keeps promising an automatic send.
  */
-export function useDeskPaymentsOnDevice(enrollmentId: string | undefined): DeskPaymentsOnDevice {
-  return useDeskPaymentsIn(enrollmentId ? { kind: 'form', id: enrollmentId } : undefined);
+export function useDeskPaymentsOnDevice(
+  enrollmentId: string | undefined,
+  entryIds: readonly string[] = []
+): DeskPaymentsOnDevice {
+  // MYK9-2481: a form is also found by its entries, so a payment saved on a late entry before it
+  // had a form shows on that entry's card, and on the form it joins.
+  const entryKey = [...entryIds].sort().join(',');
+  return useDeskPaymentsIn(
+    enrollmentId || entryKey ? { kind: 'form', id: `${enrollmentId ?? ''}|${entryKey}` } : undefined
+  );
 }
 
 /**
@@ -72,7 +81,12 @@ export function useShowDeskPaymentsOnDevice(showId: string | undefined): DeskPay
 type DeskPaymentScope = { kind: 'form' | 'show'; id: string };
 
 function inScope(scope: DeskPaymentScope, payment: DevicePayment): boolean {
-  return scope.kind === 'form' ? payment.enrollmentId === scope.id : payment.showId === scope.id;
+  if (scope.kind === 'show') return payment.showId === scope.id;
+  const [enrollmentId = '', entryKey = ''] = scope.id.split('|');
+  return isPaymentForForm(payment, {
+    enrollmentId,
+    entryIds: entryKey ? entryKey.split(',') : [],
+  });
 }
 
 function useDeskPaymentsIn(scope: DeskPaymentScope | undefined): DeskPaymentsOnDevice {
@@ -122,7 +136,9 @@ function useDeskPaymentsIn(scope: DeskPaymentScope | undefined): DeskPaymentsOnD
           if (!result) return;
           // However it left (sent, or a refusal the ledger already held), the form's money is
           // read again from the server, once per form however many payments left.
-          if (result.check === 'found') announceDeskPaymentConfirmed(payment.enrollmentId);
+          if (result.check === 'found') {
+            announceDeskPaymentConfirmed(payment.enrollmentId, payment.clientPaymentId);
+          }
           setConfirmed(current =>
             current.some(c => c.clientPaymentId === result.clientPaymentId)
               ? current

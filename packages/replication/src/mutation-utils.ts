@@ -281,6 +281,7 @@ export const RPC_PERMANENT_CODES: ReadonlyMap<string, ReadonlySet<string>> = new
   ['update_entry_handler_for_entry_management', new Set(['22023'])],
   ['record_waiver_acceptances', new Set(['22023'])], // MYK9-3109: dropped waiver, unknown signer
   ['record_enrollment_payment', new Set(['22023'])], // MYK9-2479: a refusal no resend can cure
+  ['record_entry_form_payment', new Set(['22023'])], // MYK9-2481: the same, named by its entry
 ]);
 
 /** HTTP statuses of a gateway that answered but could not reach a healthy backend (MYK9-1488). */

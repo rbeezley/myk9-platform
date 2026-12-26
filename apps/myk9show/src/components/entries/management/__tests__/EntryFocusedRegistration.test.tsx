@@ -619,8 +619,11 @@ describe('EntryFocusedRegistration', () => {
         },
       ];
       expect(viaChecklist.paymentLedger.record).toHaveBeenCalledTimes(1);
-      expect(viaChecklist.paymentLedger.record).toHaveBeenCalledWith(...expected);
-      expect(viaBadge.paymentLedger.record).toHaveBeenCalledWith(...expected);
+      expect(viaChecklist.paymentLedger.record).toHaveBeenCalledWith(
+        ...expected,
+        expect.any(Array)
+      );
+      expect(viaBadge.paymentLedger.record).toHaveBeenCalledWith(...expected, expect.any(Array));
     });
 
     it('Check... keeps the check number and received-on date; Partial and Online stay reachable', async () => {
@@ -634,14 +637,18 @@ describe('EntryFocusedRegistration', () => {
       await user.click(screen.getByRole('button', { name: 'Record check payment' }));
       await user.type(screen.getByPlaceholderText('Check number (optional)'), '9');
       await user.click(screen.getByRole('button', { name: 'Confirm' }));
-      expect(props.paymentLedger.record).toHaveBeenCalledWith('enrollment-1', {
-        kind: 'payment',
-        method: 'check',
-        amount: null,
-        receivedOn: '2026-09-17',
-        reference: '9',
-        clientPaymentId: expect.any(String),
-      });
+      expect(props.paymentLedger.record).toHaveBeenCalledWith(
+        'enrollment-1',
+        {
+          kind: 'payment',
+          method: 'check',
+          amount: null,
+          receivedOn: '2026-09-17',
+          reference: '9',
+          clientPaymentId: expect.any(String),
+        },
+        expect.any(Array)
+      );
 
       await user.click(screen.getByRole('button', { name: 'More payment options' }));
       await user.click(await screen.findByRole('menuitem', { name: 'Record part payment' }));
@@ -661,7 +668,10 @@ describe('EntryFocusedRegistration', () => {
       expect(props.paymentLedger.markPaidOnline).not.toHaveBeenCalled();
       await user.click(await screen.findByRole('button', { name: 'Mark Paid Online' }));
       expect(props.paymentLedger.markPaidOnline).toHaveBeenCalledTimes(1);
-      expect(props.paymentLedger.markPaidOnline).toHaveBeenCalledWith('enrollment-1');
+      expect(props.paymentLedger.markPaidOnline).toHaveBeenCalledWith(
+        'enrollment-1',
+        expect.any(Array)
+      );
       expect(props.paymentLedger.record).not.toHaveBeenCalled();
     });
   });

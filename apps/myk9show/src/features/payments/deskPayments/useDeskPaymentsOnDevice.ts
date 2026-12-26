@@ -7,6 +7,7 @@ import {
   type DevicePayment,
 } from './deskPaymentDevice';
 import { checkRefusedPayment, type RefusalCheck } from './sendDeskPayment';
+import { announceDeskPaymentConfirmed } from './deskPaymentIds';
 
 /** Queue events after which a form's saved payments may have changed. */
 const REREAD_EVENTS = [
@@ -70,9 +71,10 @@ export function useDeskPaymentsOnDevice(enrollmentId: string | undefined): DeskP
   // holds is settled by the check and comes back as confirmed.
   const askLedger = useCallback((payment: DevicePayment) => {
     asked.current.add(payment.mutationId);
-    void checkRefusedPayment(payment).then(check =>
-      setRefusalChecks(current => ({ ...current, [payment.mutationId]: check }))
-    );
+    // A check that throws (the settle of a recorded payment failed) is `unknown`: Check again.
+    void checkRefusedPayment(payment)
+      .catch((): RefusalCheck => 'unknown')
+      .then(check => setRefusalChecks(current => ({ ...current, [payment.mutationId]: check })));
   }, []);
 
   useEffect(() => {
@@ -96,6 +98,9 @@ export function useDeskPaymentsOnDevice(enrollmentId: string | undefined): DeskP
       for (const payment of left) {
         void checkLeft(payment).then(result => {
           if (!result) return;
+          // However it left (sent, or a refusal the ledger already held), the form's money is
+          // read again from the server, once per form however many payments left.
+          if (result.check === 'found') announceDeskPaymentConfirmed(payment.enrollmentId);
           setConfirmed(current =>
             current.some(c => c.clientPaymentId === result.clientPaymentId)
               ? current

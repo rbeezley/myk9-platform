@@ -8,3 +8,11 @@ export function isDeskPaymentMutation(mutation: {
 }): boolean {
   return mutation.tableName === DESK_PAYMENT_TABLE && mutation.rpc?.name === DESK_PAYMENT_RPC;
 }
+
+/** A saved desk payment the ledger now holds, named by its entry form. */
+export const DESK_PAYMENT_CONFIRMED_EVENT = 'myk9:desk-payment-confirmed';
+
+export function announceDeskPaymentConfirmed(enrollmentId: string): void {
+  if (typeof window === 'undefined') return;
+  window.dispatchEvent(new CustomEvent(DESK_PAYMENT_CONFIRMED_EVENT, { detail: { enrollmentId } }));
+}

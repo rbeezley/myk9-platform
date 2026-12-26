@@ -28,6 +28,7 @@ import {
 } from '@/features/payments/deskPayments/deskLedgerWrites';
 import { isTypedDeskPayment } from '@/features/payments/deskPayments/deskPaymentDevice';
 import { useServerMoneyAfterDeskPayment } from '@/features/payments/deskPayments/useServerMoneyAfterDeskPayment';
+import { announceDeskPaymentConfirmed } from '@/features/payments/deskPayments/deskPaymentIds';
 import type { PaymentStatus } from '@/types/show-registration-types';
 import {
   getEntryPaidAmount,
@@ -176,9 +177,24 @@ export function useEnrollmentLedgerActions({
     [queryClient, setEntries]
   );
 
-  // MYK9-2479: a saved payment confirmed in the dialog or later in the background puts the
-  // server's form money and per-entry statuses on the page, as the direct path's answer does.
-  const refreshAfterDeskPayment = useServerMoneyAfterDeskPayment(applyServerMoney, reloadEntries);
+  // MYK9-2479: saved payments confirmed in the dialog or later in the background put the server's
+  // form money and per-entry statuses on the page, as the direct path's answer does.
+  const applyAllServerMoney = useCallback(
+    (money: ReadonlyMap<string, RecordedEnrollmentPayment>) => {
+      setEntries(prev =>
+        withClassRefundAttribution(
+          prev.map(entry => {
+            const recorded = entry.registrationId ? money.get(entry.registrationId) : undefined;
+            return recorded ? applyRecordedEnrollmentPayment(entry, recorded) : entry;
+          }),
+          classRefundedIdsOf(prev, undefined)
+        )
+      );
+      void queryClient.invalidateQueries({ queryKey: ['show-payments'] });
+    },
+    [queryClient, setEntries]
+  );
+  useServerMoneyAfterDeskPayment({ showId, applyAll: applyAllServerMoney, reloadEntries });
 
   const apply = useCallback(
     async (
@@ -211,13 +227,13 @@ export function useEnrollmentLedgerActions({
           enrollmentId,
           showId,
           payment: action,
-          onConfirmed: () => refreshAfterDeskPayment(enrollmentId),
+          onConfirmed: () => announceDeskPaymentConfirmed(enrollmentId),
         });
       }
       const write = () => apply(enrollmentId, () => recordEnrollmentPayment(enrollmentId, action));
       return action.kind === 'refund' ? write() : withDeskLedgerHold(enrollmentId, write);
     },
-    [apply, refreshAfterDeskPayment, showId]
+    [apply, showId]
   );
 
   const markPaidOnline = useCallback(

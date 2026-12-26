@@ -1,8 +1,9 @@
 /**
- * MYK9-2479: the form's money as the server left it after a saved desk payment was confirmed. A
+ * MYK9-2479: the forms' money as the server left it after saved desk payments were confirmed. A
  * queued payment's RPC answer never reaches the page, so the page reads the same columns the
- * direct path's answer carries: the form's status and totals, and each entry's own status after
- * the server's cascade. Online only, like the rest of the ledger.
+ * direct path's answer carries: each form's status and totals, and each entry's own status after
+ * the server's cascade. Batched: one read per table for every form a batch names. Online only,
+ * like the rest of the ledger.
  */
 import { supabase } from './supabaseClient';
 import type { RecordedEnrollmentPayment } from '@/features/payments/showPaymentLedger';
@@ -19,42 +20,45 @@ interface DbResult<T> {
 const ledger = supabase as unknown as {
   from(table: 'show_payments'): {
     select(columns: string): {
-      eq(
-        column: string,
-        value: string
-      ): {
-        range(from: number, to: number): Promise<DbResult<{ enrollment_id: string | null }[]>>;
-      };
+      in(column: string, values: string[]): Promise<DbResult<{ enrollment_id: string | null }[]>>;
     };
   };
 };
 
-/** The entry form a confirmed desk payment belongs to, from the ledger; null when it has none. */
-export async function enrollmentOfClientPayment(clientPaymentId: string): Promise<string | null> {
+/** The entry forms these confirmed desk payments belong to, from the ledger. */
+export async function enrollmentsOfClientPayments(clientPaymentIds: string[]): Promise<string[]> {
+  if (clientPaymentIds.length === 0) return [];
   const { data, error } = await ledger
     .from('show_payments')
     .select('enrollment_id')
-    .eq('client_payment_id', clientPaymentId)
-    .range(0, 0);
+    .in('client_payment_id', clientPaymentIds);
   if (error) throw new Error(error.message);
-  return data?.[0]?.enrollment_id ?? null;
+  return [...new Set((data ?? []).flatMap(row => (row.enrollment_id ? [row.enrollment_id] : [])))];
 }
 
-/** The form's money and its entries' statuses, in the shape the payment RPC answers with. */
-export async function readEnrollmentMoney(
-  enrollmentId: string
-): Promise<RecordedEnrollmentPayment> {
-  const [enrollment, entries] = await Promise.all([
-    supabase.from('enrollments').select(ENROLLMENT_MONEY_COLUMNS).eq('id', enrollmentId).single(),
-    supabase.from('entries').select('id, payment_status').eq('registration_id', enrollmentId),
+/** Each form's money and its entries' statuses, in the shape the payment RPC answers with. */
+export async function readEnrollmentsMoney(
+  enrollmentIds: string[]
+): Promise<Map<string, RecordedEnrollmentPayment>> {
+  const money = new Map<string, RecordedEnrollmentPayment>();
+  if (enrollmentIds.length === 0) return money;
+  const [enrollments, entries] = await Promise.all([
+    supabase.from('enrollments').select(ENROLLMENT_MONEY_COLUMNS).in('id', enrollmentIds),
+    supabase
+      .from('entries')
+      .select('id, registration_id, payment_status')
+      .in('registration_id', enrollmentIds),
   ]);
-  if (enrollment.error) throw new Error(enrollment.error.message);
+  if (enrollments.error) throw new Error(enrollments.error.message);
   if (entries.error) throw new Error(entries.error.message);
-  const row = enrollment.data as unknown as Omit<RecordedEnrollmentPayment, 'entries'>;
-  return {
-    ...row,
-    entries: (entries.data ?? []).flatMap(entry =>
-      entry.payment_status ? [{ id: entry.id, payment_status: entry.payment_status }] : []
-    ),
-  };
+  for (const row of (enrollments.data ?? []) as unknown as RecordedEnrollmentPayment[]) {
+    money.set(row.id, { ...row, entries: [] });
+  }
+  for (const entry of entries.data ?? []) {
+    const form = entry.registration_id ? money.get(entry.registration_id) : undefined;
+    if (form && entry.payment_status) {
+      form.entries!.push({ id: entry.id, payment_status: entry.payment_status });
+    }
+  }
+  return money;
 }

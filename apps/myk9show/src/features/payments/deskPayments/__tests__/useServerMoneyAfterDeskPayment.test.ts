@@ -1,15 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { useServerMoneyAfterDeskPayment } from '../useServerMoneyAfterDeskPayment';
+import { announceDeskPaymentConfirmed } from '../deskPaymentIds';
 
-const mocks = vi.hoisted(() => ({ readMoney: vi.fn(), enrollmentOf: vi.fn() }));
+const mocks = vi.hoisted(() => ({ readMoney: vi.fn(), enrollmentsOf: vi.fn() }));
 
 vi.mock('@/services/database/deskPaymentServerState', () => ({
-  readEnrollmentMoney: mocks.readMoney,
-  enrollmentOfClientPayment: mocks.enrollmentOf,
+  readEnrollmentsMoney: mocks.readMoney,
+  enrollmentsOfClientPayments: mocks.enrollmentsOf,
 }));
 
-const money = {
+const form1 = {
   id: 'form-1',
   payment_status: 'paid',
   paid_amount: 50,
@@ -20,50 +21,78 @@ const money = {
   entries: [{ id: 'entry-1', payment_status: 'paid' }],
 };
 
-function uploaded(mutations: { tableName: string; rowId: string }[]) {
+function uploaded(rowIds: string[]) {
   window.dispatchEvent(
     new CustomEvent('replication:upload-complete', {
-      detail: { tables: mutations.map(m => m.tableName), count: mutations.length, mutations },
+      detail: {
+        tables: ['show_payments'],
+        count: rowIds.length,
+        mutations: rowIds.map(rowId => ({ tableName: 'show_payments', rowId })),
+      },
     })
   );
+}
+
+function setup(showId = 'show-1') {
+  const applyAll = vi.fn();
+  const reloadEntries = vi.fn();
+  const hook = renderHook(
+    (props: { showId: string }) =>
+      useServerMoneyAfterDeskPayment({ showId: props.showId, applyAll, reloadEntries }),
+    { initialProps: { showId } }
+  );
+  return { applyAll, reloadEntries, hook };
 }
 
 describe('useServerMoneyAfterDeskPayment (MYK9-2479)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.enrollmentsOf.mockResolvedValue([]);
   });
 
-  it("puts the server's form money and entry statuses on the page when asked by form", async () => {
-    mocks.readMoney.mockResolvedValue(money);
-    const apply = vi.fn();
-    const { result } = renderHook(() => useServerMoneyAfterDeskPayment(apply, vi.fn()));
-    act(() => result.current('form-1'));
-    await waitFor(() => expect(apply).toHaveBeenCalledWith('form-1', money));
+  it('gathers a dialog confirmation, line confirmations and an upload into one refresh', async () => {
+    mocks.enrollmentsOf.mockResolvedValue(['form-1']);
+    mocks.readMoney.mockResolvedValue(new Map([['form-1', form1]]));
+    const { applyAll } = setup();
+
+    act(() => {
+      announceDeskPaymentConfirmed('form-1');
+      announceDeskPaymentConfirmed('form-1');
+      uploaded(['pay-1', 'pay-2']);
+    });
+
+    await waitFor(() => expect(applyAll).toHaveBeenCalledTimes(1));
+    expect(mocks.enrollmentsOf).toHaveBeenCalledTimes(1);
+    expect(mocks.enrollmentsOf).toHaveBeenCalledWith(['pay-1', 'pay-2']);
+    expect(mocks.readMoney).toHaveBeenCalledTimes(1);
+    expect(mocks.readMoney).toHaveBeenCalledWith(['form-1']);
+    expect(applyAll).toHaveBeenCalledWith(new Map([['form-1', form1]]));
   });
 
-  it('finds the form of a payment sent in the background and refreshes it', async () => {
-    mocks.enrollmentOf.mockResolvedValue('form-1');
-    mocks.readMoney.mockResolvedValue(money);
-    const apply = vi.fn();
-    renderHook(() => useServerMoneyAfterDeskPayment(apply, vi.fn()));
-    act(() =>
-      uploaded([
-        { tableName: 'show_payments', rowId: 'pay-1' },
-        { tableName: 'entries', rowId: 'e' },
-      ])
-    );
-    await waitFor(() => expect(apply).toHaveBeenCalledWith('form-1', money));
-    expect(mocks.enrollmentOf).toHaveBeenCalledTimes(1);
-    expect(mocks.enrollmentOf).toHaveBeenCalledWith('pay-1');
-  });
-
-  it('reloads the entries when the form cannot be read', async () => {
+  it('reloads the entries once when the batch cannot be read', async () => {
     mocks.readMoney.mockRejectedValue(new Error('offline'));
-    const apply = vi.fn();
-    const reload = vi.fn();
-    const { result } = renderHook(() => useServerMoneyAfterDeskPayment(apply, reload));
-    act(() => result.current('form-1'));
-    await waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
-    expect(apply).not.toHaveBeenCalled();
+    const { applyAll, reloadEntries } = setup();
+    act(() => {
+      announceDeskPaymentConfirmed('form-1');
+      announceDeskPaymentConfirmed('form-2');
+    });
+    await waitFor(() => expect(reloadEntries).toHaveBeenCalledTimes(1));
+    expect(applyAll).not.toHaveBeenCalled();
+  });
+
+  it('drops a refresh still in flight when the secretary switches shows', async () => {
+    let fail: (err: Error) => void = () => undefined;
+    mocks.readMoney.mockReturnValue(new Promise((_, reject) => (fail = reject)));
+    const { applyAll, reloadEntries, hook } = setup('show-1');
+    act(() => announceDeskPaymentConfirmed('form-1'));
+    await waitFor(() => expect(mocks.readMoney).toHaveBeenCalled());
+
+    hook.rerender({ showId: 'show-2' });
+    await act(async () => {
+      fail(new Error('offline'));
+      await Promise.resolve();
+    });
+    expect(reloadEntries).not.toHaveBeenCalled();
+    expect(applyAll).not.toHaveBeenCalled();
   });
 });

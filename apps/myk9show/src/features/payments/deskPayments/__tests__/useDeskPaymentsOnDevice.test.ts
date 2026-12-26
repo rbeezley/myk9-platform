@@ -108,4 +108,30 @@ describe('useDeskPaymentsOnDevice (MYK9-2479)', () => {
     await waitFor(() => expect(result.current.refusalChecks).toEqual({ m1: 'unknown' }));
     expect(mocks.checkRefused).toHaveBeenCalledTimes(2);
   });
+
+  it('turns a refusal check that throws into unknown, so Check again is offered', async () => {
+    mocks.read.mockResolvedValue([payment({ state: 'refused', errorCode: '22023' })]);
+    mocks.checkRefused.mockRejectedValue(new Error('could not remove'));
+    const { result } = renderHook(() => useDeskPaymentsOnDevice('form-1'));
+    await waitFor(() => expect(result.current.refusalChecks).toEqual({ m1: 'unknown' }));
+  });
+
+  it('names the form for a server refresh when one of its payments is found on the ledger', async () => {
+    const confirmed = vi.fn();
+    window.addEventListener('myk9:desk-payment-confirmed', confirmed);
+    try {
+      mocks.read.mockResolvedValue([payment()]);
+      const { result } = renderHook(() => useDeskPaymentsOnDevice('form-1'));
+      await waitFor(() => expect(result.current.mine).toHaveLength(1));
+      mocks.ledgerHas.mockResolvedValue(true);
+      mocks.read.mockResolvedValue([]);
+      act(changed);
+      await waitFor(() => expect(confirmed).toHaveBeenCalledTimes(1));
+      expect((confirmed.mock.calls[0]![0] as CustomEvent).detail).toEqual({
+        enrollmentId: 'form-1',
+      });
+    } finally {
+      window.removeEventListener('myk9:desk-payment-confirmed', confirmed);
+    }
+  });
 });

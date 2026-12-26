@@ -18,7 +18,7 @@ export const ScoresheetShell: React.FC<ScoresheetShellProps> = ({ header, action
   <div className="min-h-screen bg-background">
     <div className="mx-auto flex min-h-screen max-w-2xl flex-col">
       <ScoresheetHeader {...header} />
-      <div className="flex-1 space-y-2 px-3 py-2">{children}</div>
+      <div className="flex-1 space-y-1 px-3 py-1 sm:space-y-2 sm:py-2">{children}</div>
       <ScoresheetActionBar {...actions} />
     </div>
   </div>

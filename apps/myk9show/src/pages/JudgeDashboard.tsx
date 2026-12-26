@@ -33,8 +33,7 @@ const SectionEmpty: React.FC<{ title: string; body: string }> = ({ title, body }
 const JudgeDashboard: React.FC = () => {
   const navigate = useNavigate();
   const { user, firstName } = useAuthContext();
-  const { assignments, isLoading, isFetching, isError, refetch, identity } =
-    useJudgeAssignments();
+  const { assignments, isLoading, isFetching, isError, refetch, identity } = useJudgeAssignments();
 
   // Live clock so the "next class in Xm" countdown stays current.
   const [now, setNow] = useState(() => Date.now());

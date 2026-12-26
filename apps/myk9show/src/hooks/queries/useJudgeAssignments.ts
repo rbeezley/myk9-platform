@@ -334,8 +334,7 @@ export function useJudgeAssignments(): JudgeAssignmentsResult {
     ? null
     : personIdentityState === 'missing'
       ? ('missing' as const)
-      : retrying ||
-          (!personIdentityLookup?.fetching && (personIdentityLookup?.failed || !isOnline))
+      : retrying || (!personIdentityLookup?.fetching && (personIdentityLookup?.failed || !isOnline))
         ? ('failed' as const)
         : null;
   const retryIdentity = () => {

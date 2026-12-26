@@ -49,6 +49,17 @@ describe('Score Confirmation read-back is readable at arm’s length', () => {
     expect(labels).toEqual(['Result', 'NQ Reason', 'Area 1']);
   });
 
+  // MYK9-3612: on a narrow phone a value or button that will not fit beside its
+  // neighbor takes its own line. jsdom has no layout, so this pins the classes.
+  it('lets rows and the action buttons wrap instead of overflowing sideways', () => {
+    renderDialog();
+    const reason = screen.getByText('Dog left the search area');
+    expect(reason).toHaveClass('min-w-0', 'break-words', 'ml-auto');
+    expect(reason.parentElement).toHaveClass('flex-wrap');
+    expect(screen.getByText('Total time')).not.toHaveClass('flex-shrink-0');
+    expect(screen.getByTestId('confirm-submit-btn').parentElement).toHaveClass('flex-wrap');
+  });
+
   it('shows the armband and dog name large, so the score goes on the right dog', () => {
     renderDialog();
     expect(screen.getByTestId('confirmation-armband')).toHaveTextContent('7');

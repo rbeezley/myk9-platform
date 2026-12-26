@@ -19,7 +19,8 @@
  * cannot submit, and stays inside. Cancel or Escape returns it to Save (neither
  * while sending); a press outside does nothing.
  *
- * A double tap on Save never reaches Confirm (MYK9-3617, useRepeatTapGuard).
+ * A double tap on Save never reaches Confirm (MYK9-3617, useRepeatTapGuard), nor
+ * Cancel, which can sit on Save's spot when the buttons stack (MYK9-3612).
  */
 
 import React, { useId, useRef, type ReactNode } from 'react';
@@ -93,6 +94,7 @@ export const ScoreConfirmationDialog: React.FC<ScoreConfirmationDialogProps> = (
   const popupRef = useRef<HTMLDivElement>(null);
   const readBackId = useId();
   const confirm = useRepeatTapGuard(onConfirm);
+  const cancel = useRepeatTapGuard(onCancel);
   const showReason =
     (result === 'NQ' || result === 'EX' || result === 'DQ') && Boolean(reason?.trim());
   // The reason sits right under the result, as large as it, so the judge reads
@@ -104,7 +106,7 @@ export const ScoreConfirmationDialog: React.FC<ScoreConfirmationDialogProps> = (
           {
             label: `${resultLabel(result)} Reason`,
             value: reason?.trim(),
-            className: cn('min-w-0 break-words text-right', result && RESULT_CLASS[result]),
+            className: cn(result && RESULT_CLASS[result]),
           },
         ]
       : []),
@@ -157,7 +159,7 @@ export const ScoreConfirmationDialog: React.FC<ScoreConfirmationDialogProps> = (
                   >
                     {dogName}
                   </div>
-                  <div className="truncate text-xs text-muted-foreground">
+                  <div className="break-words text-xs text-muted-foreground">
                     Handler: {handlerName}
                   </div>
                 </div>
@@ -167,12 +169,15 @@ export const ScoreConfirmationDialog: React.FC<ScoreConfirmationDialogProps> = (
                 {allRows.map((row, i) => (
                   <div
                     key={`${row.label}-${i}`}
-                    className="flex items-baseline justify-between gap-4 border-b border-border py-2"
+                    className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b border-border py-2 sm:flex-nowrap"
                   >
-                    <span className="flex-shrink-0 text-lg text-muted-foreground">{row.label}</span>
+                    <span className="min-w-0 break-words text-lg text-muted-foreground sm:shrink-0">
+                      {row.label}
+                    </span>
                     <span
                       className={cn(
-                        'text-2xl font-semibold',
+                        // Phones: too wide to sit beside its label: takes its own line (MYK9-3612).
+                        'ml-auto min-w-0 max-w-full break-words text-right text-2xl font-semibold',
                         row.mono && 'font-mono',
                         row.label === 'Result' && result && RESULT_CLASS[result],
                         row.className
@@ -187,17 +192,18 @@ export const ScoreConfirmationDialog: React.FC<ScoreConfirmationDialogProps> = (
               {children}
             </div>
 
-            <div className="flex gap-3 pt-1">
+            {/* Side by side when both labels fit, a full row each when not (MYK9-3612). */}
+            <div className="flex flex-wrap gap-3 pt-1">
               <Button
                 variant="outline"
-                className="h-12 flex-1"
-                onClick={onCancel}
+                className="h-auto min-h-12 flex-1"
+                onClick={cancel}
                 disabled={isSubmitting}
               >
                 Cancel
               </Button>
               <Button
-                className="h-12 flex-1"
+                className="h-auto min-h-12 flex-1"
                 onClick={confirm}
                 disabled={isSubmitting}
                 data-testid="confirm-submit-btn"

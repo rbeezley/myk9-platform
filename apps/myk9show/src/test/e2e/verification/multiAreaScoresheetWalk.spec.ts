@@ -119,6 +119,10 @@ for (const viewport of WIDTHS) {
 
       const clear = page.getByRole('button', { name: `Clear Area ${i + 1} time` });
       await expect(clear).toBeVisible();
+      // Each area's button names its area for screen readers and voice control (MYK9-3599).
+      await expect(
+        page.getByRole('button', { name: `Use max time for Area ${i + 1}` })
+      ).toBeVisible();
     }
 
     const useMaxButtons = page.getByRole('button', { name: 'Use max time' });

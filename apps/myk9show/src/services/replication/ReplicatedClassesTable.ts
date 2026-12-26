@@ -324,30 +324,6 @@ export class ReplicatedClassesTable extends ReplicatedClassesSync {
   }
 
   /**
-   * MYK9-3633: `set_class_judge` answers jsonb, so the upload's acknowledgement moves no server
-   * version and an older download could put the old judge back. Read the class again and store it
-   * with its version. Data and version come from one read, so another device's change cannot hide
-   * behind a newer token. A row with queued work is left alone. Best effort.
-   */
-  async settleUploadedJudgePick(classId: string): Promise<void> {
-    try {
-      const adapter = this.getRowRefetchAdapter();
-      const [remote] = await adapter.fetchRowsById([classId]);
-      const local = await this.get(classId);
-      if (!remote || !local) return;
-      const incoming = { ...adapter.toLocalRow(remote), id: classId };
-      const next = this.resolveConflict(local, incoming);
-      const version = (remote as { version?: number }).version;
-      await this.batchSet(
-        [next],
-        version === undefined ? undefined : new Map([[classId, version]])
-      );
-    } catch (error) {
-      logger.warn(`[${this.getTableName()}] Judge read-back failed for ${classId}`, error);
-    }
-  }
-
-  /**
    * Create a new class locally (queued for sync)
    * @param classData - Class data (must include id)
    * @param trialMutationId - Optional mutation ID of the parent trial (for dependency tracking)

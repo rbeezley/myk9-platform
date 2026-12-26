@@ -27,9 +27,7 @@ const hoisted = vi.hoisted(() => {
   const uploadPendingMutations = vi.fn().mockResolvedValue([]);
   const getEntry = vi.fn().mockResolvedValue({ showId: 'show-1', classId: 'class-1' });
   const getClass = vi.fn().mockResolvedValue({ trialId: 'trial-1' });
-  const settleJudgePick = vi.fn().mockResolvedValue(undefined);
   return {
-    settleJudgePick,
     authState,
     syncSpies,
     getEntryIds,
@@ -72,7 +70,6 @@ vi.mock('@/services/replication/ReplicatedClassesTable', () => ({
     setMutationManager: vi.fn(),
     sync: hoisted.syncSpies.classes,
     get: hoisted.getClass,
-    settleUploadedJudgePick: hoisted.settleJudgePick,
   },
 }));
 vi.mock('@/services/replication/ReplicatedEntriesTable', () => ({
@@ -355,8 +352,57 @@ describe('ReplicationSyncProvider: scoped realtime nudges', () => {
 
     expect(order).toContain('sync');
     expect(order[0]).toBe('invalidate');
-    // MYK9-3633: the class is read back, so it holds the version the pick produced.
-    expect(hoisted.settleJudgePick).toHaveBeenCalledWith('class-1');
+  });
+
+  // MYK9-3633: a full pass already reading the classes can hold the row from before the pick.
+  // `set_class_judge` moves no server version, so only a later read puts the new judge back.
+  it('runs one more pass when a judge pick uploads while a full pass is reading', async () => {
+    const uploadPick = () =>
+      window.dispatchEvent(
+        new CustomEvent('replication:upload-complete', {
+          detail: {
+            tables: ['classes'],
+            count: 1,
+            mutations: [
+              {
+                tableName: 'classes',
+                rowId: 'class-1',
+                operation: 'UPDATE',
+                rpcName: 'set_class_judge',
+              },
+            ],
+          },
+        })
+      );
+    let finishRead!: () => void;
+    const read = new Promise<void>(resolve => (finishRead = resolve));
+    syncSpies.classes.mockClear();
+    syncSpies.classes.mockImplementationOnce(async () => {
+      await read;
+      return { success: true, rowsAffected: 0 };
+    });
+    // Another table's upload asks for the full pass that is still reading when the pick lands.
+    await act(async () => {
+      window.dispatchEvent(
+        new CustomEvent('replication:upload-complete', {
+          detail: { tables: ['dogs'], count: 1 },
+        })
+      );
+      await vi.advanceTimersByTimeAsync(2_000);
+    });
+    await settle();
+    expect(syncSpies.classes).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      uploadPick();
+    });
+    await act(async () => {
+      finishRead();
+      await vi.advanceTimersByTimeAsync(2_000);
+    });
+    await settle();
+
+    expect(syncSpies.classes).toHaveBeenCalledTimes(2);
   });
 
   // MYK9-1930: the server gives a desk entry its entry form on the INSERT. A background or

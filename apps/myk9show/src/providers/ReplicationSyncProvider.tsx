@@ -71,7 +71,7 @@ import { replicatedPaperworkPrintsTable } from '@/services/replication/Replicate
 import { isAbortSyncError } from '@/services/replication/syncErrorUtils';
 import {
   invalidateEnrichmentForUpload,
-  SET_CLASS_JUDGE_RPC,
+  invalidatesClassEnrichment,
 } from '@/services/replication/classJudgePick';
 import { requestPersistentStorage } from '@/lib/persistentStorage';
 import { mutationManager } from '@/services/replication/sharedMutationManager';
@@ -863,15 +863,16 @@ export const ReplicationSyncProvider: React.FC<ReplicationSyncProviderProps> = (
       // queue. (The overflow handler shows it with this fixed id.)
       toast.dismiss('replication-queue-overflow');
       invalidateEnrichmentForUpload(detail);
+      // MYK9-3633: a pass already reading can write the class as it was before a judge pick (the
+      // pick moves no server version), and a full pass drops the request below. Run one after it.
+      if (invalidatesClassEnrichment(detail) && syncInFlightRef.current) {
+        pendingFullSync.current = true;
+      }
       // MYK9-3139: a class change made with no connection reached the server; swap the
       // destination preview for the server's rows.
       for (const uploaded of detail.mutations ?? []) {
         if (uploaded.rpcName === MOVE_UP_ENTRY_RPC) {
           void replicatedEntriesTable.settleUploadedMoveUp(uploaded.rowId);
-        }
-        // MYK9-3633: a judge pick's acknowledgement carries no version; read the class back.
-        if (uploaded.rpcName === SET_CLASS_JUDGE_RPC) {
-          void replicatedClassesTable.settleUploadedJudgePick(uploaded.rowId);
         }
       }
       for (const table of tables) invalidateSyncedTable(queryClient, table);

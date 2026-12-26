@@ -31,11 +31,14 @@ const baseURL = process.env.PLAYWRIGHT_BASE_URL || `http://127.0.0.1:${defaultPo
 const parsedBaseURL = new URL(baseURL);
 const webServerPort = Number(process.env.PLAYWRIGHT_PORT || parsedBaseURL.port || defaultPort);
 const webServerHmrPort = Number(process.env.PLAYWRIGHT_HMR_PORT || webServerPort + 20000);
+// MYK9-3582: `preview` serves the built dist/ instead of the dev server, which compiles each page
+// on first visit and so reads as blank or unsettled on a cold runner. Nightly health sets it.
+const appServerMode = process.env.PLAYWRIGHT_APP_SERVER === 'preview' ? 'preview' : 'dev';
 // MYK9-1454: refuse to sign fixture accounts into production unless the run opts in. The config
-// always starts its own dev server (reuseExistingServer: false); the browser must point at it.
+// always starts its own app server (reuseExistingServer: false); the browser must point at it.
 assertPlaywrightRunAllowed('playwright.config.ts', shellEnv, {
   kind: 'own',
-  mode: 'dev',
+  mode: appServerMode,
   browserUrl: baseURL,
   serverPort: webServerPort,
 });
@@ -115,7 +118,7 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: `pnpm run dev --host 127.0.0.1 --port ${webServerPort} --strictPort`,
+    command: `pnpm run ${appServerMode} --host 127.0.0.1 --port ${webServerPort} --strictPort`,
     // Set through `env`, not an inline `VAR=value` prefix: cmd.exe on the Windows
     // verification lane cannot parse the POSIX form.
     env: { VITE_HMR_PORT: String(webServerHmrPort) },

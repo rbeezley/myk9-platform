@@ -55,6 +55,11 @@ export function JudgeClassCard({
   // The clock renders in the trial's zone, not the device's, so a judge on an Eastern device
   // reads a Chicago trial's real time.
   const zone = judgeClass.trialTimezone;
+  const startClock = judgeClass.scheduledTime.toLocaleTimeString([], {
+    hour: '2-digit',
+    minute: '2-digit',
+    timeZone: zone,
+  });
   const metaParts = [
     ringLabel,
     showDate
@@ -65,11 +70,7 @@ export function JudgeClassCard({
         })
       : '',
     judgeClass.hasStartTime !== false
-      ? judgeClass.scheduledTime.toLocaleTimeString([], {
-          hour: '2-digit',
-          minute: '2-digit',
-          timeZone: zone,
-        })
+      ? `${judgeClass.isExpectedStart ? 'Expected ' : ''}${startClock}`
       : '',
     !entryCountsAvailable
       ? 'Entry totals unavailable'

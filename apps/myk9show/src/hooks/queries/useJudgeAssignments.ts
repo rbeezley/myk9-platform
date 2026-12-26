@@ -9,6 +9,7 @@ import {
   replicatedJudgeAssignmentsTable,
   replicatedClassesTable,
   replicatedEntriesTable,
+  type ReplicatedClass,
   type ReplicatedEntry,
   type ReplicatedJudgeAssignment,
 } from '@/services/replication';
@@ -21,6 +22,7 @@ import { zonedWallTimeToInstant, type JudgeClass } from '@/pages/judgeStatsUtils
 import { decorateWithShowTrialLabels } from './judgeShowTrialLabels';
 import { withoutDraftShows, withoutLiveDraftShows } from './judgeDraftShows';
 import { getTrialTimezone } from '@/features/registries';
+import { instantToClockTime } from '@/features/show-map/cockpit/cockpitTime';
 import { buildJudgeEntryCountsByClass, type JudgeEntryCounts } from './judgeEntryCounts';
 
 const DEFAULT_TIMEZONE = 'America/New_York';
@@ -38,6 +40,7 @@ export const JUDGE_ASSIGNMENTS_SELECT = `
     level,
     status,
     start_time,
+    revised_expected_start,
     ring,
     total_entries_count,
     checked_in_count,
@@ -65,6 +68,7 @@ export interface JudgeAssignmentRow {
     level: string | null;
     status: string | null;
     start_time: string | null;
+    revised_expected_start?: string | null;
     ring?: string | null;
     total_entries_count: number | null;
     checked_in_count: number | null;
@@ -95,6 +99,26 @@ export function hasStartTime(startTime: string | null): boolean {
   return !!startTime && (startTime.includes('T') || /^\d{1,2}:\d{2}/.test(startTime));
 }
 
+/**
+ * MYK9-3601: an announced expected start wins over the scheduled time, as ringside
+ * shows it. Only its clock time counts: moving a trial day leaves the stored instant
+ * on the old date.
+ */
+function scheduleFields(
+  trialDate: string,
+  startTime: string | null,
+  expectedStart: string | null | undefined,
+  timeZone: string
+): Pick<JudgeClass, 'scheduledTime' | 'hasStartTime' | 'isExpectedStart'> {
+  const expectedClock = instantToClockTime(expectedStart, timeZone);
+  const shown = expectedClock || startTime;
+  return {
+    scheduledTime: parseScheduledTime(trialDate, shown, timeZone),
+    hasStartTime: hasStartTime(shown),
+    isExpectedStart: !!expectedClock,
+  };
+}
+
 function toDashboardStatus(classStatus: string | null): JudgeClass['status'] {
   if (classStatus === 'completed') return 'completed';
   if (classStatus === 'in_progress') return 'in-progress';
@@ -120,8 +144,7 @@ export function mapAssignmentRowToJudgeClass(row: JudgeAssignmentRow): JudgeClas
     level: cls.level ?? '',
     trialDate: trial.date,
     trialTimezone,
-    scheduledTime: parseScheduledTime(trial.date, cls.start_time, trialTimezone),
-    hasStartTime: hasStartTime(cls.start_time),
+    ...scheduleFields(trial.date, cls.start_time, cls.revised_expected_start, trialTimezone),
     ringNumber: cls.ring ?? null,
     totalEntries: cls.total_entries_count ?? 0,
     checkedInEntries: cls.checked_in_count ?? 0,
@@ -151,17 +174,37 @@ export function mapReplicatedAssignmentToJudgeClass(
     level: a.classLevel ?? '',
     trialDate: a.trialDate,
     trialTimezone: a.trialTimezone ?? DEFAULT_TIMEZONE,
-    scheduledTime: parseScheduledTime(
+    ...scheduleFields(
       a.trialDate,
       a.classStartTime,
+      a.classRevisedExpectedStart,
       a.trialTimezone ?? DEFAULT_TIMEZONE
     ),
-    hasStartTime: hasStartTime(a.classStartTime),
     ringNumber: a.classRing ?? null,
     totalEntries: a.classTotalEntries ?? 0,
     checkedInEntries: a.classCheckedInCount ?? 0,
     completedEntries: a.classScoredCount ?? 0,
     status: toDashboardStatus(a.classStatus),
+  };
+}
+
+/**
+ * MYK9-3601: the start times on the live class row replace the snapshot's, so a time
+ * posted, moved or cleared after the snapshot shows. A field the row does not carry
+ * keeps the snapshot's.
+ */
+function withLiveStartTimes(
+  a: ReplicatedJudgeAssignment,
+  live: ReplicatedClass | undefined
+): ReplicatedJudgeAssignment {
+  if (!live) return a;
+  return {
+    ...a,
+    // The key is present with `undefined` when the server's start_time is null.
+    ...('startTime' in live && { classStartTime: live.startTime ?? null }),
+    ...(live.revisedExpectedStart !== undefined && {
+      classRevisedExpectedStart: live.revisedExpectedStart,
+    }),
   };
 }
 
@@ -256,9 +299,9 @@ export async function fetchJudgeAssignments(personId: string): Promise<JudgeClas
       const mine = all
         .filter(a => a.personId === personId && isActiveJudgeAssignmentStatus(a.status))
         .map(a => {
-          const jc = mapReplicatedAssignmentToJudgeClass(a);
+          const live = a.classId ? liveByClassId.get(a.classId) : undefined;
+          const jc = mapReplicatedAssignmentToJudgeClass(withLiveStartTimes(a, live));
           if (!jc) return null;
-          const live = liveByClassId.get(jc.classId);
           if (!live) return jc;
           // A class cancelled after the snapshot was taken should disappear.
           if (live.classStatus === 'cancelled') return null;

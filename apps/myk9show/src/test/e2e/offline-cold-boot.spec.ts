@@ -382,9 +382,9 @@ test.describe('offline cold boot', () => {
     await page.reload({ waitUntil: 'domcontentloaded' });
 
     await expectMyShowsListed(page, 90_000);
-    // The same classes, under the same show, dog, date and trial: a show or class the device
-    // did not save reads "not published yet" or "Class details unavailable", which fails here
-    // even though the count matches.
+    // The same classes under the same show and dog names, with date and trial where the row
+    // prints them (a compact dog line does not). A show or class the device did not save reads
+    // "not published yet" or "Class details unavailable", which fails here.
     await expect.poll(() => readListedClasses(page), { timeout: 30_000 }).toEqual(onlineClasses);
     await expect(page.getByText('Getting your shows ready')).toHaveCount(0);
     await expect(page.evaluate(() => navigator.onLine)).resolves.toBe(false);

@@ -379,6 +379,15 @@
     font-size: 17px;
   }
 
+  /* Two months: the dates can break onto more lines, so this row never needs to wrap. */
+  [data-magazine][data-magazine-page] .mz-typeart--cross {
+    flex-wrap: nowrap;
+  }
+
+  [data-magazine][data-magazine-page] .mz-typeart--cross .mz-typeart__month {
+    flex: 0 1 auto;
+  }
+
   [data-magazine][data-magazine-page] .mz-story {
     padding: 14px 18px 18px;
   }

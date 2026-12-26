@@ -138,16 +138,25 @@ test.describe('At-show multi-device offline conflict', () => {
       // Parked, not dropped: B's queue still holds its writes until the user chooses.
       expect(await readPendingMutationCount(deviceB)).toBeGreaterThan(0);
 
-      // MYK9-3621: the labels carry whole scores, so both buttons must wrap inside a narrow phone.
+      // MYK9-3621: the labels carry whole scores, so both buttons must wrap inside a narrow phone,
+      // including after a rotation and a touch (sonner then expands the notice).
       const desktop = deviceB.viewportSize()!;
       await deviceB.setViewportSize({ width: 320, height: 640 });
+      await deviceB.getByText(CONFLICT_TITLE).hover();
       for (const name of [/^Keep my score/, /^Keep the saved score/]) {
         const button = deviceB.getByRole('button', { name });
         // Polled: the notice re-lays itself out after the resize.
         await expect
           .poll(async () => {
             const box = await button.boundingBox();
-            return box !== null && box.x >= 0 && box.x + box.width <= 320;
+            return (
+              box !== null &&
+              box.x >= 0 &&
+              box.x + box.width <= 320 &&
+              box.y >= 0 &&
+              box.y + box.height <= 640 &&
+              box.height >= 44
+            );
           })
           .toBe(true);
       }

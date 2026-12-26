@@ -72,13 +72,9 @@ function statusWords(status: unknown, kind: 'check-in' | 'entry'): string {
 
 const STATUS_FIELDS = new Set(['check_in_status', 'checkInStatus', 'entry_status', 'entryStatus']);
 const SCORE_FIELD = /result|score|time|fault|point|placement|search|nq|qualif/i;
-// Bookkeeping that always differs when two devices score one dog; the two scores already say it.
-const SCORE_CONFLICT_IGNORED = new Set([
-  'is_scored',
-  'isScored',
-  'scoring_completed_at',
-  'scoringCompletedAt',
-]);
+const SCORE_CONFLICT_IGNORED = new Set(['is_scored', 'isScored']);
+// The time of a scoring proves the scores collided, but is never listed: the two scores say it.
+const SCORING_STAMPS = new Set(['scoring_completed_at', 'scoringCompletedAt']);
 
 const isScoreField = (field: string) => !STATUS_FIELDS.has(field) && SCORE_FIELD.test(field);
 
@@ -90,7 +86,8 @@ function humanField(field: string): string {
     .toLowerCase();
 }
 
-const ISO_TIMESTAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
+// The whole value, with its zone: a note that merely starts with a date stays as typed.
+const ISO_TIMESTAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})$/;
 
 function shown(value: unknown): string {
   if (value === undefined || value === null || value === '') return 'empty';
@@ -100,6 +97,7 @@ function shown(value: unknown): string {
       day: 'numeric',
       hour: 'numeric',
       minute: '2-digit',
+      second: '2-digit',
     });
   }
   return typeof value === 'object' ? JSON.stringify(value) : String(value);
@@ -135,11 +133,12 @@ export function entryConflictCopy(
   const subject = dog === 'this dog' ? 'A dog' : dog;
   const dropsOthers = (choice: string) =>
     `${choice} also drops anything else this device changed on this dog and had not sent yet.`;
-  const collided = fields.filter(field => !SCORE_CONFLICT_IGNORED.has(field));
+  const differing = fields.filter(field => !SCORE_CONFLICT_IGNORED.has(field));
+  const collided = differing.filter(field => !SCORING_STAMPS.has(field));
   // Callers always pass the collided fields; without them, fall back to whether either side is scored.
   const scoreCollision =
     fields.length > 0
-      ? collided.some(isScoreField)
+      ? differing.some(field => SCORING_STAMPS.has(field) || isScoreField(field))
       : Boolean(read(local, 'is_scored', 'isScored') || read(remote, 'is_scored', 'isScored'));
   const statusCollision = collided.some(field => STATUS_FIELDS.has(field));
 

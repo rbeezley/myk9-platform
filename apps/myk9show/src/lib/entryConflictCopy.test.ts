@@ -131,4 +131,24 @@ describe('timestamps in the conflict notice (MYK9-3622)', () => {
     expect(copy.description).toContain('payment received at');
     expect(copy.description).not.toMatch(/\d{4}-\d{2}-\d{2}T/);
   });
+
+  it('still shows both scores when only the scoring time collided', () => {
+    const copy = entryConflictCopy(
+      scored('qualified', '2026-12-26T20:44:19.606Z'),
+      scored('qualified', '2026-12-26T20:41:00.000+00:00'),
+      ['scoring_completed_at', 'scoringCompletedAt']
+    );
+    expect(copy.title).toContain('was scored two ways');
+    expect(copy.keepLocalLabel).toBe('Keep my score: Qualified');
+    expect(copy.description).toContain('drops anything else');
+  });
+
+  it('leaves a note that only starts with a date as typed', () => {
+    const copy = entryConflictCopy(
+      { judge_notes: '2026-12-26T14:00 dog limping' },
+      { judge_notes: 'fine' },
+      ['judge_notes']
+    );
+    expect(copy.description).toContain('2026-12-26T14:00 dog limping');
+  });
 });

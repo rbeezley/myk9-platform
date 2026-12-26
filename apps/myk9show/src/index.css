@@ -89,6 +89,24 @@
 }
 
 /*
+ * MYK9-3621: sonner pins an expanded toast to the height it measured when it was raised, so
+ * buttons that wrap after a rotation would spill off the screen. The front toast follows its
+ * content instead.
+ */
+[data-sonner-toaster].myk9-sonner-a11y
+  [data-sonner-toast][data-front='true'][data-expanded='true'] {
+  height: auto;
+}
+
+/* A short landscape screen cannot hold a two-score notice: it scrolls rather than lose its top. */
+@media (max-height: 500px) {
+  [data-sonner-toaster].myk9-sonner-a11y [data-sonner-toast][data-styled='true'] {
+    max-height: calc(100dvh - 8rem);
+    overflow-y: auto;
+  }
+}
+
+/*
  * MYK9-1745: when AppToaster lifts the dock above a registered action bar
  * (ScoresheetActionBar's Save/Cancel), sonner's bottom entrance and exit
  * (translateY(100%) before mount, +100% on removal) would slide the toast

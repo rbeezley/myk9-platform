@@ -18,12 +18,15 @@
  * Modal (MYK9-3598): focus starts on the read-back itself, so a second Enter
  * cannot submit, and stays inside. Cancel or Escape returns it to Save (neither
  * while sending); a press outside does nothing.
+ *
+ * A double tap on Save never reaches Confirm (MYK9-3617, useRepeatTapGuard).
  */
 
 import React, { useId, useRef, type ReactNode } from 'react';
 import { Dialog } from '@base-ui/react/dialog';
 import { Button, Card, cn } from '@myk9/ui';
 import { resultLabel } from '../utils/resultLabel';
+import { useRepeatTapGuard } from './useRepeatTapGuard';
 
 export interface ConfirmationRow {
   label: string;
@@ -89,6 +92,7 @@ export const ScoreConfirmationDialog: React.FC<ScoreConfirmationDialogProps> = (
 }) => {
   const popupRef = useRef<HTMLDivElement>(null);
   const readBackId = useId();
+  const confirm = useRepeatTapGuard(onConfirm);
   const showReason =
     (result === 'NQ' || result === 'EX' || result === 'DQ') && Boolean(reason?.trim());
   // The reason sits right under the result, as large as it, so the judge reads
@@ -198,7 +202,7 @@ export const ScoreConfirmationDialog: React.FC<ScoreConfirmationDialogProps> = (
               </Button>
               <Button
                 className="h-auto min-h-12 flex-1"
-                onClick={onConfirm}
+                onClick={confirm}
                 disabled={isSubmitting}
                 data-testid="confirm-submit-btn"
               >

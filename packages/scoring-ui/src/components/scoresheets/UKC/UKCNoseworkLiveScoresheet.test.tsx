@@ -148,9 +148,17 @@ describe('UKCNoseworkLiveScoresheet', () => {
   // MYK9-3611: a Finish that appears from nowhere reflows the row and moves the
   // search button the judge just tapped.
   it("dual timer: holds Finish's place while the clocks are idle", () => {
-    render(<UKCNoseworkLiveScoresheet {...defaultProps} rules={dualRules} />);
+    const { rerender } = render(<UKCNoseworkLiveScoresheet {...defaultProps} rules={dualRules} />);
 
-    expect(screen.getByTestId('finish-slot')).toBeEmptyDOMElement();
+    const slot = screen.getByTestId('finish-slot');
+    expect(slot).toBeEmptyDOMElement();
+    // Reserved at the button's size, or the row still grows when Start is tapped.
+    expect(slot).toHaveClass('h-11', 'w-20');
+
+    // Running: Finish appears inside the slot, not beside it.
+    stopwatchState.isRunning = true;
+    rerender(<UKCNoseworkLiveScoresheet {...defaultProps} rules={dualRules} />);
+    expect(slot).toContainElement(screen.getByRole('button', { name: 'Finish' }));
   });
 
   // MYK9-2068 (live check 2026-11-25): Correct reopened the sheet reading

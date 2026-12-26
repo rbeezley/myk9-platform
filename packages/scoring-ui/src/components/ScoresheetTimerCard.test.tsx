@@ -23,6 +23,9 @@ describe('ScoresheetTimerCard with large text', () => {
     expect(row).toContain('flex-col');
     // A content-sized wrap would move Stop between idle and running.
     expect(row).not.toContain('flex-wrap');
+    // The controls row does wrap, with Reset staying on the right.
+    expect(screen.getByText('Stop').parentElement).toHaveClass('flex-wrap');
+    expect(timerSecondaryButtonClass.split(' ')).toContain('ml-auto');
   });
 
   it('keeps timer button labels whole', () => {
@@ -44,5 +47,6 @@ describe('ScoresheetTimerCard with large text', () => {
       />
     );
     expect(screen.getByText(/Record/).className).not.toContain('truncate');
+    expect(screen.getByRole('button')).toHaveClass('h-auto', 'whitespace-normal');
   });
 });

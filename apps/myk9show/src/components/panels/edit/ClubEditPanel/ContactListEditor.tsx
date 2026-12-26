@@ -15,7 +15,7 @@ interface Props {
 
 const BLANK: VenueContact = { name: '', address: '', phone: '' };
 
-/** MYK9-3128: a list of places with a name, address and phone (hospitals, hotels, campgrounds). */
+/** MYK9-3128: a list of places with a name, address and phone (hospitals, hotels, campgrounds, places to eat). */
 export function ContactListEditor({ noun, heading, items, onChange }: Props) {
   const slug = noun.toLowerCase().replace(/\s+/g, '-');
   function update(index: number, field: keyof VenueContact, value: string) {

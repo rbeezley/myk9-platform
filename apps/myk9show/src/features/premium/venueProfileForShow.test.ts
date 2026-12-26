@@ -13,6 +13,7 @@ const profile = (venueName: string): ClubVenueProfile => ({
   hospitals: [],
   accommodations: [],
   campgrounds: [],
+  restaurants: [],
   directions: null,
   createdAt: '',
   updatedAt: '',

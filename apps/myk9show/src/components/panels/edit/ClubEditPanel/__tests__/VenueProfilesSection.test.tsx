@@ -35,6 +35,7 @@ const stored: ClubVenueProfile = {
   hospitals: [],
   accommodations: [{ name: 'Lakeside Inn', address: '1 Lake Rd', phone: '555-0100' }],
   campgrounds: [],
+  restaurants: [],
   directions: null,
   createdAt: '2026-01-01T00:00:00Z',
   updatedAt: '2026-01-01T00:00:00Z',
@@ -62,6 +63,9 @@ describe('VenueProfilesSection (MYK9-3128)', () => {
     fireEvent.click(screen.getByRole('button', { name: /Add hospital/ }));
     type('Hospital 1 name', ' After Hours ');
     fireEvent.click(screen.getByRole('button', { name: /Add campground/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add place to eat' }));
+    type('Place to eat 1 name', ' Corner Diner ');
+    type('Place to eat 1 phone', '555-0142');
     fireEvent.click(screen.getByRole('button', { name: 'Save venue' }));
 
     await waitFor(() =>
@@ -72,6 +76,7 @@ describe('VenueProfilesSection (MYK9-3128)', () => {
           emergencyLine: '555-0199',
           hospitals: [{ name: 'After Hours', address: '', phone: '' }],
           campgrounds: [],
+          restaurants: [{ name: 'Corner Diner', address: '', phone: '555-0142' }],
         })
       )
     );

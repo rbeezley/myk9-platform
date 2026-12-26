@@ -19,7 +19,7 @@ export function ClubVenueDetailsRow({ onOpen }: Props) {
       <div className="min-w-0 flex-1 basis-56">
         <h2 className="text-sm font-semibold">Venue details</h2>
         <p className="text-sm text-muted-foreground">
-          Vet, hospitals, hotels, campgrounds and directions for your show premiums.
+          Vet, hospitals, hotels, campgrounds, places to eat and directions for your show premiums.
           {isOnline ? '' : ' Connect to the internet to open them.'}
         </p>
       </div>

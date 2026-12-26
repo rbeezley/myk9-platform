@@ -14,6 +14,20 @@ describe('printed facts and venue extras (MYK9-3128)', () => {
     expect(printedFactsOf(premium).venueExtras).toBeDefined();
   });
 
+  it('prints a place to eat under its own heading, so adding one makes the premium stale (MYK9-3483)', () => {
+    const premium = threeDayPremium('monogram', 'AKC');
+    premium.supplemental.venueInfo = {
+      emergencyLine: null,
+      hospitals: [],
+      campgrounds: [],
+      restaurants: [{ name: 'Corner Diner', address: '2 Main', phone: '' }],
+      directions: null,
+    };
+    expect(printedFactsOf(premium).venueExtras).toEqual([
+      { title: 'Places to Eat', entries: [{ name: 'Corner Diner', detail: '2 Main' }] },
+    ]);
+  });
+
   it('leaves judgeGrid out of a trial that has none, so an earlier premium keeps its fingerprint (MYK9-3129)', () => {
     const premium = threeDayPremium('monogram', 'AKC');
     premium.trials = premium.trials.map(trial => ({ ...trial, judges: trial.judges.slice(0, 1) }));

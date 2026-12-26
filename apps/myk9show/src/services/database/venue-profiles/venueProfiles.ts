@@ -29,6 +29,7 @@ function rowToProfile(row: Record<string, unknown>): ClubVenueProfile {
     hospitals: contacts(row.hospitals),
     accommodations: contacts(row.accommodations),
     campgrounds: contacts(row.campgrounds),
+    restaurants: contacts(row.restaurants),
     directions: (row.directions as string | null) ?? null,
     createdAt: row.created_at as string,
     updatedAt: row.updated_at as string,
@@ -46,6 +47,7 @@ function profileToRow(p: Partial<ClubVenueProfile>): Record<string, unknown> {
   if (p.hospitals !== undefined) row.hospitals = p.hospitals;
   if (p.accommodations !== undefined) row.accommodations = p.accommodations;
   if (p.campgrounds !== undefined) row.campgrounds = p.campgrounds;
+  if (p.restaurants !== undefined) row.restaurants = p.restaurants;
   if (p.directions !== undefined) row.directions = p.directions;
   return row;
 }

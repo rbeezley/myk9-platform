@@ -85,8 +85,11 @@ export function useEnrollmentDialogControls(
   const today = paymentLedger.todayInShowZone;
   // MYK9-2479: this form's cash and check payments saved on this device and not confirmed yet.
   const deskDevice = useDeskPaymentsOnDevice(enrollmentId || undefined, entryIds);
-  const partialDeskNote =
-    deskDevice.status === 'unknown'
+  const partialDeskNote = awaitingFormOnDevice
+    ? // MYK9-2481: the entry form is made when the entry is saved, and may already hold other
+      // entries and money, so no balance is projected from this one entry.
+      'This entry is not saved to myK9Show yet, so its entry form balance is not known. The payment is added to that form after the entry is saved.'
+    : deskDevice.status === 'unknown'
       ? 'Payments saved on this device could not be read, so the balance shown may not include them.'
       : deskDevice.mine.length + deskDevice.othersCount > 0
         ? 'A payment for this form is saved on this device and not confirmed yet. The balance shown does not include it.'

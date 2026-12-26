@@ -42,7 +42,6 @@ export type DbTrialUpdate = Tables['trials']['Update'];
 
 // Template system types
 // Note: class_templates table was dropped (migration 032), replaced by sport_templates.
-// DbClassTemplate types are defined locally in templateMappers.ts for backward compat.
 
 export type DbShowTemplate = Tables['show_templates']['Row'];
 export type DbShowTemplateInsert = Tables['show_templates']['Insert'];

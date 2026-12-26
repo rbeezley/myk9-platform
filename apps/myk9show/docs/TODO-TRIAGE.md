@@ -16,7 +16,6 @@ These TODOs require database table creation before implementation.
 | `services/preferences/userPreferencesService.ts` | User preferences                  | `user_preferences`                  |
 | `types/user-preferences.ts`                      | User preferences schema           | `user_preferences`                  |
 | `services/payment/PaymentService.ts`             | Payment integration               | Payment tables                      |
-| `services/notifications/EmailService.ts` (x4)    | Notification queue                | `notification_queue`                |
 | `services/notifications/FCMService.ts`           | Notification events               | `notification_event`                |
 
 **Action:** Create GitHub issues for database schema additions.
@@ -108,7 +107,6 @@ Files with 5+ TODOs that need attention:
 | ---------------------------------------- | ----- | ------------------------- |
 | `pages/SecretaryDashboard.tsx`           | 7     | Activity tracking, stats  |
 | `services/rbac/RBACService.ts`           | 7     | Org overrides, validation |
-| `services/notifications/EmailService.ts` | 4     | Notification queue        |
 | `pages/ClassDetailsPage.tsx`             | 4     | Entry updates, photos     |
 | `services/sync/dataVersioningService.ts` | 4     | Conflict handling         |
 | `hooks/useUsers.ts`                      | 4     | User management           |

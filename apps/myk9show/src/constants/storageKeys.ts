@@ -101,7 +101,7 @@ export const STORAGE_KEYS = {
   PUBLISHED_CLUBS: 'myk9:published-clubs',
 
   // ==========================================================================
-  // Security (Handled by SecureStorage, not direct localStorage)
+  // Security (nothing writes this now; the SecureStorage helper was removed)
   // ==========================================================================
 
   /** Encryption key identifier (internal use) */

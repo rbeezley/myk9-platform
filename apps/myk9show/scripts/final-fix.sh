@@ -67,10 +67,6 @@ echo "Step 8: Fixing boolean to string conversions..."
 sed -i 's/distractionsUsed: true/distractionsUsed: "Yes"/g' src/types/akc-scent-work-generator.ts
 sed -i 's/distractionsUsed: false/distractionsUsed: "No"/g' src/types/akc-scent-work-generator.ts
 
-# 9. Fix null object error
-echo "Step 9: Adding null safety..."
-sed -i 's/const offscreen = new OffscreenCanvas/const offscreen = canvas ? new OffscreenCanvas/g' src/utils/image.ts
-
 # 10. Remove createClassesFromTemplate completely if unused
 echo "Step 10: Removing unused functions..."
 sed -i '/createClassesFromTemplate,/d' src/components/classes/ClassTemplateManager.tsx

@@ -179,8 +179,14 @@ describe('manual distributed load workflow', () => {
     const dated = workflow.indexOf('-f supabase/seed-load-demo-show-day.sql');
     expect(dated).toBeGreaterThan(applied);
     expect(prepareCheck).toBeGreaterThan(dated);
+    // MYK9-3608: rows are aged once, after the last file that writes them; the restore is not aged.
+    expect(workflow.match(/-f supabase\/seed-load-age-rows\.sql/g)).toHaveLength(1);
+    const aged = workflow.indexOf('-f supabase/seed-load-age-rows.sql');
+    expect(aged).toBeGreaterThan(dated);
+    expect(prepareCheck).toBeGreaterThan(aged);
     const restore = workflow.slice(workflow.indexOf('Restore canonical seed'));
     expect(restore).not.toContain('seed-load-fixture.sql');
+    expect(restore).not.toContain('seed-load-age-rows.sql');
     expect(restore).toContain('"13|0|0"');
     // The restore removes the fixture on every show, so the multi-show check
     // must expect nothing left; the prepare value 1260|0|3 here failed every

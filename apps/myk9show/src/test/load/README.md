@@ -328,13 +328,24 @@ opt-in since MYK9-558: apply it AFTER `seed-demo.sql`, and rerun `seed-demo.sql`
 alone to remove it. It excludes the finalized/released class and aborts unless
 the show total is exactly 517. Before an approved rehearsal run both files and
 verify `517|504|0`; afterwards run `seed-demo.sql` alone and verify `13|0|0`.
-The prepare job of `load-rehearsal.yml` applies both files itself.
+The prepare job of `load-rehearsal.yml` applies both files itself, then the two rehearsal-only files below.
 It also applies `supabase/seed-load-demo-show-day.sql`, which dates the demo show on show day and
 marks the four load shows' entries as already emailed with the paper packet off, so a rehearsal sends
 no confirmation, reminder or packet email for them. `seed-demo.sql` marks its own accepted entries
 the same way, so the restore is quiet too, and the entry-rush fixture switches off its show's
 acceptance email (MYK9-3377). `stripe-webhook` also skips the receipt
 for a test-mode checkout by a load account, once that function is deployed.
+
+### Why the seeded rows are aged (MYK9-3608)
+
+A reseed stamps every row with the same fresh `updated_at`. A device re-reads whatever changed since
+its newest row, less a 30 to 60 second margin, so straight after a reseed every row was inside the
+margin and each "what changed" read returned whole tables on every pass: 517 entry results, 264
+dogs, 792 registrations, 266 armbands. No real show looks like that, except briefly after a bulk
+change, and it added 1 to 2 MB of false load per device per pass. `supabase/seed-load-age-rows.sql`
+runs after the other seed files, spreads the seeded rows into the past two minutes apart, and fails
+the run if any is still fresh. The restore rewrites them with fresh times. Runs from workload
+`g9-readers-6` on are therefore not comparable with earlier ones.
 
 The browser runner scores deterministic entries through the live scoresheet,
 changes check-in through the live status dialog, samples request/page metrics,
@@ -385,6 +396,16 @@ warm before the first start. The default start is unchanged (browsers ramped
 over the scenario's ramp, virtual readers at the barrier). Set
 `LOAD_TEST_START_MODE=simultaneous` for the separate scenario in which every
 browser starts at the barrier. The runner refuses unknown values.
+
+### Connections by source (MYK9-3608)
+
+Memory on the instance follows the number of open API connections, about one private copy of the
+schema and its query plans each, not the number of users. `platform.json` therefore carries
+`databaseActivity.connectionSeries`: every 15 s, the open connections to the database grouped by
+role and application, taken from the 2 s probe. `databaseActivity.apiPoolMax` is the API's
+connection limit from the Metrics API's `pgrst_db_pool_max`. When the response does not carry it,
+the report says so: read "Connection Pool initialized with a maximum size of N connections" in the
+API log.
 
 ### Request traffic, database waits and comparing runs (MYK9-3229)
 
@@ -445,7 +466,7 @@ off; the switch exists only to measure it. As in the app, the counts call and th
 independently, and bundled classes are re-enriched with the reader's own reads when an invalidation
 lands during the rows call. Warm readers and browsers never meet the bundle, so in the standard
 rehearsal it moves only the pre-barrier download. Every report (rehearsal, entry rush, idle probe)
-records the effective setting (`loadClassBundleOn`): `g9-readers-5+class-bundle` when on. Compare
+records the effective setting (`loadClassBundleOn`): `g9-readers-6+class-bundle` when on. Compare
 runs only at the same setting.
 
 ## Known coverage caveats

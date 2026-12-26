@@ -23,6 +23,7 @@ import {
   scrapeSeconds,
   type ObservedInterval,
 } from './loadPlatformSamplingPlan';
+import { parseApiPoolMax } from './loadPlatformConnections';
 import { METRICS_ATTEMPT_TIMEOUT_MS } from './loadPlatformWindow';
 
 class ResourceSampleError extends Error {
@@ -41,6 +42,8 @@ export interface ResourceCounters {
   cpuCount?: number;
   /** Memory, swap and disk counters from the same response (MYK9-3223). */
   pressure?: PressureCounters;
+  /** PostgREST's configured pool size, when the response carries it (MYK9-3608). */
+  apiPoolMax?: number;
 }
 
 export function parsePrometheusResourceCounters(metrics: string): ResourceCounters {
@@ -189,7 +192,11 @@ async function readResourceCounters(env: NodeJS.ProcessEnv): Promise<ResourceCou
     try {
       const counters = parsePrometheusResourceCounters(text);
       logMetricsAttempt('ok', startedAt);
-      return { ...counters, pressure: parsePressureCounters(text) };
+      return {
+        ...counters,
+        pressure: parsePressureCounters(text),
+        apiPoolMax: parseApiPoolMax(text),
+      };
     } catch {
       logMetricsAttempt('invalid-counters', startedAt);
       throw new ResourceSampleError('invalid-counters');

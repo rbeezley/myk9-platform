@@ -241,11 +241,11 @@ describe('smoke runs keep a virtual reader', () => {
 
 describe('workload version', () => {
   it('names this reader definition', () => {
-    expect(LOAD_WORKLOAD_VERSION).toBe('g9-readers-5');
+    expect(LOAD_WORKLOAD_VERSION).toBe('g9-readers-6');
   });
 
   it('describes a record from before versions as not recorded, never as the current one', () => {
-    expect(describeWorkloadVersion('g9-readers-5')).toBe('g9-readers-5');
+    expect(describeWorkloadVersion('g9-readers-6')).toBe('g9-readers-6');
     expect(describeWorkloadVersion(undefined)).toContain('not recorded');
     expect(describeWorkloadVersion(undefined)).not.toContain(LOAD_WORKLOAD_VERSION);
   });

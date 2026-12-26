@@ -340,6 +340,17 @@ jobs:
             -v ON_ERROR_STOP=1 \
             -f supabase/seed-load-demo-show-day.sql
 
+      # MYK9-3608: a reseed stamps every row with the same fresh time, so each "what changed" read
+      # would return whole tables on every pass. Must be the last step that writes seeded rows.
+      - name: Age the seeded rows
+        env:
+          PGPASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+        run: |
+          psql \
+            "postgresql://postgres.${LOAD_TEST_PROJECT_REF}@${LOAD_TEST_DB_HOST}:${LOAD_TEST_ADMIN_DB_PORT}/postgres" \
+            -v ON_ERROR_STOP=1 \
+            -f supabase/seed-load-age-rows.sql
+
       - name: Verify canonical postcondition
         env:
           PGPASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}

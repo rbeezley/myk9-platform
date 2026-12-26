@@ -9,6 +9,7 @@ import {
   parseDatabaseCounters,
   type DatabaseCounters,
 } from './loadPlatformDatabase';
+import { connectionSeries } from './loadPlatformConnections';
 import { summarizeObservedPeaks } from './loadPlatformPeaks';
 import { memoryReading, summarizePressureSeries } from './loadPlatformPressure';
 import { summarizeResourceSeries } from './loadPlatformResources';
@@ -139,6 +140,7 @@ export async function startLoadPlatformSampler(
     statementTimeoutMs: 10_000,
   });
   const connectionMisses = connectionMissTracker();
+  const sources = connectionSeries();
   const sampleConnections = () => {
     connectionAttempts += 1;
     if (connectionSample) {
@@ -153,6 +155,7 @@ export async function startLoadPlatformSampler(
         connectionSuccesses += 1;
         connectionMisses.success(Date.now());
         peakConnections = Math.max(peakConnections, activity.connections);
+        sources.observe(Date.now(), activity.connections, activity.bySource);
         if (activity.active !== undefined) {
           peakActiveStatements = Math.max(peakActiveStatements ?? 0, activity.active);
           peakWaitingStatements = Math.max(peakWaitingStatements ?? 0, activity.waiting ?? 0);
@@ -265,6 +268,8 @@ export async function startLoadPlatformSampler(
             ...(peakActiveStatements !== undefined ? { peakActive: peakActiveStatements } : {}),
             ...(peakWaitingStatements !== undefined ? { peakWaiting: peakWaitingStatements } : {}),
             deltas: databaseCounterDeltas(initialDatabaseCounters, finalDatabaseCounters),
+            connectionSeries: sources.samples(),
+            apiPoolMax: initialResources.apiPoolMax,
           },
           resourceSeries: resource.resourceSeries,
           pressureSeries: resource.pressureSeries,

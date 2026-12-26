@@ -1,3 +1,11 @@
+import {
+  CONNECTION_SOURCES_COLUMN_SQL,
+  parseConnectionSources,
+  renderConnectionSources,
+  type ConnectionSample,
+  type ConnectionSources,
+} from './loadPlatformConnections';
+
 /**
  * What Postgres itself reported during the run (MYK9-3229), from the telemetry
  * connection the sampler already holds. Measured counts, with the limits of what
@@ -12,7 +20,8 @@
  * Connections, those running a statement, and those running one that is blocked on
  * a lock, I/O, a buffer or an inter-process wait. The probe's own backend is
  * excluded from both, so an idle database reports zero running statements. Same single query and cost as
- * the old bare connection count, which the first column still is.
+ * the old bare connection count, which the first column still is. The last column
+ * breaks the count down by source (MYK9-3608).
  */
 export const CONNECTION_ACTIVITY_SQL = `
 SELECT count(*),
@@ -20,7 +29,8 @@ SELECT count(*),
        count(*) FILTER (
          WHERE state = 'active' AND pid <> pg_backend_pid()
            AND wait_event_type IN ('Lock', 'LWLock', 'IO', 'BufferPin', 'IPC')
-       )
+       ),
+       ${CONNECTION_SOURCES_COLUMN_SQL}
 FROM pg_stat_activity
 WHERE datname = current_database();
 `;
@@ -36,10 +46,12 @@ export interface ConnectionActivity {
   /** Absent when the answer was only a count. */
   readonly active?: number;
   readonly waiting?: number;
+  readonly bySource?: ConnectionSources;
 }
 
 export function parseConnectionActivity(output: string): ConnectionActivity {
-  const [count, active, waiting] = output.trim().split('|');
+  // The sources come last: an application name may itself contain the separator.
+  const [count, active, waiting, ...rest] = output.trim().split('|');
   const toInt = (value: string | undefined) =>
     value !== undefined && /^\d+$/.test(value) && Number.isSafeInteger(Number(value))
       ? Number(value)
@@ -48,8 +60,10 @@ export function parseConnectionActivity(output: string): ConnectionActivity {
   if (connections === undefined) throw new Error('Platform connection telemetry was invalid.');
   const parsedActive = toInt(active);
   const parsedWaiting = toInt(waiting);
+  const bySource = parseConnectionSources(rest.join('|'));
   return {
     connections,
+    ...(bySource ? { bySource } : {}),
     ...(parsedActive !== undefined && parsedWaiting !== undefined
       ? { active: parsedActive, waiting: parsedWaiting }
       : {}),
@@ -79,6 +93,10 @@ export interface DatabaseActivityObservation {
   readonly peakWaiting?: number;
   /** Counter growth over the run. Absent when either read failed or the counters reset. */
   readonly deltas?: DatabaseCounters;
+  /** Connections by source, one sample every 15 s (MYK9-3608). */
+  readonly connectionSeries?: readonly ConnectionSample[];
+  /** The API's connection limit, when the Metrics API reports it. */
+  readonly apiPoolMax?: number;
 }
 
 /** A counter that went backwards means a restart; its growth is unknowable, not zero. */
@@ -107,6 +125,7 @@ export function renderDatabaseActivity(activity: DatabaseActivityObservation | u
     deltas
       ? `- Over the run (pg_stat_database growth): ${deltas.rollbacks} rollbacks, ${deltas.deadlocks} deadlocks, ${deltas.tempFiles} temp files (${Math.round(deltas.tempBytes / 1024 / 1024)} MB), ${deltas.conflicts} conflicts`
       : '- Over the run (pg_stat_database growth): n/a (a read failed or counters reset)',
+    renderConnectionSources(activity?.connectionSeries, activity?.apiPoolMax),
     '- Individual connection states and wait types are unavailable. The active wait total combines Lock, LWLock, IO, BufferPin and IPC.',
     '- Not measured here: requests waiting for a pooled connection, HTTP 504s, connection-acquisition failures, statements cancelled by statement_timeout. Read these from Supabase logs (API gateway and Postgres logs) for the run window',
   ].join('\n');

@@ -5,6 +5,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ReplicatedEntriesTable } from './ReplicatedEntriesTable';
+import { hasReceiptReferenceRefresh } from './ReplicatedEntriesTable.support';
 import { supabase } from '@/services/database/supabaseClient';
 
 vi.mock('@myk9/core', () => ({
@@ -80,6 +81,10 @@ async function start(): Promise<string[]> {
   return floors;
 }
 
+/** Which accounts the refresh is recorded for. The engine's own full downloads cannot show it. */
+const recordedFor = () =>
+  ['account-a', 'account-b', 'anonymous'].filter(id => hasReceiptReferenceRefresh(SHOW, id));
+
 const fullReads = (read: string[]) => read.filter(floor => floor === EPOCH).length;
 
 describe('entries receipt-reference refresh across app starts (MYK9-3607)', () => {
@@ -102,6 +107,7 @@ describe('entries receipt-reference refresh across app starts (MYK9-3607)', () =
 
   it('downloads everything on the first start only', async () => {
     expect(fullReads(await start())).toBe(1);
+    expect(recordedFor()).toEqual(['account-a']);
     expect(fullReads(await start())).toBe(0);
     expect(fullReads(await start())).toBe(0);
   });
@@ -119,6 +125,7 @@ describe('entries receipt-reference refresh across app starts (MYK9-3607)', () =
     signIn('account-b');
 
     expect(fullReads(await start())).toBe(1);
+    expect(recordedFor()).toEqual(['account-a', 'account-b']);
     expect(fullReads(await start())).toBe(0);
   });
 
@@ -126,6 +133,8 @@ describe('entries receipt-reference refresh across app starts (MYK9-3607)', () =
     duringRead = () => signIn('account-b');
     await start();
 
+    expect(recordedFor()).toEqual([]);
     expect(fullReads(await start())).toBe(1);
+    expect(recordedFor()).toEqual(['account-b']);
   });
 });

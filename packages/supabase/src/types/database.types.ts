@@ -2109,6 +2109,7 @@ export type Database = {
           emergency_line: string | null
           hospitals: NonNullable<Json>
           id: string
+          restaurants: NonNullable<Json>
           updated_at: string
           venue_key: string | null
           venue_name: string
@@ -2126,6 +2127,7 @@ export type Database = {
           emergency_line?: string | null
           hospitals?: NonNullable<Json>
           id?: string
+          restaurants?: NonNullable<Json>
           updated_at?: string
           venue_key?: never
           venue_name: string
@@ -2142,6 +2144,7 @@ export type Database = {
           emergency_line?: string | null
           hospitals?: NonNullable<Json>
           id?: string
+          restaurants?: NonNullable<Json>
           updated_at?: string
           venue_key?: never
           venue_name?: string

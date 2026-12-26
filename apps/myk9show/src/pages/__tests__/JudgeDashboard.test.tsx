@@ -132,6 +132,16 @@ describe('JudgeDashboard', () => {
     ).not.toBeInTheDocument();
   });
 
+  it('says when the time shown is the announced expected start (MYK9-3601)', () => {
+    mockUseJudgeAssignments.mockReturnValue(
+      hookState({ assignments: [makeAssignment({ isExpectedStart: true })] })
+    );
+
+    render(<JudgeDashboard />);
+
+    expect(screen.getByText(/Expected 0?9:00/)).toBeInTheDocument();
+  });
+
   it('opens ringside scoring for the active show from the header button', async () => {
     mockUseJudgeAssignments.mockReturnValue(hookState({ assignments: [makeAssignment()] }));
 

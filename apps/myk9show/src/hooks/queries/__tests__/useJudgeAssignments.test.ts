@@ -149,6 +149,7 @@ describe('mapAssignmentRowToJudgeClass (PostgREST shape)', () => {
       // 09:00 CDT (June, UTC-5) resolves to 14:00 UTC — not device-local 09:00.
       scheduledTime: new Date('2026-06-10T14:00:00Z'),
       hasStartTime: true,
+      isExpectedStart: false,
       ringNumber: null,
       totalEntries: 20,
       checkedInEntries: 14,
@@ -266,6 +267,7 @@ describe('mapReplicatedAssignmentToJudgeClass (denormalized replication shape)',
       trialTimezone: 'America/Chicago',
       scheduledTime: new Date('2026-06-10T14:00:00Z'),
       hasStartTime: true,
+      isExpectedStart: false,
       ringNumber: null,
       totalEntries: 20,
       checkedInEntries: 14,
@@ -315,12 +317,29 @@ describe('parseScheduledTime', () => {
   });
 });
 
+describe('expected start (MYK9-3601)', () => {
+  const posted = '2026-06-10T18:30:00+00:00';
+
+  it('wins over the scheduled time in both read shapes', () => {
+    const row = makeRow();
+    row.classes = { ...row.classes!, revised_expected_start: posted };
+    for (const mapped of [
+      mapAssignmentRowToJudgeClass(row),
+      mapReplicatedAssignmentToJudgeClass(makeReplicated({ classRevisedExpectedStart: posted })),
+    ]) {
+      expect(mapped?.scheduledTime.toISOString()).toBe('2026-06-10T18:30:00.000Z');
+      expect(mapped?.isExpectedStart).toBe(true);
+    }
+  });
+});
+
 describe('JUDGE_ASSIGNMENTS_SELECT', () => {
   it('pins every column the PostgREST mapper reads, including the trial embed', () => {
     // A typo'd column or broken embed nesting would otherwise pass every test
     // here and 400 only at runtime.
     expect(JUDGE_ASSIGNMENTS_SELECT.replace(/\s+/g, '')).toBe(
-      'id,class_id,show_id,status,classes(id,name,element,level,status,start_time,ring,' +
+      'id,class_id,show_id,status,classes(id,name,element,level,status,start_time,' +
+        'revised_expected_start,ring,' +
         'total_entries_count,checked_in_count,scored_count,trial_id,' +
         'trials(id,date,timezone,show_id))'
     );
@@ -463,6 +482,44 @@ describe('useJudgeAssignments', () => {
     expect(ringOf('class-1')).toBe('Gym');
     expect(ringOf('class-2')).toBeNull();
     expect(ringOf('class-3')).toBe('Ring 1');
+  });
+
+  it('shows a start time or expected start changed after the snapshot (MYK9-3601)', async () => {
+    const snapshot = { classStartTime: '09:00:00' };
+    mockGetAll.mockResolvedValueOnce([
+      makeReplicated({ id: 'a-1', classId: 'posted', classStartTime: null }),
+      makeReplicated({ id: 'a-2', classId: 'moved', ...snapshot }),
+      makeReplicated({ id: 'a-3', classId: 'expected', ...snapshot }),
+      makeReplicated({
+        id: 'a-4',
+        classId: 'expected-cleared',
+        ...snapshot,
+        classRevisedExpectedStart: '2026-06-10T20:00:00+00:00',
+      }),
+      makeReplicated({ id: 'a-5', classId: 'time-cleared', ...snapshot }),
+    ]);
+    mockClassesGetAll.mockResolvedValueOnce([
+      { id: 'posted', startTime: '10:00:00', revisedExpectedStart: null },
+      { id: 'moved', startTime: '11:00:00', revisedExpectedStart: null },
+      { id: 'expected', startTime: '09:00:00', revisedExpectedStart: '2026-06-10T18:30:00+00:00' },
+      { id: 'expected-cleared', startTime: '09:00:00', revisedExpectedStart: null },
+      { id: 'time-cleared', startTime: undefined, revisedExpectedStart: null },
+    ]);
+
+    const { result } = renderHook(() => useJudgeAssignments(), { wrapper: createWrapper() });
+
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+
+    const timeOf = (classId: string) => {
+      const c = result.current.assignments.find(a => a.classId === classId)!;
+      return [c.hasStartTime ? c.scheduledTime.toISOString() : null, c.isExpectedStart];
+    };
+    // Chicago is UTC-5 in June.
+    expect(timeOf('posted')).toEqual(['2026-06-10T15:00:00.000Z', false]);
+    expect(timeOf('moved')).toEqual(['2026-06-10T16:00:00.000Z', false]);
+    expect(timeOf('expected')).toEqual(['2026-06-10T18:30:00.000Z', true]);
+    expect(timeOf('expected-cleared')).toEqual(['2026-06-10T14:00:00.000Z', false]);
+    expect(timeOf('time-cleared')).toEqual([null, false]);
   });
 
   it('drops a class the live classes store reports as cancelled', async () => {

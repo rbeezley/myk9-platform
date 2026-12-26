@@ -17,6 +17,8 @@ export interface JudgeClass {
   scheduledTime: Date;
   /** False when classes.start_time is empty: scheduledTime is then a midnight placeholder for sorting only and must not be shown. */
   hasStartTime?: boolean;
+  /** True when scheduledTime is the announced expected start, not the scheduled time (MYK9-3601). */
+  isExpectedStart?: boolean;
   /** Rings are not modeled on classes yet; null hides the ring label. */
   /** MYK9-3294: the class's posted ring (`classes.ring`), shown through formatRingLabel. */
   ringNumber: number | string | null;

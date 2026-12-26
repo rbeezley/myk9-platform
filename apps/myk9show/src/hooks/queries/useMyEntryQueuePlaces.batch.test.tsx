@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { act, renderHook } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
+  fetchMyEntryQueuePlaces,
   readOwnClaimStates,
   useMyEntryQueuePlaces,
   QUEUE_PLACES_REFETCH_MS,
@@ -122,13 +123,36 @@ describe('queue places: one request for several askers', () => {
     expect((await claims).size).toBe(250);
   });
 
+  it('never hands a later asker a request already in flight', async () => {
+    const release: (() => void)[] = [];
+    rpc.mockImplementation(
+      (name: string, args: { p_entry_ids: string[] }) =>
+        new Promise(resolve => release.push(() => resolve(answer(name, args))))
+    );
+    const first = fetchMyEntryQueuePlaces(['e1']);
+    await advance(100);
+    const later = fetchMyEntryQueuePlaces(['e1', 'e2']);
+    await advance(100);
+
+    expect(sentIds()).toEqual([['e1'], ['e1', 'e2']]);
+    release.forEach(resolve => resolve());
+    expect([...(await first).keys()]).toEqual(['e1']);
+    expect([...(await later).keys()]).toEqual(['e1', 'e2']);
+  });
+
   it('fails every asker in the request when it fails', async () => {
-    rpc.mockResolvedValue({ data: null, error: new Error('nope') });
-    const view = mountThreeAskers();
+    const failure = new Error('nope');
+    rpc.mockResolvedValue({ data: null, error: failure });
+    const outcomes = Promise.allSettled([
+      fetchMyEntryQueuePlaces(['e1']),
+      fetchMyEntryQueuePlaces(['e2']),
+    ]);
     await advance(100);
 
     expect(rpc).toHaveBeenCalledTimes(1);
-    const { today, claims, classList } = view.result.current;
-    expect([today.size, claims.size, classList.size]).toEqual([0, 0, 0]);
+    expect(await outcomes).toEqual([
+      { status: 'rejected', reason: failure },
+      { status: 'rejected', reason: failure },
+    ]);
   });
 });

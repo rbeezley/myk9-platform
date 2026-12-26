@@ -27,8 +27,8 @@ export function ShowEditVenueDetailsCard({ clubId }: { clubId: string }) {
           Venue details
         </CardTitle>
         <p className="text-sm text-muted-foreground">
-          Vet, hospitals, hotels, campgrounds and directions. The club saves them per venue and the
-          premium prints them.
+          Vet, hospitals, hotels, campgrounds, places to eat and directions. The club saves them per
+          venue and the premium prints them.
         </p>
       </CardHeader>
       <CardContent className="space-y-3">

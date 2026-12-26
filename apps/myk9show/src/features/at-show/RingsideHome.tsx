@@ -12,12 +12,15 @@
 
 import { ArrowLeft, ChevronRight, KeyRound, Radio } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { JudgeReadBlocked } from '@/pages/judge/JudgeReadBlocked';
 import type { RingsideShowRef } from './ringsideEntryResolver';
+import type { RingsideEntryShows } from './useRingsideEntryShows';
 import { ringsideShowDetailLine } from './ringsideShowDetails';
 
 interface RingsideHomeProps {
   liveShows: RingsideShowRef[];
   upcomingShows: RingsideShowRef[];
+  identity: RingsideEntryShows['identity'];
   /** Reveal the passcode entry flow (reuses SmartSignInPage in the parent). */
   onEnterPasscode: () => void;
 }
@@ -71,8 +74,38 @@ function ShowCard({ show }: { show: RingsideShowRef }) {
   );
 }
 
-export function RingsideHome({ liveShows, upcomingShows, onEnterPasscode }: RingsideHomeProps) {
+/** Says why entries and assignments are missing when there is no person to read for. */
+function identityNotice({ problem, retry, retrying }: RingsideEntryShows['identity']) {
+  if (problem === 'missing') {
+    return {
+      title: 'No person record for this account',
+      body: "Your account isn't linked to a person record, so your entries and ring assignments can't be shown. Contact support if this looks wrong.",
+      retrying: false,
+    };
+  }
+  if (problem === 'failed') {
+    return {
+      title: "We couldn't check your shows",
+      body: retry
+        ? 'Check your connection and try again.'
+        : "You're offline, so this will load when you reconnect.",
+      retry,
+      retrying,
+    };
+  }
+  return null;
+}
+
+export function RingsideHome({
+  liveShows,
+  upcomingShows,
+  identity,
+  onEnterPasscode,
+}: RingsideHomeProps) {
   const hasShows = liveShows.length > 0 || upcomingShows.length > 0;
+  const notice = identityNotice(identity);
+  // With a notice up, "nothing is running" would be a claim nobody checked.
+  const emptyForSure = !hasShows && !notice;
 
   return (
     <div className="flex min-h-dvh flex-col items-center justify-center bg-background px-4 py-12">
@@ -82,10 +115,14 @@ export function RingsideHome({ liveShows, upcomingShows, onEnterPasscode }: Ring
             <Radio className="h-6 w-6" aria-hidden />
           </span>
           <h1 className="text-2xl font-bold text-foreground">Ringside</h1>
-          <p className="mt-1 text-muted-foreground">
-            {hasShows ? 'Select your show' : "You're signed in — nothing is running yet."}
-          </p>
+          {(hasShows || emptyForSure) && (
+            <p className="mt-1 text-muted-foreground">
+              {hasShows ? 'Select your show' : "You're signed in — nothing is running yet."}
+            </p>
+          )}
         </div>
+
+        {notice && <JudgeReadBlocked {...notice} />}
 
         {liveShows.length > 0 && (
           <section className="mb-6" aria-labelledby="ringside-live-heading">
@@ -119,7 +156,7 @@ export function RingsideHome({ liveShows, upcomingShows, onEnterPasscode }: Ring
           </section>
         )}
 
-        {!hasShows && (
+        {emptyForSure && (
           <div className="mb-6 rounded-lg border border-dashed border-input bg-background p-6 text-center text-muted-foreground">
             Shows you&apos;ve entered and rings you&apos;re assigned to appear here on their own —
             there is nothing to sign in to.

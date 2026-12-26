@@ -23,7 +23,7 @@ describe('ManualTimeField', () => {
     expect(screen.getByLabelText('Area 1')).toHaveValue('0:03.28');
     expect(screen.getByText('Max: 3:00')).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Use max time' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Use max time for Area 1' }));
     expect(onUseMax).toHaveBeenCalledTimes(1);
 
     fireEvent.click(screen.getByRole('button', { name: 'Clear Area 1 time' }));
@@ -45,7 +45,7 @@ describe('ManualTimeField', () => {
     const names = [...document.querySelectorAll('input, button')].map(
       el => el.getAttribute('aria-label') ?? el.textContent
     );
-    expect(names).toEqual(['Area 1 time', 'Clear Area 1 time', 'Use max time']);
+    expect(names).toEqual(['Area 1 time', 'Clear Area 1 time', 'Use max time for Area 1']);
     // DOM order is Tab order; it matches what the eye sees only while no interactive control (or a
     // wrapper of one) is moved with CSS `order`. Only the label and Max text may be reordered.
     for (const control of document.querySelectorAll('input, button')) {
@@ -53,6 +53,29 @@ describe('ManualTimeField', () => {
         expect([...el.classList].filter(c => /(^|:)order-/.test(c))).toEqual([]);
       }
     }
+  });
+
+  it('names each area button by its area, and each acts on that area only (MYK9-3599)', () => {
+    const onUseMax = [vi.fn(), vi.fn(), vi.fn()];
+    render(
+      <>
+        {onUseMax.map((useMax, i) => (
+          <ManualTimeField
+            key={i}
+            label={`Area ${i + 1}`}
+            inputId={`area-${i + 1}-time`}
+            value=""
+            onChange={vi.fn()}
+            ariaLabel={`Area ${i + 1} time`}
+            onUseMax={useMax}
+          />
+        ))}
+      </>
+    );
+    const second = screen.getByRole('button', { name: 'Use max time for Area 2' });
+    expect(second).toHaveTextContent(/^Use max time$/);
+    fireEvent.click(second);
+    expect(onUseMax.map(fn => fn.mock.calls.length)).toEqual([0, 1, 0]);
   });
 
   it('renders the same controls without a label (single area)', () => {

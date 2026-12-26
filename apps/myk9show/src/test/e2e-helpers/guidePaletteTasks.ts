@@ -19,7 +19,8 @@ export const PALETTE_TASKS: readonly PaletteTask[] = [
   { task: 'Add trial', expects: /Add another trial to continue setting up this show/i },
   { task: 'Add classes', expects: /total classes configured across/i },
   { task: 'Select classes', expects: /^Select every class in Trial/i },
-  { task: 'Check-in desk', expects: /^Back to entry forms$/i },
+  // The desk's own search box, drawn only once its exhibitor list is ready (MYK9-3588).
+  { task: 'Check-in desk', expects: /^Search name, dog, armband$/i },
   { task: 'Self check-in', expects: /Control exhibitor self check-in by show, trial, or class/i },
   { task: 'Access codes', expects: /^Copy Admin code$/i },
   {

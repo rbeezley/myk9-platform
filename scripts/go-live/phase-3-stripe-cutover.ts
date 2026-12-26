@@ -89,6 +89,7 @@ export function checkRunbookCoverage(rootDir: string): Phase3Check {
     '3.11',
     'sk_live_',
     'whsec_',
+    'STRIPE_CONNECT_WEBHOOK_SECRET=whsec_',
     'PAYOUT_CRON_SECRET',
   ];
   const missing = missingTokens(runbook, requiredTokens);
@@ -111,6 +112,7 @@ export function checkStripePlatformRunbook(rootDir: string): Phase3Check {
     'delete from public.club_stripe_accounts',
     'STRIPE_SECRET_KEY=sk_live_',
     'STRIPE_WEBHOOK_SECRET=whsec_',
+    'STRIPE_CONNECT_WEBHOOK_SECRET=whsec_',
     'low-value entry payment + refund',
   ];
   const missing = missingTokens(runbook, requiredTokens);

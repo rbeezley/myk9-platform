@@ -7,6 +7,7 @@ import {
   buildPhase3Checks,
   checkMp04SourceGate,
   checkRunbookCoverage,
+  checkStripePlatformRunbook,
 } from './phase-3-stripe-cutover';
 
 function makeRoot(): string {
@@ -68,6 +69,7 @@ function writeCompleteRoot(root: string): void {
       '3.11',
       'sk_live_',
       'whsec_',
+      'STRIPE_CONNECT_WEBHOOK_SECRET=whsec_',
       'PAYOUT_CRON_SECRET',
     ].join('\n')
   );
@@ -79,6 +81,7 @@ function writeCompleteRoot(root: string): void {
       'delete from public.club_stripe_accounts',
       'STRIPE_SECRET_KEY=sk_live_',
       'STRIPE_WEBHOOK_SECRET=whsec_',
+      'STRIPE_CONNECT_WEBHOOK_SECRET=whsec_',
       'low-value entry payment + refund',
     ].join('\n')
   );
@@ -112,6 +115,28 @@ describe('phase 3 stripe cutover preflight', () => {
     expect(checkRunbookCoverage(root)).toMatchObject({
       key: 'phase3_runbook_step_coverage',
       status: 'fail',
+    });
+  });
+
+  it('names the connected-accounts webhook secret when a cutover runbook drops it', () => {
+    const root = makeRoot();
+    writeCompleteRoot(root);
+    writeFileSync(
+      path.join(root, 'docs/operations/stripe-platform-setup.md'),
+      [
+        'Payout schedule → Manual',
+        'delete from public.stripe_customers',
+        'delete from public.club_stripe_accounts',
+        'STRIPE_SECRET_KEY=sk_live_',
+        'STRIPE_WEBHOOK_SECRET=whsec_',
+        'low-value entry payment + refund',
+      ].join('\n')
+    );
+
+    expect(checkStripePlatformRunbook(root)).toEqual({
+      key: 'stripe_platform_runbook_coverage',
+      status: 'fail',
+      detail: 'missing: STRIPE_CONNECT_WEBHOOK_SECRET=whsec_',
     });
   });
 });

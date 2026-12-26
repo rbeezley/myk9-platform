@@ -987,10 +987,15 @@ recorded.
       5. **Switch, then unfreeze.** Do 3.3 and 3.3a with the cron still frozen, then
          `select cron.alter_job(<jobid>, active := true);`. Verify with
          `select active from cron.job where jobname = 'nightly-show-payouts';` returning `true`.
-- [ ] **3.3** Rotate edge-fn secrets: `supabase secrets set STRIPE_SECRET_KEY=sk_live_…` and
-      `STRIPE_WEBHOOK_SECRET=whsec_<live account-scoped>`. Do this only with the 3.2a freeze in
-      place and its queries clean; unfreeze (3.2a step 5) only after 3.3a.
-      _Rollback:_ rotate both back to the `sk_test_`/test `whsec_` values, after repeating the
+- [ ] **3.3** Rotate edge-fn secrets, all three together: `supabase secrets set STRIPE_SECRET_KEY=sk_live_…`,
+      `STRIPE_WEBHOOK_SECRET=whsec_<live account-scoped>` and
+      `STRIPE_CONNECT_WEBHOOK_SECRET=whsec_<live connected-accounts-scoped>` (the two endpoints
+      from 3.2). `stripe-webhook` checks each event against the account secret, then the
+      connected-accounts secret (`webhookContext.ts`). Left on its test value, every live
+      `account.updated` is refused, so no club ever reads "payouts enabled" and none can publish.
+      Do this only with the 3.2a freeze in place and its queries clean; unfreeze (3.2a step 5)
+      only after 3.3a.
+      _Rollback:_ rotate all three back to the `sk_test_`/test `whsec_` values, after repeating the
       3.2a freeze and drain (a live payout still unresolved when the key goes back is invisible
       to the test key).
 - [ ] **3.3a** **Flip `platform_settings.stripe_livemode` to `true` in the SAME change window as
@@ -1350,7 +1355,7 @@ stops the bleeding.
 | Release pipeline itself broken                                                            | Set `STAGING_RELEASE_ENABLED=false`; pause the protected production environment; do not restore Git auto-deploy from `main` as a bypass.                                                                                                     | ~10 min                               |
 | Bad migration                                                                             | Never edit an applied migration. Write a new reverting migration and `supabase db push` it. For corrupted data, use [nightly backup recovery](nightly-backup-recovery.md); only clone creation and limited score repair have been rehearsed. | Incident-dependent; full RTO unproven |
 | Edge function regression                                                                  | Redeploy the prior version from the last-good commit (`git show <sha>:… > tmp` then deploy), per the drift runbook.                                                                                                                          | ~10 min                               |
-| Stripe live cutover failing (webhooks erroring, checkout broken)                          | **Freeze the payout cron and drain `show_payouts` first (3.2a steps 1 and 2).** Then rotate `STRIPE_SECRET_KEY`/`STRIPE_WEBHOOK_SECRET` back to test values and disable the live payment surfaces; announce a payments pause. Do NOT purge live customer rows. | ~10 min                               |
+| Stripe live cutover failing (webhooks erroring, checkout broken)                          | **Freeze the payout cron and drain `show_payouts` first (3.2a steps 1 and 2).** Then rotate `STRIPE_SECRET_KEY`/`STRIPE_WEBHOOK_SECRET`/`STRIPE_CONNECT_WEBHOOK_SECRET` back to test values and disable the live payment surfaces; announce a payments pause. Do NOT purge live customer rows. | ~10 min                               |
 | Payout misfire                                                                            | Payouts are Manual-schedule + cron-gated: unset the Vault `payout_cron_secret` to hard-stop the cron, reconcile via `/admin/payouts` + `show_payouts.failure_reason`.                                                                        | ~5 min                                |
 | Auth email broken                                                                         | Restore the auth-config backup JSON (SMTP + rate limit) and/or redeploy prior `send-auth-email` + prior hook secret in one window.                                                                                                           | ~10 min                               |
 

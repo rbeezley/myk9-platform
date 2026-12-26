@@ -10,8 +10,8 @@ redirect URLs to Stripe-hosted pages (Checkout, Express onboarding) — there is
 no publishable key, no frontend configuration. Your entire surface is:
 
 1. The Stripe Dashboard (dashboard.stripe.com)
-2. Four Supabase secrets: `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`,
-   `PLATFORM_FEE_PERCENT`, `PAYOUT_CRON_SECRET`
+2. Five Supabase secrets: `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`,
+   `STRIPE_CONNECT_WEBHOOK_SECRET`, `PLATFORM_FEE_PERCENT`, `PAYOUT_CRON_SECRET`
 
 Stripe has two parallel worlds — live mode and a play-money copy. On this account
 (`acct_1GgAdNAtHgBcw875`, new-style dashboard) the copy is a **Sandbox**, not the old
@@ -200,8 +200,11 @@ Toggle: **Live mode ON**. Five things exist per-mode and must be redone:
 1. **Enable Connect in live mode** (same questionnaire; live mode may include a short Stripe
    review of the platform before activation — plan a few days of buffer, don't do this the
    night before a show opens entries).
-2. **Live webhook endpoint** — same URL, same event list, new `whsec_...`:
-   `supabase secrets set STRIPE_WEBHOOK_SECRET=whsec_<live>`
+2. **Live webhook endpoints** — both destinations from Phase 0 step 3, same URL, same event
+   lists, each with its own new `whsec_...`. Set both; the connected-accounts one is easy to miss,
+   and without it every live `account.updated` is refused, so no club reaches "payouts enabled":
+   `supabase secrets set STRIPE_WEBHOOK_SECRET=whsec_<live account-scoped>`
+   `supabase secrets set STRIPE_CONNECT_WEBHOOK_SECRET=whsec_<live connected-accounts-scoped>`
 3. **Live API key**: `supabase secrets set STRIPE_SECRET_KEY=sk_live_...`
 4. **Purge sandbox-created Stripe IDs from the database.** Stripe IDs are mode-scoped: a
    `cus_`/`acct_` ID created in the sandbox does not exist in live mode, and the checkout

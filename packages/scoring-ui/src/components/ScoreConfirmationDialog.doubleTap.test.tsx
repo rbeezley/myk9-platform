@@ -4,10 +4,21 @@ import { ScoreConfirmationDialog } from './ScoreConfirmationDialog';
 
 const SAVE = { clientX: 200, clientY: 600 };
 
+type Spot = { clientX: number; clientY: number };
+
+const press = (target: Window | Element, spot: Spot) =>
+  fireEvent(target, new MouseEvent('pointerdown', { bubbles: true, ...spot }));
+
+/** A real tap: the press reaches the guard's window listener before the click. */
+const tap = (target: Element, spot: Spot) => {
+  press(target, spot);
+  fireEvent.click(target, spot);
+};
+
 /** Tap the spot Save sits on, then open the dialog as the sheet does. */
 function openAfterSaveTap() {
   const onConfirm = vi.fn();
-  fireEvent(window, new MouseEvent('pointerdown', { bubbles: true, ...SAVE }));
+  press(window, SAVE);
   render(
     <ScoreConfirmationDialog
       subtitle="Novice Containers"
@@ -37,20 +48,20 @@ describe('ScoreConfirmationDialog double tap on Save (MYK9-3617)', () => {
   it('ignores a second tap on the spot Save was tapped', () => {
     const { onConfirm, confirm } = openAfterSaveTap();
     wait(200);
-    fireEvent.click(confirm, { clientX: 215, clientY: 590 });
+    tap(confirm, { clientX: 215, clientY: 590 });
     expect(onConfirm).not.toHaveBeenCalled();
   });
 
   it('takes a tap on that spot once the judge has had time to read', () => {
     const { onConfirm, confirm } = openAfterSaveTap();
     wait(700);
-    fireEvent.click(confirm, SAVE);
+    tap(confirm, SAVE);
     expect(onConfirm).toHaveBeenCalledTimes(1);
   });
 
   it('takes an immediate tap somewhere else', () => {
     const { onConfirm, confirm } = openAfterSaveTap();
-    fireEvent.click(confirm, { clientX: 300, clientY: 420 });
+    tap(confirm, { clientX: 300, clientY: 420 });
     expect(onConfirm).toHaveBeenCalledTimes(1);
   });
 

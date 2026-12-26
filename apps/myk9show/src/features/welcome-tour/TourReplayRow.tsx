@@ -1,19 +1,40 @@
 import { Play } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { MANAGER_SHOW_TABS } from '@/routes/showManagementSections';
 import { useShowManageScope } from '@/hooks/useShowManageScope';
 import { useAskQPanelStore } from '@/store/useAskQPanelStore';
 import { useWelcomeTourStore } from './welcomeTourStore';
 
+/**
+ * The show whose tabs are on screen. Not the entry wizard or a class page, which the tour would
+ * carry someone away from mid-task, and not `/shows/browse` or `/shows/new`.
+ */
+export function workbenchShowId(pathname: string): string | null {
+  const [, root, showId, section = '', ...rest] = pathname.replace(/\/$/, '').split('/');
+  if (root !== 'shows' || !showId || rest.length > 0) return null;
+  if (showId === 'browse' || showId === 'new') return null;
+  return MANAGER_SHOW_TABS.some(tab => tab.path === section) ? showId : null;
+}
+
 /** "Show me around" in the Help panel, on a show the viewer is secretary of. */
-export function TourReplayRow({ showId }: { showId: string }) {
+export function TourReplayRow() {
+  const { pathname } = useLocation();
+  const showId = workbenchShowId(pathname);
+  return showId ? <ReplayButton showId={showId} /> : null;
+}
+
+function ReplayButton({ showId }: { showId: string }) {
   const { status, canOperate } = useShowManageScope(showId);
+  const { pathname } = useLocation();
   const navigate = useNavigate();
   if (status !== 'resolved' || !canOperate) return null;
 
   const replay = () => {
     useAskQPanelStore.getState().close();
     // Replace, like a tab click, so Back still leaves the show.
-    navigate(`/shows/${showId}`, { replace: true });
+    if (pathname.replace(/\/$/, '') !== `/shows/${showId}`) {
+      navigate(`/shows/${showId}`, { replace: true });
+    }
     useWelcomeTourStore.getState().start(showId);
   };
 

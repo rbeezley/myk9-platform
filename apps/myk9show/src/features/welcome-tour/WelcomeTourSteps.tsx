@@ -37,6 +37,18 @@ export function WelcomeTourSteps({ showId }: { showId: string }) {
     next.current?.focus({ preventScroll: true });
   }, [index]);
 
+  // Ctrl/Cmd K is global: without this the launcher opens, unseen, behind the dimming.
+  useEffect(() => {
+    const swallow = (event: globalThis.KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+      }
+    };
+    window.addEventListener('keydown', swallow, true);
+    return () => window.removeEventListener('keydown', swallow, true);
+  }, []);
+
   const forward = () => (last ? end() : goTo(index + 1));
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.key === 'ArrowRight') forward();
@@ -64,7 +76,7 @@ export function WelcomeTourSteps({ showId }: { showId: string }) {
           initialFocus={next}
           onKeyDown={onKeyDown}
           className={cn(
-            'fixed z-[201] rounded-2xl border border-border bg-card p-[18px] text-card-foreground shadow-xl focus:outline-none',
+            'fixed z-[201] max-h-[calc(100dvh-24px)] overflow-y-auto rounded-2xl border border-border bg-card p-[18px] text-card-foreground shadow-xl focus:outline-none',
             phone ? 'inset-x-2.5 bottom-2.5' : 'w-[380px]'
           )}
           style={cardAt ?? undefined}
@@ -72,14 +84,17 @@ export function WelcomeTourSteps({ showId }: { showId: string }) {
           <Dialog.Close aria-label="Skip tour" className={CLOSE_CLASS}>
             <X className="h-5 w-5" aria-hidden="true" />
           </Dialog.Close>
-          <Dialog.Title className="mb-2 pr-9 text-xl font-semibold leading-tight">
-            {step.title}
-          </Dialog.Title>
-          <Dialog.Description className="mb-4 text-base leading-normal text-muted-foreground">
-            {(phone && step.phoneBody) || step.body}
-          </Dialog.Description>
+          {/* Focus stays on Next, so the new step is announced from here. */}
+          <div aria-live="polite" aria-atomic="true">
+            <Dialog.Title className="mb-2 pr-9 text-xl font-semibold leading-tight">
+              {step.title}
+            </Dialog.Title>
+            <Dialog.Description className="mb-4 text-base leading-normal text-muted-foreground">
+              {(phone && step.phoneBody) || step.body}
+            </Dialog.Description>
+          </div>
           <div className="flex flex-wrap items-center gap-x-1.5 gap-y-2">
-            <span aria-live="polite" className="whitespace-nowrap text-sm text-muted-foreground">
+            <span className="whitespace-nowrap text-sm text-muted-foreground">
               {index + 1} of {TOUR_STEPS.length}
             </span>
             {!last && (

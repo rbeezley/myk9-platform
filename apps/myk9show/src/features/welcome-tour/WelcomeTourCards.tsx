@@ -1,4 +1,5 @@
 /** The invitation and the "it is in Help" note: small cards that leave the page usable. */
+import { useEffect } from 'react';
 import { X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useAskQPanelStore } from '@/store/useAskQPanelStore';
@@ -10,8 +11,24 @@ export interface WelcomeTourCardsProps {
   showId: string;
 }
 
+/** How many card layers are on screen, to tell leaving the page from React re-running effects. */
+let onScreen = 0;
+
+/** A card that leaves the screen is over: it must not come back on a later visit. */
+function useEndOnLeave() {
+  useEffect(() => {
+    onScreen += 1;
+    return () => {
+      onScreen -= 1;
+      queueMicrotask(() => {
+        if (onScreen === 0) useWelcomeTourStore.getState().end();
+      });
+    };
+  }, []);
+}
+
 const CARD_CLASS =
-  'fixed z-40 rounded-2xl border border-border bg-card p-[18px] text-card-foreground shadow-xl';
+  'fixed z-40 max-h-[calc(100dvh-20px)] overflow-y-auto rounded-2xl border border-border bg-card p-[18px] text-card-foreground shadow-xl';
 /** A bottom sheet on a phone, a corner card from `sm`. */
 const CORNER_CLASS = 'inset-x-2.5 bottom-2.5 sm:inset-x-auto sm:bottom-5 sm:right-5 sm:w-[400px]';
 
@@ -25,6 +42,7 @@ function CloseButton({ onClick }: { onClick: () => void }) {
 
 export function WelcomeTourCards({ view, showId }: WelcomeTourCardsProps) {
   const { start, leaveNote, end } = useWelcomeTourStore.getState();
+  useEndOnLeave();
 
   if (view === 'tour') return <WelcomeTourSteps showId={showId} />;
 

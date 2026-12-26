@@ -10,12 +10,13 @@ import { cardPosition } from '../useTourPosition';
 
 const harness = vi.hoisted(() => ({
   canOperate: true,
+  secretaryRole: true,
   load: vi.fn(),
   update: vi.fn(),
 }));
 
 vi.mock('@/hooks/useAuthContext', () => ({
-  useAuthContext: () => ({ user: { id: 'user-1' } }),
+  useAuthContext: () => ({ user: { id: 'user-1' }, isSecretary: harness.secretaryRole }),
 }));
 vi.mock('@/hooks/useShowManageScope', () => ({
   useShowManageScope: () => ({ status: 'resolved', canOperate: harness.canOperate }),
@@ -39,6 +40,7 @@ describe('WelcomeTourHost', () => {
   beforeEach(() => {
     localStorage.clear();
     harness.canOperate = true;
+    harness.secretaryRole = true;
     harness.load.mockReset().mockResolvedValue({ data: {} });
     harness.update.mockReset().mockResolvedValue({});
     useWelcomeTourStore.getState().end();
@@ -98,6 +100,26 @@ describe('WelcomeTourHost', () => {
   });
 
   // Coming from another tab the show page is rebuilt after the replay has started.
+  // The page is rebuilt on every change of tab, so this cannot lean on the host staying put.
+  it('drops the note once the page is left', async () => {
+    const first = render(<WelcomeTourHost show={show(FUTURE)} isShowDesk />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Maybe later' }));
+    await screen.findByRole('status');
+    first.unmount();
+    await waitFor(() => expect(useWelcomeTourStore.getState().phase).toBe('idle'));
+  });
+
+  it('keeps the launcher shut while the tour runs', async () => {
+    useWelcomeTourStore.getState().start('show-1');
+    render(<WelcomeTourHost show={show(FUTURE)} isShowDesk />);
+    await screen.findByRole('dialog');
+    const later = vi.fn();
+    window.addEventListener('keydown', later);
+    fireEvent.keyDown(document.body, { key: 'k', ctrlKey: true });
+    window.removeEventListener('keydown', later);
+    expect(later).not.toHaveBeenCalled();
+  });
+
   it('keeps a replayed tour when the page remounts', async () => {
     const first = render(<WelcomeTourHost show={show(FUTURE)} isShowDesk={false} />);
     useWelcomeTourStore.getState().start('show-1');
@@ -113,6 +135,12 @@ describe('WelcomeTourHost', () => {
     render(<WelcomeTourHost {...props()} />);
     await Promise.resolve();
     expect(invitation()).not.toBeInTheDocument();
+    expect(harness.load).not.toHaveBeenCalled();
+  });
+
+  it('does not invite a site admin who is not a secretary', () => {
+    harness.secretaryRole = false;
+    render(<WelcomeTourHost show={show(FUTURE)} isShowDesk />);
     expect(harness.load).not.toHaveBeenCalled();
   });
 

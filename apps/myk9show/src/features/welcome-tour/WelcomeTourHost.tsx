@@ -2,7 +2,7 @@
  * Decides whether the secretary welcome tour has anything to show on this page (MYK9-3590). Only
  * the decision ships with the show page; the cards themselves load when there is one to draw.
  */
-import { useEffect, useRef } from 'react';
+import { useEffect } from 'react';
 import { deferredPanel } from '@/components/common/deferredPanel';
 import { useAuthContext } from '@/hooks/useAuthContext';
 import { useShowManageScope } from '@/hooks/useShowManageScope';
@@ -18,7 +18,7 @@ const Cards = deferredPanel<WelcomeTourCardsProps>('Welcome tour', () =>
 );
 
 export function WelcomeTourHost({ show, isShowDesk }: { show: Show; isShowDesk: boolean }) {
-  const { user } = useAuthContext();
+  const { user, isSecretary: holdsSecretaryRole } = useAuthContext();
   const { status, canOperate } = useShowManageScope(show.id);
   const helpOpen = useAskQPanelStore(state => state.isOpen);
   // Another show's tour or note is not this page's.
@@ -27,17 +27,9 @@ export function WelcomeTourHost({ show, isShowDesk }: { show: Show; isShowDesk: 
 
   const isSecretary = status === 'resolved' && canOperate;
   // INTENT: never interrupt a show day. Replaying from Help stays available; that was asked for.
-  const eligible = isShowDesk && isSecretary && !isShowDay(show, new Date());
+  // Invited as a secretary only: a site admin looking in can still take it from Help.
+  const eligible = isShowDesk && isSecretary && holdsSecretaryRole && !isShowDay(show, new Date());
   const { answer, markAnswered } = useTourAnswer(user?.id, eligible);
-
-  // Leaving Show Desk ends whatever was open. A replay started from another tab arrives the
-  // other way (elsewhere to Show Desk), so it survives. Never end on unmount: the page remounts
-  // on the way from another tab, after the replay has started.
-  const wasShowDesk = useRef(isShowDesk);
-  useEffect(() => {
-    if (wasShowDesk.current && !isShowDesk) end();
-    wasShowDesk.current = isShowDesk;
-  }, [isShowDesk, end]);
 
   // Seeing the tour or its note is an answer too, however it was started: no invitation after it.
   useEffect(() => {
@@ -48,5 +40,7 @@ export function WelcomeTourHost({ show, isShowDesk }: { show: Show; isShowDesk: 
   const view = !isShowDesk ? null : phase !== 'idle' ? phase : invite ? 'invite' : null;
 
   // Mounted only when there is a card to draw, so nothing loads for a secretary who has answered.
-  return view === null ? null : <Cards requested onDismiss={end} view={view} showId={show.id} />;
+  if (view === null) return null;
+  // The invitation was not asked for, so failing to load it says nothing.
+  return <Cards requested={view !== 'invite'} onDismiss={end} view={view} showId={show.id} />;
 }

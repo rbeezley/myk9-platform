@@ -338,8 +338,7 @@ export function AskQPanel({ portal = false }: { portal?: boolean } = {}) {
   const body = (
     <div className="space-y-4 p-4">
       {content}
-      {/* Shows the viewer is secretary of; `/at-show` is ringside, where a tour has no place. */}
-      {showId && location.pathname.includes('/shows/') && <TourReplayRow showId={showId} />}
+      <TourReplayRow />
     </div>
   );
 

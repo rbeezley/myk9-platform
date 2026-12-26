@@ -156,11 +156,6 @@ const JudgeDashboard: React.FC = () => {
                     title="No Judging Assignments Yet"
                     body="When a club assigns you to judge a class, it will appear here automatically. No setup needed."
                   />
-                ) : isError ? (
-                  <SectionEmpty
-                    title="Couldn't Check Today"
-                    body="Nothing for today in what loaded last."
-                  />
                 ) : (
                   <SectionEmpty
                     title="No Classes Today"

@@ -91,7 +91,7 @@ describe('JudgeDashboard when the read fails', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
-  it('does not call today empty from a list that failed to refresh', async () => {
+  it('calls no section empty from a list that failed to refresh', async () => {
     const queryClient = createTestQueryClient();
     mockRead
       .mockResolvedValueOnce([
@@ -102,7 +102,7 @@ describe('JudgeDashboard when the read fails', () => {
       ])
       .mockRejectedValue(new Error('offline'));
 
-    render(<JudgeDashboard />, { queryClient });
+    const { user } = render(<JudgeDashboard />, { queryClient });
     await screen.findByRole('heading', { name: 'No Classes Today' });
     await act(() => queryClient.refetchQueries());
 
@@ -111,5 +111,8 @@ describe('JudgeDashboard when the read fails', () => {
     expect(screen.queryByText(/you have no classes/i)).not.toBeInTheDocument();
     expect(screen.queryByTestId('judge-section-count-today')).not.toBeInTheDocument();
     expect(screen.getByTestId('judge-section-count-upcoming')).toHaveTextContent('1 class');
+    await user.click(screen.getByRole('button', { name: /^past/i }));
+    expect(screen.queryByText(/no past classes/i)).not.toBeInTheDocument();
+    expect(screen.getAllByText('Nothing here in what loaded last.')).toHaveLength(2);
   });
 });

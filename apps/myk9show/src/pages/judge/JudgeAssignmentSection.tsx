@@ -15,7 +15,7 @@ interface JudgeAssignmentSectionProps {
   title: string;
   subtitle?: string;
   count: number;
-  /** The list may be out of date, so an empty one is not counted (MYK9-3597). */
+  /** The list may be out of date, so an empty one is never reported as none (MYK9-3597). */
   unconfirmed?: boolean;
   defaultCollapsed?: boolean;
   /** Shown instead of the rows when the section has none. */
@@ -75,7 +75,13 @@ export function JudgeAssignmentSection({
       </button>
       {open && (
         <div id={`judge-section-${phase}`} className="flex flex-col gap-2">
-          {count === 0 ? empty : children}
+          {count > 0 ? (
+            children
+          ) : unconfirmed ? (
+            <p className="px-1 text-xs text-muted-foreground">Nothing here in what loaded last.</p>
+          ) : (
+            empty
+          )}
         </div>
       )}
     </section>

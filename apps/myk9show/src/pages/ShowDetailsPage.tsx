@@ -566,9 +566,14 @@ const ShowDetailsPage: React.FC = () => {
   const notManagerNotice = (
     <>
       <NotShowManagerNotice visible={isAuthenticated && !canManageShow && !viewerRolesUnresolved} />
-      <PaymentLinkReturnNotice showId={actualCurrentShow.id} showName={actualCurrentShow.name} />
       <PastShowNotDownloadedNotice state={pastShowLoad} />
     </>
+  );
+
+  // MYK9-3509: on the public landing it goes below the landing's own clearance for the fixed
+  // signed-out header, so the landing draws it.
+  const paymentLinkNotice = (
+    <PaymentLinkReturnNotice showId={actualCurrentShow.id} showName={actualCurrentShow.name} />
   );
 
   if (audience === 'public') {
@@ -593,6 +598,7 @@ const ShowDetailsPage: React.FC = () => {
           refreshFailed={refreshFailed}
           onRetry={() => void refetchShow()}
           styleMode={canManageShow ? 'manager-draft-preview' : 'public'}
+          topNotice={paymentLinkNotice}
         />
       </>
     );
@@ -623,6 +629,7 @@ const ShowDetailsPage: React.FC = () => {
   return (
     <ShowPresenceProvider showId={id}>
       {notManagerNotice}
+      {paymentLinkNotice}
       {audience === 'management' ? (
         <ShowManagementShell
           heroViewer={heroViewerFromUser(user)}

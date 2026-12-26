@@ -343,7 +343,7 @@ export const UKCNoseworkLiveScoresheet: React.FC<LiveScoresheetProps> = ({
           above={
             isDual && (
               <div
-                className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-violet-500/10 p-2"
+                className="mb-2 grid grid-cols-[1fr_auto] items-center gap-x-2 gap-y-1 rounded-lg bg-violet-500/10 p-2 sm:flex sm:justify-between"
                 data-testid="element-timer-row"
               >
                 <span className="text-sm font-medium text-violet-600">Element Time:</span>
@@ -356,12 +356,24 @@ export const UKCNoseworkLiveScoresheet: React.FC<LiveScoresheetProps> = ({
                 >
                   <ElementTimeValue saved={savedElement.keepSaved} clock={elementTimer} />
                 </span>
-                {(stopwatch.isRunning || elementTimer.isRunning) && (
-                  <Button size="sm" variant="secondary" className="h-11" onClick={handleFinish}>
-                    Finish
-                  </Button>
-                )}
-                {renderRing('shrink-0')}
+                {/* Holds Finish's place while idle, so the row below never
+                    moves when the clocks start (MYK9-3611). */}
+                <span
+                  className="col-start-2 row-start-1 flex h-11 w-20 shrink-0"
+                  data-testid="finish-slot"
+                >
+                  {(stopwatch.isRunning || elementTimer.isRunning) && (
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      className="h-11 w-full"
+                      onClick={handleFinish}
+                    >
+                      Finish
+                    </Button>
+                  )}
+                </span>
+                {renderRing('col-start-2 row-start-2 shrink-0 justify-self-end')}
               </div>
             )
           }

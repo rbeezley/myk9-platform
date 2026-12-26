@@ -29,6 +29,66 @@ const makeClass = (overrides: Partial<JudgeClass> = {}): JudgeClass => ({
   ...overrides,
 });
 
+describe('current and next class (MYK9-3596)', () => {
+  // An untimed class carries a midnight placeholder that sorts ahead of every real time.
+  const untimed = (overrides: Partial<JudgeClass> = {}) =>
+    makeClass({
+      id: 'untimed',
+      scheduledTime: new Date(NOW - 10 * 3_600_000),
+      hasStartTime: false,
+      ...overrides,
+    });
+
+  it('names no next class and no countdown when every class is untimed', () => {
+    const stats = deriveJudgeDashboardStats([untimed({ id: 'a' }), untimed({ id: 'b' })], NOW);
+    expect(stats.nextClass).toBeUndefined();
+    expect(stats.minutesUntilNext).toBeNull();
+    expect(stats.ringsideShowId).toBe('show-1');
+  });
+
+  it('counts down to the timed class, not the untimed one that sorts first', () => {
+    const stats = deriveJudgeDashboardStats([untimed(), makeClass({ id: 'timed' })], NOW);
+    expect(stats.nextClass?.id).toBe('timed');
+    expect(stats.minutesUntilNext).toBe(30);
+  });
+
+  it('counts down to nothing while a class is in progress, and opens its show', () => {
+    const running = makeClass({ id: 'running', showId: 'show-2', status: 'in-progress' });
+    const stats = deriveJudgeDashboardStats([untimed(), makeClass(), running], NOW);
+    expect(stats.nextClass).toBeUndefined();
+    expect(stats.minutesUntilNext).toBeNull();
+    expect(stats.ringsideShowId).toBe('show-2');
+  });
+
+  it('offers no Ringside shortcut when two shows could be meant', () => {
+    const bothUntimed = [untimed({ id: 'a' }), untimed({ id: 'b', showId: 'show-2' })];
+    expect(deriveJudgeDashboardStats(bothUntimed, NOW).ringsideShowId).toBeNull();
+    const bothRunning = [
+      makeClass({ id: 'a', status: 'in-progress' }),
+      makeClass({ id: 'b', showId: 'show-2', status: 'in-progress' }),
+    ];
+    expect(deriveJudgeDashboardStats(bothRunning, NOW).ringsideShowId).toBeNull();
+  });
+
+  it('picks the next class by instant across trial time zones', () => {
+    // 09:00 in Los Angeles is later than 10:00 in New York.
+    const west = makeClass({
+      id: 'west',
+      showId: 'show-2',
+      trialTimezone: 'America/Los_Angeles',
+      scheduledTime: zonedWallTimeToInstant('2026-05-03', '09:00:00', 'America/Los_Angeles'),
+    });
+    const east = makeClass({
+      id: 'east',
+      scheduledTime: zonedWallTimeToInstant('2026-05-03', '10:30:00', 'America/New_York'),
+    });
+    const stats = deriveJudgeDashboardStats([west, east], NOW);
+    expect(stats.nextClass?.id).toBe('east');
+    expect(stats.minutesUntilNext).toBe(30);
+    expect(stats.ringsideShowId).toBe('show-1');
+  });
+});
+
 describe('deriveJudgeDashboardStats', () => {
   it('returns all zeros/nulls for empty assignments', () => {
     const stats = deriveJudgeDashboardStats([], NOW);
@@ -140,9 +200,7 @@ describe('deriveJudgeDashboardStats', () => {
   });
 
   it('clamps minutesUntilNext to 0 for past classes', () => {
-    const classes = [
-      makeClass({ scheduledTime: new Date(NOW - 10 * 60000), status: 'in-progress' }),
-    ];
+    const classes = [makeClass({ scheduledTime: new Date(NOW - 10 * 60000) })];
     const { minutesUntilNext } = deriveJudgeDashboardStats(classes, NOW);
     expect(minutesUntilNext).toBe(0);
   });

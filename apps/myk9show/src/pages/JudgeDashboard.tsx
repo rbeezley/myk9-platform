@@ -51,7 +51,11 @@ const JudgeDashboard: React.FC = () => {
 
   const buckets = splitJudgeAssignments(assignments, now);
   const stats = deriveJudgeDashboardStats(buckets.today, now);
-  const { nextClass, minutesUntilNext } = stats;
+  const { nextClass, minutesUntilNext, ringsideShowId } = stats;
+  // The class in progress leads; the rest keep schedule order.
+  const todayClasses = [...buckets.today].sort(
+    (a, b) => Number(b.status === 'in-progress') - Number(a.status === 'in-progress')
+  );
   // A class finished today already sits under Today; Past is earlier show days only.
   const showNames = new Map(assignments.map(c => [c.showId, c.showName]));
   const todayIds = new Set(buckets.today.map(c => c.id));
@@ -98,8 +102,8 @@ const JudgeDashboard: React.FC = () => {
         </div>
         {/* INTENT: judge — "invisible technology". One tap from the landing page
             to the ring: this deep-links into ringside for today's active show. */}
-        {nextClass && (
-          <Button size="touch" onClick={() => navigate(`/at-show/${nextClass.showId}`)}>
+        {ringsideShowId && (
+          <Button size="touch" onClick={() => navigate(`/at-show/${ringsideShowId}`)}>
             <Play className="mr-2 h-4 w-4" />
             Open Ringside Scoring
           </Button>
@@ -148,10 +152,11 @@ const JudgeDashboard: React.FC = () => {
                 )
               }
             >
-              {buckets.today.map(judgeClass => (
+              {todayClasses.map(judgeClass => (
                 <JudgeClassCard
                   key={judgeClass.id}
                   judgeClass={judgeClass}
+                  isCurrent={judgeClass.status === 'in-progress'}
                   nextInMinutes={nextClass?.id === judgeClass.id ? minutesUntilNext : null}
                   onStartJudging={handleStartJudging}
                   onViewResults={handleViewResults}

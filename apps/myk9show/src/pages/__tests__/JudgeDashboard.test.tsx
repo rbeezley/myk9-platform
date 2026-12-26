@@ -534,4 +534,37 @@ describe('JudgeDashboard', () => {
     expect(screen.getAllByText('Done Today')).toHaveLength(1);
     expect(screen.getByTestId('judge-section-count-past')).toHaveTextContent('0 classes');
   });
+
+  // MYK9-3596: the untimed class's midnight placeholder used to win "Next up · now".
+  it('puts the class in progress first and invents no countdown', async () => {
+    mockUseJudgeAssignments.mockReturnValue(
+      hookState({
+        assignments: [
+          makeAssignment({
+            id: 'a1',
+            name: 'Container Novice A',
+            scheduledTime: new Date(`${TODAY}T00:00:00`),
+            hasStartTime: false,
+          }),
+          makeAssignment({
+            id: 'a2',
+            showId: 'show-2',
+            classId: 'class-2',
+            name: 'Interior Advanced',
+            status: 'in-progress',
+          }),
+        ],
+      })
+    );
+
+    const { user } = render(<JudgeDashboard />);
+
+    expect(screen.queryByText(/Next up/)).not.toBeInTheDocument();
+    const names = screen.getAllByRole('heading', { level: 3 }).map(h => h.textContent);
+    expect(names.indexOf('Interior Advanced')).toBeLessThan(names.indexOf('Container Novice A'));
+    expect(screen.getByRole('button', { name: /start judging/i })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /open ringside scoring/i }));
+    expect(mockNavigate).toHaveBeenCalledWith('/at-show/show-2');
+  });
 });

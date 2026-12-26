@@ -14,6 +14,8 @@ interface JudgeClassCardProps {
   showDate?: boolean;
   /** Row sits in the Past section (an earlier show day). */
   isPast?: boolean;
+  /** A class in progress today: highlighted as the one to resume. */
+  isCurrent?: boolean;
   /** Minutes until this class, set only on the next class of the day. */
   nextInMinutes?: number | null;
   onStartJudging?: (judgeClass: JudgeClass) => void;
@@ -28,6 +30,7 @@ export function JudgeClassCard({
   judgeClass,
   showDate = false,
   isPast = false,
+  isCurrent = false,
   nextInMinutes = null,
   onStartJudging,
   onViewResults,
@@ -83,7 +86,7 @@ export function JudgeClassCard({
   return (
     <div
       className={`flex flex-wrap items-center gap-x-4 gap-y-3 rounded-xl border px-5 py-4 ${
-        isNext ? 'border-destructive/30 bg-destructive/5' : 'border-border bg-card'
+        isNext || isCurrent ? 'border-destructive/30 bg-destructive/5' : 'border-border bg-card'
       }`}
     >
       <div className="min-w-[12rem] flex-1">

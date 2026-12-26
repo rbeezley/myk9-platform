@@ -8,7 +8,7 @@
  * - Confirmation dialog with points summary
  */
 
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { Button, Input, Card, cn } from '@myk9/ui';
 import { ScoresheetShell } from '../../ScoresheetShell';
 import { ScoreConfirmationDialog } from '../../ScoreConfirmationDialog';
@@ -65,6 +65,9 @@ export const UKCObedienceLiveScoresheet: React.FC<LiveScoresheetProps> = ({
   const [initialPoints] = useState(points);
   const [manualResult, setManualResult] = useState<ObedienceResult | null>(null);
   const [showConfirmation, setShowConfirmation] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  // This sheet sends its own ScoreData, so it guards a double tap itself (MYK9-3598).
+  const submitInFlightRef = useRef(false);
 
   const scoring = useScoresheetScoring({
     rules,
@@ -111,7 +114,7 @@ export const UKCObedienceLiveScoresheet: React.FC<LiveScoresheetProps> = ({
   };
 
   const handleConfirmSubmit = async () => {
-    if (scoring.disqualifyReasonMissing) return;
+    if (submitInFlightRef.current || scoring.disqualifyReasonMissing) return;
     const pts = parseFloat(points) || 0;
     const deductions = Math.max(0, 200 - pts);
     // Build ScoreData directly: the result is the sheet's own (Q/NQ/EX/DQ) code
@@ -122,12 +125,16 @@ export const UKCObedienceLiveScoresheet: React.FC<LiveScoresheetProps> = ({
       nonQualifyingReason:
         effectiveResult !== 'Q' ? scoring.nonQualifyingReason.trim() || undefined : undefined,
     });
+    submitInFlightRef.current = true;
+    setIsSubmitting(true);
     try {
       await onSubmit(scoreData);
     } catch {
       // The host page shows the "Score not saved" banner; keep the entered
       // score so Save can be tapped again.
     } finally {
+      submitInFlightRef.current = false;
+      setIsSubmitting(false);
       setShowConfirmation(false);
     }
   };
@@ -156,8 +163,8 @@ export const UKCObedienceLiveScoresheet: React.FC<LiveScoresheetProps> = ({
         actions={{
           onCancel: onBack,
           onSave: handleSubmitClick,
-          saveDisabled: scoring.isSubmitting || !points || scoring.disqualifyReasonMissing,
-          isSubmitting: scoring.isSubmitting,
+          saveDisabled: isSubmitting || !points || scoring.disqualifyReasonMissing,
+          isSubmitting: isSubmitting,
         }}
       >
         {/* Score Input */}
@@ -258,7 +265,7 @@ export const UKCObedienceLiveScoresheet: React.FC<LiveScoresheetProps> = ({
           result={effectiveResult}
           rows={[{ label: 'Score', value: `${points || '0'} / 200.0`, mono: true }]}
           reason={scoring.nonQualifyingReason}
-          isSubmitting={scoring.isSubmitting}
+          isSubmitting={isSubmitting}
           onCancel={() => setShowConfirmation(false)}
           onConfirm={handleConfirmSubmit}
         />

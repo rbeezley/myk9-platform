@@ -1,0 +1,5 @@
+{
+  "issue": "MYK9-3598",
+  "kb": 1,
+  "reason": "Score Confirmation is now a modal dialog (focus trap and inert background), +0.7 KB of precache"
+}

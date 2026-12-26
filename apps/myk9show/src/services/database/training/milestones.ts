@@ -1,7 +1,7 @@
 // CRUD operations for training_milestones — dated achievements within a Dog's
 // training journey. Function names are entity-prefixed ("TrainingMilestone")
-// to avoid grep-collision with services/database/milestones/ (the user-platform
-// milestone module, which covers a different concept entirely).
+// to avoid grep-collision with account-level `user_milestones`, which is a
+// different concept entirely.
 
 import { supabase, logQuery, createDatabaseError } from '../supabaseClient';
 import type { Database } from '@/types/supabase';

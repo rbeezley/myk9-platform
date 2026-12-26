@@ -329,8 +329,8 @@ A Dog's training log, spanning three sub-tables: journal entries
 (`training_journal_entries` — per-session notes), goals
 (`training_goals` — open-ended objectives), and training milestones
 (`training_milestones` — dated achievements within the training journey).
-Distinct from the User-platform `milestones/` canonical, which covers
-account-level milestones like first signup or first show; training
+Distinct from account-level milestones like first signup or first show
+(the `user_milestones` table, which the app no longer reads); training
 milestones live per-Dog and represent learning checkpoints. Function
 names are entity-prefixed (`getAllTrainingMilestones` not
 `getAllMilestones`) so grep doesn't conflate the two domains.

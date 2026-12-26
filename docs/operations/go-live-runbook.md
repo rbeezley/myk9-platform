@@ -980,7 +980,7 @@ recorded.
            issue with the row id and the run's alert email, and do not cut over.
          Also run this (read-only). It lists sandbox payout history: payout rows that point at a
          sandbox club account. Every row must be `completed`; any other status means the drain
-         is not finished, so stop as above. Completed rows stay as history (owner decision
+         is not finished, so stop as above and do not run 3.4. Completed rows stay as history (owner decision
          2026-12-26), and 3.4 keeps the sandbox account rows they point at
          (`show_payouts.club_stripe_account_id` has no cascade). Every live read is mode-scoped
          (`.eq('livemode', …)`), so a kept sandbox row is never used for live money:
@@ -1027,9 +1027,36 @@ recorded.
       `true`. _Rollback:_ set it back to `false` (same `service_role` wrapping) in the same
       rollback step as 3.3.
 - [ ] **3.4** **Purge sandbox-scoped Stripe IDs** (the 2026-06-10 "No such customer" failure in
-      reverse; interim gate until MP-04 code makes it structural):
-      `delete from stripe_customers where livemode = false; update exhibitor_profiles set stripe_customer_id = null where stripe_customer_id is not null and not exists (select 1 from stripe_customers where stripe_customers.stripe_customer_id = exhibitor_profiles.stripe_customer_id and stripe_customers.livemode = true); delete from club_stripe_accounts a where a.livemode = false and not exists (select 1 from show_payouts sp where sp.club_stripe_account_id = a.id and sp.status = 'completed');` A foreign-key error here means a sandbox account still has an unfinished payout: the 3.2a drain was not finished, so stop.
-      _Verify:_ sandbox customers = 0; the only sandbox club accounts left are the ones the 3.2a step 4 history query lists; any `livemode = true` rows remain.
+      reverse; interim gate until MP-04 code makes it structural). This is the one copy of
+      this SQL; `stripe-platform-setup.md` Task 6.3 points here. Run it only after 3.2a step 4's
+      history query returned completed rows only.
+      ```sql
+      delete from public.stripe_customers
+       where livemode = false;
+
+      update public.exhibitor_profiles
+         set stripe_customer_id = null
+       where stripe_customer_id is not null
+         and not exists (
+           select 1
+             from public.stripe_customers
+            where stripe_customers.stripe_customer_id = exhibitor_profiles.stripe_customer_id
+              and stripe_customers.livemode = true
+         );
+
+      delete from public.club_stripe_accounts a
+       where a.livemode = false
+         and not exists (
+           select 1
+             from public.show_payouts sp
+            where sp.club_stripe_account_id = a.id
+         );
+      ```
+      A sandbox club account that has payout history stays, so that history keeps its foreign
+      key (owner decision 2026-12-26). Every live read of `club_stripe_accounts` filters on
+      `livemode`, so a kept sandbox row is never used for live money.
+      _Verify:_ sandbox customers = 0; the only sandbox club accounts left are the ones the
+      3.2a step 4 history query listed; any `livemode = true` rows remain.
 - [ ] **3.5** Branding: rename the Stripe account display name "Myk9t" → **myK9Show**
       (Settings → Connect → Branding: name, icon, brand color).
 - [ ] **3.6** **Set the live platform payout schedule to Manual** (Balances → Manage payouts).

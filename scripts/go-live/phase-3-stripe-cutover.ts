@@ -91,6 +91,8 @@ export function checkRunbookCoverage(rootDir: string): Phase3Check {
     'whsec_',
     'STRIPE_CONNECT_WEBHOOK_SECRET=whsec_',
     'PAYOUT_CRON_SECRET',
+    'delete from public.stripe_customers',
+    'delete from public.club_stripe_accounts',
   ];
   const missing = missingTokens(runbook, requiredTokens);
 
@@ -108,8 +110,7 @@ export function checkStripePlatformRunbook(rootDir: string): Phase3Check {
   const runbook = readOptional(path.join(rootDir, 'docs/operations/stripe-platform-setup.md'));
   const requiredTokens = [
     'Payout schedule → Manual',
-    'delete from public.stripe_customers',
-    'delete from public.club_stripe_accounts',
+    'go-live-runbook.md',
     'STRIPE_SECRET_KEY=sk_live_',
     'STRIPE_WEBHOOK_SECRET=whsec_',
     'STRIPE_CONNECT_WEBHOOK_SECRET=whsec_',

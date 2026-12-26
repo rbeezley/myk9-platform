@@ -71,14 +71,15 @@ function writeCompleteRoot(root: string): void {
       'whsec_',
       'STRIPE_CONNECT_WEBHOOK_SECRET=whsec_',
       'PAYOUT_CRON_SECRET',
+      'delete from public.stripe_customers',
+      'delete from public.club_stripe_accounts',
     ].join('\n')
   );
   writeFileSync(
     path.join(root, 'docs/operations/stripe-platform-setup.md'),
     [
       'Payout schedule → Manual',
-      'delete from public.stripe_customers',
-      'delete from public.club_stripe_accounts',
+      'go-live-runbook.md',
       'STRIPE_SECRET_KEY=sk_live_',
       'STRIPE_WEBHOOK_SECRET=whsec_',
       'STRIPE_CONNECT_WEBHOOK_SECRET=whsec_',
@@ -125,8 +126,7 @@ describe('phase 3 stripe cutover preflight', () => {
       path.join(root, 'docs/operations/stripe-platform-setup.md'),
       [
         'Payout schedule → Manual',
-        'delete from public.stripe_customers',
-        'delete from public.club_stripe_accounts',
+        'go-live-runbook.md',
         'STRIPE_SECRET_KEY=sk_live_',
         'STRIPE_WEBHOOK_SECRET=whsec_',
         'low-value entry payment + refund',

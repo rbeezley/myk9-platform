@@ -1,0 +1,5 @@
+{
+  "issue": "MYK9-3484",
+  "kb": 4,
+  "reason": "The two venue details pointers. A local build with main merged in measured the precache at 13,212.9 KB; main has 13,211.2 KB of room without this file."
+}

@@ -27,6 +27,7 @@ import {
 } from '@/services/database/judges/judgeAffiliations';
 import type { ShowEditFormData } from './ShowEditPanel.types';
 import { ShowAscaFactsCard } from './ShowAscaFactsCard';
+import { ShowEditVenueDetailsCard } from './ShowEditVenueDetailsCard';
 import { ascaFactsFromForm } from './ShowEditPanel.helpers';
 import { publicVenueLines } from '../../../../../../supabase/functions/_shared/showPublicFacts.ts';
 
@@ -203,6 +204,8 @@ export function ShowEditPremiumTab({
           </label>
         </CardContent>
       </Card>
+
+      {clubId && <ShowEditVenueDetailsCard clubId={clubId} />}
 
       {showOrg === 'ASCA' && (
         <ShowAscaFactsCard data={data} handleValueChange={handleValueChange} />

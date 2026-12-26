@@ -39,6 +39,23 @@ const VenueProfilesSection = onDemandOnline('VenueProfilesSection', () =>
   import('./ClubEditPanel/VenueProfilesSection').then(module => module.VenueProfilesSection)
 );
 
+/** Venues lead when they are what was asked for, so nobody scrolls past the templates. */
+function PremiumTabSections({
+  clubId,
+  onClose,
+  venuesFirst,
+}: {
+  clubId: string;
+  onClose: (() => void) | undefined;
+  venuesFirst: boolean;
+}) {
+  const sections = [
+    <PremiumTemplatesTab key="templates" clubId={clubId} onClose={onClose} />,
+    <VenueProfilesSection key="venues" clubId={clubId} />,
+  ];
+  return <>{venuesFirst ? sections.reverse() : sections}</>;
+}
+
 interface ClubEditPanelProps {
   open: boolean;
   onClose: () => void;
@@ -48,6 +65,8 @@ interface ClubEditPanelProps {
   onSave?: (clubData: Partial<Club>, context: EditPanelSaveContext) => Promise<void>;
   enableAutoSave?: boolean;
   showAdvancedFields?: boolean;
+  /** MYK9-3484: open on the Premium tab with the saved venues first. */
+  openOnVenues?: boolean;
   /** Set to 'create' when adding a new club. Defaults to 'edit'. */
   mode?: 'create' | 'edit';
   /** "Delete club" in the footer. Edit mode only; omit for a viewer who cannot delete. */
@@ -62,7 +81,8 @@ const ClubEditForm: React.FC<{
   activeTab: ClubTabValue;
   onTabChange: (tab: ClubTabValue) => void;
   numbers: ClubNumbersDraft;
-}> = ({ clubId, mode, onClose, activeTab, onTabChange, numbers }) => {
+  openOnVenues: boolean;
+}> = ({ clubId, mode, onClose, activeTab, onTabChange, numbers, openOnVenues }) => {
   const { data, form, requestTab } = useEditPanel<ClubEditFormData>();
 
   // Photo dialog state
@@ -281,10 +301,7 @@ const ClubEditForm: React.FC<{
               it has been created.
             </p>
           ) : (
-            <>
-              <PremiumTemplatesTab clubId={clubId} onClose={onClose} />
-              <VenueProfilesSection clubId={clubId} />
-            </>
+            <PremiumTabSections clubId={clubId} onClose={onClose} venuesFirst={openOnVenues} />
           )}
         </TabsContent>
       </Tabs>
@@ -335,10 +352,14 @@ const ClubEditPanelSession: React.FC<ClubEditPanelProps> = ({
   enableAutoSave = false,
   mode = 'edit',
   onDelete,
+  openOnVenues = false,
 }) => {
   // A failed save moves to the tab holding the first invalid field (MYK9-891).
   const { activeTab, setActiveTab, handleValidationFail } =
-    usePanelValidationNavigation<ClubTabValue>('basic', locateInvalidField);
+    usePanelValidationNavigation<ClubTabValue>(
+      openOnVenues ? 'premium' : 'basic',
+      locateInvalidField
+    );
 
   // Convert club data to form data
   const initialFormData = useMemo(() => clubToFormData(initialClubData), [initialClubData]);
@@ -391,6 +412,7 @@ const ClubEditPanelSession: React.FC<ClubEditPanelProps> = ({
         activeTab={activeTab}
         onTabChange={setActiveTab}
         numbers={numbers}
+        openOnVenues={openOnVenues}
       />
     </EditPanelWrapper>
   );

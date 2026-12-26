@@ -343,7 +343,7 @@ export const UKCNoseworkLiveScoresheet: React.FC<LiveScoresheetProps> = ({
           above={
             isDual && (
               <div
-                className="mb-2 flex flex-col gap-1 rounded-lg bg-violet-500/10 p-2 sm:flex-row sm:items-center sm:justify-between sm:gap-2"
+                className="flex flex-col gap-1 rounded-lg bg-violet-500/10 p-2 sm:flex-row sm:items-center sm:justify-between sm:gap-2"
                 data-testid="element-timer-row"
               >
                 {/* Phones: two independent lines, so Finish's width never squeezes

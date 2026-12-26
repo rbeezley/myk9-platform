@@ -10,6 +10,15 @@ import {
   checkStripePlatformRunbook,
 } from './phase-3-stripe-cutover';
 
+const STRIPE_CUSTOMER = 'apps/myk9show/supabase/functions/_shared/stripeCustomer.ts';
+const STRIPE_CUSTOMER_SOURCE =
+  ".eq('livemode', stripeLivemode); (error as { code?: string }).code === 'resource_missing'";
+
+const PAYOUT_GUARD = 'apps/myk9show/supabase/functions/cron-process-payouts/processShow.ts';
+const PAYOUT_GUARD_SOURCE =
+  'find(row => row.livemode === stripeLivemode); if (!account && mismatchedAccount) { summary.mode_mismatch++; }';
+const PAYOUT_COUNTER_ONLY = 'const summary = { mode_mismatch: 0 };';
+
 function makeRoot(): string {
   const root = mkdtempSync(path.join(tmpdir(), 'myk9-phase3-'));
   mkdirSync(path.join(root, 'supabase/migrations'), { recursive: true });
@@ -28,30 +37,35 @@ function makeRoot(): string {
 }
 
 function writeCompleteRoot(root: string): void {
-  writeFileSync(path.join(root, 'supabase/migrations/001_livemode.sql'), 'livemode mode_mismatch');
+  writeFileSync(
+    path.join(root, 'supabase/migrations/001_livemode.sql'),
+    'alter table public.stripe_customers add column livemode boolean;'
+  );
+  writeFileSync(path.join(root, STRIPE_CUSTOMER), STRIPE_CUSTOMER_SOURCE);
   writeFileSync(
     path.join(root, 'apps/myk9show/supabase/functions/stripe-checkout/index.ts'),
-    ".eq('livemode', isLive); resource_missing"
+    "import { getOrCreateStripeCustomer } from '../_shared/stripeCustomer.ts'; .eq('livemode', isLive);"
   );
   writeFileSync(
     path.join(root, 'apps/myk9show/supabase/functions/stripe-customer-portal/index.ts'),
-    ''
+    ".eq('livemode', isLive);"
   );
   writeFileSync(
     path.join(root, 'apps/myk9show/supabase/functions/stripe-connect-onboard/index.ts'),
-    ''
+    ".eq('livemode', isLive);"
   );
   writeFileSync(
     path.join(root, 'apps/myk9show/supabase/functions/cron-process-payouts/index.ts'),
-    ''
+    PAYOUT_COUNTER_ONLY
   );
+  writeFileSync(path.join(root, PAYOUT_GUARD), PAYOUT_GUARD_SOURCE);
   writeFileSync(
     path.join(root, 'apps/myk9show/supabase/functions/stripe-webhook/index.ts'),
     'STRIPE_CONNECT_WEBHOOK_SECRET account.updated account.application.deauthorized'
   );
   writeFileSync(
     path.join(root, 'apps/myk9show/supabase/functions/_shared/connectAccountMapper.ts'),
-    'accountToRowPatch'
+    'export function accountToRowPatch() { return { livemode }; }'
   );
   writeFileSync(
     path.join(root, 'docs/operations/go-live-runbook.md'),
@@ -106,6 +120,66 @@ describe('phase 3 stripe cutover preflight', () => {
     expect(checkMp04SourceGate(root)).toMatchObject({
       key: 'mp04_mode_scoping_source_gate',
       status: 'fail',
+    });
+  });
+
+  it('passes on this repository', () => {
+    expect(checkMp04SourceGate(path.resolve(__dirname, '../..'))).toEqual({
+      key: 'mp04_mode_scoping_source_gate',
+      status: 'ok',
+      detail: 'mode-scoping source markers present',
+    });
+  });
+
+  it('names the shared customer module when its stale-customer recovery is gone', () => {
+    const root = makeRoot();
+    writeCompleteRoot(root);
+    writeFileSync(path.join(root, STRIPE_CUSTOMER), ".eq('livemode', stripeLivemode);");
+
+    expect(checkMp04SourceGate(root)).toEqual({
+      key: 'mp04_mode_scoping_source_gate',
+      status: 'fail',
+      detail: `missing: resource_missing in ${STRIPE_CUSTOMER}`,
+    });
+  });
+
+  it('does not count a marker that sits in a different file', () => {
+    const root = makeRoot();
+    writeCompleteRoot(root);
+    writeFileSync(path.join(root, STRIPE_CUSTOMER), ".eq('livemode', stripeLivemode);");
+    writeFileSync(
+      path.join(root, 'apps/myk9show/supabase/functions/stripe-checkout/index.ts'),
+      "import { getOrCreateStripeCustomer } from '../_shared/stripeCustomer.ts'; .eq('livemode', isLive); resource_missing"
+    );
+
+    expect(checkMp04SourceGate(root)).toMatchObject({ status: 'fail' });
+  });
+
+  it('blocks when checkout stops using the shared customer module', () => {
+    const root = makeRoot();
+    writeCompleteRoot(root);
+    writeFileSync(
+      path.join(root, 'apps/myk9show/supabase/functions/stripe-checkout/index.ts'),
+      ".eq('livemode', isLive);"
+    );
+
+    expect(checkMp04SourceGate(root)).toEqual({
+      key: 'mp04_mode_scoping_source_gate',
+      status: 'fail',
+      detail:
+        "missing: from '../_shared/stripeCustomer.ts' in apps/myk9show/supabase/functions/stripe-checkout/index.ts",
+    });
+  });
+
+  it('blocks when the payout mode guard is gone even though the counter remains', () => {
+    const root = makeRoot();
+    writeCompleteRoot(root);
+    writeFileSync(path.join(root, PAYOUT_GUARD), PAYOUT_COUNTER_ONLY);
+
+    expect(checkMp04SourceGate(root)).toEqual({
+      key: 'mp04_mode_scoping_source_gate',
+      status: 'fail',
+      detail: `missing: row.livemode === stripeLivemode in ${PAYOUT_GUARD}, summary.mode_mismatch++ in ${PAYOUT_GUARD}`,
     });
   });
 

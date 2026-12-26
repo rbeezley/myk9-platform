@@ -33,22 +33,42 @@ export function buildPhase3Checks(rootDir: string): Phase3Check[] {
   ];
 }
 
+const FUNCTIONS_DIR = 'apps/myk9show/supabase/functions';
+
+// Each MP-04 marker is tied to the file that holds it, so a failure names the file to look in.
+// When a refactor moves one of these, move its entry here (MYK9-3630: the stale-customer
+// recovery moved to _shared/stripeCustomer.ts and the old repo-wide scan stopped finding it).
+const MP04_MARKERS: ReadonlyArray<{ source: string; tokens: readonly string[] }> = [
+  { source: 'supabase/migrations', tokens: ['livemode'] },
+  {
+    // Mode-scoped customer lookup, plus recovery when the saved customer is from the other mode.
+    source: `${FUNCTIONS_DIR}/_shared/stripeCustomer.ts`,
+    tokens: [".eq('livemode'", 'resource_missing'],
+  },
+  {
+    source: `${FUNCTIONS_DIR}/stripe-checkout/index.ts`,
+    tokens: ["from '../_shared/stripeCustomer.ts'", ".eq('livemode'"],
+  },
+  { source: `${FUNCTIONS_DIR}/stripe-customer-portal/index.ts`, tokens: [".eq('livemode'"] },
+  { source: `${FUNCTIONS_DIR}/stripe-connect-onboard/index.ts`, tokens: [".eq('livemode'"] },
+  {
+    // The guard itself (pick the account for this mode, skip and count otherwise), not the
+    // summary counter that index.ts only initializes.
+    source: `${FUNCTIONS_DIR}/cron-process-payouts/processShow.ts`,
+    tokens: ['row.livemode === stripeLivemode', 'summary.mode_mismatch++'],
+  },
+  {
+    source: `${FUNCTIONS_DIR}/_shared/connectAccountMapper.ts`,
+    tokens: ['livemode', 'accountToRowPatch'],
+  },
+];
+
 export function checkMp04SourceGate(rootDir: string): Phase3Check {
-  const corpus = [
-    readTextCorpus(path.join(rootDir, 'supabase/migrations')),
-    ...STRIPE_FUNCTIONS.map(file => readOptional(path.join(rootDir, file))),
-    readOptional(
-      path.join(rootDir, 'apps/myk9show/supabase/functions/_shared/connectAccountMapper.ts')
-    ),
-  ].join('\n');
-  const requiredTokens = [
-    'livemode',
-    ".eq('livemode'",
-    'resource_missing',
-    'mode_mismatch',
-    'accountToRowPatch',
-  ];
-  const missing = missingTokens(corpus, requiredTokens);
+  const missing = MP04_MARKERS.flatMap(({ source, tokens }) => {
+    const fullPath = path.join(rootDir, source);
+    const text = source.endsWith('.ts') ? readOptional(fullPath) : readTextCorpus(fullPath);
+    return missingTokens(text, tokens).map(token => `${token} in ${source}`);
+  });
 
   return {
     key: 'mp04_mode_scoping_source_gate',

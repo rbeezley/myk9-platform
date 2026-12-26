@@ -16,8 +16,8 @@
  * class) still fits a 375 x 667 phone.
  *
  * Modal (MYK9-3598): focus starts on the read-back itself, so a second Enter
- * cannot submit, and stays inside. Cancel or Escape returns it to Save; a press
- * on the backdrop does nothing.
+ * cannot submit, and stays inside. Cancel or Escape returns it to Save (Escape
+ * not while sending); a press outside does nothing.
  */
 
 import React, { useId, useRef, type ReactNode } from 'react';
@@ -112,14 +112,12 @@ export const ScoreConfirmationDialog: React.FC<ScoreConfirmationDialogProps> = (
       open
       disablePointerDismissal
       onOpenChange={open => {
-        if (!open) onCancel();
+        // A send already under way cannot be called back by Escape.
+        if (!open && !isSubmitting) onCancel();
       }}
     >
       <Dialog.Portal>
-        <Dialog.Backdrop
-          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm"
-          data-testid="confirmation-backdrop"
-        />
+        <Dialog.Backdrop className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm" />
         <Dialog.Viewport
           className="fixed inset-0 z-50 flex items-center justify-center p-3"
           data-testid="confirmation-dialog"

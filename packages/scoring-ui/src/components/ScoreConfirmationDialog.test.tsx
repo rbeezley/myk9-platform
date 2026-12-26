@@ -2,6 +2,7 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, it, expect, vi } from 'vitest';
 import { AKCScentWorkLiveScoresheet } from './scoresheets/AKC/AKCScentWorkLiveScoresheet';
+import { UKCObedienceLiveScoresheet } from './scoresheets/UKC/UKCObedienceLiveScoresheet';
 import type { LiveScoresheetProps } from '../types';
 
 // MYK9-3598: the read-back is modal. Focus goes into it and stays there, the
@@ -77,8 +78,32 @@ describe.each(['Q', 'NQ'] as const)('Score Confirmation keyboard focus (%s)', re
 
   it('stays open when the backdrop is pressed', async () => {
     const { user, onSubmit } = await openFromSave(result);
-    await user.click(screen.getByTestId('confirmation-backdrop'));
+    // The viewport covers the backdrop, so this is what a real press lands on.
+    await user.click(screen.getByTestId('confirmation-dialog'));
     expect(screen.getByRole('dialog')).toBeInTheDocument();
     expect(onSubmit).not.toHaveBeenCalled();
+  });
+});
+
+describe('Score Confirmation while the score is being sent', () => {
+  it.each([
+    ['AKC Scent Work', AKCScentWorkLiveScoresheet],
+    ['UKC Obedience', UKCObedienceLiveScoresheet],
+  ])('%s submits once and ignores Escape', async (_name, Sheet) => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn(() => new Promise<void>(() => {}));
+    render(<Sheet {...props} onSubmit={onSubmit} />);
+    const points = screen.queryByTestId('points-input');
+    if (points) fireEvent.change(points, { target: { value: '150' } });
+    else fireEvent.click(screen.getByRole('button', { name: /use max time/i }));
+    if (!points) fireEvent.click(screen.getByTestId('result-Q'));
+    await user.click(screen.getByTestId('submit-btn'));
+    const confirm = await screen.findByTestId('confirm-submit-btn');
+    await user.click(confirm);
+    await user.click(confirm);
+    await user.keyboard('{Escape}');
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+    expect(confirm).toBeDisabled();
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
   });
 });

@@ -119,14 +119,13 @@ describe('money-path closeout source contracts', () => {
   });
 
   it('scopes go-live Stripe ID purge to sandbox rows after livemode columns exist', () => {
-    expect(runbookSource).toContain('delete from stripe_customers where livemode = false');
-    expect(runbookSource).toContain('delete from club_stripe_accounts where livemode = false');
-    expect(stripeSetupSource).toMatch(
-      /delete from public\.stripe_customers\s+where livemode = false/
+    // Runbook 3.4 holds the only copy of the purge SQL; Task 6.3 points at it.
+    expect(runbookSource).toMatch(/delete from public\.stripe_customers\s+where livemode = false;/);
+    expect(runbookSource).toMatch(/where stripe_customer_id is not null\s+and not exists/);
+    expect(runbookSource).toMatch(
+      /delete from public\.club_stripe_accounts a\s+where a\.livemode = false\s+and not exists/
     );
-    expect(stripeSetupSource).toMatch(/where stripe_customer_id is not null\s+and not exists/);
-    expect(stripeSetupSource).toMatch(
-      /delete from public\.club_stripe_accounts\s+where livemode = false/
-    );
+    expect(stripeSetupSource).toContain('go-live-runbook.md) **3.4**');
+    expect(stripeSetupSource).not.toMatch(/delete from public\./);
   });
 });

@@ -10,8 +10,8 @@ redirect URLs to Stripe-hosted pages (Checkout, Express onboarding) — there is
 no publishable key, no frontend configuration. Your entire surface is:
 
 1. The Stripe Dashboard (dashboard.stripe.com)
-2. Four Supabase secrets: `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`,
-   `PLATFORM_FEE_PERCENT`, `PAYOUT_CRON_SECRET`
+2. Five Supabase secrets: `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`,
+   `STRIPE_CONNECT_WEBHOOK_SECRET`, `PLATFORM_FEE_PERCENT`, `PAYOUT_CRON_SECRET`
 
 Stripe has two parallel worlds — live mode and a play-money copy. On this account
 (`acct_1GgAdNAtHgBcw875`, new-style dashboard) the copy is a **Sandbox**, not the old
@@ -195,40 +195,31 @@ show payouts — Manual is simpler and safer at this scale).
 
 ## Go-live — Task 6.3 (later, ~30 min)
 
-Toggle: **Live mode ON**. Five things exist per-mode and must be redone:
+Toggle: **Live mode ON**. Five things exist per-mode and must be redone.
+
+**Run this from [`go-live-runbook.md`](go-live-runbook.md) Phase 3, not on its own.** That
+runbook carries the gates this list leans on: the 3.2a payout freeze and drain (each of its
+checks passes as that step states, before any key changes), and 3.3a, which flips
+`platform_settings.stripe_livemode` in the same window as the key, so the publish gate and
+`useClubStripeAccount` read live accounts. Skip either and sandbox obligations can be paid from
+live money, or every club looks unready.
 
 1. **Enable Connect in live mode** (same questionnaire; live mode may include a short Stripe
    review of the platform before activation — plan a few days of buffer, don't do this the
    night before a show opens entries).
-2. **Live webhook endpoint** — same URL, same event list, new `whsec_...`:
-   `supabase secrets set STRIPE_WEBHOOK_SECRET=whsec_<live>`
+2. **Live webhook endpoints** — both destinations from Phase 0 step 3, same URL, same event
+   lists, each with its own new `whsec_...`. Set both; the connected-accounts one is easy to miss,
+   and without it every live `account.updated` is refused, so no club reaches "payouts enabled":
+   `supabase secrets set STRIPE_WEBHOOK_SECRET=whsec_<live account-scoped>`
+   `supabase secrets set STRIPE_CONNECT_WEBHOOK_SECRET=whsec_<live connected-accounts-scoped>`
 3. **Live API key**: `supabase secrets set STRIPE_SECRET_KEY=sk_live_...`
 4. **Purge sandbox-created Stripe IDs from the database.** Stripe IDs are mode-scoped: a
    `cus_`/`acct_` ID created in the sandbox does not exist in live mode, and the checkout
    function reuses cached customer IDs from `stripe_customers` — a stale sandbox ID makes
    live checkout fail with "No such customer" (this bit us during the 2026-06-10 walkthrough,
-   in the other direction). In the SQL editor:
-
-   ```sql
-   delete from public.stripe_customers
-    where livemode = false;
-
-   update public.exhibitor_profiles
-      set stripe_customer_id = null
-    where stripe_customer_id is not null
-      and not exists (
-        select 1
-          from public.stripe_customers
-         where stripe_customers.stripe_customer_id = exhibitor_profiles.stripe_customer_id
-           and stripe_customers.livemode = true
-      );
-
-   delete from public.club_stripe_accounts
-    where livemode = false;
-   ```
-
-   This keeps any live-mode rows intact while removing cached sandbox customers/accounts
-   that live-mode Stripe cannot resolve.
+   in the other direction). Run [`go-live-runbook.md`](go-live-runbook.md) **3.4**, which holds
+   the SQL and the check that must pass before it. It keeps live rows and the sandbox club
+   accounts that completed payout history points at.
 
 5. **Prune the live-mode payment-methods configuration to Cards + wallets.** Settings →
    Payments → **Payment methods** → open the configuration for **Your platform account** →

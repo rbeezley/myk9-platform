@@ -951,6 +951,8 @@ recorded.
          where e.payment_method = 'online'
            and e.payment_status in ('paid', 'refunded')
            and s.status not in ('draft', 'cancelled')
+           and not exists (select 1 from public.show_payouts paid
+                           where paid.show_id = s.id and paid.status = 'completed')
          group by s.id, s.name, s.status, s.end_date
          having sum(greatest(0, round(coalesce(e.entry_fee, 0) * 100)
                                - round(coalesce(e.refund_amount, 0) * 100))) > 0
@@ -960,7 +962,9 @@ recorded.
          (show status control). Both the payout run and this query skip cancelled shows, so its
          sandbox money is never paid from the live balance. Re-run until empty. A show that is
          not a rehearsal (real exhibitors paid it in sandbox) is not touched here: file a
-         `needs:decision` Linear issue and do not cut over.
+         `needs:decision` Linear issue and do not cut over. A show that already has a
+         `completed` payout row is left out: the run never picks it up again
+         (`cron-process-payouts/eligibleShows.ts`), so its sandbox money is never paid twice.
       4. **Rows the nightly run can never settle.** If the drain query keeps returning a row after a
          drained run, it is one of these. Do not edit `show_payouts` by hand, and never record a
          transfer or flip a status yourself.
@@ -974,10 +978,12 @@ recorded.
            show; for a real show file a `needs:decision` issue with the row id.
          - Anything else, or any `processing` row that stays: stop, file a `needs:operator`
            issue with the row id and the run's alert email, and do not cut over.
-         Also run this (read-only); it must return zero rows or 3.4 will fail on a foreign key
-         (`show_payouts.club_stripe_account_id` has no cascade). A row here is completed
-         sandbox payout history, which this runbook does not authorize editing: file a
-         `needs:decision` issue:
+         Also run this (read-only). It lists sandbox payout history: payout rows that point at a
+         sandbox club account. Every row must be `completed`; any other status means the drain
+         is not finished, so stop as above and do not run 3.4. Completed rows stay as history (owner decision
+         2026-12-26), and 3.4 keeps the sandbox account rows they point at
+         (`show_payouts.club_stripe_account_id` has no cascade). Every live read is mode-scoped
+         (`.eq('livemode', …)`), so a kept sandbox row is never used for live money:
          ```sql
          select sp.id, sp.show_id, sp.status, a.club_id
          from public.show_payouts sp
@@ -987,10 +993,15 @@ recorded.
       5. **Switch, then unfreeze.** Do 3.3 and 3.3a with the cron still frozen, then
          `select cron.alter_job(<jobid>, active := true);`. Verify with
          `select active from cron.job where jobname = 'nightly-show-payouts';` returning `true`.
-- [ ] **3.3** Rotate edge-fn secrets: `supabase secrets set STRIPE_SECRET_KEY=sk_live_…` and
-      `STRIPE_WEBHOOK_SECRET=whsec_<live account-scoped>`. Do this only with the 3.2a freeze in
-      place and its queries clean; unfreeze (3.2a step 5) only after 3.3a.
-      _Rollback:_ rotate both back to the `sk_test_`/test `whsec_` values, after repeating the
+- [ ] **3.3** Rotate edge-fn secrets, all three together: `supabase secrets set STRIPE_SECRET_KEY=sk_live_…`,
+      `STRIPE_WEBHOOK_SECRET=whsec_<live account-scoped>` and
+      `STRIPE_CONNECT_WEBHOOK_SECRET=whsec_<live connected-accounts-scoped>` (the two endpoints
+      from 3.2). `stripe-webhook` checks each event against the account secret, then the
+      connected-accounts secret (`webhookContext.ts`). Left on its test value, every live
+      `account.updated` is refused, so no club ever reads "payouts enabled" and none can publish.
+      Do this only with the 3.2a freeze in place and its queries clean; unfreeze (3.2a step 5)
+      only after 3.3a.
+      _Rollback:_ rotate all three back to the `sk_test_`/test `whsec_` values, after repeating the
       3.2a freeze and drain (a live payout still unresolved when the key goes back is invisible
       to the test key).
 - [ ] **3.3a** **Flip `platform_settings.stripe_livemode` to `true` in the SAME change window as
@@ -1016,9 +1027,36 @@ recorded.
       `true`. _Rollback:_ set it back to `false` (same `service_role` wrapping) in the same
       rollback step as 3.3.
 - [ ] **3.4** **Purge sandbox-scoped Stripe IDs** (the 2026-06-10 "No such customer" failure in
-      reverse; interim gate until MP-04 code makes it structural):
-      `delete from stripe_customers where livemode = false; update exhibitor_profiles set stripe_customer_id = null where stripe_customer_id is not null and not exists (select 1 from stripe_customers where stripe_customers.stripe_customer_id = exhibitor_profiles.stripe_customer_id and stripe_customers.livemode = true); delete from club_stripe_accounts where livemode = false;`
-      _Verify:_ sandbox-scoped counts = 0; any `livemode = true` rows remain.
+      reverse; interim gate until MP-04 code makes it structural). This is the one copy of
+      this SQL; `stripe-platform-setup.md` Task 6.3 points here. Run it only after 3.2a step 4's
+      history query returned completed rows only.
+      ```sql
+      delete from public.stripe_customers
+       where livemode = false;
+
+      update public.exhibitor_profiles
+         set stripe_customer_id = null
+       where stripe_customer_id is not null
+         and not exists (
+           select 1
+             from public.stripe_customers
+            where stripe_customers.stripe_customer_id = exhibitor_profiles.stripe_customer_id
+              and stripe_customers.livemode = true
+         );
+
+      delete from public.club_stripe_accounts a
+       where a.livemode = false
+         and not exists (
+           select 1
+             from public.show_payouts sp
+            where sp.club_stripe_account_id = a.id
+         );
+      ```
+      A sandbox club account that has payout history stays, so that history keeps its foreign
+      key (owner decision 2026-12-26). Every live read of `club_stripe_accounts` filters on
+      `livemode`, so a kept sandbox row is never used for live money.
+      _Verify:_ sandbox customers = 0; the only sandbox club accounts left are the ones the
+      3.2a step 4 history query listed; any `livemode = true` rows remain.
 - [ ] **3.5** Branding: rename the Stripe account display name "Myk9t" → **myK9Show**
       (Settings → Connect → Branding: name, icon, brand color).
 - [ ] **3.6** **Set the live platform payout schedule to Manual** (Balances → Manage payouts).
@@ -1350,7 +1388,7 @@ stops the bleeding.
 | Release pipeline itself broken                                                            | Set `STAGING_RELEASE_ENABLED=false`; pause the protected production environment; do not restore Git auto-deploy from `main` as a bypass.                                                                                                     | ~10 min                               |
 | Bad migration                                                                             | Never edit an applied migration. Write a new reverting migration and `supabase db push` it. For corrupted data, use [nightly backup recovery](nightly-backup-recovery.md); only clone creation and limited score repair have been rehearsed. | Incident-dependent; full RTO unproven |
 | Edge function regression                                                                  | Redeploy the prior version from the last-good commit (`git show <sha>:… > tmp` then deploy), per the drift runbook.                                                                                                                          | ~10 min                               |
-| Stripe live cutover failing (webhooks erroring, checkout broken)                          | **Freeze the payout cron and drain `show_payouts` first (3.2a steps 1 and 2).** Then rotate `STRIPE_SECRET_KEY`/`STRIPE_WEBHOOK_SECRET` back to test values and disable the live payment surfaces; announce a payments pause. Do NOT purge live customer rows. | ~10 min                               |
+| Stripe live cutover failing (webhooks erroring, checkout broken)                          | **Freeze the payout cron and drain `show_payouts` first (3.2a steps 1 and 2).** Then rotate `STRIPE_SECRET_KEY`/`STRIPE_WEBHOOK_SECRET`/`STRIPE_CONNECT_WEBHOOK_SECRET` back to test values and disable the live payment surfaces; announce a payments pause. Do NOT purge live customer rows. | ~10 min                               |
 | Payout misfire                                                                            | Payouts are Manual-schedule + cron-gated: unset the Vault `payout_cron_secret` to hard-stop the cron, reconcile via `/admin/payouts` + `show_payouts.failure_reason`.                                                                        | ~5 min                                |
 | Auth email broken                                                                         | Restore the auth-config backup JSON (SMTP + rate limit) and/or redeploy prior `send-auth-email` + prior hook secret in one window.                                                                                                           | ~10 min                               |
 

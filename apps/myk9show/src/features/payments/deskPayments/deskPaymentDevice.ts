@@ -171,7 +171,7 @@ export const DESK_HOLD_MESSAGE: Record<Exclude<DeskLedgerHold, null>, string> = 
   'other-account':
     'This device cannot confirm a payment for this form that was saved under another account. That account needs to sign in on this device.',
   unknown:
-    'Payments saved on this device could not be read, so this cannot be changed now. Reload and try again.',
+    'Payments saved on this device could not be read, so this cannot be changed now. Restart the app and try again.',
 };
 
 /** The hold for one form, from a fresh device read. Call it inside `withDeskLedgerLock`. */

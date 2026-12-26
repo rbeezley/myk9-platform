@@ -175,7 +175,7 @@ const ConfirmedLine: React.FC<{
       <span>
         {describe(payment)}{' '}
         {paidDollars === null
-          ? 'Confirmed. The balance could not be loaded. Reload the page.'
+          ? 'Confirmed. The balance could not be loaded. Restart the app to see it.'
           : 'Confirmed. Updating the balance.'}
       </span>
       <Button size="sm" variant="ghost" onClick={onDone}>

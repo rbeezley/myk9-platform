@@ -10,7 +10,7 @@ import { checkRefusedPayment, type RefusalCheck } from './sendDeskPayment';
 import { announceDeskPaymentConfirmed } from './deskPaymentIds';
 
 /** Queue events after which a form's saved payments may have changed. */
-const REREAD_EVENTS = [
+export const DESK_PAYMENT_REREAD_EVENTS = [
   DESK_PAYMENTS_CHANGED_EVENT,
   'replication:upload-complete',
   'replication:sync-failed',
@@ -57,6 +57,27 @@ async function checkLeft(payment: DevicePayment): Promise<ConfirmedDeskPayment |
  * once and never keeps promising an automatic send.
  */
 export function useDeskPaymentsOnDevice(enrollmentId: string | undefined): DeskPaymentsOnDevice {
+  return useDeskPaymentsIn(enrollmentId ? { kind: 'form', id: enrollmentId } : undefined);
+}
+
+/**
+ * MYK9-2480: the same, for every entry form of one show (close-out, Show Desk, Financial Report).
+ * Read from the device alone, by the show the payment was saved under, so a payment stays listed
+ * even when the show's entries or schedule cannot load, or its form is gone.
+ */
+export function useShowDeskPaymentsOnDevice(showId: string | undefined): DeskPaymentsOnDevice {
+  return useDeskPaymentsIn(showId ? { kind: 'show', id: showId } : undefined);
+}
+
+type DeskPaymentScope = { kind: 'form' | 'show'; id: string };
+
+function inScope(scope: DeskPaymentScope, payment: DevicePayment): boolean {
+  return scope.kind === 'form' ? payment.enrollmentId === scope.id : payment.showId === scope.id;
+}
+
+function useDeskPaymentsIn(scope: DeskPaymentScope | undefined): DeskPaymentsOnDevice {
+  const scopeKind = scope?.kind;
+  const scopeId = scope?.id;
   const [status, setStatus] = useState<DeskPaymentsOnDevice['status']>('loading');
   const [mine, setMine] = useState<DevicePayment[]>([]);
   const [othersCount, setOthersCount] = useState(0);
@@ -78,17 +99,18 @@ export function useDeskPaymentsOnDevice(enrollmentId: string | undefined): DeskP
   }, []);
 
   useEffect(() => {
-    if (!enrollmentId) return undefined;
+    if (!scopeKind || !scopeId) return undefined;
+    const current: DeskPaymentScope = { kind: scopeKind, id: scopeId };
     const apply = (read: number, all: DevicePayment[]) => {
       if (read !== readNumber.current) return;
       const me = deviceAccount();
-      const forForm = all.filter(p => p.enrollmentId === enrollmentId);
-      const nextMine = forForm.filter(p => me !== null && p.ownerId === me);
-      const stillHere = new Set(forForm.map(p => p.mutationId));
+      const inView = all.filter(p => inScope(current, p));
+      const nextMine = inView.filter(p => me !== null && p.ownerId === me);
+      const stillHere = new Set(inView.map(p => p.mutationId));
       const left = lastMine.current.filter(p => !stillHere.has(p.mutationId));
       lastMine.current = nextMine;
       setMine(nextMine);
-      setOthersCount(forForm.length - nextMine.length);
+      setOthersCount(inView.length - nextMine.length);
       setStatus('ready');
       for (const payment of nextMine) {
         if (payment.state === 'refused' && !asked.current.has(payment.mutationId)) {
@@ -119,12 +141,14 @@ export function useDeskPaymentsOnDevice(enrollmentId: string | undefined): DeskP
       );
     };
     reread();
-    for (const name of REREAD_EVENTS) window.addEventListener(name, reread);
+    for (const name of DESK_PAYMENT_REREAD_EVENTS) window.addEventListener(name, reread);
     return () => {
       readNumber.current += 1;
-      for (const name of REREAD_EVENTS) window.removeEventListener(name, reread);
+      // Another form or show: what left this one's list is not news for the next.
+      lastMine.current = [];
+      for (const name of DESK_PAYMENT_REREAD_EVENTS) window.removeEventListener(name, reread);
     };
-  }, [enrollmentId, askLedger]);
+  }, [scopeKind, scopeId, askLedger]);
 
   const dismissConfirmed = useCallback((clientPaymentId: string) => {
     setConfirmed(current => current.filter(p => p.clientPaymentId !== clientPaymentId));

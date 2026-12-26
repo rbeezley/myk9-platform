@@ -11,6 +11,8 @@ export interface EntryManagementHrefInput {
   tab?: 'entries' | 'move-ups' | 'pulls' | 'waitlist';
   /** Open this entry's own form (Entry Forms resolves the entry to its registration). */
   entryId?: string;
+  /** Open this entry form by its id (MYK9-2480: a saved desk payment names only its form). */
+  registrationId?: string;
 }
 
 export function getEntryManagementHref(input: EntryManagementHrefInput): string {
@@ -22,6 +24,7 @@ export function getEntryManagementHref(input: EntryManagementHrefInput): string 
   if (input.trialId) params.set('trial', input.trialId);
   if (input.classId) params.set('class', input.classId);
   if (input.entryId) params.set('entry', input.entryId);
+  if (input.registrationId) params.set('registration', input.registrationId);
   // A bare trial/class link means "this scope's forms", so name the queue that shows them all.
   // The cockpit opens on every form when no queue is named (MYK9-1594), so this is explicit
   // rather than required; show-wide links stay bare.

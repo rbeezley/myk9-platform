@@ -1,4 +1,5 @@
 import { formatFee } from '@/utils/format';
+import type { DeskPaymentTally } from '@/features/payments/deskPayments/deskPaymentTally';
 import { NO_ENTRY_FORM } from './financialReportForms';
 import {
   formMethodDetail,
@@ -128,5 +129,43 @@ export function FormFooter({
         <div key={`${index}:${label}`}>{label}</div>
       ))}
     </div>
+  );
+}
+
+/**
+ * MYK9-2480: cash and check taken on this device that the server has not confirmed is not in the
+ * report's totals (they are the server's). Printed beside the other warnings so the paper says so.
+ */
+export function DeskPaymentsNotInTotals({ tally }: { tally: DeskPaymentTally | undefined }) {
+  if (!tally || tally.status === 'loading') return null;
+  if (tally.status === 'unknown') {
+    return (
+      <p role="status" className="report-warning" data-testid="report-desk-payments">
+        Payments saved on this device could not be read, so these totals may be missing cash or
+        checks taken on it.
+      </p>
+    );
+  }
+  const mine = tally.waiting + tally.needsAction;
+  if (mine === 0 && tally.others === 0) return null;
+  const parts: string[] = [];
+  if (mine > 0) {
+    parts.push(
+      mine === 1
+        ? `1 cash or check payment (${formatFee(tally.amount)}) saved on this device is not confirmed yet and is not in these totals.`
+        : `${mine} cash or check payments (${formatFee(tally.amount)}) saved on this device are not confirmed yet and are not in these totals.`
+    );
+  }
+  if (tally.others > 0) {
+    parts.push(
+      tally.others === 1
+        ? '1 payment saved on this device by another account is not in these totals either.'
+        : `${tally.others} payments saved on this device by another account are not in these totals either.`
+    );
+  }
+  return (
+    <p role="status" className="report-warning" data-testid="report-desk-payments">
+      {parts.join(' ')} Close the show lists them.
+    </p>
   );
 }

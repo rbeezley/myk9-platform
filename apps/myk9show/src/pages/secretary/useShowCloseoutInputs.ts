@@ -112,6 +112,16 @@ export function useShowCloseoutInputs(showId: string | undefined) {
     [incidentsData]
   );
   const deskWindow = useShowDeskCollectionWindow(show?.startDate, show?.endDate, showTrials);
+  // MYK9-2480: who each entry form belongs to, for the payments saved on this device.
+  const payerByForm = useMemo(() => {
+    const names = new Map<string, string>();
+    for (const entry of showEntries) {
+      if (entry.registration_id && entry.handler && !names.has(entry.registration_id)) {
+        names.set(entry.registration_id, entry.handler);
+      }
+    }
+    return names;
+  }, [showEntries]);
 
   return {
     show,
@@ -130,5 +140,6 @@ export function useShowCloseoutInputs(showId: string | undefined) {
     deskWindow,
     flaggedPulls,
     paymentDue,
+    payerByForm,
   };
 }

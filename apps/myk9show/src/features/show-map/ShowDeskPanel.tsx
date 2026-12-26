@@ -14,6 +14,7 @@ import { getRankedActions } from './showMapActions';
 import { useShowDeskSnapshot } from './useShowDeskSnapshot';
 import { useCombinedAttention } from './useCombinedAttention';
 import { ShowDeskIncidentLine } from './ShowDeskIncidentLine';
+import { ShowDeskUnsentPaymentsLine } from '@/features/payments/deskPayments/ShowDeskUnsentPaymentsLine';
 import { usePublishAttention } from '@/features/publishing/usePublishAttention';
 import { resolveShowMapActionExecution } from './showMapActionExecution';
 import type { BuildShowMapTreeInput } from './showMapTypes';
@@ -188,7 +189,12 @@ export default function ShowDeskPanel({
           checkInDoor: <ShowDeskCheckInDoor showId={show.id} tally={checkInTally} />,
         })}
       {...(canManageShow && {
-        attentionLink: <ShowDeskIncidentLine attention={attention} />,
+        attentionLink: (
+          <>
+            <ShowDeskIncidentLine attention={attention} />
+            <ShowDeskUnsentPaymentsLine showId={show.id} />
+          </>
+        ),
       })}
       canManageShow={canManageShow}
       onCommand={runCommand}

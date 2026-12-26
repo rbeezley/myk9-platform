@@ -362,6 +362,7 @@ export function buildShowReportProps({
   | 'waitlist'
   | 'hospitalityPlan'
   | 'formMoney'
+  | 'deskPaymentsOnDevice'
   | 'catalogProfilesReadComplete'
 >): ReportProps {
   const targetTrialIds = trialId === 'all' ? trials.map(t => t.id) : [trialId];

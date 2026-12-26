@@ -50,6 +50,10 @@ import {
 import type { HospitalityPlanDay } from '@/features/lunch-orders/hospitalityPlan';
 import type { FormMoneyRead } from '@/features/financial/formMoneyRead';
 import { useFormMoneyReport } from '@/features/financial/useFormMoneyReport';
+import {
+  useShowDeskPaymentTally,
+  type DeskPaymentTally,
+} from '@/features/payments/deskPayments/useShowDeskPaymentTally';
 import { useWaitlistReportQuery } from './useWaitlistReportQuery';
 import { fetchShowAccessCodes } from '@/components/secretary/fetchShowAccessCodes';
 import type { ReportJudgeSupplyRow } from '@/features/judge-supplies/types';
@@ -95,6 +99,8 @@ export interface HostedReportData {
   waitlist?: ReportAsyncData<ReportWaitlistRow[]>;
   hospitalityPlan?: ReportAsyncData<HospitalityPlanDay[]>;
   formMoney?: ReportAsyncData<FormMoneyRead>;
+  /** MYK9-2480: the Financial Report's payments saved on this device, not in its totals. */
+  deskPaymentsOnDevice?: DeskPaymentTally;
   officials?: TrialOfficials;
   exhibitorPasscode?: string;
   /**
@@ -180,6 +186,10 @@ export function useHostedReportData({
     sourceEntries
   );
 
+  // MYK9-2480: read from this device only; never holds the report back.
+  const needsDeskTally = FORM_MONEY_REPORT_IDS.has(reportType) && Boolean(showId);
+  const deskTally = useShowDeskPaymentTally(needsDeskTally ? showId : undefined);
+
   // One trial's report: 'all' (trialId undefined) prints no officials, so it reads none.
   const needsOfficials =
     OFFICIALS_REPORT_IDS.has(reportType) && Boolean(showId) && Boolean(trialId);
@@ -261,6 +271,7 @@ export function useHostedReportData({
   return {
     ...(entryFormData ? { entryFormData } : {}),
     ...formMoneyRead.hosted,
+    ...(needsDeskTally ? { deskPaymentsOnDevice: deskTally } : {}),
     ...(judgeSupplies ? { judgeSupplies } : {}),
     ...(waitlist ? { waitlist } : {}),
     ...(hospitalityPlan ? { hospitalityPlan } : {}),

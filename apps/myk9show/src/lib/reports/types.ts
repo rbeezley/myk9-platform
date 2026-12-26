@@ -10,6 +10,7 @@ import type { Show } from '@/types/show-types';
 import type { DogRegistrationLike, MappedDogRegistrationLike } from '@/features/dogs/identity';
 import type { HospitalityPlanDay } from '@/features/lunch-orders/hospitalityPlan';
 import type { FormMoneyRead } from '@/features/financial/formMoneyRead';
+import type { DeskPaymentTally } from '@/features/payments/deskPayments/deskPaymentTally';
 import type { RegistryId } from '@/features/registries';
 import type { ProjectedEntryHandler } from '@/services/database/entries/entryHandlerProjection';
 
@@ -334,6 +335,11 @@ export interface ReportProps {
    * `refused` (the read refused a link it cannot trust) prints why instead.
    */
   formMoney?: ReportAsyncData<FormMoneyRead> & { refused?: boolean };
+  /**
+   * MYK9-2480: cash and check payments for this show saved on this device and not confirmed by the
+   * server, so not in the Financial Report's totals. Resolved by the host from the device.
+   */
+  deskPaymentsOnDevice?: DeskPaymentTally;
   /** See `UKCTrialReportContext` — populated only for the UKC Trial Report. */
   ukcTrialReportContext?: UKCTrialReportContext | null;
   /** See `TrialOfficials` — populated only for the AKC Trial Chair's / Secretary's reports. */

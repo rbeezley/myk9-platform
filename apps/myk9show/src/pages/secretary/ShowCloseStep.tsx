@@ -15,6 +15,11 @@ import {
 } from './ShowDeskScheduleReadState';
 import { useResultsTabData } from '@/features/results-tab/useResultsTabData';
 import { useShowCloseoutInputs } from './useShowCloseoutInputs';
+import { ShowDeskPaymentsOnDevice } from '@/features/payments/deskPayments/ShowDeskPaymentsOnDevice';
+import {
+  deskPaymentTallyCount,
+  useShowDeskPaymentTally,
+} from '@/features/payments/deskPayments/useShowDeskPaymentTally';
 
 /**
  * Results step 3, "Close the show" (MYK9-954). Show Day's closeout tool moved
@@ -25,11 +30,18 @@ import { useShowCloseoutInputs } from './useShowCloseoutInputs';
  */
 export default function ShowCloseStep() {
   const params = useParams<{ showId?: string; id?: string }>();
-  const inputs = useShowCloseoutInputs(params.showId ?? params.id);
+  const showId = params.showId ?? params.id;
+  const inputs = useShowCloseoutInputs(showId);
+  // MYK9-2480: payments saved on this device are listed from the device alone, above every read
+  // below that can fail, so the Show Desk line always lands on them.
+  const deskTally = useShowDeskPaymentTally(showId);
+  const deskPayments = showId ? (
+    <ShowDeskPaymentsOnDevice showId={showId} payerByForm={inputs.payerByForm} />
+  ) : null;
   const { flaggedPulls } = inputs;
   // The Finish list's own rows (posted, printed, initials), so this step lists the same lines
   // (MYK9-2810).
-  const results = useResultsTabData(params.showId ?? params.id ?? '');
+  const results = useResultsTabData(showId ?? '');
   const { show, schedule } = inputs;
   // The chip above the close card counts the same lines the card lists, so it never says "Ready to
   // close" over them (MYK9-1945). A closed show has no lines left to warn about.
@@ -67,17 +79,25 @@ export default function ShowCloseStep() {
   const retrySchedule = () => void schedule.retry();
 
   if (inputs.showLoading || !show || inputs.entriesLoading) {
-    return <LoadingSkeleton variant="cards" count={2} />;
+    return (
+      <div className="space-y-4">
+        {deskPayments}
+        <LoadingSkeleton variant="cards" count={2} />
+      </div>
+    );
   }
 
   if (!schedule.hasConfirmedSnapshot && (schedule.readFailed || schedule.readPending)) {
     return (
-      <ShowDeskScheduleUnavailable
-        hasConfirmedSnapshot={schedule.hasConfirmedSnapshot}
-        readFailed={schedule.readFailed}
-        readPending={schedule.readPending}
-        onRetry={retrySchedule}
-      />
+      <div className="space-y-4">
+        {deskPayments}
+        <ShowDeskScheduleUnavailable
+          hasConfirmedSnapshot={schedule.hasConfirmedSnapshot}
+          readFailed={schedule.readFailed}
+          readPending={schedule.readPending}
+          onRetry={retrySchedule}
+        />
+      </div>
     );
   }
 
@@ -85,15 +105,19 @@ export default function ShowCloseStep() {
   // and readiness it never read.
   if (inputs.entriesFailed) {
     return (
-      <ShowDeskEntriesFailed
-        pausedWhat="The counts for closing the show are"
-        onRetry={inputs.retryEntries}
-      />
+      <div className="space-y-4">
+        {deskPayments}
+        <ShowDeskEntriesFailed
+          pausedWhat="The counts for closing the show are"
+          onRetry={inputs.retryEntries}
+        />
+      </div>
     );
   }
 
   return (
     <div className="space-y-4">
+      {deskPayments}
       <ShowDeskScheduleRefreshWarning
         hasConfirmedSnapshot={schedule.hasConfirmedSnapshot}
         readFailed={schedule.readFailed}
@@ -107,6 +131,7 @@ export default function ShowCloseStep() {
         flaggedPulls={flaggedPulls}
         paymentDue={inputs.paymentDue}
         openLineCount={openLineCount}
+        deskPaymentsOnDevice={deskPaymentTallyCount(deskTally)}
       />
       <CloseOutShowAction
         show={{ id: show.id, status: show.status }}

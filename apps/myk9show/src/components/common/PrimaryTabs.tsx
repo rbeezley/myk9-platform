@@ -19,6 +19,8 @@ export interface PrimaryTabDef {
    * start with the visible label (WCAG 2.5.3, Label in Name).
    */
   ariaLabel?: string;
+  /** Marks the tab for the welcome tour to point at (`data-tour`). */
+  tourId?: string;
   /** Shows a small lock icon after the label — for premium-gated tabs. */
   locked?: boolean;
   /**
@@ -358,6 +360,7 @@ export function PrimaryTabs({
             <TabsTrigger
               key={tab.id}
               value={tab.id}
+              {...(tab.tourId !== undefined ? { 'data-tour': tab.tourId } : {})}
               {...(tab.ariaLabel !== undefined ? { 'aria-label': tab.ariaLabel } : {})}
               className={triggerClassName(tab, { fit, dense, snug: rowSnug, grid })}
             >

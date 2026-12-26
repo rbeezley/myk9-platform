@@ -60,6 +60,7 @@ export function HeaderActions({ onOpen, open = false, shortcutHint }: HeaderActi
         !hasActions && 'px-[8px] md:px-2 md:pl-3'
       )}
       data-testid="header-actions-trigger"
+      data-tour="show-tools"
     >
       {/* Below 360px the word needs the room: with enlarged text the magnifier pushed it out of
           the button once Help joined the header (MYK9-3561). */}

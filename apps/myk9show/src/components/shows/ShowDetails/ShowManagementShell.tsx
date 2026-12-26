@@ -58,6 +58,7 @@ import { applyEditorCopyToPremium } from '@/features/premium/premiumEditorCopy';
 import { showHeroParent } from './showHeroParent';
 import { showPublishBlockersQueryKey } from '@/features/publishing/usePublishBlockers';
 import { carriedClassSearch } from './showTabClass';
+import { WelcomeTourHost } from '@/features/welcome-tour/WelcomeTourHost';
 import type { HeroViewer } from '@/components/common/heroParentLink';
 
 const ShowHomeCockpit = lazy(() =>
@@ -364,6 +365,7 @@ function AuthorizedShowManagementShell({
       </PageShell>
 
       <ShellCountPublisher show={show} section={activeManagementSection} />
+      <WelcomeTourHost show={show} isShowDesk={isShowDesk} />
       {trialDialogs}
       <ShowEditPanel
         open={showEditPanel}

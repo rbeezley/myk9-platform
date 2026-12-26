@@ -14,6 +14,7 @@ import { TeraDock } from './TeraDock';
 import { AskQInput } from './AskQInput';
 import { AskQAnswer } from './AskQAnswer';
 import { AskQGuideLinks } from './AskQGuideLinks';
+import { TourReplayRow } from '@/features/welcome-tour/TourReplayRow';
 import { AskQSources } from './AskQSources';
 import { AskQFeedback } from './AskQFeedback';
 import { RATE_LIMIT_DEFAULTS } from './askq-config';
@@ -334,7 +335,13 @@ export function AskQPanel({ portal = false }: { portal?: boolean } = {}) {
       {remaining} of {limit} remaining
     </span>
   );
-  const body = <div className="space-y-4 p-4">{content}</div>;
+  const body = (
+    <div className="space-y-4 p-4">
+      {content}
+      {/* Shows the viewer is secretary of; `/at-show` is ringside, where a tour has no place. */}
+      {showId && location.pathname.includes('/shows/') && <TourReplayRow showId={showId} />}
+    </div>
+  );
 
   if (docked) {
     return (

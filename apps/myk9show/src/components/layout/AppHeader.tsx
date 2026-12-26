@@ -226,6 +226,7 @@ const AppHeader: React.FC = () => {
                   aria-label="Help"
                   title="Help"
                   data-testid="header-help"
+                  data-tour="help"
                 >
                   <CircleHelp aria-hidden="true" />
                   <span className="hidden md:inline">Help</span>

@@ -21,7 +21,26 @@ import { ResultsFinishRow } from './ResultsFinishRow';
 // Read and empty: nothing sent yet, which is not the same as records that could not be read.
 vi.mock('@/hooks/mutations/useResultSubmission', async importOriginal => ({
   ...(await importOriginal<typeof import('@/hooks/mutations/useResultSubmission')>()),
-  useResultSubmissions: () => ({ data: sends.current }),
+  useResultSubmissions: () => ({
+    data: sends.current,
+    isSuccess: true,
+    isRefetchError: false,
+    fetchStatus: 'idle',
+  }),
+}));
+vi.mock('@/hooks/queries/useAKCSubmissionData', () => ({
+  useAKCSubmissionData: () => ({
+    data: {},
+    isSuccess: true,
+    isRefetchError: false,
+    fetchStatus: 'idle',
+  }),
+}));
+vi.mock('@/pages/secretary/ResultsSubmissionPage/akcPreflight', () => ({
+  checkAKCSubmission: () => ({ blockedMessage: null }),
+}));
+vi.mock('@/pages/secretary/ResultsSubmissionPage/useShowClubIsTest', () => ({
+  useShowClubIsTest: () => ({ isTestClub: false, isPending: false, isOrdinaryClub: true }),
 }));
 const sends = vi.hoisted(() => ({ current: [] as object[] }));
 beforeEach(() => {
@@ -271,7 +290,7 @@ describe('ResultsFinishRow', () => {
     expect(list.queryByText('Print status not known yet')).not.toBeInTheDocument();
   });
 
-  it('marks each line by state: done, to do, and unavailable (MYK9-2961)', () => {
+  it('marks each line by state: done, to do, and unavailable (MYK9-2961)', async () => {
     const stateIn = (rows: ResultsClassRow[], text: string | RegExp) =>
       renderList(rows, [trialFor('AKC')])
         .getByText(text)
@@ -285,6 +304,8 @@ describe('ResultsFinishRow', () => {
       [row('a', 'ready-to-release'), row('b', 'released')],
       [trialFor('AKC')]
     );
+    // Post is promoted once this device says nothing of the class is waiting to be sent.
+    await list.findByText('Post results');
     expect(list.getByText(/to print/).closest('li')).toHaveAttribute('data-state', 'open');
     cleanup();
     expect(
@@ -295,11 +316,12 @@ describe('ResultsFinishRow', () => {
     ).toBe('unknown');
   });
 
-  it('promotes only the first open line as the next step, and shows it once (MYK9-3249)', () => {
+  it('promotes only the first open line as the next step, and shows it once (MYK9-3249)', async () => {
     const list = renderList(
       [row('a', 'ready-to-release'), row('b', 'released')],
       [trialFor('AKC')]
     );
+    await list.findByText('Post results');
     const promoted = list.getByRole('link', { name: '1 class to post' });
 
     expect(promoted.closest('[data-next-step]')).toHaveAttribute('data-next-step', 'unreleased');

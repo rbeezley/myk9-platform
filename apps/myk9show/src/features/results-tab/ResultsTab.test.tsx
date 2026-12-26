@@ -164,7 +164,26 @@ vi.mock('./useFinishIncidents', () => ({
 // Read and empty: nothing sent yet, which is not the same as records that could not be read.
 vi.mock('@/hooks/mutations/useResultSubmission', async importOriginal => ({
   ...(await importOriginal<typeof import('@/hooks/mutations/useResultSubmission')>()),
-  useResultSubmissions: () => ({ data: [] }),
+  useResultSubmissions: () => ({
+    data: [],
+    isSuccess: true,
+    isRefetchError: false,
+    fetchStatus: 'idle',
+  }),
+}));
+vi.mock('@/hooks/queries/useAKCSubmissionData', () => ({
+  useAKCSubmissionData: () => ({
+    data: {},
+    isSuccess: true,
+    isRefetchError: false,
+    fetchStatus: 'idle',
+  }),
+}));
+vi.mock('@/pages/secretary/ResultsSubmissionPage/akcPreflight', () => ({
+  checkAKCSubmission: () => ({ blockedMessage: null }),
+}));
+vi.mock('@/pages/secretary/ResultsSubmissionPage/useShowClubIsTest', () => ({
+  useShowClubIsTest: () => ({ isTestClub: false, isPending: false, isOrdinaryClub: true }),
 }));
 vi.mock('./useResultsTabData', () => ({ useResultsTabData: () => hook.value }));
 

@@ -14,6 +14,7 @@ const mocks = vi.hoisted(() => ({
   submissions: vi.fn(),
   unsynced: vi.fn(),
   notice: { current: () => {} },
+  listeners: new Set<() => void>(),
   scheduleReady: { value: true },
 }));
 
@@ -36,7 +37,12 @@ vi.mock('./useFinishIncidents', () => ({
   }),
 }));
 vi.mock('@/hooks/mutations/useResultSubmission', () => ({
-  useResultSubmissions: () => ({ data: mocks.submissions() }),
+  useResultSubmissions: () => ({
+    data: mocks.submissions(),
+    isSuccess: true,
+    isRefetchError: false,
+    fetchStatus: 'idle',
+  }),
 }));
 vi.mock('@/features/results-tab/useClassUnsyncedScores', () => ({
   classHasUnsyncedScores: (id: string) => mocks.unsynced(id),
@@ -44,10 +50,13 @@ vi.mock('@/features/results-tab/useClassUnsyncedScores', () => ({
 vi.mock('@/services/replication', () => ({
   replicatedEntriesTable: {
     subscribe: (callback: () => void) => {
-      mocks.notice.current = callback;
-      return () => {};
+      mocks.listeners.add(callback);
+      // One write notifies every subscriber.
+      mocks.notice.current = () => mocks.listeners.forEach(listener => listener());
+      return () => mocks.listeners.delete(callback);
     },
   },
+  replicatedClassesTable: { subscribe: () => () => {} },
 }));
 
 const SENT = { status: 'sent', organization: 'AKC', submitted_at: '2026-11-14T19:40:00Z' };

@@ -1,0 +1,5 @@
+{
+  "issue": "MYK9-3595",
+  "kb": 4,
+  "reason": "Two small hooks that stop Finish recommending a step the next screen would refuse; they reuse the existing Post gates and submission preflight. A local build measured 13,210.8 KB against the 13,211.2 KB cap, 1.5 KB over main's, leaving 0.4 KB."
+}

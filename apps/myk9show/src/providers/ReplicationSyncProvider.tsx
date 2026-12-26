@@ -69,7 +69,10 @@ import { replicatedArmbandsTable } from '@/services/replication/ReplicatedArmban
 import { replicatedWaitlistEntriesTable } from '@/services/replication/ReplicatedWaitlistEntriesTable';
 import { replicatedPaperworkPrintsTable } from '@/services/replication/ReplicatedPaperworkPrintsTable';
 import { isAbortSyncError } from '@/services/replication/syncErrorUtils';
-import { invalidateEnrichmentForUpload } from '@/services/replication/classJudgePick';
+import {
+  invalidateEnrichmentForUpload,
+  SET_CLASS_JUDGE_RPC,
+} from '@/services/replication/classJudgePick';
 import { requestPersistentStorage } from '@/lib/persistentStorage';
 import { mutationManager } from '@/services/replication/sharedMutationManager';
 import type { SyncFailedEventDetail } from './replicationSyncFormatters';
@@ -865,6 +868,10 @@ export const ReplicationSyncProvider: React.FC<ReplicationSyncProviderProps> = (
       for (const uploaded of detail.mutations ?? []) {
         if (uploaded.rpcName === MOVE_UP_ENTRY_RPC) {
           void replicatedEntriesTable.settleUploadedMoveUp(uploaded.rowId);
+        }
+        // MYK9-3633: a judge pick's acknowledgement carries no version; read the class back.
+        if (uploaded.rpcName === SET_CLASS_JUDGE_RPC) {
+          void replicatedClassesTable.settleUploadedJudgePick(uploaded.rowId);
         }
       }
       for (const table of tables) invalidateSyncedTable(queryClient, table);

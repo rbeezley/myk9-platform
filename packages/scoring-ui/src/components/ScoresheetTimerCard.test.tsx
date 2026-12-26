@@ -37,9 +37,10 @@ describe('ScoresheetTimerCard with large text', () => {
     );
     expect(screen.getByText('Element Time').parentElement).toHaveClass(
       'order-last',
+      'mt-6',
       'sm:order-none'
     );
-    expect(screen.getByTestId('scoresheet-timer-card')).toHaveClass('flex-col', 'sm:block');
+    expect(screen.getByTestId('scoresheet-timer-card')).toHaveClass('flex', 'flex-col', 'sm:block');
   });
 
   it('keeps timer button labels whole', () => {

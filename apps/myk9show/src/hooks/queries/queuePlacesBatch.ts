@@ -3,8 +3,9 @@
  * entries. This collects those asks and sends them as one request.
  *
  * The batch leaves on the next timer turn, not at once: the askers' equal-length re-count timers
- * fire one after another, and each must be able to join. Only asks made before the request leaves share it. A later ask never joins a request already in
- * flight, so no asker is handed an answer counted before it asked.
+ * fire one after another, and each must be able to join. Only asks made before the request leaves
+ * share it. A later ask never joins a request already in flight, so no asker is handed an answer
+ * counted before it asked.
  */
 
 /** `get_my_entry_queue_places` reads only the first 200 ids of a call. */

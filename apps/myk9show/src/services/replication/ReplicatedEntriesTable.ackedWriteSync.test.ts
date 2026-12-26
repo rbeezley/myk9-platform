@@ -118,8 +118,8 @@ describe('ReplicatedEntriesTable pull after an acknowledged local score (MYK9-10
   });
 
   it('refetches a stuck row by id when the incremental cursor had passed it (MYK9-1055)', async () => {
-    // A first sync of a show per principal is full anyway (receipt-reference
-    // refresh); run it once so the next one is incremental, then use a fresh
+    // A first sync of a show is full; run it once so the next one is
+    // incremental, then use a fresh
     // instance, as an app start would.
     mockServerRows([]);
     await table.sync(SHOW);

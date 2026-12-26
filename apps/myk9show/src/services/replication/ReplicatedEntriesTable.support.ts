@@ -43,20 +43,18 @@ export const ENTRIES_REPLICATION_PAGE_SIZE = 1000;
 const RECEIPT_REFERENCE_REFRESH_VERSION = 1;
 const RECEIPT_REFERENCE_REFRESH_KEY = 'myk9:entries:receipt-reference-refresh';
 
-function receiptReferenceRefreshStorageKey(showId: string, principalId: string): string {
-  return `${RECEIPT_REFERENCE_REFRESH_KEY}:v${RECEIPT_REFERENCE_REFRESH_VERSION}:${principalId}:${showId}`;
+function receiptReferenceRefreshStorageKey(showId: string, accountId: string): string {
+  return `${RECEIPT_REFERENCE_REFRESH_KEY}:v${RECEIPT_REFERENCE_REFRESH_VERSION}:${accountId}:${showId}`;
 }
 
-export function hasReceiptReferenceRefresh(showId: string, principalId: string): boolean {
+export function hasReceiptReferenceRefresh(showId: string, accountId: string): boolean {
   if (typeof localStorage === 'undefined') return false;
-  return (
-    localStorage.getItem(receiptReferenceRefreshStorageKey(showId, principalId)) === 'complete'
-  );
+  return localStorage.getItem(receiptReferenceRefreshStorageKey(showId, accountId)) === 'complete';
 }
 
-export function markReceiptReferenceRefresh(showId: string, principalId: string): void {
+export function markReceiptReferenceRefresh(showId: string, accountId: string): void {
   if (typeof localStorage === 'undefined') return;
-  localStorage.setItem(receiptReferenceRefreshStorageKey(showId, principalId), 'complete');
+  localStorage.setItem(receiptReferenceRefreshStorageKey(showId, accountId), 'complete');
 }
 
 /**

@@ -169,6 +169,28 @@ class Meter {
   }
 }
 
+/**
+ * MYK9-3607: reads of the show's entries that start at the epoch, which is every entry again.
+ * A new device makes them once; its next start must not. The first window is the control that
+ * proves the match still finds them.
+ */
+function expectEveryEntryReadOnce(meter: Meter, cold: string, returning: string) {
+  if (REPORT_ONLY) return;
+  const fromTheEpoch = (window: string) =>
+    meter.events.filter(event => {
+      const url = decodeURIComponent(event.url);
+      return (
+        event.phase === window &&
+        event.method === 'GET' &&
+        url.includes('/view_authenticated_entry_results_replication?') &&
+        url.includes(`show_id=eq.${SHOW_ID}`) &&
+        url.includes('updated_at=gt.1970')
+      );
+    }).length;
+  expect(fromTheEpoch(cold), `${cold}: downloads every entry of the show`).toBeGreaterThan(0);
+  expect(fromTheEpoch(returning), `${returning}: downloads every entry again`).toBe(0);
+}
+
 async function conclude(meter: Meter) {
   const problems: string[] = [];
   const allReports: Array<PhaseSummary & { suggested: { maxApi: number } }> = [];
@@ -240,6 +262,7 @@ test('secretary: startup, returning, idle, open show, messages, reconnect', asyn
     },
     30 * SECOND
   );
+  expectEveryEntryReadOnce(meter, 'secretary-cold-first-minute', 'secretary-returning-reload');
   await conclude(meter);
 });
 
@@ -320,5 +343,10 @@ test('exhibitor: My Entries, run schedule, wizard, idle', async ({ page, context
     20 * SECOND
   );
   await meter.window('exhibitor-steady-idle-60s', () => page.waitForTimeout(60 * SECOND));
+  expectEveryEntryReadOnce(
+    meter,
+    'exhibitor-cold-my-entries-first-minute',
+    'exhibitor-returning-reload'
+  );
   await conclude(meter);
 });

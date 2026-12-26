@@ -1,5 +1,5 @@
 /**
- * Entries replica sync: per-show, per-account download, coalescing and the receipt
+ * Entries replica sync: per-show download, coalescing and the receipt
  * reference refresh (MYK9-2423 split from ReplicatedEntriesTable.ts).
  */
 import { pageEndsRead } from './pagerServerLimit';
@@ -29,14 +29,6 @@ import { ReplicatedEntriesBase } from './ReplicatedEntriesTable.base';
 
 export abstract class ReplicatedEntriesSync extends ReplicatedEntriesBase {
   async sync(syncScopeId: string, options?: Partial<SyncOptions>): Promise<SyncResult> {
-    return this.syncForPrincipal(syncScopeId, 'anonymous', options);
-  }
-
-  async syncForPrincipal(
-    syncScopeId: string,
-    principalId: string,
-    options?: Partial<SyncOptions>
-  ): Promise<SyncResult> {
     const showScopeId = syncScopeId.trim();
     if (!showScopeId) {
       if (!this._hasWarnedMissingShowScope) {
@@ -54,8 +46,7 @@ export abstract class ReplicatedEntriesSync extends ReplicatedEntriesBase {
 
     // Background replication and report reads can request the same show together.
     // Share only the active operation; the next refresh must still contact the server.
-    const syncKey = `${principalId}:${showScopeId}`;
-    const running = this._syncsByShow.get(syncKey);
+    const running = this._syncsByShow.get(showScopeId);
     const forceFullSync = options?.forceFullSync === true;
     // A forced full sync must not be answered by an incremental one already
     // running (MYK9-752): wait that one out, then run its own. Anything shares
@@ -65,7 +56,7 @@ export abstract class ReplicatedEntriesSync extends ReplicatedEntriesBase {
     // own signal stops waiting when that signal aborts; the shared operation
     // is not the joiner's to cancel.
     const signal = options?.signal;
-    const syncKeyArgs = [showScopeId, principalId, options] as const;
+    const syncKeyArgs = [showScopeId, options] as const;
     if (running && !running.signal?.aborted && (running.forced || !forceFullSync)) {
       // A joiner never inherits the owner's cancellation: when the op it joined
       // ended because ITS owner's signal aborted, the joiner (not cancelled)
@@ -84,40 +75,43 @@ export abstract class ReplicatedEntriesSync extends ReplicatedEntriesBase {
     }
     const start = () =>
       signal
-        ? this.syncShow(showScopeId, principalId, forceFullSync, signal)
-        : this.syncShow(showScopeId, principalId, forceFullSync);
+        ? this.syncShow(showScopeId, forceFullSync, signal)
+        : this.syncShow(showScopeId, forceFullSync);
     // Start at once when nothing is running, as before: only a forced sync
     // behind an ordinary one (or any call behind a cancelled one) waits.
     const waited = running ? abortableWait(running.sync.then(noop, noop), signal) : undefined;
     const sync = (waited ? waited.then(start) : start()).finally(() => {
-      if (this._syncsByShow.get(syncKey)?.sync === sync) this._syncsByShow.delete(syncKey);
+      if (this._syncsByShow.get(showScopeId)?.sync === sync) this._syncsByShow.delete(showScopeId);
     });
-    this._syncsByShow.set(syncKey, { sync, forced: forceFullSync, ...(signal ? { signal } : {}) });
+    this._syncsByShow.set(showScopeId, {
+      sync,
+      forced: forceFullSync,
+      ...(signal ? { signal } : {}),
+    });
     return sync;
   }
 
-  private rerun([showScopeId, principalId, options]: readonly [
-    string,
+  private rerun([showScopeId, options]: readonly [
     string,
     Partial<SyncOptions> | undefined,
   ]): Promise<SyncResult> {
-    return this.syncForPrincipal(showScopeId, principalId, options);
+    return this.sync(showScopeId, options);
   }
 
   /**
-   * Settles once every sync of this show running now has settled, its scope's
-   * sync metadata included; null when none is running. Starts nothing. For a
-   * reader that stopped waiting on a bounded refresh (MYK9-1130): recording a
-   * scope as synced notifies no listener, so the reader rechecks from here.
+   * Settles once the sync of this show running now has settled, its scope's sync
+   * metadata included; null when none is running. Starts nothing. For a reader
+   * that stopped waiting on a bounded refresh (MYK9-1130): recording a scope as
+   * synced notifies no listener, so the reader rechecks from here.
    */
   whenShowSyncSettles(showId: string): Promise<void> | null {
-    const running = [...this._syncsByShow]
-      .filter(([key]) => key.endsWith(`:${showId.trim()}`))
-      .map(([, { sync }]) => sync);
-    return running.length > 0 ? Promise.allSettled(running).then(noop) : null;
+    return this._syncsByShow.get(showId.trim())?.sync.then(noop, noop) ?? null;
   }
 
-  async refreshReceiptReferencesForUser(principalId: string): Promise<void> {
+  /** Runs the one-time reference refresh for each saved show this account has not had it for. */
+  async refreshReceiptReferencesForUser(): Promise<void> {
+    const accountId = await this.getCurrentAuthUserId();
+    if (!accountId) return;
     // MYK9-774: getAll() on purpose — maintenance: [] refreshes nothing this
     // pass; receipts keep their current references until the next refresh.
     const localRows = await this.getAll();
@@ -127,19 +121,22 @@ export abstract class ReplicatedEntriesSync extends ReplicatedEntriesBase {
 
     await Promise.all(
       [...showIds]
-        .filter(showId => !hasReceiptReferenceRefresh(showId, principalId))
-        .map(showId => this.syncForPrincipal(showId, principalId))
+        .filter(showId => !hasReceiptReferenceRefresh(showId, accountId))
+        .map(showId => this.sync(showId))
     );
   }
 
   private async syncShow(
     showScopeId: string,
-    principalId: string,
     forceFullSync = false,
     signal?: AbortSignal
   ): Promise<SyncResult> {
     logger.log(`[${this.getTableName()}] Starting sync`);
-    const needsReceiptReferenceRefresh = !hasReceiptReferenceRefresh(showScopeId, principalId);
+    // MYK9-3607: recorded per auth account, the same answer on every start. An account that
+    // cannot be settled forces and records nothing (the engine refuses that pass anyway).
+    const accountId = await this.getCurrentAuthUserId();
+    const needsReceiptReferenceRefresh =
+      accountId !== null && !hasReceiptReferenceRefresh(showScopeId, accountId);
     let remoteRowCount: number | undefined;
     let receiptReferenceColumnObserved = false;
     const confirmedDeletionIds = new Set<string>();
@@ -401,9 +398,11 @@ export abstract class ReplicatedEntriesSync extends ReplicatedEntriesBase {
     if (
       needsReceiptReferenceRefresh &&
       result.success &&
-      (receiptReferenceColumnObserved || remoteRowCount === 0)
+      (receiptReferenceColumnObserved || remoteRowCount === 0) &&
+      // An account that changed during the download read some pages as someone else.
+      (await this.getCurrentAuthUserId()) === accountId
     ) {
-      markReceiptReferenceRefresh(showScopeId, principalId);
+      markReceiptReferenceRefresh(showScopeId, accountId);
     }
 
     if (!result.success && result.error && !isAbortSyncError(result.error)) {

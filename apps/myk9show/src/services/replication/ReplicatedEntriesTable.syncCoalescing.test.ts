@@ -1,5 +1,5 @@
 /**
- * ReplicatedEntriesTable shares one in-flight sync per principal and show, so
+ * ReplicatedEntriesTable shares one in-flight sync per show, so
  * background replication and report reads do not fetch the same show twice. A
  * FORCED full sync (offline readiness prime, MYK9-752) must not be answered by
  * an incremental sync already running: it waits that one out, then runs its
@@ -14,11 +14,7 @@ vi.mock('@/services/database/supabaseClient', () => ({
 
 import { ReplicatedEntriesTable } from './ReplicatedEntriesTable';
 
-type SyncShow = (
-  showId: string,
-  principalId: string,
-  forceFullSync?: boolean
-) => Promise<SyncResult>;
+type SyncShow = (showId: string, forceFullSync?: boolean) => Promise<SyncResult>;
 
 function deferred<T>() {
   let resolve!: (value: T) => void;
@@ -59,7 +55,7 @@ describe('ReplicatedEntriesTable sync coalescing', () => {
     await Promise.all([a, b]);
 
     expect(syncShow).toHaveBeenCalledTimes(1);
-    expect(syncShow).toHaveBeenCalledWith('show-1', 'anonymous', false);
+    expect(syncShow).toHaveBeenCalledWith('show-1', false);
   });
 
   it('a forced sync waits out the incremental one running, then runs its own', async () => {
@@ -73,7 +69,7 @@ describe('ReplicatedEntriesTable sync coalescing', () => {
     first.resolve(ok());
     await Promise.all([incremental, forced]);
     expect(syncShow).toHaveBeenCalledTimes(2);
-    expect(syncShow).toHaveBeenLastCalledWith('show-1', 'anonymous', true);
+    expect(syncShow).toHaveBeenLastCalledWith('show-1', true);
   });
 
   it('a forced sync still runs when the one it waited out failed', async () => {
@@ -84,7 +80,7 @@ describe('ReplicatedEntriesTable sync coalescing', () => {
 
     first.reject(new Error('Failed to fetch'));
     await Promise.all([incremental, forced]);
-    expect(syncShow).toHaveBeenLastCalledWith('show-1', 'anonymous', true);
+    expect(syncShow).toHaveBeenLastCalledWith('show-1', true);
   });
 
   it('later ordinary callers share the forced run', async () => {
@@ -135,7 +131,7 @@ describe('ReplicatedEntriesTable sync coalescing', () => {
       first.reject(new DOMException('Aborted', 'AbortError'));
       await Promise.all([aborted, retry]);
       expect(syncShow).toHaveBeenCalledTimes(2);
-      expect(syncShow).toHaveBeenLastCalledWith('show-1', 'anonymous', false, next.signal);
+      expect(syncShow).toHaveBeenLastCalledWith('show-1', false, next.signal);
     });
 
     it('a signal-less caller does not join an aborted operation either', async () => {
@@ -165,7 +161,7 @@ describe('ReplicatedEntriesTable sync coalescing', () => {
 
       await expect(report).resolves.toMatchObject({ success: true });
       expect(syncShow).toHaveBeenCalledTimes(2);
-      expect(syncShow).toHaveBeenLastCalledWith('show-1', 'anonymous', false);
+      expect(syncShow).toHaveBeenLastCalledWith('show-1', false);
     });
 
     it('a forced signal-less joiner keeps its full sync when the operation it joined aborts', async () => {
@@ -183,7 +179,7 @@ describe('ReplicatedEntriesTable sync coalescing', () => {
       await owner;
 
       await expect(prime).resolves.toMatchObject({ success: true });
-      expect(syncShow).toHaveBeenLastCalledWith('show-1', 'anonymous', true);
+      expect(syncShow).toHaveBeenLastCalledWith('show-1', true);
     });
 
     it('a caller joining a live operation stops waiting when its own signal aborts', async () => {
@@ -214,11 +210,11 @@ describe('ReplicatedEntriesTable sync coalescing', () => {
       expect(syncShow).toHaveBeenCalledTimes(1);
     });
 
-    it("settles with the running sync of that show, any principal's, and not another show's", async () => {
+    it("settles with the running sync of that show, and not another show's", async () => {
       const mine = deferred<SyncResult>();
       const other = deferred<SyncResult>();
       syncShow.mockReturnValueOnce(mine.promise).mockReturnValueOnce(other.promise);
-      const running = table.syncForPrincipal('show-1', 'user-1').catch(() => undefined);
+      const running = table.sync('show-1').catch(() => undefined);
       void table.sync('show-2');
 
       const settled = vi.fn();

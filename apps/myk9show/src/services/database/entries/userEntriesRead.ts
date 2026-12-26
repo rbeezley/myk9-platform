@@ -354,7 +354,7 @@ export const getUserEntries = async (userId: string): Promise<UserEntriesResult>
       noteArmbandCatchUp(catchUp, attendanceAccountId, namedShowIds);
     }
     if (typeof replicatedEntriesTable.refreshReceiptReferencesForUser === 'function') {
-      void replicatedEntriesTable.refreshReceiptReferencesForUser(userId).catch(error => {
+      void replicatedEntriesTable.refreshReceiptReferencesForUser().catch(error => {
         logger.warn('My Entries receipt-reference refresh failed', 'database', {
           error: error instanceof Error ? error.message : String(error),
         });

@@ -30,7 +30,7 @@ describe('entry sync concurrency', () => {
     const table = new ReplicatedEntriesTable();
     const first = table.sync('show-1');
     const second = table.sync(' show-1 ');
-    expect(syncReplicatedTable).toHaveBeenCalledTimes(1);
+    await vi.waitFor(() => expect(syncReplicatedTable).toHaveBeenCalledTimes(1));
     finish(result);
     await expect(Promise.all([first, second])).resolves.toEqual([result, result]);
     vi.mocked(syncReplicatedTable).mockResolvedValue(result);
@@ -48,7 +48,7 @@ describe('entry sync concurrency', () => {
     const table = new ReplicatedEntriesTable();
     const first = table.sync('show-1');
     const second = table.sync('show-2');
-    expect(syncReplicatedTable).toHaveBeenCalledTimes(2);
+    await vi.waitFor(() => expect(syncReplicatedTable).toHaveBeenCalledTimes(2));
     expect(vi.mocked(syncReplicatedTable).mock.calls.map(call => call[2])).toEqual([
       { value: 'show-1' },
       { value: 'show-2' },

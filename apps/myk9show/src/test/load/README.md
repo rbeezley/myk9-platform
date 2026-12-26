@@ -345,10 +345,12 @@ dogs, 792 registrations, 266 armbands. No real show looks like that, except brie
 change, and it added 1 to 2 MB of false load per device per pass. `supabase/seed-load-age-rows.sql`
 runs after the other seed files and spreads the seeded rows into the past two minutes apart. The
 entry-results view also dates an entry by the tied people and profiles, the privacy epoch and the
-reader's last role change. Account rows are never written, so the file fails the run if a seeded row
-is still fresh or one of those changed in the last 7 minutes (run again later). The restore rewrites
-the seeded rows with fresh times. Runs from workload
-`g9-readers-6` on are therefore not comparable with earlier ones.
+reader's last role change or expiry. People and profiles are never written, so the file fails the
+run if a seeded row is still fresh or one of those changed in the last 7 minutes (run again later).
+Only rows a reseed rewrites are aged: the permanent club demo and show-day fixture shows are left
+alone, so an account in one of those still re-reads that small show. The restore stamps the seeded
+rows fresh again. Runs from workload `g9-readers-6` on are therefore not comparable with earlier
+ones.
 
 The browser runner scores deterministic entries through the live scoresheet,
 changes check-in through the live status dialog, samples request/page metrics,

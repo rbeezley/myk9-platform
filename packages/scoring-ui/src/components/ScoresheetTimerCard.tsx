@@ -53,12 +53,12 @@ export const ScoresheetTimerCard: React.FC<ScoresheetTimerCardProps> = ({
   recovery,
   children,
 }) => (
-  <Card className="relative overflow-hidden p-3" data-testid="scoresheet-timer-card">
+  <Card className="relative overflow-hidden p-2 sm:p-3" data-testid="scoresheet-timer-card">
     {above}
     {/* INTENT: nothing here may wrap by content width. "Remaining: 2:54.72" is
         wider than "Max Time: 3:00", so a wrapping row moves Stop away from where
         the judge just tapped Start. Phones always stack (MYK9-3611). */}
-    <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between sm:gap-3">
       <div>
         {label && (
           <div className="text-xs uppercase leading-none tracking-wider text-muted-foreground">
@@ -75,7 +75,7 @@ export const ScoresheetTimerCard: React.FC<ScoresheetTimerCardProps> = ({
       </div>
     </div>
     {progress}
-    <div className="mt-2 flex flex-wrap gap-2">{children}</div>
+    <div className="mt-1 flex flex-wrap gap-2 sm:mt-2">{children}</div>
     {recoveryNotice(recovery ?? null) && (
       <p
         role="status"

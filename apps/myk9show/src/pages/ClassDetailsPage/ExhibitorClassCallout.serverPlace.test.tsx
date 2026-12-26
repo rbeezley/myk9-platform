@@ -51,8 +51,11 @@ describe('ExhibitorClassCallout with a server place in line', () => {
     online = true;
     onlineManager.setOnline(true);
   });
-  afterEach(() => {
+  afterEach(async () => {
+    // Coming back online resumes a paused query, and its request leaves one timer turn later
+    // (MYK9-3605): wait for it here, so it is not counted against the next test.
     onlineManager.setOnline(true);
+    await new Promise(r => setTimeout(r, 20));
   });
 
   it('says "Next up" when the server counts the dog first in line', async () => {

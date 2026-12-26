@@ -59,6 +59,8 @@ interface CloseOutShowActionProps {
   flaggedPulls: CloseoutFlaggedPulls;
   /** Entry forms with payment due, from the same entries read (MYK9-2552). Absent: not listed. */
   paymentDue?: PaymentDueRead | undefined;
+  /** Payments saved on this device, not confirmed (MYK9-2480); `null` = unreadable. */
+  deskPayments?: number | null | undefined;
   /** The Finish list's rows, for its release lines (MYK9-2810). */
   resultsRows?: readonly ResultsClassRow[] | undefined;
   /** Whether `resultsRows` could be read (loading and failed list their own concern). */
@@ -156,6 +158,7 @@ export function CloseOutShowAction({
   scoreChanges,
   flaggedPulls,
   paymentDue,
+  deskPayments,
   resultsRows,
   resultsState,
 }: CloseOutShowActionProps) {
@@ -174,11 +177,13 @@ export function CloseOutShowAction({
         scoreChanges,
         flaggedPulls,
         paymentDue,
+        deskPayments,
         resultsRows,
         resultsState,
       }),
     [
       classes,
+      deskPayments,
       entries,
       flaggedPulls,
       incidents,

@@ -61,6 +61,8 @@ export interface CloseoutReadinessInput {
   flaggedPulls?: WhatIsLeftInput['flaggedPulls'];
   /** Entry forms with payment due, from `useCloseoutPaymentDue` (MYK9-2552). Absent: not listed. */
   paymentDue?: WhatIsLeftInput['paymentDue'];
+  /** Payments saved on this device, not confirmed (MYK9-2480). Absent: not listed. */
+  deskPayments?: WhatIsLeftInput['deskPayments'];
   /**
    * The Results tab's rows (`useResultsTabData`): the release facts (posted, printed, judge's
    * initials) the Finish list reads, so the close step lists the same lines (MYK9-2810). Absent:
@@ -125,6 +127,7 @@ export function buildCloseoutReadiness(input: CloseoutReadinessInput): CloseoutR
     scoreChanges: input.scoreChanges,
     flaggedPulls: input.flaggedPulls,
     paymentDue: input.paymentDue,
+    deskPayments: input.deskPayments,
   });
   // Same shape as the flagged-pull and payment lines: a read that has not produced data lists
   // its own "checking" or "could not check" concern and is recorded with no count (MYK9-2810).

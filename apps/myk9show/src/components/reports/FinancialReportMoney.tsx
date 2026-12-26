@@ -133,15 +133,15 @@ export function FormFooter({
 }
 
 /**
- * MYK9-2480: cash and check taken on this device that the server has not confirmed is not in the
- * report's totals (they are the server's). Printed beside the other warnings so the paper says so.
+ * MYK9-2480: cash and check taken on this device that the server has not confirmed may be missing
+ * from the report's totals (they are the server's): one may be recorded with its answer lost. Printed beside the other warnings so the paper says so.
  */
 export function DeskPaymentsNotInTotals({ tally }: { tally: DeskPaymentTally | undefined }) {
   if (!tally || tally.status === 'loading') return null;
   if (tally.status === 'unknown') {
     return (
       <p role="status" className="report-warning" data-testid="report-desk-payments">
-        Payments saved on this device could not be read, so these totals may be missing cash or
+        Payments saved on this device could not be read, so these totals may not include cash or
         checks taken on it.
       </p>
     );
@@ -152,20 +152,21 @@ export function DeskPaymentsNotInTotals({ tally }: { tally: DeskPaymentTally | u
   if (mine > 0) {
     parts.push(
       mine === 1
-        ? `1 cash or check payment (${formatFee(tally.amount)}) saved on this device is not confirmed yet and is not in these totals.`
-        : `${mine} cash or check payments (${formatFee(tally.amount)}) saved on this device are not confirmed yet and are not in these totals.`
+        ? `1 cash or check payment (${formatFee(tally.amount)}) saved on this device is not confirmed yet, so these totals may not include it.`
+        : `${mine} cash or check payments (${formatFee(tally.amount)}) saved on this device are not confirmed yet, so these totals may not include them.`
     );
   }
   if (tally.others > 0) {
+    const one = tally.others === 1;
     parts.push(
-      tally.others === 1
-        ? '1 payment saved on this device by another account is not in these totals either.'
-        : `${tally.others} payments saved on this device by another account are not in these totals either.`
+      mine > 0
+        ? `${tally.others} more, saved on this device by another account, ${one ? 'is' : 'are'} not confirmed either.`
+        : `${one ? '1 payment' : `${tally.others} payments`} saved on this device by another account ${one ? 'is' : 'are'} not confirmed yet, so these totals may not include ${one ? 'it' : 'them'}.`
     );
   }
   return (
     <p role="status" className="report-warning" data-testid="report-desk-payments">
-      {parts.join(' ')} Close the show lists them.
+      {parts.join(' ')} Do not add them by hand: Close the show lists them until they are confirmed.
     </p>
   );
 }

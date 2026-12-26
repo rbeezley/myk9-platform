@@ -137,3 +137,21 @@ describe('invalidateSyncedTable (MYK9-2479)', () => {
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['show-payments'] });
   });
 });
+
+describe('invalidateSyncedTable (MYK9-2480)', () => {
+  it("reaches an open Financial Report's money when a desk payment uploads, and nothing else under shows", async () => {
+    const queryClient = new QueryClient();
+    const report = vi.fn(async () => 'money');
+    const entries = vi.fn(async () => 'entries');
+    await queryClient.fetchQuery({
+      queryKey: ['shows', 'show-1', 'financial-report-forms'],
+      queryFn: report,
+    });
+    await queryClient.fetchQuery({ queryKey: ['shows', 'show-1', 'entries'], queryFn: entries });
+    invalidateSyncedTable(queryClient, 'show_payments');
+    expect(
+      queryClient.getQueryState(['shows', 'show-1', 'financial-report-forms'])?.isInvalidated
+    ).toBe(true);
+    expect(queryClient.getQueryState(['shows', 'show-1', 'entries'])?.isInvalidated).toBe(false);
+  });
+});

@@ -558,12 +558,12 @@ describe('FinancialReport', () => {
   describe('payments saved on this device', () => {
     const tally = { status: 'ready', waiting: 1, needsAction: 1, amount: 45, others: 1 } as const;
 
-    it('prints how many and how much are not in the totals, without changing them', () => {
+    it('prints how many and how much the totals may not include, without changing them', () => {
       render(
         <FinancialReport {...baseProps} {...withMoney([JANE, BOB])} deskPaymentsOnDevice={tally} />
       );
       expect(screen.getByTestId('report-desk-payments')).toHaveTextContent(
-        '2 cash or check payments ($45.00) saved on this device are not confirmed yet and are not in these totals. 1 payment saved on this device by another account is not in these totals either. Close the show lists them.'
+        '2 cash or check payments ($45.00) saved on this device are not confirmed yet, so these totals may not include them. 1 more, saved on this device by another account, is not confirmed either. Do not add them by hand: Close the show lists them until they are confirmed.'
       );
     });
 

@@ -11,8 +11,14 @@ export function invalidateSyncedTable(queryClient: QueryClient, tableName: strin
   void queryClient.invalidateQueries({ queryKey: [tableName] });
   // MYK9-2479: a saved desk payment reached the ledger; closeout and the forms read it under
   // `['show-payments', showId]`, whichever screen is open.
-  if (tableName === 'show_payments')
+  if (tableName === 'show_payments') {
     void queryClient.invalidateQueries({ queryKey: ['show-payments'] });
+    // MYK9-2480: an open Financial Report reads its money again too (any show's).
+    void queryClient.invalidateQueries({
+      predicate: query =>
+        query.queryKey[0] === 'shows' && query.queryKey[2] === 'financial-report-forms',
+    });
+  }
   if (tableName === 'classes') void refreshSelfCheckinAfterClassSync(queryClient);
 }
 

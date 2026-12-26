@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { emptyEntryRemovalCounts } from '@/features/payments/pullReconciliation';
 import { summarizeCloseoutStatus } from '@/features/show-workbench/showCloseoutStatus';
+import { buildCloseoutReadiness } from '@/features/show-workbench/showCloseOutShow';
 import type { DevicePayment } from '../deskPaymentDevice';
 import { deskPaymentTallyCount, tallyDeskPayments } from '../deskPaymentTally';
 
@@ -80,5 +81,39 @@ describe('close step chip with payments saved on this device (MYK9-2480)', () =>
     expect(summarizeCloseoutStatus({ ...base, deskPaymentsOnDevice: 0 }).label).toBe(
       'Ready to close'
     );
+  });
+});
+
+describe('closing the show with payments saved on this device (MYK9-2480)', () => {
+  const CLEAN = {
+    classes: [
+      { id: 'class-1', trialId: 'trial-1', status: 'in_progress', entryCount: 1, scoredCount: 1 },
+    ],
+    trials: [{ id: 'trial-1', status: 'in_progress' }],
+    entries: [],
+    incidents: { reportableCount: 0, urgentCount: 0 },
+    submissions: [{ status: 'sent' }],
+  };
+
+  it('lists them as a concern and records them on the close note', () => {
+    const readiness = buildCloseoutReadiness({ ...CLEAN, deskPayments: 2 });
+    expect(readiness.concernItems).toEqual([
+      {
+        kind: 'desk-payments',
+        text: '2 payments saved on this device are not confirmed. They are listed above.',
+      },
+    ]);
+    expect(readiness.openLines).toEqual([{ key: 'desk-payments', count: 2 }]);
+  });
+
+  it('says it could not read them, never that none are left', () => {
+    const readiness = buildCloseoutReadiness({ ...CLEAN, deskPayments: null });
+    expect(readiness.hasConcerns).toBe(true);
+    expect(readiness.openLines).toEqual([{ key: 'desk-payments', count: null }]);
+  });
+
+  it('raises nothing when none are saved, or when the caller does not look', () => {
+    expect(buildCloseoutReadiness({ ...CLEAN, deskPayments: 0 }).hasConcerns).toBe(false);
+    expect(buildCloseoutReadiness(CLEAN).hasConcerns).toBe(false);
   });
 });

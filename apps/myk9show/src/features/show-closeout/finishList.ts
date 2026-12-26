@@ -202,6 +202,16 @@ function itemFor(
         href: line.open === null ? null : getShowPaymentDueHref(showId),
         label: line.label,
       };
+    case 'desk-payments':
+      // MYK9-2480: listed on the close step itself, where each payment has its actions.
+      if (line.open === false) return null;
+      return {
+        key: line.key,
+        state: line.open === null ? 'unknown' : 'open',
+        opensClassList: false,
+        href: getResultsStepHref(showId, 'close'),
+        label: line.label,
+      };
     case 'pending-review':
       // MYK9-2752: listed while an entry waits, linked to the Entries review queue Show Desk's
       // "Review N entries" opens, so the three surfaces count and open the same entries.

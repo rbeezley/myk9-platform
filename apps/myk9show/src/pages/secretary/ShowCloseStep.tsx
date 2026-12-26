@@ -35,7 +35,10 @@ export default function ShowCloseStep() {
   // MYK9-2480: payments saved on this device are listed from the device alone, above every read
   // below that can fail, so the Show Desk line always lands on them.
   const deskTally = useShowDeskPaymentTally(showId);
-  const deskPayments = showId ? (
+  // Not read yet: no line (it settles in a moment); unreadable: a "could not read" concern.
+  const deskPayments =
+    deskTally.status === 'loading' ? undefined : deskPaymentTallyCount(deskTally);
+  const deskPaymentsList = showId ? (
     <ShowDeskPaymentsOnDevice showId={showId} payerByForm={inputs.payerByForm} />
   ) : null;
   const { flaggedPulls } = inputs;
@@ -59,11 +62,13 @@ export default function ShowCloseStep() {
             scoreChanges,
             flaggedPulls,
             paymentDue,
+            deskPayments,
             resultsRows: results.rows,
             resultsState: results.readState,
           }).concerns.length,
     [
       classes,
+      deskPayments,
       entries,
       flaggedPulls,
       incidents,
@@ -81,7 +86,7 @@ export default function ShowCloseStep() {
   if (inputs.showLoading || !show || inputs.entriesLoading) {
     return (
       <div className="space-y-4">
-        {deskPayments}
+        {deskPaymentsList}
         <LoadingSkeleton variant="cards" count={2} />
       </div>
     );
@@ -90,7 +95,7 @@ export default function ShowCloseStep() {
   if (!schedule.hasConfirmedSnapshot && (schedule.readFailed || schedule.readPending)) {
     return (
       <div className="space-y-4">
-        {deskPayments}
+        {deskPaymentsList}
         <ShowDeskScheduleUnavailable
           hasConfirmedSnapshot={schedule.hasConfirmedSnapshot}
           readFailed={schedule.readFailed}
@@ -106,7 +111,7 @@ export default function ShowCloseStep() {
   if (inputs.entriesFailed) {
     return (
       <div className="space-y-4">
-        {deskPayments}
+        {deskPaymentsList}
         <ShowDeskEntriesFailed
           pausedWhat="The counts for closing the show are"
           onRetry={inputs.retryEntries}
@@ -117,7 +122,7 @@ export default function ShowCloseStep() {
 
   return (
     <div className="space-y-4">
-      {deskPayments}
+      {deskPaymentsList}
       <ShowDeskScheduleRefreshWarning
         hasConfirmedSnapshot={schedule.hasConfirmedSnapshot}
         readFailed={schedule.readFailed}
@@ -131,7 +136,7 @@ export default function ShowCloseStep() {
         flaggedPulls={flaggedPulls}
         paymentDue={inputs.paymentDue}
         openLineCount={openLineCount}
-        deskPaymentsOnDevice={deskPaymentTallyCount(deskTally)}
+        deskPaymentsOnDevice={deskPayments}
       />
       <CloseOutShowAction
         show={{ id: show.id, status: show.status }}
@@ -143,6 +148,7 @@ export default function ShowCloseStep() {
         scoreChanges={inputs.scoreChanges}
         flaggedPulls={flaggedPulls}
         paymentDue={inputs.paymentDue}
+        deskPayments={deskPayments}
         resultsRows={results.rows}
         resultsState={results.readState}
       />

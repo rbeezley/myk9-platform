@@ -112,15 +112,19 @@ export function useShowCloseoutInputs(showId: string | undefined) {
     [incidentsData]
   );
   const deskWindow = useShowDeskCollectionWindow(show?.startDate, show?.endDate, showTrials);
-  // MYK9-2480: who each entry form belongs to, for the payments saved on this device.
+  // MYK9-2480: each entry form's name for the payments saved on this device: the one the Entry
+  // Forms card shows (the resolved handler, person or typed), so the link lands on a card with the
+  // same name. A form whose entries agree on no single name gets none (the line says "Entry form").
   const payerByForm = useMemo(() => {
-    const names = new Map<string, string>();
+    const names = new Map<string, string | null>();
     for (const entry of showEntries) {
-      if (entry.registration_id && entry.handler && !names.has(entry.registration_id)) {
-        names.set(entry.registration_id, entry.handler);
-      }
+      if (!entry.registration_id) continue;
+      const name = (entry.handler_identity?.name ?? entry.handler ?? '').trim() || null;
+      const seen = names.get(entry.registration_id);
+      if (seen === undefined) names.set(entry.registration_id, name);
+      else if (seen !== name) names.set(entry.registration_id, null);
     }
-    return names;
+    return new Map([...names].flatMap(([form, name]) => (name ? [[form, name] as const] : [])));
   }, [showEntries]);
 
   return {

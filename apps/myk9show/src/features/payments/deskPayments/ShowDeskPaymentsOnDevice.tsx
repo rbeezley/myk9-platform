@@ -59,8 +59,8 @@ export function ShowDeskPaymentsOnDevice({
         <>
           <p className="mt-1 text-sm text-muted-foreground">
             {summary.length > 0 ? `${summary.join(', ')}. ` : ''}
-            These are not in the payment totals until the server confirms them. Keep this device
-            until they are confirmed.
+            Until the server confirms them, the payment totals may not include them. Do not record
+            them again, and keep this device until they are confirmed.
           </p>
           <ul className="mt-3 space-y-3 text-sm">
             {mine.map(payment => (

@@ -1,4 +1,4 @@
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, it, expect, vi } from 'vitest';
 import { AKCScentWorkLiveScoresheet } from './scoresheets/AKC/AKCScentWorkLiveScoresheet';
@@ -104,6 +104,9 @@ describe('Score Confirmation while the score is being sent', () => {
     await user.keyboard('{Escape}');
     expect(onSubmit).toHaveBeenCalledTimes(1);
     expect(confirm).toBeDisabled();
+    expect(
+      within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' })
+    ).toBeDisabled();
     expect(screen.getByRole('dialog')).toBeInTheDocument();
   });
 });

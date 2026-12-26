@@ -51,6 +51,8 @@ const REGRESSION_SPECS = [
   '**/show/atShowJudgeScoring.spec.ts',
   // MYK9-1656: the scoresheet under every registry; hermetic reads, no writes.
   '**/show/atShowScoresheetRegistries.spec.ts',
+  // MYK9-3613: Tab and Shift+Tab stay inside Score Confirmation; never submits.
+  '**/show/atShowScoreConfirmationFocus.spec.ts',
   '**/show/atShowOfflineScoring.spec.ts',
   // MYK9-1487: two-device offline OCC conflict on a disposable entry; skips unless isolated.
   '**/show/atShowMultiDeviceOfflineSync.spec.ts',

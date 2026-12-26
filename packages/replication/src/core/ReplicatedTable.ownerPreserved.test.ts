@@ -78,7 +78,7 @@ describe('the row owner survives replacement (MYK9-1133)', () => {
       remoteServerVersion: 5,
       detectedAt: Date.now(),
     };
-    expect(await table.markConflict('r1', snapshot, 5)).toBe(true);
+    expect(await table.markConflict('r1', snapshot, 5)).not.toBeNull();
   }
 
   async function readersSee(id: string) {

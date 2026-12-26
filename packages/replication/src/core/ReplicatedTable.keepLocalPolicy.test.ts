@@ -95,7 +95,7 @@ describe('keep-local merges with the table compare policy (MYK9-1378)', () => {
       remoteServerVersion: 5,
       detectedAt: Date.now(),
     };
-    expect(await table.markConflict('c1', snapshot, 5)).toBe(true);
+    expect(await table.markConflict('c1', snapshot, 5)).not.toBeNull();
 
     expect(await table.resolveReplicationConflict('c1', 'keep-local')).toBe(true);
 

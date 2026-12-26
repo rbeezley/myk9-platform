@@ -7,12 +7,13 @@ import { localIsoDate, type JudgeClass } from '../judgeStatsUtils';
 // MYK9-3597: the whole page against the real query, so a failed read and its retry
 // move the header and the body together.
 const mockRead = vi.hoisted(() => vi.fn());
+const mockAuth = vi.hoisted(() => ({ current: {} as Record<string, unknown> }));
 
 vi.mock('@/services/database/_shared/replication-fallback', () => ({
   withReplicationFallback: () => mockRead(),
 }));
 vi.mock('@/hooks/useAuthContext', () => ({
-  useAuthContext: () => ({ user: { id: 'user-1' }, firstName: 'Pat', personId: 'person-1' }),
+  useAuthContext: () => ({ user: { id: 'user-1' }, firstName: 'Pat', ...mockAuth.current }),
 }));
 vi.mock('@/services/AuditService', () => ({
   auditService: { log: vi.fn().mockResolvedValue(undefined) },
@@ -52,6 +53,7 @@ const makeAssignment = (overrides: Partial<JudgeClass> = {}): JudgeClass => ({
 describe('JudgeDashboard when the read fails', () => {
   beforeEach(() => {
     mockRead.mockReset();
+    mockAuth.current = { personId: 'person-1' };
   });
 
   it('claims nothing about today, then shows the day after Try again succeeds', async () => {
@@ -114,5 +116,59 @@ describe('JudgeDashboard when the read fails', () => {
     await user.click(screen.getByRole('button', { name: /^past/i }));
     expect(screen.queryByText(/no past classes/i)).not.toBeInTheDocument();
     expect(screen.getAllByText('Nothing here in what loaded last.')).toHaveLength(2);
+  });
+});
+
+describe('JudgeDashboard with no person id (MYK9-3603)', () => {
+  const retry = vi.fn();
+  const lookup = (fetching: boolean, failed: boolean) => ({
+    personId: null,
+    personIdentityState: 'unresolved',
+    personIdentityLookup: { fetching, failed, retry },
+  });
+
+  beforeEach(() => {
+    mockRead.mockReset().mockResolvedValue([]);
+    retry.mockReset();
+    mockAuth.current = lookup(false, true);
+  });
+
+  it('offers Try again when the lookup failed, and keeps the block while it runs', async () => {
+    const { user, rerender } = render(<JudgeDashboard />);
+
+    expect(screen.getByText(/we couldn.t load your assignments/i)).toBeInTheDocument();
+    expect(screen.queryByText(/loading your assignments/i)).not.toBeInTheDocument();
+
+    retry.mockImplementation(() => {
+      mockAuth.current = lookup(true, false);
+    });
+    await user.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(retry).toHaveBeenCalledTimes(1);
+    rerender(<JudgeDashboard />);
+    expect(screen.getByRole('button', { name: 'Trying again…' })).toBeInTheDocument();
+
+    mockAuth.current = { personId: 'person-1', personIdentityState: 'resolved' };
+    rerender(<JudgeDashboard />);
+    expect(await screen.findByText('No classes today')).toBeInTheDocument();
+    expect(screen.queryByText(/we couldn.t load/i)).not.toBeInTheDocument();
+  });
+
+  it('says so when the account has no person record', () => {
+    mockAuth.current = { ...lookup(false, false), personIdentityState: 'missing' };
+
+    render(<JudgeDashboard />);
+
+    expect(screen.getByText(/isn.t linked to a person record/i)).toBeInTheDocument();
+    expect(screen.queryByText(/loading your assignments/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/no judging assignments/i)).not.toBeInTheDocument();
+  });
+
+  it('keeps loading while the lookup can still answer', () => {
+    mockAuth.current = lookup(true, false);
+
+    render(<JudgeDashboard />);
+
+    expect(screen.getAllByText('Loading your assignments…').length).toBeGreaterThan(0);
+    expect(screen.queryByRole('button', { name: /try again/i })).not.toBeInTheDocument();
   });
 });

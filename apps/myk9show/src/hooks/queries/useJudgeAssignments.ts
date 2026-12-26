@@ -1,4 +1,6 @@
+import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { useOnlineStatus } from '@/lib/networkUtils';
 import { supabase } from '@/services/database/supabaseClient';
 import { useAuthContext } from '@/hooks/useAuthContext';
 import { queryKeys } from '@/lib/queryClient';
@@ -296,13 +298,22 @@ export interface JudgeAssignmentsResult {
   isError: boolean;
   error: string | null;
   refetch: () => void;
+  /** Set while there is no person to read for and waiting will not supply one (MYK9-3603). */
+  identity: {
+    problem: 'missing' | 'failed' | null;
+    retrying: boolean;
+    /** Left out when pressing could do nothing (no connection). */
+    retry: (() => void) | undefined;
+  };
 }
 
 /** All confirmed/invited class assignments for the signed-in judge, sorted by scheduled time. */
 export function useJudgeAssignments(): JudgeAssignmentsResult {
   // `personId`, not `userWithRoles.databaseUserId`: it is cached on the device, so a
   // cold offline start still knows whose classes to read (MYK9-3512).
-  const { personId } = useAuthContext();
+  const { personId, personIdentityState, personIdentityLookup } = useAuthContext();
+  const isOnline = useOnlineStatus();
+  const [askedAgain, setAskedAgain] = useState(false);
 
   const { data, isPending, isFetching, isError, error, refetch } = useQuery({
     queryKey: queryKeys.judges.assignments(personId ?? ''),
@@ -315,6 +326,23 @@ export function useJudgeAssignments(): JudgeAssignmentsResult {
     queryFn: () => fetchJudgeAssignments(personId ?? ''),
   });
 
+  // With no person the read is switched off and stays pending. A missing record is
+  // an answer; a failed or offline lookup counts only once nothing is in flight. A
+  // retry the judge asked for keeps the failure on screen while it runs.
+  const retrying = !personId && askedAgain && personIdentityLookup?.fetching === true;
+  const problem = personId
+    ? null
+    : personIdentityState === 'missing'
+      ? ('missing' as const)
+      : retrying ||
+          (!personIdentityLookup?.fetching && (personIdentityLookup?.failed || !isOnline))
+        ? ('failed' as const)
+        : null;
+  const retryIdentity = () => {
+    setAskedAgain(true);
+    personIdentityLookup?.retry();
+  };
+
   // Loading means "not answered yet", so the empty state only follows a real
   // answer (MYK9-3512). `isPending` covers the disabled query while personId
   // is still resolving, and a retry React Query is holding back; its `isLoading`
@@ -326,5 +354,6 @@ export function useJudgeAssignments(): JudgeAssignmentsResult {
     isError,
     error: error instanceof Error ? error.message : error ? String(error) : null,
     refetch,
+    identity: { problem, retrying, retry: isOnline ? retryIdentity : undefined },
   };
 }

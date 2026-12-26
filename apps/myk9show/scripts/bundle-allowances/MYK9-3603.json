@@ -1,0 +1,5 @@
+{
+  "issue": "MYK9-3603",
+  "kb": 1,
+  "reason": "The judge home explains a failed or missing person lookup instead of loading forever."
+}

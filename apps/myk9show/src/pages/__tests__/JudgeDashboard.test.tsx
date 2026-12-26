@@ -91,6 +91,7 @@ const hookState = (overrides: Record<string, unknown> = {}) => ({
   isError: false,
   error: null,
   refetch: vi.fn(),
+  identity: { problem: null, retrying: false, retry: vi.fn() },
   ...overrides,
 });
 

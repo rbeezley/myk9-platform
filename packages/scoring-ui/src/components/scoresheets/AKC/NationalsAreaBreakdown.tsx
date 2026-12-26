@@ -31,10 +31,10 @@ export const NationalsAreaBreakdown: React.FC<{
         {areas.map((area, i) => (
           <div
             key={i}
-            className="flex items-center justify-between rounded-lg bg-muted/50 px-3 py-1.5 text-sm"
+            className="flex flex-wrap items-center justify-between gap-x-3 rounded-lg bg-muted/50 px-3 py-1.5 text-sm"
           >
             <span className="font-medium">{area.areaName}</span>
-            <div className="flex items-center gap-3">
+            <div className="ml-auto flex items-center gap-3">
               <span className="font-mono">{area.time || '--:--'}</span>
               <span className="text-green-600">
                 +{(correctAlerts[i] ?? 0) * CORRECT_ALERT_POINTS}

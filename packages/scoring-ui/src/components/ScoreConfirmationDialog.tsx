@@ -100,7 +100,7 @@ export const ScoreConfirmationDialog: React.FC<ScoreConfirmationDialogProps> = (
           {
             label: `${resultLabel(result)} Reason`,
             value: reason?.trim(),
-            className: cn('min-w-0 break-words text-right', result && RESULT_CLASS[result]),
+            className: cn(result && RESULT_CLASS[result]),
           },
         ]
       : []),
@@ -163,12 +163,15 @@ export const ScoreConfirmationDialog: React.FC<ScoreConfirmationDialogProps> = (
                 {allRows.map((row, i) => (
                   <div
                     key={`${row.label}-${i}`}
-                    className="flex items-baseline justify-between gap-4 border-b border-border py-2"
+                    className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b border-border py-2"
                   >
-                    <span className="flex-shrink-0 text-lg text-muted-foreground">{row.label}</span>
+                    <span className="min-w-0 break-words text-lg text-muted-foreground">
+                      {row.label}
+                    </span>
                     <span
                       className={cn(
-                        'text-2xl font-semibold',
+                        // Too wide to sit beside its label: takes its own line (MYK9-3612).
+                        'ml-auto min-w-0 max-w-full break-words text-right text-2xl font-semibold',
                         row.mono && 'font-mono',
                         row.label === 'Result' && result && RESULT_CLASS[result],
                         row.className
@@ -183,17 +186,18 @@ export const ScoreConfirmationDialog: React.FC<ScoreConfirmationDialogProps> = (
               {children}
             </div>
 
-            <div className="flex gap-3 pt-1">
+            {/* Side by side when both labels fit, a full row each when not (MYK9-3612). */}
+            <div className="flex flex-wrap gap-3 pt-1">
               <Button
                 variant="outline"
-                className="h-12 flex-1"
+                className="h-auto min-h-12 flex-1 basis-32"
                 onClick={onCancel}
                 disabled={isSubmitting}
               >
                 Cancel
               </Button>
               <Button
-                className="h-12 flex-1"
+                className="h-auto min-h-12 flex-1 basis-32"
                 onClick={onConfirm}
                 disabled={isSubmitting}
                 data-testid="confirm-submit-btn"

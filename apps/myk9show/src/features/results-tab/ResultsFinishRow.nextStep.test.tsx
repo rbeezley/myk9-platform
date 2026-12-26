@@ -20,7 +20,7 @@ const mocks = vi.hoisted(() => ({
   preflight: vi.fn(),
   records: { isRefetchError: false, fetchStatus: 'idle' },
   online: true,
-  club: { isTestClub: false, isPending: false },
+  club: { isTestClub: false, isPending: false, isOrdinaryClub: true },
 }));
 
 vi.mock('@/hooks/useNetworkStatus', async importOriginal => ({
@@ -94,7 +94,7 @@ const nextStep = () => document.querySelector('[data-next-step]')?.getAttribute(
 
 beforeEach(() => {
   mocks.online = true;
-  mocks.club = { isTestClub: false, isPending: false };
+  mocks.club = { isTestClub: false, isPending: false, isOrdinaryClub: true };
   mocks.records = { isRefetchError: false, fetchStatus: 'idle' };
   mocks.unsynced.mockReset().mockResolvedValue(false);
   mocks.classSync.mockReset().mockResolvedValue('settled');
@@ -161,14 +161,17 @@ describe('Submit results', () => {
   });
 
   it('is not recommended for a practice club, which cannot send', () => {
-    mocks.club = { isTestClub: true, isPending: false };
+    mocks.club = { isTestClub: true, isPending: false, isOrdinaryClub: false };
     show(ALL_DONE);
     expect(nextStep()).toBeUndefined();
     expect(within(line()).getByText(TEST_CLUB_NOT_SENT_MESSAGE)).toBeInTheDocument();
   });
 
-  it('is not recommended until the club is read', () => {
-    mocks.club = { isTestClub: false, isPending: true };
+  it.each([
+    ['is still being read', true],
+    ['could not be read', false],
+  ])('is not recommended while the club %s', (_name, isPending) => {
+    mocks.club = { isTestClub: false, isPending, isOrdinaryClub: false };
     show(ALL_DONE);
     expect(nextStep()).toBeUndefined();
   });

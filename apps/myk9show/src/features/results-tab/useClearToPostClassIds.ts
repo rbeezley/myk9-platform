@@ -86,8 +86,11 @@ export function useClearToPostClassIds(rows: readonly ResultsClassRow[]): Readon
       cancelled = true;
       clearTimeout(timer);
       unsubscribes.forEach(unsubscribe => unsubscribe());
+      // An answer lives only as long as the watch that read it: offline nothing is watched, so
+      // the next connection starts from "not read".
+      setState(null);
     };
   }, [key, online]);
 
-  return online && state?.key === key ? state.clear : NONE;
+  return state?.key === key ? state.clear : NONE;
 }

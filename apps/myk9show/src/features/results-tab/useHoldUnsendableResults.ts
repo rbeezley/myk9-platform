@@ -35,7 +35,9 @@ export function useHoldUnsendableResults(
   );
   const club = useShowClubIsTest(asking ? showId : undefined);
   const testClub = asking && club.isTestClub;
-  const ready = refused === false && !club.isPending && !testClub;
+  // Promoted only on two positive answers. A failed club read leaves the submission page offering
+  // Send, for the server to decide; Finish does not recommend it.
+  const ready = refused === false && club.isOrdinaryClub;
   return useMemo(() => {
     if (!asking || ready) return items;
     const note = testClub

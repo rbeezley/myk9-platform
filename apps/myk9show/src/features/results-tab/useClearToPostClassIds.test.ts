@@ -14,9 +14,10 @@ import {
 
 const mocks = vi.hoisted(() => ({
   unsynced: vi.fn(),
+  online: true,
   listeners: new Set<() => void>(),
 }));
-vi.mock('@/hooks/useNetworkStatus', () => ({ useIsOnline: () => true }));
+vi.mock('@/hooks/useNetworkStatus', () => ({ useIsOnline: () => mocks.online }));
 vi.mock('./useClassUnsyncedScores', () => ({
   classHasUnsyncedScores: (id: string) => mocks.unsynced(id),
 }));
@@ -40,6 +41,7 @@ const reads = () => mocks.unsynced.mock.calls.map(call => call[0]);
 
 beforeEach(() => {
   vi.useFakeTimers();
+  mocks.online = true;
   mocks.unsynced.mockReset().mockImplementation(async (id: string) => id === 'b');
 });
 afterEach(() => {
@@ -56,6 +58,21 @@ describe('useClearToPostClassIds', () => {
 
     await wait(HELD_POST_RECHECK_MS);
     expect(reads()).toEqual(['a', 'b', 'b']);
+  });
+
+  it('forgets what it read while offline, and reads again before clearing anything', async () => {
+    const { result, rerender } = renderHook(() => useClearToPostClassIds(ROWS));
+    await wait(0);
+    expect([...result.current]).toEqual(['a']);
+
+    mocks.online = false;
+    rerender();
+    expect([...result.current]).toEqual([]);
+
+    mocks.unsynced.mockImplementation(() => new Promise<boolean>(() => {}));
+    mocks.online = true;
+    rerender();
+    expect([...result.current]).toEqual([]);
   });
 
   it('takes a burst of notices as one re-read of every class', async () => {

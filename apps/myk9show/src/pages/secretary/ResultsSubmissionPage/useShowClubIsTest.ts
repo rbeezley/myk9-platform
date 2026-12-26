@@ -25,5 +25,10 @@ export function useShowClubIsTest(showId: string | undefined) {
       return club?.is_demo === true;
     },
   });
-  return { isTestClub: query.data === true, isPending: !!showId && query.isPending };
+  return {
+    isTestClub: query.data === true,
+    isPending: !!showId && query.isPending,
+    /** A read said this club is not a test club; a failed or missing read says neither. */
+    isOrdinaryClub: query.data === false && !query.isRefetchError,
+  };
 }

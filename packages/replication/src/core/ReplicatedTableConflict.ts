@@ -45,9 +45,7 @@ export function applyConflictSnapshot<T>(
     isDirty: true,
     syncStatus: 'conflict',
     conflict:
-      held && asksTheSame(held, conflict)
-        ? { ...conflict, detectedAt: held.detectedAt }
-        : conflict,
+      held && asksTheSame(held, conflict) ? { ...conflict, detectedAt: held.detectedAt } : conflict,
   };
 }
 

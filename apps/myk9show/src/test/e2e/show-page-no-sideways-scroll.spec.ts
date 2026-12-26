@@ -169,18 +169,25 @@ for (const width of [1280, 1366]) {
     await page.getByRole('button', { name: 'Help', exact: true }).click();
     await expect(page.locator('html')).toHaveClass(/has-docked-panel/);
 
-    await expect
-      .poll(() => strip.evaluate(el => el.scrollWidth - el.clientWidth), {
-        message: 'the tab strip has nothing to scroll',
-      })
-      .toBeLessThanOrEqual(0);
-    const cut = await strip.getByRole('tab').evaluateAll(tabs =>
-      tabs.flatMap(tab =>
-        Array.from(tab.querySelectorAll('span'))
-          .filter(span => span.scrollWidth > span.clientWidth + 1 && span.clientWidth > 0)
-          .map(span => span.textContent)
-      )
-    );
-    expect(cut, 'no tab label is truncated').toEqual([]);
+    // The count arrives after the first paint and is what crowded the label: measure with it in.
+    await expect(strip.getByRole('tab', { name: /^Needs Attention, .*\d+ tasks?/ })).toBeVisible({
+      timeout: 30_000,
+    });
+
+    // Both checks retry together, so neither reads the strip before it has re-laid out.
+    await expect(async () => {
+      expect(
+        await strip.evaluate(el => el.scrollWidth - el.clientWidth),
+        'the tab strip has nothing to scroll'
+      ).toBeLessThanOrEqual(0);
+      const cut = await strip.getByRole('tab').evaluateAll(tabs =>
+        tabs.flatMap(tab =>
+          Array.from(tab.querySelectorAll('span'))
+            .filter(span => span.scrollWidth > span.clientWidth + 1 && span.clientWidth > 0)
+            .map(span => span.textContent)
+        )
+      );
+      expect(cut, 'no tab label is truncated').toEqual([]);
+    }).toPass({ timeout: 10_000 });
   });
 }

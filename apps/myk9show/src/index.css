@@ -17,6 +17,7 @@
 @import './styles/landing.css';
 @import './styles/manager-responsive.css';
 @import './styles/show-workbench.css';
+@import './styles/show-tab-strip.css';
 
 @tailwind base;
 @tailwind components;

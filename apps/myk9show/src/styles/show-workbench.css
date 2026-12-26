@@ -50,26 +50,3 @@
   :is(a, button).whitespace-nowrap.h-11:not([role='tab'], [role='combobox'], [class*='min-h-']) {
   min-height: 2.75rem;
 }
-
-/*
- * MYK9-3589: a docked panel narrows the page while the screen stays wide, so the tabs' one-row
- * `lg` layout can be wider than its strip. Size it by the strip, not the screen: less padding
- * first, then no icons, so every label stays on screen.
- */
-.show-workbench [data-tab-layout] {
-  container: show-tabs / inline-size;
-}
-
-@media (min-width: 1024px) {
-  @container show-tabs (max-width: 56rem) {
-    .show-workbench [role='tab'] {
-      padding-inline: 0.5rem;
-    }
-  }
-
-  @container show-tabs (max-width: 48rem) {
-    .show-workbench [role='tab'] [data-tab-icon] {
-      display: none;
-    }
-  }
-}

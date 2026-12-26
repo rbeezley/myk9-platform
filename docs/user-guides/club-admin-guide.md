@@ -73,7 +73,7 @@ Your club profile holds the information that flows into every show your club hos
 
 Changes take effect immediately on all future shows. Existing shows that have already been submitted to AKC are not retroactively changed.
 
-**Venue details.** Your club saves the show vet, emergency line, hospitals, hotels, campgrounds and directions once for each venue, and a show's premium prints them. On your club's page, choose **Open venue details** (under the club's name), or open **Edit club** and then **Premium**. Choose **New Venue** and name it exactly as the show's location reads. From a show, **Edit show**, then **Premium**, links straight to them.
+**Venue details.** Your club saves the show vet, emergency line, hospitals, hotels, campgrounds and directions once for each venue, and a show's premium prints them. On your club's page, choose **Open venue details** (under the club's name), or open **Edit club** and then **Premium**. Choose **New Venue** and name it exactly as the first line of the show's location reads. From a show, **Edit show**, then **Premium**, links straight to them.
 
 ---
 

@@ -238,6 +238,15 @@ describe('currentDateInTimeZone', () => {
 });
 
 describe('zonedWallTimeToInstant', () => {
+  it('is right in the early morning of a daylight-saving change day (MYK9-3601)', () => {
+    expect(zonedWallTimeToInstant('2027-03-14', '07:30:00', 'America/Chicago')).toEqual(
+      new Date('2027-03-14T12:30:00Z')
+    );
+    expect(zonedWallTimeToInstant('2027-11-07', '07:30', 'America/Chicago')).toEqual(
+      new Date('2027-11-07T13:30:00Z')
+    );
+  });
+
   it('resolves a wall time in a western zone to the correct UTC instant (DST)', () => {
     // 09:00 on Jun 10 in Chicago is CDT (UTC-5) → 14:00 UTC.
     expect(zonedWallTimeToInstant('2026-06-10', '09:00:00', 'America/Chicago')).toEqual(

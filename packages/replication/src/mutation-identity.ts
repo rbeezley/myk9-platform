@@ -1,5 +1,8 @@
 import type { PendingMutation } from './types';
 
+/** How long a queue owner lookup waits for the live session before the persisted one answers. */
+export const LIVE_OWNER_LOOKUP_DEADLINE_MS = 1500;
+
 /**
  * Who owns the local queue: the auth identity lookups MutationManager stamps
  * onto and checks against queue entries. Kept apart from the queue and upload
@@ -51,6 +54,11 @@ export class MutationIdentity {
    * account; the stamp is only a label, since upload still needs a live session
    * for that same id, so a different sign-in holds the entry. No persisted
    * account rethrows the live error.
+   *
+   * A live lookup that has not answered by the deadline is treated the same way
+   * (MYK9-3602): on a hotspot with no uplink `navigator.onLine` stays true and an
+   * expired token's refresh retries for tens of seconds, while the judge waits on
+   * "Submitting...". A lookup that answers in time still decides.
    */
   async requireQueueOwnerUserId(): Promise<string> {
     // Offline, the live lookup can only fail, and only after its refresh retries
@@ -60,11 +68,30 @@ export class MutationIdentity {
       if (persisted) return persisted;
     }
     try {
-      return await this.requireCurrentUserId();
+      return await this.preferLiveUserId();
     } catch (liveError) {
       const cached = this.readCachedUserId();
       if (cached) return cached;
       throw liveError;
+    }
+  }
+
+  /** The live user id, or the persisted one when the live lookup misses the deadline. */
+  private async preferLiveUserId(): Promise<string> {
+    const live = this.requireCurrentUserId();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const overdue = new Promise<string>(resolve => {
+      // Read at the deadline, so a sign-in that changed during the wait is seen.
+      // Nothing persisted: leave the live lookup as the only answer.
+      timer = setTimeout(() => {
+        const cached = this.readCachedUserId();
+        if (cached) resolve(cached);
+      }, LIVE_OWNER_LOOKUP_DEADLINE_MS);
+    });
+    try {
+      return await Promise.race([live, overdue]);
+    } finally {
+      clearTimeout(timer);
     }
   }
 

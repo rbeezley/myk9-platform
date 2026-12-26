@@ -6,6 +6,7 @@ import {
   reportOffline,
   supabaseRouteGlob,
 } from './helpers/offlineBackend';
+import { expectMyShowsListed, readListedClasses } from './helpers/myShowsList';
 
 /**
  * MYK9-200 AC 1 + MYK9-203 AC 2 — the verification neither issue could close
@@ -350,54 +351,41 @@ test.describe('offline cold boot', () => {
     page,
     context,
   }) => {
+    // The waits below can add up past this file's 150s; a slow runner should name the stuck step.
+    test.setTimeout(300_000);
     await signInAsExhibitor(page, '/exhibitor/entries');
     await page.waitForURL('**/exhibitor/entries', { timeout: 30_000 });
-    const countStatus = page.getByRole('status').filter({ hasText: /class entr/i });
-    await expect(countStatus).toBeVisible({ timeout: 45_000 });
-    const onlineCount = await countStatus.innerText();
+    await expectMyShowsListed(page, 45_000);
+    const onlineClasses = await readListedClasses(page);
+    expect(onlineClasses.length).toBeGreaterThan(0);
 
-    // The save runs in the background after the read: wait until the saved entry rows
-    // stop growing, so the offline reload below finds the whole account, not the
-    // first show to land.
-    const savedEntryRows = () =>
-      page.evaluate(
-        () =>
-          new Promise<number>(resolve => {
-            const open = indexedDB.open('myK9_Replication');
-            open.onerror = () => resolve(0);
-            open.onsuccess = () => {
-              const rows = open.result
-                .transaction('replicated_tables')
-                .objectStore('replicated_tables')
-                .getAll();
-              rows.onsuccess = () =>
-                resolve(
-                  rows.result.filter((row: { tableName?: string }) => row.tableName === 'entries')
-                    .length
-                );
-              rows.onerror = () => resolve(0);
-            };
-          })
+    // The save runs in the background after the read, one show at a time. The app marks a show
+    // saved only once its trials, classes, entries and show row are all on the device
+    // (saveEnteredShowsOffline), so wait for one mark per listed show before cutting the backend.
+    const savedShowCount = () =>
+      page.evaluate(() =>
+        Object.keys(window.localStorage)
+          .filter(key => key.startsWith('myk9:enteredShowsSaved:'))
+          .reduce(
+            (count, key) =>
+              count + Object.keys(JSON.parse(window.localStorage.getItem(key) ?? '{}')).length,
+            0
+          )
       );
-    // Wait for the coverage the page promised, not for the count to stop moving:
-    // the saved rows must reach at least the number of entries shown online (the
-    // copy also holds withdrawn and wait-list rows, so it can run slightly over).
-    const onlineEntries = Number(/^(\d+) class entr/.exec(onlineCount)?.[1]);
-    expect(onlineEntries).toBeGreaterThan(0);
+    const listedShows = new Set(onlineClasses.map(line => line.split(' | ')[0])).size;
     await expect
-      .poll(savedEntryRows, { timeout: 120_000, intervals: [3_000] })
-      .toBeGreaterThanOrEqual(onlineEntries);
+      .poll(savedShowCount, { timeout: 120_000, intervals: [1_000] })
+      .toBeGreaterThanOrEqual(listedShows);
 
     const interceptedCount = await goOffline(context);
     await reportOffline(context);
     await page.reload({ waitUntil: 'domcontentloaded' });
 
-    await expect(countStatus).toBeVisible({ timeout: 90_000 });
-    // Exact, not a substring: "12" must not pass for "2". The demo exhibitor has no
-    // ended shows (the page's Completed filter reads 0), so every online entry is
-    // one the save keeps; the offline copy drops the waitlist clause only.
-    const entryCount = (text: string) => /^(\d+) class entr/.exec(text)?.[1];
-    expect(entryCount(await countStatus.innerText())).toBe(entryCount(onlineCount));
+    await expectMyShowsListed(page, 90_000);
+    // The same classes under the same show and dog names, with date and trial where the row
+    // prints them (a compact dog line does not). A show or class the device did not save reads
+    // "not published yet" or "Class details unavailable", which fails here.
+    await expect.poll(() => readListedClasses(page), { timeout: 30_000 }).toEqual(onlineClasses);
     await expect(page.getByText('Getting your shows ready')).toHaveCount(0);
     await expect(page.evaluate(() => navigator.onLine)).resolves.toBe(false);
     expect(interceptedCount()).toBeGreaterThan(0);
@@ -436,13 +424,11 @@ test.describe('offline cold boot', () => {
     await expect(page.getByRole('heading', { name: 'My Shows', level: 1 })).toBeVisible({
       timeout: 45_000,
     });
-    // Let the entry list finish arriving before measuring the healthy baseline. The gate is
-    // the page's own "N class entries" status line, not a character count: how much text
-    // `<main>` holds depends on the layout (it was 1,242 at the 1280px desktop width, so a
-    // fixed 2,000 never passed there), whereas the relative comparisons below hold at any width.
-    await expect(page.getByRole('status').filter({ hasText: /class entr/i })).toBeVisible({
-      timeout: 45_000,
-    });
+    // Let the entry list finish arriving before measuring the healthy baseline. The gate is a
+    // drawn show, not a character count: how much text `<main>` holds depends on the layout (it
+    // was 1,242 at the 1280px desktop width, so a fixed 2,000 never passed there), whereas the
+    // relative comparisons below hold at any width.
+    await expectMyShowsListed(page, 45_000);
     const healthyLength = (await page.locator('main').innerText()).length;
 
     const [interceptedCount, restoreConnectivity] = await goOfflineRestorable(context, page);

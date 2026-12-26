@@ -223,7 +223,10 @@ describe('JudgeDashboard', () => {
 
     render(<JudgeDashboard />);
 
-    expect(screen.getByRole('button', { name: /trying again/i })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /trying again/i })).toHaveAttribute(
+      'aria-disabled',
+      'true'
+    );
   });
 
   it('shows upcoming assignments with their date and no judging action', async () => {

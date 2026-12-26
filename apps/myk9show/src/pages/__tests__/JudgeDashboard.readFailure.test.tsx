@@ -145,7 +145,15 @@ describe('JudgeDashboard with no person id (MYK9-3603)', () => {
     await user.click(screen.getByRole('button', { name: 'Try again' }));
     expect(retry).toHaveBeenCalledTimes(1);
     rerender(<JudgeDashboard />);
-    expect(screen.getByRole('button', { name: 'Trying again…' })).toBeInTheDocument();
+    const busy = screen.getByRole('button', { name: 'Trying again…' });
+    expect(busy).toHaveFocus();
+    await user.click(busy);
+    expect(retry).toHaveBeenCalledTimes(1);
+
+    // It fails again: the same button comes back, still focused.
+    mockAuth.current = lookup(false, true);
+    rerender(<JudgeDashboard />);
+    expect(screen.getByRole('button', { name: 'Try again' })).toHaveFocus();
 
     mockAuth.current = { personId: 'person-1', personIdentityState: 'resolved' };
     rerender(<JudgeDashboard />);
@@ -161,6 +169,28 @@ describe('JudgeDashboard with no person id (MYK9-3603)', () => {
     expect(screen.getByText(/isn.t linked to a person record/i)).toBeInTheDocument();
     expect(screen.queryByText(/loading your assignments/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/no judging assignments/i)).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+  });
+
+  it('keeps the error up while the lookup re-checks on its own', () => {
+    const { rerender } = render(<JudgeDashboard />);
+
+    mockAuth.current = lookup(true, false);
+    rerender(<JudgeDashboard />);
+
+    expect(screen.getByRole('alert')).toHaveTextContent(/we couldn.t load your assignments/i);
+    expect(screen.queryByText(/loading your assignments/i)).not.toBeInTheDocument();
+  });
+
+  it('offers no Try again offline', () => {
+    const onLine = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    mockAuth.current = lookup(false, false);
+
+    render(<JudgeDashboard />);
+
+    expect(screen.getByRole('alert')).toHaveTextContent(/you.re offline/i);
+    expect(screen.queryByRole('button', { name: /try again/i })).not.toBeInTheDocument();
+    onLine.mockRestore();
   });
 
   it('keeps loading while the lookup can still answer', () => {

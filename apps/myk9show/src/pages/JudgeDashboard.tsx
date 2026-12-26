@@ -70,7 +70,7 @@ const JudgeDashboard: React.FC = () => {
     ? {
         title:
           identity.problem === 'missing'
-            ? "We couldn't find your judge record"
+            ? 'No person record for this account'
             : "We couldn't load your assignments",
         body:
           identity.problem === 'missing'

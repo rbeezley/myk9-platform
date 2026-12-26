@@ -313,7 +313,7 @@ export function useJudgeAssignments(): JudgeAssignmentsResult {
   // cold offline start still knows whose classes to read (MYK9-3512).
   const { personId, personIdentityState, personIdentityLookup } = useAuthContext();
   const isOnline = useOnlineStatus();
-  const [askedAgain, setAskedAgain] = useState(false);
+  const [hadProblem, setHadProblem] = useState(false);
 
   const { data, isPending, isFetching, isError, error, refetch } = useQuery({
     queryKey: queryKeys.judges.assignments(personId ?? ''),
@@ -327,18 +327,18 @@ export function useJudgeAssignments(): JudgeAssignmentsResult {
   });
 
   // With no person the read is switched off and stays pending. A missing record is
-  // an answer; a failed or offline lookup counts only once nothing is in flight. A
-  // retry the judge asked for keeps the failure on screen while it runs.
-  const retrying = !personId && askedAgain && personIdentityLookup?.fetching === true;
-  const problem = personId
-    ? null
-    : personIdentityState === 'missing'
-      ? ('missing' as const)
-      : retrying || (!personIdentityLookup?.fetching && (personIdentityLookup?.failed || !isOnline))
-        ? ('failed' as const)
-        : null;
+  // an answer; a failed or offline lookup counts once nothing is in flight. Once
+  // shown, the problem stays up through later lookups, so a retry or a background
+  // re-check does not put the page back to loading.
+  const missing = !personId && personIdentityState === 'missing';
+  const failed =
+    !personId &&
+    !personIdentityLookup?.fetching &&
+    (personIdentityLookup?.failed === true || !isOnline);
+  if ((missing || failed) && !hadProblem) setHadProblem(true);
+  const retrying = !personId && hadProblem && personIdentityLookup?.fetching === true;
+  const problem = missing ? ('missing' as const) : failed || retrying ? ('failed' as const) : null;
   const retryIdentity = () => {
-    setAskedAgain(true);
     personIdentityLookup?.retry();
   };
 

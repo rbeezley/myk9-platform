@@ -19,8 +19,8 @@ export interface MutationManagerOptions {
   /**
    * An offline-durable id for the signed-in account (e.g. read from the
    * persisted session). Used by `resolveCurrentUserId` to compare replica
-   * account stamps, and (MYK9-1204) as the owner stamp of a NEW queue entry
-   * when the live lookup throws. Never for authorization or uploads.
+   * account stamps, and as the queue owner for new entries and local queue work
+   * (MYK9-1204, MYK9-3602). Never for authorization or uploads.
    */
   getCachedUserId?: () => string | null;
   /**

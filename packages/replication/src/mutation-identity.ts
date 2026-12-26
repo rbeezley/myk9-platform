@@ -1,8 +1,5 @@
 import type { PendingMutation } from './types';
 
-/** How long a queue owner lookup waits for the live session before the persisted one answers. */
-export const LIVE_OWNER_LOOKUP_DEADLINE_MS = 1500;
-
 /**
  * Who owns the local queue: the auth identity lookups MutationManager stamps
  * onto and checks against queue entries. Kept apart from the queue and upload
@@ -47,69 +44,16 @@ export class MutationIdentity {
   }
 
   /**
-   * Owner for a NEW queue entry (MYK9-1204) and for every LOCAL queue read or
-   * reconcile helper (MYK9-2337). Offline past jwt_expiry the
-   * live lookup throws, which would refuse a ringside write (or, after its dirty
-   * local write, strand it unqueued). A throw falls back to the persisted
-   * account; the stamp is only a label, since upload still needs a live session
-   * for that same id, so a different sign-in holds the entry. No persisted
-   * account rethrows the live error.
-   *
-   * A live lookup that has not answered by the deadline is treated the same way
-   * (MYK9-3602): on a hotspot with no uplink `navigator.onLine` stays true and an
-   * expired token's refresh retries for tens of seconds, while the judge waits on
-   * "Submitting...". A lookup that answers in time still decides.
+   * Owner for a NEW queue entry (MYK9-1204) and for LOCAL queue work (MYK9-2337):
+   * the persisted account answers first, online or not. It is the session the live
+   * lookup would read, without the token refresh, which offline or on a hotspot
+   * with no uplink retries for tens of seconds while the judge waits to save
+   * (MYK9-3602) or to discard (MYK9-2609). Read synchronously on every call, so an
+   * account switch is seen. The stamp is only a label: upload still needs a live
+   * session for that same id. The live lookup answers only when nothing is saved.
    */
   async requireQueueOwnerUserId(): Promise<string> {
-    // Offline, the live lookup can only fail, and only after its refresh retries
-    // back off for tens of seconds: a judge must not wait on that to score.
-    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-      const persisted = this.readCachedUserId();
-      if (persisted) return persisted;
-    }
-    try {
-      return await this.preferLiveUserId();
-    } catch (liveError) {
-      const cached = this.readCachedUserId();
-      if (cached) return cached;
-      throw liveError;
-    }
-  }
-
-  /**
-   * The live user id, or past the deadline the account that was persisted when the
-   * lookup began. Never one that signed in during the wait: that would hand one
-   * person's score to another. Nothing persisted: only the live lookup answers.
-   */
-  private async preferLiveUserId(): Promise<string> {
-    const initiator = this.readCachedUserId();
-    if (!initiator) return this.requireCurrentUserId();
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const overdue = new Promise<string>(resolve => {
-      timer = setTimeout(() => resolve(initiator), LIVE_OWNER_LOOKUP_DEADLINE_MS);
-    });
-    try {
-      return await Promise.race([this.requireCurrentUserId(), overdue]);
-    } finally {
-      clearTimeout(timer);
-    }
-  }
-
-  /**
-   * Owner for an action that only changes this device's queue (Discard, MYK9-2609): the saved
-   * account answers first, online or not. On a hotspot with no uplink `navigator.onLine` stays
-   * true and the live lookup waits out a token refresh with backoff, which must not hold a local
-   * action. The live lookup answers only when nothing is saved.
-   */
-  async requireLocalQueueOwnerUserId(): Promise<string> {
-    return this.readCachedUserId() ?? this.requireQueueOwnerUserId();
-  }
-
-  /** The same-user guard for `requireLocalQueueOwnerUserId`. */
-  async requireSameLocalQueueOwnerUserId(expectedAuthUserId: string): Promise<void> {
-    if ((await this.requireLocalQueueOwnerUserId()) !== expectedAuthUserId) {
-      throw new Error('[MutationManager] Authenticated user changed during queue operation');
-    }
+    return this.readCachedUserId() ?? this.requireCurrentUserId();
   }
 
   /** The anonymous-owner stamp for a new entry. A throwing reader means "not adoptable". */

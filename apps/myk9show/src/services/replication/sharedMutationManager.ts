@@ -55,8 +55,8 @@ export const mutationManager = new MutationManager(supabase, {
     if (error) throw error;
     return data.session?.user.id ?? null;
   },
-  // Replica account stamps only: getSession() errors once the token expires
-  // offline, so the persisted session's user id answers then (MYK9-1133).
+  // Replica account stamps and the local queue owner: getSession() errors or waits on a
+  // refresh once the token has expired, so the persisted id answers (MYK9-1133, MYK9-3602).
   getCachedUserId: () => readPersistedAuthUserId(),
   // Stamps a new queue entry as a passcode owner's, so a later passcode session
   // can adopt it for the same show (MYK9-1205).

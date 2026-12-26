@@ -331,6 +331,13 @@ describe('expected start (MYK9-3601)', () => {
       expect(mapped?.isExpectedStart).toBe(true);
     }
   });
+
+  it("keeps only the clock time, on the trial's date, after the day is moved", () => {
+    const mapped = mapReplicatedAssignmentToJudgeClass(
+      makeReplicated({ trialDate: '2026-06-11', classRevisedExpectedStart: posted })
+    );
+    expect(mapped?.scheduledTime.toISOString()).toBe('2026-06-11T18:30:00.000Z');
+  });
 });
 
 describe('JUDGE_ASSIGNMENTS_SELECT', () => {

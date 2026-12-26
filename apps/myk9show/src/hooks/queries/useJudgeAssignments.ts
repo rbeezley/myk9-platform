@@ -22,6 +22,7 @@ import { zonedWallTimeToInstant, type JudgeClass } from '@/pages/judgeStatsUtils
 import { decorateWithShowTrialLabels } from './judgeShowTrialLabels';
 import { withoutDraftShows, withoutLiveDraftShows } from './judgeDraftShows';
 import { getTrialTimezone } from '@/features/registries';
+import { instantToClockTime } from '@/features/show-map/cockpit/cockpitTime';
 import { buildJudgeEntryCountsByClass, type JudgeEntryCounts } from './judgeEntryCounts';
 
 const DEFAULT_TIMEZONE = 'America/New_York';
@@ -100,7 +101,8 @@ export function hasStartTime(startTime: string | null): boolean {
 
 /**
  * MYK9-3601: an announced expected start wins over the scheduled time, as ringside
- * shows it.
+ * shows it. Only its clock time counts: moving a trial day leaves the stored instant
+ * on the old date.
  */
 function scheduleFields(
   trialDate: string,
@@ -108,11 +110,12 @@ function scheduleFields(
   expectedStart: string | null | undefined,
   timeZone: string
 ): Pick<JudgeClass, 'scheduledTime' | 'hasStartTime' | 'isExpectedStart'> {
-  const shown = expectedStart || startTime;
+  const expectedClock = instantToClockTime(expectedStart, timeZone);
+  const shown = expectedClock || startTime;
   return {
     scheduledTime: parseScheduledTime(trialDate, shown, timeZone),
     hasStartTime: hasStartTime(shown),
-    isExpectedStart: !!expectedStart,
+    isExpectedStart: !!expectedClock,
   };
 }
 

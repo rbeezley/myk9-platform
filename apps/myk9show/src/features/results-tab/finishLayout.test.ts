@@ -234,3 +234,28 @@ describe('layoutFinishList (MYK9-3249)', () => {
     );
   });
 });
+
+describe('before the show starts (MYK9-2480)', () => {
+  it('lists payments saved on this device, and a device that could not be read', () => {
+    const items = [
+      item('unscored', 'open'),
+      item('desk-payments', 'open'),
+      item('payment-due', 'open'),
+    ];
+    const layout = layoutFinishList(items, {
+      judgeDaysShown: false,
+      stage: stage({ before: true }),
+    });
+    const shown = [layout.next?.key, ...layout.work.items.map(line => line.key)];
+    expect(shown).toContain('desk-payments');
+    expect(shown).not.toContain('unscored');
+
+    const unread = layoutFinishList([item('desk-payments', 'unknown')], {
+      judgeDaysShown: false,
+      stage: stage({ before: true }),
+    });
+    expect([unread.next?.key, ...unread.work.items.map(line => line.key)]).toContain(
+      'desk-payments'
+    );
+  });
+});

@@ -33,6 +33,11 @@ export interface CloseoutStatusInput {
    * never says "Ready to close" over them (MYK9-1945).
    */
   openLineCount?: number | undefined;
+  /**
+   * Cash and check payments saved on this device and not confirmed by the server (MYK9-2480).
+   * `null` = the device could not be read; `undefined` = not read yet.
+   */
+  deskPaymentsOnDevice?: number | null | undefined;
   hasEntries: boolean;
   incidents: IncidentState;
 }
@@ -63,6 +68,13 @@ export function summarizeCloseoutStatus(input: CloseoutStatusInput): CloseoutSta
   } else if ((input.paymentDueFormCount ?? 0) > 0) {
     segments.push(
       `${input.paymentDueFormCount} ${input.paymentDueFormCount === 1 ? 'form owes' : 'forms owe'} money`
+    );
+  }
+  if (input.deskPaymentsOnDevice === null) {
+    segments.push('saved payments not checked');
+  } else if ((input.deskPaymentsOnDevice ?? 0) > 0) {
+    segments.push(
+      `${input.deskPaymentsOnDevice} ${input.deskPaymentsOnDevice === 1 ? 'payment' : 'payments'} not confirmed`
     );
   }
   if (input.incidents.state === 'ready' && input.incidents.reportableCount > 0) {

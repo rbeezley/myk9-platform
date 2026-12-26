@@ -5,6 +5,7 @@ import type { ReportProps } from '@/lib/reports/types';
 import { formatFinancialLineClass } from './financialReportSections';
 import { buildFinancialReportFormSections, NO_ENTRY_FORM_SECTION } from './financialReportForms';
 import {
+  DeskPaymentsNotInTotals,
   FormFooter,
   MethodBreakdownTable,
   MoneyNotIncluded,
@@ -55,6 +56,7 @@ export const FinancialReport: React.FC<ReportProps> = ({
   showDates,
   entries,
   formMoney,
+  deskPaymentsOnDevice,
 }) => {
   const orgTitle = organization
     ? `${organization} ${getRegistrySportName(organization)}`
@@ -69,11 +71,13 @@ export const FinancialReport: React.FC<ReportProps> = ({
       <p className="report-subtitle">Current Entries</p>
     </div>
   );
+  const deskPayments = <DeskPaymentsNotInTotals tally={deskPaymentsOnDevice} />;
 
   if (formMoney?.isLoading) {
     return (
       <div className="report-page">
         {header}
+        {deskPayments}
         <p role="status">Loading money totals...</p>
       </div>
     );
@@ -83,6 +87,7 @@ export const FinancialReport: React.FC<ReportProps> = ({
     return (
       <div className="report-page">
         {header}
+        {deskPayments}
         <MoneyUnavailable refused={formMoney?.refused === true} />
       </div>
     );
@@ -131,6 +136,7 @@ export const FinancialReport: React.FC<ReportProps> = ({
     return (
       <div className="report-page">
         {header}
+        {deskPayments}
         {unresolvedWarning}
         {notIncluded}
         <p className="report-empty-state">No entries match the selected filter.</p>
@@ -141,6 +147,8 @@ export const FinancialReport: React.FC<ReportProps> = ({
   return (
     <div className="report-page">
       {header}
+
+      {deskPayments}
 
       {unresolvedWarning}
 

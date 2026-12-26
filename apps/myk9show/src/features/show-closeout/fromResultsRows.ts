@@ -46,7 +46,12 @@ export function calculateResultsRowsLeft(
   trials: readonly WhatIsLeftTrial[] = [],
   sent: Pick<
     WhatIsLeftInput,
-    'submissions' | 'scoreChanges' | 'handlerClashes' | 'flaggedPulls' | 'paymentDue'
+    | 'submissions'
+    | 'scoreChanges'
+    | 'handlerClashes'
+    | 'flaggedPulls'
+    | 'paymentDue'
+    | 'deskPayments'
   > &
     Partial<Pick<WhatIsLeftInput, 'entries' | 'incidents'>> & {
       /** False = the entries read is stale or failed: the refund and review lines read unknown, whatever it holds. */
@@ -67,6 +72,7 @@ export function calculateResultsRowsLeft(
     handlerClashes: sent.handlerClashes,
     flaggedPulls: sent.flaggedPulls,
     paymentDue: sent.paymentDue,
+    deskPayments: sent.deskPayments,
   });
   if (sent.entriesReadable !== false) return left;
   return {

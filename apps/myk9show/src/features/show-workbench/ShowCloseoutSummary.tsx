@@ -39,6 +39,11 @@ interface ShowCloseoutSummaryProps {
   paymentDue?: PaymentDueRead | undefined;
   /** How many lines the close card lists as open, so the chip agrees with it (MYK9-1945). */
   openLineCount?: number | undefined;
+  /**
+   * Cash and check payments saved on this device and not confirmed (MYK9-2480). `null` = the
+   * device could not be read; `undefined` = not read yet.
+   */
+  deskPaymentsOnDevice?: number | null | undefined;
 }
 
 const STAT_LABEL_CLASS = 'text-xs font-medium uppercase text-muted-foreground';
@@ -51,6 +56,7 @@ export function ShowCloseoutSummary({
   flaggedPulls,
   paymentDue,
   openLineCount,
+  deskPaymentsOnDevice,
 }: ShowCloseoutSummaryProps) {
   // Cash and check money is read from the payments ledger (MYK9-677), online
   // like the incident read below; see services/database/show-payments.ts.
@@ -114,6 +120,7 @@ export function ShowCloseoutSummary({
           ? null
           : undefined,
     openLineCount,
+    deskPaymentsOnDevice,
     hasEntries: recon.totalEntryCount > 0,
     incidents: incidentState,
   });

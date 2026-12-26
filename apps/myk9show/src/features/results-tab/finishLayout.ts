@@ -25,6 +25,8 @@ export interface FinishLayout {
 const WAITING_BEFORE = new Set([
   'pending-review',
   'payment-due',
+  // MYK9-2480: cash and checks taken on this device before scoring starts.
+  'desk-payments',
   'refund-review',
   'flagged-pulls',
   'incidents',
@@ -176,6 +178,8 @@ export function finishActionLabel(item: FinishListItem): string {
       return 'Review entries';
     case 'payment-due':
       return 'Review balances';
+    case 'desk-payments':
+      return 'See saved payments';
     case 'refund-review':
       return 'Review refunds';
     case 'flagged-pulls':
@@ -202,6 +206,8 @@ export function finishRowVerb(item: FinishListItem): string {
     case 'pending-review':
     case 'payment-due':
       return 'Review';
+    case 'desk-payments':
+      return 'See';
     case 'refund-review':
       return 'Decide';
     case 'flagged-pulls':

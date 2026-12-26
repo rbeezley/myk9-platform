@@ -25,7 +25,7 @@
  * report rows never carry. That read is a replica read (`networkMode:
  * 'always'`, see useWaitlistReportQuery), and joins the same rule.
  */
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEntryFormData } from '@/hooks/queries/useEntryFormData';
 import { useTrialOfficials } from '@/hooks/queries/useTrialOfficials';
@@ -50,6 +50,10 @@ import {
 import type { HospitalityPlanDay } from '@/features/lunch-orders/hospitalityPlan';
 import type { FormMoneyRead } from '@/features/financial/formMoneyRead';
 import { useFormMoneyReport } from '@/features/financial/useFormMoneyReport';
+import {
+  useShowDeskPaymentTally,
+  type DeskPaymentTally,
+} from '@/features/payments/deskPayments/useShowDeskPaymentTally';
 import { useWaitlistReportQuery } from './useWaitlistReportQuery';
 import { fetchShowAccessCodes } from '@/components/secretary/fetchShowAccessCodes';
 import type { ReportJudgeSupplyRow } from '@/features/judge-supplies/types';
@@ -95,6 +99,8 @@ export interface HostedReportData {
   waitlist?: ReportAsyncData<ReportWaitlistRow[]>;
   hospitalityPlan?: ReportAsyncData<HospitalityPlanDay[]>;
   formMoney?: ReportAsyncData<FormMoneyRead>;
+  /** MYK9-2480: the Financial Report's payments saved on this device, not in its totals. */
+  deskPaymentsOnDevice?: DeskPaymentTally;
   officials?: TrialOfficials;
   exhibitorPasscode?: string;
   /**
@@ -174,10 +180,27 @@ export function useHostedReportData({
   const needsHospitality = HOSPITALITY_REPORT_IDS.has(reportType) && Boolean(showId);
   const hospitalityQuery = useHospitalityPlan(showId, trials ?? [], needsHospitality);
 
+  // MYK9-2480: payments saved on this device, read from the device only. When they change (one
+  // was sent, refused or saved), the money is read again, and that refresh holds Print, so the
+  // totals never lag the line that says what they may not include.
+  const needsDeskTally = FORM_MONEY_REPORT_IDS.has(reportType) && Boolean(showId);
+  const deskTally = useShowDeskPaymentTally(needsDeskTally ? showId : undefined);
+  // Only a change after the first settled read counts: the device's first answer is not news.
+  const [seenTally, setSeenTally] = useState({ tally: deskTally, changes: 0 });
+  if (seenTally.tally !== deskTally) {
+    setSeenTally({
+      tally: deskTally,
+      changes: seenTally.tally.status === 'loading' ? seenTally.changes : seenTally.changes + 1,
+    });
+  }
+  const moneySource = useMemo(
+    () => [sourceEntries, seenTally.changes],
+    [sourceEntries, seenTally.changes]
+  );
   const formMoneyRead = useFormMoneyReport(
     showId,
     FORM_MONEY_REPORT_IDS.has(reportType),
-    sourceEntries
+    moneySource
   );
 
   // One trial's report: 'all' (trialId undefined) prints no officials, so it reads none.
@@ -261,6 +284,7 @@ export function useHostedReportData({
   return {
     ...(entryFormData ? { entryFormData } : {}),
     ...formMoneyRead.hosted,
+    ...(needsDeskTally ? { deskPaymentsOnDevice: deskTally } : {}),
     ...(judgeSupplies ? { judgeSupplies } : {}),
     ...(waitlist ? { waitlist } : {}),
     ...(hospitalityPlan ? { hospitalityPlan } : {}),

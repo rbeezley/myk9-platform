@@ -45,3 +45,33 @@ export function paymentDueLine(read: PaymentDueRead | undefined): WhatIsLeftLine
     closeConcern: `${text}.`,
   };
 }
+
+/**
+ * MYK9-2480: cash and check payments saved on this device and not confirmed. They are listed on
+ * the close step itself, so the line has no link of its own. `undefined`: the caller does not look.
+ */
+export function deskPaymentsLine(count: number | null | undefined): WhatIsLeftLine | null {
+  if (count === undefined) return null;
+  if (count === null) {
+    return {
+      key: 'desk-payments',
+      kind: 'desk-payments',
+      label: 'Could not read payments saved on this device',
+      count: null,
+      classIds: [],
+      open: null,
+      closeConcern:
+        'Payments saved on this device could not be read, so whether any are not confirmed is unknown.',
+    };
+  }
+  const text = `${count} ${count === 1 ? 'payment' : 'payments'} saved on this device ${count === 1 ? 'is' : 'are'} not confirmed`;
+  return {
+    key: 'desk-payments',
+    kind: 'desk-payments',
+    label: text,
+    count,
+    classIds: [],
+    open: count > 0,
+    closeConcern: `${text}. See Payments saved on this device on Close the show.`,
+  };
+}

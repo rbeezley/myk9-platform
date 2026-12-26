@@ -37,7 +37,7 @@ import {
   type CloseConcern,
 } from './closeConcerns';
 import type { FlaggedPullsRead } from './flaggedPulls';
-import { paymentDueLine, type PaymentDueRead } from './paymentDue';
+import { deskPaymentsLine, paymentDueLine, type PaymentDueRead } from './paymentDue';
 import { countRawEntryManagementPendingBucket } from '@/utils/entryCountSelectors';
 import { isCancelledStatus, needsCascade, normalizeCloseoutStatus } from './closeoutStatus';
 import { unfinishedClassIds } from './unfinishedClasses';
@@ -110,6 +110,11 @@ export interface WhatIsLeftInput {
     | undefined;
   /** Entry forms with payment due, from `useCloseoutPaymentDue` (MYK9-2552). `undefined` = no line. */
   paymentDue?: PaymentDueRead | undefined;
+  /**
+   * Cash and check payments for the show saved on this device and not confirmed (MYK9-2480).
+   * `null` = the device could not be read; `undefined` = this caller does not look: no line.
+   */
+  deskPayments?: number | null | undefined;
 }
 
 /**
@@ -135,6 +140,7 @@ export type WhatIsLeftLineKey =
   | 'results-submission'
   | 'refund-review'
   | 'payment-due'
+  | 'desk-payments'
   | 'flagged-pulls'
   | 'incidents';
 
@@ -444,6 +450,8 @@ export function calculateWhatIsLeft(input: WhatIsLeftInput): WhatIsLeft {
   });
   const paymentLine = paymentDueLine(input.paymentDue);
   if (paymentLine) lines.push(paymentLine);
+  const deskLine = deskPaymentsLine(input.deskPayments);
+  if (deskLine) lines.push(deskLine);
   // MYK9-2145 / MYK9-2180: unconfirmed check-in pull flags, from the caller's shared read.
   const flaggedLine = flaggedPullsLine(input.flaggedPulls);
   if (flaggedLine) lines.push(flaggedLine);

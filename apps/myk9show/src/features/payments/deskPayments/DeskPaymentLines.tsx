@@ -1,10 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
-import { formatFeeDollars } from '@/features/_shared/juniorFeeLimit';
 import { ledgerFailure } from '@/features/payments/ledgerFailure';
 import { mutationManager } from '@/services/replication/sharedMutationManager';
 import { announceDeskPaymentsChanged, type DevicePayment } from './deskPaymentDevice';
+import { describeDeskPayment } from './describeDeskPayment';
 import {
   checkRefusedPayment,
   refusalText,
@@ -15,31 +15,24 @@ import type { ConfirmedDeskPayment, DeskPaymentsOnDevice } from './useDeskPaymen
 
 const NOT_ALLOWED = ' This account is not allowed to record payments for this show.';
 
-function describe(payment: Pick<DevicePayment, 'amount' | 'method' | 'reference' | 'receivedOn'>) {
-  const how =
-    payment.method === 'check'
-      ? `Check${payment.reference ? ` ${payment.reference}` : ''}`
-      : 'Cash';
-  const day = new Date(`${payment.receivedOn}T12:00:00`);
-  const received = Number.isNaN(day.getTime())
-    ? payment.receivedOn
-    : day.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
-  return `${how} ${formatFeeDollars(payment.amount)}, received ${received}.`;
-}
-
 /** What she reads for a refused payment: the server's reason, worded as the dialog words it. */
 function refusedReason(payment: Pick<DevicePayment, 'error'>): string {
   const error = Object.assign(new Error(refusalText(payment.error)), { code: '22023' });
   return ledgerFailure(error).message;
 }
 
-const SavedLine: React.FC<{
+export const SavedLine: React.FC<{
   payment: DevicePayment;
   /** The ledger's answer for a refused payment; undefined while it is being asked. */
   refusalCheck: RefusalCheck | undefined;
   onRecheck: () => void;
-}> = ({ payment, refusalCheck, onRecheck }) => {
+  /** MYK9-2480: on a show-wide list, whose form it is (before the payment's words). */
+  heading?: string | undefined;
+  /** MYK9-2480: on a show-wide list, the way to the form (after the line). */
+  children?: React.ReactNode;
+}> = ({ payment, refusalCheck, onRecheck, heading, children }) => {
   const [busy, setBusy] = useState(false);
+  const lead = heading ? <span className="font-medium">{heading}: </span> : null;
   const [confirmRemove, setConfirmRemove] = useState(false);
 
   const tryAgain = async () => {
@@ -78,7 +71,10 @@ const SavedLine: React.FC<{
   if (payment.state === 'waiting') {
     return (
       <li data-testid="desk-payment-waiting">
-        {describe(payment)} Not confirmed yet. It sends on its own. Do not record it again.
+        {lead}
+        {describeDeskPayment(payment)} Not confirmed yet. It sends on its own. Do not record it
+        again.
+        {children}
       </li>
     );
   }
@@ -86,13 +82,15 @@ const SavedLine: React.FC<{
     return (
       <li data-testid="desk-payment-stopped" className="space-y-1">
         <p>
-          {describe(payment)} Payment not confirmed. Automatic retries stopped. Do not record it
-          again.
+          {lead}
+          {describeDeskPayment(payment)} Payment not confirmed. Automatic retries stopped. Do not
+          record it again.
           {payment.errorCode === '42501' ? NOT_ALLOWED : ''}
         </p>
         <Button size="sm" variant="outline" disabled={busy} onClick={() => void tryAgain()}>
           Try again
         </Button>
+        {children}
       </li>
     );
   }
@@ -102,7 +100,8 @@ const SavedLine: React.FC<{
     return (
       <li data-testid="desk-payment-refusal-checking" className="space-y-1">
         <p>
-          {describe(payment)} Payment not confirmed.{' '}
+          {lead}
+          {describeDeskPayment(payment)} Payment not confirmed.{' '}
           {unknown
             ? 'Could not check whether it was recorded.'
             : 'Checking whether it was recorded.'}{' '}
@@ -113,13 +112,15 @@ const SavedLine: React.FC<{
             Check again
           </Button>
         )}
+        {children}
       </li>
     );
   }
   return (
     <li data-testid="desk-payment-refused" className="space-y-1 text-destructive">
       <p>
-        {describe(payment)} {refusedReason(payment)}
+        {lead}
+        {describeDeskPayment(payment)} {refusedReason(payment)}
       </p>
       {confirmRemove ? (
         <div className="flex gap-2">
@@ -140,6 +141,7 @@ const SavedLine: React.FC<{
           Remove
         </Button>
       )}
+      {children}
     </li>
   );
 };
@@ -165,15 +167,15 @@ const ConfirmedLine: React.FC<{
   if (payment.check === 'unknown') {
     return (
       <li data-testid="desk-payment-unverified">
-        {describe(payment)} No longer saved on this device. Check the form&apos;s payments before
-        recording it again.
+        {describeDeskPayment(payment)} No longer saved on this device. Check the form&apos;s
+        payments before recording it again.
       </li>
     );
   }
   return (
     <li data-testid="desk-payment-confirmed" className="flex flex-wrap items-center gap-2">
       <span>
-        {describe(payment)}{' '}
+        {describeDeskPayment(payment)}{' '}
         {paidDollars === null
           ? 'Confirmed. The balance could not be loaded. Restart the app to see it.'
           : 'Confirmed. Updating the balance.'}

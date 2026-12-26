@@ -552,4 +552,49 @@ describe('FinancialReport', () => {
       screen.queryByText(/Entry counts include only dogs still entered/)
     ).not.toBeInTheDocument();
   });
+
+  // MYK9-2480: cash and checks saved on this device are not in the server's totals, and the
+  // paper says so, in every state of the money read.
+  describe('payments saved on this device', () => {
+    const tally = { status: 'ready', waiting: 1, needsAction: 1, amount: 45, others: 1 } as const;
+
+    it('prints how many and how much the totals may not include, without changing them', () => {
+      render(
+        <FinancialReport {...baseProps} {...withMoney([JANE, BOB])} deskPaymentsOnDevice={tally} />
+      );
+      expect(screen.getByTestId('report-desk-payments')).toHaveTextContent(
+        '2 cash or check payments ($45.00) saved on this device are not confirmed yet, so these totals may not include them. 1 more, saved on this device by another account, is not confirmed either. Do not add them by hand: Close the show lists them until they are confirmed.'
+      );
+    });
+
+    it('prints it when the money could not be read too', () => {
+      render(
+        <FinancialReport
+          {...baseProps}
+          formMoney={{ data: formRead([]), isLoading: false, isError: true }}
+          deskPaymentsOnDevice={{ status: 'unknown' }}
+        />
+      );
+      expect(screen.getByTestId('report-desk-payments')).toHaveTextContent(
+        'Payments saved on this device could not be read'
+      );
+    });
+
+    it('prints nothing when none are saved', () => {
+      render(
+        <FinancialReport
+          {...baseProps}
+          {...withMoney([JANE])}
+          deskPaymentsOnDevice={{
+            status: 'ready',
+            waiting: 0,
+            needsAction: 0,
+            amount: 0,
+            others: 0,
+          }}
+        />
+      );
+      expect(screen.queryByTestId('report-desk-payments')).toBeNull();
+    });
+  });
 });

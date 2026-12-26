@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { emptyEntryRemovalCounts } from '@/features/payments/pullReconciliation';
 import { summarizeCloseoutStatus } from '@/features/show-workbench/showCloseoutStatus';
 import { buildCloseoutReadiness } from '@/features/show-workbench/showCloseOutShow';
+import { buildFinishList } from '@/features/show-closeout/finishList';
+import { calculateResultsRowsLeft } from '@/features/show-closeout/fromResultsRows';
 import type { DevicePayment } from '../deskPaymentDevice';
 import { deskPaymentTallyCount, tallyDeskPayments } from '../deskPaymentTally';
 
@@ -100,7 +102,7 @@ describe('closing the show with payments saved on this device (MYK9-2480)', () =
     expect(readiness.concernItems).toEqual([
       {
         kind: 'desk-payments',
-        text: '2 payments saved on this device are not confirmed. They are listed above.',
+        text: '2 payments saved on this device are not confirmed. See Payments saved on this device on Close the show.',
       },
     ]);
     expect(readiness.openLines).toEqual([{ key: 'desk-payments', count: 2 }]);
@@ -115,5 +117,27 @@ describe('closing the show with payments saved on this device (MYK9-2480)', () =
   it('raises nothing when none are saved, or when the caller does not look', () => {
     expect(buildCloseoutReadiness({ ...CLEAN, deskPayments: 0 }).hasConcerns).toBe(false);
     expect(buildCloseoutReadiness(CLEAN).hasConcerns).toBe(false);
+  });
+});
+
+describe('Finish the show: payments saved on this device (MYK9-2480)', () => {
+  const item = (deskPayments: number | null | undefined) =>
+    buildFinishList(
+      'show-1',
+      calculateResultsRowsLeft([], [], { submissions: null, deskPayments })
+    ).find(line => line.key === 'desk-payments');
+
+  it('lists them, linked to Close the show', () => {
+    expect(item(2)).toMatchObject({
+      state: 'open',
+      label: '2 payments saved on this device are not confirmed',
+      href: '/shows/show-1/results?step=close',
+    });
+  });
+
+  it('says so when the device cannot be read, and lists nothing when none are saved', () => {
+    expect(item(null)).toMatchObject({ state: 'unknown' });
+    expect(item(0)).toBeUndefined();
+    expect(item(undefined)).toBeUndefined();
   });
 });

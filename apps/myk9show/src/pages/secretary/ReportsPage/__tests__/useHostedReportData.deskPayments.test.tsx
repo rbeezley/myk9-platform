@@ -8,7 +8,10 @@ import type { DeskPaymentTally } from '@/features/payments/deskPayments/deskPaym
 import { useHostedReportData } from '../useHostedReportData';
 
 const fetchFormsMock = vi.fn();
-const tally = vi.hoisted(() => ({ value: { status: 'loading' } as DeskPaymentTally }));
+const tally = vi.hoisted(() => ({
+  value: { status: 'loading' } as DeskPaymentTally,
+  loading: { status: 'loading' } as DeskPaymentTally,
+}));
 
 vi.mock('@/features/financial/financialReportForms', () => ({
   fetchFinancialReportForms: (...args: unknown[]) => fetchFormsMock(...args),
@@ -16,7 +19,8 @@ vi.mock('@/features/financial/financialReportForms', () => ({
 }));
 vi.mock('@/features/payments/deskPayments/useShowDeskPaymentTally', () => ({
   useShowDeskPaymentTally: (showId: string | undefined) =>
-    showId ? tally.value : { status: 'loading' },
+    // One loading object, as the real hook returns: a new one each render would loop.
+    showId ? tally.value : tally.loading,
 }));
 vi.mock('@/hooks/queries/useTrialOfficials', () => ({
   useTrialOfficials: () => ({ data: undefined, isError: false, fetchStatus: 'idle' }),

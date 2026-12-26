@@ -3,6 +3,10 @@ import { Printer } from 'lucide-react';
 import { useLocation } from 'react-router-dom';
 
 import { calculateResultsRowsLeft } from '@/features/show-closeout/fromResultsRows';
+import {
+  deskPaymentTallyCount,
+  useShowDeskPaymentTally,
+} from '@/features/payments/deskPayments/useShowDeskPaymentTally';
 import { useResultsSentCheck } from '@/features/show-closeout/useResultsSentCheck';
 import { readHandlerClashes } from '@/features/show-closeout/handlerClash';
 import { buildFinishList, type FinishListItem } from '@/features/show-closeout/finishList';
@@ -101,6 +105,10 @@ export function ResultsFinishRow({
   const sent = useResultsSentCheck(showId, scheduleReady ? rows : null);
   const clearToPost = useClearToPostClassIds(rows);
   const incidents = useFinishIncidents(showId);
+  // MYK9-2480: cash and check saved on this device and not confirmed; not read yet: no line.
+  const deskTally = useShowDeskPaymentTally(showId);
+  const deskPayments =
+    deskTally.status === 'loading' ? undefined : deskPaymentTallyCount(deskTally);
   const now = useNow(60_000);
   const stage = readFinishStage({
     closed,
@@ -121,6 +129,7 @@ export function ResultsFinishRow({
           handlerClashes: entriesTrusted ? readHandlerClashes(entries) : undefined,
           flaggedPulls,
           paymentDue,
+          deskPayments,
           entries,
           incidents: incidents.summary,
           // The entries read's own state (not the tab's other reads): a stale snapshot cannot say
@@ -138,6 +147,7 @@ export function ResultsFinishRow({
         }
       ),
     [
+      deskPayments,
       entries,
       entriesTrusted,
       flaggedPulls,

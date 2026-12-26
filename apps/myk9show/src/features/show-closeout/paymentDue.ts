@@ -72,6 +72,6 @@ export function deskPaymentsLine(count: number | null | undefined): WhatIsLeftLi
     count,
     classIds: [],
     open: count > 0,
-    closeConcern: `${text}. They are listed above.`,
+    closeConcern: `${text}. See Payments saved on this device on Close the show.`,
   };
 }

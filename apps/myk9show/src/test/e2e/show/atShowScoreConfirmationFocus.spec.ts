@@ -12,8 +12,8 @@ import { fillEveryAreaTime } from '../helpers/scoresheetTimes';
  *
  * MYK9-3613: keyboard focus stays inside Score Confirmation on the integrated
  * scoresheet (MYK9-3598). Only a real browser shows this: the app root is not
- * natively `inert` behind the dialog, so Tab is held by the dialog's own focus
- * trap, which jsdom cannot exercise.
+ * walked onto the sheet by the dialog's own focus trap when an animation frame is
+ * late, so the sheet must be natively `inert` too. jsdom cannot exercise either.
  *
  * No score is ever sent: Confirm & Submit is never pressed.
  */
@@ -58,6 +58,34 @@ async function expectTabHeld(page: Page, dialog: Locator, key: 'Tab' | 'Shift+Ta
   expect([...stops]).toEqual(expect.arrayContaining(['Cancel', 'Confirm & Submit']));
 }
 
+/**
+ * The dialog's trap hands focus back on the next animation frame. With none
+ * arriving, only an `inert` sheet keeps Tab off its controls.
+ */
+async function expectSheetHeldWithoutFrames(page: Page, dialog: Locator) {
+  await page.evaluate(() => {
+    const frames = window.requestAnimationFrame;
+    window.requestAnimationFrame = () => 0;
+    Object.assign(window, { restoreFrames: () => (window.requestAnimationFrame = frames) });
+  });
+  for (const key of ['Tab', 'Shift+Tab']) {
+    for (let press = 1; press <= PRESSES; press += 1) {
+      await page.keyboard.press(key);
+      const escaped = await dialog.evaluate(element => {
+        const active = document.activeElement;
+        const held =
+          !active ||
+          active === document.body ||
+          element.contains(active) ||
+          active.hasAttribute('data-base-ui-focus-guard');
+        return held ? null : active.outerHTML.slice(0, 120);
+      });
+      expect(escaped, `${key} press ${press} with no animation frames`).toBeNull();
+    }
+  }
+  await page.evaluate(() => (window as unknown as { restoreFrames(): void }).restoreFrames());
+}
+
 /** The sheet behind the dialog is out of the accessibility tree and under the backdrop. */
 async function expectSheetUnreachable(page: Page) {
   // Role queries skip aria-hidden content, so only the dialog's Cancel is left.
@@ -95,6 +123,7 @@ test.describe('Score Confirmation keyboard focus (MYK9-3613)', () => {
       await expectSheetUnreachable(page);
       await expectTabHeld(page, dialog, 'Tab');
       await expectTabHeld(page, dialog, 'Shift+Tab');
+      await expectSheetHeldWithoutFrames(page, dialog);
 
       await page.keyboard.press('Escape');
       await expectBackOnSave(page, dialog);

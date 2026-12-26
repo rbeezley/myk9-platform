@@ -16,8 +16,8 @@
  * class) still fits a 375 x 667 phone.
  *
  * Modal (MYK9-3598): focus starts on the read-back itself, so a second Enter
- * cannot submit, and stays inside. Cancel or Escape returns it to Save (neither
- * while sending); a press outside does nothing.
+ * cannot submit, and stays inside; the page behind is inert. Cancel or Escape
+ * returns it to Save (neither while sending); a press outside does nothing.
  *
  * A double tap on Save never reaches Confirm (MYK9-3617, useRepeatTapGuard), nor
  * Cancel, which can sit on Save's spot when the buttons stack (MYK9-3612).
@@ -27,6 +27,7 @@ import React, { useId, useRef, type ReactNode } from 'react';
 import { Dialog } from '@base-ui/react/dialog';
 import { Button, Card, cn } from '@myk9/ui';
 import { resultLabel } from '../utils/resultLabel';
+import { useInertBackground } from './useInertBackground';
 import { useRepeatTapGuard } from './useRepeatTapGuard';
 
 export interface ConfirmationRow {
@@ -93,6 +94,7 @@ export const ScoreConfirmationDialog: React.FC<ScoreConfirmationDialogProps> = (
 }) => {
   const popupRef = useRef<HTMLDivElement>(null);
   const readBackId = useId();
+  const sealBackground = useInertBackground();
   const confirm = useRepeatTapGuard(onConfirm);
   const cancel = useRepeatTapGuard(onCancel);
   const showReason =
@@ -125,6 +127,7 @@ export const ScoreConfirmationDialog: React.FC<ScoreConfirmationDialogProps> = (
       <Dialog.Portal>
         <Dialog.Backdrop className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm" />
         <Dialog.Viewport
+          ref={sealBackground}
           className="fixed inset-0 z-50 flex items-center justify-center p-3"
           data-testid="confirmation-dialog"
         >

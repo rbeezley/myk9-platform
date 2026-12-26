@@ -1,0 +1,5 @@
+{
+  "issue": "MYK9-3597",
+  "kb": 2,
+  "reason": "The judge home shows the last loaded classes under a refresh notice instead of only an error."
+}

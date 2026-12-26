@@ -70,6 +70,15 @@ describe('current and next class (MYK9-3596)', () => {
     expect(deriveJudgeDashboardStats(bothRunning, NOW).ringsideShowId).toBeNull();
   });
 
+  it('offers no shortcut when another show has an untimed class that could come first', () => {
+    const stats = deriveJudgeDashboardStats(
+      [untimed(), makeClass({ id: 'timed', showId: 'show-2' })],
+      NOW
+    );
+    expect(stats.nextClass?.id).toBe('timed');
+    expect(stats.ringsideShowId).toBeNull();
+  });
+
   it('picks the next class by instant across trial time zones', () => {
     // 09:00 in Los Angeles is later than 10:00 in New York.
     const west = makeClass({

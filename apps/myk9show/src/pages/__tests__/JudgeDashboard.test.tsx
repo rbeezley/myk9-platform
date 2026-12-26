@@ -563,6 +563,13 @@ describe('JudgeDashboard', () => {
     const names = screen.getAllByRole('heading', { level: 3 }).map(h => h.textContent);
     expect(names.indexOf('Interior Advanced')).toBeLessThan(names.indexOf('Container Novice A'));
     expect(screen.getByRole('button', { name: /start judging/i })).toBeInTheDocument();
+    // Only the running class is highlighted, and it resumes its own class.
+    const card = (name: string) =>
+      screen.getByRole('heading', { level: 3, name }).parentElement?.parentElement;
+    expect(card('Interior Advanced')).toHaveClass('bg-destructive/5');
+    expect(card('Container Novice A')).not.toHaveClass('bg-destructive/5');
+    await user.click(screen.getByRole('button', { name: /continue judging/i }));
+    expect(mockNavigate).toHaveBeenCalledWith('/at-show/show-2/class/class-2');
 
     await user.click(screen.getByRole('button', { name: /open ringside scoring/i }));
     expect(mockNavigate).toHaveBeenCalledWith('/at-show/show-2');

@@ -164,7 +164,10 @@ export function deriveJudgeDashboardStats(
     .sort((a, b) => a.scheduledTime.getTime() - b.scheduledTime.getTime());
   const running = open.filter(c => c.status === 'in-progress');
   const nextClass = running.length ? undefined : open.find(c => c.hasStartTime !== false);
-  const candidates = running.length ? running : nextClass ? [nextClass] : open;
+  // An untimed class could be running order first, so its show counts beside the next one's.
+  const candidates = running.length
+    ? running
+    : open.filter(c => !nextClass || c === nextClass || c.hasStartTime === false);
   const showIds = new Set(candidates.map(c => c.showId));
   const ringsideShowId = showIds.size === 1 ? candidates[0].showId : null;
   const minutesUntilNext = nextClass

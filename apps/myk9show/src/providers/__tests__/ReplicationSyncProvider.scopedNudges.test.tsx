@@ -354,26 +354,37 @@ describe('ReplicationSyncProvider: scoped realtime nudges', () => {
     expect(order[0]).toBe('invalidate');
   });
 
+  const uploadPick = () =>
+    window.dispatchEvent(
+      new CustomEvent('replication:upload-complete', {
+        detail: {
+          tables: ['classes'],
+          count: 1,
+          mutations: [
+            {
+              tableName: 'classes',
+              rowId: 'class-1',
+              operation: 'UPDATE',
+              rpcName: 'set_class_judge',
+            },
+          ],
+        },
+      })
+    );
+  // Another table's upload asks for a full pass.
+  const startFullPass = () =>
+    act(async () => {
+      window.dispatchEvent(
+        new CustomEvent('replication:upload-complete', {
+          detail: { tables: ['dogs'], count: 1 },
+        })
+      );
+      await vi.advanceTimersByTimeAsync(2_000);
+    });
+
   // MYK9-3633: a full pass already reading the classes can hold the row from before the pick.
   // `set_class_judge` moves no server version, so only a later read puts the new judge back.
   it('runs one more pass when a judge pick uploads while a full pass is reading', async () => {
-    const uploadPick = () =>
-      window.dispatchEvent(
-        new CustomEvent('replication:upload-complete', {
-          detail: {
-            tables: ['classes'],
-            count: 1,
-            mutations: [
-              {
-                tableName: 'classes',
-                rowId: 'class-1',
-                operation: 'UPDATE',
-                rpcName: 'set_class_judge',
-              },
-            ],
-          },
-        })
-      );
     let finishRead!: () => void;
     const read = new Promise<void>(resolve => (finishRead = resolve));
     syncSpies.classes.mockClear();
@@ -382,14 +393,7 @@ describe('ReplicationSyncProvider: scoped realtime nudges', () => {
       return { success: true, rowsAffected: 0 };
     });
     // Another table's upload asks for the full pass that is still reading when the pick lands.
-    await act(async () => {
-      window.dispatchEvent(
-        new CustomEvent('replication:upload-complete', {
-          detail: { tables: ['dogs'], count: 1 },
-        })
-      );
-      await vi.advanceTimersByTimeAsync(2_000);
-    });
+    await startFullPass();
     await settle();
     expect(syncSpies.classes).toHaveBeenCalledTimes(1);
 
@@ -403,6 +407,18 @@ describe('ReplicationSyncProvider: scoped realtime nudges', () => {
     await settle();
 
     expect(syncSpies.classes).toHaveBeenCalledTimes(2);
+  });
+
+  it('runs no extra pass when the pass uploads the pick itself, before it reads', async () => {
+    syncSpies.classes.mockClear();
+    uploadPendingMutations.mockImplementationOnce(async () => {
+      uploadPick();
+      return [];
+    });
+    await startFullPass();
+    await settle();
+
+    expect(syncSpies.classes).toHaveBeenCalledTimes(1);
   });
 
   // MYK9-1930: the server gives a desk entry its entry form on the INSERT. A background or

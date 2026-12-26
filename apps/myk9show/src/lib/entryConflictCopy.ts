@@ -72,7 +72,13 @@ function statusWords(status: unknown, kind: 'check-in' | 'entry'): string {
 
 const STATUS_FIELDS = new Set(['check_in_status', 'checkInStatus', 'entry_status', 'entryStatus']);
 const SCORE_FIELD = /result|score|time|fault|point|placement|search|nq|qualif/i;
-const SCORE_CONFLICT_IGNORED = new Set(['is_scored', 'isScored']);
+// Bookkeeping that always differs when two devices score one dog; the two scores already say it.
+const SCORE_CONFLICT_IGNORED = new Set([
+  'is_scored',
+  'isScored',
+  'scoring_completed_at',
+  'scoringCompletedAt',
+]);
 
 const isScoreField = (field: string) => !STATUS_FIELDS.has(field) && SCORE_FIELD.test(field);
 
@@ -84,8 +90,18 @@ function humanField(field: string): string {
     .toLowerCase();
 }
 
+const ISO_TIMESTAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
+
 function shown(value: unknown): string {
   if (value === undefined || value === null || value === '') return 'empty';
+  if (typeof value === 'string' && ISO_TIMESTAMP.test(value)) {
+    return new Date(value).toLocaleString('en-US', {
+      month: 'short',
+      day: 'numeric',
+      hour: 'numeric',
+      minute: '2-digit',
+    });
+  }
   return typeof value === 'object' ? JSON.stringify(value) : String(value);
 }
 

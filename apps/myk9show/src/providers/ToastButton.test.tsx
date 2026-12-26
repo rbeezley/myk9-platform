@@ -19,6 +19,6 @@ describe('ToastButton', () => {
     for (const className of TOAST_BUTTON_CLASSES.split(' ')) {
       expect(button).toHaveClass(className);
     }
-    expect(TOAST_BUTTON_CLASSES).toContain('!h-11');
+    expect(TOAST_BUTTON_CLASSES).toContain('!min-h-11');
   });
 });

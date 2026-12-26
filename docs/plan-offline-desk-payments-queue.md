@@ -2,7 +2,7 @@
 
 > **Status:** Active
 
-Linear: MYK9-2479 (part 1 of 3, parent MYK9-1936; parts 2 and 3 are MYK9-2480 and MYK9-2481). Restarted 2026-12-26 when Richard un-parked it. App paths are under `apps/myk9show/src/`, queue paths under `packages/replication/src/`. Revision 2, after the Codex design critique of revision 1 (7 P1, 2 P2, verdict "restructure"; log on the Mac at `~/tmp/codex-design-2479.log`).
+Linear: MYK9-2479 (part 1 of 3, parent MYK9-1936; parts 2 and 3 are MYK9-2480 and MYK9-2481). Restarted 2026-12-26 when Richard un-parked it. App paths are under `apps/myk9show/src/`, queue paths under `packages/replication/src/`. Revision 3. Codex design critique: revision 1 got 7 P1 and "restructure"; revision 2 got 4 new P1 and 3 P2 and "build after changes" (logs on the Mac: `~/tmp/codex-design-2479.log`, `~/tmp/codex-design-2479-r2.log`). § 1A lists the revision 3 changes.
 
 ## 0. Why a third design, and what it does not repeat
 
@@ -53,6 +53,18 @@ The hold's earlier P1s came from its reader waiting on a live account lookup and
 
 - **Received date** after today is refused in the dialog before saving.
 - **Sign-out warning** names payments: "N payments are saved on this device and not confirmed."
+
+## 1A. Revision 3 changes (Codex design round 2)
+
+1. **The balance after an acknowledgement is proven, not assumed.** The money lookup behind the entries list (`secretaryReadReplication.ts`) no longer turns a failed read into an empty map: a failed read marks the forms' money as not loaded, and the form says "The balance could not be loaded. Reload." instead of showing a zero. `loadEntries` returns an explicit outcome (loaded / failed / superseded). After a payment leaves the queue, its line reads "Confirmed. Updating the balance." until a `loaded` outcome, and "Confirmed. The balance could not be refreshed. Reload." on `failed`. A reload between the acknowledgement and the refresh needs no receipt: the fresh load either includes the payment or says the balance could not be loaded.
+2. **The lines follow every queue event.** The device read reruns on mount and on `replication:upload-complete`, `replication:sync-failed`, enqueue, Try again, Remove and settlement. A pass with only a refused payment therefore turns its line red at once.
+3. **One dialog opening, one attempt.** While Record Payment is saving, its fields, Cancel and dismissal are disabled until the entry is written to the device. Each opening has its own attempt token; a completion only closes or changes the opening that started it, never a newer one.
+4. **The hold is a lock, not a snapshot.** Every desk ledger action on a form (Record Payment's enqueue, Paid in Full cash/check/online, Payment Due) runs inside one per-form device lock, `navigator.locks.request('myk9-desk-ledger:<enrollmentId>')` (all tabs). The held actions read the device entries inside the lock and keep it until their request settles. If a held action's answer is lost ("could not confirm"), a payment recorded after it is real money and lands on top, as today online.
+5. **Copy.** A payment whose retries stopped or whose sign-in was refused reads "Payment not confirmed. Automatic retries stopped. Do not record it again." with Try again (plus "This account is not allowed to record payments for this show." for 42501). Never "Not sent".
+6. **The Record Payment dialog** shows the waiting-payment line inside it and hides the projected balance and "This will mark the entry form paid" while this form has an unconfirmed or unreadable device payment.
+7. **Sign-out** counts payments separately from other changes, from the same snapshot, so nothing is counted twice.
+
+**Accepted for part 1:** a payment whose form is deleted on the server is reachable only through the sign-out count and the failure notice until part 2 (MYK9-2480) adds the device list on close-out. A 22023 for a deleted enrollment means its ledger rows went with it, so "not found" is true there.
 
 ## 2. Designed with parts 2 and 3 in mind
 

@@ -91,6 +91,7 @@ const hookState = (overrides: Record<string, unknown> = {}) => ({
   isError: false,
   error: null,
   refetch: vi.fn(),
+  identity: { problem: null, retrying: false, retry: vi.fn() },
   ...overrides,
 });
 
@@ -222,7 +223,10 @@ describe('JudgeDashboard', () => {
 
     render(<JudgeDashboard />);
 
-    expect(screen.getByRole('button', { name: /trying again/i })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /trying again/i })).toHaveAttribute(
+      'aria-disabled',
+      'true'
+    );
   });
 
   it('shows upcoming assignments with their date and no judging action', async () => {

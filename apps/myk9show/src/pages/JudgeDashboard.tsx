@@ -6,7 +6,7 @@ import { auditService } from '@/services/AuditService';
 import { AuditAction } from '@/types/audit-types';
 import { logger } from '@/services/LoggingService';
 import { LoadingEmptyState } from '@/components/common/EmptyState';
-import { AlertCircle, Play } from 'lucide-react';
+import { Play } from 'lucide-react';
 import { DashboardGreeting } from '@/components/ui/DashboardGreeting';
 import {
   deriveJudgeDashboardStats,
@@ -21,6 +21,7 @@ import { ShowSecretaryLine } from './judge/ShowSecretaryLine';
 import { JudgeOfflineLine } from './judge/JudgeOfflineLine';
 import { judgeSummaryLine } from './judge/judgeSummaryLine';
 import { JudgeStatsReadNotice } from './judge/JudgeStatsReadNotice';
+import { JudgeReadBlocked } from './judge/JudgeReadBlocked';
 
 const SectionEmpty: React.FC<{ title: string; body: string }> = ({ title, body }) => (
   <div className="rounded-xl border border-dashed border-border bg-muted/30 px-5 py-6 text-center">
@@ -32,7 +33,7 @@ const SectionEmpty: React.FC<{ title: string; body: string }> = ({ title, body }
 const JudgeDashboard: React.FC = () => {
   const navigate = useNavigate();
   const { user, firstName } = useAuthContext();
-  const { assignments, isLoading, isFetching, isError, refetch } = useJudgeAssignments();
+  const { assignments, isLoading, isFetching, isError, refetch, identity } = useJudgeAssignments();
 
   // Live clock so the "next class in Xm" countdown stays current.
   const [now, setNow] = useState(() => Date.now());
@@ -64,6 +65,30 @@ const JudgeDashboard: React.FC = () => {
   // A failed read says nothing about today (MYK9-3597). Classes that loaded earlier stay on
   // screen under a notice; with none, the error block stands alone.
   const loadFailed = isError && assignments.length === 0;
+  // With no person there is nothing to load, so say why instead (MYK9-3603).
+  const blocked = identity.problem
+    ? {
+        title:
+          identity.problem === 'missing'
+            ? 'No person record for this account'
+            : "We couldn't load your assignments",
+        body:
+          identity.problem === 'missing'
+            ? "Your account isn't linked to a person record, so there are no assignments to load. Contact support if this looks wrong."
+            : identity.retry
+              ? 'Check your connection and try again.'
+              : "You're offline, so this will load when you reconnect.",
+        retry: identity.retry,
+        retrying: identity.retrying,
+      }
+    : loadFailed
+      ? {
+          title: "We couldn't load your assignments",
+          body: 'Check your connection and try again.',
+          retry: refetch,
+          retrying: isFetching,
+        }
+      : null;
   // One secretary line per show with a class today; named only when there is more than one.
   const todayShows = [
     ...new Map(
@@ -98,7 +123,7 @@ const JudgeDashboard: React.FC = () => {
             firstName={firstName}
             className="text-2xl font-semibold tracking-tight"
           />
-          {!isError && (
+          {!isError && !identity.problem && (
             <p className="mt-0.5 text-sm text-muted-foreground">
               {isLoading
                 ? 'Loading your assignments…'
@@ -127,19 +152,8 @@ const JudgeDashboard: React.FC = () => {
             />
           </div>
         )}
-        {loadFailed ? (
-          <div className="flex flex-col items-center justify-center py-16 text-center">
-            <AlertCircle className="mb-4 h-12 w-12 text-warning" />
-            <h3 className="mb-2 text-lg font-semibold text-foreground">
-              We couldn&apos;t load your assignments
-            </h3>
-            <p className="mb-6 max-w-sm text-muted-foreground">
-              Check your connection and try again.
-            </p>
-            <Button variant="outline" onClick={() => refetch()} disabled={isFetching}>
-              {isFetching ? 'Trying again…' : 'Try again'}
-            </Button>
-          </div>
+        {blocked ? (
+          <JudgeReadBlocked {...blocked} />
         ) : isLoading ? (
           <LoadingEmptyState message="Loading your assignments…" />
         ) : (

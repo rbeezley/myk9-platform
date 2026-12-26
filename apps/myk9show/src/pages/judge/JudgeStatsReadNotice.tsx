@@ -1,4 +1,4 @@
-import { Button } from '@/components/ui/button';
+import { JudgeRetryButton } from './JudgeRetryButton';
 
 interface JudgeStatsReadNoticeProps {
   message: string;
@@ -16,18 +16,7 @@ export function JudgeStatsReadNotice({ message, retrying, onRetry }: JudgeStatsR
       className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-warning/30 bg-warning/10 p-4"
     >
       <p>{message}</p>
-      {onRetry && (
-        <Button
-          variant="outline"
-          className="min-h-11"
-          aria-disabled={retrying}
-          onClick={() => {
-            if (!retrying) onRetry();
-          }}
-        >
-          {retrying ? 'Trying again…' : 'Try again'}
-        </Button>
-      )}
+      {onRetry && <JudgeRetryButton retrying={retrying} onRetry={onRetry} />}
     </div>
   );
 }

@@ -17,6 +17,7 @@ import {
   type DevicePayment,
   type TypedDeskPayment,
 } from './deskPaymentDevice';
+import { announceDeskPaymentConfirmed } from './deskPaymentIds';
 
 export const DESK_PAYMENT_WAIT_MS = 10_000;
 const POLL_MS = 250;
@@ -57,6 +58,8 @@ export async function checkRefusedPayment(payment: DevicePayment): Promise<Refus
   }
   if (!recorded) return 'not-recorded';
   await removeSavedPayment(payment.mutationId);
+  // Settled here, whichever screen asked: the form's money is read again from the server.
+  announceDeskPaymentConfirmed(payment.enrollmentId);
   return 'recorded';
 }
 

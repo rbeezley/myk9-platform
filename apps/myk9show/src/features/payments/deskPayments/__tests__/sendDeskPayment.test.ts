@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
   sendRowNow: vi.fn(),
   discardFailedMutation: vi.fn(),
   ledgerHasClientPayment: vi.fn(),
+  confirmed: vi.fn(),
 }));
 
 vi.mock('../deskPaymentDevice', () => ({
@@ -18,6 +19,7 @@ vi.mock('../deskPaymentDevice', () => ({
   readDeskPaymentEntry: mocks.readDeskPaymentEntry,
   announceDeskPaymentsChanged: mocks.announce,
 }));
+vi.mock('../deskPaymentIds', () => ({ announceDeskPaymentConfirmed: mocks.confirmed }));
 vi.mock('@/services/replication/sharedMutationManager', () => ({
   mutationManager: {
     sendRowNow: mocks.sendRowNow,
@@ -135,6 +137,8 @@ describe('recordDeskPayment', () => {
 
     await expect(recordDeskPayment(input)).resolves.toEqual({ kind: 'saved' });
     expect(mocks.discardFailedMutation).toHaveBeenCalledWith('m-1');
+    // Settled where it is found, so the form's money is read again whichever screen is open.
+    expect(mocks.confirmed).toHaveBeenCalledWith(stopped().enrollmentId);
   });
 
   it('keeps a refusal it cannot check against the ledger', async () => {

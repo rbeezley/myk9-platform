@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { User } from '@/types/user-types';
@@ -66,6 +66,13 @@ function renderDialog() {
   );
 }
 
+// The title and checkboxes render (disabled) before the role read lands, so wait
+// for Save, which is enabled only once the form has been seeded from that read.
+async function renderLoadedDialog() {
+  renderDialog();
+  await waitFor(() => expect(screen.getByRole('button', { name: /save roles/i })).toBeEnabled());
+}
+
 describe('ManageUserRolesDialog — other grants', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -84,8 +91,7 @@ describe('ManageUserRolesDialog — other grants', () => {
         roles: { name: 'secretary' },
       },
     ];
-    renderDialog();
-    expect(await screen.findByText(/manage roles/i)).toBeInTheDocument();
+    await renderLoadedDialog();
     expect(screen.queryByText(/other grants/i)).not.toBeInTheDocument();
   });
 
@@ -153,8 +159,7 @@ describe('ManageUserRolesDialog — other grants', () => {
         roles: { name: 'secretary' },
       },
     ];
-    renderDialog();
-    await screen.findByText(/manage roles/i);
+    await renderLoadedDialog();
     expect(capturedUserRolesSelect).toContain('show_id');
     expect(capturedUserRolesSelect).toContain('expires_at');
   });
@@ -192,9 +197,8 @@ describe('ManageUserRolesDialog — other grants', () => {
         roles: { name: 'secretary' },
       },
     ];
-    renderDialog();
-    await screen.findByText(/manage roles/i);
-    const secretaryCheckbox = await screen.findByRole('checkbox', { name: /secretary/i });
+    await renderLoadedDialog();
+    const secretaryCheckbox = screen.getByRole('checkbox', { name: /secretary/i });
     expect(secretaryCheckbox).not.toHaveAttribute('aria-disabled', 'true');
     expect(screen.queryByText(/managed on the assignments ledger/i)).not.toBeInTheDocument();
   });

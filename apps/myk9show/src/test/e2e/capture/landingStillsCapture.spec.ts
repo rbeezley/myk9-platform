@@ -19,7 +19,7 @@ import { holdWebSockets, proveSocketHold } from './captureKit';
  * § Phase 2, MYK9-2309): the steps that are not scenes keep one picture each.
  *   - the club's "Set up the show": the Add Show wizard, first step (the secretary's desktop);
  *   - the exhibitor's "Find a show": Find Shows with the entry status (the exhibitor's desktop);
- *   - the exhibitor's "Know where to be": Willow's card on My Entries (a phone);
+ *   - the exhibitor's "Know where to be": Willow's line on My Shows (a phone);
  *   - the exhibitor's "Every Q on your dog's record": Willow's Past Results (a phone).
  * It is the Results capture's sibling and keeps all of its guarantees:
  *   - the backend is the job's own Supabase stack on this machine, seeded from the repo's demo seed

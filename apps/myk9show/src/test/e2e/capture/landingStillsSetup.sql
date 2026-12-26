@@ -52,8 +52,6 @@ WHERE id IN ('dec1a55e-0000-0000-0000-000000000031', 'dec1a55e-0000-0000-0000-00
 
 -- The Results setup dated the demo show today; here it is weeks away again, as the seed has it.
 UPDATE public.shows SET
-  start_date = (CURRENT_DATE + 45)::timestamp AT TIME ZONE 'UTC',
-  end_date = (CURRENT_DATE + 47)::timestamp AT TIME ZONE 'UTC',
   entry_close_date = (CURRENT_DATE + 38)::timestamp AT TIME ZONE 'UTC'
 WHERE id = 'dededede-0000-0000-0000-000000000010';
 UPDATE public.trials SET date = CURRENT_DATE

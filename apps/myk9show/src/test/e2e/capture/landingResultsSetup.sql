@@ -27,12 +27,10 @@ SET name = 'Prairie Scent Work Trial'
 WHERE name LIKE 'Show-day fixture%';
 
 -- It is show day: results are released at a trial that has started, and only then does My Shows
--- carry the run and its "New result" (Today panel). The stills setup puts the dates back.
-UPDATE public.shows SET
-  start_date = d.today::timestamp AT TIME ZONE 'UTC',
-  end_date = (d.today + 2)::timestamp AT TIME ZONE 'UTC',
-  entry_close_date = (d.today - 7)::timestamp AT TIME ZONE 'UTC'
-FROM (SELECT (now() AT TIME ZONE 'America/Chicago')::date AS today) d
+-- carry the run and its "New result" (Today panel). The show's own start and end dates follow its
+-- trials (trg_derive_show_dates). The stills setup puts the dates back.
+UPDATE public.shows
+SET entry_close_date = ((now() AT TIME ZONE 'America/Chicago')::date - 7)::timestamp AT TIME ZONE 'UTC'
 WHERE id = 'dededede-0000-0000-0000-000000000010';
 UPDATE public.trials SET date = (now() AT TIME ZONE 'America/Chicago')::date
   + CASE WHEN id = 'dededede-0000-0000-0000-000000000021' THEN 0 ELSE 1 END
@@ -135,19 +133,19 @@ UPDATE public.entries SET
   is_scored = true, result_status = 'qualified', check_in_status = 'completed',
   entry_status = 'completed', search_time_seconds = 41.30, total_faults = 0,
   total_score = 100, final_placement = 1,
-  scoring_completed_at = (((CURRENT_DATE + 45)::timestamp + INTERVAL '15:15:00') AT TIME ZONE 'UTC')
+  scoring_completed_at = (((now() AT TIME ZONE 'America/Chicago')::date::timestamp + INTERVAL '15:15:00') AT TIME ZONE 'UTC')
 WHERE id = 'dededede-0000-0000-0000-0000000c0052';  -- Piper
 UPDATE public.entries SET
   is_scored = true, result_status = 'qualified', check_in_status = 'completed',
   entry_status = 'completed', search_time_seconds = 44.90, total_faults = 0,
   total_score = 100, final_placement = 2,
-  scoring_completed_at = (((CURRENT_DATE + 45)::timestamp + INTERVAL '15:22:00') AT TIME ZONE 'UTC')
+  scoring_completed_at = (((now() AT TIME ZONE 'America/Chicago')::date::timestamp + INTERVAL '15:22:00') AT TIME ZONE 'UTC')
 WHERE id = 'dededede-0000-0000-0000-0000000c0051';  -- Willow
 UPDATE public.entries SET
   is_scored = true, result_status = 'qualified', check_in_status = 'completed',
   entry_status = 'completed', search_time_seconds = 47.25, total_faults = 0,
   total_score = 100, final_placement = 3,
-  scoring_completed_at = (((CURRENT_DATE + 45)::timestamp + INTERVAL '15:30:00') AT TIME ZONE 'UTC')
+  scoring_completed_at = (((now() AT TIME ZONE 'America/Chicago')::date::timestamp + INTERVAL '15:30:00') AT TIME ZONE 'UTC')
 WHERE id = 'dededede-0000-0000-0000-0000000c0053';  -- Cooper
 
 -- A failed staging says so here, in the job's log, not in a screenshot.

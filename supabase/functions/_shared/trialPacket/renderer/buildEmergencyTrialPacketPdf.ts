@@ -599,8 +599,8 @@ export const SCORE_BLOCK_HEIGHT_MM = 40;
 
 /**
  * Minimum headroom a per-dog block must keep below `SCORE_BLOCK_HEIGHT_MM`.
- * The time row ends at 38mm and the reason lists at 37mm regardless of area
- * count, a 2mm margin.
+ * The time row ends at 38.5mm and the reason lists at 37mm regardless of area
+ * count, a 1.5mm margin.
  * A registry config gaining a sixth NQ or EX reason, or a font-metric shift,
  * is the realistic way this gets eaten — see the "trips the guard" test in
  * `buildEmergencyTrialPacketPdf.test.ts`, which mutates a live config to
@@ -618,28 +618,36 @@ export const MIN_BLOCK_MARGIN_MM = 1.5;
 /**
  * Fixed left edges and widths, in mm, tiling the printable 187.9mm width
  * (14mm margins on a 215.9mm-wide letter page) left to right: identity,
- * result, faults, reasons. The time row (MYK9-3647) sits under the first
- * three, at the bottom left of the block, where a judge has room to write.
+ * result, faults, reasons. The time row (MYK9-3647) is at the bottom left of
+ * the block, under the first three.
  */
 const SCORE_REGIONS = {
-  identity: { x: 14, width: 52 },
-  result: { x: 66, width: 18 },
-  faults: { x: 84, width: 34 },
-  nq: { x: 118, width: 42 },
-  ex: { x: 160, width: 41.9 },
-  time: { x: 14, width: 104 },
+  identity: { x: 14, width: 62 },
+  result: { x: 76, width: 20 },
+  faults: { x: 96, width: 38 },
+  nq: { x: 134, width: 34 },
+  ex: { x: 168, width: 33.9 },
+  time: { x: 14, width: 120 },
 } as const;
 
 /** Sized for a judge reading the box at arm's length on a clipboard. */
 const TALLY_BOX_SIZE_MM = 4.5;
 const REASON_ROW_HEIGHT_MM = 6;
 /** Time boxes a judge writes into by hand (MYK9-3647), from the block's top. */
-const TIME_LABEL_BASELINE_MM = 26;
-const TIME_BOX_TOP_MM = 27;
+const TIME_LABEL_BASELINE_MM = 26.5;
+const TIME_BOX_TOP_MM = 27.5;
 export const TIME_BOX_HEIGHT_MM = 11;
 const TIME_BOX_GAP_MM = 2;
+/**
+ * Sized by handwritten digits: minutes are almost always one (two fit in a
+ * pinch), seconds and hundredths are always two.
+ */
+const MINUTES_WIDTH_MM = 10;
+const TWO_DIGIT_WIDTH_MM = 14;
+/** A whole `M:SS.TT` written in one box. */
+const WHOLE_TIME_WIDTH_MM = MINUTES_WIDTH_MM + 2 * TWO_DIGIT_WIDTH_MM;
 /** Gap between the single-area MM, SS and TT boxes, wide enough for `:` or `.`. */
-const TIME_SEPARATOR_GAP_MM = 5;
+const TIME_SEPARATOR_GAP_MM = 4;
 const TIME_SEPARATOR_PT = 16;
 const SCORE_TEXT_PT = 9;
 const REASON_TEXT_PT = 8;
@@ -667,7 +675,7 @@ function renderIdentityRegion(doc: jsPDF, entry: EmergencyPacketEntry, y0: numbe
     (value): value is string => Boolean(value)
   );
   lines.forEach((line, index) => {
-    doc.text(fitTextToWidth(doc, line, maxWidth), textX, y0 + 12.5 + index * 4.5);
+    doc.text(fitTextToWidth(doc, line, maxWidth), textX, y0 + 13 + index * 5);
   });
 }
 
@@ -679,11 +687,21 @@ function renderResultRegion(doc: jsPDF, config: ScoresheetRegistryConfig, y0: nu
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(SCORE_TEXT_PT);
   config.resultStates.forEach((state, index) => {
-    doc.text(fitTextToWidth(doc, state, maxLabelWidth), labelX, y0 + 8 + index * 8);
+    doc.text(fitTextToWidth(doc, state, maxLabelWidth), labelX, y0 + 10 + index * 10);
   });
 }
 
-function renderFaultsRegion(doc: jsPDF, config: ScoresheetRegistryConfig, y0: number): void {
+/**
+ * A multi-area time row runs under this column, so its tallies close up to
+ * stay above the row. The single-area row is short and leaves them their room.
+ */
+function renderFaultsRegion(
+  doc: jsPDF,
+  config: ScoresheetRegistryConfig,
+  areaCount: number,
+  y0: number
+): void {
+  const [first, step] = areaCount <= 1 ? [10, 10] : [7, 7];
   const region = SCORE_REGIONS.faults;
   const boxX = region.x + 2;
   const labelX = boxX + TALLY_BOX_SIZE_MM + 2;
@@ -691,7 +709,7 @@ function renderFaultsRegion(doc: jsPDF, config: ScoresheetRegistryConfig, y0: nu
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(REASON_TEXT_PT);
   config.faultCounters.forEach((label, index) => {
-    const y = y0 + 7 + index * 7;
+    const y = y0 + first + index * step;
     doc.setDrawColor(90, 90, 90);
     doc.rect(boxX, y - TALLY_BOX_SIZE_MM + 1, TALLY_BOX_SIZE_MM, TALLY_BOX_SIZE_MM);
     doc.text(fitTextToWidth(doc, label, maxLabelWidth), labelX, y);
@@ -759,7 +777,12 @@ function renderTimeRegion(doc: jsPDF, areaCount: number, y0: number): void {
   }
   const splitTime = areaCount <= 1;
   const gap = splitTime ? TIME_SEPARATOR_GAP_MM : TIME_BOX_GAP_MM;
-  const boxWidth = (region.width - 4 - gap * (labels.length - 1)) / labels.length;
+  // Whole-time boxes shrink only when the row cannot hold them all.
+  const shared = (region.width - 4 - gap * (labels.length - 1)) / labels.length;
+  const wholeWidth = Math.min(WHOLE_TIME_WIDTH_MM, shared);
+  const widths = splitTime
+    ? [MINUTES_WIDTH_MM, TWO_DIGIT_WIDTH_MM, TWO_DIGIT_WIDTH_MM]
+    : labels.map(() => wholeWidth);
   const separatorY = y0 + TIME_BOX_TOP_MM + TIME_BOX_HEIGHT_MM - 3.5;
   const printSeparator = (mark: string, x: number) => {
     doc.setFontSize(TIME_SEPARATOR_PT);
@@ -768,17 +791,21 @@ function renderTimeRegion(doc: jsPDF, areaCount: number, y0: number): void {
   };
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(REASON_TEXT_PT);
+  let x = region.x + 2;
   labels.forEach((label, index) => {
-    const x = region.x + 2 + index * (boxWidth + gap);
+    const width = widths[index] ?? wholeWidth;
     doc.text(label, x, y0 + TIME_LABEL_BASELINE_MM);
     doc.setDrawColor(90, 90, 90);
-    doc.rect(x, y0 + TIME_BOX_TOP_MM, boxWidth, TIME_BOX_HEIGHT_MM);
+    doc.rect(x, y0 + TIME_BOX_TOP_MM, width, TIME_BOX_HEIGHT_MM);
     if (splitTime) {
       if (index > 0) printSeparator(index === 1 ? ':' : '.', x - gap / 2);
     } else {
-      printSeparator(':', x + boxWidth / 3);
-      printSeparator('.', x + (boxWidth * 2) / 3);
+      // At the digit boundaries of `M:SS.TT`, scaled with the box.
+      const scale = width / WHOLE_TIME_WIDTH_MM;
+      printSeparator(':', x + MINUTES_WIDTH_MM * scale);
+      printSeparator('.', x + (MINUTES_WIDTH_MM + TWO_DIGIT_WIDTH_MM) * scale);
     }
+    x += width + gap;
   });
 }
 
@@ -804,7 +831,7 @@ function renderScoreRecording(doc: jsPDF, page: EmergencyPacketPage): void {
     doc.rect(LEFT, y, RIGHT - LEFT, SCORE_BLOCK_HEIGHT_MM);
     renderIdentityRegion(doc, entry, y);
     renderResultRegion(doc, config, y);
-    renderFaultsRegion(doc, config, y);
+    renderFaultsRegion(doc, config, areaCount, y);
     renderReasonsRegion(doc, config, y);
     renderTimeRegion(doc, areaCount, y);
     y += SCORE_BLOCK_HEIGHT_MM;

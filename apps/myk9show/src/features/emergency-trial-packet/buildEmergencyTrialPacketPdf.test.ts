@@ -321,8 +321,8 @@ function blockExtent(classOverrides: Partial<EmergencyPacketClass> = {}): number
   return maxY - blockStartY;
 }
 
-/** The write-in time boxes drawn for one dog's block, relative to its top. */
-function timeBoxes(numAreas: number): Array<{ x: number; y: number; w: number; h: number }> {
+/** Every box drawn inside one dog's block, `y` relative to the block's top. */
+function blockRects(numAreas: number): Array<{ x: number; y: number; w: number; h: number }> {
   const rects: Array<{ x: number; y: number; w: number; h: number }> = [];
   const input: EmergencyPacketInput = structuredClone(fixture) as EmergencyPacketInput;
   input.trials = [input.trials[0]];
@@ -330,7 +330,7 @@ function timeBoxes(numAreas: number): Array<{ x: number; y: number; w: number; h
   input.entries = [reportEntry('e1', 'c1', 't1', 101)];
   const model = buildEmergencyPacketModel(input);
   const page = model.pages.find(candidate => candidate.kind === 'score-recording');
-  if (!page) throw new Error('timeBoxes: no score-recording page was produced');
+  if (!page) throw new Error('blockRects: no score-recording page was produced');
 
   const RecordingJsPdf = function (options: ConstructorParameters<typeof jsPDF>[0]) {
     const real = new jsPDF(options);
@@ -351,10 +351,14 @@ function timeBoxes(numAreas: number): Array<{ x: number; y: number; w: number; h
   buildEmergencyTrialPacketPdfWithCtor({ ...model, pages: [page] }, RecordingJsPdf);
 
   const blockTop = rects.find(rect => rect.x === 14 && rect.w > 100)?.y;
-  if (blockTop === undefined) throw new Error('timeBoxes: block frame not found');
+  if (blockTop === undefined) throw new Error('blockRects: block frame not found');
   return rects
-    .filter(rect => rect.h === TIME_BOX_HEIGHT_MM)
+    .filter(rect => !(rect.x === 14 && rect.w > 100))
     .map(rect => ({ ...rect, y: rect.y - blockTop }));
+}
+
+function timeBoxes(numAreas: number) {
+  return blockRects(numAreas).filter(rect => rect.h === TIME_BOX_HEIGHT_MM);
 }
 
 function checkInColumnGeometry() {
@@ -751,23 +755,42 @@ describe('scoresheet per-dog block', () => {
   });
 
   it.each([
-    [1, 3],
-    [2, 3],
-    [3, 4],
+    // One area: minutes narrower than the two-digit seconds and hundredths.
+    { numAreas: 1, widths: [10, 14, 14] },
+    // Two areas and the total each hold a whole time at about full size.
+    { numAreas: 2, widths: [37.3, 37.3, 37.3] },
+    // Three areas and the total share the row.
+    { numAreas: 3, widths: [27.5, 27.5, 27.5, 27.5] },
   ])(
-    'puts the %i-area write-in boxes on one row at the bottom left, under the dog',
-    (numAreas, count) => {
+    'puts the $numAreas-area write-in boxes on one row at the bottom left, under the dog',
+    ({ numAreas, widths }) => {
       const boxes = timeBoxes(numAreas);
 
-      expect(boxes).toHaveLength(count);
+      expect(boxes.map(box => Math.round(box.w * 10) / 10)).toEqual(widths);
       expect(new Set(boxes.map(box => box.y)).size).toBe(1);
+      expect(boxes[0]?.x).toBe(16);
       for (const box of boxes) {
-        // Below the identity lines, left of the NQ column, wide enough to write in.
+        // Below the identity lines, left of the NQ column.
         expect(box.y).toBeGreaterThan(SCORE_BLOCK_HEIGHT_MM / 2);
-        expect(box.x).toBeGreaterThanOrEqual(14);
-        expect(box.x + box.w).toBeLessThanOrEqual(118);
-        expect(box.w).toBeGreaterThanOrEqual(23);
+        expect(box.x + box.w).toBeLessThanOrEqual(134);
         expect(box.h).toBeGreaterThanOrEqual(11);
+      }
+    }
+  );
+
+  it.each([1, 2, 3, 6])(
+    'keeps every other box clear of the %i-area time row and its labels',
+    numAreas => {
+      const rects = blockRects(numAreas);
+      const timeRow = rects.filter(rect => rect.h === TIME_BOX_HEIGHT_MM);
+      // The labels sit in the 3mm above the boxes.
+      const rowTop = Math.min(...timeRow.map(rect => rect.y)) - 3;
+      const rowRight = Math.max(...timeRow.map(rect => rect.x + rect.w));
+      const tallies = rects.filter(rect => rect.h < TIME_BOX_HEIGHT_MM);
+
+      expect(tallies).toHaveLength(3);
+      for (const tally of tallies) {
+        expect(tally.y + tally.h <= rowTop || tally.x >= rowRight).toBe(true);
       }
     }
   );

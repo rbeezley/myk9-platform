@@ -5,6 +5,7 @@ import { buildAKCSubmissionReadiness } from './helpers';
 
 const trial = (id: string, eventNumber: string | null) => ({
   id,
+  name: 'Saturday AM',
   trialNumber: 1,
   date: '2026-10-10',
   judgeName: '',
@@ -56,7 +57,7 @@ describe('AKC results with a blank event number (MYK9-3658)', () => {
     const result = checkAKCSubmission({ ...data([trial('b', null)]), entries: [entry] });
 
     expect(result.blockedMessage).toBe(
-      'Add the AKC event number for Trial 1 on 10/10/2026 before sending results.'
+      'Add the AKC event number for Saturday AM on 10/10/2026 before sending results.'
     );
     expect(
       buildAKCSubmissionReadiness({

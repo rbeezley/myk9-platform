@@ -6,6 +6,7 @@ import {
   selectSubmittableAKCEntries,
   type AKCSubmissionData,
 } from '@myk9/secretary';
+import { formatTrialLabel } from '@myk9/core';
 import { formatReportDate } from '@/lib/reports/reportUtils';
 
 /**
@@ -27,7 +28,8 @@ export function checkAKCSubmission(data: AKCSubmissionData | undefined | null) {
   const trials = data?.trials.filter(t => t.eventNumber?.trim() || hasResults(t.id)) ?? [];
   const trialsMissingEventNumber = trials
     .filter(t => !t.eventNumber?.trim())
-    .map(t => `Trial ${t.trialNumber} on ${formatReportDate(t.date ?? '')}`);
+    // By name: a trial with no stored number is read as 1 (MYK9-704 label rules).
+    .map(t => `${formatTrialLabel({ name: t.name })} on ${formatReportDate(t.date ?? '')}`);
   const missingRegistrationCount = entries.filter(e => !e.registrationNumber).length;
   /**
    * No result recorded (MYK9-323). AKC's schema has no "unscored" code, so these can only leave as

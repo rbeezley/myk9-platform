@@ -100,7 +100,23 @@ describe('ShowCreationWizardPage: failed Next on steps 2 and 3', () => {
     expect(dateControl).toHaveAttribute('aria-describedby', 'trial-t1-dateTime-error');
     expect(eventControl).not.toHaveAttribute('aria-invalid', 'true');
     await waitFor(() => expect(dateControl).toHaveFocus());
+    await waitFor(() =>
+      expect(region()).toHaveTextContent(
+        /^1 item needs attention\. Please select a date for Saturday/
+      )
+    );
     expect(useWizardStore.getState().currentStep).toBe(WIZARD_STEP.TRIALS);
+
+    act(() => useWizardStore.getState().updateTrial('t1', { trialDate: '2026-11-07' }));
+    await waitFor(() =>
+      expect(screen.queryByText('Please select a trial date')).not.toBeInTheDocument()
+    );
+    await waitFor(() =>
+      expect(document.getElementById('trial-t1-dateTime')).not.toHaveAttribute(
+        'aria-invalid',
+        'true'
+      )
+    );
   });
 
   it('step 3: the empty trial is flagged on its own tab, focused, announced, then cleared', async () => {

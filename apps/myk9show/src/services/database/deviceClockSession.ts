@@ -1,15 +1,21 @@
 /**
- * MYK9-3635: sign-in expiry measured on the device's own clock.
+ * MYK9-3635: a device whose clock runs far ahead must not loop on sign-in refresh.
  *
  * Auth stamps a session's `expires_at` from the SERVER's clock, and auth-js compares it with
- * `Date.now()`. On a device set more than a token lifetime ahead, every fresh token therefore
- * looks expired: each request refreshes again, roles reload each time, and pages never finish
- * loading. `expires_in` is a duration, so `now + expires_in` is right on any clock.
+ * `Date.now()`. On a device set about a token lifetime ahead, every fresh token therefore looks
+ * expired: each request refreshes again, roles reload each time, and pages never finish loading.
+ *
+ * Only such a session is restamped, as device `now + expires_in`. Every other device keeps
+ * Auth's own value. A restamped session remembers when it was stamped, so a clock that is later
+ * corrected goes back to Auth's value instead of trusting a time far in the future.
  *
  * Expiry here only decides WHEN to refresh; the server still judges every token.
  */
 
-/** Below auth-js's 90s refresh margin, so a tolerated clock step cannot outlive the token. */
+/** A newly issued token with less than this left on the device clock would refresh nonstop. */
+const MIN_FRESH_LIFETIME_SECONDS = 10 * 60;
+
+/** Below auth-js's 90s refresh margin, so ordinary clock syncing is ignored. */
 const CLOCK_STEP_TOLERANCE_SECONDS = 60;
 
 const AUTH_PATH = '/auth/v1/';
@@ -20,6 +26,9 @@ interface SessionExpiry {
   access_token: string;
   expires_in: number;
   expires_at: number;
+  /** Set only on a restamped session. */
+  server_expires_at?: unknown;
+  device_issued_at?: unknown;
 }
 
 function hasSessionExpiry(value: unknown): value is SessionExpiry {
@@ -32,10 +41,30 @@ function hasSessionExpiry(value: unknown): value is SessionExpiry {
   );
 }
 
+/**
+ * The expiry to believe for a stored session: its `expires_at`, unless it was restamped on a
+ * clock that has since gone back, in which case Auth's own value is right again.
+ */
+export function deviceSessionExpiresAt(stored: {
+  expires_at?: unknown;
+  server_expires_at?: unknown;
+  device_issued_at?: unknown;
+}): number {
+  const { expires_at, server_expires_at, device_issued_at } = stored;
+  if (
+    typeof server_expires_at === 'number' &&
+    typeof device_issued_at === 'number' &&
+    nowSeconds() < device_issued_at - CLOCK_STEP_TOLERANCE_SECONDS
+  ) {
+    return server_expires_at;
+  }
+  return typeof expires_at === 'number' ? expires_at : NaN;
+}
+
 const urlOf = (input: RequestInfo | URL): string =>
   typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
 
-/** Restamps every session Auth issues with an expiry on this device's clock. */
+/** Restamps a session Auth issues that would already count as expired on this device. */
 export function withDeviceClockExpiry(transport: typeof fetch): typeof fetch {
   return async (input, init) => {
     const response = await transport(input, init);
@@ -48,11 +77,19 @@ export function withDeviceClockExpiry(transport: typeof fetch): typeof fetch {
       return response;
     }
     if (!hasSessionExpiry(body)) return response;
+    const now = nowSeconds();
+    if (body.expires_at - now >= MIN_FRESH_LIFETIME_SECONDS) return response;
 
+    const restamped = {
+      ...body,
+      expires_at: now + body.expires_in,
+      server_expires_at: body.expires_at,
+      device_issued_at: now,
+    };
     const headers = new Headers(response.headers);
     headers.delete('content-length');
     headers.delete('content-encoding');
-    return new Response(JSON.stringify({ ...body, expires_at: nowSeconds() + body.expires_in }), {
+    return new Response(JSON.stringify(restamped), {
       status: response.status,
       statusText: response.statusText,
       headers,
@@ -60,12 +97,7 @@ export function withDeviceClockExpiry(transport: typeof fetch): typeof fetch {
   };
 }
 
-/**
- * A saved expiry further away than the token's whole lifetime means the device clock went back
- * since it was stamped (a fast clock corrected itself). Left alone, auth-js would not refresh
- * until the old clock time, long after the server stopped accepting the token.
- */
-function expireIfClockWentBack(raw: string): string {
+function correctExpiry(raw: string): string {
   let stored: unknown;
   try {
     stored = JSON.parse(raw);
@@ -73,28 +105,40 @@ function expireIfClockWentBack(raw: string): string {
     return raw;
   }
   if (!hasSessionExpiry(stored)) return raw;
-  const now = nowSeconds();
-  if (stored.expires_at - now <= stored.expires_in + CLOCK_STEP_TOLERANCE_SECONDS) return raw;
-  return JSON.stringify({ ...stored, expires_at: now });
+  const expiresAt = deviceSessionExpiresAt(stored);
+  return expiresAt === stored.expires_at
+    ? raw
+    : JSON.stringify({ ...stored, expires_at: expiresAt });
 }
 
-/** localStorage when the browser allows it; undefined leaves auth-js on its in-memory fallback. */
-export function deviceClockAuthStorage() {
-  let store: Storage;
+type AuthStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
+
+/** localStorage when the browser allows it, otherwise memory (as auth-js itself falls back). */
+function backingStore(): AuthStorage {
   try {
-    store = window.localStorage;
+    const store = window.localStorage;
     const probe = 'myk9:auth-storage-probe';
     store.setItem(probe, probe);
     store.removeItem(probe);
+    return store;
   } catch {
-    return undefined;
+    const memory = new Map<string, string>();
+    return {
+      getItem: key => memory.get(key) ?? null,
+      setItem: (key, value) => void memory.set(key, value),
+      removeItem: key => void memory.delete(key),
+    };
   }
+}
+
+export function deviceClockAuthStorage(): AuthStorage {
+  const store = backingStore();
   return {
-    getItem: (key: string) => {
+    getItem: key => {
       const raw = store.getItem(key);
-      return raw === null ? null : expireIfClockWentBack(raw);
+      return raw === null ? null : correctExpiry(raw);
     },
-    setItem: (key: string, value: string) => store.setItem(key, value),
-    removeItem: (key: string) => store.removeItem(key),
+    setItem: (key, value) => store.setItem(key, value),
+    removeItem: key => store.removeItem(key),
   };
 }

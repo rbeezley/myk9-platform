@@ -46,6 +46,7 @@ The secretary chooses, per dog and class (owner, 2026-12-27: "Let the secretary 
 - **Joining the waitlist:** the line goes only through `add_to_waitlist`, as a mail-in row, and never with the entries. `submit_show_entries` would turn it into a payable entry when the class has room by then, and cannot queue an owner with no account (everyone added at the desk). The mail-in row is not linked to an owner's account.
 - **Nothing changes a choice but the secretary.** When a picked class fills, or a waitlist can no longer be joined (room opened, waitlist closed, no internet), its row asks again and Next waits.
 - **The show's total entry limit** makes every class full, counted on the device too.
+- **The entry being made counts too**, online and on the device: against the class, its judge's day and the show. The dog that takes the last spot is entered; the next one is asked about.
 - **Waitlist only:** nothing is due, so no payment choice is asked for.
 - **No internet:** only Enter anyway. The device's own count marks a class that looks full. The class step and the save use the same count, and it includes the entry being made, so two dogs cannot take the last spot unasked. A line that goes over a limit without her choice is not saved. While a dog is still being sent the entry may go either way, so the class step asks when either count is full. Online, lines entered over the limit are sent last, as the count assumes.
 

@@ -60,7 +60,10 @@ import type {
 } from '@/types/show-registration-types';
 import type { EntrySubmissionOutcome } from '@/services/database/entries';
 import type { HandledDraftClass } from '@/hooks/pruneFiledDogsFromDraft';
-import { STAFF_ONLY_PAYMENT_METHODS } from '@/components/shows/RegistrationWorkflow/PaymentStep/utils';
+import {
+  isPayableLine,
+  STAFF_ONLY_PAYMENT_METHODS,
+} from '@/components/shows/RegistrationWorkflow/PaymentStep/utils';
 import { isStaffWaitlistOnly } from './registrationCapacity';
 import { getEntrySubmitBlocker } from './entryCloseGuard';
 import { assertStaffCardSubmittable } from './staffCardSubmitGuard';
@@ -280,7 +283,7 @@ export async function submitPaymentStep(submitted: SubmitPaymentStepContext): Pr
     if (ctx.paymentMethod === 'credit_card' && ctx.currentWorkflowMode !== 'exhibitor') {
       assertStaffCardSubmittable({
         classEntryCount: selectionsOfSelectedDogs(ctx).reduce(
-          (sum, s) => sum + s.selectedClasses.length,
+          (sum, s) => sum + s.selectedClasses.filter(isPayableLine).length,
           0
         ),
       });

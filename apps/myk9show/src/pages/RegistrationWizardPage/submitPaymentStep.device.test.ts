@@ -288,6 +288,21 @@ describe('one Add entry, with or without internet (MYK9-3666)', () => {
       expect(second).toBe(first);
     });
 
+    it('a refused resend does not settle the first send: still no second copy here', async () => {
+      sendThroughDeps();
+      mocks.submitShowEntries
+        .mockRejectedValueOnce(dropped())
+        .mockRejectedValueOnce(Object.assign(new Error('JWT expired'), { code: 'PGRST301' }));
+      const { ctx } = staffEntry();
+      await submitPaymentStep(ctx);
+      await submitPaymentStep(ctx);
+
+      goOffline();
+      await submitPaymentStep(ctx);
+      expect(mocks.submitOfflineLateEntry).not.toHaveBeenCalled();
+      expect(mocks.notifyError).toHaveBeenLastCalledWith(ENTRY_UNCONFIRMED_MESSAGE);
+    });
+
     it('a confirmed entry is done: the next one keyed here is a new submission', async () => {
       sendThroughDeps();
       const { ctx } = staffEntry();

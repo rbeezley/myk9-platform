@@ -3,7 +3,7 @@
  *
  * When the connection drops while an entry is being sent, it may have been saved. The server
  * returns the first result for a repeated submission id, so the same entry pressed again keeps its
- * id: it cannot enter the dog or record the money twice. Until the server refuses it, the entry must
+ * id: it cannot enter the dog or record the money twice. Unless the server refused the first send, the entry must
  * not be saved on the device either, which would be a second copy.
  */
 import type { submitShowEntries } from '@/services/database/entries';
@@ -13,7 +13,7 @@ import { PlainEntryError } from './entrySubmitErrorCopy';
 export interface StaffEntryAttempt {
   contentKey: string;
   submissionId: string;
-  /** Sent, and the server has not said it refused it. */
+  /** Sent, and the server did not refuse the first send. */
   mayBeSaved: boolean;
 }
 
@@ -60,11 +60,14 @@ export function trackAttempt(
   send: typeof submitShowEntries
 ): typeof submitShowEntries {
   return async params => {
+    // A refused resend says nothing about the first send, which may be saved: the server can refuse
+    // (an expired sign-in) before it looks for that submission.
+    const resend = attempt.mayBeSaved;
     attempt.mayBeSaved = true;
     try {
       return await send(params);
     } catch (error) {
-      if (serverRefused(error)) attempt.mayBeSaved = false;
+      if (!resend && serverRefused(error)) attempt.mayBeSaved = false;
       throw error;
     }
   };

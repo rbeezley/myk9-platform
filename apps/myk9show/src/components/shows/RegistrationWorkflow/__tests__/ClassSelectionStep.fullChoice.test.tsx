@@ -92,7 +92,14 @@ vi.mock('@/hooks/useReplicationSync', () => ({
 
 import { ClassSelectionStep } from '@/components/shows/RegistrationWorkflow/ClassSelectionStep';
 
-function serverSays(row: { isFull: boolean; allowsWaitlist: boolean }) {
+function serverSays(row: {
+  isFull: boolean;
+  allowsWaitlist: boolean;
+  currentEntries?: number;
+  judgeId?: string;
+  judgeDayAvailable?: number;
+  showRemaining?: number;
+}) {
   mocks.availability.mockReturnValue({
     classes: [
       {
@@ -391,5 +398,40 @@ describe('ClassSelectionStep: a full class for staff (MYK9-3666)', () => {
     await waitFor(() => expect(mocks.deviceCounts).toHaveBeenCalled());
     await act(async () => {});
     expect(unanswered).toHaveBeenLastCalledWith(false);
+  });
+
+  describe('online, one spot left', () => {
+    const both = () => [picked()[0]!, { ...picked()[0]!, dogId: 'dog-2' }];
+
+    it.each([
+      ['in the class', { currentEntries: 9 }],
+      ["on the judge's day", { judgeId: 'judge-1', judgeDayAvailable: 1 }],
+      ['in the show', { showRemaining: 1 }],
+    ])('%s: the second dog is asked about, not sent in unasked', async (_where, limit) => {
+      serverSays({ isFull: false, allowsWaitlist: true, ...limit });
+      render(<Harness initial={both()} dogs={['dog-1', 'dog-2']} />);
+
+      await waitFor(() => expect(unanswered).toHaveBeenLastCalledWith(true));
+      expect(screen.queryByRole('radio')).not.toBeInTheDocument();
+      await userEvent.click(screen.getByRole('tab', { name: /Fern/ }));
+      expect(
+        screen.getByText(
+          'The rest of this entry takes the last spot. Select it to join the waitlist or enter this dog anyway.'
+        )
+      ).toBeInTheDocument();
+      await userEvent.click(screen.getByRole('radio', { name: 'Join the waitlist' }));
+      expect(unanswered).toHaveBeenLastCalledWith(false);
+      expect(saved.mock.lastCall?.[0].map(s => s.selectedClasses[0]?.fullClassChoice)).toEqual([
+        undefined,
+        'waitlist',
+      ]);
+    });
+
+    it('asks nothing while both dogs fit', async () => {
+      serverSays({ isFull: false, allowsWaitlist: true, currentEntries: 8 });
+      render(<Harness initial={both()} dogs={['dog-1', 'dog-2']} />);
+      expect(await screen.findByText('In your entry')).toBeInTheDocument();
+      expect(unanswered).toHaveBeenLastCalledWith(false);
+    });
   });
 });

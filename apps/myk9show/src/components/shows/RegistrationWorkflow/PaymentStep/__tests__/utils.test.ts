@@ -155,6 +155,18 @@ describe('calculateTotalFees — isFree gate (total <= 0 → payment method opti
     expect(total('enter')).toBeGreaterThan(0);
   });
 
+  it('tells a waitlist choice from a draw request, which also owes nothing (MYK9-3666)', () => {
+    const draw = calculateTotalFees(
+      [DOG_ID],
+      [selection],
+      [dog],
+      [classObj],
+      undefined,
+      new Set([CLASS_ID])
+    );
+    expect(draw.breakdown[0]?.classes[0]?.waitlistChosen).toBeUndefined();
+  });
+
   it('returns total 0 when no dogs selected', () => {
     const result = calculateTotalFees([], [], [], []);
     expect(result.total).toBe(0);

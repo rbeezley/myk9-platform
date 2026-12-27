@@ -64,6 +64,29 @@ function consumesCapacity(entry: CapacityEntry): boolean {
   );
 }
 
+export interface EntryCount {
+  /** By line key: the line goes over a limit. */
+  overrides: Record<string, boolean>;
+  /** Whether one more line in this class, after this entry, would go over a limit. */
+  isFull: (classId: string) => boolean;
+}
+
+/** Takes the entry's lines one by one, those she already chose to enter over the limit last. */
+export function countLines(
+  selections: readonly OfflineCapacitySelection[],
+  spots: { isFull: (classId: string) => boolean; take: (classId: string) => void }
+): EntryCount {
+  const overrides: Record<string, boolean> = {};
+  for (const { key, classId } of [
+    ...selections.filter(selection => !selection.overLimitChosen),
+    ...selections.filter(selection => selection.overLimitChosen),
+  ]) {
+    overrides[key] = spots.isFull(classId);
+    spots.take(classId);
+  }
+  return { overrides, isFull: spots.isFull };
+}
+
 /**
  * The one count of an entry against this device's own entries, for the class step and the save
  * alike, so what she is asked is what is written. The lines of the entry use up the spots between
@@ -78,12 +101,7 @@ export function countOfflineEntry({
   entries,
   defaultJudgeDayCapacity,
   maxTotalEntries = 0,
-}: OfflineCapacityCounts & { selections: readonly OfflineCapacitySelection[] }): {
-  /** By line key: the line goes over a limit. */
-  overrides: Record<string, boolean>;
-  /** Whether one more line in this class, after this entry, would go over a limit. */
-  isFull: (classId: string) => boolean;
-} {
+}: OfflineCapacityCounts & { selections: readonly OfflineCapacitySelection[] }): EntryCount {
   const classesById = new Map(classes.map(entryClass => [entryClass.id, entryClass]));
   const trialDates = new Map(trials.map(trial => [trial.id, trial.date]));
   const consumingEntries = entries.filter(consumesCapacity);
@@ -151,20 +169,15 @@ export function countOfflineEntry({
     );
   };
 
-  const overrides: Record<string, boolean> = {};
-  for (const { key, classId } of [
-    ...selections.filter(selection => !selection.overLimitChosen),
-    ...selections.filter(selection => selection.overLimitChosen),
-  ]) {
-    overrides[key] = isFull(classId);
+  const take = (classId: string): void => {
     showCount += 1;
     classCounts.set(classId, (classCounts.get(classId) ?? 0) + 1);
     for (const judgeDayKey of judgeDayKeysOf(classId)) {
       judgeDayCounts.set(judgeDayKey, (judgeDayCounts.get(judgeDayKey) ?? 0) + 1);
     }
-  }
+  };
 
-  return { overrides, isFull };
+  return countLines(selections, { isFull, take });
 }
 
 async function readCapacityInputs(showId: string) {

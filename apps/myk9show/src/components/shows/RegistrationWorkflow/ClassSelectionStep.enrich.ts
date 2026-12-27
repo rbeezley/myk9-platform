@@ -15,7 +15,7 @@ import {
   LOOKS_FULL_ON_DEVICE,
   type AvailabilityLookup,
 } from './ClassSelectionStep.fullChoice';
-import { buildFullChipReason } from './ClassSelectionStep.fullReason';
+import { buildFullChipReason, filledByThisEntryReason } from './ClassSelectionStep.fullReason';
 import { getRegistrationPrerequisite } from './registrationPrerequisite';
 import { getOwnerAddressPrerequisite, prerequisiteLevelFields } from './ownerAddressPrerequisite';
 
@@ -89,12 +89,14 @@ export function enrichElementGroups(
             ? avail.isFull
               ? LOOKS_FULL_ON_DEVICE
               : null
-            : buildFullChipReason({
-                classId: l.classId,
-                availability: ctx.availabilityClasses,
-                secretaryContact: ctx.secretaryContact,
-                forStaff: !ctx.isOwnAddress,
-              }),
+            : avail.filledByThisEntry
+              ? filledByThisEntryReason(avail.allowsWaitlist)
+              : buildFullChipReason({
+                  classId: l.classId,
+                  availability: ctx.availabilityClasses,
+                  secretaryContact: ctx.secretaryContact,
+                  forStaff: !ctx.isOwnAddress,
+                }),
         }),
       };
     }),

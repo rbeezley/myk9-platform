@@ -55,6 +55,7 @@ import {
   setFullClassChoice,
   useDeviceAvailability,
   withDefaultFullChoice,
+  withThisEntryCounted,
   type AvailabilityLookup,
 } from './ClassSelectionStep.fullChoice';
 import { useHasUnsentDog, useSavesEntryOnDevice } from '@/features/registration/entrySaveTarget';
@@ -375,14 +376,25 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
           isFull: cls.isFull && !drawEntry,
           // An older answer still says what was full, but nobody can join a waitlist offline.
           allowsWaitlist: savesOnDevice ? false : cls.allowsWaitlist,
+          countedOnDevice: savesOnDevice,
         }))
       ),
     [savesOnDevice, availabilityClasses, drawEntry]
   );
-  const serverAvailability: AvailabilityLookup = (_dogId, classId) => {
-    const known = availabilityMap.get(classId);
-    return known && { ...known, countedOnDevice: savesOnDevice };
-  };
+  const serverAvailability = useMemo<AvailabilityLookup>(
+    () =>
+      isStaffWorkflow && !drawEntry
+        ? withThisEntryCounted(availabilityMap, availabilityClasses, classSelections, selectedDogs)
+        : (_dogId, classId) => availabilityMap.get(classId),
+    [
+      isStaffWorkflow,
+      drawEntry,
+      availabilityMap,
+      availabilityClasses,
+      classSelections,
+      selectedDogs,
+    ]
+  );
   const availabilityOf = !deviceAvailability
     ? serverAvailability
     : savesOnDevice

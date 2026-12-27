@@ -151,6 +151,15 @@ function describeAlternative(alternative: FullReasonClass): string {
   return `Another day's ${name || 'class'} still has space.`;
 }
 
+const staffFullAdvice = (allowsWaitlist: boolean): string =>
+  allowsWaitlist
+    ? '. Select it to join the waitlist or enter this dog anyway.'
+    : '. Selecting it enters this dog over the limit.';
+
+/** MYK9-3666: staff only. The class has room until the rest of the entry being made is counted. */
+export const filledByThisEntryReason = (allowsWaitlist: boolean): string =>
+  `The rest of this entry takes the last spot${staffFullAdvice(allowsWaitlist)}`;
+
 /**
  * The one-line reason, or null when the class is not full (or has no server row
  * to reason from — an unreadable availability read must not produce a confident
@@ -163,9 +172,7 @@ export function buildFullChipReason(input: FullReasonInput): string | null {
 
   const opening = whatIsFull(target, availability);
   const waitlist = forStaff
-    ? target.allowsWaitlist
-      ? '. Select it to join the waitlist or enter this dog anyway.'
-      : '. Selecting it enters this dog over the limit.'
+    ? staffFullAdvice(target.allowsWaitlist)
     : target.allowsWaitlist
       ? '. You can join the waitlist.'
       : '.';

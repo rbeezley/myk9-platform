@@ -120,7 +120,9 @@ describe('ShowCreationWizardPage: failed Next on steps 2 and 3', () => {
     await waitFor(() =>
       expect(screen.queryByText('Please select a trial type')).not.toBeInTheDocument()
     );
+    expect(typeControl).not.toHaveAttribute('aria-invalid', 'true');
     expect(screen.getByText('Please select a trial date')).toBeInTheDocument();
+    expect(dateControl).toHaveAttribute('aria-invalid', 'true');
   });
 
   it('step 3: the empty trial is flagged on its own tab, focused, announced, then cleared', async () => {

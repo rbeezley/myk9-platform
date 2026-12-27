@@ -78,7 +78,7 @@ export const ShowEditTrialDates: React.FC<ShowEditTrialDatesProps> = ({
                 key={trial.id}
                 type="button"
                 variant="outline"
-                className="min-h-11"
+                className="h-auto min-h-11 whitespace-normal py-2 text-left"
                 disabled={hasChanges}
                 aria-describedby={hasChanges ? 'trial-day-link-hint' : undefined}
                 onClick={() => onEditTrial(trial.id)}

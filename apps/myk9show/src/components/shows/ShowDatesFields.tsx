@@ -111,6 +111,8 @@ export const ShowDatesFields: React.FC<ShowDatesFieldsProps> = ({
           )}
           <DateRangePicker
             id="show-entry-period"
+            // Two dates and times do not fit one line on a phone.
+            className="h-auto min-h-11 whitespace-normal"
             startDate={entryOpen ? entryPickToDate(entryOpen) : undefined}
             endDate={entryClose ? entryPickToDate(entryClose) : undefined}
             startClock={entryOpen?.time}

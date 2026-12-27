@@ -19,7 +19,7 @@ export function useStaffCapacity(
   showId: string,
   enabled: boolean
 ): { capacity: StaffCapacity | undefined; isLoading: boolean; isFetching: boolean } {
-  const { data, isLoading, isFetching } = useQuery({
+  const { data, isError, isLoading, isFetching } = useQuery({
     queryKey: [...classAvailabilityQueryKey(showId), 'staff'],
     queryFn: async () => {
       const rows = await fetchJudgeDayAvailability(showId);
@@ -32,5 +32,6 @@ export function useStaffCapacity(
     // Asked again on Payment, and by every new entry: spots go while she types.
     staleTime: 0,
   });
-  return { capacity: data, isLoading, isFetching };
+  // A failed read keeps the last answer in the cache; that answer is no longer known to be true.
+  return { capacity: isError ? undefined : data, isLoading, isFetching };
 }

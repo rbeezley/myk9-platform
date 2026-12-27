@@ -53,4 +53,16 @@ describe('useStaffCapacity', () => {
     await waitFor(() => expect(result.current.isFetching).toBe(false));
     expect(result.current.capacity).toBeUndefined();
   });
+
+  it('a later read that fails does not leave the earlier answer standing', async () => {
+    rpc.mockResolvedValueOnce({ data: [row('c1', true)], error: null });
+    const { result, rerender } = setup();
+    await waitFor(() => expect(result.current.capacity?.waitlistClassIds).toEqual(new Set(['c1'])));
+
+    rpc.mockResolvedValue({ data: null, error: new Error('no answer') });
+    rerender({ on: false });
+    rerender({ on: true });
+    await waitFor(() => expect(result.current.isFetching).toBe(false));
+    expect(result.current.capacity).toBeUndefined();
+  });
 });

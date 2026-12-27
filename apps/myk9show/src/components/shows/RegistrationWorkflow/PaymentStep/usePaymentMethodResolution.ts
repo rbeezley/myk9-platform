@@ -40,7 +40,7 @@ export interface PaymentMethodResolution {
   cardCheckoutUnavailableReason: string | undefined;
   /**
    * MYK9-2931: the staff wizard may take a card for this entry: the club takes cards, this person
-   * may use the desk actions on this show, and the entry is not the show-desk late entry (saved on
+   * may use the desk actions on this show, and there is internet (without it the entry is saved on
    * this device first). The ONE answer the picker, a restored draft and Submit all read.
    */
   staffCardAvailable: boolean;
@@ -89,8 +89,8 @@ export interface PaymentMethodResolutionOptions {
   staffWorkflow: boolean;
   /** MYK9-1931: a selected payable class has no entry fee set. */
   noEntryFeeSet?: boolean | undefined;
-  /** MYK9-2931: the show-desk late entry, saved on this device first; it takes no card. */
-  offlineFirst?: boolean | undefined;
+  /** MYK9-3666: no internet, so the staff entry is saved on this device; it takes no card. */
+  savesOnDevice?: boolean | undefined;
   /**
    * MYK9-2931: a confirmed read says the owner's entry form already holds money. The card page
    * charges full entry fees, so the rest is taken from the entry form instead.
@@ -99,7 +99,7 @@ export interface PaymentMethodResolutionOptions {
 }
 
 export const STAFF_CARD_OFFLINE_REASON =
-  'A card cannot be taken for a late entry here. Record it as check or cash, or save the entry and take the card from Entries.';
+  'No internet, so a card cannot be taken now. Record a check or cash, or save the entry as not paid yet and take the card from Entry Forms once you are back online.';
 export const STAFF_CARD_FORM_HOLDS_MONEY_REASON =
   'This entry form already holds money. Save the entry as not paid yet, then take anything still owed from the entry form.';
 export const STAFF_CARD_NOT_PERMITTED_REASON =
@@ -111,7 +111,7 @@ export function usePaymentMethodResolution(
   {
     staffWorkflow,
     noEntryFeeSet = false,
-    offlineFirst = false,
+    savesOnDevice = false,
     formHoldsMoney = false,
   }: PaymentMethodResolutionOptions
 ): PaymentMethodResolution {
@@ -155,7 +155,7 @@ export function usePaymentMethodResolution(
     staffWorkflow &&
     cardCheckoutAvailable &&
     canRecordDeskPayment &&
-    !offlineFirst &&
+    !savesOnDevice &&
     !formHoldsMoney;
 
   // MYK9-2930: a staff-only method restored from an older draft is not in force on the exhibitor
@@ -212,7 +212,7 @@ export function usePaymentMethodResolution(
     staffCardAvailable,
     staffCardUnavailableReason: !staffWorkflow
       ? undefined
-      : offlineFirst
+      : savesOnDevice
         ? STAFF_CARD_OFFLINE_REASON
         : !cardCheckoutAvailable
           ? cardCheckoutUnavailableReason

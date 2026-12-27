@@ -280,6 +280,22 @@ describe('submitShowRegistration', () => {
       expect(params.deps.submitShowEntries).not.toHaveBeenCalled();
     });
 
+    it('MYK9-3666: a class put on the waitlist is not money received', async () => {
+      const params = makeParams({ paymentMethod: 'secretary_paid', paymentDetails: {} });
+      params.classSelections = params.classSelections.map(selection => ({
+        ...selection,
+        selectedClasses: selection.selectedClasses.map(cls => ({
+          ...cls,
+          fullClassChoice: 'waitlist' as const,
+        })),
+      }));
+
+      await submitShowRegistration(params);
+
+      const call = vi.mocked(params.deps.submitShowEntries!).mock.calls[0]![0];
+      expect(call).not.toHaveProperty('payment');
+    });
+
     it('sends no payment for a $0 entry and keeps the secretary_paid label', async () => {
       const params = makeParams({
         paymentMethod: 'secretary_paid',

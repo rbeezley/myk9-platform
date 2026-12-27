@@ -3,7 +3,7 @@ import { isShowClosedOut } from '@/features/show-workbench/showCloseOutShow';
 /**
  * The ONE rule for entry writes on a CLOSED show (owner, 2026-12-01, MYK9-2622, option 1: refused
  * in the app, no database change). Closing the show finishes every class; a write that adds or
- * re-expects a dog (Accept, a late add, an entry put back to Pending) makes the server re-derive
+ * re-expects a dog (Accept, a new entry, an entry put back to Pending) makes the server re-derive
  * that class to `upcoming` under a completed show. So those writes go through Reopen show.
  *
  * Scoring, score corrections, check-in, pulling, withdrawing and rejecting are NOT blocked here:
@@ -13,7 +13,7 @@ import { isShowClosedOut } from '@/features/show-workbench/showCloseOutShow';
 export type ClosedShowEntryWrite = 'accept' | 'add' | 'status' | 'classChange';
 
 export const CLOSED_SHOW_ACCEPT_REASON = 'Reopen the show to accept entries.';
-export const CLOSED_SHOW_ADD_ENTRY_REASON = 'Reopen the show to add a late entry.';
+export const CLOSED_SHOW_ADD_ENTRY_REASON = 'Reopen the show to add an entry.';
 export const CLOSED_SHOW_STATUS_REASON = "Reopen the show to change an entry's status.";
 
 export const CLOSED_SHOW_CLASS_CHANGE_REASON = 'Reopen the show to approve a class change.';

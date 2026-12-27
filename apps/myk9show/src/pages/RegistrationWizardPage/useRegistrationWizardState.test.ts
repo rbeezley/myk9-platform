@@ -4,7 +4,6 @@ import {
   resolveRegistrationCapacityGate,
   shouldEnableRegistrationCapacityCheck,
 } from './useRegistrationWizardState';
-import { isShowDeskLateEntryMode } from '../RegistrationWizardPage.routes';
 
 describe('defaultPaymentForMode', () => {
   it('keeps exhibitors on online checkout by default', () => {
@@ -22,20 +21,9 @@ describe('defaultPaymentForMode', () => {
 });
 
 describe('shouldEnableRegistrationCapacityCheck', () => {
-  it('keeps the capacity check enabled for exhibitors despite a late-entry URL hint', () => {
-    const isLateEntryMode = isShowDeskLateEntryMode(
-      new URLSearchParams('source=show-desk&entryMode=late')
-    );
-
-    expect(shouldEnableRegistrationCapacityCheck('exhibitor', isLateEntryMode)).toBe(true);
-  });
-
-  it('preserves the capacity-check bypass for organizer late entry', () => {
-    expect(shouldEnableRegistrationCapacityCheck('secretary_new', true)).toBe(false);
-  });
-
-  it('keeps the existing bypass for ordinary organizer workflows', () => {
-    expect(shouldEnableRegistrationCapacityCheck('secretary_new', false)).toBe(false);
+  it('checks for exhibitors only', () => {
+    expect(shouldEnableRegistrationCapacityCheck('exhibitor')).toBe(true);
+    expect(shouldEnableRegistrationCapacityCheck('secretary_new')).toBe(false);
   });
 
   it('does not let a retained exhibitor error block secretary mode after RBAC resolves', () => {

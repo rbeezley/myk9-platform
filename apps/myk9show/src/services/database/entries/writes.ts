@@ -348,6 +348,8 @@ export async function submitShowEntries(params: {
     clientFeeCents: number;
     /** MYK9-878: a secretary / site admin charges the show's junior handler fee. */
     juniorFeeOverride?: boolean | undefined;
+    /** MYK9-3666: staff enter this dog even when the class is full; the server checks the role. */
+    overEntryLimit?: boolean | undefined;
   }>;
   submissionId: string;
   /**
@@ -380,7 +382,8 @@ export async function submitShowEntries(params: {
     handler_name: e.handlerName,
     payment_method: e.paymentMethod,
     client_fee_cents: e.clientFeeCents,
-    submission_source: submissionSource,
+    // Only `show_desk` may pass a full class; every other source is waitlisted or refused.
+    submission_source: e.overEntryLimit ? 'show_desk' : submissionSource,
     ...(e.juniorFeeOverride ? { junior_fee_override: true } : {}),
   }));
 

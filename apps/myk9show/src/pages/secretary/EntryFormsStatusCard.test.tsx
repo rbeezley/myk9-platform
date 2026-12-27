@@ -51,10 +51,10 @@ describe('EntryFormsStatusCard (MYK9-3246)', () => {
     schedule.confirmed = true;
   });
 
-  it('passes the late-entry reason and this page as the preview return', () => {
-    render(<EntryFormsStatusCard showId="show-1" lateEntryReason="Show is closed" />);
-    const props = card.props as { lateEntryReason: string; previewReturnTo: string };
-    expect(props.lateEntryReason).toBe('Show is closed');
+  it('passes the Add entry reason and this page as the preview return', () => {
+    render(<EntryFormsStatusCard showId="show-1" addEntryReason="Show is closed" />);
+    const props = card.props as { addEntryReason: string; previewReturnTo: string };
+    expect(props.addEntryReason).toBe('Show is closed');
     expect(props.previewReturnTo).toBe('/');
   });
 

@@ -3,10 +3,6 @@ import {
   ENTRY_RETURN_FORM_PARAM,
 } from '@/features/registration/entryExhibitorContext';
 
-export function isShowDeskLateEntryMode(searchParams: URLSearchParams): boolean {
-  return searchParams.get('source') === 'show-desk' && searchParams.get('entryMode') === 'late';
-}
-
 export function buildExhibitorRegistrationPath(showId: string): string {
   return `/shows/${encodeURIComponent(showId)}/register`;
 }
@@ -32,19 +28,6 @@ export function buildAddEntryForExhibitorPath(
   return `${buildSecretaryRegistrationPath(showId)}?${params.toString()}`;
 }
 
-export function buildShowDeskLateEntryPath(showId: string): string {
-  return `${buildSecretaryRegistrationPath(showId)}?source=show-desk&entryMode=late`;
-}
-
-export function resolveRegistrationExitPath(
-  showId: string,
-  isLateEntryMode: boolean
-): string | null {
-  if (!isLateEntryMode) return null;
-  // The late-entry door lives on Entries (MYK9-954), so that is where it returns.
-  return `/shows/${encodeURIComponent(showId)}/entries`;
-}
-
 /**
  * Where the wizard's top-left exit control goes AND the label that names it
  * (UX walk 4.D — "entry-point labels tell the truth"). A bare "Back" over a
@@ -60,19 +43,12 @@ export interface RegistrationExitTarget {
 
 export function resolveRegistrationExit(
   showId: string,
-  opts: { isLateEntryMode: boolean; isInsideSidebar: boolean; returnFormKey?: string | null }
+  opts: { isInsideSidebar: boolean; returnFormKey?: string | null }
 ): RegistrationExitTarget {
-  // Secretary late entry: return to Entries, where the door lives (MYK9-954).
-  if (opts.isLateEntryMode) {
-    return {
-      path: resolveRegistrationExitPath(showId, true),
-      label: 'Back to Entries',
-    };
-  }
   // "Add entry for <exhibitor>" from an entry form: back to that form (MYK9-1594).
   if (opts.isInsideSidebar && opts.returnFormKey) {
     return {
-      path: resolveRegistrationCompletionPath(showId, false, true, opts.returnFormKey),
+      path: resolveRegistrationCompletionPath(showId, true, opts.returnFormKey),
       label: 'Back to entry form',
     };
   }
@@ -90,7 +66,7 @@ export function resolveRegistrationExit(
   return { path: null, label: 'Back' };
 }
 
-/** The staff receipt's done button: late entry and mail-in both finish on Entries. */
+/** The staff receipt's done button: every staff entry finishes on Entries. */
 export const STAFF_RECEIPT_DONE_LABEL = 'Return to Entry Forms';
 
 /** The staff receipt's primary button: key the next paper form without leaving (MYK9-1742). */
@@ -102,26 +78,26 @@ export const START_NEW_EXHIBITOR = 'new-exhibitor';
 
 /**
  * The query string for "Add another entry": the next form is usually someone else's, so the
- * handoffs that point at the last person or dog (`exhibitor`, `returnForm`, `dogId`) go, and the
- * mode the wizard was opened in (show-desk late entry) stays. A paper form is most often a new
- * person, so the next run opens on the new-person form (MYK9-3326).
+ * handoffs that point at the last person or dog (`exhibitor`, `returnForm`, `dogId`) go. A paper
+ * form is most often a new person, so the next run opens on the new-person form (MYK9-3326).
  */
 export function buildAddAnotherEntrySearch(search: URLSearchParams | string): string {
   const params = new URLSearchParams(search);
-  for (const key of [ENTRY_EXHIBITOR_PARAM, ENTRY_RETURN_FORM_PARAM, 'dogId']) params.delete(key);
+  // `source` and `entryMode` come from old Add late entry links (MYK9-3666) and mean nothing now.
+  const dropped = [ENTRY_EXHIBITOR_PARAM, ENTRY_RETURN_FORM_PARAM, 'dogId', 'source', 'entryMode'];
+  for (const key of dropped) params.delete(key);
   params.set(START_PARAM, START_NEW_EXHIBITOR);
   return params.toString();
 }
 
 export function resolveRegistrationCompletionPath(
   showId: string,
-  isLateEntryMode: boolean,
   isInsideSidebar = false,
   /** The Entry Forms form the entries were added from; staff flows return to it. */
   returnFormKey: string | null = null
 ): string {
   const entriesPath = `/shows/${encodeURIComponent(showId)}/entries`;
-  if (isLateEntryMode || isInsideSidebar) {
+  if (isInsideSidebar) {
     return returnFormKey
       ? `${entriesPath}?${new URLSearchParams({ registration: returnFormKey }).toString()}`
       : entriesPath;

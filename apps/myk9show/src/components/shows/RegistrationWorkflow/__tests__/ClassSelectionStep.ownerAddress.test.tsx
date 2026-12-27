@@ -529,15 +529,13 @@ describe('ClassSelectionStep — wording for a secretary keying in an entry (MYK
     expect(screen.queryByText(/does not list a Novice class/)).not.toBeInTheDocument();
   });
 
-  it('tells the secretary what she can change about a full class, not to contact herself', async () => {
+  it('tells the secretary what she can do about a full class, not to contact herself', async () => {
     setupStepMocks({ owner: COMPLETE, isStaff: true });
     fillTheClass();
     renderStep({ workflowMode: 'secretary_new' });
 
     expect(
-      await screen.findByText(
-        'This class is full. To add this dog, edit the class to raise its entry limit or allow a waitlist.'
-      )
+      await screen.findByText('This class is full. Selecting it enters this dog over the limit.')
     ).toBeInTheDocument();
     expect(screen.queryByText(/Contact the show secretary/)).not.toBeInTheDocument();
   });

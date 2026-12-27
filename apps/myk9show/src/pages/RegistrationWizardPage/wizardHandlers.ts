@@ -37,6 +37,7 @@ import {
 import { resolveRegistrationCompletionPath } from '../RegistrationWizardPage.routes';
 import { invalidateAccountTodayEntries } from '@/features/show-today/accountTodayEntriesKey';
 import { submitPaymentStep } from './submitPaymentStep';
+import { DEVICE_ENTRY_NUMBER_PREFIX } from './submitPaymentStep.helpers';
 import { noEntriesAddedMessage } from './noEntriesAddedMessage';
 import { defaultPaymentForMode, type RegistrationWizardState } from './useRegistrationWizardState';
 import type { SavedDraft } from '@/hooks/useDraftPersistence';
@@ -47,7 +48,6 @@ export function createWizardHandlers(state: RegistrationWizardState) {
     userId,
     queryClient,
     navigate,
-    isLateEntryMode,
     exitTarget,
     canAssignArmbands,
     canRecordDeskPayment,
@@ -131,13 +131,14 @@ export function createWizardHandlers(state: RegistrationWizardState) {
       } else if (!state.drawFiled) {
         // MYK9-3408: a draw request is not an entry yet, and its receipt already said so.
         notifications.success(
-          isLateEntryMode ? 'Late entry completed successfully' : 'Entry submitted successfully'
+          state.registrationNumber?.startsWith(DEVICE_ENTRY_NUMBER_PREFIX)
+            ? 'Entry saved on this device. It uploads on its own once you are online.'
+            : 'Entry submitted successfully'
         );
       }
       navigate(
         resolveRegistrationCompletionPath(
           showId,
-          isLateEntryMode,
           state.isInsideSidebar,
           resolveReturnFormKey({
             returnFormKey: state.returnFormKey,
@@ -193,7 +194,7 @@ export function createWizardHandlers(state: RegistrationWizardState) {
           userId,
           registrationId,
           previousStatus: currentRegistration.status,
-          isLateEntryMode,
+          entryAttempt: state.entryAttemptRef,
           currentWorkflowMode,
           paymentMethod: registrationData.paymentMethod,
           waitlistOnly: state.waitlistOnly,

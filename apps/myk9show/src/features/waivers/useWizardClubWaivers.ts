@@ -157,7 +157,7 @@ export function useWizardClubWaivers({
   mode?: ClubWaiversMode | undefined;
   /** Paper mode: the dogs' owner, who signed the paper copy. */
   signerPersonId?: string | undefined;
-  /** This entry is saved on the device first (the late-entry desk), so its ticks can be too. */
+  /** This entry is staff-keyed and can be saved on the device, so its ticks can be too. */
   canFileOffline?: boolean | undefined;
 }): WizardClubWaivers {
   const queryClient = useQueryClient();

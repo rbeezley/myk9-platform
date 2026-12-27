@@ -71,7 +71,7 @@ function RegistrationWizardContent({ onStartAnother }: { onStartAnother: () => v
     currentStepId,
     entryCloseAvailability,
     isLastStep,
-    isLateEntryMode,
+    savesOnDevice,
     currentWorkflowMode,
     handleStepClick,
     draftLoad,
@@ -466,7 +466,7 @@ function RegistrationWizardContent({ onStartAnother }: { onStartAnother: () => v
                 }
                 setEntryStatus={setEntryStatus}
                 dogsLoading={dogsLoading}
-                offlineFirstCreate={isLateEntryMode && currentWorkflowMode !== 'exhibitor'}
+                offlineFirstCreate={savesOnDevice}
                 agreedToEntryAgreement={agreedToEntryAgreement}
                 onAgreementChange={setAgreedToEntryAgreement}
                 clubWaivers={clubWaivers}

@@ -454,10 +454,10 @@ describe('HeaderActions trigger badge', () => {
         tools: [
           ...TOOLS,
           {
-            id: 'late-entry',
+            id: 'post-results',
             group: 'show-day',
-            title: 'Add late entry',
-            disabledReason: 'No classes with space',
+            title: 'Post results',
+            disabledReason: 'No results yet',
           },
         ],
         attention: IDLE,
@@ -467,7 +467,7 @@ describe('HeaderActions trigger badge', () => {
     await userEvent.click(screen.getByTestId('header-actions-trigger'));
 
     const link = await screen.findByTestId('launcher-action-show-tool-self-checkin');
-    const greyed = screen.getByTestId('launcher-action-show-tool-late-entry');
+    const greyed = screen.getByTestId('launcher-action-show-tool-post-results');
     expect(link).toHaveClass('min-h-12');
     expect(greyed).toHaveClass('min-h-12');
   });

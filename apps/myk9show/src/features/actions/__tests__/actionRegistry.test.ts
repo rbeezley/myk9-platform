@@ -223,6 +223,9 @@ describe('resolveActions — secretary on a show', () => {
       'walk-in',
       'enter dog',
       'on behalf',
+      'late',
+      'late add',
+      'late entry',
     ]);
   });
 
@@ -239,7 +242,6 @@ describe('resolveActions — club admin on a show', () => {
   /** The rows that route into secretary-only destinations: greyed for a club admin. */
   const SECRETARY_ONLY = [
     'show-add-mail-in-entry',
-    'show-tool-late-entry',
     'show-tool-post-results',
     'show-tool-volunteers',
   ];

@@ -122,6 +122,10 @@ export interface ShowEntryInput {
   dogId: string;
   registrationData: RegistrationData;
   competitionData?: CompetitionData | undefined;
+  /** MYK9-3666: staff chose to enter this dog although the class is full. */
+  overEntryLimit?: boolean | undefined;
+  /** MYK9-3666: staff chose the waitlist for this dog in a full class. */
+  joinWaitlist?: boolean | undefined;
 }
 
 export interface EntryStoreState {

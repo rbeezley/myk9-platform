@@ -20,7 +20,7 @@ export type EntryStatusAction =
   | { kind: 'finish-steps'; count: number }
   | { kind: 'edit-dates'; everyone?: true }
   | { kind: 'publish' }
-  | { kind: 'late-entry' }
+  | { kind: 'add-entry' }
   | { kind: 'copy-link' }
   | { kind: 'preview' }
   | { kind: 'retry' };
@@ -78,7 +78,7 @@ export function countdown(target: Date, now: Date, verb: 'Opens' | 'Closes'): st
 
 const DATES = { kind: 'edit-dates' } as const;
 const PUBLISH = { kind: 'publish' } as const;
-const LATE_ENTRY = { kind: 'late-entry' } as const;
+const ADD_ENTRY = { kind: 'add-entry' } as const;
 const PREVIEW = { kind: 'preview' } as const;
 const COPY = { kind: 'copy-link' } as const;
 
@@ -189,9 +189,9 @@ export function buildEntryStatusCard(input: EntryStatusCardInput): EntryStatusCa
       tone: 'info',
       pill: 'Entries closed',
       headline: `Closed ${closes}`,
-      detail: 'You can still add late or phone entries yourself.',
-      primary: LATE_ENTRY,
-      // Reopening entries for one exhibitor is Add late entry; this moves the dates for everyone.
+      detail: 'You can still add entries yourself.',
+      primary: ADD_ENTRY,
+      // Reopening entries for one exhibitor is Add entry; this moves the dates for everyone.
       secondary: [{ kind: 'edit-dates', everyone: true }],
     };
   }

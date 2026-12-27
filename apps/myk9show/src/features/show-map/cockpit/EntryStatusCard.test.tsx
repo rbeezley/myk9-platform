@@ -142,7 +142,7 @@ describe('EntryStatusCard', () => {
     copyState.blocked = false;
   });
 
-  it('closed entries link to Add late entry and name the date change as for everyone (S15)', () => {
+  it('closed entries link to Add entry and name the date change as for everyone (S15)', () => {
     state.steps = { state: 'ready', count: 0 };
     render(
       <EntryStatusCard
@@ -152,14 +152,14 @@ describe('EntryStatusCard', () => {
         now={new Date('2027-02-05T18:00:00Z')}
       />
     );
-    expect(screen.getByRole('link', { name: 'Add late entry' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Add entry' })).toHaveAttribute(
       'href',
-      expect.stringContaining('entryMode=late')
+      '/secretary/register/s1'
     );
     expect(screen.getByRole('link', { name: 'Change dates for everyone' })).toBeInTheDocument();
   });
 
-  it('disables Add late entry with the Actions menu reason (MYK9-3246)', () => {
+  it('disables Add entry with the Actions menu reason (MYK9-3246)', () => {
     state.steps = { state: 'ready', count: 0 };
     render(
       <EntryStatusCard
@@ -167,16 +167,14 @@ describe('EntryStatusCard', () => {
         trials={[]}
 
         now={new Date('2027-02-05T18:00:00Z')}
-        lateEntryReason="No classes with space"
+        addEntryReason="Reopen the show to add an entry."
       />
     );
-    expect(screen.queryByRole('link', { name: 'Add late entry' })).not.toBeInTheDocument();
-    const button = screen.getByRole('button', { name: 'Add late entry' });
+    expect(screen.queryByRole('link', { name: 'Add entry' })).not.toBeInTheDocument();
+    const button = screen.getByRole('button', { name: 'Add entry' });
     expect(button).toBeDisabled();
-    expect(button).toHaveAttribute('title', 'No classes with space');
-    expect(
-      screen.getByText('Late entries are unavailable: No classes with space.')
-    ).toBeInTheDocument();
-    expect(screen.queryByText(/You can still add late/)).not.toBeInTheDocument();
+    expect(button).toHaveAttribute('title', 'Reopen the show to add an entry.');
+    expect(screen.getByText('Reopen the show to add an entry.')).toBeInTheDocument();
+    expect(screen.queryByText(/You can still add/)).not.toBeInTheDocument();
   });
 });

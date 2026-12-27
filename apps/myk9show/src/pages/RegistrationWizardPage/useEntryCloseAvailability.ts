@@ -33,7 +33,6 @@ export interface EntryCloseAvailabilityInput {
         status?: StoreShow['status'] | undefined;
       })
     | undefined;
-  isLateEntryMode: boolean;
   workflowMode: WorkflowMode;
 }
 
@@ -56,7 +55,6 @@ export interface EntryCloseAvailabilityInput {
 export function useEntryCloseAvailability({
   showId,
   show,
-  isLateEntryMode,
   workflowMode,
 }: EntryCloseAvailabilityInput): EntryCloseAvailability {
   const { timeZone } = useEntryWindowTimezone(showId);
@@ -99,7 +97,6 @@ export function useEntryCloseAvailability({
         now: nowMs,
         entryWindowTimezone: timeZone,
         showStatus,
-        isLateEntryMode,
         workflowMode,
       }),
     [
@@ -112,7 +109,6 @@ export function useEntryCloseAvailability({
       nowMs,
       timeZone,
       showStatus,
-      isLateEntryMode,
       workflowMode,
     ]
   );

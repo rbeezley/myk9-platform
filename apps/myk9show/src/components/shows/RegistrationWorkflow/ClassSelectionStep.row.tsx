@@ -3,6 +3,8 @@ import { CheckCircle2 } from 'lucide-react';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
+import type { FullClassChoice } from '@/types/show-registration-types';
+import { FullClassChoiceField } from './FullClassChoiceField';
 import type { PlacedJudge } from '@/features/_shared/judgePlacement';
 
 // ─── Waitlist Badge ─────────────────────────────────────────────────────────────
@@ -44,6 +46,9 @@ interface ClassRowProps {
   fee: number;
   cartBlockedReason?: string | null | undefined;
   onToggle: (classId: string) => void;
+  /** MYK9-3666: staff choose what a full class does. Absent for an exhibitor. */
+  onFullClassChoice?: ((classId: string, choice: FullClassChoice) => void) | undefined;
+  fullClassChoice?: FullClassChoice | undefined;
 }
 
 export const ClassRow: React.FC<ClassRowProps> = ({
@@ -66,7 +71,13 @@ export const ClassRow: React.FC<ClassRowProps> = ({
   fee,
   cartBlockedReason = null,
   onToggle,
+  onFullClassChoice,
+  fullClassChoice,
 }) => {
+  const isOpenFull = Boolean(isFull) && !isClassClosed && !isAlreadyEntered;
+  const fullChoice = fullClassChoice ?? (allowsWaitlist ? 'waitlist' : undefined);
+  const isWaitlistRequest =
+    isOpenFull && (onFullClassChoice ? fullChoice === 'waitlist' : allowsWaitlist);
   const isCartPending = Boolean(cartBlockedReason);
   const isChecked = isSelected || isAlreadyEntered;
   const descriptionId = `chip-reason-${classId}`;
@@ -114,7 +125,7 @@ export const ClassRow: React.FC<ClassRowProps> = ({
             // submission, and the one control that would fix it is greyed out.
             (isClassClosed && !isSelected) ||
             // Same for a class that filled after it went in.
-            (isFull && allowsWaitlist === false && !isSelected)
+            (isFull && allowsWaitlist === false && !onFullClassChoice && !isSelected)
           }
           aria-describedby={describedBy}
           onCheckedChange={() =>
@@ -155,12 +166,12 @@ export const ClassRow: React.FC<ClassRowProps> = ({
         {isAvailabilityUnknown && !isClassClosed && !isAlreadyEntered && (
           <AvailabilityUnknownBadge />
         )}
-        {isFull && allowsWaitlist && !isClassClosed && !isAlreadyEntered && (
+        {isOpenFull && allowsWaitlist && !onFullClassChoice && (
           <WaitlistBadge waitlistCount={waitlistCount} />
         )}
-        {isFull && !allowsWaitlist && !isClassClosed && !isAlreadyEntered && (
+        {isOpenFull && (!allowsWaitlist || onFullClassChoice) && (
           <Badge variant="destructive" className="h-5 text-xs">
-            Full
+            {allowsWaitlist && waitlistCount ? `Full (${waitlistCount} waiting)` : 'Full'}
           </Badge>
         )}
         {isAlreadyEntered && (
@@ -171,10 +182,17 @@ export const ClassRow: React.FC<ClassRowProps> = ({
         )}
         {isSelected && !isAlreadyEntered && (
           <Badge variant="outline" className="h-5 text-xs text-foreground">
-            {isFull && allowsWaitlist && !isClassClosed
-              ? 'On your waitlist request'
-              : 'In your entry'}
+            {isWaitlistRequest ? 'On your waitlist request' : 'In your entry'}
           </Badge>
+        )}
+        {isOpenFull && isSelected && onFullClassChoice && (
+          <FullClassChoiceField
+            classId={classId}
+            subject={`${namePrefix} ${element} ${displayLabel}`.trim()}
+            value={fullChoice}
+            allowsWaitlist={allowsWaitlist}
+            onChange={choice => onFullClassChoice(classId, choice)}
+          />
         )}
         {registrationGuidance && (
           <span className="basis-full text-sm text-muted-foreground">{registrationGuidance}</span>

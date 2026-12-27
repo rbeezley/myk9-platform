@@ -1,0 +1,212 @@
+/**
+ * MYK9-3666: a secretary who picks a full class chooses between the waitlist and entering the dog
+ * over the limit. With no internet, fullness is counted on this device and there is no waitlist.
+ */
+import { useEffect, useState } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { onlineManager } from '@tanstack/react-query';
+import userEvent from '@testing-library/user-event';
+import { act, render, screen, waitFor } from '@/test/utils/testUtils';
+import type { ClassSelectionData } from '@/types/show-registration-types';
+
+const mocks = vi.hoisted(() => ({ availability: vi.fn(), lookingFull: vi.fn() }));
+
+const SHOW_ID = 'show-1';
+const TRIAL = {
+  id: 'trial-1',
+  showId: 'show-1',
+  name: 'Saturday Trial',
+  registryId: 'UKC',
+  trialType: 'Nosework',
+  order: '1',
+  trialDate: '2026-10-24',
+};
+
+vi.mock('@/features/registration/offlineCapacityOverride', () => ({
+  loadClassesLookingFull: mocks.lookingFull,
+}));
+vi.mock('@/hooks/useClassAvailability', () => ({ useClassAvailability: mocks.availability }));
+vi.mock('@/hooks/useDogStoreCompat', () => ({
+  useDogStoreCompat: () => ({
+    dogs: [
+      {
+        id: 'dog-1',
+        name: 'Rex',
+        callName: 'Rex',
+        ownerId: 'person-owner',
+        registrations: [
+          { id: 'r', organization: 'UKC', registrationNumber: 'U1', status: 'Active' },
+        ],
+      },
+    ],
+    refetch: vi.fn(),
+  }),
+}));
+vi.mock('@/store/showStore', () => ({
+  useShowStore: () => ({
+    shows: [{ id: 'show-1', name: 'S', preEntryFee: '30', startDate: '2026-10-24', clubId: 'c1' }],
+  }),
+}));
+vi.mock('@/store/trialStore', () => ({
+  useTrialStore: (selector: (s: unknown) => unknown) =>
+    selector({ trials: [TRIAL], trialClasses: {} }),
+}));
+vi.mock('@/store/cartStore', () => ({
+  useCartStore: (selector: (s: unknown) => unknown) =>
+    selector({ cart: null, isLoading: false, ensureCart: vi.fn(), addItem: vi.fn() }),
+  useCartItems: () => [],
+}));
+vi.mock('@/hooks/useClassStoreCompat', () => ({ useClassStoreCompat: () => ({ classes: [] }) }));
+vi.mock('@/hooks/useAuthContext', () => ({
+  useAuthContext: () => ({
+    isSecretary: true,
+    isAdmin: false,
+    user: null,
+    hasRole: () => false,
+    userWithRoles: { scopes: [{ scopeType: 'club', scopeId: 'c1', roleId: 'secretary' }] },
+  }),
+}));
+vi.mock('@/hooks/useExhibitorProfile', () => ({
+  useExhibitorProfile: () => ({ profile: null, refetch: vi.fn() }),
+}));
+vi.mock('@/hooks/useExistingEntries', () => ({
+  useExistingEntries: () => ({
+    getExistingEntry: () => undefined,
+    getEntriesForDog: () => [],
+    getReEntryBlockReason: () => null,
+  }),
+}));
+vi.mock('@/hooks/useReplicationSync', () => ({
+  useReplicationSync: () => ({
+    status: { isSyncing: false, tablesStatus: { trials: 'success' } },
+  }),
+}));
+
+import { ClassSelectionStep } from '@/components/shows/RegistrationWorkflow/ClassSelectionStep';
+
+function serverSays(row: { isFull: boolean; allowsWaitlist: boolean }) {
+  mocks.availability.mockReturnValue({
+    classes: [
+      {
+        classId: 'class-1',
+        className: 'Interior Advanced',
+        element: 'Interior',
+        level: 'Advanced',
+        section: null,
+        status: 'upcoming',
+        hasStarted: false,
+        trialId: TRIAL.id,
+        trialName: TRIAL.name,
+        trialDate: TRIAL.trialDate,
+        entryLimit: 10,
+        currentEntries: row.isFull ? 10 : 2,
+        waitlistCount: 0,
+        judgeDayFull: false,
+        ...row,
+      },
+    ],
+    isLoading: false,
+    error: null,
+    refetch: vi.fn(),
+  });
+}
+
+const saved = vi.fn<(selections: ClassSelectionData[]) => void>();
+
+function Harness({ initial = [] }: { initial?: ClassSelectionData[] }) {
+  const [value, setValue] = useState(initial);
+  useEffect(() => saved(value), [value]);
+  return (
+    <ClassSelectionStep
+      selectedDogs={['dog-1']}
+      classSelections={value}
+      onSelectionChange={setValue}
+      showId={SHOW_ID}
+      workflowMode="secretary_new"
+    />
+  );
+}
+
+const choice = () => saved.mock.lastCall?.[0][0]?.selectedClasses[0]?.fullClassChoice;
+const picked = (fullClassChoice?: 'waitlist' | 'enter'): ClassSelectionData[] => [
+  { dogId: 'dog-1', trialId: TRIAL.id, selectedClasses: [{ classId: 'class-1', fullClassChoice }] },
+];
+
+describe('ClassSelectionStep: a full class for staff (MYK9-3666)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    onlineManager.setOnline(true);
+    mocks.lookingFull.mockResolvedValue([]);
+  });
+  afterEach(() => {
+    onlineManager.setOnline(true);
+  });
+
+  it('starts on the waitlist and lets her enter the dog anyway', async () => {
+    serverSays({ isFull: true, allowsWaitlist: true });
+    render(<Harness />);
+    await userEvent.click(await screen.findByRole('checkbox'));
+
+    expect(choice()).toBe('waitlist');
+    expect(screen.getByText('On your waitlist request')).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('radio', { name: 'Enter anyway, over the limit' }));
+    expect(choice()).toBe('enter');
+    expect(screen.getByText('In your entry')).toBeInTheDocument();
+  });
+
+  it('enters over the limit when the class takes no waitlist, saying so before she picks', async () => {
+    serverSays({ isFull: true, allowsWaitlist: false });
+    render(<Harness />);
+    expect(await screen.findByRole('checkbox')).toHaveAccessibleDescription(
+      /Selecting it enters this dog over the limit/
+    );
+    await userEvent.click(screen.getByRole('checkbox'));
+    expect(choice()).toBe('enter');
+    expect(screen.queryByRole('radio')).not.toBeInTheDocument();
+  });
+
+  it('asks nothing about a class with room', async () => {
+    serverSays({ isFull: false, allowsWaitlist: true });
+    render(<Harness />);
+    await userEvent.click(await screen.findByRole('checkbox'));
+    expect(choice()).toBeUndefined();
+    expect(screen.queryByRole('radio')).not.toBeInTheDocument();
+  });
+
+  it('drops a waitlist choice once the class has room, so its fee is counted again', async () => {
+    serverSays({ isFull: false, allowsWaitlist: true });
+    render(<Harness initial={picked('waitlist')} />);
+    await waitFor(() => expect(choice()).toBeUndefined());
+    expect(saved.mock.lastCall?.[0][0]?.selectedClasses).toHaveLength(1);
+  });
+
+  it('with no internet, says the class looks full and enters the dog over the limit', async () => {
+    act(() => onlineManager.setOnline(false));
+    serverSays({ isFull: false, allowsWaitlist: true });
+    mocks.lookingFull.mockResolvedValue(['class-1']);
+    render(<Harness />);
+
+    expect(
+      await screen.findByText(
+        'This class looks full on this device. Selecting it enters this dog over the limit.'
+      )
+    ).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('checkbox'));
+    expect(choice()).toBe('enter');
+    expect(screen.queryByText(/waitlist/i)).not.toBeInTheDocument();
+  });
+
+  it('when the internet drops after she chose the waitlist, offers only Enter anyway, unpicked', async () => {
+    act(() => onlineManager.setOnline(false));
+    serverSays({ isFull: true, allowsWaitlist: true });
+    mocks.lookingFull.mockResolvedValue(['class-1']);
+    render(<Harness initial={picked('waitlist')} />);
+
+    const enter = await screen.findByRole('radio', { name: 'Enter anyway, over the limit' });
+    expect(enter).not.toBeChecked();
+    expect(screen.queryByRole('radio', { name: 'Join the waitlist' })).not.toBeInTheDocument();
+    await userEvent.click(enter);
+    expect(choice()).toBe('enter');
+  });
+});

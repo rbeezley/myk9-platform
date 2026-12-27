@@ -5,7 +5,6 @@ import { render, screen } from '@/test/utils/testUtils';
 import { usePageEditTargetStore } from '@/features/actions/pageEditTarget';
 import { Route, Routes } from 'react-router-dom';
 import EntryManagementPage from '../EntryManagementPage';
-import { TRIAL_SECRETARY_ONLY_REASON } from '@/features/actions/trialSecretaryAccess';
 
 /**
  * REV-2341 lens P, P4. This page carried its own gate —
@@ -188,29 +187,10 @@ describe('EntryManagementPage derives its gate from the one manage scope', () =>
     expect(screen.queryByRole('button', { name: /^more$/i })).toBeNull();
   });
 
-  it('greys the late-entry row in the header menu for a club admin, with the reason', () => {
-    manageScopeState.value = {
-      status: 'resolved',
-      canManage: true,
-      canOperate: false,
-      hasOperationalStaffRole: false,
-      clubId: 'club-1',
-    };
-
+  it('adds no entry row of its own: the show menu has the one Add entry (MYK9-3666)', () => {
     renderAtShow();
 
-    expect(registeredTool('late-entry')).toMatchObject({
-      title: 'Add late entry',
-      disabledReason: TRIAL_SECRETARY_ONLY_REASON,
-    });
-  });
-
-  it('keeps the late-entry row live for a trial secretary, going to the secretary flow', () => {
-    renderAtShow();
-
-    const lateEntry = registeredTool('late-entry');
-    expect(lateEntry?.href).toBe('/secretary/register/show-1?source=show-desk&entryMode=late');
-    expect(lateEntry?.disabledReason).toBeUndefined();
+    expect(registeredTool('late-entry')).toBeUndefined();
     expect(registeredTool('entry-list-check-in')?.href).toBe(
       '/shows/show-1/entries?tab=exceptions&exception=check-in'
     );
@@ -269,6 +249,6 @@ describe('EntryManagementPage derives its gate from the one manage scope', () =>
     expect(screen.queryByRole('heading', { name: /access restricted/i })).toBeNull();
     // Nothing is offered to the header until ownership resolves: an item that appears late is
     // honest, one shown and then withdrawn is not.
-    expect(registeredTool('late-entry')).toBeUndefined();
+    expect(registeredTool('entry-list-check-in')).toBeUndefined();
   });
 });

@@ -11,6 +11,7 @@ import { resolveConfiguredRegistryId } from '@/features/registries';
 import type { ElementGroup } from './ClassSelectionStep.types';
 import type { ClassAvailabilityEntry } from './ClassSelectionStep.availability';
 import { isClassSelected } from './ClassSelectionStep.helpers';
+import { getFullClassChoice, LOOKS_FULL_ON_DEVICE } from './ClassSelectionStep.fullChoice';
 import { buildFullChipReason } from './ClassSelectionStep.fullReason';
 import { getRegistrationPrerequisite } from './registrationPrerequisite';
 import { getOwnerAddressPrerequisite, prerequisiteLevelFields } from './ownerAddressPrerequisite';
@@ -19,6 +20,8 @@ export interface EnrichContext {
   availabilityMap: ReadonlyMap<string, ClassAvailabilityEntry>;
   availabilityClasses: readonly ClassAvailability[];
   availabilityLoading: boolean;
+  /** The map above was counted on this device, not read from the server (MYK9-3666). */
+  countedOnDevice?: boolean | undefined;
   cartItems: CartItemWithDetails[];
   classSelections: ClassSelectionData[];
   isStaff: boolean;
@@ -72,19 +75,25 @@ export function enrichElementGroups(
         isSelected: isClassSelected(dogId, l.classId, ctx.cartItems, ctx.classSelections),
         isAlreadyEntered: !!ctx.getExistingEntry(dogId, l.classId),
         ...prerequisiteLevelFields(prerequisite, addressPrerequisite),
-        isAvailabilityUnknown: ctx.availabilityLoading || avail === undefined,
+        fullClassChoice: getFullClassChoice(ctx.classSelections, dogId, l.classId),
+        isAvailabilityUnknown:
+          (ctx.availabilityLoading && !ctx.countedOnDevice) || avail === undefined,
         ...(avail !== undefined && {
           isFull: avail.isFull,
           waitlistCount: avail.waitlistCount,
           allowsWaitlist: avail.allowsWaitlist,
           // A "Full" badge with no explanation is a dead end; the sentence comes from the
           // server's own payload (MYK9-515).
-          fullReason: buildFullChipReason({
-            classId: l.classId,
-            availability: ctx.availabilityClasses,
-            secretaryContact: ctx.secretaryContact,
-            forStaff: !ctx.isOwnAddress,
-          }),
+          fullReason: ctx.countedOnDevice
+            ? avail.isFull
+              ? LOOKS_FULL_ON_DEVICE
+              : null
+            : buildFullChipReason({
+                classId: l.classId,
+                availability: ctx.availabilityClasses,
+                secretaryContact: ctx.secretaryContact,
+                forStaff: !ctx.isOwnAddress,
+              }),
         }),
       };
     }),

@@ -21,52 +21,23 @@ describe('getEntryCloseSubmitBlocker', () => {
         startDate: '2026-08-01',
         entryCloseDate: '2026-07-15',
         today: '2026-07-16',
-        isLateEntryMode: false,
         workflowMode: 'exhibitor',
       })
     ).toBe('Entries are closed for this show. Contact the show secretary for late-entry help.');
   });
 
-  it('does not block secretary late-entry mode after close', () => {
-    expect(
-      getEntryCloseSubmitBlocker({
-        startDate: '2026-08-01',
-        entryCloseDate: '2026-07-15',
-        today: '2026-07-16',
-        isLateEntryMode: true,
-        workflowMode: 'secretary_new',
-      })
-    ).toBeNull();
-  });
-
-  it('does not block a secretary after close WITHOUT the late-entry URL flag', () => {
+  it('does not block a secretary after close', () => {
     // The F14 case: Entry Management's "Add Entry" routes the secretary to
-    // the wizard with no ?entryMode=late, and they were told to contact the trial
+    // the wizard, and they were told to contact the trial
     // secretary -- who is them. Recording a mail-in after the close date is
     // ordinary secretary work.
     expect(
       getEntryCloseSubmitBlocker({
         entryCloseDate: '2026-05-01',
         today: '2026-05-10',
-        isLateEntryMode: false,
         workflowMode: 'secretary_new',
       })
     ).toBeNull();
-  });
-
-  it('still blocks an exhibitor after close even with the URL late-entry flag set', () => {
-    // isLateEntryMode comes purely from ?source=show-desk&entryMode=late, which any
-    // exhibitor can append. The open gate already refuses to trust it; the close
-    // gate now does too, so the flag alone cannot buy a self-service entry after
-    // the deadline.
-    expect(
-      getEntryCloseSubmitBlocker({
-        entryCloseDate: '2026-05-01',
-        today: '2026-05-10',
-        isLateEntryMode: true,
-        workflowMode: 'exhibitor',
-      })
-    ).toBe('Entries are closed for this show. Contact the show secretary for late-entry help.');
   });
 
   it('does not block the demo-style close date after show start', () => {
@@ -75,7 +46,6 @@ describe('getEntryCloseSubmitBlocker', () => {
         startDate: '2026-08-01',
         entryCloseDate: '2026-09-01',
         today: '2026-08-02',
-        isLateEntryMode: false,
         workflowMode: 'exhibitor',
       })
     ).toBeNull();
@@ -88,7 +58,6 @@ describe('getEntryCloseSubmitBlocker', () => {
         startDate: '2026-08-01',
         entryCloseDate: '2026-07-15',
         today: '2026-07-16',
-        isLateEntryMode: false,
         workflowMode: 'exhibitor',
       })
     ).toStrictEqual({
@@ -107,7 +76,6 @@ describe('getEntryOpenSubmitBlocker', () => {
         entryOpenDate: '2026-07-10',
         entryCloseDate: '2026-07-20',
         today: '2026-07-09',
-        isLateEntryMode: false,
         workflowMode: 'exhibitor',
       })
     ).toBe(OPEN_MESSAGE);
@@ -119,7 +87,6 @@ describe('getEntryOpenSubmitBlocker', () => {
         entryOpenDate: '2026-07-10',
         entryCloseDate: '2026-07-20',
         today: '2026-07-10',
-        isLateEntryMode: false,
         workflowMode: 'exhibitor',
       })
     ).toBeNull();
@@ -131,25 +98,9 @@ describe('getEntryOpenSubmitBlocker', () => {
         entryOpenDate: '2026-07-10',
         entryCloseDate: '2026-07-20',
         today: '2026-07-11',
-        isLateEntryMode: false,
         workflowMode: 'exhibitor',
       })
     ).toBeNull();
-  });
-
-  it('still blocks an exhibitor before open even with the URL late-entry flag set', () => {
-    // isLateEntryMode is derived purely from ?source=show-desk&entryMode=late,
-    // which any exhibitor can append. "Late entry" is a post-close concept, so
-    // the open guard must not honor it — only RBAC-derived organizer modes pass.
-    expect(
-      getEntryOpenSubmitBlocker({
-        entryOpenDate: '2026-07-10',
-        entryCloseDate: '2026-07-20',
-        today: '2026-07-09',
-        isLateEntryMode: true,
-        workflowMode: 'exhibitor',
-      })
-    ).toBe(OPEN_MESSAGE);
   });
 
   it('does not block organizer workflows before entries open', () => {
@@ -158,7 +109,6 @@ describe('getEntryOpenSubmitBlocker', () => {
         entryOpenDate: '2026-07-10',
         entryCloseDate: '2026-07-20',
         today: '2026-07-09',
-        isLateEntryMode: false,
         workflowMode: 'secretary_new',
       })
     ).toBeNull();
@@ -169,7 +119,6 @@ describe('getEntryOpenSubmitBlocker', () => {
       getEntryOpenSubmitBlocker({
         entryCloseDate: '2026-07-20',
         today: '2026-07-09',
-        isLateEntryMode: false,
         workflowMode: 'exhibitor',
       })
     ).toBeNull();
@@ -185,7 +134,6 @@ describe('getEntryOpenSubmitBlocker', () => {
         entryOpenDate: '2026-07-10',
         entryCloseDate: '2026-07-20',
         entryWindowTimezone: 'America/Los_Angeles',
-        isLateEntryMode: false,
         workflowMode: 'exhibitor',
       })
     ).toBe(OPEN_MESSAGE);
@@ -199,7 +147,6 @@ describe('getEntrySubmitBlocker', () => {
         entryOpenDate: '2026-07-10',
         entryCloseDate: '2026-07-20',
         today: '2026-07-09',
-        isLateEntryMode: false,
         workflowMode: 'exhibitor',
       })
     ).toBe(OPEN_MESSAGE);
@@ -212,7 +159,6 @@ describe('getEntrySubmitBlocker', () => {
         entryOpenDate: '2026-07-10',
         entryCloseDate: '2026-07-20',
         today: '2026-07-09',
-        isLateEntryMode: false,
         workflowMode: 'exhibitor',
       })
     ).toStrictEqual({
@@ -233,7 +179,6 @@ describe('getEntrySubmitBlocker', () => {
         entryOpenDate: '2026-07-01',
         entryCloseDate: '2026-07-20',
         entryWindowTimezone: 'America/Los_Angeles',
-        isLateEntryMode: false,
         workflowMode: 'exhibitor',
       })
     ).toBeNull();

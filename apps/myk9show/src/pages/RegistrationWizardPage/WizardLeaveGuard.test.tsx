@@ -217,7 +217,7 @@ describe('WizardLeaveGuard (MYK9-1058)', () => {
     expect(fireBeforeUnload()).toBe(true);
   });
 
-  it('guards the show-desk late-entry variant, and a queued offline submit clears it', async () => {
+  it('guards an old late-entry link, and an entry saved on this device clears it', async () => {
     const user = userEvent.setup();
     const router = renderWizard('/secretary/register/s1?source=show-desk&entryMode=late');
     await user.click(screen.getByText('create dog'));
@@ -225,7 +225,7 @@ describe('WizardLeaveGuard (MYK9-1058)', () => {
     expect(await screen.findByText('Cracker has no entry yet.')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Finish entry' }));
-    // The offline writer advances to the receipt step exactly as the online one does.
+    // Saving on the device advances to the receipt step exactly as saving online does.
     await user.click(screen.getByText('submit'));
     await user.click(screen.getByText('Back to show'));
 

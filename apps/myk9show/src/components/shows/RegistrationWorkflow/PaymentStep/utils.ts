@@ -236,7 +236,7 @@ export function calculateTotalFees(
     if (dog && dogSelections) {
       const dogClasses = dogSelections.selectedClasses.map(sc => {
         const classData = classes.find(c => c.id === sc.classId);
-        const isWaitlist = nonPayableClassIds.has(sc.classId);
+        const isWaitlist = nonPayableClassIds.has(sc.classId) || sc.fullClassChoice === 'waitlist';
         return {
           classId: sc.classId,
           className: classData?.className || 'Unknown Class',

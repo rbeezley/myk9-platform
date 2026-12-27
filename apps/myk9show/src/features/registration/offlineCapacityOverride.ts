@@ -192,10 +192,11 @@ async function missingShowStructure(
   return cold ? { show: !coverage.show, assignments: !coverage.assignments } : null;
 }
 
-export async function loadOfflineCapacityOverrides(
+/** Loads what the counts need, or throws a sentence the desk can act on. */
+async function loadCapacityInputs(
   showId: string,
   selections: OfflineCapacitySelection[]
-): Promise<Record<string, boolean>> {
+): Promise<Omit<OfflineCapacityInput, 'selections'>> {
   // MYK9-761: counts from a never-synced show would call a full class open and
   // record the entry as within capacity. The submission surfaces the error.
   await requireShowEntriesSynced(showId);
@@ -213,12 +214,39 @@ export async function loadOfflineCapacityOverrides(
   }
   const { show, classes, trials, assignments, entries } = inputs;
 
-  return calculateOfflineCapacityOverrides({
-    selections,
+  return {
     classes,
     trials,
     assignments,
     entries,
     defaultJudgeDayCapacity: show?.defaultJudgeDayCapacity ?? 125,
-  });
+  };
+}
+
+/**
+ * MYK9-3666: the classes with no room left, by this device's own entries. Each class is asked on
+ * its own, so one class's answer never uses up another's judge-day spot.
+ */
+export async function loadClassesLookingFull(
+  showId: string,
+  classIds: readonly string[]
+): Promise<string[]> {
+  const inputs = await loadCapacityInputs(
+    showId,
+    classIds.map(classId => ({ key: classId, classId }))
+  );
+  return classIds.filter(
+    classId =>
+      calculateOfflineCapacityOverrides({ ...inputs, selections: [{ key: classId, classId }] })[
+        classId
+      ]
+  );
+}
+
+export async function loadOfflineCapacityOverrides(
+  showId: string,
+  selections: OfflineCapacitySelection[]
+): Promise<Record<string, boolean>> {
+  const inputs = await loadCapacityInputs(showId, selections);
+  return calculateOfflineCapacityOverrides({ ...inputs, selections });
 }

@@ -1,4 +1,8 @@
-import type { ClassSelectionData, HandlerInfo } from '@/types/show-registration-types';
+import type {
+  ClassSelectionData,
+  FullClassChoice,
+  HandlerInfo,
+} from '@/types/show-registration-types';
 import type { WorkflowMode } from './RegistrationWorkflow.types';
 import type { RegistrationFix } from './ownerAddressPrerequisite';
 
@@ -33,7 +37,7 @@ export interface ClassSelectionStepProps {
    */
   workflowMode?: WorkflowMode | undefined;
   /**
-   * Staff taking a late entry at the desk (the offline late-entry path): an
+   * A staff entry with no internet, which is saved on this device: an
    * incomplete owner's address on an AKC class warns instead of blocking
    * (MYK9-1010).
    */
@@ -83,6 +87,8 @@ export interface LevelInfo {
   waitlistCount?: number | undefined;
   /** True when the class accepts new wait-list requests */
   allowsWaitlist?: boolean | undefined;
+  /** MYK9-3666: set by staff on a selected full class. */
+  fullClassChoice?: FullClassChoice | undefined;
   /** True when the availability read did not return a trustworthy row for this class. */
   isAvailabilityUnknown?: boolean | undefined;
   /** Entry is unavailable until the dog has a registration for this trial's registry. */

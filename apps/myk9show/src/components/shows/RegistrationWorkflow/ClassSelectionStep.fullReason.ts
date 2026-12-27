@@ -50,7 +50,7 @@ export interface FullReasonInput {
   /**
    * MYK9-2020: the reader IS the show's staff, keying in someone's entry.
    * "Contact the show secretary" tells her to contact herself, so a full class
-   * with no waitlist says what she can change instead.
+   * says what she can do: pick the waitlist or enter the dog anyway (MYK9-3666).
    */
   forStaff?: boolean | undefined;
 }
@@ -162,20 +162,18 @@ export function buildFullChipReason(input: FullReasonInput): string | null {
   if (!target || !target.isFull) return null;
 
   const opening = whatIsFull(target, availability);
-  const waitlist = target.allowsWaitlist ? '. You can join the waitlist.' : '.';
+  const waitlist = forStaff
+    ? target.allowsWaitlist
+      ? '. Select it to join the waitlist or enter this dog anyway.'
+      : '. Selecting it enters this dog over the limit.'
+    : target.allowsWaitlist
+      ? '. You can join the waitlist.'
+      : '.';
 
   const alternative = openAlternative(target, availability);
   if (alternative) return `${opening}${waitlist} ${describeAlternative(alternative)}`;
 
-  if (target.allowsWaitlist) return `${opening}${waitlist}`;
-
-  // The class editor holds both settings (Entry limit, Allow waitlist). Raising
-  // the limit only helps when the class's own limit is what ran out.
-  if (forStaff) {
-    return isPerClassFull(target)
-      ? `${opening}. To add this dog, edit the class to raise its entry limit or allow a waitlist.`
-      : `${opening}. To add this dog, edit the class to allow a waitlist.`;
-  }
+  if (target.allowsWaitlist || forStaff) return `${opening}${waitlist}`;
 
   const contact = secretaryContact?.trim();
   return contact

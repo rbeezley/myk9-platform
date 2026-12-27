@@ -27,7 +27,7 @@ export const FORMER_SEARCH_TEXT: Readonly<Record<string, readonly string[]>> = {
   'show-tool-before-trial-packet': [
     'Judge, check-in and score sheets by trial. Your emergency backup',
   ],
-  'show-tool-late-entry': ['After entries have closed'],
+  'show-add-mail-in-entry': ['After entries have closed'],
   'show-settings': [
     'Dates, venue, policies, and premium',
     'Dates, venue, policies, waivers, and premium',

@@ -47,10 +47,6 @@ class FakeIntersectionObserver {
   unobserve() {}
   disconnect() {}
 }
-vi.mock('@/components/landing/lifecycle/useTimelineProgress', () => ({
-  useTimelineProgress: () => ({ isRevealed: () => true }),
-}));
-
 const linkTexts = (root: Element) =>
   Array.from(root.querySelectorAll('a')).map(a => a.textContent?.trim());
 
@@ -61,6 +57,7 @@ describe('Home', () => {
     read.fees.mockClear();
     read.formLoaded.mockClear();
     vi.stubGlobal('IntersectionObserver', FakeIntersectionObserver);
+    vi.stubGlobal('scrollTo', vi.fn());
     HTMLElement.prototype.scrollIntoView = vi.fn();
     vi.spyOn(window, 'requestAnimationFrame').mockImplementation(cb => {
       cb(0);
@@ -76,67 +73,37 @@ describe('Home', () => {
     window.history.replaceState({}, '', '/');
   });
 
-  it('leads the hero with Add your club, then Find a show, then the exhibitor account link', () => {
+  it('leads with club onboarding and show search, then introduces the tour', () => {
     render(<Home />);
     const hero = screen.getByRole('region', { name: /from premium list/i });
-    expect(linkTexts(hero)).toEqual(['Add your club', 'Find a show', 'Create a free account']);
-    expect(hero.querySelector('a[href="#get-started"]')).toHaveClass('l-btn-primary');
-    expect(hero.querySelector('a[href="/shows"]')).not.toHaveClass('l-btn-primary');
-    const signUp = within(hero).getByRole('link', { name: 'Create a free account' });
-    expect(signUp).toHaveAttribute('href', '/sign-up');
-    expect(signUp).not.toHaveClass('l-btn-primary');
+    expect(linkTexts(hero)).toEqual([
+      'Add your club',
+      'Find a show',
+      'Follow a trial from start to finish',
+    ]);
+    expect(hero.querySelector('.btn[href="#get-started"]')).toBeTruthy();
+    expect(hero.querySelector('a[href="/shows"]')).toBeTruthy();
+    expect(
+      screen.getAllByRole('link').filter(a => a.getAttribute('href') === 'mailto:richard@myk9t.com')
+    ).toHaveLength(2);
   });
-
-  it('makes Add your club the primary button in the header', () => {
-    render(<Home />);
-    const header = screen.getByRole('banner');
-    expect(header.querySelector('.l-btn-primary')?.textContent).toBe('Add your club');
-  });
-
-  // A signed-in visitor (the club-onboarding return) already has an account: no sign-up
-  // offer anywhere, even after switching the story to exhibitors.
-  it('never offers a signed-in visitor a new account', () => {
+  it('keeps the club action while hiding account offers on signed-in returns', () => {
     auth.user = { id: 'signed-in' };
     render(<Home />);
-    fireEvent.click(screen.getByRole('button', { name: 'I’m entering a show' }));
-    expect(screen.queryByRole('link', { name: /create (a free )?account/i })).toBeNull();
-    expect(screen.getByRole('banner').querySelector('.l-btn-primary')?.textContent).toBe(
-      'Add your club'
-    );
-    const close = screen.getByRole('region', { name: /ready when your next show is/i });
-    expect(within(close).getByRole('link', { name: 'Add your club' })).toHaveClass('l-btn-primary');
+    expect(screen.queryByRole('link', { name: /sign in|create (a free )?account/i })).toBeNull();
+    expect(
+      within(screen.getByRole('banner')).getByRole('link', { name: 'Add your club' })
+    ).toHaveAttribute('href', '#get-started');
   });
-
-  it('leads the header and close with a free account once the story is for exhibitors', () => {
+  it('lets readers jump directly to the checked-in badge', () => {
     render(<Home />);
-    const header = screen.getByRole('banner');
-    const close = screen.getByRole('region', { name: /ready when your next show is/i });
-    expect(within(close).getByRole('link', { name: 'Add your club' })).toHaveClass('l-btn-primary');
-
-    fireEvent.click(screen.getByRole('button', { name: 'I’m entering a show' }));
-    const primary = header.querySelector('.l-btn-primary')!;
-    expect(primary.textContent).toBe('Create account');
-    expect(primary).toHaveAttribute('href', '/sign-up');
-    const exhibitorClose = screen.getByRole('region', { name: /ready for your next trial/i });
-    expect(within(exhibitorClose).getByRole('link', { name: 'Create a free account' })).toHaveClass(
-      'l-btn-primary'
+    expect(screen.getByRole('heading', { name: /Set the date/ })).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Chapter 4 Check in' }));
+    expect(screen.getByAltText('Ziva checked in')).toHaveAttribute(
+      'src',
+      '/landing/heartland/views/checked.webp'
     );
-    expect(within(exhibitorClose).queryByRole('link', { name: 'Add your club' })).toBeNull();
-
-    fireEvent.click(screen.getByRole('button', { name: 'I’m running a show' }));
-    expect(header.querySelector('.l-btn-primary')?.textContent).toBe('Add your club');
   });
-
-  it('keeps the hero lede to 20 words or fewer', () => {
-    render(<Home />);
-    const lede =
-      screen
-        .getByRole('region', { name: /from premium list/i })
-        .querySelector('.l-lede')
-        ?.textContent?.trim() ?? '';
-    expect(lede.split(/\s+/).length).toBeLessThanOrEqual(20);
-  });
-
   it('uses one label per intent across the whole page', () => {
     render(<Home />);
     const labels = screen.getAllByRole('link').map(a => a.textContent?.trim());
@@ -151,7 +118,7 @@ describe('Home', () => {
 
   it('orders the page: trust bar, timeline, pricing, FAQ, then the close', () => {
     render(<Home />);
-    const ids = ['trust-title', 'lc-title', 'pricing-title', 'faq-title', 'close-title'];
+    const ids = ['facts', 'tour', 'pricing', 'faq', 'close'];
     const nodes = ids.map(id => document.getElementById(id));
     for (const [i, node] of nodes.entries()) expect(node, ids[i]).not.toBeNull();
     for (let i = 1; i < nodes.length; i += 1) {
@@ -166,14 +133,11 @@ describe('Home', () => {
     render(<Home />);
     // A fee read would go through a dynamic import, so let pending imports settle first.
     await new Promise(resolve => setTimeout(resolve, 50));
-    const pricing = screen.getByRole('region', { name: 'What it costs' });
-    expect(pricing).toHaveTextContent('Exhibitors pay a small service fee when they enter online.');
-    expect(within(pricing).getByText('A small service fee')).toBeInTheDocument();
-    expect(within(pricing).getByText('Free')).toBeInTheDocument();
-    const faq = screen.getByRole('region', { name: 'Questions clubs ask' });
-    expect(faq).toHaveTextContent(
-      'Exhibitors pay a small service fee when they enter online, shown before they pay.'
-    );
+    const pricing = screen.getByRole('region', { name: 'Pricing' });
+    expect(pricing).toHaveTextContent('A small service fee for online entries');
+    expect(pricing).toHaveTextContent('Free for clubs');
+    const faq = screen.getByRole('region', { name: 'FAQ' });
+    expect(faq).toHaveTextContent('That fee includes card processing.');
     for (const section of [pricing, faq]) {
       expect(section.textContent).not.toMatch(/%|\$\s*\d/);
       expect(section.textContent).not.toMatch(/\b(check|cash)\b/i);
@@ -182,23 +146,15 @@ describe('Home', () => {
     expect(read.fees).not.toHaveBeenCalled();
   });
 
-  it('links pricing to the one fee explanation and answers six questions', () => {
+  it('links pricing to the one fee explanation and answers seven questions', () => {
     render(<Home />);
-    const pricing = screen.getByRole('region', { name: 'What it costs' });
-    expect(within(pricing).getByRole('link', { name: 'How our fees work' })).toHaveAttribute(
+    const pricing = screen.getByRole('region', { name: 'Pricing' });
+    expect(within(pricing).getByRole('link', { name: 'See current fees' })).toHaveAttribute(
       'href',
       '/fees'
     );
-    const faq = screen.getByRole('region', { name: 'Questions clubs ask' });
-    expect(faq.querySelectorAll('details > summary')).toHaveLength(6);
-  });
-
-  it('keeps the trust bar under the hero with its four facts and the about anchor', () => {
-    render(<Home />);
-    const trust = screen.getByRole('region', { name: /built by the team behind/i });
-    expect(trust).toHaveAttribute('id', 'about');
-    expect(within(trust).getAllByRole('listitem')).toHaveLength(4);
-    expect(trust).toHaveTextContent('More than 200 clubs run their trials on mySWT and myNWT.');
+    const faq = screen.getByRole('region', { name: 'FAQ' });
+    expect(faq.querySelectorAll('details > summary')).toHaveLength(7);
   });
 
   it('still scrolls /#get-started to the club form', async () => {

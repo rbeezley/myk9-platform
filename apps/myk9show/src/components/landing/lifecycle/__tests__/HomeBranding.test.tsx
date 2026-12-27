@@ -10,13 +10,11 @@ vi.mock('@/hooks/queries/usePlatformFeeRates', () => ({
 }));
 
 describe('Home branding copy', () => {
-  it('mentions the ringside lineage once, in the trust section', () => {
-    render(<Home />, { initialRoute: '/' });
-
-    const lineageMatches = screen.getAllByText(
-      "It's the ringside experience you may know as myK9Q, now built right in."
-    );
-    expect(lineageMatches).toHaveLength(1);
-    expect(lineageMatches[0].closest('section')).toHaveAttribute('id', 'about');
+  it('keeps the four facts and the RyKris story with the founder’s dogs', () => {
+    const { container } = render(<Home />, { initialRoute: '/' });
+    expect(container.querySelectorAll('#facts .fact')).toHaveLength(4);
+    expect(container.querySelector('#facts')).toHaveTextContent('mySWT and myNWT');
+    expect(screen.getByText('Our story').closest('section')).toHaveAttribute('id', 'about');
+    expect(screen.getByText(/Meet Ziva/)).toHaveTextContent('Tera');
   });
 });

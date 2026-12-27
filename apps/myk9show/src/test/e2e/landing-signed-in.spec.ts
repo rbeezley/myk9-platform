@@ -51,21 +51,20 @@ test.describe('landing for a signed-in secretary', () => {
 
   // Signed in, the landing renders under the app header (no sidebar: `/` sits outside
   // UnifiedAppLayout) and the landing header drops Sign in. Nothing may spill at tablet
-  // widths, in either audience.
+  // widths, including the new chapter navigation.
   test('nothing spills on a signed-in tablet', async ({ page }) => {
     await signInAsSecretary(page, '/');
     for (const width of [768, 1024]) {
       await page.setViewportSize({ width, height: 1024 });
       await page.goto('/?onboarding=true');
-      await expect(page.locator('#showday-dot')).toBeAttached({ timeout: 30000 });
+      await expect(page.locator('#chapters')).toBeAttached({ timeout: 30000 });
       await expect(page.locator('.landing-v2')).toHaveAttribute('data-guest', 'false');
       await expectHeaderFits(page);
-      for (const audience of ['club', 'exhibitor']) {
-        if (audience === 'exhibitor') {
-          await page.getByRole('button', { name: /entering a show/i }).click();
-        }
-        await expectNoLandingSpills(page, `${width}px signed in, ${audience}`);
-      }
+      await expectNoLandingSpills(page, width + 'px signed in');
+      await page
+        .locator('#tour')
+        .evaluate(section => section.scrollIntoView({ behavior: 'instant' }));
+      await expect(page.locator('.rail')).toBeInViewport({ ratio: 0.98 });
     }
   });
 });

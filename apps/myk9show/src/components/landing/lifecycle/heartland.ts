@@ -1,0 +1,183 @@
+export const labels = {
+  publish: 'Add Show wizard',
+  create: 'Trial date • October 16, 2027',
+  setup: 'Finish setting up',
+  attention: 'Needs Attention',
+  review: 'Entry Forms • Review',
+  schedule: 'Show Desk • Schedule',
+  post: 'Show Desk • Posting results',
+  finish: 'Finish • Registry reporting',
+  find: 'Find a show',
+  public: 'Public show details',
+  premium: 'Premium download',
+  dogs: 'Choose Ziva and Tera',
+  choose: 'Ziva • Container Advanced',
+  tera: 'Tera • Exterior Advanced',
+  summary: 'Review both entries',
+  checkout: 'Checkout • Example fees',
+  confirmation: 'Accepted entries',
+  checked: 'Ziva checked in',
+  today: 'My Shows • Check-in',
+  call: 'Ziva’s call to the gate',
+  ring: 'Container • Next up',
+  order: 'Container • Running order',
+  gate: 'Exterior • Next up',
+  outside: 'Exterior • Running order',
+  sheet: 'Tera • Ready to search',
+  running: 'Tera • Timer running',
+  stopped: 'Tera • Qualified',
+  confirm: 'Check the score',
+  queued: 'Saved on this device',
+  sent: 'Reconnected',
+  ribbon: 'Ziva • First place',
+  qualified: 'Tera • Qualified',
+  scores: 'Container scores',
+  exterior: 'Exterior scores',
+};
+export const notes: Record<Slide, string> = {
+  publish: 'Start with a blank show or copy an existing one and set fresh dates.',
+  create: 'One Saturday trial at the Heartland Scent Work Classic.',
+  setup: 'Start with the premium list so exhibitors know what to expect.',
+  attention: 'The secretary can go straight to the missing requirement.',
+  review: 'Check both dogs and their classes before accepting the form.',
+  schedule: 'Nora Ellis judges Container at 9. Helen Mercer judges Exterior at 10:30.',
+  post: 'When judging ends, post each class from Show Desk.',
+  finish: 'The club still needs to submit its results to AKC.',
+  find: 'The Heartland Scent Work Classic is accepting entries.',
+  public: 'Check the closing time, venue and payment options.',
+  premium: 'This is where exhibitors can get the club’s published PDF.',
+  dogs: 'Choose both dogs in one entry session.',
+  choose: 'Ziva is entered in Container Advanced.',
+  tera: 'Switch to Tera and choose Exterior Advanced.',
+  summary: 'Review each dog’s classes together.',
+  checkout: 'Illustrative checkout only. See Fee details for current rates.',
+  confirmation: 'After acceptance, Liz Beezley runs Ziva and R. Beezley runs Tera.',
+  checked: 'The badge confirms that Liz has checked Ziva in for all her classes today.',
+  today: 'When check-in is open, Liz can check in here.',
+  call: 'The live call tells Liz exactly where to go.',
+  ring: 'Juno is in the ring. Ziva, #101, is next.',
+  order: 'Liz and Ziva run second, just behind Juno.',
+  gate: 'Mosby is searching. Tera, #102, is next.',
+  outside: 'R. Beezley and Tera are third in Exterior.',
+  sheet: 'The judge saved the show before going offline.',
+  running: 'The judge starts the timer as Tera crosses the line.',
+  stopped: 'The judge stops the clock and selects Qualified.',
+  confirm: 'Tera’s example run took 37.54 seconds.',
+  queued: 'Simulated connection loss. One score is waiting on the device.',
+  sent: 'Simulated reconnection. All three completed scores are accounted for.',
+  scores: 'Container Advanced results.',
+  exterior: 'Exterior Advanced results.',
+  ribbon: '18.42 seconds, no faults. A blue ribbon for Ziva.',
+  qualified: '37.54 seconds, no faults. Tera earns a qualifying ribbon.',
+};
+
+export type Slide = keyof typeof labels;
+export type OpenGallery = (slides: readonly Slide[], start?: number) => void;
+export const stories: Slide[][] = [
+  ['publish', 'create', 'setup', 'attention', 'review', 'schedule', 'post', 'finish'],
+  ['find', 'public', 'premium', 'dogs', 'choose', 'tera', 'summary', 'checkout', 'confirmation'],
+  ['gate', 'outside', 'sheet', 'running', 'stopped', 'confirm', 'queued', 'sent', 'qualified'],
+];
+export const steps: {
+  name: string;
+  time: string;
+  title: string;
+  accent: string;
+  description: string;
+  preview: Slide;
+  crop: string;
+  photo: string;
+  focus: string;
+  slides: Slide[];
+}[] = [
+  {
+    name: 'Publish',
+    time: 'Before entries open',
+    title: 'Set the',
+    accent: 'date.',
+    description:
+      'Start with a past show or a blank slate. Add trials, classes and judges, then publish the premium list for exhibitors.',
+    preview: 'publish',
+    crop: '0%',
+    photo: 'date',
+    focus: '78%',
+    slides: ['publish', 'create', 'setup', 'attention'],
+  },
+  {
+    name: 'Enter',
+    time: 'Entries open',
+    title: 'Save a',
+    accent: 'spot.',
+    description:
+      'Follow Ziva and Tera from class selection to checkout, with fees shown before payment.',
+    preview: 'dogs',
+    crop: '39%',
+    photo: 'couch',
+    focus: '92%',
+    slides: ['dogs', 'choose', 'tera', 'summary', 'checkout', 'confirmation'],
+  },
+  {
+    name: 'Prepare',
+    time: 'The night before',
+    title: 'Ready for',
+    accent: 'morning.',
+    description:
+      'Two rings, twelve runs. The secretary checks the schedule in Show Desk. Each judge saves the show while still online.',
+    preview: 'schedule',
+    crop: '50%',
+    photo: 'desk',
+    focus: '84%',
+    slides: ['schedule', 'order', 'outside'],
+  },
+  {
+    name: 'Check in',
+    time: 'Show morning',
+    title: 'Two dogs,',
+    accent: 'two runs.',
+    description: 'Liz checks Ziva in for Ring 1. A green check confirms she’s ready.',
+    preview: 'checked',
+    crop: '50%',
+    photo: 'morning',
+    focus: '78%',
+    slides: ['today', 'checked', 'call', 'ring'],
+  },
+  {
+    name: 'Line up',
+    time: 'Container Advanced',
+    title: 'Ziva is',
+    accent: 'next.',
+    description:
+      'Juno is searching. Liz clips on Ziva’s line. The gate steward checks the run order and calls for #101.',
+    preview: 'order',
+    crop: '0%',
+    photo: 'container',
+    focus: '63%',
+    slides: ['order', 'ring', 'call'],
+  },
+  {
+    name: 'Score',
+    time: 'Exterior Advanced',
+    title: 'Tera takes',
+    accent: 'her turn.',
+    description:
+      'The judge starts the clock as Tera crosses the line, then records her time and result.',
+    preview: 'running',
+    crop: '0%',
+    photo: 'exterior',
+    focus: '74%',
+    slides: ['sheet', 'running', 'stopped', 'confirm', 'queued', 'sent', 'qualified'],
+  },
+  {
+    name: 'Results',
+    time: 'Results posted',
+    title: 'Time for',
+    accent: 'ribbons.',
+    description:
+      'Ziva takes first in Container. Tera qualifies in Exterior. Once the secretary posts results, both handlers can see how their dogs did.',
+    preview: 'ribbon',
+    crop: '36%',
+    photo: 'awards',
+    focus: '76%',
+    slides: ['ribbon', 'qualified', 'scores', 'exterior'],
+  },
+];

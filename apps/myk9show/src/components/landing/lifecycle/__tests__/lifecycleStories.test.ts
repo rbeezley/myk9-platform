@@ -205,7 +205,9 @@ describe('STORIES', () => {
       readFileSync(resolve(appRoot, 'index.html'), 'utf8'),
       'text/html'
     );
-    const preload = doc.querySelector('link[rel="preload"][as="image"][imagesrcset*="hero-ziva"]');
+    const preload = doc.querySelector(
+      'link[rel="preload"][as="image"][imagesrcset*="heartland/pair"]'
+    );
     expect(preload, 'hero preload').not.toBeNull();
     expect(preload!.getAttribute('imagesizes')).toBe(HERO_PHOTO_SIZES);
   });

@@ -1,0 +1,401 @@
+.landing-v2.heartland {
+  @media (max-width: 1050px) {
+    & {
+      --pad: 5vw;
+      --head: 70px;
+    }
+    .top,
+    .top nav {
+      gap: 18px;
+      font-size: 13px;
+    }
+    .top .btn {
+      font-size: 13px;
+    }
+    .hero h1 {
+      font-size: 6.6vw;
+    }
+    .hero {
+      min-height: 560px;
+    }
+    .logo {
+      width: 131px;
+    }
+    .facts {
+      gap: 22px;
+    }
+    #chapters span {
+      display: block;
+      margin-bottom: 4px;
+    }
+    #chapters button {
+      font-size: 12px;
+      padding: 9px 0;
+    }
+    .chapter {
+      max-width: 55%;
+    }
+    .chapter p {
+      max-width: 35vw;
+    }
+    .scene {
+      object-position: 65% 45%;
+    }
+    .split {
+      gap: 5vw;
+    }
+  }
+  @media (max-width: 850px) {
+    .top nav {
+      display: none;
+    }
+    #menu {
+      display: block;
+      font-size: 20px;
+      padding: 9px;
+    }
+    .top nav.open {
+      position: absolute;
+      display: grid;
+      inset: 100% 0 auto;
+      background: var(--paper);
+      padding: 24px var(--pad);
+      box-shadow: 0 12px 22px #0001;
+      border-top: 1px solid var(--rule);
+      font-size: 16px;
+    }
+    .hero .actions .btn {
+      padding: 12px 16px;
+    }
+    .facts {
+      grid-template-columns: 1fr 1fr;
+      gap: 30px;
+    }
+    .lead {
+      align-items: start;
+      flex-direction: column;
+      gap: 22px;
+    }
+    .lead p {
+      max-width: 570px;
+    }
+    .roles,
+    .split {
+      grid-template-columns: 1fr;
+      gap: 36px;
+    }
+    .roles {
+      margin-top: 32px;
+    }
+    .roles article {
+      position: relative;
+      padding: 26px 0 0 54px;
+    }
+    .roles article > svg {
+      position: absolute;
+      left: 0;
+      top: 26px;
+    }
+    .roles p {
+      margin: 12px 0;
+    }
+    .story img {
+      aspect-ratio: 1.78;
+    }
+    .foot {
+      grid-template-columns: 1fr 1fr;
+    }
+    .foot {
+      row-gap: 30px;
+    }
+  }
+  @media (max-width: 720px), (max-aspect-ratio: 4/5) {
+    & {
+      --pad: 6vw;
+      --head: 62px;
+      --space: 64px;
+    }
+    .top {
+      gap: 11px;
+    }
+    .top .btn {
+      display: none;
+    }
+    .logo {
+      width: 129px;
+    }
+    .hero {
+      display: block;
+      padding: 0 0 40px;
+    }
+    .hero figure {
+      position: relative;
+      width: 100%;
+      height: clamp(225px, 69vw, 435px);
+    }
+    .hero img {
+      object-position: 55% 44%;
+    }
+    .hero figure:after {
+      background: linear-gradient(0deg, var(--paper), transparent 25%);
+    }
+    .hero figcaption {
+      font-size: 16px;
+      bottom: 21%;
+    }
+    .hero > div {
+      padding: 0 var(--pad);
+    }
+    .hero .intro,
+    .fee {
+      max-width: none;
+    }
+    .hero .intro {
+      margin: 17px 0 22px;
+    }
+    .hero h1 {
+      font-size: clamp(44px, 10.6vw, 72px);
+    }
+    .eyebrow {
+      font-size: 10px;
+      letter-spacing: 0.12em;
+      gap: 9px;
+      margin-bottom: 13px;
+    }
+    .eyebrow:before {
+      width: 20px;
+    }
+    .hero .link {
+      margin-top: 24px;
+    }
+    .btn,
+    .hero .actions .btn {
+      font-size: 13px;
+      padding: 10px 17px;
+      min-height: 48px;
+    }
+    .actions {
+      gap: 9px;
+      flex-wrap: wrap;
+    }
+    .facts {
+      gap: 22px 16px;
+      padding-block: 30px;
+    }
+    .fact b {
+      font-size: 22px;
+    }
+    .fact {
+      font-size: 12px;
+    }
+    .stage {
+      grid-template-rows: 54px 1fr 70px;
+    }
+    .bar strong {
+      display: none;
+    }
+    .bar,
+    .controls {
+      width: 100%;
+      justify-content: space-between;
+      font-size: 12px;
+    }
+    .scene {
+      height: 48%;
+      object-position: var(--focus, 78%) 25%;
+      transform-origin: 65% 30%;
+    }
+    .shade {
+      background: linear-gradient(0deg, #15170f 52%, transparent 73%, transparent 89%, #121308bb);
+    }
+    .chapter {
+      max-width: none;
+      align-self: end;
+      padding-bottom: 6px;
+    }
+    .manual .chapter {
+      padding-top: calc(0.29 * var(--vh));
+      padding-bottom: 10px;
+    }
+    .chapter h2 {
+      max-width: none;
+      font-size: clamp(33px, min(9vw, 5.4vh), 58px);
+    }
+    .chapter p {
+      max-width: 30em;
+      margin: 12px 0 17px;
+      font-size: clamp(14px, 1.9vh, 17px);
+    }
+    .chapter .eyebrow {
+      margin-bottom: 9px;
+    }
+    .window {
+      width: min(49vw, 240px);
+      height: clamp(98px, 18vh, 210px);
+      aspect-ratio: auto;
+      border-radius: 9px;
+    }
+    .inspect {
+      position: static;
+      background: none;
+      padding: 0;
+      font-size: 12px;
+      max-width: 98px;
+      line-height: 1.45;
+    }
+    .screen {
+      gap: 15px;
+    }
+    .rail {
+      gap: 13px;
+    }
+    #count {
+      display: block;
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
+    }
+    #chapters {
+      gap: 4px;
+    }
+    #chapters button {
+      display: flex;
+      align-items: center;
+      font-size: 0;
+      border: 0;
+      min-height: 44px;
+    }
+    #chapters button:before {
+      content: '';
+      background: #ffffff65;
+      width: 100%;
+      height: 3px;
+    }
+    #chapters button[aria-current]:before {
+      background: var(--peach);
+    }
+    #chapters span {
+      display: none;
+    }
+    .outro {
+      padding-top: 57vw;
+      padding-bottom: 46px;
+    }
+    .outro > img {
+      height: 69vw;
+      object-position: 90% 20%;
+    }
+    .outro:after {
+      background: linear-gradient(0deg, #211d12 calc(100% - 69vw), transparent calc(100% - 34vw));
+    }
+    .outro h2 {
+      margin-bottom: 25px;
+    }
+    .copy {
+      flex-wrap: wrap;
+    }
+    .foot a,
+    .foot button,
+    .foot b {
+      font-size: 13px;
+    }
+    .dialogbar {
+      font-size: 13px;
+      padding: 10px 14px;
+    }
+    #note {
+      font-size: 12px;
+    }
+  }
+  @media (max-height: 715px) and (min-width: 721px) and (min-aspect-ratio: 4/5) {
+    .stage {
+      grid-template-rows: 50px 1fr 76px;
+    }
+    .chapter h2 {
+      font-size: 6.9vh;
+    }
+    .chapter p {
+      margin: 10px 0 16px;
+      font-size: 14px;
+      max-width: 31em;
+    }
+    .window {
+      height: 26vh;
+    }
+  }
+  @media (max-height: 700px) and (max-width: 720px) {
+    .chapter p {
+      font-size: 13px;
+      margin: 8px 0;
+    }
+    .chapter h2 {
+      font-size: 30px;
+    }
+    .window {
+      max-height: 105px;
+    }
+  }
+  @media (max-height: 540px) {
+    .scene {
+      height: 100%;
+    }
+    .shade {
+      background: linear-gradient(90deg, #121208fa, #121208bb 48%, #12120833);
+    }
+    .manual .chapter {
+      padding: 20px 0;
+    }
+    .chapter {
+      max-width: 74%;
+    }
+    .chapter h2 {
+      font-size: 32px;
+    }
+    .window {
+      width: 150px;
+    }
+    .stage {
+      grid-template-rows: 48px 1fr 80px;
+    }
+  }
+  @media (min-width: 721px) and (min-aspect-ratio: 4/5) and (max-aspect-ratio: 13/10) {
+    .stage .scene {
+      object-position: 56% 35%;
+    }
+    .stage .scene:nth-child(2),
+    .stage .scene:nth-child(3) {
+      object-position: 72% 35%;
+    }
+    .chapter {
+      max-width: 48%;
+    }
+    .chapter p {
+      max-width: 90%;
+    }
+    .window {
+      max-height: 26vh;
+    }
+  }
+  @media (min-aspect-ratio: 19/10) {
+    .stage .scene {
+      object-position: var(--focus, 70%) 14%;
+    }
+  }
+  @media (max-width: 720px) {
+    .dialogbar > #caption {
+      font-size: 12px;
+    }
+    .dialogbar #zoomBtn {
+      flex-shrink: 0;
+      font-size: 12px;
+    }
+    .hero h1 {
+      font-size: clamp(36px, 11vw, 72px);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    * {
+      transition: none !important;
+      animation: none !important;
+    }
+  }
+}

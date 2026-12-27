@@ -1,0 +1,215 @@
+.landing-v2.heartland {
+  .roles {
+    grid-template-columns: repeat(3, 1fr);
+    margin-top: 52px;
+    gap: 4vw;
+  }
+  .roles article {
+    display: flex;
+    flex-direction: column;
+    align-items: start;
+    border-top: 1px solid #cfc9b8;
+    padding-top: 32px;
+  }
+  .roles article > svg {
+    font-size: 28px;
+    color: var(--tour-accent);
+    margin-bottom: 26px;
+    stroke-width: 1.35;
+  }
+  .roles p {
+    margin: 18px 0 24px;
+    font-size: 15px;
+  }
+  .roles .link {
+    margin-top: auto;
+  }
+  .split {
+    display: grid;
+    grid-template-columns: 0.85fr 1.15fr;
+    gap: 7vw;
+  }
+  #pricing {
+    background: #eaece0;
+  }
+  .prices {
+    display: grid;
+    gap: 30px;
+  }
+  .prices > div + div {
+    border-top: 1px solid #c5c9b8;
+    padding-top: 30px;
+  }
+  .prices p,
+  .story p {
+    margin-top: 14px;
+  }
+  .prices h3 {
+    font-size: clamp(30px, 2.5vw, 41px);
+  }
+  .split .link {
+    margin-top: 28px;
+  }
+  .story {
+    align-items: center;
+    grid-template-columns: 1fr 1fr;
+  }
+  .story img {
+    width: 100%;
+    aspect-ratio: 1.19;
+    object-fit: cover;
+    object-position: 82% 40%;
+    border-radius: 3px;
+  }
+  .story figcaption {
+    font-size: 13px;
+    margin-top: 12px;
+    color: var(--tour-muted);
+  }
+  .story h2 {
+    margin-bottom: 24px;
+  }
+  #faq {
+    padding-top: 0;
+  }
+  details {
+    border-top: 1px solid var(--rule);
+  }
+  details:last-child {
+    border-bottom: 1px solid var(--rule);
+  }
+  summary {
+    list-style: none;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 28px;
+    font-weight: 650;
+    padding: 23px 0;
+    line-height: 1.42;
+  }
+  summary::-webkit-details-marker {
+    display: none;
+  }
+  summary:after {
+    content: '+';
+    color: var(--tour-accent);
+    font-size: 24px;
+    font-weight: 500;
+  }
+  details[open] summary:after {
+    content: '−';
+  }
+  details p {
+    padding: 0 20px 24px 0;
+    font-size: 15px;
+  }
+  .outro {
+    color: white;
+    background: #211d12;
+    padding: clamp(100px, 12vw, 210px) var(--pad);
+  }
+  .outro > img {
+    object-position: 70% 23%;
+  }
+  .outro:after {
+    background: linear-gradient(90deg, #101309e3, #10130998 31%, transparent 60%);
+    z-index: -1;
+  }
+  .outro h2 {
+    font-size: clamp(53px, 5.6vw, 97px);
+    margin-bottom: 36px;
+  }
+  .outro .secondary {
+    color: white;
+    border-color: #fffb;
+  }
+  .outro .secondary:hover {
+    background: #fff2;
+  }
+  footer {
+    padding: 64px var(--pad) 25px;
+  }
+  .foot {
+    grid-template-columns: 1.65fr 1fr 1fr 1fr;
+  }
+  .foot a,
+  .foot button,
+  .foot b {
+    display: block;
+    font-size: 14px;
+    line-height: 2.3;
+  }
+  .foot b {
+    margin-bottom: 8px;
+  }
+  .foot p {
+    font-size: 13px;
+    margin-top: 18px;
+    max-width: 240px;
+  }
+  .copy {
+    justify-content: space-between;
+    border-top: 1px solid var(--rule);
+    margin-top: 48px;
+    padding-top: 22px;
+    font-size: 12px;
+    color: var(--tour-muted);
+  }
+  dialog {
+    background: #191a14;
+    color: white;
+    border: none;
+    border-radius: 16px;
+    padding: 0;
+    width: min(95vw, 1260px);
+    max-height: 95vh;
+    max-width: 96vw;
+  }
+  dialog::backdrop {
+    background: #101008da;
+    backdrop-filter: blur(6px);
+  }
+
+  .dialogbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 14px 22px;
+    font-size: 14px;
+  }
+  .close {
+    flex-shrink: 0;
+    font-size: 20px;
+  }
+  .big {
+    overflow: auto;
+    max-height: calc(92vh - 160px);
+    text-align: center;
+    background: #2e2f28;
+  }
+  .big img {
+    display: block;
+    max-width: 100%;
+    max-height: calc(92vh - 160px);
+    width: auto;
+    margin: auto;
+    cursor: zoom-in;
+  }
+  .big.zoom img {
+    max-width: none;
+    max-height: none;
+    cursor: zoom-out;
+  }
+  #note {
+    color: #faf4e4;
+    font-size: 13px;
+    line-height: 1.5;
+  }
+  #advance {
+    flex-shrink: 0;
+    color: var(--peach);
+    font-weight: 650;
+  }
+}

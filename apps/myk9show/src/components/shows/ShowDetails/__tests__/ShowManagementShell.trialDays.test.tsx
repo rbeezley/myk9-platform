@@ -7,6 +7,7 @@ import type { ShowPageTabsProps } from '../showPageTabsProps';
 import type { Show } from '@/types/show-types';
 import type { SyncableTrial } from '@/store/trial-store-types';
 import { useTrialStore } from '@/store/trialStore';
+import { currentSectionName } from '@/components/panels/edit/__tests__/sectionNav';
 
 // MYK9-2375: pressing a trial's "Change day" button in Edit Show closes the sheet and opens THAT
 // trial's existing Edit Trial on the same page. The real shell, Edit Show panel, row actions and
@@ -194,7 +195,7 @@ describe('ShowManagementShell: Edit Show trial day buttons', () => {
     await waitFor(() => expect(screen.getByText('Edit Trial')).toBeInTheDocument());
     expect(screen.getByText('Editing details for Sunday Trial 2')).toBeInTheDocument();
     const panel = screen.getByRole('dialog');
-    expect(within(panel).getByRole('tab', { selected: true })).toHaveTextContent(/scheduling/i);
+    expect(currentSectionName()).toMatch(/scheduling/i);
     expect(within(panel).getByText(/Dec(ember)? 13(th)?, 2026/)).toBeInTheDocument();
     // The Edit Show sheet is gone: its dates text and buttons no longer render.
     expect(screen.queryByTestId('show-dates-text')).not.toBeInTheDocument();
@@ -218,7 +219,7 @@ describe('ShowManagementShell: Edit Show trial day buttons', () => {
   });
 
   // MYK9-3585: Needs Attention's "Add event number" lands on the field itself.
-  it("opens that trial's Edit Trial on Basic Info from an editTrial link and stays on the tab", async () => {
+  it("opens that trial's Edit Trial on Basic Info from an editTrial link and stays on the section", async () => {
     render(
       <>
         <LocationProbe />
@@ -233,7 +234,7 @@ describe('ShowManagementShell: Edit Show trial day buttons', () => {
 
     await screen.findByText('Editing details for Sunday Trial 2');
     const panel = screen.getByRole('dialog');
-    expect(within(panel).getByRole('tab', { selected: true })).toHaveTextContent(/basic info/i);
+    expect(currentSectionName()).toMatch(/basic info/i);
     expect(within(panel).getByLabelText(/event number/i)).toBeInTheDocument();
     expect(screen.getByTestId('location')).toHaveTextContent(/^\/shows\/show-1\/attention$/);
   });

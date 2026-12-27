@@ -57,7 +57,6 @@ describe('TrialEditPanel (MYK9-1086)', () => {
 
   it('clears a recorded Actual Start', async () => {
     const { user } = renderPanel('UKC');
-    await user.click(screen.getByRole('tab', { name: /scheduling/i }));
 
     await user.click(await screen.findByRole('button', { name: 'Clear Actual Start' }));
 
@@ -66,8 +65,7 @@ describe('TrialEditPanel (MYK9-1086)', () => {
   });
 
   it('shows a stored start as clock time in the trial zone', async () => {
-    const { user } = renderPanel('UKC');
-    await user.click(screen.getByRole('tab', { name: /scheduling/i }));
+    renderPanel('UKC');
 
     expect(await screen.findByLabelText('Actual Start')).toHaveValue('9:12 AM');
   });
@@ -75,7 +73,6 @@ describe('TrialEditPanel (MYK9-1086)', () => {
   it('saves a cleared start as blank, never as raw text', async () => {
     const onSave = vi.fn(async () => undefined);
     const { user } = renderPanel('UKC', onSave);
-    await user.click(screen.getByRole('tab', { name: /scheduling/i }));
     await user.click(await screen.findByRole('button', { name: 'Clear Actual Start' }));
     await user.click(screen.getAllByRole('button', { name: /save changes/i })[0]!);
 
@@ -86,7 +83,6 @@ describe('TrialEditPanel (MYK9-1086)', () => {
   it('refuses an unreadable start instead of dropping it on save', async () => {
     const onSave = vi.fn(async () => undefined);
     const { user } = renderPanel('UKC', onSave);
-    await user.click(screen.getByRole('tab', { name: /scheduling/i }));
     await user.click(await screen.findByRole('button', { name: 'Clear Actual Start' }));
     await user.type(screen.getByLabelText('Actual Start'), '9:75');
     await user.click(screen.getAllByRole('button', { name: /save changes/i })[0]!);
@@ -100,7 +96,6 @@ describe('TrialEditPanel (MYK9-1086)', () => {
   it('saves a typed start as an instant on the trial date', async () => {
     const onSave = vi.fn(async () => undefined);
     const { user } = renderPanel('UKC', onSave);
-    await user.click(screen.getByRole('tab', { name: /scheduling/i }));
     await user.click(await screen.findByRole('button', { name: 'Clear Actual Start' }));
     await user.type(screen.getByLabelText('Actual Start'), '9:42 AM');
     await user.click(screen.getAllByRole('button', { name: /save changes/i })[0]!);

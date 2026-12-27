@@ -211,7 +211,6 @@ describe('useTrialRowActions Edit trial initializes from the selected trial', ()
     await user.click(screen.getByRole('button', { name: `Trial actions for ${trialLabel}` }));
     await user.click(await screen.findByRole('menuitem', { name: 'Edit Trial' }));
     const panel = await screen.findByRole('dialog');
-    await user.click(within(panel).getByRole('tab', { name: /scheduling/i }));
     return panel;
   }
 

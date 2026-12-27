@@ -55,11 +55,9 @@ The exhibitor route (picks from your own dogs) survives for a manager who is not
 
 "Mail-in" remains correct as a **domain noun** — the mail-in entry blank PDF, the Gazette entry form, help content about the mail-in workflow. It is banned only from action labels.
 
-### Modes are not reasons
+### Lateness and the internet are not actions either
 
-**Late entry** keeps its name (**"Add late entry"**). It is not a reason for the ordinary action — it is a different operation: it carries its own URL mode, returns to Entries (where its door lives since MYK9-954) instead of the show page, switches entry creation to the offline-first path, and turns off the client-side fullness check. The secretary needs to know which one they are in. Contrast with "mail-in", which changed nothing about what the software did.
-
-Late-entry mode does **not** relax the entry-close deadline. That exemption is RBAC — `getEntryCloseSubmitBlocker` exits early for any non-exhibitor workflow and deliberately ignores the URL flag, since any exhibitor can append it.
+There is no "Add late entry" (owner, 2026-12-27, MYK9-3666: "no one will understand the difference"). The one **Add entry** works after entries close and with no internet, and the page itself says what is different right now (no card, no waitlist to join). "Late" stays a search word for it, and "late entry" a plain noun in help text. The exemption from the entry-close deadline is the secretary's role (`getEntryCloseSubmitBlocker`), never a URL parameter.
 
 ## Nouns
 
@@ -102,7 +100,6 @@ The in-progress set an exhibitor is building and paying for is **"your entry"** 
 | Entry wizard — heading, breadcrumb   | Enter This Show / Enter                              |
 | My Entries → Actions menu            | Add entry                                            |
 | Entries Management — button          | Add Entry (club admin: Add entry for my dog)         |
-| Entries Management — More popover    | Late entry / Add late entry                          |
 | Per-class entries table              | Add Entry                                            |
 | Offline / ringside entry form        | Add Entry                                            |
 | Header + command menu                | Add entry (club admin also: Add entry for my dog)    |

@@ -10,7 +10,10 @@ import { useShowManageScope } from '@/hooks/useShowManageScope';
 import { trialSecretaryOnlyReason } from '@/features/actions/trialSecretaryAccess';
 import { TrialSecretaryAccessProvider } from '@/features/actions/TrialSecretaryAccessContext';
 import { ClosedShowEntryProvider } from '@/components/entries/management/ClosedShowEntryContext';
-import { isShowClosedForEntries } from '@/features/show-map/closedShowEntryBlock';
+import {
+  getClosedShowEntryBlock,
+  isShowClosedForEntries,
+} from '@/features/show-map/closedShowEntryBlock';
 import { AuditAction } from '@/types/audit-types';
 import { AlertCircle } from 'lucide-react';
 import { TableSkeleton } from '@/components/common/SkeletonLoaders';
@@ -23,10 +26,7 @@ import {
 } from '@/hooks/useEntryManagementTrialScope';
 import { useEntryManagementCockpit } from '@/hooks/useEntryManagementCockpit';
 import { useMoveUpRequestsCount } from '@/hooks/useMoveUpRequestsCount';
-import {
-  useEntryManagementHeaderActions,
-  useLateEntryReason,
-} from '@/hooks/useEntryManagementHeaderActions';
+import { useEntryManagementHeaderActions } from '@/hooks/useEntryManagementHeaderActions';
 import { getEntryWindowTimezone } from '@/utils/entryWindowDate';
 import { useEnrollmentLedgerActions } from '@/hooks/useEnrollmentLedgerActions';
 import { ArmbandDialog, CompEntryDialog } from '@/components/entries/management';
@@ -271,21 +271,10 @@ const EntryManagementPage: React.FC = () => {
     isShowClosed,
   });
 
-  // Count plus newest update: a pull or reject touches updated_at, so capacity is re-read.
-  const entriesVersion = useMemo(
-    () =>
-      `${entries.length}:${entries.reduce((latest, entry) => Math.max(latest, entry.lastUpdated.getTime()), 0)}`,
-    [entries]
-  );
-
-  const lateEntryReason = useLateEntryReason({
-    showId: selectedShowId || undefined,
-    secretaryOnlyReason,
-    isShowClosed,
-    entriesVersion,
-  });
+  // The role reason outranks the closed show.
+  const addEntryReason =
+    secretaryOnlyReason ?? getClosedShowEntryBlock(isShowClosed, 'add') ?? undefined;
   const waitlistCount = useEntryManagementHeaderActions({
-    isShowClosed,
     showId: selectedShowId || undefined,
     canManage: manageScope.status === 'resolved' && manageScope.canManage,
     counts: {
@@ -295,8 +284,6 @@ const EntryManagementPage: React.FC = () => {
       moveUps: moveUpRequestsCount,
       registrationNeeded: registrationNeeded.count,
     },
-    secretaryOnlyReason,
-    entriesVersion,
     // Full CSV of every entry, as the old toolbar button was; withheld while a status change is
     // in flight (handleExportCSV would silently do nothing). One export per view: the Waitlist
     // list registers its own waitlist CSV, and two rows both reading "Export CSV" could not be
@@ -438,7 +425,7 @@ const EntryManagementPage: React.FC = () => {
         )}
         {/* MYK9-3246: the one answer to "can exhibitors enter?" (moved from Show Desk). */}
         {selectedShowId && cockpitUrl.state.tab === 'registrations' && (
-          <EntryFormsStatusCard showId={selectedShowId} lateEntryReason={lateEntryReason} />
+          <EntryFormsStatusCard showId={selectedShowId} addEntryReason={addEntryReason} />
         )}
         {selectedShowId && cockpitUrl.state.tab === 'registrations' && (
           <EntryManagementViewToolbar

@@ -1,4 +1,5 @@
 import type { ClassSelectionData } from '@/types/show-registration-types';
+import type { WorkflowMode } from '@/components/shows/RegistrationWorkflow/RegistrationWorkflow.types';
 import type { ClassAvailability } from '@/hooks/useClassAvailability';
 
 export interface RegistrationCapacityState {
@@ -53,4 +54,17 @@ export function getRegistrationCapacityState(
     [...selectedClassIds].every(id => waitlistClassIds.has(id));
 
   return { waitlistClassIds, blockedClassIds, unknownClassIds, waitlistOnly };
+}
+
+/** MYK9-3666: staff put every class on the waitlist, so nothing is due and no payment is asked. */
+export function isStaffWaitlistOnly(
+  workflowMode: WorkflowMode,
+  selections: readonly ClassSelectionData[]
+): boolean {
+  const lines = selections.flatMap(selection => selection.selectedClasses);
+  return (
+    workflowMode !== 'exhibitor' &&
+    lines.length > 0 &&
+    lines.every(line => line.fullClassChoice === 'waitlist')
+  );
 }

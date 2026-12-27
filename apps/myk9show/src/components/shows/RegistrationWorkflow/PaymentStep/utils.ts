@@ -1,4 +1,8 @@
-import type { ClassSelectionData, PaymentMethod } from '@/types/show-registration-types';
+import type {
+  ClassSelectionData,
+  FullClassChoice,
+  PaymentMethod,
+} from '@/types/show-registration-types';
 import type { FeeCalculationResult, FeeBreakdownItem } from './types';
 import { getDogDisplayName } from '@/types/dog-types';
 import { isDayOfShowEntry, type DayOfShowEntryContext } from '@/features/_shared/isDayOfShowEntry';
@@ -188,6 +192,10 @@ export function hasNoEntryFeeSet(
   return getNormalEntryFee(show, classEntryFee, isDayOfShow) <= 0;
 }
 
+/** MYK9-3666: a class staff put on the waitlist is no entry yet, so it has nothing to pay. */
+export const isPayableLine = (line: { fullClassChoice?: FullClassChoice | undefined }): boolean =>
+  line.fullClassChoice !== 'waitlist';
+
 /** The selected payable classes (wait-list requests excluded) that have no entry fee set. */
 export function findNoEntryFeeClassIds(
   selectedDogs: readonly string[],
@@ -200,7 +208,9 @@ export function findNoEntryFeeClassIds(
   const ids = new Set<string>();
   for (const selection of classSelections) {
     if (!selected.has(selection.dogId)) continue;
-    for (const { classId } of selection.selectedClasses) {
+    for (const line of selection.selectedClasses) {
+      const { classId } = line;
+      if (!isPayableLine(line)) continue;
       if (nonPayableClassIds.has(classId)) continue;
       const classData = classes.find(c => c.id === classId);
       if (hasNoEntryFeeSet(show, classData?.entryFee)) ids.add(classId);
@@ -236,7 +246,8 @@ export function calculateTotalFees(
     if (dog && dogSelections) {
       const dogClasses = dogSelections.selectedClasses.map(sc => {
         const classData = classes.find(c => c.id === sc.classId);
-        const isWaitlist = nonPayableClassIds.has(sc.classId);
+        const waitlistChosen = !isPayableLine(sc);
+        const isWaitlist = nonPayableClassIds.has(sc.classId) || waitlistChosen;
         return {
           classId: sc.classId,
           className: classData?.className || 'Unknown Class',
@@ -244,6 +255,7 @@ export function calculateTotalFees(
             ? 0
             : getShowEntryFee(show, classData?.entryFee, undefined, juniorHandlerDogIds.has(dogId)),
           ...(isWaitlist ? { isWaitlist: true } : {}),
+          ...(waitlistChosen ? { waitlistChosen } : {}),
         };
       });
 

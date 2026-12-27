@@ -24,7 +24,7 @@ const ENTRY_FEE_ONLY = 'Any refund returns the entry fee only.';
 const SERVICE_FEE =
   'The service fee you paid at checkout is not refunded, including when the show is cancelled.';
 const LATE_ENTRY =
-  'Same flow as entering for someone else. The row is greyed, with the reason, when no class has room.';
+  'It is the same Add entry as card 5, before or after entries close and with or without internet. There is no late version to look for.';
 const FEE_BLOCK = blockIdFor('exhibitor-guide', ENTRY_FEE_ONLY);
 const GUIDE_REPLY = pickReply(FEE_BLOCK);
 const fabricatedReply = pickReply('exhibitor-guide#99999');
@@ -154,7 +154,8 @@ describe('golden questions, no mode sent', () => {
     const answered = await run(model, { hasStaffRole: true }).promise;
     const [guidesCall] = model.recorded.guides;
     expect(guidesCall.system).toContain('<guide id="secretary-guide"');
-    expect(guidesCall.system).toContain('Add late entry');
+    expect(guidesCall.system).toContain('Show tools → Add entry.');
+    expect(guidesCall.system).not.toContain('Add late entry');
     expect(guidesCall.system).toContain('exactly one registry and sport: AKC Scent Work');
     expect(answered.text).toContain(LATE_ENTRY);
     expect(answered.sources).toEqual(['guides']);

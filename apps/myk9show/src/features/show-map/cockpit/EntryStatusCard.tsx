@@ -6,7 +6,7 @@ import { getShowEntryDatesHref } from '@/components/shows/showEditRoutes';
 import { getShowPreviewHref } from '@/components/shows/showPreviewRoutes';
 import { useCopyShowLink } from '@/features/premium/useCopyShowLink';
 import { getTrialTimezone } from '@/features/registries';
-import { buildShowDeskLateEntryPath } from '@/pages/RegistrationWizardPage.routes';
+import { buildSecretaryRegistrationPath } from '@/pages/RegistrationWizardPage.routes';
 import { useShowStatusChange } from '@/components/shows/useShowStatusChange';
 import type { Show } from '@/types/show-types';
 import { cn } from '@/lib/utils';
@@ -25,8 +25,8 @@ interface EntryStatusCardProps {
   now: Date;
   /** Where the publish steps are listed; Needs Attention when absent (MYK9-3285). */
   stepsHref?: string | undefined;
-  /** Why "Add late entry" is unavailable (the Actions menu's reason); the button is disabled with it. */
-  lateEntryReason?: string | undefined;
+  /** Why "Add entry" is unavailable (the Actions menu's reason); the button is disabled with it. */
+  addEntryReason?: string | undefined;
   /** Where leaving the exhibitor preview returns to; Show Desk when absent. */
   previewReturnTo?: string | undefined;
 }
@@ -48,7 +48,7 @@ export function EntryStatusCard({
   trials,
   now,
   stepsHref,
-  lateEntryReason,
+  addEntryReason,
   previewReturnTo,
 }: EntryStatusCardProps) {
   const navigate = useNavigate();
@@ -91,20 +91,20 @@ export function EntryStatusCard({
             </Link>
           </Button>
         );
-      case 'late-entry':
-        return lateEntryReason ? (
+      case 'add-entry':
+        return addEntryReason ? (
           <Button
             key={action.kind}
             variant={variant}
             className={className}
             disabled
-            title={lateEntryReason}
+            title={addEntryReason}
           >
-            Add late entry
+            Add entry
           </Button>
         ) : (
           <Button key={action.kind} variant={variant} className={className} asChild>
-            <Link to={buildShowDeskLateEntryPath(show.id)}>Add late entry</Link>
+            <Link to={buildSecretaryRegistrationPath(show.id)}>Add entry</Link>
           </Button>
         );
       case 'publish':
@@ -164,9 +164,7 @@ export function EntryStatusCard({
           </span>
           <p className="text-sm font-semibold">{card.headline}</p>
           <p className="text-sm text-muted-foreground">
-            {lateEntryReason && card.primary?.kind === 'late-entry'
-              ? `Late entries are unavailable: ${lateEntryReason}.`
-              : card.detail}
+            {addEntryReason && card.primary?.kind === 'add-entry' ? addEntryReason : card.detail}
           </p>
         </div>
         {blocked && card.secondary.some(action => action.kind === 'copy-link') && (

@@ -141,7 +141,7 @@ function makeContext(overrides: Partial<SubmitPaymentStepContext> = {}): SubmitP
     userId: 'user-1',
     registrationId: 'local-registration-1',
     previousStatus: 'draft',
-    isLateEntryMode: false,
+    entryAttempt: { current: null },
     currentWorkflowMode: 'exhibitor',
     paymentMethod: 'check',
     paymentStatus: PaymentStatus.PENDING,

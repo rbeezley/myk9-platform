@@ -1,6 +1,13 @@
 import { onlineManager } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { loadOfflineCapacityOverrides } from './offlineCapacityOverride';
+import { countOfflineEntry, loadOfflineCapacityCounts } from './offlineCapacityOverride';
+import type { CapacitySelection } from './entryCapacity';
+
+const loadOfflineCapacityOverrides = async (showId: string, selections: CapacitySelection[]) => {
+  const classIds = selections.map(selection => selection.classId);
+  const counts = await loadOfflineCapacityCounts(showId, classIds);
+  return countOfflineEntry({ ...counts, selections }).overrides;
+};
 
 /**
  * MYK9-788: a cold but readable classes, trials, shows or judge-assignments

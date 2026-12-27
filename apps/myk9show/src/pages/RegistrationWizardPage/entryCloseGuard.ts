@@ -28,7 +28,6 @@ export interface EntryCloseSubmitGuardContext {
   now?: Date | number | undefined;
   today?: string | undefined;
   entryWindowTimezone?: string | undefined;
-  isLateEntryMode: boolean;
   workflowMode: WorkflowMode;
   /** The show's status (MYK9-2622): an organizer cannot add an entry to a closed show. */
   showStatus?: string | null | undefined;
@@ -83,11 +82,8 @@ function currentPhase(context: EntryCloseSubmitGuardContext): EntryWindowPhase {
  * Contact the trial secretary for late-entry help." The secretary IS the trial
  * secretary.
  *
- * `isLateEntryMode` is no longer honoured on its own. It is derived purely from
- * `?source=show-desk&entryMode=late`, which any exhibitor can append -- the same
- * reason `getEntryOpenSubmitBlocker` already refuses to trust it. Every
- * legitimate late-entry caller reaches this through an organizer workflow, which
- * the RBAC-derived check above already covers.
+ * The exemption is the role, never the URL: an old `entryMode=late` link, which any exhibitor can
+ * type, exempts nobody (MYK9-3666).
  */
 export function getEntryCloseSubmitBlocker(context: EntryCloseSubmitGuardContext): string | null {
   if (context.workflowMode !== 'exhibitor') return null;
@@ -119,15 +115,11 @@ function storedOpeningMoment(context: EntryCloseSubmitGuardContext): string | nu
 
 /**
  * Blocks the exhibitor self-service path before entries open. Organizer
- * workflows (secretary/club_admin/site_admin) and explicit late-entry overrides
+ * workflows (secretary/club_admin/site_admin)
  * legitimately set up entries before the public open date, so they pass through.
  * The opening moment is inclusive (open day + open time, 00:00 by default).
  */
 export function getEntryOpenSubmitBlocker(context: EntryCloseSubmitGuardContext): string | null {
-  // Only RBAC-derived organizer workflows are exempt. `isLateEntryMode` is
-  // deliberately NOT honored here: it is set purely from URL params
-  // (?source=show-desk&entryMode=late) that any exhibitor can append, and
-  // "late entry" is a post-close concept with no pre-open meaning.
   if (context.workflowMode !== 'exhibitor') return null;
   if (currentPhase(context) !== 'not_yet_open') return null;
   const opensAt = storedOpeningMoment(context);

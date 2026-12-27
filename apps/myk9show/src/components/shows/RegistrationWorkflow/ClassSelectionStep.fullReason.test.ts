@@ -204,12 +204,12 @@ describe('buildFullChipReason for the show staff keying in an entry (MYK9-2020)'
       forStaff: true,
     });
     expect(reason).toBe(
-      "The judge's Saturday is full. To add this dog, edit the class to allow a waitlist."
+      "The judge's Saturday is full. Selecting it enters this dog over the limit."
     );
     expect(reason).not.toMatch(/contact the show secretary/i);
   });
 
-  it('offers raising the entry limit when the class limit is what ran out', () => {
+  it('says a full class can be entered over the limit (MYK9-3666)', () => {
     const capped = row({
       classId: 'sat-advanced',
       isFull: true,
@@ -218,9 +218,7 @@ describe('buildFullChipReason for the show staff keying in an entry (MYK9-2020)'
     });
     expect(
       buildFullChipReason({ classId: 'sat-advanced', availability: [capped], forStaff: true })
-    ).toBe(
-      'This class is full. To add this dog, edit the class to raise its entry limit or allow a waitlist.'
-    );
+    ).toBe('This class is full. Selecting it enters this dog over the limit.');
   });
 
   it('keeps the exhibitor sentence when the reader is not staff', () => {

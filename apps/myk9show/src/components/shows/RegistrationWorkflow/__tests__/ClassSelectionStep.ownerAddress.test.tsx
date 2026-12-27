@@ -40,6 +40,25 @@ const {
 }));
 
 vi.mock('@/hooks/useClassAvailability', () => ({ useClassAvailability: mockUseClassAvailability }));
+// The staff counts (MYK9-3666) agree with the availability row: each class full or not.
+vi.mock('@/hooks/queries/useStaffCapacity', () => ({
+  useStaffCapacity: () => {
+    const { classes } = mockUseClassAvailability() as {
+      classes: { classId: string; isFull: boolean }[];
+    };
+    return {
+      isLoading: false,
+      isFetching: false,
+      capacity: {
+        limits: {
+          spotsLeft: new Map(classes.map(cls => [cls.classId, cls.isFull ? 0 : 5])),
+          limitsOf: new Map(classes.map(cls => [cls.classId, new Set([cls.classId])])),
+        },
+        waitlistClassIds: new Set<string>(),
+      },
+    };
+  },
+}));
 vi.mock('@/hooks/useDogStoreCompat', () => ({ useDogStoreCompat: mockUseDogStoreCompat }));
 vi.mock('@/store/showStore', () => ({ useShowStore: mockUseShowStore }));
 vi.mock('@/store/trialStore', () => ({ useTrialStore: mockUseTrialStore }));
@@ -529,15 +548,13 @@ describe('ClassSelectionStep — wording for a secretary keying in an entry (MYK
     expect(screen.queryByText(/does not list a Novice class/)).not.toBeInTheDocument();
   });
 
-  it('tells the secretary what she can change about a full class, not to contact herself', async () => {
+  it('tells the secretary what she can do about a full class, not to contact herself', async () => {
     setupStepMocks({ owner: COMPLETE, isStaff: true });
     fillTheClass();
     renderStep({ workflowMode: 'secretary_new' });
 
     expect(
-      await screen.findByText(
-        'This class is full. To add this dog, edit the class to raise its entry limit or allow a waitlist.'
-      )
+      await screen.findByText('This class is full. Selecting it enters this dog over the limit.')
     ).toBeInTheDocument();
     expect(screen.queryByText(/Contact the show secretary/)).not.toBeInTheDocument();
   });

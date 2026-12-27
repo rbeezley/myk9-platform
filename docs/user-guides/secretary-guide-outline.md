@@ -244,7 +244,7 @@
 **Show tools (Actions in the top bar, under the Show day and Show logistics headings):**
 Available from Actions: under Show day, Check-in desk, Self check-in, Access codes, Message exhibitors and Email delivery; under Show logistics, Volunteers, Lunch orders, Judge supplies, Tasks and notes and Incident log. Self check-in, Access codes and Volunteers appear only while their **This show uses…** switch is on (**Edit show → Venue & policies**); a new show starts with Volunteers off.
 
-**Screenshots:** Show Desk overview with Show Map; scratch dialog; change-class dialog; late entry dialog; the Actions panel with the show tools.
+**Screenshots:** Show Desk overview with Show Map; scratch dialog; change-class dialog; the Actions panel with the show tools.
 
 **KB articles this section generates:**
 

@@ -1,13 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { submitPaymentStep } from './submitPaymentStep';
-import { PaymentStatus } from '@/types/show-registration-types';
 import { ENTRY_SUBMIT_FAILED, PlainEntryError } from '@/features/registration/entrySubmitErrorCopy';
-import {
-  CAPACITY_UNREADABLE,
-  SHOW_ENTRIES_UNREADABLE,
-  STRUCTURE_NOT_LOADED,
-} from '@/features/registration/offlineLateEntryCopy';
-import { ShowEntriesNotSyncedError } from '@/services/database/entries/requireShowEntriesSynced';
 
 const submitShowRegistrationMock = vi.hoisted(() => vi.fn());
 const submitRegistrationCartCheckoutMock = vi.hoisted(() => vi.fn());
@@ -53,21 +46,6 @@ describe('submitPaymentStep', () => {
       armbandFailures: [],
     });
     submitRegistrationCartCheckoutMock.mockResolvedValue({ kind: 'redirecting' });
-    submitOfflineLateEntryMock.mockResolvedValue({
-      armbandAssignments: [{ dogId: 'dog-1', armband: '13' }],
-      entryIds: ['entry-1'],
-      entryOutcomes: [
-        {
-          dogId: 'dog-1',
-          classId: 'class-1',
-          outcome: 'created',
-          entryId: 'entry-1',
-          waitlistEntryId: null,
-          feeCents: 2500,
-          capacityOverride: true,
-        },
-      ],
-    });
   });
 
   it('a 409 hand-off says what changed over /cart and releases Pay (MYK9-1964)', async () => {
@@ -398,23 +376,6 @@ describe('submitPaymentStep', () => {
     expect(submitShowRegistrationMock).toHaveBeenCalled();
   });
 
-  it('refuses a staff card on the late entry, which is saved on this device first', async () => {
-    const { ctx } = makeContextAndOrder({
-      isLateEntryMode: true,
-      currentWorkflowMode: 'secretary_new',
-      paymentMethod: 'credit_card',
-    });
-
-    await submitPaymentStep(ctx);
-
-    expect(submitRegistrationCartCheckoutMock).not.toHaveBeenCalled();
-    expect(submitShowRegistrationMock).not.toHaveBeenCalled();
-    expect(submitOfflineLateEntryMock).not.toHaveBeenCalled();
-    expect(notificationErrorMock).toHaveBeenCalledWith(
-      'A card cannot be taken for a late entry here. Record it as check or cash, or save the entry and take the card from Entries.'
-    );
-  });
-
   // MYK9-2930: a desk method restored from an older draft never submits from the exhibitor page.
   it.each(['waived', 'secretary_paid', 'group_payment', 'form_money'] as const)(
     'refuses %s from the exhibitor page before writing anything',
@@ -526,9 +487,8 @@ describe('submitPaymentStep', () => {
     );
   });
 
-  it('allows secretary late-entry mode after entries close', async () => {
+  it('allows staff to add an entry after entries close', async () => {
     const { ctx } = makeContextAndOrder({
-      isLateEntryMode: true,
       currentWorkflowMode: 'secretary_new',
       paymentMethod: 'secretary_paid',
       showFeeInfo: {
@@ -540,50 +500,10 @@ describe('submitPaymentStep', () => {
 
     await submitPaymentStep(ctx);
 
-    expect(submitOfflineLateEntryMock).toHaveBeenCalledTimes(1);
-    expect(submitShowRegistrationMock).not.toHaveBeenCalled();
+    expect(submitShowRegistrationMock).toHaveBeenCalledTimes(1);
+    expect(submitOfflineLateEntryMock).not.toHaveBeenCalled();
     // MYK9-3010: a staff desk entry never touches the staff member's own cart.
     expect(ctx.cart.clearCart).not.toHaveBeenCalled();
-  });
-
-  it('routes staff late-entry non-card payment through offline replicated entry submission', async () => {
-    submitShowRegistrationMock.mockRejectedValue(new Error('Supabase unavailable'));
-    const { ctx, order } = makeContextAndOrder({
-      isLateEntryMode: true,
-      currentWorkflowMode: 'secretary_new',
-      paymentMethod: 'cash',
-      paymentStatus: PaymentStatus.PAID_BY_CASH,
-      classSelections: [
-        {
-          dogId: 'dog-1',
-          trialId: 'trial-1',
-          selectedClasses: [{ classId: 'class-1' }],
-        },
-      ],
-    });
-
-    await submitPaymentStep(ctx);
-
-    expect(submitOfflineLateEntryMock).toHaveBeenCalledWith(
-      expect.objectContaining({
-        showId: 'show-1',
-        paymentMethod: 'cash',
-        paymentStatus: PaymentStatus.PAID_BY_CASH,
-        classSelections: ctx.classSelections,
-      })
-    );
-    expect(submitShowRegistrationMock).not.toHaveBeenCalled();
-    expect(ctx.setRegistrationNumber).toHaveBeenCalledWith('LOCAL-ENTRY1');
-    expect(ctx.setArmbandAssignments).toHaveBeenCalledWith([{ dogId: 'dog-1', armband: '13' }]);
-    expect(ctx.setEntryOutcomes).toHaveBeenCalledWith([
-      expect.objectContaining({ capacityOverride: true, outcome: 'created' }),
-    ]);
-    expect(ctx.cart.clearCart).not.toHaveBeenCalled();
-    expect(order).toEqual(['triggerSync']);
-    // MYK9-1930: the same pass uploads the entry and pulls the show's entries back, so the
-    // entry form the server gave it reaches this device.
-    expect(ctx.triggerSync).toHaveBeenCalledWith([{ name: 'entries', scopeId: 'show-1' }]);
-    expect(ctx.markStepComplete).toHaveBeenCalledWith(ctx.currentStep);
   });
 
   describe('the toast never shows raw error text (MYK9-1823)', () => {
@@ -598,12 +518,6 @@ describe('submitPaymentStep', () => {
         'an organizer submit',
         { currentWorkflowMode: 'secretary_new' as const },
         submitShowRegistrationMock,
-        'organizerSubmit' as const,
-      ],
-      [
-        'an offline late entry',
-        { currentWorkflowMode: 'secretary_new' as const, isLateEntryMode: true },
-        submitOfflineLateEntryMock,
         'organizerSubmit' as const,
       ],
     ])('shows the fixed sentence for %s', async (_label, overrides, failingStep, path) => {
@@ -624,26 +538,6 @@ describe('submitPaymentStep', () => {
       } finally {
         consoleError.mockRestore();
       }
-    });
-
-    // The desk's offline late entry stops before anything is queued when this
-    // device cannot read what it needs; its own sentence says what to do.
-    it.each([
-      Object.assign(new Error(CAPACITY_UNREADABLE), { name: 'ReplicaReadError' }),
-      new Error(STRUCTURE_NOT_LOADED),
-      Object.assign(new Error(SHOW_ENTRIES_UNREADABLE), { name: 'ReplicaReadError' }),
-      new ShowEntriesNotSyncedError(),
-    ])('shows the late entry sentence "$message" as it is', async failure => {
-      submitOfflineLateEntryMock.mockRejectedValueOnce(failure);
-      const { ctx } = makeContextAndOrder({ currentWorkflowMode: 'secretary_new' });
-      const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
-      try {
-        await submitPaymentStep({ ...ctx, isLateEntryMode: true });
-      } finally {
-        consoleError.mockRestore();
-      }
-
-      expect(notificationErrorMock).toHaveBeenCalledWith(failure.message);
     });
 
     it('shows a sentence the flow worded on purpose as it is', async () => {

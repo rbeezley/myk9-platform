@@ -9,7 +9,6 @@ const base = {
   entryCloseDate: '2026-12-19T00:00:00+00:00',
   entryCloseTime: '17:00',
   entryWindowTimezone: 'America/Chicago',
-  isLateEntryMode: false,
   workflowMode: 'exhibitor' as const,
 };
 

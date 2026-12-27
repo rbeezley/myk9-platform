@@ -9,14 +9,18 @@ import type { Dog } from '@/types/dog-types';
 import type { ClassAvailability } from '@/hooks/useClassAvailability';
 import { resolveConfiguredRegistryId } from '@/features/registries';
 import type { ElementGroup } from './ClassSelectionStep.types';
-import type { ClassAvailabilityEntry } from './ClassSelectionStep.availability';
 import { isClassSelected } from './ClassSelectionStep.helpers';
-import { buildFullChipReason } from './ClassSelectionStep.fullReason';
+import {
+  getFullClassChoice,
+  LOOKS_FULL_ON_DEVICE,
+  type AvailabilityLookup,
+} from './ClassSelectionStep.fullChoice';
+import { buildFullChipReason, filledByThisEntryReason } from './ClassSelectionStep.fullReason';
 import { getRegistrationPrerequisite } from './registrationPrerequisite';
 import { getOwnerAddressPrerequisite, prerequisiteLevelFields } from './ownerAddressPrerequisite';
 
 export interface EnrichContext {
-  availabilityMap: ReadonlyMap<string, ClassAvailabilityEntry>;
+  availabilityOf: AvailabilityLookup;
   availabilityClasses: readonly ClassAvailability[];
   availabilityLoading: boolean;
   cartItems: CartItemWithDetails[];
@@ -53,7 +57,7 @@ export function enrichElementGroups(
   return groups.map(group => ({
     ...group,
     levels: group.levels.map(l => {
-      const avail = ctx.availabilityMap.get(l.classId);
+      const avail = ctx.availabilityOf(dogId, l.classId);
       const prerequisite = getRegistrationPrerequisite({
         registrations: dog?.registrations,
         registryId: trialRegistryId,
@@ -72,19 +76,27 @@ export function enrichElementGroups(
         isSelected: isClassSelected(dogId, l.classId, ctx.cartItems, ctx.classSelections),
         isAlreadyEntered: !!ctx.getExistingEntry(dogId, l.classId),
         ...prerequisiteLevelFields(prerequisite, addressPrerequisite),
-        isAvailabilityUnknown: ctx.availabilityLoading || avail === undefined,
+        fullClassChoice: getFullClassChoice(ctx.classSelections, dogId, l.classId),
+        isAvailabilityUnknown:
+          (ctx.availabilityLoading && !avail?.countedOnDevice) || avail === undefined,
         ...(avail !== undefined && {
           isFull: avail.isFull,
           waitlistCount: avail.waitlistCount,
           allowsWaitlist: avail.allowsWaitlist,
           // A "Full" badge with no explanation is a dead end; the sentence comes from the
           // server's own payload (MYK9-515).
-          fullReason: buildFullChipReason({
-            classId: l.classId,
-            availability: ctx.availabilityClasses,
-            secretaryContact: ctx.secretaryContact,
-            forStaff: !ctx.isOwnAddress,
-          }),
+          fullReason: avail.countedOnDevice
+            ? avail.isFull
+              ? LOOKS_FULL_ON_DEVICE
+              : null
+            : avail.filledByThisEntry
+              ? filledByThisEntryReason(avail.allowsWaitlist)
+              : buildFullChipReason({
+                  classId: l.classId,
+                  availability: ctx.availabilityClasses,
+                  secretaryContact: ctx.secretaryContact,
+                  forStaff: !ctx.isOwnAddress,
+                }),
         }),
       };
     }),

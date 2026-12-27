@@ -98,8 +98,9 @@ describe('MYK9-1775 secretary late entry (guides source, manager)', () => {
 
   it('keeps the secretary guide late-entry path for a show manager', () => {
     expect(getSupportEscalationForQuestion(LATE_ENTRY_QUESTION)).toBeNull();
-    expect(systemPrompt).toContain('Show tools → Add late entry.');
-    expect(systemPrompt).toContain('The row is greyed, with the reason, when no class has room.');
+    expect(systemPrompt).toContain('Show tools → Add entry.');
+    expect(systemPrompt).not.toContain('Add late entry');
+    expect(systemPrompt).toContain('before or after entries close and with or without internet');
     expect(systemPrompt).not.toContain('adjust the judge');
   });
 });

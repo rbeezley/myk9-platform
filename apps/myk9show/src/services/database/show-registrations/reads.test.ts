@@ -1,5 +1,6 @@
 import { createDatabaseError } from '@/services/database/databaseError';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { serverUnreachable } from '@/services/database/registrations/serverUnreachable';
 import { createShowRegistration } from './reads';
 
 const mocks = vi.hoisted(() => ({
@@ -247,5 +248,29 @@ describe('createShowRegistration', () => {
 
     expect(mocks.rpc).not.toHaveBeenCalled();
     expect(result.data?.id).toBe('enrollment-existing');
+  });
+
+  it('keeps the message and code of a failed read, so a dropped connection is recognised (MYK9-3666)', async () => {
+    const query = makeExistingEnrollmentQuery();
+    query.maybeSingle.mockResolvedValue({
+      data: null as never,
+      error: { message: 'TypeError: Failed to fetch', code: '' } as never,
+    });
+    mocks.from.mockReturnValue(query);
+    const result = await createShowRegistration('show-1', 'handler-1');
+    expect(result.error?.message).toBe('TypeError: Failed to fetch');
+    expect(serverUnreachable(result.error)).toBe(true);
+  });
+
+  it('keeps the message of a failed insert too', async () => {
+    const query = makeExistingEnrollmentQuery();
+    query.maybeSingle.mockResolvedValue({ data: null as never, error: null });
+    query.single.mockResolvedValue({
+      data: null as never,
+      error: { message: 'TypeError: Failed to fetch', code: '' } as never,
+    });
+    mocks.from.mockReturnValue(query);
+    const result = await createShowRegistration('show-1', 'handler-1');
+    expect(serverUnreachable(result.error)).toBe(true);
   });
 });

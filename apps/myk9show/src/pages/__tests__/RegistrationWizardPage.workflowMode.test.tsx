@@ -17,9 +17,6 @@ import { WORKFLOW_CONFIGS } from '@/components/shows/RegistrationWorkflow/Regist
 import {
   buildExhibitorRegistrationPath,
   buildSecretaryRegistrationPath,
-  buildShowDeskLateEntryPath,
-  isShowDeskLateEntryMode,
-  resolveRegistrationExitPath,
   resolveRegistrationCompletionPath,
 } from '../RegistrationWizardPage.routes';
 
@@ -307,7 +304,7 @@ describe('RegistrationWizardPage — workflowMode derivation', () => {
     expect(capturedWorkflowConfig).toStrictEqual(WORKFLOW_CONFIGS.site_admin);
   });
 
-  it('keeps secretary config and labels late-entry context from Show Desk', async () => {
+  it('an old late-entry link opens the one Add entry (MYK9-3666)', async () => {
     mockPermissions.isSecretary = true;
     mockIsSecretaryRoute.current = true;
 
@@ -317,19 +314,12 @@ describe('RegistrationWizardPage — workflowMode derivation', () => {
 
     await waitFor(() => expect(screen.getByTestId('step-content')).toBeInTheDocument());
 
-    expect(screen.getAllByText('Late entry').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Add entry').length).toBeGreaterThan(0);
+    expect(screen.queryByText(/late entry/i)).not.toBeInTheDocument();
     expect(capturedWorkflowConfig).toStrictEqual(WORKFLOW_CONFIGS.secretary_new);
     expect(capturedWorkflowConfig?.features.advancedSearch).toBe(true);
     expect(capturedWorkflowConfig?.features.createNew).toBe(true);
     expect(capturedWorkflowConfig?.features.paymentOverride).toBe(true);
-  });
-
-  it('recognizes only Show Desk late-entry search params as late-entry mode', () => {
-    expect(isShowDeskLateEntryMode(new URLSearchParams('source=show-desk&entryMode=late'))).toBe(
-      true
-    );
-    expect(isShowDeskLateEntryMode(new URLSearchParams('source=show-desk'))).toBe(false);
-    expect(isShowDeskLateEntryMode(new URLSearchParams('entryMode=late'))).toBe(false);
   });
 
   it('builds canonical entry-start routes', () => {
@@ -337,14 +327,9 @@ describe('RegistrationWizardPage — workflowMode derivation', () => {
     expect(buildSecretaryRegistrationPath('show 1/late')).toBe(
       '/secretary/register/show%201%2Flate'
     );
-    expect(buildShowDeskLateEntryPath('show 1/late')).toBe(
-      '/secretary/register/show%201%2Flate?source=show-desk&entryMode=late'
-    );
   });
 
-  it('returns to Entries after late-entry completion (MYK9-954)', () => {
-    expect(resolveRegistrationExitPath('show 1/late', true)).toBe('/shows/show%201%2Flate/entries');
-    expect(resolveRegistrationExitPath('show 1/late', false)).toBeNull();
+  it('returns staff to Entries when done (MYK9-954)', () => {
     expect(resolveRegistrationCompletionPath('show 1/late', true)).toBe(
       '/shows/show%201%2Flate/entries'
     );

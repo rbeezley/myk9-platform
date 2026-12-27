@@ -120,18 +120,18 @@ describe('useWizardJuniorDeclaration uses the EFFECTIVE payment method', () => {
 });
 
 describe('the payment helpers the wizard state reads (MYK9-2931)', () => {
-  it('reads the staff late entry as offline-first, and only for staff', () => {
+  it('saves on this device only for staff', () => {
     expect(wizardPaymentMode('secretary_new', true)).toEqual({
       staffWorkflow: true,
-      offlineFirst: true,
+      savesOnDevice: true,
     });
     expect(wizardPaymentMode('secretary_new', false)).toEqual({
       staffWorkflow: true,
-      offlineFirst: false,
+      savesOnDevice: false,
     });
     expect(wizardPaymentMode('exhibitor', true)).toEqual({
       staffWorkflow: false,
-      offlineFirst: false,
+      savesOnDevice: false,
     });
   });
 

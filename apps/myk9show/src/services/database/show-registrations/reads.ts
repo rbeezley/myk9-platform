@@ -112,7 +112,8 @@ export const createShowRegistration = async (
     const duration = Date.now() - startTime;
     logQuery('enrollments', 'insert', duration, String(err));
     const dbError = createDatabaseError(
-      err instanceof Error ? err : new Error(String(err)),
+      // A database error is a plain object: keep its message and code (MYK9-3666).
+      typeof err === 'object' && err !== null ? err : new Error(String(err)),
       'enrollments',
       'insert'
     );
@@ -156,7 +157,8 @@ export const getRegistrationByShowAndHandler = async (
     const duration = Date.now() - startTime;
     logQuery('enrollments', 'select_by_show_handler', duration, String(err));
     const dbError = createDatabaseError(
-      err instanceof Error ? err : new Error(String(err)),
+      // A database error is a plain object: keep its message and code (MYK9-3666).
+      typeof err === 'object' && err !== null ? err : new Error(String(err)),
       'enrollments',
       'select_by_show_handler'
     );

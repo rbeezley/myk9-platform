@@ -26,7 +26,6 @@ function renderAt(iso: string, forShow: typeof show | Partial<typeof show> = sho
     useEntryCloseAvailability({
       showId: 'show-1',
       show: forShow as typeof show,
-      isLateEntryMode: false,
       workflowMode: 'exhibitor',
     })
   );

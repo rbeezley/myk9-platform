@@ -48,7 +48,9 @@ import { OWN_ADDRESS_HREF, OwnerAddressAction } from './OwnerAddressFix';
 import { dogReadinessChipText, getDogReadinessItems } from './dogReadiness';
 import { OwnerAddressFillDialog, type OwnerAddressFillTarget } from './OwnerAddressFillDialog';
 import '@/styles/myk9-registration-workflow.css';
-import { buildAvailabilityMap, isAvailabilityUnreadable } from './ClassSelectionStep.availability';
+import { isAvailabilityUnreadable } from './ClassSelectionStep.availability';
+import { setFullClassChoice, withDefaultFullChoice } from './ClassSelectionStep.fullChoice';
+import { useEntryAvailability } from './useEntryAvailability';
 import { useCartToggleGate } from './ClassSelectionStep.cartReady';
 import { WaitlistFreeNote } from '../waitlistFreeCopy';
 import { canManageShowSurface } from '@/utils/roleScopes';
@@ -75,6 +77,7 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
   onHandlerAssignmentChange,
   handlerClash,
   onCartOpenFailedChange,
+  onFullChoiceUnansweredChange,
   onClassCopyBusyChange,
   workflowMode,
   ownerAddressWarnOnly = false,
@@ -232,6 +235,13 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
       isStaff,
     ]
   );
+  const showClassIds = useMemo(
+    () =>
+      [...classesByTrialElement.values()].flatMap(groups =>
+        groups.flatMap(group => group.levels.map(level => level.classId))
+      ),
+    [classesByTrialElement]
+  );
   const judges = useShowClassJudges(
     showId,
     showTrials.map(trial => trial.id)
@@ -339,19 +349,31 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
     };
   }, [showId, exhibitorId, useCartFlow, ensureCart, cartOpenAttempt]);
 
-  const availabilityUnreadable = isAvailabilityUnreadable({
-    isLoading: availabilityLoading,
-    rowCount: availabilityClasses.length,
+  const {
+    availabilityOf,
+    availabilityMap,
+    countedClasses,
+    staffCountsLoading,
+    knownClassCount,
+    fullChoiceUnanswered,
+  } = useEntryAvailability({
+    showId,
+    classIds: showClassIds,
+    classes: availabilityClasses,
+    classSelections,
+    selectedDogs,
+    staff: isStaffWorkflow,
+    drawEntry,
   });
-  const availabilityMap = useMemo(
-    () =>
-      buildAvailabilityMap(
-        drawEntry
-          ? availabilityClasses.map(cls => ({ ...cls, isFull: false }))
-          : availabilityClasses
-      ),
-    [availabilityClasses, drawEntry]
-  );
+  const availabilityUnreadable = isAvailabilityUnreadable({
+    isLoading: availabilityLoading || staffCountsLoading,
+    rowCount: knownClassCount,
+  });
+
+  // Not cleared on leaving: the question stands until this step is shown again and it is answered.
+  useEffect(() => {
+    onFullChoiceUnansweredChange?.(fullChoiceUnanswered);
+  }, [fullChoiceUnanswered, onFullChoiceUnansweredChange]);
 
   // MYK9-2985: only the exhibitor flow renders the Try again alert, so only it may
   // tell the wizard to point at it; staff get no dead-end footer.
@@ -413,7 +435,12 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
       trialId,
       classId,
       entryFee,
-      onSelectionChange,
+      onSelectionChange: next =>
+        onSelectionChange(
+          isStaffWorkflow
+            ? withDefaultFullChoice(next, dogId, classId, availabilityOf(dogId, classId))
+            : next
+        ),
       addItem,
       removeItem,
       setAddingItem: (itemKey: string | null) => {
@@ -428,9 +455,9 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
   };
 
   const getEnrichContext = (): EnrichContext => ({
-    availabilityMap,
-    availabilityClasses,
-    availabilityLoading,
+    availabilityOf,
+    availabilityClasses: countedClasses,
+    availabilityLoading: availabilityLoading || staffCountsLoading,
     cartItems,
     classSelections,
     isStaff,
@@ -547,7 +574,7 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
         {isOwnAddress && <EntryLevelAdvice kind={entryAdviceKind} showId={showId} />}
 
         {!drawEntry &&
-          availabilityClasses.some(cls => cls.isFull && cls.allowsWaitlist !== false) && (
+          [...availabilityMap.values()].some(cls => cls.isFull && cls.allowsWaitlist !== false) && (
             <WaitlistFreeNote />
           )}
 
@@ -733,6 +760,14 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
                                   classId,
                                   levelFee(group, classId)
                                 )
+                              }
+                              onFullClassChoice={
+                                isStaffWorkflow
+                                  ? (classId, choice) =>
+                                      onSelectionChange(
+                                        setFullClassChoice(classSelections, dogId, classId, choice)
+                                      )
+                                  : undefined
                               }
                               onAddRegistration={() => {
                                 setRegistrationRegistryId(trialRegistryId);

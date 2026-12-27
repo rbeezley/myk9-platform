@@ -1,7 +1,6 @@
 import {
   buildExhibitorRegistrationPath,
   buildSecretaryRegistrationPath,
-  buildShowDeskLateEntryPath,
 } from '@/pages/RegistrationWizardPage.routes';
 import { getAddClassesHref } from '@/pages/secretary/ShowCreationWizard/addClassesHref';
 import { getAddTrialsHref } from '@/pages/secretary/ShowCreationWizard/addTrialsHref';
@@ -332,7 +331,7 @@ export const SHOW_CATALOGUE_ROW_IDS: readonly string[] = ROWS.map(row => row.id)
  * The show's rows, in menu order, for a viewer who manages it. Rows that belong to the show but
  * cannot be used by this viewer come back with a `disabledReason`; a row a "This show uses..."
  * switch turned off is absent. The page's own registration contributes a badge, a tone, and a
- * reason of its own (Add late entry with no open class) but never adds or moves a row.
+ * reason of its own but never adds or moves a row.
  */
 export function buildShowToolsCatalogue(
   showId: string,
@@ -370,15 +369,11 @@ export function buildShowToolsCatalogue(
   const addEntryReason = viewer.canOperateShow
     ? getClosedShowEntryBlock(isShowClosedForEntries(viewer.showStatus), 'add')
     : TRIAL_SECRETARY_ONLY_REASON;
-  const lateEntryReason =
-    secretaryReason ??
-    getClosedShowEntryBlock(isShowClosedForEntries(viewer.showStatus), 'add') ??
-    pageTools.get('late-entry')?.disabledReason;
   const addEntry: AppAction[] = [
     {
       id: 'show-add-mail-in-entry',
       label: 'Add entry',
-      description: 'Mail-in or phone, new dogs too',
+      description: 'Mail-in, phone or late, new dogs too',
       // The reasons the label leaves out stay findable (MYK9-672, MYK9-3055).
       aliases: [
         'mail-in',
@@ -389,6 +384,9 @@ export function buildShowToolsCatalogue(
         'walk-in',
         'enter dog',
         'on behalf',
+        'late',
+        'late add',
+        'late entry',
       ],
       href: buildSecretaryRegistrationPath(showId),
       group: 'tools-entries',
@@ -409,18 +407,6 @@ export function buildShowToolsCatalogue(
             icon: 'add-entry' as const,
           },
         ]),
-    {
-      // A mode of the secretary flow, not a second way to add an entry (MYK9-954).
-      id: 'show-tool-late-entry',
-      label: 'Add late entry',
-      description: 'After entries close. Saves offline',
-      aliases: ['late', 'late add'],
-      href: buildShowDeskLateEntryPath(showId),
-      group: 'tools-entries',
-      icon: 'add-entry',
-      ...(lateEntryReason ? { disabledReason: lateEntryReason } : {}),
-      ...(secretaryReason ? { roleLocked: true as const } : {}),
-    },
   ];
 
   const setup: AppAction[] = [

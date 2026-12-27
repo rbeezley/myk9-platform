@@ -101,7 +101,7 @@ describe('buildEntryStatusCard', () => {
 
   it('published and closed', () => {
     const card = build({ now: new Date('2027-02-05T18:00:00Z') });
-    expect(card).toMatchObject({ pill: 'Entries closed', primary: { kind: 'late-entry' } });
+    expect(card).toMatchObject({ pill: 'Entries closed', primary: { kind: 'add-entry' } });
     expect(card?.secondary).toEqual([{ kind: 'edit-dates', everyone: true }]);
   });
 });

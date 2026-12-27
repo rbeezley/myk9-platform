@@ -65,6 +65,24 @@ describe("the secretary's payment choices (MYK9-2020)", () => {
     onPaymentDetailsChange.mockClear();
   });
 
+  it('asks for no payment when every class is a waitlist request (MYK9-3666)', () => {
+    render(
+      <PaymentStep
+        staffWorkflow
+        waitlistOnly
+        paymentResolution={makePaymentResolution({ paymentMethod: '', isOnBehalf: true })}
+        selectedDogs={['dog-1']}
+        paymentMethod=""
+        onPaymentMethodChange={onPaymentMethodChange}
+        onPaymentDetailsChange={onPaymentDetailsChange}
+        getPaymentDetails={() => ({})}
+      />
+    );
+
+    expect(screen.getByText(/^Nothing is due now\./)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /received/i })).not.toBeInTheDocument();
+  });
+
   it('records a posted check as money received by check', async () => {
     const { user } = renderStaffStep('secretary_paid');
 

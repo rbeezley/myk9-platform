@@ -12,6 +12,10 @@ export interface ClassAvailabilityEntry {
   isFull: boolean;
   waitlistCount: number;
   allowsWaitlist: boolean;
+  /** Counted on this device, not read from the server (MYK9-3666). */
+  countedOnDevice?: boolean | undefined;
+  /** Room until the other lines of the entry being made are counted (MYK9-3666). */
+  filledByThisEntry?: boolean | undefined;
 }
 
 interface AvailabilityClassLike {
@@ -19,6 +23,7 @@ interface AvailabilityClassLike {
   isFull: boolean;
   waitlistCount: number;
   allowsWaitlist: boolean;
+  countedOnDevice?: boolean | undefined;
 }
 
 /**
@@ -54,6 +59,7 @@ export function buildAvailabilityMap(
       isFull: cls.isFull,
       waitlistCount: cls.waitlistCount,
       allowsWaitlist: cls.allowsWaitlist,
+      countedOnDevice: cls.countedOnDevice,
     });
   }
   return map;

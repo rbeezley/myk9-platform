@@ -69,17 +69,25 @@ export function useEntriesPanelGroups({
     [trials]
   );
 
-  return useMemo(
-    () =>
-      groupCartByDogAndDay(
-        cartItemsFromFeeBreakdown(feeCalculation.breakdown),
-        dogsById,
-        classesById,
-        trialsById,
-        selectedDogIds
+  return useMemo(() => {
+    const waitlisted = new Set(
+      feeCalculation.breakdown.flatMap(dog =>
+        dog.classes.filter(cls => cls.waitlistChosen).map(cls => `${dog.dogId}:${cls.classId}`)
+      )
+    );
+    return groupCartByDogAndDay(
+      cartItemsFromFeeBreakdown(feeCalculation.breakdown),
+      dogsById,
+      classesById,
+      trialsById,
+      selectedDogIds
+    ).map(group => ({
+      ...group,
+      lines: group.lines.map(line =>
+        waitlisted.has(line.lineKey) ? { ...line, isWaitlist: true } : line
       ),
-    [feeCalculation.breakdown, dogsById, classesById, trialsById, selectedDogIds]
-  );
+    }));
+  }, [feeCalculation.breakdown, dogsById, classesById, trialsById, selectedDogIds]);
 }
 
 interface RemoveEntryLine {

@@ -26,7 +26,7 @@ const SECRETARY_ONLY_DESTINATIONS: ReadonlyArray<{
   {
     path: '/secretary/register/show-1',
     requiredRole: [UserRole.SECRETARY, UserRole.SITE_ADMIN],
-    linkedFrom: 'Entries "Add Entry" and "Add late entry"',
+    linkedFrom: 'Show tools "Add entry"',
   },
   {
     path: '/secretary/volunteers',

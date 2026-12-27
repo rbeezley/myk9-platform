@@ -109,28 +109,12 @@ describe('the show catalogue is one list on every show tab (MYK9-3055)', () => {
     expect(ids).toContain('show-tool-access-codes');
   });
 
-  it('keeps a page-registered reason on Add late entry, below the role and closed-show reasons', () => {
-    const late = (viewer: ActionViewer) =>
-      inShow(
-        resolveActions(parseActionRouteContext(TAB_PATHS[1]!), {
-          ...viewer,
-          showTools: [
-            {
-              id: 'late-entry',
-              group: 'show-day',
-              title: 'x',
-              disabledReason: 'No classes with space',
-            },
-          ],
-        })
-      ).find(a => a.id === 'show-tool-late-entry');
-    expect(late(secretary)?.disabledReason).toBe('No classes with space');
-    expect(late({ ...secretary, showStatus: 'completed' })?.disabledReason).not.toBe(
-      'No classes with space'
-    );
-    expect(late({ ...secretary, canOperateShow: false })?.disabledReason).toBe(
-      'Trial secretary access only'
-    );
+  it('has one staff Add entry, found by searching for a late entry too (MYK9-3666)', () => {
+    const rows = inShow(resolveActions(parseActionRouteContext(TAB_PATHS[1]!), secretary));
+    const addEntry = rows.filter(a => /^add .*entry$/i.test(a.label));
+    expect(addEntry.map(a => a.label)).toEqual(['Add entry']);
+    expect(addEntry[0]?.aliases).toEqual(expect.arrayContaining(['late', 'late entry']));
+    expect(addEntry[0]?.href).not.toContain('?');
   });
 
   it('withholds Close the show before the show starts and after it is closed', () => {
@@ -276,14 +260,9 @@ describe('the shorter menu (MYK9-3660)', () => {
     );
   });
 
-  it('keeps Add late entry, Registration number needed, Add trial and Add classes listed', () => {
+  it('keeps Registration number needed, Add trial and Add classes listed', () => {
     const labels = listed().map(a => a.label);
-    for (const label of [
-      'Add late entry',
-      'Registration number needed',
-      'Add trial',
-      'Add classes',
-    ]) {
+    for (const label of ['Registration number needed', 'Add trial', 'Add classes']) {
       expect(labels).toContain(label);
     }
   });

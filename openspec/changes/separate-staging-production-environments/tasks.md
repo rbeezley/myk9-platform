@@ -3,6 +3,7 @@
 - [ ] 0.1 MYK9-3641: the drill runbook keeps the project and rewrites emails and phones the same day.
 - [ ] 0.2 Run the 2027-01-02 drill; drill 3 passes (owner, Mac).
 - [ ] 0.3 MYK9-11 Stripe cutover done.
+- [ ] 0.4 Owner upgrades the Vercel team to Pro before 2027-01-22.
 
 ## 1. Development database
 

@@ -15,6 +15,8 @@ Checked 2026-12-26:
 3. Refresh is one way and scrubbed before use. Stripe test keys; no real email or texts.
 4. No production deploys Friday evening to Monday morning unless the owner types an approval. Emergency: lost data, payments or scoring.
 
+5. Plan approved, with the weekend rule starting 2027-01-22 (decision card, 2026-12-26).
+
 ### Technical
 
 - **Release a tested commit, not a `develop` branch.** The existing workflow already deploys a pinned `main` SHA and refuses rollbacks. A second long-lived branch would drift and need its own merges. Consequence: a release carries every commit up to the tested one. The show freezes already hold non-fix merges when that matters.
@@ -38,7 +40,7 @@ Merge, apply the migration to development, deploy its functions there, deploy th
 - **Development reads production Storage URLs** in restored rows. It cannot write there with development keys.
 - **Live Stripe IDs** in copied rows do not resolve in test mode; replaying a payment bug needs a new test payment.
 - **Restore gaps:** publication membership and Auth sign-in after restore are unproven until drill 3 (2027-01-02). If drill 3 fails, fix that before building on the project.
-- **Hobby terms** limit use to personal or non-commercial (`vercel.com/legal/terms`). Moving to Pro is an owner decision, independent of this change.
+- **Hobby terms** limit use to personal or non-commercial (`vercel.com/legal/terms`). The owner chose to move to Pro before 2027-01-22 (task 0.4).
 
 ## Rollback
 

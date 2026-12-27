@@ -6,7 +6,7 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { Input } from '@/components/ui/input';
 import { CurrencyInput } from '@/components/ui/currency-input';
-import { TabsContent } from '@/components/ui/tabs';
+import { PanelSection } from './sections/PanelSections';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Separator } from '@/components/ui/separator';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -45,10 +45,7 @@ export const ShowEditFeesTab: React.FC<ShowEditFeesTabProps> = ({
   };
 
   return (
-    <TabsContent
-      value="fees"
-      className="space-y-6 animate-in slide-in-from-bottom-2 duration-300 ease-out"
-    >
+    <PanelSection section="fees" aria-label="Fees & limits">
       <Card className="transition-all duration-200 hover:shadow-md hover:shadow-primary/5">
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
@@ -250,6 +247,6 @@ export const ShowEditFeesTab: React.FC<ShowEditFeesTabProps> = ({
           </div>
         </CardContent>
       </Card>
-    </TabsContent>
+    </PanelSection>
   );
 };

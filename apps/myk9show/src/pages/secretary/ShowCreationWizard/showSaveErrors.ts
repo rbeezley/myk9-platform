@@ -55,7 +55,7 @@ export function isOfficialsNotAssignedError(error: unknown): error is OfficialsN
 export function officialsNotAssignedMessage(failedCount: number): string {
   return `Your show was created, but ${failedCount} official assignment${
     failedCount === 1 ? '' : 's'
-  } didn’t go through. The show is saved — assign them from the show’s Officials tab. Don’t create the show again.`;
+  } didn’t go through. The show is saved — assign them under Officials in Edit show. Don’t create the show again.`;
 }
 
 /**

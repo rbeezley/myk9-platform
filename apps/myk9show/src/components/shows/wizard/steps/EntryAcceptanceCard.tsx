@@ -54,7 +54,7 @@ export const EntryAcceptanceCard: React.FC = () => {
         <CardTitle>How entries are accepted</CardTitle>
         <p className="text-sm text-muted-foreground">
           Optional. Leave this as it is for first received with no waitlist. You can change any of
-          it later in Edit show, on the Waitlist &amp; draw tab, until the show has entries.
+          it later in Edit show, under Waitlist &amp; draw, until the show has entries.
         </p>
       </CardHeader>
       <CardContent className="space-y-6">
@@ -148,7 +148,7 @@ export const EntryAcceptanceCard: React.FC = () => {
               >
                 {badHeld
                   ? 'Enter the whole date, or clear the field.'
-                  : 'The premium states it. Add the time and place in Edit show, on the Waitlist & draw tab.'}
+                  : 'The premium states it. Add the time and place in Edit show, under Waitlist & draw.'}
               </p>
             </div>
           </div>

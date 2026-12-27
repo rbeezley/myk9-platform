@@ -8,6 +8,7 @@ import { ShowEditPanel } from '../ShowEditPanel';
 import { generatedPremium } from '@/features/premium/__tests__/fixtures/generatedPremium';
 import type { Show } from '@/types/show-types';
 import type { GeneratedPremium } from '@/types/premium-types';
+import { sectionButton } from './sectionNav';
 
 vi.mock('@/hooks/queries/useJudgesWithQualifications', () => ({
   useJudgesWithQualifications: () => ({ data: [] }),
@@ -78,7 +79,7 @@ const TITLE = 'Publish these premium changes?';
 describe('Publish these premium changes? (MYK9-2201)', () => {
   it('does not ask when the premium was only loaded, not edited', async () => {
     const { onSave, user } = setup();
-    await user.click(await screen.findByRole('tab', { name: /premium/i }));
+    await user.click(sectionButton(/premium/i));
     await user.click(await screen.findByRole('button', { name: 'Load premium' }));
     await user.click(screen.getByRole('button', { name: 'Save Changes' }));
 
@@ -89,7 +90,7 @@ describe('Publish these premium changes? (MYK9-2201)', () => {
 
   it('asks when premium edits sit beside an unticked box, and Publish publishes them', async () => {
     const { onSave, user } = setup();
-    await user.click(await screen.findByRole('tab', { name: /premium/i }));
+    await user.click(sectionButton(/premium/i));
     await user.click(await screen.findByRole('button', { name: 'Edit premium' }));
     await user.click(screen.getByRole('button', { name: 'Save Changes' }));
 
@@ -108,7 +109,7 @@ describe('Publish these premium changes? (MYK9-2201)', () => {
     const name = await screen.findByLabelText(/show name/i);
     await user.clear(name);
     await user.type(name, 'Renamed');
-    await user.click(screen.getByRole('tab', { name: /premium/i }));
+    await user.click(sectionButton(/premium/i));
     await user.click(await screen.findByRole('button', { name: 'Edit premium' }));
     await user.click(screen.getByRole('button', { name: 'Save Changes' }));
     await user.click(await screen.findByRole('button', { name: 'Discard premium changes' }));
@@ -122,7 +123,7 @@ describe('Publish these premium changes? (MYK9-2201)', () => {
 
   it('closing the dialog saves nothing and keeps the panel open', async () => {
     const { onSave, onClose, user } = setup();
-    await user.click(await screen.findByRole('tab', { name: /premium/i }));
+    await user.click(sectionButton(/premium/i));
     await user.click(await screen.findByRole('button', { name: 'Edit premium' }));
     await user.click(screen.getByRole('button', { name: 'Save Changes' }));
     await screen.findByText(TITLE);
@@ -136,7 +137,7 @@ describe('Publish these premium changes? (MYK9-2201)', () => {
 
   it('Keep editing saves nothing and keeps the panel open', async () => {
     const { onSave, onClose, user } = setup();
-    await user.click(await screen.findByRole('tab', { name: /premium/i }));
+    await user.click(sectionButton(/premium/i));
     await user.click(await screen.findByRole('button', { name: 'Edit premium' }));
     await user.click(screen.getByRole('button', { name: 'Save Changes' }));
     await user.click(await screen.findByRole('button', { name: 'Keep editing' }));
@@ -148,7 +149,7 @@ describe('Publish these premium changes? (MYK9-2201)', () => {
 
   it('Discard with no other edit runs no save, so it cannot touch the judges', async () => {
     const { onSave, user } = setup();
-    await user.click(await screen.findByRole('tab', { name: /premium/i }));
+    await user.click(sectionButton(/premium/i));
     await user.click(await screen.findByRole('button', { name: 'Edit premium' }));
     await user.click(screen.getByRole('button', { name: 'Save Changes' }));
     await user.click(await screen.findByRole('button', { name: 'Discard premium changes' }));
@@ -159,7 +160,7 @@ describe('Publish these premium changes? (MYK9-2201)', () => {
 
   it('does not ask when the publish box is ticked', async () => {
     const { onSave, user } = setup();
-    await user.click(await screen.findByRole('tab', { name: /premium/i }));
+    await user.click(sectionButton(/premium/i));
     await user.click(await screen.findByRole('button', { name: 'Edit premium' }));
     await user.click(
       screen.getByRole('checkbox', { name: 'Generate exhibitor documents on save' })

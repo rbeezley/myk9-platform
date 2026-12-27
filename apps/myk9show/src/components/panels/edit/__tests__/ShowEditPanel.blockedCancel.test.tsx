@@ -22,6 +22,7 @@ vi.mock('@/hooks/queries/useJudgesWithQualifications', () => ({
 }));
 
 import { ShowEditPanel } from '../ShowEditPanel';
+import { currentSectionName } from './sectionNav';
 
 const onDelete = {
   kind: 'show' as const,
@@ -59,14 +60,13 @@ describe('Cancel show from the Edit panel', () => {
         onSave={vi.fn()}
       />
     );
-    expect(screen.queryAllByRole('tab', { selected: true })[0]).toHaveTextContent(/judges/i);
-    expect(screen.queryByRole('combobox', { name: /status/i })).toBeNull();
+    expect(currentSectionName()).toMatch(/judges/i);
 
     await user.click(screen.getByRole('button', { name: 'Delete show' }));
     const dialog = await screen.findByRole('alertdialog');
     await user.click(await within(dialog).findByRole('link', { name: 'Cancel show' }));
 
-    expect(screen.queryAllByRole('tab', { selected: true })[0]).toHaveTextContent(/basic/i);
+    expect(currentSectionName()).toMatch(/basic/i);
     expect(await screen.findByRole('combobox', { name: /status/i })).toBeVisible();
   });
 });

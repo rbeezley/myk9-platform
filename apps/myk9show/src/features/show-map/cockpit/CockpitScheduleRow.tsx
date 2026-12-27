@@ -1,6 +1,7 @@
 import { judgeNameOrUnsetLabel } from '@/utils/classJudgeDisplay';
 import type { MouseEvent } from 'react';
 import { Link } from 'react-router-dom';
+import { TriangleAlert } from 'lucide-react';
 
 import { ClassProgressBar } from '@/components/status';
 import { getClassReviewHref } from '@/features/entry-operations/entryAttentionRoutes';
@@ -83,14 +84,20 @@ export function CockpitScheduleRow({
   focused,
   select,
   onFocusClass,
+  judgeView,
 }: {
   classItem: ScheduledClassModel;
   showId: string;
   /** Entries still to approve; shown as a link to the class's review list on Entries. */
   pendingCount?: number;
   focused: boolean;
-  select: TrialGroupSelect | undefined;
+  select: Pick<TrialGroupSelect, 'isSelected' | 'onToggleClass'> | undefined;
   onFocusClass: (classId: string) => void;
+  /**
+   * Under a judge's heading (MYK9-3662) the line names the trial instead of the judge, the date
+   * too where no day heading gives it, and marks a start the judge's other class shares.
+   */
+  judgeView?: { trialLabel: string; dateLabel?: string | undefined; sameStart: boolean };
 }) {
   const ticked = select?.isSelected(classItem.id) ?? false;
   const time = classItem.expectedStart ? classItem.timeLabel : null;
@@ -154,12 +161,27 @@ export function CockpitScheduleRow({
             (enlarged phone text, MYK9-3342) breaks inside, and never inside a time. Once a class
             has a recorded start, a missing planned time goes unsaid. */}
         <p className="mt-0.5 flex flex-wrap items-baseline gap-x-1.5 text-xs text-muted-foreground">
-          <span data-testid="class-judge" className="min-w-0 break-words">
-            {judgeNameOrUnsetLabel(classItem.judgeName)}
-          </span>
+          {!judgeView && (
+            <span data-testid="class-judge" className="min-w-0 break-words">
+              {judgeNameOrUnsetLabel(classItem.judgeName)}
+            </span>
+          )}
+          {judgeView?.dateLabel && (
+            <>
+              <span className="whitespace-nowrap">{judgeView.dateLabel}</span>
+              <span aria-hidden="true">·</span>
+            </>
+          )}
+          {judgeView?.sameStart && (
+            <TriangleAlert
+              role="img"
+              aria-label="Same start time as another class"
+              className="h-3.5 w-3.5 shrink-0 self-center text-warning"
+            />
+          )}
           {(!ran || time || !classItem.startedLabel) && (
             <>
-              <span aria-hidden="true">·</span>
+              {!judgeView && <span aria-hidden="true">·</span>}
               <span data-testid="class-time">
                 {/* Once a class is under way the planned time is labelled, so it is never read as
                     the start. */}
@@ -171,6 +193,14 @@ export function CockpitScheduleRow({
                 ) : (
                   'No time'
                 )}
+              </span>
+            </>
+          )}
+          {judgeView && (
+            <>
+              <span aria-hidden="true">·</span>
+              <span data-testid="class-trial" className="min-w-0 break-words">
+                {judgeView.trialLabel}
               </span>
             </>
           )}

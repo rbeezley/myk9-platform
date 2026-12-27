@@ -12,6 +12,7 @@
  */
 import type { ShowToolItem } from '@/features/actions/showToolActions';
 import {
+  JUDGE_DAY_PARAM,
   JUDGE_LIMITS_FOCUS_PARAM,
   JUDGE_LIMITS_FOCUS_VALUE,
   writeCockpitException,
@@ -75,6 +76,11 @@ export const JUDGE_LIMITS_ELEMENT_ID = 'judge-limits';
 /** The Waitlist tab, scrolled to where the daily limit per judge is set. */
 export function getJudgeLimitsHref(showId: string): string {
   return `${getEntryListHref(showId, 'waitlist')}&${JUDGE_LIMITS_FOCUS_PARAM}=${JUDGE_LIMITS_FOCUS_VALUE}`;
+}
+
+export function getWaitlistJudgeDayHref(showId: string, judgeId: string, date: string): string {
+  const day = encodeURIComponent(`${judgeId}|${date}`);
+  return `${getEntryListHref(showId, 'waitlist')}&${JUDGE_DAY_PARAM}=${day}`;
 }
 
 /** "1 entry" or "3 entries": the badge says what it counts (MYK9-3056). */

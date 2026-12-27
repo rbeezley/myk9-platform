@@ -154,6 +154,8 @@ export interface ShowMapClassInput {
   scoredCount?: number | null | undefined;
   /** Rows on the run list, pending included; Run order hides below 2. */
   runListCount?: number | null | undefined;
+  /** Entries that count against the judge's daily limit, pending included (MYK9-3662). */
+  seatCount?: number | null | undefined;
   ring?: string | number | null | undefined;
   ringName?: string | undefined;
   trialDate?: string | undefined;

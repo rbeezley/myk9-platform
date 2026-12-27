@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { Children, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 
 import { cn } from '@/lib/utils';
@@ -35,6 +35,8 @@ export function SecretaryCockpitSchedule({
   renderTrialActions,
   onTrialOpenChange,
   select,
+  judgeGroups,
+  grouping,
 }: {
   showId: string;
   model: SecretaryCockpitModel;
@@ -64,6 +66,10 @@ export function SecretaryCockpitSchedule({
   onTrialOpenChange?: ((trialId: string, open: boolean) => void) | undefined;
   /** Select classes (MYK9-1324), for managers; rows tick instead of focusing while it is on. */
   select?: ScheduleClassSelection | undefined;
+  /** Grouped by judge (MYK9-3662): these cards stand in for the trials. */
+  judgeGroups?: ReactNode;
+  /** The Group by switch, under the heading row. */
+  grouping?: ReactNode;
 }) {
   const selecting = select?.active ? select : undefined;
   const dayKey = cockpitDaysKey(model.day.allDays ? [] : model.day.days);
@@ -72,6 +78,10 @@ export function SecretaryCockpitSchedule({
   const trialIdsForSelectedDay = new Set(
     sourceTrials.filter(trial => scopeDays.has(trial.date)).map(trial => trial.id)
   );
+  // Trials with no classes yet have no judge cards: the empty state is about the list on screen.
+  const listEmpty = judgeGroups
+    ? Children.count(judgeGroups) === 0
+    : model.trialGroups.length === 0;
   const narrowed = filtered || !model.day.allDays;
   const shownCount = model.trialGroups.reduce((total, group) => total + group.classes.length, 0);
   const hasAnyClassForSelectedDay = sourceClasses.some(classItem =>
@@ -118,7 +128,7 @@ export function SecretaryCockpitSchedule({
                 />
               )}
             </div>
-            {model.trialGroups.some(group => group.nowMarkerIndex !== null) && (
+            {!judgeGroups && model.trialGroups.some(group => group.nowMarkerIndex !== null) && (
               <Button
                 type="button"
                 size="sm"
@@ -137,6 +147,7 @@ export function SecretaryCockpitSchedule({
           </div>
         )}
         {selecting && filterBar}
+        {grouping}
       </section>
 
       <section
@@ -145,7 +156,7 @@ export function SecretaryCockpitSchedule({
         aria-label="Trial schedule"
         data-tour="schedule"
       >
-        {model.trialGroups.length === 0 && (
+        {listEmpty && (
           <div className="rounded-xl border bg-card px-4 py-8 text-center text-sm text-muted-foreground">
             {hasAnyClassForSelectedDay && filtered
               ? 'No classes match this filter.'
@@ -160,7 +171,8 @@ export function SecretaryCockpitSchedule({
             )}
           </div>
         )}
-        {model.trialGroups.map(group => (
+        {!listEmpty && judgeGroups}
+        {(judgeGroups ? [] : model.trialGroups).map(group => (
           <CockpitTrialGroup
             // Re-key on the day choice so each choice starts from its own default.
             key={`${group.trialId}:${dayKey}`}

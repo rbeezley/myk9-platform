@@ -28,6 +28,8 @@ interface SelectClassesHrefOptions {
   trialId?: string | undefined;
   /** Scroll to and focus one class (`?focus=`). */
   focusClassId?: string | undefined;
+  /** Open the schedule grouped by judge (MYK9-3662). */
+  groupBy?: 'judge' | undefined;
 }
 
 /**
@@ -44,6 +46,7 @@ export function getSelectClassesHref(
   if (filter) params.set('filter', filter);
   if (options.trialId) params.set('trialId', options.trialId);
   if (options.focusClassId) params.set('focus', options.focusClassId);
+  if (options.groupBy) params.set('group', options.groupBy);
   return `/shows/${encodeURIComponent(showId)}?${params.toString()}`;
 }
 

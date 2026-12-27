@@ -1,19 +1,15 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Users } from 'lucide-react';
 
 import { ClassBulkActionsBar, type ClassBarItem } from '@/components/classes/ClassBulkActionsBar';
 import { UNASSIGNED_JUDGE_VALUE } from '@/components/classes/ClassJudgeSelect';
 import { useClassBulkActions } from '@/components/classes/useClassBulkActions';
 import type { JudgeListStatus } from '@/components/classes/useClassJudgeAssignment';
-import {
-  useBulkJudgeAssignment,
-  type BulkJudgeClass,
-} from '@/components/classes/useBulkJudgeAssignment';
-import type { AssignedJudgeName } from '@/services/database/judges';
+import type { BulkJudgeClass } from '@/components/classes/useBulkJudgeAssignment';
 import { BulkBarActions, BulkBarButton } from '@/components/list-toolkit';
 import type { RowAction } from '@/components/ui/RowActionMenu';
 
-import { judgeLockReason } from './focusedClassJudgeModel';
+import { isJudgeLocked, type ScheduleJudgeAssign } from './judgeView/useScheduleJudgeAssign';
 import { BulkStewardDialog } from './BulkStewardDialog';
 import { bulkStewardTargets } from './bulkStewardModel';
 import type { ScheduleClassSelection } from './useScheduleClassSelection';
@@ -22,24 +18,6 @@ import type {
   SecretaryCockpitModel,
   ScheduledClassModel,
 } from './secretaryCockpitTypes';
-
-/**
- * The panel's lock rule (MYK9-1323) read from the class row itself, so it holds for a class the
- * current filter hides too: a toast's "Retry failed" can run after the schedule has moved on.
- */
-function isJudgeLocked(cls: SecretaryCockpitClass): boolean {
-  const scored = cls.scoredCount ?? null;
-  return (
-    judgeLockReason({
-      lifecycle: { evidence: cls.lifecycle ? 'recorded' : 'unknown', value: cls.lifecycle ?? null },
-      progress: {
-        evidence: scored === null ? 'unknown' : 'recorded',
-        value: scored === null ? null : { completed: scored, total: cls.entryCount ?? scored },
-      },
-      actualStart: { evidence: 'recorded', value: cls.actualStart ?? null },
-    }) !== null
-  );
-}
 
 /**
  * Select classes' bulk bar on the show home's schedule (MYK9-1324): the Setup table's bar
@@ -53,7 +31,7 @@ export function ScheduleBulkBar({
   selection,
   availableJudges,
   judgeListStatus,
-  judgeNamesFor,
+  judge,
 }: {
   showId: string;
   model: SecretaryCockpitModel;
@@ -61,7 +39,8 @@ export function ScheduleBulkBar({
   selection: ScheduleClassSelection;
   availableJudges: ReadonlyArray<{ id: string; name: string }>;
   judgeListStatus: JudgeListStatus;
-  judgeNamesFor: (judgeId: string) => AssignedJudgeName | undefined;
+  /** Held by the cockpit, so a retry still reads current locks after the grouping changes. */
+  judge: ScheduleJudgeAssign;
 }) {
   const classesById = useMemo(
     () =>
@@ -71,13 +50,6 @@ export function ScheduleBulkBar({
     [classes]
   );
   const { bulkBusy, handleBulkStatusChange } = useClassBulkActions({ classesById });
-  // Read through a ref: a retry fires after later renders and must see the class as it is now.
-  const lockedById = useRef(new Map<string, boolean>());
-  useEffect(() => {
-    lockedById.current = new Map(classes.map(cls => [cls.id, isJudgeLocked(cls)]));
-  });
-  const isLockedNow = useCallback((classId: string) => lockedById.current.get(classId) ?? true, []);
-  const judge = useBulkJudgeAssignment(showId, judgeNamesFor, isLockedNow);
   const [stewardOpen, setStewardOpen] = useState(false);
 
   const group = model.trialGroups.find(item => item.trialId === selection.selection.trialId);

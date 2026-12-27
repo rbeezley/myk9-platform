@@ -35,6 +35,7 @@ import {
   EMPTY_ENTRIES,
   getShowDeskEntriesAvailability,
   tallyEntriesByClass,
+  countSeatsByClass,
   useShowDeskEntryViews,
 } from './showDeskEntryAvailability';
 import { toIncidentEntryOption } from './showDeskIncidentEntryOptions';
@@ -84,6 +85,7 @@ export function useShowDeskData(showId: string | undefined) {
   const resultSubmissions = useMemo(() => resultSubmissionsData ?? [], [resultSubmissionsData]);
 
   const entryTallies = useMemo(() => tallyEntriesByClass(showEntries), [showEntries]);
+  const seatCounts = useMemo(() => countSeatsByClass(showEntries), [showEntries]);
   // Rows and trial pills show entered + pending (MYK9-943), only once read.
   const entryBreakdownByClassId = useMemo(
     () => (entriesKnown ? buildClassEntryBreakdowns(showEntries) : undefined),
@@ -115,6 +117,7 @@ export function useShowDeskData(showId: string | undefined) {
           displayOrder: cls.displayOrder,
           status: cls.status || CLASS_STATUS.SCHEDULED,
           entryCount: entriesKnown ? (entryTallies.get(cls.id)?.total ?? 0) : null,
+          seatCount: entriesKnown ? (seatCounts.get(cls.id) ?? 0) : null,
           scoredCount: entriesKnown ? (entryTallies.get(cls.id)?.scored ?? 0) : null,
           runListCount: entriesKnown ? (entryTallies.get(cls.id)?.runList ?? 0) : null,
           trialDate: trial.trialDate || '',
@@ -123,7 +126,7 @@ export function useShowDeskData(showId: string | undefined) {
           trialName: trial.name || '',
         }));
       }),
-    [associatedTrials, entriesKnown, entryTallies, trialClasses]
+    [associatedTrials, entriesKnown, entryTallies, seatCounts, trialClasses]
   );
 
   // The show-map readiness stamp: sent or marked submitted, never an undone record.

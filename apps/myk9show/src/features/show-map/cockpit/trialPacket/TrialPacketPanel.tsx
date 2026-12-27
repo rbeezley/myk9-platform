@@ -59,7 +59,12 @@ export interface JudgeRecordSource extends Omit<
 }
 
 export type TrialPacketPanelProps = { open: boolean; showId: string; onClose: () => void } & (
-  | { mode?: 'before-trial'; trialId: string }
+  | {
+      mode?: 'before-trial';
+      trialId: string;
+      /** Open on the judge who has these classes (MYK9-3662), else on every packet. */
+      initialClassIds?: readonly string[] | undefined;
+    }
   | { mode: 'after-show'; trialId: string }
   | { mode: 'judge-review'; review: JudgeReviewSource }
   | { mode: 'judge-record'; record: JudgeRecordSource }
@@ -101,13 +106,27 @@ export function TrialPacketPanel(props: TrialPacketPanelProps) {
       {open &&
         props.mode !== 'judge-review' &&
         props.mode !== 'judge-record' &&
-        props.mode !== 'after-show' && <TrialPacketBody showId={showId} trialId={props.trialId} />}
+        props.mode !== 'after-show' && (
+          <TrialPacketBody
+            showId={showId}
+            trialId={props.trialId}
+            initialClassIds={props.initialClassIds}
+          />
+        )}
     </SlideOverPanel>,
     document.getElementById('root') ?? document.body
   );
 }
 
-function TrialPacketBody({ showId, trialId }: { showId: string; trialId: string }) {
+function TrialPacketBody({
+  showId,
+  trialId,
+  initialClassIds,
+}: {
+  showId: string;
+  trialId: string;
+  initialClassIds?: readonly string[] | undefined;
+}) {
   const { user } = useAuthContext();
   const { show: currentShow } = useFastShowDetails(showId);
   // MYK9-2112: the "Paper fallback packet" switch, read live so a flip in Edit show applies at
@@ -166,7 +185,14 @@ function TrialPacketBody({ showId, trialId }: { showId: string; trialId: string 
   const { packet, onlyNeed, emptyView } = view;
   const [attempt, setAttempt] = useState(0);
   const pdfs = useTrialPacketPdfs(emptyView ? null : packet, show?.name ?? '', attempt);
-  const [pickedJudge, setSelected] = useState<string>(ALL);
+  const [chosenJudge, setSelected] = useState<string | null>(null);
+  // Opened from a judge's menu (MYK9-3662): their packet, until another is chosen.
+  const pickedJudge =
+    chosenJudge ??
+    fullPacket?.judges.find(item =>
+      item.classes.some(cls => initialClassIds?.includes(cls.classId))
+    )?.key ??
+    ALL;
   const selected = packet?.judges.some(item => item.key === pickedJudge) ? pickedJudge : ALL;
   // A judge with nothing left to print in the narrowed view is named, never silently swapped.
   const nothingForJudge =

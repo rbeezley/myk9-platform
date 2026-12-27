@@ -230,11 +230,12 @@ function AuthorizedShowManagementShell({
   // is asked again until the router shows it: after a deep link the Show Desk can still be writing
   // its own `focus` from the old address, which lands on top and drops Select classes.
   const [selectClassesAsked, setSelectClassesAsked] = useState(false);
-  const inSelectClasses = searchParams.get('select') === SELECT_CLASSES;
+  const inSelectClasses =
+    searchParams.get('select') === SELECT_CLASSES && searchParams.get('group') === 'judge';
   useEffect(() => {
     if (!selectClassesAsked || showEditPanel || !show.id) return;
     if (!inSelectClasses) {
-      navigate(getSelectClassesHref(show.id));
+      navigate(getSelectClassesHref(show.id, undefined, { groupBy: 'judge' }));
       return;
     }
     // Settled only once nothing else has moved the page by the next tick.

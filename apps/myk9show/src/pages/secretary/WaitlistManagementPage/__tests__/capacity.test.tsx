@@ -109,6 +109,17 @@ describe('WaitlistManagementPage judge-day capacity', () => {
     expect(screen.getAllByText(/The limit was lowered after entries came in/)).toHaveLength(2);
   });
 
+  // MYK9-3662: the Show Desk judge view's "N waiting" link.
+  it('opens on the judge-day a link names', async () => {
+    render(<WaitlistManagementPage showId="show-1" />, {
+      initialRoute: '/shows/show-1/entries?exception=waitlist&judgeDay=j1%7C2026-10-10',
+    });
+
+    expect(await screen.findByTestId('waitlist-selected-heading')).toHaveTextContent(
+      'Waitlist for Judge One'
+    );
+  });
+
   // Codex P2 on #2771: a page that loaded online and then went offline while idle keeps its
   // query at fetchStatus 'idle' (nothing asked it to refetch), so "paused" never fires. The cached
   // figures must still be qualified as possibly out of date.

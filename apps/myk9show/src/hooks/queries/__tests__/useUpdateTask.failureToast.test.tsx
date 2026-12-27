@@ -88,12 +88,16 @@ describe.each(surfaces)('a failed tick on %s', (_name, surface, finish) => {
     vi.clearAllMocks();
     localStorage.clear();
     failSaves = [];
-    update.mockImplementation(() => ({
-      eq: () =>
-        new Promise(resolve => {
-          failSaves.push(() => resolve({ error: new Error('offline') }));
-        }),
-    }));
+    update.mockImplementation(() => {
+      const save = {
+        eq: () => save,
+        select: () =>
+          new Promise(resolve => {
+            failSaves.push(() => resolve({ data: null, error: new Error('offline') }));
+          }),
+      };
+      return save;
+    });
     vi.mocked(supabase.from).mockReturnValue({
       select: () => listQuery(),
       update,
@@ -123,6 +127,18 @@ describe.each(surfaces)('a failed tick on %s', (_name, surface, finish) => {
     await waitFor(() => expect(failSaves).toHaveLength(1));
     unmount();
     failSaves[0]!();
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(FAILED));
+  });
+  it('is reported when the save matched no task', async () => {
+    update.mockImplementation(() => {
+      const save = { eq: () => save, select: () => Promise.resolve({ data: [], error: null }) };
+      return save;
+    });
+    mount();
+    await screen.findByText('Order ribbons');
+
+    await finish(0);
 
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith(FAILED));
   });

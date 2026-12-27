@@ -51,11 +51,16 @@ export function TasksNotesCard({ showId, clubId }: TasksNotesCardProps) {
   function handleToggleDone(id: string) {
     const task = tasks.find((t: SecretaryTask) => t.id === id);
     if (!task) return;
-    updateTask.mutate({ id, update: { status: task.status === 'done' ? 'todo' : 'done' } });
+    updateTask.mutate({
+      id,
+      clubId: task.clubId,
+      update: { status: task.status === 'done' ? 'todo' : 'done' },
+    });
   }
 
   function handleUpdate(id: string, update: UpdateTaskInput) {
-    updateTask.mutate({ id, update });
+    const task = tasks.find((t: SecretaryTask) => t.id === id);
+    if (task) updateTask.mutate({ id, clubId: task.clubId, update });
   }
 
   function handleDelete(id: string) {

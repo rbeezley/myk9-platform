@@ -37,6 +37,11 @@ describe.each(['UTC', 'America/Chicago'])('getUrgency across DST in %s', zone =>
     else process.env.TZ = originalTz;
   });
 
+  it('runs in the intended timezone (known-answer)', () => {
+    expect(new Date(2026, 9, 19).getTimezoneOffset()).toBe(zone === 'UTC' ? 0 : 300);
+    expect(new Date(2026, 10, 2).getTimezoneOffset()).toBe(zone === 'UTC' ? 0 : 360);
+  });
+
   it.each([
     ['2026-10-28', '2026-11-04', 'this-week'],
     ['2026-10-28', '2026-11-05', 'future'],

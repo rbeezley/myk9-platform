@@ -87,7 +87,8 @@ export function TasksTab({ shows, clubIds }: TasksTabProps) {
   }
 
   function move(id: string, status: TaskStatus) {
-    updateTask.mutate({ id, update: { status } });
+    const task = tasks.find(t => t.id === id);
+    if (task) updateTask.mutate({ id, clubId: task.clubId, update: { status } });
   }
 
   function remove(id: string) {
@@ -102,14 +103,8 @@ export function TasksTab({ shows, clubIds }: TasksTabProps) {
       });
     } else if (editing) {
       const update = changedFields(editing, values);
-      // A show or assignee was picked for the club on screen; refuse it if the task has left.
-      const scoped = 'showId' in update || 'assigneeId' in update;
       if (Object.keys(update).length > 0) {
-        updateTask.mutate({
-          id: editing.id,
-          update,
-          ...(scoped && { expectedClubId: editing.clubId }),
-        });
+        updateTask.mutate({ id: editing.id, clubId: editing.clubId, update });
       }
       setEditing(null);
     }

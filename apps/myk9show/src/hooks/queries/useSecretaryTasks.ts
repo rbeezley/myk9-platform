@@ -80,13 +80,16 @@ export function useUpdateTask() {
   return useMutation({
     mutationFn: async ({
       id,
+      clubId,
       update,
-      expectedClubId,
     }: {
       id: string;
+      /**
+       * The task's club as the user saw it. Every save is refused if the task
+       * has since moved, or can no longer be reached.
+       */
+      clubId: string;
       update: UpdateTaskInput;
-      /** Save only while the task is still in this club; otherwise it is a failure. */
-      expectedClubId?: string;
     }) => {
       const payload: TablesUpdate<'secretary_tasks'> = {};
       if (update.title !== undefined) payload.title = update.title;
@@ -96,15 +99,15 @@ export function useUpdateTask() {
       if (update.assigneeId !== undefined) payload.assignee_id = update.assigneeId;
       if (update.showId !== undefined) payload.show_id = update.showId;
       if (update.clubId !== undefined) payload.club_id = update.clubId;
-      const query = supabase.from('secretary_tasks').update(payload).eq('id', id);
-      if (expectedClubId === undefined) {
-        const { error } = await query;
-        if (error) throw error;
-        return;
-      }
-      const { data, error } = await query.eq('club_id', expectedClubId).select('id');
+      const { data, error } = await supabase
+        .from('secretary_tasks')
+        .update(payload)
+        .eq('id', id)
+        .eq('club_id', clubId)
+        .select('id');
       if (error) throw error;
-      if (data.length === 0) throw new Error('This task has moved to another club');
+      // PostgREST calls an update that matched nothing a success.
+      if (data.length === 0) throw new Error('This task has moved or is no longer available');
     },
     onMutate: async ({ id, update }) => {
       await qc.cancelQueries({ queryKey: [TASKS_KEY] });

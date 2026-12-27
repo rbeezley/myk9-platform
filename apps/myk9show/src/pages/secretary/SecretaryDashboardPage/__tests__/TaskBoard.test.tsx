@@ -92,6 +92,7 @@ describe('secretary task board', () => {
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Move to In progress' }));
     expect(update).toHaveBeenCalledWith({
       id: 'Order ribbons',
+      clubId: 'club-1',
       update: { status: 'in_progress' },
     });
   });
@@ -110,7 +111,11 @@ describe('secretary task board', () => {
     expect(screen.queryByTestId('task-grip')).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Move' }));
     await userEvent.click(await screen.findByRole('button', { name: 'Move to Completed' }));
-    expect(update).toHaveBeenCalledWith({ id: 'Order ribbons', update: { status: 'done' } });
+    expect(update).toHaveBeenCalledWith({
+      id: 'Order ribbons',
+      clubId: 'club-1',
+      update: { status: 'done' },
+    });
     await userEvent.click(screen.getByRole('tab', { name: 'In progress 1' }));
     expect(screen.getByText('Book judge')).toBeInTheDocument();
   });
@@ -157,8 +162,8 @@ describe('secretary task board', () => {
     await userEvent.click(dialog.getByRole('button', { name: 'Save' }));
     expect(update).toHaveBeenCalledWith({
       id: 'Order ribbons',
+      clubId: 'club-1',
       update: { showId: 's2', clubId: 'club-2', assigneeId: null },
-      expectedClubId: 'club-1',
     });
   });
 
@@ -171,6 +176,7 @@ describe('secretary task board', () => {
     await userEvent.click(dialog.getByRole('button', { name: 'Save' }));
     expect(update).toHaveBeenCalledWith({
       id: 'Order ribbons',
+      clubId: 'club-1',
       update: { title: 'Order ribbons!' },
     });
   });
@@ -224,6 +230,7 @@ describe('secretary task board', () => {
     await userEvent.click(dialog.getByRole('button', { name: 'Save' }));
     expect(update).toHaveBeenCalledWith({
       id: 'Order ribbons',
+      clubId: 'club-1',
       update: { title: 'Order ribbons today' },
     });
   });

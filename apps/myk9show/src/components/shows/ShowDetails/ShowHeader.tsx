@@ -225,8 +225,7 @@ export const ShowHeader: React.FC<ShowHeaderProps> = ({
             // An accent's block is taller than the menu, so the menu holds its top corner.
             accent && 'mt-1 self-start',
             // Keeps the menu clear of the facts line that now runs under it.
-            sharesPhoneRow &&
-              'max-sm:group-[:not(:has([data-offline-saved]))]/header:self-start'
+            sharesPhoneRow && 'max-sm:group-[:not(:has([data-offline-saved]))]/header:self-start'
           )}
         >
           {menu}

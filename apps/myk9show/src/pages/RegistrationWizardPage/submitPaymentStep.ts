@@ -61,6 +61,7 @@ import type {
 import type { EntrySubmissionOutcome } from '@/services/database/entries';
 import type { HandledDraftClass } from '@/hooks/pruneFiledDogsFromDraft';
 import { STAFF_ONLY_PAYMENT_METHODS } from '@/components/shows/RegistrationWorkflow/PaymentStep/utils';
+import { isStaffWaitlistOnly } from './registrationCapacity';
 import { getEntrySubmitBlocker } from './entryCloseGuard';
 import { assertStaffCardSubmittable } from './staffCardSubmitGuard';
 import type { StaffCardRequest } from './staffCardHandoff';
@@ -206,21 +207,13 @@ function selectionsOfSelectedDogs(ctx: SubmitPaymentStepContext): ClassSelection
 }
 
 /**
- * MYK9-3666: the method filed. When staff chose the waitlist for every class nothing is due, so no
- * money can have been received; a check is the method that records none.
+ * MYK9-3666: when staff chose the waitlist for every class no payment was asked, so a method picked
+ * before that (a card, the form's money) must not act. A check is the method that records none.
  */
-function filedPaymentMethod(
-  ctx: SubmitPaymentStepContext,
-  selections: ClassSelectionData[]
-): PaymentMethod | undefined {
-  const { paymentMethod } = ctx;
-  if (paymentMethod === 'credit_card' || paymentMethod === 'form_money') return paymentMethod;
-  const lines = selections.flatMap(selection => selection.selectedClasses);
+function withWaitlistOnlyMethod(ctx: SubmitPaymentStepContext): SubmitPaymentStepContext {
   const waitlistOnly =
-    ctx.currentWorkflowMode !== 'exhibitor' &&
-    lines.length > 0 &&
-    lines.every(line => line.fullClassChoice === 'waitlist');
-  return waitlistOnly ? 'check' : paymentMethod;
+    !ctx.drawEntry && isStaffWaitlistOnly(ctx.currentWorkflowMode, selectionsOfSelectedDogs(ctx));
+  return waitlistOnly ? { ...ctx, paymentMethod: 'check' } : ctx;
 }
 
 /** Which fixed sentence a failure falls back to (MYK9-1823). */
@@ -238,7 +231,8 @@ function submitPath(ctx: SubmitPaymentStepContext): EntrySubmitPath {
  * its in-flight latch held, because a second press while Stripe's page loads
  * would refill (and so retire) the cart that page is about to charge.
  */
-export async function submitPaymentStep(ctx: SubmitPaymentStepContext): Promise<boolean> {
+export async function submitPaymentStep(submitted: SubmitPaymentStepContext): Promise<boolean> {
+  const ctx = withWaitlistOnlyMethod(submitted);
   ctx.setIsSubmitting(true);
   let leavingForStripe = false;
   let paperWaivers: PaperWaiverFiling | undefined;
@@ -351,7 +345,7 @@ export async function submitPaymentStep(ctx: SubmitPaymentStepContext): Promise<
       userId: ctx.userId,
       registrationId: ctx.registrationId,
       ownerResolution: ctx.ownerResolution,
-      paymentMethod: filedPaymentMethod(ctx, selections),
+      paymentMethod: ctx.paymentMethod,
       paymentDetails: ctx.paymentDetails,
       classSelections: selectionsOfSelectedDogs(ctx),
       handlerAssignments: ctx.handlerAssignments,

@@ -83,7 +83,7 @@ import { useEntryCloseAvailability } from './useEntryCloseAvailability';
 import { useEntryWindowTimezone } from '@/hooks/useEntryWindowTimezone';
 import { useClassAvailability } from '@/hooks/useClassAvailability';
 import { useOrganizationAgreement } from '@/hooks/queries/useOrganizationAgreement';
-import { getRegistrationCapacityState } from './registrationCapacity';
+import { getRegistrationCapacityState, isStaffWaitlistOnly } from './registrationCapacity';
 import { useShowEntryMethod } from '@/features/registration/useShowEntryMethod';
 import { useDrawPeriodGate } from '@/features/registration/useDrawPeriodGate';
 
@@ -896,9 +896,11 @@ export function useRegistrationWizardState() {
     refetchClassAvailability,
     waitlistClassIds: registrationCapacity.waitlistClassIds,
     blockedClassIds: registrationCapacity.blockedClassIds,
-    // MYK9-2673: the exhibitor's own entry only; staff keep their recording choices.
+    // MYK9-2673: an exhibitor's classes are all full; MYK9-3666: staff chose the waitlist for all.
     waitlistOnly:
-      capacityReady && registrationCapacity.waitlistOnly && currentWorkflowMode === 'exhibitor',
+      currentWorkflowMode === 'exhibitor'
+        ? capacityReady && registrationCapacity.waitlistOnly
+        : isStaffWaitlistOnly(currentWorkflowMode, selectedDogSelections),
     drawEntry,
     entryCloseAvailability,
     entryWindowTimezone,

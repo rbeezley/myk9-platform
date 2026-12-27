@@ -52,6 +52,8 @@ interface OfflineCapacityInput {
   assignments: CapacityAssignment[];
   entries: CapacityEntry[];
   defaultJudgeDayCapacity: number;
+  /** MYK9-3666: the show's total entry limit; at it every class is full, as on the server. */
+  maxTotalEntries?: number | undefined;
 }
 
 function consumesCapacity(entry: CapacityEntry): boolean {
@@ -68,6 +70,7 @@ export function calculateOfflineCapacityOverrides({
   assignments,
   entries,
   defaultJudgeDayCapacity,
+  maxTotalEntries = 0,
 }: OfflineCapacityInput): Record<string, boolean> {
   const classesById = new Map(classes.map(entryClass => [entryClass.id, entryClass]));
   const trialDates = new Map(trials.map(trial => [trial.id, trial.date]));
@@ -77,9 +80,14 @@ export function calculateOfflineCapacityOverrides({
   const judgeDayCounts = new Map<string, number>();
   const judgeDayCapacities = new Map<string, number>();
 
+  let showCount = 0;
+
   for (const entry of consumingEntries) {
     if (!entry.classId) continue;
     classCounts.set(entry.classId, (classCounts.get(entry.classId) ?? 0) + 1);
+    // An entry left in a removed class holds no show spot (show_entry_total_remaining).
+    const trialId = classesById.get(entry.classId)?.trialId;
+    if (trialId && trialDates.has(trialId)) showCount += 1;
   }
 
   for (const assignment of assignments) {
@@ -127,7 +135,10 @@ export function calculateOfflineCapacityOverrides({
         (judgeDayCounts.get(key) ?? 0) >= (judgeDayCapacities.get(key) ?? defaultJudgeDayCapacity)
     );
 
-    overrides[selection.key] = classFull || judgeDayFull;
+    const showFull = maxTotalEntries > 0 && showCount >= maxTotalEntries;
+
+    overrides[selection.key] = classFull || judgeDayFull || showFull;
+    showCount += 1;
     classCounts.set(selection.classId, classCount + 1);
     for (const key of judgeDayKeys) {
       judgeDayCounts.set(key, (judgeDayCounts.get(key) ?? 0) + 1);
@@ -220,6 +231,7 @@ async function loadCapacityInputs(
     assignments,
     entries,
     defaultJudgeDayCapacity: show?.defaultJudgeDayCapacity ?? 125,
+    maxTotalEntries: show?.maxTotalEntries,
   };
 }
 

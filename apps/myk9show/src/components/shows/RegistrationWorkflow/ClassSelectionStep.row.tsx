@@ -75,9 +75,8 @@ export const ClassRow: React.FC<ClassRowProps> = ({
   fullClassChoice,
 }) => {
   const isOpenFull = Boolean(isFull) && !isClassClosed && !isAlreadyEntered;
-  const fullChoice = fullClassChoice ?? (allowsWaitlist ? 'waitlist' : undefined);
   const isWaitlistRequest =
-    isOpenFull && (onFullClassChoice ? fullChoice === 'waitlist' : allowsWaitlist);
+    isOpenFull && (onFullClassChoice ? fullClassChoice === 'waitlist' : allowsWaitlist);
   const isCartPending = Boolean(cartBlockedReason);
   const isChecked = isSelected || isAlreadyEntered;
   const descriptionId = `chip-reason-${classId}`;
@@ -189,7 +188,7 @@ export const ClassRow: React.FC<ClassRowProps> = ({
           <FullClassChoiceField
             classId={classId}
             subject={`${namePrefix} ${element} ${displayLabel}`.trim()}
-            value={fullChoice}
+            value={fullClassChoice}
             allowsWaitlist={allowsWaitlist}
             onChange={choice => onFullClassChoice(classId, choice)}
           />

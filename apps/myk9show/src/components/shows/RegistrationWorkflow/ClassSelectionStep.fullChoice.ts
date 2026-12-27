@@ -52,20 +52,29 @@ export function withDefaultFullChoice(
   return setFullClassChoice(selections, dogId, classId, choice);
 }
 
-/** The class has room now, so there is no waitlist to join: drops choices that no longer apply. */
-export function clearOpenedWaitlistChoices(
+/**
+ * Keeps each choice true to the server's latest answer, so the row, the total and Save agree. A
+ * class that filled after it was picked goes to the waitlist, the choice the row then shows; one
+ * that has room again drops its waitlist choice and shows its fee. Never call this with the
+ * device's own counts: they can miss entries, and would turn a waitlist request into an entry.
+ */
+export function reconcileWaitlistChoices(
   selections: ClassSelectionData[],
   availability: ReadonlyMap<string, ClassAvailabilityEntry>
 ): ClassSelectionData[] {
-  const opened = (cls: ClassSelectionData['selectedClasses'][number]) =>
-    cls.fullClassChoice === 'waitlist' && availability.get(cls.classId)?.isFull === false;
-  if (!selections.some(selection => selection.selectedClasses.some(opened))) return selections;
-  return selections.map(selection => ({
+  let changed = false;
+  const reconciled = selections.map(selection => ({
     ...selection,
-    selectedClasses: selection.selectedClasses.map(cls =>
-      opened(cls) ? { ...cls, fullClassChoice: undefined } : cls
-    ),
+    selectedClasses: selection.selectedClasses.map(cls => {
+      const now = availability.get(cls.classId);
+      const filled = !cls.fullClassChoice && now?.isFull === true && now.allowsWaitlist;
+      const opened = cls.fullClassChoice === 'waitlist' && now?.isFull === false;
+      if (!filled && !opened) return cls;
+      changed = true;
+      return { ...cls, fullClassChoice: filled ? ('waitlist' as const) : undefined };
+    }),
   }));
+  return changed ? reconciled : selections;
 }
 
 /**

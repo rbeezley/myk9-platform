@@ -280,20 +280,56 @@ describe('submitShowRegistration', () => {
       expect(params.deps.submitShowEntries).not.toHaveBeenCalled();
     });
 
-    it('MYK9-3666: a class put on the waitlist is not money received', async () => {
-      const params = makeParams({ paymentMethod: 'secretary_paid', paymentDetails: {} });
-      params.classSelections = params.classSelections.map(selection => ({
-        ...selection,
-        selectedClasses: selection.selectedClasses.map(cls => ({
-          ...cls,
-          fullClassChoice: 'waitlist' as const,
-        })),
-      }));
+    describe('MYK9-3666: a class staff put on the waitlist', () => {
+      const waiting = {
+        dogId: 'dog-1',
+        classId: 'class-2',
+        outcome: 'waitlisted' as const,
+        entryId: null,
+        waitlistEntryId: 'wait-1',
+        waitlistPosition: 1,
+        feeCents: 0,
+        capacityOverride: false,
+        denialReason: null,
+      };
+      const withWaitlist = (own: { classId: string }[]) => {
+        const params = makeParams({ paymentMethod: 'secretary_paid', paymentDetails: {} });
+        params.paymentDetails = { receivedMethod: 'cash' } as never;
+        params.classes = [{ id: 'class-1' }, { id: 'class-2' }];
+        params.classSelections = [
+          {
+            ...params.classSelections[0]!,
+            selectedClasses: [...own, { classId: 'class-2', fullClassChoice: 'waitlist' }],
+          },
+        ];
+        params.deps.joinPaperWaitlists = vi.fn().mockResolvedValue([waiting]);
+        return params;
+      };
 
-      await submitShowRegistration(params);
+      it('is never sent with the entries the money pays for', async () => {
+        const params = withWaitlist([{ classId: 'class-1' }]);
+        const result = await submitShowRegistration(params);
 
-      const call = vi.mocked(params.deps.submitShowEntries!).mock.calls[0]![0];
-      expect(call).not.toHaveProperty('payment');
+        const sent = vi.mocked(params.deps.submitShowEntries!).mock.calls[0]![0];
+        expect(sent.entries.map(entry => entry.classId)).toEqual(['class-1']);
+        expect(sent.payment?.method).toBe('cash');
+        expect(params.deps.joinPaperWaitlists).toHaveBeenCalledWith([
+          expect.objectContaining({ dogId: 'dog-1', classId: 'class-2' }),
+        ]);
+        expect(result).toMatchObject({
+          entryOutcomes: [{ classId: 'class-1', outcome: 'created' }, waiting],
+        });
+      });
+
+      it('alone, sends no entry and claims no armband', async () => {
+        const params = withWaitlist([]);
+        const result = await submitShowRegistration(params);
+
+        expect(params.deps.submitShowEntries).not.toHaveBeenCalled();
+        expect(params.deps.claimNextArmband).not.toHaveBeenCalled();
+        expect(result).toMatchObject({ entryOutcomes: [waiting] });
+        expect(result).not.toHaveProperty('createdEntryOutcomes');
+      });
     });
 
     it('sends no payment for a $0 entry and keeps the secretary_paid label', async () => {

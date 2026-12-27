@@ -181,6 +181,23 @@ describe('ClassSelectionStep: a full class for staff (MYK9-3666)', () => {
     expect(saved.mock.lastCall?.[0][0]?.selectedClasses).toHaveLength(1);
   });
 
+  it('puts a class that filled after it was picked on the waitlist, as its row then says', async () => {
+    serverSays({ isFull: true, allowsWaitlist: true });
+    render(<Harness initial={picked()} />);
+    await waitFor(() => expect(choice()).toBe('waitlist'));
+    expect(screen.getByText('On your waitlist request')).toBeInTheDocument();
+  });
+
+  it('keeps a waitlist choice when only this device thinks the class has room', async () => {
+    act(() => onlineManager.setOnline(false));
+    serverSays({ isFull: false, allowsWaitlist: true });
+    mocks.lookingFull.mockResolvedValue([]);
+    render(<Harness initial={picked('waitlist')} />);
+    await waitFor(() => expect(mocks.lookingFull).toHaveBeenCalled());
+    await screen.findByRole('checkbox');
+    expect(choice()).toBe('waitlist');
+  });
+
   it('with no internet, says the class looks full and enters the dog over the limit', async () => {
     act(() => onlineManager.setOnline(false));
     serverSays({ isFull: false, allowsWaitlist: true });

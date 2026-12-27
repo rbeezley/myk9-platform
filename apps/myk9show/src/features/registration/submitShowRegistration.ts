@@ -161,10 +161,12 @@ export async function submitShowRegistration({
     showFeeInfo,
     chargeJuniorFee
   );
-  // MYK9-3666: a class staff put on the waitlist costs nothing until a spot is offered.
-  const feesDue = entryInputs
-    .filter(entry => !entry.joinWaitlist)
-    .map(entry => entry.registrationData.entryFee ?? 0);
+  // MYK9-3666: a class staff put on the waitlist costs nothing until a spot is offered, and is
+  // never sent with the entries, where a spot opening meanwhile would make it a paid one.
+  const waitlistInputs =
+    submissionSource === 'organizer' ? entryInputs.filter(entry => entry.joinWaitlist) : [];
+  const payableInputs = entryInputs.filter(entry => !waitlistInputs.includes(entry));
+  const feesDue = payableInputs.map(entry => entry.registrationData.entryFee ?? 0);
   const feeTotal = feesDue.reduce((sum, fee) => sum + fee, 0);
   // MYK9-2149: "Use the money already on this form (take nothing now)". Nothing changed
   // hands, so no payment and no method are sent (cash or check would be stamped on a
@@ -205,11 +207,11 @@ export async function submitShowRegistration({
   let armbandFailures: ArmbandAssignmentFailure[] = [];
   let submissionOutcomes: EntrySubmissionOutcome[] | undefined;
 
-  if (entryInputs.length > 0) {
+  if (payableInputs.length > 0) {
     const rpcResult = await resolvedDeps.submitShowEntries({
       showId,
       registrationId: enrollment.dbRegistrationId,
-      entries: entryInputs.map(entry => ({
+      entries: payableInputs.map(entry => ({
         dogId: entry.dogId,
         classId: entry.classId,
         handlerId: entry.registrationData.handlerId,
@@ -242,11 +244,7 @@ export async function submitShowRegistration({
     });
     if (!isStillActive(isActive)) return { aborted: true };
 
-    submissionOutcomes =
-      submissionSource === 'organizer'
-        ? await resolvedDeps.joinPaperWaitlists(rpcResult.outcomes, entryInputs)
-        : rpcResult.outcomes;
-    if (!isStillActive(isActive)) return { aborted: true };
+    submissionOutcomes = rpcResult.outcomes;
     const createdAny = rpcResult.outcomes.some(outcome => outcome.outcome === 'created');
 
     // MYK9-1634: the RPC already set the form's total and payment status in the
@@ -276,6 +274,12 @@ export async function submitShowRegistration({
         }));
       if (!isStillActive(isActive)) return { aborted: true };
     }
+  }
+
+  if (waitlistInputs.length > 0) {
+    const waitlisted = await resolvedDeps.joinPaperWaitlists(waitlistInputs);
+    if (!isStillActive(isActive)) return { aborted: true };
+    submissionOutcomes = [...(submissionOutcomes ?? []), ...waitlisted];
   }
 
   // The confirmation and receipts total the committed `fee_cents` of the outcomes

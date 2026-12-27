@@ -50,7 +50,7 @@ import { OwnerAddressFillDialog, type OwnerAddressFillTarget } from './OwnerAddr
 import '@/styles/myk9-registration-workflow.css';
 import { buildAvailabilityMap, isAvailabilityUnreadable } from './ClassSelectionStep.availability';
 import {
-  clearOpenedWaitlistChoices,
+  reconcileWaitlistChoices,
   setFullClassChoice,
   useDeviceAvailability,
   withDefaultFullChoice,
@@ -380,9 +380,17 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
   });
 
   useEffect(() => {
-    const current = clearOpenedWaitlistChoices(classSelections, availabilityMap);
+    if (!isStaffWorkflow || drawEntry || savesOnDevice) return;
+    const current = reconcileWaitlistChoices(classSelections, availabilityMap);
     if (current !== classSelections) onSelectionChange(current);
-  }, [classSelections, availabilityMap, onSelectionChange]);
+  }, [
+    isStaffWorkflow,
+    drawEntry,
+    savesOnDevice,
+    classSelections,
+    availabilityMap,
+    onSelectionChange,
+  ]);
 
   // MYK9-2985: only the exhibitor flow renders the Try again alert, so only it may
   // tell the wizard to point at it; staff get no dead-end footer.

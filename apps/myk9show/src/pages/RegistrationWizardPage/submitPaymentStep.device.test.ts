@@ -5,6 +5,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { onlineManager } from '@tanstack/react-query';
 import type { SubmitPaymentStepContext } from './submitPaymentStep';
+import { ENTRY_SUBMIT_FAILED } from '@/features/registration/entrySubmitErrorCopy';
 import { submitPaymentStep } from './submitPaymentStep';
 import {
   CARD_DOG_UNSENT_MESSAGE,
@@ -107,7 +108,9 @@ describe('one Add entry, with or without internet (MYK9-3666)', () => {
     mocks.submitOfflineLateEntry.mockResolvedValue({
       armbandAssignments: [{ dogId: 'dog-1', armband: '13' }],
       entryIds: ['entry-1'],
-      entryOutcomes: [{ dogId: 'dog-1', classId: 'class-1', outcome: 'created' }],
+      entryOutcomes: [
+        { dogId: 'dog-1', classId: 'class-1', outcome: 'created', capacityOverride: true },
+      ],
     });
   });
 
@@ -139,6 +142,10 @@ describe('one Add entry, with or without internet (MYK9-3666)', () => {
     expect(mocks.submitShowRegistration).not.toHaveBeenCalled();
     expect(ctx.setRegistrationNumber).toHaveBeenCalledWith('LOCAL-ENTRY1');
     expect(ctx.setArmbandAssignments).toHaveBeenCalledWith([{ dogId: 'dog-1', armband: '13' }]);
+    // Entered over the limit: the receipt says so.
+    expect(ctx.setEntryOutcomes).toHaveBeenCalledWith([
+      expect.objectContaining({ capacityOverride: true, outcome: 'created' }),
+    ]);
     expect(ctx.cart.clearCart).not.toHaveBeenCalled();
     // MYK9-1930: the same pass uploads the entry and pulls the show's entries back.
     expect(ctx.triggerSync).toHaveBeenCalledWith([{ name: 'entries', scopeId: 'show-1' }]);
@@ -193,9 +200,13 @@ describe('one Add entry, with or without internet (MYK9-3666)', () => {
   it.each([
     ['no choice', undefined],
     ['"Payment received", which the page starts on', 'secretary_paid' as const],
+    ['a card picked before', 'credit_card' as const],
+    ['the form money picked before', 'form_money' as const],
   ])('online, a waitlist-only entry records no money with %s', async (_label, paymentMethod) => {
+    const setStaffCardRequest = vi.fn();
     const { ctx } = staffEntry({
       paymentMethod,
+      setStaffCardRequest,
       classSelections: [
         {
           dogId: 'dog-1',
@@ -208,6 +219,8 @@ describe('one Add entry, with or without internet (MYK9-3666)', () => {
     expect(mocks.submitShowRegistration).toHaveBeenCalledWith(
       expect.objectContaining({ paymentMethod: 'check' })
     );
+    // No card is asked for on the receipt either.
+    expect(setStaffCardRequest).toHaveBeenCalledWith(null);
   });
 
   describe('a dog added here that has not uploaded yet', () => {
@@ -299,6 +312,15 @@ describe('one Add entry, with or without internet (MYK9-3666)', () => {
       expect(second).toBeTruthy();
       expect(second).not.toBe(first);
     });
+  });
+
+  it('a device save that fails shows the fixed sentence, never the raw error', async () => {
+    goOffline();
+    mocks.submitOfflineLateEntry.mockRejectedValueOnce(new Error('Failed to add entry'));
+    const { ctx } = staffEntry();
+    await submitPaymentStep(ctx);
+    expect(mocks.notifyError).toHaveBeenCalledTimes(1);
+    expect(mocks.notifyError).toHaveBeenCalledWith(ENTRY_SUBMIT_FAILED.organizerSubmit);
   });
 
   // The device save stops before anything is written when this device cannot read what it needs.

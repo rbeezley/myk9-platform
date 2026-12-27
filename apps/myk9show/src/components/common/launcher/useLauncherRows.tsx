@@ -182,6 +182,7 @@ export function useLauncherRows(
           ...optional('badge', action.badge),
           ...optional('badgeTone', action.badgeTone),
           ...optional('destructive', action.destructive),
+          ...optional('typedOnly', action.typedOnly),
           // A show tool she may star into My Tools (MYK9-3255), on the show's own menu only.
           ...(isShowToolsMenu && isFavoriteEligible(action) ? { favoriteId: action.id } : {}),
           ...optional('roleLocked', action.roleLocked),

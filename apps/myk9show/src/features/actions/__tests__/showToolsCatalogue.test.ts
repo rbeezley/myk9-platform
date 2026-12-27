@@ -249,3 +249,57 @@ describe('the Random draw row (MYK9-3423)', () => {
     expect(row({ run: true })?.description).toBe('View draw results and waitlist order');
   });
 });
+
+describe('the shorter menu (MYK9-3660)', () => {
+  const rows = () => resolveAt(TAB_PATHS[1]!);
+  const listed = () => rows().filter(a => !a.typedOnly);
+
+  it('leaves these to search, so nothing is lost and the menu is shorter', () => {
+    expect(
+      rows()
+        .filter(a => a.typedOnly)
+        .map(a => a.label)
+    ).toEqual([
+      'Email delivery status',
+      'Add or manage judges',
+      'Entry fees',
+      'Day-of entries',
+      'Club waivers',
+      'Ribbon counts',
+      'Results sheet',
+      'Armband labels',
+      'Financial report',
+    ]);
+    expect(listed().map(a => a.label)).toContain('More reports and labels');
+    expect(listed().find(a => a.id === 'show-tool-all-reports')?.href).toBe(
+      `/shows/${SHOW_ID}/reports`
+    );
+  });
+
+  it('keeps Add late entry, Registration number needed, Add trial and Add classes listed', () => {
+    const labels = listed().map(a => a.label);
+    for (const label of [
+      'Add late entry',
+      'Registration number needed',
+      'Add trial',
+      'Add classes',
+    ]) {
+      expect(labels).toContain(label);
+    }
+  });
+
+  it.each([
+    ['judges', 'show-tool-judges'],
+    ['select classes', 'show-select-classes'],
+    ['entry limits', 'show-tool-entry-limits'],
+    ['judge limits', 'show-tool-entry-limits'],
+  ])('still finds a renamed row by its old words: %s', (query, id) => {
+    const searchable = rows().map(a => ({
+      id: a.id,
+      label: a.label,
+      keywords: [...(a.aliases ?? []), ...(a.description ? [a.description] : [])],
+      kind: 'action' as const,
+    }));
+    expect(rankLauncherRows(searchable, query)[0]?.id).toBe(id);
+  });
+});

@@ -162,6 +162,8 @@ export interface AppAction {
    * user will type that the label deliberately does not carry (MYK9-672).
    */
   aliases?: readonly string[];
+  /** Left out of the menu until the viewer types (MYK9-3660); search and My Tools still offer it. */
+  typedOnly?: true;
 }
 
 export type ActionRouteContext =

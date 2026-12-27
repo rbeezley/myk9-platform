@@ -82,6 +82,19 @@ describe('printed-sheet read during a first sync', () => {
     await waitFor(() => expect(mocks.read).toHaveBeenCalledTimes(2));
   });
 
+  // MYK9-3643: Safari 14.1 to 15.3 has AbortSignal but not throwIfAborted.
+  it('reads on a browser without AbortSignal.throwIfAborted', async () => {
+    const original = AbortSignal.prototype.throwIfAborted;
+    Reflect.deleteProperty(AbortSignal.prototype, 'throwIfAborted');
+    try {
+      vi.mocked(replicatedEntriesTable.whenShowSyncSettles).mockReturnValue(null);
+      render(<Probe />);
+      await waitFor(() => expect(mocks.read).toHaveBeenCalledWith('show-1'));
+    } finally {
+      AbortSignal.prototype.throwIfAborted = original;
+    }
+  });
+
   it.each([
     ['the show has synced before', () => mocks.synced.mockResolvedValue(true)],
     ['the device is offline', () => onlineManager.setOnline(false)],

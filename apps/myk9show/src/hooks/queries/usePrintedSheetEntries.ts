@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { abortReason } from '@myk9/replication';
 import { getTrialsByShow } from '@/services/database/trials';
 import {
   replicatedArmbandsTable,
@@ -99,7 +100,8 @@ export function usePrintedSheetEntries(showId: string) {
       // MYK9-3643: a read during the show's first sync would download the whole show itself.
       await waitForFirstShowSync(showId);
       // A later notice replaced this read while it waited; only the newest one reads.
-      signal.throwIfAborted();
+      // Not `throwIfAborted`: Safari 14.1 to 15.3, which the build targets, lacks it.
+      if (signal.aborted) throw abortReason(signal);
       const readRows = async () => {
         const { data, error } = await getEntriesByShowFromReplication(showId);
         if (error) throw error;

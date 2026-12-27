@@ -51,4 +51,24 @@ describe('registrationToEntries', () => {
       })
     );
   });
+
+  it('marks only the classes staff chose to enter over the limit (MYK9-3666)', () => {
+    const entries = registrationToEntries(
+      'show-1',
+      [
+        {
+          dogId: 'dog-1',
+          trialId: 'trial-1',
+          selectedClasses: [
+            { classId: 'class-1', fullClassChoice: 'enter' },
+            { classId: 'class-2', fullClassChoice: 'waitlist' },
+            { classId: 'class-3' },
+          ],
+        },
+      ],
+      {},
+      []
+    );
+    expect(entries.map(entry => entry.overEntryLimit)).toEqual([true, undefined, undefined]);
+  });
 });

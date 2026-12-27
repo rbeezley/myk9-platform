@@ -13,6 +13,10 @@ export const CAPACITY_UNREADABLE =
 export const STRUCTURE_NOT_LOADED =
   "This show's classes haven't finished loading on this device. Connect to the internet and try again.";
 
+/** MYK9-3666: a line goes over a limit on this device and the secretary has not said to enter it. */
+export const LOOKS_FULL_UNANSWERED =
+  'A class in this entry looks full on this device, so nothing was saved. Go back to Classes and choose Enter anyway, or wait a moment and save again.';
+
 /** The show's entries could not be read on this device before run order was assigned. */
 export const SHOW_ENTRIES_UNREADABLE =
   "We couldn't read this show's entries on this device. Restart the app and try again.";

@@ -1,0 +1,5 @@
+{
+  "issue": "MYK9-3666",
+  "kb": 10,
+  "reason": "One Add entry page with the full-class choice. With 8 KB, a local build of PR 6054 merged with main 47d7f76cd measured 13289.7 KB against a 13289.2 KB budget."
+}

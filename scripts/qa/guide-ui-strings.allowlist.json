@@ -162,7 +162,13 @@
     "Want judges to score on their phones",
     "keep working offline",
     "Rings",
-    "Today on My Shows"
+    "Today on My Shows",
+    "When a class is full, you choose",
+    "With no internet",
+    "A card cannot be taken",
+    "There is no waitlist to join",
+    "The money already on a form cannot be used",
+    "If the internet drops while an entry is being sent"
   ],
   "unreachable": {
     "docs/user-guides/club-admin-guide.md": [
@@ -1183,6 +1189,14 @@
       {
         "text": "Open venue details",
         "why": "not-yet-walked"
+      },
+      {
+        "text": "Join the waitlist",
+        "why": "unreachable"
+      },
+      {
+        "text": "Enter anyway, over the limit",
+        "why": "unreachable"
       },
       {
         "text": "Jump to section",

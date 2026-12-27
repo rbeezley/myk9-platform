@@ -112,7 +112,7 @@ The **Edit show** button beside the show's name opens the show's edit panel. It 
 
 **Three jobs stay with the trial secretary:**
 
-- **Typing in entries on someone's behalf.** **Add entry** and **Add late entry** (both under **Show tools**) are shown to you greyed out, with the reason **"Trial secretary access only"** — visible, so you can see they exist, but not yours to use.
+- **Typing in entries on someone's behalf.** **Add entry** (under **Show tools**) is shown to you greyed out, with the reason **"Trial secretary access only"** — visible, so you can see it exists, but not yours to use.
 - **Entering scores from paper.** **Score this class**, in the class's **⋯** menu on **Show Desk**, is greyed out for the same reason. Scoring belongs to the judge and the secretary; once a class is complete you can read its scores on **Show Desk**: click the class and they show under its checklist.
 - **Volunteer scheduling.** **Volunteers** under **Show tools**, which goes straight to volunteer scheduling, is greyed out for the same reason; the scheduling page itself is the secretary's. A new show has no **Volunteers** row at all until volunteer tracking is switched on (below).
 

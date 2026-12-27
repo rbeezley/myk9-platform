@@ -17,7 +17,8 @@ type Outcome = { dogId: string; classId: string; outcome: 'created' | 'waitliste
 
 async function finish(
   entryOutcomes: Outcome[] | undefined,
-  drawFiled: { dogId: string; classId: string }[] | null = null
+  drawFiled: { dogId: string; classId: string }[] | null = null,
+  registrationNumber?: string
 ) {
   const state = {
     canProceed: () => true,
@@ -25,9 +26,9 @@ async function finish(
     submittingRef: { current: false },
     currentStep: 3,
     showId: 'show-1',
-    isLateEntryMode: false,
     entryOutcomes,
     drawFiled,
+    registrationNumber,
     ownerResolution: { ok: true, ownerId: 'person-1' },
     markStepComplete: vi.fn(),
     navigate: vi.fn(),
@@ -84,5 +85,12 @@ describe('handleNext last step toast (MYK9-2159)', () => {
   it('still confirms a normal submission with no surfaced outcomes', async () => {
     await finish(undefined);
     expect(notifications.success).toHaveBeenCalledWith('Entry submitted successfully');
+  });
+
+  it('says an entry saved on this device uploads later, not that it was submitted (MYK9-3666)', async () => {
+    await finish([outcome('created')], null, 'LOCAL-ABC12345');
+    expect(notifications.success).toHaveBeenCalledWith(
+      'Entry saved on this device. It uploads on its own once you are online.'
+    );
   });
 });

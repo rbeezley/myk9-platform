@@ -207,8 +207,9 @@ describe('the launcher browse view (MYK9-2754)', () => {
       'Assign judges, change entry fees and more'
     );
     expect(option('show-settings')).toHaveTextContent('Judges, dates, fees, venue, premium');
-    expect(option('show-add-mail-in-entry')).toHaveTextContent('Mail-in or phone, new dogs too');
-    expect(option('show-tool-late-entry')).toHaveTextContent('After entries close. Saves offline');
+    expect(option('show-add-mail-in-entry')).toHaveTextContent(
+      'Mail-in, phone or late, new dogs too'
+    );
   });
 
   it('ends a row with its registry badge', () => {

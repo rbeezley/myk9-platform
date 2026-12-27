@@ -40,7 +40,7 @@ function resolveFor(
   roles: UserRole[],
   staffWorkflow: boolean,
   paymentMethod: PaymentMethod | '' = 'credit_card',
-  offlineFirst = false,
+  savesOnDevice = false,
   formHoldsMoney = false
 ) {
   mocks.useAuthContext.mockReturnValue({
@@ -58,7 +58,7 @@ function resolveFor(
   return renderHook(() =>
     usePaymentMethodResolution(SHOW_ID, paymentMethod, {
       staffWorkflow,
-      offlineFirst,
+      savesOnDevice,
       formHoldsMoney,
     })
   ).result.current;
@@ -121,7 +121,7 @@ describe('usePaymentMethodResolution: card on a staff member’s own entry', () 
     expect(resolveFor([UserRole.SECRETARY], false).staffCardAvailable).toBe(false);
   });
 
-  it('clears a restored staff card on the show-desk late entry, saying why', () => {
+  it('clears a restored staff card with no internet, saying why', () => {
     const late = resolveFor([UserRole.SECRETARY], true, 'credit_card', true);
     expect(late.staffCardAvailable).toBe(false);
     expect(late.effectivePaymentMethod).toBe('');

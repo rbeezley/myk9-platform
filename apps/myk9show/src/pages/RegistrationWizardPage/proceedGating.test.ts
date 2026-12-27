@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import {
   CART_OPEN_FAILED_REASON,
+  FULL_CHOICE_PAYMENT_REASON,
+  FULL_CHOICE_REASON,
   CLASS_COPY_BUSY_REASON,
   handlerClashIsBlocking,
   PAYMENT_METHOD_SETTLING_REASON,
@@ -59,6 +61,12 @@ describe('proceedBlockedReason', () => {
   });
 
   describe('class-selection', () => {
+    it('waits for the choice on a full class (MYK9-3666)', () => {
+      expect(
+        proceedBlockedReason(ctx({ stepId: 'class-selection', fullChoiceUnanswered: true }))
+      ).toBe(FULL_CHOICE_REASON);
+    });
+
     it('blocks while a same-class handler question is unanswered (MYK9-2021)', () => {
       expect(
         proceedBlockedReason(ctx({ stepId: 'class-selection', unansweredHandlerClashCount: 1 }))
@@ -364,5 +372,28 @@ describe('club waivers on Payment (MYK9-3064)', () => {
 
   it('no waiver reason, no block', () => {
     expect(proceedBlockedReason(ctx({ stepId: 'payment', waiversBlockedReason: null }))).toBeNull();
+  });
+});
+
+describe('proceedBlockedReason: asked again on Payment (MYK9-3666)', () => {
+  const payment = (overrides: Partial<ProceedGatingContext>) =>
+    proceedBlockedReason(ctx({ stepId: 'payment', ...overrides }));
+
+  it('sends her back to Classes for a class that filled or opened', () => {
+    expect(payment({ fullChoiceUnanswered: true })).toBe(FULL_CHOICE_PAYMENT_REASON);
+  });
+
+  it('waits while the classes are being checked', () => {
+    expect(payment({ checkingClasses: true, fullChoiceUnanswered: true })).toBe(
+      'Checking class availability. Please wait, then try again.'
+    );
+  });
+
+  it('says why a payment cannot be taken without the server, once one is picked', () => {
+    expect(payment({ needsServerReason: 'Not yet.' })).toBe('Not yet.');
+    expect(payment({ needsServerReason: 'Not yet.', hasPaymentMethod: false })).toBe(
+      'Choose a payment method to continue.'
+    );
+    expect(payment({ needsServerReason: null })).toBeNull();
   });
 });

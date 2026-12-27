@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { calculateOfflineCapacityOverrides } from './offlineCapacityOverride';
+import { countOfflineEntry } from './offlineCapacityOverride';
+
+const calculateOfflineCapacityOverrides = (input: Parameters<typeof countOfflineEntry>[0]) =>
+  countOfflineEntry(input).overrides;
 
 const classes = [
   { id: 'class-1', trialId: 'trial-1', maxEntries: 10 },
@@ -63,6 +66,51 @@ describe('calculateOfflineCapacityOverrides', () => {
     });
 
     expect(overrides['dog-1|class-1']).toBe(true);
+  });
+
+  // MYK9-3666: as show_entry_total_reached does on the server.
+  it.each([
+    ['at', 2, true],
+    ['below', 3, false],
+    ['with no', undefined, false],
+  ])(
+    '%s the show total, a class with room of its own reads full: %#',
+    (_l, maxTotalEntries, full) => {
+      const overrides = calculateOfflineCapacityOverrides({
+        selections: [{ key: 'dog-1|class-1', classId: 'class-1' }],
+        classes: [...classes, { id: 'other-show', trialId: 'trial-9' }],
+        trials,
+        assignments: [],
+        entries: [
+          { classId: 'class-1', entryStatus: 'confirmed' },
+          { classId: 'class-2', entryStatus: 'paid' },
+          { classId: 'class-2', entryStatus: 'withdrawn' },
+          { classId: 'removed-class', entryStatus: 'paid' },
+          { classId: 'other-show', entryStatus: 'paid' },
+        ],
+        defaultJudgeDayCapacity: 125,
+        maxTotalEntries,
+      });
+
+      expect(overrides['dog-1|class-1']).toBe(full);
+    }
+  );
+
+  it('the entries of one save use up the show total between them', () => {
+    const overrides = calculateOfflineCapacityOverrides({
+      selections: [
+        { key: 'a', classId: 'class-1' },
+        { key: 'b', classId: 'class-2' },
+      ],
+      classes,
+      trials,
+      assignments: [],
+      entries: [],
+      defaultJudgeDayCapacity: 125,
+      maxTotalEntries: 1,
+    });
+
+    expect(overrides).toEqual({ a: false, b: true });
   });
 
   it('does not mark an available class or count inactive entries', () => {
@@ -138,5 +186,43 @@ describe('calculateOfflineCapacityOverrides', () => {
     });
 
     expect(overrides['dog-1|class-1']).toBe(false);
+  });
+
+  // MYK9-3666: the class step and the save list the lines in their own order.
+  it('counts lines chosen over the limit last, whatever order they come in', () => {
+    const counts = {
+      classes: [{ id: 'class-1', trialId: 'trial-1', maxEntries: 1 }],
+      trials,
+      assignments: [],
+      entries: [],
+      defaultJudgeDayCapacity: 125,
+    };
+    const chosen = { key: 'chosen', classId: 'class-1', overLimitChosen: true };
+    const plain = { key: 'plain', classId: 'class-1' };
+    for (const selections of [
+      [chosen, plain],
+      [plain, chosen],
+    ]) {
+      expect(countOfflineEntry({ ...counts, selections }).overrides).toEqual({
+        plain: false,
+        chosen: true,
+      });
+    }
+  });
+
+  it('says a class is full once this entry takes its last spot', () => {
+    const counts = {
+      classes: [{ id: 'class-1', trialId: 'trial-1', maxEntries: 1 }],
+      trials,
+      assignments: [],
+      entries: [],
+      defaultJudgeDayCapacity: 125,
+    };
+    expect(countOfflineEntry({ ...counts, selections: [] }).isFull('class-1')).toBe(false);
+    expect(
+      countOfflineEntry({ ...counts, selections: [{ key: 'a', classId: 'class-1' }] }).isFull(
+        'class-1'
+      )
+    ).toBe(true);
   });
 });

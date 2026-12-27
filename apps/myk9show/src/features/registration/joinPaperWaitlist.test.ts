@@ -1,0 +1,92 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { getEntrySubmissionDenialMessage } from '@/components/shows/RegistrationWorkflow/entrySubmissionOutcomes';
+import type { ShowEntryInput } from '@/store/entry-store-types';
+import { joinPaperWaitlists } from './joinPaperWaitlist';
+
+const rpc = vi.hoisted(() => vi.fn());
+vi.mock('@/lib/supabase', () => ({ supabase: { rpc } }));
+
+const line = (classId = 'class-1') =>
+  ({
+    classId,
+    dogId: 'dog-1',
+    registrationData: { handlerId: 'person-1', handler: 'Dana Whitcomb' },
+    joinWaitlist: true,
+  }) as ShowEntryInput;
+
+describe('joinPaperWaitlists: classes staff put on the waitlist (MYK9-3666)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    rpc.mockResolvedValue({ data: { id: 'wait-1', position: 3 }, error: null });
+  });
+
+  it('queues the dog as a mail-in row, needing no owner account, and reports its place', async () => {
+    const [settled] = await joinPaperWaitlists([line()]);
+
+    expect(rpc).toHaveBeenCalledWith('add_to_waitlist', {
+      p_class_id: 'class-1',
+      p_exhibitor_id: null,
+      p_dog_id: 'dog-1',
+      p_joined_via: 'mail_in',
+      p_handler_id: 'person-1',
+      p_handler_name: 'Dana Whitcomb',
+    });
+    expect(settled).toMatchObject({
+      outcome: 'waitlisted',
+      waitlistEntryId: 'wait-1',
+      waitlistPosition: 3,
+      feeCents: 0,
+    });
+  });
+
+  it("says so when the dog already holds a spot from someone's own online request", async () => {
+    rpc.mockResolvedValue({
+      data: { id: 'wait-9', position: 1, exhibitor_id: 'profile-2', joined_via: 'online' },
+      error: null,
+    });
+
+    const [outcome] = await joinPaperWaitlists([line()]);
+
+    expect(outcome).toMatchObject({ outcome: 'denied', waitlistEntryId: null });
+    expect(getEntrySubmissionDenialMessage(outcome!)).toBe(
+      'is already on the waitlist from an online request, so no spot was added.'
+    );
+  });
+
+  it('counts a spot the desk already added, linked to an account or not, as joined', async () => {
+    rpc.mockResolvedValue({
+      data: { id: 'wait-9', position: 1, exhibitor_id: 'profile-2', joined_via: 'mail_in' },
+      error: null,
+    });
+
+    expect(await joinPaperWaitlists([line()])).toMatchObject([
+      { outcome: 'waitlisted', waitlistEntryId: 'wait-9' },
+    ]);
+  });
+
+  it.each([
+    [
+      'The waitlist is full. Raise the waitlist size in Waitlist settings to add this dog: X',
+      'could not join the waitlist because the waitlist is full.',
+    ],
+    [
+      'The waitlist has closed (it ends no later than entries do). Add this dog as a late entry instead: X',
+      'could not join the waitlist because the waitlist has closed.',
+    ],
+    [
+      'Only show secretaries may create mail-in waitlist rows',
+      'was not added to the waitlist. Only a show secretary can add it.',
+    ],
+    ['TypeError: Failed to fetch', 'was not added to the waitlist. Use Add entry to try again.'],
+  ])('after "%s", says what happened and still queues the next class', async (message, said) => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    rpc.mockResolvedValueOnce({ data: null, error: { message } });
+
+    const [refused, next] = await joinPaperWaitlists([line(), line('class-2')]);
+
+    expect(refused).toMatchObject({ classId: 'class-1', outcome: 'denied', entryId: null });
+    expect(getEntrySubmissionDenialMessage(refused!)).toBe(said);
+    expect(next).toMatchObject({ classId: 'class-2', outcome: 'waitlisted' });
+    logged.mockRestore();
+  });
+});

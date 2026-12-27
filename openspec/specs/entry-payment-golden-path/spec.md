@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Entry start, dog selection, payment, confirmation, and late-entry flows share
+Entry start, dog selection, payment and confirmation flows share
 the existing registration wizard, cart, checkout, Show Desk, and confirmation
 surfaces. Role-specific entry paths route users into the right mode without
 duplicating the underlying workflow.
@@ -25,11 +25,23 @@ The system SHALL route entry-start actions through the existing registration wiz
 - **THEN** the system SHALL route them to `/secretary/register/:showId`
 - **AND** the system SHALL use a secretary workflow mode with on-behalf controls
 
-#### Scenario: Show Desk starts late entry
+#### Scenario: Secretary adds a late or day-of entry
 
-- **WHEN** a secretary starts a late or day-of entry from Show Desk
-- **THEN** the system SHALL route them to `/secretary/register/:showId?source=show-desk&entryMode=late`
-- **AND** the system SHALL show late-entry context without creating a separate late-entry form
+- **WHEN** a secretary adds an entry after entries close or on show day
+- **THEN** the system SHALL use the same `/secretary/register/:showId` workflow, with no separate late-entry action or mode
+- **AND** an old link carrying `entryMode=late` SHALL open that same workflow
+
+#### Scenario: Secretary adds an entry with no internet
+
+- **WHEN** a secretary saves an entry while myK9Show cannot be reached
+- **THEN** the system SHALL save it on the device and upload it later, without asking the secretary to choose a mode
+- **AND** the system SHALL not offer a card payment, and SHALL say why
+
+#### Scenario: Secretary selects a full class
+
+- **WHEN** a secretary selects a class that is full
+- **THEN** the system SHALL let them choose, for that dog and class, the waitlist or entering the dog over the limit
+- **AND** with no internet, or where the class takes no waitlist, the system SHALL say that selecting it enters the dog over the limit
 
 ### Requirement: Secretary add-entries decision point
 
@@ -125,20 +137,20 @@ The system SHALL show confirmation copy and next steps that match the submitted 
 - **THEN** the system SHALL tell the secretary that the entry was submitted
 - **AND** the system SHALL clearly direct them to assign the armband from the existing Entries Management surface
 
-### Requirement: Show Desk late-entry return path
+### Requirement: Staff entry return path
 
-The system SHALL preserve Show Desk as the operational home for late/day-of entries.
+The system SHALL return staff to Entry Forms, the home of the show's entries.
 
-#### Scenario: Late entry completes
+#### Scenario: Staff entry completes
 
-- **WHEN** a secretary completes a late entry that started from Show Desk
-- **THEN** the system SHALL return them to `/shows/:showId/show-desk`
+- **WHEN** a secretary completes an entry
+- **THEN** the system SHALL return them to `/shows/:showId/entries`
 - **AND** the system SHALL not send them to the public show details page
 
-#### Scenario: Late entry is cancelled
+#### Scenario: Staff entry is cancelled
 
-- **WHEN** a secretary cancels or backs out of a late entry that started from Show Desk
-- **THEN** the system SHALL return them to Show Desk or preserve a clear path back to Show Desk
+- **WHEN** a secretary cancels or backs out of an entry
+- **THEN** the system SHALL return them to the page they started from
 
 ### Requirement: Offline-aware show-day behavior
 

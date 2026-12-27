@@ -7,6 +7,7 @@ import { cn } from '@/lib/utils';
 import { formatWeekdayLongMonthDay } from '@/lib/format/dates';
 import type { Dog } from '@/types/dog-types';
 import { formatTrialTypeLabel } from '@/types/template.types';
+import type { FullClassChoice } from '@/types/show-registration-types';
 import type { LevelInfo } from './ClassSelectionStep.types';
 import { ClassRow } from './ClassSelectionStep.row';
 import type { JudgePlacement } from '@/features/_shared/judgePlacement';
@@ -201,6 +202,8 @@ interface ElementCardProps {
    */
   cartBlockedReason?: string | null | undefined;
   onToggle: (classId: string) => void;
+  /** MYK9-3666: staff only. */
+  onFullClassChoice?: ((classId: string, choice: FullClassChoice | undefined) => void) | undefined;
   onAddRegistration?: (() => void) | undefined;
   /** MYK9-1010: the fix for a class blocked on the owner's address. */
   ownerAddressAction?: React.ReactNode;
@@ -217,6 +220,7 @@ export const ElementCard: React.FC<ElementCardProps> = ({
   dogName,
   cartBlockedReason = null,
   onToggle,
+  onFullClassChoice,
   onAddRegistration,
   ownerAddressAction,
   registrationHelp,
@@ -256,6 +260,8 @@ export const ElementCard: React.FC<ElementCardProps> = ({
           fee={cls.fee ?? fee}
           cartBlockedReason={cartBlockedReason}
           onToggle={onToggle}
+          onFullClassChoice={onFullClassChoice}
+          fullClassChoice={cls.fullClassChoice}
         />
       ))}
       {blockedRegistration?.registrationGuidance && (

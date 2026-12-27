@@ -13,7 +13,7 @@ export function makeContextAndOrder(overrides: Partial<SubmitPaymentStepContext>
     userId: 'user-1',
     registrationId: 'registration-1',
     previousStatus: 'draft',
-    isLateEntryMode: false,
+    entryAttempt: { current: null },
     currentWorkflowMode: 'exhibitor',
     paymentMethod: 'check',
     paymentStatus: PaymentStatus.PENDING,

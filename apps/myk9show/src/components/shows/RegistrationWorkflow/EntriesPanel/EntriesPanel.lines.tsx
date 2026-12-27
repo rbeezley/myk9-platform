@@ -46,7 +46,7 @@ export const EntriesPanelLines: React.FC<EntriesPanelLinesProps> = ({
           <p className="text-sm text-muted-foreground">No classes yet</p>
         ) : (
           group.lines.map(line => {
-            const isWaitlist = !!waitlistClassIds?.has(line.classId);
+            const isWaitlist = line.isWaitlist || !!waitlistClassIds?.has(line.classId);
             return (
               <div
                 key={line.lineKey}

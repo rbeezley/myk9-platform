@@ -24,10 +24,11 @@
 import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
-import { classAvailabilityQueryKey } from '@/hooks/useClassAvailability';
+import { classAvailabilityQueryKey } from '@/hooks/classAvailabilityQueryKey';
 import {
   cartCapacityFromJudgeDays,
   type CartCapacityFacts,
+  type ClassJudgeDayAvailabilityRow,
 } from '@/features/payments/cartCapacityFromJudgeDays';
 import { useShowJudges } from './useShowJudges';
 
@@ -37,14 +38,21 @@ export const CART_CAPACITY_UNREADABLE =
 export const cartCapacityQueryKey = (showId: string | undefined) =>
   [...classAvailabilityQueryKey(showId), 'judge-days'] as const;
 
-export async function fetchCartCapacity(showId: string): Promise<CartCapacityFacts> {
+/** Every class's judge days as the server counts them; a failed or empty read is an error. */
+export async function fetchJudgeDayAvailability(
+  showId: string
+): Promise<ClassJudgeDayAvailabilityRow[]> {
   const { data, error } = await supabase.rpc('get_show_class_judge_day_availability', {
     p_show_id: showId,
   });
   if (error) throw new Error(error.message);
-  // A show with a cart has classes; no rows means the read could not see it.
+  // The callers' shows have classes; no rows means the read could not see them.
   if (!data || data.length === 0) throw new Error(CART_CAPACITY_UNREADABLE);
-  return cartCapacityFromJudgeDays(data);
+  return data;
+}
+
+export async function fetchCartCapacity(showId: string): Promise<CartCapacityFacts> {
+  return cartCapacityFromJudgeDays(await fetchJudgeDayAvailability(showId));
 }
 
 export function useCartCapacity(showId: string | undefined) {

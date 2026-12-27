@@ -25,6 +25,9 @@ vi.mock('@/services/database/persistedAuthUserId', () => ({
   readPersistedAuthUserId: () => 'secretary-1',
 }));
 
+const unsentDog = vi.hoisted(() => vi.fn(async () => false));
+vi.mock('@/features/registration/entrySaveTarget', () => ({ hasUnsentDog: unsentDog }));
+
 import {
   clubWaiverSigner,
   PAPER_WAIVERS_OWNER_UNKNOWN_REASON,
@@ -349,6 +352,20 @@ describe('useWizardClubWaivers (MYK9-3064)', () => {
           filing = await result.current.record();
         });
         expect(filing).toEqual({ waiverVersionIds: ['v-3'], signerPersonId: 'owner-1' });
+      });
+
+      it('online, queues the ticks when a dog has not reached the server yet (MYK9-3666)', async () => {
+        mockRpc.mockResolvedValue({ data: [row], error: null });
+        unsentDog.mockResolvedValueOnce(true);
+        const { result } = setupDesk();
+        await waitFor(() => expect(result.current.status).toBe('ready'));
+        act(() => result.current.setTicked('v-3', true));
+        let filing;
+        await act(async () => {
+          filing = await result.current.record();
+        });
+        expect(filing).toEqual({ waiverVersionIds: ['v-3'], signerPersonId: 'owner-1' });
+        expect(mockRpc).not.toHaveBeenCalledWith('record_waiver_acceptances', expect.anything());
       });
 
       it('with no saved copy of a known waiver show, asks the desk to reconnect', async () => {

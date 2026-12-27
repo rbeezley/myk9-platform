@@ -52,6 +52,8 @@ export function registrationToEntries(
           jumpHeight: cls.jumpHeight,
           moveUpRequested: cls.moveUpRequested,
         },
+        ...(cls.fullClassChoice === 'enter' ? { overEntryLimit: true } : {}),
+        ...(cls.fullClassChoice === 'waitlist' ? { joinWaitlist: true } : {}),
       });
     }
   }

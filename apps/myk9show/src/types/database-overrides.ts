@@ -82,6 +82,19 @@ type WithdrawOwnEntry = WithArg<
 >;
 
 /**
+ * `add_to_waitlist(p_class_id, p_exhibitor_id uuid, ...)`: latest
+ * `supabase/migrations/20261215043300_myk9_3059_waitlist_limit_and_close.sql`.
+ *
+ * NULL `p_exhibitor_id` is a mail-in row (`p_joined_via = 'mail_in'`) a secretary queues for an
+ * owner with no account; `waitlist_entries_exhibitor_or_mail_in` allows it only there.
+ */
+type AddToWaitlist = WithArg<
+  GeneratedFunctions['add_to_waitlist'],
+  'p_exhibitor_id',
+  string | null
+>;
+
+/**
  * `request_entry_draw(p_class_id, p_exhibitor_id uuid, ...)` —
  * latest `supabase/migrations/20261215195700_myk9_3091_draw_period_end.sql`.
  *
@@ -348,6 +361,7 @@ export type Database = Omit<GeneratedDatabase, 'public'> & {
     Functions: Omit<
       GeneratedFunctions,
       | 'withdraw_own_entry'
+      | 'add_to_waitlist'
       | 'request_entry_draw'
       | 'update_own_entry_jump_height'
       | 'list_club_role_requests'
@@ -366,6 +380,7 @@ export type Database = Omit<GeneratedDatabase, 'public'> & {
       | keyof DeletePreviewFunctions
     > & {
       withdraw_own_entry: WithdrawOwnEntry;
+      add_to_waitlist: AddToWaitlist;
       request_entry_draw: RequestEntryDraw;
       update_own_entry_jump_height: UpdateOwnEntryJumpHeight;
       list_club_role_requests: ListClubRoleRequests;

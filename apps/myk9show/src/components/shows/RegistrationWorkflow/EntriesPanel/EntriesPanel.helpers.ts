@@ -69,6 +69,8 @@ export interface PanelClassLine {
   dayLabel: string;
   label: string;
   feeCents: number;
+  /** MYK9-3666: this dog's own waitlist request; another dog may be entered in the same class. */
+  isWaitlist?: boolean | undefined;
 }
 
 /** One dog's block in the panel. A selected dog with no classes has `lines: []`. */

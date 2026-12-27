@@ -23,17 +23,28 @@ import {
   type EntrySubmitPath,
 } from '@/features/registration/entrySubmitErrorCopy';
 import { submitDrawEntryIfRequired } from './submitDrawEntry';
+import { handledClasses } from './submitPaymentStep.helpers';
 import {
-  buildOfflineLateEntryRegistrationNumber,
-  handledClasses,
-} from './submitPaymentStep.helpers';
+  canStillSaveOnDevice,
+  saveEntryOnDevice,
+  savesOnDevice,
+  sendUnsentDogs,
+  staffEntryContentKey,
+} from './saveEntryOnDevice';
 import { saveExhibitorNoteDraft } from '@/features/exhibitor-notes/exhibitorNoteDraftStore';
 import { submitShowRegistration } from '@/features/registration/submitShowRegistration';
 import {
   startWizardCardCheckout,
   submitRegistrationCartCheckout,
 } from '@/features/registration/registrationCartCheckout';
-import { submitOfflineLateEntry } from '@/features/registration/submitOfflineLateEntry';
+import { submitShowEntries } from '@/services/database/entries';
+import {
+  attemptFor,
+  trackAttempt,
+  wordUnconfirmed,
+  type StaffEntryAttempt,
+  type StaffEntryAttemptRef,
+} from '@/features/registration/staffEntryAttempt';
 import type { PaperWaiverFiling } from '@/features/waivers/queuePaperWaivers';
 import type { SubmitShowRegistrationParams } from '@/features/registration/submitShowRegistration';
 import type { SelectedDogsOwnerResult } from '@/features/registration/selectedDogsOwner';
@@ -49,13 +60,16 @@ import type {
 } from '@/types/show-registration-types';
 import type { EntrySubmissionOutcome } from '@/services/database/entries';
 import type { HandledDraftClass } from '@/hooks/pruneFiledDogsFromDraft';
-import { STAFF_ONLY_PAYMENT_METHODS } from '@/components/shows/RegistrationWorkflow/PaymentStep/utils';
+import {
+  isPayableLine,
+  STAFF_ONLY_PAYMENT_METHODS,
+} from '@/components/shows/RegistrationWorkflow/PaymentStep/utils';
+import { isStaffWaitlistOnly } from './registrationCapacity';
 import { getEntrySubmitBlocker } from './entryCloseGuard';
 import { assertStaffCardSubmittable } from './staffCardSubmitGuard';
 import type { StaffCardRequest } from './staffCardHandoff';
 import { fetchDeskFormDueCents, type DeskFormOutcome } from '@/features/registration/deskFormDue';
 import { sendSubmittedEntryEmail, submittedEntryIdsToEmail } from './sendSubmittedEntryEmail';
-import { targetsForTables } from '@/providers/showScopeTargets';
 import type { PaymentStepCartDeps, PaymentStepShowFeeInfo } from './submitPaymentStep.types';
 import type { UploadSyncTarget } from '@/providers/ringsideUploadSyncTargets';
 
@@ -66,7 +80,8 @@ export interface SubmitPaymentStepContext {
   registrationId: string;
   /** The registration's status before submission, restored on failure. */
   previousStatus: ShowRegistration['status'];
-  isLateEntryMode: boolean;
+  /** MYK9-3666: this staff entry's submission, kept across presses of Save. */
+  entryAttempt: StaffEntryAttemptRef;
   currentWorkflowMode: WorkflowMode;
   paymentMethod: PaymentMethod | undefined;
   /**
@@ -130,7 +145,7 @@ export interface SubmitPaymentStepContext {
     updates: { status: ShowRegistration['status'] }
   ) => void;
   /** No targets: the provider's untargeted pass. Targets: upload, then pull those scopes. */
-  triggerSync: (targets?: UploadSyncTarget[]) => void;
+  triggerSync: (targets?: UploadSyncTarget[]) => void | Promise<void>;
   /** Refresh the exhibitor's account-today-entries cache after their own online filing. */
   invalidateOwnTodayEntries: () => void;
   navigate: (path: string) => void;
@@ -194,6 +209,16 @@ function selectionsOfSelectedDogs(ctx: SubmitPaymentStepContext): ClassSelection
   return ctx.classSelections.filter(selection => selected.has(selection.dogId));
 }
 
+/**
+ * MYK9-3666: when staff chose the waitlist for every class no payment was asked, so a method picked
+ * before that (a card, the form's money) must not act. A check is the method that records none.
+ */
+function withWaitlistOnlyMethod(ctx: SubmitPaymentStepContext): SubmitPaymentStepContext {
+  const waitlistOnly =
+    !ctx.drawEntry && isStaffWaitlistOnly(ctx.currentWorkflowMode, selectionsOfSelectedDogs(ctx));
+  return waitlistOnly ? { ...ctx, paymentMethod: 'check' } : ctx;
+}
+
 /** Which fixed sentence a failure falls back to (MYK9-1823). */
 function submitPath(ctx: SubmitPaymentStepContext): EntrySubmitPath {
   if (isExhibitorDrawEntry(ctx)) return 'drawRequest';
@@ -209,9 +234,13 @@ function submitPath(ctx: SubmitPaymentStepContext): EntrySubmitPath {
  * its in-flight latch held, because a second press while Stripe's page loads
  * would refill (and so retire) the cart that page is about to charge.
  */
-export async function submitPaymentStep(ctx: SubmitPaymentStepContext): Promise<boolean> {
+export async function submitPaymentStep(submitted: SubmitPaymentStepContext): Promise<boolean> {
+  const ctx = withWaitlistOnlyMethod(submitted);
   ctx.setIsSubmitting(true);
   let leavingForStripe = false;
+  let paperWaivers: PaperWaiverFiling | undefined;
+  /** Set once this press is about to send the entry to the server. */
+  let attempt: StaffEntryAttempt | null = null;
   try {
     const entryWindowBlocker = getEntrySubmitBlocker({
       startDate: ctx.showFeeInfo.startDate,
@@ -221,7 +250,6 @@ export async function submitPaymentStep(ctx: SubmitPaymentStepContext): Promise<
       entryCloseTime: ctx.showFeeInfo.entryCloseTime,
       entryWindowTimezone: ctx.showFeeInfo.entryWindowTimezone,
       showStatus: ctx.showFeeInfo.status,
-      isLateEntryMode: ctx.isLateEntryMode,
       workflowMode: ctx.currentWorkflowMode,
     });
     if (entryWindowBlocker) {
@@ -236,8 +264,11 @@ export async function submitPaymentStep(ctx: SubmitPaymentStepContext): Promise<
     ) {
       throw new PlainEntryError('Choose how you will pay for this entry, then submit again.');
     }
+    const staff = ctx.currentWorkflowMode !== 'exhibitor';
+    const selections = selectionsOfSelectedDogs(ctx);
+    if (staff) await sendUnsentDogs(ctx, selections);
     // Before anything is filed, drawn or paid: her typed signature, or the desk's paper ticks.
-    const paperWaivers = (await ctx.recordWaiverAcceptances?.()) || undefined;
+    paperWaivers = (await ctx.recordWaiverAcceptances?.()) || undefined;
     // MYK9-3111: only her tick is sent; the server follows once an entry of hers exists.
     if (ctx.currentWorkflowMode === 'exhibitor') await ctx.followHostingClub?.();
     if (ctx.currentWorkflowMode === 'exhibitor')
@@ -251,9 +282,8 @@ export async function submitPaymentStep(ctx: SubmitPaymentStepContext): Promise<
     // runs under the logged-in user, and exhibitorProfileId here is the ORGANIZER's profile.
     if (ctx.paymentMethod === 'credit_card' && ctx.currentWorkflowMode !== 'exhibitor') {
       assertStaffCardSubmittable({
-        isLateEntryMode: ctx.isLateEntryMode,
         classEntryCount: selectionsOfSelectedDogs(ctx).reduce(
-          (sum, s) => sum + s.selectedClasses.length,
+          (sum, s) => sum + s.selectedClasses.filter(isPayableLine).length,
           0
         ),
       });
@@ -305,42 +335,12 @@ export async function submitPaymentStep(ctx: SubmitPaymentStepContext): Promise<
       return leavingForStripe;
     }
 
-    if (ctx.isLateEntryMode && ctx.currentWorkflowMode !== 'exhibitor') {
-      const offlineResult = await submitOfflineLateEntry({
-        showId: ctx.showId,
-        classSelections: selectionsOfSelectedDogs(ctx),
-        handlerAssignments: ctx.handlerAssignments,
-        classes: ctx.classes,
-        paymentMethod: ctx.paymentMethod,
-        paymentStatus: ctx.paymentStatus,
-        paymentDetails: ctx.paymentDetails,
-        showFeeInfo: ctx.showFeeInfo,
-        canRecordDeskPayment: ctx.canRecordDeskPayment,
-        paperWaivers,
-      });
-
-      if (offlineResult.armbandAssignments.length > 0) {
-        ctx.setArmbandAssignments(offlineResult.armbandAssignments);
-      }
-      ctx.setEntryOutcomes(offlineResult.entryOutcomes);
-      ctx.setCreatedEntryOutcomes([]);
-      ctx.discardDraftsWithoutFinalSave(
-        handledClasses(selectionsOfSelectedDogs(ctx), offlineResult.entryOutcomes)
-      );
-      ctx.setRegistrationNumber(buildOfflineLateEntryRegistrationNumber(offlineResult.entryIds));
-      await clearOwnCartAfterSubmit(ctx);
-      // MYK9-1930: upload the entry and pull this show's entries back in the same pass. The
-      // server gives the entry its form on that upload, and the untargeted pass never downloads
-      // a show's entries, so without this the device keeps the formless copy.
-      const { targets } = await targetsForTables(
-        ctx.showId,
-        new Set<UploadSyncTarget['name']>(['entries'])
-      );
-      ctx.triggerSync(targets);
-      ctx.markStepComplete(ctx.currentStep);
-      ctx.setCurrentStep(prev => prev + 1);
+    if (staff && (await savesOnDevice(ctx, selections, paperWaivers))) {
+      await saveEntryOnDevice(ctx, selections, paperWaivers);
       return false;
     }
+    if (staff) attempt = attemptFor(ctx.entryAttempt, staffEntryContentKey(ctx, selections));
+    const submissionId = attempt?.submissionId;
 
     // Update local Zustand state to reflect submission in progress
     const submissionResult = await submitShowRegistration({
@@ -360,9 +360,17 @@ export async function submitPaymentStep(ctx: SubmitPaymentStepContext): Promise<
       isActive: () => ctx.isMounted(),
       deps: {
         submitRegistration: ctx.submitRegistration,
+        ...(attempt && submissionId
+          ? {
+              submitShowEntries: trackAttempt(attempt, submitShowEntries),
+              createSubmissionId: () => submissionId,
+            }
+          : {}),
       },
     });
     if (submissionResult.aborted) return false;
+    // Answered: the next entry keyed on this page is a submission of its own.
+    ctx.entryAttempt.current = null;
     const staffCard =
       ctx.paymentMethod === 'credit_card' && ctx.currentWorkflowMode !== 'exhibitor';
     const emailEntryIds = submittedEntryIdsToEmail(submissionResult);
@@ -416,7 +424,19 @@ export async function submitPaymentStep(ctx: SubmitPaymentStepContext): Promise<
     ctx.markStepComplete(ctx.currentStep);
     ctx.setCurrentStep(prev => prev + 1);
     return false;
-  } catch (error) {
+  } catch (thrown) {
+    let error = thrown;
+    // MYK9-3666: the internet went before this entry was sent. Nothing was filed, so keep it here.
+    if (canStillSaveOnDevice(attempt, thrown)) {
+      try {
+        await saveEntryOnDevice(ctx, selectionsOfSelectedDogs(ctx), paperWaivers);
+        return false;
+      } catch (deviceError) {
+        error = deviceError;
+      }
+    } else {
+      error = wordUnconfirmed(attempt, thrown);
+    }
     // Roll back local registration status so retry starts from correct state
     ctx.updateShowRegistration(ctx.registrationId, { status: ctx.previousStatus });
     // MYK9-3064: any refusal may be a waiver the page did not show (the entries check, the card

@@ -12,6 +12,7 @@
 import { useCallback } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
+import { classAvailabilityQueryKey } from './classAvailabilityQueryKey';
 import { logger } from '@/services/LoggingService';
 
 export interface ClassAvailability {
@@ -118,8 +119,7 @@ interface UseClassAvailabilityResult {
 export const CLASS_AVAILABILITY_UNREADABLE =
   'Class availability could not be read for this show. Please try again.';
 
-export const classAvailabilityQueryKey = (showId: string | undefined) =>
-  ['shows', showId, 'class-availability'] as const;
+export { classAvailabilityQueryKey };
 
 function errorMessage(error: unknown): string {
   return (error as { message?: string }).message ?? String(error);

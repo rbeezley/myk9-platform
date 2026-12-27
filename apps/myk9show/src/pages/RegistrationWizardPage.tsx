@@ -71,7 +71,7 @@ function RegistrationWizardContent({ onStartAnother }: { onStartAnother: () => v
     currentStepId,
     entryCloseAvailability,
     isLastStep,
-    isLateEntryMode,
+    savesOnDevice,
     currentWorkflowMode,
     handleStepClick,
     draftLoad,
@@ -130,6 +130,7 @@ function RegistrationWizardContent({ onStartAnother }: { onStartAnother: () => v
     handlerClashBlocking,
     setHandlerClashPending,
     setCartOpenFailed,
+    setFullChoiceUnanswered,
     setClassCopyBusy,
     handlePaymentMethodChange,
     handlePaymentMethodClear,
@@ -454,6 +455,7 @@ function RegistrationWizardContent({ onStartAnother }: { onStartAnother: () => v
                   onPendingChange: setHandlerClashPending,
                 }}
                 onCartOpenFailedChange={setCartOpenFailed}
+                onFullChoiceUnansweredChange={setFullChoiceUnanswered}
                 onClassCopyBusyChange={setClassCopyBusy}
                 onPaymentMethodChange={(method: PaymentMethod) => handlePaymentMethodChange(method)}
                 onPaymentMethodClear={handlePaymentMethodClear}
@@ -466,7 +468,7 @@ function RegistrationWizardContent({ onStartAnother }: { onStartAnother: () => v
                 }
                 setEntryStatus={setEntryStatus}
                 dogsLoading={dogsLoading}
-                offlineFirstCreate={isLateEntryMode && currentWorkflowMode !== 'exhibitor'}
+                offlineFirstCreate={savesOnDevice}
                 agreedToEntryAgreement={agreedToEntryAgreement}
                 onAgreementChange={setAgreedToEntryAgreement}
                 clubWaivers={clubWaivers}

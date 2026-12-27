@@ -98,6 +98,8 @@ interface WorkflowStepContentProps {
   handlerClash?: HandlerClashControl | undefined;
   /** MYK9-2985: the entry cart failed to open (Classes step). */
   onCartOpenFailedChange?: ((failed: boolean) => void) | undefined;
+  /** MYK9-3666: told while a full class still needs the secretary's choice, so the wizard holds Next. */
+  onFullChoiceUnansweredChange?: ((unanswered: boolean) => void) | undefined;
   onClassCopyBusyChange?: ((busy: boolean) => void) | undefined;
   onPaymentMethodChange: (method: PaymentMethod) => void;
   onPaymentMethodClear?: (() => void) | undefined;
@@ -111,7 +113,7 @@ interface WorkflowStepContentProps {
   setEntryStatus: (status: EntryStatus) => void;
   /** True while dogs are loading (used for auto-select loading state) */
   dogsLoading?: boolean;
-  /** Use local-first create paths for show-desk late-entry capture. */
+  /** Use local-first create paths when a staff entry is saved on this device (no internet). */
   offlineFirstCreate?: boolean | undefined;
   /** Current state of the entry agreement checkbox on the payment step. */
   agreedToEntryAgreement?: boolean | undefined;
@@ -152,6 +154,7 @@ export function WorkflowStepContent({
   onHandlerAssignmentChange,
   handlerClash,
   onCartOpenFailedChange,
+  onFullChoiceUnansweredChange,
   onClassCopyBusyChange,
   onPaymentMethodChange,
   onPaymentMethodClear,
@@ -384,6 +387,7 @@ export function WorkflowStepContent({
               onHandlerAssignmentChange={onHandlerAssignmentChange}
               handlerClash={handlerClash}
               onCartOpenFailedChange={onCartOpenFailedChange}
+              onFullChoiceUnansweredChange={onFullChoiceUnansweredChange}
               onClassCopyBusyChange={onClassCopyBusyChange}
             />
           </>

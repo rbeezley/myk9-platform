@@ -10,6 +10,7 @@ import {
   type EntrySubmissionSource,
 } from '@/services/database/entries';
 import { createShowRegistration } from '@/services/database/show-registrations';
+import { joinPaperWaitlists } from './joinPaperWaitlist';
 import {
   assertMayRecordDeskPayment,
   deskPaymentRecordsMoney,
@@ -72,6 +73,7 @@ interface SubmitShowRegistrationDeps {
   submitRegistration: (registrationId: string, paymentDetails?: PaymentDetails) => Promise<void>;
   createShowRegistration: typeof createShowRegistration;
   submitShowEntries: typeof submitShowEntries;
+  joinPaperWaitlists: typeof joinPaperWaitlists;
   claimNextArmband: typeof claimNextArmband;
   createSubmissionId: () => string;
 }
@@ -110,6 +112,7 @@ export interface SubmitShowRegistrationParams {
 const DEFAULT_DEPS: Omit<SubmitShowRegistrationDeps, 'submitRegistration'> = {
   createShowRegistration,
   submitShowEntries,
+  joinPaperWaitlists,
   claimNextArmband,
   createSubmissionId: () => crypto.randomUUID(),
 };
@@ -158,10 +161,17 @@ export async function submitShowRegistration({
     showFeeInfo,
     chargeJuniorFee
   );
-  const feeTotal = entryInputs.reduce(
-    (sum, entry) => sum + (entry.registrationData.entryFee ?? 0),
-    0
-  );
+  // MYK9-3666: a class staff put on the waitlist costs nothing until a spot is offered, and is
+  // never sent with the entries, where a spot opening meanwhile would make it a paid one.
+  const waitlistInputs =
+    submissionSource === 'organizer' ? entryInputs.filter(entry => entry.joinWaitlist) : [];
+  // The server takes the lines in order. Those she chose to enter over the limit go last, as the
+  // class step counted them, so one never uses up another dog's ordinary spot.
+  const payableInputs = entryInputs
+    .filter(entry => !waitlistInputs.includes(entry))
+    .sort((a, b) => Number(a.overEntryLimit ?? false) - Number(b.overEntryLimit ?? false));
+  const feesDue = payableInputs.map(entry => entry.registrationData.entryFee ?? 0);
+  const feeTotal = feesDue.reduce((sum, fee) => sum + fee, 0);
   // MYK9-2149: "Use the money already on this form (take nothing now)". Nothing changed
   // hands, so no payment and no method are sent (cash or check would be stamped on a
   // settled entry as "Paid by cash" or "Paid by check"): the server settles what the
@@ -174,7 +184,7 @@ export async function submitShowRegistration({
     // MYK9-2656: before the registration submit and the enrollment, so a refusal writes nothing.
     assertMayRecordDeskPayment(
       deskPaymentRecordsMoney(paymentMethod, paymentDetails),
-      entryInputs.map(entry => entry.registrationData.entryFee ?? 0),
+      feesDue,
       canRecordDeskPayment
     );
     assertReceivedMethodChosen(paymentMethod, paymentDetails, feeTotal);
@@ -201,11 +211,11 @@ export async function submitShowRegistration({
   let armbandFailures: ArmbandAssignmentFailure[] = [];
   let submissionOutcomes: EntrySubmissionOutcome[] | undefined;
 
-  if (entryInputs.length > 0) {
+  if (payableInputs.length > 0) {
     const rpcResult = await resolvedDeps.submitShowEntries({
       showId,
       registrationId: enrollment.dbRegistrationId,
-      entries: entryInputs.map(entry => ({
+      entries: payableInputs.map(entry => ({
         dogId: entry.dogId,
         classId: entry.classId,
         handlerId: entry.registrationData.handlerId,
@@ -213,6 +223,10 @@ export async function submitShowRegistration({
         paymentMethod: submitMethod,
         clientFeeCents: Math.round((entry.registrationData.entryFee ?? 0) * 100),
         ...(chargeJuniorFee ? { juniorFeeOverride: true } : {}),
+        // MYK9-3666: staff chose to enter this dog although the class is full.
+        ...(entry.overEntryLimit && submissionSource === 'organizer'
+          ? { overEntryLimit: true }
+          : {}),
       })),
       submissionId: resolvedDeps.createSubmissionId(),
       paymentMethod: submitMethod,
@@ -264,6 +278,12 @@ export async function submitShowRegistration({
         }));
       if (!isStillActive(isActive)) return { aborted: true };
     }
+  }
+
+  if (waitlistInputs.length > 0) {
+    const waitlisted = await resolvedDeps.joinPaperWaitlists(waitlistInputs);
+    if (!isStillActive(isActive)) return { aborted: true };
+    submissionOutcomes = [...(submissionOutcomes ?? []), ...waitlisted];
   }
 
   // The confirmation and receipts total the committed `fee_cents` of the outcomes

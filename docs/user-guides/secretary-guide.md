@@ -187,7 +187,7 @@ The toolbar is **Search** and **Filter**. Search finds an exhibitor, dog, handle
 
 **Show tools** in the top bar holds the rest, and lists the same rows here as on every other tab of the show:
 
-- **Entries and payments**: **Add entry**, **Add late entry**, **Entry forms**, **Unpaid entries**, **Waitlist**, **Pulls**, **Class changes** and **Registration number needed**. Each list opens on its own, with **Back to entry forms** to return. A count shows beside a list with something waiting, for example "3 entries", and the same count shows on **Show tools**.
+- **Entries and payments**: **Add entry**, **Entry forms**, **Unpaid entries**, **Waitlist**, **Pulls**, **Class changes** and **Registration number needed**. Each list opens on its own, with **Back to entry forms** to return. A count shows beside a list with something waiting, for example "3 entries", and the same count shows on **Show tools**.
 - **Show day**: **Check-in desk**, **Self check-in**, **Access codes** and **Post results**.
 - **Messages**: **Send a message** and **Messages**.
 - **Show setup**: **Edit show**, **Add trial**, **Add classes**, **Edit multiple classes** and **Daily limits per judge**.
@@ -226,11 +226,15 @@ When nothing is left it collapses to a green **All set.** line saying what was d
 5. Choose the button at the bottom that saves the entry. Its label names how the payment was recorded.
 6. Read each class's outcome on the confirmation screen before you tell the exhibitor they have a spot.
 
+There is one **Add entry** for every entry you key in: mailed, phoned, late or a walk-in, for a dog myK9Show knows or a new one. It works with and without internet (see card 6).
+
 The handler is the dog's owner. The only handler question is when one owner has two dogs in the same class: it names the two dogs and the class and asks who handles the second one. Type a name or choose **Decide at the show**. For a paper form that names a different handler, choose **Change handler…** on the entry afterwards (on **Entry Forms**, or the dog's row on **Show Desk**).
 
 The same flow enters your own dog: search for it like any other.
 
-A mail-in entry you key in for someone else is saved already accepted, with an armband number, so it does not wait in **Needs review**. If the class is full, the dog may go on its waitlist instead, and one class can place while another waitlists.
+A mail-in entry you key in for someone else is saved already accepted, with an armband number, so it does not wait in **Needs review**.
+
+**When a class is full, you choose.** Tick the class, then pick **Join the waitlist** or **Enter anyway, over the limit** under it. A waitlist place costs nothing until a spot is offered, so it is left out of the total. A full class that takes no waitlist can only be entered over the limit, and the row says so before you tick it. If a class fills while you are typing, the dog may go on its waitlist instead, so one class can place while another waitlists.
 
 > This works **after entries close** — you're the trial secretary, so the deadline doesn't block you.
 
@@ -279,7 +283,15 @@ Look at the address and phone on the card before you choose. If you add the same
 
 > **Watch:** [How to take a late or walk-in entry (1 min 27 s)](https://youtu.be/aEmrZWZI8Kk)
 
-**Show tools → Add late entry.** Same flow as entering for someone else. The row is greyed, with the reason, when no class has room.
+**Show tools → Add entry.** It is the same **Add entry** as card 5, before or after entries close and with or without internet. There is no late version to look for.
+
+**With no internet**, the entry is saved on this device and uploads on its own when you are back online. That covers a new person, a new dog, the club's paper waivers and a cash or check payment. Three things are different:
+
+- **A card cannot be taken.** The payment step says so. Record a check or cash, or save the entry as not paid yet and take the card from **Entry Forms** later.
+- **There is no waitlist to join.** A class that looks full on this device says so, and ticking it enters the dog over the limit.
+- **The money already on a form cannot be used** until you are back online.
+
+**If the internet drops while an entry is being sent**, the page says the entry may already be saved. Keep the page open and save again once you are back online. The same entry is not added twice.
 
 ## 7 · Manage the waitlist
 
@@ -297,7 +309,7 @@ Whether open spots are offered automatically, the judge's daily capacity, how lo
 
 The whole-show entry limit line sits above the cards, with a link to the field that sets it: Edit show, under Fees & limits, in the show entry limit box. It counts entries (one dog in one class) across all classes and days.
 
-1. Each judge-day shows as a card — the judge's name, the date, and how full it is (for example _3 / 200 entries_). A day at or over its limit reads **Full** with 0 spots available. It can read over the limit (for example _3 / 2_) when the limit was lowered after entries came in, or when a late entry was added with the capacity override.
+1. Each judge-day shows as a card — the judge's name, the date, and how full it is (for example _3 / 200 entries_). A day at or over its limit reads **Full** with 0 spots available. It can read over the limit (for example _3 / 2_) when the limit was lowered after entries came in, or when you entered a dog anyway in a full class.
 2. **View Waitlist** on a card lists every dog waiting in that judge-day's classes, one block per class in the order people joined, with the day's own numbers (limit, entered, available) above it. **Show every class** goes back to the whole show, which is what the tab lists until you pick a day.
 3. When a spot opens, who offers it depends on **Offer open spots automatically** under **Waitlist Settings**. It is on for every show until you turn it off. Like every setting on the card, it is kept when you press Save.
    - **On:** within 15 minutes the system offers the spot to the dog at the top of the queue (the order people joined), and you get a notification in the bell naming the dog and the class, with a **View** link back to this tab. It makes one offer per class at a time, and the system never adds a second offer to a class that already has one. You can still offer a spot yourself.
@@ -311,7 +323,7 @@ The whole-show entry limit line sits above the cards, with a link to the field t
 
 **What the exhibitor sees.** On My Shows, each dog's place in line sits in that show's row. An offer reads **Spot offered** with **Claim by** and the deadline in the trial's time zone. The buttons to review the price and pay, or to decline, sit near the top of My Shows, where it lists what needs the exhibitor's attention. A mail-in offer instead says the club is holding the spot until they pay the club directly. Declining ends the offer at once, and the spot goes to the next dog the same way a lapsed offer does.
 
-> **Capacity is enforced by the server, not just displayed.** Since 2026-07-12 an online entry that would put a class or a judge's day over its limit is refused or, where the class takes a wait list, queued. The numbers on the cards are a view of that limit. Only a late entry added with the capacity override, or lowering the limit after entries exist, can take a day past it. A class can also read **Full** for up to 30 minutes while an exhibitor pays for its last spots: those spots are held at checkout and open again if the payment is not finished.
+> **Capacity is enforced by the server, not just displayed.** Since 2026-07-12 an online entry that would put a class or a judge's day over its limit is refused or, where the class takes a wait list, queued. The numbers on the cards are a view of that limit. Only entering a dog anyway from **Add entry**, or lowering the limit after entries exist, can take a day past it. A class can also read **Full** for up to 30 minutes while an exhibitor pays for its last spots: those spots are held at checkout and open again if the payment is not finished.
 
 > **When an offer lapses.** If an offer is not paid in time it lapses and no money is taken. With automatic offers on, the next dog in line is offered at the same 15-minute check and you are notified; with them off, the spot waits for you to offer it.
 
@@ -406,10 +418,10 @@ Do these on the one laptop you will use at the show, with the internet still on.
 
 1. Sign in and open the show. Wait until the header reads "Saved". If it shows **Save for show day** instead, press it.
 2. Use an ordinary browser window, not a private one, and use the same browser and the same laptop all weekend. The copy lives in that browser. Your sign-in lasts seven days on the laptop, so you stay signed in on day two.
-3. Open **Show Desk**, **Entry Forms**, the reports you expect to use, and the late-entry page once, so each has loaded.
+3. Open **Show Desk**, **Entry Forms**, the reports you expect to use, and **Add entry** once, so each has loaded.
 4. Print what you can on paper before you leave: check-in sheets, score sheets, the catalog, the judge's schedule and armband labels.
-5. Money has two paths with no internet. A payment you choose while taking a late entry (Cash received, Check received or Paid by a club or group, if you may record payments) is saved with that entry and goes up when you reconnect, so do not enter it again. Any other payment, such as one for an entry that is already in myK9Show, is not recorded on the day: write it down (who, how much, which form) and record it once you are back online.
-6. A late entry can be taken at the table. It waits on the laptop and goes up when you reconnect. If your show requires club waivers, open the late-entry page once while online so the laptop has learned that. With no internet, a show the laptop knows requires waivers will not save a late entry at all: keep the whole entry on paper until you are online, not just the waiver. If the laptop never learned it, the entry may save and then be refused when it goes up.
+5. Money has two paths with no internet. A payment you choose while adding an entry (Cash received, Check received or Paid by a club or group, if you may record payments) is saved with that entry and goes up when you reconnect, so do not enter it again. Any other payment, such as one for an entry that is already in myK9Show, is not recorded on the day: write it down (who, how much, which form) and record it once you are back online.
+6. An entry can be taken at the table with **Add entry**. It waits on the laptop and goes up when you reconnect. If your show requires club waivers, open **Add entry** for the show once while online so the laptop has learned that. Then tick the paper waivers as usual: they are saved with the entry. If the laptop never learned it, the entry may save and then be refused when it goes up.
 7. Expect these to wait for a connection: posting results to exhibitors, messages to exhibitors, and offering a waitlist spot.
 8. At the end of each day, if the show header shows a button to save a copy of unsent work, press it and keep the file. When you reconnect, leave the laptop open until it reads "Saved".
 
@@ -715,7 +727,7 @@ Print or download each one as you finish it, before you close the show (card 26)
 
 > **The show stays open until you do this.** Reading the summary is not closing the show.
 
-If you closed the show too early, the page reads Show closed. Choose **Reopen show** and answer "Why are you reopening it?"; your reason is kept with your name and the time. On a closed show you can still score, correct scores, check dogs in, pull, withdraw and reject entries. Accepting an entry, adding a late entry, putting an entry back to Pending and approving a class change each ask you to reopen the show first.
+If you closed the show too early, the page reads Show closed. Choose **Reopen show** and answer "Why are you reopening it?"; your reason is kept with your name and the time. On a closed show you can still score, correct scores, check dogs in, pull, withdraw and reject entries. Accepting an entry, adding an entry, putting an entry back to Pending and approving a class change each ask you to reopen the show first.
 
 ## 27 · High in Trial
 

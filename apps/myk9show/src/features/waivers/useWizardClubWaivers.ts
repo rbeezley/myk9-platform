@@ -16,6 +16,7 @@ import {
   WAIVER_RECORD_FAILED_MESSAGE,
   type ShowWaiver,
 } from '@/features/waivers/clubWaivers';
+import { hasUnsentDog } from '@/features/registration/entrySaveTarget';
 import { PlainEntryError } from '@/features/registration/entrySubmitErrorCopy';
 import {
   deviceIsOffline,
@@ -157,7 +158,7 @@ export function useWizardClubWaivers({
   mode?: ClubWaiversMode | undefined;
   /** Paper mode: the dogs' owner, who signed the paper copy. */
   signerPersonId?: string | undefined;
-  /** This entry is saved on the device first (the late-entry desk), so its ticks can be too. */
+  /** This entry is staff-keyed and can be saved on the device, so its ticks can be too. */
   canFileOffline?: boolean | undefined;
 }): WizardClubWaivers {
   const queryClient = useQueryClient();
@@ -288,6 +289,9 @@ export function useWizardClubWaivers({
     if (current.length === 0) return undefined;
     if (paper) {
       const filing = paperFiling(current);
+      // MYK9-3666: the server refuses a waiver for a dog it has not received. This entry is kept on
+      // the device behind the dog, and so are its ticks.
+      if (canFileOffline && (await hasUnsentDog(sortedDogIds))) return filing;
       try {
         await recordPaperWaiverAcceptances({
           showId,

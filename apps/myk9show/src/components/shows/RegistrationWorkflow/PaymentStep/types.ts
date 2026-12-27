@@ -76,8 +76,10 @@ export interface FeeBreakdownClass {
   classId: string;
   className: string;
   fee: number;
-  /** True when the selected class is a wait-list request, not a payable entry. */
+  /** True when the selected class is a wait-list or draw request, not a payable entry. */
   isWaitlist?: boolean | undefined;
+  /** True when staff put this line on the waitlist (MYK9-3666). Never set for a draw request. */
+  waitlistChosen?: boolean | undefined;
 }
 
 /** A single dog's fee breakdown. */

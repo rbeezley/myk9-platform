@@ -18,8 +18,8 @@ interface Params {
   noEntryFeeSet?: boolean | undefined;
   /** MYK9-2930: the staff wizard (someone else's entry), from the wizard's mode. */
   staffWorkflow: boolean;
-  /** MYK9-2931: the show-desk late entry (saved on this device first); it takes no card. */
-  offlineFirst?: boolean | undefined;
+  /** MYK9-3666: no internet, so the entry is saved on this device; it takes no card. */
+  savesOnDevice?: boolean | undefined;
   /** MYK9-878: the staff "charge junior handler fee" tick, which submit applies to every entry. */
   staffChargesJuniorFee?: boolean | undefined;
   /** MYK9-2931: a confirmed read says the owner's entry form already holds money. */
@@ -44,14 +44,14 @@ export function useWizardJuniorDeclaration({
   show,
   noEntryFeeSet = false,
   staffWorkflow,
-  offlineFirst = false,
+  savesOnDevice = false,
   staffChargesJuniorFee = false,
   formHoldsMoney = false,
 }: Params) {
   const paymentResolution = usePaymentMethodResolution(showId, selectedPaymentMethod ?? '', {
     staffWorkflow,
     noEntryFeeSet,
-    offlineFirst,
+    savesOnDevice,
     formHoldsMoney,
   });
   const declaration = useJuniorHandlerDeclaration({
@@ -86,10 +86,10 @@ export function useWizardJuniorDeclaration({
 /** The wizard's mode as the payment derivation reads it (MYK9-2930, MYK9-2931). */
 export function wizardPaymentMode(
   workflowMode: WorkflowMode,
-  isLateEntryMode: boolean
-): Pick<Params, 'staffWorkflow' | 'offlineFirst'> {
+  savesOnDevice: boolean
+): Pick<Params, 'staffWorkflow' | 'savesOnDevice'> {
   const staffWorkflow = workflowMode !== 'exhibitor';
-  return { staffWorkflow, offlineFirst: staffWorkflow && isLateEntryMode };
+  return { staffWorkflow, savesOnDevice: staffWorkflow && savesOnDevice };
 }
 
 /**

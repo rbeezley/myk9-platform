@@ -7,10 +7,10 @@
  * not `/exhibitor/*`, because other account pages are unreviewed offline.
  *
  * MYK9-3134: the paper scoresheet (`/scoring/classes/:classId/entries[/:entryId]`)
- * and the secretary late-entry page (`/secretary/register/:showId`) are listed so
+ * and the secretary Add entry page (`/secretary/register/:showId`) are listed so
  * a reload, a laptop restart or a restored tab mid-class opens the app, not the
  * browser's own error page. Both sit behind ProtectedRoute (SECRETARY, JUDGE or
- * SITE_ADMIN; late entry SECRETARY or SITE_ADMIN): a signed-out or wrong-account
+ * SITE_ADMIN; Add entry SECRETARY or SITE_ADMIN): a signed-out or wrong-account
  * boot of the account-agnostic shell goes to sign-in or the role screen and
  * reads no replica. Show Desk lives under `/shows/*`, already listed. The other
  * `/secretary/*` pages (dashboard, messages, volunteers, reports, create-show)
@@ -29,7 +29,7 @@ export const OFFLINE_SHELL_ALLOWLIST: RegExp[] = [
   /^\/exhibitor\/entries(?:[/?]|$)/,
   // MYK9-3134: paper scoresheet class list and single entry.
   /^\/scoring\/classes\/[^/?]+\/entries(?:\/[^/?]+)?\/?(?:\?|$)/,
-  // MYK9-3134: secretary late entry.
+  // MYK9-3134: secretary Add entry.
   /^\/secretary\/register\/[^/?]+\/?(?:\?|$)/,
   // MYK9-3306: the venue TV board. Moving onto it in-app is a full page load
   // (useVenueDisplayDocumentBoundary), which must not land on the browser's

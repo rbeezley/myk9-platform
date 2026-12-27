@@ -108,6 +108,22 @@ describe('hasNoEntryFeeSet', () => {
     );
     expect([...ids]).toEqual(['c-none']);
   });
+
+  it('skips a class staff put on the waitlist, which has nothing to pay (MYK9-3666)', () => {
+    const ids = findNoEntryFeeClassIds(
+      ['dog-1'],
+      [
+        {
+          dogId: 'dog-1',
+          trialId: 't1',
+          selectedClasses: [{ classId: 'c-none', fullClassChoice: 'waitlist' }],
+        },
+      ],
+      [{ id: 'c-none' }],
+      noFeeShow
+    );
+    expect([...ids]).toEqual([]);
+  });
 });
 
 describe('the wizard with a class that has no entry fee set', () => {

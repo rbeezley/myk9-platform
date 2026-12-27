@@ -2,12 +2,15 @@ import type { EntrySubmissionOutcome } from '@/services/database/entries';
 import type { HandledDraftClass } from '@/hooks/pruneFiledDogsFromDraft';
 import type { ClassSelectionData } from '@/types/show-registration-types';
 
-export function buildOfflineLateEntryRegistrationNumber(entryIds: string[]): string {
+/** An entry saved on this device has no server number yet. */
+export const DEVICE_ENTRY_NUMBER_PREFIX = 'LOCAL-';
+
+export function buildDeviceEntryNumber(entryIds: string[]): string {
   const token = entryIds[0]
     ?.replace(/[^a-z0-9]/gi, '')
     .slice(0, 8)
     .toUpperCase();
-  return token ? `LOCAL-${token}` : 'LOCAL-PENDING';
+  return `${DEVICE_ENTRY_NUMBER_PREFIX}${token || 'PENDING'}`;
 }
 
 export function handledClasses(

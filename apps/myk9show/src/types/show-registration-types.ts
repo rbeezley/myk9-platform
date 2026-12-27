@@ -233,6 +233,9 @@ export interface RegistrationFormData {
     | undefined;
 }
 
+/** MYK9-3666: what staff chose for a full class. */
+export type FullClassChoice = 'waitlist' | 'enter';
+
 export interface ClassSelectionData {
   dogId: string;
   trialId: string;
@@ -240,6 +243,8 @@ export interface ClassSelectionData {
     classId: string;
     jumpHeight?: string | undefined;
     moveUpRequested?: boolean | undefined;
+    /** Staff only, and only for a class that was full when picked. */
+    fullClassChoice?: FullClassChoice | undefined;
   }[];
 }
 

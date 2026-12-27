@@ -144,6 +144,29 @@ describe('calculateTotalFees — isFree gate (total <= 0 → payment method opti
     expect(result.total).toBeGreaterThan(0);
   });
 
+  it("charges nothing for a dog's own waitlist choice, and the fee for one entered anyway (MYK9-3666)", () => {
+    const withChoice = (fullClassChoice: 'waitlist' | 'enter') => ({
+      ...selection,
+      selectedClasses: selection.selectedClasses.map(cls => ({ ...cls, fullClassChoice })),
+    });
+    const total = (choice: 'waitlist' | 'enter') =>
+      calculateTotalFees([DOG_ID], [withChoice(choice)], [dog], [classObj]).total;
+    expect(total('waitlist')).toBe(0);
+    expect(total('enter')).toBeGreaterThan(0);
+  });
+
+  it('tells a waitlist choice from a draw request, which also owes nothing (MYK9-3666)', () => {
+    const draw = calculateTotalFees(
+      [DOG_ID],
+      [selection],
+      [dog],
+      [classObj],
+      undefined,
+      new Set([CLASS_ID])
+    );
+    expect(draw.breakdown[0]?.classes[0]?.waitlistChosen).toBeUndefined();
+  });
+
   it('returns total 0 when no dogs selected', () => {
     const result = calculateTotalFees([], [], [], []);
     expect(result.total).toBe(0);

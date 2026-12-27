@@ -5,12 +5,22 @@ import { mockSupabase } from '@/test/mocks/supabase';
 import { getClassesWithCapacity } from '@/services/database/day-of-operations/entries';
 import { getPendingMoveUpRequests } from '@/services/database/day-of-operations/move-up';
 import { getPullableEntries } from '@/services/database/day-of-operations/scratch';
-import { loadOfflineCapacityOverrides } from '@/features/registration/offlineCapacityOverride';
+import {
+  countOfflineEntry,
+  loadOfflineCapacityCounts,
+} from '@/features/registration/offlineCapacityOverride';
+import type { CapacitySelection } from '@/features/registration/entryCapacity';
 import {
   replicatedClassesTable,
   replicatedEntriesTable,
   replicatedTrialsTable,
 } from '@/services/replication';
+
+const loadOfflineCapacityOverrides = async (showId: string, selections: CapacitySelection[]) => {
+  const classIds = selections.map(selection => selection.classId);
+  const counts = await loadOfflineCapacityCounts(showId, classIds);
+  return countOfflineEntry({ ...counts, selections }).overrides;
+};
 
 /**
  * MYK9-761: show readers that count or list a show's entries from the local

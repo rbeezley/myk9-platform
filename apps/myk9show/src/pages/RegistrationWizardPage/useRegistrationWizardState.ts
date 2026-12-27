@@ -72,7 +72,10 @@ import { useDeskPaymentRecordRight } from '@/components/shows/RegistrationWorkfl
 import type { DeskFormOutcome } from '@/features/registration/deskFormDue';
 import type { StaffCardRequest } from './staffCardHandoff';
 import { resolveWizardTitles } from './wizardTitles';
-import { isShowDeskLateEntryMode, resolveRegistrationExit } from '../RegistrationWizardPage.routes';
+import { usePaymentStepChecks } from './usePaymentStepChecks';
+import { useSavesEntryOnDevice } from '@/features/registration/entrySaveTarget';
+import type { StaffEntryAttempt } from '@/features/registration/staffEntryAttempt';
+import { resolveRegistrationExit } from '../RegistrationWizardPage.routes';
 import { deriveAgreementGate, handlerClashIsBlocking, proceedBlockedReason } from './proceedGating';
 import { buildDraftFormData } from './buildDraftFormData';
 import { autoAssignHandlers } from './autoAssignHandlers';
@@ -81,7 +84,7 @@ import { useEntryCloseAvailability } from './useEntryCloseAvailability';
 import { useEntryWindowTimezone } from '@/hooks/useEntryWindowTimezone';
 import { useClassAvailability } from '@/hooks/useClassAvailability';
 import { useOrganizationAgreement } from '@/hooks/queries/useOrganizationAgreement';
-import { getRegistrationCapacityState } from './registrationCapacity';
+import { getRegistrationCapacityState, isStaffWaitlistOnly } from './registrationCapacity';
 import { useShowEntryMethod } from '@/features/registration/useShowEntryMethod';
 import { useDrawPeriodGate } from '@/features/registration/useDrawPeriodGate';
 
@@ -94,26 +97,12 @@ const noop = () => {};
 export const defaultPaymentForMode = (mode: WorkflowMode): PaymentMethod | undefined =>
   mode === 'exhibitor' ? 'credit_card' : mode === 'secretary_new' ? 'secretary_paid' : undefined;
 
-/**
- * URL late-entry hints only describe an organizer's workflow when paired with
- * a non-exhibitor role. Exhibitors can append the same params themselves.
- */
 function allSelectedClassIds(selections: ClassSelectionData[]): Set<string> {
   return new Set(selections.flatMap(s => s.selectedClasses.map(c => c.classId)));
 }
 
-export function isOrganizerLateEntryMode(
-  workflowMode: WorkflowMode,
-  isLateEntryMode: boolean
-): boolean {
-  return workflowMode !== 'exhibitor' && isLateEntryMode;
-}
-
-export function shouldEnableRegistrationCapacityCheck(
-  workflowMode: WorkflowMode,
-  isLateEntryMode: boolean
-): boolean {
-  return workflowMode === 'exhibitor' && !isOrganizerLateEntryMode(workflowMode, isLateEntryMode);
+export function shouldEnableRegistrationCapacityCheck(workflowMode: WorkflowMode): boolean {
+  return workflowMode === 'exhibitor';
 }
 
 interface RegistrationCapacityGateInput {
@@ -149,19 +138,16 @@ export function useRegistrationWizardState() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const isInsideSidebar = !!useMatch('/secretary/*');
-  const isLateEntryMode = isShowDeskLateEntryMode(searchParams);
   // Pure + pinned by wizardTitles.test.ts; the vocabulary standard
   // (docs/reference/ui-vocabulary.md) rests on these strings and the e2e
   // assertions that also cover them only run against staging.
   const { workflowLabel, sidebarTitle, workflowSubtitle } = resolveWizardTitles({
-    isLateEntryMode,
     isInsideSidebar,
   });
   // Staff only: "Add entry for <exhibitor>" on an entry form names the form to come back to.
   const returnFormKey = isInsideSidebar ? readEntryReturnFormKey(searchParams) : null;
   const returnExhibitorId = isInsideSidebar ? readEntryExhibitorId(searchParams) : null;
   const exitTarget = resolveRegistrationExit(showId, {
-    isLateEntryMode,
     isInsideSidebar,
     returnFormKey,
   });
@@ -243,15 +229,15 @@ export function useRegistrationWizardState() {
   }, [isInsideSidebar, isSiteAdmin, isClubAdmin, isSecretary]);
 
   const currentWorkflowConfig = WORKFLOW_CONFIGS[currentWorkflowMode];
+  // MYK9-3666: with no internet a staff entry is saved on this device; nobody picks a mode.
+  const savesOnDevice = useSavesEntryOnDevice(currentWorkflowMode !== 'exhibitor');
+  const entryAttemptRef = useRef<StaffEntryAttempt | null>(null);
 
   // Exhibitor review must not present a client-guessed amount as final. Staff
-  // and late-entry flows use their server/offline submission paths directly;
+  // flows use their server/offline submission paths directly;
   // the online exhibitor flow shares this availability source with class
   // selection and blocks while it is unresolved.
-  const capacityCheckEnabled = shouldEnableRegistrationCapacityCheck(
-    currentWorkflowMode,
-    isLateEntryMode
-  );
+  const capacityCheckEnabled = shouldEnableRegistrationCapacityCheck(currentWorkflowMode);
   const {
     classes: availabilityClasses,
     isLoading: capacityLoading,
@@ -355,6 +341,7 @@ export function useRegistrationWizardState() {
     setHandlerClashQuestion(firstQuestion ?? null);
   }, []);
   const [cartOpenFailed, setCartOpenFailed] = useState(false);
+  const [classesUnanswered, setFullChoiceUnanswered] = useState(false);
   const [classCopyBusy, setClassCopyBusy] = useState(false);
   const [registrationId, setRegistrationId] = useState<string | undefined>();
   const [registrationNumber, setRegistrationNumber] = useState<string | undefined>();
@@ -522,7 +509,7 @@ export function useRegistrationWizardState() {
   // each time the desk's online Payment step opens. It only feeds a banner and the receipt's
   // "still owed" notice; it never changes a payment choice or the submit.
   const formHeldCents = useDeskFormHeldCents({
-    enabled: currentWorkflowMode !== 'exhibitor' && !isLateEntryMode && currentStepId === 'payment',
+    enabled: currentWorkflowMode !== 'exhibitor' && !savesOnDevice && currentStepId === 'payment',
     showId,
     handlerId: ownerResolution.ok ? ownerResolution.ownerId : undefined,
   });
@@ -540,7 +527,7 @@ export function useRegistrationWizardState() {
     selectedPaymentMethod: registrationData.paymentMethod,
     show: currentShow,
     noEntryFeeSet: noEntryFeeClassIds.size > 0,
-    ...wizardPaymentMode(currentWorkflowMode, isLateEntryMode),
+    ...wizardPaymentMode(currentWorkflowMode, savesOnDevice),
     staffChargesJuniorFee,
     formHoldsMoney: formHeldCents !== null,
   });
@@ -668,7 +655,6 @@ export function useRegistrationWizardState() {
     useEntryCloseAvailability({
       showId,
       show: currentShow,
-      isLateEntryMode,
       workflowMode: currentWorkflowMode,
     }),
     drawEntry && currentWorkflowMode === 'exhibitor'
@@ -725,8 +711,8 @@ export function useRegistrationWizardState() {
     showId,
     dogIds: enteredDogIds,
     enabled: true,
-    // MYK9-3109: the late-entry desk saves the entry on the device, so its ticks can wait too.
-    canFileOffline: isOrganizerLateEntryMode(currentWorkflowMode, isLateEntryMode) && !drawEntry,
+    // MYK9-3109: a staff entry can be saved on the device, so its ticks can wait too.
+    canFileOffline: currentWorkflowMode !== 'exhibitor' && !drawEntry,
     // Staff keying an entry hold the owner's signed paper copy (MYK9-3064 part 3b).
     ...clubWaiverSigner(currentWorkflowMode, dogs, enteredDogIds),
   });
@@ -736,6 +722,20 @@ export function useRegistrationWizardState() {
     enabled: currentWorkflowMode === 'exhibitor',
   });
   const hasSelectedClasses = selectedDogSelections.some(s => s.selectedClasses.length > 0);
+  const paymentChecks = usePaymentStepChecks({
+    showId,
+    workflowMode: currentWorkflowMode,
+    onPaymentStep: currentStepId === 'payment',
+    drawEntry,
+    classSelections,
+    selectedDogs: registrationData.selectedDogs,
+    paymentMethod: (liveTotalFees > 0 && paymentResolution.effectivePaymentMethod) || undefined,
+    savesOnDevice,
+    entryAttempt: entryAttemptRef,
+    triggerSync,
+  });
+  const fullChoiceUnanswered =
+    currentStepId === 'payment' ? paymentChecks.fullChoiceUnanswered : classesUnanswered;
   const proceedBlocked = proceedBlockedReason({
     stepId: currentStepId,
     selectedDogsCount: registrationData.selectedDogs.length,
@@ -745,6 +745,9 @@ export function useRegistrationWizardState() {
     unansweredHandlerClashCount: handlerClashPending,
     handlerClashQuestion,
     cartOpenFailed,
+    fullChoiceUnanswered,
+    checkingClasses: paymentChecks.checkingClasses,
+    needsServerReason: paymentChecks.needsServerReason,
     classCopyBusy,
     unassignedHandlerCount: allEntryKeys.filter(key => !handlerAssignments[key]?.handlerName)
       .length,
@@ -780,7 +783,8 @@ export function useRegistrationWizardState() {
     showId,
     navigate,
     isInsideSidebar,
-    isLateEntryMode,
+    savesOnDevice,
+    entryAttemptRef,
     returnFormKey,
     returnExhibitorId,
     exitTarget,
@@ -850,6 +854,8 @@ export function useRegistrationWizardState() {
     handlerClashBlocking,
     setHandlerClashPending,
     setCartOpenFailed,
+    fullChoiceUnanswered,
+    setFullChoiceUnanswered,
     setClassCopyBusy,
     registrationId,
     setRegistrationId,
@@ -911,9 +917,11 @@ export function useRegistrationWizardState() {
     refetchClassAvailability,
     waitlistClassIds: registrationCapacity.waitlistClassIds,
     blockedClassIds: registrationCapacity.blockedClassIds,
-    // MYK9-2673: the exhibitor's own entry only; staff keep their recording choices.
+    // MYK9-2673: an exhibitor's classes are all full; MYK9-3666: staff chose the waitlist for all.
     waitlistOnly:
-      capacityReady && registrationCapacity.waitlistOnly && currentWorkflowMode === 'exhibitor',
+      currentWorkflowMode === 'exhibitor'
+        ? capacityReady && registrationCapacity.waitlistOnly
+        : isStaffWaitlistOnly(currentWorkflowMode, selectedDogSelections),
     drawEntry,
     entryCloseAvailability,
     entryWindowTimezone,

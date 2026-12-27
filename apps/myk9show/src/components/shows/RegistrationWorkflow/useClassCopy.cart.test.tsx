@@ -49,7 +49,7 @@ const dog = {
 } as unknown as Dog;
 
 const context = (): EnrichContext => ({
-  availabilityMap: new Map(),
+  availabilityOf: () => undefined,
   availabilityClasses: [],
   availabilityLoading: false,
   cartItems: [],

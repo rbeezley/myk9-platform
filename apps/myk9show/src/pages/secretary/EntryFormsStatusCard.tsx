@@ -16,10 +16,10 @@ import { useShowDeskScheduleRead } from './useShowDeskScheduleRead';
  */
 export function EntryFormsStatusCard({
   showId,
-  lateEntryReason,
+  addEntryReason,
 }: {
   showId: string;
-  lateEntryReason?: string | undefined;
+  addEntryReason?: string | undefined;
 }) {
   const location = useLocation();
   const { show } = useFastShowDetails(showId);
@@ -35,7 +35,7 @@ export function EntryFormsStatusCard({
       show={show}
       trials={showTrials}
       now={now}
-      lateEntryReason={lateEntryReason}
+      addEntryReason={addEntryReason}
       previewReturnTo={`${location.pathname}${location.search}`}
       stepsHref={getPublishRequirementsHref(showId)}
     />

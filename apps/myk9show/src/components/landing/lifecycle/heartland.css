@@ -101,7 +101,7 @@
     display: flex;
     align-items: center;
     gap: 13px;
-    font-size: 11px;
+    font-size: 14px;
     font-weight: 750;
     text-transform: uppercase;
     letter-spacing: 0.16em;
@@ -250,7 +250,7 @@
   .fee {
     max-width: min(42vw, 540px);
     margin-top: 20px;
-    font-size: 13px;
+    font-size: 16px;
   }
   .hero .link {
     margin-top: 36px;
@@ -267,7 +267,7 @@
     padding: 38px var(--pad);
   }
   .fact {
-    font-size: 13px;
+    font-size: 16px;
     line-height: 1.6;
   }
   .fact b {

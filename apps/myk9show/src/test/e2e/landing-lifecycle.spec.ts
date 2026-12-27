@@ -86,21 +86,22 @@ for (const viewport of [
       await page.keyboard.press('Escape');
       await page.locator('.window').click();
       await expect(dialog).toHaveAccessibleName(/Ziva checked in/);
-      await dialog.getByText('Back', { exact: true }).click();
+      const back = dialog.getByRole('button', { name: 'Back' });
+      await back.press('Enter');
+      await expect(back).toBeFocused();
+      await expect(back).toBeDisabled();
       await expect(dialog).toHaveAccessibleName(/My Shows • Check-in/);
     });
-    test('manual and scroll modes keep the same chapter and role galleries reopen', async ({
-      page,
-    }) => {
+    test('chapter shortcuts retain keyboard focus and role galleries reopen', async ({ page }) => {
       await page.locator('#tour').evaluate(el => el.scrollIntoView({ behavior: 'instant' }));
+      await expect(page.locator('#mode')).toHaveCount(0);
+      await page.getByRole('button', { name: 'Chapter 2 Enter' }).click();
+      const previous = page.getByRole('button', { name: 'Previous chapter' });
+      await previous.press('Enter');
+      await expect(previous).toBeFocused();
+      await expect(previous).toBeDisabled();
       await page.getByRole('button', { name: 'Chapter 3 Prepare' }).click();
-      if (viewport.width > 1024) await page.getByText('Use buttons only').click();
-      else await expect(page.locator('#mode')).toHaveCount(0);
       await page.getByRole('button', { name: 'Next chapter' }).click();
-      if (viewport.width > 1024) {
-        await page.evaluate(() => window.scrollBy({ top: -100, behavior: 'instant' }));
-        await page.getByText('Use scroll tour').click();
-      }
       await expect(page.locator('.rail')).toBeInViewport({ ratio: 0.98 });
       await expect(page.locator('#chapters [aria-current]')).toHaveAccessibleName(
         'Chapter 4 Check in'

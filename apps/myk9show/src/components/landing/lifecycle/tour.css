@@ -9,7 +9,7 @@
   .bar,
   .rail {
     justify-content: space-between;
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 600;
   }
   .bar a,
@@ -20,7 +20,7 @@
     gap: 7px;
   }
   .bar strong {
-    font-size: 12px;
+    font-size: 14px;
     letter-spacing: 0.13em;
     text-transform: uppercase;
     font-weight: 650;
@@ -50,7 +50,7 @@
   }
   .chapter p {
     color: #fff9f1;
-    font-size: clamp(15px, 1.15vw, 20px);
+    font-size: clamp(16px, 1.15vw, 20px);
     margin: 17px 0 24px;
     max-width: 28em;
     line-height: 1.55;
@@ -85,7 +85,7 @@
     display: flex;
     align-items: center;
     gap: 8px;
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 650;
   }
   .inspect svg {
@@ -104,7 +104,7 @@
     flex: 1;
     text-align: left;
     color: #fffdf0ce;
-    font-size: clamp(11px, 0.91vw, 15px);
+    font-size: clamp(14px, 0.91vw, 15px);
     padding: 15px 0 12px;
     border-top: 2px solid #fff4;
     transition: color 0.3s;
@@ -134,7 +134,7 @@
   .close:hover {
     background: #fff2;
   }
-  .round:disabled {
+  .round[aria-disabled='true'] {
     opacity: 0.38;
     cursor: default;
   }

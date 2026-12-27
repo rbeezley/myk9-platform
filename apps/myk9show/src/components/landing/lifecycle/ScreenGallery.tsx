@@ -89,7 +89,7 @@ export function ScreenGallery({
             </>
           )}
         </span>
-        <button type="button" id="back" disabled={!index} onClick={() => show(index - 1)}>
+        <button type="button" id="back" aria-disabled={!index} onClick={() => show(index - 1)}>
           Back
         </button>
         <button type="button" id="advance" onClick={() => show(index + 1)}>

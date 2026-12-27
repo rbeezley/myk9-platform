@@ -13,8 +13,7 @@ export function HeartlandTour({ open }: { open: OpenGallery }) {
   // orientations on the same button-driven tour, independent of that height.
   const compact = useMediaQuery('(max-width: 1024px)');
   const reduced = useMediaQuery('(prefers-reduced-motion: reduce)');
-  const [buttons, setButtons] = useState(false);
-  const manual = compact || reduced || buttons;
+  const manual = compact || reduced;
   const step = steps[index];
 
   function geometry() {
@@ -64,19 +63,6 @@ export function HeartlandTour({ open }: { open: OpenGallery }) {
       window.removeEventListener('resize', schedule);
     };
   }, [manual]);
-  function toggle() {
-    const anchor = tour.current!.getBoundingClientRect().top;
-    const header = document.querySelector('.heartland .top')!.getBoundingClientRect().bottom;
-    setButtons(!buttons);
-    requestAnimationFrame(() => {
-      if (!tour.current || (!manual && anchor > header + 2)) return;
-      if (!manual) tour.current.scrollIntoView({ behavior: 'instant' });
-      else {
-        const { start, distance } = geometry();
-        window.scrollTo({ top: start + (distance * index) / last, behavior: 'instant' });
-      }
-    });
-  }
   function openPreview() {
     open(step.slides, step.slides.indexOf(step.preview));
   }
@@ -88,7 +74,7 @@ export function HeartlandTour({ open }: { open: OpenGallery }) {
       className={manual ? 'manual' : undefined}
       aria-label="A trial with Ziva and Tera"
     >
-      <div ref={stage} className="stage" data-scene={index}>
+      <div ref={stage} className="stage" data-scene={step.preview}>
         {/* The backgrounds overlap, so native lazy loading alone would request all seven together. */}
         {steps.map(
           ({ photo, focus }, i) =>
@@ -116,11 +102,6 @@ export function HeartlandTour({ open }: { open: OpenGallery }) {
         <div className="bar">
           <strong>Heartland &nbsp; / &nbsp; October 16, 2027</strong>
           <div className="controls">
-            {!compact && !reduced && (
-              <button type="button" id="mode" onClick={toggle}>
-                {manual ? 'Use scroll tour' : 'Use buttons only'}
-              </button>
-            )}
             <a href="#roles">
               Skip tour{' '}
               <svg aria-hidden="true">
@@ -181,7 +162,7 @@ export function HeartlandTour({ open }: { open: OpenGallery }) {
             <button
               type="button"
               className="round"
-              disabled={!index}
+              aria-disabled={!index}
               onClick={() => jump(index - 1)}
               aria-label="Previous chapter"
             >

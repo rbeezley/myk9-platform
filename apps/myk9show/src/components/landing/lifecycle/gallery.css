@@ -9,43 +9,43 @@
   .skip:focus {
     top: 4px;
   }
-  .stage[data-scene='3'] .window,
-  .stage[data-scene='2'] .window {
+  .stage[data-scene='checked'] .window,
+  .stage[data-scene='schedule'] .window {
     height: auto;
     max-height: none;
     aspect-ratio: 1.82;
   }
-  .stage[data-scene='3'] .window img,
-  .stage[data-scene='2'] .window img {
+  .stage[data-scene='checked'] .window img,
+  .stage[data-scene='schedule'] .window img {
     object-fit: contain;
     object-position: center;
     transform: none !important;
     background: #faf7f2;
   }
-  .stage[data-scene='2'] .window {
+  .stage[data-scene='schedule'] .window {
     aspect-ratio: 1.67;
   }
   @media (max-width: 720px), (max-aspect-ratio: 4/5) {
-    .stage[data-scene='3'] .window,
-    .stage[data-scene='2'] .window {
+    .stage[data-scene='checked'] .window,
+    .stage[data-scene='schedule'] .window {
       width: min(62vw, 334px);
       max-height: none;
     }
     .chapter {
       padding-bottom: 9px;
     }
-    .stage[data-scene='0'] .window img {
+    .stage[data-scene='publish'] .window img {
       object-position: 50% 0%;
     }
   }
   @media (min-width: 721px) and (min-aspect-ratio: 4/5) {
-    .stage[data-scene='5'] .chapter h2 {
+    .stage[data-scene='running'] .chapter h2 {
       max-width: 8em;
     }
   }
   @media (max-width: 380px) {
-    .stage[data-scene='2'] .window,
-    .stage[data-scene='3'] .window {
+    .stage[data-scene='schedule'] .window,
+    .stage[data-scene='checked'] .window {
       width: 58vw;
     }
   }
@@ -54,33 +54,33 @@
       max-width: 65px;
     }
     .chapter p {
-      font-size: 13px;
+      font-size: 16px;
     }
   }
   @media (max-width: 720px), (max-aspect-ratio: 4/5) {
-    .stage[data-scene='5'] .window {
+    .stage[data-scene='running'] .window {
       width: min(55vw, 24svh);
       height: min(45vw, 19.6svh);
     }
-    .stage[data-scene='6'] .window img {
+    .stage[data-scene='ribbon'] .window img {
       object-position: 50% 43%;
     }
   }
   @media (min-width: 721px) and (min-aspect-ratio: 4/5) {
-    .stage[data-scene='5'] .window {
+    .stage[data-scene='running'] .window {
       width: min(26vw, 34vh, 330px);
       height: min(21.2vw, 27.8vh, 270px);
     }
   }
-  .stage[data-scene='5'] .window {
+  .stage[data-scene='running'] .window {
     max-height: none;
   }
-  .stage[data-scene='1'] .window {
+  .stage[data-scene='dogs'] .window {
     width: auto;
     aspect-ratio: 1.08;
     max-height: none;
   }
-  .stage[data-scene='1'] .window img {
+  .stage[data-scene='dogs'] .window img {
     object-position: 50% 54%;
     transform: none !important;
   }
@@ -88,7 +88,7 @@
     cursor: zoom-in;
   }
 
-  .stage[data-scene='3'] .window {
+  .stage[data-scene='checked'] .window {
     aspect-ratio: 16/11;
     width: min(31vw, 38vh, 380px);
   }
@@ -96,7 +96,7 @@
     cursor: auto;
   }
   @media (max-width: 720px), (max-aspect-ratio: 4/5) {
-    .stage[data-scene='3'] .window {
+    .stage[data-scene='checked'] .window {
       width: min(55vw, 30svh, 300px);
     }
   }
@@ -154,29 +154,29 @@
     z-index: 2;
   }
 
-  .stage[data-scene='0'] .window {
+  .stage[data-scene='publish'] .window {
     width: min(36vw, 48vh, 510px);
     height: auto;
     aspect-ratio: 1.6;
     border: 3px solid #ffffffa1;
     border-radius: 13px;
   }
-  .stage[data-scene='0'] .window img {
+  .stage[data-scene='publish'] .window img {
     object-fit: contain;
     background: #faf7f2;
   }
   @media (min-width: 721px) and (min-aspect-ratio: 4/5) {
-    .stage[data-scene='0'] .chapter p {
+    .stage[data-scene='publish'] .chapter p {
       max-width: 33em;
     }
   }
   @media (max-height: 715px) and (min-width: 721px) {
-    .stage[data-scene='0'] .window {
+    .stage[data-scene='publish'] .window {
       width: 46vh;
     }
   }
   @media (max-width: 720px), (max-aspect-ratio: 4/5) {
-    .stage[data-scene='0'] .window {
+    .stage[data-scene='publish'] .window {
       width: min(58vw, 34svh, 305px);
       max-height: none;
     }
@@ -204,7 +204,7 @@
     border: 1px solid #ffffff59;
     background: #212118ed;
     color: white;
-    font-size: 13px;
+    font-size: 14px;
     line-height: 1.5;
     white-space: nowrap;
     text-align: center;
@@ -225,31 +225,31 @@
     .chapter p {
       margin: 12px 0 18px;
     }
-    .stage[data-scene='0'] .window {
+    .stage[data-scene='publish'] .window {
       width: min(42vw, 62vh, 610px);
     }
-    .stage[data-scene='1'] .window {
+    .stage[data-scene='dogs'] .window {
       width: min(38vw, 44vh, 430px);
       height: auto;
       aspect-ratio: 1.08;
     }
-    .stage[data-scene='2'] .window {
+    .stage[data-scene='schedule'] .window {
       width: min(43vw, 64vh, 580px);
       aspect-ratio: 1.6;
     }
-    .stage[data-scene='3'] .window {
+    .stage[data-scene='checked'] .window {
       width: min(44vw, 59vh, 530px);
     }
-    .stage[data-scene='4'] .window {
+    .stage[data-scene='order'] .window {
       width: min(41vw, 55vh, 430px);
       height: min(40vh, 330px);
     }
-    .stage[data-scene='5'] .window {
+    .stage[data-scene='running'] .window {
       width: min(37vw, 47vh, 430px);
       height: auto;
       aspect-ratio: 1.2;
     }
-    .stage[data-scene='6'] .window {
+    .stage[data-scene='ribbon'] .window {
       width: min(39vw, 51vh, 430px);
       height: min(40vh, 350px);
     }
@@ -268,11 +268,11 @@
       font-size: min(4.7vw, 6.7vh);
       max-width: none;
     }
-    .stage[data-scene='5'] .chapter h2 {
+    .stage[data-scene='running'] .chapter h2 {
       max-width: none;
     }
     .chapter p {
-      font-size: 14px;
+      font-size: 16px;
       line-height: 1.4;
       max-width: 34em;
       margin: 7px 0 12px;
@@ -285,26 +285,26 @@
     .screen {
       gap: 7px;
     }
-    .stage[data-scene='0'] .window,
-    .stage[data-scene='2'] .window {
+    .stage[data-scene='publish'] .window,
+    .stage[data-scene='schedule'] .window {
       width: min(72vw, 41svh, 395px);
       height: auto;
       aspect-ratio: 1.6;
     }
-    .stage[data-scene='1'] .window {
+    .stage[data-scene='dogs'] .window {
       width: min(65vw, 33svh, 340px);
       height: auto;
       aspect-ratio: 1.08;
     }
-    .stage[data-scene='3'] .window {
+    .stage[data-scene='checked'] .window {
       width: min(69vw, 38svh, 370px);
     }
-    .stage[data-scene='4'] .window,
-    .stage[data-scene='6'] .window {
+    .stage[data-scene='order'] .window,
+    .stage[data-scene='ribbon'] .window {
       width: min(70vw, 40svh, 380px);
       height: min(23svh, 240px);
     }
-    .stage[data-scene='5'] .window {
+    .stage[data-scene='running'] .window {
       width: min(66vw, 35svh, 340px);
       height: auto;
       aspect-ratio: 1.2;

@@ -7,10 +7,10 @@
     .top,
     .top nav {
       gap: 18px;
-      font-size: 13px;
+      font-size: 14px;
     }
     .top .btn {
-      font-size: 13px;
+      font-size: 14px;
     }
     .hero h1 {
       font-size: 6.6vw;
@@ -29,7 +29,7 @@
       margin-bottom: 4px;
     }
     #chapters button {
-      font-size: 12px;
+      font-size: 14px;
       padding: 9px 0;
     }
     .chapter {
@@ -157,7 +157,7 @@
       font-size: clamp(44px, 10.6vw, 72px);
     }
     .eyebrow {
-      font-size: 10px;
+      font-size: 14px;
       letter-spacing: 0.12em;
       gap: 9px;
       margin-bottom: 13px;
@@ -170,7 +170,7 @@
     }
     .btn,
     .hero .actions .btn {
-      font-size: 13px;
+      font-size: 14px;
       padding: 10px 17px;
       min-height: 48px;
     }
@@ -186,7 +186,7 @@
       font-size: 22px;
     }
     .fact {
-      font-size: 12px;
+      font-size: 16px;
     }
     .stage {
       grid-template-rows: 54px 1fr 70px;
@@ -198,7 +198,7 @@
     .controls {
       width: 100%;
       justify-content: space-between;
-      font-size: 12px;
+      font-size: 14px;
     }
     .scene {
       height: 48%;
@@ -224,7 +224,7 @@
     .chapter p {
       max-width: 30em;
       margin: 12px 0 17px;
-      font-size: clamp(14px, 1.9vh, 17px);
+      font-size: clamp(16px, 1.9vh, 17px);
     }
     .chapter .eyebrow {
       margin-bottom: 9px;
@@ -239,7 +239,7 @@
       position: static;
       background: none;
       padding: 0;
-      font-size: 12px;
+      font-size: 14px;
       max-width: 98px;
       line-height: 1.45;
     }
@@ -251,7 +251,7 @@
     }
     #count {
       display: block;
-      font-size: 12px;
+      font-size: 14px;
       font-variant-numeric: tabular-nums;
     }
     #chapters {
@@ -278,7 +278,7 @@
     }
     #chapters span {
       display: block;
-      font-size: 12px;
+      font-size: 14px;
       margin: 0;
     }
     .outro {
@@ -301,14 +301,14 @@
     .foot a,
     .foot button,
     .foot b {
-      font-size: 13px;
+      font-size: 14px;
     }
     .dialogbar {
-      font-size: 13px;
+      font-size: 14px;
       padding: 10px 14px;
     }
     #note {
-      font-size: 12px;
+      font-size: 14px;
     }
   }
   @media (max-height: 715px) and (min-width: 721px) and (min-aspect-ratio: 4/5) {
@@ -320,7 +320,7 @@
     }
     .chapter p {
       margin: 10px 0 16px;
-      font-size: 14px;
+      font-size: 16px;
       max-width: 31em;
     }
     .window {
@@ -329,7 +329,7 @@
   }
   @media (max-height: 700px) and (max-width: 720px) {
     .chapter p {
-      font-size: 13px;
+      font-size: 16px;
       margin: 8px 0;
     }
     .chapter h2 {
@@ -387,11 +387,11 @@
   }
   @media (max-width: 720px) {
     .dialogbar > #caption {
-      font-size: 12px;
+      font-size: 14px;
     }
     .dialogbar #zoomBtn {
       flex-shrink: 0;
-      font-size: 12px;
+      font-size: 14px;
     }
     .hero h1 {
       font-size: clamp(36px, 11vw, 72px);

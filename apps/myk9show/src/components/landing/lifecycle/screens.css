@@ -42,7 +42,7 @@
     height: calc(4.85 * var(--vh));
   }
   .bar strong {
-    font-size: 11px;
+    font-size: 14px;
   }
   .shade {
     background:
@@ -58,14 +58,14 @@
     border: 0;
     border-radius: 12px;
   }
-  .stage[data-scene='4'] .window {
+  .stage[data-scene='order'] .window {
     height: min(25vh, 250px);
   }
-  .stage[data-scene='5'] .window {
+  .stage[data-scene='running'] .window {
     width: min(26vw, 37vh, 335px);
     height: min(28vh, 269px);
   }
-  .stage[data-scene='6'] .window {
+  .stage[data-scene='ribbon'] .window {
     width: min(25vw, 36vh, 345px);
   }
   .window img {
@@ -101,7 +101,7 @@
     min-width: 48px;
     justify-content: center;
   }
-  #back:disabled {
+  #back[aria-disabled='true'] {
     opacity: 0.4;
     cursor: default;
   }
@@ -145,7 +145,7 @@
       gap: 12px;
     }
     .inspect {
-      font-size: 12px;
+      font-size: 14px;
     }
     .stage[data-scene] .window {
       width: min(34vw, 42vh);
@@ -178,7 +178,7 @@
     }
     .chapter p {
       max-width: 31em;
-      font-size: clamp(14px, 1.85vh, 17px);
+      font-size: clamp(16px, 1.85vh, 17px);
       line-height: 1.42;
       margin: 10px 0 16px;
     }
@@ -191,7 +191,7 @@
       gap: 12px;
     }
     .inspect {
-      font-size: 12px;
+      font-size: 14px;
       max-width: 92px;
       line-height: 1.35;
       flex-direction: column;
@@ -249,7 +249,7 @@
   }
   @media (max-width: 720px) and (max-height: 715px) {
     .chapter p {
-      font-size: 14px;
+      font-size: 16px;
       margin: 7px 0 10px;
     }
     .chapter h2 {

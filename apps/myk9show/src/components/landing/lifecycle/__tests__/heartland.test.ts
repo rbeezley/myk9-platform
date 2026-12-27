@@ -7,6 +7,14 @@ import { steps, stories, labels, notes } from '../heartland';
 const appRoot = resolve(__dirname, '../../../../..');
 const publicDir = resolve(appRoot, 'public');
 describe('Heartland trial tour', () => {
+  it('keeps landing text at or above 14px', () => {
+    for (const file of ['heartland', 'responsive', 'sections', 'screens', 'tour', 'gallery']) {
+      const css = readFileSync(resolve(__dirname, '..', file + '.css'), 'utf8');
+      for (const size of css.matchAll(/font-size:\s*(?:clamp\()?([\d.]+)px/g)) {
+        expect(Number(size[1]), file + ': ' + size[0]).toBeGreaterThanOrEqual(14);
+      }
+    }
+  });
   it('checks copy in every chapter and gallery, including hidden slides', () => {
     const copy = [
       ...Object.values(labels),

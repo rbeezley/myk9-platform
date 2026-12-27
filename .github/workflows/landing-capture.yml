@@ -1,4 +1,4 @@
-# Landing capture — takes the landing page's timeline screenshots from the running app
+# Regression evidence for the retired timeline. Heartland ships separately reviewed WebP stills.
 # (docs/plan-landing-animated-timeline.md § "Capturing the screens", MYK9-2181).
 #
 # A capture signs a seeded account in and walks the app. It is safe by where it runs:
@@ -8,18 +8,13 @@
 #     processes (the browser, the preview server and the spec) and proves it, with a control.
 # The capture is one spec in the isolated e2e suite and refuses to start anywhere else.
 #
-# The owner's Windows PC cannot run the stack (no Docker, and the Supabase CLI has no native
-# runtime for win32), so this job is where captures are taken. It uploads the images and
-# measured regions as an artifact for a person to commit. Nothing here writes to the
-# repository or to any shared system.
-name: Landing capture
+# Keep the isolated entry, result and ringside journeys as regression checks.
+# The artifact is diagnostic only. Never apply it to the app checkout.
+name: Legacy timeline regression
 
 on:
   workflow_dispatch: {}
-  # A change to the capture is proved by running it: the artifact of the PR's own run is
-  # what gets committed. The last three paths are not the capture's own files, but a change
-  # to any of them can break it: the config that lists the spec in capture mode, the script
-  # that builds the job's stack, and the seed that holds the class and the dog in the scene.
+  # Exercise the fixtures and their dependencies whenever they change.
   pull_request:
     branches: [main]
     paths:
@@ -40,7 +35,7 @@ concurrency:
 
 jobs:
   capture:
-    name: Capture landing scenes
+    name: Capture legacy timeline evidence
     permissions:
       contents: read
     runs-on: ubuntu-latest
@@ -153,9 +148,7 @@ jobs:
           PLAYWRIGHT_LANDING_CAPTURE: 'true'
           CAPTURE_OUT_DIR: ${{ runner.temp }}/landing-capture/out
 
-      # The spec wrote into an empty folder, laid out as the files sit in the repository, so
-      # the artifact unpacks over a checkout and holds only what this run took. A run that
-      # took no screenshots, or only some, stops here.
+      # Reject incomplete runs before packaging the diagnostics.
       - name: Check the capture is whole
         run: |
           out="$RUNNER_TEMP/landing-capture/out/apps/myk9show"
@@ -187,10 +180,13 @@ jobs:
         working-directory: apps/myk9show
         run: pnpm exec tsx scripts/verify-artifact-secrets.ts "$RUNNER_TEMP/landing-capture/out"
 
+      - name: Keep legacy evidence outside checkout paths
+        run: mv "$RUNNER_TEMP/landing-capture/out/apps" "$RUNNER_TEMP/landing-capture/out/legacy-timeline"
+
       - name: Upload the capture
         uses: actions/upload-artifact@v7
         with:
-          name: landing-capture
+          name: legacy-timeline-evidence
           path: ${{ runner.temp }}/landing-capture/out/
           if-no-files-found: error
           retention-days: 14

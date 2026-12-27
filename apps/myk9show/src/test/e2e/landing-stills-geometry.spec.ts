@@ -1,3 +1,4 @@
+import { steps } from '../../components/landing/lifecycle/heartland';
 import { expect, test } from '@playwright/test';
 for (const viewport of [
   { width: 320, height: 640 },
@@ -11,9 +12,9 @@ for (const viewport of [
     await page.goto('/');
     await page.locator('#tour').evaluate(el => el.scrollIntoView({ behavior: 'instant' }));
     await page.evaluate(() => document.fonts.ready);
-    for (let i = 0; i < 7; i++) {
+    for (let i = 0; i < steps.length; i++) {
       await page.locator('#chapters button').nth(i).click();
-      await expect(page.locator('.stage')).toHaveAttribute('data-scene', String(i));
+      await expect(page.locator('.stage')).toHaveAttribute('data-scene', steps[i].preview);
       const image = page.locator('.window img');
       await image.evaluate((el: HTMLImageElement) => el.decode());
       const box = await image.boundingBox();

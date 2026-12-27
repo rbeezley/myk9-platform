@@ -10,6 +10,7 @@ import { StorageNotKeptNotice } from './StorageNotKeptNotice';
 import { ShowHeader } from './ShowHeader';
 import { ShowHeaderControls } from './ShowHeaderControls';
 import { ShowHeadingMenu } from './ShowHeadingMenu';
+import { ShowEditButton } from './ShowEditButton';
 import { ShowStatusLine } from './ShowStatusLine';
 import { plainStatusWord } from '@/components/shows/showStatusWords';
 import { SHOW_TAB_STRIP_CLASS } from './showStickyLayout';
@@ -302,7 +303,8 @@ function AuthorizedShowManagementShell({
             entryCount={detailsEntryCount}
             controls={<ShowHeaderControls show={show} />}
             // The same menu and status row on every tab, so the header never changes shape (MYK9-3428).
-            menu={<ShowHeadingMenu show={show} onEditShow={openEditPanel} />}
+            menu={<ShowHeadingMenu show={show} />}
+            action={<ShowEditButton onClick={openEditPanel} />}
             // Inside a show the chevron climbs one level, to Show Desk (MYK9-3056); Show Desk's own
             // way up is the Shows list.
             backHref={isShowDesk ? '/shows' : canonicalShowHref}

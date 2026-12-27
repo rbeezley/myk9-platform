@@ -770,8 +770,6 @@ describe('AppHeader Actions launcher — a detail page registers its Edit (MYK9-
 
     expect(within(launcher).queryByRole('option', { name: 'Edit trial' })).not.toBeInTheDocument();
     // Positive control: the show's own list is still there.
-    expect(
-      within(launcher).getByRole('option', { name: /^Edit show/ })
-    ).toBeInTheDocument();
+    expect(within(launcher).getByRole('option', { name: /^Edit show/ })).toBeInTheDocument();
   });
 });

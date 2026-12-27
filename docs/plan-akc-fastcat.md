@@ -114,13 +114,15 @@ agreements.
   call desk.
 - **Per test or per day:** the regulations say "each entry" and do not say whether one
   look covers two tests in a day. Clubs differ: one premium says before each run, another
-  before each test. So the app records it per entry, with one tap to clear both of a dog's
-  tests that day.
+  before each test. So the app records and clears it per entry. One tap to clear both of a
+  dog's tests appears only where the club has said one inspection covers both.
 - **Later in the day:** the Huntmaster tells the chair about a dog that looks lame and may
   excuse an unfit dog (ch. 2 §5, ch. 5 §1). An excused dog counts as a scratch, unlike
   one barred at roll call, so the two need separate marks.
 - **AKC fee:** the $4.50 event service fee is not owed on an entry refunded in whole
-  (ch. 2 §19 insert), so barred entries leave the Secretary's Report fee total.
+  (ch. 2 §19 insert). An entry leaves the Secretary's Report fee total only once its full
+  refund has completed, not when the dog is barred. Barred entries with a refund still
+  waiting or failed stay in the total and are listed on the report screen.
 
 ### Not in the first version
 

@@ -98,18 +98,33 @@ for (const viewport of [
     test('chapter shortcuts retain keyboard focus and role galleries reopen', async ({ page }) => {
       await page.locator('#tour').evaluate(el => el.scrollIntoView({ behavior: 'instant' }));
       await expect(page.locator('#mode')).toHaveCount(0);
-      await expect(page.locator('.chapter h2')).toHaveAttribute('aria-live', 'polite');
+      const status = page.locator('#tour').getByRole('status');
+      await expect(page.locator('.chapter h2')).not.toHaveAttribute('aria-live');
+      await expect(status).toHaveAttribute('aria-live', 'polite');
+      await expect(status).toBeEmpty();
       await page.getByRole('button', { name: 'Chapter 2 Enter' }).click();
+      await expect(status).toHaveText('Save a spot.');
       const previous = page.getByRole('button', { name: 'Previous chapter' });
       await previous.press('Enter');
       await expect(previous).toBeFocused();
       await expect(previous).toBeDisabled();
+      await expect(status).toHaveText('Set the date.');
       await page.getByRole('button', { name: 'Chapter 3 Prepare' }).click();
       await page.getByRole('button', { name: 'Next chapter' }).click();
       await expect(page.locator('.rail')).toBeInViewport({ ratio: 0.98 });
       await expect(page.locator('#chapters [aria-current]')).toHaveAccessibleName(
         'Chapter 4 Check in'
       );
+      await expect(status).toHaveText('Two dogs, two runs.');
+      if (viewport.width > 1024) {
+        await page
+          .locator('#tour')
+          .evaluate(el => el.scrollIntoView({ block: 'end', behavior: 'instant' }));
+        await expect(page.locator('.chapter h2')).toHaveText('Time for ribbons.');
+        await expect(status).toBeEmpty();
+        await page.getByRole('button', { name: 'Chapter 4 Check in' }).press('Enter');
+        await expect(status).toHaveText('Two dogs, two runs.');
+      }
       await page.getByText('Skip tour').click();
       for (const [button, caption] of [
         ['Explore Show Desk', 'Add Show wizard'],

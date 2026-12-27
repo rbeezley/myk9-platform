@@ -10,6 +10,9 @@ export function HeartlandTour({ open }: { open: OpenGallery }) {
   const tour = useRef<HTMLElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const [index, setIndex] = useState(0);
+  // Announce explicit chapter choices only. Passing the tour on the way to
+  // Pricing should not read out seven headings.
+  const [announced, setAnnounced] = useState<number | null>(null);
   // Choose once for this tour. Rotation must not change the source of chapter
   // selection. A tablet can also have a mouse or trackpad attached.
   const [buttons] = useState(
@@ -39,6 +42,7 @@ export function HeartlandTour({ open }: { open: OpenGallery }) {
     }
     if (i < 0) return;
     setIndex(i);
+    setAnnounced(i);
     if (!manual) {
       const { start, distance } = geometry();
       window.scrollTo({ top: start + (distance * i) / last, behavior: 'instant' });
@@ -54,6 +58,7 @@ export function HeartlandTour({ open }: { open: OpenGallery }) {
       const progress = Math.max(0, Math.min(1, (window.scrollY - start) / distance)) * last;
       const active = Math.round(progress);
       setIndex(active);
+      setAnnounced(previous => (previous === active ? previous : null));
       stage.current?.style.setProperty('--scale', String(1.032 + 0.048 * (progress - active)));
     }
     function schedule() {
@@ -97,7 +102,10 @@ export function HeartlandTour({ open }: { open: OpenGallery }) {
           <div className="eyebrow">
             {count} &nbsp; {step.time}
           </div>
-          <h2 aria-live="polite" aria-atomic="true">
+          <span className="sr-only" role="status" aria-live="polite" aria-atomic="true">
+            {announced === index ? step.title + ' ' + step.accent : ''}
+          </span>
+          <h2>
             {step.title} <em>{step.accent}</em>
           </h2>
           <p>{step.description}</p>

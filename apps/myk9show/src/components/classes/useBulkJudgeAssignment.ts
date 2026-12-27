@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 
 import { classKeys } from '@/hooks/queries/useClassesDatabase';
+import { judgeDayCapacityKey } from '@/hooks/queries/useJudgeDayCapacity';
 import { useBulkDispatch } from '@/hooks/useBulkDispatch';
 import { upsertClassJudgeAssignment, type AssignedJudgeName } from '@/services/database/judges';
 
@@ -59,6 +60,8 @@ export function useBulkJudgeAssignment(
       );
       if (outcome === null) return false;
       void queryClient.invalidateQueries({ queryKey: ['shows', showId, 'publish-info'] });
+      // The judge view's daily figures (MYK9-3662) count the classes each judge now has.
+      void queryClient.invalidateQueries({ queryKey: judgeDayCapacityKey(showId) });
       if (lockedCount > 0) toast.info(startedNote(lockedCount));
       return outcome.failed.length === 0;
     },

@@ -234,7 +234,7 @@ function AuthorizedShowManagementShell({
   useEffect(() => {
     if (!selectClassesAsked || showEditPanel || !show.id) return;
     if (!inSelectClasses) {
-      navigate(getSelectClassesHref(show.id));
+      navigate(getSelectClassesHref(show.id, undefined, { groupBy: 'judge' }));
       return;
     }
     // Settled only once nothing else has moved the page by the next tick.

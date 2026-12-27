@@ -33,6 +33,8 @@ import { TrialPacketPanel } from './trialPacket/TrialPacketPanel';
 import { SecretaryCockpitSchedule } from './SecretaryCockpitSchedule';
 import { getCockpitAnchorElementId, selectClassesAnchor } from './cockpitRoutes';
 import { useScheduleClassSelection } from './useScheduleClassSelection';
+import { useJudgeView } from './judgeView/useJudgeView';
+import { judgeScheduleParts } from './judgeView/judgeScheduleParts';
 import { ScheduleBulkBar } from './ScheduleBulkBar';
 import { carryHonouredAnchor, isAnchorHonoured, markAnchorHonoured } from './cockpitAnchorHonoured';
 import { attentionConcernsClass } from './secretaryCockpitAttention';
@@ -85,8 +87,11 @@ export function SecretaryCockpit({
   // resolved; closing the panel is what spends it.
   const [menuPacketTrialId, setMenuPacketTrialId] = useState<string | null>(null);
   const packetTrialId = canManageShow ? (menuPacketTrialId ?? searchParams.get('packet')) : null;
+  // A judge's menu opens the packet on that judge (MYK9-3662), named by their classes.
+  const [packetClassIds, setPacketClassIds] = useState<readonly string[] | undefined>();
   const closePacket = () => {
     setMenuPacketTrialId(null);
+    setPacketClassIds(undefined);
     if (!searchParams.has('packet')) return;
     const next = new URLSearchParams(searchParams);
     next.delete('packet');
@@ -140,7 +145,10 @@ export function SecretaryCockpit({
   const pinMode: FocusedClassPinMode = !canPin ? 'none' : isSplit ? 'panel' : 'page';
   const model = buildSecretaryCockpitModel(snapshot, state);
   const selection = useScheduleClassSelection(snapshot.showId, model);
-  const selecting = canManageShow && selection.active;
+  const judgeView = useJudgeView({ snapshot, model, state, canManageShow });
+  const selecting = judgeView.enabled
+    ? judgeView.selection.active
+    : canManageShow && selection.active;
   const focusedId = model.focusedClass?.id;
   const sourceClass = snapshot.classes.find(classItem => classItem.id === focusedId) ?? null;
   const trial = sourceClass
@@ -167,8 +175,10 @@ export function SecretaryCockpit({
   );
   const focusedCardShowing =
     focusedClassIsVisible &&
-    focusedGroup !== undefined &&
-    (trialOpen.get(focusedGroup.trialId) ?? focusedGroup.defaultOpen);
+    (judgeView.enabled
+      ? judgeView.isRowShowing(focusedId)
+      : focusedGroup !== undefined &&
+        (trialOpen.get(focusedGroup.trialId) ?? focusedGroup.defaultOpen));
   // Split with a class focused, the schedule is the rail (MYK9-1782).
   const railShown = isSplit && panelShows && model.focusedClass !== null;
   // Pinned beside the rail, the panel starts at the schedule heading, not under it (MYK9-1989).
@@ -266,6 +276,26 @@ export function SecretaryCockpit({
   };
 
   const classSetCount = state.classIds?.length ?? 0;
+  const onFocusClass = (focusedClassId: string) => {
+    updateState({ focusedClassId, anchor: focusedClassId, pickedClassId: focusedClassId });
+  };
+  const inlineFocusedContent =
+    !isSplit && focusedClassIsVisible && !selecting ? focusedPanel : undefined;
+  const judgeParts = judgeScheduleParts({
+    view: judgeView,
+    snapshot,
+    judges,
+    canManageShow,
+    focusedClassId: focusedId,
+    onFocusClass,
+    inlineFocusedContent,
+    entryBreakdownByClassId,
+    onGroupByChange: groupBy => updateState({ groupBy: groupBy === 'judge' ? groupBy : undefined }),
+    onPrint: (trialId, classIds) => {
+      setPacketClassIds(classIds);
+      setMenuPacketTrialId(trialId);
+    },
+  });
 
   return (
     <div className="space-y-2" data-testid="secretary-cockpit">
@@ -330,15 +360,13 @@ export function SecretaryCockpit({
             />
           }
           onShowAll={clearFilters}
-          onFocusClass={focusedClassId => {
-            updateState({ focusedClassId, anchor: focusedClassId, pickedClassId: focusedClassId });
-          }}
+          onFocusClass={onFocusClass}
           // Selecting, a row click ticks rather than focuses, so the focused class's panel would
           // sit open in the middle of the list with no way to move or close it.
-          inlineFocusedContent={
-            !isSplit && focusedClassIsVisible && !selecting ? focusedPanel : undefined
-          }
-          select={canManageShow ? selection : undefined}
+          inlineFocusedContent={inlineFocusedContent}
+          select={canManageShow && !judgeView.enabled ? selection : undefined}
+          grouping={judgeParts.grouping}
+          judgeGroups={judgeParts.groups}
           onTrialOpenChange={reportTrialOpen}
         />
         {railShown && (
@@ -363,7 +391,8 @@ export function SecretaryCockpit({
       </div>
       {/* Mounted for managers even with nothing ticked, so a toast's "Retry failed" still reads
           fresh classes after Done; the bar itself renders nothing without a selection. */}
-      {canManageShow && (
+      {judgeParts.bar}
+      {canManageShow && !judgeView.enabled && (
         <ScheduleBulkBar
           showId={snapshot.showId}
           model={model}
@@ -406,6 +435,7 @@ export function SecretaryCockpit({
           open
           showId={snapshot.showId}
           trialId={packetTrialId}
+          initialClassIds={packetClassIds}
           onClose={closePacket}
         />
       )}

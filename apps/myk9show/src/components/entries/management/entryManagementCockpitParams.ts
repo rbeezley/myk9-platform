@@ -8,6 +8,8 @@ import {
 /** Query param that scrolls the Waitlist tab to the judge-day limits (MYK9-3054). */
 export const JUDGE_LIMITS_FOCUS_PARAM = 'focus';
 export const JUDGE_LIMITS_FOCUS_VALUE = 'judge-limits';
+/** The Waitlist page's param that opens one judge-day's wait list: `<judgeId>|<yyyy-mm-dd>`. */
+export const JUDGE_DAY_PARAM = 'judgeDay';
 
 export const ENTRY_MANAGEMENT_COCKPIT_TABS = ['registrations', 'exceptions'] as const;
 export type EntryManagementCockpitTab = (typeof ENTRY_MANAGEMENT_COCKPIT_TABS)[number];
@@ -233,6 +235,9 @@ export function normalizeEntryManagementCockpitParams(
     ) {
       params.set(JUDGE_LIMITS_FOCUS_PARAM, JUDGE_LIMITS_FOCUS_VALUE);
     }
+    // The Show Desk judge view's "N waiting" link names its judge-day (MYK9-3662): same rewrite.
+    const judgeDay = source.get(JUDGE_DAY_PARAM);
+    if (exception === 'waitlist' && judgeDay) params.set(JUDGE_DAY_PARAM, judgeDay);
   } else {
     if (queuesNamed) setListParam(params, 'queue', queues);
     if (search) params.set('search', search);

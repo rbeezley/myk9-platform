@@ -40,6 +40,7 @@ import { exportRowsCsv } from '@/utils/downloadCsv';
 import { formatWeekdayMonthDay } from '@/lib/format/dates';
 import { JUDGE_LIMITS_ELEMENT_ID } from '@/components/entries/management/entryManagementViews';
 import {
+  JUDGE_DAY_PARAM,
   JUDGE_LIMITS_FOCUS_PARAM,
   JUDGE_LIMITS_FOCUS_VALUE,
 } from '@/components/entries/management/entryManagementCockpitParams';
@@ -107,6 +108,18 @@ const WaitlistManagementPage: React.FC<WaitlistManagementPageProps> = ({ showId 
     document.getElementById(cardId)?.scrollIntoView?.({ block: 'center' });
     document.getElementById(`${cardId}-view`)?.focus({ preventScroll: true });
   };
+
+  // The Show Desk judge view's "N waiting" lands on one judge-day (MYK9-3662). Applied once per
+  // link, so "Show every class" is not undone.
+  const linkedJudgeDay = searchParams.get(JUDGE_DAY_PARAM);
+  const appliedJudgeDay = useRef<string | null>(null);
+  useEffect(() => {
+    if (!linkedJudgeDay || appliedJudgeDay.current === linkedJudgeDay) return;
+    const [judgeId, showDate] = linkedJudgeDay.split('|');
+    if (!judgeId || !showDate) return;
+    appliedJudgeDay.current = linkedJudgeDay;
+    viewJudgeDay(judgeId, showDate);
+  }, [linkedJudgeDay, viewJudgeDay]);
 
   // The offer dialog states the window the server will give (MYK9-1002).
   const { data: waitListSettings } = useQuery(waitListSettingsQueryOptions(showId));

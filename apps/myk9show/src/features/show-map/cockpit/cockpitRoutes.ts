@@ -20,6 +20,8 @@ export interface CockpitUrlState extends CockpitClassFilters {
    * it out of the filter, including after a round trip to another page.
    */
   pickedClassId?: string | undefined;
+  /** The schedule grouped by judge (MYK9-3662); absent means by trial, the default. */
+  groupBy?: 'judge' | undefined;
 }
 
 export function getCockpitAnchorElementId(anchor: string): string {
@@ -45,6 +47,7 @@ export function normalizeCockpitUrlState(params: URLSearchParams): CockpitUrlSta
     ...(focusedClassId ? { focusedClassId } : {}),
     ...(anchor ? { anchor } : {}),
     ...(pickedClassId ? { pickedClassId } : {}),
+    ...(params.get('group') === 'judge' ? { groupBy: 'judge' as const } : {}),
   };
 }
 
@@ -70,6 +73,7 @@ export function writeCockpitUrlState(
   if (state.focusedClassId) params.set('focus', state.focusedClassId);
   if (state.anchor) params.set('anchor', state.anchor);
   if (state.pickedClassId) params.set('pick', state.pickedClassId);
+  if (state.groupBy) params.set('group', state.groupBy);
 
   const requestedToolId = previous.get('tool')?.trim();
   if (requestedToolId) params.set('tool', requestedToolId);

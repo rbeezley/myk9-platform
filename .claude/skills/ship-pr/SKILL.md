@@ -304,7 +304,7 @@ evidence` check itself (MYK9-1946); do not judge those by hand.
 | 5    | required green, a non-required check red                                              | Inspect each failure. A Vercel preview whose `targetUrl` ends `upgradeToPro=build-rate-limit` is the account quota: non-blocking if this diff does not need the preview for visual QA. Judge any other failure on its merits. Say which you checked. |
 | 6    | PR conflicts with its base                                                            | Merge `origin/main` in and push: a new head, so the gate runs again.                                                                                                                                                                                 |
 
-**Path A — the watcher exited 0.** While standing approvals are `ACTIVE`, run the tripwire and the
+**Path A — the watcher exited 0.** While standing approvals are `ACTIVE` or `LAUNCHED`, run the tripwire and the
 merge as **one command** from the main checkout, with the PR number and the watched head SHA (all 40
 characters) written in literally:
 

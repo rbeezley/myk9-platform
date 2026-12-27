@@ -34,7 +34,7 @@ test-clubs:
   - 5b8145d0-7d21-4114-8c78-417b7d75f22b
 ```
 
-- `status:` is `ACTIVE` (pre-approvals apply) or `OFF` (ask for everything, as the shared rules say).
+- `status:` is `ACTIVE` (before launch: everything below), `LAUNCHED` (after the first real club: merges only, see "After launch") or `OFF` (ask for everything, as the shared rules say).
 - `test-clubs:` lists every `public.clubs` id that the owner has confirmed is a test club. These were captured on 2026-10-29: Darboshea Tervuren Club, Heartland Scent Work Club, Prairie Trail Dog Sports Club, WALK TEST club, Tulsa Agility Club (the Oct 10 test show), American Bloodhound Club, and five soft-deleted test or disposable clubs. Added 2026-11-01 at the owner's request: MYK9-639 TEST 20261101 and MYK9-1393 TEST 20261101, synthetic fixtures Codex created for the MYK9-639 and MYK9-1393 Stripe Connect test-mode rehearsals. Added 2026-11-16 at the owner's request: myK9 Test Club 2046, created by the MYK9-2046 request-a-club browser walk and marked `is_demo`. Added 2026-11-26 at the owner's request: Throw Away Club, a test club created that afternoon (MYK9-2468). Added 2026-11-30 at the owner's request: Walkthrough Practice Club, created by the owner for the MYK9-2638 production walk of the mock-show script. Added 2026-12-04 at the owner's request: 2749 Throwaway Club, created and soft-deleted by the owner in the MYK9-2749 walk. Added 2026-12-06 at the owner's request: a test club found by the pre-launch tripwire during the MYK9-2817 merge; the owner confirmed it is a test club. Added 2026-12-10 at the owner's request: Laura's Club (Topeka's practice club, MYK9-2614), marked `is_demo`. Added 2026-12-11 at the owner's request: MYK9-2891 TEST 20261211 and MYK9-2891 TEST B 20261211, two throwaway clubs created for the MYK9-2891 Stripe setup walk (one per EIN answer).
 - A club that is not on the list stops every pre-approved action. If it is another test club, a person adds its id here in a PR. If it is a real club, launch (below).
 - Anyone who creates a club on the live database for a test says so on the issue before submitting, and in the same sitting either opens the PR that lists its id or removes it. Only live clubs count: removing a club (soft delete) clears the stop (owner, 2026-12-04, MYK9-2767, which reverses MYK9-2626).
@@ -73,8 +73,8 @@ A PR that adds a migration may be merged with `pnpm qa:prelaunch-tripwire --merg
 
 An everyday PR may be armed to merge itself the moment the review gate and CI are green on its current head. `main` requires Quality Checks, Test, A11y smoke, E2E PR Smoke and Review gate, and the repo allows auto-merge, so GitHub does the merge; a new push moves the head, turns the gate red, and the PR waits again.
 
-- **Arm it:** `pnpm qa:auto-merge --pr <n>` (`--dry-run` to only check). It runs from any session, cloud or Mac, right after the PR is ready for review. It refuses, and the PR keeps the manual merge path with the tripwire, when standing approvals are not `ACTIVE`, the PR is a draft or carries the `no-auto-merge` label, the base is not `main`, or any file is outside the everyday allowlist (`docs/user-guides/`, app `styles/` and `assets/`, `public/`; widened folder by folder by the owner, never by keyword) or is on a money, migration, security, authorization, ringside or review-tooling path (`scripts/qa/auto-merge.ts`). `.github/workflows/auto-merge-guard.yml` re-checks an armed PR on every push, label or base change and disarms it when it stops qualifying or the check cannot decide. Flipping `status:` to `OFF` does not disarm PRs already armed; turning off repo auto-merge (below) does.
-- **Not covered:** the tripwire's live-database checks (Stripe mode, unknown clubs) cannot run in GitHub. So **before a real club exists or Stripe goes live, turn off Settings → General → "Allow auto-merge"** (this also stops every armed PR) and flip `status:` above to `OFF`; that is a launch checklist step. `--auto` through `gh pr merge` stays forbidden on the Mac; `qa:auto-merge` arms through GitHub's `enablePullRequestAutoMerge` mutation (falling back to the REST route cloud sessions offer).
+- **Arm it:** `pnpm qa:auto-merge --pr <n>` (`--dry-run` to only check). It runs from any session, cloud or Mac, right after the PR is ready for review. It refuses, and the PR keeps the manual merge path with the tripwire, when standing approvals are `OFF`, the PR is a draft or carries the `no-auto-merge` label, the base is not `main`, or any file is outside the everyday allowlist (`docs/user-guides/`, app `styles/` and `assets/`, `public/`; widened folder by folder by the owner, never by keyword) or is on a money, migration, security, authorization, ringside or review-tooling path (`scripts/qa/auto-merge.ts`). `.github/workflows/auto-merge-guard.yml` re-checks an armed PR on every push, label or base change and disarms it when it stops qualifying or the check cannot decide. Flipping `status:` to `OFF` does not disarm PRs already armed; turning off repo auto-merge (below) does.
+- **Not covered:** the tripwire's live-database checks (Stripe mode, unknown clubs) cannot run in GitHub. They only guard `ACTIVE`; under `LAUNCHED` merges stay pre-approved and nothing on the everyday allowlist is live on merge. To stop armed PRs, turn off Settings → General → "Allow auto-merge". `--auto` through `gh pr merge` stays forbidden on the Mac; `qa:auto-merge` arms through GitHub's `enablePullRequestAutoMerge` mutation (falling back to the REST route cloud sessions offer).
 - **Still the owner's typed words:** everything in the list above. A PR this script refused with a migration merges by hand under "Migration merges".
 
 ## Never pre-approved
@@ -92,11 +92,32 @@ An everyday PR may be armed to merge itself the moment the review gate and CI ar
 
 File or update the Linear issue with `needs:decision` (a choice) or `needs:operator` (something only the owner can do), with the question, a recommendation and the evidence, so it shows in the "Owner actions" view. Then carry on with other work. In an interactive session, say in one line that you parked it and link the issue. If the parked item blocks your only task, apply the hold rule in [`issue-tracker.md`](issue-tracker.md) § Dispositions and holds and end the run.
 
-## Launch: turning this off
+## After launch: `status: LAUNCHED` (MYK9-3655, owner 2026-12-27)
 
-When the first real club arrives:
+A merge changes nothing on the live site, so reviewed merges stay pre-approved after launch and deploying is where the owner decides.
+
+| Action                                                  | Under `LAUNCHED`                                                                                                                         |
+| ------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| Merge a green, reviewed PR                              | Pre-approved: `pnpm qa:prelaunch-tripwire --merge --pr <n>` then the merge, as above. Real clubs and Stripe live mode no longer stop it. |
+| A merge that is live on merge                           | The owner's OK. The tripwire exits 1 and names the files.                                                                                |
+| Deploy myK9Show                                         | The owner's OK, every time. The plain tripwire exits 1.                                                                                  |
+| `supabase db push`, `supabase functions deploy`         | The owner's typed words, as before.                                                                                                      |
+| Auto-merge (`qa:auto-merge`), migration merges, reviews | As above.                                                                                                                                |
+
+**Live on merge** means the support bot and the database export jobs: their scheduled workflows run from `main` against the live project. The list is `scripts/qa/live-on-merge.ts`, and its test fails when such a job runs a file the list misses. A dependency bump in `package.json` or the lockfile is not on it.
+
+The show freezes (MYK9-3239) and, once built, the development-site-first order and weekend rule (MYK9-44) apply on top. A deploy ships everything merged before it.
+
+### Switching at launch
+
+When the first real club arrives, or before Stripe goes live:
+
+1. In a PR, set `status: LAUNCHED`. The tripwire still reads `ACTIVE` on `main` then, so the owner merges this one.
+2. In the same PR, change `autoMode.allow` in `.claude/settings.json`: the two merge entries read "`ACTIVE` or `LAUNCHED`", and the deploy entry is removed. Ask the owner to do the same in `~/.claude/settings.json`.
+3. Update the "Pre-launch no users" memory note.
+
+## Turning everything off
 
 1. **First**, turn off Settings → General → "Allow auto-merge" on the repo. This is the only step that stops PRs already armed; it comes before anything else.
 2. In a PR, set `status: OFF`.
 3. In the same PR, remove the standing-approval entries from `autoMode.allow` in `.claude/settings.json`, and ask the owner to remove them from `~/.claude/settings.json`.
-4. Update the "Pre-launch no users" memory note.

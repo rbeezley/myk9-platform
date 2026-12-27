@@ -143,7 +143,7 @@ _A practice show is not on the public list._ **Find Shows** leaves out shows tha
 
   ![Edit show at Venue & policies, with the This show uses switches](../screenshots/S-25.png)
 
-- **Add a judge to the show:** open **Edit show**, then **Judges**. It lists the judges qualified for the show's organization; tick the one you want. Each judge on the show says how many classes they have, or **No classes assigned**, and **Assign judges to classes** opens **Select classes** (save your changes first). A judge with no qualification for that organization is not listed:
+- **Add a judge to the show:** open **Edit show**, then **Judges**. It lists the judges qualified for the show's organization; tick the one you want. Each judge on the show says how many classes they have, or **No classes assigned**, and **Assign judges to classes** opens **Select classes**. Edit show first asks you to confirm, because anything typed and not saved is lost. A judge with no qualification for that organization is not listed:
   - **Someone not in myK9Show yet,** on an AKC or UKC show: choose **Add a new judge**, fill in their first and last name, judge number and email, then **Add Judge**. That creates their record and qualification straight away.
   - **Someone already in myK9Show:** do not use **Add a new judge**, which would make a second record for them. Open them on **People** and find the **Judge Qualifications** card. Choose **Add Qualifications**, then **Add First Qualification** (or **Manage Qualifications**, then **Add Another Qualification**, if they already judge for another organization), fill in the qualification for this organization, then **Save Changes**. They are then listed under **Judges**.
 

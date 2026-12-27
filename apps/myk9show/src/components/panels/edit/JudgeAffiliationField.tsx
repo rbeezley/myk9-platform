@@ -12,7 +12,6 @@ import {
   useJudgeAffiliationRoster,
 } from '@/hooks/queries/useJudgeAffiliationEditor';
 import { useEditPanel } from './useEditPanel';
-import { useReportUnsavedField } from '@/hooks/useUnsavedFields';
 import type { ShowEditFormData } from './ShowEditPanel.types';
 import { friendlySaveError } from '@/utils/friendlySaveError';
 
@@ -105,8 +104,6 @@ export const JudgeAffiliationField: React.FC<{ showId: string | undefined; judge
       toast.error(feedback.title, { description: feedback.description });
     },
   });
-
-  useReportUnsavedField(dirty);
 
   // Every assignment is declined or cancelled: the judge does not print, and waiting would
   // never enable the field.

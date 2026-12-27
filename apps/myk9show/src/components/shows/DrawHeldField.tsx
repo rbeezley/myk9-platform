@@ -10,7 +10,6 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { useReportUnsavedField } from '@/hooks/useUnsavedFields';
 import { supabase } from '@/lib/supabase';
 import { drawStateKey } from './drawState';
 import { waitListSettingsKey, type DrawHeldSettings } from './useWaitListSwitch';
@@ -68,7 +67,6 @@ export function DrawHeldField({ showId, stored }: { showId: string; stored: Draw
     day !== stored.on ||
     (day ? time : null) !== stored.time ||
     trimmedPlace !== (stored.place ?? '');
-  useReportUnsavedField(dirty);
 
   return (
     <div className="space-y-2">

@@ -1,6 +1,5 @@
 import { ArrowRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { useHasUnsavedShowEdits } from './unsavedShowEdits';
 
 /** One assigned judge's class count. Says nothing while the classes are not known. */
 export function JudgeClassCount({
@@ -24,27 +23,10 @@ export function JudgeClassCount({
  * place that assigns judges to many classes at once.
  */
 export function AssignJudgesToClasses({ onAssign }: { onAssign: () => void }) {
-  // Leaving with unsaved edits would skip the discard prompt, so the link waits, as the trial
-  // links do. A judge just added here is not on the show until Save.
-  const hasChanges = useHasUnsavedShowEdits();
   return (
-    <div className="flex flex-col items-start gap-1">
-      <Button
-        type="button"
-        variant="outline"
-        size="touch"
-        disabled={hasChanges}
-        aria-describedby={hasChanges ? 'assign-judges-hint' : undefined}
-        onClick={onAssign}
-      >
-        Assign judges to classes
-        <ArrowRight className="h-4 w-4" aria-hidden="true" />
-      </Button>
-      {hasChanges && (
-        <p id="assign-judges-hint" className="text-sm text-muted-foreground">
-          Save your changes first, then assign judges to classes.
-        </p>
-      )}
-    </div>
+    <Button type="button" variant="outline" size="touch" className="self-start" onClick={onAssign}>
+      Assign judges to classes
+      <ArrowRight className="h-4 w-4" aria-hidden="true" />
+    </Button>
   );
 }

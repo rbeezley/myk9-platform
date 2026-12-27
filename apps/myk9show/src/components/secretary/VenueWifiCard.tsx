@@ -4,7 +4,6 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
 import { Wifi } from 'lucide-react';
-import { useReportUnsavedField } from '@/hooks/useUnsavedFields';
 
 interface VenueWifiCardProps {
   showId: string;
@@ -25,7 +24,6 @@ export function VenueWifiCard({
 
   const hasChanges = network !== initialNetwork || password !== initialPassword;
   const canSave = !!onSave;
-  useReportUnsavedField(canSave && hasChanges);
 
   return (
     <Card>

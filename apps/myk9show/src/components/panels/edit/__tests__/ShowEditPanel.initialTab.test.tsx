@@ -205,6 +205,12 @@ describe('assigning judges to classes from the Judges section (MYK9-3661)', () =
     );
 
     await user.click(screen.getByRole('button', { name: 'Assign judges to classes' }));
+    expect(calls).toEqual([]);
+    await user.click(screen.getByRole('button', { name: 'Stay here' }));
+    expect(calls).toEqual([]);
+
+    await user.click(screen.getByRole('button', { name: 'Assign judges to classes' }));
+    await user.click(screen.getByRole('button', { name: 'Leave' }));
 
     expect(calls).toEqual(['close', 'assign']);
   });

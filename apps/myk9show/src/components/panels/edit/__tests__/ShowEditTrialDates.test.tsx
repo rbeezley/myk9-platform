@@ -2,9 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { screen } from '@testing-library/react';
 import { render } from '@/test/utils/testUtils';
 import { ShowEditTrialDates } from '../ShowEditTrialDates';
-import { PersonnelDraftProvider, type PersonnelDraftApi } from '../usePersonnelDraft';
 import { formatShowDatesText } from '../formatShowDatesText';
-import { EditPanelContext, type EditPanelContextValue } from '../useEditPanel';
 import { formDataToShow } from '../ShowEditPanel.helpers';
 import { showSchemas } from '@/lib/validation';
 import type { ShowEditFormData } from '../ShowEditPanel.types';
@@ -35,14 +33,9 @@ const TRIALS = [
   { id: 'trial-2', name: 'Trial 2', trial_number: '2', date: '2026-12-13' },
 ];
 
-function renderDates(opts: { hasChanges?: boolean; onEditTrial?: (id: string) => void } = {}) {
+function renderDates(opts: { onEditTrial?: (id: string) => void } = {}) {
   const onEditTrial = 'onEditTrial' in opts ? opts.onEditTrial : vi.fn();
-  const value = { hasChanges: opts.hasChanges ?? false } as unknown as EditPanelContextValue;
-  const result = render(
-    <EditPanelContext.Provider value={value}>
-      <ShowEditTrialDates showId="show-1" onEditTrial={onEditTrial} />
-    </EditPanelContext.Provider>
-  );
+  const result = render(<ShowEditTrialDates showId="show-1" onEditTrial={onEditTrial} />);
   return { ...result, onEditTrial };
 }
 
@@ -90,20 +83,6 @@ describe('ShowEditTrialDates', () => {
     expect(mockUseShowTrials).toHaveBeenCalledWith(null, expect.anything());
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
   });
-
-  it('disables every button with a hint while changes are unsaved', async () => {
-    const { user, onEditTrial } = renderDates({ hasChanges: true });
-    const buttons = screen.getAllByRole('button');
-    for (const button of buttons) expect(button).toBeDisabled();
-    expect(screen.getByText(/save or cancel your changes first/i)).toBeInTheDocument();
-    await user.click(buttons[0]!);
-    expect(onEditTrial).not.toHaveBeenCalled();
-  });
-
-  it('shows no hint when nothing is unsaved', () => {
-    renderDates();
-    expect(screen.queryByText(/save or cancel your changes first/i)).not.toBeInTheDocument();
-  });
 });
 
 const formData: ShowEditFormData = {
@@ -139,13 +118,8 @@ describe('Show Edit payload', () => {
 });
 
 describe('Move all trials', () => {
-  const value = { hasChanges: false } as unknown as EditPanelContextValue;
   const renderWithMove = (onMoveAll: () => void) =>
-    render(
-      <EditPanelContext.Provider value={value}>
-        <ShowEditTrialDates showId="show-1" onEditTrial={vi.fn()} onMoveAll={onMoveAll} />
-      </EditPanelContext.Provider>
-    );
+    render(<ShowEditTrialDates showId="show-1" onEditTrial={vi.fn()} onMoveAll={onMoveAll} />);
 
   it('is offered with two or more trials', async () => {
     mockUseShowTrials.mockReturnValue({ data: TRIALS });
@@ -153,16 +127,6 @@ describe('Move all trials', () => {
     const { user } = renderWithMove(onMoveAll);
     await user.click(screen.getByRole('button', { name: 'Move all trials' }));
     expect(onMoveAll).toHaveBeenCalledTimes(1);
-  });
-
-  it('waits while the Personnel tab has unsaved changes', () => {
-    mockUseShowTrials.mockReturnValue({ data: TRIALS });
-    render(
-      <PersonnelDraftProvider value={{ dirty: true } as unknown as PersonnelDraftApi}>
-        <ShowEditTrialDates showId="show-1" onEditTrial={vi.fn()} onMoveAll={vi.fn()} />
-      </PersonnelDraftProvider>
-    );
-    expect(screen.getByRole('button', { name: 'Move all trials' })).toBeDisabled();
   });
 
   it('is not offered with one trial, where Edit trial does the same', () => {

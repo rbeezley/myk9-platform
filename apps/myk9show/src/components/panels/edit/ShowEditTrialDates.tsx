@@ -3,7 +3,6 @@ import { formatTrialDate, formatTrialLabel } from '@myk9/core';
 import { Button } from '@/components/ui/button';
 import { useShowTrials } from '@/hooks/queries/useShowTrials';
 import { mapDatabaseToTrial, type DbTrialWithShow } from '@/services/mappers/trialMappers';
-import { useHasUnsavedShowEdits } from './unsavedShowEdits';
 
 interface ShowEditTrialDatesProps {
   showId: string | undefined;
@@ -26,8 +25,6 @@ export const ShowEditTrialDates: React.FC<ShowEditTrialDatesProps> = ({
   onEditTrial,
   onMoveAll,
 }) => {
-  // Leaving with unsaved edits would skip the wrapper's discard prompt, so the buttons wait.
-  const hasChanges = useHasUnsavedShowEdits();
   // Replica-first read (offline-safe); soft-deleted trials are already excluded. Re-read each time
   // the sheet opens: a day moved or a trial deleted in Edit Trial must show here, not 5 minutes later.
   const {
@@ -56,14 +53,7 @@ export const ShowEditTrialDates: React.FC<ShowEditTrialDatesProps> = ({
     <div className="flex flex-col items-start gap-2">
       {onMoveAll && trials.length > 1 && (
         <>
-          <Button
-            type="button"
-            variant="outline"
-            className="min-h-11"
-            disabled={hasChanges}
-            aria-describedby={hasChanges ? 'trial-day-link-hint' : undefined}
-            onClick={onMoveAll}
-          >
+          <Button type="button" variant="outline" className="min-h-11" onClick={onMoveAll}>
             Move all trials
           </Button>
           <p className="pt-3 text-sm font-medium">Or change one trial</p>
@@ -78,19 +68,12 @@ export const ShowEditTrialDates: React.FC<ShowEditTrialDatesProps> = ({
             type="button"
             variant="outline"
             className="h-auto min-h-11 whitespace-normal py-2 text-left"
-            disabled={hasChanges}
-            aria-describedby={hasChanges ? 'trial-day-link-hint' : undefined}
             onClick={() => onEditTrial(trial.id)}
           >
             {label} &middot; {day} &middot; Edit trial
           </Button>
         );
       })}
-      {hasChanges && (
-        <p id="trial-day-link-hint" className="text-sm text-muted-foreground">
-          Save or cancel your changes first, then edit a trial.
-        </p>
-      )}
     </div>
   );
 };

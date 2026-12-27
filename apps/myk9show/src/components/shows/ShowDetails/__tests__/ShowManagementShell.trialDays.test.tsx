@@ -162,6 +162,7 @@ function renderShell() {
   return render(
     <>
       <ReopenEditShow />
+      <LocationProbe />
       <Routes>
         <Route path="/shows/:id" element={<ShowManagementShell {...props()} />}>
           <Route index element={<div>section</div>} />
@@ -179,6 +180,20 @@ describe('ShowManagementShell: Edit Show trial day buttons', () => {
     useTrialStore.setState({ trials: ROWS.map(syncable) });
   });
 
+  // MYK9-3661: the link may leave a changed form, and must not be stopped by a second prompt.
+  it('leaves a changed Edit show for Select classes after one question', async () => {
+    const { user } = renderShell();
+    await user.type(await screen.findByLabelText(/show name/i), ' changed');
+
+    await user.click(screen.getByRole('button', { name: 'Assign judges to classes' }));
+    await user.click(screen.getByRole('button', { name: 'Leave' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(screen.queryByText('Discard changes?')).not.toBeInTheDocument();
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(screen.getByTestId('location')).toHaveTextContent('select=classes');
+  });
+
   // MYK9-3281: it opens on Scheduling, where the trial's day is, with that day already showing.
   it("closes Edit Show and opens that trial's Edit Trial on Scheduling when its button is pressed", async () => {
     const { user } = renderShell();
@@ -190,6 +205,7 @@ describe('ShowManagementShell: Edit Show trial day buttons', () => {
     expect(screen.queryByText('Edit Trial')).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /^Sunday Trial 2 .*Edit trial$/ }));
+    await user.click(screen.getByRole('button', { name: 'Leave' }));
 
     await waitFor(() => expect(screen.getByText('Edit Trial')).toBeInTheDocument());
     expect(screen.getByText('Editing details for Sunday Trial 2')).toBeInTheDocument();
@@ -203,6 +219,7 @@ describe('ShowManagementShell: Edit Show trial day buttons', () => {
   it('shows the new day when Edit Show is reopened after a trial changed', async () => {
     const { user } = renderShell();
     await user.click(await screen.findByRole('button', { name: /^Sunday Trial 2 .*Dec 13, 2026/ }));
+    await user.click(screen.getByRole('button', { name: 'Leave' }));
     await screen.findByText('Edit Trial');
 
     // What an Edit Trial save leaves behind: the trial's day moved, and a trial deleted.

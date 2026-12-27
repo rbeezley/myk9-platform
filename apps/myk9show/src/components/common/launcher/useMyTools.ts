@@ -197,9 +197,13 @@ export function useMyTools({
   );
 
   const decoratedGroups = useMemo(() => {
-    const catalogue = groups.map(group => ({ ...group, rows: group.rows.map(decorate) }));
+    const all = groups.map(group => ({ ...group, rows: group.rows.map(decorate) }));
+    // Search-only rows leave the browse view, but a starred one still sits in My Tools (MYK9-3660).
+    const catalogue = all
+      .map(group => ({ ...group, rows: group.rows.filter(row => !row.typedOnly) }))
+      .filter(group => group.rows.length > 0);
     if (!isShowToolsMenu || !userId) return catalogue;
-    const toolRows = catalogue.flatMap(group => group.rows.filter(row => row.favoriteId));
+    const toolRows = all.flatMap(group => group.rows.filter(row => row.favoriteId));
     const copies = resolveMyTools(shown, ids, toolRows).map((row): LauncherRowData => ({
       ...row,
       id: `${MY_TOOLS_VALUE_PREFIX}${row.id}`,

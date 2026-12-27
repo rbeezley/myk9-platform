@@ -4,7 +4,10 @@ import { useJudgeClassCounts } from './useJudgeClassCounts';
 
 const hoisted = vi.hoisted(() => ({
   trials: { isSuccess: true, data: [{ id: 't1' }] as Array<{ id: string }> | undefined },
-  classes: { data: undefined as Array<Record<string, unknown>> | undefined },
+  classes: {
+    isSuccess: true,
+    data: undefined as Array<Record<string, unknown>> | undefined,
+  },
 }));
 
 vi.mock('@/hooks/queries/useShowTrials', () => ({ useShowTrials: () => hoisted.trials }));
@@ -17,7 +20,7 @@ const judged = (personId: string, status = 'confirmed') => ({
 describe('useJudgeClassCounts (MYK9-3661)', () => {
   beforeEach(() => {
     hoisted.trials = { isSuccess: true, data: [{ id: 't1' }] };
-    hoisted.classes = { data: undefined };
+    hoisted.classes = { isSuccess: true, data: undefined };
   });
 
   it('counts each judge’s classes by their confirmed assignment', () => {
@@ -38,8 +41,12 @@ describe('useJudgeClassCounts (MYK9-3661)', () => {
   });
 
   it('is unknown, not zero, while the classes or trials have not been read', () => {
+    hoisted.classes = { isSuccess: false, data: undefined };
     expect(renderHook(() => useJudgeClassCounts('show-1')).result.current).toBeNull();
-    hoisted.classes.data = [];
+    // A failed re-read still holds the last rows.
+    hoisted.classes.data = [judged('a')];
+    expect(renderHook(() => useJudgeClassCounts('show-1')).result.current).toBeNull();
+    hoisted.classes = { isSuccess: true, data: [] };
     hoisted.trials = { isSuccess: false, data: undefined };
     expect(renderHook(() => useJudgeClassCounts('show-1')).result.current).toBeNull();
   });

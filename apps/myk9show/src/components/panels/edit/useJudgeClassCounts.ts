@@ -23,9 +23,10 @@ export function useJudgeClassCounts(
   });
 
   return useMemo(() => {
-    if (!trials.isSuccess || !classes.data) return null;
+    // A failed re-read keeps the old rows; counting those would state yesterday's as today's.
+    if (!trials.isSuccess || !classes.isSuccess || classes.isPlaceholderData) return null;
     const counts = new Map<string, number>();
-    for (const row of classes.data) {
+    for (const row of classes.data ?? []) {
       const assignments = row.judge_assignments as
         Array<{ person_id?: string; status?: string | null }> | undefined;
       // A class has one judge. The replica holds only the confirmed one; the online fallback
@@ -34,5 +35,5 @@ export function useJudgeClassCounts(
       if (judgeId) counts.set(judgeId, (counts.get(judgeId) ?? 0) + 1);
     }
     return counts;
-  }, [trials.isSuccess, classes.data]);
+  }, [trials.isSuccess, classes.isSuccess, classes.isPlaceholderData, classes.data]);
 }

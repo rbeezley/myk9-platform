@@ -15,6 +15,12 @@ import { currentSectionName } from '@/components/panels/edit/__tests__/sectionNa
 
 const dataMocks = vi.hoisted(() => ({ trialRows: [] as unknown[], canManage: true }));
 
+// The move preview is a server call; here the view only has to open and be cancelled.
+vi.mock('@/components/panels/edit/moveTrials/moveTrialsApi', () => ({
+  callMoveShowTrialDays: () => new Promise(() => {}),
+  hasUnsentChanges: async () => false,
+  refreshAfterMove: async () => {},
+}));
 // The real useShowTrials runs (with its cache); only the replica read under it is stubbed.
 vi.mock('@/features/show-map/useShowAttention', () => ({
   useShowAttention: () => ({
@@ -193,6 +199,24 @@ describe('ShowManagementShell: Edit Show trial day buttons', () => {
     expect(screen.queryByText('Discard changes?')).not.toBeInTheDocument();
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
     expect(screen.getByTestId('location')).toHaveTextContent('select=classes');
+  });
+
+  // MYK9-3661: the move view stays inside Edit show, so "Leave" must really drop the edits.
+  it('drops unsaved edits when Move all trials is confirmed, and keeps them on Stay', async () => {
+    const { user } = renderShell();
+    const name = await screen.findByLabelText(/show name/i);
+    const saved = (name as HTMLInputElement).value;
+    await user.type(name, ' changed');
+
+    await user.click(await screen.findByRole('button', { name: 'Move all trials' }));
+    await user.click(screen.getByRole('button', { name: 'Stay here' }));
+    expect(screen.getByLabelText(/show name/i)).toHaveValue(`${saved} changed`);
+
+    await user.click(screen.getByRole('button', { name: 'Move all trials' }));
+    await user.click(screen.getByRole('button', { name: 'Leave' }));
+    await user.click(await screen.findByRole('button', { name: 'Cancel move' }));
+
+    expect(await screen.findByLabelText(/show name/i)).toHaveValue(saved);
   });
 
   // MYK9-3281: it opens on Scheduling, where the trial's day is, with that day already showing.

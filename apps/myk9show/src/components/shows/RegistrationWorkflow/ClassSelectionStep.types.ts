@@ -27,6 +27,8 @@ export interface ClassSelectionStepProps {
   handlerClash?: HandlerClashControl | undefined;
   /** MYK9-2985: told when the entry cart failed to open, so the wizard's footer can point at Try again. */
   onCartOpenFailedChange?: ((failed: boolean) => void) | undefined;
+  /** MYK9-3666: told while a full class still needs the secretary's choice, so the wizard holds Next. */
+  onFullChoiceUnansweredChange?: ((unanswered: boolean) => void) | undefined;
   /** MYK9-3092: told while a class copy or its undo is writing, so the wizard holds Next. */
   onClassCopyBusyChange?: ((busy: boolean) => void) | undefined;
   /**

@@ -39,6 +39,20 @@ describe('joinPaperWaitlists: classes staff put on the waitlist (MYK9-3666)', ()
     });
   });
 
+  it("says so when the dog already holds a spot from someone's own online request", async () => {
+    rpc.mockResolvedValue({
+      data: { id: 'wait-9', position: 1, exhibitor_id: 'profile-2' },
+      error: null,
+    });
+
+    const [outcome] = await joinPaperWaitlists([line()]);
+
+    expect(outcome).toMatchObject({ outcome: 'denied', waitlistEntryId: null });
+    expect(getEntrySubmissionDenialMessage(outcome!)).toBe(
+      'is already on the waitlist from an online request, so no spot was added.'
+    );
+  });
+
   it.each([
     [
       'The waitlist is full. Raise the waitlist size in Waitlist settings to add this dog: X',

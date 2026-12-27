@@ -19,6 +19,10 @@ const EMPTY_ENTRY_PAYMENT_REASON = 'No classes left. Go back to Classes to pick 
 export const PAYMENT_METHOD_SETTLING_REASON =
   'Checking whether this club takes cards online. Please wait, then try again.';
 
+/** MYK9-3666: the class's own row asks; this points at it. */
+export const FULL_CHOICE_REASON =
+  'A class you picked has filled or changed. Choose what to do with it, or untick it, to continue.';
+
 export interface ProceedGatingContext {
   stepId: string;
   selectedDogsCount: number;
@@ -32,6 +36,8 @@ export interface ProceedGatingContext {
   handlerClashQuestion?: string | null | undefined;
   /** MYK9-2985: the entry cart failed to open, so every class is unavailable until Try again works. */
   cartOpenFailed: boolean;
+  /** MYK9-3666: a full class still needs the secretary's choice (Classes step, staff). */
+  fullChoiceUnanswered?: boolean | undefined;
   /** MYK9-3092: a class copy or its undo is mid-write; Next waits so Payment reads the settled cart. */
   classCopyBusy?: boolean | undefined;
   totalFees: number;
@@ -126,6 +132,7 @@ export function proceedBlockedReason(ctx: ProceedGatingContext): string | null {
       if (ctx.cartOpenFailed) return CART_OPEN_FAILED_REASON;
       if (ctx.classCopyBusy) return CLASS_COPY_BUSY_REASON;
       if (!ctx.hasSelectedClasses) return 'Pick a class to continue.';
+      if (ctx.fullChoiceUnanswered) return FULL_CHOICE_REASON;
       if (ctx.unansweredHandlerClashCount > 0) {
         return handlerClashReason(ctx.unansweredHandlerClashCount, ctx.handlerClashQuestion);
       }

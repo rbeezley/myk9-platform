@@ -130,6 +130,7 @@ function RegistrationWizardContent({ onStartAnother }: { onStartAnother: () => v
     handlerClashBlocking,
     setHandlerClashPending,
     setCartOpenFailed,
+    setFullChoiceUnanswered,
     setClassCopyBusy,
     handlePaymentMethodChange,
     handlePaymentMethodClear,
@@ -454,6 +455,7 @@ function RegistrationWizardContent({ onStartAnother }: { onStartAnother: () => v
                   onPendingChange: setHandlerClashPending,
                 }}
                 onCartOpenFailedChange={setCartOpenFailed}
+                onFullChoiceUnansweredChange={setFullChoiceUnanswered}
                 onClassCopyBusyChange={setClassCopyBusy}
                 onPaymentMethodChange={(method: PaymentMethod) => handlePaymentMethodChange(method)}
                 onPaymentMethodClear={handlePaymentMethodClear}

@@ -53,28 +53,32 @@ export function withDefaultFullChoice(
 }
 
 /**
- * Keeps each choice true to the server's latest answer, so the row, the total and Save agree. A
- * class that filled after it was picked goes to the waitlist, the choice the row then shows; one
- * that has room again drops its waitlist choice and shows its fee. Never call this with the
- * device's own counts: they can miss entries, and would turn a waitlist request into an entry.
+ * A picked class whose choice no longer fits what is known about it: it filled after it was picked,
+ * or it was put on a waitlist that cannot be joined now (it has room, takes no waitlist, or there is
+ * no internet). Nothing is changed for her, because either answer moves money: the row asks again
+ * and Next waits.
  */
-export function reconcileWaitlistChoices(
-  selections: ClassSelectionData[],
+function needsFullChoice(
+  choice: FullClassChoice | undefined,
+  availability: ClassAvailabilityEntry | undefined
+): boolean {
+  if (!availability) return false;
+  if (choice === 'waitlist') return !(availability.isFull && availability.allowsWaitlist);
+  return availability.isFull && !choice;
+}
+
+export function hasUnansweredFullChoice(
+  selections: readonly ClassSelectionData[],
+  selectedDogs: readonly string[],
   availability: ReadonlyMap<string, ClassAvailabilityEntry>
-): ClassSelectionData[] {
-  let changed = false;
-  const reconciled = selections.map(selection => ({
-    ...selection,
-    selectedClasses: selection.selectedClasses.map(cls => {
-      const now = availability.get(cls.classId);
-      const filled = !cls.fullClassChoice && now?.isFull === true && now.allowsWaitlist;
-      const opened = cls.fullClassChoice === 'waitlist' && now?.isFull === false;
-      if (!filled && !opened) return cls;
-      changed = true;
-      return { ...cls, fullClassChoice: filled ? ('waitlist' as const) : undefined };
-    }),
-  }));
-  return changed ? reconciled : selections;
+): boolean {
+  return selections.some(
+    selection =>
+      selectedDogs.includes(selection.dogId) &&
+      selection.selectedClasses.some(cls =>
+        needsFullChoice(cls.fullClassChoice, availability.get(cls.classId))
+      )
+  );
 }
 
 /**

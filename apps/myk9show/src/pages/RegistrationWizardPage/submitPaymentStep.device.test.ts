@@ -147,7 +147,8 @@ describe('one Add entry, with or without internet (MYK9-3666)', () => {
       expect.objectContaining({ capacityOverride: true, outcome: 'created' }),
     ]);
     expect(ctx.cart.clearCart).not.toHaveBeenCalled();
-    // MYK9-1930: the same pass uploads the entry and pulls the show's entries back.
+    // MYK9-1930: the same pass uploads the entry and pulls the show's entries back, once.
+    expect(ctx.triggerSync).toHaveBeenCalledTimes(1);
     expect(ctx.triggerSync).toHaveBeenCalledWith([{ name: 'entries', scopeId: 'show-1' }]);
     expect(ctx.markStepComplete).toHaveBeenCalledWith(ctx.currentStep);
   });

@@ -75,8 +75,11 @@ export const ClassRow: React.FC<ClassRowProps> = ({
   fullClassChoice,
 }) => {
   const isOpenFull = Boolean(isFull) && !isClassClosed && !isAlreadyEntered;
-  const isWaitlistRequest =
-    isOpenFull && (onFullClassChoice ? fullClassChoice === 'waitlist' : allowsWaitlist);
+  // Staff: exactly what she chose, whatever the class looks like now, so the row, the total and
+  // Save agree.
+  const isWaitlistRequest = onFullClassChoice
+    ? fullClassChoice === 'waitlist'
+    : isOpenFull && allowsWaitlist;
   const isCartPending = Boolean(cartBlockedReason);
   const isChecked = isSelected || isAlreadyEntered;
   const descriptionId = `chip-reason-${classId}`;
@@ -184,11 +187,12 @@ export const ClassRow: React.FC<ClassRowProps> = ({
             {isWaitlistRequest ? 'On your waitlist request' : 'In your entry'}
           </Badge>
         )}
-        {isOpenFull && isSelected && onFullClassChoice && (
+        {isSelected && onFullClassChoice && (isFull || fullClassChoice === 'waitlist') && (
           <FullClassChoiceField
             classId={classId}
             subject={`${namePrefix} ${element} ${displayLabel}`.trim()}
             value={fullClassChoice}
+            isFull={Boolean(isFull)}
             allowsWaitlist={allowsWaitlist}
             onChange={choice => onFullClassChoice(classId, choice)}
           />

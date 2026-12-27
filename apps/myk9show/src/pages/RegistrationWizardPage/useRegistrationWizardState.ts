@@ -340,6 +340,7 @@ export function useRegistrationWizardState() {
     setHandlerClashQuestion(firstQuestion ?? null);
   }, []);
   const [cartOpenFailed, setCartOpenFailed] = useState(false);
+  const [fullChoiceUnanswered, setFullChoiceUnanswered] = useState(false);
   const [classCopyBusy, setClassCopyBusy] = useState(false);
   const [registrationId, setRegistrationId] = useState<string | undefined>();
   const [registrationNumber, setRegistrationNumber] = useState<string | undefined>();
@@ -729,6 +730,7 @@ export function useRegistrationWizardState() {
     unansweredHandlerClashCount: handlerClashPending,
     handlerClashQuestion,
     cartOpenFailed,
+    fullChoiceUnanswered,
     classCopyBusy,
     unassignedHandlerCount: allEntryKeys.filter(key => !handlerAssignments[key]?.handlerName)
       .length,
@@ -835,6 +837,7 @@ export function useRegistrationWizardState() {
     handlerClashBlocking,
     setHandlerClashPending,
     setCartOpenFailed,
+    setFullChoiceUnanswered,
     setClassCopyBusy,
     registrationId,
     setRegistrationId,

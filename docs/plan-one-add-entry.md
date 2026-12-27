@@ -44,6 +44,7 @@ The secretary chooses, per dog and class (owner, 2026-12-27: "Let the secretary 
 
 - **Online:** "Join the waitlist" or "Enter anyway, over the limit". Enter anyway sends that line with `submission_source: 'show_desk'`, which the server already accepts from show officials. No migration.
 - **Joining the waitlist:** the line goes only through `add_to_waitlist`, as a mail-in row, and never with the entries. `submit_show_entries` would turn it into a payable entry when the class has room by then, and cannot queue an owner with no account (everyone added at the desk). The mail-in row is not linked to an owner's account.
+- **Nothing changes a choice but the secretary.** When a picked class fills, or a waitlist can no longer be joined (room opened, waitlist closed, no internet), its row asks again and Next waits.
 - **The show's total entry limit** makes every class full, counted on the device too.
 - **Waitlist only:** nothing is due, so no payment choice is asked for.
 - **No internet:** only Enter anyway. The device's own count marks a class that looks full.

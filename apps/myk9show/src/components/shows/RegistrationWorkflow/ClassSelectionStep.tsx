@@ -50,7 +50,7 @@ import { OwnerAddressFillDialog, type OwnerAddressFillTarget } from './OwnerAddr
 import '@/styles/myk9-registration-workflow.css';
 import { buildAvailabilityMap, isAvailabilityUnreadable } from './ClassSelectionStep.availability';
 import {
-  reconcileWaitlistChoices,
+  hasUnansweredFullChoice,
   setFullClassChoice,
   useDeviceAvailability,
   withDefaultFullChoice,
@@ -82,6 +82,7 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
   onHandlerAssignmentChange,
   handlerClash,
   onCartOpenFailedChange,
+  onFullChoiceUnansweredChange,
   onClassCopyBusyChange,
   workflowMode,
   ownerAddressWarnOnly = false,
@@ -379,18 +380,14 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
     rowCount: availabilityMap.size,
   });
 
+  const fullChoiceUnanswered =
+    isStaffWorkflow &&
+    !drawEntry &&
+    hasUnansweredFullChoice(classSelections, selectedDogs, availabilityMap);
   useEffect(() => {
-    if (!isStaffWorkflow || drawEntry || savesOnDevice) return;
-    const current = reconcileWaitlistChoices(classSelections, availabilityMap);
-    if (current !== classSelections) onSelectionChange(current);
-  }, [
-    isStaffWorkflow,
-    drawEntry,
-    savesOnDevice,
-    classSelections,
-    availabilityMap,
-    onSelectionChange,
-  ]);
+    onFullChoiceUnansweredChange?.(fullChoiceUnanswered);
+    return () => onFullChoiceUnansweredChange?.(false);
+  }, [fullChoiceUnanswered, onFullChoiceUnansweredChange]);
 
   // MYK9-2985: only the exhibitor flow renders the Try again alert, so only it may
   // tell the wizard to point at it; staff get no dead-end footer.

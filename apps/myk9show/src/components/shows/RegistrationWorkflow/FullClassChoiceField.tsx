@@ -6,6 +6,8 @@ interface FullClassChoiceFieldProps {
   /** Dog and class, for screen readers: "Rex in Interior Novice A". */
   subject: string;
   value: FullClassChoice | undefined;
+  /** False when a class put on the waitlist looks to have room now. */
+  isFull: boolean;
   /** False offline, and for a class that takes no waitlist. */
   allowsWaitlist: boolean;
   onChange: (choice: FullClassChoice) => void;
@@ -16,22 +18,29 @@ export function FullClassChoiceField({
   classId,
   subject,
   value,
+  isFull,
   allowsWaitlist,
   onChange,
 }: FullClassChoiceFieldProps) {
   // Entering is then the only way, and it is already what happens.
   if (!allowsWaitlist && value === 'enter') return null;
+  const waitlistOpen = isFull && allowsWaitlist;
   const options: Array<{ choice: FullClassChoice; label: string }> = [
-    ...(allowsWaitlist ? [{ choice: 'waitlist' as const, label: 'Join the waitlist' }] : []),
-    { choice: 'enter', label: 'Enter anyway, over the limit' },
+    ...(waitlistOpen ? [{ choice: 'waitlist' as const, label: 'Join the waitlist' }] : []),
+    { choice: 'enter', label: isFull ? 'Enter anyway, over the limit' : 'Enter this class' },
   ];
   return (
     <RadioGroup
-      aria-label={`Class is full: ${subject}`}
+      aria-label={`${isFull ? 'Class is full' : 'Class has room'}: ${subject}`}
       value={value ?? ''}
       onValueChange={(choice: FullClassChoice) => onChange(choice)}
       className="flex basis-full flex-wrap gap-x-6 gap-y-0"
     >
+      {value === 'waitlist' && !waitlistOpen && (
+        <span className="basis-full text-sm text-muted-foreground">
+          The waitlist cannot be joined right now.
+        </span>
+      )}
       {options.map(({ choice, label }) => (
         <label
           key={choice}

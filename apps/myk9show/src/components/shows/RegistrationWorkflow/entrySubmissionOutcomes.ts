@@ -34,6 +34,7 @@ export const WAITLIST_FULL_DENIAL_REASON = 'wait list is full';
 export const WAITLIST_CLOSED_DENIAL_REASON = 'wait list has closed';
 /** MYK9-3666: this app's own reasons, for a class staff asked to waitlist that was not. */
 export const WAITLIST_SECRETARY_ONLY_REASON = 'desk waitlist needs a show secretary';
+export const ALREADY_WAITLISTED_REASON = 'dog already holds a waitlist spot from an account';
 export const NOT_WAITLISTED_REASON = 'desk waitlist join failed';
 /** MYK9-980: the server's copy of the class step's re-entry rule (MYK9-982). */
 const WITHDRAWN_FROM_CLASS_DENIAL_REASON = 'dog was withdrawn or pulled from this class';
@@ -55,6 +56,9 @@ export function getEntrySubmissionDenialMessage(outcome: EntrySubmissionOutcome)
   }
   if (outcome.denialReason === WAITLIST_SECRETARY_ONLY_REASON) {
     return 'was not added to the waitlist. Only a show secretary can add it.';
+  }
+  if (outcome.denialReason === ALREADY_WAITLISTED_REASON) {
+    return 'is already on the waitlist from an online request, so no spot was added.';
   }
   if (outcome.denialReason === NOT_WAITLISTED_REASON) {
     return 'was not added to the waitlist. Use Add entry to try again.';

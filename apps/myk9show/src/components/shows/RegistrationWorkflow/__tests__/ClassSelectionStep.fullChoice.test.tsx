@@ -111,6 +111,7 @@ function serverSays(row: { isFull: boolean; allowsWaitlist: boolean }) {
   });
 }
 
+const unanswered = vi.fn<(value: boolean) => void>();
 const saved = vi.fn<(selections: ClassSelectionData[]) => void>();
 
 function Harness({ initial = [] }: { initial?: ClassSelectionData[] }) {
@@ -121,6 +122,7 @@ function Harness({ initial = [] }: { initial?: ClassSelectionData[] }) {
       selectedDogs={['dog-1']}
       classSelections={value}
       onSelectionChange={setValue}
+      onFullChoiceUnansweredChange={unanswered}
       showId={SHOW_ID}
       workflowMode="secretary_new"
     />
@@ -174,28 +176,60 @@ describe('ClassSelectionStep: a full class for staff (MYK9-3666)', () => {
     expect(screen.queryByRole('radio')).not.toBeInTheDocument();
   });
 
-  it('drops a waitlist choice once the class has room, so its fee is counted again', async () => {
+  it('asks again when a class on the waitlist has room, changing nothing for her', async () => {
     serverSays({ isFull: false, allowsWaitlist: true });
     render(<Harness initial={picked('waitlist')} />);
-    await waitFor(() => expect(choice()).toBeUndefined());
-    expect(saved.mock.lastCall?.[0][0]?.selectedClasses).toHaveLength(1);
+
+    const enter = await screen.findByRole('radio', { name: 'Enter this class' });
+    expect(enter).not.toBeChecked();
+    expect(screen.getByText('The waitlist cannot be joined right now.')).toBeInTheDocument();
+    expect(screen.getByText('On your waitlist request')).toBeInTheDocument();
+    expect(choice()).toBe('waitlist');
+    expect(unanswered).toHaveBeenLastCalledWith(true);
+
+    await userEvent.click(enter);
+    expect(choice()).toBe('enter');
+    expect(screen.getByText('In your entry')).toBeInTheDocument();
+    expect(unanswered).toHaveBeenLastCalledWith(false);
   });
 
-  it('puts a class that filled after it was picked on the waitlist, as its row then says', async () => {
+  it('asks about a class that filled after it was picked', async () => {
     serverSays({ isFull: true, allowsWaitlist: true });
     render(<Harness initial={picked()} />);
-    await waitFor(() => expect(choice()).toBe('waitlist'));
-    expect(screen.getByText('On your waitlist request')).toBeInTheDocument();
+
+    const waitlist = await screen.findByRole('radio', { name: 'Join the waitlist' });
+    expect(waitlist).not.toBeChecked();
+    expect(screen.getByRole('radio', { name: 'Enter anyway, over the limit' })).not.toBeChecked();
+    expect(screen.getByText('In your entry')).toBeInTheDocument();
+    expect(unanswered).toHaveBeenLastCalledWith(true);
+
+    await userEvent.click(waitlist);
+    expect(choice()).toBe('waitlist');
+    expect(unanswered).toHaveBeenLastCalledWith(false);
   });
 
-  it('keeps a waitlist choice when only this device thinks the class has room', async () => {
+  it('asks again when the full class stops taking a waitlist', async () => {
+    serverSays({ isFull: true, allowsWaitlist: false });
+    render(<Harness initial={picked('waitlist')} />);
+
+    expect(
+      await screen.findByRole('radio', { name: 'Enter anyway, over the limit' })
+    ).not.toBeChecked();
+    expect(screen.queryByRole('radio', { name: 'Join the waitlist' })).not.toBeInTheDocument();
+    expect(choice()).toBe('waitlist');
+    expect(unanswered).toHaveBeenLastCalledWith(true);
+  });
+
+  it('with no internet, a waitlist request stays in sight when this device sees room', async () => {
     act(() => onlineManager.setOnline(false));
     serverSays({ isFull: false, allowsWaitlist: true });
     mocks.lookingFull.mockResolvedValue([]);
     render(<Harness initial={picked('waitlist')} />);
-    await waitFor(() => expect(mocks.lookingFull).toHaveBeenCalled());
-    await screen.findByRole('checkbox');
+
+    expect(await screen.findByRole('radio', { name: 'Enter this class' })).not.toBeChecked();
+    expect(screen.getByText('On your waitlist request')).toBeInTheDocument();
     expect(choice()).toBe('waitlist');
+    await waitFor(() => expect(unanswered).toHaveBeenLastCalledWith(true));
   });
 
   it('with no internet, says the class looks full and enters the dog over the limit', async () => {

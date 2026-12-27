@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   CART_OPEN_FAILED_REASON,
+  FULL_CHOICE_REASON,
   CLASS_COPY_BUSY_REASON,
   handlerClashIsBlocking,
   PAYMENT_METHOD_SETTLING_REASON,
@@ -59,6 +60,12 @@ describe('proceedBlockedReason', () => {
   });
 
   describe('class-selection', () => {
+    it('waits for the choice on a full class (MYK9-3666)', () => {
+      expect(
+        proceedBlockedReason(ctx({ stepId: 'class-selection', fullChoiceUnanswered: true }))
+      ).toBe(FULL_CHOICE_REASON);
+    });
+
     it('blocks while a same-class handler question is unanswered (MYK9-2021)', () => {
       expect(
         proceedBlockedReason(ctx({ stepId: 'class-selection', unansweredHandlerClashCount: 1 }))

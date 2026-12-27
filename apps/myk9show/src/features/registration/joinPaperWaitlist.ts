@@ -5,9 +5,10 @@
  *
  * It is a mail-in row, so an offer goes through the secretary, and it needs no owner account (most
  * people added at the desk have none). The server returns the row already there for a repeated
- * call, so saving again never queues the dog twice.
+ * call, so saving again never queues the dog twice; a spot someone already holds is said to be theirs.
  */
 import {
+  ALREADY_WAITLISTED_REASON,
   NOT_WAITLISTED_REASON,
   WAITLIST_CLOSED_DENIAL_REASON,
   WAITLIST_FULL_DENIAL_REASON,
@@ -42,17 +43,21 @@ async function joinPaperWaitlist(entry: ShowEntryInput): Promise<EntrySubmission
     ...(handlerId ? { p_handler_id: handlerId } : {}),
     ...(handler ? { p_handler_name: handler } : {}),
   });
+  // The rest of the entry is saved; this class is reported as not waitlisted.
+  const notWaitlisted = (denialReason: string): EntrySubmissionOutcome => ({
+    ...line,
+    outcome: 'denied',
+    waitlistEntryId: null,
+    waitlistPosition: null,
+    denialReason,
+  });
   if (error || !data) {
-    // The rest of the entry is saved; this class is reported as not waitlisted.
     console.error('Joining the waitlist from the desk failed:', error);
-    return {
-      ...line,
-      outcome: 'denied',
-      waitlistEntryId: null,
-      waitlistPosition: null,
-      denialReason: refusalReason(error?.message),
-    };
+    return notWaitlisted(refusalReason(error?.message));
   }
+  // The row asked for has no account. One that has was there before, from someone's own request, and
+  // its offer goes to them, not to the secretary.
+  if (data.exhibitor_id) return notWaitlisted(ALREADY_WAITLISTED_REASON);
   return {
     ...line,
     outcome: 'waitlisted',

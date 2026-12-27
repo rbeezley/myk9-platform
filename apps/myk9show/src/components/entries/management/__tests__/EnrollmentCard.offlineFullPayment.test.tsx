@@ -15,36 +15,20 @@ vi.mock('@/components/common/CheckInStatusIndicator', () => ({
 }));
 vi.mock('@/components/entries/EmailStatusIcon', () => ({ EmailStatusIcon: () => null }));
 
-const entry: EntryManagementEntry = {
+// Only the fields the card reads on these paths.
+const entry = {
   id: 'entry-1',
   showId: 'show-1',
-  status: EntryStatus.ACCEPTED,
-  paymentStatus: PaymentStatus.PENDING,
-  dogName: 'Biscuit',
-  dogBreed: 'Lab',
   dogId: 'dog-1',
-  armbandNumber: '1',
-  trialName: 'Saturday',
-  trialNumber: 1,
-  trialDate: '2026-09-06',
-  classes: [
-    {
-      id: 'c1',
-      name: 'Novice Container',
-      number: '101',
-      fee: 25,
-      status: 'entered',
-      level: 'Novice',
-    },
-  ],
+  dogName: 'Biscuit',
   ownerName: 'Jane Doe',
   handlerName: 'Jane Doe',
-  fee: 25,
-  dogRegistrationNumber: 'R1',
-  dogNeedsRegistration: false,
-  dogCallName: 'Biscuit',
-  isScored: false,
-};
+  entryStatus: EntryStatus.ACCEPTED,
+  paymentStatus: PaymentStatus.PENDING,
+  classes: [],
+  totalFee: 25,
+  paidAmount: 0,
+} as unknown as EntryManagementEntry;
 
 const group: EnrollmentGroup = {
   groupKey: 'enr-1',

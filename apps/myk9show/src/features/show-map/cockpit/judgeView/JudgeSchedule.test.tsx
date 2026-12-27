@@ -263,4 +263,15 @@ describe('Show Desk grouped by judge (MYK9-3662)', () => {
 
     expect(screen.queryByRole('toolbar', { name: 'Bulk actions' })).not.toBeInTheDocument();
   });
+
+  it('asks for ticks only while classes are being selected', () => {
+    renderView();
+    expect(screen.queryByText(/Tick the classes/)).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Actions for Susan Smith' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Move classes to another judge' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Select Interior Advanced' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Select Interior Novice' }));
+    expect(screen.getByText(/Tick the classes to move/)).toBeInTheDocument();
+  });
 });

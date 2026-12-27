@@ -75,7 +75,7 @@ export function JudgeAssignBar({
 
   return (
     <>
-      {picked.length === 0 && (
+      {selection.active && picked.length === 0 && (
         <div role="status" className="flex flex-wrap items-center gap-3 text-sm">
           <span>
             Tick the classes to {moving ? 'move' : 'give a judge'}. They can be in different trials.

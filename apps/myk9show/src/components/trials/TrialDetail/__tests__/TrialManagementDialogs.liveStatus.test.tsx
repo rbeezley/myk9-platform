@@ -127,7 +127,6 @@ describe('TrialManagementDialogs actual times are compared as the form shows the
 
   it('a finish clock the secretary changes is sent', async () => {
     const { user } = renderDialogs(pastMidnight);
-    await user.click(await screen.findByRole('tab', { name: /scheduling/i }));
     const finish = await screen.findByRole('textbox', { name: /actual finish/i });
     await user.clear(finish);
     await user.type(finish, '11:30 PM');

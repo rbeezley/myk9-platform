@@ -30,8 +30,7 @@ function renderPanel() {
 
 describe('TrialEditPanel wording', () => {
   it('calls the recorded run times "Actual Start" and "Actual Finish"', async () => {
-    const { user } = renderPanel();
-    await user.click(screen.getByRole('tab', { name: /scheduling/i }));
+    renderPanel();
 
     expect(await screen.findByLabelText('Actual Start')).toBeInTheDocument();
     expect(screen.getByLabelText('Actual Finish')).toBeInTheDocument();
@@ -39,10 +38,9 @@ describe('TrialEditPanel wording', () => {
   });
 
   it('does not show the internal Show ID', async () => {
-    const { user } = renderPanel();
-    await user.click(screen.getByRole('tab', { name: /advanced/i }));
+    renderPanel();
 
-    // Positive control: the Advanced tab is open and its own field is there.
+    // Positive control: the Advanced section's own field is there.
     expect(await screen.findByLabelText('Image URL')).toBeInTheDocument();
     expect(screen.queryByLabelText(/show id/i)).not.toBeInTheDocument();
     expect(screen.queryByDisplayValue('show-uuid-1234')).not.toBeInTheDocument();

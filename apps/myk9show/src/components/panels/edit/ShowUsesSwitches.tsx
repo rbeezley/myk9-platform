@@ -1,5 +1,6 @@
 /**
- * MYK9-1685: the "This show uses…" section of Edit show > Venue & policies. The switches say
+ * MYK9-1685: the "This show uses…" section of Edit show > Venue & policies (the own-premium switch
+ * is in Premium, `OwnPremiumSwitch`, MYK9-3661). The switches say
  * which optional tools this show runs; a secretary who never opens them gets the bare-minimum app.
  *
  * Each switch saves on its own, like the venue cards, and is NOT part of the Edit form's dirty
@@ -12,7 +13,6 @@
  * restores the row with its data.
  */
 import { toast } from 'sonner';
-import { Switch } from '@/components/ui/switch';
 import { Button } from '@/components/ui/button';
 import { useShowStore } from '@/store/showStore';
 import { useIsOnline } from '@/hooks/useNetworkStatus';
@@ -23,9 +23,10 @@ import {
   useUpdateShowResultsPrivacy,
 } from '@/hooks/mutations/useShowSettingsMutations';
 import { SHOW_SETTINGS_COPY } from '@/hooks/mutations/showSettingsErrorCopy';
+import { ShowSwitchRow } from './ShowSwitchRow';
 import type { Show } from '@/types/show-types';
 
-type UsesField = 'usesDeviceScoring' | 'usesPaperPacket' | 'usesVolunteers' | 'publishesOwnPremium';
+type UsesField = 'usesDeviceScoring' | 'usesPaperPacket' | 'usesVolunteers';
 
 interface ShowUsesRow {
   field: UsesField;
@@ -59,65 +60,7 @@ const SHOW_USES_ROWS: readonly ShowUsesRow[] = [
     description: 'Shows the Volunteers row for helper assignments and gaps.',
     fallback: true,
   },
-  {
-    field: 'publishesOwnPremium',
-    label: 'We publish our own premium list',
-    description:
-      'Your club shares its own premium list, uploaded or linked on the Details tab, so myK9 stops reminding you to publish one.',
-    fallback: false,
-  },
 ];
-
-function SwitchRow({
-  id,
-  label,
-  description,
-  checked,
-  disabled,
-  note,
-  onChange,
-}: {
-  id: string;
-  label: string;
-  description: string;
-  checked: boolean;
-  disabled?: boolean;
-  note?: string | undefined;
-  onChange: (next: boolean) => void;
-}) {
-  const describedBy = `${id}-desc`;
-  return (
-    // The row, not the switch, is what a deep link scrolls to: Base UI puts the switch's id on a
-    // hidden 1x1 input at the top-left of the page, which is nowhere near the visible control.
-    <div
-      id={`${id.replace('show-uses-', 'show-uses-row-')}`}
-      tabIndex={-1}
-      className="flex items-center justify-between gap-3 rounded-md border px-3 py-2"
-    >
-      <div className="min-w-0">
-        <p className="text-sm font-medium">{label}</p>
-        <p id={describedBy} className="text-xs text-muted-foreground">
-          {description}
-          {note ? ` ${note}` : ''}
-        </p>
-      </div>
-      {/* 44px tap row enlarges the hit area around the ~20px switch (PRODUCT.md touch floor). */}
-      <label
-        htmlFor={id}
-        className="flex min-h-[44px] min-w-[44px] shrink-0 cursor-pointer items-center justify-center"
-      >
-        <Switch
-          id={id}
-          aria-label={label}
-          aria-describedby={describedBy}
-          checked={checked}
-          onCheckedChange={onChange}
-          disabled={disabled ?? false}
-        />
-      </label>
-    </div>
-  );
-}
 
 export function ShowUsesSwitches({ showId }: { showId: string }) {
   const show = useShowStore(state => state.shows.find(candidate => candidate.id === showId));
@@ -179,7 +122,7 @@ export function ShowUsesSwitches({ showId }: { showId: string }) {
       <p className="text-sm text-muted-foreground">
         Turn off what you do not need. Nothing is deleted; turn a tool back on any time.
       </p>
-      <SwitchRow
+      <ShowSwitchRow
         id="show-uses-self-checkin"
         label="Exhibitor self check-in"
         description="Shows the Self check-in row so exhibitors can check themselves in."
@@ -195,7 +138,7 @@ export function ShowUsesSwitches({ showId }: { showId: string }) {
           <p className="text-xs text-muted-foreground">Privacy setting unavailable right now.</p>
         </div>
       ) : (
-        <SwitchRow
+        <ShowSwitchRow
           id="show-uses-results-private"
           label="Keep this show's results private"
           description={
@@ -222,7 +165,7 @@ export function ShowUsesSwitches({ showId }: { showId: string }) {
         </div>
       )}
       {SHOW_USES_ROWS.map(row => (
-        <SwitchRow
+        <ShowSwitchRow
           key={row.field}
           id={`show-uses-${row.field}`}
           label={row.label}

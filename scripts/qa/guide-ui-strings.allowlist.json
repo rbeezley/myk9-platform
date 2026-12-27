@@ -1197,6 +1197,26 @@
       {
         "text": "Enter anyway, over the limit",
         "why": "unreachable"
+      },
+      {
+        "text": "Jump to section",
+        "why": "not-yet-walked"
+      },
+      {
+        "text": "Trials & dates",
+        "why": "not-yet-walked"
+      },
+      {
+        "text": "Move all trials",
+        "why": "not-yet-walked"
+      },
+      {
+        "text": "No classes assigned",
+        "why": "not-yet-walked"
+      },
+      {
+        "text": "Assign judges to classes",
+        "why": "not-yet-walked"
       }
     ]
   }

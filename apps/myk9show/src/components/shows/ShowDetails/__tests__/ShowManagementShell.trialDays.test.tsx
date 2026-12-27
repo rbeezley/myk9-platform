@@ -9,12 +9,18 @@ import type { SyncableTrial } from '@/store/trial-store-types';
 import { useTrialStore } from '@/store/trialStore';
 import { currentSectionName } from '@/components/panels/edit/__tests__/sectionNav';
 
-// MYK9-2375: pressing a trial's "Change day" button in Edit Show closes the sheet and opens THAT
+// MYK9-2375: pressing a trial's "Edit trial" link in Edit Show closes the sheet and opens THAT
 // trial's existing Edit Trial on the same page. The real shell, Edit Show panel, row actions and
 // Edit Trial panel run together; only data sources and unrelated page chrome are stubbed.
 
 const dataMocks = vi.hoisted(() => ({ trialRows: [] as unknown[], canManage: true }));
 
+// The move preview is a server call; here the view only has to open and be cancelled.
+vi.mock('@/components/panels/edit/moveTrials/moveTrialsApi', () => ({
+  callMoveShowTrialDays: () => new Promise(() => {}),
+  hasUnsentChanges: async () => false,
+  refreshAfterMove: async () => {},
+}));
 // The real useShowTrials runs (with its cache); only the replica read under it is stubbed.
 vi.mock('@/features/show-map/useShowAttention', () => ({
   useShowAttention: () => ({
@@ -163,6 +169,7 @@ function renderShell() {
   return render(
     <>
       <ReopenEditShow />
+      <LocationProbe />
       <Routes>
         <Route path="/shows/:id" element={<ShowManagementShell {...props()} />}>
           <Route index element={<div>section</div>} />
@@ -180,17 +187,50 @@ describe('ShowManagementShell: Edit Show trial day buttons', () => {
     useTrialStore.setState({ trials: ROWS.map(syncable) });
   });
 
+  // MYK9-3661: the link may leave a changed form, and must not be stopped by a second prompt.
+  it('leaves a changed Edit show for Select classes after one question', async () => {
+    const { user } = renderShell();
+    await user.type(await screen.findByLabelText(/show name/i), ' changed');
+
+    await user.click(screen.getByRole('button', { name: 'Assign judges to classes' }));
+    await user.click(screen.getByRole('button', { name: 'Leave' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(screen.queryByText('Discard changes?')).not.toBeInTheDocument();
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(screen.getByTestId('location')).toHaveTextContent('select=classes');
+  });
+
+  // MYK9-3661: the move view stays inside Edit show, so "Leave" must really drop the edits.
+  it('drops unsaved edits when Move all trials is confirmed, and keeps them on Stay', async () => {
+    const { user } = renderShell();
+    const name = await screen.findByLabelText(/show name/i);
+    const saved = (name as HTMLInputElement).value;
+    await user.type(name, ' changed');
+
+    await user.click(await screen.findByRole('button', { name: 'Move all trials' }));
+    await user.click(screen.getByRole('button', { name: 'Stay here' }));
+    expect(screen.getByLabelText(/show name/i)).toHaveValue(`${saved} changed`);
+
+    await user.click(screen.getByRole('button', { name: 'Move all trials' }));
+    await user.click(screen.getByRole('button', { name: 'Leave' }));
+    await user.click(await screen.findByRole('button', { name: 'Cancel move' }));
+
+    expect(await screen.findByLabelText(/show name/i)).toHaveValue(saved);
+  });
+
   // MYK9-3281: it opens on Scheduling, where the trial's day is, with that day already showing.
   it("closes Edit Show and opens that trial's Edit Trial on Scheduling when its button is pressed", async () => {
     const { user } = renderShell();
 
     expect(
-      await screen.findByRole('button', { name: /^Sunday Trial 2 .*Change day$/ })
+      await screen.findByRole('button', { name: /^Sunday Trial 2 .*Edit trial$/ })
     ).toBeVisible();
-    expect(screen.getAllByRole('button', { name: /Change day$/ })).toHaveLength(2);
+    expect(screen.getAllByRole('button', { name: /Edit trial$/ })).toHaveLength(2);
     expect(screen.queryByText('Edit Trial')).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: /^Sunday Trial 2 .*Change day$/ }));
+    await user.click(screen.getByRole('button', { name: /^Sunday Trial 2 .*Edit trial$/ }));
+    await user.click(screen.getByRole('button', { name: 'Leave' }));
 
     await waitFor(() => expect(screen.getByText('Edit Trial')).toBeInTheDocument());
     expect(screen.getByText('Editing details for Sunday Trial 2')).toBeInTheDocument();
@@ -199,11 +239,12 @@ describe('ShowManagementShell: Edit Show trial day buttons', () => {
     expect(within(panel).getByText(/Dec(ember)? 13(th)?, 2026/)).toBeInTheDocument();
     // The Edit Show sheet is gone: its dates text and buttons no longer render.
     expect(screen.queryByTestId('show-dates-text')).not.toBeInTheDocument();
-    expect(screen.queryAllByRole('button', { name: /Change day$/ })).toHaveLength(0);
+    expect(screen.queryAllByRole('button', { name: /Edit trial$/ })).toHaveLength(0);
   });
   it('shows the new day when Edit Show is reopened after a trial changed', async () => {
     const { user } = renderShell();
     await user.click(await screen.findByRole('button', { name: /^Sunday Trial 2 .*Dec 13, 2026/ }));
+    await user.click(screen.getByRole('button', { name: 'Leave' }));
     await screen.findByText('Edit Trial');
 
     // What an Edit Trial save leaves behind: the trial's day moved, and a trial deleted.
@@ -243,7 +284,7 @@ describe('ShowManagementShell: Edit Show trial day buttons', () => {
     dataMocks.trialRows = [ROWS[0]];
     renderShell();
 
-    await screen.findByRole('button', { name: /^Saturday Trial 1 .*Change day$/ });
-    expect(screen.getAllByRole('button', { name: /Change day$/ })).toHaveLength(1);
+    await screen.findByRole('button', { name: /^Saturday Trial 1 .*Edit trial$/ });
+    expect(screen.getAllByRole('button', { name: /Edit trial$/ })).toHaveLength(1);
   });
 });

@@ -35,6 +35,8 @@ export interface ShowEditPanelProps {
    * Omitted by hosts with no trial dialogs, which then offer no day buttons.
    */
   onEditTrial?: ((trialId: string) => void) | undefined;
+  /** Opens Select classes, from the Judges section (MYK9-3661). */
+  onAssignJudges?: (() => void) | undefined;
 }
 
 export interface ShowEditSaveData extends Partial<Show> {

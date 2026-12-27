@@ -17,8 +17,8 @@ import { OFFLINE_NOTICE, UNSENT_NOTICE, type Notice } from './moveTrialsText';
 
 const STANDING_BLOCKERS = ['trial_started', 'show_closed'];
 
-export function useMoveTrials(showId: string) {
-  const [isOpen, setIsOpen] = useState(false);
+export function useMoveTrials(showId: string, startOpen = false) {
+  const [isOpen, setIsOpen] = useState(startOpen);
   const [day, setDay] = useState<Date | undefined>(undefined);
   const [shiftEntryWindow, setShiftEntryWindow] = useState(false);
   const [moved, setMoved] = useState<(MoveTrialsResult & { entriesMoved: boolean }) | null>(null);

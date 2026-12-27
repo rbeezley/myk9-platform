@@ -501,7 +501,8 @@ test('own premium switch removes the publish nudge; Premium card stays (MYK9-162
   const landingNudge = page.getByRole('button', { name: 'landing page not yet published' });
   await expect(premiumNudge).toBeVisible({ timeout: 60_000 });
 
-  await openUsesSwitches(page, showId);
+  // The own-premium switch is at the top of Premium, not with the other switches (MYK9-3661).
+  await page.goto(`/shows/${showId}?edit=true&editTab=premium`);
   await setSwitch(page, 'We publish our own premium list', true);
   await expect
     .poll(() => showUsesRow(client, showId), { timeout: 60_000 })

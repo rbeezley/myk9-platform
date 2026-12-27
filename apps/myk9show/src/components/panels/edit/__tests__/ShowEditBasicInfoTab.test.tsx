@@ -345,3 +345,22 @@ describe('ShowEditBasicInfoTab entry period note (MYK9-3499)', () => {
     expect(screen.queryByText(note)).not.toBeInTheDocument();
   });
 });
+
+describe('ShowEditBasicInfoTab show dates (MYK9-3661)', () => {
+  it('names the first and last day of the show it was given', () => {
+    render(
+      <Tabs value="basic">
+        <ShowEditBasicInfoTab
+          data={baseFormData('draft')}
+          initialStatus="draft"
+          availableShowTypes={['AKC']}
+          clubs={[{ id: 'club-1', name: 'Test Club' }]}
+          handleInputChange={() => vi.fn()}
+          handleSelectChange={() => vi.fn()}
+        />
+      </Tabs>
+    );
+
+    expect(screen.getByTestId('show-dates-text')).toHaveTextContent('May 22, 2026 to May 23, 2026');
+  });
+});

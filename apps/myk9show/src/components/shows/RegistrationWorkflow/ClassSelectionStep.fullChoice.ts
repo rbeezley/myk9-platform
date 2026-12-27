@@ -136,11 +136,14 @@ export function useDeviceAvailability(
     const lines = selections
       .filter(selection => selectedDogs.includes(selection.dogId))
       .flatMap(({ dogId, selectedClasses }) =>
-        selectedClasses.map(cls => ({
-          key: makeHandlerKey(dogId, cls.classId),
-          classId: cls.classId,
-          overLimitChosen: cls.fullClassChoice === 'enter',
-        }))
+        // A waitlist request takes no spot.
+        selectedClasses
+          .filter(cls => cls.fullClassChoice !== 'waitlist')
+          .map(cls => ({
+            key: makeHandlerKey(dogId, cls.classId),
+            classId: cls.classId,
+            overLimitChosen: cls.fullClassChoice === 'enter',
+          }))
       );
     const { overrides, isFull } = countOfflineEntry({ ...counts, selections: lines });
     const known = new Map(classIds.map(id => [id, isFull(id)]));

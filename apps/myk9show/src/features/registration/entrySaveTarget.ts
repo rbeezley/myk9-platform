@@ -54,7 +54,7 @@ const UNSENT_DOG_CHECK_MS = 3_000;
 
 /**
  * Whether a staff entry may be kept on this device although the server can be reached, because one
- * of its dogs is still being sent. Looked at again until it is sent.
+ * of its dogs is still being sent. Asked again and again: the dog gets sent, or is edited here (a registration added).
  */
 export function useHasUnsentDog(dogIds: readonly string[], enabled: boolean): boolean {
   const { data } = useQuery({
@@ -64,7 +64,7 @@ export function useHasUnsentDog(dogIds: readonly string[], enabled: boolean): bo
     networkMode: 'always',
     retry: false,
     staleTime: 0,
-    refetchInterval: query => (query.state.data ? UNSENT_DOG_CHECK_MS : false),
+    refetchInterval: UNSENT_DOG_CHECK_MS,
   });
   return enabled && data === true;
 }

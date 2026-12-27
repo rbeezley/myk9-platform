@@ -366,4 +366,30 @@ describe('ClassSelectionStep: a full class for staff (MYK9-3666)', () => {
     expect(await screen.findByRole('radio', { name: 'Join the waitlist' })).toBeChecked();
     expect(unanswered).toHaveBeenLastCalledWith(false);
   });
+
+  it('a waitlist request takes no spot in the device count', async () => {
+    serverSays({ isFull: true, allowsWaitlist: true });
+    mocks.unsentDog.mockReturnValue(true);
+    const counts = deviceHolds(0);
+    mocks.deviceCounts.mockResolvedValue({
+      ...counts,
+      maxTotalEntries: 1,
+      classes: [...counts.classes, { id: 'class-2', trialId: TRIAL.id, maxEntries: 2 }],
+    });
+    const waitlistAndOpen: ClassSelectionData[] = [
+      {
+        dogId: 'dog-1',
+        trialId: TRIAL.id,
+        selectedClasses: [
+          { classId: 'class-1', fullClassChoice: 'waitlist' },
+          { classId: 'class-2' },
+        ],
+      },
+    ];
+    render(<Harness initial={waitlistAndOpen} />);
+
+    await waitFor(() => expect(mocks.deviceCounts).toHaveBeenCalled());
+    await act(async () => {});
+    expect(unanswered).toHaveBeenLastCalledWith(false);
+  });
 });

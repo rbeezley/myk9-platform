@@ -33,6 +33,14 @@ describe('useHasUnsentDog', () => {
     await waitFor(() => expect(result.current).toBe(false), { timeout: 4_500 });
   });
 
+  it('turns true when the dog is edited here later, such as a registration added', async () => {
+    const { result } = setup(true);
+    await waitFor(() => expect(mocks.dog).toHaveBeenCalled());
+    expect(result.current).toBe(false);
+    mocks.registrations.mockResolvedValue(['write-1']);
+    await waitFor(() => expect(result.current).toBe(true), { timeout: 4_500 });
+  });
+
   it('does not look when the answer is not needed', () => {
     const { result } = setup(false);
     expect(result.current).toBe(false);

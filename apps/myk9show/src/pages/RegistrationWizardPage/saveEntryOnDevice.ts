@@ -88,11 +88,13 @@ export async function savesOnDevice(
   selections: ClassSelectionData[],
   paperWaivers: PaperWaiverFiling | undefined
 ): Promise<boolean> {
-  // Waivers come back unfiled only when the server could not be reached to file them.
-  const outOfReach = serverOutOfReach() || paperWaivers !== undefined;
-  if (!outOfReach && !(await hasUnsentDog(dogIdsOf(selections)))) return false;
+  // Waivers come back unfiled when the server could not be reached to file them, or has not
+  // received the dog yet.
+  const outOfReach = serverOutOfReach();
+  const dogUnsent = await hasUnsentDog(dogIdsOf(selections));
+  if (!outOfReach && !dogUnsent && paperWaivers === undefined) return false;
   if (ctx.entryAttempt.current?.mayBeSaved) throw new PlainEntryError(ENTRY_UNCONFIRMED_MESSAGE);
-  assertPaymentWorksOnDevice(ctx.paymentMethod, outOfReach);
+  assertPaymentWorksOnDevice(ctx.paymentMethod, outOfReach || !dogUnsent);
   return true;
 }
 

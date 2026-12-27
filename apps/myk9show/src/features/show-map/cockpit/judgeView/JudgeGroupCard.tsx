@@ -91,10 +91,11 @@ export function JudgeGroupCard({
           group.unassigned && 'border-warning/60'
         )}
       >
-        <div className={cn('flex items-start', group.unassigned && 'bg-warning/10')}>
+        {/* Wraps in the narrow rail, so "Assign judges" drops below the name. */}
+        <div className={cn('flex flex-wrap items-start', group.unassigned && 'bg-warning/10')}>
           <CollapsibleTrigger
             aria-label={`${open ? 'Collapse' : 'Expand'} ${group.name}`}
-            className="min-w-0 flex-1 flex-nowrap gap-x-3 px-4 py-3 text-left hover:no-underline"
+            className="min-w-[11rem] flex-1 flex-nowrap gap-x-3 px-4 py-3 text-left hover:no-underline"
           >
             <span aria-hidden="true" className="shrink-0">
               <ChevronDown
@@ -111,7 +112,7 @@ export function JudgeGroupCard({
               <div className="text-xs font-normal text-muted-foreground">{counts}</div>
             </div>
           </CollapsibleTrigger>
-          <div className="flex shrink-0 items-center px-2 pt-2">
+          <div className="ml-auto flex shrink-0 items-center px-2 py-2">
             {group.unassigned ? (
               canManageShow && (
                 <Button

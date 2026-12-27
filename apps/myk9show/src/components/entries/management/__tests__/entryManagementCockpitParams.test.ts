@@ -30,6 +30,17 @@ describe('normalizeEntryManagementCockpitParams: judge limits focus (MYK9-3054)'
   });
 });
 
+describe('normalizeEntryManagementCockpitParams: a linked judge-day (MYK9-3662)', () => {
+  it('keeps judgeDay on the Waitlist tab, and drops it elsewhere', () => {
+    const on = (exception: string) =>
+      normalizeEntryManagementCockpitParams(
+        params(`tab=exceptions&exception=${exception}&judgeDay=j1%7C2027-02-10`)
+      ).params.get('judgeDay');
+    expect(on('waitlist')).toBe('j1|2027-02-10');
+    expect(on('pulls')).toBeNull();
+  });
+});
+
 describe('normalizeEntryManagementCockpitParams', () => {
   it.each([
     ['', { queues: ['all'], tab: 'registrations', exception: 'move-ups' }, ''],

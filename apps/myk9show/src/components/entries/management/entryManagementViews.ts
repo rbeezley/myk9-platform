@@ -12,6 +12,7 @@
  */
 import type { ShowToolItem } from '@/features/actions/showToolActions';
 import {
+  JUDGE_DAY_PARAM,
   JUDGE_LIMITS_FOCUS_PARAM,
   JUDGE_LIMITS_FOCUS_VALUE,
   writeCockpitException,
@@ -76,9 +77,6 @@ export const JUDGE_LIMITS_ELEMENT_ID = 'judge-limits';
 export function getJudgeLimitsHref(showId: string): string {
   return `${getEntryListHref(showId, 'waitlist')}&${JUDGE_LIMITS_FOCUS_PARAM}=${JUDGE_LIMITS_FOCUS_VALUE}`;
 }
-
-/** The Waitlist page's param that opens one judge-day's wait list: `<judgeId>|<yyyy-mm-dd>`. */
-export const JUDGE_DAY_PARAM = 'judgeDay';
 
 export function getWaitlistJudgeDayHref(showId: string, judgeId: string, date: string): string {
   const day = encodeURIComponent(`${judgeId}|${date}`);

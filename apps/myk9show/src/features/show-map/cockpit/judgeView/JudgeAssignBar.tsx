@@ -19,7 +19,7 @@ import { cn } from '@/lib/utils';
 import { formatWeekdayLong, formatWeekdayShort } from '@/lib/format/dates';
 import type { SecretaryCockpitClass } from '../secretaryCockpitTypes';
 
-import { loadText } from './JudgeDayFigure';
+import { entryCountText } from '../EntryLimitBar';
 import type { JudgeView } from './useJudgeView';
 import { isJudgeLocked, useScheduleJudgeAssign } from './useScheduleJudgeAssign';
 
@@ -74,7 +74,7 @@ export function JudgeAssignBar({
       return {
         date,
         over: load.over > 0,
-        text: `${days.length > 1 ? `${formatWeekdayShort(date)} ` : ''}${loadText(load)}${
+        text: `${days.length > 1 ? `${formatWeekdayShort(date)} ` : ''}${entryCountText(load.entries, load.limit)}${
           load.over > 0 ? ` · ${load.over} over` : ''
         }`,
       };
@@ -111,7 +111,9 @@ export function JudgeAssignBar({
                 <span>
                   {moving ? 'Move' : 'Assign'} {count} to
                 </span>
-                <span>{days.length === 1 ? `${formatWeekdayLong(days[0]!)} after` : 'After'}</span>
+                <span>
+                  {days.length === 1 ? `${formatWeekdayLong(days[0]!)} after move` : 'After move'}
+                </span>
               </DropdownMenuLabel>
               {judgeListStatus !== 'ready' && (
                 <DropdownMenuItem disabled className="min-h-11">
@@ -125,11 +127,11 @@ export function JudgeAssignBar({
                 .map(item => (
                   <DropdownMenuItem
                     key={item.id}
-                    className="min-h-11 items-center justify-between gap-3"
+                    className="min-h-11 flex-wrap items-center justify-between gap-x-3"
                     onClick={() => void assign(item.id)}
                   >
                     <span className="min-w-0 break-words">{item.name}</span>
-                    <span className="flex flex-col items-end text-xs">
+                    <span className="ml-auto flex flex-col items-end text-xs">
                       {projected(item.id).map(day => (
                         <span
                           key={day.date}

@@ -87,14 +87,11 @@ beforeEach(() => {
 });
 
 describe('ShowAboutPage (MYK9-1683)', () => {
-  it('puts Edit show, View as exhibitor and Copy link at the top, once each', () => {
+  it('puts View as exhibitor and Copy link at the top, once each, and no second Edit show', () => {
     render(<ShowAboutPage />, { initialRoute: '/shows/show-1/about' });
     expect(screen.getByRole('heading', { level: 1, name: 'Show details' })).toBeInTheDocument();
-    expect(screen.getAllByRole('link', { name: /^edit show$/i })).toHaveLength(1);
-    expect(screen.getByRole('link', { name: /^edit show$/i })).toHaveAttribute(
-      'href',
-      '/shows/show-1/about?edit=true'
-    );
+    // MYK9-3656: the show header's button is the one way into the editor.
+    expect(screen.queryByRole('link', { name: /^edit show$/i })).toBeNull();
     expect(screen.getAllByRole('link', { name: /view as exhibitor/i })).toHaveLength(1);
     // The one preview link carries the way back to Details.
     expect(screen.getByRole('link', { name: /view as exhibitor/i }).getAttribute('href')).toContain(
@@ -117,12 +114,8 @@ describe('ShowAboutPage (MYK9-1683)', () => {
     expect(screen.queryByText(/\/shows\/show-1$/)).toBeNull();
   });
 
-  it('keeps the page query on Edit show and opens the public preview from View as exhibitor', () => {
+  it('opens the public preview from View as exhibitor and keeps the page query to return to', () => {
     render(<ShowAboutPage />, { initialRoute: '/shows/show-1/about?focus=class-1' });
-    expect(screen.getByRole('link', { name: /^edit show$/i })).toHaveAttribute(
-      'href',
-      '/shows/show-1/about?focus=class-1&edit=true'
-    );
     const preview = screen.getByRole('link', { name: /view as exhibitor/i }).getAttribute('href');
     expect(preview).toContain('preview=public');
     expect(decodeURIComponent(preview ?? '')).toContain(
@@ -229,7 +222,6 @@ describe('ShowAboutPage (MYK9-1683)', () => {
   it('lets the header buttons wrap their labels instead of overflowing (MYK9-3253)', () => {
     render(<ShowAboutPage />, { initialRoute: '/shows/show-1/about' });
     const buttons = [
-      screen.getByRole('link', { name: /^edit show$/i }),
       screen.getByRole('link', { name: /view as exhibitor/i }),
       screen.getByRole('button', { name: /copy link/i }),
     ];

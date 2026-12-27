@@ -58,7 +58,7 @@ export async function offerEntryCloseAfterTrialMove(
     toast('Entries now close after the show starts', {
       description: `The show starts ${dayLabel(derived!.startDate)}, but entries close ${dayLabel(
         toEntryCloseDay(show?.entryCloseDate)!
-      )}.${offer.canClose ? '' : ' Change the entry period in Edit Show.'}`,
+      )}.${offer.canClose ? '' : ' Change the entry period in Edit show.'}`,
       duration: 15000,
       ...(offer.canClose && {
         action: {

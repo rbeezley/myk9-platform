@@ -70,13 +70,19 @@ test.describe('Show management workflow', () => {
     await expect(page.getByRole('button', { name: 'More show actions' })).toHaveCount(0);
     await expect(page.getByTestId('header-actions-trigger')).toBeVisible({ timeout: 15000 });
     const launcher = await openActionsMenu(page);
-    // The header Edit button is gone: "Edit show" is a row of the menu's Show setup group
-    // (MYK9-736, MYK9-928, MYK9-3055).
+    // "Edit show" is also a row of the menu's Show setup group (MYK9-3055).
     // "Open Entry Forms" is not a row either: the Entry Forms tab is always on the page (MYK9-1727).
-    await expectLauncherOption(page, /^Edit show details/);
+    await expectLauncherOption(page, /^Edit show/);
     await expect(launcher.getByRole('option', { name: 'Open Entry Forms' })).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Edit show', exact: true })).toHaveCount(0);
     await page.keyboard.press('Escape');
+    await expect(launcher).toBeHidden();
+
+    // MYK9-3656: one visible button in the show header opens the editor.
+    await page.getByRole('button', { name: 'Edit show', exact: true }).click();
+    const editor = page.getByRole('dialog');
+    await expect(editor.getByRole('tab', { name: 'Basic Info' })).toBeVisible();
+    await editor.getByRole('button', { name: 'Cancel' }).click();
+    await expect(editor).toBeHidden();
 
     // MYK9-630 phase 2: the five standalone page links above the tab strip are
     // deleted -- every one of those pages IS a tab now, and the tabs are the

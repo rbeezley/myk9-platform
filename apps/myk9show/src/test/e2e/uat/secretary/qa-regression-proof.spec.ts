@@ -130,6 +130,8 @@ test.describe('Secretary QA regression proof', () => {
 
     const eventNumber = page.getByPlaceholder('AKC event number, if assigned');
     await expect(eventNumber).toBeVisible();
+    // Optional: AKC may not have assigned it yet (MYK9-3658).
+    await expect(eventNumber).not.toHaveAttribute('required');
 
     // This is a Base UI Select (@base-ui/react/select), not Radix. Its options
     // are recomputed (TrialConfigurationStep `resolveTrialTypeOptions`) when the

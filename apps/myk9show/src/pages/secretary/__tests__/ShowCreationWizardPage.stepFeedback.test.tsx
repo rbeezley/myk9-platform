@@ -87,36 +87,40 @@ describe('ShowCreationWizardPage: failed Next on steps 2 and 3', () => {
     vi.restoreAllMocks();
   });
 
-  it('step 2: a callout under the date, focused and cleared; a blank event number passes', async () => {
-    startAt(WIZARD_STEP.TRIALS, [trial('t1', 'Saturday', { trialDate: '', eventNumber: '' })]);
+  it('step 2: two callouts, first one focused, each cleared alone; no event number needed', async () => {
+    startAt(WIZARD_STEP.TRIALS, [
+      trial('t1', 'Saturday', { trialType: undefined, trialDate: '', eventNumber: '' }),
+    ]);
     const { user } = render(<ShowCreationWizardPage />);
     await user.click(next());
 
     const dateCallout = await screen.findByText('Please select a trial date');
+    const typeCallout = screen.getByText('Please select a trial type');
     const dateControl = document.getElementById('trial-t1-dateTime')!;
-    const eventControl = screen.getByRole('textbox', { name: /event number/i });
+    const typeControl = screen.getByRole('combobox', { name: /trial type/i });
     expect(dateControl.closest('[data-testid="trial-date-field"]')).toContainElement(dateCallout);
+    expect(typeControl.parentElement).toContainElement(typeCallout);
     expect(dateControl).toHaveAttribute('aria-invalid', 'true');
     expect(dateControl).toHaveAttribute('aria-describedby', 'trial-t1-dateTime-error');
-    expect(eventControl).not.toHaveAttribute('aria-invalid', 'true');
-    await waitFor(() => expect(dateControl).toHaveFocus());
+    expect(typeControl).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByRole('textbox', { name: /event number/i })).not.toHaveAttribute(
+      'aria-invalid',
+      'true'
+    );
+    // The trial type sits above the date in the card, so it is the first failing control.
+    await waitFor(() => expect(typeControl).toHaveFocus());
     await waitFor(() =>
       expect(region()).toHaveTextContent(
-        /^1 item needs attention\. Please select a date for Saturday/
+        /^2 items need attention\. Please select a type for Saturday/
       )
     );
     expect(useWizardStore.getState().currentStep).toBe(WIZARD_STEP.TRIALS);
 
-    act(() => useWizardStore.getState().updateTrial('t1', { trialDate: '2026-11-07' }));
+    act(() => useWizardStore.getState().updateTrial('t1', { trialType: 'Scent Work' }));
     await waitFor(() =>
-      expect(screen.queryByText('Please select a trial date')).not.toBeInTheDocument()
+      expect(screen.queryByText('Please select a trial type')).not.toBeInTheDocument()
     );
-    await waitFor(() =>
-      expect(document.getElementById('trial-t1-dateTime')).not.toHaveAttribute(
-        'aria-invalid',
-        'true'
-      )
-    );
+    expect(screen.getByText('Please select a trial date')).toBeInTheDocument();
   });
 
   it('step 3: the empty trial is flagged on its own tab, focused, announced, then cleared', async () => {

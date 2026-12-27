@@ -7,7 +7,7 @@ import { createStepUpFetch } from '@/features/step-up/stepUpFetch';
 import { requestStepUp } from '@/features/step-up/stepUpStore';
 import { createReadDeadlineFetch } from './readDeadlineFetch';
 import { withRequestScheduler } from './requestScheduler';
-import { deviceClockAuthStorage, withDeviceClockExpiry } from './deviceClockSession';
+import { deviceClockAuthStorage, withTokenArrivalTracking } from './deviceClockSession';
 
 // Environment variables with fallbacks
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL || '';
@@ -29,7 +29,7 @@ export const supabase = createClient<Database>(supabaseUrl, supabaseAnonKey, {
     autoRefreshToken: true,
     persistSession: true,
     detectSessionInUrl: true,
-    // MYK9-3635: expiry follows the device clock, both as issued and as read back.
+    // MYK9-3635: a token just issued is not "expired" because the device clock is wrong.
     storage: deviceClockAuthStorage(),
   },
   db: {
@@ -41,7 +41,7 @@ export const supabase = createClient<Database>(supabaseUrl, supabaseAnonKey, {
     headers: {
       'X-Client-Info': 'myK9Show@1.0.0',
     },
-    fetch: withDeviceClockExpiry(
+    fetch: withTokenArrivalTracking(
       createStepUpFetch(requestStepUp, withRequestScheduler(createReadDeadlineFetch()))
     ),
   },

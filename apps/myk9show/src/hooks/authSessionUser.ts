@@ -22,7 +22,6 @@
 import { isAuthRetryableFetchError } from '@supabase/supabase-js';
 import type { AuthChangeEvent, Session, User } from '@supabase/supabase-js';
 import { OFFLINE_SESSION_CACHE_TTL_MS } from '@/context/offlineSessionCacheTtl';
-import { deviceSessionExpiresAt } from '@/services/database/deviceClockSession';
 import { deriveDefaultAuthStorageKey } from '@/services/database/persistedAuthUserId';
 
 /** The user in the persisted auth-js session, or null when there is no usable session. */
@@ -44,7 +43,7 @@ export function readPersistedAuthUser(
     const hasRefreshToken =
       typeof stored.refresh_token === 'string' && stored.refresh_token.length > 0;
     const user = stored.user;
-    const expiresAtMs = deviceSessionExpiresAt(stored) * 1000;
+    const expiresAtMs = typeof stored.expires_at === 'number' ? stored.expires_at * 1000 : NaN;
     if (!(Date.now() < expiresAtMs + OFFLINE_SESSION_CACHE_TTL_MS)) return null;
     if (!hasRefreshToken || !user || typeof user.id !== 'string' || !user.id) return null;
     return user as User;

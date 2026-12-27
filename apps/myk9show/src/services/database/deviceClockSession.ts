@@ -5,33 +5,34 @@
  * `Date.now()`. On a device set about a token lifetime ahead, every fresh token therefore looks
  * expired: each request refreshes again, roles reload each time, and pages never finish loading.
  *
- * Only such a session is restamped, as device `now + expires_in`. Every other device keeps
- * Auth's own value. A restamped session remembers when it was stamped, so a clock that is later
- * corrected goes back to Auth's value instead of trusting a time far in the future.
+ * For a token this page watched arrive, how long it has left follows from how long ago that was,
+ * whatever the clock says. So it is worked out on every read and NEVER stored: storage keeps
+ * Auth's own `expires_at`, and a clock corrected later has nothing stale to undo. A token the
+ * page did not see arrive (after a reload) is read as stored, which costs at most one refresh.
  *
  * Expiry here only decides WHEN to refresh; the server still judges every token.
  */
 
-/** A newly issued token with less than this left on the device clock would refresh nonstop. */
-const MIN_FRESH_LIFETIME_SECONDS = 10 * 60;
-
-/** Below auth-js's 90s refresh margin, so ordinary clock syncing is ignored. */
-const CLOCK_STEP_TOLERANCE_SECONDS = 60;
-
 const AUTH_PATH = '/auth/v1/';
+const CHANNEL = 'myk9:auth-token-arrivals';
+const REMEMBERED_TOKENS = 5;
 
-const nowSeconds = () => Math.round(Date.now() / 1000);
-
-interface SessionExpiry {
+interface IssuedToken {
   access_token: string;
   expires_in: number;
   expires_at: number;
-  /** Set only on a restamped session. */
-  server_expires_at?: unknown;
-  device_issued_at?: unknown;
 }
 
-function hasSessionExpiry(value: unknown): value is SessionExpiry {
+interface Arrival {
+  expiresIn: number;
+  serverExpiresAt: number;
+  wallMs: number;
+  monotonicMs: number;
+}
+
+const arrivals = new Map<string, Arrival>();
+
+function isIssuedToken(value: unknown): value is IssuedToken {
   if (typeof value !== 'object' || value === null) return false;
   const { access_token, expires_in, expires_at } = value as Record<string, unknown>;
   return (
@@ -41,74 +42,65 @@ function hasSessionExpiry(value: unknown): value is SessionExpiry {
   );
 }
 
-/**
- * The expiry to believe for a stored session: its `expires_at`, unless it was restamped on a
- * clock that has since gone back, in which case Auth's own value is right again.
- */
-export function deviceSessionExpiresAt(stored: {
-  expires_at?: unknown;
-  server_expires_at?: unknown;
-  device_issued_at?: unknown;
-}): number {
-  const { expires_at, server_expires_at, device_issued_at } = stored;
-  if (
-    typeof server_expires_at === 'number' &&
-    typeof device_issued_at === 'number' &&
-    nowSeconds() < device_issued_at - CLOCK_STEP_TOLERANCE_SECONDS
-  ) {
-    return server_expires_at;
-  }
-  return typeof expires_at === 'number' ? expires_at : NaN;
+function remember(token: IssuedToken): void {
+  arrivals.set(token.access_token, {
+    expiresIn: token.expires_in,
+    serverExpiresAt: token.expires_at,
+    wallMs: Date.now(),
+    monotonicMs: performance.now(),
+  });
+  const oldest = arrivals.keys().next().value;
+  if (arrivals.size > REMEMBERED_TOKENS && oldest !== undefined) arrivals.delete(oldest);
 }
+
+/** Other open tabs share the stored session, so each must learn of a token one of them fetched. */
+const channel = typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel(CHANNEL);
+channel?.addEventListener('message', event => {
+  if (isIssuedToken(event.data)) remember(event.data);
+});
 
 const urlOf = (input: RequestInfo | URL): string =>
   typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
 
-/** Restamps a session Auth issues that would already count as expired on this device. */
-export function withDeviceClockExpiry(transport: typeof fetch): typeof fetch {
+/** Notes when each session Auth issues reached this device. The response is left as it was. */
+export function withTokenArrivalTracking(transport: typeof fetch): typeof fetch {
   return async (input, init) => {
     const response = await transport(input, init);
     if (!response.ok || !urlOf(input).includes(AUTH_PATH)) return response;
-
-    let body: unknown;
     try {
-      body = await response.clone().json();
+      const body: unknown = await response.clone().json();
+      if (isIssuedToken(body)) {
+        const { access_token, expires_in, expires_at } = body;
+        remember({ access_token, expires_in, expires_at });
+        channel?.postMessage({ access_token, expires_in, expires_at });
+      }
     } catch {
-      return response;
+      // Not JSON: nothing was issued.
     }
-    if (!hasSessionExpiry(body)) return response;
-    const now = nowSeconds();
-    if (body.expires_at - now >= MIN_FRESH_LIFETIME_SECONDS) return response;
-
-    const restamped = {
-      ...body,
-      expires_at: now + body.expires_in,
-      server_expires_at: body.expires_at,
-      device_issued_at: now,
-    };
-    const headers = new Headers(response.headers);
-    headers.delete('content-length');
-    headers.delete('content-encoding');
-    return new Response(JSON.stringify(restamped), {
-      status: response.status,
-      statusText: response.statusText,
-      headers,
-    });
+    return response;
   };
 }
 
-function correctExpiry(raw: string): string {
+/** Rewrites `expires_at` in a stored session this page watched arrive; anything else passes. */
+function withExpiresAt(raw: string, expiresAt: (arrival: Arrival) => number): string {
   let stored: unknown;
   try {
     stored = JSON.parse(raw);
   } catch {
     return raw;
   }
-  if (!hasSessionExpiry(stored)) return raw;
-  const expiresAt = deviceSessionExpiresAt(stored);
-  return expiresAt === stored.expires_at
-    ? raw
-    : JSON.stringify({ ...stored, expires_at: expiresAt });
+  if (!isIssuedToken(stored)) return raw;
+  const arrival = arrivals.get(stored.access_token);
+  return arrival ? JSON.stringify({ ...stored, expires_at: expiresAt(arrival) }) : raw;
+}
+
+/**
+ * The longer of the two ages: the monotonic clock ignores a corrected device clock, but can
+ * stand still while the device sleeps, which the device clock counts.
+ */
+function onDeviceClock({ expiresIn, wallMs, monotonicMs }: Arrival): number {
+  const ageMs = Math.max(Date.now() - wallMs, performance.now() - monotonicMs);
+  return Math.round((Date.now() + expiresIn * 1000 - ageMs) / 1000);
 }
 
 type AuthStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
@@ -136,9 +128,13 @@ export function deviceClockAuthStorage(): AuthStorage {
   return {
     getItem: key => {
       const raw = store.getItem(key);
-      return raw === null ? null : correctExpiry(raw);
+      return raw === null ? null : withExpiresAt(raw, onDeviceClock);
     },
-    setItem: (key, value) => store.setItem(key, value),
+    setItem: (key, value) =>
+      store.setItem(
+        key,
+        withExpiresAt(value, arrival => arrival.serverExpiresAt)
+      ),
     removeItem: key => store.removeItem(key),
   };
 }

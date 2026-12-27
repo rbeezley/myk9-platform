@@ -6,15 +6,14 @@ vi.unmock('@/services/database/supabaseClient');
 import { supabase } from './supabaseClient';
 import { deriveDefaultAuthStorageKey } from './persistedAuthUserId';
 import { deviceClockAuthStorage } from './deviceClockSession';
-import { readPersistedAuthUser } from '@/hooks/authSessionUser';
-import { OFFLINE_SESSION_CACHE_TTL_MS } from '@/context/offlineSessionCacheTtl';
 
-const HOUR = 3600;
-const DAY_MS = 24 * HOUR * 1000;
+const HOUR_MS = 3600 * 1000;
+const DAY_MS = 24 * HOUR_MS;
 const storageKey = deriveDefaultAuthStorageKey(import.meta.env.VITE_SUPABASE_URL);
 
 /** Auth stamps `expires_at` from ITS clock, which the device clock may not match. */
 const serverNow = new Date('2026-12-26T12:00:00Z').getTime();
+const serverExpiresAt = (serverNow + HOUR_MS) / 1000;
 
 let issued = 0;
 const authServer = vi.fn<typeof fetch>(async () => {
@@ -23,13 +22,11 @@ const authServer = vi.fn<typeof fetch>(async () => {
     access_token: `access-${issued}`,
     refresh_token: `refresh-${issued}`,
     token_type: 'bearer',
-    expires_in: HOUR,
-    expires_at: serverNow / 1000 + HOUR,
+    expires_in: HOUR_MS / 1000,
+    expires_at: serverExpiresAt,
     user: { id: 'user-1', aud: 'authenticated', app_metadata: {}, user_metadata: {} },
   });
 });
-
-const sessionExpiry = async () => (await supabase.auth.getSession()).data.session?.expires_at;
 
 const signIn = () =>
   supabase.auth.signInWithPassword({ email: 'a@example.test', password: 'not-a-real-one' });
@@ -37,6 +34,8 @@ const signIn = () =>
 const readSessionFiveTimes = async () => {
   for (let i = 0; i < 5; i += 1) await supabase.auth.getSession();
 };
+
+const stored = () => JSON.parse(window.localStorage.getItem(storageKey) ?? '{}');
 
 describe('sign-in expiry with a wrong device clock (MYK9-3635)', () => {
   beforeAll(async () => {
@@ -52,111 +51,94 @@ describe('sign-in expiry with a wrong device clock (MYK9-3635)', () => {
 
   beforeEach(() => {
     window.localStorage.removeItem(storageKey);
-    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.useFakeTimers({ toFake: ['Date', 'performance'] });
     vi.stubGlobal('fetch', authServer);
     authServer.mockClear();
   });
 
   it.each([
+    ['on time', 0],
+    ['two hours ahead', 2 * HOUR_MS],
     ['45 days ahead', 45 * DAY_MS],
-    ['two hours ahead', 2 * HOUR * 1000],
-  ])('keeps the fresh sign-in when the device is %s', async (_label, offset) => {
+    ['45 days behind', -45 * DAY_MS],
+  ])('keeps a fresh sign-in, stored as Auth sent it, on a device %s', async (_label, offset) => {
     vi.setSystemTime(serverNow + offset);
     await signIn();
     await readSessionFiveTimes();
 
     expect(authServer).toHaveBeenCalledTimes(1);
-    expect(await sessionExpiry()).toBe((serverNow + offset) / 1000 + HOUR);
+    expect(stored().expires_at).toBe(serverExpiresAt);
   });
 
   it.each([
     ['on time', 0],
-    ['20 minutes fast', 20 * 60 * 1000],
-    ['45 days behind', -45 * DAY_MS],
-  ])("keeps Auth's own expiry when the device is %s", async (_label, offset) => {
+    ['45 days ahead', 45 * DAY_MS],
+    ['one hour behind', -HOUR_MS],
+  ])('refreshes when the token has lived its hour, on a device %s', async (_label, offset) => {
     vi.setSystemTime(serverNow + offset);
     await signIn();
-    await readSessionFiveTimes();
-
-    expect(authServer).toHaveBeenCalledTimes(1);
-    expect(await sessionExpiry()).toBe(serverNow / 1000 + HOUR);
-  });
-
-  it('refreshes once when the device clock jumps forward after sign-in', async () => {
-    vi.setSystemTime(serverNow);
-    await signIn();
-    vi.setSystemTime(serverNow + 45 * DAY_MS);
-    await readSessionFiveTimes();
-
-    expect(authServer).toHaveBeenCalledTimes(2);
-  });
-
-  it.each([
-    ['at once', 0],
-    ['half an hour later', 30 * 60 * 1000],
-  ])("returns to Auth's expiry when a fast clock is corrected %s", async (_label, later) => {
-    vi.setSystemTime(serverNow + 45 * DAY_MS);
-    await signIn();
-    vi.setSystemTime(serverNow + later);
-    await readSessionFiveTimes();
-
-    expect(authServer).toHaveBeenCalledTimes(1);
-    expect(await sessionExpiry()).toBe(serverNow / 1000 + HOUR);
-  });
-
-  it('refreshes when the clock is corrected after the token has really expired', async () => {
-    vi.setSystemTime(serverNow + 45 * DAY_MS);
-    await signIn();
-    vi.setSystemTime(serverNow + 2 * HOUR * 1000);
+    vi.advanceTimersByTime(HOUR_MS - 60_000);
     await supabase.auth.getSession();
 
     expect(authServer).toHaveBeenCalledTimes(2);
   });
 
-  it('leaves the token alone for a small backward clock correction', async () => {
-    const offset = 45 * DAY_MS;
-    vi.setSystemTime(serverNow + offset);
+  it('counts time the monotonic clock missed while the device slept', async () => {
+    vi.setSystemTime(serverNow);
     await signIn();
-    vi.setSystemTime(serverNow + offset - 30_000);
-    await readSessionFiveTimes();
+    vi.setSystemTime(serverNow + HOUR_MS);
+    await supabase.auth.getSession();
 
-    expect(authServer).toHaveBeenCalledTimes(1);
-    expect(await sessionExpiry()).toBe((serverNow + offset) / 1000 + HOUR);
+    expect(authServer).toHaveBeenCalledTimes(2);
   });
 
-  it('keeps the offline identity window on the corrected clock', async () => {
+  it('still expires on time after the device clock is corrected', async () => {
+    vi.setSystemTime(serverNow + HOUR_MS);
+    await signIn();
+    vi.advanceTimersByTime(10 * 60_000);
+    vi.setSystemTime(serverNow + 10 * 60_000);
+    await readSessionFiveTimes();
+    expect(authServer).toHaveBeenCalledTimes(1);
+
+    vi.advanceTimersByTime(50 * 60_000);
+    await supabase.auth.getSession();
+    expect(authServer).toHaveBeenCalledTimes(2);
+  });
+
+  it('stores Auth expiry again when auth-js re-saves a session it read back', async () => {
     vi.setSystemTime(serverNow + 45 * DAY_MS);
     await signIn();
+    const { data } = await supabase.auth.getSession();
+    const storage = deviceClockAuthStorage();
+    storage.setItem(storageKey, JSON.stringify(data.session));
 
-    const lastMoment = serverNow + HOUR * 1000 + OFFLINE_SESSION_CACHE_TTL_MS;
-    vi.setSystemTime(lastMoment - 1000);
-    expect(readPersistedAuthUser()?.id).toBe('user-1');
-    vi.setSystemTime(lastMoment + 1000);
-    expect(readPersistedAuthUser()).toBeNull();
+    expect(stored().expires_at).toBe(serverExpiresAt);
   });
-});
 
-describe('sign-in expiry without localStorage', () => {
-  it('still corrects the expiry it holds in memory', async () => {
-    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+  it('learns of a token another tab fetched', async () => {
+    vi.setSystemTime(serverNow + 45 * DAY_MS);
+    const token = { access_token: 'other-tab', expires_in: 3600, expires_at: serverExpiresAt };
+    const otherTab = new BroadcastChannel('myk9:auth-token-arrivals');
+    otherTab.postMessage(token);
+    window.localStorage.setItem(storageKey, JSON.stringify(token));
+
+    await vi.waitFor(() =>
+      expect(
+        JSON.parse(deviceClockAuthStorage().getItem(storageKey) ?? '{}').expires_at
+      ).toBeGreaterThan(serverExpiresAt)
+    );
+    otherTab.close();
+  });
+
+  it('keeps the session in memory when the browser blocks storage', () => {
+    const blocked = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
       throw new DOMException('blocked', 'SecurityError');
     });
     const storage = deviceClockAuthStorage();
-    vi.useFakeTimers({ toFake: ['Date'] });
-    vi.setSystemTime(serverNow);
-    const session = {
-      access_token: 'a',
-      expires_in: HOUR,
-      expires_at: serverNow / 1000 + 45 * 24 * HOUR,
-      server_expires_at: serverNow / 1000 + HOUR,
-      device_issued_at: serverNow / 1000 + 45 * 24 * HOUR - HOUR,
-    };
-    storage.setItem('k', JSON.stringify(session));
-
-    expect(JSON.parse(storage.getItem('k') ?? '{}').expires_at).toBe(serverNow / 1000 + HOUR);
+    storage.setItem('k', 'v');
+    expect(storage.getItem('k')).toBe('v');
     storage.removeItem('k');
     expect(storage.getItem('k')).toBeNull();
-    vi.useRealTimers();
-    vi.restoreAllMocks();
+    blocked.mockRestore();
   });
 });

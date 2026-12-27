@@ -7,6 +7,7 @@
  * mode-specific label. Centralizing the mapping here keeps those call sites
  * in sync.
  */
+import { SHOW_EDIT_LABEL } from '@/components/shows/showEditRoutes';
 import type { EditMode, EditModeType } from './show-creation-wizard-types';
 
 /**
@@ -22,7 +23,7 @@ export function getEditModeTitle(editMode: EditMode | undefined): string | undef
     case 'add-classes':
       return 'Add Classes';
     default:
-      return 'Edit Show';
+      return SHOW_EDIT_LABEL;
   }
 }
 

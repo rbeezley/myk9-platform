@@ -147,7 +147,7 @@ describe('the launcher browse view (MYK9-2754)', () => {
       'Printing and reports',
       'Logistics',
     ]);
-    expect(within(columns).getByText('Edit show details')).toBeInTheDocument();
+    expect(within(columns).getByText('Edit show')).toBeInTheDocument();
     // Close the show is its own block under the columns, never a row among the routine tools.
     const close = screen.getByTestId('header-action-group-tools-close');
     expect(columns).not.toContainElement(close);

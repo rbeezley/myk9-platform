@@ -364,21 +364,18 @@ describe('ShowManagementShell', () => {
     );
   });
 
-  it('carries no visible page-level action button: Edit show lives in the Actions menu (MYK9-928)', () => {
+  // MYK9-3656 (owner, 2026-12-27) reverses MYK9-928 and MYK9-736 for this one action: a new
+  // secretary could not find the editor behind the menu.
+  it('opens the edit panel from the one Edit show button in the header', () => {
     renderShell();
-    expect(screen.queryByRole('button', { name: 'Edit show' })).toBeNull();
     expect(screen.queryByTestId('edit-panel-open')).toBeNull();
-  });
-
-  it('carries no hero Edit button: editing is the header Actions menu item (MYK9-736)', () => {
-    // The hero's Edit sat under the status pill at ordinary desktop widths.
-    // "Edit show" in the Actions menu lands `?edit=true`, which the
-    // tests below prove opens the same panel.
-    renderShell();
 
     const header = screen.getByRole('heading', { level: 1 }).closest('div[class*="sticky"]');
-    expect(header).not.toHaveTextContent('Edit');
-    expect(screen.queryByRole('button', { name: /^edit$/i })).toBeNull();
+    const button = screen.getByRole('button', { name: 'Edit show' });
+    expect(header).toContainElement(button);
+    fireEvent.click(button);
+
+    expect(screen.getByTestId('edit-panel-open')).toBeInTheDocument();
   });
 
   it('gives the status control the host club required for publishing', () => {

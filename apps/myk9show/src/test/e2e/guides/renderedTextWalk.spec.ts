@@ -350,7 +350,7 @@ test('records the text the secretary report, label and show desk screens render'
       .first()
       .click();
     await page.getByPlaceholder(/search dogs, people, shows, clubs/i).waitFor();
-    await page.getByRole('dialog').getByText('Edit show details', { exact: true }).first().click();
+    await page.getByRole('dialog').getByText('Edit show', { exact: true }).first().click();
     const sections = page
       .getByRole('dialog')
       .getByRole('navigation', { name: 'Sections' })

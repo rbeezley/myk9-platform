@@ -20,6 +20,10 @@ import { cn } from '@/lib/utils';
 import { SCORING_COPY } from './classScoringModel';
 import { expectedStartValue } from './focusedClassTiming';
 import { useClassFormSlots } from '@/components/panels/edit/classFormSlots';
+import {
+  ClassLiveSettingsCard,
+  ClassScoringCard,
+} from '@/components/panels/edit/ClassLiveSettingsCard';
 import type { FocusedClassModel, SecretaryCockpitClass } from './secretaryCockpitTypes';
 
 function Field({
@@ -174,45 +178,48 @@ export function FocusedClassFields({
   const judge = judgeControl ?? slots.judge;
   return (
     <>
-      <dl className="grid grid-cols-1 items-start gap-4 sm:grid-cols-3">
-        <Field label="Status">
-          <StatusField
-            focused={focused}
-            canManageShow={canManageShow}
-            lifecycle={draft.effectiveLifecycle}
-            onSelect={status => draft.setStatus(status === draft.storedStatus ? undefined : status)}
-          />
-        </Field>
-        <Field label="Expected start">
-          <ExpectedStartField
-            sourceClass={sourceClass}
-            timeZone={timeZone}
-            canManageShow={canManageShow}
-            draft={draft}
-          />
-        </Field>
-        {slots.ring && <Field label="Ring">{slots.ring}</Field>}
-        {judge && (
-          <Field label="Judge" className="sm:col-span-2">
-            {judge}
+      <ClassLiveSettingsCard>
+        <dl className="grid grid-cols-1 items-start gap-4 sm:grid-cols-3">
+          <Field label="Status">
+            <StatusField
+              focused={focused}
+              canManageShow={canManageShow}
+              lifecycle={draft.effectiveLifecycle}
+              onSelect={status =>
+                draft.setStatus(status === draft.storedStatus ? undefined : status)
+              }
+            />
           </Field>
-        )}
-        {slots.timeLimit && <Field label="Time limit">{slots.timeLimit}</Field>}
-        {scoringControl && (
-          <Field
-            label={SCORING_COPY.groupTitle}
-            className="border-t border-border pt-4 sm:col-span-full"
-          >
-            {scoringControl}
+          <Field label="Expected start">
+            <ExpectedStartField
+              sourceClass={sourceClass}
+              timeZone={timeZone}
+              canManageShow={canManageShow}
+              draft={draft}
+            />
           </Field>
-        )}
-        {stewardControl && (
-          <Field label="Stewards" className="border-t border-border pt-4 sm:col-span-full">
-            {stewardControl}
-          </Field>
-        )}
-      </dl>
-      {judgeExtras && <div className="mt-3 space-y-2">{judgeExtras}</div>}
+          {slots.ring && <Field label="Ring">{slots.ring}</Field>}
+          {judge && (
+            <Field label="Judge" className="sm:col-span-2">
+              {judge}
+            </Field>
+          )}
+          {slots.timeLimit && <Field label="Time limit">{slots.timeLimit}</Field>}
+        </dl>
+        {judgeExtras && <div className="mt-3 space-y-2">{judgeExtras}</div>}
+      </ClassLiveSettingsCard>
+      {(scoringControl || stewardControl) && (
+        <ClassScoringCard>
+          <dl className="space-y-4">
+            {scoringControl && <Field label={SCORING_COPY.groupTitle}>{scoringControl}</Field>}
+            {stewardControl && (
+              <Field label="Stewards" className="border-t border-border pt-4">
+                {stewardControl}
+              </Field>
+            )}
+          </dl>
+        </ClassScoringCard>
+      )}
     </>
   );
 }

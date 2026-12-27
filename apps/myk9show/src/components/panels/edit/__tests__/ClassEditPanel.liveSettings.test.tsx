@@ -12,6 +12,7 @@ import { withoutLiveSettings } from '../ClassEditPanel.helpers';
 import { useClassFormSlots } from '../classFormSlots';
 import type { ShowDayDraftHandle } from '../ClassEditPanel.types';
 import type { ClassData } from '@/components/classes/types/classTypes';
+import { ClassLiveSettingsCard } from '../ClassLiveSettingsCard';
 
 vi.mock('@/store/showStore', () => ({ useShowStore: () => ({ shows: [] }) }));
 vi.mock('@/store/userStore', () => ({ useUserStore: () => ({ people: [] }) }));
@@ -121,10 +122,10 @@ describe('ClassEditPanel with Show Desk class settings', () => {
 function SettingsWithSlots() {
   const { judge } = useClassFormSlots();
   return (
-    <>
+    <ClassLiveSettingsCard>
       <span>Settings from Show Desk</span>
       {judge}
-    </>
+    </ClassLiveSettingsCard>
   );
 }
 
@@ -133,7 +134,7 @@ describe('ClassEditPanel with Show Desk class settings, simple form', () => {
     ({ ...simpleClass(), ...extra }) as unknown as Partial<ClassData>;
 
   it('says "Show day", and no longer that changes save right away (MYK9-2805)', async () => {
-    renderPanel(<span>Settings from Show Desk</span>, simple(), true);
+    renderPanel(<SettingsWithSlots />, simple(), true);
 
     const card = await screen.findByTestId('class-live-settings');
     expect(within(card).getByText('Show day')).toBeInTheDocument();

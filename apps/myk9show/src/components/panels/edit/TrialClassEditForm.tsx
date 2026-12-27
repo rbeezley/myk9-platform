@@ -1,4 +1,5 @@
 import React, { useCallback, useMemo } from 'react';
+import { CalendarDays, ClipboardCheck, DollarSign } from 'lucide-react';
 import { useEditPanel } from './useEditPanel';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import {
@@ -16,7 +17,6 @@ import type {
   OutgoingJudge,
   TrialClassEditFormData,
 } from './ClassEditPanel.types';
-import { ClassLiveSettingsCard } from './ClassLiveSettingsCard';
 import { useLiveJudgeSync } from './useLiveJudgeSync';
 import { ClassWaitlistFields } from './ClassWaitlistFields';
 import { ClassEntryFeeField } from './ClassEntryFeeField';
@@ -28,6 +28,13 @@ import { getJudgeNameById } from '@/utils/buildAssignedJudges';
 import { formatJudgeAvailabilityWindow } from '@/utils/classJudgeDisplay';
 import { JudgeChangeWarning } from '@/components/classes/JudgeChangeWarning';
 import { resolveJudgeDisplay } from './resolveJudgeDisplay';
+import { PanelSection, PanelSectionLayout, type PanelSectionItem } from './sections/PanelSections';
+import {
+  usePanelSections,
+  type SectionMemory,
+  type SectionRequest,
+} from './sections/usePanelSections';
+import type { ClassSection } from './classSections';
 
 /**
  * Simple mode form for TrialClass. The class's element, level and entry count are in the panel's
@@ -41,6 +48,9 @@ export const TrialClassEditForm: React.FC<{
   liveSettings?: React.ReactNode;
   liveJudge: boolean;
   currentJudge: CurrentClassJudge | undefined;
+  sectionRequest: SectionRequest<ClassSection> | null;
+  onSectionRequestHandled: () => void;
+  sectionMemory: SectionMemory<ClassSection>;
 }> = ({
   showId,
   classId,
@@ -49,6 +59,9 @@ export const TrialClassEditForm: React.FC<{
   liveSettings,
   liveJudge,
   currentJudge,
+  sectionRequest,
+  onSectionRequestHandled,
+  sectionMemory,
 }) => {
   const { data, form } = useEditPanel<TrialClassEditFormData>();
   const { shows } = useShowStore();
@@ -74,6 +87,25 @@ export const TrialClassEditForm: React.FC<{
     form?.setValue('judgeId', id);
     form?.setValue('judgeName', name);
   });
+
+  // Scoring and stewards come with Show Desk's settings; the fee and limit only when loaded.
+  const hasShowDay = Boolean(liveSettings);
+  const hasEntries = capacityLoaded || Boolean(data.entryFeeLoaded);
+  const items = useMemo(() => {
+    const list: PanelSectionItem<ClassSection>[] = [
+      { id: 'showday', label: hasShowDay ? 'Show day' : 'Class details', icon: CalendarDays },
+    ];
+    if (hasShowDay) list.push({ id: 'scoring', label: 'Scoring', icon: ClipboardCheck });
+    if (hasEntries) list.push({ id: 'entries', label: 'Entries and fee', icon: DollarSign });
+    return list;
+  }, [hasShowDay, hasEntries]);
+  const sectionIds = useMemo(() => items.map(item => item.id), [items]);
+  const { containerRef, current, jumpTo } = usePanelSections(
+    sectionIds,
+    sectionRequest,
+    onSectionRequestHandled,
+    sectionMemory
+  );
 
   const judgeError = form?.getError('judgeId');
   const statusError = form?.getError('status');
@@ -133,62 +165,75 @@ export const TrialClassEditForm: React.FC<{
 
   return (
     <div className="space-y-6 p-6">
-      {liveSettings ? (
-        <ClassFormSlotsContext.Provider
-          value={{
-            judge: judgeField(<span className="sr-only">Judge</span>),
-            ...(!liveJudge && { judgeId: data.judgeId }),
-            ring: data.ringLoaded ? <ClassRingField compact /> : null,
-            timeLimit: classId ? <ClassTimeLimitButton classId={classId} labelled /> : null,
-          }}
-        >
-          <ClassLiveSettingsCard>{liveSettings}</ClassLiveSettingsCard>
-        </ClassFormSlotsContext.Provider>
-      ) : (
-        <Card>
-          <CardHeader>
-            <CardTitle>Class Details</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-2">
-              {judgeField('Judge')}
-              <FormField label="Status" fieldId="trialStatus" required error={statusError}>
-                <Select value={data.status} onValueChange={handleSelectChange('status')}>
-                  <SelectTrigger
-                    id="trialStatus"
-                    className={cn(statusError && 'border-destructive')}
-                    aria-invalid={!!statusError}
-                    aria-describedby={statusError ? 'trialStatus-error' : undefined}
-                  >
-                    <SelectValue placeholder="Select status" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="Upcoming">Upcoming</SelectItem>
-                    <SelectItem value="In Progress">In Progress</SelectItem>
-                    <SelectItem value="Completed">Completed</SelectItem>
-                    <SelectItem value="Cancelled">Cancelled</SelectItem>
-                  </SelectContent>
-                </Select>
-              </FormField>
-            </div>
-            <ClassRingField />
-            <ClassTimeLimitButton classId={classId} />
-          </CardContent>
-        </Card>
-      )}
+      <PanelSectionLayout
+        items={items}
+        current={current}
+        onJump={jumpTo}
+        containerRef={containerRef}
+      >
+        {liveSettings ? (
+          <ClassFormSlotsContext.Provider
+            value={{
+              judge: judgeField(<span className="sr-only">Judge</span>),
+              ...(!liveJudge && { judgeId: data.judgeId }),
+              ring: data.ringLoaded ? <ClassRingField compact /> : null,
+              timeLimit: classId ? <ClassTimeLimitButton classId={classId} labelled /> : null,
+            }}
+          >
+            {liveSettings}
+          </ClassFormSlotsContext.Provider>
+        ) : (
+          <PanelSection section="showday" aria-label="Class details">
+            <Card>
+              <CardHeader>
+                <CardTitle>Class Details</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-2">
+                  {judgeField('Judge')}
+                  <FormField label="Status" fieldId="trialStatus" required error={statusError}>
+                    <Select value={data.status} onValueChange={handleSelectChange('status')}>
+                      <SelectTrigger
+                        id="trialStatus"
+                        className={cn(statusError && 'border-destructive')}
+                        aria-invalid={!!statusError}
+                        aria-describedby={statusError ? 'trialStatus-error' : undefined}
+                      >
+                        <SelectValue placeholder="Select status" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="Upcoming">Upcoming</SelectItem>
+                        <SelectItem value="In Progress">In Progress</SelectItem>
+                        <SelectItem value="Completed">Completed</SelectItem>
+                        <SelectItem value="Cancelled">Cancelled</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </FormField>
+                </div>
+                <ClassRingField />
+                <ClassTimeLimitButton classId={classId} />
+              </CardContent>
+            </Card>
+          </PanelSection>
+        )}
 
-      {capacityLoaded ? (
-        <ClassWaitlistFields
-          showId={showId}
-          feeField={
-            data.entryFeeLoaded ? (
-              <ClassEntryFeeField showId={showId} classId={classId} bare />
-            ) : undefined
-          }
-        />
-      ) : (
-        data.entryFeeLoaded && <ClassEntryFeeField showId={showId} classId={classId} />
-      )}
+        {hasEntries && (
+          <PanelSection section="entries" aria-label="Entries and fee">
+            {capacityLoaded ? (
+              <ClassWaitlistFields
+                showId={showId}
+                feeField={
+                  data.entryFeeLoaded ? (
+                    <ClassEntryFeeField showId={showId} classId={classId} bare />
+                  ) : undefined
+                }
+              />
+            ) : (
+              <ClassEntryFeeField showId={showId} classId={classId} />
+            )}
+          </PanelSection>
+        )}
+      </PanelSectionLayout>
     </div>
   );
 };

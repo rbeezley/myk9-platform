@@ -146,7 +146,6 @@ async function openScheduling(
       initialTrialData={{ ...trialBase, ...initial }}
     />
   );
-  await view.user.click(screen.getByRole('tab', { name: /scheduling/i }));
   return { ...view, onSave };
 }
 

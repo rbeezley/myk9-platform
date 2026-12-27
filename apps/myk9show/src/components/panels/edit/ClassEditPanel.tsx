@@ -26,6 +26,8 @@ import { countLabel } from '@/utils/pluralize';
 import { usePanelValidationNavigation } from './usePanelValidationNavigation';
 import { locateClassField, type ClassTabValue } from './ClassEditPanel.validationTab';
 import type { OutgoingJudge } from './ClassEditPanel.types';
+import { locateSimpleClassField, type ClassSection } from './classSections';
+import { useSectionRequest } from './sections/useSectionRequest';
 
 // Cast schemas to match the pre-existing form data interfaces.
 // Needed because exactOptionalPropertyTypes causes structural mismatch
@@ -71,6 +73,9 @@ export const ClassEditPanel: React.FC<ClassEditPanelProps> = ({
   const { activeTab, setActiveTab, handleValidationFail } =
     usePanelValidationNavigation<ClassTabValue>('basic', locateClassField, open);
 
+  // The same, for the one-page form's sections (MYK9-3659).
+  const sections = useSectionRequest<ClassSection>(open, 'showday', 'showday');
+
   const isSimpleMode =
     mode === 'simple' ||
     ('judgeId' in (initialClassData || {}) &&
@@ -111,7 +116,7 @@ export const ClassEditPanel: React.FC<ClassEditPanelProps> = ({
     onClose,
     title: 'Edit Class',
     subtitle,
-    size: 'xl' as const,
+    size: '2xl' as const,
     enableAutoSave,
     saveLabel: 'Save changes',
     cancelLabel: 'Cancel',
@@ -144,6 +149,10 @@ export const ClassEditPanel: React.FC<ClassEditPanelProps> = ({
         initialData={initialFormData}
         onSave={handleSave}
         schema={classSimpleSchema}
+        onValidationFail={field => {
+          const location = locateSimpleClassField(field);
+          if (location) sections.jumpTo(location.section, location.targetId);
+        }}
       >
         <TrialClassEditForm
           classId={classId}
@@ -152,6 +161,9 @@ export const ClassEditPanel: React.FC<ClassEditPanelProps> = ({
           liveSettings={liveSettings}
           liveJudge={liveJudge}
           currentJudge={currentJudge}
+          sectionRequest={sections.request}
+          onSectionRequestHandled={sections.handled}
+          sectionMemory={sections.memory}
           {...(showId !== undefined && { showId })}
         />
       </EditPanelWrapper>

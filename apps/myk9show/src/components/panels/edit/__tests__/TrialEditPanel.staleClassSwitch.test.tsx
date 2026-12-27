@@ -33,7 +33,6 @@ function renderPanel(extra: Partial<Trial>, onSave = vi.fn(async () => undefined
 }
 
 async function saveAfterToggling(user: ReturnType<typeof renderPanel>['user']) {
-  await user.click(screen.getByRole('tab', { name: /advanced/i }));
   await user.click(await screen.findByRole('switch', { name: /ask judges about unfinished/i }));
   await user.click(screen.getAllByRole('button', { name: /save changes/i })[0]!);
 }
@@ -41,7 +40,6 @@ async function saveAfterToggling(user: ReturnType<typeof renderPanel>['user']) {
 describe('TrialEditPanel stale-class switch (MYK9-1514)', () => {
   it('is on for a trial that never set it, and turning it off saves false', async () => {
     const { user, onSave } = renderPanel({});
-    await user.click(screen.getByRole('tab', { name: /advanced/i }));
     const toggle = await screen.findByRole('switch', { name: /ask judges about unfinished/i });
     expect(toggle).toHaveAttribute('aria-checked', 'true');
 
@@ -54,7 +52,6 @@ describe('TrialEditPanel stale-class switch (MYK9-1514)', () => {
 
   it('shows off for a trial that turned it off, and turning it back on saves true', async () => {
     const { user, onSave } = renderPanel({ autoCompleteStaleClasses: false });
-    await user.click(screen.getByRole('tab', { name: /advanced/i }));
     const toggle = await screen.findByRole('switch', { name: /ask judges about unfinished/i });
     expect(toggle).toHaveAttribute('aria-checked', 'false');
 

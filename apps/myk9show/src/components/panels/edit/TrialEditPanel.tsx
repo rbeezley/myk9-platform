@@ -5,7 +5,6 @@ import { savedMessage } from './panelSaveErrors';
 import { useEditPanel } from './useEditPanel';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Separator } from '@/components/ui/separator';
 import { Switch } from '@/components/ui/switch';
@@ -31,7 +30,13 @@ import { format } from 'date-fns';
 import { trialEditTypeOptions, storedTrialNumberForEdit } from './trialEditTypeOptions';
 import { formatTrialTypeLabel } from '@/types/template.types';
 import { useTrialOpenBaseline, withoutUntouchedLiveFields } from './trialEditBaseline';
-import { usePanelValidationNavigation, type FieldLocation } from './usePanelValidationNavigation';
+import { PanelSection, PanelSectionLayout, type PanelSectionItem } from './sections/PanelSections';
+import {
+  usePanelSections,
+  type SectionMemory,
+  type SectionRequest,
+} from './sections/usePanelSections';
+import { useSectionRequest } from './sections/useSectionRequest';
 
 interface TrialEditPanelProps {
   open: boolean;
@@ -45,7 +50,7 @@ interface TrialEditPanelProps {
   organization?: string;
   /** "Delete trial" in the footer. Omit for a viewer who cannot delete. */
   onDelete?: EditPanelDeleteOption | undefined;
-  /** The tab to open on; Show Edit's "Change day" opens Scheduling (MYK9-3281). */
+  /** The section to open on; Show Edit's "Change day" opens Scheduling (MYK9-3281). */
   initialTab?: TrialEditTab | undefined;
 }
 
@@ -198,12 +203,18 @@ const formDataToTrial = (formData: TrialEditFormData, timeZone: string): Partial
   autoCompleteStaleClasses: formData.askAboutStaleClasses,
 });
 
-// Tab type
 export type TrialEditTab = 'basic' | 'scheduling' | 'advanced';
-type TabId = TrialEditTab;
 
-// Fields that belong to each tab (for touch-on-leave validation)
-const TAB_FIELDS: Record<TabId, (keyof TrialEditFormData)[]> = {
+const SECTION_IDS: readonly TrialEditTab[] = ['basic', 'scheduling', 'advanced'];
+
+const SECTIONS: readonly PanelSectionItem<TrialEditTab>[] = [
+  { id: 'basic', label: 'Basic Info', icon: Info },
+  { id: 'scheduling', label: 'Scheduling', icon: Clock },
+  { id: 'advanced', label: 'Advanced', icon: Settings },
+];
+
+// Fields in each section, for the shared failed-Save jump (MYK9-931, H4).
+const SECTION_FIELDS: Record<TrialEditTab, (keyof TrialEditFormData)[]> = {
   basic: ['name', 'trialNumber', 'eventNumber', 'status', 'trialType'],
   scheduling: ['trialDate', 'order', 'plannedStartTime', 'timeStarted', 'timeEnded'],
   advanced: ['type', 'image', 'askAboutStaleClasses'],
@@ -216,29 +227,26 @@ interface TrialEditFormProps {
   organization: string | undefined;
   /** The saved sport, which stays selectable after another one is picked. */
   storedTrialType: string | undefined;
-  activeTab: TabId;
-  onTabChange: (tab: TabId) => void;
+  sectionRequest: SectionRequest<TrialEditTab> | null;
+  onSectionRequestHandled: () => void;
+  sectionMemory: SectionMemory<TrialEditTab>;
 }
 
 const TrialEditForm: React.FC<TrialEditFormProps> = ({
-  activeTab,
-  onTabChange,
+  sectionRequest,
+  onSectionRequestHandled,
+  sectionMemory,
   eventNumber,
   trialNumberRequired,
   organization,
   storedTrialType,
 }) => {
   const { form } = useEditPanel<TrialEditFormData>();
-
-  // Touch all fields on the departing tab before switching
-  const handleTabChange = useCallback(
-    (newTab: string) => {
-      if (form && TAB_FIELDS[activeTab]) {
-        TAB_FIELDS[activeTab].forEach(field => form.touchField(field));
-      }
-      onTabChange(newTab as TabId);
-    },
-    [form, activeTab, onTabChange]
+  const { containerRef, current, jumpTo } = usePanelSections(
+    SECTION_IDS,
+    sectionRequest,
+    onSectionRequestHandled,
+    sectionMemory
   );
 
   // Handle input changes
@@ -277,71 +285,18 @@ const TrialEditForm: React.FC<TrialEditFormProps> = ({
   const timeStartedError = form?.getError('timeStarted');
   const timeEndedError = form?.getError('timeEnded');
 
-  // Per-tab error counts for tab badges
-  const tabErrorCounts = useMemo(
-    () => ({
-      basic: [nameError, trialNumberError, eventNumberError, statusError].filter(Boolean).length,
-      scheduling: [
-        trialDateError,
-        orderError,
-        plannedStartTimeError,
-        timeStartedError,
-        timeEndedError,
-      ].filter(Boolean).length,
-      advanced: 0,
-    }),
-    [
-      nameError,
-      trialNumberError,
-      eventNumberError,
-      statusError,
-      trialDateError,
-      orderError,
-      plannedStartTimeError,
-      timeStartedError,
-      timeEndedError,
-    ]
-  );
   if (!form) return null;
 
   return (
     <div className="space-y-6 p-6">
-      <Tabs value={activeTab} onValueChange={handleTabChange} className="w-full">
-        <TabsList className="grid w-full grid-cols-3 bg-transparent bg-gradient-to-r from-muted/50 to-muted/30 border border-border/30 rounded-xl p-1 transition-all duration-300 ease-out">
-          <TabsTrigger value="basic" className="gap-2 rounded-lg transition-all duration-300">
-            <Info className="h-4 w-4" />
-            Basic Info
-            {tabErrorCounts.basic > 0 && (
-              <span className="ml-1.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-medium leading-none text-destructive-foreground">
-                {tabErrorCounts.basic}
-              </span>
-            )}
-          </TabsTrigger>
-          <TabsTrigger value="scheduling" className="gap-2 rounded-lg transition-all duration-300">
-            <Clock className="h-4 w-4" />
-            Scheduling
-            {tabErrorCounts.scheduling > 0 && (
-              <span className="ml-1.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-medium leading-none text-destructive-foreground">
-                {tabErrorCounts.scheduling}
-              </span>
-            )}
-          </TabsTrigger>
-          <TabsTrigger value="advanced" className="gap-2 rounded-lg transition-all duration-300">
-            <Settings className="h-4 w-4" />
-            Advanced
-            {tabErrorCounts.advanced > 0 && (
-              <span className="ml-1.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-medium leading-none text-destructive-foreground">
-                {tabErrorCounts.advanced}
-              </span>
-            )}
-          </TabsTrigger>
-        </TabsList>
-
-        {/* Basic Information Tab */}
-        <TabsContent
-          value="basic"
-          className="space-y-6 animate-in slide-in-from-bottom-2 duration-300 ease-out"
-        >
+      <PanelSectionLayout
+        items={SECTIONS}
+        current={current}
+        onJump={jumpTo}
+        containerRef={containerRef}
+      >
+        {/* Basic Information */}
+        <PanelSection section="basic" aria-label="Basic Info">
           <Card className="transition-all duration-200 hover:shadow-md hover:shadow-primary/5">
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
@@ -455,13 +410,10 @@ const TrialEditForm: React.FC<TrialEditFormProps> = ({
               </div>
             </CardContent>
           </Card>
-        </TabsContent>
+        </PanelSection>
 
-        {/* Scheduling Tab */}
-        <TabsContent
-          value="scheduling"
-          className="space-y-6 animate-in slide-in-from-bottom-2 duration-300 ease-out"
-        >
+        {/* Scheduling */}
+        <PanelSection section="scheduling" aria-label="Scheduling">
           <Card className="transition-all duration-200 hover:shadow-md hover:shadow-primary/5">
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
@@ -533,13 +485,10 @@ const TrialEditForm: React.FC<TrialEditFormProps> = ({
               </div>
             </CardContent>
           </Card>
-        </TabsContent>
+        </PanelSection>
 
-        {/* Advanced Tab */}
-        <TabsContent
-          value="advanced"
-          className="space-y-6 animate-in slide-in-from-bottom-2 duration-300 ease-out"
-        >
+        {/* Advanced */}
+        <PanelSection section="advanced" aria-label="Advanced">
           <Card className="transition-all duration-200 hover:shadow-md hover:shadow-primary/5">
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
@@ -588,20 +537,10 @@ const TrialEditForm: React.FC<TrialEditFormProps> = ({
               </div>
             </CardContent>
           </Card>
-        </TabsContent>
-      </Tabs>
+        </PanelSection>
+      </PanelSectionLayout>
     </div>
   );
-};
-
-// Field -> tab, for the shared failed-Save routing (MYK9-931, H4).
-const locateTrialField = (field: string): FieldLocation<TabId> | undefined => {
-  for (const tab of Object.keys(TAB_FIELDS) as TabId[]) {
-    if ((TAB_FIELDS[tab] as string[]).includes(field)) {
-      return { tab, elementId: field };
-    }
-  }
-  return undefined;
 };
 
 // Main component
@@ -617,10 +556,15 @@ export const TrialEditPanel: React.FC<TrialEditPanelProps> = ({
   initialTab = 'basic',
 }) => {
   const eventNumberRules = useMemo(() => trialEventNumberRules(organization), [organization]);
-  const { activeTab, setActiveTab, handleValidationFail } = usePanelValidationNavigation<TabId>(
-    initialTab,
-    locateTrialField,
-    open
+  const sections = useSectionRequest<TrialEditTab>(open, initialTab, 'basic');
+  const { jumpTo } = sections;
+  // MYK9-931: a failed Save jumps to the first invalid field and focuses it.
+  const handleValidationFail = useCallback(
+    (field: string) => {
+      const section = SECTION_IDS.find(id => (SECTION_FIELDS[id] as string[]).includes(field));
+      if (section) jumpTo(section, field);
+    },
+    [jumpTo]
   );
 
   // Convert trial data to form data
@@ -656,7 +600,7 @@ export const TrialEditPanel: React.FC<TrialEditPanelProps> = ({
       onClose={onClose}
       title="Edit Trial"
       subtitle={`Editing details for ${trialName}`}
-      size="xl"
+      size="2xl"
       initialData={initialFormData}
       onSave={handleSave}
       schema={schema}
@@ -668,8 +612,9 @@ export const TrialEditPanel: React.FC<TrialEditPanelProps> = ({
       onValidationFail={handleValidationFail}
     >
       <TrialEditForm
-        activeTab={activeTab}
-        onTabChange={setActiveTab}
+        sectionRequest={sections.request}
+        onSectionRequestHandled={sections.handled}
+        sectionMemory={sections.memory}
         eventNumber={eventNumberRules}
         trialNumberRequired={trialNumberRequired}
         organization={organization}

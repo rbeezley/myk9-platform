@@ -4,6 +4,7 @@ import { useTrialRowActions } from '../useTrialRowActions';
 import { useTrialStore } from '@/store/trialStore';
 import type { SyncableTrial } from '@/store/trial-store-types';
 import type { Trial } from '@/components/trials/types/trial.types';
+import { currentSectionName } from '@/components/panels/edit/__tests__/sectionNav';
 
 // MYK9-3281: Show Edit's "Change day" opens the trial's Edit Trial on Scheduling, where the day
 // is; the row menu's ordinary Edit Trial still opens on Basic Info.
@@ -80,9 +81,6 @@ function Harness() {
   );
 }
 
-const selectedTab = (panel: HTMLElement) =>
-  within(panel).getByRole('tab', { selected: true }).textContent;
-
 async function cancel(user: ReturnType<typeof render>['user'], panel: HTMLElement) {
   await user.click(within(panel).getByRole('button', { name: /cancel/i }));
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
@@ -106,7 +104,7 @@ describe('useTrialRowActions Change day (MYK9-3281)', () => {
     await user.click(screen.getByRole('button', { name: 'Change day for Sunday Trial 2' }));
 
     const panel = await screen.findByRole('dialog');
-    expect(selectedTab(panel)).toMatch(/scheduling/i);
+    expect(currentSectionName()).toMatch(/scheduling/i);
     expect(within(panel).queryByText('Pick a date')).not.toBeInTheDocument();
     expect(within(panel).getByText(/May 10(th)?, 2026/)).toBeVisible();
   });
@@ -118,13 +116,13 @@ describe('useTrialRowActions Change day (MYK9-3281)', () => {
     await cancel(user, await screen.findByRole('dialog'));
 
     const plainEdit = await openFromRowMenu(user, 'Sunday Trial 2');
-    expect(selectedTab(plainEdit)).toMatch(/basic/i);
+    expect(currentSectionName()).toMatch(/basic/i);
     expect(within(plainEdit).getByDisplayValue('Sunday Trial 2')).toBeVisible();
     await cancel(user, plainEdit);
 
     await user.click(screen.getByRole('button', { name: 'Change day for Saturday Trial 1' }));
     const again = await screen.findByRole('dialog');
-    expect(selectedTab(again)).toMatch(/scheduling/i);
+    expect(currentSectionName()).toMatch(/scheduling/i);
     expect(within(again).getByText(/May 9(th)?, 2026/)).toBeVisible();
   });
 });

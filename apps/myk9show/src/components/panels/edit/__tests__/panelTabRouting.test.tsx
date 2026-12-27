@@ -66,7 +66,7 @@ describe('failed Save on a hidden tab', () => {
     expect(onSave).not.toHaveBeenCalled();
   });
 
-  it('Trial: switches to Scheduling and focuses the blank trial date', async () => {
+  it('Trial: jumps to Scheduling and focuses the blank trial date', async () => {
     const onSave = vi.fn();
     const { user } = render(
       <TrialEditPanel
@@ -89,7 +89,7 @@ describe('failed Save on a hidden tab', () => {
     await user.type(await screen.findByLabelText(/Trial Name/), ' 2');
     await user.click(screen.getByRole('button', { name: 'Save Changes' }));
 
-    await waitFor(() => expect(selected()).toMatch(/Scheduling/));
+    await waitFor(() => expect(currentSectionName()).toMatch(/Scheduling/));
     await waitFor(() => expect(document.activeElement).toHaveAttribute('id', 'trialDate'));
     expect(onSave).not.toHaveBeenCalled();
   });

@@ -173,6 +173,7 @@ export type { EntryListPermission } from './permissions';
 // ── SortableEntryCard (PR E2d-2b) ───────────────────────────────────────
 // Moved from apps/myk9q. `DogCard` is now a required slot prop; the
 // sub-components (`StatusBadge`, `ResetButton`) are module-private.
+export { getCheckInPresentation, type CheckInPresentation } from './CheckInIndicator';
 export { SortableEntryCard } from './SortableEntryCard';
 export type { SortableEntryCardProps } from './SortableEntryCard';
 

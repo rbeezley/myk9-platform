@@ -1,6 +1,9 @@
 /**
  * StatusTileGrid — tall, two-column entry-status tiles for phone taps (MYK9-1773).
  *
+ * INTENT: each tile draws the entry card's own icon, colour and word (MYK9-3645),
+ * so the state a steward taps is the one the card then shows.
+ *
  * Presentation only: the caller owns which statuses show, what a tap does, and
  * any confirmation. The current status is marked selected (ring, tint, "Current"
  * tag, `aria-current` in a labelled group, like ClassStatusDialog) so a steward sees where the dog stands before changing it.
@@ -10,7 +13,8 @@ import type React from 'react';
 import { Check } from 'lucide-react';
 import type { CheckInStatus } from '@myk9/core';
 import { cn } from '@/lib/utils';
-import { StatusIcon, getStatusDescriptor, getStatusSurfaceClasses } from '@/components/status';
+import { getStatusColorSurfaceClasses } from '@myk9/ui';
+import { getCheckInPresentation } from '@myk9/ringside';
 
 export interface StatusTileGridProps {
   statuses: readonly CheckInStatus[];
@@ -19,8 +23,6 @@ export interface StatusTileGridProps {
   className?: string;
   /** Names the group for screen readers. */
   label?: string;
-  /** The screen's own words for some tiles; any status left out reads its shared label. */
-  tileLabels?: Partial<Record<CheckInStatus, string>> | undefined;
 }
 
 export const StatusTileGrid: React.FC<StatusTileGridProps> = ({
@@ -29,11 +31,10 @@ export const StatusTileGrid: React.FC<StatusTileGridProps> = ({
   onSelect,
   className,
   label = 'Status options',
-  tileLabels,
 }) => (
   <div role="group" aria-label={label} className={cn('grid grid-cols-2 gap-3', className)}>
     {statuses.map(status => {
-      const descriptor = getStatusDescriptor('entry', status);
+      const { Icon, label: word, colorClass } = getCheckInPresentation(status);
       const selected = status === currentStatus;
       return (
         <button
@@ -51,13 +52,13 @@ export const StatusTileGrid: React.FC<StatusTileGridProps> = ({
           <span
             className={cn(
               'flex h-9 w-9 shrink-0 items-center justify-center rounded-full',
-              getStatusSurfaceClasses('entry', status)
+              getStatusColorSurfaceClasses(colorClass)
             )}
           >
-            <StatusIcon family="entry" status={status} size="lg" decorative />
+            <Icon size={20} strokeWidth={2.4} aria-hidden="true" />
           </span>
           <span className="max-w-full break-words text-sm font-semibold leading-tight text-foreground">
-            {tileLabels?.[status] ?? descriptor.label}
+            {word}
           </span>
           {selected && (
             // Foreground text, accent only on the icon and ring: accent text on a tinted tile

@@ -10,6 +10,7 @@ export {
   TRIAL_STATUS_DESCRIPTORS,
   TRIAL_STATUS_VALUES,
   getStatusDescriptor,
+  getStatusColorSurfaceClasses,
   getStatusSurfaceClasses,
   type StatusColorClass,
   type StatusDescriptor,

@@ -21,6 +21,11 @@ const STATUS_SURFACE_CLASSES: Readonly<Record<StatusColorClass, string>> = {
   'text-destructive': 'bg-destructive/10 text-destructive',
 };
 
+/** The tinted background that goes with a status colour. */
+export function getStatusColorSurfaceClasses(colorClass: StatusColorClass): string {
+  return STATUS_SURFACE_CLASSES[colorClass];
+}
+
 export interface StatusDescriptor {
   readonly status: string;
   readonly label: string;
@@ -308,5 +313,5 @@ export function getStatusSurfaceClasses(
   family: StatusFamily,
   status: string | null | undefined
 ): string {
-  return STATUS_SURFACE_CLASSES[getStatusDescriptor(family, status).colorClass];
+  return getStatusColorSurfaceClasses(getStatusDescriptor(family, status).colorClass);
 }

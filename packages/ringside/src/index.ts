@@ -83,6 +83,7 @@ export { normalizeResultText, getPlacementText } from './pages/EntryList';
 // typed against the narrow EntryListPermission union (host's
 // `keyof UserPermissions` superset satisfies it directly).
 export type { EntryListPermission } from './pages/EntryList';
+export { getCheckInPresentation, type CheckInPresentation } from './pages/EntryList';
 export { SortableEntryCard } from './pages/EntryList';
 export type { SortableEntryCardProps } from './pages/EntryList';
 export { EntryListContent } from './pages/EntryList';

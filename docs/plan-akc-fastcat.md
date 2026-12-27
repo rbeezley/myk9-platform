@@ -86,8 +86,13 @@ agreements.
 
 ### 2. FastCAT data
 
-- A trial is one AKC test: trial type FastCAT, its own event number, one class created
-  automatically. No new event model.
+- A trial is one AKC test: trial type FastCAT, its own event number. No new event model.
+- Dogs are divided into running blocks, which stand where classes stand in scent work
+  (owner, 2026-12-27). A block is stored as a class in the trial, so run order, check-in,
+  offline use and a dog limit come with it. AKC's glossary describes the same thing: a
+  running order set into time blocks.
+- A dog runs once per test (ch. 1 §2), so it sits in one block of a test. The existing
+  one-entry-per-class rule does not cover that; add a one-per-trial rule for FastCAT.
 - Course facts on the trial: run-out yards, drag or loop, lure type, surface, fencing,
   and for two tests a day, concurrent or consecutive.
 - Handicap group on the dog (under 12", 12" to under 18", 18" and up, needs measuring),
@@ -99,7 +104,7 @@ agreements.
 
 ### 3. Secretary and exhibitor flow
 
-- Setup: pick FastCAT in the wizard; classes and judges steps are skipped.
+- Setup: pick FastCAT in the wizard; add the blocks in place of classes; no judges step.
 - Entry: height group, 12-month minimum, registration number, pick the tests.
 - Roll call: one step per entry for check-in, health check and height. Mark passed, lame
   or unfit, or in season. A barred entry drops off the run list and queues a full refund
@@ -130,11 +135,12 @@ beam-timer hardware, junior handler paperwork, printed ribbons.
 
 ## Owner decisions
 
-| Question                                 | Answer                                                                    |
-| ---------------------------------------- | ------------------------------------------------------------------------- |
-| How do times get in from the timer?      | Decided (owner, 2026-12-27): one fast list at the timer table.            |
-| How is running order handled?            | Decided (owner, 2026-12-27): dogs run when ready, from a checked-in list. |
-| Fast CAT in the same show as scent work? | Decided (owner, 2026-12-27): first version is Fast CAT shows only.        |
+| Question                                 | Answer                                                                                   |
+| ---------------------------------------- | ---------------------------------------------------------------------------------------- |
+| How do times get in from the timer?      | Decided (owner, 2026-12-27): one fast list at the timer table.                           |
+| How is running order handled?            | Decided (owner, 2026-12-27): dogs are divided into blocks and run when ready within one. |
+| Fast CAT in the same show as scent work? | Decided (owner, 2026-12-27): first version is Fast CAT shows only.                       |
+| Who puts a dog in a block?               | Open.                                                                                    |
 
 ## Build order
 

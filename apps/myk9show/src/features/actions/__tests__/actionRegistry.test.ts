@@ -226,6 +226,7 @@ describe('resolveActions — secretary on a show', () => {
       'late',
       'late add',
       'late entry',
+      'After entries have closed',
     ]);
   });
 

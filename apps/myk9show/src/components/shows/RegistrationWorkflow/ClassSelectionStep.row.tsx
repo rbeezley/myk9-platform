@@ -47,7 +47,7 @@ interface ClassRowProps {
   cartBlockedReason?: string | null | undefined;
   onToggle: (classId: string) => void;
   /** MYK9-3666: staff choose what a full class does. Absent for an exhibitor. */
-  onFullClassChoice?: ((classId: string, choice: FullClassChoice) => void) | undefined;
+  onFullClassChoice?: ((classId: string, choice: FullClassChoice | undefined) => void) | undefined;
   fullClassChoice?: FullClassChoice | undefined;
 }
 
@@ -192,7 +192,7 @@ export const ClassRow: React.FC<ClassRowProps> = ({
             classId={classId}
             subject={`${namePrefix} ${element} ${displayLabel}`.trim()}
             value={fullClassChoice}
-            isFull={Boolean(isFull)}
+            isFull={isFull}
             allowsWaitlist={allowsWaitlist}
             onChange={choice => onFullClassChoice(classId, choice)}
           />

@@ -55,9 +55,9 @@ async function joinPaperWaitlist(entry: ShowEntryInput): Promise<EntrySubmission
     console.error('Joining the waitlist from the desk failed:', error);
     return notWaitlisted(refusalReason(error?.message));
   }
-  // The row asked for has no account. One that has was there before, from someone's own request, and
-  // its offer goes to them, not to the secretary.
-  if (data.exhibitor_id) return notWaitlisted(ALREADY_WAITLISTED_REASON);
+  // A mail-in row is the desk's, this one or an earlier one. An online row was there before, from
+  // someone's own request, and its offer goes to them, not to the secretary.
+  if (data.joined_via === 'online') return notWaitlisted(ALREADY_WAITLISTED_REASON);
   return {
     ...line,
     outcome: 'waitlisted',

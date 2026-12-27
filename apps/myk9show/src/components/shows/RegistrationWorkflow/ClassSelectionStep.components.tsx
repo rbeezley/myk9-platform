@@ -203,7 +203,7 @@ interface ElementCardProps {
   cartBlockedReason?: string | null | undefined;
   onToggle: (classId: string) => void;
   /** MYK9-3666: staff only. */
-  onFullClassChoice?: ((classId: string, choice: FullClassChoice) => void) | undefined;
+  onFullClassChoice?: ((classId: string, choice: FullClassChoice | undefined) => void) | undefined;
   onAddRegistration?: (() => void) | undefined;
   /** MYK9-1010: the fix for a class blocked on the owner's address. */
   ownerAddressAction?: React.ReactNode;

@@ -187,9 +187,11 @@ describe('ClassSelectionStep: a full class for staff (MYK9-3666)', () => {
     expect(choice()).toBe('waitlist');
     expect(unanswered).toHaveBeenLastCalledWith(true);
 
+    // An ordinary entry: it carries no permission to go over the limit if the class fills again.
     await userEvent.click(enter);
-    expect(choice()).toBe('enter');
+    expect(choice()).toBeUndefined();
     expect(screen.getByText('In your entry')).toBeInTheDocument();
+    expect(screen.queryByRole('radio')).not.toBeInTheDocument();
     expect(unanswered).toHaveBeenLastCalledWith(false);
   });
 
@@ -230,6 +232,20 @@ describe('ClassSelectionStep: a full class for staff (MYK9-3666)', () => {
     expect(screen.getByText('On your waitlist request')).toBeInTheDocument();
     expect(choice()).toBe('waitlist');
     await waitFor(() => expect(unanswered).toHaveBeenLastCalledWith(true));
+  });
+
+  it('with no internet and nothing to count from, a waitlist request still waits for her', async () => {
+    act(() => onlineManager.setOnline(false));
+    mocks.availability.mockReturnValue({
+      classes: [],
+      isLoading: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+    render(<Harness initial={picked('waitlist')} />);
+
+    await waitFor(() => expect(unanswered).toHaveBeenLastCalledWith(true));
+    expect(choice()).toBe('waitlist');
   });
 
   it('with no internet, says the class looks full and enters the dog over the limit', async () => {

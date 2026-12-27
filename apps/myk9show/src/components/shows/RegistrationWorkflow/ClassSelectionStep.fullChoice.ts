@@ -26,7 +26,7 @@ export function setFullClassChoice(
   selections: readonly ClassSelectionData[],
   dogId: string,
   classId: string,
-  fullClassChoice: FullClassChoice
+  fullClassChoice: FullClassChoice | undefined
 ): ClassSelectionData[] {
   return selections.map(selection =>
     selection.dogId !== dogId
@@ -54,17 +54,16 @@ export function withDefaultFullChoice(
 
 /**
  * A picked class whose choice no longer fits what is known about it: it filled after it was picked,
- * or it was put on a waitlist that cannot be joined now (it has room, takes no waitlist, or there is
- * no internet). Nothing is changed for her, because either answer moves money: the row asks again
+ * or it was put on a waitlist that is not known to be open now (it has room, takes no waitlist, there
+ * is no internet, or its availability could not be read). Nothing is changed for her, because either answer moves money: the row asks again
  * and Next waits.
  */
 function needsFullChoice(
   choice: FullClassChoice | undefined,
   availability: ClassAvailabilityEntry | undefined
 ): boolean {
-  if (!availability) return false;
-  if (choice === 'waitlist') return !(availability.isFull && availability.allowsWaitlist);
-  return availability.isFull && !choice;
+  if (choice === 'waitlist') return !(availability?.isFull && availability.allowsWaitlist);
+  return availability?.isFull === true && !choice;
 }
 
 export function hasUnansweredFullChoice(

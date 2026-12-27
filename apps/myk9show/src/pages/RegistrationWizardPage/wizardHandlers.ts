@@ -439,7 +439,9 @@ export function createWizardHandlers(state: RegistrationWizardState) {
   };
 
   // Step indicator click: jump to a completed step or the next step in sequence.
+  // Forward is Next by another route, so it waits for the same answers (MYK9-3666).
   const handleStepClick = (step: number) => {
+    if (step > currentStep && !canProceed()) return;
     if (isStepCompleted(step) || step <= Math.max(-1, ...completedSteps) + 1) {
       setCurrentStep(step);
     }

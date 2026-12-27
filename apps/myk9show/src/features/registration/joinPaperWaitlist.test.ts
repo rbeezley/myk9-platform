@@ -41,7 +41,7 @@ describe('joinPaperWaitlists: classes staff put on the waitlist (MYK9-3666)', ()
 
   it("says so when the dog already holds a spot from someone's own online request", async () => {
     rpc.mockResolvedValue({
-      data: { id: 'wait-9', position: 1, exhibitor_id: 'profile-2' },
+      data: { id: 'wait-9', position: 1, exhibitor_id: 'profile-2', joined_via: 'online' },
       error: null,
     });
 
@@ -51,6 +51,17 @@ describe('joinPaperWaitlists: classes staff put on the waitlist (MYK9-3666)', ()
     expect(getEntrySubmissionDenialMessage(outcome!)).toBe(
       'is already on the waitlist from an online request, so no spot was added.'
     );
+  });
+
+  it('counts a spot the desk already added, linked to an account or not, as joined', async () => {
+    rpc.mockResolvedValue({
+      data: { id: 'wait-9', position: 1, exhibitor_id: 'profile-2', joined_via: 'mail_in' },
+      error: null,
+    });
+
+    expect(await joinPaperWaitlists([line()])).toMatchObject([
+      { outcome: 'waitlisted', waitlistEntryId: 'wait-9' },
+    ]);
   });
 
   it.each([

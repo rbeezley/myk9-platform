@@ -31,6 +31,7 @@ const mocks = vi.hoisted(() => ({
   submitShowRegistration: vi.fn(),
   submitOfflineLateEntry: vi.fn(),
   submitShowEntries: vi.fn(),
+  cartCheckout: vi.fn(),
   notifyError: vi.fn(),
   pendingDogWrites: vi.fn(),
 }));
@@ -48,6 +49,10 @@ vi.mock('@/features/registration/submitOfflineLateEntry', () => ({
 vi.mock('@/services/database/entries', async importOriginal => ({
   ...(await importOriginal<typeof import('@/services/database/entries')>()),
   submitShowEntries: mocks.submitShowEntries,
+}));
+vi.mock('@/features/registration/registrationCartCheckout', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/features/registration/registrationCartCheckout')>()),
+  submitRegistrationCartCheckout: mocks.cartCheckout,
 }));
 vi.mock('@/lib/notifications', () => ({
   notifications: { error: mocks.notifyError, warning: vi.fn() },
@@ -179,6 +184,7 @@ describe('one Add entry, with or without internet (MYK9-3666)', () => {
     await submitPaymentStep(ctx);
     expect(mocks.submitOfflineLateEntry).not.toHaveBeenCalled();
     expect(mocks.submitShowRegistration).not.toHaveBeenCalled();
+    expect(mocks.cartCheckout).not.toHaveBeenCalled();
     expect(mocks.notifyError).toHaveBeenCalledWith(message);
   });
 

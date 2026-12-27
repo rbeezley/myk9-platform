@@ -2,9 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { screen } from '@testing-library/react';
 import { render } from '@/test/utils/testUtils';
 import { ShowEditTrialDates } from '../ShowEditTrialDates';
-import { PersonnelDraftProvider, type PersonnelDraftApi } from '../usePersonnelDraft';
 import { formatShowDatesText } from '../formatShowDatesText';
-import { EditPanelContext, type EditPanelContextValue } from '../useEditPanel';
 import { formDataToShow } from '../ShowEditPanel.helpers';
 import { showSchemas } from '@/lib/validation';
 import type { ShowEditFormData } from '../ShowEditPanel.types';
@@ -35,19 +33,9 @@ const TRIALS = [
   { id: 'trial-2', name: 'Trial 2', trial_number: '2', date: '2026-12-13' },
 ];
 
-function renderDates(opts: { hasChanges?: boolean; onEditTrial?: (id: string) => void } = {}) {
+function renderDates(opts: { onEditTrial?: (id: string) => void } = {}) {
   const onEditTrial = 'onEditTrial' in opts ? opts.onEditTrial : vi.fn();
-  const value = { hasChanges: opts.hasChanges ?? false } as unknown as EditPanelContextValue;
-  const result = render(
-    <EditPanelContext.Provider value={value}>
-      <ShowEditTrialDates
-        startDate="2026-12-12T00:00:00+00:00"
-        endDate="2026-12-13T00:00:00+00:00"
-        showId="show-1"
-        onEditTrial={onEditTrial}
-      />
-    </EditPanelContext.Provider>
-  );
+  const result = render(<ShowEditTrialDates showId="show-1" onEditTrial={onEditTrial} />);
   return { ...result, onEditTrial };
 }
 
@@ -56,15 +44,24 @@ describe('ShowEditTrialDates', () => {
     mockUseShowTrials.mockReturnValue({ data: TRIALS });
   });
 
-  it('shows the dates as text and one Change day button per trial', () => {
+  it.each([
+    ['is still loading', { isPending: true }, 'Loading trials…'],
+    ['could not be read', { isError: true }, 'Could not load the trials.'],
+    ['is empty', { data: [] }, 'No trials to show yet.'],
+  ])('says so when the trial list %s', (_case, result, text) => {
+    mockUseShowTrials.mockReturnValue(result);
     renderDates();
-    expect(screen.getByTestId('show-dates-text')).toHaveTextContent('Dec 12, 2026 to Dec 13, 2026');
+    expect(screen.getByText(text)).toBeInTheDocument();
+  });
+
+  it('offers one Edit trial button per trial', () => {
+    renderDates();
     expect(screen.getAllByRole('button')).toHaveLength(2);
     expect(
-      screen.getByRole('button', { name: /^Trial 1 · .*Dec 12, 2026 · Change day$/ })
+      screen.getByRole('button', { name: /^Trial 1 · .*Dec 12, 2026 · Edit trial$/ })
     ).toBeVisible();
     expect(
-      screen.getByRole('button', { name: /^Trial 2 · .*Dec 13, 2026 · Change day$/ })
+      screen.getByRole('button', { name: /^Trial 2 · .*Dec 13, 2026 · Edit trial$/ })
     ).toBeVisible();
   });
 
@@ -85,20 +82,6 @@ describe('ShowEditTrialDates', () => {
     renderDates({ onEditTrial: undefined });
     expect(mockUseShowTrials).toHaveBeenCalledWith(null, expect.anything());
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
-  });
-
-  it('disables every button with a hint while changes are unsaved', async () => {
-    const { user, onEditTrial } = renderDates({ hasChanges: true });
-    const buttons = screen.getAllByRole('button');
-    for (const button of buttons) expect(button).toBeDisabled();
-    expect(screen.getByText(/save or cancel your changes first/i)).toBeInTheDocument();
-    await user.click(buttons[0]!);
-    expect(onEditTrial).not.toHaveBeenCalled();
-  });
-
-  it('shows no hint when nothing is unsaved', () => {
-    renderDates();
-    expect(screen.queryByText(/save or cancel your changes first/i)).not.toBeInTheDocument();
   });
 });
 
@@ -135,19 +118,8 @@ describe('Show Edit payload', () => {
 });
 
 describe('Move all trials', () => {
-  const value = { hasChanges: false } as unknown as EditPanelContextValue;
   const renderWithMove = (onMoveAll: () => void) =>
-    render(
-      <EditPanelContext.Provider value={value}>
-        <ShowEditTrialDates
-          startDate="2026-12-12T00:00:00+00:00"
-          endDate="2026-12-13T00:00:00+00:00"
-          showId="show-1"
-          onEditTrial={vi.fn()}
-          onMoveAll={onMoveAll}
-        />
-      </EditPanelContext.Provider>
-    );
+    render(<ShowEditTrialDates showId="show-1" onEditTrial={vi.fn()} onMoveAll={onMoveAll} />);
 
   it('is offered with two or more trials', async () => {
     mockUseShowTrials.mockReturnValue({ data: TRIALS });
@@ -157,23 +129,7 @@ describe('Move all trials', () => {
     expect(onMoveAll).toHaveBeenCalledTimes(1);
   });
 
-  it('waits while the Personnel tab has unsaved changes', () => {
-    mockUseShowTrials.mockReturnValue({ data: TRIALS });
-    render(
-      <PersonnelDraftProvider value={{ dirty: true } as unknown as PersonnelDraftApi}>
-        <ShowEditTrialDates
-          startDate="2026-12-12T00:00:00+00:00"
-          endDate="2026-12-13T00:00:00+00:00"
-          showId="show-1"
-          onEditTrial={vi.fn()}
-          onMoveAll={vi.fn()}
-        />
-      </PersonnelDraftProvider>
-    );
-    expect(screen.getByRole('button', { name: 'Move all trials' })).toBeDisabled();
-  });
-
-  it('is not offered with one trial, where Change day does the same', () => {
+  it('is not offered with one trial, where Edit trial does the same', () => {
     mockUseShowTrials.mockReturnValue({ data: [TRIALS[0]] });
     renderWithMove(vi.fn());
     expect(screen.queryByRole('button', { name: 'Move all trials' })).not.toBeInTheDocument();

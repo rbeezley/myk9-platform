@@ -8,8 +8,8 @@ import { FileText, Palette } from 'lucide-react';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
+import { OwnPremiumSwitch } from './OwnPremiumSwitch';
 import { PanelSection } from './sections/PanelSections';
-import { OwnPremiumPointer } from './OwnPremiumPointer';
 import { usePublishedExperienceContent } from '@/features/experience/usePublishedExperienceContent';
 import { PremiumContentEditor } from '@/features/premium/PremiumContentEditor';
 import { ShowStyleControl } from '@/features/premium/stylePicker/ShowStyleControl';
@@ -51,8 +51,6 @@ interface ShowEditPremiumTabProps {
   onPremiumPendingChange?: (pending: boolean) => void;
   /** Told whether the premium narratives or details were edited since they loaded (MYK9-2201). */
   onPremiumEditedChange?: (edited: boolean) => void;
-  /** Takes her to the "We publish our own premium list" switch (MYK9-3654). */
-  onGoToOwnPremium?: (() => void) | undefined;
 }
 
 export function ShowEditPremiumTab({
@@ -67,7 +65,6 @@ export function ShowEditPremiumTab({
   handleValueChange,
   onPremiumPendingChange,
   onPremiumEditedChange,
-  onGoToOwnPremium,
 }: ShowEditPremiumTabProps) {
   const hasShowId = typeof data.id === 'string' && data.id.length > 0;
   const showId = hasShowId ? (data.id as string) : undefined;
@@ -171,7 +168,7 @@ export function ShowEditPremiumTab({
       {/* Mounted when first reached: it reads the show and builds the premium. */}
       {!isActive ? null : (
         <>
-          {hasShowId && onGoToOwnPremium && <OwnPremiumPointer onGoToSwitch={onGoToOwnPremium} />}
+          {showId && <OwnPremiumSwitch showId={showId} />}
 
           <Card className="transition-all duration-200 hover:shadow-md hover:shadow-primary/5">
             <CardHeader>

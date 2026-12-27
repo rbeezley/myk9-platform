@@ -22,6 +22,7 @@ export const SHOW_EDIT_TAB_PARAM = 'editTab';
 /** Tabs the Edit panel can be deep-linked to. Must match the ids in `SHOW_EDIT_SECTIONS`. */
 export const SHOW_EDIT_TABS = [
   'basic',
+  'trials',
   'personnel',
   'judges',
   'fees',
@@ -56,7 +57,7 @@ export const SHOW_EDIT_FOCUS_PARAM = 'editFocus';
 export const SHOW_EDIT_FOCUS_TARGETS = {
   /** Basic Info: the Entry Period control (when entries open and close). */
   'entry-dates': 'show-entry-period',
-  /** Venue & policies: the "We publish our own premium list" switch. */
+  /** Premium: the "We publish our own premium list" switch. */
   'own-premium': 'show-uses-row-publishesOwnPremium',
   /** Venue & policies: the Day-of entries card heading (MYK9-3150). */
   'day-of-entries': 'day-of-entries-heading',
@@ -104,7 +105,7 @@ export function getShowEntryDatesHref(showId: string): string {
 
 /** Show settings at the "We publish our own premium list" switch. */
 export function getShowOwnPremiumHref(showId: string): string {
-  return getShowEditHref(showId, 'venue', 'own-premium');
+  return getShowEditHref(showId, 'premium', 'own-premium');
 }
 
 /** Show settings at the Day-of entries card. */

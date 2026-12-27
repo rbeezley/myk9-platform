@@ -147,7 +147,7 @@ describe('unlisted assigned judges', () => {
     renderPanel('AKC');
     expect(screen.getByText('Casey Class')).toBeInTheDocument();
     expect(screen.queryByRole('checkbox', { name: /casey class/i })).not.toBeInTheDocument();
-    expect(screen.getByText(/still assigned to a class/i)).toBeInTheDocument();
+    expect(screen.getByText(/change the judge on each of their classes/i)).toBeInTheDocument();
   });
 
   it('keeps a pending show-level judge removable after the organization changes', async () => {
@@ -157,7 +157,9 @@ describe('unlisted assigned judges', () => {
     await user.click(screen.getByRole('checkbox', { name: /olive other/i }));
     act(() => orgControl.set('UKC'));
     expect(await screen.findByRole('checkbox', { name: /olive other/i })).toBeChecked();
-    expect(screen.queryByText(/still assigned to a class/i)).not.toBeInTheDocument();
+    expect(
+      screen.queryByText(/change the judge on each of their classes/i)
+    ).not.toBeInTheDocument();
   });
 
   it('gives a judge with show-level and class rows no checkbox either', () => {
@@ -171,6 +173,23 @@ describe('unlisted assigned judges', () => {
     ];
     renderPanel('AKC');
     expect(screen.queryByRole('checkbox', { name: /morgan mixed/i })).not.toBeInTheDocument();
+  });
+
+  it('does not let a qualified judge with classes be unticked, since they would come back', () => {
+    harness.judges = [OLIVE];
+    roster.current = [
+      {
+        judgeId: 'other-judge',
+        judgeName: 'Olive Other',
+        hasShowLevelAssignment: true,
+        assignedClasses: ['class-1'],
+      } as never,
+    ];
+    renderPanel('AKC');
+    const box = screen.getByRole('checkbox', { name: /olive other/i });
+    expect(box).toBeChecked();
+    expect(box).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByText(/change the judge on each of their classes/i)).toBeInTheDocument();
   });
 
   it('keeps a removal checkbox for a show-level judge', () => {

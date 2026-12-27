@@ -36,6 +36,7 @@ describe('getShowJudgesHref', () => {
   it('places venue and waitlist between fees and premium', () => {
     expect(SHOW_EDIT_TABS).toEqual([
       'basic',
+      'trials',
       'personnel',
       'judges',
       'fees',
@@ -79,7 +80,7 @@ describe('focus deep links (MYK9-2836, MYK9-2837)', () => {
 
   it('opens Venue & policies at the "We publish our own premium list" switch', () => {
     expect(getShowOwnPremiumHref('show-1')).toBe(
-      '/shows/show-1?edit=true&editTab=venue&editFocus=own-premium'
+      '/shows/show-1?edit=true&editTab=premium&editFocus=own-premium'
     );
   });
 

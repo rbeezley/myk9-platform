@@ -1,5 +1,6 @@
 import {
   Calendar,
+  CalendarDays,
   DollarSign,
   FileText,
   ListOrdered,
@@ -19,6 +20,7 @@ import type { SectionRequest } from './sections/usePanelSections';
 /** The Edit show sections, in page order. Ids match `SHOW_EDIT_TABS` (showEditRoutes.ts). */
 export const SHOW_EDIT_SECTIONS: readonly PanelSectionItem<ShowEditTab>[] = [
   { id: 'basic', label: 'Basic Info', icon: Calendar },
+  { id: 'trials', label: 'Trials & dates', icon: CalendarDays },
   { id: 'personnel', label: 'Officials', icon: Users },
   { id: 'judges', label: 'Judges', icon: UserCheck },
   { id: 'fees', label: 'Fees & limits', icon: DollarSign },
@@ -30,7 +32,7 @@ export const SHOW_EDIT_SECTIONS: readonly PanelSectionItem<ShowEditTab>[] = [
 /** The section each deep-linked control lives in. */
 const FOCUS_SECTION: Record<ShowEditFocus, ShowEditTab> = {
   'entry-dates': 'basic',
-  'own-premium': 'venue',
+  'own-premium': 'premium',
   'day-of-entries': 'venue',
   'show-entry-limit': 'fees',
 };

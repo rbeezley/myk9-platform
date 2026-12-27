@@ -3,6 +3,7 @@ import type { z } from 'zod';
 import { EditPanelWrapper } from './EditPanelWrapper';
 import { PanelSaveHandledError, savedMessage } from './panelSaveErrors';
 import { PersonnelDraftProvider, usePersonnelDraftState } from './usePersonnelDraft';
+import { useAskBeforeLeaving } from './useAskBeforeLeaving';
 import { notifications } from '@/lib/notifications';
 import { usePremiumPublishPrompt } from './usePremiumPublishPrompt';
 import type { ShowEditPanelProps, ShowEditFormData, ShowEditSaveData } from './ShowEditPanel.types';
@@ -46,11 +47,14 @@ export const ShowEditPanel: React.FC<ShowEditPanelProps> = props => {
   const [session, setSession] = useState(0);
   // MYK9-3282: after the trials move, the form re-opens on the Premium section from the new dates.
   const [reopenTab, setReopenTab] = useState<ShowEditTab | undefined>(undefined);
+  // MYK9-3661: Move all trials starts a fresh session, so what was left unsaved is really gone.
+  const [startMoving, setStartMoving] = useState(false);
   if (props.open !== prevOpen) {
     setPrevOpen(props.open);
     if (props.open) {
       setSession(current => current + 1);
       setReopenTab(undefined);
+      setStartMoving(false);
     }
   }
   return (
@@ -58,7 +62,9 @@ export const ShowEditPanel: React.FC<ShowEditPanelProps> = props => {
       key={session}
       {...props}
       {...(reopenTab && { initialTab: reopenTab, initialFocus: null })}
-      onReopenOn={tab => {
+      startMoving={startMoving}
+      onReopenOn={(tab, moving = false) => {
+        setStartMoving(moving);
         setReopenTab(tab);
         setSession(current => current + 1);
       }}
@@ -67,7 +73,10 @@ export const ShowEditPanel: React.FC<ShowEditPanelProps> = props => {
 };
 
 const ShowEditPanelSession: React.FC<
-  ShowEditPanelProps & { onReopenOn: (tab: ShowEditTab) => void }
+  ShowEditPanelProps & {
+    startMoving: boolean;
+    onReopenOn: (tab: ShowEditTab, moving?: boolean) => void;
+  }
 > = ({
   open,
   onClose,
@@ -80,10 +89,12 @@ const ShowEditPanelSession: React.FC<
   onSave,
   onDelete,
   onEditTrial,
+  onAssignJudges,
   enableAutoSave = false,
   onReopenOn,
+  startMoving,
 }) => {
-  const moveTrials = useMoveTrials(showId);
+  const moveTrials = useMoveTrials(showId, startMoving);
   // Phase 3 soft edit-awareness: advertise that this user has the show's edit
   // surface open — but ONLY while the panel is open (closed → undefined clears the
   // advisory). Rides the show presence channel; a clean no-op outside a
@@ -238,6 +249,8 @@ const ShowEditPanelSession: React.FC<
     [initialShowData?.status, openedFormData, dayOfEntry, drawSettings, drawRan]
   );
 
+  const [askToLeave, leaveDialog] = useAskBeforeLeaving();
+
   // MYK9-2236: above the panel, so premium edits outlive the body unmounting.
   return (
     <PremiumDraftCacheProvider>
@@ -288,21 +301,35 @@ const ShowEditPanelSession: React.FC<
               // Close this sheet first, then open the trial's Edit Trial on the same page.
               onEditTrial={
                 onEditTrial
-                  ? trialId => {
-                      onClose();
-                      onEditTrial(trialId);
-                    }
+                  ? trialId =>
+                      askToLeave(() => {
+                        onClose();
+                        onEditTrial(trialId);
+                      })
+                  : undefined
+              }
+              // Close this sheet first, then open Select classes.
+              onAssignJudges={
+                onAssignJudges
+                  ? () =>
+                      askToLeave(() => {
+                        onClose();
+                        onAssignJudges();
+                      })
                   : undefined
               }
               onPremiumPendingChange={setPremiumPending}
               onPremiumEditedChange={onPremiumEditedChange}
               // Offered where the trial dialogs are: to someone who manages the show.
-              {...(onEditTrial && { onMoveAllTrials: moveTrials.open })}
+              {...(onEditTrial && {
+                onMoveAllTrials: () => askToLeave(() => onReopenOn('trials', true)),
+              })}
             />
           )}
         </EditPanelWrapper>
       </PersonnelDraftProvider>
       {premiumPromptDialog}
+      {leaveDialog}
     </PremiumDraftCacheProvider>
   );
 };

@@ -175,7 +175,7 @@ describe('Publish requirements, from the checklist to Needs Attention (MYK9-2643
     const region = await screen.findByRole('region', { name: 'Required to publish (2)' });
     expect(region).toHaveTextContent(/Publish the premium list/);
     const hrefs = Array.from(region.querySelectorAll('a')).map(a => a.getAttribute('href'));
-    expect(hrefs[0]).toBe('/shows/show-1?edit=true&editTab=venue&editFocus=own-premium');
+    expect(hrefs[0]).toBe('/shows/show-1?edit=true&editTab=premium&editFocus=own-premium');
     expect(hrefs[1]).toEqual(expect.stringContaining('/shows/show-1'));
   });
 

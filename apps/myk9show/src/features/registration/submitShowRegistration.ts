@@ -11,7 +11,6 @@ import {
 } from '@/services/database/entries';
 import { createShowRegistration } from '@/services/database/show-registrations';
 import { joinPaperWaitlists } from './joinPaperWaitlist';
-import { leaveWaitlistOnceEntered } from './leaveWaitlistOnceEntered';
 import {
   assertMayRecordDeskPayment,
   deskPaymentRecordsMoney,
@@ -52,8 +51,6 @@ export interface ShowRegistrationSubmissionResult {
    * these to the user — a silently missing armband means no ring number on show day.
    */
   armbandFailures: ArmbandAssignmentFailure[];
-  /** Entries whose dog may still be on that class's waitlist, because removing it failed. */
-  waitlistNotCleared?: number | undefined;
   /** Present when capacity changed at least one requested selection's normal created outcome. */
   entryOutcomes?: EntrySubmissionOutcome[] | undefined;
   /**
@@ -77,7 +74,6 @@ interface SubmitShowRegistrationDeps {
   createShowRegistration: typeof createShowRegistration;
   submitShowEntries: typeof submitShowEntries;
   joinPaperWaitlists: typeof joinPaperWaitlists;
-  leaveWaitlistOnceEntered: typeof leaveWaitlistOnceEntered;
   claimNextArmband: typeof claimNextArmband;
   createSubmissionId: () => string;
 }
@@ -117,7 +113,6 @@ const DEFAULT_DEPS: Omit<SubmitShowRegistrationDeps, 'submitRegistration'> = {
   createShowRegistration,
   submitShowEntries,
   joinPaperWaitlists,
-  leaveWaitlistOnceEntered,
   claimNextArmband,
   createSubmissionId: () => crypto.randomUUID(),
 };
@@ -215,7 +210,6 @@ export async function submitShowRegistration({
   let armbandAssignments: ArmbandAssignment[] = [];
   let armbandFailures: ArmbandAssignmentFailure[] = [];
   let submissionOutcomes: EntrySubmissionOutcome[] | undefined;
-  let waitlistNotCleared = 0;
 
   if (payableInputs.length > 0) {
     const rpcResult = await resolvedDeps.submitShowEntries({
@@ -252,10 +246,6 @@ export async function submitShowRegistration({
           }
         : {}),
     });
-    // Even when she has left the page: the entry is there either way.
-    if (submissionSource === 'organizer') {
-      waitlistNotCleared = await resolvedDeps.leaveWaitlistOnceEntered(rpcResult.outcomes);
-    }
     if (!isStillActive(isActive)) return { aborted: true };
 
     submissionOutcomes = rpcResult.outcomes;
@@ -329,7 +319,6 @@ export async function submitShowRegistration({
     dbRegistrationId: enrollment.dbRegistrationId,
     armbandAssignments,
     armbandFailures,
-    ...(waitlistNotCleared > 0 ? { waitlistNotCleared } : {}),
     ...(surfacedOutcomes ? { entryOutcomes: surfacedOutcomes } : {}),
     ...(createdEntryOutcomes.length > 0 ? { createdEntryOutcomes } : {}),
   };

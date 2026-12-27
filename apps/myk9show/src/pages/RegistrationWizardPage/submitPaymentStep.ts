@@ -409,12 +409,6 @@ export async function submitPaymentStep(submitted: SubmitPaymentStepContext): Pr
         { duration: Infinity, action: { label: 'Dismiss', onClick: () => {} } }
       );
     }
-    if (submissionResult.waitlistNotCleared) {
-      notifications.error(
-        'The entry is saved, but we could not check whether the dog is still on the waitlist. If it is, remove it on the Waitlist page.',
-        { duration: Infinity, action: { label: 'Dismiss', onClick: () => {} } }
-      );
-    }
     await clearOwnCartAfterSubmit(ctx);
     ctx.triggerSync();
     // MYK9-2931: the receipt's card panel takes the card for exactly these entries, at once.

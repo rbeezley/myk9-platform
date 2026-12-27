@@ -42,7 +42,8 @@ If the app is closed during (2), the id is lost. A second entry for the same dog
 
 The secretary chooses, per dog and class (owner, 2026-12-27: "Let the secretary choose").
 
-- **Online:** "Join the waitlist" or "Enter anyway, over the limit". Enter anyway sends that line with `submission_source: 'show_desk'`, which the server already accepts from show officials. No migration.
+- **Online:** "Join the waitlist" or "Enter anyway, over the limit". Enter anyway sends that line with `submission_source: 'show_desk'`, which the server already accepts from show officials.
+- **An entered dog leaves the waitlist** (MYK9-3671, migration `20261227221700`): a trigger removes its waiting row for that class when the entry is created, so an entry sent later from a device is covered too. An offer's own entry is left out. Push the migration before the front end.
 - **Joining the waitlist:** the line goes only through `add_to_waitlist`, as a mail-in row, and never with the entries. `submit_show_entries` would turn it into a payable entry when the class has room by then, and cannot queue an owner with no account (everyone added at the desk). The mail-in row is not linked to an owner's account.
 - **Nothing changes a choice but the secretary.** When a picked class fills, or a waitlist can no longer be joined (room opened, waitlist closed, no internet), its row asks again and Next waits.
 - **The show's total entry limit** makes every class full, counted on the device too.

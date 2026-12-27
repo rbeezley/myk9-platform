@@ -17,6 +17,7 @@ type Judge = {
 
 const harness = vi.hoisted(() => ({
   canWrite: true,
+  waitsForApproval: false,
   createJudge: vi.fn(),
   judges: [] as unknown[],
   judgesLoaded: true,
@@ -33,6 +34,10 @@ vi.mock('@/components/shows/wizard/steps/useShowDetailsStepActions', () => ({
 }));
 vi.mock('@/features/judges/canWriteJudgeQualifications', () => ({
   useCanWriteJudgeQualifications: () => harness.canWrite,
+}));
+vi.mock('@/features/clubs/directoryWaitsForApproval', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/features/clubs/directoryWaitsForApproval')>()),
+  useDirectoryWaitsForApproval: () => harness.waitsForApproval,
 }));
 vi.mock('@/hooks/useAuthContext', () => ({
   useAuthContext: () => ({ hasRole: () => false }),
@@ -56,6 +61,7 @@ vi.mock('../ShowOfficialsEditor', () => ({ ShowOfficialsEditor: () => null }));
 
 import { EditPanelContext, type EditPanelContextValue } from '../useEditPanel';
 import { ShowEditForm } from '../ShowEditForm';
+import { JUDGES_WAIT_FOR_APPROVAL_TEXT } from '@/features/clubs/directoryWaitsForApproval';
 import { judgeAffiliationEditorKey } from '@/hooks/queries/useJudgeAffiliationEditor';
 import { sectionButton } from './sectionNav';
 
@@ -194,6 +200,21 @@ describe('unlisted assigned judges', () => {
     ];
     renderPanel('AKC');
     expect(screen.queryByText(/not qualified for AKC shows/i)).not.toBeInTheDocument();
+  });
+});
+
+describe('a club waiting for approval (MYK9-3653)', () => {
+  afterEach(() => {
+    harness.canWrite = true;
+    harness.waitsForApproval = false;
+  });
+
+  it('says why "Add a new judge" is not offered', () => {
+    harness.canWrite = false;
+    harness.waitsForApproval = true;
+    renderPanel('AKC');
+    expect(screen.getByText(JUDGES_WAIT_FOR_APPROVAL_TEXT)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /add a new judge/i })).not.toBeInTheDocument();
   });
 });
 

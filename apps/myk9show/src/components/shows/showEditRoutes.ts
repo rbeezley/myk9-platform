@@ -13,6 +13,9 @@
  * places (which this phase of the project explicitly tries to stop), each links here.
  */
 
+/** What the show's edit panel is called wherever the app names it (MYK9-3656). */
+export const SHOW_EDIT_LABEL = 'Edit show';
+
 /** Query param naming the tab the Edit panel should open on. */
 export const SHOW_EDIT_TAB_PARAM = 'editTab';
 

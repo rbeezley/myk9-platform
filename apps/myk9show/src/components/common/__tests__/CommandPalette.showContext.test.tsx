@@ -107,7 +107,7 @@ describe('Show tools search keeps the open show in view (MYK9-3316)', () => {
     // It heads the first group, so the group's own heading and its first row follow it.
     const group = screen.getByTestId('launcher-result-group-tools-setup');
     expect(group).toContainElement(name);
-    expect(selected()).toHaveTextContent('Edit show details');
+    expect(selected()).toHaveTextContent('Edit show');
     expect(group).toContainElement(selected() as HTMLElement);
   });
 

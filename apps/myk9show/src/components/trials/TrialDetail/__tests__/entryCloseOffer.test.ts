@@ -102,7 +102,7 @@ describe('offerEntryCloseAfterTrialMove', () => {
     await offerEntryCloseAfterTrialMove('show-1', vi.fn());
     const options = mocks.toast.mock.calls[0]?.[1] as { action?: unknown; description: string };
     expect(options.action).toBeUndefined();
-    expect(options.description).toContain('Change the entry period in Edit Show.');
+    expect(options.description).toContain('Change the entry period in Edit show.');
   });
 
   it('keeps the action when entries open exactly the day before the start (same-day window is valid)', async () => {

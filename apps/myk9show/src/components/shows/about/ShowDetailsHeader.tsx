@@ -1,15 +1,13 @@
-import { Check, Copy, Eye, Pencil } from 'lucide-react';
+import { Check, Copy, Eye } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { getShowPreviewHref } from '@/components/shows/showPreviewRoutes';
-import { mergeSearchOnlyHref } from '@/features/actions/actionRegistry';
 import { useCopyShowLink } from '@/features/premium/useCopyShowLink';
 
 /**
- * The Details tab's heading (MYK9-3253): Edit show, View as exhibitor and Copy link, once each.
- * "Edit show" opens the existing edit panel (the tab stays read-only); "View as exhibitor" is the
- * public preview, which returns here. On a phone Edit show takes the full row and the other two
- * share the next one.
+ * The Details tab's heading (MYK9-3253): View as exhibitor and Copy link. Editing is the show
+ * header's "Edit show" button (MYK9-3656), so the tab stays read-only.
+ * "View as exhibitor" is the public preview, which returns here.
  */
 export function ShowDetailsHeader({ showId }: { showId: string }) {
   const location = useLocation();
@@ -19,16 +17,6 @@ export function ShowDetailsHeader({ showId }: { showId: string }) {
       <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
         <h1 className="text-lg font-semibold sm:flex-1">Show details</h1>
         <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
-          <Button
-            asChild
-            size="touch"
-            className="col-span-2 h-auto min-w-0 gap-2 whitespace-normal text-center sm:col-span-1"
-          >
-            <Link to={mergeSearchOnlyHref('?edit=true', location.search)}>
-              <Pencil className="h-4 w-4" aria-hidden="true" />
-              Edit show
-            </Link>
-          </Button>
           <Button
             asChild
             size="touch"

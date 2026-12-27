@@ -64,8 +64,17 @@ type Style =
   | 'headline'
   | 'banner';
 
-async function render(style: Style, registryId: string, trials: number, long = false) {
-  const base = options(registryId, trials);
+async function render(
+  style: Style,
+  registryId: string,
+  trials: number,
+  long = false,
+  judgeName?: string
+) {
+  const plain = options(registryId, trials);
+  const base = judgeName
+    ? { ...plain, judges: plain.trials.map(t => ({ trial_id: t.id, judgeName })) }
+    : plain;
   const props = buildEntryBlankProps(
     long
       ? {
@@ -148,6 +157,16 @@ describe.each([
       const text = textOf(pages);
       expect(text).toContain(squash(props.agreementText));
       expect(text).toContain(squash('Where to send it'));
+    },
+    30_000
+  );
+
+  // MYK9-3644: the longer judge line must not push a blank onto a third page.
+  it.each(['Judge to be announced', 'Pat Donovan, some to be announced'])(
+    'stays on two pages with "%s" on six trials',
+    async judgeName => {
+      const { pages } = await render(style, 'ASCA', 6, false, judgeName);
+      expect(pages.length).toBeLessThanOrEqual(2);
     },
     30_000
   );

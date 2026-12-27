@@ -5,7 +5,14 @@
 import { compareLevelsByProgression } from '../bodies/classOrder';
 import { Image, Page, Text, View } from '@react-pdf/renderer';
 import type { CoverContext } from './coverContext';
-import { coverLogo, coverTitleSize, offeredNames } from './coverFacts';
+import {
+  coverLogo,
+  coverTitleSize,
+  offeredNames,
+  coverAllTrialsJudges,
+  coverTrialJudges,
+} from './coverFacts';
+import { CoverTrialJudgesCell } from './CoverTrialJudgesCell';
 import { bannerPdfColors } from '../bannerColors';
 import { PdfFooter } from '../PdfFooter';
 
@@ -18,13 +25,14 @@ export function renderTopblockCover(ctx: CoverContext) {
   const logo = coverLogo(ctx);
   const offered = offeredNames(ctx);
   const trials = facts.trials;
-  const judges = [...new Set(trials.flatMap(trial => trial.judges.map(judge => judge.name)))];
   const levels = [...offered.levels].sort((x, y) => compareLevelsByProgression(x, y, data.org));
   const { preEntry, dayOf } = facts.fees;
   const { opens, closes } = facts.entry;
   const classesDiffer = trials.some(trial => trial.classFees);
-  // Long names take room, so the cover closes up around them.
-  const tight = trials.length > 4 || facts.showName.length + club.length > 100;
+  // Long names and judge lines take room, so the cover closes up around them.
+  const longJudges =
+    trials.length > 3 && data.trials.some(trial => coverTrialJudges(trial).length > 60);
+  const tight = longJudges || trials.length > 4 || facts.showName.length + club.length > 100;
   const gap = tight ? 8 : 14;
   const display = { fontFamily: t.displayFont, fontWeight: 800 } as const;
   const label = { fontSize: 10, fontWeight: 700, color: colors.accent } as const;
@@ -160,7 +168,7 @@ export function renderTopblockCover(ctx: CoverContext) {
             {trials.length > MAX_TRIAL_ROWS ? (
               <Text>
                 {trials.length} trials
-                {judges.length > 0 ? ` · Judges: ${judges.join(', ')}` : ''}
+                {` · ${coverAllTrialsJudges({ data })}`}
               </Text>
             ) : (
               trials.map((trial, i) => (
@@ -188,9 +196,10 @@ export function renderTopblockCover(ctx: CoverContext) {
                       ),
                     ].join(', ')}
                   </Text>
-                  <Text style={{ flex: 1.2, textAlign: 'right' }}>
-                    {trial.judges.map(judge => judge.name).join(', ')}
-                  </Text>
+                  <CoverTrialJudgesCell
+                    trial={data.trials[i]}
+                    style={{ flex: 1.2, textAlign: 'right' }}
+                  />
                 </View>
               ))
             )}

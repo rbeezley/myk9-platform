@@ -1,9 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { buildRegistrationEntryBlankDownloads } from './entryBlankOptions';
 
+/** A judge read answering from a class-to-name map; a class not in it is unread. */
+const judges = (byClass: Record<string, string | null>) => (classId: string) => {
+  const name = byClass[classId];
+  return name ? { key: name, name } : name === null ? null : undefined;
+};
+
 describe('buildRegistrationEntryBlankDownloads', () => {
   it('assembles the exact created entry, registration, judge, and handler', () => {
     const result = buildRegistrationEntryBlankDownloads({
+      judgeOf: judges({ 'class-1': 'First Judge', 'class-2': 'Selected Judge' }),
       show: {
         id: 'show-1',
         name: 'Summer Scent Work',
@@ -45,7 +52,6 @@ describe('buildRegistrationEntryBlankDownloads', () => {
           element: 'Containers',
           level: 'Novice',
           section: 'A',
-          judge: 'First Judge',
         },
         {
           id: 'class-2',
@@ -54,7 +60,6 @@ describe('buildRegistrationEntryBlankDownloads', () => {
           element: 'Exterior',
           level: 'Advanced',
           section: 'B',
-          judge: 'Selected Judge',
         },
       ],
       dogs: [
@@ -212,6 +217,7 @@ describe('buildRegistrationEntryBlankDownloads', () => {
     'puts the day-of fee on the blank only when day-of entries are taken ($acceptsDayOfEntries)',
     ({ acceptsDayOfEntries, expected }) => {
       const result = buildRegistrationEntryBlankDownloads({
+        judgeOf: judges({}),
         show: {
           id: 'show-1',
           name: 'Summer Scent Work',
@@ -227,7 +233,6 @@ describe('buildRegistrationEntryBlankDownloads', () => {
             id: 'class-1',
             trialId: 'trial-1',
             className: 'Novice Containers',
-            judge: 'First Judge',
           },
         ],
         dogs: [{ id: 'dog-1', name: 'Tera', callName: 'Tera', ownerId: 'p1', registrations: [] }],
@@ -270,7 +275,8 @@ describe('buildRegistrationEntryBlankDownloads — one blank per dog', () => {
     >[0]['handlerAssignments'] = {},
     judgeOfB?: string,
     alsoRex: string[] = [],
-    paymentMethod: 'check' | 'waived' = 'check'
+    paymentMethod: 'check' | 'waived' = 'check',
+    unjudged: string[] = []
   ) =>
     buildRegistrationEntryBlankDownloads({
       show: { id: 'show-1', name: 'Show', startDate: '2026-08-08', endDate: '2026-08-09' },
@@ -280,10 +286,10 @@ describe('buildRegistrationEntryBlankDownloads — one blank per dog', () => {
         { id: 'ukc-1', showId: 'show-1', trialDate: '2026-08-09', registryId: 'UKC' },
       ],
       classes: [
-        { id: 'a', trialId: 'akc-1', className: 'Novice Containers', judge: 'Judge One' },
-        { id: 'b', trialId: 'akc-1', className: 'Novice Interiors', judge: judgeOfB },
-        { id: 'c', trialId: 'akc-2', className: 'Novice Containers', judge: 'Judge Two' },
-        { id: 'x', trialId: 'akc-1', className: 'Novice Exterior', judge: 'Judge Four' },
+        { id: 'a', trialId: 'akc-1', className: 'Novice Containers' },
+        { id: 'b', trialId: 'akc-1', className: 'Novice Interiors' },
+        { id: 'c', trialId: 'akc-2', className: 'Novice Containers' },
+        { id: 'x', trialId: 'akc-1', className: 'Novice Exterior' },
         { id: 'u', trialId: 'ukc-1', className: 'Novice Vehicle' },
       ],
       dogs: [
@@ -297,6 +303,13 @@ describe('buildRegistrationEntryBlankDownloads — one blank per dog', () => {
       people: [],
       handlerAssignments,
       paymentMethod,
+      judgeOf: judges({
+        a: 'Judge One',
+        c: 'Judge Two',
+        x: 'Judge Four',
+        ...Object.fromEntries(unjudged.map(id => [id, null])),
+        ...(judgeOfB && { b: judgeOfB }),
+      }),
     });
 
   it('carries every class and the full total, including a class with no judge yet', () => {
@@ -416,12 +429,55 @@ describe('buildRegistrationEntryBlankDownloads — one blank per dog', () => {
   });
 
   it('names every judge in the trial when an entered class has none yet', () => {
-    const { downloads } = build(['b', 'x'], {}, undefined);
+    const { downloads } = build(['b', 'x'], {}, undefined, [], 'check', ['b']);
 
     expect(downloads[0]?.options.judges).toContainEqual({
       trial_id: 'akc-1',
-      judgeName: 'Judge One / Judge Four',
+      judgeName: 'Judge One / Judge Four, some to be announced',
     });
+  });
+
+  it('claims nothing for a trial with a class whose judge has not been read', () => {
+    const { downloads } = build(['b', 'x'], {}, undefined);
+
+    expect(downloads[0]?.options.judges).toEqual([{ trial_id: 'akc-2', judgeName: 'Judge Two' }]);
+  });
+
+  // MYK9-3644
+  it('claims nothing while any class is unread, even beside one known to have no judge', () => {
+    // 'b' is entered and unread; 'x' is known to have none.
+    const { downloads } = build(['b'], {}, undefined, [], 'check', ['x']);
+
+    expect(downloads[0]?.options.judges).toEqual([{ trial_id: 'akc-2', judgeName: 'Judge Two' }]);
+  });
+
+  it('says some are to be announced when a class is known to have no judge', () => {
+    const { downloads } = build(['b'], {}, undefined, [], 'check', ['b', 'u']);
+
+    expect(downloads[0]?.options.judges).toContainEqual({
+      trial_id: 'akc-1',
+      judgeName: 'Judge One / Judge Four, some to be announced',
+    });
+    expect(downloads[0]?.options.judges).toContainEqual({
+      trial_id: 'ukc-1',
+      judgeName: 'Judge to be announced',
+    });
+  });
+
+  it('names only the dog’s own judge when its classes are judged and another is not', () => {
+    const { downloads } = build(['a'], {}, undefined, [], 'check', ['b']);
+
+    expect(downloads[0]?.options.judges).toContainEqual({
+      trial_id: 'akc-1',
+      judgeName: 'Judge One',
+    });
+  });
+
+  it('claims nothing beside the dog’s own judged class while another class is unread', () => {
+    // 'b' is in the same trial and has not been read.
+    const { downloads } = build(['a']);
+
+    expect(downloads[0]?.options.judges).toEqual([{ trial_id: 'akc-2', judgeName: 'Judge Two' }]);
   });
 
   // The server still returns the class price for a Free entry; nothing is owed on it.

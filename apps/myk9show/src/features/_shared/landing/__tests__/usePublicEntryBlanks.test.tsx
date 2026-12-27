@@ -110,6 +110,19 @@ describe('usePublicEntryBlanks (MYK9-3496)', () => {
     expect(judges).toEqual([{ trial_id: 't1', judgeName: 'Bo Lee' }]);
   });
 
+  it('says which trials still have a judge to be announced (MYK9-3644)', async () => {
+    reads.judges = [{ firstName: 'Pat', lastName: 'Donovan', trialId: null, classId: 'c-t1' }];
+    reads.classes.mockResolvedValue([klass('t1'), { ...klass('t1'), id: 'c-more' }, klass('t2')]);
+    render(<Harness trials={[trial('t1'), trial('t2')]} />);
+
+    await screen.findByRole('button', { name: 'Download entry blank (PDF)' });
+    const { judges } = reads.blank.mock.lastCall![0] as { judges: object[] };
+    expect(judges).toEqual([
+      { trial_id: 't1', judgeName: 'Pat Donovan, some to be announced' },
+      { trial_id: 't2', judgeName: 'Judge to be announced' },
+    ]);
+  });
+
   it('names each registry\u2019s file apart', async () => {
     reads.classes.mockResolvedValue([klass('t1'), klass('t2')]);
     render(<Harness trials={[trial('t1'), trial('t2', 'UKC')]} />);

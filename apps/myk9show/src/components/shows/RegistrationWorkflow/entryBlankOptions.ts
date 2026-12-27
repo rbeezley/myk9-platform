@@ -1,5 +1,8 @@
+import { CLASS_STATUS, normalizeClassStatus } from '@myk9/core';
 import { offeredDayOfFee } from '@/features/_shared/dayOfFee';
 import { getTrialRegistry } from '@/features/registries';
+import type { ClassJudgeState } from '@/features/_shared/judgePlacement';
+import { trialJudgesLabel } from '@/utils/classJudgeDisplay';
 import type { BuildEntryBlankOptions } from '@/features/heritage/entry-blank/buildEntryBlankProps';
 import type { EntryBlankProps } from '@/features/heritage/entry-blank/types';
 import type { EntrySubmissionOutcome } from '@/services/database/entries';
@@ -43,7 +46,7 @@ interface ClassSource {
   element?: string | null | undefined;
   level?: string | null | undefined;
   section?: string | null | undefined;
-  judge?: string | null | undefined;
+  status?: string | null | undefined;
   entryFee?: number | null | undefined;
 }
 
@@ -117,6 +120,8 @@ interface BuildRegistrationEntryBlankDownloadsInput {
   outcomes: readonly EntrySubmissionOutcome[] | undefined;
   handlerAssignments: Readonly<Record<string, HandlerInfo>>;
   paymentMethod: PaymentMethod | undefined;
+  /** MYK9-3644: who judges each class, as the class step reads it. */
+  judgeOf: (classId: string) => ClassJudgeState;
 }
 
 function parseOptionalNumber(value: string | number | null | undefined): number | null {
@@ -188,29 +193,32 @@ function buildEntryPeople(
   return { owner, handler: buildPerson(assignment.handlerId, assignment.handlerName, people) };
 }
 
-function isAssignedJudge(name: string | null | undefined): name is string {
-  const normalized = name?.trim().toLowerCase();
-  return Boolean(normalized && normalized !== 'tbd' && normalized !== 'unknown judge');
-}
-
-/** The judges of the entered classes in a trial, else every judge assigned to that trial. */
+/**
+ * The judges of the entered classes in a trial, else every judge in that trial (MYK9-3644).
+ * While any class of the trial is unread nothing is printed, so no line rests on a half-read
+ * trial. A cancelled class is not counted.
+ */
 function trialJudgeName(
   trialId: string,
   entered: readonly ClassSource[],
-  classes: readonly ClassSource[]
+  classes: readonly ClassSource[],
+  judgeOf: (classId: string) => ClassJudgeState
 ): string | null {
-  const namesIn = (list: readonly ClassSource[]) => [
-    ...new Set(
-      list
-        .filter(classItem => classItem.trialId === trialId)
-        .map(classItem => classItem.judge?.trim())
-        .filter(isAssignedJudge)
-    ),
-  ];
+  const statesIn = (list: readonly ClassSource[]) =>
+    list
+      .filter(
+        c =>
+          c.trialId === trialId && normalizeClassStatus(c.status ?? '') !== CLASS_STATUS.CANCELLED
+      )
+      .map(c => judgeOf(c.id));
+  const namesIn = (states: readonly ClassJudgeState[]) =>
+    [...new Set(states.flatMap(state => (state ? [state.name] : [])))].join(' / ');
+  const all = statesIn(classes);
+  if (!all.length || all.includes(undefined)) return null;
+  const mine = statesIn(entered);
   // One entered class still without a judge could be anyone's, so name them all.
-  const unjudged = entered.some(c => c.trialId === trialId && !isAssignedJudge(c.judge?.trim()));
-  const own = unjudged ? [] : namesIn(entered);
-  return (own.length ? own : namesIn(classes)).join(' / ') || null;
+  if (mine.length && mine.every(Boolean)) return namesIn(mine);
+  return trialJudgesLabel(namesIn(all), all.includes(null));
 }
 
 interface BlankGroup {
@@ -317,7 +325,7 @@ export function buildRegistrationEntryBlankDownloads(
     const registrySuffix = new Set(dogGroups.map(group => group.registryId)).size > 1;
     const handlerSuffix = new Set(dogGroups.map(group => group.handler?.handlerName)).size > 1;
     const judges = showTrials.flatMap(showTrial => {
-      const judgeName = trialJudgeName(showTrial.id, entered, showClasses);
+      const judgeName = trialJudgeName(showTrial.id, entered, showClasses, input.judgeOf);
       return judgeName ? [{ trial_id: showTrial.id, judgeName }] : [];
     });
 

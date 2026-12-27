@@ -1,0 +1,5 @@
+{
+  "issue": "MYK9-3644",
+  "kb": 2,
+  "reason": "Judge to-be-announced wording on premium covers and entry blanks. CI measured the precache 0.4 KB over the ceiling at c3ccea87."
+}

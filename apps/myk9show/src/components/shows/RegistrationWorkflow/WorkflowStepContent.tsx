@@ -45,6 +45,7 @@ import {
   hasCreatedEntryOutcome,
 } from './entrySubmissionOutcomes';
 import { buildRegistrationEntryBlankDownloads } from './entryBlankOptions';
+import { useShowClassJudges } from './useShowClassJudges';
 import { buildReceiptDogs } from '@/features/_shared/receiptDogs';
 
 interface OptimisticRegistrationState {
@@ -189,6 +190,13 @@ export function WorkflowStepContent({
   const { dogs } = useDogStoreCompat();
   const { classes } = useClassStoreCompat();
   const currentShow = shows.find(show => show.id === showId);
+  // MYK9-3644: the class step's judge read, which the entry blank's judge lines come from.
+  const { judgeOf } = useShowClassJudges(
+    showId,
+    currentStepId === 'confirmation'
+      ? allTrials.filter(t => t.showId === showId).map(t => t.id)
+      : []
+  );
 
   // One registry per show (MYK9-490), so ANY loaded trial of this show answers
   // for the whole show — the first is enough, no scan needed. Read through the
@@ -277,8 +285,10 @@ export function WorkflowStepContent({
       outcomes: createdEntryOutcomes?.length ? createdEntryOutcomes : entryOutcomes,
       handlerAssignments: optimisticState.handlerAssignments,
       paymentMethod: optimisticState.formData.paymentMethod,
+      judgeOf,
     });
   }, [
+    judgeOf,
     currentStepId,
     hasCreatedCapacityOutcome,
     currentShow,

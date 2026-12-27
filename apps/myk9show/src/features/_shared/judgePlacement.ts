@@ -5,7 +5,7 @@
  * judge has it all, else once per element, and on each class only where an element's classes
  * differ. Pure, so the class step and the show page schedule (MYK9-3463) cannot disagree.
  */
-import { judgeLine, UNSET_JUDGE_LABEL } from '@/utils/classJudgeDisplay';
+import { judgeLine, trialJudgesLabel, UNSET_JUDGE_LABEL } from '@/utils/classJudgeDisplay';
 
 export interface ClassJudge {
   /** Tells two judges who share a name apart: the person id where there is one. */
@@ -84,11 +84,7 @@ export function placeJudges(
   const names = [...named.values()].join(', ');
   // A list of names alone would read as "these judge everything", so an unread class drops it.
   const summary =
-    !names || states.includes(undefined)
-      ? null
-      : states.includes(null)
-        ? `${names}, some to be announced`
-        : names;
+    !names || states.includes(undefined) ? null : trialJudgesLabel(names, states.includes(null));
   return { trialLine: null, elementLines, classes, summary };
 }
 

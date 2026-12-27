@@ -107,6 +107,21 @@ export function formatJudgeAvailabilityWindow(judge: {
 export const UNSET_JUDGE_STORED_TEXT = UNASSIGNED_LABEL;
 /** Label for a class with no judge yet, on screens and on club reports. Writers store no name (MYK9-1853). Official AKC forms refuse to print instead (reportJudgeGate). */
 export const UNSET_JUDGE_LABEL = 'Judge to be announced';
+/**
+ * MYK9-3644: a trial's judges as one line on the premium cover and the entry blank. With no name
+ * it reads "Judge to be announced"; with a class still unjudged the names say so, so nobody reads
+ * them as judging every class.
+ */
+export function trialJudgesLabel(names: string, someUnjudged: boolean): string {
+  if (!names) return UNSET_JUDGE_LABEL;
+  return someUnjudged ? `${names}, some to be announced` : names;
+}
+
+/** A "to be announced" line is set smaller on a printed cell, so the added words cost no line. */
+export function judgeLineFontSize(line: string, base: number): number {
+  return line.endsWith('to be announced') ? base - 2 : base;
+}
+
 /** For a narrow table cell where the full label would wrap. */
 export const UNSET_JUDGE_SHORT_LABEL = 'No judge yet';
 /** For places that already print a "Judge" prefix or column header. */

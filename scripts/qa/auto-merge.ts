@@ -12,7 +12,7 @@
  *   - the base branch is not `main` (only `main` carries the required checks)
  *   - any file is outside the everyday allowlist (docs, app source), or is on a money,
  *     migration, security, authorization, ringside or review-tooling path
- *   - standing approvals are not ACTIVE (the pre-launch switch, read from origin/main)
+ *   - standing approvals are OFF (the switch, read from origin/main)
  *   - the PR is a draft or carries the `no-auto-merge` label
  *
  * `--guard` (run by .github/workflows/auto-merge-guard.yml on every push, label or
@@ -20,8 +20,9 @@
  * eligible or the check cannot decide, so arming once never covers a later push.
  *
  * Exit 0 armed (or eligible, with --dry-run) · 1 not eligible · 2 could not decide.
- * The live-database half of the tripwire (Stripe mode, unknown clubs) cannot run
- * here, so the launch checklist turns repo auto-merge off before a real club exists.
+ * The live-database half of the tripwire (Stripe mode, unknown clubs) guards
+ * only the pre-launch ACTIVE status; after launch (LAUNCHED) reviewed merges stay
+ * pre-approved, and nothing on the allowlist below is live on merge.
  */
 import { execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
@@ -65,7 +66,7 @@ export function excludedFiles(files: readonly string[]): string[] {
 
 /** A refusal message, or undefined when auto-merge may be armed. */
 export function autoMergeRefusal(pr: PrFacts): string | undefined {
-  if (!pr.approvalsActive) return 'standing approvals are not ACTIVE; merge by hand';
+  if (!pr.approvalsActive) return 'standing approvals are OFF; merge by hand';
   if (pr.baseRef !== 'main') return `the base branch is ${pr.baseRef}, not main`;
   if (pr.draft) return 'the PR is a draft';
   if (pr.labels.includes(HOLD_LABEL)) return `the PR carries the ${HOLD_LABEL} label`;
@@ -116,7 +117,7 @@ export function readPrFacts(pr: number, run: Gh, approvalsMarkdown: string): PrS
     draft: view.draft,
     labels: view.labels.map(l => l.name),
     files,
-    approvalsActive: approvals.active,
+    approvalsActive: approvals.status !== 'OFF',
     baseRef: view.base.ref,
     armed: view.auto_merge !== null && view.auto_merge !== undefined,
     nodeId: view.node_id,

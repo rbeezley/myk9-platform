@@ -19,7 +19,7 @@ const CLUB_A = '11111111-1111-4111-8111-111111111111';
 const CLUB_B = '22222222-2222-4222-8222-222222222222';
 const STRANGER = '33333333-3333-4333-8333-333333333333';
 
-const approvals: Approvals = { active: true, testClubIds: [CLUB_A, CLUB_B] };
+const approvals: Approvals = { status: 'ACTIVE', testClubIds: [CLUB_A, CLUB_B] };
 const clean: TripwireFacts = { livemode: false, clubIds: [CLUB_A, CLUB_B] };
 
 function block(status: string, ids: string[] = [CLUB_A, CLUB_B]): string {
@@ -39,7 +39,7 @@ function block(status: string, ids: string[] = [CLUB_A, CLUB_B]): string {
 describe('evaluateTripwire', () => {
   it.each<[string, Approvals | null, TripwireFacts, 0 | 1 | 2, string]>([
     ['no approvals block', null, clean, 2, 'approvals block'],
-    ['approvals OFF', { ...approvals, active: false }, clean, 1, 'OFF'],
+    ['approvals OFF', { ...approvals, status: 'OFF' }, clean, 1, 'OFF'],
     ['livemode unreadable', approvals, { ...clean, livemode: null }, 2, 'stripe_livemode'],
     ['livemode on', approvals, { ...clean, livemode: true }, 1, 'live'],
     ['clubs unreadable', approvals, { ...clean, clubIds: null }, 2, 'clubs'],
@@ -54,7 +54,7 @@ describe('evaluateTripwire', () => {
 
   it('reports the first failing check: approvals before livemode before clubs', () => {
     const worst: TripwireFacts = { livemode: true, clubIds: [STRANGER] };
-    expect(evaluateTripwire({ ...approvals, active: false }, worst).reason).toContain('OFF');
+    expect(evaluateTripwire({ ...approvals, status: 'OFF' }, worst).reason).toContain('OFF');
     expect(evaluateTripwire(approvals, worst).reason).toContain('live');
   });
 });
@@ -62,10 +62,10 @@ describe('evaluateTripwire', () => {
 describe('parseApprovals', () => {
   it('reads the status and the test clubs', () => {
     expect(parseApprovals(block('ACTIVE'))).toEqual({
-      active: true,
+      status: 'ACTIVE',
       testClubIds: [CLUB_A, CLUB_B],
     });
-    expect(parseApprovals(block('OFF'))?.active).toBe(false);
+    expect(parseApprovals(block('OFF'))?.status).toBe('OFF');
   });
 
   it.each([

@@ -31,7 +31,10 @@ const QUALIFIED_HEIGHT_MM = 13;
 const BLOCK_GAP_MM = 1.2;
 const LINE_MM = 3.9;
 
-/** The reference always prints Time 1-3, and a class with more areas gets a box for each. */
+/**
+ * A one-area class has one time to write, so it gets one box (owner, 2026-12-27). Otherwise the
+ * reference's Time 1-3 and Total, with a box for each area beyond three.
+ */
 const MIN_TIME_BOXES = 3;
 const MAX_TIME_BOXES = 5;
 const TIME_GAP_MM = 1;
@@ -108,12 +111,16 @@ function renderClass(doc: PacketPdfDocument, page: EmergencyPacketPage, x: numbe
 
 function renderTimes(doc: PacketPdfDocument, areaCount: number, x: number, y: number) {
   const width = WIDTH_MM - LEFT_COLUMN_MM - COLUMN_GAP_MM;
+  const oneArea = areaCount <= 1;
   const count = Math.min(MAX_TIME_BOXES, Math.max(MIN_TIME_BOXES, areaCount));
   const labels = Array.from({ length: count }, (_, index) => `Time ${index + 1}`);
   // Areas beyond what the column holds are named rather than silently dropped.
   if (areaCount > count) labels[count - 1] = `+${areaCount - count + 1}`;
   labels.push('Total');
-  const height = (RESULTS_HEIGHT_MM - TIME_GAP_MM * (labels.length - 1)) / labels.length;
+  if (oneArea) labels.splice(0, labels.length, 'Time');
+  const height = oneArea
+    ? QUALIFIED_HEIGHT_MM
+    : (RESULTS_HEIGHT_MM - TIME_GAP_MM * (labels.length - 1)) / labels.length;
   labels.forEach((label, index) => {
     const top = y + index * (height + TIME_GAP_MM);
     box(doc, x, top, width, height);

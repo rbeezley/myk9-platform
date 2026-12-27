@@ -43,8 +43,8 @@ function input(dogs: number, numAreas = 3): EmergencyPacketInput {
         ringLabel: null,
         startTime: null,
         timeLimitSeconds: 60,
-        timeLimitArea2Seconds: 90,
-        timeLimitArea3Seconds: 120,
+        timeLimitArea2Seconds: numAreas > 1 ? 90 : null,
+        timeLimitArea3Seconds: numAreas > 2 ? 120 : null,
         numAreas,
         numHides: 4,
         distractionCount: 2,
@@ -107,6 +107,13 @@ describe('quarter score sheet (MYK9-3648)', () => {
       expect(texts.filter(value => value === label)).toHaveLength(5);
     }
     expect(texts).not.toContain('Page 1 of 2');
+  });
+
+  it('prints one time box for a one-area class', () => {
+    const { texts } = draw(1, 1);
+    expect(texts.filter(value => value === 'Time')).toHaveLength(1);
+    expect(texts).not.toContain('Time 1');
+    expect(texts).not.toContain('Total');
   });
 
   it('names areas beyond the boxes it can hold rather than dropping them', () => {

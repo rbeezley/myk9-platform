@@ -9,6 +9,7 @@ import {
   formatCatalogDate,
   resolveCatalogResult,
 } from '@/lib/reports/catalogFields';
+import { akcStatusWords, explainedReason, paginateAkcDogs } from '@/lib/reports/akcCatalogPaging';
 import { formatReportHandlerName, formatReportTime } from '@/lib/reports/reportUtils';
 import { formatArmbandDisplay } from '@/utils/armbandUtils';
 import { savedTimeText } from '@/lib/reports/savedTime';
@@ -28,51 +29,12 @@ export interface AkcMarkedCatalogClassData {
   entries: ReportEntry[];
 }
 
-/** How many dog blocks fit a letter page under the class header. */
-const DOGS_PER_PAGE = 6;
-/** A reason this long wraps to more lines, so its block takes more of the page. */
-const LONG_REASON_LENGTH = 90;
-
-const STATUS_WORDS: Readonly<Record<string, string>> = {
-  [CATALOG_RESULT.QUALIFIED]: 'Qualified',
-  [CATALOG_RESULT.NOT_QUALIFIED]: 'NQ',
-  [CATALOG_RESULT.ABSENT]: 'Absent',
-  [CATALOG_RESULT.EXCUSED]: 'Excused',
-  [CATALOG_RESULT.DISQUALIFIED]: 'Disqualified',
-  [CATALOG_RESULT.WITHDRAWN_IN_SEASON]: 'Withdrawn (AIS)',
-  [CATALOG_RESULT.WITHDRAWN_JUDGE_CHANGE]: 'Withdrawn (AJC)',
-  [CATALOG_RESULT.WITHDRAWN]: 'Withdrawn (WD)',
-};
-
 const SEX_WORDS: Readonly<Record<string, string>> = { male: 'Male', female: 'Female' };
-
-/** A reason is printed only for the two results the AKC catalog explains (§36). */
-function explainedReason(entry: ReportEntry, result: string): string {
-  const explained = result === CATALOG_RESULT.EXCUSED || result === CATALOG_RESULT.DISQUALIFIED;
-  return explained ? (entry.resultReason ?? '') : '';
-}
 
 /** 180 -> "03:00". */
 function formatMaxTime(seconds: number): string {
   const pad = (value: number) => String(value).padStart(2, '0');
   return `${pad(Math.floor(seconds / 60))}:${pad(seconds % 60)}`;
-}
-
-/** Splits a class into pages; a class with no dogs still gets its one page. */
-function paginate(rows: ReportEntry[], capacity: number): ReportEntry[][] {
-  const pages: ReportEntry[][] = [[]];
-  let used = 0;
-  for (const entry of rows) {
-    const long = explainedReason(entry, resolveCatalogResult(entry)).length > LONG_REASON_LENGTH;
-    const size = long ? 1.5 : 1;
-    if (used + size > capacity && used > 0) {
-      pages.push([]);
-      used = 0;
-    }
-    pages.at(-1)!.push(entry);
-    used += size;
-  }
-  return pages;
 }
 
 /** One dog, laid out as the AKC-provided results catalog prints it. */
@@ -116,7 +78,7 @@ const DogBlock: React.FC<{ entry: ReportEntry }> = ({ entry }) => {
         <span className="akc-label akc-faults">Faults</span>
 
         <span className={`akc-status ${statusClass}`}>
-          {STATUS_WORDS[result] ?? ''}
+          {akcStatusWords(result)}
           {reason ? <span className="akc-reason">: {reason}</span> : null}
         </span>
         <span className="akc-time">
@@ -243,16 +205,15 @@ export const AkcResultsPages: React.FC<{
   clubName: string;
   notice?: string | undefined;
 }> = ({ classes, title, clubName, notice }) => {
-  const pages = classes.flatMap(data => {
+  const pages: Array<Pick<PageProps, 'data' | 'counts' | 'rows'>> = [];
+  for (const data of classes) {
     const rows = catalogRows(data.entries);
     const counts = countCatalogClass(rows);
-    // The notice sits on the first page only and takes about one dog's room.
-    return paginate(rows, notice ? DOGS_PER_PAGE - 1 : DOGS_PER_PAGE).map(pageRows => ({
-      data,
-      counts,
-      rows: pageRows,
-    }));
-  });
+    // The notice prints once, on the report's first page.
+    for (const pageRows of paginateAkcDogs(rows, notice !== undefined && pages.length === 0)) {
+      pages.push({ data, counts, rows: pageRows });
+    }
+  }
 
   return (
     <>

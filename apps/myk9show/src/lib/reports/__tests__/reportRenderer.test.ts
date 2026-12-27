@@ -41,7 +41,12 @@ describe('renderReportToHtml', () => {
   it('inlines the marked-catalog styles that make the initials footer repeat', () => {
     const result = renderReportToHtml('<p>test</p>');
     expect(result).toContain(CATALOG_STYLES);
-    expect(CATALOG_STYLES).toMatch(/\.report-page\.akc-page\s*\{[^}]*flex-direction: column/);
+    // The initials line repeats because every catalog page is its own `.report-page`,
+    // which starts a new sheet and holds its footer at the bottom.
+    expect(REPORT_STYLES).toMatch(
+      /\.report-page \+ \.report-page\s*\{\s*page-break-before: always/
+    );
+    expect(CATALOG_STYLES).toMatch(/\.akc-body\s*\{[^}]*flex: 1/);
   });
 
   it('includes the provided content in the body', () => {

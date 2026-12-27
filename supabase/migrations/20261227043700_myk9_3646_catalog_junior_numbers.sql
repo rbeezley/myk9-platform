@@ -24,7 +24,10 @@ SET search_path = ''
 AS $$
   SELECT e.id, btrim(pp.junior_handler_numbers ->> 'AKC')
   FROM public.entries e
-  JOIN public.trials t ON t.id = e.trial_id
+  -- The class's trial first, as private.entry_handler_is_junior resolves it: an
+  -- older entry can have a class and no trial_id of its own.
+  LEFT JOIN public.classes c ON c.id = e.class_id
+  JOIN public.trials t ON t.id = coalesce(c.trial_id, e.trial_id)
   JOIN public.people p ON p.id = e.handler_id AND p.deleted_at IS NULL
   JOIN public.people_private pp ON pp.person_id = p.id
   WHERE e.id = ANY (p_entry_ids)

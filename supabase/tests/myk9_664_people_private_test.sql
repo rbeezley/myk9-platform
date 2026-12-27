@@ -345,6 +345,10 @@ update public.people_private set junior_handler_numbers = '{"AKC":"B-17"}'
 insert into public.people_private (person_id, junior_handler_numbers)
 values ('00000000-0000-0000-0000-000000664019', '{"AKC":"N-19"}');
 
+-- An older entry with a class but no trial_id of its own still resolves.
+update public.entries set trial_id = null
+ where id = '00000000-0000-0000-0000-000000664032';
+
 create function pg_temp.numbers(caller uuid)
 returns text language sql as $f$
   select pg_temp.q(caller,

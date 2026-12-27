@@ -44,7 +44,8 @@ export interface EntryHandlerRef {
 }
 
 export async function loadEntryHandlerJuniorFlags(
-  entries: readonly EntryHandlerRef[]
+  entries: readonly EntryHandlerRef[],
+  { catalogNumbers = false }: { catalogNumbers?: boolean } = {}
 ): Promise<EntryHandlerJuniorResult> {
   const refs = entries.filter(ref => ref.entryId && ref.handlerId);
   if (refs.length === 0) return { byEntryId: new Map(), readComplete: true };
@@ -100,13 +101,10 @@ export async function loadEntryHandlerJuniorFlags(
     }
   }
 
-  // MYK9-3646: the catalog's JH #. A failed read leaves the line blank to write
-  // in and does not mark the junior read incomplete.
+  // MYK9-3646: the catalog's JH #, asked for only by the results catalog. A failed
+  // read leaves the line blank to write in and does not mark the junior read incomplete.
   const numbersByEntryId = new Map<string, string>();
-  for (const batch of chunk(
-    refs.map(ref => ref.entryId),
-    ID_CHUNK_SIZE
-  )) {
+  for (const batch of chunk(catalogNumbers ? refs.map(ref => ref.entryId) : [], ID_CHUNK_SIZE)) {
     try {
       const { data } = await supabase.rpc('catalog_junior_handler_numbers', {
         p_entry_ids: batch,

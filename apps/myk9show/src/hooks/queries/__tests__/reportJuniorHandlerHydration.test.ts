@@ -161,11 +161,22 @@ describe('the report hydration hop', () => {
           : [{ entry_id: 'e1', is_junior: true }],
       error: null,
     }));
-    const [hydrated] = await hydrateHandlerJuniorProfilesForTest([entry()]);
+    const [hydrated] = await hydrateHandlerJuniorProfilesForTest([entry()], {
+      catalogNumbers: true,
+    });
     expect(mocks.rpc).toHaveBeenCalledWith('catalog_junior_handler_numbers', {
       p_entry_ids: ['e1'],
     });
     expect(hydrated?.handler_person).toMatchObject({ is_junior: true, junior_number: 'J-15' });
+  });
+
+  it('asks for no number unless the results catalog wants it', async () => {
+    peopleRead([PERSON]);
+    flagsRpc();
+    await hydrateHandlerJuniorProfilesForTest([entry()]);
+    expect(mocks.rpc.mock.calls.map(call => call[0])).toEqual([
+      'recorded_entry_handler_junior_flags',
+    ]);
   });
 
   it('keeps the junior mark when the number read fails', async () => {
@@ -175,7 +186,9 @@ describe('the report hydration hop', () => {
         ? { data: null, error: { message: 'no such function' } }
         : { data: [{ entry_id: 'e1', is_junior: true }], error: null }
     );
-    const [hydrated] = await hydrateHandlerJuniorProfilesForTest([entry()]);
+    const [hydrated] = await hydrateHandlerJuniorProfilesForTest([entry()], {
+      catalogNumbers: true,
+    });
     expect(hydrated?.handler_person).toEqual({
       first_name: 'Chris',
       last_name: 'Kid',

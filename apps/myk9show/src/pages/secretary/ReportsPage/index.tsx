@@ -125,6 +125,7 @@ export default function ReportsPage() {
     show: currentShow,
     trialId,
     classId,
+    catalogNumbers: reportType === 'result-catalog',
   });
   // MYK9-280: the page owns the hosted fetch; MYK9-721: Print and the preview
   // gate on the same readiness for it as for the report rows.

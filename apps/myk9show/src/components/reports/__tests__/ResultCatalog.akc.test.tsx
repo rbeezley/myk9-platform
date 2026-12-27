@@ -243,6 +243,7 @@ describe('ResultCatalog on an AKC show (AKC results catalog)', () => {
       [...blockFor(armband).querySelectorAll('.akc-person')].map(node => node.textContent);
     expect(people('101')).toEqual(['Jane Mitchell', 'Jane Mitchell']);
     expect(people('102')).toEqual(['Dana Cole', 'Carlos Rivera']);
+    expect(part('102', '.akc-place')).toBe('2');
   });
 
   it('prints the junior handler number beside JH #', () => {
@@ -315,6 +316,7 @@ describe('ResultCatalog on an AKC show (AKC results catalog)', () => {
     );
     // registration, registered name, DOB, sex, owner and address are all blank.
     for (const index of [1, 2, 5, 6, 9, 11]) expect(cells[index]).toBe('');
+    expect(cells[3]).toBe('Nova');
   });
 
   it('starts each class on its own pages with an initials line and page numbers', () => {
@@ -342,6 +344,7 @@ describe('ResultCatalog on an AKC show (AKC results catalog)', () => {
     ]);
     for (const page of pages) {
       expect(page.querySelector('.akc-foot')).toHaveTextContent('Initials');
+      expect(page.querySelector('.akc-foot .akc-initials')).not.toBeNull();
       expect(facts(page)).toHaveProperty('Element');
     }
     expect(screen.queryByText(/Judge.?s Signature/i)).not.toBeInTheDocument();

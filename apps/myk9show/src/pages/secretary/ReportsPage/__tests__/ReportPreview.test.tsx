@@ -370,7 +370,8 @@ describe('ReportPreview', () => {
       expect(text).toContain('Scout');
       expect(text).toContain('Initials');
       expect(text).not.toContain("Judge's Signature");
-      expect(text).not.toContain('Interior Advanced');
+      expect(text).not.toContain('Element:Interior');
+      expect(text).not.toContain('Level:Advanced');
       expect(text).not.toContain('Riley');
     });
   });

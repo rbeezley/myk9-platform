@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi } from 'vitest';
 import { MemoryRouter, Routes, Route, useLocation, useNavigate } from 'react-router-dom';
@@ -182,6 +183,7 @@ vi.mock('@/components/panels/edit/ShowEditPanel', () => ({
     onClose,
     onDelete,
     onSave,
+    onAssignJudges,
     initialTab,
     initialFocus,
   }: {
@@ -191,6 +193,7 @@ vi.mock('@/components/panels/edit/ShowEditPanel', () => ({
     onClose: () => void;
     onDelete?: { kind: string; targets: { id: string; name: string }[] };
     onSave?: (data: Record<string, unknown>) => Promise<void>;
+    onAssignJudges?: () => void;
   }) =>
     open ? (
       <div
@@ -210,6 +213,18 @@ vi.mock('@/components/panels/edit/ShowEditPanel', () => ({
         >
           Save
         </button>
+        {onAssignJudges && (
+          <button
+            type="button"
+            data-testid="edit-panel-assign-judges"
+            onClick={() => {
+              onClose();
+              onAssignJudges();
+            }}
+          >
+            Assign
+          </button>
+        )}
         {onDelete && (
           <span data-testid="edit-panel-delete-option">
             {onDelete.kind}:{onDelete.targets[0]?.id}:{onDelete.targets[0]?.name}
@@ -1066,5 +1081,38 @@ describe('Save & Publish prints the server facts with the editor copy (MYK9-2244
     await waitFor(() => expect(saveHarness.facts).toHaveBeenCalled());
     expect(published).toBeUndefined();
     expect(screen.getByTestId('edit-panel-open')).toBeInTheDocument();
+  });
+});
+
+describe('Edit show: Assign judges to classes (MYK9-3661)', () => {
+  /** The Show Desk writing its `focus` from the address it last rendered, once, over the move. */
+  function StaleFocusWrite() {
+    const location = useLocation();
+    const navigate = useNavigate();
+    const done = useRef(false);
+    useEffect(() => {
+      if (done.current || !location.search.includes('select=classes')) return;
+      done.current = true;
+      navigate('/shows/show-1?focus=class-1', { replace: true });
+    }, [location.search, navigate]);
+    return null;
+  }
+
+  it('reaches Select classes even when a late Show Desk write drops it', async () => {
+    renderShell(
+      {},
+      '/shows/show-1?edit=true&editTab=judges',
+      <>
+        <LocationProbe />
+        <StaleFocusWrite />
+      </>
+    );
+
+    fireEvent.click(await screen.findByTestId('edit-panel-assign-judges'));
+
+    await waitFor(() =>
+      expect(screen.getByTestId('probe-url')).toHaveTextContent('/shows/show-1?select=classes')
+    );
+    expect(screen.queryByTestId('edit-panel-open')).not.toBeInTheDocument();
   });
 });

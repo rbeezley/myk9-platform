@@ -1,7 +1,7 @@
 import { getPublishRequirementsHref } from '@/features/publishing/publishAttention';
 import { Suspense, lazy, useMemo, useState, useEffect } from 'react';
 import { Outlet, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { getSelectClassesHref } from '@/pages/secretary/selectClassesRoutes';
+import { getSelectClassesHref, SELECT_CLASSES } from '@/pages/secretary/selectClassesRoutes';
 import { useQueryClient } from '@tanstack/react-query';
 import { PageShell } from '@/components/common/PageShell';
 import { ErrorState } from '@/components/common/ErrorState';
@@ -226,6 +226,22 @@ function AuthorizedShowManagementShell({
     }
   }
 
+  // Edit show's "Assign judges to classes" (MYK9-3661). The move waits for the panel to close, and
+  // is asked again until the router shows it: after a deep link the Show Desk can still be writing
+  // its own `focus` from the old address, which lands on top and drops Select classes.
+  const [selectClassesAsked, setSelectClassesAsked] = useState(false);
+  const inSelectClasses = searchParams.get('select') === SELECT_CLASSES;
+  useEffect(() => {
+    if (!selectClassesAsked || showEditPanel || !show.id) return;
+    if (!inSelectClasses) {
+      navigate(getSelectClassesHref(show.id));
+      return;
+    }
+    // Settled only once nothing else has moved the page by the next tick.
+    const settled = setTimeout(() => setSelectClassesAsked(false), 0);
+    return () => clearTimeout(settled);
+  }, [selectClassesAsked, showEditPanel, show.id, navigate, searchParams, inSelectClasses]);
+
   // Show Edit's "Change day" buttons open the trial's own Edit Trial here, on this page (MYK9-2375).
   // So does Needs Attention's "Add event number" (MYK9-3585), through a one-shot query param.
   const { trialDialogs, changeTrialDay, editTrial } = useTrialRowActions(
@@ -378,7 +394,7 @@ function AuthorizedShowManagementShell({
         }}
         onEditTrial={canManageShow ? changeTrialDay : undefined}
         onAssignJudges={
-          canManageShow && show.id ? () => navigate(getSelectClassesHref(show.id)) : undefined
+          canManageShow ? () => setSelectClassesAsked(true) : undefined
         }
         showId={show.id || ''}
         showName={show.name || ''}

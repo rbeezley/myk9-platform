@@ -99,14 +99,6 @@ const ARIA_PRESSED_DECLARED: Record<string, { count: number; reason: string }> =
     reason:
       'choice of view of one list, not a filter: By dog / By day (MYK9-3365), Classes / Trials (MYK9-3463)',
   },
-  'components/landing/lifecycle/HeartlandTour.tsx': {
-    count: 1,
-    reason: 'Tour navigation mode, not a list filter',
-  },
-  'components/landing/lifecycle/ScreenGallery.tsx': {
-    count: 1,
-    reason: 'Screenshot zoom, not a list filter',
-  },
   'components/entries/management/PullReconciliationActions.tsx': {
     count: 2,
     reason: 'refund/denied decision, not a filter',

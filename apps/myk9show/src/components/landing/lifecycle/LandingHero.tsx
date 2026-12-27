@@ -84,7 +84,7 @@ export function LandingHero({ signedIn }: { signedIn: boolean }) {
         <p>
           <b>Heartland Scent Work Classic</b>Meet Ziva, a Belgian Tervuren, and Tera, a Dutch
           Shepherd. Follow our founder’s dogs through a fictional AKC trial in Lawrence, Kansas.
-          Scroll or choose a chapter. Select any screenshot to step through the app screens.
+          Choose a chapter, then select a screenshot to step through the app screens.
         </p>
       </div>
     </>

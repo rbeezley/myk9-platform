@@ -116,8 +116,8 @@ export function LandingDetails({ open }: { open: OpenGallery }) {
           </p>
           <p>
             We named RyKris after our founder’s kids, Ryan and Kristin. We’ve built scent sport
-            software since 2013. We made myK9Show so you can put down the clipboard and pick up the
-            leash.
+            software since 2013. We made myK9Show so you can spend less time retyping entries and
+            more time with your dog.
           </p>
           <Link className="link" to="/about">
             Meet RyKris{' '}

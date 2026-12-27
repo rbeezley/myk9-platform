@@ -94,10 +94,13 @@ for (const viewport of [
     }) => {
       await page.locator('#tour').evaluate(el => el.scrollIntoView({ behavior: 'instant' }));
       await page.getByRole('button', { name: 'Chapter 3 Prepare' }).click();
-      await page.getByText('Use buttons only').click();
+      if (viewport.width > 1024) await page.getByText('Use buttons only').click();
+      else await expect(page.locator('#mode')).toHaveCount(0);
       await page.getByRole('button', { name: 'Next chapter' }).click();
-      await page.evaluate(() => window.scrollBy({ top: -100, behavior: 'instant' }));
-      await page.getByText('Use scroll tour').click();
+      if (viewport.width > 1024) {
+        await page.evaluate(() => window.scrollBy({ top: -100, behavior: 'instant' }));
+        await page.getByText('Use scroll tour').click();
+      }
       await expect(page.locator('.rail')).toBeInViewport({ ratio: 0.98 });
       await expect(page.locator('#chapters [aria-current]')).toHaveAccessibleName(
         'Chapter 4 Check in'
@@ -115,7 +118,8 @@ for (const viewport of [
     });
     test('reduced motion uses manual navigation with all seven chapters', async ({ page }) => {
       await page.emulateMedia({ reducedMotion: 'reduce' });
-      await expect(page.locator('#mode')).toHaveAttribute('aria-pressed', 'true');
+      await expect(page.locator('#tour')).toHaveClass('manual');
+      await expect(page.locator('#mode')).toHaveCount(0);
       await page.locator('#tour').evaluate(el => el.scrollIntoView({ behavior: 'instant' }));
       await expect(page.locator('.chapter h2')).toHaveText('Set the date.');
       for (let i = 1; i < 7; i++) await page.getByRole('button', { name: 'Next chapter' }).click();
@@ -125,3 +129,29 @@ for (const viewport of [
     });
   });
 }
+test('phone chapter survives address bar changes, rotation and ordinary scrolling', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await page.goto('/');
+  const tour = page.locator('#tour');
+  await tour.evaluate(el => el.scrollIntoView({ behavior: 'instant' }));
+  await page.getByRole('button', { name: 'Chapter 4 Check in' }).click();
+  for (const [width, height] of [
+    [360, 570],
+    [360, 640],
+    [844, 390],
+    [390, 844],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await expect(tour.locator('#mode')).toHaveCount(0);
+    await expect(tour.locator('[aria-current]')).toHaveAccessibleName('Chapter 4 Check in');
+    await expect(tour).toBeInViewport();
+    await expect(tour.locator('.window img')).toHaveAttribute('src', /checked.webp$/);
+  }
+  await page.locator('#roles').evaluate(el => el.scrollIntoView({ behavior: 'instant' }));
+  await tour.evaluate(el => el.scrollIntoView({ behavior: 'instant' }));
+  await expect(tour.locator('[aria-current]')).toHaveAccessibleName('Chapter 4 Check in');
+  await page.getByRole('button', { name: 'Next chapter' }).click();
+  await expect(tour.locator('[aria-current]')).toHaveAccessibleName('Chapter 5 Line up');
+});

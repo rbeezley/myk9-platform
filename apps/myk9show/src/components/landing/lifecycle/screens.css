@@ -212,12 +212,11 @@
     #chapters button:before {
       margin-inline: 2px;
     }
+    .manual .controls,
     .bar {
       justify-content: flex-end;
     }
-    .manual .chapter {
-      padding-top: min(29svh, 290px);
-    }
+
     .dialogbar:last-child {
       display: grid;
       grid-template-columns: auto auto;

@@ -63,13 +63,7 @@ export function ScreenGallery({
         <strong id="caption" aria-live="polite">
           {index + 1} / {slides.length} &nbsp; {labels[slide]}
         </strong>
-        <button
-          type="button"
-          id="zoomBtn"
-          className="link"
-          aria-pressed={zoom}
-          onClick={() => setZoom(!zoom)}
-        >
+        <button type="button" id="zoomBtn" className="link" onClick={() => setZoom(!zoom)}>
           {zoom ? 'Fit screen' : 'Zoom in'}
         </button>
         <button type="button" className="close" aria-label="Close" onClick={dismiss}>

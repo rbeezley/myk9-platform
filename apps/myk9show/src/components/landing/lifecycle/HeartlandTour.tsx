@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { steps, labels, type OpenGallery } from './heartland';
 
 const last = steps.length - 1;
@@ -8,11 +9,12 @@ export function HeartlandTour({ open }: { open: OpenGallery }) {
   const tour = useRef<HTMLElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const [index, setIndex] = useState(0);
-  const [short, setShort] = useState(() => window.innerHeight < 610);
-  const [buttons, setButtons] = useState(
-    () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
-  );
-  const manual = buttons || short;
+  // Phone browser chrome changes the visible height mid-scroll. Keep both
+  // orientations on the same button-driven tour, independent of that height.
+  const compact = useMediaQuery('(max-width: 1024px)');
+  const reduced = useMediaQuery('(prefers-reduced-motion: reduce)');
+  const [buttons, setButtons] = useState(false);
+  const manual = compact || reduced || buttons;
   const step = steps[index];
 
   function geometry() {
@@ -39,17 +41,7 @@ export function HeartlandTour({ open }: { open: OpenGallery }) {
     }
   }
   useEffect(() => {
-    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)');
-    const resize = () => setShort(window.innerHeight < 610);
-    const change = () => setButtons(reduce.matches);
-    reduce?.addEventListener?.('change', change);
-    window.addEventListener('resize', resize);
-    return () => {
-      reduce?.removeEventListener?.('change', change);
-      window.removeEventListener('resize', resize);
-    };
-  }, []);
-  useEffect(() => {
+    // With buttons, only jump() can change the selected chapter.
     if (manual) return;
     let frame = 0;
     function sync() {
@@ -84,6 +76,9 @@ export function HeartlandTour({ open }: { open: OpenGallery }) {
         window.scrollTo({ top: start + (distance * index) / last, behavior: 'instant' });
       }
     });
+  }
+  function openPreview() {
+    open(step.slides, step.slides.indexOf(step.preview));
   }
   const count = number(index) + ' / ' + number(last);
   return (
@@ -121,8 +116,8 @@ export function HeartlandTour({ open }: { open: OpenGallery }) {
         <div className="bar">
           <strong>Heartland &nbsp; / &nbsp; October 16, 2027</strong>
           <div className="controls">
-            {!short && (
-              <button type="button" id="mode" aria-pressed={manual} onClick={toggle}>
+            {!compact && !reduced && (
+              <button type="button" id="mode" onClick={toggle}>
                 {manual ? 'Use scroll tour' : 'Use buttons only'}
               </button>
             )}
@@ -143,12 +138,7 @@ export function HeartlandTour({ open }: { open: OpenGallery }) {
           </h2>
           <p>{step.description}</p>
           <div className="screen">
-            <button
-              type="button"
-              className="window"
-              aria-haspopup="dialog"
-              onClick={() => open(step.slides, step.slides.indexOf(step.preview))}
-            >
+            <button type="button" className="window" aria-haspopup="dialog" onClick={openPreview}>
               <img
                 key={step.preview}
                 loading="lazy"
@@ -162,7 +152,7 @@ export function HeartlandTour({ open }: { open: OpenGallery }) {
               className="inspect"
               id="openScreen"
               aria-haspopup="dialog"
-              onClick={() => open(step.slides, step.slides.indexOf(step.preview))}
+              onClick={openPreview}
             >
               <svg aria-hidden="true">
                 <use href="#zoom" />

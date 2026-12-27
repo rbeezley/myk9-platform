@@ -1,11 +1,26 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { BANNED_COPY } from './landingCopy';
 import { HERO_PHOTO_SIZES } from '../heroPhoto';
 import { steps, stories, labels, notes } from '../heartland';
 const appRoot = resolve(__dirname, '../../../../..');
 const publicDir = resolve(appRoot, 'public');
 describe('Heartland trial tour', () => {
+  it('checks copy in every chapter and gallery, including hidden slides', () => {
+    const copy = [
+      ...Object.values(labels),
+      ...Object.values(notes),
+      ...steps.flatMap(({ name, time, title, accent, description }) => [
+        name,
+        time,
+        title,
+        accent,
+        description,
+      ]),
+    ];
+    for (const line of copy) for (const rule of BANNED_COPY) expect(line).not.toMatch(rule);
+  });
   it('opens each preview at its own position and includes all 34 captures', () => {
     expect(steps).toHaveLength(7);
     for (const step of steps) expect(step.slides).toContain(step.preview);

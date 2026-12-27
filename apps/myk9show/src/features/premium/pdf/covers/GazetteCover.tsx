@@ -6,7 +6,14 @@ import { Image, Page, Text, View } from '@react-pdf/renderer';
 import { getRegistry, getRegistrySportName } from '@/features/registries';
 import { gazetteLead, gazetteShortDates } from '@/features/gazette/lead';
 import type { CoverContext } from './coverContext';
-import { coverLogo, coverPhoto, coverTitleSize, offeredNames } from './coverFacts';
+import {
+  coverLogo,
+  coverPhoto,
+  coverTitleSize,
+  offeredNames,
+  coverAllTrialsJudges,
+  coverTrialJudges,
+} from './coverFacts';
 import { compareLevelsByProgression, isKnownLevel } from '../bodies/classOrder';
 import { PdfFooter } from '../PdfFooter';
 
@@ -42,7 +49,6 @@ export function renderGazetteCover(ctx: CoverContext) {
   const dates = gazetteShortDates(data.show.startDate, data.show.endDate);
   // "Friday, March 5, 2027, 8:00 PM Central" sets as "Mar 5" over the rest.
   const close = closes?.match(/^\w+, (\w+) (\d+), (.+)$/);
-  const judges = [...new Set(trials.flatMap(trial => trial.judges.map(judge => judge.name)))];
   const classesDiffer = trials.some(trial => trial.classFees);
   // Long names and a photo take room, so the cover closes up around them.
   const tight =
@@ -191,7 +197,7 @@ export function renderGazetteCover(ctx: CoverContext) {
           {trials.length > MAX_TRIAL_ROWS ? (
             <Text style={{ fontSize: 10 }}>
               {trials.length} trials
-              {judges.length > 0 ? ` · Judges: ${judges.join(', ')}` : ''}
+              {` · ${coverAllTrialsJudges({ data })}`}
             </Text>
           ) : (
             trials.map((trial, i) => (
@@ -200,9 +206,9 @@ export function renderGazetteCover(ctx: CoverContext) {
                 style={{
                   flexDirection: 'row',
                   gap: 8,
-                  paddingVertical: 3,
+                  paddingVertical: tight ? 1 : 3,
                   borderBottomWidth: 0.5,
-                  fontSize: 10,
+                  fontSize: tight ? 9 : 10,
                 }}
               >
                 <View style={{ flex: 0.9 }}>
@@ -212,8 +218,8 @@ export function renderGazetteCover(ctx: CoverContext) {
                 <Text style={{ flex: 1.5 }}>
                   {elementsOf(data.trials[i]?.classes ?? []).join(', ')}
                 </Text>
-                <Text style={{ flex: 1.8, textAlign: 'right', fontStyle: 'italic' }}>
-                  {trial.judges.map(judge => judge.name).join(', ')}
+                <Text style={{ flex: 2.1, textAlign: 'right', fontStyle: 'italic' }}>
+                  {data.trials[i] && coverTrialJudges(data.trials[i])}
                 </Text>
               </View>
             ))

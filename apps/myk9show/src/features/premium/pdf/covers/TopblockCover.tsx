@@ -5,7 +5,13 @@
 import { compareLevelsByProgression } from '../bodies/classOrder';
 import { Image, Page, Text, View } from '@react-pdf/renderer';
 import type { CoverContext } from './coverContext';
-import { coverLogo, coverTitleSize, offeredNames } from './coverFacts';
+import {
+  coverLogo,
+  coverTitleSize,
+  offeredNames,
+  coverAllTrialsJudges,
+  coverTrialJudges,
+} from './coverFacts';
 import { bannerPdfColors } from '../bannerColors';
 import { PdfFooter } from '../PdfFooter';
 
@@ -18,7 +24,6 @@ export function renderTopblockCover(ctx: CoverContext) {
   const logo = coverLogo(ctx);
   const offered = offeredNames(ctx);
   const trials = facts.trials;
-  const judges = [...new Set(trials.flatMap(trial => trial.judges.map(judge => judge.name)))];
   const levels = [...offered.levels].sort((x, y) => compareLevelsByProgression(x, y, data.org));
   const { preEntry, dayOf } = facts.fees;
   const { opens, closes } = facts.entry;
@@ -160,7 +165,7 @@ export function renderTopblockCover(ctx: CoverContext) {
             {trials.length > MAX_TRIAL_ROWS ? (
               <Text>
                 {trials.length} trials
-                {judges.length > 0 ? ` · Judges: ${judges.join(', ')}` : ''}
+                {` · ${coverAllTrialsJudges({ data })}`}
               </Text>
             ) : (
               trials.map((trial, i) => (
@@ -189,7 +194,7 @@ export function renderTopblockCover(ctx: CoverContext) {
                     ].join(', ')}
                   </Text>
                   <Text style={{ flex: 1.2, textAlign: 'right' }}>
-                    {trial.judges.map(judge => judge.name).join(', ')}
+                    {data.trials[i] && coverTrialJudges(data.trials[i])}
                   </Text>
                 </View>
               ))

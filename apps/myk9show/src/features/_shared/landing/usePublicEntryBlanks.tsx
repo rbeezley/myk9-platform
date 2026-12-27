@@ -10,6 +10,8 @@ import { STYLED_ENTRY_BLANK_BY_STYLE } from '@/features/_shared/styledEntryBlank
 import type { ShowOfficial } from '@/hooks/queries/useShowOfficials';
 import { getPublicEntryBlankClasses } from '@/services/database/classes/publicReads';
 import type { Show } from '@/types/show-types';
+import type { ConfirmedJudgeAssignment } from '@/services/database/_shared/judgeNamesByClass';
+import { trialJudgesLabel } from '@/utils/classJudgeDisplay';
 import { CLASS_STATUS, normalizeClassStatus } from '@myk9/core';
 import { usePublicShowJudges } from './publicJudges';
 import type { PaperEntryMethods } from './publicSubmission';
@@ -28,6 +30,34 @@ interface Options {
 
 const isCancelled = (status: string | null | undefined) =>
   normalizeClassStatus(status ?? '') === CLASS_STATUS.CANCELLED;
+
+/**
+ * MYK9-3644: one judge line per trial. A class counts as judged only by an assignment on the
+ * class itself, the public page's own rule.
+ */
+function publicBlankJudges(
+  trialIds: ReadonlySet<string>,
+  classes: ReadonlyArray<{ id: string; trial_id: string }>,
+  assignments: readonly ConfirmedJudgeAssignment[]
+): { trial_id: string; judgeName: string }[] {
+  const judged = new Set(assignments.map(a => a.classId));
+  return [...trialIds].map(trialId => {
+    const own = classes.filter(c => c.trial_id === trialId);
+    const names = assignments.flatMap(a => {
+      // A class assignment counts only while its class is still offered.
+      const here = a.classId ? own.some(c => c.id === a.classId) : a.trialId === trialId;
+      const name = `${a.firstName ?? ''} ${a.lastName ?? ''}`.trim();
+      return here && name ? [name] : [];
+    });
+    return {
+      trial_id: trialId,
+      judgeName: trialJudgesLabel(
+        [...new Set(names)].join(', '),
+        own.some(c => !judged.has(c.id))
+      ),
+    };
+  });
+}
 
 /**
  * The blank entry form downloads for the public show page, one per sanctioning body. Empty until
@@ -87,12 +117,13 @@ export function usePublicEntryBlanks({
           show: toBlankShow({ ...show, entryWindowTimeZone: timeZone }),
           trials: toBlankTrials(own),
           classes: offered.filter(c => ownIds.has(c.trial_id)),
-          judges: (judges.data ?? []).flatMap(a => {
-            const judgeName = `${a.firstName ?? ''} ${a.lastName ?? ''}`.trim();
-            // A class assignment counts only while its class is still offered.
-            const trialId = a.classId ? offered.find(c => c.id === a.classId)?.trial_id : a.trialId;
-            return trialId && judgeName ? [{ trial_id: trialId, judgeName }] : [];
-          }),
+          judges: judges.data
+            ? publicBlankJudges(
+                ownIds,
+                offered.filter(c => ownIds.has(c.trial_id)),
+                judges.data
+              )
+            : [],
           club: { name: show.clubName?.trim() || show.name },
           secretary: {
             name: secretaryName || null,

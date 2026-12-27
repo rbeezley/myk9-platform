@@ -270,7 +270,8 @@ describe('buildRegistrationEntryBlankDownloads — one blank per dog', () => {
     >[0]['handlerAssignments'] = {},
     judgeOfB?: string,
     alsoRex: string[] = [],
-    paymentMethod: 'check' | 'waived' = 'check'
+    paymentMethod: 'check' | 'waived' = 'check',
+    unjudged: string[] = []
   ) =>
     buildRegistrationEntryBlankDownloads({
       show: { id: 'show-1', name: 'Show', startDate: '2026-08-08', endDate: '2026-08-09' },
@@ -297,6 +298,7 @@ describe('buildRegistrationEntryBlankDownloads — one blank per dog', () => {
       people: [],
       handlerAssignments,
       paymentMethod,
+      unjudgedClassIds: new Set(unjudged),
     });
 
   it('carries every class and the full total, including a class with no judge yet', () => {
@@ -421,6 +423,29 @@ describe('buildRegistrationEntryBlankDownloads — one blank per dog', () => {
     expect(downloads[0]?.options.judges).toContainEqual({
       trial_id: 'akc-1',
       judgeName: 'Judge One / Judge Four',
+    });
+  });
+
+  // MYK9-3644
+  it('says some are to be announced when a class is known to have no judge', () => {
+    const { downloads } = build(['b'], {}, undefined, [], 'check', ['b', 'u']);
+
+    expect(downloads[0]?.options.judges).toContainEqual({
+      trial_id: 'akc-1',
+      judgeName: 'Judge One / Judge Four, some to be announced',
+    });
+    expect(downloads[0]?.options.judges).toContainEqual({
+      trial_id: 'ukc-1',
+      judgeName: 'Judge to be announced',
+    });
+  });
+
+  it('names only the dog’s own judge when its classes are judged and another is not', () => {
+    const { downloads } = build(['a'], {}, undefined, [], 'check', ['b']);
+
+    expect(downloads[0]?.options.judges).toContainEqual({
+      trial_id: 'akc-1',
+      judgeName: 'Judge One',
     });
   });
 

@@ -1,6 +1,8 @@
 /** MYK9-3369: the few lines the Poster and Magazine covers set large, read from the premium facts. */
 import type { CoverContext } from './coverContext';
 import { pdfCanDraw } from '../../coverImageDataUrl';
+import { formatPremiumClassLabel } from '../../premiumClassLabel';
+import { trialJudgesLabel } from '@/utils/classJudgeDisplay';
 
 export interface CoverFact {
   label: string;
@@ -40,6 +42,34 @@ export function coverFactRows({ facts }: CoverContext): CoverFact[] {
 export function trialCountLabel({ facts }: CoverContext): string {
   const n = facts.trials.length;
   return n === 0 ? '' : `${n} ${n === 1 ? 'trial' : 'trials'}`;
+}
+
+type CoverTrial = CoverContext['data']['trials'][number];
+
+/** A judge who lists no classes judges every class of the trial (as the judge grid reads it). */
+function hasUnjudgedClass({ judges, classes }: CoverTrial): boolean {
+  return classes.some(cls => {
+    const label = formatPremiumClassLabel(cls);
+    return !judges.some(j => !j.classes?.length || j.classes.includes(label));
+  });
+}
+
+const judgeNames = (trials: CoverTrial[]) =>
+  [...new Set(trials.flatMap(trial => trial.judges.map(judge => judge.name)))].join(', ');
+
+/** MYK9-3644: one trial's judge line on a cover's "Trials and judges" rows. */
+export function coverTrialJudges(trial: CoverTrial): string {
+  return trialJudgesLabel(judgeNames([trial]), hasUnjudgedClass(trial));
+}
+
+/** The one line a cover prints instead of rows when there are too many trials. */
+export function coverAllTrialsJudges({ data }: Pick<CoverContext, 'data'>): string {
+  const names = judgeNames(data.trials);
+  const label = trialJudgesLabel(
+    names,
+    data.trials.some(trial => !trial.judges.length || hasUnjudgedClass(trial))
+  );
+  return names ? `Judges: ${label}` : label;
 }
 
 /** Elements in the order the trials list them, and every level offered. */

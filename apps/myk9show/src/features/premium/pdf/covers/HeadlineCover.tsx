@@ -6,7 +6,14 @@ import { Image, Page, Text, View } from '@react-pdf/renderer';
 import { getRegistry, getRegistrySportName } from '@/features/registries';
 import { gazetteShortDates } from '@/features/gazette/lead';
 import type { CoverContext } from './coverContext';
-import { coverLogo, coverPhoto, coverTitleSize, offeredNames } from './coverFacts';
+import {
+  coverLogo,
+  coverPhoto,
+  coverTitleSize,
+  offeredNames,
+  coverAllTrialsJudges,
+  coverTrialJudges,
+} from './coverFacts';
 import { compareLevelsByProgression, isKnownLevel } from '../bodies/classOrder';
 import { PdfFooter } from '../PdfFooter';
 
@@ -55,7 +62,6 @@ export function renderHeadlineCover(ctx: CoverContext) {
     .filter(Boolean)
     .join(' · ');
   const dates = gazetteShortDates(data.show.startDate, data.show.endDate);
-  const judges = [...new Set(trials.flatMap(trial => trial.judges.map(judge => judge.name)))];
   const classesDiffer = trials.some(trial => trial.classFees);
   // Long names and a photo take room, so the cover closes up around them.
   const tight =
@@ -192,7 +198,7 @@ export function renderHeadlineCover(ctx: CoverContext) {
           {count > MAX_TRIAL_ROWS ? (
             <Text style={{ marginTop: 4 }}>
               {count} trials
-              {judges.length > 0 ? ` · Judges: ${judges.join(', ')}` : ''}
+              {` · ${coverAllTrialsJudges({ data })}`}
             </Text>
           ) : (
             trials.map((trial, i) => (
@@ -214,7 +220,7 @@ export function renderHeadlineCover(ctx: CoverContext) {
                   {elementsOf(data.trials[i]?.classes ?? []).join(', ')}
                 </Text>
                 <Text style={{ flex: 1.3, textAlign: 'right' }}>
-                  {trial.judges.map(judge => judge.name).join(', ')}
+                  {data.trials[i] && coverTrialJudges(data.trials[i])}
                 </Text>
               </View>
             ))

@@ -1,5 +1,6 @@
 import { offeredDayOfFee } from '@/features/_shared/dayOfFee';
 import { getTrialRegistry } from '@/features/registries';
+import { trialJudgesLabel } from '@/utils/classJudgeDisplay';
 import type { BuildEntryBlankOptions } from '@/features/heritage/entry-blank/buildEntryBlankProps';
 import type { EntryBlankProps } from '@/features/heritage/entry-blank/types';
 import type { EntrySubmissionOutcome } from '@/services/database/entries';
@@ -117,6 +118,8 @@ interface BuildRegistrationEntryBlankDownloadsInput {
   outcomes: readonly EntrySubmissionOutcome[] | undefined;
   handlerAssignments: Readonly<Record<string, HandlerInfo>>;
   paymentMethod: PaymentMethod | undefined;
+  /** MYK9-3644: classes known to have no judge. A class merely unread is left out. */
+  unjudgedClassIds?: ReadonlySet<string> | undefined;
 }
 
 function parseOptionalNumber(value: string | number | null | undefined): number | null {
@@ -193,24 +196,36 @@ function isAssignedJudge(name: string | null | undefined): name is string {
   return Boolean(normalized && normalized !== 'tbd' && normalized !== 'unknown judge');
 }
 
-/** The judges of the entered classes in a trial, else every judge assigned to that trial. */
+/**
+ * The judges of the entered classes in a trial, else every judge assigned to that trial.
+ * Only a class in `unjudged` is known to have none; any other blank name is unread, so nothing
+ * is claimed about it (MYK9-3644).
+ */
 function trialJudgeName(
   trialId: string,
   entered: readonly ClassSource[],
-  classes: readonly ClassSource[]
+  classes: readonly ClassSource[],
+  unjudged: ReadonlySet<string>
 ): string | null {
+  const inTrial = (list: readonly ClassSource[]) => list.filter(c => c.trialId === trialId);
   const namesIn = (list: readonly ClassSource[]) => [
     ...new Set(
-      list
-        .filter(classItem => classItem.trialId === trialId)
+      inTrial(list)
         .map(classItem => classItem.judge?.trim())
         .filter(isAssignedJudge)
     ),
   ];
   // One entered class still without a judge could be anyone's, so name them all.
-  const unjudged = entered.some(c => c.trialId === trialId && !isAssignedJudge(c.judge?.trim()));
-  const own = unjudged ? [] : namesIn(entered);
-  return (own.length ? own : namesIn(classes)).join(' / ') || null;
+  const open = inTrial(entered).filter(c => !isAssignedJudge(c.judge?.trim()));
+  const own = open.length ? [] : namesIn(entered);
+  if (own.length) return own.join(' / ');
+  const names = namesIn(classes).join(' / ');
+  const all = inTrial(classes);
+  if (!names && !(all.length && all.every(c => unjudged.has(c.id)))) return null;
+  return trialJudgesLabel(
+    names,
+    all.some(c => unjudged.has(c.id))
+  );
 }
 
 interface BlankGroup {
@@ -266,6 +281,7 @@ export function buildRegistrationEntryBlankDownloads(
   const downloads: RegistrationEntryBlankDownload[] = [];
   const unavailable: UnavailableRegistrationEntryBlank[] = [];
   const currentShow = input.show;
+  const unjudged = input.unjudgedClassIds ?? new Set<string>();
   const groups = new Map<string, BlankGroup>();
   // A dog with any class we cannot assemble gets no blank: a partial one would print a
   // short class list and a short total.
@@ -317,7 +333,7 @@ export function buildRegistrationEntryBlankDownloads(
     const registrySuffix = new Set(dogGroups.map(group => group.registryId)).size > 1;
     const handlerSuffix = new Set(dogGroups.map(group => group.handler?.handlerName)).size > 1;
     const judges = showTrials.flatMap(showTrial => {
-      const judgeName = trialJudgeName(showTrial.id, entered, showClasses);
+      const judgeName = trialJudgeName(showTrial.id, entered, showClasses, unjudged);
       return judgeName ? [{ trial_id: showTrial.id, judgeName }] : [];
     });
 

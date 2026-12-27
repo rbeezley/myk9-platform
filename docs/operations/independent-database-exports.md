@@ -118,7 +118,8 @@ used the scoped S3 credentials.
    the export prefix and delete only after an approved retention review. Do not grant public
    access. Create a random 32-byte encryption key and store it as
    `MYK9_EXPORT_ENCRYPTION_KEY`; keep a separately controlled recovery copy.
-5. Add the GitHub repository secrets/variables named by the workflow, run one manual export,
+5. Add the GitHub repository secrets/variables named by the workflow (the database password is a
+   secret of the `production-database` environment, which only `main` may use; MYK9-3504), run one manual export,
    inspect only metadata and checksums, and verify no secret appears in logs.
 6. Download one encrypted export into a disposable destination, decrypt it, restore it with
    `pg_restore`/`psql`, and verify core row counts, Auth metadata, RLS/policies, grants, and a

@@ -57,7 +57,7 @@
     "qa:golden-replay": "bash scripts/qa/run-golden-replay.sh",
     "qa:golden-replay:build": "tsx scripts/qa/golden-replay/build.ts",
     "qa:golden-replay:test": "vitest run scripts/qa/golden-replay/build.test.ts",
-    "qa:types-drift:test": "vitest run scripts/qa/supabase-types-drift.test.ts",
+    "qa:types-drift:test": "vitest run scripts/qa/supabase-types-drift.test.ts scripts/qa/db-password-environment.test.ts",
     "qa:migrations:guard:test": "vitest run scripts/qa/migration-version-guard.test.ts scripts/qa/migration-version-guard.provenance.test.ts scripts/qa/db-push-sweep.test.ts",
     "qa:bulk-pii": "tsx scripts/qa/check-bulk-pii.ts",
     "qa:prompt-parity": "tsx scripts/qa/check-prompt-parity.ts",

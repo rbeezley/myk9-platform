@@ -296,10 +296,10 @@ describe('manual distributed load workflow', () => {
   });
 
   it('approval-gates the preparation job once and offers a realistic preparation window', () => {
-    // One `environment:` key in the whole workflow, on the preparation job. A step series
+    // One reviewed environment in the whole workflow, on the preparation job. A step series
     // (MYK9-3026) never bypasses it in code; the owner switches the reviewer rule off by hand.
-    expect(workflow.match(/^ +environment:/gm)).toHaveLength(1);
-    expect(workflow).toContain('environment: load-rehearsal');
+    // The later jobs name the unreviewed password environment (MYK9-3504).
+    expect(workflow.match(/^ +environment: load-rehearsal$/gm)).toHaveLength(1);
     expect(workflow).toContain("default: '25'");
     expect(workflow).toContain("- '25'");
     expect(workflow).toContain("- '35'");

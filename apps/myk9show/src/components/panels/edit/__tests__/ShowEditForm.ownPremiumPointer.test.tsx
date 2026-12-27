@@ -1,6 +1,4 @@
-import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { ShowEditTab } from '@/components/shows/showEditRoutes';
 import { render, screen, waitFor } from '@/test/utils/testUtils';
 
 vi.mock('@/hooks/useAuthContext', () => ({
@@ -65,15 +63,16 @@ vi.mock('@/hooks/mutations/useShowSettingsMutations', () => ({
 import { EditPanelContext, type EditPanelContextValue } from '../useEditPanel';
 import { ShowEditForm } from '../ShowEditForm';
 
+const AT_PREMIUM = { section: 'premium' as const };
+
 function Harness() {
-  const [tab, setTab] = useState<ShowEditTab>('premium');
   const value = {
     data: { id: 'show-1', organization: 'AKC', assignedJudges: [], trials: [] },
     form: { setValue: vi.fn() },
   } as unknown as EditPanelContextValue;
   return (
     <EditPanelContext.Provider value={value}>
-      <ShowEditForm activeTab={tab} onTabChange={setTab} />
+      <ShowEditForm sectionRequest={AT_PREMIUM} />
     </EditPanelContext.Provider>
   );
 }

@@ -196,7 +196,7 @@ const WaitlistManagementPage: React.FC<WaitlistManagementPageProps> = ({ showId 
           window, mail-in hold
         </Link>
         <p className="text-muted-foreground">
-          These settings are in Edit show, on the Waitlist &amp; draw tab.
+          These settings are in Edit show, under Waitlist &amp; draw.
         </p>
       </div>
 

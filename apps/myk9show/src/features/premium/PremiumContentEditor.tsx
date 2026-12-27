@@ -14,13 +14,14 @@ import { useLogPremiumGeneration } from '../../hooks/queries/usePremiumGeneratio
 import { useUpdatePremiumTemplate } from '../../hooks/queries/usePremiumTemplates';
 import { uploadShowCover } from '../../services/imageUploadService';
 import { computePremiumDiff } from './logPremiumGeneration';
-import { coverFileToDataUrl, pdfCanDraw, resolvePdfCoverImageSrc } from './coverImageDataUrl';
+import { coverFileToDataUrl, pdfCanDraw } from './coverImageDataUrl';
+import { useResolvedPdfCover } from './useResolvedPdfCover';
 import { withGenerationTimeout } from './withGenerationTimeout';
 import { stripPlaceholderNarratives } from './premiumNarratives';
 import { PremiumPdfPreviewOverlay } from './PremiumPdfPreviewOverlay';
 import { cachedDraftFor, withFreshFacts, type PremiumDraftCache } from './premiumDraftCache';
 import { buildFinalPremium } from './buildFinalPremium';
-import { usePremiumDraftSync } from './usePremiumDraftSync';
+import { usePremiumDraftSync, usePremiumReport } from './usePremiumDraftSync';
 import type { GeneratedPremium, PremiumStyle } from '../../types/premium-types';
 
 interface PremiumContentEditorProps {
@@ -29,6 +30,10 @@ interface PremiumContentEditorProps {
   showOrg: 'AKC' | 'UKC' | 'ASCA' | null;
   style?: PremiumStyle;
   active?: boolean;
+  /** False once the secretary has moved elsewhere on a page that keeps the editor mounted. */
+  onScreen?: boolean;
+  /** Documents are asked for on Save, so the premium stays in the form off screen too. */
+  keepInForm?: boolean;
   initialPremium?: GeneratedPremium;
   deferGeneration?: boolean;
   /** Why generating is held (MYK9-2213); disables Regenerate and shows this line. */
@@ -54,6 +59,8 @@ export function PremiumContentEditor({
   showOrg,
   style,
   active = true,
+  onScreen = true,
+  keepInForm = false,
   initialPremium,
   deferGeneration = false,
   regenerateBlockedReason,
@@ -163,6 +170,12 @@ export function PremiumContentEditor({
     }
   }, [generate, setBuilt, showId]);
 
+  // MYK9-3657: the editor stays mounted on the Edit show page, so coming back to it takes the
+  // facts read then, as a remount used to.
+  useEffect(() => {
+    if (onScreen) factsPendingRef.current = true;
+  }, [onScreen]);
+
   useEffect(() => {
     // A request in flight owns the draft; this must not populate over it or clear its flag.
     if (!active || !initialPremium || latestRequestRef.current !== 0) return;
@@ -205,15 +218,14 @@ export function PremiumContentEditor({
     showOrg,
   ]);
 
-  usePremiumDraftSync(
-    draftCache,
-    active,
-    { showId, original, supplemental, narratives, generationError, inkSaver },
-    () => {
-      onPremiumChangeRef.current?.(undefined);
-      onInkSaverChangeRef.current?.(false);
-    }
-  );
+  usePremiumDraftSync(draftCache, {
+    showId,
+    original,
+    supplemental,
+    narratives,
+    generationError,
+    inkSaver,
+  });
 
   useEffect(() => {
     if (active || draftCache) return;
@@ -297,30 +309,14 @@ export function PremiumContentEditor({
     }
   }, [original?.templateId, supplemental?.coverImageUrl, updateTemplateMutation]);
 
-  useEffect(() => {
-    let cancelled = false;
-    const coverImageUrl = supplemental?.coverImageUrl ?? null;
-    if (!coverImageUrl) {
-      setPdfCoverImageSrc(null);
-      setPdfCoverImageRemoteUrl(null);
-      setCoverImageResolveFailed(false);
-      return;
-    }
-    if (coverImageUrl === pdfCoverImageRemoteUrl && pdfCoverImageSrc?.startsWith('data:')) {
-      setCoverImageResolveFailed(false);
-      return;
-    }
-    setCoverImageResolveFailed(false);
-    void resolvePdfCoverImageSrc(coverImageUrl).then(src => {
-      if (cancelled) return;
-      setPdfCoverImageSrc(src);
-      setPdfCoverImageRemoteUrl(src ? coverImageUrl : null);
-      setCoverImageResolveFailed(!src);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [pdfCoverImageRemoteUrl, pdfCoverImageSrc, supplemental?.coverImageUrl]);
+  useResolvedPdfCover({
+    coverImageUrl: supplemental?.coverImageUrl ?? null,
+    src: pdfCoverImageSrc,
+    remoteUrl: pdfCoverImageRemoteUrl,
+    setSrc: setPdfCoverImageSrc,
+    setRemoteUrl: setPdfCoverImageRemoteUrl,
+    setFailed: setCoverImageResolveFailed,
+  });
 
   async function handleDownloaded() {
     if (!original || !supplemental || !narratives) return;
@@ -353,14 +349,14 @@ export function PremiumContentEditor({
         : null,
     [original, supplemental, narratives, style, pdfCoverImageSrc, pdfCoverImageRemoteUrl]
   );
-  useEffect(() => {
-    onPremiumChangeRef.current?.(finalPremium ?? undefined);
-  }, [finalPremium]);
+  usePremiumReport(draftCache, {
+    onScreen: active && (onScreen || keepInForm),
+    state: { supplemental, narratives, inkSaver },
+    finalPremium,
+    onPremiumChange: onPremiumChangeRef,
+    onInkSaverChange: onInkSaverChangeRef,
+  });
   usePremiumContentEdited(supplemental, narratives, onEditedChange, draftCache);
-
-  useEffect(() => {
-    onInkSaverChangeRef.current?.(inkSaver);
-  }, [inkSaver]);
 
   return (
     <>

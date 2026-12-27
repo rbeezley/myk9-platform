@@ -79,5 +79,5 @@ export async function grantShowOfficials({
 export function officialsDeferredOfflineMessage(count: number): string {
   return `Show saved on this device. ${count} official assignment${
     count === 1 ? '' : 's'
-  } still need to be made — open the show’s Officials tab once you’re back online.`;
+  } still need to be made — open Officials in Edit show once you’re back online.`;
 }

@@ -34,11 +34,58 @@ function renderPanel(organization: string, onSave = vi.fn(async () => undefined)
 }
 
 describe('trialEventNumberRules', () => {
-  it('hides the event number for UKC, requires it for AKC, and keeps it optional elsewhere', () => {
-    expect(trialEventNumberRules('UKC')).toEqual({ show: false, required: false });
-    expect(trialEventNumberRules('AKC')).toEqual({ show: true, required: true });
-    expect(trialEventNumberRules('ASCA')).toEqual({ show: true, required: false });
-    expect(trialEventNumberRules(undefined)).toEqual({ show: true, required: true });
+  it('hides the event number for UKC and only reminds for AKC or an unknown organization', () => {
+    expect(trialEventNumberRules('UKC')).toEqual({ show: false, remind: false });
+    expect(trialEventNumberRules('AKC')).toEqual({ show: true, remind: true });
+    expect(trialEventNumberRules('ASCA')).toEqual({ show: true, remind: false });
+    expect(trialEventNumberRules(undefined)).toEqual({ show: true, remind: true });
+  });
+});
+
+describe('TrialEditPanel with blank numbers (MYK9-3658)', () => {
+  const save = () => screen.getAllByRole('button', { name: /save changes/i })[0]!;
+
+  function renderBlank(trialNumber: string, onSave = vi.fn(async () => undefined)) {
+    return render(
+      <TrialEditPanel
+        open
+        onClose={vi.fn()}
+        trialId="trial-1"
+        trialName="Saturday AM"
+        initialTrialData={{ ...initialTrialData, trialNumber }}
+        organization="AKC"
+        onSave={onSave}
+      />
+    );
+  }
+
+  it('saves a new start time on an AKC trial with no numbers, and leaves the number unsent', async () => {
+    const onSave = vi.fn(async () => undefined);
+    const { user } = renderBlank('', onSave);
+    expect(screen.getByText(/this trial has no number yet/i)).toBeInTheDocument();
+    expect(screen.getByText(/add it when it is assigned/i)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('tab', { name: /scheduling/i }));
+    await user.click(await screen.findByRole('button', { name: 'Clear Actual Start' }));
+    await user.click(save());
+
+    await waitFor(() => expect(onSave).toHaveBeenCalled());
+    expect(onSave).toHaveBeenCalledWith(
+      expect.objectContaining({ timeStarted: '', eventNumber: '' })
+    );
+    expect(onSave).toHaveBeenCalledWith(
+      expect.not.objectContaining({ trialNumber: expect.anything() })
+    );
+  });
+
+  it('still refuses to erase a number the trial already has', async () => {
+    const onSave = vi.fn(async () => undefined);
+    const { user } = renderBlank('1', onSave);
+    await user.clear(screen.getByLabelText(/trial number/i));
+    await user.click(save());
+
+    expect(await screen.findByText('Please enter a trial number')).toBeInTheDocument();
+    expect(onSave).not.toHaveBeenCalled();
   });
 });
 

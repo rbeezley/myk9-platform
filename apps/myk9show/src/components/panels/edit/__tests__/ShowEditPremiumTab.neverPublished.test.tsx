@@ -73,6 +73,7 @@ describe('ShowEditPremiumTab on a never-published draft (MYK9-2285)', () => {
         showOrg="AKC"
         savedOrganization="AKC"
         isActive
+        isCurrent
         handleCheckboxChange={vi.fn(() => vi.fn())}
         handleValueChange={vi.fn(() => vi.fn())}
       />

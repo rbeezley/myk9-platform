@@ -94,14 +94,8 @@ export const TrialConfigurationStep: React.FC<TrialConfigurationStepProps> = ({
         newErrors[`${prefix}-startTime`] = trialStartTimeMessage(startTimeIssue);
       }
 
-      // Event number required for AKC (needed for XML export); optional for UKC/Other
       if (!trial.trialType) {
         newErrors[`${prefix}-trialType`] = 'Please select a trial type';
-      }
-
-      if (submitted && show.organization === 'AKC' && !trial.eventNumber?.trim()) {
-        newErrors[`${prefix}-eventNumber`] =
-          'Please enter an event number (required for AKC events)';
       }
     });
 
@@ -351,7 +345,6 @@ export const TrialConfigurationStep: React.FC<TrialConfigurationStepProps> = ({
                             className="flex items-center gap-1.5"
                           >
                             Event Number
-                            {show.organization === 'AKC' && <RequiredMark />}
                             <TooltipProvider>
                               <Tooltip>
                                 <TooltipTrigger asChild>
@@ -360,7 +353,7 @@ export const TrialConfigurationStep: React.FC<TrialConfigurationStepProps> = ({
                                 <TooltipContent side="top" className="max-w-xs">
                                   <p>
                                     {show.organization === 'AKC'
-                                      ? 'Required for AKC events. Needed for the AKC XML results submission. Assigned by AKC when you apply for the event.'
+                                      ? 'Assigned by AKC. It can stay blank for now, but results cannot be sent to AKC without it.'
                                       : 'The number assigned to this trial by the sanctioning organization. Optional for non-AKC events.'}
                                   </p>
                                 </TooltipContent>
@@ -373,11 +366,10 @@ export const TrialConfigurationStep: React.FC<TrialConfigurationStepProps> = ({
                             onChange={e => updateTrial(trial.id, { eventNumber: e.target.value })}
                             placeholder={
                               show.organization === 'AKC'
-                                ? 'Required: AKC event number'
+                                ? 'AKC event number, if assigned'
                                 : 'Optional event number'
                             }
                             className="h-10"
-                            required={show.organization === 'AKC'}
                             {...fieldErrorControlProps(
                               trialFieldId(trial.id, 'eventNumber'),
                               errors[`trial-${index}-eventNumber`]
@@ -387,6 +379,11 @@ export const TrialConfigurationStep: React.FC<TrialConfigurationStepProps> = ({
                             field={trialFieldId(trial.id, 'eventNumber')}
                             message={errors[`trial-${index}-eventNumber`]}
                           />
+                          {show.organization === 'AKC' && !trial.eventNumber?.trim() && (
+                            <p className="text-sm text-muted-foreground">
+                              Not assigned yet? Leave it blank and add it in Edit trial later.
+                            </p>
+                          )}
                         </div>
                       )}
                     </div>

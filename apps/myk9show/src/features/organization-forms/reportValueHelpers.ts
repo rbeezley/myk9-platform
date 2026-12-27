@@ -10,6 +10,7 @@ export function formattedTrialDate(props: ReportProps): string | undefined {
   return props.trial?.date ? formatReportDate(props.trial.date) : undefined;
 }
 
+/** Never the trial number: a form with no event number yet leaves the box blank (MYK9-3658). */
 export function trialEventNumber(props: ReportProps): string | undefined {
-  return textOrUndefined(props.trial?.eventNumber) ?? textOrUndefined(props.trial?.trialNumber);
+  return textOrUndefined(props.trial?.eventNumber);
 }

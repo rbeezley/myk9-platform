@@ -19,7 +19,7 @@ export const SHOW_EDIT_LABEL = 'Edit show';
 /** Query param naming the tab the Edit panel should open on. */
 export const SHOW_EDIT_TAB_PARAM = 'editTab';
 
-/** Tabs the Edit panel can be deep-linked to. Must match `ShowEditForm`'s tab values. */
+/** Tabs the Edit panel can be deep-linked to. Must match the ids in `SHOW_EDIT_SECTIONS`. */
 export const SHOW_EDIT_TABS = [
   'basic',
   'personnel',
@@ -37,9 +37,8 @@ export const DEFAULT_SHOW_EDIT_TAB: ShowEditTab = 'basic';
 /**
  * Read the requested tab, ignoring anything unrecognised.
  *
- * An unknown value falls back to the default rather than being passed through: the tab
- * value comes from a URL anyone can edit, and `Tabs` given a value with no matching
- * `TabsContent` renders an empty panel — which would read as a broken editor.
+ * An unknown value falls back to the default rather than being passed through: it comes from a
+ * URL anyone can edit, and there is no section to scroll to for it.
  */
 export function normalizeShowEditTab(raw: string | null | undefined): ShowEditTab {
   return (SHOW_EDIT_TABS as readonly string[]).includes(raw ?? '')

@@ -60,7 +60,7 @@ function renderPanel(onClose: () => void, onSave: () => void) {
           schema={schema}
           onSave={onSave}
         >
-          <ShowEditForm activeTab="judges" onTabChange={() => {}} />
+          <ShowEditForm />
         </EditPanelWrapper>
       </MemoryRouter>
     </QueryClientProvider>
@@ -72,7 +72,7 @@ async function fillForm(user: ReturnType<typeof userEvent.setup>) {
   await user.type(screen.getByLabelText(/first name/i), 'Jane');
   await user.type(screen.getByLabelText(/last name/i), 'Doe');
   await user.type(screen.getByLabelText(/judge number/i), '98234');
-  await user.type(screen.getByLabelText(/email/i), 'jane@example.com');
+  await user.type(screen.getByRole('textbox', { name: /^email/i }), 'jane@example.com');
 }
 
 describe('Add-judge dialog inside the real edit panel (MYK9-908)', () => {

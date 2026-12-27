@@ -58,7 +58,7 @@ describe('TrialConfigurationStep: errors sit beside their field', () => {
     vi.clearAllMocks();
   });
 
-  it('shows a missing trial type and AKC event number under their own fields, with no summary box', () => {
+  it('shows a missing trial type under its field, and only reminds about a blank AKC event number', () => {
     renderStep([trial({ id: 't1', trialType: undefined, eventNumber: '' })]);
 
     const type = screen.getByRole('combobox', { name: /trial type/i });
@@ -68,9 +68,8 @@ describe('TrialConfigurationStep: errors sit beside their field', () => {
     expect(type).toHaveAccessibleDescription('Please select a trial type');
 
     const eventNumber = screen.getByRole('textbox', { name: /event number/i });
-    const eventCallout = screen.getByText('Please enter an event number (required for AKC events)');
-    expect(eventNumber.parentElement).toContainElement(eventCallout);
-    expect(eventNumber).toHaveAttribute('aria-invalid', 'true');
+    expect(eventNumber.parentElement).toContainElement(screen.getByText(/not assigned yet/i));
+    expect(eventNumber).not.toHaveAttribute('aria-invalid', 'true');
 
     expect(screen.queryByText(/please fix the following errors/i)).not.toBeInTheDocument();
   });

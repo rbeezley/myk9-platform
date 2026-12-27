@@ -8,7 +8,7 @@ import { FileText, Palette } from 'lucide-react';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
-import { TabsContent } from '@/components/ui/tabs';
+import { PanelSection } from './sections/PanelSections';
 import { OwnPremiumPointer } from './OwnPremiumPointer';
 import { usePublishedExperienceContent } from '@/features/experience/usePublishedExperienceContent';
 import { PremiumContentEditor } from '@/features/premium/PremiumContentEditor';
@@ -41,6 +41,8 @@ interface ShowEditPremiumTabProps {
   /** The show as saved, to tell whether a narrative input has unsaved changes (MYK9-2280). */
   savedFormData?: ShowEditFormData | undefined;
   isActive: boolean;
+  /** Whether it is the section she is looking at; an unedited premium only counts then. */
+  isCurrent: boolean;
   handleCheckboxChange: (field: keyof ShowEditFormData) => (checked: boolean) => void;
   handleValueChange: <K extends keyof ShowEditFormData>(
     field: K
@@ -60,6 +62,7 @@ export function ShowEditPremiumTab({
   savedOrganization,
   savedFormData,
   isActive,
+  isCurrent,
   handleCheckboxChange,
   handleValueChange,
   onPremiumPendingChange,
@@ -98,7 +101,8 @@ export function ShowEditPremiumTab({
   const hasPublishedContent = publishedContent !== null;
   const { data: serverFacts, isLoading: factsLoading } = usePremiumFacts(
     showId,
-    isActive && Boolean(showOrg) && hasPublishedContent
+    // Asked again each time she comes back, so a fact changed elsewhere on the page is not stale.
+    isActive && isCurrent && Boolean(showOrg) && hasPublishedContent
   );
   // MYK9-2216: changing the organization invalidates the stored premium. Until the change is saved
   // and the premium regenerated, no premium text is carried over, so old-organization narratives
@@ -162,103 +166,107 @@ export function ShowEditPremiumTab({
     : undefined;
 
   return (
-    <TabsContent
-      value="premium"
-      className="space-y-6 animate-in slide-in-from-bottom-2 duration-300 ease-out"
-    >
-      {hasShowId && onGoToOwnPremium && <OwnPremiumPointer onGoToSwitch={onGoToOwnPremium} />}
+    // Tall before it loads, so scrolling can always bring it up to become current.
+    <PanelSection section="premium" aria-label="Premium" className="min-h-[80vh]">
+      {/* Mounted when first reached: it reads the show and builds the premium. */}
+      {!isActive ? null : (
+        <>
+          {hasShowId && onGoToOwnPremium && <OwnPremiumPointer onGoToSwitch={onGoToOwnPremium} />}
 
-      <Card className="transition-all duration-200 hover:shadow-md hover:shadow-primary/5">
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Palette className="h-5 w-5" />
-            Premium style
-          </CardTitle>
-          <p className="text-sm text-muted-foreground">
-            Sets the look and feel for the premium list, landing page, entry form, and confirmation
-            email.
-          </p>
-        </CardHeader>
-        <CardContent>
-          {/* Saves at once: the style is not part of this form's own save. */}
-          {showId ? (
-            <ShowStyleControl showId={showId} />
-          ) : (
-            <Alert>
-              <AlertDescription>
-                Save the show first to choose a presentation style.
-              </AlertDescription>
-            </Alert>
+          <Card className="transition-all duration-200 hover:shadow-md hover:shadow-primary/5">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Palette className="h-5 w-5" />
+                Premium style
+              </CardTitle>
+              <p className="text-sm text-muted-foreground">
+                Sets the look and feel for the premium list, landing page, entry form, and
+                confirmation email.
+              </p>
+            </CardHeader>
+            <CardContent>
+              {/* Saves at once: the style is not part of this form's own save. */}
+              {showId ? (
+                <ShowStyleControl showId={showId} />
+              ) : (
+                <Alert>
+                  <AlertDescription>
+                    Save the show first to choose a presentation style.
+                  </AlertDescription>
+                </Alert>
+              )}
+              <label className="mt-4 flex items-start gap-3 rounded-md border p-3 cursor-pointer">
+                <Checkbox
+                  aria-label="Generate exhibitor documents on save"
+                  checked={Boolean(data.publishExperience)}
+                  onCheckedChange={checked =>
+                    handleCheckboxChange('publishExperience')(Boolean(checked))
+                  }
+                />
+                <span>
+                  <span className="block text-sm font-medium">
+                    Generate exhibitor documents on save
+                  </span>
+                  <span className="block text-xs text-muted-foreground">
+                    When you save, publish the premium list, landing page, entry form, and
+                    confirmation email from this Experience configuration.
+                  </span>
+                </span>
+              </label>
+            </CardContent>
+          </Card>
+
+          {clubId && <ShowEditVenueDetailsCard clubId={clubId} />}
+
+          {showOrg === 'ASCA' && (
+            <ShowAscaFactsCard data={data} handleValueChange={handleValueChange} />
           )}
-          <label className="mt-4 flex items-start gap-3 rounded-md border p-3 cursor-pointer">
-            <Checkbox
-              aria-label="Generate exhibitor documents on save"
-              checked={Boolean(data.publishExperience)}
-              onCheckedChange={checked =>
-                handleCheckboxChange('publishExperience')(Boolean(checked))
-              }
-            />
-            <span>
-              <span className="block text-sm font-medium">
-                Generate exhibitor documents on save
-              </span>
-              <span className="block text-xs text-muted-foreground">
-                When you save, publish the premium list, landing page, entry form, and confirmation
-                email from this Experience configuration.
-              </span>
-            </span>
-          </label>
-        </CardContent>
-      </Card>
 
-      {clubId && <ShowEditVenueDetailsCard clubId={clubId} />}
-
-      {showOrg === 'ASCA' && (
-        <ShowAscaFactsCard data={data} handleValueChange={handleValueChange} />
+          <Card className="transition-all duration-200 hover:shadow-md hover:shadow-primary/5">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <FileText className="h-5 w-5" />
+                Shared Show Content
+              </CardTitle>
+              <p className="text-sm text-muted-foreground">
+                Review generated narratives and supplemental details used across the premium list,
+                landing page, entry form, and confirmation email.
+              </p>
+            </CardHeader>
+            <CardContent>
+              {hasShowId ? (
+                <PremiumContentEditor
+                  showId={data.id as string}
+                  clubId={clubId}
+                  showOrg={showOrg}
+                  {...(regenerateBlockedReason ? { regenerateBlockedReason } : {})}
+                  unsavedShowInputs={hasUnsavedNarrativeInputs(savedFormData, data)}
+                  style={style}
+                  onScreen={isCurrent}
+                  keepInForm={Boolean(data.publishExperience)}
+                  {...(initialPremium ? { initialPremium } : {})}
+                  deferGeneration={
+                    draftInputsLoading ||
+                    (hasShowId && !data.experiencePublishedContent && publishedContentLoading)
+                  }
+                  onPremiumChange={handleGeneratedPremiumChange}
+                  onInkSaverChange={handleInkSaverChange}
+                  {...(draftCache ? { draftCache } : {})}
+                  {...(onPremiumEditedChange ? { onEditedChange: onPremiumEditedChange } : {})}
+                  {...(onPremiumPendingChange ? { onPendingChange: onPremiumPendingChange } : {})}
+                />
+              ) : (
+                <Alert>
+                  <AlertDescription>
+                    Save the show first to generate experience content.
+                  </AlertDescription>
+                </Alert>
+              )}
+            </CardContent>
+          </Card>
+        </>
       )}
-
-      <Card className="transition-all duration-200 hover:shadow-md hover:shadow-primary/5">
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <FileText className="h-5 w-5" />
-            Shared Show Content
-          </CardTitle>
-          <p className="text-sm text-muted-foreground">
-            Review generated narratives and supplemental details used across the premium list,
-            landing page, entry form, and confirmation email.
-          </p>
-        </CardHeader>
-        <CardContent>
-          {hasShowId ? (
-            <PremiumContentEditor
-              showId={data.id as string}
-              clubId={clubId}
-              showOrg={showOrg}
-              {...(regenerateBlockedReason ? { regenerateBlockedReason } : {})}
-              unsavedShowInputs={hasUnsavedNarrativeInputs(savedFormData, data)}
-              style={style}
-              active={isActive}
-              {...(initialPremium ? { initialPremium } : {})}
-              deferGeneration={
-                draftInputsLoading ||
-                (hasShowId && !data.experiencePublishedContent && publishedContentLoading)
-              }
-              onPremiumChange={handleGeneratedPremiumChange}
-              onInkSaverChange={handleInkSaverChange}
-              {...(draftCache ? { draftCache } : {})}
-              {...(onPremiumEditedChange ? { onEditedChange: onPremiumEditedChange } : {})}
-              {...(onPremiumPendingChange ? { onPendingChange: onPremiumPendingChange } : {})}
-            />
-          ) : (
-            <Alert>
-              <AlertDescription>
-                Save the show first to generate experience content.
-              </AlertDescription>
-            </Alert>
-          )}
-        </CardContent>
-      </Card>
-    </TabsContent>
+    </PanelSection>
   );
 }
 
@@ -339,7 +347,7 @@ function buildLocalPremiumDraft(
       name: trial.name,
       date: trial.date,
       startTime: null,
-      eventNumber: trial.trialNumber,
+      eventNumber: trial.eventNumber ?? null,
       type: trial.trialType ?? '',
       judges: (data.assignedJudges ?? []).map(judge => ({
         name: judge.judgeName,

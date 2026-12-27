@@ -1,13 +1,10 @@
-import { useState } from 'react';
 import { ListOrdered } from 'lucide-react';
-import { TabsContent } from '@/components/ui/tabs';
+import { PanelSection } from './sections/PanelSections';
 import { WaitListSettingsCard } from '@/components/shows/WaitListSettingsCard';
 
 interface ShowEditWaitlistTabProps {
   /** Undefined while the show is unsaved: the card persists itself and needs a saved show. */
   showId: string | undefined;
-  /** Whether this tab is showing; the card mounts on first visit and then stays mounted. */
-  isActive: boolean;
 }
 
 /**
@@ -16,18 +13,10 @@ interface ShowEditWaitlistTabProps {
  * links here. The card saves itself with its own Save, so nothing here joins the Edit form's
  * dirty state.
  */
-export function ShowEditWaitlistTab({ showId, isActive }: ShowEditWaitlistTabProps) {
-  // Mounted on first visit (the card reads on mount) and kept mounted afterwards, so an unsaved
-  // draft survives a trip to another tab.
-  const [visited, setVisited] = useState(isActive);
-  if (isActive && !visited) setVisited(true);
+export function ShowEditWaitlistTab({ showId }: ShowEditWaitlistTabProps) {
   return (
-    <TabsContent
-      value="waitlist"
-      keepMounted
-      className="space-y-6 animate-in slide-in-from-bottom-2 duration-300 ease-out"
-    >
-      {!visited ? null : showId ? (
+    <PanelSection section="waitlist" aria-label="Waitlist & draw">
+      {showId ? (
         <>
           <p className="text-sm text-muted-foreground">
             This card saves on its own with its Save button; you do not need to press Save for the
@@ -41,6 +30,6 @@ export function ShowEditWaitlistTab({ showId, isActive }: ShowEditWaitlistTabPro
           Save the show first to set how entries are accepted and its waitlist.
         </p>
       )}
-    </TabsContent>
+    </PanelSection>
   );
 }

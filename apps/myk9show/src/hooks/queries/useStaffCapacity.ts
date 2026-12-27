@@ -6,16 +6,31 @@
  */
 import { useQuery } from '@tanstack/react-query';
 import { classAvailabilityQueryKey } from '@/hooks/classAvailabilityQueryKey';
-import { staffLimitsFromServer } from '@/features/registration/entryCapacity';
+import { staffLimitsFromServer, type CapacityLimits } from '@/features/registration/entryCapacity';
 import { fetchJudgeDayAvailability } from './useCartCapacity';
 
-export function useStaffCapacity(showId: string, enabled: boolean) {
-  const { data, isLoading } = useQuery({
+export interface StaffCapacity {
+  limits: CapacityLimits;
+  /** The classes whose waitlist can be joined now. */
+  waitlistClassIds: ReadonlySet<string>;
+}
+
+export function useStaffCapacity(
+  showId: string,
+  enabled: boolean
+): { capacity: StaffCapacity | undefined; isLoading: boolean; isFetching: boolean } {
+  const { data, isLoading, isFetching } = useQuery({
     queryKey: [...classAvailabilityQueryKey(showId), 'staff'],
-    queryFn: async () => staffLimitsFromServer(await fetchJudgeDayAvailability(showId)),
+    queryFn: async () => {
+      const rows = await fetchJudgeDayAvailability(showId);
+      return {
+        limits: staffLimitsFromServer(rows),
+        waitlistClassIds: new Set(rows.filter(row => row.allow_waitlist).map(row => row.class_id)),
+      };
+    },
     enabled: enabled && Boolean(showId),
     // Asked again on Payment, and by every new entry: spots go while she types.
     staleTime: 0,
   });
-  return { limits: data, isLoading };
+  return { capacity: data, isLoading, isFetching };
 }

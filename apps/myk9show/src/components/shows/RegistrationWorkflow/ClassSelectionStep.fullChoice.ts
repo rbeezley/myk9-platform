@@ -21,6 +21,7 @@ import {
   type FullClassChoice,
 } from '@/types/show-registration-types';
 import type { ClassAvailability } from '@/hooks/useClassAvailability';
+import type { StaffCapacity } from '@/hooks/queries/useStaffCapacity';
 import type { ClassAvailabilityEntry } from './ClassSelectionStep.availability';
 
 /** What is known about one class for one dog. */
@@ -119,14 +120,15 @@ function entryLines(
 }
 
 /**
- * The show's classes with fullness as staff are held to it. Nothing while the staff counts are not
+ * The show's classes with fullness as staff are held to it, and the waitlist as it is now. Nothing while the staff counts are not
  * known: the step then says availability is unknown, never that a class is open.
  */
 export function classesForStaff(
   classes: readonly ClassAvailability[],
-  limits: CapacityLimits | undefined
+  capacity: StaffCapacity | undefined
 ): ClassAvailability[] {
-  if (!limits) return [];
+  if (!capacity) return [];
+  const { limits, waitlistClassIds } = capacity;
   const { isFull } = countEntry(limits, []);
   return classes
     .filter(cls => limits.limitsOf.has(cls.classId))
@@ -134,6 +136,7 @@ export function classesForStaff(
       ...cls,
       isFull: isFull(cls.classId),
       judgeDayFull: isJudgeDayFull(limits, cls.classId),
+      allowsWaitlist: waitlistClassIds.has(cls.classId),
     }));
 }
 

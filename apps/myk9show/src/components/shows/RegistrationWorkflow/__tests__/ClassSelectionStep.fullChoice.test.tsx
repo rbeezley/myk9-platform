@@ -128,7 +128,14 @@ function serverRows(classes: ServerClass[], showRemaining: number | null) {
 
 function serverHas(classes: ServerClass[], showRemaining: number | null = null) {
   const rows = serverRows(classes, showRemaining);
-  mocks.staffCapacity.mockReturnValue({ limits: staffLimitsFromServer(rows), isLoading: false });
+  mocks.staffCapacity.mockReturnValue({
+    capacity: {
+      limits: staffLimitsFromServer(rows),
+      waitlistClassIds: new Set(rows.filter(row => row.allow_waitlist).map(row => row.class_id)),
+    },
+    isLoading: false,
+    isFetching: false,
+  });
   mocks.availability.mockReturnValue({
     classes: classes.map(({ id = 'class-1', allowsWaitlist = true }, index) => {
       const own = rows.filter(row => row.class_id === id);
@@ -502,7 +509,11 @@ describe('ClassSelectionStep: a full class for staff (MYK9-3666)', () => {
 
     it('says availability is unknown when the staff counts could not be read', async () => {
       serverSays({ isFull: true, allowsWaitlist: true });
-      mocks.staffCapacity.mockReturnValue({ limits: undefined, isLoading: false });
+      mocks.staffCapacity.mockReturnValue({
+        capacity: undefined,
+        isLoading: false,
+        isFetching: false,
+      });
       render(<Harness initial={picked('waitlist')} />);
       await waitFor(() => expect(unanswered).toHaveBeenLastCalledWith(true));
       expect(choice()).toBe('waitlist');

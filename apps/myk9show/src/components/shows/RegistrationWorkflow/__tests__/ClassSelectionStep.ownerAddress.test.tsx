@@ -48,9 +48,13 @@ vi.mock('@/hooks/queries/useStaffCapacity', () => ({
     };
     return {
       isLoading: false,
-      limits: {
-        spotsLeft: new Map(classes.map(cls => [cls.classId, cls.isFull ? 0 : 5])),
-        limitsOf: new Map(classes.map(cls => [cls.classId, new Set([cls.classId])])),
+      isFetching: false,
+      capacity: {
+        limits: {
+          spotsLeft: new Map(classes.map(cls => [cls.classId, cls.isFull ? 0 : 5])),
+          limitsOf: new Map(classes.map(cls => [cls.classId, new Set([cls.classId])])),
+        },
+        waitlistClassIds: new Set<string>(),
       },
     };
   },

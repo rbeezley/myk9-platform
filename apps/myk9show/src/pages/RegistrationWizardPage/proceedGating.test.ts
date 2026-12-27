@@ -383,6 +383,12 @@ describe('proceedBlockedReason: asked again on Payment (MYK9-3666)', () => {
     expect(payment({ fullChoiceUnanswered: true })).toBe(FULL_CHOICE_PAYMENT_REASON);
   });
 
+  it('waits while the classes are being checked', () => {
+    expect(payment({ checkingClasses: true, fullChoiceUnanswered: true })).toBe(
+      'Checking class availability. Please wait, then try again.'
+    );
+  });
+
   it('says why a payment cannot be taken without the server, once one is picked', () => {
     expect(payment({ needsServerReason: 'Not yet.' })).toBe('Not yet.');
     expect(payment({ needsServerReason: 'Not yet.', hasPaymentMethod: false })).toBe(

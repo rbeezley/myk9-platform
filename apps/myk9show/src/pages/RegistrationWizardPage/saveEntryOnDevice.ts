@@ -38,7 +38,8 @@ export const FORM_MONEY_DOG_UNSENT_MESSAGE =
 export const WAITLIST_DOG_UNSENT_MESSAGE =
   'This dog has not finished saving to myK9Show, so it cannot join a waitlist yet. Wait a moment, or go back to Classes and choose Enter anyway.';
 
-const dogIdsOf = (selections: ClassSelectionData[]) => selections.map(s => s.dogId);
+const dogIdsOf = (selections: ClassSelectionData[]) =>
+  selections.filter(s => s.selectedClasses.length > 0).map(s => s.dogId);
 
 const entryTargets = async (showId: string) =>
   (await targetsForTables(showId, new Set<UploadSyncTarget['name']>(['entries']))).targets;

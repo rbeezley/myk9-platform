@@ -746,6 +746,7 @@ export function useRegistrationWizardState() {
     handlerClashQuestion,
     cartOpenFailed,
     fullChoiceUnanswered,
+    checkingClasses: paymentChecks.checkingClasses,
     needsServerReason: paymentChecks.needsServerReason,
     classCopyBusy,
     unassignedHandlerCount: allEntryKeys.filter(key => !handlerAssignments[key]?.handlerName)

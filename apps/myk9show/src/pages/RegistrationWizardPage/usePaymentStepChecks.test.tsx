@@ -21,7 +21,7 @@ const mocks = vi.hoisted(() => ({
 }));
 vi.mock('@/features/registration/entrySaveTarget', async importOriginal => ({
   ...(await importOriginal<typeof import('@/features/registration/entrySaveTarget')>()),
-  useHasUnsentDog: (_dogs: string[], enabled: boolean) => enabled && mocks.unsentDog(),
+  useHasUnsentDog: (dogs: string[], enabled: boolean) => enabled && mocks.unsentDog(dogs),
 }));
 vi.mock('./saveEntryOnDevice', async importOriginal => ({
   ...(await importOriginal<typeof import('./saveEntryOnDevice')>()),
@@ -45,6 +45,16 @@ const line = (dogId: string, fullClassChoice?: FullClassChoice): ClassSelectionD
   dogId,
   trialId: 't1',
   selectedClasses: [{ classId: 'c1', fullClassChoice }],
+});
+const serverSays = ({ left = 1, waitlist = true, isFetching = false } = {}) => ({
+  isLoading: false,
+  isFetching,
+  capacity: {
+    limits: staffLimitsFromServer([
+      { class_id: 'c1', class_remaining: left, class_full: left === 0 },
+    ] as unknown as Parameters<typeof staffLimitsFromServer>[0]),
+    waitlistClassIds: new Set(waitlist ? ['c1'] : []),
+  },
 });
 const TWO_DOGS = [line('d1'), line('d2', 'waitlist')];
 
@@ -71,12 +81,7 @@ describe('usePaymentStepChecks', () => {
     vi.clearAllMocks();
     mocks.unsentDog.mockReturnValue(false);
     // One spot left in the class.
-    mocks.staffCapacity.mockReturnValue({
-      isLoading: false,
-      limits: staffLimitsFromServer([
-        { class_id: 'c1', class_remaining: 1, class_full: false },
-      ] as unknown as Parameters<typeof staffLimitsFromServer>[0]),
-    });
+    mocks.staffCapacity.mockReturnValue(serverSays());
     mocks.availability.mockReturnValue({
       classes: [{ classId: 'c1', isFull: false, waitlistCount: 0, allowsWaitlist: true }],
     });
@@ -101,11 +106,19 @@ describe('usePaymentStepChecks', () => {
       paymentMethod: 'credit_card',
       entryAttempt: { current: { contentKey: 'k', submissionId: 'x', mayBeSaved: true } },
     });
-    expect(result.current).toEqual({ fullChoiceUnanswered: false, needsServerReason: null });
+    expect(result.current).toEqual({
+      fullChoiceUnanswered: false,
+      checkingClasses: false,
+      needsServerReason: null,
+    });
   });
 
   it('is off for an exhibitor and away from Payment', () => {
-    const off = { fullChoiceUnanswered: false, needsServerReason: null };
+    const off = {
+      fullChoiceUnanswered: false,
+      checkingClasses: false,
+      needsServerReason: null,
+    };
     const alone = { classSelections: [TWO_DOGS[1]!] };
     expect(setup({ ...alone, workflowMode: 'exhibitor' }).result.current).toEqual(off);
     expect(setup({ ...alone, onPaymentStep: false }).result.current).toEqual(off);
@@ -124,6 +137,31 @@ describe('usePaymentStepChecks', () => {
       { showId: 's1', triggerSync: mocks.triggerSync },
       lines
     );
+  });
+
+  it('a dog whose last class was taken out holds nothing back', () => {
+    mocks.unsentDog.mockImplementation((dogs: string[]) => dogs.includes('d2'));
+    const { result } = setup({
+      paymentMethod: 'credit_card',
+      classSelections: [line('d1'), { ...line('d2'), selectedClasses: [] }],
+    });
+    expect(result.current.needsServerReason).toBeNull();
+  });
+
+  it('asks again when the waitlist has closed since, whatever the older class list says', () => {
+    mocks.staffCapacity.mockReturnValue(serverSays({ left: 0, waitlist: false }));
+    expect(setup({ classSelections: [TWO_DOGS[1]!] }).result.current.fullChoiceUnanswered).toBe(
+      true
+    );
+    mocks.staffCapacity.mockReturnValue(serverSays({ left: 0 }));
+    expect(setup({ classSelections: [TWO_DOGS[1]!] }).result.current.fullChoiceUnanswered).toBe(
+      false
+    );
+  });
+
+  it('waits for the server to be asked again', () => {
+    mocks.staffCapacity.mockReturnValue(serverSays({ isFetching: true }));
+    expect(setup().result.current.checkingClasses).toBe(true);
   });
 
   it('with every dog sent, a card is no question', () => {

@@ -46,19 +46,24 @@ export function usePaymentStepChecks({
     workflowMode !== 'exhibitor' && onPaymentStep && !drawEntry && !!showId && !mayBeSaved;
   const { classes } = useClassAvailability(showId, { enabled: active });
   const selections = useMemo(
-    () => classSelections.filter(selection => selectedDogs.includes(selection.dogId)),
+    () =>
+      classSelections.filter(
+        ({ dogId, selectedClasses }) => selectedDogs.includes(dogId) && selectedClasses.length > 0
+      ),
     [classSelections, selectedDogs]
   );
+  // A dog whose last class was taken out here is still ticked, but it is not in the entry.
+  const enteredDogs = useMemo(() => [...new Set(selections.map(s => s.dogId))], [selections]);
   const classIds = useMemo(
     () => [...new Set(selections.flatMap(s => s.selectedClasses.map(cls => cls.classId)))],
     [selections]
   );
-  const { fullChoiceUnanswered, dogUnsent } = useEntryAvailability({
+  const { fullChoiceUnanswered, dogUnsent, staffCountsRefreshing } = useEntryAvailability({
     showId: showId ?? '',
     classIds,
     classes,
     classSelections: selections,
-    selectedDogs,
+    selectedDogs: enteredDogs,
     staff: active,
     drawEntry,
   });
@@ -69,6 +74,7 @@ export function usePaymentStepChecks({
 
   return {
     fullChoiceUnanswered,
+    checkingClasses: active && staffCountsRefreshing,
     needsServerReason:
       active && (savesOnDevice || dogUnsent)
         ? needsServerReason(paymentMethod, selections, savesOnDevice)

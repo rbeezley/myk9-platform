@@ -27,6 +27,8 @@ export const FULL_CHOICE_REASON =
 export const FULL_CHOICE_PAYMENT_REASON =
   'A class you picked has filled or changed. Go back to Classes to choose what to do with it.';
 
+const CHECKING_CLASSES_REASON = 'Checking class availability. Please wait, then try again.';
+
 export interface ProceedGatingContext {
   stepId: string;
   selectedDogsCount: number;
@@ -42,6 +44,8 @@ export interface ProceedGatingContext {
   cartOpenFailed: boolean;
   /** MYK9-3666: a full class still needs the secretary's choice (staff). Payment sends her back to Classes for it. */
   fullChoiceUnanswered?: boolean | undefined;
+  /** MYK9-3666: Payment is asking the server again how full the classes are (staff). */
+  checkingClasses?: boolean | undefined;
   /** MYK9-3666: why this payment or a waitlist place cannot be taken without the server, or null. */
   needsServerReason?: string | null | undefined;
   /** MYK9-3092: a class copy or its undo is mid-write; Next waits so Payment reads the settled cart. */
@@ -164,11 +168,12 @@ export function proceedBlockedReason(ctx: ProceedGatingContext): string | null {
         return 'We could not confirm which classes still have room, so we cannot total this entry yet. Check your connection and try again, or go back and re-pick the classes.';
       }
       if (!ctx.capacityReady) {
-        return 'Checking class availability. Please wait, then try again.';
+        return CHECKING_CLASSES_REASON;
       }
       if (ctx.blockedClassCount > 0) {
         return 'Remove the full class that does not accept a waitlist to continue.';
       }
+      if (ctx.checkingClasses) return CHECKING_CLASSES_REASON;
       if (ctx.fullChoiceUnanswered) return FULL_CHOICE_PAYMENT_REASON;
       if (ctx.totalFees > 0 && !ctx.hasPaymentMethod) {
         return 'Choose a payment method to continue.';

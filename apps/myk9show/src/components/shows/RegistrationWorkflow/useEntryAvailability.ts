@@ -53,10 +53,11 @@ export function useEntryAvailability({
   );
   // Staff are held to other spots than an online entry is, so theirs are counted on their own.
   const countsForStaff = staff && !drawEntry;
-  const { limits, isLoading } = useStaffCapacity(showId, countsForStaff);
+  const { capacity, isLoading, isFetching } = useStaffCapacity(showId, countsForStaff);
+  const limits = capacity?.limits;
   const countedClasses = useMemo(
-    () => (countsForStaff ? classesForStaff(classes, limits) : classes),
-    [countsForStaff, classes, limits]
+    () => (countsForStaff ? classesForStaff(classes, capacity) : classes),
+    [countsForStaff, classes, capacity]
   );
   const availabilityMap = useMemo(
     () =>
@@ -89,6 +90,8 @@ export function useEntryAvailability({
     availabilityMap,
     countedClasses,
     staffCountsLoading: isLoading,
+    /** The server is being asked again; not while the entry stays on this device. */
+    staffCountsRefreshing: isFetching && !savesOnDevice,
     /** How many classes something is known about. */
     knownClassCount: deviceAvailability && savesOnDevice ? classIds.length : availabilityMap.size,
     dogUnsent,

@@ -5,7 +5,13 @@
 import { compareLevelsByProgression } from '../bodies/classOrder';
 import { Image, Page, Text, View } from '@react-pdf/renderer';
 import type { CoverContext } from './coverContext';
-import { coverLogo, coverTitleSize, offeredNames, coverAllTrialsJudges } from './coverFacts';
+import {
+  coverLogo,
+  coverTitleSize,
+  offeredNames,
+  coverAllTrialsJudges,
+  coverTrialJudges,
+} from './coverFacts';
 import { CoverTrialJudgesCell } from './CoverTrialJudgesCell';
 import { bannerPdfColors } from '../bannerColors';
 import { PdfFooter } from '../PdfFooter';
@@ -23,8 +29,10 @@ export function renderTopblockCover(ctx: CoverContext) {
   const { preEntry, dayOf } = facts.fees;
   const { opens, closes } = facts.entry;
   const classesDiffer = trials.some(trial => trial.classFees);
-  // Long names take room, so the cover closes up around them.
-  const tight = trials.length > 4 || facts.showName.length + club.length > 100;
+  // Long names and judge lines take room, so the cover closes up around them.
+  const longJudges =
+    trials.length > 3 && data.trials.some(trial => coverTrialJudges(trial).length > 60);
+  const tight = longJudges || trials.length > 4 || facts.showName.length + club.length > 100;
   const gap = tight ? 8 : 14;
   const display = { fontFamily: t.displayFont, fontWeight: 800 } as const;
   const label = { fontSize: 10, fontWeight: 700, color: colors.accent } as const;

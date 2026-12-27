@@ -1,5 +1,3 @@
-import { render, screen } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const store = vi.hoisted(() => ({ shows: [] as { id: string; maxTotalEntries?: number }[] }));
@@ -7,14 +5,10 @@ vi.mock('@/store/showStore', () => ({
   useShowStore: (select: (state: typeof store) => unknown) => select(store),
 }));
 
+import { render, screen } from '@/test/utils/testUtils';
 import { ShowEntryLimitLine } from '../ShowEntryLimitLine';
 
-const renderLine = () =>
-  render(
-    <MemoryRouter>
-      <ShowEntryLimitLine showId="s1" />
-    </MemoryRouter>
-  );
+const renderLine = () => render(<ShowEntryLimitLine showId="s1" />);
 
 const EDIT_HREF = '/shows/s1?edit=true&editTab=fees&editFocus=show-entry-limit';
 

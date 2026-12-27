@@ -473,6 +473,13 @@ describe('buildRegistrationEntryBlankDownloads — one blank per dog', () => {
     });
   });
 
+  it('claims nothing beside the dog’s own judged class while another class is unread', () => {
+    // 'b' is in the same trial and has not been read.
+    const { downloads } = build(['a']);
+
+    expect(downloads[0]?.options.judges).toEqual([{ trial_id: 'akc-2', judgeName: 'Judge Two' }]);
+  });
+
   // The server still returns the class price for a Free entry; nothing is owed on it.
   it('prints nothing owed on a Free entry’s blank', () => {
     const { downloads } = build(['a', 'b'], {}, undefined, [], 'waived');

@@ -195,8 +195,8 @@ function buildEntryPeople(
 
 /**
  * The judges of the entered classes in a trial, else every judge in that trial (MYK9-3644).
- * One judge read answers both who and whether: while any class of the trial is unread, a list of
- * the others would read as covering it, so nothing is printed. A cancelled class is not counted.
+ * While any class of the trial is unread nothing is printed, so no line rests on a half-read
+ * trial. A cancelled class is not counted.
  */
 function trialJudgeName(
   trialId: string,
@@ -213,11 +213,11 @@ function trialJudgeName(
       .map(c => judgeOf(c.id));
   const namesIn = (states: readonly ClassJudgeState[]) =>
     [...new Set(states.flatMap(state => (state ? [state.name] : [])))].join(' / ');
-  const mine = statesIn(entered);
-  if (mine.length && mine.every(Boolean)) return namesIn(mine);
-  // One entered class still without a judge could be anyone's, so name them all.
   const all = statesIn(classes);
   if (!all.length || all.includes(undefined)) return null;
+  const mine = statesIn(entered);
+  // One entered class still without a judge could be anyone's, so name them all.
+  if (mine.length && mine.every(Boolean)) return namesIn(mine);
   return trialJudgesLabel(namesIn(all), all.includes(null));
 }
 

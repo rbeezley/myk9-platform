@@ -6,6 +6,27 @@ import {
   selectSubmittableAKCEntries,
   type AKCSubmissionData,
 } from '@myk9/secretary';
+import { formatTrialLabel } from '@myk9/core';
+import { formatReportDate } from '@/lib/reports/reportUtils';
+
+/**
+ * AKC files each trial's results under its event number, so every trial in the file needs one of
+ * its own. It may be blank until AKC assigns it (MYK9-3658), so this is where that is caught,
+ * however the number was entered.
+ */
+function describeEventNumberProblem(trials: AKCSubmissionData['trials']): string | null {
+  const numberOf = (t: (typeof trials)[number]) => t.eventNumber?.trim() ?? '';
+  // By name: a trial with no stored trial number is read as 1 (MYK9-704 label rules).
+  const names = (list: typeof trials) =>
+    list
+      .map(t => `${formatTrialLabel({ name: t.name })} on ${formatReportDate(t.date ?? '')}`)
+      .join(', ');
+
+  const missing = trials.filter(t => !numberOf(t));
+  if (missing.length > 0) return `Add the AKC event number for ${names(missing)}`;
+  const shared = trials.filter(t => trials.some(o => o !== t && numberOf(o) === numberOf(t)));
+  return shared.length > 0 ? `Give ${names(shared)} different AKC event numbers` : null;
+}
 
 /**
  * What stands between this read and a file AKC can take. The page's checklist and the Send button's
@@ -18,6 +39,10 @@ export function checkAKCSubmission(data: AKCSubmissionData | undefined | null) {
    * compete in no class, the formatter drops them from the file, and every count must agree.
    */
   const entries = data ? selectSubmittableAKCEntries(data.entries) : [];
+  // A trial with no number and nothing to send is left out of the file.
+  const hasResults = (trialId: string) => entries.some(e => e.trialId === trialId);
+  const trials = data?.trials.filter(t => t.eventNumber?.trim() || hasResults(t.id)) ?? [];
+  const eventNumberProblem = describeEventNumberProblem(trials);
   const missingRegistrationCount = entries.filter(e => !e.registrationNumber).length;
   /**
    * No result recorded (MYK9-323). AKC's schema has no "unscored" code, so these can only leave as
@@ -44,12 +69,17 @@ export function checkAKCSubmission(data: AKCSubmissionData | undefined | null) {
           ? 'Assign an armband to every entry before sending results.'
           : missingRegistrationCount > 0
             ? 'Add AKC registration numbers before sending results.'
-            : hasNoEntries
-              ? 'There are no entries to send.'
-              : null;
+            : eventNumberProblem
+              ? `${eventNumberProblem} before sending results.`
+              : hasNoEntries
+                ? 'There are no entries to send.'
+                : null;
 
   // Guarded, not try/caught: `formatXml` throws on an unmappable class, and this runs during render.
-  const xml = data && unmappableClasses.length === 0 ? AKCScentWorkFormatter.formatXml(data) : '';
+  const xml =
+    data && unmappableClasses.length === 0
+      ? AKCScentWorkFormatter.formatXml({ ...data, trials })
+      : '';
 
   return {
     entries,
@@ -57,6 +87,7 @@ export function checkAKCSubmission(data: AKCSubmissionData | undefined | null) {
     unscoredCount,
     missingArmbandCount,
     unmappableClasses,
+    eventNumberProblem,
     blockedMessage,
     xml,
   };

@@ -120,6 +120,8 @@ describe('JudgesPicker on a UKC show', () => {
     const user = userEvent.setup();
     setup({ onSaveCredentials: undefined, people: [], waitsForApproval: true });
     await user.click(screen.getByRole('button', { name: /show judges/i }));
+    expect(screen.getByText(JUDGES_WAIT_FOR_APPROVAL_TEXT)).toBeInTheDocument();
+    expect(screen.queryByText(/A club admin can add them/)).not.toBeInTheDocument();
     await user.type(screen.getByPlaceholderText(/search by name/i), 'Pat');
 
     expect(screen.getByText(JUDGES_WAIT_FOR_APPROVAL_TEXT)).toBeInTheDocument();

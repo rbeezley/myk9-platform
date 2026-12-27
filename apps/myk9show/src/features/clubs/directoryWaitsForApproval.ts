@@ -14,7 +14,7 @@ export const DIRECTORY_WAITS_FOR_APPROVAL_TEXT =
 
 /** MYK9-3653: saving a judge's number waits for approval too (MYK9-3435). */
 export const JUDGES_WAIT_FOR_APPROVAL_TEXT =
-  'Your club is waiting for approval. You can add judges once myK9Show approves it.';
+  'Your club is waiting for approval. Judges can be added once myK9Show approves it.';
 
 const WAITING_RECHECK_MS = 5 * 60_000;
 

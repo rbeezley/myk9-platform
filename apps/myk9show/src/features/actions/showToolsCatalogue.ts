@@ -420,11 +420,10 @@ export function buildShowToolsCatalogue(
       // mounted, so the item goes to the show page, where the panel lives.
       id: 'show-settings',
       label: 'Edit show',
-      description: 'Dates, fees, venue, waivers, premium',
+      description: 'Dates, venue, policies, and premium',
       aliases: [
+        'show details',
         'edit show details',
-        'setup show',
-        'set up show',
         'settings',
         'change show',
         'closing date',

@@ -204,7 +204,7 @@ describe('the launcher browse view (MYK9-2754)', () => {
 
     expect(option('show-tool-access-codes')).toHaveTextContent('Judge and ringside entry codes');
     expect(option('show-select-classes')).toHaveTextContent('Change several classes at once');
-    expect(option('show-settings')).toHaveTextContent('Dates, fees, venue, waivers, premium');
+    expect(option('show-settings')).toHaveTextContent('Dates, venue, policies, and premium');
     expect(option('show-add-mail-in-entry')).toHaveTextContent(
       'Mail-in, phone or walk-up, new dogs too'
     );

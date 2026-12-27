@@ -90,11 +90,19 @@ export async function walkWaitlistScreens(
   return missed;
 }
 
+/**
+ * A fresh device downloads the whole show before Close or Reopen appears, which can pass 30 s on a
+ * CI runner (MYK9-3638).
+ */
+const COLD_SHOW_LOAD_MS = 60_000;
+
 /** The secretary's Close the show step and its dialog; nothing is confirmed. */
 export async function walkCloseoutScreens(page: Page, capture: Capture): Promise<string[]> {
   const missed: string[] = [];
   await page.goto(`/shows/${SHOW_ID}/results?step=close`);
-  await page.getByRole('button', { name: /^Close the show$/ }).waitFor({ timeout: 30_000 });
+  await page
+    .getByRole('button', { name: /^Close the show$/ })
+    .waitFor({ timeout: COLD_SHOW_LOAD_MS });
   expectShown(
     missed,
     CLOSEOUT_SCREENS,
@@ -150,7 +158,9 @@ export async function walkClosedShowScreens(
   );
   const capture = captureFor(page);
   try {
-    await page.getByRole('button', { name: /^Reopen show$/ }).waitFor({ timeout: 30_000 });
+    await page
+      .getByRole('button', { name: /^Reopen show$/ })
+      .waitFor({ timeout: COLD_SHOW_LOAD_MS });
     expectShown(
       missed,
       CLOSEOUT_SCREENS,

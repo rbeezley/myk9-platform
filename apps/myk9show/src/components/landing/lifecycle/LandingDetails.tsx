@@ -100,7 +100,7 @@ export function LandingDetails({ open }: { open: OpenGallery }) {
             decoding="async"
             src="/landing/heartland/portrait.webp"
             srcSet="/landing/heartland/portrait-sm.webp 850w, /landing/heartland/portrait.webp 1672w"
-            sizes="(max-width: 600px) 100vw, 100vw"
+            sizes="(max-width: 850px) 100vw, 50vw"
             alt="Ziva, a Belgian Tervuren in the morning light"
           />
           <figcaption>Ziva, our founder’s Belgian Tervuren.</figcaption>
@@ -202,7 +202,7 @@ export function LandingDetails({ open }: { open: OpenGallery }) {
           decoding="async"
           src="/landing/heartland/awards.webp"
           srcSet="/landing/heartland/awards-sm.webp 850w, /landing/heartland/awards.webp 1672w"
-          sizes="(max-width: 600px) 100vw, 100vw"
+          sizes="100vw"
           alt="Ziva and Tera wearing ribbons at sunset"
         />
         <div className="eyebrow">Your next trial</div>

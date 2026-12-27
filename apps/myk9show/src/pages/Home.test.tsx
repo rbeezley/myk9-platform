@@ -2,8 +2,7 @@ import { fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render } from '@/test/utils/testUtils';
 import Home from './Home';
-import { BANNED_COPY } from '@/components/landing/lifecycle/lifecycleStories';
-
+import { BANNED_COPY } from '@/components/landing/lifecycle/__tests__/landingCopy';
 const auth = vi.hoisted(() => ({ user: null as { id: string } | null }));
 const fee = vi.hoisted(() => ({
   rates: { percent: 7, flatCents: 0, minCents: 0 } as {
@@ -76,9 +75,17 @@ describe('Home', () => {
   it('leads with club onboarding and show search, then introduces the tour', () => {
     render(<Home />);
     const hero = screen.getByRole('region', { name: /from premium list/i });
+    expect(within(hero).getByRole('link', { name: 'Create a free account' })).toHaveAttribute(
+      'href',
+      '/sign-up'
+    );
+    expect(
+      hero.querySelector('.intro')!.textContent!.trim().split(/\s+/).length
+    ).toBeLessThanOrEqual(20);
     expect(linkTexts(hero)).toEqual([
       'Add your club',
       'Find a show',
+      'Create a free account',
       'Follow a trial from start to finish',
     ]);
     expect(hero.querySelector('.btn[href="#get-started"]')).toBeTruthy();

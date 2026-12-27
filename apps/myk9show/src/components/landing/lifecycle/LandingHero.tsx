@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { ADD_YOUR_CLUB, FIND_A_SHOW } from './landingCtas';
+import { ADD_YOUR_CLUB, CREATE_ACCOUNT, FIND_A_SHOW } from './landingCtas';
 import { HERO_PHOTO_SIZES } from './heroPhoto';
 export function TrialActions() {
   return (
@@ -16,7 +16,7 @@ export function TrialActions() {
     </div>
   );
 }
-export function LandingHero() {
+export function LandingHero({ signedIn }: { signedIn: boolean }) {
   return (
     <>
       <section className="hero" aria-labelledby="hero-title">
@@ -38,10 +38,15 @@ export function LandingHero() {
             to <em>placements.</em>
           </h1>
           <p className="intro">
-            Clubs can publish a trial, take entries and score offline at the ring. Exhibitors can
-            enter, check in and see results right on their phones.
+            Clubs publish trials and score offline. Exhibitors enter, check in and see results on
+            their phones.
           </p>
           <TrialActions />
+          {!signedIn && (
+            <p className="exhibitor-signup">
+              Entering a show? <Link to={CREATE_ACCOUNT.to}>{CREATE_ACCOUNT.label}</Link>
+            </p>
+          )}
           <p className="fee">
             <strong>Free for clubs.</strong> A small service fee applies to each online entry.
           </p>

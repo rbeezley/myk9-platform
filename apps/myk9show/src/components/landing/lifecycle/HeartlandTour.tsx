@@ -77,7 +77,7 @@ export function HeartlandTour({ open }: { open: OpenGallery }) {
     const header = document.querySelector('.heartland .top')!.getBoundingClientRect().bottom;
     setButtons(!buttons);
     requestAnimationFrame(() => {
-      if (anchor > header + 2 || !tour.current) return;
+      if (!tour.current || (!manual && anchor > header + 2)) return;
       if (!manual) tour.current.scrollIntoView({ behavior: 'instant' });
       else {
         const { start, distance } = geometry();
@@ -147,7 +147,7 @@ export function HeartlandTour({ open }: { open: OpenGallery }) {
               type="button"
               className="window"
               aria-haspopup="dialog"
-              onClick={() => open(step.slides)}
+              onClick={() => open(step.slides, step.slides.indexOf(step.preview))}
             >
               <img
                 key={step.preview}

@@ -54,7 +54,7 @@ export async function expectHeaderFits(page: Page) {
         return {
           text: (el as HTMLElement).innerText || el.getAttribute('aria-label') || 'logo',
           isButton: el.classList.contains('btn'),
-          isPrimary: el.classList.contains('btn') || el.id === 'menu',
+          isPrimary: el.getAttribute('href') === '#get-started',
           lines: tops.size,
           right: box.right,
           // Rounded: the page's fade-in transform leaves sub-pixel sizes like 43.999996.
@@ -63,11 +63,12 @@ export async function expectHeaderFits(page: Page) {
         };
       })
   );
-  // On phones the menu contains the club link.
-  expect(
-    targets.some(t => t.isPrimary),
-    'the header has no primary action'
-  ).toBe(true);
+  if (!targets.some(t => t.isPrimary)) {
+    const menu = page.locator('#menu');
+    await menu.click();
+    await expect(page.locator('#nav a[href="#get-started"]')).toBeVisible();
+    await page.keyboard.press('Escape');
+  }
   const width = page.viewportSize()!.width;
   for (const t of targets) {
     if (t.isButton) expect(t.lines, `"${t.text}" wraps`).toBe(1);

@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { labels, notes, type Slide } from './heartland';
 
 export function ScreenGallery({
@@ -18,12 +19,12 @@ export function ScreenGallery({
     index === slides.length - 1
       ? 'Done'
       : slide === 'schedule' && slides[0] === 'schedule'
-        ? 'Container order →'
+        ? 'Container order'
         : slide === 'order' && slides[0] === 'schedule'
-          ? 'Exterior order →'
+          ? 'Exterior order'
           : slide === 'call'
-            ? 'See Ring 1 →'
-            : 'Next →';
+            ? 'See Ring 1'
+            : 'Next';
   useLayoutEffect(() => {
     const current = dialog.current!;
     const opener = document.activeElement;
@@ -83,7 +84,17 @@ export function ScreenGallery({
         />
       </div>
       <div className="dialogbar">
-        <span id="note">{notes[slide]}</span>
+        <span id="note">
+          {notes[slide]}
+          {slide === 'checkout' && (
+            <>
+              {' '}
+              <Link className="underline" to="/fees">
+                See current fees
+              </Link>
+            </>
+          )}
+        </span>
         <button type="button" id="back" disabled={!index} onClick={() => show(index - 1)}>
           Back
         </button>

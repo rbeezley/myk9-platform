@@ -50,7 +50,7 @@ export const notes: Record<Slide, string> = {
   choose: 'Ziva is entered in Container Advanced.',
   tera: 'Switch to Tera and choose Exterior Advanced.',
   summary: 'Review each dog’s classes together.',
-  checkout: 'Illustrative checkout only. See Fee details for current rates.',
+  checkout: 'Example only. Your checkout shows the service fee and total before you pay.',
   confirmation: 'After acceptance, Liz Beezley runs Ziva and R. Beezley runs Tera.',
   checked: 'The badge confirms that Liz has checked Ziva in for all her classes today.',
   today: 'When check-in is open, Liz can check in here.',

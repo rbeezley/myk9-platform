@@ -47,7 +47,7 @@ const Home: React.FC = () => {
         </Suspense>
       )}
       <main id="main">
-        <LandingHero />
+        <LandingHero signedIn={signedIn} />
         <HeartlandTour open={open} />
         <LandingDetails open={open} />
         <DeferredClubOnboarding />

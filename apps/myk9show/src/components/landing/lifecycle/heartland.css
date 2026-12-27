@@ -355,3 +355,14 @@ html:has(.heartland) {
   min-width: 44px;
   min-height: 44px;
 }
+
+.landing-v2.heartland .hero .exhibitor-signup {
+  margin-top: 12px;
+  font-size: 14px;
+}
+.landing-v2.heartland .hero .exhibitor-signup a {
+  color: var(--tour-accent);
+  font-weight: 650;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}

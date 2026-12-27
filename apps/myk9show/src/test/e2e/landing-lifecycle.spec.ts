@@ -85,6 +85,8 @@ for (const viewport of [
       );
       await page.keyboard.press('Escape');
       await page.locator('.window').click();
+      await expect(dialog).toHaveAccessibleName(/Ziva checked in/);
+      await dialog.getByText('Back', { exact: true }).click();
       await expect(dialog).toHaveAccessibleName(/My Shows • Check-in/);
     });
     test('manual and scroll modes keep the same chapter and role galleries reopen', async ({
@@ -94,7 +96,9 @@ for (const viewport of [
       await page.getByRole('button', { name: 'Chapter 3 Prepare' }).click();
       await page.getByText('Use buttons only').click();
       await page.getByRole('button', { name: 'Next chapter' }).click();
+      await page.evaluate(() => window.scrollBy({ top: -100, behavior: 'instant' }));
       await page.getByText('Use scroll tour').click();
+      await expect(page.locator('.rail')).toBeInViewport({ ratio: 0.98 });
       await expect(page.locator('#chapters [aria-current]')).toHaveAccessibleName(
         'Chapter 4 Check in'
       );

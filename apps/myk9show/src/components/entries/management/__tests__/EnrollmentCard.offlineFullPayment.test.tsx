@@ -18,7 +18,6 @@ vi.mock('@/components/entries/EmailStatusIcon', () => ({ EmailStatusIcon: () => 
 const entry: EntryManagementEntry = {
   id: 'entry-1',
   showId: 'show-1',
-  enrollmentId: 'enr-1',
   status: EntryStatus.ACCEPTED,
   paymentStatus: PaymentStatus.PENDING,
   dogName: 'Biscuit',
@@ -28,7 +27,16 @@ const entry: EntryManagementEntry = {
   trialName: 'Saturday',
   trialNumber: 1,
   trialDate: '2026-09-06',
-  classes: [{ id: 'c1', name: 'Novice Container', number: 101, fee: 25, status: 'ok', level: 'Novice' }],
+  classes: [
+    {
+      id: 'c1',
+      name: 'Novice Container',
+      number: '101',
+      fee: 25,
+      status: 'entered',
+      level: 'Novice',
+    },
+  ],
   ownerName: 'Jane Doe',
   handlerName: 'Jane Doe',
   fee: 25,
@@ -68,6 +76,7 @@ function renderCard() {
       }}
       onStatusChange={vi.fn()}
       onEntryRefunded={vi.fn()}
+      onEntryRemoved={vi.fn()}
       onCheckInStatusChange={vi.fn()}
       onOpenArmbandDialog={vi.fn()}
       onResendEmail={vi.fn()}
@@ -103,8 +112,6 @@ describe('EnrollmentCard full payment while offline (MYK9-3640)', () => {
     fireEvent.click(screen.getByLabelText('Change payment'));
     fireEvent.click(await screen.findByText('Record cash payment in full'));
 
-    expect(
-      await screen.findByRole('dialog', { name: 'Record Cash Payment' })
-    ).toBeInTheDocument();
+    expect(await screen.findByRole('dialog', { name: 'Record Cash Payment' })).toBeInTheDocument();
   });
 });

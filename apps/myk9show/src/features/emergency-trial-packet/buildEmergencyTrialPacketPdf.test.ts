@@ -18,6 +18,7 @@ import {
   MIN_BLOCK_MARGIN_MM,
   PAGE_FOOTER_Y_MM,
   SCORE_BLOCK_HEIGHT_MM,
+  TIME_BOX_HEIGHT_MM,
   TITLE_BASE_Y,
   type JsPdfConstructor,
 } from './buildEmergencyTrialPacketPdf';
@@ -318,6 +319,46 @@ function blockExtent(classOverrides: Partial<EmergencyPacketClass> = {}): number
 
   if (blockStartY === null) throw new Error('blockExtent: block start (outer frame) not found');
   return maxY - blockStartY;
+}
+
+/** Every box drawn inside one dog's block, `y` relative to the block's top. */
+function blockRects(numAreas: number): Array<{ x: number; y: number; w: number; h: number }> {
+  const rects: Array<{ x: number; y: number; w: number; h: number }> = [];
+  const input: EmergencyPacketInput = structuredClone(fixture) as EmergencyPacketInput;
+  input.trials = [input.trials[0]];
+  input.classes = [{ ...input.classes[0], numAreas }];
+  input.entries = [reportEntry('e1', 'c1', 't1', 101)];
+  const model = buildEmergencyPacketModel(input);
+  const page = model.pages.find(candidate => candidate.kind === 'score-recording');
+  if (!page) throw new Error('blockRects: no score-recording page was produced');
+
+  const RecordingJsPdf = function (options: ConstructorParameters<typeof jsPDF>[0]) {
+    const real = new jsPDF(options);
+    const originalRect = real.rect.bind(real);
+    (real as unknown as { rect: typeof real.rect }).rect = ((
+      x: number,
+      y: number,
+      w: number,
+      h: number,
+      style?: string
+    ) => {
+      rects.push({ x, y, w, h });
+      return originalRect(x, y, w, h, style);
+    }) as typeof real.rect;
+    return real;
+  } as unknown as JsPdfConstructor;
+
+  buildEmergencyTrialPacketPdfWithCtor({ ...model, pages: [page] }, RecordingJsPdf);
+
+  const blockTop = rects.find(rect => rect.x === 14 && rect.w > 100)?.y;
+  if (blockTop === undefined) throw new Error('blockRects: block frame not found');
+  return rects
+    .filter(rect => !(rect.x === 14 && rect.w > 100))
+    .map(rect => ({ ...rect, y: rect.y - blockTop }));
+}
+
+function timeBoxes(numAreas: number) {
+  return blockRects(numAreas).filter(rect => rect.h === TIME_BOX_HEIGHT_MM);
 }
 
 function checkInColumnGeometry() {
@@ -691,7 +732,7 @@ describe('scoresheet per-dog block', () => {
 
   /**
    * Whole-branch review finding #6: `resolveAreaCount` clamps to `MAX_AREAS`
-   * (10), and the time stack drew `areaCount + 1` rows unconditionally — at
+   * (10), and the time column drew `areaCount + 1` rows unconditionally — at
    * 6 areas the `Total` box lands 6.5mm INTO the next dog's block. Drive
    * `numAreas` past the point where all rows would fit and prove the block
    * stays bounded regardless.
@@ -713,8 +754,61 @@ describe('scoresheet per-dog block', () => {
     expect(texts).not.toContain('A4');
   });
 
-  it('keeps the multi-area time stack inside the block height', () => {
-    // The four time rows must fit the height the reason lists already set, or
+  it.each([
+    // One area: minutes narrower than the two-digit seconds and hundredths.
+    { numAreas: 1, widths: [10, 14, 14] },
+    // Two areas and the total each hold a whole time at about full size.
+    { numAreas: 2, widths: [37.3, 37.3, 37.3] },
+    // Three areas and the total share the row.
+    { numAreas: 3, widths: [27.5, 27.5, 27.5, 27.5] },
+  ])(
+    'puts the $numAreas-area write-in boxes on one row at the bottom left, under the dog',
+    ({ numAreas, widths }) => {
+      const boxes = timeBoxes(numAreas);
+
+      expect(boxes.map(box => Math.round(box.w * 10) / 10)).toEqual(widths);
+      expect(new Set(boxes.map(box => box.y)).size).toBe(1);
+      expect(boxes[0]?.x).toBe(16);
+      for (const box of boxes) {
+        // Below the identity lines, left of the NQ column.
+        expect(box.y).toBeGreaterThan(SCORE_BLOCK_HEIGHT_MM / 2);
+        expect(box.x + box.w).toBeLessThanOrEqual(134);
+        expect(box.h).toBeGreaterThanOrEqual(11);
+      }
+    }
+  );
+
+  it.each([1, 2, 3, 6])(
+    'keeps every other box clear of the %i-area time row and its labels',
+    numAreas => {
+      const rects = blockRects(numAreas);
+      const timeRow = rects.filter(rect => rect.h === TIME_BOX_HEIGHT_MM);
+      // The labels sit in the 3mm above the boxes.
+      const rowTop = Math.min(...timeRow.map(rect => rect.y)) - 3;
+      const rowRight = Math.max(...timeRow.map(rect => rect.x + rect.w));
+      const tallies = rects.filter(rect => rect.h < TIME_BOX_HEIGHT_MM);
+
+      expect(tallies).toHaveLength(3);
+      for (const tally of tallies) {
+        expect(tally.y + tally.h <= rowTop || tally.x >= rowRight).toBe(true);
+      }
+    }
+  );
+
+  it.each([
+    // One area: one time, separated between its MM, SS and TT boxes.
+    [1, 1],
+    // Three areas: every area box and the total carries its own separators.
+    [3, 4],
+  ])('prints the time separators on every dog block for a %i-area class', (numAreas, times) => {
+    const { texts } = renderPageOfKind('score-recording', {}, { numAreas });
+    const dogs = 2;
+    expect(texts.filter(text => text === ':')).toHaveLength(times * dogs);
+    expect(texts.filter(text => text === '.')).toHaveLength(times * dogs);
+  });
+
+  it('keeps the multi-area time row inside the block height', () => {
+    // The time boxes must fit the height the reason lists already set, or
     // pagination silently overflows for 3-area classes only.
     const single = blockExtent({ numAreas: 1 });
     const multi = blockExtent({ numAreas: 3 });

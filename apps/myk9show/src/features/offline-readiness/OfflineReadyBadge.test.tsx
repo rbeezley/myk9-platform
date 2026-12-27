@@ -281,6 +281,27 @@ describe('OfflineReadyBadge', () => {
   });
 
   describe('automatic save for show-day staff (MYK9-1994)', () => {
+    it('stays quiet when a save it started itself fails before the prompt window', () => {
+      const props = { showId: 'show-1', autoSaveKey: 'early', inPromptWindow: false };
+      const { rerender } = render(<OfflineReadyBadge {...props} />);
+      hookState.primeFailed = true;
+      rerender(<OfflineReadyBadge {...props} />);
+
+      expect(primeSpy).toHaveBeenCalledTimes(1);
+      expect(screen.queryByText("Couldn't save the offline copy")).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Save for show day' })).toBeInTheDocument();
+    });
+
+    it('says so when a save the user pressed fails before the prompt window', async () => {
+      const props = { showId: 'show-1', autoSaveKey: 'pressed', inPromptWindow: false };
+      const { rerender } = render(<OfflineReadyBadge {...props} />);
+      await userEvent.click(screen.getByRole('button', { name: 'Save for show day' }));
+      hookState.primeFailed = true;
+      rerender(<OfflineReadyBadge {...props} />);
+
+      expect(screen.getByRole('status')).toHaveTextContent("Couldn't save the offline copy");
+    });
+
     beforeEach(() => {
       hookState.readiness = { ready: false, missing: ['classes'], asOf: null };
     });

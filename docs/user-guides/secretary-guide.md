@@ -397,13 +397,13 @@ Payment status shows on every exhibitor's form in **Entry Forms**; **Filter → 
 
 In the week before the show (from seven days out to the day before), **Show Desk** carries a **Ready for show day** list. Each line is green when done and links to the fix when it is not: show details, trials and classes complete, judges assigned to every class, premium published and current, show visible to exhibitors, entries reviewed, check-in sheets and score sheets printed (only once you have started tracking paperwork, see card 14), and this device ready to work offline. When every line passes it shrinks to "Everything is handled."
 
-**Save an offline copy on the device you will use.** **Save for show day**, at the top of the show page beside the show's name, puts the show and your permissions on that device so it keeps working with no internet. From three days before the show until its last day ends, a device with no copy shows an amber "Offline copy: not saved on this device" with the **Save for show day** button. Earlier than that the amber stays away and the button is quiet, so save it on the show-day device in the days before. Once saved and nothing is waiting, the header reads just **Saved**; press it to see "Saved on this device" and when it was saved.
+**Save an offline copy on the device you will use.** From 14 days before the show until its last day ends, opening the show with the internet on saves it to that device by itself: the show and your permissions, so it keeps working with no internet. Open it on the device you will use. If you want the copy earlier, press **Save for show day**, at the top of the show page beside the show's name. From three days before the show, a device with no copy shows an amber "Offline copy: not saved on this device" with that button. A copy saved days ago does not include changes made since, so open the show again with the internet on the night before. Once saved and nothing is waiting, the header reads just **Saved**; press it to see "Saved on this device" and when it was saved.
 
 ### The night before a show with no internet
 
 Do these on the one laptop you will use at the show, with the internet still on.
 
-1. Sign in and open the show. Press **Save for show day** and wait until the header reads "Saved".
+1. Sign in and open the show. Wait until the header reads "Saved". If it shows **Save for show day** instead, press it.
 2. Use an ordinary browser window, not a private one, and use the same browser and the same laptop all weekend. The copy lives in that browser. Your sign-in lasts seven days on the laptop, so you stay signed in on day two.
 3. Open **Show Desk**, **Entry Forms**, the reports you expect to use, and the late-entry page once, so each has loaded.
 4. Print what you can on paper before you leave: check-in sheets, score sheets, the catalog, the judge's schedule and armband labels.

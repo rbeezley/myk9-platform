@@ -646,7 +646,7 @@ To keep a whole show's results private, turn on **Keep this show's results priva
 
 **Download XML** gives you the file itself if you want a copy or need to file it another way.
 
-> **If Send to AKC is greyed out**, the preflight found blocking problems — usually missing registration numbers or a trial's AKC event number (add it with **Edit Trial**). It stays disabled until they're fixed, and the download is labelled **Download draft XML** while that's true, so you can see the draft without being able to file it.
+> **If Send to AKC is greyed out**, the preflight found blocking problems — usually missing registration numbers, or an AKC event number that is missing or used by two trials (fix it with **Edit Trial**). It stays disabled until they're fixed, and the download is labelled **Download draft XML** while that's true, so you can see the draft without being able to file it.
 
 **If the registry files manually (UKC, ASCA):** there is no Send action and no XML download. Submit through the registry's own process, then use **Mark as submitted** to log it here. **AKC Downloadable Forms** links registry paperwork where it applies.
 

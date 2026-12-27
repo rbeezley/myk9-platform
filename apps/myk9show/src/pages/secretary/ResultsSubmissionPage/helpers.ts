@@ -110,8 +110,8 @@ export function buildAKCSubmissionReadiness(input: {
   missingArmbandCount?: number;
   /** Classes with no AKC class code — see `collectUnmappableAKCClasses`. */
   unmappableClasses?: UnmappableAKCClass[];
-  /** Trials in the file with no AKC event number, named for the secretary. */
-  trialsMissingEventNumber?: string[];
+  /** What is wrong with the trials' AKC event numbers, naming the trials. */
+  eventNumberProblem?: string | null;
 }): AKCSubmissionReadiness {
   // MYK9-547 — first, because this one blocks the FILE, not just the send. A
   // class AKC has no code for used to be reported as Novice A; now no XML is
@@ -188,12 +188,11 @@ export function buildAKCSubmissionReadiness(input: {
     };
   }
 
-  const unnumbered = input.trialsMissingEventNumber ?? [];
-  if (unnumbered.length > 0) {
+  if (input.eventNumberProblem) {
     return {
-      verdict: `Add the AKC event number for ${unnumbered.join(', ')} before sending.`,
+      verdict: `${input.eventNumberProblem} before sending.`,
       details:
-        'AKC files results under the event number. Add it in Edit trial, then return here. You can still download a draft XML file.',
+        'AKC files results under the event number. Change it in Edit trial, then return here. You can still download a draft XML file.',
       canSend: false,
     };
   }

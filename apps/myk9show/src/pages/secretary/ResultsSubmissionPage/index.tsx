@@ -156,7 +156,7 @@ export default function ResultsSubmissionPage() {
     unscoredCount: unscoredAKCCount,
     missingArmbandCount: missingArmbandAKCCount,
     unmappableClasses: unmappableAKCClasses,
-    trialsMissingEventNumber,
+    eventNumberProblem,
     xml: xmlPreview,
   } = akcCheck;
   const hasBlockingAKCPreflightIssue = akcCheck.blockedMessage !== null;
@@ -175,7 +175,7 @@ export default function ResultsSubmissionPage() {
         unscoredEntryCount: unscoredAKCCount,
         missingArmbandCount: missingArmbandAKCCount,
         unmappableClasses: unmappableAKCClasses,
-        trialsMissingEventNumber,
+        eventNumberProblem,
       })
     : null;
   const sendBlockedReason =

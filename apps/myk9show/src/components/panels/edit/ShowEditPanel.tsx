@@ -19,7 +19,11 @@ import { waitListSettingsQueryOptions } from '@/components/shows/waitListSetting
 import { ShowEditForm } from './ShowEditForm';
 import { usePanelValidationNavigation } from './usePanelValidationNavigation';
 import { locateShowField } from './ShowEditPanel.validationTab';
-import { DEFAULT_SHOW_EDIT_TAB, type ShowEditTab } from '@/components/shows/showEditRoutes';
+import {
+  DEFAULT_SHOW_EDIT_TAB,
+  SHOW_EDIT_LABEL,
+  type ShowEditTab,
+} from '@/components/shows/showEditRoutes';
 import { useEditingPresence } from '@/features/show-presence/useEditingPresence';
 import { PREMIUM_PENDING_REASON } from '@/features/premium/premiumPendingCopy';
 import { EditingBadge } from '@/features/show-presence/EditingBadge';
@@ -224,7 +228,7 @@ const ShowEditPanelSession: React.FC<
         <EditPanelWrapper<ShowEditFormData>
           open={open}
           onClose={onClose}
-          title="Edit Show"
+          title={SHOW_EDIT_LABEL}
           subtitle={`Editing details for ${showName}`}
           size="xl"
           initialData={initialFormData}

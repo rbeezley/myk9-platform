@@ -29,7 +29,7 @@ import {
   SETUP_AND_REPORT_EXTRA_ROWS,
   type RowSpec,
 } from './showToolsCatalogueRows';
-import { withFormerSecondLine } from './showToolsFormerSearchText';
+import { withFormerSearchText } from './showToolsFormerSearchText';
 import type { ShowToolItem } from './showToolActions';
 
 /**
@@ -432,6 +432,7 @@ export function buildShowToolsCatalogue(
       label: 'Edit show',
       description: 'Judges, dates, fees, venue, premium',
       aliases: [
+        'show details',
         'edit show details',
         'setup show',
         'set up show',
@@ -484,6 +485,6 @@ export function buildShowToolsCatalogue(
   const position = (action: AppAction) =>
     SHOW_CATALOGUE_GROUPS.findIndex(group => group.id === action.group);
   return [...addEntry, ...setup, ...rows, ...close]
-    .map(withFormerSecondLine)
+    .map(withFormerSearchText)
     .sort((a, b) => position(a) - position(b));
 }

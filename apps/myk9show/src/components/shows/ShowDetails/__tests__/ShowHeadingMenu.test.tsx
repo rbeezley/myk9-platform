@@ -50,10 +50,10 @@ function Where() {
   return <p data-testid="where">{location.pathname + location.search}</p>;
 }
 
-async function openMenu(props: Partial<Show> = {}, onEditShow = vi.fn()) {
+async function openMenu(props: Partial<Show> = {}) {
   const view = render(
     <>
-      <ShowHeadingMenu show={{ ...show, ...props }} onEditShow={onEditShow} />
+      <ShowHeadingMenu show={{ ...show, ...props }} />
       <Where />
     </>,
     { initialRoute: '/shows/s1' }
@@ -87,27 +87,19 @@ describe('ShowHeadingMenu (MYK9-3284)', () => {
 
   it('shows no menu to a viewer who cannot manage the show', () => {
     scope.canManage = false;
-    render(<ShowHeadingMenu show={show} onEditShow={vi.fn()} />);
+    render(<ShowHeadingMenu show={show} />);
     expect(screen.queryByRole('button', { name: /Show actions/ })).not.toBeInTheDocument();
   });
 
   it('lists the show items in order, with the Show tools wording, and no Delete', async () => {
     await openMenu();
     expect(itemNames()).toEqual([
-      'Edit show',
       'Add trial',
       'Preview as exhibitor',
       'Publish show',
       'Close the show',
     ]);
     expect(screen.queryByRole('menuitem', { name: /Delete/ })).not.toBeInTheDocument();
-  });
-
-  it('Edit show opens the show edit panel', async () => {
-    const onEditShow = vi.fn();
-    const { user } = await openMenu({}, onEditShow);
-    await user.click(screen.getByRole('menuitem', { name: 'Edit show' }));
-    expect(onEditShow).toHaveBeenCalledTimes(1);
   });
 
   it('Add trial and Close the show go where the Show tools rows go', async () => {
@@ -141,7 +133,7 @@ describe('ShowHeadingMenu (MYK9-3284)', () => {
 
   it('mounts the question asked before hiding, the only place Hide is offered (MYK9-3498)', async () => {
     hideConfirm.open = true;
-    const { user } = render(<ShowHeadingMenu show={show} onEditShow={vi.fn()} />);
+    const { user } = render(<ShowHeadingMenu show={show} />);
     await user.click(screen.getByRole('button', { name: 'Hide show' }));
     expect(hideConfirm.onConfirm).toHaveBeenCalled();
     hideConfirm.open = false;

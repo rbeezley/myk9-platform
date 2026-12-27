@@ -1,5 +1,5 @@
 import { HideShowConfirmDialog } from '@/components/shows/HideShowConfirmDialog';
-import { Download, Eye, Flag, Globe, Pencil, Plus } from 'lucide-react';
+import { Download, Eye, Flag, Globe, Plus } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { RowActionMenu, type RowAction } from '@/components/ui/RowActionMenu';
@@ -28,11 +28,12 @@ function ownPremiumLink(show: Show): string | null {
 /**
  * The show heading's menu on every show tab (MYK9-3284; owner, 2026-12-20, relaxing MYK9-1063 for
  * shows only; every tab since 2026-12-23, MYK9-3428), like the trial and class menus. Every item is a door to an action that already exists:
- * Edit show, Add trial and Close the show are the Show tools rows themselves (same wording,
+ * Add trial and Close the show are the Show tools rows themselves (same wording,
  * links and gates), Publish or Hide is the status change (Hide is offered only here, MYK9-3498), Preview and the premium are the
- * Entry status card's and the public page's. Delete stays in the edit panel's footer, as for trials.
+ * Entry status card's and the public page's. Editing the show is the header's own button (ShowEditButton,
+ * MYK9-3656), and Delete stays in the edit panel's footer.
  */
-export function ShowHeadingMenu({ show, onEditShow }: { show: Show; onEditShow: () => void }) {
+export function ShowHeadingMenu({ show }: { show: Show }) {
   const navigate = useNavigate();
   const location = useLocation();
   const scope = useShowManageScope(show.id);
@@ -51,7 +52,6 @@ export function ShowHeadingMenu({ show, onEditShow }: { show: Show; onEditShow: 
     { canOperateShow: scope.canOperate, showStatus, showStarted }
   );
   const tool = (id: string) => tools.find(action => action.id === id);
-  const editLabel = tool('show-settings')?.label ?? 'Edit show';
   const addTrial = tool('show-add-new-trial');
   const closeShow = tool('show-close-out');
 
@@ -81,7 +81,6 @@ export function ShowHeadingMenu({ show, onEditShow }: { show: Show; onEditShow: 
   };
 
   const actions: RowAction[] = [
-    { id: 'show-edit', label: editLabel, icon: <Pencil />, onSelect: onEditShow },
     {
       id: 'show-add-trial',
       label: addTrial?.label ?? 'Add trial',

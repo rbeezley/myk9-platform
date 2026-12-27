@@ -11,6 +11,7 @@ import type { User } from '@/types/user-types';
 import type { ResolvedJudge } from './ShowDetailsStep.types';
 import { NewJudgeForm, type CreateJudgeData } from './NewJudgeForm';
 import { OrgAndJudgeNumberFields } from './OrgAndJudgeNumberFields';
+import { JUDGES_WAIT_FOR_APPROVAL_TEXT } from '@/features/clubs/directoryWaitsForApproval';
 import { SHOW_ADMIN_COPY } from '@/components/shows/showAdminErrorCopy';
 
 export interface SaveCredentialsData {
@@ -37,6 +38,8 @@ export interface JudgesPickerProps {
   onSaveCredentials?: ((personId: string, data: SaveCredentialsData) => Promise<void>) | undefined;
   /** Omit when the user cannot write judge qualifications: no "Add new judge" is offered. */
   onCreateJudge?: ((data: CreateJudgeData) => Promise<string>) | undefined;
+  /** The club is not approved yet, which is why neither of the two above is passed. */
+  waitsForApproval?: boolean | undefined;
 }
 
 type FormState = { type: 'none' } | { type: 'credentials'; person: User } | { type: 'new' };
@@ -64,6 +67,7 @@ export const JudgesPicker: React.FC<JudgesPickerProps> = ({
   onRemoveJudge,
   onSaveCredentials,
   onCreateJudge,
+  waitsForApproval,
 }) => {
   const [open, setOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
@@ -92,6 +96,12 @@ export const JudgesPicker: React.FC<JudgesPickerProps> = ({
     : qualified.filter(person => judgeCredentialForShow(person, showOrganization)).length;
   const showNoCredentialsLine =
     Boolean(registryId) && !onSaveCredentials && offeredCount === 0 && searchTerm === '';
+  // Shown while searching too: a name that finds nothing is where the reader gets stuck.
+  const emptyLine = waitsForApproval
+    ? JUDGES_WAIT_FOR_APPROVAL_TEXT
+    : showNoCredentialsLine
+      ? `No one has ${registryId} credentials yet. A club admin can add them.`
+      : null;
 
   const resetForm = () => {
     setFormState({ type: 'none' });
@@ -245,13 +255,9 @@ export const JudgesPicker: React.FC<JudgesPickerProps> = ({
           selectedItemIds={selectedIds}
           onSelect={handleSelect}
           footer={
-            (showNoCredentialsLine || onCreateJudge) && (
+            (emptyLine || onCreateJudge) && (
               <>
-                {showNoCredentialsLine && (
-                  <p className="p-3 text-sm text-muted-foreground">
-                    No one has {registryId} credentials yet. A club admin can add them.
-                  </p>
-                )}
+                {emptyLine && <p className="p-3 text-sm text-muted-foreground">{emptyLine}</p>}
                 {onCreateJudge && (
                   <Button
                     type="button"

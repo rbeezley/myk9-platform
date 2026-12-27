@@ -47,6 +47,10 @@ interface ShowHeaderProps {
   backLabel?: string | undefined;
   /** The show's own menu (MYK9-3284), in the name row's right-hand corner like a trial card's. */
   menu?: React.ReactNode;
+  /**
+   * The show's one visible action (MYK9-3656): beside the name, or under the facts line on a phone.
+   */
+  action?: React.ReactNode;
   /** Let the name wrap on every width, so a long name is readable on a phone (no hover there). */
   wrapName?: boolean;
   /** The public style's accent behind the name and facts (an entered exhibitor's header). */
@@ -75,6 +79,7 @@ export const ShowHeader: React.FC<ShowHeaderProps> = ({
   phoneStatusWord,
   wrapName = false,
   menu,
+  action,
   backHref,
   backLabel = 'Back to Shows',
   accent,
@@ -124,83 +129,98 @@ export const ShowHeader: React.FC<ShowHeaderProps> = ({
         )}
         style={accent?.block}
       >
-        {/* MYK9-3342: at enlarged phone text the back link, badge and menu alone are wider than the
+        {/* The button sits beside the name and facts, and under them on a phone. */}
+        <div
+          className={
+            action ? 'flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-4' : undefined
+          }
+        >
+          <div className="min-w-0">
+            {/* MYK9-3342: at enlarged phone text the back link, badge and menu alone are wider than the
             screen, so they wrap under the name instead of squeezing it to nothing. The name grows
             from a 4rem floor up to its own width, so at standard text the row is unchanged. */}
-        <div className="flex min-w-0 flex-wrap items-center gap-2">
-          {backHref && (
-            <Link
-              to={backHref}
-              aria-label={backLabel}
-              className="-ml-3 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:hidden"
-            >
-              <ChevronLeft className="h-5 w-5" aria-hidden />
-            </Link>
-          )}
-          <h1
-            title={name}
-            style={accent?.title}
-            className={cn(
-              'min-w-0 max-w-max grow basis-16 text-lg font-semibold leading-tight max-sm:text-base',
-              wrapName ? 'break-words' : 'max-sm:line-clamp-2 max-sm:break-words lg:truncate'
-            )}
-          >
-            {name}
-          </h1>
-          {organization && (
-            <Badge variant="default" className={menu ? 'max-sm:hidden' : undefined}>
-              {organization}
-            </Badge>
-          )}
-        </div>
-        <div
-          className={cn(
-            'mt-0.5 flex min-w-0 flex-wrap items-center gap-x-2 text-xs',
-            !accent && 'text-muted-foreground',
-            // The status word needs the width under the menu to stay on this line. Not while "Saved"
-            // sits beside the menu: the line would run under it.
-            sharesPhoneRow &&
-              menu &&
-              'max-sm:group-[:not(:has([data-offline-saved]))]/header:-mr-12'
-          )}
-        >
-          {parent &&
-            (linkParent && parent.href ? (
-              // 44x44 at every width (docs/INTENT.md).
-              <Link
-                to={parent.href}
+            <div className="flex min-w-0 flex-wrap items-center gap-2">
+              {backHref && (
+                <Link
+                  to={backHref}
+                  aria-label={backLabel}
+                  className="-ml-3 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:hidden"
+                >
+                  <ChevronLeft className="h-5 w-5" aria-hidden />
+                </Link>
+              )}
+              <h1
+                title={name}
+                style={accent?.title}
                 className={cn(
-                  'inline-flex min-h-11 min-w-11 items-center rounded-sm underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                  // The theme's colors are not the paper's, so an accented link keeps its own ink.
-                  accent ? 'focus-visible:ring-current' : 'hover:text-foreground'
+                  'min-w-0 max-w-max grow basis-16 text-lg font-semibold leading-tight max-sm:text-base',
+                  wrapName
+                    ? 'break-words'
+                    : // Beside the button a one-line name was cut to a few words at 1024px (MYK9-3656).
+                      action
+                      ? 'line-clamp-2 break-words'
+                      : 'max-sm:line-clamp-2 max-sm:break-words lg:truncate'
                 )}
               >
-                {parent.label}
-              </Link>
-            ) : (
-              <span className={backHref ? 'max-md:hidden' : undefined}>{parent.label}</span>
-            ))}
-          {/* A phone's name row holds "Saved" and the menu, so the badge drops here (MYK9-3428). */}
-          {menu && organization && (
-            <Badge variant="default" className="sm:hidden">
-              {organization}
-            </Badge>
-          )}
-          {facts.map(fact => (
-            <span key={fact}>{fact}</span>
-          ))}
-          {sharesPhoneRow && (
-            <span className="font-medium text-foreground sm:hidden">{phoneStatusWord}</span>
-          )}
-          {!statusOnOwnRow &&
-            status &&
-            // A status chip is tinted for the app's own ground, which an accent's paper is not in
-            // both themes, so it keeps that ground under it.
-            (accent ? (
-              <span className="inline-flex rounded-full bg-background">{status}</span>
-            ) : (
-              status
-            ))}
+                {name}
+              </h1>
+              {organization && (
+                <Badge variant="default" className={menu ? 'max-sm:hidden' : undefined}>
+                  {organization}
+                </Badge>
+              )}
+            </div>
+            <div
+              className={cn(
+                'mt-0.5 flex min-w-0 flex-wrap items-center gap-x-2 text-xs',
+                !accent && 'text-muted-foreground',
+                // The status word needs the width under the menu to stay on this line. Not while "Saved"
+                // sits beside the menu: the line would run under it.
+                sharesPhoneRow &&
+                  menu &&
+                  'max-sm:group-[:not(:has([data-offline-saved]))]/header:-mr-12'
+              )}
+            >
+              {parent &&
+                (linkParent && parent.href ? (
+                  // 44x44 at every width (docs/INTENT.md).
+                  <Link
+                    to={parent.href}
+                    className={cn(
+                      'inline-flex min-h-11 min-w-11 items-center rounded-sm underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                      // The theme's colors are not the paper's, so an accented link keeps its own ink.
+                      accent ? 'focus-visible:ring-current' : 'hover:text-foreground'
+                    )}
+                  >
+                    {parent.label}
+                  </Link>
+                ) : (
+                  <span className={backHref ? 'max-md:hidden' : undefined}>{parent.label}</span>
+                ))}
+              {/* A phone's name row holds "Saved" and the menu, so the badge drops here (MYK9-3428). */}
+              {menu && organization && (
+                <Badge variant="default" className="sm:hidden">
+                  {organization}
+                </Badge>
+              )}
+              {facts.map(fact => (
+                <span key={fact}>{fact}</span>
+              ))}
+              {sharesPhoneRow && (
+                <span className="font-medium text-foreground sm:hidden">{phoneStatusWord}</span>
+              )}
+              {!statusOnOwnRow &&
+                status &&
+                // A status chip is tinted for the app's own ground, which an accent's paper is not in
+                // both themes, so it keeps that ground under it.
+                (accent ? (
+                  <span className="inline-flex rounded-full bg-background">{status}</span>
+                ) : (
+                  status
+                ))}
+            </div>
+          </div>
+          {action && <div className="shrink-0 max-sm:mb-2">{action}</div>}
         </div>
       </div>
       {/* On a phone the device line takes its own row under the status line, unless it is only
@@ -224,6 +244,7 @@ export const ShowHeader: React.FC<ShowHeaderProps> = ({
             'flex shrink-0 justify-end empty:hidden lg:order-2',
             // An accent's block is taller than the menu, so the menu holds its top corner.
             accent && 'mt-1 self-start',
+            action && 'max-sm:self-start',
             // Keeps the menu clear of the facts line that now runs under it.
             sharesPhoneRow && 'max-sm:group-[:not(:has([data-offline-saved]))]/header:self-start'
           )}

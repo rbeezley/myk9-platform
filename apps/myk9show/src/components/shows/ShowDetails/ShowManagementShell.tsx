@@ -393,9 +393,7 @@ function AuthorizedShowManagementShell({
           setShowEditPanel(false);
         }}
         onEditTrial={canManageShow ? changeTrialDay : undefined}
-        onAssignJudges={
-          canManageShow ? () => setSelectClassesAsked(true) : undefined
-        }
+        onAssignJudges={canManageShow ? () => setSelectClassesAsked(true) : undefined}
         showId={show.id || ''}
         showName={show.name || ''}
         initialShowData={show || {}}

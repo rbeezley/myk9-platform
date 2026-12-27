@@ -38,7 +38,9 @@ what an issue queue needs: selection, holds, Linear state and the run summary.
      cloud lane (default 4; see **Lanes**). Record the limits in the ledger header.
 3. **Preflight.** One `get_issue` call proves the Linear connector works. If it's down, stop: a
    run that can't write Linear can't leave it accurate. Check that `codex --version` answers; if
-   it doesn't, say before starting that any `independent`-tier PR will wait unmerged.
+   it doesn't, check `agy --version`, the outage fallback (`ship-pr` Step 4). Only if neither
+   answers, say before starting that `independent`-tier PRs will wait unmerged unless the
+   `fallback` review or an owner override applies.
    For the cloud lane, `claude --version` and `claude auth status` must answer from the Bash
    tool (`loggedIn: true`; `claude auth login` is a one-time owner step), and the dispatch
    must run without a permission dialog. It does when it goes through

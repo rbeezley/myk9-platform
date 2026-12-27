@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, type MutableRefObject } from 'react';
 import type { GeneratedPremium } from '@/types/premium-types';
 import { isUneditedDraft, storeDraft, type PremiumDraftCache } from './premiumDraftCache';
 
@@ -11,31 +11,46 @@ interface EditorState {
   inkSaver: boolean;
 }
 
-/**
- * MYK9-2236: keeps the premium editor's draft cache current, and decides what hiding means.
- * With a cache, hidden is set aside, not abandoned, so Save still asks about the edits. An
- * unedited premium is still released from the form (`onRelease`), so a look at the tab is not
- * a change to save.
- */
-export function usePremiumDraftSync(
-  cache: PremiumDraftCache | undefined,
-  active: boolean,
-  state: EditorState,
-  onRelease: () => void
-) {
+/** MYK9-2236: keeps the premium editor's draft cache current. */
+export function usePremiumDraftSync(cache: PremiumDraftCache | undefined, state: EditorState) {
   const { showId, original, supplemental, narratives, generationError, inkSaver } = state;
-  const onReleaseRef = useRef(onRelease);
-  useEffect(() => {
-    onReleaseRef.current = onRelease;
-  }, [onRelease]);
 
   useEffect(() => {
     if (!cache || !original || !supplemental || !narratives) return;
     storeDraft(cache, { showId, original, supplemental, narratives, generationError, inkSaver });
   }, [cache, showId, original, supplemental, narratives, generationError, inkSaver]);
+}
 
+/**
+ * What the form is told. MYK9-2236: with a cache, an editor nobody is looking at keeps its draft,
+ * so Save still asks about the edits. An unedited premium is released from the form, so a look at
+ * it is not a change to save; it goes back when the secretary returns (MYK9-3657).
+ */
+export function usePremiumReport(
+  cache: PremiumDraftCache | undefined,
+  {
+    onScreen,
+    state: { supplemental, narratives, inkSaver },
+    finalPremium,
+    onPremiumChange,
+    onInkSaverChange,
+  }: {
+    onScreen: boolean;
+    state: Pick<EditorState, 'supplemental' | 'narratives' | 'inkSaver'>;
+    finalPremium: GeneratedPremium | null;
+    onPremiumChange: MutableRefObject<
+      ((premium: GeneratedPremium | undefined) => void) | undefined
+    >;
+    onInkSaverChange: MutableRefObject<((inkSaver: boolean) => void) | undefined>;
+  }
+) {
+  // Ticking ink saver is a choice to keep, like an edit.
+  const held =
+    !onScreen && !inkSaver && !!cache && isUneditedDraft(cache, supplemental, narratives);
   useEffect(() => {
-    if (active || !cache || !isUneditedDraft(cache, supplemental, narratives)) return;
-    onReleaseRef.current();
-  }, [active, cache, supplemental, narratives]);
+    onPremiumChange.current?.(held ? undefined : (finalPremium ?? undefined));
+  }, [finalPremium, held, onPremiumChange]);
+  useEffect(() => {
+    onInkSaverChange.current?.(held ? false : inkSaver);
+  }, [inkSaver, held, onInkSaverChange]);
 }

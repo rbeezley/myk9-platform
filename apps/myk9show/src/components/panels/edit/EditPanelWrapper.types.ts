@@ -57,7 +57,7 @@ export interface EditPanelWrapperProps<T = Record<string, unknown>> {
   onClose: () => void;
   title: string;
   subtitle?: string;
-  size?: 'sm' | 'md' | 'lg' | 'xl';
+  size?: 'sm' | 'md' | 'lg' | 'xl' | '2xl';
 
   // Data management
   initialData: T;

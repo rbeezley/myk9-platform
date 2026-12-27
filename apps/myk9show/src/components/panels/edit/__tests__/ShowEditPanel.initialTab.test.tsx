@@ -13,6 +13,7 @@ import { render } from '@/test/utils/testUtils';
 
 import { ShowEditPanel } from '../ShowEditPanel';
 import { ClassEditPanel } from '../ClassEditPanel';
+import { currentSectionName, sectionNames } from './sectionNav';
 
 vi.mock('@/hooks/queries/useJudgesWithQualifications', () => ({
   useJudgesWithQualifications: () => ({ data: [] }),
@@ -24,11 +25,6 @@ const baseProps = {
   initialShowData: { id: 'show-1', name: 'Heartland', organization: 'AKC' },
   onSave: vi.fn(),
 };
-
-function selectedTabName() {
-  const selected = screen.queryAllByRole('tab', { selected: true });
-  return selected.map(t => t.textContent ?? '').join(' ');
-}
 
 describe('the Judges tab when no qualified judges exist', () => {
   it('offers a route to where qualifications are managed', () => {
@@ -95,12 +91,12 @@ describe('Delete show in the panel footer', () => {
 describe('ShowEditPanel initialTab', () => {
   it('opens on the deep-linked tab', () => {
     render(<ShowEditPanel open onClose={vi.fn()} initialTab="judges" {...baseProps} />);
-    expect(selectedTabName()).toMatch(/judges/i);
+    expect(currentSectionName()).toMatch(/judges/i);
   });
 
   it('opens on Basic Info by default', () => {
     render(<ShowEditPanel open onClose={vi.fn()} {...baseProps} />);
-    expect(selectedTabName()).toMatch(/basic/i);
+    expect(currentSectionName()).toMatch(/basic/i);
   });
 
   it('does not keep Judges selected when reopened without the deep link', () => {
@@ -109,13 +105,13 @@ describe('ShowEditPanel initialTab', () => {
     const { rerender } = render(
       <ShowEditPanel open onClose={vi.fn()} initialTab="judges" {...baseProps} />
     );
-    expect(selectedTabName()).toMatch(/judges/i);
+    expect(currentSectionName()).toMatch(/judges/i);
 
     rerender(<ShowEditPanel open={false} onClose={vi.fn()} initialTab="basic" {...baseProps} />);
     rerender(<ShowEditPanel open onClose={vi.fn()} initialTab="basic" {...baseProps} />);
 
-    expect(selectedTabName()).toMatch(/basic/i);
-    expect(selectedTabName()).not.toMatch(/judges/i);
+    expect(currentSectionName()).toMatch(/basic/i);
+    expect(currentSectionName()).not.toMatch(/judges/i);
   });
 });
 
@@ -170,7 +166,7 @@ describe('the show edit tab names', () => {
   it('names the tabs Basic Info, Officials, Judges, Fees and Premium', () => {
     render(<ShowEditPanel open onClose={vi.fn()} {...baseProps} />);
 
-    expect(screen.getAllByRole('tab').map(t => (t.textContent ?? '').trim())).toEqual([
+    expect(sectionNames()).toEqual([
       'Basic Info',
       'Officials',
       'Judges',
@@ -179,5 +175,17 @@ describe('the show edit tab names', () => {
       'Waitlist & draw',
       'Premium',
     ]);
+  });
+});
+
+describe('the show edit section picker on a phone', () => {
+  it('jumps to the picked section and marks it in the list', async () => {
+    const { user } = render(<ShowEditPanel open onClose={vi.fn()} {...baseProps} />);
+    const picker = screen.getByRole('combobox', { name: 'Jump to section' });
+
+    await user.selectOptions(picker, 'fees');
+
+    expect(picker).toHaveValue('fees');
+    expect(currentSectionName()).toMatch(/fees/i);
   });
 });

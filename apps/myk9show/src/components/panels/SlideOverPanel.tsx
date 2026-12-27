@@ -19,7 +19,7 @@ export interface SlideOverPanelProps {
   title: string;
   subtitle?: string;
   children: React.ReactNode;
-  size?: 'sm' | 'md' | 'lg' | 'xl';
+  size?: 'sm' | 'md' | 'lg' | 'xl' | '2xl';
   side?: 'left' | 'right';
   showBackButton?: boolean;
   onBack?: () => void;
@@ -75,6 +75,8 @@ const sizeClasses = {
   md: 'w-full md:max-w-lg',
   lg: 'w-full md:max-w-2xl',
   xl: 'w-full md:max-w-4xl',
+  // MYK9-3657: 1040px, room for a section list beside the form.
+  '2xl': 'w-full md:max-w-[65rem]',
 };
 
 // Premium design constants - solid, consistent with our design system

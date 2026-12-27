@@ -63,6 +63,7 @@ import { EditPanelContext, type EditPanelContextValue } from '../useEditPanel';
 import { ShowEditForm } from '../ShowEditForm';
 import { JUDGES_WAIT_FOR_APPROVAL_TEXT } from '@/features/clubs/directoryWaitsForApproval';
 import { judgeAffiliationEditorKey } from '@/hooks/queries/useJudgeAffiliationEditor';
+import { sectionButton } from './sectionNav';
 
 const OLIVE: Judge = {
   id: 'other-judge',
@@ -109,7 +110,7 @@ const PanelHarness: React.FC<{ organization: string; client: QueryClient }> = ({
     <QueryClientProvider client={client}>
       <MemoryRouter>
         <EditPanelContext.Provider value={value}>
-          <ShowEditForm activeTab="judges" onTabChange={() => {}} />
+          <ShowEditForm />
           {/* Stands in for the panel footer's Save, which sits outside ShowEditForm. */}
           <button type="button" onClick={saveSpy}>
             Save Changes
@@ -222,7 +223,7 @@ async function fillForm(user: ReturnType<typeof userEvent.setup>) {
   await user.type(screen.getByLabelText(/first name/i), 'Jane');
   await user.type(screen.getByLabelText(/last name/i), 'Doe');
   await user.type(screen.getByLabelText(/judge number/i), '98234');
-  await user.type(screen.getByLabelText(/email/i), 'jane@example.com');
+  await user.type(screen.getByRole('textbox', { name: /^email/i }), 'jane@example.com');
 }
 
 /** A create the test resolves by hand, registering the new judge like the real mutation does. */
@@ -286,7 +287,7 @@ describe('ShowEditForm Judges tab: modal inline judge create (MYK9-908)', () => 
   it('makes the rest of the panel inert while pending: tabs and Save are unreachable', async () => {
     await startPendingCreate();
 
-    expect(screen.queryByRole('tab', { name: /fees/i })).toBeNull();
+    expect(screen.queryByRole('navigation', { name: 'Sections' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Save Changes' })).toBeNull();
     // jsdom does no hit-testing, so assert what blocks a real pointer or Tab: the
     // content outside the modal is hidden from the accessibility tree and inert.
@@ -304,7 +305,7 @@ describe('ShowEditForm Judges tab: modal inline judge create (MYK9-908)', () => 
     ]);
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['judges', 'withQualifications'] });
     expect(screen.getByRole('checkbox', { name: /jane doe/i })).toBeChecked();
-    expect(screen.getByRole('tab', { name: /fees/i })).toBeInTheDocument();
+    expect(sectionButton(/fees/i)).toBeInTheDocument();
   });
 
   it('creates under the current organization and sends exactly what was typed', async () => {
@@ -368,7 +369,7 @@ describe('ShowEditForm Judges tab: modal inline judge create (MYK9-908)', () => 
       )
     ).toBeInTheDocument();
     expect(screen.getByLabelText(/first name/i)).toHaveValue('Jane');
-    expect(screen.getByLabelText(/email/i)).toHaveValue('jane@example.com');
+    expect(screen.getByRole('textbox', { name: /^email/i })).toHaveValue('jane@example.com');
     expect(screen.getByRole('button', { name: 'Add Judge' })).toBeEnabled();
     expect(setValueSpy).not.toHaveBeenCalled();
 
@@ -385,7 +386,7 @@ describe('ShowEditForm Judges tab: modal inline judge create (MYK9-908)', () => 
     await user.type(screen.getByLabelText(/first name/i), 'Jane');
     await user.type(screen.getByLabelText(/last name/i), 'Doe');
     await user.type(screen.getByLabelText(/judge number/i), '1');
-    await user.type(screen.getByLabelText(/email/i), 'jane@example.com');
+    await user.type(screen.getByRole('textbox', { name: /^email/i }), 'jane@example.com');
     await user.click(screen.getByRole('button', { name: 'Add Judge' }));
 
     await waitFor(() =>

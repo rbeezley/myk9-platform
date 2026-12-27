@@ -16,7 +16,7 @@ interface Refresh {
   syncTable: (tableName: string) => Promise<void>;
 }
 
-const WHERE = 'Set them in Edit show, on the Waitlist & draw tab.';
+const WHERE = 'Set them in Edit show, under Waitlist & draw.';
 
 /** One guarded write: exactly one updated row counts, a permission refusal can come back as success with none. */
 async function writeShow(showId: string, patch: TablesUpdate<'shows'>): Promise<void> {

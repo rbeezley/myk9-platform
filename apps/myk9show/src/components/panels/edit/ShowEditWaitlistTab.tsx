@@ -5,8 +5,6 @@ import { WaitListSettingsCard } from '@/components/shows/WaitListSettingsCard';
 interface ShowEditWaitlistTabProps {
   /** Undefined while the show is unsaved: the card persists itself and needs a saved show. */
   showId: string | undefined;
-  /** Whether this section has been reached (it never turns false again): the card mounts then. */
-  isActive: boolean;
 }
 
 /**
@@ -15,10 +13,10 @@ interface ShowEditWaitlistTabProps {
  * links here. The card saves itself with its own Save, so nothing here joins the Edit form's
  * dirty state.
  */
-export function ShowEditWaitlistTab({ showId, isActive }: ShowEditWaitlistTabProps) {
+export function ShowEditWaitlistTab({ showId }: ShowEditWaitlistTabProps) {
   return (
     <PanelSection section="waitlist" aria-label="Waitlist & draw">
-      {!isActive ? null : showId ? (
+      {showId ? (
         <>
           <p className="text-sm text-muted-foreground">
             This card saves on its own with its Save button; you do not need to press Save for the

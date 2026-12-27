@@ -1,6 +1,6 @@
 /**
- * MYK9-3657: scrolling by hand reaches every section, including the lazy ones that have no height
- * until they are reached.
+ * MYK9-3657: a section loads once it is the current one. Scrolling by hand reaches them all, and
+ * one that is only visible below the current section stays unloaded.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent } from '@testing-library/react';
@@ -24,18 +24,22 @@ function Panel() {
   );
 }
 
-/** A 500px panel over a 1000px first section; the two after it are still empty. */
+/** A 500px panel: a 1000px first section, then two empty ones below it. */
 function layOut() {
   const scroller = screen.getByTestId('scroller');
   Object.defineProperties(scroller, {
     clientHeight: { configurable: true, value: 500 },
-    scrollHeight: { configurable: true, value: 1000 },
+    scrollHeight: { configurable: true, value: 1500 },
   });
+  const tops: Record<string, number> = {
+    'panel-section-basic': 0,
+    'panel-section-venue': 1000,
+    'panel-section-premium': 1300,
+  };
   vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
-    const top = this === scroller ? 0 : this.id === 'panel-section-basic' ? 0 : 1000;
-    const height = this === scroller ? 500 : this.id === 'panel-section-basic' ? 1000 : 0;
-    const at = this === scroller ? 0 : top - scroller.scrollTop;
-    return { top: at, bottom: at + height, height } as DOMRect;
+    if (this === scroller) return { top: 0, bottom: 500, height: 500 } as DOMRect;
+    const top = (tops[this.id] ?? 0) - scroller.scrollTop;
+    return { top, bottom: top, height: 0 } as DOMRect;
   });
   return scroller;
 }
@@ -45,17 +49,23 @@ describe('usePanelSections scrolling', () => {
     vi.restoreAllMocks();
   });
 
-  it('loads the empty sections once the secretary scrolls to the end', () => {
+  it('loads each section as it becomes current, not while it is only visible', () => {
     render(<Panel />);
     const scroller = layOut();
 
-    scroller.scrollTop = 200;
+    // Venue is on screen, low down: not current, so not loaded.
+    scroller.scrollTop = 600;
     fireEvent.scroll(scroller);
     expect(screen.queryByText('venue loaded')).not.toBeInTheDocument();
 
-    scroller.scrollTop = 500;
+    scroller.scrollTop = 850;
     fireEvent.scroll(scroller);
     expect(screen.getByText('venue loaded')).toBeInTheDocument();
+    expect(screen.queryByText('premium loaded')).not.toBeInTheDocument();
+
+    // The end of the scroll belongs to the last section.
+    scroller.scrollTop = 1000;
+    fireEvent.scroll(scroller);
     expect(screen.getByText('premium loaded')).toBeInTheDocument();
   });
 });

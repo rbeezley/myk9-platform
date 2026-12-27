@@ -126,7 +126,6 @@ function renderTab(props: { showId?: string | undefined; status?: string } = {})
       <ShowEditVenueTab
         showId={'showId' in props ? props.showId : ROUTE_SHOW_ID}
         showStatus={props.status ?? 'published'}
-        isActive
       />
     </Tabs>
   );
@@ -151,7 +150,7 @@ describe('ShowEditVenueTab (Venue & policies)', () => {
 
   it('keeps an unsaved network name across a jump away and back', async () => {
     function Panel() {
-      const { containerRef, current, visited, jumpTo } = usePanelSections(IDS);
+      const { containerRef, current, jumpTo } = usePanelSections(IDS);
       return (
         <PanelSectionLayout
           items={TWO as PanelSectionItem<(typeof IDS)[number]>[]}
@@ -160,11 +159,7 @@ describe('ShowEditVenueTab (Venue & policies)', () => {
           containerRef={containerRef}
         >
           <PanelSection section="basic" aria-label="Basic Info" />
-          <ShowEditVenueTab
-            showId={ROUTE_SHOW_ID}
-            showStatus="published"
-            isActive={visited.has('venue')}
-          />
+          <ShowEditVenueTab showId={ROUTE_SHOW_ID} showStatus="published" />
         </PanelSectionLayout>
       );
     }
@@ -249,15 +244,6 @@ describe('ShowEditVenueTab (Venue & policies)', () => {
     );
   });
 
-  it('does not read anything until the tab is first visited', () => {
-    render(
-      <Tabs value="basic">
-        <ShowEditVenueTab showId={ROUTE_SHOW_ID} showStatus="published" isActive={false} />
-      </Tabs>
-    );
-    expect(db.reads).toEqual([]);
-  });
-
   it('asks for a saved show first when the show has no id yet', () => {
     renderTab({ showId: undefined });
     expect(screen.getByText(/Save the show first/)).toBeInTheDocument();
@@ -301,7 +287,7 @@ describe('ShowEditVenueTab (Venue & policies)', () => {
     render(
       <>
         <Tabs value="venue">
-          <ShowEditVenueTab showId={ROUTE_SHOW_ID} showStatus="published" isActive />
+          <ShowEditVenueTab showId={ROUTE_SHOW_ID} showStatus="published" />
         </Tabs>
         <LabelsFromProductionPath />
       </>

@@ -10,10 +10,9 @@ export interface SectionRequest<T extends string> {
 
 export const panelSectionDomId = (section: string) => `panel-section-${section}`;
 
-/** A section is the current one once its top is within this many px of the panel's top. */
+/** A section is the current one once its top is this far up the panel, or within this many px. */
+const CURRENT_LINE_FRACTION = 0.4;
 const CURRENT_LINE_PX = 112;
-/** A section counts as reached once its top is this far up the panel, so lazy content loads. */
-const REACHED_FRACTION = 0.6;
 
 /**
  * Where the secretary was. The panel holds it above the form, which is swapped for a skeleton
@@ -41,8 +40,8 @@ export function createSectionMemory<T extends string>(): SectionMemory<T> {
 
 /**
  * State for an edit panel shown as one scrolling page with a list that jumps to its sections:
- * which section is current, which have been reached (so a section can put off its own reads until
- * then), and the pending scroll.
+ * which section is current, which have been current (so a heavy section can wait for that before it
+ * loads), and the pending scroll.
  */
 export function usePanelSections<T extends string>(
   sections: readonly T[],
@@ -70,9 +69,11 @@ export function usePanelSections<T extends string>(
     memory?.write({ current, visited });
   }, [memory, current, visited]);
 
+  // One rule for loading: a section has loaded once it has been the current one.
+  if (!visited.has(current)) setVisited(new Set(visited).add(current));
+
   const show = useCallback((next: SectionRequest<T>) => {
     setCurrent(next.section);
-    setVisited(seen => (seen.has(next.section) ? seen : new Set(seen).add(next.section)));
     setPending(next);
   }, []);
   const jumpTo = useCallback(
@@ -112,28 +113,19 @@ export function usePanelSections<T extends string>(
 
     const measure = () => {
       const area = scroller.getBoundingClientRect();
-      if (area.height === 0) return;
-      const reached: T[] = [];
+      if (area.height === 0 || heldRef.current) return;
+      const line = area.top + Math.max(CURRENT_LINE_PX, area.height * CURRENT_LINE_FRACTION);
       let atTop = sections[0] as T;
-      // At the end of the scroll an unloaded section has no height and can never climb higher,
-      // so everything on screen there counts as reached.
-      const atEnd = scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 2;
       for (const section of sections) {
         const box = container
           .querySelector(`#${panelSectionDomId(section)}`)
           ?.getBoundingClientRect();
-        if (!box) continue;
-        const line = atEnd ? area.bottom : area.top + area.height * REACHED_FRACTION;
-        if (box.top <= line && box.bottom >= area.top) {
-          reached.push(section);
-        }
-        if (box.top <= area.top + CURRENT_LINE_PX) atTop = section;
+        if (box && box.top <= line) atTop = section;
       }
-      setVisited(seen =>
-        reached.every(section => seen.has(section)) ? seen : new Set([...seen, ...reached])
-      );
-      if (heldRef.current) return;
-      setCurrent(atEnd && scroller.scrollTop > 0 ? (sections[sections.length - 1] as T) : atTop);
+      const atEnd =
+        scroller.scrollTop > 0 &&
+        scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 2;
+      setCurrent(atEnd ? (sections[sections.length - 1] as T) : atTop);
     };
     const release = () => {
       heldRef.current = false;

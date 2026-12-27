@@ -13,7 +13,7 @@ function getDetailItems(show: Show): DetailItem[] {
     items.push({ label: 'Max Entries per Dog', value: String(show.maxEntriesPerDog) });
   }
   if (show.maxTotalEntries) {
-    items.push({ label: 'Max Total Entries', value: String(show.maxTotalEntries) });
+    items.push({ label: 'Show entry limit', value: String(show.maxTotalEntries) });
   }
 
   return items;

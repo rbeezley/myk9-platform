@@ -150,6 +150,9 @@ vi.mock('@/components/shows/waitListSettingsQuery', () => ({
   }),
 }));
 
+vi.mock('@/components/waitlist/ShowEntryLimitLine', () => ({
+  ShowEntryLimitLine: () => <div data-testid="show-entry-limit-line" />,
+}));
 vi.mock('@/components/shows/RunDrawPanel', () => ({ RunDrawPanel: () => null }));
 vi.mock('@/components/shows/drawState', () => ({
   drawStateKey: (showId: string) => ['draw-state', showId],
@@ -205,6 +208,15 @@ describe('WaitlistManagementPage', () => {
     expect(await screen.findByText('Bella')).toBeInTheDocument();
     expect(screen.getByText('Otherjudge')).toBeInTheDocument();
     expect(screen.getByText('Tera')).toBeInTheDocument();
+  });
+
+  it('keeps the whole-show limit inside what the Entry limits scroll lands on (MYK9-3654)', async () => {
+    render(<WaitlistManagementPage showId="show-1" />);
+    await screen.findByText('Otherjudge');
+
+    const anchor = document.getElementById('judge-limits');
+    expect(anchor).toContainElement(screen.getByTestId('show-entry-limit-line'));
+    expect(anchor).toContainElement(screen.getByText('Judge Two'));
   });
 
   it('says drawn order, not first come first served, once the draw has run (MYK9-3410)', async () => {

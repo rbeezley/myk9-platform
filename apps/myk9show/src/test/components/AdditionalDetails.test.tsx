@@ -12,7 +12,7 @@ describe('AdditionalDetails', () => {
 
   it('renders max total entries', () => {
     render(<AdditionalDetails show={{ maxTotalEntries: 100 } as Show} />);
-    expect(screen.getByText('Max Total Entries')).toBeInTheDocument();
+    expect(screen.getByText('Show entry limit')).toBeInTheDocument();
     expect(screen.getByText('100')).toBeInTheDocument();
   });
 

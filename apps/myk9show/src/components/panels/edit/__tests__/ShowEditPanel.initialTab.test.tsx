@@ -174,7 +174,7 @@ describe('the show edit tab names', () => {
       'Basic Info',
       'Officials',
       'Judges',
-      'Fees',
+      'Fees & limits',
       'Venue & policies',
       'Waitlist & draw',
       'Premium',

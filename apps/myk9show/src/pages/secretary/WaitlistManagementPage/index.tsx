@@ -32,6 +32,7 @@ import { RunDrawPanel } from '@/components/shows/RunDrawPanel';
 import { drawStateKey, readDrawState } from '@/components/shows/drawState';
 import { AccessRestrictedState } from './EmptyStates';
 import { JudgeCapacityOverview, judgeDayCardId } from '@/components/waitlist/JudgeCapacityOverview';
+import { ShowEntryLimitLine } from '@/components/waitlist/ShowEntryLimitLine';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { usePageExportAction } from '@/features/actions/pageEditTarget';
@@ -241,8 +242,11 @@ const WaitlistManagementPage: React.FC<WaitlistManagementPageProps> = ({ showId 
         </p>
       )}
 
-      {judgeDays.length > 0 && (
-        <div id={JUDGE_LIMITS_ELEMENT_ID} className="scroll-mt-20">
+      {/* The "Entry limits" scroll lands on this block, so the show-wide line is inside it
+          once there are cards; with none, the line stands alone. */}
+      {judgeDays.length > 0 ? (
+        <div id={JUDGE_LIMITS_ELEMENT_ID} className="scroll-mt-20 space-y-6">
+          <ShowEntryLimitLine showId={showId} />
           <JudgeCapacityOverview
             judgeDays={judgeDays}
             onViewWaitList={(judgeId, showDate) => {
@@ -252,6 +256,8 @@ const WaitlistManagementPage: React.FC<WaitlistManagementPageProps> = ({ showId 
             capacityShowId={showId}
           />
         </div>
+      ) : (
+        <ShowEntryLimitLine showId={showId} />
       )}
 
       {selectedJudgeDay && (

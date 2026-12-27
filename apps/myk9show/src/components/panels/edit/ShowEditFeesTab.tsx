@@ -183,7 +183,7 @@ export const ShowEditFeesTab: React.FC<ShowEditFeesTabProps> = ({
               </FormField>
 
               <FormField
-                label="Max Total Entries"
+                label="Show entry limit"
                 fieldId="maxTotalEntries"
                 error={maxTotalEntriesError}
               >
@@ -205,6 +205,9 @@ export const ShowEditFeesTab: React.FC<ShowEditFeesTabProps> = ({
                   placeholder="Unlimited"
                   min="1"
                 />
+                <p className="text-xs text-muted-foreground mt-1">
+                  For the whole show, all classes and days. One dog in one class is one entry.
+                </p>
               </FormField>
             </div>
 

@@ -95,7 +95,7 @@ The wizard creates all three in one pass. From **Home**, choose **Actions → Ad
 Armbands are handed out for you. The first dog whose entry is accepted gets the starting armband number, and each dog after it gets the next number up. If you set nothing, the first armband is 100.
 
 - _While you create the show:_ on the **Entries** step, open **More options** and fill in **Starting Armband Number**.
-- _After the show is saved:_ **Edit show → Fees**, under **Armband Settings**, fill in **Starting Armband Number**.
+- _After the show is saved:_ **Edit show → Fees & limits**, under **Armband Settings**, fill in **Starting Armband Number**.
 - It must be a whole number, 1 or higher.
 
 Set it before you accept the first entry. The starting number only matters until the first armband is handed out. After that, a new dog gets one more than the highest number already given, so changing the starting number later renumbers no one. Close **Edit show** and open it again to check that the number stayed.
@@ -133,7 +133,7 @@ _A practice show is not on the public list._ **Find Shows** leaves out shows tha
 
 > **Watch:** [How to change a class's judge (1 min 22 s)](https://youtu.be/2Loklv39bVI)
 
-- **Edit show details:** **Show tools → Edit show details** (**Show tools** is in the top bar), or **Edit show** on the **Details** tab. The edit panel opens over the page you are on, with tabs **Basic Info**, **Officials**, **Judges**, **Fees**, **Venue & policies** and **Premium**.
+- **Edit show details:** **Show tools → Edit show details** (**Show tools** is in the top bar), or **Edit show** on the **Details** tab. The edit panel opens over the page you are on, with tabs **Basic Info**, **Officials**, **Judges**, **Fees & limits**, **Venue & policies** and **Premium**.
   - **Venue details** (vet, emergency line, hospitals, hotels, campgrounds, places to eat, directions): your club saves them once for each venue, and the premium prints them. A club admin can choose **Open venue details** on the **Premium** tab of **Edit show**, which opens the club's page in a new tab. Regenerate the premium afterward. If you are not a club admin, the card names who is.
   - The show's premium style (the look of the show page, premium list, entry blank, confirmation screen and confirmation email): choose **Change style** beside the style on the **Premium List** card on **Details**, on the **Premium** tab of **Edit show**, or at the top of the show preview. All eight styles are shown, each with your show page and premium list to look at first. The style saves as soon as you choose it, from any of those places, including **Edit show**: closing or cancelling the panel does not undo it. If the show is already published, exhibitors keep seeing the old style until you publish again, and you are asked whether to publish now or later. Saving a style needs a connection.
 - **Venue & policies:** each card or switch on this tab saves on its own, so the panel's **Save Changes** is not needed for it. The switches save the moment you flip them. The pin, WiFi and policy cards each have their own button (**Save pin**, **Save**, **Save policy**). It holds, in order:
@@ -290,6 +290,8 @@ Look at the address and phone on the card before you choose. If you add the same
 To treat one class differently, click the class on the show home, then **Edit class**, and under **Entries and fee** flip **Allow waitlist** for that class (and set an **Entry limit**, or leave it blank for no class limit). The line under the switch says which applies: **Follows show: On** (or Off), or **Set for this class only**. **Use the show setting** hands the class back to the show switch. A class you set on its own keeps its setting when you change the show switch.
 
 Whether open spots are offered automatically, the judge's daily capacity, how long an offer lasts, and the mail-in hold are under **Waitlist Settings** too.
+
+The whole-show entry limit line sits above the cards, with a link to the field that sets it: Edit show, on the Fees & limits tab, in the show entry limit box. It counts entries (one dog in one class) across all classes and days.
 
 1. Each judge-day shows as a card — the judge's name, the date, and how full it is (for example _3 / 200 entries_). A day at or over its limit reads **Full** with 0 spots available. It can read over the limit (for example _3 / 2_) when the limit was lowered after entries came in, or when a late entry was added with the capacity override.
 2. **View Waitlist** on a card lists every dog waiting in that judge-day's classes, one block per class in the order people joined, with the day's own numbers (limit, entered, available) above it. **Show every class** goes back to the whole show, which is what the tab lists until you pick a day.

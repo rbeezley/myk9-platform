@@ -113,6 +113,14 @@ agreements.
 - After: results by dog, e-results CSV, Secretary's Report counts (entries, scratches,
   fees at $4.50), 7-day deadline on Finish.
 
+### Sighthound club awards
+
+Some clubs list sighthounds separately from other breeds in their own special awards,
+mainly so the other breeds have a chance (owner, 2026-12-27). AKC gives Fast CAT no
+placements, so this is a club award only: show the fastest dogs as two lists, sighthounds
+and all others (mixed breeds included), and record nothing on the entry. A club offering
+it must explain it in the premium list (ch. 4 §9).
+
 ### Health check at roll call
 
 - **Who records it:** the inspection committee's answer, entered by whoever works the roll
@@ -170,6 +178,8 @@ Each step is one PR and can be checked on its own. Migrations never share a batc
 
 ## Check before building
 
+- Which breeds the club counts as sighthounds (start from AKC's lure coursing eligible
+  breeds).
 - Whether AKC rounds MPH before multiplying by the handicap. The regulation rounds MPH;
   the template's formula multiplies the unrounded figure. Ask CATFastCAT@akc.org or
   compare with a published result.

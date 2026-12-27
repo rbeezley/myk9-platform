@@ -210,6 +210,14 @@ describe('ClassSelectionStep: a full class for staff (MYK9-3666)', () => {
     expect(unanswered).toHaveBeenLastCalledWith(false);
   });
 
+  it('leaving the step does not count as an answer', async () => {
+    serverSays({ isFull: true, allowsWaitlist: true });
+    const { unmount } = render(<Harness initial={picked()} />);
+    await screen.findByRole('radio', { name: 'Join the waitlist' });
+    unmount();
+    expect(unanswered).toHaveBeenLastCalledWith(true);
+  });
+
   it('asks again when the full class stops taking a waitlist', async () => {
     serverSays({ isFull: true, allowsWaitlist: false });
     render(<Harness initial={picked('waitlist')} />);

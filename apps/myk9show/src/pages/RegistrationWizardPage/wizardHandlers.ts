@@ -101,6 +101,7 @@ export function createWizardHandlers(state: RegistrationWizardState) {
     discardDraftsWithoutFinalSave,
     currentStepId,
     completedSteps,
+    fullChoiceUnanswered,
     ownerResolution,
     canProceed,
     isLastStep,
@@ -439,11 +440,13 @@ export function createWizardHandlers(state: RegistrationWizardState) {
   };
 
   // Step indicator click: jump to a completed step or the next step in sequence.
-  // Forward is Next by another route, so it waits for the same answers (MYK9-3666).
+  // Forward is Next by another route, so it waits for the same answers (MYK9-3666). A jump over
+  // Classes stops there while a full class still needs the secretary's choice.
   const handleStepClick = (step: number) => {
     if (step > currentStep && !canProceed()) return;
     if (isStepCompleted(step) || step <= Math.max(-1, ...completedSteps) + 1) {
-      setCurrentStep(step);
+      const classesStep = currentWorkflowConfig.steps.indexOf('class-selection');
+      setCurrentStep(fullChoiceUnanswered ? Math.min(step, classesStep) : step);
     }
   };
 

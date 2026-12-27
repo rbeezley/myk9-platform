@@ -837,6 +837,7 @@ export function useRegistrationWizardState() {
     handlerClashBlocking,
     setHandlerClashPending,
     setCartOpenFailed,
+    fullChoiceUnanswered,
     setFullChoiceUnanswered,
     setClassCopyBusy,
     registrationId,

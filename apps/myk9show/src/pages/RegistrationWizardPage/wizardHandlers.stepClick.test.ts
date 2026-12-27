@@ -5,15 +5,22 @@ import type { RegistrationWizardState } from './useRegistrationWizardState';
 
 vi.mock('./submitPaymentStep', () => ({ submitPaymentStep: vi.fn() }));
 
-function clickStep(step: number, canProceed: boolean) {
+const DOGS = 0;
+const CLASSES = 1;
+const PAYMENT = 2;
+
+/** She has been to Payment and come back, so every step up to it is clickable. */
+function click(step: number, over: Partial<RegistrationWizardState> = {}) {
   const setCurrentStep = vi.fn();
   const state = {
-    currentStep: 1,
-    // She has been to Payment (2) and come back to Classes (1).
-    completedSteps: [0, 1],
-    isStepCompleted: (index: number) => index <= 1,
-    canProceed: () => canProceed,
+    currentStep: CLASSES,
+    currentWorkflowConfig: { steps: ['dog-selection', 'class-selection', 'payment'] },
+    completedSteps: [DOGS, CLASSES],
+    isStepCompleted: (index: number) => index <= CLASSES,
+    canProceed: () => true,
+    fullChoiceUnanswered: false,
     setCurrentStep,
+    ...over,
   } as unknown as RegistrationWizardState;
   createWizardHandlers(state).handleStepClick(step);
   return setCurrentStep;
@@ -21,14 +28,21 @@ function clickStep(step: number, canProceed: boolean) {
 
 describe('handleStepClick', () => {
   it('does not go forward while Next is blocked', () => {
-    expect(clickStep(2, false)).not.toHaveBeenCalled();
+    expect(click(PAYMENT, { canProceed: () => false })).not.toHaveBeenCalled();
   });
 
   it('goes forward once Next would', () => {
-    expect(clickStep(2, true)).toHaveBeenCalledWith(2);
+    expect(click(PAYMENT)).toHaveBeenCalledWith(PAYMENT);
+    expect(click(PAYMENT, { currentStep: DOGS })).toHaveBeenCalledWith(PAYMENT);
+  });
+
+  it('from Dogs, stops at Classes while a full class still needs an answer', () => {
+    const unanswered = { currentStep: DOGS, fullChoiceUnanswered: true };
+    expect(click(PAYMENT, unanswered)).toHaveBeenCalledWith(CLASSES);
   });
 
   it('always goes back', () => {
-    expect(clickStep(0, false)).toHaveBeenCalledWith(0);
+    const blocked = { canProceed: () => false, fullChoiceUnanswered: true };
+    expect(click(DOGS, blocked)).toHaveBeenCalledWith(DOGS);
   });
 });

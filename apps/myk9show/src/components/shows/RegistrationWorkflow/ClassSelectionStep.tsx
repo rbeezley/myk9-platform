@@ -384,9 +384,9 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
     isStaffWorkflow &&
     !drawEntry &&
     hasUnansweredFullChoice(classSelections, selectedDogs, availabilityMap);
+  // Not cleared on leaving: the question stands until this step is shown again and it is answered.
   useEffect(() => {
     onFullChoiceUnansweredChange?.(fullChoiceUnanswered);
-    return () => onFullChoiceUnansweredChange?.(false);
   }, [fullChoiceUnanswered, onFullChoiceUnansweredChange]);
 
   // MYK9-2985: only the exhibitor flow renders the Try again alert, so only it may

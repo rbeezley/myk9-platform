@@ -1,6 +1,7 @@
 import { getPublishRequirementsHref } from '@/features/publishing/publishAttention';
 import { Suspense, lazy, useMemo, useState, useEffect } from 'react';
 import { Outlet, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { getSelectClassesHref } from '@/pages/secretary/selectClassesRoutes';
 import { useQueryClient } from '@tanstack/react-query';
 import { PageShell } from '@/components/common/PageShell';
 import { ErrorState } from '@/components/common/ErrorState';
@@ -44,7 +45,6 @@ import {
   type ShowEditFocus,
   type ShowEditTab,
 } from '@/components/shows/showEditRoutes';
-import { useScrollToEditFocus } from './useScrollToEditFocus';
 import { useShowStore, type ShowInput } from '@/store/showStore';
 import { showQueryKeys } from '@/hooks/queries/useShowsDatabase';
 import { MANAGER_SHOW_TABS, type ShowTabId } from '@/routes/showManagementSections';
@@ -168,8 +168,7 @@ function AuthorizedShowManagementShell({
   const [editPanelTab, setEditPanelTab] = useState<ShowEditTab>(() =>
     normalizeShowEditTab(searchParams.get(SHOW_EDIT_TAB_PARAM))
   );
-  // A one-shot control to scroll to once the panel is open (MYK9-2836, MYK9-2837); cleared by
-  // `useScrollToEditFocus` when it has arrived.
+  // A one-shot control for the panel to scroll to (MYK9-2836, MYK9-2837); cleared on arrival.
   const [editFocus, setEditFocus] = useState<ShowEditFocus | null>(() =>
     normalizeShowEditFocus(searchParams.get(SHOW_EDIT_FOCUS_PARAM))
   );
@@ -219,15 +218,12 @@ function AuthorizedShowManagementShell({
         setEditPanelOpenedByLink(true);
         setShowEditPanel(true);
       } else {
-        // The panel opens on Basic Info, so the stored tab must say so too: the focus scroll
-        // waits for its target's tab, and a tab left over from an earlier link would skip it.
+        // The panel opens at the top, so a tab left over from an earlier link must not be kept.
         setEditPanelTab(DEFAULT_SHOW_EDIT_TAB);
         openEditPanel();
       }
     }
   }
-
-  useScrollToEditFocus(showEditPanel ? editFocus : null, editPanelTab, () => setEditFocus(null));
 
   // Show Edit's "Change day" buttons open the trial's own Edit Trial here, on this page (MYK9-2375).
   // So does Needs Attention's "Add event number" (MYK9-3585), through a one-shot query param.
@@ -372,8 +368,16 @@ function AuthorizedShowManagementShell({
       <ShowEditPanel
         open={showEditPanel}
         initialTab={editPanelOpenedByLink ? editPanelTab : DEFAULT_SHOW_EDIT_TAB}
-        onClose={() => setShowEditPanel(false)}
+        initialFocus={editFocus}
+        onFocusHandled={() => setEditFocus(null)}
+        onClose={() => {
+          setEditFocus(null);
+          setShowEditPanel(false);
+        }}
         onEditTrial={canManageShow ? changeTrialDay : undefined}
+        onAssignJudges={
+          canManageShow && show.id ? () => navigate(getSelectClassesHref(show.id)) : undefined
+        }
         showId={show.id || ''}
         showName={show.name || ''}
         initialShowData={show || {}}

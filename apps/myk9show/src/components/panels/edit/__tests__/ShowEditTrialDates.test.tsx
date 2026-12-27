@@ -40,12 +40,7 @@ function renderDates(opts: { hasChanges?: boolean; onEditTrial?: (id: string) =>
   const value = { hasChanges: opts.hasChanges ?? false } as unknown as EditPanelContextValue;
   const result = render(
     <EditPanelContext.Provider value={value}>
-      <ShowEditTrialDates
-        startDate="2026-12-12T00:00:00+00:00"
-        endDate="2026-12-13T00:00:00+00:00"
-        showId="show-1"
-        onEditTrial={onEditTrial}
-      />
+      <ShowEditTrialDates showId="show-1" onEditTrial={onEditTrial} />
     </EditPanelContext.Provider>
   );
   return { ...result, onEditTrial };
@@ -56,15 +51,14 @@ describe('ShowEditTrialDates', () => {
     mockUseShowTrials.mockReturnValue({ data: TRIALS });
   });
 
-  it('shows the dates as text and one Change day button per trial', () => {
+  it('offers one Edit trial button per trial', () => {
     renderDates();
-    expect(screen.getByTestId('show-dates-text')).toHaveTextContent('Dec 12, 2026 to Dec 13, 2026');
     expect(screen.getAllByRole('button')).toHaveLength(2);
     expect(
-      screen.getByRole('button', { name: /^Trial 1 · .*Dec 12, 2026 · Change day$/ })
+      screen.getByRole('button', { name: /^Trial 1 · .*Dec 12, 2026 · Edit trial$/ })
     ).toBeVisible();
     expect(
-      screen.getByRole('button', { name: /^Trial 2 · .*Dec 13, 2026 · Change day$/ })
+      screen.getByRole('button', { name: /^Trial 2 · .*Dec 13, 2026 · Edit trial$/ })
     ).toBeVisible();
   });
 
@@ -139,13 +133,7 @@ describe('Move all trials', () => {
   const renderWithMove = (onMoveAll: () => void) =>
     render(
       <EditPanelContext.Provider value={value}>
-        <ShowEditTrialDates
-          startDate="2026-12-12T00:00:00+00:00"
-          endDate="2026-12-13T00:00:00+00:00"
-          showId="show-1"
-          onEditTrial={vi.fn()}
-          onMoveAll={onMoveAll}
-        />
+        <ShowEditTrialDates showId="show-1" onEditTrial={vi.fn()} onMoveAll={onMoveAll} />
       </EditPanelContext.Provider>
     );
 
@@ -161,19 +149,13 @@ describe('Move all trials', () => {
     mockUseShowTrials.mockReturnValue({ data: TRIALS });
     render(
       <PersonnelDraftProvider value={{ dirty: true } as unknown as PersonnelDraftApi}>
-        <ShowEditTrialDates
-          startDate="2026-12-12T00:00:00+00:00"
-          endDate="2026-12-13T00:00:00+00:00"
-          showId="show-1"
-          onEditTrial={vi.fn()}
-          onMoveAll={vi.fn()}
-        />
+        <ShowEditTrialDates showId="show-1" onEditTrial={vi.fn()} onMoveAll={vi.fn()} />
       </PersonnelDraftProvider>
     );
     expect(screen.getByRole('button', { name: 'Move all trials' })).toBeDisabled();
   });
 
-  it('is not offered with one trial, where Change day does the same', () => {
+  it('is not offered with one trial, where Edit trial does the same', () => {
     mockUseShowTrials.mockReturnValue({ data: [TRIALS[0]] });
     renderWithMove(vi.fn());
     expect(screen.queryByRole('button', { name: 'Move all trials' })).not.toBeInTheDocument();

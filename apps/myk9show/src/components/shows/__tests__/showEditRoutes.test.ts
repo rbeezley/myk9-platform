@@ -36,6 +36,7 @@ describe('getShowJudgesHref', () => {
   it('places venue and waitlist between fees and premium', () => {
     expect(SHOW_EDIT_TABS).toEqual([
       'basic',
+      'trials',
       'personnel',
       'judges',
       'fees',

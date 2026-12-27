@@ -8,7 +8,7 @@ import type { Show } from '@/types/show-types';
 import type { SyncableTrial } from '@/store/trial-store-types';
 import { useTrialStore } from '@/store/trialStore';
 
-// MYK9-2375: pressing a trial's "Change day" button in Edit Show closes the sheet and opens THAT
+// MYK9-2375: pressing a trial's "Edit trial" link in Edit Show closes the sheet and opens THAT
 // trial's existing Edit Trial on the same page. The real shell, Edit Show panel, row actions and
 // Edit Trial panel run together; only data sources and unrelated page chrome are stubbed.
 
@@ -184,12 +184,12 @@ describe('ShowManagementShell: Edit Show trial day buttons', () => {
     const { user } = renderShell();
 
     expect(
-      await screen.findByRole('button', { name: /^Sunday Trial 2 .*Change day$/ })
+      await screen.findByRole('button', { name: /^Sunday Trial 2 .*Edit trial$/ })
     ).toBeVisible();
-    expect(screen.getAllByRole('button', { name: /Change day$/ })).toHaveLength(2);
+    expect(screen.getAllByRole('button', { name: /Edit trial$/ })).toHaveLength(2);
     expect(screen.queryByText('Edit Trial')).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: /^Sunday Trial 2 .*Change day$/ }));
+    await user.click(screen.getByRole('button', { name: /^Sunday Trial 2 .*Edit trial$/ }));
 
     await waitFor(() => expect(screen.getByText('Edit Trial')).toBeInTheDocument());
     expect(screen.getByText('Editing details for Sunday Trial 2')).toBeInTheDocument();
@@ -198,7 +198,7 @@ describe('ShowManagementShell: Edit Show trial day buttons', () => {
     expect(within(panel).getByText(/Dec(ember)? 13(th)?, 2026/)).toBeInTheDocument();
     // The Edit Show sheet is gone: its dates text and buttons no longer render.
     expect(screen.queryByTestId('show-dates-text')).not.toBeInTheDocument();
-    expect(screen.queryAllByRole('button', { name: /Change day$/ })).toHaveLength(0);
+    expect(screen.queryAllByRole('button', { name: /Edit trial$/ })).toHaveLength(0);
   });
   it('shows the new day when Edit Show is reopened after a trial changed', async () => {
     const { user } = renderShell();
@@ -242,7 +242,7 @@ describe('ShowManagementShell: Edit Show trial day buttons', () => {
     dataMocks.trialRows = [ROWS[0]];
     renderShell();
 
-    await screen.findByRole('button', { name: /^Saturday Trial 1 .*Change day$/ });
-    expect(screen.getAllByRole('button', { name: /Change day$/ })).toHaveLength(1);
+    await screen.findByRole('button', { name: /^Saturday Trial 1 .*Edit trial$/ });
+    expect(screen.getAllByRole('button', { name: /Edit trial$/ })).toHaveLength(1);
   });
 });

@@ -204,7 +204,7 @@ describe('copyCloneShowSettings (MYK9-3271)', () => {
     db.dayOfError = { code: '23514', message: 'refused', hint: 'close_not_event_day' };
     await copyCloneShowSettings('new-show', { warning }, deps);
     expect(warning).toHaveBeenCalledWith(
-      'Day-of entries were on for the show you cloned, but not for this one yet. Day-of entries need entries to close on the first trial day. Change the closing date under Entry Period on the Basic Info tab first. Then turn them on in Edit show, Venue & policies.'
+      'Day-of entries were on for the show you cloned, but not for this one yet. Day-of entries need entries to close on the first trial day. Change the closing date under Entry Period under Basic Info first. Then turn them on in Edit show, Venue & policies.'
     );
   });
 

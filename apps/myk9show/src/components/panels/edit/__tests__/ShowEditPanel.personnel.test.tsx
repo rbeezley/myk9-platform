@@ -59,6 +59,7 @@ vi.mock('@/components/shows/wizard/steps/OfficialPicker', () => ({
 }));
 
 import { ShowEditPanel } from '../ShowEditPanel';
+import { sectionButton } from './sectionNav';
 
 const SHOW: Partial<Show> = {
   id: 'show-1',
@@ -335,11 +336,11 @@ describe('Edit Show Personnel holds drafts until Save Changes (MYK9-2642)', () =
 
   it('saves the show first, then Personnel, in one press', async () => {
     const { user, onClose, onSave } = setup();
-    await user.click(await screen.findByRole('tab', { name: 'Basic Info' }));
+    await user.click(sectionButton('Basic Info'));
     const name = screen.getByLabelText(/show name/i);
     await user.clear(name);
     await user.type(name, 'Renamed');
-    await user.click(screen.getByRole('tab', { name: 'Officials' }));
+    await user.click(sectionButton('Officials'));
     await user.click(await screen.findByText('pick Secretary'));
     await user.click(saveButton());
 
@@ -352,11 +353,11 @@ describe('Edit Show Personnel holds drafts until Save Changes (MYK9-2642)', () =
   it('after a Personnel failure, a second Save does not send the show again', async () => {
     h.rpc.mockResolvedValueOnce({ error: { message: 'denied' } });
     const { user, onClose, onSave } = setup();
-    await user.click(await screen.findByRole('tab', { name: 'Basic Info' }));
+    await user.click(sectionButton('Basic Info'));
     const name = screen.getByLabelText(/show name/i);
     await user.clear(name);
     await user.type(name, 'Renamed');
-    await user.click(screen.getByRole('tab', { name: 'Officials' }));
+    await user.click(sectionButton('Officials'));
     await user.click(await screen.findByText('pick Secretary'));
     await user.click(saveButton());
 

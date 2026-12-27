@@ -148,7 +148,7 @@ export const EntryAcceptanceCard: React.FC = () => {
               >
                 {badHeld
                   ? 'Enter the whole date, or clear the field.'
-                  : 'The premium states it. Add the time and place in Edit show, on the Waitlist & draw tab.'}
+                  : 'The premium states it. Add the time and place in Edit show, under Waitlist & draw.'}
               </p>
             </div>
           </div>

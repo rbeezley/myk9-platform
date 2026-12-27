@@ -12,14 +12,18 @@ import { TrialEditPanel } from '../TrialEditPanel';
 import { ClassEditPanel } from '../ClassEditPanel';
 import { DogEditPanel } from '../DogEditPanel';
 import type { Trial } from '@/components/trials/types/trial.types';
+import { currentSectionName } from './sectionNav';
 
 vi.mock('@/hooks/queries/useJudgesWithQualifications', () => ({
   useJudgesWithQualifications: () => ({ data: [] }),
 }));
 vi.mock('@/features/premium/stylePicker/useShowStyle', () => ({ useShowStyle: () => 'monogram' }));
-vi.mock('@/store/showStore', () => ({ useShowStore: () => ({ shows: [] }) }));
+vi.mock('@/store/showStore', () => ({
+  useShowStore: (select?: (state: { shows: never[] }) => unknown) =>
+    select ? select({ shows: [] }) : { shows: [] },
+}));
 vi.mock('@/store/userStore', () => ({
-  useUserStore: () => ({ people: [], loadUsers: vi.fn() }),
+  useUserStore: () => ({ people: [], loadUsers: vi.fn(), loadPeople: vi.fn() }),
 }));
 vi.mock('@/hooks/useClassRequirements', () => ({
   useClassRequirements: () => ({ autoFill: undefined }),
@@ -54,10 +58,10 @@ describe('failed Save on a hidden tab', () => {
       />
     );
     await user.type(await screen.findByLabelText(/Show Name/), ' 2');
-    expect(selected()).toMatch(/Basic Info/);
+    expect(currentSectionName()).toMatch(/Basic Info/);
     await user.click(screen.getByRole('button', { name: 'Save Changes' }));
 
-    await waitFor(() => expect(selected()).toMatch(/Fees/));
+    await waitFor(() => expect(currentSectionName()).toMatch(/Fees/));
     await waitFor(() => expect(document.activeElement).toHaveAttribute('id', 'juniorHandlerFee'));
     expect(onSave).not.toHaveBeenCalled();
   });

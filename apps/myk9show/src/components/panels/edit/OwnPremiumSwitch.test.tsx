@@ -12,7 +12,9 @@ function seedShow(flags: Record<string, boolean> = {}) {
 }
 
 describe('OwnPremiumSwitch (MYK9-3661)', () => {
-  beforeEach(() => updateShow.mockClear());
+  beforeEach(() => {
+    updateShow.mockClear();
+  });
 
   it.each([
     [{}, true],

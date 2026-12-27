@@ -1,4 +1,4 @@
-import type { ShowEditTab } from '@/components/shows/showEditRoutes';
+import type { ShowEditFocus, ShowEditTab } from '@/components/shows/showEditRoutes';
 /**
  * ShowEditPanel - Type Definitions
  */
@@ -18,8 +18,12 @@ export interface ShowEditPanelProps {
   onSave?: (showData: ShowEditSaveData) => Promise<void>;
   enableAutoSave?: boolean;
   showAdvancedFields?: boolean;
-  /** Tab the panel opens on; set by the `editTab` deep link (F4/F12). */
+  /** Section the panel opens at; set by the `editTab` deep link (F4/F12). */
   initialTab?: ShowEditTab;
+  /** Control to scroll to; set by the `editFocus` deep link (MYK9-2836). */
+  initialFocus?: ShowEditFocus | null | undefined;
+  /** The scroll has ended, so the same link can be followed again. */
+  onFocusHandled?: (() => void) | undefined;
   /**
    * "Delete show" in the footer, with the item it deletes. When omitted the
    * panel shows no delete at all -- this panel is reused outside a
@@ -31,6 +35,8 @@ export interface ShowEditPanelProps {
    * Omitted by hosts with no trial dialogs, which then offer no day buttons.
    */
   onEditTrial?: ((trialId: string) => void) | undefined;
+  /** Opens Select classes, from the Judges section (MYK9-3661). */
+  onAssignJudges?: (() => void) | undefined;
 }
 
 export interface ShowEditSaveData extends Partial<Show> {

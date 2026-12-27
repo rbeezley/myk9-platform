@@ -1,16 +1,12 @@
 import React from 'react';
 import { formatTrialDate, formatTrialLabel } from '@myk9/core';
 import { Button } from '@/components/ui/button';
-import { Label } from '@/components/ui/label';
 import { useShowTrials } from '@/hooks/queries/useShowTrials';
 import { mapDatabaseToTrial, type DbTrialWithShow } from '@/services/mappers/trialMappers';
-import { formatShowDatesText } from './formatShowDatesText';
 import { EditPanelContext } from './useEditPanel';
 import { useHasPersonnelDraft } from './usePersonnelDraft';
 
 interface ShowEditTrialDatesProps {
-  startDate: string;
-  endDate: string;
   showId: string | undefined;
   /**
    * Opens the chosen trial's Edit Trial on Scheduling, where its day is (closing this sheet,
@@ -23,13 +19,10 @@ interface ShowEditTrialDatesProps {
 }
 
 /**
- * The show's dates as text, with one button per trial that opens that trial's Edit Trial
- * (MYK9-2375). A show's dates are its trials' dates, so Show Edit offers no picker that would
- * move nothing: the trial's day changes on the trial, in the one Edit Trial panel.
+ * Trials & dates in Edit show: one link per trial to that trial's Edit Trial (MYK9-2375,
+ * MYK9-3661). A trial is edited only there, so there is nothing to edit in this list.
  */
 export const ShowEditTrialDates: React.FC<ShowEditTrialDatesProps> = ({
-  startDate,
-  endDate,
   showId,
   onEditTrial,
   onMoveAll,
@@ -46,54 +39,48 @@ export const ShowEditTrialDates: React.FC<ShowEditTrialDatesProps> = ({
     refetchOnMount: 'always',
   });
   const trials = rows.map(row => mapDatabaseToTrial(row as unknown as DbTrialWithShow));
+  if (!onEditTrial || trials.length === 0) {
+    return <p className="text-sm text-muted-foreground">No trials to show yet.</p>;
+  }
   return (
-    <>
-      <Label>Show Dates</Label>
-      <p className="text-sm font-medium" data-testid="show-dates-text">
-        {formatShowDatesText(startDate, endDate)}
-      </p>
-      <p className="text-sm text-muted-foreground">A show runs on the days of its trials.</p>
-      {onEditTrial && trials.length > 0 && (
-        <div className="flex flex-col items-start gap-2">
-          {onMoveAll && trials.length > 1 && (
-            <>
-              <Button
-                type="button"
-                variant="outline"
-                className="min-h-11"
-                disabled={hasChanges}
-                aria-describedby={hasChanges ? 'trial-day-link-hint' : undefined}
-                onClick={onMoveAll}
-              >
-                Move all trials
-              </Button>
-              <p className="pt-3 text-sm font-medium">Or change one trial</p>
-            </>
-          )}
-          {trials.map(trial => {
-            const label = formatTrialLabel({ name: trial.name, trialNumber: trial.trialNumber });
-            const day = trial.trialDate ? formatTrialDate(trial.trialDate) : 'No date yet';
-            return (
-              <Button
-                key={trial.id}
-                type="button"
-                variant="outline"
-                className="min-h-11"
-                disabled={hasChanges}
-                aria-describedby={hasChanges ? 'trial-day-link-hint' : undefined}
-                onClick={() => onEditTrial(trial.id)}
-              >
-                {label} &middot; {day} &middot; Change day
-              </Button>
-            );
-          })}
-          {hasChanges && (
-            <p id="trial-day-link-hint" className="text-sm text-muted-foreground">
-              Save or cancel your changes first, then change a trial&apos;s day.
-            </p>
-          )}
-        </div>
+    <div className="flex flex-col items-start gap-2">
+      {onMoveAll && trials.length > 1 && (
+        <>
+          <Button
+            type="button"
+            variant="outline"
+            className="min-h-11"
+            disabled={hasChanges}
+            aria-describedby={hasChanges ? 'trial-day-link-hint' : undefined}
+            onClick={onMoveAll}
+          >
+            Move all trials
+          </Button>
+          <p className="pt-3 text-sm font-medium">Or change one trial</p>
+        </>
       )}
-    </>
+      {trials.map(trial => {
+        const label = formatTrialLabel({ name: trial.name, trialNumber: trial.trialNumber });
+        const day = trial.trialDate ? formatTrialDate(trial.trialDate) : 'No date yet';
+        return (
+          <Button
+            key={trial.id}
+            type="button"
+            variant="outline"
+            className="min-h-11"
+            disabled={hasChanges}
+            aria-describedby={hasChanges ? 'trial-day-link-hint' : undefined}
+            onClick={() => onEditTrial(trial.id)}
+          >
+            {label} &middot; {day} &middot; Edit trial
+          </Button>
+        );
+      })}
+      {hasChanges && (
+        <p id="trial-day-link-hint" className="text-sm text-muted-foreground">
+          Save or cancel your changes first, then edit a trial.
+        </p>
+      )}
+    </div>
   );
 };

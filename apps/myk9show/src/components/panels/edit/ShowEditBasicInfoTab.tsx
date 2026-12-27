@@ -1,3 +1,4 @@
+import { Label } from '@/components/ui/label';
 /**
  * ShowEditBasicInfoTab - Basic Information tab for the show edit form
  */
@@ -6,7 +7,7 @@ import React from 'react';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { NOTE_TO_EXHIBITORS_MAX_LENGTH } from '@/lib/validation';
-import { TabsContent } from '@/components/ui/tabs';
+import { PanelSection } from './sections/PanelSections';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Separator } from '@/components/ui/separator';
 import {
@@ -18,7 +19,7 @@ import {
 } from '@/components/ui/select';
 import { Calendar } from 'lucide-react';
 import { ShowDatesFields } from '@/components/shows/ShowDatesFields';
-import { ShowEditTrialDates } from './ShowEditTrialDates';
+import { formatShowDatesText } from './formatShowDatesText';
 import { FormField } from '@/components/common/FormField';
 import type { FormValidation } from '@/hooks/useFormValidation';
 import { toLocalDate } from '@/utils/date-format';
@@ -40,10 +41,6 @@ interface ShowEditBasicInfoTabProps {
    * whether "Published" is offered in the Status dropdown -- see the comment
    * on that option. */
   initialStatus?: string | undefined;
-  /** Opens a trial's Edit Trial from the show's dates (MYK9-2375). */
-  onEditTrial?: ((trialId: string) => void) | undefined;
-  /** Moves every trial together (MYK9-3282). */
-  onMoveAllTrials?: (() => void) | undefined;
 }
 
 export const ShowEditBasicInfoTab: React.FC<ShowEditBasicInfoTabProps> = ({
@@ -54,8 +51,6 @@ export const ShowEditBasicInfoTab: React.FC<ShowEditBasicInfoTabProps> = ({
   handleInputChange,
   handleSelectChange,
   initialStatus,
-  onEditTrial,
-  onMoveAllTrials,
 }) => {
   const nameError = form?.getError('name');
   const clubError = form?.getError('clubId');
@@ -85,10 +80,7 @@ export const ShowEditBasicInfoTab: React.FC<ShowEditBasicInfoTabProps> = ({
   const organizationLockedHintId = organizationLocked ? 'organization-locked-hint' : undefined;
 
   return (
-    <TabsContent
-      value="basic"
-      className="space-y-6 animate-in slide-in-from-bottom-2 duration-300 ease-out"
-    >
+    <PanelSection section="basic" aria-label="Basic Info">
       <Card className="transition-all duration-200 hover:shadow-md hover:shadow-primary/5">
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
@@ -329,19 +321,21 @@ export const ShowEditBasicInfoTab: React.FC<ShowEditBasicInfoTabProps> = ({
               onEntryOpenChange={setEntryEnd('open')}
               onEntryCloseChange={setEntryEnd('close')}
               showDatesSlot={
-                <ShowEditTrialDates
-                  startDate={data.startDate}
-                  endDate={data.endDate}
-                  showId={data.id}
-                  onEditTrial={onEditTrial}
-                  onMoveAll={onMoveAllTrials}
-                />
+                <>
+                  <Label>Show Dates</Label>
+                  <p className="text-sm font-medium" data-testid="show-dates-text">
+                    {formatShowDatesText(data.startDate, data.endDate)}
+                  </p>
+                  <p className="text-sm text-muted-foreground">
+                    A show runs on the days of its trials. See Trials &amp; dates below.
+                  </p>
+                </>
               }
               entryError={entryOpenError ?? entryCloseError}
             />
           </div>
         </CardContent>
       </Card>
-    </TabsContent>
+    </PanelSection>
   );
 };

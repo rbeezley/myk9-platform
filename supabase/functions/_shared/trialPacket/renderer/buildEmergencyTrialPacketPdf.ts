@@ -591,17 +591,16 @@ function renderCheckIn(doc: jsPDF, page: EmergencyPacketPage): void {
 }
 
 /**
- * Set by the reason lists: five items at ~4mm plus a label is ~24mm, and the
- * identity and fault regions fit inside that. The multi-area time stack (four
- * rows of ~6mm) also fits, which is why a 3-area class does not need a taller
- * block. Exported so pagination and its tests share ONE number.
+ * The block holds two left-hand bands (who and what happened, then the time
+ * row) beside the reason lists, which run its full height. Exported so
+ * pagination and its tests share ONE number.
  */
 export const SCORE_BLOCK_HEIGHT_MM = 40;
 
 /**
  * Minimum headroom a per-dog block must keep below `SCORE_BLOCK_HEIGHT_MM`.
- * Measured content is currently ~34.1mm regardless of area count (the
- * reasons region, not the time stack, sets the real ceiling), a 1.9mm margin.
+ * The time row ends at 38mm and the reason lists at 37mm regardless of area
+ * count, a 2mm margin.
  * A registry config gaining a sixth NQ or EX reason, or a font-metric shift,
  * is the realistic way this gets eaten — see the "trips the guard" test in
  * `buildEmergencyTrialPacketPdf.test.ts`, which mutates a live config to
@@ -619,39 +618,34 @@ export const MIN_BLOCK_MARGIN_MM = 1.5;
 /**
  * Fixed left edges and widths, in mm, tiling the printable 187.9mm width
  * (14mm margins on a 215.9mm-wide letter page) left to right: identity,
- * result, faults, reasons, time. A judge reads this sheet left to right per
- * dog, so the column order follows the order decisions get made in — who,
- * then result, then why, then how long it took.
+ * result, faults, reasons. The time row (MYK9-3647) sits under the first
+ * three, at the bottom left of the block, where a judge has room to write.
  */
 const SCORE_REGIONS = {
-  identity: { x: 14, width: 45 },
-  result: { x: 59, width: 18 },
-  faults: { x: 77, width: 31 },
-  nq: { x: 108, width: 35 },
-  ex: { x: 143, width: 35 },
-  time: { x: 178, width: 23.9 },
+  identity: { x: 14, width: 52 },
+  result: { x: 66, width: 18 },
+  faults: { x: 84, width: 34 },
+  nq: { x: 118, width: 42 },
+  ex: { x: 160, width: 41.9 },
+  time: { x: 14, width: 104 },
 } as const;
 
 /** Sized for a judge reading the box at arm's length on a clipboard. */
 const TALLY_BOX_SIZE_MM = 4.5;
 const REASON_ROW_HEIGHT_MM = 6;
-const TIME_ROW_HEIGHT_MM = 7;
+/** Time boxes a judge writes into by hand (MYK9-3647), from the block's top. */
+const TIME_LABEL_BASELINE_MM = 26;
+const TIME_BOX_TOP_MM = 27;
+export const TIME_BOX_HEIGHT_MM = 11;
+const TIME_BOX_GAP_MM = 2;
 const SCORE_TEXT_PT = 9;
 const REASON_TEXT_PT = 8;
 
 /**
- * Four separate lines, matching the deleted React component
- * (`ScoresheetReport.tsx`) — not the one 51mm line this replaced.
- *
- * Measured: `Labrador Retriever · SR12345601 · Jennifer Martinez` at 7pt is
- * 57.7mm, past the identity region's ~51mm width (`region.width - 4`), so
- * every one of breed/reg#/handler sharing one `fitTextToWidth`-truncated
- * line silently ate the tail — usually the handler, the person accountable
- * for the dog, on a document retained for a year. Splitting onto their own
- * lines still truncates each field independently (never overprints), and
- * uses only ~23mm of this block's ~36mm height — well inside the ~34.1mm
- * `renderReasonsRegion` already needs, which is the block's real ceiling
- * (see `MIN_BLOCK_MARGIN_MM`).
+ * Four separate lines, not one joined line: joined, `fitTextToWidth` silently
+ * ate the tail, usually the handler, the person accountable for the dog, on a
+ * document retained for a year. Each field truncates on its own, and the four
+ * lines end above the time row.
  */
 function renderIdentityRegion(doc: jsPDF, entry: EmergencyPacketEntry, y0: number): void {
   const region = SCORE_REGIONS.identity;
@@ -662,7 +656,7 @@ function renderIdentityRegion(doc: jsPDF, entry: EmergencyPacketEntry, y0: numbe
   doc.text(
     fitTextToWidth(doc, `#${formatPacketArmband(entry.armband)}  ${entry.callName}`, maxWidth),
     textX,
-    y0 + 8
+    y0 + 7
   );
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(SCORE_TEXT_PT);
@@ -670,7 +664,7 @@ function renderIdentityRegion(doc: jsPDF, entry: EmergencyPacketEntry, y0: numbe
     (value): value is string => Boolean(value)
   );
   lines.forEach((line, index) => {
-    doc.text(fitTextToWidth(doc, line, maxWidth), textX, y0 + 15 + index * 6);
+    doc.text(fitTextToWidth(doc, line, maxWidth), textX, y0 + 12.5 + index * 4.5);
   });
 }
 
@@ -682,7 +676,7 @@ function renderResultRegion(doc: jsPDF, config: ScoresheetRegistryConfig, y0: nu
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(SCORE_TEXT_PT);
   config.resultStates.forEach((state, index) => {
-    doc.text(fitTextToWidth(doc, state, maxLabelWidth), labelX, y0 + 10 + index * 10);
+    doc.text(fitTextToWidth(doc, state, maxLabelWidth), labelX, y0 + 8 + index * 8);
   });
 }
 
@@ -694,7 +688,7 @@ function renderFaultsRegion(doc: jsPDF, config: ScoresheetRegistryConfig, y0: nu
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(REASON_TEXT_PT);
   config.faultCounters.forEach((label, index) => {
-    const y = y0 + 10 + index * 10;
+    const y = y0 + 7 + index * 7;
     doc.setDrawColor(90, 90, 90);
     doc.rect(boxX, y - TALLY_BOX_SIZE_MM + 1, TALLY_BOX_SIZE_MM, TALLY_BOX_SIZE_MM);
     doc.text(fitTextToWidth(doc, label, maxLabelWidth), labelX, y);
@@ -730,71 +724,43 @@ function renderReasonsRegion(doc: jsPDF, config: ScoresheetRegistryConfig, y0: n
 }
 
 /**
- * The most rows `renderTimeRegion` can draw and stay inside
- * `SCORE_BLOCK_HEIGHT_MM` (36mm): row N's box bottom sits at
- * `6 + (N-1) * TIME_ROW_HEIGHT_MM + 0.5` below `y0` — row 5 ends at 30.5mm,
- * comfortably inside; row 6 ends at 36.5mm, 0.5mm PAST the block. `MAX_AREAS`
- * (`emergencyTrialPacket.ts`) is 10 and deliberately NOT lowered to match:
- * `formatClassTimeLimits`'s header intentionally names every area up to 10,
- * even past the three limit columns (see
- * `emergencyTrialPacket.test.ts`'s "enumerates every declared area" and
- * "refuses to let a nonsense area count run off the page" — that is a text
- * label that wraps, not a fixed-height box). The per-dog time STACK is the
- * one with a hard geometry ceiling, so it clamps independently here instead.
+ * The most boxes the time row holds before each gets too narrow to write a
+ * time in. `MAX_AREAS` (`emergencyTrialPacket.ts`) is 10 and deliberately NOT
+ * lowered to match: the header names every area's limit as wrapping text,
+ * while these are fixed boxes, so they clamp independently here.
  */
-const TIME_REGION_MAX_ROWS = 5;
+const TIME_REGION_MAX_BOXES = 5;
 
 /**
- * `MM/SS/TT` boxes for a single-area class; per-area rows plus a `Total` row
- * otherwise. `areaCount` is the SAME clamp `formatClassTimeLimits` uses
- * (`resolveAreaCount`), reused via `page.context.areaCount` rather than
- * recomputed here — two divergent area counts is the drift this sheet exists
- * to remove.
+ * One row of write-in boxes: `MM/SS/TT` for a single-area class, one box per
+ * area plus `Total` otherwise. `areaCount` is the SAME clamp
+ * `formatClassTimeLimits` uses (`resolveAreaCount`), reused via
+ * `page.context.areaCount` rather than recomputed here.
  *
- * Every dog's block relabels its own rows, same as every other region on the
- * sheet (identity, result, faults, reasons all repeat per dog). A page
- * separated from the rest of the packet, or a judge working down the column
- * without re-reading the top block, still has to be able to tell an `A2` box
- * from a `Total` box on ANY row — a header printed once and never again is
- * the wrong trade for a document retained for a year.
- *
- * `resolveAreaCount` clamps to `MAX_AREAS` (10), which alone would ask for up
- * to 11 rows here — 6.5mm past the block for a 6-area class, compounding into
- * every block below it on the page (whole-branch review finding #6). Areas
- * beyond what `TIME_REGION_MAX_ROWS` can hold collapse into one visible
- * "+N" marker row instead of silently running off the block ("+N more"
- * does not fit the ~5.7mm label column at this font size and
- * `fitTextToWidth` would only truncate it back down to "+N" anyway); the
- * judge still gets every area's box up to the limit, plus a `Total` row, and
- * is told in ink that more areas exist than this sheet has room to print
- * (a class configuration this large should also prompt a registry-config
- * review, not just a bigger form).
+ * Every dog's block relabels its own boxes, so a page separated from the
+ * packet still tells an `A2` box from a `Total` box on any row. Areas beyond
+ * what the row holds collapse into one visible "+N" box rather than being
+ * silently dropped.
  */
 function renderTimeRegion(doc: jsPDF, areaCount: number, y0: number): void {
   const region = SCORE_REGIONS.time;
-  const labelX = region.x + 1;
-  // The label column has to hold `Total` at SCORE_TEXT_PT (about 7.1mm).
-  const boxX = region.x + 9;
-  const boxWidth = region.width - 10;
-  const maxLabelWidth = boxX - labelX - 0.8;
-  const desiredRows =
+  let labels =
     areaCount <= 1
       ? ['MM', 'SS', 'TT']
       : [...Array.from({ length: areaCount }, (_, index) => `A${index + 1}`), 'Total'];
-  let rows = desiredRows;
-  if (desiredRows.length > TIME_REGION_MAX_ROWS) {
-    const areaLabels = desiredRows.slice(0, -1);
-    const shownAreas = areaLabels.slice(0, TIME_REGION_MAX_ROWS - 2);
-    const hiddenCount = areaLabels.length - shownAreas.length;
-    rows = [...shownAreas, `+${hiddenCount}`, 'Total'];
+  if (labels.length > TIME_REGION_MAX_BOXES) {
+    const shownAreas = labels.slice(0, TIME_REGION_MAX_BOXES - 2);
+    const hiddenCount = labels.length - 1 - shownAreas.length;
+    labels = [...shownAreas, `+${hiddenCount}`, 'Total'];
   }
+  const boxWidth = (region.width - 4 - TIME_BOX_GAP_MM * (labels.length - 1)) / labels.length;
   doc.setFont('helvetica', 'normal');
-  doc.setFontSize(SCORE_TEXT_PT);
-  rows.forEach((label, index) => {
-    const y = y0 + 7 + index * TIME_ROW_HEIGHT_MM;
-    doc.text(fitTextToWidth(doc, label, maxLabelWidth), labelX, y);
+  doc.setFontSize(REASON_TEXT_PT);
+  labels.forEach((label, index) => {
+    const x = region.x + 2 + index * (boxWidth + TIME_BOX_GAP_MM);
+    doc.text(label, x, y0 + TIME_LABEL_BASELINE_MM);
     doc.setDrawColor(90, 90, 90);
-    doc.rect(boxX, y - 5, boxWidth, 6);
+    doc.rect(x, y0 + TIME_BOX_TOP_MM, boxWidth, TIME_BOX_HEIGHT_MM);
   });
 }
 

@@ -794,4 +794,22 @@ describe('submitShowRegistration', () => {
     expect(result).toEqual({ aborted: true });
     expect(params.deps.submitShowEntries).not.toHaveBeenCalled();
   });
+
+  it('sends lines entered over the limit last, so none takes another dog’s spot (MYK9-3666)', async () => {
+    const params = makeParams({
+      submissionSource: 'organizer',
+      classSelections: [
+        {
+          dogId: 'dog-1',
+          trialId: 'trial-1',
+          selectedClasses: [{ classId: 'class-1', fullClassChoice: 'enter' }],
+        },
+        { dogId: 'dog-2', trialId: 'trial-1', selectedClasses: [{ classId: 'class-1' }] },
+      ],
+    });
+    await submitShowRegistration(params);
+
+    const sent = vi.mocked(params.deps.submitShowEntries!).mock.calls[0]![0].entries;
+    expect(sent.map(entry => entry.dogId)).toEqual(['dog-2', 'dog-1']);
+  });
 });

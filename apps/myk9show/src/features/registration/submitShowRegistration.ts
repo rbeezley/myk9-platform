@@ -165,7 +165,11 @@ export async function submitShowRegistration({
   // never sent with the entries, where a spot opening meanwhile would make it a paid one.
   const waitlistInputs =
     submissionSource === 'organizer' ? entryInputs.filter(entry => entry.joinWaitlist) : [];
-  const payableInputs = entryInputs.filter(entry => !waitlistInputs.includes(entry));
+  // The server takes the lines in order. Those she chose to enter over the limit go last, as the
+  // class step counted them, so one never uses up another dog's ordinary spot.
+  const payableInputs = entryInputs
+    .filter(entry => !waitlistInputs.includes(entry))
+    .sort((a, b) => Number(a.overEntryLimit ?? false) - Number(b.overEntryLimit ?? false));
   const feesDue = payableInputs.map(entry => entry.registrationData.entryFee ?? 0);
   const feeTotal = feesDue.reduce((sum, fee) => sum + fee, 0);
   // MYK9-2149: "Use the money already on this form (take nothing now)". Nothing changed

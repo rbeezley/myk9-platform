@@ -50,13 +50,14 @@ import { OwnerAddressFillDialog, type OwnerAddressFillTarget } from './OwnerAddr
 import '@/styles/myk9-registration-workflow.css';
 import { buildAvailabilityMap, isAvailabilityUnreadable } from './ClassSelectionStep.availability';
 import {
+  eitherLooksFull,
   hasUnansweredFullChoice,
   setFullClassChoice,
   useDeviceAvailability,
   withDefaultFullChoice,
   type AvailabilityLookup,
 } from './ClassSelectionStep.fullChoice';
-import { useSavesEntryOnDevice } from '@/features/registration/entrySaveTarget';
+import { useHasUnsentDog, useSavesEntryOnDevice } from '@/features/registration/entrySaveTarget';
 import { useCartToggleGate } from './ClassSelectionStep.cartReady';
 import { WaitlistFreeNote } from '../waitlistFreeCopy';
 import { canManageShowSurface } from '@/utils/roleScopes';
@@ -357,12 +358,14 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
 
   // MYK9-3666: with no internet, fullness is counted from this device's own entries.
   const savesOnDevice = useSavesEntryOnDevice(isStaffWorkflow);
+  // The save asks the same: a dog still being sent keeps the entry on this device too.
+  const dogUnsent = useHasUnsentDog(selectedDogs, isStaffWorkflow && !savesOnDevice);
   const deviceAvailability = useDeviceAvailability(
     showId,
     showClassIds,
     classSelections,
     selectedDogs,
-    savesOnDevice && !drawEntry
+    (savesOnDevice || dogUnsent) && !drawEntry
   );
   const availabilityMap = useMemo(
     () =>
@@ -376,12 +379,19 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
       ),
     [savesOnDevice, availabilityClasses, drawEntry]
   );
-  const availabilityOf: AvailabilityLookup =
-    deviceAvailability ?? ((_dogId, classId) => availabilityMap.get(classId));
+  const serverAvailability: AvailabilityLookup = (_dogId, classId) => {
+    const known = availabilityMap.get(classId);
+    return known && { ...known, countedOnDevice: savesOnDevice };
+  };
+  const availabilityOf = !deviceAvailability
+    ? serverAvailability
+    : savesOnDevice
+      ? deviceAvailability
+      : eitherLooksFull(serverAvailability, deviceAvailability);
 
   const availabilityUnreadable = isAvailabilityUnreadable({
     isLoading: availabilityLoading,
-    rowCount: deviceAvailability ? showClassIds.length : availabilityMap.size,
+    rowCount: deviceAvailability && savesOnDevice ? showClassIds.length : availabilityMap.size,
   });
 
   const fullChoiceUnanswered =
@@ -476,7 +486,6 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
     availabilityOf,
     availabilityClasses,
     availabilityLoading,
-    countedOnDevice: savesOnDevice,
     cartItems,
     classSelections,
     isStaff,

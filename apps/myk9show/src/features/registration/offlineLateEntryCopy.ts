@@ -15,7 +15,7 @@ export const STRUCTURE_NOT_LOADED =
 
 /** MYK9-3666: a line goes over a limit on this device and the secretary has not said to enter it. */
 export const LOOKS_FULL_UNANSWERED =
-  'A class in this entry looks full on this device, so nothing was saved. With no internet, go back to Classes and choose Enter anyway. With internet, wait a moment and save again.';
+  'A class in this entry looks full on this device, so nothing was saved. Go back to Classes and choose Enter anyway, or wait a moment and save again.';
 
 /** The show's entries could not be read on this device before run order was assigned. */
 export const SHOW_ENTRIES_UNREADABLE =

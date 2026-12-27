@@ -23,8 +23,6 @@ export interface EnrichContext {
   availabilityOf: AvailabilityLookup;
   availabilityClasses: readonly ClassAvailability[];
   availabilityLoading: boolean;
-  /** The availability above was counted on this device, not read from the server (MYK9-3666). */
-  countedOnDevice?: boolean | undefined;
   cartItems: CartItemWithDetails[];
   classSelections: ClassSelectionData[];
   isStaff: boolean;
@@ -80,14 +78,14 @@ export function enrichElementGroups(
         ...prerequisiteLevelFields(prerequisite, addressPrerequisite),
         fullClassChoice: getFullClassChoice(ctx.classSelections, dogId, l.classId),
         isAvailabilityUnknown:
-          (ctx.availabilityLoading && !ctx.countedOnDevice) || avail === undefined,
+          (ctx.availabilityLoading && !avail?.countedOnDevice) || avail === undefined,
         ...(avail !== undefined && {
           isFull: avail.isFull,
           waitlistCount: avail.waitlistCount,
           allowsWaitlist: avail.allowsWaitlist,
           // A "Full" badge with no explanation is a dead end; the sentence comes from the
           // server's own payload (MYK9-515).
-          fullReason: ctx.countedOnDevice
+          fullReason: avail.countedOnDevice
             ? avail.isFull
               ? LOOKS_FULL_ON_DEVICE
               : null

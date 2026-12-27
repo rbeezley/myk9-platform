@@ -94,7 +94,23 @@ export function hasUnansweredFullChoice(
 }
 
 /**
- * Fullness counted from this device's own copy, while the server cannot be asked. The entry being
+ * While a dog is still being sent the entry may go to the server or stay on this device, so a class
+ * is full when either says so. The waitlist is offered only where the server has one to join.
+ */
+export function eitherLooksFull(
+  server: AvailabilityLookup,
+  device: AvailabilityLookup
+): AvailabilityLookup {
+  return (dogId, classId) => {
+    const fromServer = server(dogId, classId);
+    if (fromServer?.isFull) return fromServer;
+    const fromDevice = device(dogId, classId);
+    return fromDevice?.isFull ? fromDevice : fromServer;
+  };
+}
+
+/**
+ * Fullness counted from this device's own copy, for an entry that may be kept here. The entry being
  * made counts too: a picked class is full when its line goes over a limit, any other when one more
  * would. Undefined when it is not needed or could not be counted (the step then says availability
  * is unknown).
@@ -132,7 +148,7 @@ export function useDeviceAvailability(
       const full = overrides[makeHandlerKey(dogId, classId)] ?? known.get(classId);
       return full === undefined
         ? undefined
-        : { isFull: full, waitlistCount: 0, allowsWaitlist: false };
+        : { isFull: full, waitlistCount: 0, allowsWaitlist: false, countedOnDevice: true };
     };
   }, [enabled, counts, classIds, selections, selectedDogs]);
 }

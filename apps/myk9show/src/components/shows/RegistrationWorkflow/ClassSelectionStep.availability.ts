@@ -12,6 +12,8 @@ export interface ClassAvailabilityEntry {
   isFull: boolean;
   waitlistCount: number;
   allowsWaitlist: boolean;
+  /** Counted on this device, not read from the server (MYK9-3666). */
+  countedOnDevice?: boolean | undefined;
 }
 
 interface AvailabilityClassLike {

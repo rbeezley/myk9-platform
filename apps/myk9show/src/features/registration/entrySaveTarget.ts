@@ -3,7 +3,7 @@
  * the server takes it when it can be reached, this device keeps it (and uploads it later) when
  * it cannot. The screen reads the hook; the save asks again, because the internet can go in between.
  */
-import { onlineManager } from '@tanstack/react-query';
+import { onlineManager, useQuery } from '@tanstack/react-query';
 import { useSyncExternalStore } from 'react';
 import { isServerReachableNow, subscribeServerReachability } from '@/lib/serverReachability';
 import { replicatedDogRegistrationsTable, replicatedDogsTable } from '@/services/replication';
@@ -48,4 +48,23 @@ export async function hasUnsentDog(dogIds: readonly string[]): Promise<boolean> 
     ])
   );
   return pending.some(ids => ids.length > 0);
+}
+
+const UNSENT_DOG_CHECK_MS = 3_000;
+
+/**
+ * Whether a staff entry may be kept on this device although the server can be reached, because one
+ * of its dogs is still being sent. Looked at again until it is sent.
+ */
+export function useHasUnsentDog(dogIds: readonly string[], enabled: boolean): boolean {
+  const { data } = useQuery({
+    queryKey: ['unsent-dog', dogIds],
+    queryFn: () => hasUnsentDog(dogIds),
+    enabled: enabled && dogIds.length > 0,
+    networkMode: 'always',
+    retry: false,
+    staleTime: 0,
+    refetchInterval: query => (query.state.data ? UNSENT_DOG_CHECK_MS : false),
+  });
+  return enabled && data === true;
 }

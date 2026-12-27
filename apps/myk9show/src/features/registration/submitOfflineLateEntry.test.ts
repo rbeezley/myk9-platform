@@ -419,6 +419,48 @@ describe('submitOfflineLateEntry', () => {
     );
   });
 
+  it('files each class under its own trial, for a dog entered in two (MYK9-3666)', async () => {
+    getAllClassesMock.mockResolvedValue([
+      { id: 'class-1', trialId: 'trial-1', maxEntries: 10 },
+      { id: 'class-2', trialId: 'trial-2', maxEntries: 10 },
+    ]);
+    getTrialsByShowMock.mockResolvedValue([
+      { id: 'trial-1', date: '2026-07-13' },
+      { id: 'trial-2', date: '2026-07-14' },
+    ]);
+    getTrialByIdMock.mockImplementation(async (id: string) => ({
+      id,
+      registryId: id === 'trial-1' ? 'UKC' : 'AKC',
+      trialType: 'Scent Work',
+    }));
+
+    await submitOfflineLateEntry({
+      showId: 'show-1',
+      canRecordDeskPayment: true,
+      paymentMethod: 'waived',
+      showFeeInfo: {} as never,
+      classes: [{ id: 'class-1' }, { id: 'class-2' }],
+      classSelections: [
+        {
+          dogId: 'dog-1',
+          trialId: 'trial-2',
+          selectedClasses: [{ classId: 'class-1' }, { classId: 'class-2' }],
+        },
+      ],
+      handlerAssignments: {},
+    });
+
+    const [first, second] = createEntryMock.mock.calls.map(call => call[0]);
+    // An AKC number only: held for the UKC trial, not for the AKC one.
+    expect(first).toMatchObject({
+      trialId: 'trial-1',
+      trial_id: 'trial-1',
+      awaitingRegistrationNumber: true,
+    });
+    expect(second).toMatchObject({ trialId: 'trial-2', trial_id: 'trial-2' });
+    expect(second.awaitingRegistrationNumber).toBeUndefined();
+  });
+
   it('saves nothing when a line goes over a limit she was not asked about (MYK9-3666)', async () => {
     getAllClassesMock.mockResolvedValue([{ id: 'class-1', trialId: 'trial-1', maxEntries: 1 }]);
 

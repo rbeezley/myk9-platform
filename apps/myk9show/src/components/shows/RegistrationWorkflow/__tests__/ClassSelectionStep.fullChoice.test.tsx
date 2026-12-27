@@ -9,7 +9,11 @@ import userEvent from '@testing-library/user-event';
 import { act, render, screen, waitFor } from '@/test/utils/testUtils';
 import type { ClassSelectionData } from '@/types/show-registration-types';
 
-const mocks = vi.hoisted(() => ({ availability: vi.fn(), deviceCounts: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+  availability: vi.fn(),
+  deviceCounts: vi.fn(),
+  unsentDog: vi.fn(),
+}));
 
 const SHOW_ID = 'show-1';
 const TRIAL = {
@@ -25,6 +29,10 @@ const TRIAL = {
 vi.mock('@/features/registration/offlineCapacityOverride', async importOriginal => ({
   ...(await importOriginal<typeof import('@/features/registration/offlineCapacityOverride')>()),
   loadOfflineCapacityCounts: mocks.deviceCounts,
+}));
+vi.mock('@/features/registration/entrySaveTarget', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/features/registration/entrySaveTarget')>()),
+  useHasUnsentDog: (_dogIds: string[], enabled: boolean) => enabled && mocks.unsentDog(),
 }));
 vi.mock('@/hooks/useClassAvailability', () => ({ useClassAvailability: mocks.availability }));
 vi.mock('@/hooks/useDogStoreCompat', () => ({
@@ -154,6 +162,7 @@ describe('ClassSelectionStep: a full class for staff (MYK9-3666)', () => {
     vi.clearAllMocks();
     onlineManager.setOnline(true);
     mocks.deviceCounts.mockResolvedValue(deviceHolds(0));
+    mocks.unsentDog.mockReturnValue(false);
   });
   afterEach(() => {
     onlineManager.setOnline(true);
@@ -332,5 +341,29 @@ describe('ClassSelectionStep: a full class for staff (MYK9-3666)', () => {
         'This class looks full on this device. Selecting it enters this dog over the limit.'
       )
     ).toBeInTheDocument();
+  });
+
+  it('online with a dog still being sent, asks about a class only this device sees as full', async () => {
+    serverSays({ isFull: false, allowsWaitlist: true });
+    mocks.unsentDog.mockReturnValue(true);
+    mocks.deviceCounts.mockResolvedValue(deviceHolds(2));
+    render(<Harness initial={picked()} />);
+
+    const enter = await screen.findByRole('radio', { name: 'Enter anyway, over the limit' });
+    expect(screen.queryByRole('radio', { name: 'Join the waitlist' })).not.toBeInTheDocument();
+    expect(unanswered).toHaveBeenLastCalledWith(true);
+    await userEvent.click(enter);
+    expect(choice()).toBe('enter');
+    expect(unanswered).toHaveBeenLastCalledWith(false);
+  });
+
+  it('online with a dog still being sent, the waitlist stays on offer', async () => {
+    serverSays({ isFull: true, allowsWaitlist: true });
+    mocks.unsentDog.mockReturnValue(true);
+    mocks.deviceCounts.mockResolvedValue(deviceHolds(2));
+    render(<Harness initial={picked('waitlist')} />);
+
+    expect(await screen.findByRole('radio', { name: 'Join the waitlist' })).toBeChecked();
+    expect(unanswered).toHaveBeenLastCalledWith(false);
   });
 });

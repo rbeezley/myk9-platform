@@ -253,14 +253,3 @@ export async function loadOfflineCapacityCounts(
     maxTotalEntries: show?.maxTotalEntries,
   };
 }
-
-export async function loadOfflineCapacityOverrides(
-  showId: string,
-  selections: OfflineCapacitySelection[]
-): Promise<Record<string, boolean>> {
-  const counts = await loadOfflineCapacityCounts(
-    showId,
-    selections.map(selection => selection.classId)
-  );
-  return countOfflineEntry({ ...counts, selections }).overrides;
-}

@@ -29,7 +29,7 @@ import { PaymentStatus as PaymentStatusEnum } from '@/types/show-registration-ty
 import { makeHandlerKey } from '@/types/show-registration-types';
 import { generateUUID } from '@/utils/idUtils';
 import type { EntrySubmissionOutcome } from '@/services/database/entries';
-import { loadOfflineCapacityOverrides } from './offlineCapacityOverride';
+import { countOfflineEntry, loadOfflineCapacityCounts } from './offlineCapacityOverride';
 import { PlainEntryError } from './entrySubmitErrorCopy';
 import { LOOKS_FULL_UNANSWERED, SHOW_ENTRIES_UNREADABLE } from './offlineLateEntryCopy';
 import { loadProvisionalHolds } from './provisionalHold';
@@ -231,23 +231,38 @@ export async function submitOfflineLateEntry({
       overLimitChosen: selectedClass.fullClassChoice === 'enter',
     }))
   );
-  const [cachedShow, showArmbands, capacityOverrides, isProvisionallyHeld] = await Promise.all([
+  const [cachedShow, showArmbands, capacityCounts] = await Promise.all([
     replicatedShowsTable.getShowById(showId),
     replicatedArmbandsTable.getByShow(showId),
-    loadOfflineCapacityOverrides(showId, capacitySelections),
-    loadProvisionalHolds(
-      classSelections.map(selection => ({
-        dogId: selection.dogId,
-        trialId: selection.trialId,
-        classIds: selection.selectedClasses.map(selectedClass => selectedClass.classId),
-      }))
+    // Refuses a class whose trial is not on this device, so every line below has one.
+    loadOfflineCapacityCounts(
+      showId,
+      capacitySelections.map(line => line.classId)
     ),
   ]);
+  const { overrides: capacityOverrides } = countOfflineEntry({
+    ...capacityCounts,
+    selections: capacitySelections,
+  });
   // MYK9-3666: only the secretary takes a class over its limit, so a line that filled since she
   // picked it is asked about, never saved.
   if (capacitySelections.some(line => capacityOverrides[line.key] && !line.overLimitChosen)) {
     throw new PlainEntryError(LOOKS_FULL_UNANSWERED);
   }
+  // MYK9-3666: a dog's selection spans trials and keeps only the last one picked, so each line's
+  // trial comes from its class.
+  const classTrials = new Map(capacityCounts.classes.map(cls => [cls.id, cls.trialId]));
+  const trialOf = (selection: ClassSelectionData, classId: string) =>
+    classTrials.get(classId) ?? selection.trialId;
+  const isProvisionallyHeld = await loadProvisionalHolds(
+    classSelections.flatMap(selection =>
+      selection.selectedClasses.map(({ classId }) => ({
+        dogId: selection.dogId,
+        trialId: trialOf(selection, classId),
+        classIds: [classId],
+      }))
+    )
+  );
   // Read AFTER the capacity check: it runs the show-entries sync guard, which
   // fills a cold or partial replica. A snapshot taken alongside it could miss
   // the rows that hold the last run order and hand out an occupied position.
@@ -321,6 +336,7 @@ export async function submitOfflineLateEntry({
 
     for (const selectedClass of selection.selectedClasses) {
       const handler = handlerAssignments[makeHandlerKey(selection.dogId, selectedClass.classId)];
+      const trialId = trialOf(selection, selectedClass.classId);
       const entryFee = feeFor(selectedClass.classId);
       const entryPaymentMethod = receivedMethod && entryFee > 0 ? receivedMethod : paymentMethod;
       const capacityOverride =
@@ -328,15 +344,15 @@ export async function submitOfflineLateEntry({
       const submittedAt = new Date().toISOString();
       const runOrder = nextRunOrder.get(selectedClass.classId);
       // MYK9-1162: no server verdict yet for a row made on this device.
-      const held = isProvisionallyHeld(selection.dogId, selection.trialId, selectedClass.classId);
+      const held = isProvisionallyHeld(selection.dogId, trialId, selectedClass.classId);
       if (runOrder !== undefined) nextRunOrder.set(selectedClass.classId, runOrder + 1);
       const entry: ReplicatedEntry = {
         id: generateUUID(),
         dogId: selection.dogId,
         showId,
         classId: selectedClass.classId,
-        trialId: selection.trialId,
-        trial_id: selection.trialId,
+        trialId,
+        trial_id: trialId,
         handler: handler?.handlerName || '',
         handlerId: handler?.handlerId,
         isDayOfShow: entryIsDayOfShow,

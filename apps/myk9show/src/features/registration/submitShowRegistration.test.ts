@@ -54,6 +54,7 @@ function makeParams(
         registrationId: 'db-reg-1',
         submissionId: 'submission-1',
       }),
+      leaveWaitlistOnceEntered: vi.fn().mockResolvedValue(0),
       claimNextArmband: vi.fn().mockResolvedValue({ armband: '101' }),
       createSubmissionId: () => 'submission-1',
     },
@@ -305,6 +306,17 @@ describe('submitShowRegistration', () => {
         params.deps.joinPaperWaitlists = vi.fn().mockResolvedValue([waiting]);
         return params;
       };
+
+      it('takes a dog staff entered off that waitlist, and reports one it could not', async () => {
+        const params = withWaitlist([{ classId: 'class-1' }]);
+        params.deps.leaveWaitlistOnceEntered = vi.fn().mockResolvedValue(1);
+        const result = await submitShowRegistration(params);
+
+        expect(params.deps.leaveWaitlistOnceEntered).toHaveBeenCalledWith([
+          expect.objectContaining({ dogId: 'dog-1', classId: 'class-1', outcome: 'created' }),
+        ]);
+        expect(result).toMatchObject({ waitlistNotCleared: 1 });
+      });
 
       it('is never sent with the entries the money pays for', async () => {
         const params = withWaitlist([{ classId: 'class-1' }]);

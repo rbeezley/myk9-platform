@@ -336,7 +336,8 @@ select pg_temp.expect('secretary A: recorded flags for every entry in the club''
 -- ---------------------------------------------------------------------------
 -- 3b. MYK9-3646: the results catalog's JH # (AKC only, this show's managers).
 --     032 junior (J-15, set above), 033 recorded adult, 034 recorded adult at an
---     AKC trial, 035 the same person at a UKC trial, 036 no date of birth.
+--     AKC trial, 035 the same person at a UKC trial, 036 no date of birth (so
+--     nothing recorded it as a junior).
 -- ---------------------------------------------------------------------------
 update public.people_private set junior_handler_numbers = '{"AKC":"A-16"}'
  where person_id = '00000000-0000-0000-0000-000000664016';
@@ -358,10 +359,21 @@ returns text language sql as $f$
          '00000000-0000-0000-0000-000000664034', '00000000-0000-0000-0000-000000664035',
          '00000000-0000-0000-0000-000000664036']::uuid[])$s$);
 $f$;
-select pg_temp.expect('secretary A: AKC numbers for juniors and undated handlers only',
-  pg_temp.numbers('00000000-0000-0000-0000-000000664101'), '032=J-15,036=N-19');
+select pg_temp.expect('secretary A: numbers for recorded juniors only',
+  pg_temp.numbers('00000000-0000-0000-0000-000000664101'), '032=J-15');
 select pg_temp.expect('site admin reads the same numbers',
-  pg_temp.numbers('00000000-0000-0000-0000-000000664103'), '032=J-15,036=N-19');
+  pg_temp.numbers('00000000-0000-0000-0000-000000664103'), '032=J-15');
+-- The name was edited but the previous person's handler_id stayed behind.
+update public.entries set handler = 'Somebody Else'
+ where id = '00000000-0000-0000-0000-000000664032';
+select pg_temp.expect('a renamed handler gets no number',
+  pg_temp.numbers('00000000-0000-0000-0000-000000664101'), 'null');
+update public.entries set handler = 'Junior,  MYK9-664'
+ where id = '00000000-0000-0000-0000-000000664032';
+select pg_temp.expect('the surname-first spelling still matches',
+  pg_temp.numbers('00000000-0000-0000-0000-000000664101'), '032=J-15');
+update public.entries set handler = 'MYK9-664 Junior'
+ where id = '00000000-0000-0000-0000-000000664032';
 select pg_temp.expect('secretary B gets no number from show A',
   pg_temp.numbers('00000000-0000-0000-0000-000000664102'), 'null');
 select pg_temp.expect('an exhibitor gets no number',

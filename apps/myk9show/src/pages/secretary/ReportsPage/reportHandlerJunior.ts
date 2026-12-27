@@ -39,7 +39,7 @@ export function resolveHandlerJunior(
   // an ASCA trial, a date after the trial) print the plain name.
   return {
     ...(handlerPerson.is_junior === true ? { handlerIsJunior: true } : {}),
-    // MYK9-3646: the database already leaves out adults and other registries.
+    // MYK9-3646: the database gives a number only for a recorded junior at an AKC trial.
     ...(handlerPerson.junior_number ? { juniorHandlerNumber: handlerPerson.junior_number } : {}),
   };
 }

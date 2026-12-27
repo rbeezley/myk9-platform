@@ -9,9 +9,10 @@
 --   * only the AKC number (never UKC / ASCA, never the date of birth);
 --   * only for live entries at an AKC trial in a show the caller manages
 --     (or any, for a site admin);
---   * not for an entry that recorded its handler as an adult. An entry with no
---     recorded answer (no date of birth on file) does print the number: the
---     number itself says the person was registered as a junior handler.
+--   * only when the entry itself RECORDED its handler as a junior. A substituted
+--     handler clears that record, so an unknown answer gives nothing;
+--   * only when the entry's printed handler name is that person's name. An
+--     edited name can leave the previous person's handler_id behind.
 
 BEGIN;
 
@@ -34,7 +35,11 @@ AS $$
   JOIN public.people_private pp ON pp.person_id = p.id
   WHERE e.id = ANY (p_entry_ids)
     AND e.deleted_at IS NULL
-    AND e.handler_is_junior IS DISTINCT FROM false
+    AND e.handler_is_junior IS TRUE
+    AND regexp_replace(lower(btrim(e.handler)), '\s+', ' ', 'g') IN (
+      regexp_replace(lower(btrim(p.first_name) || ' ' || btrim(p.last_name)), '\s+', ' ', 'g'),
+      regexp_replace(lower(btrim(p.last_name) || ', ' || btrim(p.first_name)), '\s+', ' ', 'g')
+    )
     AND coalesce(t.registry_id, 'AKC') = 'AKC'
     AND coalesce(btrim(pp.junior_handler_numbers ->> 'AKC'), '') <> ''
     AND (SELECT auth.uid()) IS NOT NULL

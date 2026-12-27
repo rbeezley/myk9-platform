@@ -60,7 +60,7 @@ test.describe('Phase 1 UAT - Secretary critical path', () => {
     // MYK9-1490: Home has no Add Show tile; the rail item reads Home.
     await expect(page.getByRole('link', { name: 'Add Show' })).toHaveCount(0);
     await expect(page.getByRole('link', { name: 'Home', exact: true }).first()).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Personal tasks' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Tasks' })).toBeVisible();
     // Messages is no longer a dashboard/sidebar link; PR #592 consolidated it
     // into the top Message Center panel.
     await expect(page.getByRole('button', { name: /^Message Center/ })).toBeVisible();

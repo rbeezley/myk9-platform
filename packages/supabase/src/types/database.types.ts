@@ -8095,6 +8095,7 @@ export type Database = {
         Row: {
           assignee_id: string | null
           club_id: string
+          completed_at: string | null
           created_at: string
           created_by: string
           description: string | null
@@ -8110,6 +8111,7 @@ export type Database = {
         Insert: {
           assignee_id?: string | null
           club_id: string
+          completed_at?: string | null
           created_at?: string
           created_by: string
           description?: string | null
@@ -8124,6 +8126,7 @@ export type Database = {
         Update: {
           assignee_id?: string | null
           club_id?: string
+          completed_at?: string | null
           created_at?: string
           created_by?: string
           description?: string | null
@@ -17100,6 +17103,15 @@ export type Database = {
           event_id: string
           event_type: string
           waitlist_entry_id: string
+        }[]
+      }
+      list_task_assignees: {
+        Args: { p_club_ids: string[] }
+        Returns: {
+          club_id: string
+          club_name: string
+          person_id: string
+          person_name: string
         }[]
       }
       list_waitlist_entries_missing_expiry_notice: {

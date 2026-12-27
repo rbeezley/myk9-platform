@@ -27,6 +27,7 @@ function toTask(row: Tables<'secretary_tasks'>): SecretaryTask {
   if (row.priority != null) task.priority = row.priority as NonNullable<SecretaryTask['priority']>;
   if (row.due_date != null) task.dueDate = row.due_date;
   if (row.assignee_id != null) task.assigneeId = row.assignee_id;
+  if (row.completed_at != null) task.completedAt = row.completed_at;
   return task;
 }
 
@@ -39,13 +40,7 @@ export function useSecretaryTasks(showIdFilter?: string) {
         .select('*')
         .order('due_date', { ascending: true, nullsFirst: false });
 
-      if (showIdFilter && showIdFilter !== 'all') {
-        if (showIdFilter === 'general') {
-          query = query.is('show_id', null);
-        } else {
-          query = query.eq('show_id', showIdFilter);
-        }
-      }
+      if (showIdFilter && showIdFilter !== 'all') query = query.eq('show_id', showIdFilter);
 
       const { data, error } = await query;
       if (error) throw error;
@@ -93,6 +88,7 @@ export function useUpdateTask() {
       if (update.dueDate !== undefined) payload.due_date = update.dueDate;
       if (update.assigneeId !== undefined) payload.assignee_id = update.assigneeId;
       if (update.showId !== undefined) payload.show_id = update.showId;
+      if (update.clubId !== undefined) payload.club_id = update.clubId;
       const { error } = await supabase.from('secretary_tasks').update(payload).eq('id', id);
       if (error) throw error;
     },
@@ -105,11 +101,16 @@ export function useUpdateTask() {
             ? {
                 ...t,
                 ...(update.title !== undefined && { title: update.title }),
-                ...(update.status !== undefined && { status: update.status }),
+                ...(update.status !== undefined && {
+                  status: update.status,
+                  // Mirrors the database trigger until the refetch lands.
+                  completedAt: update.status === 'done' ? new Date().toISOString() : null,
+                }),
                 ...(update.priority !== undefined && { priority: update.priority }),
                 ...(update.dueDate !== undefined && { dueDate: update.dueDate }),
                 ...(update.assigneeId !== undefined && { assigneeId: update.assigneeId }),
                 ...(update.showId !== undefined && { showId: update.showId }),
+                ...(update.clubId !== undefined && { clubId: update.clubId }),
               }
             : t
         )

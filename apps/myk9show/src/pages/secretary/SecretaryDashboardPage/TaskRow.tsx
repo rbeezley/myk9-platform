@@ -1,29 +1,14 @@
 import { useState } from 'react';
 import { formatMonthDay } from '@/lib/format/dates';
 import { Pencil, X } from 'lucide-react';
-import { getUrgency, parseDateOnly } from './taskTimelineUtils';
+import { getUrgency, parseDateOnly } from './taskDates';
 import type { SecretaryTask, UpdateTaskInput } from './types';
-
-interface Show {
-  id: string;
-  name: string;
-}
 
 interface TaskRowProps {
   task: SecretaryTask;
-  showName: string;
-  shows?: Show[];
   onToggleDone: (id: string) => void;
   onUpdate?: (id: string, update: UpdateTaskInput) => void;
   onDelete: (id: string) => void;
-  // When `true`, the show selector is hidden in edit mode and `showId` is
-  // omitted from update payloads — used by personal-only and show-scoped
-  // surfaces to prevent the row from moving a task across scopes.
-  lockShowEdit?: boolean;
-  // When `true`, the show-name chip is hidden in the row view (used by
-  // surfaces where every visible task belongs to the same scope, e.g. the
-  // dashboard's personal tasks list or the per-show TasksNotesCard).
-  hideShowChip?: boolean;
 }
 
 function borderColor(task: SecretaryTask): string {
@@ -36,26 +21,14 @@ function borderColor(task: SecretaryTask): string {
   return 'border-l-border';
 }
 
-export function TaskRow({
-  task,
-  showName,
-  shows = [],
-  onToggleDone,
-  onUpdate,
-  onDelete,
-  lockShowEdit = false,
-  hideShowChip = false,
-}: TaskRowProps) {
+export function TaskRow({ task, onToggleDone, onUpdate, onDelete }: TaskRowProps) {
   const isDone = task.status === 'done';
   const [editing, setEditing] = useState(false);
   const [editTitle, setEditTitle] = useState(task.title);
   const [editDueDate, setEditDueDate] = useState(task.dueDate ?? '');
-  const [editShowId, setEditShowId] = useState<string>(task.showId ?? 'general');
-
   function openEdit() {
     setEditTitle(task.title);
     setEditDueDate(task.dueDate ?? '');
-    setEditShowId(task.showId ?? 'general');
     setEditing(true);
   }
 
@@ -65,7 +38,6 @@ export function TaskRow({
     onUpdate?.(task.id, {
       title: trimmed,
       dueDate: editDueDate || null,
-      ...(lockShowEdit ? {} : { showId: editShowId === 'general' ? null : editShowId }),
     });
     setEditing(false);
   }
@@ -93,20 +65,6 @@ export function TaskRow({
           onChange={e => setEditDueDate(e.target.value)}
           className="rounded border border-border bg-background px-2 py-1 text-xs text-foreground"
         />
-        {!lockShowEdit && (
-          <select
-            value={editShowId}
-            onChange={e => setEditShowId(e.target.value)}
-            className="rounded border border-border bg-background px-2 py-1 text-xs text-foreground"
-          >
-            <option value="general">General</option>
-            {shows.map(s => (
-              <option key={s.id} value={s.id}>
-                {s.name}
-              </option>
-            ))}
-          </select>
-        )}
         <button
           onClick={save}
           className="rounded bg-primary px-3 py-1 text-xs text-primary-foreground hover:opacity-90"
@@ -138,14 +96,10 @@ export function TaskRow({
           {task.title}
         </p>
         <p className="mt-0.5 text-xs text-muted-foreground">
+          {task.status === 'in_progress' && 'In progress · '}
           {task.dueDate ? `Due ${formatMonthDay(task.dueDate)}` : 'No due date'}
         </p>
       </div>
-      {!hideShowChip && (
-        <span className="rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">
-          {showName}
-        </span>
-      )}
       <button
         onClick={openEdit}
         className="text-muted-foreground hover:text-foreground"

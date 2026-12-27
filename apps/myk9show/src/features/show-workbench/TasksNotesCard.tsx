@@ -38,13 +38,14 @@ export function TasksNotesCard({ showId, clubId }: TasksNotesCardProps) {
   const [showCompleted, setShowCompleted] = useState(false);
 
   const sorted = [...tasks].sort((a: SecretaryTask, b: SecretaryTask) => {
-    if (a.status !== b.status) return a.status === 'todo' ? -1 : 1;
+    const aDone = a.status === 'done';
+    if (aDone !== (b.status === 'done')) return aDone ? 1 : -1;
     const ad = a.dueDate ? new Date(a.dueDate).getTime() : Infinity;
     const bd = b.dueDate ? new Date(b.dueDate).getTime() : Infinity;
     return ad - bd;
   });
   const visible = showCompleted ? sorted : sorted.filter((t: SecretaryTask) => t.status !== 'done');
-  const openCount = tasks.filter((t: SecretaryTask) => t.status === 'todo').length;
+  const openCount = tasks.filter((t: SecretaryTask) => t.status !== 'done').length;
   const hasCompleted = sorted.some((t: SecretaryTask) => t.status === 'done');
 
   function handleToggleDone(id: string) {
@@ -69,7 +70,7 @@ export function TasksNotesCard({ showId, clubId }: TasksNotesCardProps) {
             Tasks &amp; Notes
           </h3>
           <p className="mt-1 text-sm text-muted-foreground">
-            Reminders and follow-ups for this show. Personal tasks stay on the dashboard.
+            Reminders and follow-ups for this show. They also appear in Tasks on your home page.
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-2">
@@ -103,7 +104,7 @@ export function TasksNotesCard({ showId, clubId }: TasksNotesCardProps) {
         <div className="mt-3">
           <TaskAddForm
             clubId={clubId}
-            lockedShowId={showId}
+            showId={showId}
             onAdd={input => {
               createTask.mutate(input, {
                 onSuccess: () => setShowAddForm(false),
@@ -142,9 +143,6 @@ export function TasksNotesCard({ showId, clubId }: TasksNotesCardProps) {
               <TaskRow
                 key={task.id}
                 task={task}
-                showName=""
-                hideShowChip
-                lockShowEdit
                 onToggleDone={handleToggleDone}
                 onUpdate={handleUpdate}
                 onDelete={handleDelete}

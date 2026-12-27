@@ -60,6 +60,10 @@ vi.mock('@/hooks/queries/useSecretaryTasks', () => ({
   useDeleteTask: () => ({ mutate: vi.fn(), isPending: false }),
 }));
 
+vi.mock('@/hooks/queries/useTaskAssignees', () => ({
+  useTaskAssignees: () => ({ data: undefined }),
+}));
+
 vi.mock('@/hooks/queries/usePendingEntries', () => ({
   usePendingEntries: () => ({ data: mockPendingEntries }),
 }));
@@ -134,9 +138,9 @@ describe('SecretaryDashboardPage', () => {
     expect(screen.queryByTestId('first-show-card')).not.toBeInTheDocument();
   });
 
-  it("renders TasksTab which queries useSecretaryTasks scoped to personal tasks ('general' filter)", () => {
+  it('renders TasksTab, which shows every task for every show', () => {
     renderPage();
-    expect(mockUseSecretaryTasks).toHaveBeenCalledWith('general');
+    expect(mockUseSecretaryTasks).toHaveBeenCalledWith();
   });
 
   it('does not show the empty state while post-login show sync is still loading', () => {
@@ -316,16 +320,16 @@ describe('SecretaryDashboardPage', () => {
   // or any other surface the dashboard-refocus plan deliberately removed, this
   // test fails and forces the contributor to either revert or update the plan.
   // See docs/plan-dashboard-refocus.md phase D5.
-  it('renders the post-refocus structure: header + greeting + Personal tasks section, no tab bar, no Messages surface', () => {
+  it('renders the post-refocus structure: header + greeting + Tasks section, no tab bar, no Messages surface', () => {
     renderPage();
 
     // Header + greeting are present.
     expect(screen.getByText(/Good (morning|afternoon|evening)/i)).toBeInTheDocument();
     expect(screen.getByText(/Sam/)).toBeInTheDocument();
 
-    // Personal Tasks section header is present (was previously a tab; D3b
+    // Tasks section header is present (was previously a tab; D3b
     // collapsed it to an inline section).
-    expect(screen.getByRole('heading', { name: /Personal tasks/i })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Tasks' })).toBeInTheDocument();
 
     // No tab bar — D3b removed activeTab + the Tasks/Messages tab bar.
     // The dashboard no longer renders elements with role="tab".

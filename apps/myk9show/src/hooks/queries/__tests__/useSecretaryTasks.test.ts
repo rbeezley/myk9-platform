@@ -79,19 +79,6 @@ describe('useSecretaryTasks', () => {
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(eqMock).toHaveBeenCalledWith('show_id', 'show-1');
   });
-
-  it('filters show_id IS NULL when showIdFilter is "general"', async () => {
-    const isMock = vi.fn().mockResolvedValue({ data: [], error: null });
-    mockFrom.mockReturnValue({
-      select: vi.fn().mockReturnValue({
-        order: vi.fn().mockReturnValue({ is: isMock }),
-      }),
-    });
-
-    const { result } = renderHook(() => useSecretaryTasks('general'), { wrapper });
-    await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(isMock).toHaveBeenCalledWith('show_id', null);
-  });
 });
 
 describe('useCreateTask', () => {

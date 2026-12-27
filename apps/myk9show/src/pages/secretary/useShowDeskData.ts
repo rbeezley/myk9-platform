@@ -195,7 +195,7 @@ export function useShowDeskData(showId: string | undefined) {
     () =>
       showTasksData === undefined
         ? null
-        : showTasks.filter((task: SecretaryTask) => task.status === 'todo').length,
+        : showTasks.filter((task: SecretaryTask) => task.status !== 'done').length,
     [showTasks, showTasksData]
   );
   // A read that failed its last refresh still has rows to show, but a count built from it is a floor.

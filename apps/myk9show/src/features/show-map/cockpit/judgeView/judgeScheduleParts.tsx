@@ -9,12 +9,14 @@ import { GroupBySwitch } from './GroupBySwitch';
 import { JudgeAssignBar } from './JudgeAssignBar';
 import { JudgeGroupCard } from './JudgeGroupCard';
 import type { JudgeView } from './useJudgeView';
+import type { ScheduleJudgeAssign } from './useScheduleJudgeAssign';
 
 /** The judge view's three places on the schedule: the switch, the judge cards and the bar. */
 export function judgeScheduleParts({
   view,
   snapshot,
   judges,
+  judgeAssign,
   canManageShow,
   focusedClassId,
   onFocusClass,
@@ -26,6 +28,7 @@ export function judgeScheduleParts({
   view: JudgeView;
   snapshot: SecretaryCockpitSnapshot;
   judges: ReturnType<typeof useClassJudgeAssignment>;
+  judgeAssign: ScheduleJudgeAssign;
   canManageShow: boolean;
   focusedClassId: string | undefined;
   onFocusClass: (classId: string) => void;
@@ -54,16 +57,13 @@ export function judgeScheduleParts({
           />
         ))
       : undefined,
-    // Stays mounted in the view, so a toast's "Retry failed" still reads fresh classes.
     bar:
       view.enabled && canManageShow ? (
         <JudgeAssignBar
-          showId={snapshot.showId}
-          classes={snapshot.classes}
           view={view}
           availableJudges={judges.availableJudges}
           judgeListStatus={judges.judgeListStatus}
-          judgeNamesFor={judges.judgeNamesFor}
+          judge={judgeAssign}
         />
       ) : null,
   };

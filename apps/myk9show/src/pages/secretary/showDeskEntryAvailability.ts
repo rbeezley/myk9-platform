@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 
+import { SEAT_HOLDING_ENTRY_STATUSES } from '@/utils/waitlistCountSelectors';
 import { mapSecretaryEntryToEntryManagementEntry } from '@/hooks/useEntryManagementData';
 import type { ShowMapEntryInput } from '@/features/show-map/showMapTypes';
 import type { EntryManagementEntry } from '@/types/entry-management-types';
@@ -119,6 +120,19 @@ export function tallyEntriesByClass(
     tallies.set(classId, tally);
   }
   return tallies;
+}
+
+/**
+ * The entries per class that count against a judge's daily limit, pending ones included: the
+ * server's own set (MYK9-3662), not the "still to score" total above.
+ */
+export function countSeatsByClass(entries: readonly SecretaryEntry[]): ReadonlyMap<string, number> {
+  const seats = new Map<string, number>();
+  for (const entry of entries) {
+    if (!entry.class_id || !SEAT_HOLDING_ENTRY_STATUSES.has(entry.entry_status ?? '')) continue;
+    seats.set(entry.class_id, (seats.get(entry.class_id) ?? 0) + 1);
+  }
+  return seats;
 }
 
 /**

@@ -56,6 +56,7 @@ const classOf = (
   lifecycle: 'not-started',
   scheduledStart: time,
   entryCount,
+  seatCount: entryCount,
   scoredCount: 0,
   judgeId: judge?.[0] ?? null,
   judgeName: judge?.[1] ?? null,
@@ -106,8 +107,8 @@ const day = (
   classNames: [],
 });
 
-const renderView = (search = '?group=judge') =>
-  render(<SecretaryCockpit snapshot={snapshot} canManageShow onCommand={vi.fn()} />, {
+const renderView = (search = '?group=judge', shown = snapshot) =>
+  render(<SecretaryCockpit snapshot={shown} canManageShow onCommand={vi.fn()} />, {
     initialRoute: `/shows/show-1${search}`,
   });
 
@@ -219,5 +220,47 @@ describe('Show Desk grouped by judge (MYK9-3662)', () => {
 
     expect(screen.queryByRole('button', { name: 'Assign judges' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Actions for/ })).not.toBeInTheDocument();
+  });
+
+  // Codex round 1 on PR 6057.
+  it('counts entries still waiting for approval against the limit', () => {
+    capacity.isKnown = false;
+    renderView('?group=judge', {
+      ...snapshot,
+      classes: snapshot.classes.map(cls =>
+        cls.id === 'rj' ? { ...cls, entryCount: 100, seatCount: 130 } : cls
+      ),
+    });
+
+    expect(card('Robert Jones')).toHaveTextContent('Sat 130 entries');
+  });
+
+  it('flags one element and level booked at the same time in two trials', () => {
+    renderView('?group=judge', {
+      ...snapshot,
+      classes: [
+        classOf('a', 't1', 'Interior', 'Novice', '08:00', 5, susan),
+        classOf('b', 't2', 'Interior', 'Novice', '08:00', 5, susan),
+      ],
+    });
+
+    expect(card('Susan Smith')).toHaveTextContent('2 classes start at 8:00 AM');
+  });
+
+  it('says there are no classes when the trials have none', () => {
+    renderView('?group=judge', { ...snapshot, classes: [] });
+
+    expect(screen.getByRole('link', { name: 'Add classes' })).toBeInTheDocument();
+  });
+
+  it('drops ticks made in the trial view when the grouping changes', () => {
+    renderView('?select=classes');
+    fireEvent.click(screen.getAllByRole('checkbox', { name: 'Select Buried Excellent' })[0]!);
+    expect(screen.getByRole('toolbar', { name: 'Bulk actions' })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Judge' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Trial' }));
+
+    expect(screen.queryByRole('toolbar', { name: 'Bulk actions' })).not.toBeInTheDocument();
   });
 });

@@ -236,6 +236,7 @@ export function buildSecretaryCockpitSnapshot({
       entryCount: classItem.entryCount ?? null,
       scoredCount: classItem.scoredCount ?? null,
       runListCount: classItem.runListCount ?? null,
+      seatCount: classItem.seatCount ?? null,
       closeout: closeoutFor(node?.wrapUpStatus?.value),
       wrapUpStatus: node?.wrapUpStatus?.value ?? null,
       registryId: node?.registryId ?? null,

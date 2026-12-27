@@ -7,12 +7,14 @@ import type { JudgeDayCapacity } from '@/types/waitlist-types';
 import { overLimitCount } from '@/utils/overLimitLabel';
 
 export interface LoadClass {
-  entryCount: number;
+  /** Entries holding a seat; null when the entries are not read. */
+  entryCount: number | null;
   cancelled: boolean;
 }
 
 export interface JudgeDayLoad {
-  entries: number;
+  /** Null when this device cannot count them. */
+  entries: number | null;
   /** Null when the limit cannot be read (offline): the count shows with no limit. */
   limit: number | null;
   waiting: number;
@@ -38,24 +40,26 @@ export function judgeDayLoad({
   defaultLimit: number | null;
 }): JudgeDayLoad {
   const local = new Set([...classIds, ...addedClassIds]);
-  const sum = (ids: Iterable<string>) => {
+  const sum = (ids: Iterable<string>): number | null => {
     let total = 0;
     for (const id of ids) {
       const cls = classById.get(id);
-      if (cls && !cls.cancelled) total += cls.entryCount;
+      if (!cls || cls.cancelled) continue;
+      if (cls.entryCount === null) return null;
+      total += cls.entryCount;
     }
     return total;
   };
   const server = figuresCurrent ? serverDay : undefined;
-  let entries: number;
+  let entries: number | null;
   if (server) {
     const counted = new Set(server.classIds);
-    entries = Math.max(
-      0,
-      server.confirmedCount +
-        sum([...local].filter(id => !counted.has(id))) -
-        sum([...counted].filter(id => !local.has(id)))
-    );
+    const added = sum([...local].filter(id => !counted.has(id)));
+    const removed = sum([...counted].filter(id => !local.has(id)));
+    entries =
+      added === null || removed === null
+        ? null
+        : Math.max(0, server.confirmedCount + added - removed);
   } else {
     entries = sum(local);
   }
@@ -64,7 +68,7 @@ export function judgeDayLoad({
     entries,
     limit,
     waiting: server?.waitlistCount ?? 0,
-    full: limit !== null && entries >= limit,
-    over: limit === null ? 0 : overLimitCount(entries, limit),
+    full: limit !== null && entries !== null && entries >= limit,
+    over: limit === null || entries === null ? 0 : overLimitCount(entries, limit),
   };
 }

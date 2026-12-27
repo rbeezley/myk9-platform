@@ -72,7 +72,7 @@ export function useJudgeView({
   const loadById = new Map<string, LoadClass>(
     snapshot.classes.map(cls => [
       cls.id,
-      { entryCount: cls.entryCount ?? 0, cancelled: cls.lifecycle === 'cancelled' },
+      { entryCount: cls.seatCount ?? null, cancelled: cls.lifecycle === 'cancelled' },
     ])
   );
   const dateByTrial = new Map(snapshot.trials.map(trial => [trial.id, trial.date]));

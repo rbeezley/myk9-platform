@@ -33,6 +33,7 @@ import { TrialPacketPanel } from './trialPacket/TrialPacketPanel';
 import { SecretaryCockpitSchedule } from './SecretaryCockpitSchedule';
 import { getCockpitAnchorElementId, selectClassesAnchor } from './cockpitRoutes';
 import { useScheduleClassSelection } from './useScheduleClassSelection';
+import { useScheduleJudgeAssign } from './judgeView/useScheduleJudgeAssign';
 import { useJudgeView } from './judgeView/useJudgeView';
 import { judgeScheduleParts } from './judgeView/judgeScheduleParts';
 import { ScheduleBulkBar } from './ScheduleBulkBar';
@@ -145,6 +146,12 @@ export function SecretaryCockpit({
   const pinMode: FocusedClassPinMode = !canPin ? 'none' : isSplit ? 'panel' : 'page';
   const model = buildSecretaryCockpitModel(snapshot, state);
   const selection = useScheduleClassSelection(snapshot.showId, model);
+  // Above both bars: a toast's "Retry failed" reads these locks whatever the grouping is by then.
+  const judgeAssign = useScheduleJudgeAssign(
+    snapshot.showId,
+    snapshot.classes,
+    judges.judgeNamesFor
+  );
   const judgeView = useJudgeView({ snapshot, model, state, canManageShow });
   const selecting = judgeView.enabled
     ? judgeView.selection.active
@@ -285,12 +292,17 @@ export function SecretaryCockpit({
     view: judgeView,
     snapshot,
     judges,
+    judgeAssign,
     canManageShow,
     focusedClassId: focusedId,
     onFocusClass,
     inlineFocusedContent,
     entryBreakdownByClassId,
-    onGroupByChange: groupBy => updateState({ groupBy: groupBy === 'judge' ? groupBy : undefined }),
+    onGroupByChange: groupBy => {
+      // Ticks belong to the rows they were made on; the other grouping does not show them.
+      selection.clear();
+      updateState({ groupBy: groupBy === 'judge' ? groupBy : undefined });
+    },
     onPrint: (trialId, classIds) => {
       setPacketClassIds(classIds);
       setMenuPacketTrialId(trialId);
@@ -389,8 +401,6 @@ export function SecretaryCockpit({
           {focusedPanel}
         </CockpitFocusOutlet>
       </div>
-      {/* Mounted for managers even with nothing ticked, so a toast's "Retry failed" still reads
-          fresh classes after Done; the bar itself renders nothing without a selection. */}
       {judgeParts.bar}
       {canManageShow && !judgeView.enabled && (
         <ScheduleBulkBar
@@ -400,7 +410,7 @@ export function SecretaryCockpit({
           selection={selection}
           availableJudges={judges.availableJudges}
           judgeListStatus={judges.judgeListStatus}
-          judgeNamesFor={judges.judgeNamesFor}
+          judge={judgeAssign}
         />
       )}
       {trialDialogs}

@@ -68,7 +68,9 @@ export function JudgeGroupCard({
     : [];
 
   const counts = group.unassigned
-    ? `${countLabel(group.classCount, 'class', 'classes')} · ${countLabel(group.entryCount, 'entry', 'entries')}`
+    ? `${countLabel(group.classCount, 'class', 'classes')}${
+        group.entryCount === null ? '' : ` · ${countLabel(group.entryCount, 'entry', 'entries')}`
+      }`
     : `${countLabel(group.classCount, 'class', 'classes')} · ${countLabel(group.trials.length, 'trial')}`;
 
   const figure = (date: string, label: string, classIds: readonly string[], className?: string) => (

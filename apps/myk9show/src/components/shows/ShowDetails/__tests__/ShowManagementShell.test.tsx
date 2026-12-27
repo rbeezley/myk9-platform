@@ -1115,4 +1115,12 @@ describe('Edit show: Assign judges to classes (MYK9-3661)', () => {
     );
     expect(screen.queryByTestId('edit-panel-open')).not.toBeInTheDocument();
   });
+
+  it('moves a secretary already selecting classes by trial into the judge view', async () => {
+    renderShell({}, '/shows/show-1?select=classes&edit=true&editTab=judges', <LocationProbe />);
+
+    fireEvent.click(await screen.findByTestId('edit-panel-assign-judges'));
+
+    await waitFor(() => expect(screen.getByTestId('probe-url')).toHaveTextContent('group=judge'));
+  });
 });

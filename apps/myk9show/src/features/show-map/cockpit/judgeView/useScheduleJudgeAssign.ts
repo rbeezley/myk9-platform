@@ -38,3 +38,5 @@ export function useScheduleJudgeAssign(
   const isLockedNow = useCallback((classId: string) => lockedById.current.get(classId) ?? true, []);
   return useBulkJudgeAssignment(showId, judgeNamesFor, isLockedNow);
 }
+
+export type ScheduleJudgeAssign = ReturnType<typeof useScheduleJudgeAssign>;

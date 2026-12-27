@@ -6,11 +6,10 @@ import { UNASSIGNED_JUDGE_VALUE } from '@/components/classes/ClassJudgeSelect';
 import { useClassBulkActions } from '@/components/classes/useClassBulkActions';
 import type { JudgeListStatus } from '@/components/classes/useClassJudgeAssignment';
 import type { BulkJudgeClass } from '@/components/classes/useBulkJudgeAssignment';
-import type { AssignedJudgeName } from '@/services/database/judges';
 import { BulkBarActions, BulkBarButton } from '@/components/list-toolkit';
 import type { RowAction } from '@/components/ui/RowActionMenu';
 
-import { isJudgeLocked, useScheduleJudgeAssign } from './judgeView/useScheduleJudgeAssign';
+import { isJudgeLocked, type ScheduleJudgeAssign } from './judgeView/useScheduleJudgeAssign';
 import { BulkStewardDialog } from './BulkStewardDialog';
 import { bulkStewardTargets } from './bulkStewardModel';
 import type { ScheduleClassSelection } from './useScheduleClassSelection';
@@ -32,7 +31,7 @@ export function ScheduleBulkBar({
   selection,
   availableJudges,
   judgeListStatus,
-  judgeNamesFor,
+  judge,
 }: {
   showId: string;
   model: SecretaryCockpitModel;
@@ -40,7 +39,8 @@ export function ScheduleBulkBar({
   selection: ScheduleClassSelection;
   availableJudges: ReadonlyArray<{ id: string; name: string }>;
   judgeListStatus: JudgeListStatus;
-  judgeNamesFor: (judgeId: string) => AssignedJudgeName | undefined;
+  /** Held by the cockpit, so a retry still reads current locks after the grouping changes. */
+  judge: ScheduleJudgeAssign;
 }) {
   const classesById = useMemo(
     () =>
@@ -50,7 +50,6 @@ export function ScheduleBulkBar({
     [classes]
   );
   const { bulkBusy, handleBulkStatusChange } = useClassBulkActions({ classesById });
-  const judge = useScheduleJudgeAssign(showId, classes, judgeNamesFor);
   const [stewardOpen, setStewardOpen] = useState(false);
 
   const group = model.trialGroups.find(item => item.trialId === selection.selection.trialId);

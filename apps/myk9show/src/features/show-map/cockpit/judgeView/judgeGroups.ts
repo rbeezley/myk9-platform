@@ -45,7 +45,8 @@ export interface JudgeGroup {
   name: string;
   unassigned: boolean;
   classCount: number;
-  entryCount: number;
+  /** Null when the entries are not read. */
+  entryCount: number | null;
   trials: JudgeTrial[];
   days: JudgeGroupDay[];
   /** One line each, e.g. "2 classes start at 8:00 AM". */
@@ -67,7 +68,9 @@ function flagSameStart(
     const kinds = new Set(
       sameTime.map(row => {
         const source = sourceById.get(row.item.id);
-        return source?.element ? `${source.element}|${source.level ?? ''}` : row.item.id;
+        return source?.element
+          ? `${row.item.trialId}|${source.element}|${source.level ?? ''}`
+          : row.item.id;
       })
     );
     if (kinds.size < 2) continue;
@@ -107,12 +110,13 @@ export function buildJudgeGroups({
     const unassigned = key === UNASSIGNED_JUDGE;
     const days = new Map<string, JudgeRow[]>();
     const judgeTrials = new Map<string, JudgeTrial>();
-    let entryCount = 0;
+    let entryCount: number | null = 0;
     for (const item of items) {
       const trial = trialById.get(item.trialId);
       if (!trial) continue;
       const label = formatTrialIdentity(trial);
-      entryCount += sourceById.get(item.id)?.entryCount ?? 0;
+      const seats = sourceById.get(item.id)?.seatCount ?? null;
+      entryCount = entryCount === null || seats === null ? null : entryCount + seats;
       const judgeTrial = judgeTrials.get(trial.id) ?? {
         id: trial.id,
         label,

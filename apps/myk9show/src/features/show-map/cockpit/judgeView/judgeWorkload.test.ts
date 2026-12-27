@@ -75,3 +75,19 @@ describe('judgeDayLoad (MYK9-3662)', () => {
     });
   });
 });
+
+describe('judgeDayLoad when the entries are not read (MYK9-3662)', () => {
+  const unread = new Map(classById).set('c', { entryCount: null, cancelled: false });
+
+  it('does not count an unread class as empty', () => {
+    expect(load({ classById: unread, addedClassIds: ['c'] })).toMatchObject({
+      entries: null,
+      full: false,
+      over: 0,
+    });
+  });
+
+  it("still shows the server's figure when nothing has moved", () => {
+    expect(load({ classById: unread }).entries).toBe(101);
+  });
+});

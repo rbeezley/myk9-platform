@@ -102,7 +102,7 @@ export const ShowHeader: React.FC<ShowHeaderProps> = ({
         // Phones: the name (two lines at most) and facts on top, so Show Desk starts in the top half
         // of a 375x812 screen (MYK9-1729); a device line that needs words takes its own row under
         // them. From lg it is one line (name, controls).
-        'flex flex-wrap items-center gap-x-3 gap-y-0 max-sm:gap-x-1 border-b border-border bg-background py-1 lg:gap-y-0 lg:py-1',
+        'group/header flex flex-wrap items-center gap-x-3 gap-y-0 max-sm:gap-x-1 border-b border-border bg-background py-1 lg:gap-y-0 lg:py-1',
         // Phones: the breadcrumb row is gone, so the header also gives back most of the page's top gap.
         // One line (name, controls) unless the status line takes its own row below them.
         !statusOnOwnRow && 'lg:flex-nowrap',
@@ -157,8 +157,11 @@ export const ShowHeader: React.FC<ShowHeaderProps> = ({
           className={cn(
             'mt-0.5 flex min-w-0 flex-wrap items-center gap-x-2 text-xs',
             !accent && 'text-muted-foreground',
-            // The status word needs the width under the menu to stay on this line.
-            sharesPhoneRow && menu && 'max-sm:-mr-12'
+            // The status word needs the width under the menu to stay on this line. Not while "Saved"
+            // sits beside the menu: the line would run under it.
+            sharesPhoneRow &&
+              menu &&
+              'max-sm:group-[:not(:has([data-offline-saved]))]/header:-mr-12'
           )}
         >
           {parent &&
@@ -207,7 +210,9 @@ export const ShowHeader: React.FC<ShowHeaderProps> = ({
         className={cn(
           'order-1 flex w-full min-w-0 flex-wrap items-center justify-between gap-x-1 gap-y-0 has-[[data-offline-saved]]:order-none has-[[data-offline-saved]]:w-auto max-sm:has-[[data-presence]]:!order-1 max-sm:has-[[data-presence]]:!w-full lg:w-auto lg:flex-initial lg:justify-end lg:gap-x-2 lg:gap-y-2 lg:has-[[data-offline-saved]]:order-1',
           // Beside the status line on a phone, at the right; it wraps below when both do not fit.
-          sharesPhoneRow && 'max-sm:w-auto max-sm:grow max-sm:justify-end'
+          // The quiet "Saved" stays on the name row and must not take the name's width.
+          sharesPhoneRow &&
+            'max-sm:w-auto max-sm:grow max-sm:justify-end max-sm:has-[[data-offline-saved]]:grow-0'
         )}
       >
         {controls}
@@ -220,7 +225,8 @@ export const ShowHeader: React.FC<ShowHeaderProps> = ({
             // An accent's block is taller than the menu, so the menu holds its top corner.
             accent && 'mt-1 self-start',
             // Keeps the menu clear of the facts line that now runs under it.
-            sharesPhoneRow && 'max-sm:self-start'
+            sharesPhoneRow &&
+              'max-sm:group-[:not(:has([data-offline-saved]))]/header:self-start'
           )}
         >
           {menu}

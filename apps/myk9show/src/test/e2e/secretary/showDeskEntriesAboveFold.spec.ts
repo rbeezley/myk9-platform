@@ -168,9 +168,13 @@ for (const viewport of [
     // A session of its own starts with a cold replica: Edit class may sync the trial's classes
     // before it opens, so it gets the same cold-load allowance as the class itself.
     await expect(settings).toBeVisible({ timeout: 60_000 });
-    for (const label of ['Status', 'Judge', 'How this class is scored', 'Expected start']) {
+    for (const label of ['Status', 'Judge', 'Expected start']) {
       await expect(settings.getByText(label, { exact: true })).toBeVisible();
     }
+    // Scoring is its own section further down the same page (MYK9-3659).
+    await expect(
+      page.getByTestId('class-scoring').getByText('How this class is scored', { exact: true })
+    ).toBeVisible();
   });
 }
 

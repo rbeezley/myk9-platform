@@ -7,6 +7,12 @@ import { calendarDateInTimeZone } from '@/utils/calendarDate';
  */
 export const OFFLINE_PROMPT_LEAD_DAYS = 3;
 
+/**
+ * MYK9-3668: a show opened online saves itself from this many calendar days before its first day.
+ * Longer than the prompt's lead, so a secretary preparing at home is covered before anything nags.
+ */
+export const OFFLINE_AUTO_SAVE_LEAD_DAYS = 14;
+
 const DATE_PREFIX = /^(\d{4})-(\d{2})-(\d{2})/;
 
 function dayNumber(date: string | null | undefined): number | null {
@@ -16,7 +22,7 @@ function dayNumber(date: string | null | undefined): number | null {
 }
 
 /**
- * True from 00:00 on (first show day - 3 days) through the end of the last show day, on the
+ * True from 00:00 on (first show day - `leadDays`, 3 by default) through the end of the last show day, on the
  * show's own calendar. Fails toward showing the prompt: unreadable dates or an unusable
  * timezone are "in the window", because hiding the prompt on a show-day device is the costly
  * mistake.
@@ -26,6 +32,7 @@ export function isInOfflinePromptWindow(input: {
   lastDay?: string | null | undefined;
   timeZone: string | null | undefined;
   now: Date;
+  leadDays?: number;
 }): boolean {
   const first = dayNumber(input.firstDay);
   if (first === null || !input.timeZone) return true;
@@ -37,7 +44,9 @@ export function isInOfflinePromptWindow(input: {
     return true;
   }
   if (today === null) return true;
-  return today >= first - OFFLINE_PROMPT_LEAD_DAYS && today <= Math.max(first, last);
+  return (
+    today >= first - (input.leadDays ?? OFFLINE_PROMPT_LEAD_DAYS) && today <= Math.max(first, last)
+  );
 }
 
 function isKnownTimeZone(timeZone: string | null | undefined): boolean {

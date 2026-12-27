@@ -2,8 +2,10 @@
  * MYK9-1994: the header saves the offline copy by itself only for a signed-in person, on KNOWN dates
  * and timezone, inside the show-day window. The window helper fails open while trials load, so
  * "trials not loaded" must never start a forced full sync.
+ *
+ * MYK9-3668: saving by itself starts 14 days before the show; the amber prompt stays at 3.
  */
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render } from '@/test/utils/testUtils';
 import type { Show } from '@/types/show-types';
 import { ShowHeaderControls } from '../ShowHeaderControls';
@@ -15,7 +17,6 @@ const state = vi.hoisted(() => ({
     last_sign_in_at: string;
     is_anonymous: boolean;
   } | null,
-  inWindow: true,
   timeZone: 'America/New_York',
   badge: vi.fn(),
 }));
@@ -25,10 +26,6 @@ vi.mock('@/hooks/queries/useShowTrials', () => ({
   useShowTrials: () => ({ data: state.trials }),
 }));
 vi.mock('@/features/registries', () => ({ getTrialTimezone: () => state.timeZone }));
-vi.mock('@/features/offline-readiness/offlinePromptWindow', async importOriginal => ({
-  ...(await importOriginal<typeof import('@/features/offline-readiness/offlinePromptWindow')>()),
-  isInOfflinePromptWindow: () => state.inWindow,
-}));
 vi.mock('@/components/shows/ShowDetails/ShowSyncStatus', () => ({
   useSyncNote: () => ({ label: 'All changes saved', needsAttention: false }),
 }));
@@ -49,13 +46,27 @@ function lastKey(): string | undefined {
   return (state.badge.mock.calls.at(-1)?.[0] as { autoSaveKey?: string }).autoSaveKey;
 }
 
+/** Noon in the show's zone on a November 2026 day; the show starts on the 14th. */
+function onShowCalendar(day: string): void {
+  vi.setSystemTime(new Date(`${day}T17:00:00Z`));
+}
+
+function lastPromptWindow(): boolean | undefined {
+  return (state.badge.mock.calls.at(-1)?.[0] as { inPromptWindow?: boolean }).inPromptWindow;
+}
+
 describe('ShowHeaderControls auto-save key', () => {
   beforeEach(() => {
     state.badge.mockClear();
     state.trials = [{ id: 't1' }];
-    state.inWindow = true;
+    vi.useFakeTimers({ toFake: ['Date'] });
+    onShowCalendar('2026-11-14');
     state.timeZone = 'America/New_York';
     state.user = { id: 'u1', last_sign_in_at: '2026-11-14T10:00:00Z', is_anonymous: false };
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   it('names the user, this sign-in and the show inside the window with known dates', () => {
@@ -88,8 +99,15 @@ describe('ShowHeaderControls auto-save key', () => {
     expect(lastKey()).toBeUndefined();
   });
 
-  it('does not auto-save outside the window', () => {
-    state.inWindow = false;
+  it('auto-saves from 14 days before, while the amber prompt waits for 3 days before', () => {
+    onShowCalendar('2026-10-31');
+    render(<ShowHeaderControls show={show} />);
+    expect(lastKey()).toBe('u1:2026-11-14T10:00:00Z:show-1');
+    expect(lastPromptWindow()).toBe(false);
+  });
+
+  it.each(['2026-10-30', '2026-11-16'])('does not auto-save on %s', day => {
+    onShowCalendar(day);
     render(<ShowHeaderControls show={show} />);
     expect(lastKey()).toBeUndefined();
   });

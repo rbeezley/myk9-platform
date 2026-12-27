@@ -87,38 +87,20 @@ describe('ShowCreationWizardPage: failed Next on steps 2 and 3', () => {
     vi.restoreAllMocks();
   });
 
-  it('step 2: callouts under the event number and date, first one focused, then cleared', async () => {
+  it('step 2: a callout under the date, focused and cleared; a blank event number passes', async () => {
     startAt(WIZARD_STEP.TRIALS, [trial('t1', 'Saturday', { trialDate: '', eventNumber: '' })]);
     const { user } = render(<ShowCreationWizardPage />);
     await user.click(next());
 
     const dateCallout = await screen.findByText('Please select a trial date');
-    const eventCallout = screen.getByText('Please enter an event number (required for AKC events)');
     const dateControl = document.getElementById('trial-t1-dateTime')!;
     const eventControl = screen.getByRole('textbox', { name: /event number/i });
     expect(dateControl.closest('[data-testid="trial-date-field"]')).toContainElement(dateCallout);
-    expect(eventControl.parentElement).toContainElement(eventCallout);
     expect(dateControl).toHaveAttribute('aria-invalid', 'true');
     expect(dateControl).toHaveAttribute('aria-describedby', 'trial-t1-dateTime-error');
-    expect(eventControl).toHaveAttribute('aria-invalid', 'true');
-    // The event number sits above the date in the card, so it is the first failing control.
-    await waitFor(() => expect(eventControl).toHaveFocus());
-
-    await waitFor(() =>
-      expect(region()).toHaveTextContent(
-        /^2 items need attention\. Please enter an event number for Saturday /
-      )
-    );
-    expect(useWizardStore.getState().currentStep).toBe(WIZARD_STEP.TRIALS);
-
-    await user.type(eventControl, '1');
-    await waitFor(() =>
-      expect(
-        screen.queryByText('Please enter an event number (required for AKC events)')
-      ).not.toBeInTheDocument()
-    );
     expect(eventControl).not.toHaveAttribute('aria-invalid', 'true');
-    expect(screen.getByText('Please select a trial date')).toBeInTheDocument();
+    await waitFor(() => expect(dateControl).toHaveFocus());
+    expect(useWizardStore.getState().currentStep).toBe(WIZARD_STEP.TRIALS);
   });
 
   it('step 3: the empty trial is flagged on its own tab, focused, announced, then cleared', async () => {

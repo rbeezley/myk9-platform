@@ -6,6 +6,7 @@ import {
   selectSubmittableAKCEntries,
   type AKCSubmissionData,
 } from '@myk9/secretary';
+import { formatReportDate } from '@/lib/reports/reportUtils';
 
 /**
  * What stands between this read and a file AKC can take. The page's checklist and the Send button's
@@ -18,6 +19,15 @@ export function checkAKCSubmission(data: AKCSubmissionData | undefined | null) {
    * compete in no class, the formatter drops them from the file, and every count must agree.
    */
   const entries = data ? selectSubmittableAKCEntries(data.entries) : [];
+  /**
+   * AKC files each trial's results under its event number, which may still be blank (MYK9-3658).
+   * A trial with no number and nothing to send is left out of the file.
+   */
+  const hasResults = (trialId: string) => entries.some(e => e.trialId === trialId);
+  const trials = data?.trials.filter(t => t.eventNumber?.trim() || hasResults(t.id)) ?? [];
+  const trialsMissingEventNumber = trials
+    .filter(t => !t.eventNumber?.trim())
+    .map(t => `Trial ${t.trialNumber} on ${formatReportDate(t.date ?? '')}`);
   const missingRegistrationCount = entries.filter(e => !e.registrationNumber).length;
   /**
    * No result recorded (MYK9-323). AKC's schema has no "unscored" code, so these can only leave as
@@ -44,12 +54,17 @@ export function checkAKCSubmission(data: AKCSubmissionData | undefined | null) {
           ? 'Assign an armband to every entry before sending results.'
           : missingRegistrationCount > 0
             ? 'Add AKC registration numbers before sending results.'
-            : hasNoEntries
-              ? 'There are no entries to send.'
-              : null;
+            : trialsMissingEventNumber.length > 0
+              ? `Add the AKC event number for ${trialsMissingEventNumber.join(', ')} before sending results.`
+              : hasNoEntries
+                ? 'There are no entries to send.'
+                : null;
 
   // Guarded, not try/caught: `formatXml` throws on an unmappable class, and this runs during render.
-  const xml = data && unmappableClasses.length === 0 ? AKCScentWorkFormatter.formatXml(data) : '';
+  const xml =
+    data && unmappableClasses.length === 0
+      ? AKCScentWorkFormatter.formatXml({ ...data, trials })
+      : '';
 
   return {
     entries,
@@ -57,6 +72,7 @@ export function checkAKCSubmission(data: AKCSubmissionData | undefined | null) {
     unscoredCount,
     missingArmbandCount,
     unmappableClasses,
+    trialsMissingEventNumber,
     blockedMessage,
     xml,
   };

@@ -1,9 +1,13 @@
 import { describe, expect, it, vi } from 'vitest';
 import { render, screen, within } from '@/test/utils/testUtils';
+import { CheckInIndicator } from '@myk9/ringside';
 import { CheckinStatusDialog } from './CheckinStatusDialog';
 
+const tiles = () =>
+  within(screen.getByRole('group', { name: 'Status options' })).getAllByRole('button');
+
 describe('CheckinStatusDialog', () => {
-  it('renders and selects each choice through the shared entry status grammar', async () => {
+  it("renders and selects each choice through the entry card's words", async () => {
     const onStatusChange = vi.fn();
     const { user } = render(
       <CheckinStatusDialog
@@ -20,9 +24,9 @@ describe('CheckinStatusDialog', () => {
     expect(screen.getByRole('button', { name: 'Not checked in' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Checked-in' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'No Status' })).not.toBeInTheDocument();
-    expect(document.querySelectorAll('[data-family="entry"]')).toHaveLength(8);
+    expect(tiles()).toHaveLength(8);
 
-    await user.click(screen.getByRole('button', { name: 'Come to Gate' }));
+    await user.click(screen.getByRole('button', { name: 'Come to gate' }));
     expect(onStatusChange).toHaveBeenCalledWith('come-to-gate');
   });
 
@@ -37,7 +41,7 @@ describe('CheckinStatusDialog', () => {
       />
     );
 
-    expect(screen.getByRole('button', { name: /At Gate/ })).toHaveAttribute('aria-current', 'true');
+    expect(screen.getByRole('button', { name: /At gate/ })).toHaveAttribute('aria-current', 'true');
     expect(screen.getByRole('group', { name: 'Status options' })).toBeInTheDocument();
     expect(screen.getByText('Current')).toBeInTheDocument();
     expect(document.querySelectorAll('[aria-current="true"]')).toHaveLength(1);
@@ -55,7 +59,7 @@ describe('CheckinStatusDialog', () => {
       />
     );
 
-    await user.click(screen.getByRole('button', { name: 'Pulled' }));
+    await user.click(screen.getByRole('button', { name: 'Pulled at the show' }));
     expect(await screen.findByText('Pull Abby from Interior Novice A?')).toBeInTheDocument();
     expect(onStatusChange).not.toHaveBeenCalled();
 
@@ -75,7 +79,7 @@ describe('CheckinStatusDialog', () => {
       />
     );
 
-    await user.click(screen.getByRole('button', { name: 'Pulled' }));
+    await user.click(screen.getByRole('button', { name: 'Pulled at the show' }));
     await screen.findByText('Pull Abby from Interior Novice A?');
     await user.click(
       within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Cancel' })
@@ -96,9 +100,9 @@ describe('CheckinStatusDialog', () => {
       />
     );
 
-    expect(document.querySelectorAll('[data-family="entry"]')).toHaveLength(5);
-    expect(screen.queryByRole('button', { name: 'Come to Gate' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /In Ring/i })).not.toBeInTheDocument();
+    expect(tiles()).toHaveLength(5);
+    expect(screen.queryByRole('button', { name: 'Come to gate' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /In the ring/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Completed/i })).not.toBeInTheDocument();
   });
 
@@ -112,7 +116,40 @@ describe('CheckinStatusDialog', () => {
       />
     );
 
-    expect(document.querySelectorAll('[data-family="entry"]')).toHaveLength(6);
-    expect(screen.getByRole('button', { name: 'Come to Gate' })).toBeInTheDocument();
+    expect(tiles()).toHaveLength(6);
+    expect(screen.getByRole('button', { name: 'Come to gate' })).toBeInTheDocument();
+  });
+
+  // MYK9-3645: the tile a steward taps looks like the card they see afterwards.
+  it.each([
+    'no-status',
+    'checked-in',
+    'conflict',
+    'pulled',
+    'at-gate',
+    'come-to-gate',
+    'in-ring',
+    'completed',
+  ])("draws the entry card's icon, colour and word on the %s tile", status => {
+    const card = render(<CheckInIndicator status={status} />);
+    const indicator = card.getByTestId('check-in-indicator');
+    const label = indicator.textContent ?? '';
+    const paths = indicator.querySelector('svg')!.innerHTML;
+    const colorClass = [...indicator.classList].find(name => name.startsWith('text-'))!;
+    card.unmount();
+
+    render(
+      <CheckinStatusDialog
+        isOpen
+        onClose={vi.fn()}
+        onStatusChange={vi.fn()}
+        dogInfo={{ armband: 101, callName: 'Piper', handler: 'Jane Handler' }}
+        showRingManagement
+      />
+    );
+    const tile = screen.getByRole('button', { name: label });
+    const icon = tile.querySelector('svg')!;
+    expect(icon.innerHTML).toBe(paths);
+    expect(icon.parentElement).toHaveClass(colorClass);
   });
 });

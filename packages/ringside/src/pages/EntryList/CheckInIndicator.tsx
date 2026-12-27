@@ -6,9 +6,8 @@
  * instead and opened the scoresheet (MYK9-1763). The control itself is the
  * StatusBadge button around this indicator.
  *
- * Interim: this map is local to the entry list. The plan moves these glyphs
- * into the shared `@myk9/ui` StatusIcon set so the check-in dialog and every
- * other entry-status surface use the same ones.
+ * The at-show Change Status tiles read this same table (MYK9-3645), so a state
+ * has one icon, colour and word on the card and in the dialog.
  */
 
 import React from 'react';
@@ -23,12 +22,18 @@ import {
   Target,
   TriangleAlert,
 } from 'lucide-react';
-import { checkInStateLabel, cn, getStatusDescriptor, type CheckInStateWordKey } from '@myk9/ui';
+import {
+  checkInStateLabel,
+  cn,
+  getStatusDescriptor,
+  type CheckInStateWordKey,
+  type StatusColorClass,
+} from '@myk9/ui';
 
-interface CheckInPresentation {
+export interface CheckInPresentation {
   Icon: LucideIcon;
   label: string;
-  colorClass: string;
+  colorClass: StatusColorClass;
 }
 
 /** The shared check-in state word (MYK9-2093), so Ringside and My Shows name a state alike. */

@@ -275,7 +275,7 @@ describe('MYK9-1809 item 2: a scratched or withdrawn row has no status control',
     await user.click(within(cardFor('Dog ring')).getByTestId('check-in-button'));
 
     expect(
-      await screen.findByRole('button', { name: /In Ring/i, current: true })
+      await screen.findByRole('button', { name: /In the ring/i, current: true })
     ).toBeInTheDocument();
   });
 });
@@ -308,7 +308,7 @@ describe('MYK9-1807: the exhibitor check-in control', () => {
     await user.click(within(cardFor('Dog mine')).getByTestId('check-in-button'));
 
     const picker = await screen.findByRole('group', { name: 'Status options' });
-    expect(picker.querySelectorAll('[data-family="entry"]')).toHaveLength(5);
+    expect(within(picker).getAllByRole('button')).toHaveLength(5);
     expect(within(picker).queryByRole('button', { name: /Come to Gate/i })).not.toBeInTheDocument();
   });
 

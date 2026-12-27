@@ -114,7 +114,6 @@ describe('status icon grammar source ownership', () => {
     );
     // The ringside files that still draw a status icon (the card renderer went in MYK9-1810).
     const ringsideRenderers = [
-      resolve(WORKSPACE_ROOT, 'packages/ringside/src/pages/EntryList/CheckInIndicator.tsx'),
       resolve(WORKSPACE_ROOT, 'packages/ringside/src/pages/EntryList/entryListTabs.tsx'),
     ];
     const ringsideStatusApiSources = [
@@ -135,6 +134,17 @@ describe('status icon grammar source ownership', () => {
         /\bgetStatusConfig\b|\bStatusConfig\b/
       );
     }
+  });
+
+  // MYK9-3645: the card's check-in table is the one owner for the card and the dialog tiles.
+  it('draws the Change Status tiles from the entry card presentation', () => {
+    const tiles = readFileSync(
+      resolve(SOURCE_ROOT, 'components/status/StatusTileGrid.tsx'),
+      'utf8'
+    );
+
+    expect(tiles).toContain('getCheckInPresentation');
+    expect(tiles).not.toContain('<StatusIcon');
   });
 
   it('scans every in-scope source root for legacy entry/class presentation owners', () => {

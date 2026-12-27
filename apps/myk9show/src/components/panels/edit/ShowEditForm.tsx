@@ -207,12 +207,10 @@ export const ShowEditForm: React.FC<ShowEditFormProps> = ({
         <ShowEditVenueTab
           showId={typeof data.id === 'string' && data.id.length > 0 ? data.id : undefined}
           showStatus={initialStatus ?? data.status}
-          isActive={visited.has('venue')}
         />
 
         <ShowEditWaitlistTab
           showId={typeof data.id === 'string' && data.id.length > 0 ? data.id : undefined}
-          isActive={visited.has('waitlist')}
         />
 
         <ShowEditPremiumTab

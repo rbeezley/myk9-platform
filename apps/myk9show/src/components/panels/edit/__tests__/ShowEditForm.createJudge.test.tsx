@@ -223,7 +223,7 @@ async function fillForm(user: ReturnType<typeof userEvent.setup>) {
   await user.type(screen.getByLabelText(/first name/i), 'Jane');
   await user.type(screen.getByLabelText(/last name/i), 'Doe');
   await user.type(screen.getByLabelText(/judge number/i), '98234');
-  await user.type(screen.getByLabelText(/email/i), 'jane@example.com');
+  await user.type(screen.getByRole('textbox', { name: /^email/i }), 'jane@example.com');
 }
 
 /** A create the test resolves by hand, registering the new judge like the real mutation does. */
@@ -369,7 +369,7 @@ describe('ShowEditForm Judges tab: modal inline judge create (MYK9-908)', () => 
       )
     ).toBeInTheDocument();
     expect(screen.getByLabelText(/first name/i)).toHaveValue('Jane');
-    expect(screen.getByLabelText(/email/i)).toHaveValue('jane@example.com');
+    expect(screen.getByRole('textbox', { name: /^email/i })).toHaveValue('jane@example.com');
     expect(screen.getByRole('button', { name: 'Add Judge' })).toBeEnabled();
     expect(setValueSpy).not.toHaveBeenCalled();
 
@@ -386,7 +386,7 @@ describe('ShowEditForm Judges tab: modal inline judge create (MYK9-908)', () => 
     await user.type(screen.getByLabelText(/first name/i), 'Jane');
     await user.type(screen.getByLabelText(/last name/i), 'Doe');
     await user.type(screen.getByLabelText(/judge number/i), '1');
-    await user.type(screen.getByLabelText(/email/i), 'jane@example.com');
+    await user.type(screen.getByRole('textbox', { name: /^email/i }), 'jane@example.com');
     await user.click(screen.getByRole('button', { name: 'Add Judge' }));
 
     await waitFor(() =>

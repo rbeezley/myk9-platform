@@ -49,7 +49,11 @@ function revealInScroller(
     if (Math.abs(drift) > 1) scroller.scrollTop += drift;
     return;
   }
-  if (box.top >= area.top + EDGE_MARGIN_PX && box.bottom <= area.bottom - EDGE_MARGIN_PX) return;
+  // A sectioned panel pins its phone picker over the top; the section's scroll margin clears it.
+  const section = target.closest('section');
+  const clearTop = (section && parseFloat(getComputedStyle(section).scrollMarginTop)) || 0;
+  const top = area.top + Math.max(clearTop, EDGE_MARGIN_PX);
+  if (box.top >= top && box.bottom <= area.bottom - EDGE_MARGIN_PX) return;
   scroller.scrollTop += box.top + box.height / 2 - (area.top + area.height / 2);
 }
 

@@ -780,9 +780,7 @@ function renderTimeRegion(doc: jsPDF, areaCount: number, y0: number): void {
   // Whole-time boxes shrink only when the row cannot hold them all.
   const shared = (region.width - 4 - gap * (labels.length - 1)) / labels.length;
   const wholeWidth = Math.min(WHOLE_TIME_WIDTH_MM, shared);
-  const widths = splitTime
-    ? [MINUTES_WIDTH_MM, TWO_DIGIT_WIDTH_MM, TWO_DIGIT_WIDTH_MM]
-    : labels.map(() => wholeWidth);
+  const splitWidths = [MINUTES_WIDTH_MM, TWO_DIGIT_WIDTH_MM, TWO_DIGIT_WIDTH_MM];
   const separatorY = y0 + TIME_BOX_TOP_MM + TIME_BOX_HEIGHT_MM - 3.5;
   const printSeparator = (mark: string, x: number) => {
     doc.setFontSize(TIME_SEPARATOR_PT);
@@ -793,7 +791,7 @@ function renderTimeRegion(doc: jsPDF, areaCount: number, y0: number): void {
   doc.setFontSize(REASON_TEXT_PT);
   let x = region.x + 2;
   labels.forEach((label, index) => {
-    const width = widths[index] ?? wholeWidth;
+    const width = (splitTime ? splitWidths[index] : undefined) ?? wholeWidth;
     doc.text(label, x, y0 + TIME_LABEL_BASELINE_MM);
     doc.setDrawColor(90, 90, 90);
     doc.rect(x, y0 + TIME_BOX_TOP_MM, width, TIME_BOX_HEIGHT_MM);

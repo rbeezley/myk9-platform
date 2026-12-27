@@ -111,7 +111,7 @@ describe('ResultCatalog', () => {
     render(<ResultCatalog {...baseProps} />);
     expect(screen.getByText(/Judge.?s Signature/i)).toBeInTheDocument();
     expect(screen.getByText(/^Date:/i)).toBeInTheDocument();
-    expect(screen.queryByText("Judge's initials")).not.toBeInTheDocument();
+    expect(document.querySelector('.akc-initials')).toBeNull();
   });
 
   it('does not render a signature block for a class with no entries', () => {

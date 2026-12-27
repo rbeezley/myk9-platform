@@ -17599,6 +17599,7 @@ export type Database = {
         Args: { p_entry_ids: string[] }
         Returns: {
           entry_id: string
+          handler_id: string
           junior_handler_number: string
         }[]
       }

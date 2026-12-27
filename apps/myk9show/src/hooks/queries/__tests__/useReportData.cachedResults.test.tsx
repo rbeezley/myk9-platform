@@ -95,7 +95,13 @@ describe('MYK9-424 authorized warm secretary report replay', () => {
         <QueryClientProvider client={client}>{children}</QueryClientProvider>
       );
       const hook = renderHook(
-        () => useReportData({ show: { id: 'show-1' } as Show, trialId: 'trial-1', classId: 'all' }),
+        () =>
+          useReportData({
+            show: { id: 'show-1' } as Show,
+            trialId: 'trial-1',
+            classId: 'all',
+            catalogNumbers: false,
+          }),
         { wrapper }
       );
       try {

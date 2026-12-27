@@ -33,7 +33,7 @@ export function AfterShowPanelBody({ showId, trialId }: { showId: string; trialI
   const location = useLocation();
   const { show: currentShow } = useFastShowDetails(showId);
   const { show, trials, classes, entries, dataState, catalogProfilesReadComplete, refetch } =
-    useReportData({ show: currentShow, trialId, classId: 'all' });
+    useReportData({ show: currentShow, trialId, classId: 'all', catalogNumbers: true });
   const readiness = resolvePrintReadiness(dataState, 'ready');
   useEffect(() => {
     void refetch();

@@ -47,7 +47,8 @@ const DogBlock: React.FC<{ entry: ReportEntry }> = ({ entry }) => {
 
   return (
     <div className="akc-dog" data-testid="akc-dog">
-      <div className="akc-place">{catalogPlacement(entry) || result}</div>
+      {/* A placement left on a dog later marked anything but Q does not print. */}
+      <div className="akc-place">{(qualified && catalogPlacement(entry)) || result}</div>
       <div className="akc-grid">
         <span className="akc-armband">{formatArmbandDisplay(entry.armband)}</span>
         <span>{entry.registrationNumber ?? ''}</span>

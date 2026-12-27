@@ -92,6 +92,7 @@ function SavedCopyBody({
     show: currentShow,
     trialId: 'all',
     classId: 'all',
+    catalogNumbers: false,
   });
   const completeRows = useMemo(
     () =>

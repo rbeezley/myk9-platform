@@ -16,13 +16,15 @@
 BEGIN;
 
 CREATE FUNCTION public.catalog_junior_handler_numbers(p_entry_ids uuid[])
-RETURNS TABLE (entry_id uuid, junior_handler_number text)
+RETURNS TABLE (entry_id uuid, handler_id uuid, junior_handler_number text)
 LANGUAGE sql
 STABLE
 SECURITY DEFINER
 SET search_path = ''
 AS $$
-  SELECT e.id, btrim(pp.junior_handler_numbers ->> 'AKC')
+  -- handler_id says whose number it is: a device that has not yet received a
+  -- handler substitution must not print it beside the previous handler's name.
+  SELECT e.id, e.handler_id, btrim(pp.junior_handler_numbers ->> 'AKC')
   FROM public.entries e
   -- The class's trial first, as private.entry_handler_is_junior resolves it: an
   -- older entry can have a class and no trial_id of its own.

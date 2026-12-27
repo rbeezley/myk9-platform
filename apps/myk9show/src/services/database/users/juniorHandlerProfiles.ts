@@ -103,14 +103,17 @@ export async function loadEntryHandlerJuniorFlags(
 
   // MYK9-3646: the catalog's JH #, asked for only by the results catalog. A failed
   // read leaves the line blank to write in and does not mark the junior read incomplete.
-  const numbersByEntryId = new Map<string, string>();
+  const numbersByEntryId = new Map<string, { handlerId: string; number: string }>();
   for (const batch of chunk(catalogNumbers ? refs.map(ref => ref.entryId) : [], ID_CHUNK_SIZE)) {
     try {
       const { data } = await supabase.rpc('catalog_junior_handler_numbers', {
         p_entry_ids: batch,
       });
       for (const row of data ?? []) {
-        numbersByEntryId.set(row.entry_id, row.junior_handler_number);
+        numbersByEntryId.set(row.entry_id, {
+          handlerId: row.handler_id,
+          number: row.junior_handler_number,
+        });
       }
     } catch {
       // Offline: the line stays blank.
@@ -121,10 +124,12 @@ export async function loadEntryHandlerJuniorFlags(
   for (const ref of refs) {
     const name = namesByPersonId.get(ref.handlerId);
     if (!name) continue;
+    // Only the number of the handler this device prints (MYK9-3646).
+    const found = numbersByEntryId.get(ref.entryId);
     byEntryId.set(ref.entryId, {
       ...name,
       isJunior: flagsByEntryId.get(ref.entryId) ?? null,
-      juniorNumber: numbersByEntryId.get(ref.entryId) ?? null,
+      juniorNumber: found?.handlerId === ref.handlerId ? found.number : null,
     });
   }
 

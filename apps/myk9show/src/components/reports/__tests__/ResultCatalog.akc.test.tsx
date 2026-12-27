@@ -291,6 +291,12 @@ describe('ResultCatalog on an AKC show (AKC results catalog)', () => {
     );
   });
 
+  it('prints the result code, not a leftover placement, for a dog that did not qualify', () => {
+    const scratched = dog({ id: 'old', armband: '111', resultText: 'nq', finalPlacement: 1 });
+    render(<ResultCatalog {...akcProps} entries={[scratched]} />);
+    expect(part('111', '.akc-place')).toBe('NQ');
+  });
+
   it('prints DQ with its reason for a disqualified dog', () => {
     const disqualified = dog({
       id: 'dq1',
@@ -361,9 +367,9 @@ describe('ResultCatalog on an AKC show (AKC results catalog)', () => {
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
       'UKC Nosework Show Results'
     );
-    expect(screen.queryByText('Date of Birth')).not.toBeInTheDocument();
+    expect(screen.queryByText('DOB:')).not.toBeInTheDocument();
     // UKC/ASCA sign-off is out of MYK9-1009's scope: the per-class signature stays.
-    expect(screen.queryByText("Judge's initials")).not.toBeInTheDocument();
+    expect(document.querySelector('.akc-initials')).toBeNull();
     expect(screen.getAllByText("Judge's Signature:")).toHaveLength(1);
   });
 

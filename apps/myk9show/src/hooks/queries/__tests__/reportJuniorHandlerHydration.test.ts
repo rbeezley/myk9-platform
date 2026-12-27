@@ -157,7 +157,7 @@ describe('the report hydration hop', () => {
     mocks.rpc.mockImplementation(async (name: string) => ({
       data:
         name === 'catalog_junior_handler_numbers'
-          ? [{ entry_id: 'e1', junior_handler_number: 'J-15' }]
+          ? [{ entry_id: 'e1', handler_id: PERSON.id, junior_handler_number: 'J-15' }]
           : [{ entry_id: 'e1', is_junior: true }],
       error: null,
     }));
@@ -177,6 +177,21 @@ describe('the report hydration hop', () => {
     expect(mocks.rpc.mock.calls.map(call => call[0])).toEqual([
       'recorded_entry_handler_junior_flags',
     ]);
+  });
+
+  it("drops a number that belongs to another handler than this device's", async () => {
+    peopleRead([PERSON]);
+    mocks.rpc.mockImplementation(async (name: string) => ({
+      data:
+        name === 'catalog_junior_handler_numbers'
+          ? [{ entry_id: 'e1', handler_id: 'person-substitute', junior_handler_number: 'J-99' }]
+          : [{ entry_id: 'e1', is_junior: true }],
+      error: null,
+    }));
+    const [hydrated] = await hydrateHandlerJuniorProfilesForTest([entry()], {
+      catalogNumbers: true,
+    });
+    expect(hydrated?.handler_person).not.toHaveProperty('junior_number');
   });
 
   it('keeps the junior mark when the number read fails', async () => {

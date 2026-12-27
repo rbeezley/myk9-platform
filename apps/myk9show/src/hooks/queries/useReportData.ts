@@ -22,8 +22,11 @@ export interface UseReportDataOptions {
   show: Show | null;
   trialId: string | 'all';
   classId: string | 'all';
-  /** MYK9-3646: set while the results catalog is selected, the one report that prints JH #. */
-  catalogNumbers?: boolean;
+  /**
+   * MYK9-3646: true when this caller can print the results catalog, the one report with JH #.
+   * Required so a new print path has to answer.
+   */
+  catalogNumbers: boolean;
 }
 
 /**
@@ -48,12 +51,7 @@ export { hydrateHandlerJuniorProfilesForTest } from './reportEntryHydration';
  * Fetches trials, classes, and entries for report generation.
  * Show data comes from the store (already loaded via replication).
  */
-export function useReportData({
-  show,
-  trialId,
-  classId,
-  catalogNumbers = false,
-}: UseReportDataOptions) {
+export function useReportData({ show, trialId, classId, catalogNumbers }: UseReportDataOptions) {
   const showId = show?.id ?? '';
   const queryClient = useQueryClient();
   const reportQueryKey = useMemo(

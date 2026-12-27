@@ -86,6 +86,7 @@ const defaultOptions = {
   show: mockShow,
   trialId: 'all' as const,
   classId: 'all' as const,
+  catalogNumbers: false,
 };
 
 describe('useReportData', () => {

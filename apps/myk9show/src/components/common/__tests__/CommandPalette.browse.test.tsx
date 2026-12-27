@@ -206,7 +206,7 @@ describe('the launcher browse view (MYK9-2754)', () => {
     expect(option('show-select-classes')).toHaveTextContent(
       'Assign judges, change entry fees and more'
     );
-    expect(option('show-settings')).toHaveTextContent('Dates, fees, venue, waivers, premium');
+    expect(option('show-settings')).toHaveTextContent('Judges, dates, fees, venue, premium');
     expect(option('show-add-mail-in-entry')).toHaveTextContent('Mail-in or phone, new dogs too');
     expect(option('show-tool-late-entry')).toHaveTextContent('After entries close. Saves offline');
   });

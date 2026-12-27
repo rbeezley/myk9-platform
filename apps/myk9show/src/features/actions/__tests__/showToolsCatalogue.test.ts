@@ -261,6 +261,7 @@ describe('the shorter menu (MYK9-3660)', () => {
         .map(a => a.label)
     ).toEqual([
       'Email delivery status',
+      'Add or manage judges',
       'Entry fees',
       'Day-of entries',
       'Club waivers',

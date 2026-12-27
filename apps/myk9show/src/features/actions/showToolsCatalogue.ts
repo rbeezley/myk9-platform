@@ -24,10 +24,12 @@ import {
   deskTool,
   editTab,
   LOGISTICS_ROWS,
+  ALL_REPORTS_ROW,
   reportHref,
   SETUP_AND_REPORT_EXTRA_ROWS,
   type RowSpec,
 } from './showToolsCatalogueRows';
+import { withFormerSecondLine } from './showToolsFormerSearchText';
 import type { ShowToolItem } from './showToolActions';
 
 /**
@@ -160,7 +162,7 @@ const ROWS: readonly RowSpec[] = [
     id: 'check-in-desk',
     group: 'tools-show-day',
     label: 'Check-in desk',
-    aliases: ['check in', 'check-in', 'arrivals', 'look up exhibitor'],
+    aliases: ['check in', 'check-in', 'arrivals'],
     icon: 'check-in',
     href: showId => getCheckInDeskHref({ showId }),
   },
@@ -213,14 +215,7 @@ const ROWS: readonly RowSpec[] = [
     group: 'tools-messages',
     label: 'Messages',
     description: 'Replies and email delivery',
-    aliases: [
-      'sent messages',
-      'sent',
-      'history',
-      'communication history',
-      'replies',
-      "this show's messages",
-    ],
+    aliases: ['sent messages', 'sent', 'history', 'communication history', 'replies'],
     icon: 'message',
     href: messagesHref,
   },
@@ -236,6 +231,7 @@ const ROWS: readonly RowSpec[] = [
   },
   {
     id: 'judges',
+    typedOnly: true,
     group: 'tools-setup',
     label: 'Add or manage judges',
     aliases: [
@@ -323,15 +319,7 @@ const ROWS: readonly RowSpec[] = [
     icon: 'reports',
     href: reportHref('financial-report'),
   },
-  {
-    // The way to the reports the menu no longer lists (MYK9-3660).
-    id: 'all-reports',
-    group: 'tools-reports',
-    label: 'More reports and labels',
-    aliases: ['reports', 'all reports', 'print', 'printing'],
-    icon: 'reports',
-    href: showId => `/shows/${encodeURIComponent(showId)}/reports`,
-  },
+  ALL_REPORTS_ROW,
   ...LOGISTICS_ROWS,
 ];
 
@@ -442,7 +430,7 @@ export function buildShowToolsCatalogue(
       // mounted, so the item goes to the show page, where the panel lives.
       id: 'show-settings',
       label: 'Edit show',
-      description: 'Dates, fees, venue, waivers, premium',
+      description: 'Judges, dates, fees, venue, premium',
       aliases: [
         'edit show details',
         'setup show',
@@ -495,5 +483,7 @@ export function buildShowToolsCatalogue(
   // Stable sort: the groups in catalogue order, each keeping the order written above.
   const position = (action: AppAction) =>
     SHOW_CATALOGUE_GROUPS.findIndex(group => group.id === action.group);
-  return [...addEntry, ...setup, ...rows, ...close].sort((a, b) => position(a) - position(b));
+  return [...addEntry, ...setup, ...rows, ...close]
+    .map(withFormerSecondLine)
+    .sort((a, b) => position(a) - position(b));
 }

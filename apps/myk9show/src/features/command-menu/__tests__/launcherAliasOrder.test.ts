@@ -50,6 +50,11 @@ describe("a secretary's exact alias outranks a looser match", () => {
     ['setup show', 'Edit show'],
     ['set up show', 'Edit show'],
     ['assign judges', 'Edit multiple classes'],
+    // Words from second lines the shorter menu dropped (MYK9-3660).
+    ['open spots', 'Waitlist'],
+    ['armband', 'Armband labels'],
+    ['entry codes', 'Access codes'],
+    ['policies', 'Edit show'],
     ['confirmation', 'Entry forms'],
     ['judge book', 'Score sheets'],
     ['passcode', 'Access codes'],

@@ -425,13 +425,17 @@ describe('a row found by typing only (MYK9-3660)', () => {
     );
   };
 
-  it('is out of the menu, and found and starred by typing', () => {
+  it('is out of the menu, found by typing, and joins My Tools when starred there', async () => {
     searchOnly();
-    renderLauncher();
+    const { reopen } = renderLauncher();
     expect(screen.queryByTestId('launcher-action-show-tool-volunteers')).not.toBeInTheDocument();
 
     fireEvent.change(searchInput(), { target: { value: 'volunteers' } });
-    expect(screen.getByTestId('launcher-action-show-tool-volunteers')).toBeInTheDocument();
+    fireEvent.click(star('show-tool-volunteers'));
+    reopen();
+
+    await waitFor(() => expect(strip()).not.toBeNull());
+    expect(within(strip()!).getByText('Volunteers')).toBeInTheDocument();
   });
 
   it('sits in My Tools once starred', async () => {

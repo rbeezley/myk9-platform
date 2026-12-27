@@ -141,3 +141,13 @@ export const LOGISTICS_ROWS: readonly RowSpec[] = [
     href: deskTool('incident-log'),
   },
 ];
+
+/** The way to the reports the menu no longer lists (MYK9-3660); last under Printing and reports. */
+export const ALL_REPORTS_ROW: RowSpec = {
+  id: 'all-reports',
+  group: 'tools-reports',
+  label: 'More reports and labels',
+  aliases: ['reports', 'all reports', 'print', 'printing'],
+  icon: 'reports',
+  href: showId => `/shows/${encodeURIComponent(showId)}/reports`,
+};

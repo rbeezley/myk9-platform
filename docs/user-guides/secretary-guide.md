@@ -28,7 +28,7 @@ Open a show and you get **one row of six tabs**. Everything in this guide lives 
 | **Reports**         | Printing: labels, check-in sheets, score sheets, catalogs and registry reports.                                                                                                                                                                                                                                                          |
 | **Details**         | The show's facts, read only: where it is, entry fees, the withdrawal policy, officials and judges. The **Premium List** card that publishes the premium list is here. **Edit show** changes anything.                                                                                                                                    |
 
-**Show tools** in the top bar opens one panel where you search or pick a task. On a computer it is a bar that reads **Show tools** _search dogs, people, or pick a task_, and pressing Ctrl K (⌘K on a Mac) opens it too. On a phone it is the **Show tools** button with a magnifier, left of the bell. Type a dog, a person or a task to find it (try a plain word such as limit, fee, owe, run order or email everyone), or pick a task from the list. The list is the same on **Show Desk**, **Entry Forms**, **Finish**, **Reports** and **Details**, in the same order: **Entries and payments**, **Show day**, **Messages**, **Show setup**, **Printing and reports**, **Logistics** and **End of show**. Pages outside a show, such as **Home**, keep a button called **Actions**. In this guide, **Show tools → Edit show details** means: open **Show tools**, then choose **Edit show details**.
+**Show tools** in the top bar opens one panel where you search or pick a task. On a computer it is a bar that reads **Show tools** _search dogs, people, or pick a task_, and pressing Ctrl K (⌘K on a Mac) opens it too. On a phone it is the **Show tools** button with a magnifier, left of the bell. Type a dog, a person or a task to find it (try a plain word such as limit, fee, owe, run order or email everyone), or pick a task from the list. The list is the same on **Show Desk**, **Entry Forms**, **Finish**, **Reports** and **Details**, in the same order: **Entries and payments**, **Show day**, **Messages**, **Show setup**, **Printing and reports**, **Logistics** and **End of show**. Pages outside a show, such as **Home**, keep a button called **Actions**. In this guide, **Show tools → Edit show** means: open **Show tools**, then choose **Edit show**.
 
 **Help**, the circled question mark in the top bar, answers questions about myK9Show and links to these guides; on a phone it is the icon alone. Your account menu, at the top right, switches between **Dark mode** and **Light mode**.
 
@@ -133,7 +133,7 @@ _A practice show is not on the public list._ **Find Shows** leaves out shows tha
 
 > **Watch:** [How to change a class's judge (1 min 22 s)](https://youtu.be/2Loklv39bVI)
 
-- **Edit show details:** **Show tools → Edit show details** (**Show tools** is in the top bar), or **Edit show** on the **Details** tab. The edit panel opens over the page you are on, with tabs **Basic Info**, **Officials**, **Judges**, **Fees & limits**, **Venue & policies** and **Premium**.
+- **Edit show:** **Show tools → Edit show** (**Show tools** is in the top bar), or **Edit show** on the **Details** tab. The edit panel opens over the page you are on, with tabs **Basic Info**, **Officials**, **Judges**, **Fees & limits**, **Venue & policies** and **Premium**.
   - **Venue details** (vet, emergency line, hospitals, hotels, campgrounds, places to eat, directions): your club saves them once for each venue, and the premium prints them. A club admin can choose **Open venue details** on the **Premium** tab of **Edit show**, which opens the club's page in a new tab. Regenerate the premium afterward. If you are not a club admin, the card names who is.
   - The show's premium style (the look of the show page, premium list, entry blank, confirmation screen and confirmation email): choose **Change style** beside the style on the **Premium List** card on **Details**, on the **Premium** tab of **Edit show**, or at the top of the show preview. All eight styles are shown, each with your show page and premium list to look at first. The style saves as soon as you choose it, from any of those places, including **Edit show**: closing or cancelling the panel does not undo it. If the show is already published, exhibitors keep seeing the old style until you publish again, and you are asked whether to publish now or later. Saving a style needs a connection.
 - **Venue & policies:** each card or switch on this tab saves on its own, so the panel's **Save Changes** is not needed for it. The switches save the moment you flip them. The pin, WiFi and policy cards each have their own button (**Save pin**, **Save**, **Save policy**). It holds, in order:
@@ -151,7 +151,7 @@ _A practice show is not on the public list._ **Find Shows** leaves out shows tha
 - **Add classes to a show that already exists:** on **Show Desk**, open the **⋯** menu on the trial's heading and choose **Add classes**. The wizard opens on the **Classes** step with the earlier steps locked, because you are only adding classes.
 - **Add trial:** open the show, then **Show tools → Add trial** (**Show tools** is in the top bar).
 - **Edit a trial or class:** on **Show Desk**, open the **⋯** menu on a trial's heading and choose **Edit Trial**. The same menu also has **Add classes**, **Trial report** (the registry's end-of-trial report, already set to that trial) and, on AKC shows, **High in Trial**. That trial's entries and money are on the **Entry Forms** and **Reports** tabs. For a class, click it, open the **⋯** button at the top right of the class and choose **Edit class**. To delete either one, see Delete a trial or class, below.
-- **Change a class's judge, or several classes at once:** **Show tools → Select classes**. Each class gets a checkbox. Tick the classes, all in one trial, and a bar appears at the bottom with **Assign judge**, **Assign steward**, **Change status**, **Export** and **Delete**. Choose **Assign judge**, then the judge (or **Unassigned**). Each class card then shows its new judge. A class that has already started keeps its judge, and the button says how many of the ticked classes it will change, for example **Assign judge (1 of 2)**. **Done** returns you to the schedule.
+- **Change a class's judge, or several classes at once:** **Show tools → Edit multiple classes**. Each class gets a checkbox. Tick the classes, all in one trial, and a bar appears at the bottom with **Assign judge**, **Assign steward**, **Change status**, **Export** and **Delete**. Choose **Assign judge**, then the judge (or **Unassigned**). Each class card then shows its new judge. A class that has already started keeps its judge, and the button says how many of the ticked classes it will change, for example **Assign judge (1 of 2)**. **Done** returns you to the schedule.
 
 > **Assign judge** offers every judge qualified for the show's organization. If the one you want isn't listed, they have no qualification for it yet: give them one as described under **Add a judge to the show**, then come back.
 
@@ -161,7 +161,7 @@ Both Delete buttons are inside the edit panel, at the bottom left.
 
 - **Delete a trial:** on **Show Desk**, open the **⋯** menu on the trial's heading, choose **Edit Trial**, then **Delete trial**.
 - **Delete a class:** on **Show Desk**, click the class, open the **⋯** button at the top right of the class, choose **Edit class**, then **Delete class**.
-- **Delete several classes, such as ones nobody uses:** **Show tools → Select classes**, tick the classes (all in one trial), then **Delete** in the bar at the bottom.
+- **Delete several classes, such as ones nobody uses:** **Show tools → Edit multiple classes**, tick the classes (all in one trial), then **Delete** in the bar at the bottom.
 
 A box then says what goes with it: a trial takes its classes and their entries, and a class takes its entries. Read it before you accept. When the delete finishes, a message with an **Undo** button shows for about 15 seconds. If you deleted the wrong thing, press it right away. Once the message has gone, ask myK9Show support to restore it.
 
@@ -186,12 +186,15 @@ The toolbar is **Search** and **Filter**. Search finds an exhibitor, dog, handle
 
 **Show tools** in the top bar holds the rest, and lists the same rows here as on every other tab of the show:
 
-- **Entries and payments**: **Add entry**, **Add late entry**, **Entry forms**, **Unpaid entries**, **Waitlist**, **Class changes**, **Pulls** and **Registration number needed**. Each list opens on its own, with **Back to entry forms** to return. A count shows beside a list with something waiting, for example "3 entries", and the same count shows on **Show tools**.
+- **Entries and payments**: **Add entry**, **Add late entry**, **Entry forms**, **Unpaid entries**, **Waitlist**, **Pulls**, **Class changes** and **Registration number needed**. Each list opens on its own, with **Back to entry forms** to return. A count shows beside a list with something waiting, for example "3 entries", and the same count shows on **Show tools**.
 - **Show day**: **Check-in desk**, **Self check-in**, **Access codes** and **Post results**.
-- **Messages**: **Send a message**, **Messages** and **Email delivery status**.
-- **Show setup**: **Edit show details**, **Add trial**, **Add classes**, **Select classes**, **Judges**, **Entry fees** and **Entry limits (judge limits)**.
-- **Printing and reports** and **Logistics**: the report rows and the show logistics tools (card 16).
+- **Messages**: **Send a message** and **Messages**.
+- **Show setup**: **Edit show**, **Add trial**, **Add classes**, **Edit multiple classes** and **Daily limits per judge**.
+- **Printing and reports**: **Before-trial packet**, **Run order (check-in sheet)**, **Score sheets** and **More reports and labels**, which opens **Reports**.
+- **Logistics**: the show logistics tools (card 16).
 - **End of show**: **Close the show**, kept apart from the rest.
+
+A few less used rows show only when you type their name in **Show tools**: **Email delivery status**, **Entry fees**, **Day-of entries**, **Club waivers**, **Ribbon counts**, **Results sheet**, **Armband labels** and **Financial report**. You can still star one for **My Tools**. Typing judge offers a way straight to the judges in **Edit show**, under **Judges**.
 
 Click a form to open it. At the top is the exhibitor's name and a **⋯** menu beside it, with **Add entry for**, **Email exhibitor…** and **Add private note…** when the form allows them. Some forms from an online checkout have none of them; use **Show tools → Add entry** instead. **Email exhibitor…** also needs the dog's owner on record and your permission to message exhibitors.
 
@@ -563,7 +566,7 @@ Neither one refunds the exhibitor by itself. An entry paid online for a dog that
 
 **Show tools → Send a message** opens the composer with this show's exhibitors already chosen, to write to all of them. **Show tools → Messages** lists what was sent and the replies.
 
-**Show tools → Email delivery status** opens this show's delivery list: the receipts and other emails sent to its exhibitors, each with its delivery status. Look here when an exhibitor says a receipt never came. The same list is linked at the bottom of **Details**.
+Type **email delivery** in **Show tools** and choose **Email delivery status**. It opens this show's delivery list: the receipts and other emails sent to its exhibitors, each with its delivery status. Look here when an exhibitor says a receipt never came. The same list is linked at the bottom of **Details**.
 
 ## 19 · Change a dog's class
 

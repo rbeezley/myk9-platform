@@ -2,7 +2,9 @@ import { armbandSortKey, compareArmbands, formatPacketArmband } from './armband.
 import { formatEmergencyPacketPageLabel } from './emergencyTrialPacket.ts';
 import { formatPacketTrialLabel } from './packetClassOrder.ts';
 import { formatPacketDateText } from './packetDateText.ts';
+import { fitTextToWidth } from './pdfText.ts';
 import { judgeDetailLine } from './printedClassHeader.ts';
+import { renderQuarterScoreSheets } from './quarterScoreSheet.ts';
 import { resolveScoresheetConfig, type ScoresheetRegistryConfig } from './scoresheetConfig.ts';
 import type { EmergencyPacketEntry, EmergencyPacketModel, EmergencyPacketPage } from './types.ts';
 
@@ -351,15 +353,6 @@ function renderCover(doc: jsPDF, model: EmergencyPacketModel, page: EmergencyPac
       doc.text(fitTextToWidth(doc, `• ${name}`, RIGHT - LEFT - 4), LEFT + 3, 250 + index * 5);
     });
   }
-}
-
-function fitTextToWidth(doc: jsPDF, value: string, width: number): string {
-  if (doc.getTextWidth(value) <= width) return value;
-  let fitted = value;
-  while (fitted.length > 1 && doc.getTextWidth(`${fitted}...`) > width) {
-    fitted = fitted.slice(0, -1);
-  }
-  return `${fitted}...`;
 }
 
 function renderTable(
@@ -940,6 +933,9 @@ export function buildEmergencyTrialPacketPdf(
 
   model.pages.forEach((page, index) => {
     if (index > 0) doc.addPage('letter', 'portrait');
+    // A quarter page is cut into four sheets, so it has no page header or footer to lose.
+    const quarter = page.layout === 'quarter' && page.entries.length > 0;
+    if (quarter) return renderQuarterScoreSheets(doc, page);
     addPageFrame(doc, page, model.pages.length);
     switch (page.kind) {
       case 'cover':

@@ -64,6 +64,8 @@ interface ReportControlsBarProps {
   classId: string;
   dogId: string;
   sortOrder: string;
+  layout?: string | undefined;
+  onLayoutChange?: ((value: string) => void) | undefined;
   trials: TrialReportOption[];
   classes: Array<{
     id: string;
@@ -103,6 +105,8 @@ export function ReportControlsBar({
   classId,
   dogId,
   sortOrder,
+  layout,
+  onLayoutChange,
   trials,
   classes,
   dogs,
@@ -160,6 +164,11 @@ export function ReportControlsBar({
   const isPdfOnlyReport = selectedReport?.pdfOnly ?? false;
   const selectedSortLabel =
     selectedReport?.sortOptions.find(opt => opt.value === sortOrder)?.label ?? 'Sort by';
+
+  const layoutOptions = selectedReport?.layoutOptions;
+  const selectedLayoutLabel = (
+    layoutOptions?.find(opt => opt.value === layout) ?? layoutOptions?.[0]
+  )?.label;
 
   return (
     <div className="flex flex-col items-stretch gap-3 border-b px-4 py-3 sm:flex-row sm:flex-wrap sm:items-end">
@@ -259,6 +268,27 @@ export function ReportControlsBar({
               has no dogs.
             </p>
           )}
+        </div>
+      )}
+
+      {/* How the sheet is cut onto paper — only reports that offer more than one way. */}
+      {layoutOptions && onLayoutChange && (
+        <div className="flex min-w-0 flex-col gap-1 sm:w-auto sm:max-w-full">
+          <label htmlFor="layout-select" className="text-xs font-medium text-muted-foreground">
+            Sheet size
+          </label>
+          <Select value={layout ?? layoutOptions[0]?.value ?? ''} onValueChange={onLayoutChange}>
+            <SelectTrigger id="layout-select" className={cn(REPORT_TRIGGER, 'sm:min-w-[200px]')}>
+              <SelectValue>{selectedLayoutLabel}</SelectValue>
+            </SelectTrigger>
+            <SelectContent>
+              {layoutOptions.map(opt => (
+                <SelectItem key={opt.value} value={opt.value}>
+                  {opt.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
       )}
 

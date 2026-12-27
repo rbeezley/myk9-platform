@@ -24,6 +24,8 @@ export interface ReportPreviewBodyProps {
   classId: string;
   dogId: string;
   sortOrder: string;
+  /** Which of the report's paper layouts to build; absent is its default. */
+  layout?: string | undefined;
   isLoading: boolean;
   isError: boolean;
   dataState: ReportDataState;
@@ -106,6 +108,7 @@ export function ReportPreviewBody(props: ReportPreviewBodyProps) {
         classId={props.classId}
         dogId={props.dogId}
         sortOrder={props.sortOrder}
+        layout={props.layout}
         isLoading={props.isLoading}
         isError={props.isError}
         dataState={props.dataState}

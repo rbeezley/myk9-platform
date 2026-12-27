@@ -366,8 +366,8 @@
     .stage .scene {
       object-position: 56% 35%;
     }
-    .stage .scene:nth-child(2),
-    .stage .scene:nth-child(3) {
+    .stage .scene[data-photo='couch'],
+    .stage .scene[data-photo='desk'] {
       object-position: 72% 35%;
     }
     .chapter {

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { TourPhotos } from './TourPhotos';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { steps, labels, type OpenGallery } from './heartland';
 
@@ -79,29 +80,7 @@ export function HeartlandTour({ open }: { open: OpenGallery }) {
       aria-label="A trial with Ziva and Tera"
     >
       <div ref={stage} className="stage" data-scene={step.preview}>
-        {/* The backgrounds overlap, so native lazy loading alone would request all seven together. */}
-        {steps.map(
-          ({ photo, focus }, i) =>
-            Math.abs(index - i) <= 1 && (
-              <img
-                key={photo}
-                alt=""
-                className={i === index ? 'scene on' : 'scene'}
-                style={{ '--focus': focus } as CSSProperties}
-                loading="lazy"
-                decoding="async"
-                src={'/landing/heartland/' + photo + '.webp'}
-                srcSet={
-                  '/landing/heartland/' +
-                  photo +
-                  '-sm.webp 850w, /landing/heartland/' +
-                  photo +
-                  '.webp 1672w'
-                }
-                sizes="100vw"
-              />
-            )
-        )}
+        <TourPhotos index={index} />
         <div className="shade" />
         <div className="bar">
           <strong>Heartland &nbsp; / &nbsp; October 16, 2027</strong>

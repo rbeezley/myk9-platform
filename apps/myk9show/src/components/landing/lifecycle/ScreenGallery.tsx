@@ -49,6 +49,10 @@ export function ScreenGallery({
       ref={dialog}
       aria-labelledby="caption"
       onCancel={dismiss}
+      onClose={event => {
+        // Ignore a queued close from an earlier layout-effect cleanup.
+        if (dialog.current === event.currentTarget && !event.currentTarget.open) dismiss();
+      }}
       onClick={event => {
         if (event.target === event.currentTarget) dismiss();
       }}

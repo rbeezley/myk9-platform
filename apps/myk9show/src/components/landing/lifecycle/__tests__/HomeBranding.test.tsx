@@ -14,6 +14,9 @@ describe('Home branding copy', () => {
     const { container } = render(<Home />, { initialRoute: '/' });
     expect(container.querySelectorAll('#facts .fact')).toHaveLength(4);
     expect(container.querySelector('#facts')).toHaveTextContent('mySWT and myNWT');
+    for (const heading of container.querySelectorAll('#facts b, #how p b')) {
+      expect(heading.nextSibling?.textContent).toMatch(/^\s/);
+    }
     expect(screen.getAllByText(/myK9Q/)).toHaveLength(1);
     expect(screen.getByText('Our story').closest('section')).toHaveAttribute('id', 'about');
     expect(screen.getByText(/Meet Ziva/)).toHaveTextContent('Tera');

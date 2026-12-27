@@ -186,3 +186,51 @@ test.describe('touch tablet tour', () => {
     );
   }
 });
+
+test('a slow distant chapter keeps the previous photo and the selected crop', async ({ page }) => {
+  await page.setViewportSize({ width: 960, height: 1000 });
+  let release!: () => void;
+  const pending = new Promise<void>(resolve => {
+    release = resolve;
+  });
+  let blocked = false;
+  await page.route('**/awards*.webp', async route => {
+    blocked = true;
+    await pending;
+    await route.continue();
+  });
+  await page.goto('/');
+  const tour = page.locator('#tour');
+  await tour.evaluate(el => el.scrollIntoView({ behavior: 'instant' }));
+  const visible = tour.locator('.scene.on');
+  await visible.evaluate((image: HTMLImageElement) => image.decode());
+  await tour.getByRole('button', { name: 'Chapter 7 Results' }).click();
+  try {
+    await expect.poll(() => blocked).toBe(true);
+    await expect(tour.locator('.chapter h2')).toHaveText('Time for ribbons.');
+    await expect(visible).toHaveAttribute('src', /date\.webp$/);
+    await expect(visible).toHaveCSS('opacity', '1');
+  } finally {
+    release();
+  }
+  await expect(visible).toHaveAttribute('src', /awards\.webp$/);
+  await expect(visible).toHaveCSS('object-position', '56% 35%');
+  await tour.getByRole('button', { name: 'Chapter 3 Prepare' }).click();
+  await expect(visible).toHaveAttribute('src', /desk\.webp$/);
+  await expect(visible).toHaveCSS('object-position', '72% 35%');
+  await tour.getByRole('button', { name: 'Chapter 4 Check in' }).click();
+  await expect(visible).toHaveAttribute('src', /morning\.webp$/);
+  await expect(visible).toHaveCSS('object-position', '56% 35%');
+  await expect(tour.locator('.scene[src$="/desk.webp"]')).toHaveCSS('object-position', '72% 35%');
+});
+
+test('the gallery reopens after a native close without cancel', async ({ page }) => {
+  await page.goto('/');
+  const open = page.getByRole('button', { name: 'View full screen' });
+  await open.click();
+  await page.locator('#viewer').evaluate((dialog: HTMLDialogElement) => dialog.close());
+  await expect(page.locator('#viewer')).toHaveCount(0);
+  await expect(open).toBeFocused();
+  await open.click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+});

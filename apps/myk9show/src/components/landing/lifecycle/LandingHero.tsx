@@ -60,16 +60,16 @@ export function LandingHero({ signedIn }: { signedIn: boolean }) {
       </section>
       <div className="facts" id="facts">
         <p className="fact">
-          <b>Since 2013</b>RyKris has built software for scent sports.
+          <b>Since 2013</b> RyKris has built software for scent sports.
         </p>
         <p className="fact">
-          <b>More than 200 clubs</b>run trials with our earlier programs, mySWT and myNWT.
+          <b>More than 200 clubs</b> run trials with our earlier programs, mySWT and myNWT.
         </p>
         <p className="fact">
-          <b>Three registries</b>AKC Scent Work, UKC Nosework and ASCA Scent Detection.
+          <b>Three registries</b> AKC Scent Work, UKC Nosework and ASCA Scent Detection.
         </p>
         <p className="fact">
-          <b>Offline scoring</b>Scores stay on the device until it reconnects.
+          <b>Offline scoring</b> Scores stay on the device until it reconnects.
         </p>
       </div>
       <div id="how" className="lead">
@@ -82,7 +82,7 @@ export function LandingHero({ signedIn }: { signedIn: boolean }) {
           </h2>
         </div>
         <p>
-          <b>Heartland Scent Work Classic</b>Meet Ziva, a Belgian Tervuren, and Tera, a Dutch
+          <b>Heartland Scent Work Classic</b> Meet Ziva, a Belgian Tervuren, and Tera, a Dutch
           Shepherd. Follow our founder’s dogs through a fictional AKC trial in Lawrence, Kansas.
           Choose a chapter, then select a screenshot to step through the app screens.
         </p>

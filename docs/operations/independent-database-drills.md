@@ -316,8 +316,6 @@ the page from what the first drill shows, and close MYK9-2071 with the fixes.
 - **Drill 4 output:** whether `--execute` prints per-table insert counts is unverified; record what it prints.
 - **Drill 3 tablet:** reaching `vite --host` from a tablet on the LAN is untested.
 - **Storage API paths** in drill 2 come from the vendor docs, not this repo.
-- **`.github/workflows/independent-database-exports.yml`** still opens with "Keep disabled until …", which
-  this page and the exports doc contradict.
 
 ## Results block (copy, fill in, paste)
 

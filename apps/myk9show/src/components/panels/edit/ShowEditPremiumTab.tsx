@@ -339,7 +339,7 @@ function buildLocalPremiumDraft(
       name: trial.name,
       date: trial.date,
       startTime: null,
-      eventNumber: trial.trialNumber,
+      eventNumber: trial.eventNumber ?? null,
       type: trial.trialType ?? '',
       judges: (data.assignedJudges ?? []).map(judge => ({
         name: judge.judgeName,

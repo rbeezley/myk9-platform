@@ -218,7 +218,6 @@ export function getTrialValidationIssues(
   show: { organization?: string; startDate?: string; endDate?: string } = {}
 ): WizardIssue[] {
   const issues: WizardIssue[] = [];
-  const requiresEventNumber = show.organization === 'AKC';
   if (trials.length === 0) {
     issues.push({ field: null, message: 'Please add at least one trial' });
   } else {
@@ -232,11 +231,6 @@ export function getTrialValidationIssues(
       if (!trial.trialDate) add('dateTime', `Please select a date for ${trialName}`);
       const startTimeIssue = trialStartTimeIssues(trial);
       if (startTimeIssue) add('startTime', trialStartTimeMessage(startTimeIssue, trialName));
-      if (requiresEventNumber && !trial.eventNumber?.trim())
-        add(
-          'eventNumber',
-          `Please enter an event number for ${trialName} (required for AKC events)`
-        );
     });
     for (const { trialId, field, message } of getTrialConflicts(trials, trialView, show)) {
       issues.push({ field: trialFieldId(trialId, field), message });

@@ -55,6 +55,8 @@ export interface SubmissionShow {
 
 export interface SubmissionTrial {
   id: string;
+  /** The secretary's label for the trial (`trials.name`), for messages; not part of any file. */
+  name?: string;
   trialNumber: string | number;
   date: string | null;
   judgeName: string;

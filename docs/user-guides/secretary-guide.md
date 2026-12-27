@@ -79,7 +79,7 @@ The wizard creates all three in one pass. From **Home**, choose **Actions → Ad
 2. **Entries.** When entries open and close, the entry fees and how exhibitors can pay. **Premium style** shows the look your show will use, with **Change style** beside it. A new show starts in your club's last published style. **More options** holds the starting armband number.
 3. **Officials.** Add your **Chair**. The **Secretary** is filled in as you. Change it if someone else is the secretary.
 4. **⚠️ Also on Officials: add every judge** in the _Show Judges_ field. It looks optional. It is not — see the warning below.
-5. **Trials.** One row per trial: date, time, and (for AKC) the event number. Trial 1 is already there for each day of the show.
+5. **Trials.** One row per trial: date, time, and (for AKC) the event number, which you can leave blank until AKC assigns it. Trial 1 is already there for each day of the show.
 6. **Classes.** Pick a template, then tick the classes each trial offers. Assign a judge per class. If only one of your judges is qualified for this show's classes, that judge is filled in on any class that has no judge yet.
 7. **Limits (optional).** Set a daily entry limit for each judge and an entry limit for each class in each trial, where a class is an element, level and section such as Container Novice A. Leave a class box empty for no class limit. A judge day left empty takes up to 125 entries (the show default, which you can change later in Edit show, on the Waitlist & draw tab). A full class closes only that class; a full judge day closes the rest of that judge's classes. This step also sets how entries are accepted (first received or random draw) and whether full classes take a waitlist, and its size. **Next** works with every box empty, and you can set or change limits later in Show Desk and Edit class.
 8. **Review.** Check the summary, then **Add Show**. The summary shows a **Before you can publish** list when something would stop the show from publishing. The show stays private until you publish it (card 2). When it is saved, the **Show Created!** screen shows the same list above its **Review & Publish Show** button.
@@ -649,7 +649,7 @@ To keep a whole show's results private, turn on **Keep this show's results priva
 
 **Download XML** gives you the file itself if you want a copy or need to file it another way.
 
-> **If Send to AKC is greyed out**, the preflight found blocking problems — usually missing registration numbers. It stays disabled until they're fixed, and the download is labelled **Download draft XML** while that's true, so you can see the draft without being able to file it.
+> **If Send to AKC is greyed out**, the preflight found blocking problems — usually missing registration numbers, or an AKC event number that is missing or used by two trials (fix it with **Edit Trial**). It stays disabled until they're fixed, and the download is labelled **Download draft XML** while that's true, so you can see the draft without being able to file it.
 
 **If the registry files manually (UKC, ASCA):** there is no Send action and no XML download. Submit through the registry's own process, then use **Mark as submitted** to log it here. **AKC Downloadable Forms** links registry paperwork where it applies.
 

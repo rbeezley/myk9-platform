@@ -109,6 +109,7 @@ async function fetchAKCSubmissionData(
 
   const trials: SubmissionTrial[] = scentTrialRows.map(t => ({
     id: t.id,
+    ...(t.name && { name: t.name }),
     trialNumber: t.trial_number ?? 1,
     date: t.date,
     judgeName: '',

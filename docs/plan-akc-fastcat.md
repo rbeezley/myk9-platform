@@ -114,11 +114,11 @@ beam-timer hardware, junior handler paperwork, printed ribbons.
 
 ## Owner decisions
 
-| Question                                 | Recommendation                                                                       |
-| ---------------------------------------- | ------------------------------------------------------------------------------------ |
-| How do times get in from the timer?      | Decided (owner, 2026-12-27): one fast list at the timer table.                       |
-| How is running order handled?            | Dogs run when ready, from a checked-in list. Booked time slots later if a club asks. |
-| Fast CAT in the same show as scent work? | Decided (owner, 2026-12-27): first version is Fast CAT shows only.                   |
+| Question                                 | Answer                                                                    |
+| ---------------------------------------- | ------------------------------------------------------------------------- |
+| How do times get in from the timer?      | Decided (owner, 2026-12-27): one fast list at the timer table.            |
+| How is running order handled?            | Decided (owner, 2026-12-27): dogs run when ready, from a checked-in list. |
+| Fast CAT in the same show as scent work? | Decided (owner, 2026-12-27): first version is Fast CAT shows only.        |
 
 ## Build order
 

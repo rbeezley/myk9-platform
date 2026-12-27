@@ -32,8 +32,8 @@ const isCancelled = (status: string | null | undefined) =>
   normalizeClassStatus(status ?? '') === CLASS_STATUS.CANCELLED;
 
 /**
- * MYK9-3644: one judge line per trial. A class counts as judged by an assignment on the class,
- * or by one on its whole trial, as the premium reads it.
+ * MYK9-3644: one judge line per trial. A class counts as judged only by an assignment on the
+ * class itself, the public page's and the registration blank's rule.
  */
 function publicBlankJudges(
   trialIds: ReadonlySet<string>,
@@ -53,8 +53,7 @@ function publicBlankJudges(
       trial_id: trialId,
       judgeName: trialJudgesLabel(
         [...new Set(names)].join(', '),
-        !assignments.some(a => !a.classId && a.trialId === trialId) &&
-          own.some(c => !judged.has(c.id))
+        own.some(c => !judged.has(c.id))
       ),
     };
   });

@@ -24,6 +24,14 @@ const {
   mockSaveAs: vi.fn(),
 }));
 
+// The device's class rows, where the judge names come from.
+vi.mock('../useShowClassJudges', () => ({
+  useShowClassJudges: () => ({
+    judgeOf: (classId: string) =>
+      classId === 'class-1' ? { key: 'j1', name: 'Judge One' } : { key: 'j2', name: 'Judge Two' },
+  }),
+}));
+
 vi.mock('@/store/showStore', () => ({ useShowStore: mockUseShowStore }));
 vi.mock('@/store/trialStore', () => ({ useTrialStore: mockUseTrialStore }));
 vi.mock('@/hooks/useDogStoreCompat', () => ({ useDogStoreCompat: mockUseDogStoreCompat }));
@@ -104,7 +112,6 @@ const classes = [
     element: 'Containers',
     level: 'Novice',
     section: 'A',
-    judge: 'Judge One',
   },
   {
     id: 'class-2',
@@ -113,7 +120,6 @@ const classes = [
     element: 'Exterior',
     level: 'Advanced',
     section: 'B',
-    judge: 'Judge Two',
   },
 ];
 

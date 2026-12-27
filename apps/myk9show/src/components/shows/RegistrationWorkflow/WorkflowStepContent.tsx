@@ -190,7 +190,7 @@ export function WorkflowStepContent({
   const { dogs } = useDogStoreCompat();
   const { classes } = useClassStoreCompat();
   const currentShow = shows.find(show => show.id === showId);
-  // MYK9-3644: the class step's judge read, so the entry blank can tell "none" from "unread".
+  // MYK9-3644: the class step's judge read, which the entry blank's judge lines come from.
   const { judgeOf } = useShowClassJudges(
     showId,
     currentStepId === 'confirmation'
@@ -285,7 +285,7 @@ export function WorkflowStepContent({
       outcomes: createdEntryOutcomes?.length ? createdEntryOutcomes : entryOutcomes,
       handlerAssignments: optimisticState.handlerAssignments,
       paymentMethod: optimisticState.formData.paymentMethod,
-      unjudgedClassIds: new Set(classes.filter(c => judgeOf(c.id) === null).map(c => c.id)),
+      judgeOf,
     });
   }, [
     judgeOf,

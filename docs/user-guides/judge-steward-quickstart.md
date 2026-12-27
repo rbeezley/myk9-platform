@@ -66,7 +66,7 @@ Tapping a class opens its entry list — the dogs in run order, on the **Pending
 
 1. Each entry shows the **armband number**, the **dog's call name**, the **breed**, and the **handler**.
 2. **Stewards:** use this list to call dogs to the line and check them in. Stewards do not score, so tapping the card itself does nothing. Use the check-in control on the right of the card. It reads **Not checked in** until someone changes it, and it opens **Change Status**:
-   - A handler reports to you: tap **Checked-in**. The card then reads **Checked in**.
+   - A handler reports to you: tap **Checked in**. The card then reads **Checked in**.
    - To call the next dog: tap **Come to gate**. The card reads **Come to gate**. The handler sees it on their **My Shows** page once your phone has sent it, which needs the internet. Call the handler out loud as well.
    - **At gate** marks a handler who is at the gate and ready. **Conflict** marks a handler with a schedule conflict.
    - **Pulled at the show** asks you to confirm first. The dog then moves to **Not running**, a closed group at the bottom of the list, and the judge skips it. Pulled the wrong dog? Tap **Undo** on the message that appears, or open **Not running** and change that dog's status.

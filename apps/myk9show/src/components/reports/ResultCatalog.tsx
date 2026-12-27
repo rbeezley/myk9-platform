@@ -122,7 +122,7 @@ export const ResultCatalog: React.FC<ReportProps> = ({
         notice={
           catalogProfilesReadComplete
             ? undefined
-            : 'Owner addresses, dates of birth and sex could not be loaded — reprint when online before sending to AKC.'
+            : 'Owner addresses, dates of birth and sex could not be loaded. Reprint when online before sending to AKC.'
         }
         classes={sortedClasses.map(cls => {
           const trial = allTrials.find(item => item.id === cls.trialId);

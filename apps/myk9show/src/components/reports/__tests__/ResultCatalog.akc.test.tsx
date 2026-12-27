@@ -425,7 +425,7 @@ describe('ResultCatalog on an AKC show (AKC results catalog)', () => {
   });
 
   it('prints the top notice only when the owner and date-of-birth read did not complete', () => {
-    const notice = /could not be loaded — reprint when online before sending to AKC/;
+    const notice = /could not be loaded. Reprint when online before sending to AKC/;
     const { rerender } = render(
       <ResultCatalog {...akcProps} catalogProfilesReadComplete={false} />
     );

@@ -115,18 +115,27 @@ describe('sign-in expiry with a wrong device clock (MYK9-3635)', () => {
     expect(stored().expires_at).toBe(serverExpiresAt);
   });
 
-  it('learns of a token another tab fetched', async () => {
-    vi.setSystemTime(serverNow + 45 * DAY_MS);
-    const token = { access_token: 'other-tab', expires_in: 3600, expires_at: serverExpiresAt };
+  it.each([
+    ['learns of a token another tab fetched', 0, true],
+    ['counts a token from when another tab got it, however late the news', 60 * 60_000, false],
+  ])('%s', async (_label, delivery, isFresh) => {
+    const arrivedAt = serverNow + 45 * DAY_MS;
+    vi.setSystemTime(arrivedAt + delivery);
+    const token = {
+      access_token: `other-tab-${delivery}`,
+      expires_in: 3600,
+      expires_at: serverExpiresAt,
+    };
     const otherTab = new BroadcastChannel('myk9:auth-token-arrivals');
-    otherTab.postMessage(token);
+    otherTab.postMessage({ ...token, arrivedAt });
     window.localStorage.setItem(storageKey, JSON.stringify(token));
+    const expiresIn = () =>
+      JSON.parse(deviceClockAuthStorage().getItem(storageKey) ?? '{}').expires_at -
+      Date.now() / 1000;
 
-    await vi.waitFor(() =>
-      expect(
-        JSON.parse(deviceClockAuthStorage().getItem(storageKey) ?? '{}').expires_at
-      ).toBeGreaterThan(serverExpiresAt)
-    );
+    // Until the news arrives it reads as stored, which is 45 days past on this device.
+    await vi.waitFor(() => expect(expiresIn()).toBeGreaterThan(-DAY_MS / 1000));
+    expect(expiresIn()).toBeCloseTo(isFresh ? 3600 : 0, 0);
     otherTab.close();
   });
 

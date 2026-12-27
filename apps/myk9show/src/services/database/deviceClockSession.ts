@@ -11,6 +11,10 @@
  * page did not see arrive (after a reload) is read as stored, which costs at most one refresh.
  *
  * Expiry here only decides WHEN to refresh; the server still judges every token.
+ *
+ * Out of scope, unchanged by this module: the offline identity fallback (`authSessionUser.ts`)
+ * still reads Auth's stored expiry, so a clock days ahead loses it on an offline reopen
+ * (MYK9-3639). Covering that means storing something about the clock, which this avoids.
  */
 
 const AUTH_PATH = '/auth/v1/';
@@ -42,12 +46,12 @@ function isIssuedToken(value: unknown): value is IssuedToken {
   );
 }
 
-function remember(token: IssuedToken): void {
+function remember(token: IssuedToken, arrivedAt: number): void {
   arrivals.set(token.access_token, {
     expiresIn: token.expires_in,
     serverExpiresAt: token.expires_at,
-    wallMs: Date.now(),
-    monotonicMs: performance.now(),
+    wallMs: arrivedAt,
+    monotonicMs: performance.now() - Math.max(0, Date.now() - arrivedAt),
   });
   const oldest = arrivals.keys().next().value;
   if (arrivals.size > REMEMBERED_TOKENS && oldest !== undefined) arrivals.delete(oldest);
@@ -56,7 +60,11 @@ function remember(token: IssuedToken): void {
 /** Other open tabs share the stored session, so each must learn of a token one of them fetched. */
 const channel = typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel(CHANNEL);
 channel?.addEventListener('message', event => {
-  if (isIssuedToken(event.data)) remember(event.data);
+  // A suspended tab gets this late, so the token's age starts when the sender got it.
+  const arrivedAt: unknown = event.data?.arrivedAt;
+  if (isIssuedToken(event.data) && typeof arrivedAt === 'number') {
+    remember(event.data, arrivedAt);
+  }
 });
 
 const urlOf = (input: RequestInfo | URL): string =>
@@ -71,8 +79,9 @@ export function withTokenArrivalTracking(transport: typeof fetch): typeof fetch 
       const body: unknown = await response.clone().json();
       if (isIssuedToken(body)) {
         const { access_token, expires_in, expires_at } = body;
-        remember({ access_token, expires_in, expires_at });
-        channel?.postMessage({ access_token, expires_in, expires_at });
+        const arrivedAt = Date.now();
+        remember({ access_token, expires_in, expires_at }, arrivedAt);
+        channel?.postMessage({ access_token, expires_in, expires_at, arrivedAt });
       }
     } catch {
       // Not JSON: nothing was issued.

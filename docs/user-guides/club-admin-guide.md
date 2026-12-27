@@ -108,7 +108,7 @@ Publish is refused until every line is gone, and the refusal names what is missi
 | **Reports**     | Print any of the show's reports. The everyday ones are listed under **Before**, **During**, **Results** and **Financials**, and the rest are under **More reports**                                                              |
 | **Details**     | The show's facts, read only: where it is, entry fees, the withdrawal policy, officials and judges. The **Premium List** card that publishes the premium list is here                                                             |
 
-**Show tools** in the top bar has **Edit show details**, which opens the show's edit panel. It appears only for shows you manage; it does not expand your permissions.
+The **Edit show** button beside the show's name opens the show's edit panel. It appears only for shows you manage; it does not expand your permissions.
 
 **Three jobs stay with the trial secretary:**
 

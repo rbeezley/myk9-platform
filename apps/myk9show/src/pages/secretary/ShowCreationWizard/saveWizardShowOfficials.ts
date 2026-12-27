@@ -92,7 +92,7 @@ export async function saveWizardShowOfficials({
   }
   if (messages.length === 0) return true;
   notifications.warning(
-    `The show was saved, but check its officials under Edit Show, Personnel. ${messages.join(' ')}`
+    `The show was saved, but check its officials under Edit show, Officials. ${messages.join(' ')}`
   );
   return false;
 }

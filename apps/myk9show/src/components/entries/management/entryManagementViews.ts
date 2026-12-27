@@ -77,6 +77,14 @@ export function getJudgeLimitsHref(showId: string): string {
   return `${getEntryListHref(showId, 'waitlist')}&${JUDGE_LIMITS_FOCUS_PARAM}=${JUDGE_LIMITS_FOCUS_VALUE}`;
 }
 
+/** The Waitlist page's param that opens one judge-day's wait list: `<judgeId>|<yyyy-mm-dd>`. */
+export const JUDGE_DAY_PARAM = 'judgeDay';
+
+export function getWaitlistJudgeDayHref(showId: string, judgeId: string, date: string): string {
+  const day = encodeURIComponent(`${judgeId}|${date}`);
+  return `${getEntryListHref(showId, 'waitlist')}&${JUDGE_DAY_PARAM}=${day}`;
+}
+
 /** "1 entry" or "3 entries": the badge says what it counts (MYK9-3056). */
 export function entryCountLabel(count: number): string {
   return `${count.toLocaleString()} ${count === 1 ? 'entry' : 'entries'}`;

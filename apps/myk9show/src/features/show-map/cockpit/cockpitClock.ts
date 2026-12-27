@@ -58,3 +58,14 @@ export function formatTrialDate(date: string): string {
   if (Number.isNaN(parsed.getTime())) return date;
   return new Intl.DateTimeFormat('en-US', { month: 'long', day: 'numeric' }).format(parsed);
 }
+
+/** "Sat, March 6": a day heading on the schedule grouped by judge (MYK9-3662). */
+export function formatTrialDayHeading(date: string): string {
+  const parsed = new Date(`${date}T12:00:00.000Z`);
+  if (Number.isNaN(parsed.getTime())) return date;
+  return new Intl.DateTimeFormat('en-US', {
+    weekday: 'short',
+    month: 'long',
+    day: 'numeric',
+  }).format(parsed);
+}

@@ -72,6 +72,7 @@ import { useDeskPaymentRecordRight } from '@/components/shows/RegistrationWorkfl
 import type { DeskFormOutcome } from '@/features/registration/deskFormDue';
 import type { StaffCardRequest } from './staffCardHandoff';
 import { resolveWizardTitles } from './wizardTitles';
+import { usePaymentStepChecks } from './usePaymentStepChecks';
 import { useSavesEntryOnDevice } from '@/features/registration/entrySaveTarget';
 import type { StaffEntryAttempt } from '@/features/registration/staffEntryAttempt';
 import { resolveRegistrationExit } from '../RegistrationWizardPage.routes';
@@ -340,7 +341,7 @@ export function useRegistrationWizardState() {
     setHandlerClashQuestion(firstQuestion ?? null);
   }, []);
   const [cartOpenFailed, setCartOpenFailed] = useState(false);
-  const [fullChoiceUnanswered, setFullChoiceUnanswered] = useState(false);
+  const [classesUnanswered, setFullChoiceUnanswered] = useState(false);
   const [classCopyBusy, setClassCopyBusy] = useState(false);
   const [registrationId, setRegistrationId] = useState<string | undefined>();
   const [registrationNumber, setRegistrationNumber] = useState<string | undefined>();
@@ -721,6 +722,20 @@ export function useRegistrationWizardState() {
     enabled: currentWorkflowMode === 'exhibitor',
   });
   const hasSelectedClasses = selectedDogSelections.some(s => s.selectedClasses.length > 0);
+  const paymentChecks = usePaymentStepChecks({
+    showId,
+    workflowMode: currentWorkflowMode,
+    onPaymentStep: currentStepId === 'payment',
+    drawEntry,
+    classSelections,
+    selectedDogs: registrationData.selectedDogs,
+    paymentMethod: (liveTotalFees > 0 && paymentResolution.effectivePaymentMethod) || undefined,
+    savesOnDevice,
+    entryAttempt: entryAttemptRef,
+    triggerSync,
+  });
+  const fullChoiceUnanswered =
+    currentStepId === 'payment' ? paymentChecks.fullChoiceUnanswered : classesUnanswered;
   const proceedBlocked = proceedBlockedReason({
     stepId: currentStepId,
     selectedDogsCount: registrationData.selectedDogs.length,
@@ -731,6 +746,7 @@ export function useRegistrationWizardState() {
     handlerClashQuestion,
     cartOpenFailed,
     fullChoiceUnanswered,
+    needsServerReason: paymentChecks.needsServerReason,
     classCopyBusy,
     unassignedHandlerCount: allEntryKeys.filter(key => !handlerAssignments[key]?.handlerName)
       .length,

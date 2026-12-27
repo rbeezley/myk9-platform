@@ -17,7 +17,6 @@ import type { EnsureCartResult } from '@/store/cartStore.types';
 import { useAuthContext } from '@/hooks/useAuthContext';
 import { useExhibitorProfile } from '@/hooks/useExhibitorProfile';
 import { useClassAvailability } from '@/hooks/useClassAvailability';
-import { useStaffCapacity } from '@/hooks/queries/useStaffCapacity';
 import { useReplicationSync } from '@/hooks/useReplicationSync';
 import { toast } from 'sonner';
 import { HandlerClashSection } from './HandlerClashSection';
@@ -49,18 +48,9 @@ import { OWN_ADDRESS_HREF, OwnerAddressAction } from './OwnerAddressFix';
 import { dogReadinessChipText, getDogReadinessItems } from './dogReadiness';
 import { OwnerAddressFillDialog, type OwnerAddressFillTarget } from './OwnerAddressFillDialog';
 import '@/styles/myk9-registration-workflow.css';
-import { buildAvailabilityMap, isAvailabilityUnreadable } from './ClassSelectionStep.availability';
-import {
-  eitherLooksFull,
-  hasUnansweredFullChoice,
-  setFullClassChoice,
-  classesForStaff,
-  useDeviceAvailability,
-  withDefaultFullChoice,
-  withThisEntryCounted,
-  type AvailabilityLookup,
-} from './ClassSelectionStep.fullChoice';
-import { useHasUnsentDog, useSavesEntryOnDevice } from '@/features/registration/entrySaveTarget';
+import { isAvailabilityUnreadable } from './ClassSelectionStep.availability';
+import { setFullClassChoice, withDefaultFullChoice } from './ClassSelectionStep.fullChoice';
+import { useEntryAvailability } from './useEntryAvailability';
 import { useCartToggleGate } from './ClassSelectionStep.cartReady';
 import { WaitlistFreeNote } from '../waitlistFreeCopy';
 import { canManageShowSurface } from '@/utils/roleScopes';
@@ -359,62 +349,27 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
     };
   }, [showId, exhibitorId, useCartFlow, ensureCart, cartOpenAttempt]);
 
-  // MYK9-3666: with no internet, fullness is counted from this device's own entries.
-  const savesOnDevice = useSavesEntryOnDevice(isStaffWorkflow);
-  // The save asks the same: a dog still being sent keeps the entry on this device too.
-  const dogUnsent = useHasUnsentDog(selectedDogs, isStaffWorkflow && !savesOnDevice);
-  const deviceAvailability = useDeviceAvailability(
+  const {
+    availabilityOf,
+    availabilityMap,
+    countedClasses,
+    staffCountsLoading,
+    knownClassCount,
+    fullChoiceUnanswered,
+  } = useEntryAvailability({
     showId,
-    showClassIds,
+    classIds: showClassIds,
+    classes: availabilityClasses,
     classSelections,
     selectedDogs,
-    (savesOnDevice || dogUnsent) && !drawEntry
-  );
-  // Staff are held to other spots than an online entry is, so theirs are counted on their own.
-  const countsForStaff = isStaffWorkflow && !drawEntry;
-  const staffCapacity = useStaffCapacity(showId, countsForStaff);
-  const countedClasses = useMemo(
-    () =>
-      countsForStaff
-        ? classesForStaff(availabilityClasses, staffCapacity.limits)
-        : availabilityClasses,
-    [countsForStaff, availabilityClasses, staffCapacity.limits]
-  );
-  const availabilityMap = useMemo(
-    () =>
-      buildAvailabilityMap(
-        countedClasses.map(cls => ({
-          ...cls,
-          isFull: cls.isFull && !drawEntry,
-          // An older answer still says what was full, but nobody can join a waitlist offline.
-          allowsWaitlist: savesOnDevice ? false : cls.allowsWaitlist,
-          countedOnDevice: savesOnDevice,
-        }))
-      ),
-    [savesOnDevice, countedClasses, drawEntry]
-  );
-  const serverAvailability = useMemo<AvailabilityLookup>(
-    () =>
-      staffCapacity.limits && countsForStaff
-        ? withThisEntryCounted(availabilityMap, staffCapacity.limits, classSelections, selectedDogs)
-        : (_dogId, classId) => availabilityMap.get(classId),
-    [countsForStaff, staffCapacity.limits, availabilityMap, classSelections, selectedDogs]
-  );
-  const availabilityOf = !deviceAvailability
-    ? serverAvailability
-    : savesOnDevice
-      ? deviceAvailability
-      : eitherLooksFull(serverAvailability, deviceAvailability);
-
+    staff: isStaffWorkflow,
+    drawEntry,
+  });
   const availabilityUnreadable = isAvailabilityUnreadable({
-    isLoading: availabilityLoading || staffCapacity.isLoading,
-    rowCount: deviceAvailability && savesOnDevice ? showClassIds.length : availabilityMap.size,
+    isLoading: availabilityLoading || staffCountsLoading,
+    rowCount: knownClassCount,
   });
 
-  const fullChoiceUnanswered =
-    isStaffWorkflow &&
-    !drawEntry &&
-    hasUnansweredFullChoice(classSelections, selectedDogs, availabilityOf);
   // Not cleared on leaving: the question stands until this step is shown again and it is answered.
   useEffect(() => {
     onFullChoiceUnansweredChange?.(fullChoiceUnanswered);
@@ -502,7 +457,7 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
   const getEnrichContext = (): EnrichContext => ({
     availabilityOf,
     availabilityClasses: countedClasses,
-    availabilityLoading: availabilityLoading || staffCapacity.isLoading,
+    availabilityLoading: availabilityLoading || staffCountsLoading,
     cartItems,
     classSelections,
     isStaff,

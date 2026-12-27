@@ -270,21 +270,26 @@ export const ConfirmationStep: React.FC<ConfirmationStepProps> = ({
     entryOutcomes.length > 0 &&
     createdOutcomeCount === 0 &&
     waitlistedOutcomeCount === entryOutcomes.length;
-  const heroTitle = everyOutcomeDenied
-    ? 'No entries were added'
-    : onlyWaitlisted
-      ? 'Added to the waitlist'
-      : workflowMode === 'exhibitor'
-        ? heroCopy.title
-        : 'Mail-in entry submitted';
+  const nothingCreated = !hasCreatedOutcome;
+  const heroTitle =
+    nothingCreated && !onlyWaitlisted
+      ? 'No entries were added'
+      : onlyWaitlisted
+        ? 'Added to the waitlist'
+        : workflowMode === 'exhibitor'
+          ? heroCopy.title
+          : 'Mail-in entry submitted';
   const heroDescription = everyOutcomeDenied
     ? 'The selected classes were full and did not have an available waitlist place.'
     : onlyWaitlisted
       ? 'No payment is due unless a spot is offered.'
-      : heroCopy.description;
+      : nothingCreated
+        ? 'Some selections joined the waitlist. No payment is due unless a spot is offered.'
+        : heroCopy.description;
   const isRecorded =
-    !everyOutcomeDenied && (onlyWaitlisted || isRegistrationRecorded(entryStatus, paymentStatus));
-  const HeroIcon = everyOutcomeDenied ? AlertCircle : isRecorded ? CheckCircle : Clock4;
+    onlyWaitlisted || (hasCreatedOutcome && isRegistrationRecorded(entryStatus, paymentStatus));
+  const HeroIcon =
+    nothingCreated && !onlyWaitlisted ? AlertCircle : isRecorded ? CheckCircle : Clock4;
   const heroIconClassName = isRecorded
     ? 'h-16 w-16 text-success mx-auto mb-4'
     : 'h-16 w-16 text-muted-foreground mx-auto mb-4';

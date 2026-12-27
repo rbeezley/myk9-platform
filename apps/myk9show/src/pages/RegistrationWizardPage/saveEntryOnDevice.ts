@@ -30,7 +30,13 @@ export const WAITLIST_OFFLINE_MESSAGE =
   'Joining a waitlist needs an internet connection. Go back to Classes and choose Enter anyway, or save again once you are back online.';
 
 export const CARD_DOG_UNSENT_MESSAGE =
-  'This dog has not finished saving to myK9Show, so a card cannot be taken yet. Wait a moment and save again, or choose another payment.';
+  'This dog has not finished saving to myK9Show, so a card cannot be taken yet. Wait a moment, or choose another payment.';
+
+export const FORM_MONEY_DOG_UNSENT_MESSAGE =
+  'This dog has not finished saving to myK9Show, so the money already on this form cannot be used yet. Wait a moment, or choose another payment.';
+
+export const WAITLIST_DOG_UNSENT_MESSAGE =
+  'This dog has not finished saving to myK9Show, so it cannot join a waitlist yet. Wait a moment, or go back to Classes and choose Enter anyway.';
 
 const dogIdsOf = (selections: ClassSelectionData[]) => selections.map(s => s.dogId);
 
@@ -94,18 +100,36 @@ export async function savesOnDevice(
   const dogUnsent = await hasUnsentDog(dogIdsOf(selections));
   if (!outOfReach && !dogUnsent && paperWaivers === undefined) return false;
   if (ctx.entryAttempt.current?.mayBeSaved) throw new PlainEntryError(ENTRY_UNCONFIRMED_MESSAGE);
-  assertPaymentWorksOnDevice(ctx.paymentMethod, outOfReach || !dogUnsent);
+  assertWorksOnDevice(ctx.paymentMethod, selections, outOfReach || !dogUnsent);
   return true;
 }
 
-function assertPaymentWorksOnDevice(
+/**
+ * Why an entry kept on this device cannot carry this payment or waitlist request, or null. The
+ * Payment step says it before Submit and the save asks again: she wanted the waitlist, so entering
+ * the dog over the limit instead is hers to decide.
+ */
+export function needsServerReason(
   method: SubmitPaymentStepContext['paymentMethod'],
+  selections: readonly ClassSelectionData[],
+  /** The server cannot be reached; otherwise it only waits for a dog. */
   outOfReach: boolean
-): void {
+): string | null {
   if (method === 'credit_card') {
-    throw new PlainEntryError(outOfReach ? STAFF_CARD_OFFLINE_REASON : CARD_DOG_UNSENT_MESSAGE);
+    return outOfReach ? STAFF_CARD_OFFLINE_REASON : CARD_DOG_UNSENT_MESSAGE;
   }
-  if (method === 'form_money') throw new PlainEntryError(FORM_MONEY_OFFLINE_MESSAGE);
+  if (method === 'form_money') {
+    return outOfReach ? FORM_MONEY_OFFLINE_MESSAGE : FORM_MONEY_DOG_UNSENT_MESSAGE;
+  }
+  if (selections.some(s => s.selectedClasses.some(c => c.fullClassChoice === 'waitlist'))) {
+    return outOfReach ? WAITLIST_OFFLINE_MESSAGE : WAITLIST_DOG_UNSENT_MESSAGE;
+  }
+  return null;
+}
+
+function assertWorksOnDevice(...args: Parameters<typeof needsServerReason>): void {
+  const reason = needsServerReason(...args);
+  if (reason) throw new PlainEntryError(reason);
 }
 
 /** The connection failed before the entry was sent, so nothing of it is on the server. */
@@ -128,11 +152,7 @@ export async function saveEntryOnDevice(
   selections: ClassSelectionData[],
   paperWaivers: PaperWaiverFiling | undefined
 ): Promise<void> {
-  assertPaymentWorksOnDevice(ctx.paymentMethod, true);
-  // She asked for the waitlist: entering the dog over the limit instead is hers to decide.
-  if (selections.some(s => s.selectedClasses.some(c => c.fullClassChoice === 'waitlist'))) {
-    throw new PlainEntryError(WAITLIST_OFFLINE_MESSAGE);
-  }
+  assertWorksOnDevice(ctx.paymentMethod, selections, true);
   const saved = await submitOfflineLateEntry({
     showId: ctx.showId,
     classSelections: selections,

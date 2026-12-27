@@ -348,6 +348,35 @@ describe('ConfirmationStep — capacity outcomes', () => {
     expect(screen.queryByText('Entry Submitted')).not.toBeInTheDocument();
   });
 
+  it('says nothing was added when some selections joined the waitlist and the rest were refused', () => {
+    const outcome = (dogId: string, kind: 'waitlisted' | 'denied') => ({
+      dogId,
+      classId: 'class-1',
+      outcome: kind,
+      entryId: null,
+      waitlistEntryId: kind === 'waitlisted' ? 'wait-1' : null,
+      feeCents: 0,
+      capacityOverride: false,
+    });
+    render(
+      <ConfirmationStep
+        {...baseProps}
+        workflowMode="secretary_new"
+        paymentMethod="check"
+        entryOutcomes={[outcome('dog-1', 'waitlisted'), outcome('dog-2', 'denied')]}
+      />
+    );
+
+    expect(screen.getByRole('heading', { name: 'No entries were added' })).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'Some selections joined the waitlist. No payment is due unless a spot is offered.'
+      )
+    ).toBeInTheDocument();
+    expect(screen.queryByText('Mail-in entry submitted')).not.toBeInTheDocument();
+    expect(screen.queryByText('Payment is due at the show.')).not.toBeInTheDocument();
+  });
+
   it('does not request payment when every selection is waitlisted', () => {
     render(
       <ConfirmationStep

@@ -14,6 +14,8 @@ export function useStaffCapacity(showId: string, enabled: boolean) {
     queryKey: [...classAvailabilityQueryKey(showId), 'staff'],
     queryFn: async () => staffLimitsFromServer(await fetchJudgeDayAvailability(showId)),
     enabled: enabled && Boolean(showId),
+    // Asked again on Payment, and by every new entry: spots go while she types.
+    staleTime: 0,
   });
   return { limits: data, isLoading };
 }

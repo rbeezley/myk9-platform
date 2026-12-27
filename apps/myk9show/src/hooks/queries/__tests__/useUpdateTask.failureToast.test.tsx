@@ -1,5 +1,6 @@
 import { createDatabaseError } from '@/services/database/databaseError';
 import { screen, fireEvent, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -48,21 +49,38 @@ let failSaves: Array<() => void> = [];
 
 /** A query builder that resolves to the two tasks however it is filtered. */
 function listQuery() {
+  // A later page asks for ids after the last row; there are none.
+  let after = false;
   const query = {
     order: () => query,
     eq: () => query,
-    is: () => query,
-    then: (resolve: (result: unknown) => unknown) => resolve({ data: rows, error: null }),
+    gt: () => {
+      after = true;
+      return query;
+    },
+    limit: () => query,
+    then: (resolve: (result: unknown) => unknown) =>
+      resolve({ data: after ? [] : rows, error: null }),
   };
   return query;
 }
 
+/** Finishes the nth open task the way each surface offers it. */
+async function tick(index: number) {
+  fireEvent.click(screen.getAllByRole('checkbox')[index]!);
+}
+
+async function moveToCompleted(index: number) {
+  await userEvent.click(screen.getAllByRole('button', { name: 'Move' })[index]!);
+  await userEvent.click(await screen.findByRole('menuitem', { name: 'Move to Completed' }));
+}
+
 const surfaces = [
-  ['the show Tasks and notes card', <TasksNotesCard showId="show-1" clubId="club-1" />],
-  ['the dashboard Tasks tab', <TasksTab clubId="club-1" />],
+  ['the show Tasks and notes card', <TasksNotesCard showId="show-1" clubId="club-1" />, tick],
+  ['the dashboard task board', <TasksTab shows={[]} clubIds={[]} />, moveToCompleted],
 ] as const;
 
-describe.each(surfaces)('a failed tick on %s', (_name, surface) => {
+describe.each(surfaces)('a failed tick on %s', (_name, surface, finish) => {
   const mount = () =>
     render(<QueryClientProvider client={createTestQueryClient()}>{surface}</QueryClientProvider>);
 
@@ -70,12 +88,16 @@ describe.each(surfaces)('a failed tick on %s', (_name, surface) => {
     vi.clearAllMocks();
     localStorage.clear();
     failSaves = [];
-    update.mockImplementation(() => ({
-      eq: () =>
-        new Promise(resolve => {
-          failSaves.push(() => resolve({ error: new Error('offline') }));
-        }),
-    }));
+    update.mockImplementation(() => {
+      const save = {
+        eq: () => save,
+        select: () =>
+          new Promise(resolve => {
+            failSaves.push(() => resolve({ data: null, error: new Error('offline') }));
+          }),
+      };
+      return save;
+    });
     vi.mocked(supabase.from).mockReturnValue({
       select: () => listQuery(),
       update,
@@ -86,7 +108,9 @@ describe.each(surfaces)('a failed tick on %s', (_name, surface) => {
     mount();
     await screen.findByText('Order ribbons');
 
-    screen.getAllByRole('checkbox').forEach(box => fireEvent.click(box));
+    // The second task first: an optimistic move takes a card out of its column.
+    await finish(1);
+    await finish(0);
     await waitFor(() => expect(failSaves).toHaveLength(2));
     failSaves.forEach(fail => fail());
 
@@ -99,10 +123,22 @@ describe.each(surfaces)('a failed tick on %s', (_name, surface) => {
     const { unmount } = mount();
     await screen.findByText('Order ribbons');
 
-    fireEvent.click(screen.getAllByRole('checkbox')[0]!);
+    await finish(0);
     await waitFor(() => expect(failSaves).toHaveLength(1));
     unmount();
     failSaves[0]!();
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(FAILED));
+  });
+  it('is reported when the save matched no task', async () => {
+    update.mockImplementation(() => {
+      const save = { eq: () => save, select: () => Promise.resolve({ data: [], error: null }) };
+      return save;
+    });
+    mount();
+    await screen.findByText('Order ribbons');
+
+    await finish(0);
 
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith(FAILED));
   });

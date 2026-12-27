@@ -288,6 +288,7 @@ const launchCriticalSqlTests = [
   'show_email_delivery_history_test.sql',
   'myk9_1977_judge_record_delivery_history_test.sql',
   'user_roles_show_manager_read_test.sql',
+  'myk9_3650_task_board_test.sql',
   'myk9_1514_trials_auto_complete_stale_classes_test.sql',
   'myk9_1701_claim_push_subscription_test.sql',
   'withdraw_own_entry_test.sql',

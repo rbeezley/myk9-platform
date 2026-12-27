@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { useAuthContext } from '@/hooks/useAuthContext';
+import { ScopeType } from '@/types/auth-types';
 import { usePendingEntries } from '@/hooks/queries/usePendingEntries';
 import { useMissionControlData } from '@/features/pipeline/hooks/useMissionControlData';
 import { useMyShows } from '@/hooks/useMyShows';
@@ -127,8 +128,21 @@ export function SecretaryDashboardPage() {
   const [searchParams] = useSearchParams();
   const firstShowClub = useFirstShowClub(userWithRoles?.scopes, searchParams.get('clubId'));
 
-  // first show's clubId; used by TasksTab to scope new tasks
-  const clubId = shows[0]?.clubId ?? '';
+  // Clubs whose task board this person may use; the server drops any they cannot.
+  const taskClubIds = useMemo(
+    () =>
+      [
+        ...new Set([
+          ...shows.map(show => show.clubId),
+          ...(userWithRoles?.scopes ?? [])
+            .filter(scope => scope.scopeType === ScopeType.CLUB)
+            .map(scope => scope.scopeId),
+        ]),
+      ]
+        .filter(Boolean)
+        .sort(),
+    [shows, userWithRoles?.scopes]
+  );
 
   return (
     <div className="flex min-h-screen flex-col bg-background">
@@ -218,12 +232,12 @@ export function SecretaryDashboardPage() {
         />
       </div>
 
-      {/* Personal tasks; per-show tasks live in each show's Tasks and notes tool. */}
+      {/* Every task, for every show; a show's Tasks and notes tool lists only its own. */}
       <div className="flex-1 border-t px-5 py-4">
         <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-          Personal tasks
+          Tasks
         </h2>
-        <TasksTab clubId={clubId} />
+        <TasksTab shows={shows} clubIds={taskClubIds} />
       </div>
     </div>
   );

@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
+import { Plus } from 'lucide-react';
 import { toast } from 'sonner';
 import {
   useSecretaryTasks,
@@ -6,142 +7,160 @@ import {
   useUpdateTask,
   useDeleteTask,
 } from '@/hooks/queries/useSecretaryTasks';
-import { TaskRow } from './TaskRow';
-import { TaskAddForm } from './TaskAddForm';
-import { ViewToggle } from '@/components/common/ViewToggle';
+import { useTaskAssignees, type TaskClub } from '@/hooks/queries/useTaskAssignees';
+import { useAuthContext } from '@/hooks/useAuthContext';
+import { useMediaQuery } from '@/hooks/useMediaQuery';
+import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ListFilterBar, ListResultLine, ListViewTabs } from '@/components/list-toolkit';
-import type { ListView } from '@/components/list-toolkit';
-import { TaskTimelineView } from './TaskTimelineView';
-import { useTaskViewPreference, TASK_VIEW_MODES } from './useTaskViewPreference';
-import type { SecretaryTask } from './types';
-import { getUrgency, parseDateOnly } from './taskTimelineUtils';
+import { ListFilterBar, ListResultLine } from '@/components/list-toolkit';
 import { TASK_COPY } from '@/features/show-workbench/taskErrorCopy';
+import type { CreateTaskInput, SecretaryTask } from './types';
+import {
+  ALL_SHOWS,
+  NO_SHOW,
+  changedFields,
+  filterTasks,
+  isOldCompleted,
+  type TaskStatus,
+} from './board/boardModel';
+import { TaskBoard } from './board/TaskBoard';
+import { TaskFormDialog, type TaskShow } from './board/TaskFormDialog';
 
 // Reserve vertical space while the tasks query is in flight so deferred-load
-// shifts don't push the rest of the page down. ~280px matches the rendered
-// height of 3-4 task rows, which is the typical loaded state.
+// shifts don't push the rest of the page down.
 // INTENT: prevent CLS on /secretary/dashboard — see PR "perf(shows): reserve
 // layout space for deferred panels (CLS)".
 export const TASKS_TAB_RESERVED_MIN_HEIGHT_PX = 280;
 
 interface TasksTabProps {
-  clubId: string;
+  shows: Array<TaskShow & { clubName?: string }>;
+  /** Clubs the person may manage; the server narrows these to the ones they do. */
+  clubIds: string[];
 }
 
-// Personal tasks only (show_id IS NULL). Per-show tasks are managed in
-// each show's Tasks and notes tool (Show tools menu) via TasksNotesCard — see D2 of plan-dashboard-refocus.md.
-export function TasksTab({ clubId }: TasksTabProps) {
-  const [showAddForm, setShowAddForm] = useState(false);
-  const [showCompleted, setShowCompleted] = useState(false);
+export function TasksTab({ shows, clubIds }: TasksTabProps) {
+  const [showFilter, setShowFilter] = useState<string>(ALL_SHOWS);
   const [search, setSearch] = useState('');
-  const [viewMode, setViewMode] = useTaskViewPreference();
+  const [showOld, setShowOld] = useState(false);
+  // `null` closed, `'new'` adding, otherwise the task being edited.
+  const [editing, setEditing] = useState<SecretaryTask | 'new' | null>(null);
+  const isPhone = useMediaQuery('(max-width: 767px)');
+  const { userWithRoles } = useAuthContext();
+  const myPersonId = userWithRoles?.databaseUserId;
 
-  const { data: tasks = [], isLoading, isError, refetch } = useSecretaryTasks('general');
+  const { data: tasks = [], isLoading, isError, refetch } = useSecretaryTasks();
+  const { data: team } = useTaskAssignees(clubIds);
   const createTask = useCreateTask();
   const updateTask = useUpdateTask();
   const deleteTask = useDeleteTask();
 
+  // Without the team list (offline, or it failed) a task can still go to a show's club.
+  const clubs = useMemo<TaskClub[]>(() => {
+    if (team) return team.clubs;
+    const byId = new Map(shows.map(s => [s.clubId, { id: s.clubId, name: s.clubName ?? 'Club' }]));
+    return [...byId.values()];
+  }, [team, shows]);
+  const people = team?.people ?? [];
+
+  const matching = filterTasks(tasks, showFilter, search);
   const now = new Date();
-  const urgencyRank = { overdue: 0, today: 1, 'this-week': 2, future: 3 } as const;
+  const recent = matching.filter(t => !isOldCompleted(t, now));
+  const searching = search.trim() !== '';
+  // A search looks through everything, however old.
+  const visible = showOld || searching ? matching : recent;
 
-  const sorted = [...tasks].sort((a, b) => {
-    const rank = (t: (typeof tasks)[number]) => {
-      if (t.status === 'done') return 4;
-      const due = t.dueDate ? parseDateOnly(t.dueDate) : null;
-      return due ? urgencyRank[getUrgency(due, now)] : 3;
-    };
-    return rank(a) - rank(b);
-  });
+  const canAdd = clubs.length > 0;
 
-  const searched = search.trim()
-    ? sorted.filter(t => t.title.toLowerCase().includes(search.trim().toLowerCase()))
-    : sorted;
-
-  const visible = showCompleted ? searched : searched.filter(t => t.status !== 'done');
-
-  const views: ListView[] = [
-    { id: 'open', label: 'Open', count: searched.filter(t => t.status !== 'done').length },
-    { id: 'all', label: 'All', count: searched.length },
-  ];
-
-  function handleToggleDone(id: string) {
-    const task = tasks.find((t: SecretaryTask) => t.id === id);
-    if (!task) return;
-    updateTask.mutate({ id, update: { status: task.status === 'done' ? 'todo' : 'done' } });
+  function showName(showId: string | null): string {
+    if (!showId) return 'No show';
+    return shows.find(s => s.id === showId)?.name ?? 'Another show';
   }
 
-  function handleUpdate(id: string, update: Parameters<typeof updateTask.mutate>[0]['update']) {
-    updateTask.mutate({ id, update });
+  function assigneeName(task: SecretaryTask): string {
+    if (!task.assigneeId) return 'Nobody yet';
+    // Staff of this task's club: someone may have left it and still serve another.
+    const person = people.find(p => p.id === task.assigneeId && p.clubId === task.clubId);
+    const you = task.assigneeId === myPersonId ? ' (you)' : '';
+    if (person) return `${person.name}${you}`;
+    if (you) return 'You';
+    return team ? 'Someone no longer on this team' : 'Someone';
   }
 
-  function handleDelete(id: string) {
+  function move(id: string, status: TaskStatus) {
+    const task = tasks.find(t => t.id === id);
+    if (task) updateTask.mutate({ id, clubId: task.clubId, update: { status } });
+  }
+
+  function remove(id: string) {
     deleteTask.mutate(id, { onError: () => toast.error(TASK_COPY.deleteFailed) });
+  }
+
+  function save(values: CreateTaskInput) {
+    if (editing === 'new') {
+      createTask.mutate(values, {
+        onSuccess: () => setEditing(null),
+        onError: () => toast.error(TASK_COPY.addKeptFailed),
+      });
+    } else if (editing) {
+      const update = changedFields(editing, values);
+      if (Object.keys(update).length > 0) {
+        updateTask.mutate({ id: editing.id, clubId: editing.clubId, update });
+      }
+      setEditing(null);
+    }
   }
 
   return (
     <>
       <div className="mb-3 flex flex-col gap-2">
-        <div className="flex flex-wrap items-center gap-2">
-          <ListViewTabs
-            label="Task views"
-            views={views}
-            activeId={showCompleted ? 'all' : 'open'}
-            onSelect={id => setShowCompleted(id === 'all')}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <ListFilterBar
+            searchValue={search}
+            onSearchChange={setSearch}
+            searchPlaceholder="Search tasks"
+            fields={[
+              {
+                kind: 'options',
+                key: 'show',
+                label: 'Show',
+                allLabel: 'All shows',
+                value: showFilter === ALL_SHOWS ? null : showFilter,
+                options: [
+                  ...shows.map(s => ({ value: s.id, label: s.name })),
+                  { value: NO_SHOW, label: 'No show' },
+                ],
+                onChange: value => setShowFilter(value ?? ALL_SHOWS),
+              },
+            ]}
           />
-          <div className="ml-auto flex items-center gap-2">
-            <ViewToggle modes={TASK_VIEW_MODES} active={viewMode} onChange={setViewMode} />
-            {clubId && (
-              <button
-                onClick={() => setShowAddForm(true)}
-                className="min-h-11 rounded border border-border bg-background px-3 py-1 text-xs text-foreground hover:bg-muted"
-              >
-                + Add Task
-              </button>
-            )}
-          </div>
+          {canAdd && (
+            <Button type="button" className="min-h-11 gap-2" onClick={() => setEditing('new')}>
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              Add task
+            </Button>
+          )}
         </div>
-        <ListFilterBar
-          searchValue={search}
-          onSearchChange={setSearch}
-          searchPlaceholder="Search tasks..."
-          fields={[]}
-        />
         <ListResultLine
           ready={!isLoading && !isError}
           shown={visible.length}
           total={tasks.length}
           noun={['task', 'tasks']}
-          filtered={search.trim() !== '' || !showCompleted}
+          filtered={searching || showFilter !== ALL_SHOWS || visible.length < matching.length}
           onShowAll={() => {
             setSearch('');
-            setShowCompleted(true);
+            setShowFilter(ALL_SHOWS);
+            setShowOld(true);
           }}
         />
       </div>
-
-      {showAddForm && (
-        <div className="mb-3">
-          <TaskAddForm
-            clubId={clubId}
-            lockedShowId={null}
-            onAdd={input => {
-              createTask.mutate(input, {
-                onSuccess: () => setShowAddForm(false),
-                onError: () => toast.error(TASK_COPY.addFailed),
-              });
-            }}
-            onCancel={() => setShowAddForm(false)}
-          />
-        </div>
-      )}
 
       {isError ? (
         <div className="flex items-center justify-between rounded border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm">
           <span className="text-destructive">{TASK_COPY.loadMineFailed}</span>
           <button
+            type="button"
             onClick={() => refetch()}
-            className="font-medium text-destructive underline hover:opacity-80"
+            className="min-h-11 font-medium text-destructive underline hover:opacity-80"
           >
             Try again
           </button>
@@ -163,39 +182,35 @@ export function TasksTab({ clubId }: TasksTabProps) {
           <Skeleton className="h-14 w-full" />
           <Skeleton className="h-14 w-full" />
         </div>
-      ) : viewMode === 'timeline' ? (
-        <TaskTimelineView
-          tasks={searched}
-          shows={[]}
-          showIdFilter="general"
-          showCompleted={showCompleted}
-          onToggleDone={handleToggleDone}
-          onUpdate={handleUpdate}
-          onDelete={handleDelete}
-        />
       ) : (
-        <div className="flex flex-col gap-2">
-          {visible.length === 0 ? (
-            <p className="py-6 text-center text-sm text-muted-foreground">
-              {tasks.length === 0
-                ? "No personal tasks. Per-show tasks are in each show's Show tools menu, under Tasks and notes."
-                : 'No tasks match your search.'}
-            </p>
-          ) : (
-            visible.map(task => (
-              <TaskRow
-                key={task.id}
-                task={task}
-                showName=""
-                hideShowChip
-                lockShowEdit
-                onToggleDone={handleToggleDone}
-                onUpdate={handleUpdate}
-                onDelete={handleDelete}
-              />
-            ))
-          )}
-        </div>
+        <TaskBoard
+          tasks={visible}
+          oldCount={searching ? 0 : matching.length - recent.length}
+          showOld={showOld}
+          onToggleOld={() => setShowOld(v => !v)}
+          onAdd={canAdd ? () => setEditing('new') : null}
+          card={{
+            isPhone,
+            showName,
+            assigneeName,
+            onEdit: setEditing,
+            onMove: move,
+            onDelete: remove,
+          }}
+        />
+      )}
+
+      {editing && (
+        <TaskFormDialog
+          task={editing === 'new' ? null : editing}
+          shows={shows}
+          clubs={clubs}
+          people={people}
+          initialShowId={showFilter === ALL_SHOWS || showFilter === NO_SHOW ? null : showFilter}
+          pending={createTask.isPending}
+          onSave={save}
+          onClose={() => setEditing(null)}
+        />
       )}
     </>
   );

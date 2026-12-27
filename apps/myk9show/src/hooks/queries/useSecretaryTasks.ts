@@ -8,6 +8,7 @@ import type {
   CreateTaskInput,
   UpdateTaskInput,
 } from '@/pages/secretary/SecretaryDashboardPage/types';
+import { fetchAllPages } from '@/features/lifecycle-emails/pagedRead';
 import { TASK_COPY } from '@/features/show-workbench/taskErrorCopy';
 
 const TASKS_KEY = 'secretary-tasks';
@@ -27,6 +28,7 @@ function toTask(row: Tables<'secretary_tasks'>): SecretaryTask {
   if (row.priority != null) task.priority = row.priority as NonNullable<SecretaryTask['priority']>;
   if (row.due_date != null) task.dueDate = row.due_date;
   if (row.assignee_id != null) task.assigneeId = row.assignee_id;
+  if (row.completed_at != null) task.completedAt = row.completed_at;
   return task;
 }
 
@@ -34,20 +36,11 @@ export function useSecretaryTasks(showIdFilter?: string) {
   return useQuery({
     queryKey: [TASKS_KEY, showIdFilter ?? 'all'],
     queryFn: async () => {
-      let query = supabase
-        .from('secretary_tasks')
-        .select('*')
-        .order('due_date', { ascending: true, nullsFirst: false });
-
-      if (showIdFilter && showIdFilter !== 'all') {
-        if (showIdFilter === 'general') {
-          query = query.is('show_id', null);
-        } else {
-          query = query.eq('show_id', showIdFilter);
-        }
-      }
-
-      const { data, error } = await query;
+      // Paged: the board reads every task, and one request stops at 1,000 rows without saying so.
+      const { data, error } = await fetchAllPages<Tables<'secretary_tasks'>>(() => {
+        const query = supabase.from('secretary_tasks').select('*');
+        return showIdFilter && showIdFilter !== 'all' ? query.eq('show_id', showIdFilter) : query;
+      });
       if (error) throw error;
       return (data ?? []).map(toTask);
     },
@@ -85,7 +78,19 @@ export function useCreateTask() {
 export function useUpdateTask() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async ({ id, update }: { id: string; update: UpdateTaskInput }) => {
+    mutationFn: async ({
+      id,
+      clubId,
+      update,
+    }: {
+      id: string;
+      /**
+       * The task's club as the user saw it. Every save is refused if the task
+       * has since moved, or can no longer be reached.
+       */
+      clubId: string;
+      update: UpdateTaskInput;
+    }) => {
       const payload: TablesUpdate<'secretary_tasks'> = {};
       if (update.title !== undefined) payload.title = update.title;
       if (update.status !== undefined) payload.status = update.status;
@@ -93,8 +98,16 @@ export function useUpdateTask() {
       if (update.dueDate !== undefined) payload.due_date = update.dueDate;
       if (update.assigneeId !== undefined) payload.assignee_id = update.assigneeId;
       if (update.showId !== undefined) payload.show_id = update.showId;
-      const { error } = await supabase.from('secretary_tasks').update(payload).eq('id', id);
+      if (update.clubId !== undefined) payload.club_id = update.clubId;
+      const { data, error } = await supabase
+        .from('secretary_tasks')
+        .update(payload)
+        .eq('id', id)
+        .eq('club_id', clubId)
+        .select('id');
       if (error) throw error;
+      // PostgREST calls an update that matched nothing a success.
+      if (data.length === 0) throw new Error('This task has moved or is no longer available');
     },
     onMutate: async ({ id, update }) => {
       await qc.cancelQueries({ queryKey: [TASKS_KEY] });
@@ -105,11 +118,16 @@ export function useUpdateTask() {
             ? {
                 ...t,
                 ...(update.title !== undefined && { title: update.title }),
-                ...(update.status !== undefined && { status: update.status }),
+                ...(update.status !== undefined && {
+                  status: update.status,
+                  // Mirrors the database trigger until the refetch lands.
+                  completedAt: update.status === 'done' ? new Date().toISOString() : null,
+                }),
                 ...(update.priority !== undefined && { priority: update.priority }),
                 ...(update.dueDate !== undefined && { dueDate: update.dueDate }),
                 ...(update.assigneeId !== undefined && { assigneeId: update.assigneeId }),
                 ...(update.showId !== undefined && { showId: update.showId }),
+                ...(update.clubId !== undefined && { clubId: update.clubId }),
               }
             : t
         )

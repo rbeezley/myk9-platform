@@ -37,6 +37,7 @@ export const READ_ONLY_RPCS: ReadonlySet<string> = new Set([
   'club_publish_blockers',
   'club_show_payout_figures',
   'count_live_waitlist_entries',
+  'list_task_assignees',
   'count_paperwork_prints',
   'delete_preview',
   'desk_form_due_cents',

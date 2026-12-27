@@ -9,6 +9,10 @@ import type { SecretaryTask } from '../types';
 
 const tasks: SecretaryTask[] = [];
 
+vi.mock('@/hooks/queries/useTaskAssignees', () => ({
+  useTaskAssignees: () => ({ data: undefined }),
+}));
+
 vi.mock('@/hooks/queries/useSecretaryTasks', () => ({
   useSecretaryTasks: () => ({ data: tasks, isLoading: false, isError: false, refetch: vi.fn() }),
   useCreateTask: () => ({ mutate: vi.fn(), isPending: false }),
@@ -69,14 +73,7 @@ describe('secretary task due dates in Central time', () => {
     ['2026-11-17', 'border-l-warning'],
     ['2026-11-18', 'border-l-border'],
   ])('gives a task due %s the %s border', (dueDate, expected) => {
-    render(
-      <TaskRow
-        task={makeTask('Task', dueDate)}
-        showName=""
-        onToggleDone={vi.fn()}
-        onDelete={vi.fn()}
-      />
-    );
+    render(<TaskRow task={makeTask('Task', dueDate)} onToggleDone={vi.fn()} onDelete={vi.fn()} />);
     expect(row('Task')).toHaveClass(expected);
   });
 
@@ -86,11 +83,13 @@ describe('secretary task due dates in Central time', () => {
       makeTask('Today', '2026-11-10'),
       makeTask('Yesterday', '2026-11-09')
     );
-    render(<TasksTab clubId="club-1" />);
-    expect(screen.getAllByRole('checkbox').map(box => box.getAttribute('aria-label'))).toEqual([
-      'Mark "Yesterday" as done',
-      'Mark "Today" as done',
-      'Mark "Tomorrow" as done',
-    ]);
+    render(<TasksTab shows={[]} clubIds={[]} />);
+    const titles = screen
+      .getAllByTestId('task-card')
+      .map(card => card.querySelector('p')?.textContent);
+    expect(titles).toEqual(['Yesterday', 'Today', 'Tomorrow']);
+    // Today is not yet overdue.
+    expect(screen.getByText('Overdue. Due Nov 9')).toBeInTheDocument();
+    expect(screen.getByText('Due Nov 10')).toBeInTheDocument();
   });
 });

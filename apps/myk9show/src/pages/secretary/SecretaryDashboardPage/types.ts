@@ -4,10 +4,12 @@ export interface SecretaryTask {
   showId: string | null;
   title: string;
   description?: string;
-  status: 'todo' | 'done';
+  status: 'todo' | 'in_progress' | 'done';
   priority?: 'low' | 'medium' | 'high';
   dueDate?: string | null;
   assigneeId?: string | null;
+  /** Set by the database when the task moves to done; cleared when it leaves. */
+  completedAt?: string | null;
   createdBy: string;
   createdAt: string;
   updatedAt: string;
@@ -21,5 +23,8 @@ export type CreateTaskInput = Pick<
 };
 
 export type UpdateTaskInput = Partial<
-  Pick<SecretaryTask, 'title' | 'status' | 'priority' | 'dueDate' | 'assigneeId' | 'showId'>
+  Pick<
+    SecretaryTask,
+    'title' | 'status' | 'priority' | 'dueDate' | 'assigneeId' | 'showId' | 'clubId'
+  >
 >;

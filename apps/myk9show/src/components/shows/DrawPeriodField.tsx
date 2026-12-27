@@ -13,6 +13,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { useReportUnsavedField } from '@/hooks/useUnsavedFields';
 import { supabase } from '@/lib/supabase';
 import { drawWindowRefusalMessage } from '@/features/_shared/drawWindowMinimum';
 import { DEFAULT_ENTRY_CLOSE_TIME } from '@/features/_shared/entryWindowMoment';
@@ -78,6 +79,7 @@ export function DrawPeriodField({
 
   const shownTime = date ? (time ?? DEFAULT_ENTRY_CLOSE_TIME) : null;
   const dirty = date !== stored.closeDate || shownTime !== stored.closeTime;
+  useReportUnsavedField(dirty);
 
   const commit = (nextDate: string | null, nextTime: string | null) => {
     // A half-typed date or time reads as empty with badInput and is never saved (Codex r5-r8).

@@ -7,6 +7,7 @@
  * The read lives in `waitListSettingsQuery.ts`, shared with the offer dialog.
  */
 
+import { useReportUnsavedField } from '@/hooks/useUnsavedFields';
 import { useState, useEffect, useRef } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -119,6 +120,8 @@ export function WaitListSettingsCard({ showId }: WaitListSettingsCardProps) {
       allowWaitlists !== data.allowWaitlists ||
       autoOffer !== data.autoOffer ||
       entryMethod !== data.entryMethod);
+
+  useReportUnsavedField(hasChanges);
 
   const strategy = form.mailInStrategy;
   // Entries close as stored: the Edit show panel can move it while this card is open.

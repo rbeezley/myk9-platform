@@ -12,7 +12,7 @@ import {
   useJudgeAffiliationRoster,
 } from '@/hooks/queries/useJudgeAffiliationEditor';
 import { useEditPanel } from './useEditPanel';
-import { useReportUnsavedField } from './unsavedShowEdits';
+import { useReportUnsavedField } from '@/hooks/useUnsavedFields';
 import type { ShowEditFormData } from './ShowEditPanel.types';
 import { friendlySaveError } from '@/utils/friendlySaveError';
 

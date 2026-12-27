@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { MapPin, Loader2 } from 'lucide-react';
 import { useShowStore } from '@/store/showStore';
+import { useReportUnsavedField } from '@/hooks/useUnsavedFields';
 import type { VenuePinValue } from '@/features/maps/VenuePinMap';
 import { VenuePinMap } from '@/components/common/LazyComponents';
 
@@ -50,9 +51,10 @@ export function VenueLocationCard({ showId }: VenueLocationCardProps) {
   // In-flight guard: isSaving state lags a fast double-click.
   const inFlightRef = useRef(false);
 
-  if (!show) return null;
-
   const isDirty = pin !== null && !pinEquals(pin, savedPin);
+  useReportUnsavedField(show !== null && isDirty);
+
+  if (!show) return null;
 
   const handleSave = async () => {
     if (!pin || inFlightRef.current) return;

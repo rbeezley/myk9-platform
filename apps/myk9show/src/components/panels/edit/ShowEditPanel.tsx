@@ -3,7 +3,7 @@ import type { z } from 'zod';
 import { EditPanelWrapper } from './EditPanelWrapper';
 import { PanelSaveHandledError, savedMessage } from './panelSaveErrors';
 import { PersonnelDraftProvider, usePersonnelDraftState } from './usePersonnelDraft';
-import { UnsavedFieldsProvider } from './unsavedShowEdits';
+import { UnsavedFieldsProvider } from '@/hooks/useUnsavedFields';
 import { notifications } from '@/lib/notifications';
 import { usePremiumPublishPrompt } from './usePremiumPublishPrompt';
 import type { ShowEditPanelProps, ShowEditFormData, ShowEditSaveData } from './ShowEditPanel.types';

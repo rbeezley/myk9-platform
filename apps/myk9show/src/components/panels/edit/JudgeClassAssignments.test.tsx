@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { render, screen, userEvent } from '@/test/utils/testUtils';
 import { AssignJudgesToClasses, JudgeClassCount } from './JudgeClassAssignments';
-import { UnsavedFieldsProvider, useReportUnsavedField } from './unsavedShowEdits';
+import { UnsavedFieldsProvider, useReportUnsavedField } from '@/hooks/useUnsavedFields';
 import { EditPanelContext, type EditPanelContextValue } from './useEditPanel';
 
 const counts = new Map([

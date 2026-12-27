@@ -24,11 +24,21 @@ import { AssignJudgesToClasses, JudgeClassCount } from './JudgeClassAssignments'
 import { useJudgeClassCounts } from './useJudgeClassCounts';
 
 /**
- * Unchecking removes only show-level rows. Offer it only when no class row would survive the save
- * and reappear on reload.
+ * Whether a judge can be taken off the show, and if not, why. Unchecking removes only show-level
+ * rows, so a class row on record (`assignedClasses`) would survive the save and bring them back.
+ * That record can outlive the class it names, so what to tell the secretary follows the classes
+ * they have now (`counts`, the number shown beside them).
  */
-function canRemoveFromShow(assignment: ShowJudgeAssignment): boolean {
-  return assignment.hasShowLevelAssignment === true && !assignment.assignedClasses?.length;
+function removalBlock(
+  assignment: ShowJudgeAssignment,
+  counts: ReadonlyMap<string, number> | null
+): string | null {
+  if (assignment.hasShowLevelAssignment === true && !assignment.assignedClasses?.length) {
+    return null;
+  }
+  return counts && !counts.get(assignment.judgeId)
+    ? 'An earlier class assignment is still on record, so they stay on the show.'
+    : 'To remove them, change the judge on each of their classes.';
 }
 
 export function ShowEditJudgesSection({
@@ -144,7 +154,7 @@ export function ShowEditJudgesSection({
                   {availableJudges.map(judge => {
                     const assignment = data.assignedJudges.find(aj => aj.judgeId === judge.id);
                     const isAssigned = assignment !== undefined;
-                    const locked = isAssigned && !canRemoveFromShow(assignment);
+                    const blocked = assignment ? removalBlock(assignment, classCounts) : null;
 
                     return (
                       <div
@@ -155,7 +165,7 @@ export function ShowEditJudgesSection({
                           <Checkbox
                             id={`judge-${judge.id}`}
                             checked={isAssigned}
-                            disabled={locked}
+                            disabled={blocked !== null}
                             onCheckedChange={checked =>
                               handleJudgeToggle(judge.id, judge.name, checked as boolean)
                             }
@@ -185,10 +195,8 @@ export function ShowEditJudgesSection({
                             {isAssigned && (
                               <>
                                 <JudgeClassCount judgeId={judge.id} counts={classCounts} />
-                                {locked && (
-                                  <p className="text-sm text-muted-foreground">
-                                    To remove them, change the judge on each of their classes.
-                                  </p>
+                                {blocked && (
+                                  <p className="text-sm text-muted-foreground">{blocked}</p>
                                 )}
                                 <AssignedJudgeNote judgeId={judge.id} />
                               </>
@@ -200,7 +208,8 @@ export function ShowEditJudgesSection({
                   })}
 
                   {unlistedAssignedJudges.map(aj => {
-                    const removable = canRemoveFromShow(aj);
+                    const blocked = removalBlock(aj, classCounts);
+                    const removable = blocked === null;
                     return (
                       <div
                         key={aj.judgeId}
@@ -234,7 +243,7 @@ export function ShowEditJudgesSection({
                               {data.organization} qualification to this judge
                               {removable
                                 ? ', or uncheck to remove them from this show.'
-                                : '. They are still assigned to a class, so change that class’s judge to remove them.'}
+                                : `. ${blocked}`}
                             </div>
                             {canOpenPeople && (
                               <Link

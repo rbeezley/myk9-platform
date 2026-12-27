@@ -50,6 +50,7 @@ import {
   type FormState,
   type Scope,
 } from './withdrawalPolicyCardData';
+import { useReportUnsavedField } from '@/hooks/useUnsavedFields';
 
 interface WithdrawalPolicyCardProps {
   scope: Scope;
@@ -65,6 +66,9 @@ export function WithdrawalPolicyCard({ scope, entityId }: WithdrawalPolicyCardPr
 
   const [form, setForm] = useState<FormState>(EMPTY_FORM);
   const isDirty = useRef(false);
+  // The ref above guards the sync; this one is what a closing panel is told.
+  const [edited, setEdited] = useState(false);
+  useReportUnsavedField(edited);
 
   // Sync remote data into the form only on initial load — never clobber edits.
   useEffect(() => {
@@ -80,6 +84,7 @@ export function WithdrawalPolicyCard({ scope, entityId }: WithdrawalPolicyCardPr
     mutationFn: (next: FormState) => savePolicy(entityId, buildPayload(scope, next, inheritance)),
     onSuccess: () => {
       isDirty.current = false;
+      setEdited(false);
       // Every reader of the policy: this card, the About summary, the checkout disclosure
       // and the Pull or withdraw dialogs. A club save changes every show that inherits.
       queryClient.invalidateQueries({ queryKey: ['withdrawal-policy'] });
@@ -89,6 +94,7 @@ export function WithdrawalPolicyCard({ scope, entityId }: WithdrawalPolicyCardPr
 
   function updateForm(update: Partial<FormState>) {
     isDirty.current = true;
+    setEdited(true);
     setForm(f => ({ ...f, ...update }));
   }
 

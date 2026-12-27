@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { abortReason } from '@myk9/replication';
 import { getTrialsByShow } from '@/services/database/trials';
 import {
   replicatedArmbandsTable,
@@ -13,6 +14,7 @@ import { cacheStrategies, queryKeys } from '@/lib/queryClient';
 import type { ReportDbEntry } from '@/lib/reports/types';
 import type { DbClass, DbTrial } from '@/types/database-mappings';
 import { getEntriesByShowFromReplication } from '@/services/database/entries';
+import { waitForFirstShowSync } from '@/services/database/entries/waitForFirstShowSync';
 import { applyReportHydration } from './reportEntryHydration';
 import { usePrintedSheetHydration } from './usePrintedSheetHydration';
 import { useHandlerPeopleRevisionChange, useReplicaNotices } from './useReplicaNotices';
@@ -94,7 +96,12 @@ export function usePrintedSheetEntries(showId: string) {
   // separate query (MYK9-3266) that a score does not re-ask.
   const entriesQuery = useQuery({
     queryKey: entriesKey,
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
+      // MYK9-3643: a read during the show's first sync would download the whole show itself.
+      await waitForFirstShowSync(showId);
+      // A later notice replaced this read while it waited; only the newest one reads.
+      // Not `throwIfAborted`: Safari 14.1 to 15.3, which the build targets, lacks it.
+      if (signal.aborted) throw abortReason(signal);
       const readRows = async () => {
         const { data, error } = await getEntriesByShowFromReplication(showId);
         if (error) throw error;

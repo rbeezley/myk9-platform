@@ -138,71 +138,125 @@ const akcProps: ReportProps = {
   ],
 };
 
-function classFacts(container: HTMLElement): Record<string, string> {
-  const facts: Record<string, string> = {};
-  container.querySelectorAll('.catalog-class-fact').forEach(fact => {
-    const label = fact.querySelector('dt')?.textContent?.replace(/:\s*$/, '') ?? '';
-    facts[label] = fact.querySelector('dd')?.textContent ?? '';
+const facts = (page: Element): Record<string, string> =>
+  Object.fromEntries(
+    [...page.querySelectorAll('.akc-fact, .akc-total')].map(fact => [
+      fact.querySelector('dt')?.textContent?.replace(/:$/, '') ?? '',
+      fact.querySelector('dd')?.textContent ?? '',
+    ])
+  );
+
+const classPages = (): string[] =>
+  [...document.querySelectorAll('.akc-page')].map(page => {
+    const f = facts(page);
+    return [f['Trial #'], f['Trial Date'], f.Element, f.Level, f.Section].join(' | ');
   });
-  return facts;
+
+/** The dog's block, found by its armband. */
+function blockFor(armband: string): HTMLElement {
+  return screen
+    .getAllByTestId('akc-dog')
+    .find(block => block.querySelector('.akc-armband')?.textContent === armband)!;
 }
 
-function rowFor(armband: string): HTMLElement {
-  const cell = screen.getAllByRole('cell').find(item => item.textContent === armband);
-  return cell!.closest('tr') as HTMLElement;
-}
+const part = (armband: string, selector: string): string =>
+  blockFor(armband).querySelector(selector)?.textContent ?? '';
 
-describe('ResultCatalog on an AKC show (marked catalog)', () => {
-  it('titles the report as the marked catalog', () => {
-    render(<ResultCatalog {...akcProps} />);
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
-      'AKC Scent Work Marked Catalog'
+describe('ResultCatalog on an AKC show (AKC results catalog)', () => {
+  it('heads the page as the AKC-provided catalog does', () => {
+    const { container } = render(
+      <ResultCatalog
+        {...akcProps}
+        clubName="Lakes Kennel Club"
+        allTrials={[{ ...akcProps.allTrials![0]!, eventNumber: '2026193001' }]}
+      />
     );
+    expect(screen.getAllByRole('heading', { level: 1 })[0]).toHaveTextContent(
+      'AKC Scent Work Results'
+    );
+    expect(container.querySelector('.akc-club')).toHaveTextContent('Lakes Kennel Club2026193001');
+    expect(facts(container)).toEqual({
+      'Trial Date': '4/12/2026',
+      'Trial #': '1',
+      Judge: 'Ruth Hale',
+      Element: 'Buried',
+      Level: 'Novice',
+      Section: '-',
+      'Max Time 1': '03:00',
+      // 9 rows, less the moved-up source row = 8 listed; 3 withdrawn;
+      // entered = 8 - 3; started = entered less the one absence.
+      Entered: '5',
+      Started: '4',
+      Qualified: '2',
+      Withdrawn: '3',
+    });
   });
 
-  it('prints the class header counts, judge and maximum time', () => {
-    const { container } = render(<ResultCatalog {...akcProps} />);
-    // 9 rows, less the moved-up source row (never in this class) = 8 listed;
-    // 3 withdrawn (2 with reasons + the pull); entries = 8 - 3; the XML's
-    // numStarters = entries less the one absence.
-    expect(classFacts(container)).toEqual({
-      Entries: '5',
-      Competing: '4',
-      Qualifying: '2',
-      Withdrawn: '3',
-      Judge: 'Ruth Hale',
-      'Maximum time': '3 min',
-    });
+  it('prints each area maximum time a class has', () => {
+    const { container } = render(
+      <ResultCatalog
+        {...akcProps}
+        allClasses={[
+          { ...akcProps.allClasses![0]!, timeLimitArea2Seconds: 90, timeLimitArea3Seconds: null },
+        ]}
+      />
+    );
+    expect(facts(container)).toMatchObject({ 'Max Time 1': '03:00', 'Max Time 2': '01:30' });
+    expect(facts(container)).not.toHaveProperty('Max Time 3');
   });
 
   it('lists every dog in the class except the moved-up source row', () => {
     render(<ResultCatalog {...akcProps} />);
-    expect(screen.queryByText('Call: Hopper')).not.toBeInTheDocument();
-    expect(screen.getByText('Call: Fig')).toBeInTheDocument();
-    expect(screen.getAllByText(/^Call:/)).toHaveLength(8);
+    expect(screen.queryByText('Hopper')).not.toBeInTheDocument();
+    expect(screen.getByText('Fig')).toBeInTheDocument();
+    expect(screen.getAllByTestId('akc-dog')).toHaveLength(8);
   });
 
-  it('prints the placed dog with registration, birth date, names, breed and owner address inline', () => {
+  it('prints the placed dog with every field of the AKC layout', () => {
+    render(
+      <ResultCatalog
+        {...akcProps}
+        entries={[{ ...entries[0]!, sex: 'female' }, ...entries.slice(1)]}
+      />
+    );
+    const block = within(blockFor('101'));
+    for (const text of [
+      'SS12345601',
+      'Sunny Meadow Buddy Holly',
+      'Buddy',
+      '3/5/2020',
+      'Female',
+      'Golden Retriever',
+      '12 Oak Lane, Austin, TX 78701',
+      'JH #:',
+      '00:47.50',
+      'Qualified',
+    ]) {
+      expect(block.getByText(text)).toBeInTheDocument();
+    }
+    expect(part('101', '.akc-place')).toBe('1');
+  });
+
+  it('always prints the handler, beside the owner', () => {
     render(<ResultCatalog {...akcProps} />);
-    const row = within(rowFor('101'));
-    expect(row.getByText('SS12345601')).toBeInTheDocument();
-    expect(row.getByText('3/5/2020')).toBeInTheDocument();
-    expect(row.getByText(/Sunny Meadow Buddy Holly/)).toBeInTheDocument();
-    expect(row.getByText('Call: Buddy')).toBeInTheDocument();
-    expect(row.getByText('Golden Retriever')).toBeInTheDocument();
-    expect(row.getByText('Jane Mitchell')).toBeInTheDocument();
-    expect(row.getByText('12 Oak Lane, Austin, TX 78701')).toBeInTheDocument();
-    expect(row.getByText('00:47.50')).toBeInTheDocument();
-    expect(row.getByText('Q')).toBeInTheDocument();
-    expect(row.getByText('1')).toBeInTheDocument();
+    const people = (armband: string) =>
+      [...blockFor(armband).querySelectorAll('.akc-person')].map(node => node.textContent);
+    expect(people('101')).toEqual(['Jane Mitchell', 'Jane Mitchell']);
+    expect(people('102')).toEqual(['Dana Cole', 'Carlos Rivera']);
+    expect(part('102', '.akc-place')).toBe('2');
   });
 
-  it('leaves the handler blank when the handler is the owner', () => {
-    render(<ResultCatalog {...akcProps} />);
-    expect(within(rowFor('101')).queryByText(/Handler:/)).not.toBeInTheDocument();
+  it('prints the junior handler number beside JH #', () => {
+    render(
+      <ResultCatalog
+        {...akcProps}
+        entries={[dog({ armband: '121', juniorHandlerNumber: 'J-15' })]}
+      />
+    );
+    expect(blockFor('121')).toHaveTextContent('JH #: J-15');
   });
 
-  it('keeps the Jr. mark for a junior who handles their own dog', () => {
+  it('keeps the Jr. mark on a junior handler', () => {
     render(
       <ResultCatalog
         {...akcProps}
@@ -217,69 +271,43 @@ describe('ResultCatalog on an AKC show (marked catalog)', () => {
         ]}
       />
     );
-    const ownerCell = within(rowFor('120')).getByText(/Sam Lee/);
-    expect(ownerCell).toHaveTextContent('Sam Lee Jr.');
-    expect(within(rowFor('120')).queryByText(/Handler:/)).not.toBeInTheDocument();
+    expect(within(blockFor('120')).getByText('Sam Lee Jr.')).toBeInTheDocument();
   });
 
-  it('prints the handler under the owner when they differ', () => {
+  it.each([
+    ['103', 'NQ', 'NQ', '03:00.00', '2'],
+    ['104', 'EXC', 'Excused: Handler corrected the dog in the search area', '00:33.00', '0'],
+    ['105', 'ABS', 'Absent', '', ''],
+    ['106', 'AIS', 'Withdrawn (AIS)', '', ''],
+    ['107', 'AJC', 'Withdrawn (AJC)', '', ''],
+    ['108', 'WD', 'Withdrawn (WD)', '', ''],
+  ])('prints armband %s with result %s', (armband, code, status, time, faults) => {
     render(<ResultCatalog {...akcProps} />);
-    const row = within(rowFor('102'));
-    expect(row.getByText('Dana Cole')).toBeInTheDocument();
-    expect(row.getByText('Handler: Carlos Rivera')).toBeInTheDocument();
-    expect(row.getByText('2')).toBeInTheDocument();
-  });
-
-  it('prints NQ with its time and faults but no placement', () => {
-    render(<ResultCatalog {...akcProps} />);
-    const cells = within(rowFor('103')).getAllByRole('cell');
-    expect(cells.map(cell => cell.textContent)).toEqual(
-      expect.arrayContaining(['03:00.00', '2', 'NQ'])
+    expect(part(armband, '.akc-place')).toBe(code);
+    expect(part(armband, '.akc-status')).toBe(status);
+    expect(part(armband, '.akc-time')).toBe(`Time: ${time}`);
+    expect(blockFor(armband).querySelector('.akc-grid')!.lastElementChild!.textContent).toBe(
+      faults
     );
-    expect(cells.at(-1)).toHaveTextContent('');
   });
 
-  it('prints EXC with the judge-recorded reason', () => {
-    render(<ResultCatalog {...akcProps} />);
-    const row = within(rowFor('104'));
-    expect(row.getByText(/^EXC/)).toBeInTheDocument();
-    expect(row.getByText('Handler corrected the dog in the search area')).toBeInTheDocument();
+  it('prints the result code, not a leftover placement, for a dog that did not qualify', () => {
+    const scratched = dog({ id: 'old', armband: '111', resultText: 'nq', finalPlacement: 1 });
+    render(<ResultCatalog {...akcProps} entries={[scratched]} />);
+    expect(part('111', '.akc-place')).toBe('NQ');
   });
 
-  it('prints DQ with its reason for a disqualified dog, never EXC', () => {
+  it('prints DQ with its reason for a disqualified dog', () => {
     const disqualified = dog({
       id: 'dq1',
       armband: '110',
-      callName: 'Bruno',
-      ownerName: 'Sam Reyes',
       resultText: 'disqualified',
       searchTimeSeconds: 12,
-      totalFaults: 0,
       resultReason: 'Attacked a person in the search area',
     });
-    render(<ResultCatalog {...akcProps} entries={[...entries, disqualified]} />);
-    const row = within(rowFor('110'));
-    expect(row.getByText(/^DQ/)).toBeInTheDocument();
-    expect(row.queryByText(/^EXC/)).not.toBeInTheDocument();
-    expect(row.getByText('Attacked a person in the search area')).toBeInTheDocument();
-    // The excused dog beside it still prints EXC.
-    expect(within(rowFor('104')).getByText(/^EXC/)).toBeInTheDocument();
-  });
-
-  it('prints ABS for an absent dog with no time or faults', () => {
-    render(<ResultCatalog {...akcProps} />);
-    const cells = within(rowFor('105')).getAllByRole('cell');
-    expect(cells.map(cell => cell.textContent)).toContain('ABS');
-    expect(cells[6]).toHaveTextContent('');
-    expect(cells[7]).toHaveTextContent('');
-  });
-
-  it('prints AIS and AJC for the two withdrawal reasons, and WD for a pull', () => {
-    render(<ResultCatalog {...akcProps} />);
-    expect(within(rowFor('106')).getByText('AIS')).toBeInTheDocument();
-    expect(within(rowFor('107')).getByText('AJC')).toBeInTheDocument();
-    expect(within(rowFor('108')).getByText('WD')).toBeInTheDocument();
-    expect(within(rowFor('108')).queryByText('AIS')).not.toBeInTheDocument();
+    render(<ResultCatalog {...akcProps} entries={[disqualified]} />);
+    expect(part('110', '.akc-place')).toBe('DQ');
+    expect(part('110', '.akc-status')).toBe('Disqualified: Attacked a person in the search area');
   });
 
   it('prints a blank where a dog or owner field was not read, never a guess', () => {
@@ -289,22 +317,42 @@ describe('ResultCatalog on an AKC show (marked catalog)', () => {
         entries={[dog({ id: 'bare', armband: '110', callName: 'Nova', resultText: 'nq' })]}
       />
     );
-    const cells = within(rowFor('110')).getAllByRole('cell');
-    expect(cells[1]).toHaveTextContent('');
-    expect(cells[2]).toHaveTextContent('');
-    expect(cells[3]).toHaveTextContent('Call: Nova');
-    expect(cells[5]).toHaveTextContent('');
+    const cells = [...blockFor('110').querySelector('.akc-grid')!.children].map(
+      cell => cell.textContent
+    );
+    // registration, registered name, DOB, sex, owner and address are all blank.
+    for (const index of [1, 2, 5, 6, 9, 11]) expect(cells[index]).toBe('');
+    expect(cells[3]).toBe('Nova');
   });
 
-  it("prints the judge's initials box once, in the repeating footer, with no signature line", () => {
-    const { container } = render(<ResultCatalog {...akcProps} />);
-    expect(screen.getAllByText("Judge's initials")).toHaveLength(1);
-    // The <tfoot> of the single catalog table is what repeats on every printed page.
-    const table = container.querySelector('table.catalog-akc-table')!;
-    expect(table.querySelectorAll('tfoot')).toHaveLength(1);
-    expect(table.querySelector('tfoot')).toHaveTextContent("Judge's initials");
-    expect(table.querySelector('tfoot .catalog-initials-box')).not.toBeNull();
-    expect(container.querySelectorAll('table')).toHaveLength(1);
+  it('starts each class on its own pages with an initials line and page numbers', () => {
+    const many = Array.from({ length: 14 }, (_, index) =>
+      dog({ id: `m${index}`, armband: String(200 + index), resultText: 'nq' })
+    );
+    const { container } = render(
+      <ResultCatalog
+        {...akcProps}
+        entries={[...many, dog({ id: 'other', armband: '300', classId: 'c2' })]}
+        allClasses={[
+          ...akcProps.allClasses!,
+          { id: 'c2', trialId: 't1', element: 'Container', level: 'Novice', judgeName: 'Ann Ide' },
+        ]}
+      />
+    );
+    const pages = [...container.querySelectorAll('.akc-page')];
+    // Container sorts first (1 dog); Buried's 14 dogs take three pages.
+    expect(pages.map(page => page.querySelectorAll('.akc-dog').length)).toEqual([1, 6, 6, 2]);
+    expect(pages.map(page => page.querySelector('.akc-page-number')!.textContent)).toEqual([
+      'Page 1 of 4',
+      'Page 2 of 4',
+      'Page 3 of 4',
+      'Page 4 of 4',
+    ]);
+    for (const page of pages) {
+      expect(page.querySelector('.akc-foot')).toHaveTextContent('Initials');
+      expect(page.querySelector('.akc-foot .akc-initials')).not.toBeNull();
+      expect(facts(page)).toHaveProperty('Element');
+    }
     expect(screen.queryByText(/Judge.?s Signature/i)).not.toBeInTheDocument();
   });
 
@@ -319,13 +367,13 @@ describe('ResultCatalog on an AKC show (marked catalog)', () => {
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
       'UKC Nosework Show Results'
     );
-    expect(screen.queryByText('Date of Birth')).not.toBeInTheDocument();
+    expect(screen.queryByText('DOB:')).not.toBeInTheDocument();
     // UKC/ASCA sign-off is out of MYK9-1009's scope: the per-class signature stays.
-    expect(screen.queryByText("Judge's initials")).not.toBeInTheDocument();
+    expect(document.querySelector('.akc-initials')).toBeNull();
     expect(screen.getAllByText("Judge's Signature:")).toHaveLength(1);
   });
 
-  it('names the trial and date in each class header on a multi-trial show', () => {
+  it('names the trial and date on each class page on a multi-trial show', () => {
     render(
       <ResultCatalog
         {...akcProps}
@@ -349,10 +397,9 @@ describe('ResultCatalog on an AKC show (marked catalog)', () => {
         ]}
       />
     );
-    const headings = screen.getAllByRole('heading', { level: 2 }).map(h => h.textContent);
-    expect(headings).toEqual([
-      '1 — 11/7/2026 — Container Novice A',
-      'Sunday Trial — 11/8/2026 — Container Novice',
+    expect(classPages()).toEqual([
+      '1 | 11/7/2026 | Container | Novice | A',
+      'Sunday Trial | 11/8/2026 | Container | Novice | -',
     ]);
   });
 
@@ -372,13 +419,13 @@ describe('ResultCatalog on an AKC show (marked catalog)', () => {
         ]}
       />
     );
-    expect(within(rowFor('301')).getByText('No address on file')).toBeInTheDocument();
-    expect(within(rowFor('302')).queryByText('No address on file')).not.toBeInTheDocument();
-    expect(within(rowFor('303')).queryByText('No address on file')).not.toBeInTheDocument();
+    expect(within(blockFor('301')).getByText('No address on file')).toBeInTheDocument();
+    expect(within(blockFor('302')).queryByText('No address on file')).not.toBeInTheDocument();
+    expect(within(blockFor('303')).queryByText('No address on file')).not.toBeInTheDocument();
   });
 
   it('prints the top notice only when the owner and date-of-birth read did not complete', () => {
-    const notice = /could not be loaded — reprint when online before sending to AKC/;
+    const notice = /could not be loaded. Reprint when online before sending to AKC/;
     const { rerender } = render(
       <ResultCatalog {...akcProps} catalogProfilesReadComplete={false} />
     );
@@ -402,11 +449,10 @@ describe('ResultCatalog on an AKC show (marked catalog)', () => {
         ]}
       />
     );
-    const headings = screen.getAllByRole('heading', { level: 2 }).map(h => h.textContent);
-    expect(headings).toEqual([
-      '1 — 4/12/2026 — Container Novice A',
-      '1 — 4/12/2026 — Container Master',
-      '1 — 4/12/2026 — Buried Novice A',
+    expect(classPages()).toEqual([
+      '1 | 4/12/2026 | Container | Novice | A',
+      '1 | 4/12/2026 | Container | Master | -',
+      '1 | 4/12/2026 | Buried | Novice | A',
     ]);
   });
 
@@ -420,7 +466,7 @@ describe('ResultCatalog on an AKC show (marked catalog)', () => {
         ]}
       />
     );
-    expect(screen.getByText('Call: Kept')).toBeInTheDocument();
-    expect(within(rowFor('102')).getByText('WD')).toBeInTheDocument();
+    expect(screen.getByText('Kept')).toBeInTheDocument();
+    expect(part('102', '.akc-place')).toBe('WD');
   });
 });

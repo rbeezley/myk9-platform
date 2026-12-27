@@ -19,7 +19,7 @@ export function resolveHandlerJunior(
   e: ReportDbEntry,
   identity: { name: string | null },
   trial?: DbTrial
-): Pick<ReportEntry, 'handlerIsJunior'> {
+): Pick<ReportEntry, 'handlerIsJunior' | 'juniorHandlerNumber'> {
   if (!trial) return {};
   const person = e.handler_person;
   if (!person) return {};
@@ -37,5 +37,9 @@ export function resolveHandlerJunior(
 
   // Only an affirmative true marks. false (adult) and null (no date of birth,
   // an ASCA trial, a date after the trial) print the plain name.
-  return handlerPerson.is_junior === true ? { handlerIsJunior: true } : {};
+  return {
+    ...(handlerPerson.is_junior === true ? { handlerIsJunior: true } : {}),
+    // MYK9-3646: the database gives a number only for a recorded junior at an AKC trial.
+    ...(handlerPerson.junior_number ? { juniorHandlerNumber: handlerPerson.junior_number } : {}),
+  };
 }

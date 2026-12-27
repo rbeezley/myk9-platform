@@ -120,6 +120,7 @@ function TrialPacketBody({ showId, trialId }: { showId: string; trialId: string 
     show: currentShow,
     trialId,
     classId: 'all',
+    catalogNumbers: false,
   });
   const readiness = resolvePrintReadiness(dataState, 'ready');
   // The rows the sheets print from, which are also the rows the PDF below is built from.

@@ -33,7 +33,6 @@ const ALLOWLIST: Record<string, string> = {
   'components/reports/labels/ResultLabelCell.tsx':
     'Printed result label. The on-screen preview draws this same cell on the white label sheet, so it shows exactly what prints.',
   'components/reports/AKCScentWorkTransferFormPreview.tsx': PRINTED_DOCUMENT,
-  'components/reports/AkcMarkedCatalogClass.tsx': PRINTED_DOCUMENT,
   'components/reports/FinancialReport.tsx': PRINTED_DOCUMENT,
   'components/reports/HighInTrialReport.tsx': PRINTED_DOCUMENT,
   'components/reports/ResultCatalog.tsx': PRINTED_DOCUMENT,

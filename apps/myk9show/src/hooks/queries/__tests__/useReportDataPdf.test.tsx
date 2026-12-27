@@ -165,9 +165,12 @@ describe('useReportData cached-row PDF integration', () => {
       source: 'device',
     });
 
-    const { result } = renderHook(() => useReportData({ show, trialId: 'all', classId: 'all' }), {
-      wrapper: createWrapper(),
-    });
+    const { result } = renderHook(
+      () => useReportData({ show, trialId: 'all', classId: 'all', catalogNumbers: false }),
+      {
+        wrapper: createWrapper(),
+      }
+    );
 
     await waitFor(() => expect(result.current.dataState).toBe('ready'));
     expect(result.current.registrationsReadComplete).toBe(false);
@@ -199,7 +202,7 @@ describe('useReportData cached-row PDF integration', () => {
     });
 
     const { result } = renderHook(
-      () => useReportData({ show, trialId: 'trial-1', classId: 'class-1' }),
+      () => useReportData({ show, trialId: 'trial-1', classId: 'class-1', catalogNumbers: false }),
       { wrapper: createWrapper() }
     );
 

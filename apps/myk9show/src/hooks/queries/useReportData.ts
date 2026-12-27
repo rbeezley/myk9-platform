@@ -22,6 +22,11 @@ export interface UseReportDataOptions {
   show: Show | null;
   trialId: string | 'all';
   classId: string | 'all';
+  /**
+   * MYK9-3646: true when this caller can print the results catalog, the one report with JH #.
+   * Required so a new print path has to answer.
+   */
+  catalogNumbers: boolean;
 }
 
 /**
@@ -46,12 +51,15 @@ export { hydrateHandlerJuniorProfilesForTest } from './reportEntryHydration';
  * Fetches trials, classes, and entries for report generation.
  * Show data comes from the store (already loaded via replication).
  */
-export function useReportData({ show, trialId, classId }: UseReportDataOptions) {
+export function useReportData({ show, trialId, classId, catalogNumbers }: UseReportDataOptions) {
   const showId = show?.id ?? '';
   const queryClient = useQueryClient();
   const reportQueryKey = useMemo(
-    () => queryKeys.reportData(showId, trialId, classId),
-    [classId, showId, trialId]
+    () => [
+      ...queryKeys.reportData(showId, trialId, classId),
+      ...(catalogNumbers ? (['catalog-numbers'] as const) : []),
+    ],
+    [catalogNumbers, classId, showId, trialId]
   );
 
   // Set by a replica notice, consumed by the next entries read. See below.
@@ -132,6 +140,7 @@ export function useReportData({ show, trialId, classId }: UseReportDataOptions) 
           // (already date-sorted upstream) only for a Show snapshot cached
           // before displayOrder started round-tripping.
           display_order: trial.displayOrder ?? index + 1,
+          event_number: trial.eventNumber ?? null,
         }))
       : undefined;
   const selectedTrialIsInShow =
@@ -150,7 +159,7 @@ export function useReportData({ show, trialId, classId }: UseReportDataOptions) 
     queryFn: () => {
       const replicaNoticed = replicaNoticedRef.current;
       replicaNoticedRef.current = false;
-      return readReportEntries({ showId, trialId, classId, replicaNoticed });
+      return readReportEntries({ showId, trialId, classId, replicaNoticed, catalogNumbers });
     },
     enabled:
       selectedTrialIsInShow &&

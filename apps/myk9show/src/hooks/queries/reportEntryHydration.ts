@@ -27,16 +27,22 @@ export interface HydratedReportEntries {
  */
 type HandlerJuniorRead = Awaited<ReturnType<typeof loadEntryHandlerJuniorFlags>>;
 
+export interface ReportHydrationOptions {
+  /** MYK9-3646: also read the JH # the AKC results catalog prints. */
+  catalogNumbers?: boolean;
+}
+
 /** The network half: keyed on each entry's own id and handler id, so it needs nothing from the other lookups. */
 async function fetchHandlerJuniorProfiles(
-  entries: ReportDbEntry[]
+  entries: ReportDbEntry[],
+  options?: ReportHydrationOptions
 ): Promise<HandlerJuniorRead | null> {
   const refs = entries.flatMap(entry => {
     const handlerId = (entry as { handler_id?: string | null }).handler_id;
     return handlerId && entry.id ? [{ entryId: entry.id, handlerId }] : [];
   });
   if (refs.length === 0) return null;
-  return loadEntryHandlerJuniorFlags(refs);
+  return loadEntryHandlerJuniorFlags(refs, options);
 }
 
 function applyHandlerJuniorProfiles(
@@ -61,6 +67,7 @@ function applyHandlerJuniorProfiles(
         first_name: profile.firstName,
         last_name: profile.lastName,
         is_junior: profile.isJunior,
+        ...(profile.juniorNumber ? { junior_number: profile.juniorNumber } : {}),
       },
     };
   });
@@ -73,9 +80,10 @@ function applyHandlerJuniorProfiles(
  * on it the feature could go inert with the suite still green.
  */
 export const hydrateHandlerJuniorProfilesForTest = async (
-  entries: ReportDbEntry[]
+  entries: ReportDbEntry[],
+  options?: ReportHydrationOptions
 ): Promise<ReportDbEntry[]> =>
-  applyHandlerJuniorProfiles(entries, await fetchHandlerJuniorProfiles(entries));
+  applyHandlerJuniorProfiles(entries, await fetchHandlerJuniorProfiles(entries, options));
 
 /** The network half of the hydration: the three reads, keyed on the entries' own ids. */
 export interface ReportHydrationReads {
@@ -89,10 +97,11 @@ export interface ReportHydrationReads {
  * they start together and the wait is the slowest one, not the sum.
  */
 export async function fetchReportHydration(
-  entries: ReportDbEntry[]
+  entries: ReportDbEntry[],
+  options?: ReportHydrationOptions
 ): Promise<ReportHydrationReads> {
   const [handlerRead, catalogRead, registrationsRead] = await Promise.all([
-    fetchHandlerJuniorProfiles(entries),
+    fetchHandlerJuniorProfiles(entries, options),
     fetchCatalogDogProfiles(entries),
     fetchDogRegistrations(entries),
   ]);
@@ -126,7 +135,8 @@ export function applyReportHydration(
  * rows cannot diverge (MYK9-2103).
  */
 export async function hydrateReportEntries(
-  entries: ReportDbEntry[]
+  entries: ReportDbEntry[],
+  options?: ReportHydrationOptions
 ): Promise<HydratedReportEntries> {
-  return applyReportHydration(entries, await fetchReportHydration(entries));
+  return applyReportHydration(entries, await fetchReportHydration(entries, options));
 }

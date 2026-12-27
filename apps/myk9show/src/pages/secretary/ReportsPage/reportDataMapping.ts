@@ -402,6 +402,8 @@ export function buildShowReportProps({
     judgeName: resolveClassJudgeName(c, show.assignedJudges ?? []),
     // The AKC marked catalog prints each class's maximum time (MYK9-1009).
     timeLimitSeconds: c.time_limit_seconds,
+    timeLimitArea2Seconds: c.time_limit_area2_seconds,
+    timeLimitArea3Seconds: c.time_limit_area3_seconds,
   }));
 
   const showDates = formatShowDateRange(show.startDate, show.endDate) || undefined;

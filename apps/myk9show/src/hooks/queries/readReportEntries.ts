@@ -18,6 +18,8 @@ export interface ReadReportEntriesScope {
    * the bounded network refresh would itself write rows and notify again, forever.
    */
   replicaNoticed: boolean;
+  /** MYK9-3646: the AKC results catalog is what will print, so read its JH # too. */
+  catalogNumbers?: boolean;
 }
 
 /**
@@ -29,12 +31,14 @@ export interface ReadReportEntriesScope {
 export async function readReportEntries(
   scope: ReadReportEntriesScope
 ): Promise<HydratedReportEntries> {
-  const { showId, trialId, classId, replicaNoticed } = scope;
+  const { showId, trialId, classId, replicaNoticed, catalogNumbers = false } = scope;
+  const hydrate = (data: unknown) =>
+    hydrateReportEntries((data ?? []) as ReportDbEntry[], { catalogNumbers });
   const readEntries = async (): Promise<HydratedReportEntries> => {
     if (classId !== 'all') {
       const { data, error } = await getEntriesByClass(classId);
       if (error) throw error;
-      return hydrateReportEntries((data ?? []) as ReportDbEntry[]);
+      return hydrate(data);
     }
     // Staff reports use the same replication-backed scoped reads as class
     // reports. The exhibitor show read resolves release visibility online and
@@ -47,11 +51,11 @@ export async function readReportEntries(
     if (trialId === 'all') {
       const { data, error } = await getEntriesByShowFromReplication(showId);
       if (error) throw error;
-      return hydrateReportEntries((data ?? []) as ReportDbEntry[]);
+      return hydrate(data);
     }
     const { data, error } = await getEntriesByTrial(trialId);
     if (error) throw error;
-    return hydrateReportEntries((data ?? []) as ReportDbEntry[]);
+    return hydrate(data);
   };
 
   let revision = getHandlerPeopleHydrationRevision();

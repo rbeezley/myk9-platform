@@ -148,7 +148,7 @@ const baseProps: ReportProps = {
 
 function classFacts(container: HTMLElement): Record<string, string> {
   const facts: Record<string, string> = {};
-  container.querySelectorAll('.catalog-class-fact').forEach(fact => {
+  container.querySelectorAll('.akc-fact, .akc-total').forEach(fact => {
     facts[fact.querySelector('dt')?.textContent?.replace(/:\s*$/, '') ?? ''] =
       fact.querySelector('dd')?.textContent ?? '';
   });
@@ -170,23 +170,23 @@ describe('report counts match the AKC XML', () => {
   it('the Result Catalog header equals the XML', () => {
     const { container } = render(<ResultCatalog {...baseProps} />);
     const facts = classFacts(container);
-    expect(Number(facts.Entries)).toBe(xml.entries);
-    expect(Number(facts.Competing)).toBe(xml.starters);
+    expect(Number(facts.Entered)).toBe(xml.entries);
+    expect(Number(facts.Started)).toBe(xml.starters);
     expect(Number(facts.Withdrawn)).toBe(xml.withdrawals);
-    expect(Number(facts.Qualifying)).toBe(xml.qualifying);
+    expect(Number(facts.Qualified)).toBe(xml.qualifying);
   });
 
   it('the Result Catalog lists the withdrawn, pulled and absent dogs and marks them', () => {
     render(<ResultCatalog {...baseProps} />);
-    const rowFor = (armband: string) =>
+    const resultFor = (armband: string) =>
       screen
-        .getAllByRole('cell')
-        .find(cell => cell.textContent === armband)!
-        .closest('tr')!;
-    expect(within(rowFor('103')).getByText('WD')).toBeInTheDocument();
-    expect(within(rowFor('104')).getByText('WD')).toBeInTheDocument();
-    expect(within(rowFor('105')).getByText('ABS')).toBeInTheDocument();
-    expect(screen.queryByText('Call: Moved')).not.toBeInTheDocument();
+        .getAllByTestId('akc-dog')
+        .find(block => block.querySelector('.akc-armband')?.textContent === armband)!
+        .querySelector('.akc-place')?.textContent;
+    expect(resultFor('103')).toBe('WD');
+    expect(resultFor('104')).toBe('WD');
+    expect(resultFor('105')).toBe('ABS');
+    expect(screen.queryByText('Moved')).not.toBeInTheDocument();
   });
 
   it('the non-AKC Result Catalog counts and marks the same way', () => {
@@ -245,8 +245,8 @@ describe('a held entry (awaiting a registration number)', () => {
     const xml = xmlCounts(withHeld);
     expect(xml.entries).toBe(4);
     const { container } = render(<ResultCatalog {...baseProps} entries={withHeld} />);
-    expect(screen.queryByText('Call: Holly')).not.toBeInTheDocument();
-    expect(Number(classFacts(container).Entries)).toBe(3);
+    expect(screen.queryByText('Holly')).not.toBeInTheDocument();
+    expect(Number(classFacts(container).Entered)).toBe(3);
     render(<TrialSecretaryCertification {...baseProps} entries={withHeld} />);
     expect(within(statRow(/Total Entries/i)).getByText(String(xml.entries))).toBeInTheDocument();
     expect(within(statRow(/Total Runs/i)).getByText(String(xml.starters))).toBeInTheDocument();

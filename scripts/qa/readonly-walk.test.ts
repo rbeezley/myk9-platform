@@ -37,6 +37,7 @@ describe('decideRequest: what a read-only walk may send', () => {
     ['POST', '/rest/v1/rpc/club_first_show_state'],
     ['POST', '/rest/v1/rpc/entry_results_changed_since'],
     ['POST', '/rest/v1/rpc/recorded_entry_handler_junior_flags'],
+    ['POST', '/rest/v1/rpc/catalog_junior_handler_numbers'],
     // club-admin panels (MYK9-1980): STABLE in the live catalog, one overload each
     ['POST', '/rest/v1/rpc/get_club_show_managers'],
     ['POST', '/rest/v1/rpc/list_club_membership_requests'],

@@ -365,11 +365,13 @@ describe('ReportPreview', () => {
 
     await waitFor(() => {
       const text = iframe.contentDocument?.body.textContent ?? '';
-      expect(text).toContain('Buried Novice');
+      expect(text).toContain('Element:Buried');
+      expect(text).toContain('Level:Novice');
       expect(text).toContain('Scout');
-      expect(text).toContain("Judge's initials");
+      expect(text).toContain('Initials');
       expect(text).not.toContain("Judge's Signature");
-      expect(text).not.toContain('Interior Advanced');
+      expect(text).not.toContain('Element:Interior');
+      expect(text).not.toContain('Level:Advanced');
       expect(text).not.toContain('Riley');
     });
   });

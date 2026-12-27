@@ -118,7 +118,7 @@ function ClassPrintPanelBody({
     isLoading,
     isError,
     refetch,
-  } = useReportData({ show: currentShow, trialId, classId });
+  } = useReportData({ show: currentShow, trialId, classId, catalogNumbers: false });
   const frames = useMemo(
     () => new Map(items.map(item => [item.reportId, createRef<HTMLIFrameElement>()] as const)),
     [items]

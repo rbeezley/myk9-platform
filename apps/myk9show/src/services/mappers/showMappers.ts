@@ -148,6 +148,8 @@ export const mapDatabaseToShow = (
       // from a cached show detail (useReportData) sorts same-day trials the
       // same way instead of falling back to UUID order.
       displayOrder: (trialObj.display_order ?? trialObj.displayOrder ?? null) as number | null,
+      eventNumber: (trialObj.event_number ?? trialObj.eventNumber ?? undefined) as
+        string | undefined,
       // `undefined` when the read did not embed classes (the guest Browse
       // query leaves them out), `[]` only when it did and found none. Reading
       // "not fetched" as "none" labelled every open show "Classes Not Ready"
@@ -611,6 +613,7 @@ export const mapReplicatedTrialToRow = (
     max_total_entries: 'maxTotalEntries',
     max_entries_per_handler: 'maxEntriesPerHandler',
     display_order: 'displayOrder',
+    event_number: 'eventNumber',
   }),
   class: classes.map(mapReplicatedClassToRow),
 });

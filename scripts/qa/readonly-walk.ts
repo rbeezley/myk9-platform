@@ -100,6 +100,8 @@ export const WALK_READ_ONLY_RPCS: ReadonlySet<string> = new Set([
   // 20260924231700_myk9_664_people_private.sql (a SQL SELECT of the stored flag;
   // its sibling recompute_entry_handler_junior_flags writes and stays refused)
   'recorded_entry_handler_junior_flags',
+  // 20261227043700_myk9_3646_catalog_junior_numbers.sql (STABLE SQL SELECT)
+  'catalog_junior_handler_numbers',
   // 20261022035300_myk9_1311_show_entry_counts.sql
   'get_show_entry_counts',
   // 20261004181900_myk9_1008_show_requires_club.sql

@@ -28,6 +28,8 @@ export interface EntryHandlerJunior {
   lastName: string | null;
   /** Recorded at entry: true = junior at this entry's trial, false = adult, null = unknown. */
   isJunior: boolean | null;
+  /** MYK9-3646: AKC junior handler number; null when none, adult, or not readable. */
+  juniorNumber: string | null;
 }
 
 export interface EntryHandlerJuniorResult {
@@ -42,7 +44,8 @@ export interface EntryHandlerRef {
 }
 
 export async function loadEntryHandlerJuniorFlags(
-  entries: readonly EntryHandlerRef[]
+  entries: readonly EntryHandlerRef[],
+  { catalogNumbers = false }: { catalogNumbers?: boolean } = {}
 ): Promise<EntryHandlerJuniorResult> {
   const refs = entries.filter(ref => ref.entryId && ref.handlerId);
   if (refs.length === 0) return { byEntryId: new Map(), readComplete: true };
@@ -98,13 +101,35 @@ export async function loadEntryHandlerJuniorFlags(
     }
   }
 
+  // MYK9-3646: the catalog's JH #, asked for only by the results catalog. A failed
+  // read leaves the line blank to write in and does not mark the junior read incomplete.
+  const numbersByEntryId = new Map<string, { handlerId: string; number: string }>();
+  for (const batch of chunk(catalogNumbers ? refs.map(ref => ref.entryId) : [], ID_CHUNK_SIZE)) {
+    try {
+      const { data } = await supabase.rpc('catalog_junior_handler_numbers', {
+        p_entry_ids: batch,
+      });
+      for (const row of data ?? []) {
+        numbersByEntryId.set(row.entry_id, {
+          handlerId: row.handler_id,
+          number: row.junior_handler_number,
+        });
+      }
+    } catch {
+      // Offline: the line stays blank.
+    }
+  }
+
   const byEntryId = new Map<string, EntryHandlerJunior>();
   for (const ref of refs) {
     const name = namesByPersonId.get(ref.handlerId);
     if (!name) continue;
+    // Only the number of the handler this device prints (MYK9-3646).
+    const found = numbersByEntryId.get(ref.entryId);
     byEntryId.set(ref.entryId, {
       ...name,
       isJunior: flagsByEntryId.get(ref.entryId) ?? null,
+      juniorNumber: found?.handlerId === ref.handlerId ? found.number : null,
     });
   }
 

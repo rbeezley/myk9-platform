@@ -41,6 +41,7 @@ export function applyCatalogDogProfiles(
       dog: {
         ...dog,
         ...(profile.dateOfBirth ? { date_of_birth: profile.dateOfBirth } : {}),
+        ...(profile.sex ? { sex: profile.sex } : {}),
         ...(profile.owner
           ? {
               owner: {

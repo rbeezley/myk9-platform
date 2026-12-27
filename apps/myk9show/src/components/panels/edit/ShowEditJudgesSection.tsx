@@ -165,7 +165,7 @@ export function ShowEditJudgesSection({
                                   const parts: string[] = [q.organization];
                                   if (q.judgeNumber) parts.push(`#${q.judgeNumber}`);
                                   if (q.showTypes?.length)
-                                    parts.push(`— ${q.showTypes.join(', ')}`);
+                                    parts.push(`· ${q.showTypes.join(', ')}`);
                                   return parts.join(' ');
                                 })
                                 .join('; ')}

@@ -638,6 +638,9 @@ const TIME_LABEL_BASELINE_MM = 26;
 const TIME_BOX_TOP_MM = 27;
 export const TIME_BOX_HEIGHT_MM = 11;
 const TIME_BOX_GAP_MM = 2;
+/** Gap between the single-area MM, SS and TT boxes, wide enough for `:` or `.`. */
+const TIME_SEPARATOR_GAP_MM = 5;
+const TIME_SEPARATOR_PT = 16;
 const SCORE_TEXT_PT = 9;
 const REASON_TEXT_PT = 8;
 
@@ -732,8 +735,9 @@ function renderReasonsRegion(doc: jsPDF, config: ScoresheetRegistryConfig, y0: n
 const TIME_REGION_MAX_BOXES = 5;
 
 /**
- * One row of write-in boxes: `MM/SS/TT` for a single-area class, one box per
- * area plus `Total` otherwise. `areaCount` is the SAME clamp
+ * One row of write-in boxes: `MM : SS . TT` for a single-area class, one box
+ * per area plus `Total` otherwise, each with the same `:` and `.` printed
+ * inside so a written time reads one way only. `areaCount` is the SAME clamp
  * `formatClassTimeLimits` uses (`resolveAreaCount`), reused via
  * `page.context.areaCount` rather than recomputed here.
  *
@@ -753,14 +757,28 @@ function renderTimeRegion(doc: jsPDF, areaCount: number, y0: number): void {
     const hiddenCount = labels.length - 1 - shownAreas.length;
     labels = [...shownAreas, `+${hiddenCount}`, 'Total'];
   }
-  const boxWidth = (region.width - 4 - TIME_BOX_GAP_MM * (labels.length - 1)) / labels.length;
+  const splitTime = areaCount <= 1;
+  const gap = splitTime ? TIME_SEPARATOR_GAP_MM : TIME_BOX_GAP_MM;
+  const boxWidth = (region.width - 4 - gap * (labels.length - 1)) / labels.length;
+  const separatorY = y0 + TIME_BOX_TOP_MM + TIME_BOX_HEIGHT_MM - 3.5;
+  const printSeparator = (mark: string, x: number) => {
+    doc.setFontSize(TIME_SEPARATOR_PT);
+    doc.text(mark, x, separatorY, { align: 'center' });
+    doc.setFontSize(REASON_TEXT_PT);
+  };
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(REASON_TEXT_PT);
   labels.forEach((label, index) => {
-    const x = region.x + 2 + index * (boxWidth + TIME_BOX_GAP_MM);
+    const x = region.x + 2 + index * (boxWidth + gap);
     doc.text(label, x, y0 + TIME_LABEL_BASELINE_MM);
     doc.setDrawColor(90, 90, 90);
     doc.rect(x, y0 + TIME_BOX_TOP_MM, boxWidth, TIME_BOX_HEIGHT_MM);
+    if (splitTime) {
+      if (index > 0) printSeparator(index === 1 ? ':' : '.', x - gap / 2);
+    } else {
+      printSeparator(':', x + boxWidth / 3);
+      printSeparator('.', x + (boxWidth * 2) / 3);
+    }
   });
 }
 

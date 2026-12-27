@@ -772,6 +772,18 @@ describe('scoresheet per-dog block', () => {
     }
   );
 
+  it.each([
+    // One area: one time, separated between its MM, SS and TT boxes.
+    [1, 1],
+    // Three areas: every area box and the total carries its own separators.
+    [3, 4],
+  ])('prints the time separators on every dog block for a %i-area class', (numAreas, times) => {
+    const { texts } = renderPageOfKind('score-recording', {}, { numAreas });
+    const dogs = 2;
+    expect(texts.filter(text => text === ':')).toHaveLength(times * dogs);
+    expect(texts.filter(text => text === '.')).toHaveLength(times * dogs);
+  });
+
   it('keeps the multi-area time row inside the block height', () => {
     // The time boxes must fit the height the reason lists already set, or
     // pagination silently overflows for 3-area classes only.

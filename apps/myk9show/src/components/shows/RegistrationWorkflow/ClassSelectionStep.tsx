@@ -17,6 +17,7 @@ import type { EnsureCartResult } from '@/store/cartStore.types';
 import { useAuthContext } from '@/hooks/useAuthContext';
 import { useExhibitorProfile } from '@/hooks/useExhibitorProfile';
 import { useClassAvailability } from '@/hooks/useClassAvailability';
+import { useStaffCapacity } from '@/hooks/queries/useStaffCapacity';
 import { useReplicationSync } from '@/hooks/useReplicationSync';
 import { toast } from 'sonner';
 import { HandlerClashSection } from './HandlerClashSection';
@@ -53,6 +54,7 @@ import {
   eitherLooksFull,
   hasUnansweredFullChoice,
   setFullClassChoice,
+  classesForStaff,
   useDeviceAvailability,
   withDefaultFullChoice,
   withThisEntryCounted,
@@ -368,10 +370,20 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
     selectedDogs,
     (savesOnDevice || dogUnsent) && !drawEntry
   );
+  // Staff are held to other spots than an online entry is, so theirs are counted on their own.
+  const countsForStaff = isStaffWorkflow && !drawEntry;
+  const staffCapacity = useStaffCapacity(showId, countsForStaff);
+  const countedClasses = useMemo(
+    () =>
+      countsForStaff
+        ? classesForStaff(availabilityClasses, staffCapacity.limits)
+        : availabilityClasses,
+    [countsForStaff, availabilityClasses, staffCapacity.limits]
+  );
   const availabilityMap = useMemo(
     () =>
       buildAvailabilityMap(
-        availabilityClasses.map(cls => ({
+        countedClasses.map(cls => ({
           ...cls,
           isFull: cls.isFull && !drawEntry,
           // An older answer still says what was full, but nobody can join a waitlist offline.
@@ -379,21 +391,14 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
           countedOnDevice: savesOnDevice,
         }))
       ),
-    [savesOnDevice, availabilityClasses, drawEntry]
+    [savesOnDevice, countedClasses, drawEntry]
   );
   const serverAvailability = useMemo<AvailabilityLookup>(
     () =>
-      isStaffWorkflow && !drawEntry
-        ? withThisEntryCounted(availabilityMap, availabilityClasses, classSelections, selectedDogs)
+      staffCapacity.limits && countsForStaff
+        ? withThisEntryCounted(availabilityMap, staffCapacity.limits, classSelections, selectedDogs)
         : (_dogId, classId) => availabilityMap.get(classId),
-    [
-      isStaffWorkflow,
-      drawEntry,
-      availabilityMap,
-      availabilityClasses,
-      classSelections,
-      selectedDogs,
-    ]
+    [countsForStaff, staffCapacity.limits, availabilityMap, classSelections, selectedDogs]
   );
   const availabilityOf = !deviceAvailability
     ? serverAvailability
@@ -402,7 +407,7 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
       : eitherLooksFull(serverAvailability, deviceAvailability);
 
   const availabilityUnreadable = isAvailabilityUnreadable({
-    isLoading: availabilityLoading,
+    isLoading: availabilityLoading || staffCapacity.isLoading,
     rowCount: deviceAvailability && savesOnDevice ? showClassIds.length : availabilityMap.size,
   });
 
@@ -496,8 +501,8 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
 
   const getEnrichContext = (): EnrichContext => ({
     availabilityOf,
-    availabilityClasses,
-    availabilityLoading,
+    availabilityClasses: countedClasses,
+    availabilityLoading: availabilityLoading || staffCapacity.isLoading,
     cartItems,
     classSelections,
     isStaff,

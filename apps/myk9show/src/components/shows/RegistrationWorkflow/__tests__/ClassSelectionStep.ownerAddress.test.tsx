@@ -40,6 +40,21 @@ const {
 }));
 
 vi.mock('@/hooks/useClassAvailability', () => ({ useClassAvailability: mockUseClassAvailability }));
+// The staff counts (MYK9-3666) agree with the availability row: each class full or not.
+vi.mock('@/hooks/queries/useStaffCapacity', () => ({
+  useStaffCapacity: () => {
+    const { classes } = mockUseClassAvailability() as {
+      classes: { classId: string; isFull: boolean }[];
+    };
+    return {
+      isLoading: false,
+      limits: {
+        spotsLeft: new Map(classes.map(cls => [cls.classId, cls.isFull ? 0 : 5])),
+        limitsOf: new Map(classes.map(cls => [cls.classId, new Set([cls.classId])])),
+      },
+    };
+  },
+}));
 vi.mock('@/hooks/useDogStoreCompat', () => ({ useDogStoreCompat: mockUseDogStoreCompat }));
 vi.mock('@/store/showStore', () => ({ useShowStore: mockUseShowStore }));
 vi.mock('@/store/trialStore', () => ({ useTrialStore: mockUseTrialStore }));

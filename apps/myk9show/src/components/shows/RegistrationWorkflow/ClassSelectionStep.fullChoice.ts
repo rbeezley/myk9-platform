@@ -5,18 +5,22 @@
  */
 import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import type { ClassAvailability } from '@/hooks/useClassAvailability';
 import {
-  countLines,
+  countEntry,
+  isJudgeDayFull,
+  type CapacityLimits,
+  type CapacitySelection,
+} from '@/features/registration/entryCapacity';
+import {
   countOfflineEntry,
   loadOfflineCapacityCounts,
-  type OfflineCapacitySelection,
 } from '@/features/registration/offlineCapacityOverride';
 import {
   makeHandlerKey,
   type ClassSelectionData,
   type FullClassChoice,
 } from '@/types/show-registration-types';
+import type { ClassAvailability } from '@/hooks/useClassAvailability';
 import type { ClassAvailabilityEntry } from './ClassSelectionStep.availability';
 
 /** What is known about one class for one dog. */
@@ -100,7 +104,7 @@ export function hasUnansweredFullChoice(
 function entryLines(
   selections: readonly ClassSelectionData[],
   selectedDogs: readonly string[]
-): OfflineCapacitySelection[] {
+): CapacitySelection[] {
   return selections
     .filter(selection => selectedDogs.includes(selection.dogId))
     .flatMap(({ dogId, selectedClasses }) =>
@@ -114,56 +118,33 @@ function entryLines(
     );
 }
 
-type ServerCounts = Pick<
-  ClassAvailability,
-  | 'classId'
-  | 'isFull'
-  | 'entryLimit'
-  | 'currentEntries'
-  | 'judgeId'
-  | 'judgeDayAvailable'
-  | 'trialDate'
-  | 'showRemaining'
->;
-
 /**
- * The server's spots left, less the ones this entry takes: the class, its judge's day and the show.
- * Two dogs cannot both be shown the last one.
+ * The show's classes with fullness as staff are held to it. Nothing while the staff counts are not
+ * known: the step then says availability is unknown, never that a class is open.
  */
+export function classesForStaff(
+  classes: readonly ClassAvailability[],
+  limits: CapacityLimits | undefined
+): ClassAvailability[] {
+  if (!limits) return [];
+  const { isFull } = countEntry(limits, []);
+  return classes
+    .filter(cls => limits.limitsOf.has(cls.classId))
+    .map(cls => ({
+      ...cls,
+      isFull: isFull(cls.classId),
+      judgeDayFull: isJudgeDayFull(limits, cls.classId),
+    }));
+}
+
+/** The server's fullness less the spots this entry takes: two dogs cannot both get the last one. */
 export function withThisEntryCounted(
   known: ReadonlyMap<string, ClassAvailabilityEntry>,
-  serverCounts: readonly ServerCounts[],
+  limits: CapacityLimits,
   selections: readonly ClassSelectionData[],
   selectedDogs: readonly string[]
 ): AvailabilityLookup {
-  const countsById = new Map(serverCounts.map(cls => [cls.classId, cls]));
-  const classTaken = new Map<string, number>();
-  const judgeDayTaken = new Map<string, number>();
-  let showTaken = 0;
-  const judgeDayOf = (cls: ServerCounts) =>
-    cls.judgeId ? `${cls.judgeId}|${cls.trialDate}` : undefined;
-  const { overrides, isFull } = countLines(entryLines(selections, selectedDogs), {
-    isFull: classId => {
-      const cls = countsById.get(classId);
-      if (!cls) return false;
-      const judgeDay = judgeDayOf(cls);
-      const judgeTaken = judgeDay ? (judgeDayTaken.get(judgeDay) ?? 0) : 0;
-      return (
-        cls.isFull ||
-        (cls.entryLimit > 0 &&
-          cls.currentEntries + (classTaken.get(classId) ?? 0) >= cls.entryLimit) ||
-        (judgeTaken > 0 && judgeTaken >= cls.judgeDayAvailable) ||
-        (typeof cls.showRemaining === 'number' && showTaken >= cls.showRemaining)
-      );
-    },
-    take: classId => {
-      showTaken += 1;
-      classTaken.set(classId, (classTaken.get(classId) ?? 0) + 1);
-      const cls = countsById.get(classId);
-      const judgeDay = cls && judgeDayOf(cls);
-      if (judgeDay) judgeDayTaken.set(judgeDay, (judgeDayTaken.get(judgeDay) ?? 0) + 1);
-    },
-  });
+  const { overrides, isFull } = countEntry(limits, entryLines(selections, selectedDogs));
   return (dogId, classId) => {
     const entry = known.get(classId);
     if (!entry || entry.isFull) return entry;

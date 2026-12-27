@@ -8,18 +8,15 @@ import { getPullableEntries } from '@/services/database/day-of-operations/scratc
 import {
   countOfflineEntry,
   loadOfflineCapacityCounts,
-  type OfflineCapacitySelection,
 } from '@/features/registration/offlineCapacityOverride';
+import type { CapacitySelection } from '@/features/registration/entryCapacity';
 import {
   replicatedClassesTable,
   replicatedEntriesTable,
   replicatedTrialsTable,
 } from '@/services/replication';
 
-const loadOfflineCapacityOverrides = async (
-  showId: string,
-  selections: OfflineCapacitySelection[]
-) => {
+const loadOfflineCapacityOverrides = async (showId: string, selections: CapacitySelection[]) => {
   const classIds = selections.map(selection => selection.classId);
   const counts = await loadOfflineCapacityCounts(showId, classIds);
   return countOfflineEntry({ ...counts, selections }).overrides;

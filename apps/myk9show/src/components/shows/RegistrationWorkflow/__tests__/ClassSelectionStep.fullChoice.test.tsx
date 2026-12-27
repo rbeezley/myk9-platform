@@ -11,6 +11,7 @@ import type { ClassSelectionData } from '@/types/show-registration-types';
 
 const mocks = vi.hoisted(() => ({
   availability: vi.fn(),
+  staffCapacity: vi.fn(),
   deviceCounts: vi.fn(),
   unsentDog: vi.fn(),
 }));
@@ -35,6 +36,7 @@ vi.mock('@/features/registration/entrySaveTarget', async importOriginal => ({
   useHasUnsentDog: (_dogIds: string[], enabled: boolean) => enabled && mocks.unsentDog(),
 }));
 vi.mock('@/hooks/useClassAvailability', () => ({ useClassAvailability: mocks.availability }));
+vi.mock('@/hooks/queries/useStaffCapacity', () => ({ useStaffCapacity: mocks.staffCapacity }));
 vi.mock('@/hooks/useDogStoreCompat', () => ({
   useDogStoreCompat: () => ({
     dogs: [
@@ -90,41 +92,75 @@ vi.mock('@/hooks/useReplicationSync', () => ({
   }),
 }));
 
+import { staffLimitsFromServer } from '@/features/registration/entryCapacity';
 import { ClassSelectionStep } from '@/components/shows/RegistrationWorkflow/ClassSelectionStep';
 
-function serverSays(row: {
-  isFull: boolean;
-  allowsWaitlist: boolean;
-  currentEntries?: number;
-  judgeId?: string;
-  judgeDayAvailable?: number;
-  showRemaining?: number;
-}) {
+type JudgeDay = { judge: string; capacity: number; taken: number; mailIn?: number };
+
+/** One class as the server reports it: `left` is its own spots left, null for no limit. */
+interface ServerClass {
+  id?: string;
+  left?: number | null;
+  allowsWaitlist?: boolean;
+  judgeDays?: JudgeDay[];
+}
+
+function serverRows(classes: ServerClass[], showRemaining: number | null) {
+  return classes.flatMap(({ id = 'class-1', left = 8, allowsWaitlist = true, judgeDays = [] }) =>
+    (judgeDays.length ? judgeDays : [null]).map(day => ({
+      class_id: id,
+      class_max_entries: left === null ? 0 : 10,
+      class_entry_count: left === null ? 0 : 10 - left,
+      class_remaining: left,
+      class_full: left === 0,
+      allow_waitlist: allowsWaitlist,
+      self_service_block: null,
+      judge_id: day?.judge ?? null,
+      show_date: day ? TRIAL.trialDate : null,
+      day_capacity: day?.capacity ?? null,
+      day_taken: day?.taken ?? null,
+      day_mail_in_reserved: day?.mailIn ?? null,
+      day_remaining: day ? Math.max(0, day.capacity - day.taken - (day.mailIn ?? 0)) : null,
+      show_remaining: showRemaining,
+    }))
+  ) as unknown as Parameters<typeof staffLimitsFromServer>[0];
+}
+
+function serverHas(classes: ServerClass[], showRemaining: number | null = null) {
+  const rows = serverRows(classes, showRemaining);
+  mocks.staffCapacity.mockReturnValue({ limits: staffLimitsFromServer(rows), isLoading: false });
   mocks.availability.mockReturnValue({
-    classes: [
-      {
-        classId: 'class-1',
-        className: 'Interior Advanced',
-        element: 'Interior',
-        level: 'Advanced',
+    classes: classes.map(({ id = 'class-1', allowsWaitlist = true }, index) => {
+      const own = rows.filter(row => row.class_id === id);
+      const onlineDayLeft = own.map(row => row.day_remaining ?? Infinity);
+      return {
+        classId: id,
+        className: ['Interior Advanced', 'Container Novice'][index],
+        element: ['Interior', 'Container'][index],
+        level: ['Advanced', 'Novice'][index],
         section: null,
         status: 'upcoming',
         hasStarted: false,
         trialId: TRIAL.id,
         trialName: TRIAL.name,
         trialDate: TRIAL.trialDate,
-        entryLimit: 10,
-        currentEntries: row.isFull ? 10 : 2,
+        entryLimit: own[0]!.class_max_entries,
+        currentEntries: own[0]!.class_entry_count,
         waitlistCount: 0,
-        judgeDayFull: false,
-        ...row,
-      },
-    ],
+        allowsWaitlist,
+        // The online figures: the mail-in reserve is held back.
+        judgeDayFull: Math.min(...onlineDayLeft) <= 0,
+        isFull: own[0]!.class_full || Math.min(...onlineDayLeft) <= 0 || showRemaining === 0,
+      };
+    }),
     isLoading: false,
     error: null,
     refetch: vi.fn(),
   });
 }
+
+const serverSays = ({ isFull, allowsWaitlist }: { isFull: boolean; allowsWaitlist: boolean }) =>
+  serverHas([{ left: isFull ? 0 : 8, allowsWaitlist }]);
 
 /** This device's own copy: class-1 takes two dogs, and `taken` are in it. */
 const deviceHolds = (taken: number) => ({
@@ -403,12 +439,19 @@ describe('ClassSelectionStep: a full class for staff (MYK9-3666)', () => {
   describe('online, one spot left', () => {
     const both = () => [picked()[0]!, { ...picked()[0]!, dogId: 'dog-2' }];
 
-    it.each([
-      ['in the class', { currentEntries: 9 }],
-      ["on the judge's day", { judgeId: 'judge-1', judgeDayAvailable: 1 }],
-      ['in the show', { showRemaining: 1 }],
-    ])('%s: the second dog is asked about, not sent in unasked', async (_where, limit) => {
-      serverSays({ isFull: false, allowsWaitlist: true, ...limit });
+    const roomy: JudgeDay = { judge: 'judge-1', capacity: 100, taken: 0 };
+
+    it.each<[string, ServerClass, number | null]>([
+      ['in the class', { left: 1 }, null],
+      ["on the judge's day", { judgeDays: [{ ...roomy, taken: 99 }] }, null],
+      [
+        "on a second judge's day",
+        { judgeDays: [roomy, { judge: 'judge-2', capacity: 10, taken: 9 }] },
+        null,
+      ],
+      ['in the show', {}, 1],
+    ])('%s: the second dog is asked about, not sent in unasked', async (_where, cls, show) => {
+      serverHas([cls], show);
       render(<Harness initial={both()} dogs={['dog-1', 'dog-2']} />);
 
       await waitFor(() => expect(unanswered).toHaveBeenLastCalledWith(true));
@@ -428,10 +471,42 @@ describe('ClassSelectionStep: a full class for staff (MYK9-3666)', () => {
     });
 
     it('asks nothing while both dogs fit', async () => {
-      serverSays({ isFull: false, allowsWaitlist: true, currentEntries: 8 });
+      serverHas([{ left: 2 }]);
       render(<Harness initial={both()} dogs={['dog-1', 'dog-2']} />);
       expect(await screen.findByText('In your entry')).toBeInTheDocument();
       expect(unanswered).toHaveBeenLastCalledWith(false);
+    });
+
+    it('counts a judge two classes share, though each class has another judge too', async () => {
+      const shared: JudgeDay = { judge: 'judge-3', capacity: 10, taken: 9 };
+      serverHas([
+        { judgeDays: [{ ...roomy, taken: 95 }, shared] },
+        { id: 'class-2', judgeDays: [{ ...roomy, judge: 'judge-2', taken: 95 }, shared] },
+      ]);
+      const oneEach: ClassSelectionData[] = [
+        picked()[0]!,
+        { dogId: 'dog-2', trialId: TRIAL.id, selectedClasses: [{ classId: 'class-2' }] },
+      ];
+      render(<Harness initial={oneEach} dogs={['dog-1', 'dog-2']} />);
+      await waitFor(() => expect(unanswered).toHaveBeenLastCalledWith(true));
+    });
+
+    it('staff may use the spots reserved for mail-in entries', async () => {
+      serverHas([{ judgeDays: [{ judge: 'judge-1', capacity: 10, taken: 5, mailIn: 5 }] }]);
+      render(<Harness initial={both()} dogs={['dog-1', 'dog-2']} />);
+      expect(await screen.findByText('In your entry')).toBeInTheDocument();
+      expect(unanswered).toHaveBeenLastCalledWith(false);
+      expect(screen.queryByRole('radio')).not.toBeInTheDocument();
+      expect(screen.queryByText('Full')).not.toBeInTheDocument();
+    });
+
+    it('says availability is unknown when the staff counts could not be read', async () => {
+      serverSays({ isFull: true, allowsWaitlist: true });
+      mocks.staffCapacity.mockReturnValue({ limits: undefined, isLoading: false });
+      render(<Harness initial={picked('waitlist')} />);
+      await waitFor(() => expect(unanswered).toHaveBeenLastCalledWith(true));
+      expect(choice()).toBe('waitlist');
+      expect(screen.queryByText('Full')).not.toBeInTheDocument();
     });
   });
 });

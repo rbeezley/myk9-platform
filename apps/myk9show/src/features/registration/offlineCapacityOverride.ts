@@ -11,6 +11,15 @@ import { rowsOrThrow } from '@/services/database/_shared/readRows';
 import { showStructureCoverage } from '@/features/offline-readiness/showStructureScopes';
 import { refreshShowStructureForRead } from './refreshShowStructureForRead';
 import { SEAT_HOLDING_ENTRY_STATUSES } from '@/utils/waitlistCountSelectors';
+import {
+  classLimitKey,
+  countEntry,
+  judgeDayLimitKey,
+  SHOW_LIMIT_KEY,
+  type CapacityLimits,
+  type CapacitySelection,
+  type EntryCount,
+} from './entryCapacity';
 import { CAPACITY_UNREADABLE, STRUCTURE_NOT_LOADED } from './offlineLateEntryCopy';
 
 interface CapacityClass {
@@ -40,13 +49,6 @@ interface CapacityEntry {
   deleted_at?: string | null | undefined;
 }
 
-export interface OfflineCapacitySelection {
-  key: string;
-  classId: string;
-  /** The secretary chose Enter anyway for this line. */
-  overLimitChosen?: boolean | undefined;
-}
-
 export interface OfflineCapacityCounts {
   classes: CapacityClass[];
   trials: CapacityTrial[];
@@ -64,120 +66,74 @@ function consumesCapacity(entry: CapacityEntry): boolean {
   );
 }
 
-export interface EntryCount {
-  /** By line key: the line goes over a limit. */
-  overrides: Record<string, boolean>;
-  /** Whether one more line in this class, after this entry, would go over a limit. */
-  isFull: (classId: string) => boolean;
-}
-
-/** Takes the entry's lines one by one, those she already chose to enter over the limit last. */
-export function countLines(
-  selections: readonly OfflineCapacitySelection[],
-  spots: { isFull: (classId: string) => boolean; take: (classId: string) => void }
-): EntryCount {
-  const overrides: Record<string, boolean> = {};
-  for (const { key, classId } of [
-    ...selections.filter(selection => !selection.overLimitChosen),
-    ...selections.filter(selection => selection.overLimitChosen),
-  ]) {
-    overrides[key] = spots.isFull(classId);
-    spots.take(classId);
-  }
-  return { overrides, isFull: spots.isFull };
-}
-
-/**
- * The one count of an entry against this device's own entries, for the class step and the save
- * alike, so what she is asked is what is written. The lines of the entry use up the spots between
- * them. Lines she already chose to enter over the limit count last: whether the others all fit then
- * depends on no order.
- */
-export function countOfflineEntry({
-  selections,
+/** The limits as this device's own copy knows them (`evaluate_entry_capacity`'s, minus cart holds). */
+function limitsOnDevice({
   classes,
   trials,
   assignments,
   entries,
   defaultJudgeDayCapacity,
   maxTotalEntries = 0,
-}: OfflineCapacityCounts & { selections: readonly OfflineCapacitySelection[] }): EntryCount {
-  const classesById = new Map(classes.map(entryClass => [entryClass.id, entryClass]));
+}: OfflineCapacityCounts): CapacityLimits {
   const trialDates = new Map(trials.map(trial => [trial.id, trial.date]));
-  const consumingEntries = entries.filter(consumesCapacity);
-  const assignmentsByClass = new Map<string, CapacityAssignment[]>();
   const classCounts = new Map<string, number>();
-  const judgeDayCounts = new Map<string, number>();
-  const judgeDayCapacities = new Map<string, number>();
-
-  let showCount = 0;
-
-  for (const entry of consumingEntries) {
-    if (!entry.classId) continue;
-    classCounts.set(entry.classId, (classCounts.get(entry.classId) ?? 0) + 1);
-    // An entry left in a removed class holds no show spot (show_entry_total_remaining).
-    const trialId = classesById.get(entry.classId)?.trialId;
-    if (trialId && trialDates.has(trialId)) showCount += 1;
+  for (const entry of entries.filter(consumesCapacity)) {
+    if (entry.classId) classCounts.set(entry.classId, (classCounts.get(entry.classId) ?? 0) + 1);
   }
 
-  for (const assignment of assignments) {
-    if (assignment.status !== 'confirmed' || !assignment.classId) continue;
-    const current = assignmentsByClass.get(assignment.classId) ?? [];
-    current.push(assignment);
-    assignmentsByClass.set(assignment.classId, current);
+  const limitsOf = new Map<string, Set<string>>();
+  const capacities = new Map<string, number>();
+  const dateOf = new Map<string, string>();
+  for (const { id, trialId, maxEntries = 0 } of classes) {
+    const limits = new Set<string>();
+    limitsOf.set(id, limits);
+    if (maxEntries > 0) {
+      limits.add(classLimitKey(id));
+      capacities.set(classLimitKey(id), maxEntries);
+    }
+    // A removed class, or another show's, holds no show spot (show_entry_total_remaining).
+    const date = trialId ? trialDates.get(trialId) : undefined;
+    if (!date) continue;
+    dateOf.set(id, date);
+    if (maxTotalEntries > 0) {
+      limits.add(SHOW_LIMIT_KEY);
+      capacities.set(SHOW_LIMIT_KEY, maxTotalEntries);
+    }
   }
 
-  for (const [classId, classAssignments] of assignmentsByClass) {
-    const entryClass = classesById.get(classId);
-    const trialDate = entryClass?.trialId ? trialDates.get(entryClass.trialId) : undefined;
-    if (!trialDate) continue;
-
-    for (const assignment of classAssignments) {
-      const judgeDayKey = `${assignment.personId}|${trialDate}`;
-      const override = assignment.dayCapacityOverride;
-      if (override != null) {
-        judgeDayCapacities.set(
-          judgeDayKey,
-          Math.max(judgeDayCapacities.get(judgeDayKey) ?? override, override)
-        );
-      }
-      judgeDayCounts.set(
-        judgeDayKey,
-        (judgeDayCounts.get(judgeDayKey) ?? 0) + (classCounts.get(classId) ?? 0)
+  const dayOverrides = new Map<string, number>();
+  for (const { classId, personId, status, dayCapacityOverride } of assignments) {
+    const date = classId ? dateOf.get(classId) : undefined;
+    if (status !== 'confirmed' || !classId || !date) continue;
+    const judgeDay = judgeDayLimitKey(personId, date);
+    limitsOf.get(classId)?.add(judgeDay);
+    if (dayCapacityOverride != null) {
+      dayOverrides.set(
+        judgeDay,
+        Math.max(dayOverrides.get(judgeDay) ?? dayCapacityOverride, dayCapacityOverride)
       );
     }
+    capacities.set(judgeDay, dayOverrides.get(judgeDay) ?? defaultJudgeDayCapacity);
   }
 
-  const judgeDayKeysOf = (classId: string): string[] => {
-    const trialId = classesById.get(classId)?.trialId;
-    const trialDate = trialId ? trialDates.get(trialId) : undefined;
-    return trialDate
-      ? (assignmentsByClass.get(classId) ?? []).map(
-          assignment => `${assignment.personId}|${trialDate}`
-        )
-      : [];
-  };
-  const isFull = (classId: string): boolean => {
-    const maxEntries = classesById.get(classId)?.maxEntries ?? 0;
-    return (
-      (maxEntries > 0 && (classCounts.get(classId) ?? 0) >= maxEntries) ||
-      (maxTotalEntries > 0 && showCount >= maxTotalEntries) ||
-      judgeDayKeysOf(classId).some(
-        key =>
-          (judgeDayCounts.get(key) ?? 0) >= (judgeDayCapacities.get(key) ?? defaultJudgeDayCapacity)
-      )
-    );
-  };
-
-  const take = (classId: string): void => {
-    showCount += 1;
-    classCounts.set(classId, (classCounts.get(classId) ?? 0) + 1);
-    for (const judgeDayKey of judgeDayKeysOf(classId)) {
-      judgeDayCounts.set(judgeDayKey, (judgeDayCounts.get(judgeDayKey) ?? 0) + 1);
+  const spotsLeft = new Map(capacities);
+  for (const [classId, count] of classCounts) {
+    for (const limit of limitsOf.get(classId) ?? []) {
+      spotsLeft.set(limit, (spotsLeft.get(limit) ?? 0) - count);
     }
-  };
+  }
+  return { spotsLeft, limitsOf };
+}
 
-  return countLines(selections, { isFull, take });
+/**
+ * The entry counted against this device's own entries, for the class step and the save alike, so
+ * what she is asked is what is written.
+ */
+export function countOfflineEntry({
+  selections,
+  ...counts
+}: OfflineCapacityCounts & { selections: readonly CapacitySelection[] }): EntryCount {
+  return countEntry(limitsOnDevice(counts), selections);
 }
 
 async function readCapacityInputs(showId: string) {

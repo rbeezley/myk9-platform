@@ -8,6 +8,7 @@ import type {
   CreateTaskInput,
   UpdateTaskInput,
 } from '@/pages/secretary/SecretaryDashboardPage/types';
+import { fetchAllPages } from '@/features/lifecycle-emails/pagedRead';
 import { TASK_COPY } from '@/features/show-workbench/taskErrorCopy';
 
 const TASKS_KEY = 'secretary-tasks';
@@ -35,14 +36,11 @@ export function useSecretaryTasks(showIdFilter?: string) {
   return useQuery({
     queryKey: [TASKS_KEY, showIdFilter ?? 'all'],
     queryFn: async () => {
-      let query = supabase
-        .from('secretary_tasks')
-        .select('*')
-        .order('due_date', { ascending: true, nullsFirst: false });
-
-      if (showIdFilter && showIdFilter !== 'all') query = query.eq('show_id', showIdFilter);
-
-      const { data, error } = await query;
+      // Paged: the board reads every task, and one request stops at 1,000 rows without saying so.
+      const { data, error } = await fetchAllPages<Tables<'secretary_tasks'>>(() => {
+        const query = supabase.from('secretary_tasks').select('*');
+        return showIdFilter && showIdFilter !== 'all' ? query.eq('show_id', showIdFilter) : query;
+      });
       if (error) throw error;
       return (data ?? []).map(toTask);
     },
@@ -80,7 +78,16 @@ export function useCreateTask() {
 export function useUpdateTask() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async ({ id, update }: { id: string; update: UpdateTaskInput }) => {
+    mutationFn: async ({
+      id,
+      update,
+      expectedClubId,
+    }: {
+      id: string;
+      update: UpdateTaskInput;
+      /** Save only while the task is still in this club; otherwise it is a failure. */
+      expectedClubId?: string;
+    }) => {
       const payload: TablesUpdate<'secretary_tasks'> = {};
       if (update.title !== undefined) payload.title = update.title;
       if (update.status !== undefined) payload.status = update.status;
@@ -89,8 +96,15 @@ export function useUpdateTask() {
       if (update.assigneeId !== undefined) payload.assignee_id = update.assigneeId;
       if (update.showId !== undefined) payload.show_id = update.showId;
       if (update.clubId !== undefined) payload.club_id = update.clubId;
-      const { error } = await supabase.from('secretary_tasks').update(payload).eq('id', id);
+      const query = supabase.from('secretary_tasks').update(payload).eq('id', id);
+      if (expectedClubId === undefined) {
+        const { error } = await query;
+        if (error) throw error;
+        return;
+      }
+      const { data, error } = await query.eq('club_id', expectedClubId).select('id');
       if (error) throw error;
+      if (data.length === 0) throw new Error('This task has moved to another club');
     },
     onMutate: async ({ id, update }) => {
       await qc.cancelQueries({ queryKey: [TASKS_KEY] });

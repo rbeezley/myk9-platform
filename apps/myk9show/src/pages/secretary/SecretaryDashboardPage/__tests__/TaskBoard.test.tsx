@@ -157,13 +157,8 @@ describe('secretary task board', () => {
     await userEvent.click(dialog.getByRole('button', { name: 'Save' }));
     expect(update).toHaveBeenCalledWith({
       id: 'Order ribbons',
-      update: {
-        title: 'Order ribbons',
-        showId: 's2',
-        clubId: 'club-2',
-        assigneeId: null,
-        dueDate: null,
-      },
+      update: { showId: 's2', clubId: 'club-2', assigneeId: null },
+      expectedClubId: 'club-1',
     });
   });
 
@@ -171,8 +166,13 @@ describe('secretary task board', () => {
     renderBoard([task('Order ribbons', { assigneeId: 'gone' })]);
     expect(screen.getByText('Assigned to: Someone no longer on this team')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Edit "Order ribbons"' }));
-    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Save' }));
-    expect(update.mock.calls[0]?.[0].update.assigneeId).toBe('gone');
+    const dialog = within(screen.getByRole('dialog'));
+    await userEvent.type(dialog.getByLabelText('Task'), '!');
+    await userEvent.click(dialog.getByRole('button', { name: 'Save' }));
+    expect(update).toHaveBeenCalledWith({
+      id: 'Order ribbons',
+      update: { title: 'Order ribbons!' },
+    });
   });
 
   it('folds away long-finished tasks until asked, or searched for', async () => {
@@ -187,6 +187,50 @@ describe('secretary task board', () => {
     );
     fireEvent.change(screen.getByPlaceholderText('Search tasks'), { target: { value: 'old' } });
     expect(screen.getByText('Old one')).toBeInTheDocument();
+  });
+
+  it('says how many tasks are on screen, and “Show all tasks” clears every filter', async () => {
+    renderBoard([
+      task('Call vet'),
+      task('Order ribbons'),
+      task('Old one', { status: 'done', completedAt: '2020-01-01T00:00:00Z' }),
+    ]);
+    expect(screen.getByText(/Showing 2 of 3 tasks/)).toBeInTheDocument();
+    fireEvent.change(screen.getByPlaceholderText('Search tasks'), { target: { value: 'call' } });
+    expect(screen.getByText(/Showing 1 of 3 tasks/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Show all tasks' }));
+    expect(screen.getByText(/Showing all 3 tasks/)).toBeInTheDocument();
+    expect(screen.getByPlaceholderText('Search tasks')).toHaveValue('');
+    expect(screen.getByText('Old one')).toBeInTheDocument();
+  });
+
+  it.each([
+    ['loading', { isLoading: true, isError: false }],
+    ['failed', { isLoading: false, isError: true }],
+  ])('states no count while the tasks are %s', (_name, state) => {
+    query = state;
+    render(<TasksTab shows={SHOWS} clubIds={[]} />);
+    expect(screen.queryByText(/^Showing/)).not.toBeInTheDocument();
+  });
+
+  it('sends only the edited field, and nothing when nothing changed', async () => {
+    renderBoard([task('Order ribbons', { assigneeId: 'me' })]);
+    await userEvent.click(screen.getByRole('button', { name: 'Edit "Order ribbons"' }));
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Save' }));
+    expect(update).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: 'Edit "Order ribbons"' }));
+    const dialog = within(screen.getByRole('dialog'));
+    await userEvent.type(dialog.getByLabelText('Task'), ' today');
+    await userEvent.click(dialog.getByRole('button', { name: 'Save' }));
+    expect(update).toHaveBeenCalledWith({
+      id: 'Order ribbons',
+      update: { title: 'Order ribbons today' },
+    });
+  });
+
+  it('does not call someone who left this club by name, though they serve another', () => {
+    renderBoard([task('Order ribbons', { assigneeId: 'pat' })]);
+    expect(screen.getByText('Assigned to: Someone no longer on this team')).toBeInTheDocument();
   });
 
   it('can still add to a show’s club when the team list has not arrived', async () => {

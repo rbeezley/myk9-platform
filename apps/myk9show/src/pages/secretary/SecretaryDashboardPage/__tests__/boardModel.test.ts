@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   ALL_SHOWS,
   NO_SHOW,
+  changedFields,
   columnTasks,
   dueLine,
   filterTasks,
@@ -84,5 +85,30 @@ describe('dueLine', () => {
         now
       )
     ).toEqual({ text: 'Finished Jan 2', overdue: false });
+  });
+});
+
+describe('changedFields', () => {
+  const before = task('a', { showId: 's1', assigneeId: 'me', dueDate: '2027-02-01' });
+  const same = {
+    title: 'a',
+    showId: 's1',
+    clubId: 'club-1',
+    assigneeId: 'me',
+    dueDate: '2027-02-01',
+  };
+
+  it('sends only what was edited', () => {
+    expect(changedFields(before, same)).toEqual({});
+    expect(changedFields(before, { ...same, title: 'b' })).toEqual({ title: 'b' });
+    expect(changedFields(before, { ...same, showId: null })).toEqual({ showId: null });
+  });
+
+  it('sends show and assignee along with a new club', () => {
+    expect(changedFields(before, { ...same, showId: 's2', clubId: 'club-2' })).toEqual({
+      showId: 's2',
+      clubId: 'club-2',
+      assigneeId: 'me',
+    });
   });
 });

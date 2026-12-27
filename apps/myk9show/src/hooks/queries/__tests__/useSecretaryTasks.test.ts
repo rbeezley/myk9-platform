@@ -34,6 +34,20 @@ function wrapper({ children }: { children: React.ReactNode }) {
   return React.createElement(QueryClientProvider, { client: createTestQueryClient() }, children);
 }
 
+/** A paged read: one page of rows, then the empty page that ends it. */
+function pagedQuery(rows: unknown[]) {
+  const query = {
+    eq: vi.fn(() => query),
+    order: vi.fn(() => query),
+    gt: vi.fn(() => query),
+    limit: vi.fn().mockResolvedValueOnce({ data: rows, error: null }).mockResolvedValue({
+      data: [],
+      error: null,
+    }),
+  };
+  return query;
+}
+
 const mockTask = {
   id: 'task-1',
   club_id: 'club-1',
@@ -55,11 +69,8 @@ describe('useSecretaryTasks', () => {
   });
 
   it('fetches tasks and returns them', async () => {
-    mockFrom.mockReturnValue({
-      select: vi.fn().mockReturnValue({
-        order: vi.fn().mockResolvedValue({ data: [mockTask], error: null }),
-      }),
-    });
+    const query = pagedQuery([mockTask]);
+    mockFrom.mockReturnValue({ select: vi.fn(() => query) });
 
     const { result } = renderHook(() => useSecretaryTasks(), { wrapper });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
@@ -68,16 +79,27 @@ describe('useSecretaryTasks', () => {
   });
 
   it('filters by showId when provided', async () => {
-    const eqMock = vi.fn().mockResolvedValue({ data: [mockTask], error: null });
-    mockFrom.mockReturnValue({
-      select: vi.fn().mockReturnValue({
-        order: vi.fn().mockReturnValue({ eq: eqMock }),
-      }),
-    });
+    const query = pagedQuery([mockTask]);
+    mockFrom.mockReturnValue({ select: vi.fn(() => query) });
 
     const { result } = renderHook(() => useSecretaryTasks('show-1'), { wrapper });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(eqMock).toHaveBeenCalledWith('show_id', 'show-1');
+    expect(query.eq).toHaveBeenCalledWith('show_id', 'show-1');
+  });
+
+  it('reads past one page of tasks', async () => {
+    const query = pagedQuery([mockTask]);
+    query.limit
+      .mockReset()
+      .mockResolvedValueOnce({ data: [mockTask], error: null })
+      .mockResolvedValueOnce({ data: [{ ...mockTask, id: 'task-2' }], error: null })
+      .mockResolvedValue({ data: [], error: null });
+    mockFrom.mockReturnValue({ select: vi.fn(() => query) });
+
+    const { result } = renderHook(() => useSecretaryTasks(), { wrapper });
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(result.current.data!.map(t => t.id)).toEqual(['task-1', 'task-2']);
+    expect(query.gt).toHaveBeenLastCalledWith('id', 'task-2');
   });
 });
 

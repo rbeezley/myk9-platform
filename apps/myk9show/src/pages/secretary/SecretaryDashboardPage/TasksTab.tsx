@@ -18,6 +18,7 @@ import type { CreateTaskInput, SecretaryTask } from './types';
 import {
   ALL_SHOWS,
   NO_SHOW,
+  changedFields,
   filterTasks,
   isOldCompleted,
   type TaskStatus,
@@ -77,7 +78,8 @@ export function TasksTab({ shows, clubIds }: TasksTabProps) {
 
   function assigneeName(task: SecretaryTask): string {
     if (!task.assigneeId) return 'Nobody yet';
-    const person = people.find(p => p.id === task.assigneeId);
+    // Staff of this task's club: someone may have left it and still serve another.
+    const person = people.find(p => p.id === task.assigneeId && p.clubId === task.clubId);
     const you = task.assigneeId === myPersonId ? ' (you)' : '';
     if (person) return `${person.name}${you}`;
     if (you) return 'You';
@@ -99,7 +101,16 @@ export function TasksTab({ shows, clubIds }: TasksTabProps) {
         onError: () => toast.error(TASK_COPY.addKeptFailed),
       });
     } else if (editing) {
-      updateTask.mutate({ id: editing.id, update: values });
+      const update = changedFields(editing, values);
+      // A show or assignee was picked for the club on screen; refuse it if the task has left.
+      const scoped = 'showId' in update || 'assigneeId' in update;
+      if (Object.keys(update).length > 0) {
+        updateTask.mutate({
+          id: editing.id,
+          update,
+          ...(scoped && { expectedClubId: editing.clubId }),
+        });
+      }
       setEditing(null);
     }
   }
@@ -136,13 +147,14 @@ export function TasksTab({ shows, clubIds }: TasksTabProps) {
         </div>
         <ListResultLine
           ready={!isLoading && !isError}
-          shown={matching.length}
+          shown={visible.length}
           total={tasks.length}
           noun={['task', 'tasks']}
-          filtered={searching || showFilter !== ALL_SHOWS}
+          filtered={searching || showFilter !== ALL_SHOWS || visible.length < matching.length}
           onShowAll={() => {
             setSearch('');
             setShowFilter(ALL_SHOWS);
+            setShowOld(true);
           }}
         />
       </div>

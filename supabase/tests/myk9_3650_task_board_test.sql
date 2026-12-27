@@ -71,6 +71,13 @@ BEGIN
     RAISE EXCEPTION 'FAIL finishing a task did not set completed_at';
   END IF;
 
+  -- Give it an old finish time: now() is the same all transaction, so a trigger
+  -- that restamped on every edit would otherwise look like it preserved it.
+  ALTER TABLE public.secretary_tasks DISABLE TRIGGER secretary_tasks_completed_at;
+  UPDATE public.secretary_tasks SET completed_at = now() - interval '1 month' WHERE id = task;
+  ALTER TABLE public.secretary_tasks ENABLE TRIGGER secretary_tasks_completed_at;
+  finished := now() - interval '1 month';
+
   UPDATE public.secretary_tasks SET title = 'Order rosettes', completed_at = now() - interval '1 year'
    WHERE id = task;
   IF (SELECT completed_at FROM public.secretary_tasks WHERE id = task) IS DISTINCT FROM finished THEN

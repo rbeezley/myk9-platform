@@ -74,7 +74,12 @@ export function TaskBoard({ tasks, oldCount, showOld, onToggleOld, onAdd, card }
                     Add a task
                   </Button>
                 ) : column.status === 'done' && oldCount > 0 ? (
-                  <Button type="button" variant="ghost" className="min-h-11" onClick={onToggleOld}>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    className="h-auto min-h-11 whitespace-normal"
+                    onClick={onToggleOld}
+                  >
                     {showOld
                       ? `Hide tasks finished more than ${COMPLETED_VISIBLE_DAYS} days ago`
                       : `Show tasks finished more than ${COMPLETED_VISIBLE_DAYS} days ago (${oldCount})`}

@@ -49,11 +49,18 @@ let failSaves: Array<() => void> = [];
 
 /** A query builder that resolves to the two tasks however it is filtered. */
 function listQuery() {
+  // A later page asks for ids after the last row; there are none.
+  let after = false;
   const query = {
     order: () => query,
     eq: () => query,
-    is: () => query,
-    then: (resolve: (result: unknown) => unknown) => resolve({ data: rows, error: null }),
+    gt: () => {
+      after = true;
+      return query;
+    },
+    limit: () => query,
+    then: (resolve: (result: unknown) => unknown) =>
+      resolve({ data: after ? [] : rows, error: null }),
   };
   return query;
 }

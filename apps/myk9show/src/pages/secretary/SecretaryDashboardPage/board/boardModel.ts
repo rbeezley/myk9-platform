@@ -1,7 +1,7 @@
 import { subDays } from 'date-fns';
 import { formatMonthDay } from '@/lib/format/dates';
 import { getUrgency, parseDateOnly } from '../taskDates';
-import type { SecretaryTask } from '../types';
+import type { CreateTaskInput, SecretaryTask, UpdateTaskInput } from '../types';
 
 export type TaskStatus = SecretaryTask['status'];
 
@@ -48,6 +48,24 @@ export function columnTasks(tasks: SecretaryTask[], status: TaskStatus): Secreta
     if (!a.dueDate || !b.dueDate) return Number(!a.dueDate) - Number(!b.dueDate);
     return a.dueDate.localeCompare(b.dueDate);
   });
+}
+
+/**
+ * What an edit actually changed. A field left alone is not sent, so saving a
+ * new title cannot undo what someone else changed meanwhile. A new club brings
+ * its show and assignee with it: neither means anything in the old one.
+ */
+export function changedFields(task: SecretaryTask, values: CreateTaskInput): UpdateTaskInput {
+  const changes: UpdateTaskInput = {};
+  const clubChanged = values.clubId !== task.clubId;
+  if (values.title !== task.title) changes.title = values.title;
+  if ((values.dueDate ?? null) !== (task.dueDate ?? null)) changes.dueDate = values.dueDate ?? null;
+  if (clubChanged || values.showId !== task.showId) changes.showId = values.showId;
+  if (clubChanged) changes.clubId = values.clubId;
+  if (clubChanged || (values.assigneeId ?? null) !== (task.assigneeId ?? null)) {
+    changes.assigneeId = values.assigneeId ?? null;
+  }
+  return changes;
 }
 
 export function dueLine(task: SecretaryTask, now: Date): { text: string; overdue: boolean } {

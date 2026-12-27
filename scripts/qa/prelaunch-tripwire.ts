@@ -1,5 +1,5 @@
 /**
- * Pre-launch tripwire for standing approvals (MYK9-1485).
+ * Tripwire for standing approvals (MYK9-1485).
  *
  * While myK9 has no real club, agents may merge a green PR and run Deploy
  * myK9Show without asking (docs/agents/standing-approvals.md). Both build only
@@ -28,6 +28,12 @@
  * precede its push; a deploy may not (exit 4 above says so out loud). The strict mode is the default so a
  * forgotten flag fails safe.
  *
+ * `status: LAUNCHED` (MYK9-3655, owner 2026-12-27) is the mode after the first
+ * real club: reviewed merges stay pre-approved and every deploy needs the owner.
+ * The plain command exits 1; `--merge --pr <n>` asks no database question and
+ * exits 1 only when the PR is live on merge (live-on-merge.ts), keeping the
+ * migration hold.
+ *
  * The approvals file is read fresh on every run, so flipping the switch takes
  * effect on the next action. Database access is read-only, through psql to the
  * fixed myK9 pooler address below; only PGPASSWORD comes from the environment.
@@ -36,9 +42,13 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { liveOnMergeHits } from './live-on-merge.ts';
+
+const STATUSES = ['ACTIVE', 'LAUNCHED', 'OFF'] as const;
+export type Status = (typeof STATUSES)[number];
 
 export interface Approvals {
-  active: boolean;
+  status: Status;
   testClubIds: string[];
 }
 
@@ -73,17 +83,15 @@ export function parseApprovals(markdown: string): Approvals | null {
     .split('\n')
     .map(l => l.trim())
     .filter(Boolean);
-  const status = statusLine?.startsWith('status:')
-    ? statusLine.slice('status:'.length).trim()
-    : null;
-  if ((status !== 'ACTIVE' && status !== 'OFF') || listLine !== 'test-clubs:') return null;
+  const status = STATUSES.find(s => statusLine === `status: ${s}`);
+  if (!status || listLine !== 'test-clubs:') return null;
   const testClubIds: string[] = [];
   for (const line of entries) {
     const id = line.startsWith('- ') ? line.slice(2).trim() : '';
     if (!UUID.test(id)) return null;
     testClubIds.push(id.toLowerCase());
   }
-  return { active: status === 'ACTIVE', testClubIds };
+  return { status, testClubIds };
 }
 
 /**
@@ -146,7 +154,9 @@ export function evaluateTripwire(
 ): TripwireResult {
   if (!approvals)
     return { code: 2, reason: 'the standing-approvals approvals block is missing or malformed' };
-  if (!approvals.active) return { code: 1, reason: 'standing approvals are OFF' };
+  if (approvals.status === 'OFF') return { code: 1, reason: 'standing approvals are OFF' };
+  if (approvals.status === 'LAUNCHED')
+    return { code: 1, reason: "launched: every Deploy myK9Show needs the owner's OK" };
   if (facts.livemode === null) return { code: 2, reason: 'could not read stripe_livemode' };
   if (facts.livemode) return { code: 1, reason: 'Stripe is in live mode: real money exists' };
   if (facts.clubIds === null) return { code: 2, reason: 'could not read public.clubs' };
@@ -192,15 +202,17 @@ function psqlEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   );
 }
 
+const isOff = (approvals: Approvals): boolean => approvals.status === 'OFF';
+
 /**
- * The stricter of this checkout's switch and main's: both must be ACTIVE, and a
- * club counts as a test club only when both lists name it. A worktree cut before
+ * This checkout's switch and main's, which the caller has checked agree unless
+ * one is OFF (OFF wins). A club counts as a test club only when both lists name it. A worktree cut before
  * the owner merged `status: OFF` must not keep acting (final review, MYK9-1485).
  */
 function combine(local: Approvals | null, main: Approvals | null): Approvals | null {
   if (!local || !main) return null;
   return {
-    active: local.active && main.active,
+    status: local.status === 'OFF' ? 'OFF' : main.status,
     testClubIds: local.testClubIds.filter(id => main.testClubIds.includes(id)),
   };
 }
@@ -223,9 +235,18 @@ export function runTripwire(options: RunOptions): TripwireResult {
     options.command('git', ['fetch', '-q', 'origin', 'main']);
     return options.command('git', ['show', APPROVALS_ON_MAIN]);
   });
+  // ACTIVE on one side and LAUNCHED on the other: each mode skips a check the other
+  // makes, so neither may be chosen here.
+  if (local && onMain && local.status !== onMain.status && ![local, onMain].some(isOff))
+    return {
+      code: 2,
+      reason: `this checkout says ${local.status} and origin/main says ${onMain.status}: update the checkout, or merge the switch first`,
+    };
   const approvals = combine(local, onMain);
+  if (approvals?.status === 'LAUNCHED' && isMerge) return launchedMerge(parsed, options.command);
+  const prelaunch = approvals?.status === 'ACTIVE';
   // Without a password psql would prompt on a terminal and hang.
-  if (approvals?.active && !options.env.PGPASSWORD)
+  if (prelaunch && !options.env.PGPASSWORD)
     return {
       code: 2,
       reason:
@@ -242,14 +263,12 @@ export function runTripwire(options: RunOptions): TripwireResult {
       return null;
     }
   };
-  const live = approvals?.active
+  const live = prelaunch
     ? query('select stripe_livemode from public.platform_settings where id = true;')
     : 'f';
   const livemode =
     live === null ? null : live.trim() === 't' ? true : live.trim() === 'f' ? false : null;
-  const clubs = approvals?.active
-    ? query('select id from public.clubs where deleted_at is null;')
-    : '';
+  const clubs = prelaunch ? query('select id from public.clubs where deleted_at is null;') : '';
   const clubIds =
     clubs === null
       ? null
@@ -258,7 +277,7 @@ export function runTripwire(options: RunOptions): TripwireResult {
           .map(s => s.trim())
           .filter(Boolean);
   let unapplied: string[] | null | undefined;
-  if (checkMigrations && approvals?.active) {
+  if (checkMigrations && prelaunch) {
     try {
       const files = options.command('git', ['ls-tree', '-r', '--name-only', MIGRATIONS_ON_MAIN]);
       const rows = query('select version from supabase_migrations.schema_migrations;');
@@ -283,23 +302,17 @@ export function runTripwire(options: RunOptions): TripwireResult {
     : result;
 }
 
-/** Files the change being merged adds under supabase/migrations/, or null when they cannot be read. */
-function addedFiles(pr: string | null, command: Command): string[] | null {
+interface PrFile {
+  status: string;
+  name: string;
+  /** The old name of a renamed or copied file, else ''. */
+  previous: string;
+}
+
+/** Every file a PR changes, or null when the list cannot be read in full. */
+function prFiles(pr: string, command: Command): PrFile[] | null {
   try {
-    if (pr === null) {
-      const diff = command('git', [
-        'diff',
-        '--name-only',
-        '-z',
-        // A, C and R: a migration copied or renamed to a new version is new to the database too.
-        '--diff-filter=ACR',
-        'origin/main...HEAD',
-        '--',
-        'supabase/migrations',
-      ]);
-      return diff.split('\0').filter(Boolean);
-    }
-    const files: string[] = [];
+    const files: PrFile[] = [];
     // One page at a time: the agent proxy rejects `gh api --paginate`.
     // GitHub lists at most 3000 files (30 pages); a 30th full page may be truncated, so it is
     // "cannot decide" (null), never a pass.
@@ -308,22 +321,68 @@ function addedFiles(pr: string | null, command: Command): string[] | null {
         'api',
         `repos/${REPO}/pulls/${pr}/files?per_page=100&page=${page}`,
         '--jq',
-        '.[] | .status + " " + .filename',
+        '.[] | .status + " " + .filename + "\\t" + (.previous_filename // "")',
       ])
         .split('\n')
         .filter(Boolean);
-      // Keep files new to the tree: added, or copied/renamed to a new name (a re-timestamped
-      // migration is a new version to the database). A short page is the last one.
       for (const row of rows) {
-        const name = /^(?:added|copied|renamed) (.+)$/.exec(row)?.[1];
-        if (name) files.push(name);
+        const [head = '', previous = ''] = row.split('\t');
+        const space = head.indexOf(' ');
+        files.push({ status: head.slice(0, space), name: head.slice(space + 1), previous });
       }
+      // A short page is the last one.
       if (rows.length < 100) return files;
     }
     return null;
   } catch {
     return null;
   }
+}
+
+/** Files the change being merged adds under supabase/migrations/, or null when they cannot be read. */
+function addedFiles(pr: string | null, command: Command): string[] | null {
+  // Keep files new to the tree: added, or copied/renamed to a new name (a re-timestamped
+  // migration is a new version to the database).
+  if (pr !== null)
+    return (
+      prFiles(pr, command)
+        ?.filter(f => /^(added|copied|renamed)$/.test(f.status))
+        .map(f => f.name) ?? null
+    );
+  try {
+    const diff = command('git', [
+      'diff',
+      '--name-only',
+      '-z',
+      // A, C and R: a migration copied or renamed to a new version is new to the database too.
+      '--diff-filter=ACR',
+      'origin/main...HEAD',
+      '--',
+      'supabase/migrations',
+    ]);
+    return diff.split('\0').filter(Boolean);
+  } catch {
+    return null;
+  }
+}
+
+/** `--merge` under LAUNCHED: clubs and Stripe mode no longer matter, what a merge puts live does. */
+function launchedMerge(args: TripwireArgs, command: Command): TripwireResult {
+  if (args.pr === null)
+    return { code: 2, reason: 'launched: pass --pr <n> so the changed files can be checked' };
+  const files = prFiles(args.pr, command);
+  if (files === null) return { code: 2, reason: 'could not read the files this merge changes' };
+  const hits = liveOnMergeHits(files.flatMap(f => [f.name, f.previous]).filter(Boolean));
+  if (hits.length)
+    return {
+      code: 1,
+      reason: `this is live as soon as it merges, so it needs the owner's OK: ${hits.join(', ')}`,
+    };
+  return applyMigrationHold(
+    { code: 0, reason: 'standing approvals apply to merges' },
+    args,
+    command
+  );
 }
 
 /** Exit 4 (or a loud exit 0 under --accept-migration-hold) when a `--merge` adds a migration. */

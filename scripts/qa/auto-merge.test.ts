@@ -95,6 +95,18 @@ describe('readPrFacts', () => {
     });
   });
 
+  it.each([
+    ['LAUNCHED', true],
+    ['OFF', false],
+  ])('after launch auto-merge stays on: %s arms %s (MYK9-3655)', (status, active) => {
+    const facts = readPrFacts(
+      7,
+      run({ ...view, labels: [] }, [{ filename: 'a.ts' }]),
+      block.replace('ACTIVE', status)
+    );
+    expect(typeof facts === 'object' && facts.approvalsActive).toBe(active);
+  });
+
   it('counts the old name of a rename', () => {
     const facts = readPrFacts(
       7,

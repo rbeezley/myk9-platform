@@ -29,7 +29,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
 
       - name: Typecheck the triage scripts
-        run: pnpm support:triage:typecheck
+        run: pnpm exec tsc --noEmit -p scripts/support-triage/tsconfig.json
 
       # State is an optimisation only — a cache miss causes redundant draft emails,
       # never a duplicate reply to an exhibitor (the send path re-reads the thread).
@@ -55,7 +55,7 @@ jobs:
           # so the workflow is readable without console access.
           SUPPORT_TRIAGE_FROM_EMAIL: 'myK9Show Support <notifications@myk9show.com>'
           MYK9_APP_URL: 'https://myk9show.com'
-        run: pnpm support:triage
+        run: pnpm exec tsx scripts/support-triage/run.ts
 
       # Runs every 15 minutes, so a break here is both the easiest to miss and
       # the noisiest to announce. The action opens ONE issue and thereafter

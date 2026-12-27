@@ -44,7 +44,9 @@ export function isInOfflinePromptWindow(input: {
     return true;
   }
   if (today === null) return true;
-  return today >= first - (input.leadDays ?? OFFLINE_PROMPT_LEAD_DAYS) && today <= Math.max(first, last);
+  return (
+    today >= first - (input.leadDays ?? OFFLINE_PROMPT_LEAD_DAYS) && today <= Math.max(first, last)
+  );
 }
 
 function isKnownTimeZone(timeZone: string | null | undefined): boolean {

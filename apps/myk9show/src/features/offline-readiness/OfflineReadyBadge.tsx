@@ -1,5 +1,5 @@
 import { StatusChange } from '@/components/common/StatusChange';
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { CloudDownload, RefreshCw, ShieldCheck } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useOnlineStatus } from '@/lib/networkUtils';
@@ -8,7 +8,12 @@ import { SaveUnsentCopyButton } from '@/features/unsent-copy/SaveUnsentCopyButto
 import { ChoiceNeededButton } from './ChoiceNeededButton';
 import { OfflineStatusLine } from './OfflineStatusLine';
 import { cn } from '@/lib/utils';
-import { hasTriedAutoSave, markAutoSaveTried } from './autoSaveAttempts';
+import {
+  hasTriedAutoSave,
+  markAutoSaveTried,
+  markSavePressed,
+  wasLatestSaveByItself,
+} from './autoSaveAttempts';
 import { SavedOnDeviceButton } from './SavedOnDeviceButton';
 import { onlyFormsMissing } from './computeOfflineReadiness';
 import { useOfflineReadiness } from './useOfflineReadiness';
@@ -91,18 +96,17 @@ function OfflineReadyStatus({
   const { readiness, priming, primeFailed, prime } = useOfflineReadiness(showId);
   const isOnline = useOnlineStatus();
   const needsCopy = readiness !== null && !readiness.ready;
-  const [pressed, setPressed] = useState(false);
-  const save = () => {
-    setPressed(true);
-    void prime();
-  };
-  // MYK9-3668: before the prompt window, a save nobody asked for fails quietly.
-  const savedByItself = !pressed && Boolean(autoSaveKey && hasTriedAutoSave(autoSaveKey));
   useEffect(() => {
     if (!autoSaveKey || !needsCopy || !isOnline || priming || hasTriedAutoSave(autoSaveKey)) return;
     markAutoSaveTried(autoSaveKey);
     void prime();
   }, [autoSaveKey, needsCopy, isOnline, priming, prime]);
+  const save = () => {
+    if (autoSaveKey) markSavePressed(autoSaveKey);
+    void prime();
+  };
+  // MYK9-3668: before the prompt window, a save nobody asked for fails quietly.
+  const savedByItself = Boolean(autoSaveKey && wasLatestSaveByItself(autoSaveKey));
 
   const noteTone = noteNeedsAttention ? 'text-warning' : 'text-muted-foreground';
   const message = note && <StatusChange value={note}>{note}</StatusChange>;

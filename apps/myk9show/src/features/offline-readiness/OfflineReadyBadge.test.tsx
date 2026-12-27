@@ -292,6 +292,20 @@ describe('OfflineReadyBadge', () => {
       expect(screen.getByRole('button', { name: 'Save for show day' })).toBeInTheDocument();
     });
 
+    it('stays quiet when a save of its own fails after an earlier press', async () => {
+      network.isOnline = false;
+      const props = { showId: 'show-1', autoSaveKey: 'later', inPromptWindow: false };
+      const { rerender } = render(<OfflineReadyBadge {...props} />);
+      await userEvent.click(screen.getByRole('button', { name: 'Save for show day' }));
+      network.isOnline = true;
+      rerender(<OfflineReadyBadge {...props} />);
+      hookState.primeFailed = true;
+      rerender(<OfflineReadyBadge {...props} />);
+
+      expect(primeSpy).toHaveBeenCalledTimes(2);
+      expect(screen.queryByText("Couldn't save the offline copy")).not.toBeInTheDocument();
+    });
+
     it('says so when a save the user pressed fails before the prompt window', async () => {
       const props = { showId: 'show-1', autoSaveKey: 'pressed', inPromptWindow: false };
       const { rerender } = render(<OfflineReadyBadge {...props} />);

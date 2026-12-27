@@ -104,7 +104,7 @@ A merge changes nothing on the live site, so reviewed merges stay pre-approved a
 | `supabase db push`, `supabase functions deploy`         | The owner's typed words, as before.                                                                                                      |
 | Auto-merge (`qa:auto-merge`), migration merges, reviews | As above.                                                                                                                                |
 
-**Live on merge** means the support bot and the database export jobs: their scheduled workflows run from `main` against the live project. The list is `scripts/qa/live-on-merge.ts`, and its test fails when such a job runs a file the list misses. A dependency bump in `package.json` or the lockfile is not on it.
+**Live on merge** means the support bot and the database export jobs: their scheduled workflows run from `main` against the live project. The list is `scripts/qa/live-on-merge.ts`, and its test fails when such a job runs a file the list misses. It does not cover what `pnpm install` brings those jobs (dependencies and install hooks).
 
 The show freezes (MYK9-3239) and, once built, the development-site-first order and weekend rule (MYK9-44) apply on top. A deploy ships everything merged before it.
 

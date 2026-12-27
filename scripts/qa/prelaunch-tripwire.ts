@@ -45,7 +45,6 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { liveOnMergeHits } from './live-on-merge.ts';
 
 const STATUSES = ['ACTIVE', 'LAUNCHED', 'OFF'] as const;
-/** Ordered from least to most strict, so the stricter of two copies is the later one. */
 export type Status = (typeof STATUSES)[number];
 
 export interface Approvals {
@@ -203,16 +202,17 @@ function psqlEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   );
 }
 
+const isOff = (approvals: Approvals): boolean => approvals.status === 'OFF';
+
 /**
- * The stricter of this checkout's switch and main's (OFF, then LAUNCHED), and a
- * club counts as a test club only when both lists name it. A worktree cut before
+ * This checkout's switch and main's, which the caller has checked agree unless
+ * one is OFF (OFF wins). A club counts as a test club only when both lists name it. A worktree cut before
  * the owner merged `status: OFF` must not keep acting (final review, MYK9-1485).
  */
 function combine(local: Approvals | null, main: Approvals | null): Approvals | null {
   if (!local || !main) return null;
   return {
-    status:
-      STATUSES.indexOf(local.status) > STATUSES.indexOf(main.status) ? local.status : main.status,
+    status: local.status === 'OFF' ? 'OFF' : main.status,
     testClubIds: local.testClubIds.filter(id => main.testClubIds.includes(id)),
   };
 }
@@ -235,6 +235,13 @@ export function runTripwire(options: RunOptions): TripwireResult {
     options.command('git', ['fetch', '-q', 'origin', 'main']);
     return options.command('git', ['show', APPROVALS_ON_MAIN]);
   });
+  // ACTIVE on one side and LAUNCHED on the other: each mode skips a check the other
+  // makes, so neither may be chosen here.
+  if (local && onMain && local.status !== onMain.status && ![local, onMain].some(isOff))
+    return {
+      code: 2,
+      reason: `this checkout says ${local.status} and origin/main says ${onMain.status}: update the checkout, or merge the switch first`,
+    };
   const approvals = combine(local, onMain);
   if (approvals?.status === 'LAUNCHED' && isMerge) return launchedMerge(parsed, options.command);
   const prelaunch = approvals?.status === 'ACTIVE';

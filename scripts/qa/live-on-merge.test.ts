@@ -29,11 +29,7 @@ const isFile = (path: string) => existsSync(path) && statSync(path).isFile();
 /** Every repo file a live job runs: its local actions, the scripts it names, and their imports. */
 function filesRunBy(workflow: string): string[] {
   const text = read(workflow);
-  const scripts = JSON.parse(read('package.json')).scripts as Record<string, string>;
-  const commands = [...text.matchAll(/pnpm (?!exec|install)([\w:-]+)/g)].map(
-    m => scripts[m[1] ?? ''] ?? ''
-  );
-  const queue = [...(text + commands.join('\n')).matchAll(/scripts\/[\w./-]+\.ts/g)].map(m => m[0]);
+  const queue = [...text.matchAll(/scripts\/[\w./-]+\.ts/g)].map(m => m[0]);
   const seen = new Set<string>();
   while (queue.length) {
     // Imports here are written with and without an extension.
@@ -63,6 +59,16 @@ describe('the live-on-merge list (MYK9-3655)', () => {
   it.each(liveScheduledWorkflows)('covers every file %s runs', workflow => {
     const files = filesRunBy(workflow);
     expect(files.filter(f => liveOnMergeHits([f]).length === 0)).toEqual([]);
+  });
+
+  // A `pnpm <script>` line would run whatever package.json says, which this list cannot see.
+  it.each(liveScheduledWorkflows)('%s names its commands itself', workflow => {
+    const text = [workflow, ...filesRunBy(workflow).filter(f => f.endsWith('action.yml'))]
+      .map(read)
+      .join('\n');
+    const viaPackageJson = /\bpnpm (?:run |-w |--filter \S+ )?(?!exec\b|install\b)[a-z][\w:-]*/g;
+    const commandLines = text.split('\n').filter(line => !line.trim().startsWith('#'));
+    expect(commandLines.join('\n').match(viaPackageJson)).toBeNull();
   });
 
   it('leaves ordinary app, function and migration files alone', () => {
@@ -133,8 +139,19 @@ describe('runTripwire after launch (status: LAUNCHED)', () => {
     expect(run(['--merge', '--pr', '7'], { ghFails: true }).code).toBe(2);
   });
 
-  it('takes the stricter of this checkout and main', () => {
-    expect(run([], { local: 'ACTIVE' }).code).toBe(1);
+  it.each([
+    ['ACTIVE', 'LAUNCHED'],
+    ['LAUNCHED', 'ACTIVE'],
+  ])('cannot decide when the checkout says %s and main says %s', (local, main) => {
+    for (const argv of [[], ['--merge', '--pr', '7']])
+      expect(run(argv, { local, main })).toEqual({
+        code: 2,
+        reason: expect.stringContaining('origin/main says'),
+      });
+  });
+
+  it('lets OFF on either side win', () => {
+    expect(run([], { local: 'OFF' }).reason).toContain('OFF');
     expect(run(['--merge', '--pr', '7'], { main: 'OFF' }).reason).toContain('OFF');
   });
 });

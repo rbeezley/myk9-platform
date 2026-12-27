@@ -59,7 +59,7 @@ for (const vp of VIEWPORTS) {
     await page.setViewportSize({ width: vp.width, height: vp.height });
     await signInAsSecretary(
       page,
-      `/shows/${SHOW_ID}?edit=true&editTab=venue&editFocus=own-premium`
+      `/shows/${SHOW_ID}?edit=true&editTab=premium&editFocus=own-premium`
     );
     const row = page.locator('#show-uses-row-publishesOwnPremium');
     await expectVisibleAboveFooter(page, row);

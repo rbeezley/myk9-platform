@@ -5,7 +5,7 @@
  * using the EditPanel context for data and update callbacks.
  */
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo } from 'react';
 import { useEditPanel } from './useEditPanel';
 import { Link } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
@@ -34,8 +34,7 @@ import { ShowEditTabsList } from './ShowEditTabsList';
 import { ShowEditAddJudgeDialog } from './ShowEditAddJudge';
 import { useShowEditJudgeCreate } from './useShowEditJudgeCreate';
 import { AffiliationRoster, AssignedJudgeNote, JudgeAffiliation } from './JudgeAffiliationField';
-import type { ShowEditFocus, ShowEditTab } from '@/components/shows/showEditRoutes';
-import { useScrollToEditFocus } from '@/components/shows/ShowDetails/useScrollToEditFocus';
+import type { ShowEditTab } from '@/components/shows/showEditRoutes';
 
 interface ShowEditFormProps {
   /**
@@ -201,14 +200,6 @@ export const ShowEditForm: React.FC<ShowEditFormProps> = ({
     },
     [data.assignedJudges, form]
   );
-
-  // MYK9-3654: the Premium tab sends her to the own-premium switch, which lives on another tab.
-  const [editFocus, setEditFocus] = useState<ShowEditFocus | null>(null);
-  useScrollToEditFocus(editFocus, activeTab, () => setEditFocus(null));
-  const goToOwnPremium = () => {
-    setEditFocus('own-premium');
-    onTabChange('venue');
-  };
 
   return (
     <div className="space-y-6 p-6">
@@ -453,7 +444,6 @@ export const ShowEditForm: React.FC<ShowEditFormProps> = ({
           savedOrganization={savedOrganization}
           savedFormData={savedFormData}
           isActive={activeTab === 'premium'}
-          onGoToOwnPremium={goToOwnPremium}
           handleCheckboxChange={handleCheckboxChange}
           handleValueChange={handleValueChange}
           {...(onPremiumPendingChange ? { onPremiumPendingChange } : {})}

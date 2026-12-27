@@ -46,7 +46,7 @@ describe('useScrollToEditFocus', () => {
 
   it('gives up after about half a second when the target never appears', () => {
     const onDone = vi.fn();
-    renderHook(() => useScrollToEditFocus('own-premium', 'venue', onDone));
+    renderHook(() => useScrollToEditFocus('own-premium', 'premium', onDone));
 
     vi.advanceTimersByTime(1000);
     expect(scrollIntoView).not.toHaveBeenCalled();

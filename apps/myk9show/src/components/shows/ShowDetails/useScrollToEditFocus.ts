@@ -8,7 +8,7 @@ import {
 /** The tab each focus target lives on; the scroll waits until the panel shows that tab. */
 const FOCUS_TAB: Record<ShowEditFocus, ShowEditTab> = {
   'entry-dates': 'basic',
-  'own-premium': 'venue',
+  'own-premium': 'premium',
   'day-of-entries': 'venue',
   'show-entry-limit': 'fees',
 };

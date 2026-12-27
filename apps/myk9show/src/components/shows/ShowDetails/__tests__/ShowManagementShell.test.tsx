@@ -711,7 +711,7 @@ describe('ShowManagementShell', () => {
         {},
         '/shows/show-1',
         <>
-          <InPageNavigator to="?edit=true&editTab=venue&editFocus=own-premium" />
+          <InPageNavigator to="?edit=true&editTab=premium&editFocus=own-premium" />
           <InPageNavigator to="?edit=true&editFocus=entry-dates" testId="second-link" />
         </>
       );

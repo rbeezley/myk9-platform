@@ -116,6 +116,12 @@ describe('quarter score sheet (MYK9-3648)', () => {
     expect(texts).not.toContain('Total');
   });
 
+  it('prints a time box for each area of a two-area class, and no third', () => {
+    const { texts } = draw(1, 2);
+    expect(texts.filter(value => /^Time \d$/.test(value))).toEqual(['Time 1', 'Time 2']);
+    expect(texts).toContain('Total');
+  });
+
   it('names areas beyond the boxes it can hold rather than dropping them', () => {
     expect(draw(1, 7).texts).toContain('+3');
   });

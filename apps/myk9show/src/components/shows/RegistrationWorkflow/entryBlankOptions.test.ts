@@ -418,12 +418,18 @@ describe('buildRegistrationEntryBlankDownloads — one blank per dog', () => {
   });
 
   it('names every judge in the trial when an entered class has none yet', () => {
-    const { downloads } = build(['b', 'x'], {}, undefined);
+    const { downloads } = build(['b', 'x'], {}, undefined, [], 'check', ['b']);
 
     expect(downloads[0]?.options.judges).toContainEqual({
       trial_id: 'akc-1',
-      judgeName: 'Judge One / Judge Four',
+      judgeName: 'Judge One / Judge Four, some to be announced',
     });
+  });
+
+  it('claims nothing for a trial with a class whose judge has not been read', () => {
+    const { downloads } = build(['b', 'x'], {}, undefined);
+
+    expect(downloads[0]?.options.judges).toEqual([{ trial_id: 'akc-2', judgeName: 'Judge Two' }]);
   });
 
   // MYK9-3644

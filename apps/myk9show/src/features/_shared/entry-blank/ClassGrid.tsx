@@ -1,6 +1,7 @@
 import { Text, View } from '@react-pdf/renderer';
 import type { EntryBlankClassGrid } from '@/features/heritage/entry-blank/types';
 import { Box, type BlankTheme } from './primitives';
+import { judgeLineFontSize } from '@/utils/classJudgeDisplay';
 
 const TRIAL_WIDTH = 140;
 const cellBorder = { borderRightWidth: 0.75, borderBottomWidth: 0.75 } as const;
@@ -45,7 +46,9 @@ export function ClassGrid({ theme, grid }: { theme: BlankTheme; grid: EntryBlank
                 {'  '}
                 {row.dateLabel}
               </Text>
-              <Text>{row.judgeName}</Text>
+              <Text style={{ fontSize: judgeLineFontSize(row.judgeName, 8.5) }}>
+                {row.judgeName}
+              </Text>
               {row.eventNumberLabel && <Text>{row.eventNumberLabel}</Text>}
             </View>
             {row.cells.map((boxes, column) => {

@@ -117,6 +117,11 @@ export function trialJudgesLabel(names: string, someUnjudged: boolean): string {
   return someUnjudged ? `${names}, some to be announced` : names;
 }
 
+/** A judge line this long is set smaller on a printed cell, so the added words cost no line. */
+export function judgeLineFontSize(line: string, base: number): number {
+  return line.length > 24 ? base - 2 : base;
+}
+
 /** For a narrow table cell where the full label would wrap. */
 export const UNSET_JUDGE_SHORT_LABEL = 'No judge yet';
 /** For places that already print a "Judge" prefix or column header. */

@@ -44,7 +44,7 @@ export function trialCountLabel({ facts }: CoverContext): string {
   return n === 0 ? '' : `${n} ${n === 1 ? 'trial' : 'trials'}`;
 }
 
-type CoverTrial = CoverContext['data']['trials'][number];
+export type CoverTrial = CoverContext['data']['trials'][number];
 
 /** A judge who lists no classes judges every class of the trial (as the judge grid reads it). */
 function hasUnjudgedClass({ judges, classes }: CoverTrial): boolean {

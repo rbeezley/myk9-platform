@@ -5,13 +5,8 @@
 import { compareLevelsByProgression } from '../bodies/classOrder';
 import { Image, Page, Text, View } from '@react-pdf/renderer';
 import type { CoverContext } from './coverContext';
-import {
-  coverLogo,
-  coverTitleSize,
-  offeredNames,
-  coverAllTrialsJudges,
-  coverTrialJudges,
-} from './coverFacts';
+import { coverLogo, coverTitleSize, offeredNames, coverAllTrialsJudges } from './coverFacts';
+import { CoverTrialJudgesCell } from './CoverTrialJudgesCell';
 import { bannerPdfColors } from '../bannerColors';
 import { PdfFooter } from '../PdfFooter';
 
@@ -193,9 +188,10 @@ export function renderTopblockCover(ctx: CoverContext) {
                       ),
                     ].join(', ')}
                   </Text>
-                  <Text style={{ flex: 1.2, textAlign: 'right' }}>
-                    {data.trials[i] && coverTrialJudges(data.trials[i])}
-                  </Text>
+                  <CoverTrialJudgesCell
+                    trial={data.trials[i]}
+                    style={{ flex: 1.2, textAlign: 'right' }}
+                  />
                 </View>
               ))
             )}

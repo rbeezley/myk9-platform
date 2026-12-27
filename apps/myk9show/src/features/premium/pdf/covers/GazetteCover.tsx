@@ -12,8 +12,8 @@ import {
   coverTitleSize,
   offeredNames,
   coverAllTrialsJudges,
-  coverTrialJudges,
 } from './coverFacts';
+import { CoverTrialJudgesCell } from './CoverTrialJudgesCell';
 import { compareLevelsByProgression, isKnownLevel } from '../bodies/classOrder';
 import { PdfFooter } from '../PdfFooter';
 
@@ -206,9 +206,9 @@ export function renderGazetteCover(ctx: CoverContext) {
                 style={{
                   flexDirection: 'row',
                   gap: 8,
-                  paddingVertical: tight ? 1 : 3,
+                  paddingVertical: 3,
                   borderBottomWidth: 0.5,
-                  fontSize: tight ? 9 : 10,
+                  fontSize: 10,
                 }}
               >
                 <View style={{ flex: 0.9 }}>
@@ -218,9 +218,10 @@ export function renderGazetteCover(ctx: CoverContext) {
                 <Text style={{ flex: 1.5 }}>
                   {elementsOf(data.trials[i]?.classes ?? []).join(', ')}
                 </Text>
-                <Text style={{ flex: 2.1, textAlign: 'right', fontStyle: 'italic' }}>
-                  {data.trials[i] && coverTrialJudges(data.trials[i])}
-                </Text>
+                <CoverTrialJudgesCell
+                  trial={data.trials[i]}
+                  style={{ flex: 1.8, textAlign: 'right', fontStyle: 'italic' }}
+                />
               </View>
             ))
           )}

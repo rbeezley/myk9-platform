@@ -8,7 +8,12 @@ import { SaveUnsentCopyButton } from '@/features/unsent-copy/SaveUnsentCopyButto
 import { ChoiceNeededButton } from './ChoiceNeededButton';
 import { OfflineStatusLine } from './OfflineStatusLine';
 import { cn } from '@/lib/utils';
-import { hasTriedAutoSave, markAutoSaveTried } from './autoSaveAttempts';
+import {
+  hasTriedAutoSave,
+  markAutoSaveTried,
+  markSavePressed,
+  wasLatestSaveByItself,
+} from './autoSaveAttempts';
 import { SavedOnDeviceButton } from './SavedOnDeviceButton';
 import { onlyFormsMissing } from './computeOfflineReadiness';
 import { useOfflineReadiness } from './useOfflineReadiness';
@@ -29,7 +34,7 @@ interface OfflineReadyBadgeProps {
   inPromptWindow?: boolean | undefined;
   /**
    * MYK9-1994: save the offline copy without being asked. Set only when the show's dates are
-   * known and today is inside the show-day window. The value names who is signed in and which
+   * known and today is inside the automatic-save window (MYK9-3668: longer than the prompt's). The value names who is signed in and which
    * show, and one attempt is made per value for the whole page session, so a remount (a tab or
    * route change) never starts another full sync; a new sign-in is a new value.
    */
@@ -96,6 +101,12 @@ function OfflineReadyStatus({
     markAutoSaveTried(autoSaveKey);
     void prime();
   }, [autoSaveKey, needsCopy, isOnline, priming, prime]);
+  const save = () => {
+    if (autoSaveKey) markSavePressed(autoSaveKey);
+    void prime();
+  };
+  // MYK9-3668: before the prompt window, a save nobody asked for fails quietly.
+  const savedByItself = Boolean(autoSaveKey && wasLatestSaveByItself(autoSaveKey));
 
   const noteTone = noteNeedsAttention ? 'text-warning' : 'text-muted-foreground';
   const message = note && <StatusChange value={note}>{note}</StatusChange>;
@@ -183,9 +194,9 @@ function OfflineReadyStatus({
       ? "Couldn't save the show to this device. You may be offline. Try again once you have a connection."
       : 'This device would not survive losing internet for this show. Save the show to this device.';
 
-  // Outside the window nothing is wrong yet, but the action stays reachable. A failed save is the
-  // user's own action coming back, so it keeps its message.
-  if (!inPromptWindow && !primeFailed) {
+  // Outside the window nothing is wrong yet, but the action stays reachable. A failed save the
+  // user pressed for is their own action coming back, so it keeps its message.
+  if (!inPromptWindow && (!primeFailed || savedByItself)) {
     return (
       <span className="inline-flex min-h-11 flex-wrap items-center gap-x-2 gap-y-1 text-sm max-sm:gap-x-1.5 max-sm:text-[13px]">
         {noteText && (
@@ -195,7 +206,7 @@ function OfflineReadyStatus({
         )}
         <button
           type="button"
-          onClick={() => void prime()}
+          onClick={save}
           disabled={priming}
           title={actionDetail}
           data-offline-missing={readiness.missing.join(',')}
@@ -241,7 +252,7 @@ function OfflineReadyStatus({
       </span>
       <button
         type="button"
-        onClick={() => void prime()}
+        onClick={save}
         disabled={priming}
         title={actionDetail}
         // Which signals are missing, for diagnosis (MYK9-766): the visible copy

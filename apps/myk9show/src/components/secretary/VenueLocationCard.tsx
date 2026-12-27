@@ -75,7 +75,9 @@ export function VenueLocationCard({ showId }: VenueLocationCardProps) {
         <div className="flex items-center gap-2">
           <MapPin className="h-5 w-5 text-muted-foreground" />
           <div>
-            <CardTitle>Venue Map Pin</CardTitle>
+            <CardTitle id="venue-map-heading" tabIndex={-1}>
+              Venue Map Pin
+            </CardTitle>
             <CardDescription>
               {savedPin
                 ? 'Pin confirmed — this show appears on the Find Shows map.'

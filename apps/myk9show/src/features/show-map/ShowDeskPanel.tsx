@@ -3,6 +3,7 @@ import { useCallback, useMemo } from 'react';
 import { SecretaryCockpit } from './cockpit/SecretaryCockpit';
 import { ShowDeskCheckInDoor, useCheckInDoor } from './cockpit/ShowDeskCheckInDoor';
 import { ReadyForShowDaySection } from './cockpit/ReadyForShowDaySection';
+import { SetupShortcutsCard } from '@/features/setup-shortcuts/SetupShortcutsCard';
 import { FocusedClassResultsDataProvider } from './cockpit/FocusedClassResultsData';
 import { ShowMapMessageHandlerDialog } from './ShowMapMessageHandlerDialog';
 import { ShowMapMoveUpDialog } from './ShowMapMoveUpDialog';
@@ -241,6 +242,14 @@ export default function ShowDeskPanel({
       {/* MYK9-2017: scores a judge's device had refused, for the secretary to key. */}
       {canManageShow && (
         <RefusedScoresSection showId={show.id} isNationals={showIsNationals(show)} />
+      )}
+      {canManageShow && (
+        <SetupShortcutsCard
+          show={show}
+          trialCount={trials.length}
+          classCount={classes.length}
+          judgeCount={judges?.length}
+        />
       )}
       {!scheduleFirst && readinessRows}
       {/* One results read for every finished class picked in turn (MYK9-2693, D1). */}

@@ -158,8 +158,13 @@ describe('resolveActions — secretary on a show', () => {
       'show-add-classes',
       'show-select-classes',
       'show-tool-judges',
+      'show-tool-officials',
+      'show-tool-entry-dates',
       'show-tool-entry-fees',
+      'show-tool-show-entry-limit',
       'show-tool-entry-limits',
+      'show-tool-premium-list',
+      'show-tool-venue-policies',
       'show-tool-day-of-entries',
       'show-tool-club-waivers',
     ]);

@@ -27,6 +27,10 @@ import {
   reportHref,
   SETUP_AND_REPORT_EXTRA_ROWS,
   type RowSpec,
+  ENTRY_DATES_ROW,
+  OFFICIALS_ROW,
+  PREMIUM_AND_VENUE_ROWS,
+  SHOW_ENTRY_LIMIT_ROW,
 } from './showToolsCatalogueRows';
 import type { ShowToolItem } from './showToolActions';
 
@@ -238,7 +242,7 @@ const ROWS: readonly RowSpec[] = [
     id: 'judges',
     group: 'tools-setup',
     label: 'Judges',
-    description: 'Assign judges to trials',
+    description: 'Add a judge or assign one',
     aliases: [
       'judge roster',
       'assign judge',
@@ -250,6 +254,8 @@ const ROWS: readonly RowSpec[] = [
     icon: 'members',
     href: editTab('judges'),
   },
+  OFFICIALS_ROW,
+  ENTRY_DATES_ROW,
   {
     id: 'entry-fees',
     group: 'tools-setup',
@@ -259,6 +265,7 @@ const ROWS: readonly RowSpec[] = [
     icon: 'payments',
     href: editTab('fees'),
   },
+  SHOW_ENTRY_LIMIT_ROW,
   {
     id: 'entry-limits',
     group: 'tools-setup',
@@ -268,6 +275,7 @@ const ROWS: readonly RowSpec[] = [
     icon: 'entry-forms',
     href: getJudgeLimitsHref,
   },
+  ...PREMIUM_AND_VENUE_ROWS,
   ...SETUP_AND_REPORT_EXTRA_ROWS,
   {
     id: 'run-order',

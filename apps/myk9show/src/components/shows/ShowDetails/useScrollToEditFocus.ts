@@ -9,6 +9,7 @@ import {
 const FOCUS_TAB: Record<ShowEditFocus, ShowEditTab> = {
   'entry-dates': 'basic',
   'own-premium': 'venue',
+  'venue-map': 'venue',
   'day-of-entries': 'venue',
   'show-entry-limit': 'fees',
 };

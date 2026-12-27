@@ -1,4 +1,9 @@
-import { getShowEditHref, type ShowEditFocus } from '@/components/shows/showEditRoutes';
+import {
+  getShowEditHref,
+  type ShowEditFocus,
+  type ShowEditTab,
+} from '@/components/shows/showEditRoutes';
+import { SETUP_SHORTCUT_NAMES } from '@/features/setup-shortcuts/setupShortcutNames';
 import { REPORT_SEARCH_ALIASES } from '@/lib/reports/reportSearchAliases';
 import type { ShowCatalogueGroupId } from './showToolsCatalogue';
 import type { ActionIconName } from './actionRegistry';
@@ -27,13 +32,62 @@ export interface RowSpec {
 
 // The Edit show panel opens over the tab she is on (search-only) where the shell is mounted.
 export const editTab =
-  (tab: 'judges' | 'fees' | 'venue', focus?: ShowEditFocus) =>
+  (tab: ShowEditTab, focus?: ShowEditFocus) =>
   (showId: string, where: CatalogueWhere): string => {
     const href = getShowEditHref(showId, tab, focus);
     return where.shellMounted ? href.slice(href.indexOf('?')) : href;
   };
 export const reportHref = (report: string) => (showId: string) =>
   `/shows/${encodeURIComponent(showId)}/reports?report=${report}`;
+
+/** The setup jobs the Show Desk card also offers (MYK9-3656), in the card's order. */
+export const OFFICIALS_ROW: RowSpec = {
+  id: 'officials',
+  group: 'tools-setup',
+  label: SETUP_SHORTCUT_NAMES.officials,
+  description: 'Trial secretary and chair',
+  aliases: ['secretary', 'chair', 'chairman', 'trial chair'],
+  icon: 'members',
+  href: editTab('personnel'),
+};
+export const ENTRY_DATES_ROW: RowSpec = {
+  id: 'entry-dates',
+  group: 'tools-setup',
+  label: SETUP_SHORTCUT_NAMES.entryDates,
+  description: 'When entries open and close',
+  aliases: ['opening date', 'open entries', 'entry period'],
+  icon: 'edit',
+  href: editTab('basic', 'entry-dates'),
+};
+export const SHOW_ENTRY_LIMIT_ROW: RowSpec = {
+  id: 'show-entry-limit',
+  group: 'tools-setup',
+  label: SETUP_SHORTCUT_NAMES.entryLimit,
+  description: 'The most entries the whole show takes',
+  aliases: ['max entries', 'total entries', 'show limit'],
+  icon: 'entry-forms',
+  href: editTab('fees', 'show-entry-limit'),
+};
+export const PREMIUM_AND_VENUE_ROWS: readonly RowSpec[] = [
+  {
+    id: 'premium-list',
+    group: 'tools-setup',
+    label: SETUP_SHORTCUT_NAMES.premium,
+    description: 'Ours, or publish your own',
+    aliases: ['premium', 'own premium', 'we publish our own premium list'],
+    icon: 'premium',
+    href: editTab('venue', 'own-premium'),
+  },
+  {
+    id: 'venue-policies',
+    group: 'tools-setup',
+    label: SETUP_SHORTCUT_NAMES.venue,
+    description: 'Map pin, Wi-Fi and withdrawal policy',
+    aliases: ['venue', 'policies', 'map', 'wifi', 'wi-fi', 'withdrawal policy'],
+    icon: 'edit',
+    href: editTab('venue', 'venue-map'),
+  },
+];
 
 /** Rows added after the first catalogue (MYK9-3150), kept apart so the catalogue file stays small. */
 export const SETUP_AND_REPORT_EXTRA_ROWS: readonly RowSpec[] = [

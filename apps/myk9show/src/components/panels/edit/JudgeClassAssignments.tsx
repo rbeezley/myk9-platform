@@ -1,8 +1,6 @@
-import React from 'react';
 import { ArrowRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { EditPanelContext } from './useEditPanel';
-import { useHasPersonnelDraft } from './usePersonnelDraft';
+import { useHasUnsavedShowEdits } from './unsavedShowEdits';
 
 /** One assigned judge's class count. Says nothing while the classes are not known. */
 export function JudgeClassCount({
@@ -28,9 +26,7 @@ export function JudgeClassCount({
 export function AssignJudgesToClasses({ onAssign }: { onAssign: () => void }) {
   // Leaving with unsaved edits would skip the discard prompt, so the link waits, as the trial
   // links do. A judge just added here is not on the show until Save.
-  const formChanges = React.useContext(EditPanelContext)?.hasChanges ?? false;
-  const personnelChanges = useHasPersonnelDraft();
-  const hasChanges = formChanges || personnelChanges;
+  const hasChanges = useHasUnsavedShowEdits();
   return (
     <div className="flex flex-col items-start gap-1">
       <Button

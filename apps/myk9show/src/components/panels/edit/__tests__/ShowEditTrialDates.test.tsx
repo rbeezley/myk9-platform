@@ -51,6 +51,16 @@ describe('ShowEditTrialDates', () => {
     mockUseShowTrials.mockReturnValue({ data: TRIALS });
   });
 
+  it.each([
+    ['is still loading', { isPending: true }, 'Loading trials…'],
+    ['could not be read', { isError: true }, 'Could not load the trials.'],
+    ['is empty', { data: [] }, 'No trials to show yet.'],
+  ])('says so when the trial list %s', (_case, result, text) => {
+    mockUseShowTrials.mockReturnValue(result);
+    renderDates();
+    expect(screen.getByText(text)).toBeInTheDocument();
+  });
+
   it('offers one Edit trial button per trial', () => {
     renderDates();
     expect(screen.getAllByRole('button')).toHaveLength(2);

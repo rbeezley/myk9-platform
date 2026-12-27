@@ -23,6 +23,14 @@ import { AffiliationRoster, AssignedJudgeNote, JudgeAffiliation } from './JudgeA
 import { AssignJudgesToClasses, JudgeClassCount } from './JudgeClassAssignments';
 import { useJudgeClassCounts } from './useJudgeClassCounts';
 
+/**
+ * Unchecking removes only show-level rows. Offer it only when no class row would survive the save
+ * and reappear on reload.
+ */
+function canRemoveFromShow(assignment: ShowJudgeAssignment): boolean {
+  return assignment.hasShowLevelAssignment === true && !assignment.assignedClasses?.length;
+}
+
 export function ShowEditJudgesSection({
   reached,
   onAssignJudges,
@@ -134,7 +142,9 @@ export function ShowEditJudgesSection({
                     Select judges qualified for {data.organization} shows:
                   </p>
                   {availableJudges.map(judge => {
-                    const isAssigned = data.assignedJudges.some(aj => aj.judgeId === judge.id);
+                    const assignment = data.assignedJudges.find(aj => aj.judgeId === judge.id);
+                    const isAssigned = assignment !== undefined;
+                    const locked = isAssigned && !canRemoveFromShow(assignment);
 
                     return (
                       <div
@@ -145,6 +155,7 @@ export function ShowEditJudgesSection({
                           <Checkbox
                             id={`judge-${judge.id}`}
                             checked={isAssigned}
+                            disabled={locked}
                             onCheckedChange={checked =>
                               handleJudgeToggle(judge.id, judge.name, checked as boolean)
                             }
@@ -174,6 +185,11 @@ export function ShowEditJudgesSection({
                             {isAssigned && (
                               <>
                                 <JudgeClassCount judgeId={judge.id} counts={classCounts} />
+                                {locked && (
+                                  <p className="text-sm text-muted-foreground">
+                                    To remove them, change the judge on each of their classes.
+                                  </p>
+                                )}
                                 <AssignedJudgeNote judgeId={judge.id} />
                               </>
                             )}
@@ -184,10 +200,7 @@ export function ShowEditJudgesSection({
                   })}
 
                   {unlistedAssignedJudges.map(aj => {
-                    // Unchecking removes only show-level rows. Offer it only when no class
-                    // row would survive the save and reappear on reload.
-                    const removable =
-                      aj.hasShowLevelAssignment === true && !aj.assignedClasses?.length;
+                    const removable = canRemoveFromShow(aj);
                     return (
                       <div
                         key={aj.judgeId}

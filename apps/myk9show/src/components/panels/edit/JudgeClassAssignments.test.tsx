@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { render, screen, userEvent } from '@/test/utils/testUtils';
 import { AssignJudgesToClasses, JudgeClassCount } from './JudgeClassAssignments';
+import { UnsavedFieldsProvider, useReportUnsavedField } from './unsavedShowEdits';
 import { EditPanelContext, type EditPanelContextValue } from './useEditPanel';
 
 const counts = new Map([
@@ -45,5 +46,23 @@ describe('AssignJudgesToClasses (MYK9-3661)', () => {
     const { button } = renderLink(true);
     expect(button).toBeDisabled();
     expect(screen.getByText(/Save your changes first/)).toBeInTheDocument();
+  });
+});
+
+describe('AssignJudgesToClasses and a field with its own Save (MYK9-3661)', () => {
+  function TypedAffiliation() {
+    useReportUnsavedField(true);
+    return null;
+  }
+
+  it('waits while a typed affiliation is unsaved', () => {
+    render(
+      <UnsavedFieldsProvider>
+        <TypedAffiliation />
+        <AssignJudgesToClasses onAssign={vi.fn()} />
+      </UnsavedFieldsProvider>
+    );
+
+    expect(screen.getByRole('button', { name: 'Assign judges to classes' })).toBeDisabled();
   });
 });

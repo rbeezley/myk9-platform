@@ -3,8 +3,7 @@ import { formatTrialDate, formatTrialLabel } from '@myk9/core';
 import { Button } from '@/components/ui/button';
 import { useShowTrials } from '@/hooks/queries/useShowTrials';
 import { mapDatabaseToTrial, type DbTrialWithShow } from '@/services/mappers/trialMappers';
-import { EditPanelContext } from './useEditPanel';
-import { useHasPersonnelDraft } from './usePersonnelDraft';
+import { useHasUnsavedShowEdits } from './unsavedShowEdits';
 
 interface ShowEditTrialDatesProps {
   showId: string | undefined;
@@ -27,20 +26,31 @@ export const ShowEditTrialDates: React.FC<ShowEditTrialDatesProps> = ({
   onEditTrial,
   onMoveAll,
 }) => {
-  // Read the context directly (not useEditPanel) so the tab still renders outside a wrapper.
   // Leaving with unsaved edits would skip the wrapper's discard prompt, so the buttons wait.
-  // The Personnel draft lives outside the form, so it is asked separately.
-  const formChanges = React.useContext(EditPanelContext)?.hasChanges ?? false;
-  const personnelChanges = useHasPersonnelDraft();
-  const hasChanges = formChanges || personnelChanges;
+  const hasChanges = useHasUnsavedShowEdits();
   // Replica-first read (offline-safe); soft-deleted trials are already excluded. Re-read each time
   // the sheet opens: a day moved or a trial deleted in Edit Trial must show here, not 5 minutes later.
-  const { data: rows = [] } = useShowTrials(onEditTrial ? (showId ?? null) : null, {
-    refetchOnMount: 'always',
-  });
+  const {
+    data: rows = [],
+    isPending,
+    isError,
+    refetch,
+  } = useShowTrials(onEditTrial ? (showId ?? null) : null, { refetchOnMount: 'always' });
   const trials = rows.map(row => mapDatabaseToTrial(row as unknown as DbTrialWithShow));
-  if (!onEditTrial || trials.length === 0) {
-    return <p className="text-sm text-muted-foreground">No trials to show yet.</p>;
+  const note = (text: string) => <p className="text-sm text-muted-foreground">{text}</p>;
+  if (!onEditTrial) return note('Open the show to change its trials.');
+  if (trials.length === 0) {
+    if (isError) {
+      return (
+        <div role="alert" className="flex flex-col items-start gap-2">
+          <p className="text-sm text-destructive">Could not load the trials.</p>
+          <Button type="button" variant="outline" size="touch" onClick={() => void refetch()}>
+            Try again
+          </Button>
+        </div>
+      );
+    }
+    return note(isPending ? 'Loading trials…' : 'No trials to show yet.');
   }
   return (
     <div className="flex flex-col items-start gap-2">

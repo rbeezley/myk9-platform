@@ -173,6 +173,23 @@ describe('unlisted assigned judges', () => {
     expect(screen.queryByRole('checkbox', { name: /morgan mixed/i })).not.toBeInTheDocument();
   });
 
+  it('does not let a qualified judge with classes be unticked, since they would come back', () => {
+    harness.judges = [OLIVE];
+    roster.current = [
+      {
+        judgeId: 'other-judge',
+        judgeName: 'Olive Other',
+        hasShowLevelAssignment: true,
+        assignedClasses: ['class-1'],
+      } as never,
+    ];
+    renderPanel('AKC');
+    const box = screen.getByRole('checkbox', { name: /olive other/i });
+    expect(box).toBeChecked();
+    expect(box).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByText(/change the judge on each of their classes/i)).toBeInTheDocument();
+  });
+
   it('keeps a removal checkbox for a show-level judge', () => {
     roster.current = [
       { judgeId: 'show-level', judgeName: 'Sam Show', hasShowLevelAssignment: true } as never,

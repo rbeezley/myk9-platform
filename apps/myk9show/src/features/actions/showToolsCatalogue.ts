@@ -24,10 +24,12 @@ import {
   deskTool,
   editTab,
   LOGISTICS_ROWS,
+  ALL_REPORTS_ROW,
   reportHref,
   SETUP_AND_REPORT_EXTRA_ROWS,
   type RowSpec,
 } from './showToolsCatalogueRows';
+import { withFormerSearchText } from './showToolsFormerSearchText';
 import type { ShowToolItem } from './showToolActions';
 
 /**
@@ -75,7 +77,6 @@ const ROWS: readonly RowSpec[] = [
     id: 'entry-forms',
     group: 'tools-entries',
     label: 'Entry forms',
-    description: 'Every form, with filters',
     aliases: [
       'entries',
       'all entries',
@@ -94,7 +95,6 @@ const ROWS: readonly RowSpec[] = [
     id: 'unpaid-entries',
     group: 'tools-entries',
     label: 'Unpaid entries',
-    description: 'Entries with a balance due',
     aliases: [
       'owe',
       'owes',
@@ -121,7 +121,6 @@ const ROWS: readonly RowSpec[] = [
     id: RANDOM_DRAW_ROW_ID,
     group: 'tools-entries',
     label: 'Random draw',
-    description: 'Check the draw entries and run the draw',
     aliases: ['draw', 'run the draw', 'drawing', 'lottery'],
     icon: 'entry-forms',
     href: showId => getEntryListHref(showId, 'waitlist'),
@@ -130,28 +129,26 @@ const ROWS: readonly RowSpec[] = [
     id: 'entry-list-waitlist',
     group: 'tools-entries',
     label: 'Waitlist',
-    description: 'Offer open spots',
     aliases: ['promote', 'offer a spot', 'limit', 'daily limit'],
     icon: 'entry-forms',
     href: showId => getEntryListHref(showId, 'waitlist'),
   },
   {
-    id: 'entry-list-move-ups',
-    group: 'tools-entries',
-    label: 'Class changes',
-    description: 'Move-up requests to review',
-    aliases: ['move-up', 'move up', 'move-ups', 'move up requests', 'level change'],
-    icon: 'entry-forms',
-    href: showId => getEntryListHref(showId, 'move-ups'),
-  },
-  {
     id: 'entry-list-pulls',
     group: 'tools-entries',
     label: 'Pulls',
-    description: 'Dogs pulled from classes, and their refunds',
+    description: 'And their refunds',
     aliases: ['pulled', 'withdraw', 'scratch', 'refund'],
     icon: 'entry-forms',
     href: showId => getEntryListHref(showId, 'pulls'),
+  },
+  {
+    id: 'entry-list-move-ups',
+    group: 'tools-entries',
+    label: 'Class changes',
+    aliases: ['move-up', 'move up', 'move-ups', 'move up requests', 'level change'],
+    icon: 'entry-forms',
+    href: showId => getEntryListHref(showId, 'move-ups'),
   },
   {
     id: 'entry-list-registration-needed',
@@ -165,7 +162,6 @@ const ROWS: readonly RowSpec[] = [
     id: 'check-in-desk',
     group: 'tools-show-day',
     label: 'Check-in desk',
-    description: 'Look up exhibitors by name, dog or armband and check them in',
     aliases: ['check in', 'check-in', 'arrivals'],
     icon: 'check-in',
     href: showId => getCheckInDeskHref({ showId }),
@@ -182,7 +178,7 @@ const ROWS: readonly RowSpec[] = [
     id: 'access-codes',
     group: 'tools-show-day',
     label: 'Access codes',
-    description: 'Judge and ringside entry codes',
+    description: 'Judge and ringside codes',
     aliases: ['judge code', 'ringside code', 'scoring code', 'passcode', 'passcodes'],
     icon: 'access-codes',
     href: deskTool('access-codes'),
@@ -192,7 +188,6 @@ const ROWS: readonly RowSpec[] = [
     id: 'post-results',
     group: 'tools-show-day',
     label: 'Post results',
-    description: 'Open Show Desk to post and print a class',
     aliases: ['release', 'release results', 'publish results', 'post and print results', 'print'],
     icon: 'send',
     href: showId => getShowHomeHref({ showId, state: {} }),
@@ -202,7 +197,6 @@ const ROWS: readonly RowSpec[] = [
     id: 'message-exhibitors',
     group: 'tools-messages',
     label: 'Send a message',
-    description: "Send a message or email to this show's exhibitors",
     aliases: [
       'message exhibitors',
       'email everyone',
@@ -220,13 +214,14 @@ const ROWS: readonly RowSpec[] = [
     id: 'sent-messages',
     group: 'tools-messages',
     label: 'Messages',
-    description: "Read this show's messages and replies",
+    description: 'Replies and email delivery',
     aliases: ['sent messages', 'sent', 'history', 'communication history', 'replies'],
     icon: 'message',
     href: messagesHref,
   },
   {
     id: 'email-delivery',
+    typedOnly: true,
     group: 'tools-messages',
     label: 'Email delivery status',
     description: "See which of this show's emails arrived and which need attention",
@@ -236,10 +231,11 @@ const ROWS: readonly RowSpec[] = [
   },
   {
     id: 'judges',
+    typedOnly: true,
     group: 'tools-setup',
-    label: 'Judges',
-    description: 'Assign judges to trials',
+    label: 'Add or manage judges',
     aliases: [
+      'judges',
       'judge roster',
       'assign judge',
       'add judge',
@@ -252,6 +248,7 @@ const ROWS: readonly RowSpec[] = [
   },
   {
     id: 'entry-fees',
+    typedOnly: true,
     group: 'tools-setup',
     label: 'Entry fees',
     description: 'Show fees, and which classes charge their own',
@@ -262,9 +259,18 @@ const ROWS: readonly RowSpec[] = [
   {
     id: 'entry-limits',
     group: 'tools-setup',
-    label: 'Entry limits (judge limits)',
-    description: 'Daily limit per judge, and the waitlist that follows',
-    aliases: ['limit', 'limits', 'cap', 'daily', 'judge limit', 'daily limit', 'max entries'],
+    label: 'Daily limits per judge',
+    aliases: [
+      'entry limits',
+      'judge limits',
+      'limit',
+      'limits',
+      'cap',
+      'daily',
+      'judge limit',
+      'daily limit',
+      'max entries',
+    ],
     icon: 'entry-forms',
     href: getJudgeLimitsHref,
   },
@@ -273,7 +279,6 @@ const ROWS: readonly RowSpec[] = [
     id: 'run-order',
     group: 'tools-reports',
     label: 'Run order (check-in sheet)',
-    description: 'Run or armband order',
     aliases: REPORT_SEARCH_ALIASES['check-in-sheet'],
     icon: 'reports',
     href: reportHref('check-in-sheet'),
@@ -288,6 +293,7 @@ const ROWS: readonly RowSpec[] = [
   },
   {
     id: 'results-sheet',
+    typedOnly: true,
     group: 'tools-reports',
     label: 'Results sheet',
     aliases: REPORT_SEARCH_ALIASES['results-sheet'],
@@ -296,6 +302,7 @@ const ROWS: readonly RowSpec[] = [
   },
   {
     id: 'armband-labels',
+    typedOnly: true,
     group: 'tools-reports',
     label: 'Armband labels',
     aliases: REPORT_SEARCH_ALIASES['armband-labels'],
@@ -304,6 +311,7 @@ const ROWS: readonly RowSpec[] = [
   },
   {
     id: 'financial-report',
+    typedOnly: true,
     group: 'tools-reports',
     label: 'Financial report',
     description: 'Totals and outstanding',
@@ -311,6 +319,7 @@ const ROWS: readonly RowSpec[] = [
     icon: 'reports',
     href: reportHref('financial-report'),
   },
+  ALL_REPORTS_ROW,
   ...LOGISTICS_ROWS,
 ];
 
@@ -349,6 +358,7 @@ export function buildShowToolsCatalogue(
         ? { description: 'View draw results and waitlist order' }
         : {}),
       ...(row.aliases ? { aliases: row.aliases } : {}),
+      ...(row.typedOnly ? { typedOnly: true as const } : {}),
       ...(page?.attentionLabel ? { badge: page.attentionLabel } : {}),
       ...(page?.attentionLabel && page.attentionTone ? { badgeTone: page.attentionTone } : {}),
       ...(disabledReason ? { disabledReason } : {}),
@@ -368,7 +378,7 @@ export function buildShowToolsCatalogue(
     {
       id: 'show-add-mail-in-entry',
       label: 'Add entry',
-      description: 'Mail-in, phone or walk-up, new dogs too',
+      description: 'Mail-in or phone, new dogs too',
       // The reasons the label leaves out stay findable (MYK9-672, MYK9-3055).
       aliases: [
         'mail-in',
@@ -403,7 +413,7 @@ export function buildShowToolsCatalogue(
       // A mode of the secretary flow, not a second way to add an entry (MYK9-954).
       id: 'show-tool-late-entry',
       label: 'Add late entry',
-      description: 'After entries have closed',
+      description: 'After entries close. Saves offline',
       aliases: ['late', 'late add'],
       href: buildShowDeskLateEntryPath(showId),
       group: 'tools-entries',
@@ -420,10 +430,12 @@ export function buildShowToolsCatalogue(
       // mounted, so the item goes to the show page, where the panel lives.
       id: 'show-settings',
       label: 'Edit show',
-      description: 'Dates, venue, policies, and premium',
+      description: 'Judges, dates, fees, venue, premium',
       aliases: [
         'show details',
         'edit show details',
+        'setup show',
+        'set up show',
         'settings',
         'change show',
         'closing date',
@@ -472,5 +484,7 @@ export function buildShowToolsCatalogue(
   // Stable sort: the groups in catalogue order, each keeping the order written above.
   const position = (action: AppAction) =>
     SHOW_CATALOGUE_GROUPS.findIndex(group => group.id === action.group);
-  return [...addEntry, ...setup, ...rows, ...close].sort((a, b) => position(a) - position(b));
+  return [...addEntry, ...setup, ...rows, ...close]
+    .map(withFormerSearchText)
+    .sort((a, b) => position(a) - position(b));
 }

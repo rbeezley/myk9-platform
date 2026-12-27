@@ -21,6 +21,8 @@ export interface RowSpec {
   aliases?: readonly string[];
   icon: ActionIconName;
   href: (showId: string, where: CatalogueWhere) => string;
+  /** Left out of the menu until the viewer types (MYK9-3660). */
+  typedOnly?: true;
   /** The row is for the trial secretary; a club admin sees it grey with the reason. */
   secretaryOnly?: true;
 }
@@ -39,6 +41,7 @@ export const reportHref = (report: string) => (showId: string) =>
 export const SETUP_AND_REPORT_EXTRA_ROWS: readonly RowSpec[] = [
   {
     id: 'day-of-entries',
+    typedOnly: true,
     group: 'tools-setup',
     label: 'Day-of entries',
     description: 'Take entries on the day of the trial, and when entries must close',
@@ -58,6 +61,7 @@ export const SETUP_AND_REPORT_EXTRA_ROWS: readonly RowSpec[] = [
   },
   {
     id: 'club-waivers',
+    typedOnly: true,
     group: 'tools-setup',
     label: 'Club waivers',
     description: 'Waivers exhibitors accept at checkout',
@@ -69,13 +73,14 @@ export const SETUP_AND_REPORT_EXTRA_ROWS: readonly RowSpec[] = [
     id: 'before-trial-packet',
     group: 'tools-reports',
     label: 'Before-trial packet',
-    description: 'Judge, check-in and score sheets by trial. Your emergency backup',
+    description: 'Your emergency backup',
     aliases: REPORT_SEARCH_ALIASES['before-trial-packet'],
     icon: 'reports',
     href: reportHref('before-trial-packet'),
   },
   {
     id: 'ribbon-counts',
+    typedOnly: true,
     group: 'tools-reports',
     label: 'Ribbon counts',
     description: 'Ribbons to order and pack, after the show',
@@ -136,3 +141,13 @@ export const LOGISTICS_ROWS: readonly RowSpec[] = [
     href: deskTool('incident-log'),
   },
 ];
+
+/** The way to the reports the menu no longer lists (MYK9-3660); last under Printing and reports. */
+export const ALL_REPORTS_ROW: RowSpec = {
+  id: 'all-reports',
+  group: 'tools-reports',
+  label: 'More reports and labels',
+  aliases: ['reports', 'all reports', 'print', 'printing'],
+  icon: 'reports',
+  href: showId => `/shows/${encodeURIComponent(showId)}/reports`,
+};

@@ -202,13 +202,13 @@ describe('the launcher browse view (MYK9-2754)', () => {
     showPage();
     render(<CommandPalette open onOpenChange={vi.fn()} />);
 
-    expect(option('show-tool-access-codes')).toHaveTextContent('Judge and ringside entry codes');
-    expect(option('show-select-classes')).toHaveTextContent('Change several classes at once');
-    expect(option('show-settings')).toHaveTextContent('Dates, venue, policies, and premium');
-    expect(option('show-add-mail-in-entry')).toHaveTextContent(
-      'Mail-in, phone or walk-up, new dogs too'
+    expect(option('show-tool-access-codes')).toHaveTextContent('Judge and ringside codes');
+    expect(option('show-select-classes')).toHaveTextContent(
+      'Assign judges, change entry fees and more'
     );
-    expect(option('show-tool-late-entry')).toHaveTextContent('After entries have closed');
+    expect(option('show-settings')).toHaveTextContent('Judges, dates, fees, venue, premium');
+    expect(option('show-add-mail-in-entry')).toHaveTextContent('Mail-in or phone, new dogs too');
+    expect(option('show-tool-late-entry')).toHaveTextContent('After entries close. Saves offline');
   });
 
   it('ends a row with its registry badge', () => {
@@ -535,14 +535,12 @@ describe('the launcher while typing (MYK9-2754, MYK9-2764)', () => {
     typeQuery('s');
 
     // The drawn order, every heading included: every label starting with "s" comes before every
-    // label that merely holds one, and the first three are the three the issue names.
+    // label that merely holds one, and the first three are the two the issue names that still start with "s".
     const drawn = resultGroups().flatMap(([, rows]) => rows);
     const firstLoose = drawn.findIndex(label => !/^s/i.test(label));
     expect(firstLoose).toBeGreaterThan(0);
     expect(drawn.slice(firstLoose).some(label => /^s/i.test(label))).toBe(false);
-    expect(drawn.slice(0, firstLoose)).toEqual(
-      expect.arrayContaining(['Select classes', 'Self check-in', 'Shows'])
-    );
+    expect(drawn.slice(0, firstLoose)).toEqual(expect.arrayContaining(['Self check-in', 'Shows']));
     // A show row still sits under the show's heading in the loose band.
     const groups = resultGroups();
     expect(groups.find(([, rows]) => rows.includes('Close the show'))?.[0]).toBe('End of show');

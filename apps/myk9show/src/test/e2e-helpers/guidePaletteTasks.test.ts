@@ -19,7 +19,7 @@ describe('palette tasks for the rendered-text walk', () => {
   });
 
   it('fails a text the page already showed before the task was opened', () => {
-    const select = PALETTE_TASKS.find(t => t.task === 'Select classes')!;
+    const select = PALETTE_TASKS.find(t => t.task === 'Edit multiple classes')!;
     const showPage = ['Show Desk', '0 of 7 done', 'Buried Excellent'];
     expect(
       opensExpectedPanel(['Select every class in Trial 1', 'Done'], select.expects, showPage)

@@ -87,7 +87,7 @@ export const ROLE_JOURNEY_MATRIX = [
       },
       {
         id: 'select-classes',
-        label: 'Select classes',
+        label: 'Edit multiple classes',
         pathTemplate: '/shows/{secretaryShowId}?select=classes',
       },
       {

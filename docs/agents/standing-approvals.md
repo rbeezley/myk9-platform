@@ -32,6 +32,7 @@ test-clubs:
   - a4b8bfb6-2908-426a-b8cb-ecb81231cf3f
   - 2b6a431a-62ea-498b-aab3-e78e65d640e3
   - 5b8145d0-7d21-4114-8c78-417b7d75f22b
+  - ad7ff84c-7eed-4c22-8ca6-28f7170a341a
 ```
 
 - `status:` is `ACTIVE` (pre-approvals apply) or `OFF` (ask for everything, as the shared rules say).

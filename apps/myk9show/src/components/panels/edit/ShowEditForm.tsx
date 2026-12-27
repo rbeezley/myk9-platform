@@ -20,6 +20,7 @@ import { useJudgesWithQualifications } from '@/hooks/queries/useJudgesWithQualif
 import { useAuthContext } from '@/hooks/useAuthContext';
 import { PEOPLE_ROUTE_ROLES } from '@/routes/peopleRouteRoles';
 import { isQualifiedForOrganization, judgeDisplayName } from '@/features/judges/qualifiedJudges';
+import { JudgesWaitForApprovalNote } from '@/features/clubs/DirectoryWaitsForApprovalNote';
 import { ShowOfficialsEditor } from './ShowOfficialsEditor';
 import type { ShowJudgeAssignment } from '@/types/judge-types';
 import type { ShowEditFormData } from './ShowEditPanel.types';
@@ -269,6 +270,7 @@ export const ShowEditForm: React.FC<ShowEditFormProps> = ({
             </CardHeader>
             <CardContent>
               <AffiliationRoster />
+              <JudgesWaitForApprovalNote className="mb-4" />
               {judgeCreate.supportedOrg && (
                 <Button
                   type="button"

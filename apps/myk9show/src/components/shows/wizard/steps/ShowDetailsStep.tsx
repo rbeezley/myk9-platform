@@ -9,6 +9,7 @@ import { useClubStore } from '@/store/clubStore';
 import { useUserStore } from '@/store/userStore';
 import { useUserClubIds } from '@/hooks/useUserClubIds';
 import { useAuthContext } from '@/hooks/useAuthContext';
+import { useDirectoryWaitsForApproval } from '@/features/clubs/directoryWaitsForApproval';
 import { useCanWriteJudgeQualifications } from '@/features/judges/canWriteJudgeQualifications';
 import { useClubShowCreateDenied } from '@/pages/secretary/ShowCreationWizard/clubShowCreatePermission';
 import type { ShowDetailsStepProps } from './ShowDetailsStep.types';
@@ -193,6 +194,7 @@ export const ShowDetailsStep: React.FC<ShowDetailsStepProps> = ({
   // A club admin can open the wizard but not write qualifications (RLS), so only
   // secretaries and site admins are offered "Add new judge" or "add credentials".
   const canWriteJudgeQualifications = useCanWriteJudgeQualifications();
+  const waitsForApproval = useDirectoryWaitsForApproval();
 
   // Entry close date is set manually by the secretary — no auto-populate.
 
@@ -318,6 +320,7 @@ export const ShowDetailsStep: React.FC<ShowDetailsStepProps> = ({
                 canWriteJudgeQualifications ? handleSaveJudgeCredentials : undefined
               }
               onCreateJudge={canWriteJudgeQualifications ? handleCreateNewJudge : undefined}
+              waitsForApproval={waitsForApproval}
             />
           )}
         </div>

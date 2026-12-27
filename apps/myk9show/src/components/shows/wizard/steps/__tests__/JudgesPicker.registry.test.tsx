@@ -5,6 +5,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import userEvent from '@testing-library/user-event';
 import { render, screen } from '@/test/utils/testUtils';
+import { JUDGES_WAIT_FOR_APPROVAL_TEXT } from '@/features/clubs/directoryWaitsForApproval';
 import type { User } from '@/types/user-types';
 import { JudgesPicker } from '../JudgesPicker';
 
@@ -112,5 +113,18 @@ describe('JudgesPicker on a UKC show', () => {
     expect(
       screen.getByText('No one has UKC credentials yet. A club admin can add them.')
     ).toBeInTheDocument();
+  });
+
+  // MYK9-3653: the reader is often the club's own admin, so "a club admin can add them" is no help.
+  it('says the club is waiting for approval, also while searching', async () => {
+    const user = userEvent.setup();
+    setup({ onSaveCredentials: undefined, people: [], waitsForApproval: true });
+    await user.click(screen.getByRole('button', { name: /show judges/i }));
+    expect(screen.getByText(JUDGES_WAIT_FOR_APPROVAL_TEXT)).toBeInTheDocument();
+    expect(screen.queryByText(/A club admin can add them/)).not.toBeInTheDocument();
+    await user.type(screen.getByPlaceholderText(/search by name/i), 'Pat');
+
+    expect(screen.getByText(JUDGES_WAIT_FOR_APPROVAL_TEXT)).toBeInTheDocument();
+    expect(screen.queryByText(/A club admin can add them/)).not.toBeInTheDocument();
   });
 });

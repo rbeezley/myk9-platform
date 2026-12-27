@@ -83,9 +83,9 @@ export async function reconcileDirtyRemoteRow<TRemote, TLocal extends { id: stri
     // A snapshot older than the row's token marks nothing (MYK9-794).
     const marked = await table.markConflict(id, snapshot, remoteServerVersion);
     if (marked && typeof window !== 'undefined') {
-      window.dispatchEvent(new CustomEvent('replication:conflict', { detail: snapshot }));
+      window.dispatchEvent(new CustomEvent('replication:conflict', { detail: marked }));
     }
-    return { conflict: true, changed: marked };
+    return { conflict: true, changed: marked !== null };
   }
 
   // No same-field conflict → reconcile server-authoritative fields the client

@@ -179,6 +179,49 @@ describe('a conflict choice is atomic (MYK9-2357)', () => {
     }
   );
 
+  it.each<ReplicationConflictResolution>(['keep-local', 'take-remote'])(
+    '%s: a download of the same server copy while choosing does not refuse the choice (MYK9-3629)',
+    async choice => {
+      const shown = promptTokenOf(await prompt());
+      vi.spyOn(Date, 'now').mockReturnValue(shown.detectedAt + 1000);
+      whileChoosing(async () =>
+        reconcileDirtyRemoteRow(
+          table,
+          {},
+          {
+            id: 'c1',
+            existing: (await deviceRow()) as ReplicatedRow<ClassRow> & { baseData: ClassRow },
+            remoteLocal: { id: 'c1', classStatus: 'cancelled' },
+            remoteServerVersion: 5,
+          }
+        )
+      );
+
+      expect(await table.resolveReplicationConflict('c1', choice, { expected: shown })).toBe(true);
+    }
+  );
+
+  it.each<ReplicationConflictResolution>(['keep-local', 'take-remote'])(
+    '%s: the prompt raised by an edit survives the next download of the same server copy (MYK9-3629)',
+    async choice => {
+      await table.setStatus('c1', 'completed');
+      const shown = promptTokenOf(await prompt());
+      vi.spyOn(Date, 'now').mockReturnValue(shown.detectedAt + 1000);
+      await reconcileDirtyRemoteRow(
+        table,
+        {},
+        {
+          id: 'c1',
+          existing: (await deviceRow()) as ReplicatedRow<ClassRow> & { baseData: ClassRow },
+          remoteLocal: { id: 'c1', classStatus: 'cancelled' },
+          remoteServerVersion: 5,
+        }
+      );
+
+      expect(await table.resolveReplicationConflict('c1', choice, { expected: shown })).toBe(true);
+    }
+  );
+
   it('an edit to a row in conflict raises the prompt again with the edit, and that prompt is answerable', async () => {
     dispatched.length = 0;
     await table.setStatus('c1', 'completed');

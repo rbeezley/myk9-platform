@@ -101,9 +101,9 @@ describe('adoption moves the replica rows with the queue (MYK9-1205)', () => {
   it('shows an adopted CONFLICTED row to the new owner, resolvable, with its conflict kept', async () => {
     await queue('conflicted');
     const row = (await table.getReplicatedRowIncludingOtherAccounts('conflicted'))!;
-    expect(await table.markConflict('conflicted', snapshot('conflicted', row.version), 3)).toBe(
-      true
-    );
+    expect(
+      await table.markConflict('conflicted', snapshot('conflicted', row.version), 3)
+    ).not.toBeNull();
     user = 'anon-2';
     expect(await table.getConflictedRows()).toEqual([]);
 

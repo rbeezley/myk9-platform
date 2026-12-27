@@ -29,14 +29,14 @@ import { ReplicatedTableWrites } from './ReplicatedTableWrites';
 export abstract class ReplicatedTableReconcile<
   T extends { id: string },
 > extends ReplicatedTableWrites<T> {
-  /** Returns true when the conflict was written; false if the version changed
-   *  under us (row edited concurrently, or `remoteServerVersion` is older than
-   *  the row's token: a stale snapshot either way, safe to ignore). */
+  /** Returns the snapshot as stored; null if the version changed under us (row
+   *  edited concurrently, or `remoteServerVersion` is older than the row's
+   *  token: a stale snapshot either way, safe to ignore). */
   async markConflict(
     id: string,
     conflict: ReplicationConflictSnapshot<T>,
     remoteServerVersion?: number
-  ): Promise<boolean> {
+  ): Promise<ReplicationConflictSnapshot<T> | null> {
     const db = await this.init();
     const normalizedId = String(id);
     const tx = db.transaction(REPLICATION_STORES.REPLICATED_TABLES, 'readwrite');
@@ -46,14 +46,15 @@ export abstract class ReplicatedTableReconcile<
     const conflictedRow = applyConflictSnapshot(existingRow, conflict, remoteServerVersion);
     if (!conflictedRow) {
       await tx.done;
-      return false;
+      return null;
     }
 
     await tx.store.put(conflictedRow);
     await tx.done;
 
     this.notifyListeners();
-    return true;
+    // The STORED snapshot: a prompt must carry the `detectedAt` a choice is checked against.
+    return conflictedRow.conflict ?? null;
   }
 
   async replaceFromRemote(id: string, remoteData: T, remoteServerVersion?: number): Promise<void> {

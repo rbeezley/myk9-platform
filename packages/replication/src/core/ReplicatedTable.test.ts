@@ -332,7 +332,7 @@ describe('ReplicatedTable', () => {
         detectedAt: 1,
       });
 
-      expect(result).toBe(true);
+      expect(result).not.toBeNull();
       await expect(table.getReplicatedRow('1')).resolves.toMatchObject({
         isDirty: true,
         syncStatus: 'conflict',
@@ -357,7 +357,7 @@ describe('ReplicatedTable', () => {
         detectedAt: 1,
       });
 
-      expect(result).toBe(false);
+      expect(result).toBeNull();
       await expect(table.getReplicatedRow('does-not-exist')).resolves.toBeNull();
     });
 
@@ -406,7 +406,7 @@ describe('ReplicatedTable', () => {
         detectedAt: 1,
       });
 
-      expect(result).toBe(false);
+      expect(result).toBeNull();
       await expect(table.getReplicatedRow('1')).resolves.toMatchObject({
         isDirty: true,
         syncStatus: 'pending',

@@ -140,7 +140,7 @@ beam-timer hardware, junior handler paperwork, printed ribbons.
 | How do times get in from the timer?      | Decided (owner, 2026-12-27): one fast list at the timer table.                           |
 | How is running order handled?            | Decided (owner, 2026-12-27): dogs are divided into blocks and run when ready within one. |
 | Fast CAT in the same show as scent work? | Decided (owner, 2026-12-27): first version is Fast CAT shows only.                       |
-| Who puts a dog in a block?               | Open.                                                                                    |
+| Who puts a dog in a block?               | Decided (owner, 2026-12-27): the exhibitor picks at entry; the secretary can move dogs.  |
 
 ## Build order
 

@@ -17508,6 +17508,18 @@ export type Database = {
         }
         Returns: Json
       }
+      record_entry_form_payment: {
+        Args: {
+          p_amount: number
+          p_client_payment_id?: string
+          p_entry_id: string
+          p_method: string
+          p_note?: string
+          p_received_on?: string
+          p_reference?: string
+        }
+        Returns: Json
+      }
       record_login_attempt: {
         Args: {
           p_ip_address: string

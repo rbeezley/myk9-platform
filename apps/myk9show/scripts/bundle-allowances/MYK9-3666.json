@@ -1,0 +1,5 @@
+{
+  "issue": "MYK9-3666",
+  "kb": 4,
+  "reason": "One Add entry page with the full-class choice. CI measured 13282.4 KB against a 13281.2 KB budget on PR 6054 head aac43fbc0."
+}

@@ -197,7 +197,7 @@ export function useDeviceAvailability(
   });
   return useMemo(() => {
     if (!enabled || !counts) return undefined;
-    const { overrides, isFull } = countOfflineEntry({
+    const { overrides, isFull, isTrialFull } = countOfflineEntry({
       ...counts,
       selections: entryLines(selections, selectedDogs),
     });
@@ -206,7 +206,13 @@ export function useDeviceAvailability(
       const full = overrides[makeHandlerKey(dogId, classId)] ?? known.get(classId);
       return full === undefined
         ? undefined
-        : { isFull: full, waitlistCount: 0, allowsWaitlist: false, countedOnDevice: true };
+        : {
+            isFull: full,
+            waitlistCount: 0,
+            allowsWaitlist: false,
+            countedOnDevice: true,
+            trialFull: full && isTrialFull(classId),
+          };
     };
   }, [enabled, counts, classIds, selections, selectedDogs]);
 }

@@ -270,3 +270,34 @@ describe('splitCartItemsByJudgeDayCapacity show total (MYK9-3355)', () => {
     expect(result.confirmedItemIds).toEqual(new Set(['second']));
   });
 });
+
+describe('a trial with its own entry limit (MYK9-3672)', () => {
+  const lines = [item('a', 'c1'), item('b', 'c2'), item('c', 'other-trial')];
+  const splitFor = (availableSpots: number) =>
+    splitCartItemsByJudgeDayCapacity(lines, [], [], serverWaitlistClassIds(lines), null, [
+      { trialId: 'trial-1', availableSpots, classIds: ['c1', 'c2'] },
+    ]);
+
+  it('sends every line of a full trial to the waitlist and leaves other trials alone', () => {
+    const result = splitFor(0);
+    expect(result.waitlistItemIds).toEqual(new Set(['a', 'b']));
+    expect(result.confirmedItemIds).toEqual(new Set(['c']));
+    expect(result.fullReasonByItemId.get('a')).toEqual({
+      kind: 'trial',
+      trialId: 'trial-1',
+      spotsLeft: 0,
+    });
+  });
+
+  it('shares the last spots across its classes and blocks the line that finds none', () => {
+    const result = splitFor(1);
+    expect(result.confirmedItemIds).toEqual(new Set(['a', 'c']));
+    expect(result.waitlistItemIds).toEqual(new Set());
+    expect(result.fullReasonByItemId.get('b')).toEqual({
+      kind: 'trial',
+      trialId: 'trial-1',
+      spotsLeft: 1,
+      takenByCart: true,
+    });
+  });
+});

@@ -301,3 +301,45 @@ describe('findOpenWaitlistSpots', () => {
     expect(result.classes.map(state => state.classId)).toEqual(['c1']);
   });
 });
+
+describe('findOpenWaitlistSpots with a trial limit (MYK9-3672)', () => {
+  const spotClass = (id: string, seatHoldingCount: number): WaitlistSpotClass => ({
+    id,
+    name: id,
+    trialId: 't1',
+    trialName: 'Saturday Trial 1',
+    trialMaxEntries: 10,
+    maxEntries: null,
+    seatHoldingCount,
+  });
+  const waiting: WaitlistSpotEntry = {
+    id: 'w1',
+    classId: 'Interior',
+    dogId: 'd1',
+    status: 'waiting',
+    position: 1,
+  };
+  const find = (elsewhere: number, waitlist = [waiting]) =>
+    findOpenWaitlistSpots({
+      classes: [spotClass('Interior', 4), spotClass('Buried', elsewhere)],
+      waitlist,
+      judgeDays: [],
+    }).classes[0]!;
+
+  it('offers no spot while the trial is full, naming the trial', () => {
+    expect(find(6)).toMatchObject({
+      reason: 'trial-full',
+      spotsOpen: 0,
+      explanation: 'Saturday Trial 1 is full, so Interior cannot take another dog.',
+    });
+  });
+
+  it('offers only what the trial has left', () => {
+    expect(find(5)).toMatchObject({ reason: 'open', spotsOpen: 1 });
+  });
+
+  it('knows when an open offer holds the last trial spot', () => {
+    const offer = { ...waiting, id: 'w0', dogId: 'd0', status: 'offered', position: 0 };
+    expect(find(6, [offer, waiting]).reason).toBe('offers-cover-spots');
+  });
+});

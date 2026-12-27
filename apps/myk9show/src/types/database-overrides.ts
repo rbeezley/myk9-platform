@@ -257,6 +257,8 @@ type ShowClassAvailability = WithReturnFields<
     self_service_block: string | null;
     /** MYK9-3355: NULL when the show has no total entry limit; absent before that migration. */
     show_remaining?: number | null;
+    /** MYK9-3672: NULL when the class's trial has no entry limit; absent before that migration. */
+    trial_remaining?: number | null;
   }
 >;
 
@@ -274,6 +276,10 @@ type ShowClassJudgeDayAvailability = WithReturnFields<
     show_date: string | null;
     /** MYK9-3355: NULL when the show has no total entry limit; absent before that migration. */
     show_remaining?: number | null;
+    /** MYK9-3672: absent before that migration. */
+    trial_id?: string;
+    /** MYK9-3672: NULL when the trial has no entry limit; absent before that migration. */
+    trial_remaining?: number | null;
   }
 >;
 

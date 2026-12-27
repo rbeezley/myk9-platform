@@ -82,6 +82,8 @@ export interface ClassWithWaitlistCount {
     date: string | null;
     /** The trial's IANA zone, when the replica has one (offer deadlines read in it). */
     timezone?: string | null;
+    /** The trial's own entry limit (MYK9-3672); null means none. */
+    max_total_entries?: number | null;
   } | null;
   accepted_count: number;
   waitlist_count: number;

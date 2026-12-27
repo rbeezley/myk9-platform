@@ -82,6 +82,7 @@ export function mapClassWithWaitlistCount(
           name: trial.name ?? null,
           date: trial.date ?? null,
           timezone: trial.timezone ?? null,
+          max_total_entries: trial.maxTotalEntries ?? null,
         }
       : null,
     accepted_count: acceptedCount,

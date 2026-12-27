@@ -65,6 +65,8 @@ export interface TrialRpcPayload {
   /** IANA zone (MYK9-831), so online-created trials persist the show's zone
    *  instead of the trials.timezone column's 'America/New_York' default. */
   timezone: string;
+  /** The trial's own entry limit (MYK9-3672); null means no limit. */
+  max_total_entries: number | null;
 }
 
 export interface ClassRpcPayload {
@@ -190,6 +192,7 @@ export function buildCreateShowPayload(
       event_number: wizardTrial.eventNumber || null,
       display_order: index + 1,
       category: trialName,
+      max_total_entries: wizardTrial.entryLimit ?? null,
     };
   });
 
@@ -276,6 +279,7 @@ export function buildCreateShowPayload(
     category: t.category ?? undefined,
     registryId: t.registry_id,
     timezone: t.timezone,
+    maxTotalEntries: t.max_total_entries ?? undefined,
     _version: 1,
     _lastModified: new Date(),
     _syncStatus: 'synced',

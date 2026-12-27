@@ -225,4 +225,32 @@ describe('calculateOfflineCapacityOverrides', () => {
       )
     ).toBe(true);
   });
+
+  it.each([
+    ['at', 2, true],
+    ['below', 3, false],
+    ['with no', undefined, false],
+  ])(
+    '%s its trial limit, a class with room of its own reads full: %# (MYK9-3672)',
+    (_l, maxTotalEntries, full) => {
+      const overrides = calculateOfflineCapacityOverrides({
+        selections: [{ key: 'dog-1|class-1', classId: 'class-1' }],
+        classes: [...classes, { id: 'class-3', trialId: 'trial-2' }],
+        trials: [
+          { ...trials[0]!, maxTotalEntries },
+          { id: 'trial-2', date: '2026-07-13' },
+        ],
+        assignments: [],
+        entries: [
+          { classId: 'class-1', entryStatus: 'confirmed' },
+          { classId: 'class-2', entryStatus: 'paid' },
+          { classId: 'class-2', entryStatus: 'withdrawn' },
+          { classId: 'class-3', entryStatus: 'paid' },
+        ],
+        defaultJudgeDayCapacity: 125,
+      });
+
+      expect(overrides['dog-1|class-1']).toBe(full);
+    }
+  );
 });

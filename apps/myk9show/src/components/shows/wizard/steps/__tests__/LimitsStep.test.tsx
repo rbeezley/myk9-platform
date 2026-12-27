@@ -67,7 +67,9 @@ describe('LimitsStep', () => {
     fireEvent.blur(box);
     expect(limitsOf(0)).toEqual([20, undefined, undefined]);
     expect(limitsOf(1)).toEqual([undefined, undefined]);
-    expect(screen.getByText('0 judge limits and 1 class limit set.')).toBeInTheDocument();
+    expect(
+      screen.getByText('0 judge limits, 0 trial limits and 1 class limit set.')
+    ).toBeInTheDocument();
   });
 
   it('never accepts 0, a leading zero or more than 99999 into a box', () => {
@@ -175,6 +177,30 @@ describe('LimitsStep', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
     expect(useWizardStore.getState().judgeDayLimits).toEqual({
       [judgeDayKey('j1', '2026-02-19')]: 120,
+    });
+  });
+
+  describe('trial limits (MYK9-3672)', () => {
+    const trialLimits = () => useWizardStore.getState().trials.map(trial => trial.entryLimit);
+
+    it('saves a limit for that trial only, counts it, and Clear all can be undone', () => {
+      render(<LimitsStep trialView={trialView} />);
+      const box = screen.getByLabelText('Entry limit for Sat Trial 2');
+      fireEvent.change(box, { target: { value: '60' } });
+      fireEvent.blur(box);
+      expect(trialLimits()).toEqual([undefined, 60]);
+      expect(
+        screen.getByText('0 judge limits, 1 trial limit and 0 class limits set.')
+      ).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Clear all limits' }));
+      expect(trialLimits()).toEqual([undefined, undefined]);
+      fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+      expect(trialLimits()).toEqual([undefined, 60]);
+    });
+
+    it('offers no trial box when the trials already exist (Add classes)', () => {
+      render(<LimitsStep trialView={trialView} setsTrialLimits={false} />);
+      expect(screen.queryByText('Entry limit per trial')).not.toBeInTheDocument();
     });
   });
 });

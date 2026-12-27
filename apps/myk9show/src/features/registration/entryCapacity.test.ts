@@ -72,4 +72,27 @@ describe('countEntry', () => {
     expect(overrides).toEqual({ a: true, b: false });
     expect(full('c1')).toBe(true);
   });
+
+  it('a full trial fills every class in it, and only that trial (MYK9-3672)', () => {
+    const limits = staffLimitsFromServer([
+      row({ trial_id: 't1', trial_remaining: 0 }),
+      row({ class_id: 'c2', trial_id: 't2', trial_remaining: 5 }),
+      row({ class_id: 'c3', trial_id: 't3', trial_remaining: null, show_remaining: 0 }),
+    ]);
+    const count = countEntry(limits, []);
+    expect(['c1', 'c2', 'c3'].map(count.isFull)).toEqual([true, false, true]);
+    expect(['c1', 'c2', 'c3'].map(count.isTrialFull)).toEqual([true, false, false]);
+  });
+
+  it('the classes of one entry share the last trial spot (MYK9-3672)', () => {
+    const limits = staffLimitsFromServer([
+      row({ trial_id: 't1', trial_remaining: 1 }),
+      row({ class_id: 'c2', trial_id: 't1', trial_remaining: 1 }),
+    ]);
+    const { overrides } = countEntry(limits, [
+      { key: 'a', classId: 'c1' },
+      { key: 'b', classId: 'c2' },
+    ]);
+    expect(overrides).toEqual({ a: false, b: true });
+  });
 });

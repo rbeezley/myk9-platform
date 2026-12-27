@@ -137,4 +137,15 @@ describe('cartCapacityFromJudgeDays', () => {
     ]);
     expect(facts.waitlistClassIds).toEqual(['interior']);
   });
+
+  it('groups the classes that share a trial limit, and omits a trial with none (MYK9-3672)', () => {
+    const facts = cartCapacityFromJudgeDays([
+      row({ class_id: 'interior', trial_id: 't1', trial_remaining: 2 }),
+      row({ class_id: 'exterior', trial_id: 't1', trial_remaining: 2 }),
+      row({ class_id: 'buried', trial_id: 't2', trial_remaining: null }),
+    ]);
+    expect(facts.trialSpots).toEqual([
+      { trialId: 't1', availableSpots: 2, classIds: ['interior', 'exterior'] },
+    ]);
+  });
 });

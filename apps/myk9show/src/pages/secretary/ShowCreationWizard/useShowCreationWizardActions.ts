@@ -209,6 +209,7 @@ export function useShowCreationWizardActions({
           trialType: wizardTrial.trialType || showOrganization,
           plannedStartTime: plannedStartTimeForSave(wizardTrial, trialName),
           order: String(orderBase + index + 1),
+          maxTotalEntries: wizardTrial.entryLimit ?? null,
         };
         const savedTrial = await addTrialToStore(newTrial, user?.id || 'unknown');
         trialIdMap[wizardTrial.id] = savedTrial.id;

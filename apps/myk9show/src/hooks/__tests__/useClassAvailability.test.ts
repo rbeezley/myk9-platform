@@ -69,6 +69,7 @@ interface AvailabilityRow {
   allow_waitlist: boolean;
   self_service_block: string | null;
   show_remaining?: number | null;
+  trial_remaining?: number | null;
 }
 
 function row(overrides: Partial<AvailabilityRow> = {}): AvailabilityRow {
@@ -275,5 +276,29 @@ describe('useClassAvailability', () => {
     const result = await renderFor('show-1');
 
     expect(result.current.error).toBe('availability network error');
+  });
+
+  it('is full with no spots when only its trial is at its limit (MYK9-3672)', async () => {
+    serve([row({ judge_id: 'judge-1', judge_day_available: 40, trial_remaining: 0 })], null, [
+      { ...CLASS_DATA[0]!, max_entries: 0 },
+    ]);
+
+    const cls = (await renderFor('show-1')).current.classes[0]!;
+    expect(cls).toMatchObject({
+      isFull: true,
+      spotsAvailable: 0,
+      trialRemaining: 0,
+      classOrJudgeDayFull: false,
+    });
+  });
+
+  it('caps the spots at what its trial has left (MYK9-3672)', async () => {
+    serve([row({ judge_id: 'judge-1', judge_day_available: 40, trial_remaining: 3 })], null, [
+      { ...CLASS_DATA[0]!, max_entries: 0 },
+    ]);
+
+    const cls = (await renderFor('show-1')).current.classes[0]!;
+    expect(cls.isFull).toBe(false);
+    expect(cls.spotsAvailable).toBe(3);
   });
 });

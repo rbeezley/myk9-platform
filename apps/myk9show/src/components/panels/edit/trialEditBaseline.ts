@@ -3,6 +3,7 @@ import type { Trial } from '@/components/trials/types/trial.types';
 import { trialStatusChanged } from '@/store/trial-store-helpers';
 import { isoToClock } from '@/components/trials/trialDateTime';
 import { getTrialTimezone } from '@/features/registries';
+import { trialLimitText } from './trialEntryLimitText';
 
 // MYK9-2450: the fields another device can change under an open Edit Trial form. The actual
 // times are the clock text the form showed, so they are compared as the form holds them: a
@@ -12,6 +13,8 @@ export interface TrialOpenBaseline {
   timeStarted: string | undefined;
   timeEnded: string | undefined;
   autoCompleteStaleClasses: boolean | null | undefined;
+  /** The entry limit as the box shows it (MYK9-3672). */
+  maxTotalEntries: string;
 }
 
 export function trialOpenBaseline(trial: Partial<Trial>): TrialOpenBaseline {
@@ -21,6 +24,7 @@ export function trialOpenBaseline(trial: Partial<Trial>): TrialOpenBaseline {
     timeStarted: isoToClock(trial.timeStarted, timeZone),
     timeEnded: isoToClock(trial.timeEnded, timeZone),
     autoCompleteStaleClasses: trial.autoCompleteStaleClasses,
+    maxTotalEntries: trialLimitText(trial.maxTotalEntries),
   };
 }
 
@@ -52,10 +56,11 @@ export interface SubmittedClocks {
   timeStarted: string | undefined;
   timeEnded: string | undefined;
   askAboutStaleClasses: boolean;
+  maxTotalEntries: string;
 }
 
 /**
- * Drops status, the actual times and the stale-class switch from a submitted trial unless
+ * Drops status, the actual times, the stale-class switch and the entry limit from a submitted trial unless
  * the form changed them from the open-time baseline. The store then never sees them, so a
  * closure another device made is carried through instead of overwritten by the old form
  * values. Times are judged on the clock text, not the converted instant.
@@ -72,5 +77,6 @@ export function withoutUntouchedLiveFields(
   if (submitted.askAboutStaleClasses === (baseline.autoCompleteStaleClasses !== false)) {
     delete next.autoCompleteStaleClasses;
   }
+  if (submitted.maxTotalEntries.trim() === baseline.maxTotalEntries) delete next.maxTotalEntries;
   return next;
 }

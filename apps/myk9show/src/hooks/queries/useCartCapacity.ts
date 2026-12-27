@@ -74,6 +74,7 @@ export function useCartCapacity(showId: string | undefined) {
     classSpots: query.data?.classSpots ?? [],
     waitlistClassIds: query.data?.waitlistClassIds ?? [],
     showSpots: query.data?.showSpots ?? null,
+    trialSpots: query.data?.trialSpots ?? [],
     judgeNameById,
     isLoading: query.isLoading,
     isFetching: query.isFetching,

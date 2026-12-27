@@ -30,6 +30,8 @@ interface CartItemCardProps {
   fullReason?: CartFullReason | undefined;
   /** Judge names by person id, so a full judge day can be named. */
   judgeNameById?: ReadonlyMap<string, string>;
+  /** Names a full trial (MYK9-3672). */
+  trialNameById?: ReadonlyMap<string, string>;
   /**
    * The line's trial day and label, e.g. "Sat Jan 16 · Saturday T1" (MYK9-3292). Two lines for
    * the same dog and class on different days are otherwise identical.
@@ -71,12 +73,13 @@ export function CartItemCard({
   fulfillment = 'payable',
   fullReason,
   judgeNameById,
+  trialNameById,
   trialLabel,
   className,
 }: CartItemCardProps) {
   const isWaitlist = fulfillment === 'waitlist';
   const isBlocked = fulfillment === 'blocked';
-  const fullReasonText = describeCartFullReason(fullReason, judgeNameById);
+  const fullReasonText = describeCartFullReason(fullReason, judgeNameById, trialNameById);
 
   const dogName = item.dog?.call_name || item.dog?.name || 'Unknown Dog';
   const dogBreed = getDogBreedLabel({ registrations: item.dog?.registrations });
@@ -137,9 +140,11 @@ export function CartItemCard({
                     ? 'Not enough spots'
                     : fullReason?.kind === 'judge-day'
                       ? 'Judge day full'
-                      : fullReason?.kind === 'show'
-                        ? 'Show full'
-                        : 'Class full'}
+                      : fullReason?.kind === 'trial'
+                        ? 'Trial full'
+                        : fullReason?.kind === 'show'
+                          ? 'Show full'
+                          : 'Class full'}
                 </Badge>
               )}
             </div>

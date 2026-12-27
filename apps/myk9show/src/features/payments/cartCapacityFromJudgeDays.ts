@@ -12,6 +12,8 @@
  *   - `classSpots`: spots left in each class that has an entry limit;
  *   - `showSpots`: the show's entry spots left under its total entry limit, shared by every
  *     line in the cart, or null when the show has no limit (MYK9-3355);
+ *   - `trialSpots`: spots left in each trial that has its own entry limit, with the classes that
+ *     share them (MYK9-3672);
  *   - `waitlistClassIds`: every class whose `allow_waitlist` is true. The
  *     server reports the EFFECTIVE value (the class's own setting, else the
  *     show's "Allow wait lists", MYK9-1019), so the cart never resolves it.
@@ -20,7 +22,11 @@
  */
 
 import type { Database } from '@/types/supabase';
-import type { CartClassCapacity, CartJudgeDayCapacity } from './cartCapacitySplit';
+import type {
+  CartClassCapacity,
+  CartJudgeDayCapacity,
+  CartTrialCapacity,
+} from './cartCapacitySplit';
 
 export type ClassJudgeDayAvailabilityRow =
   Database['public']['Functions']['get_show_class_judge_day_availability']['Returns'][number];
@@ -30,6 +36,8 @@ export interface CartCapacityFacts {
   classSpots: CartClassCapacity[];
   /** MYK9-3355: the show's spots left under its total entry limit; null = no limit. */
   showSpots: number | null;
+  /** MYK9-3672: trials with their own entry limit; a trial with none is omitted. */
+  trialSpots: CartTrialCapacity[];
   waitlistClassIds: string[];
 }
 
@@ -38,6 +46,7 @@ export function cartCapacityFromJudgeDays(
 ): CartCapacityFacts {
   const days = new Map<string, CartJudgeDayCapacity>();
   const classSpots = new Map<string, number>();
+  const trialSpots = new Map<string, CartTrialCapacity>();
   const waitlistClassIds = new Set<string>();
   // The server sends the same figure on every row; a missing column (a database without
   // MYK9-3355) reads as no limit, as it did before. The smallest wins on a disagreement.
@@ -48,6 +57,16 @@ export function cartCapacityFromJudgeDays(
     const showLeft: number | null | undefined = row.show_remaining;
     if (typeof showLeft === 'number') {
       showSpots = showSpots === null ? showLeft : Math.min(showSpots, showLeft);
+    }
+    if (row.trial_id && typeof row.trial_remaining === 'number') {
+      const trial = trialSpots.get(row.trial_id) ?? {
+        trialId: row.trial_id,
+        availableSpots: row.trial_remaining,
+        classIds: [],
+      };
+      trial.availableSpots = Math.min(trial.availableSpots, row.trial_remaining);
+      if (!trial.classIds.includes(row.class_id)) trial.classIds.push(row.class_id);
+      trialSpots.set(row.trial_id, trial);
     }
     if (row.class_remaining !== null) {
       classSpots.set(row.class_id, row.class_full ? 0 : row.class_remaining);
@@ -79,6 +98,7 @@ export function cartCapacityFromJudgeDays(
       availableSpots,
     })),
     showSpots,
+    trialSpots: Array.from(trialSpots.values()),
     waitlistClassIds: Array.from(waitlistClassIds),
   };
 }

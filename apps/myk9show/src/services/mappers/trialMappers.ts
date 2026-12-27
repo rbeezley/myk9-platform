@@ -51,6 +51,7 @@ export const mapDatabaseToTrial = (dbTrial: DbTrialWithShow): Trial => {
     // in getTrialTimezone) and the trial's sanctioning body (UKC/ASCA, not the AKC fallback).
     timezone: dbTrial.timezone ?? undefined,
     registryId: dbTrial.registry_id ?? null,
+    maxTotalEntries: dbTrial.max_total_entries ?? null,
   };
 };
 

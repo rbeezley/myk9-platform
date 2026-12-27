@@ -116,6 +116,8 @@ export interface WizardState {
     startTimeDraft?: string | undefined;
     eventNumber: string;
     trialType?: string | undefined; // e.g. 'Scent Work', 'Agility', 'Obedience'
+    /** This trial's own entry limit (MYK9-3672); absent means no limit. */
+    entryLimit?: number | undefined;
     /** Added by the wizard for a show day and not edited since (MYK9-3046); any edit clears it. */
     autoAdded?: true | undefined;
     /** Judge picks for classes not selected in this trial (MYK9-3506, `wizardStore.judges`). */

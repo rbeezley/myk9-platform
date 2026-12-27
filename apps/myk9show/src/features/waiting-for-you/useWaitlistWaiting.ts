@@ -1,5 +1,5 @@
 import { useEffect, useMemo } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { queryOptions, useQuery, useQueryClient } from '@tanstack/react-query';
 import { getClassesWithWaitlistCounts } from '@/services/database/waitlists';
 import { replicatedWaitlistEntriesTable } from '@/services/replication/ReplicatedWaitlistEntriesTable';
 import { replicatedDogsTable } from '@/services/replication/ReplicatedDogsTable';
@@ -11,6 +11,7 @@ import { isQueryCurrent } from '@/lib/queryIsCurrent';
 import { waitListSettingsQueryOptions } from '@/components/shows/waitListSettingsQuery';
 import { findRunOutOffers } from './runOutOffers';
 import { toSpotClass } from './spotClass';
+import { trialEntryLimits } from './trialEntryLimits';
 import { findOpenWaitlistSpots } from './waitlistSpots';
 import { summarizeWaitlistWaiting, type WaitlistWaiting } from './waitlistWaiting';
 
@@ -29,6 +30,31 @@ async function readWaitlist(showId: string) {
     withRows.map(cls => replicatedWaitlistEntriesTable.getByClass(cls.id))
   );
   return { classes: data, waitlist: rows.flat() };
+}
+
+const waitlistReadOptions = (showId: string) =>
+  queryOptions({
+    queryKey: waitingKey(showId),
+    queryFn: () => readWaitlist(showId),
+    networkMode: 'always',
+    staleTime: 0,
+    refetchOnMount: 'always',
+  });
+
+type WaitlistRead = Awaited<ReturnType<typeof readWaitlist>>;
+const selectTrialEntryLimits = ({ classes }: WaitlistRead) => trialEntryLimits(classes);
+
+/**
+ * How full each trial with its own entry limit is (MYK9-3672), from the read above. Undefined
+ * until it is read, so an unread trial never shows as empty. `useWaitlistWaiting`, which Show Desk
+ * also mounts, re-reads it when the waitlist changes.
+ */
+export function useTrialEntryLimits(showId: string | null | undefined, manages: boolean) {
+  return useQuery({
+    ...waitlistReadOptions(showId ?? ''),
+    enabled: Boolean(showId) && manages,
+    select: selectTrialEntryLimits,
+  }).data;
 }
 
 /**
@@ -62,14 +88,7 @@ export function useWaitlistWaitingState(
 ): { waiting: WaitlistWaiting | null; loading: boolean } {
   const queryClient = useQueryClient();
   const enabled = Boolean(showId) && manages;
-  const read = useQuery({
-    queryKey: waitingKey(showId ?? ''),
-    queryFn: () => readWaitlist(showId!),
-    enabled,
-    networkMode: 'always',
-    staleTime: 0,
-    refetchOnMount: 'always',
-  });
+  const read = useQuery({ ...waitlistReadOptions(showId ?? ''), enabled });
   const judgeDayRead = useJudgeDayCapacity(enabled ? showId! : undefined);
   const settingsRead = useQuery({
     ...waitListSettingsQueryOptions(showId ?? ''),

@@ -123,8 +123,13 @@ export function listChangeClassOptions(input: {
       name: cls.className,
       trialLabel: cls.trialName,
       // MYK9-3355: a class change keeps the entry's show spot, so a show at its total entry
-      // limit does not close a target; only the class or its judge's day does.
-      state: (cls.classOrJudgeDayFull ?? cls.isFull) ? ('full' as const) : ('open' as const),
+      // limit does not close a target; the class or its judge's day does. MYK9-3672: so does
+      // ANOTHER trial at its own limit; a change inside one trial keeps the entry's spot in it.
+      state:
+        (cls.classOrJudgeDayFull ?? cls.isFull) ||
+        (cls.trialRemaining === 0 && cls.trialId !== current?.trialId)
+          ? ('full' as const)
+          : ('open' as const),
     }))
     .sort((a, b) => a.trialLabel.localeCompare(b.trialLabel) || a.name.localeCompare(b.name));
 }

@@ -16,6 +16,7 @@ import {
   countEntry,
   judgeDayLimitKey,
   SHOW_LIMIT_KEY,
+  trialLimitKey,
   type CapacityLimits,
   type CapacitySelection,
   type EntryCount,
@@ -31,6 +32,8 @@ interface CapacityClass {
 interface CapacityTrial {
   id: string;
   date: string;
+  /** MYK9-3672: the trial's own entry limit; unset means none. */
+  maxTotalEntries?: number | null | undefined;
 }
 
 interface CapacityAssignment {
@@ -75,7 +78,7 @@ function limitsOnDevice({
   defaultJudgeDayCapacity,
   maxTotalEntries = 0,
 }: OfflineCapacityCounts): CapacityLimits {
-  const trialDates = new Map(trials.map(trial => [trial.id, trial.date]));
+  const trialById = new Map(trials.map(trial => [trial.id, trial]));
   const classCounts = new Map<string, number>();
   for (const entry of entries.filter(consumesCapacity)) {
     if (entry.classId) classCounts.set(entry.classId, (classCounts.get(entry.classId) ?? 0) + 1);
@@ -92,9 +95,14 @@ function limitsOnDevice({
       capacities.set(classLimitKey(id), maxEntries);
     }
     // A removed class, or another show's, holds no show spot (show_entry_total_remaining).
-    const date = trialId ? trialDates.get(trialId) : undefined;
-    if (!date) continue;
-    dateOf.set(id, date);
+    const trial = trialId ? trialById.get(trialId) : undefined;
+    if (!trial?.date) continue;
+    dateOf.set(id, trial.date);
+    const trialLimit = trial.maxTotalEntries ?? 0;
+    if (trialLimit > 0) {
+      limits.add(trialLimitKey(trial.id));
+      capacities.set(trialLimitKey(trial.id), trialLimit);
+    }
     if (maxTotalEntries > 0) {
       limits.add(SHOW_LIMIT_KEY);
       capacities.set(SHOW_LIMIT_KEY, maxTotalEntries);

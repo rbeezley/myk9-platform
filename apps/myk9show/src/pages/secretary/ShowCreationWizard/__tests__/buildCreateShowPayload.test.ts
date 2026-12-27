@@ -767,4 +767,19 @@ describe('trial start time comes from the validated typed draft (MYK9-931)', () 
     });
     expect(rpcInput.p_trials[0]?.planned_start_time).toBe('10:15 AM');
   });
+
+  it("sends each trial's own entry limit, null for none, and keeps it on the device (MYK9-3672)", () => {
+    const { rpcInput, localEntities } = buildCreateShowPayload(
+      baseShow,
+      [
+        { ...baseTrial, entryLimit: 60 },
+        { ...baseTrial, id: 'wizard-trial-2', nameOverride: 'Sunday Trial' },
+      ],
+      {},
+      new Map(),
+      'draft'
+    );
+    expect(rpcInput.p_trials.map(trial => trial.max_total_entries)).toEqual([60, null]);
+    expect(localEntities.trials.map(trial => trial.maxTotalEntries)).toEqual([60, undefined]);
+  });
 });

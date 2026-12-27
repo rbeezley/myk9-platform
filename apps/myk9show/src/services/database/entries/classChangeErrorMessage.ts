@@ -10,6 +10,7 @@ export const CLASS_CHANGE_FALLBACK_MESSAGE =
 
 const BY_HINT: Record<string, string> = {
   class_full: 'That class is full, so it cannot take another dog.',
+  trial_full: 'That trial is full, so it cannot take another entry.',
   class_started: 'That class has already started, so it cannot take a changed entry.',
   class_closed: 'That class is finished or cancelled, so it cannot take a changed entry.',
   class_changes_not_allowed:

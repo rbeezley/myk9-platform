@@ -57,10 +57,10 @@ export interface ClassAvailability {
   trialTimezone?: string | null;
   entryLimit: number;
   currentEntries: number;
-  /** Spots left in the class, its judge's day and the show's total limit (MYK9-3355). */
+  /** Spots left in the class, its judge's day, its trial and the show's total limit. */
   spotsAvailable: number;
   waitlistCount: number;
-  /** No spot now: the class, its judge's day or the show's total entry limit is full. */
+  /** No spot now: the class, its judge's day, its trial or the show is full. */
   isFull: boolean;
   /**
    * MYK9-3355: the class or its judge's day is full, leaving the show's total out. A class
@@ -69,6 +69,8 @@ export interface ClassAvailability {
   classOrJudgeDayFull?: boolean;
   /** MYK9-3355: the show's entry spots left under its total limit; null or absent = no limit. */
   showRemaining?: number | null;
+  /** MYK9-3672: the trial's entry spots left under its own limit; null or absent = no limit. */
+  trialRemaining?: number | null;
   hasWaitlist: boolean;
   allowsWaitlist: boolean;
   // Judge-day capacity fields
@@ -208,17 +210,20 @@ export function useClassAvailability(
         const judgeId = counts.judge_id;
         const judgeDayAvailable = counts.judge_day_available ?? 0;
         // MYK9-3355: the spots left are the smallest of every limit that applies: the class's own,
-        // its judge's day and the show's total. A class with none of them reads 0 (no limit), as
+        // its judge's day, its trial's and the show's total. A class with none of them reads 0 (no limit), as
         // before; `entryLimit === 0` says "no limit" to the readers.
         const showRemaining: number | null =
           typeof counts.show_remaining === 'number' ? Math.max(0, counts.show_remaining) : null;
         const showFull = showRemaining === 0;
+        const trialRemaining: number | null =
+          typeof counts.trial_remaining === 'number' ? Math.max(0, counts.trial_remaining) : null;
         const classOrJudgeDayFull = counts.class_full || counts.judge_day_full;
         const limits = [
           ...(counts.class_full ? [0] : []),
           ...(entryLimit > 0 ? [Math.max(0, entryLimit - counts.entry_count)] : []),
           ...(judgeId ? [judgeDayAvailable] : []),
           ...(showRemaining !== null ? [showRemaining] : []),
+          ...(trialRemaining !== null ? [trialRemaining] : []),
         ];
         const spotsAvailable = limits.length > 0 ? Math.min(...limits) : 0;
 
@@ -240,9 +245,10 @@ export function useClassAvailability(
           currentEntries: counts.entry_count,
           spotsAvailable,
           waitlistCount: counts.waitlist_count,
-          isFull: classOrJudgeDayFull || showFull,
+          isFull: classOrJudgeDayFull || showFull || trialRemaining === 0,
           classOrJudgeDayFull,
           showRemaining,
+          trialRemaining,
           hasWaitlist: counts.waitlist_count > 0,
           allowsWaitlist: counts.allow_waitlist,
           judgeId,
@@ -277,9 +283,15 @@ export function useClassAvailability(
     await queryRefetch();
   }, [queryRefetch]);
 
-  // MYK9-3355: every class shares the show's total limit, so the sum never exceeds it.
+  // Every class shares its trial's limit (MYK9-3672) and the show's (MYK9-3355), so the sum never
+  // exceeds either.
   const showRemaining = classes.find(cls => typeof cls.showRemaining === 'number')?.showRemaining;
-  const classSpotsTotal = classes.reduce((sum, cls) => sum + cls.spotsAvailable, 0);
+  const spotsByTrial = new Map<string, number>();
+  for (const cls of classes) {
+    const sum = (spotsByTrial.get(cls.trialId) ?? 0) + cls.spotsAvailable;
+    spotsByTrial.set(cls.trialId, Math.min(sum, cls.trialRemaining ?? Infinity));
+  }
+  const classSpotsTotal = [...spotsByTrial.values()].reduce((sum, spots) => sum + spots, 0);
   const totalSpotsAvailable =
     typeof showRemaining === 'number' ? Math.min(classSpotsTotal, showRemaining) : classSpotsTotal;
   const fullClasses = classes.filter(cls => cls.isFull).length;

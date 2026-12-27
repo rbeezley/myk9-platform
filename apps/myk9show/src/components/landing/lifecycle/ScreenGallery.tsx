@@ -70,8 +70,9 @@ export function ScreenGallery({
           &times;
         </button>
       </div>
-      <div className={zoom ? 'big zoom' : 'big'} tabIndex={0} key={slide}>
+      <div className={zoom ? 'big zoom' : 'big'} tabIndex={0}>
         <img
+          key={slide}
           src={'/landing/heartland/views/' + slide + '.webp'}
           alt={labels[slide] + '. ' + notes[slide]}
           onClick={() => setZoom(!zoom)}

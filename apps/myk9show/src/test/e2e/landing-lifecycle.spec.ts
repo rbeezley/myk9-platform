@@ -68,7 +68,10 @@ for (const viewport of [
       await page.getByRole('button', { name: 'Chapter 3 Prepare' }).click();
       await open.click();
       await expect(dialog).toHaveAccessibleName(/Show Desk • Schedule/);
+      const imagePanel = dialog.locator('.big');
+      await imagePanel.focus();
       await page.keyboard.press('ArrowRight');
+      await expect(imagePanel).toBeFocused();
       await expect(dialog).toHaveAccessibleName(/Container • Running order/);
       await page.keyboard.press('ArrowLeft');
       await expect(dialog).toHaveAccessibleName(/Show Desk • Schedule/);
@@ -95,6 +98,7 @@ for (const viewport of [
     test('chapter shortcuts retain keyboard focus and role galleries reopen', async ({ page }) => {
       await page.locator('#tour').evaluate(el => el.scrollIntoView({ behavior: 'instant' }));
       await expect(page.locator('#mode')).toHaveCount(0);
+      await expect(page.locator('.chapter h2')).toHaveAttribute('aria-live', 'polite');
       await page.getByRole('button', { name: 'Chapter 2 Enter' }).click();
       const previous = page.getByRole('button', { name: 'Previous chapter' });
       await previous.press('Enter');
@@ -155,4 +159,30 @@ test('phone chapter survives address bar changes, rotation and ordinary scrollin
   await expect(tour.locator('[aria-current]')).toHaveAccessibleName('Chapter 4 Check in');
   await page.getByRole('button', { name: 'Next chapter' }).click();
   await expect(tour.locator('[aria-current]')).toHaveAccessibleName('Chapter 5 Line up');
+});
+
+test.describe('touch tablet tour', () => {
+  test.use({ hasTouch: true });
+  for (const landscape of [false, true]) {
+    test(
+      'keeps Check in after rotating from ' + (landscape ? 'landscape' : 'portrait'),
+      async ({ page }) => {
+        const portrait = { width: 820, height: 1180 };
+        const wide = { width: 1180, height: 820 };
+        await page.setViewportSize(landscape ? wide : portrait);
+        await page.goto('/');
+        const tour = page.locator('#tour');
+        await expect(tour).toHaveClass(/manual/);
+        await tour.getByRole('button', { name: 'Chapter 4 Check in' }).click();
+        await page.setViewportSize(landscape ? portrait : wide);
+        await page.locator('#roles').evaluate(el => el.scrollIntoView({ behavior: 'instant' }));
+        await tour.evaluate(el => el.scrollIntoView({ behavior: 'instant' }));
+        await expect(tour).toHaveClass(/manual/);
+        await expect(tour.locator('[aria-current]')).toHaveAccessibleName('Chapter 4 Check in');
+        await expect(tour.locator('.window img')).toHaveAttribute('src', /checked.webp$/);
+        await tour.getByRole('button', { name: 'Next chapter' }).click();
+        await expect(tour.locator('[aria-current]')).toHaveAccessibleName('Chapter 5 Line up');
+      }
+    );
+  }
 });

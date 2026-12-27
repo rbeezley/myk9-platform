@@ -9,11 +9,15 @@ export function HeartlandTour({ open }: { open: OpenGallery }) {
   const tour = useRef<HTMLElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const [index, setIndex] = useState(0);
-  // Phone browser chrome changes the visible height mid-scroll. Keep both
-  // orientations on the same button-driven tour, independent of that height.
-  const compact = useMediaQuery('(max-width: 1024px)');
+  // Choose once for this tour. Rotation must not change the source of chapter
+  // selection. A tablet can also have a mouse or trackpad attached.
+  const [buttons] = useState(
+    () =>
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(any-pointer: coarse), (max-width: 1024px)').matches
+  );
   const reduced = useMediaQuery('(prefers-reduced-motion: reduce)');
-  const manual = compact || reduced;
+  const manual = buttons || reduced;
   const step = steps[index];
 
   function geometry() {
@@ -114,7 +118,7 @@ export function HeartlandTour({ open }: { open: OpenGallery }) {
           <div className="eyebrow">
             {count} &nbsp; {step.time}
           </div>
-          <h2 aria-live={manual ? 'polite' : 'off'}>
+          <h2 aria-live="polite" aria-atomic="true">
             {step.title} <em>{step.accent}</em>
           </h2>
           <p>{step.description}</p>

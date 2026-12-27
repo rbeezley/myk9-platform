@@ -19,7 +19,7 @@ export function TrialActions() {
 export function LandingHero({ signedIn }: { signedIn: boolean }) {
   return (
     <>
-      <section className="hero" aria-labelledby="hero-title">
+      <section id="top" className="hero" aria-labelledby="hero-title">
         <figure>
           <img
             fetchPriority="high"

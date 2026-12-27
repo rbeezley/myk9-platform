@@ -182,7 +182,9 @@ export const EnrollmentPartialPaymentDialog: React.FC<EnrollmentPartialPaymentDi
           )}
           <LedgerNotSavedNote status={saveStatus} />
         </div>
-        <DialogFooter>
+        {/* MYK9-3640: the confirm label can be long, so the buttons wrap instead of pushing
+            Cancel out of the dialog. */}
+        <DialogFooter className="sm:flex-wrap sm:gap-y-2">
           <Button variant="outline" onClick={onClose} disabled={saving}>
             Cancel
           </Button>

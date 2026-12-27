@@ -146,13 +146,29 @@ export function useEnrollmentDialogControls(
     closeLedgerConfirm();
   };
 
+  const openTypedPayment = (method: PartialDialog['method']) => {
+    partialSave.reset();
+    partialAttempt.clear();
+    setPartialDialog({
+      open: true,
+      amountPaid: '',
+      method,
+      checkNumber: '',
+      receivedOn: today,
+    });
+  };
+  // Takes no argument: it is passed straight to onClick.
+  const openPartialPayment = () => openTypedPayment(null);
+
   // MYK9-677: cash and check money goes through the payments ledger, one row
   // per payment with the day it was received.
   // MYK9-2479: Paid in Full sends no amount (the server fills in the due), so it is never saved
-  // on the device: offline, the secretary records the amount she was handed instead.
+  // on the device. MYK9-3640: offline, the typed-amount dialog opens instead, with the method the
+  // secretary pressed already chosen.
   const openFullPayment = (method: FullPaymentDialog['method']) => {
     if (!onlineManager.isOnline() || navigator.onLine === false) {
-      toast.error('Offline: use Record payment and type the amount you received.');
+      toast.info('You are offline. Type the amount you received.');
+      openTypedPayment(method);
       return;
     }
     whenNotHeld(() => {
@@ -162,19 +178,7 @@ export function useEnrollmentDialogControls(
     });
   };
 
-  const openPartialPayment = () => {
-    partialSave.reset();
-    partialAttempt.clear();
-    setPartialDialog({
-      open: true,
-      amountPaid: '',
-      // MYK9-3189 (S3): no default; the secretary says how the money arrived.
-      method: null,
-      checkNumber: '',
-      receivedOn: today,
-    });
-  };
-
+  // MYK9-3189 (S3): no default method; only one the secretary has already pressed is carried in.
   // MYK9-2156: each dialog closes only once its write succeeds; a failed write
   // keeps it open with what was typed (useLedgerDialogSave).
   const confirmFullPayment = () => {

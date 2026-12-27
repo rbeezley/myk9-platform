@@ -61,6 +61,26 @@ describe('ShowStatusLine (MYK9-1282)', () => {
     expect(onOpen).toHaveBeenCalledTimes(1);
   });
 
+  it('leaves a phone the word on the facts line, but keeps a status that needs a button (MYK9-3276)', () => {
+    const line = (status: string) => (
+      <ShowStatusLine
+        show={{ ...show, status } as Show}
+        canManageShow
+        showPublishing={false}
+        onOpenPublishing={vi.fn()}
+        onSeeBlockers={vi.fn()}
+      />
+    );
+    const { rerender } = render(line('published'));
+    expect(screen.getByRole('button', { name: 'Published' }).parentElement).toHaveClass(
+      'max-sm:hidden'
+    );
+    rerender(line('draft'));
+    expect(screen.getByRole('button', { name: 'Published' }).parentElement).not.toHaveClass(
+      'max-sm:hidden'
+    );
+  });
+
   it('is just the status once the premium is published, off the Overview, or for non-managers', () => {
     control.value = { infoState: 'ready', hasPublishedPremium: true, landingUnpublished: false };
     const { container, rerender } = render(

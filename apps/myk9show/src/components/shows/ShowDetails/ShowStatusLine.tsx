@@ -1,5 +1,6 @@
 import React from 'react';
 import { ShowStatusPill } from '@/components/shows/ShowStatusPill';
+import { plainStatusWord } from '@/components/shows/showStatusWords';
 import { SHOW_STATUS_CONTROL_ANCHOR } from '@/features/show-workbench/publishReadiness';
 import { PublishAttentionChip } from './PublishAttentionChip';
 import type { Show } from '@/types/show-types';
@@ -22,13 +23,16 @@ export const ShowStatusLine: React.FC<{
     id={SHOW_STATUS_CONTROL_ANCHOR}
     className="inline-flex max-w-full scroll-mt-20 flex-wrap items-center gap-x-1.5"
   >
-    <ShowStatusPill
-      plain
-      showId={show.id}
-      status={show.status}
-      clubId={show.clubId}
-      onSeeBlockers={onSeeBlockers}
-    />
+    {/* A phone shows the plain word on the header's facts line instead (MYK9-3276). */}
+    <span className={plainStatusWord(show.status) ? 'max-sm:hidden' : 'contents'}>
+      <ShowStatusPill
+        plain
+        showId={show.id}
+        status={show.status}
+        clubId={show.clubId}
+        onSeeBlockers={onSeeBlockers}
+      />
+    </span>
     {showPublishing && (
       <PublishAttentionChip
         showId={show.id}

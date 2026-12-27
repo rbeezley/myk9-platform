@@ -34,6 +34,11 @@ interface ShowHeaderProps {
    */
   statusOnOwnRow?: boolean;
   /**
+   * The status as a plain word (MYK9-3276). A phone then shows it on the facts line, and what is
+   * left of the status line shares a row with the device controls. Needs `statusOnOwnRow`.
+   */
+  phoneStatusWord?: string | undefined;
+  /**
    * A phone's way back to the list (MYK9-2969): the breadcrumb row is not drawn below `sm`, so a
    * 44px chevron beside the name takes its place. Home stays in the menu.
    */
@@ -67,6 +72,7 @@ export const ShowHeader: React.FC<ShowHeaderProps> = ({
   controls,
   status,
   statusOnOwnRow = false,
+  phoneStatusWord,
   wrapName = false,
   menu,
   backHref,
@@ -81,6 +87,7 @@ export const ShowHeader: React.FC<ShowHeaderProps> = ({
   usePublishedHeightVar(headerRef, SHOW_HEADER_HEIGHT_VAR);
   // The folded Shows list's button sits beside the name instead of on a row above it (MYK9-1989).
   const paneToggle = useClaimShowsPaneToggle();
+  const sharesPhoneRow = statusOnOwnRow && Boolean(status) && Boolean(phoneStatusWord);
   const dates = startDate ? formatDateRange(startDate, endDate ?? startDate) : '';
   const facts = [
     dates,
@@ -95,7 +102,7 @@ export const ShowHeader: React.FC<ShowHeaderProps> = ({
         // Phones: the name (two lines at most) and facts on top, so Show Desk starts in the top half
         // of a 375x812 screen (MYK9-1729); a device line that needs words takes its own row under
         // them. From lg it is one line (name, controls).
-        'flex flex-wrap items-center gap-x-3 gap-y-0 max-sm:gap-x-1 border-b border-border bg-background py-1 lg:gap-y-0 lg:py-1',
+        'group/header flex flex-wrap items-center gap-x-3 gap-y-0 max-sm:gap-x-1 border-b border-border bg-background py-1 lg:gap-y-0 lg:py-1',
         // Phones: the breadcrumb row is gone, so the header also gives back most of the page's top gap.
         // One line (name, controls) unless the status line takes its own row below them.
         !statusOnOwnRow && 'lg:flex-nowrap',
@@ -149,7 +156,12 @@ export const ShowHeader: React.FC<ShowHeaderProps> = ({
         <div
           className={cn(
             'mt-0.5 flex min-w-0 flex-wrap items-center gap-x-2 text-xs',
-            !accent && 'text-muted-foreground'
+            !accent && 'text-muted-foreground',
+            // The status word needs the width under the menu to stay on this line. Not while "Saved"
+            // sits beside the menu: the line would run under it.
+            sharesPhoneRow &&
+              menu &&
+              'max-sm:group-[:not(:has([data-offline-saved]))]/header:-mr-12'
           )}
         >
           {parent &&
@@ -177,6 +189,9 @@ export const ShowHeader: React.FC<ShowHeaderProps> = ({
           {facts.map(fact => (
             <span key={fact}>{fact}</span>
           ))}
+          {sharesPhoneRow && (
+            <span className="font-medium text-foreground sm:hidden">{phoneStatusWord}</span>
+          )}
           {!statusOnOwnRow &&
             status &&
             // A status chip is tinted for the app's own ground, which an accent's paper is not in
@@ -191,7 +206,15 @@ export const ShowHeader: React.FC<ShowHeaderProps> = ({
       {/* On a phone the device line takes its own row under the status line, unless it is only
           the quiet "Saved" (MYK9-3428), which sits on the name row beside the menu. With other
           people's avatars it keeps its own row, so they can never push the menu off its corner. */}
-      <div className="order-1 flex w-full min-w-0 flex-wrap items-center justify-between gap-x-1 gap-y-0 has-[[data-offline-saved]]:order-none has-[[data-offline-saved]]:w-auto max-sm:has-[[data-presence]]:!order-1 max-sm:has-[[data-presence]]:!w-full lg:w-auto lg:flex-initial lg:justify-end lg:gap-x-2 lg:gap-y-2 lg:has-[[data-offline-saved]]:order-1">
+      <div
+        className={cn(
+          'order-1 flex w-full min-w-0 flex-wrap items-center justify-between gap-x-1 gap-y-0 has-[[data-offline-saved]]:order-none has-[[data-offline-saved]]:w-auto max-sm:has-[[data-presence]]:!order-1 max-sm:has-[[data-presence]]:!w-full lg:w-auto lg:flex-initial lg:justify-end lg:gap-x-2 lg:gap-y-2 lg:has-[[data-offline-saved]]:order-1',
+          // Beside the status line on a phone, at the right; it wraps below when both do not fit.
+          // The quiet "Saved" stays on the name row and must not take the name's width.
+          sharesPhoneRow &&
+            'max-sm:w-auto max-sm:grow max-sm:justify-end max-sm:has-[[data-offline-saved]]:grow-0'
+        )}
+      >
         {controls}
       </div>
       {/* The show's menu is the far upper right corner of the header (MYK9-3428). */}
@@ -200,14 +223,24 @@ export const ShowHeader: React.FC<ShowHeaderProps> = ({
           className={cn(
             'flex shrink-0 justify-end empty:hidden lg:order-2',
             // An accent's block is taller than the menu, so the menu holds its top corner.
-            accent && 'mt-1 self-start'
+            accent && 'mt-1 self-start',
+            // Keeps the menu clear of the facts line that now runs under it.
+            sharesPhoneRow && 'max-sm:group-[:not(:has([data-offline-saved]))]/header:self-start'
           )}
         >
           {menu}
         </div>
       )}
+      {/* Ends the name row, so the status line cannot climb up beside the name. */}
+      {sharesPhoneRow && <div aria-hidden="true" className="h-0 w-full sm:hidden" />}
       {statusOnOwnRow && status && (
-        <div className="mt-2 w-full min-w-0 pb-1 text-xs text-muted-foreground lg:order-3 lg:basis-full">
+        <div
+          className={cn(
+            'mt-2 w-full min-w-0 pb-1 text-xs text-muted-foreground lg:order-3 lg:basis-full',
+            // `order-1` with the controls, and first in that order by coming first in the row.
+            sharesPhoneRow && 'max-sm:mt-0 max-sm:w-auto max-sm:pb-0'
+          )}
+        >
           {status}
         </div>
       )}

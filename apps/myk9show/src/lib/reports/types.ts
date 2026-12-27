@@ -104,6 +104,8 @@ export interface ReportEntry {
   registeredName?: string | null;
   /** `dogs.date_of_birth`, an ISO `YYYY-MM-DD` date. */
   dateOfBirth?: string | null;
+  /** `dogs.sex` ('male' | 'female'). */
+  sex?: string | null;
   /** The dog owner's full name. Not the handler: see `handlerDiffersFromOwner`. */
   ownerName?: string | null;
   /** The owner's mailing address as one printable line. */
@@ -143,6 +145,7 @@ export type ReportDbEntry = DbEntry & {
     breed?: string | null;
     /** MYK9-1009: hydrated by `hydrateCatalogDogProfiles`; absent when that read failed. */
     date_of_birth?: string | null;
+    sex?: string | null;
     registrations?: readonly (DogRegistrationLike | MappedDogRegistrationLike)[];
     /** MYK9-1162: false when this dog's registrations could not be read; they are then unknown, not empty. */
     registrationsReadComplete?: boolean;
@@ -364,6 +367,8 @@ export interface ReportProps {
     trialNumber: string;
     registryId?: string;
     judgeName?: string;
+    /** `trials.event_number`: the AKC results catalog prints it beside the club. */
+    eventNumber?: string;
   }>;
   allClasses?: Array<{
     id: string;
@@ -381,8 +386,10 @@ export interface ReportProps {
     status?: string | null;
     judgeName?: string;
     stewards?: Record<string, string>;
-    /** `classes.time_limit_seconds`: the maximum class time the AKC marked catalog prints. */
+    /** `classes.time_limit_seconds` (and areas 2, 3): the Max Times the AKC catalog prints. */
     timeLimitSeconds?: number | null;
+    timeLimitArea2Seconds?: number | null;
+    timeLimitArea3Seconds?: number | null;
   }>;
   includeEstimatedTime?: boolean;
   /**

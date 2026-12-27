@@ -1,113 +1,190 @@
 /**
- * MYK9-1009: styles for the AKC marked catalog (Result Catalog).
+ * MYK9-1009 / MYK9-3646: styles for the AKC results catalog (Result Catalog).
  *
  * Separate from REPORT_STYLES, which is past the file-length ceiling, and
  * written into the report document by `renderReportToHtml`.
  *
- * The judge's-initials box has to appear on EVERY printed page (AKC Scent Work
- * Regulations Ch.3 §37), and it must not sit on top of a row. A `position:
- * fixed` box repeats on every page but overlays the foot of each one, and a
- * footer of a one-cell frame does not repeat at all (tried in Chromium: only the
- * last page printed it). The footer of a TABLE that is made of many rows does
- * repeat, and it reserves its own space, so the whole AKC catalog is one table:
- * column headings in <thead>, one <tbody> per class, and the initials box in
- * <tfoot>. `.report-table tfoot` is already `display: table-footer-group` in
- * print (REPORT_STYLES); the rule below states it again so this file stands alone.
+ * Each page is its own `.report-page` (the component decides what fits), so the
+ * class header, the judge's-initials line and "Page X of Y" are on every printed
+ * page without relying on the browser's page footers.
  */
 export const CATALOG_STYLES = `
-.catalog-akc-table {
-  table-layout: fixed;
-}
-
-.catalog-akc-table thead {
-  display: table-header-group;
-}
-
-.catalog-akc-table tfoot {
-  display: table-footer-group;
-}
-
-.catalog-akc-table tfoot td {
-  border: 0;
-  padding: 8px 0 0 0;
-  background: transparent;
-}
-
-.catalog-class-heading {
-  background: #f0fdfa;
-  font-size: 13px;
-  font-weight: bold;
-  padding: 4px 8px;
-  border: 0;
-}
-
-.catalog-class-heading h2 {
-  font-size: 13px;
-  margin: 0;
-}
-
-.catalog-class-facts-row td {
-  border: 0;
-  padding: 2px 0 6px 0;
-  background: transparent;
-}
-
-.catalog-initials {
+.report-page.akc-page {
   display: flex;
-  align-items: flex-end;
-  justify-content: flex-end;
-  gap: 8px;
+  flex-direction: column;
+  width: 8.1in;
+  min-height: 10.4in;
   font-size: 11px;
-  font-weight: bold;
+  color: #222;
 }
 
-.catalog-initials-box {
-  display: inline-block;
-  width: 0.9in;
-  height: 0.35in;
-  border: 1.5px solid #000;
+.akc-head {
+  position: relative;
+  text-align: center;
+  margin-bottom: 10px;
 }
 
-.catalog-class-facts {
+.akc-head h1 {
+  font-size: 22px;
+  font-weight: normal;
+  margin: 0;
+}
+
+.akc-club {
   display: flex;
-  flex-wrap: wrap;
-  gap: 2px 14px;
-  font-size: 10px;
+  justify-content: space-between;
+  font-size: 15px;
+  margin-bottom: 3px;
+}
+
+.akc-facts {
+  display: grid;
+  grid-template-columns: 2fr 1.6fr 1.2fr;
+  gap: 0 12px;
+  border: 1px solid #000;
+  padding: 7px 8px;
+  font-size: 13px;
+}
+
+.akc-facts dl,
+.akc-facts dd,
+.akc-totals,
+.akc-totals dd {
   margin: 0;
 }
 
-.catalog-class-fact {
-  white-space: nowrap;
+.akc-fact {
+  display: grid;
+  grid-template-columns: 76px 1fr;
+  line-height: 1.6;
 }
 
-.catalog-class-fact dt,
-.catalog-class-fact dd {
-  display: inline;
-  margin: 0;
+.akc-fact dt,
+.akc-total dt,
+.akc-label {
+  color: #666;
 }
 
-.catalog-class-fact dt {
+.akc-body {
+  flex: 1;
+  border: 1px solid #000;
+  margin-top: 8px;
+  padding: 6px 4px;
+}
+
+.akc-totals {
+  font-size: 12px;
+  display: flex;
+  justify-content: space-between;
+  padding: 0 24px 6px 2px;
+}
+
+.akc-total {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.akc-total dd {
+  border: 1px solid #999;
+  min-width: 36px;
+  text-align: center;
+  padding: 1px 0;
+}
+
+.akc-dog {
+  display: flex;
+  gap: 8px;
+  padding: 7px 4px;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.akc-dog:nth-of-type(even) {
+  background: #f1f1f1;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+.akc-place {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border: 1px solid #999;
+  background: #fff;
+  text-align: center;
+  line-height: 34px;
+  font-size: 15px;
   font-weight: bold;
 }
 
-.report-table.catalog-akc-table th,
-.report-table.catalog-akc-table td {
-  font-size: 8.5px;
-  padding: 3px 4px;
-  vertical-align: top;
+.akc-grid {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 0.65in 1.45in 0.65in 1fr 0.75in;
+  gap: 3px 6px;
+  font-size: 12.5px;
+  line-height: 1.25;
+  align-content: start;
   overflow-wrap: anywhere;
 }
 
-.catalog-akc-table .catalog-subline {
-  display: block;
-  color: #333;
+.akc-armband,
+.akc-call {
+  font-weight: bold;
 }
 
-.catalog-akc-table .catalog-flag {
-  font-weight: bold;
+.akc-call {
+  text-align: right;
+  text-transform: uppercase;
+}
+
+.akc-wide {
+  grid-column: span 2;
+}
+
+.akc-status {
+  grid-column: span 3;
+  font-size: 13.5px;
+  margin-top: 5px;
+}
+
+.akc-time {
+  margin-top: 5px;
+}
+
+.akc-faults {
+  text-align: center;
+  align-self: end;
+}
+
+.akc-reason {
+  color: #222;
+  font-weight: normal;
+  font-style: italic;
+  font-size: 10px;
+}
+
+.akc-foot {
+  display: flex;
+  gap: 48px;
+  align-items: flex-end;
+  padding-top: 14px;
+}
+
+.akc-initials {
+  display: inline-block;
+  width: 0.9in;
+  border-bottom: 1px solid #000;
+}
+
+.akc-page-number {
+  margin-left: auto;
+}
+
+.akc-flag {
   border: 1px solid #000;
   padding: 0 2px;
-  display: inline-block;
 }
 
 .catalog-notice {
@@ -118,22 +195,10 @@ export const CATALOG_STYLES = `
   font-weight: bold;
 }
 
-.catalog-akc-table .catalog-reason {
-  display: block;
-  font-style: italic;
-  font-weight: normal;
-}
-
 @media print {
-  .catalog-class-heading,
-  .catalog-class-facts-row {
-    page-break-after: avoid;
-    break-after: avoid;
-  }
-
-  .catalog-initials-box {
-    -webkit-print-color-adjust: exact;
-    print-color-adjust: exact;
+  .report-page.akc-page {
+    width: auto;
+    min-height: 10in;
   }
 }
 `;

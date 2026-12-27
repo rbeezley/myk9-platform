@@ -182,6 +182,7 @@ export function mapCatalogEntryFields(
   return {
     ...(registeredName ? { registeredName } : {}),
     ...(e.dog?.date_of_birth ? { dateOfBirth: e.dog.date_of_birth } : {}),
+    ...(e.dog?.sex ? { sex: e.dog.sex } : {}),
     ...(ownerName ? { ownerName } : {}),
     ...(ownerAddress ? { ownerAddress } : {}),
     // `street_address` is only ever present on a row the hydration read (the replica

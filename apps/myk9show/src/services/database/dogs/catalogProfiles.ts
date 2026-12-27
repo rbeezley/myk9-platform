@@ -27,6 +27,8 @@ export interface CatalogOwnerProfile {
 
 export interface CatalogDogProfile {
   dateOfBirth: string | null;
+  /** `dogs.sex`: 'male' | 'female', or null when not recorded. */
+  sex: string | null;
   owner: CatalogOwnerProfile | null;
 }
 
@@ -37,7 +39,7 @@ export interface CatalogDogProfilesResult {
 }
 
 const CATALOG_DOG_SELECT =
-  'id, date_of_birth, owner:people!dogs_owner_id_fkey(first_name, last_name, street_address, city, state, zip_code)';
+  'id, date_of_birth, sex, owner:people!dogs_owner_id_fkey(first_name, last_name, street_address, city, state, zip_code)';
 
 type OwnerRow = {
   first_name: string | null;
@@ -48,7 +50,12 @@ type OwnerRow = {
   zip_code: string | null;
 };
 
-type DogRow = { id: string; date_of_birth: string | null; owner: OwnerRow | OwnerRow[] | null };
+type DogRow = {
+  id: string;
+  date_of_birth: string | null;
+  sex: string | null;
+  owner: OwnerRow | OwnerRow[] | null;
+};
 
 function toOwnerProfile(owner: DogRow['owner']): CatalogOwnerProfile | null {
   const row = Array.isArray(owner) ? owner[0] : owner;
@@ -83,6 +90,7 @@ export async function loadCatalogDogProfiles(
       for (const row of (data ?? []) as unknown as DogRow[]) {
         byDogId.set(row.id, {
           dateOfBirth: row.date_of_birth ?? null,
+          sex: row.sex ?? null,
           owner: toOwnerProfile(row.owner),
         });
       }

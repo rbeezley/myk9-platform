@@ -41,7 +41,7 @@ describe('renderReportToHtml', () => {
   it('inlines the marked-catalog styles that make the initials footer repeat', () => {
     const result = renderReportToHtml('<p>test</p>');
     expect(result).toContain(CATALOG_STYLES);
-    expect(CATALOG_STYLES).toMatch(/\.catalog-akc-table tfoot\s*\{\s*display: table-footer-group/);
+    expect(CATALOG_STYLES).toMatch(/\.report-page\.akc-page\s*\{[^}]*flex-direction: column/);
   });
 
   it('includes the provided content in the body', () => {

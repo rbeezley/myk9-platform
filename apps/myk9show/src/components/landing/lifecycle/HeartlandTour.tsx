@@ -144,8 +144,7 @@ export function HeartlandTour({ open }: { open: OpenGallery }) {
                 aria-current={i === index ? 'step' : undefined}
                 onClick={() => jump(i)}
               >
-                <span>{number(i)}</span>
-                {name}
+                <span>{i + 1}</span> {name}
               </button>
             ))}
           </div>

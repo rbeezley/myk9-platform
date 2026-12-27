@@ -10,6 +10,10 @@ import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { render } from '@/test/utils/testUtils';
 import { Tabs } from '@/components/ui/tabs';
 import { ShowEditVenueTab } from '../ShowEditVenueTab';
+import { PanelSection, PanelSectionLayout, type PanelSectionItem } from '../sections/PanelSections';
+import { usePanelSections } from '../sections/usePanelSections';
+import { SHOW_EDIT_SECTIONS as ITEMS } from '../showEditSections';
+import { sectionButton } from './sectionNav';
 import { ArmbandLabelCell } from '@/components/reports/labels/ArmbandLabelCell';
 import { DEFAULT_CONTENT_CONFIG } from '@/lib/labels/armbandLabelTypes';
 import { useArmbandLabelData } from '@/hooks/queries/useArmbandLabelData';
@@ -113,6 +117,9 @@ vi.mock('@/components/common/LazyComponents', () => ({
   ),
 }));
 
+const IDS = ['basic', 'venue'] as const;
+const TWO = ITEMS.filter(item => item.id === 'basic' || item.id === 'venue');
+
 function renderTab(props: { showId?: string | undefined; status?: string } = {}) {
   return render(
     <Tabs value="venue">
@@ -140,6 +147,35 @@ describe('ShowEditVenueTab (Venue & policies)', () => {
     expect(await screen.findByText('Venue Wi-Fi')).toBeInTheDocument();
     expect(db.reads).toContain(`shows:venue_wifi_network:${ROUTE_SHOW_ID}`);
     expect(db.reads.some(read => read.includes('store-show-OTHER'))).toBe(false);
+  });
+
+  it('keeps an unsaved network name across a jump away and back', async () => {
+    function Panel() {
+      const { containerRef, current, visited, jumpTo } = usePanelSections(IDS);
+      return (
+        <PanelSectionLayout
+          items={TWO as PanelSectionItem<(typeof IDS)[number]>[]}
+          current={current}
+          onJump={jumpTo}
+          containerRef={containerRef}
+        >
+          <PanelSection section="basic" aria-label="Basic Info" />
+          <ShowEditVenueTab
+            showId={ROUTE_SHOW_ID}
+            showStatus="published"
+            isActive={visited.has('venue')}
+          />
+        </PanelSectionLayout>
+      );
+    }
+    render(<Panel />);
+    fireEvent.click(sectionButton('Venue & policies'));
+    fireEvent.change(await screen.findByLabelText('Network Name'), { target: { value: 'Draft' } });
+
+    fireEvent.click(sectionButton('Basic Info'));
+    fireEvent.click(sectionButton('Venue & policies'));
+
+    expect(screen.getByLabelText('Network Name')).toHaveValue('Draft');
   });
 
   it('renders the per-show withdrawal policy card and writes to the route show', async () => {

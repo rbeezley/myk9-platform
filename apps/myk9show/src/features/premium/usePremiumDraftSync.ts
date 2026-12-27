@@ -44,7 +44,9 @@ export function usePremiumReport(
     onInkSaverChange: MutableRefObject<((inkSaver: boolean) => void) | undefined>;
   }
 ) {
-  const held = !onScreen && !!cache && isUneditedDraft(cache, supplemental, narratives);
+  // Ticking ink saver is a choice to keep, like an edit.
+  const held =
+    !onScreen && !inkSaver && !!cache && isUneditedDraft(cache, supplemental, narratives);
   useEffect(() => {
     onPremiumChange.current?.(held ? undefined : (finalPremium ?? undefined));
   }, [finalPremium, held, onPremiumChange]);

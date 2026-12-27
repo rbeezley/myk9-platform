@@ -32,6 +32,8 @@ interface PremiumContentEditorProps {
   active?: boolean;
   /** False once the secretary has moved elsewhere on a page that keeps the editor mounted. */
   onScreen?: boolean;
+  /** Documents are asked for on Save, so the premium stays in the form off screen too. */
+  keepInForm?: boolean;
   initialPremium?: GeneratedPremium;
   deferGeneration?: boolean;
   /** Why generating is held (MYK9-2213); disables Regenerate and shows this line. */
@@ -58,6 +60,7 @@ export function PremiumContentEditor({
   style,
   active = true,
   onScreen = true,
+  keepInForm = false,
   initialPremium,
   deferGeneration = false,
   regenerateBlockedReason,
@@ -347,7 +350,7 @@ export function PremiumContentEditor({
     [original, supplemental, narratives, style, pdfCoverImageSrc, pdfCoverImageRemoteUrl]
   );
   usePremiumReport(draftCache, {
-    onScreen: active && onScreen,
+    onScreen: active && (onScreen || keepInForm),
     state: { supplemental, narratives, inkSaver },
     finalPremium,
     onPremiumChange: onPremiumChangeRef,

@@ -115,12 +115,16 @@ export function usePanelSections<T extends string>(
       if (area.height === 0) return;
       const reached: T[] = [];
       let atTop = sections[0] as T;
+      // At the end of the scroll an unloaded section has no height and can never climb higher,
+      // so everything on screen there counts as reached.
+      const atEnd = scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 2;
       for (const section of sections) {
         const box = container
           .querySelector(`#${panelSectionDomId(section)}`)
           ?.getBoundingClientRect();
         if (!box) continue;
-        if (box.top < area.top + area.height * REACHED_FRACTION && box.bottom > area.top) {
+        const line = atEnd ? area.bottom : area.top + area.height * REACHED_FRACTION;
+        if (box.top <= line && box.bottom >= area.top) {
           reached.push(section);
         }
         if (box.top <= area.top + CURRENT_LINE_PX) atTop = section;
@@ -129,10 +133,7 @@ export function usePanelSections<T extends string>(
         reached.every(section => seen.has(section)) ? seen : new Set([...seen, ...reached])
       );
       if (heldRef.current) return;
-      const atBottom =
-        scroller.scrollTop > 0 &&
-        scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 2;
-      setCurrent(atBottom ? (sections[sections.length - 1] as T) : atTop);
+      setCurrent(atEnd && scroller.scrollTop > 0 ? (sections[sections.length - 1] as T) : atTop);
     };
     const release = () => {
       heldRef.current = false;

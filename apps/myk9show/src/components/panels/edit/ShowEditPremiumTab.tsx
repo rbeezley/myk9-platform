@@ -242,6 +242,7 @@ export function ShowEditPremiumTab({
                   unsavedShowInputs={hasUnsavedNarrativeInputs(savedFormData, data)}
                   style={style}
                   onScreen={isCurrent}
+                  keepInForm={Boolean(data.publishExperience)}
                   {...(initialPremium ? { initialPremium } : {})}
                   deferGeneration={
                     draftInputsLoading ||

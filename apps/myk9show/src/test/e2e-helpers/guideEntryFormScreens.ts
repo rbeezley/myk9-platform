@@ -86,7 +86,7 @@ export const ENTRY_LIST_PAGES = [
     screen: 'entry forms: Waitlist',
     query: '?tab=exceptions&exception=waitlist',
     // The settings form moved to Edit show (MYK9-3185); this list links there.
-    shows: /^These settings are in Edit show, on the Waitlist & draw tab\.$/,
+    shows: /^These settings are in Edit show, under Waitlist & draw\.$/,
   },
 ] as const;
 

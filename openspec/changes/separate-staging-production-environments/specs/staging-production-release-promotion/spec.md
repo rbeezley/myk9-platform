@@ -58,12 +58,17 @@ The system SHALL refuse production front-end, migration and Edge Function releas
 
 ### Requirement: Refresh is one way and scrubbed
 
-The system MUST refresh development only from a production export, MUST refuse to target production, and MUST rewrite contact emails and phone numbers and remove production sign-in material before any of the copy is readable.
+The system MUST refresh development only from a production export, MUST refuse to target production, and MUST rewrite contact emails and phone numbers and remove production sign-in material before any of the copy is readable. Any other path, including a recovery drill, MUST NOT leave production data in the development project.
 
 #### Scenario: An unclassified contact column exists
 
 - **WHEN** the refresh finds a contact-like column it does not know
 - **THEN** the restore rolls back and scheduled jobs stay off
+
+#### Scenario: The drill project is kept
+
+- **WHEN** a recovery drill ends and its project is kept for development
+- **THEN** it holds no restored production data
 
 #### Scenario: A production session or password is used after a refresh
 

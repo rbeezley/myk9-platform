@@ -1,6 +1,6 @@
 ## 0. Before the build
 
-- [ ] 0.1 MYK9-3641: the drill runbook keeps the project and rewrites emails and phones the same day.
+- [ ] 0.1 MYK9-3641: the drill runbook keeps the project and, once its checks are recorded, deletes all restored data the same day.
 - [ ] 0.2 Run the 2027-01-02 drill; drill 3 passes (owner, Mac).
 - [ ] 0.3 MYK9-11 Stripe cutover done.
 - [ ] 0.4 Owner upgrades the Vercel team to Pro before 2027-01-22.
@@ -22,7 +22,7 @@
 ## 3. Refresh
 
 - [ ] 3.1 Scrub with tests on synthetic rows, including sessions, tokens, password hashes and an unclassified contact column.
-- [ ] 3.2 One command: suspend jobs, download, decrypt, restore and scrub in one transaction, re-apply the tested migrations, verify, recreate jobs. Refuses the production ref.
+- [ ] 3.2 One command, used for the first load too: suspend jobs, download, decrypt, restore and scrub in one transaction, verify, recreate jobs. Applies no migrations. Refuses the production ref.
 
 ## 4. Proof and rules
 

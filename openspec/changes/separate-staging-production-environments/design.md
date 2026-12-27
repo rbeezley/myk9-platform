@@ -26,9 +26,10 @@ Checked 2026-12-26:
 - **Weekend gate.** One script computes the window in `America/Chicago`. The workflow, and the `db push` and `functions deploy` paths, call it. Outside the window it passes; inside it requires the owner's approval text and records it. It cannot prove who typed it: agents may pass only words the owner typed. The show freezes (MYK9-3239) still apply on top and are not changed.
 - **Weekend window: Friday 18:00 to Monday 06:00.** Our reading of "evening" and "morning". Owner may change it.
 - **Sign-in only.** Vercel Authentication, Standard Protection, available on all plans. Verify on the real domain that a signed-out visitor is refused, and that `noindex` is sent.
+- **One way in.** Production data exists in the development project only as the output of the refresh command. That includes the first load: the 2027-01-02 drill empties the kept project the same day, and it stays empty until the refresh exists.
 - **Refresh by export restore, not dashboard clone.** The clone copies scheduled jobs and one ran on 2026-09-07. The export path leaves jobs and secrets behind and keeps the project's URL and keys.
 - **Scrub runs inside the restore transaction**, before `COMMIT`, so an unscrubbed copy is never readable. It rewrites Auth, identity and contact emails and phones; deletes sessions, refresh tokens, one-time and recovery tokens, MFA factors, flow state and the Auth audit log; clears password hashes; and clears queued email/SMS and push subscriptions. Allowlisted testers keep their accounts and get a development-only password. It fails, rolling the restore back, if a column that looks like a contact or credential field is not classified. Names and addresses remain, as the owner was told.
-- **Jobs off during a refresh.** The runbook needs zero active jobs, so the refresh unschedules them first and recreates the development jobs only after verification passes. A failed refresh leaves them off.
+- **The refresh applies no migrations.** It restores, scrubs and verifies with jobs unscheduled, then recreates the development jobs. Unreleased migrations go back on afterwards through the normal development release, which only ever sees a scrubbed copy. A failed refresh leaves jobs off.
 - **Separate commands, explicit refs.** Development database and function commands name the development ref every time and never relink the Mac's production link. The refresh refuses the production ref.
 
 ### Order for a fix that touches the database
@@ -37,7 +38,7 @@ Merge, apply the migration to development, deploy its functions there, deploy th
 
 ## Risks
 
-- **Schema drift** between projects: a refresh restores production's schema, which undoes unreleased development migrations. The refresh re-applies the migrations of the commit under test afterwards.
+- **Schema drift** between projects: a refresh restores production's schema, which undoes unreleased development migrations. Run a development release after a refresh.
 - **Development reads production Storage URLs** in restored rows. It cannot write there with development keys.
 - **Live Stripe IDs** in copied rows do not resolve in test mode; replaying a payment bug needs a new test payment.
 - **Restore gaps:** publication membership and Auth sign-in after restore are unproven until drill 3 (2027-01-02). If drill 3 fails, fix that before building on the project.

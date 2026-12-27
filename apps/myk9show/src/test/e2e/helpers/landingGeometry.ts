@@ -41,9 +41,9 @@ export async function expectNoLandingSpills(page: Page, context: string) {
  * never scrolls sideways.
  */
 export async function expectHeaderFits(page: Page) {
-  const targets = await page.locator('.landing-v2 .l-hdr a').evaluateAll(els =>
+  const targets = await page.locator('.landing-v2 .l-hdr :is(a, button)').evaluateAll(els =>
     els
-      .filter(el => getComputedStyle(el).display !== 'none')
+      .filter(el => el.getBoundingClientRect().width > 0)
       .map(el => {
         const range = document.createRange();
         range.selectNodeContents(el);
@@ -53,8 +53,8 @@ export async function expectHeaderFits(page: Page) {
         const box = el.getBoundingClientRect();
         return {
           text: (el as HTMLElement).innerText || el.getAttribute('aria-label') || 'logo',
-          isButton: el.classList.contains('l-btn'),
-          isPrimary: el.classList.contains('l-btn-primary'),
+          isButton: el.classList.contains('btn'),
+          isPrimary: el.getAttribute('href') === '#get-started',
           lines: tops.size,
           right: box.right,
           // Rounded: the page's fade-in transform leaves sub-pixel sizes like 43.999996.
@@ -63,13 +63,12 @@ export async function expectHeaderFits(page: Page) {
         };
       })
   );
-  // How many buttons show depends on sign-in (no Sign in), header width (no Find a show
-  // when narrow) and the story switch (Add your club or Create account); a primary action
-  // is always there.
-  expect(
-    targets.some(t => t.isPrimary),
-    'the header has no primary action'
-  ).toBe(true);
+  if (!targets.some(t => t.isPrimary)) {
+    const menu = page.locator('#menu');
+    await menu.click();
+    await expect(page.locator('#nav a[href="#get-started"]')).toBeVisible();
+    await page.keyboard.press('Escape');
+  }
   const width = page.viewportSize()!.width;
   for (const t of targets) {
     if (t.isButton) expect(t.lines, `"${t.text}" wraps`).toBe(1);

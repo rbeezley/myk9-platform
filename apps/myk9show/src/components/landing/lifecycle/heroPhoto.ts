@@ -1,4 +1,2 @@
-// The hero photo is a full-width band on phones and tablets, and sits beside the copy at about
-// 560px on wide screens (landingSections.css). index.html preloads the same image, and its
-// `imagesizes` must equal this value or the browser downloads the photo twice.
-export const HERO_PHOTO_SIZES = '(min-width: 1100px) 560px, 100vw';
+// Keep in sync with the responsive preload in index.html.
+export const HERO_PHOTO_SIZES = '(max-width: 720px) 100vw, (max-aspect-ratio: 4/5) 100vw, 60vw';

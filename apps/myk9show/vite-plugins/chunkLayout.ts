@@ -39,6 +39,9 @@ export function manualChunks(id: string): string | undefined {
   const pkg = packageName(id);
   if (pkg && ['react', 'react-dom', 'scheduler'].includes(pkg)) return 'vendor-react-dom';
   if (pkg?.startsWith('@supabase')) return 'vendor-supabase';
+  // Scoring UI now loads with the signed-in shell rather than the guest tour.
+  // Keep the offline database library cached independently of shell changes.
+  if (pkg === 'dexie') return 'vendor-dexie';
   if (ROUTE_TABLE.test(id)) return 'route-table';
   // src/start.ts and the app both use it; in a chunk of its own, nothing has to import the start.
   if (id.endsWith('/src/boot/installPromptCapture.ts')) return 'install-prompt';

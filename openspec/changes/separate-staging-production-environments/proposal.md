@@ -10,7 +10,7 @@ This replaces the 2026-07 version of this change, which made today's Supabase pr
 
 - A development site at `dev.myk9show.com`: Vercel Preview builds of a tested `main` commit, sign-in only and not indexed.
 - A development Supabase project: the one created by the 2027-01-02 recovery drill, kept (MYK9-3641).
-- One-way refresh of that project from the encrypted production export, with emails and phone numbers rewritten.
+- One-way refresh of that project from the encrypted production export, with emails and phone numbers rewritten and production sign-in material removed.
 - Stripe test mode, no real email or texts.
 - Production releases only a commit that was deployed to the development site.
 - No production releases (front end, migrations, Edge Functions) from Friday 6 PM to Monday 6 AM America/Chicago without the owner's typed approval.

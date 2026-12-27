@@ -8,21 +8,21 @@
 ## 1. Development database
 
 - [ ] 1.1 Edge Functions deployed to the development ref with `--no-verify-jwt`; secrets are test or sandbox values only.
-- [ ] 1.2 Vault values and scheduled jobs created pointing at development; none references the production ref.
+- [ ] 1.2 Vault values and scheduled jobs created pointing at development; none references the production ref. One script unschedules and recreates them for the refresh.
 - [ ] 1.3 Auth site URL and redirects, Turnstile and Stripe test webhook for the development domain.
 - [ ] 1.4 Publications match production; record any difference.
 
 ## 2. Development site and releases
 
-- [ ] 2.1 Failing tests first for the deploy scripts: target selection, tested-commit refusal, window refusal and approval.
-- [ ] 2.2 `target` input on `deploy-myk9show.yml`; Preview variables scoped to the development branch.
+- [ ] 2.1 Failing tests first for the deploy scripts: target selection, wrong Supabase ref or live Stripe key refused, tested-commit refusal on all three paths, window refusal and approval.
+- [ ] 2.2 `target` input on `deploy-myk9show.yml`; development values in a GitHub `development` environment.
 - [ ] 2.3 `dev.myk9show.com` alias, Vercel Authentication, `noindex` (owner confirms the Vercel setting change).
-- [ ] 2.4 Weekend-window script, called by the workflow and by the database and function deploy paths.
+- [ ] 2.4 Release-gate script (tested SHA and weekend window), called by the workflow and by the database and function deploy paths.
 
 ## 3. Refresh
 
-- [ ] 3.1 Scrub with tests on synthetic rows, including an unclassified contact column.
-- [ ] 3.2 One command: download, decrypt, restore, scrub, re-apply pending migrations, verify. Refuses the production ref.
+- [ ] 3.1 Scrub with tests on synthetic rows, including sessions, tokens, password hashes and an unclassified contact column.
+- [ ] 3.2 One command: suspend jobs, download, decrypt, restore and scrub in one transaction, re-apply the tested migrations, verify, recreate jobs. Refuses the production ref.
 
 ## 4. Proof and rules
 

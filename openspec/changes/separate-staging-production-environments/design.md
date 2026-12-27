@@ -20,23 +20,24 @@ Checked 2026-12-26:
 ### Technical
 
 - **Release a tested commit, not a `develop` branch.** The existing workflow already deploys a pinned `main` SHA and refuses rollbacks. A second long-lived branch would drift and need its own merges. Consequence: a release carries every commit up to the tested one. The show freezes already hold non-fix merges when that matters.
-- **Preview environment, not a Vercel custom environment.** A custom environment needs Pro; a branch-scoped Preview domain does not (myK9Q proves the domain). Preview variables are scoped to the development branch name so ordinary previews never get them.
-- **Same workflow, new `target` input.** `development` pulls Preview variables, builds, deploys prebuilt and aliases `dev.myk9show.com`. On demand, not per merge (100 deployments a day, shared). Each build stamps `build-sha.txt` as production does.
-- **Tested-commit gate.** `production` refuses a SHA with no successful development run, and asks for the operator's `tested` confirmation.
+- **Preview environment, not a Vercel custom environment.** A custom environment needs Pro. The development values live in a GitHub `development` environment and the workflow passes them to the build, so nothing is scoped to a Git branch and ordinary previews never get them. Before uploading, the workflow fails unless the resolved Supabase ref is the development one and the Stripe key is a test key.
+- **Same workflow, new `target` input.** `development` builds as Preview, deploys prebuilt and aliases `dev.myk9show.com`. On demand, not per merge (100 deployments a day, shared). Each build stamps `build-sha.txt` as production does.
+- **Tested-commit gate, all three paths.** Production front end, `db push` and `functions deploy` each run from a clean checkout of one SHA, and refuse it unless it has a successful development record and the operator's `tested` confirmation. The record lists the SHA, the migrations applied and the functions deployed. Newer `main` commits never ride along.
 - **Weekend gate.** One script computes the window in `America/Chicago`. The workflow, and the `db push` and `functions deploy` paths, call it. Outside the window it passes; inside it requires the owner's approval text and records it. It cannot prove who typed it: agents may pass only words the owner typed. The show freezes (MYK9-3239) still apply on top and are not changed.
 - **Weekend window: Friday 18:00 to Monday 06:00.** Our reading of "evening" and "morning". Owner may change it.
 - **Sign-in only.** Vercel Authentication, Standard Protection, available on all plans. Verify on the real domain that a signed-out visitor is refused, and that `noindex` is sent.
 - **Refresh by export restore, not dashboard clone.** The clone copies scheduled jobs and one ran on 2026-09-07. The export path leaves jobs and secrets behind and keeps the project's URL and keys.
-- **Scrub** rewrites Auth and contact emails and phones (an allowlist keeps the testers' accounts), and clears queued email/SMS and push subscriptions. It fails if a column that looks like a contact field is not classified. Names and addresses remain, as the owner was told.
+- **Scrub runs inside the restore transaction**, before `COMMIT`, so an unscrubbed copy is never readable. It rewrites Auth, identity and contact emails and phones; deletes sessions, refresh tokens, one-time and recovery tokens, MFA factors, flow state and the Auth audit log; clears password hashes; and clears queued email/SMS and push subscriptions. Allowlisted testers keep their accounts and get a development-only password. It fails, rolling the restore back, if a column that looks like a contact or credential field is not classified. Names and addresses remain, as the owner was told.
+- **Jobs off during a refresh.** The runbook needs zero active jobs, so the refresh unschedules them first and recreates the development jobs only after verification passes. A failed refresh leaves them off.
 - **Separate commands, explicit refs.** Development database and function commands name the development ref every time and never relink the Mac's production link. The refresh refuses the production ref.
 
 ### Order for a fix that touches the database
 
-Merge, apply the migration to development, deploy its functions there, deploy the development site, test. Then on a weekday: production `db push` and `functions deploy` (owner's typed words, as today), then the front end.
+Merge, apply the migration to development, deploy its functions there, deploy the development site, test. Then on a weekday, from that same SHA: production `db push` and `functions deploy` (owner's typed words, as today), then the front end.
 
 ## Risks
 
-- **Schema drift** between projects: a refresh restores production's schema, which undoes unreleased development migrations. The refresh re-applies pending `main` migrations afterwards.
+- **Schema drift** between projects: a refresh restores production's schema, which undoes unreleased development migrations. The refresh re-applies the migrations of the commit under test afterwards.
 - **Development reads production Storage URLs** in restored rows. It cannot write there with development keys.
 - **Live Stripe IDs** in copied rows do not resolve in test mode; replaying a payment bug needs a new test payment.
 - **Restore gaps:** publication membership and Auth sign-in after restore are unproven until drill 3 (2027-01-02). If drill 3 fails, fix that before building on the project.

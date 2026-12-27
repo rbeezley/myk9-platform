@@ -20,12 +20,17 @@ The system SHALL require sign-in for `dev.myk9show.com` and SHALL send `noindex`
 
 ### Requirement: Production releases a tested commit
 
-The system SHALL refuse a production release of a commit that has no successful development deployment.
+The system SHALL refuse a production front-end, migration or Edge Function release unless it runs from a commit that was deployed to development, including that commit's migrations and functions.
 
 #### Scenario: Commit was never on development
 
 - **WHEN** a production release is requested for it
 - **THEN** the release fails before anything is published
+
+#### Scenario: main moved after testing
+
+- **WHEN** another migration merges after the tested commit and a production release is run
+- **THEN** only the tested commit's migrations and functions are released
 
 ### Requirement: No weekend production releases without approval
 
@@ -38,8 +43,13 @@ The system SHALL refuse production front-end, migration and Edge Function releas
 
 #### Scenario: Saturday emergency with approval
 
-- **WHEN** the owner types an approval for lost data, payments or scoring
+- **WHEN** the owner types an approval for lost data, payments or scoring, outside a show freeze
 - **THEN** the release proceeds and the approval is recorded
+
+#### Scenario: Weekend approval during a show freeze
+
+- **WHEN** a release is started with that approval while a show freeze also applies
+- **THEN** only what the freeze allows (an emergency rollback or a feature-flag flip) may proceed
 
 #### Scenario: Development during the weekend
 
@@ -48,9 +58,14 @@ The system SHALL refuse production front-end, migration and Edge Function releas
 
 ### Requirement: Refresh is one way and scrubbed
 
-The system MUST refresh development only from a production export, MUST refuse to target production, and MUST rewrite contact emails and phone numbers before the copy is used.
+The system MUST refresh development only from a production export, MUST refuse to target production, and MUST rewrite contact emails and phone numbers and remove production sign-in material before any of the copy is readable.
 
 #### Scenario: An unclassified contact column exists
 
 - **WHEN** the refresh finds a contact-like column it does not know
-- **THEN** it fails and the copy is not marked ready
+- **THEN** the restore rolls back and scheduled jobs stay off
+
+#### Scenario: A production session or password is used after a refresh
+
+- **WHEN** it is presented to the development project
+- **THEN** it is refused

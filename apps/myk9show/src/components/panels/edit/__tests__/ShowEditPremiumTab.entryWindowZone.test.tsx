@@ -98,6 +98,7 @@ describe('the offline premium preview prints the show zone (MYK9-2679)', () => {
         clubId="c1"
         showOrg="AKC"
         isActive
+        isCurrent
         handleCheckboxChange={vi.fn(() => vi.fn())}
         handleValueChange={vi.fn(() => vi.fn())}
       />

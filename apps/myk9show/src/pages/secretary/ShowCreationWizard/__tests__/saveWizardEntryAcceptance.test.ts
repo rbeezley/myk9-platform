@@ -115,7 +115,7 @@ describe('saveAndReportEntryAcceptance', () => {
     expect(syncTable).not.toHaveBeenCalled();
     expect(invalidateQueries).not.toHaveBeenCalled();
     const message = notifications.warning.mock.calls[0]![0] as string;
-    expect(message.match(/Waitlist & draw tab/g)).toHaveLength(1);
+    expect(message.match(/under Waitlist & draw/g)).toHaveLength(1);
   });
 
   it('a size typed and then abandoned by turning waitlists off is not a choice', async () => {
@@ -148,7 +148,7 @@ describe('saveAndReportEntryAcceptance', () => {
     select.mockResolvedValue({ data: [], error: null });
     await saveAndReportEntryAcceptance('show-1', notifications, refresh);
     expect(notifications.warning).toHaveBeenCalledWith(
-      expect.stringContaining('Waitlist & draw tab')
+      expect.stringContaining('under Waitlist & draw')
     );
   });
 });

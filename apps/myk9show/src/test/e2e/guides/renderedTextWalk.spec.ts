@@ -340,7 +340,7 @@ test('records the text the secretary report, label and show desk screens render'
     missed.push('More reports');
   }
 
-  // Edit show, each tab but Premium. Premium builds its text on open and can record a failure
+  // Edit show, each section but Premium. Premium builds its text on open and can record a failure
   // (Codex rounds 1 and 2 on PR 5020), so it is left out; the guide's Premium quotes stay on the unreachable list.
   try {
     await page.goto(`/shows/${LIVE_SECRETARY_SHOW_ID}`);
@@ -351,20 +351,26 @@ test('records the text the secretary report, label and show desk screens render'
       .click();
     await page.getByPlaceholder(/search dogs, people, shows, clubs/i).waitFor();
     await page.getByRole('dialog').getByText('Edit show details', { exact: true }).first().click();
-    const editTabs = page.getByRole('dialog').getByRole('tab');
-    await editTabs.first().waitFor();
-    for (let index = 0; index < (await editTabs.count()); index += 1) {
-      const tab = editTabs.nth(index);
-      const name = ((await tab.innerText()) ?? '').trim();
+    const sections = page
+      .getByRole('dialog')
+      .getByRole('navigation', { name: 'Sections' })
+      .getByRole('button');
+    await sections.first().waitFor();
+    for (let index = 0; index < (await sections.count()); index += 1) {
+      const link = sections.nth(index);
+      const name = ((await link.innerText()) ?? '').trim();
       if (name === 'Premium') continue;
-      await tab.click();
-      const lines = await capture(`edit show: ${name}`, '[role="dialog"]');
+      await link.click();
+      const lines = await capture(
+        `edit show: ${name}`,
+        `[role="dialog"] section[aria-label="${name}"]`
+      );
       if (lines.some(line => /loading|couldn't/i.test(line))) missed.push(`edit show: ${name}`);
       if (name === 'Fees & limits' && !lines.includes('Armband Settings'))
-        missed.push('edit show: Fees & limits is not the fees tab');
+        missed.push('edit show: Fees & limits is not the fees section');
     }
   } catch {
-    missed.push('Edit show tabs');
+    missed.push('Edit show sections');
   }
 
   // Show Desk, one class focused: the per-dog menu and the check-in picker (opened, never saved).

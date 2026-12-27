@@ -6,7 +6,7 @@ import React from 'react';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { NOTE_TO_EXHIBITORS_MAX_LENGTH } from '@/lib/validation';
-import { TabsContent } from '@/components/ui/tabs';
+import { PanelSection } from './sections/PanelSections';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Separator } from '@/components/ui/separator';
 import {
@@ -85,10 +85,7 @@ export const ShowEditBasicInfoTab: React.FC<ShowEditBasicInfoTabProps> = ({
   const organizationLockedHintId = organizationLocked ? 'organization-locked-hint' : undefined;
 
   return (
-    <TabsContent
-      value="basic"
-      className="space-y-6 animate-in slide-in-from-bottom-2 duration-300 ease-out"
-    >
+    <PanelSection section="basic" aria-label="Basic Info">
       <Card className="transition-all duration-200 hover:shadow-md hover:shadow-primary/5">
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
@@ -342,6 +339,6 @@ export const ShowEditBasicInfoTab: React.FC<ShowEditBasicInfoTabProps> = ({
           </div>
         </CardContent>
       </Card>
-    </TabsContent>
+    </PanelSection>
   );
 };

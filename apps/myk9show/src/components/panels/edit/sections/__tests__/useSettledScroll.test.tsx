@@ -1,6 +1,12 @@
 import { renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { useScrollToEditFocus } from '../useScrollToEditFocus';
+import { useSettledScroll, type ScrollRequest } from '../useSettledScroll';
+
+const ENTRY_DATES: ScrollRequest = { targetId: 'show-entry-period', block: 'center' };
+const OWN_PREMIUM: ScrollRequest = {
+  targetId: 'show-uses-row-publishesOwnPremium',
+  block: 'center',
+};
 
 let scrollIntoView: ReturnType<typeof vi.fn>;
 
@@ -15,10 +21,10 @@ afterEach(() => {
   document.body.innerHTML = '';
 });
 
-describe('useScrollToEditFocus', () => {
+describe('useSettledScroll', () => {
   it('scrolls to the target once it mounts, then reports done', () => {
     const onDone = vi.fn();
-    renderHook(() => useScrollToEditFocus('entry-dates', 'basic', onDone));
+    renderHook(() => useSettledScroll(ENTRY_DATES, onDone));
 
     vi.advanceTimersByTime(40);
     expect(scrollIntoView).not.toHaveBeenCalled();
@@ -32,21 +38,9 @@ describe('useScrollToEditFocus', () => {
     expect(onDone).toHaveBeenCalledTimes(1);
   });
 
-  it('does nothing while the panel shows a different tab', () => {
-    const onDone = vi.fn();
-    const target = document.createElement('div');
-    target.id = 'show-entry-period';
-    document.body.append(target);
-    renderHook(() => useScrollToEditFocus('entry-dates', 'venue', onDone));
-
-    vi.advanceTimersByTime(600);
-    expect(scrollIntoView).not.toHaveBeenCalled();
-    expect(onDone).not.toHaveBeenCalled();
-  });
-
   it('gives up after about half a second when the target never appears', () => {
     const onDone = vi.fn();
-    renderHook(() => useScrollToEditFocus('own-premium', 'venue', onDone));
+    renderHook(() => useSettledScroll(OWN_PREMIUM, onDone));
 
     vi.advanceTimersByTime(1000);
     expect(scrollIntoView).not.toHaveBeenCalled();
@@ -55,13 +49,13 @@ describe('useScrollToEditFocus', () => {
 
   it('does nothing without a focus request', () => {
     const onDone = vi.fn();
-    renderHook(() => useScrollToEditFocus(null, 'basic', onDone));
+    renderHook(() => useSettledScroll(null, onDone));
     vi.advanceTimersByTime(1000);
     expect(onDone).not.toHaveBeenCalled();
   });
 });
 
-describe('useScrollToEditFocus inside a scroller (MYK9-2836, MYK9-2837)', () => {
+describe('useSettledScroll inside a scroller (MYK9-2836, MYK9-2837)', () => {
   /** A scrolling panel 400px tall at y=0 with the target `offset` px below its top. */
   function mountScroller(offset: { value: number }) {
     const scroller = document.createElement('div');
@@ -86,7 +80,7 @@ describe('useScrollToEditFocus inside a scroller (MYK9-2836, MYK9-2837)', () => 
     const offset = { value: 900 };
     const { scroller } = mountScroller(offset);
     const onDone = vi.fn();
-    renderHook(() => useScrollToEditFocus('entry-dates', 'basic', onDone));
+    renderHook(() => useSettledScroll(ENTRY_DATES, onDone));
 
     vi.advanceTimersByTime(40);
     // Centre of the target (920) lands on the centre of the panel (200).
@@ -106,7 +100,7 @@ describe('useScrollToEditFocus inside a scroller (MYK9-2836, MYK9-2837)', () => 
   it('leaves a target that is already clear of the edges where it is', () => {
     const offset = { value: 150 };
     const { scroller } = mountScroller(offset);
-    renderHook(() => useScrollToEditFocus('entry-dates', 'basic', vi.fn()));
+    renderHook(() => useSettledScroll(ENTRY_DATES, vi.fn()));
     vi.advanceTimersByTime(100);
     expect(scroller.scrollTop).toBe(0);
   });
@@ -115,7 +109,7 @@ describe('useScrollToEditFocus inside a scroller (MYK9-2836, MYK9-2837)', () => 
     const offset = { value: 900 };
     const { scroller } = mountScroller(offset);
     const onDone = vi.fn();
-    renderHook(() => useScrollToEditFocus('entry-dates', 'basic', onDone));
+    renderHook(() => useSettledScroll(ENTRY_DATES, onDone));
     vi.advanceTimersByTime(40);
 
     window.dispatchEvent(new Event('wheel'));
@@ -141,7 +135,7 @@ describe('useScrollToEditFocus inside a scroller (MYK9-2836, MYK9-2837)', () => 
     document.getElementById('show-entry-period')?.remove();
     scroller.append(button);
     const focus = vi.spyOn(button, 'focus');
-    renderHook(() => useScrollToEditFocus('entry-dates', 'basic', vi.fn()));
+    renderHook(() => useSettledScroll(ENTRY_DATES, vi.fn()));
 
     vi.advanceTimersByTime(200);
     expect(focus).toHaveBeenCalledTimes(1);
@@ -154,7 +148,7 @@ describe('useScrollToEditFocus inside a scroller (MYK9-2836, MYK9-2837)', () => 
     mountScroller(offset);
     const add = vi.spyOn(window, 'addEventListener');
     const remove = vi.spyOn(window, 'removeEventListener');
-    const { unmount } = renderHook(() => useScrollToEditFocus('entry-dates', 'basic', vi.fn()));
+    const { unmount } = renderHook(() => useSettledScroll(ENTRY_DATES, vi.fn()));
     vi.advanceTimersByTime(40);
     unmount();
 
@@ -165,5 +159,13 @@ describe('useScrollToEditFocus inside a scroller (MYK9-2836, MYK9-2837)', () => 
     for (const [type, listener, options] of added) {
       expect(remove).toHaveBeenCalledWith(type, listener, options);
     }
+  });
+
+  it('puts a section at the top of the panel, even when it was already in view', () => {
+    const offset = { value: 150 };
+    const { scroller } = mountScroller(offset);
+    renderHook(() => useSettledScroll({ targetId: 'show-entry-period', block: 'start' }, vi.fn()));
+    vi.advanceTimersByTime(20);
+    expect(scroller.scrollTop).toBe(134);
   });
 });

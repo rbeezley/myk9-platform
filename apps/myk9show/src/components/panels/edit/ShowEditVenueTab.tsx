@@ -1,6 +1,5 @@
-import { useState } from 'react';
 import { MapPin } from 'lucide-react';
-import { TabsContent } from '@/components/ui/tabs';
+import { PanelSection } from './sections/PanelSections';
 import { ShowUsesSwitches } from './ShowUsesSwitches';
 import { ShowSettingsCards } from '@/components/shows/ShowDetails/ShowSettingsCards';
 
@@ -9,7 +8,7 @@ interface ShowEditVenueTabProps {
   showId: string | undefined;
   /** The saved status; refund-all appears only once it is `cancelled` (MYK9-1296). */
   showStatus: string;
-  /** Whether this tab is showing; the cards mount on first visit and then stay mounted. */
+  /** Whether this section has been reached (it never turns false again): the cards mount then. */
   isActive: boolean;
 }
 
@@ -18,17 +17,9 @@ interface ShowEditVenueTabProps {
  * itself, so nothing here joins the Edit form's dirty state or its Save button.
  */
 export function ShowEditVenueTab({ showId, showStatus, isActive }: ShowEditVenueTabProps) {
-  // Mounted on first visit (the cards read on mount) and kept mounted afterwards, so an unsaved
-  // Wi-Fi, policy or pin draft survives a trip to another tab.
-  const [visited, setVisited] = useState(isActive);
-  if (isActive && !visited) setVisited(true);
   return (
-    <TabsContent
-      value="venue"
-      keepMounted
-      className="space-y-6 animate-in slide-in-from-bottom-2 duration-300 ease-out"
-    >
-      {!visited ? null : showId ? (
+    <PanelSection section="venue" aria-label="Venue & policies">
+      {!isActive ? null : showId ? (
         <>
           <ShowUsesSwitches showId={showId} />
           <p className="text-sm text-muted-foreground">
@@ -42,6 +33,6 @@ export function ShowEditVenueTab({ showId, showStatus, isActive }: ShowEditVenue
           Save the show first to set its venue and policies.
         </p>
       )}
-    </TabsContent>
+    </PanelSection>
   );
 }

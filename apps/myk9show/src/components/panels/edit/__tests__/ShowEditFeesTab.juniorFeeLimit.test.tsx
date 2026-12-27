@@ -13,9 +13,12 @@ vi.mock('@/hooks/queries/useJudgesWithQualifications', () => ({
   useJudgesWithQualifications: () => ({ data: [] }),
 }));
 vi.mock('@/features/premium/stylePicker/useShowStyle', () => ({ useShowStyle: () => 'monogram' }));
-vi.mock('@/store/showStore', () => ({ useShowStore: () => ({ shows: [] }) }));
+vi.mock('@/store/showStore', () => ({
+  useShowStore: (select?: (state: { shows: never[] }) => unknown) =>
+    select ? select({ shows: [] }) : { shows: [] },
+}));
 vi.mock('@/store/userStore', () => ({
-  useUserStore: () => ({ people: [], loadUsers: vi.fn() }),
+  useUserStore: () => ({ people: [], loadUsers: vi.fn(), loadPeople: vi.fn() }),
 }));
 vi.mock('@/services/database/supabaseClient', () => ({ supabase: { from: vi.fn() } }));
 

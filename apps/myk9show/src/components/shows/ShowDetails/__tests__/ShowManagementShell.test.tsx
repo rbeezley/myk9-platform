@@ -183,15 +183,21 @@ vi.mock('@/components/panels/edit/ShowEditPanel', () => ({
     onDelete,
     onSave,
     initialTab,
+    initialFocus,
   }: {
     open: boolean;
     initialTab?: string;
+    initialFocus?: string | null;
     onClose: () => void;
     onDelete?: { kind: string; targets: { id: string; name: string }[] };
     onSave?: (data: Record<string, unknown>) => Promise<void>;
   }) =>
     open ? (
-      <div data-testid="edit-panel-open" data-initial-tab={initialTab}>
+      <div
+        data-testid="edit-panel-open"
+        data-initial-tab={initialTab}
+        data-initial-focus={initialFocus ?? ''}
+      >
         <button type="button" data-testid="edit-panel-close" onClick={onClose}>
           Close
         </button>
@@ -700,29 +706,21 @@ describe('ShowManagementShell', () => {
     expect(screen.getByTestId('edit-panel-open')).toHaveAttribute('data-initial-tab', 'venue');
   });
 
-  it('scrolls to the entry dates after an earlier link opened another tab (MYK9-2837)', async () => {
-    const scrollIntoView = vi.fn();
-    Element.prototype.scrollIntoView = scrollIntoView as unknown as Element['scrollIntoView'];
-    const target = document.createElement('div');
-    target.id = 'show-entry-period';
-    document.body.append(target);
-    try {
-      renderShell(
-        {},
-        '/shows/show-1',
-        <>
-          <InPageNavigator to="?edit=true&editTab=venue&editFocus=own-premium" />
-          <InPageNavigator to="?edit=true&editFocus=entry-dates" testId="second-link" />
-        </>
-      );
-      fireEvent.click(screen.getByTestId('in-page-nav'));
-      fireEvent.click(screen.getByTestId('edit-panel-close'));
-      fireEvent.click(screen.getByTestId('second-link'));
-      expect(screen.getByTestId('edit-panel-open')).toHaveAttribute('data-initial-tab', 'basic');
-      await waitFor(() => expect(scrollIntoView).toHaveBeenCalled());
-    } finally {
-      target.remove();
-    }
+  it('asks the panel for the entry dates after an earlier link opened another tab (MYK9-2837)', () => {
+    renderShell(
+      {},
+      '/shows/show-1',
+      <>
+        <InPageNavigator to="?edit=true&editTab=venue&editFocus=own-premium" />
+        <InPageNavigator to="?edit=true&editFocus=entry-dates" testId="second-link" />
+      </>
+    );
+    fireEvent.click(screen.getByTestId('in-page-nav'));
+    fireEvent.click(screen.getByTestId('edit-panel-close'));
+    fireEvent.click(screen.getByTestId('second-link'));
+    const panel = screen.getByTestId('edit-panel-open');
+    expect(panel).toHaveAttribute('data-initial-tab', 'basic');
+    expect(panel).toHaveAttribute('data-initial-focus', 'entry-dates');
   });
 
   it('opens a later link that names no tab on Basic Info', () => {

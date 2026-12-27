@@ -9,6 +9,7 @@ import { render } from '@/test/utils/testUtils';
 import { ShowEditPanel } from '../ShowEditPanel';
 import { generatedPremium } from '@/features/premium/__tests__/fixtures/generatedPremium';
 import type { Show } from '@/types/show-types';
+import { currentSectionName, sectionButton } from './sectionNav';
 
 const generateMock = vi.hoisted(() => vi.fn());
 
@@ -91,9 +92,8 @@ describe('Edit show keeps premium edits when the editor unmounts (MYK9-2236)', (
     const { user } = setup();
     await editShowHours(user);
 
-    await user.click(screen.getByRole('tab', { name: /basic info/i }));
-    await waitFor(() => expect(screen.queryByDisplayValue('Hours edited')).not.toBeInTheDocument());
-    await user.click(screen.getByRole('tab', { name: /premium/i }));
+    await user.click(sectionButton(/basic info/i));
+    await user.click(sectionButton(/premium/i));
 
     expect(await screen.findByDisplayValue('Hours edited')).toBeInTheDocument();
     expect(generateMock).toHaveBeenCalledTimes(1);
@@ -102,7 +102,7 @@ describe('Edit show keeps premium edits when the editor unmounts (MYK9-2236)', (
   it('still asks at Save from another tab, and Publish sends the edit', async () => {
     const { onSave, user } = setup();
     await editShowHours(user);
-    await user.click(screen.getByRole('tab', { name: /basic info/i }));
+    await user.click(sectionButton(/basic info/i));
     await user.click(screen.getByRole('button', { name: 'Save Changes' }));
 
     expect(await screen.findByText(TITLE)).toBeInTheDocument();
@@ -137,7 +137,7 @@ describe('Edit show keeps premium edits when the editor unmounts (MYK9-2236)', (
   it('leaving an unedited premium leaves nothing to save, as before', async () => {
     const { user } = setup();
     await screen.findByDisplayValue('Hours');
-    await user.click(screen.getByRole('tab', { name: /basic info/i }));
+    await user.click(sectionButton(/basic info/i));
 
     await waitFor(() =>
       expect(screen.getByRole('button', { name: 'Save Changes' })).toBeDisabled()
@@ -146,7 +146,7 @@ describe('Edit show keeps premium edits when the editor unmounts (MYK9-2236)', (
 
   it('opens on the Venue tab without mounting the editor', async () => {
     setup('venue');
-    expect(await screen.findByRole('tab', { name: /venue/i, selected: true })).toBeInTheDocument();
+    await waitFor(() => expect(currentSectionName()).toMatch(/venue/i));
     expect(screen.queryByText('Shared Show Content')).not.toBeInTheDocument();
     expect(generateMock).not.toHaveBeenCalled();
   });

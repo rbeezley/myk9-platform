@@ -1,15 +1,14 @@
 /**
  * ShowEditForm - Internal form component for ShowEditPanel
  *
- * Renders the tabbed form (Basic Info, Officials, Judges, Fees, Venue & policies, Waitlist & draw, Premium)
+ * Renders the sectioned form (Basic Info, Officials, Judges, Fees, Venue & policies, Waitlist & draw, Premium)
  * using the EditPanel context for data and update callbacks.
  */
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo } from 'react';
 import { useEditPanel } from './useEditPanel';
 import { Link } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
-import { Tabs, TabsContent } from '@/components/ui/tabs';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Users, UserCheck, Plus } from 'lucide-react';
@@ -29,40 +28,48 @@ import { ShowEditPremiumTab } from './ShowEditPremiumTab';
 import { premiumOrgOf } from '@/features/premium/premiumOrg';
 import { ShowEditVenueTab } from './ShowEditVenueTab';
 import { ShowEditWaitlistTab } from './ShowEditWaitlistTab';
-import { ShowEditTabsList } from './ShowEditTabsList';
+import { PanelSection, PanelSectionLayout } from './sections/PanelSections';
+import {
+  usePanelSections,
+  type SectionMemory,
+  type SectionRequest,
+} from './sections/usePanelSections';
+import { SHOW_EDIT_SECTIONS } from './showEditSections';
 import { ShowEditAddJudgeDialog } from './ShowEditAddJudge';
 import { useShowEditJudgeCreate } from './useShowEditJudgeCreate';
 import { AffiliationRoster, AssignedJudgeNote, JudgeAffiliation } from './JudgeAffiliationField';
-import type { ShowEditFocus, ShowEditTab } from '@/components/shows/showEditRoutes';
-import { useScrollToEditFocus } from '@/components/shows/ShowDetails/useScrollToEditFocus';
+import {
+  SHOW_EDIT_FOCUS_TARGETS,
+  SHOW_EDIT_TABS,
+  type ShowEditTab,
+} from '@/components/shows/showEditRoutes';
 
 interface ShowEditFormProps {
-  /**
-   * The tab showing. The panel owns it (deep links seed it, F4/F12: a class surface
-   * with no judges to offer points at the Judges tab, the one place that owns the
-   * show's judge roster) so a failed Save can move it (MYK9-931).
-   */
-  activeTab: ShowEditTab;
-  onTabChange: (tab: ShowEditTab) => void;
-  /** The show's status when the panel opened; gates the Basic Info tab's
+  /** Where to scroll to: a deep link (F4/F12) or a failed Save (MYK9-931). */
+  sectionRequest?: SectionRequest<ShowEditTab> | null | undefined;
+  onSectionRequestHandled?: (() => void) | undefined;
+  /** Held by the panel so the place survives the form being swapped out during a save. */
+  sectionMemory?: SectionMemory<ShowEditTab> | undefined;
+  /** The show's status when the panel opened; gates the Basic Info section's
    * "Published" option (MYK9-579). */
   initialStatus?: string | undefined;
-  /** The organization saved on the show; the Premium tab's Regenerate builds from it. */
+  /** The organization saved on the show; the Premium section's Regenerate builds from it. */
   savedOrganization?: string | undefined;
-  /** The show as saved; the Premium tab compares the narrative inputs against it (MYK9-2280). */
+  /** The show as saved; the Premium section compares the narrative inputs against it (MYK9-2280). */
   savedFormData?: ShowEditFormData | undefined;
-  /** Opens a trial's Edit Trial from the Basic Info tab's show dates (MYK9-2375). */
+  /** Opens a trial's Edit Trial from the Basic Info section's show dates (MYK9-2375). */
   onEditTrial?: ((trialId: string) => void) | undefined;
-  /** Moves every trial together from the Basic Info tab (MYK9-3282). */
+  /** Moves every trial together from the Basic Info section (MYK9-3282). */
   onMoveAllTrials?: (() => void) | undefined;
-  /** Passed to the Premium tab: true while a Regenerate is pending (MYK9-2144). */
+  /** Passed to the Premium section: true while a Regenerate is pending (MYK9-2144). */
   onPremiumPendingChange?: ((pending: boolean) => void) | undefined;
   onPremiumEditedChange?: ((edited: boolean) => void) | undefined;
 }
 
 export const ShowEditForm: React.FC<ShowEditFormProps> = ({
-  activeTab,
-  onTabChange,
+  sectionRequest,
+  onSectionRequestHandled,
+  sectionMemory,
   initialStatus,
   savedOrganization,
   savedFormData,
@@ -143,7 +150,7 @@ export const ShowEditForm: React.FC<ShowEditFormProps> = ({
   // Judges qualified for this show's organization. The RULE is shared with Setup →
   // Classes (`isQualifiedForOrganization`) rather than restated here -- the two had
   // already drifted once, and the class judge picker lost the organization test entirely. The
-  // projection differs (this tab also renders each judge's qualification detail), so
+  // projection differs (this section also renders each judge's qualification detail), so
   // only the predicate is shared.
   const availableJudges = useMemo(() => {
     if (!data.organization) return [];
@@ -175,8 +182,8 @@ export const ShowEditForm: React.FC<ShowEditFormProps> = ({
     [judgesLoaded, data.assignedJudges, availableJudges]
   );
 
-  // The create-then-assign operation and its modal dialog are owned here, above
-  // the Tabs, so they do not depend on the Judges tab staying mounted.
+  // The create-then-assign operation and its modal dialog are owned here, above the
+  // sections.
   const judgeCreate = useShowEditJudgeCreate(form, data.organization);
 
   // Handle judge assignment toggle
@@ -201,24 +208,23 @@ export const ShowEditForm: React.FC<ShowEditFormProps> = ({
     [data.assignedJudges, form]
   );
 
-  // MYK9-3654: the Premium tab sends her to the own-premium switch, which lives on another tab.
-  const [editFocus, setEditFocus] = useState<ShowEditFocus | null>(null);
-  useScrollToEditFocus(editFocus, activeTab, () => setEditFocus(null));
-  const goToOwnPremium = () => {
-    setEditFocus('own-premium');
-    onTabChange('venue');
-  };
+  // MYK9-3654: the Premium section sends her to the own-premium switch, which lives in another section.
+  const { containerRef, current, visited, jumpTo } = usePanelSections(
+    SHOW_EDIT_TABS,
+    sectionRequest,
+    onSectionRequestHandled,
+    sectionMemory
+  );
+  const goToOwnPremium = () => jumpTo('venue', SHOW_EDIT_FOCUS_TARGETS['own-premium']);
 
   return (
     <div className="space-y-6 p-6">
-      <Tabs
-        value={activeTab}
-        onValueChange={value => onTabChange(value as ShowEditTab)}
-        className="w-full"
+      <PanelSectionLayout
+        items={SHOW_EDIT_SECTIONS}
+        current={current}
+        onJump={jumpTo}
+        containerRef={containerRef}
       >
-        <ShowEditTabsList />
-
-        {/* Basic Information Tab */}
         <ShowEditBasicInfoTab
           data={data}
           form={form}
@@ -231,11 +237,8 @@ export const ShowEditForm: React.FC<ShowEditFormProps> = ({
           onMoveAllTrials={onMoveAllTrials}
         />
 
-        {/* Personnel Tab */}
-        <TabsContent
-          value="personnel"
-          className="space-y-6 animate-in slide-in-from-bottom-2 duration-300 ease-out"
-        >
+        {/* Officials */}
+        <PanelSection section="personnel" aria-label="Officials">
           <Card className="transition-all duration-200 hover:shadow-md hover:shadow-primary/5">
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
@@ -253,13 +256,9 @@ export const ShowEditForm: React.FC<ShowEditFormProps> = ({
               )}
             </CardContent>
           </Card>
-        </TabsContent>
+        </PanelSection>
 
-        {/* Judges Tab */}
-        <TabsContent
-          value="judges"
-          className="space-y-6 animate-in slide-in-from-bottom-2 duration-300 ease-out"
-        >
+        <PanelSection section="judges" aria-label="Judges">
           <Card className="transition-all duration-200 hover:shadow-md hover:shadow-primary/5">
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
@@ -423,25 +422,24 @@ export const ShowEditForm: React.FC<ShowEditFormProps> = ({
                   <h3 className="text-lg font-medium text-foreground mb-2">
                     Select Show Type First
                   </h3>
-                  <p>Select a show type in the Basic Info tab to see available judges.</p>
+                  <p>Select a show type under Basic Info to see available judges.</p>
                 </div>
               )}
             </CardContent>
           </Card>
-        </TabsContent>
+        </PanelSection>
 
-        {/* Fees Tab */}
         <ShowEditFeesTab data={data} form={form} handleCheckboxChange={handleCheckboxChange} />
 
         <ShowEditVenueTab
           showId={typeof data.id === 'string' && data.id.length > 0 ? data.id : undefined}
           showStatus={initialStatus ?? data.status}
-          isActive={activeTab === 'venue'}
+          isActive={visited.has('venue')}
         />
 
         <ShowEditWaitlistTab
           showId={typeof data.id === 'string' && data.id.length > 0 ? data.id : undefined}
-          isActive={activeTab === 'waitlist'}
+          isActive={visited.has('waitlist')}
         />
 
         <ShowEditPremiumTab
@@ -450,14 +448,15 @@ export const ShowEditForm: React.FC<ShowEditFormProps> = ({
           showOrg={premiumOrgOf(data.organization)}
           savedOrganization={savedOrganization}
           savedFormData={savedFormData}
-          isActive={activeTab === 'premium'}
+          isActive={visited.has('premium')}
+          isCurrent={current === 'premium'}
           onGoToOwnPremium={goToOwnPremium}
           handleCheckboxChange={handleCheckboxChange}
           handleValueChange={handleValueChange}
           {...(onPremiumPendingChange ? { onPremiumPendingChange } : {})}
           {...(onPremiumEditedChange ? { onPremiumEditedChange } : {})}
         />
-      </Tabs>
+      </PanelSectionLayout>
       {judgeCreate.supportedOrg && (
         <ShowEditAddJudgeDialog
           organization={judgeCreate.supportedOrg}

@@ -126,6 +126,7 @@ describe('ShowEditPremiumTab', () => {
         clubId="c1"
         showOrg="AKC"
         isActive
+        isCurrent
         handleCheckboxChange={vi.fn(() => vi.fn())}
         handleValueChange={vi.fn(() => vi.fn())}
       />
@@ -143,6 +144,7 @@ describe('ShowEditPremiumTab', () => {
         clubId="c1"
         showOrg="AKC"
         isActive
+        isCurrent
         handleCheckboxChange={vi.fn(() => vi.fn())}
         handleValueChange={vi.fn(() => vi.fn())}
       />
@@ -161,6 +163,7 @@ describe('ShowEditPremiumTab', () => {
         clubId="c1"
         showOrg="AKC"
         isActive
+        isCurrent
         handleCheckboxChange={vi.fn(() => vi.fn())}
         handleValueChange={vi.fn(() => vi.fn())}
       />
@@ -177,6 +180,7 @@ describe('ShowEditPremiumTab', () => {
         clubId="c1"
         showOrg="AKC"
         isActive
+        isCurrent
         handleCheckboxChange={vi.fn(() => vi.fn())}
         handleValueChange={vi.fn(() => vi.fn())}
       />
@@ -194,6 +198,7 @@ describe('ShowEditPremiumTab', () => {
         clubId="c1"
         showOrg="AKC"
         isActive
+        isCurrent
         handleCheckboxChange={vi.fn(() => vi.fn())}
         handleValueChange={vi.fn(() => vi.fn())}
       />
@@ -220,6 +225,7 @@ describe('ShowEditPremiumTab', () => {
         clubId="c1"
         showOrg="AKC"
         isActive
+        isCurrent
         handleCheckboxChange={vi.fn(() => vi.fn())}
         handleValueChange={handleValueChange}
       />
@@ -231,6 +237,7 @@ describe('ShowEditPremiumTab', () => {
         clubId="c1"
         showOrg="AKC"
         isActive
+        isCurrent
         handleCheckboxChange={vi.fn(() => vi.fn())}
         handleValueChange={handleValueChange}
       />
@@ -282,6 +289,7 @@ describe('ShowEditPremiumTab', () => {
         clubId="c1"
         showOrg="AKC"
         isActive
+        isCurrent
         handleCheckboxChange={vi.fn(() => vi.fn())}
         handleValueChange={vi.fn(() => vi.fn())}
       />
@@ -325,6 +333,7 @@ describe('ShowEditPremiumTab', () => {
           clubId="c1"
           showOrg="AKC"
           isActive
+          isCurrent
           handleCheckboxChange={vi.fn(() => vi.fn())}
           handleValueChange={vi.fn(() => vi.fn())}
         />
@@ -424,6 +433,7 @@ describe('ShowEditPremiumTab', () => {
           clubId="c1"
           showOrg="ASCA"
           isActive
+          isCurrent
           handleCheckboxChange={vi.fn(() => vi.fn())}
           handleValueChange={vi.fn(() => vi.fn())}
         />,
@@ -491,6 +501,7 @@ describe('ShowEditPremiumTab', () => {
         clubId="c1"
         showOrg="AKC"
         isActive
+        isCurrent
         handleCheckboxChange={vi.fn(() => vi.fn())}
         handleValueChange={vi.fn(() => vi.fn())}
       />
@@ -529,6 +540,7 @@ describe('ShowEditPremiumTab', () => {
         clubId="c1"
         showOrg="AKC"
         isActive
+        isCurrent
         handleCheckboxChange={vi.fn(() => vi.fn())}
         handleValueChange={vi.fn(() => vi.fn())}
       />
@@ -598,6 +610,7 @@ describe('republishing an edited premium without Regenerate keeps the recording 
         clubId="c1"
         showOrg={showOrg}
         isActive
+        isCurrent
         handleCheckboxChange={vi.fn(() => vi.fn())}
         handleValueChange={vi.fn(() => vi.fn())}
       />
@@ -694,6 +707,7 @@ describe('ShowEditPremiumTab unsaved organization (MYK9-2213)', () => {
         showOrg={showOrg}
         savedOrganization={savedOrganization}
         isActive
+        isCurrent
         handleCheckboxChange={vi.fn(() => vi.fn())}
         handleValueChange={vi.fn(() => vi.fn())}
       />
@@ -735,6 +749,7 @@ describe('ShowEditPremiumTab unsaved organization (MYK9-2213)', () => {
           showOrg={showOrg}
           savedOrganization="AKC"
           isActive
+          isCurrent
           handleCheckboxChange={vi.fn(() => vi.fn())}
           handleValueChange={vi.fn(() => vi.fn())}
         />
@@ -755,6 +770,7 @@ describe('ShowEditPremiumTab unsaved organization (MYK9-2213)', () => {
           showOrg="AKC"
           savedOrganization="AKC"
           isActive
+          isCurrent
           handleCheckboxChange={vi.fn(() => vi.fn())}
           handleValueChange={vi.fn(() => vi.fn())}
         />
@@ -779,6 +795,7 @@ describe('ShowEditPremiumTab unsaved organization (MYK9-2213)', () => {
           showOrg="UKC"
           savedOrganization="UKC"
           isActive
+          isCurrent
           handleCheckboxChange={vi.fn(() => vi.fn())}
           handleValueChange={vi.fn(() => vi.fn())}
         />
@@ -803,6 +820,7 @@ describe('ShowEditPremiumTab unsaved organization (MYK9-2213)', () => {
           showOrg="UKC"
           savedOrganization="UKC"
           isActive
+          isCurrent
           handleCheckboxChange={vi.fn(() => vi.fn())}
           handleValueChange={vi.fn(() => vi.fn())}
         />
@@ -855,6 +873,7 @@ describe('ShowEditPremiumTab entry limit (MYK9-2220)', () => {
         clubId="c1"
         showOrg="UKC"
         isActive
+        isCurrent
         handleCheckboxChange={vi.fn(() => vi.fn())}
         handleValueChange={vi.fn(() => vi.fn())}
       />
@@ -882,6 +901,7 @@ describe('ShowEditPremiumTab ASCA show details (MYK9-2290)', () => {
         clubId="c1"
         showOrg={showOrg}
         isActive
+        isCurrent
         handleCheckboxChange={vi.fn(() => vi.fn())}
         handleValueChange={handleValueChange as never}
       />

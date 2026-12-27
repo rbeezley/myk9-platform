@@ -12,8 +12,10 @@ import { ShowEditPanel } from '../ShowEditPanel';
 import { UNSAVED_SHOW_REASON } from '@/features/premium/BuiltNarrativeLink';
 import { generatedPremium } from '@/features/premium/__tests__/fixtures/generatedPremium';
 import type { Show } from '@/types/show-types';
+import { sectionButton } from './sectionNav';
 
 const generateMock = vi.hoisted(() => vi.fn());
+const factsEnabled = vi.hoisted(() => vi.fn());
 
 vi.mock('@/hooks/queries/useJudgesWithQualifications', () => ({
   useJudgesWithQualifications: () => ({ data: [] }),
@@ -30,7 +32,8 @@ vi.mock('@/features/experience/usePublishedExperienceContent', () => ({
   }),
 }));
 vi.mock('@/features/premium/usePremiumFacts', () => ({
-  usePremiumFacts: () => ({
+  usePremiumFacts: (_showId: string, enabled: boolean) => ({
+    ...(factsEnabled(enabled), {}),
     data: {
       ...generatedPremium(),
       builtNarratives: { showHours: 'Built hours', trialInformation: 'Built trial info' },
@@ -113,15 +116,26 @@ describe("Use the show's current details inside Edit show (MYK9-2280)", () => {
     for (const link of screen.getAllByRole('button', { name: LINK })) expect(link).toBeEnabled();
   });
 
+  it('stops asking for the facts away from Premium, and asks again on return', async () => {
+    const { user } = setup();
+    await screen.findAllByRole('button', { name: LINK });
+
+    await user.click(sectionButton(/basic info/i));
+    expect(factsEnabled).toHaveBeenLastCalledWith(false);
+    await user.click(sectionButton(/premium/i));
+
+    expect(factsEnabled).toHaveBeenLastCalledWith(true);
+  });
+
   it.each([
     ['name', 'Show name', ' renamed'],
     ['location', 'Location', ' annex'],
   ])('is held, with the reason, once the show %s changes', async (_key, label, typed) => {
     const { user } = setup();
     await screen.findAllByRole('button', { name: LINK });
-    await user.click(screen.getByRole('tab', { name: /basic info/i }));
+    await user.click(sectionButton(/basic info/i));
     await user.type(screen.getByLabelText(new RegExp(label, 'i')), typed);
-    await user.click(screen.getByRole('tab', { name: /premium/i }));
+    await user.click(sectionButton(/premium/i));
 
     const links = await screen.findAllByRole('button', { name: LINK });
     for (const link of links) expect(link).toBeDisabled();

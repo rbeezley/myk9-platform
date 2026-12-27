@@ -17,9 +17,10 @@ import { drawStateKey, readDrawState } from '@/components/shows/drawState';
 import { waitListSettingsKey } from '@/components/shows/useWaitListSwitch';
 import { waitListSettingsQueryOptions } from '@/components/shows/waitListSettingsQuery';
 import { ShowEditForm } from './ShowEditForm';
-import { usePanelValidationNavigation } from './usePanelValidationNavigation';
 import { locateShowField } from './ShowEditPanel.validationTab';
 import { DEFAULT_SHOW_EDIT_TAB, type ShowEditTab } from '@/components/shows/showEditRoutes';
+import { showEditSectionRequest } from './showEditSections';
+import { createSectionMemory } from './sections/usePanelSections';
 import { useEditingPresence } from '@/features/show-presence/useEditingPresence';
 import { PREMIUM_PENDING_REASON } from '@/features/premium/premiumPendingCopy';
 import { EditingBadge } from '@/features/show-presence/EditingBadge';
@@ -33,14 +34,13 @@ import { useMoveTrials } from './moveTrials/useMoveTrials';
 // The runtime behavior is identical — this just bridges the type-level gap.
 const showEditSchema = showSchemas.edit as unknown as z.ZodSchema<ShowEditFormData>;
 
-// Main component. The tab lives in the panel so a failed Save can move to the
-// tab holding the first invalid field (MYK9-931). `initialTab` is a one-shot
-// instruction: a counter bumped on the closed -> open edge re-seeds it, so a
-// reopened panel never keeps the last tab.
+// Main component. `initialTab` and `initialFocus` are one-shot instructions naming where on the
+// page to start: a counter bumped on the closed -> open edge re-seeds them, so a reopened panel
+// never keeps the last place.
 export const ShowEditPanel: React.FC<ShowEditPanelProps> = props => {
   const [prevOpen, setPrevOpen] = useState(props.open);
   const [session, setSession] = useState(0);
-  // MYK9-3282: after the trials move, the form re-opens on the Premium tab from the new dates.
+  // MYK9-3282: after the trials move, the form re-opens on the Premium section from the new dates.
   const [reopenTab, setReopenTab] = useState<ShowEditTab | undefined>(undefined);
   if (props.open !== prevOpen) {
     setPrevOpen(props.open);
@@ -53,7 +53,7 @@ export const ShowEditPanel: React.FC<ShowEditPanelProps> = props => {
     <ShowEditPanelSession
       key={session}
       {...props}
-      {...(reopenTab && { initialTab: reopenTab })}
+      {...(reopenTab && { initialTab: reopenTab, initialFocus: null })}
       onReopenOn={tab => {
         setReopenTab(tab);
         setSession(current => current + 1);
@@ -71,6 +71,8 @@ const ShowEditPanelSession: React.FC<
   showName,
   initialShowData,
   initialTab,
+  initialFocus,
+  onFocusHandled,
   onSave,
   onDelete,
   onEditTrial,
@@ -84,25 +86,40 @@ const ShowEditPanelSession: React.FC<
   // ShowPresenceProvider (e.g. when this panel is reused in ClubDetails).
   useEditingPresence('show', open ? showId : undefined);
 
-  const { activeTab, setActiveTab, handleValidationFail } =
-    usePanelValidationNavigation<ShowEditTab>(initialTab ?? DEFAULT_SHOW_EDIT_TAB, locateShowField);
+  // The section, and at most one control in it, to scroll to.
+  const [sectionRequest, setSectionRequest] = useState(() =>
+    showEditSectionRequest(initialTab, initialFocus)
+  );
+  // A link followed from inside the open panel moves to the control it names.
+  const [seenFocus, setSeenFocus] = useState(initialFocus);
+  if (initialFocus !== seenFocus) {
+    setSeenFocus(initialFocus);
+    if (initialFocus) setSectionRequest(showEditSectionRequest(initialTab, initialFocus));
+  }
+  const jumpToSection = useCallback((section: ShowEditTab) => setSectionRequest({ section }), []);
+  const [sectionMemory] = useState(() => createSectionMemory<ShowEditTab>());
+  // MYK9-931: a failed Save moves to the first invalid field and focuses it.
+  const handleValidationFail = useCallback((field: string) => {
+    const location = locateShowField(field);
+    if (location) setSectionRequest({ section: location.tab, targetId: location.elementId });
+  }, []);
 
   // "Cancel show" in a blocked delete dialog links to this panel, which is already open
-  // (the tab is seeded once), so move to Basic Info where the Status select lives. Only
-  // the tab changes: unsaved edits on other tabs stay put.
+  // (the request is read once), so move to Basic Info where the Status select lives. Only
+  // the scroll changes: unsaved edits elsewhere stay put.
   const deleteOption = useMemo(
     () =>
       onDelete && {
         ...onDelete,
         onBlockedAction: () => {
-          setActiveTab(DEFAULT_SHOW_EDIT_TAB);
+          setSectionRequest({ section: DEFAULT_SHOW_EDIT_TAB, targetId: 'status' });
           onDelete.onBlockedAction?.();
         },
       },
-    [onDelete, setActiveTab]
+    [onDelete]
   );
 
-  // MYK9-2144: while the Premium tab regenerates, Save holds so the old premium cannot go out.
+  // MYK9-2144: while the Premium section regenerates, Save holds so the old premium cannot go out.
   const [premiumPending, setPremiumPending] = useState(false);
 
   // MYK9-2201: premium edits with the publish box unticked are asked about at Save.
@@ -119,7 +136,7 @@ const ShowEditPanelSession: React.FC<
   // from it, so a switch another device flipped since is never written back.
   const [openedFormData] = useState(() => showToFormData(initialShowData));
 
-  // MYK9-2642: the Personnel tab's draft (officials, mailing addresses, committee).
+  // MYK9-2642: the Officials section's draft (officials, mailing addresses, committee).
   const queryClient = useQueryClient();
   const personnel = usePersonnelDraftState(showId);
   const { save: savePersonnelDraft, dirty: personnelDirty } = personnel;
@@ -165,12 +182,12 @@ const ShowEditPanelSession: React.FC<
   // Handle save. MYK9-579 round 5: publishing now happens ONLY through the
   // status pill (ShowStatusPill.tsx), which already runs the Stripe-payouts
   // gate and surfaces enforce_show_publish_gate()'s DB-side refusal. The
-  // Basic Info tab's Status dropdown never offers "Published" for a
+  // Basic Info section's Status dropdown never offers "Published" for a
   // non-published show (ShowEditBasicInfoTab.tsx), so this panel's save path
   // cannot itself trigger a draft->published transition and needs no gate of
   // its own.
   // MYK9-2642: the show's own fields save first, then Personnel with the same RPCs its controls
-  // used to call on change. A Personnel failure keeps the panel open on that tab, each failure
+  // used to call on change. A Personnel failure keeps the panel open at that section, each failure
   // on its own field.
   const handleSave = useCallback(
     async (formData: ShowEditFormData) => {
@@ -182,13 +199,13 @@ const ShowEditPanelSession: React.FC<
       if (!personnelDirty) return;
       const allSaved = await savePersonnelDraft();
       if (allSaved) return;
-      setActiveTab('personnel');
+      jumpToSection('personnel');
       notifications.error(
-        'Some officials or committee changes were not saved. See the Personnel tab.'
+        'Some officials or committee changes were not saved. See the Officials section.'
       );
       throw new PanelSaveHandledError();
     },
-    [saveShow, queryClient, showId, personnelDirty, savePersonnelDraft, setActiveTab]
+    [saveShow, queryClient, showId, personnelDirty, savePersonnelDraft, jumpToSection]
   );
 
   // MYK9-2433: a public show cannot clear an entry date; refuse before the local write.
@@ -217,7 +234,7 @@ const ShowEditPanelSession: React.FC<
     [initialShowData?.status, openedFormData, dayOfEntry, drawSettings, drawRan]
   );
 
-  // MYK9-2236: above the panel, so premium edits outlive the body and tab unmounts.
+  // MYK9-2236: above the panel, so premium edits outlive the body unmounting.
   return (
     <PremiumDraftCacheProvider>
       <PersonnelDraftProvider value={personnel}>
@@ -226,7 +243,7 @@ const ShowEditPanelSession: React.FC<
           onClose={onClose}
           title="Edit Show"
           subtitle={`Editing details for ${showName}`}
-          size="xl"
+          size="2xl"
           initialData={initialFormData}
           onSave={handleSave}
           schema={schema}
@@ -255,8 +272,12 @@ const ShowEditPanelSession: React.FC<
             <MoveTrialsView move={moveTrials} />
           ) : (
             <ShowEditForm
-              activeTab={activeTab}
-              onTabChange={setActiveTab}
+              sectionRequest={sectionRequest}
+              sectionMemory={sectionMemory}
+              onSectionRequestHandled={() => {
+                setSectionRequest(null);
+                onFocusHandled?.();
+              }}
               initialStatus={initialShowData?.status}
               savedOrganization={initialShowData?.organization}
               savedFormData={initialFormData}

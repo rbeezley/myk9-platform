@@ -60,7 +60,7 @@ function renderPanel(onClose: () => void, onSave: () => void) {
           schema={schema}
           onSave={onSave}
         >
-          <ShowEditForm activeTab="judges" onTabChange={() => {}} />
+          <ShowEditForm />
         </EditPanelWrapper>
       </MemoryRouter>
     </QueryClientProvider>

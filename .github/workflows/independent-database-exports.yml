@@ -1,5 +1,7 @@
-# Item 2 of MYK9-110. Keep disabled until a reviewed provider, bucket, key,
-# retention policy, and isolated restore rehearsal exist.
+# Item 2 of MYK9-110. Live: encrypted exports to R2. Runs are gated by the repository
+# variable MYK9_EXPORTS_ENABLED; a forced manual dispatch bypasses it.
+# Runbook: docs/operations/independent-database-exports.md. The recovery drills are still
+# owed: docs/operations/independent-database-drills.md.
 name: Independent Database Export
 
 on:

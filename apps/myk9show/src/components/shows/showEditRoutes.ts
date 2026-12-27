@@ -58,6 +58,8 @@ export const SHOW_EDIT_FOCUS_TARGETS = {
   'own-premium': 'show-uses-row-publishesOwnPremium',
   /** Venue & policies: the Day-of entries card heading (MYK9-3150). */
   'day-of-entries': 'day-of-entries-heading',
+  /** Fees & limits: the show-wide entry limit field (MYK9-3654). */
+  'show-entry-limit': 'maxTotalEntries',
 } as const;
 
 export type ShowEditFocus = keyof typeof SHOW_EDIT_FOCUS_TARGETS;

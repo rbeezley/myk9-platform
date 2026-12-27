@@ -1,11 +1,7 @@
 import { useState } from 'react';
-import { render, screen, waitFor } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router-dom';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ShowEditTab } from '@/components/shows/showEditRoutes';
-import { OwnPremiumPointer } from '../OwnPremiumPointer';
+import { render, screen, waitFor } from '@/test/utils/testUtils';
 
 vi.mock('@/hooks/useAuthContext', () => ({
   useAuthContext: () => ({ hasRole: () => false }),
@@ -30,19 +26,40 @@ vi.mock('../ShowEditBasicInfoTab', () => ({ ShowEditBasicInfoTab: () => null }))
 vi.mock('../ShowEditFeesTab', () => ({ ShowEditFeesTab: () => null }));
 vi.mock('../ShowOfficialsEditor', () => ({ ShowOfficialsEditor: () => null }));
 vi.mock('../ShowEditWaitlistTab', () => ({ ShowEditWaitlistTab: () => null }));
-vi.mock('../ShowEditPremiumTab', () => ({
-  ShowEditPremiumTab: ({ onGoToOwnPremium }: { onGoToOwnPremium: () => void }) => (
-    <OwnPremiumPointer onGoToSwitch={onGoToOwnPremium} />
-  ),
+// The Premium and Venue tabs are the REAL ones; only what they read from outside is stubbed.
+vi.mock('../ShowEditVenueDetailsCard', () => ({ ShowEditVenueDetailsCard: () => null }));
+vi.mock('@/features/premium/stylePicker/ShowStyleControl', () => ({
+  ShowStyleControl: () => null,
 }));
-// Stands in for the venue tab: the row carries the id the real switch row renders.
-vi.mock('../ShowEditVenueTab', () => ({
-  ShowEditVenueTab: ({ isActive }: { isActive: boolean }) =>
-    isActive ? (
-      <div id="show-uses-row-publishesOwnPremium" tabIndex={-1}>
-        own premium row
-      </div>
-    ) : null,
+vi.mock('@/features/premium/stylePicker/useShowStyle', () => ({
+  useShowStyle: () => 'monogram',
+}));
+vi.mock('@/features/premium/PremiumContentEditor', () => ({ PremiumContentEditor: () => null }));
+vi.mock('@/features/experience/usePublishedExperienceContent', () => ({
+  usePublishedExperienceContent: () => ({ data: null, isLoading: false }),
+}));
+vi.mock('@/features/premium/usePremiumFacts', () => ({
+  usePremiumFacts: () => ({ isLoading: false }),
+}));
+vi.mock('@/features/premium/useReplicatedAccentColor', () => ({
+  useReplicatedAccentColor: () => ({ accentColor: null, isLoading: false }),
+}));
+vi.mock('@/hooks/queries/useShowOfficials', () => ({
+  useShowOfficials: () => ({ data: undefined }),
+}));
+vi.mock('@/components/shows/ShowDetails/ShowSettingsCards', () => ({
+  ShowSettingsCards: () => null,
+}));
+vi.mock('@/store/showStore', () => ({
+  useShowStore: (select: (state: unknown) => unknown) =>
+    select({ shows: [{ id: 'show-1' }], updateShow: vi.fn() }),
+}));
+vi.mock('@/hooks/queries/useShowSettingsDatabase', () => ({
+  useShowSettings: () => ({ data: undefined, isError: false, refetch: vi.fn() }),
+}));
+vi.mock('@/hooks/mutations/useShowSettingsMutations', () => ({
+  useUpdateShowCheckin: () => ({ mutate: vi.fn(), isPending: false }),
+  useUpdateShowResultsPrivacy: () => ({ mutate: vi.fn(), isPending: false }),
 }));
 
 import { EditPanelContext, type EditPanelContextValue } from '../useEditPanel';
@@ -51,17 +68,13 @@ import { ShowEditForm } from '../ShowEditForm';
 function Harness() {
   const [tab, setTab] = useState<ShowEditTab>('premium');
   const value = {
-    data: { id: 'show-1', organization: 'AKC', assignedJudges: [] },
+    data: { id: 'show-1', organization: 'AKC', assignedJudges: [], trials: [] },
     form: { setValue: vi.fn() },
   } as unknown as EditPanelContextValue;
   return (
-    <QueryClientProvider client={new QueryClient()}>
-      <MemoryRouter>
-        <EditPanelContext.Provider value={value}>
-          <ShowEditForm activeTab={tab} onTabChange={setTab} />
-        </EditPanelContext.Provider>
-      </MemoryRouter>
-    </QueryClientProvider>
+    <EditPanelContext.Provider value={value}>
+      <ShowEditForm activeTab={tab} onTabChange={setTab} />
+    </EditPanelContext.Provider>
   );
 }
 
@@ -74,11 +87,15 @@ describe('Premium tab pointer to the own-premium switch (MYK9-3654)', () => {
   it('moves to Venue & policies and lands on the switch row', async () => {
     // jsdom has no scrollIntoView; the scroll-to-focus hook calls it when nothing scrolls.
     Element.prototype.scrollIntoView = vi.fn();
-    const user = userEvent.setup();
-    render(<Harness />);
+    const { user } = render(<Harness />);
 
     await user.click(screen.getByRole('button', { name: 'Show me the switch' }));
 
-    await waitFor(() => expect(screen.getByText('own premium row')).toHaveFocus());
+    const ownPremium = await screen.findByRole('switch', {
+      name: 'We publish our own premium list',
+    });
+    await waitFor(() =>
+      expect(ownPremium.closest('#show-uses-row-publishesOwnPremium')).toHaveFocus()
+    );
   });
 });

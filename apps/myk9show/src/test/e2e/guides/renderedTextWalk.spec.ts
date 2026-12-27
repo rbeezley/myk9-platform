@@ -360,8 +360,8 @@ test('records the text the secretary report, label and show desk screens render'
       await tab.click();
       const lines = await capture(`edit show: ${name}`, '[role="dialog"]');
       if (lines.some(line => /loading|couldn't/i.test(line))) missed.push(`edit show: ${name}`);
-      if (name === 'Fees' && !lines.includes('Armband Settings'))
-        missed.push('edit show: Fees is not the Fees tab');
+      if (name === 'Fees & limits' && !lines.includes('Armband Settings'))
+        missed.push('edit show: Fees & limits is not the fees tab');
     }
   } catch {
     missed.push('Edit show tabs');

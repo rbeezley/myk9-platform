@@ -29,7 +29,7 @@ export function ShowEditTabsList() {
       </TabsTrigger>
       <TabsTrigger value="fees" className={TRIGGER_CLASS}>
         <DollarSign className="h-4 w-4" />
-        Fees
+        Fees &amp; limits
       </TabsTrigger>
       <TabsTrigger value="venue" className={TRIGGER_CLASS}>
         <MapPin className="h-4 w-4" />

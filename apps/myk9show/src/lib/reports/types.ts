@@ -96,6 +96,8 @@ export interface ReportEntry {
    * upper age bound) — the catalog prints a mark only when this is true.
    */
   handlerIsJunior?: boolean;
+  /** MYK9-3646: AKC JH #, when the handler has one the caller may read. */
+  juniorHandlerNumber?: string;
   /**
    * MYK9-1009 (AKC marked catalog). Every field below is absent when it was not
    * read or not recorded, and the catalog prints it blank: nothing is guessed.
@@ -185,6 +187,8 @@ export type ReportDbEntry = DbEntry & {
     last_name?: string | null;
     /** Recorded at entry: true = junior at this entry's trial, false = adult, null = unknown. */
     is_junior?: boolean | null;
+    /** MYK9-3646: AKC junior handler number, for shows the caller manages. */
+    junior_number?: string | null;
   } | null;
 };
 

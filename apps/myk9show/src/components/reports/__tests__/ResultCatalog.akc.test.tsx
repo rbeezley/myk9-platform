@@ -245,6 +245,16 @@ describe('ResultCatalog on an AKC show (AKC results catalog)', () => {
     expect(people('102')).toEqual(['Dana Cole', 'Carlos Rivera']);
   });
 
+  it('prints the junior handler number beside JH #', () => {
+    render(
+      <ResultCatalog
+        {...akcProps}
+        entries={[dog({ armband: '121', juniorHandlerNumber: 'J-15' })]}
+      />
+    );
+    expect(blockFor('121')).toHaveTextContent('JH #: J-15');
+  });
+
   it('keeps the Jr. mark on a junior handler', () => {
     render(
       <ResultCatalog

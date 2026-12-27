@@ -110,8 +110,9 @@ const DogBlock: React.FC<{ entry: ReportEntry }> = ({ entry }) => {
         <span className="akc-label">Handler:</span>
         <span className="akc-person">{formatReportHandlerName(entry)}</span>
         <span />
-        {/* Left to write in: a show secretary may not read junior handler numbers (MYK9-664). */}
-        <span className="akc-label">JH #:</span>
+        <span>
+          <span className="akc-label">JH #:</span> {entry.juniorHandlerNumber ?? ''}
+        </span>
         <span className="akc-label akc-faults">Faults</span>
 
         <span className={`akc-status ${statusClass}`}>

@@ -17595,6 +17595,13 @@ export type Database = {
           waiver_version_id: string
         }[]
       }
+      catalog_junior_handler_numbers: {
+        Args: { p_entry_ids: string[] }
+        Returns: {
+          entry_id: string
+          junior_handler_number: string
+        }[]
+      }
       recorded_entry_handler_junior_flags: {
         Args: { p_entry_ids: string[] }
         Returns: {

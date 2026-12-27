@@ -61,6 +61,7 @@ function applyHandlerJuniorProfiles(
         first_name: profile.firstName,
         last_name: profile.lastName,
         is_junior: profile.isJunior,
+        ...(profile.juniorNumber ? { junior_number: profile.juniorNumber } : {}),
       },
     };
   });

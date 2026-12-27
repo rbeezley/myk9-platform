@@ -1,0 +1,49 @@
+-- MYK9-3646: the AKC results catalog prints the handler's JH #.
+--
+-- Owner decision (Richard, 2026-12-26): a show's managers may read the AKC
+-- junior handler number for the handlers entered in their show, so the printed
+-- catalog carries it. This narrows MYK9-664 decision (b) for that one value;
+-- the date of birth stays unreadable, and people_private keeps its RLS.
+--
+-- What the function gives out, and no more:
+--   * only the AKC number (never UKC / ASCA, never the date of birth);
+--   * only for live entries at an AKC trial in a show the caller manages
+--     (or any, for a site admin);
+--   * not for an entry that recorded its handler as an adult. An entry with no
+--     recorded answer (no date of birth on file) does print the number: the
+--     number itself says the person was registered as a junior handler.
+
+BEGIN;
+
+CREATE FUNCTION public.catalog_junior_handler_numbers(p_entry_ids uuid[])
+RETURNS TABLE (entry_id uuid, junior_handler_number text)
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+  SELECT e.id, btrim(pp.junior_handler_numbers ->> 'AKC')
+  FROM public.entries e
+  JOIN public.trials t ON t.id = e.trial_id
+  JOIN public.people p ON p.id = e.handler_id AND p.deleted_at IS NULL
+  JOIN public.people_private pp ON pp.person_id = p.id
+  WHERE e.id = ANY (p_entry_ids)
+    AND e.deleted_at IS NULL
+    AND e.handler_is_junior IS DISTINCT FROM false
+    AND coalesce(t.registry_id, 'AKC') = 'AKC'
+    AND coalesce(btrim(pp.junior_handler_numbers ->> 'AKC'), '') <> ''
+    AND (SELECT auth.uid()) IS NOT NULL
+    AND ((SELECT public.is_site_admin()) OR public.can_manage_show(e.show_id));
+$$;
+
+COMMENT ON FUNCTION public.catalog_junior_handler_numbers(uuid[]) IS
+  'MYK9-3646: the AKC junior handler number for entries at AKC trials in shows the '
+  'caller manages (or site admin), for the printed results catalog. Never the date '
+  'of birth.';
+
+REVOKE ALL ON FUNCTION public.catalog_junior_handler_numbers(uuid[]) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.catalog_junior_handler_numbers(uuid[]) FROM anon;
+GRANT EXECUTE ON FUNCTION public.catalog_junior_handler_numbers(uuid[]) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.catalog_junior_handler_numbers(uuid[]) TO service_role;
+
+COMMIT;

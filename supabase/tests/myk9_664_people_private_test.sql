@@ -334,6 +334,38 @@ select pg_temp.expect('secretary A: recorded flags for every entry in the club''
   '031=false,032=true,033=false,034=false,035=true,036=null');
 
 -- ---------------------------------------------------------------------------
+-- 3b. MYK9-3646: the results catalog's JH # (AKC only, this show's managers).
+--     032 junior (J-15, set above), 033 recorded adult, 034 recorded adult at an
+--     AKC trial, 035 the same person at a UKC trial, 036 no date of birth.
+-- ---------------------------------------------------------------------------
+update public.people_private set junior_handler_numbers = '{"AKC":"A-16"}'
+ where person_id = '00000000-0000-0000-0000-000000664016';
+update public.people_private set junior_handler_numbers = '{"AKC":"B-17"}'
+ where person_id = '00000000-0000-0000-0000-000000664017';
+insert into public.people_private (person_id, junior_handler_numbers)
+values ('00000000-0000-0000-0000-000000664019', '{"AKC":"N-19"}');
+
+create function pg_temp.numbers(caller uuid)
+returns text language sql as $f$
+  select pg_temp.q(caller,
+    $s$select string_agg(right(entry_id::text, 3) || '=' || junior_handler_number, ',' order by entry_id)
+       from public.catalog_junior_handler_numbers(array[
+         '00000000-0000-0000-0000-000000664032', '00000000-0000-0000-0000-000000664033',
+         '00000000-0000-0000-0000-000000664034', '00000000-0000-0000-0000-000000664035',
+         '00000000-0000-0000-0000-000000664036']::uuid[])$s$);
+$f$;
+select pg_temp.expect('secretary A: AKC numbers for juniors and undated handlers only',
+  pg_temp.numbers('00000000-0000-0000-0000-000000664101'), '032=J-15,036=N-19');
+select pg_temp.expect('site admin reads the same numbers',
+  pg_temp.numbers('00000000-0000-0000-0000-000000664103'), '032=J-15,036=N-19');
+select pg_temp.expect('secretary B gets no number from show A',
+  pg_temp.numbers('00000000-0000-0000-0000-000000664102'), 'null');
+select pg_temp.expect('an exhibitor gets no number',
+  pg_temp.numbers('00000000-0000-0000-0000-000000664104'), 'null');
+select pg_temp.expect('anon cannot call the number RPC',
+  pg_temp.numbers(null), 'err:42501');
+
+-- ---------------------------------------------------------------------------
 -- 4. A secretary of another club gets no flag and no write.
 -- ---------------------------------------------------------------------------
 select pg_temp.expect('positive control: secretary B gets the flag machinery for their own show (no rows, no error)',

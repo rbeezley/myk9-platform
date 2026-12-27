@@ -101,6 +101,7 @@ describe('loadEntryHandlerJuniorFlags', () => {
       firstName: 'Chris',
       lastName: 'Kid',
       isJunior: true,
+      juniorNumber: null,
     });
     expect(result.readComplete).toBe(true);
   });
@@ -143,6 +144,37 @@ describe('the report hydration hop', () => {
   it('attaches the handler name and the flag when the entry carries a handler_id', async () => {
     peopleRead([PERSON]);
     flagsRpc({ e1: true });
+    const [hydrated] = await hydrateHandlerJuniorProfilesForTest([entry()]);
+    expect(hydrated?.handler_person).toEqual({
+      first_name: 'Chris',
+      last_name: 'Kid',
+      is_junior: true,
+    });
+  });
+
+  it('attaches the AKC junior handler number the database gives out (MYK9-3646)', async () => {
+    peopleRead([PERSON]);
+    mocks.rpc.mockImplementation(async (name: string) => ({
+      data:
+        name === 'catalog_junior_handler_numbers'
+          ? [{ entry_id: 'e1', junior_handler_number: 'J-15' }]
+          : [{ entry_id: 'e1', is_junior: true }],
+      error: null,
+    }));
+    const [hydrated] = await hydrateHandlerJuniorProfilesForTest([entry()]);
+    expect(mocks.rpc).toHaveBeenCalledWith('catalog_junior_handler_numbers', {
+      p_entry_ids: ['e1'],
+    });
+    expect(hydrated?.handler_person).toMatchObject({ is_junior: true, junior_number: 'J-15' });
+  });
+
+  it('keeps the junior mark when the number read fails', async () => {
+    peopleRead([PERSON]);
+    mocks.rpc.mockImplementation(async (name: string) =>
+      name === 'catalog_junior_handler_numbers'
+        ? { data: null, error: { message: 'no such function' } }
+        : { data: [{ entry_id: 'e1', is_junior: true }], error: null }
+    );
     const [hydrated] = await hydrateHandlerJuniorProfilesForTest([entry()]);
     expect(hydrated?.handler_person).toEqual({
       first_name: 'Chris',

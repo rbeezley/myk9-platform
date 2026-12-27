@@ -20,21 +20,21 @@ Re-check all three before building; a newer insert can change fees or rules.
 
 ## What the rules say
 
-| Topic        | Rule                                                                                                                                                                                                                                              |
-| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Test         | Pass/fail 100-yard dash, one dog at a time (ch. 4 §1). No levels, no placements.                                                                                                                                                                  |
-| Officials    | No judge. A Huntmaster (16 or older) runs the field (ch. 2 §5).                                                                                                                                                                                   |
-| Timing       | Break-the-beam electronic timer, to 1/100 second; two stopwatches averaged as backup (ch. 4 §2D).                                                                                                                                                 |
-| MPH          | 204.545 / time, rounded to the hundredth after calculating (ch. 4 §5).                                                                                                                                                                            |
-| Points       | MPH x handicap by withers height: 18" and up 1.0; 12" to under 18" 1.5; under 12" 2.0 (ch. 4 §6). Not rounded to a whole number.                                                                                                                  |
-| Titles       | BCAT 150, DCAT 500, FCAT 1,000, then FCAT2 and up every 500 (ch. 4 §7).                                                                                                                                                                           |
-| Eligibility  | 12 months old; AKC, FSS, PAL, Canine Partners (mixed breeds) or an accepted foreign number. No bitches in season (ch. 1 §2).                                                                                                                      |
-| Entries      | Official AKC entry form, one per dog per test; advance, day-of or both; optional numeric limit with optional stand-by dogs (ch. 2 §15). A dog enters once per event number.                                                                       |
-| Events       | A test has its own event number and is one day. At most two a day and 12 a year per club (ch. 2 §3). Two a day may run concurrently or one after the other; the premium says which.                                                               |
-| Roll call    | Inspection committee checks each dog and measures height if needed (ch. 2 §7). Lame, unfit or in season: full refund (ch. 2 §11). Scratches and no-shows forfeit the fee.                                                                         |
-| Premium list | Officers, event committee (5 or more), chair, secretary, vet on call, hours, closing, fees, limit, run-out length, drag or loop, lure type, surface, fencing, ribbons, AKC permission statement and logo, and the official entry form (ch. 2 §8). |
-| Results      | Due at AKC within 7 days: Secretary's Report, qualifier sheets, $4.50 event service fee per entry including scratches (ch. 2 §19 insert). $25 late, plus $5 a day.                                                                                |
-| Ribbons      | Light blue for each dog that completes the dash (ch. 4 §9).                                                                                                                                                                                       |
+| Topic                  | Rule                                                                                                                                                                                                                                                                                                                                                                                                   |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Test                   | Pass/fail 100-yard dash, one dog at a time (ch. 4 §1). No levels, no placements.                                                                                                                                                                                                                                                                                                                       |
+| Officials              | No judge. A Huntmaster (16 or older) runs the field (ch. 2 §5).                                                                                                                                                                                                                                                                                                                                        |
+| Timing                 | Break-the-beam electronic timer, to 1/100 second; two stopwatches averaged as backup (ch. 4 §2D).                                                                                                                                                                                                                                                                                                      |
+| MPH                    | 204.545 / time, rounded to the hundredth after calculating (ch. 4 §5).                                                                                                                                                                                                                                                                                                                                 |
+| Points                 | MPH x handicap by withers height: 18" and up 1.0; 12" to under 18" 1.5; under 12" 2.0 (ch. 4 §6). Not rounded to a whole number.                                                                                                                                                                                                                                                                       |
+| Titles                 | BCAT 150, DCAT 500, FCAT 1,000, then FCAT2 and up every 500 (ch. 4 §7).                                                                                                                                                                                                                                                                                                                                |
+| Eligibility            | 12 months old; AKC, FSS, PAL, Canine Partners (mixed breeds) or an accepted foreign number. No bitches in season (ch. 1 §2).                                                                                                                                                                                                                                                                           |
+| Entries                | Official AKC entry form, one per dog per test; advance, day-of or both; optional numeric limit with optional stand-by dogs (ch. 2 §15). A dog enters once per event number.                                                                                                                                                                                                                            |
+| Events                 | A test has its own event number and is one day. At most two a day and 12 a year per club (ch. 2 §3). Two a day may run concurrently or one after the other; the premium says which.                                                                                                                                                                                                                    |
+| Roll call health check | An inspection committee of at least two club members of the event committee checks each entry for lameness, fitness and females in season, before any wraps go on, and measures height if needed (ch. 2 §7). A dog found lame or unfit, or in season, may not run and its fee is refunded in full (ch. 2 §11); the owner may report it before or at roll call. Scratches and no-shows forfeit the fee. |
+| Premium list           | Officers, event committee (5 or more), chair, secretary, vet on call, hours, closing, fees, limit, run-out length, drag or loop, lure type, surface, fencing, ribbons, AKC permission statement and logo, and the official entry form (ch. 2 §8).                                                                                                                                                      |
+| Results                | Due at AKC within 7 days: Secretary's Report, qualifier sheets, $4.50 event service fee per entry including scratches (ch. 2 §19 insert). $25 late, plus $5 a day.                                                                                                                                                                                                                                     |
+| Ribbons                | Light blue for each dog that completes the dash (ch. 4 §9).                                                                                                                                                                                                                                                                                                                                            |
 
 The e-results template takes, per **qualified** dog only: registration number, dog name,
 handicap, time; it works out MPH and points. The club emails a CSV to
@@ -101,11 +101,26 @@ agreements.
 
 - Setup: pick FastCAT in the wizard; classes and judges steps are skipped.
 - Entry: height group, 12-month minimum, registration number, pick the tests.
-- Roll call: check in, measure where needed, mark in season or unfit. A refund owed is
-  queued for a person to approve, never automatic.
+- Roll call: one step per entry for check-in, health check and height. Mark passed, lame
+  or unfit, or in season. A barred entry drops off the run list and queues a full refund
+  for a person to approve, never automatic.
 - Running: mark each dog's time and Q, NQ, Excused (counts as a scratch) or DQ.
 - After: results by dog, e-results CSV, Secretary's Report counts (entries, scratches,
   fees at $4.50), 7-day deadline on Finish.
+
+### Health check at roll call
+
+- **Who records it:** the inspection committee's answer, entered by whoever works the roll
+  call desk.
+- **Per test or per day:** the regulations say "each entry" and do not say whether one
+  look covers two tests in a day. Clubs differ: one premium says before each run, another
+  before each test. So the app records it per entry, with one tap to clear both of a dog's
+  tests that day.
+- **Later in the day:** the Huntmaster tells the chair about a dog that looks lame and may
+  excuse an unfit dog (ch. 2 §5, ch. 5 §1). An excused dog counts as a scratch, unlike
+  one barred at roll call, so the two need separate marks.
+- **AKC fee:** the $4.50 event service fee is not owed on an entry refunded in whole
+  (ch. 2 §19 insert), so barred entries leave the Secretary's Report fee total.
 
 ### Not in the first version
 

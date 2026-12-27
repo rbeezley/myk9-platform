@@ -5,6 +5,7 @@ interface BuiltReportPdf {
   dataSet: ReportDataSet;
   report: ReportDefinition | undefined;
   sortOrder: string;
+  layout: string | undefined;
   retryKey: number;
   bytes: Uint8Array | null;
   error: string | null;
@@ -21,7 +22,8 @@ export function useBuiltReportPdf(
   dataSet: ReportDataSet | null,
   report: ReportDefinition | undefined,
   sortOrder: string,
-  retryKey: number
+  retryKey: number,
+  layout?: string
 ): BuiltReportPdf | null {
   const [built, setBuilt] = useState<BuiltReportPdf | null>(null);
 
@@ -29,10 +31,10 @@ export function useBuiltReportPdf(
     if (!dataSet || !report?.buildPdf) return;
     let superseded = false;
     const settle = (bytes: Uint8Array | null, error: string | null) => {
-      if (!superseded) setBuilt({ dataSet, report, sortOrder, retryKey, bytes, error });
+      if (!superseded) setBuilt({ dataSet, report, sortOrder, layout, retryKey, bytes, error });
     };
     Promise.resolve()
-      .then(() => report.buildPdf!(dataSet, sortOrder))
+      .then(() => report.buildPdf!(dataSet, sortOrder, layout))
       .then(
         bytes => settle(bytes, null),
         (error: unknown) =>
@@ -41,12 +43,13 @@ export function useBuiltReportPdf(
     return () => {
       superseded = true;
     };
-  }, [dataSet, report, sortOrder, retryKey]);
+  }, [dataSet, report, sortOrder, layout, retryKey]);
 
   return built &&
     built.dataSet === dataSet &&
     built.report === report &&
     built.sortOrder === sortOrder &&
+    built.layout === layout &&
     built.retryKey === retryKey
     ? built
     : null;

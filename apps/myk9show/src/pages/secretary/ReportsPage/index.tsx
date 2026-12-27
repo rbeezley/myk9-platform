@@ -88,6 +88,7 @@ export default function ReportsPage() {
   );
   const report = getReportById(reportType);
   const [sortOrder, setSortOrder] = useState(report?.defaultSort ?? 'run-order');
+  const [layout, setLayout] = useState('full');
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const { controlsRef, focusControls } = useFocusReportControls({
     fallbackRef: reportPaneRef,
@@ -442,6 +443,8 @@ export default function ReportsPage() {
                 onClassChange={handleClassChange}
                 onDogChange={setDogId}
                 onSortChange={setSortOrder}
+                layout={layout}
+                onLayoutChange={setLayout}
                 onPrint={handlePrint}
                 printDisabled={noticeId !== undefined}
                 printNoticeId={noticeId}
@@ -468,6 +471,7 @@ export default function ReportsPage() {
                 classId={classId}
                 dogId={dogId}
                 sortOrder={sortOrder}
+                layout={layout}
                 isLoading={isLoading}
                 isError={isError}
                 dataState={dataState}

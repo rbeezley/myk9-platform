@@ -37,12 +37,14 @@ import type React from 'react';
 async function renderPacketPages(
   dataset: ReportDataSet,
   sortOrder: string,
-  kind: 'check-in' | 'score-recording'
+  kind: 'check-in' | 'score-recording',
+  layout?: string
 ): Promise<Uint8Array> {
   const { renderEmergencyTrialPacketPdf } =
     await import('@/features/emergency-trial-packet/renderPacketPdf');
+  const scoreSheetLayout = layout === 'quarter' ? layout : undefined;
   return renderEmergencyTrialPacketPdf(
-    selectPacketPages(toScoresheetModel(dataset, sortOrder), kind)
+    selectPacketPages(toScoresheetModel(dataset, sortOrder, scoreSheetLayout), kind)
   );
 }
 
@@ -91,7 +93,12 @@ export const reportRegistry: ReportDefinition[] = [
     // deleted in Task 7.
     component: PlaceholderReport,
     enabled: true,
-    buildPdf: (dataset, sortOrder) => renderPacketPages(dataset, sortOrder, 'score-recording'),
+    layoutOptions: [
+      { value: 'full', label: 'Full width (5 dogs)' },
+      { value: 'quarter', label: 'Quarter sheet (4 dogs)' },
+    ],
+    buildPdf: (dataset, sortOrder, layout) =>
+      renderPacketPages(dataset, sortOrder, 'score-recording', layout),
   },
   {
     id: 'results-sheet',

@@ -6,6 +6,7 @@
  */
 import { compareRunOrder } from '../../runOrder.ts';
 import { printedClassHeader } from './printedClassHeader.ts';
+import { QUARTER_SHEETS_PER_PAGE } from './quarterScoreSheet.ts';
 import {
   EMERGENCY_PACKET_MARKER,
   type EmergencyPacketAvailability,
@@ -274,6 +275,8 @@ export interface BuildEmergencyPacketModelOptions {
    * marker and titling would be actively misleading.
    */
   snapshotMarker?: boolean;
+  /** How the scoresheets are cut. The packet keeps the default full-width sheet. */
+  scoreSheetLayout?: 'quarter' | undefined;
 }
 
 export function buildEmergencyPacketModel(
@@ -281,6 +284,7 @@ export function buildEmergencyPacketModel(
   options: BuildEmergencyPacketModelOptions = {}
 ): EmergencyPacketModel {
   const snapshotMarker = options.snapshotMarker ?? true;
+  const quarter = options.scoreSheetLayout === 'quarter';
   const sortedTrials = [...input.trials].sort(compareTrials);
   const sortedClasses = [...input.classes].sort(compareClasses);
   const sortedEntries = [...input.entries].sort(compareEntries);
@@ -362,19 +366,24 @@ export function buildEmergencyPacketModel(
       const scorePages =
         runningEntries.length === 0 && classEntries.length > 0
           ? [[] as PacketReportEntry[]]
-          : chunksWithFirst(runningEntries, SCORE_ROWS_FIRST_PAGE, SCORE_ROWS_CONTINUATION);
+          : chunksWithFirst(
+              runningEntries,
+              quarter ? QUARTER_SHEETS_PER_PAGE : SCORE_ROWS_FIRST_PAGE,
+              quarter ? QUARTER_SHEETS_PER_PAGE : SCORE_ROWS_CONTINUATION
+            );
       scorePages.forEach((entries, index, pages) => {
         const suffix = pages.length > 1 ? ` (${index + 1}/${pages.length})` : '';
-        pendingPages.push(
-          page(
+        pendingPages.push({
+          ...page(
             input,
             'score-recording',
             `${scoresheetTitle}${suffix}`,
             classContext,
             entries,
             snapshotMarker
-          )
-        );
+          ),
+          ...(quarter ? { layout: 'quarter' as const } : {}),
+        });
       });
     }
 

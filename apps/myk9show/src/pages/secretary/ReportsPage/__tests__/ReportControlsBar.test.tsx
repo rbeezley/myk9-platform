@@ -80,6 +80,29 @@ describe('ReportControlsBar', () => {
     expect(screen.getByRole('button', { name: /print/i }).className).toContain('w-full');
   });
 
+  it('offers the sheet size on the score sheet and reports the pick (MYK9-3648)', async () => {
+    const user = userEvent.setup();
+    const onLayoutChange = vi.fn();
+    render(
+      <ReportControlsBar
+        {...defaultProps}
+        reportType="scoresheet"
+        layout="full"
+        onLayoutChange={onLayoutChange}
+      />
+    );
+
+    await user.click(screen.getByRole('combobox', { name: /sheet size/i }));
+    await user.click(await screen.findByRole('option', { name: /quarter sheet/i }));
+
+    expect(onLayoutChange.mock.calls[0]?.[0]).toBe('quarter');
+  });
+
+  it('offers no sheet size on a report with one layout', () => {
+    render(<ReportControlsBar {...defaultProps} layout="full" onLayoutChange={vi.fn()} />);
+    expect(screen.queryByRole('combobox', { name: /sheet size/i })).not.toBeInTheDocument();
+  });
+
   it('does not render the official PDF action for regular reports', () => {
     render(<ReportControlsBar {...defaultProps} />);
     expect(screen.queryByRole('button', { name: /official pdf/i })).not.toBeInTheDocument();

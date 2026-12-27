@@ -94,7 +94,7 @@ describe('ShowHeadingMenu (MYK9-3284)', () => {
   it('lists the show items in order, with the Show tools wording, and no Delete', async () => {
     await openMenu();
     expect(itemNames()).toEqual([
-      'Edit show details',
+      'Edit show',
       'Add trial',
       'Preview as exhibitor',
       'Publish show',
@@ -103,10 +103,10 @@ describe('ShowHeadingMenu (MYK9-3284)', () => {
     expect(screen.queryByRole('menuitem', { name: /Delete/ })).not.toBeInTheDocument();
   });
 
-  it('Edit show details opens the show edit panel', async () => {
+  it('Edit show opens the show edit panel', async () => {
     const onEditShow = vi.fn();
     const { user } = await openMenu({}, onEditShow);
-    await user.click(screen.getByRole('menuitem', { name: 'Edit show details' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Edit show' }));
     expect(onEditShow).toHaveBeenCalledTimes(1);
   });
 

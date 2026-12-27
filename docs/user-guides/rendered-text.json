@@ -10632,7 +10632,7 @@
       ]
     },
     {
-      "screen": "palette: Edit show details",
+      "screen": "palette: Edit show",
       "role": "secretary",
       "lines": [
         "(optional)",
@@ -10855,7 +10855,7 @@
       ]
     },
     {
-      "screen": "palette: Select classes",
+      "screen": "palette: Edit multiple classes",
       "role": "secretary",
       "lines": [
         ", Secretary +2",

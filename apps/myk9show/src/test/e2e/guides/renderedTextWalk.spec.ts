@@ -124,6 +124,8 @@ test('records the text the secretary screens render', async ({ page }) => {
   for (const { task, expects } of PALETTE_TASKS) {
     try {
       await openPalette();
+      // Some rows are listed only once typed (MYK9-3660), so type the name for every task.
+      await page.getByPlaceholder(/search dogs, people, shows, clubs/i).fill(task);
       await page
         .getByRole('dialog')
         .getByText(task, { exact: true })
@@ -151,6 +153,7 @@ test('records the text the secretary screens render', async ({ page }) => {
 
   // Email delivery's scheduled-email settings sit in a slide-out since MYK9-2863.
   await openPalette();
+  await page.getByPlaceholder(/search dogs, people, shows, clubs/i).fill('Email delivery status');
   await page
     .getByRole('dialog')
     .getByText('Email delivery status', { exact: true })
@@ -350,7 +353,7 @@ test('records the text the secretary report, label and show desk screens render'
       .first()
       .click();
     await page.getByPlaceholder(/search dogs, people, shows, clubs/i).waitFor();
-    await page.getByRole('dialog').getByText('Edit show details', { exact: true }).first().click();
+    await page.getByRole('dialog').getByText('Edit show', { exact: true }).first().click();
     const editTabs = page.getByRole('dialog').getByRole('tab');
     await editTabs.first().waitFor();
     for (let index = 0; index < (await editTabs.count()); index += 1) {

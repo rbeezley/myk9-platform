@@ -24,7 +24,7 @@ const labels = (query: string) =>
 describe("a secretary's exact alias outranks a looser match", () => {
   it.each([
     ['owe', 'Unpaid entries'],
-    ['cap', 'Entry limits (judge limits)'],
+    ['cap', 'Daily limits per judge'],
     ['paper', 'Add entry'],
   ])('%s opens %s first', (query, expected) => {
     expect(labels(query)[0]).toBe(expected);
@@ -40,12 +40,16 @@ describe("a secretary's exact alias outranks a looser match", () => {
 
   // Every word the issue listed, against the real catalogue (MYK9-3425).
   it.each([
-    ['delete class', 'Select classes'],
+    ['delete class', 'Edit multiple classes'],
     ['record payment', 'Unpaid entries'],
     ['check payment', 'Unpaid entries'],
-    ['change judge', 'Select classes'],
+    ['change judge', 'Edit multiple classes'],
     ['change handler', 'Entry forms'],
-    ['closing date', 'Edit show details'],
+    ['closing date', 'Edit show'],
+    ['edit show details', 'Edit show'],
+    ['setup show', 'Edit show'],
+    ['set up show', 'Edit show'],
+    ['assign judges', 'Edit multiple classes'],
     ['confirmation', 'Entry forms'],
     ['judge book', 'Score sheets'],
     ['passcode', 'Access codes'],
@@ -69,9 +73,9 @@ describe("a secretary's exact alias outranks a looser match", () => {
     ['selfcheckin', 'Self check-in'],
     ['qrcode', 'Self check-in'],
     ['mark as paid', 'Unpaid entries'],
-    ['add judge', 'Judges'],
-    ['add a judge', 'Judges'],
-    ['add official', 'Judges'],
+    ['add judge', 'Add or manage judges'],
+    ['add a judge', 'Add or manage judges'],
+    ['add official', 'Add or manage judges'],
     ['enter a dog', 'Add entry'],
     ['set entry fees', 'Entry fees'],
     ['add note', 'Tasks and notes'],
@@ -79,10 +83,10 @@ describe("a secretary's exact alias outranks a looser match", () => {
     ['finance', 'Financial report'],
     ['amount due', 'Unpaid entries'],
     ['entry list', 'Entry forms'],
-    ['deadline', 'Edit show details'],
-    ['close entries', 'Edit show details'],
+    ['deadline', 'Edit show'],
+    ['close entries', 'Edit show'],
     ['email entrants', 'Send a message'],
-    ['change class', 'Select classes'],
+    ['change class', 'Edit multiple classes'],
     ['walk-in', 'Add entry'],
     ['walkin', 'Add entry'],
     ['judge-codes', 'Access codes'],

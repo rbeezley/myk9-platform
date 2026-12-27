@@ -416,3 +416,30 @@ describe('My Tools in Show tools (MYK9-3255)', () => {
     expect(strip()).toBeNull();
   });
 });
+
+describe('a row found by typing only (MYK9-3660)', () => {
+  const searchOnly = () => {
+    showPage();
+    state.actions = (state.actions as AppAction[]).map(action =>
+      action.id === 'show-tool-volunteers' ? { ...action, typedOnly: true as const } : action
+    );
+  };
+
+  it('is out of the menu, and found and starred by typing', () => {
+    searchOnly();
+    renderLauncher();
+    expect(screen.queryByTestId('launcher-action-show-tool-volunteers')).not.toBeInTheDocument();
+
+    fireEvent.change(searchInput(), { target: { value: 'volunteers' } });
+    expect(screen.getByTestId('launcher-action-show-tool-volunteers')).toBeInTheDocument();
+  });
+
+  it('sits in My Tools once starred', async () => {
+    searchOnly();
+    saveFavorites('ann', ['show-tool-volunteers']);
+    renderLauncher();
+
+    await waitFor(() => expect(strip()).not.toBeNull());
+    expect(within(strip()!).getByText('Volunteers')).toBeInTheDocument();
+  });
+});

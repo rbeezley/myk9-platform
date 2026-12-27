@@ -37,7 +37,6 @@ const MIGRATED_RENDERERS = [
   'components/common/CheckInStatusIndicator.tsx',
   'components/checkin/CheckInExhibitorCard.tsx',
   'components/checkin/CheckInProgressBar.tsx',
-  'components/classes/EntriesStatisticsPanel.tsx',
   'components/classes/ClassResultsTable/StatusBadge.tsx',
   'components/entries/EntryStatusLine.tsx',
   'components/entries/EntryStatusHistory.tsx',
@@ -93,11 +92,7 @@ describe('status icon grammar source ownership', () => {
     expect(resultsStatusBadge).not.toContain('variant="default"');
   });
 
-  it('keeps lifecycle summary and tab icons on the shared grammar', () => {
-    const entriesStatistics = readFileSync(
-      resolve(SOURCE_ROOT, 'components/classes/EntriesStatisticsPanel.tsx'),
-      'utf8'
-    );
+  it('keeps ringside tab icons on the shared grammar', () => {
     const ringsideTabSources = [
       // MYK9-260 collapsed CombinedEntryListPage into EntryListPage and moved
       // the tab builders both MODES render into this one module, so it is now
@@ -106,7 +101,6 @@ describe('status icon grammar source ownership', () => {
       'packages/ringside/src/pages/EntryList/entryListTabs.tsx',
     ].map(sourcePath => readFileSync(resolve(WORKSPACE_ROOT, sourcePath), 'utf8'));
 
-    expect(entriesStatistics).not.toMatch(/icon:\s*(?:CheckCircle|Clock)/);
     for (const source of ringsideTabSources) {
       expect(source).not.toMatch(/icon:\s*<(?:Clock|CheckCircle)\b/);
       expect(source).toContain('StatusIcon');

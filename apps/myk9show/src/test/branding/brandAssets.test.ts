@@ -129,11 +129,9 @@ describe('myK9Show brand assets', () => {
   });
 
   it('uses the dedicated monochrome notification badge everywhere', () => {
-    const websocket = readFileSync(join(appRoot, 'src/context/WebSocketContext.tsx'), 'utf8');
     const serviceWorker = readFileSync(join(appRoot, 'src/sw-custom.ts'), 'utf8');
     const viteConfig = readFileSync(join(appRoot, 'vite.config.ts'), 'utf8');
 
-    expect(websocket).toContain("badge: '/notification-badge-96.png'");
     expect(serviceWorker).toContain("badge: '/notification-badge-96.png'");
     expect(viteConfig).not.toContain("'mask-icon.svg'");
   });

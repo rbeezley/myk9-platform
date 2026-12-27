@@ -112,10 +112,9 @@ agreements.
 
 - **Who records it:** the inspection committee's answer, entered by whoever works the roll
   call desk.
-- **Per test or per day:** the regulations say "each entry" and do not say whether one
-  look covers two tests in a day. Clubs differ: one premium says before each run, another
-  before each test. So the app records and clears it per entry. One tap to clear both of a
-  dog's tests appears only where the club has said one inspection covers both.
+- **Once per run:** a dog is checked before each run, so a dog with two runs is checked
+  twice (owner, 2026-12-27). The regulations say "each entry" and do not mention runs.
+  Each entry is cleared on its own; there is no one-tap clearance for both.
 - **Later in the day:** the Huntmaster tells the chair about a dog that looks lame and may
   excuse an unfit dog (ch. 2 §5, ch. 5 §1). An excused dog counts as a scratch, unlike
   one barred at roll call, so the two need separate marks.

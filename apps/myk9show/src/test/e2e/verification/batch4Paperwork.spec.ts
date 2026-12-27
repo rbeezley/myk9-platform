@@ -60,8 +60,11 @@ for (const width of [375, 1280]) {
     // checklist is one line, Show steps brings them (MYK9-2968).
     const openRecords = async () => {
       const summary = page.locator('summary', { hasText: /^(Other paperwork|Print records)/ });
-      if ((await summary.count()) === 0)
-        await page.getByRole('button', { name: 'Show steps' }).click({ timeout: 3_000 });
+      const steps = page.getByRole('button', { name: 'Show steps' });
+      // Right after a load Show Desk is still loading its entries and shows neither; wait for
+      // whichever it draws before choosing (MYK9-3652).
+      await expect(summary.or(steps).first()).toBeVisible({ timeout: 30_000 });
+      if ((await summary.count()) === 0) await steps.click();
       const records = summary.locator('xpath=..');
       if (!(await records.evaluate(el => (el as HTMLDetailsElement).open))) await summary.click();
     };

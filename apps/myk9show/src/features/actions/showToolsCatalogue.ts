@@ -419,11 +419,12 @@ export function buildShowToolsCatalogue(
       // mounted, so the panel opens over the tab she is on; on a sibling route no shell is
       // mounted, so the item goes to the show page, where the panel lives.
       id: 'show-settings',
-      label: 'Edit show details',
-      description: 'Dates, venue, policies, and premium',
+      label: 'Edit show',
+      description: 'Dates, fees, venue, waivers, premium',
       aliases: [
-        'show details',
-        'edit show',
+        'edit show details',
+        'setup show',
+        'set up show',
         'settings',
         'change show',
         'closing date',

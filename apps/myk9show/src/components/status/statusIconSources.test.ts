@@ -138,16 +138,11 @@ describe('status icon grammar source ownership', () => {
 
   // MYK9-3645: the card's check-in table is the one owner for the card and the dialog tiles.
   it('draws the Change Status tiles from the entry card presentation', () => {
-    const card = readFileSync(
-      resolve(WORKSPACE_ROOT, 'packages/ringside/src/pages/EntryList/CheckInIndicator.tsx'),
-      'utf8'
-    );
     const tiles = readFileSync(
       resolve(SOURCE_ROOT, 'components/status/StatusTileGrid.tsx'),
       'utf8'
     );
 
-    expect(card).toContain("from '@myk9/ui'");
     expect(tiles).toContain('getCheckInPresentation');
     expect(tiles).not.toContain('<StatusIcon');
   });

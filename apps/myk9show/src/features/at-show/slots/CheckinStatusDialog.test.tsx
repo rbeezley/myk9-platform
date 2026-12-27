@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { render, screen, within } from '@/test/utils/testUtils';
-import { getCheckInPresentation } from '@myk9/ringside';
+import { CheckInIndicator } from '@myk9/ringside';
 import { CheckinStatusDialog } from './CheckinStatusDialog';
 
 const tiles = () =>
@@ -131,9 +131,11 @@ describe('CheckinStatusDialog', () => {
     'in-ring',
     'completed',
   ])("draws the entry card's icon, colour and word on the %s tile", status => {
-    const { Icon, label, colorClass } = getCheckInPresentation(status);
-    const card = render(<Icon size={20} strokeWidth={2.4} aria-hidden="true" />);
-    const paths = card.container.querySelector('svg')!.innerHTML;
+    const card = render(<CheckInIndicator status={status} />);
+    const indicator = card.getByTestId('check-in-indicator');
+    const label = indicator.textContent ?? '';
+    const paths = indicator.querySelector('svg')!.innerHTML;
+    const colorClass = [...indicator.classList].find(name => name.startsWith('text-'))!;
     card.unmount();
 
     render(

@@ -771,6 +771,7 @@ describe('useReportData', () => {
             trialNumber: '2',
             date: '2026-04-12',
             displayOrder: 2,
+            eventNumber: '2026193002',
           },
           {
             id: 'zzzzzzzz-0000-0000-0000-000000000001',
@@ -794,6 +795,8 @@ describe('useReportData', () => {
 
       await waitFor(() => expect(result.current.dataState).toBe('ready'));
       expect(result.current.trials).toHaveLength(2);
+      // MYK9-3646: the results catalog's event number survives the cached path.
+      expect(result.current.trials?.[0]).toMatchObject({ event_number: '2026193002' });
 
       // Returned in the same order as the trials array above: Trial 2 first,
       // Trial 1 second — the opposite of their real display order.

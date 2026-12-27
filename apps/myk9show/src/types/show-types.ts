@@ -45,6 +45,8 @@ export interface ShowTrial {
   // the warm path. Carried here so a cached show detail can back that same
   // ordinal when the scoped trial read is unavailable.
   displayOrder?: number | null | undefined;
+  /** AKC event number, printed on the results catalog from cached trials too (MYK9-3646). */
+  eventNumber?: string | undefined;
 }
 
 export interface Class {

@@ -140,6 +140,7 @@ export function useReportData({ show, trialId, classId, catalogNumbers }: UseRep
           // (already date-sorted upstream) only for a Show snapshot cached
           // before displayOrder started round-tripping.
           display_order: trial.displayOrder ?? index + 1,
+          event_number: trial.eventNumber ?? null,
         }))
       : undefined;
   const selectedTrialIsInShow =

@@ -23,6 +23,7 @@ interface OfficialsSectionProps {
   onRemoveJudge: React.ComponentProps<typeof JudgesPicker>['onRemoveJudge'];
   onSaveCredentials?: React.ComponentProps<typeof JudgesPicker>['onSaveCredentials'];
   onCreateJudge?: React.ComponentProps<typeof JudgesPicker>['onCreateJudge'];
+  waitsForApproval?: React.ComponentProps<typeof JudgesPicker>['waitsForApproval'];
 }
 
 /* ------------------------------------------------------------------ */
@@ -47,6 +48,7 @@ export const OfficialsSection: React.FC<OfficialsSectionProps> = ({
   onRemoveJudge,
   onSaveCredentials,
   onCreateJudge,
+  waitsForApproval,
 }) => (
   <div>
     <SectionHeading>Show officials</SectionHeading>
@@ -91,6 +93,7 @@ export const OfficialsSection: React.FC<OfficialsSectionProps> = ({
           onRemoveJudge={onRemoveJudge}
           onSaveCredentials={onSaveCredentials}
           onCreateJudge={onCreateJudge}
+          waitsForApproval={waitsForApproval}
         />
         <p className="text-xs text-muted-foreground mt-3">
           Judges added here will be available for class assignment in the next steps.

@@ -1,6 +1,7 @@
 import { cn } from '@/lib/utils';
 import {
   DIRECTORY_WAITS_FOR_APPROVAL_TEXT,
+  JUDGES_WAIT_FOR_APPROVAL_TEXT,
   useDirectoryWaitsForApproval,
 } from './directoryWaitsForApproval';
 
@@ -14,6 +15,17 @@ export function DirectoryWaitsForApprovalNote({ className }: { className?: strin
       className={cn('text-sm text-muted-foreground', className)}
     >
       {DIRECTORY_WAITS_FOR_APPROVAL_TEXT}
+    </p>
+  );
+}
+
+/** Where "Add a new judge" would be, while the club waits for approval. */
+export function JudgesWaitForApprovalNote({ className }: { className?: string }) {
+  const waits = useDirectoryWaitsForApproval();
+  if (!waits) return null;
+  return (
+    <p className={cn('text-sm text-muted-foreground', className)}>
+      {JUDGES_WAIT_FOR_APPROVAL_TEXT}
     </p>
   );
 }

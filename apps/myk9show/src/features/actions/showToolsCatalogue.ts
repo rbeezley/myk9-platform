@@ -27,11 +27,6 @@ import {
   reportHref,
   SETUP_AND_REPORT_EXTRA_ROWS,
   type RowSpec,
-  ENTRY_DATES_ROW,
-  OFFICIALS_ROW,
-  PREMIUM_AND_VENUE_ROWS,
-  SETUP_CARD_ROW,
-  SHOW_ENTRY_LIMIT_ROW,
 } from './showToolsCatalogueRows';
 import type { ShowToolItem } from './showToolActions';
 
@@ -239,12 +234,11 @@ const ROWS: readonly RowSpec[] = [
     icon: 'email-delivery',
     href: showId => `${messagesHref(showId)}&view=email`,
   },
-  SETUP_CARD_ROW,
   {
     id: 'judges',
     group: 'tools-setup',
     label: 'Judges',
-    description: 'Add a judge or assign one',
+    description: 'Assign judges to trials',
     aliases: [
       'judge roster',
       'assign judge',
@@ -256,8 +250,6 @@ const ROWS: readonly RowSpec[] = [
     icon: 'members',
     href: editTab('judges'),
   },
-  OFFICIALS_ROW,
-  ENTRY_DATES_ROW,
   {
     id: 'entry-fees',
     group: 'tools-setup',
@@ -267,7 +259,6 @@ const ROWS: readonly RowSpec[] = [
     icon: 'payments',
     href: editTab('fees'),
   },
-  SHOW_ENTRY_LIMIT_ROW,
   {
     id: 'entry-limits',
     group: 'tools-setup',
@@ -277,7 +268,6 @@ const ROWS: readonly RowSpec[] = [
     icon: 'entry-forms',
     href: getJudgeLimitsHref,
   },
-  ...PREMIUM_AND_VENUE_ROWS,
   ...SETUP_AND_REPORT_EXTRA_ROWS,
   {
     id: 'run-order',
@@ -359,7 +349,6 @@ export function buildShowToolsCatalogue(
         ? { description: 'View draw results and waitlist order' }
         : {}),
       ...(row.aliases ? { aliases: row.aliases } : {}),
-      ...(row.typedOnly ? { typedOnly: true as const } : {}),
       ...(page?.attentionLabel ? { badge: page.attentionLabel } : {}),
       ...(page?.attentionLabel && page.attentionTone ? { badgeTone: page.attentionTone } : {}),
       ...(disabledReason ? { disabledReason } : {}),

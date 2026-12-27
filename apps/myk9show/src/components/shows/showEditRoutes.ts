@@ -56,8 +56,6 @@ export const SHOW_EDIT_FOCUS_TARGETS = {
   'entry-dates': 'show-entry-period',
   /** Venue & policies: the "We publish our own premium list" switch. */
   'own-premium': 'show-uses-row-publishesOwnPremium',
-  /** Venue & policies: the Venue Map Pin card, first of the venue and policy cards (MYK9-3656). */
-  'venue-map': 'venue-map-heading',
   /** Venue & policies: the Day-of entries card heading (MYK9-3150). */
   'day-of-entries': 'day-of-entries-heading',
   /** Fees & limits: the show-wide entry limit field (MYK9-3654). */

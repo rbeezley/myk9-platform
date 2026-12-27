@@ -47,7 +47,7 @@ The secretary chooses, per dog and class (owner, 2026-12-27: "Let the secretary 
 - **Nothing changes a choice but the secretary.** When a picked class fills, or a waitlist can no longer be joined (room opened, waitlist closed, no internet), its row asks again and Next waits.
 - **The show's total entry limit** makes every class full, counted on the device too.
 - **Waitlist only:** nothing is due, so no payment choice is asked for.
-- **No internet:** only Enter anyway. The device's own count marks a class that looks full.
+- **No internet:** only Enter anyway. The device's own count marks a class that looks full. The class step and the save use the same count, and it includes the entry being made, so two dogs cannot take the last spot unasked. A line that goes over a limit without her choice is not saved.
 
 ## 5. Doors
 

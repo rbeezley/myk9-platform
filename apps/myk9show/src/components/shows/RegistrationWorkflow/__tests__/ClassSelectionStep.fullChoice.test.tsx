@@ -9,7 +9,7 @@ import userEvent from '@testing-library/user-event';
 import { act, render, screen, waitFor } from '@/test/utils/testUtils';
 import type { ClassSelectionData } from '@/types/show-registration-types';
 
-const mocks = vi.hoisted(() => ({ availability: vi.fn(), lookingFull: vi.fn() }));
+const mocks = vi.hoisted(() => ({ availability: vi.fn(), deviceCounts: vi.fn() }));
 
 const SHOW_ID = 'show-1';
 const TRIAL = {
@@ -22,23 +22,23 @@ const TRIAL = {
   trialDate: '2026-10-24',
 };
 
-vi.mock('@/features/registration/offlineCapacityOverride', () => ({
-  loadClassesLookingFull: mocks.lookingFull,
+vi.mock('@/features/registration/offlineCapacityOverride', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/features/registration/offlineCapacityOverride')>()),
+  loadOfflineCapacityCounts: mocks.deviceCounts,
 }));
 vi.mock('@/hooks/useClassAvailability', () => ({ useClassAvailability: mocks.availability }));
 vi.mock('@/hooks/useDogStoreCompat', () => ({
   useDogStoreCompat: () => ({
     dogs: [
-      {
-        id: 'dog-1',
-        name: 'Rex',
-        callName: 'Rex',
-        ownerId: 'person-owner',
-        registrations: [
-          { id: 'r', organization: 'UKC', registrationNumber: 'U1', status: 'Active' },
-        ],
-      },
-    ],
+      ['dog-1', 'Rex'],
+      ['dog-2', 'Fern'],
+    ].map(([id, name]) => ({
+      id,
+      name,
+      callName: name,
+      ownerId: 'person-owner',
+      registrations: [{ id: 'r', organization: 'UKC', registrationNumber: 'U1', status: 'Active' }],
+    })),
     refetch: vi.fn(),
   }),
 }));
@@ -111,15 +111,30 @@ function serverSays(row: { isFull: boolean; allowsWaitlist: boolean }) {
   });
 }
 
+/** This device's own copy: class-1 takes two dogs, and `taken` are in it. */
+const deviceHolds = (taken: number) => ({
+  classes: [{ id: 'class-1', trialId: TRIAL.id, maxEntries: 2 }],
+  trials: [{ id: TRIAL.id, date: TRIAL.trialDate }],
+  assignments: [],
+  entries: Array.from({ length: taken }, () => ({ classId: 'class-1', entryStatus: 'confirmed' })),
+  defaultJudgeDayCapacity: 125,
+});
+
 const unanswered = vi.fn<(value: boolean) => void>();
 const saved = vi.fn<(selections: ClassSelectionData[]) => void>();
 
-function Harness({ initial = [] }: { initial?: ClassSelectionData[] }) {
+function Harness({
+  initial = [],
+  dogs = ['dog-1'],
+}: {
+  initial?: ClassSelectionData[];
+  dogs?: string[];
+}) {
   const [value, setValue] = useState(initial);
   useEffect(() => saved(value), [value]);
   return (
     <ClassSelectionStep
-      selectedDogs={['dog-1']}
+      selectedDogs={dogs}
       classSelections={value}
       onSelectionChange={setValue}
       onFullChoiceUnansweredChange={unanswered}
@@ -138,7 +153,7 @@ describe('ClassSelectionStep: a full class for staff (MYK9-3666)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     onlineManager.setOnline(true);
-    mocks.lookingFull.mockResolvedValue([]);
+    mocks.deviceCounts.mockResolvedValue(deviceHolds(0));
   });
   afterEach(() => {
     onlineManager.setOnline(true);
@@ -233,7 +248,7 @@ describe('ClassSelectionStep: a full class for staff (MYK9-3666)', () => {
   it('with no internet, a waitlist request stays in sight when this device sees room', async () => {
     act(() => onlineManager.setOnline(false));
     serverSays({ isFull: false, allowsWaitlist: true });
-    mocks.lookingFull.mockResolvedValue([]);
+    mocks.deviceCounts.mockResolvedValue(deviceHolds(0));
     render(<Harness initial={picked('waitlist')} />);
 
     expect(await screen.findByRole('radio', { name: 'Enter this class' })).not.toBeChecked();
@@ -259,7 +274,7 @@ describe('ClassSelectionStep: a full class for staff (MYK9-3666)', () => {
   it('with no internet, says the class looks full and enters the dog over the limit', async () => {
     act(() => onlineManager.setOnline(false));
     serverSays({ isFull: false, allowsWaitlist: true });
-    mocks.lookingFull.mockResolvedValue(['class-1']);
+    mocks.deviceCounts.mockResolvedValue(deviceHolds(2));
     render(<Harness />);
 
     expect(
@@ -275,7 +290,7 @@ describe('ClassSelectionStep: a full class for staff (MYK9-3666)', () => {
   it('when the internet drops after she chose the waitlist, offers only Enter anyway, unpicked', async () => {
     act(() => onlineManager.setOnline(false));
     serverSays({ isFull: true, allowsWaitlist: true });
-    mocks.lookingFull.mockResolvedValue(['class-1']);
+    mocks.deviceCounts.mockResolvedValue(deviceHolds(2));
     render(<Harness initial={picked('waitlist')} />);
 
     const enter = await screen.findByRole('radio', { name: 'Enter anyway, over the limit' });
@@ -283,5 +298,39 @@ describe('ClassSelectionStep: a full class for staff (MYK9-3666)', () => {
     expect(screen.queryByRole('radio', { name: 'Join the waitlist' })).not.toBeInTheDocument();
     await userEvent.click(enter);
     expect(choice()).toBe('enter');
+  });
+
+  it('with no internet, two dogs cannot both take the last spot unasked', async () => {
+    act(() => onlineManager.setOnline(false));
+    serverSays({ isFull: false, allowsWaitlist: true });
+    mocks.deviceCounts.mockResolvedValue(deviceHolds(1));
+    const both = [picked()[0]!, { ...picked()[0]!, dogId: 'dog-2' }];
+    render(<Harness initial={both} dogs={['dog-1', 'dog-2']} />);
+
+    await waitFor(() => expect(unanswered).toHaveBeenLastCalledWith(true));
+    expect(screen.queryByRole('radio')).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('tab', { name: /Fern/ }));
+    await userEvent.click(
+      await screen.findByRole('radio', { name: 'Enter anyway, over the limit' })
+    );
+    await waitFor(() => expect(unanswered).toHaveBeenLastCalledWith(false));
+    expect(saved.mock.lastCall?.[0].map(s => s.selectedClasses[0]?.fullClassChoice)).toEqual([
+      undefined,
+      'enter',
+    ]);
+  });
+
+  it('with no internet, a second dog is told the class is full once the first takes it', async () => {
+    act(() => onlineManager.setOnline(false));
+    serverSays({ isFull: false, allowsWaitlist: true });
+    mocks.deviceCounts.mockResolvedValue(deviceHolds(1));
+    render(<Harness initial={picked()} dogs={['dog-2', 'dog-1']} />);
+
+    expect(
+      await screen.findByText(
+        'This class looks full on this device. Selecting it enters this dog over the limit.'
+      )
+    ).toBeInTheDocument();
   });
 });

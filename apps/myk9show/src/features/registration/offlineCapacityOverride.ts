@@ -43,10 +43,11 @@ interface CapacityEntry {
 export interface OfflineCapacitySelection {
   key: string;
   classId: string;
+  /** The secretary chose Enter anyway for this line. */
+  overLimitChosen?: boolean | undefined;
 }
 
-interface OfflineCapacityInput {
-  selections: OfflineCapacitySelection[];
+export interface OfflineCapacityCounts {
   classes: CapacityClass[];
   trials: CapacityTrial[];
   assignments: CapacityAssignment[];
@@ -63,7 +64,13 @@ function consumesCapacity(entry: CapacityEntry): boolean {
   );
 }
 
-export function calculateOfflineCapacityOverrides({
+/**
+ * The one count of an entry against this device's own entries, for the class step and the save
+ * alike, so what she is asked is what is written. The lines of the entry use up the spots between
+ * them. Lines she already chose to enter over the limit count last: whether the others all fit then
+ * depends on no order.
+ */
+export function countOfflineEntry({
   selections,
   classes,
   trials,
@@ -71,7 +78,12 @@ export function calculateOfflineCapacityOverrides({
   entries,
   defaultJudgeDayCapacity,
   maxTotalEntries = 0,
-}: OfflineCapacityInput): Record<string, boolean> {
+}: OfflineCapacityCounts & { selections: readonly OfflineCapacitySelection[] }): {
+  /** By line key: the line goes over a limit. */
+  overrides: Record<string, boolean>;
+  /** Whether one more line in this class, after this entry, would go over a limit. */
+  isFull: (classId: string) => boolean;
+} {
   const classesById = new Map(classes.map(entryClass => [entryClass.id, entryClass]));
   const trialDates = new Map(trials.map(trial => [trial.id, trial.date]));
   const consumingEntries = entries.filter(consumesCapacity);
@@ -118,34 +130,41 @@ export function calculateOfflineCapacityOverrides({
     }
   }
 
-  const overrides: Record<string, boolean> = {};
-  for (const selection of selections) {
-    const entryClass = classesById.get(selection.classId);
-    const classCount = classCounts.get(selection.classId) ?? 0;
-    const classFull =
-      (entryClass?.maxEntries ?? 0) > 0 && classCount >= (entryClass?.maxEntries ?? 0);
-    const trialDate = entryClass?.trialId ? trialDates.get(entryClass.trialId) : undefined;
-    const judgeDayKeys = trialDate
-      ? (assignmentsByClass.get(selection.classId) ?? []).map(
+  const judgeDayKeysOf = (classId: string): string[] => {
+    const trialId = classesById.get(classId)?.trialId;
+    const trialDate = trialId ? trialDates.get(trialId) : undefined;
+    return trialDate
+      ? (assignmentsByClass.get(classId) ?? []).map(
           assignment => `${assignment.personId}|${trialDate}`
         )
       : [];
-    const judgeDayFull = judgeDayKeys.some(
-      key =>
-        (judgeDayCounts.get(key) ?? 0) >= (judgeDayCapacities.get(key) ?? defaultJudgeDayCapacity)
+  };
+  const isFull = (classId: string): boolean => {
+    const maxEntries = classesById.get(classId)?.maxEntries ?? 0;
+    return (
+      (maxEntries > 0 && (classCounts.get(classId) ?? 0) >= maxEntries) ||
+      (maxTotalEntries > 0 && showCount >= maxTotalEntries) ||
+      judgeDayKeysOf(classId).some(
+        key =>
+          (judgeDayCounts.get(key) ?? 0) >= (judgeDayCapacities.get(key) ?? defaultJudgeDayCapacity)
+      )
     );
+  };
 
-    const showFull = maxTotalEntries > 0 && showCount >= maxTotalEntries;
-
-    overrides[selection.key] = classFull || judgeDayFull || showFull;
+  const overrides: Record<string, boolean> = {};
+  for (const { key, classId } of [
+    ...selections.filter(selection => !selection.overLimitChosen),
+    ...selections.filter(selection => selection.overLimitChosen),
+  ]) {
+    overrides[key] = isFull(classId);
     showCount += 1;
-    classCounts.set(selection.classId, classCount + 1);
-    for (const key of judgeDayKeys) {
-      judgeDayCounts.set(key, (judgeDayCounts.get(key) ?? 0) + 1);
+    classCounts.set(classId, (classCounts.get(classId) ?? 0) + 1);
+    for (const judgeDayKey of judgeDayKeysOf(classId)) {
+      judgeDayCounts.set(judgeDayKey, (judgeDayCounts.get(judgeDayKey) ?? 0) + 1);
     }
   }
 
-  return overrides;
+  return { overrides, isFull };
 }
 
 async function readCapacityInputs(showId: string) {
@@ -183,15 +202,15 @@ type CapacityInputs = Awaited<ReturnType<typeof readCapacityInputs>>;
 async function missingShowStructure(
   showId: string,
   { classes, trials }: CapacityInputs,
-  selections: OfflineCapacitySelection[]
+  classIds: readonly string[]
 ): Promise<{ show: boolean; assignments: boolean } | null> {
   const coverage = await showStructureCoverage(showId).catch(() => {
     throw new Error(CAPACITY_UNREADABLE);
   });
   const showTrialIds = new Set(trials.map(trial => trial.id));
   const classesById = new Map(classes.map(entryClass => [entryClass.id, entryClass]));
-  const selectionOutsideShow = selections.some(selection => {
-    const trialId = classesById.get(selection.classId)?.trialId;
+  const selectionOutsideShow = classIds.some(classId => {
+    const trialId = classesById.get(classId)?.trialId;
     return !trialId || !showTrialIds.has(trialId);
   });
   const cold =
@@ -204,22 +223,22 @@ async function missingShowStructure(
 }
 
 /** Loads what the counts need, or throws a sentence the desk can act on. */
-async function loadCapacityInputs(
+export async function loadOfflineCapacityCounts(
   showId: string,
-  selections: OfflineCapacitySelection[]
-): Promise<Omit<OfflineCapacityInput, 'selections'>> {
+  classIds: readonly string[]
+): Promise<OfflineCapacityCounts> {
   // MYK9-761: counts from a never-synced show would call a full class open and
   // record the entry as within capacity. The submission surfaces the error.
   await requireShowEntriesSynced(showId);
   let inputs = await readCapacityInputs(showId);
-  const missing = await missingShowStructure(showId, inputs, selections);
+  const missing = await missingShowStructure(showId, inputs, classIds);
   if (missing) {
     // Online, give the show's structure one bounded sync, as MYK9-761 does for
     // entries; offline there is nothing to wait for.
     if (!onlineManager.isOnline()) throw new Error(STRUCTURE_NOT_LOADED);
     await refreshShowStructureForRead(showId, missing);
     inputs = await readCapacityInputs(showId);
-    if (await missingShowStructure(showId, inputs, selections)) {
+    if (await missingShowStructure(showId, inputs, classIds)) {
       throw new Error(STRUCTURE_NOT_LOADED);
     }
   }
@@ -235,30 +254,13 @@ async function loadCapacityInputs(
   };
 }
 
-/**
- * MYK9-3666: the classes with no room left, by this device's own entries. Each class is asked on
- * its own, so one class's answer never uses up another's judge-day spot.
- */
-export async function loadClassesLookingFull(
-  showId: string,
-  classIds: readonly string[]
-): Promise<string[]> {
-  const inputs = await loadCapacityInputs(
-    showId,
-    classIds.map(classId => ({ key: classId, classId }))
-  );
-  return classIds.filter(
-    classId =>
-      calculateOfflineCapacityOverrides({ ...inputs, selections: [{ key: classId, classId }] })[
-        classId
-      ]
-  );
-}
-
 export async function loadOfflineCapacityOverrides(
   showId: string,
   selections: OfflineCapacitySelection[]
 ): Promise<Record<string, boolean>> {
-  const inputs = await loadCapacityInputs(showId, selections);
-  return calculateOfflineCapacityOverrides({ ...inputs, selections });
+  const counts = await loadOfflineCapacityCounts(
+    showId,
+    selections.map(selection => selection.classId)
+  );
+  return countOfflineEntry({ ...counts, selections }).overrides;
 }

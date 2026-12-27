@@ -9,18 +9,21 @@ import type { Dog } from '@/types/dog-types';
 import type { ClassAvailability } from '@/hooks/useClassAvailability';
 import { resolveConfiguredRegistryId } from '@/features/registries';
 import type { ElementGroup } from './ClassSelectionStep.types';
-import type { ClassAvailabilityEntry } from './ClassSelectionStep.availability';
 import { isClassSelected } from './ClassSelectionStep.helpers';
-import { getFullClassChoice, LOOKS_FULL_ON_DEVICE } from './ClassSelectionStep.fullChoice';
+import {
+  getFullClassChoice,
+  LOOKS_FULL_ON_DEVICE,
+  type AvailabilityLookup,
+} from './ClassSelectionStep.fullChoice';
 import { buildFullChipReason } from './ClassSelectionStep.fullReason';
 import { getRegistrationPrerequisite } from './registrationPrerequisite';
 import { getOwnerAddressPrerequisite, prerequisiteLevelFields } from './ownerAddressPrerequisite';
 
 export interface EnrichContext {
-  availabilityMap: ReadonlyMap<string, ClassAvailabilityEntry>;
+  availabilityOf: AvailabilityLookup;
   availabilityClasses: readonly ClassAvailability[];
   availabilityLoading: boolean;
-  /** The map above was counted on this device, not read from the server (MYK9-3666). */
+  /** The availability above was counted on this device, not read from the server (MYK9-3666). */
   countedOnDevice?: boolean | undefined;
   cartItems: CartItemWithDetails[];
   classSelections: ClassSelectionData[];
@@ -56,7 +59,7 @@ export function enrichElementGroups(
   return groups.map(group => ({
     ...group,
     levels: group.levels.map(l => {
-      const avail = ctx.availabilityMap.get(l.classId);
+      const avail = ctx.availabilityOf(dogId, l.classId);
       const prerequisite = getRegistrationPrerequisite({
         registrations: dog?.registrations,
         registryId: trialRegistryId,

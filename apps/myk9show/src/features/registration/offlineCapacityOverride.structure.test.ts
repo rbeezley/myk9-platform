@@ -1,6 +1,6 @@
 import { onlineManager } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { loadClassesLookingFull, loadOfflineCapacityOverrides } from './offlineCapacityOverride';
+import { loadOfflineCapacityOverrides } from './offlineCapacityOverride';
 
 /**
  * MYK9-788: a cold but readable classes, trials, shows or judge-assignments
@@ -205,20 +205,5 @@ describe('offline capacity check on a show whose structure is not whole on the d
     state.device = { ...WHOLE, ...elsewhere };
     state.afterSync = { ...WHOLE, ...elsewhere };
     await expect(loadOfflineCapacityOverrides(SHOW_ID, SELECTION)).rejects.toThrow(NOT_LOADED);
-  });
-
-  // MYK9-3666: asked class by class, so class-1's answer does not take class-2's judge-day spot.
-  it('names the classes that look full, each judged on its own', async () => {
-    state.device = {
-      ...WHOLE,
-      assignments: ASSIGNMENTS.map(row => ({ ...row, dayCapacityOverride: 2 })),
-    };
-    await expect(loadClassesLookingFull(SHOW_ID, ['class-1', 'class-2'])).resolves.toEqual([]);
-
-    state.device = WHOLE;
-    await expect(loadClassesLookingFull(SHOW_ID, ['class-1', 'class-2'])).resolves.toEqual([
-      'class-1',
-      'class-2',
-    ]);
   });
 });

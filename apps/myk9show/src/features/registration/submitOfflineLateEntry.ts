@@ -30,7 +30,8 @@ import { makeHandlerKey } from '@/types/show-registration-types';
 import { generateUUID } from '@/utils/idUtils';
 import type { EntrySubmissionOutcome } from '@/services/database/entries';
 import { loadOfflineCapacityOverrides } from './offlineCapacityOverride';
-import { SHOW_ENTRIES_UNREADABLE } from './offlineLateEntryCopy';
+import { PlainEntryError } from './entrySubmitErrorCopy';
+import { LOOKS_FULL_UNANSWERED, SHOW_ENTRIES_UNREADABLE } from './offlineLateEntryCopy';
 import { loadProvisionalHolds } from './provisionalHold';
 import {
   assertMayRecordDeskPayment,
@@ -227,6 +228,7 @@ export async function submitOfflineLateEntry({
     selection.selectedClasses.map(selectedClass => ({
       key: makeHandlerKey(selection.dogId, selectedClass.classId),
       classId: selectedClass.classId,
+      overLimitChosen: selectedClass.fullClassChoice === 'enter',
     }))
   );
   const [cachedShow, showArmbands, capacityOverrides, isProvisionallyHeld] = await Promise.all([
@@ -241,6 +243,11 @@ export async function submitOfflineLateEntry({
       }))
     ),
   ]);
+  // MYK9-3666: only the secretary takes a class over its limit, so a line that filled since she
+  // picked it is asked about, never saved.
+  if (capacitySelections.some(line => capacityOverrides[line.key] && !line.overLimitChosen)) {
+    throw new PlainEntryError(LOOKS_FULL_UNANSWERED);
+  }
   // Read AFTER the capacity check: it runs the show-entries sync guard, which
   // fills a cold or partial replica. A snapshot taken alongside it could miss
   // the rows that hold the last run order and hand out an occupied position.

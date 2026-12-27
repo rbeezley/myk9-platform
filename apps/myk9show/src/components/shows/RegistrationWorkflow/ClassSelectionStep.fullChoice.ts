@@ -5,9 +5,22 @@
  */
 import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { loadClassesLookingFull } from '@/features/registration/offlineCapacityOverride';
-import type { ClassSelectionData, FullClassChoice } from '@/types/show-registration-types';
+import {
+  countOfflineEntry,
+  loadOfflineCapacityCounts,
+} from '@/features/registration/offlineCapacityOverride';
+import {
+  makeHandlerKey,
+  type ClassSelectionData,
+  type FullClassChoice,
+} from '@/types/show-registration-types';
 import type { ClassAvailabilityEntry } from './ClassSelectionStep.availability';
+
+/** What is known about one class for one dog. */
+export type AvailabilityLookup = (
+  dogId: string,
+  classId: string
+) => ClassAvailabilityEntry | undefined;
 
 export const LOOKS_FULL_ON_DEVICE =
   'This class looks full on this device. Selecting it enters this dog over the limit.';
@@ -69,45 +82,57 @@ function needsFullChoice(
 export function hasUnansweredFullChoice(
   selections: readonly ClassSelectionData[],
   selectedDogs: readonly string[],
-  availability: ReadonlyMap<string, ClassAvailabilityEntry>
+  availabilityOf: AvailabilityLookup
 ): boolean {
   return selections.some(
     selection =>
       selectedDogs.includes(selection.dogId) &&
       selection.selectedClasses.some(cls =>
-        needsFullChoice(cls.fullClassChoice, availability.get(cls.classId))
+        needsFullChoice(cls.fullClassChoice, availabilityOf(selection.dogId, cls.classId))
       )
   );
 }
 
 /**
- * Class fullness counted from this device's own copy, while the server cannot be asked. Undefined
- * when it is not needed or could not be counted (the step then says availability is unknown).
+ * Fullness counted from this device's own copy, while the server cannot be asked. The entry being
+ * made counts too: a picked class is full when its line goes over a limit, any other when one more
+ * would. Undefined when it is not needed or could not be counted (the step then says availability
+ * is unknown).
  */
 export function useDeviceAvailability(
   showId: string,
   classIds: readonly string[],
+  selections: readonly ClassSelectionData[],
+  selectedDogs: readonly string[],
   enabled: boolean
-): Map<string, ClassAvailabilityEntry> | undefined {
-  const { data: fullClassIds } = useQuery({
-    queryKey: ['device-class-fullness', showId, classIds],
-    queryFn: () => loadClassesLookingFull(showId, classIds),
+): AvailabilityLookup | undefined {
+  const { data: counts } = useQuery({
+    queryKey: ['device-class-capacity', showId, classIds],
+    queryFn: () => loadOfflineCapacityCounts(showId, classIds),
     enabled: enabled && classIds.length > 0,
     networkMode: 'always',
     retry: false,
     // Entries saved on this device since the last look count too.
     staleTime: 0,
   });
-  return useMemo(
-    () =>
-      enabled && fullClassIds
-        ? new Map(
-            classIds.map(id => [
-              id,
-              { isFull: fullClassIds.includes(id), waitlistCount: 0, allowsWaitlist: false },
-            ])
-          )
-        : undefined,
-    [enabled, fullClassIds, classIds]
-  );
+  return useMemo(() => {
+    if (!enabled || !counts) return undefined;
+    const lines = selections
+      .filter(selection => selectedDogs.includes(selection.dogId))
+      .flatMap(({ dogId, selectedClasses }) =>
+        selectedClasses.map(cls => ({
+          key: makeHandlerKey(dogId, cls.classId),
+          classId: cls.classId,
+          overLimitChosen: cls.fullClassChoice === 'enter',
+        }))
+      );
+    const { overrides, isFull } = countOfflineEntry({ ...counts, selections: lines });
+    const known = new Map(classIds.map(id => [id, isFull(id)]));
+    return (dogId, classId) => {
+      const full = overrides[makeHandlerKey(dogId, classId)] ?? known.get(classId);
+      return full === undefined
+        ? undefined
+        : { isFull: full, waitlistCount: 0, allowsWaitlist: false };
+    };
+  }, [enabled, counts, classIds, selections, selectedDogs]);
 }

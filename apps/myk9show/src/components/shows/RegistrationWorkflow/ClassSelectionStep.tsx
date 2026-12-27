@@ -54,6 +54,7 @@ import {
   setFullClassChoice,
   useDeviceAvailability,
   withDefaultFullChoice,
+  type AvailabilityLookup,
 } from './ClassSelectionStep.fullChoice';
 import { useSavesEntryOnDevice } from '@/features/registration/entrySaveTarget';
 import { useCartToggleGate } from './ClassSelectionStep.cartReady';
@@ -359,11 +360,12 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
   const deviceAvailability = useDeviceAvailability(
     showId,
     showClassIds,
+    classSelections,
+    selectedDogs,
     savesOnDevice && !drawEntry
   );
   const availabilityMap = useMemo(
     () =>
-      deviceAvailability ??
       buildAvailabilityMap(
         availabilityClasses.map(cls => ({
           ...cls,
@@ -372,18 +374,20 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
           allowsWaitlist: savesOnDevice ? false : cls.allowsWaitlist,
         }))
       ),
-    [deviceAvailability, savesOnDevice, availabilityClasses, drawEntry]
+    [savesOnDevice, availabilityClasses, drawEntry]
   );
+  const availabilityOf: AvailabilityLookup =
+    deviceAvailability ?? ((_dogId, classId) => availabilityMap.get(classId));
 
   const availabilityUnreadable = isAvailabilityUnreadable({
     isLoading: availabilityLoading,
-    rowCount: availabilityMap.size,
+    rowCount: deviceAvailability ? showClassIds.length : availabilityMap.size,
   });
 
   const fullChoiceUnanswered =
     isStaffWorkflow &&
     !drawEntry &&
-    hasUnansweredFullChoice(classSelections, selectedDogs, availabilityMap);
+    hasUnansweredFullChoice(classSelections, selectedDogs, availabilityOf);
   // Not cleared on leaving: the question stands until this step is shown again and it is answered.
   useEffect(() => {
     onFullChoiceUnansweredChange?.(fullChoiceUnanswered);
@@ -452,7 +456,7 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
       onSelectionChange: next =>
         onSelectionChange(
           isStaffWorkflow
-            ? withDefaultFullChoice(next, dogId, classId, availabilityMap.get(classId))
+            ? withDefaultFullChoice(next, dogId, classId, availabilityOf(dogId, classId))
             : next
         ),
       addItem,
@@ -469,7 +473,7 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
   };
 
   const getEnrichContext = (): EnrichContext => ({
-    availabilityMap,
+    availabilityOf,
     availabilityClasses,
     availabilityLoading,
     countedOnDevice: savesOnDevice,

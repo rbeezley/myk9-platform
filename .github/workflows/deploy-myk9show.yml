@@ -44,6 +44,11 @@ jobs:
   preflight:
     name: Pick a green main commit
     runs-on: ubuntu-latest
+    # MYK9-3504: the database password is a secret of this environment, which only `main`
+    # may use. `deployment: false` keeps runs out of the deployment history.
+    environment:
+      name: production-database
+      deployment: false
     timeout-minutes: 10
     outputs:
       commit_sha: ${{ steps.pick.outputs.commit_sha }}

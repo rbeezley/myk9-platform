@@ -28,6 +28,11 @@ jobs:
     name: Export and verify database
     if: vars.MYK9_EXPORTS_ENABLED == 'true' || (github.event_name == 'workflow_dispatch' && inputs.force)
     runs-on: ubuntu-latest
+    # MYK9-3504: the database password is a secret of this environment, which only `main`
+    # may use. `deployment: false` keeps runs out of the deployment history.
+    environment:
+      name: production-database
+      deployment: false
     timeout-minutes: 30
     permissions:
       contents: read

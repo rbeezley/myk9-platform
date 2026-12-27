@@ -429,6 +429,11 @@ jobs:
     name: Sample platform telemetry
     needs: prepare
     runs-on: ubuntu-latest
+    # MYK9-3504: the database password is a secret of this environment, which only `main`
+    # may use. `deployment: false` keeps runs out of the deployment history.
+    environment:
+      name: production-database
+      deployment: false
     # Covers runner setup, the longest 35-minute barrier, the 10-minute load,
     # and the post-load drain grace.
     timeout-minutes: 55
@@ -490,6 +495,9 @@ jobs:
     name: Load shard ${{ matrix.shard }}
     needs: prepare
     runs-on: ubuntu-latest
+    environment:
+      name: production-database
+      deployment: false
     # Covers runner setup, the 50-minute Playwright timeout, teardown, and
     # artifact upload, with headroom for runner and dependency variance.
     timeout-minutes: 90
@@ -664,6 +672,9 @@ jobs:
     needs: [prepare, shard, platform, aggregate]
     if: ${{ always() && needs.prepare.outputs.restore-required == 'true' }}
     runs-on: ubuntu-latest
+    environment:
+      name: production-database
+      deployment: false
     # Room for the packet step's worst case on top of both drains and the restore.
     timeout-minutes: 25
 

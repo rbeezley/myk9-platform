@@ -521,6 +521,11 @@ jobs:
   types-drift:
     name: Supabase types drift (report-only)
     runs-on: ubuntu-latest
+    # MYK9-3504: the database password is a secret of this environment, which only `main`
+    # may use. `deployment: false` keeps runs out of the deployment history.
+    environment:
+      name: production-database
+      deployment: false
     timeout-minutes: 10
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
 

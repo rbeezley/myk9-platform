@@ -237,6 +237,11 @@ jobs:
     name: Sample platform telemetry
     needs: prepare
     runs-on: ubuntu-latest
+    # MYK9-3504: the database password is a secret of this environment, which only `main`
+    # may use. `deployment: false` keeps runs out of the deployment history.
+    environment:
+      name: production-database
+      deployment: false
     # Barrier (up to 35) + the longest sample window (16) + drain grace (2.5) + stop and upload margin.
     timeout-minutes: 80
 
@@ -377,6 +382,9 @@ jobs:
     needs: [prepare, shard, platform]
     if: ${{ always() && needs.prepare.result == 'success' }}
     runs-on: ubuntu-latest
+    environment:
+      name: production-database
+      deployment: false
     timeout-minutes: 15
 
     steps:
@@ -472,6 +480,9 @@ jobs:
     needs: [prepare, shard, platform, aggregate]
     if: ${{ always() && needs.prepare.outputs.teardown-required == 'true' }}
     runs-on: ubuntu-latest
+    environment:
+      name: production-database
+      deployment: false
     timeout-minutes: 25
 
     steps:

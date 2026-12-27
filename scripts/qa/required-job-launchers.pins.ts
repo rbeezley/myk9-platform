@@ -367,7 +367,8 @@ export const PINNED_SCRIPTS: readonly PinnedScript[] = [
   {
     pkgDir: '.',
     script: 'qa:types-drift:test',
-    command: 'vitest run scripts/qa/supabase-types-drift.test.ts',
+    command:
+      'vitest run scripts/qa/supabase-types-drift.test.ts scripts/qa/db-password-environment.test.ts',
   },
   {
     pkgDir: '.',

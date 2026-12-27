@@ -87,6 +87,10 @@ sampling coverage must each reach 80%. An incomplete or saturated runner makes
 browser-derived backend-latency attribution invalid and prevents a G9 pass.
 Create the `load-rehearsal` GitHub environment with a required reviewer before
 the first dispatch so the prepare job cannot seed the remote target unattended.
+Both that environment and `production-database` (no reviewers; used by the platform, shard
+and cleanup jobs, and by deploys, exports and types drift) limit deployment branches to
+`main` and each hold `SUPABASE_DB_PASSWORD` as an environment secret, so the password is not
+a repository secret and runs from any other branch cannot read it (MYK9-3504).
 The prepare job also verifies that `authenticated` can execute
 `ringside_update_entry` and aborts before reseeding when scoring is disabled;
 restoring that grant remains a separate operator-approved action.
@@ -111,9 +115,10 @@ the first dispatch:
 
 ```text
 SUPABASE_SERVICE_ROLE_KEY
-SUPABASE_DB_PASSWORD
 HEADROOM_GITHUB_TOKEN
 ```
+
+`SUPABASE_DB_PASSWORD` comes from the two environments above.
 
 `HEADROOM_GITHUB_TOKEN` is a **fine-grained personal access token** with
 `Actions: read-only` and `Metadata: read-only` on **all repositories**. The

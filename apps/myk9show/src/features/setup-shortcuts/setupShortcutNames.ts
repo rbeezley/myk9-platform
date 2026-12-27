@@ -12,3 +12,6 @@ export const SETUP_SHORTCUT_NAMES = {
   premium: 'Premium list',
   venue: 'Venue and policies',
 } as const;
+
+/** `?setup=open` on Show Desk opens the card, even when it was hidden. */
+export const SETUP_CARD_PARAM = 'setup';

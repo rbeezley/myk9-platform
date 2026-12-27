@@ -157,6 +157,7 @@ describe('resolveActions — secretary on a show', () => {
       'show-add-new-trial',
       'show-add-classes',
       'show-select-classes',
+      'show-tool-setup-card',
       'show-tool-judges',
       'show-tool-officials',
       'show-tool-entry-dates',

@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
 
 import { Button } from '@/components/ui/button';
 import { useShowLifeFacts } from '@/features/actions/useShowLifeFacts';
@@ -7,6 +7,7 @@ import { useShowOfficials } from '@/hooks/queries/useShowOfficials';
 import { useShowStore } from '@/store/showStore';
 import type { Show } from '@/types/show-types';
 
+import { SETUP_CARD_PARAM } from './setupShortcutNames';
 import { buildSetupShortcuts, type SetupShortcut } from './setupShortcuts';
 
 const storageKey = (showId: string) => `myk9.setup-card.${showId}`;
@@ -55,6 +56,23 @@ export function SetupShortcutsCard({ show, ...counts }: SetupShortcutsCardProps)
     setChoice({ showId: show.id, open: !open });
   };
 
+  // Show tools' "Set up your show" row: open (and bring into view) even when it was hidden.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const asked = searchParams.get(SETUP_CARD_PARAM) === 'open';
+  const sectionRef = useRef<HTMLElement>(null);
+  // Adjusted during render, so the card stays open once the parameter is stripped below.
+  if (asked && !(choice.showId === show.id && choice.open === true)) {
+    setChoice({ showId: show.id, open: true });
+  }
+  useEffect(() => {
+    if (!asked) return;
+    saveChoice(show.id, true);
+    sectionRef.current?.scrollIntoView?.({ block: 'start', behavior: 'smooth' });
+    const next = new URLSearchParams(searchParams);
+    next.delete(SETUP_CARD_PARAM);
+    setSearchParams(next, { replace: true });
+  }, [asked, searchParams, setSearchParams, show.id]);
+
   const { search } = useLocation();
   // Keep the desk's own day and focus while the Edit panel opens over it.
   const target = (item: SetupShortcut) => {
@@ -75,7 +93,8 @@ export function SetupShortcutsCard({ show, ...counts }: SetupShortcutsCardProps)
 
   return (
     <section
-      className="overflow-hidden rounded-xl border-2 border-primary/60 bg-card"
+      ref={sectionRef}
+      className="scroll-mt-24 overflow-hidden rounded-xl border-2 border-primary/60 bg-card"
       aria-labelledby="setup-shortcuts-title"
       data-testid="setup-shortcuts"
     >

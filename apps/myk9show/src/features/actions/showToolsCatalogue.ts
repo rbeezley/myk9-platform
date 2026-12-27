@@ -30,6 +30,7 @@ import {
   ENTRY_DATES_ROW,
   OFFICIALS_ROW,
   PREMIUM_AND_VENUE_ROWS,
+  SETUP_CARD_ROW,
   SHOW_ENTRY_LIMIT_ROW,
 } from './showToolsCatalogueRows';
 import type { ShowToolItem } from './showToolActions';
@@ -238,6 +239,7 @@ const ROWS: readonly RowSpec[] = [
     icon: 'email-delivery',
     href: showId => `${messagesHref(showId)}&view=email`,
   },
+  SETUP_CARD_ROW,
   {
     id: 'judges',
     group: 'tools-setup',
@@ -357,6 +359,7 @@ export function buildShowToolsCatalogue(
         ? { description: 'View draw results and waitlist order' }
         : {}),
       ...(row.aliases ? { aliases: row.aliases } : {}),
+      ...(row.typedOnly ? { typedOnly: true as const } : {}),
       ...(page?.attentionLabel ? { badge: page.attentionLabel } : {}),
       ...(page?.attentionLabel && page.attentionTone ? { badgeTone: page.attentionTone } : {}),
       ...(disabledReason ? { disabledReason } : {}),

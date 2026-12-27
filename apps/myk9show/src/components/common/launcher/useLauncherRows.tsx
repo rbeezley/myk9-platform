@@ -161,7 +161,7 @@ export function useLauncherRows(
     [onOpenChange]
   );
 
-  const groups = useMemo<LauncherGroupData[]>(() => {
+  const allGroups = useMemo<LauncherGroupData[]>(() => {
     const toRow = (action: AppAction): LauncherRowData[] => {
       const { href, run, disabledReason } = action;
       // A registry item with neither a place nor an act is a bug: no dead row.
@@ -182,8 +182,11 @@ export function useLauncherRows(
           ...optional('badge', action.badge),
           ...optional('badgeTone', action.badgeTone),
           ...optional('destructive', action.destructive),
+          ...optional('typedOnly', action.typedOnly),
           // A show tool she may star into My Tools (MYK9-3255), on the show's own menu only.
-          ...(isShowToolsMenu && isFavoriteEligible(action) ? { favoriteId: action.id } : {}),
+          ...(isShowToolsMenu && !action.typedOnly && isFavoriteEligible(action)
+            ? { favoriteId: action.id }
+            : {}),
           ...optional('roleLocked', action.roleLocked),
           ...(disabledReason
             ? {}
@@ -200,6 +203,15 @@ export function useLauncherRows(
       .map(group => ({ id: group.id, heading: group.heading, rows: group.actions.flatMap(toRow) }))
       .filter(group => group.rows.length > 0);
   }, [actionGroups, choose, navigate, isShowToolsMenu]);
+
+  // The browse view leaves out the rows that only a search should find (MYK9-3656).
+  const groups = useMemo(
+    () =>
+      allGroups
+        .map(group => ({ ...group, rows: group.rows.filter(row => !row.typedOnly) }))
+        .filter(group => group.rows.length > 0),
+    [allGroups]
+  );
 
   const places = useMemo<LauncherRowData[]>(() => {
     return [
@@ -262,11 +274,11 @@ export function useLauncherRows(
   const actionGroup = useMemo(
     () =>
       new Map(
-        groups.flatMap(group =>
+        allGroups.flatMap(group =>
           group.rows.map(row => [row.id, { id: group.id, heading: group.heading }] as const)
         )
       ),
-    [groups]
+    [allGroups]
   );
 
   // The groups whose rows act on the open show: its tool groups, not the global Create new.
@@ -274,10 +286,10 @@ export function useLauncherRows(
     () =>
       new Set(
         isShowToolsMenu
-          ? groups.filter(group => group.id !== CREATE_GROUP_ID).map(group => group.id)
+          ? allGroups.filter(group => group.id !== CREATE_GROUP_ID).map(group => group.id)
           : []
       ),
-    [groups, isShowToolsMenu]
+    [allGroups, isShowToolsMenu]
   );
 
   const results = useMemo<LauncherGroupData[]>(() => {
@@ -287,7 +299,7 @@ export function useLauncherRows(
     let records = 0;
     const ranked = rankLauncherRows(
       [
-        ...groups.flatMap(group => group.rows),
+        ...allGroups.flatMap(group => group.rows),
         ...contextual,
         ...places,
         ...entryRows,
@@ -319,9 +331,9 @@ export function useLauncherRows(
     }));
   }, [
     actionGroup,
+    allGroups,
     contextual,
     entryRows,
-    groups,
     places,
     recordRows,
     search,

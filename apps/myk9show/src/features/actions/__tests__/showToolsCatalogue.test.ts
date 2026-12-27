@@ -249,3 +249,21 @@ describe('the Random draw row (MYK9-3423)', () => {
     expect(row({ run: true })?.description).toBe('View draw results and waitlist order');
   });
 });
+
+describe('setup jobs in Show tools (MYK9-3656)', () => {
+  it('lists one "Set up your show" row and leaves the card\'s other jobs to search', () => {
+    const rows = resolveAt(TAB_PATHS[1]!);
+    expect(rows.filter(a => a.typedOnly).map(a => a.label)).toEqual([
+      'Officials',
+      'Entry dates',
+      'Show entry limit',
+      'Premium list',
+      'Venue and policies',
+    ]);
+    expect(rows.find(a => a.id === 'show-tool-setup-card')).toMatchObject({
+      label: 'Set up your show',
+      href: `/shows/${SHOW_ID}?setup=open`,
+    });
+    expect(rows.find(a => a.id === 'show-tool-setup-card')?.typedOnly).toBeUndefined();
+  });
+});

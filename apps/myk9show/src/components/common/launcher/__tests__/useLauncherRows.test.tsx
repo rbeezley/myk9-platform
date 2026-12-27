@@ -52,6 +52,18 @@ function wrapperAt(route: string) {
 const labels = (rows: { label: string }[]) => rows.map(row => row.label);
 
 describe('the launcher lists exactly the action registry (MYK9-630, MYK9-2754)', () => {
+  it('finds a search-only setup job by typing, though the menu does not list it (MYK9-3656)', () => {
+    const at = (query: string) =>
+      renderHook(() => useLauncherRows(query, vi.fn()), { wrapper: wrapperAt('/shows/show-1') })
+        .result.current;
+
+    expect(labels(at('').groups.flatMap(group => group.rows))).not.toContain('Premium list');
+    expect(labels(at('premium').results.flatMap(group => group.rows))).toContain('Premium list');
+    expect(labels(at('entry limit').results.flatMap(group => group.rows))).toContain(
+      'Show entry limit'
+    );
+  });
+
   it('offers the registry list for the current show, in registry order, Create new included', () => {
     const { result } = renderHook(() => useLauncherRows('', vi.fn()), {
       wrapper: wrapperAt('/shows/show-1'),
@@ -70,7 +82,8 @@ describe('the launcher lists exactly the action registry (MYK9-630, MYK9-2754)',
     );
 
     const rows = result.current.groups.flatMap(group => group.rows);
-    expect(labels(rows)).toEqual(expected.map(action => action.label));
+    // The browse view leaves out the search-only rows (MYK9-3656).
+    expect(labels(rows)).toEqual(labels(expected.filter(action => !action.typedOnly)));
     expect(result.current.groups.map(group => group.id)).toEqual([
       'tools-entries',
       'tools-show-day',

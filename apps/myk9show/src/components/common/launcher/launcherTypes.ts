@@ -16,6 +16,8 @@ export interface LauncherRowData extends SearchableRow {
   /** Absent on a greyed row. */
   select?: (() => void) | undefined;
   /** The tool id she may star into My Tools (MYK9-3255); absent on rows that cannot be starred. */
+  /** Left out of the browse view; typed results still offer it (MYK9-3656). */
+  typedOnly?: true;
   favoriteId?: string | undefined;
   /** The greyed reason is her role here, not the show's state now: My Tools leaves it out. */
   roleLocked?: true | undefined;

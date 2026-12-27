@@ -79,6 +79,15 @@ describe('SetupShortcutsCard (MYK9-3656)', () => {
     expect(screen.getByRole('button', { name: 'Show' })).toBeInTheDocument();
   });
 
+  it('opens a hidden card when Show tools asks for it', () => {
+    window.localStorage.setItem('myk9.setup-card.show-1', 'closed');
+    render(<SetupShortcutsCard show={show} trialCount={1} classCount={8} judgeCount={0} />, {
+      initialRoute: '/?setup=open',
+    });
+    expect(screen.getByRole('button', { name: 'Hide' })).toBeInTheDocument();
+    expect(window.localStorage.getItem('myk9.setup-card.show-1')).toBe('open');
+  });
+
   it('starts folded once the show has started', () => {
     renderCard({ startDate: '2000-01-01' });
     expect(screen.getByRole('button', { name: 'Show' })).toHaveAttribute('aria-expanded', 'false');

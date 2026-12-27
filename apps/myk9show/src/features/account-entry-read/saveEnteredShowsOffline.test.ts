@@ -3,6 +3,7 @@ import { noteArmbandCatchUp, takeArmbandCatchUp } from '@/services/database/entr
 import { syncAtShowData } from '@/features/at-show/atShowDataAdapter';
 import {
   MAX_SHOWS_SAVED_OFFLINE,
+  RETRY_DELAYS_MS,
   SAVED_SHOW_FRESH_MS,
   pickShowsToSaveOffline,
   resetSavedShowsForTests,
@@ -372,5 +373,62 @@ describe('saveEnteredShowsOffline skips a show saved moments ago (MYK9-3275)', (
     sync.mockResolvedValue({ success: true });
     saveEnteredShowsOffline([row('a', '2026-12-10')], showDay);
     await vi.waitFor(() => expect(sync).toHaveBeenCalledTimes(1));
+  });
+});
+
+// MYK9-3636: on a busy device the first show's sync can fail, and an exhibitor who opens My Shows
+// once and then loses signal has no later read to try it again.
+describe('saveEnteredShowsOffline tries a failed show again while the page stays open', () => {
+  const sync = syncAtShowData as ReturnType<typeof vi.fn>;
+  const rows = [row('a', '2026-12-10'), row('b', '2026-12-11')];
+  const now = new Date('2026-12-08');
+  const callsFor = (id: string) => sync.mock.calls.filter(([showId]) => showId === id).length;
+  /** Past any one wait, jitter included. */
+  const pass = (ms: number) => vi.advanceTimersByTimeAsync(ms * 1.5);
+  const failFirst = () =>
+    sync.mockImplementation(async (id: string) => ({
+      success: id !== 'a' || callsFor('a') > 1,
+    }));
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    armbandsSync.mockResolvedValue({ success: true });
+    vi.useFakeTimers();
+  });
+
+  it('retries only the show that did not arrive, then stops once it has', async () => {
+    failFirst();
+    saveEnteredShowsOffline(rows, now);
+    await pass(RETRY_DELAYS_MS[0]!);
+    expect(callsFor('a')).toBe(2);
+    expect(callsFor('b')).toBe(1);
+    await pass(60 * 60 * 1000);
+    expect(sync).toHaveBeenCalledTimes(3);
+  });
+
+  it('gives up after the last wait when the show keeps failing', async () => {
+    sync.mockRejectedValue(new Error('offline'));
+    saveEnteredShowsOffline([rows[0]!], now);
+    await pass(60 * 60 * 1000);
+    expect(sync).toHaveBeenCalledTimes(1 + RETRY_DELAYS_MS.length);
+  });
+
+  it('drops the retry when another account has signed in', async () => {
+    failFirst();
+    saveEnteredShowsOffline(rows, now);
+    await vi.advanceTimersByTimeAsync(0);
+    account.id = 'acct-2';
+    await pass(60 * 60 * 1000);
+    expect(callsFor('a')).toBe(1);
+  });
+
+  it('lets a newer read replace the retry, so a show is not tried twice over', async () => {
+    failFirst();
+    saveEnteredShowsOffline(rows, now);
+    await vi.advanceTimersByTimeAsync(0);
+    saveEnteredShowsOffline(rows, now);
+    await pass(60 * 60 * 1000);
+    expect(callsFor('a')).toBe(2);
+    expect(callsFor('b')).toBe(1);
   });
 });

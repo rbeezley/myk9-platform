@@ -9,7 +9,7 @@
  * read, this saves each show that still matters through the same at-show sync
  * the show-day screens use, so the offline read has rows to show.
  *
- * Best effort: a failed save changes nothing the page shows today.
+ * Best effort: a failed save changes nothing the page shows, and is tried again a few times.
  *
  * @module features/account-entry-read/saveEnteredShowsOffline
  */
@@ -164,8 +164,81 @@ async function ensureShowRow(showId: string): Promise<boolean> {
   return (await replicatedShowsTable.pullShowById(showId)) !== null;
 }
 
-/** Forget every saved-show mark (tests). */
+/**
+ * The waits before trying again the shows that did not arrive (MYK9-3636). A save starts while the
+ * app's startup sync still has the device busy, and there a show's own sync can fail; without a
+ * retry, an exhibitor who opened My Shows once and then lost signal was missing that show.
+ */
+export const RETRY_DELAYS_MS: readonly number[] = [15_000, 60_000, 180_000];
+/** Each wait grows by up to this share, so devices that failed together do not return together. */
+const RETRY_JITTER = 0.25;
+
+/** The newest save; an older one schedules no retry, because this one covers its shows. */
+let latestSave = 0;
+let retryTimer: ReturnType<typeof setTimeout> | undefined;
+
+function supersedeSaves(): number {
+  clearTimeout(retryTimer);
+  return ++latestSave;
+}
+
+/** Sync one show for offline use and mark it saved. False when it did not fully arrive. */
+async function saveShow(
+  showId: string,
+  accountId: string | null,
+  rows: string,
+  needsShowRow: boolean
+): Promise<boolean> {
+  try {
+    const outcome = await syncAtShowData(showId, { skipArmbands: true });
+    // A failed or short save spends no request on the show row.
+    if (outcome?.success !== true) return false;
+    if (needsShowRow && !(await ensureShowRow(showId))) return false;
+    if (accountId && getSyncAccountId() === accountId) {
+      noteSaved(accountId, showId, rows, Date.now());
+    }
+    return true;
+  } catch (error) {
+    logger.warn('Could not save an entered show for offline use', 'database', {
+      showId,
+      error: error instanceof Error ? error.message : String(error),
+    });
+    return false;
+  }
+}
+
+/** What one confirmed read's save and its retries share. */
+interface SaveBatch {
+  save: number;
+  accountId: string | null;
+  fingerprints: ReadonlyMap<string, string>;
+  readable: ReadonlySet<string>;
+}
+
+/**
+ * Save the shows one at a time, then schedule another try at the ones that did not arrive, for as
+ * long as this is still the newest save and the same account is signed in.
+ */
+async function saveShows(showIds: readonly string[], batch: SaveBatch, attempt = 0): Promise<void> {
+  const { save, accountId, fingerprints, readable } = batch;
+  const failed: string[] = [];
+  for (const showId of showIds) {
+    const rows = fingerprints.get(showId) ?? '';
+    if (!(await saveShow(showId, accountId, rows, readable.has(showId)))) failed.push(showId);
+  }
+  const delay = RETRY_DELAYS_MS[attempt];
+  if (failed.length === 0 || delay === undefined || !accountId || save !== latestSave) return;
+  retryTimer = setTimeout(
+    () => {
+      if (getSyncAccountId() === accountId) void saveShows(failed, batch, attempt + 1);
+    },
+    delay * (1 + Math.random() * RETRY_JITTER)
+  );
+}
+
+/** Forget every saved-show mark and pending retry (tests). */
 export function resetSavedShowsForTests(): void {
+  supersedeSaves();
   savedInMemory.clear();
 }
 
@@ -223,6 +296,7 @@ export function saveEnteredShowsOffline(
   // shows save, so the batch reuses it instead of running a second refresh behind it. Taken even
   // when nothing qualifies, so an unused handle never lingers for a later save.
   const catchUp = takeArmbandCatchUp(accountId, picked);
+  const save = supersedeSaves();
   if (picked.length === 0) return;
   // One show at a time, and the account-wide armbands once for the whole batch (MYK9-3206): each
   // show's own sync leaves them out, so six shows cost one armband refresh, not six. Every show is
@@ -232,23 +306,7 @@ export function saveEnteredShowsOffline(
     const readable = readableShowIds(rows);
     const showIds = await showsToSaveNow(accountId, picked, fingerprints, readable, Date.now());
     if (showIds.length === 0) return;
-    for (const showId of showIds) {
-      try {
-        const outcome = await syncAtShowData(showId, { skipArmbands: true });
-        // Only a show that fully arrived counts as saved; a failed or short save is retried next read,
-        // so a failed sync spends no request on the show row either.
-        const arrived = outcome?.success === true;
-        const hasShowRow = arrived && readable.has(showId) ? await ensureShowRow(showId) : true;
-        if (accountId && arrived && hasShowRow && getSyncAccountId() === accountId) {
-          noteSaved(accountId, showId, fingerprints.get(showId) ?? '', Date.now());
-        }
-      } catch (error) {
-        logger.warn('Could not save an entered show for offline use', 'database', {
-          showId,
-          error: error instanceof Error ? error.message : String(error),
-        });
-      }
-    }
+    await saveShows(showIds, { save, accountId, fingerprints, readable });
     try {
       // The catch-up read the attended set after every show was remembered, so a successful one
       // already covers this batch; a failed one is retried here.

@@ -169,10 +169,16 @@ async function expectReadableClassName(page: Page, dogName: string, className: s
   await page.setViewportSize({ width: 1280, height: 720 });
 }
 
-/** Reload the show page until the row shows what the server now holds. */
-const expectAfterReload = (page: Page, check: () => Promise<void>) =>
+/**
+ * Reload the show page until the dog's row shows what the server now holds.
+ *
+ * Each attempt first waits for the dog's rows to be drawn: the demo exhibitor has hundreds of
+ * entries here, and reloading a busy runner's half-drawn list only starts it over (MYK9-3637).
+ */
+const expectAfterReload = (page: Page, dogName: string, check: () => Promise<void>) =>
   expect(async () => {
     await page.reload();
+    await expect(dogRows(page, dogName).first()).toBeVisible({ timeout: 45_000 });
     await check();
   }).toPass({ timeout: 90_000, intervals: [2_000] });
 
@@ -329,8 +335,8 @@ test.describe('Class change requests, exhibitor and secretary', () => {
       .poll(() => liveEntries(admin, entry.dogId), { timeout: 30_000 })
       .toEqual([expect.objectContaining({ class_id: TO_CLASS_ID })]);
     expect(await entryRow(admin, entry.entryId)).toMatchObject({ entry_status: 'moved' });
-    await expectAfterReload(exhibitor, async () => {
-      await expect(classRow(exhibitor, dogName, TO_CLASS_NAME)).toBeVisible({ timeout: 5_000 });
+    await expectAfterReload(exhibitor, dogName, async () => {
+      await expect(classRow(exhibitor, dogName, TO_CLASS_NAME)).toBeVisible({ timeout: 20_000 });
       // Accepted: none of this dog's rows still says a change is waiting.
       await expect(dogRows(exhibitor, dogName).getByText(/^Change requested/)).toHaveCount(0);
     });
@@ -358,9 +364,9 @@ test.describe('Class change requests, exhibitor and secretary', () => {
     });
 
     const exhibitor = await signedInPage(browser, signInAsExhibitor, EXHIBITOR_PATH);
-    await expectAfterReload(exhibitor, async () => {
+    await expectAfterReload(exhibitor, dogName, async () => {
       // The replica says "Change requested." first; the class name comes from an online read
-      // after the page loads. 5 s per reload was too short on a busy runner (MYK9-2597 run).
+      // after the row is drawn. 5 s was too short on a busy runner (MYK9-2597 run).
       await expect(classRow(exhibitor, dogName, FROM_CLASS_NAME)).toContainText(waitingLine, {
         timeout: 20_000,
       });
@@ -398,9 +404,9 @@ test.describe('Class change requests, exhibitor and secretary', () => {
       exhibitor
         .getByRole('dialog', { name: 'Change or leave this class' })
         .getByRole('button', { name: /^Move to a different class/ });
-    await expectAfterReload(exhibitor, async () => {
+    await expectAfterReload(exhibitor, dogName, async () => {
       await expect(row()).toContainText(`Class change declined: ${DECLINE_REASON}`, {
-        timeout: 5_000,
+        timeout: 20_000,
       });
     });
 

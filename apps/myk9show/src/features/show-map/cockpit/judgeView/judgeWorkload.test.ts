@@ -88,6 +88,9 @@ describe('judgeDayLoad when the entries are not read (MYK9-3662)', () => {
   });
 
   it("still shows the server's figure when nothing has moved", () => {
-    expect(load({ classById: unread }).entries).toBe(101);
+    // `a` is one of this judge's own classes; the server already counted it.
+    const ownUnread = new Map(classById).set('a', { entryCount: null, cancelled: false });
+
+    expect(load({ classById: ownUnread }).entries).toBe(101);
   });
 });

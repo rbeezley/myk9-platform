@@ -69,7 +69,7 @@ describe('Trial and class issues', () => {
     ]);
   });
 
-  it("puts a trial type, date and AKC event number on that trial's controls", () => {
+  it("puts a trial type and date on that trial's controls, and lets an AKC event number be blank", () => {
     const view = { ...emptyView, effectiveNamesByTrialId: new Map([['t1', 'Saturday']]) };
     const errors = fieldErrorsFromIssues(
       getValidationIssuesForStep(
@@ -81,12 +81,9 @@ describe('Trial and class issues', () => {
     );
 
     expect(Object.keys(errors)).toEqual(
-      expect.arrayContaining([
-        trialFieldId('t1', 'trialType'),
-        trialFieldId('t1', 'dateTime'),
-        trialFieldId('t1', 'eventNumber'),
-      ])
+      expect.arrayContaining([trialFieldId('t1', 'trialType'), trialFieldId('t1', 'dateTime')])
     );
+    expect(errors).not.toHaveProperty(trialFieldId('t1', 'eventNumber'));
     // The control ids the step renders: the type select has always been `-type`.
     expect(trialFieldId('t1', 'trialType')).toBe('trial-t1-type');
   });

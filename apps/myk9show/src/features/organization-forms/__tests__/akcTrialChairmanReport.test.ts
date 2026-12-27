@@ -41,7 +41,8 @@ const reportProps = {
   trial: {
     date: '2026-06-12',
     judgeName: 'Pat Judge',
-    trialNumber: '2026123401',
+    trialNumber: '1',
+    eventNumber: '2026123401',
   },
 } satisfies ReportProps;
 
@@ -195,5 +196,16 @@ describe('buildAKCTrialChairmanReportValues officials (MYK9-1386)', () => {
     expect(form.getTextField(AKC_TRIAL_CHAIRMAN_REPORT_FIELDS.email).getText()).toBe(
       'casey@example.com'
     );
+  });
+});
+
+describe('AKC report with no event number yet (MYK9-3658)', () => {
+  it('leaves the Event Number box blank rather than printing the trial number', () => {
+    const values = buildAKCTrialChairmanReportValues({
+      ...reportProps,
+      trial: { date: '2026-06-12', judgeName: 'Pat Judge', trialNumber: '1' },
+    });
+
+    expect(values.text).not.toHaveProperty(AKC_TRIAL_CHAIRMAN_REPORT_FIELDS.eventNumbers);
   });
 });

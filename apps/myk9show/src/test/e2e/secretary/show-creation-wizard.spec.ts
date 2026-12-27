@@ -262,7 +262,7 @@ test.describe('Trial Secretary - Show Creation Wizard', () => {
     ).toBe(false);
     await addTrialAction.click();
 
-    await expect(page.getByPlaceholder('Required: AKC event number')).toBeVisible();
+    await expect(page.getByPlaceholder('AKC event number, if assigned')).toBeVisible();
     await expect(page.getByLabel(/Trial Type/i)).toBeVisible();
   });
 });

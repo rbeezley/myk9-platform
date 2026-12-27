@@ -144,6 +144,19 @@ describe('Edit show keeps premium edits when the editor unmounts (MYK9-2236)', (
     );
   });
 
+  it('keeps a premium asked for on Save after she leaves Premium (MYK9-3657)', async () => {
+    const { onSave, user } = setup();
+    await screen.findByDisplayValue('Hours');
+    await user.click(screen.getByLabelText('Generate exhibitor documents on save'));
+    await user.click(sectionButton(/basic info/i));
+    await user.click(screen.getByRole('button', { name: 'Save Changes' }));
+
+    await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
+    expect(onSave).toHaveBeenCalledWith(
+      expect.objectContaining({ publishExperience: true, generatedPremium: expect.anything() })
+    );
+  });
+
   it('opens on the Venue tab without mounting the editor', async () => {
     setup('venue');
     await waitFor(() => expect(currentSectionName()).toMatch(/venue/i));

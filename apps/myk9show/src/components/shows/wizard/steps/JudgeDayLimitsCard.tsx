@@ -30,14 +30,14 @@ export const JudgeDayLimitsCard: React.FC = () => {
           Total entries across all classes and trials assigned to that judge on that day. Each entry
           counts once: a dog entered in three classes is three entries. A judge day left empty takes
           up to {DEFAULT_JUDGE_DAY_CAPACITY} entries (the show default, which you can change later
-          in Edit show, on the Waitlist & draw tab).
+          in Edit show, under Waitlist & draw).
         </p>
       </CardHeader>
       <CardContent className="space-y-3">
         {judgeIds.length === 0 ? (
           <p className="text-sm text-muted-foreground">
             No class has a judge yet, so there is no judge day to limit. Assign judges on the
-            Classes step, or set a limit later from Show tools (Entry limits).
+            Classes step, or set a limit later from Show tools (Daily limits per judge).
           </p>
         ) : (
           judgeIds.map(judgeId => (

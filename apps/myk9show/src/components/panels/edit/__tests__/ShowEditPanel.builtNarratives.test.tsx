@@ -77,6 +77,8 @@ const SHOW: Partial<Show> = {
 };
 
 const LINK = /use the show's current details/i;
+// The whole panel is one page, so the first draw is slow on a loaded CI shard with coverage.
+const SLOW = { timeout: 10_000 };
 
 function setup() {
   return render(
@@ -92,14 +94,14 @@ function setup() {
   );
 }
 
-describe("Use the show's current details inside Edit show (MYK9-2280)", () => {
+describe("Use the show's current details inside Edit show (MYK9-2280)", { timeout: 30_000 }, () => {
   afterEach(() => {
     generateMock.mockReset();
   });
 
   it('is enabled once the published draft loads under a narrative that differs', async () => {
     setup();
-    const links = await screen.findAllByRole('button', { name: LINK });
+    const links = await screen.findAllByRole('button', { name: LINK }, SLOW);
     expect(links).toHaveLength(2);
     for (const link of links) expect(link).toBeEnabled();
     expect(screen.queryByText(UNSAVED_SHOW_REASON)).not.toBeInTheDocument();
@@ -107,7 +109,7 @@ describe("Use the show's current details inside Edit show (MYK9-2280)", () => {
 
   it('stays enabled after ticking "Generate exhibitor documents on save"', async () => {
     const { user } = setup();
-    await screen.findAllByRole('button', { name: LINK });
+    await screen.findAllByRole('button', { name: LINK }, SLOW);
 
     await user.click(
       screen.getByRole('checkbox', { name: 'Generate exhibitor documents on save' })
@@ -118,7 +120,7 @@ describe("Use the show's current details inside Edit show (MYK9-2280)", () => {
 
   it('stops asking for the facts away from Premium, and asks again on return', async () => {
     const { user } = setup();
-    await screen.findAllByRole('button', { name: LINK });
+    await screen.findAllByRole('button', { name: LINK }, SLOW);
 
     await user.click(sectionButton(/basic info/i));
     expect(factsEnabled).toHaveBeenLastCalledWith(false);
@@ -132,12 +134,12 @@ describe("Use the show's current details inside Edit show (MYK9-2280)", () => {
     ['location', 'Location', ' annex'],
   ])('is held, with the reason, once the show %s changes', async (_key, label, typed) => {
     const { user } = setup();
-    await screen.findAllByRole('button', { name: LINK });
+    await screen.findAllByRole('button', { name: LINK }, SLOW);
     await user.click(sectionButton(/basic info/i));
     await user.type(screen.getByLabelText(new RegExp(label, 'i')), typed);
     await user.click(sectionButton(/premium/i));
 
-    const links = await screen.findAllByRole('button', { name: LINK });
+    const links = await screen.findAllByRole('button', { name: LINK }, SLOW);
     for (const link of links) expect(link).toBeDisabled();
     expect(screen.getAllByText(UNSAVED_SHOW_REASON).length).toBeGreaterThan(0);
   });

@@ -83,7 +83,7 @@ const trialEditSchemaBase = z.object({
   name: z.string().min(1, 'Please enter a trial name'),
   trialNumber: z.string().min(1, 'Please enter a trial number'),
   trialDate: z.string().min(1, 'Please select a trial date'),
-  eventNumber: z.string().min(1, 'Please enter an event number'),
+  eventNumber: z.string(),
   status: z.string().min(1, 'Please select a status'),
   plannedStartTime: z.string().refine(hasTrialTime, 'Please enter a valid time (e.g., 9:00 AM)'),
   order: z.string().refine(
@@ -105,24 +105,28 @@ const trialEditSchemaBase = z.object({
 });
 
 /**
- * UKC trials have no event number (owner, MYK9-1086): the field is hidden and
- * never required there. AKC requires it; other registries keep it optional.
- * An unknown organization keeps the old required behavior.
+ * UKC trials have no event number (owner, MYK9-1086): the field is hidden there. It is never
+ * required: AKC may not have assigned it yet, so AKC (and an unknown organization) get a
+ * reminder while it is blank instead (owner, MYK9-3658).
  */
 export function trialEventNumberRules(organization: string | undefined): {
   show: boolean;
-  required: boolean;
+  remind: boolean;
 } {
-  if (organization === 'UKC') return { show: false, required: false };
-  return { show: true, required: !organization || organization === 'AKC' };
+  if (organization === 'UKC') return { show: false, remind: false };
+  return { show: true, remind: !organization || organization === 'AKC' };
 }
 
-const buildTrialEditSchema = (requireEventNumber: boolean) =>
-  trialEditSchemaBase.extend({
-    eventNumber: requireEventNumber
-      ? z.string().min(1, 'Please enter an event number')
-      : z.string().optional().or(z.literal('')),
-  }) as unknown as z.ZodSchema<TrialEditFormData>;
+/**
+ * A trial that opened with no number can still save other changes (MYK9-3658). One that has a
+ * number cannot have it erased.
+ */
+const buildTrialEditSchema = (requireTrialNumber: boolean) =>
+  (requireTrialNumber
+    ? trialEditSchemaBase
+    : trialEditSchemaBase.extend({
+        trialNumber: z.string(),
+      })) as unknown as z.ZodSchema<TrialEditFormData>;
 
 /** A time field with a visible Clear, so a wrong actual time can be reset (MYK9-1086). */
 const ClearableTime: React.FC<{
@@ -185,7 +189,8 @@ const formDataToTrial = (formData: TrialEditFormData, timeZone: string): Partial
   showId: formData.showId,
   showName: formData.showName,
   trialDate: formData.trialDate,
-  trialNumber: formData.trialNumber,
+  // Blank only when it opened blank; sending '' would erase an old name-valued number.
+  ...(formData.trialNumber && { trialNumber: formData.trialNumber }),
   status: formData.status,
   plannedStartTime: formData.plannedStartTime,
   timeStarted: actualTimeToSave(formData.timeStarted, formData.trialDate, timeZone),
@@ -217,7 +222,8 @@ const SECTION_FIELDS: Record<TrialEditTab, (keyof TrialEditFormData)[]> = {
 
 // Form content component
 interface TrialEditFormProps {
-  eventNumber: { show: boolean; required: boolean };
+  eventNumber: { show: boolean; remind: boolean };
+  trialNumberRequired: boolean;
   organization: string | undefined;
   /** The saved sport, which stays selectable after another one is picked. */
   storedTrialType: string | undefined;
@@ -231,6 +237,7 @@ const TrialEditForm: React.FC<TrialEditFormProps> = ({
   onSectionRequestHandled,
   sectionMemory,
   eventNumber,
+  trialNumberRequired,
   organization,
   storedTrialType,
 }) => {
@@ -314,8 +321,13 @@ const TrialEditForm: React.FC<TrialEditFormProps> = ({
                 <FormField
                   label="Trial Number"
                   fieldId="trialNumber"
-                  required
+                  required={trialNumberRequired}
                   error={trialNumberError}
+                  hint={
+                    !trialNumberRequired && !form.data.trialNumber
+                      ? 'This trial has no number yet. You can add it later.'
+                      : undefined
+                  }
                 >
                   <Input
                     id="trialNumber"
@@ -335,8 +347,12 @@ const TrialEditForm: React.FC<TrialEditFormProps> = ({
                   <FormField
                     label="Event Number"
                     fieldId="eventNumber"
-                    required={eventNumber.required}
                     error={eventNumberError}
+                    hint={
+                      eventNumber.remind && !form.data.eventNumber.trim()
+                        ? 'Not added yet. Add it when it is assigned.'
+                        : undefined
+                    }
                   >
                     <Input
                       id="eventNumber"
@@ -540,10 +556,6 @@ export const TrialEditPanel: React.FC<TrialEditPanelProps> = ({
   initialTab = 'basic',
 }) => {
   const eventNumberRules = useMemo(() => trialEventNumberRules(organization), [organization]);
-  const schema = useMemo(
-    () => buildTrialEditSchema(eventNumberRules.required),
-    [eventNumberRules.required]
-  );
   const sections = useSectionRequest<TrialEditTab>(open, initialTab, 'basic');
   const { jumpTo } = sections;
   // MYK9-931: a failed Save jumps to the first invalid field and focuses it.
@@ -557,6 +569,8 @@ export const TrialEditPanel: React.FC<TrialEditPanelProps> = ({
 
   // Convert trial data to form data
   const initialFormData = useMemo(() => trialToFormData(initialTrialData), [initialTrialData]);
+  const trialNumberRequired = initialFormData.trialNumber !== '';
+  const schema = useMemo(() => buildTrialEditSchema(trialNumberRequired), [trialNumberRequired]);
 
   const getOpenBaseline = useTrialOpenBaseline(open, initialTrialData);
 
@@ -602,6 +616,7 @@ export const TrialEditPanel: React.FC<TrialEditPanelProps> = ({
         onSectionRequestHandled={sections.handled}
         sectionMemory={sections.memory}
         eventNumber={eventNumberRules}
+        trialNumberRequired={trialNumberRequired}
         organization={organization}
         storedTrialType={initialFormData.trialType}
       />

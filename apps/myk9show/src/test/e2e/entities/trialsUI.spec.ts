@@ -479,7 +479,7 @@ test.describe('Trial Wizard — Add Trial to existing show', () => {
       .click();
     await page.getByRole('option', { name: 'Scent Work' }).click();
 
-    // Event Number — required for AKC (drives the XML results submission).
+    // Event Number: optional here, needed before results go to AKC.
     await page
       .getByLabel(/^Event Number/)
       .first()

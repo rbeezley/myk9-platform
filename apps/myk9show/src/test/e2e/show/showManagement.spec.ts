@@ -80,7 +80,7 @@ test.describe('Show management workflow', () => {
     // MYK9-3656: one visible button in the show header opens the editor.
     await page.getByRole('button', { name: 'Edit show', exact: true }).click();
     const editor = page.getByRole('dialog');
-    await expect(editor.getByRole('tab', { name: 'Basic Info' })).toBeVisible();
+    await expect(editor.getByRole('region', { name: 'Basic Info' })).toBeVisible();
     await editor.getByRole('button', { name: 'Cancel' }).click();
     await expect(editor).toBeHidden();
 

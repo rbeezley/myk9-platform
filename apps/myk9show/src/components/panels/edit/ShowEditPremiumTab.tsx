@@ -166,7 +166,8 @@ export function ShowEditPremiumTab({
     : undefined;
 
   return (
-    <PanelSection section="premium" aria-label="Premium">
+    // Tall before it loads, so scrolling can always bring it up to become current.
+    <PanelSection section="premium" aria-label="Premium" className="min-h-[80vh]">
       {/* Mounted when first reached: it reads the show and builds the premium. */}
       {!isActive ? null : (
         <>
@@ -242,6 +243,7 @@ export function ShowEditPremiumTab({
                   unsavedShowInputs={hasUnsavedNarrativeInputs(savedFormData, data)}
                   style={style}
                   onScreen={isCurrent}
+                  keepInForm={Boolean(data.publishExperience)}
                   {...(initialPremium ? { initialPremium } : {})}
                   deferGeneration={
                     draftInputsLoading ||
@@ -345,7 +347,7 @@ function buildLocalPremiumDraft(
       name: trial.name,
       date: trial.date,
       startTime: null,
-      eventNumber: trial.trialNumber,
+      eventNumber: trial.eventNumber ?? null,
       type: trial.trialType ?? '',
       judges: (data.assignedJudges ?? []).map(judge => ({
         name: judge.judgeName,

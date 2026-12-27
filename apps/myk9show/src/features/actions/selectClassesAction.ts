@@ -13,10 +13,13 @@ import type { AppAction } from './actionRegistry';
 export function buildSelectClassesAction(showId: string, onShowHome = false): AppAction {
   return {
     id: 'show-select-classes',
-    label: 'Select classes',
-    // Owner wording, 2026-12-03 (MYK9-2754).
-    description: 'Change several classes at once',
+    label: 'Edit multiple classes',
+    // Owner wording, 2026-12-27 (MYK9-3660).
+    description: 'Assign judges, change entry fees and more',
     aliases: [
+      'select classes',
+      'assign judges',
+      'change several classes at once',
       'manage classes',
       'bulk classes',
       'judges',

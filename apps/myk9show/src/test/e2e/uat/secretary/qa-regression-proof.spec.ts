@@ -128,9 +128,10 @@ test.describe('Secretary QA regression proof', () => {
     await expect(addTrialAction).toBeVisible({ timeout: 15000 });
     await addTrialAction.click();
 
-    const eventNumber = page.getByPlaceholder('Required: AKC event number');
+    const eventNumber = page.getByPlaceholder('AKC event number, if assigned');
     await expect(eventNumber).toBeVisible();
-    await expect(eventNumber).toHaveAttribute('required', '');
+    // Optional: AKC may not have assigned it yet (MYK9-3658).
+    await expect(eventNumber).not.toHaveAttribute('required');
 
     // This is a Base UI Select (@base-ui/react/select), not Radix. Its options
     // are recomputed (TrialConfigurationStep `resolveTrialTypeOptions`) when the

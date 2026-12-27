@@ -11,6 +11,7 @@ import { ShowHeader } from './ShowHeader';
 import { ShowHeaderControls } from './ShowHeaderControls';
 import { ShowHeadingMenu } from './ShowHeadingMenu';
 import { ShowStatusLine } from './ShowStatusLine';
+import { plainStatusWord } from '@/components/shows/showStatusWords';
 import { SHOW_TAB_STRIP_CLASS } from './showStickyLayout';
 import { ShowEditPanel } from '@/components/panels/edit/ShowEditPanel';
 import { useTrialRowActions } from '@/components/shows/tabs/useTrialRowActions';
@@ -307,6 +308,7 @@ function AuthorizedShowManagementShell({
             backHref={isShowDesk ? '/shows' : canonicalShowHref}
             backLabel={isShowDesk ? 'Back to Shows' : 'Back to Show Desk'}
             statusOnOwnRow
+            phoneStatusWord={plainStatusWord(show.status)}
             status={
               <ShowStatusLine
                 show={show}

@@ -11,12 +11,12 @@ export const SHOW_HEADER_CLASS =
   'min-h-[4.25rem] lg:sticky lg:top-[var(--app-top-inset,3rem)] lg:z-20';
 
 /**
- * The tab strip: pinned under the measured header. Below 375px it runs edge to edge: the six
- * tabs need about 330px in one row at standard text, so on a 360px phone the page margins alone
- * would push them into two rows.
+ * The tab strip: pinned under the measured header. Below 390px it runs edge to edge: the six
+ * tabs need about 340px in one row at standard text, and the page margins left a 375px phone 3px
+ * to spare, so slightly wider text wrapped them into two tall rows (MYK9-3276).
  */
 export const SHOW_TAB_STRIP_CLASS =
-  'bg-background max-[374px]:-mx-4 max-[374px]:max-w-none lg:sticky lg:top-[calc(var(--app-top-inset,3rem)+var(--show-header-h,4.25rem))] lg:z-20';
+  'bg-background max-[389px]:-mx-4 max-[389px]:max-w-none lg:sticky lg:top-[calc(var(--app-top-inset,3rem)+var(--show-header-h,4.25rem))] lg:z-20';
 
 /**
  * The exhibitor's four tabs stay on screen at every width (MYK9-3463): under the app header on a

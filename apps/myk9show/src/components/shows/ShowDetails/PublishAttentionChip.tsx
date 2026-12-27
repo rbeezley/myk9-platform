@@ -2,6 +2,7 @@ import React from 'react';
 import { usePremiumPublishControl } from '@/features/premium/usePremiumPublishControl';
 import { resolveShowUses } from '@/features/show-workbench/showUses';
 import { useShowStore } from '@/store/showStore';
+import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { PREMIUM_CARD_ANCHOR } from '@/features/show-workbench/publishReadiness';
 
 interface PublishAttentionChipProps {
@@ -31,6 +32,7 @@ export const PublishAttentionChip: React.FC<PublishAttentionChipProps> = ({
   );
   const show = useShowStore(state => state.shows.find(candidate => candidate.id === showId));
   const uses = resolveShowUses(show);
+  const isPhone = useMediaQuery('(max-width: 639px)');
   if (!canManageShow || infoState !== 'ready') return null;
   // MYK9-2054: reminders follow "We publish our own premium list". A club that does has no
   // nudge at all; every other club hears about a premium or its public page that is not up.
@@ -39,9 +41,17 @@ export const PublishAttentionChip: React.FC<PublishAttentionChipProps> = ({
   // links land on the fix).
   const target =
     !hasPublishedPremium && !uses.publishesOwnPremium
-      ? { label: 'premium list not yet published', anchor: PREMIUM_CARD_ANCHOR }
+      ? {
+          label: 'premium list not yet published',
+          phoneLabel: 'Publish premium',
+          anchor: PREMIUM_CARD_ANCHOR,
+        }
       : landingNudge
-        ? { label: 'landing page not yet published', anchor: PREMIUM_CARD_ANCHOR }
+        ? {
+            label: 'landing page not yet published',
+            phoneLabel: 'Publish landing page',
+            anchor: PREMIUM_CARD_ANCHOR,
+          }
         : null;
   if (!target) return null;
   return (
@@ -54,9 +64,10 @@ export const PublishAttentionChip: React.FC<PublishAttentionChipProps> = ({
         type="button"
         onClick={() => onOpen(target.anchor)}
         // A real 44px-tall target (docs/INTENT.md); a pseudo-element hit area measures 20px.
-        className="inline-flex min-h-11 items-center font-medium text-warning underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="inline-flex min-h-11 items-center font-medium text-warning underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-sm:text-[13px]"
       >
-        {target.label}
+        {/* A phone's row is shared with "Save for show day", so it names the action (MYK9-3276). */}
+        {isPhone ? target.phoneLabel : target.label}
       </button>
     </>
   );

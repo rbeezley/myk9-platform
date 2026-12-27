@@ -28,6 +28,19 @@ describe('PublishAttentionChip', () => {
     store.shows = [{ id: 'show-1', publishesOwnPremium: false }];
   });
 
+  it('names the action on a phone, where the row is shared (MYK9-3276)', () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query === '(max-width: 639px)',
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    }));
+    const onOpen = vi.fn();
+    render(<PublishAttentionChip showId="show-1" canManageShow onOpen={onOpen} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Publish premium' }));
+    expect(onOpen).toHaveBeenCalledWith('setup-publish-premium');
+    vi.unstubAllGlobals();
+  });
+
   it('says the premium list is not published, and opens About on the premium card on click', () => {
     const onOpen = vi.fn();
     render(<PublishAttentionChip showId="show-1" canManageShow onOpen={onOpen} />);

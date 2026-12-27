@@ -28,7 +28,11 @@ import type { ReportDataSet } from './types';
  * selection), but both funnel into the one shared `buildEmergencyPacketModel`
  * + `buildEmergencyTrialPacketPdf` pair.
  */
-export function toScoresheetModel(dataset: ReportDataSet, sortOrder: string): EmergencyPacketModel {
+export function toScoresheetModel(
+  dataset: ReportDataSet,
+  sortOrder: string,
+  scoreSheetLayout?: 'quarter'
+): EmergencyPacketModel {
   const trialsById = new Map<string, DbTrial>();
   const classesById = new Map<string, DbClass>();
   const entries: ReportDataSet['pages'][number]['entries'] = [];
@@ -54,7 +58,7 @@ export function toScoresheetModel(dataset: ReportDataSet, sortOrder: string): Em
   // sheet may be stale (whole-branch review finding #7).
   const model = buildEmergencyPacketModel(
     { ...input, generatedAt: new Date().toISOString() },
-    { snapshotMarker: false }
+    { snapshotMarker: false, scoreSheetLayout }
   );
 
   return sortOrder === 'armband' ? reorderPagesByArmband(model) : model;

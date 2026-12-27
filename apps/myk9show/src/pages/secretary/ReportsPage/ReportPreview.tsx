@@ -40,6 +40,7 @@ export interface ReportPreviewProps {
   classId: string;
   dogId: string;
   sortOrder: string;
+  layout?: string | undefined;
   isLoading: boolean;
   isError: boolean;
   /**
@@ -85,6 +86,7 @@ export function ReportPreview({
   classId,
   dogId,
   sortOrder,
+  layout,
   isLoading,
   isError,
   dataState,
@@ -111,7 +113,7 @@ export function ReportPreview({
     return { show, pages };
   }, [report, show, isLoading, isError, trialId, classId, trials, classes, entries]);
 
-  const pdfResult = useBuiltReportPdf(pdfDataSet, report, sortOrder, pdfRetryKey);
+  const pdfResult = useBuiltReportPdf(pdfDataSet, report, sortOrder, pdfRetryKey, layout);
   // The renderer (and jsPDF) loads on demand, so a new selection has no bytes for a moment.
   const isBuildingPdf = Boolean(report?.buildPdf && pdfDataSet && !pdfResult);
 

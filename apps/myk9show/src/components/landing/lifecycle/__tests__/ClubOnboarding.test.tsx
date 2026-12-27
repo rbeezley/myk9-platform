@@ -2,7 +2,7 @@ import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@/test/utils/testUtils';
 import { ClubOnboarding } from '../ClubOnboarding';
 import { UserRole } from '@/types/auth-types';
-import { BANNED_COPY } from '../lifecycleStories';
+import { BANNED_COPY } from './landingCopy';
 
 const mockSubmit = vi.fn();
 const mockRefreshPermissions = vi.hoisted(() => vi.fn());

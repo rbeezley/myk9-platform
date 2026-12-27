@@ -1,85 +1,42 @@
 import { Link } from 'react-router-dom';
-
-const FOOT_LINK = 'min-h-11 inline-flex items-center';
-
-export function LandingFooter() {
+import { FIND_A_SHOW } from './landingCtas';
+import { stories, type OpenGallery } from './heartland';
+export function LandingFooter({ open }: { open: OpenGallery }) {
   return (
-    <footer className="l-footer">
-      <div className="l-container">
-        <div className="l-foot-grid">
-          <div>
-            <div className="l-foot-brand">myK9Show</div>
-            <div className="l-foot-blurb">
-              Dog-sport software for the working-line community. Built by RyKris, since 2013.
-            </div>
-          </div>
-          <div>
-            <h4>Product</h4>
-            <ul>
-              <li>
-                <a href="#how-it-works" className={FOOT_LINK}>
-                  For clubs
-                </a>
-              </li>
-              <li>
-                <a href="#how-it-works" className={FOOT_LINK}>
-                  For exhibitors
-                </a>
-              </li>
-              <li>
-                <a href="#how-it-works" className={FOOT_LINK}>
-                  Offline ringside
-                </a>
-              </li>
-            </ul>
-          </div>
-          <div>
-            <h4>Sanctioning</h4>
-            <ul>
-              <li>AKC Scent Work</li>
-              <li>UKC Nosework</li>
-              <li>ASCA Scent Detection</li>
-            </ul>
-          </div>
-          <div>
-            <h4>Company</h4>
-            <ul>
-              <li>
-                <Link to="/about" className={FOOT_LINK}>
-                  About
-                </Link>
-              </li>
-              <li>
-                <a href="mailto:hello@myk9show.com" className={FOOT_LINK}>
-                  Contact
-                </a>
-              </li>
-              <li>
-                <Link to="/terms" className={FOOT_LINK}>
-                  Terms
-                </Link>
-              </li>
-              <li>
-                <Link to="/privacy" className={FOOT_LINK}>
-                  Privacy
-                </Link>
-              </li>
-              <li>
-                <Link to="/sms" className={FOOT_LINK}>
-                  SMS Alerts
-                </Link>
-              </li>
-              <li>
-                <Link to="/fees" className={FOOT_LINK}>
-                  How Our Fees Work
-                </Link>
-              </li>
-            </ul>
-          </div>
+    <footer>
+      <div className="foot">
+        <div>
+          <a href="#start">
+            <img className="logo" id="footmark" src="/logo.svg" alt="myK9Show" />
+          </a>
+          <p>Software for the scent sport community, built by RyKris since 2013.</p>
         </div>
-        <div className="l-foot-bot">
-          <div>© {new Date().getFullYear()} RyKris LLC</div>
+        <div>
+          <b>Explore</b>
+          <a href="#how">Trial tour</a>
+          <button type="button" onClick={() => open(stories[2])} className="demo">
+            Offline scoring
+          </button>
+          <a href="#pricing">Pricing</a>
+          <Link to={FIND_A_SHOW.to}>Find a show</Link>
         </div>
+        <div>
+          <b>Get help</b>
+          <a href="#faq">FAQ</a>
+          <Link to="/fees">Fee details</Link>
+          <a href="mailto:richard@myk9t.com">Contact us</a>
+          <Link to="/about">About RyKris</Link>
+        </div>
+        <div>
+          <b>Company</b>
+          <Link to="/terms">Terms</Link>
+          <Link to="/privacy">Privacy</Link>
+          <Link to="/sms">SMS alerts</Link>
+        </div>
+      </div>
+      <div className="copy">
+        <span>&copy; {new Date().getFullYear()} RyKris LLC</span>
+        <a href="#start">Back to top &uarr;</a>
       </div>
     </footer>
   );

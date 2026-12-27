@@ -1,0 +1,313 @@
+.landing-v2.heartland {
+  .skip {
+    position: fixed;
+    top: -100px;
+    z-index: 12;
+    background: white;
+    padding: 12px;
+  }
+  .skip:focus {
+    top: 4px;
+  }
+  .stage[data-scene='checked'] .window,
+  .stage[data-scene='schedule'] .window {
+    height: auto;
+    max-height: none;
+    aspect-ratio: 1.82;
+  }
+  .stage[data-scene='checked'] .window img,
+  .stage[data-scene='schedule'] .window img {
+    object-fit: contain;
+    object-position: center;
+    transform: none !important;
+    background: #faf7f2;
+  }
+  .stage[data-scene='schedule'] .window {
+    aspect-ratio: 1.67;
+  }
+  @media (max-width: 720px), (max-aspect-ratio: 4/5) {
+    .stage[data-scene='checked'] .window,
+    .stage[data-scene='schedule'] .window {
+      width: min(62vw, 334px);
+      max-height: none;
+    }
+    .chapter {
+      padding-bottom: 9px;
+    }
+    .stage[data-scene='publish'] .window img {
+      object-position: 50% 0%;
+    }
+  }
+  @media (min-width: 721px) and (min-aspect-ratio: 4/5) {
+    .stage[data-scene='running'] .chapter h2 {
+      max-width: 8em;
+    }
+  }
+  @media (max-width: 380px) {
+    .stage[data-scene='schedule'] .window,
+    .stage[data-scene='checked'] .window {
+      width: 58vw;
+    }
+  }
+  @media (max-width: 355px) {
+    .inspect {
+      max-width: 65px;
+    }
+    .chapter p {
+      font-size: 16px;
+    }
+  }
+  @media (max-width: 720px), (max-aspect-ratio: 4/5) {
+    .stage[data-scene='running'] .window {
+      width: min(55vw, 24svh);
+      height: min(45vw, 19.6svh);
+    }
+    .stage[data-scene='ribbon'] .window img {
+      object-position: 50% 43%;
+    }
+  }
+  @media (min-width: 721px) and (min-aspect-ratio: 4/5) {
+    .stage[data-scene='running'] .window {
+      width: min(26vw, 34vh, 330px);
+      height: min(21.2vw, 27.8vh, 270px);
+    }
+  }
+  .stage[data-scene='running'] .window {
+    max-height: none;
+  }
+  .stage[data-scene='dogs'] .window {
+    width: auto;
+    aspect-ratio: 1.08;
+    max-height: none;
+  }
+  .stage[data-scene='dogs'] .window img {
+    object-position: 50% 54%;
+    transform: none !important;
+  }
+  .window {
+    cursor: zoom-in;
+  }
+
+  .stage[data-scene='checked'] .window {
+    aspect-ratio: 16/11;
+    width: min(31vw, 38vh, 380px);
+  }
+  .screen {
+    cursor: auto;
+  }
+  @media (max-width: 720px), (max-aspect-ratio: 4/5) {
+    .stage[data-scene='checked'] .window {
+      width: min(55vw, 30svh, 300px);
+    }
+  }
+  /* Keep navigation in the same place as the screenshot aspect ratio changes. */
+  #viewer[open] {
+    height: min(94dvh, 960px);
+    overflow: hidden;
+  }
+  #viewer .dialogbar {
+    flex: none;
+  }
+  #viewer .big {
+    flex: 1;
+    max-height: none;
+    overscroll-behavior: contain;
+  }
+  #viewer .big:not(.zoom) {
+    display: grid;
+    place-items: center;
+    grid-template-rows: minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #viewer .big:not(.zoom) img {
+    height: auto;
+    width: auto;
+    max-height: 100%;
+    max-width: 100%;
+  }
+  #viewer #note {
+    flex: 1;
+  }
+  #viewer #advance {
+    min-width: 100px;
+  }
+  @media (max-width: 720px), (max-aspect-ratio: 4/5) {
+    #viewer .dialogbar:last-child {
+      grid-template-columns: 1fr auto;
+    }
+    #viewer #advance {
+      min-width: 124px;
+    }
+  }
+  /* Decorative layers must never receive pointer events in the sticky tour. */
+  .stage > .scene,
+  .stage > .shade {
+    pointer-events: none;
+  }
+  .stage > .chapter {
+    position: relative;
+    z-index: 1;
+  }
+  .stage > .rail,
+  .stage > .bar {
+    position: relative;
+    z-index: 2;
+  }
+
+  .stage[data-scene='publish'] .window {
+    width: min(36vw, 48vh, 510px);
+    height: auto;
+    aspect-ratio: 1.6;
+    border: 3px solid #ffffffa1;
+    border-radius: 13px;
+  }
+  .stage[data-scene='publish'] .window img {
+    object-fit: contain;
+    background: #faf7f2;
+  }
+  @media (min-width: 721px) and (min-aspect-ratio: 4/5) {
+    .stage[data-scene='publish'] .chapter p {
+      max-width: 33em;
+    }
+  }
+  @media (max-height: 715px) and (min-width: 721px) {
+    .stage[data-scene='publish'] .window {
+      width: 46vh;
+    }
+  }
+  @media (max-width: 720px), (max-aspect-ratio: 4/5) {
+    .stage[data-scene='publish'] .window {
+      width: min(58vw, 34svh, 305px);
+      max-height: none;
+    }
+  }
+
+  /* A separate row keeps the entire preview clear, including the check-in badge. */
+  .screen {
+    display: flex;
+    flex-direction: column;
+    width: fit-content;
+    max-width: 100%;
+    gap: 10px;
+    align-items: center;
+    cursor: auto;
+  }
+  .screen #openScreen {
+    position: static;
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    max-width: none;
+    min-height: 44px;
+    padding: 8px 17px;
+    border-radius: 30px;
+    border: 1px solid #ffffff59;
+    background: #212118ed;
+    color: white;
+    font-size: 14px;
+    line-height: 1.5;
+    white-space: nowrap;
+    text-align: center;
+    cursor: zoom-in;
+  }
+  .screen #openScreen:hover {
+    background: #39392c;
+    border-color: #fff9;
+  }
+  .stage[data-scene] .window {
+    max-width: 100%;
+    max-height: none;
+  }
+  @media (min-width: 721px) and (min-aspect-ratio: 4/5) {
+    .stage {
+      grid-template-rows: 58px 1fr 78px;
+    }
+    .chapter p {
+      margin: 12px 0 18px;
+    }
+    .stage[data-scene='publish'] .window {
+      width: min(42vw, 62vh, 610px);
+    }
+    .stage[data-scene='dogs'] .window {
+      width: min(38vw, 44vh, 430px);
+      height: auto;
+      aspect-ratio: 1.08;
+    }
+    .stage[data-scene='schedule'] .window {
+      width: min(43vw, 64vh, 580px);
+      aspect-ratio: 1.6;
+    }
+    .stage[data-scene='checked'] .window {
+      width: min(44vw, 59vh, 530px);
+    }
+    .stage[data-scene='order'] .window {
+      width: min(41vw, 55vh, 430px);
+      height: min(40vh, 330px);
+    }
+    .stage[data-scene='running'] .window {
+      width: min(37vw, 47vh, 430px);
+      height: auto;
+      aspect-ratio: 1.2;
+    }
+    .stage[data-scene='ribbon'] .window {
+      width: min(39vw, 51vh, 430px);
+      height: min(40vh, 350px);
+    }
+  }
+  @media (min-width: 721px) and (min-aspect-ratio: 4/5) and (max-height: 810px) {
+    .stage {
+      grid-template-rows: 46px 1fr 62px;
+    }
+    .chapter {
+      padding-bottom: 0;
+    }
+    .chapter .eyebrow {
+      margin-bottom: 7px;
+    }
+    .chapter h2 {
+      font-size: min(4.7vw, 6.7vh);
+      max-width: none;
+    }
+    .stage[data-scene='running'] .chapter h2 {
+      max-width: none;
+    }
+    .chapter p {
+      font-size: 16px;
+      line-height: 1.4;
+      max-width: 34em;
+      margin: 7px 0 12px;
+    }
+    .screen {
+      gap: 7px;
+    }
+  }
+  @media (max-width: 720px), (max-aspect-ratio: 4/5) {
+    .screen {
+      gap: 7px;
+    }
+    .stage[data-scene='publish'] .window,
+    .stage[data-scene='schedule'] .window {
+      width: min(72vw, 41svh, 395px);
+      height: auto;
+      aspect-ratio: 1.6;
+    }
+    .stage[data-scene='dogs'] .window {
+      width: min(65vw, 33svh, 340px);
+      height: auto;
+      aspect-ratio: 1.08;
+    }
+    .stage[data-scene='checked'] .window {
+      width: min(69vw, 38svh, 370px);
+    }
+    .stage[data-scene='order'] .window,
+    .stage[data-scene='ribbon'] .window {
+      width: min(70vw, 40svh, 380px);
+      height: min(23svh, 240px);
+    }
+    .stage[data-scene='running'] .window {
+      width: min(66vw, 35svh, 340px);
+      height: auto;
+      aspect-ratio: 1.2;
+    }
+  }
+}

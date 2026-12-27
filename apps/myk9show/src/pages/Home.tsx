@@ -2,17 +2,13 @@ import { Suspense, useEffect, useState } from 'react';
 import {
   LandingHeader,
   LandingHero,
-  LifecycleTimeline,
-  TrustSection,
-  ClubOverviewVideo,
-  ExhibitorExplainerVideo,
-  PricingSection,
-  FaqSection,
-  LandingClose,
+  LandingDetails,
   LandingFooter,
+  HeartlandTour,
+  ScreenGallery,
+  DeferredClubOnboarding,
 } from '@/components/landing/lifecycle';
-import { ctaAudience } from '@/components/landing/lifecycle/landingCtas';
-import { DEFAULT_AUDIENCE, type Audience } from '@/components/landing/lifecycle/lifecycleStories';
+import type { Slide, OpenGallery } from '@/components/landing/lifecycle/heartland';
 import { useAuthContext } from '@/hooks/useAuthContext';
 import { lazyWithRetry } from '@/utils/lazyWithRetry';
 
@@ -27,11 +23,8 @@ const ShowTodayBanner = lazyWithRetry(() =>
 const Home: React.FC = () => {
   const { user } = useAuthContext();
   const signedIn = Boolean(user);
-  // The story switch also decides which calls to action the header and close lead with,
-  // except that a signed-in visitor (who already has an account) always gets the club ones.
-  const [audience, setAudience] = useState<Audience>(DEFAULT_AUDIENCE);
-  const ctas = ctaAudience(audience, signedIn);
-
+  const [gallery, setGallery] = useState<{ slides: readonly Slide[]; start: number } | null>(null);
+  const open: OpenGallery = (slides, start = 0) => setGallery({ slides, start });
   useEffect(() => {
     if (window.location.hash !== '#get-started') return;
     const target = document.getElementById('get-started');
@@ -46,24 +39,22 @@ const Home: React.FC = () => {
   }, []);
 
   return (
-    <div className="landing-v2" data-guest={user ? 'false' : 'true'}>
-      <LandingHeader signedIn={signedIn} audience={ctas} />
+    <div id="start" className="landing-v2 heartland" data-guest={user ? 'false' : 'true'}>
+      <LandingHeader signedIn={signedIn} />
       {signedIn && (
         <Suspense fallback={null}>
           <ShowTodayBanner />
         </Suspense>
       )}
-      <LandingHero showSignUp={!signedIn} />
-      <TrustSection />
-      {audience === 'club' && <ClubOverviewVideo />}
-      {audience === 'exhibitor' && <ExhibitorExplainerVideo />}
-      <LifecycleTimeline audience={audience} onAudienceChange={setAudience} />
-      <PricingSection />
-      <FaqSection />
-      <LandingClose audience={ctas} />
-      <LandingFooter />
+      <main id="main">
+        <LandingHero signedIn={signedIn} />
+        <HeartlandTour open={open} />
+        <LandingDetails open={open} />
+        <DeferredClubOnboarding />
+      </main>
+      <LandingFooter open={open} />
+      {gallery && <ScreenGallery {...gallery} dismiss={() => setGallery(null)} />}
     </div>
   );
 };
-
 export default Home;

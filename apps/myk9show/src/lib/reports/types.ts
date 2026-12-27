@@ -426,6 +426,8 @@ export interface ReportDefinition {
   scopes: ReportScopeKind[];
   sortOptions: ReportSortOption[];
   defaultSort: string;
+  /** Ways the same sheet can be cut onto paper. The first is the default. */
+  layoutOptions?: ReportSortOption[];
   component: React.ComponentType<ReportProps>;
   enabled: boolean;
   /**
@@ -446,7 +448,7 @@ export interface ReportDefinition {
    * sheet, scoresheet). When set, ReportsPage renders this PDF instead of
    * `component`, so the paper is byte-identical to the trial packet's.
    */
-  buildPdf?: (dataset: ReportDataSet, sortOrder: string) => Promise<Uint8Array>;
+  buildPdf?: (dataset: ReportDataSet, sortOrder: string, layout?: string) => Promise<Uint8Array>;
   /**
    * True for registry forms that are delivered ONLY as a filled PDF -- their
    * `component` is the null-rendering placeholder on purpose, because the

@@ -179,6 +179,8 @@ export interface EmergencyPacketPage {
   generatedAt: string;
   context: EmergencyPacketPageContext;
   entries: EmergencyPacketEntry[];
+  /** Score-recording only: four to a page, one per quarter. Absent is the full-width sheet. */
+  layout?: 'quarter';
 }
 
 export interface EmergencyPacketTrialSection extends EmergencyPacketTrial {

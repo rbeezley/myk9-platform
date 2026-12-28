@@ -17,7 +17,7 @@
 ## 2. Development site and releases
 
 - [ ] 2.1 Failing tests first for the deploy scripts: target selection, wrong Supabase ref or live Stripe key refused, tested-commit refusal on all three paths, window refusal and approval.
-- [ ] 2.2 `target` input on `deploy-myk9show.yml`; development values in a GitHub `development` environment.
+- [ ] 2.2 `deploy-practice-site.yml`; development values in a GitHub `development` environment (MYK9-3710).
 - [ ] 2.3 `dev.myk9show.com` alias and its Deployment Protection Exception (owner confirms the Vercel setting and DNS changes).
 - [ ] 2.5 "Practice site" banner and `noindex` on development builds only (MYK9-3709).
 - [ ] 2.4 Release-gate script (tested SHA and weekend window), called by the workflow and by the database and function deploy paths.

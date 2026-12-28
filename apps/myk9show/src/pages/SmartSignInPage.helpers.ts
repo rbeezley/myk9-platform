@@ -129,3 +129,13 @@ export function resolveLiveHint(kind: CredentialKind): string {
   if (kind === 'passcode') return "Looks like a show passcode. You'll be signed in";
   return '';
 }
+
+/** A validated code a signed-in account has yet to confirm. */
+export type PendingPasscode = {
+  showId: string;
+  showName: string;
+  role: RingsideRole;
+  passcode: string;
+  /** MYK9-3677: the signed-in account cannot work this show, so a staff code needs a sign-out. */
+  needsSignOut: boolean;
+};

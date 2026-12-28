@@ -114,4 +114,31 @@ describe('judge packet pages', () => {
     ];
     expect(await recordPackets(classes, entries)).toMatchSnapshot();
   });
+
+  it("puts the judge's join code and QR box on the cover only when one is given (MYK9-3705)", async () => {
+    const packet = collateTrialPacket({
+      show: SHOW,
+      trials: [TRIAL],
+      classes: CLASSES,
+      entries: ENTRIES,
+      trialId: TRIAL.id,
+    });
+    const judge = packet!.judges[0];
+    const coverText = async (code: string | null) => {
+      const bytes = await buildJudgePacketPdf(
+        packet!,
+        judge,
+        SHOW.name,
+        new Date('2026-12-06T18:00:00Z'),
+        code
+      );
+      return (await pageContentStreams(bytes))[0].map(shownText).join(' ');
+    };
+
+    const withCode = await coverText('j4x8p');
+    expect(withCode).toContain('Scoring on a phone?');
+    expect(withCode).toContain('j 4 x 8 p');
+    expect(withCode).toContain(`This scores ${judge.judgeName}'s classes`);
+    expect(await coverText(null)).not.toContain('Scoring on a phone?');
+  });
 });

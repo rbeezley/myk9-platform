@@ -148,6 +148,7 @@
     "leaflet": "^1.9.4",
     "lucide-react": "^0.577.0",
     "pdf-lib": "^1.17.1",
+    "qrcode-generator": "^2.0.4",
     "qrcode.react": "^4.2.0",
     "react": "^19.3.1",
     "react-big-calendar": "^1.20.0",

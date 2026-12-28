@@ -2,6 +2,7 @@ import {
   drawJudgeCoverPdf,
   buildJudgeCoverModel,
   type CoverPdfConstructor,
+  type JudgeCoverJoin,
 } from './judgeCoverSheet.ts';
 import type { PacketJudge } from './judgePacketCollation.ts';
 
@@ -195,6 +196,8 @@ export interface AssembleJudgePacketOptions {
   printedAt: Date;
   /** The trial's IANA time zone: the footer prints on the show's clock. */
   timeZone: string;
+  /** MYK9-3705: the judge's join code. The emailed day packet passes none. */
+  join?: Omit<JudgeCoverJoin, 'printedText'> | undefined;
 }
 
 /** The cover sheet, then each class's sheets, as one PDF with the packet footer on every page. */
@@ -202,7 +205,15 @@ export async function assembleJudgePacketPdf(
   options: AssembleJudgePacketOptions
 ): Promise<Uint8Array> {
   const cover = drawJudgeCoverPdf(
-    buildJudgeCoverModel(options.packet, options.judge, options.showName),
+    buildJudgeCoverModel(
+      options.packet,
+      options.judge,
+      options.showName,
+      options.join && {
+        ...options.join,
+        printedText: formatPrintedAt(options.printedAt, options.timeZone),
+      }
+    ),
     options.JsPdf
   );
   const merged = await mergePdfParts(options.pdfLib, [cover, ...options.classParts]);

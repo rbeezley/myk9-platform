@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 
 import type { CollatedTrialPacket } from './collateTrialPacket';
+import { joinCodeFor, type CoverJoinCodes } from './useCoverJoinCodes';
 
 export type TrialPacketPdfs =
   | { status: 'building' }
@@ -14,16 +15,19 @@ export type TrialPacketPdfs =
 export function useTrialPacketPdfs(
   packet: CollatedTrialPacket | null,
   showName: string,
-  attempt: number
+  attempt: number,
+  /** Null while the judges' codes are still being read: the covers wait for them. */
+  joinCodes: CoverJoinCodes | null
 ): TrialPacketPdfs {
   const [built, setBuilt] = useState<{
     packet: CollatedTrialPacket;
+    joinCodes: CoverJoinCodes;
     attempt: number;
     result: TrialPacketPdfs;
   } | null>(null);
 
   useEffect(() => {
-    if (!packet) return;
+    if (!packet || !joinCodes) return;
     let superseded = false;
     void (async () => {
       try {
@@ -33,22 +37,26 @@ export function useTrialPacketPdfs(
         ]);
         const byJudgeKey = new Map<string, Uint8Array>();
         for (const judge of packet.judges) {
-          byJudgeKey.set(judge.key, await buildJudgePacketPdf(packet, judge, showName));
+          const code = joinCodeFor(joinCodes, judge.judgeName);
+          byJudgeKey.set(judge.key, await buildJudgePacketPdf(packet, judge, showName, undefined, code));
         }
         const all = await mergeReportPdfs([...byJudgeKey.values()]);
         if (!superseded) {
-          setBuilt({ packet, attempt, result: { status: 'ready', byJudgeKey, all } });
+          setBuilt({ packet, joinCodes, attempt, result: { status: 'ready', byJudgeKey, all } });
         }
       } catch {
-        if (!superseded) setBuilt({ packet, attempt, result: { status: 'error' } });
+        if (!superseded) setBuilt({ packet, joinCodes, attempt, result: { status: 'error' } });
       }
     })();
     return () => {
       superseded = true;
     };
-  }, [packet, showName, attempt]);
+  }, [packet, showName, attempt, joinCodes]);
 
-  return built && built.packet === packet && built.attempt === attempt
+  return built &&
+    built.packet === packet &&
+    built.joinCodes === joinCodes &&
+    built.attempt === attempt
     ? built.result
     : { status: 'building' };
 }

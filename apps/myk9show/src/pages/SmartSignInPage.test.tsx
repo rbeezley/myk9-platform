@@ -14,6 +14,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { fireEvent, render, screen, waitFor, userEvent } from '@/test/utils/testUtils';
 import SmartSignInPage from './SmartSignInPage';
 import { markPasscodeReplaced, readPasscodeReplaced } from './passcodeReplaced';
+import { stashPasscodeForSignOut } from './passcodeHandoff';
 
 vi.mock('@/components/security/TurnstileChallenge', () => ({
   TurnstileChallenge: forwardRef(function MockTurnstileChallenge(
@@ -805,6 +806,67 @@ describe('SmartSignInPage', () => {
 
       await waitFor(() => expect(navigateSpy).toHaveBeenCalledWith('/at-show/show-x'));
       expect(readPasscodeReplaced()).toBe(false);
+    });
+  });
+
+  describe('a scanned judge code (MYK9-3705)', () => {
+    const judgeCode = {
+      ok: true,
+      role: 'judge',
+      showId: 'show-9',
+      showName: 'Spring Scent Work',
+      judgeName: 'Pat Morgan',
+      sessionStamped: false,
+    };
+    const scan = () => {
+      stashPasscodeForSignOut('j4x8p');
+      return render(<SmartSignInPage passcodeOnly />, { initialRoute: '/at-show' });
+    };
+
+    it('names the judge and show, and joins on Start with nothing typed', async () => {
+      const user = userEvent.setup();
+      validatePasscodeMock.mockResolvedValue(judgeCode);
+      startAnonymousRingsideSessionMock.mockResolvedValue({ ...judgeCode, sessionStamped: true });
+      scan();
+
+      expect(
+        await screen.findByRole('heading', { name: 'You’re scoring for Judge Pat Morgan' })
+      ).toBeInTheDocument();
+      expect(screen.getByText('Spring Scent Work')).toBeInTheDocument();
+      expect(screen.getByText('Opens Pat Morgan’s classes only.')).toBeInTheDocument();
+      expect(startAnonymousRingsideSessionMock).not.toHaveBeenCalled();
+
+      await user.click(screen.getByRole('button', { name: 'Start' }));
+      await waitFor(() => expect(startAnonymousRingsideSessionMock).toHaveBeenCalledWith('j4x8p'));
+      await waitFor(() => expect(navigateSpy).toHaveBeenCalledWith('/at-show/show-9'));
+    });
+
+    it('says at once that a replaced code will not work', async () => {
+      validatePasscodeMock.mockResolvedValue({
+        ok: false,
+        kind: 'invalid',
+        message: 'That code did not work.',
+      });
+      scan();
+
+      expect(await screen.findByText('That code did not work.')).toBeInTheDocument();
+    });
+
+    it('never takes a signed-in account down the no-account path', async () => {
+      mockUser = { id: 'user-1' };
+      scan();
+
+      expect(screen.getByTestId('credential-input')).toHaveValue('j4x8p');
+      expect(screen.queryByTestId('passcode-continue-button')).not.toBeInTheDocument();
+      expect(validatePasscodeMock).not.toHaveBeenCalled();
+    });
+
+    it('does not validate under a phone that already holds a code session', () => {
+      mockUser = { id: 'anon-1', is_anonymous: true };
+      scan();
+
+      expect(screen.getByRole('button', { name: 'Continue' })).toBeInTheDocument();
+      expect(validatePasscodeMock).not.toHaveBeenCalled();
     });
   });
 });

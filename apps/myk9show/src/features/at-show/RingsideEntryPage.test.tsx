@@ -9,6 +9,7 @@ import { MemoryRouter, Routes, Route, useParams } from 'react-router-dom';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import RingsideEntryPage from './RingsideEntryPage';
+import { clearHandedOffPasscode, stashPasscodeForSignOut } from '@/pages/passcodeHandoff';
 import { useAuthContext } from '@/hooks/useAuthContext';
 import { UserRole } from '@/types/auth-types';
 import { useRingsideEntryShows } from './useRingsideEntryShows';
@@ -52,6 +53,7 @@ const NO_SHOWS = {
 };
 
 beforeEach(() => {
+  clearHandedOffPasscode();
   mockAuth.mockReset();
   mockShows.mockReset();
   mockRoles = [];
@@ -67,6 +69,12 @@ beforeEach(() => {
 describe('RingsideEntryPage', () => {
   it('renders code entry for a signed-out visitor (MYK9-3704)', () => {
     mockAuth.mockReturnValue({ user: null, loading: false } as never);
+    renderPage();
+    expect(screen.getByText('CODE ENTRY STUB')).toBeInTheDocument();
+  });
+
+  it('opens code entry for a signed-in account that scanned a code (MYK9-3705)', () => {
+    stashPasscodeForSignOut('j4x8p');
     renderPage();
     expect(screen.getByText('CODE ENTRY STUB')).toBeInTheDocument();
   });

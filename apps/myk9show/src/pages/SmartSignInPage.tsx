@@ -15,6 +15,7 @@ import {
   normalizeCredential,
   resolveLiveHint,
   resolveSignInHeading,
+  type PendingPasscode,
 } from './SmartSignInPage.helpers';
 import { AlreadySignedInCard } from './AlreadySignedInCard';
 import { SignInCredentialForm } from './SignInCredentialForm';
@@ -27,10 +28,11 @@ import { PasscodeJoinDialog } from './PasscodeJoinDialog';
 import { accountCanWorkShow } from './accountCanWorkShow';
 import { clearHandedOffPasscode, readHandedOffPasscode } from './passcodeHandoff';
 import { validatePasscode } from './validatePasscode';
+import { useScannedCode } from './useScannedCode';
+import { SignInCardHeader } from './SignInCardHeader';
 import { startAnonymousRingsideSession } from './ringsideAnonSession';
 import { adoptHeldRingsideScoresForLiveClaim } from '@/services/replication/heldRingsideScores';
 import { useRingsideGrantStore } from '@/store/ringsideGrantStore';
-import type { UserRole as RingsideRole } from '@myk9/ringside';
 import type { TurnstileChallengeHandle } from '@/components/security/TurnstileChallenge';
 import { getTurnstileSiteKey } from '@/config/turnstile';
 import { isAddYourClubTarget } from '@/components/landing/lifecycle/landingCtas';
@@ -38,15 +40,6 @@ import { isAddYourClubTarget } from '@/components/landing/lifecycle/landingCtas'
 const INVALID_COPY =
   'That doesn’t look like an email or a show passcode. Passcodes are 5 characters and start with a letter. For example, aa260.';
 const EMPTY_PASSWORD_COPY = 'Enter your password to sign in.';
-
-type PendingPasscode = {
-  showId: string;
-  showName: string;
-  role: RingsideRole;
-  passcode: string;
-  /** MYK9-3677: the signed-in account cannot work this show, so a staff code needs a sign-out. */
-  needsSignOut: boolean;
-};
 
 /**
  * SmartSignInPage — the single email-or-passcode front door (Phase 1b),
@@ -116,6 +109,12 @@ const SmartSignInPage: React.FC<SmartSignInPageProps> = ({ passcodeOnly = false 
   // refreshed/re-stamped without consuming an unverified second token.
   const anonymousPasscodeNeedsCaptcha = captchaRequired && kind === 'passcode' && !user;
   const hasAccount = Boolean(user) && user?.is_anonymous !== true;
+  // MYK9-3705: a scanned or carried code opens on the name step, but an account must not: that
+  // step joins anonymously, which would replace their session.
+  const onNameStep = step === 'passcode' && !hasAccount;
+  const scanned = useScannedCode(handedOff, !authLoading && !user);
+  const forScannedCode = onNameStep && credential === handedOff;
+  const judge = forScannedCode ? scanned.judge : null;
   const signInReturnTo = useMemo(() => getSignInReturnTo(searchParams), [searchParams]);
   // A replaced code lands on /sign-in (the ringside gate's redirect); show code entry there.
   const replacedAtRingside = replaced && !hasAccount && signInReturnTo.startsWith('/at-show');
@@ -136,7 +135,7 @@ const SmartSignInPage: React.FC<SmartSignInPageProps> = ({ passcodeOnly = false 
   const heading = resolveSignInHeading({
     addYourClub: isAddYourClubTarget(signInReturnTo),
     kind,
-    step,
+    step: onNameStep ? 'passcode' : 'input',
     passcodeOnly: codeOnly,
     hasAccount,
     replaced,
@@ -372,21 +371,10 @@ const SmartSignInPage: React.FC<SmartSignInPageProps> = ({ passcodeOnly = false 
   return (
     <div className="flex min-h-[calc(100vh-var(--pwa-banner-height,0px))] flex-col items-center justify-center bg-background px-3 pb-2 pt-[var(--app-header-height,3rem)]">
       <div className="bg-card p-6 rounded-2xl shadow-xl w-full max-w-md">
-        <div className="mb-1 flex justify-center">
-          <Link
-            to="/"
-            className="flex min-h-11 items-center gap-2.5 rounded transition hover:underline focus:outline-none focus:ring-2 focus:ring-ring"
-          >
-            <img
-              src="/logo.svg"
-              alt="myK9Show"
-              width="2076"
-              height="596"
-              className="h-10 w-36 object-contain"
-            />
-          </Link>
-        </div>
-        <h2 className="mb-1 text-center text-base font-bold">{heading}</h2>
+        <SignInCardHeader
+          heading={judge ? `You’re scoring for Judge ${judge.name}` : heading}
+          {...(judge ? { showName: judge.showName } : {})}
+        />
         {!codeOnly && (
           <div className="text-muted-foreground mb-2 text-center text-sm">
             Don't have an account?{' '}
@@ -398,26 +386,37 @@ const SmartSignInPage: React.FC<SmartSignInPageProps> = ({ passcodeOnly = false 
 
         {/* aria-live region announcing branch + step transitions. */}
         <div className="sr-only" aria-live="polite">
-          {step === 'passcode'
+          {onNameStep
             ? 'Show passcode entered. Add your name if you like, then continue.'
             : liveHint}
         </div>
 
-        {step === 'passcode' ? (
+        {onNameStep ? (
           <>
-            <LockedCredentialChip value={normalizeCredential(credential)} onEdit={editCredential} />
+            {!judge && (
+              <LockedCredentialChip
+                value={normalizeCredential(credential)}
+                onEdit={editCredential}
+              />
+            )}
             <PasscodeDetailsForm
               displayName={displayName}
               onDisplayNameChange={setDisplayName}
               onSubmit={handlePasscodeSubmit}
               isLoading={isLoading}
-              error={error}
+              error={error || (forScannedCode ? scanned.problem : '')}
+              submitLabel={judge ? 'Start' : 'Continue'}
               needsCaptcha={anonymousPasscodeNeedsCaptcha}
               turnstileSiteKey={turnstileSiteKey}
               turnstileRef={turnstileRef}
               onTokenChange={setCaptchaToken}
               submitDisabled={anonymousPasscodeNeedsCaptcha && !captchaToken}
             />
+            {judge && (
+              <p className="mt-3 text-center text-sm text-muted-foreground">
+                Opens {judge.name}’s classes only.
+              </p>
+            )}
           </>
         ) : codeOnly ? (
           <CodeEntryForm

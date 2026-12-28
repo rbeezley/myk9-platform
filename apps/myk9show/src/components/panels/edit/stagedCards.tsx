@@ -10,15 +10,15 @@ export interface StagedCard {
   node: () => HTMLElement | null;
   /** The first control in the card, to scroll and move focus to. */
   target: () => HTMLElement | null;
-  /** The stored values this card will change, for checks made on the show's own fields. */
-  proposes?: object | undefined;
   /** Why this card cannot be saved as it stands, or null. Holds the whole Save. */
   problem: string | null;
-  /** Written ahead of the show's own fields, for a change the server must see first. */
-  beforeShow: boolean;
+  /** A change on the form that must be saved before this card can be: it is checked against it. */
+  needsSaved?: SavedFirst | undefined;
   /** Writes what the card holds. Rejects when it did not save; the card says why. */
   save: () => Promise<unknown>;
 }
+
+export type SavedFirst = 'entry dates' | 'location';
 
 type ReportCard = (id: string, card: StagedCard | null) => void;
 
@@ -53,11 +53,6 @@ export function blockedCard(cards: StagedCard[]): StagedCard | undefined {
   return cards.find(card => card.problem);
 }
 
-/** What the staged cards will change, to merge over the stored settings. */
-export function proposals(cards: StagedCard[]): object[] {
-  return cards.flatMap(card => (card.proposes ? [card.proposes] : []));
-}
-
 /** Writes every card, one at a time; one that fails does not stop the rest. Returns the failures. */
 export async function saveStagedCards(cards: StagedCard[]): Promise<StagedCard[]> {
   const failed: StagedCard[] = [];
@@ -76,10 +71,8 @@ interface StagedCardOptions {
   label: string;
   save: () => Promise<unknown>;
   problem?: string | null;
-  beforeShow?: boolean;
+  needsSaved?: SavedFirst | undefined;
   name?: 'day-of-off' | undefined;
-  /** Memoize it: a new object each render would report the card again, without end. */
-  proposes?: object | undefined;
 }
 
 /**
@@ -92,9 +85,8 @@ export function useStagedCard({
   label,
   save,
   problem = null,
-  beforeShow = false,
+  needsSaved,
   name,
-  proposes,
 }: StagedCardOptions) {
   const report = useContext(StagedCardsContext);
   const id = useId();
@@ -109,8 +101,7 @@ export function useStagedCard({
       label,
       name,
       problem,
-      beforeShow,
-      proposes,
+      needsSaved,
       node: () => node.current,
       target: () =>
         node.current?.querySelector<HTMLElement>(
@@ -119,7 +110,7 @@ export function useStagedCard({
       save: () => latestSave.current(),
     });
     return () => report(id, null);
-  }, [report, id, dirty, label, name, problem, beforeShow, proposes]);
+  }, [report, id, dirty, label, name, problem, needsSaved]);
   const cardRef = useCallback((element: HTMLElement | null) => {
     node.current = element;
   }, []);

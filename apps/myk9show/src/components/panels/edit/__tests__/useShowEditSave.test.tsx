@@ -12,12 +12,17 @@ import type { ShowEditFormData } from '../ShowEditPanel.types';
 const calls: string[] = [];
 const onSave = vi.fn();
 const askPremiumChoice = vi.fn();
+const personnel = vi.fn();
 const premiumEdited = { current: false };
 
-const card = (label: string, save: () => Promise<unknown>, beforeShow = false): StagedCard => ({
+const card = (
+  label: string,
+  save: () => Promise<unknown>,
+  needsSaved?: StagedCard['needsSaved']
+): StagedCard => ({
   label,
   problem: null,
-  beforeShow,
+  needsSaved,
   node: () => null,
   target: () => null,
   save,
@@ -31,7 +36,7 @@ const opened = { name: 'Heartland', assignedJudges: [] } as unknown as ShowEditF
 const edited = (more: Partial<ShowEditFormData> = {}) =>
   ({ ...opened, name: 'Heartland Classic', ...more }) as ShowEditFormData;
 
-function save(stagedCards: StagedCard[], formData: ShowEditFormData) {
+function save(stagedCards: StagedCard[], formData: ShowEditFormData, personnelDirty = false) {
   const client = new QueryClient();
   const { result } = renderHook(
     () =>
@@ -41,8 +46,8 @@ function save(stagedCards: StagedCard[], formData: ShowEditFormData) {
         askPremiumChoice,
         premiumEditedRef: premiumEdited,
         stagedCards,
-        personnelDirty: false,
-        savePersonnelDraft: vi.fn(),
+        personnelDirty,
+        savePersonnelDraft: personnel,
         showId: 'show-1',
         jumpToSection: vi.fn(),
       }),
@@ -62,51 +67,59 @@ beforeEach(() => {
     calls.push(data.publishExperience ? 'publish' : 'show');
   });
   askPremiumChoice.mockReset();
+  personnel.mockReset();
+  personnel.mockResolvedValue(true);
   premiumEdited.current = false;
 });
 
 describe('useShowEditSave', () => {
-  it('writes the cards before the show, so a premium published with it reads them', async () => {
-    await save([card('Judges', writes('card'))], edited({ publishExperience: true }));
-    expect(calls).toEqual(['card', 'publish']);
+  it('writes the cards and Personnel before a publish, so the premium reads them', async () => {
+    personnel.mockImplementation(async () => {
+      calls.push('officials');
+      return true;
+    });
+    await save([card('Judges', writes('card'))], edited({ publishExperience: true }), true);
+    expect(calls).toEqual(['card', 'officials', 'publish']);
   });
 
-  it('writes a card refused at first again after the show, and only then publishes', async () => {
-    const refusedOnce = vi
-      .fn()
-      .mockRejectedValueOnce(new Error('beyond entry close'))
-      .mockImplementation(async () => {
-        calls.push('card');
-      });
-    await save([card('Waitlist Settings', refusedOnce)], edited({ publishExperience: true }));
-    expect(calls).toEqual(['show', 'card', 'publish']);
-  });
-
-  it('does not publish when a card still will not save', async () => {
+  it('saves and publishes nothing more when a card does not save', async () => {
     const broken = vi.fn().mockRejectedValue(new Error('offline'));
     await expect(
       save([card('Draw period', broken)], edited({ publishExperience: true }))
     ).rejects.toThrow();
-    expect(calls).toEqual(['show']);
+    expect(onSave).not.toHaveBeenCalled();
   });
+
+  it('does not publish when Personnel does not save', async () => {
+    personnel.mockResolvedValue(false);
+    await expect(save([], edited({ publishExperience: true }), true)).rejects.toThrow();
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['entry dates', { entryCloseDate: '2027-04-01' }],
+    ['location', { location: 'New hall' }],
+  ] as const)(
+    'writes nothing when a card needs the new %s saved first',
+    async (needsSaved, change) => {
+      const write = writes('card');
+      await expect(save([card('A card', write, needsSaved)], edited(change))).rejects.toThrow();
+      expect(write).not.toHaveBeenCalled();
+      expect(onSave).not.toHaveBeenCalled();
+    }
+  );
 
   it('asks about the premium before writing anything, and Keep editing writes nothing', async () => {
     premiumEdited.current = true;
     askPremiumChoice.mockResolvedValue('cancel');
-    const dayOfOff = writes('day-of-off');
+    const write = writes('card');
     await expect(
       save(
-        [card('Day-of entries', dayOfOff, true)],
+        [card('Venue Wi-Fi', write)],
         edited({ generatedPremium: {} as ShowEditFormData['generatedPremium'] })
       )
     ).rejects.toThrow();
-    expect(dayOfOff).not.toHaveBeenCalled();
-    expect(onSave).not.toHaveBeenCalled();
-  });
-
-  it('leaves the show unsaved when a change that must land first does not', async () => {
-    const broken = vi.fn().mockRejectedValue(new Error('offline'));
-    await expect(save([card('Day-of entries', broken, true)], edited())).rejects.toThrow();
+    expect(write).not.toHaveBeenCalled();
     expect(onSave).not.toHaveBeenCalled();
   });
 });

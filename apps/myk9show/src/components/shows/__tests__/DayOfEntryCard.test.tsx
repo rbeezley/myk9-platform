@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { render } from '@/test/utils/testUtils';
 import { DayOfEntryCard } from '../DayOfEntryCard';
@@ -214,6 +214,7 @@ describe('DayOfEntryCard', () => {
     await userEvent.tab();
     expect(await screen.findByText(/has to end before the first trial day/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
+    await act(() => new Promise(resolve => setTimeout(resolve, 0)));
     expect(mockUpdate).not.toHaveBeenCalled();
   });
 
@@ -229,6 +230,7 @@ describe('DayOfEntryCard', () => {
     await userEvent.tab();
     expect(await screen.findByText(/has to end before the first trial day/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
+    await act(() => new Promise(resolve => setTimeout(resolve, 0)));
     expect(mockUpdate).not.toHaveBeenCalled();
 
     // Switching off removes the field and its message; switching back on starts clean.

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { screen, fireEvent, waitFor } from '@testing-library/react';
+import { act, screen, fireEvent, waitFor } from '@testing-library/react';
 import { render } from '@/test/utils/testUtils';
 import { DrawHeldField, drawHeldProblem } from '../DrawHeldField';
 import type { DrawHeldSettings } from '../useWaitListSwitch';
@@ -38,8 +38,9 @@ function renderField(stored: DrawHeldSettings = empty) {
 const saveButton = () => screen.getByRole('button', { name: 'Save Changes' });
 
 /** The panel leaves Save on and refuses the click, writing nothing. */
-function expectSaveRefused() {
+async function expectSaveRefused() {
   fireEvent.click(saveButton());
+  await act(() => new Promise(resolve => setTimeout(resolve, 0)));
   expect(mockUpdate).not.toHaveBeenCalled();
 }
 
@@ -115,10 +116,10 @@ describe('DrawHeldField (MYK9-3071)', () => {
     );
   });
 
-  it('refuses a place over 200 characters', () => {
+  it('refuses a place over 200 characters', async () => {
     renderField();
     fireEvent.change(screen.getByLabelText('Draw place'), { target: { value: 'x'.repeat(201) } });
-    expectSaveRefused();
+    await expectSaveRefused();
     expect(screen.getByRole('alert')).toHaveTextContent(/200 characters/);
   });
 
@@ -130,17 +131,17 @@ describe('DrawHeldField (MYK9-3071)', () => {
     expect(await screen.findByText(/Couldn't save the draw details/)).toBeInTheDocument();
   });
 
-  it('keeps a half-typed time blocking Save after the day is edited (agy PR 5342)', () => {
+  it('keeps a half-typed time blocking Save after the day is edited (agy PR 5342)', async () => {
     renderField({ on: '2027-03-02', time: '19:00', place: null });
     const time = screen.getByLabelText('Draw time') as HTMLInputElement;
     const day = screen.getByLabelText('When and where the draw is held') as HTMLInputElement;
     // A half-typed time reads as empty with badInput.
     Object.defineProperty(time, 'validity', { value: { badInput: true }, configurable: true });
     fireEvent.change(time, { target: { value: '' } });
-    expectSaveRefused();
+    await expectSaveRefused();
     // Editing the day (valid) must not clear the time's problem.
     fireEvent.change(day, { target: { value: '2027-03-03' } });
-    expectSaveRefused();
+    await expectSaveRefused();
     expect(screen.getByRole('alert')).toHaveTextContent(/whole date and time/);
   });
 

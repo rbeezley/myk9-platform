@@ -6,7 +6,7 @@ import { savedMessage } from './panelSaveErrors';
 import { PersonnelDraftProvider, usePersonnelDraftState } from './usePersonnelDraft';
 import { useAskBeforeLeaving } from './useAskBeforeLeaving';
 import type { PanelLeaveControl } from './usePanelLeaveControl';
-import { proposals, StagedCardsContext, useStagedCardList } from './stagedCards';
+import { StagedCardsContext, useStagedCardList } from './stagedCards';
 import { usePremiumPublishPrompt } from './usePremiumPublishPrompt';
 import type { ShowEditPanelProps, ShowEditFormData } from './ShowEditPanel.types';
 import { showToFormData } from './ShowEditPanel.helpers';
@@ -163,14 +163,12 @@ const ShowEditPanelSession: React.FC<
   const dayOfEntry = useQuery(dayOfEntrySettingsQueryOptions(showId)).data;
   // MYK9-3070: and a random-draw show cannot keep entries open for less than 7 days before its draw.
   const drawSettings = useQuery(waitListSettingsQueryOptions(showId)).data;
-  // ...as they will be after this Save, so a card changed with the dates is checked with them.
-  const drawAfterSave = drawSettings && Object.assign({}, drawSettings, ...proposals(stagedCards));
   // Once the draw has run the window is a record: the database stops checking it, and so does this form.
   const drawRan =
     useQuery({
       queryKey: drawStateKey(showId),
       queryFn: () => readDrawState(showId),
-      enabled: drawAfterSave?.entryMethod === 'random_draw',
+      enabled: drawSettings?.entryMethod === 'random_draw',
     }).data?.run != null;
   // Day-of entries being turned off by this Save is written first, so it no longer holds the close.
   const turningDayOfOff = stagedCards.some(card => card.name === 'day-of-off');
@@ -182,10 +180,10 @@ const ShowEditPanelSession: React.FC<
           turningDayOfOff ? undefined : dayOfEntry,
           openedFormData
         ),
-        drawAfterSave && { ...drawAfterSave, drawRan },
+        drawSettings && { ...drawSettings, drawRan },
         openedFormData
       ),
-    [initialShowData?.status, openedFormData, turningDayOfOff, dayOfEntry, drawAfterSave, drawRan]
+    [initialShowData?.status, openedFormData, turningDayOfOff, dayOfEntry, drawSettings, drawRan]
   );
 
   const { handleSave, saving } = useShowEditSave({

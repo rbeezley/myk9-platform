@@ -33,7 +33,8 @@ export function DayOfEntryCard({ showId }: { showId: string }) {
     dirty,
     label: 'Day-of entries',
     // Turning it off goes first: a close date moved in the same Save is allowed only once it is off.
-    ...(dirty && !checked && { name: 'day-of-off', beforeShow: true }),
+    // Turning it off is what lets the entry close move, so that may be saved together with it.
+    ...(dirty && !checked ? { name: 'day-of-off' } : { needsSaved: 'entry dates' }),
     save: async () => {
       await control.save(checked);
       setDraft(null);

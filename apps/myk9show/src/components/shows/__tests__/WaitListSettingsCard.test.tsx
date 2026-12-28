@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { screen, fireEvent, waitFor } from '@testing-library/react';
+import { act, screen, fireEvent, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { render, createTestQueryClient } from '@/test/utils/testUtils';
 import { judgeDayCapacityKey } from '@/hooks/queries/useJudgeDayCapacity';
@@ -71,8 +71,9 @@ function makeRow(overrides: Record<string, unknown> = {}) {
 // ---------------------------------------------------------------------------
 
 /** The panel leaves Save on and refuses the click, writing nothing. */
-function expectSaveRefused() {
+async function expectSaveRefused() {
   fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
+  await act(() => new Promise(resolve => setTimeout(resolve, 0)));
   expect(mockUpdate).not.toHaveBeenCalled();
 }
 
@@ -169,7 +170,7 @@ describe('WaitListSettingsCard', () => {
     fireEvent.change(screen.getByLabelText('Judge Daily Capacity'), { target: { value: '150' } });
     expect(screen.getByRole('button', { name: 'Save Changes' })).toBeEnabled();
     fireEvent.change(screen.getByLabelText('Waitlist closes'), { target: { value: '2027-03-01' } });
-    expectSaveRefused();
+    await expectSaveRefused();
     expect(screen.getByText(/cannot stay open after entries close/)).toBeVisible();
   });
 
@@ -191,7 +192,7 @@ describe('WaitListSettingsCard', () => {
     fireEvent.change(screen.getByLabelText('Judge Daily Capacity'), { target: { value: '150' } });
     expect(screen.getByRole('button', { name: 'Save Changes' })).toBeEnabled();
     fireEvent.change(screen.getByLabelText('Waitlist closes'), { target: { value: '2027-02-20' } });
-    expectSaveRefused();
+    await expectSaveRefused();
     fireEvent.change(screen.getByLabelText('Waitlist closing time'), {
       target: { value: '11:00' },
     });
@@ -207,7 +208,7 @@ describe('WaitListSettingsCard', () => {
     await waitFor(() => expect(screen.getByLabelText('Waitlist size')).toBeInTheDocument());
     await waitFor(() => expect(screen.getByLabelText('Judge Daily Capacity')).toHaveValue(125));
     fireEvent.change(screen.getByLabelText('Waitlist size'), { target: { value: '0' } });
-    expectSaveRefused();
+    await expectSaveRefused();
     expect(screen.getByText(/whole number of 1 or more/)).toBeVisible();
   });
 
@@ -533,6 +534,9 @@ describe('WaitListSettingsCard', () => {
       await waitFor(() =>
         expect(screen.getByRole('button', { name: 'Save Changes' })).toBeDisabled()
       );
+      // And a later edit is staged again.
+      fireEvent.change(screen.getByLabelText('Judge Daily Capacity'), { target: { value: '175' } });
+      expect(screen.getByRole('button', { name: 'Save Changes' })).toBeEnabled();
     });
   });
 
@@ -714,7 +718,7 @@ describe('WaitListSettingsCard', () => {
       await waitFor(() => expect(screen.getByLabelText('Judge Daily Capacity')).toHaveValue(125));
       await user.click(screen.getByRole('combobox', { name: 'Mail-In Reservation Strategy' }));
       await user.click(await screen.findByRole('option', { name: 'Fixed Count' }));
-      expectSaveRefused();
+      await expectSaveRefused();
       fireEvent.change(screen.getByLabelText('Reserved Spots'), { target: { value: '5' } });
       expect(screen.getByRole('button', { name: 'Save Changes' })).toBeEnabled();
     });

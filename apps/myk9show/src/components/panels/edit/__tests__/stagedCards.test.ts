@@ -10,7 +10,6 @@ function card(label: string, node: HTMLElement, save = vi.fn().mockResolvedValue
     node: () => node,
     target: () => null,
     problem: null,
-    beforeShow: false,
     save,
   } satisfies StagedCard;
 }

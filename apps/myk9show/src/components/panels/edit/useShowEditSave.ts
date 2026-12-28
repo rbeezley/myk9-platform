@@ -4,7 +4,13 @@ import { notifications } from '@/lib/notifications';
 import { drawStateKey } from '@/components/shows/drawState';
 import { waitListSettingsKey } from '@/components/shows/useWaitListSwitch';
 import { PanelSaveHandledError } from './panelSaveErrors';
-import { blockedCard, inPageOrder, saveStagedCards, type StagedCard } from './stagedCards';
+import {
+  blockedCard,
+  inPageOrder,
+  saveStagedCards,
+  type SavedFirst,
+  type StagedCard,
+} from './stagedCards';
 import { changedShowSaveData, hasShowChanges } from './ShowEditPanel.helpers';
 import type { ShowEditFormData, ShowEditSaveData } from './ShowEditPanel.types';
 import type { ShowEditTab } from '@/components/shows/showEditRoutes';
@@ -22,11 +28,26 @@ interface ShowEditSaveOptions {
   jumpToSection: (section: ShowEditTab) => void;
 }
 
+/** The form fields a card's write is checked against, by what the card says it needs saved. */
+const SAVED_FIRST_FIELDS = {
+  'entry dates': [
+    'startDate',
+    'endDate',
+    'entryOpenDate',
+    'entryOpenTime',
+    'entryCloseDate',
+    'entryCloseTime',
+  ],
+  location: ['location'],
+} as const satisfies Record<SavedFirst, readonly (keyof ShowEditFormData)[]>;
+
 /**
  * Edit show's one Save Changes (MYK9-3697). In order: anything that would refuse the Save, the
- * premium question, the cards, the show's own fields, Personnel. A card the server refuses before
- * the show's new dates are saved is written again after them. A premium is published only once
- * every card it prints has saved. `saving` holds the form still while the writes run.
+ * premium question, the cards, the show's own fields, Personnel (ahead of the show when it is
+ * publishing). The first of these that does not
+ * save stops the rest, so a premium published with the show reads everything it prints. A card
+ * that is checked against a date or location still unsaved on the form is refused up front: it is
+ * saved in a second step. `saving` holds the form still while the writes run.
  */
 export function useShowEditSave({
   onSave,
@@ -62,16 +83,15 @@ export function useShowEditSave({
     [onSave, askPremiumChoice, premiumEditedRef]
   );
 
-  /** `publish: false` saves the fields and leaves the publication for a later call. */
   const saveShow = useCallback(
-    async (formData: ShowEditFormData, choice: PremiumPublishChoice | null, publish = true) => {
+    async (formData: ShowEditFormData, choice: PremiumPublishChoice | null) => {
       const baseline = savedShowDataRef.current;
       // Nothing changed: nothing to save.
       if (!hasShowChanges(baseline, formData) || !onSave) return;
       const changes = changedShowSaveData(baseline, formData);
-      if (choice === 'publish' || formData.publishExperience) {
-        await onSave({ ...changes, publishExperience: publish });
-        if (publish) savedShowDataRef.current = formData;
+      if (choice === 'publish') {
+        await onSave({ ...changes, publishExperience: true });
+        savedShowDataRef.current = formData;
         return;
       }
       if (choice !== 'discard') {
@@ -120,31 +140,36 @@ export function useShowEditSave({
       // Refused before anything is written.
       const blocked = blockedCard(cards);
       if (blocked) showCard(blocked, `${blocked.label}: ${blocked.problem}`);
+      const saved = savedShowDataRef.current;
+      for (const card of cards) {
+        const need = card.needsSaved;
+        if (need && SAVED_FIRST_FIELDS[need].some(key => formData[key] !== saved[key])) {
+          showCard(card, `Save the new ${need} first, then change ${card.label}.`);
+        }
+      }
 
       setSaving(true);
       try {
         const choice = await premiumChoice(formData);
-        // Turning something off that would hold the show's own save: it must land first.
-        notSaved(await saveStagedCards(cards.filter(card => card.beforeShow)));
-        const refused = await saveStagedCards(cards.filter(card => !card.beforeShow));
-        const publishing = choice === 'publish' || Boolean(formData.publishExperience);
-        await saveShow(formData, choice, !(publishing && refused.length > 0));
-        // MYK9-3070: the draw settings read the entry window too; refresh them so the draw period
-        // field checks against the dates just saved, not the ones from up to five minutes ago.
-        void queryClient.invalidateQueries({ queryKey: waitListSettingsKey(showId) });
-        void queryClient.invalidateQueries({ queryKey: drawStateKey(showId) });
-        const stillRefused = await saveStagedCards(refused);
-        if (publishing && refused.length > 0 && stillRefused.length === 0) {
-          await saveShow(formData, choice);
-        }
-        if (personnelDirty && !(await savePersonnelDraft())) {
+        notSaved(await saveStagedCards(cards));
+        // Officials are printed in what a publish sends out, so they go ahead of it; otherwise
+        // the show's own fields save first (MYK9-2642).
+        const savePersonnel = async () => {
+          if (!personnelDirty || (await savePersonnelDraft())) return;
           jumpToSection('personnel');
           notifications.error(
             'Some officials or committee changes were not saved. See the Officials section.'
           );
           throw new PanelSaveHandledError();
-        }
-        notSaved(stillRefused);
+        };
+        const publishing = choice === 'publish' || Boolean(formData.publishExperience);
+        if (publishing) await savePersonnel();
+        await saveShow(formData, choice);
+        // MYK9-3070: the draw settings read the entry window too; refresh them so the draw period
+        // field checks against the dates just saved, not the ones from up to five minutes ago.
+        void queryClient.invalidateQueries({ queryKey: waitListSettingsKey(showId) });
+        void queryClient.invalidateQueries({ queryKey: drawStateKey(showId) });
+        if (!publishing) await savePersonnel();
       } finally {
         setSaving(false);
       }

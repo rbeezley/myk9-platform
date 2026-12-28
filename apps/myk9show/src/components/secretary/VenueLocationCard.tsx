@@ -56,6 +56,7 @@ export function VenueLocationCard({ showId }: VenueLocationCardProps) {
   const { cardRef, inPanel } = useStagedCard({
     dirty: isDirty,
     label: 'Venue Map Pin',
+    needsSaved: 'location',
     save: () => writePin(),
   });
 

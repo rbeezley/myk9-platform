@@ -850,6 +850,23 @@ describe('SmartSignInPage', () => {
       scan();
 
       expect(await screen.findByText('That code did not work.')).toBeInTheDocument();
+      expect(screen.getByTestId('passcode-continue-button')).toBeDisabled();
+      expect(screen.getByRole('button', { name: /edit/i })).toBeEnabled();
+    });
+
+    it('offers Try again, never a join, when the code could not be checked', async () => {
+      const user = userEvent.setup();
+      validatePasscodeMock.mockResolvedValueOnce({
+        ok: false,
+        kind: 'error',
+        message: 'No signal.',
+      });
+      validatePasscodeMock.mockResolvedValue(judgeCode);
+      scan();
+
+      await user.click(await screen.findByRole('button', { name: 'Try again' }));
+      expect(await screen.findByRole('button', { name: 'Start' })).toBeEnabled();
+      expect(startAnonymousRingsideSessionMock).not.toHaveBeenCalled();
     });
 
     it('holds the button until the lookup says whose code it is', async () => {
@@ -886,16 +903,8 @@ describe('SmartSignInPage', () => {
 
       expect(screen.getByTestId('credential-input')).toHaveValue('j4x8p');
       expect(screen.queryByTestId('passcode-continue-button')).not.toBeInTheDocument();
-    });
-
-    it('names the judge before a signed-in account joins', async () => {
-      const user = userEvent.setup();
-      mockUser = { id: 'user-1' };
-      validatePasscodeMock.mockResolvedValue(judgeCode);
-      scan();
-
-      await user.click(screen.getByRole('button', { name: 'Continue' }));
-      expect(await screen.findByText(/score for Judge Pat Morgan\?/)).toBeInTheDocument();
+      // A preview would use a second sign-in attempt for an answer nobody sees.
+      expect(validatePasscodeMock).not.toHaveBeenCalled();
     });
 
     it('names the judge to a phone that already holds a code session, without joining', async () => {

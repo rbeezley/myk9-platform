@@ -18,6 +18,7 @@ import {
   type PendingPasscode,
   EMPTY_PASSWORD_COPY,
   INVALID_COPY,
+  SCAN_GATE_LABEL,
 } from './SmartSignInPage.helpers';
 import { AlreadySignedInCard } from './AlreadySignedInCard';
 import { SignInCredentialForm } from './SignInCredentialForm';
@@ -96,8 +97,7 @@ const SmartSignInPage: React.FC<SmartSignInPageProps> = ({ passcodeOnly = false 
   } = useAuthContext();
   const setGrant = useRingsideGrantStore(state => state.setGrant);
 
-  // Used once: a later visit starts with an empty field.
-  useEffect(() => clearHandedOffPasscode(), []);
+  useEffect(() => clearHandedOffPasscode(), []); // Used once: a later visit starts empty.
 
   const isLoading = loading || authLoading;
   const kind = useMemo(() => classifyCredential(credential), [credential]);
@@ -111,16 +111,13 @@ const SmartSignInPage: React.FC<SmartSignInPageProps> = ({ passcodeOnly = false 
   // MYK9-3705: a scanned or carried code opens on the name step, but an account must not: that
   // step joins anonymously, which would replace their session.
   const onNameStep = step === 'passcode' && !hasAccount;
-  const scanned = useScannedCode(handedOff);
-  const forScannedCode = onNameStep && credential === handedOff;
-  const judge = forScannedCode ? scanned.judge : null;
-  const lookingUp = forScannedCode && scanned.pending;
+  const toCheck = !authLoading && onNameStep && credential === handedOff ? handedOff : null;
+  const { gate, judge, problem, retry } = useScannedCode(toCheck);
   const signInReturnTo = useMemo(() => getSignInReturnTo(searchParams), [searchParams]);
   // A replaced code lands on /sign-in (the ringside gate's redirect); show code entry there.
   const replacedAtRingside = replaced && !hasAccount && signInReturnTo.startsWith('/at-show');
   const codeOnly = passcodeOnly || replacedAtRingside;
   const validCredential = codeOnly ? kind === 'passcode' : kind === 'email' || kind === 'passcode';
-  // The first step commits a branch, not its requirements (the passcode step owns the CAPTCHA).
   const canContinue = validCredential;
   const signUpPath = useMemo(
     () =>
@@ -223,7 +220,6 @@ const SmartSignInPage: React.FC<SmartSignInPageProps> = ({ passcodeOnly = false 
           showName: result.showName,
           role: result.role,
           passcode: normalizedCredential,
-          ...(result.judgeName ? { judgeName: result.judgeName } : {}),
           // An exhibitor code is not a staff code; it keeps the ordinary confirmation.
           needsSignOut:
             result.role !== 'exhibitor' &&
@@ -272,7 +268,8 @@ const SmartSignInPage: React.FC<SmartSignInPageProps> = ({ passcodeOnly = false 
   const handlePasscodeSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     // Enter from the name field gets past a disabled button.
-    if (isLoading || lookingUp || submissionPendingRef.current) return;
+    if (isLoading || submissionPendingRef.current) return;
+    if (gate !== 'open') return gate === 'retry' ? retry() : undefined;
     if (anonymousPasscodeNeedsCaptcha && !captchaToken) return;
     setError('');
     setLoading(true);
@@ -406,13 +403,17 @@ const SmartSignInPage: React.FC<SmartSignInPageProps> = ({ passcodeOnly = false 
               onDisplayNameChange={setDisplayName}
               onSubmit={handlePasscodeSubmit}
               isLoading={isLoading}
-              error={error || (forScannedCode ? scanned.problem : '')}
-              submitLabel={judge ? 'Start' : lookingUp ? 'Checking…' : 'Continue'}
-              needsCaptcha={anonymousPasscodeNeedsCaptcha}
+              error={error || problem}
+              submitLabel={judge ? 'Start' : SCAN_GATE_LABEL[gate]}
+              needsCaptcha={anonymousPasscodeNeedsCaptcha && gate === 'open'}
               turnstileSiteKey={turnstileSiteKey}
               turnstileRef={turnstileRef}
               onTokenChange={setCaptchaToken}
-              submitDisabled={lookingUp || (anonymousPasscodeNeedsCaptcha && !captchaToken)}
+              submitDisabled={
+                gate === 'wait' ||
+                gate === 'shut' ||
+                (gate === 'open' && anonymousPasscodeNeedsCaptcha && !captchaToken)
+              }
             />
             {judge && (
               <ScannedJudgeNote
@@ -486,7 +487,6 @@ const SmartSignInPage: React.FC<SmartSignInPageProps> = ({ passcodeOnly = false 
           showName={pending.showName}
           role={pending.role}
           passcode={pending.passcode}
-          judgeName={pending.judgeName}
           needsSignOut={pending.needsSignOut}
           isJoining={isJoining}
           onConfirm={handleConfirmJoin}

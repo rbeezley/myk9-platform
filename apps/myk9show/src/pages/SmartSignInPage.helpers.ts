@@ -136,11 +136,17 @@ export type PendingPasscode = {
   showName: string;
   role: RingsideRole;
   passcode: string;
-  /** MYK9-3705: whose judge code it is, when the server names one. */
-  judgeName?: string;
   /** MYK9-3677: the signed-in account cannot work this show, so a staff code needs a sign-out. */
   needsSignOut: boolean;
 };
+
+/** MYK9-3705: the join button under a scanned code, until the judge is named. */
+export const SCAN_GATE_LABEL = {
+  open: 'Continue',
+  wait: 'Checking…',
+  retry: 'Try again',
+  shut: 'Continue',
+} as const;
 
 export const INVALID_COPY =
   'That doesn’t look like an email or a show passcode. Passcodes are 5 characters and start with a letter. For example, aa260.';

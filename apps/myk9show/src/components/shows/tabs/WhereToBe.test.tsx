@@ -316,7 +316,7 @@ describe('WhereToBe', () => {
       />
     );
     expect(screen.getByText('Order not set yet')).toBeInTheDocument();
-    expect(screen.getByText('Scored')).toBeInTheDocument();
+    expect(screen.getByText('Done')).toBeInTheDocument();
     expect(screen.queryByText(/\bup\b/)).not.toBeInTheDocument();
   });
 

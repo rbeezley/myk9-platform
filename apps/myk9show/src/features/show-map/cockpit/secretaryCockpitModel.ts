@@ -437,6 +437,8 @@ export function buildSecretaryCockpitModel(
   const attentionCountByClass = buildAttentionCountByClass(allAttention);
   const labelOf = buildCockpitClassLabelResolver(snapshot.classes);
 
+  const attentionLabelsByClass = buildAttentionLabelsByClass(allAttention);
+
   return {
     day: {
       selected: selectedDay,
@@ -448,15 +450,16 @@ export function buildSecretaryCockpitModel(
     attention: openAttention(allAttention),
     // Every Class scheduled today, unfiltered; `trialGroups` is a filtered slice of these rows and
     // the Filter menu's counts run them through the same predicate (MYK9-812, MYK9-1785).
-    daySchedule: dayClasses.map(cls =>
-      toScheduledClass(
+    daySchedule: dayClasses.map(cls => ({
+      ...toScheduledClass(
         cls,
         labelOf(cls),
         snapshot.timeZone,
         attentionCountByClass.get(cls.id) ?? 0,
         snapshot.checklistInUse
-      )
-    ),
+      ),
+      attentionLabels: attentionLabelsByClass.get(cls.id) ?? [],
+    })),
     trialGroups: buildTrialGroups(
       snapshot,
       multiDayScope ? selectedDay : null,
@@ -465,7 +468,7 @@ export function buildSecretaryCockpitModel(
       state,
       scopeTrials,
       attentionCountByClass,
-      buildAttentionLabelsByClass(allAttention),
+      attentionLabelsByClass,
       labelOf
     ),
     focusUnavailable,

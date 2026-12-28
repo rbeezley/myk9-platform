@@ -63,7 +63,7 @@ describe('AtShowMyEntriesToday — status badge falls back to the staff-grade la
     ['at-gate', 'At gate'],
     ['come-to-gate', 'Come to gate'],
     ['in-ring', 'In the ring'],
-    ['completed', 'Scored'],
+    ['completed', 'Done'],
   ] as const)('shows "%s" as "%s", not a misleading "not checked in"', async (status, label) => {
     const { container } = render(
       <AtShowMyEntriesToday
@@ -116,7 +116,7 @@ describe('AtShowMyEntriesToday — own result on the existing row (MYK9-1026)', 
       />
     );
 
-  it('shows a released Q and time beside Scored, with no preliminary label', async () => {
+  it('shows a released Q and time beside Done, with no preliminary label', async () => {
     renderToday([
       entry({
         dogName: 'Ranger',
@@ -128,7 +128,7 @@ describe('AtShowMyEntriesToday — own result on the existing row (MYK9-1026)', 
       }),
     ]);
 
-    expect(await screen.findByText('Scored')).toBeInTheDocument();
+    expect(await screen.findByText('Done')).toBeInTheDocument();
     expect(screen.getByText('Qualified, 0:58.00, 2nd of 14')).toBeInTheDocument();
     expect(screen.queryByText(/preliminary/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/fault/i)).not.toBeInTheDocument();
@@ -164,7 +164,7 @@ describe('AtShowMyEntriesToday — own result on the existing row (MYK9-1026)', 
       }),
     ]);
 
-    expect(await screen.findByText('Scored')).toBeInTheDocument();
+    expect(await screen.findByText('Done')).toBeInTheDocument();
     expect(screen.queryByText(/fault/i)).not.toBeInTheDocument();
   });
 
@@ -182,7 +182,7 @@ describe('AtShowMyEntriesToday — own result on the existing row (MYK9-1026)', 
       />
     );
 
-    expect(screen.getByText('Scored')).toBeInTheDocument();
+    expect(screen.getByText('Done')).toBeInTheDocument();
     expect(screen.queryByText('Q')).not.toBeInTheDocument();
     expect(screen.queryByText(/58\.0s/)).not.toBeInTheDocument();
   });

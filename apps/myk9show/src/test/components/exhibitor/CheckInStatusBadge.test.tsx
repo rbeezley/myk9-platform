@@ -45,7 +45,7 @@ describe('CheckInStatusBadge', () => {
       { status: 'at-gate', label: 'At Gate' },
       { status: 'come-to-gate', label: 'Come to Gate' },
       { status: 'in-ring', label: 'In Ring' },
-      { status: 'completed', label: 'Scored' },
+      { status: 'completed', label: 'Done' },
     ];
 
     for (const { status, label } of statuses) {

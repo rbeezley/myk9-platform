@@ -107,7 +107,7 @@ test('canonical queue positions and state-only controls agree across roles (MYK9
           if (scenario.name === 'completed') {
             await expect(secRow.getByTestId('class-entry-result')).toContainText('Q');
             await expect(ringRow.getByText('Q', { exact: true })).toBeVisible();
-            await expect(ownRow.getByText('Scored', { exact: true })).toBeVisible();
+            await expect(ownRow.getByText('Done', { exact: true })).toBeVisible();
             // The class is scored but not posted: MYK9-2709 holds the result back (MYK9-2808).
             await expect(ownRow.getByTestId('at-show-my-entry-withheld')).toHaveText(
               'Results not posted yet'

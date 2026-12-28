@@ -546,7 +546,14 @@ describe('useDogStoreCompat.updateDog — breed survives the local re-map', () =
     expect(networkCalled).toBe(false);
   });
 
-  it('reports no breed for a dog that genuinely has no registration', async () => {
+  it('reports no breed for an unregistered dog with none stored', async () => {
+    mockGetReplicatedDogById.mockResolvedValue({
+      id: 'dog-1',
+      name: 'Ziva',
+      callName: 'Ziva',
+      breed: '',
+      ownerId: 'person-1',
+    });
     mockDogsQueryData.mockReturnValue([
       { id: 'dog-1', name: 'Ziva', call_name: 'Ziva', owner_id: 'person-1', registrations: [] },
     ]);
@@ -604,8 +611,9 @@ describe('useDogStoreCompat.updateDog — breed survives the local re-map', () =
 
     expect(updated?.callName).toBe('Zee');
     expect(updated?.registrations).toEqual([]);
-    expect(updated?.breed).toBe('');
-    expect(getDogBreedLabel(updated!)).toBe(BREED_NOT_SET);
+    // MYK9-3694: with no registration left, the breed stored on the dog shows
+    // (owner, 2026-12-28). It is the dog row's value, not the cached registration.
+    expect(getDogBreedLabel(updated!)).toBe('Belgian Malinois');
   });
 
   it('keeps the cached registration when the dog-list registration read is incomplete', async () => {

@@ -86,4 +86,14 @@ describe('getDogRegisteredName', () => {
   it('treats blank registration names as absent', () => {
     expect(getDogRegisteredName({ registrations: [{ registered_name: '  ' }] })).toBeNull();
   });
+
+  it('shows the breed typed for a dog with no registration, until it has one (MYK9-3694)', () => {
+    expect(getDogBreedLabel({ unregisteredBreed: 'Aussie mix', registrations: [] })).toBe(
+      'Aussie mix'
+    );
+    expect(
+      getDogBreedLabel({ unregisteredBreed: 'Aussie mix', registrations: [{ breed: 'Poodle' }] })
+    ).toBe('Poodle');
+    expect(getDogBreedLabel({ unregisteredBreed: '', registrations: [] })).toBe(BREED_NOT_SET);
+  });
 });

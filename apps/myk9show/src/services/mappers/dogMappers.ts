@@ -306,10 +306,18 @@ export const mapDatabaseToDog = (dbDog: Record<string, unknown>): Dog => {
     : [];
 
   // Breed belongs to a registration, not to the dog. This is a generic surface
-  // (no organization in context), so the primary registration answers — and an
-  // unregistered dog has no breed rather than a guessed one. Callers render the
-  // absence via `getDogBreedLabel`; nothing substitutes a value.
+  // (no organization in context), so the primary registration answers. A dog with
+  // no registration has only the breed someone typed for it (MYK9-3694), never a
+  // guessed one. Callers render an absence via `getDogBreedLabel`.
   const identity = resolveDogIdentity(registrationRows as DogRegistrationLike[]);
+
+  // MYK9-3694: only a list that was read and is empty makes a dog unregistered.
+  const unregisteredBreed =
+    Array.isArray(dbDog.registrations) &&
+    registrationRows.length === 0 &&
+    dbDog.registrations_read_complete !== false
+      ? ((dbDog.breed as string | null) ?? '')
+      : undefined;
 
   return {
     id: dbDog.id as string,
@@ -320,13 +328,8 @@ export const mapDatabaseToDog = (dbDog: Record<string, unknown>): Dog => {
     // that lives on `dog_registrations`, resolved via `@/features/dogs/identity`.
     name: ((dbDog.name as string | null) ?? (dbDog.call_name as string | null) ?? '') as string,
     callName: (dbDog.call_name as string) || (dbDog.name as string), // Use call_name if available, fallback to name
-    breed: identity.breed ?? '',
-    // Only for a list that was read and is empty; an unread one says nothing.
-    ...(Array.isArray(dbDog.registrations) &&
-    registrationRows.length === 0 &&
-    dbDog.registrations_read_complete !== false
-      ? { unregisteredBreed: (dbDog.breed as string | null) ?? '' }
-      : {}),
+    breed: identity.breed ?? unregisteredBreed ?? '',
+    ...(unregisteredBreed !== undefined ? { unregisteredBreed } : {}),
     birthDate: dateOfBirth ?? undefined,
     dateOfBirth: dateOfBirth ?? undefined, // Also set dateOfBirth for backward compatibility
     sex: sex ?? 'male', // Default to male if not set (required field)

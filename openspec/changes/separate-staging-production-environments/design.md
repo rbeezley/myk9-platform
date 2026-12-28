@@ -12,10 +12,13 @@ Checked 2026-12-26:
 
 1. Two databases. Today's project stays production. The development site never points at it.
 2. The recovery-drill project is kept as development (about $10 a month).
-3. Refresh is one way and scrubbed before use. Stripe test keys; no real email or texts.
+3. Refresh is one way and scrubbed before use. Stripe test keys; no real email or texts (narrowed by 8 below: email to approved testers).
 4. No production deploys Friday evening to Monday morning unless the owner types an approval. Emergency: lost data, payments or scoring.
 
 5. Plan approved, with the weekend rule starting 2027-01-22 (decision card, 2026-12-26).
+6. 2026-12-28: build now rather than after the Stripe cutover. The database still comes from the 2027-01-02 drill, and drill 3 must pass before it is relied on.
+7. 2026-12-28: outside testers use the development site. It starts with made-up shows, not a copy of production.
+8. 2026-12-28 (decision card): testers get in with invite-only sign-in, not Vercel's login, a private link or a shared password.
 
 ### Technical
 
@@ -25,8 +28,9 @@ Checked 2026-12-26:
 - **Tested-commit gate, all three paths.** Production front end, `db push` and `functions deploy` each run from a clean checkout of one SHA, and refuse it unless it has a successful development record and the operator's `tested` confirmation. The record lists the SHA, the migrations applied and the functions deployed. Newer `main` commits never ride along.
 - **Weekend gate.** One script computes the window in `America/Chicago`. The workflow, and the `db push` and `functions deploy` paths, call it. Outside the window it passes; inside it requires the owner's approval text and records it. It cannot prove who typed it: agents may pass only words the owner typed. The show freezes (MYK9-3239) still apply on top and are not changed.
 - **Weekend window: Friday 18:00 to Monday 06:00.** Our reading of "evening" and "morning". Owner may change it.
-- **Sign-in only.** Vercel Authentication, Standard Protection, available on all plans. Verify on the real domain that a signed-out visitor is refused, and that `noindex` is sent.
-- **One way in.** Production data exists in the development project only as the output of the refresh command. That includes the first load: the 2027-01-02 drill empties the kept project the same day, and it stays empty until the refresh exists.
+- **Invite-only, no wall in front.** `dev.myk9show.com` gets a Vercel Deployment Protection Exception; other preview URLs stay protected. Sign-up is closed in the development project's Auth settings, so only accounts we create can sign in. Signed-out visitors can read the public pages, which hold made-up shows only. `noindex` is sent. This holds only while the data is made up: a plan to load production data must close the site first.
+- **Email allowlist in the shared sender.** On any hosted project other than production, `resendEmail.ts` sends only to addresses in the `EMAIL_ALLOWLIST` secret; with none, nothing is sent. Both copies of the sender stay identical.
+- **One way in for production data.** Production data exists in the development project only as the output of the refresh command. The 2027-01-02 drill empties the kept project the same day. It is then loaded with made-up shows (`supabase/seed-demo.sql`) and tester accounts, never a copy of production.
 - **Refresh by export restore, not dashboard clone.** The clone copies scheduled jobs and one ran on 2026-09-07. The export path leaves jobs and secrets behind and keeps the project's URL and keys.
 - **Scrub runs inside the restore transaction**, before `COMMIT`, so an unscrubbed copy is never readable. It rewrites Auth, identity and contact emails and phones; deletes sessions, refresh tokens, one-time and recovery tokens, MFA factors, flow state and the Auth audit log; clears password hashes; and clears queued email/SMS and push subscriptions. Allowlisted testers keep their accounts and get a development-only password. It fails, rolling the restore back, if a column that looks like a contact or credential field is not classified. Names and addresses remain, as the owner was told.
 - **The refresh applies no migrations.** It restores, scrubs and verifies with jobs unscheduled, then recreates the development jobs. Unreleased migrations go back on afterwards through the normal development release, which only ever sees a scrubbed copy. A failed refresh leaves jobs off.

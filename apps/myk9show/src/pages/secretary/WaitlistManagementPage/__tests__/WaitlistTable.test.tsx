@@ -88,24 +88,16 @@ function spotFor(
 const defaultProps = {
   entries: mockEntries,
   selectedClass: mockClassWithSpots,
-  isLoading: false,
-  searchActive: false,
   onSetActionDialog: vi.fn(),
 };
 
-describe('WaitlistTable', () => {
-  it('renders sortable column headers for Position, Dog, and Added', () => {
-    render(<WaitlistTable {...defaultProps} />);
-    expect(screen.getByRole('button', { name: /position/i })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /dog/i })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /added/i })).toBeInTheDocument();
-  });
+const more = (name: string) => screen.getByRole('button', { name: `More for ${name}` });
 
-  // MYK9-795: search moved to the page's shared `ListFilterBar` — this table
-  // no longer renders its own search box, it only stays controlled by `searchTerm`/`onSearchChange`.
-  it('does not render its own search input', () => {
-    render(<WaitlistTable {...defaultProps} />);
-    expect(screen.queryByPlaceholderText(/search/i)).not.toBeInTheDocument();
+describe('WaitlistTable', () => {
+  it('heads the card with the class, its trial, how full it is, the judge and the day', () => {
+    render(<WaitlistTable {...defaultProps} judgeName="Pat Donovan" />);
+    expect(screen.getByText('#1 - Novice Agility · Trial 1')).toBeInTheDocument();
+    expect(screen.getByText('3 of 5 entered · Pat Donovan · Wed, Apr 1')).toBeInTheDocument();
   });
 
   it('renders entry data rows with dog names', () => {
@@ -134,14 +126,35 @@ describe('WaitlistTable', () => {
     expect(screen.queryByText('Unknown Dog')).not.toBeInTheDocument();
   });
 
-  it('renders position badges', () => {
+  it('lists the dogs by position with the day each joined', () => {
     render(<WaitlistTable {...defaultProps} />);
-    expect(screen.getByText('#1')).toBeInTheDocument();
-    expect(screen.getByText('#2')).toBeInTheDocument();
+    const rows = screen.getAllByRole('listitem');
+    expect(rows[0]).toHaveTextContent(/^1Rexy\(Rex\)joined Mar 1/);
+    expect(rows[1]).toHaveTextContent(/^2Bellajoined Mar 1/);
+  });
+
+  it("names the dog's owner before the day joined", () => {
+    const [first] = defaultProps.entries;
+    render(<WaitlistTable {...defaultProps} ownerNames={{ [first!.dog_id]: 'Alex Rivera' }} />);
+    expect(screen.getAllByRole('listitem')[0]).toHaveTextContent('Alex Rivera · joined Mar 1');
+  });
+
+  it('shows the day the dog joined here, not its UTC day', () => {
+    vi.stubEnv('TZ', 'America/Chicago');
+    // 8 PM on March 1 in Chicago is already March 2 in UTC.
+    const [first] = defaultProps.entries;
+    render(
+      <WaitlistTable
+        {...defaultProps}
+        entries={[{ ...first!, created_at: '2026-03-02T02:00:00Z' }]}
+      />
+    );
+    expect(screen.getByRole('listitem')).toHaveTextContent('joined Mar 1');
+    vi.unstubAllEnvs();
   });
 
   describe('spot recommendation', () => {
-    it('names the next dog with one main button; other rows keep a quiet Offer', async () => {
+    it('gives the next dog the one main button; others are offered from their menu', async () => {
       const onSetActionDialog = vi.fn();
       const { user } = render(
         <WaitlistTable
@@ -155,22 +168,24 @@ describe('WaitlistTable', () => {
       expect(screen.getByTestId('waitlist-spot-notice')).toHaveTextContent(
         '2 spots open. Next in line: Rexy (joined Mar 1)'
       );
-      const main = screen.getByRole('button', { name: 'Offer spot to Rexy' });
-      expect(screen.getAllByRole('button', { name: /^Offer spot to / })).toHaveLength(2);
-      expect(screen.getByRole('button', { name: 'Offer spot to Bella' })).toHaveTextContent(
-        /^Offer$/
-      );
-      expect(screen.queryByRole('button', { name: /offer spot$/i })).not.toBeInTheDocument();
-      await user.click(main);
+      expect(screen.getAllByRole('button', { name: /^Offer spot to / })).toHaveLength(1);
+      await user.click(screen.getByRole('button', { name: 'Offer spot to Rexy' }));
       expect(onSetActionDialog).toHaveBeenCalledWith({
         open: true,
         action: 'offer',
         entry: mockEntries[0],
       });
+      await user.click(more('Bella'));
+      await user.click(await screen.findByRole('menuitem', { name: 'Offer spot to Bella' }));
+      expect(onSetActionDialog).toHaveBeenLastCalledWith({
+        open: true,
+        action: 'offer',
+        entry: mockEntries[1],
+      });
     });
 
-    it('with automatic offering on, recommends no one and every row keeps its own Offer', () => {
-      render(
+    it('with automatic offering on, recommends no one and offers from every menu', async () => {
+      const { user } = render(
         <WaitlistTable
           {...defaultProps}
           autoOffer
@@ -180,12 +195,47 @@ describe('WaitlistTable', () => {
       );
       expect(screen.getByTestId('waitlist-spot-notice')).toHaveTextContent('2 spots open');
       expect(screen.getByTestId('waitlist-spot-notice')).not.toHaveTextContent('Next in line');
-      expect(screen.getAllByRole('button', { name: /^Offer spot to / })).toHaveLength(
-        mockEntries.length
+      expect(screen.queryByRole('button', { name: /^Offer spot to / })).not.toBeInTheDocument();
+      await user.click(more('Rexy'));
+      expect(
+        await screen.findByRole('menuitem', { name: 'Offer spot to Rexy' })
+      ).toBeInTheDocument();
+    });
+
+    it('disables the menu offer offline for a dog that is not next in line', async () => {
+      const { user } = render(
+        <WaitlistTable
+          {...defaultProps}
+          offline
+          autoOffer={false}
+          spot={spotFor(mockClassWithSpots, openDay)}
+          nextEntry={mockEntries[0]!}
+        />
+      );
+      await user.click(more('Bella'));
+      expect(await screen.findByRole('menuitem', { name: 'Offer spot to Bella' })).toHaveAttribute(
+        'aria-disabled',
+        'true'
       );
     });
 
-    it('disables the offers offline', () => {
+    it.each([
+      [
+        'the settings are not read',
+        { autoOffer: null, spot: spotFor(mockClassWithSpots, openDay) },
+      ],
+      ['the spot is not decided', { autoOffer: false, spot: undefined }],
+    ])('offers nothing from the row or its menu while %s', async (_name, over) => {
+      const { user } = render(
+        <WaitlistTable {...defaultProps} {...over} nextEntry={mockEntries[0]!} />
+      );
+      expect(screen.queryByRole('button', { name: /^Offer spot to / })).not.toBeInTheDocument();
+      await user.click(more('Rexy'));
+      await screen.findByRole('menuitem', { name: 'Remove from waitlist' });
+      expect(screen.queryByRole('menuitem', { name: /^Offer spot to / })).not.toBeInTheDocument();
+    });
+
+    it('disables the offer offline and says it is online only', () => {
       render(
         <WaitlistTable
           {...defaultProps}
@@ -196,7 +246,7 @@ describe('WaitlistTable', () => {
         />
       );
       expect(screen.getByRole('button', { name: 'Offer spot to Rexy' })).toBeDisabled();
-      expect(screen.getByRole('button', { name: 'Offer spot to Bella' })).toBeDisabled();
+      expect(screen.getAllByText('Online only')).toHaveLength(2);
     });
 
     it('recommends no one and offers nothing while the automatic-offer setting is unread', () => {
@@ -278,33 +328,17 @@ describe('WaitlistTable', () => {
     expect(screen.queryByRole('button', { name: /^offer/i })).not.toBeInTheDocument();
   });
 
-  it('renders Remove buttons for each entry', () => {
-    render(<WaitlistTable {...defaultProps} />);
-    const removeButtons = screen.getAllByRole('button', { name: /remove/i });
-    expect(removeButtons).toHaveLength(mockEntries.length);
-  });
-
-  it('calls onSetActionDialog with remove action when Remove is clicked', async () => {
+  it('removes a dog from its menu', async () => {
     const onSetActionDialog = vi.fn();
     const { user } = render(
       <WaitlistTable {...defaultProps} onSetActionDialog={onSetActionDialog} />
     );
-    const removeButtons = screen.getAllByRole('button', { name: /remove/i });
-    await user.click(removeButtons[0]);
+    await user.click(more('Rexy'));
+    await user.click(await screen.findByRole('menuitem', { name: 'Remove from waitlist' }));
     expect(onSetActionDialog).toHaveBeenCalledWith({
       open: true,
       action: 'remove',
       entry: mockEntries[0],
     });
-  });
-
-  it('renders loading skeleton when isLoading is true', () => {
-    render(<WaitlistTable {...defaultProps} isLoading={true} />);
-    expect(document.querySelector('.animate-pulse')).toBeInTheDocument();
-  });
-
-  it('renders empty state when no entries', () => {
-    render(<WaitlistTable {...defaultProps} entries={[]} />);
-    expect(screen.getByText(/no entries on waitlist/i)).toBeInTheDocument();
   });
 });

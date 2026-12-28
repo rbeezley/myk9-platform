@@ -70,7 +70,7 @@ export function PWAInstallBanner() {
           never be covered. The header does not overlap it: it starts below. */}
       <div
         ref={setNode}
-        className="fixed top-0 left-0 right-0 z-40 bg-gradient-to-r from-primary to-primary/80 text-primary-foreground shadow-md animate-in slide-in-from-top duration-300"
+        className="fixed top-[var(--practice-banner-height,0px)] left-0 right-0 z-40 bg-gradient-to-r from-primary to-primary/80 text-primary-foreground shadow-md animate-in slide-in-from-top duration-300"
       >
         {/* Spacing is in px, not rem, so enlarged text does not also widen it (MYK9-3344). */}
         <div className="mx-auto flex max-w-5xl items-center gap-[4px] py-[6px] pl-[12px] pr-[4px] sm:gap-[12px] sm:px-[24px]">

@@ -26,7 +26,7 @@
       sans-serif;
     background: var(--paper);
     color: var(--ink);
-    --inset: 0px;
+    --inset: var(--practice-banner-height, 0px);
   }
   /* Leave the shared show banner and club form on their own app styles. */
   :where(.top, .hero, .facts, .lead, #tour, .section, .outro, footer, #viewer) {

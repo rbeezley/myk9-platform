@@ -1,25 +1,33 @@
 /**
- * Waitlist Table component for WaitlistManagementPage: one class's queue, in position order.
+ * One class's queue on the Waitlist view, in position order: a card headed by the class and how
+ * full it is, then a row per waiting dog (MYK9-3712). The next dog in line carries the one "Offer
+ * spot" button; everything else is in the row's menu.
  */
 
-import { useCallback, useMemo } from 'react';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { MoreHorizontal } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { getClosedShowEntryBlock } from '@/features/show-map/closedShowEntryBlock';
 import { useIsShowClosedForEntries } from '@/components/entries/management/ClosedShowEntryContext';
-import { Clock, Dog, ArrowUpCircle, Trash2 } from 'lucide-react';
-import { DataTable, type ColumnDef } from '@/components/ui/data-table';
-import type { WaitlistEntry, ClassWithWaitlistCount, ActionDialogState } from './types';
-import { formatEntryDate, formatEntryDateTime } from '@/lib/format/dates';
 import type { ClassSpotState } from '@/features/waiting-for-you';
+import { formatMonthDay, formatWeekdayMonthDay } from '@/lib/format/dates';
 import { SpotOpenNotice } from './SpotOpenNotice';
 import { waitlistDogName } from './spotEntry';
+import type { WaitlistEntry, ClassWithWaitlistCount, ActionDialogState } from './types';
 
 interface WaitlistTableProps {
   entries: WaitlistEntry[];
   selectedClass: ClassWithWaitlistCount;
-  isLoading: boolean;
-  searchActive: boolean;
+  /** The judge of this class, when the judge-day figures name one. */
+  judgeName?: string | undefined;
+  /** Owner's name by dog id (`useWaitlistOwnerNames`). */
+  ownerNames?: Record<string, string> | undefined;
   /**
    * True once the show's random draw has run: positions came from the draw, not from who asked
    * first. Null (not read, or offline) says nothing about the order.
@@ -52,101 +60,11 @@ function describeClassFill(cls: ClassWithWaitlistCount): string {
   return `${cls.accepted_count}${limit} ${places} taken (${offered} ${offered === 1 ? 'offer' : 'offers'} open)`;
 }
 
-function buildColumns(
-  onOfferSpot: (entry: WaitlistEntry) => void,
-  onRemove: (entry: WaitlistEntry) => void,
-  offline: boolean,
-  spot: ClassSpotState | undefined,
-  recommended: WaitlistEntry | null,
-  settingKnown: boolean,
-  closedBlock: string | null
-): ColumnDef<WaitlistEntry, unknown>[] {
-  // Offer only where a spot is open: both the class's limit and the judge's day have room.
-  const hasAvailableSpots = spot?.reason === 'open' && settingKnown;
-
-  return [
-    {
-      id: 'position',
-      header: 'Position',
-      accessorFn: row => row.position,
-      cell: ({ row }) => (
-        <div className="flex items-center justify-center w-10 h-10 rounded-full bg-primary/10 text-primary font-bold">
-          #{row.original.position}
-        </div>
-      ),
-    },
-    {
-      id: 'dog',
-      header: 'Dog',
-      accessorFn: row => row.dog?.call_name ?? row.dog?.name ?? '',
-      cell: ({ row }) => (
-        <div className="flex items-center gap-2">
-          <Dog className="h-4 w-4 text-muted-foreground shrink-0" />
-          <div>
-            <span className="font-medium">{waitlistDogName(row.original)}</span>
-            {row.original.dog?.name && row.original.dog.name !== row.original.dog.call_name && (
-              <span className="text-muted-foreground ml-1">({row.original.dog.name})</span>
-            )}
-          </div>
-        </div>
-      ),
-    },
-    {
-      id: 'added',
-      header: 'Added',
-      accessorFn: row => row.created_at ?? '',
-      cell: ({ row }) => (
-        <span className="text-sm text-muted-foreground">
-          {formatEntryDateTime(row.original.created_at) || 'Unknown'}
-        </span>
-      ),
-    },
-    {
-      id: 'actions',
-      header: 'Actions',
-      cell: ({ row }) => (
-        <div className="flex flex-wrap items-center gap-2">
-          {hasAvailableSpots && row.original.id === recommended?.id && (
-            <span className="text-xs font-medium text-primary">Next in line</span>
-          )}
-          {/* The recommended dog's one main button is in the notice above the list. */}
-          {hasAvailableSpots && row.original.id !== recommended?.id && (
-            <Button
-              variant="outline"
-              disabled={offline || closedBlock !== null}
-              aria-label={`Offer spot to ${waitlistDogName(row.original)}`}
-              onClick={() => onOfferSpot(row.original)}
-            >
-              <ArrowUpCircle className="h-4 w-4 mr-1" />
-              Offer
-            </Button>
-          )}
-          {hasAvailableSpots && row.original.id !== recommended?.id && closedBlock !== null && (
-            <span className="text-xs text-muted-foreground">{closedBlock}</span>
-          )}
-          <Button variant="destructive" disabled={offline} onClick={() => onRemove(row.original)}>
-            <Trash2 className="h-4 w-4 mr-1" />
-            Remove
-          </Button>
-          {offline && (
-            <span className="text-xs text-muted-foreground" data-testid="waitlist-online-only">
-              Online only
-            </span>
-          )}
-        </div>
-      ),
-      meta: { interactive: true },
-      enableSorting: false,
-      enableHiding: false,
-    },
-  ];
-}
-
 export function WaitlistTable({
   entries,
   selectedClass,
-  isLoading,
-  searchActive,
+  judgeName,
+  ownerNames,
   drawRun = null,
   offline = false,
   spot,
@@ -156,91 +74,139 @@ export function WaitlistTable({
 }: WaitlistTableProps) {
   // A promoted waitlist dog is a re-expected dog: a closed show refuses it (MYK9-2622).
   const closedBlock = getClosedShowEntryBlock(useIsShowClosedForEntries(), 'accept');
-  const handleOfferSpot = useCallback(
-    (entry: WaitlistEntry) => {
-      onSetActionDialog({ open: true, action: 'offer', entry });
-    },
-    [onSetActionDialog]
-  );
-
-  const handleRemove = useCallback(
-    (entry: WaitlistEntry) => {
-      onSetActionDialog({ open: true, action: 'remove', entry });
-    },
-    [onSetActionDialog]
-  );
-
-  // The recommended dog has its button in the notice; with automatic offering on, none is
-  // recommended and every row keeps its own quiet "Offer".
-  const recommended = spot?.reason === 'open' && autoOffer === false ? nextEntry : null;
-  const columns = useMemo(
-    () =>
-      buildColumns(
-        handleOfferSpot,
-        handleRemove,
-        offline,
-        spot,
-        recommended,
-        autoOffer !== null,
-        closedBlock
-      ),
-    [handleOfferSpot, handleRemove, offline, spot, recommended, autoOffer, closedBlock]
-  );
+  // Offer only where a spot is open (class and judge's day have room) and the setting is read.
+  const canOffer = spot?.reason === 'open' && autoOffer !== null;
+  const recommendedId = canOffer && autoOffer === false ? nextEntry?.id : undefined;
+  const offer = (entry: WaitlistEntry) => onSetActionDialog({ open: true, action: 'offer', entry });
+  const trial = selectedClass.trial;
 
   return (
-    <Card>
-      <CardHeader>
-        <div className="flex justify-between items-center">
-          <div>
-            <CardTitle className="flex items-center gap-2">
-              <Clock className="h-5 w-5" />
-              {selectedClass.class_number ? `#${selectedClass.class_number} - ` : ''}
-              {selectedClass.name} ({entries.length})
-            </CardTitle>
-            {/* Shows repeat a class across trials, so name the trial and its day. The date is a
-                calendar date (no time), so it needs no timezone conversion. */}
-            {selectedClass.trial && (
-              <p className="text-sm font-medium text-muted-foreground">
-                {[selectedClass.trial.name, formatEntryDate(selectedClass.trial.date)]
-                  .filter(Boolean)
-                  .join(' · ')}
-              </p>
-            )}
-            <CardDescription>
-              {drawRun === true && 'In drawn order, then later requests as they arrived · '}
-              {drawRun === false && 'In join order (first come, first served) · '}
-              {describeClassFill(selectedClass)}
-            </CardDescription>
-          </div>
-        </div>
+    <Card className="overflow-hidden">
+      <CardHeader className="border-b py-3">
+        <CardTitle className="text-base">
+          {[
+            `${selectedClass.class_number ? `#${selectedClass.class_number} - ` : ''}${selectedClass.name}`,
+            trial?.name,
+          ]
+            .filter(Boolean)
+            .join(' · ')}
+        </CardTitle>
+        <CardDescription>
+          {[
+            describeClassFill(selectedClass),
+            judgeName,
+            // A calendar date (no time), so it needs no timezone conversion.
+            trial?.date ? formatWeekdayMonthDay(trial.date) : null,
+          ]
+            .filter(Boolean)
+            .join(' · ')}
+        </CardDescription>
+        {drawRun !== null && (
+          <CardDescription>
+            {drawRun
+              ? 'In drawn order, then later requests as they arrived'
+              : 'In join order (first come, first served)'}
+          </CardDescription>
+        )}
       </CardHeader>
-      <CardContent className="space-y-3">
+      <CardContent className="p-0">
         {spot && (
           <SpotOpenNotice
             spot={spot}
             nextEntry={nextEntry}
             autoOffer={autoOffer}
             offline={offline}
-            onOffer={handleOfferSpot}
           />
         )}
-        <DataTable
-          tableId={`waitlist-${selectedClass.id}`}
-          columns={columns}
-          data={entries}
-          loading={isLoading}
-          emptyState={
-            <div className="text-center py-4 text-muted-foreground">
-              <Clock className="h-12 w-12 mx-auto mb-4 opacity-50" />
-              <p className="text-lg font-medium">No entries on waitlist</p>
-              <p className="text-sm">
-                {searchActive
-                  ? 'No entries match your search'
-                  : 'This class has no waitlisted entries'}
-              </p>
-            </div>
-          }
-        />
+        {canOffer && closedBlock !== null && (
+          <p className="border-b px-4 py-2 text-xs text-muted-foreground">{closedBlock}</p>
+        )}
+        <ol className="divide-y">
+          {entries.map(entry => {
+            const name = waitlistDogName(entry);
+            const registered = entry.dog?.name;
+            const recommended = entry.id === recommendedId;
+            return (
+              <li
+                key={entry.id}
+                className="flex flex-wrap items-center gap-2 px-3 py-3 sm:gap-3 sm:px-4"
+              >
+                <span className="w-6 shrink-0 sm:w-7 font-semibold text-muted-foreground">
+                  {entry.position}
+                </span>
+                <div className="min-w-0 flex-1 break-words">
+                  <p className="font-medium">
+                    {name}
+                    {registered && registered !== name && (
+                      <span className="block font-normal text-muted-foreground sm:ml-1 sm:inline">
+                        ({registered})
+                      </span>
+                    )}
+                  </p>
+                  <p className="text-sm text-muted-foreground">
+                    {[
+                      ownerNames?.[entry.dog_id],
+                      entry.created_at
+                        ? `joined ${formatMonthDay(new Date(entry.created_at))}`
+                        : null,
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </p>
+                </div>
+                {recommended && (
+                  <Button
+                    size="touch"
+                    disabled={offline || closedBlock !== null}
+                    aria-label={`Offer spot to ${name}`}
+                    onClick={() => offer(entry)}
+                  >
+                    Offer spot
+                  </Button>
+                )}
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="icon"
+                      className="h-11 w-11"
+                      aria-label={`More for ${name}`}
+                    >
+                      <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    {canOffer && !recommended && (
+                      <DropdownMenuItem
+                        className="min-h-11"
+                        disabled={offline || closedBlock !== null}
+                        onClick={() => offer(entry)}
+                      >
+                        Offer spot to {name}
+                      </DropdownMenuItem>
+                    )}
+                    <DropdownMenuItem
+                      className="min-h-11 text-destructive"
+                      disabled={offline}
+                      onClick={() => onSetActionDialog({ open: true, action: 'remove', entry })}
+                    >
+                      Remove from waitlist
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+                {offline && (
+                  <p
+                    className="w-full text-xs text-muted-foreground"
+                    data-testid="waitlist-online-only"
+                  >
+                    Online only
+                  </p>
+                )}
+              </li>
+            );
+          })}
+        </ol>
       </CardContent>
     </Card>
   );

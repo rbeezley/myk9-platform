@@ -404,11 +404,15 @@ select:hover {
        --pwa-install-height: 0 unless the install banner is showing; PWAInstallBanner
          sets it on <html> to the banner's measured height.
        --incident-notice-height: set by IncidentNotice while an incident is posted.
-       --pwa-banner-height: both together, the fixed chrome above the header.
+       --practice-banner-height: the practice site's banner, above both (MYK9-3709).
+       --pwa-banner-height: all of them together, the fixed chrome above the header.
        --app-top-inset: full fixed-chrome height = that + 3rem header. */
     --pwa-install-height: 0px;
     --incident-notice-height: 0px;
-    --pwa-banner-height: calc(var(--pwa-install-height) + var(--incident-notice-height));
+    --practice-banner-height: 0px;
+    --pwa-banner-height: calc(
+      var(--practice-banner-height) + var(--pwa-install-height) + var(--incident-notice-height)
+    );
     --app-top-inset: calc(var(--app-header-height) + var(--pwa-banner-height));
   }
 

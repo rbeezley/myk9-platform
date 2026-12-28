@@ -58,6 +58,7 @@
     "../../supabase/functions/_shared/standardWebhookSignature.test.ts",
     "../../supabase/functions/_shared/emailLog.test.ts",
     "../../supabase/functions/_shared/resendEmail.test.ts",
+    "../../supabase/functions/_shared/resendEmailAllowlist.test.ts",
     "../../supabase/functions/_shared/authEmailFailure.test.ts",
     "../../supabase/functions/_shared/webhookAuth.source.test.ts",
     "../../supabase/functions/push-trigger-waitlist/waitlistNotification.test.ts",

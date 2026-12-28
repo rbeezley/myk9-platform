@@ -8,10 +8,11 @@
  * `useJudgeDayCapacity` mapping so the figure on screen is the server's.
  */
 import { describe, expect, it, vi } from 'vitest';
+import { MemoryRouter } from 'react-router-dom';
 import { render, renderHook, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
-import { JudgeCapacityOverview } from '../JudgeCapacityOverview';
+import { HowFullCard } from '../HowFullCard';
 
 const serverDay = vi.hoisted(() => ({ taken: 1 }));
 
@@ -57,18 +58,19 @@ async function judgeDaysFromServer() {
 
 const HOLD_WORDING = /\bhold|\bheld/i;
 
-describe('JudgeCapacityOverview — a held last spot (MYK9-1012)', () => {
+describe('HowFullCard — a held last spot (MYK9-1012)', () => {
   it('reads Full when the server counts the held spot as taken', async () => {
     serverDay.taken = 1;
     const judgeDays = await judgeDaysFromServer();
     expect(judgeDays[0]!.availableSpots).toBe(0);
 
     const { container } = render(
-      <JudgeCapacityOverview judgeDays={judgeDays} onViewWaitList={vi.fn()} />
+      <HowFullCard showId="show-1" judgeDays={judgeDays} onViewWaitList={vi.fn()} />,
+      { wrapper: MemoryRouter }
     );
 
-    expect(screen.getByText('Full')).toBeInTheDocument();
-    expect(screen.getByText('1 / 1 entry')).toBeInTheDocument();
+    expect(screen.getByText('· Full')).toBeInTheDocument();
+    expect(screen.getByText(/^1 of 1/)).toBeInTheDocument();
     expect(container.textContent).not.toMatch(HOLD_WORDING);
   });
 
@@ -76,9 +78,11 @@ describe('JudgeCapacityOverview — a held last spot (MYK9-1012)', () => {
     serverDay.taken = 0;
     const judgeDays = await judgeDaysFromServer();
 
-    render(<JudgeCapacityOverview judgeDays={judgeDays} onViewWaitList={vi.fn()} />);
+    render(<HowFullCard showId="show-1" judgeDays={judgeDays} onViewWaitList={vi.fn()} />, {
+      wrapper: MemoryRouter,
+    });
 
-    expect(screen.queryByText('Full')).not.toBeInTheDocument();
-    expect(screen.getByText('1 spot available')).toBeInTheDocument();
+    expect(screen.queryByText('· Full')).not.toBeInTheDocument();
+    expect(screen.getByText('0 of 1')).toBeInTheDocument();
   });
 });

@@ -120,9 +120,13 @@ async function assertExhibitorStates(page: Page) {
 async function assertSecretaryStates(page: Page) {
   await openActionsMenu(page);
   await launcherOption(page, /^Waitlist/).click();
-  await expect(page.getByRole('heading', { name: 'Waitlist', exact: true })).toBeVisible();
+  const views = page.getByRole('navigation', { name: 'Entry Forms views' });
+  await expect(views.getByRole('link', { name: /^Waitlist/ })).toHaveAttribute(
+    'aria-current',
+    'page'
+  );
 
-  await page.getByRole('link', { name: 'Back to entry forms' }).click();
+  await views.getByRole('link', { name: 'Entry forms' }).click();
   await expect(page.getByRole('heading', { name: 'Entry Forms' })).toBeVisible();
   // The quick-info cells live on the read-only About tab (MYK9-1683).
   await page.getByRole('tab', { name: /^Details/ }).click();

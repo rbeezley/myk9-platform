@@ -25,6 +25,11 @@
   "headers": [
     {
       "source": "/(.*)",
+      "has": [{ "type": "host", "value": "dev.myk9show.com" }],
+      "headers": [{ "key": "X-Robots-Tag", "value": "noindex, nofollow" }]
+    },
+    {
+      "source": "/(.*)",
       "headers": [
         {
           "key": "Content-Security-Policy",

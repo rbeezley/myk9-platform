@@ -101,11 +101,11 @@ describe('WaitlistManagementPage judge-day capacity', () => {
     setDay(5);
     render(<WaitlistManagementPage showId="show-1" />);
     await screen.findByText('Judge One');
-    expect(screen.getAllByText('2 over the limit')).toHaveLength(1);
+    expect(screen.getAllByText(/2 over the limit/)).toHaveLength(1);
 
-    fireEvent.click(screen.getByRole('button', { name: 'View Waitlist' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Show who is waiting for / }));
 
-    await waitFor(() => expect(screen.getAllByText('2 over the limit')).toHaveLength(2));
+    await waitFor(() => expect(screen.getAllByText(/2 over the limit/)).toHaveLength(2));
     expect(screen.getAllByText(/The limit was lowered after entries came in/)).toHaveLength(2);
   });
 

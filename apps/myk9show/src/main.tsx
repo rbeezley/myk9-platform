@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client';
 import * as Sentry from '@sentry/react';
 import { Analytics } from '@vercel/analytics/react';
 import { RootRouter } from './boot/RootRouter';
+import { PracticeSiteBanner } from './features/practice-site/PracticeSiteBanner';
 import type { AppRouter } from './boot/GuestLanding';
 import type { LoadRouter } from './boot/RootRouter';
 import { isGuestLandingBoot } from './boot/isGuestLandingBoot';
@@ -108,6 +109,7 @@ export function startApp(loadRouter: LoadRouter): void {
     },
   }).render(
     <StrictMode>
+      <PracticeSiteBanner />
       <QueryProvider>
         <ThemeProvider>
           <RootRouter guestBoot={guestBoot} loadRouter={loadRouter} onRouter={trackRouter} />

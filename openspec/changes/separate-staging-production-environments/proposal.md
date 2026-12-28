@@ -8,10 +8,11 @@ This replaces the 2026-07 version of this change, which made today's Supabase pr
 
 ## What Changes
 
-- A development site at `dev.myk9show.com`: Vercel Preview builds of a tested `main` commit, sign-in only and not indexed.
+- A development site at `dev.myk9show.com`: Vercel Preview builds of a tested `main` commit, not indexed, with a "Practice site" banner. Accounts are by invitation; sign-up is closed.
+- Outside testers (club secretaries) practise there with made-up shows, and get its email only if their address is on the approved list (owner, 2026-12-28).
 - A development Supabase project: the one created by the 2027-01-02 recovery drill, kept (MYK9-3641).
-- One-way refresh of that project from the encrypted production export, with emails and phone numbers rewritten and production sign-in material removed.
-- Stripe test mode, no real email or texts.
+- Later, under its own plan: a one-way refresh of that project from the encrypted production export, with emails and phone numbers rewritten and production sign-in material removed. It is not part of the first build, because it would wipe testers' shows.
+- Stripe test mode, no texts, and email to approved testers only.
 - Production releases only a commit that was deployed to the development site.
 - No production releases (front end, migrations, Edge Functions) from Friday 6 PM to Monday 6 AM America/Chicago without the owner's typed approval.
 
@@ -29,6 +30,6 @@ None. The Phase 1 deploy verifier requirements change only if the build finds th
 
 ## Impact
 
-Tracking: [MYK9-44](https://linear.app/myk9-platform/issue/MYK9-44). Related: MYK9-3641 (drill keeps the project), MYK9-110 (exports and drills), MYK9-3239 (show freezes), MYK9-11 (Stripe cutover, blocks the build).
+Tracking: [MYK9-44](https://linear.app/myk9-platform/issue/MYK9-44). Related: MYK9-3641 (drill keeps the project), MYK9-110 (exports and drills), MYK9-3239 (show freezes). MYK9-11 (Stripe cutover) no longer blocks the build (owner, 2026-12-28) but has priority if the two compete.
 
 Touches `deploy-myk9show.yml`, deploy scripts, Vercel Preview variables and a domain, one Supabase project's configuration, and the shared agent rules.

@@ -13,36 +13,29 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import type { AssignedJudgeName } from '@/services/database/judges';
 import { cn } from '@/lib/utils';
 
 import { formatWeekdayLong, formatWeekdayShort } from '@/lib/format/dates';
-import type { SecretaryCockpitClass } from '../secretaryCockpitTypes';
 
 import { entryCountText } from '../EntryLimitBar';
 import type { JudgeView } from './useJudgeView';
-import { isJudgeLocked, useScheduleJudgeAssign } from './useScheduleJudgeAssign';
+import { isJudgeLocked, type ScheduleJudgeAssign } from './useScheduleJudgeAssign';
 
 /**
  * The judge view's bar (MYK9-3662): give the ticked classes, across trials, to one judge. Each
  * judge shows what their affected days would then hold; past the limit warns, never blocks.
  */
 export function JudgeAssignBar({
-  showId,
-  classes,
   view,
   availableJudges,
   judgeListStatus,
-  judgeNamesFor,
+  judge,
 }: {
-  showId: string;
-  classes: readonly SecretaryCockpitClass[];
   view: JudgeView;
   availableJudges: ReadonlyArray<{ id: string; name: string }>;
   judgeListStatus: JudgeListStatus;
-  judgeNamesFor: (judgeId: string) => AssignedJudgeName | undefined;
+  judge: ScheduleJudgeAssign;
 }) {
-  const judge = useScheduleJudgeAssign(showId, classes, judgeNamesFor);
   const { selection } = view;
   const picked = [...selection.picked].flatMap(id => view.sourceById.get(id) ?? []);
   const targets = picked.map(cls => ({
@@ -74,15 +67,15 @@ export function JudgeAssignBar({
       return {
         date,
         over: load.over > 0,
-        text: `${days.length > 1 ? `${formatWeekdayShort(date)} ` : ''}${entryCountText(load.entries, load.limit)}${
-          load.over > 0 ? ` · ${load.over} over` : ''
-        }`,
+        text: `${days.length > 1 ? `${formatWeekdayShort(date)} ` : ''}${
+          load.entries === null ? 'entries not loaded' : entryCountText(load.entries, load.limit)
+        }${load.over > 0 ? ` · ${load.over} over` : ''}`,
       };
     });
 
   return (
     <>
-      {picked.length === 0 && (
+      {selection.active && picked.length === 0 && (
         <div role="status" className="flex flex-wrap items-center gap-3 text-sm">
           <span>
             Tick the classes to {moving ? 'move' : 'give a judge'}. They can be in different trials.

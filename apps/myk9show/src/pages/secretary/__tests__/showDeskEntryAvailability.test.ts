@@ -9,7 +9,11 @@
  */
 
 import { describe, it, expect } from 'vitest';
-import { getShowDeskEntriesAvailability, tallyEntriesByClass } from '../showDeskEntryAvailability';
+import {
+  getShowDeskEntriesAvailability,
+  countSeatsByClass,
+  tallyEntriesByClass,
+} from '../showDeskEntryAvailability';
 import type { SecretaryEntry } from '@/services/database/entries';
 
 function entry(classId: string | null, isScored: boolean): SecretaryEntry {
@@ -75,6 +79,24 @@ describe('getShowDeskEntriesAvailability', () => {
     });
 
     expect(result.entriesKnown).toBe(true);
+  });
+});
+
+describe('countSeatsByClass', () => {
+  it('counts every entry the server counts against the limit, pending included', () => {
+    const row = (entry_status: string) =>
+      ({ class_id: 'class-1', entry_status }) as unknown as SecretaryEntry;
+
+    expect(
+      countSeatsByClass([
+        row('submitted'),
+        row('pending-payment'),
+        row('confirmed'),
+        row('waitlisted'),
+        row('withdrawn'),
+        row('draft'),
+      ]).get('class-1')
+    ).toBe(4);
   });
 });
 

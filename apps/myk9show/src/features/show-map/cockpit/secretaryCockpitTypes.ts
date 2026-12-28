@@ -162,6 +162,8 @@ export interface SecretaryCockpitClass {
   entryCount?: number | null;
   scoredCount?: number | null;
   runListCount?: number | null;
+  /** Entries that count against the judge's daily limit, pending included (MYK9-3662). */
+  seatCount?: number | null;
   closeout?: CockpitCloseoutState | null;
   /** The tree's wrap-up value; `closeout` folds signed and unsigned together, the checklist cannot. */
   wrapUpStatus?: string | null;

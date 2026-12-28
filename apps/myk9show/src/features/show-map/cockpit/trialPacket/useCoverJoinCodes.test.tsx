@@ -157,6 +157,22 @@ describe('useCoverJoinCodes (MYK9-3705)', () => {
     expect(result.current.missing).toEqual(['Sam Lee']);
   });
 
+  it('does not restart its wait, or ask again, when a report refresh empties the packet', () => {
+    vi.useFakeTimers();
+    fetchCodes.mockReturnValue(new Promise(() => {}));
+    const { result, rerender } = renderHook(
+      ({ judges }) => useCoverJoinCodes('show-1', judges, true),
+      { initialProps: { judges: [sam] } }
+    );
+    act(() => void vi.advanceTimersByTime(JOIN_CODE_WAIT_MS - 1_000));
+    rerender({ judges: [] });
+    rerender({ judges: [sam] });
+    act(() => void vi.advanceTimersByTime(1_000));
+
+    expect(result.current.codes?.size).toBe(0);
+    expect(fetchCodes).toHaveBeenCalledTimes(1);
+  });
+
   it('asks for no codes when nothing is scored on a phone', () => {
     const { result } = hook(false);
     expect(result.current.codes?.size).toBe(0);

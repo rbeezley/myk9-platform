@@ -28,7 +28,11 @@ export function useCoverJoinCodes(
   judges: readonly TrialPacketJudge[],
   showUsesDeviceScoring: boolean | undefined
 ): CoverJoinCodes {
-  const needed = judges.some(judge => scoresOnPhone(judge, showUsesDeviceScoring));
+  // Once asked for, asked until the panel closes: a report refresh empties the packet for a
+  // moment, and that must not restart the lookup or its wait.
+  const phoneNow = judges.some(judge => scoresOnPhone(judge, showUsesDeviceScoring));
+  const [needed, setNeeded] = useState(phoneNow);
+  if (phoneNow && !needed) setNeeded(true);
   const [online] = useState(() => navigator.onLine);
   const access = useShowAccessCodes(showId, online && needed);
   const [gaveUp, setGaveUp] = useState(false);

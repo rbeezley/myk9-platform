@@ -43,6 +43,7 @@ interface ClassRowProps {
   isClassClosed?: boolean | undefined;
   classClosedReason?: string | null | undefined;
   fullReason?: string | null | undefined;
+  conflictReason?: string | undefined;
   fee: number;
   cartBlockedReason?: string | null | undefined;
   onToggle: (classId: string) => void;
@@ -68,13 +69,16 @@ export const ClassRow: React.FC<ClassRowProps> = ({
   isClassClosed = false,
   classClosedReason,
   fullReason,
+  conflictReason,
   fee,
   cartBlockedReason = null,
   onToggle,
   onFullClassChoice,
   fullClassChoice,
 }) => {
-  const isOpenFull = Boolean(isFull) && !isClassClosed && !isAlreadyEntered;
+  // A class the rules keep this dog out of offers no wait list either (MYK9-3686).
+  const isConflicting = Boolean(conflictReason) && !isSelected;
+  const isOpenFull = Boolean(isFull) && !isClassClosed && !isAlreadyEntered && !isConflicting;
   // Staff: exactly what she chose, whatever the class looks like now, so the row, the total and
   // Save agree.
   const isWaitlistRequest = onFullClassChoice
@@ -95,9 +99,11 @@ export const ClassRow: React.FC<ClassRowProps> = ({
     ? cartBlockedReason
     : isClassClosed
       ? classClosedReason
-      : isFull && !isAlreadyEntered
-        ? fullReason
-        : null;
+      : conflictReason
+        ? conflictReason
+        : isFull && !isAlreadyEntered
+          ? fullReason
+          : null;
   const describedBy = [feeId, judge && judgeId, description && descriptionId]
     .filter(Boolean)
     .join(' ');
@@ -118,6 +124,7 @@ export const ClassRow: React.FC<ClassRowProps> = ({
           disabled={
             isCartPending ||
             isAlreadyEntered ||
+            isConflicting ||
             // The same holds for a registration or owner-address block that
             // appeared after the class went in (MYK9-1010, Codex round 2).
             (isRegistrationBlocked && !isSelected) ||

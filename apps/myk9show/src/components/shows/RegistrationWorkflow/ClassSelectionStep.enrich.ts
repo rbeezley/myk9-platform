@@ -15,6 +15,7 @@ import {
   LOOKS_FULL_ON_DEVICE,
   type AvailabilityLookup,
 } from './ClassSelectionStep.fullChoice';
+import { withAscaLevelCConflicts } from './ClassSelectionStep.levelConflict';
 import { buildFullChipReason, filledByThisEntryReason } from './ClassSelectionStep.fullReason';
 import { getRegistrationPrerequisite } from './registrationPrerequisite';
 import { isOwnDog } from '@/features/registration/ownAddressNeeded';
@@ -57,7 +58,7 @@ export function enrichElementGroups(
     warnOnly: ctx.ownerAddressWarnOnly,
   });
 
-  return groups.map(group => ({
+  const enriched = groups.map(group => ({
     ...group,
     levels: group.levels.map(l => {
       const avail = ctx.availabilityOf(dogId, l.classId);
@@ -109,4 +110,5 @@ export function enrichElementGroups(
       };
     }),
   }));
+  return withAscaLevelCConflicts(trial.registryId, enriched);
 }

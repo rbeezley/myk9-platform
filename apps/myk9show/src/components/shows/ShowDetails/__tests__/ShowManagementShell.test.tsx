@@ -457,7 +457,7 @@ describe('ShowManagementShell', () => {
 
   // MYK9-2693: Finish lists no classes, so a class never rides into it.
   it('carries no class into Finish', () => {
-    renderShell({}, '/shows/show-1?focus=class-t4', <LocationProbe />);
+    renderShell({}, '/shows/show-1?focus=class-t4&pick=class-t4', <LocationProbe />);
     fireEvent.click(screen.getByRole('tab', { name: /^Finish/ }));
     expect(screen.getByTestId('probe-url')).toHaveTextContent(/^\/shows\/show-1\/results$/);
   });

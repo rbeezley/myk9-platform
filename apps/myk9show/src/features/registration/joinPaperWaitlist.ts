@@ -50,7 +50,8 @@ async function joinPaperWaitlist(entry: ShowEntryInput): Promise<EntrySubmission
       ...(handler ? { p_handler_name: handler } : {}),
     });
   let { data, error } = await ask();
-  if (error && !serverRefused(error)) ({ data, error } = await ask());
+  const lostOnce = !!error && !serverRefused(error);
+  if (lostOnce) ({ data, error } = await ask());
   // The rest of the entry is saved; this class is reported as not waitlisted.
   const notWaitlisted = (denialReason: string): EntrySubmissionOutcome => ({
     ...line,
@@ -61,9 +62,13 @@ async function joinPaperWaitlist(entry: ShowEntryInput): Promise<EntrySubmission
   });
   if (error || !data) {
     console.error('Joining the waitlist from the desk failed:', error);
-    return notWaitlisted(
-      error && serverRefused(error) ? refusalReason(error.message) : WAITLIST_UNCONFIRMED_REASON
-    );
+    const reason =
+      error && serverRefused(error) ? refusalReason(error.message) : WAITLIST_UNCONFIRMED_REASON;
+    // After a lost reply only full or closed prove nothing was saved: the server looks for an
+    // existing spot before those, but refuses a caller (sign-in, role) before it looks.
+    const proven =
+      reason === WAITLIST_FULL_DENIAL_REASON || reason === WAITLIST_CLOSED_DENIAL_REASON;
+    return notWaitlisted(!lostOnce || proven ? reason : WAITLIST_UNCONFIRMED_REASON);
   }
   // A mail-in row is the desk's, this one or an earlier one. An online row was there before, from
   // someone's own request, and its offer goes to them, not to the secretary.

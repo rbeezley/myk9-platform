@@ -56,6 +56,10 @@ vi.mock('@/hooks/queries/useOrganizationAgreement', () => ({
   }),
 }));
 
+vi.mock('../StaffSpotsCheckAlert', () => ({
+  StaffSpotsCheckAlert: () => <p>spots check</p>,
+}));
+
 function PaymentStepHarness(props: Omit<PaymentStepProps, 'paymentResolution'>) {
   const paymentResolution = usePaymentMethodResolution(props.showId, props.paymentMethod, {
     staffWorkflow: props.staffWorkflow ?? false,
@@ -111,4 +115,20 @@ describe('PaymentStep — wait-list is free copy (MYK9-1013)', () => {
     render(<PaymentStepHarness {...baseProps} />);
     expect(screen.queryByText(/joining a waitlist is free/i)).not.toBeInTheDocument();
   });
+});
+
+// MYK9-3670: an unreadable count holds Submit for a waitlist choice too, so it must be said there.
+describe('PaymentStep: the failed spots check', () => {
+  it('is watched for a staff entry that is all waitlist requests', () => {
+    render(<PaymentStepHarness {...baseProps} staffWorkflow waitlistOnly />);
+    expect(screen.getByText('spots check')).toBeInTheDocument();
+  });
+
+  it.each([{}, { staffWorkflow: true, drawEntry: true }])(
+    'is not for an exhibitor or a drawn entry: %o',
+    props => {
+      render(<PaymentStepHarness {...baseProps} {...props} />);
+      expect(screen.queryByText('spots check')).not.toBeInTheDocument();
+    }
+  );
 });

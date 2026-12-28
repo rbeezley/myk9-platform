@@ -1,6 +1,7 @@
 /**
  * MYK9-3670: when the spots left cannot be read on Payment, a class that has filled is not offered
  * the waitlist or over the limit before Submit; the server refuses it and only the receipt says so.
+ * A class already set to the waitlist cannot be confirmed either, which holds Submit.
  * The same two reads the step's checks use (shared cache), so Try again refreshes those too.
  */
 import { Info } from 'lucide-react';
@@ -24,7 +25,7 @@ export function StaffSpotsCheckAlert({ showId }: { showId: string }) {
         <span className="flex flex-wrap items-center gap-2">
           <span>
             We could not check the spots left. A class that has filled may be left out when you
-            submit, and the receipt will name it.
+            submit, and a waitlist choice may be held until the check works.
           </span>
           <Button
             type="button"

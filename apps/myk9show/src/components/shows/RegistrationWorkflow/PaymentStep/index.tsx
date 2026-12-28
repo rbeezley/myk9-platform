@@ -221,7 +221,8 @@ export const PaymentStep: React.FC<PaymentStepProps> = ({
         </Alert>
       )}
 
-      {staffTakesPayment && showId && <StaffSpotsCheckAlert showId={showId} />}
+      {/* All-waitlist too: Submit is held while a waitlist choice cannot be confirmed. */}
+      {staffWorkflow && !drawEntry && showId && <StaffSpotsCheckAlert showId={showId} />}
 
       {/* MYK9-1931: zero is never a price. A class with no entry fee set cannot be paid
           online, so card is withdrawn and the exhibitor is told why. */}

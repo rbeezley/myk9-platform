@@ -116,6 +116,21 @@ describe('joinPaperWaitlists: classes staff put on the waitlist (MYK9-3666)', ()
     logged.mockRestore();
   });
 
+  it.each(['Only show secretaries may create mail-in waitlist rows', 'JWT expired'])(
+    'after a lost reply, "%s" does not say the first ask saved nothing',
+    async message => {
+      const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+      rpc
+        .mockResolvedValueOnce(lost)
+        .mockResolvedValueOnce({ data: null, error: { message, code: 'PGRST301' } });
+
+      const [outcome] = await joinPaperWaitlists([line()]);
+
+      expect(outcome).toMatchObject({ denialReason: 'desk waitlist join unconfirmed' });
+      logged.mockRestore();
+    }
+  );
+
   it('says an empty answer is unconfirmed, not refused', async () => {
     const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
     rpc.mockResolvedValue({ data: null, error: null });

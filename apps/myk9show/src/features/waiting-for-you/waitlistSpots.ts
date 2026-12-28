@@ -36,7 +36,7 @@ export type ClassSpotReason =
   | 'trial-full'
   | 'judge-day-full'
   /** Dogs are waiting but the server's judge-day or trial figures are not loaded (offline). */
-  | 'judge-day-unknown'
+  | 'limits-unknown'
   /** Every free spot already has a dog offered it; nothing left to offer. */
   | 'offers-cover-spots';
 
@@ -167,7 +167,7 @@ export function findOpenWaitlistSpots(input: {
     if (!nextInLine) {
       state = { ...base, reason: 'no-one-waiting', spotsOpen: 0, explanation: null };
     } else if (input.judgeDays === null || trialUnknown) {
-      state = { ...base, reason: 'judge-day-unknown', spotsOpen: 0, explanation: null };
+      state = { ...base, reason: 'limits-unknown', spotsOpen: 0, explanation: null };
     } else if (Math.min(classRoom, trialRoom, judgeRoom) === 0 && offersHoldTheSpots) {
       state = {
         ...base,
@@ -211,6 +211,6 @@ export function findOpenWaitlistSpots(input: {
     states.push(state);
   }
   const rows = states.filter(state => state.reason === 'open');
-  const unknown = input.judgeDays === null || states.some(s => s.reason === 'judge-day-unknown');
+  const unknown = input.judgeDays === null || states.some(s => s.reason === 'limits-unknown');
   return { count: rows.length, rows, classes: states, unknown };
 }

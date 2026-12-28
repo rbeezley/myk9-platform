@@ -51,10 +51,10 @@ export function SpotOpenNotice({
   } else if (spot.reason === 'offers-cover-spots') {
     // The offers hold these spots, so none of them is called open (MYK9-3498).
     text = `${offered} · none left to offer`;
-  } else if (spot.reason === 'judge-day-unknown') {
+  } else if (spot.reason === 'limits-unknown') {
     text = offline
-      ? "You're offline, so open spots can't be checked against the judge's day. Offers need a connection."
-      : "Open spots are checked against the judge's day, which could not be read just now.";
+      ? "You're offline, so open spots can't be checked against the judge and trial limits. Offers need a connection."
+      : 'Open spots are checked against the judge and trial limits, which could not be read just now.';
   } else {
     text = spot.explanation;
   }

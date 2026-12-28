@@ -258,7 +258,7 @@ describe('findOpenWaitlistSpots', () => {
       trialSpotsLeft: null,
     });
     expect(result.count).toBe(0);
-    expect(result.classes[0]?.reason).toBe('judge-day-unknown');
+    expect(result.classes[0]?.reason).toBe('limits-unknown');
   });
 
   it('flags unknown, so a caller never shows a zero for figures that are not loaded', () => {
@@ -369,6 +369,6 @@ describe('findOpenWaitlistSpots with a trial limit (MYK9-3672)', () => {
   });
 
   it("offers no spot until the trial's figures are read", () => {
-    expect(find(5, [waiting], null)).toMatchObject({ reason: 'judge-day-unknown', spotsOpen: 0 });
+    expect(find(5, [waiting], null)).toMatchObject({ reason: 'limits-unknown', spotsOpen: 0 });
   });
 });

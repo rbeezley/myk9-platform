@@ -14,7 +14,7 @@ import {
   replicatedEntriesTable,
   replicatedTrialsTable,
 } from '@/services/replication';
-import { trialSpotsOnDevice } from '@/services/show-day/trialSpotsOnDevice';
+import { trialSpotsLeftOnDevice } from '@/services/show-day/seatsOnDevice';
 import { SEAT_HOLDING_ENTRY_STATUSES } from '@/utils/waitlistCountSelectors';
 import type { DayOfEntryDogOwner } from './types';
 
@@ -73,14 +73,23 @@ export const getClassesWithCapacity = async (showId: string) => {
     // MYK9-761: accepted counts from a never-synced show would count only the
     // rows this device happened to write, and call a full class open.
     await requireShowEntriesSynced(showId);
-    const [classesByTrial, showEntries, trialSpots] = await Promise.all([
+    const [classesByTrial, showEntries, pendingMoves] = await Promise.all([
       Promise.all(trialIds.map(trialId => replicatedClassesTable.getClassesByTrial(trialId))),
       replicatedEntriesTable.getEntriesByShow(showId),
-      Promise.all(trials.map(async trial => [trial.id, await trialSpotsOnDevice(trial)] as const)),
+      // Only a trial's own limit needs these.
+      trials.some(trial => trial.maxTotalEntries)
+        ? replicatedEntriesTable.pendingMoveTargets()
+        : [],
     ]);
-    const spotsByTrial = new Map(trialSpots);
     const classes = classesByTrial.flat().filter(isNotDeleted);
     const activeShowEntries = showEntries.filter(isNotDeleted);
+
+    const spotsByTrial = new Map(
+      trials.map(trial => [
+        trial.id,
+        trialSpotsLeftOnDevice(trial, classes, activeShowEntries, pendingMoves),
+      ])
+    );
 
     const classesWithCapacity = classes
       .map(cls => {

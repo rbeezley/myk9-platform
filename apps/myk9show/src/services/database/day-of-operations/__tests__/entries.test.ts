@@ -5,6 +5,7 @@ import { getClassesWithCapacity, searchDogs } from '../entries';
 
 const replicationMocks = vi.hoisted(() => ({
   getEntriesByShow: vi.fn(),
+  pendingMoveTargets: vi.fn(),
   getClassesByTrial: vi.fn(),
   getTrialsByShow: vi.fn(),
   searchReplicatedDogs: vi.fn(),
@@ -31,6 +32,7 @@ vi.mock('@/services/replication/ReplicatedEntriesTable', () => ({
 vi.mock('@/services/replication', () => ({
   replicatedEntriesTable: {
     getEntriesByShow: (...args: unknown[]) => replicationMocks.getEntriesByShow(...args),
+    pendingMoveTargets: () => replicationMocks.pendingMoveTargets(),
   },
   replicatedClassesTable: {
     getClassesByTrial: (...args: unknown[]) => replicationMocks.getClassesByTrial(...args),
@@ -120,6 +122,31 @@ describe('day-of entry reads', () => {
         section: null,
       },
     ]);
+  });
+
+  it('gives each class its trial spots left, reading saved class changes once (MYK9-3672)', async () => {
+    replicationMocks.getTrialsByShow.mockResolvedValue([
+      { id: 'trial-1', maxTotalEntries: 5 },
+      { id: 'trial-2', maxTotalEntries: 1 },
+      { id: 'trial-3' },
+    ]);
+    replicationMocks.getClassesByTrial.mockImplementation(async (trialId: string) => [
+      { id: `${trialId}-class`, name: trialId, trialId },
+    ]);
+    replicationMocks.getEntriesByShow.mockResolvedValue([
+      { id: 'e1', classId: 'trial-1-class', entryStatus: 'confirmed' },
+      { id: 'e2', classId: 'trial-3-class', entryStatus: 'confirmed' },
+    ]);
+    replicationMocks.pendingMoveTargets.mockResolvedValue(['trial-1-class', 'trial-2-class']);
+
+    const result = await getClassesWithCapacity('show-1');
+
+    expect(result.data.map(cls => [cls.trial_id, cls.trial_available_spots])).toEqual([
+      ['trial-1', 3],
+      ['trial-2', 0],
+      ['trial-3', null],
+    ]);
+    expect(replicationMocks.pendingMoveTargets).toHaveBeenCalledTimes(1);
   });
 
   it("counts the seats the server's capacity gate counts, not only confirmed and checked-in (MYK9-754)", async () => {

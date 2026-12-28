@@ -1,6 +1,6 @@
 /**
  * MYK9-2053: the show's secretary and chairman for the premium, from `show_officials` (through
- * get_show_officials), the same source the requirements checklist and the Personnel tab read.
+ * get_show_officials), the same source the requirements checklist and the Officials tab read.
  * generate-premium still reads the old `user_roles` rows, which no longer hold officials, so
  * every premium it returns has no secretary or chair until this is applied.
  */

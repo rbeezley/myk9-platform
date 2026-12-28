@@ -2,7 +2,10 @@ import { useQuery } from '@tanstack/react-query';
 import { useEffect, useMemo } from 'react';
 
 import { replicatedClassesTable, replicatedEntriesTable } from '@/services/replication';
-import { getClassesWithCapacity } from '@/services/database/day-of-operations';
+import {
+  getClassesWithCapacity,
+  type ClassWithCapacity,
+} from '@/services/database/day-of-operations';
 import { buildMoveUpTargets } from './buildMoveUpTargets';
 import type { ShowMapMoveUpTarget } from './ShowMapMoveUpDialog';
 import type { BuildShowMapTreeInput } from './showMapTypes';
@@ -59,7 +62,14 @@ export function useMoveUpTargets(
   }, [isOpen, refetch]);
 
   const targets = useMemo(() => {
-    const spots = data ? new Map(data.map(cls => [cls.id, cls.available_spots])) : undefined;
+    // A change into ANOTHER trial needs a spot in that trial too; one inside the trial keeps its
+    // spot (MYK9-3672).
+    const currentTrialId = classes.find(cls => cls.id === currentClassId)?.trialId;
+    const spotsFor = (cls: ClassWithCapacity) =>
+      cls.trial_id === currentTrialId
+        ? cls.available_spots
+        : Math.min(cls.available_spots, cls.trial_available_spots ?? cls.available_spots);
+    const spots = data ? new Map(data.map(cls => [cls.id, spotsFor(cls)])) : undefined;
     return buildMoveUpTargets(classes, currentClassId, enteredClassIds, spots);
   }, [classes, currentClassId, enteredClassIds, data]);
 

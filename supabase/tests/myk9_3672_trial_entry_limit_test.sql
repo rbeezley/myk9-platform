@@ -14,7 +14,10 @@
 --   7. The show's own limit still applies when the trial has room.
 --   8. A mail-in head is not announced while its trial is full.
 --   9. create_show_with_children stores the limit; blank or absent is no limit.
---  10. The helpers are not client-executable; the recreated reads keep their grants.
+--  10. The secretary's change (move_up_entry): into another full trial is refused (hint trial_full);
+--      inside a trial over its limit it goes through. The manager read counts every cart hold,
+--      the manager's own too, and answers nobody who does not run the show.
+--  11. The helpers are not client-executable; the client functions keep theirs.
 --
 -- Run with psql -X -v ON_ERROR_STOP=1 against a migrated database; fixtures roll back.
 -- Runs in CI (scripts/qa/run-behavioral-sql-tests.sh) or locally with `pnpm qa:sql-local`.
@@ -301,7 +304,74 @@ END;
 $$;
 
 -- ---------------------------------------------------------------------------
--- 10. Wiring
+-- 10. The secretary's own change, and the manager read (the caller is a site admin since part 9)
+-- ---------------------------------------------------------------------------
+DO $$
+DECLARE
+  v_hint text;
+  v_cart uuid := pg_temp.uid(70, 1);
+BEGIN
+  DELETE FROM public.waitlist_entries WHERE class_id = pg_temp.uid(3, 1);
+  -- Trial 1 holds dogs 1 and 8 against a limit of 1; dog 9 is in trial 2.
+  UPDATE public.entries SET entry_status = 'confirmed', move_up_requested = false,
+         class_change_target_class_id = NULL, class_change_reason = NULL, class_change_requested_at = NULL,
+         class_id = pg_temp.uid(4, 1), trial_id = pg_temp.uid(2, 1)
+   WHERE id IN (pg_temp.uid(8, 1), pg_temp.uid(8, 8));
+  UPDATE public.entries SET entry_status = 'confirmed', class_id = pg_temp.uid(5, 1), trial_id = pg_temp.uid(2, 2)
+   WHERE id = pg_temp.uid(8, 9);
+  UPDATE public.trials SET max_total_entries = 1 WHERE id = pg_temp.uid(2, 1);
+
+  BEGIN
+    PERFORM public.move_up_entry(pg_temp.uid(8, 9), pg_temp.uid(3, 1), pg_temp.uid(80, 9), NULL);
+    RAISE EXCEPTION 'FAIL 10 a change into a full trial went through';
+  EXCEPTION WHEN invalid_parameter_value THEN
+    GET STACKED DIAGNOSTICS v_hint = PG_EXCEPTION_HINT;
+    IF v_hint IS DISTINCT FROM 'trial_full' THEN RAISE; END IF;
+  END;
+
+  PERFORM public.move_up_entry(pg_temp.uid(8, 1), pg_temp.uid(3, 1), pg_temp.uid(80, 1), NULL);
+  IF (SELECT entry_status FROM public.entries WHERE id = pg_temp.uid(80, 1)) IS DISTINCT FROM 'confirmed' THEN
+    RAISE EXCEPTION 'FAIL 10 a change inside a trial over its limit did not go through';
+  END IF;
+
+  -- The class's own limit still stops a change inside the trial.
+  UPDATE public.classes SET max_entries = 1 WHERE id = pg_temp.uid(3, 1);
+  BEGIN
+    PERFORM public.move_up_entry(pg_temp.uid(8, 8), pg_temp.uid(3, 1), pg_temp.uid(80, 8), NULL);
+    RAISE EXCEPTION 'FAIL 10 a change into a full class went through';
+  EXCEPTION WHEN invalid_parameter_value THEN
+    GET STACKED DIAGNOSTICS v_hint = PG_EXCEPTION_HINT;
+    IF v_hint IS DISTINCT FROM 'class_full' THEN RAISE; END IF;
+  END;
+  UPDATE public.classes SET max_entries = NULL WHERE id = pg_temp.uid(3, 1);
+
+  -- Limit 3, two entries, and the manager's own checkout holds the third spot.
+  UPDATE public.trials SET max_total_entries = 3 WHERE id = pg_temp.uid(2, 1);
+  INSERT INTO public.entry_carts (id, exhibitor_id, show_id, status, expires_at)
+  VALUES (v_cart, pg_temp.profile(), pg_temp.uid(1, 1), 'active', now() + interval '1 hour');
+  INSERT INTO public.entry_cart_items (id, cart_id, dog_id, class_id, entry_fee_cents)
+  VALUES (pg_temp.uid(71, 1), v_cart, pg_temp.uid(93, 9), pg_temp.uid(4, 1), 3000);
+  INSERT INTO public.cart_spot_holds (cart_id, cart_item_id, class_id, expires_at)
+  VALUES (v_cart, pg_temp.uid(71, 1), pg_temp.uid(4, 1), now() + interval '30 minutes');
+  IF (SELECT max(a.trial_remaining) FROM public.get_show_class_availability(pg_temp.uid(1, 1)) a) IS DISTINCT FROM 1 THEN
+    RAISE EXCEPTION 'FIXTURE 10 the cart''s read should leave out the caller''s own hold';
+  END IF;
+  IF (SELECT string_agg(format('%s:%s', m.trial_id, m.trial_remaining), ' ')
+        FROM public.get_show_trial_capacity_for_manager(pg_temp.uid(1, 1)) m)
+     IS DISTINCT FROM format('%s:0', pg_temp.uid(2, 1)) THEN
+    RAISE EXCEPTION 'FAIL 10 the manager read should count every hold and list only limited trials';
+  END IF;
+
+  UPDATE public.user_roles SET is_active = false WHERE auth_user_id = pg_temp.uid(92, 1);
+  IF EXISTS (SELECT 1 FROM public.get_show_trial_capacity_for_manager(pg_temp.uid(1, 1))) THEN
+    RAISE EXCEPTION 'FAIL 10 the manager read answered someone who does not run the show';
+  END IF;
+  RAISE NOTICE 'PASS 10 the secretary''s change and the manager read follow the trial''s limit';
+END;
+$$;
+
+-- ---------------------------------------------------------------------------
+-- 11. Wiring
 -- ---------------------------------------------------------------------------
 DO $$
 DECLARE
@@ -310,17 +380,19 @@ BEGIN
   FOREACH v_fn IN ARRAY ARRAY['public.trial_entry_total_reached(uuid, uuid, boolean)',
                               'public.trial_entry_total_remaining(uuid, uuid, boolean)'] LOOP
     IF has_function_privilege('anon', v_fn, 'EXECUTE') OR has_function_privilege('authenticated', v_fn, 'EXECUTE') THEN
-      RAISE EXCEPTION 'FAIL 10 % is executable by a client role', v_fn;
+      RAISE EXCEPTION 'FAIL 11 % is executable by a client role', v_fn;
     END IF;
   END LOOP;
-  FOREACH v_fn IN ARRAY ARRAY['public.get_show_class_judge_day_availability(uuid)',
+  FOREACH v_fn IN ARRAY ARRAY['public.get_show_trial_capacity_for_manager(uuid)',
+                              'public.move_up_entry(uuid, uuid, uuid, text)',
+                              'public.get_show_class_judge_day_availability(uuid)',
                               'public.get_show_class_availability(uuid)'] LOOP
     IF has_function_privilege('anon', v_fn, 'EXECUTE')
        OR NOT has_function_privilege('authenticated', v_fn, 'EXECUTE') THEN
-      RAISE EXCEPTION 'FAIL 10 the recreated read % lost its grants', v_fn;
+      RAISE EXCEPTION 'FAIL 11 % has the wrong grants', v_fn;
     END IF;
   END LOOP;
-  RAISE NOTICE 'PASS 10 the helpers are not client-executable; the two reads keep their grants';
+  RAISE NOTICE 'PASS 11 the helpers are not client-executable; the client functions keep their grants';
 END;
 $$;
 

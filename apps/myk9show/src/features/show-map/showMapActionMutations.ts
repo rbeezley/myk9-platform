@@ -12,6 +12,7 @@ import {
   updateReplicatedDayOfScratch,
 } from '@/services/show-day/checkInStatus';
 import { logReplicatedEntryStatusChange } from '@/services/show-day/entryStatusAudit';
+import { trialSpotsOnDevice } from '@/services/show-day/trialSpotsOnDevice';
 import { generateUUID } from '@/utils/idUtils';
 import { SEAT_HOLDING_ENTRY_STATUSES } from '@/utils/waitlistCountSelectors';
 import { isEligibleMoveUpTarget } from '@/utils/moveUpEligibility';
@@ -381,6 +382,14 @@ export async function moveUpShowMapEntry({
   const limit = targetClass.maxEntries ?? 999;
   if (acceptedCount >= limit) {
     throw new MoveUpRpcError('refused', `${targetClass.name} is full.`);
+  }
+  // MYK9-3672: a change into another trial needs a spot there; one inside a trial keeps its own.
+  const targetTrialId = targetClass.trialId ?? targetClass.trial_id ?? null;
+  if (targetTrialId && targetTrialId !== sourceTrialId) {
+    const targetTrial = await replicatedTrialsTable.getTrialById(targetTrialId);
+    if (targetTrial && (await trialSpotsOnDevice(targetTrial)) === 0) {
+      throw new MoveUpRpcError('refused', `${targetTrial.name || 'That trial'} is full.`);
+    }
   }
 
   const previousEntryStatus =

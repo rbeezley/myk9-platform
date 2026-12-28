@@ -35,7 +35,7 @@ export type ClassSpotReason =
   | 'class-full'
   | 'trial-full'
   | 'judge-day-full'
-  /** Dogs are waiting but the server's judge-day figures are not loaded (offline). */
+  /** Dogs are waiting but the server's judge-day or trial figures are not loaded (offline). */
   | 'judge-day-unknown'
   /** Every free spot already has a dog offered it; nothing left to offer. */
   | 'offers-cover-spots';
@@ -89,7 +89,8 @@ function byJoinOrder(a: WaitlistSpotEntry, b: WaitlistSpotEntry): number {
  *
  * A spot is open only when EVERY limit has room: the class's own limit (rare), its trial's
  * (counted over the trial's classes in `classes`, so pass the whole show's) and the judge's limit
- * for the day. Judge-day room is the server's own answer (`judgeDays`, from
+ * for the day. The trial's room is the server's too (`trialSpotsLeft`, every cart hold counted), and
+ * `null` means not loaded. Judge-day room is the server's own answer (`judgeDays`, from
  * `get_show_judge_day_capacity_for_manager`, which wraps `get_judge_day_capacity_live`); it is
  * never recomputed from entries here. `judgeDays: null` means that answer is not loaded.
  *
@@ -102,6 +103,8 @@ export function findOpenWaitlistSpots(input: {
   classes: readonly WaitlistSpotClass[];
   waitlist: readonly WaitlistSpotEntry[];
   judgeDays: readonly JudgeDayCapacity[] | null;
+  /** Spots left by trial id, limited trials only (`useTrialCapacity`). */
+  trialSpotsLeft: ReadonlyMap<string, number> | null;
 }): WaitlistSpots {
   const states: ClassSpotState[] = [];
   const seatsByTrial = new Map<string, number>();
@@ -135,10 +138,13 @@ export function findOpenWaitlistSpots(input: {
       ? Math.min(...classJudgeDays.map(day => Math.max(0, day.availableSpots)))
       : Number.POSITIVE_INFINITY;
 
-    const rawTrialRoom =
-      cls.trialMaxEntries && cls.trialId
-        ? cls.trialMaxEntries - (seatsByTrial.get(cls.trialId) ?? 0)
-        : Number.POSITIVE_INFINITY;
+    const trialLimited = Boolean(cls.trialMaxEntries && cls.trialId);
+    const trialSpots = input.trialSpotsLeft?.get(cls.trialId ?? '');
+    const trialUnknown = trialLimited && trialSpots === undefined;
+    // The device's own count can be below zero (over the limit), which the server's never is.
+    const rawTrialRoom = trialLimited
+      ? Math.min(cls.trialMaxEntries! - (seatsByTrial.get(cls.trialId!) ?? 0), trialSpots ?? 0)
+      : Number.POSITIVE_INFINITY;
     const trialRoom = Math.max(0, rawTrialRoom);
 
     const held = openOffers.length;
@@ -160,7 +166,7 @@ export function findOpenWaitlistSpots(input: {
     let state: ClassSpotState;
     if (!nextInLine) {
       state = { ...base, reason: 'no-one-waiting', spotsOpen: 0, explanation: null };
-    } else if (input.judgeDays === null) {
+    } else if (input.judgeDays === null || trialUnknown) {
       state = { ...base, reason: 'judge-day-unknown', spotsOpen: 0, explanation: null };
     } else if (Math.min(classRoom, trialRoom, judgeRoom) === 0 && offersHoldTheSpots) {
       state = {

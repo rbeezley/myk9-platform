@@ -36,6 +36,7 @@ const cls: ClassWithWaitlistCount = {
 const spot = findOpenWaitlistSpots({
   classes: [toSpotClass(cls)],
   waitlist: entries.map(toSpotEntry),
+  trialSpotsLeft: null,
   judgeDays: [
     {
       judgeId: 'j1',

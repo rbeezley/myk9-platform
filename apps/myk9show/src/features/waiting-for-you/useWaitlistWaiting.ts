@@ -5,6 +5,7 @@ import { replicatedWaitlistEntriesTable } from '@/services/replication/Replicate
 import { replicatedDogsTable } from '@/services/replication/ReplicatedDogsTable';
 import { WAITLIST_READ_TABLES } from '@/services/database/waitlists/replicaDependencies';
 import { judgeDayCapacityKey, useJudgeDayCapacity } from '@/hooks/queries/useJudgeDayCapacity';
+import { useTrialCapacity } from '@/hooks/queries/useTrialCapacity';
 import { judgeDaysIfCurrent } from '@/hooks/queries/judgeDaysIfCurrent';
 import { useIsOnline } from '@/hooks/useNetworkStatus';
 import { isQueryCurrent } from '@/lib/queryIsCurrent';
@@ -50,11 +51,14 @@ const selectTrialEntryLimits = ({ classes }: WaitlistRead) => trialEntryLimits(c
  * also mounts, re-reads it when the waitlist changes.
  */
 export function useTrialEntryLimits(showId: string | null | undefined, manages: boolean) {
-  return useQuery({
+  const enabled = Boolean(showId) && manages;
+  const { data } = useQuery({
     ...waitlistReadOptions(showId ?? ''),
-    enabled: Boolean(showId) && manages,
+    enabled,
     select: selectTrialEntryLimits,
-  }).data;
+  });
+  // A disabled query still returns what is cached; someone who no longer manages the show sees none.
+  return enabled ? data : undefined;
 }
 
 /**
@@ -115,6 +119,8 @@ export function useWaitlistWaitingState(
   // A cached answer is not used while offline, parked or failed (the page asks the same way).
   const isOnline = useIsOnline();
   const judgeDays = judgeDaysIfCurrent(judgeDayRead, isOnline);
+  const hasTrialLimits = Boolean(read.data?.classes.some(cls => cls.trial?.max_total_entries));
+  const trialSpotsLeft = useTrialCapacity(enabled ? showId! : undefined, hasTrialLimits, isOnline);
   const spots = useMemo(
     () =>
       enabled && read.data
@@ -122,9 +128,10 @@ export function useWaitlistWaitingState(
             classes: read.data.classes.map(toSpotClass),
             waitlist: read.data.waitlist,
             judgeDays,
+            trialSpotsLeft,
           })
         : null,
-    [enabled, read.data, judgeDays]
+    [enabled, read.data, judgeDays, trialSpotsLeft]
   );
 
   // The next dog's name for the pill, read once a spot is known.

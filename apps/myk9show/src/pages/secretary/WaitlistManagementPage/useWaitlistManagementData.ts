@@ -6,6 +6,7 @@
 import { useState, useCallback, useMemo, useEffect } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
+import { useTrialCapacity } from '@/hooks/queries/useTrialCapacity';
 import { judgeDaysIfCurrent } from '@/hooks/queries/judgeDaysIfCurrent';
 import { judgeDayCapacityKey, useJudgeDayCapacity } from '@/hooks/queries/useJudgeDayCapacity';
 import { useIsOnline } from '@/hooks/useNetworkStatus';
@@ -296,6 +297,11 @@ export function useWaitlistManagementData(showId: string) {
   // Where a spot is open and who is next in line: the one calculation the Show Desk pill reads
   // too. The judge-day figures are the server's own answer; until they are loaded nothing is
   // decided ("unknown"), never "a spot is open".
+  const trialSpotsLeft = useTrialCapacity(
+    showId || undefined,
+    classes.some(cls => cls.trial?.max_total_entries),
+    !isOffline
+  );
   const spots = useMemo(
     () =>
       isLoading
@@ -304,8 +310,16 @@ export function useWaitlistManagementData(showId: string) {
             classes: classes.map(toSpotClass),
             waitlist: [...waitlistEntries, ...offersRead.allOpenOffers].map(toSpotEntry),
             judgeDays: currentJudgeDays,
+            trialSpotsLeft,
           }),
-    [isLoading, classes, waitlistEntries, offersRead.allOpenOffers, currentJudgeDays]
+    [
+      isLoading,
+      classes,
+      waitlistEntries,
+      offersRead.allOpenOffers,
+      currentJudgeDays,
+      trialSpotsLeft,
+    ]
   );
 
   const viewJudgeDay = useCallback(

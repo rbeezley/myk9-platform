@@ -114,6 +114,7 @@ describe('day-of entry reads', () => {
         trial_id: 'trial-1',
         accepted_count: 1,
         available_spots: 1,
+        trial_available_spots: null,
         element: null,
         level: null,
         section: null,

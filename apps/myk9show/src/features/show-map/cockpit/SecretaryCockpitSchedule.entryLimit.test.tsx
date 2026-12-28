@@ -34,13 +34,13 @@ const cls = (trialId: string, limit: number | null, accepted: number, waiting: n
   waitlist_count: waiting,
 });
 
-function renderFor(manager: boolean) {
+function scheduleFor(manager: boolean) {
   const model = buildSecretaryCockpitModel(snapshot, {
     statuses: [],
     selectedDays: undefined,
     focusedClassId: undefined,
   });
-  return render(
+  return (
     <SecretaryCockpitSchedule
       showId="show-1"
       model={model}
@@ -52,6 +52,8 @@ function renderFor(manager: boolean) {
     />
   );
 }
+
+const renderFor = (manager: boolean) => render(scheduleFor(manager));
 
 describe('Show Desk trial entry limit bar (MYK9-3672)', () => {
   beforeEach(() => {
@@ -76,5 +78,13 @@ describe('Show Desk trial entry limit bar (MYK9-3672)', () => {
   it('reads nothing for someone who cannot manage the show', () => {
     renderFor(false);
     expect(mocks.classes).not.toHaveBeenCalled();
+  });
+
+  it('drops the bar when the viewer stops managing the show, though the count is cached', async () => {
+    const { rerender } = renderFor(true);
+    expect(await screen.findByText(/60 of 60 entries/)).toBeInTheDocument();
+    rerender(scheduleFor(false));
+    expect(screen.queryByText(/60 of 60 entries/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /waiting/ })).not.toBeInTheDocument();
   });
 });

@@ -27,7 +27,14 @@ export function TrialFullNote({
   forStaff,
   secretaryContact,
 }: TrialFullNoteProps) {
-  const levels = groups.flatMap(group => group.levels).filter(level => level.isTrialFull);
+  // Only classes this dog could still act on: the note must not promise a waitlist whose class has
+  // started, was cancelled, or already has the dog.
+  const levels = groups
+    .flatMap(group => group.levels)
+    .filter(
+      level =>
+        level.isTrialFull && !level.isClassClosed && !level.isCancelled && !level.isAlreadyEntered
+    );
   if (levels.length === 0) return null;
   const onDevice = levels.some(level => level.isCountedOnDevice);
   const openWaitlists = levels.filter(level => level.allowsWaitlist).length;

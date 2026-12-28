@@ -361,6 +361,14 @@ type DeletePreviewFunctions = {
   delete_preview: { Args: { p_scope: string; p_id: string }; Returns: Json };
 };
 
+/** `get_show_trial_capacity_for_manager` (MYK9-3672): one row per trial that has its own limit. */
+type TrialCapacityFunctions = {
+  get_show_trial_capacity_for_manager: {
+    Args: { p_show_id: string };
+    Returns: { trial_id: string; trial_remaining: number }[];
+  };
+};
+
 /** The generated `Database` with the corrections above applied. */
 export type Database = Omit<GeneratedDatabase, 'public'> & {
   public: Omit<GeneratedPublic, 'Functions'> & {
@@ -384,6 +392,7 @@ export type Database = Omit<GeneratedDatabase, 'public'> & {
       | keyof ClubMembershipRequestFunctions
       | keyof ShowEmailContentFunctions
       | keyof DeletePreviewFunctions
+      | keyof TrialCapacityFunctions
     > & {
       withdraw_own_entry: WithdrawOwnEntry;
       add_to_waitlist: AddToWaitlist;
@@ -403,6 +412,7 @@ export type Database = Omit<GeneratedDatabase, 'public'> & {
       get_show_class_judge_day_availability: ShowClassJudgeDayAvailability;
     } & ClubMembershipRequestFunctions &
       ShowEmailContentFunctions &
-      DeletePreviewFunctions;
+      DeletePreviewFunctions &
+      TrialCapacityFunctions;
   };
 };

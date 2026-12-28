@@ -80,6 +80,7 @@ function spotFor(
     classes: [toSpotClass(cls)],
     waitlist: [...mockEntries, ...offers].map(toSpotEntry),
     judgeDays: day ? [day] : null,
+    trialSpotsLeft: null,
   });
   return result.classes[0];
 }

@@ -24,6 +24,7 @@ const mockGetReplicatedEntryById = vi.fn();
 const mockGetReplicatedClassById = vi.fn();
 const mockGetReplicatedEntriesByClass = vi.fn();
 const mockGetReplicatedTrialById = vi.fn();
+const mockTrialSpotsOnDevice = vi.fn();
 const mockMoveUpEntryViaRpc = vi.fn();
 const mockQueueMoveUpEntry = vi.fn();
 const mockCountPendingMovesInto = vi.fn();
@@ -41,6 +42,10 @@ vi.mock('@/services/database/supabaseClient', () => ({
 vi.mock('@/services/show-day/checkInStatus', () => ({
   updateReplicatedCheckInStatus: (...args: unknown[]) => mockUpdateReplicatedCheckInStatus(...args),
   updateReplicatedDayOfScratch: (...args: unknown[]) => mockUpdateReplicatedDayOfScratch(...args),
+}));
+
+vi.mock('@/services/show-day/trialSpotsOnDevice', () => ({
+  trialSpotsOnDevice: (...args: unknown[]) => mockTrialSpotsOnDevice(...args),
 }));
 
 vi.mock('@/services/replication', () => ({
@@ -94,6 +99,8 @@ describe('showMapActionMutations', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockCountPendingMovesInto.mockResolvedValue(0);
+    mockTrialSpotsOnDevice.mockResolvedValue(null);
+    mockGetReplicatedTrialById.mockResolvedValue(null);
     mockUpdateReplicatedCheckInStatus.mockResolvedValue('mutation-1');
     mockUpdateReplicatedDayOfScratch.mockResolvedValue('mutation-2');
     mockUpdateReplicatedEntry.mockResolvedValue('entry-mutation-1');
@@ -486,6 +493,32 @@ describe('showMapActionMutations', () => {
       })
     ).rejects.toThrow('is full');
     expect(mockQueueMoveUpEntry).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['another trial', 'trial-2', true],
+    ['the same trial', 'trial-1', false],
+  ])('a full trial and a change into %s (MYK9-3672)', async (_name, trialId, refused) => {
+    mockTrialSpotsOnDevice.mockResolvedValue(0);
+    mockGetReplicatedTrialById.mockImplementation(async (id: string) => ({
+      id,
+      name: 'Saturday Trial 2',
+      maxTotalEntries: 60,
+    }));
+    mockGetReplicatedClassById.mockImplementation(async (id: string) =>
+      id === 'class-2'
+        ? { id, name: 'Advanced A', trialId, classStatus: 'not-started' }
+        : { id, name: 'Novice A', trialId: 'trial-1', classStatus: 'not-started' }
+    );
+    const change = moveUpShowMapEntry({
+      entryId: 'entry-1',
+      targetClassId: 'class-2',
+      anyOpenClass: true,
+      queueWhenOffline: true,
+    });
+    if (refused) await expect(change).rejects.toThrow('Saturday Trial 2 is full.');
+    else await expect(change).resolves.toMatchObject({ queued: true });
+    expect(mockQueueMoveUpEntry).toHaveBeenCalledTimes(refused ? 0 : 1);
   });
 
   it('counts moves already saved offline into the class toward its limit (MYK9-3139)', async () => {

@@ -87,6 +87,24 @@ describe('useMoveUpTargets', () => {
     ]);
   });
 
+  it('flags a class in another full trial, not one in the same full trial (MYK9-3672)', async () => {
+    const other = { ...showMapClass('open', 'Open'), trialId: 'trial-2' };
+    mockGetClassesWithCapacity.mockResolvedValue({
+      data: [
+        { ...capacity('advanced', 3), trial_available_spots: 0 },
+        { ...capacity('open', 3), trial_id: 'trial-2', trial_available_spots: 0 },
+      ],
+      error: null,
+    });
+    const { result } = renderHook(
+      () => useMoveUpTargets('show-1', [...classes, other], 'novice', NONE_ENTERED),
+      { wrapper }
+    );
+    await waitFor(() => expect(result.current.capacityState).toBe('ready'));
+    const full = result.current.targets.filter(t => t.isFull === true).map(t => t.id);
+    expect(full).toEqual(['open']);
+  });
+
   it('does not read capacity while no move-up dialog is open', () => {
     const { result } = renderHook(
       () => useMoveUpTargets('show-1', classes, undefined, NONE_ENTERED),

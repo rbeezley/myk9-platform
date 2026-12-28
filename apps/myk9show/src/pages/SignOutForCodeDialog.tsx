@@ -1,0 +1,90 @@
+/**
+ * SignOutForCodeDialog — MYK9-3677. A signed-in account with no staff access to the show typed a
+ * judge, steward or admin code. Say so plainly, and do the sign-out for them.
+ */
+import { useState } from 'react';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
+import { SignOutWarningDialog } from '@/components/layout/SignOutWarningDialog';
+import type { SignOutWarningContext } from '@/components/layout/signOutGuard';
+import { resolveSignOutWarning } from '@/components/layout/signOutWarning';
+import { useAuthContext } from '@/hooks/useAuthContext';
+import { notifications } from '@/lib/notifications';
+import type { UserRole as RingsideRole } from '@myk9/ringside';
+import { clearHandedOffPasscode, stashPasscodeForSignOut } from './passcodeHandoff';
+import { humanizeRingsideRole } from './SmartSignInPage.helpers';
+
+export interface SignOutForCodeDialogProps {
+  userName: string;
+  showName: string;
+  role: RingsideRole;
+  passcode: string;
+  onCancel: () => void;
+}
+
+export function SignOutForCodeDialog({
+  userName,
+  showName,
+  role,
+  passcode,
+  onCancel,
+}: SignOutForCodeDialogProps) {
+  const { signOut, getUserRoles } = useAuthContext();
+  const [warning, setWarning] = useState<SignOutWarningContext | null>(null);
+  const [leaving, setLeaving] = useState(false);
+
+  const signOutWithCode = () => {
+    stashPasscodeForSignOut(passcode);
+    signOut('/at-show?passcode=1')?.catch(() => {
+      // Still signed in: drop the code and say so, rather than leave a dead dialog.
+      clearHandedOffPasscode();
+      notifications.error('Could not sign out. Check your signal and try again.');
+      onCancel();
+    });
+  };
+
+  const handleContinue = async () => {
+    setLeaving(true);
+    // The passcode was just checked online, so this device is not offline.
+    const next = await resolveSignOutWarning({ isOffline: false, roles: getUserRoles() });
+    if (next) setWarning(next);
+    else signOutWithCode();
+  };
+
+  if (warning) {
+    return (
+      <SignOutWarningDialog context={warning} onCancel={onCancel} onConfirm={signOutWithCode} />
+    );
+  }
+
+  return (
+    <AlertDialog open onOpenChange={next => (!next ? onCancel() : undefined)}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>Sign out to use this code</AlertDialogTitle>
+          <AlertDialogDescription>
+            You&apos;re signed in as {userName}, and your account isn&apos;t set up to work{' '}
+            {showName}. The {humanizeRingsideRole(role)} code only works when you&apos;re signed
+            out.
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel onClick={onCancel} disabled={leaving}>
+            Stay signed in
+          </AlertDialogCancel>
+          <AlertDialogAction onClick={handleContinue} disabled={leaving}>
+            {leaving ? 'Signing out…' : 'Sign out and use code'}
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+}

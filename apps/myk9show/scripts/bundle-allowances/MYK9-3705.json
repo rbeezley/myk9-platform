@@ -1,0 +1,5 @@
+{
+  "issue": "MYK9-3705",
+  "kb": 26,
+  "reason": "The QR encoder for judge cover sheets (qrcode-generator, in the lazy packet chunk; qrcode.react exposes no module matrix) plus the scanned-code join screen and Show QR code dialog. Measured 13403.3 KB against 13379.2 KB at this branch with main c2f9c984c."
+}

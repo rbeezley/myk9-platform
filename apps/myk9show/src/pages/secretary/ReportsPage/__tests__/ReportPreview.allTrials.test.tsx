@@ -154,3 +154,36 @@ describe('ReportPreview with Trial = All Trials (MYK9-2717)', () => {
     expect(screen.queryByTitle('Report Preview')).toBeNull();
   });
 });
+
+describe('Results Sheet for all classes (MYK9-3689)', () => {
+  it('leaves out a class with no dog to list', async () => {
+    const emptyClass = fromAny<DbClass, unknown>({
+      id: 'class-empty',
+      trial_id: 'trial-1',
+      element: 'Exterior',
+      level: 'Master',
+      section: '',
+    });
+    render(
+      <ReportPreview
+        reportType="results-sheet"
+        show={show}
+        trials={trials}
+        classes={[...classes, emptyClass]}
+        entries={entries}
+        trialId="all"
+        classId="all"
+        dogId="all"
+        sortOrder="placement"
+        isLoading={false}
+        isError={false}
+        dataState="ready"
+      />
+    );
+    const frame = (await screen.findByTitle('Report Preview')) as HTMLIFrameElement;
+    await waitFor(() => {
+      expect(frame.contentDocument?.querySelectorAll('.report-page')).toHaveLength(2);
+    });
+    expect(frame.contentDocument?.body.textContent).not.toContain('Exterior');
+  });
+});

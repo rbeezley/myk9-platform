@@ -8720,7 +8720,7 @@
         "Enter show name",
         "Entry Period",
         "Feb 5, 2027 to Feb 6, 2027",
-        "Fees & limits",
+        "Fees",
         "Heartland Scent Work Club",
         "Host Club",
         "Important Dates",
@@ -8745,11 +8745,12 @@
         "Trial 3 · Sat, Feb 6, 2027 · Change day",
         "Trial 4 · Sat, Feb 6, 2027 · Change day",
         "Venue & policies",
-        "Waitlist & draw"
+        "Waitlist & draw",
+        "Entry limits"
       ]
     },
     {
-      "screen": "edit show: Fees & limits",
+      "screen": "edit show: Fees",
       "role": "secretary",
       "lines": [
         "$",
@@ -8761,19 +8762,15 @@
         "Cash (pay at show)",
         "Check (pay at show)",
         "Close panel",
-        "Daily limit per judge: Judge limits",
         "Day-of-Show Fee",
         "Delete",
         "Edit Show",
         "Editing details for Heartland Scent Work Classic",
         "Entry Fees",
-        "Entry Limits (Optional)",
-        "Fees & limits",
+        "Fees",
         "First dog registered will receive this armband number",
-        "Judge limits",
         "Judges",
         "Junior Handler Fee",
-        "Show entry limit",
         "Officials",
         "Optional",
         "Payment Methods",
@@ -8783,9 +8780,61 @@
         "show",
         "Starting Armband Number",
         "These fees will be used as defaults for each class and can be adjusted per class as needed: open a class and use its Fee and requirements tab, or pick several classes and Set entry fee.",
+        "Venue & policies",
+        "Waitlist & draw",
+        "Entry limits"
+      ]
+    },
+    {
+      "screen": "edit show: Entry limits",
+      "role": "secretary",
+      "lines": [
+        "2 classes · no limits",
+        "3 classes · 1 with a limit",
+        "4 classes · 1 with a limit",
+        "A grey box below uses this number. Type in a box to give that judge and day their own.",
+        "Basic Info",
+        "Buried Excellent",
+        "Cancel",
+        "CLASSES",
+        "Close panel",
+        "Container Novice A",
+        "Delete",
+        "Each judge, each day",
+        "Edit Show",
+        "Editing details for Heartland Scent Work Classic",
+        "Entry limits",
+        "Every limit for this show. One dog in one class is one entry. When any one of them is full, new entries are not accepted there, or join the waitlist if you allow one.",
+        "Exterior Excellent",
+        "Fees",
+        "Fill",
+        "Fill empty classes with",
+        "For all classes and days.",
+        "Fri, Feb 12",
+        "Fri, Feb 12 · 126 entries",
+        "Fri, Feb 12 · 127 entries",
+        "Fri, Feb 12 · 128 entries",
+        "Interior Advanced",
+        "Judges",
+        "JUDGES, PER DAY",
+        "No limit",
+        "Officials",
+        "Optional. Blank means no limit for that class.",
+        "Pat Donovan",
+        "Premium",
+        "Save Changes",
+        "SHOW ENTRY LIMIT",
+        "Thu, Feb 11",
+        "Thu, Feb 11 · 129 entries",
+        "Trial 1",
+        "Trial 2",
+        "Trial 3",
+        "Trial 4",
+        "TRIALS",
         "Unlimited",
         "Venue & policies",
-        "Waitlist & draw"
+        "Waitlist & draw",
+        "WHOLE SHOW"
       ]
     },
     {
@@ -8803,7 +8852,7 @@
         "Delete",
         "Edit Show",
         "Editing details for Heartland Scent Work Classic",
-        "Fees & limits",
+        "Fees",
         "Judge Assignments",
         "Judges",
         "Officials",
@@ -8813,7 +8862,8 @@
         "Select judges qualified for AKC shows:",
         "show",
         "Venue & policies",
-        "Waitlist & draw"
+        "Waitlist & draw",
+        "Entry limits"
       ]
     },
     {
@@ -8834,7 +8884,7 @@
         "Edit Show",
         "Editing details for Heartland Scent Work Classic",
         "Event Committee",
-        "Fees & limits",
+        "Fees",
         "Judges",
         "Officials",
         "Premium",
@@ -8850,7 +8900,8 @@
         "The club lists no committee yet.",
         "This show prints the club’s committee. Change it only if this show’s committee differs.",
         "Venue & policies",
-        "Waitlist & draw"
+        "Waitlist & draw",
+        "Entry limits"
       ]
     },
     {
@@ -8891,7 +8942,7 @@
         "Exhibitors accept these at checkout, in addition to the registry's entry agreement. Leave this off if the entry agreement is enough.",
         "Exhibitors can ask for a class in a different trial on the same day as their entry.",
         "Exhibitors can ask to change class until the show is over. You approve each request.",
-        "Fees & limits",
+        "Fees",
         "For multi-tier or unusual policies. Service fees are always non-refundable on a voluntary withdrawal.",
         "Full refund on or before this date (show’s timezone). After it, the retention below applies unless the policy notes describe a different refund schedule. Leave blank to use the policy notes only.",
         "Full-refund cutoff date",
@@ -8938,30 +8989,29 @@
         "Withdrawal Refund Policy",
         "Your club shares its own premium list, uploaded or linked on the Details tab, so myK9 stops reminding you to publish one.",
         "Zoom in",
-        "Zoom out"
+        "Zoom out",
+        "Entry limits"
       ]
     },
     {
       "screen": "edit show: Waitlist & draw",
       "role": "secretary",
       "lines": [
-        "125",
         "48",
         "Allow waitlists",
         "Auto-release unused spots",
         "Basic Info",
         "Blank means the waitlist closes when entries close. The premium states it.",
         "Cancel",
-        "Choose whether full classes take a waitlist and how open spots are offered, and set judge daily capacity and mail-in rules.",
+        "Choose whether full classes take a waitlist and how open spots are offered, and set mail-in rules.",
         "Close panel",
         "Delete",
         "Edit Show",
         "Editing details for Heartland Scent Work Classic",
         "Entries are taken in the order they are paid. A full class takes a waitlist if you allow one.",
-        "Fees & limits",
+        "Fees",
         "First received",
         "How entries are accepted",
-        "Judge Daily Capacity",
         "Judges",
         "Mail-In Reservation Strategy",
         "No limit",
@@ -8983,7 +9033,8 @@
         "Waitlist Settings",
         "Waitlist size",
         "When a class or a judge's day is full, new entries are turned away. A class set on its own in Edit class keeps its own setting.",
-        "You offer every open spot yourself, from the queue below."
+        "You offer every open spot yourself, from the queue below.",
+        "Entry limits"
       ]
     },
     {
@@ -9559,6 +9610,7 @@
         "This show and your permissions are saved on this device. The oldest part was saved Dec 22, 1:55 PM.",
         "Trial 1 · Fri, Feb 5, 2027",
         "Use show default",
+        "Change entry limit",
         "View Waitlist",
         "Waitlist",
         "Waitlist settings: how entries are accepted, automatic offers, judge-day capacity, offer window, mail-in hold"
@@ -11065,7 +11117,7 @@
         "Enter show name",
         "Entry Period",
         "Feb 5, 2027 to Feb 6, 2027",
-        "Fees & limits",
+        "Fees",
         "Heartland Scent Work Club",
         "Host Club",
         "Important Dates",
@@ -11090,7 +11142,8 @@
         "Trial 3 · Sat, Feb 6, 2027 · Change day",
         "Trial 4 · Sat, Feb 6, 2027 · Change day",
         "Venue & policies",
-        "Waitlist & draw"
+        "Waitlist & draw",
+        "Entry limits"
       ]
     },
     {

@@ -38,12 +38,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { usePageExportAction } from '@/features/actions/pageEditTarget';
 import { exportRowsCsv } from '@/utils/downloadCsv';
 import { formatWeekdayMonthDay } from '@/lib/format/dates';
-import { JUDGE_LIMITS_ELEMENT_ID } from '@/components/entries/management/entryManagementViews';
-import {
-  JUDGE_DAY_PARAM,
-  JUDGE_LIMITS_FOCUS_PARAM,
-  JUDGE_LIMITS_FOCUS_VALUE,
-} from '@/components/entries/management/entryManagementCockpitParams';
+import { JUDGE_DAY_PARAM } from '@/components/entries/management/entryManagementCockpitParams';
 
 interface WaitlistManagementPageProps {
   showId: string;
@@ -78,15 +73,6 @@ const WaitlistManagementPage: React.FC<WaitlistManagementPageProps> = ({ showId 
     handleWithdrawOffer,
   } = useWaitlistManagementData(showId);
 
-  // "Entry limits" in the Show tools lands here: scroll to the judge-day limits once they render.
-  const [searchParams] = useSearchParams();
-  const wantsJudgeLimits = searchParams.get(JUDGE_LIMITS_FOCUS_PARAM) === JUDGE_LIMITS_FOCUS_VALUE;
-  const hasJudgeDays = judgeDays.length > 0;
-  useEffect(() => {
-    if (!wantsJudgeLimits || !hasJudgeDays) return;
-    document.getElementById(JUDGE_LIMITS_ELEMENT_ID)?.scrollIntoView?.({ block: 'start' });
-  }, [wantsJudgeLimits, hasJudgeDays]);
-
   // MYK9-3148: "View Waitlist" fills in below every day card, so bring the chosen day's heading
   // into view and focus it (keyboard and screen-reader users land there too).
   // Counts View Waitlist taps, so tapping the already-selected day again scrolls again.
@@ -111,6 +97,7 @@ const WaitlistManagementPage: React.FC<WaitlistManagementPageProps> = ({ showId 
 
   // The Show Desk judge view's "N waiting" lands on one judge-day (MYK9-3662). Applied once per
   // link, so "Show every class" is not undone.
+  const [searchParams] = useSearchParams();
   const linkedJudgeDay = searchParams.get(JUDGE_DAY_PARAM);
   const appliedJudgeDay = useRef<string | null>(null);
   useEffect(() => {
@@ -255,22 +242,16 @@ const WaitlistManagementPage: React.FC<WaitlistManagementPageProps> = ({ showId 
         </p>
       )}
 
-      {/* The "Entry limits" scroll lands on this block, so the show-wide line is inside it
-          once there are cards; with none, the line stands alone. */}
-      {judgeDays.length > 0 ? (
-        <div id={JUDGE_LIMITS_ELEMENT_ID} className="scroll-mt-20 space-y-6">
-          <ShowEntryLimitLine showId={showId} />
-          <JudgeCapacityOverview
-            judgeDays={judgeDays}
-            onViewWaitList={(judgeId, showDate) => {
-              viewJudgeDay(judgeId, showDate);
-              setViewRequests(n => n + 1);
-            }}
-            capacityShowId={showId}
-          />
-        </div>
-      ) : (
-        <ShowEntryLimitLine showId={showId} />
+      <ShowEntryLimitLine showId={showId} />
+      {judgeDays.length > 0 && (
+        <JudgeCapacityOverview
+          judgeDays={judgeDays}
+          onViewWaitList={(judgeId, showDate) => {
+            viewJudgeDay(judgeId, showDate);
+            setViewRequests(n => n + 1);
+          }}
+          capacityShowId={showId}
+        />
       )}
 
       {selectedJudgeDay && (

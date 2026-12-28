@@ -369,8 +369,8 @@ test('records the text the secretary report, label and show desk screens render'
         `[role="dialog"] section[aria-label="${name}"]`
       );
       if (lines.some(line => /loading|couldn't/i.test(line))) missed.push(`edit show: ${name}`);
-      if (name === 'Fees & limits' && !lines.includes('Armband Settings'))
-        missed.push('edit show: Fees & limits is not the fees section');
+      if (name === 'Fees' && !lines.includes('Armband Settings'))
+        missed.push('edit show: Fees is not the fees section');
     }
   } catch {
     missed.push('Edit show sections');

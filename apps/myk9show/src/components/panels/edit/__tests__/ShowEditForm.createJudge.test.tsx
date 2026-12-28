@@ -57,6 +57,7 @@ vi.mock('@/hooks/queries/useJudgesWithQualifications', () => ({
 vi.mock('../ShowEditBasicInfoTab', () => ({ ShowEditBasicInfoTab: () => null }));
 vi.mock('../ShowEditFeesTab', () => ({ ShowEditFeesTab: () => null }));
 vi.mock('../ShowEditPremiumTab', () => ({ ShowEditPremiumTab: () => null }));
+vi.mock('../entryLimits/ShowEditLimitsSection', () => ({ ShowEditLimitsSection: () => null }));
 vi.mock('../ShowOfficialsEditor', () => ({ ShowOfficialsEditor: () => null }));
 
 import { EditPanelContext, type EditPanelContextValue } from '../useEditPanel';

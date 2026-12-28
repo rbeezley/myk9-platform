@@ -1,0 +1,137 @@
+import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { render } from '@/test/utils/testUtils';
+import { StagedCardsHarness } from '@/test/utils/stagedCardsHarness';
+import type { Trial } from '@/components/trials/types/trial.types';
+
+const h = vi.hoisted(() => ({
+  updateTrial: vi.fn(),
+  updateClass: vi.fn(),
+  classRows: [] as Array<Record<string, unknown>>,
+  saveJudgeDays: vi.fn(),
+  judgeRows: [] as unknown[],
+}));
+
+vi.mock('@/services/replication', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/services/replication')>()),
+  replicatedTrialsTable: { updateTrial: h.updateTrial },
+  replicatedClassesTable: { updateClass: h.updateClass },
+}));
+vi.mock('@/hooks/queries/useTrialEntries', () => ({
+  useTrialEntries: () => ({ data: [] }),
+}));
+vi.mock('@/hooks/queries/useShowClassRows', () => ({
+  useShowClassRows: () => ({ data: h.classRows, isSuccess: true, isError: false }),
+}));
+vi.mock('../useJudgeDayLimits', () => ({
+  useJudgeDayLimits: () => ({
+    rows: h.judgeRows,
+    defaultLimit: 125,
+    isOnline: true,
+    failed: false,
+    save: h.saveJudgeDays,
+  }),
+}));
+
+import { ClassLimitsGroup } from '../ClassLimitsGroup';
+import { JudgeDayLimitsGroup } from '../JudgeDayLimitsGroup';
+import { changedLimits, isLimitText } from '../limitText';
+import { TrialLimitsGroup } from '../TrialLimitsGroup';
+
+const TRIAL = {
+  id: 't1',
+  name: 'Saturday',
+  trialNumber: '1',
+  trialDate: '2027-03-06',
+  maxTotalEntries: 80,
+} as unknown as Trial;
+
+const save = () => fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
+const type = (name: string | RegExp, value: string) =>
+  fireEvent.change(screen.getByRole('textbox', { name }), { target: { value } });
+
+describe('entry limit boxes (MYK9-3700)', () => {
+  it('take only a whole number from 1, or nothing', () => {
+    expect(['', '1', '125', '99999'].every(isLimitText)).toBe(true);
+    expect(['0', '-1', '1.5', '1e3', '100000', 'ten'].some(isLimitText)).toBe(false);
+  });
+
+  it('report only what differs from the stored limits', () => {
+    expect(
+      changedLimits(
+        new Map([
+          ['a', '10'],
+          ['b', ''],
+          ['c', '5'],
+          ['gone', '2'],
+        ]),
+        new Map([
+          ['a', 10],
+          ['b', 4],
+          ['c', null],
+        ])
+      )
+    ).toEqual([
+      ['b', null],
+      ['c', 5],
+    ]);
+  });
+});
+
+describe('Entry limits writes (MYK9-3700)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    h.classRows = [
+      { id: 'c1', trial_id: 't1', name: 'Novice A', max_entries: 30 },
+      { id: 'c2', trial_id: 't1', name: 'Novice B', max_entries: null },
+    ];
+    h.judgeRows = [
+      { key: 'j1|sat', judgeId: 'j1', judgeName: 'Ann', date: '2027-03-06', entries: 3, own: null },
+      { key: 'j1|sun', judgeId: 'j1', judgeName: 'Ann', date: '2027-03-07', entries: 1, own: null },
+    ];
+  });
+
+  it('gives one day of a judge its own limit and leaves the other on the show number', async () => {
+    render(
+      <StagedCardsHarness>
+        <JudgeDayLimitsGroup showId="s1" />
+      </StagedCardsHarness>
+    );
+    type(/Entry limit for Ann on .*7/, '60');
+    save();
+    await waitFor(() =>
+      expect(h.saveJudgeDays).toHaveBeenCalledWith({
+        defaultLimit: null,
+        days: [{ judgeId: 'j1', date: '2027-03-07', limit: 60 }],
+      })
+    );
+  });
+
+  it('clears a trial limit when its box is emptied', async () => {
+    render(
+      <StagedCardsHarness>
+        <TrialLimitsGroup showId="s1" trials={[TRIAL]} />
+      </StagedCardsHarness>
+    );
+    type(/Entry limit for/, '');
+    save();
+    await waitFor(() =>
+      expect(h.updateTrial).toHaveBeenCalledWith('t1', { maxTotalEntries: undefined })
+    );
+  });
+
+  it('fills only the classes with no limit, and writes only those', async () => {
+    render(
+      <StagedCardsHarness>
+        <ClassLimitsGroup showId="s1" trials={[TRIAL]} />
+      </StagedCardsHarness>
+    );
+    fireEvent.click(screen.getByRole('button', { name: /2 classes · 1 with a limit/ }));
+    type(/Fill empty classes in/, '20');
+    fireEvent.click(screen.getByRole('button', { name: 'Fill' }));
+    save();
+    await waitFor(() => expect(h.updateClass).toHaveBeenCalledWith('c2', { maxEntries: 20 }));
+    expect(h.updateClass).toHaveBeenCalledTimes(1);
+  });
+});

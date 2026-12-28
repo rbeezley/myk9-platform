@@ -44,8 +44,6 @@ export function configPayload(
 ): TablesUpdate<'shows'> {
   const payload: TablesUpdate<'shows'> = {};
   const moved = (key: keyof WaitListShowConfig) => next[key] !== stored[key];
-  if (moved('defaultJudgeDayCapacity'))
-    payload.default_judge_day_capacity = next.defaultJudgeDayCapacity;
   // The legacy "deadline" strategy reads as None; saving clears it.
   if (moved('mailInStrategy') || stored.mailInStrategy === 'deadline') {
     payload.mail_in_strategy = next.mailInStrategy === 'deadline' ? 'none' : next.mailInStrategy;
@@ -130,7 +128,8 @@ export function useSaveWaitListSettings(showId: string, stored: WaitListSettings
               ...current,
               config: {
                 ...draft.config,
-                // Not written here: entries close as stored (Edit show can move it).
+                // Not written here: entries close and the judge limit are Edit show's.
+                defaultJudgeDayCapacity: current.config.defaultJudgeDayCapacity,
                 entryCloseDate: current.config.entryCloseDate ?? null,
                 entryCloseTime: current.config.entryCloseTime ?? null,
                 // The legacy "deadline" strategy was cleared to none, with its date.

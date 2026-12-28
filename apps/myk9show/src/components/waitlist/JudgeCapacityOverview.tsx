@@ -1,4 +1,5 @@
-import { JudgeDayCapacityEditor } from './JudgeDayCapacityEditor';
+import { Link } from 'react-router-dom';
+import { getJudgeLimitsHref } from '@/components/entries/management/entryManagementViews';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -114,11 +115,14 @@ export function JudgeCapacityOverview({
               </div>
               <div className="space-y-3">
                 {capacityShowId && (
-                  <JudgeDayCapacityEditor
-                    key={`${capacityShowId}-${day.judgeId}-${day.showDate}`}
-                    showId={capacityShowId}
-                    day={day}
-                  />
+                  <Button asChild variant="link" size="touch" className="w-full">
+                    <Link
+                      to={getJudgeLimitsHref(capacityShowId)}
+                      aria-label={`Change the entry limit for ${day.judgeName}`}
+                    >
+                      Change entry limit
+                    </Link>
+                  </Button>
                 )}
                 <Button
                   variant="outline"

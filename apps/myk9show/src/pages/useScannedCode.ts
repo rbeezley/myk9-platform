@@ -19,30 +19,26 @@ const NOTHING: ScannedCode = { judge: null, problem: '', pending: false };
 
 /**
  * MYK9-3705: looks up a code that arrived by QR, so the join screen can say whose classes it
- * opens before anyone taps Start. Only for a phone with no session at all: validating under an
- * anonymous session would stamp the new code onto it before they chose to join.
+ * opens before anyone taps Start, whatever session the phone already holds. The lookup is a
+ * preview: it never stamps the code onto that session.
  */
-export function useScannedCode(code: string | null, noSession: boolean): ScannedCode {
+export function useScannedCode(code: string | null): ScannedCode {
   const [result, setResult] = useState<ValidatePasscodeResult | null>(null);
-  const [asked, setAsked] = useState(false);
   const [gaveUp, setGaveUp] = useState(false);
-  if (code && noSession && !asked) setAsked(true);
-
-  // Keyed on the latch, not `noSession`: Start mints a session while the answer may still be due.
   useEffect(() => {
-    if (!code || !asked) return;
+    if (!code) return;
     let active = true;
     const timer = window.setTimeout(() => setGaveUp(true), SCAN_LOOKUP_WAIT_MS);
-    void validatePasscode(normalizeCredential(code)).then(answer => {
+    void validatePasscode(normalizeCredential(code), { preview: true }).then(answer => {
       if (active) setResult(answer);
     });
     return () => {
       active = false;
       window.clearTimeout(timer);
     };
-  }, [code, asked]);
+  }, [code]);
 
-  if (!result) return asked && !gaveUp ? { ...NOTHING, pending: true } : NOTHING;
+  if (!result) return code && !gaveUp ? { ...NOTHING, pending: true } : NOTHING;
   if (!result.ok) return { ...NOTHING, problem: result.message };
   const name = result.role === 'judge' ? result.judgeName : undefined;
   return name ? { ...NOTHING, judge: { name, showName: result.showName } } : NOTHING;

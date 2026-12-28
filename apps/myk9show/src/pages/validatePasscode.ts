@@ -46,9 +46,19 @@ async function rateLimitedMessage(error: unknown): Promise<string> {
   }
 }
 
-export async function validatePasscode(passcode: string): Promise<ValidatePasscodeResult> {
+/**
+ * `preview` asks only whose code this is (MYK9-3705). It sends the public key in place of the
+ * session, so the server has no anonymous session to stamp the code onto.
+ */
+export async function validatePasscode(
+  passcode: string,
+  { preview = false }: { preview?: boolean } = {}
+): Promise<ValidatePasscodeResult> {
   const { data, error } = await supabase.functions.invoke('validate-passcode', {
     body: { passcode, deviceId: getPasscodeDeviceId() },
+    ...(preview
+      ? { headers: { Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_ANON_KEY}` } }
+      : {}),
   });
 
   if (!error && data?.success && data?.showData) {

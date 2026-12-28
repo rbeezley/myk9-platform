@@ -29,6 +29,7 @@ export interface JoinShowConfirmationProps {
   userName: string;
   showName: string;
   role: RingsideRole;
+  judgeName?: string | undefined;
   isJoining: boolean;
   onConfirm: () => void;
   onCancel: () => void;
@@ -39,6 +40,7 @@ export const JoinShowConfirmation: React.FC<JoinShowConfirmationProps> = ({
   userName,
   showName,
   role,
+  judgeName,
   isJoining,
   onConfirm,
   onCancel,
@@ -49,8 +51,10 @@ export const JoinShowConfirmation: React.FC<JoinShowConfirmationProps> = ({
         <AlertDialogHeader>
           <AlertDialogTitle>Join this show?</AlertDialogTitle>
           <AlertDialogDescription>
-            You're signed in as {userName}. Use this passcode to join {showName} as a{' '}
-            {humanizeRingsideRole(role)}?
+            You're signed in as {userName}. Use this passcode to join {showName}{' '}
+            {judgeName
+              ? `and score for Judge ${judgeName}?`
+              : `as a ${humanizeRingsideRole(role)}?`}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>

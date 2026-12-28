@@ -111,7 +111,7 @@ const SmartSignInPage: React.FC<SmartSignInPageProps> = ({ passcodeOnly = false 
   // MYK9-3705: a scanned or carried code opens on the name step, but an account must not: that
   // step joins anonymously, which would replace their session.
   const onNameStep = step === 'passcode' && !hasAccount;
-  const scanned = useScannedCode(handedOff, !authLoading && !user);
+  const scanned = useScannedCode(handedOff);
   const forScannedCode = onNameStep && credential === handedOff;
   const judge = forScannedCode ? scanned.judge : null;
   const lookingUp = forScannedCode && scanned.pending;
@@ -120,8 +120,7 @@ const SmartSignInPage: React.FC<SmartSignInPageProps> = ({ passcodeOnly = false 
   const replacedAtRingside = replaced && !hasAccount && signInReturnTo.startsWith('/at-show');
   const codeOnly = passcodeOnly || replacedAtRingside;
   const validCredential = codeOnly ? kind === 'passcode' : kind === 'email' || kind === 'passcode';
-  // The first step commits a branch; it never carries that branch's own
-  // requirements. The account-less passcode CAPTCHA gates the passcode step.
+  // The first step commits a branch, not its requirements (the passcode step owns the CAPTCHA).
   const canContinue = validCredential;
   const signUpPath = useMemo(
     () =>
@@ -224,6 +223,7 @@ const SmartSignInPage: React.FC<SmartSignInPageProps> = ({ passcodeOnly = false 
           showName: result.showName,
           role: result.role,
           passcode: normalizedCredential,
+          ...(result.judgeName ? { judgeName: result.judgeName } : {}),
           // An exhibitor code is not a staff code; it keeps the ordinary confirmation.
           needsSignOut:
             result.role !== 'exhibitor' &&
@@ -393,7 +393,8 @@ const SmartSignInPage: React.FC<SmartSignInPageProps> = ({ passcodeOnly = false 
         </div>
 
         {onNameStep ? (
-          <>
+          // A join already sent cannot be called back, so nothing on this step changes under it.
+          <fieldset disabled={loading} className="min-w-0">
             {!judge && (
               <LockedCredentialChip
                 value={normalizeCredential(credential)}
@@ -416,14 +417,13 @@ const SmartSignInPage: React.FC<SmartSignInPageProps> = ({ passcodeOnly = false 
             {judge && (
               <ScannedJudgeNote
                 name={judge.name}
-                joining={isLoading}
                 onChangeCode={() => {
                   setCredential('');
                   editCredential();
                 }}
               />
             )}
-          </>
+          </fieldset>
         ) : codeOnly ? (
           <CodeEntryForm
             code={credential}
@@ -486,6 +486,7 @@ const SmartSignInPage: React.FC<SmartSignInPageProps> = ({ passcodeOnly = false 
           showName={pending.showName}
           role={pending.role}
           passcode={pending.passcode}
+          judgeName={pending.judgeName}
           needsSignOut={pending.needsSignOut}
           isJoining={isJoining}
           onConfirm={handleConfirmJoin}

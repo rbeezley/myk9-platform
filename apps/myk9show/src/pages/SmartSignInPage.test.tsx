@@ -879,21 +879,45 @@ describe('SmartSignInPage', () => {
       expect(screen.getByTestId('credential-input')).toHaveValue('');
     });
 
-    it('never takes a signed-in account down the no-account path', async () => {
+    it('never takes a signed-in account down the no-account path', () => {
       mockUser = { id: 'user-1' };
+      validatePasscodeMock.mockResolvedValue(judgeCode);
       scan();
 
       expect(screen.getByTestId('credential-input')).toHaveValue('j4x8p');
       expect(screen.queryByTestId('passcode-continue-button')).not.toBeInTheDocument();
-      expect(validatePasscodeMock).not.toHaveBeenCalled();
     });
 
-    it('does not validate under a phone that already holds a code session', () => {
-      mockUser = { id: 'anon-1', is_anonymous: true };
+    it('names the judge before a signed-in account joins', async () => {
+      const user = userEvent.setup();
+      mockUser = { id: 'user-1' };
+      validatePasscodeMock.mockResolvedValue(judgeCode);
       scan();
 
-      expect(screen.getByRole('button', { name: 'Continue' })).toBeInTheDocument();
-      expect(validatePasscodeMock).not.toHaveBeenCalled();
+      await user.click(screen.getByRole('button', { name: 'Continue' }));
+      expect(await screen.findByText(/score for Judge Pat Morgan\?/)).toBeInTheDocument();
+    });
+
+    it('names the judge to a phone that already holds a code session, without joining', async () => {
+      mockUser = { id: 'anon-1', is_anonymous: true };
+      validatePasscodeMock.mockResolvedValue(judgeCode);
+      scan();
+
+      expect(
+        await screen.findByRole('heading', { name: 'You’re scoring for Judge Pat Morgan' })
+      ).toBeInTheDocument();
+      expect(validatePasscodeMock).toHaveBeenCalledWith('j4x8p', { preview: true });
+      expect(startAnonymousRingsideSessionMock).not.toHaveBeenCalled();
+    });
+
+    it('locks the whole step while joining, judge named or not', async () => {
+      const user = userEvent.setup();
+      validatePasscodeMock.mockResolvedValue({ ...judgeCode, judgeName: undefined });
+      startAnonymousRingsideSessionMock.mockReturnValue(new Promise(() => {}));
+      scan();
+
+      await user.click(await screen.findByRole('button', { name: 'Continue' }));
+      expect(screen.getByRole('button', { name: /edit/i })).toBeDisabled();
     });
   });
 });

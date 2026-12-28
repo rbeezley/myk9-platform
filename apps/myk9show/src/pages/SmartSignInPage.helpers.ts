@@ -136,6 +136,8 @@ export type PendingPasscode = {
   showName: string;
   role: RingsideRole;
   passcode: string;
+  /** MYK9-3705: whose judge code it is, when the server names one. */
+  judgeName?: string;
   /** MYK9-3677: the signed-in account cannot work this show, so a staff code needs a sign-out. */
   needsSignOut: boolean;
 };

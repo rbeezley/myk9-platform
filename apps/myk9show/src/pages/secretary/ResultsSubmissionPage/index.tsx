@@ -566,7 +566,7 @@ export default function ResultsSubmissionPage() {
 
       {sendSuccess && (
         <p className="text-sm text-success " role="status" data-testid="send-success">
-          Results sent successfully. A copy was CC&apos;d to your email.
+          Results sent successfully. A copy was CC&apos;d to the show secretary.
         </p>
       )}
       {markSuccess && (

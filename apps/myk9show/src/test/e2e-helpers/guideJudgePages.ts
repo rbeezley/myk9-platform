@@ -50,7 +50,7 @@ export const JUDGE_SCREENS: readonly (WalkedPage & { screen: string })[] = [
   {
     screen: 'judge: join a show with a passcode',
     path: '/at-show',
-    expects: /^Enter a show passcode$/i,
+    expects: /^Enter your code$/i,
   },
 ];
 

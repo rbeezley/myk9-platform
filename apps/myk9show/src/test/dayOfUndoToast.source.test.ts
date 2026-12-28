@@ -25,6 +25,7 @@ const files = sourceFiles(srcDir).map(full => ({
 /** Undo toasts that are not day-of changes, each with the reason it may differ. */
 const NOT_DAY_OF = new Set([
   'lib/undoToast.ts', // the helper itself
+  'hooks/queries/useSecretaryTasks.ts', // task delete (record delete): the delete toast's 15 s
   'lib/notifications.tsx', // generic "deleted" notification (record delete, not a show-day change)
   'features/delete/deleteUndoToast.ts', // record delete: 10-minute server window, 15 s toast
   'features/show-workbench/workbenchAnnouncementPost.ts', // posted announcement, not an entry change

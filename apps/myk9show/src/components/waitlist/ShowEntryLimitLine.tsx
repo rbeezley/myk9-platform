@@ -4,8 +4,8 @@ import { useShowStore } from '@/store/showStore';
 import { pluralize } from '@/utils/pluralize';
 
 /**
- * MYK9-3654: a secretary looking for the whole show's limit comes to "Entry limits", which lists
- * only judge limits. This says what the show-wide one is and links to the field that owns it.
+ * MYK9-3654: the Waitlist tab says what the show-wide limit is and links to Edit show, Entry
+ * limits, which owns it.
  * Renders nothing until the show is loaded, so it never reports "none" for an unread show.
  */
 export function ShowEntryLimitLine({ showId }: { showId: string }) {
@@ -24,7 +24,7 @@ export function ShowEntryLimitLine({ showId }: { showId: string }) {
         </span>
       </p>
       <Link
-        to={getShowEditHref(showId, 'fees', 'show-entry-limit')}
+        to={getShowEditHref(showId, 'limits', 'show-entry-limit')}
         className="inline-flex min-h-[44px] items-center font-medium text-primary underline"
       >
         {limit ? 'Change the show limit' : 'Set a show limit'}

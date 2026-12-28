@@ -1,3 +1,4 @@
+import userEvent from '@testing-library/user-event';
 import { describe, it, expect, vi } from 'vitest';
 import { screen, fireEvent, waitFor } from '@testing-library/react';
 import { render } from '@/test/utils/testUtils';
@@ -73,6 +74,37 @@ describe('AddDogPanel validation failure (MYK9-885)', () => {
 
     expect(screen.getByText(/Ask the secretary of the show you want to enter/)).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Message the show secretary' })).toBeNull();
+  });
+
+  // MYK9-3696: an ASCA dog competes without a number, so nothing is "held" for one.
+  it('on an ASCA show, says the secretary can enter the dog without a number', () => {
+    render(
+      <AddDogPanel
+        open
+        onClose={vi.fn()}
+        onDogCreated={vi.fn()}
+        createdFromShowId="show-7"
+        defaultRegistryId="ASCA"
+      />
+    );
+
+    expect(
+      screen.getByText(/who can enter your dog without one\. ASCA only needs a number/)
+    ).toBeInTheDocument();
+    expect(screen.getByText(/No ASCA number\?/)).toBeInTheDocument();
+    expect(screen.queryByText(/hold its place/)).toBeNull();
+  });
+
+  it('from My Dogs, follows the organization picked in the form', async () => {
+    const user = userEvent.setup();
+    render(<AddDogPanel open onClose={vi.fn()} onDogCreated={vi.fn()} />);
+    expect(screen.getByText(/hold its place until the number arrives/)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('combobox', { name: /organization/i }));
+    await user.click(await screen.findByRole('option', { name: /^ASCA/ }));
+
+    expect(await screen.findByText(/No ASCA number\?/)).toBeInTheDocument();
+    expect(screen.queryByText(/hold its place/)).toBeNull();
   });
 
   it('does not offer a secretary to staff, who may add a dog with no number', () => {

@@ -78,7 +78,7 @@ export function useJudgeRecordEmail(input: {
       toast.error(
         error instanceof JudgeRecordEmailError
           ? error.message
-          : "The judge's record could not be emailed. Save the PDF and pass it on."
+          : "The judge's scores could not be emailed. Save the PDF and pass it on."
       );
     } finally {
       // Sent or refused, the function has logged the attempt: ask for the one answer again.
@@ -121,7 +121,7 @@ export function JudgeRecordEmailStatus({
         <span className="text-destructive">
           {notArrived.spam ? (
             <>
-              <strong>{notArrived.to}</strong> was emailed this record.
+              <strong>{notArrived.to}</strong> was emailed these scores.
             </>
           ) : (
             <>
@@ -194,7 +194,7 @@ export function JudgeRecordEmailButton({
       onClick={() => void state.send()}
     >
       <Mail className="mr-2 h-4 w-4" aria-hidden="true" />
-      {state.sending ? 'Sending…' : again ? 'Send again' : 'Email the judge their record'}
+      {state.sending ? 'Sending…' : again ? 'Send again' : 'Email scores'}
     </Button>
   );
 }

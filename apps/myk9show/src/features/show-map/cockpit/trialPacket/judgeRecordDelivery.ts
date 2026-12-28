@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { queryOptions, useQuery } from '@tanstack/react-query';
 import { useEffect, useReducer } from 'react';
 
 import { getEmailAdviceNextStep } from '@/features/email-delivery-history/readModel';
@@ -32,21 +32,32 @@ export function judgeRecordPreviewKey(showId: string, judgeId: string, day: stri
   return ['judge-record-preview', showId, judgeId, day] as const;
 }
 
-/**
- * MYK9-2713: the one answer to "did this judge's record arrive?". The `send-judge-record` preview
- * returns the newest attempt for the show, judge and day; the dialog and the Results judge row
- * both read it through this one query key, so they never disagree. A provider can refuse a send
- * seconds after accepting it, so `poll` keeps asking while the newest attempt is still `sent`, for
- * at most `POLL_MAX_AGE_MS` after the send (MYK9-2737).
- */
-export function useJudgeRecordPreview(input: {
+interface JudgeRecordPreviewInput {
   showId: string;
   judgeId: string;
   day: string;
   poll?: boolean;
-}) {
-  const { showId, judgeId, day, poll = false } = input;
-  return useQuery({
+}
+
+/**
+ * MYK9-2713: the one answer to "did this judge's record arrive?". The `send-judge-record` preview
+ * returns the newest attempt for the show, judge and day; the dialog and the Results judge row
+ * and the Finish line both read it through this one query key, so they never disagree. A provider can refuse a send
+ * seconds after accepting it, so `poll` keeps asking while the newest attempt is still `sent`, for
+ * at most `POLL_MAX_AGE_MS` after the send (MYK9-2737).
+ */
+export function useJudgeRecordPreview(input: JudgeRecordPreviewInput) {
+  return useQuery(judgeRecordPreviewOptions(input));
+}
+
+/** The query itself, for a list that asks about several judges at once (MYK9-3702). */
+export function judgeRecordPreviewOptions({
+  showId,
+  judgeId,
+  day,
+  poll = false,
+}: JudgeRecordPreviewInput) {
+  return queryOptions({
     queryKey: judgeRecordPreviewKey(showId, judgeId, day),
     queryFn: () => previewJudgeRecipient({ showId, judgeId, day }),
     enabled: Boolean(judgeId),

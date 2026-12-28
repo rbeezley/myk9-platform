@@ -10,13 +10,14 @@
  * swallow the error and the judge would keep seeing stale data with no idea their
  * access was revoked.
  *
- * On detection we: (1) toast "access revoked — re-enter code", (2) drop any
+ * On detection we: (1) toast and flag the code-entry screen, (2) drop any
  * account-scoped ringside grant, and (3) sign out an anonymous passcode session.
  * Both (2) and (3) cause `AtShowAccessGate` to fall through to the passcode
  * sign-in prompt rather than a silent retry loop.
  */
 
 import { toast } from 'sonner';
+import { markPasscodeReplaced } from '@/pages/passcodeReplaced';
 import { supabase } from '@/lib/supabase';
 import { useRingsideGrantStore } from '@/store/ringsideGrantStore';
 import { replicatedClassesTable } from '@/services/replication';
@@ -33,7 +34,8 @@ const INSUFFICIENT_PRIVILEGE = '42501';
 export const PASSCODE_REGENERATED_DB_MESSAGE = 'Passcode has been regenerated; re-enter a new code';
 
 /** User-facing copy shown when a ringside passcode has been revoked by regeneration. */
-export const PASSCODE_REVOKED_TOAST_MESSAGE = 'Access revoked — re-enter code';
+export const PASSCODE_REVOKED_TOAST_MESSAGE =
+  'Your code was replaced. Ask the secretary for the new one.';
 
 interface PostgrestLikeError {
   code?: string;
@@ -80,6 +82,7 @@ export function isPasscodeRegeneratedMessage(text: string | undefined | null): b
 export function revokeRingsidePasscodeAccess(): void {
   logger.warn('[at-show] ringside passcode regenerated — revoking stale claim', 'at-show');
   toast.error(PASSCODE_REVOKED_TOAST_MESSAGE);
+  markPasscodeReplaced();
 
   const { clearGrant, setSuppressRehydration } = useRingsideGrantStore.getState();
   setSuppressRehydration(true);

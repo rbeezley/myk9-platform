@@ -12,6 +12,7 @@ import {
   Dog,
   FileText,
   Info,
+  KeyRound,
   LifeBuoy,
   LogOut,
   Medal,
@@ -43,7 +44,7 @@ export interface RingsideMenuContext {
   hasSetupSheet?: boolean;
 }
 
-export type RingsideMenuAction = 'announcements' | 'askq' | 'show-info' | 'sign-out';
+export type RingsideMenuAction = 'announcements' | 'askq' | 'show-info' | 'enter-code' | 'sign-out';
 
 export interface RingsideMenuItem {
   id: string;
@@ -166,6 +167,16 @@ export function buildRingsideMenuItems(
       action: 'askq',
       requiresConnection: true,
     },
+    // MYK9-3704: an account that is not working this show, asked to help today.
+    context.hasAccount && !context.isStaff && !context.canManageShow
+      ? {
+          id: 'enter-code',
+          label: 'Helping today? Enter a code',
+          icon: KeyRound,
+          action: 'enter-code',
+          requiresConnection: true,
+        }
+      : null,
     ...extensions.map(extension => extension.build(context)),
     {
       id: 'sign-out',

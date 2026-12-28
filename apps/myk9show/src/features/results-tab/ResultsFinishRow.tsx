@@ -66,6 +66,8 @@ interface ResultsFinishRowProps {
    */
   /** A secondary action beside the "Finish the show" heading, such as Show Stats (MYK9-3249). */
   headerAction?: ReactNode;
+  /** "Email judges their scores" (MYK9-3702), above Wrap up. */
+  judgeRecords?: ReactNode;
   judgeDays?:
     | {
         /** Each class's judge-day key, so a step counts judge-days over the classes it lists. */
@@ -93,6 +95,7 @@ export function ResultsFinishRow({
   onOpenAfterShow,
   headerAction,
   judgeDays,
+  judgeRecords,
   closed = false,
   unpublished = false,
   statusUnknown = false,
@@ -242,28 +245,34 @@ export function ResultsFinishRow({
             ))}
           </FinishListGroup>
         )}
-        {(wrapUp.length > 0 || packet) && (
-          <FinishListGroup title="Wrap up" className="min-w-0 lg:col-start-1 lg:row-start-2">
-            <ul className="divide-y">
-              {wrapUp.map(item => (
-                <li key={item.key} data-state={item.state}>
-                  <FinishLine
-                    // Before the show there is nothing to send yet: the row only dates it.
-                    item={stage.before && item.isSubmission ? { ...item, href: null } : item}
-                    note={wrapUpNote(item, listed, layout, stage)}
-                  />
-                </li>
-              ))}
-              {packet && (
-                <li className="flex min-h-11 flex-wrap items-center gap-3 py-2 text-sm">
-                  <Printer className="h-5 w-5 flex-none text-muted-foreground" aria-hidden="true" />
-                  <span className="min-w-0 flex-1 font-medium">After-show packet</span>
-                  <AfterShowPacketControl trials={trials} onOpen={onOpenAfterShow} inRow />
-                </li>
-              )}
-            </ul>
-          </FinishListGroup>
-        )}
+        <div className="min-w-0 space-y-5 empty:hidden lg:col-start-1 lg:row-start-2">
+          {judgeRecords}
+          {(wrapUp.length > 0 || packet) && (
+            <FinishListGroup title="Wrap up" className="min-w-0">
+              <ul className="divide-y">
+                {wrapUp.map(item => (
+                  <li key={item.key} data-state={item.state}>
+                    <FinishLine
+                      // Before the show there is nothing to send yet: the row only dates it.
+                      item={stage.before && item.isSubmission ? { ...item, href: null } : item}
+                      note={wrapUpNote(item, listed, layout, stage)}
+                    />
+                  </li>
+                ))}
+                {packet && (
+                  <li className="flex min-h-11 flex-wrap items-center gap-3 py-2 text-sm">
+                    <Printer
+                      className="h-5 w-5 flex-none text-muted-foreground"
+                      aria-hidden="true"
+                    />
+                    <span className="min-w-0 flex-1 font-medium">After-show packet</span>
+                    <AfterShowPacketControl trials={trials} onOpen={onOpenAfterShow} inRow />
+                  </li>
+                )}
+              </ul>
+            </FinishListGroup>
+          )}
+        </div>
       </div>
     </section>
   );

@@ -15,6 +15,7 @@ import type { SyncableTrial } from '@/store/trial-store-types';
 import type { ResultsClassRow } from './buildResultsClassRows';
 import { ResultsFinishRow } from './ResultsFinishRow';
 import { findUnjudgedGroups, ResultsJudgeProgress } from './ResultsJudgeProgress';
+import { ResultsJudgeRecords } from './ResultsJudgeRecords';
 
 type OpenPacket =
   | { kind: 'judge-review'; judgeKey: string; day: string }
@@ -25,7 +26,7 @@ const NO_CORRECTIONS = new Map<string, never[]>();
 
 /**
  * The end-of-show paperwork on Results (MYK9-1924 phases 2a and 2b): one row per judge per day
- * with the judge review packet, the initials and, once the day is initialled, the judge's record,
+ * with the judge review packet and the initials, a second list to email each judge their scores,
  * and the finish row with the after-show packet. Both open the Show Desk's one packet panel;
  * nothing here builds a second print surface. Which judge-days were printed in full is this page's
  * memory (MYK9-2693 D5): it moves the day's button on to "Record initials" until a reload.
@@ -89,9 +90,6 @@ export function ResultsPackets({
       onPrint={record =>
         setPacket({ kind: 'judge-review', judgeKey: record.judgeKey, day: record.day })
       }
-      onOpenRecord={record =>
-        setPacket({ kind: 'judge-record', judgeKey: record.judgeKey, day: record.day })
-      }
       onRecordInitials={(classIds, id) => signOff.recordSignOff({ classIds, registryId: id })}
       onUndo={(classId, id) => signOff.clearSignOff({ classIds: [classId], registryId: id })}
     />
@@ -115,9 +113,25 @@ export function ResultsPackets({
         unpublished={!!status && !canCloseShowStatus(status)}
         statusUnknown={!status}
         closedAt={closedAt}
+        judgeRecords={
+          // Unconditional: it is there from setup on, so its place never moves.
+          <ResultsJudgeRecords
+            key={showId}
+            showId={showId}
+            rows={rows}
+            records={records}
+            timeZone={timeZone}
+            onOpenRecord={record =>
+              setPacket({ kind: 'judge-record', judgeKey: record.judgeKey, day: record.day })
+            }
+          />
+        }
         judgeDays={
           records.length > 0 || unjudged.length > 0
-            ? { dayKeyByClassId, rows: judgeDayRows }
+            ? {
+                dayKeyByClassId,
+                rows: judgeDayRows,
+              }
             : undefined
         }
       />

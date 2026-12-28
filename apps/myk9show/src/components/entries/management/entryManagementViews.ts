@@ -13,11 +13,10 @@
 import type { ShowToolItem } from '@/features/actions/showToolActions';
 import {
   JUDGE_DAY_PARAM,
-  JUDGE_LIMITS_FOCUS_PARAM,
-  JUDGE_LIMITS_FOCUS_VALUE,
   writeCockpitException,
   type EntryManagementException,
 } from './entryManagementCockpitParams';
+import { getShowEditHref } from '@/components/shows/showEditRoutes';
 import type { ShowRegistrationQueue } from './showRegistrationProjection';
 
 /** The one spelling of each queue's name: the Status field and the empty-queue message share it. */
@@ -70,12 +69,9 @@ export function getEntryListHref(showId: string, exception: EntryManagementExcep
   return `/shows/${encodeURIComponent(showId)}/entries?${query}`;
 }
 
-/** The element id the Waitlist tab gives the judge-day limits section. */
-export const JUDGE_LIMITS_ELEMENT_ID = 'judge-limits';
-
-/** The Waitlist tab, scrolled to where the daily limit per judge is set. */
+/** Where the daily limit per judge is set: Edit show, Entry limits (MYK9-3700). */
 export function getJudgeLimitsHref(showId: string): string {
-  return `${getEntryListHref(showId, 'waitlist')}&${JUDGE_LIMITS_FOCUS_PARAM}=${JUDGE_LIMITS_FOCUS_VALUE}`;
+  return getShowEditHref(showId, 'limits', 'judge-limits');
 }
 
 export function getWaitlistJudgeDayHref(showId: string, judgeId: string, date: string): string {

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ArrowRight, Trash2 } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import { RowActionMenu } from '@/components/ui/RowActionMenu';
 import { Button } from '@/components/ui/button';
 import {
@@ -16,11 +16,10 @@ interface TaskMoveMenuProps {
   task: SecretaryTask;
   isPhone: boolean;
   onMove: (id: string, status: TaskStatus) => void;
-  onDelete: (id: string) => void;
 }
 
 /** A menu beside the card on a computer, a bottom sheet with large buttons on a phone. */
-export function TaskMoveMenu({ task, isPhone, onMove, onDelete }: TaskMoveMenuProps) {
+export function TaskMoveMenu({ task, isPhone, onMove }: TaskMoveMenuProps) {
   const [open, setOpen] = useState(false);
   const targets = COLUMNS.filter(column => column.status !== task.status);
 
@@ -29,21 +28,12 @@ export function TaskMoveMenu({ task, isPhone, onMove, onDelete }: TaskMoveMenuPr
       <RowActionMenu
         triggerLabel="Move"
         triggerClassName="border border-border"
-        actions={[
-          ...targets.map(column => ({
-            id: column.status,
-            label: `Move to ${column.label}`,
-            icon: <ArrowRight className="h-4 w-4" aria-hidden="true" />,
-            onSelect: () => onMove(task.id, column.status),
-          })),
-          {
-            id: 'delete',
-            label: 'Delete',
-            icon: <Trash2 className="h-4 w-4" aria-hidden="true" />,
-            variant: 'destructive' as const,
-            onSelect: () => onDelete(task.id),
-          },
-        ]}
+        actions={targets.map(column => ({
+          id: column.status,
+          label: `Move to ${column.label}`,
+          icon: <ArrowRight className="h-4 w-4" aria-hidden="true" />,
+          onSelect: () => onMove(task.id, column.status),
+        }))}
       />
     );
   }
@@ -57,7 +47,7 @@ export function TaskMoveMenu({ task, isPhone, onMove, onDelete }: TaskMoveMenuPr
         <SheetContent side="bottom">
           <SheetHeader>
             <SheetTitle>{task.title}</SheetTitle>
-            <SheetDescription>Move this task or delete it.</SheetDescription>
+            <SheetDescription>Move this task.</SheetDescription>
           </SheetHeader>
           <div className="mt-4 flex flex-col gap-2">
             {targets.map(column => (
@@ -73,17 +63,6 @@ export function TaskMoveMenu({ task, isPhone, onMove, onDelete }: TaskMoveMenuPr
                 Move to {column.label}
               </Button>
             ))}
-            <Button
-              type="button"
-              variant="outline"
-              className="min-h-12 text-destructive"
-              onClick={() => {
-                setOpen(false);
-                onDelete(task.id);
-              }}
-            >
-              Delete
-            </Button>
             <Button
               type="button"
               variant="ghost"

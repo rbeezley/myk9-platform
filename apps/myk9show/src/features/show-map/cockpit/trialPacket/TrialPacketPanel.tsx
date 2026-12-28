@@ -48,7 +48,7 @@ export interface JudgeReviewSource {
   onPrinted?: (printed: readonly JudgeDay[]) => void;
 }
 
-/** The judge's record: one judge on one day, from the same Results rows. */
+/** The judge's scores: one judge on one day, from the same Results rows. */
 export interface JudgeRecordSource extends Omit<
   JudgeReviewSource,
   'judgeKey' | 'day' | 'onPrinted'
@@ -74,7 +74,7 @@ const PANEL_TITLES = {
   'before-trial': 'Print before-trial packet',
   'after-show': 'Print after-show packet',
   'judge-review': 'Print results for initials',
-  'judge-record': "Judge's record",
+  'judge-record': "Judge's scores",
 } as const;
 
 /**

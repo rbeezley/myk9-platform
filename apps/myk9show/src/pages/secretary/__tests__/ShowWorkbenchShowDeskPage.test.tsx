@@ -516,7 +516,7 @@ describe('ShowWorkbenchShowDeskPage', () => {
     expect(hrefOf('show-day:sent-messages')).toBe('/secretary/messages?showId=show-1');
     expect(hrefOf('show-logistics:entry-fees')).toBe('/shows/show-1?edit=true&editTab=fees');
     expect(hrefOf('show-logistics:entry-limits')).toBe(
-      '/shows/show-1/entries?tab=exceptions&exception=waitlist&focus=judge-limits'
+      '/shows/show-1?edit=true&editTab=limits&editFocus=judge-limits'
     );
   });
 

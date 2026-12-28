@@ -45,6 +45,7 @@ import {
 } from './dogEntryMoney';
 import { compareNewestFirst, compareRunOrder, readAllEntryPages } from './entryPagedRead';
 import { backfillMissingArmbands } from './armbandBackfill';
+import { asOnlineReportRead } from './onlineReportRows';
 import { withLocalPlacementRows } from './secretaryLocalPlacements';
 import { refreshShowEntriesForRead } from './refreshShowEntriesForRead';
 import {
@@ -153,7 +154,7 @@ async function postgrestGetAllEntries() {
 }
 
 async function postgrestGetEntriesByShow(showId: string) {
-  // MYK9-3683: paged past `max_rows`; the event-wide Gross Receipts counts these rows as money.
+  // MYK9-3683: paged past `max_rows`.
   const rows = await readAllEntryPages(
     () =>
       supabase
@@ -195,17 +196,6 @@ async function postgrestGetEntriesByShow(showId: string) {
   );
   rows.sort(compareNewestFirst);
   return { data: attachPostgrestHandlerIdentity(rows), error: null };
-}
-
-/**
- * MYK9-3683: marks rows that came from the online read, which carries no results and no
- * left-before-acceptance flag, so a form that needs them can refuse to print.
- */
-async function markOnlineRead<R extends { data: object[] | null }>(read: Promise<R>): Promise<R> {
-  const result = await read;
-  return result.data
-    ? { ...result, data: result.data.map(row => ({ ...row, online_read: true })) }
-    : result;
 }
 
 /**
@@ -274,7 +264,6 @@ const TRIAL_ENTRIES_SELECT = `
     `;
 
 async function postgrestGetEntriesByTrial(trialId: string) {
-  // MYK9-639: the trial-scoped Financial Report sums this one.
   // MYK9-767: paged past `max_rows` (see readAllEntryPages).
   const rows = await readAllEntryPages(
     withLink =>
@@ -332,19 +321,10 @@ async function postgrestGetEntriesByClass(classId: string) {
             .is('deleted_at', null),
     'select_by_class'
   );
-  const entries = rows.sort(compareRunOrder) as Array<
-    Record<string, unknown> & {
-      armband: string | null;
-      show_id: string | null;
-      dog_id: string | null;
-    }
-  >;
-
-  // Backfill armbands from the authoritative armbands table
-  const backfilledEntries = await backfillMissingArmbands(entries);
+  const entries = rows.sort(compareRunOrder);
 
   return {
-    data: attachPostgrestHandlerIdentity(backfilledEntries as Record<string, unknown>[]),
+    data: attachPostgrestHandlerIdentity(entries),
     error: null,
   };
 }
@@ -596,7 +576,7 @@ export const getEntriesByShowFromReplication = async (showId: string) => {
         unsavedLocalWrites: !scopeSynced && (await hasUnsavedWritesAmong(rawEntries)),
       };
     },
-    postgrest: () => markOnlineRead(withServerHeldFlags(postgrestGetEntriesByShow(showId))),
+    postgrest: () => asOnlineReportRead(withServerHeldFlags(postgrestGetEntriesByShow(showId))),
     table: 'entries',
     operation: 'select_by_show_report',
     errorData: [],
@@ -659,7 +639,7 @@ export const getEntriesByTrial = async (trialId: string) => {
         unsavedLocalWrites,
       };
     },
-    postgrest: () => markOnlineRead(withServerHeldFlags(postgrestGetEntriesByTrial(trialId))),
+    postgrest: () => asOnlineReportRead(withServerHeldFlags(postgrestGetEntriesByTrial(trialId))),
     table: 'entries',
     operation: 'select_by_trial',
     errorData: [],
@@ -720,7 +700,7 @@ export const getEntriesByClass = async (classId: string) => {
         unsavedLocalWrites,
       };
     },
-    postgrest: () => markOnlineRead(withServerHeldFlags(postgrestGetEntriesByClass(classId))),
+    postgrest: () => asOnlineReportRead(withServerHeldFlags(postgrestGetEntriesByClass(classId))),
     table: 'entries',
     operation: 'select_by_class',
     errorData: [],

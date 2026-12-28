@@ -87,6 +87,7 @@ const defaultOptions = {
   trialId: 'all' as const,
   classId: 'all' as const,
   catalogNumbers: false,
+  needsSavedCopy: true,
 };
 
 describe('useReportData', () => {

@@ -90,6 +90,9 @@ vi.mock('@/services/database/supabaseClient', () => ({
           filter: () => ({
             order: () => ({ range: () => Promise.resolve({ data: heldIds, error: null }) }),
           }),
+          // The not-running and armband lookups of an online report read: nothing to add.
+          in: () => ({ order: () => ({ range: async () => ({ data: [], error: null }) }) }),
+          order: () => ({ range: async () => ({ data: [], error: null }) }),
         }),
         eq: () => ({
           is: () => ({

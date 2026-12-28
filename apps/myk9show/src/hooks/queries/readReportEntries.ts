@@ -4,6 +4,7 @@ import {
   getEntriesByShowFromReplication,
   getEntriesByTrial,
 } from '@/services/database/entries';
+import { ShowEntriesNotSyncedError } from '@/services/database/entries/requireShowEntriesSynced';
 import { refreshShowEntriesForRead } from '@/services/database/entries/refreshShowEntriesForRead';
 import { getHandlerPeopleHydrationRevision } from '@/services/database/entries/handlerHydration';
 import type { ReportDbEntry } from '@/lib/reports/types';
@@ -20,6 +21,12 @@ export interface ReadReportEntriesScope {
   replicaNoticed: boolean;
   /** MYK9-3646: the AKC results catalog is what will print, so read its JH # too. */
   catalogNumbers?: boolean;
+  /**
+   * MYK9-3693: true when results or money will print (`reportNeedsSavedCopy`). The online
+   * fallback rows carry no results and no left-before-acceptance flag, so such a report would
+   * print blank results and could count money for an entry nobody accepted.
+   */
+  needsSavedCopy: boolean;
 }
 
 /**
@@ -31,33 +38,33 @@ export interface ReadReportEntriesScope {
 export async function readReportEntries(
   scope: ReadReportEntriesScope
 ): Promise<HydratedReportEntries> {
-  const { showId, trialId, classId, replicaNoticed, catalogNumbers = false } = scope;
-  const hydrate = (data: unknown) =>
-    hydrateReportEntries((data ?? []) as ReportDbEntry[], { catalogNumbers });
+  const {
+    showId,
+    trialId,
+    classId,
+    replicaNoticed,
+    catalogNumbers = false,
+    needsSavedCopy,
+  } = scope;
+  // Staff reports use the same replication-backed scoped reads as class reports. The exhibitor
+  // show read resolves release visibility online and must mask raw cached scores when that
+  // optional request is unavailable.
+  const readRows = () => {
+    if (classId !== 'all') return getEntriesByClass(classId);
+    return trialId === 'all' ? getEntriesByShowFromReplication(showId) : getEntriesByTrial(trialId);
+  };
   const readEntries = async (): Promise<HydratedReportEntries> => {
-    if (classId !== 'all') {
-      const { data, error } = await getEntriesByClass(classId);
-      if (error) throw error;
-      return hydrate(data);
-    }
-    // Staff reports use the same replication-backed scoped reads as class
-    // reports. The exhibitor show read resolves release visibility online and
-    // must mask raw cached scores when that optional request is unavailable.
-    // Retain the bounded refresh that show reports used before selecting
-    // scoped reads, so an online partial cache still has a chance to fill.
-    // Skipped when a replica notice asked for this read and offline, where it
-    // can only fail -- or stall for its full deadline -- while Print waits on it.
-    if (!replicaNoticed && onlineManager.isOnline()) await refreshShowEntriesForRead(showId);
-    if (trialId === 'all') {
-      const { data, error } = await getEntriesByShowFromReplication(showId);
-      if (error) throw error;
-      return hydrate(data);
-    }
-    const { data, error } = await getEntriesByTrial(trialId);
+    const { data, error } = await readRows();
     if (error) throw error;
-    return hydrate(data);
+    const rows = (data ?? []) as ReportDbEntry[];
+    if (needsSavedCopy && rows.some(row => row.online_read)) throw new ShowEntriesNotSyncedError();
+    return hydrateReportEntries(rows, { catalogNumbers });
   };
 
+  // Some reports print only synced rows, so every scope first gives an unsynced or partial cache the
+  // chance to fill. Skipped when a replica notice asked for this read and offline, where it
+  // can only fail -- or stall for its full deadline -- while Print waits on it.
+  if (!replicaNoticed && onlineManager.isOnline()) await refreshShowEntriesForRead(showId);
   let revision = getHandlerPeopleHydrationRevision();
   let data = await readEntries();
   // If people completed during that fetch, replay the scoped read now; the authoritative person

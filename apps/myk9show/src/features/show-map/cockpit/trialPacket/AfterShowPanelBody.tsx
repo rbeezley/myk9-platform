@@ -35,7 +35,13 @@ export function AfterShowPanelBody({ showId, trialId }: { showId: string; trialI
   const { show, trials, classes, entries, dataState, catalogProfilesReadComplete, refetch } =
     // Every trial: ASCA's Gross Receipts is one form for the event (MYK9-3683). Each builder
     // narrows to `trialId` itself.
-    useReportData({ show: currentShow, trialId: 'all', classId: 'all', catalogNumbers: true });
+    useReportData({
+      show: currentShow,
+      trialId: 'all',
+      classId: 'all',
+      catalogNumbers: true,
+      needsSavedCopy: true,
+    });
   const readiness = resolvePrintReadiness(dataState, 'ready');
   useEffect(() => {
     void refetch();

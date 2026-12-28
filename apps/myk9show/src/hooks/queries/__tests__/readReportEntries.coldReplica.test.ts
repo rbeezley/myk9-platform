@@ -58,16 +58,27 @@ vi.mock('../reportEntryHydration', () => ({
   }),
 }));
 
-const ONLINE_ROW = { id: 'entry-online', show_id: 's1', class: { id: 'c1' } };
+const ONLINE_ROW = { id: 'entry-online', show_id: 's1', dog_id: 'd1', class: { id: 'c1' } };
 
 vi.mock('@/services/database/supabaseClient', () => {
-  const page = async () => ({ data: [ONLINE_ROW], error: null });
+  const paged = (data: unknown[]) => ({
+    order: () => ({ range: async () => ({ data, error: null }) }),
+  });
   return {
     supabase: {
-      from: () => ({
+      from: (table: string) => ({
         select: () => ({
-          in: () => ({ filter: () => ({ order: () => ({ range: async () => ({ data: [] }) }) }) }),
-          eq: () => ({ is: () => ({ order: () => ({ range: page }) }) }),
+          // The server's armbands, and the held and not-running lookups on the results view.
+          in: () => ({
+            ...paged(
+              table === 'armbands'
+                ? [{ id: 'a1', show_id: 's1', dog_id: 'd1', armband_number: '104' }]
+                : []
+            ),
+            filter: () => paged([]),
+            in: () => paged([{ id: 'entry-online', result_status: 'absent' }]),
+          }),
+          eq: () => ({ is: () => paged([ONLINE_ROW]) }),
         }),
       }),
     },
@@ -75,6 +86,9 @@ vi.mock('@/services/database/supabaseClient', () => {
     createDatabaseError,
   };
 });
+vi.mock('@/services/replication/ReplicatedArmbandsTable', () => ({
+  replicatedArmbandsTable: { getByShow: async () => [] },
+}));
 
 import { readReportEntries } from '../readReportEntries';
 
@@ -109,6 +123,12 @@ describe.each(SCOPES)('readReportEntries, $name (MYK9-3693)', ({ trialId, classI
     const result = await read(false);
 
     expect(result.entries.map(entry => entry.id)).toEqual(['entry-online']);
+  });
+
+  it('gives the sheet the armband and the absent result the entries table lacks', async () => {
+    const result = await read(false);
+
+    expect(result.entries).toMatchObject([{ armband: '104', result_status: 'absent' }]);
   });
 
   it('refuses a cold replica instead of printing the online rows', async () => {

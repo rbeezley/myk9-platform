@@ -44,6 +44,23 @@ export function judgeDisplayName(judge: JudgeLike): string {
   return `${judge.firstName ?? ''} ${judge.lastName ?? ''}`.trim() || 'Unknown Judge';
 }
 
+/**
+ * A judge search by name or judge number (MYK9-3699). Every word typed must appear in the name
+ * or in one of the numbers, so "smith 123" narrows two Smiths to one. "#" is ignored.
+ */
+export function judgeMatchesSearch(
+  name: string,
+  judgeNumbers: readonly string[],
+  search: string
+): boolean {
+  const haystack = [name, ...judgeNumbers].join(' ').toLowerCase();
+  return search
+    .toLowerCase()
+    .replace(/#/g, ' ')
+    .split(/\s+/)
+    .every(word => haystack.includes(word));
+}
+
 /** Does this person hold an ACTIVE qualification for `organization`? */
 export function isQualifiedForOrganization(
   judge: JudgeLike,

@@ -144,11 +144,11 @@ _A practice show is not in search._ A show run by a practice (test or demo) club
 
   ![Edit show at Venue & policies, with the This show uses switches](../screenshots/S-25.png)
 
-- **Add a judge to the show:** open **Edit show**, then **Judges**. It lists the judges qualified for the show's organization; tick the one you want. Each judge on the show says how many classes they have, or **No classes assigned**, and **Assign judges to classes** opens **Show Desk** grouped by judge, with each class ready to tick. Edit show first asks you to confirm, because anything typed and not saved is lost. A judge with no qualification for that organization is not listed:
+- **Add a judge to the show:** open **Edit show**, then **Judges**. Judges already on the show are listed first, under **On this show**. Below them, search the judges qualified for the show's organization by name or judge number, and tick the one you want. Each judge on the show says how many classes they have, or **No classes assigned**, and **Assign judges to classes** opens **Show Desk** grouped by judge, with each class ready to tick. Edit show first asks you to confirm, because anything typed and not saved is lost. A judge with no qualification for that organization is not listed:
   - **Someone not in myK9Show yet,** on an AKC or UKC show: choose **Add a new judge**, fill in their first and last name, judge number and email, then **Add Judge**. That creates their record and qualification straight away.
   - **Someone already in myK9Show:** do not use **Add a new judge**, which would make a second record for them. Open them on **People** and find the **Judge Qualifications** card. Choose **Add Qualifications**, then **Add First Qualification** (or **Manage Qualifications**, then **Add Another Qualification**, if they already judge for another organization), fill in the qualification for this organization, then **Save Changes**. They are then listed under **Judges**.
 
-  Ticking a judge, or adding one, shows **Assigned to show**, but the judge is on the show only once you choose **Save Changes**. Closing the panel first asks whether to discard the change.
+  Ticking a judge, or adding one, moves them up to **On this show**, but the judge is on the show only once you choose **Save Changes**. Closing the panel first asks whether to discard the change.
 
 - **Add classes to a show that already exists:** on **Show Desk**, open the **⋯** menu on the trial's heading and choose **Add classes**. The wizard opens on the **Classes** step with the earlier steps locked, because you are only adding classes.
 - **Add trial:** open the show, then **Show tools → Add trial** (**Show tools** is in the top bar).

@@ -188,6 +188,25 @@ describe('Entry limits writes (MYK9-3700)', () => {
     );
   });
 
+  it("never writes a trial or class box that was put back over another secretary's number", () => {
+    const view = (trialLimit: number) => (
+      <StagedCardsHarness>
+        <TrialLimitsGroup showId="s1" trials={[{ ...TRIAL, maxTotalEntries: trialLimit }]} />
+        <ClassLimitsGroup showId="s1" trials={[TRIAL]} />
+      </StagedCardsHarness>
+    );
+    const { rerender } = render(view(80));
+    fireEvent.click(screen.getByRole('button', { name: /2 classes/ }));
+    type(/Entry limit for Saturday/, '90');
+    type(/Entry limit for Saturday/, '80');
+    type(/Entry limit for Novice A/, '40');
+    type(/Entry limit for Novice A/, '30');
+
+    h.classRows = [{ id: 'c1', trial_id: 't1', name: 'Novice A', max_entries: 35 }];
+    rerender(view(100));
+    expect(screen.getByRole('button', { name: 'Save Changes' })).toBeDisabled();
+  });
+
   it('fills only the classes with no limit, and writes only those', async () => {
     render(
       <StagedCardsHarness>

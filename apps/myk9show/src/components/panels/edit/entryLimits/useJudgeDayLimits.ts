@@ -36,7 +36,12 @@ export function useJudgeDayLimits(showId: string) {
   const queryClient = useQueryClient();
   const syncTable = useOptionalReplicationSyncActions()?.syncTable;
   const capacity = useJudgeDayCapacity(showId);
-  const settings = useQuery(waitListSettingsQueryOptions(showId));
+  // Read afresh, like the figures it is shown beside: another secretary may have changed it.
+  const settings = useQuery({
+    ...waitListSettingsQueryOptions(showId),
+    staleTime: 0,
+    refetchOnMount: 'always',
+  });
   const overridesKey = [queryKeys.show(showId), 'judge-day-overrides'] as const;
   const overrides = useQuery({
     queryKey: overridesKey,
@@ -54,9 +59,12 @@ export function useJudgeDayLimits(showId: string) {
   });
 
   const serverDays = judgeDaysIfCurrent(capacity, isOnline);
-  const defaultLimit = settings.data?.config.defaultJudgeDayCapacity ?? null;
+  // A read that failed leaves the old answer behind: that is not the stored limit.
+  const defaultLimit = settings.isError
+    ? null
+    : (settings.data?.config.defaultJudgeDayCapacity ?? null);
   const rows: JudgeDayLimit[] | null =
-    serverDays && overrides.data && defaultLimit !== null
+    serverDays && overrides.data && !overrides.isError && defaultLimit !== null
       ? serverDays
           .map(day => {
             // The server's own rule: the highest override among the day's assignments.

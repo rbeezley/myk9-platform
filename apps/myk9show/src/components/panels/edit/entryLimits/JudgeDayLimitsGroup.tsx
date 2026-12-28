@@ -15,13 +15,13 @@ const DEFAULT_ROW = 'default';
 /** "Judges, per day": the show's number, then each judge once per day they judge. */
 export function JudgeDayLimitsGroup({ showId }: { showId: string }) {
   const { rows, defaultLimit, isOnline, failed, save } = useJudgeDayLimits(showId);
-  const { drafts, set, drop, clear } = useLimitDrafts();
+  const { drafts, type, clear } = useLimitDrafts();
   const defaultDraft = drafts.get(DEFAULT_ROW);
   const defaultText = defaultDraft ?? trialLimitText(defaultLimit);
   const newDefault = defaultDraft === undefined ? defaultLimit : limitTextToSave(defaultDraft);
   const defaultChanged = defaultDraft !== undefined && newDefault !== defaultLimit;
-  // A draft exists only for a box that differs from what was stored as it was typed, so offline,
-  // with the rows gone, every draft is a real change. With them, a removed judge-day drops out.
+  // Offline, with the rows gone, every draft is still a real change (useLimitDrafts). With them,
+  // a removed judge-day drops out.
   const changedDays = rows
     ? changedLimits(drafts, new Map(rows.map(row => [row.key, row.own])))
     : [...drafts.keys()].filter(key => key !== DEFAULT_ROW);
@@ -48,12 +48,6 @@ export function JudgeDayLimitsGroup({ showId }: { showId: string }) {
       clear();
     },
   });
-
-  // A box put back to its stored number is not a change.
-  const type = (key: string, text: string, stored: number | null) => {
-    if (limitTextToSave(text) === stored) drop(key);
-    else set([[key, text]]);
-  };
 
   const dates = [...new Set((rows ?? []).map(row => row.date))];
   return (

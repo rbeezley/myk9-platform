@@ -11,6 +11,7 @@ const h = vi.hoisted(() => ({
   rpc: vi.fn(),
   syncTable: vi.fn(),
   overrides: [] as unknown[],
+  readDefault: vi.fn(),
 }));
 
 vi.mock('@/services/database/supabaseClient', () => ({
@@ -36,7 +37,8 @@ vi.mock('@/services/database/supabaseClient', () => ({
 vi.mock('@/components/shows/waitListSettingsQuery', () => ({
   waitListSettingsQueryOptions: () => ({
     queryKey: ['waitlist-settings-test'],
-    queryFn: async () => ({ config: { defaultJudgeDayCapacity: 125 } }),
+    staleTime: 5 * 60_000,
+    queryFn: h.readDefault,
   }),
 }));
 vi.mock('@/hooks/queries/useJudgeDayCapacity', () => ({
@@ -77,6 +79,7 @@ describe('useJudgeDayLimits (MYK9-3700)', () => {
     vi.clearAllMocks();
     h.rpc.mockResolvedValue({ data: 2, error: null });
     h.syncTable.mockResolvedValue(undefined);
+    h.readDefault.mockResolvedValue({ config: { defaultJudgeDayCapacity: 125 } });
     vi.spyOn(window.navigator, 'onLine', 'get').mockReturnValue(true);
     h.overrides = [
       { person_id: 'j1', class_id: 'c1', day_capacity_override: 50 },
@@ -88,6 +91,21 @@ describe('useJudgeDayLimits (MYK9-3700)', () => {
   it("reads a judge-day's own limit as the server does: the highest of that day's classes", async () => {
     const { result } = setup();
     await waitFor(() => expect(result.current.rows?.[0]?.own).toBe(60));
+  });
+
+  it("reads the show's number afresh, and shows none when that read fails", async () => {
+    const client = createTestQueryClient();
+    client.setQueryData(['waitlist-settings-test'], { config: { defaultJudgeDayCapacity: 90 } });
+    h.readDefault.mockRejectedValue(new Error('down'));
+    const { result } = renderHook(() => useJudgeDayLimits('s1'), {
+      wrapper: ({ children }: { children: ReactNode }) => (
+        <QueryClientProvider client={client}>{children}</QueryClientProvider>
+      ),
+    });
+
+    await waitFor(() => expect(result.current.failed).toBe(true));
+    expect(result.current.defaultLimit).toBeNull();
+    expect(result.current.rows).toBeNull();
   });
 
   const DAY = { judgeId: 'j1', date: '2027-03-06' };

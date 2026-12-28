@@ -37,7 +37,7 @@ export function ClassLimitsGroup({ showId, trials }: { showId: string; trials: T
     name: String(row.name ?? ''),
     limit: (row.max_entries as number | null | undefined) ?? null,
   }));
-  const { drafts, set, clear } = useLimitDrafts();
+  const { drafts, type, clear } = useLimitDrafts();
   const changed = changedLimits(drafts, new Map(classes.map(cls => [cls.id, cls.limit])));
   const [openId, setOpenId] = useState<string | null>(null);
   const [fillText, setFillText] = useState('');
@@ -116,7 +116,7 @@ export function ClassLimitsGroup({ showId, trials }: { showId: string; trials: T
                     size="touch"
                     disabled={fillText === '' || empty.length === 0}
                     onClick={() => {
-                      set(empty.map(cls => [cls.id, fillText]));
+                      empty.forEach(cls => type(cls.id, fillText, cls.limit));
                       setFillText('');
                     }}
                   >
@@ -130,7 +130,7 @@ export function ClassLimitsGroup({ showId, trials }: { showId: string; trials: T
                       label={cls.name}
                       ariaLabel={`Entry limit for ${cls.name}, ${label}`}
                       value={textOf(cls)}
-                      onChange={text => set([[cls.id, text]])}
+                      onChange={text => type(cls.id, text, cls.limit)}
                     />
                   ))}
                 </div>

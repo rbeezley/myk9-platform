@@ -364,6 +364,13 @@ test('records the text the secretary report, label and show desk screens render'
       const name = ((await link.innerText()) ?? '').trim();
       if (name === 'Premium') continue;
       await link.click();
+      if (name === 'Entry limits') {
+        // Class limits are folded by trial; the guide quotes what is inside one.
+        await page
+          .getByRole('dialog')
+          .getByRole('button', { name: /^Trial 1 / })
+          .click();
+      }
       const lines = await capture(
         `edit show: ${name}`,
         `[role="dialog"] section[aria-label="${name}"]`

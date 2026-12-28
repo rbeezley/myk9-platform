@@ -49,7 +49,7 @@ function TrialRow({
 /** "Trials": the same limit Edit Trial sets (MYK9-3672), saved to the device first. */
 export function TrialLimitsGroup({ showId, trials }: { showId: string; trials: Trial[] }) {
   const queryClient = useQueryClient();
-  const { drafts, set, clear } = useLimitDrafts();
+  const { drafts, type, clear } = useLimitDrafts();
   const changed = changedLimits(
     drafts,
     new Map(trials.map(trial => [trial.id, trial.maxTotalEntries ?? null]))
@@ -74,7 +74,7 @@ export function TrialLimitsGroup({ showId, trials }: { showId: string; trials: T
           key={trial.id}
           trial={trial}
           value={drafts.get(trial.id) ?? trialLimitText(trial.maxTotalEntries)}
-          onChange={text => set([[trial.id, text]])}
+          onChange={text => type(trial.id, text, trial.maxTotalEntries ?? null)}
         />
       ))}
     </LimitGroup>

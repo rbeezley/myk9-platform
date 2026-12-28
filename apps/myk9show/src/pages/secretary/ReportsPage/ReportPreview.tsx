@@ -23,6 +23,7 @@ import { isReportForeignToScope, type TrialReportOption } from './reportScopedRe
 import { ForeignReportNotice } from './ForeignReportNotice';
 import { NoTrialsNotice } from './NoTrialsNotice';
 import { buildPages } from './reportPreviewPages';
+import { reportRowPredicate } from '@/lib/reports/reportEntryPredicates';
 import { reportNothingToPrintReason } from './reportEmptyState';
 import { EmptyReportNotice } from './EmptyReportNotice';
 import type { ReportDataState } from '@/hooks/queries/useReportData';
@@ -220,6 +221,7 @@ export function ReportPreview({
       if (pages.length === 0) return;
 
       const ReportComponent = report.component;
+      const isRow = reportRowPredicate(report.id) ?? (() => true);
       combinedMarkup = pages
         .map(({ trial, classData, entries: pageEntries }) => {
           const props: ReportProps = {
@@ -252,6 +254,8 @@ export function ReportPreview({
             organization: show.organization ?? undefined,
             ...(dogId !== 'all' ? { dogId } : {}),
           };
+          // MYK9-3689: a class with no dog to list prints no sheet.
+          if (!props.entries?.some(isRow)) return '';
           return ReactDOMServer.renderToStaticMarkup(<ReportComponent {...props} />);
         })
         .join('');

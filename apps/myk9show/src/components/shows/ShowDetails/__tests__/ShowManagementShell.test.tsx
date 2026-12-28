@@ -13,6 +13,7 @@ import type { ShowPageTabsProps } from '../showPageTabsProps';
 import { buildShowManagementTabDefs } from '@/pages/ShowDetailsPage.tabDefs';
 import type { Show } from '@/types/show-types';
 import { generatedPremium } from '@/features/premium/__tests__/fixtures/generatedPremium';
+import { requestJudgeListScroll } from '@/features/show-map/cockpit/useScrollToClassSelection';
 
 const saveHarness = vi.hoisted(() => ({
   updateShow: vi.fn(),
@@ -23,6 +24,10 @@ const saveHarness = vi.hoisted(() => ({
   showSynced: vi.fn(),
   refresh: vi.fn().mockResolvedValue(undefined),
   payload: undefined as Record<string, unknown> | undefined,
+}));
+
+vi.mock('@/features/show-map/cockpit/useScrollToClassSelection', () => ({
+  requestJudgeListScroll: vi.fn(),
 }));
 
 vi.mock('@/features/show-map/useShowAttention', () => ({
@@ -1124,6 +1129,8 @@ describe('Edit show: Assign judges to classes (MYK9-3661)', () => {
       expect(screen.getByTestId('probe-url')).toHaveTextContent('/shows/show-1?select=classes')
     );
     expect(screen.queryByTestId('edit-panel-open')).not.toBeInTheDocument();
+    // MYK9-3698: and the judge list is asked into view.
+    expect(requestJudgeListScroll).toHaveBeenCalled();
   });
 
   it('moves a secretary already selecting classes by trial into the judge view', async () => {

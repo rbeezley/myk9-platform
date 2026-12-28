@@ -30,7 +30,7 @@ export function CheckInDeskProgress({
         />
       </span>
       <p className="text-muted-foreground tabular-nums">
-        {left === 0 ? 'All in' : `${left} remaining`}
+        {left === 0 ? 'All checked in' : `${left} remaining`}
       </p>
     </div>
   );

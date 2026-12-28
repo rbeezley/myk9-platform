@@ -41,7 +41,10 @@ vi.mock('@/pages/secretary/useShowDeskScheduleRead', () => ({
       timezone: 'America/New_York',
     })),
     trialClasses: {
-      'trial-08': [{ id: 'class-1', element: 'Container', level: 'Novice', section: 'A' }],
+      'trial-08': [
+        { id: 'class-1', element: 'Container', level: 'Novice', section: 'A' },
+        { id: 'class-3', element: 'Exterior', level: 'Novice', section: 'A' },
+      ],
       'trial-09': [{ id: 'class-2', element: 'Interior', level: 'Novice', section: 'A' }],
     },
   }),
@@ -173,6 +176,30 @@ describe('split-pane Check-in desk', () => {
     await user.click(screen.getByRole('radio', { name: /^Checked in/ }));
     expect(within(list()).queryByRole('button', { name: /^Alice/ })).not.toBeInTheDocument();
     expect(within(list()).getByRole('button', { name: /^Bea Moss/ })).toBeInTheDocument();
+  });
+
+  it('says Checked in, Partly checked in and All checked in in full (MYK9-3701)', async () => {
+    const twoRuns = entry('e2', 'Pip', 'Alice Martin', '115', 'class-1', 'checked-in');
+    twoRuns.classes.push({ ...entry('e4', 'Pip', 'Alice Martin', '115').classes[0]!, id: 'e4' });
+    twoRuns.classes[1]!.classId = 'class-3';
+    renderDesk([twoRuns, entry('e3', 'Biscuit', 'Bea Moss', '208', 'class-1', 'checked-in')]);
+
+    expect(within(list()).getByRole('button', { name: /^Alice Martin/ })).toHaveTextContent(
+      'Partly checked in'
+    );
+    expect(within(list()).getByRole('button', { name: /^Bea Moss/ })).toHaveTextContent(
+      'Checked in'
+    );
+  });
+
+  it('says All checked in once every dog is, and names the count on a phone', async () => {
+    const all = [entry('e3', 'Biscuit', 'Bea Moss', '208', 'class-1', 'checked-in')];
+    h.width = 390;
+    const { user } = renderDesk(all);
+    expect(progress()).toHaveTextContent('All checked in');
+
+    await user.click(within(list()).getByRole('button', { name: /^Bea Moss/ }));
+    expect(screen.getByText('1 of 1 dog checked in')).toBeInTheDocument();
   });
 
   it('never lists a dog scored without a check-in as not checked in', async () => {

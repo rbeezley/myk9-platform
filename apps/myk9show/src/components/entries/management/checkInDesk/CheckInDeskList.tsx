@@ -13,10 +13,10 @@ export interface CheckInDeskListRow {
   pullFlagged: boolean;
 }
 
-/** Where one exhibitor stands: grey not in, amber partly in, green in (MYK9-3588). */
+/** Where one exhibitor stands: grey not checked in, amber partly, green all (MYK9-3588). */
 function StatusChip({ tally }: { tally: DeskTally }) {
   const base =
-    'flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums';
+    'ml-auto flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums';
   if (tally.total === 0) {
     return <span className={cn(base, 'bg-muted text-muted-foreground')}>No runs</span>;
   }
@@ -24,14 +24,14 @@ function StatusChip({ tally }: { tally: DeskTally }) {
     return (
       <span className={cn(base, 'bg-success/15 text-success')}>
         <Check className="h-3.5 w-3.5" aria-hidden="true" />
-        In
+        Checked in
       </span>
     );
   }
   if (tally.in > 0 || tally.partial > 0) {
     return (
       <span className={cn(base, 'border border-warning bg-warning/15 text-warning')}>
-        {tally.in === 0 ? 'Partly in' : `${tally.in} of ${tally.total}`}
+        {tally.in === 0 ? 'Partly checked in' : `${tally.in} of ${tally.total}`}
       </span>
     );
   }
@@ -74,11 +74,12 @@ export function CheckInDeskList({
               aria-current={selected ? 'true' : undefined}
               onClick={() => onSelect(person.id)}
               className={cn(
-                'flex min-h-14 w-full scroll-my-2 items-center gap-2 rounded-lg border bg-card px-3 py-2 text-left hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                'flex min-h-14 w-full scroll-my-2 flex-wrap items-center gap-2 rounded-lg border bg-card px-3 py-2 text-left hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                 selected && 'border-primary bg-primary/10 outline outline-2 outline-primary'
               )}
             >
-              <span className="min-w-0 flex-1">
+              {/* A real basis, so at large text the chip wraps below instead of crushing the name. */}
+              <span className="min-w-0 flex-1 basis-32">
                 <span
                   className={cn(
                     'block truncate text-sm font-semibold',

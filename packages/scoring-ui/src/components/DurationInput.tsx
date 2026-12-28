@@ -162,7 +162,10 @@ export const DurationInput: React.FC<DurationInputProps> = ({
   } else if (outOfRange && range) {
     hint = (
       <p role="alert" className="text-sm text-destructive" data-testid="duration-error">
-        Must be between {mmss(range.low)} and {mmss(range.high)}.
+        {/* A floor of 1 second is a ceiling-only rule (ASCA, MYK9-3682). */}
+        {range.low <= 1
+          ? `Must be ${mmss(range.high)} or less.`
+          : `Must be between ${mmss(range.low)} and ${mmss(range.high)}.`}
       </p>
     );
   } else if (result.ok && text.trim() !== result.formatted) {

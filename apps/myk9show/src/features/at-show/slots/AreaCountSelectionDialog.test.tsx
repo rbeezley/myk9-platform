@@ -5,8 +5,15 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@/test/utils/testUtils';
 
-const { updateClass, get } = vi.hoisted(() => ({ updateClass: vi.fn(), get: vi.fn() }));
-vi.mock('@/services/replication', () => ({ replicatedClassesTable: { updateClass, get } }));
+const { updateClass, get, getTrialById } = vi.hoisted(() => ({
+  updateClass: vi.fn(),
+  get: vi.fn(),
+  getTrialById: vi.fn(),
+}));
+vi.mock('@/services/replication', () => ({
+  replicatedClassesTable: { updateClass, get },
+  replicatedTrialsTable: { getTrialById },
+}));
 
 import { AreaCountSelectionDialog } from './AreaCountSelectionDialog';
 
@@ -53,13 +60,9 @@ describe('AreaCountSelectionDialog (MYK9-1625)', () => {
       element: 'Interior',
       level: 'Advanced',
       timeLimitSeconds: 300,
-      timeLimitRule: {
-        max: 300,
-        areaTotal: 300,
-        forElement: 'Interior',
-        forLevel: 'Advanced',
-      },
+      trialId: 't1',
     });
+    getTrialById.mockResolvedValue({ registry_id: 'ASCA' });
     const { onSave } = renderDialog();
     fireEvent.click(screen.getByRole('button', { name: '2 Areas' }));
     await waitFor(() => expect(onSave).toHaveBeenCalledWith(2));

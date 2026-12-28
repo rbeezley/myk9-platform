@@ -3,17 +3,32 @@
  * Advanced or Excellent Interior run as two areas, and the two times together may
  * not pass the class's 5:00 or 6:00 (rules §7.7.1 D, §8.7.1 D). ringside_update_class
  * enforces the same total server-side.
+ *
+ * The total comes from this table, not from the max-time rule cached on the class:
+ * a device synced before the total existed, or with no rule yet, must still hold
+ * to it offline.
  */
-import type { ReplicatedClass } from './ReplicatedClassesTable';
+import { getTrialRegistry } from '@/features/registries';
+import { replicatedTrialsTable } from '@/services/replication';
+import type { ReplicatedClass } from '@/services/replication/ReplicatedClassesTable';
 
-export function sharesTimeAcrossAreas(
-  registry: string,
-  element: string | null | undefined,
-  level: string | null | undefined
-): boolean {
-  return (
-    registry === 'ASCA' && element === 'Interior' && (level === 'Advanced' || level === 'Excellent')
-  );
+const AREA_TIME_TOTALS: Readonly<Record<string, number>> = {
+  'ASCA|Interior|Advanced': 300,
+  'ASCA|Interior|Excellent': 360,
+};
+
+/**
+ * The most this class's areas may add up to; undefined when they share no total,
+ * 'unknown' when this device cannot yet tell which registry the class is in.
+ */
+export async function classAreaTimeTotal(
+  cls: Pick<ReplicatedClass, 'trialId' | 'element' | 'level'>
+): Promise<number | undefined | 'unknown'> {
+  const suffix = `|${cls.element ?? ''}|${cls.level ?? ''}`;
+  if (!Object.keys(AREA_TIME_TOTALS).some(key => key.endsWith(suffix))) return undefined;
+  const trial = cls.trialId ? await replicatedTrialsTable.getTrialById(cls.trialId) : null;
+  if (!trial) return 'unknown';
+  return AREA_TIME_TOTALS[`${getTrialRegistry(trial).id}${suffix}`];
 }
 
 /**

@@ -163,30 +163,6 @@ describe('resolveTimeLimitRulesForClassRows', () => {
     }
   });
 
-  it('marks the shared area total on an ASCA Advanced Interior only (MYK9-3692)', async () => {
-    const rule = (element: string) => ({
-      element,
-      level: 'Advanced',
-      max_time_seconds_fixed: null,
-      max_time_seconds_min: 1,
-      max_time_seconds_max: 300,
-      sport_templates: { organization: 'ASCA' },
-    });
-    from.mockImplementation((table: string) =>
-      table === 'trials'
-        ? query({ data: [{ id: 't1', registry_id: 'ASCA' }], error: null })
-        : query({ data: [rule('Interior'), rule('Exterior')], error: null })
-    );
-
-    const rules = await resolveTimeLimitRulesForClassRows([
-      { id: 'int', trial_id: 't1', element: 'Interior', level: 'Advanced' },
-      { id: 'ext', trial_id: 't1', element: 'Exterior', level: 'Advanced' },
-    ]);
-
-    expect(rules?.get('int')?.areaTotal).toBe(300);
-    expect(rules?.get('ext')).not.toHaveProperty('areaTotal');
-  });
-
   it('returns null -- never "no rule" -- when a lookup fails', async () => {
     from.mockImplementation(() => query({ data: null, error: { message: 'boom' } }));
     const rules = await resolveTimeLimitRulesForClassRows([

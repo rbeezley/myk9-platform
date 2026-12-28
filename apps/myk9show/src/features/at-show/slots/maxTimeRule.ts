@@ -28,8 +28,6 @@ export interface KnownMaxTimeRange {
   high: number;
   fixed?: number | undefined;
   judgeSet: boolean;
-  /** The most all areas may add up to (ASCA two-area Interior, MYK9-3692). */
-  areaTotal?: number | undefined;
 }
 
 export type MaxTimeRange = KnownMaxTimeRange | 'unknown-offline' | 'lookup-failed';
@@ -39,7 +37,6 @@ function describe(rule: TimeLimitRule): KnownMaxTimeRange {
     ...timeLimitRuleRange(rule),
     fixed: rule.fixed || undefined,
     judgeSet: !rule.fixed && !!rule.min && !!rule.max,
-    areaTotal: rule.areaTotal,
   };
 }
 

@@ -1,19 +1,31 @@
 /**
  * MYK9-3692: ASCA Advanced and Excellent Interior areas share one max time.
  */
-import { describe, expect, it } from 'vitest';
-import { areaCountUpdates, areaTimeTotalSeconds, sharesTimeAcrossAreas } from './areaTimeTotal';
-import type { ReplicatedClass } from './ReplicatedClassesTable';
+import { describe, expect, it, vi } from 'vitest';
+
+const { getTrialById } = vi.hoisted(() => ({ getTrialById: vi.fn() }));
+vi.mock('@/services/replication', () => ({ replicatedTrialsTable: { getTrialById } }));
+import { areaCountUpdates, areaTimeTotalSeconds, classAreaTimeTotal } from './areaTimeTotal';
+import type { ReplicatedClass } from '@/services/replication/ReplicatedClassesTable';
 
 const cls = (fields: Partial<ReplicatedClass>) => ({ id: 'c', ...fields }) as ReplicatedClass;
 
 describe('area time total', () => {
-  it('applies to ASCA Advanced and Excellent Interior only', () => {
-    expect(sharesTimeAcrossAreas('ASCA', 'Interior', 'Advanced')).toBe(true);
-    expect(sharesTimeAcrossAreas('ASCA', 'Interior', 'Excellent')).toBe(true);
-    expect(sharesTimeAcrossAreas('ASCA', 'Interior', 'Open')).toBe(false);
-    expect(sharesTimeAcrossAreas('ASCA', 'Exterior', 'Excellent')).toBe(false);
-    expect(sharesTimeAcrossAreas('AKC', 'Interior', 'Excellent')).toBe(false);
+  it.each([
+    ['ASCA', 'Interior', 'Advanced', 300],
+    ['ASCA', 'Interior', 'Excellent', 360],
+    ['ASCA', 'Interior', 'Open', undefined],
+    ['ASCA', 'Exterior', 'Excellent', undefined],
+    ['AKC', 'Interior', 'Excellent', undefined],
+  ])('%s %s %s shares %s, with no cached rule', async (registry_id, element, level, total) => {
+    getTrialById.mockResolvedValue({ registry_id });
+    expect(await classAreaTimeTotal(cls({ trialId: 't1', element, level }))).toBe(total);
+  });
+
+  it('says so when the registry is not on this device', async () => {
+    getTrialById.mockResolvedValue(null);
+    const interior = cls({ trialId: 't1', element: 'Interior', level: 'Advanced' });
+    expect(await classAreaTimeTotal(interior)).toBe('unknown');
   });
 
   it('counts area 1 again for an area with no time of its own', () => {

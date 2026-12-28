@@ -8,13 +8,15 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { act, render, screen, fireEvent, waitFor } from '@/test/utils/testUtils';
 
-const { updateClass, getClass, resolveRules, listeners } = vi.hoisted(() => ({
+const { updateClass, getClass, getTrialById, resolveRules, listeners } = vi.hoisted(() => ({
+  getTrialById: vi.fn(),
   updateClass: vi.fn(),
   getClass: vi.fn(),
   resolveRules: vi.fn(),
   listeners: new Set<() => void>(),
 }));
 vi.mock('@/services/replication', () => ({
+  replicatedTrialsTable: { getTrialById },
   replicatedClassesTable: {
     updateClass,
     get: getClass,
@@ -469,14 +471,10 @@ describe('MaxTimeDialog (MYK9-1086)', () => {
         element: 'Interior',
         level,
         areaCount: 2,
-        timeLimitRule: {
-          min: 1,
-          max: total,
-          areaTotal: total,
-          forElement: 'Interior',
-          forLevel: level,
-        },
+        // A rule cached before the shared total existed still holds to it.
+        timeLimitRule: { min: 1, max: total, forElement: 'Interior', forLevel: level },
       });
+      getTrialById.mockResolvedValue({ registry_id: 'ASCA' });
       render(
         <MaxTimeDialog
           isOpen

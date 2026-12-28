@@ -1,4 +1,4 @@
--- MYK9-3682: the ASCA sport_class_rules match the June 2026 level charts.
+-- MYK9-3682, MYK9-3695: the ASCA sport_class_rules match the June 2026 level charts.
 -- Level C (section 'C') is judged as its base level, so both rows must match.
 -- Fixtures: none; reads the seeded rules.
 
@@ -12,14 +12,14 @@ begin
   with chart(level, element, areas, hides_fixed, hides_min, hides_max, blank,
              t_fixed, t_min, t_max) as (
     values
-      ('Novice',    'Container', 1, 1,    null, null, false, 150,  null, null),
-      ('Novice',    'Interior',  1, 1,    null, null, false, 150,  null, null),
-      ('Novice',    'Exterior',  1, 1,    null, null, false, 150,  null, null),
-      ('Novice',    'Vehicle',   1, 1,    null, null, false, 150,  null, null),
-      ('Open',      'Container', 1, null, 1,    2,    false, 180,  null, null),
-      ('Open',      'Interior',  1, null, 1,    2,    false, 180,  null, null),
-      ('Open',      'Exterior',  1, null, 1,    2,    false, 180,  null, null),
-      ('Open',      'Vehicle',   1, null, 1,    2,    false, 180,  null, null),
+      ('Novice',    'Container', 1, 1,    null, null, false, null, 1,    150),
+      ('Novice',    'Interior',  1, 1,    null, null, false, null, 1,    150),
+      ('Novice',    'Exterior',  1, 1,    null, null, false, null, 1,    150),
+      ('Novice',    'Vehicle',   1, 1,    null, null, false, null, 1,    150),
+      ('Open',      'Container', 1, null, 1,    2,    false, null, 1,    180),
+      ('Open',      'Interior',  1, null, 1,    2,    false, null, 1,    180),
+      ('Open',      'Exterior',  1, null, 1,    2,    false, null, 1,    180),
+      ('Open',      'Vehicle',   1, null, 1,    2,    false, null, 1,    180),
       ('Advanced',  'Container', 1, null, 1,    3,    false, null, 1,    180),
       ('Advanced',  'Interior',  1, null, 1,    3,    false, null, 1,    300),
       ('Advanced',  'Exterior',  1, null, 1,    3,    false, null, 1,    180),

@@ -4,8 +4,10 @@ Prepared 2026-11-15 for the owner. Nothing here has been run. PITR is deferred b
 (2026-09-07); the accepted targets are in [independent-database-restore.md](independent-database-restore.md)
 (RPO 60 minutes on show weekends, overnight interval on weekdays; RTO 60 minutes for database recovery).
 
-Run steps 1 to 6 in order, in one sitting, against **one drill project**. The owner creates it at the
-start; step 6 deletes it, last. No drill deletes it and no drill cleans up another drill's input.
+Run steps 1 to 7 in order, in one sitting, against **one drill project**. The owner creates it at the
+start and **keeps it** as the development database (owner decision 2026-12-26, MYK9-44; production stays
+`sojmvhhwsjxmfistvzbe`). Step 6 deletes the restored data from it the **same day**. No drill cleans up
+another drill's input.
 Procedures that already exist are linked, not restated:
 [exports](independent-database-exports.md), [restore of an export](independent-database-restore.md)
 (timed 25m12.54s on 2026-09-08, into an existing clone, not a fresh project),
@@ -18,14 +20,17 @@ Procedures that already exist are linked, not restated:
   `supabase functions list --project-ref sojmvhhwsjxmfistvzbe`.
 - `umask 077`; work in a private directory outside the repository; keys, URLs with passwords and
   decrypted data never go in chat, command arguments or logs.
-- No live secrets in the drill project. Leave Stripe, email (Resend), push (VAPID) and SMS secrets unset,
-  or use test or sandbox keys only. Point no webhook at it. Never send email or push from it. Edge Function
-  deploys use `--no-verify-jwt` (repo rule).
-- A fresh project restored from the export has no `pg_cron` jobs (`cron.job` is excluded). Create none. The
-  only cron check is zero active jobs: `select count(*) from cron.job where active;`.
+- **Standing rule for the development database, during the drill and after it:** no live secrets. Leave
+  Stripe, email (Resend), push (VAPID) and SMS secrets unset, or use test or sandbox keys only. Point no
+  webhook at it. Zero active `pg_cron` jobs unless one is created on purpose with development's own secrets.
+  Edge Function deploys use `--no-verify-jwt` (repo rule).
+- During the drill, never send email or push from it, and create no cron job. A fresh project restored from
+  the export has none (`cron.job` is excluded): `select count(*) from cron.job where active;` returns 0.
+- **If the drill stops early for any reason, still run step 6 the same day** (if anything was restored).
 - Cost: the owner creates the project, and it needs the plan tier the restore doc's destination used
-  (Pro, same region as production, Postgres major equal to the manifest's source). The owner checks the
-  cost before creating it. An agent never creates or deletes it.
+  (Pro, same region as production, Postgres major equal to the manifest's source). It is a permanent second
+  project, quoted at $10 a month for this org on 2026-12-26; check the figure before creating it. An agent
+  never creates or deletes it.
 
 ## Clocks
 
@@ -37,8 +42,9 @@ Procedures that already exist are linked, not restated:
 
 ## Step 0. Create the project (owner)
 
-Create the drill project in the Supabase dashboard. Note the click time, the Healthy time and the
-**ref** (20 characters). Record the wait in the results block.
+Create the project in the Supabase dashboard. It is permanent, so name it for what it will be,
+`myk9-development`, not for the drill. This page calls it the drill project while the drills run. Note the
+click time, the Healthy time and the **ref** (20 characters). Record both in the results block.
 
 ## Step 1. Common preparation (runnable as written)
 
@@ -297,12 +303,75 @@ the incident record before the run. Keep steps 3 and 4's skip update: production
 crons, and the skip update must be the very next command after `--execute`. Follow the
 go-live runbook (linked above) for classification and the rest; this page is not that procedure.
 
-## Step 6. Clean up and delete the project (last)
+**What Drill 4 leaves behind:** the restored show has no money rows (orders, payments, refunds, carts),
+because the tool leaves them out. That gap is accepted: step 6 deletes all of this data anyway.
 
-1. Fill in the results block below and save it (a comment on MYK9-110) **before** deleting anything.
-2. `rm -rf "$DIR"` (decrypted data, plans and `auth.hdr`), `unset BACKUP_ENCRYPTION_KEY AWS_SECRET_ACCESS_KEY
-AWS_ACCESS_KEY_ID RESTORE_TARGET_DATABASE_URL DRILL_SERVICE_KEY`, remove the drill's `.env.local` values.
-3. The owner deletes the drill project in the dashboard **the same day**. This is the last step.
+## Step 6. Delete the restored data (same day; keep the project)
+
+The project holds production data: names, emails, phones, password hashes and live sessions. All of it
+goes, including the `@myk9t.com` test accounts and any password set in drill 3. The schema, the migration
+history, the Storage bucket definitions, the Edge Functions and their test secrets stay.
+
+1. Fill in the results block below and save it (a comment on MYK9-110) **before** deleting anything. Do not
+   paste rows, emails or keys into it.
+2. In the dashboard of the drill project (check the ref in the address bar), Storage: empty every bucket.
+   Keep the buckets. This removes any file the walks created from restored data.
+3. Through `drillsql` (Step 1), run `\conninfo`, read the host, then paste the whole block:
+
+   ```sql
+   BEGIN;
+   -- Replica mode skips ordinary triggers. platform_settings' truncate guard fires anyway, so it is
+   -- switched off for this transaction only and restored before COMMIT.
+   SET LOCAL session_replication_role = replica;
+   ALTER TABLE public.platform_settings DISABLE TRIGGER trg_block_platform_settings_truncate;
+   SELECT format('TRUNCATE TABLE %s CASCADE', string_agg(format('%I.%I', n.nspname, c.relname), ', '))
+   FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+   WHERE c.relkind IN ('r', 'p') AND NOT c.relispartition
+     AND (n.nspname IN ('public', 'private', 'auth', 'storage')
+          OR (n.nspname, c.relname) = ('realtime', 'messages'))
+     AND (n.nspname, c.relname) NOT IN (('auth', 'schema_migrations'), ('storage', 'migrations'),
+          ('storage', 'buckets'), ('storage', 'buckets_vectors'), ('storage', 'vector_indexes'))
+     AND has_table_privilege(c.oid, 'TRUNCATE')
+   \gexec
+   ALTER TABLE public.platform_settings ENABLE ALWAYS TRIGGER trg_block_platform_settings_truncate;
+   COMMIT;
+   ```
+
+4. Check. It counts every table in the same scope, including any the delete could not touch:
+
+   ```sql
+   SELECT t.name AS still_holds_rows, t.n AS row_count
+   FROM (
+     SELECT format('%I.%I', n.nspname, c.relname) AS name,
+            (xpath('/row/n/text()', query_to_xml(format('SELECT count(*) AS n FROM %I.%I',
+               n.nspname, c.relname), false, true, '')))[1]::text::bigint AS n
+     FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+     WHERE c.relkind IN ('r', 'p') AND NOT c.relispartition
+       AND (n.nspname IN ('public', 'private', 'auth', 'storage')
+            OR (n.nspname, c.relname) = ('realtime', 'messages'))
+       AND (n.nspname, c.relname) NOT IN (('auth', 'schema_migrations'), ('storage', 'migrations'),
+            ('storage', 'buckets'), ('storage', 'buckets_vectors'), ('storage', 'vector_indexes'))
+   ) t
+   WHERE t.n > 0
+   ORDER BY 1;
+   ```
+
+   **Expected: `(0 rows)`.** Any row listed means restored data may remain: do not end the day until it is
+   empty or understood. Add the outcome to the MYK9-110 comment.
+
+Reference rows that migrations seed (roles, permissions, sport rules, platform settings) are deleted too.
+The development site does not work, and has no sign-in, until data goes back in through the scrubbed
+refresh from the export (MYK9-44, not built yet). A daily Supabase backup taken between the restore and
+this step still holds the data until it expires (7 days on Pro); record whether one was taken (dashboard, Database,
+Backups).
+
+## Step 7. Clean up this machine and the tablet (last)
+
+1. `rm -rf "$DIR"` (decrypted data, plans and `auth.hdr`), `unset BACKUP_ENCRYPTION_KEY AWS_SECRET_ACCESS_KEY
+AWS_ACCESS_KEY_ID RESTORE_TARGET_DATABASE_URL DRILL_SERVICE_KEY DRILL_DB_URL`, stop the drill's web server
+   and remove its `.env.local` values.
+2. On the tablet and in any browser used for the walks, clear the site data for the drill build's address.
+   The synced rows are a copy of production data.
 
 ## Known gaps (fill in during the first drill)
 
@@ -316,6 +385,8 @@ the page from what the first drill shows, and close MYK9-2071 with the fixes.
 - **Drill 4 output:** whether `--execute` prints per-table insert counts is unverified; record what it prints.
 - **Drill 3 tablet:** reaching `vite --host` from a tablet on the LAN is untested.
 - **Storage API paths** in drill 2 come from the vendor docs, not this repo.
+- **Step 6 SQL** was run on 2026-12-27 against a local Supabase stack with every migration applied, not
+  against a hosted project.
 
 ## Results block (copy, fill in, paste)
 
@@ -323,12 +394,13 @@ the page from what the first drill shows, and close MYK9-2071 with the fixes.
 Recovery drills, <date>  <weekday | weekend>
 Export createdAt: <timestamp>   Snapshot: <folder>
 RPO: measured <min>  threshold <60 min weekend daytime | latest 03:00 slot>  <pass|fail>
-Project creation wait (out of every RTO): <min>   Drill project ref: <ref>
+Project creation wait (out of every RTO): <min>
+Kept as the development database, project ref: <ref>
 
 Drill 1 (rebuild):   start <hh:mm>  stop <hh:mm>  RTO measured <min>  threshold 60  <pass|fail>  notes:
 Drill 2 (Storage):   start <hh:mm>  stop <hh:mm>  measured <min>  threshold none  <pass|fail>  notes (buckets, bytes, 404s):
 Drill 3 (failover):  start <hh:mm>  stop <hh:mm>  measured <min>  threshold 30 (owner may change before the run)  <pass|fail>
                      cold offline load (recorded only, not pass/fail): <result>   notes:
 Drill 4 (one show):  start <hh:mm>  stop <hh:mm>  measured <min>  threshold 60  <pass|fail>  messaging N: <n>  notes:
-Project deleted by owner: <time>
+Restored data deleted: <time>  check query: <0 rows | list>  daily backup taken in between: <no | time>
 ```

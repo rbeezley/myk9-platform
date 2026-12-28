@@ -41,7 +41,7 @@ export interface RefusedCartLine {
   class_id: string;
   dog_id: string;
   allow_waitlist: boolean;
-  /** NULL: the class or a judge's day is full. Otherwise the entry rule's reason. */
+  /** NULL: the class or a judge's day is full. Otherwise why the dog may not enter it. */
   denial_reason: string | null;
 }
 
@@ -305,8 +305,13 @@ export interface CartLineNames {
   class?: { name?: string | null } | null;
 }
 
+/** `hold_cart_spots`' reason for a line ASCA's Level C rule keeps out (MYK9-3686). */
+const ASCA_LEVEL_C_REASON = 'asca level c';
+const ASCA_LEVEL_C_RULE =
+  'ASCA does not allow a Level C class with another level in the same trial';
+
 /**
- * What the exhibitor reads when Pay finds a line with no room. It names the
+ * What the exhibitor reads when Pay refuses a line. It names the
  * dog and the class, says nothing was charged, and points at the two ways on:
  * the class's wait list (only when it has one) or removing the line.
  */
@@ -325,6 +330,9 @@ export function describeRefusedLines(
 
   if (named.length === 1) {
     const { dog, cls, line } = named[0]!;
+    if (line.denial_reason === ASCA_LEVEL_C_REASON) {
+      return `${ASCA_LEVEL_C_RULE}, so ${dog} can't be entered in ${cls} and nothing was charged. Remove ${dog} from ${cls} to continue.`;
+    }
     if (line.denial_reason) {
       return `${capitalize(dog)} can't be entered in ${cls} online, so nothing was charged. Remove ${dog} from ${cls} to continue.`;
     }
@@ -333,8 +341,27 @@ export function describeRefusedLines(
       : `${capitalize(cls)} just filled, so nothing was charged. Remove ${dog} from ${cls} to continue.`;
   }
 
-  const list = named.map(({ dog, cls }) => `${dog} in ${cls}`).join(', ');
-  return named.some(({ line }) => line.allow_waitlist && !line.denial_reason)
+  const listOf = (some: typeof named) => some.map(({ dog, cls }) => `${dog} in ${cls}`).join(', ');
+  const full = named.filter(({ line }) => !line.denial_reason);
+  const asca = named.filter(({ line }) => line.denial_reason === ASCA_LEVEL_C_REASON);
+  const other = named.filter(
+    ({ line }) => line.denial_reason && line.denial_reason !== ASCA_LEVEL_C_REASON
+  );
+  if (full.length < named.length) {
+    return [
+      full.length > 0 ? `Spots just filled for ${listOf(full)}.` : '',
+      asca.length > 0 ? `${ASCA_LEVEL_C_RULE}, which rules out ${listOf(asca)}.` : '',
+      other.length > 0 ? `These can't be entered online: ${listOf(other)}.` : '',
+      full.some(({ line }) => line.allow_waitlist)
+        ? 'Nothing was charged. Your entry shows which can join a wait list; remove the others to continue.'
+        : 'Nothing was charged. Remove them from your entry to continue.',
+    ]
+      .filter(Boolean)
+      .join(' ');
+  }
+
+  const list = listOf(named);
+  return named.some(({ line }) => line.allow_waitlist)
     ? `Spots just filled for ${list}, so nothing was charged. Your entry shows which can join a wait list; remove the others to continue.`
     : `Spots just filled for ${list}, so nothing was charged. Remove them from your entry to continue.`;
 }

@@ -120,10 +120,10 @@ FROM (VALUES ('301', '201', 'Container', 'Novice', 'C'),
 
 INSERT INTO public.dogs (id, name, call_name, breed, status, owner_id)
 SELECT pg_temp.id(n::text), 'MYK9-3686 Dog ' || n, 'Dog' || n, 'Beagle', 'active', pg_temp.id('011')
-FROM generate_series(401, 409) AS n;
+FROM generate_series(401, 410) AS n;
 INSERT INTO public.dog_registrations (dog_id, organization, registration_number, is_primary)
 SELECT pg_temp.id(n::text), org, org || '3686' || n, org = 'ASCA'
-FROM generate_series(401, 409) AS n, (VALUES ('ASCA'), ('UKC')) AS o(org);
+FROM generate_series(401, 410) AS n, (VALUES ('ASCA'), ('UKC')) AS o(org);
 
 INSERT INTO public.entry_carts (id, show_id, exhibitor_id, status)
 SELECT pg_temp.id('501'), pg_temp.id('101'), p.id, 'active'
@@ -191,6 +191,19 @@ SELECT pg_temp.expect_eq(pg_temp.try(format(
 SELECT pg_temp.expect_eq(pg_temp.try(format(
   'UPDATE public.entries SET check_in_status = ''no-status'' WHERE id = %L', pg_temp.id('715'))),
   'ok', 'A9 un-pulling the base class of the same level');
+
+-- Different levels, so only the ended state can be what let Novice C in.
+SELECT pg_temp.expect_eq(pg_temp.enter('720', '410', '303'), 'ok', 'A9 Open entry to pull');
+UPDATE public.entries SET check_in_status = 'pulled' WHERE id = pg_temp.id('720');
+SELECT pg_temp.expect_eq(pg_temp.enter('721', '410', '304'), 'ok', 'A9 Advanced entry to expire');
+UPDATE public.entries SET entry_status = 'promotion-expired' WHERE id = pg_temp.id('721');
+SELECT pg_temp.expect_eq(pg_temp.enter('722', '410', '301'), 'ok', 'A9 Novice C beside pulled and expired');
+SELECT pg_temp.expect_eq(pg_temp.try(format(
+  'UPDATE public.entries SET check_in_status = ''no-status'' WHERE id = %L', pg_temp.id('720'))),
+  'refused', 'A9 un-pulling another level');
+SELECT pg_temp.expect_eq(pg_temp.try(format(
+  'UPDATE public.entries SET entry_status = ''confirmed'' WHERE id = %L', pg_temp.id('721'))),
+  'refused', 'A9 the expired promotion cannot come back');
 
 -- B1: the line goes in first, the desk enters another level, then the exhibitor presses Pay.
 DELETE FROM public.entry_cart_items WHERE cart_id = pg_temp.id('501');

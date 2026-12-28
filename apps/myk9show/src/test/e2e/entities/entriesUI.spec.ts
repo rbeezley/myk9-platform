@@ -80,7 +80,7 @@ test.describe('Browse entries', () => {
     await page.getByRole('textbox', { name: /^Search exhibitor/ }).fill('');
   });
 
-  test('Entry lists: the header Actions menu opens the waitlist view and Back returns to Entry Forms', async ({
+  test('Entry lists: the header Actions menu opens the waitlist view and the switch returns to Entry Forms', async ({
     page,
   }) => {
     await signInAsSecretary(page);
@@ -88,10 +88,14 @@ test.describe('Browse entries', () => {
 
     await openActionsMenu(page);
     await launcherOption(page, /^Waitlist/).click();
-    await expect(page.getByRole('link', { name: /Waitlist settings:/ })).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Waitlist', exact: true })).toBeVisible();
+    const views = page.getByRole('navigation', { name: 'Entry Forms views' });
+    await expect(views.getByRole('link', { name: /^Waitlist/ })).toHaveAttribute(
+      'aria-current',
+      'page'
+    );
+    await expect(page.getByRole('link', { name: 'Waitlist settings' })).toBeVisible();
 
-    await page.getByRole('link', { name: 'Back to entry forms' }).click();
+    await views.getByRole('link', { name: 'Entry forms' }).click();
     await expect(page.getByRole('heading', { name: 'Entry Forms' })).toBeVisible();
     await expect(page.getByRole('textbox', { name: /^Search exhibitor/ })).toBeVisible();
   });

@@ -111,11 +111,11 @@ describe('EntryManagementPage tab consolidation', () => {
     expect(screen.queryByRole('option', { name: /^All/ })).toBeNull();
   });
 
-  it('shows Waitlist content, with its title and a way back, when ?tab=waitlist', () => {
+  it('shows Waitlist content under the view switch when ?tab=waitlist (MYK9-3712)', () => {
     render(<EntryManagementPage />, { initialRoute: '/secretary/entries?tab=waitlist' });
     expect(screen.getByText('Waitlist Content')).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Waitlist' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Back to entry forms' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Waitlist' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('link', { name: 'Entry forms' })).toBeInTheDocument();
   });
 
   it('normalizes a legacy Move-ups tab to the Exceptions workspace, with a way back', () => {

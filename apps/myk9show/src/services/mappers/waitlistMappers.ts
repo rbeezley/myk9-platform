@@ -75,6 +75,7 @@ export function mapClassWithWaitlistCount(
     name: waitlistClassDisplayName(cls),
     class_number: null, // ReplicatedClass does not have classNumber
     max_entries: cls.maxEntries ?? null,
+    allows_waitlist: cls.allowsWaitlist ?? null,
     trial_id: cls.trialId ?? '',
     trial: trial
       ? {

@@ -23,7 +23,7 @@ export const ALLOWLIST: readonly AllowlistEntry[] = [
   },
   {
     file: `${E2E}/entities/entriesUI.spec.ts`,
-    line: 113,
+    line: 117,
     reason: 'visibility assertion only, then Escape; the menu item is never clicked',
   },
   {

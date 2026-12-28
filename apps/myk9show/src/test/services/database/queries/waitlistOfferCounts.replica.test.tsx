@@ -207,10 +207,9 @@ async function offerSpotShown(): Promise<boolean> {
       entries={queue}
       spot={spot}
       nextEntry={queue[0] ?? null}
-      autoOffer
+      // The row button shows only for the recommended dog, which needs automatic offers off.
+      autoOffer={false}
       selectedClass={cls}
-      isLoading={false}
-      searchActive={false}
       onSetActionDialog={vi.fn()}
     />
   );

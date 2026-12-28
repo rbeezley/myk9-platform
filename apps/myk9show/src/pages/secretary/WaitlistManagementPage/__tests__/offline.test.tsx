@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render } from '@/test/utils/testUtils';
 import { NetworkStatusTestProvider } from '@/test/utils/NetworkStatusTestProvider';
 import WaitlistManagementPage from '../index';
+import userEvent from '@testing-library/user-event';
 
 // The online case needs the server's judge-day answer: an open spot is decided against it.
 vi.mock('@/services/database/supabaseClient', async importOriginal => {
@@ -127,7 +128,11 @@ describe('WaitlistManagementPage offline', () => {
 
     await screen.findByText('Bella');
     expect(screen.queryByRole('button', { name: /^Offer/ })).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Remove/ })).toBeDisabled();
+    await userEvent.setup().click(screen.getByRole('button', { name: 'More for Bella' }));
+    expect(await screen.findByRole('menuitem', { name: 'Remove from waitlist' })).toHaveAttribute(
+      'aria-disabled',
+      'true'
+    );
     expect(screen.getByTestId('waitlist-online-only')).toHaveTextContent('Online only');
   });
 
@@ -136,8 +141,14 @@ describe('WaitlistManagementPage offline', () => {
     render(<WaitlistManagementPage showId="show-1" />);
 
     await screen.findByText('Bella');
-    expect(await screen.findByRole('button', { name: 'Offer spot to Bella' })).toBeEnabled();
-    expect(screen.getByRole('button', { name: /Remove/ })).toBeEnabled();
+    await screen.findByText(/spots? open/);
+    await userEvent.setup().click(screen.getByRole('button', { name: 'More for Bella' }));
+    for (const name of ['Offer spot to Bella', 'Remove from waitlist']) {
+      expect(await screen.findByRole('menuitem', { name })).not.toHaveAttribute(
+        'aria-disabled',
+        'true'
+      );
+    }
     expect(screen.queryByTestId('waitlist-online-only')).not.toBeInTheDocument();
   });
 });

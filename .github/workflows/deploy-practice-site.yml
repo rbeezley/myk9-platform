@@ -87,7 +87,10 @@ jobs:
       - name: Pull preview project settings
         run: pnpm dlx "$VERCEL_CLI" pull --yes --environment=preview --token="$VERCEL_TOKEN"
 
+      # The test key is only for this step: the guard asks Stripe about the prices.
       - name: Refuse anything but the development settings
+        env:
+          STRIPE_TEST_SECRET_KEY: ${{ secrets.STRIPE_TEST_SECRET_KEY }}
         run: |
           node --experimental-strip-types --disable-warning=MODULE_TYPELESS_PACKAGE_JSON \
             "$RUNNER_TEMP/practice-deploy-guard.ts" env .vercel/.env.preview.local

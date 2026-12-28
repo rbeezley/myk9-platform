@@ -6,6 +6,7 @@ import {
   PRODUCTION_REF,
   checkBuildOutput,
   checkPracticeEnv,
+  checkPracticeServices,
   stripBundledKeys,
 } from './practice-deploy-guard';
 
@@ -23,6 +24,7 @@ const env = (overrides: Record<string, string | undefined> = {}) => ({
   VITE_SITE_ENV: 'practice',
   VITE_PUBLIC_URL: 'https://dev.myk9show.com',
   VITE_STRIPE_PRICE_MONTHLY: 'price_test',
+  STRIPE_TEST_SECRET_KEY: ['sk', 'test', 'x'].join('_'),
   ...overrides,
 });
 
@@ -62,12 +64,6 @@ describe('checkPracticeEnv', () => {
     expect(checkPracticeEnv(env())).toEqual([]);
   });
 
-  it('accepts a publishable key', () => {
-    expect(
-      checkPracticeEnv(env({ VITE_SUPABASE_ANON_KEY: ['sb', 'publishable', 'x'].join('_') }))
-    ).toEqual([]);
-  });
-
   it.each([
     ['no development ref', { PRACTICE_SUPABASE_REF: undefined }],
     [
@@ -80,12 +76,11 @@ describe('checkPracticeEnv', () => {
     ],
     ['a production URL', { VITE_SUPABASE_URL: PRODUCTION_URL }],
     ['no URL', { VITE_SUPABASE_URL: undefined }],
-    ['a production key', { VITE_SUPABASE_ANON_KEY: jwt({ ref: PRODUCTION_REF, role: 'anon' }) }],
     ['a service key', { VITE_SUPABASE_ANON_KEY: jwt({ ref: DEV_REF, role: 'service_role' }) }],
+    ['a secret key', { VITE_SUPABASE_ANON_KEY: ['sb', 'secret', 'abcdefgh'].join('_') }],
     ['no key', { VITE_SUPABASE_ANON_KEY: undefined }],
-    ['a key that is not a key', { VITE_SUPABASE_ANON_KEY: 'placeholder' }],
-    ['a broken token', { VITE_SUPABASE_ANON_KEY: ['eyJ0', 'eyJy'].join('.') }],
-    ['a token naming no project', { VITE_SUPABASE_ANON_KEY: jwt({ role: 'anon' }) }],
+    ['no Stripe test key', { STRIPE_TEST_SECRET_KEY: undefined }],
+    ['a live Stripe secret', { STRIPE_TEST_SECRET_KEY: ['sk', 'live', 'x'].join('_') }],
     ['no practice flag', { VITE_SITE_ENV: undefined }],
     ['no sandbox price', { VITE_STRIPE_PRICE_MONTHLY: undefined }],
     ['links that leave the practice site', { VITE_PUBLIC_URL: 'https://myk9show.com' }],
@@ -97,6 +92,46 @@ describe('checkPracticeEnv', () => {
   it('never prints a key', () => {
     const key = jwt({ ref: PRODUCTION_REF, role: 'anon' });
     expect(checkPracticeEnv(env({ VITE_SUPABASE_ANON_KEY: key })).join(' ')).not.toContain(key);
+  });
+});
+
+/** The development project and Stripe test mode, as the guard sees them over the network. */
+const services =
+  ({ keyAccepted = true, prices = { price_test: false } as Record<string, boolean> }) =>
+  async (url: string | URL | Request) => {
+    const address = String(url);
+    if (address === `https://${DEV_REF}.supabase.co/auth/v1/settings`) {
+      return new Response('{}', { status: keyAccepted ? 200 : 401 });
+    }
+    const id = address.split('https://api.stripe.com/v1/prices/')[1] ?? '';
+    return id in prices
+      ? Response.json({ livemode: prices[id] })
+      : new Response('{}', { status: 404 });
+  };
+
+describe('checkPracticeServices', () => {
+  it('accepts a key the project accepts and test-mode prices', async () => {
+    expect(await checkPracticeServices(env(), services({}))).toEqual([]);
+  });
+
+  it.each([
+    ['a key the development project does not accept', env(), services({ keyAccepted: false })],
+    ['a live price', env(), services({ prices: { price_test: true } })],
+    ['a price test mode does not know', env(), services({ prices: {} })],
+    [
+      'a live annual price',
+      env({ VITE_STRIPE_PRICE_ANNUAL: 'price_year' }),
+      services({ prices: { price_test: false, price_year: true } }),
+    ],
+    [
+      'a service it cannot reach',
+      env(),
+      async () => {
+        throw new Error('offline');
+      },
+    ],
+  ])('refuses %s', async (_name, settings, fetchImpl) => {
+    expect(await checkPracticeServices(settings, fetchImpl)).not.toEqual([]);
   });
 });
 

@@ -22,7 +22,6 @@ const BANNER_TEXT = 'The shows here are made up and no card is charged.';
 const JWT = /eyJ[A-Za-z0-9_-]+\.eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/g;
 const LIVE_STRIPE = /\b(?:pk|sk|rk)_live_[A-Za-z0-9]+/;
 const SECRET_KEY = /\bsb_secret_[A-Za-z0-9_-]{8,}/;
-const PUBLISHABLE_KEY = /^sb_publishable_[A-Za-z0-9_-]+$/;
 const TEXT_FILE = /\.(?:js|cjs|mjs|html|json|css|txt|webmanifest)$/;
 const PROJECT_HOST = /\b([a-z0-9]{20})\.supabase\.co/g;
 // index.html hints at the production host by name; a hint fetches nothing.
@@ -44,13 +43,6 @@ function builtTokenProblem(token: string, ref: string): string | null {
   return null;
 }
 
-/** The key testers' browsers sign in with: publishable, or this project's anon JWT. */
-function isBrowserKey(key: string, ref: string): boolean {
-  if (PUBLISHABLE_KEY.test(key)) return true;
-  const claims = key.split('.').length === 3 ? claimsOf(key) : null;
-  return claims?.ref === ref && claims.role === 'anon';
-}
-
 export function checkPracticeEnv(env: Record<string, string | undefined>): string[] {
   const ref = env.PRACTICE_SUPABASE_REF;
   if (!ref) return ['PRACTICE_SUPABASE_REF is not set.'];
@@ -60,8 +52,14 @@ export function checkPracticeEnv(env: Record<string, string | undefined>): strin
   if (env.VITE_SUPABASE_URL !== `https://${ref}.supabase.co`) {
     errors.push('VITE_SUPABASE_URL is not the development project.');
   }
-  if (!isBrowserKey(env.VITE_SUPABASE_ANON_KEY ?? '', ref)) {
-    errors.push("VITE_SUPABASE_ANON_KEY is not the development project's browser key.");
+  // Whether it is this project's key at all is asked of the project: checkPracticeServices.
+  const key = env.VITE_SUPABASE_ANON_KEY ?? '';
+  if (!key) errors.push('VITE_SUPABASE_ANON_KEY is not set.');
+  else if (SECRET_KEY.test(key) || builtTokenProblem(key, ref) === 'a service_role key') {
+    errors.push('VITE_SUPABASE_ANON_KEY is a secret key, not a browser key.');
+  }
+  if (!/^(?:sk|rk)_test_/.test(env.STRIPE_TEST_SECRET_KEY ?? '')) {
+    errors.push('STRIPE_TEST_SECRET_KEY is not a Stripe test key.');
   }
   if (env.VITE_SITE_ENV !== 'practice') errors.push('VITE_SITE_ENV is not "practice".');
   if (env.VITE_PUBLIC_URL !== PRACTICE_URL) errors.push(`VITE_PUBLIC_URL is not ${PRACTICE_URL}.`);
@@ -71,6 +69,41 @@ export function checkPracticeEnv(env: Record<string, string | undefined>): strin
     if (name.startsWith('VITE_') && value && LIVE_STRIPE.test(value)) {
       errors.push(`${name} is a live Stripe key.`);
     }
+  }
+  return errors;
+}
+
+/**
+ * A key or a price id does not say where it belongs, so ask: the development
+ * project must accept the browser key, and Stripe's test mode must know each price.
+ * Run only after checkPracticeEnv passes, which fixes where the key is sent.
+ */
+export async function checkPracticeServices(
+  env: Record<string, string | undefined>,
+  fetchImpl: typeof fetch = fetch
+): Promise<string[]> {
+  const errors: string[] = [];
+  const ask = async (url: string, headers: Record<string, string>) => {
+    try {
+      const response = await fetchImpl(url, { headers, signal: AbortSignal.timeout(15_000) });
+      return response.ok ? ((await response.json()) as { livemode?: unknown }) : null;
+    } catch {
+      return null;
+    }
+  };
+
+  const settings = await ask(`${env.VITE_SUPABASE_URL}/auth/v1/settings`, {
+    apikey: env.VITE_SUPABASE_ANON_KEY ?? '',
+  });
+  if (!settings) errors.push('The development project did not accept VITE_SUPABASE_ANON_KEY.');
+
+  for (const name of ['VITE_STRIPE_PRICE_MONTHLY', 'VITE_STRIPE_PRICE_ANNUAL']) {
+    const id = env[name];
+    if (!id) continue;
+    const price = await ask(`https://api.stripe.com/v1/prices/${encodeURIComponent(id)}`, {
+      Authorization: `Bearer ${env.STRIPE_TEST_SECRET_KEY}`,
+    });
+    if (price?.livemode !== false) errors.push(`${name} is not a Stripe test-mode price.`);
   }
   return errors;
 }
@@ -123,15 +156,18 @@ export function checkBuildOutput(outputDir: string, ref: string): string[] {
   return [...errors];
 }
 
-function main([mode, path]: string[]): number {
+async function main([mode, path]: string[]): Promise<number> {
   if (!path || (mode !== 'env' && mode !== 'output')) {
     console.error('usage: practice-deploy-guard.ts env <file> | output <dir>');
     return 1;
   }
-  const errors =
-    mode === 'env'
-      ? checkPracticeEnv(process.env)
-      : checkBuildOutput(path, process.env.PRACTICE_SUPABASE_REF ?? '');
+  let errors: string[];
+  if (mode === 'output') {
+    errors = checkBuildOutput(path, process.env.PRACTICE_SUPABASE_REF ?? '');
+  } else {
+    errors = checkPracticeEnv(process.env);
+    if (!errors.length) errors = await checkPracticeServices(process.env);
+  }
   for (const error of errors) console.error(`Refused: ${error}`);
   if (errors.length) return 1;
   if (mode === 'env') writeFileSync(path, stripBundledKeys(readFileSync(path, 'utf8')));
@@ -139,5 +175,5 @@ function main([mode, path]: string[]): number {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  process.exit(main(process.argv.slice(2)));
+  process.exit(await main(process.argv.slice(2)));
 }

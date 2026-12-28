@@ -191,6 +191,7 @@ TEST_FILES=(
   "$TEST_DIR/myk9_1625_ringside_class_num_areas_test.sql"
   "$TEST_DIR/myk9_3682_asca_class_rules_test.sql"
   "$TEST_DIR/myk9_3692_asca_area_time_total_test.sql"
+  "$TEST_DIR/myk9_3695_asca_unstarted_class_times_test.sql"
   "$TEST_DIR/myk9_677_show_payments_ledger_test.sql"
   "$TEST_DIR/myk9_677_submit_entries_payment_test.sql"
   "$TEST_DIR/myk9_3140_group_payment_note_test.sql"

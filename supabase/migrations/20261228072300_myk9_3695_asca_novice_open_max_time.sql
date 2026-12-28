@@ -7,7 +7,7 @@
 -- it. Now stored like Advanced and Excellent (MYK9-3682): min = 1, max = the
 -- rule's maximum.
 --
--- Classes not yet run were given the maximum automatically when they were made.
+-- Classes not yet started were given the maximum automatically when they were made.
 -- That time is cleared so the judge is asked. A shorter saved time was chosen by
 -- someone and stays.
 
@@ -39,8 +39,10 @@ BEGIN
     RAISE EXCEPTION 'Expected 16 ASCA Novice/Open rules, updated %', v_rules;
   END IF;
 
-  -- Every unrun class is touched, cleared or not: a device keeps the class's rule
-  -- with the class and reads the new one only when the class row changes.
+  -- Only classes not yet started: one in progress may be scored on paper or on a
+  -- device still offline, and keeps the time it started with.
+  -- Each is touched, cleared or not: a device keeps the class's rule with the
+  -- class and reads the new one only when the class row changes.
   UPDATE public.classes c
      SET time_limit_seconds =
            CASE WHEN c.time_limit_seconds >= CASE c.level WHEN 'Novice' THEN 150 ELSE 180 END
@@ -51,11 +53,11 @@ BEGIN
      AND tr.registry_id = 'ASCA'
      AND c.level IN ('Novice', 'Open')
      AND c.deleted_at IS NULL
-     AND c.status IS DISTINCT FROM 'completed'
+     AND COALESCE(c.status, 'upcoming') IN ('upcoming', 'setup')
      AND NOT EXISTS (SELECT 1 FROM public.entries e
                       WHERE e.class_id = c.id AND e.deleted_at IS NULL AND e.is_scored);
   GET DIAGNOSTICS v_classes = ROW_COUNT;
 
-  RAISE NOTICE 'MYK9-3695: % ASCA rules corrected, % unrun classes updated', v_rules, v_classes;
+  RAISE NOTICE 'MYK9-3695: % ASCA rules corrected, % unstarted classes updated', v_rules, v_classes;
 END;
 $$;

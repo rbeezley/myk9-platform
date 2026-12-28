@@ -5,7 +5,7 @@ import { expectNoHorizontalOverflow } from '../helpers/horizontalOverflow';
 
 /**
  * MYK9-3078 (verifies MYK9-3062): the judge-day capacity breakdown on the Waitlist tab fits a
- * 375x812 phone. After "View Waitlist" picks a judge-day, every card in
+ * 375x812 phone. After a "How full" row picks a judge-day, every card in
  * `judge-day-capacity-breakdown` stays inside the window, no card clips its own text
  * (`scrollWidth <= clientWidth` on the card and on every element inside it), and the page does
  * not pan sideways. Read-only; skips unless the run is the seeded isolated target.
@@ -24,7 +24,7 @@ test('Waitlist capacity breakdown cards fit a 375x812 phone (MYK9-3078)', async 
   await page.setViewportSize({ width: 375, height: 812 });
   await signInAsSecretary(page, WAITLIST_PATH);
 
-  await page.getByRole('button', { name: 'View Waitlist' }).first().click({ timeout: 30_000 });
+  await page.getByRole('button', { name: /^Show who is waiting for / }).first().click({ timeout: 30_000 });
   const breakdown = page.getByTestId('judge-day-capacity-breakdown');
   await expect(breakdown).toBeVisible({ timeout: 20_000 });
   await breakdown.scrollIntoViewIfNeeded();

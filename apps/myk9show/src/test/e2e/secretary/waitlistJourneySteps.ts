@@ -118,14 +118,19 @@ export async function offerSpotAsSecretary(browser: Browser, dogName: string) {
     signInAsSecretary,
     `/shows/${SHOW_ID}/entries?tab=waitlist`
   );
-  const row = secretary.getByRole('row').filter({ hasText: dogName });
+  const row = secretary.getByRole('listitem').filter({ hasText: dogName });
+  const name = `Offer spot to ${dogName}`;
+  // The next dog in line has a button on its row; otherwise the offer is in the row's menu.
+  const button = row.getByRole('button', { name });
+  const menuItem = secretary.getByRole('menuitem', { name });
   await expect(async () => {
     await secretary.reload();
-    await expect(row.getByRole('button', { name: 'Offer Spot' })).toBeVisible({
-      timeout: 10_000,
-    });
+    const more = row.getByRole('button', { name: `More for ${dogName}` });
+    await expect(more).toBeVisible({ timeout: 10_000 });
+    if (!(await button.isVisible())) await more.click();
+    await expect(button.or(menuItem)).toBeVisible({ timeout: 5_000 });
   }).toPass({ timeout: 90_000 });
-  await row.getByRole('button', { name: 'Offer Spot' }).click();
+  await button.or(menuItem).click();
   // WaitlistActionDialog is an AlertDialog: role alertdialog, named by its title.
   const dialog = secretary.getByRole('alertdialog', { name: 'Offer Spot?' });
   await expect(dialog).toBeVisible();

@@ -10,6 +10,7 @@ import { render, createTestQueryClient } from '@/test/utils/testUtils';
 import type { JudgeDayCapacity } from '@/types/waitlist-types';
 import { useTrialStore } from '@/store/trialStore';
 import WaitlistManagementPage from '../index';
+import { pickFromRowMenu } from './rowMenu';
 
 const state = vi.hoisted(() => ({
   hasRole: true,
@@ -150,9 +151,6 @@ vi.mock('@/components/shows/waitListSettingsQuery', () => ({
   }),
 }));
 
-vi.mock('@/components/waitlist/ShowEntryLimitLine', () => ({
-  ShowEntryLimitLine: () => <div data-testid="show-entry-limit-line" />,
-}));
 vi.mock('@/components/shows/RunDrawPanel', () => ({ RunDrawPanel: () => null }));
 vi.mock('@/components/shows/drawState', () => ({
   drawStateKey: (showId: string) => ['draw-state', showId],
@@ -184,11 +182,12 @@ vi.mock('@/hooks/useAuthContext', () => ({
   useAuthContext: () => ({ hasRole: () => state.hasRole }),
 }));
 
-const viewWaitList = (judgeName: string) => {
-  const card = screen.getByText(judgeName).closest('[data-slot="card"], .rounded-xl, div.border');
-  const button = within(card as HTMLElement).getByRole('button', { name: 'View Waitlist' });
-  fireEvent.click(button);
-};
+const viewWaitList = (judgeName: string) =>
+  fireEvent.click(
+    screen.getByRole('button', {
+      name: new RegExp(`^Show who is waiting for ${judgeName},`),
+    })
+  );
 
 describe('WaitlistManagementPage', () => {
   beforeEach(() => {
@@ -213,9 +212,7 @@ describe('WaitlistManagementPage', () => {
   it('sends a judge-day limit change to Entry limits, not an editor here (MYK9-3700)', async () => {
     render(<WaitlistManagementPage showId="show-1" />);
 
-    const link = await screen.findByRole('link', {
-      name: 'Change the entry limit for Judge Two',
-    });
+    const link = await screen.findByRole('link', { name: 'Change limits' });
     expect(link).toHaveAttribute(
       'href',
       '/shows/show-1?edit=true&editTab=limits&editFocus=judge-limits'
@@ -375,7 +372,7 @@ describe('WaitlistManagementPage', () => {
     await screen.findByText('Otherjudge');
     const notices = await screen.findAllByTestId('waitlist-spot-notice');
     expect(notices.map(n => n.textContent)).toContain(
-      '10 spots open. Next in line: Otherjudge (joined Mar 1)Offer spot to Otherjudge'
+      '10 spots open. Next in line: Otherjudge (joined Mar 1)'
     );
     expect(screen.getAllByRole('button', { name: 'Offer spot to Otherjudge' })).toHaveLength(1);
     expect(screen.queryByRole('button', { name: /offer spot$/i })).not.toBeInTheDocument();
@@ -478,7 +475,7 @@ describe('WaitlistManagementPage', () => {
     render(<WaitlistManagementPage showId="show-1" />);
     await screen.findByText('Bella');
     const link = screen.getByRole('link', {
-      name: /Waitlist settings: how entries are accepted, automatic offers/,
+      name: 'Waitlist settings',
     });
     expect(link).toHaveAttribute('href', '/shows/show-1?edit=true&editTab=waitlist');
     expect(screen.queryByTestId('waitlist-settings-card')).not.toBeInTheDocument();
@@ -582,7 +579,7 @@ describe('WaitlistManagementPage', () => {
     } as never);
     const view = render(<WaitlistManagementPage showId="show-1" />);
     await screen.findByText('Bella');
-    fireEvent.click(screen.getAllByRole('button', { name: /^remove$/i })[0]!);
+    await pickFromRowMenu('Bella', 'Remove from waitlist');
     const dialog = await screen.findByRole('alertdialog');
     fireEvent.click(within(dialog).getByRole('button', { name: /^remove$/i }));
     expect(
@@ -623,8 +620,8 @@ describe('WaitlistManagementPage', () => {
       error: null,
     } as never);
     render(<WaitlistManagementPage showId="show-1" />);
-    expect(await screen.findByText('Trial 1 · Sat, Oct 10, 2026')).toBeInTheDocument();
-    expect(screen.getByText('Trial 2 · Sun, Oct 11, 2026')).toBeInTheDocument();
+    expect(await screen.findByText(/· Trial 1$/)).toBeInTheDocument();
+    expect(screen.getByText(/· Trial 2$/)).toBeInTheDocument();
   });
 
   // docs/INTENT.md: 44px floor; Button `sm` (32px) is for dense grids and never for a primary or
@@ -638,7 +635,9 @@ describe('WaitlistManagementPage', () => {
     viewWaitList('Judge One');
     const showEvery = await screen.findByRole('button', { name: 'Show every class' });
 
-    const rowActions = await screen.findAllByRole('button', { name: /^(offer|remove)$/i });
+    const rowActions = await screen.findAllByRole('button', {
+      name: /^(offer spot to|more for) /i,
+    });
     expect(rowActions.length).toBeGreaterThan(0);
     for (const button of [tryAgain, showEvery, ...rowActions]) {
       expect(button.className).toContain('h-11');

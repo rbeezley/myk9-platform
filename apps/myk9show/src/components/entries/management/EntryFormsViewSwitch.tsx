@@ -41,10 +41,7 @@ export function EntryFormsViewSwitch({
   return (
     <nav
       aria-label="Entry Forms views"
-      className={cn(
-        'flex w-fit max-w-full flex-wrap gap-1 rounded-lg border bg-muted p-1',
-        className
-      )}
+      className={cn('flex w-fit max-w-full gap-1 rounded-lg border bg-muted p-1', className)}
     >
       {views.map(view => (
         <Link
@@ -53,7 +50,7 @@ export function EntryFormsViewSwitch({
           to={view.id === current ? { search } : view.to}
           aria-current={view.id === current ? 'page' : undefined}
           className={cn(
-            'flex min-h-11 flex-auto items-center justify-center rounded-md px-3 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+            'flex min-h-11 min-w-0 flex-auto items-center justify-center rounded-md px-2 text-center text-sm font-medium leading-tight sm:px-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
             view.id === current
               ? 'bg-card text-foreground shadow-card ring-1 ring-input'
               : 'text-muted-foreground hover:text-foreground'
@@ -61,7 +58,7 @@ export function EntryFormsViewSwitch({
         >
           {view.label}
           {!!view.count && (
-            <span className="ml-2 rounded-full bg-primary px-2 py-0.5 text-xs font-semibold text-primary-foreground">
+            <span className="ml-1.5 rounded-full bg-primary px-2 py-0.5 text-xs font-semibold text-primary-foreground">
               {view.count}
               <span className="sr-only"> waiting</span>
             </span>

@@ -147,11 +147,9 @@ _Step 4 — Receipt:_
 
 Read the message under the class. If you see **Add required registration**, choose it and enter your dog's registration details.
 
-At 1:25 the video shows an older way to add your address. If you already saved it on the **Dogs** step, skip to 2:33. If **Classes** asks for your address, you can now add it right in your entry.
+At 1:25 the video shows an older way to add your address. If you already saved it on the **Dogs** step, skip to 2:33.
 
-1. Choose Fix address at the top of **Classes** or Add your address under the class.
-2. Fill in the missing parts of **Your home address** and choose **Save address**.
-3. Select the class. When you see **In your entry**, you're ready to continue.
+If the class still asks for your address, use the button below the class. Complete **Your home address**, choose **Save address**, then select the class.
 
 ### If you entered the wrong class
 

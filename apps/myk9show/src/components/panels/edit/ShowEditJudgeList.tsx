@@ -17,8 +17,10 @@ export interface ListedJudge {
   name: string;
   /** This organization's active judge numbers. */
   numbers: string[];
-  /** "AKC #12345 · Scent Work", shown beside the name. */
+  /** "AKC #12345", shown beside the name and never cut short. */
   credential: string;
+  /** "Scent Work, Rally", cut short when the line is full. */
+  disciplines: string;
 }
 
 /**
@@ -43,6 +45,7 @@ function JudgeLine({
   id,
   name,
   detail,
+  extra,
   checked,
   disabled = false,
   onToggle,
@@ -52,6 +55,7 @@ function JudgeLine({
   id: string;
   name: string;
   detail?: string;
+  extra?: string;
   checked: boolean;
   disabled?: boolean;
   /** Without it the judge has no checkbox. */
@@ -64,7 +68,12 @@ function JudgeLine({
   const text = (
     <>
       <span className="font-medium">{name}</span>
-      {detail && <span className="min-w-0 truncate text-sm text-muted-foreground">{detail}</span>}
+      {detail && <span className="whitespace-nowrap text-sm text-muted-foreground">{detail}</span>}
+      {extra && (
+        <span className="min-w-16 flex-1 basis-0 truncate text-sm text-muted-foreground">
+          · {extra}
+        </span>
+      )}
     </>
   );
   return (
@@ -83,12 +92,14 @@ function JudgeLine({
           {onToggle ? (
             <label
               htmlFor={inputId}
-              className="flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-2"
+              className="flex min-h-11 min-w-0 flex-1 cursor-pointer flex-wrap content-center items-center gap-x-2"
             >
               {text}
             </label>
           ) : (
-            <div className="flex min-h-11 min-w-0 flex-1 items-center gap-2">{text}</div>
+            <div className="flex min-h-11 min-w-0 flex-1 flex-wrap content-center items-center gap-x-2">
+              {text}
+            </div>
           )}
           {aside && <div className="-mt-2 shrink-0 pb-2 sm:mt-0 sm:pb-0 [&>p]:mt-0">{aside}</div>}
         </div>
@@ -126,14 +137,18 @@ export function ShowEditJudgeList({
     search.trim() !== '' &&
     onShow.some(judge => judgeMatchesSearch(judge.name, judge.numbers, search));
 
-  // Ticking a judge moves their row between the two lists; keep the keyboard on it.
+  // Ticking a judge moves their row between the two lists; keep the keyboard on it. A row that
+  // leaves the screen (unticked and filtered out) hands the keyboard to the search box.
   const toggled = useRef<string | null>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
   useEffect(() => {
     if (!toggled.current) return;
     // The checkbox's `id` is on Base UI's hidden input, so find the box itself by its row.
-    document
-      .querySelector<HTMLElement>(`[data-judge="${CSS.escape(toggled.current)}"] [role="checkbox"]`)
-      ?.focus({ preventScroll: true });
+    // focus() scrolls the box into view when it has moved off screen.
+    const box = document.querySelector<HTMLElement>(
+      `[data-judge="${CSS.escape(toggled.current)}"] [role="checkbox"]`
+    );
+    (box ?? searchRef.current)?.focus();
     toggled.current = null;
   }, [assigned]);
   const toggle = (judgeId: string, judgeName: string) => (checked: boolean) => {
@@ -158,6 +173,7 @@ export function ShowEditJudgeList({
                   id={judge.id}
                   name={judge.name}
                   detail={judge.credential}
+                  extra={judge.disciplines}
                   checked
                   disabled={blocked !== null}
                   onToggle={toggle(judge.id, judge.name)}
@@ -220,6 +236,7 @@ export function ShowEditJudgeList({
             Add judges qualified for {organization} shows ({others.length})
           </h4>
           <Input
+            ref={searchRef}
             type="search"
             aria-label="Search by name or number"
             placeholder="Search by name or number…"
@@ -234,6 +251,7 @@ export function ShowEditJudgeList({
                   id={judge.id}
                   name={judge.name}
                   detail={judge.credential}
+                  extra={judge.disciplines}
                   checked={false}
                   onToggle={toggle(judge.id, judge.name)}
                 />

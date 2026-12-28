@@ -57,13 +57,9 @@ export function ShowEditJudgesSection({
           name: judgeDisplayName(judge),
           numbers: own.flatMap(q => (q.judgeNumber ? [q.judgeNumber] : [])),
           credential: own
-            .map(q => {
-              const parts: string[] = [q.organization];
-              if (q.judgeNumber) parts.push(`#${q.judgeNumber}`);
-              if (q.showTypes?.length) parts.push(`· ${q.showTypes.join(', ')}`);
-              return parts.join(' ');
-            })
+            .map(q => (q.judgeNumber ? `${q.organization} #${q.judgeNumber}` : q.organization))
             .join('; '),
+          disciplines: [...new Set(own.flatMap(q => q.showTypes ?? []))].join(', '),
         };
       });
   }, [judges, data.organization]);

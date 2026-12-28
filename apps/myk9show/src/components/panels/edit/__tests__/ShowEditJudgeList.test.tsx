@@ -11,6 +11,7 @@ const judge = (id: string, name: string, number: string): ListedJudge => ({
   name,
   numbers: [number],
   credential: `AKC #${number}`,
+  disciplines: 'Scent Work',
 });
 
 const judges = [
@@ -78,5 +79,14 @@ describe('ShowEditJudgeList (MYK9-3699)', () => {
     await userEvent.clear(search());
     await userEvent.type(search(), 'ruiz');
     expect(screen.getByRole('status')).toHaveTextContent('Already on this show, listed above.');
+  });
+
+  it('moves focus to the search box when an unticked judge is filtered out of sight', async () => {
+    render(<Harness />);
+    await userEvent.click(screen.getByRole('checkbox', { name: /Ana Ruiz/ }));
+    await userEvent.type(search(), 'jane');
+    await userEvent.click(screen.getByRole('checkbox', { name: /Ana Ruiz/ }));
+    expect(onToggle).toHaveBeenLastCalledWith('judge-3', 'Ana Ruiz', false);
+    expect(search()).toHaveFocus();
   });
 });

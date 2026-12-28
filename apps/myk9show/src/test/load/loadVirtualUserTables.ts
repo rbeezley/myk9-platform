@@ -189,7 +189,7 @@ const live: Narrow = query => query.is('deleted_at', null);
 
 async function syncShows(ctx: ReaderContext): Promise<void> {
   await countedDelta(ctx, 'shows', live, () =>
-    readKeysetDelta(ctx, 'shows', '*', INCREMENTAL_BUFFER_MS, live)
+    readKeysetDelta(ctx, 'shows', '*, club:clubs(is_demo)', INCREMENTAL_BUFFER_MS, live)
   );
 }
 

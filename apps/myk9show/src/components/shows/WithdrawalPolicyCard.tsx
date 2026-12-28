@@ -50,6 +50,7 @@ import {
   type FormState,
   type Scope,
 } from './withdrawalPolicyCardData';
+import { useReportUnsavedCard } from '@/components/panels/edit/unsavedCards';
 
 interface WithdrawalPolicyCardProps {
   scope: Scope;
@@ -65,6 +66,7 @@ export function WithdrawalPolicyCard({ scope, entityId }: WithdrawalPolicyCardPr
 
   const [form, setForm] = useState<FormState>(EMPTY_FORM);
   const isDirty = useRef(false);
+  const [touched, setTouched] = useState(false);
 
   // Sync remote data into the form only on initial load — never clobber edits.
   useEffect(() => {
@@ -87,8 +89,20 @@ export function WithdrawalPolicyCard({ scope, entityId }: WithdrawalPolicyCardPr
     },
   });
 
+  // Typed into, and Save would write something other than what was last saved from here or
+  // loaded. Comparing what would be written reads "10" and the reloaded "10.00" as one value;
+  // with nothing loaded, any typing counts.
+  const saved = mutation.isSuccess ? mutation.variables : data?.form;
+  const written = (value: FormState) =>
+    JSON.stringify(buildPayload(scope, value, inheritance).update);
+  const anchor = useReportUnsavedCard(
+    touched && (!saved || written(form) !== written(saved)),
+    'Withdrawal Refund Policy'
+  );
+
   function updateForm(update: Partial<FormState>) {
     isDirty.current = true;
+    setTouched(true);
     setForm(f => ({ ...f, ...update }));
   }
 
@@ -105,7 +119,7 @@ export function WithdrawalPolicyCard({ scope, entityId }: WithdrawalPolicyCardPr
   const retentionUnitLabel = form.retentionType === 'flat' ? 'Amount kept (USD)' : 'Percent kept';
 
   return (
-    <Card>
+    <Card ref={anchor}>
       <CardHeader>
         <CardTitle>Withdrawal Refund Policy</CardTitle>
         <CardDescription>

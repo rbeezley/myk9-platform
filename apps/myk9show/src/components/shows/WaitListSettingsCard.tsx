@@ -31,6 +31,7 @@ import {
   WaitListSaveError,
   configPayload,
 } from './useSaveWaitListSettings';
+import { useReportUnsavedCard } from '@/components/panels/edit/unsavedCards';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -64,6 +65,7 @@ export function WaitListSettingsCard({ showId }: WaitListSettingsCardProps) {
   const [autoOffer, setAutoOffer] = useState(true);
   const [entryMethod, setEntryMethod] = useState<EntryMethod>('first_received');
   const isDirty = useRef(false);
+  const [touched, setTouched] = useState(false);
 
   // Sync remote data into form only on initial load — never overwrite in-progress edits
   useEffect(() => {
@@ -92,6 +94,7 @@ export function WaitListSettingsCard({ showId }: WaitListSettingsCardProps) {
     // freeze them in and Save would write them over the real ones.
     if (!data || mutation.isPending) return;
     isDirty.current = true;
+    setTouched(true);
     // A new edit retires the last "Saved" and any old failure.
     mutation.reset();
     update();
@@ -107,6 +110,7 @@ export function WaitListSettingsCard({ showId }: WaitListSettingsCardProps) {
       {
         onSuccess: () => {
           isDirty.current = false;
+          setTouched(false);
         },
       }
     );
@@ -119,6 +123,9 @@ export function WaitListSettingsCard({ showId }: WaitListSettingsCardProps) {
       allowWaitlists !== data.allowWaitlists ||
       autoOffer !== data.autoOffer ||
       entryMethod !== data.entryMethod);
+
+  // `touched` keeps the legacy "deadline" case above from reading as typing to lose.
+  const anchor = useReportUnsavedCard(touched && hasChanges, 'Waitlist Settings');
 
   const strategy = form.mailInStrategy;
   // Entries close as stored: the Edit show panel can move it while this card is open.
@@ -138,7 +145,7 @@ export function WaitListSettingsCard({ showId }: WaitListSettingsCardProps) {
       `${entryCloseDate} ${entryCloseTime ?? '23:59'}`;
 
   return (
-    <Card>
+    <Card ref={anchor}>
       <CardHeader>
         <CardTitle>Waitlist Settings</CardTitle>
         <CardDescription>

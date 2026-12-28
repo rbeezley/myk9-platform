@@ -4,6 +4,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
 import { Wifi } from 'lucide-react';
+import { useReportUnsavedCard } from '@/components/panels/edit/unsavedCards';
 
 interface VenueWifiCardProps {
   showId: string;
@@ -24,9 +25,10 @@ export function VenueWifiCard({
 
   const hasChanges = network !== initialNetwork || password !== initialPassword;
   const canSave = !!onSave;
+  const anchor = useReportUnsavedCard(hasChanges, 'Venue Wi-Fi');
 
   return (
-    <Card>
+    <Card ref={anchor}>
       <CardHeader>
         <div className="flex items-center gap-2">
           <Wifi className="h-5 w-5 text-muted-foreground" />

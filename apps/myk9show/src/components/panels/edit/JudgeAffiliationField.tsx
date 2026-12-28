@@ -14,6 +14,7 @@ import {
 import { useEditPanel } from './useEditPanel';
 import type { ShowEditFormData } from './ShowEditPanel.types';
 import { friendlySaveError } from '@/utils/friendlySaveError';
+import { useReportUnsavedCard } from '@/components/panels/edit/unsavedCards';
 
 export const JUDGE_AFFILIATION_MAX_LENGTH = 200;
 export const JUDGE_AFFILIATION_WAIT = 'Saving the judge first';
@@ -105,13 +106,15 @@ export const JudgeAffiliationField: React.FC<{ showId: string | undefined; judge
     },
   });
 
+  const anchor = useReportUnsavedCard(dirty, 'Affiliation');
+
   // Every assignment is declined or cancelled: the judge does not print, and waiting would
   // never enable the field.
   if (readiness === 'inactive') return null;
 
   const inputId = `judge-affiliation-${judgeId}`;
   return (
-    <div className="mt-3 space-y-1">
+    <div ref={anchor} className="mt-3 space-y-1">
       <Label htmlFor={inputId}>Affiliation</Label>
       <div className="flex flex-wrap items-center gap-2">
         <Input

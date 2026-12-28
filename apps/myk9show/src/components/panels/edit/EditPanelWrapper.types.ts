@@ -2,6 +2,7 @@ import type React from 'react';
 import type { z } from 'zod';
 import type { EditPanelDeleteOption } from './EditPanelDelete';
 import type { FieldLocation } from './usePanelValidationNavigation';
+import type { PanelLeaveControl } from './usePanelLeaveControl';
 
 /**
  * `inline` renders the form body and footer with no container of its own, for a
@@ -101,6 +102,9 @@ export interface EditPanelWrapperProps<T = Record<string, unknown>> {
    * the form open and says "Still saving"). Cleared on unmount.
    */
   closeRequestRef?: React.MutableRefObject<(() => void) | null>;
+
+  /** Filled with what a host needs to send the person elsewhere without losing typing. */
+  leaveControlRef?: React.MutableRefObject<PanelLeaveControl | null>;
 
   /** `panel` only: the slide-out has finished closing (SlideOverPanel `onExited`). */
   onExited?: (() => void) | undefined;

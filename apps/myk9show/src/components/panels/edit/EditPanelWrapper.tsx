@@ -4,6 +4,8 @@ import { SlideOverPanel } from '@/components/panels/SlideOverPanel';
 import { cn } from '@/lib/utils';
 import { EditPanelContext, EditPanelContextValue } from './useEditPanel';
 import { logger } from '@/services/LoggingService';
+import { useEditPanelAutoSave } from './useEditPanelAutoSave';
+import { usePanelLeaveControl } from './usePanelLeaveControl';
 import { useFormValidation, FormValidation } from '@/hooks/useFormValidation';
 import { useRegisterActionBar } from '@/hooks/useRegisterActionBar';
 import { UnsavedChangesRouteGuard } from '@/components/navigation/UnsavedChangesRouteGuard';
@@ -55,6 +57,7 @@ export function EditPanelWrapper<T extends Record<string, unknown> = Record<stri
   onDelete,
   variant = 'panel',
   closeRequestRef,
+  leaveControlRef,
   onExited,
   forceHasChanges = false,
   hasUntrackedInput = false,
@@ -109,7 +112,6 @@ export function EditPanelWrapper<T extends Record<string, unknown> = Record<stri
   const [legacyErrors, setLegacyErrors] = useState<string[]>([]);
   const [legacyIsValid, setLegacyIsValid] = useState(true);
   const [isLoading, setIsLoading] = useState(false);
-  const [, setLastAutoSave] = useState<number>(Date.now());
   const [isTouched, setIsTouched] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
 
@@ -120,7 +122,6 @@ export function EditPanelWrapper<T extends Record<string, unknown> = Record<stri
     setLegacyData(initialData);
     setLegacyHasChanges(false);
     setIsTouched(false);
-    setLastAutoSave(Date.now());
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialData, useSchemaPath, open]);
 
@@ -180,25 +181,15 @@ export function EditPanelWrapper<T extends Record<string, unknown> = Record<stri
     onDataChange?.(form.data, form.hasChanges);
   }, [form.data, form.hasChanges, onDataChange, useSchemaPath]);
 
-  // Auto-save functionality
-  useEffect(() => {
-    if (!enableAutoSave || !hasChanges || !isValid || !onAutoSave) return;
-
-    const autoSaveTimer = setTimeout(async () => {
-      try {
-        setIsLoading(true);
-        await onAutoSave(data);
-        setLastAutoSave(Date.now());
-        logger.debug('Auto-saved successfully', 'components', {});
-      } catch (error) {
-        logger.error('Auto-save failed:', 'components', {}, error as Error);
-      } finally {
-        setIsLoading(false);
-      }
-    }, autoSaveInterval);
-
-    return () => clearTimeout(autoSaveTimer);
-  }, [data, hasChanges, isValid, enableAutoSave, autoSaveInterval, onAutoSave]);
+  useEditPanelAutoSave({
+    enabled: enableAutoSave,
+    data,
+    hasChanges,
+    isValid,
+    interval: autoSaveInterval,
+    onAutoSave,
+    setIsLoading,
+  });
 
   // Legacy: Update data function
   const updateData = useCallback(
@@ -238,19 +229,19 @@ export function EditPanelWrapper<T extends Record<string, unknown> = Record<stri
 
   // Handle save — schema path delegates to form.handleSubmit
   const wrappedSave = useCallback(
-    async (validatedData: T) => {
+    async (validatedData: T, after: () => void = onClose) => {
       try {
         setIsLoading(true);
         await onSave(validatedData, { runSelfNavigation });
         confirmSaved(validatedData);
-        closeWithoutRouteGuard();
+        runSelfNavigation(after);
       } catch (error) {
         reportPanelSaveFailure(error);
       } finally {
         setIsLoading(false);
       }
     },
-    [onSave, closeWithoutRouteGuard, runSelfNavigation, confirmSaved]
+    [onSave, onClose, runSelfNavigation, confirmSaved]
   );
 
   const handleSave = useMemo(() => {
@@ -342,6 +333,13 @@ export function EditPanelWrapper<T extends Record<string, unknown> = Record<stri
       closeRequestRef.current = null;
     };
   }, [closeRequestRef, handleClose]);
+
+  usePanelLeaveControl(leaveControlRef, {
+    unsaved: hasUnsavedWork,
+    leaveNow: runSelfNavigation,
+    saveThen: leave =>
+      void form.handleSubmit(valid => wrappedSave(valid, leave), onValidationFail)(),
+  });
 
   const routeLeaveGuard = (
     <UnsavedChangesRouteGuard

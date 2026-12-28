@@ -1,7 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { render } from '@/test/utils/testUtils';
+import { UnsavedCardsContext } from '@/components/panels/edit/unsavedCards';
 import { DayOfEntryCard } from '../DayOfEntryCard';
 
 const { mockFrom, mockSingle, mockSelect, mockUpdate, mockUpdateEq, mockSaved } = vi.hoisted(() => {
@@ -243,5 +244,31 @@ describe('DayOfEntryCard', () => {
     render(<DayOfEntryCard showId="show-1" />);
     await screen.findByRole('switch', { name: SWITCH });
     expect(screen.queryByLabelText('Early-entry discount ends (optional)')).toBeNull();
+  });
+
+  // MYK9-3680: putting the saved date back after a failed save leaves nothing unsaved.
+  it('stops counting as unsaved when the stored discount date is put back', async () => {
+    const report = vi.fn();
+    mockSingle.mockResolvedValue({
+      data: makeRow({ accepts_day_of_entries: true, early_discount_ends_on: '2027-02-20' }),
+      error: null,
+    });
+    mockSaved.mockResolvedValue({ data: null, error: { message: 'offline' } });
+    render(
+      <UnsavedCardsContext.Provider value={report}>
+        <DayOfEntryCard showId="show-1" />
+      </UnsavedCardsContext.Provider>
+    );
+    const field = await screen.findByLabelText('Early-entry discount ends (optional)');
+    fireEvent.change(field, { target: { value: '2027-02-21' } });
+    fireEvent.blur(field);
+    await screen.findByText(/Couldn't save that date/);
+    expect(report).toHaveBeenLastCalledWith(expect.any(String), expect.anything());
+
+    fireEvent.change(field, { target: { value: '2027-02-20' } });
+    fireEvent.blur(field);
+
+    await waitFor(() => expect(report).toHaveBeenLastCalledWith(expect.any(String), null));
+    expect(screen.queryByText(/Couldn't save that date/)).not.toBeInTheDocument();
   });
 });

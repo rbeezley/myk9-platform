@@ -13,6 +13,7 @@ import { Label } from '@/components/ui/label';
 import { supabase } from '@/lib/supabase';
 import { drawStateKey } from './drawState';
 import { waitListSettingsKey, type DrawHeldSettings } from './useWaitListSwitch';
+import { useReportUnsavedCard } from '@/components/panels/edit/unsavedCards';
 
 export const DRAW_PLACE_MAX = 200;
 
@@ -67,9 +68,10 @@ export function DrawHeldField({ showId, stored }: { showId: string; stored: Draw
     day !== stored.on ||
     (day ? time : null) !== stored.time ||
     trimmedPlace !== (stored.place ?? '');
+  const anchor = useReportUnsavedCard(dirty || badDay || badTime, 'Draw details');
 
   return (
-    <div className="space-y-2">
+    <div ref={anchor} className="space-y-2">
       <Label htmlFor="draw-held-date">When and where the draw is held</Label>
       <div className="flex flex-wrap gap-3">
         <Input

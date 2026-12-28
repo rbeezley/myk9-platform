@@ -4,6 +4,8 @@ import { EditPanelWrapper } from './EditPanelWrapper';
 import { PanelSaveHandledError, savedMessage } from './panelSaveErrors';
 import { PersonnelDraftProvider, usePersonnelDraftState } from './usePersonnelDraft';
 import { useAskBeforeLeaving } from './useAskBeforeLeaving';
+import type { PanelLeaveControl } from './usePanelLeaveControl';
+import { UnsavedCardsContext, useUnsavedCardList } from './unsavedCards';
 import { notifications } from '@/lib/notifications';
 import { usePremiumPublishPrompt } from './usePremiumPublishPrompt';
 import type { ShowEditPanelProps, ShowEditFormData, ShowEditSaveData } from './ShowEditPanel.types';
@@ -249,84 +251,94 @@ const ShowEditPanelSession: React.FC<
     [initialShowData?.status, openedFormData, dayOfEntry, drawSettings, drawRan]
   );
 
-  const [askToLeave, leaveDialog] = useAskBeforeLeaving();
+  const leaveControl = useRef<PanelLeaveControl | null>(null);
+  const [unsavedCards, reportUnsavedCard] = useUnsavedCardList();
+  const [askToLeave, leaveDialog] = useAskBeforeLeaving({
+    control: leaveControl,
+    cards: unsavedCards,
+    saveBlockedReason: premiumPending ? PREMIUM_PENDING_REASON : undefined,
+  });
+  const unsavedOutsideForm = personnelDirty || unsavedCards.length > 0;
 
   // MYK9-2236: above the panel, so premium edits outlive the body unmounting.
   return (
     <PremiumDraftCacheProvider>
       <PersonnelDraftProvider value={personnel}>
-        <EditPanelWrapper<ShowEditFormData>
-          open={open}
-          onClose={onClose}
-          title={SHOW_EDIT_LABEL}
-          subtitle={`Editing details for ${showName}`}
-          size="2xl"
-          initialData={initialFormData}
-          onSave={handleSave}
-          schema={schema}
-          enableAutoSave={enableAutoSave}
-          saveLabel="Save Changes"
-          cancelLabel="Cancel"
-          onDelete={deleteOption}
-          forceHasChanges={personnelDirty}
-          hasUntrackedInput={personnelDirty}
-          successMessage={data => savedMessage(data.name || showName)}
-          onValidationFail={handleValidationFail}
-          {...(moveTrials.isOpen && {
-            footerOverride: (
-              <MoveTrialsFooter
-                move={moveTrials}
-                onDone={onClose}
-                onPublishPremium={() => onReopenOn('premium')}
+        <UnsavedCardsContext.Provider value={reportUnsavedCard}>
+          <EditPanelWrapper<ShowEditFormData>
+            open={open}
+            onClose={onClose}
+            title={SHOW_EDIT_LABEL}
+            subtitle={`Editing details for ${showName}`}
+            size="2xl"
+            initialData={initialFormData}
+            onSave={handleSave}
+            schema={schema}
+            enableAutoSave={enableAutoSave}
+            saveLabel="Save Changes"
+            cancelLabel="Cancel"
+            onDelete={deleteOption}
+            forceHasChanges={personnelDirty}
+            hasUntrackedInput={unsavedOutsideForm}
+            leaveControlRef={leaveControl}
+            successMessage={data => savedMessage(data.name || showName)}
+            onValidationFail={handleValidationFail}
+            {...(moveTrials.isOpen && {
+              footerOverride: (
+                <MoveTrialsFooter
+                  move={moveTrials}
+                  onDone={onClose}
+                  onPublishPremium={() => onReopenOn('premium')}
+                />
+              ),
+            })}
+            {...(premiumPending ? { saveBlockedReason: PREMIUM_PENDING_REASON } : {})}
+          >
+            {/* Advisory heads-up if another staff member already has this show open. */}
+            <EditingBadge entityType="show" entityId={showId} className="mx-6 mt-4" />
+            {moveTrials.isOpen ? (
+              <MoveTrialsView move={moveTrials} />
+            ) : (
+              <ShowEditForm
+                sectionRequest={sectionRequest}
+                sectionMemory={sectionMemory}
+                onSectionRequestHandled={() => {
+                  setSectionRequest(null);
+                  onFocusHandled?.();
+                }}
+                initialStatus={initialShowData?.status}
+                savedOrganization={initialShowData?.organization}
+                savedFormData={initialFormData}
+                // Close this sheet first, then open the trial's Edit Trial on the same page.
+                onEditTrial={
+                  onEditTrial
+                    ? trialId =>
+                        askToLeave('trial', () => {
+                          onClose();
+                          onEditTrial(trialId);
+                        })
+                    : undefined
+                }
+                // Close this sheet first, then open Select classes.
+                onAssignJudges={
+                  onAssignJudges
+                    ? () =>
+                        askToLeave('judges', () => {
+                          onClose();
+                          onAssignJudges();
+                        })
+                    : undefined
+                }
+                onPremiumPendingChange={setPremiumPending}
+                onPremiumEditedChange={onPremiumEditedChange}
+                // Offered where the trial dialogs are: to someone who manages the show.
+                {...(onEditTrial && {
+                  onMoveAllTrials: () => askToLeave('moveTrials', () => onReopenOn('trials', true)),
+                })}
               />
-            ),
-          })}
-          {...(premiumPending ? { saveBlockedReason: PREMIUM_PENDING_REASON } : {})}
-        >
-          {/* Advisory heads-up if another staff member already has this show open. */}
-          <EditingBadge entityType="show" entityId={showId} className="mx-6 mt-4" />
-          {moveTrials.isOpen ? (
-            <MoveTrialsView move={moveTrials} />
-          ) : (
-            <ShowEditForm
-              sectionRequest={sectionRequest}
-              sectionMemory={sectionMemory}
-              onSectionRequestHandled={() => {
-                setSectionRequest(null);
-                onFocusHandled?.();
-              }}
-              initialStatus={initialShowData?.status}
-              savedOrganization={initialShowData?.organization}
-              savedFormData={initialFormData}
-              // Close this sheet first, then open the trial's Edit Trial on the same page.
-              onEditTrial={
-                onEditTrial
-                  ? trialId =>
-                      askToLeave(() => {
-                        onClose();
-                        onEditTrial(trialId);
-                      })
-                  : undefined
-              }
-              // Close this sheet first, then open Select classes.
-              onAssignJudges={
-                onAssignJudges
-                  ? () =>
-                      askToLeave(() => {
-                        onClose();
-                        onAssignJudges();
-                      })
-                  : undefined
-              }
-              onPremiumPendingChange={setPremiumPending}
-              onPremiumEditedChange={onPremiumEditedChange}
-              // Offered where the trial dialogs are: to someone who manages the show.
-              {...(onEditTrial && {
-                onMoveAllTrials: () => askToLeave(() => onReopenOn('trials', true)),
-              })}
-            />
-          )}
-        </EditPanelWrapper>
+            )}
+          </EditPanelWrapper>
+        </UnsavedCardsContext.Provider>
       </PersonnelDraftProvider>
       {premiumPromptDialog}
       {leaveDialog}

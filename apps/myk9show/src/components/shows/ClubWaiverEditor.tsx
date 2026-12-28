@@ -14,6 +14,7 @@ import { notifications } from '@/lib/notifications';
 import { editWarningText, type LibraryWaiver } from '@/features/waivers/clubWaiverLibrary';
 import { clubWaiverErrorText } from './clubWaiverErrorText';
 import type { useClubWaiverLibrary } from './useClubWaiverLibrary';
+import { useReportUnsavedCard } from '@/components/panels/edit/unsavedCards';
 
 type Library = ReturnType<typeof useClubWaiverLibrary>;
 
@@ -45,6 +46,11 @@ export function ClubWaiverEditor({
   const busy = disabled || library.save.isPending || library.retire.isPending;
   const unchanged = !!waiver && title.trim() === waiver.title && body.trim() === waiver.body;
   const ready = title.trim().length > 0 && body.trim().length > 0 && !unchanged;
+
+  const anchor = useReportUnsavedCard(
+    title !== (waiver?.title ?? '') || body !== (waiver?.body ?? ''),
+    'Club waivers'
+  );
 
   const submit = () => {
     setError(null);
@@ -78,6 +84,7 @@ export function ClubWaiverEditor({
 
   return (
     <div
+      ref={anchor}
       className="space-y-3 rounded-lg border bg-muted/30 p-3"
       role="group"
       aria-label={waiver ? `Edit ${waiver.title}` : 'Add a waiver'}

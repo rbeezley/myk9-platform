@@ -19,6 +19,7 @@ import { DEFAULT_ENTRY_CLOSE_TIME } from '@/features/_shared/entryWindowMoment';
 import { waitListSettingsKey, type DrawPeriodSettings } from './useWaitListSwitch';
 import { drawPeriodProblem } from './drawPeriodProblem';
 import { drawStateKey, readDrawState } from './drawState';
+import { useReportUnsavedCard } from '@/components/panels/edit/unsavedCards';
 
 export function DrawPeriodField({
   showId,
@@ -79,6 +80,8 @@ export function DrawPeriodField({
   const shownTime = date ? (time ?? DEFAULT_ENTRY_CLOSE_TIME) : null;
   const dirty = date !== stored.closeDate || shownTime !== stored.closeTime;
 
+  const anchor = useReportUnsavedCard(dirty || badInput || badTime, 'Draw period');
+
   const commit = (nextDate: string | null, nextTime: string | null) => {
     // A half-typed date or time reads as empty with badInput and is never saved (Codex r5-r8).
     if (badInput) return;
@@ -99,7 +102,7 @@ export function DrawPeriodField({
   };
 
   return (
-    <div className="space-y-1">
+    <div ref={anchor} className="space-y-1">
       <Label htmlFor="draw-close-date">Draw period ends</Label>
       <div className="flex flex-wrap gap-3">
         <Input

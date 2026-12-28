@@ -77,7 +77,7 @@ export interface PremiumRequirementTargets {
   showId: string;
   clubId: string | null;
   /**
-   * Whose Event Committee the show prints: its own list (edited in Edit show, Personnel) or the
+   * Whose Event Committee the show prints: its own list (edited in Edit show, Officials) or the
    * club's (edited on the club's Members tab). Omitted means the club's.
    */
   committeeSource?: 'show' | 'club';
@@ -238,7 +238,7 @@ const CHECKS: Partial<Record<PremiumFactId, Check>> = {
   secretary: {
     missing: (f, r) =>
       blank(f.secretary.name)
-        ? `${r} requires the Trial Secretary. Add them in Edit show, under Personnel.`
+        ? `${r} requires the Trial Secretary. Add them in Edit show, under Officials.`
         : null,
     href: editShow('personnel'),
   },
@@ -246,7 +246,7 @@ const CHECKS: Partial<Record<PremiumFactId, Check>> = {
     missing: (f, r) =>
       f.chair && !blank(f.chair.name)
         ? null
-        : `${r} requires the Trial Chair. Add them in Edit show, under Personnel.`,
+        : `${r} requires the Trial Chair. Add them in Edit show, under Officials.`,
     href: editShow('personnel'),
   },
   // MYK9-2065: asked for only once there is an official to ask about; a missing official is
@@ -254,28 +254,28 @@ const CHECKS: Partial<Record<PremiumFactId, Check>> = {
   secretaryAddress: {
     missing: (f, r) =>
       !blank(f.secretary.name) && blank(f.secretary.mailingAddress)
-        ? `${r} requires the Trial Secretary's mailing address. Add it in Edit show, under Personnel.`
+        ? `${r} requires the Trial Secretary's mailing address. Add it in Edit show, under Officials.`
         : null,
     href: editShow('personnel'),
   },
   chairAddress: {
     missing: (f, r) =>
       f.chair && !blank(f.chair.name) && blank(f.chair.mailingAddress)
-        ? `${r} requires the Trial Chair's mailing address. Add it in Edit show, under Personnel.`
+        ? `${r} requires the Trial Chair's mailing address. Add it in Edit show, under Officials.`
         : null,
     href: editShow('personnel'),
   },
   secretaryContact: {
     missing: (f, r) =>
       !blank(f.secretary.name) && contactMissing(f.secretary)
-        ? `${r} requires a phone or email for the Trial Secretary. It comes from their own profile, so ask them to add one, or choose another Secretary in Edit show, under Personnel.`
+        ? `${r} requires a phone or email for the Trial Secretary. It comes from their own profile, so ask them to add one, or choose another Secretary in Edit show, under Officials.`
         : null,
     href: editShow('personnel'),
   },
   chairContact: {
     missing: (f, r) =>
       f.chair && !blank(f.chair.name) && contactMissing(f.chair)
-        ? `${r} requires a phone or email for the Trial Chair. It comes from their own profile, so ask them to add one, or choose another Chair in Edit show, under Personnel.`
+        ? `${r} requires a phone or email for the Trial Chair. It comes from their own profile, so ask them to add one, or choose another Chair in Edit show, under Officials.`
         : null,
     href: editShow('personnel'),
   },

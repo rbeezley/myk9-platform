@@ -25,8 +25,8 @@ There are three ways in. Use whichever fits you.
 
 **If the secretary gave you a show passcode, and you are not signed in** (guest judges, stewards, volunteers):
 
-1. Open myK9Show in your browser.
-2. Type the **show passcode** the secretary gave you into **Email or show passcode** and tap **Continue**. Type it, do not scan: the QR code on the show flyer and the access-code slip is the exhibitors' code, and it does not open scoring.
+1. Go to myk9show.com/at-show. It asks whether you are helping at a show.
+2. Type the code the secretary gave you into the box and tap **Continue**. Type it, do not scan: the QR code on the show flyer and the access-code slip is the exhibitors' code, and it does not open scoring.
 3. **Join the show** asks for **Your name**. It is optional. Others at the show see it, so they know who is at each ring. If a security check shows, complete it. Then tap **Continue**.
 4. You're in. No account needed.
 
@@ -34,8 +34,12 @@ There are three ways in. Use whichever fits you.
 
 1. Open the sign-in page. It says **You are signed in**.
 2. Tap **Join a show with a passcode**.
-3. Type the code into **Show passcode** and tap **Continue**.
+3. **Enter your code** opens. Type the code into the box and tap **Continue**.
 4. **Join this show?** names the show and your role. Tap **Join show**.
+
+Already looking at the show's run order? Open the Ringside menu and choose the row near the bottom that asks whether you are helping today.
+
+If your code stops working, the secretary has replaced it. Ask for the new one. Scores already on your phone are kept.
 
 ![Passcode entry screen — "Email or show passcode" field with Continue button (mobile)](../screenshots/J-01.png)
 
@@ -151,13 +155,14 @@ Show venues often have weak or no internet. The app is built for it. Open your c
 
 ## If something goes wrong
 
-| What you see                              | What to do                                                                          |
-| ----------------------------------------- | ----------------------------------------------------------------------------------- |
-| You can't find your class                 | Check with the secretary — the class may not be published yet                       |
-| The passcode doesn't work                 | Ask the secretary for the current code; they can regenerate it                      |
-| Your scores aren't reaching the secretary | Check the sync label — it reads **Not sent yet** until the connection returns       |
-| The timer reset itself                    | Start timing again, then tap **Save** — scores are saved by hand, not automatically |
-| The app stops responding                  | Close the browser tab and reopen it. If it asks, type your passcode again           |
+| What you see                              | What to do                                                                                                                                                                                                                                                               |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| You can't find your class                 | Check with the secretary — the class may not be published yet                                                                                                                                                                                                            |
+| The passcode doesn't work                 | Check each character. If it is right, it may have been replaced: ask the secretary for the new one                                                                                                                                                                       |
+| You're a judge and you see no entries     | Your sign-in may not be on this show. Sign out, go to myk9show.com/at-show and type your judge code. If you use your own account instead, ask the secretary to assign you to your classes. Entries download the first time you open the show, so check you have a signal |
+| Your scores aren't reaching the secretary | Check the sync label — it reads **Not sent yet** until the connection returns                                                                                                                                                                                            |
+| The timer reset itself                    | Start timing again, then tap **Save** — scores are saved by hand, not automatically                                                                                                                                                                                      |
+| The app stops responding                  | Close the browser tab and reopen it. If it asks, type your passcode again                                                                                                                                                                                                |
 
 ---
 
@@ -187,7 +192,7 @@ Shots from `docs/training/screenshot-shot-list.md`. Captured 2026-06-25 against 
 
 | Shot ID                          | Section           | Description                    | Viewport | Status                          |
 | -------------------------------- | ----------------- | ------------------------------ | -------- | ------------------------------- |
-| J-01                             | Get into ringside | Passcode entry screen          | Mobile   | captured 2026-06-25             |
+| J-01                             | Get into ringside | Passcode entry screen          | Mobile   | needs recapture (MYK9-3704)     |
 | J-02                             | Find your class   | Class list by trial            | Tablet   | captured 2026-12-10 (MYK9-2880) |
 | J-03                             | See the run order | Entry list in run order        | Tablet   | captured 2026-12-10 (MYK9-2880) |
 | J-04                             | Score a dog       | Scoresheet — timer running     | Tablet   | captured 2026-11-03             |

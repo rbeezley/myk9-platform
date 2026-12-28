@@ -28,8 +28,16 @@ describe('buildRingsideMenuItems', () => {
       'stats',
       'show-info',
       'askq',
+      'enter-code',
       'sign-out',
     ]);
+  });
+
+  it('offers code entry only to an account that is not working the show (MYK9-3704)', () => {
+    expect(find(base, 'enter-code')?.label).toBe('Helping today? Enter a code');
+    expect(ids({ ...base, hasAccount: false })).not.toContain('enter-code');
+    expect(ids({ ...base, isStaff: true })).not.toContain('enter-code');
+    expect(ids({ ...base, canManageShow: true })).not.toContain('enter-code');
   });
 
   it('sends an exhibitor or judge to the show page tabs, never a management page', () => {

@@ -7,6 +7,7 @@ import {
   PASSCODE_REVOKED_TOAST_MESSAGE,
   revokeRingsidePasscodeAccess,
 } from './ringsidePasscodeRevocation';
+import { readPasscodeReplaced } from '@/pages/passcodeReplaced';
 import { useRingsideGrantStore } from '@/store/ringsideGrantStore';
 import { persistRingsideClaim, readPersistedRingsideClaim } from './ringsideClaimCache';
 
@@ -86,6 +87,8 @@ describe('ringsidePasscodeRevocation', () => {
       revokeRingsidePasscodeAccess();
 
       expect(toastErrorMock).toHaveBeenCalledWith(PASSCODE_REVOKED_TOAST_MESSAGE);
+      // MYK9-3703: the code screen they land on explains it after the toast is gone.
+      expect(readPasscodeReplaced()).toBe(true);
       expect(useRingsideGrantStore.getState().activeGrant).toBeNull();
       await vi.waitFor(() => expect(signOutMock).toHaveBeenCalledTimes(1));
     });
@@ -134,7 +137,7 @@ describe('ringsidePasscodeRevocation', () => {
   });
 
   describe('handleRingsidePasscodeRevoked', () => {
-    it('surfaces the "access revoked — re-enter code" toast and reports handled', () => {
+    it('surfaces the replaced-code toast and reports handled', () => {
       const handled = handleRingsidePasscodeRevoked(regeneratedError());
 
       expect(handled).toBe(true);

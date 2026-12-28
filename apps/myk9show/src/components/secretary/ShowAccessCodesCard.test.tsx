@@ -272,7 +272,7 @@ describe('ShowAccessCodesCard', () => {
 
     await user.click(screen.getByRole('button', { name: /generate new codes/i }));
     // Confirm in the AlertDialog
-    const generateConfirm = await screen.findByRole('button', { name: /^generate$/i });
+    const generateConfirm = await screen.findByRole('button', { name: /^replace every code$/i });
     await user.click(generateConfirm);
 
     await waitFor(() => {
@@ -322,7 +322,7 @@ describe('ShowAccessCodesCard', () => {
     );
 
     await user.click(screen.getByRole('button', { name: /regenerate codes/i }));
-    await user.click(await screen.findByRole('button', { name: /^generate$/i }));
+    await user.click(await screen.findByRole('button', { name: /^replace every code$/i }));
 
     expect(await screen.findByText('a9999')).toBeInTheDocument();
     expect(screen.queryByText('a1111')).not.toBeInTheDocument();
@@ -349,7 +349,7 @@ describe('ShowAccessCodesCard', () => {
     );
 
     await user.click(screen.getByRole('button', { name: /generate new codes/i }));
-    await user.click(await screen.findByRole('button', { name: /^generate$/i }));
+    await user.click(await screen.findByRole('button', { name: /^replace every code$/i }));
 
     expect(await screen.findByRole('button', { name: /generating new codes/i })).toBeDisabled();
     expect(mockSupabase.rpc).toHaveBeenCalledTimes(1);
@@ -372,7 +372,7 @@ describe('ShowAccessCodesCard', () => {
     );
 
     await user.click(screen.getByRole('button', { name: /generate new codes/i }));
-    const generateConfirm = await screen.findByRole('button', { name: /^generate$/i });
+    const generateConfirm = await screen.findByRole('button', { name: /^replace every code$/i });
     await user.click(generateConfirm);
 
     await waitFor(() => {
@@ -405,7 +405,7 @@ describe('ShowAccessCodesCard', () => {
     );
 
     await user.click(screen.getByRole('button', { name: /generate new codes/i }));
-    await user.click(await screen.findByRole('button', { name: /^generate$/i }));
+    await user.click(await screen.findByRole('button', { name: /^replace every code$/i }));
 
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent('Access codes were not generated');
@@ -497,7 +497,7 @@ describe('ShowAccessCodesCard', () => {
       <ShowAccessCodesCard showId={TEST_SHOW_ID} canLoadCodes canRegenerate />
     );
     await user.click(await screen.findByRole('button', { name: /generate new codes/i }));
-    await user.click(await screen.findByRole('button', { name: /^generate$/i }));
+    await user.click(await screen.findByRole('button', { name: /^replace every code$/i }));
     expect(await screen.findByText('a1111')).toBeInTheDocument();
 
     rerender(<ShowAccessCodesCard showId={SECOND_TEST_SHOW_ID} canLoadCodes canRegenerate />);

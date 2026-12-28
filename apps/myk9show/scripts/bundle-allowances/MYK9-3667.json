@@ -1,0 +1,5 @@
+{
+  "issue": "MYK9-3667",
+  "kb": 3,
+  "reason": "Main drifted over after the 2026-12-27 merges: CI Build measured 13331.9 KB against the 13331.2 KB budget on this PR merged with d6e940a01. This PR changes only a comment in app code."
+}

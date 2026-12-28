@@ -12,11 +12,10 @@ export interface TaskCardActions {
   assigneeName: (task: SecretaryTask) => string;
   onEdit: (task: SecretaryTask) => void;
   onMove: (id: string, status: TaskStatus) => void;
-  onDelete: (id: string) => void;
 }
 
 export function TaskCard({ task, ...actions }: TaskCardActions & { task: SecretaryTask }) {
-  const { isPhone, showName, assigneeName, onEdit, onMove, onDelete } = actions;
+  const { isPhone, showName, assigneeName, onEdit, onMove } = actions;
   const { listeners, setNodeRef, transform, isDragging } = useDraggable({
     id: task.id,
     disabled: isPhone,
@@ -74,7 +73,7 @@ export function TaskCard({ task, ...actions }: TaskCardActions & { task: Secreta
           <Pencil className="h-4 w-4" aria-hidden="true" />
           Edit
         </Button>
-        <TaskMoveMenu task={task} isPhone={isPhone} onMove={onMove} onDelete={onDelete} />
+        <TaskMoveMenu task={task} isPhone={isPhone} onMove={onMove} />
       </div>
     </li>
   );

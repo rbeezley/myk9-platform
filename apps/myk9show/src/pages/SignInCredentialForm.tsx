@@ -9,7 +9,6 @@ import {
 import type { CredentialKind } from './SmartSignInPage.helpers';
 
 interface SignInCredentialFormProps {
-  passcodeOnly: boolean;
   credential: string;
   onCredentialChange: (value: string) => void;
   kind: CredentialKind;
@@ -46,7 +45,6 @@ interface SignInCredentialFormProps {
  * and submit-handling logic that already lives in the parent.
  */
 export const SignInCredentialForm: React.FC<SignInCredentialFormProps> = ({
-  passcodeOnly,
   credential,
   onCredentialChange,
   kind,
@@ -73,7 +71,7 @@ export const SignInCredentialForm: React.FC<SignInCredentialFormProps> = ({
     <form onSubmit={onSubmit}>
       <div className="mb-1">
         <label className="block mb-1 font-medium" htmlFor="credential">
-          {passcodeOnly ? 'Show passcode' : 'Email or show passcode'}
+          Email or show passcode
         </label>
         <div className="relative">
           <span className="absolute inset-y-0 left-0 flex items-center pl-3 text-gray-400">
@@ -83,12 +81,12 @@ export const SignInCredentialForm: React.FC<SignInCredentialFormProps> = ({
             type="text"
             id="credential"
             data-testid="credential-input"
-            inputMode={passcodeOnly ? 'text' : 'email'}
-            autoComplete={passcodeOnly ? 'off' : 'username'}
+            inputMode="email"
+            autoComplete="username"
             autoCapitalize="off"
             autoCorrect="off"
             spellCheck={false}
-            placeholder={passcodeOnly ? 'Show passcode' : 'Email or show passcode'}
+            placeholder="Email or show passcode"
             value={credential}
             onChange={e => onCredentialChange(e.target.value)}
             aria-invalid={!!error}
@@ -154,11 +152,9 @@ export const SignInCredentialForm: React.FC<SignInCredentialFormProps> = ({
         3:1 it would otherwise require. */}
     <p id="credential-help" className="mt-2 text-xs sm:text-sm text-muted-foreground">
       Have a passcode? Enter it above.{' '}
-      {!passcodeOnly && (
-        <Link to="/help/credentials" className="text-primary underline">
-          How it works &rarr;
-        </Link>
-      )}
+      <Link to="/help/credentials" className="text-primary underline">
+        How it works &rarr;
+      </Link>
     </p>
   </>
 );

@@ -70,6 +70,14 @@ export function classifyCredential(raw: string): CredentialKind {
   return parsePasscode(normalized).isValid ? 'passcode' : 'invalid';
 }
 
+/** What the code-only screen says about a code that cannot be sent yet; empty when it can. */
+export function describeCodeProblem(raw: string): string {
+  const code = normalizeCredential(raw);
+  if (code === '' || classifyCredential(code) === 'passcode') return '';
+  if (code.length !== 5) return `Codes are 5 characters. You have typed ${code.length}.`;
+  return 'That doesn’t look like a show code. Codes are A, J, S or E followed by 4 letters or numbers.';
+}
+
 export type SignInStep = 'input' | 'passcode';
 
 /**
@@ -90,12 +98,19 @@ export function resolveSignInHeading(args: {
   entryShowName?: string | undefined;
   /** MYK9-2547: she arrived from Add your club and returns to its form. */
   addYourClub?: boolean | undefined;
+  /** An account session on the code-only screen is joining a show, not helping blind. */
+  hasAccount?: boolean | undefined;
+  /** Their last code stopped working (MYK9-3703). */
+  replaced?: boolean | undefined;
 }): string {
-  const { kind, step, passcodeOnly, entryShowName, addYourClub } = args;
+  const { kind, step, passcodeOnly, entryShowName, addYourClub, hasAccount, replaced } = args;
   if (step === 'passcode') return 'Join the show';
   if (addYourClub) return 'Sign in to add your club';
   if (entryShowName) return `Sign in to enter ${entryShowName}`;
-  if (passcodeOnly) return 'Enter a show passcode';
+  if (passcodeOnly) {
+    if (replaced) return 'Enter your new code';
+    return hasAccount ? 'Enter your code' : 'Helping at a show?';
+  }
   return kind === 'email' ? 'Sign in to your account' : 'Sign in';
 }
 

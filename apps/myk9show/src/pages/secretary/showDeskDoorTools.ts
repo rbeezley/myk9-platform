@@ -51,7 +51,7 @@ export function buildShowDeskDoorTools(
       href: getShowEditHref(showId, 'fees'),
       content: null,
     },
-    // Judge limits live on the Waitlist tab of Entry Forms.
+    // Every limit lives in Edit show, under Entry limits.
     entryLimits: {
       id: 'entry-limits',
       group: 'show-logistics',

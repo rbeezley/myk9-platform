@@ -163,7 +163,7 @@ describe('class Edit panel with an empty roster', () => {
 describe('the show edit tab names', () => {
   // The save-error copy tells the secretary to "open the show's Officials tab", so that
   // tab has to be called Officials; the premium tab is called Premium everywhere else.
-  it('names the tabs Basic Info, Officials, Judges, Fees and Premium', () => {
+  it('names the tabs Basic Info, Officials, Judges, Fees, Entry limits and Premium', () => {
     render(<ShowEditPanel open onClose={vi.fn()} {...baseProps} />);
 
     expect(sectionNames()).toEqual([
@@ -171,7 +171,8 @@ describe('the show edit tab names', () => {
       'Trials & dates',
       'Officials',
       'Judges',
-      'Fees & limits',
+      'Fees',
+      'Entry limits',
       'Venue & policies',
       'Waitlist & draw',
       'Premium',

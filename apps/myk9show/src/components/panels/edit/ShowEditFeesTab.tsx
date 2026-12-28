@@ -1,5 +1,5 @@
 /**
- * ShowEditFeesTab - Entry fees and limits tab for the show edit form
+ * ShowEditFeesTab - Entry fees tab for the show edit form
  */
 
 import React from 'react';
@@ -18,26 +18,21 @@ import type { ShowEditFormData } from './ShowEditPanel.types';
 import { ownFeeClassesNote } from './classEntryFeeCopy';
 import { isAkcNationalsEnabled } from '@/features/registries/akcNationals';
 import { useShowClassOwnFees } from '@/components/classes/useShowClassOwnFees';
-import { ShowEditLimitLinks } from './ShowEditLimitLinks';
 
 interface ShowEditFeesTabProps {
   data: ShowEditFormData;
   form?: FormValidation<ShowEditFormData> | undefined;
   handleCheckboxChange: (field: keyof ShowEditFormData) => (checked: boolean) => void;
-  /** Jumps to Trials & dates; omitted where the host cannot open a trial. */
-  onOpenTrials?: (() => void) | undefined;
 }
 
 export const ShowEditFeesTab: React.FC<ShowEditFeesTabProps> = ({
   data,
   form,
   handleCheckboxChange,
-  onOpenTrials,
 }) => {
   const preEntryFeeError = form?.getError('preEntryFee');
   const dayOfShowFeeError = form?.getError('dayOfShowFee');
   const juniorHandlerFeeError = form?.getError('juniorHandlerFee');
-  const maxTotalEntriesError = form?.getError('maxTotalEntries');
   const ownFeeCount = useShowClassOwnFees(data.id)?.size;
 
   const handleFeeChange = (field: keyof ShowEditFormData) => (value: number) => {
@@ -46,7 +41,7 @@ export const ShowEditFeesTab: React.FC<ShowEditFeesTabProps> = ({
   };
 
   return (
-    <PanelSection section="fees" aria-label="Fees & limits">
+    <PanelSection section="fees" aria-label="Fees">
       <Card className="transition-all duration-200 hover:shadow-md hover:shadow-primary/5">
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
@@ -136,60 +131,23 @@ export const ShowEditFeesTab: React.FC<ShowEditFeesTabProps> = ({
 
           <Separator />
 
-          <div className="space-y-4">
-            <h4 className="text-sm font-medium text-muted-foreground uppercase tracking-wide">
-              Entry Limits (Optional)
-            </h4>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 max-w-md">
-              <FormField
-                label="Show entry limit"
-                fieldId="maxTotalEntries"
-                error={maxTotalEntriesError}
-              >
-                <Input
-                  id="maxTotalEntries"
-                  type="number"
-                  value={data.maxTotalEntries || ''}
-                  {...form?.getFieldProps('maxTotalEntries')}
-                  onChange={e => {
-                    const value = e.target.value;
-                    const parsed = value === '' ? undefined : Number(value);
-                    form?.setValue(
-                      'maxTotalEntries',
-                      parsed === undefined || Number.isNaN(parsed) ? undefined : parsed
-                    );
-                    form?.touchField('maxTotalEntries');
-                  }}
-                  onBlur={() => form?.touchField('maxTotalEntries')}
-                  placeholder="Unlimited"
-                  min="1"
-                />
-                <p className="text-xs text-muted-foreground mt-1">
-                  For the whole show, all classes and days. One dog in one class is one entry.
+          {isAkcNationalsEnabled() && (
+            <div className="flex items-center space-x-2">
+              <Checkbox
+                id="isNationals"
+                checked={data.isNationals || false}
+                onCheckedChange={handleCheckboxChange('isNationals')}
+              />
+              <div className="space-y-0.5">
+                <Label htmlFor="isNationals" className="text-sm font-medium">
+                  Nationals event
+                </Label>
+                <p className="text-xs text-muted-foreground">
+                  Finalizes placements by points (Nationals) instead of faults (Regular).
                 </p>
-              </FormField>
-            </div>
-
-            {data.id && <ShowEditLimitLinks showId={data.id} onOpenTrials={onOpenTrials} />}
-
-            {isAkcNationalsEnabled() && (
-              <div className="flex items-center space-x-2">
-                <Checkbox
-                  id="isNationals"
-                  checked={data.isNationals || false}
-                  onCheckedChange={handleCheckboxChange('isNationals')}
-                />
-                <div className="space-y-0.5">
-                  <Label htmlFor="isNationals" className="text-sm font-medium">
-                    Nationals event
-                  </Label>
-                  <p className="text-xs text-muted-foreground">
-                    Finalizes placements by points (Nationals) instead of faults (Regular).
-                  </p>
-                </div>
               </div>
-            )}
-          </div>
+            </div>
+          )}
 
           <Separator />
 

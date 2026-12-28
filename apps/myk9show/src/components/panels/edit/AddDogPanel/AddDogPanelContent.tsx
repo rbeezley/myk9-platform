@@ -1,4 +1,4 @@
-import React, { useEffect, type MutableRefObject } from 'react';
+import React, { useEffect, useState, type MutableRefObject } from 'react';
 import { useEditPanel } from '../useEditPanel';
 import { Tabs, TabsContent } from '@/components/ui/tabs';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -155,6 +155,8 @@ export const AddDogPanelContent: React.FC<AddDogPanelContentProps> = ({
     onActiveTabChange('basic');
   };
 
+  const [pickedOrganization, setPickedOrganization] = useState('');
+
   if (!form) return null;
 
   const formData = form.data;
@@ -244,6 +246,7 @@ export const AddDogPanelContent: React.FC<AddDogPanelContentProps> = ({
               matchShown={registrationMatch !== null}
               onIdentityDraftChange={onIdentityDraftChange}
               draftBlocked={draftBlocked}
+              onOrganizationChange={setPickedOrganization}
               onSaveRegistration={handleSaveRegistration}
               onRegistrationSaved={goToEssential}
               onSkip={isAdminRole(userRole) ? goToEssential : undefined}
@@ -256,6 +259,7 @@ export const AddDogPanelContent: React.FC<AddDogPanelContentProps> = ({
             {!isAdminRole(userRole) && !hasRegistrations && (
               <NoRegistrationNumberHelp
                 showId={createdFromShowId}
+                registry={defaultRegistryId || pickedOrganization}
                 opensInNewTab
                 className="text-sm text-muted-foreground"
               />

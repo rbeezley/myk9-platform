@@ -64,7 +64,8 @@ export function TasksNotesCard({ showId, clubId }: TasksNotesCardProps) {
   }
 
   function handleDelete(id: string) {
-    deleteTask.mutate(id, { onError: () => toast.error(TASK_COPY.deleteFailed) });
+    const task = tasks.find((t: SecretaryTask) => t.id === id);
+    if (task) deleteTask.mutate({ id, clubId: task.clubId });
   }
 
   return (

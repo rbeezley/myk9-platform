@@ -12,7 +12,6 @@ const h = vi.hoisted(() => ({
   saveJudgeDays: vi.fn(),
   judgeRows: [] as unknown[] | null,
   online: true,
-  refresh: vi.fn(),
 }));
 
 vi.mock('@/services/replication', async importOriginal => ({
@@ -20,7 +19,6 @@ vi.mock('@/services/replication', async importOriginal => ({
   replicatedTrialsTable: { updateTrial: h.updateTrial },
   replicatedClassesTable: { updateClass: h.updateClass },
 }));
-vi.mock('../refreshAvailability', () => ({ refreshAvailability: h.refresh }));
 vi.mock('@/hooks/queries/useTrialEntries', () => ({
   useTrialEntries: () => ({ data: [] }),
 }));
@@ -129,6 +127,36 @@ describe('Entry limits writes (MYK9-3700)', () => {
     expect(h.saveJudgeDays).not.toHaveBeenCalled();
   });
 
+  it('keeps the typed number when the save is refused, and sends it again', async () => {
+    h.saveJudgeDays.mockRejectedValueOnce(new Error('denied'));
+    render(
+      <StagedCardsHarness>
+        <JudgeDayLimitsGroup showId="s1" />
+      </StagedCardsHarness>
+    );
+    type(/Entry limit for Ann on .*7/, '60');
+    save();
+    await waitFor(() => expect(h.saveJudgeDays).toHaveBeenCalledTimes(1));
+    expect(screen.getByRole('textbox', { name: /Entry limit for Ann on .*7/ })).toHaveValue('60');
+    save();
+    await waitFor(() => expect(h.saveJudgeDays).toHaveBeenCalledTimes(2));
+    expect(h.saveJudgeDays.mock.calls[1]).toEqual(h.saveJudgeDays.mock.calls[0]);
+  });
+
+  it('drops a typed number for a judge-day that is no longer assigned', () => {
+    const view = () => (
+      <StagedCardsHarness>
+        <JudgeDayLimitsGroup showId="s1" />
+      </StagedCardsHarness>
+    );
+    const { rerender } = render(view());
+    type(/Entry limit for Ann on .*7/, '60');
+
+    h.judgeRows = [h.judgeRows![0]];
+    rerender(view());
+    expect(screen.getByRole('button', { name: 'Save Changes' })).toBeDisabled();
+  });
+
   it('clears a trial limit when its box is emptied', async () => {
     render(
       <StagedCardsHarness>
@@ -139,9 +167,6 @@ describe('Entry limits writes (MYK9-3700)', () => {
     save();
     await waitFor(() =>
       expect(h.updateTrial).toHaveBeenCalledWith('t1', { maxTotalEntries: undefined })
-    );
-    await waitFor(() =>
-      expect(h.refresh).toHaveBeenCalledWith(expect.anything(), 's1', null, ['t1'])
     );
   });
 

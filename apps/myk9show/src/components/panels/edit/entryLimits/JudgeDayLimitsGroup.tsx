@@ -1,5 +1,4 @@
 import { SHOW_EDIT_FOCUS_TARGETS } from '@/components/shows/showEditRoutes';
-import { useState } from 'react';
 import { formatWeekdayMonthDay } from '@/lib/format/dates';
 import { pluralize } from '@/utils/pluralize';
 import { useStagedCard } from '../stagedCards';
@@ -7,7 +6,7 @@ import { LimitGroup } from './LimitGroup';
 import { LimitRow } from './LimitRow';
 import { limitTextToSave, trialLimitText } from '../trialEntryLimitText';
 import { changedLimits } from './limitText';
-import { useJudgeDayLimits, type JudgeDayLimit } from './useJudgeDayLimits';
+import { useJudgeDayLimits } from './useJudgeDayLimits';
 import { useLimitDrafts } from './useLimitDrafts';
 
 const JUDGE_LIMITS_HEADING_ID = SHOW_EDIT_FOCUS_TARGETS['judge-limits'];
@@ -17,24 +16,22 @@ const DEFAULT_ROW = 'default';
 export function JudgeDayLimitsGroup({ showId }: { showId: string }) {
   const { rows, defaultLimit, isOnline, failed, save } = useJudgeDayLimits(showId);
   const { drafts, set, clear } = useLimitDrafts();
-  // Each typed-in judge-day as it was read, so an unsaved box still counts if the rows go away.
-  const [edited, setEdited] = useState<ReadonlyMap<string, JudgeDayLimit>>(() => new Map());
-
   const defaultDraft = drafts.get(DEFAULT_ROW);
   const defaultText = defaultDraft ?? trialLimitText(defaultLimit);
   const newDefault = defaultDraft === undefined ? defaultLimit : limitTextToSave(defaultDraft);
   const defaultChanged = defaultDraft !== undefined && newDefault !== defaultLimit;
-  const stored = new Map(
-    [...edited].map(([key, row]) => [key, (rows?.find(r => r.key === key) ?? row).own])
-  );
-  const changedDays = changedLimits(drafts, stored);
+  // With the rows in hand, a box counts if it differs, and one for a judge-day that is gone drops
+  // out. Without them every typed judge-day stays unsaved.
+  const changedDays = rows
+    ? changedLimits(drafts, new Map(rows.map(row => [row.key, row.own])))
+    : [...drafts.keys()].filter(key => key !== DEFAULT_ROW);
   const dirty = defaultChanged || changedDays.length > 0;
 
   const { cardRef } = useStagedCard({
     label: 'Judge limits',
     dirty,
     problem:
-      dirty && (!isOnline || (changedDays.length > 0 && !rows))
+      dirty && (!isOnline || (!rows && changedDays.length > 0))
         ? 'Connect to save judge limits.'
         : defaultChanged && newDefault === null
           ? 'Enter a limit for each judge, each day.'
@@ -42,13 +39,13 @@ export function JudgeDayLimitsGroup({ showId }: { showId: string }) {
     save: async () => {
       await save({
         defaultLimit: defaultChanged ? newDefault : null,
-        days: changedDays.map(([key, limit]) => {
-          const row = edited.get(key)!;
-          return { judgeId: row.judgeId, date: row.date, limit };
+        days: (rows ?? []).flatMap(row => {
+          const text = drafts.get(row.key);
+          const limit = text === undefined ? row.own : limitTextToSave(text);
+          return limit === row.own ? [] : [{ judgeId: row.judgeId, date: row.date, limit }];
         }),
       });
       clear();
-      setEdited(new Map());
     },
   });
 
@@ -93,10 +90,7 @@ export function JudgeDayLimitsGroup({ showId }: { showId: string }) {
                 value={drafts.get(row.key) ?? trialLimitText(row.own)}
                 placeholder={defaultText}
                 disabled={!isOnline}
-                onChange={text => {
-                  set([[row.key, text]]);
-                  setEdited(current => new Map(current).set(row.key, row));
-                }}
+                onChange={text => set([[row.key, text]])}
               />
             ))}
         </div>

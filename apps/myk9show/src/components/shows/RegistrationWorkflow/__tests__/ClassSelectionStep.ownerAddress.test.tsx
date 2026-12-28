@@ -118,8 +118,10 @@ function setupStepMocks(opts: {
   registryId?: string;
   owner?: Record<string, unknown> | undefined;
   isStaff?: boolean;
+  /** The signed-in person; the dog's owner is always `person-owner`. */
+  personId?: string;
 }) {
-  const { registryId = 'AKC', owner, isStaff = false } = opts;
+  const { registryId = 'AKC', owner, isStaff = false, personId = 'person-owner' } = opts;
 
   mockUseDogStoreCompat.mockReturnValue({
     dogs: [
@@ -187,7 +189,7 @@ function setupStepMocks(opts: {
   mockUseExhibitorProfile.mockReturnValue({
     profile: {
       id: 'exhibitor-1',
-      person_id: 'person-owner',
+      person_id: personId,
       person: {
         id: 'person-owner',
         street_address: null,
@@ -337,6 +339,25 @@ describe("ClassSelectionStep — the owner's address on AKC classes (MYK9-1010)"
     expect(await screen.findByRole('alert')).toBeInTheDocument();
     expect(screen.getByRole('dialog')).toBeInTheDocument();
     expect(mockRefetchDogs).not.toHaveBeenCalled();
+  });
+
+  it('tells a co-owner who can add it, and never opens their own address form', async () => {
+    setupStepMocks({ owner: NO_STREET_OR_ZIP, personId: 'person-co-owner' });
+    renderStep({ workflowMode: 'exhibitor' });
+
+    expect(
+      await screen.findByText("Ask the dog's owner to add it to their account.")
+    ).toBeInTheDocument();
+    expect(screen.getByText(/Add the owner's street address/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /address/i })).not.toBeInTheDocument();
+  });
+
+  it("opens the owner's form for staff entering someone else's dog on the exhibitor page", async () => {
+    setupStepMocks({ owner: NO_STREET_OR_ZIP, personId: 'person-staff', isStaff: true });
+    renderStep({ workflowMode: 'exhibitor' });
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Fix address' }));
+    expect(await screen.findByRole('dialog', { name: "Add Pat Owner's address" })).toBeVisible();
   });
 
   it('leaves a UKC class selectable for the same owner', async () => {

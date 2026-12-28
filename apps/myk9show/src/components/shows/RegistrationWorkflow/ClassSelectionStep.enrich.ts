@@ -17,6 +17,7 @@ import {
 } from './ClassSelectionStep.fullChoice';
 import { buildFullChipReason, filledByThisEntryReason } from './ClassSelectionStep.fullReason';
 import { getRegistrationPrerequisite } from './registrationPrerequisite';
+import { isOwnDog } from '@/features/registration/ownAddressNeeded';
 import { getOwnerAddressPrerequisite, prerequisiteLevelFields } from './ownerAddressPrerequisite';
 
 export interface EnrichContext {
@@ -27,6 +28,8 @@ export interface EnrichContext {
   classSelections: ClassSelectionData[];
   isStaff: boolean;
   isOwnAddress: boolean;
+  /** The signed-in person, to tell their dog from a co-owned one (MYK9-3676). */
+  selfPersonId: string | null | undefined;
   ownerAddressWarnOnly: boolean;
   secretaryContact: string | null | undefined;
   getExistingEntry: (dogId: string, classId: string) => unknown;
@@ -50,7 +53,7 @@ export function enrichElementGroups(
   const addressPrerequisite = getOwnerAddressPrerequisite({
     owner: dog?.owner,
     registryId: trial.registryId,
-    isOwnAddress: ctx.isOwnAddress,
+    isOwnAddress: ctx.isOwnAddress && isOwnDog(dog?.ownerId, ctx.selfPersonId),
     warnOnly: ctx.ownerAddressWarnOnly,
   });
 

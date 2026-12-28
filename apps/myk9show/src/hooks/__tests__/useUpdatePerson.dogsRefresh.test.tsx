@@ -41,5 +41,6 @@ describe('useUpdatePerson refreshes the dog roster', () => {
     });
 
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['dogs'] });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['exhibitorProfile'] });
   });
 });

@@ -1,0 +1,5 @@
+{
+  "issue": "MYK9-3676",
+  "kb": 5,
+  "reason": "The home address form in the entry flow. CI measured 13319.6 KB against a 13319.2 KB budget at 71b40b449."
+}

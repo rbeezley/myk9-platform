@@ -37,10 +37,14 @@ export const RegistrationFixAction: React.FC<{
  */
 export const OwnerAddressAction: React.FC<{
   isOwnAddress: boolean;
-  onEditOwner: () => void;
-}> = ({ isOwnAddress, onEditOwner }) => (
-  <Button type="button" variant="outline" size="touch" onClick={onEditOwner}>
-    <MapPin className="mr-2 h-4 w-4" aria-hidden="true" />
-    {isOwnAddress ? 'Add your address' : "Add the owner's address"}
-  </Button>
-);
+  /** Absent when this person cannot fill it: a co-owner of someone else's dog. */
+  onEditOwner: (() => void) | undefined;
+}> = ({ isOwnAddress, onEditOwner }) =>
+  onEditOwner ? (
+    <Button type="button" variant="outline" size="touch" onClick={onEditOwner}>
+      <MapPin className="mr-2 h-4 w-4" aria-hidden="true" />
+      {isOwnAddress ? 'Add your address' : "Add the owner's address"}
+    </Button>
+  ) : (
+    <p className="text-sm text-foreground">Ask the dog's owner to add it to their account.</p>
+  );

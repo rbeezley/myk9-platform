@@ -553,4 +553,37 @@ describe('useExhibitorProfile', () => {
       expect(profile?.person?.last_name).toBe('Smith');
     });
   });
+
+  describe('saving the address from an entry (MYK9-3676)', () => {
+    it('keeps it out of the error log and fills the account form copy too', async () => {
+      mockSupabaseQuery.mockResolvedValue({
+        data: { id: 'profile-123', person_id: 'person-456', auth_user_id: 'user-123' },
+        error: null,
+      });
+      mockSupabaseUpdate.mockResolvedValue({ error: null });
+      const queryClient = new QueryClient();
+      const accountKey = ['users', 'currentProfile', 'user-123'];
+      queryClient.setQueryData(accountKey, { id: 'person-456', city: '', phone: '555' });
+
+      const { result } = renderHook(() => useExhibitorProfile(), {
+        wrapper: createWrapper(queryClient),
+      });
+      await waitFor(() => expect(result.current.hasProfile).toBe(true));
+      await result.current.saveOwnAddressAsync({ city: 'Salem' });
+
+      expect(mockSupabaseUpdate).toHaveBeenCalledWith(
+        'people',
+        { city: 'Salem' },
+        { column: 'id', value: 'person-456' }
+      );
+      expect(queryClient.getQueryData(accountKey)).toEqual({
+        id: 'person-456',
+        city: 'Salem',
+        phone: '555',
+      });
+      expect(queryClient.getMutationCache().getAll()[0]?.meta).toEqual({
+        sensitiveVariables: true,
+      });
+    });
+  });
 });

@@ -14,6 +14,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useDogStoreCompat } from '@/hooks/useDogStoreCompat';
 import { useExhibitorProfile } from '@/hooks/useExhibitorProfile';
+import { useIsOnline } from '@/hooks/useNetworkStatus';
 import { isOwnAddressNeeded, missingAddressKeys } from '@/features/registration/ownAddressNeeded';
 import { friendlyDbError } from '@/utils/friendlyDbError';
 import { cn } from '@/lib/utils';
@@ -44,6 +45,7 @@ const WHY = "AKC prints the owner's address in the catalog.";
 const OwnAddressForm: React.FC<{ onSaved?: () => void }> = ({ onSaved }) => {
   const { profile, saveOwnAddressAsync, isSavingOwnAddress } = useExhibitorProfile();
   const { refetch } = useDogStoreCompat();
+  const online = useIsOnline();
   const [values, setValues] = useState<Partial<Record<FieldKey, string>>>({});
   const [error, setError] = useState<string | null>(null);
 
@@ -88,11 +90,16 @@ const OwnAddressForm: React.FC<{ onSaved?: () => void }> = ({ onSaved }) => {
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       )}
+      {!online && (
+        <p role="status" className="text-sm text-muted-foreground">
+          Reconnect to save your address.
+        </p>
+      )}
       <Button
         type="submit"
         size="touch"
         className="w-full sm:w-auto"
-        disabled={!complete || isSavingOwnAddress}
+        disabled={!online || !complete || isSavingOwnAddress}
       >
         Save address
       </Button>

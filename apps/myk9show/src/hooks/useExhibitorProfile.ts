@@ -6,6 +6,7 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
 import { useAuthContext } from './useAuthContext';
+import { queryKeys } from '@/lib/queryClient';
 import { logger } from '@/services/LoggingService';
 
 export interface ExhibitorProfile {
@@ -327,6 +328,10 @@ export function useExhibitorProfile() {
   // MYK9-3676: the entry flow adds the blank parts of the exhibitor's own address.
   // Only the parts passed are written, so nothing already on file is touched.
   const saveOwnAddressMutation = useMutation({
+    // A home address never goes into the error log.
+    meta: { sensitiveVariables: true },
+    // Offline the save fails and says so; 'online' would pause it silently.
+    networkMode: 'always',
     mutationFn: async (parts: Partial<CreateExhibitorProfileData['address']>): Promise<void> => {
       if (!user?.id) throw new Error('User not authenticated');
       if (!profile?.person_id) throw new Error('No exhibitor profile found');
@@ -352,6 +357,23 @@ export function useExhibitorProfile() {
           person: { ...profile.person, ...columns },
         } satisfies ExhibitorProfile);
       }
+
+      // The account form sends every address field on save, so its cached copy of
+      // this person must not keep the blanks.
+      const fields = {
+        ...(parts.streetAddress !== undefined && {
+          streetAddress: parts.streetAddress,
+          address: parts.streetAddress,
+        }),
+        ...(parts.city !== undefined && { city: parts.city }),
+        ...(parts.state !== undefined && { state: parts.state }),
+        ...(parts.zipCode !== undefined && { zipCode: parts.zipCode }),
+      };
+      queryClient.setQueriesData<{ id: string } | null>(
+        { queryKey: [...queryKeys.users.all, 'currentProfile'] },
+        cached => (cached?.id === profile.person_id ? { ...cached, ...fields } : cached)
+      );
+      void queryClient.invalidateQueries({ queryKey: queryKeys.users.all });
     },
   });
 

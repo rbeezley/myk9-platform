@@ -1,8 +1,14 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import userEvent from '@testing-library/user-event';
 import { render, screen } from '@/test/utils/testUtils';
 import { OwnAddressCard } from '../OwnAddressForm';
 
-const { mockProfile } = vi.hoisted(() => ({ mockProfile: vi.fn() }));
+const { mockProfile, mockOnline } = vi.hoisted(() => ({
+  mockProfile: vi.fn(),
+  mockOnline: vi.fn(),
+}));
+
+vi.mock('@/hooks/useNetworkStatus', () => ({ useIsOnline: mockOnline }));
 
 vi.mock('@/hooks/useExhibitorProfile', () => ({ useExhibitorProfile: mockProfile }));
 vi.mock('@/hooks/useDogStoreCompat', () => ({
@@ -27,6 +33,7 @@ const card = () => (
 describe('OwnAddressCard', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockOnline.mockReturnValue(true);
   });
 
   it('asks on the Dogs step for the parts that are missing', () => {
@@ -46,5 +53,17 @@ describe('OwnAddressCard', () => {
 
     expect(screen.queryByRole('textbox', { name: 'Street address' })).not.toBeInTheDocument();
     expect(screen.getByRole('textbox', { name: 'City' })).toBeInTheDocument();
+  });
+
+  it('will not send while offline, and says why', async () => {
+    mockOnline.mockReturnValue(false);
+    withAddress(null);
+    render(card());
+
+    for (const name of ['Street address', 'City', 'State or province', 'ZIP or postal code']) {
+      await userEvent.type(screen.getByRole('textbox', { name }), '1');
+    }
+    expect(screen.getByRole('button', { name: 'Save address' })).toBeDisabled();
+    expect(screen.getByText('Reconnect to save your address.')).toBeInTheDocument();
   });
 });

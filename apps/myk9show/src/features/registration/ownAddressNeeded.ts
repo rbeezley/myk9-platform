@@ -17,6 +17,17 @@ function personAddressParts(person: Person): Required<AddressPartsLike> {
   };
 }
 
+/**
+ * Whether the dog is the signed-in person's own. An unread id counts as own, so
+ * nothing changes until both are known.
+ */
+export function isOwnDog(
+  ownerId: string | null | undefined,
+  personId: string | null | undefined
+): boolean {
+  return !ownerId || !personId || ownerId === personId;
+}
+
 /** The address parts the exhibitor's own record still lacks, as form keys. */
 export function missingAddressKeys(person: Person) {
   const parts = personAddressParts(person);

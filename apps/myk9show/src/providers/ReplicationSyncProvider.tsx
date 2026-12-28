@@ -106,6 +106,7 @@ import {
 import {
   invalidatePostSyncQueries,
   invalidateSyncedTable,
+  invalidateOpenSpotFigures,
   refetchShowEntriesAfterScopedSync,
 } from './showEntriesPostSync';
 import { registerShortReplicaReporter } from '@/services/observability/shortReplicaAlert';
@@ -880,6 +881,7 @@ export const ReplicationSyncProvider: React.FC<ReplicationSyncProviderProps> = (
         }
       }
       for (const table of tables) invalidateSyncedTable(queryClient, table);
+      invalidateOpenSpotFigures(queryClient, tables);
       const uploadedAt = performance.now();
       void getRingsideUploadSyncTargets(detail, {
         getEntry: id => replicatedEntriesTable.get(id),

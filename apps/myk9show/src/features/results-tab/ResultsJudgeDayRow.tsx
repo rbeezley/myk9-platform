@@ -22,7 +22,6 @@ interface ResultsJudgeDayRowProps {
   returnTo: string;
   pending: boolean;
   onPrint: (record: JudgeRecord) => void;
-  onOpenRecord: (record: JudgeRecord) => void;
   onRecordInitials: (classIds: readonly string[], registryId: string) => void;
   onUndo: (classId: string, registryId: string) => void;
 }
@@ -37,7 +36,6 @@ export function ResultsJudgeDayRow({
   returnTo,
   pending,
   onPrint,
-  onOpenRecord,
   onRecordInitials,
   onUndo,
 }: ResultsJudgeDayRowProps) {
@@ -144,17 +142,6 @@ export function ResultsJudgeDayRow({
               {recordButton(false)}
               {printButton('Print again', 'ghost')}
             </>
-          )}
-          {step === 'initialled' && (
-            <Button
-              type="button"
-              variant="ghost"
-              className="min-h-11"
-              aria-label={`Judge's record: ${who}`}
-              onClick={() => onOpenRecord(record)}
-            >
-              Judge&apos;s record
-            </Button>
           )}
           {step === 'initialled' && printButton('Print again', 'ghost')}
         </span>

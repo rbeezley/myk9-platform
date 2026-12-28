@@ -28,7 +28,8 @@ export type ValidatePasscodeResult =
   | { ok: false; kind: 'invalid' | 'rate_limited' | 'error'; message: string };
 
 /** Calm, enumeration-resistant copy — never leak which part failed. */
-const GENERIC_INVALID = "That passcode didn't work. Check it with the secretary and try again.";
+const GENERIC_INVALID =
+  "That code didn't work. Check it and try again. If it's right, it may have been replaced: ask the secretary for the new one.";
 const RATE_LIMITED = 'Too many attempts. Please wait 15 minutes and try again.';
 const SERVER_ERROR = "Couldn't connect. Check your signal and try again.";
 

@@ -25,6 +25,7 @@ interface RegistrationTabProps {
   matchShown?: boolean | undefined;
   onIdentityDraftChange: (draft: boolean) => void;
   draftBlocked: boolean;
+  onOrganizationChange?: ((organization: string) => void) | undefined;
   onSaveRegistration: (registration: Registration) => void;
   onRegistrationSaved: () => void;
   /** Show managers only: skip the lookup and add the dog with no registration. */
@@ -49,6 +50,7 @@ export const RegistrationTab: React.FC<RegistrationTabProps> = ({
   matchShown,
   onIdentityDraftChange,
   draftBlocked,
+  onOrganizationChange,
   onSaveRegistration,
   onRegistrationSaved,
   onSkip,
@@ -83,6 +85,7 @@ export const RegistrationTab: React.FC<RegistrationTabProps> = ({
             matchShown={matchShown}
             onDraftChange={onIdentityDraftChange}
             draftBlocked={draftBlocked}
+            onOrganizationChange={onOrganizationChange}
             onSaveRegistration={onSaveRegistration}
             onRegistrationSaved={onRegistrationSaved}
             onSkip={onSkip}

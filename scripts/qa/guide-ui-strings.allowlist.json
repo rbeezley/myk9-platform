@@ -936,10 +936,6 @@
         "why": "unreachable"
       },
       {
-        "text": "One entry",
-        "why": "unreachable"
-      },
-      {
         "text": "In-Season Dog",
         "why": "unreachable"
       },
@@ -1112,10 +1108,6 @@
         "why": "unreachable"
       },
       {
-        "text": "Judge's record",
-        "why": "unreachable"
-      },
-      {
         "text": "Show all classes",
         "why": "unreachable"
       },
@@ -1148,7 +1140,19 @@
         "why": "unreachable"
       },
       {
-        "text": "Email the judge their record",
+        "text": "Go to initials",
+        "why": "not-yet-walked"
+      },
+      {
+        "text": "Email scores",
+        "why": "not-yet-walked"
+      },
+      {
+        "text": "Judge's scores",
+        "why": "not-yet-walked"
+      },
+      {
+        "text": "Open to save the PDF",
         "why": "unreachable"
       },
       {
@@ -1196,10 +1200,6 @@
         "why": "not-yet-walked"
       },
       {
-        "text": "Join the waitlist",
-        "why": "unreachable"
-      },
-      {
         "text": "Enter anyway, over the limit",
         "why": "unreachable"
       },
@@ -1221,6 +1221,10 @@
       },
       {
         "text": "Assign judges to classes",
+        "why": "not-yet-walked"
+      },
+      {
+        "text": "Limits (optional",
         "why": "not-yet-walked"
       }
     ]

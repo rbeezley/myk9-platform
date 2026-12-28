@@ -224,7 +224,7 @@ describe('ShowDeskToolPanel', () => {
     });
 
     await user.click(screen.getByRole('button', { name: /generate new codes/i }));
-    await user.click(await screen.findByRole('button', { name: /^generate$/i }));
+    await user.click(await screen.findByRole('button', { name: /^replace every code$/i }));
 
     await waitFor(() => {
       expect(mockSupabase.rpc).toHaveBeenCalledWith('regenerate_show_passcodes', {

@@ -65,6 +65,19 @@ describe('ShowAccessCodesCard per-judge rows (MYK9-1951)', () => {
     expect(screen.getByRole('button', { name: 'Copy Grace Hopper code' })).toBeInTheDocument();
   });
 
+  it('says what replacing every code breaks, and points to one judge instead (MYK9-3703)', async () => {
+    mockRpc({ get_show_access_codes: () => ({ data: FIRST_READ, error: null }) });
+
+    const { user } = render(<ShowAccessCodesCard showId={SHOW_ID} canLoadCodes canRegenerate />);
+    await screen.findByText('j1111');
+    await user.click(screen.getByRole('button', { name: /regenerate codes/i }));
+
+    const dialog = await screen.findByRole('alertdialog');
+    expect(dialog).toHaveTextContent('Replace every code?');
+    expect(dialog).toHaveTextContent('Printed sheets, slips and flyer QR codes stop working.');
+    expect(dialog).toHaveTextContent('Cancel and tap New code next to their name.');
+  });
+
   it('re-reads the judge rows after regenerating, so judge codes never vanish', async () => {
     let regenerated = false;
     mockRpc({
@@ -85,7 +98,7 @@ describe('ShowAccessCodesCard per-judge rows (MYK9-1951)', () => {
 
     await screen.findByText('j1111');
     await user.click(screen.getByRole('button', { name: /regenerate codes/i }));
-    await user.click(await screen.findByRole('button', { name: /^generate$/i }));
+    await user.click(await screen.findByRole('button', { name: /^replace every code$/i }));
 
     expect(await screen.findByText('j7777')).toBeInTheDocument();
     expect(screen.getByText('j8888')).toBeInTheDocument();
@@ -116,7 +129,7 @@ describe('ShowAccessCodesCard per-judge rows (MYK9-1951)', () => {
 
     await screen.findByText('j1111');
     await user.click(screen.getByRole('button', { name: /regenerate codes/i }));
-    await user.click(await screen.findByRole('button', { name: /^generate$/i }));
+    await user.click(await screen.findByRole('button', { name: /^replace every code$/i }));
 
     expect(await screen.findByText('a9999')).toBeInTheDocument();
     expect(screen.getByText('Judge codes could not be loaded')).toBeInTheDocument();

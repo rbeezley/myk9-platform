@@ -19,6 +19,8 @@ import {
 import { AlreadySignedInCard } from './AlreadySignedInCard';
 import { SignInCredentialForm } from './SignInCredentialForm';
 import { PasscodeDetailsForm } from './PasscodeDetailsForm';
+import { CodeEntryForm } from './CodeEntryForm';
+import { clearPasscodeReplaced, readPasscodeReplaced } from './passcodeReplaced';
 import { LockedCredentialChip } from './LockedCredentialChip';
 import { SocialSignInButtons } from './SocialSignInButtons';
 import { PasscodeJoinDialog } from './PasscodeJoinDialog';
@@ -35,8 +37,6 @@ import { isAddYourClubTarget } from '@/components/landing/lifecycle/landingCtas'
 
 const INVALID_COPY =
   'That doesn’t look like an email or a show passcode. Passcodes are 5 characters and start with a letter. For example, aa260.';
-const INVALID_PASSCODE_COPY =
-  'That doesn’t look like a show passcode. Passcodes are 5 characters and start with a letter. For example, aa260.';
 const EMPTY_PASSWORD_COPY = 'Enter your password to sign in.';
 
 type PendingPasscode = {
@@ -74,6 +74,7 @@ interface SmartSignInPageProps {
 const SmartSignInPage: React.FC<SmartSignInPageProps> = ({ passcodeOnly = false }) => {
   const [searchParams] = useSearchParams();
   const [handedOff] = useState(readHandedOffPasscode);
+  const [replaced, setReplaced] = useState(readPasscodeReplaced);
   const [credential, setCredential] = useState(() => handedOff ?? searchParams.get('code') ?? '');
   const [displayName, setDisplayName] = useState('');
   const [step, setStep] = useState<'input' | 'passcode'>(handedOff ? 'passcode' : 'input');
@@ -114,13 +115,15 @@ const SmartSignInPage: React.FC<SmartSignInPageProps> = ({ passcodeOnly = false 
   // anonymous session was already admitted through that boundary, so it can be
   // refreshed/re-stamped without consuming an unverified second token.
   const anonymousPasscodeNeedsCaptcha = captchaRequired && kind === 'passcode' && !user;
-  const validCredential = passcodeOnly
-    ? kind === 'passcode'
-    : kind === 'email' || kind === 'passcode';
+  const hasAccount = Boolean(user) && user?.is_anonymous !== true;
+  const signInReturnTo = useMemo(() => getSignInReturnTo(searchParams), [searchParams]);
+  // A replaced code lands on /sign-in (the ringside gate's redirect); show code entry there.
+  const replacedAtRingside = replaced && !hasAccount && signInReturnTo.startsWith('/at-show');
+  const codeOnly = passcodeOnly || replacedAtRingside;
+  const validCredential = codeOnly ? kind === 'passcode' : kind === 'email' || kind === 'passcode';
   // The first step commits a branch; it never carries that branch's own
   // requirements. The account-less passcode CAPTCHA gates the passcode step.
   const canContinue = validCredential;
-  const signInReturnTo = useMemo(() => getSignInReturnTo(searchParams), [searchParams]);
   const signUpPath = useMemo(
     () =>
       searchParams.has('redirectTo') || searchParams.has('returnTo')
@@ -134,14 +137,15 @@ const SmartSignInPage: React.FC<SmartSignInPageProps> = ({ passcodeOnly = false 
     addYourClub: isAddYourClubTarget(signInReturnTo),
     kind,
     step,
-    passcodeOnly,
+    passcodeOnly: codeOnly,
+    hasAccount,
+    replaced,
     ...(entryShowId && entryShow?.name ? { entryShowName: entryShow.name } : {}),
   });
 
-  // Once committed, the password field hides and a bare Continue button takes
-  // over (passcodeOnly always shows Continue, for any credential shape).
-  const showPasswordSection = !passcodeOnly && kind !== 'passcode';
-  const showContinueButton = passcodeOnly || kind === 'passcode';
+  // Once committed, the password field hides and a bare Continue button takes over.
+  const showPasswordSection = kind !== 'passcode';
+  const showContinueButton = kind === 'passcode';
   // A password-field error (wrong password, blank password) belongs beside
   // the field it's about; anything else (invalid shape, a rejected passcode
   // before the branch commits) belongs beside the credential field.
@@ -237,7 +241,7 @@ const SmartSignInPage: React.FC<SmartSignInPageProps> = ({ passcodeOnly = false 
       // Defensive: `canContinue` already guarantees `kind` is 'email' or
       // 'passcode' here ('passcode' returned above), so this only narrows the
       // type — it is not reachable through the disabled/hidden controls.
-      setError(passcodeOnly ? INVALID_PASSCODE_COPY : INVALID_COPY);
+      setError(INVALID_COPY);
       return;
     }
 
@@ -309,6 +313,7 @@ const SmartSignInPage: React.FC<SmartSignInPageProps> = ({ passcodeOnly = false 
       // Scores an earlier passcode session left queued for this show now upload
       // under this claim (MYK9-1205). Not awaited: it never delays the ring.
       void adoptHeldRingsideScoresForLiveClaim();
+      clearPasscodeReplaced();
       navigate(`/at-show/${result.showId}`);
     } finally {
       submissionPendingRef.current = false;
@@ -326,7 +331,18 @@ const SmartSignInPage: React.FC<SmartSignInPageProps> = ({ passcodeOnly = false 
       passcode: pending.passcode,
       source: 'passcode',
     });
+    clearPasscodeReplaced();
     navigate(`/at-show/${pending.showId}`);
+  };
+
+  const changeCredential = (value: string) => {
+    setCredential(value);
+    if (error) setError('');
+  };
+
+  const chooseAccountSignIn = () => {
+    clearPasscodeReplaced();
+    setReplaced(false);
   };
 
   const editCredential = () => {
@@ -371,7 +387,7 @@ const SmartSignInPage: React.FC<SmartSignInPageProps> = ({ passcodeOnly = false 
           </Link>
         </div>
         <h2 className="mb-1 text-center text-base font-bold">{heading}</h2>
-        {!passcodeOnly && (
+        {!codeOnly && (
           <div className="text-muted-foreground mb-2 text-center text-sm">
             Don't have an account?{' '}
             <Link to={signUpPath} className="text-primary hover:underline font-medium">
@@ -403,33 +419,38 @@ const SmartSignInPage: React.FC<SmartSignInPageProps> = ({ passcodeOnly = false 
               submitDisabled={anonymousPasscodeNeedsCaptcha && !captchaToken}
             />
           </>
+        ) : codeOnly ? (
+          <CodeEntryForm
+            code={credential}
+            onCodeChange={changeCredential}
+            onSubmit={handleSubmit}
+            canContinue={canContinue}
+            isLoading={isLoading}
+            error={error}
+            replaced={replaced}
+            showAccountLink={!hasAccount}
+            accountReturnTo={signInReturnTo === '/' ? '/at-show' : signInReturnTo}
+            onUseAccount={chooseAccountSignIn}
+          />
         ) : (
           <>
-            {!passcodeOnly && (
-              <>
-                <SocialSignInButtons
-                  onGoogle={handleGoogleSignIn}
-                  onApple={handleAppleSignIn}
-                  disabled={isLoading || googleLoading || appleLoading}
-                />
-                <div className="relative my-2">
-                  <div className="absolute inset-0 flex items-center">
-                    <div className="w-full border-t border-input" />
-                  </div>
-                  <div className="relative flex justify-center text-sm">
-                    <span className="bg-card px-2 text-muted-foreground">or</span>
-                  </div>
-                </div>
-              </>
-            )}
+            <SocialSignInButtons
+              onGoogle={handleGoogleSignIn}
+              onApple={handleAppleSignIn}
+              disabled={isLoading || googleLoading || appleLoading}
+            />
+            <div className="relative my-2">
+              <div className="absolute inset-0 flex items-center">
+                <div className="w-full border-t border-input" />
+              </div>
+              <div className="relative flex justify-center text-sm">
+                <span className="bg-card px-2 text-muted-foreground">or</span>
+              </div>
+            </div>
 
             <SignInCredentialForm
-              passcodeOnly={passcodeOnly}
               credential={credential}
-              onCredentialChange={value => {
-                setCredential(value);
-                if (error) setError('');
-              }}
+              onCredentialChange={changeCredential}
               kind={kind}
               liveHint={liveHint}
               describedBy={describedBy}

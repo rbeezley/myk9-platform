@@ -5,9 +5,6 @@ import {
   type ShowRegistrationQueue,
 } from './showRegistrationProjection';
 
-/** Query param that scrolls the Waitlist tab to the judge-day limits (MYK9-3054). */
-export const JUDGE_LIMITS_FOCUS_PARAM = 'focus';
-export const JUDGE_LIMITS_FOCUS_VALUE = 'judge-limits';
 /** The Waitlist page's param that opens one judge-day's wait list: `<judgeId>|<yyyy-mm-dd>`. */
 export const JUDGE_DAY_PARAM = 'judgeDay';
 
@@ -226,14 +223,6 @@ export function normalizeEntryManagementCockpitParams(
     const checkin = source.get('checkin');
     if (exception === 'check-in' && (checkin === 'pending' || checkin === 'done')) {
       params.set('checkin', checkin);
-    }
-    // The Waitlist tab's scroll target ("Entry limits" in the Show tools): kept so it survives
-    // this rewrite, which runs before the judge-day cards have loaded.
-    if (
-      exception === 'waitlist' &&
-      source.get(JUDGE_LIMITS_FOCUS_PARAM) === JUDGE_LIMITS_FOCUS_VALUE
-    ) {
-      params.set(JUDGE_LIMITS_FOCUS_PARAM, JUDGE_LIMITS_FOCUS_VALUE);
     }
     // The Show Desk judge view's "N waiting" link names its judge-day (MYK9-3662): same rewrite.
     const judgeDay = source.get(JUDGE_DAY_PARAM);

@@ -23,6 +23,21 @@ export function invalidateSyncedTable(queryClient: QueryClient, tableName: strin
 }
 
 /**
+ * MYK9-3700: open-spot figures are the server's, and a trial or class limit is saved on the device
+ * first, so they are read again once that change has been sent up.
+ */
+export function invalidateOpenSpotFigures(
+  queryClient: QueryClient,
+  uploadedTables: readonly string[]
+): void {
+  if (!uploadedTables.some(table => table === 'trials' || table === 'classes')) return;
+  void queryClient.invalidateQueries({
+    predicate: ({ queryKey }) =>
+      queryKey.includes('class-availability') || queryKey.includes('judge-day-capacity'),
+  });
+}
+
+/**
  * After a successful scoped `entries` pass, make the show's canonical entries
  * query read the downloaded rows (MYK9-1064). The table-level `['entries']`
  * invalidation does not reach `['shows', showId, 'entries']`, and a full pass

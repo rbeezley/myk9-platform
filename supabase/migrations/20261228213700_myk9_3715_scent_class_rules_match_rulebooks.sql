@@ -104,51 +104,18 @@ BEGIN
     RAISE EXCEPTION 'Expected 40 UKC element rules, updated %', v_rows;
   END IF;
 
-  -- Classes copied their hide and distraction counts from the old rows. Only a
-  -- value still equal to the old default is corrected; one a person set stays.
-  -- Only classes not yet started: status alone lags until the first score syncs,
-  -- so a dog already in the ring counts as started. Every unstarted class whose
-  -- rule changed is touched, so devices refresh their cached rule.
+  -- Devices refresh a class's cached rule only when its row changes. No class value
+  -- is rewritten: counts copied at creation may since have been set by a person, and
+  -- a class may already be running (status and in-ring marks lag each other).
   UPDATE public.classes c
-     -- UKC Superior and Master never had a fixed count before, so any value is
-     -- the judge's own.
-     SET num_hides = CASE
-           WHEN tr.registry_id = 'UKC' AND c.num_hides IS NULL AND c.level = 'Superior' THEN 2
-           WHEN tr.registry_id = 'UKC' AND c.num_hides IS NULL AND c.level = 'Master' THEN 3
-           ELSE c.num_hides
-         END,
-         -- Announcing a judge's own different count would leak it, so it stays blind.
-         hides_known = CASE
-           WHEN tr.registry_id = 'UKC' AND c.level = 'Superior'
-                AND COALESCE(c.num_hides, 2) = 2 THEN true
-           WHEN tr.registry_id = 'UKC' AND c.level = 'Master'
-                AND COALESCE(c.num_hides, 3) = 3 THEN true
-           ELSE c.hides_known
-         END,
-         distraction_count = CASE
-           WHEN tr.registry_id = 'UKC' AND c.level <> 'Novice'
-                AND COALESCE(c.distraction_count, 0) = 0
-             THEN CASE c.level WHEN 'Elite' THEN 2 ELSE 1 END
-           WHEN tr.registry_id = 'AKC' AND c.element = 'Handler Discrimination'
-                AND c.level = 'Advanced' AND c.distraction_count = 1 THEN 0
-           ELSE c.distraction_count
-         END,
-         updated_at = now()
+     SET updated_at = now()
     FROM public.trials tr
    WHERE tr.id = c.trial_id
-     AND ((tr.registry_id = 'AKC'
-           AND c.element IN ('Container', 'Interior', 'Exterior', 'Buried',
-                             'Handler Discrimination'))
-          OR (tr.registry_id = 'UKC'
-              AND c.element IN ('Container', 'Interior', 'Exterior', 'Vehicle')
-              AND c.level IN ('Advanced', 'Superior', 'Master', 'Elite')))
+     AND tr.registry_id IN ('AKC', 'UKC')
      AND c.deleted_at IS NULL
-     AND COALESCE(c.status, 'upcoming') IN ('upcoming', 'setup')
-     AND NOT EXISTS (SELECT 1 FROM public.entries e
-                      WHERE e.class_id = c.id AND e.deleted_at IS NULL
-                        AND (e.is_in_ring IS TRUE OR e.is_scored IS TRUE));
+     AND c.status IS DISTINCT FROM 'completed';
   GET DIAGNOSTICS v_classes = ROW_COUNT;
 
-  RAISE NOTICE 'MYK9-3715: AKC and UKC rules corrected, % unstarted classes refreshed', v_classes;
+  RAISE NOTICE 'MYK9-3715: AKC and UKC rules corrected, % classes refreshed', v_classes;
 END;
 $$;

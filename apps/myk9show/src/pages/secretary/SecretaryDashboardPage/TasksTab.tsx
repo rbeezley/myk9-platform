@@ -208,7 +208,7 @@ export function TasksTab({ shows, clubIds }: TasksTabProps) {
             editing === 'new'
               ? undefined
               : () => {
-                  deleteTask.mutate(editing.id);
+                  deleteTask.mutate({ id: editing.id, clubId: editing.clubId });
                   setEditing(null);
                 }
           }

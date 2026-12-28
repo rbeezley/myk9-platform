@@ -7,7 +7,8 @@
 export const TASK_COPY = {
   updateFailed: "We couldn't save your change to this task. It is back the way it was. Try again.",
   deleteFailed: "We couldn't delete this task. It is still on your list. Try again.",
-  restoreFailed: "We couldn't bring this task back.",
+  deleteGone: 'This task was not deleted here. It had already been moved or deleted.',
+  restoreFailed: (title: string) => `We couldn't bring back "${title}".`,
   addKeptFailed: "We couldn't add this task. Press Save to try again.",
   addFailed: "We couldn't add this task. Type it again and press Add.",
   /** Beside a Retry button. */

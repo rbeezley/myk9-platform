@@ -105,7 +105,7 @@ describe('secretary task board', () => {
     await userEvent.keyboard('{Escape}');
     await userEvent.click(screen.getByRole('button', { name: 'Edit "Order ribbons"' }));
     await userEvent.click(screen.getByRole('button', { name: 'Delete task' }));
-    expect(remove).toHaveBeenCalledWith('Order ribbons');
+    expect(remove).toHaveBeenCalledWith({ id: 'Order ribbons', clubId: 'club-1' });
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 

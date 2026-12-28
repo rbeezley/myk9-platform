@@ -160,7 +160,7 @@ export function useDeleteTask() {
     const { error } = await supabase.from('secretary_tasks').insert(row);
     // 23505: it is already back.
     if (error && error.code !== '23505') {
-      toast.error(TASK_COPY.restoreFailed, {
+      toast.error(TASK_COPY.restoreFailed(row.title), {
         duration: DELETE_TOAST_MS,
         action: { label: 'Try again', onClick: () => void restore(row) },
       });
@@ -170,12 +170,18 @@ export function useDeleteTask() {
   }
 
   return useMutation({
-    mutationFn: async (id: string) => {
-      const { data, error } = await supabase.from('secretary_tasks').delete().eq('id', id).select();
+    // `clubId` as the user saw it: a task since moved to another club is left alone.
+    mutationFn: async ({ id, clubId }: { id: string; clubId: string }) => {
+      const { data, error } = await supabase
+        .from('secretary_tasks')
+        .delete()
+        .eq('id', id)
+        .eq('club_id', clubId)
+        .select();
       if (error) throw error;
       return data?.[0] ?? null;
     },
-    onMutate: async id => {
+    onMutate: async ({ id }) => {
       await qc.cancelQueries({ queryKey: [TASKS_KEY] });
       const previous = qc.getQueriesData<SecretaryTask[]>({ queryKey: [TASKS_KEY] });
       qc.setQueriesData<SecretaryTask[]>({ queryKey: [TASKS_KEY] }, (old = []) =>
@@ -185,14 +191,18 @@ export function useDeleteTask() {
     },
     // Here, not on `mutate`, so both still run if the list has closed.
     onSuccess: row => {
-      if (!row) return;
+      // PostgREST calls a delete that matched nothing a success.
+      if (!row) {
+        toast.error(TASK_COPY.deleteGone);
+        return;
+      }
       showUndoToast({
-        message: 'Task deleted',
+        message: `Deleted "${row.title}"`,
         duration: DELETE_TOAST_MS,
         onUndo: () => void restore(row),
       });
     },
-    onError: (_err, _id, context) => {
+    onError: (_err, _vars, context) => {
       toast.error(TASK_COPY.deleteFailed);
       if (context?.previous) {
         context.previous.forEach(([key, data]) => qc.setQueryData(key, data));

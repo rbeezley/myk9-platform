@@ -157,12 +157,16 @@ describe('useDeleteTask', () => {
   it('offers Undo, which writes the deleted row back as it was', async () => {
     const select = vi.fn().mockResolvedValue({ data: [mockTask], error: null });
     const insert = vi.fn().mockResolvedValue({ error: null });
-    mockFrom.mockReturnValue({ delete: () => ({ eq: () => ({ select }) }), insert });
+    const byClub = vi.fn(() => ({ select }));
+    mockFrom.mockReturnValue({ delete: () => ({ eq: () => ({ eq: byClub }) }), insert });
 
     const { result } = renderHook(() => useDeleteTask(), { wrapper });
-    result.current.mutate('task-1');
+    result.current.mutate({ id: 'task-1', clubId: 'club-1' });
     await waitFor(() => expect(undo).toHaveBeenCalled());
-    expect(undo).toHaveBeenCalledWith(expect.objectContaining({ message: 'Task deleted' }));
+    expect(undo).toHaveBeenCalledWith(
+      expect.objectContaining({ message: 'Deleted "Print scoresheets"' })
+    );
+    expect(byClub).toHaveBeenCalledWith('club_id', 'club-1');
     expect(insert).not.toHaveBeenCalled();
 
     undo.mock.calls[0][0].onUndo();
@@ -171,10 +175,10 @@ describe('useDeleteTask', () => {
 
   it('offers no Undo when nothing was deleted', async () => {
     const select = vi.fn().mockResolvedValue({ data: [], error: null });
-    mockFrom.mockReturnValue({ delete: () => ({ eq: () => ({ select }) }) });
+    mockFrom.mockReturnValue({ delete: () => ({ eq: () => ({ eq: () => ({ select }) }) }) });
 
     const { result } = renderHook(() => useDeleteTask(), { wrapper });
-    result.current.mutate('task-1');
+    result.current.mutate({ id: 'task-1', clubId: 'club-1' });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(undo).not.toHaveBeenCalled();
   });

@@ -36,13 +36,18 @@ const opened = { name: 'Heartland', assignedJudges: [] } as unknown as ShowEditF
 const edited = (more: Partial<ShowEditFormData> = {}) =>
   ({ ...opened, name: 'Heartland Classic', ...more }) as ShowEditFormData;
 
-function save(stagedCards: StagedCard[], formData: ShowEditFormData, personnelDirty = false) {
+function save(
+  stagedCards: StagedCard[],
+  formData: ShowEditFormData,
+  personnelDirty = false,
+  openedFormData = opened
+) {
   const client = new QueryClient();
   const { result } = renderHook(
     () =>
       useShowEditSave({
         onSave,
-        openedFormData: opened,
+        openedFormData,
         askPremiumChoice,
         premiumEditedRef: premiumEdited,
         stagedCards,
@@ -108,6 +113,18 @@ describe('useShowEditSave', () => {
       expect(onSave).not.toHaveBeenCalled();
     }
   );
+
+  it('does not count the same entry day in another form as a change', async () => {
+    const write = writes('card');
+    const stored = { ...opened, entryCloseDate: '2027-03-01T00:00:00+00:00' };
+    await save(
+      [card('Draw period', write, 'entry dates')],
+      edited({ entryCloseDate: '2027-03-01' }),
+      false,
+      stored as ShowEditFormData
+    );
+    expect(write).toHaveBeenCalled();
+  });
 
   it('asks about the premium before writing anything, and Keep editing writes nothing', async () => {
     premiumEdited.current = true;

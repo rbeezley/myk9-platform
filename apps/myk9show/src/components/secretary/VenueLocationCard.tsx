@@ -107,6 +107,16 @@ export function VenueLocationCard({ showId }: VenueLocationCardProps) {
             {saveError}
           </p>
         )}
+        {/* A moved pin must be undoable: the location has to be saved first when both changed. */}
+        {inPanel && isDirty && (
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setPinState(prev => ({ ...prev, pin: prev.base }))}
+          >
+            Undo pin change
+          </Button>
+        )}
         {!inPanel && (
           <div className="flex justify-end">
             <Button

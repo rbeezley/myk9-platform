@@ -30,16 +30,9 @@ interface ShowEditSaveOptions {
 
 /** The form fields a card's write is checked against, by what the card says it needs saved. */
 const SAVED_FIRST_FIELDS = {
-  'entry dates': [
-    'startDate',
-    'endDate',
-    'entryOpenDate',
-    'entryOpenTime',
-    'entryCloseDate',
-    'entryCloseTime',
-  ],
+  'entry dates': ['entryOpenDate', 'entryOpenTime', 'entryCloseDate', 'entryCloseTime'],
   location: ['location'],
-} as const satisfies Record<SavedFirst, readonly (keyof ShowEditFormData)[]>;
+} as const satisfies Record<SavedFirst, readonly (keyof ShowEditSaveData)[]>;
 
 /**
  * Edit show's one Save Changes (MYK9-3697). In order: anything that would refuse the Save, the
@@ -140,10 +133,11 @@ export function useShowEditSave({
       // Refused before anything is written.
       const blocked = blockedCard(cards);
       if (blocked) showCard(blocked, `${blocked.label}: ${blocked.problem}`);
-      const saved = savedShowDataRef.current;
+      // What a save would send: a day picked again in another form of the same date is no change.
+      const unsaved = changedShowSaveData(savedShowDataRef.current, formData);
       for (const card of cards) {
         const need = card.needsSaved;
-        if (need && SAVED_FIRST_FIELDS[need].some(key => formData[key] !== saved[key])) {
+        if (need && SAVED_FIRST_FIELDS[need].some(key => key in unsaved)) {
           showCard(card, `Save the new ${need} first, then change ${card.label}.`);
         }
       }

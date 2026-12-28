@@ -1,0 +1,5 @@
+{
+  "issue": "MYK9-3697",
+  "kb": 6,
+  "reason": "Edit show stages every card and writes them from one Save: the save order and the card hook load with the signed-in app."
+}

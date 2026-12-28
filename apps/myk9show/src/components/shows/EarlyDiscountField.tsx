@@ -56,6 +56,7 @@ export function EarlyDiscountField({
   const { cardRef } = useStagedCard({
     dirty,
     label: 'Early-entry discount date',
+    needsSaved: 'entry dates',
     problem,
     save: async () => {
       await discount.mutateAsync(value || null);

@@ -23,6 +23,7 @@ import {
   nextPendingCandidates,
   pendingByRunOrder,
   placeInLine,
+  placesInLine,
   runQueueStateOf,
   type RunQueueEntry,
 } from './runQueue';
@@ -439,5 +440,41 @@ describe('awaitingApproval (MYK9-2391)', () => {
     const row = dog('p', 1, { awaitingApproval: true, inRing: true, status: 'in-ring' });
     expect(isInRingEntry(row)).toBe(false);
     expect(findInRingEntry([row])).toBeNull();
+  });
+});
+
+describe('placesInLine (MYK9-3678)', () => {
+  it('gives every row the same place placeInLine gives it, in any input order', () => {
+    const statuses = [
+      undefined,
+      'no-status',
+      'checked-in',
+      'in-ring',
+      'completed',
+      'pulled',
+      'scratched',
+      'withdrawn',
+      'absent',
+      'moved',
+      'declined',
+    ];
+    const rows = statuses.flatMap((status, index) =>
+      [false, true].flatMap(isScored =>
+        [undefined, false, true].map((inLine, variant) => ({
+          id: `${index}-${isScored}-${variant}`,
+          armband: ((index * 7 + variant) % 13) + 100,
+          status,
+          isScored,
+          inLine,
+          inRing: variant === 2 && index % 3 === 0,
+          awaitingApproval: index === 2 && variant === 1,
+        }))
+      )
+    );
+    const places = placesInLine(rows);
+    expect(places.size).toBeGreaterThan(0);
+    for (const row of rows) {
+      expect(places.get(row.id) ?? null, row.id).toBe(placeInLine(rows, row.id));
+    }
   });
 });

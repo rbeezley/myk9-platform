@@ -150,6 +150,9 @@ export function useWaitlistWaitingState(
     networkMode: 'always',
   });
 
+  // Facts, not the query results: those are new objects on every render (MYK9-3678).
+  const settingRead = isQueryCurrent(settingsRead, isOnline);
+  const readCurrent = isQueryCurrent(read, isOnline);
   const waiting = useMemo(() => {
     if (!enabled || !read.data) return null;
     const { classes, waitlist } = read.data;
@@ -158,15 +161,15 @@ export function useWaitlistWaitingState(
       classNameById: new Map(classes.map(cls => [cls.id, cls.name])),
       spots,
       spotsWaitForAPerson,
-      settingRead: isQueryCurrent(settingsRead, isOnline),
-      readCurrent: isQueryCurrent(read, isOnline),
+      settingRead,
+      readCurrent,
       dogNameById: dogNames.data,
       onWaitlist: classes.reduce(
         (total, cls) => total + (cls.waitlist_count ?? 0) + (cls.offered_count ?? 0),
         0
       ),
     });
-  }, [enabled, isOnline, read, settings, settingsRead, spots, spotsWaitForAPerson, dogNames.data]);
+  }, [enabled, read.data, spots, spotsWaitForAPerson, settingRead, readCurrent, dogNames.data]);
   const loading = enabled && (read.isLoading || settingsRead.isLoading || judgeDayRead.isLoading);
   return { waiting, loading };
 }

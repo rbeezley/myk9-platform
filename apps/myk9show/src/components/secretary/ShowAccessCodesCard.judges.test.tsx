@@ -238,4 +238,21 @@ describe('ShowAccessCodesCard per-judge rows (MYK9-1951)', () => {
       expect(screen.getByText('j2222')).toBeInTheDocument();
     });
   });
+
+  it('offers Print code sheet only to a manager who can read the Admin code', async () => {
+    mockRpc({ get_show_access_codes: () => ({ data: FIRST_READ, error: null }) });
+    const { unmount } = render(<ShowAccessCodesCard showId={SHOW_ID} canLoadCodes canRegenerate />);
+    expect(await screen.findByRole('button', { name: 'Print code sheet' })).toBeInTheDocument();
+    unmount();
+
+    mockRpc({
+      get_show_access_codes: () => ({
+        data: FIRST_READ.filter(row => row.role !== 'admin'),
+        error: null,
+      }),
+    });
+    render(<ShowAccessCodesCard showId={SHOW_ID} canLoadCodes canRegenerate />);
+    await screen.findByText('j1111');
+    expect(screen.queryByRole('button', { name: 'Print code sheet' })).not.toBeInTheDocument();
+  });
 });

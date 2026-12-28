@@ -32,11 +32,13 @@ export function ShowAboutAccessCodesLink({
   showId,
   showName,
   showDate,
+  showEndDate,
   usesDeviceScoring,
 }: {
   showId: string;
   showName?: string | undefined;
   showDate?: string | undefined;
+  showEndDate?: string | undefined;
   usesDeviceScoring: boolean | undefined;
 }) {
   const location = useLocation();
@@ -83,6 +85,7 @@ export function ShowAboutAccessCodesLink({
                   showId={showId}
                   {...(showName !== undefined && { showName })}
                   {...(showDate !== undefined && { showDate })}
+                  {...(showEndDate !== undefined && { showEndDate })}
                   canLoadCodes
                   canRegenerate
                   inPanel

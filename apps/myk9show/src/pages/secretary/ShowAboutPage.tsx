@@ -122,6 +122,7 @@ export default function ShowAboutPage() {
         showId={show.id}
         showName={show.name}
         showDate={show.startDate}
+        showEndDate={show.endDate}
         timeZone={getEntryWindowTimezone(trials)}
         canManageShow={canManageShow}
         usesDeviceScoring={liveShow.usesDeviceScoring}

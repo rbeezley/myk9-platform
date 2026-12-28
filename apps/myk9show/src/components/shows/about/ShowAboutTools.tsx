@@ -14,6 +14,7 @@ export function ShowAboutTools({
   showId,
   showName,
   showDate,
+  showEndDate,
   timeZone,
   canManageShow,
   usesDeviceScoring,
@@ -21,6 +22,7 @@ export function ShowAboutTools({
   showId: string;
   showName: string;
   showDate: string | undefined;
+  showEndDate?: string | undefined;
   timeZone: string;
   canManageShow: boolean;
   usesDeviceScoring: boolean | undefined;
@@ -36,6 +38,7 @@ export function ShowAboutTools({
             showId={showId}
             showName={showName}
             showDate={showDate}
+            showEndDate={showEndDate}
             usesDeviceScoring={usesDeviceScoring}
           />
         )}

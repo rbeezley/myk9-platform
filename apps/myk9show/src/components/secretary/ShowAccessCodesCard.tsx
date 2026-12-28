@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
-import { AlertCircle, Copy, KeyRound, Link, Loader2, Printer } from 'lucide-react';
+import { AlertCircle, Copy, Link, Loader2, Printer } from 'lucide-react';
 import type { ShowPasscodes } from '@myk9/core';
 import { Button } from '@/components/ui/button';
 import {
@@ -20,6 +20,8 @@ import { supabase } from '@/lib/supabase';
 import { friendlyDbError, isPermissionDbError } from '@/utils/friendlyDbError';
 import { getAtShowUrl } from '@/utils/passcodes';
 import { JudgeNewCodeButton } from './JudgeNewCodeButton';
+import { PrintCodeSheetButton } from './PrintCodeSheetButton';
+import { RegenerateButton } from './RegenerateCodesButton';
 import { printShowAccessSlip } from './printShowAccessSlip';
 import { SignInPauseNotice } from './SignInPauseNotice';
 import { rowsFromProvidedPasscodes, rowsFromRetrievedCodes } from './accessCodeRows';
@@ -29,6 +31,8 @@ interface ShowAccessCodesCardProps {
   showId: string;
   showName?: string;
   showDate?: string;
+  /** Last day of the show, for the printed code sheet. */
+  showEndDate?: string;
   /** If provided, only rows whose role is in this array are shown. Defaults to all roles. */
   visibleRoles?: string[];
   /**
@@ -90,33 +94,6 @@ type RegenerateRpcRow = {
 
 type RegenerationState = 'idle' | 'generating' | 'success';
 
-interface RegenerateButtonProps {
-  isRegenerating: boolean;
-  onClick: () => void;
-  variant?: 'default' | 'outline';
-  label?: string;
-}
-
-function RegenerateButton({
-  isRegenerating,
-  onClick,
-  variant = 'default',
-  label,
-}: RegenerateButtonProps) {
-  return (
-    <Button variant={variant} className="w-full gap-2" onClick={onClick} disabled={isRegenerating}>
-      {isRegenerating ? (
-        <Loader2 className="h-4 w-4 animate-spin" />
-      ) : (
-        <KeyRound className="h-4 w-4" />
-      )}
-      {isRegenerating
-        ? 'Generating new codes…'
-        : (label ?? (variant === 'outline' ? 'Regenerate codes' : 'Generate new codes'))}
-    </Button>
-  );
-}
-
 export function ShowAccessCodesCard({ showId, ...props }: ShowAccessCodesCardProps) {
   return (
     <>
@@ -130,6 +107,7 @@ function ShowAccessCodesCardForShow({
   showId,
   showName,
   showDate,
+  showEndDate,
   visibleRoles,
   passcodes: providedPasscodes,
   initialError = null,
@@ -419,6 +397,9 @@ function ShowAccessCodesCardForShow({
                 : 'Ask the show secretary for the remaining codes.'}
             </AlertDescription>
           </Alert>
+        )}
+        {canRegenerate && rows.some(row => row.role === 'Admin') && (
+          <PrintCodeSheetButton {...{ showId, showName, showDate, showEndDate }} />
         )}
         {/* Hidden QR SVG used by printSlip */}
         {exhibitorUrl && (

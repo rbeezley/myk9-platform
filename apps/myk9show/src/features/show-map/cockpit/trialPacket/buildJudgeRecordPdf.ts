@@ -30,7 +30,7 @@ export function renderJudgeRecordCover(record: JudgeRecord, showName: string): U
   let y = 28;
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(18);
-  doc.text("Judge's record", MARGIN, y);
+  doc.text("Judge's scores", MARGIN, y);
   y += 10;
   doc.setFontSize(14);
   const summary = doc.splitTextToSize(judgeRecordSummary(record), PAGE_WIDTH - MARGIN * 2);

@@ -116,7 +116,7 @@ export const STAGE_2: MockShowStage = {
         },
         {
           id: '11.4',
-          text: 'Send the judge their record of the day.',
+          text: 'Email the judge their scores for the day.',
           shouldSee: 'it arrive at your own address, listing the classes that judge scored.',
         },
         {

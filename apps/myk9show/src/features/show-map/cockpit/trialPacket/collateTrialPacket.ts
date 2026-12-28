@@ -33,19 +33,19 @@ interface PacketClassData {
   scoresOnPaper: boolean | null;
 }
 
-/** The one judge the server lets score this class (`_ringside_judge_in_scope`). */
+/**
+ * The person this class is assigned to, when its assignments name exactly one. Any second name,
+ * whatever its status, is a substitution the printed name might disagree with.
+ */
 function assignedPersonId(row: DbClass): string | null {
   const { judge_assignments: assignments } = row as {
     judge_assignments?: readonly { person_id?: string | null; status?: string | null }[] | null;
   };
-  const ids = new Set(
-    (assignments ?? []).flatMap(item =>
-      item.person_id && (!item.status || item.status === 'confirmed' || item.status === 'invited')
-        ? [item.person_id]
-        : []
-    )
-  );
-  return ids.size === 1 ? [...ids][0]! : null;
+  const named = (assignments ?? []).filter(item => item.person_id);
+  const [first] = named;
+  const onePerson = new Set(named.map(item => item.person_id)).size === 1;
+  const live = !first?.status || first.status === 'confirmed' || first.status === 'invited';
+  return onePerson && live ? (first?.person_id ?? null) : null;
 }
 
 /** One class in a judge's packet. */

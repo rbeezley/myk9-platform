@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 
 import type { CollatedTrialPacket } from './collateTrialPacket';
-import { joinCodeFor, type CoverJoinCodes } from './useCoverJoinCodes';
+import type { CoverJoinCodes } from './useCoverJoinCodes';
 
 export type TrialPacketPdfs =
   | { status: 'building' }
@@ -17,12 +17,11 @@ export function useTrialPacketPdfs(
   showName: string,
   attempt: number,
   /** Null while the judges' codes are still being read: the covers wait for them. */
-  joinCodes: CoverJoinCodes | null,
-  showUsesDeviceScoring: boolean | undefined
+  joinCodes: CoverJoinCodes['codes']
 ): TrialPacketPdfs {
   const [built, setBuilt] = useState<{
     packet: CollatedTrialPacket;
-    joinCodes: CoverJoinCodes;
+    joinCodes: CoverJoinCodes['codes'];
     attempt: number;
     result: TrialPacketPdfs;
   } | null>(null);
@@ -38,7 +37,7 @@ export function useTrialPacketPdfs(
         ]);
         const byJudgeKey = new Map<string, Uint8Array>();
         for (const judge of packet.judges) {
-          const code = joinCodeFor(joinCodes, judge, showUsesDeviceScoring);
+          const code = joinCodes.get(judge.key) ?? null;
           byJudgeKey.set(
             judge.key,
             await buildJudgePacketPdf(packet, judge, showName, undefined, code)
@@ -55,7 +54,7 @@ export function useTrialPacketPdfs(
     return () => {
       superseded = true;
     };
-  }, [packet, showName, attempt, joinCodes, showUsesDeviceScoring]);
+  }, [packet, showName, attempt, joinCodes]);
 
   return built &&
     built.packet === packet &&

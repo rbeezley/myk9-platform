@@ -3,14 +3,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { fetchShowAccessCodes } from '@/components/secretary/fetchShowAccessCodes';
 
-import {
-  JOIN_CODE_WAIT_MS,
-  joinCodeFor,
-  judgesWithoutQr,
-  needsJoinCode,
-  useCoverJoinCodes,
-} from './useCoverJoinCodes';
 import type { TrialPacketJudge } from './collateTrialPacket';
+import { planCoverCodes } from './coverCodes';
+import { JOIN_CODE_WAIT_MS, useCoverJoinCodes } from './useCoverJoinCodes';
 
 vi.mock('@/components/secretary/fetchShowAccessCodes', () => ({ fetchShowAccessCodes: vi.fn() }));
 const fetchCodes = vi.mocked(fetchShowAccessCodes);
@@ -28,9 +23,54 @@ const packetJudge = (
   classes: { judgePersonId: string | null; scoresOnPaper?: boolean | null }[]
 ) =>
   ({
+    key: name?.toLowerCase() ?? 'no-judge',
     judgeName: name,
     classes: classes.map(item => ({ scoresOnPaper: null, ...item })),
   }) as unknown as TrialPacketJudge;
+
+const ROWS = [
+  judgeRow('Sam  Lee', 'p-sam', 'j2222'),
+  { role: 'steward' as const, passcode: 's1111', recoverable: true },
+];
+const sam = packetJudge('Sam Lee', [{ judgePersonId: 'p-sam' }]);
+const planFor = (judge: TrialPacketJudge, show: boolean | undefined = true) =>
+  planCoverCodes([judge], ROWS, show);
+
+describe('planCoverCodes (MYK9-3705)', () => {
+  it("gives a judge their own code, matched by person and the cover's name", () => {
+    expect([...planFor(sam).codes]).toEqual([['sam lee', 'j2222']]);
+  });
+
+  it.each([
+    ['a namesake with another person id', [{ judgePersonId: 'p-other' }]],
+    ['a packet two people share', [{ judgePersonId: 'p-sam' }, { judgePersonId: 'p-other' }]],
+    ['a class with no known assignment', [{ judgePersonId: 'p-sam' }, { judgePersonId: null }]],
+  ])('gives no code to %s', (_case, classes) => {
+    const plan = planFor(packetJudge('Sam Lee', classes));
+    expect(plan.codes.size).toBe(0);
+    expect(plan.missing).toEqual(['Sam Lee']);
+  });
+
+  it("never puts a code under another person's name", () => {
+    const plan = planFor(packetJudge('Former Judge', [{ judgePersonId: 'p-sam' }]));
+    expect(plan.codes.size).toBe(0);
+  });
+
+  it("follows each class's choice over the show's, and needs a known yes", () => {
+    const onPhone = packetJudge('Sam Lee', [{ judgePersonId: 'p-sam', scoresOnPaper: false }]);
+    const onPaper = packetJudge('Sam Lee', [{ judgePersonId: 'p-sam', scoresOnPaper: true }]);
+    expect(planFor(onPhone, false).codes.size).toBe(1);
+    for (const plan of [
+      planFor(onPaper),
+      planFor(sam, false),
+      planCoverCodes([sam], ROWS, undefined),
+    ]) {
+      expect(plan.codes.size).toBe(0);
+      expect(plan.missing).toEqual([]);
+    }
+    expect(planFor(packetJudge(null, [{ judgePersonId: null }])).missing).toEqual([]);
+  });
+});
 
 describe('useCoverJoinCodes (MYK9-3705)', () => {
   // Braces: a returned mock would be run as the teardown.
@@ -42,72 +82,51 @@ describe('useCoverJoinCodes (MYK9-3705)', () => {
     vi.restoreAllMocks();
   });
 
-  it("finds each judge's code by person, never by a shared name", async () => {
-    // Two judges share a name and only one code is readable.
-    fetchCodes.mockResolvedValue({
-      data: [
-        { role: 'steward', passcode: 's1111', recoverable: true },
-        judgeRow('Sam Lee', 'p-sam', 'j2222'),
-      ],
-      error: null,
+  const hook = (show: boolean | undefined = true) =>
+    renderHook(({ setting }) => useCoverJoinCodes('show-1', [sam], setting), {
+      initialProps: { setting: show },
     });
-    const { result } = renderHook(() => useCoverJoinCodes('show-1', true));
-    expect(result.current).toBeNull();
-    await waitFor(() => expect(result.current).not.toBeNull());
-    const codes = result.current!;
 
-    const own = packetJudge('Sam Lee', [{ judgePersonId: 'p-sam' }]);
-    const namesake = packetJudge('Sam Lee', [{ judgePersonId: 'p-other' }]);
-    const merged = packetJudge('Sam Lee', [
-      { judgePersonId: 'p-sam' },
-      { judgePersonId: 'p-other' },
-    ]);
-    const unknown = packetJudge('Sam Lee', [{ judgePersonId: 'p-sam' }, { judgePersonId: null }]);
-    expect(joinCodeFor(codes, own, true)).toBe('j2222');
-    expect(joinCodeFor(codes, namesake, true)).toBeNull();
-    expect(joinCodeFor(codes, merged, true)).toBeNull();
-    expect(joinCodeFor(codes, unknown, true)).toBeNull();
-    expect(judgesWithoutQr(codes, [own, namesake], true)).toEqual(['Sam Lee']);
+  it('waits for the codes, then keeps the same value until a cover would change', async () => {
+    fetchCodes.mockResolvedValue({ data: ROWS, error: null });
+    const { result, rerender } = hook();
+    expect(result.current.codes).toBeNull();
+    await waitFor(() => expect(result.current.codes?.get('sam lee')).toBe('j2222'));
+
+    const first = result.current.codes;
+    rerender({ setting: true });
+    expect(result.current.codes).toBe(first);
+    rerender({ setting: false });
+    expect(result.current.codes).not.toBe(first);
+    expect(result.current.codes?.size).toBe(0);
   });
 
-  it("follows each class's own scoring choice over the show's", () => {
-    const codes = new Map([['p-pat', 'j1111']]);
-    const onPhone = packetJudge('Pat', [{ judgePersonId: 'p-pat', scoresOnPaper: false }]);
-    const onPaper = packetJudge('Pat', [{ judgePersonId: 'p-pat', scoresOnPaper: true }]);
-    // Show on paper, this judge's class switched to a phone.
-    expect(joinCodeFor(codes, onPhone, false)).toBe('j1111');
-    // Show on phones, this judge's class switched to paper: no code, and no note.
-    expect(needsJoinCode(onPaper, true)).toBe(false);
-    expect(joinCodeFor(codes, onPaper, true)).toBeNull();
-    expect(judgesWithoutQr(new Map(), [onPaper], true)).toEqual([]);
-    expect(needsJoinCode(packetJudge(null, [{ judgePersonId: null }]), true)).toBe(false);
-  });
-
-  it('gives an empty set when the codes are refused', async () => {
+  it('gives no codes, and says whose, when they are refused', async () => {
     fetchCodes.mockResolvedValue({ data: null, error: { message: 'no' } });
-    const { result } = renderHook(() => useCoverJoinCodes('show-1', true));
-    await waitFor(() => expect(result.current?.size).toBe(0));
+    const { result } = hook();
+    await waitFor(() => expect(result.current.codes?.size).toBe(0));
+    expect(result.current.missing).toEqual(['Sam Lee']);
   });
 
   it('does not ask while offline', () => {
     vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
-    const { result } = renderHook(() => useCoverJoinCodes('show-1', true));
-    expect(result.current?.size).toBe(0);
+    const { result } = hook();
+    expect(result.current.codes?.size).toBe(0);
     expect(fetchCodes).not.toHaveBeenCalled();
   });
 
   it('stops waiting on a connection that never answers', () => {
     vi.useFakeTimers();
     fetchCodes.mockReturnValue(new Promise(() => {}));
-    const { result } = renderHook(() => useCoverJoinCodes('show-1', true));
-    expect(result.current).toBeNull();
+    const { result } = hook();
+    expect(result.current.codes).toBeNull();
     act(() => void vi.advanceTimersByTime(JOIN_CODE_WAIT_MS));
-    expect(result.current?.size).toBe(0);
+    expect(result.current.codes?.size).toBe(0);
   });
 
-  it('asks for no codes when nothing in the packet is scored on a phone', () => {
-    const { result } = renderHook(() => useCoverJoinCodes('show-1', false));
-    expect(result.current?.size).toBe(0);
+  it('asks for no codes when nothing is scored on a phone', () => {
+    const { result } = hook(false);
+    expect(result.current.codes?.size).toBe(0);
     expect(fetchCodes).not.toHaveBeenCalled();
   });
 });

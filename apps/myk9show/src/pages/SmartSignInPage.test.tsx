@@ -860,6 +860,16 @@ describe('SmartSignInPage', () => {
       expect(startAnonymousRingsideSessionMock).not.toHaveBeenCalled();
     });
 
+    it('holds the code once Start has been sent', async () => {
+      const user = userEvent.setup();
+      validatePasscodeMock.mockResolvedValue(judgeCode);
+      startAnonymousRingsideSessionMock.mockReturnValue(new Promise(() => {}));
+      scan();
+
+      await user.click(await screen.findByRole('button', { name: 'Start' }));
+      expect(screen.getByRole('button', { name: /enter a different code/i })).toBeDisabled();
+    });
+
     it('lets a wrong scan be changed', async () => {
       const user = userEvent.setup();
       validatePasscodeMock.mockResolvedValue(judgeCode);

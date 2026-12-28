@@ -416,6 +416,7 @@ const SmartSignInPage: React.FC<SmartSignInPageProps> = ({ passcodeOnly = false 
             {judge && (
               <ScannedJudgeNote
                 name={judge.name}
+                joining={isLoading}
                 onChangeCode={() => {
                   setCredential('');
                   editCredential();

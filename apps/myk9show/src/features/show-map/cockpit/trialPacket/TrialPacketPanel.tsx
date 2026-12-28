@@ -19,7 +19,7 @@ import { voidPaperworkPrint } from '../paperworkPrintActions';
 import { ChangedSinceNote } from './ChangedSinceNote';
 import { EarlierTrialNote } from './EarlierTrialNote';
 import { useChangedPacket } from './useChangedPacket';
-import { judgesWithoutQr, needsJoinCode, useCoverJoinCodes } from './useCoverJoinCodes';
+import { useCoverJoinCodes } from './useCoverJoinCodes';
 import { AfterShowPanelBody } from './AfterShowPanelBody';
 import { JudgeRecordPanelBody } from './JudgeRecordPanelBody';
 import { JudgeReviewPanelBody } from './JudgeReviewPanelBody';
@@ -191,16 +191,12 @@ function TrialPacketBody({
     state => state.shows.find(candidate => candidate.id === showId)?.usesDeviceScoring
   );
   const usesDeviceScoring = liveUsesDeviceScoring ?? currentShow?.usesDeviceScoring;
-  const joinCodes = useCoverJoinCodes(
-    showId,
-    packet?.judges.some(item => needsJoinCode(item, usesDeviceScoring)) ?? false
-  );
+  const joinCodes = useCoverJoinCodes(showId, packet?.judges ?? [], usesDeviceScoring);
   const pdfs = useTrialPacketPdfs(
     emptyView ? null : packet,
     show?.name ?? '',
     attempt,
-    joinCodes,
-    usesDeviceScoring
+    joinCodes.codes
   );
   const [chosenJudge, setSelected] = useState<string | null>(null);
   // Opened from a judge's menu (MYK9-3662): their packet, until another is chosen.
@@ -225,7 +221,9 @@ function TrialPacketBody({
   const bytes =
     pdfs.status === 'ready' ? (judge ? (pdfs.byJudgeKey.get(judge.key) ?? null) : pdfs.all) : null;
   const printedJudges = judge ? [judge] : (packet?.judges ?? []);
-  const withoutQr = judgesWithoutQr(joinCodes, printedJudges, usesDeviceScoring);
+  const withoutQr = joinCodes.missing.filter(name =>
+    printedJudges.some(item => item.judgeName === name)
+  );
 
   const { frameRef, frameReady } = usePacketFrame(bytes);
 

@@ -23,6 +23,7 @@
  * has no Handler Discrimination and no High Combined Division, and no Buried: ASCA names
  * none of them. Champion is a level of its own, not an element, so it is not listed.
  */
+import { didNotRun } from '@/lib/reports/akcReportAccounting';
 import type { ReportEntry } from '@/lib/reports/types';
 import { buildCombinedAward, isEntered, teamKey } from '@/lib/reports/highInTrial';
 import type { HighInTrialClassLike, HighInTrialModel } from '@/lib/reports/highInTrial';
@@ -105,10 +106,15 @@ export function buildAscaHighInTrial(input: {
     {
       // Level C classes are not elements of the level's HIT, and an ineligible team must
       // neither rank nor hold a level open awaiting a result (§1.10.4, §1.10.5).
-      entries: input.entries.filter(entry => {
-        const key = teamKey(entry);
-        return !inLevelC(entry) && !(key && ineligibleKeys.has(key));
-      }),
+      entries: input.entries
+        .filter(entry => {
+          const key = teamKey(entry);
+          return !inLevelC(entry) && !(key && ineligibleKeys.has(key));
+        })
+        // MYK9-3683: a scored run of a dog that was then withdrawn or pulled qualifies nothing.
+        .map(entry =>
+          entry.isScored && didNotRun(entry) ? { ...entry, resultText: null } : entry
+        ),
       classes: input.classes.filter(cls => !isLevelC(cls.section)),
     },
     { elements: ASCA_HIT_ELEMENTS, minimumElements: 2 }

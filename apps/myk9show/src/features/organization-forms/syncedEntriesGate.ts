@@ -1,15 +1,11 @@
-import { hasShowEntriesSynced } from '@/services/replication/entriesShowSyncState';
+import type { ReportProps } from '@/lib/reports/types';
 
 import type { OfficialPdfReportConfig } from './officialPdfReports';
 
 export const ENTRIES_NOT_SYNCED_MESSAGE =
-  "This show's entries have not finished downloading to this device. Connect to the internet, wait a moment and try again.";
+  "This show's entries have not finished downloading to this device. Stay online, wait a moment, reload the page and try again.";
 
-/** True when the form must not be built yet, because its rows could come from the online read. */
-export async function lacksSyncedEntries(
-  config: OfficialPdfReportConfig,
-  showId: string | undefined
-): Promise<boolean> {
-  if (!config.needsSyncedEntries) return false;
-  return !showId || !(await hasShowEntriesSynced(showId));
+/** True when the form must not be built: some of its rows came from the online fallback read. */
+export function lacksSyncedEntries(config: OfficialPdfReportConfig, props: ReportProps): boolean {
+  return config.needsSyncedEntries === true && props.entries.some(entry => entry.onlineRead);
 }

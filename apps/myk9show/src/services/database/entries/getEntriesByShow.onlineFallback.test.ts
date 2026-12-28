@@ -79,7 +79,8 @@ vi.mock('@/services/database/supabaseClient', () => ({
       select: () => ({
         eq: () => ({
           is: () => ({
-            order: () => Promise.resolve({ data: onlineRows, error: null }),
+            // The show read is paged by keyset (MYK9-3683): order, then range.
+            order: () => ({ range: () => Promise.resolve({ data: onlineRows, error: null }) }),
           }),
         }),
       }),
@@ -216,7 +217,16 @@ describe('getEntriesByShow — cold local replica verifies online', () => {
         entryStatus: 'confirmed',
       },
     ]);
-    onlineRows = [defaultOnlineRow, { id: 'entry-online-2', show_id: 's1', class: { id: 'c1' } }];
+    // Newest first, so the older row comes second.
+    onlineRows = [
+      { ...defaultOnlineRow, created_at: '2026-09-02T00:00:00.000Z' },
+      {
+        id: 'entry-online-2',
+        show_id: 's1',
+        class: { id: 'c1' },
+        created_at: '2026-09-01T00:00:00.000Z',
+      },
+    ];
 
     const result = await getEntriesByShow('s1');
 

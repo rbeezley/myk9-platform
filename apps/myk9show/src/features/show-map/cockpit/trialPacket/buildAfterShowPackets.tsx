@@ -163,7 +163,7 @@ export async function buildAfterShowDocuments(input: AfterShowInput): Promise<Af
       } else {
         const config = getOfficialPdfReportConfig(reportId, withContext);
         if (!config) continue;
-        if (await lacksSyncedEntries(config, input.show.id)) {
+        if (lacksSyncedEntries(config, withContext)) {
           notes.push(`${report.name} is left out. ${ENTRIES_NOT_SYNCED_MESSAGE}`);
           continue;
         }

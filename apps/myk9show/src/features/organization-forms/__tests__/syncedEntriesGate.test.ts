@@ -1,33 +1,25 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
+
+import type { ReportProps } from '@/lib/reports/types';
 
 import { getOfficialPdfReportConfig } from '../officialPdfReports';
 import { lacksSyncedEntries } from '../syncedEntriesGate';
 
-const synced = vi.hoisted(() => vi.fn());
-vi.mock('@/services/replication/entriesShowSyncState', () => ({ hasShowEntriesSynced: synced }));
-
 const config = (reportId: string) => getOfficialPdfReportConfig(reportId, null)!;
+const props = (onlineRead: boolean) =>
+  ({ entries: [{ id: 'e1' }, { id: 'e2', onlineRead }] }) as unknown as ReportProps;
 
 describe('lacksSyncedEntries (MYK9-3683)', () => {
-  beforeEach(() => {
-    synced.mockReset();
-    synced.mockResolvedValue(false);
-  });
-
   it.each([
     'asca-scent-detection-trial-report',
     'asca-scent-detection-trial-roster',
     'asca-scent-detection-gross-receipts',
-  ])('holds back %s until the show has synced', async reportId => {
-    expect(await lacksSyncedEntries(config(reportId), 'show-1')).toBe(true);
-    expect(synced).toHaveBeenCalledWith('show-1');
-
-    synced.mockResolvedValue(true);
-    expect(await lacksSyncedEntries(config(reportId), 'show-1')).toBe(false);
+  ])('holds back %s when any row came from the online read', reportId => {
+    expect(lacksSyncedEntries(config(reportId), props(true))).toBe(true);
+    expect(lacksSyncedEntries(config(reportId), props(false))).toBe(false);
   });
 
-  it('leaves other forms alone', async () => {
-    expect(await lacksSyncedEntries(config('trial-secretary-report'), 'show-1')).toBe(false);
-    expect(synced).not.toHaveBeenCalled();
+  it('leaves other forms alone', () => {
+    expect(lacksSyncedEntries(config('trial-secretary-report'), props(true))).toBe(false);
   });
 });

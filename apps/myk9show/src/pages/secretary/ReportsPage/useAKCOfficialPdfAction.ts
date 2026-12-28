@@ -304,7 +304,7 @@ export function useAKCOfficialPdfAction({
 
     setIsDownloadingOfficialPdf(true);
     try {
-      if (await lacksSyncedEntries(officialPdfConfig, showId)) {
+      if (lacksSyncedEntries(officialPdfConfig, officialPdfProps)) {
         toast.error(ENTRIES_NOT_SYNCED_MESSAGE);
         return;
       }
@@ -330,7 +330,7 @@ export function useAKCOfficialPdfAction({
     } finally {
       setIsDownloadingOfficialPdf(false);
     }
-  }, [officialPdfConfig, officialPdfProps, showId]);
+  }, [officialPdfConfig, officialPdfProps]);
 
   const handleOfficialEntryPdfDownload = useCallback(async () => {
     if (dogId !== 'all' && (!officialEntryPdfDog || !officialEntryPdfValues)) {

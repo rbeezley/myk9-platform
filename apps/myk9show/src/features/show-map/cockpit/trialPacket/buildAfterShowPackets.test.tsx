@@ -8,7 +8,6 @@ import { CLASSES, ENTRIES, SHOW, TRIAL } from './trialPacketFixtures';
 const mocks = vi.hoisted(() => ({
   buildOfficialPdfBytes: vi.fn(),
   buildCertification: vi.fn(),
-  entriesSynced: vi.fn(),
 }));
 
 vi.mock('@/features/organization-forms/officialPdfDownload', () => ({
@@ -16,11 +15,6 @@ vi.mock('@/features/organization-forms/officialPdfDownload', () => ({
 }));
 vi.mock('@/features/organization-forms/akcScentWorkCertificationPage', () => ({
   buildAKCScentWorkCertificationPagePdfBytes: mocks.buildCertification,
-}));
-
-vi.mock('@/services/replication/entriesShowSyncState', async importOriginal => ({
-  ...(await importOriginal<object>()),
-  hasShowEntriesSynced: mocks.entriesSynced,
 }));
 
 import { buildAfterShowDocuments } from './buildAfterShowPackets';
@@ -50,7 +44,6 @@ function input(registryId: string) {
 describe('buildAfterShowDocuments', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mocks.entriesSynced.mockResolvedValue(true);
     mocks.buildOfficialPdfBytes.mockImplementation(async () => onePagePdf());
     mocks.buildCertification.mockImplementation(async () => onePagePdf());
     vi.stubGlobal(
@@ -60,9 +53,12 @@ describe('buildAfterShowDocuments', () => {
   });
 
   it('leaves the ASCA rows-based forms out, with a note, until the entries have synced', async () => {
-    mocks.entriesSynced.mockResolvedValue(false);
+    const rows = input('ASCA');
 
-    const docs = await buildAfterShowDocuments(input('ASCA'));
+    const docs = await buildAfterShowDocuments({
+      ...rows,
+      entries: rows.entries.map(entry => ({ ...entry, online_read: true })),
+    });
 
     expect(docs.formNames).toEqual(['ASCA Scent Detection Post-Event Evaluation']);
     expect(docs.notes.filter(note => note.includes('not finished downloading'))).toHaveLength(2);

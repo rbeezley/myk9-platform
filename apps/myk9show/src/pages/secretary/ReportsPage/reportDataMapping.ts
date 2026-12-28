@@ -133,6 +133,7 @@ function mapReportEntry(
     ...(e.entry_status ? { entryStatus: e.entry_status } : {}),
     ...(e.withdrawal_reason ? { withdrawalReason: e.withdrawal_reason } : {}),
     ...(e.left_before_acceptance === true ? { leftBeforeAcceptance: true } : {}),
+    ...(e.online_read === true ? { onlineRead: true } : {}),
     ...(e.entry_fee != null ? { entryFee: Number(e.entry_fee) } : {}),
     ...(e.payment_status
       ? { paymentStatus: e.payment_status as NonNullable<ReportEntry['paymentStatus']> }

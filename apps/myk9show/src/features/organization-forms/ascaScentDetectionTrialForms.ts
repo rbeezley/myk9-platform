@@ -6,6 +6,7 @@
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from 'pdf-lib';
 
 import {
+  didNotRun,
   isListedOnReport,
   isQualifyingReportEntry,
   reportEntryOutcome,
@@ -94,15 +95,6 @@ function byClassThen(tiebreak: (a: ReportEntry, b: ReportEntry) => number) {
     tiebreak(a, b);
 }
 
-/**
- * Withdrawn, scratched, pulled or absent: whatever score the row still holds is not a run.
- * The qualifying list, the Roster's score columns and High in Trial all answer to this.
- */
-function didNotRun(entry: ReportEntry): boolean {
-  const outcome = reportEntryOutcome(entry);
-  return outcome === 'withdrawn' || outcome === 'absent';
-}
-
 const armbandText = (entry: ReportEntry) => (entry.armband == null ? '' : String(entry.armband));
 
 /** Every qualifying run, one row each. */
@@ -129,10 +121,7 @@ function ascaTrialRosterRows(props: ReportProps): ReportEntry[] {
 /** HIT winner per level, only once the standing is settled (a coin flip is the club's call). */
 function hitMarks(props: ReportProps): Mark[] {
   const model = buildAscaHighInTrial({
-    // A scored row that did not run keeps its place in the level, with no result.
-    entries: props.entries.map(entry =>
-      entry.isScored && didNotRun(entry) ? { ...entry, resultText: null } : entry
-    ),
+    entries: props.entries,
     classes: props.allClasses ?? [],
   });
   return model.levels.flatMap(level => {

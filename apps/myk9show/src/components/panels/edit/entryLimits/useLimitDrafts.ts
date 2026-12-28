@@ -6,6 +6,9 @@ export function useLimitDrafts() {
   const set = useCallback((entries: ReadonlyArray<[string, string]>) => {
     setDrafts(current => new Map([...current, ...entries]));
   }, []);
+  const drop = useCallback((id: string) => {
+    setDrafts(current => new Map([...current].filter(([key]) => key !== id)));
+  }, []);
   const clear = useCallback(() => setDrafts(new Map()), []);
-  return { drafts, set, clear };
+  return { drafts, set, drop, clear };
 }

@@ -127,6 +127,24 @@ describe('Entry limits writes (MYK9-3700)', () => {
     expect(h.saveJudgeDays).not.toHaveBeenCalled();
   });
 
+  it('counts a box put back to its stored number as unchanged, offline too', () => {
+    const view = () => (
+      <StagedCardsHarness>
+        <JudgeDayLimitsGroup showId="s1" />
+      </StagedCardsHarness>
+    );
+    const { rerender } = render(view());
+    type(/Entry limit for Ann on .*7/, '60');
+    type(/Entry limit for Ann on .*7/, '');
+    type('Each judge, each day', '12');
+    type('Each judge, each day', '125');
+
+    h.online = false;
+    h.judgeRows = null;
+    rerender(view());
+    expect(screen.queryByText('Connect to save judge limits.')).not.toBeInTheDocument();
+  });
+
   it('keeps the typed number when the save is refused, and sends it again', async () => {
     h.saveJudgeDays.mockRejectedValueOnce(new Error('denied'));
     render(

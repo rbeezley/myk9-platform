@@ -15,13 +15,13 @@ const DEFAULT_ROW = 'default';
 /** "Judges, per day": the show's number, then each judge once per day they judge. */
 export function JudgeDayLimitsGroup({ showId }: { showId: string }) {
   const { rows, defaultLimit, isOnline, failed, save } = useJudgeDayLimits(showId);
-  const { drafts, set, clear } = useLimitDrafts();
+  const { drafts, set, drop, clear } = useLimitDrafts();
   const defaultDraft = drafts.get(DEFAULT_ROW);
   const defaultText = defaultDraft ?? trialLimitText(defaultLimit);
   const newDefault = defaultDraft === undefined ? defaultLimit : limitTextToSave(defaultDraft);
   const defaultChanged = defaultDraft !== undefined && newDefault !== defaultLimit;
-  // With the rows in hand, a box counts if it differs, and one for a judge-day that is gone drops
-  // out. Without them every typed judge-day stays unsaved.
+  // A draft exists only for a box that differs from what was stored as it was typed, so offline,
+  // with the rows gone, every draft is a real change. With them, a removed judge-day drops out.
   const changedDays = rows
     ? changedLimits(drafts, new Map(rows.map(row => [row.key, row.own])))
     : [...drafts.keys()].filter(key => key !== DEFAULT_ROW);
@@ -49,6 +49,12 @@ export function JudgeDayLimitsGroup({ showId }: { showId: string }) {
     },
   });
 
+  // A box put back to its stored number is not a change.
+  const type = (key: string, text: string, stored: number | null) => {
+    if (limitTextToSave(text) === stored) drop(key);
+    else set([[key, text]]);
+  };
+
   const dates = [...new Set((rows ?? []).map(row => row.date))];
   return (
     <LimitGroup title="Judges, per day" id={JUDGE_LIMITS_HEADING_ID} cardRef={cardRef}>
@@ -66,7 +72,7 @@ export function JudgeDayLimitsGroup({ showId }: { showId: string }) {
         value={defaultText}
         placeholder=""
         disabled={!isOnline || defaultLimit === null}
-        onChange={text => set([[DEFAULT_ROW, text]])}
+        onChange={text => type(DEFAULT_ROW, text, defaultLimit)}
       />
       {isOnline && !failed && !rows && (
         <p className="py-2 text-sm text-muted-foreground">Loading judge limits…</p>
@@ -90,7 +96,7 @@ export function JudgeDayLimitsGroup({ showId }: { showId: string }) {
                 value={drafts.get(row.key) ?? trialLimitText(row.own)}
                 placeholder={defaultText}
                 disabled={!isOnline}
-                onChange={text => set([[row.key, text]])}
+                onChange={text => type(row.key, text, row.own)}
               />
             ))}
         </div>

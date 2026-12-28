@@ -35,9 +35,9 @@ export interface UseReportDataOptions {
  * default `networkMode: 'online'` PAUSES a query offline without ever calling
  * it, so on a cold offline load the replica was never read and every report
  * was refused although the rows were on the device. 'always' lets the read run;
- * a replica that has never synced still cannot pass for an empty report,
- * because the read services verify an empty local result online and fail when
- * they cannot (`errorOnOnlineVerificationFailure`), which surfaces as `error`.
+ * a replica that has never synced still cannot pass for an empty report: the
+ * read verifies it online, and `syncedReportRows` refuses any online row, which
+ * surfaces as `error`.
  * Same shape as useAtShowClassList / useHasAnyEntryForShow.
  */
 const REPLICA_READ_OPTIONS = {

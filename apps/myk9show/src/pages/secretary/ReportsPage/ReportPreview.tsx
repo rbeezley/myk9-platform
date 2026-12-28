@@ -383,8 +383,8 @@ export function ReportPreview({
       >
         <p>We could not load the report data.</p>
         <p className="max-w-prose text-sm">
-          If you are offline, this show may not be downloaded to this device yet. Connect once to
-          download it, and it will print offline after that.
+          This show may not have finished downloading to this device. Stay online, wait a moment and
+          try again. Once it has downloaded, it prints offline too.
         </p>
         {onRetry && (
           <Button type="button" variant="outline" onClick={onRetry}>

@@ -127,8 +127,6 @@ export interface ReportEntry {
    * number (`awaiting_registration_number`, read through `isHeldEntry`). Absent
    * otherwise. The catalog leaves such entries out.
    */
-  /** MYK9-3683: from the online fallback read; see `ReportDbEntry.online_read`. */
-  onlineRead?: boolean;
   awaitingRegistrationNumber?: boolean;
   /** `entries.withdrawal_reason_code`: `in_season` (AIS) or `judge_change` (AJC). */
   withdrawalReasonCode?: string | null;
@@ -143,7 +141,7 @@ export interface ReportEntry {
  * relation with the registration rows needed for registry-specific paperwork.
  */
 export type ReportDbEntry = DbEntry & {
-  /** MYK9-3683: set by the online fallback read, which carries no results. */
+  /** MYK9-3683: set by the online fallback read, which carries no results; never printed. */
   online_read?: boolean;
   dog?: {
     id?: string;

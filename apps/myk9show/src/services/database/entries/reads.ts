@@ -153,7 +153,7 @@ async function postgrestGetAllEntries() {
 }
 
 async function postgrestGetEntriesByShow(showId: string) {
-  // MYK9-3683: paged past `max_rows`; the event-wide Gross Receipts counts these rows as money.
+  // MYK9-3683: paged past `max_rows`.
   const rows = await readAllEntryPages(
     () =>
       supabase
@@ -199,7 +199,7 @@ async function postgrestGetEntriesByShow(showId: string) {
 
 /**
  * MYK9-3683: marks rows that came from the online read, which carries no results and no
- * left-before-acceptance flag, so a form that needs them can refuse to print.
+ * left-before-acceptance flag, so nothing prints from them (`requireSyncedReportRows`).
  */
 async function markOnlineRead<R extends { data: object[] | null }>(read: Promise<R>): Promise<R> {
   const result = await read;
@@ -274,7 +274,6 @@ const TRIAL_ENTRIES_SELECT = `
     `;
 
 async function postgrestGetEntriesByTrial(trialId: string) {
-  // MYK9-639: the trial-scoped Financial Report sums this one.
   // MYK9-767: paged past `max_rows` (see readAllEntryPages).
   const rows = await readAllEntryPages(
     withLink =>

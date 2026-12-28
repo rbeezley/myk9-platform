@@ -15,6 +15,7 @@ import type { ReportDbEntry } from '@/lib/reports/types';
 import type { DbClass, DbTrial } from '@/types/database-mappings';
 import { getEntriesByShowFromReplication } from '@/services/database/entries';
 import { waitForFirstShowSync } from '@/services/database/entries/waitForFirstShowSync';
+import { syncedReportRows } from './readReportEntries';
 import { applyReportHydration } from './reportEntryHydration';
 import { usePrintedSheetHydration } from './usePrintedSheetHydration';
 import { useHandlerPeopleRevisionChange, useReplicaNotices } from './useReplicaNotices';
@@ -102,11 +103,7 @@ export function usePrintedSheetEntries(showId: string) {
       // A later notice replaced this read while it waited; only the newest one reads.
       // Not `throwIfAborted`: Safari 14.1 to 15.3, which the build targets, lacks it.
       if (signal.aborted) throw abortReason(signal);
-      const readRows = async () => {
-        const { data, error } = await getEntriesByShowFromReplication(showId);
-        if (error) throw error;
-        return (data ?? []) as ReportDbEntry[];
-      };
+      const readRows = async () => syncedReportRows(await getEntriesByShowFromReplication(showId));
       let revision = getHandlerPeopleHydrationRevision();
       let rows = await readRows();
       while (getHandlerPeopleHydrationRevision() > revision) {

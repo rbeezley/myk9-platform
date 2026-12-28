@@ -56,6 +56,12 @@ const PLACEHOLDER: Record<DurationKind, string> = { search: '0:00.00', max: 'm:s
 
 const mmss = (seconds: number) => formatDuration(seconds, 'max');
 
+/** A floor of 1 second is a ceiling-only rule (ASCA, MYK9-3682): name only the limit broken. */
+function outOfRangeMessage(seconds: number, { low, high }: { low: number; high: number }): string {
+  if (low > 1) return `Must be between ${mmss(low)} and ${mmss(high)}.`;
+  return seconds > high ? `Must be ${mmss(high)} or less.` : 'Must be more than zero.';
+}
+
 /** What the field holds for a parse of `text`. */
 function storedFor(text: string, result: DurationResult): string {
   if (result.ok) return result.formatted;
@@ -162,10 +168,7 @@ export const DurationInput: React.FC<DurationInputProps> = ({
   } else if (outOfRange && range) {
     hint = (
       <p role="alert" className="text-sm text-destructive" data-testid="duration-error">
-        {/* A floor of 1 second is a ceiling-only rule (ASCA, MYK9-3682). */}
-        {range.low <= 1
-          ? `Must be ${mmss(range.high)} or less.`
-          : `Must be between ${mmss(range.low)} and ${mmss(range.high)}.`}
+        {outOfRangeMessage(result.seconds, range)}
       </p>
     );
   } else if (result.ok && text.trim() !== result.formatted) {

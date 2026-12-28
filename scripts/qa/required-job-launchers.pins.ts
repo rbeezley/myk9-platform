@@ -233,7 +233,7 @@ export const PINNED_SCRIPTS: readonly PinnedScript[] = [
     pkgDir: '.',
     script: 'qa:deploy-picker:test',
     command:
-      'vitest run scripts/qa/pick-deploy-commit.test.ts scripts/qa/deploy-live-guard.test.ts scripts/qa/verify-production.test.ts scripts/qa/vercel-deploy-prebuilt.test.ts',
+      'vitest run scripts/qa/pick-deploy-commit.test.ts scripts/qa/deploy-live-guard.test.ts scripts/qa/verify-production.test.ts scripts/qa/vercel-deploy-prebuilt.test.ts scripts/qa/practice-deploy-guard.test.ts',
   },
   {
     pkgDir: '.',

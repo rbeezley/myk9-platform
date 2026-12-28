@@ -1,0 +1,139 @@
+name: Deploy practice site
+
+# MYK9-3710: publishes a green main commit to dev.myk9show.com, the practice
+# site testers use. On demand only. Separate from Deploy myK9Show so nothing
+# here can change how production is published.
+#
+#   gh workflow run deploy-practice-site.yml                       # newest green main
+#   gh workflow run deploy-practice-site.yml -f commit_sha=<sha>   # a specific commit
+#
+# The owner sets up once: the GitHub environment `development` with the secrets
+# and variables read below, and the domain dev.myk9show.com on the Vercel
+# project with a Deployment Protection Exception. It builds as a Vercel preview
+# and never publishes to production; scripts/qa/practice-deploy-guard.ts refuses
+# a build that could reach the production database or take real money.
+
+on:
+  workflow_dispatch:
+    inputs:
+      commit_sha:
+        description: Full 40-character main commit SHA (blank = newest main commit with a green CI run)
+        required: false
+        type: string
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: deploy-practice-site
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Build and deploy to the practice site
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment:
+      name: development
+      url: https://dev.myk9show.com
+    env:
+      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      VERCEL_CLI: vercel@59
+      PRACTICE_SUPABASE_REF: ${{ vars.PRACTICE_SUPABASE_REF }}
+      VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+      VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
+      VITE_TURNSTILE_SITE_KEY: ${{ vars.VITE_TURNSTILE_SITE_KEY }}
+      VITE_VAPID_PUBLIC_KEY: ${{ vars.VITE_VAPID_PUBLIC_KEY }}
+      VITE_STRIPE_PRICE_MONTHLY: ${{ vars.VITE_STRIPE_PRICE_MONTHLY }}
+      VITE_STRIPE_PRICE_ANNUAL: ${{ vars.VITE_STRIPE_PRICE_ANNUAL }}
+      VITE_PUBLIC_URL: https://dev.myk9show.com
+      VITE_SITE_ENV: practice
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Resolve and validate the commit
+        id: pick
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REQUESTED_SHA: ${{ inputs.commit_sha }}
+        run: |
+          set -euo pipefail
+          git fetch origin main --no-tags
+          bash scripts/qa/pick-deploy-commit.sh
+
+      # The guard comes from THIS workflow's revision, not the commit being
+      # published, which may predate it.
+      - name: Check out the commit
+        env:
+          COMMIT_SHA: ${{ steps.pick.outputs.commit_sha }}
+        run: |
+          set -euo pipefail
+          cp scripts/qa/practice-deploy-guard.ts "$RUNNER_TEMP/practice-deploy-guard.ts"
+          git checkout --detach "$COMMIT_SHA"
+
+      - uses: pnpm/action-setup@v6
+        with:
+          run_install: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22.23.4'
+
+      - name: Pull preview project settings
+        run: pnpm dlx "$VERCEL_CLI" pull --yes --environment=preview --token="$VERCEL_TOKEN"
+
+      # The test key is only for this step: the guard asks Stripe about the prices.
+      - name: Refuse anything but the development settings
+        env:
+          STRIPE_TEST_SECRET_KEY: ${{ secrets.STRIPE_TEST_SECRET_KEY }}
+        run: |
+          node --experimental-strip-types --disable-warning=MODULE_TYPELESS_PACKAGE_JSON \
+            "$RUNNER_TEMP/practice-deploy-guard.ts" env .vercel/.env.preview.local
+
+      - name: Build
+        run: pnpm dlx "$VERCEL_CLI" build --token="$VERCEL_TOKEN"
+
+      - name: Refuse a build that could reach production
+        run: |
+          node --experimental-strip-types --disable-warning=MODULE_TYPELESS_PACKAGE_JSON \
+            "$RUNNER_TEMP/practice-deploy-guard.ts" output .vercel/output
+
+      - name: Stamp the build with its commit
+        env:
+          COMMIT_SHA: ${{ steps.pick.outputs.commit_sha }}
+        run: printf '%s\n' "$COMMIT_SHA" >.vercel/output/static/build-sha.txt
+
+      # The server functions read their settings when they run, not from the
+      # build, so this deployment carries its own.
+      - name: Deploy the prebuilt output
+        id: deploy
+        run: |
+          set -euo pipefail
+          url="$(pnpm dlx "$VERCEL_CLI" deploy --prebuilt --yes --token="$VERCEL_TOKEN" \
+            --env VITE_SUPABASE_URL="$VITE_SUPABASE_URL" \
+            --env VITE_SUPABASE_ANON_KEY="$VITE_SUPABASE_ANON_KEY" \
+            --env VITE_PUBLIC_URL="$VITE_PUBLIC_URL" | tail -n 1)"
+          [[ "$url" =~ ^https://[A-Za-z0-9.-]+\.vercel\.app$ ]] || { echo "no deployment URL from vercel deploy" >&2; exit 1; }
+          echo "url=$url" >>"$GITHUB_OUTPUT"
+
+      - name: Point dev.myk9show.com at it
+        env:
+          DEPLOYMENT_URL: ${{ steps.deploy.outputs.url }}
+        run: pnpm dlx "$VERCEL_CLI" alias set "$DEPLOYMENT_URL" dev.myk9show.com --scope="$VERCEL_ORG_ID" --token="$VERCEL_TOKEN"
+
+      # Fails until the Deployment Protection Exception is in place: testers
+      # would meet Vercel's login.
+      - name: Verify the practice site serves this commit, out of search
+        env:
+          COMMIT_SHA: ${{ steps.pick.outputs.commit_sha }}
+        run: |
+          set -euo pipefail
+          served="$(curl --fail --silent --show-error --retry 5 --retry-delay 10 --dump-header headers.txt https://dev.myk9show.com/build-sha.txt)"
+          [[ "$served" == "$COMMIT_SHA" ]] || { echo "dev.myk9show.com does not serve $COMMIT_SHA" >&2; exit 1; }
+          grep -qi '^x-robots-tag:.*noindex' headers.txt || { echo "dev.myk9show.com is not marked noindex" >&2; exit 1; }
+          echo "- Practice site serves \`$COMMIT_SHA\`" >>"$GITHUB_STEP_SUMMARY"

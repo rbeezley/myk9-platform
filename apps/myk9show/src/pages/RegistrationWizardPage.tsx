@@ -318,11 +318,7 @@ function RegistrationWizardContent({ onStartAnother }: { onStartAnother: () => v
                     steps={steps}
                     currentStep={currentStep}
                     completedSteps={completedSteps}
-                    onStepClick={step =>
-                      step > currentStep
-                        ? addressPrompt.gate(() => handleStepClick(step))
-                        : handleStepClick(step)
-                    }
+                    onStepClick={handleStepClick}
                     trailing={
                       !isLastStep && !isStaff ? (
                         <DraftIndicator hasUnsavedChanges={!!hasUnsavedChanges} />

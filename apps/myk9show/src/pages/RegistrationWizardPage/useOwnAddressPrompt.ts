@@ -1,9 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 
 /**
- * MYK9-3676: going forward from the Dogs step opens the address popup first when the
+ * MYK9-3676: Next on the Dogs step opens the address popup first when the
  * exhibitor's address is incomplete, then goes on once it is saved. Closing the
  * popup leaves them on the step.
+ *
+ * Only Next asks. A jump on the step bar (back to Dogs, another dog, forward
+ * again) is left alone: the class step blocks AKC classes and opens this same
+ * popup from "Fix address".
  */
 export function useOwnAddressPrompt({ asking, onNext }: { asking: boolean; onNext: () => void }) {
   const [open, setOpen] = useState(false);
@@ -22,15 +26,11 @@ export function useOwnAddressPrompt({ asking, onNext }: { asking: boolean; onNex
     onNext();
   });
 
-  /** Runs a forward move, or asks for the address first. */
-  const gate = (move: () => void) => {
-    if (asking) show(true);
-    else move();
-  };
-
   return {
-    gate,
-    next: () => gate(onNext),
+    next: () => {
+      if (asking) show(true);
+      else onNext();
+    },
     dialog: {
       open,
       onClose: () => show(false),

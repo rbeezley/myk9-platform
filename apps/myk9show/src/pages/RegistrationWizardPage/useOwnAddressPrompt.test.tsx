@@ -39,14 +39,6 @@ describe('useOwnAddressPrompt', () => {
     expect(onNext).not.toHaveBeenCalled();
   });
 
-  it('holds a jump ahead on the step bar until the address is in', () => {
-    const { result } = setup(true);
-    const jump = vi.fn();
-    act(() => result.current.gate(jump));
-    expect(jump).not.toHaveBeenCalled();
-    expect(result.current.dialog.open).toBe(true);
-  });
-
   it('does not move on when a slow save lands after the popup was closed', () => {
     const { result, rerender, onNext } = setup(true);
     act(() => result.current.next());

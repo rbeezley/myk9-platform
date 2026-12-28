@@ -213,6 +213,22 @@ describe('Show Desk grouped by judge (MYK9-3662)', () => {
     expect(screen.getAllByRole('checkbox', { name: 'Select Buried Excellent' })).toHaveLength(2);
   });
 
+  // MYK9-3698: the link used to leave the page at its top, with the judge list off screen.
+  it('brings the schedule into view for the Edit show link, and not for a plain grouping', () => {
+    const scrollIntoView = vi.fn();
+    const original = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = scrollIntoView;
+    try {
+      renderView('?group=judge').unmount();
+      expect(scrollIntoView).not.toHaveBeenCalledWith({ block: 'start' });
+
+      renderView('?select=classes&group=judge');
+      expect(scrollIntoView).toHaveBeenCalledWith({ block: 'start' });
+    } finally {
+      Element.prototype.scrollIntoView = original;
+    }
+  });
+
   it('offers no assigning or menus to a viewer who cannot manage the show', () => {
     render(<SecretaryCockpit snapshot={snapshot} canManageShow={false} onCommand={vi.fn()} />, {
       initialRoute: '/shows/show-1?group=judge',

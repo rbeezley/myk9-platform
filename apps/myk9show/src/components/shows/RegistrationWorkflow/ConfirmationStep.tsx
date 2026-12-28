@@ -43,6 +43,7 @@ import { sendRegistrationConfirmationEmail } from './sendRegistrationConfirmatio
 import { formatConfirmationNumberLabel } from '@/features/registration/confirmationNumberDisplay';
 import { EntrySubmissionOutcomeAlert } from './EntrySubmissionOutcomeAlert';
 import {
+  countUnconfirmedWaitlistOutcomes,
   filterClassSelectionsToCreatedOutcomes,
   getCreatedOutcomeTotalFees,
   hasCreatedEntryOutcome,
@@ -85,6 +86,7 @@ export const ConfirmationStep: React.FC<ConfirmationStepProps> = ({
   );
   const receiptSelectedDogs = receiptClassSelections.map(selection => selection.dogId);
   const receiptTotalFees = getCreatedOutcomeTotalFees(entryOutcomes, totalFees);
+  const hasCreatedOutcome = hasCreatedEntryOutcome(entryOutcomes);
 
   // Idempotency guards for the "Email Confirmation" action. `sendInFlightRef`
   // blocks a second send while the first request is still pending (the React
@@ -143,6 +145,7 @@ export const ConfirmationStep: React.FC<ConfirmationStepProps> = ({
       paymentMethod,
       paymentStatus,
       entryStatus,
+      showPayment: hasCreatedOutcome,
       generatedAt: new Date().toLocaleString(),
     };
   }, [
@@ -157,6 +160,7 @@ export const ConfirmationStep: React.FC<ConfirmationStepProps> = ({
     paymentMethod,
     paymentStatus,
     entryStatus,
+    hasCreatedOutcome,
   ]);
 
   const handleDownloadReceipt = useCallback(() => {
@@ -261,7 +265,6 @@ export const ConfirmationStep: React.FC<ConfirmationStepProps> = ({
   const heroCopy = getConfirmationHeroCopy(entryStatus, paymentStatus, paymentMethod);
   const { createdCount: createdOutcomeCount, waitlistedCount: waitlistedOutcomeCount } =
     summarizeEntrySubmissionOutcomes(entryOutcomes);
-  const hasCreatedOutcome = hasCreatedEntryOutcome(entryOutcomes);
   const everyOutcomeDenied =
     entryOutcomes !== undefined &&
     entryOutcomes.length > 0 &&
@@ -280,13 +283,16 @@ export const ConfirmationStep: React.FC<ConfirmationStepProps> = ({
         : workflowMode === 'exhibitor'
           ? heroCopy.title
           : 'Mail-in entry submitted';
-  const heroDescription = everyOutcomeDenied
-    ? 'The selected classes were full and did not have an available waitlist place.'
-    : onlyWaitlisted
-      ? 'No payment is due unless a spot is offered.'
-      : nothingCreated
-        ? 'Some selections joined the waitlist. No payment is due unless a spot is offered.'
-        : heroCopy.description;
+  const unconfirmed = nothingCreated && countUnconfirmedWaitlistOutcomes(entryOutcomes) > 0;
+  const heroDescription = unconfirmed
+    ? 'A waitlist spot could not be confirmed. Check the Waitlist tab.'
+    : everyOutcomeDenied
+      ? 'The selected classes were full and did not have an available waitlist place.'
+      : onlyWaitlisted
+        ? 'No payment is due unless a spot is offered.'
+        : nothingCreated
+          ? 'Some selections joined the waitlist. No payment is due unless a spot is offered.'
+          : heroCopy.description;
   const isRecorded =
     onlyWaitlisted || (hasCreatedOutcome && isRegistrationRecorded(entryStatus, paymentStatus));
   const HeroIcon =
@@ -353,48 +359,49 @@ export const ConfirmationStep: React.FC<ConfirmationStepProps> = ({
         entryStatus={entryStatus}
       />
 
-      {/* Payment Summary */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base flex items-center gap-2">
-            <CreditCard className="h-4 w-4" />
-            Payment Summary
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="space-y-2">
-            <div className="flex justify-between">
-              <span>Total Fees:</span>
-              <span className="font-semibold">${receiptTotalFees.toFixed(2)}</span>
-            </div>
-            <div className="flex justify-between">
-              <span>Payment Method:</span>
-              <span>{getPaymentMethodDisplay(paymentMethod)}</span>
-            </div>
-            <div className="flex justify-between items-center">
-              <span>Payment Status:</span>
-              {/* One tokenized source for payment-status chips. This used to be
+      {/* Payment Summary: nothing entered, nothing to pay (MYK9-3670). */}
+      {hasCreatedOutcome && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base flex items-center gap-2">
+              <CreditCard className="h-4 w-4" />
+              Payment Summary
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-2">
+              <div className="flex justify-between">
+                <span>Total Fees:</span>
+                <span className="font-semibold">${receiptTotalFees.toFixed(2)}</span>
+              </div>
+              <div className="flex justify-between">
+                <span>Payment Method:</span>
+                <span>{getPaymentMethodDisplay(paymentMethod)}</span>
+              </div>
+              <div className="flex justify-between items-center">
+                <span>Payment Status:</span>
+                {/* One tokenized source for payment-status chips. This used to be
                   variant="default" (bg-primary) with text-success layered on
                   top, which put green-800 on brand orange at 1.22:1. */}
-              <Badge variant="outline" className={getPaymentStatusBadgeColor(paymentStatus)}>
-                {getPaymentStatusDisplay(paymentStatus)}
-              </Badge>
+                <Badge variant="outline" className={getPaymentStatusBadgeColor(paymentStatus)}>
+                  {getPaymentStatusDisplay(paymentStatus)}
+                </Badge>
+              </div>
+              {(paymentStatus === PaymentStatus.PENDING ||
+                paymentStatus === PaymentStatus.REFUNDED) &&
+                (paymentMethod === 'check' || paymentMethod === 'cash') && (
+                  <Alert>
+                    <AlertCircle className="h-4 w-4" />
+                    <AlertDescription className="text-sm">
+                      {paymentStatus === PaymentStatus.PENDING && 'Payment is due at the show.'}
+                      {paymentStatus === PaymentStatus.REFUNDED && 'Payment has been refunded.'}
+                    </AlertDescription>
+                  </Alert>
+                )}
             </div>
-            {(paymentStatus === PaymentStatus.PENDING ||
-              paymentStatus === PaymentStatus.REFUNDED) &&
-              hasCreatedOutcome &&
-              (paymentMethod === 'check' || paymentMethod === 'cash') && (
-                <Alert>
-                  <AlertCircle className="h-4 w-4" />
-                  <AlertDescription className="text-sm">
-                    {paymentStatus === PaymentStatus.PENDING && 'Payment is due at the show.'}
-                    {paymentStatus === PaymentStatus.REFUNDED && 'Payment has been refunded.'}
-                  </AlertDescription>
-                </Alert>
-              )}
-          </div>
-        </CardContent>
-      </Card>
+          </CardContent>
+        </Card>
+      )}
 
       {/* Secretary Management Tools */}
       <RegistrationManagementPanel
@@ -407,6 +414,7 @@ export const ConfirmationStep: React.FC<ConfirmationStepProps> = ({
         entryStatus={entryStatus}
         paymentStatus={paymentStatus}
         paymentMethod={paymentMethod}
+        showPayment={hasCreatedOutcome}
         armbandAssignments={armbandAssignments}
         onDownloadReceipt={handleDownloadReceipt}
         onSendEmail={handleSendEmail}

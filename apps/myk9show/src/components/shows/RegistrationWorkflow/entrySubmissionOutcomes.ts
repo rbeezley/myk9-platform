@@ -36,6 +36,8 @@ export const WAITLIST_CLOSED_DENIAL_REASON = 'wait list has closed';
 export const WAITLIST_SECRETARY_ONLY_REASON = 'desk waitlist needs a show secretary';
 export const ALREADY_WAITLISTED_REASON = 'dog already holds a waitlist spot from an account';
 export const NOT_WAITLISTED_REASON = 'desk waitlist join failed';
+/** MYK9-3670: no answer came back, so the spot may or may not have been saved. */
+export const WAITLIST_UNCONFIRMED_REASON = 'desk waitlist join unconfirmed';
 /** MYK9-980: the server's copy of the class step's re-entry rule (MYK9-982). */
 const WITHDRAWN_FROM_CLASS_DENIAL_REASON = 'dog was withdrawn or pulled from this class';
 
@@ -64,7 +66,17 @@ export function getEntrySubmissionDenialMessage(outcome: EntrySubmissionOutcome)
     return 'was not added to the waitlist. Use Add entry to try again.';
   }
 
+  if (outcome.denialReason === WAITLIST_UNCONFIRMED_REASON) {
+    return 'may or may not be on the waitlist, because no answer came back. Check the Waitlist tab.';
+  }
+
   return 'could not be entered because the class is full.';
+}
+
+export function countUnconfirmedWaitlistOutcomes(
+  outcomes: EntrySubmissionOutcome[] | undefined
+): number {
+  return (outcomes ?? []).filter(o => o.denialReason === WAITLIST_UNCONFIRMED_REASON).length;
 }
 
 export function hasCreatedEntryOutcome(outcomes: EntrySubmissionOutcome[] | undefined): boolean {

@@ -1,5 +1,5 @@
 /**
- * MYK9-3666: the server's spots left as staff are held to them, for the class step of Add entry.
+ * MYK9-3666: the server's spots left as staff are held to them, for the class and Payment steps of Add entry.
  * `useClassAvailability` names one judge per class and the online figure; a staff entry is held to
  * every judge and may use the spots reserved for mail-in entries. Nested under the availability key
  * so whatever refreshes that refreshes this.
@@ -18,8 +18,14 @@ export interface StaffCapacity {
 export function useStaffCapacity(
   showId: string,
   enabled: boolean
-): { capacity: StaffCapacity | undefined; isLoading: boolean; isFetching: boolean } {
-  const { data, isError, isLoading, isFetching } = useQuery({
+): {
+  capacity: StaffCapacity | undefined;
+  isLoading: boolean;
+  isFetching: boolean;
+  failed: boolean;
+  retry: () => void;
+} {
+  const { data, isError, isLoading, isFetching, refetch } = useQuery({
     queryKey: [...classAvailabilityQueryKey(showId), 'staff'],
     queryFn: async () => {
       const rows = await fetchJudgeDayAvailability(showId);
@@ -33,5 +39,11 @@ export function useStaffCapacity(
     staleTime: 0,
   });
   // A failed read keeps the last answer in the cache; that answer is no longer known to be true.
-  return { capacity: isError ? undefined : data, isLoading, isFetching };
+  return {
+    capacity: isError ? undefined : data,
+    isLoading,
+    isFetching,
+    failed: isError,
+    retry: () => void refetch(),
+  };
 }

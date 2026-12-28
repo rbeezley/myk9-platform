@@ -4,6 +4,7 @@ import type { EntrySubmissionOutcome } from '@/services/database/entries';
 import { useDogStoreCompat } from '@/hooks/useDogStoreCompat';
 import { useClassStoreCompat } from '@/hooks/useClassStoreCompat';
 import {
+  countUnconfirmedWaitlistOutcomes,
   getEntrySubmissionDenialMessage,
   summarizeEntrySubmissionOutcomes,
 } from './entrySubmissionOutcomes';
@@ -20,6 +21,8 @@ export function EntrySubmissionOutcomeAlert({ outcomes }: EntrySubmissionOutcome
   const waitlisted = outcomes.filter(outcome => outcome.outcome === 'waitlisted');
   const denied = outcomes.filter(outcome => outcome.outcome === 'denied');
   const { createdCount, deniedCount, overrideCount } = summarizeEntrySubmissionOutcomes(outcomes);
+  const unconfirmedCount = countUnconfirmedWaitlistOutcomes(outcomes);
+  const refusedCount = deniedCount - unconfirmedCount;
   const selectionLabel = (outcome: EntrySubmissionOutcome) => {
     const dog = dogs.find(candidate => candidate.id === outcome.dogId);
     const entryClass = classes.find(candidate => candidate.id === outcome.classId);
@@ -45,8 +48,11 @@ export function EntrySubmissionOutcomeAlert({ outcomes }: EntrySubmissionOutcome
             {`${waitlisted.length} ${waitlisted.length === 1 ? 'selection joined' : 'selections joined'} the waitlist. Payment is not due unless a spot is offered.`}
           </p>
         )}
-        {deniedCount > 0 && (
-          <p>{`${deniedCount} ${deniedCount === 1 ? 'selection could' : 'selections could'} not be entered.`}</p>
+        {refusedCount > 0 && (
+          <p>{`${refusedCount} ${refusedCount === 1 ? 'selection could' : 'selections could'} not be entered.`}</p>
+        )}
+        {unconfirmedCount > 0 && (
+          <p>{`${unconfirmedCount} waitlist ${unconfirmedCount === 1 ? 'spot' : 'spots'} could not be confirmed.`}</p>
         )}
         {waitlisted.map(outcome => (
           <p key={`${outcome.dogId}:${outcome.classId}:waitlisted`}>

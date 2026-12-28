@@ -1,4 +1,4 @@
--- MYK9-3686 (migration 20261228035700): an ASCA dog may not hold a Level C class and a class of
+-- MYK9-3686 (migration 20261228052300): an ASCA dog may not hold a Level C class and a class of
 -- another level in one trial.
 --
 -- One published ASCA show with two trials, plus a UKC show with the same class shapes.

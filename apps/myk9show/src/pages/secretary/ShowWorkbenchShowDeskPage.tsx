@@ -149,6 +149,7 @@ function ShowWorkbenchShowDeskBody() {
             showId={currentShow.id}
             showName={currentShow.name}
             showDate={currentShow.startDate}
+            showEndDate={currentShow.endDate}
             canLoadCodes
             canRegenerate
             inPanel

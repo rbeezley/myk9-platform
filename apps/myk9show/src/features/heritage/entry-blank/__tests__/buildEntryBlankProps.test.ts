@@ -346,6 +346,22 @@ describe('buildEntryBlankProps — pre-filled mode', () => {
     expect(unregistered.dog.missingRegistration).toBe(true);
   });
 
+  it('raises no missing-registration warning on an ASCA form (MYK9-3684)', () => {
+    const asca = buildEntryBlankProps({
+      show: SHOW,
+      trials: TRIALS.map(trial => ({ ...trial, registry_id: 'ASCA' })),
+      classes: CLASSES,
+      judges: JUDGES,
+      club: CLUB,
+      secretary: SECRETARY,
+      entry: ENTRY,
+      dog: { ...DOG, registrations: [] },
+      handler: HANDLER,
+    });
+    expect(asca.dog.registrationNumber).toBeNull();
+    expect(asca.dog.missingRegistration).toBe(false);
+  });
+
   it('populates owner from handler fixture', () => {
     expect(props.owner.ownerName).toBe('Sarah Nakamura');
     expect(props.owner.email).toBe('sarah@example.com');

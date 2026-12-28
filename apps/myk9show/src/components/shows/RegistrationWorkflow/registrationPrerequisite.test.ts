@@ -53,6 +53,19 @@ describe('getRegistrationPrerequisite', () => {
     ).toMatchObject({ allowed: false });
   });
 
+  it('asks an ASCA dog for no number, exhibitor or staff (MYK9-3684)', () => {
+    for (const managerExemption of [false, true]) {
+      expect(
+        getRegistrationPrerequisite({
+          ...baseInput,
+          registryId: 'ASCA',
+          registrations: [],
+          managerExemption,
+        })
+      ).toEqual({ allowed: true, puppyException: false, message: null });
+    }
+  });
+
   it('does not accept a registration from a different organization', () => {
     expect(getRegistrationPrerequisite({ ...baseInput, registryId: 'UKC' })).toMatchObject({
       allowed: false,

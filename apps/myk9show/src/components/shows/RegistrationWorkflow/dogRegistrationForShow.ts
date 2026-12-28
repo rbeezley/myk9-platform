@@ -16,6 +16,7 @@
 
 import type { Registration } from '@/types/dog-types';
 import { normalizeOrganization, resolveDogIdentityForOrganization } from '@/features/dogs/identity';
+import { registryRequiresNumberToEnter } from '@/features/registries';
 
 /** The subset of a dog this resolver reads. Structural, so fixtures need nothing else. */
 export interface DogRegistrationsLike {
@@ -46,7 +47,8 @@ export interface RegistrationForShow {
   others: readonly Registration[];
   /**
    * `resolved && used === null` — we can prove this dog holds no usable
-   * registration for the show's registry. Fails OPEN whenever we cannot.
+   * registration for a show whose registry requires one (not ASCA, MYK9-3684).
+   * Fails OPEN whenever we cannot.
    */
   missingRegistration: boolean;
   /** The fix, in the exhibitor's words, when `missingRegistration`. Else null. */
@@ -94,7 +96,7 @@ export function resolveRegistrationForShow(
         ) ?? null);
 
   const others = all.filter(registration => registration !== used);
-  const missingRegistration = used === null;
+  const missingRegistration = used === null && registryRequiresNumberToEnter(registry);
 
   return {
     resolved: true,

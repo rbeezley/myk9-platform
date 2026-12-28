@@ -34,6 +34,7 @@ export {
   getPremiumRequiredStatement,
   getPremiumSportRules,
   resolveConfiguredRegistryId,
+  registryRequiresNumberToEnter,
 } from './helpers';
 export type { ShowStyle } from './helpers';
 

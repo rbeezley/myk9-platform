@@ -147,6 +147,15 @@ export function resolveConfiguredRegistryId(
 }
 
 /**
+ * Must a dog hold this registry's number to compete? ASCA asks for one only to
+ * track titles (rules 15.1.3), so an ASCA entry is never refused or held for it
+ * (MYK9-3684). Blank or unknown reads as required. Mirrors the SQL held rule.
+ */
+export function registryRequiresNumberToEnter(registryId: string | null | undefined): boolean {
+  return registryId?.trim() !== 'ASCA';
+}
+
+/**
  * Derive a trial's `registry_id` from the show's `organization`.
  *
  * `organization` and `registry_id` are the same axis (the sanctioning body):

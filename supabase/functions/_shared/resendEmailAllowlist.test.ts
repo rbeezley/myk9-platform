@@ -22,11 +22,15 @@ describe('resolveEmailAllowlist', () => {
     expect(resolveEmailAllowlist(PRODUCTION, 'tester@example.com')).toBeNull();
   });
 
-  it('does not restrict a local stack or a custom domain', () => {
-    expect(resolveEmailAllowlist('http://kong:8000', undefined)).toBeNull();
-    expect(resolveEmailAllowlist('https://api.myk9show.com', undefined)).toBeNull();
-    expect(resolveEmailAllowlist(undefined, undefined)).toBeNull();
-  });
+  it.each(['http://kong:8000', 'http://127.0.0.1:54321', 'http://localhost:54321'])(
+    'does not restrict the local stack at %s',
+    url => expect(resolveEmailAllowlist(url, undefined)).toBeNull()
+  );
+
+  it.each(['https://api.dev.myk9show.com', 'not a url', '', undefined])(
+    'allows nobody when the project cannot be recognised: %j',
+    url => expect(resolveEmailAllowlist(url, undefined)).toEqual(new Set())
+  );
 
   it('allows nobody on another hosted project without a list', () => {
     expect(resolveEmailAllowlist(PRACTICE, undefined)).toEqual(new Set());

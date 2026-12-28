@@ -30,13 +30,14 @@ function readEnv(name: string): string | undefined {
 }
 
 const PRODUCTION_SUPABASE_HOST = 'sojmvhhwsjxmfistvzbe.supabase.co';
+// The hosts a local stack gives its functions as their own URL.
+const LOCAL_SUPABASE_HOSTS = ['kong', 'localhost', '127.0.0.1', '[::1]', 'host.docker.internal'];
 
 /**
- * MYK9-3708: who this project may email. Null means anyone: production, a local stack, or a
- * custom domain. Every other hosted project (the practice site, a drill copy) may email only
- * the addresses in `EMAIL_ALLOWLIST`, and nobody while that is unset. The rule keys on the
- * project's own URL, so a forgotten secret cannot open a copy up, and nothing here can
- * silence production.
+ * MYK9-3708: who this project may email. Null means anyone, and only production and a local
+ * stack get it. Every other project (the practice site, a drill copy, a custom domain, a URL
+ * that cannot be read) may email only the addresses in `EMAIL_ALLOWLIST`, and nobody while
+ * that is unset. If production ever moves to a custom domain, name it here first.
  */
 export function resolveEmailAllowlist(
   supabaseUrl: string | undefined,
@@ -46,9 +47,9 @@ export function resolveEmailAllowlist(
   try {
     host = new URL(supabaseUrl ?? '').hostname;
   } catch {
-    return null;
+    // Unreadable is unrecognised: restricted.
   }
-  if (!host.endsWith('.supabase.co') || host === PRODUCTION_SUPABASE_HOST) return null;
+  if (host === PRODUCTION_SUPABASE_HOST || LOCAL_SUPABASE_HOSTS.includes(host)) return null;
   return new Set(
     (allowlist ?? '')
       .split(',')
@@ -83,10 +84,11 @@ function approvedMessage(message: unknown, allowed: ReadonlySet<string>): object
   };
 }
 
-const ALLOWED_RECIPIENTS = resolveEmailAllowlist(
-  readEnv('SUPABASE_URL'),
-  readEnv('EMAIL_ALLOWLIST')
-);
+// Vitest has no Deno and no project to speak of; a deployed function always does.
+const ALLOWED_RECIPIENTS =
+  'Deno' in globalThis
+    ? resolveEmailAllowlist(readEnv('SUPABASE_URL'), readEnv('EMAIL_ALLOWLIST'))
+    : null;
 const RESEND_EMAILS_URL = resolveResendEmailsUrl(readEnv('RESEND_EMAILS_URL'));
 export const RESEND_BATCH_EMAILS_URL = `${RESEND_EMAILS_URL}/batch`;
 const MAX_RETRY_DELAY_MS = 2000;

@@ -39,8 +39,13 @@ export function useCoverJoinCodes(
     return () => window.clearTimeout(timer);
   }, [needed]);
 
-  const loaded = access.state === 'loaded';
-  const settled = !needed || loaded || !online || access.state === 'error' || gaveUp;
+  // Codes count only if they arrive before the packet gives up on them: a later answer must not
+  // swap the packet she has already looked at.
+  const [inTime, setInTime] = useState(false);
+  if (access.state === 'loaded' && !gaveUp && !inTime) setInTime(true);
+  if (access.state === 'error' && !gaveUp) setGaveUp(true);
+  const loaded = inTime && access.state === 'loaded';
+  const settled = !needed || loaded || !online || gaveUp;
   const plan = planCoverCodes(judges, loaded ? access.codes : NO_ROWS, showUsesDeviceScoring);
   const signature = settled ? JSON.stringify([...plan.codes]) : null;
   const codes = useMemo(

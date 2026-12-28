@@ -141,6 +141,22 @@ describe('useCoverJoinCodes (MYK9-3705)', () => {
     expect(result.current.codes?.size).toBe(0);
   });
 
+  it('keeps the packet without codes when they arrive after it stopped waiting', async () => {
+    vi.useFakeTimers();
+    let answer: (value: { data: typeof ROWS; error: null }) => void = () => {};
+    fetchCodes.mockReturnValue(new Promise(resolve => (answer = resolve)) as never);
+    const { result } = hook();
+    act(() => void vi.advanceTimersByTime(JOIN_CODE_WAIT_MS));
+    const printed = result.current.codes;
+
+    vi.useRealTimers();
+    await act(async () => answer({ data: ROWS, error: null }));
+    await act(async () => new Promise(resolve => setTimeout(resolve, 50)));
+
+    expect(result.current.codes).toBe(printed);
+    expect(result.current.missing).toEqual(['Sam Lee']);
+  });
+
   it('asks for no codes when nothing is scored on a phone', () => {
     const { result } = hook(false);
     expect(result.current.codes?.size).toBe(0);

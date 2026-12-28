@@ -188,6 +188,8 @@ function TrialPacketBody({
   const [attempt, setAttempt] = useState(0);
   // MYK9-3705: a QR code only for judges with a class scored on a phone, judged on the whole
   // trial even when only the changed classes print.
+  // Known limit: a print record does not remember the code, so replacing a code does not mark the
+  // cover as needing a reprint (that needs a new column). The replace dialog says so instead.
   const liveUsesDeviceScoring = useShowStore(
     state => state.shows.find(candidate => candidate.id === showId)?.usesDeviceScoring
   );

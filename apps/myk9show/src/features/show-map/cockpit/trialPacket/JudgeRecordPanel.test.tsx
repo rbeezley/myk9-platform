@@ -98,7 +98,7 @@ describe("judge's record panel", () => {
   it("prints and saves a judge's record", async () => {
     renderPanel([row('a', 'Pat'), row('b', 'Sam')]);
 
-    const print = await screen.findByRole('button', { name: "Print Pat's record" });
+    const print = await screen.findByRole('button', { name: "Print Pat's scores" });
     await waitFor(() => expect(print).toBeEnabled(), BUILT);
     expect(screen.getByRole('button', { name: 'Save as PDF' })).toBeEnabled();
   });
@@ -112,7 +112,7 @@ describe("judge's record panel", () => {
       await screen.findByText(/You are offline, so the score history is not available/)
     ).toBeInTheDocument();
     expect(mocks.getClassScoreAudits).not.toHaveBeenCalled();
-    const print = await screen.findByRole('button', { name: "Print Pat's record" });
+    const print = await screen.findByRole('button', { name: "Print Pat's scores" });
     await waitFor(() => expect(print).toBeEnabled(), BUILT);
     expect(screen.getByRole('button', { name: 'Save as PDF' })).toBeEnabled();
   });
@@ -123,7 +123,7 @@ describe("judge's record panel", () => {
 
     expect(await screen.findByText(/The score history could not be read/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
-    const print = await screen.findByRole('button', { name: "Print Pat's record" });
+    const print = await screen.findByRole('button', { name: "Print Pat's scores" });
     await waitFor(() => expect(print).toBeEnabled(), BUILT);
   });
 
@@ -143,7 +143,7 @@ describe("judge's record panel", () => {
     expect(
       await screen.findByText(/Not every class of Pat's day is initialled yet/)
     ).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: "Print Pat's record" })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: "Print Pat's scores" })).toBeInTheDocument();
   });
 
   it('shows who receives it before anything is sent, then sends only after the press', async () => {
@@ -165,7 +165,7 @@ describe("judge's record panel", () => {
       day: '2026-12-07',
     });
 
-    const send = await screen.findByRole('button', { name: 'Email the judge their record' });
+    const send = await screen.findByRole('button', { name: 'Email scores' });
     await waitFor(() => expect(send).toBeEnabled(), BUILT);
     // After the send the dialog asks the server again, which now holds the send.
     mocks.previewJudgeRecipient.mockResolvedValue({
@@ -211,7 +211,7 @@ describe("judge's record panel", () => {
     renderPanel([row('a', 'Pat')]);
 
     expect(await screen.findByText(/Emailed on December 7 at 11:05 AM to/)).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Email the judge their record' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Email scores' })).toBeNull();
     const again = await screen.findByRole('button', { name: 'Send again' });
     await waitFor(() => expect(again).toBeEnabled(), BUILT);
     expect(mocks.emailJudgeRecord).not.toHaveBeenCalled();
@@ -247,9 +247,7 @@ describe("judge's record panel", () => {
     expect(screen.queryByText(/Emailed on/)).toBeNull();
     expect(screen.queryByText(/only if the judge lost it/)).toBeNull();
     expect(screen.queryByRole('button', { name: 'Send again' })).toBeNull();
-    expect(
-      await screen.findByRole('button', { name: 'Email the judge their record' })
-    ).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Email scores' })).toBeInTheDocument();
   });
 
   it('says an old unanswered send is unconfirmed, without the lost-copy advice (MYK9-2737)', async () => {
@@ -358,7 +356,7 @@ describe("judge's record panel", () => {
     });
     renderPanel([row('a', 'Pat')]);
     const send = await screen.findByRole('button', {
-      name: 'Email the judge their record',
+      name: 'Email scores',
     });
     await waitFor(() => expect(send).toBeEnabled(), BUILT);
 
@@ -470,7 +468,7 @@ describe("judge's record panel", () => {
     renderPanel([row('a', 'Pat')]);
 
     expect(await screen.findByText(/Pat has no email on file/)).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Email the judge their record' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Email scores' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Send again' })).toBeNull();
     const save = screen.getByRole('button', { name: 'Save as PDF' });
     await waitFor(() => expect(save).toBeEnabled(), BUILT);
@@ -481,7 +479,7 @@ describe("judge's record panel", () => {
     renderPanel([row('a', 'Pat')]);
 
     expect(await screen.findByText(/email could not be checked/)).toBeInTheDocument();
-    const print = await screen.findByRole('button', { name: "Print Pat's record" });
+    const print = await screen.findByRole('button', { name: "Print Pat's scores" });
     await waitFor(() => expect(print).toBeEnabled(), BUILT);
   });
 
@@ -527,7 +525,7 @@ describe("judge's record panel", () => {
       await screen.findByText('Emailing needs a connection. You can still print or save the PDF.')
     ).toBeInTheDocument();
     expect(screen.queryByText(/Checking the judge/)).toBeNull();
-    const print = await screen.findByRole('button', { name: "Print Pat's record" });
+    const print = await screen.findByRole('button', { name: "Print Pat's scores" });
     await waitFor(() => expect(print).toBeEnabled(), BUILT);
   });
 

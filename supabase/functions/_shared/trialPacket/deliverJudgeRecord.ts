@@ -241,7 +241,8 @@ export async function sendJudgeRecord(
   }
 
   const bytes = decodeJudgeRecordPdf(payload.pdfBase64 ?? '');
-  if (!bytes) throw new HttpError(413, "The judge's record is not a PDF or is too large to send.");
+  if (!bytes)
+    throw new HttpError(413, "The judge's scores file is not a PDF or is too large to send.");
   const sha256 = await sha256Hex(bytes);
   // The send-once key is show + judge + day, never the PDF's bytes: they change on every build, so
   // a rebuilt PDF would otherwise look like a new record and email the judge again. The content
@@ -285,7 +286,7 @@ export async function sendJudgeRecord(
     upsert: true,
     cacheControl: '0',
   });
-  if (uploadError) throw new HttpError(500, "Failed to store the judge's record.");
+  if (uploadError) throw new HttpError(500, "Failed to store the judge's scores.");
 
   const { data: signed, error: signedError } = await supabase.storage
     .from(BUCKET)
@@ -344,7 +345,7 @@ export async function sendJudgeRecord(
       ],
       { emailType: EMAIL_TYPE, showId: show.id, relatedId }
     );
-    throw new HttpError(502, "The judge's record could not be emailed. Save the PDF instead.");
+    throw new HttpError(502, "The judge's scores could not be emailed. Save the PDF instead.");
   }
 
   return {

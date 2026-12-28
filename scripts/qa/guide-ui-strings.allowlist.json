@@ -1112,10 +1112,6 @@
         "why": "unreachable"
       },
       {
-        "text": "Judge's record",
-        "why": "unreachable"
-      },
-      {
         "text": "Show all classes",
         "why": "unreachable"
       },
@@ -1148,7 +1144,19 @@
         "why": "unreachable"
       },
       {
-        "text": "Email the judge their record",
+        "text": "Go to initials",
+        "why": "not-yet-walked"
+      },
+      {
+        "text": "Email scores",
+        "why": "not-yet-walked"
+      },
+      {
+        "text": "Judge's scores",
+        "why": "not-yet-walked"
+      },
+      {
+        "text": "Open to save the PDF",
         "why": "unreachable"
       },
       {

@@ -117,7 +117,7 @@ describe('email delivery history read model', () => {
       delivery_status: 'sent',
       failure_summary: null,
     });
-    expect(row.typeLabel).toBe("Judge's record");
+    expect(row.typeLabel).toBe("Judge's scores");
     expect(row.recipient).toBe('judge@example.com');
   });
 

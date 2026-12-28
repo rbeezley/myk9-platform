@@ -1,0 +1,191 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import userEvent from '@testing-library/user-event';
+
+import type { JudgeRecord } from '@/features/show-map/cockpit/trialPacket/judgeRecord';
+import { render, screen, waitFor } from '@/test/utils/testUtils';
+
+import type { ResultsClassRow } from './buildResultsClassRows';
+
+const mocks = vi.hoisted(() => ({ previewJudgeRecipient: vi.fn() }));
+vi.mock('@/features/show-map/cockpit/trialPacket/emailJudgeRecord', async importOriginal => ({
+  ...(await importOriginal<
+    typeof import('@/features/show-map/cockpit/trialPacket/emailJudgeRecord')
+  >()),
+  previewJudgeRecipient: mocks.previewJudgeRecipient,
+}));
+
+import { ResultsJudgeRecords } from './ResultsJudgeRecords';
+
+function record(overrides: Partial<JudgeRecord> = {}): JudgeRecord {
+  const judgeKey = overrides.judgeKey ?? 'judge:p1';
+  return {
+    key: `${judgeKey}|2026-12-07`,
+    judgeKey,
+    judgeId: 'p1',
+    judgeName: 'Pat Donovan',
+    registryId: 'AKC',
+    day: '2026-12-07',
+    dayLabel: 'Mon, Dec 7',
+    ready: true,
+    review: { classes: [{ classId: `${judgeKey}-a` }] },
+    ...overrides,
+  } as unknown as JudgeRecord;
+}
+
+function renderList(records: JudgeRecord[], onOpenRecord = vi.fn()) {
+  const rows = records.map(
+    item => ({ id: `${item.judgeKey}-a`, judgeDayKey: item.key }) as unknown as ResultsClassRow
+  );
+  render(
+    <ResultsJudgeRecords
+      showId="show-1"
+      rows={rows}
+      records={records}
+      timeZone="America/Chicago"
+      onOpenRecord={onOpenRecord}
+    />
+  );
+  return onOpenRecord;
+}
+
+function preview(overrides: Record<string, unknown> = {}) {
+  mocks.previewJudgeRecipient.mockResolvedValue({
+    judgeName: 'Pat Donovan',
+    email: 'pat@example.com',
+    reason: null,
+    lastSentAt: null,
+    lastSentTo: null,
+    latestAttempt: null,
+    ...overrides,
+  });
+}
+
+const attempt = (status: string, at = '2026-12-07T19:05:00Z') => ({
+  latestAttempt: { at, to: 'pat@example.com', status, error: null },
+});
+
+describe('Email judges their scores (MYK9-3702)', () => {
+  beforeEach(() => {
+    mocks.previewJudgeRecipient.mockReset();
+    preview();
+  });
+
+  it('is there before the initials, saying what is missing and linking to that day', () => {
+    renderList([record({ ready: false })]);
+
+    expect(screen.getByRole('heading', { name: 'Email judges their scores' })).toBeInTheDocument();
+    expect(screen.getByText('Record the initials first')).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: 'Go to initials: Pat Donovan, Mon, Dec 7' })
+    ).toHaveAttribute('href', expect.stringContaining('#judge-day-judge'));
+    expect(screen.getByText('0 of 1 sent')).toBeInTheDocument();
+    expect(mocks.previewJudgeRecipient).not.toHaveBeenCalled();
+  });
+
+  it('says signature outside AKC', () => {
+    renderList([record({ ready: false, registryId: 'UKC' })]);
+
+    expect(screen.getByText('Record the signature first')).toBeInTheDocument();
+  });
+
+  it('offers Email scores once initialled, and opens that judge-day', async () => {
+    const user = userEvent.setup();
+    const onOpen = renderList([record()]);
+
+    await screen.findByText('Not sent yet');
+    await user.click(screen.getByRole('button', { name: 'Email scores: Pat Donovan, Mon, Dec 7' }));
+
+    expect(onOpen).toHaveBeenCalledWith(expect.objectContaining({ key: 'judge:p1|2026-12-07' }));
+    expect(mocks.previewJudgeRecipient).toHaveBeenCalledWith({
+      showId: 'show-1',
+      judgeId: 'p1',
+      day: '2026-12-07',
+    });
+  });
+
+  it('says when it went and to whom, and counts it', async () => {
+    preview({
+      lastSentAt: '2026-12-07T19:05:00Z',
+      lastSentTo: 'pat@example.com',
+      ...attempt('delivered'),
+    });
+    renderList([record()]);
+
+    expect(
+      await screen.findByText('Sent on December 7 at 1:05 PM to pat@example.com')
+    ).toBeInTheDocument();
+    expect(screen.getByText('1 of 1 sent')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^View or send again/ })).toBeInTheDocument();
+  });
+
+  it('points a judge with no email at the PDF', async () => {
+    preview({ email: null, reason: 'no_email' });
+    renderList([record()]);
+
+    expect(await screen.findByText('No email on file for the judge')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Open to save the PDF/ })).toBeInTheDocument();
+  });
+
+  it('says the email did not arrive (MYK9-2713)', async () => {
+    preview(attempt('suppressed'));
+    renderList([record()]);
+
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'The email to pat@example.com did not arrive.'
+    );
+    expect(screen.getByText('0 of 1 sent')).toBeInTheDocument();
+  });
+
+  it('says a spam complaint as a complaint, not as non-delivery', async () => {
+    preview(attempt('complained'));
+    renderList([record()]);
+
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'pat@example.com was emailed these scores. The judge marked this as spam.'
+    );
+  });
+
+  it('keeps checking a send still awaiting confirmation', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      vi.setSystemTime(new Date('2026-12-07T19:06:00Z'));
+      preview(attempt('sent'));
+      renderList([record()]);
+      await waitFor(() => expect(mocks.previewJudgeRecipient).toHaveBeenCalledTimes(1));
+
+      preview(attempt('bounced'));
+      await vi.advanceTimersByTimeAsync(10_000);
+
+      expect(await screen.findByText(/did not arrive/)).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('says delivery is not confirmed when a mounted line crosses the deadline (MYK9-2737)', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      vi.setSystemTime(new Date('2026-12-07T19:06:00Z'));
+      preview({
+        lastSentAt: '2026-12-07T19:05:00Z',
+        lastSentTo: 'pat@example.com',
+        ...attempt('sent'),
+      });
+      renderList([record()]);
+      await screen.findByText(/^Sent on December 7/);
+      expect(screen.queryByText(/have not heard/)).toBeNull();
+
+      await vi.advanceTimersByTimeAsync(15 * 60_000);
+
+      expect(await screen.findByText(/have not heard whether it arrived/)).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('asks for a judge when no judge-day exists yet', () => {
+    renderList([]);
+
+    expect(screen.getByText('Set a judge on Show Desk first.')).toBeInTheDocument();
+  });
+});

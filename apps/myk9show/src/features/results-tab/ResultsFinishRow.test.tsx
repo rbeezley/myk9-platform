@@ -118,6 +118,7 @@ function judgeDaysFor(
   rows: ResultsClassRow[]
 ): ComponentProps<typeof ResultsFinishRow>['judgeDays'] {
   return {
+    records: null,
     dayKeyByClassId: new Map(rows.map(item => [item.id, item.judgeDayKey])),
     rows: <button type="button">Judge day rows</button>,
   };

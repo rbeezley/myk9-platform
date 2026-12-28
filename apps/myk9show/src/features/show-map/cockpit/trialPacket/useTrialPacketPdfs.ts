@@ -17,7 +17,8 @@ export function useTrialPacketPdfs(
   showName: string,
   attempt: number,
   /** Null while the judges' codes are still being read: the covers wait for them. */
-  joinCodes: CoverJoinCodes | null
+  joinCodes: CoverJoinCodes | null,
+  showUsesDeviceScoring: boolean | undefined
 ): TrialPacketPdfs {
   const [built, setBuilt] = useState<{
     packet: CollatedTrialPacket;
@@ -37,7 +38,7 @@ export function useTrialPacketPdfs(
         ]);
         const byJudgeKey = new Map<string, Uint8Array>();
         for (const judge of packet.judges) {
-          const code = joinCodeFor(joinCodes, judge.judgeName);
+          const code = joinCodeFor(joinCodes, judge, showUsesDeviceScoring);
           byJudgeKey.set(
             judge.key,
             await buildJudgePacketPdf(packet, judge, showName, undefined, code)
@@ -54,7 +55,7 @@ export function useTrialPacketPdfs(
     return () => {
       superseded = true;
     };
-  }, [packet, showName, attempt, joinCodes]);
+  }, [packet, showName, attempt, joinCodes, showUsesDeviceScoring]);
 
   return built &&
     built.packet === packet &&

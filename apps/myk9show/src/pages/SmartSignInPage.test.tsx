@@ -852,6 +852,23 @@ describe('SmartSignInPage', () => {
       expect(await screen.findByText('That code did not work.')).toBeInTheDocument();
     });
 
+    it('holds the button until the lookup says whose code it is', async () => {
+      validatePasscodeMock.mockReturnValue(new Promise(() => {}));
+      scan();
+
+      expect(await screen.findByRole('button', { name: 'Checking…' })).toBeDisabled();
+      expect(startAnonymousRingsideSessionMock).not.toHaveBeenCalled();
+    });
+
+    it('lets a wrong scan be changed', async () => {
+      const user = userEvent.setup();
+      validatePasscodeMock.mockResolvedValue(judgeCode);
+      scan();
+
+      await user.click(await screen.findByRole('button', { name: /enter a different code/i }));
+      expect(screen.getByTestId('credential-input')).toHaveValue('');
+    });
+
     it('never takes a signed-in account down the no-account path', async () => {
       mockUser = { id: 'user-1' };
       scan();

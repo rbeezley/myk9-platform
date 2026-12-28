@@ -107,6 +107,9 @@ const PAGE_WIDTH = 215.9;
 const PAGE_BOTTOM = 262;
 const JOIN_BOX_HEIGHT = 56;
 const JOIN_QR_SIZE = 44;
+const ROW_STEP = 7;
+/** What the class rows may take on a cover with a join box, so the cover stays one page. */
+const ROWS_HEIGHT_WITH_JOIN = 100;
 const COLUMNS = { start: 110, dogs: 140, maxTime: 165 } as const;
 
 /** The cover sheet as a one-page PDF (a judge's packet starts with it). */
@@ -135,13 +138,20 @@ export function drawJudgeCoverPdf(model: JudgeCoverModel, JsPdf: CoverPdfConstru
   doc.line(MARGIN, y, PAGE_WIDTH - MARGIN, y);
   y += 6;
   doc.setFont('helvetica', 'normal');
+  // A busy judge's rows close up rather than push the join box to a second page, which the
+  // packet's sheet count does not include.
+  const step = model.join
+    ? Math.min(ROW_STEP, ROWS_HEIGHT_WITH_JOIN / Math.max(model.rows.length, 1))
+    : ROW_STEP;
+  if (step < 5) doc.setFontSize(8);
   for (const row of model.rows) {
     doc.text(row.classLabel, MARGIN, y, { maxWidth: COLUMNS.start - MARGIN - 4 });
     doc.text(row.start, COLUMNS.start, y);
     doc.text(String(row.dogs), COLUMNS.dogs, y);
     doc.text(row.maxTime, COLUMNS.maxTime, y);
-    y += 7;
+    y += step;
   }
+  doc.setFontSize(10);
   doc.line(MARGIN, y - 3, PAGE_WIDTH - MARGIN, y - 3);
   doc.setFont('helvetica', 'bold');
   doc.text('Total', MARGIN, y + 2);

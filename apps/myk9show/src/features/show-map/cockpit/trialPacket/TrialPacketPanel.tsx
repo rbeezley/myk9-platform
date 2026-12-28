@@ -19,7 +19,7 @@ import { voidPaperworkPrint } from '../paperworkPrintActions';
 import { ChangedSinceNote } from './ChangedSinceNote';
 import { EarlierTrialNote } from './EarlierTrialNote';
 import { useChangedPacket } from './useChangedPacket';
-import { judgesWithoutQr, useCoverJoinCodes } from './useCoverJoinCodes';
+import { judgesWithoutQr, needsJoinCode, useCoverJoinCodes } from './useCoverJoinCodes';
 import { AfterShowPanelBody } from './AfterShowPanelBody';
 import { JudgeRecordPanelBody } from './JudgeRecordPanelBody';
 import { JudgeReviewPanelBody } from './JudgeReviewPanelBody';
@@ -186,13 +186,22 @@ function TrialPacketBody({
   });
   const { packet, onlyNeed, emptyView } = view;
   const [attempt, setAttempt] = useState(0);
-  // MYK9-3705: no QR code, and no note about one, when judges do not score on devices.
+  // MYK9-3705: a QR code only for judges with a class scored on a phone.
   const liveUsesDeviceScoring = useShowStore(
     state => state.shows.find(candidate => candidate.id === showId)?.usesDeviceScoring
   );
-  const scoresOnDevices = (liveUsesDeviceScoring ?? currentShow?.usesDeviceScoring) !== false;
-  const joinCodes = useCoverJoinCodes(showId, scoresOnDevices);
-  const pdfs = useTrialPacketPdfs(emptyView ? null : packet, show?.name ?? '', attempt, joinCodes);
+  const usesDeviceScoring = liveUsesDeviceScoring ?? currentShow?.usesDeviceScoring;
+  const joinCodes = useCoverJoinCodes(
+    showId,
+    packet?.judges.some(item => needsJoinCode(item, usesDeviceScoring)) ?? false
+  );
+  const pdfs = useTrialPacketPdfs(
+    emptyView ? null : packet,
+    show?.name ?? '',
+    attempt,
+    joinCodes,
+    usesDeviceScoring
+  );
   const [chosenJudge, setSelected] = useState<string | null>(null);
   // Opened from a judge's menu (MYK9-3662): their packet, until another is chosen.
   const pickedJudge =
@@ -216,7 +225,7 @@ function TrialPacketBody({
   const bytes =
     pdfs.status === 'ready' ? (judge ? (pdfs.byJudgeKey.get(judge.key) ?? null) : pdfs.all) : null;
   const printedJudges = judge ? [judge] : (packet?.judges ?? []);
-  const withoutQr = scoresOnDevices ? judgesWithoutQr(joinCodes, printedJudges) : [];
+  const withoutQr = judgesWithoutQr(joinCodes, printedJudges, usesDeviceScoring);
 
   const { frameRef, frameReady } = usePacketFrame(bytes);
 

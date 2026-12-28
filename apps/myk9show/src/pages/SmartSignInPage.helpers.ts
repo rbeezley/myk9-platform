@@ -139,3 +139,7 @@ export type PendingPasscode = {
   /** MYK9-3677: the signed-in account cannot work this show, so a staff code needs a sign-out. */
   needsSignOut: boolean;
 };
+
+export const INVALID_COPY =
+  'That doesn’t look like an email or a show passcode. Passcodes are 5 characters and start with a letter. For example, aa260.';
+export const EMPTY_PASSWORD_COPY = 'Enter your password to sign in.';

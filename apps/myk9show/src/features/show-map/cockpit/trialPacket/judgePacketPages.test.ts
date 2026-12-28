@@ -141,4 +141,31 @@ describe('judge packet pages', () => {
     expect(withCode).toContain(`This scores ${judge.judgeName}'s classes`);
     expect(await coverText(null)).not.toContain('Scoring on a phone?');
   });
+
+  it("keeps a busy judge's cover, join box and all, on one page (MYK9-3705)", async () => {
+    const ids = Array.from({ length: 30 }, (_, index) => `busy-${index}`);
+    const packet = collateTrialPacket({
+      show: SHOW,
+      trials: [TRIAL],
+      classes: ids.map((id, index) =>
+        classRow(id, {
+          ...(CLASSES[0] as unknown as Record<string, unknown>),
+          id,
+          display_order: index,
+        })
+      ),
+      entries: ids.map((id, index) => entryRow(`e-${id}`, id, 100 + index, 1)),
+      trialId: TRIAL.id,
+    });
+    const bytes = await buildJudgePacketPdf(
+      packet!,
+      packet!.judges[0],
+      SHOW.name,
+      new Date('2026-12-06T18:00:00Z'),
+      'j4x8p'
+    );
+    const pages = await pageContentStreams(bytes);
+    expect(pages).toHaveLength(packet!.judges[0].sheetTotal);
+    expect(pages[0].map(shownText).join(' ')).toContain('Scoring on a phone?');
+  });
 });

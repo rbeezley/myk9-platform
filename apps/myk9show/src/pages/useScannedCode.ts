@@ -8,9 +8,14 @@ export interface ScannedCode {
   judge: { name: string; showName: string } | null;
   /** Why the code will not work (it was replaced, or there is no signal). */
   problem: string;
+  /** Still being looked up: they have not yet seen whose classes it opens. */
+  pending: boolean;
 }
 
-const NOTHING: ScannedCode = { judge: null, problem: '' };
+/** A lookup that has not answered by now stops holding the button. */
+export const SCAN_LOOKUP_WAIT_MS = 8_000;
+
+const NOTHING: ScannedCode = { judge: null, problem: '', pending: false };
 
 /**
  * MYK9-3705: looks up a code that arrived by QR, so the join screen can say whose classes it
@@ -20,22 +25,25 @@ const NOTHING: ScannedCode = { judge: null, problem: '' };
 export function useScannedCode(code: string | null, noSession: boolean): ScannedCode {
   const [result, setResult] = useState<ValidatePasscodeResult | null>(null);
   const [asked, setAsked] = useState(false);
+  const [gaveUp, setGaveUp] = useState(false);
   if (code && noSession && !asked) setAsked(true);
 
   // Keyed on the latch, not `noSession`: Start mints a session while the answer may still be due.
   useEffect(() => {
     if (!code || !asked) return;
     let active = true;
+    const timer = window.setTimeout(() => setGaveUp(true), SCAN_LOOKUP_WAIT_MS);
     void validatePasscode(normalizeCredential(code)).then(answer => {
       if (active) setResult(answer);
     });
     return () => {
       active = false;
+      window.clearTimeout(timer);
     };
   }, [code, asked]);
 
-  if (!result) return NOTHING;
-  if (!result.ok) return { judge: null, problem: result.message };
+  if (!result) return asked && !gaveUp ? { ...NOTHING, pending: true } : NOTHING;
+  if (!result.ok) return { ...NOTHING, problem: result.message };
   const name = result.role === 'judge' ? result.judgeName : undefined;
-  return name ? { judge: { name, showName: result.showName }, problem: '' } : NOTHING;
+  return name ? { ...NOTHING, judge: { name, showName: result.showName } } : NOTHING;
 }

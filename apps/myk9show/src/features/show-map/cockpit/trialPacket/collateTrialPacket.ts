@@ -27,6 +27,25 @@ export {
 /** The one-class data the single-class print uses, so both outputs render the same pages. */
 interface PacketClassData {
   dataSet: ReportDataSet;
+  /** MYK9-3705: the assigned judge's person id, or null when the row does not say. */
+  judgePersonId: string | null;
+  /** The class's own scoring choice (MYK9-1971); null follows the show. */
+  scoresOnPaper: boolean | null;
+}
+
+/** The one judge the server lets score this class (`_ringside_judge_in_scope`). */
+function assignedPersonId(row: DbClass): string | null {
+  const { judge_assignments: assignments } = row as {
+    judge_assignments?: readonly { person_id?: string | null; status?: string | null }[] | null;
+  };
+  const ids = new Set(
+    (assignments ?? []).flatMap(item =>
+      item.person_id && (!item.status || item.status === 'confirmed' || item.status === 'invited')
+        ? [item.person_id]
+        : []
+    )
+  );
+  return ids.size === 1 ? [...ids][0]! : null;
 }
 
 /** One class in a judge's packet. */
@@ -124,7 +143,12 @@ export function collateTrialPacket(input: {
         );
         if (!pages[0]) return null;
         const dataSet: ReportDataSet = { show: input.show, pages };
-        return { ...summarizeClassSheets(toScoresheetModel(dataSet, 'run-order')), dataSet };
+        return {
+          ...summarizeClassSheets(toScoresheetModel(dataSet, 'run-order')),
+          dataSet,
+          judgePersonId: assignedPersonId(row),
+          scoresOnPaper: (row as { scores_on_paper?: boolean | null }).scores_on_paper ?? null,
+        };
       },
     }
   );

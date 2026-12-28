@@ -16,6 +16,8 @@ import {
   resolveLiveHint,
   resolveSignInHeading,
   type PendingPasscode,
+  EMPTY_PASSWORD_COPY,
+  INVALID_COPY,
 } from './SmartSignInPage.helpers';
 import { AlreadySignedInCard } from './AlreadySignedInCard';
 import { SignInCredentialForm } from './SignInCredentialForm';
@@ -30,16 +32,13 @@ import { clearHandedOffPasscode, readHandedOffPasscode } from './passcodeHandoff
 import { validatePasscode } from './validatePasscode';
 import { useScannedCode } from './useScannedCode';
 import { SignInCardHeader } from './SignInCardHeader';
+import { ScannedJudgeNote } from './ScannedJudgeNote';
 import { startAnonymousRingsideSession } from './ringsideAnonSession';
 import { adoptHeldRingsideScoresForLiveClaim } from '@/services/replication/heldRingsideScores';
 import { useRingsideGrantStore } from '@/store/ringsideGrantStore';
 import type { TurnstileChallengeHandle } from '@/components/security/TurnstileChallenge';
 import { getTurnstileSiteKey } from '@/config/turnstile';
 import { isAddYourClubTarget } from '@/components/landing/lifecycle/landingCtas';
-
-const INVALID_COPY =
-  'That doesn’t look like an email or a show passcode. Passcodes are 5 characters and start with a letter. For example, aa260.';
-const EMPTY_PASSWORD_COPY = 'Enter your password to sign in.';
 
 /**
  * SmartSignInPage — the single email-or-passcode front door (Phase 1b),
@@ -115,6 +114,7 @@ const SmartSignInPage: React.FC<SmartSignInPageProps> = ({ passcodeOnly = false 
   const scanned = useScannedCode(handedOff, !authLoading && !user);
   const forScannedCode = onNameStep && credential === handedOff;
   const judge = forScannedCode ? scanned.judge : null;
+  const lookingUp = forScannedCode && scanned.pending;
   const signInReturnTo = useMemo(() => getSignInReturnTo(searchParams), [searchParams]);
   // A replaced code lands on /sign-in (the ringside gate's redirect); show code entry there.
   const replacedAtRingside = replaced && !hasAccount && signInReturnTo.startsWith('/at-show');
@@ -271,7 +271,8 @@ const SmartSignInPage: React.FC<SmartSignInPageProps> = ({ passcodeOnly = false 
 
   const handlePasscodeSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (isLoading || submissionPendingRef.current) return;
+    // Enter from the name field gets past a disabled button.
+    if (isLoading || lookingUp || submissionPendingRef.current) return;
     if (anonymousPasscodeNeedsCaptcha && !captchaToken) return;
     setError('');
     setLoading(true);
@@ -405,17 +406,21 @@ const SmartSignInPage: React.FC<SmartSignInPageProps> = ({ passcodeOnly = false 
               onSubmit={handlePasscodeSubmit}
               isLoading={isLoading}
               error={error || (forScannedCode ? scanned.problem : '')}
-              submitLabel={judge ? 'Start' : 'Continue'}
+              submitLabel={judge ? 'Start' : lookingUp ? 'Checking…' : 'Continue'}
               needsCaptcha={anonymousPasscodeNeedsCaptcha}
               turnstileSiteKey={turnstileSiteKey}
               turnstileRef={turnstileRef}
               onTokenChange={setCaptchaToken}
-              submitDisabled={anonymousPasscodeNeedsCaptcha && !captchaToken}
+              submitDisabled={lookingUp || (anonymousPasscodeNeedsCaptcha && !captchaToken)}
             />
             {judge && (
-              <p className="mt-3 text-center text-sm text-muted-foreground">
-                Opens {judge.name}’s classes only.
-              </p>
+              <ScannedJudgeNote
+                name={judge.name}
+                onChangeCode={() => {
+                  setCredential('');
+                  editCredential();
+                }}
+              />
             )}
           </>
         ) : codeOnly ? (

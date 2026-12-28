@@ -60,7 +60,6 @@ export const showToFormData = (show: Partial<Show>): ShowEditFormData => {
     ...(show.juniorHandlerFee !== undefined ? { juniorHandlerFee: show.juniorHandlerFee } : {}),
     assignedJudges: show.assignedJudges || [],
     startingArmbandNumber: show.startingArmbandNumber ?? 100,
-    ...(show.maxEntriesPerDog !== undefined && { maxEntriesPerDog: show.maxEntriesPerDog }),
     ...(show.maxTotalEntries !== undefined && { maxTotalEntries: show.maxTotalEntries }),
     isNationals: show.isNationals ?? false,
     acceptCheckPayments: show.acceptCheckPayments ?? false,
@@ -99,7 +98,6 @@ export const formDataToShow = (formData: ShowEditFormData): Partial<Show> => ({
   // (MYK9-2131), kept by the database, so Show Edit never sends them.
   assignedJudges: formData.assignedJudges,
   startingArmbandNumber: formData.startingArmbandNumber,
-  maxEntriesPerDog: formData.maxEntriesPerDog,
   maxTotalEntries: formData.maxTotalEntries,
   isNationals: formData.isNationals,
   acceptCheckPayments: formData.acceptCheckPayments,

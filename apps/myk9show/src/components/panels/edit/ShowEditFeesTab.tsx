@@ -37,7 +37,6 @@ export const ShowEditFeesTab: React.FC<ShowEditFeesTabProps> = ({
   const preEntryFeeError = form?.getError('preEntryFee');
   const dayOfShowFeeError = form?.getError('dayOfShowFee');
   const juniorHandlerFeeError = form?.getError('juniorHandlerFee');
-  const maxEntriesPerDogError = form?.getError('maxEntriesPerDog');
   const maxTotalEntriesError = form?.getError('maxTotalEntries');
   const ownFeeCount = useShowClassOwnFees(data.id)?.size;
 
@@ -142,31 +141,6 @@ export const ShowEditFeesTab: React.FC<ShowEditFeesTabProps> = ({
               Entry Limits (Optional)
             </h4>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 max-w-md">
-              <FormField
-                label="Max Entries Per Dog"
-                fieldId="maxEntriesPerDog"
-                error={maxEntriesPerDogError}
-              >
-                <Input
-                  id="maxEntriesPerDog"
-                  type="number"
-                  value={data.maxEntriesPerDog || ''}
-                  {...form?.getFieldProps('maxEntriesPerDog')}
-                  onChange={e => {
-                    const value = e.target.value;
-                    const parsed = value === '' ? undefined : Number(value);
-                    form?.setValue(
-                      'maxEntriesPerDog',
-                      parsed === undefined || Number.isNaN(parsed) ? undefined : parsed
-                    );
-                    form?.touchField('maxEntriesPerDog');
-                  }}
-                  onBlur={() => form?.touchField('maxEntriesPerDog')}
-                  placeholder="Unlimited"
-                  min="1"
-                />
-              </FormField>
-
               <FormField
                 label="Show entry limit"
                 fieldId="maxTotalEntries"

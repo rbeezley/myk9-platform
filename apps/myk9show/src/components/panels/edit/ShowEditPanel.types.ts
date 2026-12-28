@@ -77,7 +77,6 @@ export interface ShowEditFormData extends Record<string, unknown> {
   assignedJudges: ShowJudgeAssignment[];
   // Additional optional fields
   startingArmbandNumber?: number;
-  maxEntriesPerDog?: number;
   maxTotalEntries?: number;
   isNationals?: boolean;
   acceptCheckPayments?: boolean;

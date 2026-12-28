@@ -20,7 +20,6 @@ const FIELD_LOCATION: Record<string, FieldLocation<ShowEditTab>> = {
   dayOfShowFee: { tab: 'fees', elementId: 'dayOfShowFee' },
   juniorHandlerFee: { tab: 'fees', elementId: 'juniorHandlerFee' },
   startingArmbandNumber: { tab: 'fees', elementId: 'startingArmbandNumber' },
-  maxEntriesPerDog: { tab: 'fees', elementId: 'maxEntriesPerDog' },
   maxTotalEntries: { tab: 'fees', elementId: 'maxTotalEntries' },
   isNationals: { tab: 'fees', elementId: 'isNationals' },
   publishExperience: { tab: 'premium', elementId: panelSectionDomId('premium') },

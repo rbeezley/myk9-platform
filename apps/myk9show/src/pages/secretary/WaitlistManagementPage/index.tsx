@@ -31,6 +31,7 @@ import { useShowWaitlistState } from '@/hooks/queries/useShowWaitlistState';
 import { RunDrawPanel } from '@/components/shows/RunDrawPanel';
 import { drawStateKey, readDrawState } from '@/components/shows/drawState';
 import { AccessRestrictedState } from './EmptyStates';
+import { useWaitlistOwnerNames } from './useWaitlistOwnerNames';
 import { HowFullCard, judgeDayCardId } from '@/components/waitlist/HowFullCard';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -144,6 +145,9 @@ const WaitlistManagementPage: React.FC<WaitlistManagementPageProps> = ({ showId 
   const entryById = new Map(waitlistEntries.map(entry => [entry.id, entry]));
 
   const shownCount = groups.reduce((sum, g) => sum + g.entries.length, 0);
+  const ownerNames = useWaitlistOwnerNames(
+    groups.flatMap(group => group.entries.map(entry => entry.dog_id))
+  );
 
   // One export for the whole page: exactly the rows on screen, class by class.
   usePageExportAction({
@@ -302,6 +306,7 @@ const WaitlistManagementPage: React.FC<WaitlistManagementPageProps> = ({ showId 
           key={cls.id}
           entries={entries}
           selectedClass={cls}
+          ownerNames={ownerNames}
           judgeName={judgeDays.find(day => day.classIds.includes(cls.id))?.judgeName}
           drawRun={drawRun}
           onSetActionDialog={setActionDialog}

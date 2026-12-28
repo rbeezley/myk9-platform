@@ -348,6 +348,14 @@ describe('WaitlistManagementPage', () => {
     expect(screen.getByTestId('available-online')).toHaveTextContent('0');
   });
 
+  it("describes each judge-day button with that day's figures for a screen reader", async () => {
+    render(<WaitlistManagementPage showId="show-1" />);
+    const button = await screen.findByRole('button', {
+      name: /^Show who is waiting for Judge One,/,
+    });
+    expect(button).toHaveAccessibleDescription(/3 of 3\s*· Full/);
+  });
+
   it('has no show or class selector, heading or Refresh button inside the tab', async () => {
     render(<WaitlistManagementPage showId="show-1" />);
     await screen.findByText('Bella');
@@ -620,8 +628,9 @@ describe('WaitlistManagementPage', () => {
       error: null,
     } as never);
     render(<WaitlistManagementPage showId="show-1" />);
-    expect(await screen.findByText(/· Trial 1$/)).toBeInTheDocument();
-    expect(screen.getByText(/· Trial 2$/)).toBeInTheDocument();
+    const card = async (trial: RegExp) => (await screen.findByText(trial)).parentElement!;
+    expect(await card(/· Trial 1$/)).toHaveTextContent('Sat, Oct 10');
+    expect(await card(/· Trial 2$/)).toHaveTextContent('Sun, Oct 11');
   });
 
   // docs/INTENT.md: 44px floor; Button `sm` (32px) is for dense grids and never for a primary or

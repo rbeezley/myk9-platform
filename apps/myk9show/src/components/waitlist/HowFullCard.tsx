@@ -60,6 +60,7 @@ export function HowFullCard({ showId, judgeDays, onViewWaitList }: HowFullCardPr
                 type="button"
                 id={`${id}-view`}
                 aria-label={`Show who is waiting for ${day.judgeName}, ${date}`}
+                aria-describedby={`${id}-figures ${id}-notes ${id}-over`}
                 onClick={() => onViewWaitList(day.judgeId, day.showDate)}
                 className="block min-h-11 w-full px-4 py-3 text-left hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
               >
@@ -68,7 +69,7 @@ export function HowFullCard({ showId, judgeDays, onViewWaitList }: HowFullCardPr
                     <span className="font-semibold">{day.judgeName}</span>
                     <span className="text-muted-foreground"> · {date}</span>
                   </span>
-                  <span className="text-sm">
+                  <span className="text-sm" id={`${id}-figures`}>
                     {day.confirmedCount} of {day.capacity}
                     {full && <span className="font-semibold text-destructive"> · Full</span>}
                   </span>
@@ -87,7 +88,7 @@ export function HowFullCard({ showId, judgeDays, onViewWaitList }: HowFullCardPr
                   />
                 </span>
                 {(day.waitlistCount > 0 || day.mailInReserved > 0 || over) && (
-                  <span className="mt-1 block text-sm text-muted-foreground">
+                  <span id={`${id}-notes`} className="mt-1 block text-sm text-muted-foreground">
                     {[
                       day.waitlistCount > 0 ? `${day.waitlistCount} waiting` : null,
                       day.mailInReserved > 0 ? `${day.mailInReserved} mail-in reserved` : null,
@@ -98,7 +99,7 @@ export function HowFullCard({ showId, judgeDays, onViewWaitList }: HowFullCardPr
                   </span>
                 )}
                 {over && (
-                  <span className="block text-xs text-muted-foreground">
+                  <span id={`${id}-over`} className="block text-xs text-muted-foreground">
                     {OVER_LIMIT_EXPLANATION}
                   </span>
                 )}

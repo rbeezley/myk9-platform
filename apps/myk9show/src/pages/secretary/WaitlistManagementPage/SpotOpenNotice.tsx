@@ -26,7 +26,9 @@ export function SpotOpenNotice({ spot, nextEntry, autoOffer, offline }: SpotOpen
   let text: string | null = null;
   if (spot.reason === 'open') {
     const open = `${spot.spotsOpen} ${plural(spot.spotsOpen, 'spot', 'spots')} open`;
-    const joined = nextEntry?.created_at ? ` (joined ${formatMonthDay(nextEntry.created_at)})` : '';
+    const joined = nextEntry?.created_at
+      ? ` (joined ${formatMonthDay(new Date(nextEntry.created_at))})`
+      : '';
     text = [
       held > 0 ? `${open} · ${offered}` : open,
       autoOffer === false && nextEntry

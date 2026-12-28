@@ -57,6 +57,13 @@ describe('EntryFormsViewSwitch Waitlist choice', () => {
     expect(screen.queryByRole('link', { name: /Waitlist/ })).not.toBeInTheDocument();
   });
 
+  it('is offered when one class takes a waitlist though the show does not', async () => {
+    h.settings.mockResolvedValue({ allowWaitlists: false, entryMethod: 'first_received' });
+    h.classes.mockResolvedValue({ data: [{ ...cls(0), allows_waitlist: true }], error: null });
+    draw();
+    expect(await screen.findByRole('link', { name: 'Waitlist' })).toBeInTheDocument();
+  });
+
   it('stays reachable for a show switched off with a dog still holding an offer', async () => {
     h.settings.mockResolvedValue({ allowWaitlists: false, entryMethod: 'first_received' });
     h.classes.mockResolvedValue({ data: [cls(0, 1)], error: null });

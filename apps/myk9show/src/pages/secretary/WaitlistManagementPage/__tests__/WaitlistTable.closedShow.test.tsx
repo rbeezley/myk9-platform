@@ -1,3 +1,4 @@
+import userEvent from '@testing-library/user-event';
 import { render, screen } from '@/test/utils/testUtils';
 import { ClosedShowEntryProvider } from '@/components/entries/management/ClosedShowEntryContext';
 import { findOpenWaitlistSpots, toSpotClass } from '@/features/waiting-for-you';
@@ -72,6 +73,15 @@ describe('waitlist Offer on a closed show (MYK9-2622)', () => {
   it('is disabled with the reopen reason', () => {
     expect(renderTable(true)).toBeDisabled();
     expect(screen.getByText('Reopen the show to accept entries.')).toBeInTheDocument();
+  });
+
+  it('disables the menu offer for a dog that is not next in line', async () => {
+    renderTable(true);
+    await userEvent.setup().click(screen.getByRole('button', { name: 'More for Bella' }));
+    expect(await screen.findByRole('menuitem', { name: 'Offer spot to Bella' })).toHaveAttribute(
+      'aria-disabled',
+      'true'
+    );
   });
 
   it('is enabled on an open show', () => {

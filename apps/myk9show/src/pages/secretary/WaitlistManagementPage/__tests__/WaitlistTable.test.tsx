@@ -133,6 +133,26 @@ describe('WaitlistTable', () => {
     expect(rows[1]).toHaveTextContent(/^2Bellajoined Mar 1/);
   });
 
+  it("names the dog's owner before the day joined", () => {
+    const [first] = defaultProps.entries;
+    render(<WaitlistTable {...defaultProps} ownerNames={{ [first!.dog_id]: 'Alex Rivera' }} />);
+    expect(screen.getAllByRole('listitem')[0]).toHaveTextContent('Alex Rivera · joined Mar 1');
+  });
+
+  it('shows the day the dog joined here, not its UTC day', () => {
+    vi.stubEnv('TZ', 'America/Chicago');
+    // 8 PM on March 1 in Chicago is already March 2 in UTC.
+    const [first] = defaultProps.entries;
+    render(
+      <WaitlistTable
+        {...defaultProps}
+        entries={[{ ...first!, created_at: '2026-03-02T02:00:00Z' }]}
+      />
+    );
+    expect(screen.getByRole('listitem')).toHaveTextContent('joined Mar 1');
+    vi.unstubAllEnvs();
+  });
+
   describe('spot recommendation', () => {
     it('gives the next dog the one main button; others are offered from their menu', async () => {
       const onSetActionDialog = vi.fn();
@@ -180,6 +200,39 @@ describe('WaitlistTable', () => {
       expect(
         await screen.findByRole('menuitem', { name: 'Offer spot to Rexy' })
       ).toBeInTheDocument();
+    });
+
+    it('disables the menu offer offline for a dog that is not next in line', async () => {
+      const { user } = render(
+        <WaitlistTable
+          {...defaultProps}
+          offline
+          autoOffer={false}
+          spot={spotFor(mockClassWithSpots, openDay)}
+          nextEntry={mockEntries[0]!}
+        />
+      );
+      await user.click(more('Bella'));
+      expect(await screen.findByRole('menuitem', { name: 'Offer spot to Bella' })).toHaveAttribute(
+        'aria-disabled',
+        'true'
+      );
+    });
+
+    it.each([
+      [
+        'the settings are not read',
+        { autoOffer: null, spot: spotFor(mockClassWithSpots, openDay) },
+      ],
+      ['the spot is not decided', { autoOffer: false, spot: undefined }],
+    ])('offers nothing from the row or its menu while %s', async (_name, over) => {
+      const { user } = render(
+        <WaitlistTable {...defaultProps} {...over} nextEntry={mockEntries[0]!} />
+      );
+      expect(screen.queryByRole('button', { name: /^Offer spot to / })).not.toBeInTheDocument();
+      await user.click(more('Rexy'));
+      await screen.findByRole('menuitem', { name: 'Remove from waitlist' });
+      expect(screen.queryByRole('menuitem', { name: /^Offer spot to / })).not.toBeInTheDocument();
     });
 
     it('disables the offer offline and says it is online only', () => {

@@ -85,6 +85,8 @@ export interface ClassWithWaitlistCount {
     /** The trial's own entry limit (MYK9-3672); null means none. */
     max_total_entries?: number | null;
   } | null;
+  /** The class's own waitlist switch (MYK9-1019); null follows the show's. */
+  allows_waitlist?: boolean | null;
   accepted_count: number;
   waitlist_count: number;
   /** Open offers (status 'offered'), so a class whose queue is empty still shows them. */

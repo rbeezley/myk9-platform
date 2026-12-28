@@ -63,15 +63,18 @@ export function useTrialEntryLimits(showId: string | null | undefined, manages: 
 
 const selectViewCounts = ({ classes }: WaitlistRead) => ({
   waiting: classes.reduce((sum, cls) => sum + (cls.waitlist_count ?? 0), 0),
+  // A class switched on by itself, or with anyone waiting, offered or run out.
   inUse: classes.some(
-    cls => (cls.waitlist_count ?? 0) + (cls.offered_count ?? 0) + (cls.run_out_count ?? 0) > 0
+    cls =>
+      cls.allows_waitlist === true ||
+      (cls.waitlist_count ?? 0) + (cls.offered_count ?? 0) + (cls.run_out_count ?? 0) > 0
   ),
 });
 
 /**
  * Whether Entry Forms offers a Waitlist view, and how many dogs are waiting (MYK9-3712). A show
- * that takes no waitlist and no draw has none, unless a dog is already waiting, holding an offer
- * or has one that ran out: those must stay reachable. The count is this device's, so it works
+ * that takes no waitlist and no draw has none, unless one class takes a waitlist by itself, or a
+ * dog is already waiting, holding an offer or has one that ran out: those must stay reachable. The count is this device's, so it works
  * offline; `useWaitlistWaiting`, which Entry Forms also mounts, re-reads it on a change.
  */
 export function useWaitlistViewChoice(showId: string): { offered: boolean; waiting: number } {

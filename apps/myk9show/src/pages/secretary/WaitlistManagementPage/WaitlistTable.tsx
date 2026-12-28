@@ -26,6 +26,8 @@ interface WaitlistTableProps {
   selectedClass: ClassWithWaitlistCount;
   /** The judge of this class, when the judge-day figures name one. */
   judgeName?: string | undefined;
+  /** Owner's name by dog id (`useWaitlistOwnerNames`). */
+  ownerNames?: Record<string, string> | undefined;
   /**
    * True once the show's random draw has run: positions came from the draw, not from who asked
    * first. Null (not read, or offline) says nothing about the order.
@@ -62,6 +64,7 @@ export function WaitlistTable({
   entries,
   selectedClass,
   judgeName,
+  ownerNames,
   drawRun = null,
   offline = false,
   spot,
@@ -140,11 +143,16 @@ export function WaitlistTable({
                       </span>
                     )}
                   </p>
-                  {entry.created_at && (
-                    <p className="text-sm text-muted-foreground">
-                      joined {formatMonthDay(entry.created_at)}
-                    </p>
-                  )}
+                  <p className="text-sm text-muted-foreground">
+                    {[
+                      ownerNames?.[entry.dog_id],
+                      entry.created_at
+                        ? `joined ${formatMonthDay(new Date(entry.created_at))}`
+                        : null,
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </p>
                 </div>
                 {recommended && (
                   <Button

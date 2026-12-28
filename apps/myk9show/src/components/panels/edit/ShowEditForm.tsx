@@ -1,7 +1,7 @@
 /**
  * ShowEditForm - Internal form component for ShowEditPanel
  *
- * Renders the sectioned form (Basic Info, Trials & dates, Officials, Judges, Fees, Venue & policies, Waitlist & draw, Premium)
+ * Renders the sectioned form (Basic Info, Trials & dates, Officials, Judges, Fees, Entry limits, Venue & policies, Waitlist & draw, Premium)
  * using the EditPanel context for data and update callbacks.
  */
 
@@ -16,6 +16,7 @@ import { ShowOfficialsEditor } from './ShowOfficialsEditor';
 import type { ShowEditFormData } from './ShowEditPanel.types';
 import { ShowEditBasicInfoTab } from './ShowEditBasicInfoTab';
 import { ShowEditFeesTab } from './ShowEditFeesTab';
+import { ShowEditLimitsSection } from './entryLimits/ShowEditLimitsSection';
 import { ShowEditPremiumTab } from './ShowEditPremiumTab';
 import { premiumOrgOf } from '@/features/premium/premiumOrg';
 import { ShowEditVenueTab } from './ShowEditVenueTab';
@@ -202,12 +203,9 @@ export const ShowEditForm: React.FC<ShowEditFormProps> = ({
 
         <ShowEditJudgesSection reached={visited.has('judges')} onAssignJudges={onAssignJudges} />
 
-        <ShowEditFeesTab
-          data={data}
-          form={form}
-          handleCheckboxChange={handleCheckboxChange}
-          onOpenTrials={onEditTrial ? () => jumpTo('trials') : undefined}
-        />
+        <ShowEditFeesTab data={data} form={form} handleCheckboxChange={handleCheckboxChange} />
+
+        <ShowEditLimitsSection data={data} form={form} reached={visited.has('limits')} />
 
         <ShowEditVenueTab
           showId={typeof data.id === 'string' && data.id.length > 0 ? data.id : undefined}

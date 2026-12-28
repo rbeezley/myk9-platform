@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -28,6 +29,8 @@ interface TaskFormDialogProps {
   initialShowId: string | null;
   pending: boolean;
   onSave: (values: CreateTaskInput) => void;
+  /** Editing only. */
+  onDelete?: (() => void) | undefined;
   onClose: () => void;
 }
 
@@ -41,6 +44,7 @@ export function TaskFormDialog({
   initialShowId,
   pending,
   onSave,
+  onDelete,
   onClose,
 }: TaskFormDialogProps) {
   const [title, setTitle] = useState(task?.title ?? '');
@@ -151,6 +155,18 @@ export function TaskFormDialog({
             />
           </label>
           <DialogFooter className="gap-2">
+            {/* INTENT: far left, apart from Save, as trials and classes have it. */}
+            {onDelete && (
+              <Button
+                type="button"
+                variant="outline"
+                className="min-h-11 gap-2 border-destructive/50 text-destructive hover:bg-destructive/10 hover:text-destructive sm:mr-auto"
+                onClick={onDelete}
+              >
+                <Trash2 className="h-4 w-4" aria-hidden="true" />
+                Delete task
+              </Button>
+            )}
             <Button type="button" variant="outline" className="min-h-11" onClick={onClose}>
               Cancel
             </Button>

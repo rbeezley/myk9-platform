@@ -33,13 +33,14 @@ describe('getShowJudgesHref', () => {
     expect(normalizeShowEditTab('venue')).toBe('venue');
   });
 
-  it('places venue and waitlist between fees and premium', () => {
+  it('places entry limits, venue and waitlist between fees and premium', () => {
     expect(SHOW_EDIT_TABS).toEqual([
       'basic',
       'trials',
       'personnel',
       'judges',
       'fees',
+      'limits',
       'venue',
       'waitlist',
       'premium',

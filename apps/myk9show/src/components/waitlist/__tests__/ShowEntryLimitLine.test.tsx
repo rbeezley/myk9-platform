@@ -10,7 +10,7 @@ import { ShowEntryLimitLine } from '../ShowEntryLimitLine';
 
 const renderLine = () => render(<ShowEntryLimitLine showId="s1" />);
 
-const EDIT_HREF = '/shows/s1?edit=true&editTab=fees&editFocus=show-entry-limit';
+const EDIT_HREF = '/shows/s1?edit=true&editTab=limits&editFocus=show-entry-limit';
 
 describe('ShowEntryLimitLine (MYK9-3654)', () => {
   beforeEach(() => {

@@ -26,7 +26,8 @@ Procedures that already exist are linked, not restated:
   Edge Function deploys use `--no-verify-jwt` (repo rule).
 - During the drill, never send email or push from it, and create no cron job. A fresh project restored from
   the export has none (`cron.job` is excluded): `select count(*) from cron.job where active;` returns 0.
-- **If the drill stops early for any reason, still run step 6 the same day** (if anything was restored).
+- **However the drill ends (finished, failed or aborted), run step 7 the same day**, and before it step 6 if
+  anything was restored, even partly.
 - Cost: the owner creates the project, and it needs the plan tier the restore doc's destination used
   (Pro, same region as production, Postgres major equal to the manifest's source). It is a permanent second
   project, quoted at $10 a month for this org on 2026-12-26; check the figure before creating it. An agent
@@ -368,7 +369,8 @@ Backups).
 ## Step 7. Clean up this machine and the tablet (last)
 
 1. `rm -rf "$DIR"` (decrypted data, plans and `auth.hdr`), `unset BACKUP_ENCRYPTION_KEY AWS_SECRET_ACCESS_KEY
-AWS_ACCESS_KEY_ID RESTORE_TARGET_DATABASE_URL DRILL_SERVICE_KEY DRILL_DB_URL`, stop the drill's web server
+AWS_ACCESS_KEY_ID MYK9_EXPORT_ACCESS_KEY_ID MYK9_EXPORT_SECRET_ACCESS_KEY MYK9_EXPORT_ENCRYPTION_KEY
+RESTORE_TARGET_DATABASE_URL DRILL_SERVICE_KEY DRILL_DB_URL`, stop the drill's web server
    and remove its `.env.local` values.
 2. On the tablet and in any browser used for the walks, clear the site data for the drill build's address.
    The synced rows are a copy of production data.

@@ -1,20 +1,22 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { resetHonouredAnchorForTests } from './cockpitAnchorHonoured';
-import { SETTLE_MS, useScrollToClassSelection } from './useScrollToClassSelection';
+import {
+  dropJudgeListScroll,
+  requestJudgeListScroll,
+  SETTLE_MS,
+  useScrollToClassSelection,
+} from './useScrollToClassSelection';
 
-// MYK9-3698: "Assign judges to classes" left the page at its top, with the judge list off screen.
 describe('useScrollToClassSelection', () => {
-  const element = document.createElement('div');
   const scrollIntoView = vi.fn();
+  const element = document.createElement('div');
   element.scrollIntoView = scrollIntoView;
   const ref = { current: element };
-  let grow: () => void = () => {};
+  let grow = () => {};
 
   beforeEach(() => {
     vi.useFakeTimers();
-    resetHonouredAnchorForTests();
     scrollIntoView.mockClear();
     vi.stubGlobal(
       'ResizeObserver',
@@ -29,30 +31,46 @@ describe('useScrollToClassSelection', () => {
       }
     );
   });
+
   afterEach(() => {
-    vi.useRealTimers();
+    dropJudgeListScroll();
     vi.unstubAllGlobals();
+    vi.useRealTimers();
   });
 
-  const arrive = { linked: true, ready: true, namesClass: false, historyKey: 'a' };
-  const mount = (props: Partial<typeof arrive> = {}) =>
-    renderHook(next => useScrollToClassSelection({ ...next, ref }), {
-      initialProps: { ...arrive, ...props },
+  const mount = (ready = true) =>
+    renderHook(props => useScrollToClassSelection({ ...props, ref }), {
+      initialProps: { ready },
     });
 
-  it('scrolls once the judge list is there, and again while it grows', () => {
-    const { rerender } = mount({ ready: false });
+  it('scrolls once the asked-for list arrives, and again while it grows', () => {
+    requestJudgeListScroll();
+    const { rerender } = mount(false);
     expect(scrollIntoView).not.toHaveBeenCalled();
 
-    rerender(arrive);
+    rerender({ ready: true });
     expect(scrollIntoView).toHaveBeenCalledWith({ block: 'start' });
     act(() => grow());
     expect(scrollIntoView).toHaveBeenCalledTimes(2);
   });
 
+  it('scrolls a list that is already on screen when asked', () => {
+    mount();
+    requestJudgeListScroll();
+
+    expect(scrollIntoView).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves the page alone when nothing asked', () => {
+    mount();
+
+    expect(scrollIntoView).not.toHaveBeenCalled();
+  });
+
   it.each(['pointerdown', 'wheel', 'touchmove', 'keydown'])(
     'leaves the page alone after %s, also on a remount',
     input => {
+      requestJudgeListScroll();
       const first = mount();
       act(() => void window.dispatchEvent(new Event(input)));
       act(() => grow());
@@ -64,29 +82,16 @@ describe('useScrollToClassSelection', () => {
   );
 
   it('does not pull back someone who scrolled while the list was still loading', () => {
-    const { rerender } = mount({ ready: false });
+    requestJudgeListScroll();
+    const { rerender } = mount(false);
     act(() => void window.dispatchEvent(new Event('wheel')));
-    rerender(arrive);
+    rerender({ ready: true });
 
     expect(scrollIntoView).not.toHaveBeenCalled();
-  });
-
-  // The cockpit scrolls to the named row itself, on a return link or a refresh.
-  it('leaves an address that names a class to the row scroll', () => {
-    const { rerender } = mount({ namesClass: true, ready: false });
-    rerender({ ...arrive, namesClass: true });
-
-    expect(scrollIntoView).not.toHaveBeenCalled();
-  });
-
-  it('still scrolls when the cockpit adds its focused class before the rows arrive', () => {
-    const { rerender } = mount({ ready: false });
-    rerender({ ...arrive, namesClass: true });
-
-    expect(scrollIntoView).toHaveBeenCalledTimes(1);
   });
 
   it('stops following the page once it has settled', () => {
+    requestJudgeListScroll();
     mount();
     vi.advanceTimersByTime(SETTLE_MS);
     act(() => grow());

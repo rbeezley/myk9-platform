@@ -1,74 +1,61 @@
-import { useEffect, useRef, useState, type RefObject } from 'react';
-
-import { isTickModeScrolled, markTickModeScrolled } from './cockpitAnchorHonoured';
+import { useEffect, type RefObject } from 'react';
 
 /** Rows and the class panel arrive after the first scroll; past this the page is left alone. */
 export const SETTLE_MS = 4000;
 
 const INPUT_EVENTS = ['pointerdown', 'wheel', 'touchmove', 'keydown'] as const;
 
-/**
- * MYK9-3698: a Select classes link into the judge view ("Assign judges to classes") switches the
- * schedule under a page still at its top, where a phone shows none of it. Bring it into view, and
- * again while it is still growing (a short page cannot scroll far enough yet), until the person
- * touches the page, even before the rows are there. An address that names a class keeps the
- * cockpit's own scroll to that row. A later remount leaves the page where it is.
- */
+// MYK9-3698: one request and one judge list, whichever arrives first. Only the button that asks
+// for the list makes a request, so a refresh, a return link or a plain grouping scrolls nothing.
+let judgeList: HTMLElement | null = null;
+let requested = false;
+let observer: ResizeObserver | null = null;
+let timer = 0;
+
+export function dropJudgeListScroll() {
+  requested = false;
+  observer?.disconnect();
+  window.clearTimeout(timer);
+  INPUT_EVENTS.forEach(name => window.removeEventListener(name, dropJudgeListScroll, true));
+}
+
+// Followed while it grows: a short page cannot scroll far enough yet.
+function follow() {
+  const element = judgeList;
+  if (!requested || !element) return;
+  const scroll = () => element.scrollIntoView?.({ block: 'start' });
+  observer?.disconnect();
+  observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(scroll);
+  scroll();
+  observer?.observe(element);
+  window.clearTimeout(timer);
+  timer = window.setTimeout(dropJudgeListScroll, SETTLE_MS);
+}
+
+/** "Assign judges to classes": bring the judge list into view, until the person touches the page. */
+export function requestJudgeListScroll() {
+  dropJudgeListScroll();
+  requested = true;
+  INPUT_EVENTS.forEach(name => window.addEventListener(name, dropJudgeListScroll, true));
+  follow();
+}
+
+/** The schedule offers itself once the judge view's tick mode has its rows on screen. */
 export function useScrollToClassSelection({
-  linked,
   ready,
-  namesClass,
-  historyKey,
   ref,
 }: {
-  /** The address asks for tick mode in the judge view. */
-  linked: boolean;
-  /** Its rows are on screen. */
   ready: boolean;
-  /** The address names a class or trial to land on. */
-  namesClass: boolean;
-  historyKey: string;
   ref: RefObject<HTMLElement | null>;
 }) {
-  // What the address said on arrival: the cockpit adds its own focused class right afterwards.
-  const [arrival, setArrival] = useState<{ namesClass: boolean } | null>(null);
-  if (linked && !arrival) setArrival({ namesClass });
-  if (!linked && arrival) setArrival(null);
-  const wanted = arrival !== null && !arrival.namesClass;
-
-  // Read through a ref: the cockpit rewrites its own URL, which must not restart the scroll.
-  const key = useRef(historyKey);
-  useEffect(() => {
-    key.current = historyKey;
-  }, [historyKey]);
-
-  // The person's first touch ends it, whether or not the rows have arrived.
-  const [touched, setTouched] = useState(false);
-  if (!wanted && touched) setTouched(false);
-  useEffect(() => {
-    if (!wanted) return;
-    const stop = () => {
-      markTickModeScrolled(key.current);
-      setTouched(true);
-    };
-    INPUT_EVENTS.forEach(name => window.addEventListener(name, stop, true));
-    return () => INPUT_EVENTS.forEach(name => window.removeEventListener(name, stop, true));
-  }, [wanted]);
-
   useEffect(() => {
     const element = ref.current;
-    if (!wanted || !ready || touched || !element || isTickModeScrolled(key.current)) return;
-    const scroll = () => element.scrollIntoView?.({ block: 'start' });
-    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(scroll);
-    scroll();
-    observer?.observe(element);
-    const timer = window.setTimeout(() => {
-      markTickModeScrolled(key.current);
-      observer?.disconnect();
-    }, SETTLE_MS);
+    if (!ready || !element) return;
+    judgeList = element;
+    follow();
     return () => {
+      judgeList = null;
       observer?.disconnect();
-      window.clearTimeout(timer);
     };
-  }, [wanted, ready, touched, ref]);
+  }, [ready, ref]);
 }

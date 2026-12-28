@@ -9,7 +9,6 @@ import {
 } from '@/components/shows/ShowDetails/showStickyLayout';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useElementWidth } from '@/hooks/useElementWidth';
-import { SELECT_CLASSES } from '@/pages/secretary/selectClassesRoutes';
 import { cockpitSplitTemplate, isCockpitSplit } from './cockpitSplit';
 
 import type { ClassEntryBreakdown } from '@/features/entry-operations/classEntryBreakdown';
@@ -159,10 +158,7 @@ export function SecretaryCockpit({
     ? judgeView.selection.active
     : canManageShow && selection.active;
   useScrollToClassSelection({
-    linked: searchParams.get('select') === SELECT_CLASSES,
     ready: judgeView.selection.active && judgeView.groups.length > 0,
-    namesClass: Boolean(urlState.anchor ?? selectClassesAnchor(searchParams)),
-    historyKey: location.key,
     ref: gridRef,
   });
   const focusedId = model.focusedClass?.id;

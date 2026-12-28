@@ -6,6 +6,7 @@ import type { JudgeDayCapacity } from '@/types/waitlist-types';
 
 import { SecretaryCockpit } from '../SecretaryCockpit';
 import type { SecretaryCockpitClass, SecretaryCockpitSnapshot } from '../secretaryCockpitTypes';
+import { dropJudgeListScroll, requestJudgeListScroll } from '../useScrollToClassSelection';
 
 const capacity = vi.hoisted(() => ({ judgeDays: [] as JudgeDayCapacity[], isKnown: true }));
 const upsert = vi.hoisted(() => vi.fn());
@@ -213,18 +214,20 @@ describe('Show Desk grouped by judge (MYK9-3662)', () => {
     expect(screen.getAllByRole('checkbox', { name: 'Select Buried Excellent' })).toHaveLength(2);
   });
 
-  // MYK9-3698: the link used to leave the page at its top, with the judge list off screen.
-  it('brings the schedule into view for the Edit show link, and not for a plain grouping', () => {
+  // MYK9-3698: the button used to leave the page at its top, with the judge list off screen.
+  it('brings the schedule into view only when the Edit show button asked for it', () => {
     const scrollIntoView = vi.fn();
     const original = Element.prototype.scrollIntoView;
     Element.prototype.scrollIntoView = scrollIntoView;
     try {
-      renderView('?group=judge').unmount();
+      renderView('?select=classes&group=judge').unmount();
       expect(scrollIntoView).not.toHaveBeenCalledWith({ block: 'start' });
 
+      requestJudgeListScroll();
       renderView('?select=classes&group=judge');
       expect(scrollIntoView).toHaveBeenCalledWith({ block: 'start' });
     } finally {
+      dropJudgeListScroll();
       Element.prototype.scrollIntoView = original;
     }
   });

@@ -16,24 +16,11 @@ export function markAnchorHonoured(key: string, anchor: string): void {
   honoured = { key, anchor };
 }
 
-// MYK9-3698: the tick-mode scroll is recorded apart, so neither record overwrites the other.
-let tickModeKey: string | null = null;
-
-export function isTickModeScrolled(key: string): boolean {
-  return tickModeKey === key;
-}
-
-export function markTickModeScrolled(key: string): void {
-  tickModeKey = key;
-}
-
 /** The cockpit replaced its own URL: the same page now sits on a new history key. */
 export function carryHonouredAnchor(fromKey: string, toKey: string): void {
   if (honoured?.key === fromKey) honoured = { ...honoured, key: toKey };
-  if (tickModeKey === fromKey) tickModeKey = toKey;
 }
 
 export function resetHonouredAnchorForTests(): void {
   honoured = null;
-  tickModeKey = null;
 }

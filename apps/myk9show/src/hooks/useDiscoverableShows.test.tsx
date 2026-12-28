@@ -3,6 +3,7 @@ import { renderHook } from '@testing-library/react';
 import { useDiscoverableShows } from './useDiscoverableShows';
 import { useAccountEnteredShowIds } from '@/hooks/queries/useAccountEnteredShowIds';
 import { useMyMemberClubIds } from '@/hooks/queries/useMyMemberClubIds';
+import { usePracticeClubIds } from '@/hooks/queries/usePracticeClubIds';
 import { useAuthContext } from '@/hooks/useAuthContext';
 import { ScopeType, UserRole } from '@/types/auth-types';
 
@@ -10,6 +11,7 @@ vi.mock('@/hooks/useAuthContext', () => ({ useAuthContext: vi.fn() }));
 vi.mock('@/hooks/useEntriesPersonId', () => ({ useEntriesPersonId: () => 'person-1' }));
 vi.mock('@/hooks/queries/useAccountEnteredShowIds', () => ({ useAccountEnteredShowIds: vi.fn() }));
 vi.mock('@/hooks/queries/useMyMemberClubIds', () => ({ useMyMemberClubIds: vi.fn() }));
+vi.mock('@/hooks/queries/usePracticeClubIds', () => ({ usePracticeClubIds: vi.fn() }));
 
 function inMyHistory({ entered = [] as string[], memberOf = [] as string[] } = {}) {
   vi.mocked(useAccountEnteredShowIds).mockReturnValue({
@@ -23,6 +25,7 @@ function inMyHistory({ entered = [] as string[], memberOf = [] as string[] } = {
 
 beforeEach(() => {
   inMyHistory();
+  vi.mocked(usePracticeClubIds).mockReturnValue([]);
 });
 
 const shows = [
@@ -96,6 +99,24 @@ describe('useDiscoverableShows: practice shows (MYK9-3675)', () => {
     ],
   ])('lists it for a %s', (_name, scope) => {
     expect(listed([scope])).toEqual(['real', 'practice']);
+  });
+
+  it('judges a show saved without the flag by its club (MYK9-3679)', () => {
+    vi.mocked(usePracticeClubIds).mockReturnValue(['practice-club']);
+    vi.mocked(useAuthContext).mockReturnValue({
+      userWithRoles: { scopes: [] },
+      isSecretary: false,
+      isAdmin: false,
+      hasRole: () => false,
+    } as unknown as ReturnType<typeof useAuthContext>);
+    const saved = [
+      { id: 'real', clubId: 'club-1', status: 'published' as const },
+      { id: 'practice', clubId: 'practice-club', status: 'published' as const },
+    ];
+    const { result } = renderHook(() => useDiscoverableShows(saved));
+    expect(result.current.map(s => s.id)).toEqual(['real']);
+    expect(usePracticeClubIds).toHaveBeenLastCalledWith(true);
+    expect(useMyMemberClubIds).toHaveBeenLastCalledWith('person-1');
   });
 
   it('lists it for a club member, someone who entered it, and a site admin', () => {

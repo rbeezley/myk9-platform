@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { useQueryOnlineStatus } from '@/hooks/guestServerRead';
 import { supabase } from '@/services/database/supabaseClient';
 
 const NONE: readonly string[] = [];
@@ -19,6 +20,9 @@ function readSaved(personId: string | null | undefined): readonly string[] {
 /**
  * The clubs this person is an active member of. A roster row carries no role grant, so the
  * sign-in scopes do not list it. Read only when a practice show is in a list (MYK9-3675).
+ *
+ * Online, only the server's answer counts: a saved list would keep showing a removed member the
+ * show while the read is pending or after it fails (MYK9-3679). Offline, the saved list answers.
  */
 export function useMyMemberClubIds(personId: string | null | undefined): readonly string[] {
   const { data } = useQuery({
@@ -41,6 +45,7 @@ export function useMyMemberClubIds(personId: string | null | undefined): readonl
     enabled: !!personId,
     staleTime: 5 * 60_000,
   });
-  const saved = useMemo(() => readSaved(personId), [personId]);
+  const isOnline = useQueryOnlineStatus();
+  const saved = useMemo(() => (isOnline ? NONE : readSaved(personId)), [isOnline, personId]);
   return data ?? saved;
 }

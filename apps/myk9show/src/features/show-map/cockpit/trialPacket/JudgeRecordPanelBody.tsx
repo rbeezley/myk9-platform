@@ -25,7 +25,7 @@ import { useKeyedPdfs } from './useKeyedPdfs';
 import { packetFileName, plural, savePacketPdf, usePacketFrame } from './usePacketFrame';
 
 /**
- * The judge's record (MYK9-1924 phase 2b): one judge, one day. Print it, save it as a PDF, or
+ * The judge's scores for a day, "Judge's record" in code (MYK9-1924 phase 2b): one judge, one day. Print it, save it as a PDF, or
  * email it to the judge (MYK9-1977). The email goes to the address the server reads from the
  * judge's class assignment; this panel shows that address and when it last went out, and cannot
  * change either. A judge with no email gets the PDF to pass on. Nothing here blocks: a note sits
@@ -80,7 +80,7 @@ export function JudgeRecordPanelBody({
     return historySettled ? (
       <p className="p-4 text-sm">There is nothing to print for this judge on this day.</p>
     ) : (
-      <p className="p-4 text-sm text-muted-foreground">Getting the record ready…</p>
+      <p className="p-4 text-sm text-muted-foreground">Getting the scores ready…</p>
     );
   }
 
@@ -91,7 +91,7 @@ export function JudgeRecordPanelBody({
     setPrinting(true);
     try {
       const closed = await printIframeAndWait(frameRef);
-      if (!closed) toast('The record is still building. It will be ready in a moment.');
+      if (!closed) toast('The scores are still building. They will be ready in a moment.');
     } finally {
       setPrinting(false);
     }
@@ -119,7 +119,7 @@ export function JudgeRecordPanelBody({
         <p className="rounded-md border bg-muted/40 px-3 py-2 text-sm text-muted-foreground">
           Not every class of {record.judgeName}&apos;s day is{' '}
           {record.registryId.trim().toUpperCase() === 'AKC' ? 'initialled' : 'signed'} yet. This
-          record shows what is finished so far.
+          shows what is finished so far.
         </p>
       )}
       {historyUnavailable && (
@@ -127,7 +127,7 @@ export function JudgeRecordPanelBody({
       )}
       {pdfs.status === 'error' && (
         <div role="alert" className="flex flex-wrap items-center gap-2 text-sm text-destructive">
-          <span>The record could not be built.</span>
+          <span>The scores could not be built.</span>
           <Button
             type="button"
             variant="outline"
@@ -156,7 +156,7 @@ export function JudgeRecordPanelBody({
           onClick={() => void print()}
         >
           <Printer className="mr-2 h-4 w-4" aria-hidden="true" />
-          {printing ? 'Printing…' : `Print ${record.judgeName}'s record`}
+          {printing ? 'Printing…' : `Print ${record.judgeName}'s scores`}
         </Button>
         <Button
           type="button"
@@ -167,7 +167,7 @@ export function JudgeRecordPanelBody({
             bytes &&
             savePacketPdf(
               bytes,
-              packetFileName([showName, "judge's record", record.judgeName, day])
+              packetFileName([showName, "judge's scores", record.judgeName, day])
             )
           }
         >

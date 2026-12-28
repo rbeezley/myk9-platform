@@ -70,7 +70,7 @@ async function errorFrom(error: unknown): Promise<JudgeRecordEmailError> {
   }
   return new JudgeRecordEmailError(
     'failed',
-    "The judge's record could not be emailed. Save the PDF and pass it on."
+    "The judge's scores could not be emailed. Save the PDF and pass it on."
   );
 }
 

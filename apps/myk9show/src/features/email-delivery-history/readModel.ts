@@ -220,7 +220,7 @@ function getEmailTypeLabel(sourceKind: string, lifecycleStepType: string | null)
       return 'Results deadline reminder';
     // MYK9-1977: the secretary emailed a judge their record for a trial day.
     case 'judge_record':
-      return "Judge's record";
+      return "Judge's scores";
     default:
       return 'Email';
   }

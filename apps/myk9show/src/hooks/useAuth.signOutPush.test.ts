@@ -99,6 +99,18 @@ describe('useAuth sign-out releases the device push subscription', () => {
     expect(order).toEqual(['delete', 'signOut']);
   });
 
+  it('leaves other devices signed in when asked to sign out only this one (MYK9-3677)', async () => {
+    const { result } = renderHook(() => useAuth());
+    await waitFor(() => expect(result.current.loading).toBe(false));
+
+    await act(async () => {
+      await result.current.signOut('/at-show', { thisDeviceOnly: true });
+    });
+
+    expect(auth.signOut).toHaveBeenCalledTimes(1);
+    expect(auth.signOut).toHaveBeenCalledWith({ scope: 'local' });
+  });
+
   it('keeps the browser subscription when the sign-out fails', async () => {
     auth.signOut.mockReset().mockResolvedValue({ error: new Error('storage blocked') });
     const { result } = renderHook(() => useAuth());

@@ -51,7 +51,7 @@ describe('SignOutForCodeDialog (MYK9-3677)', () => {
     expect(onCancel).not.toHaveBeenCalled();
     expect(signOut).not.toHaveBeenCalled();
     await userEvent.setup().click(confirm);
-    expect(signOut).toHaveBeenCalledWith('/at-show?passcode=1');
+    expect(signOut).toHaveBeenCalledWith('/at-show?passcode=1', { thisDeviceOnly: true });
   });
 
   it('judges offline at the tap, so a lost signal gets the offline warning', async () => {

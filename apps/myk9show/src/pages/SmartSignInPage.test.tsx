@@ -555,7 +555,9 @@ describe('SmartSignInPage', () => {
 
     await user.click(screen.getByRole('button', { name: 'Sign out and use code' }));
 
-    await waitFor(() => expect(signOutMock).toHaveBeenCalledWith('/at-show?passcode=1'));
+    await waitFor(() =>
+      expect(signOutMock).toHaveBeenCalledWith('/at-show?passcode=1', { thisDeviceOnly: true })
+    );
     expect(window.sessionStorage.getItem('myk9:passcode-handoff')).toContain('j9f3b');
     expect(setGrantSpy).not.toHaveBeenCalled();
   });

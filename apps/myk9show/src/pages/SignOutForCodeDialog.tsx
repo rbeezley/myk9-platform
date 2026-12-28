@@ -49,7 +49,8 @@ export function SignOutForCodeDialog({
 
   const signOutWithCode = () => {
     stashPasscodeForSignOut(passcode);
-    signOut('/at-show?passcode=1')?.catch(() => {
+    // Only this device: handing a shared tablet to a code must not sign them out elsewhere.
+    signOut('/at-show?passcode=1', { thisDeviceOnly: true })?.catch(() => {
       // Still signed in: drop the code and say so, rather than leave a dead dialog.
       clearHandedOffPasscode();
       notifications.error('Could not sign out. Check your signal and try again.');

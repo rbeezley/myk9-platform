@@ -1,5 +1,5 @@
 {
   "issue": "MYK9-3702",
-  "kb": 5,
+  "kb": 8,
   "reason": "New always-present section on Finish that emails judges their scores, one line per judge per day"
 }

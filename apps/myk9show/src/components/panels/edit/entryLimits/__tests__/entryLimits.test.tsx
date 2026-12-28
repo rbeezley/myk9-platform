@@ -142,7 +142,7 @@ describe('Entry limits writes (MYK9-3700)', () => {
     h.online = false;
     h.judgeRows = null;
     rerender(view());
-    expect(screen.queryByText('Connect to save judge limits.')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Save Changes' })).toBeDisabled();
   });
 
   it('keeps the typed number when the save is refused, and sends it again', async () => {

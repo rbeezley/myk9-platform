@@ -10,6 +10,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   classifyCredential,
+  describeCodeProblem,
   normalizeCredential,
   resolveLiveHint,
   resolveSignInHeading,
@@ -104,9 +105,31 @@ describe('resolveSignInHeading', () => {
     expect(resolveSignInHeading({ kind: 'invalid', step: 'input', passcodeOnly: false })).toBe(
       'Sign in'
     );
-    expect(resolveSignInHeading({ kind: 'invalid', step: 'input', passcodeOnly: true })).toBe(
-      'Enter a show passcode'
+  });
+
+  it('names who the code-only screen is talking to', () => {
+    const codeOnly = { kind: 'invalid', step: 'input', passcodeOnly: true } as const;
+    expect(resolveSignInHeading(codeOnly)).toBe('Helping at a show?');
+    expect(resolveSignInHeading({ ...codeOnly, hasAccount: true })).toBe('Enter your code');
+    expect(resolveSignInHeading({ ...codeOnly, replaced: true })).toBe('Enter your new code');
+  });
+});
+
+describe('describeCodeProblem', () => {
+  it('counts what was typed when the length is wrong', () => {
+    expect(describeCodeProblem('s7k2')).toBe('Codes are 5 characters. You have typed 4.');
+    expect(describeCodeProblem('s7k2mm')).toBe('Codes are 5 characters. You have typed 6.');
+  });
+
+  it('names the letters a code can start with when five characters cannot be one', () => {
+    expect(describeCodeProblem('z7k2m')).toBe(
+      'That doesn’t look like a show code. Codes are A, J, S or E followed by 4 letters or numbers.'
     );
+  });
+
+  it('is silent for an empty box and a well-formed code', () => {
+    expect(describeCodeProblem('')).toBe('');
+    expect(describeCodeProblem('S7K2M')).toBe('');
   });
 });
 

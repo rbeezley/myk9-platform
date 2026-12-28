@@ -139,6 +139,8 @@ export function RingsideMenu({
         setAskqMounted(true);
         useAskQPanelStore.getState().open();
       });
+    // No return bar: joining with a code is a new way into ringside, not a detour.
+    if (item.action === 'enter-code') closeThen(() => navigate('/at-show?passcode=1'));
     if (item.action === 'sign-out') closeThen(guardedSignOut);
   };
 

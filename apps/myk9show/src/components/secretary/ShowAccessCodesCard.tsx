@@ -209,20 +209,34 @@ function ShowAccessCodesCardForShow({
     });
   }
 
+  const unfilteredRows = passcodes
+    ? rowsFromProvidedPasscodes(passcodes)
+    : rowsFromRetrievedCodes(retrievedCodes);
+  const rows = visibleRoles
+    ? unfilteredRows.filter(row => visibleRoles.includes(row.role))
+    : unfilteredRows;
+  const hasJudgeCodes = rows.some(row => row.role === 'Judge' && row.personId);
+
   const regenerationDialog = canRegenerate ? (
     <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>Generate new access codes?</AlertDialogTitle>
+          <AlertDialogTitle>Replace every code?</AlertDialogTitle>
           <AlertDialogDescription>
-            This replaces the current codes for {showName ?? 'this show'}. Anyone using the old
-            codes will be locked out and must be given the new ones.
+            Everyone using a code at {showName ?? 'this show'} is locked out until you give them a
+            new one. Printed sheets, slips and flyer QR codes stop working.
           </AlertDialogDescription>
+          {hasJudgeCodes && (
+            <p className="text-sm text-muted-foreground">
+              <strong className="block">Only one judge&apos;s code to change?</strong>
+              Cancel and tap New code next to their name.
+            </p>
+          )}
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel disabled={isRegenerating}>Cancel</AlertDialogCancel>
           <AlertDialogAction onClick={handleRegenerate} disabled={isRegenerating}>
-            {isRegenerating ? 'Generating…' : 'Generate'}
+            {isRegenerating ? 'Replacing…' : 'Replace every code'}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
@@ -287,12 +301,6 @@ function ShowAccessCodesCardForShow({
     );
   }
 
-  const unfilteredRows = passcodes
-    ? rowsFromProvidedPasscodes(passcodes)
-    : rowsFromRetrievedCodes(retrievedCodes);
-  const rows = visibleRoles
-    ? unfilteredRows.filter(row => visibleRoles.includes(row.role))
-    : unfilteredRows;
   const hasLegacyRows =
     !passcodes && readFromServer && retrievedCodes.some(row => !row.recoverable || !row.passcode);
 

@@ -104,34 +104,51 @@ BEGIN
     RAISE EXCEPTION 'Expected 40 UKC element rules, updated %', v_rows;
   END IF;
 
-  -- Classes copied their hide and distraction counts from the old rows. Only ones
-  -- not yet run are corrected: a class with a result keeps what it was judged under.
-  -- UKC Elite's count stays the judge's own.
+  -- Classes copied their hide and distraction counts from the old rows. Only a
+  -- value still equal to the old default is corrected; one a person set stays.
+  -- Only classes not yet started: status alone lags until the first score syncs,
+  -- so a dog already in the ring counts as started. Every unstarted class whose
+  -- rule changed is touched, so devices refresh their cached rule.
   UPDATE public.classes c
-     SET num_hides = COALESCE(rule.hide_count_fixed, c.num_hides),
-         hides_known = rule.hides_known,
-         distraction_count = rule.distraction_count_min,
+     -- UKC Superior and Master never had a fixed count before, so any value is
+     -- the judge's own.
+     SET num_hides = CASE
+           WHEN tr.registry_id = 'UKC' AND c.num_hides IS NULL AND c.level = 'Superior' THEN 2
+           WHEN tr.registry_id = 'UKC' AND c.num_hides IS NULL AND c.level = 'Master' THEN 3
+           ELSE c.num_hides
+         END,
+         -- Announcing a judge's own different count would leak it, so it stays blind.
+         hides_known = CASE
+           WHEN tr.registry_id = 'UKC' AND c.level = 'Superior'
+                AND COALESCE(c.num_hides, 2) = 2 THEN true
+           WHEN tr.registry_id = 'UKC' AND c.level = 'Master'
+                AND COALESCE(c.num_hides, 3) = 3 THEN true
+           ELSE c.hides_known
+         END,
+         distraction_count = CASE
+           WHEN tr.registry_id = 'UKC' AND c.level <> 'Novice'
+                AND COALESCE(c.distraction_count, 0) = 0
+             THEN CASE c.level WHEN 'Elite' THEN 2 ELSE 1 END
+           WHEN tr.registry_id = 'AKC' AND c.element = 'Handler Discrimination'
+                AND c.level = 'Advanced' AND c.distraction_count = 1 THEN 0
+           ELSE c.distraction_count
+         END,
          updated_at = now()
-    FROM public.trials tr,
-         (SELECT DISTINCT sport_template_id, element, level, hide_count_fixed,
-                          hides_known, distraction_count_min
-            FROM public.sport_class_rules
-           WHERE (sport_template_id = v_ukc AND element <> 'Handler Discrimination')
-              OR (sport_template_id = v_akc
-                  AND element = 'Handler Discrimination' AND level = 'Advanced')) AS rule
+    FROM public.trials tr
    WHERE tr.id = c.trial_id
-     AND tr.registry_id = CASE rule.sport_template_id WHEN v_ukc THEN 'UKC' ELSE 'AKC' END
-     AND c.element = rule.element
-     AND c.level = rule.level
+     AND ((tr.registry_id = 'AKC'
+           AND c.element IN ('Container', 'Interior', 'Exterior', 'Buried',
+                             'Handler Discrimination'))
+          OR (tr.registry_id = 'UKC'
+              AND c.element IN ('Container', 'Interior', 'Exterior', 'Vehicle')
+              AND c.level IN ('Advanced', 'Superior', 'Master', 'Elite')))
      AND c.deleted_at IS NULL
-     AND c.status IS DISTINCT FROM 'completed'
+     AND COALESCE(c.status, 'upcoming') IN ('upcoming', 'setup')
      AND NOT EXISTS (SELECT 1 FROM public.entries e
-                      WHERE e.class_id = c.id AND e.deleted_at IS NULL AND e.is_scored)
-     AND (c.distraction_count IS DISTINCT FROM rule.distraction_count_min
-          OR c.hides_known IS DISTINCT FROM rule.hides_known
-          OR c.num_hides IS DISTINCT FROM COALESCE(rule.hide_count_fixed, c.num_hides));
+                      WHERE e.class_id = c.id AND e.deleted_at IS NULL
+                        AND (e.is_in_ring IS TRUE OR e.is_scored IS TRUE));
   GET DIAGNOSTICS v_classes = ROW_COUNT;
 
-  RAISE NOTICE 'MYK9-3715: AKC and UKC rules corrected, % classes corrected', v_classes;
+  RAISE NOTICE 'MYK9-3715: AKC and UKC rules corrected, % unstarted classes refreshed', v_classes;
 END;
 $$;

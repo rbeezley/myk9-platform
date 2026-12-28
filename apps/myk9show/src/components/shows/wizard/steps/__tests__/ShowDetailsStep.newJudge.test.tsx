@@ -37,17 +37,10 @@ vi.mock('@/store/wizardStore', () => ({
     judgeDetails: {},
   }),
 }));
-vi.mock('@/store/clubStore', () => {
-  const useClubStore = Object.assign(
-    vi.fn(() => ({
-      clubs: [],
-      loadClubs: vi.fn().mockResolvedValue(undefined),
-      syncClubs: vi.fn(),
-    })),
-    { getState: () => ({ clubs: [] }) }
-  );
-  return { useClubStore };
-});
+vi.mock('@/store/clubStore', () => ({
+  useClubStore: (selector: (s: unknown) => unknown) =>
+    selector({ clubs: [], ensureClubsReady: vi.fn().mockResolvedValue(undefined) }),
+}));
 vi.mock('@/store/userStore', () => ({
   // The list never gains the new judge: the handler in hand predates the reload.
   useUserStore: vi.fn(() => ({

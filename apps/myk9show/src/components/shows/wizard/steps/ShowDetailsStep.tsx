@@ -8,6 +8,7 @@ import { WizardStyleRow } from '@/features/premium/stylePicker/WizardStyleRow';
 import { useClubStore } from '@/store/clubStore';
 import { useUserStore } from '@/store/userStore';
 import { useUserClubIds } from '@/hooks/useUserClubIds';
+import { useEnsureHostClubs } from './useEnsureHostClubs';
 import { useAuthContext } from '@/hooks/useAuthContext';
 import { useDirectoryWaitsForApproval } from '@/features/clubs/directoryWaitsForApproval';
 import { useCanWriteJudgeQualifications } from '@/features/judges/canWriteJudgeQualifications';
@@ -63,13 +64,7 @@ export const ShowDetailsStep: React.FC<ShowDetailsStepProps> = ({
       judgeDetails: state.judgeDetails,
     }))
   );
-  const { clubs, loadClubs, syncClubs } = useClubStore(
-    useShallow(state => ({
-      clubs: state.clubs,
-      loadClubs: state.loadClubs,
-      syncClubs: state.syncClubs,
-    }))
-  );
+  const clubs = useClubStore(state => state.clubs);
   const { people, loadPeople, loadUsers, isLoading } = useUserStore(
     useShallow(state => ({
       people: state.people,
@@ -114,17 +109,7 @@ export const ShowDetailsStep: React.FC<ShowDetailsStepProps> = ({
     [clubs, userClubIds]
   );
 
-  // Ensure clubs are available — try local cache first, then fetch from Supabase
-  useEffect(() => {
-    if (clubs.length === 0) {
-      loadClubs().then(() => {
-        // If IndexedDB was empty (e.g. after clearing site data), sync from Supabase
-        if (useClubStore.getState().clubs.length === 0) {
-          syncClubs();
-        }
-      });
-    }
-  }, [clubs.length, loadClubs, syncClubs]);
+  useEnsureHostClubs(clubs, [show.clubId, ...(userClubIds ?? [])]);
 
   // Load people on mount so pickers have data regardless of navigation path
   useEffect(() => {

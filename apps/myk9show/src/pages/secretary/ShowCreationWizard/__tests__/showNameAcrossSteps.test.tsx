@@ -11,8 +11,7 @@ import { render, screen } from '@/test/utils/testUtils';
 vi.mock('@/store/clubStore', () => {
   const state = {
     clubs: [{ id: 'club-1', name: 'Heartland', address: { city: 'Austin', state: 'TX' } }],
-    loadClubs: vi.fn().mockResolvedValue(undefined),
-    syncClubs: vi.fn(),
+    ensureClubsReady: vi.fn().mockResolvedValue(undefined),
   };
   const useClubStore = Object.assign(
     (selector?: (s: typeof state) => unknown) => (selector ? selector(state) : state),

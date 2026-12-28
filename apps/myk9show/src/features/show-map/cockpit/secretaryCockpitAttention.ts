@@ -65,6 +65,19 @@ export function attentionConcernsClass(item: SecretaryCockpitAttention, classId:
   return attentionClassIds(item).includes(classId);
 }
 
+/** Each class's attention items by name, in the list's order (most urgent first). */
+export function buildAttentionLabelsByClass(
+  attention: readonly SecretaryCockpitAttention[]
+): ReadonlyMap<string, readonly string[]> {
+  const labels = new Map<string, string[]>();
+  for (const item of attention) {
+    for (const classId of attentionClassIds(item)) {
+      labels.set(classId, [...(labels.get(classId) ?? []), item.label]);
+    }
+  }
+  return labels;
+}
+
 export function buildAttentionCountByClass(
   attention: readonly SecretaryCockpitAttention[]
 ): ReadonlyMap<string, number> {

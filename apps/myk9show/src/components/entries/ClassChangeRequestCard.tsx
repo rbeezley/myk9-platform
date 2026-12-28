@@ -93,7 +93,9 @@ export const ClassChangeRequestCard: React.FC<ClassChangeRequestCardProps> = ({
             {request.requestedClass ? (
               <span className="font-medium">{request.requestedClass}</span>
             ) : (
-              <span className="italic text-muted-foreground">Chosen at accept</span>
+              <span className="italic text-muted-foreground">
+                You pick the class when you accept
+              </span>
             )}
             {/* The requested class's trial and count sit next to its name, not the current trial. */}
             {(request.requestedTrialLabel || request.enteredNote || request.feeNote) && (

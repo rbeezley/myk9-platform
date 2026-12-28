@@ -14,7 +14,7 @@ interface PublishAttentionChipProps {
 
 /**
  * The publishing nudge, as the tail of the header's status line (MYK9-1282): "Published ·
- * premium list not yet published". Plain amber text, not a second chip beside a status pill.
+ * premium list not posted". Plain amber text, not a second chip beside a status pill.
  *
  * The publishing cards live on the Details tab, so the header carries the task: while the premium
  * list or the landing page is unpublished, it says so and opens Details on that card on click. Once both
@@ -42,7 +42,7 @@ export const PublishAttentionChip: React.FC<PublishAttentionChipProps> = ({
   const target =
     !hasPublishedPremium && !uses.publishesOwnPremium
       ? {
-          label: 'premium list not yet published',
+          label: 'premium list not posted',
           phoneLabel: 'Publish premium',
           anchor: PREMIUM_CARD_ANCHOR,
         }

@@ -250,6 +250,8 @@ export interface ScheduledClassModel {
   /** What the Filter menu matches on (MYK9-1785), so its counts read the rows, not the names. */
   filterFacts: CockpitFilterFacts;
   attentionCount: number;
+  /** What needs attention, most urgent first; set on the schedule rows. */
+  attentionLabels?: readonly string[];
   closeout: CockpitCloseoutState;
   /** What the schedule card says under the name: count, ring, next step (MYK9-2143). */
   cardStatus: ScheduleCardStatus;

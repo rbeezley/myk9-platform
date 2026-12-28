@@ -113,15 +113,15 @@ const JudgeStatsPage: React.FC = () => {
             color="blue"
           />
         )}
-        <StatCard
-          title="Total Fees"
-          value={stats?.totalFees == null ? '—' : `$${stats.totalFees.toFixed(0)}`}
-          icon={DollarSign}
-          subtitle={
-            stats?.totalFees == null ? 'Not shown on this dashboard' : `${currentYear} earnings`
-          }
-          color="emerald"
-        />
+        {stats?.totalFees != null && (
+          <StatCard
+            title="Total Fees"
+            value={`$${stats.totalFees.toFixed(0)}`}
+            icon={DollarSign}
+            subtitle={`${currentYear} earnings`}
+            color="emerald"
+          />
+        )}
       </StatsGrid>
 
       {/* Bottom row: Status breakdown + Upcoming + Qualifications */}

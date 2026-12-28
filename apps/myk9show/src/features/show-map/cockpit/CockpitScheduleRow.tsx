@@ -71,7 +71,7 @@ function CardNextUp({ status }: { status: ScheduledClassModel['cardStatus'] }) {
 /**
  * One class on the schedule, in the Ringside class card's layout (MYK9-2143): the class name, then
  * the judge and the time, then who is in the ring and who is next, and a footer with the status
- * badge, the scored count and a progress bar. The desk's own lines sit between: the "N pending"
+ * badge, the scored count and a progress bar. The desk's own lines sit between: the "N entries to review"
  * link and the next step. Lines wrap rather than truncate, so nothing collapses in the 300px
  * rail; a wider rail (MYK9-2142) puts the judge and the time on one line. A red dot marks a class
  * on Needs attention. This is the one place every class in a trial is compared, so the selected
@@ -103,6 +103,14 @@ export function CockpitScheduleRow({
   const time = classItem.expectedStart ? classItem.timeLabel : null;
   const attention = classItem.attentionCount;
   const attentionWords = `${attention} ${attention === 1 ? 'needs' : 'need'} attention`;
+  // Name the problem rather than count it; the rest are a count after the first.
+  const [firstProblem] = classItem.attentionLabels ?? [];
+  const attentionText = !firstProblem
+    ? attentionWords
+    : attention > 1
+      ? `${firstProblem} +${attention - 1} more`
+      : firstProblem;
+  const reviewWords = `${pendingCount} ${pendingCount === 1 ? 'entry' : 'entries'} to review`;
   const lifecycle = classItem.lifecycle.value;
   const { progress, nextStep } = classItem.cardStatus;
   const started = lifecycle === 'in-progress' || lifecycle === 'complete';
@@ -145,14 +153,14 @@ export function CockpitScheduleRow({
             {classItem.name}
           </button>
           {attention > 0 && (
-            <span className="mt-0.5 inline-flex shrink-0 items-center gap-1 text-xs font-medium text-destructive">
+            <span className="mt-0.5 inline-flex min-w-0 max-w-[60%] items-center justify-end gap-1 text-right text-xs font-medium text-destructive">
               <span
                 role="img"
                 aria-label={attentionWords}
                 data-testid="class-attention-dot"
                 className="h-2.5 w-2.5 shrink-0 rounded-full bg-destructive"
               />
-              {attention} {attention === 1 ? 'issue' : 'issues'}
+              <span className="min-w-0 break-words">{attentionText}</span>
             </span>
           )}
         </div>
@@ -241,10 +249,10 @@ export function CockpitScheduleRow({
                     trialId: classItem.trialId,
                     classId: classItem.id,
                   })}
-                  aria-label={`${pendingCount} pending in ${classItem.name}`}
+                  aria-label={`${reviewWords} in ${classItem.name}`}
                   className="font-medium text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
-                  {pendingCount} pending
+                  {reviewWords}
                 </Link>
               )}
               {pendingCount > 0 && nextStep && ' · '}

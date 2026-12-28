@@ -170,7 +170,7 @@ export function ShowOfficialsEditor({ showId }: ShowOfficialsEditorProps) {
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div>
           <OfficialPicker
-            label="Chair"
+            label="Trial Chair"
             required
             selectedPersonId={selected('chairman')}
             people={people}
@@ -185,7 +185,7 @@ export function ShowOfficialsEditor({ showId }: ShowOfficialsEditorProps) {
         </div>
         <div>
           <OfficialPicker
-            label="Secretary"
+            label="Trial Secretary"
             required
             selectedPersonId={selected('secretary')}
             people={people}

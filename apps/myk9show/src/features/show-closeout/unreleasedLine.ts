@@ -40,7 +40,7 @@ export function readUnreleased(classes: readonly WhatIsLeftClass[]): UnreleasedR
   const tracksRelease = classes.some(cls => cls.releasedAt !== undefined);
   const unknownCount = releaseUnknown.length;
   const unknownText = `${plural(unknownCount, 'class', 'classes')} whose posting could not be checked`;
-  let label = `${plural(unreleased.length, 'class', 'classes')} to post`;
+  let label = `${plural(unreleased.length, 'class', 'classes')}: results not shown to exhibitors yet`;
   if (unknownCount > 0) {
     label =
       unreleased.length > 0

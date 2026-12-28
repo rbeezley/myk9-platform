@@ -55,7 +55,7 @@ export const REGISTRATION_REVIEW_STATE_LABELS: Record<
   // MYK9-632: stored 'scratched', rendered "Pulled".
   scratched: { label: 'Pulled', exhibitorLabel: 'Pulled', tone: 'neutral' },
   moved: { label: 'Moved', exhibitorLabel: 'Moved', tone: 'neutral' },
-  complete: { label: 'Complete', exhibitorLabel: 'Complete', tone: 'accepted' },
+  complete: { label: 'Scored', exhibitorLabel: 'Scored', tone: 'accepted' },
   move_up_requested: {
     label: 'Move-up requested',
     exhibitorLabel: 'Move-up requested',
@@ -105,9 +105,23 @@ export function getRegistrationReviewState(
   return STATUS_TO_REVIEW_STATE[statuses[0]] ?? 'needs_review';
 }
 
+/** "4 accepted · 5 scored": what a form with entries in different states holds. */
+function mixedStatusBreakdown(registration: ReviewableRegistration): string {
+  const counts = new Map<string, number>();
+  for (const { entryStatus } of registration.entries) {
+    const word = getEntryStatusStateLabel(entryStatus).toLowerCase();
+    counts.set(word, (counts.get(word) ?? 0) + 1);
+  }
+  return [...counts].map(([word, count]) => `${count} ${word}`).join(' · ');
+}
+
 /** Canonical label for a registration group's review state. */
 export function getRegistrationReviewLabel(registration: ReviewableRegistration): string {
-  return getReviewStateLabel(getRegistrationReviewState(registration));
+  const state = getRegistrationReviewState(registration);
+  if (state === 'mixed' && registration.entries.length > 0) {
+    return mixedStatusBreakdown(registration);
+  }
+  return getReviewStateLabel(state);
 }
 
 /** Canonical tone for a registration group's review state (for badge styling). */

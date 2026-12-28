@@ -1,5 +1,6 @@
 import { HideShowConfirmDialog } from '@/components/shows/HideShowConfirmDialog';
 import { Fragment } from 'react';
+import { PUBLISHED_PLAIN_WORD } from '@/components/shows/showStatusWords';
 import { ChevronDown } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
@@ -68,7 +69,8 @@ export function ShowStatusPill({
 
   if (plain) {
     const change = transitions[0];
-    const text = <span className="font-medium text-foreground">{config.label}</span>;
+    const word = status === 'published' ? PUBLISHED_PLAIN_WORD : config.label;
+    const text = <span className="font-medium text-foreground">{word}</span>;
     // Hiding a published show lives in the show's three-dot menu (owner, MYK9-3498).
     if (!change || change.next === 'draft') return text;
     const item = describeStatusChange(status, change.next, { online, blockers });

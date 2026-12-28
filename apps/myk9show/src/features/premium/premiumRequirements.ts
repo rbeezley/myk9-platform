@@ -211,7 +211,7 @@ const CHECKS: Partial<Record<PremiumFactId, Check>> = {
           ? [
               {
                 key: `judges:${i}`,
-                message: `${r} requires a judge for ${trialLabel(trial, i)}. Assign one to its classes in Select classes.`,
+                message: `${r} requires a judge for ${trialLabel(trial, i)}. Assign one to its classes in Edit multiple classes.`,
                 href: getSelectClassesHref(
                   t.showId,
                   undefined,

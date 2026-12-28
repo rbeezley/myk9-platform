@@ -114,7 +114,7 @@ export function requirementActionLabel(id: PremiumFactId): string {
 
 /**
  * A requirement sentence as a bold line and a grey hint: "AKC requires a judge for link-one." and
- * "Assign one to its classes in Select classes." The words are the existing ones, unchanged.
+ * "Assign one to its classes in Edit multiple classes." The words are the existing ones, unchanged.
  */
 export function splitRequirementMessage(message: string): { line: string; hint: string | null } {
   const stop = message.indexOf('. ');

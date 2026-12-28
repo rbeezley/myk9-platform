@@ -30,8 +30,8 @@ export interface CheckinFacet {
  */
 function checkinLabel(ownLevel: InheritSource, source: InheritSource): string {
   if (source === ownLevel) return 'Override active';
-  if (source === 'show') return 'Inheriting from show';
-  return 'Inheriting from trial';
+  if (source === 'show') return 'Same as the show setting';
+  return 'Same as the trial setting';
 }
 
 export function resolveTrialCheckin(

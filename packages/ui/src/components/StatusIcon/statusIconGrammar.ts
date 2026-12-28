@@ -145,7 +145,7 @@ export const ENTRY_STATUS_DESCRIPTORS = {
   'in-ring': descriptor('in-ring', 'In Ring', 'in-progress', 'text-info'),
   'in-progress': descriptor('in-progress', 'In Progress', 'in-progress', 'text-info'),
   competing: descriptor('competing', 'Competing', 'in-progress', 'text-info'),
-  completed: descriptor('completed', 'Completed', 'complete', 'text-success'),
+  completed: descriptor('completed', 'Scored', 'complete', 'text-success'),
   withdrawn: descriptor('withdrawn', 'Withdrawn', 'complete', 'text-muted-foreground'),
   not_accepted: descriptor('not_accepted', 'Not accepted', 'complete', 'text-destructive'),
   // INTENT: a stored `scratched` is a PULL and reads "Pulled" everywhere; no

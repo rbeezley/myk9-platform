@@ -2,8 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { ReportProps } from '@/lib/reports/types';
 
-import { getOfficialPdfReportConfig } from '../officialPdfReports';
-import { lacksSyncedEntries } from '../syncedEntriesGate';
+import { getOfficialPdfReportConfig, lacksSyncedEntries } from '../officialPdfReports';
 
 const config = (reportId: string) => getOfficialPdfReportConfig(reportId, null)!;
 const props = (onlineRead: boolean) =>

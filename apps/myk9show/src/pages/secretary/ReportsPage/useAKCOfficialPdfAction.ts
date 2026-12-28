@@ -33,15 +33,13 @@ import { AKC_SCENT_WORK_ENTRY_FORM_REQUIRED_FIELDS } from '@/features/organizati
 import { AKC_SCENT_WORK_TRANSFER_FORM_REQUIRED_FIELDS } from '@/features/organization-forms/akcScentWorkTransferFormFields';
 import { findMissingPdfRequiredFieldLabels } from '@/features/organization-forms/pdfFormCompleteness';
 import {
+  ENTRIES_NOT_SYNCED_MESSAGE,
+  lacksSyncedEntries,
   buildOfficialPdfFilename,
   getOfficialPdfMissingFieldLabels,
   getOfficialPdfReportConfig,
   officialPdfCopies,
 } from '@/features/organization-forms/officialPdfReports';
-import {
-  ENTRIES_NOT_SYNCED_MESSAGE,
-  lacksSyncedEntries,
-} from '@/features/organization-forms/syncedEntriesGate';
 import {
   buildUKCNoseworkChangeEntryFormFilename,
   buildUKCNoseworkChangeEntryFormValues,

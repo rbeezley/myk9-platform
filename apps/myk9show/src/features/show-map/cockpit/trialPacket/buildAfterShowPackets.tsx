@@ -6,14 +6,12 @@ import { buildAKCScentWorkCertificationPagePdfBytes } from '@/features/organizat
 import { getOrganizationFormTemplateUrl } from '@/features/organization-forms/organizationFormTemplates';
 import { buildOfficialPdfBytes } from '@/features/organization-forms/officialPdfDownload';
 import {
+  ENTRIES_NOT_SYNCED_MESSAGE,
+  lacksSyncedEntries,
   getOfficialPdfReportConfig,
   isShowWideOfficialPdfReport,
   officialPdfCopies,
 } from '@/features/organization-forms/officialPdfReports';
-import {
-  ENTRIES_NOT_SYNCED_MESSAGE,
-  lacksSyncedEntries,
-} from '@/features/organization-forms/syncedEntriesGate';
 import { renderReportToHtml } from '@/lib/reports/reportRenderer';
 import { getReportById } from '@/lib/reports/reportRegistry';
 import type { TrialOfficials, UKCTrialReportContext } from '@/lib/reports/types';

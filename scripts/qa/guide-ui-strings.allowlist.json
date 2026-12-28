@@ -936,10 +936,6 @@
         "why": "unreachable"
       },
       {
-        "text": "One entry",
-        "why": "unreachable"
-      },
-      {
         "text": "In-Season Dog",
         "why": "unreachable"
       },
@@ -1196,10 +1192,6 @@
         "why": "not-yet-walked"
       },
       {
-        "text": "Join the waitlist",
-        "why": "unreachable"
-      },
-      {
         "text": "Enter anyway, over the limit",
         "why": "unreachable"
       },
@@ -1221,6 +1213,10 @@
       },
       {
         "text": "Assign judges to classes",
+        "why": "not-yet-walked"
+      },
+      {
+        "text": "Limits (optional",
         "why": "not-yet-walked"
       }
     ]

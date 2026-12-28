@@ -364,13 +364,20 @@ test('records the text the secretary report, label and show desk screens render'
       const name = ((await link.innerText()) ?? '').trim();
       if (name === 'Premium') continue;
       await link.click();
+      if (name === 'Entry limits') {
+        // Class limits are folded by trial; the guide quotes what is inside one.
+        await page
+          .getByRole('dialog')
+          .getByRole('button', { name: /^Trial 1 / })
+          .click();
+      }
       const lines = await capture(
         `edit show: ${name}`,
         `[role="dialog"] section[aria-label="${name}"]`
       );
       if (lines.some(line => /loading|couldn't/i.test(line))) missed.push(`edit show: ${name}`);
-      if (name === 'Fees & limits' && !lines.includes('Armband Settings'))
-        missed.push('edit show: Fees & limits is not the fees section');
+      if (name === 'Fees' && !lines.includes('Armband Settings'))
+        missed.push('edit show: Fees is not the fees section');
     }
   } catch {
     missed.push('Edit show sections');

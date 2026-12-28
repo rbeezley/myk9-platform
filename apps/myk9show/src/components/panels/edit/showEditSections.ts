@@ -3,6 +3,7 @@ import {
   CalendarDays,
   DollarSign,
   FileText,
+  ListChecks,
   ListOrdered,
   MapPin,
   UserCheck,
@@ -23,7 +24,8 @@ export const SHOW_EDIT_SECTIONS: readonly PanelSectionItem<ShowEditTab>[] = [
   { id: 'trials', label: 'Trials & dates', icon: CalendarDays },
   { id: 'personnel', label: 'Officials', icon: Users },
   { id: 'judges', label: 'Judges', icon: UserCheck },
-  { id: 'fees', label: 'Fees & limits', icon: DollarSign },
+  { id: 'fees', label: 'Fees', icon: DollarSign },
+  { id: 'limits', label: 'Entry limits', icon: ListChecks },
   { id: 'venue', label: 'Venue & policies', icon: MapPin },
   { id: 'waitlist', label: 'Waitlist & draw', icon: ListOrdered },
   { id: 'premium', label: 'Premium', icon: FileText },
@@ -34,7 +36,8 @@ const FOCUS_SECTION: Record<ShowEditFocus, ShowEditTab> = {
   'entry-dates': 'basic',
   'own-premium': 'premium',
   'day-of-entries': 'venue',
-  'show-entry-limit': 'fees',
+  'show-entry-limit': 'limits',
+  'judge-limits': 'limits',
 };
 
 /** The jump a deep link asks for; none when it names nothing below the top of the page. */

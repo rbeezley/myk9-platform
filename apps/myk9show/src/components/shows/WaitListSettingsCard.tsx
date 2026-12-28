@@ -2,8 +2,8 @@
  * WaitListSettingsCard
  *
  * Configures whether the show takes waitlists at all (MYK9-1019), whether open
- * spots are offered automatically (MYK9-1003), and waitlist capacity and the
- * mail-in reservation strategy.
+ * spots are offered automatically (MYK9-1003), and the waitlist's limits
+ * and mail-in reservation strategy.
  * The read lives in `waitListSettingsQuery.ts`, shared with the offer dialog.
  */
 
@@ -45,7 +45,7 @@ interface WaitListSettingsCardProps {
 // ---------------------------------------------------------------------------
 
 export function WaitListSettingsCard({ showId }: WaitListSettingsCardProps) {
-  const { data, isLoading, isError: loadFailed } = useQuery(waitListSettingsQueryOptions(showId));
+  const { data, isError: loadFailed } = useQuery(waitListSettingsQueryOptions(showId));
 
   const [form, setForm] = useState<WaitListShowConfig>({
     defaultJudgeDayCapacity: 125,
@@ -152,8 +152,8 @@ export function WaitListSettingsCard({ showId }: WaitListSettingsCardProps) {
       <CardHeader>
         <CardTitle>Waitlist Settings</CardTitle>
         <CardDescription>
-          Choose whether full classes take a waitlist and how open spots are offered, and set judge
-          daily capacity and mail-in rules.
+          Choose whether full classes take a waitlist and how open spots are offered, and set
+          mail-in rules.
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -238,19 +238,6 @@ export function WaitListSettingsCard({ showId }: WaitListSettingsCardProps) {
             onCheckedChange={checked => stage(() => setAutoOffer(checked))}
             disabled={locked}
           />
-
-          {/* Judge Daily Capacity */}
-          <div className="space-y-1">
-            <Label htmlFor="judge-daily-capacity">Judge Daily Capacity</Label>
-            <Input
-              id="judge-daily-capacity"
-              type="number"
-              min={1}
-              value={isLoading ? '' : form.defaultJudgeDayCapacity}
-              placeholder="125"
-              onChange={e => updateForm({ defaultJudgeDayCapacity: Number(e.target.value) })}
-            />
-          </div>
 
           {/* Mail-In Strategy */}
           <div className="space-y-1">

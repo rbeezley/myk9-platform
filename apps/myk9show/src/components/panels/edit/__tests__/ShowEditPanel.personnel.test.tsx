@@ -52,6 +52,8 @@ vi.mock('@/services/database/club-memberships/committee', () => ({
   removeCommitteeMember: h.removeCommitteeMember,
   moveCommitteeMember: vi.fn(),
 }));
+// The Entry limits section reads on mount; this suite counts Personnel's own calls.
+vi.mock('../entryLimits/ShowEditLimitsSection', () => ({ ShowEditLimitsSection: () => null }));
 vi.mock('@/components/shows/wizard/steps/OfficialPicker', () => ({
   OfficialPicker: ({ label, onSelect }: Pick<OfficialPickerProps, 'label' | 'onSelect'>) => (
     <button onClick={() => void onSelect('new-person')}>{`pick ${label}`}</button>

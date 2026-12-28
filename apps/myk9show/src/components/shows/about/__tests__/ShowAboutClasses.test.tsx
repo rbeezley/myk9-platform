@@ -67,6 +67,21 @@ describe('buildClassesOffered', () => {
 });
 
 describe('ShowAboutClasses (MYK9-3429)', () => {
+  it('shows a base class beside its Level C class (MYK9-3685)', () => {
+    render(
+      <ShowAboutClasses
+        trials={[trial('t1', '1')]}
+        classes={[
+          cls('t1', 'Container', 'Open', '', { section: 'C' }),
+          cls('t1', 'Container', 'Novice', '', { section: 'C' }),
+          cls('t1', 'Container', 'Open'),
+          cls('t1', 'Container', 'Novice'),
+        ]}
+      />
+    );
+    expect(screen.getByText('Novice · Novice C · Open · Open C')).toBeInTheDocument();
+  });
+
   it('names a judge who has the whole trial once, by day and trial', () => {
     render(
       <ShowAboutClasses

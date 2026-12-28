@@ -84,6 +84,32 @@ describe('buildOfferedClasses', () => {
     expect(result[0]?.elements.map(e => e.element)).toEqual(['Interior', 'Container', 'Buried']);
   });
 
+  // MYK9-3685: ASCA runs the base class AND a "Level C" class at the same level.
+  it('lists the class with no section beside the sectioned one at the same level', () => {
+    const result = buildOfferedClasses(
+      show([
+        {
+          id: 't1',
+          name: 'T',
+          registryId: 'ASCA',
+          classes: [
+            { id: 'c1', element: 'Container', level: 'Open', section: 'C' },
+            { id: 'c2', element: 'Container', level: 'Novice', section: 'C' },
+            { id: 'c3', element: 'Container', level: 'Open' },
+            { id: 'c4', element: 'Container', level: 'Novice' },
+          ],
+        },
+      ])
+    );
+
+    expect(result[0]?.elements[0]?.levels).toEqual([
+      { level: 'Novice', sections: [] },
+      { level: 'Novice', sections: ['C'] },
+      { level: 'Open', sections: [] },
+      { level: 'Open', sections: ['C'] },
+    ]);
+  });
+
   it('collects section letters under their level and sorts them', () => {
     const result = buildOfferedClasses(
       show([

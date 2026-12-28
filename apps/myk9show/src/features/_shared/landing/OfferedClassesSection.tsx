@@ -62,7 +62,7 @@ function Levels({ levels }: { levels: OfferedLevel[] }) {
       {levels
         .filter(level => level.level || level.sections.length > 0 || level.state)
         .map((level, index) => (
-          <Fragment key={level.level}>
+          <Fragment key={`${level.level} ${level.sections.join()}`}>
             {index > 0 && ' · '}
             <LevelLabel level={level} />
           </Fragment>

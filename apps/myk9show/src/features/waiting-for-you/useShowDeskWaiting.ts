@@ -34,16 +34,22 @@ export function useShowDeskWaiting(input: {
   // Saved decisions not read: the count could include a refund already denied, so no pill claims
   // it (MYK9-2099). The Pulls list says the decisions did not load.
   const refundsKnown = entries !== undefined && refunds.decisionsUnknown === 0;
-  return {
-    loading: waitlistLoading || (entries !== undefined && held.isPending),
-    heldEntries: entries ? held.count : undefined,
-    waitlist,
-    refundsToDecide: refundsKnown
-      ? {
-          count: refunds.count,
-          payoutDate: computeSettleDate(showEndDate ?? null),
-          timeZone: timeZone ?? null,
-        }
-      : undefined,
-  };
+  const loading = waitlistLoading || (entries !== undefined && held.isPending);
+  const heldEntries = entries ? held.count : undefined;
+  // One object while nothing changes: the cockpit snapshot is rebuilt from it (MYK9-3678).
+  return useMemo(
+    () => ({
+      loading,
+      heldEntries,
+      waitlist,
+      refundsToDecide: refundsKnown
+        ? {
+            count: refunds.count,
+            payoutDate: computeSettleDate(showEndDate ?? null),
+            timeZone: timeZone ?? null,
+          }
+        : undefined,
+    }),
+    [loading, heldEntries, waitlist, refundsKnown, refunds, showEndDate, timeZone]
+  );
 }

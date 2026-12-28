@@ -1,5 +1,5 @@
 import {
-  placeInLine,
+  placesInLine,
   compareByRunOrder,
   findInRingEntry,
   isInRingEntry,
@@ -271,8 +271,8 @@ export function classEntriesForClass(
   // check-in sheet's order (`compareCheckInEntries`, MYK9-2630).
   const group = (row: (typeof listed)[number]) => Number(row.entry.notRunning != null);
   listed.sort((a, b) => group(a) - group(b) || compareByRunOrder(a.queue, b.queue));
-  const queue = listed.map(row => row.queue);
-  return listed.map(row => ({ ...row.entry, place: placeInLine(queue, row.queue.id) }));
+  const places = placesInLine(listed.map(row => row.queue));
+  return listed.map(row => ({ ...row.entry, place: places.get(row.queue.id) ?? null }));
 }
 
 /**

@@ -3,16 +3,19 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { classAvailabilityQueryKey } from '@/hooks/useClassAvailability';
 import { createTestQueryClient } from '@/test/utils/testUtils';
 
 const h = vi.hoisted(() => ({
   update: vi.fn(),
-  setJudgeDayCapacity: vi.fn(),
+  rpc: vi.fn(),
+  syncTable: vi.fn(),
   overrides: [] as unknown[],
 }));
 
 vi.mock('@/services/database/supabaseClient', () => ({
   supabase: {
+    rpc: h.rpc,
     from: (table: string) =>
       table === 'shows'
         ? {
@@ -53,26 +56,28 @@ vi.mock('@/hooks/queries/useJudgeDayCapacity', () => ({
 }));
 vi.mock('@/hooks/useNetworkStatus', () => ({ useIsOnline: () => true }));
 vi.mock('@/hooks/useOptionalReplicationSyncActions', () => ({
-  useOptionalReplicationSyncActions: () => undefined,
-}));
-vi.mock('@/services/database/judges/judgeDayCapacity', () => ({
-  setJudgeDayCapacity: h.setJudgeDayCapacity,
+  useOptionalReplicationSyncActions: () => ({ syncTable: h.syncTable }),
 }));
 
 import { useJudgeDayLimits } from '../useJudgeDayLimits';
 
 const setup = () => {
   const client = createTestQueryClient();
-  return renderHook(() => useJudgeDayLimits('s1'), {
+  const invalidate = vi.spyOn(client, 'invalidateQueries');
+  const view = renderHook(() => useJudgeDayLimits('s1'), {
     wrapper: ({ children }: { children: ReactNode }) => (
       <QueryClientProvider client={client}>{children}</QueryClientProvider>
     ),
   });
+  return { ...view, invalidate };
 };
 
 describe('useJudgeDayLimits (MYK9-3700)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    h.rpc.mockResolvedValue({ data: 2, error: null });
+    h.syncTable.mockResolvedValue(undefined);
+    vi.spyOn(window.navigator, 'onLine', 'get').mockReturnValue(true);
     h.overrides = [
       { person_id: 'j1', class_id: 'c1', day_capacity_override: 50 },
       { person_id: 'j1', class_id: 'c2', day_capacity_override: 60 },
@@ -85,16 +90,50 @@ describe('useJudgeDayLimits (MYK9-3700)', () => {
     await waitFor(() => expect(result.current.rows?.[0]?.own).toBe(60));
   });
 
-  it("writes the show's number, then each changed judge-day", async () => {
-    const { result } = setup();
-    await waitFor(() => expect(result.current.rows).not.toBeNull());
+  const DAY = { judgeId: 'j1', date: '2027-03-06' };
+  const payload = (capacity: number | null) => ({
+    p_show_id: 's1',
+    p_judge_id: 'j1',
+    p_date: '2027-03-06',
+    p_capacity: capacity,
+  });
+  const ready = async () => {
+    const view = setup();
+    await waitFor(() => expect(view.result.current.rows).not.toBeNull());
+    return view;
+  };
 
-    await result.current.save({
-      defaultLimit: 100,
-      days: [{ judgeId: 'j1', date: '2027-03-06', limit: null }],
-    });
+  it("writes the show's number, then each changed judge-day, and re-reads the figures", async () => {
+    const { result, invalidate } = await ready();
+
+    await result.current.save({ defaultLimit: 100, days: [{ ...DAY, limit: null }] });
 
     expect(h.update).toHaveBeenCalledWith({ default_judge_day_capacity: 100 });
-    expect(h.setJudgeDayCapacity).toHaveBeenCalledWith('s1', 'j1', '2027-03-06', null);
+    expect(h.rpc).toHaveBeenCalledWith('set_judge_day_capacity', payload(null));
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['capacity', 's1'] });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: classAvailabilityQueryKey('s1') });
+    expect(h.syncTable).toHaveBeenCalledWith('judge_assignments');
+  });
+
+  it('writes nothing while offline', async () => {
+    const { result } = await ready();
+    vi.spyOn(window.navigator, 'onLine', 'get').mockReturnValue(false);
+
+    await expect(
+      result.current.save({ defaultLimit: 100, days: [{ ...DAY, limit: 50 }] })
+    ).rejects.toThrow('offline');
+    expect(h.update).not.toHaveBeenCalled();
+    expect(h.rpc).not.toHaveBeenCalled();
+  });
+
+  it('fails on a refusal and can be run again', async () => {
+    h.rpc.mockResolvedValueOnce({ data: null, error: { message: 'denied' } });
+    const { result } = await ready();
+    const changes = { defaultLimit: null, days: [{ ...DAY, limit: 50 }] };
+
+    await expect(result.current.save(changes)).rejects.toThrow('denied');
+    await result.current.save(changes);
+    expect(h.rpc).toHaveBeenCalledTimes(2);
+    expect(h.rpc).toHaveBeenLastCalledWith('set_judge_day_capacity', payload(50));
   });
 });

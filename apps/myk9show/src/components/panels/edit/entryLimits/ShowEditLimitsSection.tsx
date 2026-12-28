@@ -28,8 +28,10 @@ export function ShowEditLimitsSection({
 }) {
   const showId = reached && typeof data.id === 'string' && data.id.length > 0 ? data.id : undefined;
   // Re-read on open: a limit just saved in Edit Trial must show here.
-  const { data: rows = [] } = useShowTrials(showId ?? null, { refetchOnMount: 'always' });
-  const trials = rows.map(row => mapDatabaseToTrial(row as unknown as DbTrialWithShow));
+  const trialsRead = useShowTrials(showId ?? null, { refetchOnMount: 'always' });
+  const trials = (trialsRead.data ?? []).map(row =>
+    mapDatabaseToTrial(row as unknown as DbTrialWithShow)
+  );
   const error = form?.getError('maxTotalEntries');
 
   return (
@@ -72,6 +74,18 @@ export function ShowEditLimitsSection({
             <p className="pt-1 text-sm text-muted-foreground">For all classes and days.</p>
           </LimitGroup>
           {showId && <JudgeDayLimitsGroup showId={showId} />}
+          {showId && !trialsRead.data && (
+            <p
+              role={trialsRead.isError ? 'alert' : undefined}
+              className={
+                trialsRead.isError ? 'text-sm text-destructive' : 'text-sm text-muted-foreground'
+              }
+            >
+              {trialsRead.isError
+                ? 'Couldn’t load the trial and class limits. Close Edit show and open it again.'
+                : 'Loading trial and class limits…'}
+            </p>
+          )}
           {showId && trials.length > 0 && (
             <>
               <TrialLimitsGroup showId={showId} trials={trials} />

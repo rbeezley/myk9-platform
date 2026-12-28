@@ -113,5 +113,7 @@ export function useJudgeDayLimits(showId: string) {
     }
   };
 
-  return { rows, defaultLimit, isOnline, failed: overrides.isError || !!capacity.error, save };
+  const failed = settings.isError || overrides.isError || !!capacity.error;
+
+  return { rows, defaultLimit, isOnline, failed, save };
 }

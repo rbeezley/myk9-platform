@@ -9,11 +9,13 @@ import { queryKeys } from '@/lib/queryClient';
 import { replicatedClassesTable } from '@/services/replication';
 import type { Trial } from '@/components/trials/types/trial.types';
 import { pluralize } from '@/utils/pluralize';
+import { useOptionalReplicationSyncActions } from '@/hooks/useOptionalReplicationSyncActions';
 import { useStagedCard } from '../stagedCards';
 import { LimitGroup } from './LimitGroup';
 import { LimitRow } from './LimitRow';
 import { limitTextToSave, trialLimitText } from '../trialEntryLimitText';
 import { changedLimits, isLimitText } from './limitText';
+import { refreshAvailability } from './refreshAvailability';
 import { useLimitDrafts } from './useLimitDrafts';
 
 interface ClassRow {
@@ -26,6 +28,7 @@ interface ClassRow {
 /** "Classes": one foldable list per trial, with the same limit Edit class sets. */
 export function ClassLimitsGroup({ showId, trials }: { showId: string; trials: Trial[] }) {
   const queryClient = useQueryClient();
+  const sync = useOptionalReplicationSyncActions();
   const rows = useShowClassRows({
     showId,
     trialId: 'all',
@@ -51,6 +54,13 @@ export function ClassLimitsGroup({ showId, trials }: { showId: string; trials: T
         await replicatedClassesTable.updateClass(id, { maxEntries: limit ?? undefined });
       }
       await queryClient.invalidateQueries({ queryKey: queryKeys.showClasses(showId) });
+      const saved = classes.filter(cls => changed.some(([id]) => id === cls.id));
+      await refreshAvailability(
+        queryClient,
+        showId,
+        sync,
+        saved.map(cls => cls.trialId)
+      );
       clear();
     },
   });

@@ -192,8 +192,7 @@ const WaitlistManagementPage: React.FC<WaitlistManagementPageProps> = ({ showId 
           to={getShowWaitlistSettingsHref(showId)}
           className="inline-flex min-h-[44px] items-center font-medium text-primary underline"
         >
-          Waitlist settings: how entries are accepted, automatic offers, judge-day capacity, offer
-          window, mail-in hold
+          Waitlist settings: how entries are accepted, automatic offers, offer window, mail-in hold
         </Link>
         <p className="text-muted-foreground">
           These settings are in Edit show, under Waitlist &amp; draw.

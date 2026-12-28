@@ -7,12 +7,14 @@ import { queryKeys } from '@/lib/queryClient';
 import { replicatedTrialsTable } from '@/services/replication';
 import type { Trial } from '@/components/trials/types/trial.types';
 import { pluralize } from '@/utils/pluralize';
+import { useOptionalReplicationSyncActions } from '@/hooks/useOptionalReplicationSyncActions';
 import { countSeatHoldingEntries } from '@/utils/waitlistCountSelectors';
 import { useStagedCard } from '../stagedCards';
 import { LimitGroup } from './LimitGroup';
 import { LimitRow } from './LimitRow';
 import { trialLimitText } from '../trialEntryLimitText';
 import { changedLimits } from './limitText';
+import { refreshAvailability } from './refreshAvailability';
 import { useLimitDrafts } from './useLimitDrafts';
 
 function TrialRow({
@@ -49,6 +51,7 @@ function TrialRow({
 /** "Trials": the same limit Edit Trial sets (MYK9-3672), saved to the device first. */
 export function TrialLimitsGroup({ showId, trials }: { showId: string; trials: Trial[] }) {
   const queryClient = useQueryClient();
+  const sync = useOptionalReplicationSyncActions();
   const { drafts, set, clear } = useLimitDrafts();
   const changed = changedLimits(
     drafts,
@@ -63,6 +66,12 @@ export function TrialLimitsGroup({ showId, trials }: { showId: string; trials: T
         await replicatedTrialsTable.updateTrial(id, { maxTotalEntries: limit ?? undefined });
       }
       await queryClient.invalidateQueries({ queryKey: queryKeys.showTrials(showId) });
+      await refreshAvailability(
+        queryClient,
+        showId,
+        sync,
+        changed.map(([id]) => id)
+      );
       clear();
     },
   });

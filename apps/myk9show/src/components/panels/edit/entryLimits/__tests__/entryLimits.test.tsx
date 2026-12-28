@@ -10,7 +10,9 @@ const h = vi.hoisted(() => ({
   updateClass: vi.fn(),
   classRows: [] as Array<Record<string, unknown>>,
   saveJudgeDays: vi.fn(),
-  judgeRows: [] as unknown[],
+  judgeRows: [] as unknown[] | null,
+  online: true,
+  refresh: vi.fn(),
 }));
 
 vi.mock('@/services/replication', async importOriginal => ({
@@ -18,6 +20,7 @@ vi.mock('@/services/replication', async importOriginal => ({
   replicatedTrialsTable: { updateTrial: h.updateTrial },
   replicatedClassesTable: { updateClass: h.updateClass },
 }));
+vi.mock('../refreshAvailability', () => ({ refreshAvailability: h.refresh }));
 vi.mock('@/hooks/queries/useTrialEntries', () => ({
   useTrialEntries: () => ({ data: [] }),
 }));
@@ -28,7 +31,7 @@ vi.mock('../useJudgeDayLimits', () => ({
   useJudgeDayLimits: () => ({
     rows: h.judgeRows,
     defaultLimit: 125,
-    isOnline: true,
+    isOnline: h.online,
     failed: false,
     save: h.saveJudgeDays,
   }),
@@ -82,6 +85,7 @@ describe('entry limit boxes (MYK9-3700)', () => {
 describe('Entry limits writes (MYK9-3700)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    h.online = true;
     h.classRows = [
       { id: 'c1', trial_id: 't1', name: 'Novice A', max_entries: 30 },
       { id: 'c2', trial_id: 't1', name: 'Novice B', max_entries: null },
@@ -108,6 +112,23 @@ describe('Entry limits writes (MYK9-3700)', () => {
     );
   });
 
+  it('keeps an unsaved judge-day, and holds Save, when the connection drops', async () => {
+    const view = () => (
+      <StagedCardsHarness>
+        <JudgeDayLimitsGroup showId="s1" />
+      </StagedCardsHarness>
+    );
+    const { rerender } = render(view());
+    type(/Entry limit for Ann on .*7/, '60');
+
+    h.online = false;
+    h.judgeRows = null;
+    rerender(view());
+    expect(screen.getByRole('button', { name: 'Save Changes' })).toBeEnabled();
+    save();
+    expect(h.saveJudgeDays).not.toHaveBeenCalled();
+  });
+
   it('clears a trial limit when its box is emptied', async () => {
     render(
       <StagedCardsHarness>
@@ -118,6 +139,9 @@ describe('Entry limits writes (MYK9-3700)', () => {
     save();
     await waitFor(() =>
       expect(h.updateTrial).toHaveBeenCalledWith('t1', { maxTotalEntries: undefined })
+    );
+    await waitFor(() =>
+      expect(h.refresh).toHaveBeenCalledWith(expect.anything(), 's1', null, ['t1'])
     );
   });
 

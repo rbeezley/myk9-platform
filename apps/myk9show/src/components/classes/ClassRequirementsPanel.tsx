@@ -3,7 +3,7 @@ import { Clock, Target, AlertTriangle, MapPin, Eye, Layers, Timer, Ruler } from 
 import { SlideOverPanel } from '@/components/panels/SlideOverPanel';
 import { Badge } from '@/components/ui/badge';
 import { useClassRequirements, type ClassRequirements } from '@/hooks/queries/useClassRequirements';
-import { getRegistrySportName, getSearchAreaSize } from '@/features/registries';
+import { getClassSetupValue, getRegistrySportName, getSearchAreaSize } from '@/features/registries';
 import { ClassTimeCard } from '@/features/at-show/slots/ClassTimeCard';
 import { useLiveClasses } from '@/features/at-show/useLiveClasses';
 import { usePerAreaMaxTimes } from '@/features/at-show/usePerAreaMaxTimes';
@@ -52,6 +52,18 @@ function searchAreaSize(req: ClassRequirements): string | null {
   return getSearchAreaSize(req.organization, req.element, req.level);
 }
 
+/**
+ * The odors the class may use, in the judge setup sheet's words so "and/or" is not flattened
+ * into a list that reads as all required (MYK9-3715). Registries or classes the sheet has no
+ * cell for show the rule row's list.
+ */
+function classOdors(req: ClassRequirements): string {
+  return (
+    getClassSetupValue(req.organization, req.element, req.level, 'odors') ??
+    (req.odors ?? []).join(', ')
+  );
+}
+
 /** Returns true if the requirements object has at least one card worth rendering. */
 function hasAnyDisplayableData(req: ClassRequirements | null): boolean {
   if (!req) return false;
@@ -63,7 +75,7 @@ function hasAnyDisplayableData(req: ClassRequirements | null): boolean {
     req.has_blank ||
     req.timer_mode === 'dual' ||
     !!searchAreaSize(req) ||
-    (req.odors != null && req.odors.length > 0)
+    !!classOdors(req)
   );
 }
 
@@ -82,6 +94,7 @@ export function ClassRequirementsCards({
   className?: string;
 }) {
   const areaSize = searchAreaSize(requirements);
+  const odors = classOdors(requirements);
   return (
     <div className={className}>
       {leading}
@@ -164,12 +177,12 @@ export function ClassRequirementsCards({
       )}
 
       {/* Odors */}
-      {requirements.odors && requirements.odors.length > 0 && (
+      {odors && (
         <RequirementCard
           icon={<Target className="h-4 w-4" />}
           colorClass={iconColors.emerald}
           label="Odors"
-          value={requirements.odors.join(', ')}
+          value={odors}
         />
       )}
     </div>

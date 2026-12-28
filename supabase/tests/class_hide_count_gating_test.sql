@@ -70,7 +70,7 @@ VALUES ('00000000-0000-0000-0000-0000000e0534',
         '00000000-0000-0000-0000-0000000e0520',
         'Detective', NULL, 'Detective', 'upcoming', 7, false);
 
--- Non-AKC control: UKC Superior remains governed by UKC's own unknown band.
+-- Non-AKC control: a UKC class stored as a protected (judge-set) count stays gated.
 INSERT INTO public.classes (id, trial_id, name, level, element, section, status,
                             num_hides, hides_known)
 VALUES ('00000000-0000-0000-0000-0000000e0535',
@@ -229,7 +229,8 @@ BEGIN
       v_count, v_min, v_max, v_known;
   END IF;
 
-  -- Registry-specific control: UKC Superior remains an unknown 2-3 band.
+  -- Registry-specific control: UKC Superior is UKC's own two announced hides
+  -- (rulebook Ch. 8, MYK9-3715).
   SELECT r.hide_count_fixed, r.hide_count_min, r.hide_count_max, r.hides_known
     INTO v_count, v_min, v_max, v_known
     FROM public.sport_class_rules r
@@ -239,8 +240,8 @@ BEGIN
      AND r.element = 'Container'
      AND r.level = 'Superior'
      AND r.section = 'A';
-  IF v_count IS NOT NULL OR v_min IS DISTINCT FROM 2 OR v_max IS DISTINCT FROM 3
-     OR v_known IS DISTINCT FROM false THEN
+  IF v_count IS DISTINCT FROM 2 OR v_min IS NOT NULL OR v_max IS NOT NULL
+     OR v_known IS DISTINCT FROM true THEN
     RAISE EXCEPTION 'FAIL UKC Superior rule fixed=%, min=%, max=%, known=%',
       v_count, v_min, v_max, v_known;
   END IF;

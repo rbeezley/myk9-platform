@@ -67,6 +67,7 @@ export type {
 
 // MYK9-1078: judge setup cheat sheet data (UKC Nosework, AKC Scent Work).
 export {
+  getClassSetupValue,
   getSearchAreaSize,
   getSetupSheet,
   getSetupValue,

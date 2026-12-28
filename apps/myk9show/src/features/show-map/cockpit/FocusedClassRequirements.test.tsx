@@ -34,7 +34,7 @@ const rule = {
     areaCount: 3,
     hasBlank: true,
     timerMode: 'single',
-    odors: ['Birch', 'Anise', 'Clove'],
+    odors: ['Birch', 'Anise', 'Clove', 'Cypress'],
   },
 };
 
@@ -52,7 +52,7 @@ describe('FocusedClassRequirements (MYK9-2118)', () => {
       timeLimitSeconds: 120,
       timeLimitRule: {
         ...rule,
-        display: { ...rule.display, areaCount: 1, hasBlank: false, odors: ['Birch'] },
+        display: { ...rule.display, areaCount: 1, hasBlank: false },
       },
     });
     render(<FocusedClassRequirements classId="c1" registryId="AKC" timeZone="America/New_York" />);
@@ -61,7 +61,7 @@ describe('FocusedClassRequirements (MYK9-2118)', () => {
     fireEvent.click(screen.getByRole('button', { name: /requirements/i }));
     expect(await screen.findByText('2–6')).toBeInTheDocument();
     expect(screen.queryByText('1:00–3:00')).not.toBeInTheDocument();
-    expect(screen.getByText('Birch')).toBeInTheDocument();
+    expect(screen.getByText('Birch, Anise, Clove and/or Cypress')).toBeInTheDocument();
     expect(screen.queryByText(/Area 2/)).not.toBeInTheDocument();
   });
 
@@ -82,7 +82,7 @@ describe('FocusedClassRequirements (MYK9-2118)', () => {
       await screen.findByText('Time limit: Area 1 1:30 · Area 2 2:00 · Area 3 2:30')
     ).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /requirements/i }));
-    expect(await screen.findByText('Birch, Anise, Clove')).toBeInTheDocument();
+    expect(await screen.findByText('Birch, Anise, Clove and/or Cypress')).toBeInTheDocument();
     expect(screen.getByText('Blank Area')).toBeInTheDocument();
   });
 

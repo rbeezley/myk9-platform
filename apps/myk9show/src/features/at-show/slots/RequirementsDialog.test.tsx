@@ -86,7 +86,8 @@ describe('ringside ClassRequirementsDialog (MYK9-1100)', () => {
     expect(screen.getAllByText('Time Limit')).toHaveLength(1);
     // The rule's range, not the class's chosen total.
     expect(screen.getByText('2–6')).toBeInTheDocument();
-    expect(screen.getByText('Birch, Anise, Clove')).toBeInTheDocument();
+    // AKC's odors come from the judge setup sheet, not the rule row (MYK9-3715).
+    expect(screen.getByText('Birch, Anise, Clove and/or Cypress')).toBeInTheDocument();
     expect(screen.getByText('Blank Area')).toBeInTheDocument();
     expect(screen.getByText('Interior Master · 12 entries')).toBeInTheDocument();
   });

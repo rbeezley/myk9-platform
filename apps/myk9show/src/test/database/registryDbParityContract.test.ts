@@ -173,6 +173,18 @@ const CLASS_RULE_DELTAS: Readonly<Partial<Record<RegistryId, readonly ClassRuleD
       },
       apply: tuples => tuples,
     },
+    {
+      migration: '20261228213700_myk9_3715_scent_class_rules_match_rulebooks.sql',
+      why: 'sets AKC odors, hides, distractions and blank areas to the rulebook (MYK9-3715) — values only; no class is added, removed or relabelled',
+      proves: sql => {
+        expect(sql).toMatch(/UPDATE public\.sport_class_rules/);
+        expect(sql).toMatch(/sport_code = 'akc-scent-work'/);
+        expect(sql).not.toMatch(/INSERT INTO/i);
+        expect(sql).not.toMatch(/DELETE FROM/i);
+        expect(sql).not.toMatch(/SET\s+(level|element|section)\s*=/i);
+      },
+      apply: tuples => tuples,
+    },
   ],
   ASCA: [
     {
@@ -299,6 +311,18 @@ const CLASS_RULE_DELTAS: Readonly<Partial<Record<RegistryId, readonly ClassRuleD
         expect(sql).toMatch(/\('Handler Discrimination', 'Master', 240\)/);
         expect(sql).toMatch(/v_rules <> 48/);
         expect(sql).toMatch(/c\.time_limit_seconds IS NULL/);
+        expect(sql).not.toMatch(/INSERT INTO/i);
+        expect(sql).not.toMatch(/DELETE FROM/i);
+        expect(sql).not.toMatch(/SET\s+(level|element|section)\s*=/i);
+      },
+      apply: tuples => tuples,
+    },
+    {
+      migration: '20261228213700_myk9_3715_scent_class_rules_match_rulebooks.sql',
+      why: 'sets UKC odors, hides, distractions and blank areas to the rulebook (MYK9-3715) — values only; no class is added, removed or relabelled',
+      proves: sql => {
+        expect(sql).toMatch(/UPDATE public\.sport_class_rules/);
+        expect(sql).toMatch(/sport_code = 'ukc-nosework'/);
         expect(sql).not.toMatch(/INSERT INTO/i);
         expect(sql).not.toMatch(/DELETE FROM/i);
         expect(sql).not.toMatch(/SET\s+(level|element|section)\s*=/i);

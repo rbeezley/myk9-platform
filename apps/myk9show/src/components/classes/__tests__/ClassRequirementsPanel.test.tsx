@@ -232,4 +232,22 @@ describe('ClassRequirementsPanel', () => {
       screen.getByText('Judge sets within range \u00b7 No 30-second warning')
     ).toBeInTheDocument();
   });
+
+  // MYK9-3715: a rule row listing all four oils printed them on a Novice class.
+  it.each([
+    ['AKC', 'Container', 'Novice A', 'Birch'],
+    ['AKC', 'Interior', 'Advanced', 'Birch and/or Anise'],
+    ['AKC', 'Exterior', 'Excellent', 'Birch, Anise and/or Clove'],
+    ['AKC', 'Buried', 'Master', 'Birch, Anise, Clove and/or Cypress'],
+    ['UKC', 'Container', 'Superior', 'Clove + Birch or Anise'],
+  ])('shows the rulebook odors for %s %s %s', (organization, element, level, odors) => {
+    mockUseClassRequirements.mockReturnValue({
+      requirements: makeRequirements({ organization, element, level }),
+      isLoading: false,
+      error: null,
+    });
+    render(<ClassRequirementsPanel {...defaultProps} {...{ organization, element, level }} />);
+    expect(screen.getByText(odors)).toBeInTheDocument();
+    expect(screen.queryByText('Birch, Anise, Clove, Cypress')).not.toBeInTheDocument();
+  });
 });

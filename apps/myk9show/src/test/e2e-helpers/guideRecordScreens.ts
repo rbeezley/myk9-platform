@@ -47,7 +47,7 @@ export const EXPECTED_SCREENS: readonly ExpectedScreen[] = [
     'Judges',
     'Fees',
     'Entry limits',
-    'Venue & policies',
+    'Venue, rules & features',
     'Waitlist & draw',
   ].map(tab => secretary(`edit show: ${tab}`)),
   secretary('palette'),

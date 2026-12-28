@@ -63,7 +63,9 @@ export function StorageNotKeptNotice({
     >
       <div className="flex flex-wrap items-start justify-between gap-x-3">
         <div className="min-w-0 flex-1 basis-40 font-medium text-foreground">
-          This browser may clear the show data saved on this laptop.
+          {isInstalled
+            ? 'This browser may clear the show data saved on this laptop.'
+            : 'To keep this show safe offline, install the app before show day.'}
         </div>
         <button
           type="button"

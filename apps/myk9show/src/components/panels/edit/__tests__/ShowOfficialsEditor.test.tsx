@@ -125,19 +125,19 @@ describe('ShowOfficialsEditor draft (MYK9-2642)', () => {
     harness.officials.chairmen = [holder('c1', 'C', 'Three'), holder('c2', 'D', 'Four')];
     renderEditor();
 
-    expect(screen.getByTestId('excluded Chair')).toHaveTextContent('s1,s2');
-    expect(screen.getByTestId('excluded Secretary')).toHaveTextContent('c1,c2');
+    expect(screen.getByTestId('excluded Trial Chair')).toHaveTextContent('s1,s2');
+    expect(screen.getByTestId('excluded Trial Secretary')).toHaveTextContent('c1,c2');
   });
 
   it('picking a Chair is a draft: it marks the panel dirty and calls nothing', async () => {
     harness.officials.chairmen = [holder('old-1', 'Caleb', 'Morgan')];
     renderEditor();
-    await userEvent.click(screen.getByText('pick Chair'));
+    await userEvent.click(screen.getByText('pick Trial Chair'));
 
     expect(screen.getByTestId('dirty')).toHaveTextContent('true');
-    expect(screen.getByTestId('selected Chair')).toHaveTextContent('new-person');
+    expect(screen.getByTestId('selected Trial Chair')).toHaveTextContent('new-person');
     expect(screen.getByRole('status')).toHaveTextContent(
-      'Alex Whitfield will be Chair when you save.'
+      'Alex Whitfield will be Trial Chair when you save.'
     );
     expect(harness.rpc).not.toHaveBeenCalled();
   });
@@ -145,18 +145,18 @@ describe('ShowOfficialsEditor draft (MYK9-2642)', () => {
   it('keeps the pending Chair out of the Secretary picker', async () => {
     harness.officials.chairmen = [holder('old-1', 'Caleb', 'Morgan')];
     renderEditor();
-    await userEvent.click(screen.getByText('pick Chair'));
+    await userEvent.click(screen.getByText('pick Trial Chair'));
 
-    expect(screen.getByTestId('excluded Secretary')).toHaveTextContent('new-person');
+    expect(screen.getByTestId('excluded Trial Secretary')).toHaveTextContent('new-person');
   });
 
   it('picking the current holder again puts the role back to unchanged', async () => {
     harness.officials.chairmen = [holder('c1', 'Caleb', 'Morgan')];
     renderEditor();
-    await userEvent.click(screen.getByText('pick Chair'));
+    await userEvent.click(screen.getByText('pick Trial Chair'));
     expect(screen.getByTestId('dirty')).toHaveTextContent('true');
 
-    await userEvent.click(screen.getByText('pick current Chair'));
+    await userEvent.click(screen.getByText('pick current Trial Chair'));
 
     expect(screen.getByTestId('dirty')).toHaveTextContent('false');
     expect(screen.queryByRole('status')).toBeNull();
@@ -171,16 +171,18 @@ describe('ShowOfficialsEditor draft (MYK9-2642)', () => {
 
   it('names a person added with "Add new", not "The new person"', async () => {
     renderEditor();
-    await userEvent.click(screen.getByText('add new Chair'));
+    await userEvent.click(screen.getByText('add new Trial Chair'));
 
-    expect(await screen.findByText('Priya Raman will be Chair when you save.')).toBeInTheDocument();
+    expect(
+      await screen.findByText('Priya Raman will be Trial Chair when you save.')
+    ).toBeInTheDocument();
     expect(harness.rpc).not.toHaveBeenCalled();
   });
 
   // MYK9-2493: the form requires a phone; Edit Show dropped it on the way to the database.
   it('saves the phone typed in "Add new" on the created person', async () => {
     renderEditor();
-    await userEvent.click(screen.getByText('add new Chair'));
+    await userEvent.click(screen.getByText('add new Trial Chair'));
 
     await waitFor(() =>
       expect(harness.createUser).toHaveBeenCalledWith({
@@ -203,10 +205,10 @@ describe('ShowOfficialsEditor draft (MYK9-2642)', () => {
       },
     ];
     renderEditor();
-    await userEvent.click(screen.getByText('add new Chair'));
+    await userEvent.click(screen.getByText('add new Trial Chair'));
 
     expect(
-      await screen.findByText('Priya Raman-Holt will be Chair when you save.')
+      await screen.findByText('Priya Raman-Holt will be Trial Chair when you save.')
     ).toBeInTheDocument();
     expect(harness.updateUser).toHaveBeenCalledWith('on-file', { phone: '(555) 010-2020' });
     expect(harness.createUser).not.toHaveBeenCalled();
@@ -219,7 +221,7 @@ describe('ShowOfficialsEditor draft (MYK9-2642)', () => {
     harness.officials.secretaries = [holder('sec-1', 'Priya', 'Raman')];
     renderEditor();
 
-    await userEvent.click(screen.getByText('add new Chair'));
+    await userEvent.click(screen.getByText('add new Trial Chair'));
 
     await waitFor(() => expect(harness.createError).toBeInstanceOf(OfficialAlreadyHoldsRoleError));
     expect(harness.updateUser).not.toHaveBeenCalled();
@@ -229,7 +231,7 @@ describe('ShowOfficialsEditor draft (MYK9-2642)', () => {
 });
 
 describe('ShowOfficialsEditor mailing address for the premium (MYK9-2065, MYK9-2642)', () => {
-  const label = 'Chair: Mailing address for the premium';
+  const label = 'Trial Chair: Mailing address for the premium';
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -259,7 +261,7 @@ describe('ShowOfficialsEditor mailing address for the premium (MYK9-2065, MYK9-2
   it('starts from the saved address, and typing it back leaves nothing to save', async () => {
     harness.officials.secretaries = [{ ...holder('s1', 'Sam', 'Sec'), mailingAddress: 'PO Box 9' }];
     renderEditor();
-    const field = screen.getByLabelText('Secretary: Mailing address for the premium');
+    const field = screen.getByLabelText('Trial Secretary: Mailing address for the premium');
     expect(field).toHaveValue('PO Box 9');
 
     await userEvent.clear(field);
@@ -276,7 +278,7 @@ describe('ShowOfficialsEditor mailing address for the premium (MYK9-2065, MYK9-2
     renderEditor();
     expect(screen.getByLabelText(label)).toHaveValue('PO Box 1');
 
-    await userEvent.click(screen.getByText('pick Chair'));
+    await userEvent.click(screen.getByText('pick Trial Chair'));
 
     expect(screen.getByLabelText(label)).toHaveValue('');
   });

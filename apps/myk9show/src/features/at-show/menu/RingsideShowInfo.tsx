@@ -25,8 +25,8 @@ export function RingsideShowInfo({
 }) {
   const { data: officials } = useShowOfficials(showId);
   const contacts = [
-    ...(officials?.secretaries ?? []).map(person => ({ person, role: 'Secretary' })),
-    ...(officials?.chairmen ?? []).map(person => ({ person, role: 'Chairman' })),
+    ...(officials?.secretaries ?? []).map(person => ({ person, role: 'Trial Secretary' })),
+    ...(officials?.chairmen ?? []).map(person => ({ person, role: 'Trial Chair' })),
   ].filter(({ person }) => person.email);
   // `officials` is undefined while loading (or when the query cannot run); only a
   // resolved result with no email counts as "no contact listed".
@@ -56,7 +56,7 @@ export function RingsideShowInfo({
       )}
       {!isOnline && contacts.length === 0 && !officials && (
         <p className="px-3 py-2 text-xs text-muted-foreground" role="status">
-          Secretary and chairman contacts need a connection.
+          Trial secretary and trial chair contacts need a connection.
         </p>
       )}
       {location && isOnline && (

@@ -98,7 +98,7 @@ describe('ShowJudgeSuppliesTool (MYK9-1728)', () => {
       )
     );
     expect(listForShow).toHaveBeenCalledWith('show-1');
-    expect(screen.getByTestId('judge-row-j2')).toHaveTextContent('Not configured yet');
+    expect(screen.getByTestId('judge-row-j2')).toHaveTextContent('No supplies listed yet');
   });
 
   it('Edit opens ONE list for the judge, keyed by the show and not by a trial', async () => {
@@ -134,7 +134,7 @@ describe('ShowJudgeSuppliesTool (MYK9-1728)', () => {
     await user.click(screen.getByRole('button', { name: 'Try again' }));
     await waitFor(() => expect(screen.getByTestId('judge-row-j1')).toHaveTextContent('1 item'));
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-    expect(screen.getByTestId('judge-row-j2')).toHaveTextContent('Not configured yet');
+    expect(screen.getByTestId('judge-row-j2')).toHaveTextContent('No supplies listed yet');
     expect(listForShow).toHaveBeenCalledTimes(2);
   });
 

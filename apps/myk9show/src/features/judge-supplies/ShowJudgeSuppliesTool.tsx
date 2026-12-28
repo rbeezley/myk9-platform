@@ -22,7 +22,7 @@ interface ShowJudgeSuppliesToolProps {
 }
 
 function summarize(rows: readonly ShowJudgeSupplyRow[]): string {
-  if (rows.length === 0) return 'Not configured yet';
+  if (rows.length === 0) return 'No supplies listed yet';
   const custom = rows.filter(r => r.is_custom).length;
   const excluded = rows.filter(r => !r.included).length;
   return (

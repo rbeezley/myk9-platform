@@ -145,7 +145,8 @@ describe('missingPremiumFacts (MYK9-2053)', () => {
       expect(items[0]).toMatchObject({
         id: 'judges',
         key: 'judges:1',
-        message: 'AKC requires a judge for Sunday. Assign one to its classes in Select classes.',
+        message:
+          'AKC requires a judge for Sunday. Assign one to its classes in Edit multiple classes.',
         href: '/shows/show-1?select=classes',
       });
     });
@@ -215,8 +216,8 @@ describe('missingPremiumFacts (MYK9-2053)', () => {
       );
       expect(items.map(i => i.message)).toEqual([
         'AKC requires an event number for Trial 1. Add it in Edit trial.',
-        'AKC requires a judge for Trial 1. Assign one to its classes in Select classes.',
-        'AKC requires a judge for Trial 2. Assign one to its classes in Select classes.',
+        'AKC requires a judge for Trial 1. Assign one to its classes in Edit multiple classes.',
+        'AKC requires a judge for Trial 2. Assign one to its classes in Edit multiple classes.',
       ]);
       expect(new Set(items.map(i => i.key)).size).toBe(items.length);
     });

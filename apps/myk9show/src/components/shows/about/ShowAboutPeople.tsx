@@ -5,8 +5,8 @@ import type { ShowJudgeAssignment } from '@/types/judge-types';
 import { DETAILS_SUBHEADING } from './detailsStyles';
 
 const OFFICIAL_ROLE_LABEL: Record<ShowOfficial['role'], string> = {
-  chairman: 'Chair',
-  secretary: 'Secretary',
+  chairman: 'Trial Chair',
+  secretary: 'Trial Secretary',
   steward: 'Steward',
 };
 

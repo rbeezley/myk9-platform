@@ -44,11 +44,11 @@ const ShowInfoCard: React.FC<ShowInfoCardProps> = ({ showData }) => {
           </div>
         </div>
         <div>
-          <div className="text-sm text-muted-foreground mb-1 font-semibold">Chair</div>
+          <div className="text-sm text-muted-foreground mb-1 font-semibold">Trial Chair</div>
           <div className="font-medium">{resolvePersonName(showData.chairman)}</div>
         </div>
         <div>
-          <div className="text-sm text-muted-foreground mb-1 font-semibold">Secretary</div>
+          <div className="text-sm text-muted-foreground mb-1 font-semibold">Trial Secretary</div>
           <div className="font-medium">{resolvePersonName(showData.secretary)}</div>
         </div>
         <div>

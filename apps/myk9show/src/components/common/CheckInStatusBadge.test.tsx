@@ -73,9 +73,10 @@ describe('CheckInStatusBadge', () => {
 
   it('uses the complete shape for completed and pulled terminal states', () => {
     const { rerender } = render(<CheckInStatusBadge status="completed" />);
-    expect(
-      screen.getByLabelText('Status: Completed').querySelector('[data-shape]')
-    ).toHaveAttribute('data-shape', 'complete');
+    expect(screen.getByLabelText('Status: Scored').querySelector('[data-shape]')).toHaveAttribute(
+      'data-shape',
+      'complete'
+    );
 
     rerender(<CheckInStatusBadge status="pulled" />);
     expect(screen.getByLabelText('Status: Pulled').querySelector('[data-shape]')).toHaveAttribute(

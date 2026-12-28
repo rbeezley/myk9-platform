@@ -36,16 +36,16 @@ describe('TrialSection', () => {
         <div />
       </TrialSection>
     );
-    expect(screen.getByText('3 new')).toBeInTheDocument();
+    expect(screen.getByText('3 classes picked')).toBeInTheDocument();
   });
 
-  it('shows "0 new" in muted style when count is 0', () => {
+  it('says nothing about picked classes when none are', () => {
     render(
       <TrialSection {...defaultProps} selectedCount={0}>
         <div />
       </TrialSection>
     );
-    expect(screen.getByText('0 new')).toBeInTheDocument();
+    expect(screen.queryByText(/picked/)).not.toBeInTheDocument();
   });
 
   it('renders children when expanded', () => {

@@ -44,7 +44,7 @@ describe('PublishAttentionChip', () => {
   it('says the premium list is not published, and opens About on the premium card on click', () => {
     const onOpen = vi.fn();
     render(<PublishAttentionChip showId="show-1" canManageShow onOpen={onOpen} />);
-    fireEvent.click(screen.getByRole('button', { name: 'premium list not yet published' }));
+    fireEvent.click(screen.getByRole('button', { name: 'premium list not posted' }));
     expect(onOpen).toHaveBeenCalledTimes(1);
     expect(onOpen).toHaveBeenCalledWith('setup-publish-premium');
   });

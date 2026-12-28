@@ -1,5 +1,5 @@
 /**
- * MYK9-3271: a cloned show copies its source show's Venue & policies settings (Richard,
+ * MYK9-3271: a cloned show copies its source show's Venue, rules & features settings (Richard,
  * 2026-12-20): venue Wi-Fi, withdrawal policy, day-of entries, the class change switches, the
  * "This show uses" switches and, through copyCloneWaiverPicks, the club waivers. The venue pin
  * rides the clone snapshot itself (cloneFromShow.ts). The wizard draft does not hold these
@@ -44,7 +44,7 @@ interface CloneSettingsTarget {
   location: string;
 }
 
-const EDIT_HINT = 'Set them in Edit show, Venue & policies.';
+const EDIT_HINT = 'Set them in Edit show, Venue, rules & features.';
 
 async function readSource(
   sourceShowId: string
@@ -77,8 +77,8 @@ async function copyDayOfEntries(showId: string, notifications: Warn): Promise<vo
   const problem = dayOfEntryProblemFromHint((error as { hint?: unknown }).hint);
   notifications.warning(
     problem
-      ? `Day-of entries were on for the show you cloned, but not for this one yet. ${dayOfEntryProblemText(problem)} Then turn them on in Edit show, Venue & policies.`
-      : `Day-of entries were on for the show you cloned, but could not be turned on for this one. Turn them on in Edit show, Venue & policies.`
+      ? `Day-of entries were on for the show you cloned, but not for this one yet. ${dayOfEntryProblemText(problem)} Then turn them on in Edit show, Venue, rules & features.`
+      : `Day-of entries were on for the show you cloned, but could not be turned on for this one. Turn them on in Edit show, Venue, rules & features.`
   );
 }
 
@@ -92,7 +92,7 @@ async function copyVisibility(
       show_id: showId,
       self_checkin_enabled: visibility.self_checkin_enabled,
       results_private: visibility.results_private,
-      // Recorded as the row's editor, as the Venue & policies switches do.
+      // Recorded as the row's editor, as the Venue, rules & features switches do.
       updated_by: (await supabase.auth.getSession()).data.session?.user?.id ?? null,
     },
     { onConflict: 'show_id' }
@@ -156,7 +156,7 @@ function refreshCopiedShow(showId: string, refresh: CloneSettingsRefresh): void 
   void queryClient.invalidateQueries({ queryKey: classChangeSettingsKey(showId) });
 }
 
-/** After an online create: copy the source show's Venue & policies settings and club waivers. */
+/** After an online create: copy the source show's Venue, rules & features settings and club waivers. */
 export async function copyCloneShowSettings(
   newShowId: string,
   notifications: Warn,

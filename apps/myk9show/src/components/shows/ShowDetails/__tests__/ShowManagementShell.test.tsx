@@ -631,7 +631,7 @@ describe('ShowManagementShell', () => {
       landingUnpublished: false,
     };
     renderShell({}, '/shows/show-1', <LocationProbe />);
-    fireEvent.click(screen.getByRole('button', { name: 'premium list not yet published' }));
+    fireEvent.click(screen.getByRole('button', { name: 'premium list not posted' }));
     expect(screen.getByTestId('probe-url')).toHaveTextContent('/shows/show-1/about');
     expect(screen.getByTestId('probe-hash')).toHaveTextContent('#setup-publish-premium');
   });
@@ -727,7 +727,7 @@ describe('ShowManagementShell', () => {
     expect(screen.getByTestId('edit-panel-open')).toBeInTheDocument();
   });
 
-  it("opens the edit panel on the tab a later in-app link names (About's Venue & policies link)", () => {
+  it("opens the edit panel on the tab a later in-app link names (About's Venue, rules & features link)", () => {
     renderShell({}, '/shows/show-1', <InPageNavigator to="?edit=true&editTab=venue" />);
     fireEvent.click(screen.getByTestId('in-page-nav'));
     expect(screen.getByTestId('edit-panel-open')).toHaveAttribute('data-initial-tab', 'venue');

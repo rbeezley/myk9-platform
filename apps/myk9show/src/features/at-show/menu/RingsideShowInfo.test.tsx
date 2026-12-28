@@ -72,7 +72,7 @@ describe('RingsideShowInfo contacts', () => {
 
     expect(screen.getByText('No show contact listed')).toBeInTheDocument();
     expect(
-      screen.queryByText('Secretary and chairman contacts need a connection.')
+      screen.queryByText('Trial secretary and trial chair contacts need a connection.')
     ).not.toBeInTheDocument();
   });
 
@@ -81,7 +81,7 @@ describe('RingsideShowInfo contacts', () => {
     renderInfo(false);
 
     expect(
-      screen.getByText('Secretary and chairman contacts need a connection.')
+      screen.getByText('Trial secretary and trial chair contacts need a connection.')
     ).toBeInTheDocument();
     expect(screen.queryByText('No show contact listed')).not.toBeInTheDocument();
   });

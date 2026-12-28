@@ -31,7 +31,7 @@ test.describe('Trial Secretary - Show Creation Wizard', () => {
     await expect(page.getByLabel(/Location/i)).toBeVisible();
     // MYK9-3047: the entry period is on Entries and the officials on Officials.
     await expect(page.getByRole('button', { name: /Entry Period/i })).toHaveCount(0);
-    await expect(page.getByLabel(/^Chair[\s*]*\(required\)/)).toHaveCount(0);
+    await expect(page.getByLabel(/^Trial Chair[\s*]*\(required\)/)).toHaveCount(0);
     await expect(page.getByText(/\d+ items? remaining/i)).toBeVisible();
 
     await page.getByRole('button', { name: /^Next$/ }).click();
@@ -50,8 +50,8 @@ test.describe('Trial Secretary - Show Creation Wizard', () => {
     await expect(page.getByLabel(/Pre-Entry Fee/i)).toBeVisible();
 
     await pickEntryPeriodAndOpenOfficials(page);
-    await expect(page.getByLabel(/^Chair[\s*]*\(required\)/)).toBeVisible();
-    await expect(page.getByLabel(/^Secretary[\s*]*\(required\)/)).toBeVisible();
+    await expect(page.getByLabel(/^Trial Chair[\s*]*\(required\)/)).toBeVisible();
+    await expect(page.getByLabel(/^Trial Secretary[\s*]*\(required\)/)).toBeVisible();
   });
 
   // MYK9-643: at 150% zoom on a phone the breadcrumb, the clone picker and

@@ -252,12 +252,16 @@ function checkInEligibility(
         reason: scratched ? 'Pulled' : otherwiseClosed ? 'Not active' : 'Flagged pulled',
       };
     }
-    return { eligible: false, reason: status === 'completed' ? 'Not active' : null };
+    return { eligible: false, reason: status === 'completed' ? 'Scored' : null };
   }
 
   if (UNDERWAY_CHECK_IN_STATUSES.has(status)) {
     // No reason text: the row shows the ringside status itself (At Gate, In Ring), MYK9-1690.
     return { eligible: false, reason: null };
+  }
+
+  if (entry.entryStatus === EntryStatus.COMPLETED) {
+    return { eligible: false, reason: 'Scored' };
   }
 
   if (entry.entryStatus !== EntryStatus.ACCEPTED) {

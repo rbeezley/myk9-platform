@@ -141,14 +141,14 @@ describe('Edit Show Personnel holds drafts until Save Changes (MYK9-2642)', () =
 
   it('starts with Save Changes disabled', async () => {
     setup();
-    await screen.findByText('pick Chair');
+    await screen.findByText('pick Trial Chair');
     expect(saveButton()).toBeDisabled();
   });
 
   describe('Chair and Secretary', () => {
     it('enables Save Changes and writes nothing until it is pressed', async () => {
       const { user } = setup();
-      await user.click(await screen.findByText('pick Chair'));
+      await user.click(await screen.findByText('pick Trial Chair'));
 
       expect(saveButton()).toBeEnabled();
       expect(h.rpc).not.toHaveBeenCalled();
@@ -156,7 +156,7 @@ describe('Edit Show Personnel holds drafts until Save Changes (MYK9-2642)', () =
 
     it('Cancel throws the pick away: nothing is written', async () => {
       const { user, onClose } = setup();
-      await user.click(await screen.findByText('pick Secretary'));
+      await user.click(await screen.findByText('pick Trial Secretary'));
 
       await user.click(screen.getByRole('button', { name: 'Cancel' }));
       await user.click(await screen.findByRole('button', { name: 'Discard changes' }));
@@ -167,7 +167,7 @@ describe('Edit Show Personnel holds drafts until Save Changes (MYK9-2642)', () =
 
     it('Save Changes grants the new Chair, revokes the old one and refetches the premium notice', async () => {
       const { user, onClose, onSave, invalidate } = setup();
-      await user.click(await screen.findByText('pick Chair'));
+      await user.click(await screen.findByText('pick Trial Chair'));
       await user.click(saveButton());
 
       await waitFor(() => expect(onClose).toHaveBeenCalled());
@@ -189,7 +189,7 @@ describe('Edit Show Personnel holds drafts until Save Changes (MYK9-2642)', () =
     it('a failed grant keeps the panel open with the pick, and says so under the picker', async () => {
       h.rpc.mockResolvedValue({ error: { message: 'nope' } });
       const { user, onClose } = setup();
-      await user.click(await screen.findByText('pick Chair'));
+      await user.click(await screen.findByText('pick Trial Chair'));
       await user.click(saveButton());
 
       expect(
@@ -201,7 +201,7 @@ describe('Edit Show Personnel holds drafts until Save Changes (MYK9-2642)', () =
   });
 
   describe('mailing address', () => {
-    const label = 'Chair: Mailing address for the premium';
+    const label = 'Trial Chair: Mailing address for the premium';
 
     it('enables Save Changes and writes nothing, even after the field loses focus', async () => {
       const { user } = setup();
@@ -343,7 +343,7 @@ describe('Edit Show Personnel holds drafts until Save Changes (MYK9-2642)', () =
     await user.clear(name);
     await user.type(name, 'Renamed');
     await user.click(sectionButton('Officials'));
-    await user.click(await screen.findByText('pick Secretary'));
+    await user.click(await screen.findByText('pick Trial Secretary'));
     await user.click(saveButton());
 
     await waitFor(() => expect(onClose).toHaveBeenCalled());
@@ -360,7 +360,7 @@ describe('Edit Show Personnel holds drafts until Save Changes (MYK9-2642)', () =
     await user.clear(name);
     await user.type(name, 'Renamed');
     await user.click(sectionButton('Officials'));
-    await user.click(await screen.findByText('pick Secretary'));
+    await user.click(await screen.findByText('pick Trial Secretary'));
     await user.click(saveButton());
 
     expect(await screen.findByText(/Secretary was not changed/)).toBeInTheDocument();

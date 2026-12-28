@@ -121,7 +121,7 @@ describe('ShowStatusPill', () => {
 
     it('plain variant: a published show is words only; hiding lives in the show menu (MYK9-3498)', () => {
       render(<ShowStatusPill showId="show-1" status="published" clubId="club-1" plain />);
-      expect(screen.getByText('Published')).toBeInTheDocument();
+      expect(screen.getByText('Show page is live')).toBeInTheDocument();
       expect(screen.queryByRole('button')).not.toBeInTheDocument();
     });
 

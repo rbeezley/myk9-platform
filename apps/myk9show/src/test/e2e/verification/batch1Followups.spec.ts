@@ -506,7 +506,7 @@ test('own premium switch removes the publish nudge; Premium card stays (MYK9-162
   const showId = await showWithUses(client, { publishes_own_premium: false });
   const secretary = await rolePage(browser, 'SECRETARY', `/shows/${showId}`);
   const page = secretary.page;
-  const premiumNudge = page.getByRole('button', { name: 'premium list not yet published' });
+  const premiumNudge = page.getByRole('button', { name: 'premium list not posted' });
   const landingNudge = page.getByRole('button', { name: 'landing page not yet published' });
   await expect(premiumNudge).toBeVisible({ timeout: 60_000 });
 

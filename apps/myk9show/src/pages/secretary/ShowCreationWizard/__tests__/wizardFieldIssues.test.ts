@@ -40,8 +40,8 @@ describe('Show Details issues name their control', () => {
       [SHOW_FIELD.dates]: 'Please select a start date\nPlease select an end date',
       [SHOW_FIELD.location]: 'Please enter a location',
       [SHOW_FIELD.hostClub]: 'Please select a hosting club',
-      [SHOW_FIELD.chair]: 'Please select a chair',
-      [SHOW_FIELD.secretary]: 'Please select a secretary',
+      [SHOW_FIELD.chair]: 'Please select a trial chair',
+      [SHOW_FIELD.secretary]: 'Please select a trial secretary',
     });
     // Nothing is left for the banner: every one of these belongs to a field.
     expect(issues.filter(issue => issue.field === null)).toEqual([]);
@@ -135,7 +135,7 @@ describe('Trial and class issues', () => {
 
 describe('banner: nothing blocking is ever silent', () => {
   const issues = [
-    { field: SHOW_FIELD.chair, message: 'Please select a chair' },
+    { field: SHOW_FIELD.chair, message: 'Please select a trial chair' },
     { field: SHOW_FIELD.juniorHandlerFee, message: 'Junior fee too high' },
     { field: null, message: 'Please add at least one trial' },
   ];
@@ -143,7 +143,7 @@ describe('banner: nothing blocking is ever silent', () => {
   it('lists an issue whose field has no callout on screen', () => {
     // Chair create form open and junior fee hidden: only the null-field issue has a home...
     expect(bannerIssues(issues, []).map(i => i.message)).toEqual([
-      'Please select a chair',
+      'Please select a trial chair',
       'Junior fee too high',
       'Please add at least one trial',
     ]);

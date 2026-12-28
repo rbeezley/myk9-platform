@@ -234,7 +234,7 @@ test.describe('Secretary Entry Walk', () => {
       .getByRole('checkbox', { name: /Enter .* in Container Novice A/ })
       .first()
       .click();
-    await expect(page.getByText(/^1 new$/).first()).toBeVisible();
+    await expect(page.getByText(/^1 class picked$/).first()).toBeVisible();
 
     // Click Next to step 3 (Payment; the handler defaults to the owner, MYK9-2020)
     const nextBtn2 = page.getByRole('button', { name: /next/i });

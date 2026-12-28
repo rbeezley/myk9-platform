@@ -5,7 +5,7 @@
  * MYK9-2425; docs/plan-class-change-requests.md "Switches per show"). Both
  * default to allowed. The secretary's own Change class ignores both. Save
  * Changes writes each switch that moved, only its own column (`useClassChangeSwitch.ts`).
- * Rendered by the Edit show panel's Venue & policies tab, beside the other
+ * Rendered by the Edit show panel's Venue, rules & features tab, beside the other
  * entry rules.
  */
 import { useState } from 'react';

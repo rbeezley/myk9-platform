@@ -56,7 +56,7 @@ export const OfficialsSection: React.FC<OfficialsSectionProps> = ({
     <div className="space-y-6">
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <OfficialPicker
-          label="Chair"
+          label="Trial Chair"
           required
           selectedPersonId={selectedChairmanId}
           people={people}
@@ -69,7 +69,7 @@ export const OfficialsSection: React.FC<OfficialsSectionProps> = ({
           onCreatePerson={onCreatePerson}
         />
         <OfficialPicker
-          label="Secretary"
+          label="Trial Secretary"
           required
           selectedPersonId={selectedSecretaryId}
           people={people}

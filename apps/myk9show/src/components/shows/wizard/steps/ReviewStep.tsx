@@ -274,14 +274,14 @@ export const ReviewStep: React.FC<ReviewStepProps> = ({
                 </div>
 
                 <div>
-                  <div className="text-sm text-muted-foreground">Chair</div>
+                  <div className="text-sm text-muted-foreground">Trial Chair</div>
                   <div className="text-foreground font-medium">
                     {resolvePersonName(show.officials.chairman[0])}
                   </div>
                 </div>
 
                 <div>
-                  <div className="text-sm text-muted-foreground">Secretary</div>
+                  <div className="text-sm text-muted-foreground">Trial Secretary</div>
                   <div className="text-foreground font-medium">
                     {resolvePersonName(show.officials.secretary[0])}
                   </div>

@@ -83,9 +83,11 @@ export function CockpitTrialGroup({
     plural(classCount, 'class', 'classes'),
     completeCount > 0 ? `${completeCount} done` : null,
     inProgressCount > 0 ? `${inProgressCount} running` : null,
-    // Short words, so the line fits the rail on one line: the class rows say "issue" too.
-    attentionCount > 0 ? plural(attentionCount, 'issue', 'issues') : null,
-    pendingTotal ? `${pendingTotal} pending` : null,
+    // Short words, so the line fits the rail on one line.
+    attentionCount > 0
+      ? `${attentionCount} ${attentionCount === 1 ? 'needs' : 'need'} attention`
+      : null,
+    pendingTotal ? `${pendingTotal} to review` : null,
   ]
     .filter(Boolean)
     .join(' · ');

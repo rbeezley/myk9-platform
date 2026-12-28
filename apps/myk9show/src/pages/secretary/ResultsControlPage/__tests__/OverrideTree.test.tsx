@@ -192,7 +192,7 @@ describe('OverrideTree', () => {
     });
     expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
     expect(screen.queryByText(/Visibility:/)).not.toBeInTheDocument();
-    expect(screen.getByText(/Check-in: Inheriting from show/)).toBeInTheDocument();
+    expect(screen.getByText(/Check-in: Same as the show setting/)).toBeInTheDocument();
   });
 
   it('every switch is named and wrapped in a ≥44px tap row; reset is 44px', async () => {

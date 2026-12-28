@@ -1,6 +1,10 @@
 import { formatTrialLabel, parseStoredClockTime } from '@myk9/core';
 import type { RegistryId } from '@/features/registries';
-import { attentionConcernsClass, buildAttentionCountByClass } from './secretaryCockpitAttention';
+import {
+  attentionConcernsClass,
+  buildAttentionCountByClass,
+  buildAttentionLabelsByClass,
+} from './secretaryCockpitAttention';
 import { withJudgeDaySignatureItems, withoutCoveredSignatureItem } from './judgeDayAttention';
 import { nextTrialPaperworkNote } from './trialReprintNote';
 import {
@@ -321,6 +325,7 @@ function buildTrialGroups(
   filters: SecretaryCockpitState,
   scopeTrials: readonly SecretaryCockpitTrial[],
   attentionCountByClass: ReadonlyMap<string, number>,
+  attentionLabelsByClass: ReadonlyMap<string, readonly string[]>,
   labelOf: (cls: SecretaryCockpitClass) => string
 ): TrialScheduleGroupModel[] {
   const attentionOf = (cls: SecretaryCockpitClass) => attentionCountByClass.get(cls.id) ?? 0;
@@ -338,15 +343,16 @@ function buildTrialGroups(
         number: trial.number,
         date: trial.date,
         label: `${formatTrialIdentity(trial)} · ${formatTrialDate(trial.date)}`,
-        classes: visibleClasses.map(cls =>
-          toScheduledClass(
+        classes: visibleClasses.map(cls => ({
+          ...toScheduledClass(
             cls,
             labelOf(cls),
             snapshot.timeZone,
             attentionOf(cls),
             snapshot.checklistInUse
-          )
-        ),
+          ),
+          attentionLabels: attentionLabelsByClass.get(cls.id) ?? [],
+        })),
         nowMarkerIndex: nowMarkerIndex(visibleClasses, trial.date, snapshot),
         // All days opens the default day's trials (owner, 2026-10-02); a
         // single chosen day opens every trial on it.
@@ -431,6 +437,8 @@ export function buildSecretaryCockpitModel(
   const attentionCountByClass = buildAttentionCountByClass(allAttention);
   const labelOf = buildCockpitClassLabelResolver(snapshot.classes);
 
+  const attentionLabelsByClass = buildAttentionLabelsByClass(allAttention);
+
   return {
     day: {
       selected: selectedDay,
@@ -442,15 +450,16 @@ export function buildSecretaryCockpitModel(
     attention: openAttention(allAttention),
     // Every Class scheduled today, unfiltered; `trialGroups` is a filtered slice of these rows and
     // the Filter menu's counts run them through the same predicate (MYK9-812, MYK9-1785).
-    daySchedule: dayClasses.map(cls =>
-      toScheduledClass(
+    daySchedule: dayClasses.map(cls => ({
+      ...toScheduledClass(
         cls,
         labelOf(cls),
         snapshot.timeZone,
         attentionCountByClass.get(cls.id) ?? 0,
         snapshot.checklistInUse
-      )
-    ),
+      ),
+      attentionLabels: attentionLabelsByClass.get(cls.id) ?? [],
+    })),
     trialGroups: buildTrialGroups(
       snapshot,
       multiDayScope ? selectedDay : null,
@@ -459,6 +468,7 @@ export function buildSecretaryCockpitModel(
       state,
       scopeTrials,
       attentionCountByClass,
+      attentionLabelsByClass,
       labelOf
     ),
     focusUnavailable,

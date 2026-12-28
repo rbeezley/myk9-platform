@@ -16,7 +16,7 @@ interface ShowEditVenueTabProps {
  */
 export function ShowEditVenueTab({ showId, showStatus }: ShowEditVenueTabProps) {
   return (
-    <PanelSection section="venue" aria-label="Venue & policies">
+    <PanelSection section="venue" aria-label="Venue, rules & features">
       {showId ? (
         <>
           <ShowUsesSwitches showId={showId} />

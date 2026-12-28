@@ -141,10 +141,12 @@ function Judges({ data }: { data: HeritageLandingData }) {
               <div className="role">{joinOrFallback(judge.trials, 'Trials to be announced')}</div>
               <h3 className="name">{judge.name}</h3>
               <div className="city">{judge.city ?? 'Assignment details will be posted here'}</div>
-              <div className="panel">
-                <span className="panel-label">Element panel</span>
-                {joinOrFallback(judge.elements, 'Elements assigned by trial')}
-              </div>
+              {judge.elements.length > 0 && (
+                <div className="panel">
+                  <span className="panel-label">Element panel</span>
+                  {judge.elements.join(', ')}
+                </div>
+              )}
             </div>
           ))}
         </div>

@@ -16,7 +16,7 @@ import {
  * real browser, one role at a time. SQL tests (`myk9_3064_club_waivers_test.sql`) cover the
  * server rules; this proves the screens join up.
  *
- *   1. The secretary opens Edit show > Venue & policies, turns on "Require club waivers", adds a
+ *   1. The secretary opens Edit show > Venue, rules & features, turns on "Require club waivers", adds a
  *      waiver from the card and ticks it: the show now requires it (read back with the service key).
  *   2. The exhibitor enters the show: the Payment step shows the waiver and asks for a typed full
  *      name, and says so until she types it. The walk stops before card checkout (Stripe).

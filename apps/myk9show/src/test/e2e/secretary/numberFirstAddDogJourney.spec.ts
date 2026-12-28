@@ -178,7 +178,7 @@ test.describe('Number-first Add Dog: a held entry is listed, kept off Show Desk 
       await expect(chip).toBeEnabled({ timeout: 30_000 });
       await clickClearOfStickyChrome(page, chip);
       await expect(chip).toBeChecked();
-      await expect(page.getByText(/^1 new$/).first()).toBeVisible();
+      await expect(page.getByText(/^1 class picked$/).first()).toBeVisible();
 
       // Classes goes straight to Payment; the handler defaults to the owner (MYK9-2020).
       await page.getByRole('button', { name: /next/i }).click();

@@ -13,8 +13,12 @@ import { SELF_RESTORABLE } from './offerPullUndo';
 /** Staff may set anything the picker offers; an exhibitor is limited to their own dogs. */
 export type StatusViewer = 'staff' | 'exhibitor';
 
-/** Ring management statuses only stewards and judges may set. */
-export const STAFF_RING_STATUSES: readonly CheckInStatus[] = ['in-ring', 'completed'];
+/**
+ * The ring status a viewer with ring management may set by hand. Completed is not one (owner,
+ * MYK9-3706): a finished dog is scored, marked absent, pulled or withdrawn, and a hand-set
+ * Completed would finish it with no result.
+ */
+export const STAFF_RING_STATUSES: readonly CheckInStatus[] = ['in-ring'];
 
 /**
  * What `self_checkin_entry` accepts: what Undo can restore, plus Pulled (it records the

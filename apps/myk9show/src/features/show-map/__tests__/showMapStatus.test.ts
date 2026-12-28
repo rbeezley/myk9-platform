@@ -145,14 +145,14 @@ describe('showMapStatus', () => {
 
     // Conflict is now informational only — scored completion wins in the
     // secretary's view since the gate steward (myK9Q) owns conflict response.
-    expect(classifyEntryRunStatus(entry)?.label).toBe('Complete');
+    expect(classifyEntryRunStatus(entry)?.label).toBe('Scored');
   });
 
   it.each([
     [
       'scored completion beats check-in conflict',
       { entry_status: 'accepted', check_in_status: 'conflict', is_scored: true },
-      'Complete',
+      'Scored',
     ],
     [
       'scratch beats scored completion',
@@ -162,7 +162,7 @@ describe('showMapStatus', () => {
     [
       'completed beats in-ring timing',
       { entry_status: 'accepted', check_in_status: 'in-ring', is_scored: true },
-      'Complete',
+      'Scored',
     ],
     [
       // MYK9-825: the retired source record of a move-up. It still carries

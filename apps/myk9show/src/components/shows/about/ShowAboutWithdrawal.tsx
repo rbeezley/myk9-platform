@@ -76,7 +76,7 @@ export function ShowAboutWithdrawal({ showId }: { showId: string }) {
       )}
       <div>
         <Link to="?edit=true&editTab=venue" className={DETAILS_LINK}>
-          Change in Venue &amp; policies
+          Change in Venue, rules &amp; features
         </Link>
       </div>
     </section>

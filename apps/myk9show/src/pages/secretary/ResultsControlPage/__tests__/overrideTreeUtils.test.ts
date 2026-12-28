@@ -28,7 +28,7 @@ describe('overrideTreeUtils — check-in cascade', () => {
     const f = resolveTrialCheckin(settings, undefined);
     expect(f.hasOverride).toBe(false);
     expect(f.effective).toBe(true);
-    expect(f.label).toBe('Inheriting from show');
+    expect(f.label).toBe('Same as the show setting');
   });
 
   it('trial check-in override is honored even when false', () => {
@@ -44,7 +44,7 @@ describe('overrideTreeUtils — check-in cascade', () => {
     const f = resolveClassCheckin(settings, undefined, trial);
     expect(f.source).toBe('trial');
     expect(f.effective).toBe(false);
-    expect(f.label).toBe('Inheriting from trial');
+    expect(f.label).toBe('Same as the trial setting');
   });
 
   it('class check-in override wins', () => {

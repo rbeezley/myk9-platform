@@ -2,7 +2,7 @@
  * ClubWaiversCard (MYK9-3064, part 3b-2)
  *
  * The show's "Require club waivers" setting and the club's waiver library, in the Edit show
- * panel's Venue & policies tab beside the other entry rules (Richard, 2026-12-15: picked in the
+ * panel's Venue, rules & features tab beside the other entry rules (Richard, 2026-12-15: picked in the
  * show's settings, written by Save Changes like the other switches, MYK9-3697). Off by default: a show with no picks
  * keeps only the registry's entry agreement. Hidden until every entry path enforces waivers.
  *

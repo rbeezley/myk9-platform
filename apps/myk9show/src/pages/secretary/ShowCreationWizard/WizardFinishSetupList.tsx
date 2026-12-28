@@ -38,7 +38,7 @@ export const FINISH_SETUP_ITEMS: readonly FinishSetupItem[] = [
   },
   {
     key: 'venue',
-    label: 'Venue & policies',
+    label: 'Venue, rules & features',
     detail: 'Venue details, day-of entries and show rules.',
     blocksOpening: false,
     href: id => getShowEditHref(id, 'venue'),

@@ -223,7 +223,7 @@ describe('showMapActionMutations', () => {
   );
 
   it.each([
-    ['complete', 'completed'],
+    ['scored', 'completed'],
     ['not accepted', 'not_accepted'],
     ['withdrawn', 'withdrawn'],
     ['waitlisted', 'waitlist'],

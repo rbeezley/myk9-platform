@@ -105,8 +105,8 @@ export function getReviewBlockingErrors(input: {
     if (!show.location?.trim()) result.push('Please enter a location');
     if (!show.clubId) result.push('Please select a hosting club');
     if (!officialsUnknown) {
-      if (show.officials.chairman.length === 0) result.push('Please select a chair');
-      if (show.officials.secretary.length === 0) result.push('Please select a secretary');
+      if (show.officials.chairman.length === 0) result.push('Please select a trial chair');
+      if (show.officials.secretary.length === 0) result.push('Please select a trial secretary');
     }
     if (trials.length === 0) result.push('Please add at least one trial');
     // The typed start time is what is validated: a cleared or invalid box blocks Review too.
@@ -156,8 +156,9 @@ export function getShowDetailsValidationIssues(
   if (!show.endDate) add(SHOW_FIELD.dates, 'Please select an end date');
   if (!show.location?.trim()) add(SHOW_FIELD.location, 'Please enter a location');
   if (!show.clubId) add(SHOW_FIELD.hostClub, 'Please select a hosting club');
-  if (show.officials.chairman.length === 0) add(SHOW_FIELD.chair, 'Please select a chair');
-  if (show.officials.secretary.length === 0) add(SHOW_FIELD.secretary, 'Please select a secretary');
+  if (show.officials.chairman.length === 0) add(SHOW_FIELD.chair, 'Please select a trial chair');
+  if (show.officials.secretary.length === 0)
+    add(SHOW_FIELD.secretary, 'Please select a trial secretary');
   // Mirrors the column CHECK so the secretary sees the problem here, not as a raw database
   // error on the final save. ASCA hides the field, so its stale value is never checked.
   const juniorFeeError = juniorHandlerFeeError(show);

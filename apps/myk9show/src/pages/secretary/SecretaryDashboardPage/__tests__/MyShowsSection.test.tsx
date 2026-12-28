@@ -97,8 +97,8 @@ describe('MyShowsSection', () => {
     });
     expect(screen.getByText(/Ames, IA$/)).toBeInTheDocument();
     expect(screen.getByText(/Omaha, NE$/)).toBeInTheDocument();
-    expect(screen.getByText('2 live · 3 not started · 4 closed')).toBeInTheDocument();
-    expect(screen.getAllByText(/live ·/)).toHaveLength(1);
+    expect(screen.getByText('Classes: 2 running · 3 not started · 4 finished')).toBeInTheDocument();
+    expect(screen.getAllByText(/running ·/)).toHaveLength(1);
   });
 
   it('toggle button has aria-expanded attribute', () => {

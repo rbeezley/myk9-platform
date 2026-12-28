@@ -74,8 +74,8 @@ function TodayCard({
         <ShowDateVenueLine show={show} />
         {classCounts && (
           <p className="text-xs text-muted-foreground mt-0.5">
-            {classCounts.live} live · {classCounts.notStarted} not started · {classCounts.closed}{' '}
-            closed
+            Classes: {classCounts.live} running · {classCounts.notStarted} not started ·{' '}
+            {classCounts.closed} finished
           </p>
         )}
         <EntryCountLine entryCount={entryCount} />

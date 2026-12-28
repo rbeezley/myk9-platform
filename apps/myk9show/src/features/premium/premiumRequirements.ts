@@ -199,7 +199,7 @@ const CHECKS: Partial<Record<PremiumFactId, Check>> = {
     missing: (f, r) =>
       f.trials.length > 0 && f.trials.every(t => t.classLabels.length > 0)
         ? null
-        : `${r} requires the classes offered. Add them in Select classes.`,
+        : `${r} requires the classes offered. Add them with Add classes, under Show tools.`,
     href: t => getSelectClassesHref(t.showId),
   },
   judges: {
@@ -211,7 +211,7 @@ const CHECKS: Partial<Record<PremiumFactId, Check>> = {
           ? [
               {
                 key: `judges:${i}`,
-                message: `${r} requires a judge for ${trialLabel(trial, i)}. Assign one to its classes in Select classes.`,
+                message: `${r} requires a judge for ${trialLabel(trial, i)}. Assign one to its classes in Edit multiple classes.`,
                 href: getSelectClassesHref(
                   t.showId,
                   undefined,

@@ -81,7 +81,7 @@ export const DogTabTrigger: React.FC<DogTabTriggerProps> = ({
           )}
           title={`${cartCount} class${cartCount !== 1 ? 'es' : ''} in your entry`}
         >
-          {cartCount} new
+          {cartCount} picked
         </Badge>
       )}
     </div>
@@ -168,14 +168,11 @@ export const TrialSection: React.FC<TrialSectionProps> = ({
             )}
           </div>
         </div>
-        <span
-          className={cn(
-            'whitespace-nowrap text-sm font-medium',
-            selectedCount > 0 ? 'text-primary' : 'text-muted-foreground'
-          )}
-        >
-          {selectedCount} new
-        </span>
+        {selectedCount > 0 && (
+          <span className="whitespace-nowrap text-sm font-medium text-primary">
+            {selectedCount} {selectedCount === 1 ? 'class' : 'classes'} picked
+          </span>
+        )}
       </button>
       {notice}
       {isExpanded && actions}

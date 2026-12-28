@@ -191,7 +191,7 @@ describe('search finds the destinations added after the first catalogue (MYK9-31
     expect(ids).not.toContain('show-tool-check-in-desk');
   });
 
-  it('opens Ribbon Counts and the two Venue & policies cards, keeping the page she is on', () => {
+  it('opens Ribbon Counts and the two Venue, rules & features cards, keeping the page she is on', () => {
     const href = (path: string, id: string) => resolveAt(path).find(a => a.id === id)?.href;
     expect(href(TAB_PATHS[3]!, 'show-tool-ribbon-counts')).toBe(
       `/shows/${SHOW_ID}/reports?report=ribbon-counts`

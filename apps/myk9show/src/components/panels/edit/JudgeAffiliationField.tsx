@@ -53,22 +53,14 @@ export const AffiliationRoster: React.FC = () => {
 };
 
 /**
- * On an ASCA show, the Affiliation field for one assigned judge (MYK9-2294), in either judges
- * list: the qualified one and the "no longer qualified" one, since both can print.
+ * On an ASCA show, the Affiliation field for one assigned judge (MYK9-2294), qualified or no
+ * longer qualified, since both can print.
  */
 export const JudgeAffiliation: React.FC<{ judgeId: string }> = ({ judgeId }) => {
   const { data: show } = useEditPanel<ShowEditFormData>();
   if (show.organization !== 'ASCA') return null;
   return <JudgeAffiliationField showId={show.id} judgeId={judgeId} />;
 };
-
-/** A judge ticked on Edit show's Judges tab: "Assigned to show", then the affiliation. */
-export const AssignedJudgeNote: React.FC<{ judgeId: string }> = ({ judgeId }) => (
-  <>
-    <div className="text-sm text-success mt-2 font-medium">Assigned to show</div>
-    <JudgeAffiliation judgeId={judgeId} />
-  </>
-);
 
 /**
  * MYK9-2294 (ASCA §1.5.7): the secretary types a judge's affiliation in Edit show's judges list.

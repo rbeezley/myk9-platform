@@ -7,7 +7,6 @@ import { createTestQueryClient, render } from '@/test/utils/testUtils';
 import { getPostSyncInvalidationKeys } from '@/providers/replicationSyncStatus';
 import { EditPanelContext, type EditPanelContextValue } from '../useEditPanel';
 import {
-  AssignedJudgeNote,
   JUDGE_AFFILIATION_READ_ERROR,
   JUDGE_AFFILIATION_READ_ERROR_ROW,
   JudgeAffiliation,
@@ -48,7 +47,7 @@ function renderWith(children: React.ReactNode, organization = 'ASCA', queryClien
 }
 
 const renderNote = (organization = 'ASCA', queryClient?: QueryClient) =>
-  renderWith(<AssignedJudgeNote judgeId="judge-1" />, organization, queryClient);
+  renderWith(<JudgeAffiliation judgeId="judge-1" />, organization, queryClient);
 
 /** What a sync pass that landed a judge_assignments upload invalidates. */
 async function landUpload(queryClient: QueryClient) {
@@ -128,7 +127,6 @@ describe('Edit show judge affiliation field (MYK9-2294)', () => {
 
   it('shows no field on a show that is not ASCA', async () => {
     renderNote('AKC');
-    expect(await screen.findByText('Assigned to show')).toBeInTheDocument();
     expect(screen.queryByLabelText('Affiliation')).not.toBeInTheDocument();
   });
 
@@ -151,7 +149,6 @@ describe('Edit show judge affiliation field (MYK9-2294)', () => {
   it('shows no field when every assignment is declined or cancelled', async () => {
     mocks.fetchEditor.mockResolvedValue({ 'judge-1': { status: 'inactive', affiliation: null } });
     renderNote();
-    expect(await screen.findByText('Assigned to show')).toBeInTheDocument();
     await waitFor(() => expect(mocks.fetchEditor).toHaveBeenCalled());
     await waitFor(() => expect(screen.queryByLabelText('Affiliation')).not.toBeInTheDocument());
     expect(screen.queryByText('Saving the judge first')).not.toBeInTheDocument();
@@ -174,8 +171,8 @@ describe('Edit show judge affiliation field (MYK9-2294)', () => {
     mocks.fetchEditor.mockRejectedValue(new Error('read failed'));
     renderWith(
       <>
-        <AssignedJudgeNote judgeId="judge-1" />
-        <AssignedJudgeNote judgeId="judge-2" />
+        <JudgeAffiliation judgeId="judge-1" />
+        <JudgeAffiliation judgeId="judge-2" />
       </>,
       'ASCA',
       createTestQueryClient()
@@ -225,17 +222,13 @@ describe('Edit show judge affiliation field (MYK9-2294)', () => {
 
   it('reads once when the Judges tab opens, not again per judge ticked (MYK9-2297)', async () => {
     mocks.fetchEditor.mockResolvedValue({ 'judge-1': ready(), 'judge-2': ready('Region 5') });
-    const tab = renderWith(
-      <AssignedJudgeNote judgeId="judge-1" />,
-      'ASCA',
-      createTestQueryClient()
-    );
+    const tab = renderWith(<JudgeAffiliation judgeId="judge-1" />, 'ASCA', createTestQueryClient());
     await waitFor(() => expect(screen.getByLabelText('Affiliation')).toBeEnabled());
     tab.rerender(
       judgesTab(
         <>
-          <AssignedJudgeNote judgeId="judge-1" />
-          <AssignedJudgeNote judgeId="judge-2" />
+          <JudgeAffiliation judgeId="judge-1" />
+          <JudgeAffiliation judgeId="judge-2" />
         </>
       )
     );

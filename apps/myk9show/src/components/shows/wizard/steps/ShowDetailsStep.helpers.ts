@@ -4,7 +4,10 @@ import type { Club } from '@/types/club-types';
 import { UserRole } from '@/types/auth-types';
 import type { User } from '@/types/user-types';
 import type { ResolvedJudge } from './ShowDetailsStep.types';
-import { isPersonQualifiedForOrganization } from '@/features/judges/qualifiedJudges';
+import {
+  isPersonQualifiedForOrganization,
+  judgeMatchesSearch,
+} from '@/features/judges/qualifiedJudges';
 import { resolveConfiguredRegistryId } from '@/features/registries';
 import {
   entryOrderZone,
@@ -152,7 +155,15 @@ export function groupPeopleForJudges(
 ): { qualified: User[]; others: User[] } {
   const sorted = getAllPeopleSorted(people);
   const available = sorted.filter(p => !selectedIds.includes(p.id));
-  const filtered = filterPeopleByName(available, searchTerm);
+  // By name or email, and by the judge number the picker shows beside them (MYK9-3699).
+  const byNameOrEmail = new Set(filterPeopleByName(available, searchTerm));
+  const filtered = available.filter(p => {
+    const number = judgeCredentialForShow(p, showOrganization)?.number;
+    return (
+      byNameOrEmail.has(p) ||
+      judgeMatchesSearch(`${p.firstName} ${p.lastName}`, number ? [number] : [], searchTerm)
+    );
+  });
   // On a configured registry "qualified" means qualified FOR IT: a judge holding only another
   // registry's credential cannot go on this show's paperwork (MYK9-1580).
   const isQualified = resolveConfiguredRegistryId(showOrganization)

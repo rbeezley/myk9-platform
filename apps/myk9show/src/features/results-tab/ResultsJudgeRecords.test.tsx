@@ -195,13 +195,17 @@ describe('Email judges their scores (MYK9-3702)', () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {
       vi.setSystemTime(new Date('2026-12-07T19:30:00Z'));
+      // The address on file has changed since: the warning names where that send went.
       preview({
+        email: 'new@example.com',
         lastSentAt: '2026-12-07T19:05:00Z',
         lastSentTo: 'pat@example.com',
         ...attempt('sent'),
       });
       renderList([record()]);
-      expect(await screen.findByText(/have not heard whether it arrived/)).toBeInTheDocument();
+      expect(await screen.findByRole('status')).toHaveTextContent(
+        'Sent on December 7 at 1:05 PM to pat@example.com, but we have not heard whether it arrived.'
+      );
 
       await vi.advanceTimersByTimeAsync(60_000);
 

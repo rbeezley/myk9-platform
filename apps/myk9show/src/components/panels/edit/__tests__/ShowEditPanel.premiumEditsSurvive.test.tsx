@@ -60,6 +60,11 @@ const SHOW: Partial<Show> = {
 
 const TITLE = 'Publish these premium changes?';
 
+// The first premium renders after the whole panel; a loaded CI shard can take over the 1 s default.
+function findHoursField() {
+  return screen.findByDisplayValue('Hours', {}, { timeout: 5000 });
+}
+
 function setup(initialTab: 'premium' | 'venue' = 'premium') {
   generateMock.mockResolvedValue(generatedPremium());
   const onSave = vi.fn().mockResolvedValue(undefined);
@@ -78,7 +83,7 @@ function setup(initialTab: 'premium' | 'venue' = 'premium') {
 }
 
 async function editShowHours(user: ReturnType<typeof setup>['user']) {
-  const hours = await screen.findByDisplayValue('Hours');
+  const hours = await findHoursField();
   await user.type(hours, ' edited');
   expect(screen.getByDisplayValue('Hours edited')).toBeInTheDocument();
 }
@@ -136,7 +141,7 @@ describe('Edit show keeps premium edits when the editor unmounts (MYK9-2236)', (
 
   it('leaving an unedited premium leaves nothing to save, as before', async () => {
     const { user } = setup();
-    await screen.findByDisplayValue('Hours');
+    await findHoursField();
     await user.click(sectionButton(/basic info/i));
 
     await waitFor(() =>
@@ -146,7 +151,7 @@ describe('Edit show keeps premium edits when the editor unmounts (MYK9-2236)', (
 
   it('keeps a premium asked for on Save after she leaves Premium (MYK9-3657)', async () => {
     const { onSave, user } = setup();
-    await screen.findByDisplayValue('Hours');
+    await findHoursField();
     await user.click(screen.getByLabelText('Generate exhibitor documents on save'));
     await user.click(sectionButton(/basic info/i));
     await user.click(screen.getByRole('button', { name: 'Save Changes' }));

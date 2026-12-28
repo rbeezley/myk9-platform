@@ -355,6 +355,7 @@ const BrowseShowsPage: React.FC = () => {
       return (
         <ShowsEmptyState
           filtered={hasActiveFilters}
+          ownTab={selectedTab !== 'all'}
           onShowAll={clearAllFilters}
           past={pastProps?.past}
           onShowPast={pastProps ? () => handleMonthChange(pastProps.monthKey) : undefined}

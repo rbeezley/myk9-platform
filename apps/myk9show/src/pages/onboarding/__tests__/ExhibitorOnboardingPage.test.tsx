@@ -154,37 +154,51 @@ describe('ExhibitorOnboardingPage', () => {
   // MYK9-1010: signup's trigger makes the profile without an address; AKC entries need one.
   describe('when the signup profile has no mailing address', () => {
     function setupProfileWithoutAddress() {
-      const savePersonDetailsAsync = vi.fn().mockResolvedValue(undefined);
+      // Saving fills the address in, so the next render reads a person who no longer needs it.
+      const address: Record<string, string | null> = {
+        street_address: null,
+        city: null,
+        state: null,
+        zip_code: null,
+      };
+      const savePersonDetailsAsync = vi.fn().mockImplementation(async () => {
+        Object.assign(address, {
+          street_address: '1 Main St',
+          city: 'Tulsa',
+          state: 'OK',
+          zip_code: '74101',
+        });
+      });
       const createProfileAsync = vi.fn();
-      mockUseExhibitorProfile.mockReturnValue({
-        profile: {
-          id: 'profile-id',
-          person_id: 'person-id',
-          auth_user_id: 'auth-user-id',
-          onboarding_completed_at: null,
-          onboarded_roles: [],
-          person: {
-            id: 'person-id',
-            first_name: 'Casey',
-            last_name: 'Morgan',
-            email: 'casey@example.com',
-            phone: null,
-            profile_image: null,
-            street_address: null,
-            city: null,
-            state: null,
-            zip_code: null,
-          },
-        },
-        isLoading: false,
-        error: null,
-        createProfileAsync,
-        isCreatingProfile: false,
-        savePersonDetailsAsync,
-        isSavingPersonDetails: false,
-        completeOnboarding: vi.fn(),
-        isCompletingOnboarding: false,
-      } as unknown as ReturnType<typeof useExhibitorProfile>);
+      mockUseExhibitorProfile.mockImplementation(
+        () =>
+          ({
+            profile: {
+              id: 'profile-id',
+              person_id: 'person-id',
+              auth_user_id: 'auth-user-id',
+              onboarding_completed_at: null,
+              onboarded_roles: [],
+              person: {
+                id: 'person-id',
+                first_name: 'Casey',
+                last_name: 'Morgan',
+                email: 'casey@example.com',
+                phone: null,
+                profile_image: null,
+                ...address,
+              },
+            },
+            isLoading: false,
+            error: null,
+            createProfileAsync,
+            isCreatingProfile: false,
+            savePersonDetailsAsync,
+            isSavingPersonDetails: false,
+            completeOnboarding: vi.fn(),
+            isCompletingOnboarding: false,
+          }) as unknown as ReturnType<typeof useExhibitorProfile>
+      );
       return { savePersonDetailsAsync, createProfileAsync };
     }
 

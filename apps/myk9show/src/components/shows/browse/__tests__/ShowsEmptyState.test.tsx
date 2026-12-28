@@ -34,6 +34,12 @@ describe('ShowsEmptyState (MYK9-1152)', () => {
     expect(screen.queryByRole('link')).toBeNull();
   });
 
+  it("says nothing about open shows on a tab of the viewer's own shows", () => {
+    auth.user = { id: 'signed-in' };
+    render(<ShowsEmptyState filtered={false} onShowAll={vi.fn()} ownTab />);
+    expect(screen.getByText('No shows here yet.')).toBeInTheDocument();
+  });
+
   it('keeps the filtered state for a signed-out visitor, with Show all and no sign-up offer', () => {
     const onShowAll = vi.fn();
     render(<ShowsEmptyState filtered onShowAll={onShowAll} />);

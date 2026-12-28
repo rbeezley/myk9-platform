@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render } from '@/test/utils/testUtils';
 import { NetworkStatusTestProvider } from '@/test/utils/NetworkStatusTestProvider';
 import WaitlistManagementPage from '../index';
+import { pickFromRowMenu } from './rowMenu';
 
 const h = vi.hoisted(() => {
   class WaitlistOfferNotWithdrawnError extends Error {}
@@ -299,7 +300,7 @@ describe('WaitlistManagementPage offers', () => {
     render(<WaitlistManagementPage showId="show-1" />);
     await screen.findByText('Bella');
 
-    fireEvent.click(screen.getByRole('button', { name: /^Offer spot to Bella$/ }));
+    await pickFromRowMenu('Bella', 'Offer spot to Bella');
     const dialog = await screen.findByRole('alertdialog');
 
     // Intl puts a narrow no-break space before AM/PM; read it as the plain space a person sees.
@@ -315,7 +316,7 @@ describe('WaitlistManagementPage offers', () => {
     render(<WaitlistManagementPage showId="show-1" />);
     await screen.findByText('Bella');
 
-    fireEvent.click(screen.getByRole('button', { name: /Remove/ }));
+    await pickFromRowMenu('Bella', 'Remove from waitlist');
     const dialog = await screen.findByRole('alertdialog');
     expect(dialog.textContent).toContain('The exhibitor is not notified, so let them know.');
   });
@@ -461,7 +462,7 @@ describe('WaitlistManagementPage offers', () => {
     render(<WaitlistManagementPage showId="show-1" />);
     await screen.findByText('Bella');
 
-    fireEvent.click(screen.getByRole('button', { name: /^Offer spot to Bella$/ }));
+    await pickFromRowMenu('Bella', 'Offer spot to Bella');
     const dialog = await screen.findByRole('alertdialog');
     const text = () => (dialog.textContent ?? '').replace(/\s+/g, ' ');
 

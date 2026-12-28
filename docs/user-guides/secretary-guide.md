@@ -302,31 +302,31 @@ Look at the address and phone on the card before you choose. If you add the same
 
 > **Watch:** [How to manage the waitlist (1 min 52 s)](https://youtu.be/Lq2SBubcHnE)
 
-**Show tools → Waitlist.**
+**Entry Forms → Waitlist**, the third button beside **Entry forms** and **Check-in desk**, or **Show tools → Waitlist**. The button shows for a show with a waitlist or a random draw, with the number of dogs waiting.
 
-![The Waitlist list on Entry Forms with a card for each judge-day](../screenshots/S-10.png)
+![The Waitlist view on Entry Forms: one queue per class, with How full below](../screenshots/S-10.png)
 
-**Turn it on first.** A full class only queues people when wait lists are on for it. One switch covers the whole show: **Allow waitlists**. Click the Waitlist settings row at the top of this tab: it opens Edit show at Waitlist & draw, where the switches are. You can also set it when you create the show, on the Limits step. It starts off, so a full class turns new entries away until you switch it on. Press Save at the bottom of the card to keep the change; "Saved" appears beside the button. Every class follows it.
+**Turn it on first.** A full class only queues people when wait lists are on for it. One switch covers the whole show: **Allow waitlists**. Click **Waitlist settings** at the bottom of this view: it opens Edit show at Waitlist & draw, where the switches are. You can also set it when you create the show, on the Limits step. It starts off, so a full class turns new entries away until you switch it on. Press Save at the bottom of the card to keep the change; "Saved" appears beside the button. Every class follows it.
 
 To treat one class differently, click the class on the show home, then **Edit class**, and under **Entries and fee** flip **Allow waitlist** for that class (and set an **Entry limit**, or leave it blank for no class limit). The line under the switch says which applies: **Follows show: On** (or Off), or **Set for this class only**. **Use the show setting** hands the class back to the show switch. A class you set on its own keeps its setting when you change the show switch.
 
 Whether open spots are offered automatically, how long an offer lasts, and the mail-in hold are under **Waitlist Settings** too. Judge limits are under **Entry limits** in Edit show.
 
-The whole-show entry limit line sits above the cards, with a link to the field that sets it: **Edit show**, under **Entry limits**. It counts entries (one dog in one class) across all classes and days.
+**How full**, below the queues, lists each judge's day against its limit, then the whole show's total: **Whole show: no limit**, or the number of entries against it. An entry is one dog in one class. **Change limits** opens Edit show at Entry limits.
 
 A trial can have its own limit too. Fill in its box under **Entry limits** in **Edit show**, or open **Edit Trial**, or fill in a box per trial on the setup Limits step. Blank means no limit. Once the trial has that many entries, every class in it acts like a full class: new entries join the waitlist if it is on, and you can still enter a dog anyway. The show, trial, class and judge limits all apply, and whichever fills first stops new entries.
 
-1. Each judge-day shows as a card — the judge's name, the date, and how full it is (for example _3 / 200 entries_). A day at or over its limit reads **Full** with 0 spots available. **Change entry limit** on a card opens Edit show at Entry limits. It can read over the limit (for example _3 / 2_) when the limit was lowered after entries came in, or when you entered a dog anyway in a full class.
-2. **View Waitlist** on a card lists every dog waiting in that judge-day's classes, one block per class in the order people joined, with the day's own numbers (limit, entered, available) above it. **Show every class** goes back to the whole show, which is what the tab lists until you pick a day.
+1. Each class with dogs waiting has its own queue, headed by the class, the trial, how full it is, the judge and the date. Each row is a dog, with its place in line, its owner and the date it joined.
+2. In **How full**, a day reads like _96 of 125_, and **Full** at or over its limit. It can read over the limit (for example _3 of 2_) when the limit was lowered after entries came in, or when you entered a dog anyway in a full class. Click a day to list only the dogs waiting in that judge's classes that day, with the day's own numbers (limit, entered, available) above them. **Show every class** goes back to the whole show, which is what the view lists until you pick a day.
 3. When a spot opens, who offers it depends on **Offer open spots automatically** under **Waitlist Settings**. It is on for every show until you turn it off. Like every setting on the card, it is kept when you press **Save Changes**.
    - **On:** within 15 minutes the system offers the spot to the dog at the top of the queue (the order people joined), and you get a notification in the bell naming the dog and the class, with a **View** link back to this tab. It makes one offer per class at a time, and the system never adds a second offer to a class that already has one. You can still offer a spot yourself.
-   - **A mail-in dog at the top is never offered automatically.** You get one bell notification, **Mail-in dog needs an offer**, naming the class and the dog, and the class waits for you: the dogs behind it are not offered in its place. Offer it yourself with **Offer Spot**. The notice is sent once, not again at every check.
-   - **Off:** nothing is offered for you. While both the class and the judge's day have room, the box above the queue names the next dog in line, with a button to offer the spot to that dog; the other dogs' rows have **Offer**. Either button opens a box where **Offer Spot** sends the offer.
+   - **A mail-in dog at the top is never offered automatically.** You get one bell notification, **Mail-in dog needs an offer**, naming the class and the dog, and the class waits for you: the dogs behind it are not offered in its place. Offer it yourself with **Offer spot**. The notice is sent once, not again at every check.
+   - **Off:** nothing is offered for you. While both the class and the judge's day have room, a line above the queue names the next dog in line, and that dog's row has **Offer spot**. To offer another dog first, use **Offer spot to** in the **⋯** menu on its row. Both open a box where **Offer Spot** sends the offer.
 
    Either way the dog moves off the queue and the exhibitor gets an email, a push notification and an in-app message; your own offer's message carries a payment link, and an automatic one sends them to My Entries to pay. The spot is held for the offer window (48 hours unless you change it under **Waitlist Settings**) and counts as taken until it is paid or lapses. Once a trial's date has passed, nobody can offer its spots, you or the system.
 
 4. **Offered (N)**, above the queue, lists every open offer: the dog, the class, when it was offered, **Pay by** with the deadline (or **No automatic deadline** for a mail-in dog), and where payment stands. **Withdraw offer** takes an offer back: the payment link stops working, the entry waiting for payment is cancelled, the dog leaves the wait list, and the exhibitor is told no payment is due.
-5. **Remove** takes a waiting dog off the queue for good. The exhibitor is not told, so let them know yourself. It cannot be undone.
+5. **Remove from waitlist**, in the **⋯** menu on a dog's row, takes a waiting dog off the queue for good. The exhibitor is not told, so let them know yourself. It cannot be undone.
 
 **What the exhibitor sees.** On My Shows, each dog's place in line sits in that show's row. An offer reads **Spot offered** with **Claim by** and the deadline in the trial's time zone. The buttons to review the price and pay, or to decline, sit near the top of My Shows, where it lists what needs the exhibitor's attention. A mail-in offer instead says the club is holding the spot until they pay the club directly. Declining ends the offer at once, and the spot goes to the next dog the same way a lapsed offer does.
 
@@ -334,7 +334,7 @@ A trial can have its own limit too. Fill in its box under **Entry limits** in **
 
 > **When an offer lapses.** If an offer is not paid in time it lapses and no money is taken. With automatic offers on, the next dog in line is offered at the same 15-minute check and you are notified; with them off, the spot waits for you to offer it.
 
-> **Needs a connection.** Offer Spot, Withdraw offer and Remove need the internet; at the show without it, they read **Online only**.
+> **Needs a connection.** Offer Spot, Withdraw offer and Remove from waitlist need the internet; at the show without it, they read **Online only**.
 
 ### Run the random draw
 

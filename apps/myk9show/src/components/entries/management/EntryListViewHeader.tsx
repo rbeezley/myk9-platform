@@ -16,11 +16,11 @@ const PANE_HAS_OWN_TITLE: ReadonlySet<EntryManagementException> = new Set([
 ]);
 
 /**
- * The row above an Entries view. The forms and the Check-in desk are a persistent pair
- * (`EntryFormsViewSwitch`, MYK9-3588; the desk draws its own, beside its progress). The other
- * lists, opened from the header Actions menu (Pulls, Move-ups, Registration number needed,
- * Waitlist; MYK9-1594), swap the whole pane, so this says which one you are in and the way back.
- * Panes that already carry a heading get only the way back; Waitlist has none, so it gets a title.
+ * The row above an Entries view. The forms, the Check-in desk and the Waitlist are a persistent
+ * set (`EntryFormsViewSwitch`, MYK9-3588, MYK9-3712; the desk draws its own, beside its
+ * progress). The other lists, opened from the header Actions menu (Pulls, Move-ups, Registration
+ * number needed; MYK9-1594), swap the whole pane, so this says which one you are in and the way
+ * back. Panes that already carry a heading get only the way back.
  * The way back is a link to this same page with no list named: a real history entry, so the
  * browser's Back returns to the list.
  */
@@ -35,6 +35,9 @@ export function EntryListViewHeader({
     return <EntryFormsViewSwitch showId={showId} current="forms" />;
   }
   if (state.tab !== 'exceptions' || state.exception === 'check-in') return null;
+  if (state.exception === 'waitlist') {
+    return <EntryFormsViewSwitch showId={showId} current="waitlist" />;
+  }
   const { exception } = state;
   return (
     <div className="flex flex-wrap items-center justify-between gap-2">

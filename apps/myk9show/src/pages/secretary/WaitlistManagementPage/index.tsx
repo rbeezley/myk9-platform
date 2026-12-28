@@ -12,7 +12,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { Alert, AlertDescription } from '@/components/ui/alert';
-import { AlertCircle, ListOrdered } from 'lucide-react';
+import { AlertCircle } from 'lucide-react';
 import { useAuthContext } from '@/hooks/useAuthContext';
 import { UserRole } from '@/types/auth-types';
 import { ListFilterBar, ListResultLine } from '@/components/list-toolkit';
@@ -31,8 +31,8 @@ import { useShowWaitlistState } from '@/hooks/queries/useShowWaitlistState';
 import { RunDrawPanel } from '@/components/shows/RunDrawPanel';
 import { drawStateKey, readDrawState } from '@/components/shows/drawState';
 import { AccessRestrictedState } from './EmptyStates';
-import { JudgeCapacityOverview, judgeDayCardId } from '@/components/waitlist/JudgeCapacityOverview';
-import { ShowEntryLimitLine } from '@/components/waitlist/ShowEntryLimitLine';
+import { useWaitlistOwnerNames } from './useWaitlistOwnerNames';
+import { HowFullCard, judgeDayCardId } from '@/components/waitlist/HowFullCard';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { usePageExportAction } from '@/features/actions/pageEditTarget';
@@ -145,6 +145,9 @@ const WaitlistManagementPage: React.FC<WaitlistManagementPageProps> = ({ showId 
   const entryById = new Map(waitlistEntries.map(entry => [entry.id, entry]));
 
   const shownCount = groups.reduce((sum, g) => sum + g.entries.length, 0);
+  const ownerNames = useWaitlistOwnerNames(
+    groups.flatMap(group => group.entries.map(entry => entry.dog_id))
+  );
 
   // One export for the whole page: exactly the rows on screen, class by class.
   usePageExportAction({
@@ -181,23 +184,6 @@ const WaitlistManagementPage: React.FC<WaitlistManagementPageProps> = ({ showId 
   return (
     <div className="space-y-6">
       {waitListSettings?.entryMethod === 'random_draw' && <RunDrawPanel showId={showId} />}
-
-      {/* MYK9-3185: the settings form lives once, on the show's Edit panel (Waitlist & draw tab);
-          this tab links there instead of repeating it. */}
-      <div
-        className="rounded-lg border bg-card px-4 py-3 text-sm"
-        data-testid="waitlist-settings-link"
-      >
-        <Link
-          to={getShowWaitlistSettingsHref(showId)}
-          className="inline-flex min-h-[44px] items-center font-medium text-primary underline"
-        >
-          Waitlist settings: how entries are accepted, automatic offers, offer window, mail-in hold
-        </Link>
-        <p className="text-muted-foreground">
-          These settings are in Edit show, under Waitlist &amp; draw.
-        </p>
-      </div>
 
       {error && (
         <Alert variant="destructive">
@@ -239,18 +225,6 @@ const WaitlistManagementPage: React.FC<WaitlistManagementPageProps> = ({ showId 
           Offline: these capacity figures are from the last time this page was online and may be out
           of date.
         </p>
-      )}
-
-      <ShowEntryLimitLine showId={showId} />
-      {judgeDays.length > 0 && (
-        <JudgeCapacityOverview
-          judgeDays={judgeDays}
-          onViewWaitList={(judgeId, showDate) => {
-            viewJudgeDay(judgeId, showDate);
-            setViewRequests(n => n + 1);
-          }}
-          capacityShowId={showId}
-        />
       )}
 
       {selectedJudgeDay && (
@@ -332,8 +306,8 @@ const WaitlistManagementPage: React.FC<WaitlistManagementPageProps> = ({ showId 
           key={cls.id}
           entries={entries}
           selectedClass={cls}
-          isLoading={false}
-          searchActive={searchTerm !== ''}
+          ownerNames={ownerNames}
+          judgeName={judgeDays.find(day => day.classIds.includes(cls.id))?.judgeName}
           drawRun={drawRun}
           onSetActionDialog={setActionDialog}
           offline={isOffline}
@@ -345,20 +319,41 @@ const WaitlistManagementPage: React.FC<WaitlistManagementPageProps> = ({ showId 
 
       {groups.length === 0 && (
         <Card>
-          <CardContent className="py-12 text-center">
-            <ListOrdered className="mx-auto mb-4 h-12 w-12 text-muted-foreground opacity-50" />
-            <h3 className="mb-2 text-lg font-medium">
+          <CardContent className="py-10 text-center">
+            <h3 className="text-lg font-semibold">
               {isLoading
                 ? 'Loading waitlists...'
                 : searchTerm
                   ? 'No dogs match your search'
                   : selectedJudgeDay
                     ? 'No dogs are waiting on this judge-day'
-                    : 'No dogs are waiting in this show'}
+                    : 'No dogs are waiting'}
             </h3>
+            {!isLoading && !searchTerm && (
+              <p className="mt-1 text-sm text-muted-foreground">
+                A dog appears here when a class or judge is full and someone asks to wait.
+              </p>
+            )}
           </CardContent>
         </Card>
       )}
+
+      <HowFullCard
+        showId={showId}
+        judgeDays={judgeDays}
+        onViewWaitList={(judgeId, showDate) => {
+          viewJudgeDay(judgeId, showDate);
+          setViewRequests(n => n + 1);
+        }}
+      />
+
+      {/* MYK9-3185: the settings form lives once, in Edit show; this view only links to it. */}
+      <Link
+        to={getShowWaitlistSettingsHref(showId)}
+        className="inline-flex min-h-[44px] items-center text-sm font-medium text-primary underline"
+      >
+        Waitlist settings
+      </Link>
 
       <WaitlistActionDialog
         actionDialog={actionDialog}

@@ -60,7 +60,7 @@ export function IncidentNotice() {
             ? // Clear of the fixed install banner, whose own spacer follows this in the page.
               'relative mt-[var(--pwa-install-height,0px)] mb-[calc(-1*var(--pwa-install-height,0px))]'
             : // Below the app's dialogs and sheets (z-50), which must never be covered.
-              'fixed left-0 right-0 top-[var(--pwa-install-height,0px)] z-40'
+              'fixed left-0 right-0 top-[calc(var(--practice-banner-height,0px)+var(--pwa-install-height,0px))] z-40'
         }`}
       >
         <div className="bg-warning/10 px-4 py-1 text-sm">

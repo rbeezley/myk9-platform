@@ -1,8 +1,8 @@
+import userEvent from '@testing-library/user-event';
 import { render, screen } from '@/test/utils/testUtils';
 import { ClosedShowEntryProvider } from '@/components/entries/management/ClosedShowEntryContext';
 import { findOpenWaitlistSpots, toSpotClass } from '@/features/waiting-for-you';
 import { WaitlistTable } from '../WaitlistTable';
-import { SpotOpenNotice } from '../SpotOpenNotice';
 import { toSpotEntry } from '../spotEntry';
 import type { WaitlistEntry, ClassWithWaitlistCount } from '../types';
 
@@ -59,8 +59,6 @@ function renderTable(isShowClosed: boolean) {
       <WaitlistTable
         entries={entries}
         selectedClass={cls}
-        isLoading={false}
-        searchActive={false}
         onSetActionDialog={vi.fn()}
         spot={spot}
         autoOffer={false}
@@ -68,34 +66,25 @@ function renderTable(isShowClosed: boolean) {
       />
     </ClosedShowEntryProvider>
   );
-  return screen.getByRole('button', { name: 'Offer spot to Bella' });
+  return screen.getByRole('button', { name: 'Offer spot to Rex' });
 }
 
 describe('waitlist Offer on a closed show (MYK9-2622)', () => {
   it('is disabled with the reopen reason', () => {
-    const offer = renderTable(true);
-    expect(offer).toBeDisabled();
-    expect(screen.getAllByText('Reopen the show to accept entries.').length).toBeGreaterThan(0);
+    expect(renderTable(true)).toBeDisabled();
+    expect(screen.getByText('Reopen the show to accept entries.')).toBeInTheDocument();
+  });
+
+  it('disables the menu offer for a dog that is not next in line', async () => {
+    renderTable(true);
+    await userEvent.setup().click(screen.getByRole('button', { name: 'More for Bella' }));
+    expect(await screen.findByRole('menuitem', { name: 'Offer spot to Bella' })).toHaveAttribute(
+      'aria-disabled',
+      'true'
+    );
   });
 
   it('is enabled on an open show', () => {
     expect(renderTable(false)).toBeEnabled();
-  });
-
-  it('disables the notice button and says why on a closed show', () => {
-    if (!spot) throw new Error('fixture has no spot');
-    render(
-      <ClosedShowEntryProvider isShowClosed>
-        <SpotOpenNotice
-          spot={spot}
-          nextEntry={entries[0]!}
-          autoOffer={false}
-          offline={false}
-          onOffer={vi.fn()}
-        />
-      </ClosedShowEntryProvider>
-    );
-    expect(screen.getByRole('button', { name: /offer spot to/i })).toBeDisabled();
-    expect(screen.getByText('Reopen the show to accept entries.')).toBeInTheDocument();
   });
 });

@@ -2,21 +2,35 @@
 
 ### Requirement: Development and production are isolated
 
-The development site MUST use its own Supabase project, Stripe test mode and no real email or SMS delivery, and MUST NOT read or write the production database.
+The development site MUST use its own Supabase project, Stripe test mode and no SMS delivery, MUST send email only to approved tester addresses, and MUST NOT read or write the production database.
 
 #### Scenario: A change is tried on the development site
 
 - **WHEN** a migration and front-end change are deployed to development and exercised
 - **THEN** the production database and deployment are unchanged
 
-### Requirement: The development site is private
+### Requirement: The development site is for invited testers
 
-The system SHALL require sign-in for `dev.myk9show.com` and SHALL send `noindex`.
+The system SHALL allow sign-in on `dev.myk9show.com` only to accounts created by the operator, SHALL send `noindex`, SHALL show a practice-site banner, and MUST hold made-up data only while its public pages are open to signed-out visitors.
 
-#### Scenario: A signed-out visitor opens the development site
+#### Scenario: A stranger tries to create an account
 
-- **WHEN** a visitor without access requests it
-- **THEN** no application or data is served
+- **WHEN** a visitor without an invitation signs up
+- **THEN** no account is created
+
+#### Scenario: Production data is proposed for the development site
+
+- **WHEN** a refresh from production is planned
+- **THEN** it does not run until the site is closed to signed-out visitors
+
+### Requirement: Development email reaches approved testers only
+
+The system MUST send email from any hosted project other than production only to addresses on the approved list, and MUST send none when the list is empty.
+
+#### Scenario: A message is addressed to someone not on the list
+
+- **WHEN** the development site would email them
+- **THEN** nothing is sent to that address
 
 ### Requirement: Production releases a tested commit
 

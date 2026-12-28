@@ -46,7 +46,7 @@ export function ShowEditLimitsSection({
         <CardContent className="space-y-4">
           <p className="text-sm text-muted-foreground">
             Every limit for this show. One dog in one class is one entry. When any one of them is
-            full, new entries are not accepted there, or join the waitlist if you allow one.
+            full, new entries are refused, or join the waitlist if you allow one.
           </p>
           <LimitGroup title="Whole show">
             <div className="max-w-56 pt-2">

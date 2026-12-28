@@ -152,19 +152,22 @@ function OnboardingWizard({ user, roles }: { user: User; roles: readonly UserRol
   const requestedRoleStep = searchParams.get('step');
   const baseCompleted = Boolean(profile?.onboarding_completed_at);
   const onboardedRoles = profile?.onboarded_roles;
+  // Saving the profile step would otherwise drop it from the list and renumber "1 of 3" to
+  // "1 of 2" mid-way, so once it has been filled in here it stays counted.
+  const [savedProfileHere, setSavedProfileHere] = useState(false);
   const steps = useMemo(
     () =>
       buildOnboardingSteps(
         {
           hasProfile: Boolean(profile),
-          needsAddress: personNeedsAddress(profile?.person),
+          needsAddress: savedProfileHere || personNeedsAddress(profile?.person),
           baseCompleted,
           roles,
           onboardedRoles: profile ? (onboardedRoles ?? null) : [],
         },
         requestedRoleStep
       ),
-    [profile, baseCompleted, roles, onboardedRoles, requestedRoleStep]
+    [profile, baseCompleted, roles, onboardedRoles, requestedRoleStep, savedProfileHere]
   );
   const destination = getOnboardingDestination(roles);
 
@@ -294,6 +297,7 @@ function OnboardingWizard({ user, roles }: { user: User; roles: readonly UserRol
       // Signup's trigger normally creates the profile already; this step then
       // only fills in what is missing on the existing person.
       await (profile ? savePersonDetailsAsync(payload) : createProfileAsync(payload));
+      setSavedProfileHere(true);
       setStep('dogs');
     } catch (err) {
       logger.error(

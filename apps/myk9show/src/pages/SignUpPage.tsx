@@ -215,12 +215,12 @@ const SignUp: React.FC = () => {
             <>
               <h2 className="text-2xl font-bold mb-2">Check your email</h2>
               <p className="text-muted-foreground mb-4">
-                If this is a new account, we sent a confirmation link to <strong>{email}</strong>.
-                Click the link in the email to activate your account.
+                Check your email (<strong>{email}</strong>) for a confirmation link. Click it to
+                activate your account.
               </p>
               <p className="text-sm text-muted-foreground mb-4">
-                Already registered? No new confirmation email will arrive. Sign in or reset your
-                password below. Otherwise, check your spam folder or resend the email.
+                No email? You may already have an account: sign in or reset your password below.
+                Otherwise, check your spam folder or resend the email.
               </p>
             </>
           )}

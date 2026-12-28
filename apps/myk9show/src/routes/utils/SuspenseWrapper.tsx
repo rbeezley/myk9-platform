@@ -14,7 +14,12 @@ import {
   trackLazyComponentEnd,
   trackLazyComponentRetry,
 } from '@/utils/lazyLoadingMetrics';
-import { RESTART_THE_APP_LABEL } from '@/lib/offlineCopy';
+import {
+  NOT_DOWNLOADED_YET_DESCRIPTION,
+  OFFLINE_TITLE,
+  RESTART_THE_APP_LABEL,
+} from '@/lib/offlineCopy';
+import { isOfflinePageLoadError } from '@/utils/chunkLoadRecovery';
 import { logger } from '@/services/LoggingService';
 import { resetFailedLazyRoutes } from '@/utils/lazyWithRetry';
 
@@ -100,6 +105,9 @@ class LoadingErrorBoundary extends React.Component<
         return this.props.errorFallback(this.state.error, this.retry);
       }
 
+      const offline = isOfflinePageLoadError(this.state.error);
+      const body = offline ? NOT_DOWNLOADED_YET_DESCRIPTION : PAGE_LOAD_FAILED_BODY;
+
       return (
         <div
           className="flex flex-col items-center justify-center min-h-[200px] p-6 pt-24"
@@ -114,11 +122,11 @@ class LoadingErrorBoundary extends React.Component<
                 <AlertCircle className="h-8 w-8 text-destructive" />
               </div>
             </div>
-            <h3 className="text-lg font-semibold mb-2">We couldn't open this page</h3>
+            <h3 className="text-lg font-semibold mb-2">
+              {offline ? OFFLINE_TITLE : "We couldn't open this page"}
+            </h3>
             <p className="text-sm text-muted-foreground mb-4">
-              {import.meta.env.DEV
-                ? this.state.error.message || PAGE_LOAD_FAILED_BODY
-                : PAGE_LOAD_FAILED_BODY}
+              {import.meta.env.DEV && !offline ? this.state.error.message || body : body}
             </p>
             <div className="flex gap-2 justify-center">
               <Button onClick={this.retry} variant="outline" size="sm">

@@ -18,7 +18,9 @@ const mocks = vi.hoisted(() => ({
   availability: vi.fn(),
   triggerSync: vi.fn(),
   sendUnsentDogs: vi.fn(),
+  online: vi.fn(),
 }));
+vi.mock('@/hooks/useNetworkStatus', () => ({ useIsOnline: mocks.online }));
 vi.mock('@/features/registration/entrySaveTarget', async importOriginal => ({
   ...(await importOriginal<typeof import('@/features/registration/entrySaveTarget')>()),
   useHasUnsentDog: (dogs: string[], enabled: boolean) => enabled && mocks.unsentDog(dogs),
@@ -39,7 +41,7 @@ vi.mock(
   })
 );
 
-import { usePaymentStepChecks } from './usePaymentStepChecks';
+import { CARD_OFFLINE_REASON, usePaymentStepChecks } from './usePaymentStepChecks';
 
 const line = (dogId: string, fullClassChoice?: FullClassChoice): ClassSelectionData => ({
   dogId,
@@ -79,6 +81,7 @@ const setup = (overrides: Partial<Params> = {}) => {
 describe('usePaymentStepChecks', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.online.mockReturnValue(true);
     mocks.unsentDog.mockReturnValue(false);
     // One spot left in the class.
     mocks.staffCapacity.mockReturnValue(serverSays());
@@ -122,6 +125,14 @@ describe('usePaymentStepChecks', () => {
     const alone = { classSelections: [TWO_DOGS[1]!] };
     expect(setup({ ...alone, workflowMode: 'exhibitor' }).result.current).toEqual(off);
     expect(setup({ ...alone, onPaymentStep: false }).result.current).toEqual(off);
+  });
+
+  it('tells an exhibitor with no connection that a card needs one', () => {
+    mocks.online.mockReturnValue(false);
+    const card = { workflowMode: 'exhibitor' as const, paymentMethod: 'credit_card' as const };
+    expect(setup(card).result.current.needsServerReason).toBe(CARD_OFFLINE_REASON);
+    expect(setup({ ...card, paymentMethod: 'check' }).result.current.needsServerReason).toBeNull();
+    expect(setup({ ...card, onPaymentStep: false }).result.current.needsServerReason).toBeNull();
   });
 
   it.each([

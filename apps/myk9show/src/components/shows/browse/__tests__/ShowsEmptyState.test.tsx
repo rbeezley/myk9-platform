@@ -30,12 +30,14 @@ describe('ShowsEmptyState (MYK9-1152)', () => {
     auth.user = { id: 'signed-in' };
     render(<ShowsEmptyState filtered={false} onShowAll={vi.fn()} />);
     expect(screen.getByText('No shows yet')).toBeInTheDocument();
-    expect(
-      screen.getByText(
-        'Shows will appear here as they are added. Try searching by discipline or club name above.'
-      )
-    ).toBeInTheDocument();
+    expect(screen.getByText('No shows are open yet. Check back soon.')).toBeInTheDocument();
     expect(screen.queryByRole('link')).toBeNull();
+  });
+
+  it("says nothing about open shows on a tab of the viewer's own shows", () => {
+    auth.user = { id: 'signed-in' };
+    render(<ShowsEmptyState filtered={false} onShowAll={vi.fn()} ownTab />);
+    expect(screen.getByText('No shows here yet.')).toBeInTheDocument();
   });
 
   it('keeps the filtered state for a signed-out visitor, with Show all and no sign-up offer', () => {

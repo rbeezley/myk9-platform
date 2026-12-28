@@ -24,6 +24,19 @@ describe('LoadingErrorBoundary (MYK9-1114)', () => {
     );
   });
 
+  it('says the device is offline rather than that the page is broken', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const onLine = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    render(
+      <SuspenseWrapper>
+        <Boom />
+      </SuspenseWrapper>
+    );
+    expect(screen.getByText("You're offline")).toBeTruthy();
+    expect(screen.queryByText("We couldn't open this page")).toBeNull();
+    onLine.mockRestore();
+  });
+
   it('logs the error name and message, not only the component stack (MYK9-2285)', () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const errorSpy = vi.spyOn(logger, 'error').mockImplementation(() => undefined);

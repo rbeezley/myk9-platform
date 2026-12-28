@@ -21,7 +21,10 @@ export const FollowClubOption: React.FC<{
         onCheckedChange={value => follow.setChecked(value === true)}
         className="mt-1"
       />
-      <Label htmlFor="follow-club-option" className="cursor-pointer text-base">
+      <Label
+        htmlFor="follow-club-option"
+        className="cursor-pointer text-base normal-case tracking-normal"
+      >
         <span className="font-medium">Follow this club for new trials</span>
         <span className="block text-muted-foreground">
           We email you once when {club} opens entries for a show. Every email has a link to stop.

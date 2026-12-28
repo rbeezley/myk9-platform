@@ -44,7 +44,7 @@ export function ExhibitorNoteField({ showId }: { showId: string }) {
 
   return (
     <section className="space-y-2" aria-label="Note to the secretary">
-      <Label htmlFor={fieldId} className="text-base font-semibold">
+      <Label htmlFor={fieldId} className="text-base font-semibold normal-case tracking-normal">
         {EXHIBITOR_NOTE_LABEL}
       </Label>
       <p id={helpId} className="text-sm text-muted-foreground">

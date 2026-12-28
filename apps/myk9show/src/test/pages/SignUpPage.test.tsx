@@ -462,7 +462,7 @@ describe('SignUpPage', () => {
       await user.click(screen.getByLabelText(/i agree to the/i));
       await user.click(screen.getByRole('button', { name: /create account/i }));
 
-      expect(await screen.findByText(/check your email/i)).toBeInTheDocument();
+      expect(await screen.findByRole('heading', { name: /check your email/i })).toBeInTheDocument();
     }
 
     it('shows a Resend email button on the confirmation screen', async () => {
@@ -476,7 +476,7 @@ describe('SignUpPage', () => {
       const user = userEvent.setup();
       await reachConfirmationScreen(user);
 
-      expect(screen.getByText(/if this is a new account/i)).toBeInTheDocument();
+      expect(screen.getByText(/you may already have an account/i)).toBeInTheDocument();
       expect(screen.getByRole('link', { name: /reset password/i })).toHaveAttribute(
         'href',
         '/forgot-password'
@@ -524,7 +524,7 @@ describe('SignUpPage', () => {
       await user.click(screen.getByRole('button', { name: 'Complete security check' }));
       await user.click(screen.getByRole('button', { name: /create account/i }));
 
-      expect(await screen.findByText(/check your email/i)).toBeInTheDocument();
+      expect(await screen.findByRole('heading', { name: /check your email/i })).toBeInTheDocument();
       const resend = screen.getByRole('button', { name: /resend email/i });
       expect(resend).toBeDisabled();
       await user.click(screen.getByRole('button', { name: 'Complete security check' }));

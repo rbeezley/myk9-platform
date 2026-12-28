@@ -89,7 +89,10 @@ export const EntryAgreementSection = ({
           onCheckedChange={onAgree}
           className="mt-1"
         />
-        <Label htmlFor="entry-agreement" className="text-sm text-muted-foreground cursor-pointer">
+        <Label
+          htmlFor="entry-agreement"
+          className="text-sm text-muted-foreground cursor-pointer normal-case tracking-normal"
+        >
           {isOnBehalf
             ? `The exhibitor has read and agrees to the ${organization} entry agreement above (confirmed via entry form).`
             : `I have read and agree to the ${organization} entry agreement above.`}

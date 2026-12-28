@@ -6,9 +6,10 @@ import { useAuthContext } from '@/hooks/useAuthContext';
 
 const SHOW_NOUN = ['show', 'shows'] as const;
 
-// Signed in: how the list fills, and where to look.
-const SHOWS_EMPTY_SIGNED_IN =
-  'Shows will appear here as they are added. Try searching by discipline or club name above.';
+// Signed in.
+const SHOWS_EMPTY_SIGNED_IN = 'No shows are open yet. Check back soon.';
+// Managing and My Assignments list only the person's own shows, so say nothing about entries.
+const SHOWS_EMPTY_OWN_TAB = 'No shows here yet.';
 // Nothing upcoming, but past shows exist (MYK9-1283).
 const PAST_TITLE = 'No upcoming shows';
 // Signed out: the homepage's "Find a show" lands here, so it must offer a next step.
@@ -25,12 +26,15 @@ export function ShowsEmptyState({
   onShowAll,
   past,
   onShowPast,
+  ownTab = false,
 }: {
   filtered: boolean;
   onShowAll: () => void;
   /** Nothing is upcoming but past shows exist (MYK9-1283): say so instead of "No shows yet". */
   past?: { count: number; monthLabel: string } | undefined;
   onShowPast?: (() => void) | undefined;
+  /** The Managing or My Assignments tab. */
+  ownTab?: boolean;
 }) {
   const { user } = useAuthContext();
   const pastDescription =
@@ -54,7 +58,7 @@ export function ShowsEmptyState({
         noun={SHOW_NOUN}
         filtered={filtered}
         onShowAll={onShowAll}
-        description={pastDescription ?? SHOWS_EMPTY_SIGNED_IN}
+        description={pastDescription ?? (ownTab ? SHOWS_EMPTY_OWN_TAB : SHOWS_EMPTY_SIGNED_IN)}
         {...(pastDescription ? { title: PAST_TITLE } : {})}
         action={null}
       />

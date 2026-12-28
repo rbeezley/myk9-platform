@@ -29,6 +29,9 @@ export const CONFLICT_KEEP_LOCAL_LABEL = 'Keep my change';
 export const CONFLICT_CHANGED_WHILE_CHOOSING =
   'That changed again while you were choosing, so nothing was saved. Please choose again.';
 
+/** Heading for a page that cannot open because the device is offline. */
+export const OFFLINE_TITLE = "You're offline";
+
 /** Shown when a page needs a part of the app this device has not downloaded yet and there is no signal (MYK9-2585). */
 export const NOT_DOWNLOADED_YET_TITLE = 'This part of the app is not on this device yet';
 export const NOT_DOWNLOADED_YET_DESCRIPTION =

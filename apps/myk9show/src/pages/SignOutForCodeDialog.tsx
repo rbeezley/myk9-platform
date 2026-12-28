@@ -76,9 +76,8 @@ export function SignOutForCodeDialog({
         <AlertDialogHeader>
           <AlertDialogTitle>Sign out to use this code</AlertDialogTitle>
           <AlertDialogDescription>
-            You&apos;re signed in as {userName}, and your account isn&apos;t set up to work{' '}
-            {showName}. The {humanizeRingsideRole(role)} code only works when you&apos;re signed
-            out.
+            You&apos;re signed in as {userName}. That account isn&apos;t a judge or official for{' '}
+            {showName}. Sign out, and the {humanizeRingsideRole(role)} code will work.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>

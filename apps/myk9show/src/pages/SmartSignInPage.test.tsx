@@ -104,6 +104,14 @@ describe('SmartSignInPage', () => {
     canWorkShowMock.mockResolvedValue(true);
     window.sessionStorage.clear();
     mockUser = null;
+    // A handed-off code is checked as soon as the page opens, so every test needs an answer of
+    // its own: without this, one test's answer (or none) decides the next one's (MYK9-3705).
+    validatePasscodeMock.mockReset().mockResolvedValue({
+      ok: true,
+      role: 'judge',
+      showId: 'show-x',
+      showName: 'Spring Trial',
+    });
     signInMock.mockReset();
     signInWithGoogleMock.mockReset();
     signInWithAppleMock.mockReset();

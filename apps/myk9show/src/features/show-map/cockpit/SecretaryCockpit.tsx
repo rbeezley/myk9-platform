@@ -159,10 +159,9 @@ export function SecretaryCockpit({
     ? judgeView.selection.active
     : canManageShow && selection.active;
   useScrollToClassSelection({
-    arrived:
-      searchParams.get('select') === SELECT_CLASSES &&
-      judgeView.selection.active &&
-      judgeView.groups.length > 0,
+    linked: searchParams.get('select') === SELECT_CLASSES,
+    ready: judgeView.selection.active && judgeView.groups.length > 0,
+    namesClass: Boolean(urlState.anchor ?? selectClassesAnchor(searchParams)),
     historyKey: location.key,
     ref: gridRef,
   });

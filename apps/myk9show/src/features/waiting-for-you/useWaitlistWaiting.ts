@@ -61,6 +61,26 @@ export function useTrialEntryLimits(showId: string | null | undefined, manages: 
   return enabled ? data : undefined;
 }
 
+const selectViewCounts = ({ classes }: WaitlistRead) => ({
+  waiting: classes.reduce((sum, cls) => sum + (cls.waitlist_count ?? 0), 0),
+  inUse: classes.some(
+    cls => (cls.waitlist_count ?? 0) + (cls.offered_count ?? 0) + (cls.run_out_count ?? 0) > 0
+  ),
+});
+
+/**
+ * Whether Entry Forms offers a Waitlist view, and how many dogs are waiting (MYK9-3712). A show
+ * that takes no waitlist and no draw has none, unless a dog is already waiting, holding an offer
+ * or has one that ran out: those must stay reachable. The count is this device's, so it works
+ * offline; `useWaitlistWaiting`, which Entry Forms also mounts, re-reads it on a change.
+ */
+export function useWaitlistViewChoice(showId: string): { offered: boolean; waiting: number } {
+  const { data } = useQuery({ ...waitlistReadOptions(showId), select: selectViewCounts });
+  const { data: settings } = useQuery(waitListSettingsQueryOptions(showId));
+  const takes = !!settings && (settings.allowWaitlists || settings.entryMethod === 'random_draw');
+  return { offered: takes || !!data?.inUse, waiting: data?.waiting ?? 0 };
+}
+
 /**
  * The Waitlist's "waiting for you" for one show (the Show Desk pill and the Actions menu row): the
  * offers that ran out, and the classes with a spot to offer and a dog waiting for it.

@@ -740,20 +740,21 @@ export function useRegistrationWizardState() {
   });
   const fullChoiceUnanswered =
     currentStepId === 'payment' ? paymentChecks.fullChoiceUnanswered : classesUnanswered;
+  // MYK9-3676: asked in a popup after Next on the Dogs step. Offline the save
+  // cannot run, so it is not asked there.
+  const ownAddressNeeded =
+    online &&
+    isOwnAddressNeeded({
+      workflowMode: currentWorkflowMode,
+      registryId: currentShow ? deriveRegistryId(currentShow.organization) : null,
+      profile: exhibitorProfile,
+      dogs,
+      selectedDogs: registrationData.selectedDogs,
+    });
   const proceedBlocked = proceedBlockedReason({
     stepId: currentStepId,
     selectedDogsCount: registrationData.selectedDogs.length,
     ownerSelectionOk: ownerResolution.ok,
-    // Offline the save cannot run, so it never holds Next there.
-    ownAddressNeeded:
-      online &&
-      isOwnAddressNeeded({
-        workflowMode: currentWorkflowMode,
-        registryId: currentShow ? deriveRegistryId(currentShow.organization) : null,
-        profile: exhibitorProfile,
-        dogs,
-        selectedDogs: registrationData.selectedDogs,
-      }),
     hasSelectedClasses,
     entryCount: allEntryKeys.length,
     unansweredHandlerClashCount: handlerClashPending,
@@ -944,6 +945,7 @@ export function useRegistrationWizardState() {
     entryWindowTimezoneState,
     ownerResolution,
     proceedBlocked,
+    ownAddressNeeded,
     canProceed,
     isLastStep,
     isStepCompleted,

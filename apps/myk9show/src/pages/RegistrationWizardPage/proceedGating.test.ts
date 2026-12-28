@@ -51,12 +51,6 @@ describe('proceedBlockedReason', () => {
       ).toMatch(/same owner/);
     });
 
-    it('waits for the address the card below is asking for (MYK9-3676)', () => {
-      expect(proceedBlockedReason(ctx({ stepId: 'dog-selection', ownAddressNeeded: true }))).toBe(
-        'Save your home address to continue.'
-      );
-    });
-
     it('proceeds with dogs sharing one owner', () => {
       expect(
         proceedBlockedReason(

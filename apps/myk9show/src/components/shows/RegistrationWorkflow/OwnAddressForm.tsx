@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import { toast } from 'sonner';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
 import {
   Dialog,
   DialogContent,
@@ -15,22 +14,22 @@ import { Label } from '@/components/ui/label';
 import { useDogStoreCompat } from '@/hooks/useDogStoreCompat';
 import { useExhibitorProfile } from '@/hooks/useExhibitorProfile';
 import { useIsOnline } from '@/hooks/useNetworkStatus';
-import { isOwnAddressNeeded, missingAddressKeys } from '@/features/registration/ownAddressNeeded';
+import { missingAddressKeys } from '@/features/registration/ownAddressNeeded';
 import { friendlyDbError } from '@/utils/friendlyDbError';
 import { cn } from '@/lib/utils';
 
 const FIELDS = {
   streetAddress: { label: 'Street address', autoComplete: 'street-address', span: 'col-span-6' },
-  city: { label: 'City', autoComplete: 'address-level2', span: 'col-span-6 sm:col-span-2' },
+  city: { label: 'City', autoComplete: 'address-level2', span: 'col-span-6' },
   state: {
     label: 'State or province',
     autoComplete: 'address-level1',
-    span: 'col-span-3 sm:col-span-2',
+    span: 'col-span-3',
   },
   zipCode: {
     label: 'ZIP or postal code',
     autoComplete: 'postal-code',
-    span: 'col-span-3 sm:col-span-2',
+    span: 'col-span-3',
   },
 } as const;
 
@@ -107,33 +106,16 @@ const OwnAddressForm: React.FC<{ onSaved?: () => void }> = ({ onSaved }) => {
   );
 };
 
-/** On the Dogs step, so the address is in place before classes are picked. */
-export const OwnAddressCard: React.FC<{
-  selectedDogs: string[];
-  workflowMode: string;
-  registryId: string | null | undefined;
-}> = ({ selectedDogs, workflowMode, registryId }) => {
-  const { profile } = useExhibitorProfile();
-  const { dogs } = useDogStoreCompat();
-  if (!isOwnAddressNeeded({ workflowMode, registryId, profile, dogs, selectedDogs })) return null;
-  return (
-    <Card className="mb-4">
-      <CardContent className="space-y-3 p-4">
-        <div>
-          <h3 className="text-base font-semibold">Your home address</h3>
-          <p className="text-sm text-muted-foreground">{WHY}</p>
-        </div>
-        <OwnAddressForm />
-      </CardContent>
-    </Card>
-  );
-};
-
-/** The same form from the class step, for an entry that got there without it. */
-export const OwnAddressDialog: React.FC<{ open: boolean; onClose: () => void }> = ({
-  open,
-  onClose,
-}) => (
+/**
+ * The form as a popup: after Next on the Dogs step, and from the class step for
+ * an entry that got there without it.
+ */
+export const OwnAddressDialog: React.FC<{
+  open: boolean;
+  onClose: () => void;
+  /** Defaults to closing. */
+  onSaved?: () => void;
+}> = ({ open, onClose, onSaved = onClose }) => (
   <Dialog open={open} onOpenChange={next => !next && onClose()}>
     <DialogContent className="sm:max-w-[480px]">
       {open && (
@@ -142,7 +124,7 @@ export const OwnAddressDialog: React.FC<{ open: boolean; onClose: () => void }> 
             <DialogTitle>Your home address</DialogTitle>
             <DialogDescription>{WHY}</DialogDescription>
           </DialogHeader>
-          <OwnAddressForm onSaved={onClose} />
+          <OwnAddressForm onSaved={onSaved} />
         </>
       )}
     </DialogContent>

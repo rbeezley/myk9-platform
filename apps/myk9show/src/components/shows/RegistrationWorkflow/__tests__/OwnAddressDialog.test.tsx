@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import userEvent from '@testing-library/user-event';
 import { render, screen } from '@/test/utils/testUtils';
-import { OwnAddressCard } from '../OwnAddressForm';
+import { OwnAddressDialog } from '../OwnAddressForm';
 
 const { mockProfile, mockOnline } = vi.hoisted(() => ({
   mockProfile: vi.fn(),
@@ -26,21 +26,19 @@ function withAddress(street: string | null) {
   });
 }
 
-const card = () => (
-  <OwnAddressCard selectedDogs={['dog-1']} workflowMode="exhibitor" registryId="AKC" />
-);
+const popup = () => <OwnAddressDialog open onClose={vi.fn()} />;
 
-describe('OwnAddressCard', () => {
+describe('OwnAddressDialog', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockOnline.mockReturnValue(true);
   });
 
-  it('asks on the Dogs step for the parts that are missing', () => {
+  it('asks for the parts that are missing', () => {
     withAddress(null);
-    render(card());
+    render(popup());
 
-    expect(screen.getByRole('heading', { name: 'Your home address' })).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'Your home address' })).toBeInTheDocument();
     for (const name of ['Street address', 'City', 'State or province', 'ZIP or postal code']) {
       expect(screen.getByRole('textbox', { name })).toBeInTheDocument();
     }
@@ -49,7 +47,7 @@ describe('OwnAddressCard', () => {
 
   it('keeps a part already on file and does not ask for it again', () => {
     withAddress('12 Elm St');
-    render(card());
+    render(popup());
 
     expect(screen.queryByRole('textbox', { name: 'Street address' })).not.toBeInTheDocument();
     expect(screen.getByRole('textbox', { name: 'City' })).toBeInTheDocument();
@@ -58,7 +56,7 @@ describe('OwnAddressCard', () => {
   it('will not send while offline, and says why', async () => {
     mockOnline.mockReturnValue(false);
     withAddress(null);
-    render(card());
+    render(popup());
 
     for (const name of ['Street address', 'City', 'State or province', 'ZIP or postal code']) {
       await userEvent.type(screen.getByRole('textbox', { name }), '1');

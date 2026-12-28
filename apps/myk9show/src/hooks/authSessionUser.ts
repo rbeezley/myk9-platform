@@ -18,10 +18,15 @@
  * Identity only. Never use this for authorization: the stored token may be long expired. The
  * fallback is bounded: it ends `OFFLINE_SESSION_CACHE_TTL_MS` after the stored access token's
  * `expires_at`, the same window the saved roles last, so identity never outlives permissions.
+ *
+ * MYK9-3639: `expires_at` is the SERVER's time, so a device set days ahead reads a token it just
+ * got as long past. The saved roles are stamped by the device itself, so while they are in date
+ * the identity that goes with them is too.
  */
 import { isAuthRetryableFetchError } from '@supabase/supabase-js';
 import type { AuthChangeEvent, Session, User } from '@supabase/supabase-js';
 import { OFFLINE_SESSION_CACHE_TTL_MS } from '@/context/offlineSessionCacheTtl';
+import { hasUnexpiredRbacCache } from '@/context/rbacPermissionsCache';
 import { deriveDefaultAuthStorageKey } from '@/services/database/persistedAuthUserId';
 
 /** The user in the persisted auth-js session, or null when there is no usable session. */
@@ -44,8 +49,9 @@ export function readPersistedAuthUser(
       typeof stored.refresh_token === 'string' && stored.refresh_token.length > 0;
     const user = stored.user;
     const expiresAtMs = typeof stored.expires_at === 'number' ? stored.expires_at * 1000 : NaN;
-    if (!(Date.now() < expiresAtMs + OFFLINE_SESSION_CACHE_TTL_MS)) return null;
     if (!hasRefreshToken || !user || typeof user.id !== 'string' || !user.id) return null;
+    const inServerWindow = Date.now() < expiresAtMs + OFFLINE_SESSION_CACHE_TTL_MS;
+    if (!inServerWindow && !hasUnexpiredRbacCache(user.id)) return null;
     return user as User;
   } catch {
     return null;

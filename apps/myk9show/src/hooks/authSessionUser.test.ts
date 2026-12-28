@@ -1,6 +1,8 @@
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect, afterEach, vi } from 'vitest';
 import type { Session } from '@supabase/supabase-js';
 import { deriveDefaultAuthStorageKey } from '@/services/database/persistedAuthUserId';
+import { saveRbacPermissionsCache } from '@/context/rbacPermissionsCache';
+import type { UserPermissionsResponse } from '@/types/rbac-types';
 import { AuthRetryableFetchError } from '@supabase/supabase-js';
 import { OFFLINE_SESSION_CACHE_TTL_MS } from '@/context/offlineSessionCacheTtl';
 import {
@@ -24,6 +26,7 @@ const stored = {
 };
 
 afterEach(() => {
+  vi.useRealTimers();
   window.localStorage.clear();
 });
 
@@ -61,6 +64,53 @@ describe('readPersistedAuthUser bound', () => {
   it('is null when the session has no expires_at', () => {
     persist({ ...stored, expires_at: undefined });
     expect(readPersistedAuthUser()).toBeNull();
+  });
+});
+
+// MYK9-3639: `expires_at` is the server's time; a device set far ahead reads it as long past.
+describe('readPersistedAuthUser on a device clock far ahead', () => {
+  const DAY = 24 * 60 * 60 * 1000;
+  const roles = {
+    roles: [],
+    permissions: [],
+    effectivePermissions: [],
+    effectivePermissionScopes: [],
+  } as unknown as UserPermissionsResponse;
+  const rolesKey = 'myk9show:rbac-cache:u-1';
+
+  /** Signed in at the true time, on a device set `aheadMs` fast. */
+  function signInOnFastClock(aheadMs: number) {
+    const serverExpiresAt = Math.floor(Date.now() / 1000) + 3_600;
+    vi.useFakeTimers();
+    vi.setSystemTime(Date.now() + aheadMs);
+    persist({ ...stored, expires_at: serverExpiresAt });
+    saveRbacPermissionsCache('u-1', roles);
+  }
+
+  it('keeps the user for as long as the roles saved on this device', () => {
+    signInOnFastClock(45 * DAY);
+    vi.setSystemTime(Date.now() + OFFLINE_SESSION_CACHE_TTL_MS - 60_000);
+    expect(readPersistedAuthUser()?.id).toBe('u-1');
+  });
+
+  it('ends with the saved roles', () => {
+    signInOnFastClock(45 * DAY);
+    vi.setSystemTime(Date.now() + OFFLINE_SESSION_CACHE_TTL_MS + 60_000);
+    expect(readPersistedAuthUser()).toBeNull();
+  });
+
+  it("does not use another account's saved roles", () => {
+    signInOnFastClock(45 * DAY);
+    persist({ ...stored, user: { id: 'u-2' } });
+    expect(readPersistedAuthUser()).toBeNull();
+  });
+
+  it('leaves the saved roles in place when they cannot vouch for the user', () => {
+    signInOnFastClock(45 * DAY);
+    // A clock set wildly wrong for a moment must not cost the offline copy.
+    vi.setSystemTime(Date.now() + 400 * DAY);
+    expect(readPersistedAuthUser()).toBeNull();
+    expect(window.localStorage.getItem(rolesKey)).not.toBeNull();
   });
 });
 

@@ -12,9 +12,8 @@
  *
  * Expiry here only decides WHEN to refresh; the server still judges every token.
  *
- * Out of scope, unchanged by this module: the offline identity fallback (`authSessionUser.ts`)
- * still reads Auth's stored expiry, so a clock days ahead loses it on an offline reopen
- * (MYK9-3639). Covering that means storing something about the clock, which this avoids.
+ * The offline identity fallback (`authSessionUser.ts`) reads Auth's stored expiry, not this; on a
+ * clock days ahead it goes by the saved roles' device-clock stamp instead (MYK9-3639).
  */
 
 const AUTH_PATH = '/auth/v1/';

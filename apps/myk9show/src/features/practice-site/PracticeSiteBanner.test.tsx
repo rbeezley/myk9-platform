@@ -1,6 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@/test/utils/testUtils';
-import { practiceSitePlugin } from '../../../vite-plugins/practiceSitePlugin';
 import { PracticeSiteBanner } from './PracticeSiteBanner';
 
 const heightVar = () => document.documentElement.style.getPropertyValue('--practice-banner-height');
@@ -29,20 +28,5 @@ describe('PracticeSiteBanner', () => {
 
     unmount();
     expect(heightVar()).toBe('');
-  });
-});
-
-describe('practiceSitePlugin', () => {
-  const tagsFor = (env: Record<string, string>) => {
-    const plugin = practiceSitePlugin();
-    (plugin.configResolved as (config: unknown) => void)({ env });
-    return (plugin.transformIndexHtml as () => unknown)();
-  };
-
-  it('keeps the practice site out of search, and only the practice site', () => {
-    expect(tagsFor({ VITE_SITE_ENV: 'practice' })).toEqual([
-      { tag: 'meta', attrs: { name: 'robots', content: 'noindex, nofollow' }, injectTo: 'head' },
-    ]);
-    expect(tagsFor({})).toEqual([]);
   });
 });

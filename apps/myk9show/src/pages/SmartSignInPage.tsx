@@ -1,5 +1,5 @@
 import { friendlyAuthError } from '@/lib/authErrorCopy';
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams, Link } from 'react-router-dom';
 import { useAuthContext } from '@/hooks/useAuthContext';
 import { useShowQuery } from '@/hooks/queries/useShowsDatabase';
@@ -21,7 +21,9 @@ import { SignInCredentialForm } from './SignInCredentialForm';
 import { PasscodeDetailsForm } from './PasscodeDetailsForm';
 import { LockedCredentialChip } from './LockedCredentialChip';
 import { SocialSignInButtons } from './SocialSignInButtons';
-import { JoinShowConfirmation } from './JoinShowConfirmation';
+import { PasscodeJoinDialog } from './PasscodeJoinDialog';
+import { accountCanWorkShow } from './accountCanWorkShow';
+import { clearHandedOffPasscode, readHandedOffPasscode } from './passcodeHandoff';
 import { validatePasscode } from './validatePasscode';
 import { startAnonymousRingsideSession } from './ringsideAnonSession';
 import { adoptHeldRingsideScoresForLiveClaim } from '@/services/replication/heldRingsideScores';
@@ -42,6 +44,8 @@ type PendingPasscode = {
   showName: string;
   role: RingsideRole;
   passcode: string;
+  /** MYK9-3677: the signed-in account cannot work this show, so a staff code needs a sign-out. */
+  needsSignOut: boolean;
 };
 
 /**
@@ -69,9 +73,10 @@ interface SmartSignInPageProps {
 
 const SmartSignInPage: React.FC<SmartSignInPageProps> = ({ passcodeOnly = false }) => {
   const [searchParams] = useSearchParams();
-  const [credential, setCredential] = useState(() => searchParams.get('code') ?? '');
+  const [handedOff] = useState(readHandedOffPasscode);
+  const [credential, setCredential] = useState(() => handedOff ?? searchParams.get('code') ?? '');
   const [displayName, setDisplayName] = useState('');
-  const [step, setStep] = useState<'input' | 'passcode'>('input');
+  const [step, setStep] = useState<'input' | 'passcode'>(handedOff ? 'passcode' : 'input');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
@@ -92,8 +97,14 @@ const SmartSignInPage: React.FC<SmartSignInPageProps> = ({ passcodeOnly = false 
     signInWithGoogle,
     signInWithApple,
     loading: authLoading,
+    userWithRoles,
+    hasRole,
+    personIdentityState,
   } = useAuthContext();
   const setGrant = useRingsideGrantStore(state => state.setGrant);
+
+  // Used once: a later visit starts with an empty field.
+  useEffect(() => clearHandedOffPasscode(), []);
 
   const isLoading = loading || authLoading;
   const kind = useMemo(() => classifyCredential(credential), [credential]);
@@ -210,6 +221,10 @@ const SmartSignInPage: React.FC<SmartSignInPageProps> = ({ passcodeOnly = false 
           showName: result.showName,
           role: result.role,
           passcode: normalizedCredential,
+          // An exhibitor code is not a staff code; it keeps the ordinary confirmation.
+          needsSignOut:
+            result.role !== 'exhibitor' &&
+            !(await accountCanWorkShow(result.showId, userWithRoles, hasRole, personIdentityState)),
         });
       } finally {
         submissionPendingRef.current = false;
@@ -440,11 +455,12 @@ const SmartSignInPage: React.FC<SmartSignInPageProps> = ({ passcodeOnly = false 
       </div>
 
       {pending && (
-        <JoinShowConfirmation
-          open={!!pending}
-          userName={firstName ?? 'you'}
+        <PasscodeJoinDialog
+          userName={firstName ?? user?.email ?? 'you'}
           showName={pending.showName}
           role={pending.role}
+          passcode={pending.passcode}
+          needsSignOut={pending.needsSignOut}
           isJoining={isJoining}
           onConfirm={handleConfirmJoin}
           onCancel={() => setPending(null)}

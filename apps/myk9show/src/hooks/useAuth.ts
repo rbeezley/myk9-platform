@@ -1,3 +1,4 @@
+import type { SignOutOptions } from '@/context/authContextTypes';
 import { clearAllRbacWarmTokens } from '@/context/rbacWarmToken';
 import { clearLegacyClubOnboardingDrafts } from '@/components/landing/lifecycle/legacyClubDraftCleanup';
 import { useEffect, useState, useCallback } from 'react';
@@ -407,11 +408,14 @@ export function useAuth() {
    * Signs out the current user
    * @throws {AuthError} If sign out fails
    */
-  const signOut = useCallback(async (returnTo?: string) => {
+  const signOut = useCallback(async (returnTo?: string, options?: SignOutOptions) => {
     // MYK9-3447: first, because deleting this device's row needs the session.
     await deleteDevicePushRow();
-    const { error: globalError } = await supabase.auth.signOut();
-    if (globalError) {
+    // The default scope is global: it also ends this account's sessions on other devices.
+    const { error: firstError } = options?.thisDeviceOnly
+      ? await supabase.auth.signOut({ scope: 'local' })
+      : await supabase.auth.signOut();
+    if (firstError) {
       // supabase-js 2.119+ keeps the session when the server request fails (offline, 5xx).
       // Signing out must still sign this device out; `local` drops the session first, then
       // its own revoke request can fail the same way. Only a session still held here is fatal.

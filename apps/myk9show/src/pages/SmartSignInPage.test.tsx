@@ -63,6 +63,11 @@ vi.mock('@/services/replication/heldRingsideScores', () => ({
   adoptHeldRingsideScoresForLiveClaim: () => adoptHeldScoresMock(),
 }));
 
+const canWorkShowMock = vi.fn<() => Promise<boolean>>();
+vi.mock('./accountCanWorkShow', () => ({
+  accountCanWorkShow: (...args: unknown[]) => canWorkShowMock(...(args as [])),
+}));
+
 let mockUser: { id: string; email?: string; is_anonymous?: boolean } | null = null;
 const signOutMock = vi.fn();
 vi.mock('@/hooks/useGlobalSyncStatus', () => ({
@@ -78,6 +83,7 @@ vi.mock('@/hooks/useAuthContext', () => ({
   useAuthContext: () => ({
     user: mockUser,
     userWithRoles: null,
+    hasRole: () => false,
     getUserRoles: () => [],
     signOut: signOutMock,
     firstName: 'Jane',
@@ -93,6 +99,8 @@ describe('SmartSignInPage', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     adoptHeldScoresMock.mockResolvedValue(0);
+    canWorkShowMock.mockResolvedValue(true);
+    window.sessionStorage.clear();
     mockUser = null;
     signInMock.mockReset();
     signInWithGoogleMock.mockReset();
@@ -525,6 +533,72 @@ describe('SmartSignInPage', () => {
       source: 'passcode',
     });
     expect(navigateSpy).toHaveBeenCalledWith('/at-show/show-x');
+  });
+
+  it('a signed-in account with no access signs out with the code, and attaches no grant', async () => {
+    mockUser = { id: 'user-1' };
+    canWorkShowMock.mockResolvedValue(false);
+    validatePasscodeMock.mockResolvedValue({
+      ok: true,
+      role: 'judge',
+      showId: 'show-x',
+      showName: 'Spring Trial',
+    });
+    const user = userEvent.setup();
+    render(<SmartSignInPage passcodeOnly />, { initialRoute: '/sign-in' });
+
+    await user.type(screen.getByTestId('credential-input'), 'j9f3b');
+    await user.click(screen.getByTestId('continue-button'));
+
+    expect(await screen.findByText('Sign out to use this code')).toBeInTheDocument();
+    expect(screen.queryByText('Join this show?')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Sign out and use code' }));
+
+    await waitFor(() =>
+      expect(signOutMock).toHaveBeenCalledWith('/at-show?passcode=1', { thisDeviceOnly: true })
+    );
+    expect(window.sessionStorage.getItem('myk9:passcode-handoff')).toContain('j9f3b');
+    expect(setGrantSpy).not.toHaveBeenCalled();
+  });
+
+  it('a signed-in account with no access still joins with an exhibitor code', async () => {
+    mockUser = { id: 'user-1' };
+    canWorkShowMock.mockResolvedValue(false);
+    validatePasscodeMock.mockResolvedValue({
+      ok: true,
+      role: 'exhibitor',
+      showId: 'show-x',
+      showName: 'Spring Trial',
+    });
+    const user = userEvent.setup();
+    render(<SmartSignInPage passcodeOnly />, { initialRoute: '/sign-in' });
+
+    await user.type(screen.getByTestId('credential-input'), 'e9f3b');
+    await user.click(screen.getByTestId('continue-button'));
+
+    expect(await screen.findByText('Join this show?')).toBeInTheDocument();
+  });
+
+  it('after the sign-out reload, the code is waiting on the last step', async () => {
+    window.sessionStorage.setItem(
+      'myk9:passcode-handoff',
+      JSON.stringify({ passcode: 'j9f3b', at: Date.now() })
+    );
+    startAnonymousRingsideSessionMock.mockResolvedValue({
+      ok: true,
+      role: 'judge',
+      showId: 'show-x',
+      showName: 'Spring Trial',
+    });
+    const user = userEvent.setup();
+    render(<SmartSignInPage passcodeOnly />, { initialRoute: '/at-show?passcode=1' });
+
+    await user.click(screen.getByTestId('passcode-continue-button'));
+
+    await waitFor(() => expect(navigateSpy).toHaveBeenCalledWith('/at-show/show-x'));
+    expect(startAnonymousRingsideSessionMock).toHaveBeenCalledWith('j9f3b');
+    expect(window.sessionStorage.getItem('myk9:passcode-handoff')).toBeNull();
   });
 
   it('signed-in QR passcode link confirms before routing into ringside', async () => {

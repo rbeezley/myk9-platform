@@ -5,6 +5,11 @@ import type {
   UserRoleWithDetails as RbacUserRoleWithDetails,
 } from '@/types/rbac-types';
 
+export interface SignOutOptions {
+  /** Keep this account signed in on its other devices. */
+  thisDeviceOnly?: boolean;
+}
+
 export type PersonIdentityState = 'unresolved' | 'resolved' | 'missing';
 
 /** Progress of the `people` lookup behind `personIdentityState`, with a way to ask again. */
@@ -47,7 +52,7 @@ export interface AuthContextType {
     redirectTo?: string
   ) => Promise<void>;
   /** `returnTo`: an in-app path to load after sign-out instead of `/` (MYK9-2716). */
-  signOut: (returnTo?: string) => Promise<void>;
+  signOut: (returnTo?: string, options?: SignOutOptions) => Promise<void>;
   signInWithGoogle: (redirectTo?: string) => Promise<void>;
   signInWithApple: (redirectTo?: string) => Promise<void>;
   resetPassword: (email: string, captchaToken?: string) => Promise<void>;

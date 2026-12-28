@@ -37,6 +37,8 @@ interface RegistrationIdentityStepProps {
    * form does not hold it yet, so the panel needs telling to ask before Escape drops it.
    */
   onDraftChange: (draft: boolean) => void;
+  /** The organization picked here, so the help beside this step can follow it. */
+  onOrganizationChange?: ((organization: string) => void) | undefined;
   /** Next was refused while this draft is unsaved. */
   draftBlocked: boolean;
   /** Writes the dog's first registration to the unsaved dog's form state. */
@@ -68,6 +70,7 @@ export const RegistrationIdentityStep: React.FC<RegistrationIdentityStepProps> =
   onFindDog,
   onIdentityEdited,
   onDraftChange,
+  onOrganizationChange,
   draftBlocked,
   onSaveRegistration,
   onRegistrationSaved,
@@ -96,6 +99,9 @@ export const RegistrationIdentityStep: React.FC<RegistrationIdentityStepProps> =
     onDraftChange(hasDraft);
   }, [hasDraft, onDraftChange]);
   useEffect(() => () => onDraftChange(false), [onDraftChange]);
+  useEffect(() => {
+    onOrganizationChange?.(data.organization);
+  }, [data.organization, onOrganizationChange]);
 
   // Filled only once there is a number to look up; before that no button here is the next action.
   const findVariant = data.registrationNumber.trim() && !matchShown ? 'default' : 'outline';

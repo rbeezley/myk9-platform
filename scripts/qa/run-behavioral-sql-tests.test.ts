@@ -292,6 +292,7 @@ const launchCriticalSqlTests = [
   'user_roles_show_manager_read_test.sql',
   'myk9_3650_task_board_test.sql',
   'myk9_3671_entered_dog_leaves_waitlist_test.sql',
+  'myk9_3686_asca_level_c_one_level_test.sql',
   'myk9_1514_trials_auto_complete_stale_classes_test.sql',
   'myk9_1701_claim_push_subscription_test.sql',
   'withdraw_own_entry_test.sql',

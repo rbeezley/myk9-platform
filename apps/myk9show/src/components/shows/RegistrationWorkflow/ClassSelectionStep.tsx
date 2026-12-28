@@ -10,6 +10,7 @@ import { useTrialStore } from '@/store/trialStore';
 import { useEntryWindowTimezone } from '@/hooks/useEntryWindowTimezone';
 import { useClassStoreCompat } from '@/hooks/useClassStoreCompat';
 import { useExistingEntries } from '@/hooks/useExistingEntries';
+import { useListAndDrawHolds } from '@/hooks/useListAndDrawHolds';
 import { useCartStore, useCartItems } from '@/store/cartStore';
 import type { EnsureCartResult } from '@/store/cartStore.types';
 import { useAuthContext } from '@/hooks/useAuthContext';
@@ -139,6 +140,7 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
 
   const { existingEntries, getExistingEntry, getEntriesForDog, getReEntryBlockReason } =
     useExistingEntries(showId);
+  const isWaitingOrDrawn = useListAndDrawHolds(selectedDogs);
   const { classes: availabilityClasses, isLoading: availabilityLoading } =
     useClassAvailability(showId);
 
@@ -452,6 +454,7 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
   };
 
   const getEnrichContext = (): EnrichContext => ({
+    isWaitingOrDrawn,
     availabilityOf,
     availabilityClasses: countedClasses,
     availabilityLoading: availabilityLoading || staffCountsLoading,

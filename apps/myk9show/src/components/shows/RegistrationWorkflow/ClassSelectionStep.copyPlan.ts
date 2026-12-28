@@ -143,6 +143,7 @@ function classify(
   if (level.isClassClosed) {
     return skip('closed', level.classClosedReason || 'This class is closed.');
   }
+  if (level.conflictReason) return skip('ineligible', level.conflictReason);
   if (level.isRegistrationBlocked) {
     return skip(
       'ineligible',

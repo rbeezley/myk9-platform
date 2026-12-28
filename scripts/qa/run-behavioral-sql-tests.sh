@@ -298,6 +298,7 @@ TEST_FILES=(
   "$TEST_DIR/user_roles_show_manager_read_test.sql"
   "$TEST_DIR/myk9_3650_task_board_test.sql"
   "$TEST_DIR/myk9_3671_entered_dog_leaves_waitlist_test.sql"
+  "$TEST_DIR/myk9_3686_asca_level_c_one_level_test.sql"
   "$TEST_DIR/myk9_1514_trials_auto_complete_stale_classes_test.sql"
   "$TEST_DIR/myk9_1701_claim_push_subscription_test.sql"
   "$TEST_DIR/withdraw_own_entry_test.sql"

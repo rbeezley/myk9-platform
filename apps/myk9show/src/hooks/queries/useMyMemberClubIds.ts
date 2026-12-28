@@ -21,11 +21,12 @@ function readSaved(personId: string | null | undefined): readonly string[] {
  * The clubs this person is an active member of. A roster row carries no role grant, so the
  * sign-in scopes do not list it. Read only when a practice show is in a list (MYK9-3675).
  *
- * Online, only the server's answer counts: a saved list would keep showing a removed member the
- * show while the read is pending or after it fails (MYK9-3679). Offline, the saved list answers.
+ * Online, only an answer read on this visit counts: a saved or cached one would keep showing a
+ * removed member the show while the read is pending or after it fails (MYK9-3679). Offline, the
+ * last answer stands.
  */
 export function useMyMemberClubIds(personId: string | null | undefined): readonly string[] {
-  const { data } = useQuery({
+  const { data, isError, isFetchedAfterMount } = useQuery({
     queryKey: ['my-member-club-ids', personId],
     queryFn: async () => {
       const { data: rows, error } = await supabase
@@ -43,9 +44,11 @@ export function useMyMemberClubIds(personId: string | null | undefined): readonl
       return ids;
     },
     enabled: !!personId,
+    refetchOnMount: 'always',
     staleTime: 5 * 60_000,
   });
   const isOnline = useQueryOnlineStatus();
   const saved = useMemo(() => (isOnline ? NONE : readSaved(personId)), [isOnline, personId]);
-  return data ?? saved;
+  if (!isOnline) return data ?? saved;
+  return isFetchedAfterMount && !isError && data ? data : NONE;
 }

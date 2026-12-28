@@ -19,6 +19,17 @@ const save = () => localStorage.setItem('myk9.member-clubs.p1', JSON.stringify([
 const clubsFor = (personId: string) =>
   renderHook(() => useMyMemberClubIds(personId), { wrapper }).result;
 
+/** A cache that already holds an earlier visit's answer. */
+function revisit() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  client.setQueryData(['my-member-club-ids', 'p1'], ['club-1']);
+  return renderHook(() => useMyMemberClubIds('p1'), {
+    wrapper: ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    ),
+  }).result;
+}
+
 describe('useMyMemberClubIds (MYK9-3675, MYK9-3679)', () => {
   afterEach(() => {
     onlineManager.setOnline(true);
@@ -53,5 +64,22 @@ describe('useMyMemberClubIds (MYK9-3675, MYK9-3679)', () => {
     save();
     const result = clubsFor('p1');
     await waitFor(() => expect(result.current).toEqual(['club-2']));
+  });
+
+  it('waits for a fresh answer on a later visit', async () => {
+    let answer: (value: unknown) => void = () => {};
+    read.mockReturnValue(new Promise(resolve => (answer = resolve)));
+    const result = revisit();
+    expect(result.current).toEqual([]);
+    answer({ data: [{ club_id: 'club-2' }], error: null });
+    await waitFor(() => expect(result.current).toEqual(['club-2']));
+  });
+
+  it('drops an earlier answer when the fresh read fails', async () => {
+    read.mockResolvedValue({ data: null, error: new Error('nope') });
+    const result = revisit();
+    await waitFor(() => expect(read).toHaveBeenCalled());
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(result.current).toEqual([]);
   });
 });

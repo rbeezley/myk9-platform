@@ -29,6 +29,64 @@ function readEnv(name: string): string | undefined {
   return runtime.Deno?.env.get(name);
 }
 
+const PRODUCTION_SUPABASE_HOST = 'sojmvhhwsjxmfistvzbe.supabase.co';
+
+/**
+ * MYK9-3708: who this project may email. Null means anyone: production, a local stack, or a
+ * custom domain. Every other hosted project (the practice site, a drill copy) may email only
+ * the addresses in `EMAIL_ALLOWLIST`, and nobody while that is unset. The rule keys on the
+ * project's own URL, so a forgotten secret cannot open a copy up, and nothing here can
+ * silence production.
+ */
+export function resolveEmailAllowlist(
+  supabaseUrl: string | undefined,
+  allowlist: string | undefined
+): ReadonlySet<string> | null {
+  let host = '';
+  try {
+    host = new URL(supabaseUrl ?? '').hostname;
+  } catch {
+    return null;
+  }
+  if (!host.endsWith('.supabase.co') || host === PRODUCTION_SUPABASE_HOST) return null;
+  return new Set(
+    (allowlist ?? '')
+      .split(',')
+      .map(address => address.trim().toLowerCase())
+      .filter(Boolean)
+  );
+}
+
+// Exactly one address, bare or as `Name <address>`. Anything else is not approved.
+const ONE_ADDRESS = /^(?:[^<>,;]*<([^<>,;\s]+)>|([^<>,;\s]+))$/;
+
+function approvedOnly(value: unknown, allowed: ReadonlySet<string>): string[] {
+  return (Array.isArray(value) ? value : [value]).filter((entry): entry is string => {
+    const match = typeof entry === 'string' ? ONE_ADDRESS.exec(entry.trim()) : null;
+    return match !== null && allowed.has((match[1] ?? match[2]).toLowerCase());
+  });
+}
+
+/** The message with its unapproved recipients removed, or null when no `to` is left. */
+function approvedMessage(message: unknown, allowed: ReadonlySet<string>): object | null {
+  if (typeof message !== 'object' || message === null) return null;
+  const { to, cc, bcc, ...rest } = message as Record<string, unknown>;
+  const approvedTo = approvedOnly(to, allowed);
+  if (approvedTo.length === 0) return null;
+  const approvedCc = approvedOnly(cc, allowed);
+  const approvedBcc = approvedOnly(bcc, allowed);
+  return {
+    ...rest,
+    to: approvedTo,
+    ...(approvedCc.length ? { cc: approvedCc } : {}),
+    ...(approvedBcc.length ? { bcc: approvedBcc } : {}),
+  };
+}
+
+const ALLOWED_RECIPIENTS = resolveEmailAllowlist(
+  readEnv('SUPABASE_URL'),
+  readEnv('EMAIL_ALLOWLIST')
+);
 const RESEND_EMAILS_URL = resolveResendEmailsUrl(readEnv('RESEND_EMAILS_URL'));
 export const RESEND_BATCH_EMAILS_URL = `${RESEND_EMAILS_URL}/batch`;
 const MAX_RETRY_DELAY_MS = 2000;
@@ -46,6 +104,8 @@ export interface ResendRetryEvent {
 export interface ResendRetryDependencies {
   // Defaults to the single-send endpoint; pass RESEND_BATCH_EMAILS_URL for a batch.
   url?: string;
+  // Defaults to this project's rule; see resolveEmailAllowlist.
+  allowedRecipients?: ReadonlySet<string> | null;
   fetchImpl?: typeof fetch;
   sleep?: (delayMs: number) => Promise<void>;
   now?: () => number;
@@ -206,6 +266,11 @@ function randomIdempotencyKey(): string {
   return `myk9-${hex}`;
 }
 
+// A held-back message answers as accepted, so the caller neither retries it nor alerts.
+function suppressedEmail(): { id: string } {
+  return { id: `practice-suppressed-${randomIdempotencyKey()}` };
+}
+
 export async function sendResendEmailWithRetry(
   init: ResendEmailRequestInit,
   dependencies: ResendRetryDependencies = {}
@@ -213,6 +278,46 @@ export async function sendResendEmailWithRetry(
   if (typeof init.body !== 'string') {
     throw new TypeError('Resend email body must be a JSON string');
   }
+  const allowed =
+    dependencies.allowedRecipients === undefined
+      ? ALLOWED_RECIPIENTS
+      : dependencies.allowedRecipients;
+  if (allowed === null) return deliver(init, dependencies);
+
+  if (init.signal?.aborted) throw abortReason(init.signal);
+  const payload: unknown = JSON.parse(init.body);
+  const messages = Array.isArray(payload) ? payload : [payload];
+  const approved = messages.map(message => approvedMessage(message, allowed));
+  const toSend = approved.filter(message => message !== null);
+  if (toSend.length < messages.length) {
+    console.warn('resend_email_suppressed', { count: messages.length - toSend.length });
+  }
+  if (toSend.length === 0) {
+    return Response.json(
+      Array.isArray(payload) ? { data: messages.map(suppressedEmail) } : suppressedEmail()
+    );
+  }
+
+  const response = await deliver(
+    { ...init, body: JSON.stringify(Array.isArray(payload) ? toSend : toSend[0]) },
+    dependencies
+  );
+  if (!Array.isArray(payload) || !response.ok || toSend.length === messages.length) {
+    return response;
+  }
+  // A batch answers one id per message, in order: put the held-back ones back in place.
+  const sent = ((await response.json()) as { data?: unknown[] }).data ?? [];
+  if (sent.length !== toSend.length) return Response.json({ data: sent });
+  let next = 0;
+  return Response.json({
+    data: approved.map(message => (message === null ? suppressedEmail() : sent[next++])),
+  });
+}
+
+async function deliver(
+  init: ResendEmailRequestInit,
+  dependencies: ResendRetryDependencies
+): Promise<Response> {
   const createIdempotencyKey = dependencies.createIdempotencyKey ?? randomIdempotencyKey;
   const existingHeaders = new Headers(init.headers);
   const requestInit = existingHeaders.has('Idempotency-Key')

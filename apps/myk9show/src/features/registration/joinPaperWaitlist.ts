@@ -4,7 +4,8 @@
  * by then, and its count of that room differs from the one the secretary was shown.
  *
  * It is a mail-in row, so an offer goes through the secretary, and it needs no owner account (most
- * people added at the desk have none). The server returns the row already there for a repeated
+ * people added at the desk have none; the server links the owner's account when there is one,
+ * MYK9-3667). The server returns the row already there for a repeated
  * call, so saving again never queues the dog twice; a spot someone already holds is said to be theirs.
  *
  * MYK9-3670: that also makes a lost reply safe to ask again. With no answer the second time either,

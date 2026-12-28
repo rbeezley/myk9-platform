@@ -2,7 +2,7 @@
 // Phase 2.1: Dog Store Integration
 
 import { mapFields } from './mapperUtils';
-import type { Dog, DogStatus, Owner } from '@/types/dog-types';
+import { isMeaningfulBreed, type Dog, type DogStatus, type Owner } from '@/types/dog-types';
 import type { DbDogInsert, DbDogUpdate } from '@/types/database-mappings';
 import type { DogInput } from '@/store/dogStore';
 import type { ReplicatedDog } from '@/services/replication/ReplicatedDogsTable';
@@ -312,11 +312,15 @@ export const mapDatabaseToDog = (dbDog: Record<string, unknown>): Dog => {
   const identity = resolveDogIdentity(registrationRows as DogRegistrationLike[]);
 
   // MYK9-3694: only a list that was read and is empty makes a dog unregistered.
+  // A legacy placeholder is dropped here, once, so no reader of `breed` sees it.
+  const typedBreed = dbDog.breed as string | null;
   const unregisteredBreed =
     Array.isArray(dbDog.registrations) &&
     registrationRows.length === 0 &&
     dbDog.registrations_read_complete !== false
-      ? ((dbDog.breed as string | null) ?? '')
+      ? isMeaningfulBreed(typedBreed)
+        ? typedBreed
+        : ''
       : undefined;
 
   return {

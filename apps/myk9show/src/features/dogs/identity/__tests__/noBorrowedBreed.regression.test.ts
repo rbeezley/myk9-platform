@@ -112,6 +112,13 @@ describe('a UKC-only dog never contributes a breed to an AKC-scoped surface', ()
     expect(getDogBreedLabel(dog)).toBe('Mixed Breed');
   });
 
+  it('drops a legacy "Unknown" placeholder at the mapper', () => {
+    const dog = mapDatabaseToDog({ ...UKC_ONLY_DOG_ROW, breed: 'Unknown', registrations: [] });
+    expect(dog.breed).toBe('');
+    expect(dog.unregisteredBreed).toBe('');
+    expect(getDogBreedLabel(dog)).toBe(BREED_NOT_SET);
+  });
+
   it('shows the not-set affordance, not a guess, when no breed was typed either', () => {
     const dog = mapDatabaseToDog({ ...UKC_ONLY_DOG_ROW, breed: null, registrations: [] });
     expect(dog.breed).toBe('');

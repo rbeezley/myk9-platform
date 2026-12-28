@@ -13,12 +13,7 @@ import React, { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Mail, Phone, Plus } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import {
-  BREED_NOT_SET,
-  formatDogAge,
-  getDogBreedLabel,
-  getDogDisplayName,
-} from '@/types/dog-types';
+import { formatDogAge, getDogDisplayName } from '@/types/dog-types';
 import { DogRegistryTable } from '@/components/dogs/common/DogRegistryTable';
 import { buildDogCardRegistryModel } from '@/components/dogs/common/dogRegistryModel';
 import { formatDisplayDate } from './utils';
@@ -62,10 +57,8 @@ const DogIdentityRail: React.FC<DogIdentityRailProps> = ({
   const [now] = useState(() => Date.now());
   const listed = registrations ?? dog.registrations;
   const registry = useMemo(() => buildDogCardRegistryModel(listed), [listed]);
-  // With no registration, the breed typed on the dog answers (MYK9-3694), by the
-  // same rule as every list, so a legacy "Unknown" stays blank here too.
-  const typed = getDogBreedLabel({ unregisteredBreed: dog.unregisteredBreed });
-  const breed = listed?.length ? registry.breed : typed === BREED_NOT_SET ? null : typed;
+  // With no registration, the breed typed on the dog answers (MYK9-3694).
+  const breed = listed?.length ? registry.breed : dog.unregisteredBreed || null;
   // Shared with the /dogs card so one date of birth cannot read two ways.
   const age = useMemo(() => formatDogAge(dog, new Date(now)), [dog, now]);
   const born = dog.dateOfBirth

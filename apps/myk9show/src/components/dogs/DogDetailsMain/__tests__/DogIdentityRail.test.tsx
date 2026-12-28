@@ -81,11 +81,6 @@ describe('DogIdentityRail', () => {
     expect(screen.getByText('No registrations yet.')).toBeInTheDocument();
   });
 
-  it('shows no breed row for a legacy "Unknown" placeholder', () => {
-    renderRail({ ...base, unregisteredBreed: 'Unknown' }, { registrations: [] });
-    expect(screen.queryByText('Breed')).not.toBeInTheDocument();
-  });
-
   it('lets a registration answer over the typed breed', () => {
     renderRail(
       { ...base, unregisteredBreed: 'Dutch Shepherd' },

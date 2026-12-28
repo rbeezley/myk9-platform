@@ -326,7 +326,7 @@ export function getDogDisplayName(dog: Pick<Dog, 'callName' | 'name'>): string {
  */
 export const BREED_NOT_SET = 'Breed not set';
 
-function isMeaningfulBreed(breed: string | null | undefined): breed is string {
+export function isMeaningfulBreed(breed: string | null | undefined): breed is string {
   if (!breed) return false;
   const trimmed = breed.trim();
   // '' and a stored legacy "Unknown" are placeholders, not real breeds.

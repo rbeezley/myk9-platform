@@ -4,7 +4,7 @@ import { PracticeShowBadge, PracticeShowNotice } from './PracticeShow';
 import { PRACTICE_SHOW_EXPLANATION } from './practiceShowCopy';
 
 describe('practice show wording (MYK9-3675)', () => {
-  it('names a practice show and says why search does not list it', () => {
+  it('names a practice show and says why it is not listed', () => {
     render(<PracticeShowNotice show={{ isPractice: true }} />);
     expect(screen.getByRole('note', { name: 'Practice show' })).toHaveTextContent(
       PRACTICE_SHOW_EXPLANATION

@@ -341,6 +341,7 @@ function RegistrationWizardContent({ onStartAnother }: { onStartAnother: () => v
           ) : null
         }
       >
+        <PracticeShowNotice show={currentShow} />
         {entryCloseAvailability.canEnter && (
           <>
             <div>
@@ -513,7 +514,6 @@ export default function RegistrationWizardPage() {
   return (
     <RegistrationProvider>
       <CreatedInSessionProvider key={runKey}>
-        <PracticeShowNotice show={shows.find(s => s.id === showId)} />
         <RegistrationWizardContent onStartAnother={startAnother} />
       </CreatedInSessionProvider>
     </RegistrationProvider>

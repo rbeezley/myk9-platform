@@ -300,7 +300,8 @@ export const mapDatabaseToShow = (
     lateEntryDeadline: (dbShow as Record<string, unknown>).late_entry_deadline as
       string | undefined,
     clubId: dbShow.club_id || '',
-    isPractice: (dbShow.club as { is_demo?: boolean | null } | null | undefined)?.is_demo === true,
+    // Undefined when the row came without its club: not the same as "a real show".
+    isPractice: (dbShow.club as { is_demo?: boolean } | null | undefined)?.is_demo,
     clubName:
       ((dbShow as Record<string, unknown>).club_name as string) ||
       ((dbShow.club as Record<string, unknown>)?.name as string) ||

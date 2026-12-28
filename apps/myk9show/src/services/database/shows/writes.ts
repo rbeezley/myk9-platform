@@ -21,7 +21,8 @@ export const createShow = async (showData: DbShowInsert) => {
           address,
           logo_url,
           cover_image_url,
-          accent_color
+          accent_color,
+          is_demo
         )
       `
       )
@@ -64,7 +65,8 @@ export const updateShow = async (id: string, updates: DbShowUpdate) => {
           address,
           logo_url,
           cover_image_url,
-          accent_color
+          accent_color,
+          is_demo
         )
       `
       )

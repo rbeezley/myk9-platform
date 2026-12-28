@@ -12,7 +12,7 @@
  */
 
 import { ChevronDown } from 'lucide-react';
-import { PRACTICE_SHOW_LABEL } from '@/components/shows/practiceShowCopy';
+import { PracticeShowBadge } from '@/components/shows/PracticeShow';
 import { CollapsibleTrigger } from '@/components/ui/collapsible';
 import { useShowStore } from '@/store/showStore';
 import type { MyShowGroup } from './groupEntriesByShow';
@@ -47,8 +47,7 @@ export function MyShowRowTrigger({
   const dogNames = formatDogNameList(group.dogs.map(dog => dog.dogName));
   // My Shows rows come from entries, so the show itself says whether it is a practice one.
   const isPractice = useShowStore(s => s.shows.find(show => show.id === group.showId)?.isPractice);
-  const practice = isPractice ? PRACTICE_SHOW_LABEL : '';
-  const facts = [practice, countdown ?? '', dateRange, placeLabel, dogNames, ...notes].filter(
+  const facts = [countdown ?? '', dateRange, placeLabel, dogNames, ...notes].filter(
     fact => fact.length > 0
   );
   return (
@@ -71,6 +70,11 @@ export function MyShowRowTrigger({
           >
             {group.showName}
           </span>
+          {isPractice && (
+            <span className="self-start font-normal">
+              <PracticeShowBadge show={{ isPractice }} />
+            </span>
+          )}
           {facts.length > 0 && (
             <span
               id={`${nameId}-facts`}

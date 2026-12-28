@@ -113,6 +113,11 @@ export function rowToClub(row: ClubRow): ReplicatedClub {
   };
 }
 
+/** A saved row from before `isDemo`. An unsent edit is skipped: a download never rewrites it. */
+export function needsPracticeFlag(rows: readonly ReplicatedClub[]): boolean {
+  return rows.some(club => club.isDemo === undefined && club._syncStatus !== 'pending');
+}
+
 export class ReplicatedClubsTable extends ReplicatedTable<ReplicatedClub> {
   /** Most recent mutation ID from a create/update operation */
   private _lastMutationId: string | null = null;
@@ -240,9 +245,7 @@ export class ReplicatedClubsTable extends ReplicatedTable<ReplicatedClub> {
     // MYK9-3675: rows saved before `isDemo` existed would leave a practice club unlabelled
     // until the club row next changed, so download them again.
     const saved = await this.getAllWithStatus();
-    const forceFullSync =
-      this._forceFullSyncNext ||
-      (saved.ok && saved.rows.some(club => club.isDemo === undefined && !club._syncStatus));
+    const forceFullSync = this._forceFullSyncNext || (saved.ok && needsPracticeFlag(saved.rows));
 
     // An unsent club edit made before clubs kept owners is ownerless, so even its
     // author could not read it; hand it back to the account that queued it

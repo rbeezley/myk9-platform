@@ -96,15 +96,26 @@ async function turnOn(userId: string, vapidKey: string): Promise<TurnOnResult> {
   return 'on';
 }
 
+/**
+ * MYK9-3560: a sign-out that could not unsubscribe leaves the next account with a
+ * subscription that is not theirs: no row for it, and they never turned push on here.
+ */
+async function releaseLeftoverPush(
+  userId: string,
+  lookup: PushSubscriptionLookup
+): Promise<RestoreOutcome> {
+  // Asked again after the waits: they may have just turned push on.
+  if (lookup.status !== 'subscribed' || hadPushOnThisDevice(userId)) return 'settled';
+  if (!(await isStillSignedIn(userId))) return 'settled';
+  return (await unsubscribeFromPush().catch(() => false)) ? 'settled' : 'retry';
+}
+
 export async function restoreDevicePush(
   userId: string,
   openSettings: () => void
 ): Promise<RestoreOutcome> {
   const vapidKey = import.meta.env.VITE_VAPID_PUBLIC_KEY as string | undefined;
   if (!vapidKey || !isPushSupported()) return 'settled';
-  // Only an account that turned push on here itself. A server row is not proof:
-  // Settings claims whatever subscription the browser holds.
-  if (!hadPushOnThisDevice(userId)) return 'settled';
   if (!navigator.onLine) return 'retry';
 
   // A sign-out a moment ago may still be unsubscribing.
@@ -113,7 +124,13 @@ export async function restoreDevicePush(
   // The service worker is not up yet, or never will be. Do not wait on it.
   if (lookup.status === 'unavailable') return 'retry';
   const hasRow = await hasServerRow(userId, lookup);
+  // A failed read is not proof of "no row".
   if (hasRow === null) return 'retry';
+  // Restores only an account that turned push on here itself. A server row is not
+  // proof: Settings claims whatever subscription the browser holds.
+  if (!hadPushOnThisDevice(userId)) {
+    return hasRow ? 'settled' : releaseLeftoverPush(userId, lookup);
+  }
 
   // Turned off for the whole account, here or on another device.
   const optedIn = await serverPushEnabled(userId);

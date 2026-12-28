@@ -3,10 +3,8 @@ import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react'
 import { Info } from 'lucide-react';
 import { Tabs, TabsContent } from '@/components/ui/tabs';
 import { Alert, AlertDescription } from '@/components/ui/alert';
-import { Button, buttonVariants } from '@/components/ui/button';
-import { Link } from 'react-router-dom';
+import { Button } from '@/components/ui/button';
 import { useDogStoreCompat } from '@/hooks/useDogStoreCompat';
-import { useRefreshOnReturn } from '@/hooks/useRefreshOnReturn';
 import { useShowStore } from '@/store/showStore';
 import { useTrialStore } from '@/store/trialStore';
 import { useEntryWindowTimezone } from '@/hooks/useEntryWindowTimezone';
@@ -44,7 +42,8 @@ import { resolveConfiguredRegistryId } from '@/features/registries';
 import { Skeleton } from '@/components/common/SkeletonLoaders';
 import AddRegistrationPanel from '@/components/dogs/DogDetails/Registrations/AddRegistrationPanel';
 import { useInlineDogRegistration } from './useInlineDogRegistration';
-import { OWN_ADDRESS_HREF, OwnerAddressAction } from './OwnerAddressFix';
+import { OwnerAddressAction } from './OwnerAddressFix';
+import { OwnAddressDialog } from './OwnAddressForm';
 import { dogReadinessChipText, getDogReadinessItems } from './dogReadiness';
 import { OwnerAddressFillDialog, type OwnerAddressFillTarget } from './OwnerAddressFillDialog';
 import '@/styles/myk9-registration-workflow.css';
@@ -88,7 +87,7 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
   const trialClasses = useTrialStore(s => s.trialClasses);
   const { classes: queryClasses = [] } = useClassStoreCompat();
   const { isSecretary, isAdmin, hasRole, userWithRoles } = useAuthContext();
-  const { profile: exhibitorProfile, refetch: refetchExhibitorProfile } = useExhibitorProfile();
+  const { profile: exhibitorProfile } = useExhibitorProfile();
   const { status: syncStatus } = useReplicationSync();
   // 'idle' means sync hasn't started yet (status initialises to idle before
   // the first triggerSync() fires). Treat idle + syncing as loading so we
@@ -125,13 +124,11 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
   // MYK9-1010: the dog whose owner's missing address parts staff are filling.
   const [addressTarget, setAddressTarget] = useState<OwnerAddressFillTarget | null>(null);
   const isOwnAddress = (workflowMode ?? 'exhibitor') === 'exhibitor';
-  // MYK9-1973: "Add your address" opens the profile in a new tab; coming back
-  // re-reads the owner and the dogs (whose rows carry the owner) so the blocked
-  // class card clears without a reload.
-  useRefreshOnReturn(async () => {
-    refetch();
-    await refetchExhibitorProfile();
-  }, isOwnAddress);
+  const [ownAddressOpen, setOwnAddressOpen] = useState(false);
+  const openAddressFix = (dogId: string, owner: OwnerAddressFillTarget['owner'] | undefined) => {
+    if (isOwnAddress) setOwnAddressOpen(true);
+    else if (owner) setAddressTarget({ dogId, owner });
+  };
 
   const storeCartItems = useCartItems();
   const cartShowId = useCartStore(state => state.cart?.show_id ?? null);
@@ -622,39 +619,27 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
                       {dogName} needs {readinessItems.map(i => i.label).join(' and ')} before
                       classes can be picked.
                     </span>
-                    {readinessItems.map(item =>
-                      item.fix === 'owner-address' && isOwnAddress ? (
-                        <Link
-                          key={item.fix}
-                          to={OWN_ADDRESS_HREF}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className={buttonVariants({ variant: 'outline', size: 'touch' })}
-                        >
-                          Fix address
-                        </Link>
-                      ) : (
-                        <Button
-                          key={item.fix}
-                          type="button"
-                          variant="outline"
-                          size="touch"
-                          onClick={() => {
-                            if (item.fix === 'registration') {
-                              setRegistrationRegistryId(
-                                item.registryId ??
-                                  resolveConfiguredRegistryId(showTrials[0]?.registryId)
-                              );
-                              openRegistrationEditor(dogId);
-                            } else if (dog?.owner) {
-                              setAddressTarget({ dogId, owner: dog.owner });
-                            }
-                          }}
-                        >
-                          {item.fix === 'registration' ? 'Fix registration' : 'Fix address'}
-                        </Button>
-                      )
-                    )}
+                    {readinessItems.map(item => (
+                      <Button
+                        key={item.fix}
+                        type="button"
+                        variant="outline"
+                        size="touch"
+                        onClick={() => {
+                          if (item.fix === 'registration') {
+                            setRegistrationRegistryId(
+                              item.registryId ??
+                                resolveConfiguredRegistryId(showTrials[0]?.registryId)
+                            );
+                            openRegistrationEditor(dogId);
+                          } else {
+                            openAddressFix(dogId, dog?.owner);
+                          }
+                        }}
+                      >
+                        {item.fix === 'registration' ? 'Fix registration' : 'Fix address'}
+                      </Button>
+                    ))}
                   </div>
                 )}
                 {availabilityUnreadable && hasClassGroups && <AvailabilityUnreadableNotice />}
@@ -779,9 +764,7 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
                               ownerAddressAction={
                                 <OwnerAddressAction
                                   isOwnAddress={isOwnAddress}
-                                  onEditOwner={() =>
-                                    dog?.owner && setAddressTarget({ dogId, owner: dog.owner })
-                                  }
+                                  onEditOwner={() => openAddressFix(dogId, dog?.owner)}
                                 />
                               }
                             />
@@ -833,6 +816,7 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
           dogName={dogs.find(dog => dog.id === registrationDogId)?.callName}
         />
       </div>
+      <OwnAddressDialog open={ownAddressOpen} onClose={() => setOwnAddressOpen(false)} />
       <OwnerAddressFillDialog
         showId={showId}
         target={addressTarget}

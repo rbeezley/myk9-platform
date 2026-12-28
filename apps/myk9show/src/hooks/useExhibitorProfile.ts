@@ -324,6 +324,37 @@ export function useExhibitorProfile() {
     },
   });
 
+  // MYK9-3676: the entry flow adds the blank parts of the exhibitor's own address.
+  // Only the parts passed are written, so nothing already on file is touched.
+  const saveOwnAddressMutation = useMutation({
+    mutationFn: async (parts: Partial<CreateExhibitorProfileData['address']>): Promise<void> => {
+      if (!user?.id) throw new Error('User not authenticated');
+      if (!profile?.person_id) throw new Error('No exhibitor profile found');
+
+      const columns = {
+        ...(parts.streetAddress !== undefined && { street_address: parts.streetAddress }),
+        ...(parts.city !== undefined && { city: parts.city }),
+        ...(parts.state !== undefined && { state: parts.state }),
+        ...(parts.zipCode !== undefined && { zip_code: parts.zipCode }),
+      };
+      // .single() turns an RLS-filtered zero-row update into an error.
+      const { error } = await supabase
+        .from('people')
+        .update(columns)
+        .eq('id', profile.person_id)
+        .select('id')
+        .single();
+      if (error) throw error;
+
+      if (profile.person) {
+        queryClient.setQueryData(['exhibitorProfile', user.id], {
+          ...profile,
+          person: { ...profile.person, ...columns },
+        } satisfies ExhibitorProfile);
+      }
+    },
+  });
+
   // "Show my results publicly" (MYK9-969). The server reads this through the
   // account's own profile row; the self-only RLS is the only write guard needed.
   const setResultsPublicMutation = useMutation({
@@ -411,6 +442,8 @@ export function useExhibitorProfile() {
     createProfileError: createProfileMutation.error,
     savePersonDetailsAsync: savePersonDetailsMutation.mutateAsync,
     isSavingPersonDetails: savePersonDetailsMutation.isPending,
+    saveOwnAddressAsync: saveOwnAddressMutation.mutateAsync,
+    isSavingOwnAddress: saveOwnAddressMutation.isPending,
     completeOnboarding: completeOnboardingMutation.mutateAsync,
     isCompletingOnboarding: completeOnboardingMutation.isPending,
     setResultsPublic: setResultsPublicMutation.mutateAsync,

@@ -21,7 +21,7 @@ const {
   mockUseExhibitorProfile,
   mockUseExistingEntries,
   mockRefetchDogs,
-  mockRefetchProfile,
+  mockSaveOwnAddress,
   mockFillAddress,
 } = vi.hoisted(() => ({
   mockUseClassAvailability: vi.fn(),
@@ -35,7 +35,7 @@ const {
   mockUseExhibitorProfile: vi.fn(),
   mockUseExistingEntries: vi.fn(),
   mockRefetchDogs: vi.fn(),
-  mockRefetchProfile: vi.fn(),
+  mockSaveOwnAddress: vi.fn(),
   mockFillAddress: vi.fn(),
 }));
 
@@ -185,8 +185,19 @@ function setupStepMocks(opts: {
       : { scopes: [] },
   });
   mockUseExhibitorProfile.mockReturnValue({
-    profile: { id: 'exhibitor-1' },
-    refetch: mockRefetchProfile,
+    profile: {
+      id: 'exhibitor-1',
+      person_id: 'person-owner',
+      person: {
+        id: 'person-owner',
+        street_address: null,
+        city: 'Springfield',
+        state: 'IL',
+        zip_code: null,
+      },
+    },
+    saveOwnAddressAsync: mockSaveOwnAddress,
+    isSavingOwnAddress: false,
   });
   mockUseExistingEntries.mockReturnValue({
     getExistingEntry: vi.fn().mockReturnValue(undefined),
@@ -252,7 +263,7 @@ describe("ClassSelectionStep — the owner's address on AKC classes (MYK9-1010)"
     });
   });
 
-  it('blocks an AKC class, names the missing parts, and links to the profile', async () => {
+  it('blocks an AKC class, names the missing parts, and offers the address in place', async () => {
     setupStepMocks({ owner: NO_STREET_OR_ZIP });
     renderStep({ workflowMode: 'exhibitor' });
 
@@ -262,10 +273,8 @@ describe("ClassSelectionStep — the owner's address on AKC classes (MYK9-1010)"
       )
     ).toBeInTheDocument();
     expect(screen.getByRole('checkbox')).toHaveAttribute('aria-disabled', 'true');
-    expect(screen.getByRole('link', { name: 'Add your address' })).toHaveAttribute(
-      'href',
-      '/account?section=profile'
-    );
+    expect(screen.getByRole('button', { name: 'Add your address' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Add your address' })).not.toBeInTheDocument();
   });
 
   it('names what one dog still needs, with a fix button and no tab bar (MYK9-3093)', async () => {
@@ -275,9 +284,8 @@ describe("ClassSelectionStep — the owner's address on AKC classes (MYK9-1010)"
     expect(await screen.findByTestId('dog-readiness-note')).toBeInTheDocument();
     expect(screen.queryByRole('tab')).not.toBeInTheDocument();
     expect(screen.getByTestId('dog-readiness-note')).toHaveTextContent(/needs your address/i);
-    const fix = screen.getByRole('link', { name: 'Fix address' });
-    expect(fix).toHaveAttribute('href', '/account?section=profile');
-    expect(fix).toHaveAttribute('target', '_blank');
+    await userEvent.click(screen.getByRole('button', { name: 'Fix address' }));
+    expect(await screen.findByRole('dialog', { name: 'Your home address' })).toBeVisible();
   });
 
   it('opens the staff address dialog from the readiness note, and shows no chip for a complete address', async () => {
@@ -293,29 +301,41 @@ describe("ClassSelectionStep — the owner's address on AKC classes (MYK9-1010)"
     expect(screen.queryByText(/to enter/)).not.toBeInTheDocument();
   });
 
-  it('opens the profile in a new tab and re-reads the owner and dogs when the exhibitor returns', async () => {
-    mockRefetchProfile.mockResolvedValue(undefined);
+  it('saves only the missing parts of her own address without leaving, then re-reads the dogs', async () => {
+    mockSaveOwnAddress.mockResolvedValue(undefined);
     setupStepMocks({ owner: NO_STREET_OR_ZIP });
     renderStep({ workflowMode: 'exhibitor' });
 
-    const link = await screen.findByRole('link', { name: 'Add your address' });
-    expect(link).toHaveAttribute('target', '_blank');
-    expect(link).toHaveAttribute('rel', 'noopener noreferrer');
-    expect(mockRefetchDogs).not.toHaveBeenCalled();
+    await userEvent.click(await screen.findByRole('button', { name: 'Add your address' }));
+    expect(screen.queryByRole('textbox', { name: 'City' })).not.toBeInTheDocument();
+    const save = screen.getByRole('button', { name: 'Save address' });
+    await userEvent.type(screen.getByRole('textbox', { name: 'Street address' }), ' 12 Elm St ');
+    expect(save).toBeDisabled();
+    await userEvent.type(screen.getByRole('textbox', { name: 'ZIP or postal code' }), '62701');
+    await userEvent.click(save);
 
-    document.dispatchEvent(new Event('visibilitychange'));
-
+    await waitFor(() =>
+      expect(mockSaveOwnAddress).toHaveBeenCalledWith({
+        streetAddress: '12 Elm St',
+        zipCode: '62701',
+      })
+    );
     await waitFor(() => expect(mockRefetchDogs).toHaveBeenCalledTimes(1));
-    expect(mockRefetchProfile).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });
 
-  it('does not re-read on return for staff, who fix the address in place', async () => {
-    setupStepMocks({ owner: NO_STREET_OR_ZIP, isStaff: true });
-    renderStep({ workflowMode: 'secretary_new' });
-    await screen.findByRole('button', { name: "Add the owner's address" });
+  it('keeps her form open with the reason when the save fails', async () => {
+    mockSaveOwnAddress.mockRejectedValueOnce(new Error('network down'));
+    setupStepMocks({ owner: NO_STREET_OR_ZIP });
+    renderStep({ workflowMode: 'exhibitor' });
 
-    document.dispatchEvent(new Event('visibilitychange'));
+    await userEvent.click(await screen.findByRole('button', { name: 'Add your address' }));
+    await userEvent.type(screen.getByRole('textbox', { name: 'Street address' }), '1 A');
+    await userEvent.type(screen.getByRole('textbox', { name: 'ZIP or postal code' }), '62701');
+    await userEvent.click(screen.getByRole('button', { name: 'Save address' }));
 
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
     expect(mockRefetchDogs).not.toHaveBeenCalled();
   });
 

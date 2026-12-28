@@ -7,6 +7,7 @@ import { useMemo } from 'react';
 import { DogSelectionStep } from './DogSelectionStep';
 import { DogSelectionStepEnhanced } from './DogSelectionStepEnhanced';
 import { ClassSelectionStep } from './ClassSelectionStep';
+import { OwnAddressCard } from './OwnAddressForm';
 import type { HandlerClashControl } from './ClassSelectionStep.types';
 import { PaymentStep } from './PaymentStep';
 import type { WizardClubWaivers } from '@/features/waivers/useWizardClubWaivers';
@@ -329,6 +330,11 @@ export function WorkflowStepContent({
     <div className="min-h-[300px]">
       {currentStepId === 'dog-selection' && (
         <SearchErrorBoundary>
+          <OwnAddressCard
+            selectedDogs={registrationData.selectedDogs}
+            workflowMode={currentWorkflowMode}
+            registryId={showRegistryId}
+          />
           {currentWorkflowConfig.features.advancedSearch ? (
             <DogSelectionStepEnhanced
               selectedDogs={registrationData.selectedDogs}

@@ -33,6 +33,8 @@ export interface ProceedGatingContext {
   stepId: string;
   selectedDogsCount: number;
   ownerSelectionOk: boolean;
+  /** MYK9-3676: the exhibitor's address card is showing and can be saved (online). */
+  ownAddressNeeded?: boolean | undefined;
   hasSelectedClasses: boolean;
   entryCount: number;
   unassignedHandlerCount: number;
@@ -135,6 +137,7 @@ export function proceedBlockedReason(ctx: ProceedGatingContext): string | null {
       if (!ctx.ownerSelectionOk) {
         return 'All dogs in one entry must share the same owner. Remove the mismatched dogs or enter them separately.';
       }
+      if (ctx.ownAddressNeeded) return 'Save your home address to continue.';
       return null;
     case 'class-selection':
       // Outranks "select a class": with the cart closed no class can be picked,

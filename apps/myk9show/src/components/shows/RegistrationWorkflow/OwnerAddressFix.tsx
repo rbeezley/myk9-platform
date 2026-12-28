@@ -1,17 +1,12 @@
 import React from 'react';
-import { Link } from 'react-router-dom';
 import { MapPin, Plus } from 'lucide-react';
-import { Button, buttonVariants } from '@/components/ui/button';
-import { cn } from '@/lib/utils';
+import { Button } from '@/components/ui/button';
 import type { RegistrationFix } from './ownerAddressPrerequisite';
-
-/** The profile section where an exhibitor edits their own address. */
-export const OWN_ADDRESS_HREF = '/account?section=profile';
 
 /**
  * The fix offered under a blocked class card (MYK9-1010): add the missing
  * registration, or add the owner's address. The address fix is built by the
- * step (a profile link for the exhibitor, the fill-blanks dialog for staff).
+ * step (the address form for the exhibitor, the fill-blanks dialog for staff).
  */
 export const RegistrationFixAction: React.FC<{
   fix: RegistrationFix | undefined;
@@ -36,27 +31,16 @@ export const RegistrationFixAction: React.FC<{
 };
 
 /**
- * Exhibitor: a link to their own profile in a new tab (the step re-reads the owner
- * and dog reads when the exhibitor returns to this tab, `useRefreshOnReturn`). Staff: opens `OwnerAddressFillDialog`, which fills only the
- * missing parts through the show-scoped RPC.
+ * Opens the fix in place: the exhibitor's own address form, or for staff
+ * `OwnerAddressFillDialog`, which fills only the missing parts through the
+ * show-scoped RPC.
  */
 export const OwnerAddressAction: React.FC<{
   isOwnAddress: boolean;
   onEditOwner: () => void;
-}> = ({ isOwnAddress, onEditOwner }) =>
-  isOwnAddress ? (
-    <Link
-      to={OWN_ADDRESS_HREF}
-      target="_blank"
-      rel="noopener noreferrer"
-      className={cn(buttonVariants({ variant: 'outline', size: 'touch' }), 'gap-2')}
-    >
-      <MapPin className="h-4 w-4" aria-hidden="true" />
-      Add your address
-    </Link>
-  ) : (
-    <Button type="button" variant="outline" size="touch" onClick={onEditOwner}>
-      <MapPin className="mr-2 h-4 w-4" aria-hidden="true" />
-      Add the owner&apos;s address
-    </Button>
-  );
+}> = ({ isOwnAddress, onEditOwner }) => (
+  <Button type="button" variant="outline" size="touch" onClick={onEditOwner}>
+    <MapPin className="mr-2 h-4 w-4" aria-hidden="true" />
+    {isOwnAddress ? 'Add your address' : "Add the owner's address"}
+  </Button>
+);

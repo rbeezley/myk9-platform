@@ -31,6 +31,9 @@ import {
 import { useRegistrationPermissions } from '@/hooks/useRegistrationPermissions';
 import { useReplicationSyncActions } from '@/hooks/useReplicationSyncActions';
 import { useDogStoreCompat } from '@/hooks/useDogStoreCompat';
+import { useIsOnline } from '@/hooks/useNetworkStatus';
+import { isOwnAddressNeeded } from '@/features/registration/ownAddressNeeded';
+import { deriveRegistryId } from '@/features/registries';
 import { clubWaiverSigner, useWizardClubWaivers } from '@/features/waivers/useWizardClubWaivers';
 import { useWizardFollowClub } from '@/features/club-follows/useWizardFollowClub';
 import { useShowStore } from '@/store/showStore';
@@ -155,6 +158,7 @@ export function useRegistrationWizardState() {
   // Auth and permissions
   const { isSecretary, isClubAdmin, isSiteAdmin, canAssignArmbands } = useRegistrationPermissions();
   const { user } = useAuthContext();
+  const online = useIsOnline();
   const {
     profile: exhibitorProfile,
     isLoading: profileLoading,
@@ -740,6 +744,16 @@ export function useRegistrationWizardState() {
     stepId: currentStepId,
     selectedDogsCount: registrationData.selectedDogs.length,
     ownerSelectionOk: ownerResolution.ok,
+    // Offline the save cannot run, so it never holds Next there.
+    ownAddressNeeded:
+      online &&
+      isOwnAddressNeeded({
+        workflowMode: currentWorkflowMode,
+        registryId: currentShow ? deriveRegistryId(currentShow.organization) : null,
+        profile: exhibitorProfile,
+        dogs,
+        selectedDogs: registrationData.selectedDogs,
+      }),
     hasSelectedClasses,
     entryCount: allEntryKeys.length,
     unansweredHandlerClashCount: handlerClashPending,

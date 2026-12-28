@@ -226,6 +226,19 @@ const CLASS_RULE_DELTAS: Readonly<Partial<Record<RegistryId, readonly ClassRuleD
       },
       apply: tuples => tuples,
     },
+    {
+      migration: '20261228072300_myk9_3695_asca_novice_open_max_time.sql',
+      why: 'makes ASCA Novice and Open max times ceilings the judge sets under (MYK9-3695) — times only; no class is added, removed or relabelled',
+      proves: sql => {
+        expect(sql).toMatch(/UPDATE public\.sport_class_rules/);
+        expect(sql).toMatch(/sport_code = 'asca-scent-detection'/);
+        expect(sql).toMatch(/v_rules <> 16/);
+        expect(sql).not.toMatch(/INSERT INTO/i);
+        expect(sql).not.toMatch(/DELETE FROM/i);
+        expect(sql).not.toMatch(/SET\s+(level|element|section)\s*=/i);
+      },
+      apply: tuples => tuples,
+    },
   ],
   UKC: [
     {

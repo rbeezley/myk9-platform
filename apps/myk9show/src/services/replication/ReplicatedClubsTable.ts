@@ -78,6 +78,8 @@ export interface ReplicatedClub {
   // set/cleared only by set_club_authorization(), never written by the
   // client.
   authorizedAt?: string | null | undefined;
+  /** MYK9-3675: a practice club (`clubs.is_demo`). Read-only; undefined on a row saved before. */
+  isDemo?: boolean | undefined;
   // Sync metadata
   _version?: number | undefined;
   _lastModified?: Date | undefined;
@@ -107,6 +109,7 @@ export function rowToClub(row: ClubRow): ReplicatedClub {
     createdAt: row.created_at ?? undefined,
     updatedAt: row.updated_at ?? undefined,
     authorizedAt: row.authorized_at,
+    isDemo: String(row.is_demo) === 'true',
   };
 }
 
@@ -234,7 +237,12 @@ export class ReplicatedClubsTable extends ReplicatedTable<ReplicatedClub> {
     // (re-authorized, or membership restored) with no `updated_at` signal; the
     // next pass downloads in full. A change of account needs no flag here: the
     // engine downloads in full for any account that did not stamp the replica.
-    const forceFullSync = this._forceFullSyncNext;
+    // MYK9-3675: rows saved before `isDemo` existed would leave a practice club unlabelled
+    // until the club row next changed, so download them again.
+    const saved = await this.getAllWithStatus();
+    const forceFullSync =
+      this._forceFullSyncNext ||
+      (saved.ok && saved.rows.some(club => club.isDemo === undefined && !club._syncStatus));
 
     // An unsent club edit made before clubs kept owners is ownerless, so even its
     // author could not read it; hand it back to the account that queued it

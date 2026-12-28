@@ -9,6 +9,7 @@
  * hook's values and handlers.
  */
 
+import { PracticeShowNotice } from '@/components/shows/PracticeShow';
 import { useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, HelpCircle } from 'lucide-react';
@@ -512,6 +513,7 @@ export default function RegistrationWizardPage() {
   return (
     <RegistrationProvider>
       <CreatedInSessionProvider key={runKey}>
+        <PracticeShowNotice show={shows.find(s => s.id === showId)} />
         <RegistrationWizardContent onStartAnother={startAnother} />
       </CreatedInSessionProvider>
     </RegistrationProvider>

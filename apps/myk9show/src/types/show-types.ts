@@ -124,6 +124,8 @@ export interface Show extends ShowAscaFacts {
   lateEntryDeadline?: string | undefined; // Late entry deadline date
   // Club relationship - FIXED: Added proper foreign key
   clubId: string; // Proper foreign key to Club
+  /** MYK9-3675: a practice club's show (`clubs.is_demo`): labelled, and kept out of search. */
+  isPractice?: boolean | undefined;
   // Club info (denormalized for performance, but club should be source of truth)
   clubName: string;
   clubAddress: string;

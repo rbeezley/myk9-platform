@@ -300,6 +300,7 @@ export const mapDatabaseToShow = (
     lateEntryDeadline: (dbShow as Record<string, unknown>).late_entry_deadline as
       string | undefined,
     clubId: dbShow.club_id || '',
+    isPractice: (dbShow.club as { is_demo?: boolean | null } | null | undefined)?.is_demo === true,
     clubName:
       ((dbShow as Record<string, unknown>).club_name as string) ||
       ((dbShow.club as Record<string, unknown>)?.name as string) ||
@@ -551,6 +552,7 @@ export const mapReplicatedClubToSummaryRow = (club: ReplicatedClub): Record<stri
     logo_url: 'logoUrl',
     cover_image_url: 'coverImageUrl',
     accent_color: 'accentColor',
+    is_demo: 'isDemo',
   });
 
 export const mapReplicatedClubToDetailRow = (club: ReplicatedClub): Record<string, unknown> =>
@@ -564,6 +566,7 @@ export const mapReplicatedClubToDetailRow = (club: ReplicatedClub): Record<strin
     logo_url: 'logoUrl',
     cover_image_url: 'coverImageUrl',
     accent_color: 'accentColor',
+    is_demo: 'isDemo',
   });
 
 /**

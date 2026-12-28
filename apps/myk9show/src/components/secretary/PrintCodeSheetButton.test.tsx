@@ -37,6 +37,7 @@ const win = {
   focus: vi.fn(),
   print: vi.fn(),
   close: vi.fn(),
+  onafterprint: null as null | (() => void),
 };
 
 function mockRead(response: {
@@ -73,6 +74,9 @@ describe('PrintCodeSheetButton', () => {
     expect(mockSupabase.rpc).toHaveBeenCalledWith('get_show_access_codes', { p_show_id: SHOW_ID });
     expect(win.document.write).toHaveBeenCalledWith(expect.stringContaining('j8d2k'));
     expect(win.document.write).toHaveBeenCalledWith(expect.stringContaining('Mar 13, 2027'));
+
+    win.onafterprint?.();
+    expect(win.close).toHaveBeenCalled();
   });
 
   it('prints nothing for a reply without the Admin code', async () => {
@@ -125,6 +129,19 @@ describe('buildShowCodeSheetHtml', () => {
   it('keeps a judge whose code cannot be shown, with the name escaped', () => {
     expect(html).toContain('Dale &lt;Porter&gt;');
     expect(html).toContain('No saved code');
+  });
+
+  it('tightens the rows for a large judging panel', () => {
+    const many = Array.from({ length: 7 }, (_, i) => row('judge', `j000${i}`, `Judge ${i}`));
+    const crowded = buildShowCodeSheetHtml({
+      showName: 'Spring Trial',
+      showDates: '',
+      rows: [...MANAGER_ROWS, ...many],
+      printedAt: new Date(2027, 2, 12, 19, 15),
+      printedBy: '',
+    });
+    expect(crowded).toContain('td{padding:4px 8px 4px 0}');
+    expect(html).not.toContain('td{padding:4px 8px 4px 0}');
   });
 
   it('says it is private, and when and by whom it was printed', () => {

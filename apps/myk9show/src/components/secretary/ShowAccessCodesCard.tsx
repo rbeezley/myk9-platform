@@ -398,7 +398,7 @@ function ShowAccessCodesCardForShow({
             </AlertDescription>
           </Alert>
         )}
-        {canRegenerate && rows.some(row => row.role === 'Admin') && (
+        {canRegenerate && showDate && rows.some(row => row.role === 'Admin') && (
           <PrintCodeSheetButton {...{ showId, showName, showDate, showEndDate }} />
         )}
         {/* Hidden QR SVG used by printSlip */}

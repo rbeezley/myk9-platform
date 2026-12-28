@@ -20,6 +20,11 @@ const STAFF = [
 
 const NO_SAVED_CODE = 'No saved code';
 
+// Above this many judges the rows tighten so the sheet stays on one page (Letter or A4).
+const ROOMY_JUDGE_LIMIT = 6;
+const COMPACT_CSS =
+  'body{font-size:13px}.private{margin:12px 0 10px;padding:8px 12px}table{margin-top:10px}td{padding:4px 8px 4px 0}td.c{font-size:17px}td.w{font-size:12px}.foot{margin-top:14px}';
+
 function tableRow(label: string, opens: string, code: string | undefined): string {
   const codeCell = code
     ? `<td class="c">${escapeHtml(code)}</td>`
@@ -81,6 +86,7 @@ export function buildShowCodeSheetHtml({
     td.c{text-align:right;font-family:monospace;font-size:24px;font-weight:bold;letter-spacing:4px}
     .foot{margin-top:40px;border-top:1px solid #111;padding-top:10px;font-size:12px}
     @media print{body{padding:0}}
+    ${judges.length > ROOMY_JUDGE_LIMIT ? COMPACT_CSS : ''}
   </style>
 </head>
 <body>

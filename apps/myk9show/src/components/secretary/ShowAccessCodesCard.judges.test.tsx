@@ -241,7 +241,9 @@ describe('ShowAccessCodesCard per-judge rows (MYK9-1951)', () => {
 
   it('offers Print code sheet only to a manager who can read the Admin code', async () => {
     mockRpc({ get_show_access_codes: () => ({ data: FIRST_READ, error: null }) });
-    const { unmount } = render(<ShowAccessCodesCard showId={SHOW_ID} canLoadCodes canRegenerate />);
+    const { unmount } = render(
+      <ShowAccessCodesCard showId={SHOW_ID} canLoadCodes canRegenerate showDate="2027-03-13" />
+    );
     expect(await screen.findByRole('button', { name: 'Print code sheet' })).toBeInTheDocument();
     unmount();
 
@@ -251,7 +253,9 @@ describe('ShowAccessCodesCard per-judge rows (MYK9-1951)', () => {
         error: null,
       }),
     });
-    render(<ShowAccessCodesCard showId={SHOW_ID} canLoadCodes canRegenerate />);
+    render(
+      <ShowAccessCodesCard showId={SHOW_ID} canLoadCodes canRegenerate showDate="2027-03-13" />
+    );
     await screen.findByText('j1111');
     expect(screen.queryByRole('button', { name: 'Print code sheet' })).not.toBeInTheDocument();
   });

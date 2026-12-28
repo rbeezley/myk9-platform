@@ -60,6 +60,9 @@ export function PrintCodeSheetButton({
       );
       win.document.close();
       win.focus();
+      // Every code is on this page: close it once printed or cancelled, so none is left on a
+      // shared computer. `afterprint` also fires on browsers where print() does not block.
+      win.onafterprint = () => win.close();
       win.print();
     } catch (caught) {
       fail(friendlyDbError(caught, FAILED));

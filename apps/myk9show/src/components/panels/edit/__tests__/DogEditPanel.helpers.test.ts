@@ -1,3 +1,5 @@
+import { mapDatabaseToDog } from '@/services/mappers/dogMappers';
+import { convertDogToDogInput } from '@/components/dogs/DogDetailsMain/utils';
 import { describe, expect, it } from 'vitest';
 import { dogFormSchema, dogToFormData, formDataToDog } from '../DogEditPanel.helpers';
 import type { DogFormData, DogType } from '../DogEditPanel.types';
@@ -108,5 +110,35 @@ describe('dogFormSchema — dog identity fields', () => {
     const formData = dogToFormData(unregisteredDog);
 
     expect(dogFormSchema.safeParse({ ...formData, callName: '' }).success).toBe(false);
+  });
+});
+
+describe('breed of a dog with no registration (MYK9-3694)', () => {
+  const stored = { id: 'd1', call_name: 'Biscuit', breed: 'Aussie mix', sex: 'male' };
+  const dog = (row: Record<string, unknown>) => mapDatabaseToDog({ ...stored, ...row });
+
+  it('opens with the stored breed and saves the edited one to the dog', () => {
+    const unregistered = dog({ registrations: [] });
+    const form = dogToFormData(unregistered);
+    expect(form.unregisteredBreed).toBe('Aussie mix');
+
+    const saved = formDataToDog({ ...form, unregisteredBreed: ' Kelpie ' });
+    expect(convertDogToDogInput(saved, unregistered).breed).toBe('Kelpie');
+  });
+
+  it.each([
+    ['is registered', { registrations: [{ id: 'r1', organization: 'AKC', breed: 'Poodle' }] }],
+    [
+      'has registrations that could not be read',
+      {
+        registrations: [],
+        registrations_read_complete: false,
+      },
+    ],
+    ['has registrations that were not loaded', {}],
+  ])('never touches dogs.breed when the dog %s', (_name, row) => {
+    const other = dog(row);
+    const saved = formDataToDog(dogToFormData(other));
+    expect(convertDogToDogInput(saved, other).breed).toBeUndefined();
   });
 });

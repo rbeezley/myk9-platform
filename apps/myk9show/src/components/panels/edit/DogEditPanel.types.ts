@@ -99,4 +99,6 @@ export interface DogFormData extends Record<string, unknown> {
   registrations: Registration[];
   healthRecords: DogType['healthRecords'];
   spayedNeutered?: boolean;
+  /** MYK9-3694: present only for a dog with no registration. */
+  unregisteredBreed?: string | undefined;
 }

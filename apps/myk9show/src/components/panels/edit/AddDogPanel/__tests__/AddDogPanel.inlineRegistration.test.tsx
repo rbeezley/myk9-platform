@@ -101,6 +101,22 @@ describe('AddDogPanel inline registration sub-mode (T2)', { timeout: JOURNEY_TIM
     expect(screen.queryByRole('button', { name: /dog photo/i })).toBeNull();
   });
 
+  it('saves a typed breed for a dog with no registration number (MYK9-3694)', async () => {
+    const { user } = renderInline();
+    await user.click(await screen.findByRole('button', { name: /No registration number yet/ }));
+    await fillDogBasics(user);
+    await user.type(screen.getByLabelText('Breed'), 'Aussie mix');
+    await user.click(await screen.findByRole('button', { name: /Next: Optional details/ }));
+    await user.click(await screen.findByRole('button', { name: 'Add Dog' }));
+
+    await waitFor(() =>
+      expect(mocks.addDog).toHaveBeenCalledWith(
+        expect.objectContaining({ breed: 'Aussie mix', registrations: [] }),
+        {}
+      )
+    );
+  });
+
   it('keeps the photo control in the panel variant', async () => {
     const { user } = render(
       <AddDogPanel

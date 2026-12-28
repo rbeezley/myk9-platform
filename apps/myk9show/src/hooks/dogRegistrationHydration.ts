@@ -122,3 +122,18 @@ export function cachedRegistrationRowsForDog(
   // callers that require a verified read.
   return (loadedDog?.registrations ?? []) as unknown as Record<string, unknown>[];
 }
+
+/**
+ * MYK9-3694: whether those rows are a complete answer. Without this an empty
+ * list from an unread dog passes as "has no registration".
+ */
+export function cachedRegistrationsAreComplete(
+  dogId: string,
+  alreadyLoadedDogs: Dog[],
+  queryClient: QueryClient
+): boolean {
+  const loadedDog = alreadyLoadedDogs.find(d => d.id === dogId);
+  if (loadedDog && loadedDog.registrationsReadComplete !== false) return true;
+  const cached = queryClient.getQueryData<RegistrationsForDog>(queryKeys.registrationsByDog(dogId));
+  return cached?.source === 'server';
+}

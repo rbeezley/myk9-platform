@@ -26,6 +26,7 @@ import { formatShortCalendarDate } from '@/lib/format/dates';
 import { FormField } from '@/components/common/FormField';
 import { DogStatusRow } from './DogStatusRow';
 import { DogEditRegisteredNames } from './DogEditRegisteredNames';
+import { UnregisteredBreedField } from './UnregisteredBreedField';
 import type { DogFormData } from './DogEditPanel.types';
 import { DogEditContext } from './DogEditPanel';
 import { PersonPicker } from '@/components/common/PersonPicker';
@@ -172,28 +173,12 @@ export const BasicInfoTab: React.FC<BasicInfoTabProps> = ({
 
         <DogEditRegisteredNames />
 
-        {/* Breed is recorded on an organization registration, not on the base dog record. */}
-        {/*
-        <FormField label="Breed" fieldId="breed">
-          <input
-            id="breed"
-            list="breed-list"
-            value={data.breed || ''}
-            onChange={handleInputChange('breed')}
-            placeholder="Start typing breed…"
-            className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+        {data.unregisteredBreed !== undefined && (
+          <UnregisteredBreedField
+            value={data.unregisteredBreed}
+            onChange={unregisteredBreed => updateData({ unregisteredBreed })}
           />
-          <datalist id="breed-list">
-            {AKC_BREEDS.map(b => (
-              <option key={b.name} value={b.name} />
-            ))}
-          </datalist>
-          <p className="text-xs text-muted-foreground mt-1">
-            Not sure of the exact breed, or registering a mixed-breed dog? Choose the closest match,
-            or select "Mixed Breed" — this does not affect AKC PAL/ILP or mixed-breed registration
-            eligibility.
-          </p>
-        </FormField> */}
+        )}
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <FormField label="Sex" fieldId="gender" required error={genderError}>

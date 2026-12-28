@@ -159,6 +159,12 @@ export interface Dog {
   id: string;
   name: string; // Official or registered name
   breed: string; // Required field
+  /**
+   * MYK9-3694: the breed typed for a dog that has no registration at all, kept in
+   * `dogs.breed`. Set only for such a dog; a registered dog's breed is on its
+   * registration (MYK9-90).
+   */
+  unregisteredBreed?: string | undefined;
   sex: 'male' | 'female'; // Required field
   age?: number | undefined; // Or consider dateOfBirth for more precision
   ownerId: string; // Owner ID

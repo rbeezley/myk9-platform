@@ -185,7 +185,8 @@ function ascaTrialReportPages(props: ReportProps): Mark[][] {
         {
           armband: armbandText(entry),
           registration: entry.registrationNumber ?? '',
-          registeredName: entry.registeredName ?? '',
+          // A dog with no ASCA registration goes by its call name, so no row is nameless.
+          registeredName: entry.registeredName?.trim() || entry.callName,
           level: entry.classLevel ?? '',
           levelC: inLevelC(entry) ? 'X' : '',
           element: entry.classElement ?? '',

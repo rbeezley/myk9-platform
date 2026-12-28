@@ -557,6 +557,25 @@ describe('useDogStoreCompat.updateDog — breed survives the local re-map', () =
     expect(getDogBreedLabel(updated!)).toBe(BREED_NOT_SET);
   });
 
+  it('does not call an unread registration list complete (MYK9-3694)', async () => {
+    mockDogsQueryData.mockReturnValue([
+      {
+        id: 'dog-1',
+        name: 'Ziva',
+        call_name: 'Ziva',
+        owner_id: 'person-1',
+        registrations: [],
+        registrations_read_complete: false,
+      },
+    ]);
+
+    const { result } = renderHook(() => useDogStoreCompat(), { wrapper: makeWrapper() });
+    const updated = await result.current.updateDog('dog-1', { callName: 'Zee' });
+
+    expect(updated?.registrationsReadComplete).toBe(false);
+    expect(updated?.unregisteredBreed).toBeUndefined();
+  });
+
   // MYK9-90 review round 5. React Query keeps serving an invalidated-but-
   // INACTIVE query's old data, so `registrationsByDog` can still hold a
   // registration the user just deleted. A loaded dogs list that shows zero

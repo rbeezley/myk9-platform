@@ -82,6 +82,8 @@ export interface DogFormData extends Record<string, unknown> {
 
   // Registration Information
   registrations: Registration[];
+  /** MYK9-3694: typed only for a dog added with no registration. */
+  unregisteredBreed: string;
 }
 
 /**
@@ -100,6 +102,7 @@ export const createInitialFormData = (): DogFormData => ({
   pendingPhoto: null,
   ownerId: '',
   registrations: [],
+  unregisteredBreed: '',
 });
 
 export type TabValue = 'basic' | 'registration' | 'optional';

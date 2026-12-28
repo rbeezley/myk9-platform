@@ -143,6 +143,7 @@ export const addDogSchema = z.object({
   // Uploaded on save; the dog's row only ever gets the storage address (MYK9-3519).
   pendingPhoto: z.custom<DogFormData['pendingPhoto']>(),
   registrations: registrationsSchema,
+  unregisteredBreed: z.string().max(120, 'Breed is too long'),
 });
 
 /** What an exhibitor sees when they try to move past Registration with none. */

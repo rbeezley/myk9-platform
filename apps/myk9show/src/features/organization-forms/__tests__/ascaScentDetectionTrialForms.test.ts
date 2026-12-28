@@ -117,6 +117,17 @@ describe('ASCA Trial Report', () => {
     expect(drawn).not.toContain('Prairie Dash');
   });
 
+  it('names a dog with no registration by its call name', async () => {
+    const drawn = await extractDrawnPdfText(
+      await buildASCAScentDetectionTrialReportPdf(await template('ASCA_Scent-Trial-Report.pdf'), {
+        ...props,
+        entries: [entry({ registrationNumber: null, registeredName: null, callName: 'Biscuit' })],
+      })
+    );
+
+    expect(drawn).toContain('Biscuit');
+  });
+
   it('ticks Level C and a junior handler', async () => {
     const drawn = await extractDrawnPdfText(
       await buildASCAScentDetectionTrialReportPdf(await template('ASCA_Scent-Trial-Report.pdf'), {

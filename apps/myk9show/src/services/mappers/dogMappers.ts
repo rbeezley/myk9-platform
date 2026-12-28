@@ -321,6 +321,12 @@ export const mapDatabaseToDog = (dbDog: Record<string, unknown>): Dog => {
     name: ((dbDog.name as string | null) ?? (dbDog.call_name as string | null) ?? '') as string,
     callName: (dbDog.call_name as string) || (dbDog.name as string), // Use call_name if available, fallback to name
     breed: identity.breed ?? '',
+    // Only for a list that was read and is empty; an unread one says nothing.
+    ...(Array.isArray(dbDog.registrations) &&
+    registrationRows.length === 0 &&
+    dbDog.registrationsReadComplete !== false
+      ? { unregisteredBreed: (dbDog.breed as string | null) ?? '' }
+      : {}),
     birthDate: dateOfBirth ?? undefined,
     dateOfBirth: dateOfBirth ?? undefined, // Also set dateOfBirth for backward compatibility
     sex: sex ?? 'male', // Default to male if not set (required field)

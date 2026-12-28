@@ -26,6 +26,7 @@ export const dogFormSchema = z.object({
     val => val === undefined || val === null || typeof val === 'object'
   ),
   spayedNeutered: z.boolean().optional(),
+  unregisteredBreed: z.string().max(120, 'Breed is too long').optional(),
 }) as unknown as z.ZodSchema<DogFormData>;
 
 /** Convert DogType to form data for the edit panel. */
@@ -48,6 +49,7 @@ export const dogToFormData = (dog: Partial<DogType>): DogFormData => {
     registrations: (dog.registrations as Registration[]) || [],
     healthRecords: dog.healthRecords || {},
     spayedNeutered: dog.spayedNeutered ?? false,
+    ...(dog.unregisteredBreed !== undefined ? { unregisteredBreed: dog.unregisteredBreed } : {}),
   };
 };
 
@@ -77,6 +79,9 @@ export const formDataToDog = (formData: DogFormData): Partial<DogType> => {
     registrations: formData.registrations,
     healthRecords: formData.healthRecords,
     spayedNeutered: formData.spayedNeutered,
+    ...(formData.unregisteredBreed !== undefined
+      ? { unregisteredBreed: formData.unregisteredBreed.trim() }
+      : {}),
   };
 };
 

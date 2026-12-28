@@ -19,6 +19,7 @@ import { useEditPanel } from '@/components/panels/edit/useEditPanel';
 import { calculateAge } from './validation';
 import type { DogFormData } from './types';
 import { DobYoungDogWarning } from '../DobYoungDogWarning';
+import { UnregisteredBreedField } from '../UnregisteredBreedField';
 import { tabCardClasses } from './tabCard';
 import { cn } from '@/lib/utils';
 
@@ -220,6 +221,13 @@ export const BasicInfoTab: React.FC<BasicInfoTabProps> = ({
           className="my-8"
           style={{ borderBottom: '0.5px solid rgba(128, 128, 128, 0.2)' }}
         ></div>
+
+        {isAdmin && formData.registrations.length === 0 && (
+          <UnregisteredBreedField
+            value={formData.unregisteredBreed}
+            onChange={breed => form.setValue('unregisteredBreed', breed)}
+          />
+        )}
 
         {/* Owner Selection (admin/secretary roles) */}
         {isAdmin && (

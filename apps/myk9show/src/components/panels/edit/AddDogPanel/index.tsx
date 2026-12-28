@@ -213,7 +213,7 @@ const AddDogPanelSession: React.FC<AddDogPanelProps> = ({
       callName: formData.callName,
       // Keep the legacy NOT NULL column satisfiable, but never read this
       // placeholder as a breed; display and paperwork resolve registrations.
-      breed: formData.registrations?.[0]?.breed || '',
+      breed: formData.registrations?.[0]?.breed || formData.unregisteredBreed.trim(),
       birthDate: formData.dateOfBirth,
       sex: formData.gender === 'Female' ? 'female' : 'male',
       color: formData.color,

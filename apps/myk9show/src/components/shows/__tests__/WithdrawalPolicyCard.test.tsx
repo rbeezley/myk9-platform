@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { screen, fireEvent, waitFor } from '@testing-library/react';
 import { render } from '@/test/utils/testUtils';
+import { UnsavedCardsContext } from '@/components/panels/edit/unsavedCards';
 import { WithdrawalPolicyCard } from '../WithdrawalPolicyCard';
 import { inputToStored } from '../withdrawalPolicyCardData';
 
@@ -270,6 +271,27 @@ describe('WithdrawalPolicyCard', () => {
         expect.objectContaining({ withdrawal_cutoff_date: '2026-06-01' })
       );
     });
+  });
+
+  // MYK9-3680: "10" saved and "10.00" reloaded are one fee, so Edit show must not ask.
+  it('stops counting as unsaved once "10" is saved', async () => {
+    const report = vi.fn();
+    render(
+      <UnsavedCardsContext.Provider value={report}>
+        <WithdrawalPolicyCard scope="show" entityId="show-1" />
+      </UnsavedCardsContext.Provider>
+    );
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Save policy' })).toBeEnabled());
+    mockSingle.mockResolvedValue({
+      data: showRow({ withdrawal_retention_type: 'flat', withdrawal_retention_value: 1000 }),
+      error: null,
+    });
+
+    fireEvent.change(screen.getByLabelText('Amount kept (USD)'), { target: { value: '10' } });
+    expect(report).toHaveBeenLastCalledWith(expect.any(String), expect.anything());
+    fireEvent.click(screen.getByRole('button', { name: 'Save policy' }));
+
+    await waitFor(() => expect(report).toHaveBeenLastCalledWith(expect.any(String), null));
   });
 });
 

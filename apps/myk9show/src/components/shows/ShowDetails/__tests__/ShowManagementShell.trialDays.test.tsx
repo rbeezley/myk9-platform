@@ -7,6 +7,7 @@ import type { ShowPageTabsProps } from '../showPageTabsProps';
 import type { Show } from '@/types/show-types';
 import type { SyncableTrial } from '@/store/trial-store-types';
 import { useTrialStore } from '@/store/trialStore';
+import { useShowStore } from '@/store/showStore';
 import { currentSectionName } from '@/components/panels/edit/__tests__/sectionNav';
 
 // MYK9-2375: pressing a trial's "Edit trial" link in Edit Show closes the sheet and opens THAT
@@ -15,6 +16,12 @@ import { currentSectionName } from '@/components/panels/edit/__tests__/sectionNa
 
 const dataMocks = vi.hoisted(() => ({ trialRows: [] as unknown[], canManage: true }));
 
+// The server calls a show save makes; the local-store write is stubbed in its own test.
+vi.mock('../refreshShowBeforeSave', () => ({ refreshShowBeforeSave: async () => {} }));
+vi.mock('@/services/database/judges', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/services/database/judges')>()),
+  saveShowJudgeChanges: async () => {},
+}));
 // The move preview is a server call; here the view only has to open and be cancelled.
 vi.mock('@/components/panels/edit/moveTrials/moveTrialsApi', () => ({
   callMoveShowTrialDays: () => new Promise(() => {}),
@@ -125,9 +132,9 @@ const syncable = (row: (typeof ROWS)[number]): SyncableTrial =>
     _syncStatus: 'synced',
   }) as SyncableTrial;
 
-function props(): ShowManagementShellProps {
+function props(current: Show): ShowManagementShellProps {
   const tabs: ShowPageTabsProps = {
-    show,
+    show: current,
     tabs: [],
     activeTab: 'overview',
     onTabChange: vi.fn(),
@@ -140,7 +147,7 @@ function props(): ShowManagementShellProps {
     trialStats: {},
   };
   return {
-    show,
+    show: current,
     showId: 'show-1',
     catalogEntryCount: 0,
     canonicalShowHref: '/shows/show-1',
@@ -165,13 +172,13 @@ function LocationProbe() {
   return <div data-testid="location">{pathname + search}</div>;
 }
 
-function renderShell() {
+function renderShell(current: Show = show) {
   return render(
     <>
       <ReopenEditShow />
       <LocationProbe />
       <Routes>
-        <Route path="/shows/:id" element={<ShowManagementShell {...props()} />}>
+        <Route path="/shows/:id" element={<ShowManagementShell {...props(current)} />}>
           <Route index element={<div>section</div>} />
         </Route>
       </Routes>
@@ -219,6 +226,31 @@ describe('ShowManagementShell: Edit Show trial day buttons', () => {
     expect(await screen.findByLabelText(/show name/i)).toHaveValue(saved);
   });
 
+  // MYK9-3680: the move view lives inside Edit show, so the save before it must not close it.
+  it('keeps Edit show open on the move view after Save and move trials', async () => {
+    // A show the form accepts, so the save before the move really runs.
+    const complete = {
+      ...show,
+      startDate: '2027-11-07',
+      endDate: '2027-11-08',
+      location: 'Expo Hall',
+      entryOpenDate: '2027-10-01',
+      entryCloseDate: '2027-10-24',
+      preEntryFee: '30',
+      dayOfShowFee: '35',
+    } as Show;
+    const updateShow = vi.fn(async () => complete);
+    useShowStore.setState({ updateShow } as never);
+    const { user } = renderShell(complete);
+    await user.type(await screen.findByLabelText(/show name/i), ' changed');
+    await user.click(await screen.findByRole('button', { name: 'Move all trials' }));
+    await user.click(screen.getByRole('button', { name: 'Save and move trials' }));
+
+    await waitFor(() => expect(updateShow).toHaveBeenCalled());
+
+    expect(await screen.findByRole('button', { name: 'Cancel move' })).toBeVisible();
+  });
+
   // MYK9-3281: it opens on Scheduling, where the trial's day is, with that day already showing.
   it("closes Edit Show and opens that trial's Edit Trial on Scheduling when its button is pressed", async () => {
     const { user } = renderShell();
@@ -263,7 +295,7 @@ describe('ShowManagementShell: Edit Show trial day buttons', () => {
       <>
         <LocationProbe />
         <Routes>
-          <Route path="/shows/:id" element={<ShowManagementShell {...props()} />}>
+          <Route path="/shows/:id" element={<ShowManagementShell {...props(show)} />}>
             <Route path="attention" element={<div>section</div>} />
           </Route>
         </Routes>

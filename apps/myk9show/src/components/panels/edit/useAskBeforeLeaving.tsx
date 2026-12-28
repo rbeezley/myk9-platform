@@ -78,7 +78,7 @@ export function useAskBeforeLeaving({
           </AlertDialogTitle>
           <AlertDialogDescription>
             {cardNames
-              ? `What you typed in ${cardNames} is not saved. It saves with its own button, not with Save Changes.`
+              ? `What you typed in ${cardNames} is not saved. ${[...new Set(cards.map(card => card.how))].join(' ')}`
               : 'You changed something in Edit show and have not saved it.'}
             {!cardNames && saveBlockedReason ? ` ${saveBlockedReason}` : ''}
           </AlertDialogDescription>

@@ -52,13 +52,16 @@ export function EarlyDiscountField({
     } else {
       setProblem(null);
       if (input.value !== stored) discount.mutate(input.value || null);
+      // Put back to the saved date: nothing is left unsaved, so an old failure is retired.
+      else discount.reset();
     }
   };
 
   // Saves on blur, so only a date that was refused or failed to save is left unsaved.
   const anchor = useReportUnsavedCard(
     problem !== null || discount.isError,
-    'Early-entry discount date'
+    'Early-entry discount date',
+    'It saves when you leave the box: enter a whole date before the first trial, or clear it.'
   );
 
   return (

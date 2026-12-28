@@ -517,7 +517,8 @@ function AuthorizedShowManagementShell({
               await persistShowChanges();
             }
           }
-          setShowEditPanel(false);
+          // The panel closes itself once every part has saved (MYK9-3680); closing here would
+          // shut it before Officials saved, or under the move view.
         }}
       />
     </>

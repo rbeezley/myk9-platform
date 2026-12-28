@@ -33,7 +33,9 @@ export function AfterShowPanelBody({ showId, trialId }: { showId: string; trialI
   const location = useLocation();
   const { show: currentShow } = useFastShowDetails(showId);
   const { show, trials, classes, entries, dataState, catalogProfilesReadComplete, refetch } =
-    useReportData({ show: currentShow, trialId, classId: 'all', catalogNumbers: true });
+    // Every trial: ASCA's Gross Receipts is one form for the event (MYK9-3683). Each builder
+    // narrows to `trialId` itself.
+    useReportData({ show: currentShow, trialId: 'all', classId: 'all', catalogNumbers: true });
   const readiness = resolvePrintReadiness(dataState, 'ready');
   useEffect(() => {
     void refetch();

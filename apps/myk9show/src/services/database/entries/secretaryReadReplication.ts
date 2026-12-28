@@ -302,6 +302,9 @@ export function toSecretaryEntry(
       replicatedField(entry, 'elementTimeSeconds', 'element_time_seconds')
     ),
     total_faults: numberFrom(replicatedField(entry, 'totalFaults', 'total_faults')),
+    total_correct_finds: numberFrom(
+      replicatedField(entry, 'totalCorrectFinds', 'total_correct_finds')
+    ),
     final_placement: numberFrom(replicatedField(entry, 'finalPlacement', 'final_placement')),
     points_earned: numberFrom(replicatedField(entry, 'pointsEarned', 'points_earned')),
     placement_tie: stringFrom(replicatedField(entry, 'placementTie', 'placement_tie')),

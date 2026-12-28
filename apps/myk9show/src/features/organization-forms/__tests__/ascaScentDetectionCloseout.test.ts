@@ -5,8 +5,10 @@ import { PDFDocument } from 'pdf-lib';
 import { describe, expect, it } from 'vitest';
 import type { ReportProps } from '@/lib/reports/types';
 import { fillPdfForm } from '../pdfForm';
-import { buildASCAScentDetectionGrossReceiptsValues } from '../ascaScentDetectionGrossReceipts';
-import { ASCA_SCENT_DETECTION_GROSS_RECEIPTS_FIELDS } from '../ascaScentDetectionGrossReceiptsFields';
+import {
+  ascaGrossReceiptsCopies,
+  buildASCAScentDetectionGrossReceiptsValues,
+} from '../ascaScentDetectionGrossReceipts';
 import {
   buildASCAScentDetectionPostEventEvaluationValues,
   countASCAPostEventRuns,
@@ -80,6 +82,46 @@ const reportProps = {
   },
 } satisfies ReportProps;
 
+const base = reportProps.entries[0];
+const showProps = {
+  ...reportProps,
+  showLocation: 'Fairgrounds, Topeka, KS',
+  entries: [
+    { ...base, id: 'a', trialId: 't1', classId: 'c1' },
+    { ...base, id: 'b', trialId: 't1', classId: 'c1', entryStatus: 'withdrawn' },
+    {
+      ...base,
+      id: 'c',
+      trialId: 't1',
+      classId: 'c1',
+      entryStatus: 'submitted',
+      resultText: null,
+      checkInStatus: null,
+    },
+    { ...base, id: 'd', trialId: 't2', classId: 'c3' },
+    { ...base, id: 'e', trialId: 't2', classId: 'c4' },
+    { ...base, id: 'f', trialId: 'akc', classId: 'c5' },
+  ],
+  allTrials: [
+    {
+      id: 't1',
+      date: '2026-06-12',
+      trialNumber: '1',
+      registryId: 'ASCA',
+      plannedStartTime: '9:00 AM',
+      eventNumber: 'S-100',
+    },
+    { id: 't2', date: '2026-06-13', trialNumber: '2', registryId: 'ASCA' },
+    { id: 'akc', date: '2026-06-13', trialNumber: '3', registryId: 'AKC' },
+  ],
+  allClasses: [
+    { id: 'c1', trialId: 't1', element: 'Container', level: 'Novice', judgeName: 'Pat Judge' },
+    { id: 'c2', trialId: 't1', element: 'Interior', level: 'Novice', judgeName: 'Lee Judge' },
+    { id: 'c3', trialId: 't2', element: 'Container', level: 'Novice' },
+    { id: 'c4', trialId: 't2', element: 'Vehicle', level: 'Novice', status: 'cancelled' },
+  ],
+} satisfies ReportProps;
+
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../../../../../..');
 
 async function readTemplatePdf(sourcePath: string): Promise<Uint8Array> {
@@ -88,30 +130,42 @@ async function readTemplatePdf(sourcePath: string): Promise<Uint8Array> {
 }
 
 describe('ASCA Scent Detection closeout PDFs', () => {
-  it('maps derivable gross receipts header values and leaves fee rows unmapped', () => {
-    expect(buildASCAScentDetectionGrossReceiptsValues(reportProps)).toEqual({
-      text: {
-        [ASCA_SCENT_DETECTION_GROSS_RECEIPTS_FIELDS.clubName]: 'Demo ASCA Club',
-        [ASCA_SCENT_DETECTION_GROSS_RECEIPTS_FIELDS.eventDates]: 'June 12-13, 2026',
-      },
-    });
-  });
-
-  it('fills the official ASCA gross receipts PDF with derivable header values', async () => {
+  it('fills every trial, its runs and dues, the location and judges on Gross Receipts', async () => {
     const bytes = await fillPdfForm(
       await readTemplatePdf(
         'docs/rulebooks/asca-scent-detection-forms/ASCA_ScentDetectionGrossReceiptsReport.pdf'
       ),
-      buildASCAScentDetectionGrossReceiptsValues(reportProps)
+      buildASCAScentDetectionGrossReceiptsValues(showProps)
     );
     const form = (await PDFDocument.load(bytes)).getForm();
+    const read = (name: string) => form.getTextField(name).getText();
 
-    expect(form.getTextField(ASCA_SCENT_DETECTION_GROSS_RECEIPTS_FIELDS.clubName).getText()).toBe(
-      'Demo ASCA Club'
-    );
-    expect(form.getTextField(ASCA_SCENT_DETECTION_GROSS_RECEIPTS_FIELDS.eventDates).getText()).toBe(
-      'June 12-13, 2026'
-    );
+    expect(read('Name of Affiliate Club.0')).toBe('Demo ASCA Club');
+    expect(read('Event Dates')).toBe('June 12-13, 2026');
+    expect(read('Event Location')).toBe('Fairgrounds, Topeka, KS');
+    // Trial 1: the accepted and the withdrawn-after-acceptance run; not the unreviewed one.
+    expect([read('T1'), read('Text7.0.1')]).toEqual(['2', '$2.00']);
+    // Trial 2: the cancelled class's entry is not a run.
+    expect([read('T2'), read('Text7.1.1')]).toEqual(['1', '$1.00']);
+    expect(read('Total Event Dues')).toBe('$3.00');
+    expect([read('Text3.0.0'), read('Text4.0.0')]).toEqual(['6/12/2026', '9:00 AM']);
+    expect([read('Text5.0.0'), read('Text6.0.0')]).toEqual(['Pat Judge', 'Lee Judge']);
+    expect(read('Text8.0.0')).toBe('S-100');
+    expect(read('Text3.0.1')).toBe('6/13/2026');
+    // An AKC trial of the same show takes no row.
+    expect(read('T3')).toBeUndefined();
+  });
+
+  it('continues a show with more than eight ASCA trials on a second form', () => {
+    const allTrials = Array.from({ length: 9 }, (_, i) => ({
+      id: `n${i}`,
+      date: '2026-06-12',
+      trialNumber: String(i + 1),
+      registryId: 'ASCA',
+    }));
+    const copies = ascaGrossReceiptsCopies({ ...showProps, allTrials });
+
+    expect(copies.map(copy => copy.allTrials?.length)).toEqual([8, 1]);
   });
 
   it('counts ASCA post-event run outcomes from result text', () => {

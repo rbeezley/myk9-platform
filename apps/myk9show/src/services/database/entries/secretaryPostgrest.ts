@@ -36,6 +36,7 @@ const SECRETARY_ENTRIES_BASE_SELECT = `
         search_time_seconds,
         element_time_seconds,
         total_faults,
+        total_correct_finds,
         final_placement,
         points_earned,
         judge_notes,

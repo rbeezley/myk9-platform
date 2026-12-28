@@ -30,6 +30,7 @@ export interface SecretaryEntry {
   /** MYK9-2090: the UKC Nosework element time; null on every other registry and before scoring. */
   element_time_seconds?: number | null;
   total_faults: number | null;
+  total_correct_finds?: number | null;
   final_placement: number | null;
   /** MYK9-1473: points at nationals (the ranking key there); absent on the online fallback read. */
   points_earned?: number | null;

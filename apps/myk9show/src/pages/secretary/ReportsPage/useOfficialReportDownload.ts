@@ -2,17 +2,26 @@ import { useMemo } from 'react';
 
 import { useTrialOfficials } from '@/hooks/queries/useTrialOfficials';
 import { useUKCTrialReportContext } from '@/hooks/queries/useUKCTrialReportContext';
-import { buildClassReportProps, buildTrialReportProps } from './reportDataMapping';
+import {
+  buildClassReportProps,
+  buildShowWideReportProps,
+  buildTrialReportProps,
+} from './reportDataMapping';
 import { getReportById } from '@/lib/reports/reportRegistry';
+import { isShowWideOfficialPdfReport } from '@/features/organization-forms/officialPdfReports';
 import { resolveConfiguredRegistryId } from '@/features/registries';
 import { useAKCOfficialPdfAction } from './useAKCOfficialPdfAction';
 
 const UKC_TRIAL_REPORT_TYPES = new Set(['ukc-nosework-trial-report', 'trial-secretary-report']);
 
-// MYK9-1386: the AKC Trial Chair's / Secretary's Report print the named officials.
-// Only these two, and only for a non-UKC trial ('trial-secretary-report' also
-// serves UKC, which reads its officials through the UKC context above).
-const AKC_OFFICIALS_REPORT_TYPES = new Set(['trial-chairman-report', 'trial-secretary-report']);
+// The non-UKC forms that print the named officials (MYK9-1386, MYK9-3683).
+// 'trial-secretary-report' also serves UKC, which reads them through the UKC context above.
+const OFFICIALS_REPORT_TYPES = new Set([
+  'trial-chairman-report',
+  'trial-secretary-report',
+  'asca-scent-detection-trial-report',
+  'asca-scent-detection-trial-roster',
+]);
 
 /** The page's official-form download: the report props it builds, and the action over them. */
 export function useOfficialReportDownload(input: {
@@ -54,12 +63,23 @@ export function useOfficialReportDownload(input: {
 
   const officialsQuery = useTrialOfficials(
     show?.id,
-    AKC_OFFICIALS_REPORT_TYPES.has(reportType) && !selectedTrialIsUKC && trialId !== 'all'
+    OFFICIALS_REPORT_TYPES.has(reportType) && !selectedTrialIsUKC && trialId !== 'all'
   );
 
   const omitHeldEntries = getReportById(reportType)?.excludesHeldEntries === true;
 
   const officialPdfProps = useMemo(() => {
+    const report = getReportById(reportType);
+    if (show && report && isShowWideOfficialPdfReport(reportType)) {
+      return buildShowWideReportProps({
+        report,
+        show,
+        trials: trials ?? [],
+        classes: classes ?? [],
+        entries: entries ?? [],
+        sortOrder,
+      });
+    }
     if (!show || trialId === 'all') return null;
     const props = buildTrialReportProps({
       show,
@@ -89,6 +109,7 @@ export function useOfficialReportDownload(input: {
     omitHeldEntries,
     ukcTrialReportContextQuery.data,
     officialsQuery.data,
+    reportType,
   ]);
 
   const officialClassPdfProps = useMemo(() => {

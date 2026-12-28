@@ -29,6 +29,7 @@ import { resolveShowTimePhase } from '@/lib/reports/reportPhaseOrder';
 import { getEntryWindowTimezone } from '@/utils/entryWindowDate';
 import { ReportPreviewBody } from './ReportPreviewBody';
 import { useOfficialReportDownload } from './useOfficialReportDownload';
+import { isShowWideOfficialPdfReport } from '@/features/organization-forms/officialPdfReports';
 import { ShowDeskReturnLink } from '@/features/show-map/cockpit/ShowDeskReturnLink';
 import type { ReportScope } from '@/lib/reports/types';
 import { resolveReportScope } from '@/lib/reports/reportScope';
@@ -124,7 +125,8 @@ export default function ReportsPage() {
     refetch,
   } = useReportData({
     show: currentShow,
-    trialId,
+    // MYK9-3683: an event-wide form reads every trial, however the page was linked.
+    trialId: isShowWideOfficialPdfReport(reportType) ? 'all' : trialId,
     classId,
     catalogNumbers: reportType === 'result-catalog',
   });

@@ -582,9 +582,14 @@ export function useAKCOfficialPdfAction({
   const selectedTrialAllowsOfficialPdfConfig =
     trialId === 'all' || officialPdfConfigRegistry == null
       ? true
-      : officialPdfProps?.trial
-        ? officialPdfConfigRegistry === getTrialRegistry(officialPdfProps.trial).id
-        : false;
+      : officialPdfConfig?.showWide
+        ? // An event-wide form has no one trial: it needs a trial of its registry in the show.
+          (officialPdfProps?.allTrials ?? []).some(
+            trial => trial.registryId === officialPdfConfigRegistry
+          )
+        : officialPdfProps?.trial
+          ? officialPdfConfigRegistry === getTrialRegistry(officialPdfProps.trial).id
+          : false;
   const canShowScoreSheetAction =
     isAKCScoreSheetReport && selectedTrialAllowsAKCAction && selectedClassAllowsAKCAction;
   const canShowTransferFormAction =
@@ -607,12 +612,17 @@ export function useAKCOfficialPdfAction({
         hasNoEntries ||
         !isDataReady ||
         !hasShow ||
-        trialId === 'all' ||
+        (trialId === 'all' && !officialPdfConfig.showWide) ||
         waitingOnUKCContext ||
         officialsLoading === true,
       isLoading: isDownloadingOfficialPdf,
       label: officialPdfConfig.actionLabel,
-      disabledReason: trialId === 'all' ? NEEDS_TRIAL : hasNoEntries ? noEntriesReason : undefined,
+      disabledReason:
+        trialId === 'all' && !officialPdfConfig.showWide
+          ? NEEDS_TRIAL
+          : hasNoEntries
+            ? noEntriesReason
+            : undefined,
       missingFieldLabels: officialPdfMissingFieldLabels,
       onClick: handleOfficialPdfDownload,
     };

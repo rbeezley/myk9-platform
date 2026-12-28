@@ -1,6 +1,9 @@
 import type { ReportProps } from '@/lib/reports/types';
 import { getTrialRegistry } from '@/features/registries';
-import { buildASCAScentDetectionGrossReceiptsValues } from './ascaScentDetectionGrossReceipts';
+import {
+  ascaGrossReceiptsCopies,
+  buildASCAScentDetectionGrossReceiptsValues,
+} from './ascaScentDetectionGrossReceipts';
 import { buildASCAScentDetectionPostEventEvaluationValues } from './ascaScentDetectionPostEventEvaluation';
 import { buildAKCJudgeReportValues } from './akcJudgeReport';
 import { buildAKCTrialChairmanReportValues } from './akcTrialChairmanReport';
@@ -17,6 +20,9 @@ import {
   buildUKCNoseworkTrialReportValues,
   countUKCNoseworkEntries,
 } from './ukcNoseworkTrialReport';
+
+// Loaded on demand: the drawn forms bring pdf-lib, which the Reports page keeps out of its bundle.
+const loadAscaTrialForms = () => import('./ascaScentDetectionTrialForms');
 
 type ReportIdWithOfficialPdf =
   | 'akc-judge-report'
@@ -45,6 +51,10 @@ export interface OfficialPdfReportConfig {
   hasEntriesToFill?: (props: ReportProps) => boolean;
   /** MYK9-3514: a form each judge files for themselves, one filled copy per returned props. */
   copies?: (props: ReportProps) => ReportProps[];
+  /** MYK9-3683: a form with no fillable fields, drawn onto the official page. */
+  draw?: (templateBytes: Uint8Array, props: ReportProps) => Promise<Uint8Array>;
+  /** MYK9-3683: one form for the whole event, so it is built from show-wide props. */
+  showWide?: boolean;
   templateId: OrganizationFormTemplateId;
   values: (props: ReportProps) => PdfFormFillValues;
 }
@@ -102,7 +112,8 @@ const ASCA_ENTRY_FORM_CONFIG = {
 
 const ASCA_TRIAL_REPORT_CONFIG = {
   actionLabel: 'Download ASCA Trial Report PDF',
-  downloadMode: 'static',
+  draw: async (templateBytes: Uint8Array, props: ReportProps) =>
+    (await loadAscaTrialForms()).buildASCAScentDetectionTrialReportPdf(templateBytes, props),
   filenamePrefix: 'asca-scent-detection-trial-report',
   templateId: 'asca-scent-detection-trial-report',
   values: emptyPdfValues,
@@ -110,7 +121,8 @@ const ASCA_TRIAL_REPORT_CONFIG = {
 
 const ASCA_TRIAL_ROSTER_CONFIG = {
   actionLabel: 'Download ASCA Trial Roster PDF',
-  downloadMode: 'static',
+  draw: async (templateBytes: Uint8Array, props: ReportProps) =>
+    (await loadAscaTrialForms()).buildASCAScentDetectionTrialRosterPdf(templateBytes, props),
   filenamePrefix: 'asca-scent-detection-trial-roster',
   templateId: 'asca-scent-detection-trial-roster',
   values: emptyPdfValues,
@@ -126,7 +138,9 @@ const ASCA_SCORE_SHEET_CONFIG = {
 
 const ASCA_GROSS_RECEIPTS_CONFIG = {
   actionLabel: 'Download ASCA Gross Receipts PDF',
+  copies: ascaGrossReceiptsCopies,
   filenamePrefix: 'asca-scent-detection-gross-receipts',
+  showWide: true,
   templateId: 'asca-scent-detection-gross-receipts',
   values: buildASCAScentDetectionGrossReceiptsValues,
 } as const satisfies OfficialPdfReportConfig;
@@ -152,6 +166,11 @@ const AKC_TRIAL_CHAIRMAN_CONFIG = {
   templateId: 'akc-scent-work-trial-chairman-report',
   values: buildAKCTrialChairmanReportValues,
 } as const satisfies OfficialPdfReportConfig;
+
+/** True for a form that covers every trial of the event, whichever trial is picked. */
+export function isShowWideOfficialPdfReport(reportId: string): boolean {
+  return getOfficialPdfReportConfig(reportId, null)?.showWide === true;
+}
 
 export function getOfficialPdfReportConfig(
   reportId: string,
@@ -223,7 +242,8 @@ export function buildOfficialPdfFilename(
   config: OfficialPdfReportConfig,
   props: ReportProps
 ): string {
-  const trialNumber = sanitizeFilenameToken(props.trial?.trialNumber) || 'trial';
+  const trialNumber =
+    sanitizeFilenameToken(props.trial?.trialNumber) || (config.showWide ? 'event' : 'trial');
   // Only a form split by judge needs the name, to keep its files apart.
   const judge = config.copies ? sanitizeFilenameToken(props.trial?.judgeName) : '';
   return `${config.filenamePrefix}-${trialNumber}${judge ? `-${judge}` : ''}.pdf`;

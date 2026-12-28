@@ -60,8 +60,6 @@ const STATIC_BLANKS = [
   ['asca-scent-detection-trial-roster', 'ASCA'],
   ['asca-scent-detection-score-sheet', 'ASCA'],
   ['asca-scent-detection-post-event-evaluation', 'ASCA'],
-  // Fills only the club and event dates (the fee grid stays blank), so entries change nothing.
-  ['asca-scent-detection-gross-receipts', 'ASCA'],
 ] as const;
 
 describe('official PDF download on a trial with no entries (MYK9-3317)', () => {
@@ -107,6 +105,16 @@ describe('official PDF download on a trial with no entries (MYK9-3317)', () => {
     const result = action(reportType, propsFor(registry, [entry({ entryStatus: 'confirmed' })]));
     expect(result?.disabled).toBe(false);
     expect(result?.disabledReason).toBeUndefined();
+  });
+
+  // An event with no runs still files its $0.00 form (MYK9-3683), from show-wide props.
+  it('keeps asca-scent-detection-gross-receipts downloadable with no entries', () => {
+    const props = {
+      ...propsFor('ASCA', []),
+      trial: undefined,
+      allTrials: [{ id: 't1', date: '2026-06-12', trialNumber: '1', registryId: 'ASCA' }],
+    } as unknown as ReportProps;
+    expect(action('asca-scent-detection-gross-receipts', props)?.disabled).toBe(false);
   });
 
   it.each(STATIC_BLANKS)('keeps %s downloadable with no entries', (reportType, registry) => {

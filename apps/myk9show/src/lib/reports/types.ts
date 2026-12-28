@@ -45,6 +45,7 @@ export interface ReportEntry {
   /** MYK9-2089: UKC element time; the results sheet shows a column only when a run has one. */
   elementTimeSeconds?: number | null;
   totalFaults: number | null;
+  correctFinds?: number | null;
   finalPlacement: number | null;
   // Financial fields — populated when DB has entry_fee/payment columns
   entryStatus?: string;
@@ -297,6 +298,7 @@ export interface ReportProps {
      * display string ("9:00 AM"), never an ISO timestamp; print it as-is.
      */
     actualStartTime?: string;
+    plannedStartTime?: string;
     /** `trials.actual_end_time` — same shape as `actualStartTime`. */
     actualEndTime?: string;
     /**
@@ -363,6 +365,7 @@ export interface ReportProps {
   dayOfEntry?: { enterUrl: string; closes: string | null };
   dogId?: string;
   trialId?: string;
+  showLocation?: string;
   // For show-scoped reports: all trials and classes in the show
   allTrials?: Array<{
     id: string;
@@ -373,6 +376,8 @@ export interface ReportProps {
     judgeName?: string;
     /** `trials.event_number`: the AKC results catalog prints it beside the club. */
     eventNumber?: string;
+    actualStartTime?: string;
+    plannedStartTime?: string;
   }>;
   allClasses?: Array<{
     id: string;
@@ -390,6 +395,7 @@ export interface ReportProps {
     status?: string | null;
     judgeName?: string;
     stewards?: Record<string, string>;
+    hides?: number | null;
     /** `classes.time_limit_seconds` (and areas 2, 3): the Max Times the AKC catalog prints. */
     timeLimitSeconds?: number | null;
     timeLimitArea2Seconds?: number | null;

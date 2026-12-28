@@ -15,6 +15,7 @@ import type { DbTrial, DbClass, DbEntry } from '@/types/database-mappings';
 import type { Show } from '@/types/show-types';
 import type { ShowJudgeAssignment } from '@/types/judge-types';
 import { formatShowDateRange } from '@/lib/format/dates';
+import { formatVenueAddress } from '@/utils/venueMaps';
 import { resolveDogIdentityForOrganization } from '@/features/dogs/identity';
 import { resolveConfiguredRegistryId } from '@/features/registries';
 import { projectHandlerIdentity } from '@/features/registries/handlerIdentity';
@@ -126,6 +127,7 @@ function mapReportEntry(
   return {
     ...base,
     ...junior,
+    ...(e.total_correct_finds != null ? { correctFinds: e.total_correct_finds } : {}),
     ...mapCatalogEntryFields(e, handlerIdentity, dogIdentity?.registeredName ?? null),
     ...(e.dog_id ? { dogId: e.dog_id } : {}),
     ...(awaitingRegistrationNumber ? { awaitingRegistrationNumber } : {}),
@@ -216,8 +218,15 @@ export function mapReportTrialFields(
     registryId: readTrialRegistryId(trial),
     trialNumber: String(trial.trial_number ?? ''),
     ...(trial.actual_start_time ? { actualStartTime: trial.actual_start_time } : {}),
+    ...(trial.planned_start_time ? { plannedStartTime: trial.planned_start_time } : {}),
     ...(trial.actual_end_time ? { actualEndTime: trial.actual_end_time } : {}),
   };
+}
+
+function showLocationFact(show: Show): Pick<ReportProps, 'showLocation'> {
+  const line = formatVenueAddress([show.venueName, show.city, show.state]);
+  const showLocation = line || show.location;
+  return showLocation ? { showLocation } : {};
 }
 
 export function buildTrialReportProps(input: {
@@ -249,6 +258,7 @@ export function buildTrialReportProps(input: {
     status: c.status ?? null,
     judgeName: resolveClassJudgeName(c, show.assignedJudges ?? []),
     timeLimitSeconds: c.time_limit_seconds,
+    hides: c.num_hides,
   }));
 
   return targetTrials.map(trial => {
@@ -274,6 +284,7 @@ export function buildTrialReportProps(input: {
       sortOrder,
       organization: show.organization ?? undefined,
       clubName: show.clubName ?? undefined,
+      ...showLocationFact(show),
       ...(input.officials ? { officials: input.officials } : {}),
     };
   });
@@ -399,6 +410,7 @@ export function buildShowReportProps({
     element: c.element ?? '',
     level: c.level ?? '',
     section: c.section ?? '',
+    status: c.status ?? null,
     judgeName: resolveClassJudgeName(c, show.assignedJudges ?? []),
     // The AKC marked catalog prints each class's maximum time (MYK9-1009).
     timeLimitSeconds: c.time_limit_seconds,
@@ -419,9 +431,20 @@ export function buildShowReportProps({
     organization: show.organization ?? undefined,
     clubName: show.clubName ?? undefined,
     ...(showDates ? { showDates } : {}),
+    ...showLocationFact(show),
     ...(dayOfEntry ? { dayOfEntry } : {}),
     ...(dogId !== 'all' ? { dogId } : {}),
     ...(trialId !== 'all' ? { trialId } : {}),
     ...hosted,
   };
+}
+
+/** Every trial, class and dog of the show, for a form that covers the whole event (MYK9-3683). */
+export function buildShowWideReportProps(
+  input: Pick<
+    Parameters<typeof buildShowReportProps>[0],
+    'report' | 'show' | 'trials' | 'classes' | 'entries' | 'sortOrder'
+  >
+): ReportProps {
+  return buildShowReportProps({ ...input, trialId: 'all', classId: 'all', dogId: 'all' });
 }

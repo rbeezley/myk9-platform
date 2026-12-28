@@ -54,11 +54,11 @@ export interface AscaHighInTrialModel extends HighInTrialModel<AscaHitElement> {
   ineligible: AscaHitIneligibleTeam[];
 }
 
-function isLevelC(section: string | null | undefined): boolean {
+export function isLevelC(section: string | null | undefined): boolean {
   return (section ?? '').trim().toUpperCase() === 'C';
 }
 
-function levelRank(level: string): number {
+export function levelRank(level: string): number {
   const index = ASCA_LEVEL_ORDER.indexOf(level);
   return index === -1 ? ASCA_LEVEL_ORDER.length : index;
 }

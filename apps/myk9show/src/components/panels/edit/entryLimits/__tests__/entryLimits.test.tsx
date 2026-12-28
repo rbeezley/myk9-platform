@@ -136,8 +136,8 @@ describe('Entry limits writes (MYK9-3700)', () => {
     const { rerender } = render(view());
     type(/Entry limit for Ann on .*7/, '60');
     type(/Entry limit for Ann on .*7/, '');
-    type('Each judge, each day', '12');
-    type('Each judge, each day', '125');
+    type(/^Each judge, each day/, '12');
+    type(/^Each judge, each day/, '125');
 
     h.online = false;
     h.judgeRows = null;

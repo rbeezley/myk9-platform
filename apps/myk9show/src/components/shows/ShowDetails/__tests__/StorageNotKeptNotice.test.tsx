@@ -33,7 +33,7 @@ describe('StorageNotKeptNotice', () => {
   it('warns before the show when the browser refused to keep storage', async () => {
     storage.request.mockResolvedValue('not-persisted');
     renderNotice('2999-01-01');
-    expect(await screen.findByText(/may clear the show data saved on this laptop/)).toBeTruthy();
+    expect(await screen.findByText(/keep this show safe offline, install the app/)).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Installing the app' }).getAttribute('href')).toBe(
       '/account?section=install'
     );
@@ -46,7 +46,7 @@ describe('StorageNotKeptNotice', () => {
     storage.request.mockResolvedValue('not-persisted');
     storage.own.count = 0;
     renderNotice('2999-01-01');
-    expect(await screen.findByText(/may clear the show data/)).toBeTruthy();
+    expect(await screen.findByText(/keep this show safe offline/)).toBeTruthy();
     expect(screen.queryByRole('link', { name: 'save a copy of unsent work' })).toBeNull();
     expect(screen.getByText(/button will appear in the show header/)).toBeTruthy();
   });
@@ -54,7 +54,7 @@ describe('StorageNotKeptNotice', () => {
   it('can be dismissed, and stays dismissed for that show this session', async () => {
     storage.request.mockResolvedValue('not-persisted');
     const first = renderNotice('2999-01-01');
-    await screen.findByText(/may clear the show data/);
+    await screen.findByText(/keep this show safe offline/);
     fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
     expect(first.container.textContent).toBe('');
     first.unmount();
@@ -64,7 +64,7 @@ describe('StorageNotKeptNotice', () => {
     second.unmount();
     // A different show was not dismissed, so its notice still shows.
     render(<StorageNotKeptNotice endDate="2999-01-01" showId="show-2" />);
-    expect(await screen.findByText(/may clear the show data/)).toBeTruthy();
+    expect(await screen.findByText(/keep this show safe offline/)).toBeTruthy();
   });
 
   it('leaves out the install advice when the app is already installed', async () => {
@@ -80,7 +80,7 @@ describe('StorageNotKeptNotice', () => {
         }) as unknown as MediaQueryList
     );
     renderNotice('2999-01-01');
-    expect(await screen.findByText(/may clear the show data/)).toBeTruthy();
+    expect(await screen.findByText(/keep this show safe offline/)).toBeTruthy();
     expect(screen.queryByRole('link', { name: 'Installing the app' })).toBeNull();
     expect(screen.getByRole('link', { name: 'save a copy of unsent work' })).toBeTruthy();
   });

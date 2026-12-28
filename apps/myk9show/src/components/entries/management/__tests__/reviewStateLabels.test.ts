@@ -56,15 +56,15 @@ describe('reviewStateLabels', () => {
       expect(getRegistrationReviewLabel(reg)).toBe('Not accepted');
     });
 
-    it('maps COMPLETED to "Complete"', () => {
+    it('maps COMPLETED to "Scored"', () => {
       const reg = registration([], [EntryStatus.COMPLETED]);
-      expect(getRegistrationReviewLabel(reg)).toBe('Complete');
+      expect(getRegistrationReviewLabel(reg)).toBe('Scored');
     });
 
-    it('returns "Mixed statuses" when entries have different statuses and no attention reason applies', () => {
+    it('counts each status when entries have different statuses and no attention reason applies', () => {
       const reg = registration([], [EntryStatus.ACCEPTED, EntryStatus.COMPLETED]);
       expect(getRegistrationReviewState(reg)).toBe('mixed');
-      expect(getRegistrationReviewLabel(reg)).toBe('Mixed statuses');
+      expect(getRegistrationReviewLabel(reg)).toBe('1 accepted · 1 scored');
     });
 
     it('falls back to needs_review for an unmapped uniform status', () => {

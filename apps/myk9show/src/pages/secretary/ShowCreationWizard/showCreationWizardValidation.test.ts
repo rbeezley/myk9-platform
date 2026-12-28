@@ -347,8 +347,8 @@ describe('validation scope: add-classes evaluates only the class rules (MYK9-899
       'Please enter a show name',
       'Please enter a location',
       'Please select a hosting club',
-      'Please select a chair',
-      'Please select a secretary',
+      'Please select a trial chair',
+      'Please select a trial secretary',
       'Please select an entry open date',
     ]) {
       expect(messages).toContain(required);

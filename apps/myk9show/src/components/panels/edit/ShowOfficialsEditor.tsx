@@ -20,8 +20,8 @@ interface ShowOfficialsEditorProps {
 }
 
 const ROLE_LABELS: Record<PersonnelRole, string> = {
-  chairman: 'Chair',
-  secretary: 'Secretary',
+  chairman: 'Trial Chair',
+  secretary: 'Trial Secretary',
   steward: 'Steward',
 };
 
@@ -164,7 +164,7 @@ export function ShowOfficialsEditor({ showId }: ShowOfficialsEditorProps) {
     <div className="space-y-4">
       <p className="text-sm text-muted-foreground">
         Changes to officials and the committee are saved when you press Save Changes. Picking a new
-        Chair or Secretary replaces the current one.
+        Trial Chair or Trial Secretary replaces the current one.
       </p>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -176,7 +176,7 @@ export function ShowOfficialsEditor({ showId }: ShowOfficialsEditorProps) {
             people={people}
             suggestedRoles={[UserRole.CHAIRMAN, UserRole.CLUB_ADMIN]}
             excludePersonIds={holdersOf('secretary')}
-            excludedRoleLabel="Secretary"
+            excludedRoleLabel="Trial Secretary"
             onOpen={() => void loadUsers()}
             onSelect={id => handleSelect('chairman', id)}
             onCreatePerson={(data, options) => handleCreatePerson(data, options, 'secretaries')}
@@ -191,7 +191,7 @@ export function ShowOfficialsEditor({ showId }: ShowOfficialsEditorProps) {
             people={people}
             suggestedRoles={[UserRole.SECRETARY]}
             excludePersonIds={holdersOf('chairman')}
-            excludedRoleLabel="Chair"
+            excludedRoleLabel="Trial Chair"
             onOpen={() => void loadUsers()}
             onSelect={id => handleSelect('secretary', id)}
             onCreatePerson={(data, options) => handleCreatePerson(data, options, 'chairmen')}

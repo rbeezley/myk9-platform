@@ -7,7 +7,7 @@ vi.mock('@/hooks/useResolvePersonName', () => ({
 }));
 
 describe('ShowInfoCard', () => {
-  it('labels the chairman line "Chair"', () => {
+  it('labels the chairman line "Trial Chair"', () => {
     render(
       <ShowInfoCard
         showData={{
@@ -26,7 +26,7 @@ describe('ShowInfoCard', () => {
       />
     );
 
-    expect(screen.getByText('Chair')).toBeInTheDocument();
+    expect(screen.getByText('Trial Chair')).toBeInTheDocument();
     expect(screen.queryByText('Chairman')).not.toBeInTheDocument();
   });
 });

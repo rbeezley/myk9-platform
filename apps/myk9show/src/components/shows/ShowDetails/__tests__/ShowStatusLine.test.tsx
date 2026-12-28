@@ -26,8 +26,8 @@ vi.mock('@/features/premium/usePremiumPublishControl', () => ({
 // queries; this test is about how the line composes, so a faithful stand-in prints the same label.
 vi.mock('@/components/shows/ShowStatusPill', () => ({
   ShowStatusPill: ({ status, plain }: { status: string; plain?: boolean }) => (
-    <button type="button" aria-label="Published" data-plain={String(Boolean(plain))}>
-      {status === 'published' ? 'Published' : status}
+    <button type="button" aria-label="Show page is live" data-plain={String(Boolean(plain))}>
+      {status === 'published' ? 'Show page is live' : status}
     </button>
   ),
 }));
@@ -51,13 +51,13 @@ describe('ShowStatusLine (MYK9-1282)', () => {
       />
     );
 
-    expect(container.textContent).toBe('Published·premium list not yet published');
+    expect(container.textContent).toBe('Show page is live·premium list not posted');
     // setupReadinessSignals links #show-status-control to this line.
     expect(container.querySelector('#show-status-control')).not.toBeNull();
     // The status stays the (plain) publish/unpublish control; the nudge still opens the card.
-    expect(screen.getByRole('button', { name: 'Published' })).toHaveAttribute('data-plain', 'true');
+    expect(screen.getByRole('button', { name: 'Show page is live' })).toHaveAttribute('data-plain', 'true');
     expect(screen.queryByText('Premium not published')).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'premium list not yet published' }));
+    fireEvent.click(screen.getByRole('button', { name: 'premium list not posted' }));
     expect(onOpen).toHaveBeenCalledTimes(1);
   });
 
@@ -72,11 +72,11 @@ describe('ShowStatusLine (MYK9-1282)', () => {
       />
     );
     const { rerender } = render(line('published'));
-    expect(screen.getByRole('button', { name: 'Published' }).parentElement).toHaveClass(
+    expect(screen.getByRole('button', { name: 'Show page is live' }).parentElement).toHaveClass(
       'max-sm:hidden'
     );
     rerender(line('draft'));
-    expect(screen.getByRole('button', { name: 'Published' }).parentElement).not.toHaveClass(
+    expect(screen.getByRole('button', { name: 'Show page is live' }).parentElement).not.toHaveClass(
       'max-sm:hidden'
     );
   });
@@ -92,7 +92,7 @@ describe('ShowStatusLine (MYK9-1282)', () => {
         onSeeBlockers={vi.fn()}
       />
     );
-    expect(container.textContent).toBe('Published');
+    expect(container.textContent).toBe('Show page is live');
 
     control.value = { infoState: 'ready', hasPublishedPremium: false, landingUnpublished: false };
     rerender(
@@ -104,7 +104,7 @@ describe('ShowStatusLine (MYK9-1282)', () => {
         onSeeBlockers={vi.fn()}
       />
     );
-    expect(container.textContent).toBe('Published');
+    expect(container.textContent).toBe('Show page is live');
 
     rerender(
       <ShowStatusLine
@@ -115,6 +115,6 @@ describe('ShowStatusLine (MYK9-1282)', () => {
         onSeeBlockers={vi.fn()}
       />
     );
-    expect(container.textContent).toBe('Published');
+    expect(container.textContent).toBe('Show page is live');
   });
 });

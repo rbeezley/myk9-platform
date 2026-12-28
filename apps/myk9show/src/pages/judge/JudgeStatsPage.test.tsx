@@ -82,7 +82,7 @@ describe('JudgeStatsPage', () => {
 
     render(<JudgeStatsPage />, { initialRoute: '/judge/stats' });
 
-    expect(screen.getByText('Not shown on this dashboard')).toBeInTheDocument();
+    expect(screen.queryByText('Total Fees')).not.toBeInTheDocument();
     expect(screen.queryByText(/secretary/i)).not.toBeInTheDocument();
   });
 

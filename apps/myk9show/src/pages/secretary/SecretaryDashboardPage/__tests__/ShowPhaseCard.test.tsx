@@ -29,9 +29,9 @@ describe('ShowPhaseCard — today', () => {
   it('shows class stage stats', () => {
     const show = makeShow({ id: 's1', startDate: TODAY, status: 'in_progress' });
     renderCard({ show, phase: 'today', classCounts: { live: 4, notStarted: 1, closed: 2 } });
-    expect(screen.getByText(/4 live/)).toBeInTheDocument();
+    expect(screen.getByText(/4 running/)).toBeInTheDocument();
     expect(screen.getByText(/1 not started/)).toBeInTheDocument();
-    expect(screen.getByText(/2 closed/)).toBeInTheDocument();
+    expect(screen.getByText(/2 finished/)).toBeInTheDocument();
   });
 
   it('omits the class stats line when counts are unknown (no 0/0/0)', () => {

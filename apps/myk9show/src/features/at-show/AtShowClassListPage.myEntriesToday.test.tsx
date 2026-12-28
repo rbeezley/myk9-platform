@@ -213,7 +213,7 @@ describe('AtShowClassListPage — exhibitor "Your dogs today" default', () => {
     renderPage();
 
     expect(await screen.findByText('Ranger')).toBeInTheDocument();
-    expect(screen.getByText('Completed')).toBeInTheDocument();
+    expect(screen.getByText('Scored')).toBeInTheDocument();
     expect(await screen.findByText('Qualified, 0:58.00')).toBeInTheDocument();
     // MYK9-2138: one result line ("Qualified, 0:58.00") on My Shows and Ringside.
     expect(screen.getByText('1 fault')).toBeInTheDocument();
@@ -249,7 +249,7 @@ describe('AtShowClassListPage — exhibitor "Your dogs today" default', () => {
     renderPage();
 
     expect(await screen.findByText('Rex')).toBeInTheDocument();
-    expect(screen.getByText('Completed')).toBeInTheDocument();
+    expect(screen.getByText('Scored')).toBeInTheDocument();
     expect(screen.queryByText('Q')).not.toBeInTheDocument();
     expect(screen.queryByText('58.0s')).not.toBeInTheDocument();
   });

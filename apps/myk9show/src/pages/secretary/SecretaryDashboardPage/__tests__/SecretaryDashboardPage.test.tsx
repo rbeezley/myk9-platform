@@ -393,8 +393,8 @@ describe('SecretaryDashboardPage', () => {
       const cardA = cardFor('Des Moines, IA');
       const cardB = cardFor('Omaha, NE');
       expect(cardA).not.toBe(cardB);
-      expect(cardA).toHaveTextContent('1 live · 0 not started · 0 closed');
-      expect(cardB).toHaveTextContent('0 live · 2 not started · 1 closed');
+      expect(cardA).toHaveTextContent('Classes: 1 running · 0 not started · 0 finished');
+      expect(cardB).toHaveTextContent('Classes: 0 running · 2 not started · 1 finished');
       expect(cardA).toHaveTextContent(/\d{4} · Des Moines, IA/);
       expect(cardB).toHaveTextContent(/\d{4} · Omaha, NE/);
     } finally {

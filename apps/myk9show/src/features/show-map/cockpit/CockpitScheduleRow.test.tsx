@@ -70,10 +70,10 @@ function renderRow(
 const status = () => screen.getByTestId('class-status-line');
 
 describe('CockpitScheduleRow pending link', () => {
-  it('sets "N pending" before the next step, linked to the class review list', () => {
+  it('sets "N entries to review" before the next step, linked to the class review list', () => {
     renderRow(2);
-    expect(status()).toHaveTextContent('2 pending · 3 of 5 not checked in');
-    const link = screen.getByRole('link', { name: '2 pending in Container Novice' });
+    expect(status()).toHaveTextContent('2 entries to review · 3 of 5 not checked in');
+    const link = screen.getByRole('link', { name: '2 entries to review in Container Novice' });
     expect(link).toHaveAttribute(
       'href',
       getClassReviewHref({ showId: 'show-1', trialId: 'trial-1', classId: 'class-1' })
@@ -83,7 +83,7 @@ describe('CockpitScheduleRow pending link', () => {
   it('does not select the class when the link is clicked, but does for the card', async () => {
     const user = userEvent.setup();
     const onFocusClass = renderRow(2);
-    const link = screen.getByRole('link', { name: '2 pending in Container Novice' });
+    const link = screen.getByRole('link', { name: '2 entries to review in Container Novice' });
     link.addEventListener('click', event => event.preventDefault());
     await user.click(link);
     expect(onFocusClass).not.toHaveBeenCalled();
@@ -95,7 +95,7 @@ describe('CockpitScheduleRow pending link', () => {
     renderRow(0);
     expect(screen.queryByRole('link')).not.toBeInTheDocument();
     expect(status()).toHaveTextContent('3 of 5 not checked in');
-    expect(status()).not.toHaveTextContent('pending');
+    expect(status()).not.toHaveTextContent('to review');
   });
 
   it('shows the link alone when there is no next step', () => {
@@ -103,7 +103,7 @@ describe('CockpitScheduleRow pending link', () => {
       ...classItem,
       cardStatus: { ...classItem.cardStatus, nextStep: null },
     });
-    expect(screen.getByRole('link', { name: '1 pending in Container Novice' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: '1 entry to review in Container Novice' })).toBeInTheDocument();
     expect(status()).not.toHaveTextContent('·');
   });
 });
@@ -210,7 +210,16 @@ describe('CockpitScheduleRow layout', () => {
   it('states the attention count in words and as visible text', () => {
     renderRow(0, vi.fn(), { ...classItem, attentionCount: 3 });
     expect(screen.getByRole('img', { name: '3 need attention' })).toBeInTheDocument();
-    expect(screen.getByText('3 issues')).toBeInTheDocument();
+    expect(screen.getByText('3 need attention')).toBeInTheDocument();
+  });
+
+  it('names the most urgent problem and counts the rest', () => {
+    renderRow(0, vi.fn(), {
+      ...classItem,
+      attentionCount: 3,
+      attentionLabels: ['Judge not assigned', 'Prepare Check-in sheet', 'Sign scoresheet'],
+    });
+    expect(screen.getByText('Judge not assigned +2 more')).toBeInTheDocument();
   });
 });
 

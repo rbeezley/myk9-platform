@@ -89,10 +89,10 @@ describe('ReviewStep scope', () => {
 });
 
 describe('ReviewStep official labels', () => {
-  it('labels the chairman line "Chair"', () => {
+  it('labels the chairman line "Trial Chair"', () => {
     render(<ReviewStep trialView={trialView} onCreateShow={vi.fn()} />);
 
-    expect(screen.getByText('Chair')).toBeInTheDocument();
+    expect(screen.getByText('Trial Chair')).toBeInTheDocument();
     expect(screen.queryByText('Chairman')).not.toBeInTheDocument();
   });
 });

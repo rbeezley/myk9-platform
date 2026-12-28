@@ -631,7 +631,7 @@ describe('ShowManagementShell', () => {
       landingUnpublished: false,
     };
     renderShell({}, '/shows/show-1', <LocationProbe />);
-    fireEvent.click(screen.getByRole('button', { name: 'premium list not yet published' }));
+    fireEvent.click(screen.getByRole('button', { name: 'premium list not posted' }));
     expect(screen.getByTestId('probe-url')).toHaveTextContent('/shows/show-1/about');
     expect(screen.getByTestId('probe-hash')).toHaveTextContent('#setup-publish-premium');
   });

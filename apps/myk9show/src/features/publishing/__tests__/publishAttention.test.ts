@@ -91,11 +91,11 @@ describe('publish requirement links and words (MYK9-3285)', () => {
   it('splits a requirement into its line and hint without changing a word', () => {
     expect(
       splitRequirementMessage(
-        'AKC requires a judge for link-one. Assign one to its classes in Select classes.'
+        'AKC requires a judge for link-one. Assign one to its classes in Edit multiple classes.'
       )
     ).toEqual({
       line: 'AKC requires a judge for link-one.',
-      hint: 'Assign one to its classes in Select classes.',
+      hint: 'Assign one to its classes in Edit multiple classes.',
     });
     expect(splitRequirementMessage('One sentence only.')).toEqual({
       line: 'One sentence only.',

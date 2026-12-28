@@ -3,7 +3,7 @@ import { plainStatusWord } from '../showStatusWords';
 
 describe('plainStatusWord (MYK9-3276)', () => {
   it('gives the word when the header offers no status button', () => {
-    expect(plainStatusWord('published')).toBe('Published');
+    expect(plainStatusWord('published')).toBe('Show page is live');
     expect(plainStatusWord('completed')).toBe('Completed');
     expect(plainStatusWord('cancelled')).toBe('Cancelled');
   });

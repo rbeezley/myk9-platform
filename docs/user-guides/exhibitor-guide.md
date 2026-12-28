@@ -17,7 +17,7 @@ Find a show, enter your dog, check your entry status, get to the ring on time an
 
 > **Watch:** [Using myK9Show on Your Phone or Computer (2 min 11 s)](https://youtu.be/r0-2kpqiC1A)
 
-On a phone, tap the three lines at the top left to open the menu. On a wide screen, the menu is already on the left. In **My Shows**, select a show to open it. Beside **Show page**, tap the three dots on a phone or choose **Actions** on a computer.
+After you sign in on a phone, tap the three lines at the top left to open the menu. On a wide screen, the menu is already on the left. In **My Shows**, select a show to open it. Beside **Show page**, tap the three dots on a phone or choose **Actions** on a computer.
 
 ---
 
@@ -45,7 +45,7 @@ When you have no upcoming entries, **My Shows** says so and lists shows at the c
 
 ![E-02: Show page — "Enter this show" button visible](../screenshots/E-02.png)
 
-When you're ready to enter, click **Enter this show**. If you already have entries in this show, open the show's menu (the three dots at the top right) and choose **Add entry** instead. If you're not signed in, you're asked to sign in first. No account yet? Choose **Create account** (Section 2).
+When you're ready to enter, click **Enter this show**. If you already have entries in this show, open the show's menu (the three dots at the top right) and choose **Add entry** instead. If you're not signed in, you're asked to sign in first. No account yet? Choose **Create account** and follow the [sign-up steps](#section-2--create-an-account).
 
 ---
 
@@ -60,7 +60,7 @@ If this is your first time, you'll need an account before entering a show.
 3. Read the Terms of Service and Privacy Policy. If you agree, check the box.
 4. To sign up by email, scroll past Google and Apple. Enter your first and last name, an email address you can open now and a password with at least eight characters. Choose **Create account**.
 5. Open the email called _Confirm your myK9Show email_ and follow the link. If it doesn't arrive, check your spam folder and use **Resend email**.
-6. Check your profile, add your mailing address and choose **Next**. You can add your dog now or later. You'll need at least one dog in your profile before you enter a show (Section 3).
+6. Check your profile, add your mailing address and choose **Next**. You can [add your dog](#section-3--add-your-dog) now or later. You'll need at least one dog in your profile before you enter a show.
 
 ![E-03: Sign-up form](../screenshots/E-03.png)
 
@@ -103,7 +103,7 @@ Your dog now appears in your list and is ready to enter shows. The confirmation 
 
 ## Section 4 — Enter a Show
 
-> **Before you start:** Make sure you've added your dog first (Section 3). You pick the dog on the first step, and the wizard has nothing to enter without one.
+> **Before you start:** [Add your dog](#section-3--add-your-dog) to your profile so you can select the dog on the first step.
 
 > **Entering an AKC show?** AKC prints the owner's address in the catalog, so myK9Show needs your street address, city, state and ZIP code. If any part is missing, tapping **Next** on the **Dogs** step opens **Your home address**. Fill it in and tap **Save address**, and you go straight on to your classes. Parts already on your account are not asked again. If the dog's registration number for this show is missing too, its classes ask for that with **Add required registration**.
 
@@ -143,11 +143,9 @@ _Step 4 — Receipt:_
 
 ### If you cannot select a class
 
-> **Watch:** [Why Can’t I Select a Class? (3 min 24 s)](https://youtu.be/KOSBQGKS6go)
+> **Watch:** [Why Can’t I Select a Class? (3 min 24 s)](https://youtu.be/KOSBQGKS6go) The address form now opens inside your entry. Skip the old address steps from 1:25 to 2:33.
 
 Read the message under the class. If you see **Add required registration**, choose it and enter your dog's registration details.
-
-At 1:25 the video shows an older way to add your address. If you already saved it on the **Dogs** step, skip to 2:33.
 
 If the class still asks for your address, use the button below the class. Complete **Your home address**, choose **Save address**, then select the class.
 
@@ -161,7 +159,7 @@ If the class still asks for your address, use the button below the class. Comple
 
 If the deadline has passed or you don't see the move option, choose **Message the show secretary** from the three dots or **Actions** beside **Show page**. **Change handler or jump height** only changes those two details.
 
-Ask the secretary before pulling or withdrawing (Section 9). Refunds require club approval. For a withdrawal, the secretary follows the rules in the show's premium. For a pull, the club decides whether to refund the entry fee.
+Ask the secretary before [pulling or withdrawing](#section-9--leave-a-class-withdraw-or-pull). Refunds require club approval. For a withdrawal, the secretary follows the rules in the show's premium. For a pull, the club decides whether to refund the entry fee.
 
 ### Waitlists are free
 

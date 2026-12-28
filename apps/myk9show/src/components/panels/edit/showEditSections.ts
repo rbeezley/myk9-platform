@@ -26,7 +26,7 @@ export const SHOW_EDIT_SECTIONS: readonly PanelSectionItem<ShowEditTab>[] = [
   { id: 'judges', label: 'Judges', icon: UserCheck },
   { id: 'fees', label: 'Fees', icon: DollarSign },
   { id: 'limits', label: 'Entry limits', icon: ListChecks },
-  { id: 'venue', label: 'Venue & policies', icon: MapPin },
+  { id: 'venue', label: 'Venue, rules & features', icon: MapPin },
   { id: 'waitlist', label: 'Waitlist & draw', icon: ListOrdered },
   { id: 'premium', label: 'Premium', icon: FileText },
 ];

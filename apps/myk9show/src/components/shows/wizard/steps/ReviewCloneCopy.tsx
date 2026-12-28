@@ -75,7 +75,7 @@ export const ReviewCloneCopy: React.FC = () => {
           <li>The club waivers it requires</li>
         </ul>
         <p className="text-muted-foreground">
-          Change any of them afterwards in Edit show, Venue &amp; policies.
+          Change any of them afterwards in Edit show, Venue, rules &amp; features.
         </p>
       </CardContent>
     </Card>

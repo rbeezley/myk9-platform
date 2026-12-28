@@ -1,7 +1,7 @@
 /**
  * ShowEditForm - Internal form component for ShowEditPanel
  *
- * Renders the sectioned form (Basic Info, Trials & dates, Officials, Judges, Fees, Entry limits, Venue & policies, Waitlist & draw, Premium)
+ * Renders the sectioned form (Basic Info, Trials & dates, Officials, Judges, Fees, Entry limits, Venue, rules & features, Waitlist & draw, Premium)
  * using the EditPanel context for data and update callbacks.
  */
 

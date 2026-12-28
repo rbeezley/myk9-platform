@@ -11,7 +11,7 @@ import { useWizardStore } from '@/store/wizardStore';
 
 type Warn = { warning: (message: string) => void };
 
-const EDIT_HINT = 'Pick them in Edit show, Venue & policies.';
+const EDIT_HINT = 'Pick them in Edit show, Venue, rules & features.';
 
 /**
  * The source show this new show was cloned from, or null. Read from the draft itself, which

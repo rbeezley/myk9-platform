@@ -209,7 +209,7 @@ function AuthorizedShowManagementShell({
   const [seenEditParam, setSeenEditParam] = useState(editParam);
   if (editParam !== seenEditParam) {
     setSeenEditParam(editParam);
-    // A later arrival opens on the tab ITS link names (Details' "Venue & policies" link), or on
+    // A later arrival opens on the tab ITS link names (Details' "Venue, rules & features" link), or on
     // Basic Info when the link names none: a tab from an earlier load is a one-shot instruction,
     // not a standing preference.
     if (editParam === 'true') {

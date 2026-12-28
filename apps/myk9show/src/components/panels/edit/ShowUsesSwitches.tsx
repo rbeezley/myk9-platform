@@ -1,5 +1,5 @@
 /**
- * MYK9-1685: the "This show uses…" section of Edit show > Venue & policies (the own-premium switch
+ * MYK9-1685: the "This show uses…" section of Edit show > Venue, rules & features (the own-premium switch
  * is in Premium, `OwnPremiumSwitch`, MYK9-3661). The switches say
  * which optional tools this show runs; a secretary who never opens them gets the bare-minimum app.
  *

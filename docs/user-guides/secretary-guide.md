@@ -40,7 +40,7 @@ Open a show and you get **one row of six tabs**. Everything in this guide lives 
 |                                                                                        | **Tasks and notes**: show-specific reminders                 |
 |                                                                                        | **Incident log**: record incidents while fresh               |
 
-> **A tool you do not use can be switched off.** In **Edit show → Venue & policies**, the **This show uses…** switches hide **Self check-in**, **Access codes** and **Volunteers** from this menu. Nothing is deleted, and switching one back on brings the row back with its data. A new show starts with **Self check-in** and **Access codes** showing, and **Volunteers** hidden until you switch it on. See card 3.
+> **A tool you do not use can be switched off.** In **Edit show → Venue, rules & features**, the **This show uses…** switches hide **Self check-in**, **Access codes** and **Volunteers** from this menu. Nothing is deleted, and switching one back on brings the row back with its data. A new show starts with **Self check-in** and **Access codes** showing, and **Volunteers** hidden until you switch it on. See card 3.
 
 ### Your first show, if your club is new to myK9Show
 
@@ -133,17 +133,17 @@ _A practice show is not in search._ A show run by a practice (test or demo) club
 
 > **Watch:** [How to change a class's judge (1 min 22 s)](https://youtu.be/2Loklv39bVI)
 
-- **Edit show:** choose the **Edit show** button beside the show's name, on any tab of the show. The edit panel opens over the page you are on, as one page with a list of its sections (a **Jump to section** picker on a phone): **Basic Info**, **Trials & dates**, **Officials**, **Judges**, **Fees**, **Entry limits**, **Venue & policies**, **Waitlist & draw** and **Premium**.
+- **Edit show:** choose the **Edit show** button beside the show's name, on any tab of the show. The edit panel opens over the page you are on, as one page with a list of its sections (a **Jump to section** picker on a phone): **Basic Info**, **Trials & dates**, **Officials**, **Judges**, **Fees**, **Entry limits**, **Venue, rules & features**, **Waitlist & draw** and **Premium**.
   - **Entry limits:** every limit for the show in one place: the whole show, each judge on each day, each trial and each class. Leave a box empty for no limit. A judge's day left empty uses the number for each judge, each day. Changing judge limits needs a connection.
   - **Trials & dates:** one **Edit trial** button for each trial, which opens that trial's own panel, and **Move all trials** when the show has two or more.
   - **Venue details** (vet, emergency line, hospitals, hotels, campgrounds, places to eat, directions): your club saves them once for each venue, and the premium prints them. A club admin can choose **Open venue details** under **Premium** in **Edit show**, which opens the club's page in a new tab. Regenerate the premium afterward. If you are not a club admin, the card names who is.
   - The show's premium style (the look of the show page, premium list, entry blank, confirmation screen and confirmation email): choose **Change style** beside the style on the **Premium List** card on **Details**, under **Premium** in **Edit show**, or at the top of the show preview. All eight styles are shown, each with your show page and premium list to look at first. The style saves as soon as you choose it, from any of those places, including **Edit show**: closing or cancelling the panel does not undo it. If the show is already published, exhibitors keep seeing the old style until you publish again, and you are asked whether to publish now or later. Saving a style needs a connection.
 - There is one save: **Save Changes** at the bottom saves everything you changed on the page, switches included, and **Cancel** drops it all. A few actions act at once and keep their own button: adding a judge or a club waiver, **Change style**, generating or uploading a premium, **Move all trials**, and cancelling or refunding a show. If something cannot be saved, the panel stays open and says which part. A few settings depend on the entry dates or the location (day-of entries, the discount date, waitlist settings, the draw period and the map pin): when you change those dates or the location too, save them first, then change the setting.
-- **Venue & policies** holds, in order:
+- **Venue, rules & features** holds, in order:
   - **This show uses…** switches for the optional tools: **Exhibitor self check-in**, **Judges score on devices**, **Emailed before-trial packet**, **Volunteer tracking**. A club that never uses a tool can turn it off. A new show has self check-in, judges scoring on devices and the paper packet on, and volunteer tracking off, so switch on volunteer tracking if you want that row. **Exhibitor self check-in**, **Judges score on devices** and **Volunteer tracking** hide their row in **Show tools**. **Emailed before-trial packet** controls the packet myK9 emails the evening before each trial day, the reminder to print it, and the **Saved copy** section of the before-trial packet. (**We publish our own premium list**, which stops the premium list reminder, is at the top of **Premium**.) Nothing is deleted when you turn a tool off. **Exhibitor self check-in** needs a connection to change. In the week before the show, **Ready for show day** (see Getting ready for show day) may offer one quiet suggestion for a tool that is off, such as "Want judges to score on their phones?", with a **Turn it on** link to this section. The X beside it hides that suggestion on that device.
   - **Venue Map Pin**, **Venue Wi-Fi** (network name and password, printed on the armband labels) and the **Withdrawal Refund Policy** for this show. **Details** shows the address, Wi-Fi and withdrawal policy read only.
 
-  ![Edit show at Venue & policies, with the This show uses switches](../screenshots/S-25.png)
+  ![Edit show at Venue, rules & features, with the This show uses switches](../screenshots/S-25.png)
 
 - **Add a judge to the show:** open **Edit show**, then **Judges**. Judges already on the show are listed first, under **On this show**. Below them, search the judges qualified for the show's organization by name or judge number, and tick the one you want. Each judge on the show says how many classes they have, or **No classes assigned**, and **Assign judges to classes** opens **Show Desk** grouped by judge, with each class ready to tick. Edit show first asks you to confirm, because anything typed and not saved is lost. A judge with no qualification for that organization is not listed:
   - **Someone not in myK9Show yet,** on an AKC or UKC show: choose **Add a new judge**, fill in their first and last name, judge number and email, then **Add Judge**. That creates their record and qualification straight away.
@@ -471,7 +471,7 @@ Print it after entries close and again if anything changes. A catalog printed ea
 - **Which labels.** Pick a **Day**, or one **Dog**, or leave both on _Every dog_. **Only labels added since the last print** prints the labels you have not printed yet, plus any label whose details changed since, such as a corrected armband or handler name. A late entry does not mean a whole new sheet, but count on a few extra labels if you fixed anything.
 - **Label Size.** Pick the Avery label sheet you bought. Each choice shows how many labels fit on a sheet.
 - **Select Armbands to Print.** Tick **Early Entries**, **Day of Show Entries**, or both. For one or two dogs, type their numbers into **Specific Armbands**, for example `101, 105-110`.
-- **Include on Label.** Tick what to print on each label: **Dog's Call Name**, **Dog's Breed**, **Trial Date**, **Handler's Name**, **Show Access Code** and **Venue Wi-Fi** (the Wi-Fi line needs the show's Wi-Fi saved in **Edit show → Venue & policies**).
+- **Include on Label.** Tick what to print on each label: **Dog's Call Name**, **Dog's Breed**, **Trial Date**, **Handler's Name**, **Show Access Code** and **Venue Wi-Fi** (the Wi-Fi line needs the show's Wi-Fi saved in **Edit show → Venue, rules & features**).
 - _The label sheet picture._ If you are reusing a part-used sheet, tap the first unused label on the picture. The ones before it show as used and are skipped. A line under the picture says how many labels print and on how many pages.
 
 Print a first page on plain paper and hold it against a label sheet. If the labels do not line up, open **Printer Calibration** and adjust **Top Offset**, **Left Offset** or **Row Pitch**. The change is saved in that browser only.
@@ -649,7 +649,7 @@ A posted class also shows **Hide results**. It takes the class back out of exhib
 
 Exhibitors see no qualification, time, faults or placement for a class until you post it. There is no setting for this; every show works the same way.
 
-To keep a whole show's results private, turn on **Keep this show's results private** in **Edit show → Venue & policies → This show uses…**. Only each exhibitor (for their own dogs) and show staff then see results. Reports are unchanged.
+To keep a whole show's results private, turn on **Keep this show's results private** in **Edit show → Venue, rules & features → This show uses…**. Only each exhibitor (for their own dogs) and show staff then see results. Reports are unchanged.
 
 > If results are not appearing for exhibitors, check that the class is posted.
 

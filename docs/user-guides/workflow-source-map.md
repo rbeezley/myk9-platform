@@ -204,7 +204,7 @@ redirect:
 ### 17. Run the show desk on show day
 
 **Outcome:** Secretary or club admin handles check-in, scratches, and move-ups from one page; late entry and paper scoring are secretary-only.
-**Canonical route:** `/shows/:showId` (Show Desk, called Overview before November 2026; its tools are rows in the header **Actions** launcher, and `filterShowDeskTools` in `pages/secretary/showDeskToolSwitches.ts` hides Self check-in, Access codes and Volunteers while their **This show uses…** switch in Edit show → Venue & policies is off)
+**Canonical route:** `/shows/:showId` (Show Desk, called Overview before November 2026; its tools are rows in the header **Actions** launcher, and `filterShowDeskTools` in `pages/secretary/showDeskToolSwitches.ts` hides Self check-in, Access codes and Volunteers while their **This show uses…** switch in Edit show → Venue, rules & features is off)
 **Entry point:** The show's Show Desk tab, or Secretary Dashboard when show is live today
 **Source-map note:** Re-verified 2026-10-03 (MYK9-957). The Show Day tab is folded into Overview; `/shows/:id/show-day` redirects to the home and keeps its day, filter, focus and `?tool=`. The guides now say **Overview → Tools** and **Overview → click the class**.
 

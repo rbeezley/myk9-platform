@@ -81,7 +81,7 @@ describe('copyCloneWaiverPicks', () => {
     rpc.mockResolvedValue({ data: null, error: { code: 'XX000', message: 'boom' } });
     await copyCloneWaiverPicks('new-show', { warning });
     expect(warning).toHaveBeenCalledWith(
-      'The show was saved, but its club waivers could not be copied from the show you cloned. Pick them in Edit show, Venue & policies.'
+      'The show was saved, but its club waivers could not be copied from the show you cloned. Pick them in Edit show, Venue, rules & features.'
     );
   });
 });

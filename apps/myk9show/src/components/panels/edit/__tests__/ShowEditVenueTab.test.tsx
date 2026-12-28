@@ -1,6 +1,6 @@
 /**
  * IA-1 (MYK9-1296), moved by MYK9-1682: the venue pin, Wi-Fi, the per-show withdrawal policy and
- * refund-all live on the Edit show panel's "Venue & policies" tab, keyed on the show the route
+ * refund-all live on the Edit show panel's "Venue, rules & features" tab, keyed on the show the route
  * opened. They used to exist only on the unlinked /secretary/settings page (then the header
  * details panel), which read the store's `selectedShowId`.
  */
@@ -141,7 +141,7 @@ beforeEach(() => {
   db.entries = [];
 });
 
-describe('ShowEditVenueTab (Venue & policies)', () => {
+describe('ShowEditVenueTab (Venue, rules & features)', () => {
   it('renders the Wi-Fi card on the route show', async () => {
     renderTab();
     expect(await screen.findByText('Venue Wi-Fi')).toBeInTheDocument();
@@ -165,11 +165,11 @@ describe('ShowEditVenueTab (Venue & policies)', () => {
       );
     }
     render(<Panel />);
-    fireEvent.click(sectionButton('Venue & policies'));
+    fireEvent.click(sectionButton('Venue, rules & features'));
     fireEvent.change(await screen.findByLabelText('Network Name'), { target: { value: 'Draft' } });
 
     fireEvent.click(sectionButton('Basic Info'));
-    fireEvent.click(sectionButton('Venue & policies'));
+    fireEvent.click(sectionButton('Venue, rules & features'));
 
     expect(screen.getByLabelText('Network Name')).toHaveValue('Draft');
   });

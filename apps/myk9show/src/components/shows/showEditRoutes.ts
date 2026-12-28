@@ -60,7 +60,7 @@ export const SHOW_EDIT_FOCUS_TARGETS = {
   'entry-dates': 'show-entry-period',
   /** Premium: the "We publish our own premium list" switch. */
   'own-premium': 'show-uses-row-publishesOwnPremium',
-  /** Venue & policies: the Day-of entries card heading (MYK9-3150). */
+  /** Venue, rules & features: the Day-of entries card heading (MYK9-3150). */
   'day-of-entries': 'day-of-entries-heading',
   /** Entry limits: the show-wide entry limit field (MYK9-3654). */
   'show-entry-limit': 'maxTotalEntries',

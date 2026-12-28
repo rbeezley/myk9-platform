@@ -27,7 +27,7 @@ describe('getShowJudgesHref', () => {
     expect(href).toContain(`${SHOW_EDIT_TAB_PARAM}=judges`);
   });
 
-  it('opens the Edit panel on the Venue & policies tab', () => {
+  it('opens the Edit panel on the Venue, rules & features tab', () => {
     const href = getShowEditHref('show-1', 'venue');
     expect(href).toBe(`/shows/show-1?edit=true&${SHOW_EDIT_TAB_PARAM}=venue`);
     expect(normalizeShowEditTab('venue')).toBe('venue');
@@ -79,7 +79,7 @@ describe('focus deep links (MYK9-2836, MYK9-2837)', () => {
     expect(getShowEntryDatesHref('show-1')).toBe('/shows/show-1?edit=true&editFocus=entry-dates');
   });
 
-  it('opens Venue & policies at the "We publish our own premium list" switch', () => {
+  it('opens Venue, rules & features at the "We publish our own premium list" switch', () => {
     expect(getShowOwnPremiumHref('show-1')).toBe(
       '/shows/show-1?edit=true&editTab=premium&editFocus=own-premium'
     );

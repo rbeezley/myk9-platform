@@ -713,7 +713,7 @@
         "Browse",
         "Card",
         "Cash",
-        "Change in Venue & policies",
+        "Change in Venue, rules & features",
         "Check",
         "Club demo show",
         "Codes for judges and ringside phones",
@@ -8744,7 +8744,7 @@
         "Trial 2 · Sat, Feb 6, 2027 · Change day",
         "Trial 3 · Sat, Feb 6, 2027 · Change day",
         "Trial 4 · Sat, Feb 6, 2027 · Change day",
-        "Venue & policies",
+        "Venue, rules & features",
         "Waitlist & draw",
         "Entry limits"
       ]
@@ -8780,7 +8780,7 @@
         "show",
         "Starting Armband Number",
         "These fees will be used as defaults for each class and can be adjusted per class as needed: open a class and use its Fee and requirements tab, or pick several classes and Set entry fee.",
-        "Venue & policies",
+        "Venue, rules & features",
         "Waitlist & draw",
         "Entry limits"
       ]
@@ -8832,7 +8832,7 @@
         "Trial 4",
         "TRIALS",
         "Unlimited",
-        "Venue & policies",
+        "Venue, rules & features",
         "Waitlist & draw",
         "WHOLE SHOW"
       ]
@@ -8859,7 +8859,7 @@
         "Premium",
         "Save Changes",
         "show",
-        "Venue & policies",
+        "Venue, rules & features",
         "Waitlist & draw",
         "Entry limits"
       ]
@@ -8897,13 +8897,13 @@
         "StewardSelect Steward",
         "The club lists no committee yet.",
         "This show prints the club’s committee. Change it only if this show’s committee differs.",
-        "Venue & policies",
+        "Venue, rules & features",
         "Waitlist & draw",
         "Entry limits"
       ]
     },
     {
-      "screen": "edit show: Venue & policies",
+      "screen": "edit show: Venue, rules & features",
       "role": "secretary",
       "lines": [
         "+",
@@ -8977,7 +8977,7 @@
         "This show uses…",
         "Turn off what you do not need. Nothing is deleted; turn a tool back on any time.",
         "Using the default text. It follows the fields above and this show’s registry.",
-        "Venue & policies",
+        "Venue, rules & features",
         "Venue Map Pin",
         "Venue Wi-Fi",
         "Volunteer tracking",
@@ -9024,7 +9024,7 @@
         "show",
         "The most entries the waitlist holds across the whole show. Once it is full, nobody can join, including you. Blank means no limit. The premium states it.",
         "This card saves on its own with its Save button; you do not need to press Save for the show.",
-        "Venue & policies",
+        "Venue, rules & features",
         "Waitlist & draw",
         "Waitlist closes",
         "Waitlist closing time",
@@ -11139,7 +11139,7 @@
         "Trial 2 · Sat, Feb 6, 2027 · Change day",
         "Trial 3 · Sat, Feb 6, 2027 · Change day",
         "Trial 4 · Sat, Feb 6, 2027 · Change day",
-        "Venue & policies",
+        "Venue, rules & features",
         "Waitlist & draw",
         "Entry limits"
       ]
@@ -16155,7 +16155,7 @@
         "Browse",
         "Card",
         "Cash",
-        "Change in Venue & policies",
+        "Change in Venue, rules & features",
         "Check",
         "Club demo show",
         "Codes for judges and ringside phones",

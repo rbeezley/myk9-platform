@@ -727,7 +727,7 @@ describe('ShowManagementShell', () => {
     expect(screen.getByTestId('edit-panel-open')).toBeInTheDocument();
   });
 
-  it("opens the edit panel on the tab a later in-app link names (About's Venue & policies link)", () => {
+  it("opens the edit panel on the tab a later in-app link names (About's Venue, rules & features link)", () => {
     renderShell({}, '/shows/show-1', <InPageNavigator to="?edit=true&editTab=venue" />);
     fireEvent.click(screen.getByTestId('in-page-nav'));
     expect(screen.getByTestId('edit-panel-open')).toHaveAttribute('data-initial-tab', 'venue');

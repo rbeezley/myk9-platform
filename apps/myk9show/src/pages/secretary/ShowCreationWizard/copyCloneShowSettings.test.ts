@@ -171,7 +171,7 @@ describe('copyCloneShowSettings (MYK9-3271)', () => {
     await copyCloneShowSettings('new-show', { warning }, deps);
     expect(warning).toHaveBeenCalledTimes(1);
     expect(warning).toHaveBeenCalledWith(
-      "Self check-in and results privacy could not be copied from the show you cloned, so this show's results are not private yet. Set them in Edit show, Venue & policies."
+      "Self check-in and results privacy could not be copied from the show you cloned, so this show's results are not private yet. Set them in Edit show, Venue, rules & features."
     );
     expect(db.writes.map(write => write.payload)).toContainEqual({ accepts_day_of_entries: true });
   });
@@ -204,7 +204,7 @@ describe('copyCloneShowSettings (MYK9-3271)', () => {
     db.dayOfError = { code: '23514', message: 'refused', hint: 'close_not_event_day' };
     await copyCloneShowSettings('new-show', { warning }, deps);
     expect(warning).toHaveBeenCalledWith(
-      'Day-of entries were on for the show you cloned, but not for this one yet. Day-of entries need entries to close on the first trial day. Change the closing date in Entry Period, under Basic Info, first. Then turn them on in Edit show, Venue & policies.'
+      'Day-of entries were on for the show you cloned, but not for this one yet. Day-of entries need entries to close on the first trial day. Change the closing date in Entry Period, under Basic Info, first. Then turn them on in Edit show, Venue, rules & features.'
     );
   });
 
@@ -214,7 +214,7 @@ describe('copyCloneShowSettings (MYK9-3271)', () => {
     await copyCloneShowSettings('new-show', { warning }, deps);
     expect(db.writes).toEqual([]);
     expect(warning).toHaveBeenCalledWith(
-      'The show was saved, but its venue and policy settings could not be copied from the show you cloned. Set them in Edit show, Venue & policies.'
+      'The show was saved, but its venue and policy settings could not be copied from the show you cloned. Set them in Edit show, Venue, rules & features.'
     );
     expect(rpc).toHaveBeenCalledWith('get_club_waiver_library', { p_show_id: 'source-show' });
   });
@@ -224,7 +224,7 @@ describe('copyCloneShowSettings (MYK9-3271)', () => {
     db.updateFiltered = true;
     await copyCloneShowSettings('new-show', { warning }, deps);
     expect(warning).toHaveBeenCalledWith(
-      'The show was saved, but its venue and policy settings could not be copied from the show you cloned. Set them in Edit show, Venue & policies.'
+      'The show was saved, but its venue and policy settings could not be copied from the show you cloned. Set them in Edit show, Venue, rules & features.'
     );
   });
 
@@ -258,12 +258,12 @@ describe('warnCloneSettingsNeedConnection', () => {
     clonedDraft('source-show');
     warnCloneSettingsNeedConnection({ warning });
     expect(warning).toHaveBeenLastCalledWith(
-      'The venue and policy settings of the show you cloned can only be copied online. Set them in Edit show, Venue & policies.'
+      'The venue and policy settings of the show you cloned can only be copied online. Set them in Edit show, Venue, rules & features.'
     );
     rememberShowRequiresWaivers('source-show', true);
     warnCloneSettingsNeedConnection({ warning });
     expect(warning).toHaveBeenLastCalledWith(
-      'The venue and policy settings and club waivers of the show you cloned can only be copied online. Set them in Edit show, Venue & policies.'
+      'The venue and policy settings and club waivers of the show you cloned can only be copied online. Set them in Edit show, Venue, rules & features.'
     );
   });
 

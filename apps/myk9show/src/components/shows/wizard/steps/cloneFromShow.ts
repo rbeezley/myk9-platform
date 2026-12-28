@@ -172,7 +172,7 @@ function clonePin(show: Show): { latitude: number | null; longitude: number | nu
 }
 
 /**
- * MYK9-3271: the Venue & policies settings a clone copies once the new show exists. The wizard
+ * MYK9-3271: the Venue, rules & features settings a clone copies once the new show exists. The wizard
  * draft does not hold these `shows` and `show_visibility_settings` columns, so they are read
  * from the source show and written after the create, beside the club waivers
  * (copyCloneWaiverPicks). Dates are never copied: the withdrawal cutoff and the early-discount

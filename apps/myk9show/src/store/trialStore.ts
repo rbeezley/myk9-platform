@@ -79,6 +79,7 @@ export const useTrialStore = create<TrialStore>()((set, get) => ({
         imageUrl: trialData.image,
         registryId: trialData.registryId,
         timezone: trialData.timezone,
+        maxTotalEntries: trialData.maxTotalEntries ?? undefined,
         _version: 1,
         _lastModified: new Date(),
         _lastModifiedBy: userId,
@@ -158,6 +159,9 @@ export const useTrialStore = create<TrialStore>()((set, get) => ({
       if (updates.image !== undefined) replicatedUpdates.imageUrl = updates.image;
       if (updates.autoCompleteStaleClasses != null)
         replicatedUpdates.autoCompleteStaleClasses = updates.autoCompleteStaleClasses;
+      // MYK9-3672: null is "cleared"; an explicit undefined reaches the row as NULL.
+      if (updates.maxTotalEntries !== undefined)
+        replicatedUpdates.maxTotalEntries = updates.maxTotalEntries ?? undefined;
 
       if (currentReplicated) {
         await replicatedTrialsTable.updateTrial(id, {
@@ -191,6 +195,8 @@ export const useTrialStore = create<TrialStore>()((set, get) => ({
       if (updates.image !== undefined) definedUpdates.image = updates.image;
       if (updates.autoCompleteStaleClasses != null)
         definedUpdates.autoCompleteStaleClasses = updates.autoCompleteStaleClasses;
+      if (updates.maxTotalEntries !== undefined)
+        definedUpdates.maxTotalEntries = updates.maxTotalEntries;
       if (updates.timeStarted !== undefined) definedUpdates.timeStarted = updates.timeStarted;
       if (updates.timeEnded !== undefined) definedUpdates.timeEnded = updates.timeEnded;
 

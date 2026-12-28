@@ -37,4 +37,24 @@ describe('trialStore.updateTrial actual times', () => {
     expect(updates).toHaveProperty('actualStartTime', undefined);
     expect(updates).toHaveProperty('actualEndTime', undefined);
   });
+
+  it('sets and clears the entry limit, and leaves it alone when not sent (MYK9-3672)', async () => {
+    const update = vi.mocked(replicatedTrialsTable.updateTrial);
+    update.mockClear();
+    useTrialStore.setState({
+      trials: [{ id: 't1', name: 'Saturday', maxTotalEntries: 40 } as unknown as SyncableTrial],
+    });
+    const { updateTrial } = useTrialStore.getState();
+
+    await updateTrial('t1', { maxTotalEntries: 60 }, 'u1');
+    expect(useTrialStore.getState().trials[0]!.maxTotalEntries).toBe(60);
+    await updateTrial('t1', { maxTotalEntries: null }, 'u1');
+    expect(useTrialStore.getState().trials[0]!.maxTotalEntries).toBeNull();
+    await updateTrial('t1', { name: 'Sunday' }, 'u1');
+
+    const sent = update.mock.calls.map(([, updates]) => updates);
+    expect(sent[0]).toHaveProperty('maxTotalEntries', 60);
+    expect(sent[1]).toHaveProperty('maxTotalEntries', undefined);
+    expect(sent[2]).not.toHaveProperty('maxTotalEntries');
+  });
 });

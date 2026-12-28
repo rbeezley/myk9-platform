@@ -60,6 +60,8 @@ export interface WizardTrial {
   startTimeDraft?: string | undefined;
   eventNumber: string;
   trialType?: string | undefined;
+  /** This trial's own entry limit (MYK9-3672); absent means no limit. */
+  entryLimit?: number | undefined;
   classes: Array<{
     templateId: string;
     customizations: Record<string, unknown>;

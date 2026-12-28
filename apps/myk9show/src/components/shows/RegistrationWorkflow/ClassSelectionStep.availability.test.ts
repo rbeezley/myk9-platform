@@ -32,12 +32,22 @@ describe('isAvailabilityUnreadable', () => {
 describe('buildAvailabilityMap', () => {
   it('indexes rows by class id', () => {
     const map = buildAvailabilityMap([
-      { classId: 'a', isFull: true, waitlistCount: 2, allowsWaitlist: true },
+      { classId: 'a', isFull: true, waitlistCount: 2, allowsWaitlist: true, trialRemaining: 0 },
       { classId: 'b', isFull: false, waitlistCount: 0, allowsWaitlist: false },
     ]);
 
-    expect(map.get('a')).toEqual({ isFull: true, waitlistCount: 2, allowsWaitlist: true });
-    expect(map.get('b')).toEqual({ isFull: false, waitlistCount: 0, allowsWaitlist: false });
+    expect(map.get('a')).toEqual({
+      isFull: true,
+      waitlistCount: 2,
+      allowsWaitlist: true,
+      trialFull: true,
+    });
+    expect(map.get('b')).toEqual({
+      isFull: false,
+      waitlistCount: 0,
+      allowsWaitlist: false,
+      trialFull: false,
+    });
   });
 
   it('returns an empty map for no rows, so lookups miss rather than reporting "open"', () => {

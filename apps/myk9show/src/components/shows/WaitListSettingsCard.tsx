@@ -207,8 +207,8 @@ export function WaitListSettingsCard({ showId }: WaitListSettingsCardProps) {
             label="Allow waitlists"
             help={
               allowWaitlists
-                ? "When a class or a judge's day is full, new entries join the waitlist. A class set on its own in Edit class keeps its own setting."
-                : "When a class or a judge's day is full, new entries are turned away. A class set on its own in Edit class keeps its own setting."
+                ? "When a class, a trial or a judge's day is full, new entries join the waitlist. A class set on its own in Edit class keeps its own setting."
+                : "When a class, a trial or a judge's day is full, new entries are turned away. A class set on its own in Edit class keeps its own setting."
             }
             checked={allowWaitlists}
             onCheckedChange={checked => stage(() => setAllowWaitlists(checked))}

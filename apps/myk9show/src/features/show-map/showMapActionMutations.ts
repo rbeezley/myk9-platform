@@ -12,8 +12,8 @@ import {
   updateReplicatedDayOfScratch,
 } from '@/services/show-day/checkInStatus';
 import { logReplicatedEntryStatusChange } from '@/services/show-day/entryStatusAudit';
+import { seatsTakenOnDevice, trialSpotsLeftOnDevice } from '@/services/show-day/seatsOnDevice';
 import { generateUUID } from '@/utils/idUtils';
-import { SEAT_HOLDING_ENTRY_STATUSES } from '@/utils/waitlistCountSelectors';
 import { isEligibleMoveUpTarget } from '@/utils/moveUpEligibility';
 import { isClassClosedToChange } from '@/utils/changeClassTargets';
 import { reverseShowMapMoveUp } from './moveUpSupersession';
@@ -371,16 +371,31 @@ export async function moveUpShowMapEntry({
   // INTENT: This is an offline-first local capacity guard. It can under-count if
   // the replica is incomplete; server sync/conflict review remains the backstop
   // for concurrent move-ups or stale devices.
-  // It counts the seats the server's capacity gate counts (MYK9-754).
-  // MYK9-3139: moves saved offline into this class hold their seats before any pull shows them.
-  const acceptedCount =
-    targetEntries.filter(entry => {
-      if (entry.deletedAt ?? entry.deleted_at) return false;
-      return SEAT_HOLDING_ENTRY_STATUSES.has(entry.entryStatus ?? entry.entry_status ?? '');
-    }).length + (await replicatedEntriesTable.countPendingMovesInto(targetClassId));
+  const pendingMoves = await replicatedEntriesTable.pendingMoveTargets();
+  const acceptedCount = seatsTakenOnDevice([targetClassId], targetEntries, pendingMoves);
   const limit = targetClass.maxEntries ?? 999;
   if (acceptedCount >= limit) {
     throw new MoveUpRpcError('refused', `${targetClass.name} is full.`);
+  }
+  // MYK9-3672: a change into another trial needs a spot there; one inside a trial keeps its own.
+  const targetTrialId = targetClass.trialId ?? targetClass.trial_id ?? null;
+  if (targetTrialId && targetTrialId !== sourceTrialId) {
+    const targetTrial = await replicatedTrialsTable.getTrialById(targetTrialId);
+    if (targetTrial?.maxTotalEntries) {
+      const trialClasses = await replicatedClassesTable.getClassesByTrial(targetTrialId);
+      const trialEntries = await Promise.all(
+        trialClasses.map(cls => replicatedEntriesTable.getEntriesByClass(cls.id))
+      );
+      const left = trialSpotsLeftOnDevice(
+        targetTrial,
+        trialClasses,
+        trialEntries.flat(),
+        pendingMoves
+      );
+      if (left === 0) {
+        throw new MoveUpRpcError('refused', `${targetTrial.name || 'That trial'} is full.`);
+      }
+    }
   }
 
   const previousEntryStatus =

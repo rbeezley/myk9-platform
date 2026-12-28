@@ -222,6 +222,7 @@ TEST_FILES=(
   "$TEST_DIR/myk9_2685_one_waitlist_path_test.sql"
   "$TEST_DIR/myk9_3059_waitlist_limit_and_close_test.sql"
   "$TEST_DIR/myk9_3355_show_total_entry_limit_test.sql"
+  "$TEST_DIR/myk9_3672_trial_entry_limit_test.sql"
   "$TEST_DIR/myk9_3368_public_show_fullness_test.sql"
   "$TEST_DIR/myk9_3077_manager_waitlist_state_test.sql"
   "$TEST_DIR/sign_in_email_invariant_test.sql"

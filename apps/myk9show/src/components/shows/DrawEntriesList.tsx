@@ -51,6 +51,9 @@ export function DrawEntriesList({
     else groups.set(entry.classId, [entry]);
   }
   const judgesShared = [...groups.keys()].some(id => availability.get(id)?.judgeId);
+  const limitedTrials = new Map(
+    classes.filter(c => typeof c.trialRemaining === 'number').map(c => [c.trialId, c])
+  );
   const showRemaining = classes.find(c => (c.showRemaining ?? null) !== null)?.showRemaining;
 
   return (
@@ -61,6 +64,12 @@ export function DrawEntriesList({
           by every class.
         </p>
       )}
+      {[...limitedTrials.values()].map(({ trialId, trialName, trialRemaining }) => (
+        <p key={trialId} className="text-sm">
+          {trialName} has room for {plural(trialRemaining ?? 0, 'more entry', 'more entries')},
+          shared by its classes.
+        </p>
+      ))}
       {[...groups].map(([classId, rows]) => {
         const first = rows[0]!;
         const info = availability.get(classId);

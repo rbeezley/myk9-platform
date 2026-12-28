@@ -117,7 +117,13 @@ export const WizardStepContent: React.FC<WizardStepContentProps> = ({
         />
       );
     case WIZARD_STEP.LIMITS:
-      return <LimitsStep {...stepProps} trialView={trialView} />;
+      return (
+        <LimitsStep
+          {...stepProps}
+          trialView={trialView}
+          setsTrialLimits={editMode?.mode !== 'add-classes'}
+        />
+      );
     case WIZARD_STEP.REVIEW:
       return (
         <ReviewStep

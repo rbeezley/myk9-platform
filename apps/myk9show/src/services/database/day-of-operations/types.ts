@@ -48,6 +48,8 @@ export interface ClassWithCapacity {
   trial_id: string;
   accepted_count: number;
   available_spots: number;
+  /** Spots left in the trial under its own limit (MYK9-3672); null when it has none. */
+  trial_available_spots?: number | null;
   // Structured class identity — used to constrain move-up targets to the same
   // element and a strictly higher level (see getAvailableMoveUpTargets).
   element: string | null;

@@ -55,4 +55,15 @@ describe('trialStore.addTrial — timezone write path (MYK9-831)', () => {
       expect.objectContaining({ timezone: undefined })
     );
   });
+
+  it("carries a trial's own entry limit, and none as undefined (MYK9-3672)", async () => {
+    const add = (maxTotalEntries: number | null) =>
+      useTrialStore.getState().addTrial({ ...BASE_INPUT, maxTotalEntries }, 'user-1');
+    await add(60);
+    await add(null);
+
+    expect(replicationMocks.createTrial.mock.calls.map(([trial]) => trial.maxTotalEntries)).toEqual(
+      [60, undefined]
+    );
+  });
 });

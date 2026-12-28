@@ -106,6 +106,8 @@ interface TrialSectionProps {
   judgeSummary?: string | null | undefined;
   isExpanded: boolean;
   onToggle: () => void;
+  /** MYK9-3672: said whether the section is open or closed. */
+  notice?: React.ReactNode;
   /** MYK9-3092: the copy buttons, shown under the header when the section is open. */
   actions?: React.ReactNode;
   children: React.ReactNode;
@@ -120,6 +122,7 @@ export const TrialSection: React.FC<TrialSectionProps> = ({
   judgeSummary = null,
   isExpanded,
   onToggle,
+  notice,
   actions,
   children,
 }) => {
@@ -174,6 +177,7 @@ export const TrialSection: React.FC<TrialSectionProps> = ({
           {selectedCount} new
         </span>
       </button>
+      {notice}
       {isExpanded && actions}
       {isExpanded && <div className="myk9-class-list mt-2">{children}</div>}
     </div>

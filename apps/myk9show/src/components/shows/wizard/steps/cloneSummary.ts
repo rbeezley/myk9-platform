@@ -111,6 +111,8 @@ export const CLONE_TRIAL_FIELD_RULES: Record<TrialKey, FieldRule> = {
   eventNumber: { kind: 'cleared', label: 'Event numbers' },
   // A cloned trial is never marked as wizard-added (MYK9-3046): it is hers to keep.
   autoAdded: { kind: 'handled' },
+  // Limits are set per show, like the class and judge limits a clone also leaves blank.
+  entryLimit: { kind: 'handled' },
 };
 
 /** Whether a copied value is worth listing: blank, zero and false carry nothing to mention. */

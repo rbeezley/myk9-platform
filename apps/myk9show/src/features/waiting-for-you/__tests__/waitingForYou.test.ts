@@ -190,6 +190,7 @@ describe('findOpenWaitlistSpots', () => {
       classes: [cls({ maxEntries: 8 })],
       waitlist: [wl('w2'), wl('w1')],
       judgeDays: [day()],
+      trialSpotsLeft: null,
     });
     expect(result.count).toBe(1);
     expect(result.rows[0]).toMatchObject({ classId: 'c1', reason: 'open', spotsOpen: 3 });
@@ -201,6 +202,7 @@ describe('findOpenWaitlistSpots', () => {
       classes: [cls({ maxEntries: 20 })],
       waitlist: [wl('w1')],
       judgeDays: [day({ confirmedCount: 10, availableSpots: 0 })],
+      trialSpotsLeft: null,
     });
     expect(result.count).toBe(0);
     expect(result.rows).toEqual([]);
@@ -215,6 +217,7 @@ describe('findOpenWaitlistSpots', () => {
       classes: [cls({ maxEntries: 5, seatHoldingCount: 5 })],
       waitlist: [wl('w1')],
       judgeDays: [day()],
+      trialSpotsLeft: null,
     });
     expect(result.count).toBe(0);
     expect(result.classes[0]?.reason).toBe('class-full');
@@ -226,6 +229,7 @@ describe('findOpenWaitlistSpots', () => {
       classes: [cls({ maxEntries: 6, seatHoldingCount: 6 })],
       waitlist: [wl('w1', { status: 'offered' }), wl('w2')],
       judgeDays: [day({ confirmedCount: 6, availableSpots: 4 })],
+      trialSpotsLeft: null,
     });
     expect(result.count).toBe(0);
     expect(result.classes[0]?.reason).toBe('offers-cover-spots');
@@ -241,6 +245,7 @@ describe('findOpenWaitlistSpots', () => {
         wl('w3', { dogId: 'rex' }),
       ],
       judgeDays: [day()],
+      trialSpotsLeft: null,
     });
     expect(result.rows[0]?.nextInLine?.dogId).toBe('rex');
   });
@@ -250,24 +255,32 @@ describe('findOpenWaitlistSpots', () => {
       classes: [cls()],
       waitlist: [wl('w1')],
       judgeDays: null,
+      trialSpotsLeft: null,
     });
     expect(result.count).toBe(0);
-    expect(result.classes[0]?.reason).toBe('judge-day-unknown');
+    expect(result.classes[0]?.reason).toBe('limits-unknown');
   });
 
   it('flags unknown, so a caller never shows a zero for figures that are not loaded', () => {
     const waitlist = [wl('w1')];
-    expect(findOpenWaitlistSpots({ classes: [cls()], waitlist, judgeDays: null }).unknown).toBe(
-      true
-    );
-    expect(findOpenWaitlistSpots({ classes: [cls()], waitlist, judgeDays: [day()] }).unknown).toBe(
-      false
-    );
+    expect(
+      findOpenWaitlistSpots({ classes: [cls()], waitlist, judgeDays: null, trialSpotsLeft: null })
+        .unknown
+    ).toBe(true);
+    expect(
+      findOpenWaitlistSpots({
+        classes: [cls()],
+        waitlist,
+        judgeDays: [day()],
+        trialSpotsLeft: null,
+      }).unknown
+    ).toBe(false);
     expect(
       findOpenWaitlistSpots({
         classes: [cls({ maxEntries: 5, seatHoldingCount: 5 })],
         waitlist,
         judgeDays: [day()],
+        trialSpotsLeft: null,
       }).unknown
     ).toBe(false);
   });
@@ -278,6 +291,7 @@ describe('findOpenWaitlistSpots', () => {
       classes: [cls({ maxEntries: 5, seatHoldingCount: 6 })],
       waitlist: [wl('w1', { status: 'offered' }), wl('w2')],
       judgeDays: [day()],
+      trialSpotsLeft: null,
     });
     expect(result.classes[0]?.reason).toBe('class-full');
   });
@@ -287,6 +301,7 @@ describe('findOpenWaitlistSpots', () => {
       classes: [cls()],
       waitlist: [wl('w1', { status: 'offered' }), wl('w2')],
       judgeDays: [day({ confirmedCount: 11, availableSpots: -1 })],
+      trialSpotsLeft: null,
     });
     expect(result.classes[0]?.reason).toBe('judge-day-full');
   });
@@ -296,8 +311,64 @@ describe('findOpenWaitlistSpots', () => {
       classes: [cls(), cls({ id: 'c2', name: 'Empty' })],
       waitlist: [wl('w1')],
       judgeDays: [],
+      trialSpotsLeft: null,
     });
     expect(result.rows.map(row => row.classId)).toEqual(['c1']);
     expect(result.classes.map(state => state.classId)).toEqual(['c1']);
+  });
+});
+
+describe('findOpenWaitlistSpots with a trial limit (MYK9-3672)', () => {
+  const spotClass = (id: string, seatHoldingCount: number): WaitlistSpotClass => ({
+    id,
+    name: id,
+    trialId: 't1',
+    trialName: 'Saturday Trial 1',
+    trialMaxEntries: 10,
+    maxEntries: null,
+    seatHoldingCount,
+  });
+  const waiting: WaitlistSpotEntry = {
+    id: 'w1',
+    classId: 'Interior',
+    dogId: 'd1',
+    status: 'waiting',
+    position: 1,
+  };
+  const find = (
+    elsewhere: number,
+    waitlist = [waiting],
+    left: ReadonlyMap<string, number> | null = new Map([['t1', Math.max(0, 6 - elsewhere)]])
+  ) =>
+    findOpenWaitlistSpots({
+      classes: [spotClass('Interior', 4), spotClass('Buried', elsewhere)],
+      waitlist,
+      judgeDays: [],
+      trialSpotsLeft: left,
+    }).classes[0]!;
+
+  it('offers no spot while the trial is full, naming the trial', () => {
+    expect(find(6)).toMatchObject({
+      reason: 'trial-full',
+      spotsOpen: 0,
+      explanation: 'Saturday Trial 1 is full, so Interior cannot take another dog.',
+    });
+  });
+
+  it('offers only what the trial has left', () => {
+    expect(find(5)).toMatchObject({ reason: 'open', spotsOpen: 1 });
+  });
+
+  it('knows when an open offer holds the last trial spot', () => {
+    const offer = { ...waiting, id: 'w0', dogId: 'd0', status: 'offered', position: 0 };
+    expect(find(6, [offer, waiting]).reason).toBe('offers-cover-spots');
+  });
+
+  it('counts a spot someone is holding at checkout, which only the server knows', () => {
+    expect(find(5, [waiting], new Map([['t1', 0]])).reason).toBe('trial-full');
+  });
+
+  it("offers no spot until the trial's figures are read", () => {
+    expect(find(5, [waiting], null)).toMatchObject({ reason: 'limits-unknown', spotsOpen: 0 });
   });
 });

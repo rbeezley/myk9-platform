@@ -77,3 +77,27 @@ describe('describeBlockedCheckout', () => {
     );
   });
 });
+
+describe('a full trial (MYK9-3672)', () => {
+  const names = new Map([['t1', 'Saturday Trial 1']]);
+
+  it('names the trial, or says "This trial" when its name is not loaded', () => {
+    const reason = { kind: 'trial', trialId: 't1', spotsLeft: 0 } as const;
+    expect(describeCartFullReason(reason, undefined, names)).toBe(
+      'Saturday Trial 1 is full right now.'
+    );
+    expect(describeCartFullReason(reason)).toBe('This trial is full right now.');
+  });
+
+  it('says how many spots the cart itself used up', () => {
+    expect(
+      describeCartFullReason(
+        { kind: 'trial', trialId: 't1', spotsLeft: 1, takenByCart: true },
+        undefined,
+        names
+      )
+    ).toBe(
+      'Saturday Trial 1 has only 1 entry spot left right now, and earlier entries in your cart take it.'
+    );
+  });
+});

@@ -40,7 +40,7 @@ describe('Edit Trial as one page', () => {
     expect(await screen.findByLabelText(/Trial Name/)).toBeInTheDocument();
     expect(screen.getByLabelText('Actual Start')).toBeInTheDocument();
     expect(screen.getByLabelText('Image URL')).toBeInTheDocument();
-    expect(sectionNames()).toEqual(['Basic Info', 'Scheduling', 'Advanced']);
+    expect(sectionNames()).toEqual(['Basic Info', 'Scheduling', 'Entry limit', 'Advanced']);
 
     await user.click(sectionButton('Advanced'));
     expect(currentSectionName()).toBe('Advanced');

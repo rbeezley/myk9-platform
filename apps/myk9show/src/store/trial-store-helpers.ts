@@ -130,6 +130,7 @@ export function replicatedToTrial(replicated: ReplicatedTrial): SyncableTrial {
     // read the real timezone (not 'America/New_York') and registry-aware copy (not AKC).
     timezone: replicated.timezone ?? null,
     registryId: replicated.registryId ?? null,
+    maxTotalEntries: replicated.maxTotalEntries ?? null,
     ...(replicated.autoCompleteStaleClasses !== undefined && {
       autoCompleteStaleClasses: replicated.autoCompleteStaleClasses,
     }),

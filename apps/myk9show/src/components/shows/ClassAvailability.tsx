@@ -50,8 +50,12 @@ function getAvailabilityBadge(classData: ClassAvailabilityData) {
     );
   }
 
-  // MYK9-3355: a class with no limit of its own still shares a show's total limit.
-  if (classData.entryLimit === 0 && typeof classData.showRemaining !== 'number') {
+  // A class with no limit of its own still shares a trial's (MYK9-3672) or show's (MYK9-3355).
+  if (
+    classData.entryLimit === 0 &&
+    typeof classData.showRemaining !== 'number' &&
+    typeof classData.trialRemaining !== 'number'
+  ) {
     return <Badge className="bg-muted/50 text-muted-foreground border-muted">No limit</Badge>;
   }
 

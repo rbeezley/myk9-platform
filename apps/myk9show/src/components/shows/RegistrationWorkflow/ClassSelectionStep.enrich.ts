@@ -85,18 +85,23 @@ export function enrichElementGroups(
           allowsWaitlist: avail.allowsWaitlist,
           // A "Full" badge with no explanation is a dead end; the sentence comes from the
           // server's own payload (MYK9-515).
-          fullReason: avail.countedOnDevice
-            ? avail.isFull
-              ? LOOKS_FULL_ON_DEVICE
-              : null
-            : avail.filledByThisEntry
-              ? filledByThisEntryReason(avail.allowsWaitlist)
-              : buildFullChipReason({
-                  classId: l.classId,
-                  availability: ctx.availabilityClasses,
-                  secretaryContact: ctx.secretaryContact,
-                  forStaff: !ctx.isOwnAddress,
-                }),
+          // One note above the trial says it for every class (MYK9-3672, TrialFullNote).
+          isTrialFull: avail.trialFull,
+          isCountedOnDevice: avail.countedOnDevice,
+          fullReason: avail.trialFull
+            ? null
+            : avail.countedOnDevice
+              ? avail.isFull
+                ? LOOKS_FULL_ON_DEVICE
+                : null
+              : avail.filledByThisEntry
+                ? filledByThisEntryReason(avail.allowsWaitlist)
+                : buildFullChipReason({
+                    classId: l.classId,
+                    availability: ctx.availabilityClasses,
+                    secretaryContact: ctx.secretaryContact,
+                    forStaff: !ctx.isOwnAddress,
+                  }),
         }),
       };
     }),

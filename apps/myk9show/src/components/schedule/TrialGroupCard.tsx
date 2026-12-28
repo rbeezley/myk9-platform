@@ -18,6 +18,7 @@ export function TrialGroupCard({
   triggerId,
   leading,
   actions,
+  meter,
   compact = false,
   divided = false,
   children,
@@ -32,6 +33,8 @@ export function TrialGroupCard({
   leading?: ReactNode;
   /** After the trigger, the trial's menu. */
   actions?: ReactNode;
+  /** Under the heading, open or closed: the trial's entry limit bar (MYK9-3672). */
+  meter?: ReactNode;
   /** Tighter header and padding with the summary beside the label (ringside "Your ring"). */
   compact?: boolean;
   /** Rows are hairline-divided lines in one white surface, not cards in a card (Show Desk, MYK9-2968). */
@@ -50,7 +53,7 @@ export function TrialGroupCard({
         )}
       >
         {/* One row at every width: the trial menu stays in the top-right corner (MYK9-1727). */}
-        <div className="flex items-start border-b">
+        <div className={cn('flex items-start', !meter && 'border-b')}>
           {leading}
           <CollapsibleTrigger
             id={triggerId}
@@ -78,6 +81,7 @@ export function TrialGroupCard({
           </CollapsibleTrigger>
           {actions && <div className="flex shrink-0 items-center px-1 pt-1.5">{actions}</div>}
         </div>
+        {meter && <div className="border-b px-4 pb-3">{meter}</div>}
         {/* Clip, not hidden, for the same reason as the card above. */}
         <CollapsibleContent className="overflow-clip [&>div]:p-0">
           <div

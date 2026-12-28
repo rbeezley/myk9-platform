@@ -253,19 +253,18 @@ export class ReplicatedEntriesTable extends ReplicatedEntriesWithdraw {
   }
 
   /**
-   * Saved class changes into a class whose new row no pull has brought yet: each holds a seat
-   * the server will give it, so the capacity guard counts them (the server does not enforce
+   * The class each saved class change goes into, while no pull has brought its new row: each holds a
+   * seat the server will give it, so the capacity guard counts them (the server does not enforce
    * the limit). Best effort, like the guard itself (see the INTENT note in
    * `moveUpShowMapEntry`): once a change uploads it stops counting until the pull brings the
    * new row, so a move made in that window can overbook a class by a seat (owner accepted,
    * 2026-12-16).
    */
-  async countPendingMovesInto(classId: string): Promise<number> {
+  async pendingMoveTargets(): Promise<string[]> {
     const pending = await this.mutationManager?.getPendingMutationsForTable(this.getTableName());
-    return (pending ?? []).filter(
-      mutation =>
-        mutation.rpc?.name === MOVE_UP_ENTRY_RPC && mutation.rpc.args?.p_target_class_id === classId
-    ).length;
+    return (pending ?? [])
+      .filter(mutation => mutation.rpc?.name === MOVE_UP_ENTRY_RPC)
+      .map(mutation => String(mutation.rpc?.args?.p_target_class_id));
   }
 
   /**

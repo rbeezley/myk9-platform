@@ -3,7 +3,7 @@
  *
  * The show's "Require club waivers" setting and the club's waiver library, in the Edit show
  * panel's Venue & policies tab beside the other entry rules (Richard, 2026-12-15: picked in the
- * show's settings, saved right away, like Day-of entries). Off by default: a show with no picks
+ * show's settings, written by Save Changes like the other switches, MYK9-3697). Off by default: a show with no picks
  * keeps only the registry's entry agreement. Hidden until every entry path enforces waivers.
  *
  * The library is the club's: a waiver written once is offered at every show of that club. Retire
@@ -15,6 +15,7 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
+import { useStagedCard } from '@/components/panels/edit/stagedCards';
 import { useIsOnline } from '@/hooks/useNetworkStatus';
 import { waiverStatusLine, type LibraryWaiver } from '@/features/waivers/clubWaiverLibrary';
 import { ClubWaiverEditor } from './ClubWaiverEditor';
@@ -35,6 +36,33 @@ export function ClubWaiversCard({ showId }: { showId: string }) {
   const [editingState, setEditing] = useState<Editing>(null);
   const [pickError, setPickError] = useState<string | null>(null);
   const [opening, setOpening] = useState(false);
+  // MYK9-3697: the picks as ticked here, written by Save Changes. Null shows the saved ones.
+  const [draft, setDraft] = useState<string[] | null>(null);
+  const saved = data?.waivers.filter(w => w.requiredHere).map(w => w.waiverId) ?? [];
+  const picked = draft ?? saved;
+  const on = picked.length > 0 || wantOn;
+  // Switched on with nothing ticked would save as off, so Save waits for a tick.
+  const missingPick = wantOn && picked.length === 0;
+  const dirty =
+    !!data?.available &&
+    (missingPick ||
+      picked.length !== saved.length ||
+      picked.some(waiverId => !saved.includes(waiverId)));
+  const { cardRef } = useStagedCard({
+    dirty,
+    label: 'Club waivers',
+    problem: missingPick ? NO_WAIVER_TICKED_TEXT : null,
+    save: async () => {
+      setPickError(null);
+      try {
+        await library.picks.mutateAsync(picked);
+        setDraft(null);
+      } catch (err) {
+        setPickError(clubWaiverErrorText(err, "Couldn't save that change. Try again."));
+        throw err;
+      }
+    },
+  });
 
   if (!data) {
     if (!isError) return null;
@@ -56,14 +84,12 @@ export function ClubWaiversCard({ showId }: { showId: string }) {
   }
   if (!data.available) return null;
 
-  const picked = data.waivers.filter(waiver => waiver.requiredHere).map(waiver => waiver.waiverId);
   // An editor whose waiver is gone or retired since (another manager) closes rather than leaving
   // every Edit and Add disabled with nothing on screen to cancel.
   const editing =
     editingState?.kind === 'edit' && !isEditable(data.waivers, editingState.waiverId)
       ? null
       : editingState;
-  const on = picked.length > 0 || wantOn;
   const busy = !isOnline || library.picks.isPending;
   const canEdit = data.canEditLibrary && !!data.clubId;
   const retiredHidden = data.waivers.filter(waiver => waiver.retired && !waiver.requiredHere);
@@ -71,23 +97,16 @@ export function ClubWaiversCard({ showId }: { showId: string }) {
     waiver => !waiver.retired || waiver.requiredHere || showRetired
   );
 
-  const savePicks = (next: string[]) => {
-    setPickError(null);
-    library.picks.mutate(next, {
-      onError: err =>
-        setPickError(clubWaiverErrorText(err, "Couldn't save that change. Try again.")),
-    });
-  };
-
   const toggle = (checked: boolean) => {
     setWantOn(checked);
-    if (!checked && picked.length > 0) savePicks([]);
+    // Back on after switching off brings the saved ticks back.
+    setDraft(checked ? (draft?.length ? draft : null) : []);
   };
 
   const pick = (waiver: LibraryWaiver, checked: boolean) => {
     // Unticking the last waiver keeps the list open and says what is missing.
     setWantOn(true);
-    savePicks(
+    setDraft(
       checked
         ? [...picked, waiver.waiverId]
         : picked.filter(waiverId => waiverId !== waiver.waiverId)
@@ -116,7 +135,7 @@ export function ClubWaiversCard({ showId }: { showId: string }) {
   };
 
   return (
-    <Card>
+    <Card ref={cardRef}>
       <CardHeader>
         <CardTitle>Club waivers</CardTitle>
         <CardDescription>
@@ -159,6 +178,7 @@ export function ClubWaiversCard({ showId }: { showId: string }) {
                   <WaiverRow
                     key={waiver.waiverId}
                     waiver={waiver}
+                    checked={picked.includes(waiver.waiverId)}
                     disabled={busy || (waiver.retired && !waiver.requiredHere)}
                     canEdit={canEdit && !waiver.retired && editing === null && isOnline && !opening}
                     onPick={checked => pick(waiver, checked)}
@@ -227,12 +247,15 @@ function isEditable(waivers: readonly LibraryWaiver[], waiverId: string): boolea
 
 function WaiverRow({
   waiver,
+  checked,
   disabled,
   canEdit,
   onPick,
   onEdit,
 }: {
   waiver: LibraryWaiver;
+  /** Ticked here, saved or not. */
+  checked: boolean;
   disabled: boolean;
   canEdit: boolean;
   onPick: (checked: boolean) => void;
@@ -244,7 +267,7 @@ function WaiverRow({
       <Checkbox
         id={`${ids}-pick`}
         className="mt-1"
-        checked={waiver.requiredHere}
+        checked={checked}
         disabled={disabled}
         aria-describedby={`${ids}-status`}
         onCheckedChange={checked => onPick(checked === true)}

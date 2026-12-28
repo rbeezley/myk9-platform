@@ -27,6 +27,11 @@ export interface UseReportDataOptions {
    * Required so a new print path has to answer.
    */
   catalogNumbers: boolean;
+  /**
+   * MYK9-3693: true when this caller can print results or money (`reportNeedsSavedCopy`).
+   * Required so a new print path has to answer.
+   */
+  needsSavedCopy: boolean;
 }
 
 /**
@@ -35,9 +40,9 @@ export interface UseReportDataOptions {
  * default `networkMode: 'online'` PAUSES a query offline without ever calling
  * it, so on a cold offline load the replica was never read and every report
  * was refused although the rows were on the device. 'always' lets the read run;
- * a replica that has never synced still cannot pass for an empty report,
- * because the read services verify an empty local result online and fail when
- * they cannot (`errorOnOnlineVerificationFailure`), which surfaces as `error`.
+ * a replica that has never synced still cannot pass for an empty report: the
+ * read verifies it online, and a `needsSavedCopy` caller refuses the online
+ * rows, which surfaces as `error`.
  * Same shape as useAtShowClassList / useHasAnyEntryForShow.
  */
 const REPLICA_READ_OPTIONS = {
@@ -51,15 +56,17 @@ export { hydrateHandlerJuniorProfilesForTest } from './reportEntryHydration';
  * Fetches trials, classes, and entries for report generation.
  * Show data comes from the store (already loaded via replication).
  */
-export function useReportData({ show, trialId, classId, catalogNumbers }: UseReportDataOptions) {
+export function useReportData(options: UseReportDataOptions) {
+  const { show, trialId, classId, catalogNumbers, needsSavedCopy } = options;
   const showId = show?.id ?? '';
   const queryClient = useQueryClient();
   const reportQueryKey = useMemo(
     () => [
       ...queryKeys.reportData(showId, trialId, classId),
       ...(catalogNumbers ? (['catalog-numbers'] as const) : []),
+      ...(needsSavedCopy ? (['saved-copy'] as const) : []),
     ],
-    [catalogNumbers, classId, showId, trialId]
+    [catalogNumbers, classId, needsSavedCopy, showId, trialId]
   );
 
   // Set by a replica notice, consumed by the next entries read. See below.
@@ -159,7 +166,14 @@ export function useReportData({ show, trialId, classId, catalogNumbers }: UseRep
     queryFn: () => {
       const replicaNoticed = replicaNoticedRef.current;
       replicaNoticedRef.current = false;
-      return readReportEntries({ showId, trialId, classId, replicaNoticed, catalogNumbers });
+      return readReportEntries({
+        showId,
+        trialId,
+        classId,
+        replicaNoticed,
+        catalogNumbers,
+        needsSavedCopy,
+      });
     },
     enabled:
       selectedTrialIsInShow &&

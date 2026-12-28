@@ -41,7 +41,7 @@ const ShowVenueWifi: React.FC<{ showId: string }> = ({ showId }) => {
       showId={showId}
       network={data.venueWifiNetwork ?? ''}
       password={data.venueWifiPassword ?? ''}
-      onSave={(network, password) => mutation.mutate({ showId, network, password })}
+      onSave={(network, password) => mutation.mutateAsync({ showId, network, password })}
       isSaving={mutation.isPending}
     />
   );

@@ -1,6 +1,6 @@
 /**
- * MYK9-3064 (part 3b-2): the Club waivers card's reads and saves. Each change saves on its own,
- * like the other settings cards, and refreshes both the library and the show's own waiver list
+ * MYK9-3064 (part 3b-2): the Club waivers card's reads and saves. Which waivers the show requires
+ * is written by Save Changes (MYK9-3697); the library's own changes save at once. Both refresh both the library and the show's own waiver list
  * (the one the entry wizard reads), so the next entrant sees the change.
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -42,6 +42,7 @@ export function useClubWaiverLibrary(showId: string) {
   };
 
   const picks = useMutation({
+    networkMode: 'always',
     mutationFn: (waiverIds: string[]) => setShowWaivers(showId, waiverIds),
     onSuccess: (_data, waiverIds) => rememberShowRequiresWaivers(showId, waiverIds.length > 0),
     onSettled: refresh,

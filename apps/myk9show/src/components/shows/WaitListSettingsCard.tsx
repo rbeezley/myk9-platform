@@ -7,12 +7,11 @@
  * The read lives in `waitListSettingsQuery.ts`, shared with the offer dialog.
  */
 
-import { useState, useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
 import {
   Select,
@@ -31,7 +30,7 @@ import {
   WaitListSaveError,
   configPayload,
 } from './useSaveWaitListSettings';
-import { useReportUnsavedCard } from '@/components/panels/edit/unsavedCards';
+import { useStagedCard } from '@/components/panels/edit/stagedCards';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -60,7 +59,7 @@ export function WaitListSettingsCard({ showId }: WaitListSettingsCardProps) {
     waitlistCloseDate: null,
     waitlistCloseTime: null,
   });
-  // The switches and the entry method are staged with the rest and written by the one Save.
+  // The switches and the entry method are staged with the rest and written by Save Changes.
   const [allowWaitlists, setAllowWaitlists] = useState(false);
   const [autoOffer, setAutoOffer] = useState(true);
   const [entryMethod, setEntryMethod] = useState<EntryMethod>('first_received');
@@ -95,25 +94,13 @@ export function WaitListSettingsCard({ showId }: WaitListSettingsCardProps) {
     if (!data || mutation.isPending) return;
     isDirty.current = true;
     setTouched(true);
-    // A new edit retires the last "Saved" and any old failure.
+    // A new edit retires any old failure.
     mutation.reset();
     update();
   }
 
   function updateForm(update: Partial<WaitListShowConfig>) {
     stage(() => setForm(f => ({ ...f, ...update })));
-  }
-
-  function handleSave() {
-    mutation.mutate(
-      { config: form, allowWaitlists, autoOffer, entryMethod },
-      {
-        onSuccess: () => {
-          isDirty.current = false;
-          setTouched(false);
-        },
-      }
-    );
   }
 
   // The legacy "deadline" strategy reads as None, and saving clears it, so it counts as a change.
@@ -123,9 +110,6 @@ export function WaitListSettingsCard({ showId }: WaitListSettingsCardProps) {
       allowWaitlists !== data.allowWaitlists ||
       autoOffer !== data.autoOffer ||
       entryMethod !== data.entryMethod);
-
-  // `touched` keeps the legacy "deadline" case above from reading as typing to lose.
-  const anchor = useReportUnsavedCard(touched && hasChanges, 'Waitlist Settings');
 
   const strategy = form.mailInStrategy;
   // Entries close as stored: the Edit show panel can move it while this card is open.
@@ -144,8 +128,27 @@ export function WaitListSettingsCard({ showId }: WaitListSettingsCardProps) {
     `${form.waitlistCloseDate} ${form.waitlistCloseTime ?? '23:59'}` >
       `${entryCloseDate} ${entryCloseTime ?? '23:59'}`;
 
+  // `touched` keeps the legacy "deadline" case above from reading as a change to save.
+  const { cardRef } = useStagedCard({
+    dirty: touched && hasChanges,
+    needsSaved: 'entry dates',
+    label: 'Waitlist Settings',
+    problem: limitInvalid
+      ? 'Enter a waitlist size of 1 or more, or leave it blank.'
+      : closeTooLate
+        ? 'The waitlist cannot stay open after entries close.'
+        : valueMissing
+          ? 'Enter how many spots to hold for mail-in entries, or set the reservation to None.'
+          : null,
+    save: async () => {
+      await mutation.mutateAsync({ config: form, allowWaitlists, autoOffer, entryMethod });
+      isDirty.current = false;
+      setTouched(false);
+    },
+  });
+
   return (
-    <Card ref={anchor}>
+    <Card ref={cardRef}>
       <CardHeader>
         <CardTitle>Waitlist Settings</CardTitle>
         <CardDescription>
@@ -441,22 +444,6 @@ export function WaitListSettingsCard({ showId }: WaitListSettingsCardProps) {
               Enter how many spots to hold for mail-in entries, or set the reservation to None.
             </p>
           )}
-
-          <div className="flex flex-wrap items-center gap-3">
-            <Button
-              onClick={handleSave}
-              disabled={
-                mutation.isPending || limitInvalid || closeTooLate || valueMissing || !hasChanges
-              }
-            >
-              {mutation.isPending ? 'Saving…' : 'Save'}
-            </Button>
-            {mutation.isSuccess && (
-              <p className="text-sm text-muted-foreground" role="status">
-                Saved
-              </p>
-            )}
-          </div>
         </fieldset>
       </CardContent>
     </Card>

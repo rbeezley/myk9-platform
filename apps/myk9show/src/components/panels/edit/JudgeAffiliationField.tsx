@@ -14,7 +14,7 @@ import {
 import { useEditPanel } from './useEditPanel';
 import type { ShowEditFormData } from './ShowEditPanel.types';
 import { friendlySaveError } from '@/utils/friendlySaveError';
-import { useReportUnsavedCard } from '@/components/panels/edit/unsavedCards';
+import { useStagedCard } from '@/components/panels/edit/stagedCards';
 
 export const JUDGE_AFFILIATION_MAX_LENGTH = 200;
 export const JUDGE_AFFILIATION_WAIT = 'Saving the judge first';
@@ -64,7 +64,7 @@ export const JudgeAffiliation: React.FC<{ judgeId: string }> = ({ judgeId }) => 
 
 /**
  * MYK9-2294 (ASCA §1.5.7): the secretary types a judge's affiliation in Edit show's judges list.
- * Saves through the single-field `set_judge_affiliation` RPC, which the server refuses until the
+ * Save Changes writes it through the single-field `set_judge_affiliation` RPC, which the server refuses until the
  * judge's assignment is on the server, so the field stays disabled until the server shows that
  * assignment (before and after Save Changes, and after reopening Edit show).
  */
@@ -85,7 +85,6 @@ export const JudgeAffiliationField: React.FC<{ showId: string | undefined; judge
     networkMode: 'always',
     mutationFn: () => setJudgeAffiliation(judgeId, showId ?? '', value),
     onSuccess: () => {
-      toast.success('Affiliation saved');
       showSaved(value.trim() || null);
       setDraft(null);
       void queryClient.invalidateQueries({ queryKey: [PREMIUM_JUDGE_AFFILIATIONS_KEY] });
@@ -98,7 +97,12 @@ export const JudgeAffiliationField: React.FC<{ showId: string | undefined; judge
     },
   });
 
-  const anchor = useReportUnsavedCard(dirty, 'Affiliation');
+  // MYK9-3697: written by Edit show's Save Changes.
+  const { cardRef } = useStagedCard({
+    dirty,
+    label: 'Affiliation',
+    save: () => save.mutateAsync(),
+  });
 
   // Every assignment is declined or cancelled: the judge does not print, and waiting would
   // never enable the field.
@@ -106,27 +110,17 @@ export const JudgeAffiliationField: React.FC<{ showId: string | undefined; judge
 
   const inputId = `judge-affiliation-${judgeId}`;
   return (
-    <div ref={anchor} className="mt-3 space-y-1">
+    <div ref={cardRef} className="mt-3 space-y-1">
       <Label htmlFor={inputId}>Affiliation</Label>
-      <div className="flex flex-wrap items-center gap-2">
-        <Input
-          id={inputId}
-          value={value}
-          maxLength={JUDGE_AFFILIATION_MAX_LENGTH}
-          placeholder="ASCA-approved judge, Region 4"
-          disabled={!ready || save.isPending}
-          onChange={event => setDraft(event.target.value)}
-          className="max-w-sm"
-        />
-        <Button
-          type="button"
-          variant="outline"
-          disabled={!ready || !dirty || save.isPending}
-          onClick={() => save.mutate()}
-        >
-          Save affiliation
-        </Button>
-      </div>
+      <Input
+        id={inputId}
+        value={value}
+        maxLength={JUDGE_AFFILIATION_MAX_LENGTH}
+        placeholder="ASCA-approved judge, Region 4"
+        disabled={!ready || save.isPending}
+        onChange={event => setDraft(event.target.value)}
+        className="max-w-sm"
+      />
       {/* The read error is announced once, by AffiliationRoster; each row only points to it. */}
       {!ready && (
         <p className="text-sm text-muted-foreground">

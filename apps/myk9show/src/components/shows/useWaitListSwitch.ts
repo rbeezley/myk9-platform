@@ -1,6 +1,6 @@
 /**
  * The Waitlist Settings card's stored values, their query key and the entry-method type.
- * The card stages every edit and writes them all with its one Save button
+ * The card stages every edit; Edit show's Save Changes writes them together
  * (`useSaveWaitListSettings`).
  *
  *   autoOffer       shows.waitlist_auto_offer (MYK9-1003)

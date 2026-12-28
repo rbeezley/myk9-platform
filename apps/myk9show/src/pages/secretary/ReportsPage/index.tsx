@@ -2,7 +2,7 @@ import { useState, useRef, useMemo, useCallback } from 'react';
 import { useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { useFastShowDetails } from '@/hooks/useFastShowDetails';
 import { useReportData } from '@/hooks/queries/useReportData';
-import { getReportById } from '@/lib/reports/reportRegistry';
+import { getReportById, reportNeedsSavedCopy } from '@/lib/reports/reportRegistry';
 import { BEFORE_TRIAL_PACKET_REPORT_ID } from '@/lib/reports/beforeTrialPacketReport';
 import { resolveInitialReportId, resolveInitialReportScope } from './initialReport';
 import { BeforeTrialPacketCard } from './BeforeTrialPacketCard';
@@ -129,6 +129,7 @@ export default function ReportsPage() {
     trialId: isShowWideOfficialPdfReport(reportType) ? 'all' : trialId,
     classId: isShowWideOfficialPdfReport(reportType) ? 'all' : classId,
     catalogNumbers: reportType === 'result-catalog',
+    needsSavedCopy: reportNeedsSavedCopy(reportType),
   });
   // MYK9-280: the page owns the hosted fetch; MYK9-721: Print and the preview
   // gate on the same readiness for it as for the report rows.

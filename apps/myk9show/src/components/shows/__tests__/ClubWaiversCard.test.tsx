@@ -3,6 +3,7 @@ import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { render } from '@/test/utils/testUtils';
 import { ClubWaiversCard, NO_WAIVER_TICKED_TEXT } from '../ClubWaiversCard';
+import { StagedCardsHarness } from '@/test/utils/stagedCardsHarness';
 
 const rpc = vi.hoisted(() => vi.fn());
 const network = vi.hoisted(() => ({ online: true }));
@@ -74,7 +75,11 @@ describe('ClubWaiversCard', () => {
   });
 
   it('is off by default; turning it on lists the library and asks for a pick', async () => {
-    render(<ClubWaiversCard showId="show-1" />);
+    render(
+      <StagedCardsHarness>
+        <ClubWaiversCard showId="show-1" />
+      </StagedCardsHarness>
+    );
     const toggle = await screen.findByRole('switch', { name: 'Require club waivers' });
     expect(toggle).not.toBeChecked();
     expect(screen.queryByText('Release of liability')).not.toBeInTheDocument();
@@ -87,10 +92,15 @@ describe('ClubWaiversCard', () => {
     expect(rpc).not.toHaveBeenCalledWith('set_show_waivers', expect.anything());
   });
 
-  it('saves a pick right away', async () => {
-    render(<ClubWaiversCard showId="show-1" />);
+  it('saves a pick with Save Changes', async () => {
+    render(
+      <StagedCardsHarness>
+        <ClubWaiversCard showId="show-1" />
+      </StagedCardsHarness>
+    );
     await userEvent.click(await screen.findByRole('switch', { name: 'Require club waivers' }));
     await userEvent.click(screen.getByRole('checkbox', { name: /Release of liability/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
     await waitFor(() =>
       expect(rpc).toHaveBeenCalledWith('set_show_waivers', {
         p_show_id: 'show-1',
@@ -101,10 +111,15 @@ describe('ClubWaiversCard', () => {
 
   it('turning it off clears every pick', async () => {
     library = { ...library, waivers: [row({ required_here: true })] };
-    render(<ClubWaiversCard showId="show-1" />);
+    render(
+      <StagedCardsHarness>
+        <ClubWaiversCard showId="show-1" />
+      </StagedCardsHarness>
+    );
     const toggle = await screen.findByRole('switch', { name: 'Require club waivers' });
     expect(toggle).toBeChecked();
     await userEvent.click(toggle);
+    await userEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
     await waitFor(() =>
       expect(rpc).toHaveBeenCalledWith('set_show_waivers', {
         p_show_id: 'show-1',
@@ -115,7 +130,11 @@ describe('ClubWaiversCard', () => {
 
   it('an edit warns with the approved wording and saves the next version', async () => {
     library = { ...library, waivers: [row({ required_here: true })] };
-    render(<ClubWaiversCard showId="show-1" />);
+    render(
+      <StagedCardsHarness>
+        <ClubWaiversCard showId="show-1" />
+      </StagedCardsHarness>
+    );
     await userEvent.click(await screen.findByRole('button', { name: 'Edit Release of liability' }));
     const editor = await screen.findByRole('group', { name: 'Edit Release of liability' });
     expect(
@@ -148,7 +167,11 @@ describe('ClubWaiversCard', () => {
 
   it('the editor opens on the latest version, read again when Edit is pressed', async () => {
     library = { ...library, waivers: [row({ required_here: true })] };
-    render(<ClubWaiversCard showId="show-1" />);
+    render(
+      <StagedCardsHarness>
+        <ClubWaiversCard showId="show-1" />
+      </StagedCardsHarness>
+    );
     const edit = await screen.findByRole('button', { name: 'Edit Release of liability' });
     // Another manager saved version 4 since this card loaded.
     library = {
@@ -167,7 +190,11 @@ describe('ClubWaiversCard', () => {
 
   it('does not open the editor when the waiver was retired meanwhile, or the read fails', async () => {
     library = { ...library, waivers: [row({ required_here: true })] };
-    render(<ClubWaiversCard showId="show-1" />);
+    render(
+      <StagedCardsHarness>
+        <ClubWaiversCard showId="show-1" />
+      </StagedCardsHarness>
+    );
     const edit = await screen.findByRole('button', { name: 'Edit Release of liability' });
     library = { ...library, waivers: [row({ required_here: true, retired: true })] };
     await userEvent.click(edit);
@@ -209,7 +236,11 @@ describe('ClubWaiversCard', () => {
           }
         : answer(name)
     );
-    render(<ClubWaiversCard showId="show-1" />);
+    render(
+      <StagedCardsHarness>
+        <ClubWaiversCard showId="show-1" />
+      </StagedCardsHarness>
+    );
     await userEvent.click(await screen.findByRole('button', { name: 'Edit Release of liability' }));
     const editor = await screen.findByRole('group', { name: 'Edit Release of liability' });
     const text = within(editor).getByLabelText('Text exhibitors read');
@@ -225,7 +256,11 @@ describe('ClubWaiversCard', () => {
 
   it('a show manager who cannot edit the library can still pick, but not edit or add', async () => {
     library = { ...library, can_edit_library: false, waivers: [row({ required_here: true })] };
-    render(<ClubWaiversCard showId="show-1" />);
+    render(
+      <StagedCardsHarness>
+        <ClubWaiversCard showId="show-1" />
+      </StagedCardsHarness>
+    );
     await screen.findByRole('checkbox', { name: /Release of liability/ });
     expect(
       screen.queryByRole('button', { name: 'Edit Release of liability' })
@@ -236,7 +271,11 @@ describe('ClubWaiversCard', () => {
   it('offline, nothing can be changed', async () => {
     network.online = false;
     library = { ...library, waivers: [row({ required_here: true })] };
-    render(<ClubWaiversCard showId="show-1" />);
+    render(
+      <StagedCardsHarness>
+        <ClubWaiversCard showId="show-1" />
+      </StagedCardsHarness>
+    );
     expect(
       await screen.findByText('Changing club waivers needs a connection.')
     ).toBeInTheDocument();

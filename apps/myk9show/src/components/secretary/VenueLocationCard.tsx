@@ -6,7 +6,7 @@ import { MapPin, Loader2 } from 'lucide-react';
 import { useShowStore } from '@/store/showStore';
 import type { VenuePinValue } from '@/features/maps/VenuePinMap';
 import { VenuePinMap } from '@/components/common/LazyComponents';
-import { useReportUnsavedCard } from '@/components/panels/edit/unsavedCards';
+import { useStagedCard } from '@/components/panels/edit/stagedCards';
 
 function pinEquals(a: VenuePinValue | null, b: VenuePinValue | null): boolean {
   if (a === null || b === null) return a === b;
@@ -52,27 +52,35 @@ export function VenueLocationCard({ showId }: VenueLocationCardProps) {
   const inFlightRef = useRef(false);
 
   const isDirty = pin !== null && !pinEquals(pin, savedPin);
-  const anchor = useReportUnsavedCard(isDirty, 'Venue Map Pin');
+  // MYK9-3697: inside Edit show the one Save Changes writes the pin.
+  const { cardRef, inPanel } = useStagedCard({
+    dirty: isDirty,
+    label: 'Venue Map Pin',
+    needsSaved: 'location',
+    save: () => writePin(),
+  });
 
   if (!show) return null;
 
-  const handleSave = async () => {
+  /** Rejects when the pin was not saved; the card says why. */
+  async function writePin() {
     if (!pin || inFlightRef.current) return;
     inFlightRef.current = true;
     setIsSaving(true);
     setSaveError(null);
     try {
       await updateShow(showId, { latitude: pin.lat, longitude: pin.lng });
-    } catch {
+    } catch (error) {
       setSaveError("Couldn't save the pin — check your connection and try again.");
+      throw error;
     } finally {
       inFlightRef.current = false;
       setIsSaving(false);
     }
-  };
+  }
 
   return (
-    <Card ref={anchor}>
+    <Card ref={cardRef}>
       <CardHeader>
         <div className="flex items-center gap-2">
           <MapPin className="h-5 w-5 text-muted-foreground" />
@@ -99,12 +107,28 @@ export function VenueLocationCard({ showId }: VenueLocationCardProps) {
             {saveError}
           </p>
         )}
-        <div className="flex justify-end">
-          <Button type="button" onClick={handleSave} disabled={!isDirty || isSaving}>
-            {isSaving && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />}
-            Save pin
+        {/* A moved pin must be undoable: the location has to be saved first when both changed. */}
+        {inPanel && isDirty && (
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setPinState(prev => ({ ...prev, pin: prev.base }))}
+          >
+            Undo pin change
           </Button>
-        </div>
+        )}
+        {!inPanel && (
+          <div className="flex justify-end">
+            <Button
+              type="button"
+              onClick={() => void writePin().catch(() => undefined)}
+              disabled={!isDirty || isSaving}
+            >
+              {isSaving && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />}
+              Save pin
+            </Button>
+          </div>
+        )}
       </CardContent>
     </Card>
   );

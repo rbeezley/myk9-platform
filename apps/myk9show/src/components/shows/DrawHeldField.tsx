@@ -2,18 +2,17 @@
  * DrawHeldField (MYK9-3071): when and where a random-draw show holds its draw.
  *
  * AKC Scent Work s.26: the premium states the draw's date, time and place. Information only: nothing
- * else reads it. Saved with its own button, only its three columns. A time needs a day (the database
+ * else reads it. Edit show's Save Changes writes it, only its three columns. A time needs a day (the database
  * holds the same rule), and the place is up to 200 characters.
  */
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { supabase } from '@/lib/supabase';
 import { drawStateKey } from './drawState';
 import { waitListSettingsKey, type DrawHeldSettings } from './useWaitListSwitch';
-import { useReportUnsavedCard } from '@/components/panels/edit/unsavedCards';
+import { useStagedCard } from '@/components/panels/edit/stagedCards';
 
 export const DRAW_PLACE_MAX = 200;
 
@@ -39,6 +38,7 @@ export function DrawHeldField({ showId, stored }: { showId: string; stored: Draw
   const [badTime, setBadTime] = useState(false);
 
   const save = useMutation({
+    networkMode: 'always',
     mutationFn: async (next: { day: string | null; time: string | null; place: string | null }) => {
       const { data: updated, error } = await supabase
         .from('shows')
@@ -68,10 +68,15 @@ export function DrawHeldField({ showId, stored }: { showId: string; stored: Draw
     day !== stored.on ||
     (day ? time : null) !== stored.time ||
     trimmedPlace !== (stored.place ?? '');
-  const anchor = useReportUnsavedCard(dirty || badDay || badTime, 'Draw details');
+  const { cardRef } = useStagedCard({
+    dirty: dirty || badDay || badTime,
+    label: 'Draw details',
+    problem,
+    save: () => save.mutateAsync({ day, time: day ? time : null, place: trimmedPlace || null }),
+  });
 
   return (
-    <div ref={anchor} className="space-y-2">
+    <div ref={cardRef} className="space-y-2">
       <Label htmlFor="draw-held-date">When and where the draw is held</Label>
       <div className="flex flex-wrap gap-3">
         <Input
@@ -120,15 +125,6 @@ export function DrawHeldField({ showId, stored }: { showId: string; stored: Draw
         value={place}
         onChange={e => setPlace(e.target.value)}
       />
-      <Button
-        type="button"
-        variant="outline"
-        className="min-h-11"
-        disabled={!dirty || !!problem || save.isPending}
-        onClick={() => save.mutate({ day, time: day ? time : null, place: trimmedPlace || null })}
-      >
-        {save.isPending ? 'Saving…' : 'Save draw details'}
-      </Button>
       <p
         className={problem ? 'text-sm text-destructive' : 'text-sm text-muted-foreground'}
         id="draw-held-help"

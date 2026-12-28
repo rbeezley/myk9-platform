@@ -210,7 +210,11 @@ export function ShowEditJudgeList({
         </div>
       )}
 
-      {judges.length > 0 && (
+      {judges.length > 0 && others.length === 0 && (
+        <p className="text-sm text-muted-foreground">Every qualified judge is on this show.</p>
+      )}
+
+      {others.length > 0 && (
         <div className="space-y-2">
           <h4 className="text-sm font-semibold">
             Add judges qualified for {organization} shows ({others.length})
@@ -237,11 +241,9 @@ export function ShowEditJudgeList({
             </div>
           ) : (
             <p role="status" className="text-sm text-muted-foreground">
-              {search.trim() === ''
-                ? 'Every qualified judge is on this show.'
-                : matchIsOnShow
-                  ? 'Already on this show, listed above.'
-                  : `No ${organization} judge matches “${search.trim()}”.`}
+              {matchIsOnShow
+                ? 'Already on this show, listed above.'
+                : `No ${organization} judge matches “${search.trim()}”.`}
             </p>
           )}
         </div>

@@ -50,7 +50,7 @@ import {
   type FormState,
   type Scope,
 } from './withdrawalPolicyCardData';
-import { useReportUnsavedCard } from '@/components/panels/edit/unsavedCards';
+import { useStagedCard } from '@/components/panels/edit/stagedCards';
 
 interface WithdrawalPolicyCardProps {
   scope: Scope;
@@ -79,6 +79,8 @@ export function WithdrawalPolicyCard({ scope, entityId }: WithdrawalPolicyCardPr
   const inheritance = data?.inheritance ?? null;
 
   const mutation = useMutation({
+    // Offline, a save is refused with its error rather than paused behind the panel.
+    networkMode: 'always',
     mutationFn: (next: FormState) => savePolicy(entityId, buildPayload(scope, next, inheritance)),
     onSuccess: () => {
       isDirty.current = false;
@@ -95,10 +97,14 @@ export function WithdrawalPolicyCard({ scope, entityId }: WithdrawalPolicyCardPr
   const saved = mutation.isSuccess ? mutation.variables : data?.form;
   const written = (value: FormState) =>
     JSON.stringify(buildPayload(scope, value, inheritance).update);
-  const anchor = useReportUnsavedCard(
-    touched && (!saved || written(form) !== written(saved)),
-    'Withdrawal Refund Policy'
-  );
+  // MYK9-3697: inside Edit show the one Save Changes writes this; the club page keeps its button.
+  const { cardRef, inPanel } = useStagedCard({
+    dirty: touched && (!saved || written(form) !== written(saved)),
+    label: 'Withdrawal Refund Policy',
+    // With nothing loaded, writing this form would blank a declared policy (see below).
+    problem: isError || !data ? 'The current policy has not loaded.' : null,
+    save: () => mutation.mutateAsync(form),
+  });
 
   function updateForm(update: Partial<FormState>) {
     isDirty.current = true;
@@ -119,7 +125,7 @@ export function WithdrawalPolicyCard({ scope, entityId }: WithdrawalPolicyCardPr
   const retentionUnitLabel = form.retentionType === 'flat' ? 'Amount kept (USD)' : 'Percent kept';
 
   return (
-    <Card ref={anchor}>
+    <Card ref={cardRef}>
       <CardHeader>
         <CardTitle>Withdrawal Refund Policy</CardTitle>
         <CardDescription>
@@ -232,12 +238,19 @@ export function WithdrawalPolicyCard({ scope, entityId }: WithdrawalPolicyCardPr
             would overwrite it.
           </p>
         )}
-        <Button
-          onClick={() => mutation.mutate(form)}
-          disabled={mutation.isPending || isLoading || isError || !data}
-        >
-          {mutation.isPending ? 'Saving…' : 'Save policy'}
-        </Button>
+        {mutation.isError && (
+          <p className="text-sm text-destructive" role="alert">
+            Couldn&apos;t save the policy. Check your connection and try again.
+          </p>
+        )}
+        {!inPanel && (
+          <Button
+            onClick={() => mutation.mutate(form)}
+            disabled={mutation.isPending || isLoading || isError || !data}
+          >
+            {mutation.isPending ? 'Saving…' : 'Save policy'}
+          </Button>
+        )}
       </CardContent>
     </Card>
   );

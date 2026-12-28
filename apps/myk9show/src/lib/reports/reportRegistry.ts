@@ -65,6 +65,7 @@ export const reportRegistry: ReportDefinition[] = [
   // Phase 1 — enabled
   {
     id: 'check-in-sheet',
+    printsBeforeDownload: true,
     excludesHeldEntries: true,
     name: 'Check-in Sheet',
     phase: 'during',
@@ -82,6 +83,7 @@ export const reportRegistry: ReportDefinition[] = [
   },
   {
     id: 'scoresheet',
+    printsBeforeDownload: true,
     excludesHeldEntries: true,
     name: 'Score Sheet',
     phase: 'during',
@@ -114,6 +116,7 @@ export const reportRegistry: ReportDefinition[] = [
 
   {
     id: 'show-flyer',
+    printsBeforeDownload: true,
     name: 'Show Flyer',
     phase: 'before',
     scopes: ['show'],
@@ -127,6 +130,7 @@ export const reportRegistry: ReportDefinition[] = [
 
   {
     id: 'akc-scent-work-entry-form',
+    printsBeforeDownload: true,
     name: 'AKC Scent Work Entry Form',
     phase: 'before',
     scopes: ['show', 'trial'],
@@ -143,6 +147,7 @@ export const reportRegistry: ReportDefinition[] = [
   },
   {
     id: 'akc-scent-work-transfer-form',
+    printsBeforeDownload: true,
     name: 'AKC Scent Work Transfer Form',
     phase: 'during',
     scopes: ['trial', 'class'],
@@ -189,6 +194,7 @@ export const reportRegistry: ReportDefinition[] = [
   },
   {
     id: 'ukc-nosework-entry-form',
+    printsBeforeDownload: true,
     name: 'UKC Nosework Entry Form',
     phase: 'before',
     scopes: ['show', 'trial'],
@@ -206,6 +212,7 @@ export const reportRegistry: ReportDefinition[] = [
   },
   {
     id: 'ukc-nosework-change-entry-form',
+    printsBeforeDownload: true,
     name: 'UKC Nosework Change Entry Form',
     phase: 'during',
     scopes: ['trial', 'class'],
@@ -219,6 +226,7 @@ export const reportRegistry: ReportDefinition[] = [
   },
   {
     id: 'ukc-nosework-judges-book-element',
+    printsBeforeDownload: true,
     excludesHeldEntries: true,
     name: 'UKC Nosework Judges Book: Element Trial',
     phase: 'during',
@@ -232,6 +240,7 @@ export const reportRegistry: ReportDefinition[] = [
   },
   {
     id: 'ukc-nosework-judges-book-handler-discrimination',
+    printsBeforeDownload: true,
     excludesHeldEntries: true,
     name: 'UKC Nosework Judges Book: Handler Discrimination',
     phase: 'during',
@@ -245,6 +254,7 @@ export const reportRegistry: ReportDefinition[] = [
   },
   {
     id: 'ukc-nosework-trial-score-sheet',
+    printsBeforeDownload: true,
     excludesHeldEntries: true,
     name: 'UKC Nosework Trial Score Sheet',
     phase: 'during',
@@ -270,6 +280,7 @@ export const reportRegistry: ReportDefinition[] = [
   },
   {
     id: 'asca-scent-detection-entry-form',
+    printsBeforeDownload: true,
     name: 'ASCA Scent Detection Entry Form',
     phase: 'before',
     scopes: ['trial'],
@@ -307,6 +318,7 @@ export const reportRegistry: ReportDefinition[] = [
   },
   {
     id: 'asca-scent-detection-score-sheet',
+    printsBeforeDownload: true,
     excludesHeldEntries: true,
     name: 'ASCA Scent Detection Score Sheet',
     phase: 'during',
@@ -345,6 +357,7 @@ export const reportRegistry: ReportDefinition[] = [
 
   {
     id: 'armband-labels',
+    printsBeforeDownload: true,
     excludesHeldEntries: true,
     name: 'Armband Labels',
     phase: 'before',
@@ -358,6 +371,7 @@ export const reportRegistry: ReportDefinition[] = [
   // Phase 2 — enabled
   {
     id: 'show-catalog',
+    printsBeforeDownload: true,
     excludesHeldEntries: true,
     name: 'Show Catalog',
     phase: 'before',
@@ -388,6 +402,7 @@ export const reportRegistry: ReportDefinition[] = [
   },
   {
     id: 'judges-schedule',
+    printsBeforeDownload: true,
     name: "Judge's Schedule",
     phase: 'before',
     scopes: ['show'],
@@ -425,6 +440,7 @@ export const reportRegistry: ReportDefinition[] = [
   },
   {
     id: 'trial-chairman-report',
+    printsBeforeDownload: true,
     name: 'AKC Trial Chairman Report',
     phase: 'after',
     scopes: ['trial'],
@@ -452,6 +468,7 @@ export const reportRegistry: ReportDefinition[] = [
   // Phase 2 Extended Scope
   {
     id: 'show-entry-counts',
+    printsBeforeDownload: true,
     name: 'Show Entry Counts',
     phase: 'before',
     scopes: ['show'],
@@ -462,6 +479,7 @@ export const reportRegistry: ReportDefinition[] = [
   },
   {
     id: 'trial-entry-counts',
+    printsBeforeDownload: true,
     name: 'Trial Entry Counts',
     phase: 'before',
     scopes: ['trial'],
@@ -472,6 +490,7 @@ export const reportRegistry: ReportDefinition[] = [
   },
   {
     id: 'breed-entry-counts',
+    printsBeforeDownload: true,
     name: 'Breed Entry Counts',
     phase: 'before',
     scopes: ['show'],
@@ -482,6 +501,7 @@ export const reportRegistry: ReportDefinition[] = [
   },
   {
     id: 'judge-entry-counts',
+    printsBeforeDownload: true,
     name: 'Judge Entry Counts',
     phase: 'before',
     scopes: ['show'],
@@ -511,6 +531,7 @@ export const reportRegistry: ReportDefinition[] = [
   },
   {
     id: 'waitlist-report',
+    printsBeforeDownload: true,
     name: 'Waitlist Report',
     phase: 'before',
     scopes: ['show'],
@@ -524,6 +545,7 @@ export const reportRegistry: ReportDefinition[] = [
   },
   {
     id: 'steward-report',
+    printsBeforeDownload: true,
     excludesHeldEntries: true,
     name: "Steward's Report",
     phase: 'during',
@@ -574,6 +596,7 @@ export const reportRegistry: ReportDefinition[] = [
   },
   {
     id: 'judge-supply-checklist',
+    printsBeforeDownload: true,
     name: 'Judge Supply Checklists',
     phase: 'before',
     scopes: ['show'],
@@ -586,6 +609,7 @@ export const reportRegistry: ReportDefinition[] = [
   },
   {
     id: 'hospitality-plan',
+    printsBeforeDownload: true,
     name: 'Hospitality plan',
     phase: 'before',
     scopes: ['show'],
@@ -601,6 +625,7 @@ export const reportRegistry: ReportDefinition[] = [
   // and off ASCA, which has no sheet.
   {
     id: 'ukc-nosework-setup-cheat-sheet',
+    printsBeforeDownload: true,
     name: 'UKC Judge Setup Cheat Sheet',
     phase: 'before',
     scopes: ['show'],
@@ -614,6 +639,7 @@ export const reportRegistry: ReportDefinition[] = [
   },
   {
     id: 'akc-scent-work-setup-cheat-sheet',
+    printsBeforeDownload: true,
     name: 'AKC Judge Setup Cheat Sheet',
     phase: 'before',
     scopes: ['show'],
@@ -670,4 +696,12 @@ export function getReportsForRegistries(
   return reports.filter(
     report => !isReportOutsideRegistries(report, registryIds) || report.id === selectedReportId
   );
+}
+
+/**
+ * MYK9-3693: true when this report may only be built from the show's saved copy. Only a report
+ * with no results and no money sets `printsBeforeDownload`, so a new one waits by default.
+ */
+export function reportNeedsSavedCopy(reportId: string): boolean {
+  return reportRegistry.find(report => report.id === reportId)?.printsBeforeDownload !== true;
 }

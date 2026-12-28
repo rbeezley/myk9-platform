@@ -65,7 +65,8 @@ function fakeFrom(table: string) {
       eq: (_col: string, id: string) => {
         db.updates.push({ table, id, values });
         Object.assign(db.row, values);
-        return Promise.resolve({ error: null });
+        const saved = Promise.resolve({ data: [{ id }], error: null });
+        return Object.assign(saved, { select: () => saved });
       },
     }),
   };

@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import type { QueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { createTestQueryClient, render } from '@/test/utils/testUtils';
+import { StagedCardsHarness } from '@/test/utils/stagedCardsHarness';
 import { getPostSyncInvalidationKeys } from '@/providers/replicationSyncStatus';
 import { EditPanelContext, type EditPanelContextValue } from '../useEditPanel';
 import {
@@ -41,7 +42,7 @@ const judgesTab = (children: React.ReactNode, organization = 'ASCA') => (
 );
 
 function renderWith(children: React.ReactNode, organization = 'ASCA', queryClient?: QueryClient) {
-  return render(judgesTab(children, organization), {
+  return render(<StagedCardsHarness>{judgesTab(children, organization)}</StagedCardsHarness>, {
     ...(queryClient !== undefined && { queryClient }),
   });
 }
@@ -76,7 +77,7 @@ describe('Edit show judge affiliation field (MYK9-2294)', () => {
     expect(input).toHaveValue('Region 3');
     await user.clear(input);
     await user.type(input, 'ASCA-approved judge, Region 4');
-    await user.click(screen.getByRole('button', { name: 'Save affiliation' }));
+    await user.click(screen.getByRole('button', { name: 'Save Changes' }));
     await waitFor(() =>
       expect(mocks.setJudgeAffiliation).toHaveBeenCalledWith(
         'judge-1',
@@ -94,8 +95,10 @@ describe('Edit show judge affiliation field (MYK9-2294)', () => {
     mocks.fetchEditor.mockReturnValue(new Promise(() => {}));
     await user.clear(input);
     await user.type(input, '  Region 9  ');
-    await user.click(screen.getByRole('button', { name: 'Save affiliation' }));
-    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Affiliation saved'));
+    await user.click(screen.getByRole('button', { name: 'Save Changes' }));
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Save Changes' })).toBeDisabled()
+    );
     expect(input).toHaveValue('Region 9');
   });
 
@@ -113,7 +116,7 @@ describe('Edit show judge affiliation field (MYK9-2294)', () => {
     const input = await screen.findByLabelText('Affiliation');
     await waitFor(() => expect(input).toBeEnabled());
     await user.type(input, ' x');
-    await user.click(screen.getByRole('button', { name: 'Save affiliation' }));
+    await user.click(screen.getByRole('button', { name: 'Save Changes' }));
     await waitFor(() => expect(toast.error).toHaveBeenCalled());
     expect(input).toHaveValue('Region 3 x');
   });
@@ -143,7 +146,7 @@ describe('Edit show judge affiliation field (MYK9-2294)', () => {
     renderNote();
     expect(await screen.findByText('Saving the judge first')).toBeInTheDocument();
     expect(screen.getByLabelText('Affiliation')).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Save affiliation' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Save Changes' })).toBeDisabled();
   });
 
   it('shows no field when every assignment is declined or cancelled', async () => {
@@ -217,7 +220,7 @@ describe('Edit show judge affiliation field (MYK9-2294)', () => {
     await act(async () => answer({ 'judge-1': ready() }));
     await waitFor(() => expect(input).toBeEnabled());
     expect(input).toHaveValue('Region 8');
-    expect(screen.getByRole('button', { name: 'Save affiliation' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Save Changes' })).toBeEnabled();
   });
 
   it('reads once when the Judges tab opens, not again per judge ticked (MYK9-2297)', async () => {
@@ -225,12 +228,14 @@ describe('Edit show judge affiliation field (MYK9-2294)', () => {
     const tab = renderWith(<JudgeAffiliation judgeId="judge-1" />, 'ASCA', createTestQueryClient());
     await waitFor(() => expect(screen.getByLabelText('Affiliation')).toBeEnabled());
     tab.rerender(
-      judgesTab(
-        <>
-          <JudgeAffiliation judgeId="judge-1" />
-          <JudgeAffiliation judgeId="judge-2" />
-        </>
-      )
+      <StagedCardsHarness>
+        {judgesTab(
+          <>
+            <JudgeAffiliation judgeId="judge-1" />
+            <JudgeAffiliation judgeId="judge-2" />
+          </>
+        )}
+      </StagedCardsHarness>
     );
     await waitFor(() =>
       screen.getAllByLabelText('Affiliation').forEach(input => expect(input).toBeEnabled())
@@ -276,7 +281,7 @@ describe('Edit show judge affiliation field (MYK9-2294)', () => {
     await waitFor(() => expect(input).toBeEnabled());
     expect(screen.queryByText('Saving the judge first')).not.toBeInTheDocument();
     await user.type(input, '!');
-    await user.click(screen.getByRole('button', { name: 'Save affiliation' }));
+    await user.click(screen.getByRole('button', { name: 'Save Changes' }));
     await waitFor(() =>
       expect(mocks.setJudgeAffiliation).toHaveBeenCalledWith('judge-1', 'show-1', 'Region 3!')
     );

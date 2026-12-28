@@ -134,6 +134,9 @@ export interface EditPanelWrapperProps<T = Record<string, unknown>> {
   /** Why Save is held right now (shown beside it), or omitted. */
   saveBlockedReason?: string;
 
+  /** Keep the form mounted during a save, for content that holds its own typing (MYK9-3697). */
+  keepContentWhileSaving?: boolean;
+
   // Callbacks
   onDataChange?: (data: T, hasChanges: boolean) => void;
   onValidationChange?: (isValid: boolean, errors: string[]) => void;

@@ -75,6 +75,21 @@ describe('DogIdentityRail', () => {
     expect(screen.getByText('Golden Retriever')).toBeInTheDocument();
   });
 
+  it('shows the typed breed for a dog with no registration (MYK9-3694)', () => {
+    renderRail({ ...base, unregisteredBreed: 'Dutch Shepherd' }, { registrations: [] });
+    expect(screen.getByText('Dutch Shepherd')).toBeInTheDocument();
+    expect(screen.getByText('No registrations yet.')).toBeInTheDocument();
+  });
+
+  it('lets a registration answer over the typed breed', () => {
+    renderRail(
+      { ...base, unregisteredBreed: 'Dutch Shepherd' },
+      { registrations: [{ organization: 'AKC', registration_number: 'SW1' }] }
+    );
+    expect(screen.queryByText('Dutch Shepherd')).not.toBeInTheDocument();
+    expect(screen.queryByText('Breed')).not.toBeInTheDocument();
+  });
+
   it('offers a secretary no Edit button and no placeholder verification action (MYK9-928)', () => {
     renderRail(base, { role: 'secretary' });
     expect(screen.getByText('Primary contact')).toBeInTheDocument();

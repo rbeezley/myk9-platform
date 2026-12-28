@@ -326,7 +326,7 @@ export function getDogDisplayName(dog: Pick<Dog, 'callName' | 'name'>): string {
  */
 export const BREED_NOT_SET = 'Breed not set';
 
-function isMeaningfulBreed(breed: string | null | undefined): breed is string {
+export function isMeaningfulBreed(breed: string | null | undefined): breed is string {
   if (!breed) return false;
   const trimmed = breed.trim();
   // '' and a stored legacy "Unknown" are placeholders, not real breeds.
@@ -339,23 +339,25 @@ function isMeaningfulBreed(breed: string | null | undefined): breed is string {
  * surface.
  *
  * MYK9-90: breed belongs to a registration with a sanctioning organization, not
- * to the dog. This reads the PRIMARY registration via `resolveDogIdentity` and
- * **never** falls back to `dogs.breed` — a dog with no registration has no
- * breed, and `BREED_NOT_SET` is an explicit "not recorded" affordance rather
- * than a substitute value. Nothing here may reach paperwork: organization-scoped
- * surfaces (entry blanks, AKC/UKC submissions) resolve through
- * `resolveDogIdentityForOrganization` instead, which returns a blank rather than
- * borrowing another organization's breed.
+ * to the dog, so a registered dog's breed is read from its PRIMARY registration.
+ * A dog with no registration shows the breed someone typed for it
+ * (`unregisteredBreed`, MYK9-3694), and without one `BREED_NOT_SET`. Nothing here
+ * may reach paperwork: organization-scoped surfaces (entry blanks, AKC/UKC
+ * submissions) resolve through `resolveDogIdentityForOrganization` instead, which
+ * returns a blank rather than borrowing another organization's breed.
  *
- * The legacy `breed` field is still accepted in the parameter type but ignored,
- * so callers passing a whole `Dog` keep compiling; `Dog.breed` is itself now
- * populated from the primary registration by `mapDatabaseToDog`.
+ * `breed` is accepted in the parameter type but ignored, so callers passing a
+ * whole `Dog` keep compiling.
  */
 export function getDogBreedLabel(dog: {
   breed?: string | null | undefined;
+  unregisteredBreed?: string | undefined;
   registrations?: readonly (DogRegistrationLike | MappedDogRegistrationLike)[] | null | undefined;
 }): string {
-  const breed = resolveDogIdentity(dog.registrations).breed;
+  // MYK9-3694: a dog with no registration shows the breed typed for it.
+  const breed = dog.registrations?.length
+    ? resolveDogIdentity(dog.registrations).breed
+    : dog.unregisteredBreed;
   return isMeaningfulBreed(breed) ? breed : BREED_NOT_SET;
 }
 

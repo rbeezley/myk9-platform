@@ -104,8 +104,23 @@ describe('a UKC-only dog never contributes a breed to an AKC-scoped surface', ()
     expect(JSON.stringify(dog)).not.toContain('Mixed Breed');
   });
 
-  it('shows the not-set affordance, not a guess, for a dog with no registration at all', () => {
+  // MYK9-3694 (owner, 2026-12-28): with no registration at all, the breed typed
+  // on the dog is the answer. With none typed, it is still never guessed.
+  it('shows the typed breed for a dog with no registration at all', () => {
     const dog = mapDatabaseToDog({ ...UKC_ONLY_DOG_ROW, registrations: [] });
+    expect(dog.breed).toBe('Mixed Breed');
+    expect(getDogBreedLabel(dog)).toBe('Mixed Breed');
+  });
+
+  it('drops a legacy "Unknown" placeholder at the mapper', () => {
+    const dog = mapDatabaseToDog({ ...UKC_ONLY_DOG_ROW, breed: 'Unknown', registrations: [] });
+    expect(dog.breed).toBe('');
+    expect(dog.unregisteredBreed).toBe('');
+    expect(getDogBreedLabel(dog)).toBe(BREED_NOT_SET);
+  });
+
+  it('shows the not-set affordance, not a guess, when no breed was typed either', () => {
+    const dog = mapDatabaseToDog({ ...UKC_ONLY_DOG_ROW, breed: null, registrations: [] });
     expect(dog.breed).toBe('');
     expect(getDogBreedLabel(dog)).toBe(BREED_NOT_SET);
   });

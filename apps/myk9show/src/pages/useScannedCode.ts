@@ -5,7 +5,8 @@ import { validatePasscode, type ValidatePasscodeResult } from './validatePasscod
 
 /**
  * Whether a scanned code may be joined yet: `open` once it has been checked, `wait` while the
- * check runs, `retry` when it could not be made, `shut` when the server refused the code.
+ * check runs, `retry` when it could not be made (no signal, or a pause for too many tries), `shut`
+ * when the server says the code is wrong.
  */
 export type ScanGate = 'open' | 'wait' | 'retry' | 'shut';
 
@@ -40,10 +41,15 @@ export function useScannedCode(code: string | null): ScannedCode {
   useEffect(() => {
     if (!code || !key || answered) return;
     const timer = window.setTimeout(() => setSlow(key), SCAN_LOOKUP_WAIT_MS);
-    void validatePasscode(normalizeCredential(code), { preview: true }).then(next =>
-      setReply({ key, result: next })
-    );
-    return () => window.clearTimeout(timer);
+    // Only the current try's answer counts: one replaced by Try again must not overwrite it.
+    let current = true;
+    void validatePasscode(normalizeCredential(code), { preview: true }).then(next => {
+      if (current) setReply({ key, result: next });
+    });
+    return () => {
+      current = false;
+      window.clearTimeout(timer);
+    };
   }, [code, key, answered]);
 
   const retry = () => setAttempt(count => count + 1);
@@ -56,7 +62,7 @@ export function useScannedCode(code: string | null): ScannedCode {
 
   if (!key) return view('open');
   if (!result) return slow === key ? view('retry', NO_ANSWER) : view('wait');
-  if (!result.ok) return view(result.kind === 'error' ? 'retry' : 'shut', result.message);
+  if (!result.ok) return view(result.kind === 'invalid' ? 'shut' : 'retry', result.message);
   const name = result.role === 'judge' ? result.judgeName : undefined;
   return view('open', '', name ? { name, showName: result.showName } : null);
 }

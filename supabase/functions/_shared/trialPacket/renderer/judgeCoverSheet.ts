@@ -25,6 +25,16 @@ export interface JudgeCoverModel {
   totalDogs: number;
   /** Sheets after the cover: check-in sheets and scoresheets. */
   sheetCount: number;
+  /** MYK9-3705: the judge's join code as a QR code. Only the app's printed packet carries it. */
+  join?: JudgeCoverJoin;
+}
+
+export interface JudgeCoverJoin {
+  code: string;
+  /** The QR code's modules, row by row; true is dark. The caller encodes the join link. */
+  qr: readonly (readonly boolean[])[];
+  /** "Apr 9, 6:40 PM": a code changed after this no longer scans. */
+  printedText: string;
 }
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -53,9 +63,11 @@ export function formatCoverDate(date: string | null | undefined): string {
 export function buildJudgeCoverModel(
   packet: { trialLabel: string; trialDate: string | null | undefined; registryName: string },
   judge: PacketJudge,
-  showName: string
+  showName: string,
+  join?: JudgeCoverJoin
 ): JudgeCoverModel {
   return {
+    ...(join ? { join } : {}),
     judgeName: judge.judgeName ?? 'No judge assigned',
     showName,
     trialLabel: packet.trialLabel,
@@ -74,6 +86,8 @@ export function buildJudgeCoverModel(
 
 /** The slice of jsPDF the cover sheet draws with; jsPDF satisfies it structurally. */
 export interface CoverPdfDocument {
+  addPage(): unknown;
+  rect(x: number, y: number, w: number, h: number, style?: string): unknown;
   line(x1: number, y1: number, x2: number, y2: number): unknown;
   output(type: 'arraybuffer'): ArrayBuffer;
   setFont(font: string, style?: string): unknown;
@@ -89,6 +103,13 @@ export type CoverPdfConstructor = new (options: {
 
 const MARGIN = 20;
 const PAGE_WIDTH = 215.9;
+/** The lowest point the join box may reach, clear of the packet footer. */
+const PAGE_BOTTOM = 262;
+const JOIN_BOX_HEIGHT = 56;
+const JOIN_QR_SIZE = 44;
+const ROW_STEP = 7;
+/** What the class rows may take on a cover with a join box, so the cover stays one page. */
+const ROWS_HEIGHT_WITH_JOIN = 100;
 const COLUMNS = { start: 110, dogs: 140, maxTime: 165 } as const;
 
 /** The cover sheet as a one-page PDF (a judge's packet starts with it). */
@@ -117,13 +138,20 @@ export function drawJudgeCoverPdf(model: JudgeCoverModel, JsPdf: CoverPdfConstru
   doc.line(MARGIN, y, PAGE_WIDTH - MARGIN, y);
   y += 6;
   doc.setFont('helvetica', 'normal');
+  // A busy judge's rows close up rather than push the join box to a second page, which the
+  // packet's sheet count does not include.
+  const step = model.join
+    ? Math.min(ROW_STEP, ROWS_HEIGHT_WITH_JOIN / Math.max(model.rows.length, 1))
+    : ROW_STEP;
+  if (step < 5) doc.setFontSize(8);
   for (const row of model.rows) {
     doc.text(row.classLabel, MARGIN, y, { maxWidth: COLUMNS.start - MARGIN - 4 });
     doc.text(row.start, COLUMNS.start, y);
     doc.text(String(row.dogs), COLUMNS.dogs, y);
     doc.text(row.maxTime, COLUMNS.maxTime, y);
-    y += 7;
+    y += step;
   }
+  doc.setFontSize(10);
   doc.line(MARGIN, y - 3, PAGE_WIDTH - MARGIN, y - 3);
   doc.setFont('helvetica', 'bold');
   doc.text('Total', MARGIN, y + 2);
@@ -143,5 +171,62 @@ export function drawJudgeCoverPdf(model: JudgeCoverModel, JsPdf: CoverPdfConstru
     doc.text(wrapped, MARGIN, y);
     y += wrapped.length * 6;
   }
+  if (model.join) {
+    y += 4;
+    if (y + JOIN_BOX_HEIGHT > PAGE_BOTTOM) {
+      doc.addPage();
+      y = MARGIN;
+    }
+    drawJoinBox(doc, model.judgeName, model.join, y);
+  }
   return new Uint8Array(doc.output('arraybuffer'));
+}
+
+/** "Scoring on a phone?": the QR code, and the code to type when a camera will not read it. */
+function drawJoinBox(
+  doc: CoverPdfDocument,
+  judgeName: string,
+  join: JudgeCoverJoin,
+  top: number
+): void {
+  doc.rect(MARGIN, top, PAGE_WIDTH - MARGIN * 2, JOIN_BOX_HEIGHT, 'S');
+  const size = join.qr.length;
+  const module = JOIN_QR_SIZE / size;
+  const inset = (JOIN_BOX_HEIGHT - JOIN_QR_SIZE) / 2;
+  join.qr.forEach((row, rowIndex) => {
+    // One rectangle per run of dark modules, so no hairline shows between neighbours.
+    for (let start = 0; start < size; start += 1) {
+      if (!row[start]) continue;
+      let end = start;
+      while (row[end + 1]) end += 1;
+      doc.rect(
+        MARGIN + inset + start * module,
+        top + inset + rowIndex * module,
+        (end - start + 1) * module,
+        module,
+        'F'
+      );
+      start = end;
+    }
+  });
+
+  const x = MARGIN + inset * 2 + JOIN_QR_SIZE;
+  const width = PAGE_WIDTH - MARGIN - inset - x;
+  let y = top + inset + 4;
+  const write = (text: string, fontSize: number, step: number) => {
+    doc.setFontSize(fontSize);
+    const wrapped = doc.splitTextToSize(text, width);
+    doc.text(wrapped, x, y);
+    y += wrapped.length * step;
+  };
+  doc.setFont('helvetica', 'bold');
+  write('Scoring on a phone?', 13, 6);
+  doc.setFont('helvetica', 'normal');
+  write('Point the camera here. Or go to myk9show.com/at-show and type', 10, 4.5);
+  y += 4;
+  doc.setFont('courier', 'bold');
+  write(join.code.split('').join(' '), 22, 9);
+  doc.setFont('helvetica', 'normal');
+  write(`This scores ${judgeName}'s classes at this show. Do not copy or leave out.`, 9, 4);
+  write(`Scan first where you have signal. Code printed ${join.printedText}.`, 9, 4);
 }

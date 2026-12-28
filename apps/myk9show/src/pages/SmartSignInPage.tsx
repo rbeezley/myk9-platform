@@ -15,6 +15,10 @@ import {
   normalizeCredential,
   resolveLiveHint,
   resolveSignInHeading,
+  type PendingPasscode,
+  EMPTY_PASSWORD_COPY,
+  INVALID_COPY,
+  SCAN_GATE_LABEL,
 } from './SmartSignInPage.helpers';
 import { AlreadySignedInCard } from './AlreadySignedInCard';
 import { SignInCredentialForm } from './SignInCredentialForm';
@@ -27,26 +31,15 @@ import { PasscodeJoinDialog } from './PasscodeJoinDialog';
 import { accountCanWorkShow } from './accountCanWorkShow';
 import { clearHandedOffPasscode, readHandedOffPasscode } from './passcodeHandoff';
 import { validatePasscode } from './validatePasscode';
+import { useScannedCode } from './useScannedCode';
+import { SignInCardHeader } from './SignInCardHeader';
+import { ScannedJudgeNote } from './ScannedJudgeNote';
 import { startAnonymousRingsideSession } from './ringsideAnonSession';
 import { adoptHeldRingsideScoresForLiveClaim } from '@/services/replication/heldRingsideScores';
 import { useRingsideGrantStore } from '@/store/ringsideGrantStore';
-import type { UserRole as RingsideRole } from '@myk9/ringside';
 import type { TurnstileChallengeHandle } from '@/components/security/TurnstileChallenge';
 import { getTurnstileSiteKey } from '@/config/turnstile';
 import { isAddYourClubTarget } from '@/components/landing/lifecycle/landingCtas';
-
-const INVALID_COPY =
-  'That doesn’t look like an email or a show passcode. Passcodes are 5 characters and start with a letter. For example, aa260.';
-const EMPTY_PASSWORD_COPY = 'Enter your password to sign in.';
-
-type PendingPasscode = {
-  showId: string;
-  showName: string;
-  role: RingsideRole;
-  passcode: string;
-  /** MYK9-3677: the signed-in account cannot work this show, so a staff code needs a sign-out. */
-  needsSignOut: boolean;
-};
 
 /**
  * SmartSignInPage — the single email-or-passcode front door (Phase 1b),
@@ -104,8 +97,7 @@ const SmartSignInPage: React.FC<SmartSignInPageProps> = ({ passcodeOnly = false 
   } = useAuthContext();
   const setGrant = useRingsideGrantStore(state => state.setGrant);
 
-  // Used once: a later visit starts with an empty field.
-  useEffect(() => clearHandedOffPasscode(), []);
+  useEffect(() => clearHandedOffPasscode(), []); // Used once: a later visit starts empty.
 
   const isLoading = loading || authLoading;
   const kind = useMemo(() => classifyCredential(credential), [credential]);
@@ -116,13 +108,16 @@ const SmartSignInPage: React.FC<SmartSignInPageProps> = ({ passcodeOnly = false 
   // refreshed/re-stamped without consuming an unverified second token.
   const anonymousPasscodeNeedsCaptcha = captchaRequired && kind === 'passcode' && !user;
   const hasAccount = Boolean(user) && user?.is_anonymous !== true;
+  // MYK9-3705: a scanned or carried code opens on the name step, but an account must not: that
+  // step joins anonymously, which would replace their session.
+  const onNameStep = step === 'passcode' && !hasAccount;
+  const toCheck = !authLoading && onNameStep && credential === handedOff ? handedOff : null;
+  const { gate, judge, problem, retry } = useScannedCode(toCheck);
   const signInReturnTo = useMemo(() => getSignInReturnTo(searchParams), [searchParams]);
   // A replaced code lands on /sign-in (the ringside gate's redirect); show code entry there.
   const replacedAtRingside = replaced && !hasAccount && signInReturnTo.startsWith('/at-show');
   const codeOnly = passcodeOnly || replacedAtRingside;
   const validCredential = codeOnly ? kind === 'passcode' : kind === 'email' || kind === 'passcode';
-  // The first step commits a branch; it never carries that branch's own
-  // requirements. The account-less passcode CAPTCHA gates the passcode step.
   const canContinue = validCredential;
   const signUpPath = useMemo(
     () =>
@@ -136,7 +131,7 @@ const SmartSignInPage: React.FC<SmartSignInPageProps> = ({ passcodeOnly = false 
   const heading = resolveSignInHeading({
     addYourClub: isAddYourClubTarget(signInReturnTo),
     kind,
-    step,
+    step: onNameStep ? 'passcode' : 'input',
     passcodeOnly: codeOnly,
     hasAccount,
     replaced,
@@ -272,7 +267,9 @@ const SmartSignInPage: React.FC<SmartSignInPageProps> = ({ passcodeOnly = false 
 
   const handlePasscodeSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    // Enter from the name field gets past a disabled button.
     if (isLoading || submissionPendingRef.current) return;
+    if (gate !== 'open') return gate === 'retry' ? retry() : undefined;
     if (anonymousPasscodeNeedsCaptcha && !captchaToken) return;
     setError('');
     setLoading(true);
@@ -372,21 +369,10 @@ const SmartSignInPage: React.FC<SmartSignInPageProps> = ({ passcodeOnly = false 
   return (
     <div className="flex min-h-[calc(100vh-var(--pwa-banner-height,0px))] flex-col items-center justify-center bg-background px-3 pb-2 pt-[var(--app-header-height,3rem)]">
       <div className="bg-card p-6 rounded-2xl shadow-xl w-full max-w-md">
-        <div className="mb-1 flex justify-center">
-          <Link
-            to="/"
-            className="flex min-h-11 items-center gap-2.5 rounded transition hover:underline focus:outline-none focus:ring-2 focus:ring-ring"
-          >
-            <img
-              src="/logo.svg"
-              alt="myK9Show"
-              width="2076"
-              height="596"
-              className="h-10 w-36 object-contain"
-            />
-          </Link>
-        </div>
-        <h2 className="mb-1 text-center text-base font-bold">{heading}</h2>
+        <SignInCardHeader
+          heading={judge ? `You’re scoring for Judge ${judge.name}` : heading}
+          {...(judge ? { showName: judge.showName } : {})}
+        />
         {!codeOnly && (
           <div className="text-muted-foreground mb-2 text-center text-sm">
             Don't have an account?{' '}
@@ -398,27 +384,47 @@ const SmartSignInPage: React.FC<SmartSignInPageProps> = ({ passcodeOnly = false 
 
         {/* aria-live region announcing branch + step transitions. */}
         <div className="sr-only" aria-live="polite">
-          {step === 'passcode'
+          {onNameStep
             ? 'Show passcode entered. Add your name if you like, then continue.'
             : liveHint}
         </div>
 
-        {step === 'passcode' ? (
-          <>
-            <LockedCredentialChip value={normalizeCredential(credential)} onEdit={editCredential} />
+        {onNameStep ? (
+          // A join already sent cannot be called back, so nothing on this step changes under it.
+          <fieldset disabled={loading} className="min-w-0">
+            {!judge && (
+              <LockedCredentialChip
+                value={normalizeCredential(credential)}
+                onEdit={editCredential}
+              />
+            )}
             <PasscodeDetailsForm
               displayName={displayName}
               onDisplayNameChange={setDisplayName}
               onSubmit={handlePasscodeSubmit}
               isLoading={isLoading}
-              error={error}
-              needsCaptcha={anonymousPasscodeNeedsCaptcha}
+              error={error || problem}
+              submitLabel={judge ? 'Start' : SCAN_GATE_LABEL[gate]}
+              needsCaptcha={anonymousPasscodeNeedsCaptcha && gate === 'open'}
               turnstileSiteKey={turnstileSiteKey}
               turnstileRef={turnstileRef}
               onTokenChange={setCaptchaToken}
-              submitDisabled={anonymousPasscodeNeedsCaptcha && !captchaToken}
+              submitDisabled={
+                gate === 'wait' ||
+                gate === 'shut' ||
+                (gate === 'open' && anonymousPasscodeNeedsCaptcha && !captchaToken)
+              }
             />
-          </>
+            {judge && (
+              <ScannedJudgeNote
+                name={judge.name}
+                onChangeCode={() => {
+                  setCredential('');
+                  editCredential();
+                }}
+              />
+            )}
+          </fieldset>
         ) : codeOnly ? (
           <CodeEntryForm
             code={credential}

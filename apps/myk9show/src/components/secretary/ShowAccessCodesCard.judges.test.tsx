@@ -1,12 +1,14 @@
 import { describe, it, expect, vi } from 'vitest';
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import { render } from '@/test/utils/testUtils';
 import { mockSupabase } from '@/test/mocks/supabase';
 import { ShowAccessCodesCard } from './ShowAccessCodesCard';
 
 const SHOW_ID = '63165809-e025-25c6-6cf9-979f63165809';
 
-vi.mock('qrcode.react', () => ({ QRCodeSVG: () => <svg data-testid="qr-code" /> }));
+vi.mock('qrcode.react', () => ({
+  QRCodeSVG: ({ value }: { value: string }) => <svg data-testid="qr-code" data-value={value} />,
+}));
 vi.mock('@/lib/notifications', () => ({
   notifications: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
 }));
@@ -74,7 +76,7 @@ describe('ShowAccessCodesCard per-judge rows (MYK9-1951)', () => {
 
     const dialog = await screen.findByRole('alertdialog');
     expect(dialog).toHaveTextContent('Replace every code?');
-    expect(dialog).toHaveTextContent('Printed sheets, slips and flyer QR codes stop working.');
+    expect(dialog).toHaveTextContent('Printed sheets, slips and QR codes stop working.');
     expect(dialog).toHaveTextContent('Cancel and tap New code next to their name.');
   });
 
@@ -250,6 +252,30 @@ describe('ShowAccessCodesCard per-judge rows (MYK9-1951)', () => {
       expect(screen.getByText('j1111')).toBeInTheDocument();
       expect(screen.getByText('j2222')).toBeInTheDocument();
     });
+  });
+
+  it("shows one judge's join QR code on the screen (MYK9-3705)", async () => {
+    mockRpc({ get_show_access_codes: () => ({ data: FIRST_READ, error: null }) });
+
+    const { user } = render(
+      <ShowAccessCodesCard
+        showId={SHOW_ID}
+        showName="Spring Scent Work"
+        canLoadCodes
+        canRegenerate
+      />
+    );
+    await screen.findByText('j1111');
+    await user.click(screen.getByRole('button', { name: 'Show QR code for Grace Hopper' }));
+
+    const dialog = await screen.findByRole('dialog', { name: 'Judge Grace Hopper' });
+    expect(within(dialog).getByTestId('qr-code')).toHaveAttribute(
+      'data-value',
+      'https://myk9show.com/at-show#code=j2222'
+    );
+    expect(dialog).toHaveTextContent('Spring Scent Work. Point your camera here.');
+    expect(dialog).toHaveTextContent('Lets whoever scans it score Grace Hopper');
+    expect(dialog).not.toHaveTextContent('j1111');
   });
 
   it('offers Print code sheet only to a manager who can read the Admin code', async () => {

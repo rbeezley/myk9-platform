@@ -19,7 +19,7 @@ import { notifications } from '@/lib/notifications';
 import { supabase } from '@/lib/supabase';
 import { friendlyDbError, isPermissionDbError } from '@/utils/friendlyDbError';
 import { getAtShowUrl } from '@/utils/passcodes';
-import { JudgeNewCodeButton } from './JudgeNewCodeButton';
+import { JudgeRowActions } from './JudgeRowActions';
 import { PrintCodeSheetButton } from './PrintCodeSheetButton';
 import { RegenerateButton } from './RegenerateCodesButton';
 import { printShowAccessSlip } from './printShowAccessSlip';
@@ -224,7 +224,7 @@ function ShowAccessCodesCardForShow({
           <AlertDialogTitle>Replace every code?</AlertDialogTitle>
           <AlertDialogDescription>
             Everyone using a code at {showName ?? 'this show'} is locked out until you give them a
-            new one. Printed sheets, slips and flyer QR codes stop working.
+            new one. Printed sheets, slips and QR codes stop working.
           </AlertDialogDescription>
           {hasJudgeCodes && (
             <p className="text-sm text-muted-foreground">
@@ -438,18 +438,18 @@ function ShowAccessCodesCardForShow({
               </Button>
             </div>
             {canRegenerate && role === 'Judge' && personId && (
-              <div className="flex gap-2">
-                <JudgeNewCodeButton
-                  showId={showId}
-                  personId={personId}
-                  judgeName={label}
-                  onError={setJudgeCodeError}
-                  onReplaced={() => {
-                    setJudgeCodeError(null);
-                    access.reload();
-                  }}
-                />
-              </div>
+              <JudgeRowActions
+                showId={showId}
+                showName={showName}
+                personId={personId}
+                judgeName={label}
+                code={code}
+                onError={setJudgeCodeError}
+                onReplaced={() => {
+                  setJudgeCodeError(null);
+                  access.reload();
+                }}
+              />
             )}
             {role === 'Exhibitor' && exhibitorUrl && (
               <div className="flex gap-2">

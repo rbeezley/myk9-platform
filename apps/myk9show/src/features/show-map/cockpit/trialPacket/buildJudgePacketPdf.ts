@@ -6,6 +6,7 @@ import { getReportById } from '@/lib/reports/reportRegistry';
 
 import { assembleJudgePacketPdf } from '../../../../../../../supabase/functions/_shared/trialPacket/renderer/judgePacketPdf.ts';
 import type { CollatedTrialPacket, TrialPacketJudge } from './collateTrialPacket';
+import { buildJoinQr } from './joinQr';
 import { PACKET_REPORT_IDS } from './packetReports';
 
 /** One class's sheets: the very output the single-class print builds for that class. */
@@ -27,8 +28,10 @@ export async function buildJudgePacketPdf(
   packet: CollatedTrialPacket,
   judge: TrialPacketJudge,
   showName: string,
-  printedAt: Date = new Date()
+  printedAt: Date = new Date(),
+  joinCode: string | null = null
 ): Promise<Uint8Array> {
+  const qr = joinCode ? buildJoinQr(joinCode) : null;
   return assembleJudgePacketPdf({
     pdfLib: { PDFDocument, StandardFonts, rgb },
     JsPdf: jsPDF,
@@ -38,5 +41,6 @@ export async function buildJudgePacketPdf(
     classParts: (await Promise.all(judge.classes.map(buildClassSheetParts))).flat(),
     printedAt,
     timeZone: getTrialTimezone(packet.trial),
+    ...(joinCode && qr ? { join: { code: joinCode, qr } } : {}),
   });
 }

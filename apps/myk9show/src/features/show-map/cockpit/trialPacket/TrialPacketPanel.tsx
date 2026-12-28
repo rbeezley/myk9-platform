@@ -19,6 +19,7 @@ import { voidPaperworkPrint } from '../paperworkPrintActions';
 import { ChangedSinceNote } from './ChangedSinceNote';
 import { EarlierTrialNote } from './EarlierTrialNote';
 import { useChangedPacket } from './useChangedPacket';
+import { useCoverJoinCodes } from './useCoverJoinCodes';
 import { AfterShowPanelBody } from './AfterShowPanelBody';
 import { JudgeRecordPanelBody } from './JudgeRecordPanelBody';
 import { JudgeReviewPanelBody } from './JudgeReviewPanelBody';
@@ -185,7 +186,21 @@ function TrialPacketBody({
   });
   const { packet, onlyNeed, emptyView } = view;
   const [attempt, setAttempt] = useState(0);
-  const pdfs = useTrialPacketPdfs(emptyView ? null : packet, show?.name ?? '', attempt);
+  // MYK9-3705: a QR code only for judges with a class scored on a phone, judged on the whole
+  // trial even when only the changed classes print.
+  // Known limit: a print record does not remember the code, so replacing a code does not mark the
+  // cover as needing a reprint (that needs a new column). The replace dialog says so instead.
+  const liveUsesDeviceScoring = useShowStore(
+    state => state.shows.find(candidate => candidate.id === showId)?.usesDeviceScoring
+  );
+  const usesDeviceScoring = liveUsesDeviceScoring ?? currentShow?.usesDeviceScoring;
+  const joinCodes = useCoverJoinCodes(showId, fullPacket?.judges ?? [], usesDeviceScoring);
+  const pdfs = useTrialPacketPdfs(
+    emptyView ? null : packet,
+    show?.name ?? '',
+    attempt,
+    joinCodes.codes
+  );
   const [chosenJudge, setSelected] = useState<string | null>(null);
   // Opened from a judge's menu (MYK9-3662): their packet, until another is chosen.
   const pickedJudge =
@@ -209,6 +224,9 @@ function TrialPacketBody({
   const bytes =
     pdfs.status === 'ready' ? (judge ? (pdfs.byJudgeKey.get(judge.key) ?? null) : pdfs.all) : null;
   const printedJudges = judge ? [judge] : (packet?.judges ?? []);
+  const withoutQr = joinCodes.missing.filter(name =>
+    printedJudges.some(item => item.judgeName === name)
+  );
 
   const { frameRef, frameReady } = usePacketFrame(bytes);
 
@@ -333,6 +351,12 @@ function TrialPacketBody({
         <p className="text-sm text-muted-foreground">
           Each packet holds a cover sheet, then for each class the check-in sheet and the
           scoresheets.
+        </p>
+      )}
+      {!emptyView && withoutQr.length > 0 && (
+        <p role="status" className="rounded-md border bg-muted/40 px-3 py-2 text-sm">
+          No QR code on the cover sheet for {withoutQr.join(', ')}: the access code could not be
+          read. Everything else prints as usual.
         </p>
       )}
       {!emptyView && pdfs.status === 'error' && (

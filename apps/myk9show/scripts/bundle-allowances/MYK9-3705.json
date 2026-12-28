@@ -1,0 +1,5 @@
+{
+  "issue": "MYK9-3705",
+  "kb": 6,
+  "reason": "The scanned-code join screen, the Show QR code dialog and the QR box on judge cover sheets (which reuses qrcode.react, so no second encoder ships). Measured 13383.8 KB against 13379.2 KB on this branch with main c2f9c984c."
+}

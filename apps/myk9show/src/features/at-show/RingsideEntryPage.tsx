@@ -20,6 +20,7 @@ import { Navigate, useSearchParams } from 'react-router-dom';
 import { useAuthContext } from '@/hooks/useAuthContext';
 import { LoadingEmptyState } from '@/components/common/EmptyState';
 import SmartSignInPage from '@/pages/SmartSignInPage';
+import { readHandedOffPasscode } from '@/pages/passcodeHandoff';
 import { RingsideHome } from './RingsideHome';
 import { useRingsideEntryShows } from './useRingsideEntryShows';
 import { hasRingsideStaffRole } from './ringsideAccountAccess';
@@ -32,7 +33,10 @@ const RingsideEntryPage: React.FC = () => {
   const [searchParams] = useSearchParams();
   const { user, loading: authLoading, hasRole } = useAuthContext();
   const entry = useRingsideEntryShows();
-  const [showPasscode, setShowPasscode] = useState(() => searchParams.get('passcode') === '1');
+  // A scanned QR code (MYK9-3705) or a code carried across sign-out opens code entry too.
+  const [showPasscode, setShowPasscode] = useState(
+    () => searchParams.get('passcode') === '1' || readHandedOffPasscode() !== null
+  );
 
   // INTENT: joining mints an anonymous session before the code is checked, so a
   // helper who arrived signed out stays on code entry until it navigates away.

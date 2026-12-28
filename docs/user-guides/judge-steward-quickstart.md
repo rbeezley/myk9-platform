@@ -26,9 +26,11 @@ There are three ways in. Use whichever fits you.
 **If the secretary gave you a show passcode, and you are not signed in** (guest judges, stewards, volunteers):
 
 1. Go to myk9show.com/at-show. It asks whether you are helping at a show.
-2. Type the code the secretary gave you into the box and tap **Continue**. Type it, do not scan: the QR code on the show flyer and the access-code slip is the exhibitors' code, and it does not open scoring.
+2. Type the code the secretary gave you into the box and tap **Continue**. Do not scan the QR code on the show flyer or the access-code slip: that is the exhibitors' code, and it does not open scoring.
 3. **Join the show** asks for **Your name**. It is optional. Others at the show see it, so they know who is at each ring. If a security check shows, complete it. Then tap **Continue**.
 4. You're in. No account needed.
+
+Scoring for a judge? You can scan instead of typing. A judge's packet cover sheet has a QR code, and the secretary can show one on their screen. Point your phone's camera at it. The screen names the judge and the show: add your name if you like, then tap Start. It opens that judge's classes only. Scan where you have signal. If it says the code did not work, ask the secretary for the new one.
 
 **If you are signed in and the secretary gave you a show passcode:**
 

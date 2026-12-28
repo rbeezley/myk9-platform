@@ -43,8 +43,9 @@ export function manualChunks(id: string): string | undefined {
   // Keep the offline database library cached independently of shell changes.
   if (pkg === 'dexie') return 'vendor-dexie';
   if (ROUTE_TABLE.test(id)) return 'route-table';
-  // src/start.ts and the app both use it; in a chunk of its own, nothing has to import the start.
+  // src/start.ts and the app both use these; in chunks of their own, nothing has to import the start.
   if (id.endsWith('/src/boot/installPromptCapture.ts')) return 'install-prompt';
+  if (id.endsWith('/src/pages/passcodeHandoff.ts')) return 'passcode-handoff';
   // Everything else is split by Vite: each lazy library lands in a chunk loaded with its page.
   return undefined;
 }

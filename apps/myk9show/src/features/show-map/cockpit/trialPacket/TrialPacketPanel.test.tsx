@@ -25,6 +25,8 @@ const mocks = vi.hoisted(() => ({
   landed: [] as Array<Record<string, unknown>>,
   prints: {} as { data?: unknown; isLoading: boolean; isError: boolean; syncFailed: boolean },
   show: undefined as { usesPaperPacket?: boolean } | undefined,
+  /** The judge names each render asked cover codes for. */
+  codeJudges: [] as (string | null)[][],
 }));
 
 vi.mock('sonner', () => ({ toast: Object.assign(vi.fn(), { error: vi.fn() }) }));
@@ -70,6 +72,16 @@ vi.mock('../useShowPaperworkPrints', () => ({
 vi.mock('@/pages/secretary/ReportsPage/reportPreviewUtils', () => ({
   printIframeAndWait: mocks.printIframeAndWait,
 }));
+vi.mock('./useCoverJoinCodes', async importOriginal => {
+  const actual = await importOriginal<typeof import('./useCoverJoinCodes')>();
+  return {
+    ...actual,
+    useCoverJoinCodes: (...args: Parameters<typeof actual.useCoverJoinCodes>) => {
+      mocks.codeJudges.push(args[1].map(judge => judge.judgeName));
+      return actual.useCoverJoinCodes(...args);
+    },
+  };
+});
 vi.mock('../paperworkPrintActions', () => ({
   recordPaperworkPrinted: mocks.recordPaperworkPrinted,
   voidPaperworkPrint: mocks.voidPaperworkPrint,
@@ -299,6 +311,8 @@ describe('TrialPacketPanel', () => {
       expect(await screen.findByText(/Only the 1 class that changed since printing/)).toBeVisible();
       expect(screen.getByRole('button', { name: /Sam Lee/ })).toBeInTheDocument();
       expect(screen.queryByRole('button', { name: /Pat Donovan/ })).not.toBeInTheDocument();
+      // MYK9-3705: who gets a code is judged on the whole trial, never the narrowed reprint.
+      expect(mocks.codeJudges.at(-1)).toEqual(expect.arrayContaining(['Sam Lee', 'Pat Donovan']));
       const print = screen.getByRole('button', { name: /Print/ });
       await waitFor(() => expect(print).toBeEnabled(), BUILT);
       await user.click(screen.getByRole('button', { name: 'Show all classes' }));

@@ -129,3 +129,25 @@ export function resolveLiveHint(kind: CredentialKind): string {
   if (kind === 'passcode') return "Looks like a show passcode. You'll be signed in";
   return '';
 }
+
+/** A validated code a signed-in account has yet to confirm. */
+export type PendingPasscode = {
+  showId: string;
+  showName: string;
+  role: RingsideRole;
+  passcode: string;
+  /** MYK9-3677: the signed-in account cannot work this show, so a staff code needs a sign-out. */
+  needsSignOut: boolean;
+};
+
+/** MYK9-3705: the join button under a scanned code, until the judge is named. */
+export const SCAN_GATE_LABEL = {
+  open: 'Continue',
+  wait: 'Checking…',
+  retry: 'Try again',
+  shut: 'Continue',
+} as const;
+
+export const INVALID_COPY =
+  'That doesn’t look like an email or a show passcode. Passcodes are 5 characters and start with a letter. For example, aa260.';
+export const EMPTY_PASSWORD_COPY = 'Enter your password to sign in.';

@@ -15,6 +15,7 @@ interface PasscodeDetailsFormProps {
   turnstileRef: React.Ref<TurnstileChallengeHandle>;
   onTokenChange: (token: string | null) => void;
   submitDisabled: boolean;
+  submitLabel?: string;
 }
 
 /**
@@ -43,6 +44,7 @@ export const PasscodeDetailsForm: React.FC<PasscodeDetailsFormProps> = ({
   turnstileRef,
   onTokenChange,
   submitDisabled,
+  submitLabel = 'Continue',
 }) => (
   <form onSubmit={onSubmit}>
     <div className="mb-3">
@@ -87,7 +89,7 @@ export const PasscodeDetailsForm: React.FC<PasscodeDetailsFormProps> = ({
       aria-disabled={submitDisabled || isLoading}
       className="h-11 w-full rounded-md bg-primary px-4 text-primary-foreground transition-colors hover:bg-primary/90 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
     >
-      {isLoading ? 'Joining…' : 'Continue'}
+      {isLoading ? 'Joining…' : submitLabel}
     </button>
   </form>
 );

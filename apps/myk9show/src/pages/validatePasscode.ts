@@ -17,6 +17,8 @@ export type ValidatePasscodeResult =
       role: RingsideRole;
       showId: string;
       showName: string;
+      /** MYK9-3705: a judge code's judge, when the server names one. */
+      judgeName?: string;
       /**
        * True iff the edge fn stamped the ringside claim onto an anonymous
        * caller's session (Phase C). False for a signed-in account (never
@@ -44,9 +46,19 @@ async function rateLimitedMessage(error: unknown): Promise<string> {
   }
 }
 
-export async function validatePasscode(passcode: string): Promise<ValidatePasscodeResult> {
+/**
+ * `preview` asks only whose code this is (MYK9-3705). It sends the public key in place of the
+ * session, so the server has no anonymous session to stamp the code onto.
+ */
+export async function validatePasscode(
+  passcode: string,
+  { preview = false }: { preview?: boolean } = {}
+): Promise<ValidatePasscodeResult> {
   const { data, error } = await supabase.functions.invoke('validate-passcode', {
     body: { passcode, deviceId: getPasscodeDeviceId() },
+    ...(preview
+      ? { headers: { Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_ANON_KEY}` } }
+      : {}),
   });
 
   if (!error && data?.success && data?.showData) {
@@ -55,6 +67,9 @@ export async function validatePasscode(passcode: string): Promise<ValidatePassco
       role: data.role as RingsideRole,
       showId: String(data.showData.showId),
       showName: String(data.showData.showName ?? ''),
+      ...(typeof data.showData.judgeName === 'string'
+        ? { judgeName: data.showData.judgeName }
+        : {}),
       sessionStamped: data.sessionStamped === true,
     };
   }

@@ -88,7 +88,7 @@ export function JudgeNewCodeButton({
             <AlertDialogDescription>
               Their old code stops working. Give {judgeName} the new code. Every other code stays
               the same. {judgeName} will be asked for the new code. Scores already on their phone
-              are kept.
+              are kept. Printed cover sheets for {judgeName} will not scan. Print them again.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

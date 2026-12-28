@@ -30,6 +30,7 @@ import { getCorsHeaders } from './cors.ts';
 import { getClientIP, getNetworkKey } from './clientIP.ts';
 import { handlePauseAction, isPauseAction } from './pauseActions.ts';
 import { attemptSignIn, parseDeviceId } from './signInGate.ts';
+import { readJudgeName } from './judgeName.ts';
 
 interface ValidateRequest {
   passcode?: string;
@@ -49,6 +50,8 @@ interface ShowData {
   licenseKey: string;
   org: string;
   competition_type: string;
+  /** MYK9-3705: the judge a per-judge code belongs to, for the join screen. */
+  judgeName?: string;
 }
 
 interface ShowRow {
@@ -277,6 +280,20 @@ serve(async req => {
       }
     }
 
+    // MYK9-3705: name the judge on the join screen. Told only to a holder of that judge's code,
+    // and never a reason to refuse: without it the screen reads "Join the show".
+    const judgeName =
+      matchedRole === 'judge' && matchedPersonId
+        ? await readJudgeName(async () =>
+            supabaseClient
+              .from('people')
+              .select('first_name, last_name')
+              .eq('id', matchedPersonId)
+              .is('deleted_at', null)
+              .maybeSingle()
+          )
+        : null;
+
     // Success! Return show data
     console.log(`[Auth] Successful login for show: ${matchedShow.id.substring(0, 8)}...`);
 
@@ -292,6 +309,7 @@ serve(async req => {
       // 'national', so emit 'Nationals' / 'Regular' from shows.is_nationals
       // (added by migration 20260615160000 for placement finalization).
       competition_type: matchedShow.is_nationals ? 'Nationals' : 'Regular',
+      ...(judgeName ? { judgeName } : {}),
     };
 
     return new Response(

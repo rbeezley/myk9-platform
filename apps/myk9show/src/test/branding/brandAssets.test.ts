@@ -100,7 +100,7 @@ describe('myK9Show brand assets', () => {
       join(appRoot, 'src/components/landing/lifecycle/LandingHeader.tsx'),
       'utf8'
     );
-    const signIn = readFileSync(join(appRoot, 'src/pages/SmartSignInPage.tsx'), 'utf8');
+    const signIn = readFileSync(join(appRoot, 'src/pages/SignInCardHeader.tsx'), 'utf8');
     expect(header).toContain('src="/logo.svg"');
     expect(signIn).toContain('src="/logo.svg"');
   });

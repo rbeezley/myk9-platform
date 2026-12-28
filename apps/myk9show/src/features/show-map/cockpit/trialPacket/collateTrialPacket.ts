@@ -27,6 +27,25 @@ export {
 /** The one-class data the single-class print uses, so both outputs render the same pages. */
 interface PacketClassData {
   dataSet: ReportDataSet;
+  /** MYK9-3705: the assigned judge's person id, or null when the row does not say. */
+  judgePersonId: string | null;
+  /** The class's own scoring choice (MYK9-1971); null follows the show, undefined was not read. */
+  scoresOnPaper: boolean | null | undefined;
+}
+
+/**
+ * The person this class is assigned to, when its assignments name exactly one. Any second name,
+ * whatever its status, is a substitution the printed name might disagree with.
+ */
+function assignedPersonId(row: DbClass): string | null {
+  const { judge_assignments: assignments } = row as {
+    judge_assignments?: readonly { person_id?: string | null; status?: string | null }[] | null;
+  };
+  const named = (assignments ?? []).filter(item => item.person_id);
+  const [first] = named;
+  const onePerson = new Set(named.map(item => item.person_id)).size === 1;
+  const live = !first?.status || first.status === 'confirmed' || first.status === 'invited';
+  return onePerson && live ? (first?.person_id ?? null) : null;
 }
 
 /** One class in a judge's packet. */
@@ -124,7 +143,13 @@ export function collateTrialPacket(input: {
         );
         if (!pages[0]) return null;
         const dataSet: ReportDataSet = { show: input.show, pages };
-        return { ...summarizeClassSheets(toScoresheetModel(dataSet, 'run-order')), dataSet };
+        return {
+          ...summarizeClassSheets(toScoresheetModel(dataSet, 'run-order')),
+          dataSet,
+          judgePersonId: assignedPersonId(row),
+          // Undefined when the read left the column out: unknown, not "follow the show".
+          scoresOnPaper: (row as { scores_on_paper?: boolean | null }).scores_on_paper,
+        };
       },
     }
   );

@@ -60,11 +60,9 @@ If this is your first time, you'll need an account before entering a show.
 3. Read the Terms of Service and Privacy Policy. If you agree, check the box.
 4. To sign up by email, scroll past Google and Apple. Enter your first and last name, an email address you can open now and a password with at least eight characters. Choose **Create account**.
 5. Open the email called _Confirm your myK9Show email_ and follow the link. If it doesn't arrive, check your spam folder and use **Resend email**.
-6. Check your profile, add your mailing address and choose **Next**. You can add your dog now or come back later.
+6. Check your profile, add your mailing address and choose **Next**. You can add your dog now or later. You'll need at least one dog in your profile before you enter a show (Section 3).
 
 ![E-03: Sign-up form](../screenshots/E-03.png)
-
-**Next step:** Add your dog before returning to enter the show — the entry wizard requires at least one dog in your profile (Section 3).
 
 ### Reset your password
 
@@ -134,7 +132,7 @@ _Step 3 — Payment:_
 7. Read and accept the entry agreement. Check the amount on the **Pay** button, then select it to open Stripe's secure checkout.
 8. Enter your card details, check the total and choose **Pay** once. Your spots are held for 30 minutes while you pay. If checkout times out, your cart is saved and the spots are checked again when you return to checkout.
 
-If you arranged to pay at the show, the club may offer **Check (pay at show)** or **Cash (pay at show)**. In that case, the final button reads **Submit, bring check to show** or **Submit, pay cash at show**.
+If the club accepts payment at the show, you may also see **Check (pay at show)** or **Cash (pay at show)**. For those options the final button reads **Submit, bring check to show** or **Submit, pay cash at show**.
 
 _Step 4 — Receipt:_
 
@@ -147,7 +145,13 @@ _Step 4 — Receipt:_
 
 > **Watch:** [Why Can’t I Select a Class? (3 min 24 s)](https://youtu.be/KOSBQGKS6go)
 
-Read the message under the class. If you see **Add required registration**, enter your dog's registration details. If your address is missing, follow the link below the class. Keep the entry open while you save your mailing address in the new tab. Return to **Classes**. If the warning remains, wait for **Draft saved** before refreshing the entry.
+Read the message under the class. If you see **Add required registration**, choose it and enter your dog's registration details.
+
+At 1:25 the video shows an older way to add your address. If you already saved it on the **Dogs** step, skip to 2:33. If **Classes** asks for your address, you can now add it right in your entry.
+
+1. Choose Fix address at the top of **Classes** or Add your address under the class.
+2. Fill in the missing parts of **Your home address** and choose **Save address**.
+3. Select the class. When you see **In your entry**, you're ready to continue.
 
 ### If you entered the wrong class
 
@@ -157,7 +161,9 @@ Read the message under the class. If you see **Add required registration**, ente
 2. Choose **Change or leave this class**, then **Move to a different class** if offered. Choose the correct class and reason, review any fee difference and choose **Send request**. Your dog keeps the original place while the secretary reviews your request.
 3. Check **My Entries** for the change. You can choose **Take back request** while it's pending. If the secretary moves your dog, myK9Show emails you.
 
-If the deadline has passed or you don't see the move option, choose **Message the show secretary** from the three dots or **Actions** beside **Show page**. Ask before pulling or withdrawing (Section 9). Leaving a class does not issue a refund. **Change handler or jump height** only changes those two details.
+If the deadline has passed or you don't see the move option, choose **Message the show secretary** from the three dots or **Actions** beside **Show page**. **Change handler or jump height** only changes those two details.
+
+Ask the secretary before pulling or withdrawing (Section 9). Refunds require club approval. For a withdrawal, the secretary follows the rules in the show's premium. For a pull, the club decides whether to refund the entry fee.
 
 ### Waitlists are free
 

@@ -77,16 +77,67 @@ describe('joinPaperWaitlists: classes staff put on the waitlist (MYK9-3666)', ()
       'Only show secretaries may create mail-in waitlist rows',
       'was not added to the waitlist. Only a show secretary can add it.',
     ],
-    ['TypeError: Failed to fetch', 'was not added to the waitlist. Use Add entry to try again.'],
+    ['class class-1 not found', 'was not added to the waitlist. Use Add entry to try again.'],
   ])('after "%s", says what happened and still queues the next class', async (message, said) => {
     const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
-    rpc.mockResolvedValueOnce({ data: null, error: { message } });
+    rpc.mockResolvedValueOnce({ data: null, error: { message, code: 'P0001' } });
 
     const [refused, next] = await joinPaperWaitlists([line(), line('class-2')]);
 
     expect(refused).toMatchObject({ classId: 'class-1', outcome: 'denied', entryId: null });
     expect(getEntrySubmissionDenialMessage(refused!)).toBe(said);
     expect(next).toMatchObject({ classId: 'class-2', outcome: 'waitlisted' });
+    expect(rpc).toHaveBeenCalledTimes(2);
+    logged.mockRestore();
+  });
+
+  const lost = { data: null, error: { message: 'TypeError: Failed to fetch', code: '' } };
+
+  it('asks once more when the reply is lost, so a saved spot is reported as theirs', async () => {
+    rpc.mockResolvedValueOnce(lost);
+
+    const [outcome] = await joinPaperWaitlists([line()]);
+
+    expect(rpc).toHaveBeenCalledTimes(2);
+    expect(rpc.mock.calls[1]).toEqual(rpc.mock.calls[0]);
+    expect(outcome).toMatchObject({ outcome: 'waitlisted', waitlistEntryId: 'wait-1' });
+  });
+
+  it('with no answer twice, says the spot is unconfirmed rather than not added', async () => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    rpc.mockResolvedValue(lost);
+
+    const [outcome] = await joinPaperWaitlists([line()]);
+
+    expect(rpc).toHaveBeenCalledTimes(2);
+    expect(getEntrySubmissionDenialMessage(outcome!)).toBe(
+      'may or may not be on the waitlist, because no answer came back. Check the Waitlist tab.'
+    );
+    logged.mockRestore();
+  });
+
+  it('says an empty answer is unconfirmed, not refused', async () => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    rpc.mockResolvedValue({ data: null, error: null });
+
+    const [outcome] = await joinPaperWaitlists([line()]);
+
+    expect(outcome).toMatchObject({ denialReason: 'desk waitlist join unconfirmed' });
+    logged.mockRestore();
+  });
+
+  it('after a lost reply, a refusal of the second ask is the answer', async () => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    rpc.mockResolvedValueOnce(lost).mockResolvedValueOnce({
+      data: null,
+      error: { message: 'The waitlist is full. X', code: '42501' },
+    });
+
+    const [outcome] = await joinPaperWaitlists([line()]);
+
+    expect(getEntrySubmissionDenialMessage(outcome!)).toBe(
+      'could not join the waitlist because the waitlist is full.'
+    );
     logged.mockRestore();
   });
 });

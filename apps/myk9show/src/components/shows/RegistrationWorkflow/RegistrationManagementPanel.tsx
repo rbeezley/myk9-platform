@@ -34,6 +34,8 @@ interface RegistrationManagementPanelProps {
   entryStatus: EntryStatus;
   paymentStatus: PaymentStatus;
   paymentMethod: string;
+  /** False when no entry was created: there is then no payment to name (MYK9-3670). */
+  showPayment?: boolean | undefined;
   armbandAssignments: ArmbandAssignment[];
   onDownloadReceipt?: (() => void) | undefined;
   onSendEmail?: (() => void) | undefined;
@@ -53,6 +55,7 @@ export const RegistrationManagementPanel: React.FC<RegistrationManagementPanelPr
   entryStatus,
   paymentStatus,
   paymentMethod,
+  showPayment = true,
   allowManage = false,
   armbandAssignments,
   onDownloadReceipt,
@@ -115,20 +118,24 @@ export const RegistrationManagementPanel: React.FC<RegistrationManagementPanelPr
                       <StatusBadge family="entry" status={entryStatus} variant="outline" />
                     </div>
                   </div>
-                  <div>
-                    <Label className="text-sm font-medium">Payment Status</Label>
-                    <div className="mt-1">
-                      <Badge className={getPaymentStatusBadgeColor(paymentStatus)}>
-                        {getPaymentStatusDisplay(paymentStatus)}
-                      </Badge>
-                    </div>
-                  </div>
-                  <div>
-                    <Label className="text-sm font-medium">Payment Method</Label>
-                    <div className="text-sm text-muted-foreground">
-                      {getPaymentMethodDisplay(paymentMethod)}
-                    </div>
-                  </div>
+                  {showPayment && (
+                    <>
+                      <div>
+                        <Label className="text-sm font-medium">Payment Status</Label>
+                        <div className="mt-1">
+                          <Badge className={getPaymentStatusBadgeColor(paymentStatus)}>
+                            {getPaymentStatusDisplay(paymentStatus)}
+                          </Badge>
+                        </div>
+                      </div>
+                      <div>
+                        <Label className="text-sm font-medium">Payment Method</Label>
+                        <div className="text-sm text-muted-foreground">
+                          {getPaymentMethodDisplay(paymentMethod)}
+                        </div>
+                      </div>
+                    </>
+                  )}
                 </div>
 
                 {/* Quick Actions */}

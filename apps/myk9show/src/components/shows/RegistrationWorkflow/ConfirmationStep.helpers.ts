@@ -18,6 +18,8 @@ export interface ReceiptData {
   totalFees: number;
   paymentMethod: string;
   paymentStatus: PaymentStatus;
+  /** False when no entry was created, so the receipt names no payment (MYK9-3670). */
+  showPayment?: boolean | undefined;
   entryStatus: EntryStatus;
   generatedAt: string;
 }
@@ -114,12 +116,14 @@ export function generateReceiptText(data: ReceiptData): string {
     lines.push('');
   }
 
-  lines.push(thinDivider);
-  lines.push('PAYMENT');
-  lines.push(thinDivider);
-  lines.push(`Total Fees:     $${data.totalFees.toFixed(2)}`);
-  lines.push(`Method:         ${getPaymentMethodDisplay(data.paymentMethod)}`);
-  lines.push(`Payment Status: ${getPaymentStatusDisplay(data.paymentStatus)}`);
+  if (data.showPayment !== false) {
+    lines.push(thinDivider);
+    lines.push('PAYMENT');
+    lines.push(thinDivider);
+    lines.push(`Total Fees:     $${data.totalFees.toFixed(2)}`);
+    lines.push(`Method:         ${getPaymentMethodDisplay(data.paymentMethod)}`);
+    lines.push(`Payment Status: ${getPaymentStatusDisplay(data.paymentStatus)}`);
+  }
   lines.push(`Entry Status:   ${getStatusDescriptor('entry', data.entryStatus).label}`);
   lines.push('');
   lines.push(divider);
@@ -137,6 +141,24 @@ function escapeHtml(value: string | number): string {
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;');
+}
+
+function paymentSectionHtml(data: ReceiptData): string {
+  return `<div style="margin-bottom: 25px;">
+    <h2 style="font-size: 14px; color: #666; text-transform: uppercase; letter-spacing: 0.5px; border-bottom: 1px solid #e5e7eb; padding-bottom: 5px;">Payment</h2>
+    <div style="display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #f0f0f0;">
+      <span>Total Fees</span>
+      <strong style="font-family: 'Courier New', monospace; font-size: 18px;">$${data.totalFees.toFixed(2)}</strong>
+    </div>
+    <div style="display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #f0f0f0;">
+      <span>Payment Method</span>
+      <span>${escapeHtml(getPaymentMethodDisplay(data.paymentMethod))}</span>
+    </div>
+    <div style="display: flex; justify-content: space-between; padding: 8px 0;">
+      <span>Payment Status</span>
+      <span>${escapeHtml(getPaymentStatusDisplay(data.paymentStatus))}</span>
+    </div>
+  </div>`;
 }
 
 /** Generate an HTML receipt for download */
@@ -215,21 +237,7 @@ export function generateReceiptHtml(data: ReceiptData): string {
     ${dogSections}
   </div>
 
-  <div style="margin-bottom: 25px;">
-    <h2 style="font-size: 14px; color: #666; text-transform: uppercase; letter-spacing: 0.5px; border-bottom: 1px solid #e5e7eb; padding-bottom: 5px;">Payment</h2>
-    <div style="display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #f0f0f0;">
-      <span>Total Fees</span>
-      <strong style="font-family: 'Courier New', monospace; font-size: 18px;">$${data.totalFees.toFixed(2)}</strong>
-    </div>
-    <div style="display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #f0f0f0;">
-      <span>Payment Method</span>
-      <span>${escapeHtml(getPaymentMethodDisplay(data.paymentMethod))}</span>
-    </div>
-    <div style="display: flex; justify-content: space-between; padding: 8px 0;">
-      <span>Payment Status</span>
-      <span>${escapeHtml(getPaymentStatusDisplay(data.paymentStatus))}</span>
-    </div>
-  </div>
+  ${data.showPayment === false ? '' : paymentSectionHtml(data)}
 
   <div style="margin-top: 40px; padding-top: 20px; border-top: 1px solid #e5e7eb; text-align: center; font-size: 12px; color: #999;">
     <p>Thank you for your entry!</p>

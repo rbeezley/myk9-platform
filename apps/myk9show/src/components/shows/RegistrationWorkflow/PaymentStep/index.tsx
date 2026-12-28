@@ -12,6 +12,7 @@ import { JuniorHandlerDeclarationControl } from './JuniorHandlerDeclaration';
 import { StaffPaymentChoices } from './StaffPaymentChoices';
 import { EntryAgreementSection } from './EntryAgreementSection';
 import { ClubWaiversSection } from './ClubWaiversSection';
+import { StaffSpotsCheckAlert } from './StaffSpotsCheckAlert';
 import { FollowClubOption } from '@/features/club-follows/FollowClubOption';
 import { ExhibitorNoteField } from '@/features/exhibitor-notes/ExhibitorNoteField';
 import type { PaymentStepProps } from './types';
@@ -134,6 +135,8 @@ export const PaymentStep: React.FC<PaymentStepProps> = ({
   const juniorFeeOffered =
     juniorDeclaration?.canDeclare && !waitlistOnly ? parseJuniorHandlerFee(show) : null;
 
+  const staffTakesPayment = staffWorkflow && !drawEntry && !waitlistOnly;
+
   return (
     <div className="space-y-4">
       <div className="mb-4">
@@ -218,6 +221,8 @@ export const PaymentStep: React.FC<PaymentStepProps> = ({
         </Alert>
       )}
 
+      {staffTakesPayment && showId && <StaffSpotsCheckAlert showId={showId} />}
+
       {/* MYK9-1931: zero is never a price. A class with no entry fee set cannot be paid
           online, so card is withdrawn and the exhibitor is told why. */}
       {noEntryFeeSet && (
@@ -239,7 +244,7 @@ export const PaymentStep: React.FC<PaymentStepProps> = ({
 
       {/* MYK9-2149 (inform only): the form already holds money. Said, never acted on: no
           choice is made or cleared by it, and anything taken is recorded in full. */}
-      {staffWorkflow && !drawEntry && !waitlistOnly && formHeldCents !== null && (
+      {staffTakesPayment && formHeldCents !== null && (
         <Alert role="status">
           <Wallet className="h-4 w-4" />
           <AlertDescription>{formHoldsBannerLabel(formHeldCents)}</AlertDescription>
@@ -250,7 +255,7 @@ export const PaymentStep: React.FC<PaymentStepProps> = ({
           choices in her words (paid / not paid yet / free); the exhibitor's own
           list below is unchanged. */}
       {/* MYK9-3072: a mailed draw entry records no payment until it is drawn in. */}
-      {staffWorkflow && !drawEntry && !waitlistOnly ? (
+      {staffTakesPayment ? (
         <StaffPaymentChoices
           paymentMethod={effectivePaymentMethod}
           onPaymentMethodChange={handlePaymentMethodSelect}

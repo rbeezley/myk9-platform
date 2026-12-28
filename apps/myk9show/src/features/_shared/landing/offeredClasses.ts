@@ -134,6 +134,26 @@ type LevelClasses = Array<{
   state: PublicClassState | undefined;
 }>;
 
+/**
+ * A class with no section is a class of its own beside the sectioned ones at its level: ASCA runs
+ * "Novice" and "Novice C" (MYK9-3685). Collected under one label, the letter hid the plain class.
+ */
+export function splitPlainFromSectioned<T>(
+  items: readonly T[],
+  sectionOf: (item: T) => string
+): T[][] {
+  const plain = items.filter(item => !sectionOf(item));
+  const sectioned = items.filter(item => sectionOf(item));
+  return plain.length && sectioned.length ? [plain, sectioned] : [[...items]];
+}
+
+/** One level's labels, the plain class first. */
+function toLevels(level: string, classes: LevelClasses): OfferedLevel[] {
+  // With no level named there is nothing to print for the plain class, so nothing to split.
+  if (!level) return [toLevel(level, classes)];
+  return splitPlainFromSectioned(classes, c => c.section).map(part => toLevel(level, part));
+}
+
 function toLevel(level: string, classes: LevelClasses): OfferedLevel {
   const sections = [...new Set(classes.map(c => c.section).filter(Boolean))].sort();
   // A label says "full" only when every class it stands for is; a mixed group says nothing.
@@ -240,7 +260,7 @@ function groupTrial(
     elements: sorted.map(({ element, levels }) => {
       const offered = {
         element,
-        levels: levels.map(([level, grouped]) => toLevel(level, grouped)),
+        levels: levels.flatMap(([level, grouped]) => toLevels(level, grouped)),
       };
       const line = judges?.elementLines.get(element);
       if (line) return { ...offered, judgeLine: line };
@@ -277,7 +297,7 @@ function splitByJudge(
   const groups = [...byJudge].map(([key, group]) => ({
     key,
     judgeLine: judgeLine(group.name),
-    levels: [...group.levels].map(([level, grouped]) => toLevel(level, grouped)),
+    levels: [...group.levels].flatMap(([level, grouped]) => toLevels(level, grouped)),
   }));
   // A group with nothing to print would read as that judge having the whole element.
   const unnamed = (level: OfferedLevel) => !level.level && !level.sections.length && !level.state;

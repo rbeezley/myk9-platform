@@ -3,7 +3,11 @@ import type { ClassInfo } from '@/components/shows/tabs/classInfo';
 import type { Trial } from '@/components/trials/types/trial.types';
 import { hasDisplayableJudgeName } from '@/components/shows/overview/overviewJudges';
 import { elementRank, levelRank } from '@/components/entries/management/scentWorkMergedOrder';
-import { formatTrialDay, labelTrialClasses } from '@/features/_shared/landing/offeredClasses';
+import {
+  formatTrialDay,
+  labelTrialClasses,
+  splitPlainFromSectioned,
+} from '@/features/_shared/landing/offeredClasses';
 import { isUnsetJudgeName } from '@/utils/classJudgeDisplay';
 
 export interface OfferedLevelNames {
@@ -61,7 +65,7 @@ function offeredTrial(trial: Trial, classes: ClassInfo[]): OfferedTrial {
     groups.set(judge, levels);
     const sections = levels.get(level) ?? new Set<string>();
     levels.set(level, sections);
-    if (section) sections.add(section);
+    sections.add(section);
   }
 
   return {
@@ -72,7 +76,12 @@ function offeredTrial(trial: Trial, classes: ClassInfo[]): OfferedTrial {
       element,
       groups: [...groups].map(([judge, levels]) => ({
         judge: names.get(judge) ?? null,
-        levels: [...levels].map(([level, sections]) => ({ level, sections: [...sections] })),
+        levels: [...levels].flatMap(([level, sections]) =>
+          splitPlainFromSectioned([...sections], section => section).map(part => ({
+            level,
+            sections: part.filter(Boolean),
+          }))
+        ),
       })),
     })),
     judges: [...names.values()],

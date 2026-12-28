@@ -4,7 +4,7 @@ import {
   toDogRegistrationLike,
   type DogRegistrationLike,
 } from '@/features/dogs/identity';
-import { getTrialRegistry } from '@/features/registries';
+import { getTrialRegistry, registryRequiresNumberToEnter } from '@/features/registries';
 import {
   replicatedClassesTable,
   replicatedDogRegistrationsTable,
@@ -20,7 +20,8 @@ import {
  * so without one it would print and look scoreable until sync, then have its
  * score refused. This marks it provisionally held when the device cannot see a
  * number for the trial's registry (blank registry means AKC) and the class is not
- * a conformation puppy class, the same rule the server applies.
+ * a conformation puppy class and the registry requires a number (ASCA does
+ * not), the same rule the server applies.
  *
  * The bias is deliberate: when the device cannot tell (a registration or trial
  * it cannot read), the entry is held. A wrongly held entry only stays off the
@@ -70,11 +71,15 @@ export async function loadProvisionalHolds(
     ) {
       return false;
     }
-    // An unreadable registrations table, or a trial this device cannot read (so
-    // no registry to check against), proves nothing: held. Only a KNOWN trial's
-    // blank registry reads as AKC.
-    if (registrationRows === null || !trial) return true;
+    // A trial this device cannot read names no registry to check against: held.
+    // Only a KNOWN trial's blank registry reads as AKC.
+    if (!trial) return true;
     const registry = getTrialRegistry(trial).id;
+    // Before the registrations: a registry that asks for no number holds nothing,
+    // whether or not they can be read.
+    if (!registryRequiresNumberToEnter(registry)) return false;
+    // An unreadable registrations table proves nothing: held.
+    if (registrationRows === null) return true;
     return !(registrationsByDog.get(dogId) ?? []).some(
       registration =>
         (registration.registration_number?.trim() ?? '') !== '' &&

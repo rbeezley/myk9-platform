@@ -82,7 +82,6 @@ describe('DogSelectionStep Add Dog panel registry (MYK9-2983)', () => {
   it.each([
     ['AKC', 'AKC (American Kennel Club)'],
     ['UKC', 'UKC (United Kennel Club)'],
-    ['ASCA', 'ASCA (Australian Shepherd Club of America)'],
   ])(
     '"Add registration" on a dog starts on the %s registry (MYK9-2997)',
     async (registry, label) => {
@@ -96,6 +95,15 @@ describe('DogSelectionStep Add Dog panel registry (MYK9-2983)', () => {
       ).toHaveTextContent(label);
     }
   );
+
+  it('asks no registration of a dog entering an ASCA show (MYK9-3684)', async () => {
+    storeDogs = [seededDog];
+    render(
+      <DogSelectionStep selectedDogs={[]} onSelectionChange={vi.fn()} showRegistryId="ASCA" />
+    );
+    expect(await screen.findByRole('button', { name: /Add a dog/ })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Add registration/ })).not.toBeInTheDocument();
+  });
 
   it('"Add registration" keeps the manual choice when the show registry is unknown', async () => {
     storeDogs = [seededDog];

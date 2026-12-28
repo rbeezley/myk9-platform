@@ -24,6 +24,7 @@ import AddRegistrationPanel from '@/components/dogs/DogDetails/Registrations/Add
 import { AddDogPanel } from '@/components/panels/edit';
 import { useInlineDogRegistration } from './useInlineDogRegistration';
 import { resolveRegistrationForShow, type RegistrationForShow } from './dogRegistrationForShow';
+import { registryRequiresNumberToEnter } from '@/features/registries';
 import { DogIneligibleReason } from './DogIneligibleReason';
 import { RegistrationChipsForShow } from './RegistrationChipsForShow';
 import '@/styles/myk9-registration-workflow.css';
@@ -117,7 +118,11 @@ export const DogSelectionStep: React.FC<DogSelectionStepProps> = ({
     // says the same thing more usefully.
     const registrationsKnownEmpty =
       dog.registrations?.length === 0 && dog.registrationsReadComplete !== false;
-    if (registrationsKnownEmpty && !forShow.missingRegistration) {
+    if (
+      registrationsKnownEmpty &&
+      !forShow.missingRegistration &&
+      registryRequiresNumberToEnter(showRegistryId)
+    ) {
       warnings.push('No registration on file — verify before submitting');
     }
 

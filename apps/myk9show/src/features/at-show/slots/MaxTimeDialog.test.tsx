@@ -8,13 +8,15 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { act, render, screen, fireEvent, waitFor } from '@/test/utils/testUtils';
 
-const { updateClass, getClass, resolveRules, listeners } = vi.hoisted(() => ({
+const { updateClass, getClass, getTrialById, resolveRules, listeners } = vi.hoisted(() => ({
+  getTrialById: vi.fn(),
   updateClass: vi.fn(),
   getClass: vi.fn(),
   resolveRules: vi.fn(),
   listeners: new Set<() => void>(),
 }));
 vi.mock('@/services/replication', () => ({
+  replicatedTrialsTable: { getTrialById },
   replicatedClassesTable: {
     updateClass,
     get: getClass,
@@ -456,4 +458,49 @@ describe('MaxTimeDialog (MYK9-1086)', () => {
       expect(screen.getByRole('status')).toHaveTextContent(/max time required before scoring/i);
     });
   });
+
+  it.each([
+    ['Advanced', 300, '2:31', '2:30', /at most 5:00/i],
+    ['Excellent', 360, '3:01', '3:00', /at most 6:00/i],
+  ])(
+    'holds both areas of an ASCA %s Interior to one total (MYK9-3692)',
+    async (level, total, over, half, message) => {
+      getClass.mockResolvedValue({
+        id: 'class-a',
+        trialId: 't1',
+        element: 'Interior',
+        level,
+        areaCount: 2,
+        // A rule cached before the shared total existed still holds to it.
+        timeLimitRule: { min: 1, max: total, forElement: 'Interior', forLevel: level },
+      });
+      getTrialById.mockResolvedValue({ registry_id: 'ASCA' });
+      render(
+        <MaxTimeDialog
+          isOpen
+          classData={{ ...classData, level, area_count: 2, per_area_times: true }}
+          onClose={vi.fn()}
+        />
+      );
+      const type = (area: number, value: string) =>
+        fireEvent.change(screen.getByRole('textbox', { name: new RegExp(`area ${area}`, 'i') }), {
+          target: { value },
+        });
+
+      type(1, over);
+      type(2, half);
+      await clickSave();
+      expect(await screen.findByText(message)).toHaveAttribute('role', 'alert');
+      expect(updateClass).not.toHaveBeenCalled();
+
+      type(1, half);
+      await clickSave();
+      await waitFor(() =>
+        expect(updateClass).toHaveBeenCalledWith('class-a', {
+          timeLimitSeconds: total / 2,
+          timeLimitArea2Seconds: total / 2,
+        })
+      );
+    }
+  );
 });

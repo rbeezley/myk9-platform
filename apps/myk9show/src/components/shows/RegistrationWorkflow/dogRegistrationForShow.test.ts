@@ -46,6 +46,14 @@ describe('resolveRegistrationForShow', () => {
     }
   );
 
+  it('reports nothing missing for an ASCA show, which needs no number (MYK9-3684)', () => {
+    const result = resolveRegistrationForShow({ registrations: [akc] }, 'ASCA');
+
+    expect(result.used).toBeNull();
+    expect(result.missingRegistration).toBe(false);
+    expect(result.missingRegistrationMessage).toBeNull();
+  });
+
   it('matches a bare abbreviation too, in case the column is ever cleaned up', () => {
     const bare = registration({ organization: 'AKC' });
     expect(resolveRegistrationForShow({ registrations: [bare, ukc] }, 'AKC').used).toBe(bare);
@@ -60,13 +68,13 @@ describe('resolveRegistrationForShow', () => {
     expect(result.missingRegistrationMessage).toBe('Add an AKC registration to enter this show');
   });
 
-  it('says "a UKC" and "an ASCA" — the article follows the initialism, not the letter', () => {
+  it('says "a UKC" and "an AKC" — the article follows the initialism, not the letter', () => {
     expect(
       resolveRegistrationForShow({ registrations: [akc] }, 'UKC').missingRegistrationMessage
     ).toBe('Add a UKC registration to enter this show');
     expect(
-      resolveRegistrationForShow({ registrations: [akc] }, 'ASCA').missingRegistrationMessage
-    ).toBe('Add an ASCA registration to enter this show');
+      resolveRegistrationForShow({ registrations: [ukc] }, 'AKC').missingRegistrationMessage
+    ).toBe('Add an AKC registration to enter this show');
   });
 
   it('treats a dog with no registrations at all as missing — once the read is COMPLETE', () => {

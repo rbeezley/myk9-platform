@@ -54,6 +54,12 @@ export function reportEntryOutcome(entry: OutcomeFields): AKCEntryOutcome {
   return classifyAKCEntryOutcome(toAkcOutcomeInput(entry));
 }
 
+/** Withdrawn, scratched, pulled or absent: whatever score the row still holds is not a run. */
+export function didNotRun(entry: OutcomeFields): boolean {
+  const outcome = reportEntryOutcome(entry);
+  return outcome === 'withdrawn' || outcome === 'absent';
+}
+
 /** True when the XML's `numQualifying` counts this run. */
 export function isQualifyingReportEntry(entry: OutcomeFields): boolean {
   const outcome = reportEntryOutcome(entry);

@@ -20,7 +20,7 @@ import {
 } from '@/services/replication/resolveClassTimeLimitRules';
 
 /**
- * `fixed` is set when the rulebook decides the time (UKC, ASCA Open, AKC fixed
+ * `fixed` is set when the rulebook decides the time (UKC, AKC fixed
  * elements); `judgeSet` when the judge chooses within min..max (MYK9-1101).
  */
 export interface KnownMaxTimeRange {
@@ -93,7 +93,7 @@ export function useMaxTimeRange(classId: string): MaxTimeRange | null {
 }
 
 /**
- * True when the rulebook fixes this class's time (UKC, ASCA Open, AKC Novice), so there is
+ * True when the rulebook fixes this class's time (UKC, AKC Novice), so there is
  * nothing for a judge to set (MYK9-2858). Reads only the rule cached on the class for its
  * CURRENT element and level; a stale or missing rule reads as "not fixed", which keeps Set Max
  * Time offered, and MaxTimeDialog then settles it with the full lookup.

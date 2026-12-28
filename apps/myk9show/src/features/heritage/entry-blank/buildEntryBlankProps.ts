@@ -1,5 +1,9 @@
 import { utcCalendarDate } from '@/features/_shared/isDayOfShowEntry';
-import { getTrialRegistry, getTrialTimezone } from '@/features/registries';
+import {
+  getTrialRegistry,
+  getTrialTimezone,
+  registryRequiresNumberToEnter,
+} from '@/features/registries';
 import {
   resolveDogIdentityForOrganization,
   type DogRegistrationLike,
@@ -329,7 +333,10 @@ export function buildEntryBlankProps(opts: BuildEntryBlankOptions): EntryBlankPr
     dateOfBirth: dog?.date_of_birth ?? null,
     placeOfBirth: null,
     registrationNumber: dogIdentity.registrationNumber,
-    missingRegistration: dog != null && dogIdentity.registrationNumber == null,
+    missingRegistration:
+      dog != null &&
+      dogIdentity.registrationNumber == null &&
+      registryRequiresNumberToEnter(registry.id),
     sire: null,
     dam: null,
     breeder: null,

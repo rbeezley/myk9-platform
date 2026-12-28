@@ -165,6 +165,33 @@ export type RunQueueState =
 /** The reasons a dog is not running; each reads its own word on every screen. */
 export type NotRunningReason = 'pulled' | 'withdrawn' | 'absent' | 'moved';
 
+/** The state an entry holds whatever its place: everything but a waiting dog's number. */
+function stateBeforePlace(target: RunQueueEntry): RunQueueState | { kind: 'in-queue' } | null {
+  // Terminal states first, by the status the dog is actually in; whatever is
+  // left over and still `isInQueue` is a dog that is waiting or in the ring.
+  if (target.status === 'withdrawn') return { kind: 'withdrawn' };
+  if (target.status === 'absent') return { kind: 'absent' };
+  if (target.status === 'moved') return { kind: 'moved' };
+  if (target.status != null && PULLED_STATUSES.has(target.status)) return { kind: 'pulled' };
+  if (target.isScored || target.status === 'completed') return { kind: 'done' };
+  if (!isInQueue(target)) return null; // declined, or a status nobody has decided on
+  if (isInRingEntry(target)) return { kind: 'in-ring' };
+  return { kind: 'in-queue' };
+}
+
+/**
+ * Every waiting entry's 1-based place in one sort, for a screen that shows a whole class
+ * (MYK9-3678: asking `placeInLine` per row re-sorted the class once for every dog in it).
+ * An id missing from the map has no place, exactly as `placeInLine` answers null.
+ */
+export function placesInLine(entries: readonly RunQueueEntry[]): Map<string, number> {
+  const places = new Map<string, number>();
+  pendingByRunOrder(entries).forEach((entry, index) => {
+    if (stateBeforePlace(entry)?.kind === 'in-queue') places.set(entry.id, index + 1);
+  });
+  return places;
+}
+
 /**
  * The entry's state in `entries` (one class's rows), or null when the entry is
  * not among them. `place` is 1-based over `pendingByRunOrder`.
@@ -175,15 +202,8 @@ export function runQueueStateOf(
 ): RunQueueState | null {
   const target = entries.find(entry => entry.id === entryId);
   if (!target) return null;
-  // Terminal states first, by the status the dog is actually in; whatever is
-  // left over and still `isInQueue` is a dog that is waiting or in the ring.
-  if (target.status === 'withdrawn') return { kind: 'withdrawn' };
-  if (target.status === 'absent') return { kind: 'absent' };
-  if (target.status === 'moved') return { kind: 'moved' };
-  if (target.status != null && PULLED_STATUSES.has(target.status)) return { kind: 'pulled' };
-  if (target.isScored || target.status === 'completed') return { kind: 'done' };
-  if (!isInQueue(target)) return null; // declined, or a status nobody has decided on
-  if (isInRingEntry(target)) return { kind: 'in-ring' };
+  const state = stateBeforePlace(target);
+  if (state?.kind !== 'in-queue') return state;
   const index = pendingByRunOrder(entries).findIndex(entry => entry.id === entryId);
   return index === -1 ? null : { kind: 'waiting', place: index + 1 };
 }

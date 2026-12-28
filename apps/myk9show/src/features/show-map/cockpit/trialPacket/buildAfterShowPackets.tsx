@@ -6,7 +6,10 @@ import { buildAKCScentWorkCertificationPagePdfBytes } from '@/features/organizat
 import { getOrganizationFormTemplateUrl } from '@/features/organization-forms/organizationFormTemplates';
 import { buildOfficialPdfBytes } from '@/features/organization-forms/officialPdfDownload';
 import {
+  ENTRIES_NOT_SYNCED_MESSAGE,
+  lacksSyncedEntries,
   getOfficialPdfReportConfig,
+  isShowWideOfficialPdfReport,
   officialPdfCopies,
 } from '@/features/organization-forms/officialPdfReports';
 import { renderReportToHtml } from '@/lib/reports/reportRenderer';
@@ -14,6 +17,7 @@ import { getReportById } from '@/lib/reports/reportRegistry';
 import type { TrialOfficials, UKCTrialReportContext } from '@/lib/reports/types';
 import {
   buildShowReportProps,
+  buildShowWideReportProps,
   buildTrialReportProps,
 } from '@/pages/secretary/ReportsPage/reportDataMapping';
 import { getReportRenderingMode } from '@/pages/secretary/ReportsPage/reportRenderingMode';
@@ -130,7 +134,19 @@ export async function buildAfterShowDocuments(input: AfterShowInput): Promise<Af
         ...(input.officials ? { officials: input.officials } : {}),
       })[0];
       if (!props) continue;
-      const withContext = { ...props, ukcTrialReportContext: input.ukcTrialReportContext };
+      const withContext = {
+        ...(isShowWideOfficialPdfReport(reportId)
+          ? buildShowWideReportProps({
+              report,
+              show: input.show,
+              trials: [...input.trials],
+              classes: [...input.classes],
+              entries: [...input.entries],
+              sortOrder: report.defaultSort,
+            })
+          : props),
+        ukcTrialReportContext: input.ukcTrialReportContext,
+      };
       if (reportId === 'judges-certification') {
         const response = await fetch(
           getOrganizationFormTemplateUrl('akc-scent-work-certification-page')
@@ -145,6 +161,10 @@ export async function buildAfterShowDocuments(input: AfterShowInput): Promise<Af
       } else {
         const config = getOfficialPdfReportConfig(reportId, withContext);
         if (!config) continue;
+        if (lacksSyncedEntries(config, withContext)) {
+          notes.push(`${report.name} is left out. ${ENTRIES_NOT_SYNCED_MESSAGE}`);
+          continue;
+        }
         // All copies or none: a note must not sit beside half of a report.
         const copies: Uint8Array[] = [];
         for (const copy of officialPdfCopies(config, withContext)) {

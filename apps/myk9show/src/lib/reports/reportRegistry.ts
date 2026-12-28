@@ -322,7 +322,7 @@ export const reportRegistry: ReportDefinition[] = [
     id: 'asca-scent-detection-gross-receipts',
     name: 'ASCA Scent Detection Gross Receipts Report',
     phase: 'after',
-    scopes: ['trial'],
+    scopes: ['show'],
     sortOptions: [],
     defaultSort: '',
     component: PlaceholderReport,

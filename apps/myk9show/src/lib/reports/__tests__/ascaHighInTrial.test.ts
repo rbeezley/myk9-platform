@@ -97,6 +97,21 @@ describe('ASCA §1.10 High in Trial', () => {
     expect(model.levels.map(l => l.teams[0]?.key)).toEqual(['dog:n1', 'dog:a1']);
   });
 
+  it('MYK9-3683: a dog pulled or withdrawn after qualifying does not place', () => {
+    const gone = (dogId: string, overrides: Partial<ReportEntry>) =>
+      team(dogId, 'Novice', [0, 0], [1, 1]).map(entry => ({ ...entry, ...overrides }));
+    const model = buildAscaHighInTrial({
+      classes: novice,
+      entries: [
+        ...team('stays', 'Novice', [0, 0], [10, 20]),
+        ...gone('pulled', { checkInStatus: 'pulled' }),
+        ...gone('withdrawn', { entryStatus: 'withdrawn' }),
+      ],
+    });
+    expect(model.levels[0]?.teams.map(t => t.key)).toEqual(['dog:stays']);
+    expect(model.levels[0]?.isFinal).toBe(true);
+  });
+
   it('§1.10.4 a team entered in more than one level is excluded and named', () => {
     const model = buildAscaHighInTrial({
       classes: [...novice, cls('Container', 'Open'), cls('Interior', 'Open')],

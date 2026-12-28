@@ -33,6 +33,8 @@ import { AKC_SCENT_WORK_ENTRY_FORM_REQUIRED_FIELDS } from '@/features/organizati
 import { AKC_SCENT_WORK_TRANSFER_FORM_REQUIRED_FIELDS } from '@/features/organization-forms/akcScentWorkTransferFormFields';
 import { findMissingPdfRequiredFieldLabels } from '@/features/organization-forms/pdfFormCompleteness';
 import {
+  ENTRIES_NOT_SYNCED_MESSAGE,
+  lacksSyncedEntries,
   buildOfficialPdfFilename,
   getOfficialPdfMissingFieldLabels,
   getOfficialPdfReportConfig,
@@ -300,17 +302,25 @@ export function useAKCOfficialPdfAction({
 
     setIsDownloadingOfficialPdf(true);
     try {
+      if (lacksSyncedEntries(officialPdfConfig, officialPdfProps)) {
+        toast.error(ENTRIES_NOT_SYNCED_MESSAGE);
+        return;
+      }
       const { buildOfficialPdfBytes } =
         await import('@/features/organization-forms/officialPdfDownload');
       // One file per copy, so each judge's report stays fillable.
       const copies = officialPdfCopies(officialPdfConfig, officialPdfProps);
-      for (const copy of copies) {
+      // An event-wide form splits by trials, not by judge, so its files are numbered.
+      const numbered = officialPdfConfig.showWide === true && copies.length > 1;
+      for (const [index, copy] of copies.entries()) {
         const bytes = await buildOfficialPdfBytes(officialPdfConfig, copy);
-        downloadPdfBytes(bytes, buildOfficialPdfFilename(officialPdfConfig, copy));
+        const part = numbered ? index + 1 : undefined;
+        downloadPdfBytes(bytes, buildOfficialPdfFilename(officialPdfConfig, copy, part));
       }
+      const split = numbered ? 'splitting the trials between them' : 'one per judge';
       toast.success(
         copies.length > 1
-          ? `Downloaded ${copies.length} PDFs, one per judge. If you see only one, allow multiple downloads for this site.`
+          ? `Downloaded ${copies.length} PDFs, ${split}. If you see only one, allow multiple downloads for this site.`
           : 'Official PDF downloaded'
       );
     } catch (error) {
@@ -582,9 +592,14 @@ export function useAKCOfficialPdfAction({
   const selectedTrialAllowsOfficialPdfConfig =
     trialId === 'all' || officialPdfConfigRegistry == null
       ? true
-      : officialPdfProps?.trial
-        ? officialPdfConfigRegistry === getTrialRegistry(officialPdfProps.trial).id
-        : false;
+      : officialPdfConfig?.showWide
+        ? // An event-wide form has no one trial: it needs a trial of its registry in the show.
+          (officialPdfProps?.allTrials ?? []).some(
+            trial => trial.registryId === officialPdfConfigRegistry
+          )
+        : officialPdfProps?.trial
+          ? officialPdfConfigRegistry === getTrialRegistry(officialPdfProps.trial).id
+          : false;
   const canShowScoreSheetAction =
     isAKCScoreSheetReport && selectedTrialAllowsAKCAction && selectedClassAllowsAKCAction;
   const canShowTransferFormAction =
@@ -607,12 +622,17 @@ export function useAKCOfficialPdfAction({
         hasNoEntries ||
         !isDataReady ||
         !hasShow ||
-        trialId === 'all' ||
+        (trialId === 'all' && !officialPdfConfig.showWide) ||
         waitingOnUKCContext ||
         officialsLoading === true,
       isLoading: isDownloadingOfficialPdf,
       label: officialPdfConfig.actionLabel,
-      disabledReason: trialId === 'all' ? NEEDS_TRIAL : hasNoEntries ? noEntriesReason : undefined,
+      disabledReason:
+        trialId === 'all' && !officialPdfConfig.showWide
+          ? NEEDS_TRIAL
+          : hasNoEntries
+            ? noEntriesReason
+            : undefined,
       missingFieldLabels: officialPdfMissingFieldLabels,
       onClick: handleOfficialPdfDownload,
     };

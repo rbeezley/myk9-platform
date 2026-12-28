@@ -127,6 +127,8 @@ export interface ReportEntry {
    * number (`awaiting_registration_number`, read through `isHeldEntry`). Absent
    * otherwise. The catalog leaves such entries out.
    */
+  /** MYK9-3683: from the online fallback read; see `ReportDbEntry.online_read`. */
+  onlineRead?: boolean;
   awaitingRegistrationNumber?: boolean;
   /** `entries.withdrawal_reason_code`: `in_season` (AIS) or `judge_change` (AJC). */
   withdrawalReasonCode?: string | null;
@@ -141,6 +143,8 @@ export interface ReportEntry {
  * relation with the registration rows needed for registry-specific paperwork.
  */
 export type ReportDbEntry = DbEntry & {
+  /** MYK9-3683: set by the online fallback read, which carries no results. */
+  online_read?: boolean;
   dog?: {
     id?: string;
     call_name?: string | null;
@@ -297,6 +301,7 @@ export interface ReportProps {
      * display string ("9:00 AM"), never an ISO timestamp; print it as-is.
      */
     actualStartTime?: string;
+    plannedStartTime?: string;
     /** `trials.actual_end_time` — same shape as `actualStartTime`. */
     actualEndTime?: string;
     /**
@@ -363,6 +368,7 @@ export interface ReportProps {
   dayOfEntry?: { enterUrl: string; closes: string | null };
   dogId?: string;
   trialId?: string;
+  showLocation?: string;
   // For show-scoped reports: all trials and classes in the show
   allTrials?: Array<{
     id: string;
@@ -373,6 +379,8 @@ export interface ReportProps {
     judgeName?: string;
     /** `trials.event_number`: the AKC results catalog prints it beside the club. */
     eventNumber?: string;
+    actualStartTime?: string;
+    plannedStartTime?: string;
   }>;
   allClasses?: Array<{
     id: string;
@@ -390,6 +398,7 @@ export interface ReportProps {
     status?: string | null;
     judgeName?: string;
     stewards?: Record<string, string>;
+    hides?: number | null;
     /** `classes.time_limit_seconds` (and areas 2, 3): the Max Times the AKC catalog prints. */
     timeLimitSeconds?: number | null;
     timeLimitArea2Seconds?: number | null;

@@ -16,6 +16,10 @@ export async function buildOfficialPdfBytes(
     return downloadOfficialPdfTemplateBytes(config.templateId);
   }
 
+  if (config.draw) {
+    return config.draw(await downloadOfficialPdfTemplateBytes(config.templateId), props);
+  }
+
   return buildOfficialPdfBytesFromValues(config.templateId, config.values(props));
 }
 

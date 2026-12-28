@@ -114,8 +114,6 @@ describe('getOfficialPdfReportConfig', () => {
   it('maps ASCA packet report ids to their official PDFs', () => {
     const staticReports = [
       'asca-scent-detection-entry-form',
-      'asca-scent-detection-trial-report',
-      'asca-scent-detection-trial-roster',
       'asca-scent-detection-score-sheet',
     ] as const;
 
@@ -128,6 +126,17 @@ describe('getOfficialPdfReportConfig', () => {
 
       expect(config?.templateId).toBe(reportId);
       expect(config?.downloadMode).toBe('static');
+    }
+
+    // MYK9-3683: no fillable fields, so these are drawn onto the official page.
+    for (const reportId of [
+      'asca-scent-detection-trial-report',
+      'asca-scent-detection-trial-roster',
+    ] as const) {
+      const config = getOfficialPdfReportConfig(reportId, reportProps);
+      expect(config?.templateId).toBe(reportId);
+      expect(config?.draw).toBeTypeOf('function');
+      expect(isStaticOfficialPdfReport(reportId)).toBe(false);
     }
 
     expect(
@@ -145,6 +154,14 @@ describe('getOfficialPdfReportConfig', () => {
 });
 
 describe('buildOfficialPdfFilename', () => {
+  it('numbers the parts of an event-wide form split across files', () => {
+    const config = getOfficialPdfReportConfig('asca-scent-detection-gross-receipts', null)!;
+
+    expect(buildOfficialPdfFilename(config, { ...reportProps, trial: undefined }, 2)).toBe(
+      'asca-scent-detection-gross-receipts-event-part-2.pdf'
+    );
+  });
+
   it('sanitizes trial numbers for official filenames', () => {
     const config = getOfficialPdfReportConfig('trial-secretary-report', reportProps);
 

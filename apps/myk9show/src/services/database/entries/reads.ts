@@ -153,10 +153,13 @@ async function postgrestGetAllEntries() {
 }
 
 async function postgrestGetEntriesByShow(showId: string) {
-  const { data, error } = await supabase
-    .from('entries')
-    .select(
-      `
+  // MYK9-3683: paged past `max_rows`; the event-wide Gross Receipts counts these rows as money.
+  const rows = await readAllEntryPages(
+    () =>
+      supabase
+        .from('entries')
+        .select(
+          `
       ${AUTHENTICATED_ENTRY_READ_COLUMNS},
       ${HANDLER_PERSON_SELECT},
       dog:dog_id (
@@ -185,16 +188,24 @@ async function postgrestGetEntriesByShow(showId: string) {
         ${ENROLLMENT_FINANCIAL_SELECT}
       )
     `
-    )
-    .eq('show_id', showId)
-    .is('deleted_at', null)
-    .order('created_at', { ascending: false });
+        )
+        .eq('show_id', showId)
+        .is('deleted_at', null),
+    'select_by_show'
+  );
+  rows.sort(compareNewestFirst);
+  return { data: attachPostgrestHandlerIdentity(rows), error: null };
+}
 
-  if (error) throw createDatabaseError(error, 'entries', 'select_by_show');
-  return {
-    data: attachPostgrestHandlerIdentity((data || []) as Record<string, unknown>[]),
-    error: null,
-  };
+/**
+ * MYK9-3683: marks rows that came from the online read, which carries no results and no
+ * left-before-acceptance flag, so a form that needs them can refuse to print.
+ */
+async function markOnlineRead<R extends { data: object[] | null }>(read: Promise<R>): Promise<R> {
+  const result = await read;
+  return result.data
+    ? { ...result, data: result.data.map(row => ({ ...row, online_read: true })) }
+    : result;
 }
 
 /**
@@ -585,7 +596,7 @@ export const getEntriesByShowFromReplication = async (showId: string) => {
         unsavedLocalWrites: !scopeSynced && (await hasUnsavedWritesAmong(rawEntries)),
       };
     },
-    postgrest: () => withServerHeldFlags(postgrestGetEntriesByShow(showId)),
+    postgrest: () => markOnlineRead(withServerHeldFlags(postgrestGetEntriesByShow(showId))),
     table: 'entries',
     operation: 'select_by_show_report',
     errorData: [],
@@ -648,7 +659,7 @@ export const getEntriesByTrial = async (trialId: string) => {
         unsavedLocalWrites,
       };
     },
-    postgrest: () => withServerHeldFlags(postgrestGetEntriesByTrial(trialId)),
+    postgrest: () => markOnlineRead(withServerHeldFlags(postgrestGetEntriesByTrial(trialId))),
     table: 'entries',
     operation: 'select_by_trial',
     errorData: [],
@@ -709,7 +720,7 @@ export const getEntriesByClass = async (classId: string) => {
         unsavedLocalWrites,
       };
     },
-    postgrest: () => withServerHeldFlags(postgrestGetEntriesByClass(classId)),
+    postgrest: () => markOnlineRead(withServerHeldFlags(postgrestGetEntriesByClass(classId))),
     table: 'entries',
     operation: 'select_by_class',
     errorData: [],

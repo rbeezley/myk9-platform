@@ -45,6 +45,8 @@ import { useRegistrationWizard } from './RegistrationWizardPage/useRegistrationW
 import { useFocusStepHeading } from './RegistrationWizardPage/useFocusStepHeading';
 import { useEntryDogHandoff } from './RegistrationWizardPage/useEntryDogHandoff';
 import { useOnlyDogPreselect } from './RegistrationWizardPage/useOnlyDogPreselect';
+import { useOwnAddressPrompt } from './RegistrationWizardPage/useOwnAddressPrompt';
+import { OwnAddressDialog } from '@/components/shows/RegistrationWorkflow/OwnAddressForm';
 import { usePaymentSubmitLabel } from './RegistrationWizardPage/usePaymentAmountDue';
 import { EMPTY_ENTRY_NOTICE } from './RegistrationWizardPage/proceedGating';
 import {
@@ -141,6 +143,7 @@ function RegistrationWizardContent({ onStartAnother }: { onStartAnother: () => v
     canProceed,
     isSubmitting,
     handleNext,
+    ownAddressNeeded,
     handleBack,
     handleExit,
   } = wiz;
@@ -151,6 +154,10 @@ function RegistrationWizardContent({ onStartAnother }: { onStartAnother: () => v
   useOnlyDogPreselect(wiz);
 
   const showBlockedReason = !!proceedBlocked && !isSubmitting;
+  const addressPrompt = useOwnAddressPrompt({
+    asking: currentStepId === 'dog-selection' && ownAddressNeeded,
+    onNext: handleNext,
+  });
   // True only while the exhibitor's OWN clearing of the dog step is the reason
   // the selection is empty. Picking dogs again resets it, so a later genuine
   // return to an empty dog step can offer the saved entry again.
@@ -206,7 +213,7 @@ function RegistrationWizardContent({ onStartAnother }: { onStartAnother: () => v
         canGoBack={true}
         canGoNext={canProceed()}
         onBack={handleBack}
-        onNext={handleNext}
+        onNext={addressPrompt.next}
         nextLabel={currentStepId === 'payment' ? paymentSubmitLabel : 'Next'}
         backLabel={currentStep === 0 ? 'Cancel' : 'Back'}
         isLoading={isSubmitting}
@@ -252,6 +259,7 @@ function RegistrationWizardContent({ onStartAnother }: { onStartAnother: () => v
   return (
     <RegistrationErrorBoundary>
       <WizardLeaveGuard submitted={isLastStep} />
+      <OwnAddressDialog {...addressPrompt.dialog} />
       <RegistrationWizardShell
         rootRef={scrollTopRef}
         flatOnPhone={!entryCloseAvailability.canEnter || currentStepId === 'class-selection'}

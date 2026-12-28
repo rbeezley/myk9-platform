@@ -56,6 +56,7 @@ const context = (): EnrichContext => ({
   classSelections: [{ dogId: 'dog', trialId: 't1', selectedClasses: [{ classId: 'a1' }] }],
   isStaff: false,
   isOwnAddress: true,
+  selfPersonId: undefined,
   ownerAddressWarnOnly: false,
   secretaryContact: undefined,
   getExistingEntry: () => undefined,

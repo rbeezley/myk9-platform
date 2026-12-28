@@ -396,7 +396,11 @@
         "why": "unreachable"
       },
       {
-        "text": "Add your address",
+        "text": "Save address",
+        "why": "unreachable"
+      },
+      {
+        "text": "Your home address",
         "why": "unreachable"
       },
       {

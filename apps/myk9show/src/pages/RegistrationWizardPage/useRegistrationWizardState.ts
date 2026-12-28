@@ -31,6 +31,9 @@ import {
 import { useRegistrationPermissions } from '@/hooks/useRegistrationPermissions';
 import { useReplicationSyncActions } from '@/hooks/useReplicationSyncActions';
 import { useDogStoreCompat } from '@/hooks/useDogStoreCompat';
+import { useIsOnline } from '@/hooks/useNetworkStatus';
+import { isOwnAddressNeeded } from '@/features/registration/ownAddressNeeded';
+import { deriveRegistryId } from '@/features/registries';
 import { clubWaiverSigner, useWizardClubWaivers } from '@/features/waivers/useWizardClubWaivers';
 import { useWizardFollowClub } from '@/features/club-follows/useWizardFollowClub';
 import { useShowStore } from '@/store/showStore';
@@ -155,6 +158,7 @@ export function useRegistrationWizardState() {
   // Auth and permissions
   const { isSecretary, isClubAdmin, isSiteAdmin, canAssignArmbands } = useRegistrationPermissions();
   const { user } = useAuthContext();
+  const online = useIsOnline();
   const {
     profile: exhibitorProfile,
     isLoading: profileLoading,
@@ -736,6 +740,17 @@ export function useRegistrationWizardState() {
   });
   const fullChoiceUnanswered =
     currentStepId === 'payment' ? paymentChecks.fullChoiceUnanswered : classesUnanswered;
+  // MYK9-3676: asked in a popup after Next on the Dogs step. Offline the save
+  // cannot run, so it is not asked there.
+  const ownAddressNeeded =
+    online &&
+    isOwnAddressNeeded({
+      workflowMode: currentWorkflowMode,
+      registryId: currentShow ? deriveRegistryId(currentShow.organization) : null,
+      profile: exhibitorProfile,
+      dogs,
+      selectedDogs: registrationData.selectedDogs,
+    });
   const proceedBlocked = proceedBlockedReason({
     stepId: currentStepId,
     selectedDogsCount: registrationData.selectedDogs.length,
@@ -930,6 +945,7 @@ export function useRegistrationWizardState() {
     entryWindowTimezoneState,
     ownerResolution,
     proceedBlocked,
+    ownAddressNeeded,
     canProceed,
     isLastStep,
     isStepCompleted,

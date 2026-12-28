@@ -8,6 +8,7 @@ import { ListResultLine } from '@/components/list-toolkit';
 import { useElementWidth } from '@/hooks/useElementWidth';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { usePublishedHeightVar } from '@/hooks/usePublishedHeightVar';
+import { pluralize } from '@/utils/pluralize';
 import type { EntryManagementEntry } from '@/types/entry-management-types';
 import { EntryFormsViewSwitch } from '../EntryFormsViewSwitch';
 import { CheckInDeskDetail } from './CheckInDeskDetail';
@@ -323,7 +324,8 @@ export function CheckInDeskBoard({
                   {deskDayTitle(day, days.today)}
                 </span>
               )}
-              {tally.total > 0 && `${tally.in} of ${tally.total} dogs in`}
+              {tally.total > 0 &&
+                `${tally.in} of ${tally.total} ${pluralize(tally.total, 'dog')} checked in`}
             </p>
             <Button
               type="button"

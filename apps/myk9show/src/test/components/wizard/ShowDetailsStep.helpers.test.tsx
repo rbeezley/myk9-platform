@@ -98,7 +98,7 @@ describe('groupPeopleForJudges', () => {
     firstName: 'Alice',
     judgeInfo: {
       judgeNumber: 'AKC-1',
-      qualifications: [{ judgeNumber: 'AKC-1', organization: 'AKC' } as never],
+      qualifications: [{ judgeNumber: 'AKC-1', organization: 'AKC', status: 'Active' } as never],
       certifications: [],
       availability: {
         startDate: null,
@@ -122,6 +122,15 @@ describe('groupPeopleForJudges', () => {
     const result = groupPeopleForJudges([qualified, unqualified, alreadySelected], ['3'], '');
     expect(result.qualified).not.toContain(alreadySelected);
     expect(result.others).not.toContain(alreadySelected);
+  });
+
+  it.each([
+    ['AKC-1', 'AKC'],
+    ['#AKC-1', undefined],
+  ])('finds a judge by the number "%s" (MYK9-3699)', (term, organization) => {
+    const result = groupPeopleForJudges([qualified, unqualified], [], term, organization);
+    expect(result.qualified).toEqual([qualified]);
+    expect(result.others).toEqual([]);
   });
 
   it('filters by name search term', () => {

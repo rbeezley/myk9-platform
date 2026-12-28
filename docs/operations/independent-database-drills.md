@@ -331,7 +331,8 @@ history, the Storage bucket definitions, the Edge Functions and their test secre
      AND (n.nspname IN ('public', 'private', 'auth', 'storage')
           OR (n.nspname, c.relname) = ('realtime', 'messages'))
      AND (n.nspname, c.relname) NOT IN (('auth', 'schema_migrations'), ('storage', 'migrations'),
-          ('storage', 'buckets'), ('storage', 'buckets_vectors'), ('storage', 'vector_indexes'))
+          ('storage', 'buckets'), ('storage', 'buckets_vectors'), ('storage', 'vector_indexes'),
+          ('public', 'roles'), ('public', 'permissions'), ('public', 'role_permissions'))
      AND has_table_privilege(c.oid, 'TRUNCATE')
    \gexec
    ALTER TABLE public.platform_settings ENABLE ALWAYS TRIGGER trg_block_platform_settings_truncate;
@@ -351,7 +352,8 @@ history, the Storage bucket definitions, the Edge Functions and their test secre
        AND (n.nspname IN ('public', 'private', 'auth', 'storage')
             OR (n.nspname, c.relname) = ('realtime', 'messages'))
        AND (n.nspname, c.relname) NOT IN (('auth', 'schema_migrations'), ('storage', 'migrations'),
-            ('storage', 'buckets'), ('storage', 'buckets_vectors'), ('storage', 'vector_indexes'))
+            ('storage', 'buckets'), ('storage', 'buckets_vectors'), ('storage', 'vector_indexes'),
+            ('public', 'roles'), ('public', 'permissions'), ('public', 'role_permissions'))
    ) t
    WHERE t.n > 0
    ORDER BY 1;
@@ -360,11 +362,37 @@ history, the Storage bucket definitions, the Edge Functions and their test secre
    **Expected: `(0 rows)`.** Any row listed means restored data may remain: do not end the day until it is
    empty or understood. Add the outcome to the MYK9-110 comment.
 
-Reference rows that migrations seed (roles, permissions, sport rules, platform settings) are deleted too.
-The development site does not work, and has no sign-in, until data goes back in through the scrubbed
-refresh from the export (MYK9-44, not built yet). A daily Supabase backup taken between the restore and
-this step still holds the data until it expires (7 days on Pro); record whether one was taken (dashboard, Database,
+The three role tables (`roles`, `permissions`, `role_permissions`) are kept on purpose: they define what a
+role may do and hold nothing about a person. Other reference rows (sport rules, platform settings) are
+deleted. The development site has no show data until it goes back in through the scrubbed refresh from the
+export (MYK9-44, not built yet). A daily Supabase backup taken between the restore and this step still
+holds the data until it expires (7 days on Pro); record whether one was taken (dashboard, Database,
 Backups).
+
+5. **Create your development login** (only after the check above returns `(0 rows)`). In the dashboard of
+   the drill project (check the ref again): Authentication, Users, Add user, **Create new user**. Enter your
+   email and a new password, not the production one, and leave **Auto Confirm User** on, so no email is
+   sent. Keep the password in your password manager, not in this page or a comment.
+6. Make that login a site admin. Through `drillsql`, paste this line **on its own** and type the email at the
+   prompt:
+
+   ```sql
+   \prompt 'Login email: ' login_email
+   ```
+
+   Then paste:
+
+   ```sql
+   INSERT INTO public.user_roles (user_id, role_id, is_active)
+   SELECT p.id, r.id, true
+   FROM public.people p
+   JOIN auth.users u ON u.id = p.auth_user_id
+   JOIN public.roles r ON r.name = 'site_admin'
+   WHERE lower(u.email) = lower(:'login_email');
+   ```
+
+   **Expected: `INSERT 0 1`.** `INSERT 0 0` means the email does not match the user just created. The
+   scrubbed refresh replaces this login, so repeat items 5 and 6 after it if you still need one.
 
 ## Step 7. Clean up this machine and the tablet (last)
 
@@ -387,8 +415,8 @@ the page from what the first drill shows, and close MYK9-2071 with the fixes.
 - **Drill 4 output:** whether `--execute` prints per-table insert counts is unverified; record what it prints.
 - **Drill 3 tablet:** reaching `vite --host` from a tablet on the LAN is untested.
 - **Storage API paths** in drill 2 come from the vendor docs, not this repo.
-- **Step 6 SQL** was run on 2026-12-27 against a local Supabase stack with every migration applied, not
-  against a hosted project.
+- **Step 6 SQL** (delete, check and the login grant) was run on 2026-12-28 against a local Supabase stack with
+  every migration applied, not against a hosted project or its dashboard.
 
 ## Results block (copy, fill in, paste)
 

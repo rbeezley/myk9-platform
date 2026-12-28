@@ -20,6 +20,7 @@ export function useVenueWifiMutation() {
   const queryClient = useQueryClient();
 
   return useMutation({
+    networkMode: 'always',
     mutationFn: async ({ showId, network, password }: VenueWifiUpdate) => {
       const { error } = await supabase
         .from('shows')

@@ -3,8 +3,7 @@
  * is in Premium, `OwnPremiumSwitch`, MYK9-3661). The switches say
  * which optional tools this show runs; a secretary who never opens them gets the bare-minimum app.
  *
- * Each switch saves on its own, like the venue cards, and is NOT part of the Edit form's dirty
- * state. The SHOW_USES_ROWS are columns on `shows` and ride the replicated `updateShow` path, so a
+ * Flips are staged here and written by the panel's Save Changes (MYK9-3697). The SHOW_USES_ROWS are columns on `shows` and ride the replicated `updateShow` path, so a
  * flip made offline queues and syncs. Self check-in and results privacy (MYK9-969, moved here from
  * the retired Visibility settings sheet by MYK9-2709) are `show_visibility_settings` columns,
  * online-only writes, so they are disabled with a reason while offline.
@@ -12,6 +11,7 @@
  * Turning a tool off hides its Show Desk Actions row and deletes nothing; turning it back on
  * restores the row with its data.
  */
+import { useState } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { useShowStore } from '@/store/showStore';
@@ -24,6 +24,7 @@ import {
 } from '@/hooks/mutations/useShowSettingsMutations';
 import { SHOW_SETTINGS_COPY } from '@/hooks/mutations/showSettingsErrorCopy';
 import { ShowSwitchRow } from './ShowSwitchRow';
+import { useStagedCard } from './stagedCards';
 import type { Show } from '@/types/show-types';
 
 type UsesField = 'usesDeviceScoring' | 'usesPaperPacket' | 'usesVolunteers';
@@ -73,49 +74,68 @@ export function ShowUsesSwitches({ showId }: { showId: string }) {
   const serverReachable = useServerReachable();
   const online = browserOnline && serverReachable;
 
-  async function setField(field: UsesField, next: boolean) {
+  // Only what differs from the saved value is written.
+  const [draft, setDraft] = useState<Partial<Record<UsesField, boolean>>>({});
+  const [draftCheckin, setDraftCheckin] = useState<boolean | null>(null);
+  const [draftPrivate, setDraftPrivate] = useState<boolean | null>(null);
+
+  const savedCheckin = settings.data?.selfCheckinEnabled;
+  const savedPrivate = settings.data?.resultsPrivate;
+  const selfCheckin = draftCheckin ?? savedCheckin;
+  const resultsPrivate = draftPrivate ?? savedPrivate;
+  const savedUse = (row: ShowUsesRow) => show?.[row.field] ?? row.fallback;
+  const shownUse = (row: ShowUsesRow) => draft[row.field] ?? savedUse(row);
+
+  const checkinMoved = draftCheckin !== null && draftCheckin !== savedCheckin;
+  const privacyMoved = draftPrivate !== null && draftPrivate !== savedPrivate;
+  const movedRows = show ? SHOW_USES_ROWS.filter(row => shownUse(row) !== savedUse(row)) : [];
+
+  /** Rejects on the first write that fails, after saying which. */
+  async function write(run: () => Promise<unknown>, failure: string) {
     try {
-      await updateShow(showId, { [field]: next } as Partial<Show>);
-    } catch {
-      toast.error(SHOW_SETTINGS_COPY.showSwitchFailed);
+      await run();
+    } catch (error) {
+      toast.error(failure);
+      throw error;
     }
   }
 
-  function setSelfCheckin(next: boolean) {
-    updateCheckin.mutate(
-      { showId, enabled: next },
-      {
-        onSuccess: () => toast.success(`Self check-in ${next ? 'enabled' : 'disabled'} for show`),
-        onError: () => toast.error(SHOW_SETTINGS_COPY.showCheckinFailed),
+  const { cardRef } = useStagedCard({
+    dirty: checkinMoved || privacyMoved || movedRows.length > 0,
+    label: 'This show uses',
+    save: async () => {
+      if (checkinMoved) {
+        await write(
+          () => updateCheckin.mutateAsync({ showId, enabled: draftCheckin }),
+          SHOW_SETTINGS_COPY.showCheckinFailed
+        );
+        setDraftCheckin(null);
       }
-    );
-  }
-
-  /** MYK9-969's show-wide switch; it only ever adds privacy, never makes a result public. */
-  function setResultsPrivate(next: boolean) {
-    updatePrivacy.mutate(
-      { showId, resultsPrivate: next },
-      {
-        onSuccess: () =>
-          toast.success(
-            next
-              ? 'Results are now private for this show'
-              : 'Results privacy follows each exhibitor'
-          ),
-        onError: () => toast.error(SHOW_SETTINGS_COPY.showPrivacyFailed),
+      if (privacyMoved) {
+        await write(
+          () => updatePrivacy.mutateAsync({ showId, resultsPrivate: draftPrivate }),
+          SHOW_SETTINGS_COPY.showPrivacyFailed
+        );
+        setDraftPrivate(null);
       }
-    );
-  }
+      if (movedRows.length > 0) {
+        const changes = Object.fromEntries(movedRows.map(row => [row.field, shownUse(row)]));
+        await write(
+          () => updateShow(showId, changes as Partial<Show>),
+          SHOW_SETTINGS_COPY.showSwitchFailed
+        );
+        setDraft({});
+      }
+    },
+  });
 
-  const selfCheckin = settings.data?.selfCheckinEnabled;
-  const resultsPrivate = settings.data?.resultsPrivate;
   // MYK9-865: a read that failed with nothing cached must not pass for "off"; a failed refresh
   // over cached values says they may be out of date.
   const loadFailed = settings.isError && settings.data === undefined;
   const refreshFailed = settings.isError && settings.data !== undefined;
 
   return (
-    <section aria-labelledby="show-uses-heading" className="space-y-2">
+    <section ref={cardRef} aria-labelledby="show-uses-heading" className="space-y-2">
       <h3 id="show-uses-heading" className="text-base font-semibold">
         This show uses…
       </h3>
@@ -129,7 +149,7 @@ export function ShowUsesSwitches({ showId }: { showId: string }) {
         checked={selfCheckin ?? true}
         disabled={selfCheckin === undefined || !online || updateCheckin.isPending}
         note={!online ? 'Needs a connection to change.' : undefined}
-        onChange={setSelfCheckin}
+        onChange={setDraftCheckin}
       />
       {/* No switch until the value is known: an unchecked switch would read as "not private". */}
       {resultsPrivate === undefined ? (
@@ -149,7 +169,7 @@ export function ShowUsesSwitches({ showId }: { showId: string }) {
           checked={resultsPrivate}
           disabled={!online || updatePrivacy.isPending}
           note={!online ? 'Needs a connection to change.' : undefined}
-          onChange={setResultsPrivate}
+          onChange={setDraftPrivate}
         />
       )}
       {(loadFailed || refreshFailed) && (
@@ -170,9 +190,9 @@ export function ShowUsesSwitches({ showId }: { showId: string }) {
           id={`show-uses-${row.field}`}
           label={row.label}
           description={row.description}
-          checked={show?.[row.field] ?? row.fallback}
+          checked={shownUse(row)}
           disabled={!show}
-          onChange={next => void setField(row.field, next)}
+          onChange={next => setDraft(current => ({ ...current, [row.field]: next }))}
         />
       ))}
     </section>

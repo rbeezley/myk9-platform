@@ -4,13 +4,13 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
 import { Wifi } from 'lucide-react';
-import { useReportUnsavedCard } from '@/components/panels/edit/unsavedCards';
+import { useStagedCard } from '@/components/panels/edit/stagedCards';
 
 interface VenueWifiCardProps {
   showId: string;
   network: string;
   password: string;
-  onSave?: (network: string, password: string) => void;
+  onSave?: (network: string, password: string) => unknown;
   isSaving?: boolean;
 }
 
@@ -25,10 +25,15 @@ export function VenueWifiCard({
 
   const hasChanges = network !== initialNetwork || password !== initialPassword;
   const canSave = !!onSave;
-  const anchor = useReportUnsavedCard(hasChanges, 'Venue Wi-Fi');
+  // MYK9-3697: inside Edit show the one Save Changes writes this; elsewhere it keeps its button.
+  const { cardRef, inPanel } = useStagedCard({
+    dirty: hasChanges,
+    label: 'Venue Wi-Fi',
+    save: async () => onSave?.(network, password),
+  });
 
   return (
-    <Card ref={anchor}>
+    <Card ref={cardRef}>
       <CardHeader>
         <div className="flex items-center gap-2">
           <Wifi className="h-5 w-5 text-muted-foreground" />
@@ -70,7 +75,7 @@ export function VenueWifiCard({
             />
           </div>
         </div>
-        {canSave && hasChanges && (
+        {!inPanel && canSave && hasChanges && (
           <Button size="sm" onClick={() => onSave(network, password)} disabled={isSaving}>
             {isSaving ? 'Saving...' : 'Save'}
           </Button>

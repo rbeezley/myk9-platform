@@ -8,7 +8,7 @@ import { useState } from 'react';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useEarlyDiscountEnd } from './useDayOfEntrySettings';
-import { useReportUnsavedCard } from '@/components/panels/edit/unsavedCards';
+import { useStagedCard } from '@/components/panels/edit/stagedCards';
 
 /** The earliest trial day, `YYYY-MM-DD` text compares as dates; null with no trial yet. */
 const firstTrialDay = (trials: { date: string }[]): string | null =>
@@ -36,47 +36,50 @@ export function EarlyDiscountField({
   hasHigherPrice: boolean;
 }) {
   const discount = useEarlyDiscountEnd(showId);
-  const [problem, setProblem] = useState<string | null>(null);
+  // MYK9-3697: typed here, written by Save Changes. Null shows the saved date.
+  const [draft, setDraft] = useState<string | null>(null);
+  // A half-typed date reads as empty with badInput: that is not a wish to clear it.
+  const [badInput, setBadInput] = useState(false);
+  const value = draft ?? stored;
   const lastDay = firstTrialDay(trials);
   // A date left after the first trial (the trial moved earlier) is not printed; say so here.
   // MYK9-3098: the day-of price starts on the first trial day, so a discount can only run
   // through the day before it. A date left on or after it (the trial moved) is flagged.
   const stale = !!stored && !!lastDay && stored >= lastDay;
+  const dirty = badInput || value !== stored;
+  const problem = badInput
+    ? 'Enter the whole date, or clear the field.'
+    : dirty && value && lastDay && value >= lastDay
+      ? 'The discount has to end before the first trial day.'
+      : null;
 
-  const save = (input: HTMLInputElement) => {
-    // A half-typed date reads as empty with badInput: that is not a wish to clear it.
-    if (input.validity.badInput) {
-      setProblem('Enter the whole date, or clear the field.');
-    } else if (input.value && lastDay && input.value >= lastDay) {
-      setProblem('The discount has to end before the first trial day.');
-    } else {
-      setProblem(null);
-      if (input.value !== stored) discount.mutate(input.value || null);
-      // Put back to the saved date: nothing is left unsaved, so an old failure is retired.
-      else discount.reset();
-    }
-  };
-
-  // Saves on blur, so only a date that was refused or failed to save is left unsaved.
-  const anchor = useReportUnsavedCard(
-    problem !== null || discount.isError,
-    'Early-entry discount date'
-  );
+  const { cardRef } = useStagedCard({
+    dirty,
+    label: 'Early-entry discount date',
+    problem,
+    save: async () => {
+      await discount.mutateAsync(value || null);
+      setDraft(null);
+    },
+  });
 
   return (
-    <div ref={anchor} className="space-y-1">
+    <div ref={cardRef} className="space-y-1">
       <Label htmlFor="early-discount-ends-on" className="flex min-h-11 items-center">
         Early-entry discount ends (optional)
       </Label>
       <Input
         id="early-discount-ends-on"
         type="date"
-        key={stored}
-        defaultValue={stored}
+        value={value}
         max={lastDay ? dayBefore(lastDay) : undefined}
         disabled={!isOnline || discount.isPending}
         aria-describedby="early-discount-ends-on-help"
-        onBlur={event => save(event.target)}
+        onChange={event => {
+          discount.reset();
+          setBadInput(event.target.validity.badInput);
+          setDraft(event.target.value);
+        }}
         className="min-h-11 max-w-xs"
       />
       <p className="text-sm text-muted-foreground" id="early-discount-ends-on-help">

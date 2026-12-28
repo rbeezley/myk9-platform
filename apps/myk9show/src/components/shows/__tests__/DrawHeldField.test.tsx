@@ -3,6 +3,7 @@ import { screen, fireEvent, waitFor } from '@testing-library/react';
 import { render } from '@/test/utils/testUtils';
 import { DrawHeldField, drawHeldProblem } from '../DrawHeldField';
 import type { DrawHeldSettings } from '../useWaitListSwitch';
+import { StagedCardsHarness } from '@/test/utils/stagedCardsHarness';
 
 const { mockUpdate, mockUpdateResult } = vi.hoisted(() => {
   const mockUpdateResult = vi.fn();
@@ -27,10 +28,14 @@ vi.mock('@/lib/supabase', () => ({
 const empty: DrawHeldSettings = { on: null, time: null, place: null };
 
 function renderField(stored: DrawHeldSettings = empty) {
-  return render(<DrawHeldField showId="show-1" stored={stored} />);
+  return render(
+    <StagedCardsHarness>
+      <DrawHeldField showId="show-1" stored={stored} />
+    </StagedCardsHarness>
+  );
 }
 
-const saveButton = () => screen.getByRole('button', { name: 'Save draw details' });
+const saveButton = () => screen.getByRole('button', { name: 'Save Changes' });
 
 describe('drawHeldProblem (MYK9-3071)', () => {
   it('needs a day for a time and keeps the place within 200 characters', () => {

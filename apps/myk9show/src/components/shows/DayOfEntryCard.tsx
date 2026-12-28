@@ -7,6 +7,7 @@
  * published close like every other online entry. Rendered by the Edit show panel's Venue &
  * policies tab, beside the other entry rules.
  */
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { SHOW_EDIT_FOCUS_TARGETS } from '@/components/shows/showEditRoutes';
@@ -15,13 +16,29 @@ import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { useIsOnline } from '@/hooks/useNetworkStatus';
+import { useStagedCard } from '@/components/panels/edit/stagedCards';
 import { dayOfEntryProblemText } from '@/features/dayOfEntry/dayOfEntryRule';
 import { EarlyDiscountField } from './EarlyDiscountField';
 import { dayOfEntrySettingsQueryOptions, useDayOfEntrySwitch } from './useDayOfEntrySettings';
 
 export function DayOfEntryCard({ showId }: { showId: string }) {
   const { data, isError, refetch, isFetching } = useQuery(dayOfEntrySettingsQueryOptions(showId));
-  const control = useDayOfEntrySwitch(showId, data?.accepts);
+  const control = useDayOfEntrySwitch(showId);
+  // MYK9-3697: flipped here, written by Save Changes.
+  const [draft, setDraft] = useState<boolean | null>(null);
+  const stored = data?.accepts ?? false;
+  const checked = draft ?? stored;
+  const dirty = draft !== null && draft !== stored;
+  const { cardRef } = useStagedCard({
+    dirty,
+    label: 'Day-of entries',
+    // Turning it off goes first: a close date moved in the same Save is allowed only once it is off.
+    ...(dirty && !checked && { name: 'day-of-off', beforeShow: true }),
+    save: async () => {
+      await control.save(checked);
+      setDraft(null);
+    },
+  });
   const unknown = data === undefined;
   // Show setup is online only: offline, a tap would show a policy the server is not enforcing.
   const isOnline = useIsOnline();
@@ -49,9 +66,9 @@ export function DayOfEntryCard({ showId }: { showId: string }) {
   // Turning it off is always allowed. Turning it on waits for a close that works with it. A show
   // already on whose close was moved since still says so, so the premium is never left wrong.
   const problem = data?.problem;
-  const blocked = !control.checked && !!problem;
+  const blocked = !checked && !!problem;
   return (
-    <Card>
+    <Card ref={cardRef}>
       <CardHeader>
         <CardTitle id={SHOW_EDIT_FOCUS_TARGETS['day-of-entries']} tabIndex={-1}>
           Day-of entries
@@ -68,22 +85,22 @@ export function DayOfEntryCard({ showId }: { showId: string }) {
           <Switch
             id="accepts-day-of-entries"
             aria-describedby="accepts-day-of-entries-help"
-            checked={control.checked}
+            checked={checked}
             disabled={unknown || !isOnline || control.isPending || blocked}
-            onCheckedChange={checked => control.save(checked)}
+            onCheckedChange={next => {
+              control.reset();
+              setDraft(next);
+            }}
           />
           {/* The label is the switch's 44px target (docs/INTENT.md § Accessibility First). */}
           <Label htmlFor="accepts-day-of-entries" className="flex min-h-11 items-center">
             We take day-of entries
           </Label>
-          <span role="status" className="text-sm text-muted-foreground">
-            {control.justSaved ? 'Saved' : ''}
-          </span>
         </div>
         <p className="text-sm text-muted-foreground" id="accepts-day-of-entries-help">
           {unknown
             ? "Checking this show's setting."
-            : control.checked
+            : checked
               ? 'Exhibitors can enter online until your published close, which has to be the first trial day. The premium says so, and the Show Flyer prints a QR code that opens the entry form. Once entries close, a scan is refused and the exhibitor is told why.'
               : 'Entries stop at your published close, before the trial. The premium says the show is pre-entry only.'}
         </p>
@@ -99,7 +116,7 @@ export function DayOfEntryCard({ showId }: { showId: string }) {
               : "Couldn't save that change. Check your connection and try again."}
           </p>
         )}
-        {control.checked && data && (
+        {checked && data && (
           <EarlyDiscountField
             showId={showId}
             stored={data.earlyDiscountEndsOn?.slice(0, 10) ?? ''}
@@ -108,7 +125,7 @@ export function DayOfEntryCard({ showId }: { showId: string }) {
             hasHigherPrice={data.discountHasHigherPrice}
           />
         )}
-        {control.checked && (
+        {checked && (
           <Button asChild variant="outline" className="min-h-11">
             <Link to={`/shows/${encodeURIComponent(showId)}/reports?report=show-flyer`}>
               Print the Show Flyer

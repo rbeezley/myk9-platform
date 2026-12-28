@@ -3,6 +3,7 @@ import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { render } from '@/test/utils/testUtils';
 import { ClassChangeSettingsCard } from '../ClassChangeSettingsCard';
+import { StagedCardsHarness } from '@/test/utils/stagedCardsHarness';
 
 const { mockFrom, mockSingle, mockSelect, mockUpdate, mockUpdateEq, mockUpdateSelect, mockSaved } =
   vi.hoisted(() => {
@@ -58,7 +59,11 @@ describe('ClassChangeSettingsCard', () => {
   });
 
   it('reads only its two columns and shows both switches on by default', async () => {
-    render(<ClassChangeSettingsCard showId="show-1" />);
+    render(
+      <StagedCardsHarness>
+        <ClassChangeSettingsCard showId="show-1" />
+      </StagedCardsHarness>
+    );
     const sameDay = await screen.findByRole('switch', {
       name: 'Allow requests to move to another trial on the same day',
     });
@@ -76,7 +81,11 @@ describe('ClassChangeSettingsCard', () => {
       data: makeRow({ allow_same_day_move_ups: false }),
       error: null,
     });
-    render(<ClassChangeSettingsCard showId="show-1" />);
+    render(
+      <StagedCardsHarness>
+        <ClassChangeSettingsCard showId="show-1" />
+      </StagedCardsHarness>
+    );
     const sameDay = await screen.findByRole('switch', {
       name: 'Allow requests to move to another trial on the same day',
     });
@@ -88,13 +97,18 @@ describe('ClassChangeSettingsCard', () => {
 
   it('turning the same-day switch off saves only shows.allow_same_day_move_ups, for this show', async () => {
     const user = userEvent.setup();
-    render(<ClassChangeSettingsCard showId="show-1" />);
+    render(
+      <StagedCardsHarness>
+        <ClassChangeSettingsCard showId="show-1" />
+      </StagedCardsHarness>
+    );
     const toggle = await screen.findByRole('switch', {
       name: 'Allow requests to move to another trial on the same day',
     });
     await waitFor(() => expect(toggle).toBeChecked());
 
     await user.click(toggle);
+    await user.click(screen.getByRole('button', { name: 'Save Changes' }));
 
     await waitFor(() => expect(mockUpdate).toHaveBeenCalledTimes(1));
     expect(mockFrom).toHaveBeenCalledWith('shows');
@@ -106,55 +120,74 @@ describe('ClassChangeSettingsCard', () => {
 
   it('turning the after-close switch off saves only shows.allow_class_changes_after_close', async () => {
     const user = userEvent.setup();
-    render(<ClassChangeSettingsCard showId="show-1" />);
+    render(
+      <StagedCardsHarness>
+        <ClassChangeSettingsCard showId="show-1" />
+      </StagedCardsHarness>
+    );
     const toggle = await screen.findByRole('switch', {
       name: 'Allow class change requests after entries close',
     });
     await waitFor(() => expect(toggle).toBeChecked());
 
     await user.click(toggle);
+    await user.click(screen.getByRole('button', { name: 'Save Changes' }));
 
     await waitFor(() => expect(mockUpdate).toHaveBeenCalledTimes(1));
     expect(mockUpdate).toHaveBeenCalledWith({ allow_class_changes_after_close: false });
   });
 
-  it('a failed save says so and puts the switch back', async () => {
+  it('a failed save says so and keeps the flip for another try', async () => {
     mockSaved.mockResolvedValue({ data: null, error: { message: 'permission denied' } });
     const user = userEvent.setup();
-    render(<ClassChangeSettingsCard showId="show-1" />);
+    render(
+      <StagedCardsHarness>
+        <ClassChangeSettingsCard showId="show-1" />
+      </StagedCardsHarness>
+    );
     const toggle = await screen.findByRole('switch', {
       name: 'Allow requests to move to another trial on the same day',
     });
     await waitFor(() => expect(toggle).toBeChecked());
 
     await user.click(toggle);
+    await user.click(screen.getByRole('button', { name: 'Save Changes' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't save that change");
-    expect(toggle).toBeChecked();
+    expect(toggle).not.toBeChecked();
   });
 
-  it('a save the shows policy filtered out (no row back) says so and puts the switch back', async () => {
+  it('a save the shows policy filtered out (no row back) says so and keeps the flip for another try', async () => {
     // PostgREST answers an UPDATE that matched no row with no error; .single() turns that into one.
     mockSaved.mockResolvedValue({
       data: null,
       error: { code: 'PGRST116', message: 'JSON object requested, multiple (or no) rows returned' },
     });
     const user = userEvent.setup();
-    render(<ClassChangeSettingsCard showId="show-1" />);
+    render(
+      <StagedCardsHarness>
+        <ClassChangeSettingsCard showId="show-1" />
+      </StagedCardsHarness>
+    );
     const toggle = await screen.findByRole('switch', {
       name: 'Allow requests to move to another trial on the same day',
     });
     await waitFor(() => expect(toggle).toBeChecked());
 
     await user.click(toggle);
+    await user.click(screen.getByRole('button', { name: 'Save Changes' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't save that change");
-    expect(toggle).toBeChecked();
+    expect(toggle).not.toBeChecked();
   });
 
   it('a failed read offers Try again instead of switches that claim the show allows changes', async () => {
     mockSingle.mockResolvedValue({ data: null, error: { message: 'Failed to fetch' } });
-    render(<ClassChangeSettingsCard showId="show-1" />);
+    render(
+      <StagedCardsHarness>
+        <ClassChangeSettingsCard showId="show-1" />
+      </StagedCardsHarness>
+    );
 
     expect(await screen.findByRole('button', { name: 'Try again' })).toBeInTheDocument();
     expect(screen.queryByRole('switch')).not.toBeInTheDocument();
@@ -162,7 +195,11 @@ describe('ClassChangeSettingsCard', () => {
 
   it('keeps both switches locked until the show has been read', () => {
     mockSingle.mockReturnValue(new Promise(() => {}));
-    render(<ClassChangeSettingsCard showId="show-1" />);
+    render(
+      <StagedCardsHarness>
+        <ClassChangeSettingsCard showId="show-1" />
+      </StagedCardsHarness>
+    );
 
     for (const sw of screen.getAllByRole('switch'))
       expect(sw).toHaveAttribute('aria-disabled', 'true');
@@ -170,7 +207,11 @@ describe('ClassChangeSettingsCard', () => {
 
   it('offline, both switches are locked and say a change needs a connection', async () => {
     network.online = false;
-    render(<ClassChangeSettingsCard showId="show-1" />);
+    render(
+      <StagedCardsHarness>
+        <ClassChangeSettingsCard showId="show-1" />
+      </StagedCardsHarness>
+    );
     const sameDay = await screen.findByRole('switch', {
       name: 'Allow requests to move to another trial on the same day',
     });

@@ -14,7 +14,7 @@ import { notifications } from '@/lib/notifications';
 import { editWarningText, type LibraryWaiver } from '@/features/waivers/clubWaiverLibrary';
 import { clubWaiverErrorText } from './clubWaiverErrorText';
 import type { useClubWaiverLibrary } from './useClubWaiverLibrary';
-import { useReportUnsavedCard } from '@/components/panels/edit/unsavedCards';
+import { useStagedCard } from '@/components/panels/edit/stagedCards';
 
 type Library = ReturnType<typeof useClubWaiverLibrary>;
 
@@ -47,10 +47,15 @@ export function ClubWaiverEditor({
   const unchanged = !!waiver && title.trim() === waiver.title && body.trim() === waiver.body;
   const ready = title.trim().length > 0 && body.trim().length > 0 && !unchanged;
 
-  const anchor = useReportUnsavedCard(
-    title !== (waiver?.title ?? '') || body !== (waiver?.body ?? ''),
-    'Club waivers'
-  );
+  // The library is the club's, shared by every show, so a waiver is saved by its own button. A
+  // half-written one holds Save Changes rather than being dropped by it (MYK9-3691).
+  const finish = `Press ${waiver ? `Save as version ${waiver.version + 1}` : 'Add waiver'} or Cancel first.`;
+  const { cardRef } = useStagedCard({
+    dirty: title !== (waiver?.title ?? '') || body !== (waiver?.body ?? ''),
+    label: 'Club waivers',
+    problem: finish,
+    save: async () => undefined,
+  });
 
   const submit = () => {
     setError(null);
@@ -84,7 +89,7 @@ export function ClubWaiverEditor({
 
   return (
     <div
-      ref={anchor}
+      ref={cardRef}
       className="space-y-3 rounded-lg border bg-muted/30 p-3"
       role="group"
       aria-label={waiver ? `Edit ${waiver.title}` : 'Add a waiver'}

@@ -2,8 +2,8 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { render } from '@/test/utils/testUtils';
-import { UnsavedCardsContext } from '@/components/panels/edit/unsavedCards';
 import { DayOfEntryCard } from '../DayOfEntryCard';
+import { StagedCardsHarness } from '@/test/utils/stagedCardsHarness';
 
 const { mockFrom, mockSingle, mockSelect, mockUpdate, mockUpdateEq, mockSaved } = vi.hoisted(() => {
   const mockSingle = vi.fn();
@@ -61,7 +61,11 @@ describe('DayOfEntryCard', () => {
   });
 
   it('is off by default and saves only its own column when turned on', async () => {
-    render(<DayOfEntryCard showId="show-1" />);
+    render(
+      <StagedCardsHarness>
+        <DayOfEntryCard showId="show-1" />
+      </StagedCardsHarness>
+    );
     const toggle = await screen.findByRole('switch', { name: SWITCH });
     await waitFor(() => expect(toggle).not.toHaveAttribute('aria-disabled', 'true'));
     expect(toggle).not.toBeChecked();
@@ -69,6 +73,7 @@ describe('DayOfEntryCard', () => {
       'accepts_day_of_entries, early_discount_ends_on, pre_entry_fee, day_of_show_fee, entry_close_date, entry_close_time, trials(date, planned_start_time, deleted_at)'
     );
     await userEvent.click(toggle);
+    await userEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
     await waitFor(() => expect(mockUpdate).toHaveBeenCalledWith({ accepts_day_of_entries: true }));
     expect(mockUpdateEq).toHaveBeenCalledWith('id', 'show-1');
     await waitFor(() => expect(toggle).toBeChecked());
@@ -78,21 +83,16 @@ describe('DayOfEntryCard', () => {
     );
   });
 
-  it('says Saved beside the switch once a change saves (MYK9-3089)', async () => {
-    render(<DayOfEntryCard showId="show-1" />);
-    const toggle = await screen.findByRole('switch', { name: SWITCH });
-    await waitFor(() => expect(toggle).not.toHaveAttribute('aria-disabled', 'true'));
-    expect(screen.queryByText('Saved')).not.toBeInTheDocument();
-    await userEvent.click(toggle);
-    expect(await screen.findByText('Saved')).toBeInTheDocument();
-  });
-
   it('will not turn on while the close is not the first trial day, and says why', async () => {
     mockSingle.mockResolvedValue({
       data: makeRow({ entry_close_date: '2027-03-01T00:00:00+00:00' }),
       error: null,
     });
-    render(<DayOfEntryCard showId="show-1" />);
+    render(
+      <StagedCardsHarness>
+        <DayOfEntryCard showId="show-1" />
+      </StagedCardsHarness>
+    );
     const toggle = await screen.findByRole('switch', { name: SWITCH });
     await screen.findByText(/need entries to close on the first trial day/);
     expect(toggle).toHaveAttribute('aria-disabled', 'true');
@@ -101,7 +101,11 @@ describe('DayOfEntryCard', () => {
 
   it('will not turn on when the close is under an hour before the start', async () => {
     mockSingle.mockResolvedValue({ data: makeRow({ entry_close_time: '07:30:00' }), error: null });
-    render(<DayOfEntryCard showId="show-1" />);
+    render(
+      <StagedCardsHarness>
+        <DayOfEntryCard showId="show-1" />
+      </StagedCardsHarness>
+    );
     await screen.findByText(/cannot close earlier than one hour before the first trial starts/);
     expect(await screen.findByRole('switch', { name: SWITCH })).toHaveAttribute(
       'aria-disabled',
@@ -114,11 +118,16 @@ describe('DayOfEntryCard', () => {
       data: makeRow({ accepts_day_of_entries: true, entry_close_time: '07:30:00' }),
       error: null,
     });
-    render(<DayOfEntryCard showId="show-1" />);
+    render(
+      <StagedCardsHarness>
+        <DayOfEntryCard showId="show-1" />
+      </StagedCardsHarness>
+    );
     const toggle = await screen.findByRole('switch', { name: SWITCH });
     await waitFor(() => expect(toggle).toBeChecked());
     expect(toggle).not.toHaveAttribute('aria-disabled', 'true');
     await userEvent.click(toggle);
+    await userEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
     await waitFor(() =>
       expect(mockUpdate).toHaveBeenCalledWith({
         accepts_day_of_entries: false,
@@ -132,19 +141,29 @@ describe('DayOfEntryCard', () => {
       data: null,
       error: { message: 'refused', hint: 'close_too_early' },
     });
-    render(<DayOfEntryCard showId="show-1" />);
+    render(
+      <StagedCardsHarness>
+        <DayOfEntryCard showId="show-1" />
+      </StagedCardsHarness>
+    );
     const toggle = await screen.findByRole('switch', { name: SWITCH });
     await waitFor(() => expect(toggle).not.toHaveAttribute('aria-disabled', 'true'));
     await userEvent.click(toggle);
+    await userEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
     await screen.findByText(/cannot close earlier than one hour before the first trial starts/);
-    expect(toggle).not.toBeChecked();
+    // The flip is kept for another try.
+    expect(toggle).toBeChecked();
     // A refusal never locks the switch: it is the save's own message, not the saved state.
     expect(toggle).not.toHaveAttribute('aria-disabled', 'true');
   });
 
   it('needs a connection to change', async () => {
     network.online = false;
-    render(<DayOfEntryCard showId="show-1" />);
+    render(
+      <StagedCardsHarness>
+        <DayOfEntryCard showId="show-1" />
+      </StagedCardsHarness>
+    );
     expect(
       await screen.findByText('Changing this setting needs a connection.')
     ).toBeInTheDocument();
@@ -156,10 +175,14 @@ describe('DayOfEntryCard', () => {
 
   it('saves the early-discount end date alone and clears it when turned off (MYK9-3085)', async () => {
     mockSingle.mockResolvedValue({ data: makeRow({ accepts_day_of_entries: true }), error: null });
-    render(<DayOfEntryCard showId="show-1" />);
+    render(
+      <StagedCardsHarness>
+        <DayOfEntryCard showId="show-1" />
+      </StagedCardsHarness>
+    );
     const field = await screen.findByLabelText('Early-entry discount ends (optional)');
     await userEvent.type(field, '2027-02-20');
-    await userEvent.tab();
+    await userEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
     await waitFor(() =>
       expect(mockUpdate).toHaveBeenCalledWith({ early_discount_ends_on: '2027-02-20' })
     );
@@ -169,6 +192,7 @@ describe('DayOfEntryCard', () => {
     expect(field).toHaveAttribute('max', '2027-03-05');
 
     await userEvent.click(screen.getByRole('switch', { name: SWITCH }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
     await waitFor(() =>
       expect(mockUpdate).toHaveBeenCalledWith({
         accepts_day_of_entries: false,
@@ -179,7 +203,11 @@ describe('DayOfEntryCard', () => {
 
   it('refuses the first trial day itself: the day-of price applies then (MYK9-3098)', async () => {
     mockSingle.mockResolvedValue({ data: makeRow({ accepts_day_of_entries: true }), error: null });
-    render(<DayOfEntryCard showId="show-1" />);
+    render(
+      <StagedCardsHarness>
+        <DayOfEntryCard showId="show-1" />
+      </StagedCardsHarness>
+    );
     const field = await screen.findByLabelText('Early-entry discount ends (optional)');
     expect(field).toHaveAttribute('max', '2027-03-05');
     await userEvent.type(field, '2027-03-06');
@@ -190,7 +218,11 @@ describe('DayOfEntryCard', () => {
 
   it('refuses a date after the first trial and says so, without saving (MYK9-3085)', async () => {
     mockSingle.mockResolvedValue({ data: makeRow({ accepts_day_of_entries: true }), error: null });
-    render(<DayOfEntryCard showId="show-1" />);
+    render(
+      <StagedCardsHarness>
+        <DayOfEntryCard showId="show-1" />
+      </StagedCardsHarness>
+    );
     const field = await screen.findByLabelText('Early-entry discount ends (optional)');
     await userEvent.type(field, '2027-03-09');
     await userEvent.tab();
@@ -211,7 +243,11 @@ describe('DayOfEntryCard', () => {
       data: makeRow({ accepts_day_of_entries: true, early_discount_ends_on: '2027-04-01' }),
       error: null,
     });
-    render(<DayOfEntryCard showId="show-1" />);
+    render(
+      <StagedCardsHarness>
+        <DayOfEntryCard showId="show-1" />
+      </StagedCardsHarness>
+    );
     expect(await screen.findByText(/premium leaves it out/)).toBeInTheDocument();
   });
 
@@ -220,7 +256,11 @@ describe('DayOfEntryCard', () => {
       data: makeRow({ accepts_day_of_entries: true, early_discount_ends_on: '2027-02-20' }),
       error: null,
     });
-    render(<DayOfEntryCard showId="show-1" />);
+    render(
+      <StagedCardsHarness>
+        <DayOfEntryCard showId="show-1" />
+      </StagedCardsHarness>
+    );
     expect(
       await screen.findByText(/from the next day new entries are charged your day-of fee/)
     ).toBeInTheDocument();
@@ -236,39 +276,46 @@ describe('DayOfEntryCard', () => {
       }),
       error: null,
     });
-    render(<DayOfEntryCard showId="show-1" />);
+    render(
+      <StagedCardsHarness>
+        <DayOfEntryCard showId="show-1" />
+      </StagedCardsHarness>
+    );
     expect(await screen.findByText(/does not change what entries cost/)).toBeInTheDocument();
   });
 
   it('shows no discount field while day-of entries are off (MYK9-3085)', async () => {
-    render(<DayOfEntryCard showId="show-1" />);
+    render(
+      <StagedCardsHarness>
+        <DayOfEntryCard showId="show-1" />
+      </StagedCardsHarness>
+    );
     await screen.findByRole('switch', { name: SWITCH });
     expect(screen.queryByLabelText('Early-entry discount ends (optional)')).toBeNull();
   });
 
-  // MYK9-3680: putting the saved date back after a failed save leaves nothing unsaved.
+  // MYK9-3680: putting the saved date back leaves nothing to save.
   it('stops counting as unsaved when the stored discount date is put back', async () => {
-    const report = vi.fn();
     mockSingle.mockResolvedValue({
       data: makeRow({ accepts_day_of_entries: true, early_discount_ends_on: '2027-02-20' }),
       error: null,
     });
     mockSaved.mockResolvedValue({ data: null, error: { message: 'offline' } });
     render(
-      <UnsavedCardsContext.Provider value={report}>
+      <StagedCardsHarness>
         <DayOfEntryCard showId="show-1" />
-      </UnsavedCardsContext.Provider>
+      </StagedCardsHarness>
     );
     const field = await screen.findByLabelText('Early-entry discount ends (optional)');
     fireEvent.change(field, { target: { value: '2027-02-21' } });
-    fireEvent.blur(field);
+    await userEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
     await screen.findByText(/Couldn't save that date/);
-    expect(report).toHaveBeenLastCalledWith(expect.any(String), expect.anything());
+    const save = screen.getByRole('button', { name: 'Save Changes' });
+    expect(save).toBeEnabled();
 
     fireEvent.change(field, { target: { value: '2027-02-20' } });
-    fireEvent.blur(field);
 
-    await waitFor(() => expect(report).toHaveBeenLastCalledWith(expect.any(String), null));
+    await waitFor(() => expect(save).toBeDisabled());
     expect(screen.queryByText(/Couldn't save that date/)).not.toBeInTheDocument();
   });
 });

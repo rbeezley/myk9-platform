@@ -5,7 +5,13 @@ import { PanelSaveHandledError, savedMessage } from './panelSaveErrors';
 import { PersonnelDraftProvider, usePersonnelDraftState } from './usePersonnelDraft';
 import { useAskBeforeLeaving } from './useAskBeforeLeaving';
 import type { PanelLeaveControl } from './usePanelLeaveControl';
-import { UnsavedCardsContext, useUnsavedCardList } from './unsavedCards';
+import {
+  inPageOrder,
+  saveStagedCards,
+  StagedCardsContext,
+  useStagedCardList,
+  type StagedCard,
+} from './stagedCards';
 import { notifications } from '@/lib/notifications';
 import { usePremiumPublishPrompt } from './usePremiumPublishPrompt';
 import type { ShowEditPanelProps, ShowEditFormData, ShowEditSaveData } from './ShowEditPanel.types';
@@ -157,6 +163,9 @@ const ShowEditPanelSession: React.FC<
   const queryClient = useQueryClient();
   const personnel = usePersonnelDraftState(showId);
   const { save: savePersonnelDraft, dirty: personnelDirty } = personnel;
+  // MYK9-3697: what the cards below hold for Save Changes.
+  const [stagedCards, reportStagedCard] = useStagedCardList();
+
   // What the last successful show save wrote, so a retry after a Personnel failure does not
   // send the show's own fields (or ask the premium question) a second time.
   const savedShowDataRef = useRef(openedFormData);
@@ -204,25 +213,55 @@ const ShowEditPanelSession: React.FC<
   // cannot itself trigger a draft->published transition and needs no gate of
   // its own.
   // MYK9-2642: the show's own fields save first, then Personnel with the same RPCs its controls
-  // used to call on change. A Personnel failure keeps the panel open at that section, each failure
-  // on its own field.
+  // used to call on change. MYK9-3697: then every card's staged changes. Anything that fails keeps
+  // the panel open there, and what did save is not written again.
+  const showCard = useCallback((card: StagedCard, message: string) => {
+    card.target()?.scrollIntoView?.({ block: 'center' });
+    card.target()?.focus({ preventScroll: true });
+    notifications.error(message);
+    throw new PanelSaveHandledError();
+  }, []);
+
   const handleSave = useCallback(
     async (formData: ShowEditFormData) => {
+      const cards = inPageOrder(stagedCards);
+      // Refused before anything is written.
+      const blocked = cards.find(card => card.problem);
+      if (blocked) showCard(blocked, `${blocked.label}: ${blocked.problem}`);
+
+      const writeCards = async (some: StagedCard[]) => {
+        const failed = await saveStagedCards(some);
+        const [first] = failed;
+        if (!first) return;
+        const names = [...new Set(failed.map(card => card.label))].join(', ');
+        showCard(first, `Not saved: ${names}. Your changes are still here.`);
+      };
+
+      await writeCards(cards.filter(card => card.beforeShow));
       await saveShow(formData);
       // MYK9-3070: the draw settings read the entry window too; refresh them so the draw period field
       // checks against the dates just saved, not the ones from up to five minutes ago.
       void queryClient.invalidateQueries({ queryKey: waitListSettingsKey(showId) });
       void queryClient.invalidateQueries({ queryKey: drawStateKey(showId) });
-      if (!personnelDirty) return;
-      const allSaved = await savePersonnelDraft();
-      if (allSaved) return;
-      jumpToSection('personnel');
-      notifications.error(
-        'Some officials or committee changes were not saved. See the Officials section.'
-      );
-      throw new PanelSaveHandledError();
+      if (personnelDirty && !(await savePersonnelDraft())) {
+        jumpToSection('personnel');
+        notifications.error(
+          'Some officials or committee changes were not saved. See the Officials section.'
+        );
+        throw new PanelSaveHandledError();
+      }
+      await writeCards(cards.filter(card => !card.beforeShow));
     },
-    [saveShow, queryClient, showId, personnelDirty, savePersonnelDraft, jumpToSection]
+    [
+      stagedCards,
+      showCard,
+      saveShow,
+      queryClient,
+      showId,
+      personnelDirty,
+      savePersonnelDraft,
+      jumpToSection,
+    ]
   );
 
   // MYK9-2433: a public show cannot clear an entry date; refuse before the local write.
@@ -237,34 +276,34 @@ const ShowEditPanelSession: React.FC<
       queryFn: () => readDrawState(showId),
       enabled: drawSettings?.entryMethod === 'random_draw',
     }).data?.run != null;
+  // Day-of entries being turned off by this Save is written first, so it no longer holds the close.
+  const turningDayOfOff = stagedCards.some(card => card.name === 'day-of-off');
   const schema = useMemo(
     () =>
       withDrawWindowMinimum(
         withDayOfEntryClose(
           withPublishedEntryWindow(showEditSchema, initialShowData?.status, openedFormData),
-          dayOfEntry,
+          turningDayOfOff ? undefined : dayOfEntry,
           openedFormData
         ),
         drawSettings && { ...drawSettings, drawRan },
         openedFormData
       ),
-    [initialShowData?.status, openedFormData, dayOfEntry, drawSettings, drawRan]
+    [initialShowData?.status, openedFormData, turningDayOfOff, dayOfEntry, drawSettings, drawRan]
   );
 
   const leaveControl = useRef<PanelLeaveControl | null>(null);
-  const [unsavedCards, reportUnsavedCard] = useUnsavedCardList();
   const [askToLeave, leaveDialog] = useAskBeforeLeaving({
     control: leaveControl,
-    cards: unsavedCards,
     saveBlockedReason: premiumPending ? PREMIUM_PENDING_REASON : undefined,
   });
-  const unsavedOutsideForm = personnelDirty || unsavedCards.length > 0;
+  const unsavedOutsideForm = personnelDirty || stagedCards.length > 0;
 
   // MYK9-2236: above the panel, so premium edits outlive the body unmounting.
   return (
     <PremiumDraftCacheProvider>
       <PersonnelDraftProvider value={personnel}>
-        <UnsavedCardsContext.Provider value={reportUnsavedCard}>
+        <StagedCardsContext.Provider value={reportStagedCard}>
           <EditPanelWrapper<ShowEditFormData>
             open={open}
             onClose={onClose}
@@ -276,9 +315,10 @@ const ShowEditPanelSession: React.FC<
             schema={schema}
             enableAutoSave={enableAutoSave}
             saveLabel="Save Changes"
+            keepContentWhileSaving
             cancelLabel="Cancel"
             onDelete={deleteOption}
-            forceHasChanges={personnelDirty}
+            forceHasChanges={unsavedOutsideForm}
             hasUntrackedInput={unsavedOutsideForm}
             leaveControlRef={leaveControl}
             successMessage={data => savedMessage(data.name || showName)}
@@ -338,7 +378,7 @@ const ShowEditPanelSession: React.FC<
               />
             )}
           </EditPanelWrapper>
-        </UnsavedCardsContext.Provider>
+        </StagedCardsContext.Provider>
       </PersonnelDraftProvider>
       {premiumPromptDialog}
       {leaveDialog}

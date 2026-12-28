@@ -1,7 +1,7 @@
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 
-/** One staged switch, with what its position means. It saves with the card's Save button. */
+/** One staged switch, with what its position means. It is written by Edit show's Save Changes. */
 export function WaitListSettingSwitch({
   id,
   label,

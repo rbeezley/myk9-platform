@@ -4,6 +4,7 @@ import { render } from '@/test/utils/testUtils';
 import { DrawPeriodField } from '../DrawPeriodField';
 import { drawPeriodProblem } from '../drawPeriodProblem';
 import type { DrawPeriodSettings } from '../useWaitListSwitch';
+import { StagedCardsHarness } from '@/test/utils/stagedCardsHarness';
 
 const { mockUpdate, mockUpdateResult, mockDrawRun } = vi.hoisted(() => {
   const mockUpdateResult = vi.fn();
@@ -48,12 +49,14 @@ const stored: DrawPeriodSettings = {
 
 function renderField(overrides: Partial<DrawPeriodSettings> = {}) {
   return render(
-    <DrawPeriodField
-      showId="show-1"
-      stored={{ ...stored, ...overrides }}
-      entryCloseDate="2027-03-01"
-      entryCloseTime="17:00"
-    />
+    <StagedCardsHarness>
+      <DrawPeriodField
+        showId="show-1"
+        stored={{ ...stored, ...overrides }}
+        entryCloseDate="2027-03-01"
+        entryCloseTime="17:00"
+      />
+    </StagedCardsHarness>
   );
 }
 
@@ -90,7 +93,7 @@ describe('DrawPeriodField (MYK9-3091)', () => {
     mockDrawRun.mockResolvedValue({ data: null, error: null });
   });
 
-  const saveButton = () => screen.getByRole('button', { name: 'Save draw period end' });
+  const saveButton = () => screen.getByRole('button', { name: 'Save Changes' });
 
   /** The inputs stay shut until the server says the draw has not run. */
   const openDay = async () => {
@@ -99,7 +102,7 @@ describe('DrawPeriodField (MYK9-3091)', () => {
     return day;
   };
 
-  it('typing the day saves nothing until Save, so the time can be typed next (Codex PR 5303 r11)', async () => {
+  it('typing the day saves nothing until Save Changes, so the time can be typed next (Codex PR 5303 r11)', async () => {
     renderField();
     const day = await openDay();
     expect(saveButton()).toBeDisabled();
@@ -110,7 +113,7 @@ describe('DrawPeriodField (MYK9-3091)', () => {
     expect(saveButton()).not.toBeDisabled();
   });
 
-  it('saves the day and time with the Save button', async () => {
+  it('saves the day and time with Save Changes', async () => {
     renderField();
     const day = await openDay();
     expect(screen.getByLabelText('Draw period ending time')).toBeDisabled();

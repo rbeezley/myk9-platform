@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { screen, fireEvent, waitFor } from '@testing-library/react';
 import { render } from '@/test/utils/testUtils';
-import { UnsavedCardsContext } from '@/components/panels/edit/unsavedCards';
+import { StagedCardsHarness } from '@/test/utils/stagedCardsHarness';
 import { WithdrawalPolicyCard } from '../WithdrawalPolicyCard';
 import { inputToStored } from '../withdrawalPolicyCardData';
 
@@ -275,23 +275,27 @@ describe('WithdrawalPolicyCard', () => {
 
   // MYK9-3680: "10" saved and "10.00" reloaded are one fee, so Edit show must not ask.
   it('stops counting as unsaved once "10" is saved', async () => {
-    const report = vi.fn();
     render(
-      <UnsavedCardsContext.Provider value={report}>
+      <StagedCardsHarness>
         <WithdrawalPolicyCard scope="show" entityId="show-1" />
-      </UnsavedCardsContext.Provider>
+      </StagedCardsHarness>
     );
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Save policy' })).toBeEnabled());
+    const amount = await screen.findByLabelText('Amount kept (USD)');
+    await waitFor(() => expect(mockSingle).toHaveBeenCalled());
+    await waitFor(() => expect(amount).toBeEnabled());
+    // Inside a panel the card has no button of its own.
+    expect(screen.queryByRole('button', { name: 'Save policy' })).not.toBeInTheDocument();
     mockSingle.mockResolvedValue({
       data: showRow({ withdrawal_retention_type: 'flat', withdrawal_retention_value: 1000 }),
       error: null,
     });
 
-    fireEvent.change(screen.getByLabelText('Amount kept (USD)'), { target: { value: '10' } });
-    expect(report).toHaveBeenLastCalledWith(expect.any(String), expect.anything());
-    fireEvent.click(screen.getByRole('button', { name: 'Save policy' }));
+    fireEvent.change(amount, { target: { value: '10' } });
+    const save = screen.getByRole('button', { name: 'Save Changes' });
+    await waitFor(() => expect(save).toBeEnabled());
+    fireEvent.click(save);
 
-    await waitFor(() => expect(report).toHaveBeenLastCalledWith(expect.any(String), null));
+    await waitFor(() => expect(save).toBeDisabled());
   });
 });
 

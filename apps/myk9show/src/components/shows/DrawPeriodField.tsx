@@ -5,12 +5,11 @@
  * while entries are still open, and entries after the draw are first received until entries close.
  * Blank means the draw period ends when entries close. The server holds it to the entry close
  * (private.show_draw_closes_at), so a later moment never stretches the draw; the field refuses one.
- * Saved with its own button once both parts are entered (Codex PR 5303 r11: saving on blur cut into
- * keyboard entry of the time), and only its two columns.
+ * Edit show's Save Changes writes it (never on blur, which cut into keyboard entry of the time,
+ * Codex PR 5303 r11), and only its two columns.
  */
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { supabase } from '@/lib/supabase';
@@ -19,7 +18,7 @@ import { DEFAULT_ENTRY_CLOSE_TIME } from '@/features/_shared/entryWindowMoment';
 import { waitListSettingsKey, type DrawPeriodSettings } from './useWaitListSwitch';
 import { drawPeriodProblem } from './drawPeriodProblem';
 import { drawStateKey, readDrawState } from './drawState';
-import { useReportUnsavedCard } from '@/components/panels/edit/unsavedCards';
+import { useStagedCard } from '@/components/panels/edit/stagedCards';
 
 export function DrawPeriodField({
   showId,
@@ -49,6 +48,7 @@ export function DrawPeriodField({
   const locked = drawRan !== false;
 
   const save = useMutation({
+    networkMode: 'always',
     mutationFn: async (next: { date: string | null; time: string | null }) => {
       const { data: updated, error } = await supabase
         .from('shows')
@@ -80,29 +80,17 @@ export function DrawPeriodField({
   const shownTime = date ? (time ?? DEFAULT_ENTRY_CLOSE_TIME) : null;
   const dirty = date !== stored.closeDate || shownTime !== stored.closeTime;
 
-  const anchor = useReportUnsavedCard(dirty || badInput || badTime, 'Draw period');
-
-  const commit = (nextDate: string | null, nextTime: string | null) => {
-    // A half-typed date or time reads as empty with badInput and is never saved (Codex r5-r8).
-    if (badInput) return;
-    if (nextDate && badTime) return;
-    const saveTime = nextDate ? (nextTime ?? DEFAULT_ENTRY_CLOSE_TIME) : null;
-    if (
-      drawPeriodProblem(nextDate, saveTime, {
-        entryOpenDate: stored.entryOpenDate,
-        entryOpenTime: stored.entryOpenTime,
-        entryCloseDate,
-        entryCloseTime,
-      })
-    ) {
-      return;
-    }
-    if (nextDate === stored.closeDate && saveTime === stored.closeTime) return;
-    save.mutate({ date: nextDate, time: saveTime });
-  };
+  // A half-typed date or time reads as empty with badInput, and `problem` holds the Save for it
+  // (Codex r5-r8). Once the draw has run there is nothing to write.
+  const { cardRef } = useStagedCard({
+    dirty: !locked && (dirty || badInput || badTime),
+    label: 'Draw period',
+    problem,
+    save: () => save.mutateAsync({ date, time: shownTime }),
+  });
 
   return (
-    <div ref={anchor} className="space-y-1">
+    <div ref={cardRef} className="space-y-1">
       <Label htmlFor="draw-close-date">Draw period ends</Label>
       <div className="flex flex-wrap gap-3">
         <Input
@@ -141,15 +129,6 @@ export function DrawPeriodField({
             if (!e.target.validity.badInput) setTime(e.target.value || DEFAULT_ENTRY_CLOSE_TIME);
           }}
         />
-        <Button
-          type="button"
-          variant="outline"
-          className="min-h-11"
-          disabled={locked || !dirty || !!problem || save.isPending}
-          onClick={() => commit(date, time)}
-        >
-          {save.isPending ? 'Saving…' : 'Save draw period end'}
-        </Button>
       </div>
       <p
         className={problem ? 'text-sm text-destructive' : 'text-sm text-muted-foreground'}

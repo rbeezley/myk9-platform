@@ -1,7 +1,8 @@
 /**
  * MYK9-3680: leaving Edit show asks only when something typed would be lost.
+ * MYK9-3697: one Save Changes writes the show and what every card holds.
  */
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { screen, waitFor } from '@testing-library/react';
 import { render } from '@/test/utils/testUtils';
 import { VenueWifiCard } from '@/components/secretary/VenueWifiCard';
@@ -11,10 +12,12 @@ vi.mock('@/hooks/queries/useJudgesWithQualifications', () => ({
   useJudgesWithQualifications: () => ({ data: [] }),
 }));
 
-// The real Wi-Fi card stands in for the venue cards: one of the cards with its own Save.
+const saveWifi = vi.hoisted(() => vi.fn());
+
+// The real Wi-Fi card stands in for the cards below the form.
 vi.mock('@/components/shows/ShowDetails/ShowSettingsCards', () => ({
   ShowSettingsCards: () => (
-    <VenueWifiCard showId="show-1" network="" password="" onSave={vi.fn()} />
+    <VenueWifiCard showId="show-1" network="" password="" onSave={saveWifi} />
   ),
 }));
 
@@ -57,6 +60,46 @@ function renderPanel({ onSave = vi.fn() } = {}) {
 const assign = () => screen.getByRole('button', { name: 'Assign judges to classes' });
 const renameShow = async (user: ReturnType<typeof renderPanel>['user']) =>
   user.type(screen.getByLabelText(/show name/i), ' Classic');
+
+const save = () => screen.getByRole('button', { name: 'Save Changes' });
+
+beforeEach(() => {
+  saveWifi.mockReset();
+});
+
+describe('one Save Changes (MYK9-3697)', () => {
+  it('writes the show and what a card holds, and the card has no button of its own', async () => {
+    const onSave = vi.fn();
+    const { user, calls } = renderPanel({ onSave });
+    await renameShow(user);
+    await user.type(screen.getByLabelText('Network Name'), 'ClubWiFi');
+    expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
+    await user.click(save());
+    await waitFor(() => expect(calls).toEqual(['save', 'close']));
+    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ name: 'Heartland Classic' }));
+    expect(saveWifi).toHaveBeenCalledWith('ClubWiFi', '');
+  });
+
+  it('saves a change made only in a card', async () => {
+    const onSave = vi.fn();
+    const { user, calls } = renderPanel({ onSave });
+    await user.type(screen.getByLabelText('Network Name'), 'ClubWiFi');
+    await user.click(save());
+    await waitFor(() => expect(calls).toEqual(['close']));
+    expect(saveWifi).toHaveBeenCalledWith('ClubWiFi', '');
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
+  it('stays open, keeping the typing, when a card does not save', async () => {
+    saveWifi.mockRejectedValue(new Error('offline'));
+    const { user, calls } = renderPanel();
+    await user.type(screen.getByLabelText('Network Name'), 'ClubWiFi');
+    await user.click(save());
+    await waitFor(() => expect(saveWifi).toHaveBeenCalled());
+    expect(calls).toEqual([]);
+    expect(screen.getByLabelText('Network Name')).toHaveValue('ClubWiFi');
+  });
+});
 
 describe('leaving Edit show to assign judges', () => {
   it('goes straight there when nothing is unsaved', async () => {
@@ -105,17 +148,13 @@ describe('leaving Edit show to assign judges', () => {
     expect(calls).toEqual(['close', 'assign']);
   });
 
-  it('names a card with its own Save and takes her to it', async () => {
+  it('saves a card with the show, then goes, on Save and assign judges', async () => {
     const { user, calls } = renderPanel();
-    const network = screen.getByLabelText('Network Name');
-    await user.type(network, 'ClubWiFi');
+    await user.type(screen.getByLabelText('Network Name'), 'ClubWiFi');
     await user.click(assign());
-    const dialog = screen.getByRole('alertdialog');
-    expect(dialog).toHaveTextContent('Save Venue Wi-Fi first?');
-    expect(screen.queryByRole('button', { name: 'Save and assign judges' })).toBeNull();
-    await user.click(screen.getByRole('button', { name: 'Take me there' }));
-    expect(calls).toEqual([]);
-    await waitFor(() => expect(network).toHaveFocus());
+    await user.click(screen.getByRole('button', { name: 'Save and assign judges' }));
+    await waitFor(() => expect(calls).toEqual(['close', 'assign']));
+    expect(saveWifi).toHaveBeenCalledWith('ClubWiFi', '');
   });
 
   it('counts a card typed into and then cleared as saved already', async () => {

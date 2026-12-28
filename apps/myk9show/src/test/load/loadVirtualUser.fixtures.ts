@@ -131,7 +131,14 @@ export function createFakePostgrest(options: FakePostgrestOptions = {}): FakePos
     ) {
       return continuation
         ? json([])
-        : json([{ id: `${table}-seed`, updated_at: '2026-01-01T00:00:00.000Z' }]);
+        : json([
+            {
+              id: `${table}-seed`,
+              updated_at: '2026-01-01T00:00:00.000Z',
+              // MYK9-3675: the server answers a show with its club embedded.
+              ...(table === 'shows' ? { club: { is_demo: false } } : {}),
+            },
+          ]);
     }
     if (options.seedArmbands && method === 'GET' && table === 'armbands') {
       return continuation

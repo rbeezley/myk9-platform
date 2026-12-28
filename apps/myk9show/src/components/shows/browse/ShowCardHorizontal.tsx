@@ -6,6 +6,7 @@ import { ChevronRight, MapPin } from 'lucide-react';
 import { formatFee } from '@/utils/format';
 import { useEntryDogLink } from '@/features/registration/entryDogContext';
 import { DateCircle } from '@/components/shows/DateCircle';
+import { PracticeShowBadge } from '@/components/shows/PracticeShow';
 import { EntryStatusBadge } from '@/components/shows/EntryStatusBadge';
 import { StatusBadge } from '@/components/status';
 import { getEntryStatus } from '@/utils/entryStatusUtils';
@@ -132,6 +133,7 @@ export const ShowCardHorizontal: React.FC<ShowCardHorizontalProps> = ({
             {markDraft && show.status === 'draft' && (
               <StatusBadge family="show" status="draft" className="text-xs" />
             )}
+            <PracticeShowBadge show={show} />
             {getTypeBadge(show.organization)}
             {show.events
               .filter(e => e !== show.organization)

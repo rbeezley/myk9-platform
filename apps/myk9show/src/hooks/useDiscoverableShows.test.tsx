@@ -1,10 +1,29 @@
-import { describe, it, expect, vi } from 'vitest';
+import { beforeEach, describe, it, expect, vi } from 'vitest';
 import { renderHook } from '@testing-library/react';
 import { useDiscoverableShows } from './useDiscoverableShows';
+import { useAccountEnteredShowIds } from '@/hooks/queries/useAccountEnteredShowIds';
+import { useMyMemberClubIds } from '@/hooks/queries/useMyMemberClubIds';
 import { useAuthContext } from '@/hooks/useAuthContext';
 import { ScopeType, UserRole } from '@/types/auth-types';
 
 vi.mock('@/hooks/useAuthContext', () => ({ useAuthContext: vi.fn() }));
+vi.mock('@/hooks/useEntriesPersonId', () => ({ useEntriesPersonId: () => 'person-1' }));
+vi.mock('@/hooks/queries/useAccountEnteredShowIds', () => ({ useAccountEnteredShowIds: vi.fn() }));
+vi.mock('@/hooks/queries/useMyMemberClubIds', () => ({ useMyMemberClubIds: vi.fn() }));
+
+function inMyHistory({ entered = [] as string[], memberOf = [] as string[] } = {}) {
+  vi.mocked(useAccountEnteredShowIds).mockReturnValue({
+    all: entered,
+    active: entered,
+    isLoading: false,
+    isError: false,
+  });
+  vi.mocked(useMyMemberClubIds).mockReturnValue(memberOf);
+}
+
+beforeEach(() => {
+  inMyHistory();
+});
 
 const shows = [
   { id: 'live', clubId: 'club-1', status: 'published' as const },
@@ -45,5 +64,46 @@ describe('useDiscoverableShows (MYK9-3434)', () => {
 
   it('keeps every draft for a site admin', () => {
     expect(idsFor([], [], true)).toEqual(['live', 'hidden-mine', 'hidden-other']);
+  });
+});
+
+describe('useDiscoverableShows: practice shows (MYK9-3675)', () => {
+  const practiceShows = [
+    { id: 'real', clubId: 'club-1', status: 'published' as const },
+    { id: 'practice', clubId: 'practice-club', status: 'published' as const, isPractice: true },
+  ];
+
+  function listed(scopes: unknown[] = [], isAdmin = false) {
+    vi.mocked(useAuthContext).mockReturnValue({
+      userWithRoles: { scopes },
+      isSecretary: false,
+      isAdmin,
+      hasRole: () => false,
+    } as unknown as ReturnType<typeof useAuthContext>);
+    return renderHook(() => useDiscoverableShows(practiceShows)).result.current.map(s => s.id);
+  }
+
+  it('leaves a practice show out for someone outside the club', () => {
+    expect(listed()).toEqual(['real']);
+  });
+
+  it.each([
+    ['club role', { scopeType: ScopeType.CLUB, scopeId: 'practice-club' }],
+    ['role on the show', { scopeType: ScopeType.SHOW, scopeId: 'practice' }],
+    [
+      'show role carrying the club',
+      { scopeType: ScopeType.SHOW, scopeId: 'other', clubId: 'practice-club' },
+    ],
+  ])('lists it for a %s', (_name, scope) => {
+    expect(listed([scope])).toEqual(['real', 'practice']);
+  });
+
+  it('lists it for a club member, someone who entered it, and a site admin', () => {
+    inMyHistory({ memberOf: ['practice-club'] });
+    expect(listed()).toEqual(['real', 'practice']);
+    inMyHistory({ entered: ['practice'] });
+    expect(listed()).toEqual(['real', 'practice']);
+    inMyHistory();
+    expect(listed([], true)).toEqual(['real', 'practice']);
   });
 });

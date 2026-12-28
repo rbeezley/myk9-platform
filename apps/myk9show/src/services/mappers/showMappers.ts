@@ -300,6 +300,8 @@ export const mapDatabaseToShow = (
     lateEntryDeadline: (dbShow as Record<string, unknown>).late_entry_deadline as
       string | undefined,
     clubId: dbShow.club_id || '',
+    // Undefined when the row came without its club: not the same as "a real show".
+    isPractice: (dbShow.club as { is_demo?: boolean } | null | undefined)?.is_demo,
     clubName:
       ((dbShow as Record<string, unknown>).club_name as string) ||
       ((dbShow.club as Record<string, unknown>)?.name as string) ||
@@ -673,6 +675,9 @@ export const mapReplicatedShowToDbRow = (
   } else {
     row.club = null;
   }
+
+  // MYK9-3675: the show row carries the flag itself, with or without the club replica.
+  if (show.isPractice) row.club = { ...(row.club as object | null), is_demo: true };
 
   // Attach trials array when provided
   if (options?.trials) {

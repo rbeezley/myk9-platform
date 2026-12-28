@@ -31,7 +31,7 @@ import { getSyncErrorMessage, isAbortSyncError } from './syncErrorUtils';
 import { invalidateVenuePinIfLocationChanged } from '@/features/maps/invalidateVenuePin';
 import type { Database } from '@/types/supabase';
 import { entryWindowTimeColumns, withStoredDays, withTypedDays } from './showCalendarDays';
-import { rowToShow } from './showRowMapping';
+import { needsPracticeFlag, rowToShow, SHOW_SELECT } from './showRowMapping';
 import { SHOW_USES_FIELD_COLUMNS, showUsesColumns, withShowUsesDefaults } from './showUsesColumns';
 import { holdOwnedSwitches } from './showUsesOwnership';
 import { narrowShowUpdatePayload } from './showUpdatePayload';
@@ -179,7 +179,7 @@ export class ReplicatedShowsTable extends ReplicatedTable<ReplicatedShow> {
       fetchRowsById: async ids => {
         const { data, error } = await supabase
           .from('shows')
-          .select('*')
+          .select(SHOW_SELECT)
           .is('deleted_at', null)
           .in('id', ids);
         if (error) throw new Error(`Supabase query failed: ${error.message}`);
@@ -226,7 +226,7 @@ export class ReplicatedShowsTable extends ReplicatedTable<ReplicatedShow> {
               // deleted show has no show-day use, so the replica stays live-only
               // for every role. Behaviour is unchanged — the invariant is just
               // stated here now instead of being an accident of the policy.
-              .select('*')
+              .select(SHOW_SELECT)
               .is('deleted_at', null),
           since,
           signal,
@@ -244,7 +244,8 @@ export class ReplicatedShowsTable extends ReplicatedTable<ReplicatedShow> {
       adapter,
       { value: syncScopeId },
       {
-        forceFullSync: options?.forceFullSync === true,
+        forceFullSync:
+          options?.forceFullSync === true || needsPracticeFlag(await this.getAllWithStatus()),
         incrementalBufferMs: REPLICATION_INCREMENTAL_BUFFER_MS,
         ...(options?.signal ? { signal: options.signal } : {}),
         ...(options?.changeProbe ? { changeProbe: options.changeProbe } : {}),

@@ -31,6 +31,8 @@ export interface ReplicatedShow extends ShowCloseRecord, ShowAscaFacts {
   juniorHandlerFee?: number | null | undefined;
   startingArmbandNumber?: number | undefined;
   clubId?: string | undefined;
+  /** MYK9-3675: the club is a practice club (`clubs.is_demo`). Read-only, downloaded with the show. */
+  isPractice?: boolean | undefined;
   maxEntriesPerDog?: number | undefined;
   maxTotalEntries?: number | undefined;
   defaultJudgeDayCapacity?: number | undefined;

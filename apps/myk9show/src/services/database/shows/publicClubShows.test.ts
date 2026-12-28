@@ -29,9 +29,11 @@ describe('getPublicClubShows (MYK9-768)', () => {
 
     expect(supabase.from).toHaveBeenCalledWith('shows');
     expect(query.select).toHaveBeenCalledWith(
-      'id, name, organization, status, start_date, end_date, location, accent_color, trials(trial_type)'
+      'id, name, organization, status, start_date, end_date, location, accent_color, trials(trial_type), club:clubs!inner(is_demo)'
     );
     expect(query.eq).toHaveBeenCalledWith('club_id', 'club-1');
+    // MYK9-3675: a guest's club page lists no practice show.
+    expect(query.eq).toHaveBeenCalledWith('club.is_demo', false);
     // anon's visibility rule, stated by the read: a cancelled show only with its publication
     // stamp, because a staff passcode's RLS would list a cancelled draft (MYK9-3356).
     expect(query.or).toHaveBeenCalledWith(

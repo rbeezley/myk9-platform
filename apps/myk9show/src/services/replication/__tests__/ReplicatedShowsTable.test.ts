@@ -1128,7 +1128,7 @@ describe('ReplicatedShowsTable', () => {
 
       // Verify query construction
       expect(supabaseMock.from).toHaveBeenCalledWith('shows');
-      expect(mockSelect).toHaveBeenCalledWith('*');
+      expect(mockSelect).toHaveBeenCalledWith('*, club:clubs(is_demo)');
       expect(mockEq).toHaveBeenCalledWith('club_id', TEST_CLUB_ID);
     });
 

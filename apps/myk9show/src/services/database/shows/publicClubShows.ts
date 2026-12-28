@@ -7,7 +7,7 @@ import { onlyPublicShows } from './reads.postgrest';
  * trials embed is for the event line only, as in postgrestGetPublicShows.
  */
 export const PUBLIC_CLUB_SHOW_COLUMNS =
-  'id, name, organization, status, start_date, end_date, location, accent_color, trials(trial_type)';
+  'id, name, organization, status, start_date, end_date, location, accent_color, trials(trial_type), club:clubs!inner(is_demo)';
 
 /** One show as the club page lists it; `Show` satisfies this shape too. */
 export interface ClubShowListItem {
@@ -60,7 +60,12 @@ function rowToClubShow(row: PublicClubShowRow): ClubShowListItem {
  */
 export async function getPublicClubShows(clubId: string): Promise<ClubShowListItem[]> {
   const { data, error } = await onlyPublicShows(
-    supabase.from('shows').select(PUBLIC_CLUB_SHOW_COLUMNS).eq('club_id', clubId)
+    // MYK9-3675: a guest's list leaves out a practice club's shows, as Find Shows does.
+    supabase
+      .from('shows')
+      .select(PUBLIC_CLUB_SHOW_COLUMNS)
+      .eq('club_id', clubId)
+      .eq('club.is_demo', false)
   ).order('start_date', { ascending: true });
 
   if (error) {

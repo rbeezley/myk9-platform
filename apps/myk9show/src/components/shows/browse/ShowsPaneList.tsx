@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { PRACTICE_SHOW_LABEL } from '@/components/shows/practiceShowCopy';
 import { Link } from 'react-router-dom';
 import { SearchBar } from '@/components/common/SearchBar';
 import { Button } from '@/components/ui/button';
@@ -134,6 +135,7 @@ export const ShowsPaneList: React.FC<ShowsPaneListProps> = ({ selectedId, header
                   // Inside the Managing section the tag would repeat on every row.
                   group.id !== 'managing' && isManaged(show) ? 'Managing' : '',
                   show.status === 'draft' ? 'Draft' : '',
+                  show.isPractice ? PRACTICE_SHOW_LABEL : '',
                   formatShowDateRange(show.startDate, show.endDate),
                   show.clubName,
                 ]

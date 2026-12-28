@@ -53,7 +53,7 @@ export async function postgrestGetPublicShows() {
       // listing rule, not access control: anon still opens a demo show by
       // direct link, which the E2E fixtures rely on.
       .select(
-        '*, club:clubs!inner(name, address, email), trials(id, name, date, trial_type, timezone)'
+        '*, club:clubs!inner(name, address, email, is_demo), trials(id, name, date, trial_type, timezone)'
       )
       .eq('club.is_demo', false)
   ).order('start_date', { ascending: true });
@@ -73,7 +73,8 @@ export async function postgrestGetAllShows() {
         name,
         logo_url,
         cover_image_url,
-        accent_color
+        accent_color,
+        is_demo
       ),
       trials(
         id,
@@ -148,7 +149,8 @@ export async function postgrestGetUpcomingShows(limit: number) {
         name,
         logo_url,
         cover_image_url,
-        accent_color
+        accent_color,
+        is_demo
       ),
       trials(
         id,
@@ -180,7 +182,8 @@ export async function postgrestGetShowsByDateRange(startDate: string, endDate: s
         name,
         logo_url,
         cover_image_url,
-        accent_color
+        accent_color,
+        is_demo
       ),
       trials(
         id,
@@ -212,7 +215,8 @@ export async function postgrestGetShowsByClub(clubId: string) {
         name,
         logo_url,
         cover_image_url,
-        accent_color
+        accent_color,
+        is_demo
       ),
       trials(
         id,
@@ -307,7 +311,8 @@ export async function postgrestGetShowById(id: string, options: { publicOnly?: b
         website,
         logo_url,
         cover_image_url,
-        accent_color
+        accent_color,
+        is_demo
       ),
       trials(
         id,

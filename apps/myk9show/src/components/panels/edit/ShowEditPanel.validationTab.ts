@@ -5,7 +5,7 @@ import type { FieldLocation } from './usePanelValidationNavigation';
 /**
  * Which Edit Show section renders each schema field, and the DOM id to focus, so a
  * failed Save moves to the tab with the error (MYK9-931, H4). Officials has no
- * schema field: it saves on its own.
+ * schema field: it keeps its own draft.
  */
 const FIELD_LOCATION: Record<string, FieldLocation<ShowEditTab>> = {
   name: { tab: 'basic', elementId: 'name' },

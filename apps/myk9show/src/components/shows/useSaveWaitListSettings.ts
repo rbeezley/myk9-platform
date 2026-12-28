@@ -1,6 +1,6 @@
 /**
- * The Waitlist Settings card's one Save (MYK9-3184). Every field on the card is staged and written
- * together, so the card never mixes self-saving fields with a Save button (owner rule, 2026-12-17).
+ * What Save Changes writes for the Waitlist Settings card (MYK9-3184, MYK9-3697). Every field on the card is staged and written
+ * together, so the card never mixes self-saving fields with staged ones (owner rule, 2026-12-17).
  *
  * The entry method goes through its own guarded write (`saveEntryMethod`). Random draw refuses to
  * coexist with a mail-in reservation, so the two writes run in the order that keeps each one legal:
@@ -79,6 +79,7 @@ export function useSaveWaitListSettings(showId: string, stored: WaitListSettings
   const syncTable = useOptionalReplicationSyncActions()?.syncTable;
 
   return useMutation({
+    networkMode: 'always',
     mutationFn: async (draft: WaitListDraft) => {
       if (!stored) throw new WaitListSaveError('settings', null);
       // The two writes are separate, so each runs its own follow-ups the moment it lands: a later

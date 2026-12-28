@@ -139,6 +139,10 @@ test('the secretary adds a club waiver and requires it for the show', async ({ p
   await expect(pick).toBeVisible({ timeout: 30_000 });
   await pick.click();
   await expect(pick).toBeChecked({ timeout: 30_000 });
+  // The switch and the pick are written by the panel's one Save (MYK9-3697).
+  const save = page.getByRole('button', { name: 'Save Changes', exact: true });
+  await save.click();
+  await expect(save).toHaveCount(0, { timeout: 60_000 });
 
   await expect
     .poll(
@@ -155,6 +159,8 @@ test('the secretary adds a club waiver and requires it for the show', async ({ p
       { timeout: 30_000, message: 'the show does not require the new waiver' }
     )
     .toBe('required');
+  await page.goto(`/shows/${SHOW_ID}?edit=true&editTab=venue`);
+  await expect(pick).toBeChecked({ timeout: 60_000 });
   await require.evaluate(element => element.scrollIntoView({ block: 'center' }));
   await snap(page, info, 'secretary-club-waivers-card');
 });

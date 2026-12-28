@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useVenueWifiMutation } from '../useVenueWifiMutation';
 
 const mockEq = vi.hoisted(() => vi.fn());
+const mockSelect = vi.hoisted(() => vi.fn());
 const mockUpdate = vi.hoisted(() => vi.fn());
 const mockFrom = vi.hoisted(() => vi.fn());
 const mockNotificationsSuccess = vi.hoisted(() => vi.fn());
@@ -35,7 +36,8 @@ describe('useVenueWifiMutation', () => {
   beforeEach(() => {
     vi.clearAllMocks();
 
-    mockEq.mockResolvedValue({ error: null });
+    mockEq.mockReturnValue({ select: mockSelect });
+    mockSelect.mockResolvedValue({ data: [{ id: 'show-abc' }], error: null });
     mockUpdate.mockReturnValue({ eq: mockEq });
     mockFrom.mockReturnValue({ update: mockUpdate });
   });
@@ -97,7 +99,7 @@ describe('useVenueWifiMutation', () => {
   });
 
   it('shows error notification and sets isError on failure', async () => {
-    mockEq.mockResolvedValue({ error: new Error('db error') });
+    mockSelect.mockResolvedValue({ data: null, error: new Error('db error') });
 
     const { result } = renderHook(() => useVenueWifiMutation(), {
       wrapper: makeWrapper(),
@@ -111,5 +113,19 @@ describe('useVenueWifiMutation', () => {
     expect(mockNotificationsError).toHaveBeenCalledWith(
       "We couldn't save the Wi-Fi details. Try again."
     );
+  });
+});
+
+describe('useVenueWifiMutation with no row changed', () => {
+  it('fails, so Save does not report it saved', async () => {
+    mockSelect.mockResolvedValue({ data: [], error: null });
+    mockEq.mockReturnValue({ select: mockSelect });
+    mockUpdate.mockReturnValue({ eq: mockEq });
+    mockFrom.mockReturnValue({ update: mockUpdate });
+    const { result } = renderHook(() => useVenueWifiMutation(), { wrapper: makeWrapper() });
+
+    await expect(
+      act(() => result.current.mutateAsync({ showId: 'show-abc', network: 'N', password: '' }))
+    ).rejects.toThrow('The Wi-Fi info was not saved');
   });
 });

@@ -5,8 +5,15 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@/test/utils/testUtils';
 
-const { updateClass } = vi.hoisted(() => ({ updateClass: vi.fn() }));
-vi.mock('@/services/replication', () => ({ replicatedClassesTable: { updateClass } }));
+const { updateClass, get, getTrialById } = vi.hoisted(() => ({
+  updateClass: vi.fn(),
+  get: vi.fn(),
+  getTrialById: vi.fn(),
+}));
+vi.mock('@/services/replication', () => ({
+  replicatedClassesTable: { updateClass, get },
+  replicatedTrialsTable: { getTrialById },
+}));
 
 import { AreaCountSelectionDialog } from './AreaCountSelectionDialog';
 
@@ -30,6 +37,7 @@ function renderDialog() {
 describe('AreaCountSelectionDialog (MYK9-1625)', () => {
   beforeEach(() => {
     updateClass.mockReset().mockResolvedValue('m1');
+    get.mockReset().mockResolvedValue(null);
   });
 
   it('offers exactly the allowed counts', () => {
@@ -44,6 +52,21 @@ describe('AreaCountSelectionDialog (MYK9-1625)', () => {
     fireEvent.click(screen.getByRole('button', { name: '3 Areas' }));
     await waitFor(() => expect(onSave).toHaveBeenCalledWith(3));
     expect(updateClass).toHaveBeenCalledWith('c1', { areaCount: 3 });
+  });
+
+  it('clears times that would pass the shared total (MYK9-3692)', async () => {
+    get.mockResolvedValue({
+      id: 'c1',
+      element: 'Interior',
+      level: 'Advanced',
+      timeLimitSeconds: 300,
+      trialId: 't1',
+    });
+    getTrialById.mockResolvedValue({ registry_id: 'ASCA' });
+    const { onSave } = renderDialog();
+    fireEvent.click(screen.getByRole('button', { name: '2 Areas' }));
+    await waitFor(() => expect(onSave).toHaveBeenCalledWith(2));
+    expect(updateClass.mock.calls[0]?.[1]).toHaveProperty('timeLimitSeconds', undefined);
   });
 
   it('stays open with a message when the save fails', async () => {

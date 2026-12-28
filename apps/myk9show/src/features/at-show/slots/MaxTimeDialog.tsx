@@ -28,6 +28,8 @@ import {
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { replicatedClassesTable } from '@/services/replication';
+import { areaTimeTotalSeconds, classAreaTimeTotal } from '../areaTimeTotal';
+import { useAreaTimeTotal } from './useAreaTimeTotal';
 import { handleOpenChange } from './dialogHelpers';
 import { AREA_TIME_FIELDS, maxTimeAreaCount, toMinutesSeconds } from './maxTimeInput';
 import { maxTimeRangeForClass, useMaxTimeRange } from './maxTimeRule';
@@ -66,8 +68,10 @@ const MaxTimeForm: React.FC<MaxTimeDialogProps> = ({
   const [saving, setSaving] = useState(false);
   const [focusedArea, setFocusedArea] = useState(0);
   const loadedRange = useMaxTimeRange(classData.id);
+  const areaTotal = useAreaTimeTotal(classData.id);
   const known = typeof loadedRange === 'object' && loadedRange !== null ? loadedRange : null;
   const fixedTime = known?.fixed;
+  const classIds = [classData.id, ...(classData.pairedClassId ? [classData.pairedClassId] : [])];
   const setAreaValue = (area: number, value: string) =>
     setValues(current => current.map((v, i) => (i === area ? value : v)));
 
@@ -107,7 +111,31 @@ const MaxTimeForm: React.FC<MaxTimeDialogProps> = ({
       );
       return null;
     }
-    return Object.fromEntries(seconds.map((s, area) => [AREA_TIME_FIELDS[area], s]));
+    const updates = Object.fromEntries(seconds.map((s, area) => [AREA_TIME_FIELDS[area], s]));
+    const totalError = await areaTotalError(updates);
+    if (totalError) {
+      setError(totalError);
+      return null;
+    }
+    return updates;
+  };
+
+  /** Why either class's areas would break their shared total, or null when they don't. */
+  const areaTotalError = async (updates: Record<string, number>) => {
+    for (const classId of classIds) {
+      const cls = await replicatedClassesTable.get(classId);
+      if (!cls) continue;
+      const after = { ...cls, ...updates };
+      if ((after.areaCount ?? after.area_count ?? 1) < 2) continue;
+      const total = await classAreaTimeTotal(after);
+      if (total === 'unknown') {
+        return "Couldn't check this class's total for both areas. Try again with signal.";
+      }
+      if (total && areaTimeTotalSeconds(after) > total) {
+        return `Both areas together can be at most ${toMinutesSeconds(total)}. Lower one of the times.`;
+      }
+    }
+    return null;
   };
 
   const save = async () => {
@@ -116,10 +144,6 @@ const MaxTimeForm: React.FC<MaxTimeDialogProps> = ({
     try {
       const updates = await checkedUpdates();
       if (!updates) return;
-      const classIds = [
-        classData.id,
-        ...(classData.pairedClassId ? [classData.pairedClassId] : []),
-      ];
       for (const classId of classIds) {
         await replicatedClassesTable.updateClass(classId, updates);
       }
@@ -153,6 +177,11 @@ const MaxTimeForm: React.FC<MaxTimeDialogProps> = ({
             void save();
           }}
         >
+          {areaTotal && areaCount > 1 && (
+            <p className="text-sm text-muted-foreground">
+              Both areas together: up to {toMinutesSeconds(areaTotal)}
+            </p>
+          )}
           {fixedTime ? (
             <p className="text-base">
               Set by the rulebook: <strong>{toMinutesSeconds(fixedTime)}</strong>

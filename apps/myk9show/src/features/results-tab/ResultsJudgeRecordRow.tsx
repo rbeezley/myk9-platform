@@ -72,16 +72,18 @@ export function ResultsJudgeRecordRow({
     detail = 'Checking…';
   }
 
-  // Sending is the loud action; anything already sent, or unsendable, is quiet.
-  const again = Boolean(sentAt);
-  const action = again
-    ? 'View or send again'
-    : notArrived || noAddress
+  // What cannot be sent from here never offers to send, whatever went before (the panel hides
+  // or disables its own button for the same states). Sending is the loud action.
+  const action =
+    notArrived || noAddress
       ? 'Open to save the PDF'
-      : offline && !answer
+      : offline || failed
         ? 'Open the scores'
-        : 'Email scores';
-  const variant = action === 'Email scores' ? 'default' : again ? 'ghost' : 'outline';
+        : sentAt
+          ? 'View or send again'
+          : 'Email scores';
+  const variant =
+    action === 'Email scores' ? 'default' : action === 'View or send again' ? 'ghost' : 'outline';
   const Mark = delivered ? CheckCircle2 : Circle;
 
   return (

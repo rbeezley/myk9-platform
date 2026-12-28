@@ -49,9 +49,13 @@ export function ResultsJudgeRecords({
     () => new Map(rows.map(row => [row.id, row.judgeDayKey])),
     [rows]
   );
-  // A count is only worth showing once every answer it rests on is in.
+  // A count is only worth showing once every answer it rests on is in and current: after a failed
+  // refresh the query still holds the old answer, which may be from before a send.
   const counted = records.every(
-    (record, index) => !record.ready || !record.judgeId || previews[index]?.data
+    (record, index) =>
+      !record.ready ||
+      !record.judgeId ||
+      (previews[index]?.data !== undefined && !previews[index]?.isError)
   );
   // Initials can be undone after a send: a cached answer then does not count.
   const sent = records.filter(
@@ -85,7 +89,7 @@ export function ResultsJudgeRecords({
             <ResultsJudgeRecordRow
               key={record.key}
               record={record}
-              preview={preview?.data}
+              preview={preview?.isError ? undefined : preview?.data}
               failed={preview?.isError ?? false}
               offline={!online || preview?.fetchStatus === 'paused'}
               timeZone={timeZone}

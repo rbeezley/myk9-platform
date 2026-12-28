@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import userEvent from '@testing-library/user-event';
 
 import type { JudgeRecord } from '@/features/show-map/cockpit/trialPacket/judgeRecord';
-import { render, screen, waitFor } from '@/test/utils/testUtils';
+import { createTestQueryClient, render, screen, waitFor } from '@/test/utils/testUtils';
 
 import type { ResultsClassRow } from './buildResultsClassRows';
 
@@ -14,6 +14,7 @@ vi.mock('@/features/show-map/cockpit/trialPacket/emailJudgeRecord', async import
   previewJudgeRecipient: mocks.previewJudgeRecipient,
 }));
 
+import { judgeRecordPreviewKey } from '@/features/show-map/cockpit/trialPacket/judgeRecordDelivery';
 import { ResultsJudgeRecords } from './ResultsJudgeRecords';
 
 function record(overrides: Partial<JudgeRecord> = {}): JudgeRecord {
@@ -32,7 +33,11 @@ function record(overrides: Partial<JudgeRecord> = {}): JudgeRecord {
   } as unknown as JudgeRecord;
 }
 
-function renderList(records: JudgeRecord[], onOpenRecord = vi.fn()) {
+function renderList(
+  records: JudgeRecord[],
+  onOpenRecord = vi.fn(),
+  queryClient = createTestQueryClient()
+) {
   const rows = records.map(
     item => ({ id: `${item.judgeKey}-a`, judgeDayKey: item.key }) as unknown as ResultsClassRow
   );
@@ -43,7 +48,8 @@ function renderList(records: JudgeRecord[], onOpenRecord = vi.fn()) {
       records={records}
       timeZone="America/Chicago"
       onOpenRecord={onOpenRecord}
-    />
+    />,
+    { queryClient }
   );
   return onOpenRecord;
 }
@@ -181,6 +187,54 @@ describe('Email judges their scores (MYK9-3702)', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('stops checking an old sent attempt (MYK9-2737)', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      vi.setSystemTime(new Date('2026-12-07T19:30:00Z'));
+      preview(attempt('sent'));
+      renderList([record()]);
+      await waitFor(() => expect(mocks.previewJudgeRecipient).toHaveBeenCalledTimes(1));
+
+      await vi.advanceTimersByTimeAsync(60_000);
+
+      expect(mocks.previewJudgeRecipient).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it.each([
+    ['the address was removed after a send', { email: null, reason: 'no_email' }],
+    ['the judge marked a send as spam', attempt('complained')],
+  ])('offers no send when %s', async (_, answer) => {
+    preview({ lastSentAt: '2026-12-07T19:05:00Z', lastSentTo: 'pat@example.com', ...answer });
+    renderList([record()]);
+
+    expect(
+      await screen.findByRole('button', { name: /^Open to save the PDF/ })
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /send again|Email scores/ })).toBeNull();
+  });
+
+  it('does not count or trust an old answer after a failed refresh', async () => {
+    const client = createTestQueryClient();
+    client.setQueryData(judgeRecordPreviewKey('show-1', 'p1', '2026-12-07'), {
+      judgeName: 'Pat Donovan',
+      email: 'pat@example.com',
+      reason: null,
+      lastSentAt: null,
+      lastSentTo: null,
+      latestAttempt: null,
+    });
+    mocks.previewJudgeRecipient.mockRejectedValue(new Error('down'));
+    renderList([record()], vi.fn(), client);
+    await client.refetchQueries();
+
+    expect(await screen.findByText('Could not check whether it was sent')).toBeInTheDocument();
+    expect(screen.queryByText(/of 1 sent/)).toBeNull();
+    expect(screen.getByRole('button', { name: /^Open the scores/ })).toBeInTheDocument();
   });
 
   it('asks for a judge when no judge-day exists yet', () => {

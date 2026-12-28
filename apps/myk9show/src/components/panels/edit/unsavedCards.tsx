@@ -4,15 +4,11 @@ import { createContext, useCallback, useContext, useEffect, useId, useRef, useSt
 export interface UnsavedCard {
   /** What the card is called on screen. */
   label: string;
-  /** How the person saves it; Save Changes never does. */
-  how: string;
   /** The first control in the card, to scroll and move focus to. */
   target: () => HTMLElement | null;
 }
 
 type ReportCard = (id: string, card: UnsavedCard | null) => void;
-
-const OWN_BUTTON = 'Use the Save button there; Save Changes does not save it.';
 
 export const UnsavedCardsContext = createContext<ReportCard | null>(null);
 
@@ -35,7 +31,7 @@ export function useUnsavedCardList(): [UnsavedCard[], ReportCard] {
  * leaving asks first. Outside a panel that listens (the club page) this does nothing. Put the
  * returned ref on the card's outer element.
  */
-export function useReportUnsavedCard(dirty: boolean, label: string, how = OWN_BUTTON) {
+export function useReportUnsavedCard(dirty: boolean, label: string) {
   const report = useContext(UnsavedCardsContext);
   const id = useId();
   const node = useRef<HTMLElement | null>(null);
@@ -43,14 +39,13 @@ export function useReportUnsavedCard(dirty: boolean, label: string, how = OWN_BU
     if (!report || !dirty) return;
     report(id, {
       label,
-      how,
       target: () =>
         node.current?.querySelector<HTMLElement>(
           'input:not([disabled]), textarea:not([disabled]), button:not([disabled])'
         ) ?? null,
     });
     return () => report(id, null);
-  }, [report, id, dirty, label, how]);
+  }, [report, id, dirty, label]);
   return useCallback((element: HTMLElement | null) => {
     node.current = element;
   }, []);

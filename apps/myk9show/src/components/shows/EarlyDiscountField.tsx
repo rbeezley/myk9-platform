@@ -60,8 +60,7 @@ export function EarlyDiscountField({
   // Saves on blur, so only a date that was refused or failed to save is left unsaved.
   const anchor = useReportUnsavedCard(
     problem !== null || discount.isError,
-    'Early-entry discount date',
-    'It saves when you leave the box: enter a whole date before the first trial, or clear it.'
+    'Early-entry discount date'
   );
 
   return (

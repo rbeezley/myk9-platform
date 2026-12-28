@@ -4,7 +4,11 @@
  * copied onto the class when it was created for a rule cached before that.
  */
 import { formatTimeLimitSeconds } from '@myk9/core';
-import { formatIntRange, type ClassRequirements } from '@/hooks/queries/useClassRequirements';
+import {
+  formatIntRange,
+  formatTimeLimit,
+  type ClassRequirements,
+} from '@/hooks/queries/useClassRequirements';
 import type { ReplicatedClass } from '@/services/replication/ReplicatedClassesTable';
 import {
   classAreaTimeSeconds,
@@ -21,7 +25,7 @@ function ruleTime(cls: ReplicatedClass): Pick<ClassRequirements, 'time_limit_tex
     return { time_limit_text: formatTimeLimitSeconds(rule.fixed), time_type: 'fixed' };
   if (rule.min && rule.max) {
     return {
-      time_limit_text: `${formatTimeLimitSeconds(rule.min)}–${formatTimeLimitSeconds(rule.max)}`,
+      time_limit_text: formatTimeLimit(null, rule.min, rule.max),
       time_type: 'range',
     };
   }

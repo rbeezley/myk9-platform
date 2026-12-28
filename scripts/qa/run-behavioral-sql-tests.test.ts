@@ -189,6 +189,7 @@ const launchCriticalSqlTests = [
   'myk9_1945_show_close_reopen_storage_test.sql',
   'myk9_1945_show_close_notes_test.sql',
   'myk9_1625_ringside_class_num_areas_test.sql',
+  'myk9_3682_asca_class_rules_test.sql',
   'myk9_677_show_payments_ledger_test.sql',
   'myk9_677_submit_entries_payment_test.sql',
   'myk9_3140_group_payment_note_test.sql',

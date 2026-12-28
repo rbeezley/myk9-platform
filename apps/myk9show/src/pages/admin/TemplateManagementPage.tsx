@@ -13,7 +13,10 @@ type SportTemplateWithRules = SportTemplateRow & { sport_class_rules: SportClass
 function formatMaxTime(rule: SportClassRuleRow): string {
   if (rule.max_time_seconds_fixed != null) return `${rule.max_time_seconds_fixed}s`;
   const { max_time_seconds_min: min, max_time_seconds_max: max } = rule;
-  if (min != null && max != null) return min === max ? `${min}s` : `${min}–${max}s`;
+  if (min != null && max != null) {
+    if (min === max) return `${min}s`;
+    return min <= 1 ? `≤${max}s` : `${min}–${max}s`;
+  }
   if (min != null) return `≥${min}s`;
   if (max != null) return `≤${max}s`;
   return '—';

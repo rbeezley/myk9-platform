@@ -175,6 +175,24 @@ describe('MaxTimeDialog (MYK9-1086)', () => {
     expect(updateClass).not.toHaveBeenCalled();
   });
 
+  it('names only the ceiling when the rule has no floor (ASCA, MYK9-3682)', async () => {
+    getClass.mockResolvedValue({
+      id: 'class-a',
+      element: 'Container',
+      level: 'Advanced',
+      trialId: 't1',
+      timeLimitRule: { min: 1, max: 180, forElement: 'Container', forLevel: 'Advanced' },
+    });
+    render(<MaxTimeDialog isOpen classData={classData} onClose={vi.fn()} />);
+    fireEvent.change(screen.getByRole('textbox', { name: /max time/i }), {
+      target: { value: '4:00' },
+    });
+    await clickSave();
+
+    expect(await screen.findByText(/class can be at most 3:00/i)).toHaveAttribute('role', 'alert');
+    expect(updateClass).not.toHaveBeenCalled();
+  });
+
   it('looks the rule up online when none is cached, and shows a rulebook time read-only', async () => {
     getClass.mockResolvedValue({
       id: 'class-a',

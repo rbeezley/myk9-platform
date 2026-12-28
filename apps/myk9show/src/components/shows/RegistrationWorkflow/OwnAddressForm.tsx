@@ -117,7 +117,7 @@ export const OwnAddressDialog: React.FC<{
   onSaved?: () => void;
 }> = ({ open, onClose, onSaved = onClose }) => (
   <Dialog open={open} onOpenChange={next => !next && onClose()}>
-    <DialogContent className="sm:max-w-[480px]">
+    <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-[480px]">
       {open && (
         <>
           <DialogHeader>

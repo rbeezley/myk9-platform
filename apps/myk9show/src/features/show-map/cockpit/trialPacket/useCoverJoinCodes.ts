@@ -33,10 +33,7 @@ export function judgesWithoutQr(
  * slow all give an empty set, so printing is never blocked. `scoresOnDevices` false ("Judges
  * score on devices" is off) asks for none.
  */
-export function useCoverJoinCodes(
-  showId: string,
-  scoresOnDevices: boolean
-): CoverJoinCodes | null {
+export function useCoverJoinCodes(showId: string, scoresOnDevices: boolean): CoverJoinCodes | null {
   const [online] = useState(() => navigator.onLine);
   const access = useShowAccessCodes(showId, online && scoresOnDevices);
   const [gaveUp, setGaveUp] = useState(false);

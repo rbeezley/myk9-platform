@@ -38,7 +38,10 @@ export function useTrialPacketPdfs(
         const byJudgeKey = new Map<string, Uint8Array>();
         for (const judge of packet.judges) {
           const code = joinCodeFor(joinCodes, judge.judgeName);
-          byJudgeKey.set(judge.key, await buildJudgePacketPdf(packet, judge, showName, undefined, code));
+          byJudgeKey.set(
+            judge.key,
+            await buildJudgePacketPdf(packet, judge, showName, undefined, code)
+          );
         }
         const all = await mergeReportPdfs([...byJudgeKey.values()]);
         if (!superseded) {

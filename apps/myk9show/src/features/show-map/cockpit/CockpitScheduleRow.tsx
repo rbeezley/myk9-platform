@@ -153,7 +153,7 @@ export function CockpitScheduleRow({
             {classItem.name}
           </button>
           {attention > 0 && (
-            <span className="mt-0.5 inline-flex min-w-0 max-w-[60%] items-center justify-end gap-1 text-right text-xs font-medium text-destructive">
+            <span className="mt-0.5 inline-flex min-w-0 max-w-[60%] items-center gap-1 text-left text-xs font-medium text-destructive">
               <span
                 role="img"
                 aria-label={attentionWords}

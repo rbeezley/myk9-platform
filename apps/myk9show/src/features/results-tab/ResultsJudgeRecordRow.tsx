@@ -72,12 +72,12 @@ export function ResultsJudgeRecordRow({
     detail = 'Checking…';
   }
 
-  // What cannot be sent from here never offers to send, whatever went before (the panel hides
-  // or disables its own button for the same states). Sending is the loud action.
+  // A send is offered only on a confirmed answer that allows it (the panel hides or disables
+  // its own button for the other states). Sending is the loud action.
   const action =
     notArrived || noAddress
       ? 'Open to save the PDF'
-      : read.status === 'offline' || read.status === 'failed'
+      : !answer
         ? 'Open the scores'
         : sentAt
           ? 'View or send again'

@@ -6,6 +6,7 @@ import { useLocation } from 'react-router-dom';
 import { useQueryOnlineStatus } from '@/hooks/guestServerRead';
 import { judgeRecordPreviewOptions } from '@/features/show-map/cockpit/trialPacket/judgeRecordDelivery';
 import type { JudgeRecord } from '@/features/show-map/cockpit/trialPacket/judgeRecord';
+import { isUnsetJudgeName } from '@/utils/classJudgeDisplay';
 
 import type { ResultsClassRow } from './buildResultsClassRows';
 import { ResultsJudgeRecordRow, type JudgeRecordRead } from './ResultsJudgeRecordRow';
@@ -48,7 +49,7 @@ export function ResultsJudgeRecords({
   });
   // The one rule for trusting an answer: fetched while this list was open, online, and the last
   // fetch did not fail. Anything else is a saved answer that a send may have overtaken, so no line
-  // shows it and the count does not rest on it.
+  // shows it.
   const reads = records.map((record, index): JudgeRecordRead => {
     const preview = previews[index];
     if (!record.ready || !record.judgeId) return { status: 'none' };
@@ -62,7 +63,9 @@ export function ResultsJudgeRecords({
     () => new Map(rows.map(row => [row.id, row.judgeDayKey])),
     [rows]
   );
-  const counted = reads.every(read => read.status === 'none' || read.status === 'confirmed');
+  // A total is a claim about every line, so it shows only when every line has a trusted answer. A
+  // day without initials is never asked about, and may still have been emailed before an undo.
+  const counted = records.length > 0 && reads.every(read => read.status === 'confirmed');
   const sent = reads.filter(read => read.status === 'confirmed' && read.answer.lastSentAt).length;
 
   return (
@@ -74,7 +77,7 @@ export function ResultsJudgeRecords({
         >
           Email judges their scores
         </h3>
-        {records.length > 0 && counted && (
+        {counted && (
           <span className="text-sm text-muted-foreground">{`${sent} of ${records.length} sent`}</span>
         )}
       </div>
@@ -82,7 +85,11 @@ export function ResultsJudgeRecords({
         {records.length === 0 && (
           <li className="flex min-h-14 items-center gap-3 px-3 py-2 text-sm">
             <Circle className="h-5 w-5 flex-none text-muted-foreground" aria-hidden="true" />
-            <span className="text-muted-foreground">Set a judge on Show Desk first.</span>
+            <span className="text-muted-foreground">
+              {rows.some(row => isUnsetJudgeName(row.judgeName))
+                ? 'Set a judge on Show Desk first.'
+                : 'A judge shows here once their classes have dogs entered.'}
+            </span>
           </li>
         )}
         {records.map((record, index) => {

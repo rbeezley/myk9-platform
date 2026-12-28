@@ -114,8 +114,8 @@ export function ResultsPackets({
         statusUnknown={!status}
         closedAt={closedAt}
         judgeRecords={
-          // There from setup on, before any class finishes, so its place never moves.
-          rows.some(row => row.takesJudgeSignOff) && (
+          // There from setup on, before any entry or finished class, so its place never moves.
+          rows.length > 0 && (
             <ResultsJudgeRecords
               key={showId}
               showId={showId}

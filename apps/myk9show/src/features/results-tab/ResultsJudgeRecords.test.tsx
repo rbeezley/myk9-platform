@@ -37,11 +37,11 @@ function record(overrides: Partial<JudgeRecord> = {}): JudgeRecord {
 function renderList(
   records: JudgeRecord[],
   onOpenRecord = vi.fn(),
-  queryClient = createTestQueryClient()
-) {
-  const rows = records.map(
+  queryClient = createTestQueryClient(),
+  rows = records.map(
     item => ({ id: `${item.judgeKey}-a`, judgeDayKey: item.key }) as unknown as ResultsClassRow
-  );
+  )
+) {
   render(
     <ResultsJudgeRecords
       showId="show-1"
@@ -85,7 +85,8 @@ describe('Email judges their scores (MYK9-3702)', () => {
     expect(
       screen.getByRole('link', { name: 'Go to initials: Pat Donovan, Mon, Dec 7' })
     ).toHaveAttribute('href', expect.stringContaining('#judge-day-judge'));
-    expect(screen.getByText('0 of 1 sent')).toBeInTheDocument();
+    // Undoing initials after a send must not turn into "0 of 1 sent": nothing was asked.
+    expect(screen.queryByText(/of 1 sent/)).toBeNull();
     expect(mocks.previewJudgeRecipient).not.toHaveBeenCalled();
   });
 
@@ -238,7 +239,7 @@ describe('Email judges their scores (MYK9-3702)', () => {
     expect(mocks.previewJudgeRecipient).not.toHaveBeenCalledWith(
       expect.objectContaining({ judgeId: 'p2' })
     );
-    expect(screen.getByText('0 of 2 sent')).toBeInTheDocument();
+    expect(screen.queryByText(/of 2 sent/)).toBeNull();
   });
 
   it.each([
@@ -294,9 +295,29 @@ describe('Email judges their scores (MYK9-3702)', () => {
     }
   });
 
-  it('asks for a judge when no judge-day exists yet', () => {
-    renderList([]);
+  it('offers no send until the answer is in', () => {
+    mocks.previewJudgeRecipient.mockReturnValue(new Promise(() => {}));
+    renderList([record()]);
 
-    expect(screen.getByText('Set a judge on Show Desk first.')).toBeInTheDocument();
+    expect(screen.getByText('Checking…')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Open the scores/ })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Email scores/ })).toBeNull();
+    expect(screen.queryByText(/of 1 sent/)).toBeNull();
+  });
+
+  it.each([
+    ['a class has no judge', ['Pat Donovan', ''], 'Set a judge on Show Desk first.'],
+    [
+      'every judge is set but no class has dogs',
+      ['Pat Donovan'],
+      'A judge shows here once their classes have dogs entered.',
+    ],
+  ])('says why the list is empty when %s', (_, judges, message) => {
+    const rows = judges.map(
+      (judgeName, index) => ({ id: `c${index}`, judgeName }) as unknown as ResultsClassRow
+    );
+    renderList([], vi.fn(), createTestQueryClient(), rows);
+
+    expect(screen.getByText(message)).toBeInTheDocument();
   });
 });

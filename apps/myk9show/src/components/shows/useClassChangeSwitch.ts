@@ -1,14 +1,12 @@
 /**
- * The Class changes card's two on/off settings (MYK9-1929, MYK9-2425): each
- * saves on its own, and only its own column, in the style of useWaitListSwitch.
+ * The Class changes card's two on/off settings (MYK9-1929, MYK9-2425): Save
+ * Changes writes each one that moved, and only its own column (MYK9-3697).
  *
  *   afterClose   shows.allow_class_changes_after_close
  *   sameDay      shows.allow_same_day_move_ups
  *
- * The switch shows the new position while the save is in flight; a failed save
- * falls back to the stored value. Both columns default to allowed.
+ * Both columns default to allowed.
  */
-import { useState } from 'react';
 import { queryOptions, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
 import type { TablesUpdate } from '@/types/supabase';
@@ -19,13 +17,6 @@ export interface ClassChangeSettings {
 }
 
 export type ClassChangeSwitchName = keyof ClassChangeSettings;
-
-export interface ClassChangeSwitch {
-  checked: boolean;
-  isPending: boolean;
-  isError: boolean;
-  save: (enabled: boolean) => void;
-}
 
 export const classChangeSettingsKey = (showId: string) =>
   ['class-change-settings', showId] as const;
@@ -54,14 +45,10 @@ function payloadFor(name: ClassChangeSwitchName, enabled: boolean): TablesUpdate
     : { allow_same_day_move_ups: enabled };
 }
 
-export function useClassChangeSwitch(
-  showId: string,
-  name: ClassChangeSwitchName,
-  stored: boolean | undefined
-): ClassChangeSwitch {
+export function useClassChangeSwitch(showId: string, name: ClassChangeSwitchName) {
   const queryClient = useQueryClient();
-  const [pending, setPending] = useState<boolean | null>(null);
   const mutation = useMutation({
+    networkMode: 'always',
     mutationFn: async (enabled: boolean) => {
       // An UPDATE the shows policy filters out returns no error and no row, so ask for the
       // row back: `.single()` fails unless exactly this show was saved.
@@ -73,21 +60,19 @@ export function useClassChangeSwitch(
         .single();
       if (error) throw error;
     },
-    onMutate: enabled => setPending(enabled),
-    // Write the saved value into the cache before dropping the pending one, so
-    // the switch never flickers back to the old position while a refetch runs.
+    // Write the saved value into the cache before the card drops its staged one, so the switch
+    // never flickers back to the old position while a refetch runs.
     onSuccess: (_result, enabled) => {
       queryClient.setQueryData<ClassChangeSettings>(classChangeSettingsKey(showId), current =>
         current ? { ...current, [name]: enabled } : current
       );
     },
-    onSettled: () => setPending(null),
   });
 
   return {
-    checked: pending ?? stored ?? true,
     isPending: mutation.isPending,
     isError: mutation.isError,
-    save: mutation.mutate,
+    save: mutation.mutateAsync,
+    reset: mutation.reset,
   };
 }

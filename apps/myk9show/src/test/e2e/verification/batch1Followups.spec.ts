@@ -335,12 +335,19 @@ for (const [label, uses, expected] of [
 
 // ---- MYK9-1622: the "This show uses…" switches, end to end ----
 
-/** Turn one Edit show switch to `on`; it saves on toggle, with no Save button. */
+/** Turn one Edit show switch to `on`; `saveEditShow` writes it (MYK9-3697). */
 async function setSwitch(page: Page, name: string, on: boolean) {
   const control = page.getByRole('switch', { name, exact: true });
   await expect(control).toBeEnabled({ timeout: 30_000 });
   if ((await control.getAttribute('aria-checked')) !== String(on)) await control.click();
   await expect(control).toHaveAttribute('aria-checked', String(on), { timeout: 30_000 });
+}
+
+/** The panel's one Save, which closes it once everything has saved. */
+async function saveEditShow(page: Page) {
+  const save = page.getByRole('button', { name: 'Save Changes', exact: true });
+  await save.click();
+  await expect(save).toHaveCount(0, { timeout: 60_000 });
 }
 
 async function openUsesSwitches(page: Page, showId: string) {
@@ -443,6 +450,7 @@ test('tool switches save per show, hide and restore Actions rows, and lose no da
 
   await openUsesSwitches(page, showId);
   for (const name of TOOL_SWITCHES) await setSwitch(page, name, false);
+  await saveEditShow(page);
   await screenshot(page, info, 'switches-off');
   await expect
     .poll(() => showUsesRow(client, showId), { timeout: 60_000 })
@@ -465,6 +473,7 @@ test('tool switches save per show, hide and restore Actions rows, and lose no da
 
   await openUsesSwitches(page, showId);
   for (const name of TOOL_SWITCHES) await setSwitch(page, name, true);
+  await saveEditShow(page);
   await expect
     .poll(() => showUsesRow(client, showId), { timeout: 60_000 })
     .toMatchObject({
@@ -504,6 +513,7 @@ test('own premium switch removes the publish nudge; Premium card stays (MYK9-162
   // The own-premium switch is at the top of Premium, not with the other switches (MYK9-3661).
   await page.goto(`/shows/${showId}?edit=true&editTab=premium`);
   await setSwitch(page, 'We publish our own premium list', true);
+  await saveEditShow(page);
   await expect
     .poll(() => showUsesRow(client, showId), { timeout: 60_000 })
     .toMatchObject({ publishes_own_premium: true });

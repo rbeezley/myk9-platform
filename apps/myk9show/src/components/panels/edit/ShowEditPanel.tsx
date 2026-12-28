@@ -1,23 +1,22 @@
 import React, { useCallback, useMemo, useRef, useState } from 'react';
 import type { z } from 'zod';
 import { EditPanelWrapper } from './EditPanelWrapper';
-import { PanelSaveHandledError, savedMessage } from './panelSaveErrors';
+import { useShowEditSave } from './useShowEditSave';
+import { savedMessage } from './panelSaveErrors';
 import { PersonnelDraftProvider, usePersonnelDraftState } from './usePersonnelDraft';
 import { useAskBeforeLeaving } from './useAskBeforeLeaving';
 import type { PanelLeaveControl } from './usePanelLeaveControl';
-import { UnsavedCardsContext, useUnsavedCardList } from './unsavedCards';
-import { notifications } from '@/lib/notifications';
+import { StagedCardsContext, useStagedCardList } from './stagedCards';
 import { usePremiumPublishPrompt } from './usePremiumPublishPrompt';
-import type { ShowEditPanelProps, ShowEditFormData, ShowEditSaveData } from './ShowEditPanel.types';
-import { showToFormData, changedShowSaveData, hasShowChanges } from './ShowEditPanel.helpers';
+import type { ShowEditPanelProps, ShowEditFormData } from './ShowEditPanel.types';
+import { showToFormData } from './ShowEditPanel.helpers';
 import { showSchemas } from '@/lib/validation';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { dayOfEntrySettingsQueryOptions } from '@/components/shows/useDayOfEntrySettings';
 import { withDayOfEntryClose } from './showEditDayOfEntryClose';
 import { withPublishedEntryWindow } from './showEditPublishedWindow';
 import { withDrawWindowMinimum } from './showEditDrawWindow';
 import { drawStateKey, readDrawState } from '@/components/shows/drawState';
-import { waitListSettingsKey } from '@/components/shows/useWaitListSwitch';
 import { waitListSettingsQueryOptions } from '@/components/shows/waitListSettingsQuery';
 import { ShowEditForm } from './ShowEditForm';
 import { locateShowField } from './ShowEditPanel.validationTab';
@@ -154,76 +153,10 @@ const ShowEditPanelSession: React.FC<
   const [openedFormData] = useState(() => showToFormData(initialShowData));
 
   // MYK9-2642: the Officials section's draft (officials, mailing addresses, committee).
-  const queryClient = useQueryClient();
   const personnel = usePersonnelDraftState(showId);
   const { save: savePersonnelDraft, dirty: personnelDirty } = personnel;
-  // What the last successful show save wrote, so a retry after a Personnel failure does not
-  // send the show's own fields (or ask the premium question) a second time.
-  const savedShowDataRef = useRef(openedFormData);
-
-  const saveShow = useCallback(
-    async (formData: ShowEditFormData) => {
-      const baseline = savedShowDataRef.current;
-      // Nothing changed: nothing to save.
-      if (!hasShowChanges(baseline, formData)) return;
-      if (!onSave) return;
-      const changes = changedShowSaveData(baseline, formData);
-      if (formData.publishExperience || !premiumEditedRef.current || !changes.generatedPremium) {
-        await onSave(changes);
-        savedShowDataRef.current = formData;
-        return;
-      }
-      const choice = await askPremiumChoice();
-      // Nothing is saved; the panel stays open with the edits, and no failure toast appears.
-      if (choice === 'cancel') throw new PanelSaveHandledError();
-      if (choice === 'publish') {
-        await onSave({ ...changes, publishExperience: true });
-        savedShowDataRef.current = formData;
-        return;
-      }
-      const restOfShow: ShowEditSaveData = { ...changes };
-      delete restOfShow.generatedPremium;
-      delete restOfShow.inkSaver;
-      // `changes` always carries the judge list (the caller diffs it), so a discard of the only
-      // edit must not run a save just for that: it would reconcile judges another staff member
-      // changed while this panel was open.
-      const judgesChanged =
-        JSON.stringify(formData.assignedJudges) !== JSON.stringify(baseline.assignedJudges);
-      const otherChanges = Object.keys(restOfShow).some(key => key !== 'assignedJudges');
-      if (otherChanges || judgesChanged) await onSave(restOfShow);
-      savedShowDataRef.current = formData;
-    },
-    [onSave, askPremiumChoice]
-  );
-
-  // Handle save. MYK9-579 round 5: publishing now happens ONLY through the
-  // status pill (ShowStatusPill.tsx), which already runs the Stripe-payouts
-  // gate and surfaces enforce_show_publish_gate()'s DB-side refusal. The
-  // Basic Info section's Status dropdown never offers "Published" for a
-  // non-published show (ShowEditBasicInfoTab.tsx), so this panel's save path
-  // cannot itself trigger a draft->published transition and needs no gate of
-  // its own.
-  // MYK9-2642: the show's own fields save first, then Personnel with the same RPCs its controls
-  // used to call on change. A Personnel failure keeps the panel open at that section, each failure
-  // on its own field.
-  const handleSave = useCallback(
-    async (formData: ShowEditFormData) => {
-      await saveShow(formData);
-      // MYK9-3070: the draw settings read the entry window too; refresh them so the draw period field
-      // checks against the dates just saved, not the ones from up to five minutes ago.
-      void queryClient.invalidateQueries({ queryKey: waitListSettingsKey(showId) });
-      void queryClient.invalidateQueries({ queryKey: drawStateKey(showId) });
-      if (!personnelDirty) return;
-      const allSaved = await savePersonnelDraft();
-      if (allSaved) return;
-      jumpToSection('personnel');
-      notifications.error(
-        'Some officials or committee changes were not saved. See the Officials section.'
-      );
-      throw new PanelSaveHandledError();
-    },
-    [saveShow, queryClient, showId, personnelDirty, savePersonnelDraft, jumpToSection]
-  );
+  // MYK9-3697: what the cards below hold for Save Changes.
+  const [stagedCards, reportStagedCard] = useStagedCardList();
 
   // MYK9-2433: a public show cannot clear an entry date; refuse before the local write.
   // MYK9-3065: and a show that takes day-of entries cannot move its close off the event day.
@@ -237,34 +170,46 @@ const ShowEditPanelSession: React.FC<
       queryFn: () => readDrawState(showId),
       enabled: drawSettings?.entryMethod === 'random_draw',
     }).data?.run != null;
+  // Day-of entries being turned off by this Save is written first, so it no longer holds the close.
+  const turningDayOfOff = stagedCards.some(card => card.name === 'day-of-off');
   const schema = useMemo(
     () =>
       withDrawWindowMinimum(
         withDayOfEntryClose(
           withPublishedEntryWindow(showEditSchema, initialShowData?.status, openedFormData),
-          dayOfEntry,
+          turningDayOfOff ? undefined : dayOfEntry,
           openedFormData
         ),
         drawSettings && { ...drawSettings, drawRan },
         openedFormData
       ),
-    [initialShowData?.status, openedFormData, dayOfEntry, drawSettings, drawRan]
+    [initialShowData?.status, openedFormData, turningDayOfOff, dayOfEntry, drawSettings, drawRan]
   );
 
+  const { handleSave, saving } = useShowEditSave({
+    onSave,
+    openedFormData,
+    askPremiumChoice,
+    premiumEditedRef,
+    stagedCards,
+    personnelDirty,
+    savePersonnelDraft,
+    showId,
+    jumpToSection,
+  });
+
   const leaveControl = useRef<PanelLeaveControl | null>(null);
-  const [unsavedCards, reportUnsavedCard] = useUnsavedCardList();
   const [askToLeave, leaveDialog] = useAskBeforeLeaving({
     control: leaveControl,
-    cards: unsavedCards,
     saveBlockedReason: premiumPending ? PREMIUM_PENDING_REASON : undefined,
   });
-  const unsavedOutsideForm = personnelDirty || unsavedCards.length > 0;
+  const unsavedOutsideForm = personnelDirty || stagedCards.length > 0;
 
   // MYK9-2236: above the panel, so premium edits outlive the body unmounting.
   return (
     <PremiumDraftCacheProvider>
       <PersonnelDraftProvider value={personnel}>
-        <UnsavedCardsContext.Provider value={reportUnsavedCard}>
+        <StagedCardsContext.Provider value={reportStagedCard}>
           <EditPanelWrapper<ShowEditFormData>
             open={open}
             onClose={onClose}
@@ -276,9 +221,10 @@ const ShowEditPanelSession: React.FC<
             schema={schema}
             enableAutoSave={enableAutoSave}
             saveLabel="Save Changes"
+            keepContentWhileSaving
             cancelLabel="Cancel"
             onDelete={deleteOption}
-            forceHasChanges={personnelDirty}
+            forceHasChanges={unsavedOutsideForm}
             hasUntrackedInput={unsavedOutsideForm}
             leaveControlRef={leaveControl}
             successMessage={data => savedMessage(data.name || showName)}
@@ -296,49 +242,53 @@ const ShowEditPanelSession: React.FC<
           >
             {/* Advisory heads-up if another staff member already has this show open. */}
             <EditingBadge entityType="show" entityId={showId} className="mx-6 mt-4" />
-            {moveTrials.isOpen ? (
-              <MoveTrialsView move={moveTrials} />
-            ) : (
-              <ShowEditForm
-                sectionRequest={sectionRequest}
-                sectionMemory={sectionMemory}
-                onSectionRequestHandled={() => {
-                  setSectionRequest(null);
-                  onFocusHandled?.();
-                }}
-                initialStatus={initialShowData?.status}
-                savedOrganization={initialShowData?.organization}
-                savedFormData={initialFormData}
-                // Close this sheet first, then open the trial's Edit Trial on the same page.
-                onEditTrial={
-                  onEditTrial
-                    ? trialId =>
-                        askToLeave('trial', () => {
-                          onClose();
-                          onEditTrial(trialId);
-                        })
-                    : undefined
-                }
-                // Close this sheet first, then open Select classes.
-                onAssignJudges={
-                  onAssignJudges
-                    ? () =>
-                        askToLeave('judges', () => {
-                          onClose();
-                          onAssignJudges();
-                        })
-                    : undefined
-                }
-                onPremiumPendingChange={setPremiumPending}
-                onPremiumEditedChange={onPremiumEditedChange}
-                // Offered where the trial dialogs are: to someone who manages the show.
-                {...(onEditTrial && {
-                  onMoveAllTrials: () => askToLeave('moveTrials', () => onReopenOn('trials', true)),
-                })}
-              />
-            )}
+            {/* Held still while the writes run: a change made now would not be in this Save. */}
+            <div inert={saving}>
+              {moveTrials.isOpen ? (
+                <MoveTrialsView move={moveTrials} />
+              ) : (
+                <ShowEditForm
+                  sectionRequest={sectionRequest}
+                  sectionMemory={sectionMemory}
+                  onSectionRequestHandled={() => {
+                    setSectionRequest(null);
+                    onFocusHandled?.();
+                  }}
+                  initialStatus={initialShowData?.status}
+                  savedOrganization={initialShowData?.organization}
+                  savedFormData={initialFormData}
+                  // Close this sheet first, then open the trial's Edit Trial on the same page.
+                  onEditTrial={
+                    onEditTrial
+                      ? trialId =>
+                          askToLeave('trial', () => {
+                            onClose();
+                            onEditTrial(trialId);
+                          })
+                      : undefined
+                  }
+                  // Close this sheet first, then open Select classes.
+                  onAssignJudges={
+                    onAssignJudges
+                      ? () =>
+                          askToLeave('judges', () => {
+                            onClose();
+                            onAssignJudges();
+                          })
+                      : undefined
+                  }
+                  onPremiumPendingChange={setPremiumPending}
+                  onPremiumEditedChange={onPremiumEditedChange}
+                  // Offered where the trial dialogs are: to someone who manages the show.
+                  {...(onEditTrial && {
+                    onMoveAllTrials: () =>
+                      askToLeave('moveTrials', () => onReopenOn('trials', true)),
+                  })}
+                />
+              )}
+            </div>
           </EditPanelWrapper>
-        </UnsavedCardsContext.Provider>
+        </StagedCardsContext.Provider>
       </PersonnelDraftProvider>
       {premiumPromptDialog}
       {leaveDialog}

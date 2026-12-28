@@ -63,6 +63,7 @@ export function EditPanelWrapper<T extends Record<string, unknown> = Record<stri
   hasUntrackedInput = false,
   successMessage,
   saveBlockedReason,
+  keepContentWhileSaving = false,
   onDataChange,
   onValidationChange,
   onAutoSave,
@@ -468,7 +469,7 @@ export function EditPanelWrapper<T extends Record<string, unknown> = Record<stri
         title={title}
         {...(subtitle !== undefined && { subtitle })}
         size={size}
-        loading={isLoading}
+        loading={isLoading && !keepContentWhileSaving}
         footer={footer}
         headerActions={headerActions}
         className={cn('edit-panel-wrapper', className)}

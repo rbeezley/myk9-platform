@@ -242,11 +242,17 @@ export function useUpdateShowVisibility() {
   });
 }
 
-export function useUpdateShowCheckin() {
+/** `networkMode: 'always'` for a caller that must hear a lost connection as a failure. */
+interface SettingsMutationOptions {
+  networkMode?: 'always';
+}
+
+export function useUpdateShowCheckin(options: SettingsMutationOptions = {}) {
   const queryClient = useQueryClient();
   const { user } = useAuth();
 
   return useMutation({
+    ...options,
     mutationFn: async (update: ShowCheckinUpdate) => {
       await upsertShowSettingsColumns(
         update.showId,
@@ -282,11 +288,12 @@ export function useUpdateShowCheckin() {
 }
 
 /** MYK9-969: the club's show-wide "keep results private" switch. */
-export function useUpdateShowResultsPrivacy() {
+export function useUpdateShowResultsPrivacy(options: SettingsMutationOptions = {}) {
   const queryClient = useQueryClient();
   const { user } = useAuth();
 
   return useMutation({
+    ...options,
     mutationFn: async (update: ShowResultsPrivacyUpdate) => {
       await upsertShowSettingsColumns(
         update.showId,

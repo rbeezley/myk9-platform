@@ -1,10 +1,9 @@
 /**
- * The Day-of entries card's setting (MYK9-3065): shows.accepts_day_of_entries, saved on its own
- * and only its own column, in the style of useClassChangeSwitch. It reads the show's close and
+ * The Day-of entries card's setting (MYK9-3065): shows.accepts_day_of_entries, written by Save Changes,
+ * only its own column, in the style of useClassChangeSwitch. It reads the show's close and
  * first-trial facts too, so the card can say why the switch cannot go on before asking the
  * server (the trigger on shows is the backstop, `private.day_of_entry_close_problem`).
  */
-import { useEffect, useState } from 'react';
 import { queryOptions, useMutation, useQueryClient } from '@tanstack/react-query';
 import { showQueryKeys } from '@/hooks/queries/useShowsDatabase';
 import { useOptionalReplicationSyncActions } from '@/hooks/useOptionalReplicationSyncActions';
@@ -72,29 +71,12 @@ export const dayOfEntrySettingsQueryOptions = (showId: string) =>
     enabled: !!showId,
   });
 
-export interface DayOfEntrySwitch {
-  checked: boolean;
-  isPending: boolean;
-  isError: boolean;
-  /** True for a few seconds after a change saved, so the switch can say so (auto-save has no button). */
-  justSaved: boolean;
-  /** The refusal the server gave, when it knew why. */
-  refusal: DayOfEntryProblem | undefined;
-  save: (enabled: boolean) => void;
-}
-
-export function useDayOfEntrySwitch(showId: string, stored: boolean | undefined): DayOfEntrySwitch {
+export function useDayOfEntrySwitch(showId: string) {
   const queryClient = useQueryClient();
   // Optional: the provider wraps the app; a test without it simply skips the pull.
   const syncTable = useOptionalReplicationSyncActions()?.syncTable;
-  const [pending, setPending] = useState<boolean | null>(null);
-  const [justSaved, setJustSaved] = useState(false);
-  useEffect(() => {
-    if (!justSaved) return;
-    const timer = setTimeout(() => setJustSaved(false), 3000);
-    return () => clearTimeout(timer);
-  }, [justSaved]);
   const mutation = useMutation({
+    networkMode: 'always',
     mutationFn: async (enabled: boolean) => {
       // An UPDATE the shows policy filters out returns no error and no row, so ask for the row
       // back: `.single()` fails unless exactly this show was saved.
@@ -111,12 +93,7 @@ export function useDayOfEntrySwitch(showId: string, stored: boolean | undefined)
         .single();
       if (error) throw error;
     },
-    onMutate: enabled => {
-      setPending(enabled);
-      setJustSaved(false);
-    },
     onSuccess: async (_result, enabled) => {
-      setJustSaved(true);
       queryClient.setQueryData<DayOfEntrySettings>(dayOfEntrySettingsKey(showId), current =>
         current
           ? {
@@ -136,17 +113,16 @@ export function useDayOfEntrySwitch(showId: string, stored: boolean | undefined)
       void queryClient.invalidateQueries({ queryKey: showQueryKeys.detail(showId) });
       void queryClient.invalidateQueries({ queryKey: showQueryKeys.lists() });
     },
-    onSettled: () => setPending(null),
   });
 
   const hint = (mutation.error as { hint?: unknown } | null)?.hint;
   return {
-    checked: pending ?? stored ?? false,
     isPending: mutation.isPending,
     isError: mutation.isError,
-    justSaved,
+    /** The refusal the server gave, when it knew why. */
     refusal: dayOfEntryProblemFromHint(hint),
-    save: mutation.mutate,
+    save: mutation.mutateAsync,
+    reset: mutation.reset,
   };
 }
 
@@ -158,6 +134,7 @@ export function useEarlyDiscountEnd(showId: string) {
   const queryClient = useQueryClient();
   const syncTable = useOptionalReplicationSyncActions()?.syncTable;
   return useMutation({
+    networkMode: 'always',
     mutationFn: async (endsOn: string | null) => {
       const { error } = await supabase
         .from('shows')

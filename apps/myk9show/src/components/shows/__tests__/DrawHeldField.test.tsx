@@ -1,8 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { screen, fireEvent, waitFor } from '@testing-library/react';
+import { act, screen, fireEvent, waitFor } from '@testing-library/react';
 import { render } from '@/test/utils/testUtils';
 import { DrawHeldField, drawHeldProblem } from '../DrawHeldField';
 import type { DrawHeldSettings } from '../useWaitListSwitch';
+import { StagedCardsHarness } from '@/test/utils/stagedCardsHarness';
 
 const { mockUpdate, mockUpdateResult } = vi.hoisted(() => {
   const mockUpdateResult = vi.fn();
@@ -27,10 +28,21 @@ vi.mock('@/lib/supabase', () => ({
 const empty: DrawHeldSettings = { on: null, time: null, place: null };
 
 function renderField(stored: DrawHeldSettings = empty) {
-  return render(<DrawHeldField showId="show-1" stored={stored} />);
+  return render(
+    <StagedCardsHarness>
+      <DrawHeldField showId="show-1" stored={stored} />
+    </StagedCardsHarness>
+  );
 }
 
-const saveButton = () => screen.getByRole('button', { name: 'Save draw details' });
+const saveButton = () => screen.getByRole('button', { name: 'Save Changes' });
+
+/** The panel leaves Save on and refuses the click, writing nothing. */
+async function expectSaveRefused() {
+  fireEvent.click(saveButton());
+  await act(() => new Promise(resolve => setTimeout(resolve, 0)));
+  expect(mockUpdate).not.toHaveBeenCalled();
+}
 
 describe('drawHeldProblem (MYK9-3071)', () => {
   it('needs a day for a time and keeps the place within 200 characters', () => {
@@ -104,10 +116,10 @@ describe('DrawHeldField (MYK9-3071)', () => {
     );
   });
 
-  it('refuses a place over 200 characters', () => {
+  it('refuses a place over 200 characters', async () => {
     renderField();
     fireEvent.change(screen.getByLabelText('Draw place'), { target: { value: 'x'.repeat(201) } });
-    expect(saveButton()).toBeDisabled();
+    await expectSaveRefused();
     expect(screen.getByRole('alert')).toHaveTextContent(/200 characters/);
   });
 
@@ -119,17 +131,17 @@ describe('DrawHeldField (MYK9-3071)', () => {
     expect(await screen.findByText(/Couldn't save the draw details/)).toBeInTheDocument();
   });
 
-  it('keeps a half-typed time blocking Save after the day is edited (agy PR 5342)', () => {
+  it('keeps a half-typed time blocking Save after the day is edited (agy PR 5342)', async () => {
     renderField({ on: '2027-03-02', time: '19:00', place: null });
     const time = screen.getByLabelText('Draw time') as HTMLInputElement;
     const day = screen.getByLabelText('When and where the draw is held') as HTMLInputElement;
     // A half-typed time reads as empty with badInput.
     Object.defineProperty(time, 'validity', { value: { badInput: true }, configurable: true });
     fireEvent.change(time, { target: { value: '' } });
-    expect(saveButton()).toBeDisabled();
+    await expectSaveRefused();
     // Editing the day (valid) must not clear the time's problem.
     fireEvent.change(day, { target: { value: '2027-03-03' } });
-    expect(saveButton()).toBeDisabled();
+    await expectSaveRefused();
     expect(screen.getByRole('alert')).toHaveTextContent(/whole date and time/);
   });
 

@@ -12,9 +12,15 @@ let requested = false;
 let observer: ResizeObserver | null = null;
 let timer = 0;
 
+// The observer holds the schedule it watched, so it is let go of, not only disconnected.
+function stopWatching() {
+  observer?.disconnect();
+  observer = null;
+}
+
 export function dropJudgeListScroll() {
   requested = false;
-  observer?.disconnect();
+  stopWatching();
   window.clearTimeout(timer);
   INPUT_EVENTS.forEach(name => window.removeEventListener(name, dropJudgeListScroll, true));
 }
@@ -24,7 +30,7 @@ function follow() {
   const element = judgeList;
   if (!requested || !element) return;
   const scroll = () => element.scrollIntoView?.({ block: 'start' });
-  observer?.disconnect();
+  stopWatching();
   observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(scroll);
   scroll();
   observer?.observe(element);
@@ -55,7 +61,7 @@ export function useScrollToClassSelection({
     follow();
     return () => {
       judgeList = null;
-      observer?.disconnect();
+      stopWatching();
     };
   }, [ready, ref]);
 }

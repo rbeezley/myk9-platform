@@ -113,27 +113,26 @@ export function ResultsPackets({
         unpublished={!!status && !canCloseShowStatus(status)}
         statusUnknown={!status}
         closedAt={closedAt}
+        judgeRecords={
+          // There from setup on, before any class finishes, so its place never moves.
+          rows.some(row => row.takesJudgeSignOff) && (
+            <ResultsJudgeRecords
+              key={showId}
+              showId={showId}
+              rows={rows}
+              records={records}
+              timeZone={timeZone}
+              onOpenRecord={record =>
+                setPacket({ kind: 'judge-record', judgeKey: record.judgeKey, day: record.day })
+              }
+            />
+          )
+        }
         judgeDays={
           records.length > 0 || unjudged.length > 0
             ? {
                 dayKeyByClassId,
                 rows: judgeDayRows,
-                records: (
-                  <ResultsJudgeRecords
-                    key={showId}
-                    showId={showId}
-                    rows={rows}
-                    records={records}
-                    timeZone={timeZone}
-                    onOpenRecord={record =>
-                      setPacket({
-                        kind: 'judge-record',
-                        judgeKey: record.judgeKey,
-                        day: record.day,
-                      })
-                    }
-                  />
-                ),
               }
             : undefined
         }

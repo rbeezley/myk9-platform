@@ -8,7 +8,7 @@ import { judgeRecordPreviewOptions } from '@/features/show-map/cockpit/trialPack
 import type { JudgeRecord } from '@/features/show-map/cockpit/trialPacket/judgeRecord';
 
 import type { ResultsClassRow } from './buildResultsClassRows';
-import { ResultsJudgeRecordRow } from './ResultsJudgeRecordRow';
+import { ResultsJudgeRecordRow, type JudgeRecordRead } from './ResultsJudgeRecordRow';
 
 /**
  * "Email judges their scores" on Finish (MYK9-3702): one line per judge per day, there before the
@@ -43,24 +43,27 @@ export function ResultsJudgeRecords({
       }),
       // Nothing to ask about a day the judge has not initialled.
       enabled: record.ready && Boolean(record.judgeId),
+      refetchOnMount: 'always' as const,
     })),
+  });
+  // The one rule for trusting an answer: fetched while this list was open, online, and the last
+  // fetch did not fail. Anything else is a saved answer that a send may have overtaken, so no line
+  // shows it and the count does not rest on it.
+  const reads = records.map((record, index): JudgeRecordRead => {
+    const preview = previews[index];
+    if (!record.ready || !record.judgeId) return { status: 'none' };
+    if (!online || preview?.fetchStatus === 'paused') return { status: 'offline' };
+    if (preview?.isError) return { status: 'failed' };
+    return preview?.data && preview.isFetchedAfterMount
+      ? { status: 'confirmed', answer: preview.data }
+      : { status: 'checking' };
   });
   const dayKeyByClassId = useMemo(
     () => new Map(rows.map(row => [row.id, row.judgeDayKey])),
     [rows]
   );
-  // A count is only worth showing once every answer it rests on is in and current: after a failed
-  // refresh the query still holds the old answer, which may be from before a send.
-  const counted = records.every(
-    (record, index) =>
-      !record.ready ||
-      !record.judgeId ||
-      (previews[index]?.data !== undefined && !previews[index]?.isError)
-  );
-  // Initials can be undone after a send: a cached answer then does not count.
-  const sent = records.filter(
-    (record, index) => record.ready && previews[index]?.data?.lastSentAt
-  ).length;
+  const counted = reads.every(read => read.status === 'none' || read.status === 'confirmed');
+  const sent = reads.filter(read => read.status === 'confirmed' && read.answer.lastSentAt).length;
 
   return (
     <section aria-labelledby={headingId} className="space-y-2">
@@ -83,15 +86,12 @@ export function ResultsJudgeRecords({
           </li>
         )}
         {records.map((record, index) => {
-          const preview = previews[index];
           const dayKey = dayKeyByClassId.get(record.review.classes[0]?.classId ?? '');
           return (
             <ResultsJudgeRecordRow
               key={record.key}
               record={record}
-              preview={preview?.isError ? undefined : preview?.data}
-              failed={preview?.isError ?? false}
-              offline={!online || preview?.fetchStatus === 'paused'}
+              read={reads[index] ?? { status: 'none' }}
               timeZone={timeZone}
               initialsLink={dayKey ? { search, dayKey } : null}
               onOpen={onOpenRecord}

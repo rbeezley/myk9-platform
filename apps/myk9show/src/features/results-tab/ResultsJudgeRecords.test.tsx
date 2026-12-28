@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import userEvent from '@testing-library/user-event';
+import { onlineManager } from '@tanstack/react-query';
 
 import type { JudgeRecord } from '@/features/show-map/cockpit/trialPacket/judgeRecord';
 import { createTestQueryClient, render, screen, waitFor } from '@/test/utils/testUtils';
@@ -189,13 +190,17 @@ describe('Email judges their scores (MYK9-3702)', () => {
     }
   });
 
-  it('stops checking an old sent attempt (MYK9-2737)', async () => {
+  it('says an old send is unconfirmed at once, and stops checking (MYK9-2737)', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {
       vi.setSystemTime(new Date('2026-12-07T19:30:00Z'));
-      preview(attempt('sent'));
+      preview({
+        lastSentAt: '2026-12-07T19:05:00Z',
+        lastSentTo: 'pat@example.com',
+        ...attempt('sent'),
+      });
       renderList([record()]);
-      await waitFor(() => expect(mocks.previewJudgeRecipient).toHaveBeenCalledTimes(1));
+      expect(await screen.findByText(/have not heard whether it arrived/)).toBeInTheDocument();
 
       await vi.advanceTimersByTimeAsync(60_000);
 
@@ -203,6 +208,37 @@ describe('Email judges their scores (MYK9-3702)', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it.each([
+    ['still on its way', 'sent'],
+    ['delivered', 'delivered'],
+    ['never sent', null],
+    ['marked as spam', 'complained'],
+  ])('raises no non-delivery warning for a send %s', async (_, status) => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      vi.setSystemTime(new Date('2026-12-07T19:06:00Z'));
+      preview(status ? attempt(status) : {});
+      renderList([record()]);
+      await waitFor(() => expect(screen.queryByText('Checking…')).toBeNull());
+
+      expect(screen.queryByText(/did not arrive|have not heard/)).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('asks only about the initialled day when another judge is still to initial', async () => {
+    renderList([record(), record({ judgeKey: 'judge:p2', judgeId: 'p2', ready: false })]);
+
+    await screen.findByText('Not sent yet');
+
+    expect(mocks.previewJudgeRecipient).toHaveBeenCalledTimes(1);
+    expect(mocks.previewJudgeRecipient).not.toHaveBeenCalledWith(
+      expect.objectContaining({ judgeId: 'p2' })
+    );
+    expect(screen.getByText('0 of 2 sent')).toBeInTheDocument();
   });
 
   it.each([
@@ -230,11 +266,32 @@ describe('Email judges their scores (MYK9-3702)', () => {
     });
     mocks.previewJudgeRecipient.mockRejectedValue(new Error('down'));
     renderList([record()], vi.fn(), client);
-    await client.refetchQueries();
 
     expect(await screen.findByText('Could not check whether it was sent')).toBeInTheDocument();
     expect(screen.queryByText(/of 1 sent/)).toBeNull();
     expect(screen.getByRole('button', { name: /^Open the scores/ })).toBeInTheDocument();
+  });
+
+  it('shows no saved answer while offline', async () => {
+    const client = createTestQueryClient();
+    client.setQueryData(judgeRecordPreviewKey('show-1', 'p1', '2026-12-07'), {
+      judgeName: 'Pat Donovan',
+      email: 'pat@example.com',
+      reason: null,
+      lastSentAt: null,
+      lastSentTo: null,
+      latestAttempt: null,
+    });
+    onlineManager.setOnline(false);
+    try {
+      renderList([record()], vi.fn(), client);
+
+      expect(screen.getByText('Emailing needs a connection')).toBeInTheDocument();
+      expect(screen.queryByText('Not sent yet')).toBeNull();
+      expect(screen.queryByText(/of 1 sent/)).toBeNull();
+    } finally {
+      onlineManager.setOnline(true);
+    }
   });
 
   it('asks for a judge when no judge-day exists yet', () => {

@@ -14,21 +14,21 @@ import { cn } from '@/lib/utils';
 
 import { judgeDayAnchorId } from './resultsTabRoutes';
 
+/** What this line knows about the send. Only `confirmed` carries an answer to show. */
+export type JudgeRecordRead =
+  | { status: 'none' | 'checking' | 'offline' | 'failed' }
+  | { status: 'confirmed'; answer: JudgeRecipientPreview };
+
 /** One judge's day on the "Email judges their scores" list: where it stands, and the one action. */
 export function ResultsJudgeRecordRow({
   record,
-  preview,
-  failed,
-  offline,
+  read,
   timeZone,
   initialsLink,
   onOpen,
 }: {
   record: JudgeRecord;
-  /** The server's answer for this judge and day; undefined until it is known. */
-  preview: JudgeRecipientPreview | undefined;
-  failed: boolean;
-  offline: boolean;
+  read: JudgeRecordRead;
   timeZone: string;
   /** Where this judge's day takes its initials; null when it has no row to go to. */
   initialsLink: { search: string; dayKey: string } | null;
@@ -36,7 +36,7 @@ export function ResultsJudgeRecordRow({
 }) {
   const who = `${record.judgeName}, ${record.dayLabel}`;
   const signed = judgeSignOffWording(record.registryId) !== judgeSignOffWording('AKC');
-  const answer = record.ready ? preview : undefined;
+  const answer = read.status === 'confirmed' ? read.answer : undefined;
   const notArrived = judgeRecordNotArrived(answer);
   const unconfirmed = useDeliveryUnconfirmed(answer?.latestAttempt);
   const sentAt = answer?.lastSentAt ?? null;
@@ -64,9 +64,9 @@ export function ResultsJudgeRecordRow({
         : 'No email on file for the judge';
   } else if (answer) {
     detail = 'Not sent yet';
-  } else if (offline) {
+  } else if (read.status === 'offline') {
     detail = 'Emailing needs a connection';
-  } else if (failed) {
+  } else if (read.status === 'failed') {
     detail = 'Could not check whether it was sent';
   } else {
     detail = 'Checking…';
@@ -77,7 +77,7 @@ export function ResultsJudgeRecordRow({
   const action =
     notArrived || noAddress
       ? 'Open to save the PDF'
-      : offline || failed
+      : read.status === 'offline' || read.status === 'failed'
         ? 'Open the scores'
         : sentAt
           ? 'View or send again'

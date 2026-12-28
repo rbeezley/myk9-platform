@@ -66,13 +66,13 @@ interface ResultsFinishRowProps {
    */
   /** A secondary action beside the "Finish the show" heading, such as Show Stats (MYK9-3249). */
   headerAction?: ReactNode;
+  /** "Email judges their scores" (MYK9-3702), above Wrap up. */
+  judgeRecords?: ReactNode;
   judgeDays?:
     | {
         /** Each class's judge-day key, so a step counts judge-days over the classes it lists. */
         dayKeyByClassId: ReadonlyMap<string, string>;
         rows: ReactNode;
-        /** "Email judges their scores" (MYK9-3702), above Wrap up. */
-        records: ReactNode;
       }
     | undefined;
 }
@@ -95,6 +95,7 @@ export function ResultsFinishRow({
   onOpenAfterShow,
   headerAction,
   judgeDays,
+  judgeRecords,
   closed = false,
   unpublished = false,
   statusUnknown = false,
@@ -245,7 +246,7 @@ export function ResultsFinishRow({
           </FinishListGroup>
         )}
         <div className="min-w-0 space-y-5 empty:hidden lg:col-start-1 lg:row-start-2">
-          {judgeDays?.records}
+          {judgeRecords}
           {(wrapUp.length > 0 || packet) && (
             <FinishListGroup title="Wrap up" className="min-w-0">
               <ul className="divide-y">

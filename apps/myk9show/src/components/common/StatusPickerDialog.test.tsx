@@ -34,7 +34,7 @@ describe('StatusPickerDialog', () => {
     // Staff-only statuses should not appear
     expect(screen.queryByText('Come to Gate')).not.toBeInTheDocument();
     expect(screen.queryByText('In Ring')).not.toBeInTheDocument();
-    expect(screen.queryByText('Done')).not.toBeInTheDocument();
+    expect(screen.queryByText('Scored')).not.toBeInTheDocument();
   });
 
   it('shows all 8 status options for staff', () => {
@@ -46,7 +46,7 @@ describe('StatusPickerDialog', () => {
     expect(screen.getByText('At Gate')).toBeInTheDocument();
     expect(screen.getByText('Come to Gate')).toBeInTheDocument();
     expect(screen.getByText('In Ring')).toBeInTheDocument();
-    expect(screen.getByText('Done')).toBeInTheDocument();
+    expect(screen.getByText('Scored')).toBeInTheDocument();
   });
 
   it('highlights the current status', () => {

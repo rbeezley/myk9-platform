@@ -47,11 +47,8 @@ describe('pickerStatuses', () => {
 
   it('keeps the staff lists exactly as they were', () => {
     expect(pickerStatuses('staff', false)).toEqual(STAFF_CHECK_IN_STATUSES);
-    expect(pickerStatuses('staff', true)).toEqual([
-      ...STAFF_CHECK_IN_STATUSES,
-      'in-ring',
-      'completed',
-    ]);
+    expect(pickerStatuses('staff', true)).toEqual([...STAFF_CHECK_IN_STATUSES, 'in-ring']);
+    expect(pickerStatuses('staff', true)).not.toContain('completed');
   });
 });
 

@@ -196,7 +196,7 @@ export function classifyEntryRunStatus(entry: ShowMapEntryInput): ShowMapDisplay
     (resultStatus && COMPLETE_RESULT_STATUSES.has(resultStatus)) ||
     checkInStatus === 'completed'
   ) {
-    return { value: resultStatus ?? 'complete', label: 'Done', kind: 'complete' };
+    return { value: resultStatus ?? 'complete', label: 'Scored', kind: 'complete' };
   }
 
   // In ring is the shared Ringside rule (`isInRingEntry`: runnable and is_in_ring or check-in
@@ -244,7 +244,7 @@ export function classifyEntryCheckInStatus(
     return { value: status, label: 'Pulled', kind: 'muted' };
   }
   if (status === 'completed') {
-    return { value: status, label: 'Done', kind: 'complete' };
+    return { value: status, label: 'Scored', kind: 'complete' };
   }
 
   return {

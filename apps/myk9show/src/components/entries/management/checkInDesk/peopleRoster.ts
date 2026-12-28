@@ -252,7 +252,7 @@ function checkInEligibility(
         reason: scratched ? 'Pulled' : otherwiseClosed ? 'Not active' : 'Flagged pulled',
       };
     }
-    return { eligible: false, reason: status === 'completed' ? 'Done' : null };
+    return { eligible: false, reason: status === 'completed' ? 'Scored' : null };
   }
 
   if (UNDERWAY_CHECK_IN_STATUSES.has(status)) {
@@ -261,7 +261,7 @@ function checkInEligibility(
   }
 
   if (entry.entryStatus === EntryStatus.COMPLETED) {
-    return { eligible: false, reason: 'Done' };
+    return { eligible: false, reason: 'Scored' };
   }
 
   if (entry.entryStatus !== EntryStatus.ACCEPTED) {

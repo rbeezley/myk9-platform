@@ -24,7 +24,7 @@ describe('CheckinStatusDialog', () => {
     expect(screen.getByRole('button', { name: 'Not checked in' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Checked-in' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'No Status' })).not.toBeInTheDocument();
-    expect(tiles()).toHaveLength(8);
+    expect(tiles()).toHaveLength(7);
 
     await user.click(screen.getByRole('button', { name: 'Come to gate' }));
     expect(onStatusChange).toHaveBeenCalledWith('come-to-gate');
@@ -121,35 +121,29 @@ describe('CheckinStatusDialog', () => {
   });
 
   // MYK9-3645: the tile a steward taps looks like the card they see afterwards.
-  it.each([
-    'no-status',
-    'checked-in',
-    'conflict',
-    'pulled',
-    'at-gate',
-    'come-to-gate',
-    'in-ring',
-    'completed',
-  ])("draws the entry card's icon, colour and word on the %s tile", status => {
-    const card = render(<CheckInIndicator status={status} />);
-    const indicator = card.getByTestId('check-in-indicator');
-    const label = indicator.textContent ?? '';
-    const paths = indicator.querySelector('svg')!.innerHTML;
-    const colorClass = [...indicator.classList].find(name => name.startsWith('text-'))!;
-    card.unmount();
+  it.each(['no-status', 'checked-in', 'conflict', 'pulled', 'at-gate', 'come-to-gate', 'in-ring'])(
+    "draws the entry card's icon, colour and word on the %s tile",
+    status => {
+      const card = render(<CheckInIndicator status={status} />);
+      const indicator = card.getByTestId('check-in-indicator');
+      const label = indicator.textContent ?? '';
+      const paths = indicator.querySelector('svg')!.innerHTML;
+      const colorClass = [...indicator.classList].find(name => name.startsWith('text-'))!;
+      card.unmount();
 
-    render(
-      <CheckinStatusDialog
-        isOpen
-        onClose={vi.fn()}
-        onStatusChange={vi.fn()}
-        dogInfo={{ armband: 101, callName: 'Piper', handler: 'Jane Handler' }}
-        showRingManagement
-      />
-    );
-    const tile = screen.getByRole('button', { name: label });
-    const icon = tile.querySelector('svg')!;
-    expect(icon.innerHTML).toBe(paths);
-    expect(icon.parentElement).toHaveClass(colorClass);
-  });
+      render(
+        <CheckinStatusDialog
+          isOpen
+          onClose={vi.fn()}
+          onStatusChange={vi.fn()}
+          dogInfo={{ armband: 101, callName: 'Piper', handler: 'Jane Handler' }}
+          showRingManagement
+        />
+      );
+      const tile = screen.getByRole('button', { name: label });
+      const icon = tile.querySelector('svg')!;
+      expect(icon.innerHTML).toBe(paths);
+      expect(icon.parentElement).toHaveClass(colorClass);
+    }
+  );
 });

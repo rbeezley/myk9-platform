@@ -55,7 +55,7 @@ export const REGISTRATION_REVIEW_STATE_LABELS: Record<
   // MYK9-632: stored 'scratched', rendered "Pulled".
   scratched: { label: 'Pulled', exhibitorLabel: 'Pulled', tone: 'neutral' },
   moved: { label: 'Moved', exhibitorLabel: 'Moved', tone: 'neutral' },
-  complete: { label: 'Done', exhibitorLabel: 'Done', tone: 'accepted' },
+  complete: { label: 'Scored', exhibitorLabel: 'Scored', tone: 'accepted' },
   move_up_requested: {
     label: 'Move-up requested',
     exhibitorLabel: 'Move-up requested',
@@ -105,7 +105,7 @@ export function getRegistrationReviewState(
   return STATUS_TO_REVIEW_STATE[statuses[0]] ?? 'needs_review';
 }
 
-/** "4 accepted · 5 done": what a form with entries in different states holds. */
+/** "4 accepted · 5 scored": what a form with entries in different states holds. */
 function mixedStatusBreakdown(registration: ReviewableRegistration): string {
   const counts = new Map<string, number>();
   for (const { entryStatus } of registration.entries) {

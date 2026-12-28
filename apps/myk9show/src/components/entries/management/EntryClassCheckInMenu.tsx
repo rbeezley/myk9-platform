@@ -44,7 +44,8 @@ export function EntryClassCheckInMenu({
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start">
-        {CHECKIN_STATUSES.map(status => (
+        {/* A dog is finished by its score or absence, never by hand (MYK9-3706). */}
+        {CHECKIN_STATUSES.filter(status => status !== 'completed').map(status => (
           <DropdownMenuItem key={status} onClick={() => onCheckInStatusChange(entry, cls, status)}>
             {getStatusDescriptor('entry', status).label}
           </DropdownMenuItem>

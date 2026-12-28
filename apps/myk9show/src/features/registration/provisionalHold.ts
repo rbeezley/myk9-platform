@@ -71,12 +71,15 @@ export async function loadProvisionalHolds(
     ) {
       return false;
     }
-    // An unreadable registrations table, or a trial this device cannot read (so
-    // no registry to check against), proves nothing: held. Only a KNOWN trial's
-    // blank registry reads as AKC.
-    if (registrationRows === null || !trial) return true;
+    // A trial this device cannot read names no registry to check against: held.
+    // Only a KNOWN trial's blank registry reads as AKC.
+    if (!trial) return true;
     const registry = getTrialRegistry(trial).id;
+    // Before the registrations: a registry that asks for no number holds nothing,
+    // whether or not they can be read.
     if (!registryRequiresNumberToEnter(registry)) return false;
+    // An unreadable registrations table proves nothing: held.
+    if (registrationRows === null) return true;
     return !(registrationsByDog.get(dogId) ?? []).some(
       registration =>
         (registration.registration_number?.trim() ?? '') !== '' &&

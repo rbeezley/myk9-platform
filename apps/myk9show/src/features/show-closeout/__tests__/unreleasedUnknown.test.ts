@@ -52,7 +52,7 @@ describe('the "to post" line with a class that has no release record', () => {
     const mixed = line([row('n', 'release-unknown'), row('u', 'ready-to-release')]);
     expect(mixed).toMatchObject({ count: 1, open: true, classIds: ['u', 'n'] });
     expect(mixed?.label).toBe(
-      '1 class: results not shown to exhibitors yet, and 1 class whose posting could not be checked'
+      '1 class: results not posted yet, and 1 class whose posting could not be checked'
     );
   });
 

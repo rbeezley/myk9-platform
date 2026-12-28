@@ -192,7 +192,7 @@ async function selectFirstContainerClass(page: Page) {
     .getByRole('checkbox', { name: classChipNameForLevel(CLASS_LEVEL) })
     .first()
     .click();
-  await expect(page.getByText(/^1 new$/).first()).toBeVisible();
+  await expect(page.getByText(/^1 class picked$/).first()).toBeVisible();
 }
 
 test('reaches payment with one selected dog and one selected class', async ({ page }) => {

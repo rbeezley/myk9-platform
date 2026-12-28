@@ -159,7 +159,7 @@ describe('ResultsFinishRow', () => {
     expect(line('to-print')?.count).toBe(1);
     expect(line('judge-sign-off')?.count).toBe(1);
     expect(
-      list.getByRole('link', { name: '2 classes: results not shown to exhibitors yet' })
+      list.getByRole('link', { name: '2 classes: results not posted yet' })
     ).toBeInTheDocument();
     expect(list.getByRole('link', { name: '1 class with results to print' })).toBeInTheDocument();
     expect(list.getByRole('link', { name: "1 class needs judge's initials" })).toBeInTheDocument();
@@ -168,9 +168,10 @@ describe('ResultsFinishRow', () => {
   it('links each line to Show Desk, listing the classes it counted', () => {
     const list = renderList(SHOW_ROWS, [trialFor('AKC')]);
 
-    expect(
-      list.getByRole('link', { name: '2 classes: results not shown to exhibitors yet' })
-    ).toHaveAttribute('href', '/shows/show-1?class=open-1%2Copen-2&focus=open-1');
+    expect(list.getByRole('link', { name: '2 classes: results not posted yet' })).toHaveAttribute(
+      'href',
+      '/shows/show-1?class=open-1%2Copen-2&focus=open-1'
+    );
     expect(list.getByRole('link', { name: '1 class with results to print' })).toHaveAttribute(
       'href',
       '/shows/show-1?class=to-print'
@@ -324,12 +325,12 @@ describe('ResultsFinishRow', () => {
     );
     await list.findByText('Post results');
     const promoted = list.getByRole('link', {
-      name: '1 class: results not shown to exhibitors yet',
+      name: '1 class: results not posted yet',
     });
 
     expect(promoted.closest('[data-next-step]')).toHaveAttribute('data-next-step', 'unreleased');
     expect(promoted).toHaveTextContent('Post results');
-    expect(list.getAllByText('1 class: results not shown to exhibitors yet')).toHaveLength(1);
+    expect(list.getAllByText('1 class: results not posted yet')).toHaveLength(1);
     // The other open lines stay in their group, each with its own action, not promoted.
     const print = list.getByRole('link', { name: '1 class with results to print' });
     expect(print.closest('[data-next-step]')).toBeNull();
@@ -544,7 +545,7 @@ describe('ResultsFinishRow', () => {
       '/shows/show-1/entries?tab=exceptions&exception=check-in'
     );
     expect(
-      list.getByRole('link', { name: '2 classes: results not shown to exhibitors yet' })
+      list.getByRole('link', { name: '2 classes: results not posted yet' })
     ).toBeInTheDocument();
     expect(list.getByRole('link', { name: '1 class with results to print' })).toBeInTheDocument();
     expect(list.getByRole('link', { name: 'Close the show' })).toBeInTheDocument();

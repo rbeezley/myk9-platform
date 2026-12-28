@@ -69,8 +69,11 @@ describe('status icon grammar', () => {
     );
 
     // An entry that has run reads "Scored"; a class or trial still "Completed" (MYK9-3706).
-    const icons = screen.getAllByRole('img', { name: /^(Scored|Completed)$/ });
-    expect(icons).toHaveLength(3);
+    const scored = screen.getAllByRole('img', { name: 'Scored' });
+    const completed = screen.getAllByRole('img', { name: 'Completed' });
+    expect(scored).toHaveLength(1);
+    expect(completed).toHaveLength(2);
+    const icons = [...scored, ...completed];
     for (const icon of icons) {
       expect(icon).toHaveAttribute('data-shape', 'complete');
     }

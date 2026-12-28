@@ -126,7 +126,7 @@ describe('Post results', () => {
     hold();
     show(rows);
     await waitFor(() => expect(mocks.unsynced).toHaveBeenCalled());
-    await screen.findByRole('link', { name: '1 class: results not shown to exhibitors yet' });
+    await screen.findByRole('link', { name: '1 class: results not posted yet' });
     expect(nextStep()).toBeUndefined();
   });
 });

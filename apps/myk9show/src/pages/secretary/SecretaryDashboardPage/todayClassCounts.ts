@@ -41,11 +41,11 @@ export function getTodayClassCounts(
     if (trial.trialDate?.slice(0, 10) !== dayKeyInTimezone(now, getTrialTimezone(trial))) continue;
     for (const cls of trialClasses[trial.id] ?? []) {
       const stage = mapClassToStage(cls.status, cls.isScoringFinalized ?? false);
-      // Only the three shown buckets count; setup/results classes must not
-      // turn into a false "0 live · 0 not started · 0 closed".
+      // "Finished" takes a completed class whether or not its scores are finalized. Only the
+      // three shown counts matter; a setup class must not turn into a false "0 · 0 · 0".
       if (stage === 'in-progress') counts.live++;
       else if (stage === 'not-started') counts.notStarted++;
-      else if (stage === 'closed') counts.closed++;
+      else if (stage === 'closed' || stage === 'results') counts.closed++;
       else continue;
       counted++;
     }

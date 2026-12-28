@@ -82,7 +82,7 @@ describe('StorageNotKeptNotice', () => {
     renderNotice('2999-01-01');
     expect(await screen.findByText(/keep this show safe offline/)).toBeTruthy();
     expect(screen.queryByRole('link', { name: 'Installing the app' })).toBeNull();
-    expect(screen.getByRole('link', { name: 'save a copy of unsent work' })).toBeTruthy();
+    expect(await screen.findByText(/may clear the show data/)).toBeTruthy();
   });
 
   it('shows nothing when storage is kept', async () => {

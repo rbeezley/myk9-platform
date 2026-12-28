@@ -39,9 +39,19 @@ describe('getTodayClassCounts', () => {
 
   it('returns null when the only classes today are outside the three buckets', () => {
     const trials = [trial('t1', 'showA', TODAY)];
-    // 'setup' and unfinalized 'completed' (results) map to stages the card does not show.
-    const classes = { t1: [cls('a1', 'setup'), cls('a2', 'completed', false)] };
+    // 'setup' maps to a stage the card does not show.
+    const classes = { t1: [cls('a1', 'setup')] };
     expect(getTodayClassCounts('showA', trials, classes, NOW)).toBeNull();
+  });
+
+  it('counts a completed class as finished before its scores are finalized', () => {
+    const trials = [trial('t1', 'showA', TODAY)];
+    const classes = { t1: [cls('a1', 'completed', false), cls('a2', 'completed', true)] };
+    expect(getTodayClassCounts('showA', trials, classes, NOW)).toEqual({
+      live: 0,
+      notStarted: 0,
+      closed: 2,
+    });
   });
 
   it('excludes classes on trials not dated today', () => {

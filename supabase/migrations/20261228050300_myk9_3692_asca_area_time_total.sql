@@ -392,6 +392,9 @@ BEGIN
 END;
 $$;
 
+REVOKE ALL ON FUNCTION public.ringside_update_class(uuid, jsonb, integer) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.ringside_update_class(uuid, jsonb, integer) TO authenticated;
+
 -- Classes not yet run that already hold an over-total pair: clear it, so the judge
 -- is asked again. A class with a result keeps what it was judged under.
 UPDATE public.classes c

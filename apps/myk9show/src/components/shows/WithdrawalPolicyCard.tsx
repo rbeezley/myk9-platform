@@ -50,6 +50,7 @@ import {
   type FormState,
   type Scope,
 } from './withdrawalPolicyCardData';
+import { useReportUnsavedCard } from '@/components/panels/edit/unsavedCards';
 
 interface WithdrawalPolicyCardProps {
   scope: Scope;
@@ -87,6 +88,13 @@ export function WithdrawalPolicyCard({ scope, entityId }: WithdrawalPolicyCardPr
     },
   });
 
+  // What the card holds against what was last saved from it, else what it loaded.
+  const saved = mutation.isSuccess ? mutation.variables : data?.form;
+  const anchor = useReportUnsavedCard(
+    !!saved && form !== EMPTY_FORM && JSON.stringify(form) !== JSON.stringify(saved),
+    'Withdrawal Refund Policy'
+  );
+
   function updateForm(update: Partial<FormState>) {
     isDirty.current = true;
     setForm(f => ({ ...f, ...update }));
@@ -105,7 +113,7 @@ export function WithdrawalPolicyCard({ scope, entityId }: WithdrawalPolicyCardPr
   const retentionUnitLabel = form.retentionType === 'flat' ? 'Amount kept (USD)' : 'Percent kept';
 
   return (
-    <Card>
+    <Card ref={anchor}>
       <CardHeader>
         <CardTitle>Withdrawal Refund Policy</CardTitle>
         <CardDescription>

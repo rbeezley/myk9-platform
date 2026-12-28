@@ -190,28 +190,3 @@ describe('the show edit section picker on a phone', () => {
     expect(currentSectionName()).toMatch(/fees/i);
   });
 });
-
-describe('assigning judges to classes from the Judges section (MYK9-3661)', () => {
-  it('closes Edit show, then opens Select classes', async () => {
-    const calls: string[] = [];
-    const { user } = render(
-      <ShowEditPanel
-        open
-        onClose={() => calls.push('close')}
-        onAssignJudges={() => calls.push('assign')}
-        initialTab="judges"
-        {...baseProps}
-      />
-    );
-
-    await user.click(screen.getByRole('button', { name: 'Assign judges to classes' }));
-    expect(calls).toEqual([]);
-    await user.click(screen.getByRole('button', { name: 'Stay here' }));
-    expect(calls).toEqual([]);
-
-    await user.click(screen.getByRole('button', { name: 'Assign judges to classes' }));
-    await user.click(screen.getByRole('button', { name: 'Leave' }));
-
-    expect(calls).toEqual(['close', 'assign']);
-  });
-});

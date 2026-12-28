@@ -6,6 +6,7 @@ import { MapPin, Loader2 } from 'lucide-react';
 import { useShowStore } from '@/store/showStore';
 import type { VenuePinValue } from '@/features/maps/VenuePinMap';
 import { VenuePinMap } from '@/components/common/LazyComponents';
+import { useReportUnsavedCard } from '@/components/panels/edit/unsavedCards';
 
 function pinEquals(a: VenuePinValue | null, b: VenuePinValue | null): boolean {
   if (a === null || b === null) return a === b;
@@ -50,9 +51,10 @@ export function VenueLocationCard({ showId }: VenueLocationCardProps) {
   // In-flight guard: isSaving state lags a fast double-click.
   const inFlightRef = useRef(false);
 
-  if (!show) return null;
-
   const isDirty = pin !== null && !pinEquals(pin, savedPin);
+  const anchor = useReportUnsavedCard(isDirty, 'Venue Map Pin');
+
+  if (!show) return null;
 
   const handleSave = async () => {
     if (!pin || inFlightRef.current) return;
@@ -70,7 +72,7 @@ export function VenueLocationCard({ showId }: VenueLocationCardProps) {
   };
 
   return (
-    <Card>
+    <Card ref={anchor}>
       <CardHeader>
         <div className="flex items-center gap-2">
           <MapPin className="h-5 w-5 text-muted-foreground" />

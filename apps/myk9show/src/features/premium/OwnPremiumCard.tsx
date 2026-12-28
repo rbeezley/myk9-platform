@@ -17,6 +17,7 @@ import {
 } from './ownPremium';
 import { UnpublishPremiumButton } from './UnpublishPremiumButton';
 import { PublishStateChip } from '@/components/shows/about/detailsStyles';
+import { useReportUnsavedCard } from '@/components/panels/edit/unsavedCards';
 
 interface OwnPremiumCardProps {
   showId: string;
@@ -46,6 +47,7 @@ export function OwnPremiumCard({ showId, canManageShow, entryCount }: OwnPremium
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
+  const anchor = useReportUnsavedCard(draft.trim() !== '', "your club's own premium link");
   const hasFile = Boolean(info?.hasPublishedPremium);
   const announced = info?.experienceIsPublished === true;
   const documentKey = hasFile ? `file|${info?.publishedAt ?? ''}` : null;
@@ -116,7 +118,7 @@ export function OwnPremiumCard({ showId, canManageShow, entryCount }: OwnPremium
 
   return (
     // MYK9-3253: a row of Details' Publishing and sharing list, not a card of its own.
-    <div id={PREMIUM_CARD_ANCHOR} className="scroll-mt-20 space-y-3 p-4">
+    <div ref={anchor} id={PREMIUM_CARD_ANCHOR} className="scroll-mt-20 space-y-3 p-4">
       <div className="flex flex-wrap items-center gap-4">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">

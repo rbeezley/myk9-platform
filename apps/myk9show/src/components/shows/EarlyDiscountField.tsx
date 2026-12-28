@@ -8,6 +8,7 @@ import { useState } from 'react';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useEarlyDiscountEnd } from './useDayOfEntrySettings';
+import { useReportUnsavedCard } from '@/components/panels/edit/unsavedCards';
 
 /** The earliest trial day, `YYYY-MM-DD` text compares as dates; null with no trial yet. */
 const firstTrialDay = (trials: { date: string }[]): string | null =>
@@ -54,8 +55,14 @@ export function EarlyDiscountField({
     }
   };
 
+  // Saves on blur, so only a date that was refused or failed to save is left unsaved.
+  const anchor = useReportUnsavedCard(
+    problem !== null || discount.isError,
+    'Early-entry discount date'
+  );
+
   return (
-    <div className="space-y-1">
+    <div ref={anchor} className="space-y-1">
       <Label htmlFor="early-discount-ends-on" className="flex min-h-11 items-center">
         Early-entry discount ends (optional)
       </Label>

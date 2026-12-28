@@ -24,7 +24,10 @@ test('Waitlist capacity breakdown cards fit a 375x812 phone (MYK9-3078)', async 
   await page.setViewportSize({ width: 375, height: 812 });
   await signInAsSecretary(page, WAITLIST_PATH);
 
-  await page.getByRole('button', { name: /^Show who is waiting for / }).first().click({ timeout: 30_000 });
+  await page
+    .getByRole('button', { name: /^Show who is waiting for / })
+    .first()
+    .click({ timeout: 30_000 });
   const breakdown = page.getByTestId('judge-day-capacity-breakdown');
   await expect(breakdown).toBeVisible({ timeout: 20_000 });
   await breakdown.scrollIntoViewIfNeeded();

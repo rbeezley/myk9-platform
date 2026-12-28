@@ -6,7 +6,6 @@ import { useLocation } from 'react-router-dom';
 import { useQueryOnlineStatus } from '@/hooks/guestServerRead';
 import { judgeRecordPreviewOptions } from '@/features/show-map/cockpit/trialPacket/judgeRecordDelivery';
 import type { JudgeRecord } from '@/features/show-map/cockpit/trialPacket/judgeRecord';
-import { isUnsetJudgeName } from '@/utils/classJudgeDisplay';
 
 import type { ResultsClassRow } from './buildResultsClassRows';
 import { ResultsJudgeRecordRow, type JudgeRecordRead } from './ResultsJudgeRecordRow';
@@ -86,9 +85,7 @@ export function ResultsJudgeRecords({
           <li className="flex min-h-14 items-center gap-3 px-3 py-2 text-sm">
             <Circle className="h-5 w-5 flex-none text-muted-foreground" aria-hidden="true" />
             <span className="text-muted-foreground">
-              {rows.some(row => isUnsetJudgeName(row.judgeName))
-                ? 'Set a judge on Show Desk first.'
-                : 'A judge shows here once their classes have dogs entered.'}
+              A judge shows here once set on Show Desk, with dogs entered in their classes.
             </span>
           </li>
         )}

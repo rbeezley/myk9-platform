@@ -37,11 +37,11 @@ function record(overrides: Partial<JudgeRecord> = {}): JudgeRecord {
 function renderList(
   records: JudgeRecord[],
   onOpenRecord = vi.fn(),
-  queryClient = createTestQueryClient(),
-  rows = records.map(
-    item => ({ id: `${item.judgeKey}-a`, judgeDayKey: item.key }) as unknown as ResultsClassRow
-  )
+  queryClient = createTestQueryClient()
 ) {
+  const rows = records.map(
+    item => ({ id: `${item.judgeKey}-a`, judgeDayKey: item.key }) as unknown as ResultsClassRow
+  );
   render(
     <ResultsJudgeRecords
       showId="show-1"
@@ -305,19 +305,13 @@ describe('Email judges their scores (MYK9-3702)', () => {
     expect(screen.queryByText(/of 1 sent/)).toBeNull();
   });
 
-  it.each([
-    ['a class has no judge', ['Pat Donovan', ''], 'Set a judge on Show Desk first.'],
-    [
-      'every judge is set but no class has dogs',
-      ['Pat Donovan'],
-      'A judge shows here once their classes have dogs entered.',
-    ],
-  ])('says why the list is empty when %s', (_, judges, message) => {
-    const rows = judges.map(
-      (judgeName, index) => ({ id: `c${index}`, judgeName }) as unknown as ResultsClassRow
-    );
-    renderList([], vi.fn(), createTestQueryClient(), rows);
+  it('says what puts a judge on the list when it is empty', () => {
+    renderList([]);
 
-    expect(screen.getByText(message)).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'A judge shows here once set on Show Desk, with dogs entered in their classes.'
+      )
+    ).toBeInTheDocument();
   });
 });

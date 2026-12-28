@@ -10,6 +10,10 @@ import {
   isShowWideOfficialPdfReport,
   officialPdfCopies,
 } from '@/features/organization-forms/officialPdfReports';
+import {
+  ENTRIES_NOT_SYNCED_MESSAGE,
+  lacksSyncedEntries,
+} from '@/features/organization-forms/syncedEntriesGate';
 import { renderReportToHtml } from '@/lib/reports/reportRenderer';
 import { getReportById } from '@/lib/reports/reportRegistry';
 import type { TrialOfficials, UKCTrialReportContext } from '@/lib/reports/types';
@@ -159,6 +163,10 @@ export async function buildAfterShowDocuments(input: AfterShowInput): Promise<Af
       } else {
         const config = getOfficialPdfReportConfig(reportId, withContext);
         if (!config) continue;
+        if (await lacksSyncedEntries(config, input.show.id)) {
+          notes.push(`${report.name} is left out. ${ENTRIES_NOT_SYNCED_MESSAGE}`);
+          continue;
+        }
         // All copies or none: a note must not sit beside half of a report.
         const copies: Uint8Array[] = [];
         for (const copy of officialPdfCopies(config, withContext)) {

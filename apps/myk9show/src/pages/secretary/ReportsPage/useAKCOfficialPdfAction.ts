@@ -39,6 +39,10 @@ import {
   officialPdfCopies,
 } from '@/features/organization-forms/officialPdfReports';
 import {
+  ENTRIES_NOT_SYNCED_MESSAGE,
+  lacksSyncedEntries,
+} from '@/features/organization-forms/syncedEntriesGate';
+import {
   buildUKCNoseworkChangeEntryFormFilename,
   buildUKCNoseworkChangeEntryFormValues,
 } from '@/features/organization-forms/ukcNoseworkChangeEntryForm';
@@ -300,6 +304,10 @@ export function useAKCOfficialPdfAction({
 
     setIsDownloadingOfficialPdf(true);
     try {
+      if (await lacksSyncedEntries(officialPdfConfig, showId)) {
+        toast.error(ENTRIES_NOT_SYNCED_MESSAGE);
+        return;
+      }
       const { buildOfficialPdfBytes } =
         await import('@/features/organization-forms/officialPdfDownload');
       // One file per copy, so each judge's report stays fillable.
@@ -322,7 +330,7 @@ export function useAKCOfficialPdfAction({
     } finally {
       setIsDownloadingOfficialPdf(false);
     }
-  }, [officialPdfConfig, officialPdfProps]);
+  }, [officialPdfConfig, officialPdfProps, showId]);
 
   const handleOfficialEntryPdfDownload = useCallback(async () => {
     if (dogId !== 'all' && (!officialEntryPdfDog || !officialEntryPdfValues)) {

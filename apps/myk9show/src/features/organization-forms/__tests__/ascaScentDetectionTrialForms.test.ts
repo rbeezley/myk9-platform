@@ -34,7 +34,6 @@ function entry(overrides: Partial<ReportEntry>): ReportEntry {
     resultText: 'qualified',
     searchTimeSeconds: 45.5,
     totalFaults: 0,
-    correctFinds: 1,
     finalPlacement: 1,
     classId: 'c1',
     classElement: 'Container',
@@ -241,11 +240,19 @@ describe('ASCA trial forms: which runs count', () => {
     expect(drawn).toEqual(expect.arrayContaining(['Barker', 'DQ']));
   });
 
-  it('prints a recorded finds count and leaves the placeholder 0 blank', async () => {
-    const one = (correctFinds: number) =>
-      roster([entry({ armband: '999', totalFaults: null, correctFinds })]);
+  it('prints no score for a dog that did not run', async () => {
+    const drawn = await roster([entry({ entryStatus: 'withdrawn', totalFaults: 7 })]);
 
-    expect(await one(3)).toContain('3');
-    expect(await one(0)).not.toContain('0');
+    expect(drawn).not.toContain('7');
+    expect(drawn).not.toContain('00:45.50');
+  });
+
+  it('names no High in Trial winner who was pulled after qualifying', async () => {
+    const drawn = await report([
+      entry({ checkInStatus: 'pulled' }),
+      entry({ ...interior, checkInStatus: 'pulled' }),
+    ]);
+
+    expect(drawn).not.toContain('101 Star');
   });
 });

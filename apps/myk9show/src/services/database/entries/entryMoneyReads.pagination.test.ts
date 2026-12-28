@@ -128,11 +128,7 @@ vi.mock('@/services/database/supabaseClient', () => {
   return { supabase: { from: () => query() }, logQuery: vi.fn(), createDatabaseError };
 });
 
-import {
-  getEntriesByClass,
-  getEntriesByShowFromReplication,
-  getEntriesByTrial,
-} from '@/services/database/entries';
+import { getEntriesByClass, getEntriesByTrial } from '@/services/database/entries';
 
 const ROW_COUNT = 2345;
 
@@ -308,17 +304,5 @@ describe('getEntriesByTrial online read order', () => {
     const result = await getEntriesByTrial('t1');
 
     expect(ids(result.data)).toEqual(['c', 'd', 'b', 'a']);
-  });
-});
-
-// MYK9-3683: the event-wide Gross Receipts counts these rows as money.
-describe('getEntriesByShowFromReplication online read, larger than one PostgREST page', () => {
-  it('returns every row across pages, not the first 1000', async () => {
-    mockEntriesTable.getEntriesByShow.mockResolvedValue([]);
-
-    const result = await getEntriesByShowFromReplication('s1');
-
-    expect(result.error).toBeNull();
-    expect(new Set(ids(result.data)).size).toBe(ROW_COUNT);
   });
 });

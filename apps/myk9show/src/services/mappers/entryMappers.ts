@@ -65,7 +65,6 @@ export const mapReplicatedEntryToDbRow = (
       // MYK9-2089: the UKC element time, printed on the results sheet report.
       element_time_seconds: 'element_time_seconds',
       total_faults: 'totalFaults',
-      total_correct_finds: 'total_correct_finds',
       final_placement: 'finalPlacement',
       disqualification_reason: 'disqualification_reason',
       judge_notes: 'judgeNotes',

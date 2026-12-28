@@ -73,7 +73,6 @@ const ROSTER = {
     trialNumber: [469, 510],
     handler: [533, 613],
     hides: [613, 647],
-    finds: [647, 680],
     faults: [680, 711],
     time: [711, 754],
     result: [754, 792],
@@ -93,6 +92,15 @@ function byClassThen(tiebreak: (a: ReportEntry, b: ReportEntry) => number) {
     elementRank(a.classElement) - elementRank(b.classElement) ||
     Number(inLevelC(a)) - Number(inLevelC(b)) ||
     tiebreak(a, b);
+}
+
+/**
+ * Withdrawn, scratched, pulled or absent: whatever score the row still holds is not a run.
+ * The qualifying list, the Roster's score columns and High in Trial all answer to this.
+ */
+function didNotRun(entry: ReportEntry): boolean {
+  const outcome = reportEntryOutcome(entry);
+  return outcome === 'withdrawn' || outcome === 'absent';
 }
 
 const armbandText = (entry: ReportEntry) => (entry.armband == null ? '' : String(entry.armband));
@@ -121,7 +129,10 @@ function ascaTrialRosterRows(props: ReportProps): ReportEntry[] {
 /** HIT winner per level, only once the standing is settled (a coin flip is the club's call). */
 function hitMarks(props: ReportProps): Mark[] {
   const model = buildAscaHighInTrial({
-    entries: props.entries,
+    // A scored row that did not run keeps its place in the level, with no result.
+    entries: props.entries.map(entry =>
+      entry.isScored && didNotRun(entry) ? { ...entry, resultText: null } : entry
+    ),
     classes: props.allClasses ?? [],
   });
   return model.levels.flatMap(level => {
@@ -214,12 +225,13 @@ const RESULT_CODES: Record<ReturnType<typeof reportEntryOutcome>, string> = {
 function ascaTrialRosterPages(props: ReportProps): Mark[][] {
   const hidesByClass = new Map((props.allClasses ?? []).map(c => [c.id, c.hides]));
   const size = ROSTER.rows.length - 1;
+  // The form's Finds column stays blank: the ASCA scoresheet records no finds (MYK9-1767).
   const header = rosterHeader(props);
   return pages(ascaTrialRosterRows(props), size).map(rows => [
     ...header,
     ...rows.flatMap((entry, i) => {
       const hides = entry.classId ? hidesByClass.get(entry.classId) : null;
-      const scored = entry.isScored;
+      const scored = entry.isScored && !didNotRun(entry);
       return rowMarks(
         ROSTER.columns,
         {
@@ -233,8 +245,6 @@ function ascaTrialRosterPages(props: ReportProps): Mark[][] {
           trialNumber: props.trial?.trialNumber ?? '',
           handler: entry.handler,
           hides: hides ? String(hides) : '',
-          // The ASCA scoresheet stores 0 when finds are not recorded, so 0 is left blank.
-          finds: scored && entry.correctFinds ? String(entry.correctFinds) : '',
           faults: scored && entry.totalFaults != null ? String(entry.totalFaults) : '',
           time: scored && entry.searchTimeSeconds ? formatReportTime(entry.searchTimeSeconds) : '',
           result: RESULT_CODES[reportEntryOutcome(entry)],

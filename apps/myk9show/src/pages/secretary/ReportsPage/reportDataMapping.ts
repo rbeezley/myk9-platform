@@ -127,7 +127,6 @@ function mapReportEntry(
   return {
     ...base,
     ...junior,
-    ...(e.total_correct_finds != null ? { correctFinds: e.total_correct_finds } : {}),
     ...mapCatalogEntryFields(e, handlerIdentity, dogIdentity?.registeredName ?? null),
     ...(e.dog_id ? { dogId: e.dog_id } : {}),
     ...(awaitingRegistrationNumber ? { awaitingRegistrationNumber } : {}),

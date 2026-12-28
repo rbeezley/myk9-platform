@@ -85,6 +85,22 @@ export function loadRbacPermissionsCache(userId: string): RbacCacheEntry | null 
   }
 }
 
+/**
+ * Whether this account's saved roles are still in date, without discarding anything when they are
+ * not (`loadRbacPermissionsCache` does). Both ends are read from the device clock.
+ */
+export function hasUnexpiredRbacCache(userId: string): boolean {
+  try {
+    const raw = window.localStorage.getItem(cacheKey(userId));
+    if (!raw) return false;
+    const ageMs =
+      Date.now() - Date.parse((JSON.parse(raw) as Partial<RbacCacheEntry>).cachedAt ?? '');
+    return ageMs >= -FUTURE_SKEW_MS && ageMs <= RBAC_CACHE_TTL_MS;
+  } catch {
+    return false;
+  }
+}
+
 export function clearRbacPermissionsCache(userId: string): void {
   try {
     window.localStorage.removeItem(cacheKey(userId));

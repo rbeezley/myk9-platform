@@ -153,10 +153,13 @@ async function postgrestGetAllEntries() {
 }
 
 async function postgrestGetEntriesByShow(showId: string) {
-  const { data, error } = await supabase
-    .from('entries')
-    .select(
-      `
+  // MYK9-3683: paged past `max_rows`; the event-wide Gross Receipts counts these rows as money.
+  const rows = await readAllEntryPages(
+    () =>
+      supabase
+        .from('entries')
+        .select(
+          `
       ${AUTHENTICATED_ENTRY_READ_COLUMNS},
       ${HANDLER_PERSON_SELECT},
       dog:dog_id (
@@ -185,16 +188,13 @@ async function postgrestGetEntriesByShow(showId: string) {
         ${ENROLLMENT_FINANCIAL_SELECT}
       )
     `
-    )
-    .eq('show_id', showId)
-    .is('deleted_at', null)
-    .order('created_at', { ascending: false });
-
-  if (error) throw createDatabaseError(error, 'entries', 'select_by_show');
-  return {
-    data: attachPostgrestHandlerIdentity((data || []) as Record<string, unknown>[]),
-    error: null,
-  };
+        )
+        .eq('show_id', showId)
+        .is('deleted_at', null),
+    'select_by_show'
+  );
+  rows.sort(compareNewestFirst);
+  return { data: attachPostgrestHandlerIdentity(rows), error: null };
 }
 
 /**

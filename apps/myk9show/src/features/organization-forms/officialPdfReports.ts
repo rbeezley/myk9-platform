@@ -240,13 +240,15 @@ export function officialPdfCopies(
 
 export function buildOfficialPdfFilename(
   config: OfficialPdfReportConfig,
-  props: ReportProps
+  props: ReportProps,
+  part?: number
 ): string {
   const trialNumber =
     sanitizeFilenameToken(props.trial?.trialNumber) || (config.showWide ? 'event' : 'trial');
   // Only a form split by judge needs the name, to keep its files apart.
   const judge = config.copies ? sanitizeFilenameToken(props.trial?.judgeName) : '';
-  return `${config.filenamePrefix}-${trialNumber}${judge ? `-${judge}` : ''}.pdf`;
+  const suffix = `${judge ? `-${judge}` : ''}${part ? `-part-${part}` : ''}`;
+  return `${config.filenamePrefix}-${trialNumber}${suffix}.pdf`;
 }
 
 function isReportIdWithOfficialPdf(reportId: string): reportId is ReportIdWithOfficialPdf {

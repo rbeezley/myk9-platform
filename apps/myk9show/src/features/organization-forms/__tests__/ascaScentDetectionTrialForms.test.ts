@@ -182,3 +182,70 @@ describe('ASCA Trial Roster', () => {
     expect(drawn).toEqual(expect.arrayContaining(['Ex', 'ABS']));
   });
 });
+
+describe('ASCA trial forms: which runs count', () => {
+  const report = async (entries: ReportEntry[]) =>
+    extractDrawnPdfText(
+      await buildASCAScentDetectionTrialReportPdf(await template('ASCA_Scent-Trial-Report.pdf'), {
+        ...props,
+        entries,
+      })
+    );
+  const roster = async (entries: ReportEntry[]) =>
+    extractDrawnPdfText(
+      await buildASCAScentDetectionTrialRosterPdf(await template('ASCA_SD-Trial-Roster.pdf'), {
+        ...props,
+        entries,
+      })
+    );
+  const gone = [
+    entry({ id: 'e4', registeredName: 'Withdrawn Dog', entryStatus: 'withdrawn' }),
+    entry({ id: 'e5', registeredName: 'Pulled Dog', checkInStatus: 'pulled' }),
+  ];
+
+  it('keeps a withdrawn or pulled dog off the qualifying list, whatever score it kept', async () => {
+    const drawn = await report(gone);
+
+    expect(drawn).not.toContain('Withdrawn Dog');
+    expect(drawn).not.toContain('Pulled Dog');
+  });
+
+  it('shows them on the roster as WD and ABS, not Q', async () => {
+    const drawn = await roster(gone);
+
+    expect(drawn).toEqual(expect.arrayContaining(['WD', 'ABS']));
+    expect(drawn).not.toContain('Q');
+  });
+
+  it('leaves a waitlisted or unreviewed entry off the roster and writes DQ', async () => {
+    const drawn = await roster([
+      entry({
+        id: 'e4',
+        callName: 'Waiting',
+        entryStatus: 'waitlisted',
+        checkInStatus: null,
+        resultText: null,
+      }),
+      entry({
+        id: 'e5',
+        callName: 'Unreviewed',
+        entryStatus: 'submitted',
+        checkInStatus: null,
+        resultText: null,
+      }),
+      entry({ id: 'e6', callName: 'Barker', resultText: 'disqualified' }),
+    ]);
+
+    expect(drawn).not.toContain('Waiting');
+    expect(drawn).not.toContain('Unreviewed');
+    expect(drawn).toEqual(expect.arrayContaining(['Barker', 'DQ']));
+  });
+
+  it('prints a recorded finds count and leaves the placeholder 0 blank', async () => {
+    const one = (correctFinds: number) =>
+      roster([entry({ armband: '999', totalFaults: null, correctFinds })]);
+
+    expect(await one(3)).toContain('3');
+    expect(await one(0)).not.toContain('0');
+  });
+});

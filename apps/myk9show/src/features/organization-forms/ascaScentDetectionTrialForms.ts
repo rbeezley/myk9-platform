@@ -5,14 +5,18 @@
  */
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from 'pdf-lib';
 
-import { isListedOnReport, isLiveEntry } from '@/lib/reports/akcReportAccounting';
+import {
+  isListedOnReport,
+  isQualifyingReportEntry,
+  reportEntryOutcome,
+} from '@/lib/reports/akcReportAccounting';
 import {
   ASCA_HIT_ELEMENTS,
   buildAscaHighInTrial,
   isLevelC,
   levelRank,
 } from '@/lib/reports/ascaHighInTrial';
-import { formatReportTime, isQualified } from '@/lib/reports/reportUtils';
+import { formatReportTime } from '@/lib/reports/reportUtils';
 import { trialJudgeNames } from '@/lib/reports/trialJudges';
 import type { ReportEntry, ReportProps } from '@/lib/reports/types';
 import { chunk } from '@/utils/chunkIds';
@@ -96,7 +100,7 @@ const armbandText = (entry: ReportEntry) => (entry.armband == null ? '' : String
 /** Every qualifying run, one row each. */
 function ascaTrialReportRows(props: ReportProps): ReportEntry[] {
   return props.entries
-    .filter(entry => isListedOnReport(entry) && isQualified(entry))
+    .filter(entry => isListedOnReport(entry) && isQualifyingReportEntry(entry))
     .sort(
       byClassThen(
         (a, b) =>
@@ -107,10 +111,10 @@ function ascaTrialReportRows(props: ReportProps): ReportEntry[] {
     );
 }
 
-/** Every run of the trial, in class then running order. */
+/** Every accepted run of the trial, absent and withdrawn included, in class then running order. */
 function ascaTrialRosterRows(props: ReportProps): ReportEntry[] {
   return props.entries
-    .filter(isLiveEntry)
+    .filter(isListedOnReport)
     .sort(byClassThen((a, b) => (a.runOrder ?? 0) - (b.runOrder ?? 0)));
 }
 
@@ -195,11 +199,17 @@ function ascaTrialReportPages(props: ReportProps): Mark[][] {
   ]);
 }
 
-function resultCode(entry: ReportEntry): string {
-  if (isQualified(entry)) return 'Q';
-  const codes: Record<string, string> = { nq: 'NQ', excused: 'Ex', absent: 'ABS' };
-  return codes[(entry.resultText ?? '').toLowerCase()] ?? '';
-}
+const RESULT_CODES: Record<ReturnType<typeof reportEntryOutcome>, string> = {
+  placed: 'Q',
+  qualified: 'Q',
+  'not-qualified': 'NQ',
+  excused: 'Ex',
+  absent: 'ABS',
+  disqualified: 'DQ',
+  withdrawn: 'WD',
+  unscored: '',
+  excluded: '',
+};
 
 function ascaTrialRosterPages(props: ReportProps): Mark[][] {
   const hidesByClass = new Map((props.allClasses ?? []).map(c => [c.id, c.hides]));
@@ -223,10 +233,11 @@ function ascaTrialRosterPages(props: ReportProps): Mark[][] {
           trialNumber: props.trial?.trialNumber ?? '',
           handler: entry.handler,
           hides: hides ? String(hides) : '',
-          finds: scored && entry.correctFinds != null ? String(entry.correctFinds) : '',
+          // The ASCA scoresheet stores 0 when finds are not recorded, so 0 is left blank.
+          finds: scored && entry.correctFinds ? String(entry.correctFinds) : '',
           faults: scored && entry.totalFaults != null ? String(entry.totalFaults) : '',
           time: scored && entry.searchTimeSeconds ? formatReportTime(entry.searchTimeSeconds) : '',
-          result: resultCode(entry),
+          result: RESULT_CODES[reportEntryOutcome(entry)],
         },
         ROSTER.rows[i + 1]! - 5
       );

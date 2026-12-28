@@ -125,9 +125,9 @@ export default function ReportsPage() {
     refetch,
   } = useReportData({
     show: currentShow,
-    // MYK9-3683: an event-wide form reads every trial, however the page was linked.
+    // MYK9-3683: an event-wide form reads every trial and class, however the page was linked.
     trialId: isShowWideOfficialPdfReport(reportType) ? 'all' : trialId,
-    classId,
+    classId: isShowWideOfficialPdfReport(reportType) ? 'all' : classId,
     catalogNumbers: reportType === 'result-catalog',
   });
   // MYK9-280: the page owns the hosted fetch; MYK9-721: Print and the preview

@@ -304,13 +304,17 @@ export function useAKCOfficialPdfAction({
         await import('@/features/organization-forms/officialPdfDownload');
       // One file per copy, so each judge's report stays fillable.
       const copies = officialPdfCopies(officialPdfConfig, officialPdfProps);
-      for (const copy of copies) {
+      // An event-wide form splits by trials, not by judge, so its files are numbered.
+      const numbered = officialPdfConfig.showWide === true && copies.length > 1;
+      for (const [index, copy] of copies.entries()) {
         const bytes = await buildOfficialPdfBytes(officialPdfConfig, copy);
-        downloadPdfBytes(bytes, buildOfficialPdfFilename(officialPdfConfig, copy));
+        const part = numbered ? index + 1 : undefined;
+        downloadPdfBytes(bytes, buildOfficialPdfFilename(officialPdfConfig, copy, part));
       }
+      const split = numbered ? 'splitting the trials between them' : 'one per judge';
       toast.success(
         copies.length > 1
-          ? `Downloaded ${copies.length} PDFs, one per judge. If you see only one, allow multiple downloads for this site.`
+          ? `Downloaded ${copies.length} PDFs, ${split}. If you see only one, allow multiple downloads for this site.`
           : 'Official PDF downloaded'
       );
     } catch (error) {

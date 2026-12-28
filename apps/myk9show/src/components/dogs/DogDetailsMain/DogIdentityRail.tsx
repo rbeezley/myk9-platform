@@ -55,10 +55,10 @@ const DogIdentityRail: React.FC<DogIdentityRailProps> = ({
 }) => {
   const isSecretary = role === 'secretary';
   const [now] = useState(() => Date.now());
-  const registry = useMemo(
-    () => buildDogCardRegistryModel(registrations ?? dog.registrations),
-    [registrations, dog.registrations]
-  );
+  const listed = registrations ?? dog.registrations;
+  const registry = useMemo(() => buildDogCardRegistryModel(listed), [listed]);
+  // With no registration, the breed typed on the dog answers (MYK9-3694).
+  const breed = listed?.length ? registry.breed : dog.unregisteredBreed?.trim() || null;
   // Shared with the /dogs card so one date of birth cannot read two ways.
   const age = useMemo(() => formatDogAge(dog, new Date(now)), [dog, now]);
   const born = dog.dateOfBirth
@@ -117,7 +117,7 @@ const DogIdentityRail: React.FC<DogIdentityRailProps> = ({
         <h2 className="m-0 text-lg font-semibold">About {getDogDisplayName(dog)}</h2>
 
         <div className="mt-3 space-y-2">
-          <Row label="Breed" value={registry.breed} />
+          <Row label="Breed" value={breed} />
           {registry.breedVaries && <Row label="Breed" value="Varies by registry" />}
           <Row label="Born" value={born} />
           <Row label="Color" value={dog.color ?? null} />

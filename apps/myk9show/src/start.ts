@@ -9,12 +9,13 @@
 // Must stay first: it fills in what Safari before 15.4 lacks (MYK9-3543).
 import './boot/oldSafariFallbacks';
 import { startInstallPromptCapture } from './boot/installPromptCapture';
-import { captureScannedJoinCode } from './boot/scannedJoinCode';
+import { captureScannedJoinCode, watchForScannedJoinCode } from './boot/scannedJoinCode';
 
 // The browser makes its install offer once per page load, so listen before anything else loads.
 startInstallPromptCapture();
 
 // Before anything that reports the address: a scanned code is in it (MYK9-3705).
 captureScannedJoinCode();
+watchForScannedJoinCode();
 
 void import('./main').then(({ startApp }) => startApp(() => import('./router')));

@@ -17,8 +17,11 @@ export interface CoverCodePlan {
 const nameKey = (name: string) => name.trim().replace(/\s+/g, ' ').toLowerCase();
 
 /**
+ * `judges` must be the WHOLE trial's packets, never a reprint's narrowed ones: two people who
+ * share a name are one packet, and only the whole trial shows both.
+ *
  * A judge gets a code only when: one of their classes is known to be scored on a phone (the
- * class's choice, else the show's; an unknown setting is not a yes); every class in the packet is
+ * class's choice, else the show's; an unknown setting is not a yes); every one of their classes is
  * assigned to the same person; and that person's code row also carries the name on the cover.
  */
 export function planCoverCodes(
@@ -30,7 +33,11 @@ export function planCoverCodes(
   const missing: string[] = [];
   for (const judge of judges) {
     const { judgeName } = judge;
-    if (judgeName === null || !scoresOnPhone(judge, showUsesDeviceScoring)) continue;
+    if (judgeName === null) continue;
+    if (!scoresOnPhone(judge, showUsesDeviceScoring)) {
+      if (judge.classes.some(item => item.scoresOnPaper === undefined)) missing.push(judgeName);
+      continue;
+    }
     const ids = new Set(judge.classes.map(item => item.judgePersonId));
     const [personId] = ids;
     const row =
@@ -53,6 +60,8 @@ export function scoresOnPhone(
   showUsesDeviceScoring: boolean | undefined
 ): boolean {
   return judge.classes.some(
-    item => isClassOnPaper(item.scoresOnPaper, showUsesDeviceScoring) === false
+    item =>
+      item.scoresOnPaper !== undefined &&
+      isClassOnPaper(item.scoresOnPaper, showUsesDeviceScoring) === false
   );
 }

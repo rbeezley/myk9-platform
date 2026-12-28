@@ -186,12 +186,13 @@ function TrialPacketBody({
   });
   const { packet, onlyNeed, emptyView } = view;
   const [attempt, setAttempt] = useState(0);
-  // MYK9-3705: a QR code only for judges with a class scored on a phone.
+  // MYK9-3705: a QR code only for judges with a class scored on a phone, judged on the whole
+  // trial even when only the changed classes print.
   const liveUsesDeviceScoring = useShowStore(
     state => state.shows.find(candidate => candidate.id === showId)?.usesDeviceScoring
   );
   const usesDeviceScoring = liveUsesDeviceScoring ?? currentShow?.usesDeviceScoring;
-  const joinCodes = useCoverJoinCodes(showId, packet?.judges ?? [], usesDeviceScoring);
+  const joinCodes = useCoverJoinCodes(showId, fullPacket?.judges ?? [], usesDeviceScoring);
   const pdfs = useTrialPacketPdfs(
     emptyView ? null : packet,
     show?.name ?? '',

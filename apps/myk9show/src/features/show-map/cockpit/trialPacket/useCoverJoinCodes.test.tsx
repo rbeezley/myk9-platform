@@ -25,7 +25,7 @@ const packetJudge = (
   ({
     key: name?.toLowerCase() ?? 'no-judge',
     judgeName: name,
-    classes: classes.map(item => ({ scoresOnPaper: null, ...item })),
+    classes: classes.map(item => ('scoresOnPaper' in item ? item : { scoresOnPaper: null, ...item })),
   }) as unknown as TrialPacketJudge;
 
 const ROWS = [
@@ -69,6 +69,21 @@ describe('planCoverCodes (MYK9-3705)', () => {
       expect(plan.missing).toEqual([]);
     }
     expect(planFor(packetJudge(null, [{ judgePersonId: null }])).missing).toEqual([]);
+  });
+});
+
+describe('planCoverCodes with a read that left the scoring choice out (MYK9-3705)', () => {
+  const unread = { judgePersonId: 'p-sam', scoresOnPaper: undefined };
+
+  it('gives no code, and says whose', () => {
+    const plan = planFor(packetJudge('Sam Lee', [unread]));
+    expect(plan.codes.size).toBe(0);
+    expect(plan.missing).toEqual(['Sam Lee']);
+  });
+
+  it('still gives the code when another class is known to be on a phone', () => {
+    const phone = { judgePersonId: 'p-sam', scoresOnPaper: false };
+    expect(planFor(packetJudge('Sam Lee', [unread, phone])).codes.size).toBe(1);
   });
 });
 

@@ -29,8 +29,8 @@ interface PacketClassData {
   dataSet: ReportDataSet;
   /** MYK9-3705: the assigned judge's person id, or null when the row does not say. */
   judgePersonId: string | null;
-  /** The class's own scoring choice (MYK9-1971); null follows the show. */
-  scoresOnPaper: boolean | null;
+  /** The class's own scoring choice (MYK9-1971); null follows the show, undefined was not read. */
+  scoresOnPaper: boolean | null | undefined;
 }
 
 /**
@@ -147,7 +147,8 @@ export function collateTrialPacket(input: {
           ...summarizeClassSheets(toScoresheetModel(dataSet, 'run-order')),
           dataSet,
           judgePersonId: assignedPersonId(row),
-          scoresOnPaper: (row as { scores_on_paper?: boolean | null }).scores_on_paper ?? null,
+          // Undefined when the read left the column out: unknown, not "follow the show".
+          scoresOnPaper: (row as { scores_on_paper?: boolean | null }).scores_on_paper,
         };
       },
     }

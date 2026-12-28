@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { clearHandedOffPasscode, readHandedOffPasscode } from '../pages/passcodeHandoff';
-import { captureScannedJoinCode } from './scannedJoinCode';
+import { captureScannedJoinCode, watchForScannedJoinCode } from './scannedJoinCode';
 
 const go = (url: string) => window.history.replaceState(null, '', url);
 
@@ -37,10 +37,32 @@ describe('captureScannedJoinCode (MYK9-3705)', () => {
     expect(readHandedOffPasscode()).toBeNull();
   });
 
+  it('takes a second scan in an open tab and loads the page again', () => {
+    const reload = vi.fn();
+    const later = vi.fn();
+    const stop = watchForScannedJoinCode(window, reload);
+    window.addEventListener('popstate', later);
+
+    go('/at-show#code=q2w3e');
+    window.dispatchEvent(new PopStateEvent('popstate'));
+
+    expect(readHandedOffPasscode()).toBe('q2w3e');
+    expect(window.location.hash).toBe('');
+    expect(reload).toHaveBeenCalledTimes(1);
+    expect(later).not.toHaveBeenCalled();
+
+    window.dispatchEvent(new PopStateEvent('popstate'));
+    expect(reload).toHaveBeenCalledTimes(1);
+    expect(later).toHaveBeenCalledTimes(1);
+    window.removeEventListener('popstate', later);
+    stop();
+  });
+
   it('runs in start.ts before the file that starts Sentry is loaded', () => {
     const source = readFileSync(resolve(__dirname, '../start.ts'), 'utf8');
     const capture = source.indexOf('captureScannedJoinCode();');
     expect(capture).toBeGreaterThan(-1);
+    expect(source).toContain('watchForScannedJoinCode();');
     expect(capture).toBeLessThan(source.indexOf("import('./main')"));
   });
 });

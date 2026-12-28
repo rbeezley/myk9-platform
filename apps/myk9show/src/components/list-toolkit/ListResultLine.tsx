@@ -101,7 +101,10 @@ export function ListResultLine({
         {...(announce ? { role: 'status', 'aria-live': 'polite' as const } : {})}
         className="text-muted-foreground"
       >
-        {quiet ? '' : statusSentence({ shown, total, noun, filtered })}
+        {/* An empty list says so in its own empty state; "Showing all 0" adds nothing. */}
+        {quiet || (total === 0 && !filtered)
+          ? ''
+          : statusSentence({ shown, total, noun, filtered })}
       </p>
       {filtered && !showAllInEmptyState && (
         <button type="button" onClick={onShowAll} className={LIST_LINK_BUTTON}>

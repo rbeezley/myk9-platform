@@ -1,9 +1,10 @@
 /**
- * MYK9-3666: what the staff Payment step asks again before Submit, with the inputs the save uses.
+ * MYK9-3666: what the Payment step asks again before Submit, with the inputs the save uses.
  * Something can have changed since Classes: a dog taken out here leaves room for one on the
  * waitlist, the internet goes, or a dog edited here is still being sent.
  */
 import { useEffect, useMemo } from 'react';
+import { useIsOnline } from '@/hooks/useNetworkStatus';
 import { useEntryAvailability } from '@/components/shows/RegistrationWorkflow/useEntryAvailability';
 import type { WorkflowMode } from '@/components/shows/RegistrationWorkflow/RegistrationWorkflow.types';
 import type { StaffEntryAttemptRef } from '@/features/registration/staffEntryAttempt';
@@ -11,6 +12,8 @@ import { useClassAvailability } from '@/hooks/useClassAvailability';
 import type { ClassSelectionData, PaymentMethod } from '@/types/show-registration-types';
 import type { SubmitPaymentStepContext } from './submitPaymentStep';
 import { needsServerReason, sendUnsentDogs } from './saveEntryOnDevice';
+
+export const CARD_OFFLINE_REASON = "You're offline. Paying by card needs a connection.";
 
 interface PaymentStepChecksParams {
   showId: string | undefined;
@@ -42,6 +45,10 @@ export function usePaymentStepChecks({
   // An entry that may already be saved is only ever sent again as it was: its own dogs may be what
   // fills the class now, and a changed copy would be refused.
   const mayBeSaved = entryAttempt.current?.mayBeSaved === true;
+  // An exhibitor's card payment opens Stripe, so Pay waits for a connection and says so.
+  const online = useIsOnline();
+  const cardOffline =
+    !online && onPaymentStep && workflowMode === 'exhibitor' && paymentMethod === 'credit_card';
   const active =
     workflowMode !== 'exhibitor' && onPaymentStep && !drawEntry && !!showId && !mayBeSaved;
   const { classes } = useClassAvailability(showId, { enabled: active });
@@ -75,8 +82,9 @@ export function usePaymentStepChecks({
   return {
     fullChoiceUnanswered,
     checkingClasses: active && staffCountsRefreshing,
-    needsServerReason:
-      active && (savesOnDevice || dogUnsent)
+    needsServerReason: cardOffline
+      ? CARD_OFFLINE_REASON
+      : active && (savesOnDevice || dogUnsent)
         ? needsServerReason(paymentMethod, selections, savesOnDevice)
         : null,
   };

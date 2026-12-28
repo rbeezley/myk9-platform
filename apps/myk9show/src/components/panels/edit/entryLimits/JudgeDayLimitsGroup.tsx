@@ -62,7 +62,7 @@ export function JudgeDayLimitsGroup({ showId }: { showId: string }) {
       )}
       <LimitRow
         label="Each judge, each day"
-        detail="A grey box below uses this number. Type in a box to give that judge and day their own."
+        detail="A grey number means that judge and day use this limit. Type to set a different one."
         value={defaultText}
         placeholder=""
         disabled={!isOnline || defaultLimit === null}

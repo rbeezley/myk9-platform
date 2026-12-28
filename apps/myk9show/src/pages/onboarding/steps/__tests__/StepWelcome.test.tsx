@@ -19,11 +19,11 @@ describe('StepWelcome', () => {
     render(<StepWelcome {...makeProps()} />);
     expect(screen.getByTestId('step-welcome')).toBeInTheDocument();
     expect(screen.getByText(/you're all set/i)).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /account profile/i })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'address' })).toHaveAttribute(
       'href',
       '/account?section=profile'
     );
-    expect(screen.getByRole('link', { name: /account notifications/i })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'notifications' })).toHaveAttribute(
       'href',
       '/account?section=notifications'
     );
@@ -59,23 +59,23 @@ describe('StepWelcome', () => {
   // completion logic — leaving onboarding_completed_at unset and letting the
   // ExhibitorOnboardingChecker guard on the destination page bounce the user
   // back to /onboarding step 1.
-  it('routes the Account Profile link through onNavigateAway instead of a bare navigation', () => {
+  it('routes the address link through onNavigateAway instead of a bare navigation', () => {
     const onNavigateAway = vi.fn();
     const onFinish = vi.fn();
     render(<StepWelcome {...makeProps({ onNavigateAway, onFinish })} />);
 
-    fireEvent.click(screen.getByRole('link', { name: /account profile/i }));
+    fireEvent.click(screen.getByRole('link', { name: 'address' }));
 
     expect(onNavigateAway).toHaveBeenCalledExactlyOnceWith('/account?section=profile');
     expect(onFinish).not.toHaveBeenCalled();
   });
 
-  it('routes the Account Notifications link through onNavigateAway instead of a bare navigation', () => {
+  it('routes the notifications link through onNavigateAway instead of a bare navigation', () => {
     const onNavigateAway = vi.fn();
     const onFinish = vi.fn();
     render(<StepWelcome {...makeProps({ onNavigateAway, onFinish })} />);
 
-    fireEvent.click(screen.getByRole('link', { name: /account notifications/i }));
+    fireEvent.click(screen.getByRole('link', { name: 'notifications' }));
 
     expect(onNavigateAway).toHaveBeenCalledExactlyOnceWith('/account?section=notifications');
     expect(onFinish).not.toHaveBeenCalled();

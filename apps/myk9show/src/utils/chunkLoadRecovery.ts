@@ -58,6 +58,11 @@ function rememberReload(now: number): boolean {
   }
 }
 
+/** A page that could not load because there is no connection, not because it is broken. */
+export function isOfflinePageLoadError(error: unknown): boolean {
+  return isChunkLoadError(error) && typeof navigator !== 'undefined' && navigator.onLine === false;
+}
+
 /** True when an automatic recovery reload is allowed right now for this error. */
 export function canRecoverByReload(error: unknown, now: number = Date.now()): boolean {
   if (!isChunkLoadError(error)) return false;

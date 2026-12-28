@@ -236,6 +236,8 @@ describe('ExhibitorOnboardingPage', () => {
         });
       });
       expect(createProfileAsync).not.toHaveBeenCalled();
+      // The saved address does not drop the step and renumber the rest.
+      expect(await screen.findByText('2 of 3')).toBeInTheDocument();
     });
   });
 
@@ -409,7 +411,7 @@ describe('ExhibitorOnboardingPage', () => {
   // called — so following either link left it null, and the
   // ExhibitorOnboardingChecker guard on /account bounced the user straight
   // back to /onboarding step 1.
-  it('completes onboarding and lands on the profile section when Account Profile is clicked from the final step', async () => {
+  it('completes onboarding and lands on the profile section when the address link is clicked from the final step', async () => {
     const completeOnboarding = vi.fn().mockResolvedValue('2026-07-07T12:00:00.000Z');
     setupAuth([UserRole.EXHIBITOR]);
     mockUseExhibitorProfile.mockReturnValue({
@@ -436,7 +438,7 @@ describe('ExhibitorOnboardingPage', () => {
     render(<ExhibitorOnboardingPage />);
 
     fireEvent.click(screen.getByRole('button', { name: /leave dogs step/i }));
-    fireEvent.click(screen.getByRole('link', { name: /account profile/i }));
+    fireEvent.click(screen.getByRole('link', { name: 'address' }));
 
     await waitFor(() => {
       expect(completeOnboarding).toHaveBeenCalledOnce();
@@ -445,7 +447,7 @@ describe('ExhibitorOnboardingPage', () => {
     expect(navigateMock).not.toHaveBeenCalledWith('/shows', { replace: true });
   });
 
-  it('completes onboarding and lands on the notifications section when Account Notifications is clicked from the final step', async () => {
+  it('completes onboarding and lands on the notifications section when the notifications link is clicked from the final step', async () => {
     const completeOnboarding = vi.fn().mockResolvedValue('2026-07-07T12:00:00.000Z');
     setupAuth([UserRole.EXHIBITOR]);
     mockUseExhibitorProfile.mockReturnValue({
@@ -472,7 +474,7 @@ describe('ExhibitorOnboardingPage', () => {
     render(<ExhibitorOnboardingPage />);
 
     fireEvent.click(screen.getByRole('button', { name: /leave dogs step/i }));
-    fireEvent.click(screen.getByRole('link', { name: /account notifications/i }));
+    fireEvent.click(screen.getByRole('link', { name: 'notifications' }));
 
     await waitFor(() => {
       expect(completeOnboarding).toHaveBeenCalledOnce();

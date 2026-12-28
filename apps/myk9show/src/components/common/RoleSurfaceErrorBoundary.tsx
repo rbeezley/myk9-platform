@@ -3,6 +3,8 @@ import { AlertCircle, Home, RefreshCw } from 'lucide-react';
 import { Outlet, useNavigate } from 'react-router-dom';
 
 import { Button } from '@/components/ui/button';
+import { NOT_DOWNLOADED_YET_DESCRIPTION, OFFLINE_TITLE } from '@/lib/offlineCopy';
+import { isOfflinePageLoadError } from '@/utils/chunkLoadRecovery';
 import { ErrorBoundary } from './ErrorBoundary';
 
 export type RoleSurface = 'ringside' | 'secretary' | 'judge' | 'exhibitor' | 'admin';
@@ -57,7 +59,7 @@ export function RoleSurfaceErrorBoundary({ surface, children }: RoleSurfaceError
     <ErrorBoundary
       level="section"
       context={`${surface} surface`}
-      fallback={({ resetErrorBoundary }) => (
+      fallback={({ error, resetErrorBoundary }) => (
         <div className="min-h-[50vh] flex items-center justify-center px-4 py-8">
           <section
             aria-live="polite"
@@ -68,9 +70,13 @@ export function RoleSurfaceErrorBoundary({ surface, children }: RoleSurfaceError
                 <AlertCircle className="h-5 w-5" aria-hidden="true" />
               </div>
               <div className="min-w-0 space-y-2">
-                <h2 className="text-lg font-semibold">{copy.title}</h2>
+                <h2 className="text-lg font-semibold">
+                  {isOfflinePageLoadError(error) ? OFFLINE_TITLE : copy.title}
+                </h2>
                 <p className="text-sm font-medium">{copy.reassurance}</p>
-                <p className="text-sm text-muted-foreground">{copy.detail}</p>
+                <p className="text-sm text-muted-foreground">
+                  {isOfflinePageLoadError(error) ? NOT_DOWNLOADED_YET_DESCRIPTION : copy.detail}
+                </p>
               </div>
             </div>
             <div className="mt-5 flex flex-wrap gap-2">

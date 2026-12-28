@@ -506,15 +506,18 @@ const BrowseShowsPage: React.FC = () => {
 
       {/* Month scrubber — counts reflect every filter except the month, so
               the tiles answer "when?" for the list the visitor is looking at. */}
-      <MonthScrubber
-        shows={monthScopedShows}
-        value={filters.month}
-        onChange={handleMonthChange}
-        {...(hasManagingTab
-          ? // Only Browse All hides ended shows; Managing and My Assignments list every one.
-            { countScope: selectedTab === 'all' ? ('upcoming' as const) : ('all' as const) }
-          : {})}
-      />
+      {/* With no shows at all, every month tile is a zero: leave the strip out. */}
+      {(monthScopedShows.length > 0 || hasActiveFilters) && (
+        <MonthScrubber
+          shows={monthScopedShows}
+          value={filters.month}
+          onChange={handleMonthChange}
+          {...(hasManagingTab
+            ? // Only Browse All hides ended shows; Managing and My Assignments list every one.
+              { countScope: selectedTab === 'all' ? ('upcoming' as const) : ('all' as const) }
+            : {})}
+        />
+      )}
     </>
   );
 

@@ -6,9 +6,8 @@ import { useAuthContext } from '@/hooks/useAuthContext';
 
 const SHOW_NOUN = ['show', 'shows'] as const;
 
-// Signed in: how the list fills, and where to look.
-const SHOWS_EMPTY_SIGNED_IN =
-  'Shows will appear here as they are added. Try searching by discipline or club name above.';
+// Signed in.
+const SHOWS_EMPTY_SIGNED_IN = 'No shows are open yet. Check back soon.';
 // Nothing upcoming, but past shows exist (MYK9-1283).
 const PAST_TITLE = 'No upcoming shows';
 // Signed out: the homepage's "Find a show" lands here, so it must offer a next step.

@@ -40,7 +40,7 @@ export function StepWelcome({
           Your profile is ready. Shows, entries and results are all in one place.
         </p>
         <p className="mt-3 text-sm text-muted-foreground">
-          Address lives in{' '}
+          You can change your{' '}
           <Link
             className="font-medium text-primary underline-offset-4 hover:underline"
             to="/account?section=profile"
@@ -49,9 +49,9 @@ export function StepWelcome({
               onNavigateAway('/account?section=profile');
             }}
           >
-            Account Profile
-          </Link>
-          , and notifications live in{' '}
+            address
+          </Link>{' '}
+          and{' '}
           <Link
             className="font-medium text-primary underline-offset-4 hover:underline"
             to="/account?section=notifications"
@@ -60,9 +60,9 @@ export function StepWelcome({
               onNavigateAway('/account?section=notifications');
             }}
           >
-            Account Notifications
-          </Link>
-          .
+            notifications
+          </Link>{' '}
+          under Account.
         </p>
       </div>
 

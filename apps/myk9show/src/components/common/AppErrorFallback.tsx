@@ -1,6 +1,8 @@
 import React from 'react';
 import { AlertCircle } from 'lucide-react';
 import { friendlyDbError } from '@/utils/friendlyDbError';
+import { isOfflinePageLoadError } from '@/utils/chunkLoadRecovery';
+import { NOT_DOWNLOADED_YET_DESCRIPTION, OFFLINE_TITLE } from '@/lib/offlineCopy';
 
 /** The whole-app error screen: what failed, and what to do. */
 export const AppErrorFallback = ({
@@ -10,6 +12,7 @@ export const AppErrorFallback = ({
   error: Error | null;
   resetErrorBoundary: () => void;
 }) => {
+  const offline = isOfflinePageLoadError(error);
   const message = React.useMemo(
     () =>
       friendlyDbError(error, 'Try again, or go to Home. If it keeps happening, restart the app.'),
@@ -23,8 +26,12 @@ export const AppErrorFallback = ({
           <div className="p-3 bg-destructive/10 rounded-full mb-4">
             <AlertCircle className="h-10 w-10 text-destructive" />
           </div>
-          <h2 className="text-2xl font-bold mb-2">We couldn&apos;t show this page</h2>
-          <p className="text-muted-foreground mb-4">{message}</p>
+          <h2 className="text-2xl font-bold mb-2">
+            {offline ? OFFLINE_TITLE : "We couldn't show this page"}
+          </h2>
+          <p className="text-muted-foreground mb-4">
+            {offline ? NOT_DOWNLOADED_YET_DESCRIPTION : message}
+          </p>
           <div className="flex gap-4">
             <button
               onClick={resetErrorBoundary}

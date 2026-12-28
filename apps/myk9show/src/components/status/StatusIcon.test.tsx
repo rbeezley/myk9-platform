@@ -68,8 +68,10 @@ describe('status icon grammar', () => {
       </>
     );
 
-    expect(screen.getAllByRole('img', { name: 'Completed' })).toHaveLength(3);
-    for (const icon of screen.getAllByRole('img', { name: 'Completed' })) {
+    // An entry that has run reads "Scored"; a class or trial still "Completed" (MYK9-3706).
+    const icons = screen.getAllByRole('img', { name: /^(Scored|Completed)$/ });
+    expect(icons).toHaveLength(3);
+    for (const icon of icons) {
       expect(icon).toHaveAttribute('data-shape', 'complete');
     }
   });

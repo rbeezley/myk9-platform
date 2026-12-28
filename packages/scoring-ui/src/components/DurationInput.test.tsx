@@ -97,6 +97,14 @@ describe('DurationInput', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('Must be between 3:00 and 5:00.');
   });
 
+  it('names only the ceiling for a ceiling-only range (MYK9-3682)', () => {
+    render(<Harness kind="max" range={{ low: 1, high: 180 }} />);
+    fireEvent.change(field(), { target: { value: '4' } });
+    expect(screen.getByRole('alert')).toHaveTextContent('Must be 3:00 or less.');
+    fireEvent.change(field(), { target: { value: '0' } });
+    expect(screen.getByRole('alert')).toHaveTextContent('Must be more than zero.');
+  });
+
   it('describes the field by its live line', () => {
     render(<Harness />);
     fireEvent.change(field(), { target: { value: '125' } });

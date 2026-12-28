@@ -81,6 +81,8 @@ export interface LevelInfo {
   isSelected: boolean;
   isAlreadyEntered: boolean;
   requiresJumpHeight?: boolean | undefined;
+  /** MYK9-3686: why this class cannot go with one the dog already holds in this trial. */
+  conflictReason?: string | undefined;
   /** True when the judge-day capacity for this class is exhausted */
   isJudgeDayFull?: boolean | undefined;
   /** True when either judge-day or per-class capacity is exhausted */

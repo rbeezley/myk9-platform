@@ -319,6 +319,24 @@ describe('describeRefusedLines: which dog, which class, nothing charged', () => 
     );
   });
 
+  it('says the ASCA rule, not a full class, for a Level C refusal (MYK9-3686)', () => {
+    const asca: RefusedCartLine = {
+      ...zivaFull,
+      allow_waitlist: true,
+      denial_reason: 'asca level c',
+    };
+    expect(describeRefusedLines([asca], items)).toBe(
+      "ASCA does not allow a Level C class with another level in the same trial, so Ziva can't be entered in Novice Container and nothing was charged. Remove Ziva from Novice Container to continue."
+    );
+    const rex: RefusedCartLine = { ...zivaFull, cart_item_id: 'item-rex' };
+    expect(describeRefusedLines([asca, { ...rex, denial_reason: 'asca level c' }], items)).toBe(
+      'ASCA does not allow a Level C class with another level in the same trial, which rules out Ziva in Novice Container, Rex in Advanced Interior. Nothing was charged. Remove them from your entry to continue.'
+    );
+    expect(describeRefusedLines([asca, { ...rex, allow_waitlist: true }], items)).toBe(
+      'Spots just filled for Rex in Advanced Interior. ASCA does not allow a Level C class with another level in the same trial, which rules out Ziva in Novice Container. Nothing was charged. Your entry shows which can join a wait list; remove the others to continue.'
+    );
+  });
+
   it('still reads when the names are missing', () => {
     expect(describeRefusedLines([zivaFull], [])).toBe(
       'The class just filled, so nothing was charged. Remove your dog from the class to continue.'

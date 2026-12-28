@@ -24,6 +24,13 @@ const OPEN_MY_SHOWS = { label: 'Open My Shows', to: '/exhibitor/entries' };
 
 export const WHATS_NEW_ENTRIES: readonly WhatsNewEntry[] = [
   {
+    id: 'secretary-code-sheet',
+    date: '2026-12-27',
+    audience: 'secretary',
+    title: 'Print every access code on one page',
+    body: 'In Show tools, open Access codes and choose Print code sheet for the judge and staff codes together.',
+  },
+  {
     id: 'secretary-welcome-tour',
     date: '2026-12-25',
     audience: 'secretary',

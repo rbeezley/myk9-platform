@@ -428,7 +428,7 @@ describe('ShowManagementShell', () => {
   it.each([
     [
       'Show Desk to Entry Forms',
-      '/shows/show-1?focus=class-t4&day=2026-11-14',
+      '/shows/show-1?focus=class-t4&pick=class-t4&day=2026-11-14',
       'Entry Forms',
       '/shows/show-1/entries?class=class-t4',
     ],
@@ -436,7 +436,7 @@ describe('ShowManagementShell', () => {
       'Entry Forms to Show Desk',
       '/shows/show-1/entries?class=class-t4',
       'Show Desk',
-      '/shows/show-1?focus=class-t4',
+      '/shows/show-1?focus=class-t4&pick=class-t4',
     ],
   ])('carries a non-first class across tabs: %s', (_name, from, tab, expected) => {
     const section = new URL(from, 'http://x').pathname.split('/')[3];
@@ -445,9 +445,19 @@ describe('ShowManagementShell', () => {
     expect(screen.getByTestId('probe-url')).toHaveTextContent(expected);
   });
 
+  // MYK9-3687: Show Desk writes `focus` for a default class too; only `pick` is the secretary's.
+  it.each([
+    ['a default focus', '/shows/show-1?focus=class-t4&anchor=class-t4'],
+    ['a pick the focus has moved off', '/shows/show-1?focus=class-t4&pick=class-t9'],
+  ])('does not filter Entry Forms to %s', (_name, from) => {
+    renderShell({}, from, <LocationProbe />);
+    fireEvent.click(screen.getByRole('tab', { name: /^Entry Forms/ }));
+    expect(screen.getByTestId('probe-url')).toHaveTextContent(/^\/shows\/show-1\/entries$/);
+  });
+
   // MYK9-2693: Finish lists no classes, so a class never rides into it.
   it('carries no class into Finish', () => {
-    renderShell({}, '/shows/show-1?focus=class-t4', <LocationProbe />);
+    renderShell({}, '/shows/show-1?focus=class-t4&pick=class-t4', <LocationProbe />);
     fireEvent.click(screen.getByRole('tab', { name: /^Finish/ }));
     expect(screen.getByTestId('probe-url')).toHaveTextContent(/^\/shows\/show-1\/results$/);
   });

@@ -15,6 +15,7 @@ import {
   LOOKS_FULL_ON_DEVICE,
   type AvailabilityLookup,
 } from './ClassSelectionStep.fullChoice';
+import { withAscaLevelCConflicts } from './ClassSelectionStep.levelConflict';
 import { buildFullChipReason, filledByThisEntryReason } from './ClassSelectionStep.fullReason';
 import { getRegistrationPrerequisite } from './registrationPrerequisite';
 import { isOwnDog } from '@/features/registration/ownAddressNeeded';
@@ -33,6 +34,8 @@ export interface EnrichContext {
   ownerAddressWarnOnly: boolean;
   secretaryContact: string | null | undefined;
   getExistingEntry: (dogId: string, classId: string) => unknown;
+  /** MYK9-3686: a wait-list place or draw request, which holds a class without an entry. */
+  isWaitingOrDrawn: (dogId: string, classId: string) => boolean;
   getReEntryBlockReason: (dogId: string, classId: string) => string | null;
 }
 
@@ -57,7 +60,7 @@ export function enrichElementGroups(
     warnOnly: ctx.ownerAddressWarnOnly,
   });
 
-  return groups.map(group => ({
+  const enriched = groups.map(group => ({
     ...group,
     levels: group.levels.map(l => {
       const avail = ctx.availabilityOf(dogId, l.classId);
@@ -109,4 +112,7 @@ export function enrichElementGroups(
       };
     }),
   }));
+  return withAscaLevelCConflicts(trial.registryId, enriched, classId =>
+    ctx.isWaitingOrDrawn(dogId, classId)
+  );
 }

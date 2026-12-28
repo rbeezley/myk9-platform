@@ -48,17 +48,10 @@ const CLUBS = [
   { id: 'c2', name: 'Other Dog Club', address: { city: 'Boise', state: 'ID' } },
 ];
 
-vi.mock('@/store/clubStore', () => {
-  const useClubStore = Object.assign(
-    vi.fn(() => ({
-      clubs: CLUBS,
-      loadClubs: vi.fn().mockResolvedValue(undefined),
-      syncClubs: vi.fn(),
-    })),
-    { getState: () => ({ clubs: CLUBS }) }
-  );
-  return { useClubStore };
-});
+vi.mock('@/store/clubStore', () => ({
+  useClubStore: (selector: (s: unknown) => unknown) =>
+    selector({ clubs: CLUBS, ensureClubsReady: vi.fn().mockResolvedValue(undefined) }),
+}));
 vi.mock('@/store/userStore', () => ({
   useUserStore: vi.fn(() => ({ people: [], loadPeople: vi.fn(), loadUsers: vi.fn() })),
 }));

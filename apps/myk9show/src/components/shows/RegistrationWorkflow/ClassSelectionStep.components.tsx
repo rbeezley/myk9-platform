@@ -260,6 +260,7 @@ export const ElementCard: React.FC<ElementCardProps> = ({
           isClassClosed={cls.isClassClosed}
           classClosedReason={cls.classClosedReason}
           fullReason={cls.fullReason}
+          conflictReason={cls.conflictReason}
           // MYK9-3160: a class with a fee of its own shows that; the rest show the element's.
           fee={cls.fee ?? fee}
           cartBlockedReason={cartBlockedReason}

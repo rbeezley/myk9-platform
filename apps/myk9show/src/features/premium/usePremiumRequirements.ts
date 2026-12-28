@@ -252,7 +252,7 @@ export function usePremiumRequirements(
     : resolveConfiguredRegistryId(show.organization);
   const isOnline = useIsOnline();
   const officials = useShowOfficials(enabled ? show.id : undefined);
-  // The same query the Personnel tab's committee editor runs, so an edit there refreshes this.
+  // The same query the Officials tab's committee editor runs, so an edit there refreshes this.
   const committee = useQuery({
     queryKey: [COMMITTEE_QUERY_KEY, 'effective', show.id],
     queryFn: async () => {

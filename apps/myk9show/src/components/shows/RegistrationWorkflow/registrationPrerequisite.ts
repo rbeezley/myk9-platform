@@ -3,6 +3,7 @@ import {
   isConformationPuppyClass,
   resolveDogIdentityForOrganization,
 } from '@/features/dogs/identity';
+import { registryRequiresNumberToEnter } from '@/features/registries';
 
 interface RegistrationPrerequisiteInput {
   registrations: readonly Registration[] | null | undefined;
@@ -47,7 +48,7 @@ export function getRegistrationPrerequisite({
   }
 
   const identity = resolveDogIdentityForOrganization(registrations, registryId);
-  if (identity.registrationNumber) {
+  if (identity.registrationNumber || !registryRequiresNumberToEnter(registryId)) {
     return { allowed: true, puppyException: false, message: null };
   }
 

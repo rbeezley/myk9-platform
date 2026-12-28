@@ -195,7 +195,6 @@ describe('ClassSelectionStep "Add required registration" registry (MYK9-3009)', 
   it.each([
     ['AKC', ['UKC', 'ASCA'], 'AKC (American Kennel Club)'],
     ['UKC', ['AKC', 'ASCA'], 'UKC (United Kennel Club)'],
-    ['ASCA', ['AKC', 'UKC'], 'ASCA (Australian Shepherd Club of America)'],
   ])('opens the panel on the %s trial registry', async (registryId, held, label) => {
     setupStepMocks({ registryId, held });
     const { user } = renderStep({ workflowMode: 'exhibitor' });
@@ -203,6 +202,17 @@ describe('ClassSelectionStep "Add required registration" registry (MYK9-3009)', 
     expect(
       await screen.findByRole('combobox', { name: /Registration Organization/ })
     ).toHaveTextContent(label);
+  });
+
+  it('requires no registration for an ASCA trial (MYK9-3684)', async () => {
+    setupStepMocks({ registryId: 'ASCA', held: ['AKC', 'UKC'] });
+    renderStep({ workflowMode: 'exhibitor' });
+    // The class cards are up, and nothing asks for a number.
+    expect((await screen.findAllByText(/Interior/)).length).toBeGreaterThan(0);
+    expect(
+      screen.queryByRole('button', { name: 'Add required registration' })
+    ).not.toBeInTheDocument();
+    expect(screen.queryByTestId('dog-readiness-note')).not.toBeInTheDocument();
   });
 
   it('opens the same panel from the readiness note on the dog tab (MYK9-3093)', async () => {

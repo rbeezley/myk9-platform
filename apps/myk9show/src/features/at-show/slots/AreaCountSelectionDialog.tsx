@@ -12,6 +12,8 @@ import type { AreaCountSelectionDialogProps } from '@myk9/ringside';
 import { Layers } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { replicatedClassesTable } from '@/services/replication';
+import { areaCountUpdates } from '@/services/replication/areaTimeTotal';
+import { isRuleCurrent } from '@/services/replication/resolveClassTimeLimitRules';
 import { ClassDialogShell } from './ClassDialogShell';
 
 export const AreaCountSelectionDialog: React.FC<AreaCountSelectionDialogProps> = ({
@@ -34,7 +36,13 @@ export const AreaCountSelectionDialog: React.FC<AreaCountSelectionDialogProps> =
     setError(null);
     setSavingCount(count);
     try {
-      await replicatedClassesTable.updateClass(classData.id, { areaCount: count });
+      const cls = await replicatedClassesTable.get(classData.id);
+      const total =
+        cls && isRuleCurrent(cls.timeLimitRule, cls) ? cls.timeLimitRule.areaTotal : undefined;
+      await replicatedClassesTable.updateClass(
+        classData.id,
+        cls ? areaCountUpdates(cls, count, total) : { areaCount: count }
+      );
       onSave(count);
     } catch {
       setError("Couldn't save the area count on this device. Try again.");

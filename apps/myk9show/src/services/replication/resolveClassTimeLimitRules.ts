@@ -14,6 +14,7 @@ import { logger } from '@/utils/logger';
 import { getTrialRegistry } from '@/features/registries';
 import type { ClassTrialRow } from './resolveClassTrials';
 import type { ClassLookupRows } from './classLookupRows';
+import { sharesTimeAcrossAreas } from './areaTimeTotal';
 
 /**
  * A resolved rule. `forElement`/`forLevel` record which class configuration it was
@@ -26,6 +27,8 @@ export interface TimeLimitRule {
   max?: number | undefined;
   /** False when the rulebook withholds the 30-second warning (AKC Master; MYK9-1102). */
   thirtySecondWarning?: boolean | undefined;
+  /** The most all areas may add up to, where they share one total (MYK9-3692). */
+  areaTotal?: number | undefined;
   /**
    * The rest of the rule, for the ringside Requirements dialog offline
    * (MYK9-1100). Absent on a rule cached before it was added.
@@ -189,8 +192,12 @@ export async function resolveTimeLimitRulesForClassRows(
   const byClassId = new Map<string, TimeLimitRule>();
   for (const row of withTrial) {
     const registry = getTrialRegistry(trialById.get(row.trial_id as string)).id;
+    const limits = limitsByKey.get(key(registry, row.element, row.level));
     byClassId.set(row.id, {
-      ...limitsByKey.get(key(registry, row.element, row.level)),
+      ...limits,
+      ...(sharesTimeAcrossAreas(registry, row.element, row.level) && {
+        areaTotal: limits?.fixed ?? limits?.max,
+      }),
       forElement: row.element ?? null,
       forLevel: row.level ?? null,
     });

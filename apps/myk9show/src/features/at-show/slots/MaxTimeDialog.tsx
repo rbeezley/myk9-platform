@@ -28,6 +28,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { replicatedClassesTable } from '@/services/replication';
+import { areaTimeTotalSeconds } from '@/services/replication/areaTimeTotal';
 import { handleOpenChange } from './dialogHelpers';
 import { AREA_TIME_FIELDS, maxTimeAreaCount, toMinutesSeconds } from './maxTimeInput';
 import { maxTimeRangeForClass, useMaxTimeRange } from './maxTimeRule';
@@ -68,6 +69,7 @@ const MaxTimeForm: React.FC<MaxTimeDialogProps> = ({
   const loadedRange = useMaxTimeRange(classData.id);
   const known = typeof loadedRange === 'object' && loadedRange !== null ? loadedRange : null;
   const fixedTime = known?.fixed;
+  const classIds = [classData.id, ...(classData.pairedClassId ? [classData.pairedClassId] : [])];
   const setAreaValue = (area: number, value: string) =>
     setValues(current => current.map((v, i) => (i === area ? value : v)));
 
@@ -107,7 +109,23 @@ const MaxTimeForm: React.FC<MaxTimeDialogProps> = ({
       );
       return null;
     }
-    return Object.fromEntries(seconds.map((s, area) => [AREA_TIME_FIELDS[area], s]));
+    const updates = Object.fromEntries(seconds.map((s, area) => [AREA_TIME_FIELDS[area], s]));
+    if (range.areaTotal && (await overAreaTotal(updates, range.areaTotal))) {
+      setError(
+        `Both areas together can be at most ${toMinutesSeconds(range.areaTotal)}. Lower one of the times.`
+      );
+      return null;
+    }
+    return updates;
+  };
+
+  /** Whether either class would hold area times adding up past the shared total. */
+  const overAreaTotal = async (updates: Record<string, number>, total: number) => {
+    for (const classId of classIds) {
+      const cls = await replicatedClassesTable.get(classId);
+      if (cls && areaTimeTotalSeconds({ ...cls, ...updates }) > total) return true;
+    }
+    return false;
   };
 
   const save = async () => {
@@ -116,10 +134,6 @@ const MaxTimeForm: React.FC<MaxTimeDialogProps> = ({
     try {
       const updates = await checkedUpdates();
       if (!updates) return;
-      const classIds = [
-        classData.id,
-        ...(classData.pairedClassId ? [classData.pairedClassId] : []),
-      ];
       for (const classId of classIds) {
         await replicatedClassesTable.updateClass(classId, updates);
       }
@@ -153,6 +167,11 @@ const MaxTimeForm: React.FC<MaxTimeDialogProps> = ({
             void save();
           }}
         >
+          {known?.areaTotal && areaCount > 1 && (
+            <p className="text-sm text-muted-foreground">
+              Both areas together: up to {toMinutesSeconds(known.areaTotal)}
+            </p>
+          )}
           {fixedTime ? (
             <p className="text-base">
               Set by the rulebook: <strong>{toMinutesSeconds(fixedTime)}</strong>

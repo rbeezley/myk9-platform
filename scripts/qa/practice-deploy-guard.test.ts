@@ -114,6 +114,23 @@ describe('checkPracticeServices', () => {
     expect(await checkPracticeServices(env(), services({}))).toEqual([]);
   });
 
+  it('shows each credential to its own service and no other', async () => {
+    const answer = services({});
+    const sent: [string, unknown][] = [];
+    await checkPracticeServices(env(), async (url, init) => {
+      sent.push([String(url), init?.headers]);
+      return answer(url);
+    });
+
+    expect(sent).toEqual([
+      [`https://${DEV_REF}.supabase.co/auth/v1/settings`, { apikey: env().VITE_SUPABASE_ANON_KEY }],
+      [
+        'https://api.stripe.com/v1/prices/price_test',
+        { Authorization: `Bearer ${env().STRIPE_TEST_SECRET_KEY}` },
+      ],
+    ]);
+  });
+
   it.each([
     ['a key the development project does not accept', env(), services({ keyAccepted: false })],
     ['a live price', env(), services({ prices: { price_test: true } })],

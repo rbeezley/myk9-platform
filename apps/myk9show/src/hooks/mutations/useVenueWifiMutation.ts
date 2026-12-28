@@ -22,16 +22,19 @@ export function useVenueWifiMutation() {
   return useMutation({
     networkMode: 'always',
     mutationFn: async ({ showId, network, password }: VenueWifiUpdate) => {
-      const { error } = await supabase
+      const { data, error } = await supabase
         .from('shows')
         .update({
           venue_wifi_network: network || null,
           venue_wifi_password: password || null,
           updated_at: new Date().toISOString(),
         })
-        .eq('id', showId);
+        .eq('id', showId)
+        .select('id');
 
       if (error) throw error;
+      // A permission refusal can come back as success with no row changed.
+      if (data?.length !== 1) throw new Error('The Wi-Fi info was not saved');
     },
     onSuccess: (_, { showId }) => {
       queryClient.invalidateQueries({ queryKey: showQueryKeys.detail(showId) });

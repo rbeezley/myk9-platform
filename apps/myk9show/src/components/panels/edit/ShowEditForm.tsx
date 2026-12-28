@@ -55,6 +55,18 @@ interface ShowEditFormProps {
   onPremiumEditedChange?: ((edited: boolean) => void) | undefined;
 }
 
+/** The entry dates this form has changed: a card saved with them is checked against them. */
+function changedEntryWindow(data: ShowEditFormData, saved: ShowEditFormData | undefined) {
+  const changed = (key: 'entryOpenDate' | 'entryOpenTime' | 'entryCloseDate' | 'entryCloseTime') =>
+    saved && data[key] !== saved[key] ? data[key] || undefined : undefined;
+  return {
+    entryOpenDate: changed('entryOpenDate'),
+    entryOpenTime: changed('entryOpenTime'),
+    entryCloseDate: changed('entryCloseDate'),
+    entryCloseTime: changed('entryCloseTime'),
+  };
+}
+
 export const ShowEditForm: React.FC<ShowEditFormProps> = ({
   sectionRequest,
   onSectionRequestHandled,
@@ -216,6 +228,7 @@ export const ShowEditForm: React.FC<ShowEditFormProps> = ({
 
         <ShowEditWaitlistTab
           showId={typeof data.id === 'string' && data.id.length > 0 ? data.id : undefined}
+          draftWindow={changedEntryWindow(data, savedFormData)}
         />
 
         <ShowEditPremiumTab

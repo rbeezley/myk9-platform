@@ -8,7 +8,7 @@
  * Edit show's Save Changes writes it (never on blur, which cut into keyboard entry of the time,
  * Codex PR 5303 r11), and only its two columns.
  */
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -86,6 +86,10 @@ export function DrawPeriodField({
     dirty: !locked && (dirty || badInput || badTime),
     label: 'Draw period',
     problem,
+    proposes: useMemo(
+      () => ({ drawPeriod: { closeDate: date, closeTime: shownTime } }),
+      [date, shownTime]
+    ),
     save: () => save.mutateAsync({ date, time: shownTime }),
   });
 

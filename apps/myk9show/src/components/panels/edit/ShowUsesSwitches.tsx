@@ -67,8 +67,9 @@ export function ShowUsesSwitches({ showId }: { showId: string }) {
   const show = useShowStore(state => state.shows.find(candidate => candidate.id === showId));
   const updateShow = useShowStore(state => state.updateShow);
   const settings = useShowSettings(showId);
-  const updateCheckin = useUpdateShowCheckin();
-  const updatePrivacy = useUpdateShowResultsPrivacy();
+  // Saved by the panel's Save: offline must fail it, not leave it waiting for a connection.
+  const updateCheckin = useUpdateShowCheckin({ networkMode: 'always' });
+  const updatePrivacy = useUpdateShowResultsPrivacy({ networkMode: 'always' });
   // Offline, or online with Supabase unreachable (MYK9-864): the settings writes cannot land.
   const browserOnline = useIsOnline();
   const serverReachable = useServerReachable();

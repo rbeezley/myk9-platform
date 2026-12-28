@@ -37,6 +37,12 @@ function renderField(stored: DrawHeldSettings = empty) {
 
 const saveButton = () => screen.getByRole('button', { name: 'Save Changes' });
 
+/** The panel leaves Save on and refuses the click, writing nothing. */
+function expectSaveRefused() {
+  fireEvent.click(saveButton());
+  expect(mockUpdate).not.toHaveBeenCalled();
+}
+
 describe('drawHeldProblem (MYK9-3071)', () => {
   it('needs a day for a time and keeps the place within 200 characters', () => {
     expect(drawHeldProblem(null, null, '')).toBeNull();
@@ -112,7 +118,7 @@ describe('DrawHeldField (MYK9-3071)', () => {
   it('refuses a place over 200 characters', () => {
     renderField();
     fireEvent.change(screen.getByLabelText('Draw place'), { target: { value: 'x'.repeat(201) } });
-    expect(saveButton()).toBeDisabled();
+    expectSaveRefused();
     expect(screen.getByRole('alert')).toHaveTextContent(/200 characters/);
   });
 
@@ -131,10 +137,10 @@ describe('DrawHeldField (MYK9-3071)', () => {
     // A half-typed time reads as empty with badInput.
     Object.defineProperty(time, 'validity', { value: { badInput: true }, configurable: true });
     fireEvent.change(time, { target: { value: '' } });
-    expect(saveButton()).toBeDisabled();
+    expectSaveRefused();
     // Editing the day (valid) must not clear the time's problem.
     fireEvent.change(day, { target: { value: '2027-03-03' } });
-    expect(saveButton()).toBeDisabled();
+    expectSaveRefused();
     expect(screen.getByRole('alert')).toHaveTextContent(/whole date and time/);
   });
 

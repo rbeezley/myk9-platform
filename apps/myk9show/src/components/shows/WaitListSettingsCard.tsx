@@ -7,7 +7,7 @@
  * The read lives in `waitListSettingsQuery.ts`, shared with the offer dialog.
  */
 
-import { useState, useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -36,15 +36,24 @@ import { useStagedCard } from '@/components/panels/edit/stagedCards';
 // Types
 // ---------------------------------------------------------------------------
 
+export interface DraftEntryWindow {
+  entryOpenDate?: string | undefined;
+  entryOpenTime?: string | undefined;
+  entryCloseDate?: string | undefined;
+  entryCloseTime?: string | undefined;
+}
+
 interface WaitListSettingsCardProps {
   showId: string;
+  /** Entry dates changed on the same page and not saved yet (MYK9-3697). */
+  draftWindow?: DraftEntryWindow | undefined;
 }
 
 // ---------------------------------------------------------------------------
 // Component
 // ---------------------------------------------------------------------------
 
-export function WaitListSettingsCard({ showId }: WaitListSettingsCardProps) {
+export function WaitListSettingsCard({ showId, draftWindow }: WaitListSettingsCardProps) {
   const { data, isLoading, isError: loadFailed } = useQuery(waitListSettingsQueryOptions(showId));
 
   const [form, setForm] = useState<WaitListShowConfig>({
@@ -113,8 +122,8 @@ export function WaitListSettingsCard({ showId }: WaitListSettingsCardProps) {
 
   const strategy = form.mailInStrategy;
   // Entries close as stored: the Edit show panel can move it while this card is open.
-  const entryCloseDate = data?.config.entryCloseDate ?? null;
-  const entryCloseTime = data?.config.entryCloseTime ?? null;
+  const entryCloseDate = draftWindow?.entryCloseDate ?? data?.config.entryCloseDate ?? null;
+  const entryCloseTime = draftWindow?.entryCloseTime ?? data?.config.entryCloseTime ?? null;
   const limitInvalid =
     form.waitlistLimit !== null &&
     (!Number.isInteger(form.waitlistLimit) || form.waitlistLimit < 1);
@@ -131,6 +140,7 @@ export function WaitListSettingsCard({ showId }: WaitListSettingsCardProps) {
   // `touched` keeps the legacy "deadline" case above from reading as a change to save.
   const { cardRef } = useStagedCard({
     dirty: touched && hasChanges,
+    proposes: useMemo(() => ({ entryMethod }), [entryMethod]),
     label: 'Waitlist Settings',
     problem: limitInvalid
       ? 'Enter a waitlist size of 1 or more, or leave it blank.'
@@ -207,7 +217,7 @@ export function WaitListSettingsCard({ showId }: WaitListSettingsCardProps) {
           </div>
 
           {data?.entryMethod === 'random_draw' && (
-            <DrawSettingsFields showId={showId} data={data} />
+            <DrawSettingsFields showId={showId} data={data} draftWindow={draftWindow} />
           )}
 
           {/* The show-wide waitlist switch (MYK9-1019) */}

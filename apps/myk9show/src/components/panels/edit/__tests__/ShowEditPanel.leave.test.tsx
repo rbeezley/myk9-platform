@@ -90,6 +90,19 @@ describe('one Save Changes (MYK9-3697)', () => {
     expect(onSave).not.toHaveBeenCalled();
   });
 
+  it('holds the form still while the writes run, so nothing typed misses the Save', async () => {
+    let finish = () => {};
+    saveWifi.mockReturnValue(new Promise<void>(resolve => (finish = resolve)));
+    const { user, calls } = renderPanel();
+    const network = screen.getByLabelText('Network Name');
+    await user.type(network, 'ClubWiFi');
+    expect(network.closest('[inert]')).toBeNull();
+    await user.click(save());
+    await waitFor(() => expect(network.closest('[inert]')).not.toBeNull());
+    finish();
+    await waitFor(() => expect(calls).toEqual(['close']));
+  });
+
   it('stays open, keeping the typing, when a card does not save', async () => {
     saveWifi.mockRejectedValue(new Error('offline'));
     const { user, calls } = renderPanel();

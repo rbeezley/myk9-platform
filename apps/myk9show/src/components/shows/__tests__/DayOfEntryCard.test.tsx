@@ -213,7 +213,8 @@ describe('DayOfEntryCard', () => {
     await userEvent.type(field, '2027-03-06');
     await userEvent.tab();
     expect(await screen.findByText(/has to end before the first trial day/)).toBeInTheDocument();
-    expect(mockUpdate).not.toHaveBeenCalledWith({ early_discount_ends_on: '2027-03-06' });
+    fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
+    expect(mockUpdate).not.toHaveBeenCalled();
   });
 
   it('refuses a date after the first trial and says so, without saving (MYK9-3085)', async () => {
@@ -227,7 +228,8 @@ describe('DayOfEntryCard', () => {
     await userEvent.type(field, '2027-03-09');
     await userEvent.tab();
     expect(await screen.findByText(/has to end before the first trial day/)).toBeInTheDocument();
-    expect(mockUpdate).not.toHaveBeenCalledWith({ early_discount_ends_on: '2027-03-09' });
+    fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
+    expect(mockUpdate).not.toHaveBeenCalled();
 
     // Switching off removes the field and its message; switching back on starts clean.
     const toggle = screen.getByRole('switch', { name: SWITCH });

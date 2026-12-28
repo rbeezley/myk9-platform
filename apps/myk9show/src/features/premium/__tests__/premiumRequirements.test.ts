@@ -222,7 +222,7 @@ describe('missingPremiumFacts (MYK9-2053)', () => {
     });
   });
 
-  it('sends the committee row to the show Personnel tab when the show has its own committee', () => {
+  it('sends the committee row to the show Officials tab when the show has its own committee', () => {
     const [item] = missingPremiumFacts({ ...completeFacts(), committee: [] }, 'AKC', {
       ...targets,
       committeeSource: 'show',
@@ -415,7 +415,7 @@ describe('ASCA club-template and contact facts (MYK9-2286)', () => {
       ['chairContact', '/shows/show-1?edit=true&editTab=personnel'],
     ]);
     expect(items[0]!.message).toBe(
-      'ASCA requires a phone or email for the Trial Secretary. It comes from their own profile, so ask them to add one, or choose another Secretary in Edit show, under Personnel.'
+      'ASCA requires a phone or email for the Trial Secretary. It comes from their own profile, so ask them to add one, or choose another Secretary in Edit show, under Officials.'
     );
   });
 

@@ -11,7 +11,7 @@ import { render, screen } from '@/test/utils/testUtils';
 import { createDebouncedPersistStorage, WIZARD_PERSIST_DEBOUNCE_MS } from '@/store/wizardStorage';
 
 vi.mock('@/store/clubStore', () => {
-  const state = { clubs: [], loadClubs: vi.fn().mockResolvedValue(undefined), syncClubs: vi.fn() };
+  const state = { clubs: [], ensureClubsReady: vi.fn().mockResolvedValue(undefined) };
   const useClubStore = Object.assign(
     (selector?: (s: typeof state) => unknown) => (selector ? selector(state) : state),
     { getState: () => state }

@@ -101,7 +101,9 @@ const MaxTimeForm: React.FC<MaxTimeDialogProps> = ({
     const seconds = parsed.map(p => (p.ok ? p.seconds : 0));
     if (seconds.some(s => s < range.low || s > range.high)) {
       setError(
-        `Max time for this class must be between ${toMinutesSeconds(range.low)} and ${toMinutesSeconds(range.high)}.`
+        range.low <= 1
+          ? `Max time for this class can be at most ${toMinutesSeconds(range.high)}.`
+          : `Max time for this class must be between ${toMinutesSeconds(range.low)} and ${toMinutesSeconds(range.high)}.`
       );
       return null;
     }

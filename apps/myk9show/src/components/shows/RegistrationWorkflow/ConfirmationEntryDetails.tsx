@@ -42,9 +42,12 @@ export function ConfirmationEntryDetails({
     const selection = classSelections.find(candidate => candidate.dogId === dogId);
     if (!dog || !selection) return null;
 
-    const trial = trials.find(candidate => candidate.id === selection.trialId);
     const dogClasses: DogClassDetails[] = selection.selectedClasses.map(selectedClass => {
       const classData = classes.find(candidate => candidate.id === selectedClass.classId);
+      // selection.trialId is only the last trial picked for this dog (MYK9-3669).
+      const trial = trials.find(
+        candidate => candidate.id === (classData?.trialId || selection.trialId)
+      );
       return {
         className: classData?.className || 'Unknown Class',
         classNumber: classData?.classNumber || '',

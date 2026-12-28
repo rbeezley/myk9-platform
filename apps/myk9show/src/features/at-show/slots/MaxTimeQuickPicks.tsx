@@ -17,7 +17,10 @@ export function MaxTimeQuickPicks({
   return (
     <div className="space-y-2">
       <p className="text-sm text-muted-foreground">
-        Allowed: {toMinutesSeconds(low)} to {toMinutesSeconds(high)}
+        Allowed:{' '}
+        {low <= 1
+          ? `up to ${toMinutesSeconds(high)}`
+          : `${toMinutesSeconds(low)} to ${toMinutesSeconds(high)}`}
       </p>
       <div className="flex flex-wrap gap-2" role="group" aria-label="Quick max times">
         {quickPickTimes(low, high).map(seconds => (

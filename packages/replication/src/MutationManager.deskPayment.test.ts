@@ -34,6 +34,7 @@ describe('MutationManager: offline desk payments (MYK9-2479)', () => {
   let rpcAnswers: Array<{ data: unknown; error: unknown; status: number }>;
   const sent: Array<Record<string, unknown>> = [];
   let getCurrentUserId: Mock<() => Promise<string | null>>;
+  const managers: MutationManager[] = [];
 
   function build() {
     const supabase = {
@@ -50,7 +51,7 @@ describe('MutationManager: offline desk payments (MYK9-2479)', () => {
         }),
       },
     };
-    return new MutationManager(supabase as never, {
+    const manager = new MutationManager(supabase as never, {
       logger: createLogger(),
       getCurrentUserId,
       getCachedUserId: () => persisted,
@@ -59,6 +60,8 @@ describe('MutationManager: offline desk payments (MYK9-2479)', () => {
         supabaseClient: supabase as never,
       }),
     });
+    managers.push(manager);
+    return manager;
   }
 
   beforeEach(async () => {
@@ -82,6 +85,9 @@ describe('MutationManager: offline desk payments (MYK9-2479)', () => {
   });
 
   afterEach(() => {
+    // MYK9-3664: a failed send leaves a retry timer. Left running, it fires in a later test and
+    // sends that test's queue alongside its own manager.
+    managers.splice(0).forEach(manager => manager.destroy());
     vi.restoreAllMocks();
   });
 
@@ -159,7 +165,8 @@ describe('MutationManager: offline desk payments (MYK9-2479)', () => {
       { p_entry: 'entry-1' },
       undefined,
       undefined,
-      { name: 'save_late_entry' }
+      { name: 'save_late_entry' },
+      false // no auto-upload: this test decides when each pass runs
     );
     await manager.queueMutationAsOwner(SECRETARY, {
       ...payment(),

@@ -97,7 +97,8 @@ function formatTimeRange(fixed: number | null, min: number | null, max: number |
     return mins === Math.floor(mins) ? `${mins} minutes` : `${mins.toFixed(1)} minutes`;
   }
   if (min != null && max != null) {
-    return `${min / 60}-${max / 60} minutes`;
+    // A floor of 1 second is a ceiling-only rule (ASCA, MYK9-3682).
+    return min <= 1 ? `Up to ${max / 60} minutes` : `${min / 60}-${max / 60} minutes`;
   }
   return '';
 }

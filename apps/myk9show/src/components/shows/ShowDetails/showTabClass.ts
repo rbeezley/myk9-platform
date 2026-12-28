@@ -5,6 +5,10 @@ import type { ShowTabId } from '@/routes/showManagementSections';
  * differently: Show Desk `focus`, Entry Forms `class`. Switching tabs copies it across so the tab
  * opens on the same class instead of its own default (MYK9-1996). Only the class travels; every
  * other param is the departing tab's own. Finish lists no classes (MYK9-2693), so none rides there.
+ *
+ * Show Desk also writes `focus` for the class it opens by default, so from there a class travels
+ * only when `pick` (the secretary's own click) names it too: a default must not filter Entry Forms
+ * to a class nobody chose (MYK9-3687). A class arriving on Show Desk was chosen, so it gets both.
  */
 const CLASS_PARAM: Partial<Record<ShowTabId, string>> = {
   overview: 'focus',
@@ -15,8 +19,10 @@ const CLASS_PARAM: Partial<Record<ShowTabId, string>> = {
 export function selectedClassOnTab(tab: ShowTabId, search: string): string | null {
   const param = CLASS_PARAM[tab];
   if (!param) return null;
-  const value = new URLSearchParams(search).get(param)?.trim();
+  const params = new URLSearchParams(search);
+  const value = params.get(param)?.trim();
   if (!value) return null;
+  if (tab === 'overview' && params.get('pick')?.trim() !== value) return null;
   const ids = value.split(',').filter(Boolean);
   return ids.length === 1 ? (ids[0] ?? null) : null;
 }
@@ -26,5 +32,7 @@ export function carriedClassSearch(from: ShowTabId, to: ShowTabId, search: strin
   const param = CLASS_PARAM[to];
   const classId = selectedClassOnTab(from, search);
   if (!param || !classId) return '';
-  return `?${new URLSearchParams({ [param]: classId }).toString()}`;
+  const next = new URLSearchParams({ [param]: classId });
+  if (to === 'overview') next.set('pick', classId);
+  return `?${next.toString()}`;
 }

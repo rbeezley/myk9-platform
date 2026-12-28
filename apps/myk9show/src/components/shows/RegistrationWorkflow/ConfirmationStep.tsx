@@ -109,12 +109,13 @@ export const ConfirmationStep: React.FC<ConfirmationStepProps> = ({
         const selection = receiptClassSelections.find((s: ClassSelectionData) => s.dogId === dogId);
         if (!dog || !selection) return null;
 
-        const trial = trials.find(t => t.id === selection.trialId);
         const dogClasses: DogClassDetails[] = selection.selectedClasses.map(sc => {
           const classData = classes.find(
             (c: { id: string; className?: string | undefined; classNumber?: string | undefined }) =>
               c.id === sc.classId
           );
+          // selection.trialId is only the last trial picked for this dog (MYK9-3669).
+          const trial = trials.find(t => t.id === (classData?.trialId || selection.trialId));
           return {
             className: classData?.className || 'Unknown Class',
             classNumber: classData?.classNumber || '',

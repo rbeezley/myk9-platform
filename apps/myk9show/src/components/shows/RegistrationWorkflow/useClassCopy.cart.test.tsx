@@ -60,6 +60,7 @@ const context = (): EnrichContext => ({
   ownerAddressWarnOnly: false,
   secretaryContact: undefined,
   getExistingEntry: () => undefined,
+  isWaitingOrDrawn: () => false,
   getReEntryBlockReason: () => null,
 });
 

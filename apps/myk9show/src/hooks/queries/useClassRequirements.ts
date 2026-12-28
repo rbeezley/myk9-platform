@@ -76,6 +76,8 @@ function formatTimeLimit(fixed: number | null, min: number | null, max: number |
     const minStr = formatTimeLimitSeconds(min) || '0:00';
     const maxStr = formatTimeLimitSeconds(max) || '0:00';
     if (min === max) return minStr;
+    // A floor of 1 second is a ceiling-only rule (ASCA, MYK9-3682).
+    if (min <= 1) return `Up to ${maxStr}`;
     return `${minStr}\u2013${maxStr}`;
   }
   if (min != null) return `${formatTimeLimitSeconds(min) || '0:00'}+`;

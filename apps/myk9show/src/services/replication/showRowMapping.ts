@@ -11,11 +11,22 @@ import { showUsesFromRow } from './showUsesColumns';
 
 type ShowRow = Database['public']['Tables']['shows']['Row'];
 
+/** MYK9-3675: a show downloads with its club's practice flag, so no screen has to look it up. */
+export const SHOW_SELECT = '*, club:clubs(is_demo)';
+
+/** A saved show from before the flag. An unsent edit is skipped: a download never rewrites it. */
+export function needsPracticeFlag(saved: { ok: boolean; rows: readonly ReplicatedShow[] }) {
+  return (
+    saved.ok && saved.rows.some(s => s.isPractice === undefined && s._syncStatus !== 'pending')
+  );
+}
+
 /**
  * Convert database row to app Show type
  */
 export function rowToShow(row: ShowRow): ReplicatedShow {
   const publishedFields = row as Record<string, unknown>;
+  const club = publishedFields.club as { is_demo?: boolean } | null | undefined;
 
   return {
     id: String(row.id),
@@ -42,6 +53,7 @@ export function rowToShow(row: ShowRow): ReplicatedShow {
     juniorHandlerFee: row.junior_handler_fee,
     startingArmbandNumber: row.starting_armband_number ?? 100,
     clubId: row.club_id ?? undefined,
+    isPractice: club === undefined ? undefined : club?.is_demo === true,
     maxEntriesPerDog: row.max_entries_per_dog ?? undefined,
     maxTotalEntries: row.max_total_entries ?? undefined,
     defaultJudgeDayCapacity: row.default_judge_day_capacity ?? 125,

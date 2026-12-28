@@ -553,7 +553,6 @@ export const mapReplicatedClubToSummaryRow = (club: ReplicatedClub): Record<stri
     logo_url: 'logoUrl',
     cover_image_url: 'coverImageUrl',
     accent_color: 'accentColor',
-    is_demo: 'isDemo',
   });
 
 export const mapReplicatedClubToDetailRow = (club: ReplicatedClub): Record<string, unknown> =>
@@ -567,7 +566,6 @@ export const mapReplicatedClubToDetailRow = (club: ReplicatedClub): Record<strin
     logo_url: 'logoUrl',
     cover_image_url: 'coverImageUrl',
     accent_color: 'accentColor',
-    is_demo: 'isDemo',
   });
 
 /**
@@ -677,6 +675,9 @@ export const mapReplicatedShowToDbRow = (
   } else {
     row.club = null;
   }
+
+  // MYK9-3675: the show row carries the flag itself, with or without the club replica.
+  if (show.isPractice) row.club = { ...(row.club as object | null), is_demo: true };
 
   // Attach trials array when provided
   if (options?.trials) {

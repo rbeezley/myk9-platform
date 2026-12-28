@@ -83,6 +83,7 @@ export function replicatedToShow(replicated: ReplicatedShow): Show {
       ? { startingArmbandNumber: replicated.startingArmbandNumber }
       : {}),
     clubId: replicated.clubId || '',
+    isPractice: replicated.isPractice,
     clubName: '', // Derived from club store
     clubAddress: '', // Derived from club store
     clubEmail: '', // Derived from club store
@@ -142,7 +143,7 @@ export function mergeShowData(replicated: ReplicatedShow, existing: Show | undef
     clubName: existing.clubName || '',
     clubAddress: existing.clubAddress || '',
     clubEmail: existing.clubEmail || '',
-    isPractice: existing.isPractice,
+    isPractice: base.isPractice ?? existing.isPractice,
     // assignedJudges populated by judge_assignments subscription — don't preserve stale local data
     stats: existing.stats || [],
   };
@@ -165,7 +166,6 @@ export function hydrateClubFields(show: Show, clubsById: Map<string, ReplicatedC
     logoUrl: show.logoUrl || club.logoUrl || '',
     coverImageUrl: show.coverImageUrl || club.coverImageUrl || '',
     accentColor: show.accentColor || club.accentColor || '',
-    isPractice: club.isDemo ?? show.isPractice,
   };
   if (
     next.clubName === show.clubName &&
@@ -173,8 +173,7 @@ export function hydrateClubFields(show: Show, clubsById: Map<string, ReplicatedC
     next.clubEmail === show.clubEmail &&
     next.logoUrl === show.logoUrl &&
     next.coverImageUrl === show.coverImageUrl &&
-    next.accentColor === show.accentColor &&
-    next.isPractice === show.isPractice
+    next.accentColor === show.accentColor
   ) {
     return show;
   }

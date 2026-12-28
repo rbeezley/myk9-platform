@@ -1,7 +1,6 @@
-import { useCallback, useMemo } from 'react';
+import { useMemo } from 'react';
 import { useAccountEnteredShowIds } from '@/hooks/queries/useAccountEnteredShowIds';
 import { useMyMemberClubIds } from '@/hooks/queries/useMyMemberClubIds';
-import { usePracticeClubIds } from '@/hooks/queries/usePracticeClubIds';
 import { useAuthContext } from '@/hooks/useAuthContext';
 import { useEntriesPersonId } from '@/hooks/useEntriesPersonId';
 import { canManageShowSurface } from '@/utils/roleScopes';
@@ -20,23 +19,13 @@ export function useDiscoverableShows<
 >(shows: T[]): T[] {
   const { userWithRoles, isSecretary, isAdmin, hasRole } = useAuthContext();
   const personId = useEntriesPersonId();
-  // A saved show whose club row has not arrived cannot say whether it is a practice one.
-  const unknown = !isAdmin && shows.some(show => show.clubId && show.isPractice === undefined);
-  const { ids: practiceClubIds, isLoading: askingClubs } = usePracticeClubIds(unknown);
-  const isPractice = useCallback(
-    (show: T) => show.isPractice ?? practiceClubIds.includes(show.clubId ?? ''),
-    [practiceClubIds]
-  );
   // Membership and entries are read only when there is a practice show to decide about.
-  const practicePersonId = !isAdmin && shows.some(isPractice) ? personId : null;
+  const practicePersonId = !isAdmin && shows.some(show => show.isPractice) ? personId : null;
   const memberClubIds = useMyMemberClubIds(practicePersonId);
   const enteredShowIds = useAccountEnteredShowIds(practicePersonId).all;
 
   return useMemo(() => {
-    // Held back until known, so a practice show never flashes into a list.
-    const isUnknown = (show: T) => askingClubs && !!show.clubId && show.isPractice === undefined;
-    if (!shows.some(show => show.status === 'draft' || isPractice(show) || isUnknown(show)))
-      return shows;
+    if (!shows.some(show => show.status === 'draft' || show.isPractice)) return shows;
     const belongsTo = (show: T) =>
       isAdmin ||
       enteredShowIds.includes(show.id) ||
@@ -49,7 +38,7 @@ export function useDiscoverableShows<
     // A draft is listed only for a viewer known to manage it: unresolved roles list none.
     return shows.filter(
       show =>
-        ((!isPractice(show) && !isUnknown(show)) || belongsTo(show)) &&
+        (!show.isPractice || belongsTo(show)) &&
         (show.status !== 'draft' ||
           canManageShowSurface({
             isSecretary,
@@ -59,15 +48,5 @@ export function useDiscoverableShows<
             clubId: show.clubId ?? undefined,
           }))
     );
-  }, [
-    shows,
-    userWithRoles,
-    isSecretary,
-    isAdmin,
-    hasRole,
-    memberClubIds,
-    enteredShowIds,
-    isPractice,
-    askingClubs,
-  ]);
+  }, [shows, userWithRoles, isSecretary, isAdmin, hasRole, memberClubIds, enteredShowIds]);
 }

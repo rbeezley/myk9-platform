@@ -3,7 +3,6 @@ import { renderHook } from '@testing-library/react';
 import { useDiscoverableShows } from './useDiscoverableShows';
 import { useAccountEnteredShowIds } from '@/hooks/queries/useAccountEnteredShowIds';
 import { useMyMemberClubIds } from '@/hooks/queries/useMyMemberClubIds';
-import { usePracticeClubIds } from '@/hooks/queries/usePracticeClubIds';
 import { useAuthContext } from '@/hooks/useAuthContext';
 import { ScopeType, UserRole } from '@/types/auth-types';
 
@@ -11,7 +10,6 @@ vi.mock('@/hooks/useAuthContext', () => ({ useAuthContext: vi.fn() }));
 vi.mock('@/hooks/useEntriesPersonId', () => ({ useEntriesPersonId: () => 'person-1' }));
 vi.mock('@/hooks/queries/useAccountEnteredShowIds', () => ({ useAccountEnteredShowIds: vi.fn() }));
 vi.mock('@/hooks/queries/useMyMemberClubIds', () => ({ useMyMemberClubIds: vi.fn() }));
-vi.mock('@/hooks/queries/usePracticeClubIds', () => ({ usePracticeClubIds: vi.fn() }));
 
 function inMyHistory({ entered = [] as string[], memberOf = [] as string[] } = {}) {
   vi.mocked(useAccountEnteredShowIds).mockReturnValue({
@@ -25,7 +23,6 @@ function inMyHistory({ entered = [] as string[], memberOf = [] as string[] } = {
 
 beforeEach(() => {
   inMyHistory();
-  vi.mocked(usePracticeClubIds).mockReturnValue({ ids: [], isLoading: false });
 });
 
 const shows = [
@@ -108,25 +105,5 @@ describe('useDiscoverableShows: practice shows (MYK9-3675)', () => {
     expect(listed()).toEqual(['real', 'practice']);
     inMyHistory();
     expect(listed([], true)).toEqual(['real', 'practice']);
-  });
-
-  it.each([
-    ['while the club is still being asked about', [], true, ['real']],
-    ['once the answer says practice club', ['practice-club'], false, ['real']],
-    ['as saved when the answer cannot be had', [], false, ['real', 'unsaved']],
-  ])('handles a show with no saved club row %s', (_name, ids, isLoading, expected) => {
-    vi.mocked(usePracticeClubIds).mockReturnValue({ ids, isLoading });
-    vi.mocked(useAuthContext).mockReturnValue({
-      userWithRoles: { scopes: [] },
-      isSecretary: false,
-      isAdmin: false,
-      hasRole: () => false,
-    } as unknown as ReturnType<typeof useAuthContext>);
-    const saved = [
-      { id: 'real', clubId: 'club-1', status: 'published' as const, isPractice: false },
-      { id: 'unsaved', clubId: 'practice-club', status: 'published' as const },
-    ];
-    const { result } = renderHook(() => useDiscoverableShows(saved));
-    expect(result.current.map(show => show.id)).toEqual(expected);
   });
 });

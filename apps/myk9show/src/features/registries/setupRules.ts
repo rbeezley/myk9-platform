@@ -16,15 +16,16 @@ export function getSetupSheet(
 }
 
 /**
- * The printed "Search area" cell for a class (MYK9-1738), so ringside and the secretary panel
- * show exactly what the cheat sheet prints. Takes the class's own labels ("Handler
- * Discrimination", "Novice A") and returns null when the sheet has no size for it (ASCA,
- * UKC Vehicle, AKC Detective).
+ * The printed cheat sheet cell for a class (MYK9-1738, MYK9-3715), so ringside and the
+ * secretary panel show exactly what the sheet prints. Takes the class's own labels ("Handler
+ * Discrimination", "Novice A") and returns null when the sheet has no such cell for it (ASCA,
+ * AKC Detective).
  */
-export function getSearchAreaSize(
+export function getClassSetupValue(
   organization: string | null | undefined,
   element: string | null | undefined,
-  level: string | null | undefined
+  level: string | null | undefined,
+  rowId: 'area' | 'odors'
 ): string | null {
   const sheet = getSetupSheet(organization?.trim().toUpperCase());
   if (!sheet || !element || !level) return null;
@@ -38,7 +39,16 @@ export function getSearchAreaSize(
     .toLowerCase()
     .replace(/\s+[ab]$/, '');
   if (!elementKey) return null;
-  return getSetupValue(sheet, elementKey, 'area', levelKey) ?? null;
+  return getSetupValue(sheet, elementKey, rowId, levelKey) ?? null;
+}
+
+/** The printed "Search area" cell for a class, or null (UKC Vehicle has none). */
+export function getSearchAreaSize(
+  organization: string | null | undefined,
+  element: string | null | undefined,
+  level: string | null | undefined
+): string | null {
+  return getClassSetupValue(organization, element, level, 'area');
 }
 
 export { akcSetupSheet, ukcSetupSheet };

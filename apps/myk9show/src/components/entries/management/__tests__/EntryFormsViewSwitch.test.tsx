@@ -41,7 +41,7 @@ describe('EntryFormsViewSwitch Waitlist choice', () => {
   it('counts the dogs waiting and links to the Waitlist', async () => {
     h.classes.mockResolvedValue({ data: [cls(2), cls(1)], error: null });
     draw();
-    const link = await screen.findByRole('link', { name: /^Waitlist\s*3 waiting$/ });
+    const link = await screen.findByRole('link', { name: /^Waitlist\s*3\s*waiting$/ });
     expect(link).toHaveAttribute('href', '/shows/show-1/entries?tab=exceptions&exception=waitlist');
   });
 

@@ -1,0 +1,5 @@
+{
+  "issue": "MYK9-3692",
+  "kb": 3,
+  "reason": "The shared ASCA two-area max time check in Set Max Time and the area picker. CI Build measured 13332 KB against the 13331.2 KB budget on 8427735f."
+}

@@ -114,19 +114,17 @@ export function ResultsPackets({
         statusUnknown={!status}
         closedAt={closedAt}
         judgeRecords={
-          // There from setup on, before any entry or finished class, so its place never moves.
-          rows.length > 0 && (
-            <ResultsJudgeRecords
-              key={showId}
-              showId={showId}
-              rows={rows}
-              records={records}
-              timeZone={timeZone}
-              onOpenRecord={record =>
-                setPacket({ kind: 'judge-record', judgeKey: record.judgeKey, day: record.day })
-              }
-            />
-          )
+          // Unconditional: it is there from setup on, so its place never moves.
+          <ResultsJudgeRecords
+            key={showId}
+            showId={showId}
+            rows={rows}
+            records={records}
+            timeZone={timeZone}
+            onOpenRecord={record =>
+              setPacket({ kind: 'judge-record', judgeKey: record.judgeKey, day: record.day })
+            }
+          />
         }
         judgeDays={
           records.length > 0 || unjudged.length > 0

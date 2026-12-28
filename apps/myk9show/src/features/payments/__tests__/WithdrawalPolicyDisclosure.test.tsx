@@ -103,7 +103,7 @@ describe('WithdrawalPolicyDisclosure', () => {
     expect(text).toContain(
       'Full refund of the entry fee until June 1, 2026; after that, $10.00 is kept.'
     );
-    expect(text).toContain('the ASCA rules cover: judge change.');
+    expect(text).toContain("ASCA's Scent Detection rules leave refunds to the host club.");
     expect(text).not.toContain('in season');
     expect(text).toContain("Refunds for a pull are at the club's discretion.");
   });

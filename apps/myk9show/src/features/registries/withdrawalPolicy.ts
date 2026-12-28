@@ -26,6 +26,9 @@
  *    clock cutoff.
  *  - ASCA Scent Detection: bitches in season MAY compete, so there is NO
  *    in-season withdrawal at all — judge change only, refund per the premium.
+ *    The June 2026 scent rules name no judge-change rule either (ASCA's
+ *    conformation, obedience, rally and stock dog rules each have their own),
+ *    so no surface may cite an ASCA rule for it (MYK9-3690).
  *
  * Nothing here decides money, and nothing here states an AMOUNT. It decides which
  * reasons the exhibitor may pick and who confirms the refund; the secretary's
@@ -57,6 +60,8 @@ export interface RegistryWithdrawalPolicy {
   registryId: RegistryId;
   /** The reasons THIS registry recognises, in display order. Never empty. */
   reasons: readonly WithdrawalReasonSpec[];
+  /** False when the sport's rulebook names no withdrawal reason, so copy must not cite one. */
+  rulebookNamesReasons: boolean;
   /**
    * Withdraw copy. It says who decides and never states an OUTCOME — the app
    * holds neither the premium nor the club's processing fee, so any sentence
@@ -103,6 +108,7 @@ export const WITHDRAW_REFUND_NOTE =
 
 const AKC_POLICY: RegistryWithdrawalPolicy = {
   registryId: 'AKC',
+  rulebookNamesReasons: true,
   reasons: [
     {
       code: 'in_season',
@@ -119,6 +125,7 @@ const AKC_POLICY: RegistryWithdrawalPolicy = {
 
 const UKC_POLICY: RegistryWithdrawalPolicy = {
   registryId: 'UKC',
+  rulebookNamesReasons: true,
   reasons: [
     {
       code: 'in_season',
@@ -140,6 +147,7 @@ const UKC_POLICY: RegistryWithdrawalPolicy = {
  */
 const ASCA_POLICY: RegistryWithdrawalPolicy = {
   registryId: 'ASCA',
+  rulebookNamesReasons: false,
   reasons: [{ code: 'judge_change', label: JUDGE_CHANGE_LABEL }],
   withdrawRefundNote: WITHDRAW_REFUND_NOTE,
   cutoffMinutesBeforeFirstClass: null,

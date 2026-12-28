@@ -39,7 +39,10 @@ describe('buildDefaultWithdrawalPolicyText (MYK9-1976)', () => {
 
   it('ASCA: judge change only, never in season', () => {
     const text = buildDefaultWithdrawalPolicyText(FLAT_10, 'ASCA');
-    expect(text).toContain('the ASCA rules cover: judge change.');
+    expect(text.split('\n\n')).toContain(
+      "Withdraw: an entry may be withdrawn for a judge change. ASCA's Scent Detection rules leave refunds to the host club. Refund per the premium's rules; the show secretary confirms it."
+    );
+    expect(text).not.toMatch(/ASCA rules cover|follows the ASCA rule/);
     expect(text).not.toMatch(/in season/i);
     expect(text).not.toMatch(/documentation|certificate/i);
     expect(text).toContain('the show secretary confirms it.\n\nPull:');
@@ -48,7 +51,7 @@ describe('buildDefaultWithdrawalPolicyText (MYK9-1976)', () => {
   it('no registry (the club card): names which registries cover in season', () => {
     const text = buildDefaultWithdrawalPolicyText(null, null);
     expect(text).toContain(
-      "only for a reason the show's registry covers: judge change, and dog in season at AKC and UKC shows."
+      "only for a judge change, or for a dog in season at AKC and UKC shows. At AKC and UKC shows a withdrawal follows that registry's rule."
     );
     expect(text.startsWith('Refund policy: contact the club.')).toBe(true);
     expect(text).toContain(

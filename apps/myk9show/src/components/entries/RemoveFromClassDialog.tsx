@@ -350,7 +350,7 @@ function RemoveFromClassBody({
             </Button>
             <p className="mt-2 text-sm text-muted-foreground">
               {policy
-                ? `For a reason this show\u2019s registry recognises (${policy.reasons.map(entry => entry.label.toLowerCase()).join(' or ')}). ${policy.withdrawRefundNote}`
+                ? `For ${policy.rulebookNamesReasons ? `a reason this show\u2019s registry recognises (${policy.reasons.map(entry => entry.label.toLowerCase()).join(' or ')})` : 'a judge change'}. ${policy.withdrawRefundNote}`
                 : 'For a reason this show\u2019s registry recognises. Refund per the premium\u2019s rules; the show secretary confirms it.'}
             </p>
             {withdrawBlockedBecause && (

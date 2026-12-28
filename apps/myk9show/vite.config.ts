@@ -5,6 +5,7 @@ import { execSync } from 'node:child_process';
 import { auditServerIdentityPlugin } from './vite-plugins/auditServerIdentityPlugin.js';
 import { buildStampPlugin } from './vite-plugins/buildStampPlugin.js';
 import { chunkFileName, manualChunks } from './vite-plugins/chunkLayout.js';
+import { practiceSitePlugin } from './vite-plugins/practiceSitePlugin.js';
 import { preloadStartPlugin } from './vite-plugins/preloadStartPlugin.js';
 import { visualizer } from 'rollup-plugin-visualizer';
 import { sentryVitePlugin } from '@sentry/vite-plugin';
@@ -51,6 +52,7 @@ export default defineConfig({
     react(),
     buildStampPlugin({ time: new Date().toISOString(), ...gitInfo }),
     preloadStartPlugin(),
+    practiceSitePlugin(),
     ...(auditIdentityPlugin ? [auditIdentityPlugin] : []),
     // PWA Configuration - injectManifest strategy for custom service worker with push support
     VitePWA({

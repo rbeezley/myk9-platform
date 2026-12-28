@@ -199,7 +199,7 @@ async function postgrestGetEntriesByShow(showId: string) {
 
 /**
  * MYK9-3683: marks rows that came from the online read, which carries no results and no
- * left-before-acceptance flag, so nothing prints from them (`requireSyncedReportRows`).
+ * left-before-acceptance flag, so reports with results or money refuse them.
  */
 async function markOnlineRead<R extends { data: object[] | null }>(read: Promise<R>): Promise<R> {
   const result = await read;

@@ -93,6 +93,7 @@ function SavedCopyBody({
     trialId: 'all',
     classId: 'all',
     catalogNumbers: false,
+    needsSavedCopy: false,
   });
   const completeRows = useMemo(
     () =>

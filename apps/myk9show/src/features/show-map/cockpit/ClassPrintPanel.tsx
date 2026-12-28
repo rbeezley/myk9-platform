@@ -11,7 +11,7 @@ import { useReportData } from '@/hooks/queries/useReportData';
 import { resolveReportScope } from '@/lib/reports/reportScope';
 import type { ReportDbEntry } from '@/lib/reports/types';
 import type { DbClass, DbTrial } from '@/types/database-mappings';
-import { getReportById } from '@/lib/reports/reportRegistry';
+import { getReportById, reportNeedsSavedCopy } from '@/lib/reports/reportRegistry';
 import { ReportPreviewBody } from '@/pages/secretary/ReportsPage/ReportPreviewBody';
 import {
   blockedPrintMessage,
@@ -118,7 +118,13 @@ function ClassPrintPanelBody({
     isLoading,
     isError,
     refetch,
-  } = useReportData({ show: currentShow, trialId, classId, catalogNumbers: false });
+  } = useReportData({
+    show: currentShow,
+    trialId,
+    classId,
+    catalogNumbers: false,
+    needsSavedCopy: items.some(item => reportNeedsSavedCopy(item.reportId)),
+  });
   const frames = useMemo(
     () => new Map(items.map(item => [item.reportId, createRef<HTMLIFrameElement>()] as const)),
     [items]

@@ -104,20 +104,6 @@ function resetLoaders() {
 }
 
 describe('usePrintedSheetEntries keeps people and dog data between changes (MYK9-3266)', () => {
-  it('refuses rows from the online fallback read (MYK9-3693)', async () => {
-    mocks.rows = [{ ...entryRow, online_read: true }];
-
-    function FailureProbe() {
-      const { data, isError } = usePrintedSheetEntries('show-1');
-      return <div>{isError && !data ? 'refused' : 'busy'}</div>;
-    }
-    render(<FailureProbe />, { queryClient: createTestQueryClient() });
-
-    await waitFor(() => expect(screen.getByText('refused')).toBeInTheDocument(), {
-      timeout: 3000,
-    });
-  });
-
   it('re-reads entries on a score without re-asking for people and dogs; a dog change or new entry asks again', async () => {
     resetLoaders();
     mocks.rows = [entryRow];

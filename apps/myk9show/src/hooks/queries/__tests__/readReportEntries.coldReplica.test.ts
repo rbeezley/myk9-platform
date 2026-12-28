@@ -5,8 +5,8 @@ import { ShowEntriesNotSyncedError } from '@/services/database/entries/requireSh
 
 /**
  * MYK9-3693: a device that has not synced the show reads its entries online, and those rows carry
- * no results and no left-before-acceptance flag. No report scope may print from them. The entry
- * reads are the real ones; only the replica and the server are stood in for.
+ * no results and no left-before-acceptance flag. A report with results or money may not print from
+ * them in any scope; sheets and catalogs may. The entry reads are the real ones; only the replica and the server are stood in for.
  */
 const mocks = vi.hoisted(() => {
   const localRows: Array<Record<string, unknown>> = [];
@@ -96,12 +96,19 @@ const LOCAL_ROW = {
 };
 
 describe.each(SCOPES)('readReportEntries, $name (MYK9-3693)', ({ trialId, classId }) => {
-  const read = () => readReportEntries({ showId: 's1', trialId, classId, replicaNoticed: false });
+  const read = (needsSavedCopy = true) =>
+    readReportEntries({ showId: 's1', trialId, classId, replicaNoticed: false, needsSavedCopy });
 
   beforeEach(() => {
     mocks.localRows.length = 0;
     mocks.synced.value = false;
     mocks.refresh.mockClear();
+  });
+
+  it('lets a sheet with no results print the online rows', async () => {
+    const result = await read(false);
+
+    expect(result.entries.map(entry => entry.id)).toEqual(['entry-online']);
   });
 
   it('refuses a cold replica instead of printing the online rows', async () => {

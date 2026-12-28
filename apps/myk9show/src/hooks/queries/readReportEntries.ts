@@ -21,18 +21,12 @@ export interface ReadReportEntriesScope {
   replicaNoticed: boolean;
   /** MYK9-3646: the AKC results catalog is what will print, so read its JH # too. */
   catalogNumbers?: boolean;
-}
-
-/**
- * MYK9-3693: Reports and the printed sheets never print from the online fallback read. Those rows
- * carry no results and no left-before-acceptance flag, so a report built from them prints blank
- * results and can count money for an entry nobody accepted.
- */
-export function syncedReportRows(read: { data: unknown; error: unknown }): ReportDbEntry[] {
-  if (read.error) throw read.error;
-  const rows = (read.data ?? []) as ReportDbEntry[];
-  if (rows.some(row => row.online_read)) throw new ShowEntriesNotSyncedError();
-  return rows;
+  /**
+   * MYK9-3693: true when results or money will print (`reportNeedsSavedCopy`). The online
+   * fallback rows carry no results and no left-before-acceptance flag, so such a report would
+   * print blank results and could count money for an entry nobody accepted.
+   */
+  needsSavedCopy: boolean;
 }
 
 /**
@@ -44,7 +38,14 @@ export function syncedReportRows(read: { data: unknown; error: unknown }): Repor
 export async function readReportEntries(
   scope: ReadReportEntriesScope
 ): Promise<HydratedReportEntries> {
-  const { showId, trialId, classId, replicaNoticed, catalogNumbers = false } = scope;
+  const {
+    showId,
+    trialId,
+    classId,
+    replicaNoticed,
+    catalogNumbers = false,
+    needsSavedCopy,
+  } = scope;
   // Staff reports use the same replication-backed scoped reads as class reports. The exhibitor
   // show read resolves release visibility online and must mask raw cached scores when that
   // optional request is unavailable.
@@ -52,10 +53,15 @@ export async function readReportEntries(
     if (classId !== 'all') return getEntriesByClass(classId);
     return trialId === 'all' ? getEntriesByShowFromReplication(showId) : getEntriesByTrial(trialId);
   };
-  const readEntries = async (): Promise<HydratedReportEntries> =>
-    hydrateReportEntries(syncedReportRows(await readRows()), { catalogNumbers });
+  const readEntries = async (): Promise<HydratedReportEntries> => {
+    const { data, error } = await readRows();
+    if (error) throw error;
+    const rows = (data ?? []) as ReportDbEntry[];
+    if (needsSavedCopy && rows.some(row => row.online_read)) throw new ShowEntriesNotSyncedError();
+    return hydrateReportEntries(rows, { catalogNumbers });
+  };
 
-  // Only synced rows may print, so every scope first gives an unsynced or partial cache the
+  // Some reports print only synced rows, so every scope first gives an unsynced or partial cache the
   // chance to fill. Skipped when a replica notice asked for this read and offline, where it
   // can only fail -- or stall for its full deadline -- while Print waits on it.
   if (!replicaNoticed && onlineManager.isOnline()) await refreshShowEntriesForRead(showId);

@@ -101,6 +101,7 @@ describe('MYK9-424 authorized warm secretary report replay', () => {
             trialId: 'trial-1',
             classId: 'all',
             catalogNumbers: false,
+            needsSavedCopy: true,
           }),
         { wrapper }
       );

@@ -189,8 +189,8 @@ export function LandingDetails({ open }: { open: OpenGallery }) {
           <details>
             <summary>How do results get to the registry?</summary>
             <p>
-              For AKC, myK9Show creates the results file in AKC&rsquo;s format. You can send it from
-              the app or download it and submit it yourself. For UKC and ASCA, it prepares reports
+              For AKC, myK9Show builds the results file in AKC&rsquo;s format and emails it to AKC.
+              You can also download it and submit it yourself. For UKC and ASCA, it prepares reports
               for your club to submit as each registry requires.
             </p>
           </details>

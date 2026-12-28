@@ -8,6 +8,7 @@ export const BEFORE_TRIAL_PACKET_REPORT_ID = 'before-trial-packet';
 
 export const beforeTrialPacketReport: ReportDefinition = {
   id: BEFORE_TRIAL_PACKET_REPORT_ID,
+  printsBeforeDownload: true,
   name: 'Before-trial packet',
   phase: 'before',
   scopes: ['trial'],

@@ -6,8 +6,6 @@ import { buildAKCScentWorkCertificationPagePdfBytes } from '@/features/organizat
 import { getOrganizationFormTemplateUrl } from '@/features/organization-forms/organizationFormTemplates';
 import { buildOfficialPdfBytes } from '@/features/organization-forms/officialPdfDownload';
 import {
-  ENTRIES_NOT_SYNCED_MESSAGE,
-  lacksSyncedEntries,
   getOfficialPdfReportConfig,
   isShowWideOfficialPdfReport,
   officialPdfCopies,
@@ -161,10 +159,6 @@ export async function buildAfterShowDocuments(input: AfterShowInput): Promise<Af
       } else {
         const config = getOfficialPdfReportConfig(reportId, withContext);
         if (!config) continue;
-        if (lacksSyncedEntries(config, withContext)) {
-          notes.push(`${report.name} is left out. ${ENTRIES_NOT_SYNCED_MESSAGE}`);
-          continue;
-        }
         // All copies or none: a note must not sit beside half of a report.
         const copies: Uint8Array[] = [];
         for (const copy of officialPdfCopies(config, withContext)) {

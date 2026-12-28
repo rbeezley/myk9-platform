@@ -125,7 +125,16 @@ vi.mock('@/services/database/supabaseClient', () => {
     };
     return builder;
   };
-  return { supabase: { from: () => query() }, logQuery: vi.fn(), createDatabaseError };
+  // The armband and not-running lookups an online report read also makes: nothing to add.
+  const nothing = {
+    select: () => nothing,
+    in: () => nothing,
+    order: () => nothing,
+    lt: () => nothing,
+    range: async () => ({ data: [], error: null }),
+  };
+  const from = (table: string) => (table === 'entries' ? query() : nothing);
+  return { supabase: { from }, logQuery: vi.fn(), createDatabaseError };
 });
 
 import {

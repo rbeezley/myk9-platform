@@ -52,18 +52,6 @@ describe('buildAfterShowDocuments', () => {
     );
   });
 
-  it('leaves the ASCA rows-based forms out, with a note, until the entries have synced', async () => {
-    const rows = input('ASCA');
-
-    const docs = await buildAfterShowDocuments({
-      ...rows,
-      entries: rows.entries.map(entry => ({ ...entry, online_read: true })),
-    });
-
-    expect(docs.formNames).toEqual(['ASCA Scent Detection Post-Event Evaluation']);
-    expect(docs.notes.filter(note => note.includes('not finished downloading'))).toHaveLength(2);
-  });
-
   it('builds the AKC set: marked catalog, High in Trial, and the AKC forms', async () => {
     const docs = await buildAfterShowDocuments(input('AKC'));
 

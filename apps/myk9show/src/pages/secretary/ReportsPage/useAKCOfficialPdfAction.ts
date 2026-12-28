@@ -33,8 +33,6 @@ import { AKC_SCENT_WORK_ENTRY_FORM_REQUIRED_FIELDS } from '@/features/organizati
 import { AKC_SCENT_WORK_TRANSFER_FORM_REQUIRED_FIELDS } from '@/features/organization-forms/akcScentWorkTransferFormFields';
 import { findMissingPdfRequiredFieldLabels } from '@/features/organization-forms/pdfFormCompleteness';
 import {
-  ENTRIES_NOT_SYNCED_MESSAGE,
-  lacksSyncedEntries,
   buildOfficialPdfFilename,
   getOfficialPdfMissingFieldLabels,
   getOfficialPdfReportConfig,
@@ -302,10 +300,6 @@ export function useAKCOfficialPdfAction({
 
     setIsDownloadingOfficialPdf(true);
     try {
-      if (lacksSyncedEntries(officialPdfConfig, officialPdfProps)) {
-        toast.error(ENTRIES_NOT_SYNCED_MESSAGE);
-        return;
-      }
       const { buildOfficialPdfBytes } =
         await import('@/features/organization-forms/officialPdfDownload');
       // One file per copy, so each judge's report stays fillable.

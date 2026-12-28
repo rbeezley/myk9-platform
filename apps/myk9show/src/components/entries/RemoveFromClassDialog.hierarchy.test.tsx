@@ -56,7 +56,7 @@ describe('RemoveFromClassDialog — copy and button hierarchy (MYK9-988)', () =>
     const dialog = within(await renderDialog({ status: 'resolved', registry: 'ASCA' }));
     expect(
       dialog.getByText(
-        "For a reason this show’s registry recognises (judge change). Refund per the premium's rules; the show secretary confirms it."
+        "For a judge change. Refund per the premium's rules; the show secretary confirms it."
       )
     ).toBeVisible();
   });

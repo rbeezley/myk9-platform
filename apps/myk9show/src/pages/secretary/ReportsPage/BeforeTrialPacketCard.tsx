@@ -55,6 +55,7 @@ export function BeforeTrialPacketCard({
     trialId: 'all',
     classId: 'all',
     catalogNumbers: false,
+    needsSavedCopy: false,
   });
   // `undefined` until she picks or closes one; the single-trial default applies only until then.
   const [picked, setPicked] = useState<string | null | undefined>(undefined);

@@ -91,7 +91,9 @@ describe('WithdrawalPolicyCard policy text (MYK9-1976)', () => {
     render(<WithdrawalPolicyCard scope="show" entityId="show-1" />);
     await loaded();
     expect(textBox().value).toBe(buildDefaultWithdrawalPolicyText(null, 'ASCA'));
-    expect(textBox().value).toContain('the ASCA rules cover: judge change.');
+    expect(textBox().value).toContain(
+      "ASCA's Scent Detection rules leave refunds to the host club."
+    );
     expect(screen.queryByRole('button', { name: 'Use the default text' })).toBeNull();
 
     fireEvent.click(screen.getByRole('button', { name: 'Save policy' }));

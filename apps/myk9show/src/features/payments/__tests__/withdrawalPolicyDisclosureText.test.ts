@@ -7,6 +7,7 @@ import {
 } from '@/features/registries';
 import {
   PULL_REFUND_NOTE_TEXT,
+  REGISTRY_REFUNDS_LEFT_TO_CLUB,
   REGISTRY_WITHDRAWAL_DOCUMENTATION_NOTES,
   REGISTRY_WITHDRAWAL_REASON_LABELS,
   SERVICE_FEE_SENTENCE,
@@ -35,6 +36,10 @@ describe('shared withdrawal policy text resolver (MYK9-1976)', () => {
         .filter(Boolean);
       expect(REGISTRY_WITHDRAWAL_DOCUMENTATION_NOTES[id]).toBe(notes[0]);
     }
+    // MYK9-3690: the text cites no rule exactly where the config says there is none.
+    expect(Object.keys(REGISTRY_REFUNDS_LEFT_TO_CLUB)).toEqual(
+      listRegistries().filter(id => !getWithdrawalPolicy(id).rulebookNamesReasons)
+    );
     expect(WITHDRAW_REFUND_NOTE).toBe(WITHDRAW_REFUND_NOTE_TEXT);
     expect(PULL_REFUND_NOTE).toBe(PULL_REFUND_NOTE_TEXT);
   });

@@ -123,12 +123,9 @@ export interface ReportEntry {
    */
   handlerDiffersFromOwner?: boolean;
   /**
-   * MYK9-1162: true when the server marks the entry as awaiting a registration
-   * number (`awaiting_registration_number`, read through `isHeldEntry`). Absent
-   * otherwise. The catalog leaves such entries out.
+   * MYK9-1162: true when the entry awaits a registration number (`awaiting_registration_number`,
+   * read through `isHeldEntry`). Absent otherwise. The catalog leaves such entries out.
    */
-  /** MYK9-3683: from the online fallback read; see `ReportDbEntry.online_read`. */
-  onlineRead?: boolean;
   awaitingRegistrationNumber?: boolean;
   /** `entries.withdrawal_reason_code`: `in_season` (AIS) or `judge_change` (AJC). */
   withdrawalReasonCode?: string | null;
@@ -482,6 +479,7 @@ export interface ReportDefinition {
    * entries, for a report that is about whether §8 applies at all.
    */
   rendersWithoutEntries?: boolean;
+  printsBeforeDownload?: boolean;
 }
 
 export interface ReportDataSet {

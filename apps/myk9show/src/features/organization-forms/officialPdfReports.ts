@@ -55,11 +55,6 @@ export interface OfficialPdfReportConfig {
   draw?: (templateBytes: Uint8Array, props: ReportProps) => Promise<Uint8Array>;
   /** MYK9-3683: one form for the whole event, so it is built from show-wide props. */
   showWide?: boolean;
-  /**
-   * MYK9-3683: built only from the synced local copy of the show's entries. The online fallback
-   * read carries no results and no left-before-acceptance flag, so it would misprint the form.
-   */
-  needsSyncedEntries?: boolean;
   templateId: OrganizationFormTemplateId;
   values: (props: ReportProps) => PdfFormFillValues;
 }
@@ -120,7 +115,6 @@ const ASCA_TRIAL_REPORT_CONFIG = {
   draw: async (templateBytes: Uint8Array, props: ReportProps) =>
     (await loadAscaTrialForms()).buildASCAScentDetectionTrialReportPdf(templateBytes, props),
   filenamePrefix: 'asca-scent-detection-trial-report',
-  needsSyncedEntries: true,
   templateId: 'asca-scent-detection-trial-report',
   values: emptyPdfValues,
 } as const satisfies OfficialPdfReportConfig;
@@ -130,7 +124,6 @@ const ASCA_TRIAL_ROSTER_CONFIG = {
   draw: async (templateBytes: Uint8Array, props: ReportProps) =>
     (await loadAscaTrialForms()).buildASCAScentDetectionTrialRosterPdf(templateBytes, props),
   filenamePrefix: 'asca-scent-detection-trial-roster',
-  needsSyncedEntries: true,
   templateId: 'asca-scent-detection-trial-roster',
   values: emptyPdfValues,
 } as const satisfies OfficialPdfReportConfig;
@@ -147,7 +140,6 @@ const ASCA_GROSS_RECEIPTS_CONFIG = {
   actionLabel: 'Download ASCA Gross Receipts PDF',
   copies: ascaGrossReceiptsCopies,
   filenamePrefix: 'asca-scent-detection-gross-receipts',
-  needsSyncedEntries: true,
   showWide: true,
   templateId: 'asca-scent-detection-gross-receipts',
   values: buildASCAScentDetectionGrossReceiptsValues,
@@ -178,14 +170,6 @@ const AKC_TRIAL_CHAIRMAN_CONFIG = {
 /** True for a form that covers every trial of the event, whichever trial is picked. */
 export function isShowWideOfficialPdfReport(reportId: string): boolean {
   return getOfficialPdfReportConfig(reportId, null)?.showWide === true;
-}
-
-export const ENTRIES_NOT_SYNCED_MESSAGE =
-  "This show's entries have not finished downloading to this device. Stay online, wait a moment and try again.";
-
-/** True when the form must not be built: some of its rows came from the online fallback read. */
-export function lacksSyncedEntries(config: OfficialPdfReportConfig, props: ReportProps): boolean {
-  return config.needsSyncedEntries === true && props.entries.some(entry => entry.onlineRead);
 }
 
 export function getOfficialPdfReportConfig(

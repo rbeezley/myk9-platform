@@ -140,6 +140,7 @@ function TrialPacketBody({
     trialId,
     classId: 'all',
     catalogNumbers: false,
+    needsSavedCopy: false,
   });
   const readiness = resolvePrintReadiness(dataState, 'ready');
   // The rows the sheets print from, which are also the rows the PDF below is built from.

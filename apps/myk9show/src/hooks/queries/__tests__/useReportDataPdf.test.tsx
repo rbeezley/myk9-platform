@@ -166,7 +166,14 @@ describe('useReportData cached-row PDF integration', () => {
     });
 
     const { result } = renderHook(
-      () => useReportData({ show, trialId: 'all', classId: 'all', catalogNumbers: false }),
+      () =>
+        useReportData({
+          show,
+          trialId: 'all',
+          classId: 'all',
+          catalogNumbers: false,
+          needsSavedCopy: true,
+        }),
       {
         wrapper: createWrapper(),
       }
@@ -202,7 +209,14 @@ describe('useReportData cached-row PDF integration', () => {
     });
 
     const { result } = renderHook(
-      () => useReportData({ show, trialId: 'trial-1', classId: 'class-1', catalogNumbers: false }),
+      () =>
+        useReportData({
+          show,
+          trialId: 'trial-1',
+          classId: 'class-1',
+          catalogNumbers: false,
+          needsSavedCopy: true,
+        }),
       { wrapper: createWrapper() }
     );
 

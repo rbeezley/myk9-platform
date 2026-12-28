@@ -46,6 +46,27 @@ describe('HowFullCard (MYK9-3712)', () => {
     expect(screen.getByText(/limit was lowered/i)).toBeInTheDocument();
   });
 
+  it.each([
+    ['exactly at the limit is Full', { confirmedCount: 125, availableSpots: 0 }, true],
+    ['under the limit is not Full', { confirmedCount: 124, availableSpots: 1 }, false],
+  ])('%s, with no over-limit warning', (_name, over, full) => {
+    draw([{ ...day, ...over }]);
+    expect(screen.queryByText('· Full') !== null).toBe(full);
+    expect(screen.queryByText(/over the limit/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/limit was lowered/i)).not.toBeInTheDocument();
+  });
+
+  // docs/INTENT.md: 44px touch floor (MYK9-3318).
+  it('gives every judge-day button and the limits link a 44px touch target', () => {
+    draw([day, { ...day, judgeId: 'j2', judgeName: 'John Smith' }]);
+    const targets = [
+      ...screen.getAllByRole('button', { name: /^Show who is waiting for / }),
+      screen.getByRole('link', { name: 'Change limits' }),
+    ];
+    expect(targets).toHaveLength(3);
+    for (const target of targets) expect(target.className).toMatch(/\bmin-h-11\b/);
+  });
+
   it('opens a judge-day from the keyboard', async () => {
     const onViewWaitList = vi.fn();
     const { user } = draw([day], onViewWaitList);

@@ -32,7 +32,6 @@ interface ResultsJudgeProgressProps {
   returnTo: string;
   pending: boolean;
   onPrint: (record: JudgeRecord) => void;
-  onOpenRecord: (record: JudgeRecord) => void;
   onRecordInitials: (classIds: readonly string[], registryId: string) => void;
   onUndo: (classId: string, registryId: string) => void;
   /** Built once by the page (shared with the Finish list); absent = built here from `rows`. */
@@ -56,7 +55,7 @@ export function findUnjudgedGroups(
 /**
  * The judges' days on Results (MYK9-1924 phase 2a, one row per judge per day since MYK9-2693):
  * which days are finished and initialled, and one button per day that follows it, from printing
- * what is finished so far to recording the initials and the judge's record. It reads the very same
+ * what is finished so far to recording the initials. It reads the very same
  * rows as the class list. Nothing blocks: a judge who is still judging can have what is finished
  * so far printed.
  */
@@ -252,7 +251,7 @@ export function ResultsJudgeProgress({
                 ))}
               </ul>
             </details>
-            <ResultsJudgeDayNotes showId={showId} records={day.records} />
+            <ResultsJudgeDayNotes records={day.records} />
           </div>
         );
       })}

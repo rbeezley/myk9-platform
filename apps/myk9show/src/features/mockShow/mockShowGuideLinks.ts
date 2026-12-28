@@ -43,7 +43,7 @@ const MARK_ABSENT = secretary('mark-a-dog-absent-or-pull-it-at-check-in');
 const FINANCIAL_REPORT = secretary('read-the-financial-report');
 const AFTER_SHOW_REPORTS = secretary('reports-to-keep-or-post-after-a-show');
 const CLOSE_OUT = secretary('26--close-out-the-show');
-const JUDGES_RECORD = secretary('the-judges-record');
+const JUDGES_SCORES = secretary('email-judges-their-scores');
 
 /** Keyed by step id. No entry means no guide section answers that step yet. */
 export const MOCK_SHOW_GUIDE_SECTIONS: Readonly<Record<string, GuideSection>> = {
@@ -114,7 +114,7 @@ export const MOCK_SHOW_GUIDE_SECTIONS: Readonly<Record<string, GuideSection>> = 
   // Task 11
   '11.1': PAPER_SCORES,
   '11.3': POST_RESULTS,
-  '11.4': JUDGES_RECORD,
+  '11.4': JUDGES_SCORES,
   '11.5': PRINT_RESULTS,
   // Task 12.
   '12.1': CLOSE_OUT,

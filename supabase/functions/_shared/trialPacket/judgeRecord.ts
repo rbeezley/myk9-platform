@@ -187,11 +187,11 @@ function slug(value: string): string {
 
 /** What the judge's browser saves the file as. Becomes a header, so it is sanitised hard. */
 export function buildJudgeRecordDownloadFilename(showName: string, day: string): string {
-  return `${slug(showName) || 'show'}-${slug(day) || 'day'}-judges-record.pdf`;
+  return `${slug(showName) || 'show'}-${slug(day) || 'day'}-judges-scores.pdf`;
 }
 
 export function buildJudgeRecordSubject(showName: string, day: string): string {
-  return `${showName}: your judge's record for ${formatJudgeRecordDay(day)}`;
+  return `${showName}: your scores for ${formatJudgeRecordDay(day)}`;
 }
 
 /** "December 7, 2026" from the stored `expires_at` instant, in UTC so the date matches the link. */
@@ -244,17 +244,17 @@ export function buildJudgeRecordEmailHtml(input: {
   const day = escapeHtml(formatJudgeRecordDay(input.day));
   const classNames = cleanClassNames(input.classNames);
   const classList = classNames.length
-    ? `<p>Classes on this record:</p>
+    ? `<p>Your classes:</p>
     <ul>${classNames.map(name => `<li>${escapeHtml(name)}</li>`).join('')}</ul>`
     : '';
   const signedUrl = escapeHtml(input.signedUrl);
   const expires = escapeHtml(formatExpiryDate(input.expiresAt));
   return brandedEmail({
-    title: `Your judge's record for ${showName}`,
-    preview: `Your record for ${day} is ready. The link works until ${expires}.`,
-    body: `<p>This is your record for ${day}: a cover sheet, your classes and the scores as they stand.</p>
+    title: `Your scores for ${showName}`,
+    preview: `Your scores for ${day} are ready. The link works until ${expires}.`,
+    body: `<p>These are your scores for ${day}: a cover sheet, your classes and the scores as they stand.</p>
     ${classList}
-    ${brandedEmailButton(signedUrl, "Open your judge's record")}
+    ${brandedEmailButton(signedUrl, 'Open your scores')}
     <p><strong>Save the file.</strong> The link stops working on ${expires}. Keep the saved file for one year.</p>
     <p>This is a convenience copy. The signed paper is the official record.</p>
     <p>Please do not forward the link. If it stops working, ask the secretary to send it again.</p>`,

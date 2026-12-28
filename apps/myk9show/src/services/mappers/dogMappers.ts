@@ -324,7 +324,7 @@ export const mapDatabaseToDog = (dbDog: Record<string, unknown>): Dog => {
     // Only for a list that was read and is empty; an unread one says nothing.
     ...(Array.isArray(dbDog.registrations) &&
     registrationRows.length === 0 &&
-    dbDog.registrationsReadComplete !== false
+    dbDog.registrations_read_complete !== false
       ? { unregisteredBreed: (dbDog.breed as string | null) ?? '' }
       : {}),
     birthDate: dateOfBirth ?? undefined,

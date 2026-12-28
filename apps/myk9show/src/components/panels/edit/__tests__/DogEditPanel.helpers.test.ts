@@ -132,7 +132,7 @@ describe('breed of a dog with no registration (MYK9-3694)', () => {
       'has registrations that could not be read',
       {
         registrations: [],
-        registrationsReadComplete: false,
+        registrations_read_complete: false,
       },
     ],
     ['has registrations that were not loaded', {}],

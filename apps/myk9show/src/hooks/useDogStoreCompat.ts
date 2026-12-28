@@ -42,6 +42,7 @@ import {
 } from '@/services/replication/ReplicatedDogRegistrationsTable';
 import {
   cachedRegistrationRowsForDog,
+  cachedRegistrationsAreComplete,
   mapReplicatedDogWithRegistrations,
 } from '@/hooks/dogRegistrationHydration';
 
@@ -305,6 +306,7 @@ export const useDogStoreCompat = ({ enabled = true }: { enabled?: boolean } = {}
       localDog = mapDatabaseToDog(
         mapReplicatedDogToDbRow(updated, {
           registrations: cachedRegistrationRowsForDog(id, dogs, queryClient),
+          registrationsReadComplete: cachedRegistrationsAreComplete(id, dogs, queryClient),
         })
       );
 

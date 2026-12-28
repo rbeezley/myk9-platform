@@ -146,6 +146,43 @@ describe('restoreDevicePush', () => {
     expect(hadPushOnThisDevice('user-b')).toBe(false);
   });
 
+  // MYK9-3560: the sign-out could not unsubscribe, and someone else signed in before a restart.
+  it('unsubscribes a subscription left by another account', async () => {
+    rememberPushOnThisDevice('user-a');
+    world.endpoint = 'https://push.example.test/left-behind';
+    world.rows.set(world.endpoint, 'user-a');
+    world.sessionUser = 'user-b';
+
+    await expect(restoreDevicePush('user-b')).resolves.toBe('settled');
+
+    expect(push.unsubscribeFromPush).toHaveBeenCalledTimes(1);
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it('tries the left-behind subscription again when it still cannot unsubscribe', async () => {
+    world.endpoint = 'https://push.example.test/left-behind';
+    world.sessionUser = 'user-b';
+    push.unsubscribeFromPush.mockRejectedValueOnce(new Error('push service busy'));
+
+    await expect(restoreDevicePush('user-b')).resolves.toBe('retry');
+    await expect(restoreDevicePush('user-b')).resolves.toBe('settled');
+
+    expect(world.endpoint).toBeUndefined();
+  });
+
+  it('keeps a subscription the account turns on while it is being checked', async () => {
+    world.endpoint = 'https://push.example.test/left-behind';
+    world.sessionUser = 'user-b';
+    push.lookupExistingSubscription.mockImplementationOnce(async () => {
+      rememberPushOnThisDevice('user-b');
+      return { status: 'subscribed', subscription: subscription(world.endpoint ?? '') };
+    });
+
+    await restoreDevicePush('user-b');
+
+    expect(push.unsubscribeFromPush).not.toHaveBeenCalled();
+  });
+
   it('does not treat a server row as the person having turned push on', async () => {
     world.endpoint = 'https://push.example.test/existing';
     world.rows.set(world.endpoint, 'user-a');
@@ -154,6 +191,7 @@ describe('restoreDevicePush', () => {
 
     expect(hadPushOnThisDevice('user-a')).toBe(false);
     expect(rpc).not.toHaveBeenCalled();
+    expect(push.unsubscribeFromPush).not.toHaveBeenCalled();
   });
 
   it('stays off when push is switched off while the restore is still running', async () => {

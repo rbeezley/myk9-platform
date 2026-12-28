@@ -44,6 +44,15 @@ export const REGISTRY_WITHDRAWAL_REASON_LABELS: Readonly<Record<string, readonly
 };
 
 /**
+ * MYK9-3690: registries whose rulebook for the sport names no withdrawal reason and no refund,
+ * so the text says who decides instead of citing a rule. ASCA's Scent Detection rules (June
+ * 2026) have neither; §1.5.30 has the club state its own cancellation and refund policy.
+ */
+export const REGISTRY_REFUNDS_LEFT_TO_CLUB: Readonly<Record<string, string>> = {
+  ASCA: "ASCA's Scent Detection rules leave refunds to the host club.",
+};
+
+/**
  * What a registry says the exhibitor may need to supply for an in-season withdrawal. ASCA has
  * none (bitches in season may compete), so it is absent. Mirrors the registry config's
  * documentationNote; the app test fails if they drift.
@@ -87,6 +96,10 @@ function documentationSuffix(registryIds: readonly string[]): string {
 
 function withdrawParagraph(registryId: string | null, withNotes = true): string {
   const labels = registryId ? REGISTRY_WITHDRAWAL_REASON_LABELS[registryId] : undefined;
+  const clubDecides = registryId ? REGISTRY_REFUNDS_LEFT_TO_CLUB[registryId] : undefined;
+  if (clubDecides) {
+    return `Withdraw: an entry may be withdrawn for a judge change. ${clubDecides} ${WITHDRAW_REFUND_NOTE_TEXT}`;
+  }
   if (registryId && labels) {
     const reasons = joinWords(
       labels.map(label => label.toLowerCase()),
@@ -99,7 +112,7 @@ function withdrawParagraph(registryId: string | null, withNotes = true): string 
   const inSeason = Object.keys(REGISTRY_WITHDRAWAL_REASON_LABELS).filter(id =>
     REGISTRY_WITHDRAWAL_REASON_LABELS[id].includes('Dog in season')
   );
-  return `Withdraw: an entry may be withdrawn only for a reason the show's registry covers: judge change, and dog in season at ${joinWords(inSeason, 'and')} shows. A withdrawal for that reason follows that registry's rule. ${WITHDRAW_REFUND_NOTE_TEXT}${withNotes ? documentationSuffix(Object.keys(REGISTRY_WITHDRAWAL_DOCUMENTATION_NOTES)) : ''}`;
+  return `Withdraw: an entry may be withdrawn only for a judge change, or for a dog in season at ${joinWords(inSeason, 'and')} shows. At ${joinWords(inSeason, 'and')} shows a withdrawal follows that registry's rule. ${WITHDRAW_REFUND_NOTE_TEXT}${withNotes ? documentationSuffix(Object.keys(REGISTRY_WITHDRAWAL_DOCUMENTATION_NOTES)) : ''}`;
 }
 
 const PULL_PARAGRAPH = `Pull: the dog does not run, for any other reason. ${PULL_REFUND_NOTE_TEXT}`;

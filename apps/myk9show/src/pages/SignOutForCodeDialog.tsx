@@ -5,7 +5,6 @@
 import { useState } from 'react';
 import {
   AlertDialog,
-  AlertDialogAction,
   AlertDialogCancel,
   AlertDialogContent,
   AlertDialogDescription,
@@ -13,10 +12,13 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
+import { Button } from '@/components/ui/button';
 import { SignOutWarningDialog } from '@/components/layout/SignOutWarningDialog';
 import type { SignOutWarningContext } from '@/components/layout/signOutGuard';
 import { resolveSignOutWarning } from '@/components/layout/signOutWarning';
 import { useAuthContext } from '@/hooks/useAuthContext';
+import { useGlobalSyncStatus } from '@/hooks/useGlobalSyncStatus';
+import { useNetworkStatus } from '@/hooks/useNetworkStatus';
 import { notifications } from '@/lib/notifications';
 import type { UserRole as RingsideRole } from '@myk9/ringside';
 import { clearHandedOffPasscode, stashPasscodeForSignOut } from './passcodeHandoff';
@@ -40,6 +42,10 @@ export function SignOutForCodeDialog({
   const { signOut, getUserRoles } = useAuthContext();
   const [warning, setWarning] = useState<SignOutWarningContext | null>(null);
   const [leaving, setLeaving] = useState(false);
+  const globalSync = useGlobalSyncStatus();
+  const networkStatus = useNetworkStatus();
+  // Read at the tap: the signal can drop while this dialog is open.
+  const isOffline = !networkStatus.isOnline || globalSync.status === 'offline';
 
   const signOutWithCode = () => {
     stashPasscodeForSignOut(passcode);
@@ -53,8 +59,7 @@ export function SignOutForCodeDialog({
 
   const handleContinue = async () => {
     setLeaving(true);
-    // The passcode was just checked online, so this device is not offline.
-    const next = await resolveSignOutWarning({ isOffline: false, roles: getUserRoles() });
+    const next = await resolveSignOutWarning({ isOffline, roles: getUserRoles() });
     if (next) setWarning(next);
     else signOutWithCode();
   };
@@ -80,9 +85,10 @@ export function SignOutForCodeDialog({
           <AlertDialogCancel onClick={onCancel} disabled={leaving}>
             Stay signed in
           </AlertDialogCancel>
-          <AlertDialogAction onClick={handleContinue} disabled={leaving}>
+          {/* Not AlertDialogAction: that closes on tap, before the warning can show. */}
+          <Button onClick={handleContinue} disabled={leaving}>
             {leaving ? 'Signing out…' : 'Sign out and use code'}
-          </AlertDialogAction>
+          </Button>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>

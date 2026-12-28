@@ -1,8 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { UserRole, type UserWithRoles } from '@/types/auth-types';
+import { ScopeType, UserRole, type RoleScope, type UserWithRoles } from '@/types/auth-types';
 import { accountCanWorkShow } from './accountCanWorkShow';
 
-const assignments = vi.fn<() => Promise<{ data: unknown; error: unknown }>>();
+type Result = { data: unknown; error: unknown };
+const assignments = vi.fn<() => Result>();
+const filters = vi.fn<(method: string, ...args: unknown[]) => void>();
+
 vi.mock('@/services/database/supabaseClient', () => ({
   supabase: {
     from: (table: string) => {
@@ -13,48 +16,70 @@ vi.mock('@/services/database/supabaseClient', () => ({
           }),
         };
       }
-      return {
-        select: () => ({
-          eq: () => ({ eq: () => ({ in: () => ({ limit: () => assignments() }) }) }),
-        }),
+      const query = {
+        select: () => query,
+        eq: (...args: unknown[]) => (filters('eq', ...args), query),
+        in: (...args: unknown[]) => (filters('in', ...args), query),
+        is: (...args: unknown[]) => (filters('is', ...args), query),
+        then: (resolve: (value: Result) => void) => resolve(assignments()),
       };
+      return query;
     },
   },
 }));
 
-const account = { databaseUserId: 'p1', roles: [], scopes: [] } as unknown as UserWithRoles;
-const holding =
-  (...held: UserRole[]) =>
-  (role: UserRole) =>
-    held.includes(role);
+const account = (...scopes: Partial<RoleScope>[]) =>
+  ({ databaseUserId: 'p1', scopes }) as unknown as UserWithRoles;
+const noRole = () => false;
+const can = (user: UserWithRoles | null) => accountCanWorkShow('s1', user, noRole);
 
 describe('accountCanWorkShow (MYK9-3677)', () => {
-  beforeEach(() => assignments.mockResolvedValue({ data: [], error: null }));
+  beforeEach(() => {
+    vi.clearAllMocks();
+    assignments.mockReturnValue({ data: [], error: null });
+  });
 
-  it('is false for an exhibitor-only account', async () => {
-    await expect(accountCanWorkShow('s1', account, holding(UserRole.EXHIBITOR))).resolves.toBe(
-      false
-    );
+  it('is false for an account with no staff arm', async () => {
+    await expect(can(account())).resolves.toBe(false);
   });
 
   it('is true for a site admin', async () => {
-    await expect(accountCanWorkShow('s1', account, holding(UserRole.SITE_ADMIN))).resolves.toBe(
-      true
-    );
+    await expect(
+      accountCanWorkShow('s1', account(), role => role === UserRole.SITE_ADMIN)
+    ).resolves.toBe(true);
   });
 
-  it('is false for a judge with no assignment at this show', async () => {
-    await expect(accountCanWorkShow('s1', account, holding(UserRole.JUDGE))).resolves.toBe(false);
+  it('is true for a club admin whose grant is pinned to another show of the club', async () => {
+    const scope = {
+      roleId: UserRole.CLUB_ADMIN,
+      scopeType: ScopeType.SHOW,
+      scopeId: 'other-show',
+      clubId: 'c1',
+    };
+    await expect(can(account(scope))).resolves.toBe(true);
   });
 
-  it('is true for a judge assigned at this show', async () => {
-    assignments.mockResolvedValue({ data: [{ id: 'a1' }], error: null });
-    await expect(accountCanWorkShow('s1', account, holding(UserRole.JUDGE))).resolves.toBe(true);
+  it('is false for a secretary of another club', async () => {
+    const scope = { roleId: UserRole.SECRETARY, scopeType: ScopeType.CLUB, scopeId: 'c2' };
+    await expect(can(account(scope))).resolves.toBe(false);
+  });
+
+  it('is true for a class assignment here, with no judge role, on live classes only', async () => {
+    assignments.mockReturnValue({ data: [{ show_id: null }], error: null });
+    await expect(can(account())).resolves.toBe(true);
+    expect(filters).toHaveBeenCalledWith('eq', 'classes.trials.show_id', 's1');
+    expect(filters).toHaveBeenCalledWith('is', 'classes.deleted_at', null);
+    expect(filters).toHaveBeenCalledWith('is', 'classes.trials.deleted_at', null);
+  });
+
+  it('is false when the assignment row names a different show', async () => {
+    assignments.mockReturnValue({ data: [{ show_id: 's2' }], error: null });
+    await expect(can(account())).resolves.toBe(false);
   });
 
   it('answers true when it cannot tell: roles not loaded, or the read failed', async () => {
-    await expect(accountCanWorkShow('s1', null, holding())).resolves.toBe(true);
-    assignments.mockResolvedValue({ data: null, error: { message: 'x' } });
-    await expect(accountCanWorkShow('s1', account, holding(UserRole.JUDGE))).resolves.toBe(true);
+    await expect(can(null)).resolves.toBe(true);
+    assignments.mockReturnValue({ data: null, error: { message: 'x' } });
+    await expect(can(account())).resolves.toBe(true);
   });
 });

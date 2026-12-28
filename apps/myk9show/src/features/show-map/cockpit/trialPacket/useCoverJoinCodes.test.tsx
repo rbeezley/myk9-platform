@@ -25,7 +25,9 @@ const packetJudge = (
   ({
     key: name?.toLowerCase() ?? 'no-judge',
     judgeName: name,
-    classes: classes.map(item => ('scoresOnPaper' in item ? item : { scoresOnPaper: null, ...item })),
+    classes: classes.map(item =>
+      'scoresOnPaper' in item ? item : { scoresOnPaper: null, ...item }
+    ),
   }) as unknown as TrialPacketJudge;
 
 const ROWS = [

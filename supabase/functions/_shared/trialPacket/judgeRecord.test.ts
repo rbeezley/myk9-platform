@@ -160,7 +160,7 @@ describe('judge record file', () => {
 
   it('names the file safely', () => {
     expect(buildJudgeRecordDownloadFilename('Heartland "Scent" Work\r\n', DAY)).toBe(
-      'heartland-scent-work-2026-12-07-judges-record.pdf'
+      'heartland-scent-work-2026-12-07-judges-scores.pdf'
     );
   });
 
@@ -197,10 +197,10 @@ describe('judge record email day and classes (MYK9-2699)', () => {
     expect(formatJudgeRecordDay('2026-02-30')).toBe('2026-02-30');
     expect(formatJudgeRecordDay('not a day')).toBe('not a day');
     const html = build();
-    expect(html).toContain('This is your record for Sunday, December 6, 2026');
+    expect(html).toContain('These are your scores for Sunday, December 6, 2026');
     expect(html).not.toContain('2026-12-06');
     expect(buildJudgeRecordSubject('Heartland', '2026-12-06')).toBe(
-      "Heartland: your judge's record for Sunday, December 6, 2026"
+      'Heartland: your scores for Sunday, December 6, 2026'
     );
   });
 
@@ -208,7 +208,7 @@ describe('judge record email day and classes (MYK9-2699)', () => {
     const html = build({
       classNames: ['Container Novice A', ' Interior Novice B ', '', 'Exterior <b>Open</b>'],
     });
-    expect(html).toContain('Classes on this record');
+    expect(html).toContain('Your classes:');
     const items = [...html.matchAll(/<li>(.*?)<\/li>/g)].map(match => match[1]);
     expect(items).toEqual([
       'Container Novice A',
@@ -219,7 +219,7 @@ describe('judge record email day and classes (MYK9-2699)', () => {
 
   it('has no list when no classes were sent', () => {
     expect(build()).not.toContain('<li>');
-    expect(build({ classNames: [] })).not.toContain('Classes on this record');
+    expect(build({ classNames: [] })).not.toContain('Your classes:');
   });
 
   it('accepts class names only as a bounded list of short strings', () => {
@@ -254,7 +254,7 @@ describe('judge record email preview (MYK9-2654)', () => {
       expiresAt: '2027-01-06T12:00:00.000Z',
     });
     expect(preheader(html)).toBe(
-      'Your record for Sat &lt;1&gt; is ready. The link works until January 6, 2027.'
+      'Your scores for Sat &lt;1&gt; are ready. The link works until January 6, 2027.'
     );
   });
 });

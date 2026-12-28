@@ -35,7 +35,7 @@ handle<JudgeRecordPayload>(
       throw new HttpError(400, 'The judge is resolved from the class assignments.');
     }
     if (!isValidJudgeRecordPayload(body)) {
-      throw new HttpError(400, "Invalid judge's record request.");
+      throw new HttpError(400, "Invalid judge's scores request.");
     }
     if (!user) throw new HttpError(401, 'Unauthorized');
 

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import userEvent from '@testing-library/user-event';
 import { useNavigate } from 'react-router-dom';
 
@@ -6,14 +6,6 @@ import type { JudgeRecord } from '@/features/show-map/cockpit/trialPacket/judgeR
 import { fireEvent, render, screen, waitFor } from '@/test/utils/testUtils';
 
 import type { ResultsClassRow } from './buildResultsClassRows';
-
-const mocks = vi.hoisted(() => ({ previewJudgeRecipient: vi.fn() }));
-vi.mock('@/features/show-map/cockpit/trialPacket/emailJudgeRecord', async importOriginal => ({
-  ...(await importOriginal<
-    typeof import('@/features/show-map/cockpit/trialPacket/emailJudgeRecord')
-  >()),
-  previewJudgeRecipient: mocks.previewJudgeRecipient,
-}));
 
 import { ResultsJudgeProgress } from './ResultsJudgeProgress';
 import { getJudgeDayHref } from './resultsTabRoutes';
@@ -75,7 +67,6 @@ function props(
     returnTo: '/shows/show-1/results',
     pending: false,
     onPrint: vi.fn(),
-    onOpenRecord: vi.fn(),
     onRecordInitials: vi.fn(),
     onUndo: vi.fn(),
     ...overrides,
@@ -463,7 +454,7 @@ describe('ResultsJudgeProgress', () => {
     expect(screen.getAllByRole('link', { name: /Mark complete first/ })).toHaveLength(2);
   });
 
-  it("offers the judge's record and an undo per class once the day is initialled", async () => {
+  it('offers print again and an undo per class once the day is initialled', async () => {
     const user = userEvent.setup();
     const p = props({ records: [record({ ready: true })] });
     render(<ResultsJudgeProgress {...p} />);
@@ -474,12 +465,6 @@ describe('ResultsJudgeProgress', () => {
     await user.click(screen.getByText('Mon, Dec 7'));
     await user.click(screen.getByRole('button', { name: 'Print again: Pat Donovan, Mon, Dec 7' }));
     expect(p.onPrint).toHaveBeenCalledWith(expect.objectContaining({ key: 'judge:p1|2026-12-07' }));
-    await user.click(
-      screen.getByRole('button', { name: "Judge's record: Pat Donovan, Mon, Dec 7" })
-    );
-    expect(p.onOpenRecord).toHaveBeenCalledWith(
-      expect.objectContaining({ key: 'judge:p1|2026-12-07' })
-    );
     await user.click(screen.getByRole('button', { name: /^Initials recorded: .* classes$/ }));
     await user.click(screen.getByRole('button', { name: 'Undo initials: Class A' }));
     expect(p.onUndo).toHaveBeenCalledWith('judge:p1-2026-12-07-a', 'AKC');
@@ -534,175 +519,5 @@ describe('ResultsJudgeProgress', () => {
     const { container } = render(<ResultsJudgeProgress {...props({ records: [] })} />);
 
     expect(container).toBeEmptyDOMElement();
-  });
-
-  beforeEach(() => {
-    mocks.previewJudgeRecipient.mockReset();
-  });
-
-  describe('delivery of the emailed record (MYK9-2713)', () => {
-    const preview = (latestAttempt: unknown) =>
-      mocks.previewJudgeRecipient.mockResolvedValue({
-        judgeName: 'Pat Donovan',
-        email: 'pat@example.com',
-        reason: null,
-        lastSentAt: null,
-        lastSentTo: null,
-        latestAttempt,
-      });
-    const renderRow = () =>
-      render(<ResultsJudgeProgress {...props({ records: [record({ ready: true })] })} />);
-
-    it('says the email did not arrive when the newest attempt was suppressed', async () => {
-      preview({
-        at: '2026-12-07T19:05:00Z',
-        to: 'pat@example.com',
-        status: 'suppressed',
-        error: null,
-      });
-      renderRow();
-
-      expect(await screen.findByText(/did not arrive/)).toHaveTextContent(
-        'Pat Donovan: the email to pat@example.com did not arrive.'
-      );
-      expect(mocks.previewJudgeRecipient).toHaveBeenCalledWith({
-        showId: 'show-1',
-        judgeId: 'p1',
-        day: '2026-12-07',
-      });
-    });
-
-    it('keeps the warning when a day with a judge still judging is folded', async () => {
-      preview({
-        at: '2026-12-07T19:05:00Z',
-        to: 'pat@example.com',
-        status: 'suppressed',
-        error: null,
-      });
-      const stillJudging = record({
-        judgeKey: 'judge:p2',
-        judgeId: 'p2',
-        judgeName: 'Sam Lee',
-        done: false,
-        finished: 1,
-      });
-      render(
-        <ResultsJudgeProgress {...props({ records: [record({ ready: true }), stillJudging] })} />
-      );
-      const day = document.querySelector('[data-judge-day-group]') as HTMLDetailsElement;
-      day.open = false;
-      fireEvent(day, new Event('toggle'));
-
-      expect(await screen.findByText(/did not arrive/)).toBeVisible();
-      expect(screen.getAllByText(/did not arrive/)).toHaveLength(1);
-      expect(mocks.previewJudgeRecipient).not.toHaveBeenCalledWith(
-        expect.objectContaining({ judgeId: 'p2' })
-      );
-    });
-
-    it('says a spam complaint as a complaint, not as non-delivery', async () => {
-      preview({
-        at: '2026-12-07T19:05:00Z',
-        to: 'pat@example.com',
-        status: 'complained',
-        error: null,
-      });
-      renderRow();
-
-      expect(await screen.findByText(/marked this as spam/)).toHaveTextContent(
-        'Pat Donovan: pat@example.com was emailed this record. The judge marked this as spam.'
-      );
-      expect(screen.queryByText(/did not arrive/)).toBeNull();
-    });
-
-    it('keeps checking a send still awaiting confirmation, with no dialog open', async () => {
-      vi.useFakeTimers({ shouldAdvanceTime: true });
-      try {
-        vi.setSystemTime(new Date('2026-12-07T19:06:00Z'));
-        preview({
-          at: '2026-12-07T19:05:00Z',
-          to: 'pat@example.com',
-          status: 'sent',
-          error: null,
-        });
-        renderRow();
-        await waitFor(() => expect(mocks.previewJudgeRecipient).toHaveBeenCalledTimes(1));
-        expect(screen.queryByText(/did not arrive/)).toBeNull();
-
-        preview({
-          at: '2026-12-07T19:05:00Z',
-          to: 'pat@example.com',
-          status: 'bounced',
-          error: null,
-        });
-        await vi.advanceTimersByTimeAsync(10_000);
-
-        expect(await screen.findByText(/did not arrive/)).toBeInTheDocument();
-      } finally {
-        vi.useRealTimers();
-      }
-    });
-
-    it('stops checking an old sent attempt and says delivery is not confirmed (MYK9-2737)', async () => {
-      vi.useFakeTimers({ shouldAdvanceTime: true });
-      try {
-        vi.setSystemTime(new Date('2026-12-07T19:20:00Z'));
-        preview({
-          at: '2026-12-07T19:00:00Z',
-          to: 'pat@example.com',
-          status: 'sent',
-          error: null,
-        });
-        renderRow();
-
-        expect(await screen.findByText(/have not heard whether it arrived/)).toHaveTextContent(
-          'Pat Donovan: the email to pat@example.com was sent, but we have not heard whether it arrived.'
-        );
-        await vi.advanceTimersByTimeAsync(60_000);
-        expect(mocks.previewJudgeRecipient).toHaveBeenCalledTimes(1);
-      } finally {
-        vi.useRealTimers();
-      }
-    });
-
-    it('shows the unconfirmed note when a mounted row crosses the deadline with no new data', async () => {
-      vi.useFakeTimers({ shouldAdvanceTime: true });
-      try {
-        vi.setSystemTime(new Date('2026-12-07T19:06:00Z'));
-        preview({
-          at: '2026-12-07T19:05:00Z',
-          to: 'pat@example.com',
-          status: 'sent',
-          error: null,
-        });
-        renderRow();
-        await waitFor(() => expect(mocks.previewJudgeRecipient).toHaveBeenCalled());
-        expect(screen.queryByText(/have not heard/)).toBeNull();
-
-        await vi.advanceTimersByTimeAsync(15 * 60_000);
-
-        expect(await screen.findByText(/have not heard whether it arrived/)).toBeInTheDocument();
-      } finally {
-        vi.useRealTimers();
-      }
-    });
-
-    it('says nothing when it was delivered or never sent', async () => {
-      preview({
-        at: '2026-12-07T19:05:00Z',
-        to: 'pat@example.com',
-        status: 'delivered',
-        error: null,
-      });
-      const { unmount } = renderRow();
-      await waitFor(() => expect(mocks.previewJudgeRecipient).toHaveBeenCalled());
-      expect(screen.queryByText(/did not arrive/)).toBeNull();
-      unmount();
-
-      preview(null);
-      renderRow();
-      await waitFor(() => expect(mocks.previewJudgeRecipient).toHaveBeenCalledTimes(2));
-      expect(screen.queryByText(/did not arrive/)).toBeNull();
-    });
   });
 });

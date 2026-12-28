@@ -60,7 +60,7 @@ describe('buildJudgeRecordPdf', () => {
     const pages = await pageTexts('Pat');
 
     expect(pages).toHaveLength(3);
-    expect(pages[0]).toContain("Judge's record");
+    expect(pages[0]).toContain("Judge's scores");
     expect(pages[0]).toContain('Pat Donovan'.replace(' Donovan', ''));
     expect(pages[0]).toContain('Trial 1');
     expect(pages[0]).toContain('Trial 2');

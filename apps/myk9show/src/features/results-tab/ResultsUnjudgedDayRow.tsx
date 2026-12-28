@@ -10,7 +10,7 @@ import { getOverviewFocusHref, judgeDayAnchorId } from './resultsTabRoutes';
 
 /**
  * A finished class with no judge set still owes its sign-off, but has no judge review packet or
- * judge's record to print (nobody to address them to). Its row records the initials and lists the
+ * judge's scores to email (nobody to address them to). Its row records the initials and lists the
  * class, so the Finish list's initials line always has somewhere to land (MYK9-2693).
  *
  * MYK9-3249: one class is named once, under "Judge not set", with its status and actions. Set

@@ -16,7 +16,9 @@ import { useRingsideEntryShows } from './useRingsideEntryShows';
 vi.mock('@/hooks/useAuthContext', () => ({ useAuthContext: vi.fn() }));
 vi.mock('./useRingsideEntryShows', () => ({ useRingsideEntryShows: vi.fn() }));
 vi.mock('@/pages/SmartSignInPage', () => ({
-  default: () => <div>SIGN IN STUB</div>,
+  default: ({ passcodeOnly }: { passcodeOnly?: boolean }) => (
+    <div>{passcodeOnly ? 'CODE ENTRY STUB' : 'SIGN IN STUB'}</div>
+  ),
 }));
 
 const mockAuth = vi.mocked(useAuthContext);
@@ -60,10 +62,10 @@ beforeEach(() => {
 });
 
 describe('RingsideEntryPage', () => {
-  it('renders the sign-in front door for an anonymous visitor', () => {
+  it('renders code entry for a signed-out visitor (MYK9-3704)', () => {
     mockAuth.mockReturnValue({ user: null, loading: false } as never);
     renderPage();
-    expect(screen.getByText('SIGN IN STUB')).toBeInTheDocument();
+    expect(screen.getByText('CODE ENTRY STUB')).toBeInTheDocument();
   });
 
   it('shows a spinner while auth is still loading', () => {
@@ -217,7 +219,7 @@ describe('RingsideEntryPage', () => {
   it('reveals the passcode flow from the home', () => {
     renderPage();
     fireEvent.click(screen.getByRole('button', { name: /enter a show passcode/i }));
-    expect(screen.getByText('SIGN IN STUB')).toBeInTheDocument();
+    expect(screen.getByText('CODE ENTRY STUB')).toBeInTheDocument();
   });
 
   // MYK9-3609: with no person record to read for, say so instead of loading forever.
@@ -237,7 +239,7 @@ describe('RingsideEntryPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(retry).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByRole('button', { name: /enter a show passcode/i }));
-    expect(screen.getByText('SIGN IN STUB')).toBeInTheDocument();
+    expect(screen.getByText('CODE ENTRY STUB')).toBeInTheDocument();
   });
 
   it('offers no Try again offline', () => {

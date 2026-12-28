@@ -7801,10 +7801,10 @@
       "role": "judge",
       "lines": [
         "Continue",
-        "Enter a show passcode",
-        "Have a passcode? Enter it above.",
+        "Enter your code",
         "myK9Show",
-        "Show passcode"
+        "Show passcode",
+        "Type the 5-character code from the secretary."
       ]
     },
     {

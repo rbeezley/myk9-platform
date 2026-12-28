@@ -142,8 +142,19 @@ describe('RingsideMenu', () => {
       'Stats',
       'Show info',
       'Ask for help (AskQ)',
+      'Helping today? Enter a code',
       'Sign out',
     ]);
+  });
+
+  it('opens code entry without leaving a return bar behind (MYK9-3704)', async () => {
+    const { user } = renderMenu();
+    const nav = await openMenu(user);
+    await user.click(within(nav).getByRole('button', { name: 'Helping today? Enter a code' }));
+    await waitFor(() =>
+      expect(screen.getByTestId('location')).toHaveTextContent('/at-show?passcode=1')
+    );
+    expect(useRingsideReturnStore.getState().target).toBeNull();
   });
 
   it('opens Settings on Appearance and records the ringside screen to return to', async () => {

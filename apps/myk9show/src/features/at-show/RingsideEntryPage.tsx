@@ -3,7 +3,7 @@
  * sidebar item a sane destination for every user (see
  * docs/plan-ringside-navigation.md):
  *
- *  - Not signed in → the shared SmartSignInPage (passcode / QR front door).
+ *  - Not signed in → code entry first, with a link to account sign-in (MYK9-3704).
  *  - Signed in, exactly one live show and nothing upcoming → auto-jump into
  *    `/at-show/:showId`.
  *  - Signed in, anything else to choose (several live, or live plus upcoming,
@@ -34,7 +34,7 @@ const RingsideEntryPage: React.FC = () => {
   const entry = useRingsideEntryShows();
   const [showPasscode, setShowPasscode] = useState(() => searchParams.get('passcode') === '1');
 
-  // Explicit passcode path, or an anonymous visitor → the shared front door.
+  // Explicit passcode path, or a signed-out visitor → code entry.
   if (showPasscode) return <SmartSignInPage passcodeOnly />;
   if (authLoading) {
     return (
@@ -43,7 +43,7 @@ const RingsideEntryPage: React.FC = () => {
       </FullScreen>
     );
   }
-  if (!user) return <SmartSignInPage />;
+  if (!user) return <SmartSignInPage passcodeOnly />;
 
   if (entry.isLoading) {
     return (

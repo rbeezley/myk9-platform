@@ -18,7 +18,6 @@ import { classifyCredential } from '../SmartSignInPage.helpers';
 function SignInRoute({ credential }: { credential: string }) {
   return (
     <SignInCredentialForm
-      passcodeOnly={false}
       credential={credential}
       onCredentialChange={vi.fn()}
       kind={classifyCredential(credential)}

@@ -13,6 +13,7 @@ import { forwardRef, useImperativeHandle } from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { fireEvent, render, screen, waitFor, userEvent } from '@/test/utils/testUtils';
 import SmartSignInPage from './SmartSignInPage';
+import { markPasscodeReplaced, readPasscodeReplaced } from './passcodeReplaced';
 
 vi.mock('@/components/security/TurnstileChallenge', () => ({
   TurnstileChallenge: forwardRef(function MockTurnstileChallenge(
@@ -730,6 +731,70 @@ describe('SmartSignInPage', () => {
 
       expect(screen.getByTestId('credential-input')).toBeInTheDocument();
       expect(screen.queryByText('You are signed in')).not.toBeInTheDocument();
+    });
+  });
+
+  describe('code-only screen (MYK9-3703, MYK9-3704)', () => {
+    it('shows one code box, no sign-in choices, and a way to account sign-in', () => {
+      render(<SmartSignInPage passcodeOnly />, { initialRoute: '/at-show' });
+
+      expect(screen.getByRole('heading', { name: 'Helping at a show?' })).toBeInTheDocument();
+      expect(screen.getByText('Type the 5-character code from the secretary.')).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /google|apple/i })).not.toBeInTheDocument();
+      expect(screen.queryByText('Create account')).not.toBeInTheDocument();
+      expect(
+        screen.getByRole('link', { name: 'Sign in with your account instead' })
+      ).toHaveAttribute('href', '/sign-in?returnTo=%2Fat-show');
+    });
+
+    it('says why Continue is off, ignoring spaces typed inside the code', async () => {
+      const user = userEvent.setup();
+      render(<SmartSignInPage passcodeOnly />, { initialRoute: '/at-show' });
+
+      await user.type(screen.getByTestId('credential-input'), 's7 k2');
+
+      expect(screen.getByText('Codes are 5 characters. You have typed 4.')).toBeInTheDocument();
+      expect(screen.getByTestId('continue-button')).toBeDisabled();
+
+      await user.type(screen.getByTestId('credential-input'), ' m');
+
+      expect(screen.queryByText(/Codes are 5 characters/)).not.toBeInTheDocument();
+      expect(screen.getByTestId('continue-button')).toBeEnabled();
+    });
+
+    it('keeps a replaced code explained on /sign-in until they choose account sign-in', async () => {
+      markPasscodeReplaced();
+      const user = userEvent.setup();
+      render(<SmartSignInPage />, { initialRoute: '/sign-in' });
+
+      expect(screen.getByRole('heading', { name: 'Enter your new code' })).toBeInTheDocument();
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        'Your code was replaced. Ask the secretary for the new one. Scores already on this phone are kept.'
+      );
+
+      await user.click(screen.getByRole('link', { name: 'Sign in with your account instead' }));
+
+      expect(readPasscodeReplaced()).toBe(false);
+      expect(screen.getByRole('heading', { name: 'Sign in' })).toBeInTheDocument();
+    });
+
+    it('drops the replaced-code notice once a new code joins', async () => {
+      markPasscodeReplaced();
+      startAnonymousRingsideSessionMock.mockResolvedValue({
+        ok: true,
+        role: 'judge',
+        showId: 'show-x',
+        showName: 'Spring Trial',
+      });
+      const user = userEvent.setup();
+      render(<SmartSignInPage />, { initialRoute: '/sign-in' });
+
+      await user.type(screen.getByTestId('credential-input'), 'j9f3b');
+      await user.click(screen.getByTestId('continue-button'));
+      await user.click(screen.getByTestId('passcode-continue-button'));
+
+      await waitFor(() => expect(navigateSpy).toHaveBeenCalledWith('/at-show/show-x'));
+      expect(readPasscodeReplaced()).toBe(false);
     });
   });
 });

@@ -9,6 +9,7 @@
  * hook's values and handlers.
  */
 
+import { PracticeShowNotice } from '@/components/shows/PracticeShow';
 import { useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, HelpCircle } from 'lucide-react';
@@ -348,6 +349,7 @@ function RegistrationWizardContent({ onStartAnother }: { onStartAnother: () => v
           ) : null
         }
       >
+        <PracticeShowNotice show={currentShow} />
         {entryCloseAvailability.canEnter && (
           <>
             <div>

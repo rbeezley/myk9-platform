@@ -39,6 +39,7 @@ export function StandingOnlyShowRow({
       <Collapsible open={open} onOpenChange={onOpenChange}>
         <MyShowRowTrigger
           group={{
+            showId: show.showId ?? '',
             showName: show.showName,
             showDate: show.showDate,
             showEndDate: show.showEndDate,

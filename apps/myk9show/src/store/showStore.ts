@@ -83,6 +83,7 @@ export function replicatedToShow(replicated: ReplicatedShow): Show {
       ? { startingArmbandNumber: replicated.startingArmbandNumber }
       : {}),
     clubId: replicated.clubId || '',
+    isPractice: replicated.isPractice,
     clubName: '', // Derived from club store
     clubAddress: '', // Derived from club store
     clubEmail: '', // Derived from club store
@@ -142,6 +143,7 @@ export function mergeShowData(replicated: ReplicatedShow, existing: Show | undef
     clubName: existing.clubName || '',
     clubAddress: existing.clubAddress || '',
     clubEmail: existing.clubEmail || '',
+    isPractice: base.isPractice ?? existing.isPractice,
     // assignedJudges populated by judge_assignments subscription — don't preserve stale local data
     stats: existing.stats || [],
   };

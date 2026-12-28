@@ -127,7 +127,7 @@ Every published show has its own page and its own link. To open it signed out, a
 
 You should see the dates, classes, fees and how to enter, and nothing that only you can see: no **Show Desk**, no **Entry Forms**, no **Show tools**. **View as exhibitor** at the top of **Details** shows you a close version while you stay signed in, but only a private window shows what a stranger gets.
 
-_A practice show is not on the public list._ **Find Shows** leaves out shows that belong to a test or demo club, so a signed-out visitor will not find a practice show by searching. They can still open it from its link. Use the link, never the list, to check a practice show.
+_A practice show is not in search._ A show run by a practice (test or demo) club is labelled as a practice show. **Find Shows**, a club's page and search list it only for that club's members and staff, site admins and people who have entered it. Everyone else opens it from its link, which works and takes entries. Use the link to check a practice show.
 
 ## 3 · Edit a show, or reassign a judge
 

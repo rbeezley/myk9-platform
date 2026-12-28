@@ -102,7 +102,7 @@ const cases: Array<{
     make: () => new ReplicatedShowsTable(),
     expected: [
       ['from', 'shows'],
-      ['select', '*'],
+      ['select', '*, club:clubs(is_demo)'],
       ['is', 'deleted_at', null],
       ['in', 'id', ['r1', 'r2']],
     ],

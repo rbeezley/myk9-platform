@@ -33,6 +33,7 @@ const KEYS: Record<keyof ReplicatedShow, true> = {
   juniorHandlerFee: true,
   startingArmbandNumber: true,
   clubId: true,
+  isPractice: true,
   maxEntriesPerDog: true,
   maxTotalEntries: true,
   defaultJudgeDayCapacity: true,
@@ -82,6 +83,7 @@ const NOT_ON_THE_READ_ROW: Record<string, string> = {
     'the close record has no reader of this row; the close-out flow reads it from the replica',
   reopenedAt:
     'the close record has no reader of this row; the close-out flow reads it from the replica',
+  isPractice: 'not a shows column; the map sets club.is_demo on the row from it',
   _version: 'sync metadata',
   _lastModified: 'sync metadata',
   _lastModifiedBy: 'sync metadata',

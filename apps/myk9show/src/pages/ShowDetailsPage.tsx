@@ -34,6 +34,7 @@ import { useOwnedDogs } from '@/hooks/useOwnedDogs';
 import { ShowPublicLanding } from '@/components/shows/ShowDetails/ShowPublicLanding';
 import { ShowManagementShell } from '@/components/shows/ShowDetails/ShowManagementShell';
 import { ShowExhibitorView } from '@/components/shows/ShowDetails/ShowExhibitorView';
+import { PracticeShowNotice } from '@/components/shows/PracticeShow';
 import { heroViewerFromUser } from '@/components/common/heroParentLink';
 import type { ShowPageTabsProps } from '@/components/shows/ShowDetails/showPageTabsProps';
 import { resolveShowAudience } from './ShowDetailsPage.audience';
@@ -573,7 +574,10 @@ const ShowDetailsPage: React.FC = () => {
   // MYK9-3509: on the public landing it goes below the landing's own clearance for the fixed
   // signed-out header, so the landing draws it.
   const paymentLinkNotice = (
-    <PaymentLinkReturnNotice showId={actualCurrentShow.id} showName={actualCurrentShow.name} />
+    <>
+      <PracticeShowNotice show={actualCurrentShow} />
+      <PaymentLinkReturnNotice showId={actualCurrentShow.id} showName={actualCurrentShow.name} />
+    </>
   );
 
   if (audience === 'public') {

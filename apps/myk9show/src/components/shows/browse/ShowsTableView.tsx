@@ -1,4 +1,5 @@
 import React, { useMemo } from 'react';
+import { PracticeShowBadge } from '@/components/shows/PracticeShow';
 import { useNavigate } from 'react-router-dom';
 import { useEntryDogLink } from '@/features/registration/entryDogContext';
 import { type ColumnDef } from '@tanstack/react-table';
@@ -38,7 +39,10 @@ const DATA_COLUMNS: ColumnDef<EnhancedShow, unknown>[] = [
       ].filter(Boolean);
       return (
         <div className="min-w-0">
-          <div className="font-medium">{row.original.name}</div>
+          <div className="flex flex-wrap items-center gap-2 font-medium">
+            {row.original.name}
+            <PracticeShowBadge show={row.original} />
+          </div>
           {subline.length > 0 && (
             <div className="text-xs text-muted-foreground">{subline.join(' · ')}</div>
           )}

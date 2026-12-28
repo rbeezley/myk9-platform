@@ -4,10 +4,9 @@ import { AdditionalDetails } from '@/components/shows/overview/AdditionalDetails
 import type { Show } from '@/types/show-types';
 
 describe('AdditionalDetails', () => {
-  it('renders max entries per dog', () => {
-    render(<AdditionalDetails show={{ maxEntriesPerDog: 3 } as Show} />);
-    expect(screen.getByText('Max Entries per Dog')).toBeInTheDocument();
-    expect(screen.getByText('3')).toBeInTheDocument();
+  it('does not show a saved per-dog cap (MYK9-3673: nothing enforces it)', () => {
+    const { container } = render(<AdditionalDetails show={{ maxEntriesPerDog: 3 } as Show} />);
+    expect(container.firstElementChild).toBeNull();
   });
 
   it('renders max total entries', () => {

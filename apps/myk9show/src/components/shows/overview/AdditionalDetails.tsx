@@ -9,9 +9,6 @@ interface DetailItem {
 function getDetailItems(show: Show): DetailItem[] {
   const items: DetailItem[] = [];
 
-  if (show.maxEntriesPerDog) {
-    items.push({ label: 'Max Entries per Dog', value: String(show.maxEntriesPerDog) });
-  }
   if (show.maxTotalEntries) {
     items.push({ label: 'Show entry limit', value: String(show.maxTotalEntries) });
   }

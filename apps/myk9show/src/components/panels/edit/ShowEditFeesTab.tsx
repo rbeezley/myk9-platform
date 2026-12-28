@@ -3,7 +3,6 @@
  */
 
 import React from 'react';
-import { Link } from 'react-router-dom';
 import { Input } from '@/components/ui/input';
 import { CurrencyInput } from '@/components/ui/currency-input';
 import { PanelSection } from './sections/PanelSections';
@@ -19,18 +18,21 @@ import type { ShowEditFormData } from './ShowEditPanel.types';
 import { ownFeeClassesNote } from './classEntryFeeCopy';
 import { isAkcNationalsEnabled } from '@/features/registries/akcNationals';
 import { useShowClassOwnFees } from '@/components/classes/useShowClassOwnFees';
-import { getJudgeLimitsHref } from '@/components/entries/management/entryManagementViews';
+import { ShowEditLimitLinks } from './ShowEditLimitLinks';
 
 interface ShowEditFeesTabProps {
   data: ShowEditFormData;
   form?: FormValidation<ShowEditFormData> | undefined;
   handleCheckboxChange: (field: keyof ShowEditFormData) => (checked: boolean) => void;
+  /** Jumps to Trials & dates; omitted where the host cannot open a trial. */
+  onOpenTrials?: (() => void) | undefined;
 }
 
 export const ShowEditFeesTab: React.FC<ShowEditFeesTabProps> = ({
   data,
   form,
   handleCheckboxChange,
+  onOpenTrials,
 }) => {
   const preEntryFeeError = form?.getError('preEntryFee');
   const dayOfShowFeeError = form?.getError('dayOfShowFee');
@@ -139,20 +141,6 @@ export const ShowEditFeesTab: React.FC<ShowEditFeesTabProps> = ({
             <h4 className="text-sm font-medium text-muted-foreground uppercase tracking-wide">
               Entry Limits (Optional)
             </h4>
-            {data.id && (
-              <p className="text-sm text-muted-foreground">
-                Daily limit per judge:{' '}
-                <Link
-                  className="underline"
-                  to={getJudgeLimitsHref(data.id)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  Judge limits
-                </Link>
-              </p>
-            )}
-
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 max-w-md">
               <FormField
                 label="Max Entries Per Dog"
@@ -207,6 +195,8 @@ export const ShowEditFeesTab: React.FC<ShowEditFeesTabProps> = ({
                 </p>
               </FormField>
             </div>
+
+            {data.id && <ShowEditLimitLinks showId={data.id} onOpenTrials={onOpenTrials} />}
 
             {isAkcNationalsEnabled() && (
               <div className="flex items-center space-x-2">

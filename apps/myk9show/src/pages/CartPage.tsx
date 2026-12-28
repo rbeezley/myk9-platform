@@ -30,6 +30,7 @@ import { cartTrialLabelsById } from '@/components/cart/cartItemTrialLabel';
 import { CartSummary } from '@/components/cart/CartSummary';
 import { ContinueEntryPrompt } from '@/components/cart/ContinueEntryPrompt';
 import { startCartCheckout } from '@/features/payments/startCartCheckout';
+import { cartTrialNames } from '@/features/payments/cartFullReasonCopy';
 import { CART_ERROR } from './cartErrorCopy';
 import { useCartPageError } from './useCartPageError';
 import { CHECKOUT_RETURN_PARAM, readCheckoutReturnStatus } from './cartCheckoutNotice';
@@ -69,6 +70,7 @@ export default function CartPage() {
     classSpots,
     waitlistClassIds,
     showSpots,
+    trialSpots,
     judgeNameById,
     isLoading: isCapacityLoading,
     isFetching: isCapacityFetching,
@@ -138,6 +140,7 @@ export default function CartPage() {
     () => cartTrialLabelsById(cart?.show?.trials),
     [cart?.show?.trials]
   );
+  const trialNameById = useMemo(() => cartTrialNames(cart?.show?.trials), [cart?.show?.trials]);
   const fulfillment = useMemo(
     () =>
       buildCartFulfillmentView(
@@ -145,9 +148,10 @@ export default function CartPage() {
         capacityResolved ? judgeDays : null,
         classSpots,
         waitlistClassIds,
-        showSpots
+        showSpots,
+        trialSpots
       ),
-    [items, judgeDays, classSpots, capacityResolved, waitlistClassIds, showSpots]
+    [items, judgeDays, classSpots, capacityResolved, waitlistClassIds, showSpots, trialSpots]
   );
 
   // Param names come from the shared module `buildFinishPaymentHref` writes,
@@ -542,6 +546,7 @@ export default function CartPage() {
                 fulfillment={fulfillment.fulfillmentByItemId[item.id] ?? 'payable'}
                 fullReason={fulfillment.fullReasonByItemId.get(item.id)}
                 judgeNameById={judgeNameById}
+                trialNameById={trialNameById}
                 trialLabel={trialLabelById.get(item.class?.trial_id ?? '')}
               />
             ))}

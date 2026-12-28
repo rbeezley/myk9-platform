@@ -5,6 +5,7 @@ import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { ListResultLine } from '@/components/list-toolkit';
 import { getAddClassesHref } from '@/pages/secretary/ShowCreationWizard/addClassesHref';
+import { useTrialEntryLimits } from '@/features/waiting-for-you/useWaitlistWaiting';
 import type { ClassEntryBreakdown } from '@/features/entry-operations/classEntryBreakdown';
 
 import { COCKPIT_SCHEDULE_ID } from './CockpitRailDivider';
@@ -72,6 +73,8 @@ export function SecretaryCockpitSchedule({
   grouping?: ReactNode;
 }) {
   const selecting = select?.active ? select : undefined;
+  // Only a manager is given trial menus, and only a manager can read the waitlist.
+  const entryLimits = useTrialEntryLimits(showId, Boolean(renderTrialActions));
   const dayKey = cockpitDaysKey(model.day.allDays ? [] : model.day.days);
   const classById = new Map(sourceClasses.map(classItem => [classItem.id, classItem]));
   const scopeDays = new Set(model.day.allDays ? model.day.available : model.day.days);
@@ -184,6 +187,7 @@ export function SecretaryCockpitSchedule({
             inlineFocusedContent={inlineFocusedContent}
             entryBreakdownByClassId={entryBreakdownByClassId}
             trialActions={renderTrialActions?.(group.trialId, group.label)}
+            entryLimit={entryLimits?.get(group.trialId)}
             onOpenChange={onTrialOpenChange}
             select={
               selecting && {

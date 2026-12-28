@@ -123,6 +123,26 @@ describe('listChangeClassOptions', () => {
       ['c', 'full'],
     ]);
   });
+
+  // MYK9-3672: a move inside a full trial keeps its trial spot; a move into another full trial
+  // needs one.
+  it('closes a full trial to other trials, not to its own entries', () => {
+    const open = { ...base, isFull: true, classOrJudgeDayFull: false };
+    const atTrialLimit = [
+      { ...open, classId: 'a', className: 'A', trialId: 't1', trialRemaining: 0 },
+      { ...open, classId: 'b', className: 'B', trialId: 't1', trialRemaining: 0 },
+      { ...open, classId: 'c', className: 'C', trialId: 't2', trialRemaining: 0 },
+    ] as unknown as Parameters<typeof listChangeClassOptions>[0]['classes'];
+    const options = listChangeClassOptions({
+      classes: atTrialLimit,
+      currentClassId: 'a',
+      dogClassIds: new Set(['a']),
+    });
+    expect(options.map(o => [o.classId, o.state])).toEqual([
+      ['b', 'open'],
+      ['c', 'full'],
+    ]);
+  });
 });
 
 describe('classChangesClosedByShow with a stored close time (MYK9-2688)', () => {

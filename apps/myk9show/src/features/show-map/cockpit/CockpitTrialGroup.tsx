@@ -2,9 +2,12 @@ import { Fragment, useEffect, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 
 import { TrialGroupCard } from '@/components/schedule/TrialGroupCard';
+import { getEntryListHref } from '@/components/entries/management/entryManagementViews';
+import type { TrialEntryLimit } from '@/features/waiting-for-you/trialEntryLimits';
 import type { ClassEntryBreakdown } from '@/features/entry-operations/classEntryBreakdown';
 
 import { CockpitScheduleRow } from './CockpitScheduleRow';
+import { EntryLimitBar } from './EntryLimitBar';
 import { getCockpitAnchorElementId } from './cockpitRoutes';
 import { ScheduleTrialCheckbox, type TrialGroupSelect } from './ScheduleSelectControls';
 import type {
@@ -34,6 +37,7 @@ export function CockpitTrialGroup({
   inlineFocusedContent,
   entryBreakdownByClassId,
   trialActions,
+  entryLimit,
   onOpenChange,
   select,
 }: {
@@ -46,6 +50,8 @@ export function CockpitTrialGroup({
   entryBreakdownByClassId?: ReadonlyMap<string, ClassEntryBreakdown> | undefined;
   /** The trial's menu (MYK9-956, MYK9-1727), for managers. */
   trialActions?: ReactNode;
+  /** How full the trial is against its own limit (MYK9-3672); absent when it has none. */
+  entryLimit?: TrialEntryLimit | undefined;
   /**
    * Told whether this trial is open, on mount and on every change (MYK9-2143): collapsed, its
    * class cards are hidden, so the class header must not lean on them. Must be stable.
@@ -102,6 +108,17 @@ export function CockpitTrialGroup({
         ) : undefined
       }
       actions={trialActions}
+      meter={
+        entryLimit && (
+          <EntryLimitBar
+            entries={entryLimit.count}
+            limit={entryLimit.limit}
+            waiting={entryLimit.waiting}
+            waitingHref={getEntryListHref(showId, 'waitlist')}
+            name={group.label}
+          />
+        )
+      }
       divided
     >
       {group.nextTrialNote && (

@@ -46,7 +46,8 @@ export const ReviewLimits: React.FC<ReviewLimitsProps> = ({
         limit: limit!,
       }))
   );
-  const none = judgeDays.length === 0 && classLines.length === 0;
+  const trialLines = trials.filter(trial => trial.entryLimit !== undefined);
+  const none = judgeDays.length === 0 && classLines.length === 0 && trialLines.length === 0;
 
   return (
     <Card>
@@ -66,8 +67,8 @@ export const ReviewLimits: React.FC<ReviewLimitsProps> = ({
         {none ? (
           <p className="text-muted-foreground">
             No limits set. Every judge day takes up to {DEFAULT_JUDGE_DAY_CAPACITY} entries (the
-            show default) and no class has a cap. You can add limits later from Show tools (Entry
-            limits) and Edit class.
+            show default) and no trial or class has a cap. You can add limits later from Show tools
+            (Entry limits), Edit Trial and Edit class.
           </p>
         ) : (
           <>
@@ -80,6 +81,19 @@ export const ReviewLimits: React.FC<ReviewLimitsProps> = ({
                       {judgeDetails[day.judgeId]?.name || 'Judge'},{' '}
                       {format(parseISO(day.date), 'EEE MMM d')}:{' '}
                       {judgeDayLimits?.[judgeDayKey(day.judgeId, day.date)]} entries
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            {trialLines.length > 0 && (
+              <div>
+                <p className="font-medium">Trial limits</p>
+                <ul className="mt-1 space-y-1">
+                  {trialLines.map(trial => (
+                    <li key={trial.id}>
+                      {trialView.effectiveNamesByTrialId.get(trial.id) ?? 'Trial'}:{' '}
+                      {trial.entryLimit} entries
                     </li>
                   ))}
                 </ul>
@@ -98,9 +112,9 @@ export const ReviewLimits: React.FC<ReviewLimitsProps> = ({
               </div>
             )}
             <p className="text-muted-foreground">
-              Every other class has no class limit. A judge day with no limit above takes up to{' '}
-              {DEFAULT_JUDGE_DAY_CAPACITY} entries, and a judge&apos;s daily limit applies to every
-              class that judge has.
+              Every other trial and class has no limit of its own. A judge day with no limit above
+              takes up to {DEFAULT_JUDGE_DAY_CAPACITY} entries, and a judge&apos;s daily limit
+              applies to every class that judge has.
             </p>
           </>
         )}

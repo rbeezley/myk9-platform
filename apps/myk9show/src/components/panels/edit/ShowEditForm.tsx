@@ -202,7 +202,12 @@ export const ShowEditForm: React.FC<ShowEditFormProps> = ({
 
         <ShowEditJudgesSection reached={visited.has('judges')} onAssignJudges={onAssignJudges} />
 
-        <ShowEditFeesTab data={data} form={form} handleCheckboxChange={handleCheckboxChange} />
+        <ShowEditFeesTab
+          data={data}
+          form={form}
+          handleCheckboxChange={handleCheckboxChange}
+          onOpenTrials={onEditTrial ? () => jumpTo('trials') : undefined}
+        />
 
         <ShowEditVenueTab
           showId={typeof data.id === 'string' && data.id.length > 0 ? data.id : undefined}

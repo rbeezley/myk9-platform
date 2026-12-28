@@ -1,16 +1,18 @@
 import { useEffect, useMemo } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { queryOptions, useQuery, useQueryClient } from '@tanstack/react-query';
 import { getClassesWithWaitlistCounts } from '@/services/database/waitlists';
 import { replicatedWaitlistEntriesTable } from '@/services/replication/ReplicatedWaitlistEntriesTable';
 import { replicatedDogsTable } from '@/services/replication/ReplicatedDogsTable';
 import { WAITLIST_READ_TABLES } from '@/services/database/waitlists/replicaDependencies';
 import { judgeDayCapacityKey, useJudgeDayCapacity } from '@/hooks/queries/useJudgeDayCapacity';
+import { useTrialCapacity } from '@/hooks/queries/useTrialCapacity';
 import { judgeDaysIfCurrent } from '@/hooks/queries/judgeDaysIfCurrent';
 import { useIsOnline } from '@/hooks/useNetworkStatus';
 import { isQueryCurrent } from '@/lib/queryIsCurrent';
 import { waitListSettingsQueryOptions } from '@/components/shows/waitListSettingsQuery';
 import { findRunOutOffers } from './runOutOffers';
 import { toSpotClass } from './spotClass';
+import { trialEntryLimits } from './trialEntryLimits';
 import { findOpenWaitlistSpots } from './waitlistSpots';
 import { summarizeWaitlistWaiting, type WaitlistWaiting } from './waitlistWaiting';
 
@@ -29,6 +31,34 @@ async function readWaitlist(showId: string) {
     withRows.map(cls => replicatedWaitlistEntriesTable.getByClass(cls.id))
   );
   return { classes: data, waitlist: rows.flat() };
+}
+
+const waitlistReadOptions = (showId: string) =>
+  queryOptions({
+    queryKey: waitingKey(showId),
+    queryFn: () => readWaitlist(showId),
+    networkMode: 'always',
+    staleTime: 0,
+    refetchOnMount: 'always',
+  });
+
+type WaitlistRead = Awaited<ReturnType<typeof readWaitlist>>;
+const selectTrialEntryLimits = ({ classes }: WaitlistRead) => trialEntryLimits(classes);
+
+/**
+ * How full each trial with its own entry limit is (MYK9-3672), from the read above. Undefined
+ * until it is read, so an unread trial never shows as empty. `useWaitlistWaiting`, which Show Desk
+ * also mounts, re-reads it when the waitlist changes.
+ */
+export function useTrialEntryLimits(showId: string | null | undefined, manages: boolean) {
+  const enabled = Boolean(showId) && manages;
+  const { data } = useQuery({
+    ...waitlistReadOptions(showId ?? ''),
+    enabled,
+    select: selectTrialEntryLimits,
+  });
+  // A disabled query still returns what is cached; someone who no longer manages the show sees none.
+  return enabled ? data : undefined;
 }
 
 /**
@@ -62,14 +92,7 @@ export function useWaitlistWaitingState(
 ): { waiting: WaitlistWaiting | null; loading: boolean } {
   const queryClient = useQueryClient();
   const enabled = Boolean(showId) && manages;
-  const read = useQuery({
-    queryKey: waitingKey(showId ?? ''),
-    queryFn: () => readWaitlist(showId!),
-    enabled,
-    networkMode: 'always',
-    staleTime: 0,
-    refetchOnMount: 'always',
-  });
+  const read = useQuery({ ...waitlistReadOptions(showId ?? ''), enabled });
   const judgeDayRead = useJudgeDayCapacity(enabled ? showId! : undefined);
   const settingsRead = useQuery({
     ...waitListSettingsQueryOptions(showId ?? ''),
@@ -96,6 +119,8 @@ export function useWaitlistWaitingState(
   // A cached answer is not used while offline, parked or failed (the page asks the same way).
   const isOnline = useIsOnline();
   const judgeDays = judgeDaysIfCurrent(judgeDayRead, isOnline);
+  const hasTrialLimits = Boolean(read.data?.classes.some(cls => cls.trial?.max_total_entries));
+  const trialSpotsLeft = useTrialCapacity(enabled ? showId! : undefined, hasTrialLimits, isOnline);
   const spots = useMemo(
     () =>
       enabled && read.data
@@ -103,9 +128,10 @@ export function useWaitlistWaitingState(
             classes: read.data.classes.map(toSpotClass),
             waitlist: read.data.waitlist,
             judgeDays,
+            trialSpotsLeft,
           })
         : null,
-    [enabled, read.data, judgeDays]
+    [enabled, read.data, judgeDays, trialSpotsLeft]
   );
 
   // The next dog's name for the pill, read once a spot is known.

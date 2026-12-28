@@ -15,7 +15,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { Clock, Info, Settings } from 'lucide-react';
+import { Clock, Info, Settings, Users } from 'lucide-react';
 import type { Trial } from '@/components/trials/types/trial.types';
 import type { ClassStatusValue } from '@myk9/core';
 import { cn } from '@/lib/utils';
@@ -29,6 +29,8 @@ import { getTrialTimezone } from '@/features/registries';
 import { format } from 'date-fns';
 import { trialEditTypeOptions, storedTrialNumberForEdit } from './trialEditTypeOptions';
 import { formatTrialTypeLabel } from '@/types/template.types';
+import { TrialEntryLimitSection } from './TrialEntryLimitSection';
+import { limitTextToSave, trialLimitText, trialLimitTextError } from './trialEntryLimitText';
 import { useTrialOpenBaseline, withoutUntouchedLiveFields } from './trialEditBaseline';
 import { PanelSection, PanelSectionLayout, type PanelSectionItem } from './sections/PanelSections';
 import {
@@ -73,6 +75,8 @@ interface TrialEditFormData extends Record<string, unknown> {
   image?: string;
   /** MYK9-1514: ask the judge about stale classes (unset means on). */
   askAboutStaleClasses: boolean;
+  /** This trial's own entry limit as typed; blank means no limit (MYK9-3672). */
+  maxTotalEntries: string;
 }
 
 const ACTUAL_TIME_MESSAGE = 'Please enter a valid time (e.g., 9:00 AM)';
@@ -99,6 +103,10 @@ const trialEditSchemaBase = z.object({
   trialType: z.string().optional().or(z.literal('')),
   image: z.string().optional().or(z.literal('')),
   askAboutStaleClasses: z.boolean(),
+  maxTotalEntries: z.string().superRefine((value, ctx) => {
+    const message = trialLimitTextError(value);
+    if (message) ctx.addIssue({ code: 'custom', message });
+  }),
   // Blank clears the time; anything else must be a readable clock time, or the save would drop it.
   timeStarted: z.string().optional().refine(isBlankOrTrialTime, ACTUAL_TIME_MESSAGE),
   timeEnded: z.string().optional().refine(isBlankOrTrialTime, ACTUAL_TIME_MESSAGE),
@@ -171,6 +179,7 @@ const trialToFormData = (trial: Partial<Trial>): TrialEditFormData => {
     trialType: trial.trialType || '',
     image: trial.image || '',
     askAboutStaleClasses: trial.autoCompleteStaleClasses !== false,
+    maxTotalEntries: trialLimitText(trial.maxTotalEntries),
   };
 };
 
@@ -201,15 +210,17 @@ const formDataToTrial = (formData: TrialEditFormData, timeZone: string): Partial
   trialType: formData.trialType,
   image: formData.image,
   autoCompleteStaleClasses: formData.askAboutStaleClasses,
+  maxTotalEntries: limitTextToSave(formData.maxTotalEntries),
 });
 
-export type TrialEditTab = 'basic' | 'scheduling' | 'advanced';
+export type TrialEditTab = 'basic' | 'scheduling' | 'limit' | 'advanced';
 
-const SECTION_IDS: readonly TrialEditTab[] = ['basic', 'scheduling', 'advanced'];
+const SECTION_IDS: readonly TrialEditTab[] = ['basic', 'scheduling', 'limit', 'advanced'];
 
 const SECTIONS: readonly PanelSectionItem<TrialEditTab>[] = [
   { id: 'basic', label: 'Basic Info', icon: Info },
   { id: 'scheduling', label: 'Scheduling', icon: Clock },
+  { id: 'limit', label: 'Entry limit', icon: Users },
   { id: 'advanced', label: 'Advanced', icon: Settings },
 ];
 
@@ -217,11 +228,13 @@ const SECTIONS: readonly PanelSectionItem<TrialEditTab>[] = [
 const SECTION_FIELDS: Record<TrialEditTab, (keyof TrialEditFormData)[]> = {
   basic: ['name', 'trialNumber', 'eventNumber', 'status', 'trialType'],
   scheduling: ['trialDate', 'order', 'plannedStartTime', 'timeStarted', 'timeEnded'],
+  limit: ['maxTotalEntries'],
   advanced: ['type', 'image', 'askAboutStaleClasses'],
 };
 
 // Form content component
 interface TrialEditFormProps {
+  trialId: string;
   eventNumber: { show: boolean; remind: boolean };
   trialNumberRequired: boolean;
   organization: string | undefined;
@@ -233,6 +246,7 @@ interface TrialEditFormProps {
 }
 
 const TrialEditForm: React.FC<TrialEditFormProps> = ({
+  trialId,
   sectionRequest,
   onSectionRequestHandled,
   sectionMemory,
@@ -487,6 +501,15 @@ const TrialEditForm: React.FC<TrialEditFormProps> = ({
           </Card>
         </PanelSection>
 
+        <TrialEntryLimitSection
+          trialId={trialId}
+          value={form.data.maxTotalEntries}
+          error={form.getError('maxTotalEntries')}
+          fieldProps={form.getFieldProps('maxTotalEntries')}
+          onChange={value => form.setValue('maxTotalEntries', value)}
+          onBlur={() => form.touchField('maxTotalEntries')}
+        />
+
         {/* Advanced */}
         <PanelSection section="advanced" aria-label="Advanced">
           <Card className="transition-all duration-200 hover:shadow-md hover:shadow-primary/5">
@@ -547,6 +570,7 @@ const TrialEditForm: React.FC<TrialEditFormProps> = ({
 export const TrialEditPanel: React.FC<TrialEditPanelProps> = ({
   open,
   onClose,
+  trialId,
   trialName,
   initialTrialData,
   onSave,
@@ -577,13 +601,14 @@ export const TrialEditPanel: React.FC<TrialEditPanelProps> = ({
   // Handle save
   const handleSave = useCallback(
     async (formData: TrialEditFormData) => {
-      // Untouched status, actual times and stale-class switch are not sent (MYK9-2450).
+      // Untouched status, actual times, stale-class switch and entry limit are not sent (MYK9-2450).
       const trialData = withoutUntouchedLiveFields(
         formDataToTrial(formData, getTrialTimezone(initialTrialData)),
         {
           timeStarted: formData.timeStarted,
           timeEnded: formData.timeEnded,
           askAboutStaleClasses: formData.askAboutStaleClasses,
+          maxTotalEntries: formData.maxTotalEntries,
         },
         getOpenBaseline()
       );
@@ -612,6 +637,7 @@ export const TrialEditPanel: React.FC<TrialEditPanelProps> = ({
       onValidationFail={handleValidationFail}
     >
       <TrialEditForm
+        trialId={trialId}
         sectionRequest={sections.request}
         onSectionRequestHandled={sections.handled}
         sectionMemory={sections.memory}

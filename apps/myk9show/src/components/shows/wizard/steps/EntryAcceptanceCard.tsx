@@ -158,8 +158,8 @@ export const EntryAcceptanceCard: React.FC = () => {
           label="Allow waitlists"
           help={
             stored.allowWaitlists
-              ? "When a class or a judge's day is full, new entries join the waitlist."
-              : "When a class or a judge's day is full, new entries are turned away."
+              ? "When a class, a trial or a judge's day is full, new entries join the waitlist."
+              : "When a class, a trial or a judge's day is full, new entries are turned away."
           }
           checked={stored.allowWaitlists}
           onCheckedChange={checked => change({ allowWaitlists: checked })}

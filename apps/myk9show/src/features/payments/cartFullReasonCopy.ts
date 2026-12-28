@@ -12,9 +12,19 @@ import { formatWeekdayLongMonthDay } from '@/lib/format/dates';
 import type { CartItemWithDetails } from '@/store/cartStore';
 import type { CartFullReason } from './cartCapacitySplit';
 
+/** Each named trial of the cart's show, by id. */
+export function cartTrialNames(
+  trials: readonly { id: string; name?: string | null | undefined }[] | null | undefined
+): ReadonlyMap<string, string> {
+  return new Map(
+    (trials ?? []).flatMap(({ id, name }) => (name?.trim() ? [[id, name.trim()] as const] : []))
+  );
+}
+
 export function describeCartFullReason(
   reason: CartFullReason | undefined,
-  judgeNameById: ReadonlyMap<string, string> = new Map()
+  judgeNameById: ReadonlyMap<string, string> = new Map(),
+  trialNameById: ReadonlyMap<string, string> = new Map()
 ): string {
   const byCart = reason?.takenByCart === true;
   if (!reason || reason.kind === 'class') {
@@ -22,11 +32,17 @@ export function describeCartFullReason(
       ? "Earlier entries in your cart take this class's last spots right now."
       : 'This class has no spots left right now.';
   }
-  if (reason.kind === 'show') {
-    if (!byCart) return 'This show has no entry spots left right now.';
+  if (reason.kind === 'show' || reason.kind === 'trial') {
+    const which =
+      reason.kind === 'show' ? 'This show' : (trialNameById.get(reason.trialId) ?? 'This trial');
+    if (!byCart) {
+      return reason.kind === 'show'
+        ? `${which} has no entry spots left right now.`
+        : `${which} is full right now.`;
+    }
     return reason.spotsLeft === 1
-      ? 'This show has only 1 entry spot left right now, and earlier entries in your cart take it.'
-      : `This show has only ${reason.spotsLeft} entry spots left right now, and earlier entries in your cart take them.`;
+      ? `${which} has only 1 entry spot left right now, and earlier entries in your cart take it.`
+      : `${which} has only ${reason.spotsLeft} entry spots left right now, and earlier entries in your cart take them.`;
   }
 
   const day = formatWeekdayLongMonthDay(reason.showDate);
@@ -62,13 +78,15 @@ export function blockedCartKind(
 export function describeBlockedCheckout(
   blockedItems: readonly CartItemWithDetails[],
   fullReasonByItemId: ReadonlyMap<string, CartFullReason>,
-  judgeNameById?: ReadonlyMap<string, string>
+  judgeNameById?: ReadonlyMap<string, string>,
+  trialNameById?: ReadonlyMap<string, string>
 ): string {
   const lines = blockedItems.map(
     item =>
       `${item.class?.name || 'A class'}: ${describeCartFullReason(
         fullReasonByItemId.get(item.id),
-        judgeNameById
+        judgeNameById,
+        trialNameById
       )}`
   );
   const one = blockedItems.length === 1;

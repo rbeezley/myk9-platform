@@ -85,6 +85,10 @@ export interface LevelInfo {
   isJudgeDayFull?: boolean | undefined;
   /** True when either judge-day or per-class capacity is exhausted */
   isFull?: boolean | undefined;
+  /** MYK9-3672: the trial's own entry limit is reached, so every class in it is full. */
+  isTrialFull?: boolean | undefined;
+  /** The full trial was counted on this device, not by the server. */
+  isCountedOnDevice?: boolean | undefined;
   /** Number of entries currently on the waitlist for this class */
   waitlistCount?: number | undefined;
   /** True when the class accepts new wait-list requests */

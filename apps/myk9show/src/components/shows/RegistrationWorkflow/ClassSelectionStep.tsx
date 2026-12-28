@@ -38,6 +38,7 @@ import {
   ElementCard,
 } from './ClassSelectionStep.components';
 import { AlreadyEnteredNotice } from './AlreadyEnteredNotice';
+import { TrialFullNote } from './TrialFullNote';
 import { ClassStepHeading, DogSwitcher } from './ClassSelectionStep.dogSwitcher';
 import { NoRegistrationNumberHelp } from '@/components/dogs/NoRegistrationNumberHelp';
 import { resolveConfiguredRegistryId } from '@/features/registries';
@@ -704,6 +705,15 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
                           judgeSummary={judgesByTrial.get(trial.id)?.summary}
                           isExpanded={expandedTrials.has(trial.id)}
                           onToggle={() => toggleTrial(trial.id)}
+                          notice={
+                            <TrialFullNote
+                              trial={trial}
+                              groups={elementGroups}
+                              classes={countedClasses}
+                              forStaff={isStaffWorkflow}
+                              secretaryContact={show?.clubEmail}
+                            />
+                          }
                           actions={
                             <ClassCopyControls
                               dogName={dogName}

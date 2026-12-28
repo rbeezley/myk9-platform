@@ -254,4 +254,19 @@ describe('class_entry_availability parity', () => {
       expect(check.values).toContain(status);
     }
   });
+
+  // MYK9-3672: the same for a trial's own limit, counted in trial_entry_total_remaining.
+  it("counts the trial total with the submit's statuses and holds, in one helper every reader calls", () => {
+    const total = latestDefinition('trial_entry_total_remaining');
+    const [evaluateList] = capacityStatusLists(evaluate.body);
+    expect(capacityStatusLists(total.body)).toEqual([evaluateList]);
+    expect(compact(total.body)).toContain('public.held_spot_count(');
+    expect(compact(evaluate.body)).toContain('public.trial_entry_total_reached(');
+    expect(compact(latestDefinition('promote_waitlist_entry_internal').body)).toMatch(
+      /IF public\.trial_entry_total_reached\([^;]*THEN RAISE EXCEPTION 'Class is full';/
+    );
+    for (const read of ['get_show_class_availability', 'get_show_class_judge_day_availability']) {
+      expect(compact(latestDefinition(read).body)).toContain('public.trial_entry_total_remaining(');
+    }
+  });
 });

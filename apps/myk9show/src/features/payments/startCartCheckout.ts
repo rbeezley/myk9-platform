@@ -20,7 +20,12 @@
  * happened and never touches the caller's UI state.
  */
 
-import type { CartItemWithDetails, CheckoutResult, WaitlistEntryResult } from '@/store/cartStore';
+import type {
+  CartItemWithDetails,
+  CartWithDetails,
+  CheckoutResult,
+  WaitlistEntryResult,
+} from '@/store/cartStore';
 import { CheckoutSessionError, createEntryCheckoutSession } from '@/lib/stripe';
 import {
   CART_ERROR,
@@ -31,7 +36,7 @@ import {
 } from '@/pages/cartErrorCopy';
 import { writeCartSplitCheckoutSummary } from './cartSplitCheckoutStorage';
 import { splitCartItemsByJudgeDayCapacity } from './cartCapacitySplit';
-import { describeBlockedCheckout } from './cartFullReasonCopy';
+import { cartTrialNames, describeBlockedCheckout } from './cartFullReasonCopy';
 import { areAllCartItemsRecovered } from './cartFulfillmentView';
 import type { CartCapacityFacts } from './cartCapacityFromJudgeDays';
 
@@ -64,7 +69,8 @@ export type CartCheckoutOutcome =
     };
 
 export interface StartCartCheckoutInput {
-  cart: { id: string; show_id: string };
+  /** The show's trials, when loaded, name a full trial in the blocked copy (MYK9-3672). */
+  cart: Pick<CartWithDetails, 'id' | 'show_id' | 'show'>;
   /** The lines the store holds for `cart` right now. */
   items: CartItemWithDetails[];
   /** exhibitor_profiles.id of the cart owner. */
@@ -148,13 +154,19 @@ export async function startCartCheckout({
       fresh?.judgeDays ?? [],
       fresh?.classSpots ?? [],
       fresh?.waitlistClassIds ?? [],
-      fresh?.showSpots ?? null
+      fresh?.showSpots ?? null,
+      fresh?.trialSpots ?? []
     );
     const blockedItems = splitDecision.blockedItems;
 
     if (blockedItems.length > 0) {
       return failed(
-        describeBlockedCheckout(blockedItems, splitDecision.fullReasonByItemId, judgeNameById)
+        describeBlockedCheckout(
+          blockedItems,
+          splitDecision.fullReasonByItemId,
+          judgeNameById,
+          cartTrialNames(cart.show?.trials)
+        )
       );
     }
 

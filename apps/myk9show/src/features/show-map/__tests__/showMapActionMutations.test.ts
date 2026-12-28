@@ -24,9 +24,10 @@ const mockGetReplicatedEntryById = vi.fn();
 const mockGetReplicatedClassById = vi.fn();
 const mockGetReplicatedEntriesByClass = vi.fn();
 const mockGetReplicatedTrialById = vi.fn();
+const mockGetReplicatedClassesByTrial = vi.fn();
 const mockMoveUpEntryViaRpc = vi.fn();
 const mockQueueMoveUpEntry = vi.fn();
-const mockCountPendingMovesInto = vi.fn();
+const mockPendingMoveTargets = vi.fn();
 const mockReverseMoveUpEntryViaRpc = vi.fn();
 const mockAuditLog = vi.fn((..._args: unknown[]) => Promise.resolve());
 
@@ -47,6 +48,7 @@ vi.mock('@/services/replication', () => ({
   replicatedClassesTable: {
     updateClass: vi.fn(() => Promise.resolve('class-mutation-1')),
     getClassById: (...args: unknown[]) => mockGetReplicatedClassById(...args),
+    getClassesByTrial: (...args: unknown[]) => mockGetReplicatedClassesByTrial(...args),
   },
   replicatedEntriesTable: {
     updateEntry: (...args: unknown[]) => mockUpdateReplicatedEntry(...args),
@@ -55,7 +57,7 @@ vi.mock('@/services/replication', () => ({
     getEntriesByClass: (...args: unknown[]) => mockGetReplicatedEntriesByClass(...args),
     moveUpEntryViaRpc: (...args: unknown[]) => mockMoveUpEntryViaRpc(...args),
     queueMoveUpEntry: (...args: unknown[]) => mockQueueMoveUpEntry(...args),
-    countPendingMovesInto: (...args: unknown[]) => mockCountPendingMovesInto(...args),
+    pendingMoveTargets: () => mockPendingMoveTargets(),
     reverseMoveUpEntryViaRpc: (...args: unknown[]) => mockReverseMoveUpEntryViaRpc(...args),
   },
   replicatedTrialsTable: {
@@ -93,7 +95,9 @@ function makeSelectSingleChain(result: {
 describe('showMapActionMutations', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mockCountPendingMovesInto.mockResolvedValue(0);
+    mockPendingMoveTargets.mockResolvedValue([]);
+    mockGetReplicatedClassesByTrial.mockResolvedValue([]);
+    mockGetReplicatedTrialById.mockResolvedValue(null);
     mockUpdateReplicatedCheckInStatus.mockResolvedValue('mutation-1');
     mockUpdateReplicatedDayOfScratch.mockResolvedValue('mutation-2');
     mockUpdateReplicatedEntry.mockResolvedValue('entry-mutation-1');
@@ -470,7 +474,11 @@ describe('showMapActionMutations', () => {
 
   it('with no connection still refuses a full class from the device copy (MYK9-3139)', async () => {
     mockGetReplicatedEntriesByClass.mockResolvedValue(
-      Array.from({ length: 5 }, (_, i) => ({ id: `e${i}`, entryStatus: 'confirmed' }))
+      Array.from({ length: 5 }, (_, i) => ({
+        id: `e${i}`,
+        classId: 'class-2',
+        entryStatus: 'confirmed',
+      }))
     );
     mockGetReplicatedClassById.mockImplementation(async (id: string) =>
       id === 'class-2'
@@ -488,11 +496,49 @@ describe('showMapActionMutations', () => {
     expect(mockQueueMoveUpEntry).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['another trial', 'trial-2', true],
+    ['the same trial', 'trial-1', false],
+  ])('a full trial and a change into %s (MYK9-3672)', async (_name, trialId, refused) => {
+    // One seat already in the trial's other class, one saved offline into it: both spots taken.
+    mockGetReplicatedClassesByTrial.mockResolvedValue([
+      { id: 'class-2', trialId },
+      { id: 'class-9', trialId },
+    ]);
+    mockGetReplicatedEntriesByClass.mockImplementation(async (classId: string) =>
+      classId === 'class-9' ? [{ id: 'e9', classId, entryStatus: 'confirmed' }] : []
+    );
+    mockPendingMoveTargets.mockResolvedValue(['class-9']);
+    mockGetReplicatedTrialById.mockImplementation(async (id: string) => ({
+      id,
+      name: 'Saturday Trial 2',
+      maxTotalEntries: 2,
+    }));
+    mockGetReplicatedClassById.mockImplementation(async (id: string) =>
+      id === 'class-2'
+        ? { id, name: 'Advanced A', trialId, classStatus: 'not-started' }
+        : { id, name: 'Novice A', trialId: 'trial-1', classStatus: 'not-started' }
+    );
+    const change = moveUpShowMapEntry({
+      entryId: 'entry-1',
+      targetClassId: 'class-2',
+      anyOpenClass: true,
+      queueWhenOffline: true,
+    });
+    if (refused) await expect(change).rejects.toThrow('Saturday Trial 2 is full.');
+    else await expect(change).resolves.toMatchObject({ queued: true });
+    expect(mockQueueMoveUpEntry).toHaveBeenCalledTimes(refused ? 0 : 1);
+  });
+
   it('counts moves already saved offline into the class toward its limit (MYK9-3139)', async () => {
     mockGetReplicatedEntriesByClass.mockResolvedValue(
-      Array.from({ length: 4 }, (_, i) => ({ id: `e${i}`, entryStatus: 'confirmed' }))
+      Array.from({ length: 4 }, (_, i) => ({
+        id: `e${i}`,
+        classId: 'class-2',
+        entryStatus: 'confirmed',
+      }))
     );
-    mockCountPendingMovesInto.mockResolvedValue(1);
+    mockPendingMoveTargets.mockResolvedValue(['class-2', 'class-3']);
     mockGetReplicatedClassById.mockImplementation(async (id: string) =>
       id === 'class-2'
         ? { id, name: 'Advanced A', maxEntries: 5, trialId: 'trial-1', classStatus: 'not-started' }
@@ -506,7 +552,6 @@ describe('showMapActionMutations', () => {
         queueWhenOffline: true,
       })
     ).rejects.toThrow('is full');
-    expect(mockCountPendingMovesInto).toHaveBeenCalledWith('class-2');
   });
 
   it('moves an entry up as ONE server call, and carries NO money with it', async () => {
@@ -672,7 +717,9 @@ describe('showMapActionMutations', () => {
         maxEntries: 1,
       });
     });
-    mockGetReplicatedEntriesByClass.mockResolvedValue([{ entryStatus: 'confirmed' }]);
+    mockGetReplicatedEntriesByClass.mockResolvedValue([
+      { classId: 'class-2', entryStatus: 'confirmed' },
+    ]);
 
     await expect(
       moveUpShowMapEntry({
@@ -711,7 +758,9 @@ describe('showMapActionMutations', () => {
               }
         )
       );
-      mockGetReplicatedEntriesByClass.mockResolvedValue([{ entryStatus: status }]);
+      mockGetReplicatedEntriesByClass.mockResolvedValue([
+        { classId: 'class-2', entryStatus: status },
+      ]);
 
       await expect(
         moveUpShowMapEntry({ entryId: 'entry-1', targetClassId: 'class-2' })
@@ -743,8 +792,8 @@ describe('showMapActionMutations', () => {
       )
     );
     mockGetReplicatedEntriesByClass.mockResolvedValue([
-      { entryStatus: 'withdrawn' },
-      { entryStatus: 'confirmed', deletedAt: '2026-09-01T00:00:00Z' },
+      { classId: 'class-2', entryStatus: 'withdrawn' },
+      { classId: 'class-2', entryStatus: 'confirmed', deletedAt: '2026-09-01T00:00:00Z' },
     ]);
     mockMoveUpEntryViaRpc.mockRejectedValue(new Error('reached the server call'));
 

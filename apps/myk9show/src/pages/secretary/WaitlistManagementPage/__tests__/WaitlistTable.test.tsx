@@ -80,6 +80,7 @@ function spotFor(
     classes: [toSpotClass(cls)],
     waitlist: [...mockEntries, ...offers].map(toSpotEntry),
     judgeDays: day ? [day] : null,
+    trialSpotsLeft: null,
   });
   return result.classes[0];
 }
@@ -222,7 +223,7 @@ describe('WaitlistTable', () => {
         />
       );
       expect(screen.getByRole('status')).toHaveTextContent(
-        "You're offline, so open spots can't be checked against the judge's day. Offers need a connection."
+        "You're offline, so open spots can't be checked against the judge and trial limits. Offers need a connection."
       );
     });
 

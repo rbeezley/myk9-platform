@@ -18,6 +18,7 @@ import {
   type CartClassCapacity,
   type CartFullReason,
   type CartJudgeDayCapacity,
+  type CartTrialCapacity,
 } from './cartCapacitySplit';
 
 export type CartItemFulfillment =
@@ -81,7 +82,9 @@ export function buildCartFulfillmentView(
   /** Classes the server reports as taking a wait list (effective value, MYK9-1019). */
   waitlistClassIds: readonly string[] = [],
   /** MYK9-3355: the show's spots left under its total entry limit; null = no limit. */
-  showSpots: number | null = null
+  showSpots: number | null = null,
+  /** MYK9-3672: spots left in each trial with its own entry limit. */
+  trialSpots: readonly CartTrialCapacity[] = []
 ): CartFulfillmentView {
   if (items.length === 0) {
     return { capacityKnown: judgeDays !== null, ...EMPTY_VIEW };
@@ -122,7 +125,8 @@ export function buildCartFulfillmentView(
     judgeDays,
     classSpots,
     waitlistClassIds,
-    showSpots
+    showSpots,
+    trialSpots
   );
   const blockedItemIds = new Set(decision.blockedItems.map(item => item.id));
 

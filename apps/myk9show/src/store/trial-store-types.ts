@@ -56,6 +56,8 @@ export interface TrialInput {
   timezone?: string | undefined;
   /** MYK9-1514: false turns the judge's stale-class prompt off; unset means enabled. */
   autoCompleteStaleClasses?: boolean | undefined;
+  /** MYK9-3672: the trial's own entry limit; null clears it. */
+  maxTotalEntries?: number | null | undefined;
   // Additional fields from Trial interface for updates
   image?: string | undefined;
   timeStarted?: string | undefined;

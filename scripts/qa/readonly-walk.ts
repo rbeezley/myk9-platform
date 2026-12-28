@@ -117,6 +117,8 @@ export const WALK_READ_ONLY_RPCS: ReadonlySet<string> = new Set([
   'get_public_show_fullness',
   // 20261005163700_myk9_1005_manager_judge_day_capacity.sql
   'get_show_judge_day_capacity_for_manager',
+  // 20261227224700_myk9_3672_trial_entry_limit.sql (STABLE, one overload)
+  'get_show_trial_capacity_for_manager',
   // 20261027213700_myk9_1450_batched_show_enrichment_rpcs.sql
   'get_shows_class_hide_counts',
   // 20261027213700_myk9_1450_batched_show_enrichment_rpcs.sql

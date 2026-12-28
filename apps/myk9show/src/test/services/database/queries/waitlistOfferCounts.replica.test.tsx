@@ -200,6 +200,7 @@ async function offerSpotShown(): Promise<boolean> {
     classes: [toSpotClass(cls)],
     waitlist: queue.map(toSpotEntry),
     judgeDays: [],
+    trialSpotsLeft: null,
   }).classes[0];
   const { unmount } = render(
     <WaitlistTable

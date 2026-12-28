@@ -16,6 +16,8 @@ export interface ClassAvailabilityEntry {
   countedOnDevice?: boolean | undefined;
   /** Room until the other lines of the entry being made are counted (MYK9-3666). */
   filledByThisEntry?: boolean | undefined;
+  /** The class's trial is at its own entry limit (MYK9-3672). */
+  trialFull?: boolean | undefined;
 }
 
 interface AvailabilityClassLike {
@@ -24,6 +26,7 @@ interface AvailabilityClassLike {
   waitlistCount: number;
   allowsWaitlist: boolean;
   countedOnDevice?: boolean | undefined;
+  trialRemaining?: number | null | undefined;
 }
 
 /**
@@ -60,6 +63,7 @@ export function buildAvailabilityMap(
       waitlistCount: cls.waitlistCount,
       allowsWaitlist: cls.allowsWaitlist,
       countedOnDevice: cls.countedOnDevice,
+      trialFull: cls.isFull && cls.trialRemaining === 0,
     });
   }
   return map;

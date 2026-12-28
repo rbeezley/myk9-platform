@@ -7,6 +7,9 @@ export interface WaitlistSpotClass {
   id: string;
   name: string;
   trialId?: string | undefined;
+  trialName?: string | null | undefined;
+  /** The trial's own limit (MYK9-3672); null or 0 means none. */
+  trialMaxEntries?: number | null | undefined;
   /** The class's own limit; null or 0 means none. */
   maxEntries: number | null | undefined;
   /** Entries holding a seat (`countSeatHoldingEntries`), a pending-payment offer included. */
@@ -30,9 +33,10 @@ export type ClassSpotReason =
   | 'open'
   | 'no-one-waiting'
   | 'class-full'
+  | 'trial-full'
   | 'judge-day-full'
-  /** Dogs are waiting but the server's judge-day figures are not loaded (offline). */
-  | 'judge-day-unknown'
+  /** Dogs are waiting but the server's judge-day or trial figures are not loaded (offline). */
+  | 'limits-unknown'
   /** Every free spot already has a dog offered it; nothing left to offer. */
   | 'offers-cover-spots';
 
@@ -42,7 +46,7 @@ export interface ClassSpotState {
   /** The trial the class belongs to; shows repeat a class across trials. */
   trialId: string | null;
   reason: ClassSpotReason;
-  /** Spots a secretary could offer now: the smaller of the two limits' room. 0 unless `open`. */
+  /** Spots a secretary could offer now: the smallest of the limits' room. 0 unless `open`. */
   spotsOpen: number;
   /** Dogs waiting, in join order. */
   queued: WaitlistSpotEntry[];
@@ -83,8 +87,10 @@ function byJoinOrder(a: WaitlistSpotEntry, b: WaitlistSpotEntry): number {
 /**
  * Classes with a spot a secretary can offer, and a dog waiting to take it ("a spot is open").
  *
- * A spot is open only when BOTH limits have room: the class's own limit (rare) and the judge's
- * limit for the day. Judge-day room is the server's own answer (`judgeDays`, from
+ * A spot is open only when EVERY limit has room: the class's own limit (rare), its trial's
+ * (counted over the trial's classes in `classes`, so pass the whole show's) and the judge's limit
+ * for the day. The trial's room is the server's too (`trialSpotsLeft`, every cart hold counted), and
+ * `null` means not loaded. Judge-day room is the server's own answer (`judgeDays`, from
  * `get_show_judge_day_capacity_for_manager`, which wraps `get_judge_day_capacity_live`); it is
  * never recomputed from entries here. `judgeDays: null` means that answer is not loaded.
  *
@@ -97,8 +103,15 @@ export function findOpenWaitlistSpots(input: {
   classes: readonly WaitlistSpotClass[];
   waitlist: readonly WaitlistSpotEntry[];
   judgeDays: readonly JudgeDayCapacity[] | null;
+  /** Spots left by trial id, limited trials only (`useTrialCapacity`). */
+  trialSpotsLeft: ReadonlyMap<string, number> | null;
 }): WaitlistSpots {
   const states: ClassSpotState[] = [];
+  const seatsByTrial = new Map<string, number>();
+  for (const cls of input.classes) {
+    if (!cls.trialId) continue;
+    seatsByTrial.set(cls.trialId, (seatsByTrial.get(cls.trialId) ?? 0) + cls.seatHoldingCount);
+  }
   for (const cls of input.classes) {
     const rows = input.waitlist.filter(entry => entry.classId === cls.id);
     const queued = rows.filter(isQueued).sort(byJoinOrder);
@@ -125,6 +138,15 @@ export function findOpenWaitlistSpots(input: {
       ? Math.min(...classJudgeDays.map(day => Math.max(0, day.availableSpots)))
       : Number.POSITIVE_INFINITY;
 
+    const trialLimited = Boolean(cls.trialMaxEntries && cls.trialId);
+    const trialSpots = input.trialSpotsLeft?.get(cls.trialId ?? '');
+    const trialUnknown = trialLimited && trialSpots === undefined;
+    // The device's own count can be below zero (over the limit), which the server's never is.
+    const rawTrialRoom = trialLimited
+      ? Math.min(cls.trialMaxEntries! - (seatsByTrial.get(cls.trialId!) ?? 0), trialSpots ?? 0)
+      : Number.POSITIVE_INFINITY;
+    const trialRoom = Math.max(0, rawTrialRoom);
+
     const held = openOffers.length;
     // Raw (unclamped) room per limit, to ask of each limit that blocks: would it have room if the
     // open offers were not holding their seats? If a blocking limit stays full without them,
@@ -138,14 +160,15 @@ export function findOpenWaitlistSpots(input: {
     const offersHoldTheSpots =
       held > 0 &&
       (classRoom > 0 || rawClassRoom + held > 0) &&
+      (trialRoom > 0 || rawTrialRoom + held > 0) &&
       (judgeRoom > 0 || rawJudgeRoom + held > 0);
 
     let state: ClassSpotState;
     if (!nextInLine) {
       state = { ...base, reason: 'no-one-waiting', spotsOpen: 0, explanation: null };
-    } else if (input.judgeDays === null) {
-      state = { ...base, reason: 'judge-day-unknown', spotsOpen: 0, explanation: null };
-    } else if (Math.min(classRoom, judgeRoom) === 0 && offersHoldTheSpots) {
+    } else if (input.judgeDays === null || trialUnknown) {
+      state = { ...base, reason: 'limits-unknown', spotsOpen: 0, explanation: null };
+    } else if (Math.min(classRoom, trialRoom, judgeRoom) === 0 && offersHoldTheSpots) {
       state = {
         ...base,
         reason: 'offers-cover-spots',
@@ -163,6 +186,13 @@ export function findOpenWaitlistSpots(input: {
             ? `${cls.name} has room, but ${fullDay.judgeName}'s ${day} is full.`
             : `${cls.name} is full, and so is ${fullDay.judgeName}'s ${day}.`,
       };
+    } else if (trialRoom === 0) {
+      state = {
+        ...base,
+        reason: 'trial-full',
+        spotsOpen: 0,
+        explanation: `${cls.trialName || 'Its trial'} is full, so ${cls.name} cannot take another dog.`,
+      };
     } else if (classRoom === 0) {
       state = {
         ...base,
@@ -174,13 +204,13 @@ export function findOpenWaitlistSpots(input: {
       state = {
         ...base,
         reason: 'open',
-        spotsOpen: Math.min(classRoom, judgeRoom),
+        spotsOpen: Math.min(classRoom, trialRoom, judgeRoom),
         explanation: null,
       };
     }
     states.push(state);
   }
   const rows = states.filter(state => state.reason === 'open');
-  const unknown = input.judgeDays === null || states.some(s => s.reason === 'judge-day-unknown');
+  const unknown = input.judgeDays === null || states.some(s => s.reason === 'limits-unknown');
   return { count: rows.length, rows, classes: states, unknown };
 }

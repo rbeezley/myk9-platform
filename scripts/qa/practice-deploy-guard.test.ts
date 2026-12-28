@@ -10,6 +10,8 @@ import {
 } from './practice-deploy-guard';
 
 const DEV_REF = 'abcdefghijklmnopqrst';
+const PRODUCTION_URL = `https://${PRODUCTION_REF}.supabase.co`;
+const BANNER = 'The shows here are made up and no card is charged.';
 const jwt = (payload: Record<string, unknown>) =>
   [{ alg: 'HS256', typ: 'JWT' }, payload]
     .map(part => Buffer.from(JSON.stringify(part)).toString('base64url'))
@@ -19,18 +21,39 @@ const env = (overrides: Record<string, string | undefined> = {}) => ({
   VITE_SUPABASE_URL: `https://${DEV_REF}.supabase.co`,
   VITE_SUPABASE_ANON_KEY: jwt({ ref: DEV_REF, role: 'anon' }),
   VITE_SITE_ENV: 'practice',
+  VITE_PUBLIC_URL: 'https://dev.myk9show.com',
+  VITE_STRIPE_PRICE_MONTHLY: 'price_test',
   ...overrides,
 });
+
+const noindexRoute = {
+  src: '^(?:/(.*))$',
+  has: [{ type: 'host', value: 'dev.myk9show.com' }],
+  headers: { 'X-Robots-Tag': 'noindex, nofollow' },
+};
+const HINTS = `<link rel="dns-prefetch" href="${PRODUCTION_URL}" />
+<link rel="preconnect" href="${PRODUCTION_URL}" crossorigin />`;
 
 const dirs: string[] = [];
 afterEach(() => {
   for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true });
 });
-const built = (bundle: string) => {
+
+/** A `.vercel/output` directory. */
+const built = ({
+  bundle = '',
+  html = HINTS,
+  server = '',
+  routes = [noindexRoute] as unknown[],
+}) => {
   const dir = mkdtempSync(join(tmpdir(), 'practice-build-'));
   dirs.push(dir);
-  mkdirSync(join(dir, 'assets'));
-  writeFileSync(join(dir, 'assets', 'index.js'), bundle);
+  mkdirSync(join(dir, 'static', 'assets'), { recursive: true });
+  mkdirSync(join(dir, 'functions', 'api', 'og-show.func'), { recursive: true });
+  writeFileSync(join(dir, 'config.json'), JSON.stringify({ version: 3, routes }));
+  writeFileSync(join(dir, 'static', 'index.html'), html);
+  writeFileSync(join(dir, 'static', 'assets', 'index.js'), bundle);
+  writeFileSync(join(dir, 'functions', 'api', 'og-show.func', 'og-show.js'), server);
   return dir;
 };
 
@@ -39,23 +62,34 @@ describe('checkPracticeEnv', () => {
     expect(checkPracticeEnv(env())).toEqual([]);
   });
 
+  it('accepts a publishable key', () => {
+    expect(
+      checkPracticeEnv(env({ VITE_SUPABASE_ANON_KEY: ['sb', 'publishable', 'x'].join('_') }))
+    ).toEqual([]);
+  });
+
   it.each([
     ['no development ref', { PRACTICE_SUPABASE_REF: undefined }],
     [
       'the production project',
       {
         PRACTICE_SUPABASE_REF: PRODUCTION_REF,
-        VITE_SUPABASE_URL: `https://${PRODUCTION_REF}.supabase.co`,
+        VITE_SUPABASE_URL: PRODUCTION_URL,
         VITE_SUPABASE_ANON_KEY: jwt({ ref: PRODUCTION_REF, role: 'anon' }),
       },
     ],
-    ['a production URL', { VITE_SUPABASE_URL: `https://${PRODUCTION_REF}.supabase.co` }],
+    ['a production URL', { VITE_SUPABASE_URL: PRODUCTION_URL }],
     ['no URL', { VITE_SUPABASE_URL: undefined }],
     ['a production key', { VITE_SUPABASE_ANON_KEY: jwt({ ref: PRODUCTION_REF, role: 'anon' }) }],
     ['a service key', { VITE_SUPABASE_ANON_KEY: jwt({ ref: DEV_REF, role: 'service_role' }) }],
     ['no key', { VITE_SUPABASE_ANON_KEY: undefined }],
+    ['a key that is not a key', { VITE_SUPABASE_ANON_KEY: 'placeholder' }],
+    ['a broken token', { VITE_SUPABASE_ANON_KEY: ['eyJ0', 'eyJy'].join('.') }],
+    ['a token naming no project', { VITE_SUPABASE_ANON_KEY: jwt({ role: 'anon' }) }],
     ['no practice flag', { VITE_SITE_ENV: undefined }],
-    ['a live Stripe key', { VITE_STRIPE_PUBLISHABLE_KEY: 'pk_live_abc123' }],
+    ['no sandbox price', { VITE_STRIPE_PRICE_MONTHLY: undefined }],
+    ['links that leave the practice site', { VITE_PUBLIC_URL: 'https://myk9show.com' }],
+    ['a live Stripe key', { VITE_STRIPE_PUBLISHABLE_KEY: 'pk_live_abc123' }], // gitleaks:allow
   ])('refuses %s', (_name, overrides) => {
     expect(checkPracticeEnv(env(overrides))).not.toEqual([]);
   });
@@ -75,20 +109,28 @@ describe('stripBundledKeys', () => {
 });
 
 describe('checkBuildOutput', () => {
-  const good = `const u="https://${DEV_REF}.supabase.co",k="${jwt({ ref: DEV_REF, role: 'anon' })}"`;
+  const good = `const u="https://${DEV_REF}.supabase.co",k="${jwt({ ref: DEV_REF, role: 'anon' })}",b="${BANNER}"`;
 
   it('accepts a build that talks to the development project', () => {
-    expect(checkBuildOutput(built(good), DEV_REF)).toEqual([]);
+    expect(checkBuildOutput(built({ bundle: good }), DEV_REF)).toEqual([]);
   });
 
   it.each([
-    ['no development URL', 'const u=""'],
-    ['a production key', `${good};"${jwt({ ref: PRODUCTION_REF, role: 'anon' })}"`],
-    ['a service key', `${good};"${jwt({ ref: DEV_REF, role: 'service_role' })}"`],
-    ['a secret key', `${good};"sb_secret_abcdefgh12345678"`],
-    ['a live Stripe key', `${good};"pk_live_51Habcdefgh"`],
-  ])('refuses %s', (_name, bundle) => {
-    expect(checkBuildOutput(built(bundle), DEV_REF)).not.toEqual([]);
+    ['no development URL', { bundle: BANNER }],
+    ['a production address beside it', { bundle: `${good};fetch("${PRODUCTION_URL}/rest/v1")` }],
+    ['a production address in a server function', { bundle: good, server: PRODUCTION_URL }],
+    [
+      'a production address outside the hints',
+      { bundle: good, html: `<a href="${PRODUCTION_URL}">` },
+    ],
+    ['a production key', { bundle: `${good};"${jwt({ ref: PRODUCTION_REF, role: 'anon' })}"` }],
+    ['a service key', { bundle: `${good};"${jwt({ ref: DEV_REF, role: 'service_role' })}"` }],
+    ['a secret key', { bundle: `${good};"sb_secret_abcdefgh12345678"` }], // gitleaks:allow
+    ['a live Stripe key', { bundle: `${good};"pk_live_51Habcdefgh"` }], // gitleaks:allow
+    ['a commit without the banner', { bundle: good.replace(BANNER, '') }],
+    ['a commit without the noindex header', { bundle: good, routes: [] }],
+  ])('refuses %s', (_name, output) => {
+    expect(checkBuildOutput(built(output), DEV_REF)).not.toEqual([]);
   });
 });
 
@@ -104,11 +146,17 @@ describe('the practice deploy workflow', () => {
     );
   });
 
+  it('gives the server functions the development settings too', () => {
+    for (const name of ['VITE_SUPABASE_URL', 'VITE_SUPABASE_ANON_KEY', 'VITE_PUBLIC_URL']) {
+      expect(workflow).toContain(`--env ${name}="$${name}"`);
+    }
+  });
+
   it('checks the settings before building and the build before publishing', () => {
     const order = [
       'practice-deploy-guard.ts" env',
       '" build ',
-      'practice-deploy-guard.ts" output',
+      'practice-deploy-guard.ts" output .vercel/output\n',
       'deploy --prebuilt',
       'alias set',
     ].map(step => workflow.indexOf(step));

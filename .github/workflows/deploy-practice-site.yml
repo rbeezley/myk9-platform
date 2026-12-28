@@ -47,6 +47,9 @@ jobs:
       VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
       VITE_TURNSTILE_SITE_KEY: ${{ vars.VITE_TURNSTILE_SITE_KEY }}
       VITE_VAPID_PUBLIC_KEY: ${{ vars.VITE_VAPID_PUBLIC_KEY }}
+      VITE_STRIPE_PRICE_MONTHLY: ${{ vars.VITE_STRIPE_PRICE_MONTHLY }}
+      VITE_STRIPE_PRICE_ANNUAL: ${{ vars.VITE_STRIPE_PRICE_ANNUAL }}
+      VITE_PUBLIC_URL: https://dev.myk9show.com
       VITE_SITE_ENV: practice
     steps:
       - uses: actions/checkout@v7
@@ -95,18 +98,23 @@ jobs:
       - name: Refuse a build that could reach production
         run: |
           node --experimental-strip-types --disable-warning=MODULE_TYPELESS_PACKAGE_JSON \
-            "$RUNNER_TEMP/practice-deploy-guard.ts" output .vercel/output/static
+            "$RUNNER_TEMP/practice-deploy-guard.ts" output .vercel/output
 
       - name: Stamp the build with its commit
         env:
           COMMIT_SHA: ${{ steps.pick.outputs.commit_sha }}
         run: printf '%s\n' "$COMMIT_SHA" >.vercel/output/static/build-sha.txt
 
+      # The server functions read their settings when they run, not from the
+      # build, so this deployment carries its own.
       - name: Deploy the prebuilt output
         id: deploy
         run: |
           set -euo pipefail
-          url="$(pnpm dlx "$VERCEL_CLI" deploy --prebuilt --yes --token="$VERCEL_TOKEN" | tail -n 1)"
+          url="$(pnpm dlx "$VERCEL_CLI" deploy --prebuilt --yes --token="$VERCEL_TOKEN" \
+            --env VITE_SUPABASE_URL="$VITE_SUPABASE_URL" \
+            --env VITE_SUPABASE_ANON_KEY="$VITE_SUPABASE_ANON_KEY" \
+            --env VITE_PUBLIC_URL="$VITE_PUBLIC_URL" | tail -n 1)"
           [[ "$url" =~ ^https://[A-Za-z0-9.-]+\.vercel\.app$ ]] || { echo "no deployment URL from vercel deploy" >&2; exit 1; }
           echo "url=$url" >>"$GITHUB_OUTPUT"
 

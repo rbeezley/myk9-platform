@@ -116,13 +116,14 @@ const SmartSignInPage: React.FC<SmartSignInPageProps> = ({ passcodeOnly = false 
   // refreshed/re-stamped without consuming an unverified second token.
   const anonymousPasscodeNeedsCaptcha = captchaRequired && kind === 'passcode' && !user;
   const hasAccount = Boolean(user) && user?.is_anonymous !== true;
+  const signInReturnTo = useMemo(() => getSignInReturnTo(searchParams), [searchParams]);
   // A replaced code lands on /sign-in (the ringside gate's redirect); show code entry there.
-  const codeOnly = passcodeOnly || (replaced && !hasAccount);
+  const replacedAtRingside = replaced && !hasAccount && signInReturnTo.startsWith('/at-show');
+  const codeOnly = passcodeOnly || replacedAtRingside;
   const validCredential = codeOnly ? kind === 'passcode' : kind === 'email' || kind === 'passcode';
   // The first step commits a branch; it never carries that branch's own
   // requirements. The account-less passcode CAPTCHA gates the passcode step.
   const canContinue = validCredential;
-  const signInReturnTo = useMemo(() => getSignInReturnTo(searchParams), [searchParams]);
   const signUpPath = useMemo(
     () =>
       searchParams.has('redirectTo') || searchParams.has('returnTo')
@@ -428,6 +429,7 @@ const SmartSignInPage: React.FC<SmartSignInPageProps> = ({ passcodeOnly = false 
             error={error}
             replaced={replaced}
             showAccountLink={!hasAccount}
+            accountReturnTo={signInReturnTo === '/' ? '/at-show' : signInReturnTo}
             onUseAccount={chooseAccountSignIn}
           />
         ) : (

@@ -17,7 +17,10 @@ vi.mock('@/hooks/useAuthContext', () => ({ useAuthContext: vi.fn() }));
 vi.mock('./useRingsideEntryShows', () => ({ useRingsideEntryShows: vi.fn() }));
 vi.mock('@/pages/SmartSignInPage', () => ({
   default: ({ passcodeOnly }: { passcodeOnly?: boolean }) => (
-    <div>{passcodeOnly ? 'CODE ENTRY STUB' : 'SIGN IN STUB'}</div>
+    <div>
+      {passcodeOnly ? 'CODE ENTRY STUB' : 'SIGN IN STUB'}
+      <input aria-label="typed code" />
+    </div>
   ),
 }));
 
@@ -66,6 +69,30 @@ describe('RingsideEntryPage', () => {
     mockAuth.mockReturnValue({ user: null, loading: false } as never);
     renderPage();
     expect(screen.getByText('CODE ENTRY STUB')).toBeInTheDocument();
+  });
+
+  // Joining mints an anonymous session before the code is checked. Unmounting
+  // then lost the typed code and the reason a wrong one was refused.
+  it('keeps code entry mounted while a signed-out helper is being joined', () => {
+    mockAuth.mockReturnValue({ user: null, loading: false } as never);
+    const tree = () => (
+      <MemoryRouter initialEntries={['/at-show']}>
+        <RingsideEntryPage />
+      </MemoryRouter>
+    );
+    const { rerender } = render(tree());
+    fireEvent.change(screen.getByLabelText('typed code'), { target: { value: 'j9f3b' } });
+
+    mockAuth.mockReturnValue({ user: null, loading: true } as never);
+    rerender(tree());
+    mockAuth.mockReturnValue({
+      user: { id: 'anon-1', is_anonymous: true },
+      loading: false,
+      hasRole: () => false,
+    } as never);
+    rerender(tree());
+
+    expect(screen.getByLabelText('typed code')).toHaveValue('j9f3b');
   });
 
   it('shows a spinner while auth is still loading', () => {

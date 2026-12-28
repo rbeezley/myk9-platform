@@ -34,8 +34,15 @@ const RingsideEntryPage: React.FC = () => {
   const entry = useRingsideEntryShows();
   const [showPasscode, setShowPasscode] = useState(() => searchParams.get('passcode') === '1');
 
+  // INTENT: joining mints an anonymous session before the code is checked, so a
+  // helper who arrived signed out stays on code entry until it navigates away.
+  // Swapping screens mid-submit lost the typed code and the refusal message.
+  const [helperAtDoor, setHelperAtDoor] = useState(false);
+  if (!authLoading && !user && !helperAtDoor) setHelperAtDoor(true);
+  const stillAtDoor = helperAtDoor && (!user || user.is_anonymous === true);
+
   // Explicit passcode path, or a signed-out visitor → code entry.
-  if (showPasscode) return <SmartSignInPage passcodeOnly />;
+  if (showPasscode || stillAtDoor) return <SmartSignInPage passcodeOnly />;
   if (authLoading) {
     return (
       <FullScreen>

@@ -13,6 +13,8 @@ interface CodeEntryFormProps {
   replaced: boolean;
   /** Offered to anyone without an account session. */
   showAccountLink: boolean;
+  /** Where account sign-in returns to: the show they came from, when there is one. */
+  accountReturnTo: string;
   onUseAccount: () => void;
 }
 
@@ -29,6 +31,7 @@ export const CodeEntryForm: React.FC<CodeEntryFormProps> = ({
   error,
   replaced,
   showAccountLink,
+  accountReturnTo,
   onUseAccount,
 }) => {
   const message = error || describeCodeProblem(code);
@@ -87,7 +90,7 @@ export const CodeEntryForm: React.FC<CodeEntryFormProps> = ({
       {showAccountLink && (
         <p className="mt-1 text-center text-sm">
           <Link
-            to="/sign-in?returnTo=%2Fat-show"
+            to={`/sign-in?returnTo=${encodeURIComponent(accountReturnTo)}`}
             onClick={onUseAccount}
             className="inline-flex min-h-11 items-center text-primary underline"
           >

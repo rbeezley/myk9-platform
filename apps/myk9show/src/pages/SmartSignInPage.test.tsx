@@ -765,17 +765,27 @@ describe('SmartSignInPage', () => {
     it('keeps a replaced code explained on /sign-in until they choose account sign-in', async () => {
       markPasscodeReplaced();
       const user = userEvent.setup();
-      render(<SmartSignInPage />, { initialRoute: '/sign-in' });
+      render(<SmartSignInPage />, { initialRoute: '/sign-in?returnTo=%2Fat-show%2Fshow-x' });
 
       expect(screen.getByRole('heading', { name: 'Enter your new code' })).toBeInTheDocument();
       expect(screen.getByRole('alert')).toHaveTextContent(
         'Your code was replaced. Ask the secretary for the new one. Scores already on this phone are kept.'
       );
 
-      await user.click(screen.getByRole('link', { name: 'Sign in with your account instead' }));
+      const accountLink = screen.getByRole('link', { name: 'Sign in with your account instead' });
+      // Account sign-in returns to the class they were on, not the front door.
+      expect(accountLink).toHaveAttribute('href', '/sign-in?returnTo=%2Fat-show%2Fshow-x');
+      await user.click(accountLink);
 
       expect(readPasscodeReplaced()).toBe(false);
       expect(screen.getByRole('heading', { name: 'Sign in' })).toBeInTheDocument();
+    });
+
+    it('leaves a sign-in that is not for ringside alone', () => {
+      markPasscodeReplaced();
+      render(<SmartSignInPage />, { initialRoute: '/sign-in?returnTo=%2Fshows%2Fabc' });
+
+      expect(screen.queryByText('Enter your new code')).not.toBeInTheDocument();
     });
 
     it('drops the replaced-code notice once a new code joins', async () => {
@@ -787,7 +797,7 @@ describe('SmartSignInPage', () => {
         showName: 'Spring Trial',
       });
       const user = userEvent.setup();
-      render(<SmartSignInPage />, { initialRoute: '/sign-in' });
+      render(<SmartSignInPage />, { initialRoute: '/sign-in?returnTo=%2Fat-show' });
 
       await user.type(screen.getByTestId('credential-input'), 'j9f3b');
       await user.click(screen.getByTestId('continue-button'));

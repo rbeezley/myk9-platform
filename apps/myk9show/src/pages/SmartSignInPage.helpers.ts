@@ -75,7 +75,7 @@ export function describeCodeProblem(raw: string): string {
   const code = normalizeCredential(raw);
   if (code === '' || classifyCredential(code) === 'passcode') return '';
   if (code.length !== 5) return `Codes are 5 characters. You have typed ${code.length}.`;
-  return 'That doesn’t look like a show code. Codes start with a letter. For example, aa260.';
+  return 'That doesn’t look like a show code. Codes are A, J, S or E followed by 4 letters or numbers.';
 }
 
 export type SignInStep = 'input' | 'passcode';

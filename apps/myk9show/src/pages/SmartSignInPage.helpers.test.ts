@@ -121,8 +121,10 @@ describe('describeCodeProblem', () => {
     expect(describeCodeProblem('s7k2mm')).toBe('Codes are 5 characters. You have typed 6.');
   });
 
-  it('says how a code starts when five characters cannot be one', () => {
-    expect(describeCodeProblem('z7k2m')).toMatch(/start with a letter/);
+  it('names the letters a code can start with when five characters cannot be one', () => {
+    expect(describeCodeProblem('z7k2m')).toBe(
+      'That doesn’t look like a show code. Codes are A, J, S or E followed by 4 letters or numbers.'
+    );
   });
 
   it('is silent for an empty box and a well-formed code', () => {

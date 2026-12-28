@@ -97,11 +97,22 @@ describe('secretary task board', () => {
     });
   });
 
-  it('deletes a task from the Move menu', async () => {
+  it('deletes a task from the Edit window, and only from there', async () => {
     renderBoard([task('Order ribbons')]);
     await userEvent.click(screen.getByRole('button', { name: /^Move/ }));
-    await userEvent.click(await screen.findByRole('menuitem', { name: 'Delete' }));
-    expect(remove).toHaveBeenCalledWith('Order ribbons', expect.any(Object));
+    await screen.findByRole('menuitem', { name: 'Move to Completed' });
+    expect(screen.queryByRole('menuitem', { name: 'Delete' })).not.toBeInTheDocument();
+    await userEvent.keyboard('{Escape}');
+    await userEvent.click(screen.getByRole('button', { name: 'Edit "Order ribbons"' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Delete task' }));
+    expect(remove).toHaveBeenCalledWith('Order ribbons');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('offers no delete while adding a task', async () => {
+    renderBoard();
+    await userEvent.click(screen.getByRole('button', { name: 'Add task' }));
+    expect(screen.queryByRole('button', { name: 'Delete task' })).not.toBeInTheDocument();
   });
 
   it('shows one column at a time on a phone and moves from a bottom sheet', async () => {

@@ -8,9 +8,12 @@ import {
   useSecretaryTasks,
   useCreateTask,
   useUpdateTask as _useUpdateTask,
-  useDeleteTask as _useDeleteTask,
+  useDeleteTask,
 } from '../useSecretaryTasks';
 import { supabase } from '@/services/database/supabaseClient';
+
+const undo = vi.hoisted(() => vi.fn());
+vi.mock('@/lib/undoToast', () => ({ showUndoToast: undo }));
 
 vi.mock('@/services/database/supabaseClient', () => ({
   supabase: {
@@ -143,5 +146,36 @@ describe('useCreateTask', () => {
       result.current.mutateAsync({ clubId: 'club-1', showId: 'show-1', title: 'x' })
     ).rejects.toThrow('Not authenticated');
     expect(insertMock).not.toHaveBeenCalled();
+  });
+});
+
+describe('useDeleteTask', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('offers Undo, which writes the deleted row back as it was', async () => {
+    const select = vi.fn().mockResolvedValue({ data: [mockTask], error: null });
+    const insert = vi.fn().mockResolvedValue({ error: null });
+    mockFrom.mockReturnValue({ delete: () => ({ eq: () => ({ select }) }), insert });
+
+    const { result } = renderHook(() => useDeleteTask(), { wrapper });
+    result.current.mutate('task-1');
+    await waitFor(() => expect(undo).toHaveBeenCalled());
+    expect(undo).toHaveBeenCalledWith(expect.objectContaining({ message: 'Task deleted' }));
+    expect(insert).not.toHaveBeenCalled();
+
+    undo.mock.calls[0][0].onUndo();
+    await waitFor(() => expect(insert).toHaveBeenCalledWith(mockTask));
+  });
+
+  it('offers no Undo when nothing was deleted', async () => {
+    const select = vi.fn().mockResolvedValue({ data: [], error: null });
+    mockFrom.mockReturnValue({ delete: () => ({ eq: () => ({ select }) }) });
+
+    const { result } = renderHook(() => useDeleteTask(), { wrapper });
+    result.current.mutate('task-1');
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(undo).not.toHaveBeenCalled();
   });
 });

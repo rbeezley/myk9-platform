@@ -91,10 +91,6 @@ export function TasksTab({ shows, clubIds }: TasksTabProps) {
     if (task) updateTask.mutate({ id, clubId: task.clubId, update: { status } });
   }
 
-  function remove(id: string) {
-    deleteTask.mutate(id, { onError: () => toast.error(TASK_COPY.deleteFailed) });
-  }
-
   function save(values: CreateTaskInput) {
     if (editing === 'new') {
       createTask.mutate(values, {
@@ -195,7 +191,6 @@ export function TasksTab({ shows, clubIds }: TasksTabProps) {
             assigneeName,
             onEdit: setEditing,
             onMove: move,
-            onDelete: remove,
           }}
         />
       )}
@@ -209,6 +204,14 @@ export function TasksTab({ shows, clubIds }: TasksTabProps) {
           initialShowId={showFilter === ALL_SHOWS || showFilter === NO_SHOW ? null : showFilter}
           pending={createTask.isPending}
           onSave={save}
+          onDelete={
+            editing === 'new'
+              ? undefined
+              : () => {
+                  deleteTask.mutate(editing.id);
+                  setEditing(null);
+                }
+          }
           onClose={() => setEditing(null)}
         />
       )}

@@ -10,6 +10,8 @@ import type {
 } from '@/pages/secretary/SecretaryDashboardPage/types';
 import { fetchAllPages } from '@/features/lifecycle-emails/pagedRead';
 import { TASK_COPY } from '@/features/show-workbench/taskErrorCopy';
+import { DELETE_TOAST_MS } from '@/features/delete/deleteUndoToast';
+import { showUndoToast } from '@/lib/undoToast';
 
 const TASKS_KEY = 'secretary-tasks';
 
@@ -146,12 +148,32 @@ export function useUpdateTask() {
   });
 }
 
+/**
+ * INTENT: a task deleted by mistake comes straight back (MYK9-3707). The delete is
+ * a real one, so Undo writes the very row the database returned, same id and all.
+ * A finished task is stamped as finished again by the database.
+ */
 export function useDeleteTask() {
   const qc = useQueryClient();
+
+  async function restore(row: Tables<'secretary_tasks'>) {
+    const { error } = await supabase.from('secretary_tasks').insert(row);
+    // 23505: it is already back.
+    if (error && error.code !== '23505') {
+      toast.error(TASK_COPY.restoreFailed, {
+        duration: DELETE_TOAST_MS,
+        action: { label: 'Try again', onClick: () => void restore(row) },
+      });
+      return;
+    }
+    await qc.invalidateQueries({ queryKey: [TASKS_KEY] });
+  }
+
   return useMutation({
     mutationFn: async (id: string) => {
-      const { error } = await supabase.from('secretary_tasks').delete().eq('id', id);
+      const { data, error } = await supabase.from('secretary_tasks').delete().eq('id', id).select();
       if (error) throw error;
+      return data?.[0] ?? null;
     },
     onMutate: async id => {
       await qc.cancelQueries({ queryKey: [TASKS_KEY] });
@@ -161,7 +183,17 @@ export function useDeleteTask() {
       );
       return { previous };
     },
+    // Here, not on `mutate`, so both still run if the list has closed.
+    onSuccess: row => {
+      if (!row) return;
+      showUndoToast({
+        message: 'Task deleted',
+        duration: DELETE_TOAST_MS,
+        onUndo: () => void restore(row),
+      });
+    },
     onError: (_err, _id, context) => {
+      toast.error(TASK_COPY.deleteFailed);
       if (context?.previous) {
         context.previous.forEach(([key, data]) => qc.setQueryData(key, data));
       }

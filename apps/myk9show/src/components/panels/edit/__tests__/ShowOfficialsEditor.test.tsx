@@ -173,7 +173,9 @@ describe('ShowOfficialsEditor draft (MYK9-2642)', () => {
     renderEditor();
     await userEvent.click(screen.getByText('add new Trial Chair'));
 
-    expect(await screen.findByText('Priya Raman will be Trial Chair when you save.')).toBeInTheDocument();
+    expect(
+      await screen.findByText('Priya Raman will be Trial Chair when you save.')
+    ).toBeInTheDocument();
     expect(harness.rpc).not.toHaveBeenCalled();
   });
 

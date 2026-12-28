@@ -103,7 +103,9 @@ describe('CockpitScheduleRow pending link', () => {
       ...classItem,
       cardStatus: { ...classItem.cardStatus, nextStep: null },
     });
-    expect(screen.getByRole('link', { name: '1 entry to review in Container Novice' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: '1 entry to review in Container Novice' })
+    ).toBeInTheDocument();
     expect(status()).not.toHaveTextContent('·');
   });
 });

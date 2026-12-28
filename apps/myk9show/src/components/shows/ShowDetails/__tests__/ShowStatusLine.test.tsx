@@ -55,7 +55,10 @@ describe('ShowStatusLine (MYK9-1282)', () => {
     // setupReadinessSignals links #show-status-control to this line.
     expect(container.querySelector('#show-status-control')).not.toBeNull();
     // The status stays the (plain) publish/unpublish control; the nudge still opens the card.
-    expect(screen.getByRole('button', { name: 'Show page is live' })).toHaveAttribute('data-plain', 'true');
+    expect(screen.getByRole('button', { name: 'Show page is live' })).toHaveAttribute(
+      'data-plain',
+      'true'
+    );
     expect(screen.queryByText('Premium not published')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'premium list not posted' }));
     expect(onOpen).toHaveBeenCalledTimes(1);

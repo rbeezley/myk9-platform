@@ -51,7 +51,9 @@ describe('the "to post" line with a class that has no release record', () => {
   it('counts only the known unposted class beside an unknown one, and stays open', () => {
     const mixed = line([row('n', 'release-unknown'), row('u', 'ready-to-release')]);
     expect(mixed).toMatchObject({ count: 1, open: true, classIds: ['u', 'n'] });
-    expect(mixed?.label).toBe('1 class: results not shown to exhibitors yet, and 1 class whose posting could not be checked');
+    expect(mixed?.label).toBe(
+      '1 class: results not shown to exhibitors yet, and 1 class whose posting could not be checked'
+    );
   });
 
   it('never ticks "Every class is posted" while one class is unknown', () => {

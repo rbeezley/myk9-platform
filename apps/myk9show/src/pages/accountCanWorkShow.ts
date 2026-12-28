@@ -9,6 +9,7 @@
  * NOT an authorization check: RLS decides what is read. So every "cannot tell" answers true and
  * the account joins as before.
  */
+import type { PersonIdentityState } from '@/context/authContextTypes';
 import { supabase } from '@/services/database/supabaseClient';
 import { ACTIVE_JUDGE_ASSIGNMENT_STATUSES } from '@/services/database/judges/assignmentStatus';
 import {
@@ -57,14 +58,17 @@ async function judgesAClassHere(showId: string, personId: string): Promise<boole
 export async function accountCanWorkShow(
   showId: string,
   userWithRoles: UserWithRoles | null | undefined,
-  hasRole: (role: UserRole) => boolean
+  hasRole: (role: UserRole) => boolean,
+  personIdentityState?: PersonIdentityState
 ): Promise<boolean> {
   if (!userWithRoles) return true;
   if (hasRole(UserRole.SITE_ADMIN)) return true;
   try {
     if (await holdsClubOrShowRole(showId, userWithRoles)) return true;
     const personId = userWithRoles.databaseUserId;
-    return personId ? await judgesAClassHere(showId, personId) : true;
+    // No person record means no class assignment. Still unresolved means we cannot tell.
+    if (!personId) return personIdentityState !== 'missing';
+    return await judgesAClassHere(showId, personId);
   } catch {
     return true;
   }

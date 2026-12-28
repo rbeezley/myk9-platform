@@ -77,6 +77,12 @@ describe('accountCanWorkShow (MYK9-3677)', () => {
     await expect(can(account())).resolves.toBe(false);
   });
 
+  it('is false for an account confirmed to have no person record', async () => {
+    const user = { scopes: [] } as unknown as UserWithRoles;
+    await expect(accountCanWorkShow('s1', user, noRole, 'missing')).resolves.toBe(false);
+    await expect(accountCanWorkShow('s1', user, noRole, 'unresolved')).resolves.toBe(true);
+  });
+
   it('answers true when it cannot tell: roles not loaded, or the read failed', async () => {
     await expect(can(null)).resolves.toBe(true);
     assignments.mockReturnValue({ data: null, error: { message: 'x' } });

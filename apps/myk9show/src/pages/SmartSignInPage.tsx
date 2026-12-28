@@ -99,6 +99,7 @@ const SmartSignInPage: React.FC<SmartSignInPageProps> = ({ passcodeOnly = false 
     loading: authLoading,
     userWithRoles,
     hasRole,
+    personIdentityState,
   } = useAuthContext();
   const setGrant = useRingsideGrantStore(state => state.setGrant);
 
@@ -223,7 +224,7 @@ const SmartSignInPage: React.FC<SmartSignInPageProps> = ({ passcodeOnly = false 
           // An exhibitor code is not a staff code; it keeps the ordinary confirmation.
           needsSignOut:
             result.role !== 'exhibitor' &&
-            !(await accountCanWorkShow(result.showId, userWithRoles, hasRole)),
+            !(await accountCanWorkShow(result.showId, userWithRoles, hasRole, personIdentityState)),
         });
       } finally {
         submissionPendingRef.current = false;

@@ -86,7 +86,7 @@ export function SignOutForCodeDialog({
             Stay signed in
           </AlertDialogCancel>
           {/* Not AlertDialogAction: that closes on tap, before the warning can show. */}
-          <Button onClick={handleContinue} disabled={leaving}>
+          <Button size="lg" onClick={handleContinue} disabled={leaving}>
             {leaving ? 'Signing out…' : 'Sign out and use code'}
           </Button>
         </AlertDialogFooter>

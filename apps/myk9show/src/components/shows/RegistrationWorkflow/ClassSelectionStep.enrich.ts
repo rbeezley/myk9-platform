@@ -34,6 +34,8 @@ export interface EnrichContext {
   ownerAddressWarnOnly: boolean;
   secretaryContact: string | null | undefined;
   getExistingEntry: (dogId: string, classId: string) => unknown;
+  /** MYK9-3686: a wait-list place or draw request, which holds a class without an entry. */
+  isWaitingOrDrawn: (dogId: string, classId: string) => boolean;
   getReEntryBlockReason: (dogId: string, classId: string) => string | null;
 }
 
@@ -110,5 +112,7 @@ export function enrichElementGroups(
       };
     }),
   }));
-  return withAscaLevelCConflicts(trial.registryId, enriched);
+  return withAscaLevelCConflicts(trial.registryId, enriched, classId =>
+    ctx.isWaitingOrDrawn(dogId, classId)
+  );
 }

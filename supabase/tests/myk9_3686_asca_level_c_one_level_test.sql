@@ -11,6 +11,9 @@
 -- A6 a withdrawn entry holds nothing; bringing it back is refused once something else is held
 -- A7 a write on an entry already held is not re-judged; moving it onto a conflicting level is
 -- A8 wiring: SECURITY DEFINER, not callable by clients, one trigger on each way in
+-- A9 declined, expired, absent and pulled entries hold nothing; un-pulling is judged
+-- B1 a saved cart line is refused at Pay once the dog holds a conflicting class
+-- B2 while the card payment is open, the held spot keeps a conflicting entry out
 --
 -- All fixtures roll back. Run with psql -X -v ON_ERROR_STOP=1 after migrations.
 -- Runs in CI (scripts/qa/run-behavioral-sql-tests.sh) or locally with `pnpm qa:sql-local`.
@@ -117,10 +120,10 @@ FROM (VALUES ('301', '201', 'Container', 'Novice', 'C'),
 
 INSERT INTO public.dogs (id, name, call_name, breed, status, owner_id)
 SELECT pg_temp.id(n::text), 'MYK9-3686 Dog ' || n, 'Dog' || n, 'Beagle', 'active', pg_temp.id('011')
-FROM generate_series(401, 406) AS n;
+FROM generate_series(401, 409) AS n;
 INSERT INTO public.dog_registrations (dog_id, organization, registration_number, is_primary)
 SELECT pg_temp.id(n::text), org, org || '3686' || n, org = 'ASCA'
-FROM generate_series(401, 406) AS n, (VALUES ('ASCA'), ('UKC')) AS o(org);
+FROM generate_series(401, 409) AS n, (VALUES ('ASCA'), ('UKC')) AS o(org);
 
 INSERT INTO public.entry_carts (id, show_id, exhibitor_id, status)
 SELECT pg_temp.id('501'), pg_temp.id('101'), p.id, 'active'
@@ -170,6 +173,48 @@ SELECT pg_temp.expect_eq(pg_temp.try(format(
 SELECT pg_temp.expect_eq(pg_temp.try(format(
   'UPDATE public.entries SET class_id = %L WHERE id = %L', pg_temp.id('305'), pg_temp.id('705'))),
   'refused', 'A7 moving a Novice entry onto Open C beside Novice C');
+
+-- A9
+SELECT pg_temp.expect_eq(pg_temp.enter('713', '407', '303'), 'ok', 'A9 Open entry');
+UPDATE public.entries SET entry_status = 'not_accepted' WHERE id = pg_temp.id('713');
+SELECT pg_temp.expect_eq(pg_temp.enter('714', '407', '304'), 'ok', 'A9 Advanced entry');
+UPDATE public.entries SET entry_status = 'absent' WHERE id = pg_temp.id('714');
+SELECT pg_temp.expect_eq(pg_temp.enter('715', '407', '302'), 'ok', 'A9 Novice entry');
+UPDATE public.entries SET check_in_status = 'pulled' WHERE id = pg_temp.id('715');
+SELECT pg_temp.expect_eq(pg_temp.enter('717', '407', '301'), 'ok', 'A9 Novice C once the rest have ended');
+SELECT pg_temp.expect_eq(pg_temp.try(format(
+  'UPDATE public.entries SET entry_status = ''confirmed'' WHERE id = %L', pg_temp.id('714'))),
+  'refused', 'A9 the absent Advanced entry cannot come back');
+SELECT pg_temp.expect_eq(pg_temp.try(format(
+  'UPDATE public.entries SET entry_status = ''confirmed'' WHERE id = %L', pg_temp.id('713'))),
+  'refused', 'A9 the declined Open entry cannot come back');
+SELECT pg_temp.expect_eq(pg_temp.try(format(
+  'UPDATE public.entries SET check_in_status = ''no-status'' WHERE id = %L', pg_temp.id('715'))),
+  'ok', 'A9 un-pulling the base class of the same level');
+
+-- B1: the line goes in first, the desk enters another level, then the exhibitor presses Pay.
+DELETE FROM public.entry_cart_items WHERE cart_id = pg_temp.id('501');
+SELECT pg_temp.expect_eq(pg_temp.cart_line('501', '408', '301'), 'ok', 'B1 Novice C saved in a cart');
+SELECT pg_temp.expect_eq(pg_temp.enter('718', '408', '303'), 'ok', 'B1 the desk enters Open');
+SELECT set_config('request.jwt.claims', '{"role":"service_role"}', true);
+SELECT public.claim_cart_checkout(pg_temp.id('501'), pg_temp.id('801'));
+SELECT pg_temp.expect_eq(
+  (SELECT string_agg(h.outcome || ':' || coalesce(h.denial_reason, '-'), ',')
+     FROM public.entry_carts c,
+          LATERAL public.hold_cart_spots(c.id, pg_temp.id('801'), now() + interval '31 minutes', c.updated_at) h
+    WHERE c.id = pg_temp.id('501')),
+  'refused:asca level c', 'B1 Pay refuses the saved line');
+
+-- B2: a hold on 409's Novice C keeps the desk from adding Open while the card page is open.
+DELETE FROM public.entry_cart_items WHERE cart_id = pg_temp.id('501');
+SELECT pg_temp.expect_eq(pg_temp.cart_line('501', '409', '301'), 'ok', 'B2 Novice C cart line');
+SELECT pg_temp.expect_eq(
+  (SELECT string_agg(h.outcome, ',')
+     FROM public.entry_carts c,
+          LATERAL public.hold_cart_spots(c.id, pg_temp.id('801'), now() + interval '31 minutes', c.updated_at) h
+    WHERE c.id = pg_temp.id('501')),
+  'held', 'B2 the spot is held');
+SELECT pg_temp.expect_eq(pg_temp.enter('719', '409', '303'), 'refused', 'B2 Open while the payment is open');
 
 -- A8
 SELECT pg_temp.expect_eq(

@@ -56,6 +56,11 @@ describe('ASCA Level C with another level in one trial (MYK9-3686)', () => {
     expect(blocked(result)).toEqual(['open-int-c']);
   });
 
+  it('a wait-list place or draw request holds its class too', () => {
+    const result = withAscaLevelCConflicts('ASCA', groups({}), id => id === 'open');
+    expect(blocked(result)).toEqual(['novice-c']);
+  });
+
   it('leaves other registries alone', () => {
     expect(blocked(withAscaLevelCConflicts('UKC', groups({ isSelected: true })))).toEqual([]);
   });

@@ -32,6 +32,7 @@ import { isEveryClassComplete } from './resultsHandoff';
 import { TrialPacketPanel } from './trialPacket/TrialPacketPanel';
 import { SecretaryCockpitSchedule } from './SecretaryCockpitSchedule';
 import { getCockpitAnchorElementId, selectClassesAnchor } from './cockpitRoutes';
+import { useScrollToClassSelection } from './useScrollToClassSelection';
 import { useScheduleClassSelection } from './useScheduleClassSelection';
 import { useScheduleJudgeAssign } from './judgeView/useScheduleJudgeAssign';
 import { useJudgeView } from './judgeView/useJudgeView';
@@ -156,6 +157,10 @@ export function SecretaryCockpit({
   const selecting = judgeView.enabled
     ? judgeView.selection.active
     : canManageShow && selection.active;
+  useScrollToClassSelection({
+    ready: judgeView.selection.active && judgeView.groups.length > 0,
+    ref: gridRef,
+  });
   const focusedId = model.focusedClass?.id;
   const sourceClass = snapshot.classes.find(classItem => classItem.id === focusedId) ?? null;
   const trial = sourceClass
@@ -328,7 +333,8 @@ export function SecretaryCockpit({
         // `auto` track took the Class work links' min-content and widened the page on a phone
         // (MYK9-1322); split already uses minmax(0, …) (cockpitSplit.ts).
         className={cn(
-          'grid items-start',
+          // Scrolled to, the schedule stops under the pinned show header and tabs (from `lg`).
+          'grid items-start lg:scroll-mt-[calc(var(--show-header-h,4.25rem)+3.5rem)]',
           // Lifted, the panel spans both rows; a flexible second row takes its extra height, so
           // no gap opens under the heading above a short schedule (MYK9-1989).
           isSplit

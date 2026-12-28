@@ -221,7 +221,7 @@ describe('the real guides', () => {
     const nestedLast = judgeLines.findIndex(l => l.startsWith('  - Someone already in myK9Show:'));
     expect(judgeLines[nestedLast + 1]).toBe('');
     expect(judgeLines[nestedLast + 2]).toMatch(
-      /^ {2}Ticking a judge, or adding one, shows Assigned to show, but the judge is on the show only once you choose Save Changes\./
+      /^ {2}Ticking a judge, or adding one, moves them up to On this show, but the judge is on the show only once you choose Save Changes\./
     );
     expect(judgeLines[nestedLast]).not.toContain('Ticking a judge');
 

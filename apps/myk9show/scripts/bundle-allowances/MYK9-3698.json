@@ -1,0 +1,5 @@
+{
+  "issue": "MYK9-3698",
+  "kb": 2,
+  "reason": "The hook that brings the judge list into view from Assign judges to classes. CI Build measured 13355.7 KB against the 13355.2 KB budget on a2122d05."
+}

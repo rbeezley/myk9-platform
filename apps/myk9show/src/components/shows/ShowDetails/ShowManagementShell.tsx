@@ -2,6 +2,7 @@ import { getPublishRequirementsHref } from '@/features/publishing/publishAttenti
 import { Suspense, lazy, useMemo, useState, useEffect } from 'react';
 import { Outlet, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { getSelectClassesHref, SELECT_CLASSES } from '@/pages/secretary/selectClassesRoutes';
+import { requestJudgeListScroll } from '@/features/show-map/cockpit/useScrollToClassSelection';
 import { useQueryClient } from '@tanstack/react-query';
 import { PageShell } from '@/components/common/PageShell';
 import { ErrorState } from '@/components/common/ErrorState';
@@ -226,14 +227,14 @@ function AuthorizedShowManagementShell({
     }
   }
 
-  // Edit show's "Assign judges to classes" (MYK9-3661). The move waits for the panel to close, and
-  // is asked again until the router shows it: after a deep link the Show Desk can still be writing
-  // its own `focus` from the old address, which lands on top and drops Select classes.
+  // Edit show's "Assign judges to classes" (MYK9-3661) waits for the panel to close, and re-asks until
+  // the router shows it: after a deep link the Show Desk can still write its own `focus` over it.
   const [selectClassesAsked, setSelectClassesAsked] = useState(false);
   const inSelectClasses =
     searchParams.get('select') === SELECT_CLASSES && searchParams.get('group') === 'judge';
   useEffect(() => {
     if (!selectClassesAsked || showEditPanel || !show.id) return;
+    requestJudgeListScroll(); // Before the move: from another tab the move remounts this shell.
     if (!inSelectClasses) {
       navigate(getSelectClassesHref(show.id, undefined, { groupBy: 'judge' }));
       return;

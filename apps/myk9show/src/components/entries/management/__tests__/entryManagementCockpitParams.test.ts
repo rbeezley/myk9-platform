@@ -14,22 +14,6 @@ function params(value = ''): URLSearchParams {
   return new URLSearchParams(value);
 }
 
-describe('normalizeEntryManagementCockpitParams: judge limits focus (MYK9-3054)', () => {
-  it('keeps focus=judge-limits on the Waitlist tab so the scroll target survives', () => {
-    const { params: out } = normalizeEntryManagementCockpitParams(
-      params('tab=exceptions&exception=waitlist&focus=judge-limits')
-    );
-    expect(out.toString()).toBe('tab=exceptions&exception=waitlist&focus=judge-limits');
-  });
-
-  it('drops it from any other tab', () => {
-    const { params: out } = normalizeEntryManagementCockpitParams(
-      params('tab=exceptions&exception=pulls&focus=judge-limits')
-    );
-    expect(out.toString()).toBe('tab=exceptions&exception=pulls');
-  });
-});
-
 describe('normalizeEntryManagementCockpitParams: a linked judge-day (MYK9-3662)', () => {
   it('keeps judgeDay on the Waitlist tab, and drops it elsewhere', () => {
     const on = (exception: string) =>

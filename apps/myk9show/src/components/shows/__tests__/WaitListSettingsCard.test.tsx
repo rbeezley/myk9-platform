@@ -86,17 +86,22 @@ describe('WaitListSettingsCard', () => {
     mockUpdateEq.mockResolvedValue({ data: [{ id: 'show-1' }], error: null });
   });
 
-  it('renders capacity input with value 125 when loaded', async () => {
+  // MYK9-3700: the judge limit is Entry limits' alone, so this card neither shows nor writes it.
+  it('has no judge limit field, and a save leaves that column alone', async () => {
     render(
       <StagedCardsHarness>
         <WaitListSettingsCard showId="show-1" />
       </StagedCardsHarness>
     );
-
-    await waitFor(() => {
-      const input = screen.getByLabelText('Judge Daily Capacity') as HTMLInputElement;
-      expect(input.value).toBe('125');
+    await waitFor(() => expect(screen.getByLabelText('Payment Deadline (hours)')).toBeEnabled());
+    expect(screen.queryByLabelText('Judge Daily Capacity')).not.toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Payment Deadline (hours)'), {
+      target: { value: '72' },
     });
+    fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
+    await waitFor(() =>
+      expect(mockUpdate).toHaveBeenCalledWith({ waitlist_payment_deadline_hours: 72 })
+    );
   });
 
   it('saves the waitlist size and closing moment, and clears them when blank (MYK9-3059)', async () => {
@@ -165,9 +170,11 @@ describe('WaitListSettingsCard', () => {
         <WaitListSettingsCard showId="show-1" />
       </StagedCardsHarness>
     );
-    await waitFor(() => expect(screen.getByLabelText('Judge Daily Capacity')).toHaveValue(125));
+    await waitFor(() => expect(screen.getByLabelText('Payment Deadline (hours)')).toBeEnabled());
     // A real edit, so only the refusal below keeps Save off.
-    fireEvent.change(screen.getByLabelText('Judge Daily Capacity'), { target: { value: '150' } });
+    fireEvent.change(screen.getByLabelText('Payment Deadline (hours)'), {
+      target: { value: '72' },
+    });
     expect(screen.getByRole('button', { name: 'Save Changes' })).toBeEnabled();
     fireEvent.change(screen.getByLabelText('Waitlist closes'), { target: { value: '2027-03-01' } });
     await expectSaveRefused();
@@ -187,9 +194,11 @@ describe('WaitListSettingsCard', () => {
         <WaitListSettingsCard showId="show-1" />
       </StagedCardsHarness>
     );
-    await waitFor(() => expect(screen.getByLabelText('Judge Daily Capacity')).toHaveValue(125));
+    await waitFor(() => expect(screen.getByLabelText('Payment Deadline (hours)')).toBeEnabled());
     // A real edit, so only the refusal below keeps Save off.
-    fireEvent.change(screen.getByLabelText('Judge Daily Capacity'), { target: { value: '150' } });
+    fireEvent.change(screen.getByLabelText('Payment Deadline (hours)'), {
+      target: { value: '72' },
+    });
     expect(screen.getByRole('button', { name: 'Save Changes' })).toBeEnabled();
     fireEvent.change(screen.getByLabelText('Waitlist closes'), { target: { value: '2027-02-20' } });
     await expectSaveRefused();
@@ -206,7 +215,7 @@ describe('WaitListSettingsCard', () => {
       </StagedCardsHarness>
     );
     await waitFor(() => expect(screen.getByLabelText('Waitlist size')).toBeInTheDocument());
-    await waitFor(() => expect(screen.getByLabelText('Judge Daily Capacity')).toHaveValue(125));
+    await waitFor(() => expect(screen.getByLabelText('Payment Deadline (hours)')).toBeEnabled());
     fireEvent.change(screen.getByLabelText('Waitlist size'), { target: { value: '0' } });
     await expectSaveRefused();
     expect(screen.getByText(/whole number of 1 or more/)).toBeVisible();
@@ -263,11 +272,13 @@ describe('WaitListSettingsCard', () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByLabelText('Judge Daily Capacity')).toHaveValue(125);
+      expect(screen.getByLabelText('Payment Deadline (hours)')).toBeEnabled();
     });
     expect(mockUpdate).not.toHaveBeenCalled();
     expect(screen.getByText(/Deadline reservations did not hold any spots/)).toBeVisible();
-    fireEvent.change(screen.getByLabelText('Judge Daily Capacity'), { target: { value: '150' } });
+    fireEvent.change(screen.getByLabelText('Payment Deadline (hours)'), {
+      target: { value: '72' },
+    });
     expect(screen.queryByLabelText('Reserved Spots')).not.toBeInTheDocument();
     expect(screen.queryByLabelText('Reserved Percentage')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
@@ -286,7 +297,7 @@ describe('WaitListSettingsCard', () => {
         <WaitListSettingsCard showId="show-1" />
       </StagedCardsHarness>
     );
-    await waitFor(() => expect(screen.getByLabelText('Judge Daily Capacity')).toHaveValue(125));
+    await waitFor(() => expect(screen.getByLabelText('Payment Deadline (hours)')).toBeEnabled());
     expect(screen.getByText('No spots are reserved for mail-in entries.')).toBeVisible();
     await user.click(screen.getByRole('combobox', { name: 'Mail-In Reservation Strategy' }));
     // Wait for the popup before asserting an absence, or the absence passes on a closed list.
@@ -311,21 +322,18 @@ describe('WaitListSettingsCard', () => {
     );
 
     // Wait for data to load
-    await waitFor(() => {
-      const input = screen.getByLabelText('Judge Daily Capacity') as HTMLInputElement;
-      expect(input.value).toBe('125');
-    });
+    await waitFor(() => expect(screen.getByLabelText('Payment Deadline (hours)')).toBeEnabled());
 
-    // Change the capacity
-    const capacityInput = screen.getByLabelText('Judge Daily Capacity');
-    fireEvent.change(capacityInput, { target: { value: '150' } });
+    // Change a number
+    const deadlineInput = screen.getByLabelText('Payment Deadline (hours)');
+    fireEvent.change(deadlineInput, { target: { value: '72' } });
 
     // Click save
     fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
 
     await waitFor(() => {
       expect(mockUpdate).toHaveBeenCalledWith(
-        expect.objectContaining({ default_judge_day_capacity: 150 })
+        expect.objectContaining({ waitlist_payment_deadline_hours: 72 })
       );
       expect(mockUpdateEq).toHaveBeenCalledWith('id', 'show-1');
     });
@@ -342,10 +350,10 @@ describe('WaitListSettingsCard', () => {
       </StagedCardsHarness>,
       { queryClient }
     );
-    await waitFor(() =>
-      expect((screen.getByLabelText('Judge Daily Capacity') as HTMLInputElement).value).toBe('125')
-    );
-    fireEvent.change(screen.getByLabelText('Judge Daily Capacity'), { target: { value: '150' } });
+    await waitFor(() => expect(screen.getByLabelText('Payment Deadline (hours)')).toBeEnabled());
+    fireEvent.change(screen.getByLabelText('Payment Deadline (hours)'), {
+      target: { value: '72' },
+    });
     fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
     await waitFor(() =>
       expect(invalidate).toHaveBeenCalledWith({ queryKey: judgeDayCapacityKey('show-1') })
@@ -456,7 +464,7 @@ describe('WaitListSettingsCard', () => {
       expect(toggle).toHaveAccessibleDescription(/new entries join the waitlist/);
     });
 
-    it('turning it on saves with Save, with the capacity edit, and refreshes class availability', async () => {
+    it('turning it on saves with Save, with a number edit, and refreshes class availability', async () => {
       const user = userEvent.setup();
       const queryClient = createTestQueryClient();
       const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
@@ -468,12 +476,14 @@ describe('WaitListSettingsCard', () => {
       );
       const toggle = await screen.findByRole('switch', { name: switchName });
       await waitFor(() => expect(toggle).not.toBeDisabled());
-      fireEvent.change(screen.getByLabelText('Judge Daily Capacity'), { target: { value: '150' } });
+      fireEvent.change(screen.getByLabelText('Payment Deadline (hours)'), {
+        target: { value: '72' },
+      });
 
       await user.click(toggle);
       expect(mockUpdate).not.toHaveBeenCalled();
       mockSingle.mockResolvedValue({
-        data: makeRow({ allow_waitlist: true, default_judge_day_capacity: 150 }),
+        data: makeRow({ allow_waitlist: true, waitlist_payment_deadline_hours: 72 }),
         error: null,
       });
       await user.click(screen.getByRole('button', { name: 'Save Changes' }));
@@ -481,7 +491,7 @@ describe('WaitListSettingsCard', () => {
       await waitFor(() => expect(mockUpdate).toHaveBeenCalledTimes(1));
       expect(mockUpdate).toHaveBeenCalledWith({
         allow_waitlist: true,
-        default_judge_day_capacity: 150,
+        waitlist_payment_deadline_hours: 72,
       });
       expect(mockUpdateEq).toHaveBeenCalledWith('id', 'show-1');
       await waitFor(() => expect(toggle).toBeChecked());
@@ -495,8 +505,10 @@ describe('WaitListSettingsCard', () => {
           <WaitListSettingsCard showId="show-1" />
         </StagedCardsHarness>
       );
-      await waitFor(() => expect(screen.getByLabelText('Judge Daily Capacity')).toHaveValue(125));
-      fireEvent.change(screen.getByLabelText('Judge Daily Capacity'), { target: { value: '150' } });
+      await waitFor(() => expect(screen.getByLabelText('Payment Deadline (hours)')).toBeEnabled());
+      fireEvent.change(screen.getByLabelText('Payment Deadline (hours)'), {
+        target: { value: '72' },
+      });
       fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
       await waitFor(() => expect(mockUpdate).toHaveBeenCalledTimes(1));
       expect(mockUpdate.mock.calls[0]).toEqual([
@@ -515,9 +527,11 @@ describe('WaitListSettingsCard', () => {
           <WaitListSettingsCard showId="show-1" />
         </StagedCardsHarness>
       );
-      await waitFor(() => expect(screen.getByLabelText('Judge Daily Capacity')).toHaveValue(125));
+      await waitFor(() => expect(screen.getByLabelText('Payment Deadline (hours)')).toBeEnabled());
       expect(screen.getByRole('button', { name: 'Save Changes' })).toBeDisabled();
-      fireEvent.change(screen.getByLabelText('Judge Daily Capacity'), { target: { value: '150' } });
+      fireEvent.change(screen.getByLabelText('Payment Deadline (hours)'), {
+        target: { value: '72' },
+      });
       expect(screen.getByRole('button', { name: 'Save Changes' })).toBeEnabled();
     });
 
@@ -527,15 +541,19 @@ describe('WaitListSettingsCard', () => {
           <WaitListSettingsCard showId="show-1" />
         </StagedCardsHarness>
       );
-      await waitFor(() => expect(screen.getByLabelText('Judge Daily Capacity')).toHaveValue(125));
-      fireEvent.change(screen.getByLabelText('Judge Daily Capacity'), { target: { value: '150' } });
+      await waitFor(() => expect(screen.getByLabelText('Payment Deadline (hours)')).toBeEnabled());
+      fireEvent.change(screen.getByLabelText('Payment Deadline (hours)'), {
+        target: { value: '72' },
+      });
       fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
 
       await waitFor(() =>
         expect(screen.getByRole('button', { name: 'Save Changes' })).toBeDisabled()
       );
       // And a later edit is staged again.
-      fireEvent.change(screen.getByLabelText('Judge Daily Capacity'), { target: { value: '175' } });
+      fireEvent.change(screen.getByLabelText('Payment Deadline (hours)'), {
+        target: { value: '96' },
+      });
       expect(screen.getByRole('button', { name: 'Save Changes' })).toBeEnabled();
     });
   });
@@ -658,7 +676,7 @@ describe('WaitListSettingsCard', () => {
         </StagedCardsHarness>
       );
       expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't load these settings");
-      expect(screen.getByLabelText('Judge Daily Capacity')).toBeDisabled();
+      expect(screen.getByLabelText('Payment Deadline (hours)')).toBeDisabled();
       expect(screen.getByRole('switch', { name: 'Allow waitlists' })).toHaveAttribute(
         'aria-disabled',
         'true'
@@ -674,7 +692,7 @@ describe('WaitListSettingsCard', () => {
           <WaitListSettingsCard showId="show-1" />
         </StagedCardsHarness>
       );
-      const capacity = await screen.findByLabelText('Judge Daily Capacity');
+      const capacity = await screen.findByLabelText('Payment Deadline (hours)');
       expect(capacity).toBeDisabled();
       expect(screen.getByLabelText('Waitlist size')).toBeDisabled();
       expect(screen.getByRole('button', { name: 'Save Changes' })).toBeDisabled();
@@ -688,11 +706,13 @@ describe('WaitListSettingsCard', () => {
           <WaitListSettingsCard showId="show-1" />
         </StagedCardsHarness>
       );
-      await waitFor(() => expect(screen.getByLabelText('Judge Daily Capacity')).toHaveValue(125));
-      fireEvent.change(screen.getByLabelText('Judge Daily Capacity'), { target: { value: '150' } });
+      await waitFor(() => expect(screen.getByLabelText('Payment Deadline (hours)')).toBeEnabled());
+      fireEvent.change(screen.getByLabelText('Payment Deadline (hours)'), {
+        target: { value: '72' },
+      });
       fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
       await waitFor(() => expect(mockUpdate).toHaveBeenCalledTimes(1));
-      expect(mockUpdate).toHaveBeenCalledWith({ default_judge_day_capacity: 150 });
+      expect(mockUpdate).toHaveBeenCalledWith({ waitlist_payment_deadline_hours: 72 });
     });
 
     it('treats an update that changed no row as a failed save, not Saved', async () => {
@@ -702,8 +722,10 @@ describe('WaitListSettingsCard', () => {
           <WaitListSettingsCard showId="show-1" />
         </StagedCardsHarness>
       );
-      await waitFor(() => expect(screen.getByLabelText('Judge Daily Capacity')).toHaveValue(125));
-      fireEvent.change(screen.getByLabelText('Judge Daily Capacity'), { target: { value: '150' } });
+      await waitFor(() => expect(screen.getByLabelText('Payment Deadline (hours)')).toBeEnabled());
+      fireEvent.change(screen.getByLabelText('Payment Deadline (hours)'), {
+        target: { value: '72' },
+      });
       fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
       expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't save these settings");
     });
@@ -715,7 +737,7 @@ describe('WaitListSettingsCard', () => {
           <WaitListSettingsCard showId="show-1" />
         </StagedCardsHarness>
       );
-      await waitFor(() => expect(screen.getByLabelText('Judge Daily Capacity')).toHaveValue(125));
+      await waitFor(() => expect(screen.getByLabelText('Payment Deadline (hours)')).toBeEnabled());
       await user.click(screen.getByRole('combobox', { name: 'Mail-In Reservation Strategy' }));
       await user.click(await screen.findByRole('option', { name: 'Fixed Count' }));
       await expectSaveRefused();
@@ -738,12 +760,14 @@ describe('WaitListSettingsCard', () => {
       await waitFor(() => expect(select).toHaveTextContent('Random draw'));
       await user.click(select);
       await user.click(await screen.findByRole('option', { name: 'First received' }));
-      fireEvent.change(screen.getByLabelText('Judge Daily Capacity'), { target: { value: '150' } });
+      fireEvent.change(screen.getByLabelText('Payment Deadline (hours)'), {
+        target: { value: '72' },
+      });
       await user.click(screen.getByRole('button', { name: 'Save Changes' }));
 
       await waitFor(() => expect(mockUpdate).toHaveBeenCalledTimes(2));
       expect(mockUpdate.mock.calls[0]).toEqual([{ entry_method: 'first_received' }]);
-      expect(mockUpdate.mock.calls[1]).toEqual([{ default_judge_day_capacity: 150 }]);
+      expect(mockUpdate.mock.calls[1]).toEqual([{ waitlist_payment_deadline_hours: 72 }]);
       expect(invalidate).toHaveBeenCalledWith({ queryKey: ['show-entry-method', 'show-1'] });
     });
 
@@ -765,7 +789,9 @@ describe('WaitListSettingsCard', () => {
       await waitFor(() => expect(select).toHaveTextContent('Random draw'));
       await user.click(select);
       await user.click(await screen.findByRole('option', { name: 'First received' }));
-      fireEvent.change(screen.getByLabelText('Judge Daily Capacity'), { target: { value: '150' } });
+      fireEvent.change(screen.getByLabelText('Payment Deadline (hours)'), {
+        target: { value: '72' },
+      });
       await user.click(screen.getByRole('button', { name: 'Save Changes' }));
 
       expect(await screen.findByRole('alert')).toBeVisible();

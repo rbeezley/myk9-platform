@@ -143,16 +143,17 @@ beam-timer hardware, junior handler paperwork, printed ribbons.
 
 ## Owner decisions
 
-| Question                                 | Answer                                                                                                                               |
-| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| How do times get in from the timer?      | Decided (owner, 2026-12-27): one fast list at the timer table.                                                                       |
-| How is running order handled?            | Decided (owner, 2026-12-27): dogs are divided into blocks and run when ready within one.                                             |
-| Fast CAT in the same show as scent work? | Decided (owner, 2026-12-27): first version is Fast CAT shows only.                                                                   |
-| Who puts a dog in a block?               | Decided (owner, 2026-12-27): the exhibitor picks at entry; the secretary can move dogs.                                              |
-| Time keypad at the timer table?          | Phones use the built-in number pad with Save just above it; tablets use a drawn pad (owner, 2026-12-29). Typing 814 is 8.14 on both. |
-| Save a time, or read it back first?      | Save at once, with Undo (owner, 2026-12-29).                                                                                         |
-| Time for a dog with no roll call pass?   | Save it with a warning and flag it for the secretary (owner, 2026-12-29).                                                            |
-| A flagged run nobody health-checked?     | The secretary chooses: send it to AKC with a note, or leave it out (owner, 2026-12-29).                                              |
+| Question                                     | Answer                                                                                                                               |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| How do times get in from the timer?          | Decided (owner, 2026-12-27): one fast list at the timer table.                                                                       |
+| How is running order handled?                | Decided (owner, 2026-12-27): dogs are divided into blocks and run when ready within one.                                             |
+| Fast CAT in the same show as scent work?     | Decided (owner, 2026-12-27): first version is Fast CAT shows only.                                                                   |
+| Who puts a dog in a block?                   | Decided (owner, 2026-12-27): the exhibitor picks at entry; the secretary can move dogs.                                              |
+| What do screens call the pre-run inspection? | "Health check" (owner, 2026-12-29). AKC's "roll call" is where it happens.                                                           |
+| Time keypad at the timer table?              | Phones use the built-in number pad with Save just above it; tablets use a drawn pad (owner, 2026-12-29). Typing 814 is 8.14 on both. |
+| Save a time, or read it back first?          | Save at once, with Undo (owner, 2026-12-29).                                                                                         |
+| Time for a dog with no roll call pass?       | Save it with a warning and flag it for the secretary (owner, 2026-12-29).                                                            |
+| A flagged run nobody health-checked?         | The secretary chooses: send it to AKC with a note, or leave it out (owner, 2026-12-29).                                              |
 
 Screen mockups: [`designs/fastcat/`](designs/fastcat/). Their look and flow are not yet approved.
 

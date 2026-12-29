@@ -23,7 +23,7 @@ def who(arm, dog, line):
 check = who(9,"Juniper","Whippet · Alice Martin · AKC HP612345") + """
 <div class="lab">Height at the withers</div><div class="opts"><div>Under 12"</div><div>12" to under 18"</div><div class="on">18" and up</div></div>
 <div class="note">Entered as 18" and up. Tap another if it measures differently.</div>
-<div class="lab" style="margin-top:22px">Health check, for this run: not checked yet</div>
+<div class="lab" style="margin-top:22px">This run: not checked yet</div>
 <div class="big go">Confirm fit to run: #9 Juniper</div>
 <div class="big">Lame or unfit</div><div class="big">In season</div>
 <div class="note">Either one asks you to confirm, then takes Juniper off the run list and asks the secretary to approve a full refund.</div>"""
@@ -40,19 +40,19 @@ def rc_rows(n=False):
       + row(40,"Rosie","Boxer · Casey Morgan", c("In season","red")))
 
 blocks = '<div class="seg"><span>Block 1</span><b>Block 2 · 10:00</b><span>Block 3</span></div>'
-rc = EXTRA + head("Roll call","Heartland Fast CAT · Saturday, Test 1", blocks + chip("Saved","green")) + f"""<div style="display:flex;height:756px">
+rc = EXTRA + head("Health check","Heartland Fast CAT · Saturday, Test 1", blocks + chip("Saved","green")) + f"""<div style="display:flex;height:756px">
 <div style="flex:1;padding:16px 20px;overflow:hidden"><div style="display:flex;gap:12px;align-items:center;margin-bottom:6px"><div class="search" style="flex:1">Type an armband or dog name</div><div style="font-size:15px"><b style="font-size:20px">11</b> of 24 checked</div></div>
 <div class="lab">To check · 13</div>{rc_rows()}</div>
 <div style="width:440px;background:#fff;border-left:1px solid #cfc4ae;padding:16px 20px">{check}</div></div>"""
 (out/"rollcall.html").write_text(page(rc,1180,820))
 
-phone = EXTRA + '<div class="bar" style="padding:0 12px;gap:10px"><div class="back">Back</div><div class="grow"><h1 style="font-size:17px">Roll call</h1><div class="sub">Test 1 · Block 2</div></div></div>' + f'<div style="padding:14px">{check}</div>'
+phone = EXTRA + '<div class="bar" style="padding:0 12px;gap:10px"><div class="back">Back</div><div class="grow"><h1 style="font-size:17px">Health check</h1><div class="sub">Test 1 · Block 2</div></div></div>' + f'<div style="padding:14px">{check}</div>'
 (out/"rollcall-phone.html").write_text(page(phone,390,844))
 
 tail = EXTRA + '<style>.pad div{height:48px}.time{height:76px;line-height:72px;font-size:50px}.save{height:56px}</style>'
 warn_entry = entry()
 for a,b in (('Save 8.14 for #14 Biscuit','Save 9.86 for #17 Tango and flag it'),('>14</div>','>17</div>'),('Biscuit</div>','Tango</div>'),('Beagle · Dana Whitcomb','Border Collie · Eva Torres'),(chip('12" to under 18"','stone'),chip('18" and up','stone')),
-            ('<div class="time">8.14','<div class="warn">No roll call pass for Tango on this tablet. You can still save the time. The secretary will see it flagged.</div><div class="time">9.86'),
+            ('<div class="time">8.14','<div class="warn">No health check pass for Tango on this tablet. You can still save the time. The secretary will see it flagged.</div><div class="time">9.86'),
             ('25.13','20.74'),('37.70','20.74'),('mph x 1.5','mph x 1.0'),('Type 814 for 8.14 seconds','Type 986 for 9.86 seconds')):
     assert a in warn_entry, a
     warn_entry = warn_entry.replace(a,b)
@@ -66,9 +66,9 @@ tw = tail + head("Timer table","Heartland Fast CAT · Saturday, Test 1", blocks 
 def fix(arm, dog, line, extra):
     return f'<div class="row" style="height:auto;padding:14px"><div class="arm">{arm}</div><div class="grow"><div class="dog">{dog}</div><div class="who">{line}</div><div class="who">{extra}</div></div><div class="btn">Record who checked it</div><div class="btn">Send with a note</div><div class="btn">Leave out</div></div>'
 fl = EXTRA + head("Needs Attention","Heartland Fast CAT", chip("2 to fix before AKC results","amber")) + f"""<div style="padding:22px 40px">
-<h1 style="margin-bottom:4px">Ran without a roll call pass</h1><div class="sub" style="margin-bottom:16px">Ask the inspection committee whether each dog was checked before it ran. If nobody checked it, send the run to AKC with a note saying so, or leave it out.</div>
+<h1 style="margin-bottom:4px">Ran without a health check pass</h1><div class="sub" style="margin-bottom:16px">Ask the inspection committee whether each dog was checked before it ran. If nobody checked it, send the run to AKC with a note saying so, or leave it out.</div>
 {fix(17,"Tango","Border Collie · Eva Torres · Test 1, Block 2","Ran 9.86 s, saved at the timer table 10:24 AM")}
 {fix(36,"Scout","Australian Shepherd · Dana Whitcomb · Test 1, Block 1","Ran 8.02 s, saved at the timer table 9:12 AM")}
 <div class="lab" style="margin-top:28px">Refunds waiting for your approval · 1</div>
-<div class="row" style="height:auto;padding:14px"><div class="arm">40</div><div class="grow"><div class="dog">Rosie</div><div class="who">Boxer · Casey Morgan · In season at roll call, did not run</div></div><div class="btn">Review refund</div></div></div>"""
+<div class="row" style="height:auto;padding:14px"><div class="arm">40</div><div class="grow"><div class="dog">Rosie</div><div class="who">Boxer · Casey Morgan · In season at health check, did not run</div></div><div class="btn">Review refund</div></div></div>"""
 (out/"fix-list.html").write_text(page(fl,1180,620))

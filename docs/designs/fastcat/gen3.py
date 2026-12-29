@@ -39,9 +39,9 @@ mine = EXTRA + phonebar("Biscuit’s results", "Heartland Fast CAT · Feb 13, 20
 
 def line(k, v): return f'<div class="line">{k}<b>{v}</b></div>'
 sec = EXTRA + f"""<div class="bar"><div class="back">Show Desk</div><div class="grow"><h1>Finish</h1><div class="sub">Heartland Fast CAT · Saturday, Test 1</div></div>{chip("Due to AKC by Sat Feb 20","amber")}{chip("All tablets synced","green")}</div>
-<div style="padding:18px 32px"><div class="warn">2 runs have no roll call pass. Settle them before making the AKC file.<div class="back">Open Needs Attention</div></div>
+<div style="padding:18px 32px"><div class="warn">2 runs have no health check pass. Settle them before making the AKC file.<div class="back">Open Needs Attention</div></div>
 <div style="display:flex;gap:16px"><div class="card" style="flex:1"><div class="h" style="margin-bottom:6px">Secretary’s Report counts</div>
-{line("Entries","72")}{line("Qualified","66")}{line("Not qualified","3")}{line("Scratched or excused","2")}{line("Barred at roll call","1")}{line("Current AKC fee, 72 entries at $4.50","$324.00")}{line("After Rosie’s refund is paid","$319.50")}
+{line("Entries","72")}{line("Qualified","66")}{line("Not qualified","3")}{line("Scratched or excused","2")}{line("Barred at health check","1")}{line("Current AKC fee, 72 entries at $4.50","$324.00")}{line("After Rosie’s refund is paid","$319.50")}
 <div class="sub" style="margin-top:8px">Rosie’s refund is still waiting, so the fee is not final yet.</div></div>
 <div class="card" style="flex:1"><div class="h" style="margin-bottom:10px">Send to AKC</div>
 <div class="h">1. Results file</div><div class="off" style="margin-top:6px">Download results file (66 qualified dogs)</div><div class="sub" style="margin:4px 0 14px">Ready after the 2 runs are settled.</div>

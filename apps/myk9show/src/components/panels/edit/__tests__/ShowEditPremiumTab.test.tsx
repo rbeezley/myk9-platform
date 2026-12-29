@@ -78,6 +78,8 @@ import { ShowEditPremiumTab } from '../ShowEditPremiumTab';
 import type { ShowEditFormData } from '../ShowEditPanel.types';
 import { buildExperienceSnapshot } from '@/features/experience/experienceSnapshot';
 import { buildPremiumFacts } from '@/features/premium/premiumFacts';
+import { formatPremiumClassLabel } from '@/features/premium/premiumClassLabel';
+import { buildTrialJudgeFacts } from '@/features/premium/premiumJudgeFacts';
 import { NEW_YEAR_SHOW } from '@/test/fixtures/recordingFeeCalendar';
 import type { GeneratedPremium } from '@/types/premium-types';
 import { generatedPremium as baseGeneratedPremium } from '@/features/premium/__tests__/fixtures/generatedPremium';
@@ -203,6 +205,41 @@ describe('ShowEditPremiumTab', () => {
     expect(
       draft.trials.map(trial => trial.judges.map(judge => [judge.name, judge.classes]))
     ).toEqual([[['Bo Dyke', ['Interior Novice']]], []]);
+  });
+
+  it('labels a judge’s classes exactly as the draft lists the classes (MYK9-3721)', () => {
+    publishedExperienceContentMock = { org: 'AKC', narratives: {}, supplemental: {} };
+    const judged = (id: string, facts: Record<string, string>) => ({
+      id,
+      trial_id: 't1',
+      ...facts,
+      judge_assignments: [
+        { person_id: 'j1', status: 'confirmed', people: { first_name: 'Bo', last_name: 'Dyke' } },
+      ],
+    });
+    classRowsMock = [
+      judged('c1', { element: 'Interior', level: 'Novice', section: 'A' }),
+      judged('c2', { element: '', level: '', name: 'Detective' }),
+    ];
+    render(
+      <ShowEditPremiumTab
+        data={{
+          ...baseData,
+          trials: [{ id: 't1', name: 'Trial 1', date: '2026-05-01' } as ShowTrial],
+        }}
+        clubId="c1"
+        showOrg="AKC"
+        isActive
+        isCurrent
+        handleCheckboxChange={vi.fn(() => vi.fn())}
+        handleValueChange={vi.fn(() => vi.fn())}
+      />
+    );
+
+    const trial = (premiumEditorProps.at(-1)?.initialPremium as GeneratedPremium).trials[0]!;
+    const listed = trial.classes.map(formatPremiumClassLabel);
+    expect(listed).toEqual(['Interior Novice A', 'Detective']);
+    expect(buildTrialJudgeFacts(trial.judges, listed, 'AKC')[0]?.classes).toEqual(listed);
   });
 
   it('holds the editor until the device has answered with the accent color', () => {

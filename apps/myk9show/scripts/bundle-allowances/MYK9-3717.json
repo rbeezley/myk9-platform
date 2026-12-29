@@ -1,5 +1,0 @@
-{
-  "issue": "MYK9-3717",
-  "kb": 3,
-  "reason": "A sign-out line and button on the empty ringside class. CI measured 13387.6 KB against 13386.2 KB on head 81b80b2f9."
-}

@@ -1,5 +1,0 @@
-{
-  "issue": "MYK9-2481",
-  "kb": 4,
-  "reason": "Record payment on a late entry saved on this device, matched to its form by entry. Measured 2.6 KB locally against main at 382f0ccc."
-}

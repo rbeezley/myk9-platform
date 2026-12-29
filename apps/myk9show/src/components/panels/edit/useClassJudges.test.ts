@@ -110,7 +110,15 @@ describe('withClassJudges (MYK9-3721)', () => {
   });
 
   it('takes a missing name from the class, and keeps a judge nothing can name yet', () => {
-    const pick = (id: string) => ({ id, trialId: 't1', label: id, cancelled: false });
+    const pick = (id: string) => ({
+      id,
+      trialId: 't1',
+      element: 'Interior',
+      level: 'Novice',
+      section: null,
+      name: null,
+      cancelled: false,
+    });
     const judges = new Map([
       ['a', { name: 'Ann Ames', classes: [pick('c1')] }],
       ['b', { name: '', classes: [pick('c2')] }],

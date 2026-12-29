@@ -1,5 +1,0 @@
-{
-  "issue": "MYK9-3683",
-  "kb": 16,
-  "reason": "The ASCA Trial Report and Roster have no form fields, so code that draws every cell onto the official pages ships with Reports, beside the event-wide receipts. CI measured 10.7 KB over the ceiling."
-}

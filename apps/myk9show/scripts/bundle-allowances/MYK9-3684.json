@@ -1,5 +1,0 @@
-{
-  "issue": "MYK9-3684",
-  "kb": 2,
-  "reason": "The ASCA no-number rule adds 0.2 KB of rule code with nothing to remove. main at d6e940a01 was already 0.4 KB over its own ceiling (13,331.6 of 13,331.2 KB, built locally), so the rest keeps Build green."
-}

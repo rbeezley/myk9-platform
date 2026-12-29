@@ -1,5 +1,0 @@
-{
-  "issue": "MYK9-3672",
-  "kb": 8,
-  "reason": "An entry limit per trial: the limit boxes in Edit Trial and setup, the messages that name a full trial, and the Show Desk trial bar. CI measured 13314.5 KB for PR 6058 against 13304.5 KB for PR 6057, so this adds 10 KB; 6057's allowance leaves room for part of it."
-}

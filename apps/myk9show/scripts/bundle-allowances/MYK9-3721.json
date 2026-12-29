@@ -1,0 +1,5 @@
+{
+  "issue": "MYK9-3721",
+  "kb": 2,
+  "reason": "Edit show reads judges off the class rows, for its judge list and the offline premium draft. CI Build measured 13396.4 KB against the 13396.2 KB budget on 07e0e6266."
+}

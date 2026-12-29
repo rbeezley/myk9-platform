@@ -1,5 +1,0 @@
-{
-  "issue": "MYK9-3662",
-  "kb": 20,
-  "reason": "Judge view on Show Desk: grouping, judge-day limit bars and cross-trial assigning. CI measured 13304.5 KB against a 13291.2 KB budget (13.3 KB over); the rest is margin for main."
-}

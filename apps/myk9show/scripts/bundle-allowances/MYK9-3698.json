@@ -1,5 +1,0 @@
-{
-  "issue": "MYK9-3698",
-  "kb": 9,
-  "reason": "The Assign judges slide-out panel (class list, judge chooser, data hooks), which replaces tick boxes on Show Desk. CI Build measured 13392.5 KB against the 13386.2 KB budget on 92bceb098."
-}

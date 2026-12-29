@@ -19,6 +19,11 @@ const mocks = vi.hoisted(() => ({
   entries: {} as Record<string, unknown>,
   prints: {} as Record<string, unknown>,
   reportClasses: [] as Record<string, unknown>[],
+  lifecycles: new Map<string, 'complete' | 'in-progress'>(),
+}));
+// Show Desk's rule for a class this laptop finished (MYK9-3162).
+vi.mock('@/features/placements/useLaptopClassLifecycles', () => ({
+  useLaptopClassLifecycles: () => mocks.lifecycles,
 }));
 
 // Counts the score projections (MYK9-2751); the real builder still runs.
@@ -113,6 +118,9 @@ function Probe() {
           .map(row => `${row.id}:${row.phase}:${row.scoredCount}/${row.expectedCount}`)
           .join()}
       </span>
+      <span data-testid="signable">
+        {data.rows.map(row => `${row.id}:${row.signOffRecordable}`).join()}
+      </span>
     </div>
   );
 }
@@ -143,6 +151,7 @@ beforeEach(() => {
   };
   mocks.prints = { data: [], isError: false, syncFailed: false };
   mocks.reportClasses = [classRow(null)];
+  mocks.lifecycles = new Map();
   getClassesByTrialId.mockReset();
   getClassesByTrialId.mockImplementation(async () => ({ data: mocks.reportClasses, error: null }));
 });
@@ -157,6 +166,32 @@ describe('useResultsTabData', () => {
     );
     expect(screen.getByTestId('state')).toHaveTextContent('ready');
     expect(screen.getByTestId('rows')).not.toHaveTextContent('class-other');
+  });
+
+  it('takes the initials for a class this laptop finished offline (MYK9-3728)', async () => {
+    mocks.schedule = {
+      ...mocks.schedule,
+      trialClasses: { 'trial-1': [{ ...cls, status: 'Scheduled' }] },
+    };
+    mocks.lifecycles = new Map([['class-1', 'complete']]);
+    render(<Probe />);
+
+    await vi.waitFor(() =>
+      expect(screen.getByTestId('signable')).toHaveTextContent('class-1:true')
+    );
+  });
+
+  it('leaves a hand-set class to Mark complete: the server never completes it from scores', async () => {
+    mocks.schedule = {
+      ...mocks.schedule,
+      trialClasses: { 'trial-1': [{ ...cls, status: 'In Progress' }] },
+    };
+    mocks.reportClasses = [{ ...classRow(null), status: 'in_progress', status_source: 'manual' }];
+    mocks.lifecycles = new Map([['class-1', 'complete']]);
+    render(<Probe />);
+
+    await vi.waitFor(() => expect(screen.getByTestId('state')).toHaveTextContent('ready'));
+    expect(screen.getByTestId('signable')).toHaveTextContent('class-1:false');
   });
 
   it('treats a settled schedule with no trials as an empty show, not an unavailable read', async () => {

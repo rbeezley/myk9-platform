@@ -89,6 +89,14 @@ describe('ReplicatedClassesTable judge sign-off (MYK9-1030)', () => {
     });
   });
 
+  it('holds the sign-off behind the writes it depends on (MYK9-3728)', async () => {
+    await table.set('class-1', baseClass());
+
+    await table.setJudgeSignOff('class-1', { at: AT, by: 'x' }, { dependsOn: ['score-1'] });
+
+    expect(queueMutation.mock.calls.at(-1)?.[3]).toEqual(['score-1']);
+  });
+
   it('keeps the first stamp when the class is already signed off, as the server does', async () => {
     await table.set(
       'class-1',

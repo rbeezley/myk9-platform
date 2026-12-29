@@ -10,7 +10,7 @@
  * No React here, so the Show Map executor today and the Results tab (MYK9-1031) share it.
  */
 import { dispatchBulk } from '@/hooks/bulkDispatch';
-import { replicatedClassesTable } from '@/services/replication';
+import { replicatedClassesTable, replicatedEntriesTable } from '@/services/replication';
 
 export interface JudgeSignOffOutcome {
   /** Classes whose write was applied locally and queued. */
@@ -29,9 +29,26 @@ export async function recordJudgeDaySignOff(input: {
   const classIds = [...new Set(input.classIds)];
   // Bounded: one queued write per class, never an unbounded burst (see dispatchBulk).
   const outcome = await dispatchBulk(classIds, async classId => {
-    await replicatedClassesTable.setJudgeSignOff(classId, { at, by: input.recordedBy });
+    const dependsOn = await unsentScoresBehind(classId);
+    await replicatedClassesTable.setJudgeSignOff(
+      classId,
+      { at, by: input.recordedBy },
+      { dependsOn }
+    );
   });
   return { recorded: outcome.succeeded, failed: outcome.failed.map(failure => failure.item) };
+}
+
+/**
+ * MYK9-3728: the server signs off only a completed class, and completes one itself once its scores
+ * arrive. A class finished on this device (offline, typed from paper) is still open here, so the
+ * sign-off is queued behind its unsent scores. It never writes the completion itself: the server
+ * decides that from the scores it accepts, and refuses the sign-off if one did not land.
+ */
+async function unsentScoresBehind(classId: string): Promise<string[] | undefined> {
+  const cls = await replicatedClassesTable.get(classId);
+  if (!cls || cls.classStatus === 'completed') return undefined;
+  return replicatedEntriesTable.queuedWriteIdsForClass(classId);
 }
 
 /** Undo: one class (the per-class undo) or the classes a record just wrote (its toast's Undo). */

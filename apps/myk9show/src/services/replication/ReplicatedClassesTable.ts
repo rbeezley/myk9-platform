@@ -25,6 +25,7 @@ import {
 import type { TimeLimitRule } from './resolveClassTimeLimitRules';
 import { rowWithSavedRule } from './classLocalRule';
 import { ReplicatedClassesSync } from './ReplicatedClassesSync';
+import { CLEAR_SIGN_OFF_RPC, MARK_SIGNED_OFF_RPC, queueSlotForSignOff } from './classSignOffQueue';
 import { TIME_LIMIT_KEYS, type ReplicatedClass } from './replicatedClassRow';
 
 export { CLASS_DIRTY_ROW_COMPARE_POLICY, rowToClass } from './replicatedClassRow';
@@ -237,8 +238,12 @@ export class ReplicatedClassesTable extends ReplicatedClassesSync {
    */
   async setJudgeSignOff(
     classId: string,
-    signOff: { at: string; by: string | null } | null
+    signOff: { at: string; by: string | null } | null,
+    options: { dependsOn?: string[] | undefined } = {}
   ): Promise<string | null> {
+    // MYK9-3728: record and Undo keep their order behind whatever the class still has to send.
+    const earlier = this.pickQueue ? await queueSlotForSignOff(this.pickQueue, classId) : [];
+    const dependsOn = [...(options.dependsOn ?? []), ...earlier];
     const currentClass = await this.get(classId);
     if (!currentClass) {
       throw new Error(`Class ${classId} not found`);
@@ -268,12 +273,13 @@ export class ReplicatedClassesTable extends ReplicatedClassesSync {
       {
         operation: 'UPDATE',
         payload: { id: classId, judge_signed_off_at: judgeSignedOffAt ?? null },
+        dependsOn: dependsOn.length > 0 ? dependsOn : undefined,
         rpc: signOff
           ? {
-              name: 'mark_classes_judge_signed_off',
+              name: MARK_SIGNED_OFF_RPC,
               args: { p_class_ids: [classId], p_signed_off_at: signOff.at },
             }
-          : { name: 'clear_class_judge_sign_off', args: { p_class_id: classId } },
+          : { name: CLEAR_SIGN_OFF_RPC, args: { p_class_id: classId } },
       }
     );
     this._lastMutationId = mutationId;

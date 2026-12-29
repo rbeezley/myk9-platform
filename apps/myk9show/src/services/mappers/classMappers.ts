@@ -534,6 +534,8 @@ export const mapReplicatedClassToDbRow = (
     results_verified_at: cls.resultsVerifiedAt ?? null,
     results_verified_by: cls.resultsVerifiedBy ?? null,
     results_verified_fingerprint: null,
+    // MYK9-3728: 'manual' = the server never completes this class from its scores.
+    status_source: cls.statusSource ?? null,
     // MYK9-2116: false means the judge fields are "unknown", not "no judge" (see ReplicatedClass).
     // Paperwork withholds a verdict for such a class rather than flap once the judge loads.
     ...(cls.judgeResolved !== undefined ? { judge_resolved: cls.judgeResolved } : {}),

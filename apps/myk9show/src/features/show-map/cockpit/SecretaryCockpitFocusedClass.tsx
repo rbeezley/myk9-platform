@@ -187,6 +187,7 @@ export function SecretaryCockpitFocusedClass({
         held={focused.heldEntries ?? []}
         allHeld={emptyReason === 'all-held'}
         canManageShow={canManageShow}
+        classLifecycle={focused.lifecycle.value}
         onRefreshEntries={onRefreshEntries}
       />
       {emptyReason !== 'all-held' && (

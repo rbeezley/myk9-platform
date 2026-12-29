@@ -1,11 +1,14 @@
 import { Link } from 'react-router-dom';
 
 import { Button } from '@/components/ui/button';
+import { useTrialSecretaryOnlyReason } from '@/features/actions/TrialSecretaryAccessContext';
 import { getEntryListHref } from '@/components/entries/management/entryManagementViews';
 import type { EntriesRefresh } from '@/components/entries/management/checkInDesk/entriesRefresh';
 
 import { dayOfDogLabel } from '../dayOfMessages';
 import type { HeldClassEntry } from './cockpitClassEntries';
+import { canMarkAbsent } from './entryRowLinks';
+import type { CockpitLifecycle } from './secretaryCockpitTypes';
 import { useMarkEntryAbsent } from './useMarkEntryAbsent';
 
 /**
@@ -20,6 +23,7 @@ export function HeldEntriesNotice({
   held,
   allHeld,
   canManageShow,
+  classLifecycle,
   onRefreshEntries,
 }: {
   showId: string;
@@ -29,29 +33,47 @@ export function HeldEntriesNotice({
   /** No other entry is on the run list. */
   allHeld: boolean;
   canManageShow: boolean;
+  classLifecycle: CockpitLifecycle | null;
   onRefreshEntries?: EntriesRefresh | undefined;
 }) {
+  const secretaryOnlyReason = useTrialSecretaryOnlyReason();
   const markAbsent = useMarkEntryAbsent({ classId, className, onRefreshEntries });
   const waiting = held.filter(entry => entry.holdsClassOpen);
   const waitingCount = waiting.length;
   const absent = held.filter(entry => entry.markedAbsent);
-  if (waitingCount === 0 && absent.length === 0) return null;
+  // A pulled dog holds nothing open; a list of only those still says why it is empty.
+  const nothingToSay = waitingCount === 0 && absent.length === 0;
+  if (nothingToSay && !(allHeld && held.length > 0)) return null;
 
   const one = waitingCount === 1;
-  const canAbsent = canManageShow && waiting.some(entry => !entry.awaitingApproval);
-  const message = allHeld
-    ? one
-      ? 'The 1 entry is waiting for a registration number.'
-      : `All ${waitingCount} entries are waiting for a registration number.`
-    : `${waitingCount} ${one ? 'entry is' : 'entries are'} waiting for a registration number. ` +
-      `The class cannot finish until you add ${one ? 'it' : 'them'}` +
-      `${canAbsent ? ' or mark the dog absent' : ''}.`;
+  // The row menu's own two guards: who may record a result, and on which classes.
+  const mayMark = (entry: HeldClassEntry) =>
+    canManageShow &&
+    secretaryOnlyReason === undefined &&
+    !entry.awaitingApproval &&
+    canMarkAbsent(entry, classLifecycle);
+  const canAbsent = waiting.some(mayMark);
+  const classOpen = classLifecycle === 'not-started' || classLifecycle === 'in-progress';
+  const subject =
+    allHeld && waitingCount === held.length
+      ? one
+        ? 'The 1 entry is'
+        : `All ${waitingCount} entries are`
+      : `${waitingCount} ${one ? 'entry is' : 'entries are'}`;
+  const consequence = classOpen
+    ? ` The class cannot finish until you add ${one ? 'it' : 'them'}` +
+      `${canAbsent ? ' or mark the dog absent' : ''}.`
+    : '';
+  const message = `${subject} waiting for a registration number.${allHeld ? '' : consequence}`;
 
   return (
     <div
       className="mb-2 rounded-lg border border-dashed px-4 py-3 text-sm"
       data-testid={allHeld ? 'class-entries-empty' : 'class-entries-held'}
     >
+      {nothingToSay && (
+        <p className="text-muted-foreground">No dog is left to run in this class.</p>
+      )}
       {waitingCount > 0 && (
         <p>
           {message}{' '}
@@ -67,7 +89,7 @@ export function HeldEntriesNotice({
         {waiting.map(entry => (
           <li key={entry.entryId} className="flex items-center justify-between gap-3">
             <span className="min-w-0 font-medium">{dayOfDogLabel(entry)}</span>
-            {canManageShow && !entry.awaitingApproval && (
+            {mayMark(entry) && (
               <Button
                 type="button"
                 variant="outline"

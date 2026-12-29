@@ -26,6 +26,7 @@ const trialType = (value: string) =>
 describe('loadDeskTimeRule', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(scoresheetKeyForClass).mockResolvedValue(null);
   });
 
   // One rule for AKC, UKC and ASCA: the server refuses all three (MYK9-3716).

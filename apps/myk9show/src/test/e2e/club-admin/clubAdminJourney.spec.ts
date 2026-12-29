@@ -160,7 +160,12 @@ test.describe('Club-admin membership + staffing journey', () => {
       await expect(page.getByTestId('edit-panel-save-blocked')).toContainText('Save venue');
       await expect(page.getByRole('button', { name: 'Save Changes' })).toBeDisabled();
 
-      await page.getByRole('button', { name: 'Cancel', exact: true }).last().click();
+      // The panel footer's Cancel, not the venue form's: the footer holds the held-Save line.
+      await page
+        .getByTestId('edit-panel-save-blocked')
+        .locator('..')
+        .getByRole('button', { name: 'Cancel', exact: true })
+        .click();
       await page.getByRole('button', { name: /Discard/ }).click();
 
       await page.goto(editUrl);

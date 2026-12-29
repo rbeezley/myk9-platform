@@ -140,6 +140,26 @@ INSERT INTO public.user_roles (user_id, role_id, is_active, auth_user_id)
 SELECT '00000000-0000-0000-0000-000000372101', r.id, true, '00000000-0000-0000-0000-000000372201'
   FROM public.roles r WHERE r.name = 'site_admin';
 
+-- A second exhibitor's request, which only the staff arm lets the first one read.
+INSERT INTO public.people (id, first_name, last_name, email)
+VALUES ('00000000-0000-0000-0000-000000372103', 'MYK9-3724', 'Other', 'myk9-3724-other@example.test');
+INSERT INTO auth.users (
+  id, instance_id, aud, role, email, encrypted_password, email_confirmed_at,
+  created_at, updated_at, raw_app_meta_data, raw_user_meta_data,
+  is_super_admin, is_sso_user, is_anonymous
+)
+VALUES ('00000000-0000-0000-0000-000000372203', '00000000-0000-0000-0000-000000000000', 'authenticated',
+        'authenticated', 'myk9-3724-other@example.test', '', now(), now(), now(), '{}', '{}', false, false, false);
+INSERT INTO public.exhibitor_profiles (person_id, auth_user_id)
+VALUES ('00000000-0000-0000-0000-000000372103', '00000000-0000-0000-0000-000000372203')
+ON CONFLICT (auth_user_id) DO NOTHING;
+INSERT INTO public.dogs (id, name, call_name, breed, owner_id)
+VALUES ('00000000-0000-0000-0000-000000372503', 'MYK9-3724 other', 'Other', 'Beagle', '00000000-0000-0000-0000-000000372103');
+INSERT INTO public.entry_draw_requests (show_id, class_id, exhibitor_id, dog_id, joined_via, status)
+SELECT '00000000-0000-0000-0000-000000372411', '00000000-0000-0000-0000-000000372431', ep.id,
+       '00000000-0000-0000-0000-000000372503', 'online', 'requested'
+  FROM public.exhibitor_profiles ep WHERE ep.auth_user_id = '00000000-0000-0000-0000-000000372203';
+
 UPDATE public.classes SET deleted_at = now() WHERE id = '00000000-0000-0000-0000-000000372431';
 DO $$
 DECLARE
@@ -152,14 +172,16 @@ BEGIN
   SET LOCAL ROLE authenticated;
   SELECT count(*) INTO checklist FROM public.entry_draw_requests
    WHERE class_id = '00000000-0000-0000-0000-000000372431';
+  -- My Shows reads the caller's own requests only.
   SELECT count(*) INTO listed FROM public.entry_draw_requests
    WHERE class_id = '00000000-0000-0000-0000-000000372431'
+     AND exhibitor_id IN (SELECT ep.id FROM public.exhibitor_profiles ep WHERE ep.auth_user_id = (SELECT auth.uid()))
      AND class_id NOT IN (SELECT public.my_deleted_request_class_ids());
   RESET ROLE;
-  IF checklist <> 1 OR listed <> 0 THEN
-    RAISE EXCEPTION 'FAIL staff own request on a deleted class: checklist %, My Shows %', checklist, listed;
+  IF checklist <> 2 OR listed <> 0 THEN
+    RAISE EXCEPTION 'FAIL staff on a deleted class: checklist % (their own and another), My Shows %', checklist, listed;
   END IF;
-  RAISE NOTICE 'PASS staff keep their own request in the checklist and not in My Shows';
+  RAISE NOTICE 'PASS staff keep the whole checklist and their own request is not in My Shows';
 END;
 $$;
 UPDATE public.classes SET deleted_at = NULL WHERE id = '00000000-0000-0000-0000-000000372431';

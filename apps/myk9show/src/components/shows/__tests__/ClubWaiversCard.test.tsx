@@ -124,7 +124,7 @@ describe('ClubWaiversCard', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
     expect(rpc).not.toHaveBeenCalledWith('set_show_waivers', expect.anything());
     expect(rpc).not.toHaveBeenCalledWith('save_club_waiver', expect.anything());
-    expect(name).toHaveValue('Parking rules');
+    expect(screen.getByLabelText('Name')).toHaveValue('Parking rules');
   });
 
   it('turning it off clears every pick', async () => {

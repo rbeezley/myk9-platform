@@ -4,15 +4,20 @@ BEGIN;
 
 DO $$
 DECLARE
-  v_definition text := pg_get_viewdef('public.judge_day_summary'::regclass, true);
   v_status text;
 BEGIN
+  -- The view asks the one rule (MYK9-3747) instead of spelling the list.
+  IF position('spot_holding_entry_statuses()'
+              IN pg_get_viewdef('public.judge_day_summary'::regclass, true)) = 0 THEN
+    RAISE EXCEPTION 'judge_day_summary does not ask the spot-holding rule';
+  END IF;
+
   FOREACH v_status IN ARRAY ARRAY[
     'submitted', 'paid', 'confirmed', 'checked-in', 'competing',
     'in-ring', 'pending-payment'
   ] LOOP
-    IF position(quote_literal(v_status) IN v_definition) = 0 THEN
-      RAISE EXCEPTION 'judge_day_summary misses capacity status %', v_status;
+    IF NOT v_status = ANY (private.spot_holding_entry_statuses()) THEN
+      RAISE EXCEPTION 'the spot-holding rule misses capacity status %', v_status;
     END IF;
   END LOOP;
 

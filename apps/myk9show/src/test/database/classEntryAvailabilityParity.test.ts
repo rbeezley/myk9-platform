@@ -6,6 +6,9 @@
  *     submit's decision) and `get_judge_day_capacity_live`;
  *   - what "this class has started" means: `submit_show_entries`.
  *
+ * Which statuses hold a spot is one rule, private.spot_holding_entry_statuses()
+ * (MYK9-3747): every capacity reader calls it, and the app's set equals it.
+ *
  * Each function is read from the LATEST migration that defines it, so a later
  * CREATE OR REPLACE on either side is what gets compared. A status added to the
  * submit's count but not the wizard's would make the wizard say "open" to a
@@ -18,11 +21,14 @@ import { SEAT_HOLDING_ENTRY_STATUSES } from '@/utils/waitlistCountSelectors';
 
 const MIGRATIONS_DIR = resolve(__dirname, '../../../../../supabase/migrations');
 
-function latestDefinition(fn: string): { file: string; body: string } {
-  const marker = `CREATE OR REPLACE FUNCTION public.${fn}(`;
-  const files = readdirSync(MIGRATIONS_DIR)
+const migrationFiles = () =>
+  readdirSync(MIGRATIONS_DIR)
     .filter(name => name.endsWith('.sql'))
     .sort();
+
+function latestDefinition(fn: string, schema = 'public'): { file: string; body: string } {
+  const marker = `CREATE OR REPLACE FUNCTION ${schema}.${fn}(`;
+  const files = migrationFiles();
   for (let i = files.length - 1; i >= 0; i -= 1) {
     const sql = readFileSync(resolve(MIGRATIONS_DIR, files[i]!), 'utf8');
     const start = sql.lastIndexOf(marker);
@@ -33,15 +39,19 @@ function latestDefinition(fn: string): { file: string; body: string } {
     const bodyEnd = sql.indexOf(tag, bodyStart);
     return { file: files[i]!, body: sql.slice(bodyStart, bodyEnd) };
   }
-  throw new Error(`no migration defines public.${fn}`);
+  throw new Error(`no migration defines ${schema}.${fn}`);
 }
 
-/** Every `entry_status IN (...)` list in a body, each as a sorted status set. */
-function capacityStatusLists(body: string): string[][] {
-  return [...body.matchAll(/entry_status\s+IN\s*\(([^)]*)\)/gi)].map(match =>
-    [...match[1]!.matchAll(/'([^']+)'/g)].map(status => status[1]!).sort()
-  );
-}
+const RULE_CALL = 'private.spot_holding_entry_statuses()';
+
+/** How many times a body asks the one rule which statuses hold a spot. */
+const ruleCalls = (body: string) => body.split(`= ANY (${RULE_CALL})`).length - 1;
+
+/** The statuses the rule returns, sorted, from its latest definition. */
+const spotHoldingStatuses = () =>
+  [...latestDefinition('spot_holding_entry_statuses', 'private').body.matchAll(/'([^']+)'/g)]
+    .map(match => match[1]!)
+    .sort();
 
 const compact = (sql: string) => sql.replace(/\s+/g, ' ');
 
@@ -74,19 +84,33 @@ describe('class_entry_availability parity', () => {
     expect(submit.file >= '20260918211700').toBe(true);
   });
 
-  it('counts exactly the entry statuses the submit counts toward capacity', () => {
-    const [evaluateList, ...evaluateRest] = capacityStatusLists(evaluate.body);
-    const judgeDayLists = capacityStatusLists(judgeDay.body);
-    const availabilityLists = capacityStatusLists(availability.body);
+  it.each([
+    ['class_entry_availability', 'public'],
+    ['evaluate_entry_capacity', 'public'],
+    ['get_judge_day_capacity_live', 'public'],
+    ['show_entry_total_remaining', 'public'],
+    ['trial_entry_total_remaining', 'public'],
+    ['promote_waitlist_entry_internal', 'public'],
+    ['notify_mail_in_waitlist_head', 'public'],
+    ['check_class_availability', 'public'],
+    ['entries_server_capacity_override', 'private'],
+  ])('%s asks the one spot-holding rule', (fn, schema) => {
+    const { body } = latestDefinition(fn, schema);
+    expect(ruleCalls(body)).toBe(1);
+    expect(body).not.toContain("'pending-payment', 'move-up-requested'");
+    expect(body).not.toContain("'competing', 'in-ring'");
+  });
 
-    // Positive controls: the extraction found the lists it compares.
-    expect(evaluateRest).toEqual([]);
-    expect(evaluateList).toHaveLength(9);
-    expect(judgeDayLists).toHaveLength(1);
-    expect(availabilityLists).toHaveLength(1);
-
-    expect(availabilityLists[0]).toEqual(evaluateList);
-    expect(judgeDayLists[0]).toEqual(evaluateList);
+  it('spells the spot-holding list in no migration after the rule', () => {
+    const rule = latestDefinition('spot_holding_entry_statuses', 'private').file;
+    const copies = migrationFiles().filter(
+      name =>
+        name > rule &&
+        /'competing'(::text)?,\s*'in-ring'(::text)?,\s*'pending-payment'/.test(
+          readFileSync(resolve(MIGRATIONS_DIR, name), 'utf8')
+        )
+    );
+    expect(copies).toEqual([]);
   });
 
   // MYK9-3355: a show's total entry limit is counted in ONE helper, show_entry_total_reached,
@@ -98,10 +122,6 @@ describe('class_entry_availability parity', () => {
     expect(compact(latestDefinition('show_entry_total_reached').body)).toContain(
       'public.show_entry_total_remaining(p_show_id, p_exclude_auth_user_id, p_count_holds) <= 0'
     );
-    const [evaluateList] = capacityStatusLists(evaluate.body);
-    const totalLists = capacityStatusLists(total.body);
-    expect(totalLists).toHaveLength(1);
-    expect(totalLists[0]).toEqual(evaluateList);
     expect(compact(total.body)).toContain(
       'public.held_spot_count( ARRAY(SELECT sc.id FROM show_classes sc), p_exclude_auth_user_id )'
     );
@@ -239,9 +259,9 @@ describe('class_entry_availability parity', () => {
   // move-up capacity guards) reads SEAT_HOLDING_ENTRY_STATUSES. If it drifts
   // from the server's count, a move-up or promote is offered into a class the
   // server calls full.
-  it("pins the client's seat-holding status set to the server's capacity count", () => {
-    const [evaluateList] = capacityStatusLists(evaluate.body);
-    expect([...SEAT_HOLDING_ENTRY_STATUSES].sort()).toEqual(evaluateList);
+  it("pins the client's seat-holding status set to the server's rule", () => {
+    expect(spotHoldingStatuses()).toHaveLength(9);
+    expect([...SEAT_HOLDING_ENTRY_STATUSES].sort()).toEqual(spotHoldingStatuses());
   });
 
   it('only counts statuses the entries CHECK constraint allows', () => {
@@ -258,8 +278,6 @@ describe('class_entry_availability parity', () => {
   // MYK9-3672: the same for a trial's own limit, counted in trial_entry_total_remaining.
   it("counts the trial total with the submit's statuses and holds, in one helper every reader calls", () => {
     const total = latestDefinition('trial_entry_total_remaining');
-    const [evaluateList] = capacityStatusLists(evaluate.body);
-    expect(capacityStatusLists(total.body)).toEqual([evaluateList]);
     expect(compact(total.body)).toContain('public.held_spot_count(');
     expect(compact(evaluate.body)).toContain('public.trial_entry_total_reached(');
     expect(compact(latestDefinition('promote_waitlist_entry_internal').body)).toMatch(

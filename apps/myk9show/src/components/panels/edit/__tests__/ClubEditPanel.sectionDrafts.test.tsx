@@ -130,7 +130,7 @@ describe('ClubEditPanel section drafts', () => {
     expect(screen.queryByTestId('edit-panel-save-blocked')).not.toBeInTheDocument();
   });
 
-  it('stays open after a new template when the club details are unsaved', async () => {
+  it('stays open after a new template, so other unsaved work is not closed over', async () => {
     const onClose = renderPanel();
     fireEvent.change(screen.getByLabelText(/Club Name/), { target: { value: 'New name' } });
     goTo(/Premium/);

@@ -37,7 +37,6 @@ import { useReportDirty } from '@/hooks/useReportDirty';
 
 interface Props {
   clubId: string;
-  onClose: (() => void) | undefined;
   onDirtyChange?: ((dirty: boolean) => void) | undefined;
 }
 
@@ -50,7 +49,7 @@ const FIELD_LABELS: Record<string, string> = {
   style: 'Style',
 };
 
-export function PremiumTemplatesTab({ clubId, onClose, onDirtyChange }: Props) {
+export function PremiumTemplatesTab({ clubId, onDirtyChange }: Props) {
   const { data: templates = [], isLoading } = useClubPremiumTemplates(clubId);
   const { data: recentGens = [] } = useRecentPremiumGenerations(clubId);
   const createMutation = useCreatePremiumTemplate(clubId);
@@ -84,6 +83,8 @@ export function PremiumTemplatesTab({ clubId, onClose, onDirtyChange }: Props) {
   // While dirty, New and Edit hold still: either one would replace what was typed.
   const dirty = (creating || editing !== null) && JSON.stringify(form) !== JSON.stringify(opened);
   useReportDirty(dirty, onDirtyChange);
+  // A save in flight (paused while offline) owns the form, so later typing cannot be dropped by it.
+  const saving = createMutation.isPending || updateMutation.isPending;
 
   function openCreate() {
     setForm(blank);
@@ -125,7 +126,6 @@ export function PremiumTemplatesTab({ clubId, onClose, onDirtyChange }: Props) {
       } else {
         await createMutation.mutateAsync(payload);
         setCreating(false);
-        onClose?.();
       }
     } catch {
       // error is captured in mutation.isError — rendered below
@@ -147,7 +147,7 @@ export function PremiumTemplatesTab({ clubId, onClose, onDirtyChange }: Props) {
 
       <div className="flex justify-between items-center">
         <h3 className="font-semibold text-sm">Premium Templates</h3>
-        <Button size="sm" variant="outline" disabled={dirty} onClick={openCreate}>
+        <Button size="sm" variant="outline" disabled={saving || dirty} onClick={openCreate}>
           <Plus className="w-3 h-3 mr-1" /> New Template
         </Button>
       </div>
@@ -164,7 +164,12 @@ export function PremiumTemplatesTab({ clubId, onClose, onDirtyChange }: Props) {
             )}
             {t.trialType && <Badge variant="outline">{t.trialType}</Badge>}
             <div className="ml-auto flex gap-2">
-              <Button size="sm" variant="ghost" disabled={dirty} onClick={() => openEdit(t)}>
+              <Button
+                size="sm"
+                variant="ghost"
+                disabled={saving || dirty}
+                onClick={() => openEdit(t)}
+              >
                 Edit
               </Button>
               <AlertDialog>
@@ -206,7 +211,7 @@ export function PremiumTemplatesTab({ clubId, onClose, onDirtyChange }: Props) {
       )}
 
       {(creating || editing) && (
-        <div className="border rounded-md p-4 space-y-3">
+        <fieldset disabled={saving} className="border rounded-md p-4 space-y-3">
           <h4 className="font-medium text-sm">{editing ? 'Edit Template' : 'New Template'}</h4>
 
           <div className="grid grid-cols-2 gap-3">
@@ -348,7 +353,7 @@ export function PremiumTemplatesTab({ clubId, onClose, onDirtyChange }: Props) {
           {(createMutation.isError || updateMutation.isError) && (
             <p className="text-xs text-destructive">Failed to save template. Please try again.</p>
           )}
-        </div>
+        </fieldset>
       )}
     </div>
   );

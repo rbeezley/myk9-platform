@@ -43,22 +43,15 @@ const VenueProfilesSection = onDemandOnline('VenueProfilesSection', () =>
 /** Venues lead when they are what was asked for, so nobody scrolls past the templates. */
 function PremiumTabSections({
   clubId,
-  onClose,
   venuesFirst,
   drafts,
 }: {
   clubId: string;
-  onClose: (() => void) | undefined;
   venuesFirst: boolean;
   drafts: ClubSectionDrafts;
 }) {
   const sections = [
-    <PremiumTemplatesTab
-      key="templates"
-      clubId={clubId}
-      onClose={onClose}
-      onDirtyChange={drafts.setTemplate}
-    />,
+    <PremiumTemplatesTab key="templates" clubId={clubId} onDirtyChange={drafts.setTemplate} />,
     <VenueProfilesSection key="venues" clubId={clubId} onDirtyChange={drafts.setVenue} />,
   ];
   return <>{venuesFirst ? sections.reverse() : sections}</>;
@@ -85,14 +78,13 @@ interface ClubEditPanelProps {
 const ClubEditForm: React.FC<{
   clubId: string;
   mode: 'create' | 'edit';
-  onClose?: () => void;
   activeTab: ClubTabValue;
   onTabChange: (tab: ClubTabValue) => void;
   numbers: ClubNumbersDraft;
   openOnVenues: boolean;
   drafts: ClubSectionDrafts;
-}> = ({ clubId, mode, onClose, activeTab, onTabChange, numbers, openOnVenues, drafts }) => {
-  const { data, form, requestTab, hasChanges } = useEditPanel<ClubEditFormData>();
+}> = ({ clubId, mode, activeTab, onTabChange, numbers, openOnVenues, drafts }) => {
+  const { data, form, requestTab } = useEditPanel<ClubEditFormData>();
 
   // MYK9-3740: a visited section stays mounted so its own unsaved typing survives a tab change.
   // Premium waits for its first visit so opening the panel does not download it.
@@ -319,15 +311,7 @@ const ClubEditForm: React.FC<{
               it has been created.
             </p>
           ) : (
-            <PremiumTabSections
-              clubId={clubId}
-              // A new template closes the panel, which must not take other unsaved work with it.
-              onClose={
-                hasChanges || drafts.policy || drafts.venue || numbers.dirty ? undefined : onClose
-              }
-              venuesFirst={openOnVenues}
-              drafts={drafts}
-            />
+            <PremiumTabSections clubId={clubId} venuesFirst={openOnVenues} drafts={drafts} />
           )}
         </TabsContent>
       </Tabs>
@@ -437,7 +421,6 @@ const ClubEditPanelSession: React.FC<ClubEditPanelProps> = ({
       <ClubEditForm
         clubId={clubId}
         mode={mode}
-        onClose={onClose}
         activeTab={activeTab}
         onTabChange={setActiveTab}
         numbers={numbers}

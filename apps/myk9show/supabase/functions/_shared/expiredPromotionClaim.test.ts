@@ -57,9 +57,9 @@ describe('decideExpiredPromotionClaim', () => {
 });
 
 describe('a late payment on a withdrawn offer goes to the refund queue', () => {
-  it('leaves the entry promotion-expired and owes its entry fee back for approval', () => {
+  it('leaves the entry not_accepted and owes its entry fee back for approval', () => {
     // The webhook skips the blocked claim's stamp, so the planned patch is a no-op; the re-read
-    // finds the entry still promotion-expired (inactive), the path every unserved charge takes
+    // finds the entry still not_accepted (inactive), the path every unserved charge takes
     // to queue_payment_link_refund.
     const result = reconcileEntryPaymentUpdateOutcome({
       plannedPatchIds: ['withdrawn-entry'],
@@ -68,7 +68,7 @@ describe('a late payment on a withdrawn offer goes to the refund queue', () => {
         {
           id: 'withdrawn-entry',
           payment_status: 'pending',
-          entry_status: 'promotion-expired',
+          entry_status: 'not_accepted',
           stripe_payment_intent_id: null,
         },
       ],

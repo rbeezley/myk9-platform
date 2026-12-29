@@ -2,7 +2,7 @@
  * MYK9-1001 (Codex round 3 on #2772): after Offer and after Withdraw, the class counts the
  * Waitlist tab computes from the REPLICA must match the server at once, not after the next sync.
  * An offer creates a pending-payment entry that takes a seat; a withdrawal turns it into
- * promotion-expired and frees the seat. The waitlist and entries replicas here are the real
+ * not_accepted and frees the seat. The waitlist and entries replicas here are the real
  * tables; only the server (supabase) and the class/trial lookups are stubbed.
  */
 import { render, screen } from '@testing-library/react';
@@ -82,7 +82,7 @@ vi.mock('@/services/database/supabaseClient', () => {
           const entry = server.entries.get(wl.promoted_entry_id as string)!;
           server.entries.set(entry.id as string, {
             ...entry,
-            entry_status: 'promotion-expired',
+            entry_status: 'not_accepted',
             version: 2,
           });
           server.waitlist.set(wl.id as string, { ...wl, status: 'withdrawn' });
@@ -279,7 +279,7 @@ describe('offer actions keep the replica counts equal to the server', () => {
       offered_count: 0,
     });
     expect(await offerSpotShown()).toBe(true);
-    expect((await replicatedEntriesTable.get('entry-new'))?.entryStatus).toBe('promotion-expired');
+    expect((await replicatedEntriesTable.get('entry-new'))?.entryStatus).toBe('not_accepted');
     expect((await replicatedWaitlistEntriesTable.get('wl-1'))?.status).toBe('withdrawn');
   });
 

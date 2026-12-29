@@ -66,7 +66,9 @@ export function VenueProfilesSection({ clubId, onDirtyChange }: Props) {
   const [opened, setOpened] = useState<Draft>(form);
 
   const open = editing !== null || creating;
-  useReportDirty(open && JSON.stringify(form) !== JSON.stringify(opened), onDirtyChange);
+  // While dirty, New and Edit hold still: either one would replace what was typed.
+  const dirty = open && JSON.stringify(form) !== JSON.stringify(opened);
+  useReportDirty(dirty, onDirtyChange);
   const failed = createMutation.isError || updateMutation.isError;
   // A save in flight owns the form: nothing else may open or change until it finishes, so its completion
   // can never close a newer draft.
@@ -144,7 +146,7 @@ export function VenueProfilesSection({ clubId, onDirtyChange }: Props) {
     <section className="space-y-4 p-4" aria-label="Venues">
       <div className="flex justify-between items-center">
         <h3 className="font-semibold text-sm">Venues</h3>
-        <Button size="sm" variant="outline" disabled={saving} onClick={openCreate}>
+        <Button size="sm" variant="outline" disabled={saving || dirty} onClick={openCreate}>
           <Plus className="w-3 h-3 mr-1" /> New Venue
         </Button>
       </div>
@@ -181,7 +183,7 @@ export function VenueProfilesSection({ clubId, onDirtyChange }: Props) {
             size="sm"
             variant="ghost"
             aria-label={`Edit venue ${profile.venueName}`}
-            disabled={saving}
+            disabled={saving || dirty}
             onClick={() => openEdit(profile)}
           >
             Edit

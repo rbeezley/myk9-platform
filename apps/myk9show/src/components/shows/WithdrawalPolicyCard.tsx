@@ -143,93 +143,95 @@ export function WithdrawalPolicyCard({
           Shown to exhibitors before they pay.
         </CardDescription>
       </CardHeader>
-      <CardContent className="space-y-6">
-        {/* Refund cutoff — show scope only (MYK9-454) */}
-        {isShow && (
+      <CardContent>
+        {/* MYK9-3740: nothing typed before the policy loads could ever be saved. */}
+        <fieldset disabled={!data} className="space-y-6">
+          {/* Refund cutoff — show scope only (MYK9-454) */}
+          {isShow && (
+            <div className="space-y-1">
+              <Label htmlFor="withdrawal-cutoff">Full-refund cutoff date</Label>
+              <Input
+                id="withdrawal-cutoff"
+                type="date"
+                value={isLoading ? '' : form.cutoffDate}
+                onChange={e => updateForm({ cutoffDate: e.target.value })}
+              />
+              <p className="text-xs text-muted-foreground">
+                Full refund on or before this date (show’s timezone). After it, the retention below
+                applies unless the policy notes describe a different refund schedule. Leave blank to
+                use the policy notes only.
+              </p>
+            </div>
+          )}
+
+          {/* Retention type */}
           <div className="space-y-1">
-            <Label htmlFor="withdrawal-cutoff">Full-refund cutoff date</Label>
+            <Label htmlFor="withdrawal-retention-type">
+              {isShow ? 'After the cutoff, keep' : 'After a show’s cutoff, keep'}
+            </Label>
+            <Select
+              value={form.retentionType}
+              onValueChange={value => updateForm({ retentionType: value as RetentionType })}
+            >
+              <SelectTrigger id="withdrawal-retention-type">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="flat">A flat office fee (USD)</SelectItem>
+                <SelectItem value="percent">A percentage of the entry fee</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+
+          {/* Retention value */}
+          <div className="space-y-1">
+            <Label htmlFor="withdrawal-retention-value">{retentionUnitLabel}</Label>
             <Input
-              id="withdrawal-cutoff"
-              type="date"
-              value={isLoading ? '' : form.cutoffDate}
-              onChange={e => updateForm({ cutoffDate: e.target.value })}
+              id="withdrawal-retention-value"
+              type="number"
+              min={0}
+              max={form.retentionType === 'percent' ? 100 : undefined}
+              step={form.retentionType === 'flat' ? '0.01' : '1'}
+              value={form.retentionInput}
+              placeholder={form.retentionType === 'flat' ? '10.00' : '0'}
+              onChange={e => updateForm({ retentionInput: e.target.value })}
             />
             <p className="text-xs text-muted-foreground">
-              Full refund on or before this date (show’s timezone). After it, the retention below
-              applies unless the policy notes describe a different refund schedule. Leave blank to
-              use the policy notes only.
+              {isShow
+                ? 'Leave blank to inherit the club default; if none is set, withdrawals need manual review. Enter 0 for a full refund even after the cutoff.'
+                : 'Applies once a show sets its own full-refund cutoff date. Leave blank for manual review.'}
             </p>
           </div>
-        )}
 
-        {/* Retention type */}
-        <div className="space-y-1">
-          <Label htmlFor="withdrawal-retention-type">
-            {isShow ? 'After the cutoff, keep' : 'After a show’s cutoff, keep'}
-          </Label>
-          <Select
-            value={form.retentionType}
-            onValueChange={value => updateForm({ retentionType: value as RetentionType })}
-          >
-            <SelectTrigger id="withdrawal-retention-type">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="flat">A flat office fee (USD)</SelectItem>
-              <SelectItem value="percent">A percentage of the entry fee</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
+          {/* Prose escape hatch */}
+          <div className="space-y-1">
+            <Label htmlFor="withdrawal-notes">Policy notes (optional)</Label>
+            <Textarea
+              id="withdrawal-notes"
+              rows={3}
+              value={form.notes}
+              placeholder="e.g. Full refund until closing, then 50% until 7 days out, none after."
+              onChange={e => updateForm({ notes: e.target.value })}
+            />
+            <p className="text-xs text-muted-foreground">
+              For multi-tier or unusual policies. Service fees are always non-refundable on a
+              voluntary withdrawal.
+              {!isShow &&
+                ' Applies to shows that set no policy of their own; a show that sets one states its own notes.'}
+            </p>
+          </div>
 
-        {/* Retention value */}
-        <div className="space-y-1">
-          <Label htmlFor="withdrawal-retention-value">{retentionUnitLabel}</Label>
-          <Input
-            id="withdrawal-retention-value"
-            type="number"
-            min={0}
-            max={form.retentionType === 'percent' ? 100 : undefined}
-            step={form.retentionType === 'flat' ? '0.01' : '1'}
-            value={form.retentionInput}
-            placeholder={form.retentionType === 'flat' ? '10.00' : '0'}
-            onChange={e => updateForm({ retentionInput: e.target.value })}
+          <WithdrawalPolicyTextField
+            isShow={isShow}
+            ownText={ownText}
+            inherited={inherited}
+            conflictNote={conflictNote}
+            disabled={isLoading || isError || !data}
+            onChange={text => updateForm({ text, textCustom: true })}
+            onReset={() => updateForm({ text: '', textCustom: false })}
           />
-          <p className="text-xs text-muted-foreground">
-            {isShow
-              ? 'Leave blank to inherit the club default; if none is set, withdrawals need manual review. Enter 0 for a full refund even after the cutoff.'
-              : 'Applies once a show sets its own full-refund cutoff date. Leave blank for manual review.'}
-          </p>
-        </div>
 
-        {/* Prose escape hatch */}
-        <div className="space-y-1">
-          <Label htmlFor="withdrawal-notes">Policy notes (optional)</Label>
-          <Textarea
-            id="withdrawal-notes"
-            rows={3}
-            value={form.notes}
-            placeholder="e.g. Full refund until closing, then 50% until 7 days out, none after."
-            onChange={e => updateForm({ notes: e.target.value })}
-          />
-          <p className="text-xs text-muted-foreground">
-            For multi-tier or unusual policies. Service fees are always non-refundable on a
-            voluntary withdrawal.
-            {!isShow &&
-              ' Applies to shows that set no policy of their own; a show that sets one states its own notes.'}
-          </p>
-        </div>
-
-        <WithdrawalPolicyTextField
-          isShow={isShow}
-          ownText={ownText}
-          inherited={inherited}
-          conflictNote={conflictNote}
-          disabled={isLoading || isError || !data}
-          onChange={text => updateForm({ text, textCustom: true })}
-          onReset={() => updateForm({ text: '', textCustom: false })}
-        />
-
-        {/*
+          {/*
           The form starts as EMPTY_FORM, so saving before the row arrives writes
           nulls over a declared policy — and every show under the club now
           inherits that retention, so one stray wipe rewrites several shows'
@@ -240,25 +242,26 @@ export function WithdrawalPolicyCard({
           while a fetch is PAUSED offline (the app sets networkMode 'online').
           Both leave a blank, editable form. `isError` and `!data` close those.
         */}
-        {isError && (
-          <p className="text-sm text-destructive" role="alert">
-            We could not load the current policy. Restart the app before editing, or saving now
-            would overwrite it.
-          </p>
-        )}
-        {mutation.isError && (
-          <p className="text-sm text-destructive" role="alert">
-            Couldn&apos;t save the policy. Check your connection and try again.
-          </p>
-        )}
-        {!inPanel && (
-          <Button
-            onClick={() => mutation.mutate(form)}
-            disabled={mutation.isPending || isLoading || isError || !data}
-          >
-            {mutation.isPending ? 'Saving…' : 'Save policy'}
-          </Button>
-        )}
+          {isError && (
+            <p className="text-sm text-destructive" role="alert">
+              We could not load the current policy. Restart the app before editing, or saving now
+              would overwrite it.
+            </p>
+          )}
+          {mutation.isError && (
+            <p className="text-sm text-destructive" role="alert">
+              Couldn&apos;t save the policy. Check your connection and try again.
+            </p>
+          )}
+          {!inPanel && (
+            <Button
+              onClick={() => mutation.mutate(form)}
+              disabled={mutation.isPending || isLoading || isError || !data}
+            >
+              {mutation.isPending ? 'Saving…' : 'Save policy'}
+            </Button>
+          )}
+        </fieldset>
       </CardContent>
     </Card>
   );

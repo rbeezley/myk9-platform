@@ -6,6 +6,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { render } from '@/test/utils/testUtils';
 import { ClubEditPanel } from '../ClubEditPanel';
+import { loadPolicy } from '@/components/shows/withdrawalPolicyCardData';
 
 vi.mock('@/components/shows/withdrawalPolicyCardData', async importOriginal => {
   const actual =
@@ -23,6 +24,17 @@ vi.mock('@/hooks/queries/useClubVenueProfiles', () => {
     useCreateVenueProfile: idle,
     useUpdateVenueProfile: idle,
     useDeleteVenueProfile: idle,
+  };
+});
+
+vi.mock('@/hooks/queries/usePremiumTemplates', () => {
+  const create = vi.fn(async () => undefined);
+  const idle = () => ({ mutate: vi.fn(), mutateAsync: create, isPending: false, isError: false });
+  return {
+    useClubPremiumTemplates: () => ({ data: [], isLoading: false }),
+    useCreatePremiumTemplate: idle,
+    useUpdatePremiumTemplate: idle,
+    useDeletePremiumTemplate: idle,
   };
 });
 
@@ -116,5 +128,46 @@ describe('ClubEditPanel section drafts', () => {
 
     expect(await screen.findByLabelText('Policy notes (optional)')).toHaveValue('');
     expect(screen.queryByTestId('edit-panel-save-blocked')).not.toBeInTheDocument();
+  });
+
+  it('stays open after a new template when the club details are unsaved', async () => {
+    const onClose = renderPanel();
+    fireEvent.change(screen.getByLabelText(/Club Name/), { target: { value: 'New name' } });
+    goTo(/Premium/);
+    fireEvent.click(await screen.findByRole('button', { name: /New Template/ }));
+    fireEvent.change(screen.getAllByPlaceholderText('Scent Work')[0]!, {
+      target: { value: 'Mine' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => expect(screen.queryByText('New Template', { selector: 'h4' })).toBeNull());
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('does not take typing into a refund policy that has not loaded', async () => {
+    vi.mocked(loadPolicy).mockRejectedValueOnce(new Error('offline'));
+    renderPanel();
+    await screen.findByText(/could not load the current policy/i);
+
+    expect(screen.getByLabelText('Policy notes (optional)')).toBeDisabled();
+  });
+
+  it('will not replace an unsaved venue with a new one', async () => {
+    renderPanel();
+    await typeVenueName('Heartland Park');
+
+    expect(screen.getByRole('button', { name: /New Venue/ })).toBeDisabled();
+  });
+
+  it('will not replace an unsaved template with a new one', async () => {
+    renderPanel();
+    goTo(/Premium/);
+    const add = await screen.findByRole('button', { name: /New Template/ });
+    fireEvent.click(add);
+    fireEvent.change(screen.getAllByPlaceholderText('Scent Work')[0]!, {
+      target: { value: 'Mine' },
+    });
+
+    expect(add).toBeDisabled();
   });
 });

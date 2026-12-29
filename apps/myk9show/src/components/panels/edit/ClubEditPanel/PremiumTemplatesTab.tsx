@@ -81,10 +81,9 @@ export function PremiumTemplatesTab({ clubId, onClose, onDirtyChange }: Props) {
   };
   const [form, setForm] = useState(blank);
   const [opened, setOpened] = useState(blank);
-  useReportDirty(
-    (creating || editing !== null) && JSON.stringify(form) !== JSON.stringify(opened),
-    onDirtyChange
-  );
+  // While dirty, New and Edit hold still: either one would replace what was typed.
+  const dirty = (creating || editing !== null) && JSON.stringify(form) !== JSON.stringify(opened);
+  useReportDirty(dirty, onDirtyChange);
 
   function openCreate() {
     setForm(blank);
@@ -148,7 +147,7 @@ export function PremiumTemplatesTab({ clubId, onClose, onDirtyChange }: Props) {
 
       <div className="flex justify-between items-center">
         <h3 className="font-semibold text-sm">Premium Templates</h3>
-        <Button size="sm" variant="outline" onClick={openCreate}>
+        <Button size="sm" variant="outline" disabled={dirty} onClick={openCreate}>
           <Plus className="w-3 h-3 mr-1" /> New Template
         </Button>
       </div>
@@ -165,7 +164,7 @@ export function PremiumTemplatesTab({ clubId, onClose, onDirtyChange }: Props) {
             )}
             {t.trialType && <Badge variant="outline">{t.trialType}</Badge>}
             <div className="ml-auto flex gap-2">
-              <Button size="sm" variant="ghost" onClick={() => openEdit(t)}>
+              <Button size="sm" variant="ghost" disabled={dirty} onClick={() => openEdit(t)}>
                 Edit
               </Button>
               <AlertDialog>

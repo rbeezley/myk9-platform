@@ -92,7 +92,7 @@ const ClubEditForm: React.FC<{
   openOnVenues: boolean;
   drafts: ClubSectionDrafts;
 }> = ({ clubId, mode, onClose, activeTab, onTabChange, numbers, openOnVenues, drafts }) => {
-  const { data, form, requestTab } = useEditPanel<ClubEditFormData>();
+  const { data, form, requestTab, hasChanges } = useEditPanel<ClubEditFormData>();
 
   // MYK9-3740: a visited section stays mounted so its own unsaved typing survives a tab change.
   // Premium waits for its first visit so opening the panel does not download it.
@@ -321,8 +321,10 @@ const ClubEditForm: React.FC<{
           ) : (
             <PremiumTabSections
               clubId={clubId}
-              // A new template closes the panel, which must not take another draft with it.
-              onClose={drafts.policy || drafts.venue || numbers.dirty ? undefined : onClose}
+              // A new template closes the panel, which must not take other unsaved work with it.
+              onClose={
+                hasChanges || drafts.policy || drafts.venue || numbers.dirty ? undefined : onClose
+              }
               venuesFirst={openOnVenues}
               drafts={drafts}
             />

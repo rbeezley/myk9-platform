@@ -415,6 +415,24 @@ describe('buildResultsClassRows', () => {
       });
     });
 
+    // MYK9-3728: finished offline, the stored status is still open until the server answers.
+    it('a class this laptop finished can take the initials before the server completes it', () => {
+      const base = {
+        trials: [trial],
+        trialClasses: { 'trial-1': [trialClass('class-1', { status: 'Scheduled' })] },
+        releasedAtByClassId: new Map<string, string | null>([['class-1', null]]),
+        paperworkByClassId: new Map(),
+        entries: [scored('e-1', 'class-1')],
+      };
+      expect(buildResultsClassRows(base)[0]).toMatchObject({
+        signOffRecordable: false,
+        signOffNeedsCompletion: true,
+      });
+      expect(
+        buildResultsClassRows({ ...base, deviceCompletedClassIds: new Set(['class-1']) })[0]
+      ).toMatchObject({ signOffRecordable: true, signOffNeedsCompletion: false });
+    });
+
     it('that all-absent class reads Done once signed, and quiet while the judge is still judging', () => {
       const absent = entry('e-absent', 'class-1', { entry_status: 'absent' });
       const base = {

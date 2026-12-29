@@ -183,7 +183,11 @@ export class ReplicatedClassesTable extends ReplicatedClassesSync {
    * Update class (marks as dirty for sync)
    * @returns mutation ID if queued, null if no MutationManager
    */
-  async updateClass(classId: string, updates: Partial<ReplicatedClass>): Promise<string | null> {
+  async updateClass(
+    classId: string,
+    updates: Partial<ReplicatedClass>,
+    options: { dependsOn?: string[] | undefined } = {}
+  ): Promise<string | null> {
     const currentClass = await this.get(classId);
     if (!currentClass) {
       throw new Error(`Class ${classId} not found`);
@@ -219,7 +223,10 @@ export class ReplicatedClassesTable extends ReplicatedClassesSync {
         // payload carrying every column buildRingsideClassRpc routes on.
         keyColumns: RINGSIDE_CLASS_RPC_KEYS,
       },
-      { rpc: payload => buildRingsideClassRpc(Object.keys(updates), payload) ?? undefined }
+      {
+        rpc: payload => buildRingsideClassRpc(Object.keys(updates), payload) ?? undefined,
+        dependsOn: options.dependsOn,
+      }
     );
     if (affectsClassEnrichment(updates)) invalidateClassEnrichment();
     this._lastMutationId = mutationId;
@@ -237,7 +244,8 @@ export class ReplicatedClassesTable extends ReplicatedClassesSync {
    */
   async setJudgeSignOff(
     classId: string,
-    signOff: { at: string; by: string | null } | null
+    signOff: { at: string; by: string | null } | null,
+    options: { dependsOn?: string[] | undefined } = {}
   ): Promise<string | null> {
     const currentClass = await this.get(classId);
     if (!currentClass) {
@@ -268,6 +276,7 @@ export class ReplicatedClassesTable extends ReplicatedClassesSync {
       {
         operation: 'UPDATE',
         payload: { id: classId, judge_signed_off_at: judgeSignedOffAt ?? null },
+        dependsOn: options.dependsOn,
         rpc: signOff
           ? {
               name: 'mark_classes_judge_signed_off',

@@ -112,7 +112,7 @@ export interface ResultsClassRow {
    * with nothing to sign (every entry pulled or scratched) are not.
    */
   takesJudgeSignOff: boolean;
-  /** The server can record the sign-off on it: it takes one and its stored status is Completed. */
+  /** It takes a sign-off and is completed, on the server or on this laptop. */
   signOffRecordable: boolean;
   /** Finished and takes the sign-off, but not stored Completed: the server refuses until it is. */
   signOffNeedsCompletion: boolean;
@@ -145,6 +145,11 @@ export interface BuildResultsClassRowsInput {
    */
   verifiedByClassId?: ReadonlyMap<string, { at: string | null; by: string | null }>;
   entries: readonly SecretaryEntry[];
+  /**
+   * Classes this laptop finished that the server has not completed yet (MYK9-3728): Show Desk's
+   * own rule (`useLaptopClassLifecycles`), so their judge's initials can be recorded.
+   */
+  deviceCompletedClassIds?: ReadonlySet<string>;
   paperworkByClassId: ReadonlyMap<string, readonly SecretaryCockpitPaperwork[]>;
   /**
    * The class rows or the print confirmations could not be read, so `paperworkByClassId` is not
@@ -416,6 +421,8 @@ export function buildResultsClassRows(input: BuildResultsClassRowsInput): Result
     const derivedPhase = deriveResultsPhase(state);
     const wording = judgeSignOffWording(registryId);
     const paperwork = classPaperwork(input, cls.id, trial.id);
+    const completedForSignOff =
+      isCompletedStatus(cls.status) || input.deviceCompletedClassIds?.has(cls.id) === true;
     const runFinished = day?.finished ?? false;
     // Who takes a sign-off is Overview's wrap-up rule, not a filter of Results' own: a Completed
     // class whose entries are all absent still needs initials there, so it does here.
@@ -466,8 +473,8 @@ export function buildResultsClassRows(input: BuildResultsClassRowsInput): Result
       judgeDayKey: day?.dayKey ?? `class:${cls.id}`,
       runFinished,
       takesJudgeSignOff,
-      signOffRecordable: runFinished && takesJudgeSignOff && isCompletedStatus(cls.status),
-      signOffNeedsCompletion: runFinished && takesJudgeSignOff && !isCompletedStatus(cls.status),
+      signOffRecordable: runFinished && takesJudgeSignOff && completedForSignOff,
+      signOffNeedsCompletion: runFinished && takesJudgeSignOff && !completedForSignOff,
       state,
       phase,
       phaseLabel:

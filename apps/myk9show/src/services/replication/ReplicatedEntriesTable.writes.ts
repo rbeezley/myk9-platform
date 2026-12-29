@@ -411,4 +411,22 @@ export abstract class ReplicatedEntriesWrites extends ReplicatedEntriesSync {
     logger.log(`[${this.getTableName()}] Created new entry ${entry.id}`);
     return newEntry;
   }
+
+  /**
+   * Queued and refused writes on a class's entries (MYK9-3728): what a write that relies on those
+   * scores must upload after. The runner holds a dependent behind a refused one too.
+   */
+  async queuedWriteIdsForClass(classId: string): Promise<string[]> {
+    const queue = this.mutationManager;
+    if (!queue) return [];
+    const [pending, failed, entries] = await Promise.all([
+      queue.getPendingMutationsForTable('entries'),
+      queue.getFailedMutations(),
+      this.getEntriesByClass(classId),
+    ]);
+    const entryIds = new Set(entries.map(entry => entry.id));
+    return [...pending, ...failed]
+      .filter(m => m.tableName === 'entries' && entryIds.has(String(m.rowId)))
+      .map(m => m.id);
+  }
 }

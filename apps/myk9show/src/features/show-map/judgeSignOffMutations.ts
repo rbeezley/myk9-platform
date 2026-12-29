@@ -9,8 +9,9 @@
  *
  * No React here, so the Show Map executor today and the Results tab (MYK9-1031) share it.
  */
+import { isClassCompleted } from '@/features/at-show/markClassComplete';
 import { dispatchBulk } from '@/hooks/bulkDispatch';
-import { replicatedClassesTable } from '@/services/replication';
+import { replicatedClassesTable, replicatedEntriesTable } from '@/services/replication';
 
 export interface JudgeSignOffOutcome {
   /** Classes whose write was applied locally and queued. */
@@ -29,9 +30,33 @@ export async function recordJudgeDaySignOff(input: {
   const classIds = [...new Set(input.classIds)];
   // Bounded: one queued write per class, never an unbounded burst (see dispatchBulk).
   const outcome = await dispatchBulk(classIds, async classId => {
-    await replicatedClassesTable.setJudgeSignOff(classId, { at, by: input.recordedBy });
+    const dependsOn = await completeFirst(classId);
+    await replicatedClassesTable.setJudgeSignOff(
+      classId,
+      { at, by: input.recordedBy },
+      { dependsOn }
+    );
   });
   return { recorded: outcome.succeeded, failed: outcome.failed.map(failure => failure.item) };
+}
+
+/**
+ * MYK9-3728: the server signs off only a completed class, and completes one itself only once its
+ * scores arrive. A class finished on this device (offline, typed from paper) is still open here, so
+ * its completion is queued first, behind its own unsent scores, and the sign-off behind both. The
+ * server treats the completion as already done when those scores completed the class. Callers pass
+ * only classes that have run: Results offers no others.
+ */
+async function completeFirst(classId: string): Promise<string[] | undefined> {
+  const cls = await replicatedClassesTable.get(classId);
+  if (!cls || isClassCompleted(cls)) return undefined;
+  const scores = await replicatedEntriesTable.queuedWriteIdsForClass(classId);
+  const completion = await replicatedClassesTable.updateClass(
+    classId,
+    { classStatus: 'completed' },
+    { dependsOn: scores }
+  );
+  return completion ? [...scores, completion] : scores;
 }
 
 /** Undo: one class (the per-class undo) or the classes a record just wrote (its toast's Undo). */

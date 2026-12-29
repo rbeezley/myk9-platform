@@ -26,6 +26,7 @@ import { getCockpitReportHref } from '@/features/show-map/cockpit/cockpitRoutes'
 import { linkPaperwork } from '@/features/show-map/cockpit/paperworkReturnTo';
 import { useShowClassPaperwork } from '@/features/show-map/cockpit/useShowClassPaperwork';
 import { getShowDeskEntriesAvailability } from '@/pages/secretary/showDeskEntryAvailability';
+import { useLaptopClassLifecycles } from '@/features/placements/useLaptopClassLifecycles';
 import { useCloseoutFlaggedPulls } from '@/features/show-closeout/useCloseoutFlaggedPulls';
 import { useCloseoutPaymentDue } from '@/features/show-closeout/useCloseoutPaymentDue';
 import { useShowDeskScheduleRead } from '@/pages/secretary/useShowDeskScheduleRead';
@@ -166,6 +167,15 @@ function useResultsTabRows(
     [paperwork.classRows]
   );
 
+  const lifecycles = useLaptopClassLifecycles(
+    showId,
+    entries as unknown as Record<string, unknown>[]
+  );
+  const deviceCompletedClassIds = useMemo(
+    () => new Set([...lifecycles].filter(([, state]) => state === 'complete').map(([id]) => id)),
+    [lifecycles]
+  );
+
   // The scores are projected without the page's address (MYK9-2751): picking a class or changing
   // a filter only re-links the print hrefs below; a score, release or print change re-projects.
   const projectedRows = useMemo<ResultsClassRow[]>(
@@ -176,6 +186,7 @@ function useResultsTabRows(
         releasedAtByClassId,
         ...(verifiedByClassId ? { verifiedByClassId } : {}),
         entries,
+        deviceCompletedClassIds,
         paperworkByClassId: paperwork.unlinkedByClassId,
         paperworkAvailable: paperwork.available,
         printHrefFor: (classId, trialId, reportId) =>
@@ -186,6 +197,7 @@ function useResultsTabRows(
           }),
       }),
     [
+      deviceCompletedClassIds,
       entries,
       paperwork.available,
       paperwork.unlinkedByClassId,

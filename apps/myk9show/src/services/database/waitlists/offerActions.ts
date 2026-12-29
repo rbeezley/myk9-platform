@@ -26,8 +26,8 @@ export class WaitlistOfferNotWithdrawnError extends Error {
  * Bring every row an offer action changed on the server into the replica, so
  * the tab shows what the server just did without waiting for the next sync
  * (MYK9-1001): the waitlist row (offered / withdrawn / expired) and the entry
- * the offer created (pending-payment on an offer, promotion-expired after a
- * withdrawal or expiry). The tab's class counts read that entry, so "Offer
+ * the offer created (pending-payment on an offer, not_accepted after a
+ * withdrawal, promotion-expired after an expiry). The tab's class counts read that entry, so "Offer
  * Spot" appears for a freed seat and never for a seat an offer just took. After
  * an offer, also the expired offer it refilled (MYK9-1988: the server marks that
  * row, not the new one), so the run-out list drops it at once.

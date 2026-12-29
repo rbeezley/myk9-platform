@@ -207,7 +207,7 @@ RESET ROLE;
 SELECT pg_temp.expect_eq(
   (SELECT e.entry_status || '/' || (e.entry_fee IS NULL)::text || '/' || (e.registration_id IS NULL)::text
      FROM public.entries e WHERE e.id = pg_temp.offer_entry(pg_temp.id('403'), pg_temp.id('302'))),
-  'promotion-expired/true/true', 'F6a a withdrawn mail-in offer ends, off the form, with no fee');
+  'not_accepted/true/true', 'F6a a withdrawn mail-in offer ends, off the form, with no fee');
 SELECT pg_temp.expect_eq(
   (SELECT en.total_amount::text FROM public.enrollments en
     WHERE en.id = pg_temp.owner_form(pg_temp.id('102'), pg_temp.id('015'))),
@@ -256,7 +256,7 @@ SELECT pg_temp.expect_eq(
           || (e.registration_id IS NULL)::text
      FROM public.waitlist_entries w JOIN public.entries e ON e.id = w.promoted_entry_id
     WHERE w.dog_id = pg_temp.id('404') AND w.class_id = pg_temp.id('304')),
-  'withdrawn/promotion-expired/true/true', 'F9 a refunded mail-in offer is withdrawn and frees its spot');
+  'withdrawn/not_accepted/true/true', 'F9 a refunded mail-in offer is withdrawn and frees its spot');
 
 -- F10: Nora's dog 404 is offered class 302's sibling 303, the secretary makes it free, then withdraws.
 INSERT INTO public.waitlist_entries (class_id, exhibitor_id, dog_id, position, joined_via)
@@ -274,7 +274,7 @@ SELECT pg_temp.expect_eq(
   (SELECT w.status || '/' || e.entry_status || '/' || (e.registration_id IS NULL)::text
      FROM public.waitlist_entries w JOIN public.entries e ON e.id = w.promoted_entry_id
     WHERE w.dog_id = pg_temp.id('404') AND w.class_id = pg_temp.id('303')),
-  'withdrawn/promotion-expired/true', 'F10 a mail-in offer made free is withdrawn and frees its spot');
+  'withdrawn/not_accepted/true', 'F10 a mail-in offer made free is withdrawn and frees its spot');
 
 -- F11: a new owner (no other entries on this show) sends a $10 part check for an offer.
 INSERT INTO public.people (id, first_name, last_name, email)
@@ -352,6 +352,6 @@ SELECT pg_temp.expect_eq(
   (SELECT e.entry_status || '/' || (e.registration_id IS NULL)::text
      FROM public.waitlist_entries w JOIN public.entries e ON e.id = w.promoted_entry_id
     WHERE w.dog_id = pg_temp.id('407') AND w.class_id = pg_temp.id('302')),
-  'promotion-expired/true', 'F12e the withdrawn offer leaves Olive''s form');
+  'not_accepted/true', 'F12e the withdrawn offer leaves Olive''s form');
 
 ROLLBACK;

@@ -95,7 +95,7 @@ export function RingsideMenu({
     hasAccount: Boolean(user) && !user?.is_anonymous,
     isNationals: showQuery.data ? showIsNationals(showQuery.data) : null,
     isStaff: dogViewerKind === 'staff',
-    canFindDogs: dogViewerKind !== null,
+    canFindDogs: dogViewerKind === 'staff' || dogViewerKind === 'exhibitor',
     hasSetupSheet,
   });
 

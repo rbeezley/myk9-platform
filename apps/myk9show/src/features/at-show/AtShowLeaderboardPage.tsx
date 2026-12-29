@@ -18,11 +18,12 @@ import { replicatedShowsTable } from '@/services/replication';
 import { getAtShowLeaderboardHref } from './atShowLeaderboardRoutes';
 import { useNationalsLeaderboardInputs } from './leaderboard/useNationalsLeaderboardInputs';
 import { useRingsideReturnStore } from './menu/ringsideReturnStore';
-import { useIsStaffDogViewer } from './useStaffDogGate';
+import { useDogViewerKind } from './useStaffDogGate';
 
 export function AtShowLeaderboardPage() {
   const { showId = '' } = useParams<{ showId: string }>();
-  const isStaff = useIsStaffDogViewer(showId);
+  const kind = useDogViewerKind(showId);
+  const isStaff = kind === 'staff';
   const isOnline = useOnlineStatus();
   // The ringside screen the menu was opened from; the class picker when the URL was opened directly.
   const trip = useRingsideReturnStore(state =>
@@ -45,6 +46,7 @@ export function AtShowLeaderboardPage() {
 
   // Staff only, and only on a nationals show: anyone else goes back to the class picker.
   // The switch alone decides while Nationals is hidden: whatever the replica holds, go back.
+  if (kind === 'resolving') return <LoadingSkeleton variant="cards" count={3} />;
   if (!isAkcNationalsEnabled() || !isStaff || isNationals === false)
     return <Navigate to={`/at-show/${showId}`} replace />;
 

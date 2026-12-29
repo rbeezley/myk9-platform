@@ -15,7 +15,7 @@
 --      refund still turns its classes refunded;
 --   G. the same form with an unpaid class added: the refund leaves every class and the
 --      paid_online status as they were, and the added class is still owed;
---   H. an unpaid FREE class does not make a covered form part-paid;
+--   H. a pending $0 class (a move-up's new class) does not make form F's case part-paid;
 --   I. a class already refunded on its own stays refunded through a part-paid refund;
 --   J. "Payment Due" after a part-paid refund owes the whole form with the ledger at zero;
 --   K. a caller without the record-payment right is refused and nothing moves;
@@ -56,14 +56,15 @@ SELECT ('00000000-0000-0000-0000-000003759f0' || f)::uuid,
        ('00000000-0000-0000-0000-000003759b0' || f)::uuid, 'pending', 'check'
   FROM t3759_forms;
 
-CREATE OR REPLACE FUNCTION pg_temp.add3759(p_f text, p_n int) RETURNS void
+CREATE OR REPLACE FUNCTION pg_temp.add3759(p_f text, p_n int, p_fee numeric DEFAULT 30)
+RETURNS void
 LANGUAGE sql AS $$
   INSERT INTO public.entries (id, show_id, trial_id, registration_id, entry_status,
                               payment_status, payment_method, entry_fee)
   VALUES (('00000000-0000-0000-0000-000003759e' || p_f || p_n)::uuid,
           '00000000-0000-0000-0000-000003759011', '00000000-0000-0000-0000-000003759021',
           ('00000000-0000-0000-0000-000003759f0' || p_f)::uuid, 'submitted', 'pending',
-          'check', 30) $$;
+          'check', p_fee) $$;
 SELECT pg_temp.add3759(f, i) FROM t3759_forms, generate_series(1, n) AS i;
 
 CREATE TEMP TABLE t3759 (label text, got text, want text) ON COMMIT DROP;
@@ -160,18 +161,17 @@ SELECT pg_temp.act3759('1', 'refund', 10);
 INSERT INTO t3759 SELECT 'G2 the refund changes no class on it', pg_temp.form3759('1'),
   'due=7000 held=20.00 status=paid_online paid,paid,pending refunds=-10.00';
 
--- H. A Free class whose status is still pending; the other class is paid in full.
+-- H. A move-up's new class is pending at $0; the form was paid online after a part payment.
+SELECT pg_temp.act3759('2', 'payment', 30);
+SELECT public.mark_enrollment_paid_online('00000000-0000-0000-0000-000003759f02');
 RESET ROLE;
-UPDATE public.entries SET comped = true, comped_reason = 'MYK9-3759 fixture'
- WHERE id = '00000000-0000-0000-0000-000003759e22';
+SELECT pg_temp.add3759('2', 3, 0);
+INSERT INTO t3759 SELECT 'H1 a $0 class is pending on a paid-online form', pg_temp.form3759('2'),
+  'due=3000 held=30.00 status=paid_online paid,paid,pending refunds=none';
 SET LOCAL ROLE authenticated;
-SELECT pg_temp.act3759('2', 'payment');
 SELECT pg_temp.act3759('2', 'refund', 10);
-INSERT INTO t3759 SELECT 'H a Free class does not make a paid form part-paid',
-  split_part(pg_temp.form3759('2'), ' status=', 1)
-  || ' first=' || (SELECT payment_status FROM public.entries
-                    WHERE id = '00000000-0000-0000-0000-000003759e21'),
-  'due=-2000 held=20.00 first=refunded';
+INSERT INTO t3759 SELECT 'H2 a $0 class does not make it part-paid', pg_temp.form3759('2'),
+  'due=-2000 held=20.00 status=partial_refund refunded,refunded,refunded refunds=-10.00';
 
 -- I. Class 1 refunded on its own (Stripe stamp, as stripe-refund-entry writes it).
 RESET ROLE;

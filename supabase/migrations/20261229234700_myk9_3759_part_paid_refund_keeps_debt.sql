@@ -249,8 +249,9 @@ BEGIN
     END IF;
 
     -- MYK9-3759: PART-PAID, judged before this refund: the money received does not cover what
-    -- the form owes AND a class on it is unpaid. Both tests are needed: "Paid in Full: Online"
-    -- records no amount, so its form has a due though every class on it is paid.
+    -- the form owes AND a class with a fee is unpaid. Both tests are needed: "Paid in Full:
+    -- Online" records no amount, so its form has a due though every class on it is paid. A $0
+    -- class does not count: a move-up's new class is pending at $0.
     v_part_paid := p_for_entry_id IS NULL
       AND private.enrollment_due_cents(p_enrollment_id) > 0
       AND EXISTS (SELECT 1
@@ -258,6 +259,7 @@ BEGIN
                    WHERE en.registration_id = p_enrollment_id
                      AND en.deleted_at IS NULL
                      AND en.payment_status = 'pending'
+                     AND en.entry_fee > 0
                      AND en.comped IS NOT TRUE
                      AND en.refund_amount IS NULL
                      AND NOT private.entry_is_card_paid(en.id, en.refund_amount));

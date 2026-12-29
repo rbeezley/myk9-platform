@@ -21,7 +21,7 @@ import { useShowEditJudgeCreate } from './useShowEditJudgeCreate';
 import { AffiliationRoster } from './JudgeAffiliationField';
 import { AssignJudgesToClasses } from './JudgeClassAssignments';
 import { ShowEditJudgeList } from './ShowEditJudgeList';
-import { useJudgeClassCounts } from './useJudgeClassCounts';
+import { judgeClassCounts, useClassJudges, withClassJudges } from './useClassJudges';
 
 export function ShowEditJudgesSection({
   reached,
@@ -34,8 +34,14 @@ export function ShowEditJudgesSection({
 }) {
   const { data, form } = useEditPanel<ShowEditFormData>();
   const { data: judges = [], isSuccess: judgesLoaded } = useJudgesWithQualifications();
-  const classCounts = useJudgeClassCounts(
+  const { judges: classJudges } = useClassJudges(
     reached && typeof data.id === 'string' && data.id.length > 0 ? data.id : undefined
+  );
+  const classCounts = useMemo(() => judgeClassCounts(classJudges), [classJudges]);
+  // MYK9-3721: shown, never saved. The checkbox still edits the form's own list.
+  const onShow = useMemo(
+    () => withClassJudges(data.assignedJudges, classJudges),
+    [data.assignedJudges, classJudges]
   );
 
   // Judges qualified for this show's organization, by the rule Setup → Classes and the Assign
@@ -57,10 +63,8 @@ export function ShowEditJudgesSection({
   // after a failed read, `judges` is empty and would wrongly flag every judge.
   const unlistedAssignedJudges = useMemo(
     () =>
-      judgesLoaded
-        ? data.assignedJudges.filter(aj => !availableJudges.some(j => j.id === aj.judgeId))
-        : [],
-    [judgesLoaded, data.assignedJudges, availableJudges]
+      judgesLoaded ? onShow.filter(aj => !availableJudges.some(j => j.id === aj.judgeId)) : [],
+    [judgesLoaded, onShow, availableJudges]
   );
 
   // The create-then-assign operation and its modal dialog.
@@ -123,7 +127,7 @@ export function ShowEditJudgesSection({
                   organization={data.organization}
                   judges={availableJudges}
                   unlisted={unlistedAssignedJudges}
-                  assigned={data.assignedJudges}
+                  assigned={onShow}
                   classCounts={classCounts}
                   canOpenPeople={canOpenPeople}
                   onToggle={handleJudgeToggle}

@@ -17,6 +17,14 @@ let officialsMock: unknown;
 let premiumFactsMock: { data?: unknown; isLoading: boolean } = { isLoading: false };
 let accentMock: string | null = null;
 let accentLoadingMock = false;
+let classRowsMock: Array<Record<string, unknown>> = [];
+
+vi.mock('@/hooks/queries/useShowTrials', () => ({
+  useShowTrials: () => ({ data: [{ id: 't1' }], isSuccess: true, isLoading: false }),
+}));
+vi.mock('@/hooks/queries/useShowClassRows', () => ({
+  useShowClassRows: () => ({ data: classRowsMock, isSuccess: true, isLoading: false }),
+}));
 
 vi.mock('@/components/ui/tabs', () => import('../../../common/__tests__/mockTabs'));
 const showStyle = vi.hoisted(() => ({ current: 'monogram' as string }));
@@ -116,6 +124,7 @@ beforeEach(() => {
   premiumFactsMock = { isLoading: false };
   accentMock = null;
   accentLoadingMock = false;
+  classRowsMock = [];
 });
 
 describe('ShowEditPremiumTab', () => {
@@ -152,6 +161,39 @@ describe('ShowEditPremiumTab', () => {
 
     const draft = premiumEditorProps.at(-1)?.initialPremium as GeneratedPremium;
     expect(draft.club.accentColor).toBe('#7a1f1f');
+  });
+
+  it('names a class judge in the offline draft before the show list syncs (MYK9-3721)', () => {
+    publishedExperienceContentMock = { org: 'AKC', narratives: {}, supplemental: {} };
+    classRowsMock = [
+      {
+        id: 'c1',
+        judge_assignments: [
+          {
+            person_id: 'j1',
+            status: 'confirmed',
+            people: { first_name: 'Bo', last_name: 'Dyke' },
+          },
+        ],
+      },
+    ];
+    render(
+      <ShowEditPremiumTab
+        data={{
+          ...baseData,
+          trials: [{ id: 't1', name: 'Trial 1', date: '2026-05-01' } as ShowTrial],
+        }}
+        clubId="c1"
+        showOrg="AKC"
+        isActive
+        isCurrent
+        handleCheckboxChange={vi.fn(() => vi.fn())}
+        handleValueChange={vi.fn(() => vi.fn())}
+      />
+    );
+
+    const draft = premiumEditorProps.at(-1)?.initialPremium as GeneratedPremium;
+    expect(draft.trials[0]?.judges.map(judge => judge.name)).toEqual(['Bo Dyke']);
   });
 
   it('holds the editor until the device has answered with the accent color', () => {

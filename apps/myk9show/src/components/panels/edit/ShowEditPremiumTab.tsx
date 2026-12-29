@@ -10,6 +10,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
 import { OwnPremiumSwitch } from './OwnPremiumSwitch';
 import { PanelSection } from './sections/PanelSections';
+import { useClassJudges, withClassJudges } from './useClassJudges';
 import { usePublishedExperienceContent } from '@/features/experience/usePublishedExperienceContent';
 import { PremiumContentEditor } from '@/features/premium/PremiumContentEditor';
 import { ShowStyleControl } from '@/features/premium/stylePicker/ShowStyleControl';
@@ -107,8 +108,12 @@ export function ShowEditPremiumTab({
   const organizationChanged = Boolean(
     showOrg && savedOrganization && savedOrganization !== showOrg
   );
+  // MYK9-3721: the device's draft names class judges the show's list has not caught up with.
+  const classJudges = useClassJudges(
+    hasShowId && publishedContent && !factsLoading && !serverFacts ? data.id : undefined
+  );
   // One flag for every read the editor's first premium is built from, so no gate misses one.
-  const draftInputsLoading = factsLoading || accent.isLoading;
+  const draftInputsLoading = factsLoading || accent.isLoading || classJudges.loading;
   const initialPremium = useMemo(() => {
     if (draftInputsLoading || organizationChanged) return undefined;
     if (serverFacts && publishedContent && serverFacts.org === showOrg) {
@@ -136,7 +141,7 @@ export function ShowEditPremiumTab({
       ? queryClient.getQueryData<ShowJudgeAffiliation[]>([PREMIUM_JUDGE_AFFILIATIONS_KEY, showId])
       : undefined;
     const draft = buildLocalPremiumDraft(
-      { ...data, style },
+      { ...data, style, assignedJudges: withClassJudges(data.assignedJudges, classJudges.judges) },
       showOrg,
       publishedContent,
       new Map((cachedAffiliations ?? []).map(judge => [judge.id, judge.affiliation])),
@@ -155,6 +160,7 @@ export function ShowEditPremiumTab({
     showId,
     queryClient,
     accent.accentColor,
+    classJudges.judges,
   ]);
 
   // generate-premium reads the SAVED organization, so Regenerate waits for the save.

@@ -22,6 +22,19 @@ const harness = vi.hoisted(() => ({
   judges: [] as unknown[],
   judgesLoaded: true,
   fetchAffiliations: vi.fn(),
+  classRows: undefined as unknown[] | undefined,
+}));
+
+// Unread unless a test hands over rows.
+vi.mock('@/hooks/queries/useShowTrials', () => ({
+  useShowTrials: () => ({ data: [{ id: 't1' }], isSuccess: true, isLoading: false }),
+}));
+vi.mock('@/hooks/queries/useShowClassRows', () => ({
+  useShowClassRows: () => ({
+    data: harness.classRows,
+    isSuccess: harness.classRows !== undefined,
+    isLoading: false,
+  }),
 }));
 
 vi.mock('@/services/database/judges/judgeAffiliations', async importOriginal => ({
@@ -127,6 +140,43 @@ function renderPanel(organization = 'AKC', client = new QueryClient()) {
   const view = render(<PanelHarness organization={organization} client={client} />);
   return { ...view, invalidate };
 }
+
+describe('a class judge the show list has not caught up with (MYK9-3721)', () => {
+  afterEach(() => {
+    roster.current = [];
+    harness.judges = [];
+    harness.classRows = undefined;
+  });
+
+  it('is listed as on the show, without being written into the form', async () => {
+    harness.judges = [OLIVE];
+    harness.classRows = [
+      {
+        id: 'c1',
+        judge_assignments: [
+          {
+            person_id: OLIVE.id,
+            status: 'confirmed',
+            people: {
+              first_name: 'Olive',
+              last_name: 'Other',
+            },
+          },
+        ],
+      },
+    ];
+    setValueSpy.mockClear();
+    renderPanel();
+    await userEvent.click(sectionButton(/judges/i));
+
+    expect(await screen.findByText('On this show (1)')).toBeInTheDocument();
+    expect(screen.getByRole('checkbox', { name: /Olive Other/ })).toHaveAttribute(
+      'aria-disabled',
+      'true'
+    );
+    expect(setValueSpy).not.toHaveBeenCalled();
+  });
+});
 
 describe('unlisted assigned judges', () => {
   beforeEach(() => {

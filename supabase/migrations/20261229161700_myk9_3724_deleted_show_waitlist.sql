@@ -5,14 +5,16 @@
 -- My Shows read "Spot offered ... in Unknown Class / Show not published yet" and asked for payment.
 -- The offer reminder job also ignored the deleted entry behind an offer.
 --
--- After: the owner arm of both SELECT policies leaves out rows whose class, trial or show is
--- deleted or gone (the manager arm of waitlist_entries_select already did). A restore brings them
--- back. A show's staff still read its draw requests.
+-- After: the owner arm of waitlist_entries_select leaves out rows whose class, trial or show is
+-- deleted or gone (its manager arm already did), which fixes the build already live. A restore
+-- brings them back. entry_draw_requests_select is unchanged: the secretary's draw checklist must
+-- list every request the draw will count, so My Shows leaves deleted ones out in its own read,
+-- using the same function.
 -- A hidden (draft) show is not deleted, so MYK9-3434 is unchanged. No row is changed.
 --
--- Rollback: re-create waitlist_entries_select from 20261210153900, entry_draw_requests_select from
--- 20261221061700, enqueue_due_waitlist_reminder_events from 20260713010000, then
--- DROP FUNCTION private.get_my_deleted_request_class_ids().
+-- Rollback: re-create waitlist_entries_select from 20261210153900 and
+-- enqueue_due_waitlist_reminder_events from 20260713010000, then
+-- DROP FUNCTION public.my_deleted_request_class_ids() (deploy a front end that does not call it first).
 --
 -- NO TABLE, so no table grants.
 --
@@ -22,9 +24,9 @@
 
 BEGIN;
 
--- SECURITY DEFINER because the caller cannot read a deleted class. Uncorrelated, so a policy reading
--- it runs it once per statement, and it looks only at classes the caller has a place or request in.
-CREATE OR REPLACE FUNCTION private.get_my_deleted_request_class_ids()
+-- SECURITY DEFINER because the caller cannot read a deleted class. In public because My Shows calls
+-- it. Uncorrelated, so a policy reading it runs it once per statement, and it looks only at classes the caller has a place or request in.
+CREATE OR REPLACE FUNCTION public.my_deleted_request_class_ids()
 RETURNS SETOF uuid
 LANGUAGE sql
 STABLE
@@ -52,11 +54,11 @@ AS $$
       OR c.deleted_at IS NOT NULL OR t.deleted_at IS NOT NULL OR s.deleted_at IS NOT NULL;
 $$;
 
-COMMENT ON FUNCTION private.get_my_deleted_request_class_ids() IS
-  'MYK9-3724: classes the caller has a wait list place or draw request in that are deleted, or whose trial or show is. Read by waitlist_entries_select and entry_draw_requests_select.';
+COMMENT ON FUNCTION public.my_deleted_request_class_ids() IS
+  'MYK9-3724: classes the caller has a wait list place or draw request in that are deleted, or whose trial or show is. Read by waitlist_entries_select and the My Shows draw request read.';
 
-REVOKE ALL ON FUNCTION private.get_my_deleted_request_class_ids() FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION private.get_my_deleted_request_class_ids() TO authenticated, service_role;
+REVOKE ALL ON FUNCTION public.my_deleted_request_class_ids() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.my_deleted_request_class_ids() TO authenticated, service_role;
 
 DROP POLICY IF EXISTS "waitlist_entries_select" ON public.waitlist_entries;
 CREATE POLICY "waitlist_entries_select"
@@ -71,7 +73,7 @@ CREATE POLICY "waitlist_entries_select"
         FROM public.exhibitor_profiles ep
         WHERE ep.auth_user_id = (SELECT auth.uid())
       )
-      AND class_id NOT IN (SELECT private.get_my_deleted_request_class_ids())
+      AND class_id NOT IN (SELECT public.my_deleted_request_class_ids())
     )
   );
 
@@ -80,22 +82,6 @@ COMMENT ON POLICY "waitlist_entries_select" ON public.waitlist_entries IS
   'MYK9-2908: the manager arms read one uncorrelated set (waitlist_visible_class_ids) instead of '
   'expanding the classes, trials and shows policies several times per statement. '
   'MYK9-3724: an exhibitor''s own rows on a deleted class, trial or show are left out.';
-
--- The manager arm is unchanged: the secretary's draw checklist must list every request the draw
--- will count, including one on a deleted class.
-DROP POLICY IF EXISTS entry_draw_requests_select ON public.entry_draw_requests;
-CREATE POLICY entry_draw_requests_select ON public.entry_draw_requests
-  FOR SELECT
-  TO authenticated
-  USING (
-    show_id IN (SELECT public.manageable_show_ids())
-    OR (
-      exhibitor_id IN (
-        SELECT ep.id FROM public.exhibitor_profiles ep WHERE ep.auth_user_id = (SELECT auth.uid())
-      )
-      AND class_id NOT IN (SELECT private.get_my_deleted_request_class_ids())
-    )
-  );
 
 -- Same body as 20260713010000 plus `entry.deleted_at IS NULL`.
 CREATE OR REPLACE FUNCTION public.enqueue_due_waitlist_reminder_events(
@@ -148,5 +134,10 @@ AS $$
   SELECT inserted.id, inserted.waitlist_entry_id, inserted.event_type
   FROM inserted;
 $$;
+
+REVOKE ALL ON FUNCTION public.enqueue_due_waitlist_reminder_events(timestamptz, integer)
+  FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.enqueue_due_waitlist_reminder_events(timestamptz, integer)
+  TO service_role;
 
 COMMIT;

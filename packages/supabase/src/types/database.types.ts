@@ -17199,6 +17199,10 @@ export type Database = {
         }
         Returns: string
       }
+      my_deleted_request_class_ids: {
+        Args: Record<PropertyKey, never>
+        Returns: string[]
+      }
       my_entry_payment_link_session_ids: {
         Args: Record<PropertyKey, never>
         Returns: string[]

@@ -68,7 +68,14 @@ export async function readDrawRequests(exhibitorId: string): Promise<DrawRequest
   if (error) throw error;
   // A void request with no draw run is the exhibitor's own withdrawal; with one, the class was
   // cancelled before the draw and the exhibitor needs to be told.
-  const visible = (requests ?? []).filter(r => r.status !== 'void' || r.draw_run_id);
+  const told = (requests ?? []).filter(r => r.status !== 'void' || r.draw_run_id);
+  if (told.length === 0) return [];
+  // MYK9-3724: a deleted class, trial or show asks its exhibitors for nothing. Left out here and not
+  // by row-level security, because a show's staff read every request for the draw checklist.
+  const deleted = await supabase.rpc('my_deleted_request_class_ids');
+  if (deleted.error) throw deleted.error;
+  const deletedClassIds = new Set(deleted.data ?? []);
+  const visible = told.filter(r => !deletedClassIds.has(r.class_id));
   if (visible.length === 0) return [];
 
   const classIds = [...new Set(visible.map(r => r.class_id))];

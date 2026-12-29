@@ -1,5 +1,6 @@
--- MYK9-3724 behavioral contract: an exhibitor reads no wait list place or draw request whose class,
--- trial or show is deleted, a restore brings them back, and no offer reminder is queued for a
+-- MYK9-3724 behavioral contract: an exhibitor reads no wait list place whose class, trial or show
+-- is deleted and My Shows lists no such draw request (also for an exhibitor who is staff, whose
+-- draw checklist stays complete), a restore brings them back, and no offer reminder is queued for a
 -- deleted entry. All fixtures roll back.
 
 BEGIN;
@@ -56,12 +57,14 @@ SELECT '00000000-0000-0000-0000-000000372411', '00000000-0000-0000-0000-00000037
        '00000000-0000-0000-0000-000000372501', 'online', 'requested'
   FROM public.exhibitor_profiles ep WHERE ep.auth_user_id = '00000000-0000-0000-0000-000000372201';
 
--- "places/requests" the signed-in exhibitor reads.
+-- "places/requests" the signed-in exhibitor's My Shows lists: places by row-level security, draw
+-- requests less the deleted classes, as drawRequestsRead.ts does.
 CREATE FUNCTION pg_temp.visible() RETURNS text
 LANGUAGE sql SECURITY INVOKER AS $$
   SELECT (SELECT count(*) FROM public.waitlist_entries WHERE class_id = '00000000-0000-0000-0000-000000372431')::text
       || '/'
-      || (SELECT count(*) FROM public.entry_draw_requests WHERE class_id = '00000000-0000-0000-0000-000000372431')::text
+      || (SELECT count(*) FROM public.entry_draw_requests WHERE class_id = '00000000-0000-0000-0000-000000372431'
+             AND class_id NOT IN (SELECT public.my_deleted_request_class_ids()))::text
 $$;
 
 CREATE FUNCTION pg_temp.expect(p_expected text, p_when text) RETURNS void
@@ -118,41 +121,45 @@ BEGIN
   PERFORM set_config('request.jwt.claims',
     '{"sub":"00000000-0000-0000-0000-000000372201","role":"authenticated"}', true);
   SET LOCAL ROLE authenticated;
-  SELECT count(*) INTO got FROM public.entry_draw_requests
-   WHERE class_id = '00000000-0000-0000-0000-000000372432';
+  SELECT count(*) INTO got FROM public.my_deleted_request_class_ids() AS d(class_id)
+   WHERE d.class_id = '00000000-0000-0000-0000-000000372432';
   RESET ROLE;
-  IF got <> 0 THEN
-    RAISE EXCEPTION 'FAIL a permanently deleted class still shows its draw request';
+  IF got <> 1 THEN
+    RAISE EXCEPTION 'FAIL a permanently deleted class is not counted as deleted';
   END IF;
-  RAISE NOTICE 'PASS a permanently deleted class shows no draw request';
+  RAISE NOTICE 'PASS a permanently deleted class counts as deleted';
 END;
 $$;
 
--- Staff keep the whole checklist: a site admin still reads the request on a deleted class.
+-- Staff who entered their own dog keep the whole checklist, and My Shows still leaves it out.
 INSERT INTO public.roles (name, description, is_system)
 VALUES ('site_admin', 'MYK9-3724 fixture', true) ON CONFLICT (name) DO NOTHING;
-INSERT INTO public.people (id, first_name, last_name, auth_user_id)
-VALUES ('00000000-0000-0000-0000-000000372102', 'MYK9-3724', 'Staff', '00000000-0000-0000-0000-000000372202');
+UPDATE public.people SET auth_user_id = '00000000-0000-0000-0000-000000372201'
+ WHERE id = '00000000-0000-0000-0000-000000372101';
 INSERT INTO public.user_roles (user_id, role_id, is_active, auth_user_id)
-SELECT '00000000-0000-0000-0000-000000372102', r.id, true, '00000000-0000-0000-0000-000000372202'
+SELECT '00000000-0000-0000-0000-000000372101', r.id, true, '00000000-0000-0000-0000-000000372201'
   FROM public.roles r WHERE r.name = 'site_admin';
 
 UPDATE public.classes SET deleted_at = now() WHERE id = '00000000-0000-0000-0000-000000372431';
 DO $$
 DECLARE
-  got integer;
+  checklist integer;
+  listed integer;
 BEGIN
-  PERFORM set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000372202', true);
+  PERFORM set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000372201', true);
   PERFORM set_config('request.jwt.claims',
-    '{"sub":"00000000-0000-0000-0000-000000372202","role":"authenticated"}', true);
+    '{"sub":"00000000-0000-0000-0000-000000372201","role":"authenticated"}', true);
   SET LOCAL ROLE authenticated;
-  SELECT count(*) INTO got FROM public.entry_draw_requests
+  SELECT count(*) INTO checklist FROM public.entry_draw_requests
    WHERE class_id = '00000000-0000-0000-0000-000000372431';
+  SELECT count(*) INTO listed FROM public.entry_draw_requests
+   WHERE class_id = '00000000-0000-0000-0000-000000372431'
+     AND class_id NOT IN (SELECT public.my_deleted_request_class_ids());
   RESET ROLE;
-  IF got <> 1 THEN
-    RAISE EXCEPTION 'FAIL staff lost the draw request on a deleted class, got %', got;
+  IF checklist <> 1 OR listed <> 0 THEN
+    RAISE EXCEPTION 'FAIL staff own request on a deleted class: checklist %, My Shows %', checklist, listed;
   END IF;
-  RAISE NOTICE 'PASS staff still read the draw request on a deleted class';
+  RAISE NOTICE 'PASS staff keep their own request in the checklist and not in My Shows';
 END;
 $$;
 UPDATE public.classes SET deleted_at = NULL WHERE id = '00000000-0000-0000-0000-000000372431';
@@ -180,8 +187,8 @@ $$;
 
 DO $$
 BEGIN
-  IF has_function_privilege('anon', 'private.get_my_deleted_request_class_ids()', 'EXECUTE') THEN
-    RAISE EXCEPTION 'FAIL anon can execute get_my_deleted_request_class_ids()';
+  IF has_function_privilege('anon', 'public.my_deleted_request_class_ids()', 'EXECUTE') THEN
+    RAISE EXCEPTION 'FAIL anon can execute my_deleted_request_class_ids()';
   END IF;
   RAISE NOTICE 'PASS anon cannot execute the helper';
 END;

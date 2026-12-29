@@ -7,7 +7,7 @@
  * like every other paid-got-nothing case.
  */
 import { describe, expect, it } from 'vitest';
-import { decideExpiredPromotionClaim } from './entryPaymentReconcile';
+import { decideExpiredPromotionClaim, reconcileEntryPaymentRequest } from './entryPaymentReconcile';
 import { reconcileEntryPaymentUpdateOutcome } from './entryPaymentUpdateReconcile';
 
 describe('decideExpiredPromotionClaim', () => {
@@ -57,38 +57,45 @@ describe('decideExpiredPromotionClaim', () => {
 });
 
 describe('a late payment on a withdrawn offer goes to the refund queue', () => {
-  it('leaves the entry not_accepted and owes its entry fee back for approval', () => {
-    // The webhook skips the blocked claim's stamp, so the planned patch is a no-op; the re-read
-    // finds the entry still not_accepted (inactive), the path every unserved charge takes
-    // to queue_payment_link_refund.
-    const result = reconcileEntryPaymentUpdateOutcome({
-      plannedPatchIds: ['withdrawn-entry'],
-      updatedEntryIds: [],
-      rereadNoOpEntries: [
-        {
-          id: 'withdrawn-entry',
-          payment_status: 'pending',
-          entry_status: 'not_accepted',
-          stripe_payment_intent_id: null,
-        },
-      ],
-      initialMissingEntryIds: [],
-      initialInactiveEntryIds: [],
-      initialAlreadyPaidEntryIds: [],
-      initialSameIntentPaidEntryIds: [],
-      paymentIntentId: 'pi_late',
-      sessionAmountTotalCents: 4280,
-      platformFeeRates: { percent: 7, flatCents: 0, minCents: 0 },
-      entryFeesById: new Map([['withdrawn-entry', 4000]]),
-    });
+  // The withdrawal ends the entry 'not_accepted' (MYK9-3736) and expires the payment link; a
+  // checkout that completes anyway finds the link 'expired', or still 'open' if it raced that step.
+  it.each(['expired', 'open'])(
+    'never stamps the entry and owes its fee back for approval (link %s)',
+    linkStatus => {
+      const plan = reconcileEntryPaymentRequest({
+        linkStatus,
+        sessionPaymentStatus: 'paid',
+        expectedEntryIds: ['withdrawn-entry'],
+        entries: [
+          { id: 'withdrawn-entry', payment_status: 'pending', entry_status: 'not_accepted' },
+        ],
+        paymentIntentId: 'pi_late',
+      });
+      expect(plan.action).toBe('apply');
+      expect(plan.patches).toEqual([]);
+      expect(plan.inactiveEntryIds).toEqual(['withdrawn-entry']);
 
-    expect(result.paidEntryIds).toEqual([]);
-    expect(result.inactiveEntryIds).toEqual(['withdrawn-entry']);
-    expect(result.invalidEntryIds).toEqual(['withdrawn-entry']);
-    expect(result.refundDecision).toEqual({
-      action: 'refund',
-      amountCents: 4000,
-      reason: 'full_make_whole',
-    });
-  });
+      const result = reconcileEntryPaymentUpdateOutcome({
+        plannedPatchIds: plan.patches.map(patch => patch.id),
+        updatedEntryIds: [],
+        rereadNoOpEntries: [],
+        initialMissingEntryIds: plan.missingEntryIds,
+        initialInactiveEntryIds: plan.inactiveEntryIds,
+        initialAlreadyPaidEntryIds: plan.alreadyPaidEntryIds,
+        initialSameIntentPaidEntryIds: plan.sameIntentPaidEntryIds,
+        paymentIntentId: 'pi_late',
+        sessionAmountTotalCents: 4280,
+        platformFeeRates: { percent: 7, flatCents: 0, minCents: 0 },
+        entryFeesById: new Map([['withdrawn-entry', 4000]]),
+      });
+
+      expect(result.paidEntryIds).toEqual([]);
+      expect(result.invalidEntryIds).toEqual(['withdrawn-entry']);
+      expect(result.refundDecision).toEqual({
+        action: 'refund',
+        amountCents: 4000,
+        reason: 'full_make_whole',
+      });
+    }
+  );
 });

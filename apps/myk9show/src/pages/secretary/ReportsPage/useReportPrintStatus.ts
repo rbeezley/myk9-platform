@@ -74,7 +74,8 @@ export function useReportPrintStatus(input: {
       buildReportPrintChips({
         rowsReady: dataState === 'ready' && printStatusKnown,
         records: paperworkPrints.data,
-        historyUnsynced: printHistoryUnsynced,
+        // Before the first sync settles this device may not hold the history yet either.
+        historyUnsynced: printHistoryUnsynced || paperworkPrints.syncPending,
         scope,
         classes: (classes ?? []) as Parameters<typeof buildReportPrintChips>[0]['classes'],
         entries: (entries ?? []) as Parameters<typeof buildReportPrintChips>[0]['entries'],
@@ -88,6 +89,7 @@ export function useReportPrintStatus(input: {
       printStatusKnown,
       paperworkPrints.data,
       printHistoryUnsynced,
+      paperworkPrints.syncPending,
       scope,
       classes,
       entries,

@@ -61,7 +61,7 @@ function chipFor(
 export function buildReportPrintChips(input: {
   rowsReady: boolean;
   records: readonly PaperworkPrintEvidence[] | undefined;
-  /** The server read failed: a missing record proves nothing, so no "Not printed" chip. */
+  /** The server read failed or has not settled: a missing record proves nothing. */
   historyUnsynced?: boolean | undefined;
   scope: ReportScope;
   classes: Parameters<typeof buildReportPaperworkDescriptor>[0]['classes'];

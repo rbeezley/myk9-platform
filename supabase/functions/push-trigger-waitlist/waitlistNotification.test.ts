@@ -124,7 +124,24 @@ describe('shouldDeliverWaitlistEvent', () => {
     paymentStatus: 'pending',
     expiresAt: '2026-07-15T01:00:00.000Z',
     nowMs: Date.parse('2026-07-14T01:00:00.000Z'),
+    deletedAt: [null, null, null, null],
   };
+
+  // MYK9-3725: a queued or retried event must not reach anyone once its show is deleted.
+  it.each(['offered', 'reminder', 'expired', 'withdrawn'] as const)(
+    'never delivers a %s event when the entry, class, trial or show is deleted',
+    eventType => {
+      const waitlistStatus =
+        eventType === 'expired' || eventType === 'withdrawn' ? eventType : 'offered';
+      const state = { ...activeOffer, eventType, waitlistStatus };
+      expect(shouldDeliverWaitlistEvent(state)).toBe(true);
+      for (let index = 0; index < 4; index += 1) {
+        const deletedAt = [null, null, null, null] as (string | null)[];
+        deletedAt[index] = '2026-07-13T12:00:00.000Z';
+        expect(shouldDeliverWaitlistEvent({ ...state, deletedAt })).toBe(false);
+      }
+    }
+  );
 
   it('delivers only the current active unpaid offer cycle', () => {
     expect(shouldDeliverWaitlistEvent(activeOffer)).toBe(true);
@@ -199,6 +216,7 @@ describe('withdrawn notice (MYK9-1001)', () => {
       paymentStatus: 'pending',
       expiresAt: '2026-07-15T01:00:00.000Z',
       nowMs: Date.parse('2026-07-14T01:00:00.000Z'),
+      deletedAt: [null, null, null, null],
     };
     expect(shouldDeliverWaitlistEvent(state)).toBe(true);
     expect(shouldDeliverWaitlistEvent({ ...state, waitlistStatus: 'offered' })).toBe(false);

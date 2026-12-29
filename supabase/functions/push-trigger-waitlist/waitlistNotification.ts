@@ -28,6 +28,8 @@ export interface WaitlistDeliveryState {
   paymentStatus: string | null;
   expiresAt: string | null;
   nowMs: number;
+  /** `deleted_at` of the offered entry, its class, trial and show. */
+  deletedAt: (string | null | undefined)[];
 }
 
 export interface WaitlistDeliveryChannel {
@@ -155,6 +157,8 @@ export function shouldDeliverWaitlistEvent(state: WaitlistDeliveryState): boolea
   const eventCycleMs = Date.parse(state.eventOfferCycleAt);
   const currentCycleMs = state.currentOfferCycleAt ? Date.parse(state.currentOfferCycleAt) : NaN;
   if (
+    // MYK9-3725: a queued or retried event says nothing about a deleted show.
+    state.deletedAt.some(Boolean) ||
     state.joinedVia === 'mail_in' ||
     !Number.isFinite(eventCycleMs) ||
     eventCycleMs !== currentCycleMs ||

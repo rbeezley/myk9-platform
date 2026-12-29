@@ -52,6 +52,7 @@ interface WaitlistEntry {
   promoted_entry: {
     entry_status: string | null;
     payment_status: string | null;
+    deleted_at: string | null;
   } | null;
 }
 
@@ -65,13 +66,16 @@ interface ExhibitorProfile {
 
 interface ClassContext {
   name: string | null;
+  deleted_at: string | null;
   trial: {
+    deleted_at: string | null;
     name: string | null;
     date: string | null;
     timezone: string | null;
     show: {
       id: string;
       name: string | null;
+      deleted_at: string | null;
       clubs?: { authorized_at?: string | null } | null;
     } | null;
   } | null;
@@ -119,6 +123,7 @@ handle<WebhookPayload>(
           paymentStatus: context.waitlist.promoted_entry?.payment_status ?? null,
           expiresAt: context.waitlist.offer_expires_at,
           nowMs: Date.now(),
+          deletedAt: context.deletedAt,
         })
       ) {
         await updateEvent(supabase, payload.event_id, claimed.claim_token, {
@@ -218,7 +223,7 @@ async function loadContext(supabase: SupabaseClient, waitlistEntryId: string) {
   const { data: waitlist, error: waitlistError } = await supabase
     .from('waitlist_entries')
     .select(
-      'id, class_id, exhibitor_id, dog_id, offered_at, offer_expires_at, status, joined_via, promoted_entry:promoted_entry_id(entry_status, payment_status)'
+      'id, class_id, exhibitor_id, dog_id, offered_at, offer_expires_at, status, joined_via, promoted_entry:promoted_entry_id(entry_status, payment_status, deleted_at)'
     )
     .eq('id', waitlistEntryId)
     .single();
@@ -229,7 +234,7 @@ async function loadContext(supabase: SupabaseClient, waitlistEntryId: string) {
     supabase
       .from('classes')
       .select(
-        'name, trial:trial_id(name, date, timezone, show:show_id(id, name, clubs(authorized_at)))'
+        'name, deleted_at, trial:trial_id(name, date, timezone, deleted_at, show:show_id(id, name, deleted_at, clubs(authorized_at)))'
       )
       .eq('id', typedWaitlist.class_id)
       .single(),
@@ -245,9 +250,16 @@ async function loadContext(supabase: SupabaseClient, waitlistEntryId: string) {
     throw new Error('notification_audience_resolution_failed');
   }
   const exhibitor = exhibitorResult.data as unknown as ExhibitorProfile;
+  const entryClass = classResult.data as unknown as ClassContext;
   return {
     waitlist: typedWaitlist,
-    entryClass: classResult.data as unknown as ClassContext,
+    entryClass,
+    deletedAt: [
+      typedWaitlist.promoted_entry?.deleted_at,
+      entryClass.deleted_at,
+      entryClass.trial?.deleted_at,
+      entryClass.trial?.show?.deleted_at,
+    ],
     exhibitor,
     dogName: dogResult.data?.call_name || dogResult.data?.name || 'your dog',
   };

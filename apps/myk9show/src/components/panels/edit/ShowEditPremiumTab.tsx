@@ -10,7 +10,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
 import { OwnPremiumSwitch } from './OwnPremiumSwitch';
 import { PanelSection } from './sections/PanelSections';
-import { useClassJudges, withClassJudges } from './useClassJudges';
+import { draftTrialJudges, useClassJudges, type ClassJudge } from './useClassJudges';
 import { usePublishedExperienceContent } from '@/features/experience/usePublishedExperienceContent';
 import { PremiumContentEditor } from '@/features/premium/PremiumContentEditor';
 import { ShowStyleControl } from '@/features/premium/stylePicker/ShowStyleControl';
@@ -141,7 +141,8 @@ export function ShowEditPremiumTab({
       ? queryClient.getQueryData<ShowJudgeAffiliation[]>([PREMIUM_JUDGE_AFFILIATIONS_KEY, showId])
       : undefined;
     const draft = buildLocalPremiumDraft(
-      { ...data, style, assignedJudges: withClassJudges(data.assignedJudges, classJudges.judges) },
+      { ...data, style },
+      classJudges.judges,
       showOrg,
       publishedContent,
       new Map((cachedAffiliations ?? []).map(judge => [judge.id, judge.affiliation])),
@@ -280,6 +281,7 @@ function currencyToNumber(value: string): number {
 
 function buildLocalPremiumDraft(
   data: ShowEditFormData & { style: PremiumStyle },
+  classJudges: ReadonlyMap<string, ClassJudge> | null,
   showOrg: 'AKC' | 'UKC' | 'ASCA' | null,
   publishedContent: ShowExperienceSnapshot | null,
   affiliationByJudgeId: ReadonlyMap<string, string | null>,
@@ -296,6 +298,7 @@ function buildLocalPremiumDraft(
   );
 
   const asca = ascaFactsFromForm(data);
+  const liveTrialIds = new Set(liveTrials.map(trial => String(trial.id)));
 
   return {
     org: showOrg,
@@ -352,7 +355,12 @@ function buildLocalPremiumDraft(
       startTime: null,
       eventNumber: trial.eventNumber ?? null,
       type: trial.trialType ?? '',
-      judges: (data.assignedJudges ?? []).map(judge => ({
+      judges: draftTrialJudges(
+        data.assignedJudges ?? [],
+        classJudges,
+        String(trial.id),
+        liveTrialIds
+      ).map(judge => ({
         name: judge.judgeName,
         residence: judge.residence ?? null,
         affiliation: affiliationByJudgeId.get(judge.judgeId) ?? null,

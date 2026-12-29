@@ -168,6 +168,9 @@ describe('ShowEditPremiumTab', () => {
     classRowsMock = [
       {
         id: 'c1',
+        trial_id: 't1',
+        element: 'Interior',
+        level: 'Novice',
         judge_assignments: [
           {
             person_id: 'j1',
@@ -181,7 +184,10 @@ describe('ShowEditPremiumTab', () => {
       <ShowEditPremiumTab
         data={{
           ...baseData,
-          trials: [{ id: 't1', name: 'Trial 1', date: '2026-05-01' } as ShowTrial],
+          trials: [
+            { id: 't1', name: 'Trial 1', date: '2026-05-01' } as ShowTrial,
+            { id: 't2', name: 'Trial 2', date: '2026-05-02' } as ShowTrial,
+          ],
         }}
         clubId="c1"
         showOrg="AKC"
@@ -193,7 +199,10 @@ describe('ShowEditPremiumTab', () => {
     );
 
     const draft = premiumEditorProps.at(-1)?.initialPremium as GeneratedPremium;
-    expect(draft.trials[0]?.judges.map(judge => judge.name)).toEqual(['Bo Dyke']);
+    // Only on the trial they judge, with that class, as the server prints it.
+    expect(
+      draft.trials.map(trial => trial.judges.map(judge => [judge.name, judge.classes]))
+    ).toEqual([[['Bo Dyke', ['Interior Novice']]], []]);
   });
 
   it('holds the editor until the device has answered with the accent color', () => {

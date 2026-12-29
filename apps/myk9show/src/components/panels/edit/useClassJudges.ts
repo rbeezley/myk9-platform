@@ -1,16 +1,32 @@
 import { useMemo } from 'react';
 import { hasDisplayableJudgeName } from '@/components/shows/overview/overviewJudges';
+import { formatPremiumClassLabel } from '@/features/premium/premiumClassLabel';
 import { useShowClassRows } from '@/hooks/queries/useShowClassRows';
 import { useShowTrials } from '@/hooks/queries/useShowTrials';
 import type { ShowJudgeAssignment } from '@/types/judge-types';
 
+export interface JudgedClass {
+  id: string;
+  trialId: string;
+  label: string;
+  cancelled: boolean;
+}
+
 export interface ClassJudge {
+  /** Empty when this device does not know the name yet. */
   name: string;
-  classIds: string[];
+  classes: JudgedClass[];
 }
 
 interface ClassJudgeRow {
   id?: unknown;
+  trial_id?: unknown;
+  name?: string | null;
+  element?: string | null;
+  level?: string | null;
+  section?: string | null;
+  status?: string | null;
+  deleted_at?: string | null;
   judge_assignments?: unknown;
 }
 
@@ -20,6 +36,7 @@ interface ClassJudgeRow {
  * judge list comes from `judge_assignments`, which a class pick only reaches on the next sync.
  *
  * `judges` is `null` when the classes are not known (still loading, or the read failed).
+ * `loading` stays true until rows cached from an earlier visit have been read again.
  */
 export function useClassJudges(showId: string | undefined): {
   judges: ReadonlyMap<string, ClassJudge> | null;
@@ -50,26 +67,38 @@ export function useClassJudges(showId: string | undefined): {
       // A class has one judge. The replica holds only the confirmed one; the online fallback
       // read returns every status.
       const confirmed = assignments?.find(a => a.status === 'confirmed');
-      if (!confirmed?.person_id) continue;
+      if (!confirmed?.person_id || row.deleted_at) continue;
       const name = [confirmed.people?.first_name, confirmed.people?.last_name]
         .filter(Boolean)
         .join(' ');
-      const judge = byJudge.get(confirmed.person_id) ?? { name, classIds: [] };
+      const judge = byJudge.get(confirmed.person_id) ?? { name, classes: [] };
       judge.name ||= name;
-      judge.classIds.push(String(row.id));
+      judge.classes.push({
+        id: String(row.id),
+        trialId: String(row.trial_id),
+        label: formatPremiumClassLabel({
+          element: row.element ?? '',
+          level: row.level ?? '',
+          section: row.section === '-' ? null : (row.section ?? null),
+          name: row.name ?? null,
+        }),
+        cancelled: row.status === 'cancelled',
+      });
       byJudge.set(confirmed.person_id, judge);
     }
     return byJudge;
   }, [trials.isSuccess, classes.isSuccess, classes.isPlaceholderData, classes.data]);
 
-  return { judges, loading: trials.isLoading || classes.isLoading };
+  const unsettled = (query: { isFetching?: boolean; isFetchedAfterMount?: boolean }) =>
+    Boolean(query.isFetching) && !query.isFetchedAfterMount;
+  return { judges, loading: Boolean(showId) && (unsettled(trials) || unsettled(classes)) };
 }
 
 /** How many classes each judge has (MYK9-3661). `null`, not zero, while the classes are unknown. */
 export function judgeClassCounts(
   classJudges: ReadonlyMap<string, ClassJudge> | null
 ): ReadonlyMap<string, number> | null {
-  return classJudges && new Map([...classJudges].map(([id, judge]) => [id, judge.classIds.length]));
+  return classJudges && new Map([...classJudges].map(([id, judge]) => [id, judge.classes.length]));
 }
 
 /**
@@ -83,12 +112,12 @@ export function withClassJudges(
   if (!classJudges) return [...assigned];
   const listed = new Set(assigned.map(judge => judge.judgeId));
   const fromClasses = [...classJudges]
-    .filter(([judgeId, judge]) => !listed.has(judgeId) && hasDisplayableJudgeName(judge.name))
+    .filter(([judgeId]) => !listed.has(judgeId))
     .map(([judgeId, judge]) => ({
       judgeId,
-      judgeName: judge.name,
+      judgeName: judge.name || 'Unknown Judge',
       assignedDate: '',
-      assignedClasses: judge.classIds,
+      assignedClasses: judge.classes.map(cls => cls.id),
       hasShowLevelAssignment: false,
     }));
   return [
@@ -97,9 +126,41 @@ export function withClassJudges(
       if (!own) return judge;
       return {
         ...judge,
-        assignedClasses: [...new Set([...(judge.assignedClasses ?? []), ...own.classIds])],
+        judgeName:
+          hasDisplayableJudgeName(judge.judgeName) || !own.name ? judge.judgeName : own.name,
+        assignedClasses: [
+          ...new Set([...(judge.assignedClasses ?? []), ...own.classes.map(cls => cls.id)]),
+        ],
       };
     }),
     ...fromClasses,
   ];
+}
+
+/**
+ * One trial's judges for the offline premium draft, by the server's rule (`premiumTrialJudges`):
+ * a judge with classes is printed on those trials with those classes, and a judge on the show
+ * with no class anywhere is printed on every trial.
+ */
+export function draftTrialJudges(
+  assigned: readonly ShowJudgeAssignment[],
+  classJudges: ReadonlyMap<string, ClassJudge> | null,
+  trialId: string,
+  liveTrialIds: ReadonlySet<string>
+): ShowJudgeAssignment[] {
+  if (!classJudges) return [...assigned];
+  return withClassJudges(assigned, classJudges)
+    .filter(judge => hasDisplayableJudgeName(judge.judgeName))
+    .flatMap(judge => {
+      const picks = (classJudges.get(judge.judgeId)?.classes ?? []).filter(cls =>
+        liveTrialIds.has(cls.trialId)
+      );
+      if (picks.length > 0) {
+        const here = picks.filter(cls => cls.trialId === trialId && !cls.cancelled);
+        if (here.length === 0) return [];
+        return [{ ...judge, classLabels: [...new Set(here.map(cls => cls.label))] }];
+      }
+      // A class-only row whose class now has another judge is gone at the next sync.
+      return judge.hasShowLevelAssignment || !judge.assignedClasses?.length ? [judge] : [];
+    });
 }

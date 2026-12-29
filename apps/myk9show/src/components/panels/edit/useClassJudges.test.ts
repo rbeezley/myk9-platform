@@ -1,12 +1,24 @@
 import { renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { judgeClassCounts, useClassJudges, withClassJudges } from './useClassJudges';
+import {
+  draftTrialJudges,
+  judgeClassCounts,
+  useClassJudges,
+  withClassJudges,
+} from './useClassJudges';
 
 const hoisted = vi.hoisted(() => ({
   trials: { isSuccess: true, data: [{ id: 't1' }] as Array<{ id: string }> | undefined },
   classes: {
     isSuccess: true,
     data: undefined as Array<Record<string, unknown>> | undefined,
+    isFetching: false,
+    isFetchedAfterMount: true,
+  } as {
+    isSuccess: boolean;
+    data: Array<Record<string, unknown>> | undefined;
+    isFetching?: boolean;
+    isFetchedAfterMount?: boolean;
   },
 }));
 
@@ -95,6 +107,42 @@ describe('withClassJudges (MYK9-3721)', () => {
     ]);
     // What Edit show saves is the caller's own list, which this never touches.
     expect(assigned).toEqual([rostered]);
+  });
+
+  it('takes a missing name from the class, and keeps a judge nothing can name yet', () => {
+    const pick = (id: string) => ({ id, trialId: 't1', label: id, cancelled: false });
+    const judges = new Map([
+      ['a', { name: 'Ann Ames', classes: [pick('c1')] }],
+      ['b', { name: '', classes: [pick('c2')] }],
+    ]);
+    const merged = withClassJudges([{ ...rostered, judgeName: 'Unknown Judge' }], judges);
+    expect(merged.map(judge => [judge.judgeId, judge.judgeName])).toEqual([
+      ['a', 'Ann Ames'],
+      ['b', 'Unknown Judge'],
+    ]);
+    // The printed draft names nobody it cannot name.
+    expect(
+      draftTrialJudges([], judges, 't1', new Set(['t1'])).map(judge => judge.judgeName)
+    ).toEqual(['Ann Ames']);
+  });
+
+  it('drafts a show-level judge on every trial, and drops one whose class went to another', () => {
+    const replaced = { ...rostered, judgeId: 'z', judgeName: 'Zed', assignedClasses: ['c1'] };
+    const names = draftTrialJudges(
+      [rostered, { ...replaced, hasShowLevelAssignment: false }],
+      new Map(),
+      't1',
+      new Set(['t1'])
+    ).map(judge => judge.judgeName);
+    expect(names).toEqual(['Ann Ames']);
+  });
+
+  it('is not settled until the rows cached from an earlier visit are read again', () => {
+    hoisted.trials = { isSuccess: true, data: [{ id: 't1' }] };
+    hoisted.classes = { isSuccess: true, data: [], isFetching: true, isFetchedAfterMount: false };
+    expect(renderHook(() => useClassJudges('show-1')).result.current.loading).toBe(true);
+    hoisted.classes = { isSuccess: true, data: [], isFetching: false, isFetchedAfterMount: true };
+    expect(renderHook(() => useClassJudges('show-1')).result.current.loading).toBe(false);
   });
 
   it('is the show list alone while the classes are unknown', () => {

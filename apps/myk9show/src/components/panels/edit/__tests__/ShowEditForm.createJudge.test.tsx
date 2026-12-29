@@ -143,12 +143,12 @@ function renderPanel(organization = 'AKC', client = new QueryClient()) {
 
 describe('a class judge the show list has not caught up with (MYK9-3721)', () => {
   afterEach(() => {
-    roster.current = [];
     harness.judges = [];
     harness.classRows = undefined;
   });
 
   it('is listed as on the show, without being written into the form', async () => {
+    roster.current = [];
     harness.judges = [OLIVE];
     harness.classRows = [
       {

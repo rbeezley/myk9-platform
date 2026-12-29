@@ -97,6 +97,66 @@ UPDATE public.classes SET deleted_at = now() WHERE id = '00000000-0000-0000-0000
 SELECT pg_temp.expect('0/0', 'deleted class');
 UPDATE public.classes SET deleted_at = NULL WHERE id = '00000000-0000-0000-0000-000000372431';
 
+-- A permanent delete leaves the draw request behind with no class row at all.
+INSERT INTO public.classes (id, trial_id, name)
+VALUES ('00000000-0000-0000-0000-000000372432', '00000000-0000-0000-0000-000000372421', 'MYK9-3724 gone');
+INSERT INTO public.entry_draw_requests (show_id, class_id, exhibitor_id, dog_id, joined_via, status)
+SELECT '00000000-0000-0000-0000-000000372411', '00000000-0000-0000-0000-000000372432', ep.id,
+       '00000000-0000-0000-0000-000000372501', 'online', 'requested'
+  FROM public.exhibitor_profiles ep WHERE ep.auth_user_id = '00000000-0000-0000-0000-000000372201';
+DELETE FROM public.classes WHERE id = '00000000-0000-0000-0000-000000372432';
+
+DO $$
+DECLARE
+  got integer;
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM public.entry_draw_requests
+                  WHERE class_id = '00000000-0000-0000-0000-000000372432') THEN
+    RAISE EXCEPTION 'FIXTURE the draw request did not survive the permanent delete';
+  END IF;
+  PERFORM set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000372201', true);
+  PERFORM set_config('request.jwt.claims',
+    '{"sub":"00000000-0000-0000-0000-000000372201","role":"authenticated"}', true);
+  SET LOCAL ROLE authenticated;
+  SELECT count(*) INTO got FROM public.entry_draw_requests
+   WHERE class_id = '00000000-0000-0000-0000-000000372432';
+  RESET ROLE;
+  IF got <> 0 THEN
+    RAISE EXCEPTION 'FAIL a permanently deleted class still shows its draw request';
+  END IF;
+  RAISE NOTICE 'PASS a permanently deleted class shows no draw request';
+END;
+$$;
+
+-- Staff keep the whole checklist: a site admin still reads the request on a deleted class.
+INSERT INTO public.roles (name, description, is_system)
+VALUES ('site_admin', 'MYK9-3724 fixture', true) ON CONFLICT (name) DO NOTHING;
+INSERT INTO public.people (id, first_name, last_name, auth_user_id)
+VALUES ('00000000-0000-0000-0000-000000372102', 'MYK9-3724', 'Staff', '00000000-0000-0000-0000-000000372202');
+INSERT INTO public.user_roles (user_id, role_id, is_active, auth_user_id)
+SELECT '00000000-0000-0000-0000-000000372102', r.id, true, '00000000-0000-0000-0000-000000372202'
+  FROM public.roles r WHERE r.name = 'site_admin';
+
+UPDATE public.classes SET deleted_at = now() WHERE id = '00000000-0000-0000-0000-000000372431';
+DO $$
+DECLARE
+  got integer;
+BEGIN
+  PERFORM set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000372202', true);
+  PERFORM set_config('request.jwt.claims',
+    '{"sub":"00000000-0000-0000-0000-000000372202","role":"authenticated"}', true);
+  SET LOCAL ROLE authenticated;
+  SELECT count(*) INTO got FROM public.entry_draw_requests
+   WHERE class_id = '00000000-0000-0000-0000-000000372431';
+  RESET ROLE;
+  IF got <> 1 THEN
+    RAISE EXCEPTION 'FAIL staff lost the draw request on a deleted class, got %', got;
+  END IF;
+  RAISE NOTICE 'PASS staff still read the draw request on a deleted class';
+END;
+$$;
+UPDATE public.classes SET deleted_at = NULL WHERE id = '00000000-0000-0000-0000-000000372431';
+
 -- The reminder: none for a deleted entry, one once it is back.
 DO $$
 DECLARE

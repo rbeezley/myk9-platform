@@ -6,7 +6,8 @@
 -- The offer reminder job also ignored the deleted entry behind an offer.
 --
 -- After: the owner arm of both SELECT policies leaves out rows whose class, trial or show is
--- deleted (the manager arm of waitlist_entries_select already did). A restore brings them back.
+-- deleted or gone (the manager arm of waitlist_entries_select already did). A restore brings them
+-- back. A show's staff still read its draw requests.
 -- A hidden (draft) show is not deleted, so MYK9-3434 is unchanged. No row is changed.
 --
 -- Rollback: re-create waitlist_entries_select from 20261210153900, entry_draw_requests_select from
@@ -40,12 +41,15 @@ AS $$
     SELECT r.class_id FROM public.entry_draw_requests r
      WHERE r.exhibitor_id IN (SELECT mp.id FROM my_profiles mp)
   )
-  SELECT c.id
-    FROM public.classes c
-    JOIN public.trials t ON t.id = c.trial_id
-    JOIN public.shows s ON s.id = t.show_id
-   WHERE c.id IN (SELECT mc.class_id FROM my_classes mc)
-     AND (c.deleted_at IS NOT NULL OR t.deleted_at IS NOT NULL OR s.deleted_at IS NOT NULL);
+  -- LEFT JOINs: a permanent delete leaves draw requests behind (no foreign keys), so a missing class,
+  -- trial or show counts as deleted too.
+  SELECT mc.class_id
+    FROM my_classes mc
+    LEFT JOIN public.classes c ON c.id = mc.class_id
+    LEFT JOIN public.trials t ON t.id = c.trial_id
+    LEFT JOIN public.shows s ON s.id = t.show_id
+   WHERE s.id IS NULL
+      OR c.deleted_at IS NOT NULL OR t.deleted_at IS NOT NULL OR s.deleted_at IS NOT NULL;
 $$;
 
 COMMENT ON FUNCTION private.get_my_deleted_request_class_ids() IS
@@ -77,24 +81,19 @@ COMMENT ON POLICY "waitlist_entries_select" ON public.waitlist_entries IS
   'expanding the classes, trials and shows policies several times per statement. '
   'MYK9-3724: an exhibitor''s own rows on a deleted class, trial or show are left out.';
 
--- The manager arm keeps deleted shows visible on purpose (manageable_show_ids), so the exclusion
--- also applies to a manager's OWN requests, which My Shows lists.
+-- The manager arm is unchanged: the secretary's draw checklist must list every request the draw
+-- will count, including one on a deleted class.
 DROP POLICY IF EXISTS entry_draw_requests_select ON public.entry_draw_requests;
 CREATE POLICY entry_draw_requests_select ON public.entry_draw_requests
   FOR SELECT
   TO authenticated
   USING (
-    (
-      show_id IN (SELECT public.manageable_show_ids())
-      OR exhibitor_id IN (
-        SELECT ep.id FROM public.exhibitor_profiles ep WHERE ep.auth_user_id = (SELECT auth.uid())
-      )
-    )
-    AND NOT (
+    show_id IN (SELECT public.manageable_show_ids())
+    OR (
       exhibitor_id IN (
         SELECT ep.id FROM public.exhibitor_profiles ep WHERE ep.auth_user_id = (SELECT auth.uid())
       )
-      AND class_id IN (SELECT private.get_my_deleted_request_class_ids())
+      AND class_id NOT IN (SELECT private.get_my_deleted_request_class_ids())
     )
   );
 

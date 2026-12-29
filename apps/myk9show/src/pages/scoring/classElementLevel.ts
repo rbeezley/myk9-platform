@@ -1,12 +1,20 @@
 import type { ReplicatedClass } from '@/services/replication/ReplicatedClassesTable';
 
-const ELEMENTS = ['Container', 'Interior', 'Exterior', 'Buried', 'Handler Discrimination', 'Elite'];
+const ELEMENTS = [
+  'Container',
+  'Interior',
+  'Exterior',
+  'Buried',
+  'Handler Discrimination',
+  'Vehicle',
+  'Elite',
+];
 
 /** The words that make a stored value a level (the fault limits read these). */
-const LEVEL_WORD = /novice|open|advanced|excellent|master|elite/i;
+const LEVEL_WORD = /novice|open|advanced|excellent|superior|master|elite/i;
 
 /** A name's level and section, whatever element comes before it. */
-const NAME_LEVEL = /\b(novice|open|advanced|excellent|master|elite)\b.*$/i;
+const NAME_LEVEL = /\b(novice|open|advanced|excellent|superior|master|elite)\b.*$/i;
 
 /**
  * A class's element and level, for every sheet that shows or limits by them (ringside and

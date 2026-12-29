@@ -28,4 +28,27 @@ describe('classElementLevel', () => {
     const cls = { name, level } as Parameters<typeof classElementLevel>[0];
     expect(classElementLevel(cls)).toEqual({ element, level: expected });
   });
+
+  // Every class name the seeded sport templates can make (supabase/migrations), read with
+  // the level stored, and with a stored value that is no level.
+  const SEEDED: Record<string, string[]> = {
+    Container: ['Novice', 'Novice A', 'Novice B', 'Open', 'Advanced', 'Excellent', 'Master A'],
+    Interior: ['Novice A', 'Open', 'Advanced B', 'Superior A', 'Master B', 'Elite A'],
+    Exterior: ['Novice B', 'Open', 'Excellent', 'Superior B', 'Elite B'],
+    Buried: ['Novice A', 'Advanced', 'Excellent', 'Master'],
+    'Handler Discrimination': ['Novice A', 'Advanced', 'Superior A', 'Master', 'Elite B'],
+    Vehicle: ['Novice', 'Novice B', 'Open', 'Advanced A', 'Superior A', 'Master B', 'Elite A'],
+  };
+
+  it.each(Object.entries(SEEDED).flatMap(([element, tails]) => tails.map(t => [element, t])))(
+    'splits "%s %s" into element and level, so no header repeats a word',
+    (element, tail) => {
+      for (const level of [tail.split(' ')[0], '1']) {
+        const cls = { name: `${element} ${tail}`, level } as Parameters<
+          typeof classElementLevel
+        >[0];
+        expect(classElementLevel(cls)).toEqual({ element, level: tail });
+      }
+    }
+  );
 });

@@ -7,21 +7,23 @@
 
 > **Note:** This is a QA-draft guide — written against the live app as a testing instrument. Ready screenshots are embedded; shots marked `blocked:` in the checklist below require specific seed data or conditions before they can be captured. Do not publish to customers until status is `verified`.
 
-> **Watch:** [Enter in minutes, know where to be (2 min 56 s)](https://youtu.be/oPArgY21hw4)
+> **Watch:** [Exhibitor Overview (3 min 42 s)](https://youtu.be/wgYrtroHLEA)
 
 ---
 
 ## What this guide covers
 
-How to find shows, enter your dog, check your entry status, get to the ring on time, and see your results — all from one place.
+Find a show, enter your dog, check your entry status, get to the ring on time and see your results. You can use the same account for entries, payments and results at every club.
 
-If you're coming from paper entries or mySWT, the main change is that entries, payments, and results are all in one account. You don't need separate logins for each club.
+> **Watch:** [Using myK9Show on Your Phone or Computer (2 min 11 s)](https://youtu.be/r0-2kpqiC1A)
+
+After you sign in on a phone, tap the three lines at the top left to open the menu. On a wide screen, the menu is already on the left. In **My Shows**, select a show to open it. Beside **Show page**, tap the three dots on a phone or choose **Actions** on a computer.
 
 ---
 
 ## Section 1 — Find a Show
 
-> **Watch:** [How to find a show (1 min 43 s)](https://youtu.be/zOYfTAR1ALM)
+> **Watch:** [Find a Show (2 min 21 s)](https://youtu.be/EC3A-p0fKKA)
 
 No account needed to browse. On myK9Show, click **Find a show**. If you are signed in, tap **Find a show** at the top of **My Shows** to get there.
 
@@ -43,34 +45,38 @@ When you have no upcoming entries, **My Shows** says so and lists shows at the c
 
 ![E-02: Show page — "Enter this show" button visible](../screenshots/E-02.png)
 
-When you're ready to enter, click **Enter this show**. If you already have entries in this show, open the show's menu (the three dots at the top right) and choose **Add entry** instead. If you're not signed in, you're asked to sign in first. No account yet? Choose **Create account** (Section 2).
+When you're ready to enter, click **Enter this show**. If you already have entries in this show, open the show's menu (the three dots at the top right) and choose **Add entry** instead. If you're not signed in, you're asked to sign in first. No account yet? Choose **Create account** and follow the [sign-up steps](#section-2--create-an-account).
 
 ---
 
 ## Section 2 — Create an Account
 
-> **Watch:** [How to create your account (1 min 10 s)](https://youtu.be/pXJmCfBGYBo)
+> **Watch:** [Create Your Account (2 min 58 s)](https://youtu.be/3N-LrhOH7A4)
 
 If this is your first time, you'll need an account before entering a show.
 
-1. From the show detail page, click **Enter This Show**.
-2. On the sign-in screen, click **Create account** (under "Don't have an account?").
-3. Enter your first name, last name, email address and a password (at least 8 characters).
-4. Tick the box to agree to the Terms of Service and Privacy Policy, then click **Create account**. The **Continue with Google** and **Continue with Apple** buttons stay greyed out until you tick that box too.
-5. Check your inbox for a confirmation email → click the link to verify your address. If it does not arrive, use **Resend email**.
-6. You're signed in and ready to enter.
+1. Choose **Sign in** at the top of the page. If you already see the sign-in screen, start there.
+2. Choose **Create account** near the top.
+3. Read the Terms of Service and Privacy Policy. If you agree, check the box.
+4. To sign up by email, scroll past Google and Apple. Enter your first and last name, an email address you can open now and a password with at least eight characters. Choose **Create account**.
+5. Open the email called _Confirm your myK9Show email_ and follow the link. If it doesn't arrive, check your spam folder and use **Resend email**.
+6. Check your profile, add your mailing address and choose **Next**. You can [add your dog](#section-3--add-your-dog) now or later. You'll need at least one dog in your profile before you enter a show.
 
 ![E-03: Sign-up form](../screenshots/E-03.png)
 
-**Next step:** Add your dog before returning to enter the show — the entry wizard requires at least one dog in your profile (Section 3).
+### Reset your password
 
-**Already have an account?** Click **Sign in** from any show detail page and skip to Section 3.
+> **Watch:** [Reset My Password (2 min 13 s)](https://youtu.be/7D1r3RwrYDM)
+
+1. On the sign-in screen, choose **Forgot your password?** Enter the email address you used for your account and request a reset link.
+2. Check the address on screen. If it's wrong, change it and request a new link. Open the newest _Reset your myK9Show password_ email and follow the link.
+3. Type your new password twice and save it. Once you see the confirmation, sign in with your new password.
 
 ---
 
 ## Section 3 — Add Your Dog
 
-> **Watch:** [How to add your dog (1 min 18 s)](https://youtu.be/3LBeFqQrNGg)
+> **Watch:** [Add Your Dog (4 min 14 s)](https://youtu.be/aJTnJVpCst4)
 
 Before entering a show, your dog needs a profile in your account.
 
@@ -97,18 +103,18 @@ Your dog now appears in your list and is ready to enter shows. The confirmation 
 
 ## Section 4 — Enter a Show
 
-> **Before you start:** Make sure you've added your dog first (Section 3). You pick the dog on the first step, and the wizard has nothing to enter without one.
+> **Before you start:** [Add your dog](#section-3--add-your-dog) to your profile so you can select the dog on the first step.
 
 > **Entering an AKC show?** AKC prints the owner's address in the catalog, so myK9Show needs your street address, city, state and ZIP code. If any part is missing, tapping **Next** on the **Dogs** step opens **Your home address**. Fill it in and tap **Save address**, and you go straight on to your classes. Parts already on your account are not asked again. If the dog's registration number for this show is missing too, its classes ask for that with **Add required registration**.
 
-> **Watch:** [How to enter a show (1 min 24 s)](https://youtu.be/J2gw-w8I2gE)
+> **Watch:** [Enter a Show (3 min 29 s)](https://youtu.be/OYdbnxXp3iI)
 
 1. Open the show you want to enter → click **Enter This Show**.
 2. The registration wizard opens. Its steps run **Dogs**, **Classes**, **Payment**, **Receipt**.
 
 _Step 1 — Dogs:_
 
-3. Under **Choose dogs to enter**, pick the dog or dogs you are entering. Click **Next**.
+3. Under **Choose dogs to enter**, check each dog you want to enter. You can enter several dogs together. Check the count below their names, then choose **Next**. On a computer, look under **Your entry** on the right.
 
 _Step 2 — Classes:_
 
@@ -122,22 +128,42 @@ _Step 2 — Classes:_
 
 _Step 3 — Payment:_
 
-6. Review the fees, then choose a payment method. **Credit/Debit Card** is offered when the show takes online payment, and is already chosen for you. The total shows the service fee, so paying by card costs more than the same entries paid by check (for example $64.20 against $60.00). **Check (pay at show)** and **Cash (pay at show)** appear only if the show accepts them.
-7. Read and accept the entry agreement, then click the button at the bottom. It names what happens next: **Pay** and the amount (for example **Pay $64.20**) for card, **Submit, pay cash at show** or **Submit, bring check to show**.
-8. For card, complete payment in the secure checkout screen. Your spots are held for 30 minutes while you pay, and if checkout times out first your cart is saved and checking out again re-checks the spots.
+6. Check each dog's classes, the entry fees and the total including the service fee. For online payment, **Credit/Debit Card** is already selected when the show accepts cards.
+7. Read and accept the entry agreement. Check the amount on the **Pay** button, then select it to open Stripe's secure checkout.
+8. Enter your card details, check the total and choose **Pay** once. Your spots are held for 30 minutes while you pay. If checkout times out, your cart is saved and the spots are checked again when you return to checkout.
+
+If the club accepts payment at the show, you may also see **Check (pay at show)** or **Cash (pay at show)**. For those options the final button reads **Submit, bring check to show** or **Submit, pay cash at show**.
 
 _Step 4 — Receipt:_
 
 ![E-08: Confirmation receipt — "Entry Submitted Successfully!" with confirmation number, order total, and entries](../screenshots/E-08.png)
 
 9. After payment, you're returned to myK9Show with **Entry Submitted Successfully!** and your confirmation number.
-10. Your entry starts as **Pending review** — it moves to **Accepted** once the secretary reviews it.
+10. After online payment, myK9Show emails your receipt. Your entry starts as **Pending review**. Check **My Shows** for **Accepted** after the secretary approves it. If the show sends acceptance emails, you'll also get a separate message.
 
-**Entered the wrong class?** On **My Shows**, open the show's row and tap **Show page**. On the show page, choose **My Entries** and tap the class, then choose **Change or leave this class**. It lists what you can do for that class. Use **Move to a different class** when it is offered: it asks the secretary to move the entry, so you keep your entry and do not enter again. If you already asked, the row says the change is waiting for the secretary, and **Take back request** cancels it. If you are unsure, use **Message the show secretary** under **Actions** before you pull or withdraw (Section 9), because leaving a class does not by itself refund the fee. **Actions → Change handler or jump height** edits only those two things. If the entry deadline has passed, use **Message the show secretary** (also under **Actions**) to contact the secretary.
+### If you cannot select a class
+
+> **Watch:** [Why Can’t I Select a Class? (3 min 24 s)](https://youtu.be/KOSBQGKS6go) The address form now opens inside your entry. Skip the old address steps from 1:25 to 2:33.
+
+Read the message under the class. If you see **Add required registration**, choose it and enter your dog's registration details.
+
+If the class still asks for your address, use the button below the class. Complete **Your home address**, choose **Save address**, then select the class.
+
+### If you entered the wrong class
+
+> **Watch:** [I Entered the Wrong Class (3 min 11 s)](https://youtu.be/EJcUHUFA2ds)
+
+1. Open the show in **My Shows**. Choose **Show page**, then **My Entries**. Select the class and check the dog, date and trial number.
+2. Choose **Change or leave this class**, then **Move to a different class** if offered. Choose the correct class and reason, review any fee difference and choose **Send request**. Your dog keeps the original place while the secretary reviews your request.
+3. Check **My Entries** for the change. You can choose **Take back request** while it's pending. If the secretary moves your dog, myK9Show emails you.
+
+If the deadline has passed or you don't see the move option, choose **Message the show secretary** from the three dots or **Actions** beside **Show page**. **Change handler or jump height** only changes those two details.
+
+Ask the secretary before [pulling or withdrawing](#section-9--leave-a-class-withdraw-or-pull). Refunds require club approval. For a withdrawal, the secretary follows the rules in the show's premium. For a pull, the club decides whether to refund the entry fee.
 
 ### Waitlists are free
 
-> **Watch:** [How to join a waitlist (1 min 38 s)](https://youtu.be/0P69_JYFTTA)
+> **Watch:** [Join a Waitlist (3 min 53 s)](https://youtu.be/2nCfhMbN-vM)
 
 If a class is full and the show allows a waitlist, you can join it at no cost. You're never charged just for joining a waitlist. If a spot opens, you'll get an email and a push notification, and you pay only if you decide to claim the spot, before the deadline shown in the message. If you don't claim it, nothing is charged and the offer moves to the next dog.
 
@@ -151,7 +177,7 @@ To leave a waitlist, open **My Shows**, open the show's row, tap the leave butto
 
 ## Section 5 — Track Your Entry
 
-> **Watch:** [How to track your entry (1 min 47 s)](https://youtu.be/pBGfCX3VTk4)
+> **Watch:** [Track Your Entry (2 min 59 s)](https://youtu.be/0RPgyrJiI_E)
 
 Go to **My Shows** in the navigation to see all your entries. The page is one column: a **Today** section for a show running today, then **Upcoming shows**, soonest first. Each upcoming show is one row with its dates and a status line. Tap a row to open it in place: each dog gets one line naming its classes and anything that needs attention, with a **Show page** link, the address or a **Directions** link, and the show's **Actions** menu. When you have only one upcoming show, its row opens by itself. Finished shows sit under **Past shows** at the bottom, folded to one line that says how many there were and how your dogs did at the latest one. Open it to see each finished show, and open a show to see your dogs' results there. On a phone, **My Dogs** is at the bottom of the page.
 
@@ -182,7 +208,7 @@ Under each show's name, one status line says where things stand: Paid, with how 
 
 ## Section 6 — See Your Place in the Run Order
 
-> **Watch before show day:** [Show day: find your run order and check in (1 min 13 s)](https://youtu.be/fqcUTN1DS2I) The video needs an internet connection.
+> **Watch before show day:** [Show Day Run Order and Check-In (3 min 15 s)](https://youtu.be/rGb8WP-eKAU) The video needs an internet connection.
 
 Before show day, open the show page (**Actions → View show page**) and choose the **My Entries** tab. Choose By day there to see **Where to be & when**: each of your classes by day, with the start time, your armband number, and your place. Each class has the same actions as when you list them by dog.
 
@@ -239,7 +265,7 @@ Once you check in, the class row reads **checked in** and the dog's card shows *
 
 ## Section 8 — View Your Results
 
-> **Watch:** [How to see your results (1 min 17 s)](https://youtu.be/QHuL0m1iJqw)
+> **Watch:** [See Your Results (3 min 30 s)](https://youtu.be/s0hyc3A2DsQ)
 
 After the class is scored and the secretary posts results, the class row on My Shows shows it. For a qualifying result, the row first shows a **New result** button. Tap it to reveal the result. After that, the row reads the result, such as Qualified, 0:38.50, 1st of 3, and a **Result card** button opens the card again. A result that did not qualify shows on the row straight away, with no button. A result reads **preliminary** until the judge initials it.
 
@@ -265,7 +291,7 @@ After a class's results are posted and one of your dogs places, My Shows and **Y
 
 ## Section 9 — Leave a Class: Withdraw or Pull
 
-> **Watch:** [How to leave a class: withdraw or pull (1 min 59 s)](https://youtu.be/lqv1wwdIDmM)
+> **Watch:** [Withdraw or Pull an Entry (3 min 36 s)](https://youtu.be/fw6e7EVlJgA)
 
 Leaving a class is one of two different acts, and the app records which one you chose:
 
@@ -276,7 +302,7 @@ The reasons a show accepts depend on its registry: AKC and UKC accept both; ASCA
 
 To leave a class:
 
-1. On **My Shows**, find the class on your dog's card, tap **Options**, then **Change or leave this class**, then **Pull or withdraw**.
+1. On **My Shows**, find the class on your dog's card, tap **Options**, then **Change or leave this class**, then **Pull or withdraw**. If you're on **Show page** as in the video, open **My Entries** and select the class to see **Change or leave this class** directly. Check your dog's name and the date before you continue.
 2. Choose **Withdraw** (and pick the reason) or **Pull**.
 3. Confirm with **Withdraw entry** or **Pull entry**. **Keep my entry** closes without changing anything.
 
@@ -293,9 +319,15 @@ Any refund returns the entry fee only. The service fee you paid at checkout is n
 
 ## Section 10 — Payments and Receipts
 
+> **Watch:** [Find or Print My Receipt (2 min 9 s)](https://youtu.be/qpgTOQX9S_I)
+
 Go to **My Payments** in the navigation. The **Amount due** section at the top shows what you still owe. Below it is every online entry payment you've made, newest first. Each row shows the date, show, description, amount, and status (Paid, Refunded, Failed, Cancelled, Pending or Processing).
 
-To print a receipt, use the **Receipt** link on the row — it opens **My Shows**, where the printable receipt lives with each entry. You can also open **Receipts** from a show's **Actions** menu on **My Shows**.
+After you pay online, myK9Show emails your receipt. To find it again, choose **Receipt** beside the payment. This opens **My Shows**.
+
+1. Select the show name. Beside **Show page**, tap the three dots on a phone or click **Actions** on a computer.
+2. Choose **Receipts** and select the entry you need. Scroll to the top of the receipt for the confirmation number.
+3. At the bottom of the receipt, choose the print option. Select your printer or save a PDF if your device offers that option.
 
 ---
 

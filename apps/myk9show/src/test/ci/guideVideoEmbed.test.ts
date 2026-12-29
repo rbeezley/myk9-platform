@@ -15,15 +15,15 @@ const guide = (name: string) =>
 describe('embedGuideVideos', () => {
   it('turns a Watch line into the player and keeps the link under it', () => {
     const html = embedGuideVideos(
-      '## Enter\n\n> **Watch:** [How to enter a show (1 min 24 s)](https://youtu.be/J2gw-w8I2gE)\n\nText.'
+      '## Enter\n\n> **Watch:** [Enter a Show (3 min 29 s)](https://youtu.be/OYdbnxXp3iI)\n\nText.'
     );
     expect(html).toBe(
       [
         '## Enter',
         '',
         '<figure class="guide-video">',
-        '<iframe src="https://www.youtube-nocookie.com/embed/J2gw-w8I2gE" title="How to enter a show" loading="lazy" allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>',
-        '<figcaption>Watch: <a href="https://youtu.be/J2gw-w8I2gE">How to enter a show (1 min 24 s)</a></figcaption>',
+        '<iframe src="https://www.youtube-nocookie.com/embed/OYdbnxXp3iI" title="Enter a Show" loading="lazy" allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>',
+        '<figcaption>Watch: <a href="https://youtu.be/OYdbnxXp3iI">Enter a Show (3 min 29 s)</a></figcaption>',
         '</figure>',
         '',
         'Text.',
@@ -55,18 +55,18 @@ describe('embedGuideVideos', () => {
   });
 
   it.each([
-    ['a link in a sentence', 'See [the video](https://youtu.be/J2gw-w8I2gE) for more.'],
+    ['a link in a sentence', 'See [the video](https://youtu.be/OYdbnxXp3iI) for more.'],
     ['a link that is not a video', '> **Watch:** [Guide](https://help.myk9show.com/guides)'],
-    ['another kind of note', '> **Tip:** [Video](https://youtu.be/J2gw-w8I2gE)'],
+    ['another kind of note', '> **Tip:** [Video](https://youtu.be/OYdbnxXp3iI)'],
     ['an id of the wrong length', '> **Watch:** [Video](https://youtu.be/short)'],
     ['a playlist', '[Playlist](https://www.youtube.com/playlist?list=PLf1-NSG71E4o)'],
-    ['a Watch line inside a list', '- > **Watch:** [Video](https://youtu.be/J2gw-w8I2gE)'],
-    ['a nested blockquote', '> > **Watch:** [Video](https://youtu.be/J2gw-w8I2gE)'],
-    ['an http link', '> **Watch:** [Video](http://youtu.be/J2gw-w8I2gE)'],
+    ['a Watch line inside a list', '- > **Watch:** [Video](https://youtu.be/OYdbnxXp3iI)'],
+    ['a nested blockquote', '> > **Watch:** [Video](https://youtu.be/OYdbnxXp3iI)'],
+    ['an http link', '> **Watch:** [Video](http://youtu.be/OYdbnxXp3iI)'],
     ['a clip link in a sentence', 'See [the clip](../videos/secretary-set-up-a-show.mp4).'],
     ['a clip outside docs/videos', '> **Watch:** [Clip](../screenshots/clip.mp4)'],
     ['a clip with a path in its name', '> **Watch:** [Clip](../videos/../x.mp4)'],
-    ['a title holding a bracket', '> **Watch:** [Video [new]](https://youtu.be/J2gw-w8I2gE)'],
+    ['a title holding a bracket', '> **Watch:** [Video [new]](https://youtu.be/OYdbnxXp3iI)'],
   ])('leaves %s as written', (_case, markdown) => {
     expect(embedGuideVideos(markdown)).toBe(markdown);
   });
@@ -94,13 +94,12 @@ describe('the guides carry each how-to video in its own section', () => {
     ['secretary-guide.md', '## 9 · Email your exhibitors', 'uyMa9jJRvGY'],
     ['secretary-guide.md', '## 12 · Print check-in sheets', 'oE4_EAOAz14'],
     ['secretary-guide.md', '## 13 · Print scoresheets', 'oE4_EAOAz14'],
-    ['exhibitor-guide.md', '## Section 1 — Find a Show', 'zOYfTAR1ALM'],
-    ['exhibitor-guide.md', '## Section 5 — Track Your Entry', 'pBGfCX3VTk4'],
-    ['exhibitor-guide.md', '## Section 2 — Create an Account', 'pXJmCfBGYBo'],
-    ['exhibitor-guide.md', '## Section 9 — Leave a Class: Withdraw or Pull', 'lqv1wwdIDmM'],
-    ['exhibitor-guide.md', '## Section 3 — Add Your Dog', '3LBeFqQrNGg'],
-    ['exhibitor-guide.md', '## Section 6 — See Your Place in the Run Order', 'fqcUTN1DS2I'],
-    ['exhibitor-guide.md', '## Section 8 — View Your Results', 'QHuL0m1iJqw'],
+    ['exhibitor-guide.md', '## Section 1 — Find a Show', 'EC3A-p0fKKA'],
+    ['exhibitor-guide.md', '## Section 5 — Track Your Entry', '0RPgyrJiI_E'],
+    ['exhibitor-guide.md', '## Section 9 — Leave a Class: Withdraw or Pull', 'fw6e7EVlJgA'],
+    ['exhibitor-guide.md', '## Section 3 — Add Your Dog', 'aJTnJVpCst4'],
+    ['exhibitor-guide.md', '## Section 6 — See Your Place in the Run Order', 'rGb8WP-eKAU'],
+    ['exhibitor-guide.md', '## Section 8 — View Your Results', 's0hyc3A2DsQ'],
     [
       'exhibitor-guide.md',
       '## Section 12 — Add a Club, Join One, or Ask for Secretary Access',
@@ -146,18 +145,29 @@ describe('the guides carry each how-to video in its own section', () => {
     expect(section.slice(0, section.indexOf('\n### '))).toContain('youtu.be/1d6sVXNVDak');
   });
 
-  // "Enter a Show" holds two videos: entering, and joining a waitlist under its own subheading.
-  it('exhibitor-guide.md, "## Section 4 — Enter a Show" holds the entry and waitlist videos', () => {
-    const section = sectionOf(guide('exhibitor-guide.md'), '## Section 4 — Enter a Show');
-    const split = section.indexOf('\n### Waitlists are free\n');
-    expect(split).toBeGreaterThan(-1);
-    const enter = section.slice(0, split);
-    const waitlist = section.slice(split);
-    expect(enter.match(/youtu\.be\//g)).toHaveLength(1);
-    expect(enter).toContain('youtu.be/J2gw-w8I2gE');
-    expect(waitlist.match(/youtu\.be\//g)).toHaveLength(1);
-    expect(waitlist).toContain('youtu.be/0P69_JYFTTA');
-    expect(embedGuideVideos(section).match(/<iframe /g)).toHaveLength(2);
+  it.each([
+    ['## What this guide covers', ['r0-2kpqiC1A']],
+    ['## Section 2 — Create an Account', ['3N-LrhOH7A4', '7D1r3RwrYDM']],
+    ['## Section 4 — Enter a Show', ['OYdbnxXp3iI', 'KOSBQGKS6go', 'EJcUHUFA2ds', '2nCfhMbN-vM']],
+    ['## Section 10 — Payments and Receipts', ['qpgTOQX9S_I']],
+  ] as const)('places the exhibitor videos in task order in %s', (heading, expected) => {
+    const section = sectionOf(guide('exhibitor-guide.md'), heading);
+    const html = embedGuideVideos(section);
+    const videos = [...html.matchAll(/youtube-nocookie\.com\/embed\/([\w-]+)/g)].map(
+      match => match[1]
+    );
+    expect(videos).toEqual(expected);
+  });
+
+  it.each([
+    ['### Reset your password', '7D1r3RwrYDM'],
+    ['### If you cannot select a class', 'KOSBQGKS6go'],
+    ['### If you entered the wrong class', 'EJcUHUFA2ds'],
+    ['### Waitlists are free', '2nCfhMbN-vM'],
+  ])('keeps the support video beside its instructions in %s', (heading, id) => {
+    const section = sectionOf(guide('exhibitor-guide.md'), heading).trimStart().split('\n### ')[0];
+    expect(section).toContain(`youtu.be/${id}`);
+    expect(embedGuideVideos(section).match(/<iframe /g)).toHaveLength(1);
   });
 
   // A video about show day cannot play at a ring with no internet, so its own Watch line says so.
@@ -165,7 +175,7 @@ describe('the guides carry each how-to video in its own section', () => {
     ['judge-steward-quickstart.md', 'p9M9B5H0MFs'],
     ['judge-steward-quickstart.md', 'CsHZN1TiX-A'],
     ['judge-steward-quickstart.md', '9Ye1rObsRRo'],
-    ['exhibitor-guide.md', 'fqcUTN1DS2I'],
+    ['exhibitor-guide.md', 'rGb8WP-eKAU'],
   ])('%s marks the %s video for before show day', (file, id) => {
     const line = guide(file)
       .split('\n')
@@ -178,7 +188,7 @@ describe('the guides carry each how-to video in its own section', () => {
   it.each([
     ['secretary-guide.md', 'BsFynPKdU7o'],
     ['judge-steward-quickstart.md', 'ArI51_l_2pg'],
-    ['exhibitor-guide.md', 'oPArgY21hw4'],
+    ['exhibitor-guide.md', 'wgYrtroHLEA'],
     ['club-admin-guide.md', 'dW_Qd-ETZQg'],
   ])('%s opens with its overview video', (file, id) => {
     const markdown = guide(file);

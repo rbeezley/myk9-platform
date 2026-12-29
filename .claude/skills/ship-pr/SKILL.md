@@ -175,9 +175,9 @@ pnpm qa:phone-walk --pr $PR_NUMBER
 the walk (`ringsidePhoneWalk.spec.ts`, the `Phone-width ringside walk` step of the `proof` job
 of "Isolated scoring and paperwork verification") must be green on the PR head before a clean `Review gate:`
 line exists for it. The verdict is that step's own conclusion, so an unrelated spec failing in
-the same job does not hold the gate (do not re-run the job for it); a failing walk does. That
-workflow is not a required check, so nothing else stops a red
-walk from merging.
+the same job does not hold the gate (do not re-run the job for it); a failing walk does. The
+`proof` job is also a required check on `main` (MYK9-3773), so any red step in it blocks the
+merge itself.
 
 You do not have to remember this step: `scripts/qa/post-review-gate.sh` runs the
 command itself before every clean post, for every tier (`none`, `adversarial`,

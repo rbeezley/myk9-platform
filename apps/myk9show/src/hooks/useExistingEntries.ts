@@ -8,6 +8,12 @@ import {
   strongestClassReEntryBlock,
   type ClassReEntryBlock,
 } from '@/services/entryDisplay/classReEntry';
+import { entryHoldsDogInClass } from '@/utils/changeClassTargets';
+import {
+  readDeviceEntries,
+  type DeviceEntries,
+  type ExistingEntryRow,
+} from './existingEntriesDeviceRead';
 
 interface ExistingEntry {
   dogId: string;
@@ -21,62 +27,28 @@ interface ExistingEntry {
   handler?: string;
 }
 
-interface ExistingEntryRow {
-  id: string;
-  dog_id: string | null;
-  class_id: string | null;
-  registration_id: string | null;
-  entry_status: string | null;
-  check_in_status: string | null;
-  payment_status: string | null;
-  handler_id: string | null;
-  handler: string | null;
-}
+const liveRows = (saved: DeviceEntries | null) => saved?.rows.filter(row => !row.deleted) ?? [];
 
 export function useExistingEntries(showId: string) {
   const allRegistrations = useShowRegistrationStore(state => state.registrations);
-  const [serverEntries, setServerEntries] = useState<ExistingEntry[]>([]);
+  const [savedEntries, setSavedEntries] = useState<ExistingEntry[]>([]);
   // Ended rows (withdrawn, pulled, ...) by `dogId:classId`. They do not count as
   // "already entered", but the same rule that removes them from the cart keeps
   // the class step from offering them again (MYK9-982).
-  const [serverEndedBlocks, setServerEndedBlocks] = useState<Map<string, ClassReEntryBlock>>(
-    () => new Map()
-  );
+  const [endedBlocks, setEndedBlocks] = useState<Map<string, ClassReEntryBlock>>(() => new Map());
+  // `dogId:classId` pairs the server's one-entry-per-class rule still counts (completed and moved
+  // rows included), which staff cannot add over either (MYK9-3726).
+  const [heldPairs, setHeldPairs] = useState<ReadonlySet<string>>(() => new Set<string>());
+  // Neither copy could give a whole answer: the steps say so instead of showing "not entered".
+  const [unverified, setUnverified] = useState(false);
 
   useEffect(() => {
     let isActive = true;
 
-    const loadServerEntries = async () => {
-      if (!showId) {
-        setServerEntries([]);
-        setServerEndedBlocks(new Map());
-        return;
-      }
-
-      const { data, error } = await supabase
-        .from('entries')
-        .select(
-          'id, dog_id, class_id, registration_id, entry_status, check_in_status, payment_status, handler_id, handler'
-        )
-        .eq('show_id', showId)
-        .is('deleted_at', null);
-
-      if (!isActive) return;
-
-      if (error) {
-        logger.warn(
-          'Error loading existing entries for class selection',
-          'registration',
-          { showId },
-          error
-        );
-        setServerEntries([]);
-        setServerEndedBlocks(new Map());
-        return;
-      }
-
-      const rows = ((data || []) as ExistingEntryRow[]).filter(
-        entry => entry.dog_id && entry.class_id
+    const applyRows = (all: readonly ExistingEntryRow[]) => {
+      const rows = all.filter(entry => entry.dog_id && entry.class_id);
+      setHeldPairs(
+        new Set(rows.filter(entryHoldsDogInClass).map(row => `${row.dog_id}:${row.class_id}`))
       );
       const endedByPair = new Map<string, ClassReEntryBlock[]>();
       for (const entry of rows) {
@@ -85,7 +57,7 @@ export function useExistingEntries(showId: string) {
         const key = `${entry.dog_id}:${entry.class_id}`;
         endedByPair.set(key, [...(endedByPair.get(key) ?? []), block]);
       }
-      setServerEndedBlocks(
+      setEndedBlocks(
         new Map(
           [...endedByPair].flatMap(([key, blocks]) => {
             const strongest = strongestClassReEntryBlock(blocks);
@@ -94,7 +66,7 @@ export function useExistingEntries(showId: string) {
         )
       );
 
-      setServerEntries(
+      setSavedEntries(
         rows
           .filter(
             entry => getClassReEntryBlock(entry.entry_status, entry.check_in_status) === 'entered'
@@ -112,7 +84,55 @@ export function useExistingEntries(showId: string) {
       );
     };
 
-    void loadServerEntries();
+    const loadEntries = async () => {
+      if (!showId) {
+        applyRows([]);
+        setUnverified(false);
+        return;
+      }
+
+      // The saved copy answers first: with no connection the server read fails or hangs.
+      let answered = false;
+      const device = readDeviceEntries(showId);
+      void device.then(saved => {
+        if (isActive && !answered && saved) applyRows(liveRows(saved));
+      });
+
+      const { data, error } = await supabase
+        .from('entries')
+        .select(
+          'id, dog_id, class_id, registration_id, entry_status, check_in_status, payment_status, handler_id, handler'
+        )
+        .eq('show_id', showId)
+        .is('deleted_at', null);
+      answered = true;
+      const saved = await device;
+      if (!isActive) return;
+
+      if (error) {
+        logger.warn(
+          'Error loading existing entries for class selection',
+          'registration',
+          { showId },
+          error
+        );
+        applyRows(liveRows(saved));
+        setUnverified(!saved?.complete);
+        return;
+      }
+
+      // An entry not sent yet is missing from (or stale in) the server's answer.
+      const byId = new Map(((data || []) as ExistingEntryRow[]).map(row => [row.id, row]));
+      for (const row of saved?.rows ?? []) {
+        if (!row.unsent) continue;
+        if (row.deleted) byId.delete(row.id);
+        else byId.set(row.id, row);
+      }
+      applyRows([...byId.values()]);
+      setUnverified(false);
+    };
+
+    void loadEntries();
 
     return () => {
       isActive = false;
@@ -145,7 +165,7 @@ export function useExistingEntries(showId: string) {
     });
 
     const keys = new Set(entries.map(entry => `${entry.dogId}:${entry.classId}`));
-    for (const entry of serverEntries) {
+    for (const entry of savedEntries) {
       const key = `${entry.dogId}:${entry.classId}`;
       if (!keys.has(key)) {
         entries.push(entry);
@@ -154,7 +174,7 @@ export function useExistingEntries(showId: string) {
     }
 
     return entries;
-  }, [showId, allRegistrations, serverEntries]);
+  }, [showId, allRegistrations, savedEntries]);
 
   const checkIfDogEnteredInClass = (dogId: string, classId: string): boolean => {
     return existingEntries.some(entry => entry.dogId === dogId && entry.classId === classId);
@@ -170,8 +190,14 @@ export function useExistingEntries(showId: string) {
    */
   const getReEntryBlockReason = (dogId: string, classId: string): string | null => {
     if (checkIfDogEnteredInClass(dogId, classId)) return null;
-    const block = serverEndedBlocks.get(`${dogId}:${classId}`);
+    const block = endedBlocks.get(`${dogId}:${classId}`);
     return block ? classReEntryReason(block) : null;
+  };
+
+  /** For show staff, who may re-add a withdrawn dog: only a row that still holds the class. */
+  const getStaffBlockReason = (dogId: string, classId: string): string | null => {
+    if (checkIfDogEnteredInClass(dogId, classId)) return null;
+    return heldPairs.has(`${dogId}:${classId}`) ? classReEntryReason('unavailable') : null;
   };
 
   const getEntriesForDog = (dogId: string): ExistingEntry[] => {
@@ -184,5 +210,7 @@ export function useExistingEntries(showId: string) {
     getExistingEntry,
     getEntriesForDog,
     getReEntryBlockReason,
+    getStaffBlockReason,
+    unverified,
   };
 }

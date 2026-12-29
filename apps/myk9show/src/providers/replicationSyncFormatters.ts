@@ -134,11 +134,24 @@ function actionLabel(operation: string | undefined): string {
   return OPERATION_LABELS[operation.toUpperCase()] ?? 'save';
 }
 
+/** Every refusal here hit the server's one-live-entry-per-dog-per-class index. */
+function isDuplicateEntryRefusal(mutations: SyncFailedEventDetail['mutations']): boolean {
+  return (
+    mutations.length > 0 &&
+    mutations.every(mutation => mutation.error?.includes('entries_dog_class_unique_idx'))
+  );
+}
+
 export function formatSyncFailureToast(detail: SyncFailedEventDetail): string {
   const classJudgeRefusal = formatClassJudgeRefusal(detail.mutations);
   if (classJudgeRefusal) return classJudgeRefusal;
   if (hasPermanentScoreAuthorizationFailure(detail)) {
     return "Score not saved. You're not authorized to score this class. Get a judge passcode or ask the secretary to fix access, then retry.";
+  }
+
+  // MYK9-3726: Try again can never succeed, and the refused entry may carry the only record of money.
+  if (isDuplicateEntryRefusal(detail.mutations)) {
+    return 'This dog is already entered in that class, so the second entry was not added. Discard it. If you took cash or a check for it, write that down first: discarding removes the record.';
   }
 
   const first = detail.mutations[0];
@@ -210,6 +223,7 @@ const QUEUE_PREFIX_PATTERN = /^(?:non-retryable error|max retries exceeded):\s*/
 export function formatSyncFailureReason(detail: SyncFailedEventDetail): string | undefined {
   // The headline already says it all; a "Reason:" line would repeat the server's sentence.
   if (formatClassJudgeRefusal(detail.mutations)) return undefined;
+  if (isDuplicateEntryRefusal(detail.mutations)) return undefined;
   const first = detail.mutations.find(mutation => mutation.error?.trim());
   const error = first?.error?.trim().replace(QUEUE_PREFIX_PATTERN, '');
   if (!first || !error) return undefined;

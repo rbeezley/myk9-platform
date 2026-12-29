@@ -10,6 +10,7 @@ import { useTrialStore } from '@/store/trialStore';
 import { useEntryWindowTimezone } from '@/hooks/useEntryWindowTimezone';
 import { useClassStoreCompat } from '@/hooks/useClassStoreCompat';
 import { useExistingEntries } from '@/hooks/useExistingEntries';
+import { ExistingEntriesUnverifiedNotice } from './ExistingEntriesUnverifiedNotice';
 import { useListAndDrawHolds } from '@/hooks/useListAndDrawHolds';
 import { useCartStore, useCartItems } from '@/store/cartStore';
 import type { EnsureCartResult } from '@/store/cartStore.types';
@@ -138,8 +139,8 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
   const addItem = useCartStore(state => state.addItem);
   const removeItem = useCartStore(state => state.removeItem);
 
-  const { existingEntries, getExistingEntry, getEntriesForDog, getReEntryBlockReason } =
-    useExistingEntries(showId);
+  const existing = useExistingEntries(showId);
+  const { existingEntries, getExistingEntry, getEntriesForDog, getReEntryBlockReason } = existing;
   const isWaitingOrDrawn = useListAndDrawHolds(selectedDogs);
   const { classes: availabilityClasses, isLoading: availabilityLoading } =
     useClassAvailability(showId);
@@ -467,6 +468,7 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
     secretaryContact: show?.clubEmail,
     getExistingEntry,
     getReEntryBlockReason,
+    getStaffBlockReason: existing.getStaffBlockReason,
   });
   // Trials that list classes; "Apply to all" and "Same as previous" walk these in order.
   const copyableTrialIds = showTrials
@@ -578,6 +580,8 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
           [...availabilityMap.values()].some(cls => cls.isFull && cls.allowsWaitlist !== false) && (
             <WaitlistFreeNote />
           )}
+
+        <ExistingEntriesUnverifiedNotice unverified={existing.unverified} />
 
         <JudgeNamesNotice
           unavailable={judges.settled && hasUnreadJudge(classesByTrialElement, judges.judgeOf)}

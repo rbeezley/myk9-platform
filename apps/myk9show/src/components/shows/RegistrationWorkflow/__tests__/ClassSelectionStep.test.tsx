@@ -897,6 +897,18 @@ describe('ClassSelectionStep — add-only entry actions (6.4)', () => {
     setupAddOnlyMocks();
   });
 
+  it('says so when the existing entries could not be checked (MYK9-3726)', async () => {
+    mockUseExistingEntries.mockReturnValue({
+      getExistingEntry: vi.fn(),
+      getEntriesForDog: vi.fn(() => []),
+      getReEntryBlockReason: vi.fn(() => null),
+      unverified: true,
+    });
+    renderAddOnlyStep();
+
+    expect(await screen.findByTestId('existing-entries-unverified')).toBeInTheDocument();
+  });
+
   it('(a) renders the already-entered class as a disabled checkbox labeled "Already entered"', async () => {
     renderAddOnlyStep();
 

@@ -149,6 +149,29 @@ SELECT pg_temp.expect('exhibitor may not re-enter after a move',
 SELECT pg_temp.expect('staff may re-enter a declined entry', pg_temp.verdict(2, 'organizer'), 'available');
 SELECT pg_temp.expect('staff may re-enter after a move', pg_temp.verdict(3, 'organizer'), 'available');
 
+-- A stale selection that asks for the wait list is told why, not "class is full".
+RESET ROLE;
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000003749022', true);
+SELECT set_config('request.jwt.claims',
+  '{"sub":"00000000-0000-0000-0000-000003749022","role":"authenticated","app_metadata":{}}', true);
+DO $$
+BEGIN
+  PERFORM public.add_to_waitlist(
+    '00000000-0000-0000-0000-000003749302',
+    (SELECT id FROM public.exhibitor_profiles
+      WHERE person_id = '00000000-0000-0000-0000-000003749012'),
+    '00000000-0000-0000-0000-000003749401', NULL, NULL, 'online');
+  RAISE EXCEPTION 'FAIL the waitlist took a declined entry';
+EXCEPTION WHEN insufficient_privilege THEN
+  IF SQLERRM NOT LIKE '%after the entry was declined or moved%' THEN
+    RAISE EXCEPTION 'FAIL waitlist message: %', SQLERRM;
+  END IF;
+  RAISE NOTICE 'PASS the waitlist says why';
+END $$;
+RESET ROLE;
+SET LOCAL ROLE service_role;
+
 -- The index: the three dead rows free the class, a live one still does not.
 SELECT pg_temp.expect('new entry beside promotion-expired', pg_temp.try_put(11, 1, 1, 'confirmed'), 'ok');
 SELECT pg_temp.expect('new entry beside not_accepted', pg_temp.try_put(12, 1, 2, 'confirmed'), 'ok');

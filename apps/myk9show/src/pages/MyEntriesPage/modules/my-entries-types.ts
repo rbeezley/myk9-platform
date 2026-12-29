@@ -47,6 +47,8 @@ export interface EntryClass {
    * (`hideOffersShownOnWaitlistCards`, MYK9-2811).
    */
   isOpenWaitlistOffer?: boolean | undefined;
+  /** The row of a wait-list offer that ran out: it no longer holds the class (MYK9-3749). */
+  isLapsedOffer?: boolean | undefined;
   name: string;
   number: string;
   fee: number;

@@ -122,4 +122,26 @@ describe('withdrawn re-entry in the cart (MYK9-982)', () => {
       expect(useCartStore.getState().droppedClosedClassItems).toEqual([]);
     }
   );
+
+  // MYK9-3749: an ended row no longer stops a live one being added beside it.
+  it.each(['promotion-expired', 'not_accepted', 'moved', 'withdrawn'])(
+    'drops a saved line when a live entry sits beside an unpaid %s row',
+    async status => {
+      seed([
+        entryRow({ entry_status: status, payment_status: 'pending' }),
+        entryRow({ entry_status: 'confirmed', payment_status: 'paid' }),
+      ]);
+      await useCartStore.getState().loadActiveCart('exhibitor-1');
+      expect(useCartStore.getState().droppedClosedClassItems.map(i => i.reason)).toEqual([
+        'Already entered',
+      ]);
+    }
+  );
+
+  it('drops a saved line for a declined entry that was never paid', async () => {
+    seed([entryRow({ entry_status: 'not_accepted', payment_status: 'pending' })]);
+    await useCartStore.getState().loadActiveCart('exhibitor-1');
+    expect(useCartStore.getState().droppedClosedClassItems).toHaveLength(1);
+  });
+
 });

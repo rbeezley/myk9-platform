@@ -6,6 +6,7 @@ import {
   strongestClassReEntryBlock,
   type BlockingReEntry,
 } from '@/services/entryDisplay/classReEntry';
+import { entryHoldsDogInClass } from '@/utils/changeClassTargets';
 import { dropItemsInClosedClasses, type ClosedClassDropResult } from './cartStore.classClosure';
 import type { CartItemWithDetails, DroppedCartItem } from './cartStore.types';
 
@@ -76,7 +77,16 @@ export async function reconcileCartItemsAgainstExistingEntries({
     // A pending-payment entry is the money-bearing row of a Finish Payment
     // line (a moved-up source included, see RECOVERABLE_ENTRY_STATUSES). That
     // keep rule is independent of re-entry classification.
-    if (matches.some(entry => entry.payment_status === 'pending')) continue;
+    // MYK9-3749: an ended row can now sit beside a live one, so the live rows
+    // decide; with none, a declined or lapsed offer is nobody's payment.
+    const live = matches.filter(entryHoldsDogInClass);
+    const payable = live.length
+      ? live
+      : matches.filter(
+          entry =>
+            entry.entry_status !== 'not_accepted' && entry.entry_status !== 'promotion-expired'
+        );
+    if (payable.some(entry => entry.payment_status === 'pending')) continue;
 
     const strongest = strongestClassReEntryBlock(
       matches.map(entry => getClassReEntryBlock(entry.entry_status, entry.check_in_status))

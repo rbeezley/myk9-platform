@@ -326,6 +326,7 @@ export function useMyEntriesData({
         entryStatus: mapEntryStatus(entry.entry_status as string),
         entryStatusKind,
         isOpenWaitlistOffer: isOpenWaitlistOfferEntry(rawEntryStatus),
+        isLapsedOffer: rawEntryStatus === 'promotion-expired',
         classId: classData?.id,
         // Money flows through even when the class join hasn't replicated yet,
         // but class-scoped actions (check-in) must not — see EntryClass.unresolved.

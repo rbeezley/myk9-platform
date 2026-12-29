@@ -98,7 +98,11 @@ phone_list = phonebar("Timer table","Test 1 · Block 2 · 8 run, 16 waiting") + 
 <div class="lab">Waiting to run · 16</div>{waiting(True).split('<div class="row ',2)[0]}{''.join('<div class="row '+p for p in waiting(True).split('<div class="row ')[2:])}
 <div class="lab">Run · newest first</div>{row(14,"Biscuit","Beagle",done("8.14","25.13","37.70"))}{ran()}</div>"""
 
-phone_entry = phonebar("Enter time","Test 1 · Block 2") + f'<div style="padding:14px 14px">{entry()}</div>'
+top = entry().split('<div class="pad">')[0]
+rest = '<div class="alt" style="margin-top:0"><div>Other result</div></div><div class="link" style="margin-top:8px">Timer missed? Enter two stopwatch times</div>'
+def key(d, l=""): return f'<div style="height:50px;background:#fff;border-radius:6px;box-shadow:0 1px 0 #898c92;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:25px;line-height:25px">{d}<small style="font-size:10px;letter-spacing:2px;line-height:11px">{l}</small></div>'
+native = "".join(key(d, l) for d, l in zip("123456789", ["", "ABC", "DEF", "GHI", "JKL", "MNO", "PQRS", "TUV", "WXYZ"])) + "<div></div>" + key("0") + '<div style="display:flex;align-items:center;justify-content:center;font-size:15px;color:#181411">delete</div>'
+phone_entry = phonebar("Enter time","Test 1 · Block 2") + f'<div style="padding:12px 14px">{top}{rest}</div><div style="position:absolute;left:0;bottom:0;width:390px;background:#d1d4da"><div style="background:#faf7f2;padding:0 14px 10px;border-bottom:1px solid #cfc4ae"><div class="save" style="margin-top:0">Save 8.14 for #14 Biscuit</div></div><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:8px 6px 26px;font-family:system-ui,sans-serif">{native}</div></div>'
 
 (out/"tablet.html").write_text(page(tablet,1180,820))
 (out/"phone-list.html").write_text(page(phone_list,390,844))

@@ -51,13 +51,19 @@ import {
   type Scope,
 } from './withdrawalPolicyCardData';
 import { useStagedCard } from '@/components/panels/edit/stagedCards';
+import { useReportDirty } from '@/hooks/useReportDirty';
 
 interface WithdrawalPolicyCardProps {
   scope: Scope;
   entityId: string;
+  onDirtyChange?: ((dirty: boolean) => void) | undefined;
 }
 
-export function WithdrawalPolicyCard({ scope, entityId }: WithdrawalPolicyCardProps) {
+export function WithdrawalPolicyCard({
+  scope,
+  entityId,
+  onDirtyChange,
+}: WithdrawalPolicyCardProps) {
   const queryClient = useQueryClient();
   const { data, isLoading, isError } = useQuery({
     queryKey: ['withdrawal-policy', scope, entityId],
@@ -98,8 +104,10 @@ export function WithdrawalPolicyCard({ scope, entityId }: WithdrawalPolicyCardPr
   const written = (value: FormState) =>
     JSON.stringify(buildPayload(scope, value, inheritance).update);
   // MYK9-3697: inside Edit show the one Save Changes writes this; the club page keeps its button.
+  const dirty = touched && (!saved || written(form) !== written(saved));
+  useReportDirty(dirty, onDirtyChange);
   const { cardRef, inPanel } = useStagedCard({
-    dirty: touched && (!saved || written(form) !== written(saved)),
+    dirty,
     label: 'Withdrawal Refund Policy',
     // With nothing loaded, writing this form would blank a declared policy (see below).
     problem: isError || !data ? 'The current policy has not loaded.' : null,

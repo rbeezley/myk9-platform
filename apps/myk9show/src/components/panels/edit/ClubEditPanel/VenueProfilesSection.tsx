@@ -22,6 +22,7 @@ import {
   useUpdateVenueProfile,
 } from '@/hooks/queries/useClubVenueProfiles';
 import type { ClubVenueProfile } from '@/types/premium-types';
+import { useReportDirty } from '@/hooks/useReportDirty';
 import { ContactListEditor } from './ContactListEditor';
 import { cleanContacts, venueDraftProblem } from './venueContacts';
 
@@ -45,6 +46,7 @@ const orNull = (value: string): string | null => (value.trim() === '' ? null : v
 
 interface Props {
   clubId: string;
+  onDirtyChange?: ((dirty: boolean) => void) | undefined;
 }
 
 /**
@@ -52,7 +54,7 @@ interface Props {
  * A show's premium reads the profile whose name matches the show's venue name, so moving a show to another
  * venue changes what the premium prints without touching the club template.
  */
-export function VenueProfilesSection({ clubId }: Props) {
+export function VenueProfilesSection({ clubId, onDirtyChange }: Props) {
   const { data: profiles = [], isLoading, isError } = useClubVenueProfiles(clubId);
   const createMutation = useCreateVenueProfile(clubId);
   const updateMutation = useUpdateVenueProfile(clubId);
@@ -61,8 +63,10 @@ export function VenueProfilesSection({ clubId }: Props) {
   const [editing, setEditing] = useState<ClubVenueProfile | null>(null);
   const [creating, setCreating] = useState(false);
   const [form, setForm] = useState<Draft>(blankDraft(clubId));
+  const [opened, setOpened] = useState<Draft>(form);
 
   const open = editing !== null || creating;
+  useReportDirty(open && JSON.stringify(form) !== JSON.stringify(opened), onDirtyChange);
   const failed = createMutation.isError || updateMutation.isError;
   // A save in flight owns the form: nothing else may open or change until it finishes, so its completion
   // can never close a newer draft.
@@ -71,7 +75,9 @@ export function VenueProfilesSection({ clubId }: Props) {
 
   function openCreate() {
     setProblem(null);
-    setForm(blankDraft(clubId));
+    const draft = blankDraft(clubId);
+    setForm(draft);
+    setOpened(draft);
     setEditing(null);
     setCreating(true);
   }
@@ -92,6 +98,7 @@ export function VenueProfilesSection({ clubId }: Props) {
       directions: profile.directions,
     };
     setForm(draft);
+    setOpened(draft);
     setEditing(profile);
     setCreating(false);
   }

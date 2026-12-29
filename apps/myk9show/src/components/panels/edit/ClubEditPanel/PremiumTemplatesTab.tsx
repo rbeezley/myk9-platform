@@ -33,10 +33,12 @@ import {
   SUGGESTED_AKC_AWARDS,
   SUGGESTED_AKC_NOTICES,
 } from '@/features/premium/premiumSuggestedWording';
+import { useReportDirty } from '@/hooks/useReportDirty';
 
 interface Props {
   clubId: string;
   onClose: (() => void) | undefined;
+  onDirtyChange?: ((dirty: boolean) => void) | undefined;
 }
 
 const FIELD_LABELS: Record<string, string> = {
@@ -48,7 +50,7 @@ const FIELD_LABELS: Record<string, string> = {
   style: 'Style',
 };
 
-export function PremiumTemplatesTab({ clubId, onClose }: Props) {
+export function PremiumTemplatesTab({ clubId, onClose, onDirtyChange }: Props) {
   const { data: templates = [], isLoading } = useClubPremiumTemplates(clubId);
   const { data: recentGens = [] } = useRecentPremiumGenerations(clubId);
   const createMutation = useCreatePremiumTemplate(clubId);
@@ -78,15 +80,21 @@ export function PremiumTemplatesTab({ clubId, onClose }: Props) {
     rvHookupNotes: null,
   };
   const [form, setForm] = useState(blank);
+  const [opened, setOpened] = useState(blank);
+  useReportDirty(
+    (creating || editing !== null) && JSON.stringify(form) !== JSON.stringify(opened),
+    onDirtyChange
+  );
 
   function openCreate() {
     setForm(blank);
+    setOpened(blank);
     setCreating(true);
     setEditing(null);
   }
 
   function openEdit(t: ClubPremiumTemplate) {
-    setForm({
+    const draft = {
       clubId: t.clubId,
       name: t.name,
       trialType: t.trialType,
@@ -102,7 +110,9 @@ export function PremiumTemplatesTab({ clubId, onClose }: Props) {
       additionalNotes: t.additionalNotes,
       limitedMobilityNotes: t.limitedMobilityNotes,
       rvHookupNotes: t.rvHookupNotes,
-    });
+    };
+    setForm(draft);
+    setOpened(draft);
     setEditing(t);
     setCreating(false);
   }

@@ -114,4 +114,58 @@ test.describe('Club-admin membership + staffing journey', () => {
       timeout: 20_000,
     });
   });
+
+  // MYK9-3740: the refund policy and venue forms save with their own buttons. Their typing survives
+  // a tab change, and the panel asks before closing over it. Nothing here writes.
+  for (const viewport of [
+    { width: 375, height: 812 },
+    { width: 820, height: 900 },
+    { width: 1440, height: 900 },
+  ]) {
+    test(`Edit club keeps unsaved section typing across tabs at ${viewport.width}px`, async ({
+      page,
+    }) => {
+      test.slow();
+      await page.setViewportSize(viewport);
+      await signInAsAdmin(page, '/club-admin/members');
+      // An admin of several clubs is asked which one first.
+      const members = page.getByRole('heading', { name: /members$/i, level: 2 });
+      const chooser = page.getByText(/Choose which club/);
+      await expect(members.or(chooser)).toBeVisible({ timeout: 20_000 });
+      if (await chooser.isVisible())
+        await page.getByRole('main').getByRole('button').first().click();
+      await expect(page).toHaveURL(/\/clubs\/[^/?]+\?/, { timeout: 20_000 });
+      // The club page's own link into Edit club (MYK9-3484); it opens on the Premium tab.
+      const editUrl = `${new URL(page.url()).pathname}?edit=venues`;
+      await page.goto(editUrl);
+      await page.getByRole('tab', { name: /Basic/ }).click();
+
+      const notes = page.getByLabel('Policy notes (optional)');
+      await expect(page.getByRole('button', { name: 'Save policy' })).toBeEnabled({
+        timeout: 20_000,
+      });
+      const savedNotes = await notes.inputValue();
+      await notes.fill('TEST draft');
+      await page.getByRole('tab', { name: /Contact/ }).click();
+      await page.getByRole('tab', { name: /Basic/ }).click();
+      await expect(notes).toHaveValue('TEST draft');
+      await expect(page.getByTestId('edit-panel-save-blocked')).toContainText('Save policy');
+
+      await page.getByRole('tab', { name: /Premium/ }).click();
+      await page.getByRole('button', { name: 'New Venue' }).click();
+      await page.getByLabel('Venue name').fill('Draft venue');
+      await page.getByRole('tab', { name: /Contact/ }).click();
+      await page.getByRole('tab', { name: /Premium/ }).click();
+      await expect(page.getByLabel('Venue name')).toHaveValue('Draft venue');
+      await expect(page.getByTestId('edit-panel-save-blocked')).toContainText('Save venue');
+      await expect(page.getByRole('button', { name: 'Save Changes' })).toBeDisabled();
+
+      await page.getByRole('button', { name: 'Cancel', exact: true }).last().click();
+      await page.getByRole('button', { name: /Discard/ }).click();
+
+      await page.goto(editUrl);
+      await page.getByRole('tab', { name: /Basic/ }).click();
+      await expect(notes).toHaveValue(savedNotes, { timeout: 20_000 });
+    });
+  }
 });

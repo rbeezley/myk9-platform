@@ -489,13 +489,18 @@ describe('generateResetLinkHandler: unconfirmed sign-up not yet linked (MYK9-375
     const { supabase, generateLink, getUserById } = makeSupabase({
       targetPerson: { auth_user_id: null },
       pendingSignUp: 'auth-pending',
+      identityUser: {
+        id: 'auth-pending',
+        email: 'pending@example.test',
+        email_confirmed_at: null,
+      },
     });
     const { deps } = makeDeps();
 
     await expect(invoke(supabase, deps)).resolves.toMatchObject({ outcome: 'sent' });
     expect(getUserById).toHaveBeenCalledWith('auth-pending');
     expect(generateLink).toHaveBeenCalledWith(
-      expect.objectContaining({ type: 'recovery', email: CONFIRMED.email })
+      expect.objectContaining({ type: 'recovery', email: 'pending@example.test' })
     );
   });
 });

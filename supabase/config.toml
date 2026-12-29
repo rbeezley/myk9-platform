@@ -35,7 +35,9 @@ enable_signup = true
 [auth.email]
 enabled = true
 double_confirm_changes = true
-enable_confirmations = false
+# MYK9-3754: hosted requires confirmation, and attaching a sign-up to an existing
+# person relies on it. Keep this true so a config push can never turn it off.
+enable_confirmations = true
 # MYK9-1208: a password change from a session signed in more than 24 hours ago needs the
 # nonce emailed by reauthenticate(). Hosted: Dashboard > Authentication > Providers > Email >
 # "Secure password change" (security_update_password_require_reauthentication).

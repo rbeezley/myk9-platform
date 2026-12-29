@@ -52,6 +52,15 @@ select pg_temp.check_that('only service_role may look a pending sign-up up',
   and not has_function_privilege('authenticated', 'public.pending_sign_up_for_person(uuid)', 'EXECUTE')
   and not has_function_privilege('anon', 'public.pending_sign_up_for_person(uuid)', 'EXECUTE'));
 
+-- A removed person's pending sign-up is still found, so a purge can take it.
+update public.people set deleted_at = now()
+ where id = '00000000-0000-0000-0000-000037540011';
+select pg_temp.check_that('a removed person''s pending sign-up is still found',
+  public.pending_sign_up_for_person('00000000-0000-0000-0000-000037540011')
+    = '00000000-0000-0000-0000-000037540101');
+update public.people set deleted_at = null
+ where id = '00000000-0000-0000-0000-000037540011';
+
 -- Confirmation links it, keeping the name and phone on file.
 update auth.users set email_confirmed_at = now()
  where id = '00000000-0000-0000-0000-000037540101';

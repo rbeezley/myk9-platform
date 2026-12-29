@@ -12,8 +12,12 @@
 --   * a sign-up that matches nobody creates its person at once, as before;
 --   * an admin invitation links at once, as before (see the invite trigger);
 --   * when a person is linked, the name and phone already on file are kept;
---   * until then, site-admin screens and functions still find the pending
---     sign-up by email (pending_sign_up_for_person).
+--   * until then, the site-admin status read, invite, password reset and
+--     permanent delete still find the pending sign-up by email
+--     (pending_sign_up_for_person).
+--
+-- This rests on the hosted project requiring email confirmation: with it off,
+-- GoTrue stamps email_confirmed_at without any proof.
 --
 -- GoTrue sets email_confirmed_at with an UPDATE after the INSERT on every path
 -- (email link, Google, autoconfirm, admin createUser), so the confirmation
@@ -236,7 +240,11 @@ as $function$
     JOIN auth.users u ON lower(u.email) = lower(p.email)
    WHERE p.id = p_person_id
      AND p.auth_user_id IS NULL
-     AND p.deleted_at IS NULL
+     -- A removed person can still be purged; a live one with the same address
+     -- owns the sign-up.
+     AND (p.deleted_at IS NULL
+          OR NOT EXISTS (SELECT 1 FROM public.people live
+                          WHERE live.deleted_at IS NULL AND lower(live.email) = lower(p.email)))
      AND u.email_confirmed_at IS NULL
      AND u.is_anonymous IS NOT TRUE
      AND NOT EXISTS (SELECT 1 FROM public.people linked WHERE linked.auth_user_id = u.id)

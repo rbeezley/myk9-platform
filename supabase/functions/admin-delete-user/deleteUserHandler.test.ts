@@ -42,6 +42,9 @@ interface MockOptions {
   authDeleteError?: unknown;
   softDeleteError?: unknown;
   alertError?: { code?: string; message: string } | null;
+  /** The unconfirmed sign-up found for an unlinked person (MYK9-3754). */
+  pendingSignUp?: string | null;
+  pendingError?: unknown;
 }
 
 function makeSupabase(opts: MockOptions = {}) {
@@ -85,8 +88,14 @@ function makeSupabase(opts: MockOptions = {}) {
     throw new Error(`unexpected table ${table}`);
   });
 
+  const rpc = vi.fn(async () => ({
+    data: opts.pendingSignUp ?? null,
+    error: opts.pendingError ?? null,
+  }));
+
   const supabase = {
     from,
+    rpc,
     auth: {
       admin: {
         deleteUser,
@@ -94,7 +103,7 @@ function makeSupabase(opts: MockOptions = {}) {
     },
   };
 
-  return { supabase, deleteUser, deleteEq, insertAlert };
+  return { supabase, rpc, deleteUser, deleteEq, insertAlert };
 }
 
 describe('deleteUserHandler', () => {
@@ -415,5 +424,40 @@ describe('deleteUserHandler error shape', () => {
     } catch (error) {
       expect(error).toBeInstanceOf(HttpError);
     }
+  });
+});
+
+describe('deleteUserHandler: unconfirmed sign-up not yet linked (MYK9-3754)', () => {
+  const unlinked = { id: 'target-1', first_name: 'Jane', last_name: 'Doe', auth_user_id: null };
+  const invoke = (supabase: unknown) =>
+    deleteUserHandler({
+      req: reqSignedIn(10),
+      body: { personId: 'target-1' },
+      user: { id: 'auth-caller' },
+      supabase: supabase as never,
+    } as never);
+
+  it('removes the pending sign-in along with the person', async () => {
+    const { supabase, rpc, deleteUser } = makeSupabase({
+      targetPerson: unlinked,
+      pendingSignUp: 'auth-pending',
+    });
+
+    await expect(invoke(supabase)).resolves.toMatchObject({
+      deleted: { authUserDeleted: true },
+    });
+    expect(rpc).toHaveBeenCalledWith('pending_sign_up_for_person', { p_person_id: 'target-1' });
+    expect(deleteUser).toHaveBeenCalledWith('auth-pending');
+  });
+
+  it('deletes nothing when the sign-up lookup fails', async () => {
+    const { supabase, deleteEq, deleteUser } = makeSupabase({
+      targetPerson: unlinked,
+      pendingError: { message: 'timeout' },
+    });
+
+    await expect(invoke(supabase)).rejects.toMatchObject({ status: 503 });
+    expect(deleteEq).not.toHaveBeenCalled();
+    expect(deleteUser).not.toHaveBeenCalled();
   });
 });

@@ -143,5 +143,4 @@ describe('withdrawn re-entry in the cart (MYK9-982)', () => {
     await useCartStore.getState().loadActiveCart('exhibitor-1');
     expect(useCartStore.getState().droppedClosedClassItems).toHaveLength(1);
   });
-
 });

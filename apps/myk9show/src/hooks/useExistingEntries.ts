@@ -8,6 +8,10 @@ import {
   strongestClassReEntryBlock,
   type ClassReEntryBlock,
 } from '@/services/entryDisplay/classReEntry';
+import {
+  readAllEntryPages,
+  type KeysetPageQuery,
+} from '@/services/database/entries/entryPagedRead';
 import { entryHoldsDogInClass } from '@/utils/changeClassTargets';
 import {
   readDeviceEntries,
@@ -95,26 +99,40 @@ export function useExistingEntries(showId: string) {
       let answered = false;
       const device = readDeviceEntries(showId);
       void device.then(saved => {
-        if (isActive && !answered && saved) applyRows(liveRows(saved));
+        if (!isActive || answered) return;
+        if (saved) applyRows(liveRows(saved));
+        // A hanging server read must not leave a part copy looking checked.
+        setUnverified(!saved?.complete);
       });
 
-      const { data, error } = await supabase
-        .from('entries')
-        .select(
-          'id, dog_id, class_id, registration_id, entry_status, check_in_status, payment_status, handler_id, handler'
-        )
-        .eq('show_id', showId)
-        .is('deleted_at', null);
+      let data: ExistingEntryRow[] | null = null;
+      let error: unknown = null;
+      try {
+        // Paged: one response stops at `max_rows`, which would reopen classes past it.
+        data = (await readAllEntryPages(
+          () =>
+            supabase
+              .from('entries')
+              .select(
+                'id, dog_id, class_id, registration_id, entry_status, check_in_status, payment_status, handler_id, handler'
+              )
+              .eq('show_id', showId)
+              .is('deleted_at', null) as unknown as KeysetPageQuery,
+          'readExistingEntries'
+        )) as unknown as ExistingEntryRow[];
+      } catch (caught) {
+        error = caught;
+      }
       answered = true;
       const saved = await device;
       if (!isActive) return;
 
-      if (error) {
+      if (!data) {
         logger.warn(
           'Error loading existing entries for class selection',
           'registration',
           { showId },
-          error
+          error as Error
         );
         applyRows(liveRows(saved));
         setUnverified(!saved?.complete);
@@ -122,7 +140,7 @@ export function useExistingEntries(showId: string) {
       }
 
       // An entry not sent yet is missing from (or stale in) the server's answer.
-      const byId = new Map(((data || []) as ExistingEntryRow[]).map(row => [row.id, row]));
+      const byId = new Map(data.map(row => [row.id, row]));
       for (const row of saved?.rows ?? []) {
         if (!row.unsent) continue;
         if (row.deleted) byId.delete(row.id);

@@ -58,7 +58,22 @@ export async function readDeviceEntries(showId: string): Promise<DeviceEntries |
         unsent: hasUnsyncedLocalWrite(entry),
       };
     });
-    return { rows, complete: ownership === 'owned' };
+    const moves = await replicatedEntriesTable.unsentMoveUps();
+    const byId = new Map(rows.map(row => [row.id, row]));
+    for (const move of moves ?? []) {
+      const source = byId.get(move.sourceEntryId);
+      if (!source) continue;
+      byId.set(move.newEntryId, {
+        ...source,
+        id: move.newEntryId,
+        class_id: move.targetClassId,
+        entry_status: 'submitted',
+        check_in_status: null,
+        deleted: false,
+        unsent: true,
+      });
+    }
+    return { rows: [...byId.values()], complete: ownership === 'owned' && moves !== null };
   } catch (error) {
     logger.warn('Could not read the saved entries for class selection', 'registration', {
       showId,

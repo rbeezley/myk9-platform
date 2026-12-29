@@ -75,34 +75,19 @@ export function hasPermanentScoreAuthorizationFailure(detail: SyncFailedEventDet
   return detail.mutations.some(isPermanentScoreAuthorizationMutation);
 }
 
-export function splitPermanentScoreAuthorizationFailures(
-  detail: SyncFailedEventDetail
-): SyncFailedEventDetail[] {
-  const authorizationScoreMutations = detail.mutations.filter(
-    isPermanentScoreAuthorizationMutation
+/**
+ * Score refusals and duplicate-entry refusals each get their own notice, so its words and its
+ * Discard cover only the writes it describes.
+ */
+export function splitSyncFailures(detail: SyncFailedEventDetail): SyncFailedEventDetail[] {
+  const scores = detail.mutations.filter(isPermanentScoreAuthorizationMutation);
+  const duplicates = detail.mutations.filter(isDuplicateEntryMutation);
+  const others = detail.mutations.filter(
+    mutation => !scores.includes(mutation) && !duplicates.includes(mutation)
   );
-  if (
-    authorizationScoreMutations.length === 0 ||
-    authorizationScoreMutations.length === detail.mutations.length
-  ) {
-    return [detail];
-  }
-
-  const otherMutations = detail.mutations.filter(
-    mutation => !isPermanentScoreAuthorizationMutation(mutation)
-  );
-  return [
-    {
-      ...detail,
-      count: authorizationScoreMutations.length,
-      mutations: authorizationScoreMutations,
-    },
-    {
-      ...detail,
-      count: otherMutations.length,
-      mutations: otherMutations,
-    },
-  ];
+  const groups = [scores, duplicates, others].filter(group => group.length > 0);
+  if (groups.length < 2) return [detail];
+  return groups.map(mutations => ({ ...detail, count: mutations.length, mutations }));
 }
 
 const TABLE_LABELS: Record<string, string> = {
@@ -134,12 +119,13 @@ function actionLabel(operation: string | undefined): string {
   return OPERATION_LABELS[operation.toUpperCase()] ?? 'save';
 }
 
-/** Every refusal here hit the server's one-live-entry-per-dog-per-class index. */
+/** Refused by the server's one-live-entry-per-dog-per-class index. */
+function isDuplicateEntryMutation(mutation: SyncFailedEventDetail['mutations'][number]): boolean {
+  return mutation.error?.includes('entries_dog_class_unique_idx') ?? false;
+}
+
 function isDuplicateEntryRefusal(mutations: SyncFailedEventDetail['mutations']): boolean {
-  return (
-    mutations.length > 0 &&
-    mutations.every(mutation => mutation.error?.includes('entries_dog_class_unique_idx'))
-  );
+  return mutations.length > 0 && mutations.every(isDuplicateEntryMutation);
 }
 
 export function formatSyncFailureToast(detail: SyncFailedEventDetail): string {
@@ -151,6 +137,10 @@ export function formatSyncFailureToast(detail: SyncFailedEventDetail): string {
 
   // MYK9-3726: Try again can never succeed, and the refused entry may carry the only record of money.
   if (isDuplicateEntryRefusal(detail.mutations)) {
+    const count = detail.mutations.length;
+    if (count > 1) {
+      return `${count} entries were not added because those dogs are already entered in those classes. Discard them. If you took cash or a check for any of them, write that down first: discarding removes the records.`;
+    }
     return 'This dog is already entered in that class, so the second entry was not added. Discard it. If you took cash or a check for it, write that down first: discarding removes the record.';
   }
 

@@ -35,6 +35,7 @@ describe('useExistingEntries', () => {
     vi.restoreAllMocks();
     vi.mocked(getScopeOwnership).mockReset().mockResolvedValue('owned');
     vi.spyOn(replicatedEntriesTable, 'getEntriesByShow').mockResolvedValue([]);
+    vi.spyOn(replicatedEntriesTable, 'unsentMoveUps').mockResolvedValue([]);
     useShowRegistrationStore.setState({ registrations: [] });
   });
 
@@ -67,6 +68,30 @@ describe('useExistingEntries', () => {
     });
     expect(result.current.getStaffBlockReason('dog-1', 'class-moved')).not.toBeNull();
     expect(result.current.getStaffBlockReason('dog-1', 'class-withdrawn')).toBeNull();
+  });
+
+  it('holds the class a saved class change is moving the dog into', async () => {
+    offline();
+    vi.mocked(replicatedEntriesTable.getEntriesByShow).mockResolvedValue([
+      deviceRow('class-old', { entryStatus: 'moved' }),
+    ]);
+    vi.mocked(replicatedEntriesTable.unsentMoveUps).mockResolvedValue([
+      { sourceEntryId: 'device-class-old', targetClassId: 'class-new', newEntryId: 'new-1' },
+    ]);
+    const { result } = renderHook(() => useExistingEntries('show-offline'));
+    await waitFor(() => {
+      expect(result.current.checkIfDogEnteredInClass('dog-1', 'class-new')).toBe(true);
+    });
+  });
+
+  it('warns about a part copy while the server has not answered', async () => {
+    const hanging: Record<string, () => unknown> = {};
+    for (const step of ['select', 'eq', 'is', 'order']) hanging[step] = () => hanging;
+    hanging.range = () => new Promise(() => {});
+    mockSupabase.from.mockReturnValue(hanging);
+    vi.mocked(getScopeOwnership).mockResolvedValue('never-synced');
+    const { result } = renderHook(() => useExistingEntries('show-offline'));
+    await waitFor(() => expect(result.current.unverified).toBe(true));
   });
 
   it('says it could not check when neither copy can be read', async () => {

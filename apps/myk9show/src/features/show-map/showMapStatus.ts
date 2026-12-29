@@ -16,6 +16,7 @@ import type {
   ShowMapClassInput,
   ShowMapDisplayStatus,
   ShowMapEntryInput,
+  ShowMapNode,
   ShowMapProgress,
 } from './showMapTypes';
 import { SHOW_MAP_WRAP_UP_STATUS } from './showMapTypes';
@@ -171,6 +172,29 @@ export function classifyClassWrapUpStatus(
     label: wording.needsStatusLabel,
     kind: 'attention',
   };
+}
+
+/**
+ * MYK9-3738: nothing left to check and post. Either no dog is expected in the class (nobody
+ * entered, or all pulled or withdrawn), or it was posted and its check against the paper still
+ * stands (the server clears the check when a result changes). An unread entry list is neither.
+ */
+export function isResultsCloseoutDone(
+  cls: ShowMapClassInput,
+  entries: readonly ShowMapEntryInput[]
+): boolean {
+  if (typeof cls.entryCount === 'number' && !entries.some(isExpectedEntry)) return true;
+  return Boolean(cls.resultsReleasedAt && cls.resultsVerifiedAt);
+}
+
+/** The one rule for "this class still needs its results reviewed", read by every reminder. */
+export function owesResultsCloseout(node: ShowMapNode | undefined): boolean {
+  const value = node?.wrapUpStatus?.value;
+  return (
+    (value === SHOW_MAP_WRAP_UP_STATUS.CLASS_READY_FOR_WRAP_UP ||
+      value === SHOW_MAP_WRAP_UP_STATUS.SIGNED_BY_JUDGE) &&
+    !node?.resultsCloseoutDone
+  );
 }
 
 export function classifyEntryRunStatus(entry: ShowMapEntryInput): ShowMapDisplayStatus | undefined {

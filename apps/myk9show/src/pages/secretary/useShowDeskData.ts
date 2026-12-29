@@ -108,6 +108,7 @@ export function useShowDeskData(showId: string | undefined) {
           judgeId: cls.judgeId || undefined,
           judgeSignedOffAt: cls.judgeSignedOffAt ?? null,
           resultsReleasedAt: cls.resultsReleasedAt ?? null,
+          resultsVerifiedAt: cls.resultsVerifiedAt ?? null,
           scoresOnPaper: cls.scoresOnPaper ?? null,
           trialId: trial.id,
           time: cls.startTime || '',

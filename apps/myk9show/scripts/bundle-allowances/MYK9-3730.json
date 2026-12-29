@@ -1,0 +1,5 @@
+{
+  "issue": "MYK9-3730",
+  "kb": 3,
+  "reason": "The manager's Enter a show handoff adds about 2 KB. CI Build measured 13400.4 KB against the 13398.2 KB budget on cc659225; main at fbaa4177 was already 0.6 KB over."
+}

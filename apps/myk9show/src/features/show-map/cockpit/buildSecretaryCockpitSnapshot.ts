@@ -11,7 +11,7 @@ import type { ShowMapClassInput, ShowMapTree, ShowMapTrialInput } from '../showM
 import {
   classEntriesForClass,
   hiddenEntryCount,
-  heldEntryCount,
+  heldClassEntries,
   filteredEntryCount,
 } from './cockpitClassEntries';
 import { isChecklistInUse, isPrintTrackingInUse } from './checklistUsage';
@@ -193,6 +193,7 @@ export function buildSecretaryCockpitSnapshot({
   const registryId = resolveConfiguredRegistryId(trials[0]?.registryId) ?? 'AKC';
 
   const builtClasses = classes.map((classItem, index) => {
+    const heldEntries = heldClassEntries(classItem.id, tree);
     const node = tree.nodesById[`class:${classItem.id}`];
     const attention = node
       ? getAttentionActions(node, { tree, now })
@@ -252,7 +253,8 @@ export function buildSecretaryCockpitSnapshot({
       entryRows: entryRowsForClass(classItem.id, tree),
       entries: classEntriesForClass(classItem.id, tree),
       entriesHidden: hiddenEntryCount(classItem.id, tree),
-      entriesHeld: heldEntryCount(classItem.id, tree),
+      entriesHeld: heldEntries.length,
+      heldEntries,
       entriesFiltered: filteredEntryCount(classItem.id, tree),
     };
   });

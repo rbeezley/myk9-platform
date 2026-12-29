@@ -13,7 +13,6 @@ import {
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable';
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
 
 import { cn } from '@/lib/utils';
 import { ListKeyboardSensor } from './listKeyboardSensor';
@@ -107,7 +106,6 @@ export function ClassEntriesTable({
   showName,
   hidden = 0,
   unread = false,
-  held,
   filtered = 0,
   rowMenu,
   reorder,
@@ -150,8 +148,6 @@ export function ClassEntriesTable({
   hidden?: number;
   /** The entries have not been read; an empty list then is not "no entries". */
   unread?: boolean;
-  /** Every entry is held for a registration number: said with its count and a link to them. */
-  held?: { count: number; href: string } | undefined;
   /** The class counts none, but this many rows were moved out or not accepted. */
   filtered?: number;
 }) {
@@ -216,22 +212,11 @@ export function ClassEntriesTable({
           className="rounded-lg border border-dashed px-4 py-6 text-center text-sm text-muted-foreground"
           data-testid="class-entries-empty"
         >
-          {held ? (
-            <>
-              {held.count === 1
-                ? 'The 1 entry is waiting for a registration number.'
-                : `All ${held.count} entries are waiting for a registration number.`}{' '}
-              <Link to={held.href} className="font-medium text-foreground underline">
-                Add the numbers
-              </Link>
-            </>
-          ) : filtered > 0 ? (
-            `No entries on the run list. ${filtered} ${filtered === 1 ? 'entry was' : 'entries were'} moved out or not accepted.`
-          ) : unread ? (
-            'The entries for this class have not loaded yet.'
-          ) : (
-            'No entries in this class yet.'
-          )}
+          {filtered > 0
+            ? `No entries on the run list. ${filtered} ${filtered === 1 ? 'entry was' : 'entries were'} moved out or not accepted.`
+            : unread
+              ? 'The entries for this class have not loaded yet.'
+              : 'No entries in this class yet.'}
         </p>
         {hiddenNote}
       </>

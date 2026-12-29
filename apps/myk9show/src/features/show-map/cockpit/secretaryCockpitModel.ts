@@ -313,6 +313,7 @@ function toFocusedClass(
     entries: cls.entries ?? [],
     entriesHidden: cls.entriesHidden ?? 0,
     entriesHeld: cls.entriesHeld ?? 0,
+    heldEntries: cls.heldEntries ?? [],
     entriesFiltered: cls.entriesFiltered ?? 0,
   };
 }

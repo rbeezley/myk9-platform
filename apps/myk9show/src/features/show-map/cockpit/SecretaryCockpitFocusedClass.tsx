@@ -27,8 +27,8 @@ import {
   focusedClassSummaryParts,
 } from './focusedClassTiming';
 import { entriesEmptyReason } from './cockpitClassEntries';
-import { getEntryListHref } from '@/components/entries/management/entryManagementViews';
 import { ClassEntriesTable, InRingTile } from './FocusedClassEntries';
+import { HeldEntriesNotice } from './HeldEntriesNotice';
 import { CheckInFoldButton } from './CheckInFoldButton';
 import { InRingInline } from './InRingInline';
 import { useElementWidth } from '@/hooks/useElementWidth';
@@ -180,30 +180,35 @@ export function SecretaryCockpitFocusedClass({
       >
         Entries in run order
       </h3>
-      <ClassEntriesTable
-        entries={focused.entries}
+      <HeldEntriesNotice
+        showId={showId}
+        classId={focused.id}
         className={focused.name}
-        canChangeCheckIn={canManageShow}
-        checkInFolded={checkInFolded}
-        {...(onRefreshEntries && { onRefreshEntries })}
-        {...(putBackEntries && { putBackEntries })}
-        {...(showName && { showName })}
-        hidden={focused.entriesHidden}
-        unread={unread}
-        filtered={emptyReason === 'filtered' ? focused.entriesFiltered : 0}
-        held={
-          emptyReason === 'all-held'
-            ? {
-                count: focused.entriesHeld,
-                href: getEntryListHref(showId, 'registration-needed'),
-              }
-            : undefined
-        }
-        // Managers only; the engine's per-entry answer, joined to the table by nodeId (MYK9-1798).
-        rowMenu={rowMenu}
-        // Managers only (MYK9-1872): drag a waiting dog's grip to change the run order.
-        reorder={canManageShow && runOrder ? { showId, classId: focused.id, runOrder } : undefined}
+        held={focused.heldEntries ?? []}
+        allHeld={emptyReason === 'all-held'}
+        canManageShow={canManageShow}
+        onRefreshEntries={onRefreshEntries}
       />
+      {emptyReason !== 'all-held' && (
+        <ClassEntriesTable
+          entries={focused.entries}
+          className={focused.name}
+          canChangeCheckIn={canManageShow}
+          checkInFolded={checkInFolded}
+          {...(onRefreshEntries && { onRefreshEntries })}
+          {...(putBackEntries && { putBackEntries })}
+          {...(showName && { showName })}
+          hidden={focused.entriesHidden}
+          unread={unread}
+          filtered={emptyReason === 'filtered' ? focused.entriesFiltered : 0}
+          // Managers only; the engine's per-entry answer, joined to the table by nodeId (MYK9-1798).
+          rowMenu={rowMenu}
+          // Managers only (MYK9-1872): drag a waiting dog's grip to change the run order.
+          reorder={
+            canManageShow && runOrder ? { showId, classId: focused.id, runOrder } : undefined
+          }
+        />
+      )}
     </section>
   );
   const undoNotice = canManageShow && runOrder && (

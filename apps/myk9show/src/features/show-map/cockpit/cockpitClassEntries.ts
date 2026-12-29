@@ -19,6 +19,7 @@ import {
   isAccountedFor,
   isExpectedEntry,
   isNonRunningEntry,
+  isRunnableEntry,
   isPulledEntry,
   type EntryAccountingFields,
 } from '@/features/_shared/entryAccounting';
@@ -110,6 +111,19 @@ export interface SecretaryCockpitClassEntry {
    * Names what happened and the score, for the secretary to keep the pull or put the dog back.
    */
   scoredAfterRemoval?: string | null | undefined;
+}
+
+/** A dog held for a registration number: off the run list, but still in the class. */
+export interface HeldClassEntry {
+  entryId: string;
+  armband: SecretaryCockpitClassEntry['armband'];
+  dogName: SecretaryCockpitClassEntry['dogName'];
+  state: 'waiting' | 'in-ring';
+  /** Still owes a result, so the server cannot complete the class or place it (MYK9-3732). */
+  holdsClassOpen: boolean;
+  markedAbsent: boolean;
+  /** Not accepted yet, so it is not one to mark absent from here. */
+  awaitingApproval: boolean;
 }
 
 function accountingFields(display: ShowMapEntryDisplay): EntryAccountingFields {
@@ -347,7 +361,7 @@ export function entriesEmptyReason(
 /**
  * How many entry rows the tree holds for the class that the table leaves out (moved out, not
  * accepted): in the tree, but neither listed nor counted (MYK9-2592). Held entries are counted
- * by `heldEntryCount`, never here.
+ * by `heldClassEntries`, never here.
  */
 export function filteredEntryCount(classId: string, tree: ShowMapTree): number {
   const childIds = tree.childIdsByParentId[getShowMapNodeId('class', classId)] ?? [];
@@ -371,24 +385,32 @@ export function filteredEntryCount(classId: string, tree: ShowMapTree): number {
 }
 
 /**
- * How many of the class's entries are held for a registration number (not on the run list). Read
- * from the same tree and the same rule (`isListed`) that decides what the table lists.
+ * The class's entries held for a registration number (not on the run list), in armband order.
+ * Read from the same tree and the same rule (`isListed`) that decides what the table lists.
  */
-export function heldEntryCount(classId: string, tree: ShowMapTree): number {
+export function heldClassEntries(classId: string, tree: ShowMapTree): HeldClassEntry[] {
   const childIds = tree.childIdsByParentId[getShowMapNodeId('class', classId)] ?? [];
-  let held = 0;
+  const held: HeldClassEntry[] = [];
   for (const childId of childIds) {
     const display = tree.nodesById[childId]?.entryDisplay;
     if (!display || display.deletedAt != null) continue;
-    if (
-      isHeldEntry({
-        ...accountingFields(display),
-        awaitingRegistrationNumber: display.awaitingRegistrationNumber,
-      })
-    )
-      held += 1;
+    const fields = accountingFields(display);
+    if (!isHeldEntry({ ...fields, awaitingRegistrationNumber: display.awaitingRegistrationNumber }))
+      continue;
+    const entryStatus = display.entryStatus?.trim().toLowerCase();
+    held.push({
+      entryId: childId.slice(getShowMapNodeId('entry', '').length),
+      armband: display.armband,
+      dogName: display.dogName,
+      state: display.isInRing || checkInOf(fields) === 'in-ring' ? 'in-ring' : 'waiting',
+      holdsClassOpen: isRunnableEntry(fields),
+      markedAbsent: display.resultStatus?.trim().toLowerCase() === 'absent',
+      awaitingApproval: entryStatus !== undefined && isPendingEntryStatus(entryStatus),
+    });
   }
-  return held;
+  return held.sort((a, b) =>
+    (a.armband ?? '').localeCompare(b.armband ?? '', undefined, { numeric: true })
+  );
 }
 
 /**

@@ -110,6 +110,17 @@ const snapshot: SecretaryCockpitSnapshot = {
   ],
 };
 
+const heldRows = (count: number) =>
+  Array.from({ length: count }, (_, index) => ({
+    entryId: `held-${index}`,
+    armband: String(200 + index),
+    dogName: `Held ${index}`,
+    state: 'waiting' as const,
+    holdsClassOpen: true,
+    markedAbsent: false,
+    awaitingApproval: false,
+  }));
+
 describe('the focused class entries table (MYK9-1782)', () => {
   it('lists every entry in run order with its run status, result and check-in', () => {
     render(<SecretaryCockpit snapshot={snapshot} canManageShow onCommand={vi.fn()} />, {
@@ -203,7 +214,12 @@ describe('the focused class entries table (MYK9-1782)', () => {
   it('says a class whose entries are all held is waiting for registration numbers, not unloaded', () => {
     render(
       <SecretaryCockpit
-        snapshot={withClass({ entries: [], entryCount: 6, entriesHeld: 6 })}
+        snapshot={withClass({
+          entries: [],
+          entryCount: 6,
+          entriesHeld: 6,
+          heldEntries: heldRows(6),
+        })}
         canManageShow
         onCommand={vi.fn()}
       />,
@@ -237,7 +253,12 @@ describe('the focused class entries table (MYK9-1782)', () => {
   it('says one held entry in the singular', () => {
     render(
       <SecretaryCockpit
-        snapshot={withClass({ entries: [], entryCount: 1, entriesHeld: 1 })}
+        snapshot={withClass({
+          entries: [],
+          entryCount: 1,
+          entriesHeld: 1,
+          heldEntries: heldRows(1),
+        })}
         canManageShow
         onCommand={vi.fn()}
       />,
@@ -251,7 +272,7 @@ describe('the focused class entries table (MYK9-1782)', () => {
   it('still shows the table when some entries run and some are held', () => {
     render(
       <SecretaryCockpit
-        snapshot={withClass({ entries, entryCount: 6, entriesHeld: 2 })}
+        snapshot={withClass({ entries, entryCount: 6, entriesHeld: 2, heldEntries: heldRows(2) })}
         canManageShow
         onCommand={vi.fn()}
       />,

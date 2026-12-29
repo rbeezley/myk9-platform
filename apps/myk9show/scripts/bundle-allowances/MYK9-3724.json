@@ -1,0 +1,5 @@
+{
+  "issue": "MYK9-3724",
+  "kb": 2,
+  "reason": "My Shows filters deleted classes out of draw requests with one more RPC. CI Build measured 13398.3 KB against the 13398.2 KB budget on bc96f308d."
+}

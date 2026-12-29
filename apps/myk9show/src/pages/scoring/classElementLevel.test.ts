@@ -13,6 +13,11 @@ describe('classElementLevel', () => {
     ['Interior 1', 'B', 'Interior', '1'],
     ['Handler Discrimination Open', 'Open', 'Handler Discrimination', 'Open'],
     ['Rally Novice', undefined, 'Rally Novice', 'Novice'],
+    // ASCA Vehicle is not in the element list; its level is still read from the name.
+    ['Vehicle Novice', '1', 'Vehicle Novice', 'Novice'],
+    ['Vehicle Open', '1', 'Vehicle Open', 'Open'],
+    ['Vehicle Advanced', '1', 'Vehicle Advanced', 'Advanced'],
+    ['Vehicle Excellent A', '1', 'Vehicle Excellent A', 'Excellent A'],
   ])('reads "%s" with stored level %s', (name, level, element, expected) => {
     const cls = { name, level } as Parameters<typeof classElementLevel>[0];
     expect(classElementLevel(cls)).toEqual({ element, level: expected });

@@ -56,8 +56,8 @@ export interface ShowRegistrationSubmissionResult {
   /**
    * Every `created` outcome, present on ordinary submissions too. Unlike
    * `entryOutcomes` (whose presence means "something unusual happened" to the
-   * receipt's summary, totals and notices), this is read only by the Receipt
-   * step's entry-blank downloads. (MYK9-1518)
+   * receipt's summary and notices), this gives the Receipt step its total
+   * (MYK9-3735) and its entry-blank downloads (MYK9-1518).
    */
   createdEntryOutcomes?: EntrySubmissionOutcome[] | undefined;
 }
@@ -286,11 +286,8 @@ export async function submitShowRegistration({
     submissionOutcomes = [...(submissionOutcomes ?? []), ...waitlisted];
   }
 
-  // The confirmation and receipts total the committed `fee_cents` of the outcomes
-  // when they are present, and the wizard's live total (normal fees) when not. So
-  // the outcomes must survive whenever the committed fee can differ from that live
-  // total: a junior-fee override (the live total never knows the junior fee), or any
-  // entry the server committed at a fee other than the one quoted. (MYK9-878)
+  // The outcomes are surfaced whenever a committed fee can differ from the one quoted:
+  // a junior-fee override, or any entry the server priced differently. (MYK9-878)
   const quotedCents = new Map(
     entryInputs.map(entry => [
       `${entry.dogId}:${entry.classId}`,

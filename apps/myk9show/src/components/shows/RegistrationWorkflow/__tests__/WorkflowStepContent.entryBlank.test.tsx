@@ -208,6 +208,7 @@ function renderConfirmation(
     receivedMethod?: 'check' | 'cash';
     lastEditedFirstDog?: boolean;
     mode?: 'secretary_new' | 'exhibitor';
+    liveTotalFees?: number;
   } = {}
 ) {
   const pickOrder = [
@@ -251,7 +252,7 @@ function renderConfirmation(
       registrationId="registration-1"
       registrationNumber="CONF-100"
       getPaymentDetails={() => ({ receivedMethod: options.receivedMethod })}
-      currentRegistrationTotalFees={50}
+      currentRegistrationTotalFees={options.liveTotalFees ?? 50}
       entryOutcomes={outcomes}
       createdEntryOutcomes={createdEntryOutcomes}
       onDogSelectionChange={vi.fn()}
@@ -263,6 +264,28 @@ function renderConfirmation(
     />
   );
 }
+
+// MYK9-3735: the wizard's live total prices a full class at $0, and the entry just made can be
+// what filled it. The receipt totals what the server committed instead.
+describe('WorkflowStepContent receipt total', () => {
+  it.each([
+    ['the entry filled one of its classes', 25],
+    ['the entry filled every class', 0],
+    ['the class limit was raised again', 50],
+  ])('stays at the committed fees when %s', (_when, liveTotalFees) => {
+    renderConfirmation(
+      [],
+      [
+        createdOutcome('dog-1', 'class-1', 'entry-1'),
+        createdOutcome('dog-2', 'class-2', 'entry-2'),
+      ],
+      'check',
+      { mode: 'exhibitor', liveTotalFees }
+    );
+
+    expect(screen.getByText('$50.00')).toBeInTheDocument();
+  });
+});
 
 describe('WorkflowStepContent registration number email', () => {
   it('sends nothing and mounts nothing after a secretary save: the Exceptions list is the one place', () => {

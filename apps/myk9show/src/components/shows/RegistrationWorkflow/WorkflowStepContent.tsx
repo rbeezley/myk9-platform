@@ -89,7 +89,7 @@ interface WorkflowStepContentProps {
   /** Armband assignments from the RPC call */
   armbandAssignments?: ArmbandAssignment[];
   entryOutcomes?: EntrySubmissionOutcome[] | undefined;
-  /** Created entries for the entry-blank downloads; set even when `entryOutcomes` is not. */
+  /** Created entries, for the receipt total and entry blanks; set even when `entryOutcomes` is not. */
   createdEntryOutcomes?: EntrySubmissionOutcome[] | undefined;
   onDogSelectionChange: (dogs: string[]) => void | Promise<void>;
   onClassSelectionChange: (selections: ClassSelectionData[]) => void | Promise<void>;
@@ -176,7 +176,13 @@ export function WorkflowStepContent({
     optimisticState.classSelections,
     entryOutcomes
   );
-  const receiptTotalFees = getCreatedOutcomeTotalFees(entryOutcomes, currentRegistrationTotalFees);
+  // MYK9-3735: the live total prices a full class at $0, and this entry may be what filled it, so
+  // once anything is created the receipt totals the committed fees.
+  const committedOutcomes = entryOutcomes?.length ? entryOutcomes : createdEntryOutcomes;
+  const receiptTotalFees = getCreatedOutcomeTotalFees(
+    committedOutcomes,
+    currentRegistrationTotalFees
+  );
   const receiptMoney = receiptTotal({
     paymentMethod: optimisticState.formData.paymentMethod,
     receivedMethod: getPaymentDetails?.().receivedMethod,

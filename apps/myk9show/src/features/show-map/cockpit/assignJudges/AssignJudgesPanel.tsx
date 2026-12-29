@@ -80,11 +80,8 @@ export function AssignJudgesPanel({
       (targets.length > 0 ? targets : classes).flatMap(cls => dateByTrial.get(cls.trialId) ?? [])
     ),
   ].sort();
-  // Moving classes to the judge who already has all of them would change nothing.
-  const holdsAll = (judgeId: string) =>
-    targets.length > 0 && targets.every(cls => cls.judgeId === judgeId);
   const chooserJudges: ChooserJudge[] = assignment.availableJudges
-    .filter(option => onThisShow.has(option.id) && !holdsAll(option.id))
+    .filter(option => onThisShow.has(option.id))
     .map(option => ({
       id: option.id,
       name: option.name,
@@ -102,15 +99,19 @@ export function AssignJudgesPanel({
 
   const canRemove = targets.some(cls => cls.judgeId || cls.judgeName);
   const removing = picked === UNASSIGNED_JUDGE_VALUE;
-  const gone = removing ? !canRemove : picked !== null && holdsAll(picked);
-  const choice = gone ? null : picked;
+  const choice = removing && !canRemove ? null : picked;
+  // Assigning the judge who already has every ticked class would change nothing.
+  const unchanged =
+    choice !== null && targets.length > 0 && targets.every(cls => cls.judgeId === choice);
   const count = countLabel(targets.length, 'class', 'classes');
   const buttonLabel =
     targets.length === 0
       ? 'Tick classes to assign'
-      : choice === UNASSIGNED_JUDGE_VALUE
-        ? `Remove judge from ${count}`
-        : `Assign judge to ${count}`;
+      : unchanged
+        ? 'Already their judge'
+        : choice === UNASSIGNED_JUDGE_VALUE
+          ? `Remove judge from ${count}`
+          : `Assign judge to ${count}`;
 
   const assign = async () => {
     if (!choice) return;
@@ -166,7 +167,7 @@ export function AssignJudgesPanel({
             <Button
               size="touch"
               className="flex-1 sm:flex-none"
-              disabled={!choice || targets.length === 0 || judge.busy}
+              disabled={!choice || unchanged || targets.length === 0 || judge.busy}
               onClick={() => void assign()}
             >
               {buttonLabel}

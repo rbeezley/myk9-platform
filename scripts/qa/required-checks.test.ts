@@ -15,13 +15,14 @@ function checkNames(source: string): string[] {
   return blocks.flatMap(block => {
     const id = block.match(/^ {2}([\w-]+):$/m)?.[1];
     if (!id) return [];
-    return [block.match(/^ {4}name: (.*)$/m)?.[1] ?? id];
+    const name = block.match(/^ {4}name:\s*(.*?)\s*(?:#.*)?$/m)?.[1];
+    return [name?.replace(/^(['"])(.*)\1$/, '$2') ?? id];
   });
 }
 
 const reporters = (check: string) =>
   readdirSync(dir)
-    .filter(file => file.endsWith('.yml'))
+    .filter(file => /\.ya?ml$/.test(file))
     .flatMap(file =>
       checkNames(read(file))
         .filter(name => name === check)
@@ -39,12 +40,18 @@ describe('required checks on main', () => {
   const proof = read('batch3-verification.yml');
 
   it('runs the proof on every pull request and merge-queue commit', () => {
-    const triggers = proof.split(/^permissions:$/m)[0];
-    expect(triggers).toMatch(/^ {2}pull_request:$/m);
-    expect(triggers).toMatch(/^ {2}merge_group:$/m);
-    expect(triggers).not.toMatch(
-      /^\s+(paths|paths-ignore|branches|types: \[(?!checks_requested))/m
-    );
+    // The whole `on:` block, so no filter can narrow a trigger in any YAML spelling.
+    const triggers = proof
+      .slice(proof.indexOf('\non:\n') + 1, proof.indexOf('\npermissions:'))
+      .split('\n')
+      .filter(line => line.trim() && !line.trim().startsWith('#'));
+    expect(triggers).toEqual([
+      'on:',
+      '  workflow_dispatch:',
+      '  pull_request:',
+      '  merge_group:',
+      '    types: [checks_requested]',
+    ]);
   });
 
   it('never skips the proof job or swallows its failure', () => {

@@ -22,7 +22,7 @@ import {
 test.describe.configure({ mode: 'serial' });
 
 // Manual verification: real loopback Supabase, current built app, no clock or transport mocks.
-test('canonical queue positions and state-only controls agree across roles (MYK9-992)', async ({
+test('canonical queue positions and state-only controls agree across roles (MYK9-992) @rendered-text', async ({
   browser,
 }, info) => {
   test.skip(

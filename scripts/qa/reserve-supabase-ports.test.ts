@@ -85,6 +85,7 @@ describe('workflows that start local Supabase', () => {
     'show-day-verification',
     'nightly-e2e',
     'nightly-health',
+    'nightly-show-day',
     'ci',
   ];
 

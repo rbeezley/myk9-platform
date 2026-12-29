@@ -36,6 +36,10 @@ Run after adding, deleting, moving, or reclassifying E2E specs:
 pnpm qa:e2e-map:check
 ```
 
+### Nightly Show-Day Tests
+
+`.github/workflows/nightly-show-day.yml` (MYK9-3774) runs every night on its own stacks: the offline, sync and reconnect specs listed in `scripts/qa/run-nightly-show-day.sh`, and the sign-in expiry proof from `show-day-verification.yml` without its `@rendered-text` queue matrix. A red run opens the `CI: Nightly Show-Day Tests is failing` issue. Add a spec there only if it tests data or behavior; layout and screen-text specs stay in the weekly regression.
+
 ### PR Smoke
 
 ```bash

@@ -64,7 +64,7 @@ function renderPanel({ onSave = vi.fn() } = {}) {
         calls.push('save');
         return onSave(data);
       }}
-      onAssignJudges={ticked => calls.push(`assign:${ticked.length}`)}
+      onAssignJudges={() => calls.push('assign')}
       onEditTrial={id => calls.push(`trial:${id}`)}
     />
   );
@@ -130,13 +130,31 @@ describe('one Save Changes (MYK9-3697)', () => {
 });
 
 describe('Assign judges to classes (MYK9-3698)', () => {
-  it('asks nothing and keeps Edit show as it was, so the panel can open on top', async () => {
+  it('closes and opens the panel straight away when nothing is unsaved', async () => {
+    const { user, calls } = renderPanel();
+    await user.click(assign());
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(calls).toEqual(['close', 'assign']);
+  });
+
+  it('asks to save first, with no way past it that leaves edits unsaved', async () => {
     const { user, calls } = renderPanel();
     await renameShow(user);
     await user.click(assign());
-    expect(screen.queryByRole('alertdialog')).toBeNull();
-    expect(calls).toEqual(['assign:0']);
+    expect(screen.getByRole('alertdialog')).toHaveTextContent('Save your changes first?');
+    expect(screen.queryByRole('button', { name: /without saving/ })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Stay here' }));
+    expect(calls).toEqual([]);
     expect(screen.getByLabelText(/show name/i)).toHaveValue('Heartland Classic');
+  });
+
+  it('saves, then opens the panel, on Save and assign judges', async () => {
+    const onSave = vi.fn();
+    const { user, calls } = renderPanel({ onSave });
+    await renameShow(user);
+    await user.click(assign());
+    await user.click(screen.getByRole('button', { name: 'Save and assign judges' }));
+    await waitFor(() => expect(calls).toEqual(['save', 'close', 'assign']));
   });
 });
 

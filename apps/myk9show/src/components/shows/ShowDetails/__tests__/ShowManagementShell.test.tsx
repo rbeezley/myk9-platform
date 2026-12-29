@@ -202,7 +202,7 @@ vi.mock('@/components/panels/edit/ShowEditPanel', () => ({
     onClose: () => void;
     onDelete?: { kind: string; targets: { id: string; name: string }[] };
     onSave?: (data: Record<string, unknown>) => Promise<void>;
-    onAssignJudges?: (ticked: never[]) => void;
+    onAssignJudges?: () => void;
   }) =>
     open ? (
       <div
@@ -226,7 +226,10 @@ vi.mock('@/components/panels/edit/ShowEditPanel', () => ({
           <button
             type="button"
             data-testid="edit-panel-assign-judges"
-            onClick={() => onAssignJudges([])}
+            onClick={() => {
+              onClose();
+              onAssignJudges();
+            }}
           >
             Assign
           </button>
@@ -1107,10 +1110,11 @@ describe('Edit show: Assign judges to classes (MYK9-3698)', () => {
     fireEvent.click(await screen.findByTestId('edit-panel-assign-judges'));
 
     expect(await screen.findByRole('dialog', { name: 'Assign judges' })).toBeInTheDocument();
-    expect(screen.getByTestId('edit-panel-open')).toBeInTheDocument();
+    expect(screen.queryByTestId('edit-panel-open')).not.toBeInTheDocument();
     expect(screen.getByTestId('probe-url')).not.toHaveTextContent('select=classes');
 
     fireEvent.click(screen.getByRole('button', { name: 'Close the panel' }));
     expect(screen.queryByRole('dialog', { name: 'Assign judges' })).not.toBeInTheDocument();
+    expect(screen.getByTestId('edit-panel-open')).toHaveAttribute('data-initial-tab', 'judges');
   });
 });

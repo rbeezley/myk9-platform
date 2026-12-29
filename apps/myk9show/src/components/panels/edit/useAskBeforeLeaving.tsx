@@ -12,10 +12,12 @@ import {
 import type { PanelLeaveControl } from './usePanelLeaveControl';
 
 /** Where the secretary asked to go from Edit show; each words its own two buttons. */
-export type LeaveDestination = 'trial' | 'moveTrials';
+export type LeaveDestination = 'trial' | 'judges' | 'moveTrials';
 
-const BUTTONS: Record<LeaveDestination, { save: string; skip: string }> = {
+// No `skip` for judges: the Assign judges panel opens only on a saved show (MYK9-3698).
+const BUTTONS: Record<LeaveDestination, { save: string; skip?: string }> = {
   trial: { save: 'Save and open trial', skip: 'Open trial without saving' },
+  judges: { save: 'Save and assign judges' },
   moveTrials: { save: 'Save and move trials', skip: 'Move trials without saving' },
 };
 
@@ -63,12 +65,14 @@ export function useAskBeforeLeaving({
         {/* Stacked at every width: three worded buttons do not fit one row. */}
         <AlertDialogFooter className="gap-2 sm:flex-col-reverse sm:space-x-0">
           <AlertDialogCancel className={BUTTON}>Stay here</AlertDialogCancel>
-          <AlertDialogCancel
-            className={BUTTON}
-            onClick={() => answer(leave => control.current?.leaveNow(leave))}
-          >
-            {buttons.skip}
-          </AlertDialogCancel>
+          {buttons.skip && (
+            <AlertDialogCancel
+              className={BUTTON}
+              onClick={() => answer(leave => control.current?.leaveNow(leave))}
+            >
+              {buttons.skip}
+            </AlertDialogCancel>
+          )}
           <AlertDialogAction
             className={BUTTON}
             disabled={Boolean(saveBlockedReason)}

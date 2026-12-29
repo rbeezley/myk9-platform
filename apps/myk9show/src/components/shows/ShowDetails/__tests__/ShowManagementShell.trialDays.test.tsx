@@ -194,22 +194,34 @@ describe('ShowManagementShell: Edit Show trial day buttons', () => {
     useTrialStore.setState({ trials: ROWS.map(syncable) });
   });
 
-  // MYK9-3698: the button must visibly do something, and must not cost the secretary their typing.
-  it('opens the Assign judges panel over a changed Edit show, and closes back to it', async () => {
+  // MYK9-3698: the panel never sits over unsaved edits, and Edit show is read afresh afterwards.
+  it('asks to save before assigning judges, and Stay here keeps the typing', async () => {
     const { user } = renderShell();
     const name = await screen.findByLabelText(/show name/i);
     const saved = (name as HTMLInputElement).value;
     await user.type(name, ' changed');
 
     await user.click(screen.getByRole('button', { name: 'Assign judges to classes' }));
+    expect(screen.getByRole('alertdialog')).toHaveTextContent('Save your changes first?');
+    expect(screen.queryByRole('dialog', { name: 'Assign judges' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Stay here' }));
 
+    expect(screen.getByLabelText(/show name/i)).toHaveValue(`${saved} changed`);
+  });
+
+  it('closes Edit show for the Assign judges panel, and opens it again afterwards', async () => {
+    const { user } = renderShell();
+    await screen.findByLabelText(/show name/i);
+
+    await user.click(screen.getByRole('button', { name: 'Assign judges to classes' }));
     const panel = await screen.findByRole('dialog', { name: 'Assign judges' });
-    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByLabelText(/show name/i)).not.toBeInTheDocument());
+
     await user.click(within(panel).getAllByRole('button', { name: 'Close' }).at(-1)!);
     await waitFor(() =>
       expect(screen.queryByRole('dialog', { name: 'Assign judges' })).not.toBeInTheDocument()
     );
-    expect(screen.getByLabelText(/show name/i)).toHaveValue(`${saved} changed`);
+    expect(await screen.findByLabelText(/show name/i)).toBeInTheDocument();
   });
 
   // MYK9-3661: the move view stays inside Edit show, so going without saving must really drop them.

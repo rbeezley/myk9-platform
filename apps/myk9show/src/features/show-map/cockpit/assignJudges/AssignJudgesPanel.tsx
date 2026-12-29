@@ -1,7 +1,7 @@
 // INTENT: assigning judges happens in one panel that opens on top of whatever asked for it
 // (Edit show, Show Desk), so nobody has to notice that the page behind them changed mode.
-// It writes class judges and nothing else: a judge with a class is on the show. Saving the show's
-// own judge list here would write behind the open Edit show form, which saves that list itself.
+// It writes class judges and nothing else: a judge with a class is on the show. Edit show is
+// saved and closed before this opens, so nothing underneath holds a second copy of the judges.
 import { useMemo, useState } from 'react';
 
 import { SlideOverPanel } from '@/components/panels/SlideOverPanel';
@@ -73,7 +73,6 @@ export function AssignJudgesPanel({
   const onThisShow = new Set([
     ...(onShow.data ?? []),
     ...classes.flatMap(cls => cls.judgeId ?? []),
-    ...(request.extraJudges ?? []).map(extra => extra.judgeId),
     ...added,
   ]);
   const days = [

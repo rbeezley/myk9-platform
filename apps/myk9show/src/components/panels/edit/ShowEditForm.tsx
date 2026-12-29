@@ -22,7 +22,6 @@ import { premiumOrgOf } from '@/features/premium/premiumOrg';
 import { ShowEditVenueTab } from './ShowEditVenueTab';
 import { ShowEditWaitlistTab } from './ShowEditWaitlistTab';
 import { ShowEditJudgesSection } from './ShowEditJudgesSection';
-import type { ShowJudgeAssignment } from '@/types/judge-types';
 import { ShowEditTrialDates } from './ShowEditTrialDates';
 import { PanelSection, PanelSectionLayout } from './sections/PanelSections';
 import {
@@ -50,8 +49,8 @@ interface ShowEditFormProps {
   onEditTrial?: ((trialId: string) => void) | undefined;
   /** Moves every trial together from the Trials & dates section (MYK9-3282). */
   onMoveAllTrials?: (() => void) | undefined;
-  /** Opens Select classes from the Judges section (MYK9-3661). */
-  onAssignJudges?: ((ticked: ShowJudgeAssignment[]) => void) | undefined;
+  /** Opens the Assign judges panel from the Judges section (MYK9-3698). */
+  onAssignJudges?: (() => void) | undefined;
   /** Passed to the Premium section: true while a Regenerate is pending (MYK9-2144). */
   onPremiumPendingChange?: ((pending: boolean) => void) | undefined;
   onPremiumEditedChange?: ((edited: boolean) => void) | undefined;
@@ -202,11 +201,7 @@ export const ShowEditForm: React.FC<ShowEditFormProps> = ({
           </Card>
         </PanelSection>
 
-        <ShowEditJudgesSection
-          reached={visited.has('judges')}
-          savedOrganization={savedOrganization}
-          onAssignJudges={onAssignJudges}
-        />
+        <ShowEditJudgesSection reached={visited.has('judges')} onAssignJudges={onAssignJudges} />
 
         <ShowEditFeesTab data={data} form={form} handleCheckboxChange={handleCheckboxChange} />
 

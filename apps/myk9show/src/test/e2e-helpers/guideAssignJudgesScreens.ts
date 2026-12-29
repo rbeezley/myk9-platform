@@ -16,7 +16,7 @@ export async function walkAssignJudgesScreens(
   capture: (screen: string, scope?: string) => Promise<string[]>
 ): Promise<string[]> {
   const missed: string[] = [];
-  // The panel sits on top of Edit show, so read the dialog that holds the judge choice.
+  // Read the dialog that holds the judge choice.
   const scope = '[role="dialog"]:has(button[aria-pressed])';
   await page.goto(`/shows/${showId}?edit=true&tab=judges`);
   await page.getByRole('button', { name: 'Assign judges to classes' }).click();

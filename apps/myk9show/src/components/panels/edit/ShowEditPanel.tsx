@@ -267,7 +267,16 @@ const ShowEditPanelSession: React.FC<
                           })
                       : undefined
                   }
-                  onAssignJudges={onAssignJudges}
+                  // The panel never sits over unsaved edits (MYK9-3698): save, close, then open.
+                  onAssignJudges={
+                    onAssignJudges
+                      ? () =>
+                          askToLeave('judges', () => {
+                            onClose();
+                            onAssignJudges();
+                          })
+                      : undefined
+                  }
                   onPremiumPendingChange={setPremiumPending}
                   onPremiumEditedChange={onPremiumEditedChange}
                   // Offered where the trial dialogs are: to someone who manages the show.

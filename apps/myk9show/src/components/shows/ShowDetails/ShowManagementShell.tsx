@@ -1,7 +1,6 @@
 import { getPublishRequirementsHref } from '@/features/publishing/publishAttention';
 import { Suspense, lazy, useMemo, useState, useEffect } from 'react';
 import { Outlet, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import type { AssignJudgesRequest } from '@/features/show-map/cockpit/assignJudges/assignJudgesTypes';
 import { useQueryClient } from '@tanstack/react-query';
 import { PageShell } from '@/components/common/PageShell';
 import { ErrorState } from '@/components/common/ErrorState';
@@ -232,8 +231,15 @@ function AuthorizedShowManagementShell({
     }
   }
 
-  // Edit show's "Assign judges to classes": the panel opens on top and closes back to it.
-  const [assignRequest, setAssignRequest] = useState<AssignJudgesRequest | null>(null);
+  // Edit show's "Assign judges to classes": Edit show closes, the panel opens, and closing the
+  // panel opens Edit show again at Judges, read afresh (MYK9-3698).
+  const [assigningJudges, setAssigningJudges] = useState(false);
+  const backToJudges = () => {
+    setAssigningJudges(false);
+    setEditPanelTab('judges');
+    setEditPanelOpenedByLink(true);
+    setShowEditPanel(true);
+  };
 
   // Show Edit's "Change day" buttons open the trial's own Edit Trial here, on this page (MYK9-2375).
   // So does Needs Attention's "Add event number" (MYK9-3585), through a one-shot query param.
@@ -376,13 +382,13 @@ function AuthorizedShowManagementShell({
       <ShellCountPublisher show={show} section={activeManagementSection} />
       <WelcomeTourHost show={show} isShowDesk={isShowDesk} />
       {trialDialogs}
-      {canManageShow && assignRequest && (
+      {canManageShow && assigningJudges && (
         <Suspense fallback={null}>
           <AssignJudgesPanel
             showId={show.id || ''}
             showName={show.name}
-            request={assignRequest}
-            onClose={() => setAssignRequest(null)}
+            request={{}}
+            onClose={backToJudges}
           />
         </Suspense>
       )}
@@ -396,9 +402,7 @@ function AuthorizedShowManagementShell({
           setShowEditPanel(false);
         }}
         onEditTrial={canManageShow ? changeTrialDay : undefined}
-        onAssignJudges={
-          canManageShow ? extraJudges => setAssignRequest({ extraJudges }) : undefined
-        }
+        onAssignJudges={canManageShow ? () => setAssigningJudges(true) : undefined}
         showId={show.id || ''}
         showName={show.name || ''}
         initialShowData={show || {}}

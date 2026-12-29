@@ -19,26 +19,14 @@ export function JudgeClassCount({
 }
 
 /**
- * The way from the show's judges to their classes (MYK9-3661): it opens Select classes, the one
- * place that assigns judges to many classes at once.
+ * The way from the show's judges to their classes (MYK9-3661): it opens the Assign judges panel,
+ * the one place that assigns judges to many classes at once (MYK9-3698).
  */
-export function AssignJudgesToClasses({
-  onAssign,
-  needsSave = false,
-}: {
-  onAssign: () => void;
-  /** A new show type is not saved yet, so the classes still ask for the old one's judges. */
-  needsSave?: boolean;
-}) {
+export function AssignJudgesToClasses({ onAssign }: { onAssign: () => void }) {
   return (
-    <div className="self-start">
-      <Button type="button" variant="outline" size="touch" disabled={needsSave} onClick={onAssign}>
-        Assign judges to classes
-        <ArrowRight className="h-4 w-4" aria-hidden="true" />
-      </Button>
-      {needsSave && (
-        <p className="mt-1 text-sm text-muted-foreground">Save the new show type first.</p>
-      )}
-    </div>
+    <Button type="button" variant="outline" size="touch" className="self-start" onClick={onAssign}>
+      Assign judges to classes
+      <ArrowRight className="h-4 w-4" aria-hidden="true" />
+    </Button>
   );
 }

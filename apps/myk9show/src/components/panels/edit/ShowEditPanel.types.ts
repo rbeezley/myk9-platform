@@ -35,8 +35,8 @@ export interface ShowEditPanelProps {
    * Omitted by hosts with no trial dialogs, which then offer no day buttons.
    */
   onEditTrial?: ((trialId: string) => void) | undefined;
-  /** Opens the Assign judges panel on top, from the Judges section (MYK9-3698). */
-  onAssignJudges?: ((ticked: ShowJudgeAssignment[]) => void) | undefined;
+  /** Opens the Assign judges panel from the Judges section (MYK9-3698). */
+  onAssignJudges?: (() => void) | undefined;
 }
 
 export interface ShowEditSaveData extends Partial<Show> {

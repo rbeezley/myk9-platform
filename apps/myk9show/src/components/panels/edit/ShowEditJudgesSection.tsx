@@ -22,19 +22,15 @@ import { AffiliationRoster } from './JudgeAffiliationField';
 import { AssignJudgesToClasses } from './JudgeClassAssignments';
 import { ShowEditJudgeList } from './ShowEditJudgeList';
 import { useJudgeClassCounts } from './useJudgeClassCounts';
-import { withClassJudges } from './showRoster';
 
 export function ShowEditJudgesSection({
   reached,
-  savedOrganization,
   onAssignJudges,
 }: {
   /** True once the section has been scrolled to, so its class reads can wait until then. */
   reached: boolean;
-  /** The show type saved on the show, which its classes still belong to. */
-  savedOrganization?: string | undefined;
-  /** Opens the Assign judges panel with the judges ticked here. Without it, no button. */
-  onAssignJudges?: ((ticked: ShowJudgeAssignment[]) => void) | undefined;
+  /** Opens the Assign judges panel, saving Edit show first if needed. Without it, no button. */
+  onAssignJudges?: (() => void) | undefined;
 }) {
   const { data, form } = useEditPanel<ShowEditFormData>();
   const { data: judges = [], isSuccess: judgesLoaded } = useJudgesWithQualifications();
@@ -47,11 +43,6 @@ export function ShowEditJudgesSection({
   const availableJudges = useMemo(
     () => toListedJudges(judges, data.organization),
     [judges, data.organization]
-  );
-
-  const roster = useMemo(
-    () => withClassJudges(data.assignedJudges, classCounts, availableJudges),
-    [data.assignedJudges, classCounts, availableJudges]
   );
 
   // Assignments the list above cannot show (judge no longer qualified for this org).
@@ -123,14 +114,7 @@ export function ShowEditJudgesSection({
                     Add a new judge
                   </Button>
                 )}
-                {onAssignJudges && (
-                  <AssignJudgesToClasses
-                    onAssign={() => onAssignJudges(data.assignedJudges)}
-                    needsSave={
-                      savedOrganization !== undefined && data.organization !== savedOrganization
-                    }
-                  />
-                )}
+                {onAssignJudges && <AssignJudgesToClasses onAssign={onAssignJudges} />}
               </div>
             )}
             {data.organization ? (
@@ -139,7 +123,7 @@ export function ShowEditJudgesSection({
                   organization={data.organization}
                   judges={availableJudges}
                   unlisted={unlistedAssignedJudges}
-                  assigned={roster}
+                  assigned={data.assignedJudges}
                   classCounts={classCounts}
                   canOpenPeople={canOpenPeople}
                   onToggle={handleJudgeToggle}

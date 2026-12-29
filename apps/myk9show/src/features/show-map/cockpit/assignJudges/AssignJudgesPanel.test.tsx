@@ -145,18 +145,6 @@ describe('Assign judges panel (MYK9-3698)', () => {
     expect(saveShow).not.toHaveBeenCalled();
   });
 
-  it('lists a judge ticked in Edit show but not saved, and leaves that tick to its Save', async () => {
-    const { user, panel } = open({
-      classIds: ['b'],
-      extraJudges: [{ judgeId: 'robin', judgeName: 'Robin Alvarez' }],
-    });
-    await user.click(within(panel).getByRole('button', { name: /^Robin Alvarez/ }));
-    await user.click(within(panel).getByRole('button', { name: 'Assign judge to 1 class' }));
-
-    await waitFor(() => expect(upsert).toHaveBeenCalledWith('show-1', 'b', 'robin', undefined));
-    expect(saveShow).not.toHaveBeenCalled();
-  });
-
   it('can take the judge off the ticked classes', async () => {
     const { user, panel } = open({ classIds: ['a'] });
     await user.click(within(panel).getByRole('button', { name: 'No judge (remove)' }));

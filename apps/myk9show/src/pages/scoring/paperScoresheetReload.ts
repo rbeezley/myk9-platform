@@ -1,5 +1,33 @@
 import { loadEntriesWithDogs } from './paperScoresheetData';
 import { calculatePlacements, type ScoringEntry } from './types';
+import { isTimedTrialType, type PlacementOptions } from '@/features/placements/placementRule';
+import { replicatedClassesTable } from '@/services/replication/ReplicatedClassesTable';
+import { replicatedShowsTable } from '@/services/replication/ReplicatedShowsTable';
+import { replicatedTrialsTable } from '@/services/replication/ReplicatedTrialsTable';
+
+/**
+ * How this class ranks. A show or trial that cannot be read here ranks as an ordinary
+ * timed class, which every scent class is.
+ */
+async function loadPlacementOptions(classId: string): Promise<PlacementOptions> {
+  try {
+    const cls = await replicatedClassesTable.getClassById(classId);
+    const trial = cls?.trialId ? await replicatedTrialsTable.getTrialById(cls.trialId) : null;
+    const show = trial?.showId ? await replicatedShowsTable.getShowById(trial.showId) : null;
+    return {
+      isNationals: show?.isNationals === true,
+      timed: !trial || isTimedTrialType(trial.trialType),
+    };
+  } catch {
+    return { isNationals: false, timed: true };
+  }
+}
+
+/** The class's run list with its placements worked out. */
+export async function loadPlacedEntries(classId: string): Promise<ScoringEntry[]> {
+  const entries = await loadEntriesWithDogs(classId);
+  return calculatePlacements(entries, await loadPlacementOptions(classId));
+}
 
 /**
  * The class's entries after a save or clear has landed, or null when the
@@ -11,7 +39,7 @@ import { calculatePlacements, type ScoringEntry } from './types';
  */
 export async function refreshEntriesAfterSave(classId: string): Promise<ScoringEntry[] | null> {
   try {
-    return calculatePlacements(await loadEntriesWithDogs(classId));
+    return await loadPlacedEntries(classId);
   } catch {
     return null;
   }

@@ -2,6 +2,15 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const load = vi.hoisted(() => vi.fn());
 vi.mock('./paperScoresheetData', () => ({ loadEntriesWithDogs: load }));
+vi.mock('@/services/replication/ReplicatedClassesTable', () => ({
+  replicatedClassesTable: { getClassById: async () => ({ trialId: 't1' }) },
+}));
+vi.mock('@/services/replication/ReplicatedTrialsTable', () => ({
+  replicatedTrialsTable: { getTrialById: async () => ({ showId: 's1', trialType: 'Obedience' }) },
+}));
+vi.mock('@/services/replication/ReplicatedShowsTable', () => ({
+  replicatedShowsTable: { getShowById: async () => ({ isNationals: false }) },
+}));
 
 import { refreshEntriesAfterSave } from './paperScoresheetReload';
 
@@ -28,5 +37,18 @@ describe('refreshEntriesAfterSave', () => {
 
     await expect(refreshEntriesAfterSave('class-1')).resolves.toEqual([]);
     expect(load).toHaveBeenCalledWith('class-1');
+  });
+
+  // MYK9-3751: the class's own trial decides whether a Qualified needs a time to place.
+  it('places an untimed class that has no times', async () => {
+    load.mockResolvedValue([
+      {
+        entryId: 'e1',
+        isScored: true,
+        result: { time: 0, faults: 0, qualification: 'Qualified' },
+      },
+    ]);
+
+    await expect(refreshEntriesAfterSave('class-1')).resolves.toMatchObject([{ placement: 1 }]);
   });
 });

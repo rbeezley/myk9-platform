@@ -168,4 +168,50 @@ describe('calculatePlacements', () => {
     const [out] = calculatePlacements([stale]);
     expect(out.placement).toBeUndefined();
   });
+
+  // MYK9-3751: the paper sheet ranks as the server does.
+  it('marks an exact ribbon tie with no coin flip as unresolved', () => {
+    const entries = [
+      makeEntry('a', {}, { time: 20000, qualification: 'Qualified' }),
+      makeEntry('b', {}, { time: 20000, qualification: 'Qualified' }),
+      makeEntry('c', {}, { time: 30000, qualification: 'Qualified' }),
+    ];
+    expect(calculatePlacements(entries).map(e => e.placementUnresolved ?? false)).toEqual([
+      true,
+      true,
+      false,
+    ]);
+  });
+
+  it('places a tied pair in the recorded coin flip order', () => {
+    const entries = [
+      makeEntry('a', { tiebreak: 2 }, { time: 20000, qualification: 'Qualified' }),
+      makeEntry('b', { tiebreak: 1 }, { time: 20000, qualification: 'Qualified' }),
+    ];
+    expect(calculatePlacements(entries).map(e => [e.placement, e.placementUnresolved])).toEqual([
+      [2, undefined],
+      [1, undefined],
+    ]);
+  });
+
+  it('shares a place below 4th', () => {
+    const entries = [1, 2, 3, 4, 5, 6].map(n =>
+      makeEntry(`e${n}`, {}, { time: Math.min(n, 5) * 1000, qualification: 'Qualified' })
+    );
+    expect(calculatePlacements(entries).map(e => e.placement)).toEqual([1, 2, 3, 4, 5, 5]);
+  });
+
+  it('ranks a Nationals show by points, and an untimed class with no time', () => {
+    const nationals = [
+      makeEntry('a', { points: 5 }, { time: 20000, qualification: 'Qualified' }),
+      makeEntry('b', { points: 10 }, { time: 30000, qualification: 'Qualified' }),
+    ];
+    expect(
+      calculatePlacements(nationals, { isNationals: true, timed: true }).map(e => e.placement)
+    ).toEqual([2, 1]);
+    const untimed = [makeEntry('a', {}, { time: 0, qualification: 'Qualified' })];
+    expect(calculatePlacements(untimed, { isNationals: false, timed: false })[0]!.placement).toBe(
+      1
+    );
+  });
 });

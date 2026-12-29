@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { logger } from '@/services/LoggingService';
 import { Tabs, TabsContent } from '@/components/ui/tabs';
 import { PrimaryTabs } from '@/components/common/PrimaryTabs';
+import { ENTRY_DOG_PARAM, readEntryDogId } from '@/features/registration/entryDogContext';
 import { useUrlTab } from '@/hooks/useUrlTab';
 import { useRealTimeUpdates } from '@/hooks/useRealTimeUpdates';
 import { auditService } from '@/services/AuditService';
@@ -100,7 +101,9 @@ const BrowseShowsPage: React.FC = () => {
   // Compute allowed tabs from user roles (needed before useUrlTab)
   const tabConfig = useMemo(() => getTabsForUser(authUser), [authUser]);
   const allowedTabIds = useMemo(() => tabConfig.tabs.map(t => t.id), [tabConfig.tabs]);
-  const [selectedTab, setSelectedTab] = useUrlTab(allowedTabIds, tabConfig.defaultTab);
+  // MYK9-3730: someone choosing a show for a dog is entering, not managing.
+  const defaultTabId = readEntryDogId(searchParams) ? 'all' : tabConfig.defaultTab;
+  const [selectedTab, setSelectedTab] = useUrlTab(allowedTabIds, defaultTabId);
   // Secretaries and club admins (anyone with a Managing tab) get the "Shows" page: tabs beside
   // the heading, one toolbar row, counts that name their set (MYK9-3562). Exhibitors keep theirs.
   const hasManagingTab = allowedTabIds.includes('managing');
@@ -269,9 +272,23 @@ const BrowseShowsPage: React.FC = () => {
       }
 
       setIsTabSwitching(true);
+      if (newTab === 'managing' && readEntryDogId(searchParams)) {
+        // MYK9-3730: going back to managing ends the entry, or the next show
+        // opened from there would jump into the entry steps.
+        setSearchParams(
+          prev => {
+            const next = new URLSearchParams(prev);
+            next.delete(ENTRY_DOG_PARAM);
+            next.set('tab', newTab);
+            return next;
+          },
+          { replace: true }
+        );
+        return;
+      }
       setSelectedTab(newTab);
     },
-    [selectedTab, setSelectedTab, user]
+    [selectedTab, setSelectedTab, user, searchParams, setSearchParams]
   );
 
   // The whole-list export the table's own button used to be (owner decision 4): this tab's shows

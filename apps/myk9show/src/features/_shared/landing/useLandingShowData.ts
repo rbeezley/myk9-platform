@@ -14,6 +14,7 @@ import { usePublicShowJudges } from './publicJudges';
 import { useReplicatedClubName } from './useReplicatedClubName';
 import { useEntryOpenBoundaryTick } from '@/hooks/useEntryOpenBoundaryTick';
 import { useLandingEntryWindow } from './entryWindowContext';
+import { readEntryDogId, withEntryDogContext } from '@/features/registration/entryDogContext';
 import { buildLandingData, type LandingData, type LandingJudgesState } from './landingData';
 
 export function useLandingShowData(
@@ -109,7 +110,7 @@ export function useLandingShowData(
       show && !show.clubName?.trim() && replicaClubName
         ? { ...show, clubName: replicaClubName }
         : show;
-    return buildLandingData(
+    const data = buildLandingData(
       showWithClub,
       currentTrial,
       allTrials,
@@ -121,6 +122,10 @@ export function useLandingShowData(
       committee,
       entryWindow
     );
+    // MYK9-3730: "Enter a show" on a dog keeps that dog through the landing's Enter link.
+    // Read from the address bar, not the router, so this hook needs no router to build data.
+    const dogId = readEntryDogId(window.location.search);
+    return { ...data, entryWizardUrl: withEntryDogContext(data.entryWizardUrl, dogId) };
   }, [
     replicaClubName,
     show,

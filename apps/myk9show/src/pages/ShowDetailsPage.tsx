@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo } from 'react';
 import { useParams, useNavigate, useSearchParams, useMatch, useLocation } from 'react-router-dom';
 import { readEntryDogId, withEntryDogContext } from '@/features/registration/entryDogContext';
+import { ManagerEntryHandoff } from './ShowDetailsPage.entryHandoff';
 import { type PrimaryTabDef } from '@/components/common/PrimaryTabs';
 import { useUrlTab } from '@/hooks/useUrlTab';
 import { useEnsureShowLoaded } from '@/hooks/useEnsureShowLoaded';
@@ -635,18 +636,26 @@ const ShowDetailsPage: React.FC = () => {
       {notManagerNotice}
       {paymentLinkNotice}
       {audience === 'management' ? (
-        <ShowManagementShell
-          heroViewer={heroViewerFromUser(user)}
-          show={actualCurrentShow}
-          showId={showId}
-          catalogEntryCount={catalogEntryCount}
-          canonicalShowHref={canonicalShowHref}
-          activeManagementSection={activeManagementSection}
-          tabs={tabsProps}
-          sectionTabs={sectionTabDefs}
-          entryDataState={entryDataState}
-          onRetryEntryData={() => void refetchSecretaryEntries()}
-        />
+        <ManagerEntryHandoff
+          showId={actualCurrentShow.id}
+          entryDogId={entryDogId}
+          canEnter={
+            !activeManagementSection && actualCurrentShow.status !== 'draft' && entryStatus.canEnter
+          }
+        >
+          <ShowManagementShell
+            heroViewer={heroViewerFromUser(user)}
+            show={actualCurrentShow}
+            showId={showId}
+            catalogEntryCount={catalogEntryCount}
+            canonicalShowHref={canonicalShowHref}
+            activeManagementSection={activeManagementSection}
+            tabs={tabsProps}
+            sectionTabs={sectionTabDefs}
+            entryDataState={entryDataState}
+            onRetryEntryData={() => void refetchSecretaryEntries()}
+          />
+        </ManagerEntryHandoff>
       ) : (
         <ShowExhibitorView
           heroViewer={heroViewerFromUser(user)}

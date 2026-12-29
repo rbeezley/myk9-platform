@@ -51,6 +51,7 @@ import {
   DIRECTORY_WAITS_FOR_APPROVAL_TEXT,
   useDirectoryWaitsForApproval,
 } from '@/features/clubs/directoryWaitsForApproval';
+import { withEntryDogContext } from '@/features/registration/entryDogContext';
 
 const DOG_NOUN = ['dog', 'dogs'] as const;
 
@@ -497,7 +498,7 @@ const BrowseDogsPage: React.FC<BrowseDogsPageProps> = ({ detail = null }) => {
         currentUserPersonId={currentUserPersonId || undefined}
         // 4.E: from the standalone Dogs page, entering a show is the natural
         // next step after adding a dog. Surfaced as the saved-toast action.
-        onEnterShowWithDog={() => navigate('/shows')}
+        onEnterShowWithDog={dog => navigate(withEntryDogContext('/shows', dog.id))}
       />
     </PageShell>
   );

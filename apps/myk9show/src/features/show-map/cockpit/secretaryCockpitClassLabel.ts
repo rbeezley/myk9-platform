@@ -19,14 +19,19 @@ import type { SecretaryCockpitClass } from './secretaryCockpitTypes';
 /** Minute-of-day sort key, or `null` when the class has no scheduled time. */
 export type ScheduledMinutesOf = (cls: SecretaryCockpitClass) => number | null;
 
+type LabelledClass = Pick<
+  SecretaryCockpitClass,
+  'trialId' | 'name' | 'element' | 'level' | 'section'
+>;
+
 /**
  * One label resolver over ALL of a snapshot's classes, so the disambiguator
  * for a trial stays correct regardless of which subset (a filtered view, a
  * single day) is currently being rendered.
  */
 export function buildCockpitClassLabelResolver(
-  classes: readonly SecretaryCockpitClass[]
-): (cls: SecretaryCockpitClass) => string {
+  classes: readonly LabelledClass[]
+): (cls: LabelledClass) => string {
   const disambiguatorFor = buildClassDisambiguatorsByGroup(classes, cls => cls.trialId);
 
   return cls => {

@@ -1,8 +1,6 @@
 import { getPublishRequirementsHref } from '@/features/publishing/publishAttention';
 import { Suspense, lazy, useMemo, useState, useEffect } from 'react';
 import { Outlet, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { getSelectClassesHref, SELECT_CLASSES } from '@/pages/secretary/selectClassesRoutes';
-import { requestJudgeListScroll } from '@/features/show-map/cockpit/useScrollToClassSelection';
 import { useQueryClient } from '@tanstack/react-query';
 import { PageShell } from '@/components/common/PageShell';
 import { ErrorState } from '@/components/common/ErrorState';
@@ -63,6 +61,12 @@ import { showPublishBlockersQueryKey } from '@/features/publishing/usePublishBlo
 import { carriedClassSearch } from './showTabClass';
 import { WelcomeTourHost } from '@/features/welcome-tour/WelcomeTourHost';
 import type { HeroViewer } from '@/components/common/heroParentLink';
+
+const AssignJudgesPanel = lazy(() =>
+  import('@/features/show-map/cockpit/assignJudges/AssignJudgesPanel').then(module => ({
+    default: module.AssignJudgesPanel,
+  }))
+);
 
 const ShowHomeCockpit = lazy(() =>
   import('@/pages/secretary/ShowWorkbenchShowDeskPage').then(module => ({
@@ -227,22 +231,15 @@ function AuthorizedShowManagementShell({
     }
   }
 
-  // Edit show's "Assign judges to classes" (MYK9-3661) waits for the panel to close, and re-asks until
-  // the router shows it: after a deep link the Show Desk can still write its own `focus` over it.
-  const [selectClassesAsked, setSelectClassesAsked] = useState(false);
-  const inSelectClasses =
-    searchParams.get('select') === SELECT_CLASSES && searchParams.get('group') === 'judge';
-  useEffect(() => {
-    if (!selectClassesAsked || showEditPanel || !show.id) return;
-    requestJudgeListScroll(); // Before the move: from another tab the move remounts this shell.
-    if (!inSelectClasses) {
-      navigate(getSelectClassesHref(show.id, undefined, { groupBy: 'judge' }));
-      return;
-    }
-    // Settled only once nothing else has moved the page by the next tick.
-    const settled = setTimeout(() => setSelectClassesAsked(false), 0);
-    return () => clearTimeout(settled);
-  }, [selectClassesAsked, showEditPanel, show.id, navigate, searchParams, inSelectClasses]);
+  // Edit show's "Assign judges to classes": Edit show closes, the panel opens, and closing the
+  // panel opens Edit show again at Judges, read afresh (MYK9-3698).
+  const [assigningJudges, setAssigningJudges] = useState(false);
+  const backToJudges = () => {
+    setAssigningJudges(false);
+    setEditPanelTab('judges');
+    setEditPanelOpenedByLink(true);
+    setShowEditPanel(true);
+  };
 
   // Show Edit's "Change day" buttons open the trial's own Edit Trial here, on this page (MYK9-2375).
   // So does Needs Attention's "Add event number" (MYK9-3585), through a one-shot query param.
@@ -385,6 +382,16 @@ function AuthorizedShowManagementShell({
       <ShellCountPublisher show={show} section={activeManagementSection} />
       <WelcomeTourHost show={show} isShowDesk={isShowDesk} />
       {trialDialogs}
+      {canManageShow && assigningJudges && (
+        <Suspense fallback={null}>
+          <AssignJudgesPanel
+            showId={show.id || ''}
+            showName={show.name}
+            request={{}}
+            onClose={backToJudges}
+          />
+        </Suspense>
+      )}
       <ShowEditPanel
         open={showEditPanel}
         initialTab={editPanelOpenedByLink ? editPanelTab : DEFAULT_SHOW_EDIT_TAB}
@@ -395,7 +402,7 @@ function AuthorizedShowManagementShell({
           setShowEditPanel(false);
         }}
         onEditTrial={canManageShow ? changeTrialDay : undefined}
-        onAssignJudges={canManageShow ? () => setSelectClassesAsked(true) : undefined}
+        onAssignJudges={canManageShow ? () => setAssigningJudges(true) : undefined}
         showId={show.id || ''}
         showName={show.name || ''}
         initialShowData={show || {}}

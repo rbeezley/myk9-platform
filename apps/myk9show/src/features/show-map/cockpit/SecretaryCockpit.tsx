@@ -32,12 +32,12 @@ import { isEveryClassComplete } from './resultsHandoff';
 import { TrialPacketPanel } from './trialPacket/TrialPacketPanel';
 import { SecretaryCockpitSchedule } from './SecretaryCockpitSchedule';
 import { getCockpitAnchorElementId, selectClassesAnchor } from './cockpitRoutes';
-import { useScrollToClassSelection } from './useScrollToClassSelection';
 import { useScheduleClassSelection } from './useScheduleClassSelection';
-import { useScheduleJudgeAssign } from './judgeView/useScheduleJudgeAssign';
 import { useJudgeView } from './judgeView/useJudgeView';
 import { judgeScheduleParts } from './judgeView/judgeScheduleParts';
 import { ScheduleBulkBar } from './ScheduleBulkBar';
+import { AssignJudgesPanel } from './assignJudges/AssignJudgesPanel';
+import type { AssignJudgesRequest } from './assignJudges/assignJudgesTypes';
 import { carryHonouredAnchor, isAnchorHonoured, markAnchorHonoured } from './cockpitAnchorHonoured';
 import { attentionConcernsClass } from './secretaryCockpitAttention';
 import type {
@@ -147,20 +147,9 @@ export function SecretaryCockpit({
   const pinMode: FocusedClassPinMode = !canPin ? 'none' : isSplit ? 'panel' : 'page';
   const model = buildSecretaryCockpitModel(snapshot, state);
   const selection = useScheduleClassSelection(snapshot.showId, model);
-  // Above both bars: a toast's "Retry failed" reads these locks whatever the grouping is by then.
-  const judgeAssign = useScheduleJudgeAssign(
-    snapshot.showId,
-    snapshot.classes,
-    judges.judgeNamesFor
-  );
-  const judgeView = useJudgeView({ snapshot, model, state, canManageShow });
-  const selecting = judgeView.enabled
-    ? judgeView.selection.active
-    : canManageShow && selection.active;
-  useScrollToClassSelection({
-    ready: judgeView.selection.active && judgeView.groups.length > 0,
-    ref: gridRef,
-  });
+  const [assignRequest, setAssignRequest] = useState<AssignJudgesRequest | null>(null);
+  const judgeView = useJudgeView({ snapshot, model, state });
+  const selecting = !judgeView.enabled && canManageShow && selection.active;
   const focusedId = model.focusedClass?.id;
   const sourceClass = snapshot.classes.find(classItem => classItem.id === focusedId) ?? null;
   const trial = sourceClass
@@ -296,8 +285,6 @@ export function SecretaryCockpit({
   const judgeParts = judgeScheduleParts({
     view: judgeView,
     snapshot,
-    judges,
-    judgeAssign,
     canManageShow,
     focusedClassId: focusedId,
     onFocusClass,
@@ -312,6 +299,7 @@ export function SecretaryCockpit({
       setPacketClassIds(classIds);
       setMenuPacketTrialId(trialId);
     },
+    onAssign: setAssignRequest,
   });
 
   return (
@@ -407,16 +395,21 @@ export function SecretaryCockpit({
           {focusedPanel}
         </CockpitFocusOutlet>
       </div>
-      {judgeParts.bar}
       {canManageShow && !judgeView.enabled && (
         <ScheduleBulkBar
           showId={snapshot.showId}
           model={model}
           classes={snapshot.classes}
           selection={selection}
-          availableJudges={judges.availableJudges}
-          judgeListStatus={judges.judgeListStatus}
-          judge={judgeAssign}
+          onAssignJudges={classIds => setAssignRequest({ classIds })}
+        />
+      )}
+      {canManageShow && assignRequest && (
+        <AssignJudgesPanel
+          showId={snapshot.showId}
+          showName={showName}
+          request={assignRequest}
+          onClose={() => setAssignRequest(null)}
         />
       )}
       {trialDialogs}

@@ -8,20 +8,10 @@ import { Link } from 'react-router-dom';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { judgeMatchesSearch } from '@/features/judges/qualifiedJudges';
+import type { ListedJudge } from '@/features/judges/listedJudges';
 import type { ShowJudgeAssignment } from '@/types/judge-types';
 import { JudgeAffiliation } from './JudgeAffiliationField';
 import { JudgeClassCount } from './JudgeClassAssignments';
-
-export interface ListedJudge {
-  id: string;
-  name: string;
-  /** This organization's active judge numbers. */
-  numbers: string[];
-  /** "AKC #12345", shown beside the name and never cut short. */
-  credential: string;
-  /** "Scent Work, Rally", cut short when the line is full. */
-  disciplines: string;
-}
 
 /**
  * Whether a judge can be taken off the show, and if not, why. Unchecking removes only show-level

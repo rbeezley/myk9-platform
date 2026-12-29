@@ -35,7 +35,7 @@ export interface ShowEditPanelProps {
    * Omitted by hosts with no trial dialogs, which then offer no day buttons.
    */
   onEditTrial?: ((trialId: string) => void) | undefined;
-  /** Opens Select classes, from the Judges section (MYK9-3661). */
+  /** Opens the Assign judges panel from the Judges section (MYK9-3698). */
   onAssignJudges?: (() => void) | undefined;
 }
 

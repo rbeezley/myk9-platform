@@ -15,6 +15,7 @@ import { formatTrialDayHeading } from '../cockpitClock';
 import { JudgeDayFigure } from './JudgeDayFigure';
 import type { JudgeGroup } from './judgeGroups';
 import type { JudgeView } from './useJudgeView';
+import type { AssignJudgesRequest } from '../assignJudges/assignJudgesTypes';
 
 /** One judge (or Unassigned) on the schedule grouped by judge (MYK9-3662). */
 export function JudgeGroupCard({
@@ -27,6 +28,7 @@ export function JudgeGroupCard({
   inlineFocusedContent,
   entryBreakdownByClassId,
   onPrint,
+  onAssign,
 }: {
   showId: string;
   group: JudgeGroup;
@@ -38,12 +40,10 @@ export function JudgeGroupCard({
   entryBreakdownByClassId?: ReadonlyMap<string, ClassEntryBreakdown> | undefined;
   /** Opens the trial's before-trial packet on this judge. */
   onPrint: (trialId: string, classIds: readonly string[]) => void;
+  /** Opens the Assign judges panel. */
+  onAssign: (request: AssignJudgesRequest) => void;
 }) {
   const open = view.isOpen(group);
-  const { selection } = view;
-  const select = selection.active
-    ? { isSelected: (id: string) => selection.picked.has(id), onToggleClass: selection.toggle }
-    : undefined;
   const movable = view.movableIds(group);
   const labels = group.trials.map(trial => trial.label);
   const menu: RowAction[] = canManageShow
@@ -52,7 +52,7 @@ export function JudgeGroupCard({
           id: 'move',
           label: 'Move classes to another judge',
           hidden: movable.length === 0,
-          onSelect: () => view.startOn(group, 'move'),
+          onSelect: () => onAssign({ classIds: movable }),
         },
         ...group.trials.map(trial => ({
           id: `print:${trial.id}`,
@@ -122,7 +122,7 @@ export function JudgeGroupCard({
                   variant="outline"
                   className="min-h-11"
                   disabled={movable.length === 0}
-                  onClick={() => view.startOn(group, 'assign')}
+                  onClick={() => onAssign({ filter: 'unassigned' })}
                 >
                   Assign judges
                 </Button>
@@ -168,7 +168,6 @@ export function JudgeGroupCard({
                             showId={showId}
                             pendingCount={entryBreakdownByClassId?.get(row.item.id)?.pending ?? 0}
                             focused={focused}
-                            select={select}
                             onFocusClass={onFocusClass}
                             judgeView={{
                               trialLabel: row.trialLabel,

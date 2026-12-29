@@ -121,6 +121,8 @@ export function useClassJudgeAssignment(
     availableJudges,
     /** The show's organization, so the panel can say which registry a judge is not qualified for. */
     showOrganization: organization,
+    /** The judge records behind `availableJudges`, for a list that searches by judge number. */
+    judges,
     judgeListStatus,
     judgeNamesFor,
     assignJudge: (cls: JudgeAssignableClass, judgeId: string) =>

@@ -267,7 +267,7 @@ const ShowEditPanelSession: React.FC<
                           })
                       : undefined
                   }
-                  // Close this sheet first, then open Select classes.
+                  // The panel never sits over unsaved edits (MYK9-3698): save, close, then open.
                   onAssignJudges={
                     onAssignJudges
                       ? () =>

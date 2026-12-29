@@ -49,7 +49,7 @@ interface ShowEditFormProps {
   onEditTrial?: ((trialId: string) => void) | undefined;
   /** Moves every trial together from the Trials & dates section (MYK9-3282). */
   onMoveAllTrials?: (() => void) | undefined;
-  /** Opens Select classes from the Judges section (MYK9-3661). */
+  /** Opens the Assign judges panel from the Judges section (MYK9-3698). */
   onAssignJudges?: (() => void) | undefined;
   /** Passed to the Premium section: true while a Regenerate is pending (MYK9-2144). */
   onPremiumPendingChange?: ((pending: boolean) => void) | undefined;

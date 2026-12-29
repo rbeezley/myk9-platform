@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { render } from '@/test/utils/testUtils';
@@ -6,10 +6,16 @@ import type { JudgeDayCapacity } from '@/types/waitlist-types';
 
 import { SecretaryCockpit } from '../SecretaryCockpit';
 import type { SecretaryCockpitClass, SecretaryCockpitSnapshot } from '../secretaryCockpitTypes';
-import { dropJudgeListScroll, requestJudgeListScroll } from '../useScrollToClassSelection';
+
+const panel = vi.hoisted(() => vi.fn());
+vi.mock('../assignJudges/AssignJudgesPanel', () => ({
+  AssignJudgesPanel: ({ request }: { request: unknown }) => {
+    panel(request);
+    return <div role="dialog" aria-label="Assign judges" />;
+  },
+}));
 
 const capacity = vi.hoisted(() => ({ judgeDays: [] as JudgeDayCapacity[], isKnown: true }));
-const upsert = vi.hoisted(() => vi.fn());
 
 vi.mock('@/hooks/queries/useJudgeDayCapacity', () => ({
   judgeDayCapacityKey: (showId: string) => ['judge-day-capacity', showId],
@@ -20,10 +26,6 @@ vi.mock('@/components/shows/waitListSettingsQuery', () => ({
     queryKey: ['wait-list-settings', showId],
     queryFn: async () => ({ config: { defaultJudgeDayCapacity: 125 } }),
   }),
-}));
-vi.mock('@/services/database/judges', async importOriginal => ({
-  ...(await importOriginal<typeof import('@/services/database/judges')>()),
-  upsertClassJudgeAssignment: upsert,
 }));
 vi.mock('@/components/classes/useClassJudgeAssignment', async importOriginal => ({
   ...(await importOriginal<typeof import('@/components/classes/useClassJudgeAssignment')>()),
@@ -120,8 +122,7 @@ const card = (name: string) =>
 
 describe('Show Desk grouped by judge (MYK9-3662)', () => {
   beforeEach(() => {
-    upsert.mockReset();
-    upsert.mockResolvedValue(undefined);
+    panel.mockReset();
     capacity.isKnown = true;
     capacity.judgeDays = [day('robert', 125, ['rj'], 5), day('susan', 52, ['sn', 'sa'])];
   });
@@ -174,62 +175,20 @@ describe('Show Desk grouped by judge (MYK9-3662)', () => {
     expect(within(card('Susan Smith')).queryByTestId('class-judge')).not.toBeInTheDocument();
   });
 
-  it('assigns classes from two trials at once, showing what each judge would hold', async () => {
+  it('opens the Assign judges panel on the classes with no judge', () => {
     renderView();
     fireEvent.click(screen.getByRole('button', { name: 'Assign judges' }));
 
-    expect(screen.getByRole('toolbar', { name: 'Bulk actions' })).toHaveTextContent(
-      '2 classes selected'
-    );
-    fireEvent.click(screen.getByRole('button', { name: /^Assign judge($| \()/ }));
-    const susanItem = await screen.findByRole('menuitem', { name: /Susan Smith/ });
-    expect(screen.getByRole('menuitem', { name: /Robert Jones/ })).toHaveTextContent(
-      '167 of 125 entries · 42 over'
-    );
-    expect(susanItem).toHaveTextContent('94 of 125 entries');
-    fireEvent.click(susanItem);
-
-    await waitFor(() => expect(upsert).toHaveBeenCalledTimes(2));
-    expect(upsert).toHaveBeenCalledWith('show-1', 'u1', 'susan', undefined);
-    expect(upsert).toHaveBeenCalledWith('show-1', 'u2', 'susan', undefined);
+    expect(screen.getByRole('dialog', { name: 'Assign judges' })).toBeInTheDocument();
+    expect(panel).toHaveBeenLastCalledWith({ filter: 'unassigned' });
   });
 
-  it("moves a judge's classes, leaving that judge out and keeping unticked ones", async () => {
+  it("opens the panel with a judge's classes ticked, to move them", async () => {
     renderView();
     fireEvent.click(screen.getByRole('button', { name: 'Actions for Susan Smith' }));
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Move classes to another judge' }));
 
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Select Interior Advanced' }));
-    fireEvent.click(screen.getByRole('button', { name: /^Move to judge/ }));
-    expect(screen.queryByRole('menuitem', { name: /Susan Smith/ })).not.toBeInTheDocument();
-    fireEvent.click(await screen.findByRole('menuitem', { name: /Robert Jones/ }));
-
-    await waitFor(() => expect(upsert).toHaveBeenCalledTimes(1));
-    expect(upsert).toHaveBeenCalledWith('show-1', 'sn', 'robert', undefined);
-  });
-
-  it('opens on Unassigned from the Edit show link', () => {
-    renderView('?select=classes&group=judge');
-
-    expect(screen.getAllByRole('checkbox', { name: 'Select Buried Excellent' })).toHaveLength(2);
-  });
-
-  // MYK9-3698: the button used to leave the page at its top, with the judge list off screen.
-  it('brings the schedule into view only when the Edit show button asked for it', () => {
-    const scrollIntoView = vi.fn();
-    const original = Element.prototype.scrollIntoView;
-    Element.prototype.scrollIntoView = scrollIntoView;
-    try {
-      renderView('?select=classes&group=judge').unmount();
-      expect(scrollIntoView).not.toHaveBeenCalledWith({ block: 'start' });
-
-      requestJudgeListScroll();
-      renderView('?select=classes&group=judge');
-      expect(scrollIntoView).toHaveBeenCalledWith({ block: 'start' });
-    } finally {
-      dropJudgeListScroll();
-      Element.prototype.scrollIntoView = original;
-    }
+    expect(panel).toHaveBeenLastCalledWith({ classIds: ['sn', 'sa'] });
   });
 
   it('offers no assigning or menus to a viewer who cannot manage the show', () => {
@@ -281,16 +240,5 @@ describe('Show Desk grouped by judge (MYK9-3662)', () => {
     fireEvent.click(screen.getByRole('radio', { name: 'Trial' }));
 
     expect(screen.queryByRole('toolbar', { name: 'Bulk actions' })).not.toBeInTheDocument();
-  });
-
-  it('asks for ticks only while classes are being selected', () => {
-    renderView();
-    expect(screen.queryByText(/Tick the classes/)).not.toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Actions for Susan Smith' }));
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Move classes to another judge' }));
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Select Interior Advanced' }));
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Select Interior Novice' }));
-    expect(screen.getByText(/Tick the classes to move/)).toBeInTheDocument();
   });
 });

@@ -10,6 +10,7 @@ import { MESSAGE_SCREEN_NAMES } from './guideMessageScreens';
 import { SHOW_DESK_SCREEN_NAMES } from './guideShowDeskScreens';
 import { JUDGE_CHECK_IN_SCREEN } from './guideJudgeCheckIn';
 import { JUDGE_RESULTS, JUDGE_SCREENS } from './guideJudgePages';
+import { ASSIGN_JUDGES_SCREEN_NAMES } from './guideAssignJudgesScreens';
 import { PALETTE_TASKS } from './guidePaletteTasks';
 import { CLOSEOUT_SCREEN_NAMES, WAITLIST_SCREEN_NAMES } from './guideWaitlistScreenNames';
 
@@ -56,6 +57,7 @@ export const EXPECTED_SCREENS: readonly ExpectedScreen[] = [
   ...ENTRY_FORM_SCREEN_NAMES.map(secretary),
   ...SHOW_DESK_SCREEN_NAMES.map(secretary),
   ...MESSAGE_SCREEN_NAMES.map(secretary),
+  ...ASSIGN_JUDGES_SCREEN_NAMES.map(secretary),
   ...CLOSEOUT_SCREEN_NAMES.map(secretary),
   ...WAITLIST_SCREEN_NAMES.map(screen => ({ role: 'exhibitor', screen })),
   ...EXHIBITOR_PAGES.map(p => ({ role: 'exhibitor', screen: `exhibitor: ${p.path}` })),

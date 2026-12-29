@@ -91,7 +91,7 @@ export function CockpitScheduleRow({
   /** Entries still to approve; shown as a link to the class's review list on Entries. */
   pendingCount?: number;
   focused: boolean;
-  select: Pick<TrialGroupSelect, 'isSelected' | 'onToggleClass'> | undefined;
+  select?: Pick<TrialGroupSelect, 'isSelected' | 'onToggleClass'> | undefined;
   onFocusClass: (classId: string) => void;
   /**
    * Under a judge's heading (MYK9-3662) the line names the trial instead of the judge, the date

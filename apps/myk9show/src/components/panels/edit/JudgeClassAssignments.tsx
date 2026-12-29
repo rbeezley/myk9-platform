@@ -19,8 +19,8 @@ export function JudgeClassCount({
 }
 
 /**
- * The way from the show's judges to their classes (MYK9-3661): it opens Select classes, the one
- * place that assigns judges to many classes at once.
+ * The way from the show's judges to their classes (MYK9-3661): it opens the Assign judges panel,
+ * the one place that assigns judges to many classes at once (MYK9-3698).
  */
 export function AssignJudgesToClasses({ onAssign }: { onAssign: () => void }) {
   return (

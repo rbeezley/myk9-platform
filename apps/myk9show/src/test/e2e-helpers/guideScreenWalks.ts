@@ -1,3 +1,4 @@
+import { walkAssignJudgesScreens } from './guideAssignJudgesScreens';
 import { walkClubAdminScreens, walkClubShowScreens } from './guideClubAdminScreens';
 import { walkEntryFormScreens } from './guideEntryFormScreens';
 import {
@@ -25,6 +26,12 @@ export const SCREEN_WALKS = [
     role: 'secretary',
     signIn: 'secretary',
     walk: walkShowDeskScreens,
+  },
+  {
+    name: 'secretary Assign judges',
+    role: 'secretary',
+    signIn: 'secretary',
+    walk: walkAssignJudgesScreens,
   },
   {
     name: 'secretary Message Center',

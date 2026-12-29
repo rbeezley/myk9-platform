@@ -1,22 +1,18 @@
 import type { ReactNode } from 'react';
 
-import type { useClassJudgeAssignment } from '@/components/classes/useClassJudgeAssignment';
 import type { ClassEntryBreakdown } from '@/features/entry-operations/classEntryBreakdown';
 
 import type { SecretaryCockpitSnapshot } from '../secretaryCockpitTypes';
 
 import { GroupBySwitch } from './GroupBySwitch';
-import { JudgeAssignBar } from './JudgeAssignBar';
 import { JudgeGroupCard } from './JudgeGroupCard';
 import type { JudgeView } from './useJudgeView';
-import type { ScheduleJudgeAssign } from './useScheduleJudgeAssign';
+import type { AssignJudgesRequest } from '../assignJudges/assignJudgesTypes';
 
-/** The judge view's three places on the schedule: the switch, the judge cards and the bar. */
+/** The judge view's two places on the schedule: the switch and the judge cards. */
 export function judgeScheduleParts({
   view,
   snapshot,
-  judges,
-  judgeAssign,
   canManageShow,
   focusedClassId,
   onFocusClass,
@@ -24,11 +20,10 @@ export function judgeScheduleParts({
   entryBreakdownByClassId,
   onGroupByChange,
   onPrint,
+  onAssign,
 }: {
   view: JudgeView;
   snapshot: SecretaryCockpitSnapshot;
-  judges: ReturnType<typeof useClassJudgeAssignment>;
-  judgeAssign: ScheduleJudgeAssign;
   canManageShow: boolean;
   focusedClassId: string | undefined;
   onFocusClass: (classId: string) => void;
@@ -36,6 +31,7 @@ export function judgeScheduleParts({
   entryBreakdownByClassId: ReadonlyMap<string, ClassEntryBreakdown> | undefined;
   onGroupByChange: (groupBy: 'trial' | 'judge') => void;
   onPrint: (trialId: string, classIds: readonly string[]) => void;
+  onAssign: (request: AssignJudgesRequest) => void;
 }) {
   return {
     grouping: (
@@ -54,17 +50,9 @@ export function judgeScheduleParts({
             inlineFocusedContent={inlineFocusedContent}
             entryBreakdownByClassId={entryBreakdownByClassId}
             onPrint={onPrint}
+            onAssign={onAssign}
           />
         ))
       : undefined,
-    bar:
-      view.enabled && canManageShow ? (
-        <JudgeAssignBar
-          view={view}
-          availableJudges={judges.availableJudges}
-          judgeListStatus={judges.judgeListStatus}
-          judge={judgeAssign}
-        />
-      ) : null,
   };
 }

@@ -518,5 +518,31 @@ describe('EntryPanel', () => {
       await userEvent.click(screen.getByRole('button', { name: /^save$/i }));
       expect(onSave).toHaveBeenCalledWith('NQ', '3:00.01', 0, 'Max Time');
     });
+
+    const ukc = { required: true, faultLimit: { max: 1, registry: 'UKC' } };
+
+    it('refuses a Q over the fault limit, as the ringside sheet does', async () => {
+      const { onSave, input } = renderQ({ timeRule: ukc });
+      await userEvent.type(input, '10000');
+      await userEvent.click(screen.getByRole('button', { name: '+' }));
+      expect(screen.getByRole('button', { name: /^save$/i })).toBeEnabled();
+      await userEvent.click(screen.getByRole('button', { name: '+' }));
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        '2 faults is over the UKC limit of 1. Remove a fault, or choose NQ.'
+      );
+      expect(screen.getByRole('button', { name: /^save$/i })).toBeDisabled();
+      expect(screen.getByRole('button', { name: /save & next/i })).toBeDisabled();
+      expect(onSave).not.toHaveBeenCalled();
+    });
+
+    it('saves those faults as NQ', async () => {
+      const { onSave } = renderQ({ timeRule: ukc });
+      await userEvent.click(screen.getByRole('button', { name: '+' }));
+      await userEvent.click(screen.getByRole('button', { name: '+' }));
+      await userEvent.click(screen.getByRole('button', { name: /^NQ$/i }));
+      await userEvent.selectOptions(screen.getByRole('combobox'), 'Incorrect Call');
+      await userEvent.click(screen.getByRole('button', { name: /^save$/i }));
+      expect(onSave).toHaveBeenCalledWith('NQ', '', 2, 'Incorrect Call');
+    });
   });
 });

@@ -1,4 +1,4 @@
-import { buildResolvedClassRules, qualifiedTimeProblems } from '@myk9/scoring-ui';
+import { buildResolvedClassRules, qualifiedTimeProblems, type FaultLimit } from '@myk9/scoring-ui';
 import { parseDuration } from '@myk9/core';
 
 /** Display codes used in UI buttons */
@@ -76,6 +76,8 @@ export interface DeskTimeRule {
   required: boolean;
   /** Omit when the class has no one limit to compare the single time field against. */
   maxTimeSeconds?: number | undefined;
+  /** The registry's most faults for a Qualified; omit when it has none. */
+  faultLimit?: FaultLimit | undefined;
 }
 
 /**

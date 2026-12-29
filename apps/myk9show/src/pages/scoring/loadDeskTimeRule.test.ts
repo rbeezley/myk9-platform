@@ -1,8 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import type { ReplicatedClass } from '@/services/replication/ReplicatedClassesTable';
 import { replicatedTrialsTable } from '@/services/replication/ReplicatedTrialsTable';
+import { scoresheetKeyForClass } from './types';
 import { loadDeskTimeRule } from './loadDeskTimeRule';
 
+vi.mock('./types', () => ({ scoresheetKeyForClass: vi.fn() }));
 vi.mock('@/services/replication/ReplicatedTrialsTable', () => ({
   replicatedTrialsTable: { getTrialById: vi.fn() },
 }));
@@ -46,5 +48,16 @@ describe('loadDeskTimeRule', () => {
       required: true,
       maxTimeSeconds: undefined,
     });
+  });
+  // The ringside sheet's limits (MYK9-3719); the server has no fault rule.
+  it.each([
+    ['UKC_NOSEWORK', 'Novice', { max: 1, registry: 'UKC' }],
+    ['ASCA_SCENT_DETECTION', 'Novice', { max: 2, registry: 'ASCA' }],
+    ['ASCA_SCENT_DETECTION', 'Advanced', { max: 1, registry: 'ASCA' }],
+    ['AKC_SCENT_WORK', 'Novice', undefined],
+  ] as const)('reads the fault limit of a %s %s class', async (sheet, level, limit) => {
+    trialType('Scent Work');
+    vi.mocked(scoresheetKeyForClass).mockResolvedValue(sheet);
+    expect((await loadDeskTimeRule(cls({ level }))).faultLimit).toEqual(limit);
   });
 });

@@ -54,7 +54,12 @@ export {
 } from './utils/timeUtils';
 export { resultLabel } from './utils/resultLabel';
 export { buildResolvedClassRules, maxTimeForArea } from './utils/buildResolvedClassRules';
-export { qualifiedTimeProblems } from './utils/qualifiedCheck';
+export {
+  faultLimitFor,
+  qualifiedFaultProblem,
+  qualifiedTimeProblems,
+  type FaultLimit,
+} from './utils/qualifiedCheck';
 export {
   getScoresheetComponent,
   registerScoresheet,

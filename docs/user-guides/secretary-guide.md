@@ -660,7 +660,7 @@ To keep a whole show's results private, turn on **Keep this show's results priva
 
 **Finish → Send results to AKC (or UKC, or ASCA).** It is a row under Wrap up in the **Finish the show** list, beside **Close the show**. What you see here depends on the registry.
 
-![Submit Results with Send to AKC, Download XML and Mark as submitted](../screenshots/S-22.png)
+![Submit Results with Send to AKC, Download draft XML and Mark as submitted](../screenshots/S-22.png)
 
 **If the registry accepts electronic submission (AKC):**
 

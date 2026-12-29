@@ -210,7 +210,7 @@ Within five business days (Monday to Friday) of your show's last day. During the
 1. In the sidebar, open **My Club**, then **Payments**.
 2. The **Show reconciliation** card lists each show with three figures and a sentence that says when the club is paid. **Collected** is the online entry fees, **Refunded** is what went back to exhibitors, and **Paid** is what was sent to your club's bank account. The figures match the deposit: in the example above the show reads Collected $1,280.00, Refunded $32.00, Paid $1,248.00. Until the payout is sent, the last figure reads **To transfer**, and while it is on its way it reads **Being sent**. A show with nothing to send shows no paid figure. A sent payout also shows its Stripe transfer id, which you can copy if you contact us about it.
 
-![C-05: Payments tab — Payouts enabled, with the Show reconciliation card listing a show's transfer and Paid status](../screenshots/C-05.png)
+![C-05: Payments tab — Payouts enabled, with the Show reconciliation card showing a show's Collected, Refunded and To transfer figures](../screenshots/C-05.png)
 
 What each show can say, for a show whose last day is December 9:
 
@@ -368,6 +368,6 @@ All shots to be captured and added to `docs/training/screenshot-shot-list.md`. S
 | C-02    | § 2     | Club Admin → Shows list                                     | captured 2026-12-29 (MYK9-27) |
 | C-03    | § 3     | Members page — member row with Show secretary badge         | captured 2026-12-29 (MYK9-27) |
 | C-04    | § 4     | Payments page — pre-onboarding "Connect bank account" state | captured 2026-12-29 (MYK9-27) |
-| C-05    | § 5     | Payments page — payout history table                        | captured 2026-12-29 (MYK9-27) |
+| C-05    | § 5     | Payments page — Show reconciliation card                    | captured 2026-12-29 (MYK9-27) |
 | C-06    | § 7     | Club Members page — members list                            | captured 2026-12-29 (MYK9-27) |
 | C-07    | § 7     | Add Member dialog                                           | captured 2026-12-29 (MYK9-27) |

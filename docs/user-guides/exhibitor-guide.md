@@ -182,7 +182,7 @@ Go to **My Shows** in the navigation to see all your entries. The page is one co
 ![E-11: My Shows — an upcoming show row opened in place, with its date block, status line, Show page link and the Actions menu open](../screenshots/E-11.png)
 
 ![E-09: My Shows — inside an opened show row, one line per dog, with Juni and Maple reading Pending review](../screenshots/E-09.png)
-![E-10: My Shows — inside an opened show row, dogs whose entries read Accepted](../screenshots/E-10.png)
+![E-10: My Shows — inside an opened show row, with Cooper's entry reading Accepted](../screenshots/E-10.png)
 
 Each show on **My Shows** has its own **Actions** menu (on a phone, the **…** button), separate from **Actions** in the top bar: **Add entry**, **Change handler or jump height**, **Receipts**, **Add to calendar**, **Message the show secretary** and **View show page**. Items that do not apply to that show are left out.
 
@@ -239,7 +239,7 @@ On show day, a green **Today** panel appears near the top of My Shows. It only s
 
 Without a signal, the panel says it is offline and the time it last updated. A call saved before you lost signal turns grey and starts with that time, with a reminder that it may be out of date. Ask the gate steward, or check again when you have signal.
 
-![E-13: My Shows on a phone, with the green Today panel at the top: the next scheduled class names the dog, class, start time, armband, running order and judge, then each show has its own check-in buttons](../screenshots/E-13.png)
+![E-13: My Shows on a phone, with the green Today panel at the top: the next scheduled class names the dog, class, start time, armband, running order and judge, then the check-in button for that class](../screenshots/E-13.png)
 
 Tap **Open Ringside** to open that show in Ringside. With two shows, each show has its own button.
 
@@ -255,7 +255,7 @@ The **Today** panel at the top of My Shows has the day check-in. Each dog with c
 
 Once you check in, the class row reads **checked in** and the dog's card shows **Checked in**. Use **Change check-in** in the row's **Options** menu to tell the secretary you are **at the gate**, have a **conflict**, or that the dog is **pulled** from that class. That last choice only tells the secretary. It does not withdraw the entry or change the fee.
 
-![E-15: Entry card — Checked in badge and a class row reading checked in](../screenshots/E-15.png)
+![E-15: Entry card — a "Checked in for 1 of 1 today" line and a class row reading Checked in](../screenshots/E-15.png)
 
 **No Check in link?** The secretary controls whether check-in is open, and your entry must be accepted. If you don't see it, check back closer to your ring time, or ask the secretary.
 

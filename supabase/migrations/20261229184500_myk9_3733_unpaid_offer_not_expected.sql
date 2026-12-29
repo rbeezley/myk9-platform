@@ -9,7 +9,7 @@
 --
 -- Function bodies are their latest definitions with both statuses added to
 -- the not-expected lists, plus one reopen branch in
--- handle_entry_scoring_state_change. CREATE OR REPLACE keeps each ACL.
+-- handle_entry_scoring_state_change. Each ACL is restated unchanged.
 -- No existing row needs a recompute: prod held no such entry on
 -- 2026-12-29.
 -- =============================================================================
@@ -188,6 +188,14 @@ BEGIN
   END IF;
 END;
 $$;
+
+COMMENT ON FUNCTION public.refresh_class_scoring_state(uuid) IS
+  'Derives class completion from non-deleted entries. Expected entries exclude '
+  'scratched, withdrawn, moved, not_accepted, absent, pulled, and unpaid wait-list offer rows (MYK9-3733); '
+  'accounted entries are scored or have result_status absent/excused/disqualified/withdrawn (MYK9-356, MYK9-1011, MYK9-2770). '
+  'A derived class also gets actual_start_time / actual_end_time from its '
+  'entries'' ring-entry and scoring times; a manual class keeps its own status '
+  'and times, but is still placed once every expected entry is accounted for (MYK9-1230).';
 
 CREATE OR REPLACE FUNCTION public.handle_entry_scoring_state_change()
 RETURNS trigger
@@ -542,5 +550,14 @@ begin
      and c.deleted_at is null;
 end;
 $func$;
+
+-- Grants restated as they are applied today.
+REVOKE ALL ON FUNCTION public.refresh_class_scoring_state(uuid) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.handle_entry_scoring_state_change() FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.ringside_complete_stale_class(uuid, uuid[]) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.ringside_complete_stale_class(uuid, uuid[]) TO authenticated;
+REVOKE ALL ON FUNCTION public.tv_class_entry_counts(uuid, uuid[]) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.tv_class_entry_counts(uuid, uuid[]) TO anon, authenticated, service_role;
+REVOKE ALL ON FUNCTION private.class_progress_for_classes(uuid[]) FROM PUBLIC, anon, authenticated;
 
 COMMIT;

@@ -44,6 +44,7 @@ import {
   type RunOrderScope,
   type RenumberMode,
 } from '@myk9/ringside';
+import { EmptyClassSignOutNote } from './EmptyClassSignOutNote';
 
 import { applyCombinedRunOrder } from './applyCombinedRunOrder';
 import { useReplicationSync } from '@/hooks/useReplicationSync';
@@ -475,6 +476,7 @@ export const AtShowCombinedEntryListPage: React.FC = () => {
             ),
             // MYK9-3182: under the header, scrolling with the list, never pinned over scoring.
             belowHeader: <UnreadMessagesStrip />,
+            emptyAction: <EmptyClassSignOutNote showId={showId} />,
             up: { label: 'Classes', to: resolveClassListRoute(showId) },
             // One menu (MYK9-1697): the class actions list inside it.
             menu: classActions => (

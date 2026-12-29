@@ -60,6 +60,11 @@ vi.mock('@/services/replication', () => ({
   },
 }));
 
+// Stubbed: its own test covers who sees it. Here, only that the empty class carries it.
+vi.mock('./EmptyClassSignOutNote', () => ({
+  EmptyClassSignOutNote: ({ showId }: { showId: string }) => <p>sign-out note {showId}</p>,
+}));
+
 // The show's entries scope: synced by default so a genuinely empty class still
 // reads "No Entries Yet"; the not-on-device test flips it (MYK9-1520).
 const entriesScope = vi.hoisted(() => ({
@@ -329,6 +334,7 @@ describe('AtShowEntryListPage (Phase 1a shim)', () => {
     renderPage();
 
     expect(await screen.findByText('No Entries Yet')).toBeInTheDocument();
+    expect(screen.getByText(/^sign-out note /)).toBeInTheDocument();
     expect(screen.queryByText('Entries are not on this device')).not.toBeInTheDocument();
   });
 

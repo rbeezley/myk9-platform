@@ -168,8 +168,8 @@ export const EntryListPage: React.FC<EntryListPageProps> = ({
 
   const completionKey = combined ? `${combined.classIds.a}+${combined.classIds.b}` : classId;
 
-  // Loading state. Gate on LOAD COMPLETION, not emptiness. `!entries.length` -- the
-  // test the combined page used -- meant a class with no entries shimmered forever,
+  // Loading state. Gate on LOAD COMPLETION, not emptiness: the combined page's
+  // `!entries.length` meant a class with no entries shimmered forever,
   // and a partially-arrived list read as complete the moment one entry landed.
   if (!hasCompletedInitialLoad && !fetchError) {
     return (
@@ -226,6 +226,7 @@ export const EntryListPage: React.FC<EntryListPageProps> = ({
         onUp={() => navigate(context.up.to)}
         onGoBack={() => navigate(context.up.to)}
         belowHeader={context.belowHeader}
+        action={context.emptyAction}
       />
     );
   }

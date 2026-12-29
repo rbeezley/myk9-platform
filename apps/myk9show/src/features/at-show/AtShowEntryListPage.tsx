@@ -37,6 +37,7 @@ import {
   type Entry,
   type EntryListDataDependencies,
 } from '@myk9/ringside';
+import { EmptyClassSignOutNote } from './EmptyClassSignOutNote';
 import { useReplicationSync } from '@/hooks/useReplicationSync';
 import { areReplicationTablesPendingFirstSync } from '@/utils/replicationSyncEmptyState';
 import { buildRingsideReplication } from './ringsideCapabilities';
@@ -434,6 +435,7 @@ export const AtShowEntryListPage: React.FC = () => {
             ),
             // MYK9-3182: under the header, scrolling with the list, never pinned over scoring.
             belowHeader: <UnreadMessagesStrip />,
+            emptyAction: <EmptyClassSignOutNote showId={showId} />,
             up: { label: 'Classes', to: resolveClassListRoute(showId) },
             // One menu (MYK9-1697): the class actions list inside it.
             menu: classActions => (

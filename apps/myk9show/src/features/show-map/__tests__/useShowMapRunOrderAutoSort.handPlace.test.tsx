@@ -23,6 +23,7 @@ vi.mock('@/services/replication/ReplicatedEntriesTable', () => ({
   replicatedEntriesTable: {
     getEntriesByClass: getEntriesByClassMock,
     updateEntry: updateEntryMock,
+    writeAsOneChange: <R,>(run: () => Promise<R>) => run(),
   },
 }));
 const { getArmbandsMock } = vi.hoisted(() => ({

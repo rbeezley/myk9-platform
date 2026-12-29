@@ -11,7 +11,7 @@ import {
   type ShowMapAutoSortKind,
   type ShowMapAutoSortSnapshotItem,
 } from './showMapRunOrderAutoSort';
-import { movePlacement, type PlacementMove } from './runOrderPlacementModel';
+import { movePlacement } from './runOrderPlacementModel';
 import { classPlacementKey, loadClassPlacement } from './classPlacementSource';
 import { toPriorSnapshot } from './showMapHandPlacement';
 import { STATUS_UNDO_WINDOW_MS } from '@/lib/undoToast';
@@ -64,11 +64,16 @@ interface ApplyAssignmentsResult {
   failedCount: number;
 }
 
+/** A null run order clears the column (Undo of a dog that had none). */
 async function applyAssignments(
-  assignments: readonly Pick<PlacementMove, 'id' | 'runOrder'>[]
+  assignments: readonly { id: string; runOrder: number | null }[]
 ): Promise<ApplyAssignmentsResult> {
-  const results = await Promise.allSettled(
-    assignments.map(a => replicatedEntriesTable.updateEntry(a.id, { runOrder: a.runOrder }))
+  const results = await replicatedEntriesTable.writeAsOneChange(() =>
+    Promise.allSettled(
+      assignments.map(a =>
+        replicatedEntriesTable.updateEntry(a.id, { runOrder: a.runOrder ?? undefined })
+      )
+    )
   );
   return { failedCount: results.filter(r => r.status === 'rejected').length };
 }
@@ -208,14 +213,7 @@ export function useShowMapRunOrderAutoSort({ showId }: UseShowMapRunOrderAutoSor
       // updateEntry({ runOrder: undefined }) flows through
       // toSupabaseRow's `entry.runOrder ?? null` mapping and clears the
       // column on the server.
-      const results = await Promise.allSettled(
-        snapshot.priorOrders.map(item =>
-          replicatedEntriesTable.updateEntry(item.id, {
-            runOrder: item.runOrder === null ? undefined : item.runOrder,
-          })
-        )
-      );
-      const failedCount = results.filter(r => r.status === 'rejected').length;
+      const { failedCount } = await applyAssignments(snapshot.priorOrders);
       if (failedCount > 0) {
         throw new Error(
           `Could not restore ${failedCount} ${failedCount === 1 ? 'entry' : 'entries'} to the prior run order.`

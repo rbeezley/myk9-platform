@@ -18,6 +18,7 @@ import type {
 import type { Logger } from '../dependencies';
 import { REPLICATION_STORES } from './DatabaseManager';
 import { NOTIFY_DEBOUNCE_MS } from '../constants';
+import { createNoticeHold, type NoticeHold } from './noticeHold';
 import { resolveScopeStamp, type ScopeStampDirective } from './scopeStamp';
 import { createReplicaWindowChannel, type ReplicaWindowChannel } from './replicaWindowChannel';
 
@@ -44,6 +45,14 @@ export class ReplicatedTableCacheManager<T extends { id: string }> {
   private notifyDebounceTimer: ReturnType<typeof setTimeout> | null = null;
   private hasNotifiedLeadingEdge: boolean = false;
   private windowChannel: ReplicaWindowChannel;
+  /** Tells the other windows, then this one's listeners; held during a bulk write. */
+  readonly notices: NoticeHold = createNoticeHold(
+    async () => {
+      this.windowChannel.announce();
+      await this.notifyOwnWindow();
+    },
+    error => this.logger.error(`[${this.tableName}] Failed to notify listeners:`, error)
+  );
 
   constructor(
     private tableName: string,
@@ -260,11 +269,10 @@ export class ReplicatedTableCacheManager<T extends { id: string }> {
   }
 
   /**
-   * The stored rows changed here: tell the other windows, then this one's listeners.
+   * The stored rows changed here.
    */
   async notifyListeners(): Promise<void> {
-    this.windowChannel.announce();
-    await this.notifyOwnWindow();
+    await this.notices.notify();
   }
 
   /** Leading-edge debounce. Never announces, so two windows cannot echo each other. */

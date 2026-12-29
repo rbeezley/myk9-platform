@@ -121,6 +121,22 @@ export abstract class ReplicatedTableWrites<
   }
 
   /**
+   * Run many writes as one change (MYK9-3727): this table's listeners and the queue's
+   * "waiting to sync" readers hear about them once, when `run` settles. Each write is still
+   * saved and queued on its own.
+   */
+  async writeAsOneChange<R>(run: () => Promise<R>): Promise<R> {
+    const releaseRows = this.cacheManager.notices.hold();
+    const releaseQueue = this.mutationManager?.queuedNotices.hold();
+    try {
+      return await run();
+    } finally {
+      releaseQueue?.();
+      releaseRows();
+    }
+  }
+
+  /**
    * Set (upsert) a row in local cache
    *
    * @param incomingServerVersion - The server's `version` column value from the
@@ -232,7 +248,7 @@ export abstract class ReplicatedTableWrites<
           setOptions?.options,
           queued ?? undefined
         ),
-      announce: async () => manager?.announceQueued(id),
+      announce: async () => manager?.announceQueued(),
       requestUpload: () => this.requestUpload(),
       logger: this.logger,
     });

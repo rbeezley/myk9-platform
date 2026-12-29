@@ -20,6 +20,7 @@ import { MutationQueueStore } from './MutationQueueStore';
 import { MutationIdentity, QueueOwnerChangedError } from './mutation-identity';
 import { abortableWait } from './abortable';
 import { abortReason } from './mutation-utils';
+import { createNoticeHold, type NoticeHold } from './core/noticeHold';
 import type { DiscardResult } from './mutation-retry-commit';
 import { MutationUploadRunner } from './MutationUploadRunner';
 import { DiscardRevertRegistry } from './mutation-discard-revert';
@@ -196,7 +197,7 @@ export class MutationManager {
         rowRevision,
         this.identity.readAdoptionStamp(authUserId, showId)
       );
-      await this.announceQueued(rowId);
+      await this.announceQueued();
 
       // Auto-upload: schedule immediate flush to server — unless the caller is
       // deferring it until after a dependent local write (see scheduleUploadNow).
@@ -269,7 +270,7 @@ export class MutationManager {
         undefined,
         this.identity.readAdoptionStamp(owner, showId)
       );
-      await this.announceQueued(rowId);
+      await this.announceQueued();
       return id;
     } finally {
       release?.();
@@ -318,11 +319,16 @@ export class MutationManager {
    * immediately; offline no upload-complete event can fire, so without it the
    * "N waiting to sync" signal would lag by the poll interval.
    */
-  async announceQueued(rowId: string): Promise<void> {
-    if (typeof window !== 'undefined') {
-      window.dispatchEvent(new CustomEvent('replication:mutation-queued', { detail: { rowId } }));
-    }
+  async announceQueued(): Promise<void> {
+    await this.queuedNotices.notify();
   }
+
+  /** The `replication:mutation-queued` event, held during a bulk write (MYK9-3727). */
+  readonly queuedNotices: NoticeHold = createNoticeHold(() => {
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('replication:mutation-queued', { detail: {} }));
+    }
+  });
 
   /** Acquire the app-level write slot for a local-write/queue pair. */
   async acquireMutationWriteLock(): Promise<(() => void) | undefined> {
@@ -366,9 +372,7 @@ export class MutationManager {
         window.dispatchEvent(new CustomEvent('replication:conflict', { detail: snapshot }));
       }
     }
-    if (typeof window !== 'undefined') {
-      window.dispatchEvent(new CustomEvent('replication:mutation-queued', { detail: {} }));
-    }
+    await this.announceQueued();
     this.scheduleUpload();
     return adopted;
   }

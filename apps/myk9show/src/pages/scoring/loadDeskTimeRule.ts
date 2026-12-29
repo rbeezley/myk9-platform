@@ -1,6 +1,6 @@
 import type { ReplicatedClass } from '@/services/replication/ReplicatedClassesTable';
 import { replicatedTrialsTable } from '@/services/replication/ReplicatedTrialsTable';
-import { isScentTrialType } from '@/types/template.types';
+import { isTimedTrialType } from '@/features/placements/placementRule';
 import { classScoringRules } from './classScoringRules';
 import type { DeskTimeRule } from './paper-scoring-types';
 
@@ -14,7 +14,7 @@ export async function loadDeskTimeRule(cls: ReplicatedClass): Promise<DeskTimeRu
   const trial = cls.trialId ? await replicatedTrialsTable.getTrialById(cls.trialId) : null;
   const rules = classScoringRules(cls);
   return {
-    required: isScentTrialType(trial?.trialType),
+    required: isTimedTrialType(trial?.trialType),
     maxTimeSeconds: rules.areaCount > 1 ? undefined : rules.maxTimeSeconds,
   };
 }

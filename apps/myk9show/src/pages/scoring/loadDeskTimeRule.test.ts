@@ -27,10 +27,13 @@ describe('loadDeskTimeRule', () => {
   });
 
   // One rule for AKC, UKC and ASCA: the server refuses all three (MYK9-3716).
-  it.each(['Scent Work', 'Nosework', 'Scent Detection'])('times a %s class', async type => {
-    trialType(type);
-    expect(await loadDeskTimeRule(cls())).toEqual({ required: true, maxTimeSeconds: 180 });
-  });
+  it.each(['Scent Work', 'Nosework', 'Scent Detection', 'Scent Work Nationals'])(
+    'times a %s class',
+    async type => {
+      trialType(type);
+      expect(await loadDeskTimeRule(cls())).toEqual({ required: true, maxTimeSeconds: 180 });
+    }
+  );
 
   it('does not require a time in an untimed class', async () => {
     trialType('Obedience');

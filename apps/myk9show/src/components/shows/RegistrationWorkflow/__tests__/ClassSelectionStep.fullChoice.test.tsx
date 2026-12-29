@@ -213,6 +213,18 @@ describe('ClassSelectionStep: a full class for staff (MYK9-3666)', () => {
     onlineManager.setOnline(true);
     mocks.deviceCounts.mockResolvedValue(deviceHolds(0));
     mocks.unsentDog.mockReturnValue(false);
+    // clearAllMocks keeps return values, so reset what `serverHas` set in an earlier test.
+    mocks.staffCapacity.mockReturnValue({
+      capacity: undefined,
+      isLoading: false,
+      isFetching: false,
+    });
+    mocks.availability.mockReturnValue({
+      classes: [],
+      isLoading: false,
+      error: null,
+      refetch: vi.fn(),
+    });
   });
   afterEach(() => {
     onlineManager.setOnline(true);
@@ -318,12 +330,6 @@ describe('ClassSelectionStep: a full class for staff (MYK9-3666)', () => {
 
   it('with no internet and nothing to count from, a waitlist request still waits for her', async () => {
     act(() => onlineManager.setOnline(false));
-    mocks.availability.mockReturnValue({
-      classes: [],
-      isLoading: false,
-      error: null,
-      refetch: vi.fn(),
-    });
     render(<Harness initial={picked('waitlist')} />);
 
     await waitFor(() => expect(unanswered).toHaveBeenLastCalledWith(true));

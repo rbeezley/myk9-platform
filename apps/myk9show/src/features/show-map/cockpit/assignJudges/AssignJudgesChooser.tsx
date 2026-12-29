@@ -107,7 +107,7 @@ export function AssignJudgesChooser({
             className={cn(ROW, picked === judge.id && 'bg-primary/10')}
             onClick={() => onPick(judge.id)}
           >
-            <span className="flex items-center gap-2 font-semibold">
+            <span className="flex shrink-0 items-center gap-2 font-semibold">
               {picked === judge.id && <Check className="h-4 w-4" aria-hidden="true" />}
               {judge.name}
             </span>

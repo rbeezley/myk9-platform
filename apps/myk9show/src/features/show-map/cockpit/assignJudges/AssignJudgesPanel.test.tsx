@@ -74,7 +74,7 @@ const classOf = (
 const trial: AssignableTrial = {
   id: 't1',
   date: '2027-02-11',
-  number: '1',
+  number: 'Trial 1',
   classes: [
     classOf('a', 'Container Novice A', { judgeId: 'pat', judgeName: 'Pat Donovan' }),
     classOf('b', 'Buried Master'),

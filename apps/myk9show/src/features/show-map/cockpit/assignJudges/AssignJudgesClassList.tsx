@@ -22,7 +22,9 @@ export function AssignJudgesClassList({
 }) {
   return trials.map((trial, index) => {
     const open = trial.classes.filter(cls => !isJudgeLocked(cls)).map(cls => cls.id);
-    const heading = `Trial ${trial.number || index + 1} · ${formatTrialDayHeading(trial.date)}`;
+    // The store's trial number may already read "Trial 1".
+    const number = (trial.number || String(index + 1)).replace(/^trial\s*/i, '');
+    const heading = `Trial ${number} · ${formatTrialDayHeading(trial.date)}`;
     return (
       <section key={trial.id} aria-label={heading} className="overflow-hidden rounded-xl border">
         <label className="flex min-h-12 items-center gap-3 border-b bg-muted px-4 py-2 font-semibold">

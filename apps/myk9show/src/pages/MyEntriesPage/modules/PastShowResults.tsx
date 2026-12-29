@@ -80,7 +80,7 @@ function ResultRow({
           )}
         </div>
       ) : state.kind === 'not-run' ? (
-        <p className="text-sm text-muted-foreground">{state.text}</p>
+        <p className="text-sm text-muted-foreground first-letter:uppercase">{state.text}</p>
       ) : (
         <p className="text-sm text-muted-foreground">Not posted yet</p>
       )}

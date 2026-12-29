@@ -114,7 +114,9 @@ export function YourEntriesTodayCard() {
                 </span>
                 <span className="block truncate text-xs text-muted-foreground">{row.where}</span>
               </span>
-              <span className="shrink-0 text-xs text-muted-foreground">{row.statusText}</span>
+              <span className="inline-block shrink-0 text-xs text-muted-foreground first-letter:uppercase">
+                {row.statusText}
+              </span>
             </li>
           ))}
         </ul>

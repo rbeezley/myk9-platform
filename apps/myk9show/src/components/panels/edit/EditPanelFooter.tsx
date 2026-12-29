@@ -32,8 +32,10 @@ interface EditPanelFooterProps {
   saveBlockedReason?: string | undefined;
 }
 
+// MYK9-3720: each button starts at its label's width (`flex-auto`, never `min-w-0 flex-1`), so two
+// long labels take two lines of the row instead of spilling out of equal halves.
 const ACTION_BUTTON_CLASS =
-  'min-w-0 flex-1 gap-2 transition-all duration-200 hover:scale-105 active:scale-95 sm:flex-none';
+  'h-auto min-h-11 flex-auto gap-2 whitespace-normal px-3 transition-all duration-200 hover:scale-105 active:scale-95 sm:flex-none sm:px-6';
 
 /** The panel footer: errors, Delete, unsaved-changes status, then Cancel and Save/Next. */
 export function EditPanelFooter({

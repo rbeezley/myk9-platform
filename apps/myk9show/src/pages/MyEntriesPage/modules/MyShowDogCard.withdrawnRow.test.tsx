@@ -107,6 +107,12 @@ describe('MyShowDogCard — a withdrawn class beside a live one (MYK9-582)', () 
     expect(screen.queryByText('Withdrawn')).not.toBeInTheDocument();
   });
 
+  it('starts the row word with a capital on screen (MYK9-3720)', () => {
+    renderRows([withdrawnRow(), liveRow()]);
+
+    expect(screen.getByText('withdrawn')).toHaveClass('inline-block', 'first-letter:uppercase');
+  });
+
   it('control — every class withdrawn keeps the dog-level withdrawn chip', () => {
     renderRows([withdrawnRow()]);
 

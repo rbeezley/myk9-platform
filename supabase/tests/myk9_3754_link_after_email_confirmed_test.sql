@@ -43,6 +43,15 @@ select pg_temp.check_that('unconfirmed sign-up creates no second person and no p
   and not exists (select 1 from public.exhibitor_profiles
                    where auth_user_id = '00000000-0000-0000-0000-000037540101'));
 
+-- The pending sign-up stays visible to the server paths that act for an admin.
+select pg_temp.check_that('a pending sign-up is found for the existing person',
+  public.pending_sign_up_for_person('00000000-0000-0000-0000-000037540011')
+    = '00000000-0000-0000-0000-000037540101');
+select pg_temp.check_that('only service_role may look a pending sign-up up',
+  has_function_privilege('service_role', 'public.pending_sign_up_for_person(uuid)', 'EXECUTE')
+  and not has_function_privilege('authenticated', 'public.pending_sign_up_for_person(uuid)', 'EXECUTE')
+  and not has_function_privilege('anon', 'public.pending_sign_up_for_person(uuid)', 'EXECUTE'));
+
 -- Confirmation links it, keeping the name and phone on file.
 update auth.users set email_confirmed_at = now()
  where id = '00000000-0000-0000-0000-000037540101';
@@ -59,6 +68,9 @@ select pg_temp.check_that('confirmation creates the exhibitor profile and role',
                where ur.user_id = '00000000-0000-0000-0000-000037540011'
                  and r.name = 'exhibitor' and ur.is_active
                  and ur.auth_user_id = '00000000-0000-0000-0000-000037540101'));
+
+select pg_temp.check_that('a linked person has no pending sign-up',
+  public.pending_sign_up_for_person('00000000-0000-0000-0000-000037540011') is null);
 
 -- A sign-up that matches nobody still gets its person at once.
 select pg_temp.sign_up('00000000-0000-0000-0000-000037540104', 'myk9-3754-new@example.test', null);

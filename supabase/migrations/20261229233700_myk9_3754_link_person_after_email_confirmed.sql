@@ -11,7 +11,9 @@
 --     confirmed (auth.users.email_confirmed_at is set), not before;
 --   * a sign-up that matches nobody creates its person at once, as before;
 --   * an admin invitation links at once, as before (see the invite trigger);
---   * when a person is linked, the name and phone already on file are kept.
+--   * when a person is linked, the name and phone already on file are kept;
+--   * until then, site-admin screens and functions still find the pending
+--     sign-up by email (pending_sign_up_for_person).
 --
 -- GoTrue sets email_confirmed_at with an UPDATE after the INSERT on every path
 -- (email link, Google, autoconfirm, admin createUser), so the confirmation
@@ -218,5 +220,77 @@ create trigger on_auth_user_invited
         and new.invited_at is not null
         and new.email_confirmed_at is null)
   execute function public.handle_user_invited();
+
+-- Deferring the link must not hide the sign-up from a site admin (MYK9-2559):
+-- the person page, the invite and the password reset all need to see it, or an
+-- invitation would be sent over a sign-up that is still waiting.
+create or replace function public.pending_sign_up_for_person(p_person_id uuid)
+returns uuid
+language sql
+stable
+security definer
+set search_path to ''
+as $function$
+  SELECT u.id
+    FROM public.people p
+    JOIN auth.users u ON lower(u.email) = lower(p.email)
+   WHERE p.id = p_person_id
+     AND p.auth_user_id IS NULL
+     AND p.deleted_at IS NULL
+     AND u.email_confirmed_at IS NULL
+     AND u.is_anonymous IS NOT TRUE
+     AND NOT EXISTS (SELECT 1 FROM public.people linked WHERE linked.auth_user_id = u.id)
+   ORDER BY u.created_at DESC
+   LIMIT 1;
+$function$;
+
+revoke all on function public.pending_sign_up_for_person(uuid) from public;
+revoke all on function public.pending_sign_up_for_person(uuid) from anon;
+revoke all on function public.pending_sign_up_for_person(uuid) from authenticated;
+grant execute on function public.pending_sign_up_for_person(uuid) to service_role;
+
+-- Re-emitted from 20261130054300 (latest definition); only the account it reads
+-- changed.
+CREATE OR REPLACE FUNCTION public.get_person_sign_in_status(p_person_id uuid)
+RETURNS TABLE (
+  has_account boolean,
+  email_confirmed_at timestamptz,
+  last_sign_in_at timestamptz,
+  account_status text,
+  invited_at timestamptz
+)
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  v_caller uuid := auth.uid();
+BEGIN
+  IF v_caller IS NULL THEN
+    RAISE EXCEPTION 'Not authenticated' USING ERRCODE = '42501';
+  END IF;
+
+  -- is_site_admin() checks is_active and expires_at, keyed on auth.uid().
+  IF NOT public.is_site_admin() THEN
+    RAISE EXCEPTION 'Unauthorized: requires site_admin role' USING ERRCODE = '42501';
+  END IF;
+
+  RETURN QUERY
+  SELECT
+    u.id IS NOT NULL,
+    u.email_confirmed_at,
+    u.last_sign_in_at,
+    p.status::text,
+    u.invited_at
+  FROM public.people p
+  LEFT JOIN auth.users u ON u.id = COALESCE(p.auth_user_id, public.pending_sign_up_for_person(p.id))
+  WHERE p.id = p_person_id
+    AND p.deleted_at IS NULL;
+END;
+$$;
+
+revoke all on function public.get_person_sign_in_status(uuid) from public, anon;
+grant execute on function public.get_person_sign_in_status(uuid) to authenticated;
 
 commit;

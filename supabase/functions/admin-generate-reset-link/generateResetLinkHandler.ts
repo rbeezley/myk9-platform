@@ -102,11 +102,19 @@ export async function generateResetLinkHandler(
     throw new HttpError(503, 'Could not verify this account. Please try again.');
   }
   if (!person) return { ok: false, outcome: 'not_found' };
-  if (!person.auth_user_id) return { ok: false, outcome: 'no_account' };
+  let authUserId: string | null = person.auth_user_id;
+  if (!authUserId) {
+    // MYK9-3754: an unconfirmed sign-up is not linked to the person yet. Following the
+    // recovery link confirms it, which links it.
+    const pending = await supabase.rpc('pending_sign_up_for_person', { p_person_id: personId });
+    if (pending.error) {
+      throw new HttpError(503, 'Could not verify this account. Please try again.');
+    }
+    authUserId = pending.data as string | null;
+  }
+  if (!authUserId) return { ok: false, outcome: 'no_account' };
 
-  const { data: authData, error: authError } = await supabase.auth.admin.getUserById(
-    person.auth_user_id
-  );
+  const { data: authData, error: authError } = await supabase.auth.admin.getUserById(authUserId);
   if (authError) {
     throw new HttpError(503, 'Could not verify this account. Please try again.');
   }

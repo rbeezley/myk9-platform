@@ -42,6 +42,9 @@ interface MockOptions {
   } | null;
   rbacRoles?: Array<{ role: { name: string } | null }> | null;
   rbacError?: unknown;
+  /** The unconfirmed sign-up found for an unlinked person (MYK9-3754). */
+  pendingSignUp?: string | null;
+  pendingError?: unknown;
   /** Queued generateLink results, consumed in call order. */
   linkResults?: Array<{ data: unknown; error: { message?: string; code?: string } | null }>;
 }
@@ -94,8 +97,14 @@ function makeSupabase(opts: MockOptions = {}) {
     throw new Error(`unexpected table ${table}`);
   });
 
+  const rpc = vi.fn(async () => ({
+    data: opts.pendingSignUp ?? null,
+    error: opts.pendingError ?? null,
+  }));
+
   return {
-    supabase: { from, auth: { admin: { generateLink, getUserById } } },
+    rpc,
+    supabase: { from, rpc, auth: { admin: { generateLink, getUserById } } },
     generateLink,
     getUserById,
   };
@@ -793,5 +802,31 @@ describe('inviteUserHandler — server-authoritative address (personId)', () => 
     ).rejects.toMatchObject({ status: 400 });
     expect(generateLink).not.toHaveBeenCalled();
     expect(sendEmail).not.toHaveBeenCalled();
+  });
+});
+
+describe('inviteUserHandler — unconfirmed sign-up not yet linked (MYK9-3754)', () => {
+  it('points to the password reset instead of inviting over the sign-up', async () => {
+    const { supabase, generateLink, rpc } = makeSupabase({
+      pendingSignUp: 'auth-pending',
+      identityUser: { user: { email: 'new.secretary@example.test', email_confirmed_at: null } },
+    });
+    const { deps, sendEmail } = makeDeps();
+
+    await expect(invoke(supabase, deps)).resolves.toEqual({
+      ok: false,
+      outcome: 'use_password_reset',
+    });
+    expect(rpc).toHaveBeenCalledWith('pending_sign_up_for_person', { p_person_id: 'person-new' });
+    expect(generateLink).not.toHaveBeenCalled();
+    expect(sendEmail).not.toHaveBeenCalled();
+  });
+
+  it('sends nothing when the sign-up lookup fails', async () => {
+    const { supabase, generateLink } = makeSupabase({ pendingError: { message: 'timeout' } });
+    const { deps } = makeDeps();
+
+    await expect(invoke(supabase, deps)).rejects.toMatchObject({ status: 503 });
+    expect(generateLink).not.toHaveBeenCalled();
   });
 });

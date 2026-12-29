@@ -121,6 +121,7 @@ jobs:
         run: pnpm --filter @myk9/show exec playwright test registration/handlerClashCheckout.spec.ts --config=playwright.ci.config.ts
         env:
           CI: 'true'
+          PLAYWRIGHT_REGRESSION: 'true'
           MYK9_PLAYWRIGHT_REGRESSION_ENABLED: 'true'
           MYK9_PLAYWRIGHT_REGRESSION_TARGET: isolated
           E2E_SECRETARY_PASSWORD: ${{ secrets.E2E_SECRETARY_PASSWORD }}

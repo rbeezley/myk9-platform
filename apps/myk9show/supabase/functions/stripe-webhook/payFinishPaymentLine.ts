@@ -3,6 +3,7 @@
 import { INACTIVE_ENTRY_STATUSES } from '../_shared/entryPaymentReconcile.ts';
 import { alertAdmin } from '../_shared/alertAdmin.ts';
 import { recordChargedEntryFee } from '../_shared/entryFeeRecord.ts';
+import { splitPatchesByFormDue } from './formDuePatches.ts';
 import {
   loadPaymentReconciliationEntries as loadPaymentReconciliationEntriesFrom,
   PAYMENT_RECONCILIATION_ENTRY_COLUMNS,
@@ -72,6 +73,16 @@ export async function payFinishPaymentLine(
     }
     if (moneyRoot.payment_status !== 'pending') {
       return failed('Recovered entry money root is no longer unpaid');
+    }
+
+    // MYK9-3758: the desk may have taken this money while the Stripe page was open.
+    const { overDueEntryIds } = await splitPatchesByFormDue(
+      supabase,
+      [moneyRoot],
+      new Map([[moneyRoot.id, line.line_amount_cents]])
+    );
+    if (overDueEntryIds.length > 0) {
+      return failed('The entry form already holds the money for this entry');
     }
 
     const { data: updatedEntryRows, error: updateEntryError } = await supabase

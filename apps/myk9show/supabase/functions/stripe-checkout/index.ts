@@ -42,6 +42,7 @@ import {
   releasePriorSessionForClassGate,
 } from '../_shared/cartClassGate.ts';
 import { decideCartWaivers, refuseAfterRetiringSession } from './waiverGate.ts';
+import { decideCartFormDue } from './formDueGate.ts';
 import {
   CART_CHANGED_MESSAGE,
   CART_HOLD_UNAVAILABLE_MESSAGE,
@@ -685,6 +686,23 @@ async function checkoutUnderLease(
     );
     const healResponse = feeHealResponse(heal);
     return corsResponse(corsHeaders, healResponse.body, healResponse.status);
+  }
+
+  // MYK9-3758: Finish Payment lines never collect more than the entry form still owes.
+  const formDue = await decideCartFormDue(supabase, pricingItems, authoritativeByItem);
+  if (formDue.kind === 'refuse') {
+    const priorSessionId = cart.stripe_checkout_session_id ?? null;
+    const out = await refuseAfterRetiringSession(formDue, priorSessionId, {
+      release: () => releasePriorSessionForClassGate(priorSessionId, stripe.checkout.sessions),
+      unlink: () =>
+        supabase
+          .from('entry_carts')
+          .update({ stripe_checkout_session_id: null })
+          .eq('id', cart_id)
+          .eq('stripe_checkout_session_id', priorSessionId),
+    });
+    if (out.diagnostic) console.error(`Entry form check for cart ${cart_id}: ${out.diagnostic}`);
+    return corsResponse(corsHeaders, out.body, out.status);
   }
 
   // Build line items for Stripe. The amount is the AUTHORITATIVE price (the drift

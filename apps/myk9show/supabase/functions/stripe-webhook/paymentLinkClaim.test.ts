@@ -101,7 +101,7 @@ describe('claim payment order (MYK9-2681)', () => {
     const body = source.slice(start, source.indexOf('\nasync function ', start + 1));
     const read = body.indexOf('const linkCustomerId = await readLinkCustomerRowId(freshSession);');
     expect(read).toBeGreaterThan(-1);
-    expect(read).toBeLessThan(body.indexOf('for (const patch of result.patches)'));
+    expect(read).toBeLessThan(body.indexOf('for (const patch of patches)'));
     expect(body).toContain('customerId: linkCustomerId,');
     // The receipt comes LAST: after the order, and after every post-order alert, because a
     // failed receipt read or send throws (5xx) and a redelivery replays only the receipt and the

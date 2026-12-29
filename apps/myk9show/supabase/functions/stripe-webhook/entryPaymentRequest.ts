@@ -31,6 +31,7 @@ import {
 } from './webhookContext.ts';
 import { paymentLinkReceiptGate, readLinkCustomerRowId } from './cartReceipts.ts';
 import { loadPaymentReconciliationEntries } from './payFinishPaymentLine.ts';
+import { addMoneyRootFees, splitPatchesByFormDue } from './formDuePatches.ts';
 import {
   stampWithdrawalSnapshot,
   paidExpiredClaimHasReplacementOffer,
@@ -181,14 +182,26 @@ export async function handleEntryPaymentRequestCompleted(session: Stripe.Checkou
     );
   }
 
+  // Loaded UNCONDITIONALLY (MYK9-54 review finding 2): these authoritative
+  // per-entry line-item fees are what the financial snapshot below is built
+  // from, not just the refund amount. Deriving the snapshot from the session
+  // total instead overstated the platform fee on every partial-invalid order.
+  const entryFeesById = await loadEntryPaymentLineItemFees(session.id);
+  addMoneyRootFees(entryFeesById, entryIds, reconciliationEntryIds);
+  const { patches, overDueEntryIds } = await splitPatchesByFormDue(
+    supabase,
+    result.patches,
+    entryFeesById
+  );
+
   // Apply per-entry patches. The payment + active-status guards make each
   // update a no-op if something already paid/removed it after the pre-read.
   // Marks payment_method='online' so cron-process-payouts actually pays the
   // club for these entries (Task 1 / Task 3 Step 4).
-  const plannedPatchIds = result.patches.map(p => p.id);
+  const plannedPatchIds = patches.map(p => p.id);
   const updatedEntryIds: string[] = [];
   const inactiveEntryStatusFilter = `(${[...INACTIVE_ENTRY_STATUSES].join(',')})`;
-  for (const patch of result.patches) {
+  for (const patch of patches) {
     if (patch.allowExpiredPromotionClaim) {
       const collided = await paidExpiredClaimHasReplacementOffer(patch.id, session.id);
       if (collided) continue;
@@ -257,9 +270,7 @@ export async function handleEntryPaymentRequestCompleted(session: Stripe.Checkou
   // Freeze the withdrawal policy these entries were paid under (best-effort).
   const withdrawalSnapshotEntryIds = [
     ...updatedEntryIds,
-    ...result.patches
-      .map(patch => patch.entryStatusEntryId)
-      .filter((id): id is string => Boolean(id)),
+    ...patches.map(patch => patch.entryStatusEntryId).filter((id): id is string => Boolean(id)),
   ];
   await stampWithdrawalSnapshot(
     [...new Set(withdrawalSnapshotEntryIds)],
@@ -269,22 +280,6 @@ export async function handleEntryPaymentRequestCompleted(session: Stripe.Checkou
   const noOpPatchIds = plannedPatchIds.filter(id => !updatedEntryIds.includes(id));
   const rereadNoOpEntries = await rereadNoOpPatchEntries(noOpPatchIds, session.id);
 
-  // Loaded UNCONDITIONALLY (MYK9-54 review finding 2): these authoritative
-  // per-entry line-item fees are what the financial snapshot below is built
-  // from, not just the refund amount. Deriving the snapshot from the session
-  // total instead overstated the platform fee on every partial-invalid order.
-  const entryFeesById = await loadEntryPaymentLineItemFees(session.id);
-  // Checkout lines point at the live move-up destination, while the payment
-  // stamp is applied to its original money root. Keep the destination's
-  // authoritative line fee available under the root id for refund arithmetic.
-  for (let index = 0; index < entryIds.length; index += 1) {
-    const destinationId = entryIds[index];
-    const rootId = reconciliationEntryIds[index];
-    const destinationFee = entryFeesById.get(destinationId);
-    if (rootId && destinationFee != null && !entryFeesById.has(rootId)) {
-      entryFeesById.set(rootId, destinationFee);
-    }
-  }
   // The ONE entry_fee write rule (_shared/entryFeeRecord), run ONCE per stamped
   // entry after the root mapping above: a stamped entry whose stored fee is NULL or
   // 0 records the amount actually charged, so stripe-refund-entry can compute its
@@ -327,6 +322,7 @@ export async function handleEntryPaymentRequestCompleted(session: Stripe.Checkou
     initialInactiveEntryIds: result.inactiveEntryIds,
     initialUnresolvedEntryIds: result.unresolvedEntryIds,
     initialAlreadyPaidEntryIds: result.alreadyPaidEntryIds,
+    overDueEntryIds,
     initialSameIntentPaidEntryIds: result.sameIntentPaidEntryIds,
     paymentIntentId,
     sessionAmountTotalCents: freshAmountTotalCents,
@@ -396,7 +392,7 @@ export async function handleEntryPaymentRequestCompleted(session: Stripe.Checkou
       ? {
           amountCents: decision.amountCents,
           reason: decision.reason,
-          detail: { invalid_entry_ids: invalidEntryIds },
+          detail: { invalid_entry_ids: invalidEntryIds, over_form_due_entry_ids: overDueEntryIds },
           summaryHtml: `A payment-link charge could not be honored in full.${invalidList}`,
         }
       : null,

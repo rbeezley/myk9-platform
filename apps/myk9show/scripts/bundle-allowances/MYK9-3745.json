@@ -1,0 +1,5 @@
+{
+  "issue": "MYK9-3745",
+  "kb": 4,
+  "reason": "Payout reminders open their own payout and say when it needs no approval."
+}

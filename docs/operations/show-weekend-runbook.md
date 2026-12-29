@@ -18,9 +18,26 @@ response within **5 minutes**.
 - [ ] Resize up (Thursday evening): [go-live runbook, "Compute size"](go-live-runbook.md#compute-size-resize-and-step-down).
 - [ ] `/admin/health`: **Send a test alert to my phone**, then **Run now**. Check auth email delivery
       ([`supabase-auth-email.md`](supabase-auth-email.md)).
-- [ ] Set up by Jan 22 (not yet confirmed): a Sentry alert (over 5 errors in 5 minutes, or any new
-      issue on entry, checkout or sign-in routes) and a 1 to 3 minute uptime ping on
-      `https://myk9show.com` and Laura's public show page.
+- [ ] Set up by Jan 22 (not yet confirmed): the two Sentry alerts and the uptime monitor in
+      ["Alerts to turn on"](#alerts-to-turn-on).
+
+## Alerts to turn on
+
+Once, in Sentry (the app's own project). No new account. Labels can differ slightly by plan.
+
+1. **Uptime.** Open [sentry.io/monitors](https://sentry.io/monitors/). Sentry may already have made an
+   uptime monitor for the site; if so, edit it. Otherwise **Create Monitor → Uptime**. URL
+   `https://myk9show.com`, interval **1 minute**, failure tolerance **3**. The free plan has one uptime
+   monitor, and one is enough: show pages are served by the same file as the home page.
+2. **Downtime email.** **Alerts → Create Alert**, source the uptime monitor, action: email you. Sentry
+   sends nothing for downtime without this.
+3. **New errors.** **Alerts → Create Alert**, **All issues in a project**, environment production,
+   **WHEN** a new issue is created, **THEN** email you. This covers every route, including entry,
+   checkout and sign-in.
+4. **Error spike.** **Monitors → Create Monitor → Metric**, number of errors, 5 minute interval,
+   threshold **above 5**, connected to an email alert. If your plan does not offer it, keep 3.
+
+This only shows that the website answers. `/admin/health` watches the database.
 
 ## Watch
 
@@ -105,8 +122,10 @@ unsent work.
 ## Open
 
 - Laura's agreement to the paper fallback, and whether the March venue has Wi-Fi or cell service.
-- Step down to Micro or Small afterwards? Confirm before stepping down.
 
 ## After
+
+Step the compute back down to **Small**: Sunday evening, Jan 24, after entries open; Monday evening after
+March results are released ([go-live runbook](go-live-runbook.md#compute-size-resize-and-step-down)).
 
 Write what happened in `docs/qa/findings.md` and file follow-ups.

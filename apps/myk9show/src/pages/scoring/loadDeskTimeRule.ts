@@ -1,0 +1,20 @@
+import type { ReplicatedClass } from '@/services/replication/ReplicatedClassesTable';
+import { replicatedTrialsTable } from '@/services/replication/ReplicatedTrialsTable';
+import { isScentTrialType } from '@/types/template.types';
+import { classScoringRules } from './classScoringRules';
+import type { DeskTimeRule } from './paper-scoring-types';
+
+/**
+ * The class's time rule for the desk sheet (MYK9-3716). Timed is read from the trial type,
+ * as the server reads it (private.trial_type_is_timed), and the limit from the same rules
+ * the ringside sheet runs. No limit for multi-area classes: the desk form has one total-time
+ * field, and the per-area limits do not compare against a total.
+ */
+export async function loadDeskTimeRule(cls: ReplicatedClass): Promise<DeskTimeRule> {
+  const trial = cls.trialId ? await replicatedTrialsTable.getTrialById(cls.trialId) : null;
+  const rules = classScoringRules(cls);
+  return {
+    required: isScentTrialType(trial?.trialType),
+    maxTimeSeconds: rules.areaCount > 1 ? undefined : rules.maxTimeSeconds,
+  };
+}

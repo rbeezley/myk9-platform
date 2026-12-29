@@ -476,21 +476,47 @@ describe('EntryPanel', () => {
       expect(digitsToSeconds('13000')).toBe(90);
     });
 
-    it('warns on a Q over the class time limit but still saves', async () => {
-      const { onSave, input } = renderQ({ maxTimeSeconds: 180 });
+    // MYK9-3716: the server refuses these, so the desk must not show them as saved.
+    const limit180 = { required: true, maxTimeSeconds: 180 };
+
+    it('refuses a Q over the class time limit, as the ringside sheet does', async () => {
+      const { onSave, input } = renderQ({ timeRule: limit180 });
       await userEvent.type(input, '30001');
-      expect(screen.getByRole('alert')).toHaveTextContent(/over the class time limit of 3:00/i);
-      expect(screen.getByRole('button', { name: /^save$/i })).toBeEnabled();
-      expect(screen.getByRole('button', { name: /save & next/i })).toBeEnabled();
-      await userEvent.click(screen.getByRole('button', { name: /^save$/i }));
-      expect(onSave).toHaveBeenCalledWith('Q', '3:00.01', 0, undefined);
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        '3:00.01 is over the 3:00 limit. Fix the time, or choose NQ.'
+      );
+      expect(screen.getByRole('button', { name: /^save$/i })).toBeDisabled();
+      expect(screen.getByRole('button', { name: /save & next/i })).toBeDisabled();
+      expect(onSave).not.toHaveBeenCalled();
     });
 
     it('allows a Q at the limit', async () => {
-      const { input } = renderQ({ maxTimeSeconds: 180 });
+      const { input } = renderQ({ timeRule: limit180 });
       await userEvent.type(input, '30000');
       expect(screen.queryByRole('alert')).not.toBeInTheDocument();
       expect(screen.getByRole('button', { name: /^save$/i })).toBeEnabled();
+    });
+
+    it('refuses a Q with no time in a timed class', () => {
+      renderQ({ timeRule: { required: true } });
+      expect(screen.getByRole('alert')).toHaveTextContent('Add a time to save a Qualified');
+      expect(screen.getByRole('button', { name: /^save$/i })).toBeDisabled();
+    });
+
+    it('leaves an untimed class alone', () => {
+      renderQ({ timeRule: { required: false } });
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /^save$/i })).toBeEnabled();
+    });
+
+    it('lets an over-limit time be saved as NQ', async () => {
+      const { onSave, input } = renderQ({ timeRule: limit180 });
+      await userEvent.type(input, '30001');
+      await userEvent.click(screen.getByRole('button', { name: /^NQ$/i }));
+      await userEvent.selectOptions(screen.getByRole('combobox'), 'Max Time');
+      expect(screen.getByRole('button', { name: /^save$/i })).toBeEnabled();
+      await userEvent.click(screen.getByRole('button', { name: /^save$/i }));
+      expect(onSave).toHaveBeenCalledWith('NQ', '3:00.01', 0, 'Max Time');
     });
   });
 });

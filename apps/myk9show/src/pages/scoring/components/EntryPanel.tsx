@@ -8,8 +8,9 @@ import { isUnresolvedDuration } from '@myk9/core';
 import type { ScoringEntry } from '../types';
 import {
   getReasonOptions,
-  overTimeLimitWarning,
+  deskQualifiedTimeProblem,
   resultRequiresReason,
+  type DeskTimeRule,
   type PaperResult,
   type SessionSettings,
 } from '../paper-scoring-types';
@@ -26,8 +27,8 @@ interface EntryPanelProps {
   /** False when no other dog is left to score, so Save & Next would do nothing. Defaults to true. */
   hasNext?: boolean | undefined;
   isSaving: boolean;
-  /** Class time limit in seconds; a Q over it shows a warning (still saveable). Omit when unknown. */
-  maxTimeSeconds?: number | undefined;
+  /** The class's time rule; a Q that breaks it cannot be saved. Omit when unknown. */
+  timeRule?: DeskTimeRule | undefined;
   /** Registry of the class, for the DQ help text. Omit when unknown. */
   sportType?: ScoresheetSportType | null | undefined;
 }
@@ -83,7 +84,7 @@ export function EntryPanel({
   onClose,
   hasNext = true,
   isSaving,
-  maxTimeSeconds,
+  timeRule,
   sportType,
 }: EntryPanelProps) {
   const [isClearConfirmOpen, setIsClearConfirmOpen] = useState(false);
@@ -110,16 +111,14 @@ export function EntryPanel({
   const displayTimeField = showTimeField(selectedResult, settings);
   const reasonOptions = getReasonOptions(selectedResult);
   const needsReason = resultRequiresReason(selectedResult);
-  const timeWarning = displayTimeField
-    ? overTimeLimitWarning(selectedResult, timeDigits, maxTimeSeconds)
-    : null;
+  const timeProblem = deskQualifiedTimeProblem(selectedResult, timeDigits, timeRule);
   // A time that is not readable yet is never saved as some other time (MYK9-1503).
   const timeUnresolved = isUnresolvedDuration(timeDigits, 'search');
   const timeUnreadable = displayTimeField && timeUnresolved;
   // Unreadable text in a field that is now hidden (the result changed to NQ) is
   // dropped, never saved as 0.
   const timeToSave = timeUnresolved && !displayTimeField ? '' : timeDigits;
-  const canSave = (!needsReason || reason.trim().length > 0) && !timeUnreadable;
+  const canSave = (!needsReason || reason.trim().length > 0) && !timeUnreadable && !timeProblem;
   const normalizedReason = needsReason ? reason.trim() : undefined;
   const canClearResult = !!onClearResult && (entry.isScored || entry.result);
 
@@ -208,15 +207,15 @@ export function EntryPanel({
             onChange={setTimeDigits}
             onCancel={() => setTimeDigits('')}
             autoFocus
-            describedBy={timeWarning ? 'time-input-warning' : undefined}
+            describedBy={timeProblem ? 'time-input-problem' : undefined}
             className={cn(
               'h-12 text-xl text-center font-mono rounded-lg border-2 focus:border-primary',
-              timeWarning && 'border-warning focus:border-warning'
+              timeProblem && 'border-warning focus:border-warning'
             )}
           />
-          {timeWarning && (
-            <p id="time-input-warning" role="alert" className="text-sm text-warning">
-              {timeWarning}
+          {timeProblem && (
+            <p id="time-input-problem" role="alert" className="text-sm text-warning">
+              {timeProblem}
             </p>
           )}
         </div>

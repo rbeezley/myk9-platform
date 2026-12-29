@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
-import { classScoringRules } from './classScoringRules';
+import { loadDeskTimeRule } from './loadDeskTimeRule';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { AlertCircle } from 'lucide-react';
 import { toast } from 'sonner';
@@ -37,7 +37,7 @@ import { PaperScoresheetBackButton } from './components/PaperScoresheetBackButto
 import { sortByExhibitorOrder } from './paper-scoring-types';
 import { cn } from '@/lib/utils';
 import type { ScoringEntry } from './types';
-import type { PaperResult, PaperScoringMode } from './paper-scoring-types';
+import type { DeskTimeRule, PaperResult, PaperScoringMode } from './paper-scoring-types';
 import { logger } from '@/services/LoggingService';
 import { useShowManageGate } from '@/pages/ShowDetailsPage.viewer';
 import { getClassBackHref, nextUnscoredAfter } from './paperScoresheetHelpers';
@@ -58,9 +58,8 @@ export function PaperScoresheetPage() {
   const [className, setClassName] = useState<string | null>(null);
   // Whether the class has one search area, as the server reads `num_areas` (MYK9-2111).
   const [isOneArea, setIsOneArea] = useState(false);
-  // Undefined for multi-area classes: the paper form has one total-time field,
-  // and the per-area limits do not compare against a total.
-  const [maxTimeSeconds, setMaxTimeSeconds] = useState<number | undefined>(undefined);
+  // What a Qualified's time must meet (MYK9-3716): see loadDeskTimeRule.
+  const [timeRule, setTimeRule] = useState<DeskTimeRule | undefined>(undefined);
   // Registry of the class, for registry-specific scoring help (the DQ trigger rule).
   const [sportKey, setSportKey] = useState<ScoresheetSportType | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -169,8 +168,9 @@ export function PaperScoresheetPage() {
           const { organization, sportType } = mapSportType(derivedSport);
           setSportKey(toRegistryKey(organization, sportType));
         }
-        const rules = classScoringRules(cls);
-        setMaxTimeSeconds(rules.areaCount > 1 ? undefined : rules.maxTimeSeconds);
+        const rule = await loadDeskTimeRule(cls);
+        if (cancelled()) return;
+        setTimeRule(rule);
       } catch (err) {
         if (cancelled()) return;
         fail(err instanceof Error ? err.message : 'Failed to load');
@@ -472,7 +472,7 @@ export function PaperScoresheetPage() {
             onSaveAndNext={handleSaveAndNext}
             onClearResult={handleClearResult}
             isSaving={scoring.isSaving}
-            maxTimeSeconds={maxTimeSeconds}
+            timeRule={timeRule}
             sportType={sportKey}
           />
         ) : (
@@ -487,7 +487,7 @@ export function PaperScoresheetPage() {
             onSaveAndNext={handleSaveAndNext}
             onClearResult={handleClearResult}
             isSaving={scoring.isSaving}
-            maxTimeSeconds={maxTimeSeconds}
+            timeRule={timeRule}
             sportType={sportKey}
           />
         )}

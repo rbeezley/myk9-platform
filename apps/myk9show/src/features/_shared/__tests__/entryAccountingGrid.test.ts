@@ -184,13 +184,7 @@ describe('entry accounting — one rule across the whole status grid (MYK9-645)'
   });
 
   it('a Pending entry stays counted and badged as pending, though it is not in the running line (MYK9-2391)', () => {
-    const pendingRows = [
-      'pending',
-      'submitted',
-      'draft',
-      'no-status',
-      'paid',
-    ].map(
+    const pendingRows = ['pending', 'submitted', 'draft', 'no-status', 'paid'].map(
       (entryStatus, index) =>
         ({ id: `p${index}`, entryStatus }) as EntryAccountingFields & { id: string }
     );

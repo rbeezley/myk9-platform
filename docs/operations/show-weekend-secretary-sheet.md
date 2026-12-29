@@ -4,8 +4,12 @@
 
 ## Reach Richard
 
-Call or text him: **********\_\_********** (write the number here). Do this for anything urgent. Say
-what you were doing, what the screen says, and whether it is one device or all of them.
+Call or text him:
+
+Phone: \_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_
+
+Do this for anything urgent. Say what you were doing, what the screen says, and whether it is one
+device or all of them.
 
 Urgent means: you cannot get into Show Desk, scores are not saving, dogs are missing from a ring or run
 order, or (on the day entries open) people cannot sign in, enter or pay.
@@ -17,12 +21,14 @@ paper. You can type the results in later.
 
 ## Print the night before
 
-- [ ] Check-in sheets (run order)
+- [ ] Check-in sheets (**Reports → Run order (check-in sheet)**)
 - [ ] Score sheets (**Reports → Score Sheet**)
-- [ ] Armband labels, and the catalog as your armband list
+- [ ] Armband labels (if you use them), and the Show Catalog as your armband list
 - [ ] Results sheets (**Reports → Results Sheet**)
-- [ ] The judge's schedule
-- [ ] The emergency packet myK9Show emails you the evening before. Print it too.
+- [ ] The Judge's Schedule
+- [ ] The access codes (**Show tools → Access codes → Print code sheet**). Keep it private.
+- [ ] The before-trial packet. myK9Show emails you a link to it the evening before each trial day.
+      Open it and print it too.
 
 Put them in the trial box with pens, blank paper and the official forms. If the venue has no internet,
 also follow "The night before a show with no internet" in your secretary guide.

@@ -4,7 +4,7 @@ import { replicatedTrialsTable } from '@/services/replication/ReplicatedTrialsTa
 import { isTimedTrialType } from '@/features/placements/placementRule';
 import { classScoringRules } from './classScoringRules';
 import type { DeskTimeRule } from './paper-scoring-types';
-import { scoresheetKeyForClass } from './types';
+import { scoresheetKeyForClass, toClassInfo } from './types';
 
 /**
  * The class's rules for a Qualified on the desk sheet (MYK9-3716, faults MYK9-3719). Timed is read from the trial type,
@@ -19,6 +19,7 @@ export async function loadDeskTimeRule(cls: ReplicatedClass): Promise<DeskTimeRu
   return {
     required: isTimedTrialType(trial?.trialType),
     maxTimeSeconds: rules.areaCount > 1 ? undefined : rules.maxTimeSeconds,
-    faultLimit: faultLimitFor(sheet ?? undefined, cls.level),
+    // The level as the ringside sheet reads it: stored, else from the class name.
+    faultLimit: faultLimitFor(sheet ?? undefined, toClassInfo(cls, 0).level),
   };
 }

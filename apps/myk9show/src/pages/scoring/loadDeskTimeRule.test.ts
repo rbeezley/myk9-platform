@@ -4,7 +4,10 @@ import { replicatedTrialsTable } from '@/services/replication/ReplicatedTrialsTa
 import { scoresheetKeyForClass } from './types';
 import { loadDeskTimeRule } from './loadDeskTimeRule';
 
-vi.mock('./types', () => ({ scoresheetKeyForClass: vi.fn() }));
+vi.mock('./types', async importOriginal => ({
+  ...(await importOriginal<typeof import('./types')>()),
+  scoresheetKeyForClass: vi.fn(),
+}));
 vi.mock('@/services/replication/ReplicatedTrialsTable', () => ({
   replicatedTrialsTable: { getTrialById: vi.fn() },
 }));
@@ -12,6 +15,7 @@ vi.mock('@/services/replication/ReplicatedTrialsTable', () => ({
 const cls = (overrides: Partial<ReplicatedClass> = {}) =>
   ({
     id: 'c1',
+    name: 'Interior Novice',
     trialId: 't1',
     timeLimitSeconds: 180,
     areaCount: 1,
@@ -59,6 +63,14 @@ describe('loadDeskTimeRule', () => {
   ] as const)('reads the fault limit of a %s %s class', async (sheet, level, limit) => {
     trialType('Scent Work');
     vi.mocked(scoresheetKeyForClass).mockResolvedValue(sheet);
-    expect((await loadDeskTimeRule(cls({ level }))).faultLimit).toEqual(limit);
+    const stored = cls({ name: `Interior ${level}`, level });
+    expect((await loadDeskTimeRule(stored)).faultLimit).toEqual(limit);
+  });
+  // Ringside reads the level from the name too, so a class saved without one is still limited.
+  it('reads an ASCA level from the class name when none is stored', async () => {
+    trialType('Scent Detection');
+    vi.mocked(scoresheetKeyForClass).mockResolvedValue('ASCA_SCENT_DETECTION');
+    const unlevelled = cls({ name: 'Interior Advanced' });
+    expect((await loadDeskTimeRule(unlevelled)).faultLimit).toEqual({ max: 1, registry: 'ASCA' });
   });
 });

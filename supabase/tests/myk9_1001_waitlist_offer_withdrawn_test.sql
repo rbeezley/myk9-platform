@@ -3,7 +3,7 @@
 --
 -- Properties asserted here:
 --   W1  withdraw_waitlist_offer_internal on an open offer: the row becomes
---       'withdrawn', its pending-payment entry 'promotion-expired', and the
+--       'withdrawn', its pending-payment entry 'not_accepted' (MYK9-3736), and the
 --       exhibitor is told exactly once: one in-app message (to the row's
 --       exhibitor, from the secretary, naming dog, class and trial, saying no
 --       payment is due) and one 'withdrawn' email/push event. A SECOND call on
@@ -216,7 +216,7 @@ BEGIN
     (SELECT w.status || ' ' || e.entry_status
        FROM public.waitlist_entries w JOIN public.entries e ON e.id = w.promoted_entry_id
       WHERE w.id = pg_temp.fid('501')),
-    'withdrawn promotion-expired', 'W1 the row is withdrawn and its entry promotion-expired');
+    'withdrawn not_accepted', 'W1 the row is withdrawn and its entry not_accepted, out of review');
   PERFORM pg_temp.expect_eq(pg_temp.withdrawal_messages('Dog401')::text, '1',
     'W1 exactly one in-app message');
   PERFORM pg_temp.expect_eq(pg_temp.events('501'), 'withdrawn',
@@ -305,7 +305,7 @@ BEGIN
     (SELECT w.status || ' ' || e.entry_status
        FROM public.waitlist_entries w JOIN public.entries e ON e.id = w.promoted_entry_id
       WHERE w.id = pg_temp.fid('507')),
-    'withdrawn promotion-expired', 'MI1 the row is withdrawn and its entry promotion-expired');
+    'withdrawn not_accepted', 'MI1 the row is withdrawn and its entry not_accepted');
   PERFORM pg_temp.expect_eq(pg_temp.withdrawal_messages('Dog406')::text || ' ' || pg_temp.events('507'),
     '1 ', 'MI1 one in-app message, no email/push event');
 END;

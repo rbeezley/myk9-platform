@@ -212,7 +212,7 @@ describe('withdrawn notice (MYK9-1001)', () => {
       currentOfferCycleAt: '2026-07-13T01:00:00+00:00',
       waitlistStatus: 'withdrawn',
       joinedVia: 'online',
-      entryStatus: 'promotion-expired',
+      entryStatus: 'not_accepted',
       paymentStatus: 'pending',
       expiresAt: '2026-07-15T01:00:00.000Z',
       nowMs: Date.parse('2026-07-14T01:00:00.000Z'),

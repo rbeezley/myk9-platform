@@ -84,6 +84,23 @@ describe('useExistingEntries', () => {
     });
   });
 
+  it.each([
+    ['fails', () => Promise.reject(new Error('queue'))],
+    ['is not ready', () => Promise.resolve(null)],
+  ])('keeps the saved entries and still warns when the saved-change queue %s', async (_, queue) => {
+    // The server answers, but it cannot know what this device has not sent.
+    mockSupabase.from.mockReturnValue(createChainableQuery({ data: [], error: null }));
+    vi.mocked(replicatedEntriesTable.getEntriesByShow).mockResolvedValue([
+      deviceRow('class-unsent', { _syncStatus: 'pending' }),
+    ]);
+    vi.mocked(replicatedEntriesTable.unsentMoveUps).mockImplementation(queue);
+    const { result } = renderHook(() => useExistingEntries('show-offline'));
+    await waitFor(() => expect(result.current.unverified).toBe(true));
+    await waitFor(() =>
+      expect(result.current.checkIfDogEnteredInClass('dog-1', 'class-unsent')).toBe(true)
+    );
+  });
+
   it('warns about a part copy while the server has not answered', async () => {
     const hanging: Record<string, () => unknown> = {};
     for (const step of ['select', 'eq', 'is', 'order']) hanging[step] = () => hanging;

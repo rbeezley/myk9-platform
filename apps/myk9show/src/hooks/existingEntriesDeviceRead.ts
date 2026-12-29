@@ -24,61 +24,86 @@ export interface DeviceEntryRow extends ExistingEntryRow {
 
 export interface DeviceEntries {
   rows: DeviceEntryRow[];
-  /** False when the show was never downloaded here: the rows are only what was typed on it. */
-  complete: boolean;
+  /** The show was downloaded here by this account, so `rows` can stand in for the server. */
+  savedShow: boolean;
+  /** Everything not sent yet is in `rows`. The server cannot say this, however it answers. */
+  unsentKnown: boolean;
 }
+
+/** Whether what was read can be trusted to say a dog is NOT entered. */
+export function isWholeAnswer(device: DeviceEntries, serverAnswered: boolean): boolean {
+  return device.unsentKnown && (serverAnswered || device.savedShow);
+}
+
+const NOTHING_READ: DeviceEntries = { rows: [], savedShow: false, unsentKnown: false };
 
 function text(record: Record<string, unknown>, camel: string, snake: string): string | null {
   const value = record[camel] ?? record[snake];
   return typeof value === 'string' ? value : null;
 }
 
+function toDeviceRow(
+  entry: Awaited<ReturnType<typeof replicatedEntriesTable.getEntriesByShow>>[number]
+): DeviceEntryRow {
+  const record = entry as unknown as Record<string, unknown>;
+  return {
+    id: entry.id,
+    dog_id: text(record, 'dogId', 'dog_id'),
+    class_id: text(record, 'classId', 'class_id'),
+    registration_id: text(record, 'registrationId', 'registration_id'),
+    entry_status: text(record, 'entryStatus', 'entry_status'),
+    check_in_status: text(record, 'checkInStatus', 'check_in_status'),
+    payment_status: text(record, 'paymentStatus', 'payment_status'),
+    handler_id: text(record, 'handlerId', 'handler_id'),
+    handler: entry.handler ?? null,
+    deleted: Boolean(record.deletedAt ?? record.deleted_at),
+    unsent: hasUnsyncedLocalWrite(entry),
+  };
+}
+
 /**
- * The show's entries as this device holds them, including ones not sent yet (MYK9-3726).
- * Null when they cannot be read or belong to another account: that is "unknown", never "none".
+ * The show's entries as this device holds them, including ones not sent yet (MYK9-3726). Each
+ * part is read on its own, so one failure never drops what the others found. Rows that cannot be
+ * read, or belong to another account, are "unknown", never "none".
  */
-export async function readDeviceEntries(showId: string): Promise<DeviceEntries | null> {
-  try {
-    const ownership = await getScopeOwnership(replicatedEntriesTable, showId);
-    if (ownership === 'foreign' || ownership === 'unreadable') return null;
-    const entries = await replicatedEntriesTable.getEntriesByShow(showId);
-    const rows = entries.map(entry => {
-      const record = entry as unknown as Record<string, unknown>;
-      return {
-        id: entry.id,
-        dog_id: text(record, 'dogId', 'dog_id'),
-        class_id: text(record, 'classId', 'class_id'),
-        registration_id: text(record, 'registrationId', 'registration_id'),
-        entry_status: text(record, 'entryStatus', 'entry_status'),
-        check_in_status: text(record, 'checkInStatus', 'check_in_status'),
-        payment_status: text(record, 'paymentStatus', 'payment_status'),
-        handler_id: text(record, 'handlerId', 'handler_id'),
-        handler: entry.handler ?? null,
-        deleted: Boolean(record.deletedAt ?? record.deleted_at),
-        unsent: hasUnsyncedLocalWrite(entry),
-      };
-    });
-    const moves = await replicatedEntriesTable.unsentMoveUps();
-    const byId = new Map(rows.map(row => [row.id, row]));
-    for (const move of moves ?? []) {
-      const source = byId.get(move.sourceEntryId);
-      if (!source) continue;
-      byId.set(move.newEntryId, {
-        ...source,
-        id: move.newEntryId,
-        class_id: move.targetClassId,
-        entry_status: 'submitted',
-        check_in_status: null,
-        deleted: false,
-        unsent: true,
-      });
-    }
-    return { rows: [...byId.values()], complete: ownership === 'owned' && moves !== null };
-  } catch (error) {
+export async function readDeviceEntries(showId: string): Promise<DeviceEntries> {
+  const warn = (error: unknown) =>
     logger.warn('Could not read the saved entries for class selection', 'registration', {
       showId,
       error: error instanceof Error ? error.message : String(error),
     });
-    return null;
+
+  let rows: DeviceEntryRow[];
+  let savedShow: boolean;
+  try {
+    const ownership = await getScopeOwnership(replicatedEntriesTable, showId);
+    if (ownership === 'foreign' || ownership === 'unreadable') return NOTHING_READ;
+    savedShow = ownership === 'owned';
+    const entries = await replicatedEntriesTable.getEntriesByShow(showId);
+    rows = entries.map(toDeviceRow);
+  } catch (error) {
+    warn(error);
+    return NOTHING_READ;
   }
+
+  // A saved class change has no row in its new class until the server takes it.
+  const moves = await replicatedEntriesTable.unsentMoveUps().catch(error => {
+    warn(error);
+    return null;
+  });
+  const byId = new Map(rows.map(row => [row.id, row]));
+  for (const move of moves ?? []) {
+    const source = byId.get(move.sourceEntryId);
+    if (!source) continue;
+    byId.set(move.newEntryId, {
+      ...source,
+      id: move.newEntryId,
+      class_id: move.targetClassId,
+      entry_status: 'submitted',
+      check_in_status: null,
+      deleted: false,
+      unsent: true,
+    });
+  }
+  return { rows: [...byId.values()], savedShow, unsentKnown: moves !== null };
 }

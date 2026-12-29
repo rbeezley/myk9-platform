@@ -14,6 +14,7 @@ import {
 } from '@/services/database/entries/entryPagedRead';
 import { entryHoldsDogInClass } from '@/utils/changeClassTargets';
 import {
+  isWholeAnswer,
   readDeviceEntries,
   type DeviceEntries,
   type ExistingEntryRow,
@@ -31,7 +32,7 @@ interface ExistingEntry {
   handler?: string;
 }
 
-const liveRows = (saved: DeviceEntries | null) => saved?.rows.filter(row => !row.deleted) ?? [];
+const liveRows = (saved: DeviceEntries) => saved.rows.filter(row => !row.deleted);
 
 export function useExistingEntries(showId: string) {
   const allRegistrations = useShowRegistrationStore(state => state.registrations);
@@ -100,9 +101,9 @@ export function useExistingEntries(showId: string) {
       const device = readDeviceEntries(showId);
       void device.then(saved => {
         if (!isActive || answered) return;
-        if (saved) applyRows(liveRows(saved));
+        applyRows(liveRows(saved));
         // A hanging server read must not leave a part copy looking checked.
-        setUnverified(!saved?.complete);
+        setUnverified(!isWholeAnswer(saved, false));
       });
 
       let data: ExistingEntryRow[] | null = null;
@@ -135,19 +136,19 @@ export function useExistingEntries(showId: string) {
           error as Error
         );
         applyRows(liveRows(saved));
-        setUnverified(!saved?.complete);
+        setUnverified(!isWholeAnswer(saved, false));
         return;
       }
 
       // An entry not sent yet is missing from (or stale in) the server's answer.
       const byId = new Map(data.map(row => [row.id, row]));
-      for (const row of saved?.rows ?? []) {
+      for (const row of saved.rows) {
         if (!row.unsent) continue;
         if (row.deleted) byId.delete(row.id);
         else byId.set(row.id, row);
       }
       applyRows([...byId.values()]);
-      setUnverified(false);
+      setUnverified(!isWholeAnswer(saved, true));
     };
 
     void loadEntries();

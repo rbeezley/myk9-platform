@@ -89,7 +89,7 @@ describe('AdminDashboard tickets and role requests', () => {
       'href',
       '/admin/role-requests?request=r1'
     );
-    expect(screen.getByRole('link', { name: /waiting tickets/i })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: /waiting on their reply/i })).toHaveAttribute(
       'href',
       '/admin/support?status=waiting'
     );

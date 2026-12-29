@@ -238,7 +238,7 @@ export default function AdminDashboard() {
             <Button variant="outline" asChild>
               <Link to="/admin/support?status=waiting">
                 <LifeBuoy className="mr-2 h-4 w-4" />
-                Waiting tickets
+                Waiting on their reply
               </Link>
             </Button>
             <Button asChild>

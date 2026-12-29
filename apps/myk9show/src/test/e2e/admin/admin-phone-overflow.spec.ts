@@ -92,3 +92,82 @@ test.describe('Admin Help and Permissions fit a phone', () => {
     }
   });
 });
+
+// MYK9-3744: three mock-test questions looked like one ticket, and the access
+// link ran past its button. The tickets are served by the test, so nothing is
+// written to the shared database.
+const QUEUE_VIEWPORTS = [PHONE, { width: 820, height: 900 }, { width: 1440, height: 900 }] as const;
+
+const SENDER_ID = '99999999-9999-4999-8999-999999999999';
+
+const QUEUE_TICKETS = [1, 2, 3].map(number => ({
+  id: `00000000-0000-4000-8000-00000000000${number}`,
+  owner_id: SENDER_ID,
+  subject: `Mock test · Closing question ${number}: How did closing the show feel compared to how you do it now?`,
+  status: 'open',
+  is_show_day_priority: number === 1,
+  diagnostics: {
+    kind: 'mock-test',
+    user: { authUserId: SENDER_ID, databaseUserId: null, role: 'secretary' },
+    route: null,
+    context: { showId: null, trialId: null, entryId: null },
+    connectivity: { online: true, replication: {} },
+    clientErrors: [],
+  },
+  show_id: null,
+  question_tag: null,
+  created_at: '2026-12-01T12:00:00.000Z',
+  updated_at: '2026-12-01T12:00:00.000Z',
+}));
+
+test.describe('Admin Support Inbox queue fits every width', () => {
+  test('similar tickets stay distinct and the access link stays inside its button', async ({
+    page,
+  }) => {
+    test.setTimeout(120_000);
+    await page.route('**/rest/v1/support_tickets?*', route =>
+      route.fulfill({ json: QUEUE_TICKETS })
+    );
+    await page.route('**/rest/v1/support_ticket_messages?*', route => route.fulfill({ json: [] }));
+    await page.route(
+      url => url.pathname.endsWith('/rest/v1/people') && url.search.includes('auth_user_id=in.'),
+      route =>
+        route.fulfill({
+          json: [
+            {
+              id: '88888888-8888-4888-8888-888888888888',
+              auth_user_id: SENDER_ID,
+              first_name: 'Alexandria-Catherine',
+              last_name: 'Vanderbilt-Montgomery',
+              email: 'long.sender@example.com',
+            },
+          ],
+        })
+    );
+    await page.setViewportSize(PHONE);
+    await signInAsAdmin(page, '/admin/support');
+
+    for (const viewport of QUEUE_VIEWPORTS) {
+      await page.setViewportSize(viewport);
+      await page.goto('/admin/support');
+      for (const number of [1, 2, 3]) {
+        const row = page.getByRole('button', { name: new RegExp(`Closing question ${number}:`) });
+        await expect(row).toBeVisible();
+        // The question number is on screen, not clipped away by the two-line clamp.
+        await expect(row.getByText(`Closing question ${number}:`)).toBeInViewport();
+      }
+      await expect(
+        page.locator('button[aria-current="true"]').filter({ hasText: 'Closing question' })
+      ).toHaveCount(1);
+
+      const access = page.getByRole('link', { name: /^Open user access for Alexandria/ });
+      await expect(access).toBeVisible();
+      expect(
+        await access.evaluate(element => element.scrollWidth - element.clientWidth),
+        `access link at ${viewport.width}px`
+      ).toBeLessThanOrEqual(1);
+      await expectNoHorizontalOverflow(page, `support inbox at ${viewport.width}px`);
+      await page.screenshot({ path: `test-results/support-inbox-${viewport.width}.png` });
+    }
+  });
+});

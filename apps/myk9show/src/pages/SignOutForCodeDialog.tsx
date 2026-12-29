@@ -2,7 +2,6 @@
  * SignOutForCodeDialog — MYK9-3677. A signed-in account with no staff access to the show typed a
  * judge, steward or admin code. Say so plainly, and do the sign-out for them.
  */
-import { useState } from 'react';
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -14,15 +13,9 @@ import {
 } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 import { SignOutWarningDialog } from '@/components/layout/SignOutWarningDialog';
-import type { SignOutWarningContext } from '@/components/layout/signOutGuard';
-import { resolveSignOutWarning } from '@/components/layout/signOutWarning';
-import { useAuthContext } from '@/hooks/useAuthContext';
-import { useGlobalSyncStatus } from '@/hooks/useGlobalSyncStatus';
-import { useNetworkStatus } from '@/hooks/useNetworkStatus';
-import { notifications } from '@/lib/notifications';
 import type { UserRole as RingsideRole } from '@myk9/ringside';
-import { clearHandedOffPasscode, stashPasscodeForSignOut } from './passcodeHandoff';
 import { humanizeRingsideRole } from './SmartSignInPage.helpers';
+import { useSignOutForCode } from './useSignOutForCode';
 
 export interface SignOutForCodeDialogProps {
   userName: string;
@@ -39,36 +32,10 @@ export function SignOutForCodeDialog({
   passcode,
   onCancel,
 }: SignOutForCodeDialogProps) {
-  const { signOut, getUserRoles } = useAuthContext();
-  const [warning, setWarning] = useState<SignOutWarningContext | null>(null);
-  const [leaving, setLeaving] = useState(false);
-  const globalSync = useGlobalSyncStatus();
-  const networkStatus = useNetworkStatus();
-  // Read at the tap: the signal can drop while this dialog is open.
-  const isOffline = !networkStatus.isOnline || globalSync.status === 'offline';
-
-  const signOutWithCode = () => {
-    stashPasscodeForSignOut(passcode);
-    // Only this device: handing a shared tablet to a code must not sign them out elsewhere.
-    signOut('/at-show?passcode=1', { thisDeviceOnly: true })?.catch(() => {
-      // Still signed in: drop the code and say so, rather than leave a dead dialog.
-      clearHandedOffPasscode();
-      notifications.error('Could not sign out. Check your signal and try again.');
-      onCancel();
-    });
-  };
-
-  const handleContinue = async () => {
-    setLeaving(true);
-    const next = await resolveSignOutWarning({ isOffline, roles: getUserRoles() });
-    if (next) setWarning(next);
-    else signOutWithCode();
-  };
+  const { leaving, warning, start, confirm } = useSignOutForCode({ passcode, onStop: onCancel });
 
   if (warning) {
-    return (
-      <SignOutWarningDialog context={warning} onCancel={onCancel} onConfirm={signOutWithCode} />
-    );
+    return <SignOutWarningDialog context={warning} onCancel={onCancel} onConfirm={confirm} />;
   }
 
   return (
@@ -86,7 +53,7 @@ export function SignOutForCodeDialog({
             Stay signed in
           </AlertDialogCancel>
           {/* Not AlertDialogAction: that closes on tap, before the warning can show. */}
-          <Button size="lg" onClick={handleContinue} disabled={leaving}>
+          <Button size="lg" onClick={start} disabled={leaving}>
             {leaving ? 'Signing out…' : 'Sign out and use code'}
           </Button>
         </AlertDialogFooter>

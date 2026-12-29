@@ -31,6 +31,11 @@ describe('entry list states: belowHeader slot', () => {
     expectAfterUp();
   });
 
+  it('renders the host next step on the empty state (MYK9-3717)', () => {
+    render(<EntryListEmptyState {...common} description="None yet" action={<p>Next step</p>} />);
+    expect(screen.getByText('Next step')).toBeInTheDocument();
+  });
+
   it('renders nothing extra when the host passes no row', () => {
     render(<EntryListEmptyState {...common} belowHeader={undefined} description="None yet" />);
     expect(screen.queryByTestId('host-row')).toBeNull();

@@ -75,6 +75,8 @@ export interface EntryListEmptyStateProps {
   onGoBack: () => void;
   /** A host row (MYK9-3182) shown right under Up, as it is under the populated header. */
   belowHeader?: React.ReactNode;
+  /** A host next step for an empty list, above Go Back (MYK9-3717). */
+  action?: React.ReactNode;
 }
 
 export const EntryListEmptyState: React.FC<EntryListEmptyStateProps> = ({
@@ -84,6 +86,7 @@ export const EntryListEmptyState: React.FC<EntryListEmptyStateProps> = ({
   onUp,
   onGoBack,
   belowHeader,
+  action,
 }) => (
   <div className="p-3">
     <RingsideUpButton label={up.label} onClick={onUp} />
@@ -97,6 +100,7 @@ export const EntryListEmptyState: React.FC<EntryListEmptyStateProps> = ({
       <h2 className="m-0 text-lg font-semibold text-foreground">No Entries Yet</h2>
       {className && <p className="text-sm font-medium">{className}</p>}
       <p className="max-w-sm text-sm">{description}</p>
+      {action}
       <button
         className="mt-2 inline-flex min-h-11 items-center gap-2 rounded-md border border-border bg-background px-4 text-sm font-medium text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         onClick={onGoBack}

@@ -736,6 +736,8 @@ export interface EntryListPageProps {
     banner?: ReactNode;
     /** A host row right under the header that scrolls with the list (MYK9-3182); never pinned. */
     belowHeader?: ReactNode;
+    /** A host next step shown only on "No Entries Yet" (MYK9-3717). */
+    emptyAction?: ReactNode;
   };
 }
 

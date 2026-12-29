@@ -20,6 +20,12 @@ const mockPrintState = vi.hoisted(() => ({
   isLoading: false,
   isError: false,
   syncFailed: false,
+  syncPending: false,
+}));
+
+const recordPrinted = vi.hoisted(() => vi.fn(async () => ({ id: 'print-new' })));
+vi.mock('@/features/show-map/cockpit/paperworkPrintActions', () => ({
+  recordPaperworkPrinted: recordPrinted,
 }));
 
 // The test renderer mounts no <Toaster/>, so a toast never reaches the DOM.
@@ -38,6 +44,13 @@ vi.mock('sonner', () => {
     promise: vi.fn(),
   });
   return { toast, Toaster: () => null };
+});
+
+vi.mock('@/hooks/useAuthContext', async importOriginal => {
+  const actual = await importOriginal<typeof import('@/hooks/useAuthContext')>();
+  return {
+    useAuthContext: () => ({ ...actual.useAuthContext(), user: { id: 'secretary-1' } }),
+  };
 });
 
 vi.mock('@/hooks/useFastShowDetails', () => ({
@@ -210,6 +223,7 @@ vi.mock('@/features/show-map/cockpit/useShowPaperworkPrints', () => ({
     isLoading: mockPrintState.isLoading,
     isError: mockPrintState.isError,
     syncFailed: mockPrintState.syncFailed,
+    syncPending: mockPrintState.syncPending,
   }),
 }));
 
@@ -245,6 +259,8 @@ function resetMockState() {
   mockPrintState.isLoading = false;
   mockPrintState.isError = false;
   mockPrintState.syncFailed = false;
+  mockPrintState.syncPending = false;
+  recordPrinted.mockClear();
   toastSpy.called.mockClear();
 }
 
@@ -661,6 +677,65 @@ describe('ReportsPage', () => {
     const lastToast = toastSpy.called.mock.calls.at(-1);
     expect(lastToast?.[0]).toMatch(/status is unavailable/i);
     expect(lastToast?.[1]).toBeUndefined();
+  });
+
+  // MYK9-3729: a sync that could not reach the server is not an unreadable print history.
+  it('records a print on this device when the print history could not be synced', async () => {
+    mockPrintState.syncFailed = true;
+    const user = userEvent.setup();
+
+    render(<ReportsPage />, {
+      initialRoute: '/shows/show-1/reports?report=check-in-sheet',
+    });
+
+    const status = screen.getByTestId('report-print-status');
+    expect(status).toHaveTextContent('Not recorded on this device');
+    expect(status).toHaveTextContent('Prints made on other devices could not be checked');
+    expect(status).not.toHaveTextContent(/restart/i);
+    // An unsynced history cannot say a report was never printed.
+    expect(screen.queryByText('Not printed')).toBeNull();
+    await user.click(screen.getByRole('button', { name: /^print$/i }));
+
+    expect(toastSpy.called.mock.calls.at(-1)).toEqual([
+      'Print dialog opened.',
+      { action: expect.objectContaining({ label: 'Mark printed' }) },
+    ]);
+
+    const [, options] = toastSpy.called.mock.calls.at(-1) as [
+      string,
+      { action: { onClick: () => void } },
+    ];
+    options.action.onClick();
+    await waitFor(() =>
+      expect(recordPrinted).toHaveBeenCalledWith(
+        expect.objectContaining({
+          descriptor: expect.objectContaining({
+            reportId: 'check-in-sheet',
+            fingerprint: expect.any(String),
+          }),
+          user: expect.objectContaining({ id: 'secretary-1' }),
+        })
+      )
+    );
+  });
+
+  // The device may not have the show's print history yet, so a missing record proves nothing.
+  it('shows no Not printed chip before the first history sync settles', () => {
+    mockPrintState.syncPending = true;
+
+    render(<ReportsPage />, {
+      initialRoute: '/shows/show-1/reports?report=check-in-sheet',
+    });
+
+    expect(screen.queryByText('Not printed')).toBeNull();
+  });
+
+  it('shows Not printed chips once the history is known', () => {
+    render(<ReportsPage />, {
+      initialRoute: '/shows/show-1/reports?report=check-in-sheet',
+    });
+
+    expect(screen.queryAllByText('Not printed').length).toBeGreaterThan(0);
   });
 
   it('no longer points at the retired emergency packet tool', () => {

@@ -234,7 +234,7 @@ export default function ReportsPage() {
     entries,
     assignedJudges: show?.assignedJudges,
   });
-  const { printStatusUnavailable, printStatusChecking, printStatusKnown, printState, printChips } =
+  const { printStatusUnavailable, printStatusKnown, printState, printChips, statusPanel } =
     useReportPrintStatus({
       showId: showId ?? '',
       reportType,
@@ -418,12 +418,7 @@ export default function ReportsPage() {
             className={cn((isTrialFeesView || isPacketView) && 'hidden')}
             data-testid="report-workspace"
           >
-            <ReportPrintStatus
-              hasDescriptor={Boolean(paperworkDescriptor)}
-              isChecking={printStatusChecking}
-              isUnavailable={printStatusUnavailable}
-              state={printState}
-            />
+            <ReportPrintStatus hasDescriptor={Boolean(paperworkDescriptor)} {...statusPanel} />
 
             <div
               ref={controlsRef}

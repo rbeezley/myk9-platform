@@ -1,6 +1,7 @@
 import postcss from 'postcss';
 import { describe, it, expect } from 'vitest';
 import { renderReportToHtml } from '../reportRenderer';
+import { AKC_SECRETARY_STYLES } from '../akcSecretaryStyles';
 import { CATALOG_STYLES } from '../catalogStyles';
 import { REPORT_STYLES } from '../reportStyles';
 
@@ -36,6 +37,11 @@ describe('renderReportToHtml', () => {
   it('inlines the full REPORT_STYLES constant', () => {
     const result = renderReportToHtml('<p>test</p>');
     expect(result).toContain(REPORT_STYLES);
+  });
+
+  // MYK9-3734: without these the AKC Trial Secretary Report can spill onto a second sheet.
+  it('inlines the compact AKC Trial Secretary Report styles', () => {
+    expect(renderReportToHtml('<p>test</p>')).toContain(AKC_SECRETARY_STYLES);
   });
 
   it('inlines the marked-catalog styles that make the initials footer repeat', () => {

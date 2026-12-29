@@ -54,7 +54,7 @@ describe('TrialSecretaryReport', () => {
 
   it('includes AKC certification text', () => {
     render(<TrialSecretaryReport {...baseProps} />);
-    expect(screen.getByText(/American Kennel Club/i)).toBeInTheDocument();
+    expect(screen.getAllByText(/American Kennel Club/i).length).toBeGreaterThan(0);
   });
 
   it('renders signature line', () => {
@@ -157,13 +157,40 @@ describe('TrialSecretaryReport officials (MYK9-1386)', () => {
         }}
       />
     );
-    expect(screen.getByText('Trial Secretary:')).toBeInTheDocument();
-    expect(screen.getByText('Sam Secretary')).toBeInTheDocument();
+    expect(screen.getByText(/Please Print:/).nextSibling).toHaveTextContent('Sam Secretary');
     expect(screen.getByText('Trial Secretary Signature:')).toBeInTheDocument();
   });
 
-  it('prints no secretary line when none is read', () => {
+  it('leaves the print-name line blank when no secretary is read', () => {
     render(<TrialSecretaryReport {...baseProps} officials={null} />);
-    expect(screen.queryByText('Trial Secretary:')).not.toBeInTheDocument();
+    expect(screen.getByText(/Please Print:/).nextSibling).toBeEmptyDOMElement();
+  });
+});
+
+// MYK9-3734: wording copied from AKC form JSW001 (docs/mySWT/SW-TSReport.pdf).
+describe('TrialSecretaryReport official form wording (MYK9-3734)', () => {
+  it('prints the lines and questions of the AKC form', () => {
+    const { container } = render(<TrialSecretaryReport {...baseProps} />);
+    const text = (container.textContent ?? '').replace(/\s+/g, ' ');
+
+    for (const wording of [
+      'Each question should be answered completely.',
+      'Event #:',
+      'Total # of Entries at closing (excluding non-regular classes)',
+      '# Withdrawn Entries after closing (Judge Change or Bitch in Season only)',
+      '# of Entries for which service fees are due',
+      'Did all of the Judges receive prior approval by the American Kennel Club to judge the class(es) they judged at this event?',
+      'If no, name the judges below, giving the date on which you or the club received notification of their inability to judge, and stating the reason as reported to you.',
+      'If AKC approval was not obtained for any substitute Judge, give below the name and address of the person(s) selected to judge in place of the scheduled judge(s).',
+      'Were there any complaints against the judge(s)?',
+      'PO Box 900068, Raleigh, NC 27675-9068',
+      'Were any written protests filed with the Event Committee?',
+      'If yes, state the decision reached by the Committee:',
+      'Were there any dog aggression issues at this event?',
+      'Superintendent or Event Secretary – Please Print',
+      'Checks or money order payable to: The American Kennel Club',
+    ]) {
+      expect(text).toContain(wording);
+    }
   });
 });

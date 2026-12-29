@@ -1,0 +1,5 @@
+{
+  "issue": "MYK9-3734",
+  "kb": 3,
+  "reason": "The printed AKC Trial Secretary Report gains AKC's questions and print styles. CI Build measured 13411.4 KB against the 13411.2 KB budget on 833a0945."
+}

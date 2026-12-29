@@ -10,7 +10,7 @@ type DateFailureReason = 'missing' | 'invalid' | 'unsupported';
 export const AKC_TRIAL_SECRETARY_CANONICAL_FORM = {
   revision: 'JSW001 (11/25)',
   timing:
-    'Upon completion of a Scent Work Trial, the Superintendent/Event Secretary shall complete a copy of this form for each event (one event per form) and send it with the marked and signed catalog along with the necessary fees so as to reach the AKC office within seven (7) days after the close of the event.',
+    'Upon completion of a Scent Work Trial, the Superintendent/Event Secretary shall complete a copy of this form for each event (one event per form) and send it with the marked and signed catalog along with the necessary fees so as to reach the AKC office within seven (7) days after the close of the event. Each question should be answered completely.',
   address:
     'The American Kennel Club, Event Operations - Scent Work, PO Box 900051, Raleigh, NC 27675-9051',
 } as const;

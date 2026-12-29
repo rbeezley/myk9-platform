@@ -49,6 +49,7 @@ import { timeLimitString } from './atShowTimeLimit';
 import { classAreaTimeSeconds } from '@/pages/scoring/classScoringRules';
 import {
   classifyEntries,
+  isUnpaidOffer,
   countEntryAccounting,
   type EntryAccountingFields,
 } from '@/features/_shared/entryAccounting';
@@ -440,8 +441,9 @@ async function fetchClassData(
   await settleRingRestores();
   const cls = await replicatedClassesTable.getClassById(classId);
   // MYK9-2477: a soft-deleted row (an undone move) is not a dog at the ring; it is never listed.
+  // MYK9-3733: an unpaid wait-list offer is not a dog of the class yet.
   const rawEntries = (await replicatedEntriesTable.getEntriesByClass(classId)).filter(
-    re => (re.deletedAt ?? re.deleted_at) == null
+    re => (re.deletedAt ?? re.deleted_at) == null && !isUnpaidOffer(re)
   );
   const armbandMaps = buildShowArmbandMaps(await replicatedArmbandsTable.getByShow(showId));
   // The destination name is a nicety: a failed show-wide read must not lose the entries, so the

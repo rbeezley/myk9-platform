@@ -189,9 +189,7 @@ describe('entry accounting — one rule across the whole status grid (MYK9-645)'
       'submitted',
       'draft',
       'no-status',
-      'pending-payment',
       'paid',
-      'promotion-expired',
     ].map(
       (entryStatus, index) =>
         ({ id: `p${index}`, entryStatus }) as EntryAccountingFields & { id: string }
@@ -205,6 +203,19 @@ describe('entry accounting — one rule across the whole status grid (MYK9-645)'
     // A missing (SQL NULL) status is not Pending; neither is a blank one.
     expect(isAwaitingApproval({})).toBe(false);
     expect(isAwaitingApproval({ entryStatus: '' })).toBe(false);
+  });
+
+  // MYK9-3733 (owner, 2026-12-29): an unpaid wait-list offer is left off until it is paid, so
+  // unlike other Pending rows it is not counted. It still reads as awaiting approval.
+  it('does not count an unpaid wait-list offer, open or expired', () => {
+    const offers = ['pending-payment', 'promotion-expired'].map(
+      (entryStatus, index) =>
+        ({ id: `o${index}`, entryStatus }) as EntryAccountingFields & { id: string }
+    );
+    expect(Object.values(classifyEntries(offers))).toEqual(['not_running', 'not_running']);
+    expect(countEntryAccounting(offers).expected).toBe(0);
+    expect(offers.filter(isAwaitingApproval)).toEqual(offers);
+    expect(offers.filter(isRunnableEntry)).toEqual([]);
   });
 
   it('never announces a non-runnable row as the dog in the ring', () => {

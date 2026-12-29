@@ -7,7 +7,7 @@
  */
 import { isResultFinal } from '@myk9/core';
 import type { ReplicatedEntry } from '@/services/replication';
-import { isExpectedEntry, isPulledEntry } from '@/features/_shared/entryAccounting';
+import { isExpectedEntry, isUnpaidOffer, isPulledEntry } from '@/features/_shared/entryAccounting';
 import { resolveEntryArmband, type ShowArmbandMaps } from '@/features/_shared/entryArmband';
 import { notRunningLabel, type ClaimState } from '@myk9/ringside/run-queue';
 import { issuedArmband } from '@myk9/ringside';
@@ -86,7 +86,8 @@ function listedEntry(entry: ReplicatedEntry): boolean {
   if ((entry.deletedAt ?? (entry as { deleted_at?: string | null }).deleted_at) != null) {
     return false;
   }
-  return isExpectedEntry(entry) || lifecycleOf(entry) === 'moved';
+  // A lookup, not a run list: an unpaid wait-list offer (MYK9-3733) is still found.
+  return isExpectedEntry(entry) || isUnpaidOffer(entry) || lifecycleOf(entry) === 'moved';
 }
 
 /** Group the show's live entries by dog. Class info comes from the class list. */

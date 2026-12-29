@@ -3,7 +3,7 @@
  * survive a tab change, and nothing may close the panel over it without asking.
  */
 import { describe, it, expect, vi } from 'vitest';
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { render } from '@/test/utils/testUtils';
 import { ClubEditPanel } from '../ClubEditPanel';
 import { loadPolicy } from '@/components/shows/withdrawalPolicyCardData';
@@ -27,14 +27,17 @@ vi.mock('@/hooks/queries/useClubVenueProfiles', () => {
   };
 });
 
-vi.mock('@/hooks/queries/usePremiumTemplates', () => {
-  const create = vi.fn(async () => undefined);
-  const idle = () => ({ mutate: vi.fn(), mutateAsync: create, isPending: false, isError: false });
+const createTemplate = vi.hoisted(() => vi.fn(async (): Promise<void> => undefined));
+
+vi.mock('@/hooks/queries/usePremiumTemplates', async () => {
+  // Real mutations, so a save that has not answered reads as pending.
+  const { useMutation } = await import('@tanstack/react-query');
+  const useSave = () => useMutation({ mutationFn: createTemplate, networkMode: 'always' });
   return {
     useClubPremiumTemplates: () => ({ data: [], isLoading: false }),
-    useCreatePremiumTemplate: idle,
-    useUpdatePremiumTemplate: idle,
-    useDeletePremiumTemplate: idle,
+    useCreatePremiumTemplate: useSave,
+    useUpdatePremiumTemplate: useSave,
+    useDeletePremiumTemplate: useSave,
   };
 });
 
@@ -130,9 +133,10 @@ describe('ClubEditPanel section drafts', () => {
     expect(screen.queryByTestId('edit-panel-save-blocked')).not.toBeInTheDocument();
   });
 
-  it('stays open after a new template, so other unsaved work is not closed over', async () => {
+  it('keeps edits made while a new template is still saving', async () => {
+    let answer = () => {};
+    createTemplate.mockReturnValueOnce(new Promise<void>(resolve => (answer = resolve)));
     const onClose = renderPanel();
-    fireEvent.change(screen.getByLabelText(/Club Name/), { target: { value: 'New name' } });
     goTo(/Premium/);
     fireEvent.click(await screen.findByRole('button', { name: /New Template/ }));
     fireEvent.change(screen.getAllByPlaceholderText('Scent Work')[0]!, {
@@ -140,8 +144,18 @@ describe('ClubEditPanel section drafts', () => {
     });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
+    // The template form and its buttons hold still until the save answers.
+    await waitFor(() => expect(screen.getAllByPlaceholderText('Scent Work')[0]!).toBeDisabled());
+    expect(screen.getByRole('button', { name: /New Template/ })).toBeDisabled();
+    goTo(/Basic/);
+    fireEvent.change(screen.getByLabelText(/Club Name/), { target: { value: 'New name' } });
+    await act(async () => answer());
+
+    goTo(/Premium/);
     await waitFor(() => expect(screen.queryByText('New Template', { selector: 'h4' })).toBeNull());
     expect(onClose).not.toHaveBeenCalled();
+    goTo(/Basic/);
+    expect(screen.getByLabelText(/Club Name/)).toHaveValue('New name');
   });
 
   it('does not take typing into a refund policy that has not loaded', async () => {

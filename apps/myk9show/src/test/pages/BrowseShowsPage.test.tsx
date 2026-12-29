@@ -6,7 +6,7 @@ import {
 import { describe, it, onTestFinished, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, act, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, useLocation } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import BrowseShowsPage from '@/pages/BrowseShowsPage';
 import { UserRole, ScopeType, DEFAULT_ROLE_PERMISSIONS } from '@/types/auth-types';
@@ -841,6 +841,27 @@ describe('BrowseShowsPage - Tab Rendering Logic', () => {
         'aria-selected',
         'true'
       );
+    });
+
+    it('forgets the dog when a manager goes back to Managing (MYK9-3730)', async () => {
+      const Search = () => <output data-testid="search">{useLocation().search}</output>;
+      renderWithProviders(
+        <>
+          <BrowseShowsPage />
+          <Search />
+        </>,
+        { route: '/shows?dogId=dog-1' }
+      );
+
+      await userEvent.click(await screen.findByRole('tab', { name: /managing/i }));
+
+      await waitFor(() =>
+        expect(screen.getByRole('tab', { name: /managing/i })).toHaveAttribute(
+          'aria-selected',
+          'true'
+        )
+      );
+      expect(screen.getByTestId('search')).not.toHaveTextContent('dogId');
     });
 
     it('has no Add Show button: it lives in the header Actions menu (MYK9-1490)', async () => {

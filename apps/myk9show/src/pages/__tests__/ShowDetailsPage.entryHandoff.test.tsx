@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { screen } from '@testing-library/react';
+import { Route, Routes, useLocation } from 'react-router-dom';
+import { render } from '@/test/utils/testUtils';
 import { ManagerEntryHandoff } from '../ShowDetailsPage.entryHandoff';
 
 const roster = vi.fn();
@@ -24,19 +25,18 @@ function Wizard() {
 
 function renderHandoff(entryDogId: string | null, canEnter = true) {
   return render(
-    <MemoryRouter initialEntries={['/shows/s1']}>
-      <Routes>
-        <Route
-          path="/shows/:id"
-          element={
-            <ManagerEntryHandoff showId="s1" entryDogId={entryDogId} canEnter={canEnter}>
-              <p>show desk</p>
-            </ManagerEntryHandoff>
-          }
-        />
-        <Route path="/shows/:id/register" element={<Wizard />} />
-      </Routes>
-    </MemoryRouter>
+    <Routes>
+      <Route
+        path="/shows/:id"
+        element={
+          <ManagerEntryHandoff showId="s1" entryDogId={entryDogId} canEnter={canEnter}>
+            <p>show desk</p>
+          </ManagerEntryHandoff>
+        }
+      />
+      <Route path="/shows/:id/register" element={<Wizard />} />
+    </Routes>,
+    { initialRoute: '/shows/s1' }
   );
 }
 

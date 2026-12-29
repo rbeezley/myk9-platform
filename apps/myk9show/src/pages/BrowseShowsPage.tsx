@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { logger } from '@/services/LoggingService';
 import { Tabs, TabsContent } from '@/components/ui/tabs';
 import { PrimaryTabs } from '@/components/common/PrimaryTabs';
-import { readEntryDogId } from '@/features/registration/entryDogContext';
+import { ENTRY_DOG_PARAM, readEntryDogId } from '@/features/registration/entryDogContext';
 import { useUrlTab } from '@/hooks/useUrlTab';
 import { useRealTimeUpdates } from '@/hooks/useRealTimeUpdates';
 import { auditService } from '@/services/AuditService';
@@ -272,9 +272,23 @@ const BrowseShowsPage: React.FC = () => {
       }
 
       setIsTabSwitching(true);
+      if (newTab === 'managing' && readEntryDogId(searchParams)) {
+        // MYK9-3730: going back to managing ends the entry, or the next show
+        // opened from there would jump into the entry steps.
+        setSearchParams(
+          prev => {
+            const next = new URLSearchParams(prev);
+            next.delete(ENTRY_DOG_PARAM);
+            next.set('tab', newTab);
+            return next;
+          },
+          { replace: true }
+        );
+        return;
+      }
       setSelectedTab(newTab);
     },
-    [selectedTab, setSelectedTab, user]
+    [selectedTab, setSelectedTab, user, searchParams, setSearchParams]
   );
 
   // The whole-list export the table's own button used to be (owner decision 4): this tab's shows

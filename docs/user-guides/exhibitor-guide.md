@@ -1,11 +1,9 @@
 # Exhibitor Guide
 
-**Status:** `qa-draft`
+**Status:** `verified`
 **Audience:** Dog sport exhibitors
-**Last verified:** 2026-10-28 — text checked against `main` at `0b537a807`; screenshots E-04…E-07, E-09…E-16 recaptured 2026-10-28 against `main` at `542b6fa47`; non-author reviewer still pending
+**Last verified:** 2026-10-28 — text checked against `main` at `0b537a807`; screenshots E-04…E-07, E-09…E-16 recaptured 2026-10-28 against `main` at `542b6fa47`; non-author reviewer still pending. Screenshots retaken 2026-12-29 from an isolated test copy of `main` at `6c50f73c`; the owner approved removing the draft label the same day (MYK9-27), without a non-author walkthrough.
 **Verified by:** text accuracy pass (documentation QA checklist, author walkthrough step list: labels, routes and flow steps checked against `apps/myk9show/src`); no browser walkthrough, screenshots re-captured 2026-10-28 from a throwaway local stack (no browser walkthrough of the text)
-
-> **Note:** This is a QA-draft guide — written against the live app as a testing instrument. Ready screenshots are embedded; shots marked `blocked:` in the checklist below require specific seed data or conditions before they can be captured. Do not publish to customers until status is `verified`.
 
 > **Watch:** [Exhibitor Overview (3 min 42 s)](https://youtu.be/wgYrtroHLEA)
 
@@ -186,7 +184,7 @@ Go to **My Shows** in the navigation to see all your entries. The page is one co
 ![E-09: My Shows — inside an opened show row, one line per dog, with Juni and Maple reading Pending review](../screenshots/E-09.png)
 ![E-10: My Shows — inside an opened show row, dogs whose entries read Accepted](../screenshots/E-10.png)
 
-Each show on **My Shows** has its own **Actions** menu (on a phone, the **…** button), separate from the search bar at the top of the page: **Add entry**, **Change handler or jump height**, **Receipts**, **Add to calendar**, **Message the show secretary** and **View show page**. Items that do not apply to that show are left out.
+Each show on **My Shows** has its own **Actions** menu (on a phone, the **…** button), separate from **Actions** in the top bar: **Add entry**, **Change handler or jump height**, **Receipts**, **Add to calendar**, **Message the show secretary** and **View show page**. Items that do not apply to that show are left out.
 
 **Status meanings:**
 
@@ -269,7 +267,7 @@ Once you check in, the class row reads **checked in** and the dog's card shows *
 
 After the class is scored and the secretary posts results, the class row on My Shows shows it. For a qualifying result, the row first shows a **New result** button. Tap it to reveal the result. After that, the row reads the result, such as Qualified, 0:38.50, 1st of 3, and a **Result card** button opens the card again. A result that did not qualify shows on the row straight away, with no button. A result reads **preliminary** until the judge initials it.
 
-![E-16: My Shows — a class row reading Qualified, 0:38.50, 1st of 3, preliminary, with the Result card button](../screenshots/E-16.png)
+![E-16: My Shows — a class row reading Qualified, 0:38.50, preliminary, with the Result card button](../screenshots/E-16.png)
 
 Open a finished show under **Past shows** to see each of your dogs' classes at that show. Each class shows its result with an **Official** or **Preliminary** tag, or **Not posted yet**. A result you have not opened keeps its **New result** button there, and the folded **Past shows** line does not give it away. An opened result keeps its **Result card** button. A class your dog did not run in, such as a withdrawn one, is listed with its status, and any refund shows beside it. Your dog's record link opens its page, and **All results for this show in Ringside** opens the show's classes in Ringside.
 
@@ -439,22 +437,22 @@ More videos for exhibitors: [myK9Show - Exhibitors](https://www.youtube.com/play
 
 All shots from `docs/training/screenshot-shot-list.md`. Status as of 2026-12-07 (dates are each file's last capture in git) (stale = the app no longer looks like the caption; recapture before `verified`):
 
-| Shot ID | Section | Description                                            | Status                          |
-| ------- | ------- | ------------------------------------------------------ | ------------------------------- |
-| E-01    | § 1     | Shows list with entry status badges                    | captured 2026-06-19             |
-| E-02    | § 1     | Show detail — "Enter This Show" CTA                    | captured 2026-12-10 (MYK9-2880) |
-| E-03    | § 2     | Sign-up form                                           | captured 2026-11-20             |
-| E-04    | § 3     | My Dogs list                                           | captured 2026-12-10 (MYK9-2880) |
-| E-05    | § 3     | Add Dog form                                           | captured 2026-12-04 (MYK9-2758) |
-| E-06    | § 4     | Registration wizard — Step 1 (class selection)         | captured 2026-12-10 (MYK9-2880) |
-| E-07    | § 4     | Registration wizard — Step 1 with class selected       | captured 2026-12-10 (MYK9-2880) |
-| E-08    | § 4     | Confirmation receipt                                   | captured 2026-06-20             |
-| E-09    | § 5     | My Shows — dog lines, Pending review                   | captured 2026-12-24 (MYK9-3433) |
-| E-10    | § 5     | My Shows — dog lines, Accepted                         | captured 2026-12-24 (MYK9-3433) |
-| E-11    | § 5     | My Shows — opened show row, Actions menu               | captured 2026-12-24 (MYK9-3433) |
-| E-12    | § 6     | Class detail — the dog's result card after the class   | captured 2026-12-10 (MYK9-2880) |
-| E-13    | § 7     | Today panel on My Shows                                | captured 2026-12-24 (MYK9-3433) |
-| E-14    | § 7     | Entry card — "Not Checked In" status pill              | captured 2026-12-10 (MYK9-2880) |
-| E-15    | § 7     | Entry card — Checked In state                          | captured 2026-12-10 (MYK9-2880) |
-| E-16    | § 8     | Entry card — class row with the result and Result card | captured 2026-12-10 (MYK9-2880) |
-| E-17    | § 8     | Class results page                                     | captured 2026-12-10 (MYK9-2880) |
+| Shot ID | Section | Description                                            | Status                        |
+| ------- | ------- | ------------------------------------------------------ | ----------------------------- |
+| E-01    | § 1     | Shows list with entry status badges                    | captured 2026-12-29 (MYK9-27) |
+| E-02    | § 1     | Show detail — "Enter This Show" CTA                    | captured 2026-12-29 (MYK9-27) |
+| E-03    | § 2     | Sign-up form                                           | captured 2026-12-29 (MYK9-27) |
+| E-04    | § 3     | My Dogs list                                           | captured 2026-12-29 (MYK9-27) |
+| E-05    | § 3     | Add Dog form                                           | captured 2026-12-29 (MYK9-27) |
+| E-06    | § 4     | Registration wizard — Step 1 (class selection)         | captured 2026-12-29 (MYK9-27) |
+| E-07    | § 4     | Registration wizard — Step 1 with class selected       | captured 2026-12-29 (MYK9-27) |
+| E-08    | § 4     | Confirmation receipt                                   | captured 2026-12-29 (MYK9-27) |
+| E-09    | § 5     | My Shows — dog lines, Pending review                   | captured 2026-12-29 (MYK9-27) |
+| E-10    | § 5     | My Shows — dog lines, Accepted                         | captured 2026-12-29 (MYK9-27) |
+| E-11    | § 5     | My Shows — opened show row, Actions menu               | captured 2026-12-29 (MYK9-27) |
+| E-12    | § 6     | Class detail — the dog's result card after the class   | captured 2026-12-29 (MYK9-27) |
+| E-13    | § 7     | Today panel on My Shows                                | captured 2026-12-29 (MYK9-27) |
+| E-14    | § 7     | Entry card — "Not Checked In" status pill              | captured 2026-12-29 (MYK9-27) |
+| E-15    | § 7     | Entry card — Checked In state                          | captured 2026-12-29 (MYK9-27) |
+| E-16    | § 8     | Entry card — class row with the result and Result card | captured 2026-12-29 (MYK9-27) |
+| E-17    | § 8     | Class results page                                     | captured 2026-12-29 (MYK9-27) |

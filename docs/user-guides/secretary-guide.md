@@ -1,8 +1,8 @@
 # Secretary Guide
 
-**Status:** `active`
+**Status:** `verified`
 **Audience:** Trial secretaries
-**Last verified:** 2026-11-04. The cards changed since 2026-10-21 were re-read label by label against the code on `main` (commit 084ea0e71), and the screenshots were retaken from the app built from it. The cards not touched were last checked label by label on 2026-10-03. Card 7 (the waitlist) was last walked in a real browser on 2026-10-12 (Nightly waitlist journey, run 38266836797): join from a full class, Offer Spot, the exhibitor's Claim by deadline and Decline, the automatic offer, a lapsed offer, and the one-time Mail-in dog needs an offer notice. Paying for an offer is not yet walked. The previous full browser walk was 2026-08-30.
+**Last verified:** 2026-11-04. The cards changed since 2026-10-21 were re-read label by label against the code on `main` (commit 084ea0e71), and the screenshots were retaken from the app built from it. The cards not touched were last checked label by label on 2026-10-03. Card 7 (the waitlist) was last walked in a real browser on 2026-10-12 (Nightly waitlist journey, run 38266836797): join from a full class, Offer Spot, the exhibitor's Claim by deadline and Decline, the automatic offer, a lapsed offer, and the one-time Mail-in dog needs an offer notice. Paying for an offer is not yet walked. The previous full browser walk was 2026-08-30. Screenshots retaken 2026-12-29 from an isolated test copy of `main` at `6c50f73c`; the owner approved removing the draft label the same day (MYK9-27), without a non-author walkthrough.
 **Verified by:** the secretary task walk (`docs/audits/2026-08-28-secretary-task-walk.md`), its 2026-08-29 verification pass, and the 2026-11-04 code check (MYK9-1605)
 
 One card per job, in the order you'll do them. Each card tells you where to go, what to do, and what to watch for. If you only need one thing, jump to its card — they don't depend on each other.

@@ -1,11 +1,9 @@
 # Club Admin and Treasurer Guide
 
-**Status:** `qa-draft`
+**Status:** `verified`
 **Audience:** Club administrators and treasurers
-**Last verified:** 2026-10-28 — text checked against `main` at `0b537a807`; screenshots C-01, C-03, C-04, C-05 and C-06 recaptured 2026-10-28 against `main` at `542b6fa47`; non-author reviewer still pending
+**Last verified:** 2026-10-28 — text checked against `main` at `0b537a807`; screenshots C-01, C-03, C-04, C-05 and C-06 recaptured 2026-10-28 against `main` at `542b6fa47`; non-author reviewer still pending. Screenshots retaken 2026-12-29 from an isolated test copy of `main` at `6c50f73c`; the owner approved removing the draft label the same day (MYK9-27), without a non-author walkthrough.
 **Verified by:** text accuracy pass (documentation QA checklist, author walkthrough step list: labels, routes and flow steps checked against `apps/myk9show/src`); payout and fee claims last re-checked against `_shared/payoutCalc.ts` and `_shared/platformFee.ts` (MYK9-229), not re-checked in this pass; no browser walkthrough, screenshots re-captured 2026-10-28 from a throwaway local stack (no browser walkthrough of the text)
-
-> **Note:** This is a QA-draft guide — written against the live app as a testing instrument. Ready screenshots are embedded; shots marked `blocked:` in the checklist below require specific seed data or conditions before they can be captured. Do not publish to customers until status is `verified`.
 
 > **Watch:** [Run your trials without the retyping (2 min 28 s)](https://youtu.be/dW_Qd-ETZQg)
 
@@ -82,10 +80,10 @@ Changes take effect immediately on all future shows. Existing shows that have al
 The **Shows** page lists every show your club is hosting or has hosted. To start a new show for your club, open your club's page and use **Actions → Add show for this club**.
 
 1. In the sidebar, open **My Club**, then **Our Shows**. (**Shows** in the sidebar opens every show you can see.) Your club's page also lists them on its **Shows** tab, with **Upcoming** and **Past** buttons above the list.
-2. Each show card displays the show name, dates, and entry status.
+2. Each show is listed with its name, dates, and entry status.
 3. Click a show to open it.
 
-![Shows list filtered to your club — cards for past and upcoming shows](../screenshots/C-02.png)
+![Shows list filtered to your club, with one row for each show](../screenshots/C-02.png)
 
 **Before you can publish.** Every draft show carries a list headed **Before you can publish**. It shows only what stands in the way. Most lines link to the place to fix them. A line that waits on someone else says who: myK9Show, Stripe or your club's admins. The same list appears on the show's page, on the wizard's **Review** step and on the **Show Created!** screen. The lines you may see are:
 
@@ -364,12 +362,12 @@ More videos for club admins: [myK9Show - Clubs](https://www.youtube.com/playlist
 
 All shots to be captured and added to `docs/training/screenshot-shot-list.md`. Status as of 2026-12-07 (dates are each file's last capture in git) (stale = the app no longer looks like the caption; recapture before `verified`):
 
-| Shot ID | Section | Description                                                 | Status                          |
-| ------- | ------- | ----------------------------------------------------------- | ------------------------------- |
-| C-01    | § 1     | Club Settings form — all fields visible                     | captured 2026-12-04 (MYK9-2758) |
-| C-02    | § 2     | Club Admin → Shows list                                     | captured 2026-12-04 (MYK9-2758) |
-| C-03    | § 3     | Members page — member row with Show secretary badge         | captured 2026-12-04 (MYK9-2758) |
-| C-04    | § 4     | Payments page — pre-onboarding "Connect bank account" state | captured 2026-12-04 (MYK9-2758) |
-| C-05    | § 5     | Payments page — payout history table                        | captured 2026-12-04 (MYK9-2758) |
-| C-06    | § 7     | Club Members page — members list                            | captured 2026-12-04 (MYK9-2758) |
-| C-07    | § 7     | Add Member dialog                                           | captured 2026-12-04 (MYK9-2758) |
+| Shot ID | Section | Description                                                 | Status                        |
+| ------- | ------- | ----------------------------------------------------------- | ----------------------------- |
+| C-01    | § 1     | Club Settings form — all fields visible                     | captured 2026-12-29 (MYK9-27) |
+| C-02    | § 2     | Club Admin → Shows list                                     | captured 2026-12-29 (MYK9-27) |
+| C-03    | § 3     | Members page — member row with Show secretary badge         | captured 2026-12-29 (MYK9-27) |
+| C-04    | § 4     | Payments page — pre-onboarding "Connect bank account" state | captured 2026-12-29 (MYK9-27) |
+| C-05    | § 5     | Payments page — payout history table                        | captured 2026-12-29 (MYK9-27) |
+| C-06    | § 7     | Club Members page — members list                            | captured 2026-12-29 (MYK9-27) |
+| C-07    | § 7     | Add Member dialog                                           | captured 2026-12-29 (MYK9-27) |

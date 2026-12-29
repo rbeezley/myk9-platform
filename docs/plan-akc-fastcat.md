@@ -152,7 +152,7 @@ beam-timer hardware, junior handler paperwork, printed ribbons.
 | What do screens call the pre-run inspection? | "Health check" (owner, 2026-12-29). AKC's "roll call" is where it happens.                                                           |
 | Time keypad at the timer table?              | Phones use the built-in number pad with Save just above it; tablets use a drawn pad (owner, 2026-12-29). Typing 814 is 8.14 on both. |
 | Save a time, or read it back first?          | Save at once, with Undo (owner, 2026-12-29).                                                                                         |
-| Time for a dog with no health check?       | Save it with a warning and flag it for the secretary (owner, 2026-12-29).                                                            |
+| Time for a dog with no health check?         | Save it with a warning and flag it for the secretary (owner, 2026-12-29).                                                            |
 | A flagged run nobody health-checked?         | The secretary chooses: send it to AKC with a note, or leave it out (owner, 2026-12-29).                                              |
 
 Screen mockups: [`designs/fastcat/`](designs/fastcat/). Look and flow approved (owner, 2026-12-29).

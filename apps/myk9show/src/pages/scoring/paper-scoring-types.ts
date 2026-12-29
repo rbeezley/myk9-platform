@@ -1,4 +1,4 @@
-import { formatTimeLimitSeconds } from '@myk9/scoring-ui';
+import { buildResolvedClassRules, qualifiedTimeProblems } from '@myk9/scoring-ui';
 import { parseDuration } from '@myk9/core';
 
 /** Display codes used in UI buttons */
@@ -70,19 +70,24 @@ export function sortByExhibitorOrder<T extends { exhibitorOrder: number }>(entri
   return [...entries].sort((a, b) => a.exhibitorOrder - b.exhibitorOrder);
 }
 
+/** What a desk Qualified needs for its time in this class (MYK9-3716). */
+export interface DeskTimeRule {
+  /** A timed (scent) class: the server refuses a Qualified with no time. */
+  required: boolean;
+  /** Omit when the class has no one limit to compare the single time field against. */
+  maxTimeSeconds?: number | undefined;
+}
+
 /**
- * Inline warning when a Q carries a time over the class time limit, else null.
- * Same comparison as the scoresheet's validate() in scoring-ui, which warns
- * "Time … exceeds max …"; like it, this warns
- * and does not block: the limit can be the 180s default for a class with no stored
- * limit, and a secretary must still be able to enter a valid paper Q.
+ * Why a Qualified cannot be saved yet, else null: the ringside sheet's own check and words,
+ * so the desk never shows as saved a score the server will refuse (MYK9-2005).
  */
-export function overTimeLimitWarning(
+export function deskQualifiedTimeProblem(
   result: PaperResult | null,
   timeDigits: string,
-  maxTimeSeconds: number | undefined
+  rule: DeskTimeRule | undefined
 ): string | null {
-  if (result !== 'Q' || !maxTimeSeconds || maxTimeSeconds <= 0) return null;
-  if (digitsToSeconds(timeDigits) <= maxTimeSeconds) return null;
-  return `Over the class time limit of ${formatTimeLimitSeconds(maxTimeSeconds)} — check the score sheet; a run over time is normally NQ (Max Time).`;
+  if (result !== 'Q' || !rule?.required) return null;
+  const rules = buildResolvedClassRules({ timeLimitSeconds: rule.maxTimeSeconds ?? 0 });
+  return qualifiedTimeProblems([{ time: timeDigits }], rules)[0] ?? null;
 }

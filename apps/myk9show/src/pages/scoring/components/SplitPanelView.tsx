@@ -6,7 +6,7 @@ import { sortByExhibitorOrder } from '../paper-scoring-types';
 import { nextUnscoredAfter } from '../paperScoresheetHelpers';
 import type { ScoresheetSportType } from '@myk9/scoring-ui';
 import type { ScoringEntry } from '../types';
-import type { PaperResult, SessionSettings } from '../paper-scoring-types';
+import type { DeskTimeRule, PaperResult, SessionSettings } from '../paper-scoring-types';
 
 interface SplitPanelViewProps {
   entries: ScoringEntry[];
@@ -17,7 +17,7 @@ interface SplitPanelViewProps {
   onSaveAndNext: (result: PaperResult, timeDigits: string, faults: number, reason?: string) => void;
   onClearResult?: (() => void | Promise<boolean>) | undefined;
   isSaving: boolean;
-  maxTimeSeconds?: number | undefined;
+  timeRule?: DeskTimeRule | undefined;
   sportType?: ScoresheetSportType | null | undefined;
 }
 
@@ -30,7 +30,7 @@ export function SplitPanelView({
   onSaveAndNext,
   onClearResult,
   isSaving,
-  maxTimeSeconds,
+  timeRule,
   sportType,
 }: SplitPanelViewProps) {
   const sorted = useMemo(() => sortByExhibitorOrder(entries), [entries]);
@@ -62,7 +62,7 @@ export function SplitPanelView({
             onClose={() => onSelectEntry(null)}
             hasNext={nextUnscoredAfter(entries, selectedEntry.entryId) !== null}
             isSaving={isSaving}
-            maxTimeSeconds={maxTimeSeconds}
+            timeRule={timeRule}
             sportType={sportType}
           />
         </Card>

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { digitsToSeconds, overTimeLimitWarning } from './paper-scoring-types';
+import { deskQualifiedTimeProblem, digitsToSeconds } from './paper-scoring-types';
 
 describe('digitsToSeconds', () => {
   it('reads MMSShh digits', () => {
@@ -14,15 +14,23 @@ describe('digitsToSeconds', () => {
   });
 });
 
-describe('overTimeLimitWarning', () => {
-  it('flags a Q over the limit and names the limit', () => {
-    expect(overTimeLimitWarning('Q', '30001', 180)).toMatch(/3:00/);
+describe('deskQualifiedTimeProblem', () => {
+  const rule = { required: true, maxTimeSeconds: 180 };
+  it('refuses a Q over the limit and names both times', () => {
+    expect(deskQualifiedTimeProblem('Q', '30001', rule)).toBe(
+      '3:00.01 is over the 3:00 limit. Fix the time, or choose NQ.'
+    );
   });
   it('passes a Q at the limit', () => {
-    expect(overTimeLimitWarning('Q', '30000', 180)).toBeNull();
+    expect(deskQualifiedTimeProblem('Q', '30000', rule)).toBeNull();
   });
-  it('ignores non-Q results and unknown limits', () => {
-    expect(overTimeLimitWarning('NQ', '99999', 180)).toBeNull();
-    expect(overTimeLimitWarning('Q', '99999', undefined)).toBeNull();
+  it('asks for a time, with or without a class limit', () => {
+    expect(deskQualifiedTimeProblem('Q', '', { required: true })).toMatch(/add a time/i);
+    expect(deskQualifiedTimeProblem('Q', '99999', { required: true })).toBeNull();
+  });
+  it('ignores other results, untimed classes and an unknown rule', () => {
+    expect(deskQualifiedTimeProblem('NQ', '99999', rule)).toBeNull();
+    expect(deskQualifiedTimeProblem('Q', '', { required: false })).toBeNull();
+    expect(deskQualifiedTimeProblem('Q', '', undefined)).toBeNull();
   });
 });

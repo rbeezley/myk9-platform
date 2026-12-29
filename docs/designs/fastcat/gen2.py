@@ -23,10 +23,10 @@ def who(arm, dog, line):
 check = who(9,"Juniper","Whippet · Alice Martin · AKC HP612345") + """
 <div class="lab">Height at the withers</div><div class="opts"><div>Under 12"</div><div>12" to under 18"</div><div class="on">18" and up</div></div>
 <div class="note">Entered as 18" and up. Tap another if it measures differently.</div>
-<div class="lab" style="margin-top:22px">Health check, for this run</div>
-<div class="big go">Passed: #9 Juniper can run</div>
+<div class="lab" style="margin-top:22px">Health check, for this run: not checked yet</div>
+<div class="big go">Confirm fit to run: #9 Juniper</div>
 <div class="big">Lame or unfit</div><div class="big">In season</div>
-<div class="note">Either one takes Juniper off the run list and sends a full refund to the secretary to approve. Nothing is refunded by itself.</div>"""
+<div class="note">Either one asks you to confirm, then takes Juniper off the run list and asks the secretary to approve a full refund.</div>"""
 
 def rc_rows(n=False):
     c = lambda t,col: chip(t,col)
@@ -64,7 +64,7 @@ tw = tail + head("Timer table","Heartland Fast CAT · Saturday, Test 1", blocks 
 (out/"timer-warning.html").write_text(page(tw,1180,820))
 
 def fix(arm, dog, line, extra):
-    return f'<div class="row" style="height:auto;padding:14px"><div class="arm">{arm}</div><div class="grow"><div class="dog">{dog}</div><div class="who">{line}</div><div class="who">{extra}</div></div><div class="btn go">It was checked: mark passed</div><div class="btn">Leave out of AKC results</div></div>'
+    return f'<div class="row" style="height:auto;padding:14px"><div class="arm">{arm}</div><div class="grow"><div class="dog">{dog}</div><div class="who">{line}</div><div class="who">{extra}</div></div><div class="btn">Record who checked it</div><div class="btn">Leave out of AKC results</div></div>'
 fl = EXTRA + head("Needs Attention","Heartland Fast CAT", chip("2 to fix before AKC results","amber")) + f"""<div style="padding:22px 40px">
 <h1 style="margin-bottom:4px">Ran without a roll call pass</h1><div class="sub" style="margin-bottom:16px">Ask the inspection committee whether each dog was checked before it ran.</div>
 {fix(17,"Tango","Border Collie · Eva Torres · Test 1, Block 2","Ran 9.86 s, saved at the timer table 10:24 AM")}

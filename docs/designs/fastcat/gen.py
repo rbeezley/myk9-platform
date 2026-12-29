@@ -56,7 +56,7 @@ def waiting(narrow=False):
      + row(9, "Juniper", "Whippet · Alice Martin", "" if narrow else chip('18" and up','stone'))
      + row(22, "Pickle", "All-American Dog · Casey Morgan", "" if narrow else chip('Under 12"','stone'))
      + row(31, "Moose", "Labrador Retriever · Dan Okafor", "" if narrow else chip('18" and up','stone'))
-     + row(17, "Tango", "Border Collie · Eva Torres", chip("Not at roll call",'amber'), "off"))
+     + '<div class="lab" style="color:#92400e">Hold: do not release until checked</div>' + row(17, "Tango", "Border Collie · Eva Torres", chip("Pass unverified",'amber'), "off"))
 
 def ran():
     return (row(5, "Ziggy", "Basenji · Carol Davis", done("9.09","22.50","33.75"))

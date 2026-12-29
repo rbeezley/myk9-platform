@@ -13,6 +13,7 @@ import { formatRingLabel } from '@/utils/ringLabel';
 import type { CheckInStatus } from '@myk9/core';
 import {
   isAwaitingApproval,
+  isUnpaidOffer,
   isExpectedEntry,
   isNonRunningEntry,
   isPulledEntry,
@@ -314,7 +315,10 @@ export function buildMyAtShowEntryDetails(
       // result (a reset reads 'pending') does not take the flag at all.
       ...(!pulled && !entry.isScored && isSettledEntry(entry) ? { isSettled: true } : {}),
       ...(isAwaitingApproval(entry) ? { awaitingApproval: true } : {}),
-      ...(!isExpectedEntry(entry) || isNonRunningEntry(entry) ? { notRunning: true } : {}),
+      // An unpaid offer (MYK9-3733) still reads as awaiting approval to its exhibitor.
+      ...((!isExpectedEntry(entry) && !isUnpaidOffer(entry)) || isNonRunningEntry(entry)
+        ? { notRunning: true }
+        : {}),
       resultStatus: hasVisibleResult ? status : null,
       resultTimeSeconds:
         hasVisibleResult && typeof seconds === 'number' && Number.isFinite(seconds) && seconds >= 0

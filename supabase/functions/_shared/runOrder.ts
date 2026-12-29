@@ -73,6 +73,16 @@ export const EXCLUDED_ENTRY_STATUSES: ReadonlySet<string> = new Set([
 ]);
 
 /**
+ * A wait-list spot offered and not paid for, open or expired (MYK9-3733). It is
+ * not a dog of the class yet: the judge's list leaves it out and the class does not wait for it.
+ * Recording the payment moves it to `confirmed`. The server's class rollup spells the same words.
+ */
+export const UNPAID_OFFER_STATUSES: ReadonlySet<string> = new Set([
+  'pending-payment',
+  'promotion-expired',
+]);
+
+/**
  * Result states that settle an entry without a score. Deliberately narrow: anything scored
  * carries `is_scored`, and `result_status` defaults to `'pending'`. A recorded `withdrawn` result
  * settles the dog like `absent` does (owner decision, MYK9-2770): out of the running line and the

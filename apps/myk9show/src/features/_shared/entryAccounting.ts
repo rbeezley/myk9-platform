@@ -2,6 +2,7 @@ import {
   ACCOUNTED_RESULT_STATUSES,
   EXCLUDED_ENTRY_STATUSES,
   NON_RUNNING_ENTRY_STATUSES,
+  UNPAID_OFFER_STATUSES,
 } from '../../../../../supabase/functions/_shared/runOrder';
 import { isPendingEntryStatus } from './entryPendingStatus';
 
@@ -13,7 +14,8 @@ import { isPendingEntryStatus } from './entryPendingStatus';
  * uses to auto-derive class completion:
  *
  *   expected  = entry_status NOT IN ('scratched','withdrawn','moved',
- *                                   'not_accepted','absent')
+ *                                   'not_accepted','absent','pending-payment',
+ *                                   'promotion-expired')
  *               AND check_in_status IS DISTINCT FROM 'pulled'
  *   accounted = is_scored = true OR result_status IN ('absent','excused','disqualified',
  *                                                      'withdrawn')  -- MYK9-2770
@@ -77,13 +79,24 @@ export function isNonRunningEntry(entry: EntryAccountingFields): boolean {
   return NON_RUNNING_ENTRY_STATUSES.has(entryStatus);
 }
 
+/** True for a wait-list spot offered and not yet paid for (MYK9-3733). */
+export function isUnpaidOffer(entry: EntryAccountingFields): boolean {
+  return UNPAID_OFFER_STATUSES.has(
+    normalized(entry.entryStatus ?? entry.entry_status ?? entry.status)
+  );
+}
+
 /** True when the entry is one the show still expects to put in the ring. */
 export function isExpectedEntry(entry: EntryAccountingFields): boolean {
   if (entry.deletedAt != null || entry.deleted_at != null) return false;
 
   const checkInStatus = normalized(entry.checkInStatus ?? entry.check_in_status);
   const entryStatus = normalized(entry.entryStatus ?? entry.entry_status ?? entry.status);
-  return !EXCLUDED_ENTRY_STATUSES.has(entryStatus) && checkInStatus !== 'pulled';
+  return (
+    !EXCLUDED_ENTRY_STATUSES.has(entryStatus) &&
+    !UNPAID_OFFER_STATUSES.has(entryStatus) &&
+    checkInStatus !== 'pulled'
+  );
 }
 
 /**

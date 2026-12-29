@@ -30,6 +30,11 @@ import {
   withoutCountedRefundAlerts,
   type OpenRefundIds,
 } from '@/features/admin-system-health/alertDestination';
+import {
+  staleReminderReason,
+  type ReminderPayouts,
+} from '@/features/admin-system-health/payoutReminder';
+import { useReminderPayouts } from '@/features/admin-system-health/useReminderPayouts';
 import { unresolvedNotCounting } from '@/features/admin-system-health/checkHistorySelectors';
 import { useOpenRefundIds } from '@/features/admin-system-health/useOpenRefundIds';
 import { RemediationLink } from '@/features/admin-system-health/RemediationLink';
@@ -46,6 +51,9 @@ const SEVERITY_LABEL: Record<OperatorAlert['severity'], string> = {
   warn: 'Warning',
   error: 'Error',
 };
+
+/** Stable empty list, so the reminder read is not rebuilt every render. */
+const NO_ALERTS: OperatorAlert[] = [];
 
 /**
  * Alert TYPES shown before the list collapses behind "Show all". Grouping
@@ -84,18 +92,24 @@ function AlertActions({
   alert,
   now,
   openRefundIds,
+  reminderPayouts,
 }: {
   alert: OperatorAlert;
   now: number;
   openRefundIds: OpenRefundIds;
+  reminderPayouts: ReminderPayouts;
 }) {
   const { handleResolve, disabled } = useResolve(alert);
   // MYK9-2538: an alert about something still live has no Resolve. It opens the
   // thing and leaves the list when the thing is settled. A live alert with
   // nothing to open keeps Resolve, so it can never be stuck on the list.
-  const opener = isLiveAlert(alert, openRefundIds) ? alertOpener(alert, openRefundIds) : null;
+  const stale = staleReminderReason(alert, reminderPayouts);
+  const opener = isLiveAlert(alert, openRefundIds, reminderPayouts)
+    ? alertOpener(alert, openRefundIds, reminderPayouts)
+    : null;
   return (
-    <div className="mt-2 flex items-center justify-between gap-3">
+    <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
+      {stale && <p className="w-full text-sm text-muted-foreground">{stale}</p>}
       <span className="text-xs text-muted-foreground">
         {formatCheckedAgo(alert.createdAt, now)}
       </span>
@@ -135,10 +149,12 @@ function AlertRow({
   alert,
   now,
   openRefundIds,
+  reminderPayouts,
 }: {
   alert: OperatorAlert;
   now: number;
   openRefundIds: OpenRefundIds;
+  reminderPayouts: ReminderPayouts;
 }) {
   return (
     <div className="border-b border-border py-3 last:border-b-0">
@@ -146,7 +162,12 @@ function AlertRow({
       <p className="mt-1 font-medium">{alert.title}</p>
       <OperatorAlertDetail detail={alert.detail} />
       <OperatorAlertPageLine page={alert.page} now={now} />
-      <AlertActions alert={alert} now={now} openRefundIds={openRefundIds} />
+      <AlertActions
+        alert={alert}
+        now={now}
+        openRefundIds={openRefundIds}
+        reminderPayouts={reminderPayouts}
+      />
     </div>
   );
 }
@@ -160,16 +181,23 @@ function OccurrenceRow({
   alert,
   now,
   openRefundIds,
+  reminderPayouts,
 }: {
   alert: OperatorAlert;
   now: number;
   openRefundIds: OpenRefundIds;
+  reminderPayouts: ReminderPayouts;
 }) {
   return (
     <div className="border-t border-border py-2.5 pl-3">
       <OperatorAlertDetail detail={alert.detail} />
       <OperatorAlertPageLine page={alert.page} now={now} />
-      <AlertActions alert={alert} now={now} openRefundIds={openRefundIds} />
+      <AlertActions
+        alert={alert}
+        now={now}
+        openRefundIds={openRefundIds}
+        reminderPayouts={reminderPayouts}
+      />
     </div>
   );
 }
@@ -184,10 +212,12 @@ function AlertGroupRow({
   group,
   now,
   openRefundIds,
+  reminderPayouts,
 }: {
   group: AlertGroup;
   now: number;
   openRefundIds: OpenRefundIds;
+  reminderPayouts: ReminderPayouts;
 }) {
   const [isOpen, setIsOpen] = useState(false);
   const count = group.alerts.length;
@@ -226,7 +256,13 @@ function AlertGroupRow({
       {isOpen && (
         <div id={panelId} className="mt-1">
           {group.alerts.map(alert => (
-            <OccurrenceRow key={alert.id} alert={alert} now={now} openRefundIds={openRefundIds} />
+            <OccurrenceRow
+              key={alert.id}
+              alert={alert}
+              now={now}
+              openRefundIds={openRefundIds}
+              reminderPayouts={reminderPayouts}
+            />
           ))}
         </div>
       )}
@@ -247,6 +283,7 @@ export function OperatorAlertsSection() {
   // A waiting refund is one item, not two: the "open refund requests" count
   // stands for it, so its alert is not listed here too (MYK9-2538).
   const openRefundIds = useOpenRefundIds();
+  const reminderPayouts = useReminderPayouts(data ?? NO_ALERTS);
   const groups = useMemo(
     () => groupOperatorAlerts(withoutCountedRefundAlerts(data ?? [], openRefundIds)),
     [data, openRefundIds]
@@ -292,6 +329,7 @@ export function OperatorAlertsSection() {
                   alert={group.alerts[0]}
                   now={now}
                   openRefundIds={openRefundIds}
+                  reminderPayouts={reminderPayouts}
                 />
               ) : (
                 <AlertGroupRow
@@ -299,6 +337,7 @@ export function OperatorAlertsSection() {
                   group={group}
                   now={now}
                   openRefundIds={openRefundIds}
+                  reminderPayouts={reminderPayouts}
                 />
               )
             )}

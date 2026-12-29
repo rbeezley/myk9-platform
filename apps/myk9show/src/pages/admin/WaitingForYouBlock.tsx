@@ -11,7 +11,7 @@
  * shows only when BOTH were read and both are empty.
  */
 import { useEffect, useRef } from 'react';
-import { useLocation } from 'react-router-dom';
+import { useLocation, useSearchParams } from 'react-router-dom';
 import { AlertTriangle, CheckCircle2, WifiOff } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -30,6 +30,8 @@ import {
 } from '@/features/admin-system-health/waitingForYouLink';
 import { PayoutApprovalSection } from './PayoutApprovalSection';
 import { RefundRequestsSection } from './RefundRequestsSection';
+import { LinkedPayoutNote } from './LinkedPayoutNote';
+import { PAYOUT_PARAM } from '@/features/admin-system-health/payoutReminder';
 
 export { WAITING_FOR_YOU_HREF, WAITING_FOR_YOU_ID };
 export const NOTHING_WAITING = 'Nothing is waiting for your approval.';
@@ -44,7 +46,13 @@ export interface WaitingLedgerState {
   onRetry: () => void;
 }
 
-function PayoutPart({ ledger }: { ledger: WaitingLedgerState }) {
+function PayoutPart({
+  ledger,
+  linkedPayoutId,
+}: {
+  ledger: WaitingLedgerState;
+  linkedPayoutId: string | null;
+}) {
   if (ledger.isLoading) {
     return (
       <div role="status" aria-label="Loading payouts waiting for approval">
@@ -79,11 +87,11 @@ function PayoutPart({ ledger }: { ledger: WaitingLedgerState }) {
             ? 'Offline. Showing the payouts from the last check; they may be out of date.'
             : 'Offline. No payout was waiting at the last check; that may be out of date.'}
         </p>
-        {waiting && <PayoutApprovalSection rows={ledger.rows} />}
+        {waiting && <PayoutApprovalSection rows={ledger.rows} linkedPayoutId={linkedPayoutId} />}
       </div>
     );
   }
-  return <PayoutApprovalSection rows={ledger.rows} />;
+  return <PayoutApprovalSection rows={ledger.rows} linkedPayoutId={linkedPayoutId} />;
 }
 
 export function WaitingForYouBlock({ ledger }: { ledger: WaitingLedgerState }) {
@@ -94,18 +102,30 @@ export function WaitingForYouBlock({ ledger }: { ledger: WaitingLedgerState }) {
   const ledgerView = online ? ledger : { ...ledger, fetchStatus: 'paused' };
   const ref = useRef<HTMLElement>(null);
   const { hash } = useLocation();
+  const [searchParams] = useSearchParams();
+  const linkedPayoutId = searchParams.get(PAYOUT_PARAM);
+  const queue = payoutsInApprovalQueue(ledger.rows ?? []);
+  // The list renders the ledger's queue unless the read is loading or failed.
+  const linkedShown =
+    linkedPayoutId !== null &&
+    !ledger.isLoading &&
+    !ledger.isError &&
+    queue.some(row => row.payout.id === linkedPayoutId);
 
-  // A link from System health or the dashboard lands on the block, not the page top.
+  // A link from System health or the dashboard lands on the block, not the page
+  // top. A linked payout that is listed scrolls to its own card instead.
   useEffect(() => {
-    if (hash === `#${WAITING_FOR_YOU_ID}`) ref.current?.scrollIntoView({ block: 'start' });
-  }, [hash]);
+    if (hash === `#${WAITING_FOR_YOU_ID}` && !linkedShown) {
+      ref.current?.scrollIntoView({ block: 'start' });
+    }
+  }, [hash, linkedShown]);
 
   const payoutsKnownEmpty =
     !ledger.isLoading &&
     !ledger.isError &&
     ledgerView.fetchStatus !== 'paused' &&
     ledger.rows !== undefined &&
-    payoutsInApprovalQueue(ledger.rows).length === 0;
+    queue.length === 0;
   const allClear =
     payoutsKnownEmpty && refundQueueKnownEmpty(refundQueueState(refundQuery, online));
 
@@ -119,6 +139,9 @@ export function WaitingForYouBlock({ ledger }: { ledger: WaitingLedgerState }) {
       <h2 id="waiting-for-you-heading" className="text-xl font-semibold">
         Waiting for you
       </h2>
+      {linkedPayoutId && !linkedShown && !ledger.isLoading && (
+        <LinkedPayoutNote payoutId={linkedPayoutId} />
+      )}
       <Card>
         <CardContent className="space-y-3 pt-6">
           {allClear ? (
@@ -129,7 +152,7 @@ export function WaitingForYouBlock({ ledger }: { ledger: WaitingLedgerState }) {
           ) : (
             <>
               <RefundRequestsSection />
-              <PayoutPart ledger={ledgerView} />
+              <PayoutPart ledger={ledgerView} linkedPayoutId={linkedPayoutId} />
             </>
           )}
         </CardContent>

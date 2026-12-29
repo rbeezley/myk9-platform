@@ -50,6 +50,7 @@ import { useSentryDashboardMetrics } from '@/features/admin-overview/useSentryDa
 import { getSentryMetricTileState } from '@/features/admin-overview/sentryDashboardMetrics';
 import { useOpenRefundIds } from '@/features/admin-system-health/useOpenRefundIds';
 import { deriveTriage, type TriageCategory } from '@/features/admin-overview/triageSelectors';
+import { useReminderPayouts } from '@/features/admin-system-health/useReminderPayouts';
 import { BoardCard, BoardSkeleton, Eyebrow, StatusDot } from './SystemHealth/HealthBoardPrimitives';
 import { NeedsALookSection } from './AdminDashboard/NeedsALookSection';
 
@@ -153,6 +154,7 @@ export default function AdminDashboard() {
   const checkFraction = useMemo(() => summarizeCheckFraction(checks), [checks]);
   const effective = deriveEffectiveStatus(latest, now);
   const openAlerts = useMemo(() => unresolvedAlerts(alerts.data ?? []), [alerts.data]);
+  const reminderPayouts = useReminderPayouts(openAlerts);
 
   // A failed source is UNKNOWN, not empty. `?? []` above is a rendering
   // convenience; without these flags the queue would iterate the empty array and
@@ -174,6 +176,7 @@ export default function AdminDashboard() {
         ticketsUnavailable,
         roleRequestsUnavailable,
         openRefundIds,
+        reminderPayouts,
         ...(tickets ? { tickets } : {}),
         ...(roleRequests ? { roleRequests } : {}),
         healthMissing: !healthUnavailable && effective.isEmpty,
@@ -189,6 +192,7 @@ export default function AdminDashboard() {
       ticketsUnavailable,
       roleRequestsUnavailable,
       openRefundIds,
+      reminderPayouts,
       tickets,
       roleRequests,
       effective.isEmpty,

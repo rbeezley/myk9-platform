@@ -9,9 +9,10 @@
  * when refunds came in. Hold keeps a payout back with a reason. The brake switch
  * and tally are PayoutBrakeCard, rendered apart so a failed ledger never hides it.
  */
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
+import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 import type { LedgerRow } from '@/features/payments/payoutLedger';
 import { useOnlineStatus } from '@/lib/networkUtils';
@@ -45,10 +46,13 @@ function Figure({ label, children }: { label: string; children: React.ReactNode 
 function WaitingPayout({
   row,
   busy,
+  linked,
   onApprove,
   onHold,
 }: {
   row: QueuedPayoutRow;
+  /** The payout a reminder link asked for. */
+  linked: boolean;
   /** Offline, or an approve or hold is in flight: no action until it settles. */
   busy: boolean;
   onApprove: () => void;
@@ -58,8 +62,29 @@ function WaitingPayout({
   const status = getPayoutStatusPresentation(row.payoutStatus);
   const destination = payout.destination;
   const differs = row.computedNetCents !== payout.amountCents;
+  const ref = useRef<HTMLLIElement>(null);
+  useEffect(() => {
+    if (!linked) return;
+    ref.current?.scrollIntoView({ block: 'center' });
+    ref.current?.focus({ preventScroll: true });
+  }, [linked]);
   return (
-    <li className="space-y-3 rounded-xl border border-border p-4" data-testid="waiting-payout">
+    <li
+      ref={ref}
+      tabIndex={linked ? -1 : undefined}
+      aria-current={linked ? 'true' : undefined}
+      className={cn(
+        'space-y-3 rounded-xl border border-border p-4',
+        linked && 'border-primary ring-2 ring-primary'
+      )}
+      data-testid="waiting-payout"
+    >
+      {linked && (
+        <p className="text-sm font-medium text-primary">
+          The payout from your reminder{' '}
+          <span className="font-mono text-xs">({payout.id.slice(0, 8)})</span>
+        </p>
+      )}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="font-medium">{payoutLabel(row)}</p>
         <Badge className={status.className}>{status.label}</Badge>
@@ -134,7 +159,13 @@ function WaitingPayout({
   );
 }
 
-export function PayoutApprovalSection({ rows }: { rows: LedgerRow[] }) {
+export function PayoutApprovalSection({
+  rows,
+  linkedPayoutId = null,
+}: {
+  rows: LedgerRow[];
+  linkedPayoutId?: string | null;
+}) {
   const online = useOnlineStatus();
   const approve = useApprovePayout();
   const hold = useHoldPayout();
@@ -206,6 +237,7 @@ export function PayoutApprovalSection({ rows }: { rows: LedgerRow[] }) {
               key={row.showId}
               row={row}
               busy={!online || approve.isPending || hold.isPending}
+              linked={row.payout.id === linkedPayoutId}
               onApprove={() => setApproving(row)}
               onHold={() => setHolding(row)}
             />

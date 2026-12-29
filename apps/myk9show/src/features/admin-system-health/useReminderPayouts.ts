@@ -1,0 +1,53 @@
+/**
+ * The status of the payouts that reminders (or a reminder link) are about.
+ * Online-only admin read: it is evidence about the live ledger, so a failed or
+ * offline read answers "unknown", never "gone".
+ */
+import { useMemo } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { supabase } from '@/lib/supabase';
+import { useOnlineStatus } from '@/lib/networkUtils';
+import { PAYOUT_LEDGER_QUERY_KEY } from '@/features/payments/usePlatformPayoutLedger';
+import { payoutIdOfReminder, type ReminderPayouts } from './payoutReminder';
+import type { OperatorAlert } from './operatorAlertsTypes';
+
+/** Ids of the unresolved reminders' payouts, sorted so the query key is stable. */
+function reminderPayoutIds(alerts: OperatorAlert[]): string[] {
+  const ids = alerts.filter(a => !a.resolvedAt).map(payoutIdOfReminder);
+  return [...new Set(ids.filter((id): id is string => id !== null))].sort();
+}
+
+/** One read for every unresolved reminder in `alerts`. */
+export function useReminderPayouts(alerts: OperatorAlert[]): ReminderPayouts {
+  const ids = useMemo(() => reminderPayoutIds(alerts), [alerts]);
+  return useReminderPayoutStatuses(ids).payouts;
+}
+
+export function useReminderPayoutStatuses(ids: string[]): {
+  payouts: ReminderPayouts;
+  isLoading: boolean;
+} {
+  const online = useOnlineStatus();
+  const { data, error, fetchStatus, dataUpdatedAt, isLoading } = useQuery({
+    // Under the ledger's key, so an approve or a hold rereads it too.
+    queryKey: [...PAYOUT_LEDGER_QUERY_KEY, 'reminders', ids],
+    enabled: ids.length > 0,
+    queryFn: async () => {
+      const { data: rows, error: readError } = await supabase
+        .from('show_payouts')
+        .select('id, status')
+        .in('id', ids);
+      if (readError) throw readError;
+      return { asked: ids, rows: (rows ?? []) as Array<{ id: string; status: string }> };
+    },
+  });
+  const payouts = useMemo<ReminderPayouts>(() => {
+    if (!online || error || fetchStatus === 'paused' || !data) return null;
+    return {
+      asked: new Set(data.asked),
+      statuses: new Map(data.rows.map(row => [row.id, row.status])),
+      readAt: dataUpdatedAt,
+    };
+  }, [data, error, fetchStatus, online, dataUpdatedAt]);
+  return { payouts, isLoading };
+}

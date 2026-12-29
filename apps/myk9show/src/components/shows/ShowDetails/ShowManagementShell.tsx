@@ -397,9 +397,7 @@ function AuthorizedShowManagementShell({
         }}
         onEditTrial={canManageShow ? changeTrialDay : undefined}
         onAssignJudges={
-          canManageShow
-            ? (extraJudges, onJudgeAdded) => setAssignRequest({ extraJudges, onJudgeAdded })
-            : undefined
+          canManageShow ? extraJudges => setAssignRequest({ extraJudges }) : undefined
         }
         showId={show.id || ''}
         showName={show.name || ''}

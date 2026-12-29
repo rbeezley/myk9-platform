@@ -21,7 +21,8 @@ import { ShowEditPremiumTab } from './ShowEditPremiumTab';
 import { premiumOrgOf } from '@/features/premium/premiumOrg';
 import { ShowEditVenueTab } from './ShowEditVenueTab';
 import { ShowEditWaitlistTab } from './ShowEditWaitlistTab';
-import { ShowEditJudgesSection, type OpenAssignJudges } from './ShowEditJudgesSection';
+import { ShowEditJudgesSection } from './ShowEditJudgesSection';
+import type { ShowJudgeAssignment } from '@/types/judge-types';
 import { ShowEditTrialDates } from './ShowEditTrialDates';
 import { PanelSection, PanelSectionLayout } from './sections/PanelSections';
 import {
@@ -50,7 +51,7 @@ interface ShowEditFormProps {
   /** Moves every trial together from the Trials & dates section (MYK9-3282). */
   onMoveAllTrials?: (() => void) | undefined;
   /** Opens Select classes from the Judges section (MYK9-3661). */
-  onAssignJudges?: OpenAssignJudges | undefined;
+  onAssignJudges?: ((ticked: ShowJudgeAssignment[]) => void) | undefined;
   /** Passed to the Premium section: true while a Regenerate is pending (MYK9-2144). */
   onPremiumPendingChange?: ((pending: boolean) => void) | undefined;
   onPremiumEditedChange?: ((edited: boolean) => void) | undefined;

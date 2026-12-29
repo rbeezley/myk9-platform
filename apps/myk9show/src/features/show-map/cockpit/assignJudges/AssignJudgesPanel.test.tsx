@@ -128,11 +128,11 @@ describe('Assign judges panel (MYK9-3698)', () => {
     expect(upsert).toHaveBeenCalledWith('show-1', 'a', 'pat', undefined);
     expect(upsert).toHaveBeenCalledWith('show-1', 'b', 'pat', undefined);
     expect(tick('Interior Novice')).toHaveAttribute('aria-disabled', 'true');
-    // Already on the show, so the show's judge list is left alone.
+    // The show's own judge list belongs to Edit show's Save.
     expect(saveShow).not.toHaveBeenCalled();
   });
 
-  it('lists only judges on the show, and adds another one to it before assigning', async () => {
+  it('lists only judges on the show, and can bring in another one', async () => {
     const { user, panel } = open({ classIds: ['b'] });
     expect(within(panel).queryByRole('button', { name: /^Robin Alvarez/ })).toBeNull();
 
@@ -142,10 +142,10 @@ describe('Assign judges panel (MYK9-3698)', () => {
     await user.click(within(panel).getByRole('button', { name: 'Assign judge to 1 class' }));
 
     await waitFor(() => expect(upsert).toHaveBeenCalledWith('show-1', 'b', 'robin', undefined));
-    expect(saveShow).toHaveBeenCalledWith('show-1', [], [{ judgeId: 'robin' }]);
+    expect(saveShow).not.toHaveBeenCalled();
   });
 
-  it('lists a judge ticked in Edit show but not saved, and saves them on Assign', async () => {
+  it('lists a judge ticked in Edit show but not saved, and leaves that tick to its Save', async () => {
     const { user, panel } = open({
       classIds: ['b'],
       extraJudges: [{ judgeId: 'robin', judgeName: 'Robin Alvarez' }],
@@ -153,22 +153,8 @@ describe('Assign judges panel (MYK9-3698)', () => {
     await user.click(within(panel).getByRole('button', { name: /^Robin Alvarez/ }));
     await user.click(within(panel).getByRole('button', { name: 'Assign judge to 1 class' }));
 
-    await waitFor(() =>
-      expect(saveShow).toHaveBeenCalledWith('show-1', [], [{ judgeId: 'robin' }])
-    );
-  });
-
-  it('assigns nothing when the judge cannot be added to the show', async () => {
-    saveShow.mockRejectedValue(new Error('offline queue full'));
-    const { user, panel } = open({
-      classIds: ['b'],
-      extraJudges: [{ judgeId: 'robin', judgeName: 'Robin Alvarez' }],
-    });
-    await user.click(within(panel).getByRole('button', { name: /^Robin Alvarez/ }));
-    await user.click(within(panel).getByRole('button', { name: 'Assign judge to 1 class' }));
-
-    await waitFor(() => expect(saveShow).toHaveBeenCalled());
-    expect(upsert).not.toHaveBeenCalled();
+    await waitFor(() => expect(upsert).toHaveBeenCalledWith('show-1', 'b', 'robin', undefined));
+    expect(saveShow).not.toHaveBeenCalled();
   });
 
   it('can take the judge off the ticked classes', async () => {
@@ -202,19 +188,14 @@ describe('Assign judges panel (MYK9-3698)', () => {
     expect(within(panel).getByRole('button', { name: 'Assign judge to 1 class' })).toBeDisabled();
   });
 
-  it('tells the caller which judge it added to the show', async () => {
-    const onJudgeAdded = vi.fn();
-    const { user, panel } = open({
-      classIds: ['b'],
-      extraJudges: [{ judgeId: 'robin', judgeName: 'Robin Alvarez' }],
-      onJudgeAdded,
-    });
-    await user.click(within(panel).getByRole('button', { name: /^Robin Alvarez/ }));
+  it('leaves out a class the secretary unticks before assigning', async () => {
+    const { user, panel } = open({ classIds: ['a', 'b'] });
+    await user.click(tick('Container Novice A'));
+    await user.click(within(panel).getByRole('button', { name: /^Pat Donovan/ }));
     await user.click(within(panel).getByRole('button', { name: 'Assign judge to 1 class' }));
 
-    await waitFor(() =>
-      expect(onJudgeAdded).toHaveBeenCalledWith({ judgeId: 'robin', judgeName: 'Robin Alvarez' })
-    );
+    await waitFor(() => expect(upsert).toHaveBeenCalledWith('show-1', 'b', 'pat', undefined));
+    expect(upsert).toHaveBeenCalledTimes(1);
   });
 
   it('can still remove a judge when the judge list cannot load', async () => {

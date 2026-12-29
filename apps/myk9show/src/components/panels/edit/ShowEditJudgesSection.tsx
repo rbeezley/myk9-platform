@@ -23,21 +23,6 @@ import { AssignJudgesToClasses } from './JudgeClassAssignments';
 import { ShowEditJudgeList } from './ShowEditJudgeList';
 import { useJudgeClassCounts } from './useJudgeClassCounts';
 
-/** `onAdded` hands back a judge the panel saved to the show. */
-export type OpenAssignJudges = (
-  ticked: ShowJudgeAssignment[],
-  onAdded: (judge: { judgeId: string; judgeName: string }) => void
-) => void;
-
-const showLevelAssignment = (judgeId: string, judgeName: string): ShowJudgeAssignment => ({
-  judgeId,
-  judgeName,
-  assignedDate: new Date().toISOString().split('T')[0],
-  availableStartTime: 'Full Day',
-  availableEndTime: 'Full Day',
-  hasShowLevelAssignment: true,
-});
-
 export function ShowEditJudgesSection({
   reached,
   savedOrganization,
@@ -48,7 +33,7 @@ export function ShowEditJudgesSection({
   /** The show type saved on the show, which its classes still belong to. */
   savedOrganization?: string | undefined;
   /** Opens the Assign judges panel with the judges ticked here. Without it, no button. */
-  onAssignJudges?: OpenAssignJudges | undefined;
+  onAssignJudges?: ((ticked: ShowJudgeAssignment[]) => void) | undefined;
 }) {
   const { data, form } = useEditPanel<ShowEditFormData>();
   const { data: judges = [], isSuccess: judgesLoaded } = useJudgesWithQualifications();
@@ -88,7 +73,15 @@ export function ShowEditJudgesSection({
   const handleJudgeToggle = useCallback(
     (judgeId: string, judgeName: string, checked: boolean) => {
       if (checked) {
-        const updatedJudges = [...data.assignedJudges, showLevelAssignment(judgeId, judgeName)];
+        const newAssignment: ShowJudgeAssignment = {
+          judgeId,
+          judgeName,
+          assignedDate: new Date().toISOString().split('T')[0],
+          availableStartTime: 'Full Day',
+          availableEndTime: 'Full Day',
+          hasShowLevelAssignment: true,
+        };
+        const updatedJudges = [...data.assignedJudges, newAssignment];
         form?.setValue('assignedJudges', updatedJudges);
       } else {
         const updatedJudges = data.assignedJudges.filter(judge => judge.judgeId !== judgeId);
@@ -97,20 +90,6 @@ export function ShowEditJudgesSection({
     },
     [data.assignedJudges, form]
   );
-
-  const openAssignJudges = () => {
-    const ticked = data.assignedJudges;
-    onAssignJudges?.(ticked, ({ judgeId, judgeName }) => {
-      // The same entry on both sides: a tick made here before is now saved, not pending.
-      const entry =
-        ticked.find(judge => judge.judgeId === judgeId) ?? showLevelAssignment(judgeId, judgeName);
-      form?.markSaved('assignedJudges', current =>
-        current.some(judge => judge.judgeId === judgeId)
-          ? current.map(judge => (judge.judgeId === judgeId ? entry : judge))
-          : [...current, entry]
-      );
-    });
-  };
 
   return (
     <>
@@ -140,7 +119,7 @@ export function ShowEditJudgesSection({
                 )}
                 {onAssignJudges && (
                   <AssignJudgesToClasses
-                    onAssign={openAssignJudges}
+                    onAssign={() => onAssignJudges(data.assignedJudges)}
                     needsSave={
                       savedOrganization !== undefined && data.organization !== savedOrganization
                     }

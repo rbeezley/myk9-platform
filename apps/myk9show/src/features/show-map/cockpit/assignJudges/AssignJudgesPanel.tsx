@@ -1,7 +1,8 @@
 // INTENT: assigning judges happens in one panel that opens on top of whatever asked for it
 // (Edit show, Show Desk), so nobody has to notice that the page behind them changed mode.
+// It writes class judges and nothing else: a judge with a class is on the show. Saving the show's
+// own judge list here would write behind the open Edit show form, which saves that list itself.
 import { useMemo, useState } from 'react';
-import { toast } from 'sonner';
 
 import { SlideOverPanel } from '@/components/panels/SlideOverPanel';
 import { UNASSIGNED_JUDGE_VALUE } from '@/components/classes/ClassJudgeSelect';
@@ -9,7 +10,6 @@ import { useClassJudgeAssignment } from '@/components/classes/useClassJudgeAssig
 import { Button } from '@/components/ui/button';
 import { toListedJudges } from '@/features/judges/listedJudges';
 import { formatWeekdayShort } from '@/lib/format/dates';
-import { saveShowJudgeChanges } from '@/services/database/judges';
 import { countLabel } from '@/utils/pluralize';
 
 import { entryCountText } from '../EntryLimitBar';
@@ -111,17 +111,6 @@ export function AssignJudgesPanel({
 
   const assign = async () => {
     if (!choice) return;
-    // A judge new to the show joins it first, as ticking them in Edit show would.
-    if (choice !== UNASSIGNED_JUDGE_VALUE && !(onShow.data ?? []).includes(choice)) {
-      try {
-        await saveShowJudgeChanges(showId, [], [{ judgeId: choice }]);
-      } catch {
-        toast.error('Could not add the judge to the show. Nothing was assigned.');
-        return;
-      }
-      const judgeName = assignment.availableJudges.find(option => option.id === choice)?.name;
-      request.onJudgeAdded?.({ judgeId: choice, judgeName: judgeName ?? '' });
-    }
     const done = await judge.assign(
       targets.map(cls => ({ id: cls.id, trialId: cls.trialId, name: cls.name, locked: false })),
       choice

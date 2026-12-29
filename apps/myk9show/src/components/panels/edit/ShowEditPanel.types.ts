@@ -1,4 +1,3 @@
-import type { OpenAssignJudges } from './ShowEditJudgesSection';
 import type { ShowEditFocus, ShowEditTab } from '@/components/shows/showEditRoutes';
 /**
  * ShowEditPanel - Type Definitions
@@ -37,7 +36,7 @@ export interface ShowEditPanelProps {
    */
   onEditTrial?: ((trialId: string) => void) | undefined;
   /** Opens the Assign judges panel on top, from the Judges section (MYK9-3698). */
-  onAssignJudges?: OpenAssignJudges | undefined;
+  onAssignJudges?: ((ticked: ShowJudgeAssignment[]) => void) | undefined;
 }
 
 export interface ShowEditSaveData extends Partial<Show> {

@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const load = vi.hoisted(() => vi.fn());
+const show = vi.hoisted(() => vi.fn(async (): Promise<unknown> => ({ isNationals: false })));
 vi.mock('./paperScoresheetData', () => ({ loadEntriesWithDogs: load }));
 vi.mock('@/services/replication/ReplicatedClassesTable', () => ({
   replicatedClassesTable: { getClassById: async () => ({ trialId: 't1' }) },
@@ -9,7 +10,7 @@ vi.mock('@/services/replication/ReplicatedTrialsTable', () => ({
   replicatedTrialsTable: { getTrialById: async () => ({ showId: 's1', trialType: 'Obedience' }) },
 }));
 vi.mock('@/services/replication/ReplicatedShowsTable', () => ({
-  replicatedShowsTable: { getShowById: async () => ({ isNationals: false }) },
+  replicatedShowsTable: { getShowById: show },
 }));
 
 import { refreshEntriesAfterSave } from './paperScoresheetReload';
@@ -50,5 +51,15 @@ describe('refreshEntriesAfterSave', () => {
     ]);
 
     await expect(refreshEntriesAfterSave('class-1')).resolves.toMatchObject([{ placement: 1 }]);
+  });
+
+  it('places nobody while the show has not reached this device', async () => {
+    show.mockResolvedValueOnce(null);
+    load.mockResolvedValue([
+      { entryId: 'e1', isScored: true, result: { time: 0, faults: 0, qualification: 'Qualified' } },
+    ]);
+
+    const [placed] = (await refreshEntriesAfterSave('class-1'))!;
+    expect(placed!.placement).toBeUndefined();
   });
 });

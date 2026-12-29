@@ -554,8 +554,10 @@ describe('EntryPanel', () => {
         status: 'scored',
         result: { time, faults: 0, qualification: 'Qualified' },
       });
-    const panel = (entry: ScoringEntry, onSave = vi.fn()) => (
+    const panel = (entry: ScoringEntry, onSave = vi.fn(), revision = 0, writing = false) => (
       <EntryPanel
+        writes={{ revision, writing }}
+        onClearResult={vi.fn()}
         entry={entry}
         settings={DEFAULT_SESSION_SETTINGS}
         onSave={onSave}
@@ -594,22 +596,42 @@ describe('EntryPanel', () => {
       expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled();
     });
 
-    it('says nothing when the change is the panel’s own save', async () => {
+    it('says nothing while the page writes, and takes the saved row when it lands', async () => {
+      const user = userEvent.setup();
+      const onSave = vi.fn();
+      const { rerender } = render(panel(scored(20000), onSave));
+      await user.click(screen.getByRole('button', { name: '+' }));
+      rerender(panel(scored(30000), onSave, 0, true));
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+      rerender(panel(scored(30000), onSave, 1));
+      expect(screen.getByRole('textbox')).toHaveValue('0:30.00');
+      expect(screen.queryByRole('status')).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled();
+    });
+
+    it('notices a correction that leaves result, time and faults alone', async () => {
+      const user = userEvent.setup();
+      const stamped = (scoreStamp: string) => ({ ...scored(20000), scoreStamp });
+      const { rerender } = render(panel(stamped('one find')));
+      await user.click(screen.getByRole('button', { name: '+' }));
+      rerender(panel(stamped('two finds')));
+      expect(screen.getByRole('alert')).toBeInTheDocument();
+    });
+
+    it('cannot clear the newer score while the choice is open', async () => {
       const user = userEvent.setup();
       const { rerender } = render(panel(scored(20000)));
       await user.click(screen.getByRole('button', { name: '+' }));
-      await user.click(screen.getByRole('button', { name: 'Save' }));
-      rerender(
-        panel(
-          makeEntry({
-            isScored: true,
-            status: 'scored',
-            result: { time: 20000, faults: 1, qualification: 'Qualified' },
-          })
-        )
-      );
+      rerender(panel(scored(30000)));
+      expect(screen.getByRole('button', { name: 'Clear result' })).toBeDisabled();
+    });
+
+    it('drops the refilled notice once the person edits', async () => {
+      const user = userEvent.setup();
+      const { rerender } = render(panel(scored(20000)));
+      rerender(panel(scored(30000)));
+      await user.click(screen.getByRole('button', { name: '+' }));
       expect(screen.queryByRole('status')).not.toBeInTheDocument();
-      expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled();
     });
   });
 });

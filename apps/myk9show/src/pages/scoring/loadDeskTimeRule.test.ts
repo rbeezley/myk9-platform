@@ -52,9 +52,10 @@ describe('loadDeskTimeRule', () => {
   // added together (MYK9-3752).
   it('limits a multi-area class to its area limits added together', async () => {
     trialType('Scent Work');
-    expect(
-      await loadDeskTimeRule(cls({ areaCount: 3, timeLimitArea2Seconds: 120 }))
-    ).toEqual({ required: true, maxTimeSeconds: 480 });
+    expect(await loadDeskTimeRule(cls({ areaCount: 3, timeLimitArea2Seconds: 120 }))).toEqual({
+      required: true,
+      maxTimeSeconds: 480,
+    });
   });
 
   it('applies no limit in a multi-area class with no saved max time', async () => {

@@ -22,6 +22,7 @@ import type { SecretaryEntry } from '@/services/database/entries';
 import { applyShowNationals, nationalsScoresheetKey } from './scoresheetNationals';
 import { canonicalizeTrialType } from '@/types/template.types';
 import { canPrefillSheet, toExistingScore } from './toExistingScore';
+import { scoreStamp } from './scoreStamp';
 import { rankClass, type PlacementOptions } from '@/features/placements/placementRule';
 
 /**
@@ -52,6 +53,10 @@ export interface ScoringEntry extends BaseEntry {
   /** The recorded coin flip order (1 = won), and Nationals points: both rank the class. */
   tiebreak?: number;
   points?: number;
+  /** The stored faults and seconds as ranked: a missing one stays missing, never 0. */
+  rankInputs?: { faults: number | null; time: number | null };
+  /** `scoreStamp` of the row: changes whenever the saved score does. */
+  scoreStamp?: string;
   /** A ribbon tie still waiting for its coin flip: the placement is not decided. */
   placementUnresolved?: boolean;
   /** Saved score rebuilt for the scoresheet form ("Correct this score"). */
@@ -169,6 +174,11 @@ export function toScoringEntry(
     ...(result && { result }),
     ...(tiebreak != null && { tiebreak }),
     ...(points != null && { points }),
+    rankInputs: {
+      faults: entry.total_faults ?? entry.totalFaults ?? null,
+      time: entry.search_time_seconds ?? entry.searchTimeSeconds ?? null,
+    },
+    scoreStamp: scoreStamp(entry),
     ...(existingScore && { existingScore }),
     // Note: section is optional and not available on ReplicatedEntry
     // It would need to be passed from class data if needed
@@ -226,24 +236,27 @@ export function secretaryEntryToScoringEntry(entry: SecretaryEntry, index: numbe
  */
 export function calculatePlacements(
   entries: ScoringEntry[],
-  options: PlacementOptions = { isNationals: false, timed: true }
+  /** Null when the ranking rule cannot be read: no dog is placed. */
+  options: PlacementOptions | null = { isNationals: false, timed: true }
 ): ScoringEntry[] {
-  const ranked = rankClass(
-    entries.map(e => ({
-      id: e.entryId,
-      status: e.result?.qualification === 'Qualified' ? 'qualified' : null,
-      scored: e.isScored,
-      faults: e.result?.faults ?? 0,
-      points: e.points ?? null,
-      time: e.result ? e.result.time / 1000 : null,
-      tiebreak: e.tiebreak ?? null,
-    })),
-    options
-  );
+  const ranked =
+    options &&
+    rankClass(
+      entries.map(e => ({
+        id: e.entryId,
+        status: e.result?.qualification === 'Qualified' ? 'qualified' : null,
+        scored: e.isScored,
+        faults: e.rankInputs ? e.rankInputs.faults : (e.result?.faults ?? null),
+        points: e.points ?? null,
+        time: e.rankInputs ? e.rankInputs.time : e.result ? e.result.time / 1000 : null,
+        tiebreak: e.tiebreak ?? null,
+      })),
+      options
+    );
 
   return entries.map(entry => {
     const { placement: _placement, placementUnresolved: _unresolved, ...rest } = entry;
-    const placed = ranked.get(entry.entryId);
+    const placed = ranked?.get(entry.entryId);
     if (!placed?.placement) return rest;
     return {
       ...rest,

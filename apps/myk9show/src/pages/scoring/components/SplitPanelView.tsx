@@ -6,6 +6,7 @@ import { sortByExhibitorOrder } from '../paper-scoring-types';
 import { nextUnscoredAfter } from '../paperScoresheetHelpers';
 import type { ScoresheetSportType } from '@myk9/scoring-ui';
 import type { ScoringEntry } from '../types';
+import type { OwnWrites } from '../hooks/useScoreForm';
 import type { DeskTimeRule, PaperResult, SessionSettings } from '../paper-scoring-types';
 
 interface SplitPanelViewProps {
@@ -17,6 +18,7 @@ interface SplitPanelViewProps {
   onSaveAndNext: (result: PaperResult, timeDigits: string, faults: number, reason?: string) => void;
   onClearResult?: (() => void | Promise<boolean>) | undefined;
   isSaving: boolean;
+  writes?: OwnWrites | undefined;
   timeRule?: DeskTimeRule | undefined;
   sportType?: ScoresheetSportType | null | undefined;
 }
@@ -30,6 +32,7 @@ export function SplitPanelView({
   onSaveAndNext,
   onClearResult,
   isSaving,
+  writes,
   timeRule,
   sportType,
 }: SplitPanelViewProps) {
@@ -62,6 +65,7 @@ export function SplitPanelView({
             onClose={() => onSelectEntry(null)}
             hasNext={nextUnscoredAfter(entries, selectedEntry.entryId) !== null}
             isSaving={isSaving}
+            writes={writes}
             timeRule={timeRule}
             sportType={sportType}
           />

@@ -10,6 +10,7 @@ import { useScoringBreadcrumb } from './useScoringBreadcrumb';
 import { replicatedClassesTable } from '@/services/replication/ReplicatedClassesTable';
 import { replicatedEntriesTable } from '@/services/replication/ReplicatedEntriesTable';
 import { replicatedTrialsTable } from '@/services/replication/ReplicatedTrialsTable';
+import { replicatedShowsTable } from '@/services/replication/ReplicatedShowsTable';
 import {
   hasClassesReplicaSynced,
   requireClassEntriesWhole,
@@ -27,6 +28,7 @@ import { useAuthContext } from '@/hooks/useAuthContext';
 import { useOptionalReplicationSync } from '@/hooks/useOptionalReplicationSync';
 import { mapSportType, resolveSportTypeForClass, toRegistryKey } from './types';
 import { usePaperScoring } from './hooks/usePaperScoring';
+import { usePaperWrites } from './hooks/usePaperWrites';
 import { SessionToolbar } from './components/SessionToolbar';
 import { SplitPanelView } from './components/SplitPanelView';
 import { SequentialView } from './components/SequentialView';
@@ -36,7 +38,6 @@ import { sortByExhibitorOrder } from './paper-scoring-types';
 import { cn } from '@/lib/utils';
 import type { ScoringEntry } from './types';
 import type { DeskTimeRule, PaperResult, PaperScoringMode } from './paper-scoring-types';
-import { logger } from '@/services/LoggingService';
 import { useShowManageGate } from '@/pages/ShowDetailsPage.viewer';
 import { getClassBackHref, nextUnscoredAfter } from './paperScoresheetHelpers';
 import { useDeskMaxTimeGate } from './useDeskMaxTimeGate';
@@ -65,9 +66,6 @@ export function PaperScoresheetPage() {
   // A background reload that failed: the last good list (and any unsaved
   // entry) stays on screen with this note, never the error state.
   const [refreshFailed, setRefreshFailed] = useState(false);
-  // A write that failed, named by its dog, so it stays visible whichever dog
-  // is on screen (MYK9-1246).
-  const [saveError, setSaveError] = useState<string | null>(null);
   const [loadAttempt, setLoadAttempt] = useState(0);
   const retryLoad = () => setLoadAttempt(attempt => attempt + 1);
   // Counts class loads that read successfully. A save-and-next whose refresh
@@ -208,6 +206,10 @@ export function PaperScoresheetPage() {
     const unsubscribeTrials = replicatedTrialsTable.subscribe(onReplicaChange, {
       emitCurrent: false,
     });
+    // The show says whether this is a Nationals, which decides the ranking (MYK9-3751).
+    const unsubscribeShows = replicatedShowsTable.subscribe(onReplicaChange, {
+      emitCurrent: false,
+    });
     quietReloadRef.current = onReplicaChange;
     void load(true);
     return () => {
@@ -216,6 +218,7 @@ export function PaperScoresheetPage() {
       unsubscribeClasses();
       unsubscribeEntries();
       unsubscribeTrials();
+      unsubscribeShows();
     };
   }, [classId, loadAttempt]);
 
@@ -228,6 +231,9 @@ export function PaperScoresheetPage() {
 
   // MYK9-2700: a judge-set class with no max time asks for it before the first score.
   const maxTimeGate = useDeskMaxTimeGate(classId, breadcrumb.showId, !isLoading && !error);
+
+  const writes = usePaperWrites(entries);
+  const { saveError, setSaveError, tryWrite } = writes;
 
   const userId = user?.id ?? 'anonymous';
   const scoring = usePaperScoring(entries, userId, { isOneArea });
@@ -269,28 +275,8 @@ export function PaperScoresheetPage() {
     const fresh = await refreshEntriesAfterSave(classId);
     if (fresh) setEntries(fresh);
     else setError(REFRESH_FAILED_MESSAGE);
+    writes.settle();
     return fresh;
-  };
-
-  // A rejected write is said out loud in plain words, naming the dog, never left as an
-  // unhandled rejection. On a failed save the page neither reloads nor
-  // advances, so the panel keeps what was typed for a retry (MYK9-1246).
-  const tryWrite = async (
-    entryId: string,
-    action: string,
-    write: () => Promise<void>
-  ): Promise<boolean> => {
-    setSaveError(null);
-    try {
-      await write();
-      return true;
-    } catch (err) {
-      logger.error(`${action}:`, 'pages', { entryId }, err as Error);
-      const entry = entries.find(e => e.entryId === entryId);
-      const dog = entry ? `${entry.armband} ${entry.callName}` : 'this dog';
-      setSaveError(`${action} for ${dog}. Please try again.`);
-      return false;
-    }
   };
 
   const trySave = (
@@ -470,6 +456,7 @@ export function PaperScoresheetPage() {
             onSaveAndNext={handleSaveAndNext}
             onClearResult={handleClearResult}
             isSaving={scoring.isSaving}
+            writes={writes}
             timeRule={timeRule}
             sportType={sportKey}
           />
@@ -485,6 +472,7 @@ export function PaperScoresheetPage() {
             onSaveAndNext={handleSaveAndNext}
             onClearResult={handleClearResult}
             isSaving={scoring.isSaving}
+            writes={writes}
             timeRule={timeRule}
             sportType={sportKey}
           />

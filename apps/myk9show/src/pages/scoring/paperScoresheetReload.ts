@@ -6,20 +6,18 @@ import { replicatedShowsTable } from '@/services/replication/ReplicatedShowsTabl
 import { replicatedTrialsTable } from '@/services/replication/ReplicatedTrialsTable';
 
 /**
- * How this class ranks. A show or trial that cannot be read here ranks as an ordinary
- * timed class, which every scent class is.
+ * How this class ranks, or null when its show or trial cannot be read here: a Nationals class
+ * ranked by faults would name the wrong winners, so nobody is placed (as `applyLocalPlacements`).
  */
-async function loadPlacementOptions(classId: string): Promise<PlacementOptions> {
+async function loadPlacementOptions(classId: string): Promise<PlacementOptions | null> {
   try {
     const cls = await replicatedClassesTable.getClassById(classId);
     const trial = cls?.trialId ? await replicatedTrialsTable.getTrialById(cls.trialId) : null;
     const show = trial?.showId ? await replicatedShowsTable.getShowById(trial.showId) : null;
-    return {
-      isNationals: show?.isNationals === true,
-      timed: !trial || isTimedTrialType(trial.trialType),
-    };
+    if (!trial || !show) return null;
+    return { isNationals: show.isNationals === true, timed: isTimedTrialType(trial.trialType) };
   } catch {
-    return { isNationals: false, timed: true };
+    return null;
   }
 }
 

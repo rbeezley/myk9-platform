@@ -214,4 +214,21 @@ describe('calculatePlacements', () => {
       1
     );
   });
+
+  it('places nobody when the ranking rule cannot be read', () => {
+    const entries = [makeEntry('a', {}, { time: 20000, qualification: 'Qualified' })];
+    expect(calculatePlacements(entries, null)[0]!.placement).toBeUndefined();
+  });
+
+  it('ranks a missing time after zero faults ties, never as zero', () => {
+    const entries = [
+      makeEntry('a', { rankInputs: { faults: 0, time: null } }, { qualification: 'Qualified' }),
+      makeEntry('b', { rankInputs: { faults: 0, time: 0 } }, { qualification: 'Qualified' }),
+    ];
+    const placed = calculatePlacements(entries, { isNationals: false, timed: false });
+    expect(placed.map(e => [e.placement, e.placementUnresolved ?? false])).toEqual([
+      [2, false],
+      [1, false],
+    ]);
+  });
 });

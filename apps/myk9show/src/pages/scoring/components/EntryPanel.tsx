@@ -15,7 +15,7 @@ import {
   type PaperResult,
   type SessionSettings,
 } from '../paper-scoring-types';
-import { useScoreForm } from '../hooks/useScoreForm';
+import { useScoreForm, type OwnWrites } from '../hooks/useScoreForm';
 
 interface EntryPanelProps {
   entry: ScoringEntry;
@@ -28,6 +28,8 @@ interface EntryPanelProps {
   /** False when no other dog is left to score, so Save & Next would do nothing. Defaults to true. */
   hasNext?: boolean | undefined;
   isSaving: boolean;
+  /** The page's own writes, so a form never takes its own save for someone else's. */
+  writes?: OwnWrites | undefined;
   /** The class's time rule; a Q that breaks it cannot be saved. Omit when unknown. */
   timeRule?: DeskTimeRule | undefined;
   /** Registry of the class, for the DQ help text. Omit when unknown. */
@@ -63,28 +65,18 @@ export function EntryPanel({
   onClose,
   hasNext = true,
   isSaving,
+  writes,
   timeRule,
   sportType,
 }: EntryPanelProps) {
   const [isClearConfirmOpen, setIsClearConfirmOpen] = useState(false);
-  const form = useScoreForm(entry, settings);
+  const form = useScoreForm(entry, settings, writes);
   const { result: selectedResult, timeDigits, faults, reason } = form;
-
-  const save = (
-    send: EntryPanelProps['onSave'],
-    result: PaperResult,
-    time: string,
-    faultCount: number,
-    why?: string
-  ) => {
-    form.markSubmitted(result, time, faultCount, why);
-    send(result, time, faultCount, why);
-  };
 
   const handleResultClick = (result: PaperResult) => {
     form.set(result === selectedResult ? { result } : { result, reason: '' });
     if (shouldAutoSave(result, settings) && !form.conflict) {
-      save(onSave, result, '', 0);
+      onSave(result, '', 0);
     }
   };
 
@@ -116,7 +108,7 @@ export function EntryPanel({
 
   const handleClearResult = async () => {
     setIsClearConfirmOpen(false);
-    form.markSubmitted(null);
+    if (form.conflict) return;
     if ((await onClearResult?.()) === false) return;
     form.set({
       result: settings.preFill === 'none' ? null : settings.preFill,
@@ -317,7 +309,7 @@ export function EntryPanel({
           <Button
             variant={hasNext ? 'secondary' : 'default'}
             className="flex-1"
-            onClick={() => save(onSave, selectedResult!, timeToSave, faults, normalizedReason)}
+            onClick={() => onSave(selectedResult!, timeToSave, faults, normalizedReason)}
             disabled={isSaving || !canSave}
           >
             {isSaving && !hasNext ? 'Saving...' : 'Save'}
@@ -325,9 +317,7 @@ export function EntryPanel({
           {hasNext && (
             <Button
               className="flex-1"
-              onClick={() =>
-                save(onSaveAndNext, selectedResult!, timeToSave, faults, normalizedReason)
-              }
+              onClick={() => onSaveAndNext(selectedResult!, timeToSave, faults, normalizedReason)}
               disabled={isSaving || !canSave}
             >
               {isSaving ? 'Saving...' : 'Save & Next'}
@@ -341,7 +331,7 @@ export function EntryPanel({
           variant="outline"
           size="sm"
           onClick={() => setIsClearConfirmOpen(true)}
-          disabled={isSaving}
+          disabled={isSaving || form.conflict}
           className="border-destructive/40 text-destructive hover:bg-destructive/10"
         >
           Clear result

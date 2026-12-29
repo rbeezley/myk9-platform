@@ -2,11 +2,23 @@
  * The paper score form's values, and what happens when the saved score changes under an open
  * form (MYK9-3761). The form keeps what it loaded while the save goes against the current row,
  * so without this a form left open would overwrite a newer score from another device.
+ *
+ * The page says when its own write is in flight (`writing`: nothing is compared) and when one
+ * has landed (`revision`: the form takes the saved row). Every other change to the saved score
+ * came from somewhere else; nothing here guesses which save was whose.
  */
 import { useState } from 'react';
 import { formatMsAsMSSCC } from '@/lib/format/searchTime';
 import type { ScoringEntry } from '../types';
-import { digitsToSeconds, type PaperResult, type SessionSettings } from '../paper-scoring-types';
+import type { PaperResult, SessionSettings } from '../paper-scoring-types';
+
+/** The page's own writes, as an open form needs to know them. */
+export interface OwnWrites {
+  writing: boolean;
+  revision: number;
+}
+
+export const NO_OWN_WRITES: OwnWrites = { writing: false, revision: 0 };
 
 const RESULT_TO_PAPER_RESULT: Record<string, PaperResult> = {
   Qualified: 'Q',
@@ -22,27 +34,6 @@ interface FormValues {
   timeDigits: string;
   faults: number;
   reason: string;
-}
-
-/** A score as stored, comparable between the row and what the form saves. */
-function scoreKey(
-  result: PaperResult | null | undefined,
-  milliseconds: number,
-  faults: number,
-  reason: string
-): string {
-  return result ? [result, milliseconds, faults, reason].join('|') : '';
-}
-
-function savedKey(entry: ScoringEntry): string {
-  const saved = entry.result;
-  if (!saved) return '';
-  return scoreKey(
-    RESULT_TO_PAPER_RESULT[saved.qualification],
-    saved.time,
-    saved.faults,
-    saved.reason ?? ''
-  );
 }
 
 function valuesFor(entry: ScoringEntry, settings: SessionSettings): FormValues {
@@ -65,49 +56,45 @@ function sameValues(a: FormValues, b: FormValues): boolean {
   );
 }
 
-export function useScoreForm(entry: ScoringEntry, settings: SessionSettings) {
+export function useScoreForm(
+  entry: ScoringEntry,
+  settings: SessionSettings,
+  { writing, revision }: OwnWrites = NO_OWN_WRITES
+) {
+  const stamp = entry.scoreStamp ?? JSON.stringify(entry.result ?? null);
   const [values, setValues] = useState(() => valuesFor(entry, settings));
-  // The score the form's values were read from, or last saved as.
+  // The saved score the form was filled from.
   const [loaded, setLoaded] = useState(() => ({
-    key: savedKey(entry),
+    stamp,
+    revision,
     values: valuesFor(entry, settings),
   }));
-  const [submittedKey, setSubmittedKey] = useState<string | null>(null);
   const [reloadedNotice, setReloadedNotice] = useState(false);
 
-  const currentKey = savedKey(entry);
-  const changed = currentKey !== loaded.key;
-  const ownSave = changed && currentKey === submittedKey;
+  const ownWriteLanded = revision !== loaded.revision;
+  const changed = !writing && stamp !== loaded.stamp;
   const untouched = sameValues(values, loaded.values);
-  const takeSaved = () => {
+  const takeSaved = (notice: boolean) => {
     const next = valuesFor(entry, settings);
     setValues(next);
-    setLoaded({ key: currentKey, values: next });
+    setLoaded({ stamp, revision, values: next });
+    setReloadedNotice(notice);
   };
   // Adjusted during render, React's pattern for state derived from a changed prop.
-  if (ownSave) {
-    setLoaded({ key: currentKey, values });
-  } else if (changed && untouched) {
-    takeSaved();
-    setReloadedNotice(true);
-  }
+  if (ownWriteLanded) takeSaved(false);
+  else if (changed && untouched) takeSaved(true);
 
   return {
     ...values,
-    /** A newer score arrived over typed values: nothing saves until the person chooses. */
-    conflict: changed && !ownSave && !untouched,
+    /** A newer score arrived over typed values: nothing saves or clears until a choice. */
+    conflict: changed && !ownWriteLanded && !untouched,
     /** An untouched form was just refilled with a newer score. */
     reloadedNotice,
-    set: (patch: Partial<FormValues>) => setValues(current => ({ ...current, ...patch })),
-    /** Call with exactly what is sent to be saved ('' and 0 for a clear). */
-    markSubmitted: (result: PaperResult | null, timeDigits = '', faults = 0, reason = '') =>
-      setSubmittedKey(
-        scoreKey(result, Math.round(digitsToSeconds(timeDigits) * 1000), faults, reason)
-      ),
-    takeSaved: () => {
-      takeSaved();
+    set: (patch: Partial<FormValues>) => {
+      setValues(current => ({ ...current, ...patch }));
       setReloadedNotice(false);
     },
-    keepTyped: () => setLoaded({ key: currentKey, values: valuesFor(entry, settings) }),
+    takeSaved: () => takeSaved(false),
+    keepTyped: () => setLoaded({ stamp, revision, values: valuesFor(entry, settings) }),
   };
 }

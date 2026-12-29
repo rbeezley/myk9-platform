@@ -47,10 +47,12 @@ export function useReportPrintStatus(input: {
   // across a failed or in-flight refetch, and cached rows being replaced describe obsolete facts.
   // The armband descriptor comes from its own read, so it is exempt (as it is from Print gating).
   const paperworkRowsSettled = reportType === 'armband-labels' || dataState === 'ready';
+  // MYK9-3729: a sync that could not reach the server (offline) leaves this device's history
+  // readable, so a print can still be recorded, as on Show Desk. It only cannot say that nobody
+  // else printed (MYK9-228).
+  const printHistoryUnsynced = paperworkPrints.syncFailed;
   const printStatusUnavailable =
-    paperworkPrints.isError ||
-    paperworkPrints.syncFailed ||
-    (!paperworkRowsSettled && dataState === 'error');
+    paperworkPrints.isError || (!paperworkRowsSettled && dataState === 'error');
   const printStatusChecking =
     paperworkPrints.isLoading ||
     printStatusUnavailable ||
@@ -72,6 +74,7 @@ export function useReportPrintStatus(input: {
       buildReportPrintChips({
         rowsReady: dataState === 'ready' && printStatusKnown,
         records: paperworkPrints.data,
+        historyUnsynced: printHistoryUnsynced,
         scope,
         classes: (classes ?? []) as Parameters<typeof buildReportPrintChips>[0]['classes'],
         entries: (entries ?? []) as Parameters<typeof buildReportPrintChips>[0]['entries'],
@@ -84,6 +87,7 @@ export function useReportPrintStatus(input: {
       dataState,
       printStatusKnown,
       paperworkPrints.data,
+      printHistoryUnsynced,
       scope,
       classes,
       entries,
@@ -95,5 +99,11 @@ export function useReportPrintStatus(input: {
     ]
   );
 
-  return { printStatusUnavailable, printStatusChecking, printStatusKnown, printState, printChips };
+  const statusPanel = {
+    isChecking: printStatusChecking,
+    isUnavailable: printStatusUnavailable,
+    isUnsynced: printHistoryUnsynced,
+    state: printState,
+  };
+  return { printStatusUnavailable, printStatusKnown, printState, printChips, statusPanel };
 }

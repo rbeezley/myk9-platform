@@ -663,6 +663,29 @@ describe('ReportsPage', () => {
     expect(lastToast?.[1]).toBeUndefined();
   });
 
+  // MYK9-3729: a sync that could not reach the server is not an unreadable print history.
+  it('records a print on this device when the print history could not be synced', async () => {
+    mockPrintState.syncFailed = true;
+    const user = userEvent.setup();
+
+    render(<ReportsPage />, {
+      initialRoute: '/shows/show-1/reports?report=check-in-sheet',
+    });
+
+    const status = screen.getByTestId('report-print-status');
+    expect(status).toHaveTextContent('Not recorded on this device');
+    expect(status).toHaveTextContent('Prints made on other devices could not be checked');
+    expect(status).not.toHaveTextContent(/restart/i);
+    // An unsynced history cannot say a report was never printed.
+    expect(screen.queryByText('Not printed')).toBeNull();
+    await user.click(screen.getByRole('button', { name: /^print$/i }));
+
+    expect(toastSpy.called.mock.calls.at(-1)).toEqual([
+      'Print dialog opened.',
+      { action: expect.objectContaining({ label: 'Mark printed' }) },
+    ]);
+  });
+
   it('no longer points at the retired emergency packet tool', () => {
     render(<ReportsPage />, { initialRoute: '/shows/show-1/reports' });
 

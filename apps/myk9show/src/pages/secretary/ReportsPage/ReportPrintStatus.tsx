@@ -7,11 +7,14 @@ export function ReportPrintStatus({
   hasDescriptor,
   isChecking,
   isUnavailable,
+  isUnsynced,
   state,
 }: {
   hasDescriptor: boolean;
   isChecking: boolean;
   isUnavailable: boolean;
+  /** Only this device's print history could be read (offline, or the sync failed). */
+  isUnsynced: boolean;
   state: ReturnType<typeof derivePaperworkPrintState> | null;
 }) {
   if (!hasDescriptor) return null;
@@ -23,7 +26,9 @@ export function ReportPrintStatus({
       ? 'Printed'
       : state?.state === 'stale'
         ? 'Stale'
-        : 'Not confirmed printed';
+        : isUnsynced
+          ? 'Not recorded on this device'
+          : 'Not confirmed printed';
 
   return (
     <div
@@ -36,6 +41,12 @@ export function ReportPrintStatus({
           {isUnavailable
             ? 'Restart the app before recording this report as printed.'
             : 'Checking the replicated print record…'}
+        </div>
+      )}
+      {!isChecking && isUnsynced && (
+        <div className="mt-1 text-muted-foreground">
+          Prints made on other devices could not be checked. A print you record here is saved on
+          this device and sent when the connection is back.
         </div>
       )}
       {state?.record && (

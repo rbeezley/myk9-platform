@@ -61,6 +61,8 @@ function chipFor(
 export function buildReportPrintChips(input: {
   rowsReady: boolean;
   records: readonly PaperworkPrintEvidence[] | undefined;
+  /** The server read failed: a missing record proves nothing, so no "Not printed" chip. */
+  historyUnsynced?: boolean | undefined;
   scope: ReportScope;
   classes: Parameters<typeof buildReportPaperworkDescriptor>[0]['classes'];
   entries: Parameters<typeof buildReportPaperworkDescriptor>[0]['entries'];
@@ -95,5 +97,6 @@ export function buildReportPrintChips(input: {
   if (input.armband?.selected && input.armband.descriptor) {
     chips['armband-labels'] = chipFor(input.records, input.armband.descriptor, input.timeZone);
   }
-  return chips;
+  if (!input.historyUnsynced) return chips;
+  return Object.fromEntries(Object.entries(chips).filter(([, chip]) => chip.tone !== 'neutral'));
 }

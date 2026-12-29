@@ -1,18 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { screen } from '@testing-library/react';
+import { useState } from 'react';
+import { fireEvent, screen } from '@testing-library/react';
 import { Route, Routes, useLocation } from 'react-router-dom';
 import { render } from '@/test/utils/testUtils';
 import { ManagerEntryHandoff } from '../ShowDetailsPage.entryHandoff';
 
 const roster = vi.fn();
 const viewer = vi.fn();
-const cards = vi.fn();
 
 vi.mock('@/hooks/useDogStoreCompat', () => ({ useDogStoreCompat: () => roster() }));
-vi.mock('@/features/payments/useShowCardEntriesPaused', async importOriginal => ({
-  ...(await importOriginal<typeof import('@/features/payments/useShowCardEntriesPaused')>()),
-  useShowCardEntriesPaused: () => cards(),
-}));
 vi.mock('@/components/dogs/DogDetailsMain/useDogViewerRelationship', () => ({
   useViewerPersonId: () => viewer(),
 }));
@@ -28,15 +24,13 @@ function Wizard() {
   return <p>{`wizard ${location.pathname}${location.search}`}</p>;
 }
 
-const cardOnly = { id: 's1', acceptCheckPayments: false, acceptCashPayments: false };
-
-function renderHandoff(entryDogId: string | null, canEnter = true, show = { id: 's1' }) {
+function renderHandoff(entryDogId: string | null, canEnter = true) {
   return render(
     <Routes>
       <Route
         path="/shows/:id"
         element={
-          <ManagerEntryHandoff show={show} entryDogId={entryDogId} canEnter={canEnter}>
+          <ManagerEntryHandoff showId="s1" entryDogId={entryDogId} canEnter={canEnter}>
             <p>show desk</p>
           </ManagerEntryHandoff>
         }
@@ -51,7 +45,6 @@ describe('ManagerEntryHandoff (MYK9-3730)', () => {
   beforeEach(() => {
     roster.mockReturnValue({ dogs, isReady: true, rosterError: null });
     viewer.mockReturnValue('me');
-    cards.mockReturnValue('open');
   });
 
   it.each(['mine', 'shared'])('takes a manager with their dog %s into the entry steps', id => {
@@ -82,25 +75,17 @@ describe('ManagerEntryHandoff (MYK9-3730)', () => {
     expect(screen.getByText('show desk')).toBeInTheDocument();
   });
 
-  it.each([
-    ['paused', 'card'],
-    ['unknown', 'card'],
-  ])('keeps Show Desk on a card-only show when card entries are %s', state => {
-    cards.mockReturnValue(state);
-    renderHandoff('mine', true, cardOnly);
-    expect(screen.getByText('show desk')).toBeInTheDocument();
-  });
-
-  it('still enters when card is paused but the show takes check or cash', () => {
-    cards.mockReturnValue('paused');
-    renderHandoff('mine');
-    expect(screen.getByText('wizard /shows/s1/register?dogId=mine')).toBeInTheDocument();
-  });
-
-  it('waits for the card answer before choosing', () => {
-    cards.mockReturnValue('loading');
-    renderHandoff('mine');
-    expect(screen.queryByText('show desk')).not.toBeInTheDocument();
-    expect(screen.queryByText(/^wizard/)).not.toBeInTheDocument();
+  it('never pulls a manager off Show Desk once entries become possible', () => {
+    function Page() {
+      const [canEnter, setCanEnter] = useState(false);
+      return (
+        <ManagerEntryHandoff showId="s1" entryDogId="mine" canEnter={canEnter}>
+          <button onClick={() => setCanEnter(true)}>show desk</button>
+        </ManagerEntryHandoff>
+      );
+    }
+    render(<Page />);
+    fireEvent.click(screen.getByRole('button', { name: 'show desk' }));
+    expect(screen.getByRole('button', { name: 'show desk' })).toBeInTheDocument();
   });
 });

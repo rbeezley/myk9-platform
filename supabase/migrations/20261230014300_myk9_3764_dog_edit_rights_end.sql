@@ -8,6 +8,11 @@
 --   * no account: unchanged. Nobody else can correct a mail-in dog (MYK9-1127).
 --   * account:    a show arm lasts until 30 days after that show's last day, and the
 --                 creator arm lasts 30 days from the day the dog was added.
+-- "30 days after" is counted on the show's own calendar (private.show_time_zone()).
+--
+-- The end date applies to the row being edited (the policy's USING), not to the row being
+-- written (WITH CHECK): staff who may still correct a mail-in dog can hand it to an owner
+-- with an account, and their edit right ends with that handoff if nothing else keeps it.
 -- Owner, co-owner and site admins are unaffected. can_edit_dog() and the
 -- dog_registrations update/delete policies follow, because they ask the same function.
 --
@@ -62,7 +67,8 @@ CREATE OR REPLACE FUNCTION public.dog_edit_allowed(
   p_co_owner_id uuid,
   p_created_by uuid,
   p_created_from_show_id uuid,
-  p_created_at timestamptz
+  p_created_at timestamptz,
+  p_apply_end_date boolean
 )
 RETURNS boolean
 LANGUAGE sql
@@ -71,7 +77,7 @@ SECURITY DEFINER
 SET search_path TO ''
 AS $function$
   WITH dog AS (
-    SELECT public.dog_has_account_holder(p_owner_id, p_co_owner_id) AS claimed
+    SELECT p_apply_end_date AND public.dog_has_account_holder(p_owner_id, p_co_owner_id) AS ends
   )
   SELECT
     (p_owner_id IS NOT NULL AND p_owner_id = (SELECT public.get_my_person_id()))
@@ -84,7 +90,8 @@ AS $function$
       JOIN public.shows s ON s.id = e.show_id
       WHERE e.dog_id = p_dog_id
         AND e.deleted_at IS NULL
-        AND (NOT (SELECT claimed FROM dog) OR (s.end_date AT TIME ZONE 'UTC')::date >= current_date - 30)
+        AND (NOT (SELECT ends FROM dog)
+          OR (s.end_date AT TIME ZONE 'UTC')::date >= (now() AT TIME ZONE private.show_time_zone(s.id))::date - 30)
         AND public.can_manage_show(s.id)
     )
     -- Added from a show the caller manages.
@@ -92,14 +99,15 @@ AS $function$
       SELECT 1
       FROM public.shows s
       WHERE s.id = p_created_from_show_id
-        AND (NOT (SELECT claimed FROM dog) OR (s.end_date AT TIME ZONE 'UTC')::date >= current_date - 30)
+        AND (NOT (SELECT ends FROM dog)
+          OR (s.end_date AT TIME ZONE 'UTC')::date >= (now() AT TIME ZONE private.show_time_zone(s.id))::date - 30)
         AND public.can_manage_show(s.id)
     )
     -- Added by the caller, who still holds a staff role.
     OR (
       p_created_by IS NOT NULL
       AND p_created_by = (SELECT auth.uid())
-      AND (NOT (SELECT claimed FROM dog) OR p_created_at >= now() - interval '30 days')
+      AND (NOT (SELECT ends FROM dog) OR p_created_at >= now() - interval '30 days')
       AND EXISTS (
         SELECT 1
         FROM public.user_roles ur
@@ -112,8 +120,8 @@ AS $function$
     );
 $function$;
 
-REVOKE EXECUTE ON FUNCTION public.dog_edit_allowed(uuid, uuid, uuid, uuid, uuid, timestamptz) FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION public.dog_edit_allowed(uuid, uuid, uuid, uuid, uuid, timestamptz) TO authenticated, service_role;
+REVOKE EXECUTE ON FUNCTION public.dog_edit_allowed(uuid, uuid, uuid, uuid, uuid, timestamptz, boolean) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.dog_edit_allowed(uuid, uuid, uuid, uuid, uuid, timestamptz, boolean) TO authenticated, service_role;
 
 CREATE OR REPLACE FUNCTION public.can_edit_dog(p_dog_id uuid)
 RETURNS boolean
@@ -122,7 +130,7 @@ STABLE
 SECURITY INVOKER
 SET search_path TO ''
 AS $function$
-  SELECT public.dog_edit_allowed(d.id, d.owner_id, d.co_owner_id, d.created_by, d.created_from_show_id, d.created_at)
+  SELECT public.dog_edit_allowed(d.id, d.owner_id, d.co_owner_id, d.created_by, d.created_from_show_id, d.created_at, true)
   FROM public.dogs d
   WHERE d.id = p_dog_id;
 $function$;
@@ -139,7 +147,7 @@ SET search_path TO ''
 AS $function$
   -- coalesce: a row is always a true/false answer. NULL means only "no such dog here yet".
   SELECT coalesce(
-    public.dog_edit_allowed(d.id, d.owner_id, d.co_owner_id, d.created_by, d.created_from_show_id, d.created_at)
+    public.dog_edit_allowed(d.id, d.owner_id, d.co_owner_id, d.created_by, d.created_from_show_id, d.created_at, true)
     AND (
       NOT public.dog_has_account_holder(d.owner_id, d.co_owner_id)
       OR (SELECT public.get_my_person_id()) IN (d.owner_id, d.co_owner_id)
@@ -158,10 +166,10 @@ DROP POLICY IF EXISTS "dogs_update" ON public.dogs;
 CREATE POLICY "dogs_update" ON public.dogs
   FOR UPDATE TO authenticated
   USING (
-    (SELECT public.dog_edit_allowed(dogs.id, dogs.owner_id, dogs.co_owner_id, dogs.created_by, dogs.created_from_show_id, dogs.created_at))
+    (SELECT public.dog_edit_allowed(dogs.id, dogs.owner_id, dogs.co_owner_id, dogs.created_by, dogs.created_from_show_id, dogs.created_at, true))
   )
   WITH CHECK (
-    (SELECT public.dog_edit_allowed(dogs.id, dogs.owner_id, dogs.co_owner_id, dogs.created_by, dogs.created_from_show_id, dogs.created_at))
+    (SELECT public.dog_edit_allowed(dogs.id, dogs.owner_id, dogs.co_owner_id, dogs.created_by, dogs.created_from_show_id, dogs.created_at, false))
   );
 
 DROP FUNCTION public.dog_edit_allowed(uuid, uuid, uuid, uuid, uuid);

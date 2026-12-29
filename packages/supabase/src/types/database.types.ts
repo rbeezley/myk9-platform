@@ -15725,6 +15725,7 @@ export type Database = {
       }
       dog_edit_allowed: {
         Args: {
+          p_apply_end_date: boolean
           p_co_owner_id: string
           p_created_at: string
           p_created_by: string

@@ -260,7 +260,8 @@ const reviewedLaterPolicyDdl: Readonly<Record<string, string>> = {
     'dog_edit_allowed() had no end date; for a dog whose owner has an account they now end ' +
     '30 days after the show, or after the dog was added. The function takes created_at, so ' +
     'the policy is recreated to pass it. Same name, same single UPDATE policy, same ' +
-    'TO authenticated role, USING and WITH CHECK identical, so predicate only.',
+    'TO authenticated role; USING applies the end date to the stored row and WITH CHECK ' +
+    'does not apply it to the new one. Predicate only.',
 };
 
 const tableCases: TableCase[] = [

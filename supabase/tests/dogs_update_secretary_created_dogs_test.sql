@@ -170,7 +170,7 @@ BEGIN
   EXCEPTION WHEN insufficient_privilege THEN NULL;
   END;
   BEGIN
-    PERFORM public.dog_edit_allowed(untied, NULL, NULL, NULL, NULL, NULL);
+    PERFORM public.dog_edit_allowed(untied, NULL, NULL, NULL, NULL, NULL, true);
     RAISE EXCEPTION 'FAIL anon executed dog_edit_allowed()';
   EXCEPTION WHEN insufficient_privilege THEN NULL;
   END;
@@ -319,11 +319,21 @@ $$;
 -- ---------------------------------------------------------------------------
 SELECT set_config('request.jwt.claims', '', true), set_config('request.jwt.claim.sub', '', true);
 
-INSERT INTO public.shows (id, name, organization, start_date, end_date, club_id, status) VALUES
-  ('00000000-0000-0000-0000-00000d0e0a03', 'Dog Edit Show Inside', 'AKC', current_date - 30, current_date - 30,
-   '00000000-0000-0000-0000-00000d0e0c01', 'published'),
-  ('00000000-0000-0000-0000-00000d0e0a04', 'Dog Edit Show Outside', 'AKC', current_date - 31, current_date - 31,
-   '00000000-0000-0000-0000-00000d0e0c01', 'published');
+-- A show takes its dates from its trials. "30 days" runs on the show's own calendar (its first trial's zone). The two zones are
+-- 26 hours apart, so at any hour at least one of them is on a different date from UTC.
+INSERT INTO public.shows (id, name, organization, start_date, end_date, club_id, status)
+SELECT ('00000000-0000-0000-0000-00000d0e0a' || v.n)::uuid, 'Dog Edit Show ' || v.n, 'AKC', v.ended, v.ended,
+  '00000000-0000-0000-0000-00000d0e0c01', 'published'
+FROM (
+  SELECT n, (now() AT TIME ZONE zone)::date - age AS ended
+  FROM (VALUES ('03', 'Pacific/Kiritimati', 30), ('04', 'Pacific/Kiritimati', 31),
+               ('05', 'Etc/GMT+12', 30), ('06', 'Etc/GMT+12', 31)) AS z(n, zone, age)
+) AS v;
+
+INSERT INTO public.trials (id, show_id, name, date, timezone)
+SELECT gen_random_uuid(), ('00000000-0000-0000-0000-00000d0e0a' || v.n)::uuid, 'Trial', (now() AT TIME ZONE v.zone)::date - v.age, v.zone
+FROM (VALUES ('03', 'Pacific/Kiritimati', 30), ('04', 'Pacific/Kiritimati', 31),
+             ('05', 'Etc/GMT+12', 30), ('06', 'Etc/GMT+12', 31)) AS v(n, zone, age);
 
 -- 11-14 belong to the account holder, 15-18 to a mail-in owner with no account.
 INSERT INTO public.dogs (id, call_name, breed, owner_id, created_by, created_from_show_id, created_at)
@@ -336,13 +346,14 @@ FROM (VALUES
   ('11', '02', '02', NULL, 400), ('12', '02', '02', NULL, 400),
   ('13', '02', '02', '04', 400), ('14', '02', '01', NULL, 31),
   ('15', '04', '02', NULL, 400), ('16', '04', '02', '04', 400),
-  ('17', '04', '01', NULL, 400), ('18', '02', '01', NULL, 29)
+  ('17', '04', '01', NULL, 400), ('18', '02', '01', NULL, 29),
+  ('19', '02', '02', NULL, 400), ('20', '02', '02', NULL, 400)
 ) AS v(n, owner, creator, show, age);
 
 INSERT INTO public.entries (id, dog_id, show_id)
 SELECT gen_random_uuid(), ('00000000-0000-0000-0000-00000d0e0d' || v.dog)::uuid,
   ('00000000-0000-0000-0000-00000d0e0a' || v.show)::uuid
-FROM (VALUES ('11', '03'), ('12', '04'), ('15', '04')) AS v(dog, show);
+FROM (VALUES ('11', '03'), ('12', '04'), ('15', '04'), ('19', '05'), ('20', '06')) AS v(dog, show);
 
 DO $$
 DECLARE
@@ -364,7 +375,9 @@ BEGIN
       ('18', true,  'added by her 29 days ago'),
       ('15', true,  'no account: entered in an old show'),
       ('16', true,  'no account: added from an old show'),
-      ('17', true,  'no account: added by her long ago')
+      ('17', true,  'no account: added by her long ago'),
+      ('19', true,  'entered 30 days ago by the calendar of a show behind UTC'),
+      ('20', false, 'entered 31 days ago by the calendar of a show behind UTC')
     ) AS v(n, allowed, label)
   LOOP
     UPDATE public.dogs SET date_of_birth = DATE '2020-03-01' WHERE id = expectation.dog_id;
@@ -376,6 +389,23 @@ BEGIN
       RAISE EXCEPTION 'FAIL can_edit_dog() disagrees with dogs_update: %', expectation.label;
     END IF;
   END LOOP;
+
+  -- A mail-in dog she may still correct can be handed to an owner with an account, even
+  -- though nothing keeps her right to it afterwards. The handoff is the last thing she does.
+  IF public.can_change_dog_owner('00000000-0000-0000-0000-00000d0e0d17') IS DISTINCT FROM true THEN
+    RAISE EXCEPTION 'FAIL can_change_dog_owner() refuses the handoff of an old mail-in dog';
+  END IF;
+  UPDATE public.dogs SET owner_id = '00000000-0000-0000-0000-00000d0e0b02'
+  WHERE id = '00000000-0000-0000-0000-00000d0e0d17';
+  GET DIAGNOSTICS n = ROW_COUNT;
+  IF n <> 1 THEN
+    RAISE EXCEPTION 'FAIL the handoff of an old mail-in dog changed % rows', n;
+  END IF;
+  UPDATE public.dogs SET date_of_birth = DATE '2020-03-02' WHERE id = '00000000-0000-0000-0000-00000d0e0d17';
+  GET DIAGNOSTICS n = ROW_COUNT;
+  IF n <> 0 OR public.can_edit_dog('00000000-0000-0000-0000-00000d0e0d17') THEN
+    RAISE EXCEPTION 'FAIL she could still edit the dog after handing it off (% rows)', n;
+  END IF;
 
   -- She cannot restart the creator arm's clock while it is still open.
   UPDATE public.dogs SET created_at = now() + interval '1 year'

@@ -165,6 +165,24 @@ describe('ShowEditPremiumTab', () => {
     expect(draft.club.accentColor).toBe('#7a1f1f');
   });
 
+  it('states the junior handler fee in the offline draft (MYK9-3722)', () => {
+    publishedExperienceContentMock = { org: 'AKC', narratives: {}, supplemental: {} };
+    render(
+      <ShowEditPremiumTab
+        data={{ ...baseData, juniorHandlerFee: '10' }}
+        clubId="c1"
+        showOrg="AKC"
+        isActive
+        isCurrent
+        handleCheckboxChange={vi.fn(() => vi.fn())}
+        handleValueChange={vi.fn(() => vi.fn())}
+      />
+    );
+
+    const draft = premiumEditorProps.at(-1)?.initialPremium as GeneratedPremium;
+    expect(draft.show.juniorHandlerFee).toBe(10);
+  });
+
   it('names a class judge in the offline draft before the show list syncs (MYK9-3721)', () => {
     publishedExperienceContentMock = { org: 'AKC', narratives: {}, supplemental: {} };
     classRowsMock = [

@@ -11,6 +11,7 @@ function premium(edit: (p: GeneratedPremium) => void = () => {}): GeneratedPremi
   p.show.preEntryFee = 25;
   p.show.acceptChecks = true;
   p.show.juniorHandlerFee = 15;
+  p.show.dayOfFee = null;
   p.secretary.name = 'Sam Lee';
   p.secretary.mailingAddress = 'PO Box 9\nTopeka, KS';
   edit(p);
@@ -28,11 +29,10 @@ describe('mail-in details and junior handler fee (MYK9-3722)', () => {
     });
   });
 
-  it('names no payee when the show takes no checks', () => {
+  it('tells nobody to mail fees when the show takes no checks', () => {
     const t = terms(premium(p => (p.show.acceptChecks = false)));
-    expect(t['Entries by Mail']).toBe(
-      'Mail entry forms and fees to:\nSam Lee\nPO Box 9\nTopeka, KS'
-    );
+    expect(t).not.toHaveProperty('Entries by Mail');
+    expect(t).not.toHaveProperty('Checks');
   });
 
   it('keeps the payee when there is no mailing address', () => {
@@ -49,6 +49,30 @@ describe('mail-in details and junior handler fee (MYK9-3722)', () => {
     expect(terms(premium(p => (p.show.juniorHandlerFee = fee)))).not.toHaveProperty(
       'Junior Handler Fee'
     );
+  });
+
+  it('prints a junior fee that only undercuts a dearer class or the day-of fee', () => {
+    const dearClass = premium(p => {
+      p.show.juniorHandlerFee = 25;
+      p.trials = [
+        {
+          name: 'Trial 1',
+          date: '2026-05-01',
+          startTime: null,
+          eventNumber: null,
+          type: 'scent_work',
+          judges: [],
+          classes: [{ element: 'Buried', level: 'Novice', section: 'A', entryFee: 35 }],
+        },
+      ];
+    });
+    expect(terms(dearClass)['Junior Handler Fee']).toBe('$25 per entry');
+    const dayOf = premium(p => {
+      p.show.juniorHandlerFee = 25;
+      p.show.dayOfFee = 30;
+      p.show.acceptsDayOfEntries = true;
+    });
+    expect(terms(dayOf)['Junior Handler Fee']).toBe('$25 per entry');
   });
 
   it('prints no junior fee on an ASCA premium', () => {

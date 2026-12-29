@@ -155,7 +155,7 @@ beam-timer hardware, junior handler paperwork, printed ribbons.
 | Time for a dog with no roll call pass?       | Save it with a warning and flag it for the secretary (owner, 2026-12-29).                                                            |
 | A flagged run nobody health-checked?         | The secretary chooses: send it to AKC with a note, or leave it out (owner, 2026-12-29).                                              |
 
-Screen mockups: [`designs/fastcat/`](designs/fastcat/). Their look and flow are not yet approved.
+Screen mockups: [`designs/fastcat/`](designs/fastcat/). Look and flow approved (owner, 2026-12-29).
 
 ## Build order
 

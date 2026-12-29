@@ -143,4 +143,16 @@ describe('withdrawn re-entry in the cart (MYK9-982)', () => {
     await useCartStore.getState().loadActiveCart('exhibitor-1');
     expect(useCartStore.getState().droppedClosedClassItems).toHaveLength(1);
   });
+
+  // A Finish Payment line is judged by its own entry, not by its neighbours.
+  it('keeps the line of an unpaid moved entry beside a later paid one', async () => {
+    seed([
+      entryRow({ id: 'entry-moved', entry_status: 'moved', payment_status: 'pending' }),
+      entryRow({ id: 'entry-new', entry_status: 'confirmed', payment_status: 'paid' }),
+    ]);
+    holder.db.items[0]!.entry_id = 'entry-moved';
+    const cart = await useCartStore.getState().loadActiveCart('exhibitor-1');
+    expect(cart?.items.map(item => item.id)).toEqual(['item-withdrawn', 'item-open']);
+    expect(useCartStore.getState().droppedClosedClassItems).toEqual([]);
+  });
 });

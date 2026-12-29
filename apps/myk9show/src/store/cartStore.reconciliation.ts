@@ -11,6 +11,7 @@ import { dropItemsInClosedClasses, type ClosedClassDropResult } from './cartStor
 import type { CartItemWithDetails, DroppedCartItem } from './cartStore.types';
 
 interface ExistingEntryCartMatch {
+  id: string;
   dog_id: string | null;
   class_id: string | null;
   payment_status: string | null;
@@ -22,6 +23,39 @@ interface ReconcileCartItemsParams {
   cartId: string;
   showId: string;
   items: CartItemWithDetails[];
+}
+
+/** An unpaid declined or lapsed offer is nobody's payment to finish (MYK9-3749). */
+function isAwaitingPayment(entry: ExistingEntryCartMatch): boolean {
+  return (
+    entry.payment_status === 'pending' &&
+    entry.entry_status !== 'not_accepted' &&
+    entry.entry_status !== 'promotion-expired'
+  );
+}
+
+/**
+ * Why a cart line must be dropped, or null to keep it.
+ *
+ * 1. A Finish Payment line names its entry (`entryId`): that entry alone keeps it
+ *    while it awaits payment, whatever else the dog has in the class.
+ * 2. Otherwise the live rows decide, and only with none do the ended ones: a row
+ *    awaiting payment keeps the line, a moved-up source included.
+ * 3. Otherwise the re-entry rule the wizard's class step reads, so a class the
+ *    step offers is never one removed here.
+ */
+function blockForCartLine(
+  entryId: string | null | undefined,
+  matches: readonly ExistingEntryCartMatch[]
+): BlockingReEntry | null {
+  if (matches.some(entry => entry.id === entryId && isAwaitingPayment(entry))) return null;
+
+  const live = matches.filter(entryHoldsDogInClass);
+  if ((live.length ? live : matches).some(isAwaitingPayment)) return null;
+
+  return strongestClassReEntryBlock(
+    matches.map(entry => getClassReEntryBlock(entry.entry_status, entry.check_in_status))
+  );
 }
 
 export async function reconcileCartItemsAgainstExistingEntries({
@@ -36,7 +70,7 @@ export async function reconcileCartItemsAgainstExistingEntries({
 
   const { data, error } = await supabase
     .from('entries')
-    .select('dog_id, class_id, payment_status, entry_status, check_in_status')
+    .select('id, dog_id, class_id, payment_status, entry_status, check_in_status')
     .eq('show_id', showId)
     .is('deleted_at', null)
     .in('dog_id', dogIds)
@@ -66,33 +100,13 @@ export async function reconcileCartItemsAgainstExistingEntries({
 
   if (matchesByPair.size === 0) return { items, dropped: [] };
 
-  // The same rule the wizard's class step reads (`getClassReEntryBlock`), so a
-  // class the step offers is never one removed here. Re-entry blocking applies
-  // to NEW lines only; a line whose entry awaits payment stays.
   const blockByItemId = new Map<string, BlockingReEntry>();
   for (const item of items) {
     if (!item.dog_id || !item.class_id) continue;
     const matches = matchesByPair.get(`${item.dog_id}:${item.class_id}`);
     if (!matches) continue;
-    // A pending-payment entry is the money-bearing row of a Finish Payment
-    // line (a moved-up source included, see RECOVERABLE_ENTRY_STATUSES). That
-    // keep rule is independent of re-entry classification.
-    // MYK9-3749: an ended row can now sit beside a live one, so the live rows
-    // decide; with none, a declined or lapsed offer is nobody's payment.
-    const live = matches.filter(entryHoldsDogInClass);
-    const payable = live.length
-      ? live
-      : matches.filter(
-          entry =>
-            entry.entry_status !== 'not_accepted' && entry.entry_status !== 'promotion-expired'
-        );
-    if (payable.some(entry => entry.payment_status === 'pending')) continue;
-
-    const strongest = strongestClassReEntryBlock(
-      matches.map(entry => getClassReEntryBlock(entry.entry_status, entry.check_in_status))
-    );
-    if (!strongest) continue;
-    blockByItemId.set(item.id, strongest);
+    const block = blockForCartLine(item.entry_id, matches);
+    if (block) blockByItemId.set(item.id, block);
   }
   const staleItemIds = [...blockByItemId.keys()];
 

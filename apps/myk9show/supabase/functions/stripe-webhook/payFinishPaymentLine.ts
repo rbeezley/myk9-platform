@@ -3,7 +3,7 @@
 import { INACTIVE_ENTRY_STATUSES } from '../_shared/entryPaymentReconcile.ts';
 import { alertAdmin } from '../_shared/alertAdmin.ts';
 import { recordChargedEntryFee } from '../_shared/entryFeeRecord.ts';
-import { splitPatchesByFormDue } from './formDuePatches.ts';
+import { stampWithinFormDue } from './formDuePatches.ts';
 import {
   loadPaymentReconciliationEntries as loadPaymentReconciliationEntriesFrom,
   PAYMENT_RECONCILIATION_ENTRY_COLUMNS,
@@ -76,41 +76,46 @@ export async function payFinishPaymentLine(
     }
 
     // MYK9-3758: the desk may have taken this money while the Stripe page was open.
-    const { overDueEntryIds } = await splitPatchesByFormDue(
+    const overDue = await stampWithinFormDue(
       supabase,
-      [moneyRoot],
-      new Map([[moneyRoot.id, line.line_amount_cents]])
+      {
+        showId: ctx.showId,
+        patches: [moneyRoot],
+        chargedCentsById: new Map([[moneyRoot.id, line.line_amount_cents]]),
+      },
+      async ({ overDueEntryIds }) => {
+        if (overDueEntryIds.length > 0) return true;
+        const { data: updatedEntryRows, error: updateEntryError } = await supabase
+          .from('entries')
+          .update({
+            payment_status: 'paid',
+            payment_method: 'online',
+            stripe_payment_intent_id: ctx.paymentIntentId,
+            // entry_fee is NOT written here: a positive fee was frozen at creation and
+            // this line was charged exactly that. A NULL/0 fee is recorded below
+            // (recordChargedEntryFee), or the paid entry could never be refunded.
+            ...(moneyRoot.id === existingEntry.id &&
+            existingEntry.entry_status === 'pending-payment'
+              ? { entry_status: 'confirmed' }
+              : {}),
+          })
+          .eq('id', moneyRoot.id)
+          .eq('payment_status', 'pending')
+          .not('entry_status', 'in', `(${[...INACTIVE_ENTRY_STATUSES].join(',')})`)
+          .select('id');
+        if (updateEntryError || !updatedEntryRows || updatedEntryRows.length === 0) {
+          // Unconfirmed (or the row changed under us): the redelivery re-reads it,
+          // and either recognizes it paid by this intent or records why not.
+          throw new Error(
+            `Recovered entry ${moneyRoot.id} payment update unconfirmed: ${
+              updateEntryError?.message ?? 'no row updated'
+            }`
+          );
+        }
+        return false;
+      }
     );
-    if (overDueEntryIds.length > 0) {
-      return failed('The entry form already holds the money for this entry');
-    }
-
-    const { data: updatedEntryRows, error: updateEntryError } = await supabase
-      .from('entries')
-      .update({
-        payment_status: 'paid',
-        payment_method: 'online',
-        stripe_payment_intent_id: ctx.paymentIntentId,
-        // entry_fee is NOT written here: a positive fee was frozen at creation and
-        // this line was charged exactly that. A NULL/0 fee is recorded below
-        // (recordChargedEntryFee), or the paid entry could never be refunded.
-        ...(moneyRoot.id === existingEntry.id && existingEntry.entry_status === 'pending-payment'
-          ? { entry_status: 'confirmed' }
-          : {}),
-      })
-      .eq('id', moneyRoot.id)
-      .eq('payment_status', 'pending')
-      .not('entry_status', 'in', `(${[...INACTIVE_ENTRY_STATUSES].join(',')})`)
-      .select('id');
-    if (updateEntryError || !updatedEntryRows || updatedEntryRows.length === 0) {
-      // Unconfirmed (or the row changed under us): the redelivery re-reads it,
-      // and either recognizes it paid by this intent or records why not.
-      throw new Error(
-        `Recovered entry ${moneyRoot.id} payment update unconfirmed: ${
-          updateEntryError?.message ?? 'no row updated'
-        }`
-      );
-    }
+    if (overDue) return failed('The entry form already holds the money for this entry');
   }
 
   // The ONE entry_fee write rule (_shared/entryFeeRecord): record the charged

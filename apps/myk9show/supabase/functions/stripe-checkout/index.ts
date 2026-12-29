@@ -689,7 +689,12 @@ async function checkoutUnderLease(
   }
 
   // MYK9-3758: Finish Payment lines never collect more than the entry form still owes.
-  const formDue = await decideCartFormDue(supabase, pricingItems, authoritativeByItem);
+  const formDue = await decideCartFormDue(supabase, {
+    showId: cart.show_id,
+    items: pricingItems,
+    centsByItemId: authoritativeByItem,
+    storedEntries: storedJunior,
+  });
   if (formDue.kind === 'refuse') {
     const priorSessionId = cart.stripe_checkout_session_id ?? null;
     const out = await refuseAfterRetiringSession(formDue, priorSessionId, {

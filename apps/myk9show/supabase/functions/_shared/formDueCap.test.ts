@@ -4,19 +4,28 @@ import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   enrollmentDueCents,
-  lessOpenLinks,
+  lessOpenPages,
   linesOverFormDue,
   loadFormDues,
   type FormDueClient,
   type FormDues,
 } from './formDueCap';
-import { decideCartFormDue, FORM_PAID_MESSAGE } from '../stripe-checkout/formDueGate';
+import { readOpenCardEntryIds, type OpenCardPageClient } from './openCardPages';
+import type { ShowMoneyLockClient } from './showMoneyLock';
+import {
+  decideCartFormDue,
+  ENTRY_MISMATCH_MESSAGE,
+  FORM_DUE_CHECK_FAILED_MESSAGE,
+  FORM_PAID_MESSAGE,
+  OPEN_PAGE_MESSAGE,
+} from '../stripe-checkout/formDueGate';
 import {
   FORM_DUE_UNREADABLE_MESSAGE,
-  OPEN_LINK_COVERS_FORM_MESSAGE,
+  OPEN_PAGE_COVERS_FORM_MESSAGE,
+  OPEN_PAGE_LEAVES_LESS_MESSAGE,
   refuseLinkOverFormDue,
 } from '../stripe-payment-link/formDueRefusal';
-import { addMoneyRootFees, splitPatchesByFormDue } from '../stripe-webhook/formDuePatches';
+import { addMoneyRootFees, stampWithinFormDue } from '../stripe-webhook/formDuePatches';
 
 type Row = Record<string, unknown>;
 
@@ -41,24 +50,64 @@ const form = (over: Row = {}): Row => ({
   ...over,
 });
 
-/** Filters rows as `.in()` would; `failOn` answers that table with an error. */
-function client(entries: Row[], forms: Row[], failOn?: string): FormDueClient {
-  return {
-    from: table => ({
-      select: () => ({
-        in: async (column, values) =>
-          table === failOn
-            ? { data: null, error: { message: 'connection reset' } }
-            : {
-                data: (table === 'entries' ? entries : forms).filter(row =>
-                  values.includes(row[column] as string)
-                ),
-                error: null,
-              },
-      }),
-    }),
-  };
+interface Fake {
+  entries: Row[];
+  forms: Row[];
+  /** Rows of entry_payment_links and entry_carts that are open for the show. */
+  links?: Row[];
+  carts?: Row[];
+  /** This table's reads answer with an error. */
+  failOn?: string;
+  /** show_id of each held money lock. */
+  locks?: Set<string>;
 }
+type FakeClient = FormDueClient & OpenCardPageClient & ShowMoneyLockClient;
+
+/** Filters rows as `.in()` would; the open-page reads and the lock table answer as stored. */
+function fake({ entries, forms, links = [], carts = [], failOn, locks = new Set() }: Fake) {
+  const tables: Record<string, Row[]> = {
+    entries,
+    enrollments: forms,
+    entry_payment_links: links,
+    entry_carts: carts,
+  };
+  const from = (table: string) => {
+    const answer = (rows: Row[]) =>
+      table === failOn
+        ? { data: null, error: { message: 'connection reset' } }
+        : { data: rows.map(row => ({ ...row })), error: null };
+    return {
+      select: () => ({
+        in: async (column: string, values: string[]) =>
+          answer(tables[table].filter(row => values.includes(row[column] as string))),
+        eq: () => ({ eq: () => ({ gt: async () => answer(tables[table]) }) }),
+      }),
+      insert: (row: Row) => ({
+        select: () => ({
+          single: async () => {
+            const showId = row.show_id as string;
+            if (locks.has(showId)) return { error: { code: '23505' } };
+            locks.add(showId);
+            return { error: null };
+          },
+        }),
+      }),
+      update: () => ({
+        eq: () => ({ lt: () => ({ select: async () => ({ data: [], error: null }) }) }),
+      }),
+      delete: () => ({
+        eq: (_column: string, showId: string) => ({
+          eq: async () => {
+            locks.delete(showId);
+            return { error: null };
+          },
+        }),
+      }),
+    };
+  };
+  return { from } as unknown as FakeClient;
+}
+const client = (entries: Row[], forms: Row[], failOn?: string) => fake({ entries, forms, failOn });
 
 const three = [entry('a'), entry('b'), entry('c')];
 const line = (entryId: string, cents = 3000) => ({ entryId, cents });
@@ -160,98 +209,244 @@ describe('fitting card lines to the balance', () => {
   });
 });
 
-describe('payment links', () => {
-  const openLinks =
-    (...ids: string[]) =>
-    async () => ({ data: [{ entry_ids: ids }], error: null });
+const openLink = (...ids: string[]): Row => ({ entry_ids: ids });
+const openCart = (session: string | null, ...ids: (string | null)[]): Row => ({
+  stripe_checkout_session_id: session,
+  items: ids.map(entry_id => ({ entry_id })),
+});
 
-  it('refuses a second link once the first covers the balance', async () => {
-    const held = client(three, [form({ paid_amount: 60 })]);
-    expect(await refuseLinkOverFormDue(held, [line('b')], openLinks('a'))).toEqual({
-      status: 409,
-      error: OPEN_LINK_COVERS_FORM_MESSAGE,
+describe('card pages already open', () => {
+  it('are links, and carts whose Stripe page exists', async () => {
+    const db = fake({
+      entries: [],
+      forms: [],
+      links: [openLink('a', 'b')],
+      carts: [openCart('cs_1', 'c', null), openCart(null, 'd')],
     });
-    expect(await refuseLinkOverFormDue(held, [line('b')], openLinks())).toBeNull();
+    expect(await readOpenCardEntryIds(db, 'show')).toEqual({ ok: true, entryIds: ['a', 'b', 'c'] });
   });
 
-  it('still makes one link per class on a form that holds nothing', async () => {
-    const empty = client(three, [form()]);
-    expect(await refuseLinkOverFormDue(empty, [line('c')], openLinks('a', 'b'))).toBeNull();
+  it.each(['entry_payment_links', 'entry_carts'])('fail closed when %s cannot be read', async t => {
+    const db = fake({ entries: [], forms: [], failOn: t });
+    expect((await readOpenCardEntryIds(db, 'show')).ok).toBe(false);
   });
 
-  it('does not count an open link for a class the desk has since settled', async () => {
+  it('do not count a class the desk has since settled', async () => {
     const d = await dues(
       [entry('a', { payment_status: 'paid' }), entry('b')],
       [form({ total_amount: 6000, paid_amount: 30 })],
       ['b']
     );
-    expect(lessOpenLinks(d, ['a']).dueCentsByFormId.get('form')).toBe(3000);
+    expect(lessOpenPages(d, ['a'], [line('b')]).dueCentsByFormId.get('form')).toBe(3000);
+  });
+});
+
+describe('payment links', () => {
+  const refuse = (over: Partial<Fake>, ...lines: ReturnType<typeof line>[]) =>
+    refuseLinkOverFormDue(fake({ entries: three, forms: [form()], ...over }), 'show', lines);
+
+  it('refuses a second link once the first covers the balance', async () => {
+    const forms = [form({ paid_amount: 60 })];
+    expect(await refuse({ forms, links: [openLink('a')] }, line('b'))).toEqual({
+      status: 409,
+      error: OPEN_PAGE_COVERS_FORM_MESSAGE,
+    });
+    expect(await refuse({ forms }, line('b'))).toBeNull();
   });
 
-  it('makes no link when the balance or the open links cannot be read', async () => {
+  it('refuses a link while the exhibitor has a Finish Payment page open for the balance', async () => {
+    const forms = [form({ paid_amount: 60 })];
+    expect(await refuse({ forms, carts: [openCart('cs_1', 'a')] }, line('b'))).toEqual({
+      status: 409,
+      error: OPEN_PAGE_COVERS_FORM_MESSAGE,
+    });
+  });
+
+  it('says when the open link leaves some of the balance: $50 owed, $30 open, $30 class', async () => {
+    expect(
+      await refuse({ forms: [form({ paid_amount: 40 })], links: [openLink('a')] }, line('b'))
+    ).toEqual({ status: 409, error: OPEN_PAGE_LEAVES_LESS_MESSAGE });
+  });
+
+  it('still makes one link per class on a form that holds nothing', async () => {
+    expect(await refuse({ links: [openLink('a', 'b')] }, line('c'))).toBeNull();
+  });
+
+  it('makes no link when the balance or the open pages cannot be read', async () => {
     const refusal = { status: 503, error: FORM_DUE_UNREADABLE_MESSAGE };
-    const failing = client(three, [form()], 'enrollments');
-    expect(await refuseLinkOverFormDue(failing, [line('a')], openLinks())).toEqual(refusal);
-    const unread = async () => ({ data: null, error: { message: 'timeout' } });
-    expect(await refuseLinkOverFormDue(client(three, [form()]), [line('a')], unread)).toEqual(
-      refusal
-    );
+    expect(await refuse({ failOn: 'enrollments' }, line('a'))).toEqual(refusal);
+    expect(await refuse({ failOn: 'entry_payment_links' }, line('a'))).toEqual(refusal);
   });
 });
 
 describe('Finish Payment carts', () => {
-  const items = ['a', 'b', 'c'].map(id => ({ id: `item-${id}`, entry_id: id }));
-  const cents = new Map(items.map(item => [item.id, 3000]));
-  const held = (paid_amount: number) => client(three, [form({ paid_amount })]);
+  const items = ['a', 'b', 'c'].map(id => ({
+    id: `item-${id}`,
+    dog_id: 'dog',
+    class_id: `class-${id}`,
+    entry_id: id as string | null,
+  }));
+  const storedEntries = new Map(
+    items.map(item => [item.entry_id as string, { dog_id: 'dog', class_id: item.class_id }])
+  );
+  const decide = (over: Partial<Fake>, cart = items) =>
+    decideCartFormDue(fake({ entries: three, forms: [form()], ...over }), {
+      showId: 'show',
+      items: cart,
+      centsByItemId: new Map(cart.map(item => [item.id, 3000])),
+      storedEntries,
+    });
+  const held = (paid_amount: number) => ({ forms: [form({ paid_amount })] });
+  const refusal = (status: number, error: string) => ({ kind: 'refuse', status, body: { error } });
 
   it('refuses $90 on a form that owes $30, naming the $30', async () => {
-    const decision = await decideCartFormDue(held(60), items, cents);
+    const decision = await decide(held(60));
     expect(decision).toMatchObject({ kind: 'refuse', status: 409 });
     expect(decision.kind === 'refuse' && decision.body.error).toContain('still owes $30.00');
   });
 
   it('takes the one class that settles it', async () => {
-    expect(await decideCartFormDue(held(60), items.slice(0, 1), cents)).toEqual({ kind: 'allow' });
+    expect(await decide(held(60), items.slice(0, 1))).toEqual({ kind: 'allow' });
   });
 
   it('says so when the form is already covered', async () => {
-    expect(await decideCartFormDue(held(90), items, cents)).toMatchObject({
-      status: 409,
-      body: { error: FORM_PAID_MESSAGE },
-    });
+    expect(await decide(held(90))).toEqual(refusal(409, FORM_PAID_MESSAGE));
   });
 
   it('never caps a new class', async () => {
-    const fresh = [{ id: 'item-new', entry_id: null }];
-    expect(await decideCartFormDue(held(90), fresh, new Map([['item-new', 3000]]))).toEqual({
-      kind: 'allow',
-    });
+    const fresh = [{ ...items[0], entry_id: null }];
+    expect(await decide(held(90), fresh)).toEqual({ kind: 'allow' });
+  });
+
+  it("never tells one exhibitor what another dog's entry form owes", async () => {
+    const reads = held(60);
+    const theirs = [{ ...items[0], dog_id: 'my-dog' }];
+    const wrongClass = [{ ...items[0], class_id: 'class-b' }];
+    const unknown = [{ ...items[0], entry_id: 'no-such-entry' }];
+    for (const cart of [theirs, wrongClass, unknown]) {
+      // The form read fails here, so a 409 proves the form was never asked.
+      expect(await decide({ ...reads, failOn: 'enrollments' }, cart)).toEqual(
+        refusal(409, ENTRY_MISMATCH_MESSAGE)
+      );
+    }
+  });
+
+  it("refuses while the secretary's link for another class covers the balance", async () => {
+    const one = items.slice(1, 2);
+    expect(await decide({ ...held(60), links: [openLink('a')] }, one)).toEqual(
+      refusal(409, OPEN_PAGE_MESSAGE)
+    );
+    expect(await decide({ ...held(30), links: [openLink('a')] }, one)).toEqual({ kind: 'allow' });
+  });
+
+  it('is not blocked by a link or its own open page for the same class', async () => {
+    const own = { links: [openLink('a')], carts: [openCart('cs_1', 'a')] };
+    expect(await decide({ ...held(60), ...own }, items.slice(0, 1))).toEqual({ kind: 'allow' });
+  });
+
+  it('charges nothing when the form or the open pages cannot be read', async () => {
+    for (const failOn of ['enrollments', 'entry_carts']) {
+      expect(await decide({ failOn })).toMatchObject(refusal(503, FORM_DUE_CHECK_FAILED_MESSAGE));
+    }
   });
 });
 
-describe('a link paid after the desk recorded money', () => {
-  const patches = three.map(row => ({ id: row.id as string }));
-  const charged = new Map(patches.map(patch => [patch.id, 3000]));
+describe('a card payment that lands on a part-paid form', () => {
+  const noWait = async () => {};
+  const request = (...ids: string[]) => ({
+    showId: 'show',
+    patches: ids.map(id => ({ id })),
+    chargedCentsById: new Map(ids.map(id => [id, 3000])),
+  });
+  /** Stamps the rows in the fake database, as the guarded update does. */
+  const stampInto =
+    (entries: Row[], intent: string) =>
+    async (split: { patches: { id: string }[]; overDueEntryIds: string[] }) => {
+      for (const { id } of split.patches) {
+        await Promise.resolve();
+        const row = entries.find(r => r.id === id && r.payment_status === 'pending');
+        if (row) Object.assign(row, { payment_status: 'paid', stripe_payment_intent_id: intent });
+      }
+      return split;
+    };
 
-  it('stamps only what the form still owes', async () => {
-    expect(
-      await splitPatchesByFormDue(client(three, [form({ paid_amount: 60 })]), patches, charged)
-    ).toEqual({ patches: [{ id: 'a' }], overDueEntryIds: ['b', 'c'] });
+  it('stamps only what the form still owes, and gives the lock back', async () => {
+    const locks = new Set<string>();
+    const db = fake({ entries: three, forms: [form({ paid_amount: 60 })], locks });
+    let heldWhileStamping = false;
+    const result = await stampWithinFormDue(db, request('a', 'b', 'c'), async split => {
+      heldWhileStamping = locks.has('show');
+      return split;
+    });
+    expect(result).toMatchObject({ patches: [{ id: 'a' }], overDueEntryIds: ['b', 'c'] });
+    expect(heldWhileStamping).toBe(true);
+    expect(locks.size).toBe(0);
+  });
+
+  it('two payments for different classes never both take the last $30', async () => {
+    const entries = three.map(row => ({ ...row }));
+    const db = fake({ entries, forms: [form({ paid_amount: 60 })] });
+    const results = await Promise.all([
+      stampWithinFormDue(db, request('a'), stampInto(entries, 'pi_1'), noWait),
+      stampWithinFormDue(db, request('b'), stampInto(entries, 'pi_2'), noWait),
+    ]);
+    expect(entries.filter(row => row.payment_status === 'paid')).toHaveLength(1);
+    expect(results.flatMap(result => result.overDueEntryIds)).toHaveLength(1);
+  });
+
+  it('a second delivery of one payment never queues a refund for what the first stamped', async () => {
+    const entries = three.map(row => ({ ...row }));
+    const db = fake({ entries, forms: [form({ paid_amount: 60 })] });
+    await stampWithinFormDue(db, request('a'), stampInto(entries, 'pi_1'), noWait);
+    const again = await stampWithinFormDue(db, request('a'), async split => split, noWait);
+    expect(again).toMatchObject({ patches: [{ id: 'a' }], overDueEntryIds: [] });
+  });
+
+  it('takes no lock when the form owes for every unpaid class', async () => {
+    const db = fake({ entries: three, forms: [form()], locks: new Set(['show']) });
+    const result = await stampWithinFormDue(db, request('a', 'b'), async split => split, noWait);
+    expect(result.overDueEntryIds).toEqual([]);
+  });
+
+  it('writes nothing and throws while another payment task keeps the lock', async () => {
+    const db = fake({
+      entries: three,
+      forms: [form({ paid_amount: 60 })],
+      locks: new Set(['show']),
+    });
+    let stamped = false;
+    await expect(
+      stampWithinFormDue(db, request('a'), async () => (stamped = true), noWait)
+    ).rejects.toThrow('Could not take the money lock');
+    expect(stamped).toBe(false);
+  });
+
+  it('gives the lock back when a stamp throws', async () => {
+    const locks = new Set<string>();
+    const db = fake({ entries: three, forms: [form({ paid_amount: 60 })], locks });
+    await expect(
+      stampWithinFormDue(db, request('a'), async () => {
+        throw new Error('update unconfirmed');
+      })
+    ).rejects.toThrow('update unconfirmed');
+    expect(locks.size).toBe(0);
   });
 
   it('judges a class Stripe reported no line for at its stored fee', async () => {
-    const result = await splitPatchesByFormDue(
-      client(three, [form({ paid_amount: 90 })]),
-      patches,
-      new Map()
+    const db = client(three, [form({ paid_amount: 90 })]);
+    const result = await stampWithinFormDue(
+      db,
+      { ...request('a', 'b', 'c'), chargedCentsById: new Map() },
+      async split => split
     );
     expect(result.overDueEntryIds).toEqual(['a', 'b', 'c']);
   });
 
   it('throws on a failed read, so Stripe redelivers before anything is written', async () => {
-    await expect(
-      splitPatchesByFormDue(client(three, [form()], 'enrollments'), patches, charged)
-    ).rejects.toThrow('Could not read what the entry form owes');
+    const db = client(three, [form()], 'enrollments');
+    await expect(stampWithinFormDue(db, request('a'), async split => split)).rejects.toThrow(
+      'Could not read what the entry form owes'
+    );
   });
 
   it('keeps the charged fee of a moved entry under its money root', () => {

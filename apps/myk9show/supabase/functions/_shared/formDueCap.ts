@@ -164,13 +164,21 @@ export async function loadFormDues(
   };
 }
 
-/** The same dues less what other open payment links on those forms can still collect. */
-export function lessOpenLinks(dues: FormDues, openLinkEntryIds: readonly string[]): FormDues {
+/**
+ * The same dues less what other open card pages on those forms can still collect. The lines
+ * being bought are left out: a second page for the same class is settled by its own guards.
+ */
+export function lessOpenPages(
+  dues: FormDues,
+  openEntryIds: readonly string[],
+  lines: readonly CardLine[]
+): FormDues {
   const rows = new Map(dues.formEntries.map(entry => [entry.id, entry]));
+  const buying = new Set(lines.map(line => rootOf(line.entryId, rows)?.id));
   const roots = new Map<string, FormEntryRow>();
-  for (const id of openLinkEntryIds) {
+  for (const id of openEntryIds) {
     const root = rootOf(id, rows);
-    if (root?.payment_status === 'pending') roots.set(root.id, root);
+    if (root?.payment_status === 'pending' && !buying.has(root.id)) roots.set(root.id, root);
   }
   const dueCentsByFormId = new Map(dues.dueCentsByFormId);
   for (const root of roots.values()) {
@@ -203,4 +211,9 @@ export function linesOverFormDue(lines: readonly CardLine[], dues: FormDues): st
     else left.set(formId, remaining - line.cents);
   }
   return over;
+}
+
+/** What the form behind a line `linesOverFormDue` returned still owes. */
+export function dueCentsForEntry(entryId: string, dues: FormDues): number {
+  return dues.dueCentsByFormId.get(dues.formIdByEntryId.get(entryId) ?? '') ?? 0;
 }

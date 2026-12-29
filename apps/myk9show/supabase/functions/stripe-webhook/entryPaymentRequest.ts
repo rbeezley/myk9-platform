@@ -31,7 +31,7 @@ import {
 } from './webhookContext.ts';
 import { paymentLinkReceiptGate, readLinkCustomerRowId } from './cartReceipts.ts';
 import { loadPaymentReconciliationEntries } from './payFinishPaymentLine.ts';
-import { addMoneyRootFees, splitPatchesByFormDue } from './formDuePatches.ts';
+import { addMoneyRootFees, stampWithinFormDue } from './formDuePatches.ts';
 import {
   stampWithdrawalSnapshot,
   paidExpiredClaimHasReplacementOffer,
@@ -188,84 +188,90 @@ export async function handleEntryPaymentRequestCompleted(session: Stripe.Checkou
   // total instead overstated the platform fee on every partial-invalid order.
   const entryFeesById = await loadEntryPaymentLineItemFees(session.id);
   addMoneyRootFees(entryFeesById, entryIds, reconciliationEntryIds);
-  const { patches, overDueEntryIds } = await splitPatchesByFormDue(
-    supabase,
-    result.patches,
-    entryFeesById
-  );
-
   // Apply per-entry patches. The payment + active-status guards make each
   // update a no-op if something already paid/removed it after the pre-read.
   // Marks payment_method='online' so cron-process-payouts actually pays the
   // club for these entries (Task 1 / Task 3 Step 4).
-  const plannedPatchIds = patches.map(p => p.id);
   const updatedEntryIds: string[] = [];
   const inactiveEntryStatusFilter = `(${[...INACTIVE_ENTRY_STATUSES].join(',')})`;
-  for (const patch of patches) {
-    if (patch.allowExpiredPromotionClaim) {
-      const collided = await paidExpiredClaimHasReplacementOffer(patch.id, session.id);
-      if (collided) continue;
-    }
+  // MYK9-3758: only the classes their entry form still owes for are stamped.
+  const { patches, overDueEntryIds } = await stampWithinFormDue(
+    supabase,
+    {
+      showId: link.show_id as string,
+      patches: result.patches,
+      chargedCentsById: entryFeesById,
+    },
+    async split => {
+      for (const patch of split.patches) {
+        if (patch.allowExpiredPromotionClaim) {
+          const collided = await paidExpiredClaimHasReplacementOffer(patch.id, session.id);
+          if (collided) continue;
+        }
 
-    const update: Record<string, unknown> = {
-      payment_status: patch.payment_status,
-      payment_method: patch.payment_method,
-      stripe_payment_intent_id: patch.stripe_payment_intent_id,
-    };
-    if (
-      patch.entry_status &&
-      (!patch.entryStatusEntryId || patch.entryStatusEntryId === patch.id)
-    ) {
-      update.entry_status = patch.entry_status;
-    }
-    let updateQuery = supabase
-      .from('entries')
-      .update(update)
-      .eq('id', patch.id)
-      .eq('payment_status', 'pending')
-      // MYK9-3114: an entry deleted after the pre-read (its show deleted while
-      // this link was open) is never stamped paid; the no-op re-read below
-      // treats it as invalid and its share of the charge is refunded.
-      .is('deleted_at', null);
-    updateQuery = patch.allowExpiredPromotionClaim
-      ? updateQuery.eq('entry_status', 'promotion-expired')
-      : updateQuery.not('entry_status', 'in', inactiveEntryStatusFilter);
+        const update: Record<string, unknown> = {
+          payment_status: patch.payment_status,
+          payment_method: patch.payment_method,
+          stripe_payment_intent_id: patch.stripe_payment_intent_id,
+        };
+        if (
+          patch.entry_status &&
+          (!patch.entryStatusEntryId || patch.entryStatusEntryId === patch.id)
+        ) {
+          update.entry_status = patch.entry_status;
+        }
+        let updateQuery = supabase
+          .from('entries')
+          .update(update)
+          .eq('id', patch.id)
+          .eq('payment_status', 'pending')
+          // MYK9-3114: an entry deleted after the pre-read (its show deleted while
+          // this link was open) is never stamped paid; the no-op re-read below
+          // treats it as invalid and its share of the charge is refunded.
+          .is('deleted_at', null);
+        updateQuery = patch.allowExpiredPromotionClaim
+          ? updateQuery.eq('entry_status', 'promotion-expired')
+          : updateQuery.not('entry_status', 'in', inactiveEntryStatusFilter);
 
-    const { data: updatedRows, error } = await updateQuery.select('id');
-    if (error) {
-      console.error(`Failed to mark entry ${patch.id} paid:`, error);
-      await alertAdmin(
-        'Payment link paid but an entry could not be stamped',
-        `<p>Session <code>${session.id}</code> was PAID but stamping entry
+        const { data: updatedRows, error } = await updateQuery.select('id');
+        if (error) {
+          console.error(`Failed to mark entry ${patch.id} paid:`, error);
+          await alertAdmin(
+            'Payment link paid but an entry could not be stamped',
+            `<p>Session <code>${session.id}</code> was PAID but stamping entry
          <code>${patch.id}</code> failed:</p><pre>${error.message}</pre>
          <p>Until it is stamped paid+online, cron-process-payouts will NOT pay the
          club for it. Recovery: stamp the entry manually.</p>`,
-        { source: 'stripe-webhook', dedupeKey: `payment-link-stamp-failed-${patch.id}` }
-      );
-    }
-    updatedEntryIds.push(...((updatedRows ?? []) as { id: string }[]).map(row => row.id));
+            { source: 'stripe-webhook', dedupeKey: `payment-link-stamp-failed-${patch.id}` }
+          );
+        }
+        updatedEntryIds.push(...((updatedRows ?? []) as { id: string }[]).map(row => row.id));
 
-    if (
-      updatedRows?.length &&
-      patch.entry_status &&
-      patch.entryStatusEntryId &&
-      patch.entryStatusEntryId !== patch.id
-    ) {
-      const { error: lifecycleError } = await supabase
-        .from('entries')
-        .update({ entry_status: patch.entry_status })
-        .eq('id', patch.entryStatusEntryId)
-        .eq('entry_status', 'pending-payment')
-        .is('deleted_at', null)
-        .not('entry_status', 'in', inactiveEntryStatusFilter);
-      if (lifecycleError) {
-        console.error(
-          `Failed to advance move-up destination ${patch.entryStatusEntryId}:`,
-          lifecycleError
-        );
+        if (
+          updatedRows?.length &&
+          patch.entry_status &&
+          patch.entryStatusEntryId &&
+          patch.entryStatusEntryId !== patch.id
+        ) {
+          const { error: lifecycleError } = await supabase
+            .from('entries')
+            .update({ entry_status: patch.entry_status })
+            .eq('id', patch.entryStatusEntryId)
+            .eq('entry_status', 'pending-payment')
+            .is('deleted_at', null)
+            .not('entry_status', 'in', inactiveEntryStatusFilter);
+          if (lifecycleError) {
+            console.error(
+              `Failed to advance move-up destination ${patch.entryStatusEntryId}:`,
+              lifecycleError
+            );
+          }
+        }
       }
+      return split;
     }
-  }
+  );
+  const plannedPatchIds = patches.map(p => p.id);
 
   // Freeze the withdrawal policy these entries were paid under (best-effort).
   const withdrawalSnapshotEntryIds = [

@@ -123,4 +123,39 @@ describe('OperatorAlertsSection opened from a dashboard link (MYK9-3743)', () =>
     expect(document.body).toHaveFocus();
     expect(scrolled).toHaveLength(0);
   });
+
+  it('keeps the cleared notice through a poll and takes focus only once', () => {
+    mockAlerts([alert('a')]);
+    const { rerender } = open('/admin/health?alert=gone');
+    const notice = screen.getByRole('status');
+    screen.getByRole('button', { name: 'Resolve' }).focus();
+
+    mockAlerts([alert('a')], { isFetching: true });
+    rerender(<OperatorAlertsSection />);
+    mockAlerts([alert('a')]);
+    rerender(<OperatorAlertsSection />);
+
+    expect(screen.getByRole('status')).toBe(notice);
+    expect(notice).not.toHaveFocus();
+    expect(scrolled).toHaveLength(1);
+  });
+
+  it('shows the failure, not a cached match, when a refresh failed', () => {
+    mockAlerts([alert('a')], { error: new Error('offline') });
+    open('/admin/health?alert=a');
+
+    expect(document.getElementById('unresolved-alerts')).toHaveFocus();
+  });
+
+  it('does not jump again when a failed read is retried', () => {
+    mockAlerts(undefined, { error: new Error('denied') });
+    const { rerender } = open('/admin/health?alert=a');
+
+    mockAlerts(undefined, { isLoading: true, isFetching: true });
+    rerender(<OperatorAlertsSection />);
+    mockAlerts(undefined, { error: new Error('denied') });
+    rerender(<OperatorAlertsSection />);
+
+    expect(scrolled).toHaveLength(1);
+  });
 });

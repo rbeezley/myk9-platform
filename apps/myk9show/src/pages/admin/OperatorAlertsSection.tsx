@@ -39,9 +39,9 @@ import {
 } from '@/features/admin-system-health/useOperatorAlerts';
 import {
   ALERTS_SECTION_ID,
-  revealElement,
   useLinkedAlert,
   type LinkedAlertState,
+  type RevealLog,
 } from '@/features/admin-system-health/useLinkedAlert';
 import type { OperatorAlert } from '@/features/admin-system-health/operatorAlertsTypes';
 import { OperatorAlertDetail } from './OperatorAlertDetail';
@@ -136,10 +136,15 @@ function AlertIdentity({ alert }: { alert: OperatorAlert }) {
   );
 }
 
+interface LinkTarget {
+  id: string | null;
+  reveal: (element: HTMLElement | null) => void;
+}
+
 /** Props that make one alert the place a dashboard link lands. */
-function linkedProps(isLinked: boolean) {
-  if (!isLinked) return {};
-  return { ref: revealElement, tabIndex: -1, 'aria-current': true as const };
+function linkedProps(alertId: string, linked: LinkTarget) {
+  if (alertId !== linked.id) return {};
+  return { ref: linked.reveal, tabIndex: -1, 'aria-current': true as const };
 }
 
 const LINKED_CLASS =
@@ -155,17 +160,17 @@ function AlertRow({
   alert,
   now,
   openRefundIds,
-  linkedId,
+  linked,
 }: {
   alert: OperatorAlert;
   now: number;
   openRefundIds: OpenRefundIds;
-  linkedId: string | null;
+  linked: LinkTarget;
 }) {
   return (
     <div
       className={cn('border-b border-border py-3 last:border-b-0', LINKED_CLASS)}
-      {...linkedProps(alert.id === linkedId)}
+      {...linkedProps(alert.id, linked)}
     >
       <AlertIdentity alert={alert} />
       <p className="mt-1 font-medium">{alert.title}</p>
@@ -185,17 +190,17 @@ function OccurrenceRow({
   alert,
   now,
   openRefundIds,
-  linkedId,
+  linked,
 }: {
   alert: OperatorAlert;
   now: number;
   openRefundIds: OpenRefundIds;
-  linkedId: string | null;
+  linked: LinkTarget;
 }) {
   return (
     <div
       className={cn('border-t border-border py-2.5 pl-3', LINKED_CLASS)}
-      {...linkedProps(alert.id === linkedId)}
+      {...linkedProps(alert.id, linked)}
     >
       <OperatorAlertDetail detail={alert.detail} />
       <OperatorAlertPageLine page={alert.page} now={now} />
@@ -214,14 +219,15 @@ function AlertGroupRow({
   group,
   now,
   openRefundIds,
-  linkedId,
+  linked,
 }: {
   group: AlertGroup;
   now: number;
   openRefundIds: OpenRefundIds;
-  linkedId: string | null;
+  linked: LinkTarget;
 }) {
-  const holdsLinked = group.alerts.some(alert => alert.id === linkedId);
+  const holdsLinked = group.alerts.some(alert => alert.id === linked.id);
+  const linkedId = linked.id;
   const [isOpen, setIsOpen] = useState(holdsLinked);
   // The link can resolve after the group is already on screen.
   const [openedFor, setOpenedFor] = useState(holdsLinked ? linkedId : null);
@@ -270,7 +276,7 @@ function AlertGroupRow({
               alert={alert}
               now={now}
               openRefundIds={openRefundIds}
-              linkedId={linkedId}
+              linked={linked}
             />
           ))}
         </div>
@@ -279,7 +285,13 @@ function AlertGroupRow({
   );
 }
 
-export function OperatorAlertsSection() {
+export function OperatorAlertsSection({
+  revealLog,
+  pageSettled = true,
+}: {
+  revealLog?: RevealLog | undefined;
+  pageSettled?: boolean | undefined;
+} = {}) {
   const { data, isLoading, isFetching, error } = useOperatorAlerts();
   // Ticks like the main board's clock: frozen-at-mount ages read "10 min ago"
   // an hour later, silently wrong next to rows that do advance.
@@ -304,22 +316,37 @@ export function OperatorAlertsSection() {
     () => groups.reduce((total, group) => total + group.alerts.length, 0),
     [groups]
   );
-  const linked = useLinkedAlert({ alerts: data, groups, isFetching, isError: Boolean(error) });
+  // Destructured: passing one member to `ref=` must not make the lint read the rest as refs.
+  const {
+    alertId,
+    groupIndex,
+    state: linkState,
+    revealSection,
+    revealAlert,
+    revealNotice,
+    revealList,
+  } = useLinkedAlert({
+    alerts: data,
+    groups,
+    isFetching,
+    isError: Boolean(error),
+    isLoading,
+    revealLog,
+    pageSettled,
+  });
   const [shownFor, setShownFor] = useState<string | null>(null);
-  if (linked.groupIndex >= VISIBLE_GROUPS_CAP && shownFor !== linked.alertId) {
-    setShownFor(linked.alertId);
+  if (groupIndex >= VISIBLE_GROUPS_CAP && shownFor !== alertId) {
+    setShownFor(alertId);
     setShowAll(true);
   }
   const visibleGroups = showAll ? groups : groups.slice(0, VISIBLE_GROUPS_CAP);
-  const linkedId = linked.state === 'listed' ? linked.alertId : null;
-  const notice = LINK_NOTICE[linked.state];
+  const linked = { id: linkState === 'listed' ? alertId : null, reveal: revealAlert };
+  const notice = LINK_NOTICE[linkState];
 
   return (
     <div
       id={ALERTS_SECTION_ID}
-      // Remounted when the read settles, so a jump made on the skeleton is redone.
-      key={isLoading ? 'loading' : 'read'}
-      ref={linked.revealSection ? revealElement : undefined}
+      ref={revealSection ? revealList : undefined}
       tabIndex={-1}
       className="scroll-mt-20 focus:outline-none"
     >
@@ -327,7 +354,7 @@ export function OperatorAlertsSection() {
         <Eyebrow as="h2">Unresolved alerts</Eyebrow>
         {notice && (
           <p
-            ref={revealElement}
+            ref={revealNotice}
             tabIndex={-1}
             role="status"
             className="mt-2 scroll-mt-20 rounded-[9px] bg-muted px-3 py-2 text-sm text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -363,7 +390,7 @@ export function OperatorAlertsSection() {
                     alert={group.alerts[0]}
                     now={now}
                     openRefundIds={openRefundIds}
-                    linkedId={linkedId}
+                    linked={linked}
                   />
                 ) : (
                   <AlertGroupRow
@@ -371,7 +398,7 @@ export function OperatorAlertsSection() {
                     group={group}
                     now={now}
                     openRefundIds={openRefundIds}
-                    linkedId={linkedId}
+                    linked={linked}
                   />
                 )
               )}

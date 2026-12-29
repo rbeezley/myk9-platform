@@ -58,6 +58,9 @@ async function mockReads(page: Page, alerts: ReturnType<typeof alertRow>[]) {
     )
   );
   await page.route('**/rest/v1/operator_alerts**', route => route.fulfill(json(alerts)));
+  // Staging's own tickets and requests sort by age and would push the fixtures down.
+  await page.route('**/rest/v1/support_tickets**', route => route.fulfill(json([])));
+  await page.route('**/rest/v1/role_requests**', route => route.fulfill(json([])));
 
   const dayStart = new Date(now - 12 * 3_600_000).toISOString();
   const day = nowIso.slice(0, 10);

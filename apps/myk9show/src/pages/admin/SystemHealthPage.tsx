@@ -184,10 +184,14 @@ function FreshnessBand({
 }
 
 /** Shown in the loading, error and loaded states: none of these depends on the health read. */
-function OperatorCards(props: ComponentProps<typeof PhoneAlertsCard>) {
+function OperatorCards({
+  revealLog,
+  pageSettled,
+  ...props
+}: ComponentProps<typeof PhoneAlertsCard> & ComponentProps<typeof OperatorAlertsSection>) {
   return (
     <>
-      <OperatorAlertsSection />
+      <OperatorAlertsSection revealLog={revealLog} pageSettled={pageSettled} />
       <PhoneAlertsCard {...props} />
       <WaitingForApprovalCard />
       <IncidentNoticeCard />
@@ -205,6 +209,7 @@ export default function SystemHealthPage() {
   const runHealthCheck = useRunSystemHealthCheck();
   // Above the layout branches: a cold open from a test alert's link keeps its result.
   const testConfirmation = useConfirmTestFromLink();
+  const [revealLog] = useState(() => new Set<string>());
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const clock = window.setInterval(() => setNow(Date.now()), 60_000);
@@ -233,6 +238,13 @@ export default function SystemHealthPage() {
     [summary]
   );
 
+  const operatorProps = {
+    now,
+    confirmation: testConfirmation,
+    revealLog,
+    pageSettled: !isLoading,
+  };
+
   if (isLoading) {
     return (
       <PageShell>
@@ -241,7 +253,7 @@ export default function SystemHealthPage() {
           {/* OperatorAlertsSection has its own query/loading/error states and
               must not disappear behind a snapshots-query outage (money-path
               alerts are unrelated to the daily health-job pipeline). */}
-          <OperatorCards now={now} confirmation={testConfirmation} />
+          <OperatorCards {...operatorProps} />
         </div>
       </PageShell>
     );
@@ -259,7 +271,7 @@ export default function SystemHealthPage() {
             }
             onRetry={() => void refetch()}
           />
-          <OperatorCards now={now} confirmation={testConfirmation} />
+          <OperatorCards {...operatorProps} />
         </div>
       </PageShell>
     );
@@ -438,7 +450,7 @@ export default function SystemHealthPage() {
           </div>
 
           <aside className="flex flex-col gap-[18px]">
-            <OperatorCards now={now} confirmation={testConfirmation} />
+            <OperatorCards {...operatorProps} />
             <QuerySpeedCard />
             <CoverageCard unprovableChecks={unprovableChecks} />
             <EnvironmentCard source={latest?.source ?? ''} migrationsDetail={migrationsDetail} />

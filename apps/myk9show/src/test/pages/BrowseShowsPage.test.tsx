@@ -834,6 +834,15 @@ describe('BrowseShowsPage - Tab Rendering Logic', () => {
       });
     });
 
+    it('opens on Browse All when a dog is being entered (MYK9-3730)', async () => {
+      renderWithProviders(<BrowseShowsPage />, { route: '/shows?dogId=dog-1' });
+
+      expect(await screen.findByRole('tab', { name: /browse all/i })).toHaveAttribute(
+        'aria-selected',
+        'true'
+      );
+    });
+
     it('has no Add Show button: it lives in the header Actions menu (MYK9-1490)', async () => {
       renderWithProviders(<BrowseShowsPage />);
 

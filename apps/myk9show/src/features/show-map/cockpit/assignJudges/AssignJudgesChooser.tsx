@@ -35,21 +35,17 @@ export function AssignJudgesChooser({
   /** What `onPick` is given for "Remove the judge". */
   removeValue: string;
   canRemove: boolean;
-  onPick: (judgeId: string) => void;
+  /** `null` drops the pick. */
+  onPick: (judgeId: string | null) => void;
   onAdd: (judgeId: string) => void;
 }) {
   const [adding, setAdding] = useState(false);
   const [query, setQuery] = useState('');
 
-  if (status !== 'ready') {
-    return (
-      <p className="text-sm text-muted-foreground" role="status">
-        {status === 'loading' ? 'Loading judges…' : "Judges can't load right now."}
-      </p>
-    );
-  }
+  // Removing a judge needs no judge list, so it stays offered when the list cannot load.
+  const listReady = status === 'ready';
 
-  if (adding) {
+  if (adding && listReady) {
     const found = others.filter(judge => judgeMatchesSearch(judge.name, judge.numbers, query));
     return (
       <div className="space-y-2">
@@ -99,7 +95,12 @@ export function AssignJudgesChooser({
         Judges on this show
       </p>
       <div className="max-h-40 overflow-y-auto sm:max-h-56">
-        {judges.map(judge => (
+        {!listReady && (
+          <p className="border-b px-4 py-2 text-sm text-muted-foreground" role="status">
+            {status === 'loading' ? 'Loading judges…' : "Judges can't load right now."}
+          </p>
+        )}
+        {(listReady ? judges : []).map(judge => (
           <button
             key={judge.id}
             type="button"
@@ -123,7 +124,7 @@ export function AssignJudgesChooser({
             </span>
           </button>
         ))}
-        {judges.length === 0 && (
+        {listReady && judges.length === 0 && (
           <p className="border-b px-4 py-2 text-sm text-muted-foreground">
             No judges on this show yet.
           </p>
@@ -142,14 +143,20 @@ export function AssignJudgesChooser({
           </button>
         )}
       </div>
-      <button
-        type="button"
-        className="flex min-h-11 w-full items-center gap-2 px-4 font-semibold text-primary"
-        onClick={() => setAdding(true)}
-      >
-        <Plus className="h-4 w-4" aria-hidden="true" />
-        Add another judge
-      </button>
+      {listReady && (
+        <button
+          type="button"
+          className="flex min-h-11 w-full items-center gap-2 px-4 font-semibold text-primary"
+          onClick={() => {
+            // The list the pick was made in is about to be hidden, so Assign must not keep it.
+            onPick(null);
+            setAdding(true);
+          }}
+        >
+          <Plus className="h-4 w-4" aria-hidden="true" />
+          Add another judge
+        </button>
+      )}
     </div>
   );
 }

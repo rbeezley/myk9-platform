@@ -1,5 +1,5 @@
 {
   "issue": "MYK9-3698",
-  "kb": 2,
-  "reason": "The hook that brings the judge list into view from Assign judges to classes. CI Build measured 13355.7 KB against the 13355.2 KB budget on a2122d05."
+  "kb": 9,
+  "reason": "The Assign judges slide-out panel (class list, judge chooser, data hooks), which replaces tick boxes on Show Desk. CI Build measured 13392.5 KB against the 13386.2 KB budget on 92bceb098."
 }

@@ -18,6 +18,11 @@ export interface FormValidation<T> {
    */
   setValue: (field: keyof T, value: unknown | ((previous: unknown) => unknown)) => void;
   setValues: (partial: Partial<T>) => void;
+  /**
+   * Put into the form a change that is already saved elsewhere: the same update to the field and
+   * to the baseline, so it is not counted as an unsaved edit.
+   */
+  markSaved: <K extends keyof T>(field: K, update: (previous: T[K]) => T[K]) => void;
   getError: (field: keyof T) => string | undefined;
   getFieldProps: (field: keyof T) => FormFieldInputProps;
   touchField: (field: keyof T) => void;
@@ -89,6 +94,12 @@ export function useFormValidation<T extends Record<string, unknown>>(
 
   const setValues = useCallback((partial: Partial<T>) => {
     setData(prev => ({ ...prev, ...partial }));
+  }, []);
+
+  const markSaved = useCallback(<K extends keyof T>(field: K, update: (previous: T[K]) => T[K]) => {
+    const baseline = initialDataRef.current;
+    initialDataRef.current = { ...baseline, [field]: update(baseline[field]) };
+    setData(prev => ({ ...prev, [field]: update(prev[field]) }));
   }, []);
 
   const getError = useCallback(
@@ -187,6 +198,7 @@ export function useFormValidation<T extends Record<string, unknown>>(
     errors,
     setValue,
     setValues,
+    markSaved,
     getError,
     getFieldProps,
     touchField,

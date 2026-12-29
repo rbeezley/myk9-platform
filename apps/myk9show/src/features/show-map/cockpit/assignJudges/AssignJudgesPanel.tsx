@@ -119,6 +119,8 @@ export function AssignJudgesPanel({
         toast.error('Could not add the judge to the show. Nothing was assigned.');
         return;
       }
+      const judgeName = assignment.availableJudges.find(option => option.id === choice)?.name;
+      request.onJudgeAdded?.({ judgeId: choice, judgeName: judgeName ?? '' });
     }
     const done = await judge.assign(
       targets.map(cls => ({ id: cls.id, trialId: cls.trialId, name: cls.name, locked: false })),

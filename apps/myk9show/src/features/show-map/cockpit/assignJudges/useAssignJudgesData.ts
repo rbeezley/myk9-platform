@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 
+import { normalizeJudgeId } from '@/components/classes/useClassJudgeAssignment';
 import { useSecretaryShowEntriesQuery } from '@/hooks/queries/useEntriesDatabase';
 import { useLaptopClassLifecycles } from '@/features/placements/useLaptopClassLifecycles';
 import { associateShowTrials } from '@/pages/secretary/associateShowTrials';
@@ -10,6 +11,7 @@ import {
 import { useShowDeskScheduleRead } from '@/pages/secretary/useShowDeskScheduleRead';
 
 import { lifecycleFor } from '../buildSecretaryCockpitSnapshot';
+import { buildCockpitClassLabelResolver } from '../secretaryCockpitClassLabel';
 import type { JudgeLockClass } from '../judgeView/useScheduleJudgeAssign';
 
 export interface AssignableClass extends JudgeLockClass {
@@ -41,7 +43,21 @@ export function useAssignJudgesData(showId: string) {
   const trials = useMemo<AssignableTrial[]>(() => {
     const tallies = tallyEntriesByClass(list);
     const seats = countSeatsByClass(list);
-    return associateShowTrials(schedule.trials, showId).map(trial => ({
+    const showTrials = associateShowTrials(schedule.trials, showId);
+    // Show Desk's class label over the whole show, so two Interior Advanced classes stay apart.
+    const identityOf = (trialId: string, cls: (typeof schedule.trialClasses)[string][number]) => ({
+      trialId,
+      name: cls.name ?? '',
+      element: cls.element ?? null,
+      level: cls.level ?? null,
+      section: cls.section === '-' ? null : (cls.section ?? null),
+    });
+    const labelOf = buildCockpitClassLabelResolver(
+      showTrials.flatMap(trial =>
+        (schedule.trialClasses[trial.id] ?? []).map(cls => identityOf(trial.id, cls))
+      )
+    );
+    return showTrials.map(trial => ({
       id: trial.id,
       date: trial.trialDate || '',
       number: trial.trialNumber || '',
@@ -52,11 +68,9 @@ export function useAssignJudgesData(showId: string) {
           return {
             id: cls.id,
             trialId: trial.id,
-            name: [cls.element, cls.level, cls.section === '-' ? '' : cls.section]
-              .filter(Boolean)
-              .join(' '),
-            judgeId: cls.judgeId || null,
-            judgeName: cls.judgeName || null,
+            name: labelOf(identityOf(trial.id, cls)),
+            judgeId: normalizeJudgeId(cls.judgeId),
+            judgeName: normalizeJudgeId(cls.judgeName),
             lifecycle: stored === 'cancelled' ? stored : (laptop.get(cls.id) ?? stored),
             actualStart: cls.actualStartTime ?? null,
             entryCount: known ? (tallies.get(cls.id)?.total ?? 0) : null,

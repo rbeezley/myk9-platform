@@ -17,6 +17,7 @@ const makeMockForm = (data: DogFormData): FormValidation<DogFormData> => ({
   data,
   errors: {},
   setValue: vi.fn(),
+  markSaved: vi.fn(),
   setValues: vi.fn(),
   getError: vi.fn().mockReturnValue(undefined),
   getFieldProps: vi

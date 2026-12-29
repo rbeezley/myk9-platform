@@ -11,7 +11,6 @@ function premium(edit: (p: GeneratedPremium) => void = () => {}): GeneratedPremi
   p.show.preEntryFee = 25;
   p.show.acceptChecks = true;
   p.show.juniorHandlerFee = 15;
-  p.show.dayOfFee = null;
   p.secretary.name = 'Sam Lee';
   p.secretary.mailingAddress = 'PO Box 9\nTopeka, KS';
   edit(p);
@@ -23,7 +22,7 @@ const terms = (p: GeneratedPremium) =>
 describe('mail-in details and junior handler fee (MYK9-3722)', () => {
   it('states the junior fee, the payee and where to mail', () => {
     expect(terms(premium())).toEqual({
-      'Junior Handler Fee': '$15 per entry',
+      'Junior Handler Fee': '$15 per entry, or the regular fee if that is lower.',
       'Entries by Mail':
         'Make checks payable to Topeka Kennel Club.\nMail entry forms and fees to:\nSam Lee\nPO Box 9\nTopeka, KS',
     });
@@ -44,35 +43,21 @@ describe('mail-in details and junior handler fee (MYK9-3722)', () => {
   it.each([
     ['unset', null],
     ['zero', 0],
-    ['not below the pre-entry fee', 25],
   ])('prints no junior fee when it is %s', (_, fee) => {
     expect(terms(premium(p => (p.show.juniorHandlerFee = fee)))).not.toHaveProperty(
       'Junior Handler Fee'
     );
   });
 
-  it('prints a junior fee that only undercuts a dearer class or the day-of fee', () => {
-    const dearClass = premium(p => {
-      p.show.juniorHandlerFee = 25;
-      p.trials = [
-        {
-          name: 'Trial 1',
-          date: '2026-05-01',
-          startTime: null,
-          eventNumber: null,
-          type: 'scent_work',
-          judges: [],
-          classes: [{ element: 'Buried', level: 'Novice', section: 'A', entryFee: 35 }],
-        },
-      ];
+  // It reads only the junior fee itself, so a draft that lacks class fees says the same.
+  it('states the same terms whatever the other prices are', () => {
+    const p = premium(q => {
+      q.show.juniorHandlerFee = 25;
+      q.show.preEntryFee = null;
     });
-    expect(terms(dearClass)['Junior Handler Fee']).toBe('$25 per entry');
-    const dayOf = premium(p => {
-      p.show.juniorHandlerFee = 25;
-      p.show.dayOfFee = 30;
-      p.show.acceptsDayOfEntries = true;
-    });
-    expect(terms(dayOf)['Junior Handler Fee']).toBe('$25 per entry');
+    expect(terms(p)['Junior Handler Fee']).toBe(
+      '$25 per entry, or the regular fee if that is lower.'
+    );
   });
 
   it('prints no junior fee on an ASCA premium', () => {

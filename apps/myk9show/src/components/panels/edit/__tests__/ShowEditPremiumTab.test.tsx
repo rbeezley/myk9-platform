@@ -81,6 +81,7 @@ import { buildPremiumFacts } from '@/features/premium/premiumFacts';
 import { formatPremiumClassLabel } from '@/features/premium/premiumClassLabel';
 import { buildTrialJudgeFacts } from '@/features/premium/premiumJudgeFacts';
 import { NEW_YEAR_SHOW } from '@/test/fixtures/recordingFeeCalendar';
+import { buildMailInTerms } from '@/features/premium/premiumMailInTerms';
 import type { GeneratedPremium } from '@/types/premium-types';
 import { generatedPremium as baseGeneratedPremium } from '@/features/premium/__tests__/fixtures/generatedPremium';
 import type { ShowTrial } from '@/types/show-types';
@@ -181,6 +182,10 @@ describe('ShowEditPremiumTab', () => {
 
     const draft = premiumEditorProps.at(-1)?.initialPremium as GeneratedPremium;
     expect(draft.show.juniorHandlerFee).toBe(10);
+    expect(buildMailInTerms(draft)).toContainEqual({
+      label: 'Junior Handler Fee',
+      text: '$10 per entry, or the regular fee if that is lower.',
+    });
   });
 
   it('names a class judge in the offline draft before the show list syncs (MYK9-3721)', () => {

@@ -24,8 +24,6 @@ export interface MyAtShowJudgeAssignmentsResult {
   error: Error | null;
   isLoading: boolean;
   retry: () => void;
-  /** Any assignment at this show, show-level ones (no class id) included. */
-  hasAssignments: boolean;
 }
 
 /**
@@ -184,7 +182,6 @@ export function useMyAtShowJudgeAssignments(
 
   return {
     assignedClassIds,
-    hasAssignments,
     isUnknown: identityUnresolved || assignmentsUnresolved,
     error: query.error instanceof Error ? query.error : replicationError,
     isLoading: identityLoading || (isApplicable && (query.isLoading || isWaitingForFirstSync)),

@@ -15,7 +15,8 @@ const mocks = vi.hoisted(() => ({
   roles: [] as string[],
   scopes: [] as unknown[],
   shows: [] as { id: string; clubId: string }[],
-  assignments: { hasAssignments: false, isUnknown: false, isLoading: false },
+  assignments: { assignedClassIds: new Set<string>(), isUnknown: false, isLoading: false },
+  showRead: { data: undefined as { id: string; clubId: string } | undefined, isLoading: false },
 }));
 
 vi.mock('@/hooks/useAuthContext', async importOriginal => ({
@@ -29,9 +30,9 @@ vi.mock('@/hooks/useAuthContext', async importOriginal => ({
 }));
 vi.mock('@/store/showStore', () => ({ useShowStore: () => ({ shows: mocks.shows }) }));
 vi.mock('@/hooks/queries/useShowsDatabase', () => ({
-  useShowQuery: () => ({
-    data: undefined,
-    isLoading: false,
+  useShowQuery: (id: string) => ({
+    data: id ? mocks.showRead.data : undefined,
+    isLoading: Boolean(id) && mocks.showRead.isLoading,
     isPlaceholderData: false,
     isError: false,
   }),
@@ -64,7 +65,8 @@ describe('useRingsideEffectiveRole: role at this show', () => {
     mocks.roles = [];
     mocks.scopes = [];
     mocks.shows = [{ id: SHOW, clubId: CLUB }];
-    mocks.assignments = { hasAssignments: false, isUnknown: false, isLoading: false };
+    mocks.assignments = { assignedClassIds: new Set(), isUnknown: false, isLoading: false };
+    mocks.showRead = { data: undefined, isLoading: false };
     useRingsideGrantStore.getState().clearGrant();
   });
 
@@ -89,7 +91,7 @@ describe('useRingsideEffectiveRole: role at this show', () => {
   it('makes a secretary elsewhere who is assigned here a judge', () => {
     mocks.roles = [UserRole.SECRETARY];
     mocks.scopes = [clubScope(UserRole.SECRETARY, 'club-elsewhere')];
-    mocks.assignments.hasAssignments = true;
+    mocks.assignments.assignedClassIds = new Set(['class-1']);
     const access = render();
     expect(access.ringsideRole).toBe('judge');
   });
@@ -114,5 +116,39 @@ describe('useRingsideEffectiveRole: role at this show', () => {
     mocks.scopes = [clubScope(UserRole.SECRETARY, CLUB)];
     mocks.shows = [];
     expect(render().ringsideRole).toBe('admin');
+  });
+
+  it('reads the show to scope a steward who opens it cold', () => {
+    mocks.roles = [UserRole.STEWARD];
+    mocks.scopes = [clubScope(UserRole.STEWARD, 'club-elsewhere')];
+    mocks.shows = [];
+    mocks.showRead.data = { id: SHOW, clubId: CLUB };
+    expect(render().ringsideRole).toBe('exhibitor');
+  });
+
+  it('gives no staff controls while the show is still being read', () => {
+    mocks.roles = [UserRole.SECRETARY];
+    mocks.scopes = [clubScope(UserRole.SECRETARY, 'club-elsewhere')];
+    mocks.shows = [];
+    mocks.showRead.isLoading = true;
+    const access = render();
+    expect(access.resolving).toBe(true);
+    expect(access.ringsideRole).toBeNull();
+    expect(access.hasPermission('canCheckInDogs')).toBe(false);
+  });
+
+  it('keeps a passcode grant while the show is still being read', () => {
+    mocks.roles = [UserRole.SECRETARY];
+    mocks.shows = [];
+    mocks.showRead.isLoading = true;
+    useRingsideGrantStore.getState().setGrant({ showId: SHOW, role: 'judge', source: 'passcode' });
+    expect(render().ringsideRole).toBe('judge');
+  });
+
+  it('keeps a judge who also stewards able to score when assignments are unknown', () => {
+    mocks.roles = [UserRole.JUDGE, UserRole.STEWARD];
+    mocks.scopes = [clubScope(UserRole.STEWARD, CLUB)];
+    mocks.assignments.isUnknown = true;
+    expect(render().hasPermission('canScore')).toBe(true);
   });
 });

@@ -31,60 +31,46 @@ export function useShowAccountRole(showId: string | undefined): ShowAccountRole 
   const accountRoles = getUserRoles();
   const accountRole = getPrimaryRole(accountRoles);
   const holdsJudgeRole = accountRoles.includes(UserRole.JUDGE);
-  const scope = useShowManageScope(showId);
+  // A steward cannot manage, but their grant is the club's, so the club is read for them too.
+  const scope = useShowManageScope(showId, {
+    alsoResolveClub: accountRoles.includes(UserRole.STEWARD),
+  });
   // Also looked up for non-judge staff: a secretary elsewhere can be assigned here.
   const assignments = useMyAtShowJudgeAssignments(showId, {
     anyAccount: accountRole !== UserRole.EXHIBITOR,
   });
 
-  const settled = (showRole: UserRole, isManager = false): ShowAccountRole => ({
-    showRole,
-    isManager,
-    holdsJudgeRole,
-    resolving: false,
-  });
+  const answer = (
+    showRole: UserRole,
+    { isManager = false, resolving = false } = {}
+  ): ShowAccountRole => ({ showRole, isManager, holdsJudgeRole, resolving });
 
-  if (accountRole === UserRole.EXHIBITOR) return settled(accountRole);
-  if (hasRole(UserRole.SITE_ADMIN)) return settled(UserRole.SITE_ADMIN, true);
+  if (accountRole === UserRole.EXHIBITOR) return answer(accountRole);
+  if (hasRole(UserRole.SITE_ADMIN)) return answer(UserRole.SITE_ADMIN, { isManager: true });
   if (scope.canManage) {
     const clubAdmin =
       hasRole(UserRole.CLUB_ADMIN) && hasClubAdminGrant(userWithRoles, { clubId: scope.clubId });
-    return settled(clubAdmin ? UserRole.CLUB_ADMIN : UserRole.SECRETARY, true);
-  }
-  if (assignments.hasAssignments) return settled(UserRole.JUDGE);
-
-  const hasStewardRole = accountRoles.includes(UserRole.STEWARD);
-  if (
-    hasStewardRole &&
-    (hasScopedShowRole(userWithRoles, UserRole.STEWARD, showId) ||
-      hasScopedClubRole(userWithRoles, UserRole.STEWARD, scope.clubId))
-  ) {
-    return settled(UserRole.STEWARD);
+    return answer(clubAdmin ? UserRole.CLUB_ADMIN : UserRole.SECRETARY, { isManager: true });
   }
 
   // Without the show's club, a club grant can be neither matched nor ruled out.
   const clubGrantRoles = [UserRole.SECRETARY, UserRole.CLUB_ADMIN, UserRole.STEWARD];
-  if (!scope.clubId && clubGrantRoles.some(role => accountRoles.includes(role))) {
-    return {
-      showRole: accountRole,
-      isManager: false,
-      holdsJudgeRole,
-      resolving: scope.status === 'resolving' || !showId,
-    };
-  }
+  const clubUnknown = !scope.clubId && clubGrantRoles.some(role => accountRoles.includes(role));
+  const resolving =
+    assignments.isLoading || (clubUnknown && (scope.status === 'resolving' || !showId));
 
+  // Judge before steward: a judge who also stewards must not lose scoring while
+  // their assignments are unread.
+  if (assignments.assignedClassIds.size > 0) return answer(UserRole.JUDGE);
   if (holdsJudgeRole && (assignments.isUnknown || assignments.isLoading)) {
-    return {
-      showRole: UserRole.JUDGE,
-      isManager: false,
-      holdsJudgeRole,
-      resolving: assignments.isLoading,
-    };
+    return answer(UserRole.JUDGE, { resolving });
   }
-  return {
-    showRole: UserRole.EXHIBITOR,
-    isManager: false,
-    holdsJudgeRole,
-    resolving: assignments.isLoading,
-  };
+  if (
+    accountRoles.includes(UserRole.STEWARD) &&
+    (hasScopedShowRole(userWithRoles, UserRole.STEWARD, showId) ||
+      hasScopedClubRole(userWithRoles, UserRole.STEWARD, scope.clubId))
+  ) {
+    return answer(UserRole.STEWARD, { resolving: assignments.isLoading });
+  }
+  return answer(clubUnknown ? accountRole : UserRole.EXHIBITOR, { resolving });
 }

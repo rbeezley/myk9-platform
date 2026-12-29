@@ -19,6 +19,7 @@ import type { Logger } from '../dependencies';
 import { REPLICATION_STORES } from './DatabaseManager';
 import { NOTIFY_DEBOUNCE_MS } from '../constants';
 import { resolveScopeStamp, type ScopeStampDirective } from './scopeStamp';
+import { openReplicaWindowChannel, type ReplicaWindowChannel } from './replicaWindowChannel';
 
 export interface ReplicatedTableSubscriptionOptions {
   /**
@@ -42,13 +43,21 @@ export class ReplicatedTableCacheManager<T extends { id: string }> {
   private listenerErrorCallbacks = new Map<(data: T[]) => void, (error: unknown) => void>();
   private notifyDebounceTimer: ReturnType<typeof setTimeout> | null = null;
   private hasNotifiedLeadingEdge: boolean = false;
+  private windowChannel: ReplicaWindowChannel;
 
   constructor(
     private tableName: string,
     private logger: Logger,
     private getDb: () => Promise<IDBPDatabase>,
     private getAllData: () => Promise<ReplicatedReadResult<T>>
-  ) {}
+  ) {
+    this.windowChannel = openReplicaWindowChannel(tableName, () => {
+      if (this.listeners.size === 0) return;
+      void this.notifyOwnWindow().catch(error => {
+        this.logger.error(`[${this.tableName}] Failed to notify listeners:`, error);
+      });
+    });
+  }
 
   // ========================================
   // CACHE STATISTICS
@@ -250,9 +259,15 @@ export class ReplicatedTableCacheManager<T extends { id: string }> {
   }
 
   /**
-   * Notify all listeners of data changes (leading-edge debounce)
+   * The stored rows changed here: tell the other windows, then this one's listeners.
    */
   async notifyListeners(): Promise<void> {
+    this.windowChannel.announce();
+    await this.notifyOwnWindow();
+  }
+
+  /** Leading-edge debounce. Never announces, so two windows cannot echo each other. */
+  private async notifyOwnWindow(): Promise<void> {
     if (!this.hasNotifiedLeadingEdge) {
       this.hasNotifiedLeadingEdge = true;
       await this.actuallyNotifyListeners();

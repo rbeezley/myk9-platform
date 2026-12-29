@@ -94,7 +94,7 @@ handle<GeneratePremiumPayload>(
       .select(
         `
         id, name, organization, start_date, end_date, location, venue_name, address, city, state, zip_code, ${SHOW_STYLE_COLUMN},
-        entry_open_date, entry_close_date, entry_open_time, entry_close_time, pre_entry_fee, day_of_show_fee,
+        entry_open_date, entry_close_date, entry_open_time, entry_close_time, pre_entry_fee, day_of_show_fee, junior_handler_fee,
         accept_check_payments, accept_cash_payments, max_total_entries, club_id, experience_published_content, accent_color, logo_url,
         allow_waitlist, allow_class_changes_after_close, accepts_day_of_entries, early_discount_ends_on, waitlist_limit, waitlist_close_date, waitlist_close_time,
         entry_method, draw_close_date, draw_close_time, draw_held_on, draw_held_time, draw_held_place,
@@ -291,6 +291,8 @@ handle<GeneratePremiumPayload>(
         dayOfFee: show.day_of_show_fee,
         acceptChecks: show.accept_check_payments,
         acceptCash: show.accept_cash_payments,
+        // MYK9-3722: the junior handler fee the premium states.
+        juniorHandlerFee: show.junior_handler_fee ?? null,
         // MYK9-2220: the total entry limit a UKC premium states.
         maxTotalEntries: show.max_total_entries ?? null,
         // MYK9-2231: the show's waitlist default and its after-close class-change setting.

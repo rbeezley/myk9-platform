@@ -4,6 +4,7 @@ import type { GeneratedPremium, PremiumStyle } from '@/types/premium-types';
 import { threeDayPremium, UNASSIGNED_CLASS_PREFIX } from './fixtures/threeDayPremium';
 import { getPremiumSportRules } from '@/features/registries';
 import { formatPremiumClassLabel } from '../premiumClassLabel';
+import { buildMailInTerms } from '../premiumMailInTerms';
 import { renderPremiumPages, type PdfPage } from './fixtures/renderRealPdf';
 
 // The app test setup swaps @react-pdf for plain DOM; this file needs the real layout engine so
@@ -46,6 +47,8 @@ function expectedFacts(p: GeneratedPremium): string[] {
     p.secretary.name ?? '',
     p.secretary.email ?? '',
     p.secretary.mailingAddress ?? '',
+    // MYK9-3722: the mail-in details and junior handler fee.
+    ...buildMailInTerms(p).map(term => term.text),
     p.officials.chairman?.name ?? '',
     p.officials.chairman?.email ?? '',
     p.officials.chairman?.mailingAddress ?? '',

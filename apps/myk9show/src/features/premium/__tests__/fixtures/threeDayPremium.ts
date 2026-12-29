@@ -60,6 +60,7 @@ export function threeDayPremium(
       preEntryFee: 25,
       dayOfFee: null,
       acceptChecks: true,
+      juniorHandlerFee: 15,
       acceptCash: false,
     },
     club: { name: 'Prairie Hills Kennel Club', logoUrl: null },

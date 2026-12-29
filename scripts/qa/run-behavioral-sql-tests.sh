@@ -62,6 +62,7 @@ TEST_FILES=(
   "$TEST_DIR/class_hide_count_gating_test.sql"
   "$TEST_DIR/class_status_auto_derivation_test.sql"
   "$TEST_DIR/myk9_3733_unpaid_offer_not_expected_test.sql"
+  "$TEST_DIR/myk9_3748_waitlisted_not_expected_test.sql"
   "$TEST_DIR/class_actual_times_from_scoring_test.sql"
   "$TEST_DIR/class_lifecycle_absent_parity_test.sql"
   "$TEST_DIR/checkout_confirmation_on_insert_test.sql"

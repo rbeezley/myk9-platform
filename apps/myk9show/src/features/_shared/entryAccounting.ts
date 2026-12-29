@@ -2,7 +2,7 @@ import {
   ACCOUNTED_RESULT_STATUSES,
   EXCLUDED_ENTRY_STATUSES,
   NON_RUNNING_ENTRY_STATUSES,
-  UNPAID_OFFER_STATUSES,
+  NOT_YET_IN_CLASS_STATUSES,
 } from '../../../../../supabase/functions/_shared/runOrder';
 import { isPendingEntryStatus } from './entryPendingStatus';
 
@@ -15,7 +15,7 @@ import { isPendingEntryStatus } from './entryPendingStatus';
  *
  *   expected  = entry_status NOT IN ('scratched','withdrawn','moved',
  *                                   'not_accepted','absent','pending-payment',
- *                                   'promotion-expired')
+ *                                   'promotion-expired','waitlisted')
  *               AND check_in_status IS DISTINCT FROM 'pulled'
  *   accounted = is_scored = true OR result_status IN ('absent','excused','disqualified',
  *                                                      'withdrawn')  -- MYK9-2770
@@ -79,9 +79,9 @@ export function isNonRunningEntry(entry: EntryAccountingFields): boolean {
   return NON_RUNNING_ENTRY_STATUSES.has(entryStatus);
 }
 
-/** True for a wait-list spot offered and not yet paid for (MYK9-3733). */
-export function isUnpaidOffer(entry: EntryAccountingFields): boolean {
-  return UNPAID_OFFER_STATUSES.has(
+/** True for an unpaid wait-list offer or a wait-listed entry (MYK9-3733, MYK9-3748). */
+export function isNotYetInClass(entry: EntryAccountingFields): boolean {
+  return NOT_YET_IN_CLASS_STATUSES.has(
     normalized(entry.entryStatus ?? entry.entry_status ?? entry.status)
   );
 }
@@ -94,7 +94,7 @@ export function isExpectedEntry(entry: EntryAccountingFields): boolean {
   const entryStatus = normalized(entry.entryStatus ?? entry.entry_status ?? entry.status);
   return (
     !EXCLUDED_ENTRY_STATUSES.has(entryStatus) &&
-    !UNPAID_OFFER_STATUSES.has(entryStatus) &&
+    !NOT_YET_IN_CLASS_STATUSES.has(entryStatus) &&
     checkInStatus !== 'pulled'
   );
 }

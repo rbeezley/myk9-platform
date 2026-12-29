@@ -333,6 +333,8 @@ function buildLocalPremiumDraft(
       dayOfFee: currencyToNumber(data.dayOfShowFee),
       acceptChecks: Boolean(data.acceptCheckPayments),
       acceptCash: Boolean(data.acceptCashPayments),
+      // MYK9-3722: the offline draft states the junior fee the form holds.
+      juniorHandlerFee: currencyToNumber(data.juniorHandlerFee ?? ''),
       maxTotalEntries: normalizeEntryLimit(data.maxTotalEntries),
       // MYK9-2290: the form's unsaved ASCA facts, so the offline draft prints what is typed.
       ascaSanctionStatus: asca.ascaSanctionStatus ?? null,

@@ -232,6 +232,7 @@ export function formatPhone(raw: string | null | undefined): string {
 }
 
 export { buildMonogram } from './premiumMonogram';
+import { buildMailInTerms } from './premiumMailInTerms';
 
 export { pickSupplementalFacts, type SupplementalFacts } from './premiumSupplementalFacts';
 import { pickSupplementalFacts } from './premiumSupplementalFacts';
@@ -426,12 +427,14 @@ export function buildPremiumFacts(
     recordingFee: premiumRecordingFeeText(data),
     entryLimit: premiumEntryLimitText(data),
     classChanges: premiumClassChangeText(show),
-    // MYK9-2290: ASCA-only facts. A show switched to another registry keeps its hidden values
-    // (the editor never wipes them) but they never print on that registry's premium.
-    showTerms:
-      data.org === 'ASCA'
+    showTerms: [
+      ...buildMailInTerms(data),
+      // MYK9-2290: ASCA-only facts. A show switched to another registry keeps its hidden values
+      // (the editor never wipes them) but they never print on that registry's premium.
+      ...(data.org === 'ASCA'
         ? [...buildShowTermFacts(show), ...buildClubTermFacts(data.supplemental)]
-        : [],
+        : []),
+    ],
     withdrawalPolicy: buildWithdrawalPolicyFact(show.withdrawal),
     scoutingStatement: buildScoutingStatementFact(registry),
     sportRules: getPremiumSportRules(registry).map(rule => ({ ...rule })),

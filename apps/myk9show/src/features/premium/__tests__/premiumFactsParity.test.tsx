@@ -502,7 +502,7 @@ describe('premium PDF prints the official mailing addresses (MYK9-2065)', () => 
   });
 });
 
-describe('no style says mail-in entries are accepted (MYK9-2065)', () => {
+describe('mail-in wording needs more than an address (MYK9-2065, MYK9-3722)', () => {
   const ADDRESS = 'PO Box 9, Broken Arrow, OK 74012';
 
   it.each(ALL_STYLES)(
@@ -516,6 +516,8 @@ describe('no style says mail-in entries are accepted (MYK9-2065)', () => {
           secretary: { ...premium.secretary, mailingAddress: ADDRESS },
         });
         expect(text).toContain(ADDRESS);
+        // MYK9-3722: mail instructions need a way to pay by mail, never an address alone.
+        expect(text.includes('Mail entry forms')).toBe(acceptChecks);
         expect(text).not.toMatch(/Mail-in entries|Alternate methods:\s*\n?Mail/i);
         expect(text).not.toMatch(/^Mail: /m);
       }

@@ -44,6 +44,8 @@ const generatedPremiumSchema = z.object({
     dayOfFee: nullableAmount,
     acceptChecks: z.boolean(),
     acceptCash: z.boolean(),
+    // MYK9-3722: optional, so an older premium parses and zod keeps it on a new one.
+    juniorHandlerFee: nullableAmount.optional(),
     // MYK9-2220: optional so older premiums parse; without it zod would strip the limit.
     maxTotalEntries: nullableAmount.optional(),
     // MYK9-2231: optional and nullable, so an older premium parses and zod keeps them.

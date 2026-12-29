@@ -37,6 +37,12 @@ import {
   useOperatorAlerts,
   useResolveOperatorAlert,
 } from '@/features/admin-system-health/useOperatorAlerts';
+import {
+  ALERTS_SECTION_ID,
+  revealElement,
+  useLinkedAlert,
+  type LinkedAlertState,
+} from '@/features/admin-system-health/useLinkedAlert';
 import type { OperatorAlert } from '@/features/admin-system-health/operatorAlertsTypes';
 import { OperatorAlertDetail } from './OperatorAlertDetail';
 import { OperatorAlertPageLine } from './SystemHealth/OperatorAlertPageLine';
@@ -130,18 +136,37 @@ function AlertIdentity({ alert }: { alert: OperatorAlert }) {
   );
 }
 
+/** Props that make one alert the place a dashboard link lands. */
+function linkedProps(isLinked: boolean) {
+  if (!isLinked) return {};
+  return { ref: revealElement, tabIndex: -1, 'aria-current': true as const };
+}
+
+const LINKED_CLASS =
+  'scroll-mt-20 focus:outline-none aria-[current=true]:rounded-[9px] aria-[current=true]:bg-muted aria-[current=true]:px-2 aria-[current=true]:ring-2 aria-[current=true]:ring-ring';
+
+const LINK_NOTICE: Partial<Record<LinkedAlertState, string>> = {
+  cleared: 'The alert you opened has already been cleared.',
+  'waiting-for-you': 'The alert you opened is a refund listed under Waiting for you.',
+};
+
 /** A type that occurred once: no occurrence count or grouping expander. */
 function AlertRow({
   alert,
   now,
   openRefundIds,
+  linkedId,
 }: {
   alert: OperatorAlert;
   now: number;
   openRefundIds: OpenRefundIds;
+  linkedId: string | null;
 }) {
   return (
-    <div className="border-b border-border py-3 last:border-b-0">
+    <div
+      className={cn('border-b border-border py-3 last:border-b-0', LINKED_CLASS)}
+      {...linkedProps(alert.id === linkedId)}
+    >
       <AlertIdentity alert={alert} />
       <p className="mt-1 font-medium">{alert.title}</p>
       <OperatorAlertDetail detail={alert.detail} />
@@ -160,13 +185,18 @@ function OccurrenceRow({
   alert,
   now,
   openRefundIds,
+  linkedId,
 }: {
   alert: OperatorAlert;
   now: number;
   openRefundIds: OpenRefundIds;
+  linkedId: string | null;
 }) {
   return (
-    <div className="border-t border-border py-2.5 pl-3">
+    <div
+      className={cn('border-t border-border py-2.5 pl-3', LINKED_CLASS)}
+      {...linkedProps(alert.id === linkedId)}
+    >
       <OperatorAlertDetail detail={alert.detail} />
       <OperatorAlertPageLine page={alert.page} now={now} />
       <AlertActions alert={alert} now={now} openRefundIds={openRefundIds} />
@@ -184,12 +214,21 @@ function AlertGroupRow({
   group,
   now,
   openRefundIds,
+  linkedId,
 }: {
   group: AlertGroup;
   now: number;
   openRefundIds: OpenRefundIds;
+  linkedId: string | null;
 }) {
-  const [isOpen, setIsOpen] = useState(false);
+  const holdsLinked = group.alerts.some(alert => alert.id === linkedId);
+  const [isOpen, setIsOpen] = useState(holdsLinked);
+  // The link can resolve after the group is already on screen.
+  const [openedFor, setOpenedFor] = useState(holdsLinked ? linkedId : null);
+  if (holdsLinked && openedFor !== linkedId) {
+    setOpenedFor(linkedId);
+    setIsOpen(true);
+  }
   const count = group.alerts.length;
   const panelId = `alert-group-${group.key.replace(/[^a-zA-Z0-9]+/g, '-')}`;
   const newest = group.alerts[0];
@@ -226,7 +265,13 @@ function AlertGroupRow({
       {isOpen && (
         <div id={panelId} className="mt-1">
           {group.alerts.map(alert => (
-            <OccurrenceRow key={alert.id} alert={alert} now={now} openRefundIds={openRefundIds} />
+            <OccurrenceRow
+              key={alert.id}
+              alert={alert}
+              now={now}
+              openRefundIds={openRefundIds}
+              linkedId={linkedId}
+            />
           ))}
         </div>
       )}
@@ -235,7 +280,7 @@ function AlertGroupRow({
 }
 
 export function OperatorAlertsSection() {
-  const { data, isLoading, error } = useOperatorAlerts();
+  const { data, isLoading, isFetching, error } = useOperatorAlerts();
   // Ticks like the main board's clock: frozen-at-mount ages read "10 min ago"
   // an hour later, silently wrong next to rows that do advance.
   const [now, setNow] = useState(() => Date.now());
@@ -259,66 +304,95 @@ export function OperatorAlertsSection() {
     () => groups.reduce((total, group) => total + group.alerts.length, 0),
     [groups]
   );
+  const linked = useLinkedAlert({ alerts: data, groups, isFetching, isError: Boolean(error) });
+  const [shownFor, setShownFor] = useState<string | null>(null);
+  if (linked.groupIndex >= VISIBLE_GROUPS_CAP && shownFor !== linked.alertId) {
+    setShownFor(linked.alertId);
+    setShowAll(true);
+  }
   const visibleGroups = showAll ? groups : groups.slice(0, VISIBLE_GROUPS_CAP);
+  const linkedId = linked.state === 'listed' ? linked.alertId : null;
+  const notice = LINK_NOTICE[linked.state];
 
   return (
-    <BoardCard>
-      <Eyebrow>Unresolved alerts</Eyebrow>
-      {!isLoading && !error && leftOut > 0 && (
-        <p className="mt-1 text-xs text-muted-foreground" data-testid="alerts-count-line">
-          {unresolvedNotCounting(listedCount, leftOut)}.
-        </p>
-      )}
-      <div className="mt-2">
-        {isLoading ? (
-          <div role="status" aria-label="Loading unresolved alerts" className="space-y-2">
-            <Skeleton className="h-12 rounded-md" />
-            <Skeleton className="h-12 rounded-md" />
-          </div>
-        ) : error ? (
-          <Alert variant="destructive" className="bg-destructive/10">
-            <AlertTriangle className="h-5 w-5" aria-hidden="true" />
-            <AlertTitle>Couldn&rsquo;t load alerts</AlertTitle>
-            <AlertDescription>
-              The alerts read failed. Confirm you have site-admin access and try again.
-            </AlertDescription>
-          </Alert>
-        ) : groups.length > 0 ? (
-          <div>
-            {visibleGroups.map(group =>
-              group.alerts.length === 1 ? (
-                <AlertRow
-                  key={group.key}
-                  alert={group.alerts[0]}
-                  now={now}
-                  openRefundIds={openRefundIds}
-                />
-              ) : (
-                <AlertGroupRow
-                  key={group.key}
-                  group={group}
-                  now={now}
-                  openRefundIds={openRefundIds}
-                />
-              )
-            )}
-            {groups.length > VISIBLE_GROUPS_CAP && (
-              <Button
-                variant="ghost"
-                className="mt-2 w-full"
-                onClick={() => setShowAll(current => !current)}
-              >
-                {showAll ? 'Show fewer' : `Show all ${groups.length} alert types`}
-              </Button>
-            )}
-          </div>
-        ) : (
-          <p className="flex items-center gap-2 py-6 text-center text-sm text-muted-foreground">
-            <CheckCircle2 className="h-4 w-4 text-success" aria-hidden="true" />
-            No unresolved alerts.
+    <div
+      id={ALERTS_SECTION_ID}
+      // Remounted when the read settles, so a jump made on the skeleton is redone.
+      key={isLoading ? 'loading' : 'read'}
+      ref={linked.revealSection ? revealElement : undefined}
+      tabIndex={-1}
+      className="scroll-mt-20 focus:outline-none"
+    >
+      <BoardCard>
+        <Eyebrow as="h2">Unresolved alerts</Eyebrow>
+        {notice && (
+          <p
+            ref={revealElement}
+            tabIndex={-1}
+            role="status"
+            className="mt-2 scroll-mt-20 rounded-[9px] bg-muted px-3 py-2 text-sm text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            {notice}
           </p>
         )}
-      </div>
-    </BoardCard>
+        {!isLoading && !error && leftOut > 0 && (
+          <p className="mt-1 text-xs text-muted-foreground" data-testid="alerts-count-line">
+            {unresolvedNotCounting(listedCount, leftOut)}.
+          </p>
+        )}
+        <div className="mt-2">
+          {isLoading ? (
+            <div role="status" aria-label="Loading unresolved alerts" className="space-y-2">
+              <Skeleton className="h-12 rounded-md" />
+              <Skeleton className="h-12 rounded-md" />
+            </div>
+          ) : error ? (
+            <Alert variant="destructive" className="bg-destructive/10">
+              <AlertTriangle className="h-5 w-5" aria-hidden="true" />
+              <AlertTitle>Couldn&rsquo;t load alerts</AlertTitle>
+              <AlertDescription>
+                The alerts read failed. Confirm you have site-admin access and try again.
+              </AlertDescription>
+            </Alert>
+          ) : groups.length > 0 ? (
+            <div>
+              {visibleGroups.map(group =>
+                group.alerts.length === 1 ? (
+                  <AlertRow
+                    key={group.key}
+                    alert={group.alerts[0]}
+                    now={now}
+                    openRefundIds={openRefundIds}
+                    linkedId={linkedId}
+                  />
+                ) : (
+                  <AlertGroupRow
+                    key={group.key}
+                    group={group}
+                    now={now}
+                    openRefundIds={openRefundIds}
+                    linkedId={linkedId}
+                  />
+                )
+              )}
+              {groups.length > VISIBLE_GROUPS_CAP && (
+                <Button
+                  variant="ghost"
+                  className="mt-2 w-full"
+                  onClick={() => setShowAll(current => !current)}
+                >
+                  {showAll ? 'Show fewer' : `Show all ${groups.length} alert types`}
+                </Button>
+              )}
+            </div>
+          ) : (
+            <p className="flex items-center gap-2 py-6 text-center text-sm text-muted-foreground">
+              <CheckCircle2 className="h-4 w-4 text-success" aria-hidden="true" />
+              No unresolved alerts.
+            </p>
+          )}
+        </div>
+      </BoardCard>
+    </div>
   );
 }

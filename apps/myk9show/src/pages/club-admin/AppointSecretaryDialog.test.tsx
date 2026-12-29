@@ -79,6 +79,9 @@ describe('AppointSecretaryDialog', () => {
     expect(row).toBeDisabled();
     expect(screen.getByRole('button', { name: /Johnson, Katherine/ })).toBeEnabled();
 
+    // Ada is in the directory too: that copy must not be offered as a second, selectable row.
+    expect(screen.queryByRole('button', { name: /Lovelace, Ada/ })).toBeNull();
+
     await user.click(row);
     expect(screen.getByRole('button', { name: /^appoint$/i })).toBeDisabled();
     expect(appointed).toEqual([]);
@@ -124,7 +127,10 @@ describe('AppointSecretaryDialog', () => {
         open
         onClose={() => {}}
         onAppoint={() => {}}
-        people={many}
+        people={[
+          ...many,
+          { id: 'p-sec', firstName: 'Ada', lastName: 'Lovelace', email: 'ada@example.com' } as User,
+        ]}
         appointed={[secretary('p-sec', 'Ada Lovelace', 'ada@example.com')]}
         isSaving={false}
       />

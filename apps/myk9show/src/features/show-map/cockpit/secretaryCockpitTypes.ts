@@ -1,4 +1,4 @@
-import type { SecretaryCockpitClassEntry } from './cockpitClassEntries';
+import type { HeldClassEntry, SecretaryCockpitClassEntry } from './cockpitClassEntries';
 import type { ScheduleCardStatus } from './scheduleCardStatus';
 
 export type EvidenceKind = 'recorded' | 'computed' | 'staff-confirmed' | 'unknown';
@@ -143,6 +143,8 @@ export interface SecretaryCockpitClass {
   entriesHidden?: number | undefined;
   /** Entries held for a registration number: counted in the class's entries, off the run list. */
   entriesHeld?: number | undefined;
+  /** Those entries, so the class panel can name them (MYK9-3732). */
+  heldEntries?: readonly HeldClassEntry[] | undefined;
   /** Entry rows off the run list (moved out, not accepted): in the tree, never counted. */
   entriesFiltered?: number | undefined;
   trialId: string;
@@ -293,6 +295,7 @@ export interface FocusedClassModel extends Omit<ScheduledClassModel, 'filterFact
   entries: readonly SecretaryCockpitClassEntry[];
   entriesHidden: number;
   entriesHeld: number;
+  heldEntries?: readonly HeldClassEntry[] | undefined;
   entriesFiltered: number;
   actualStart: EvidenceValue<string>;
   actualFinish: EvidenceValue<string>;

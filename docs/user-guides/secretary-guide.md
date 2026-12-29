@@ -274,6 +274,10 @@ Look at the address and phone on the card before you choose. If you add the same
 > supply a number, choose **Pull / Withdraw** to open the entry and decide. Nothing is
 > pulled or withdrawn for you, even on show day.
 >
+> A held dog also keeps its class from finishing, so no placements appear. The class
+> on **Show Desk** names the dog above the entries: add its number from there, or mark
+> it absent if it did not run. Marking it absent needs no number.
+>
 > At the ring, a held dog keeps its place in the run order but shows **Registration number needed** with the line
 > _See the secretary_, and it cannot be scored until the number is added.
 >

@@ -13,6 +13,9 @@ import { transitionToCompleted } from '@/utils/checkInTransitions';
 import { dayOfDogLabel, markedAbsentMessage } from '../dayOfMessages';
 import type { SecretaryCockpitClassEntry } from './cockpitClassEntries';
 
+/** What Mark absent needs to know about a dog. */
+type AbsentTarget = Pick<SecretaryCockpitClassEntry, 'entryId' | 'armband' | 'dogName' | 'state'>;
+
 /**
  * Mark absent from the entries table (MYK9-1873, MYK9-1940). Absent is a RESULT, not a check-in
  * status: this submits the same `ABSENT_SCORE` Ringside's held-entry notice does, through the
@@ -28,16 +31,12 @@ export function useMarkEntryAbsent({
   classId: string;
   className: string;
   onRefreshEntries?: (() => void | Promise<void>) | undefined;
-}): { request: (entry: SecretaryCockpitClassEntry) => void } {
+}): { request: (entry: AbsentTarget) => void } {
   const { submitScoreOptimistically } = useOptimisticScoring();
 
   // `absentStamp` is the score timestamp this Absent wrote. Undo clears only while the replica row
   // still carries it, so a score recorded after the Absent (or a later Absent) is never erased.
-  const undo = async (
-    entry: SecretaryCockpitClassEntry,
-    label: string,
-    absentStamp: string | null
-  ) => {
+  const undo = async (entry: AbsentTarget, label: string, absentStamp: string | null) => {
     try {
       const cleared = await clearEntryScore(entry.entryId, absentStamp);
       if (!cleared) {
@@ -50,7 +49,7 @@ export function useMarkEntryAbsent({
     }
   };
 
-  const request = async (entry: SecretaryCockpitClassEntry) => {
+  const request = async (entry: AbsentTarget) => {
     const label = dayOfDogLabel(entry);
     // The table's row can trail a score saved on another device. Re-read the replica (the store
     // the score write goes to) so an absent never overwrites a real result.

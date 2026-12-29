@@ -5,7 +5,7 @@ import {
   classEntriesForClass,
   countClassEntries,
   hiddenEntryCount,
-  heldEntryCount,
+  heldClassEntries,
   filteredEntryCount,
   entriesEmptyReason,
   runQueuePreview,
@@ -340,15 +340,39 @@ describe('classEntriesForClass', () => {
       entryRow('Free', {}),
     ]);
     expect(rows.map(row => row.dogName)).toEqual(['Free']);
-    expect(heldEntryCount('class-1', tree)).toBe(2);
-    expect(heldEntryCount('nope', tree)).toBe(0);
+    expect(heldClassEntries('class-1', tree)).toHaveLength(2);
+    expect(heldClassEntries('nope', tree)).toHaveLength(0);
+  });
+
+  it('names the held dogs and says which still hold the class open (MYK9-3732)', () => {
+    const held = { awaiting_registration_number: true };
+    const { tree } = rowsFor([
+      entryRow('Waiting', held),
+      entryRow('Gone', { ...held, result_status: 'absent', is_scored: true }),
+      entryRow('Pulled', { ...held, check_in_status: 'pulled' }),
+      entryRow('Free', {}),
+    ]);
+    expect(
+      heldClassEntries('class-1', tree).map(({ dogName, holdsClassOpen, markedAbsent }) => [
+        dogName,
+        holdsClassOpen,
+        markedAbsent,
+      ])
+    ).toEqual(
+      expect.arrayContaining([
+        ['Waiting', true, false],
+        ['Gone', false, true],
+        ['Pulled', false, false],
+      ])
+    );
+    expect(heldClassEntries('class-1', tree)).toHaveLength(3);
   });
 
   it.each(['moved', 'not_accepted'])('counts a %s entry as filtered, not held', status => {
     const { tree, rows } = rowsFor([entryRow('Gone', { entry_status: status })]);
     expect(rows).toEqual([]);
     expect(filteredEntryCount('class-1', tree)).toBe(1);
-    expect(heldEntryCount('class-1', tree)).toBe(0);
+    expect(heldClassEntries('class-1', tree)).toHaveLength(0);
   });
 
   it.each(['withdrawn', 'scratched', 'absent'])(

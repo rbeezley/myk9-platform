@@ -108,7 +108,7 @@ describe('pre-show reports leave out withdrawn, pulled and moved entries (MYK9-2
   it('Trial Secretary Report counts the moved entry once and keeps withdrawals at closing', () => {
     render(<TrialSecretaryReport {...props} />);
     // 6 rows minus the superseded half of Ranger's move; Rosie and Ollie still count at closing.
-    expect(screen.getByText('Total # of Entries at closing:').nextSibling).toHaveTextContent('5');
+    expect(screen.getByText(/Total # of Entries at closing/).nextSibling).toHaveTextContent('5');
   });
 
   it('Transfer Form renders no page for a withdrawn or moved entry or an empty class', () => {

@@ -90,17 +90,17 @@ export function useLinkedAlert({
   const settled = pageSettled && !isLoading;
   const link = `${alertId ?? ''}${hash}`;
 
-  const useRevealOnce = (target: 'alert' | 'notice' | 'section') =>
-    useCallback(
-      (element: HTMLElement | null) => {
-        const key = `${target}:${link}`;
-        if (!element || log.has(key)) return;
-        revealElement(element);
-        // A jump made while still loading is redone once things stop moving.
-        if (settled) log.add(key);
-      },
-      [target, link, settled, log]
-    );
+  // One jump per link, whichever of the alert, notice or list it lands on: a later
+  // failed or recovered poll changes the target and must not move the admin again.
+  const reveal = useCallback(
+    (element: HTMLElement | null) => {
+      if (!element || log.has(link)) return;
+      revealElement(element);
+      // A jump made while still loading is redone once things stop moving.
+      if (settled) log.add(link);
+    },
+    [link, settled, log]
+  );
 
   return {
     alertId,
@@ -108,8 +108,6 @@ export function useLinkedAlert({
     state,
     /** The list itself was asked for, or is the only thing left to show. */
     revealSection: hash === `#${ALERTS_SECTION_ID}` || state === 'unknown',
-    revealAlert: useRevealOnce('alert'),
-    revealNotice: useRevealOnce('notice'),
-    revealList: useRevealOnce('section'),
+    reveal,
   };
 }

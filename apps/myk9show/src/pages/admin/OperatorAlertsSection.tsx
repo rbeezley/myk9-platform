@@ -322,9 +322,7 @@ export function OperatorAlertsSection({
     groupIndex,
     state: linkState,
     revealSection,
-    revealAlert,
-    revealNotice,
-    revealList,
+    reveal,
   } = useLinkedAlert({
     alerts: data,
     groups,
@@ -340,13 +338,13 @@ export function OperatorAlertsSection({
     setShowAll(true);
   }
   const visibleGroups = showAll ? groups : groups.slice(0, VISIBLE_GROUPS_CAP);
-  const linked = { id: linkState === 'listed' ? alertId : null, reveal: revealAlert };
+  const linked = { id: linkState === 'listed' ? alertId : null, reveal };
   const notice = LINK_NOTICE[linkState];
 
   return (
     <div
       id={ALERTS_SECTION_ID}
-      ref={revealSection ? revealList : undefined}
+      ref={revealSection ? reveal : undefined}
       tabIndex={-1}
       className="scroll-mt-20 focus:outline-none"
     >
@@ -354,7 +352,7 @@ export function OperatorAlertsSection({
         <Eyebrow as="h2">Unresolved alerts</Eyebrow>
         {notice && (
           <p
-            ref={revealNotice}
+            ref={reveal}
             tabIndex={-1}
             role="status"
             className="mt-2 scroll-mt-20 rounded-[9px] bg-muted px-3 py-2 text-sm text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"

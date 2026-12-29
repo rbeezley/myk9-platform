@@ -158,4 +158,14 @@ describe('OperatorAlertsSection opened from a dashboard link (MYK9-3743)', () =>
 
     expect(scrolled).toHaveLength(1);
   });
+
+  it('does not jump to the section when a refresh fails after the alert was reached', () => {
+    mockAlerts([alert('a')]);
+    const { rerender } = open('/admin/health?alert=a');
+
+    mockAlerts([alert('a')], { error: new Error('offline') });
+    rerender(<OperatorAlertsSection />);
+
+    expect(scrolled).toHaveLength(1);
+  });
 });

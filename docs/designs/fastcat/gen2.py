@@ -64,9 +64,9 @@ tw = tail + head("Timer table","Heartland Fast CAT · Saturday, Test 1", blocks 
 (out/"timer-warning.html").write_text(page(tw,1180,820))
 
 def fix(arm, dog, line, extra):
-    return f'<div class="row" style="height:auto;padding:14px"><div class="arm">{arm}</div><div class="grow"><div class="dog">{dog}</div><div class="who">{line}</div><div class="who">{extra}</div></div><div class="btn">Record who checked it</div><div class="btn">Leave out of AKC results</div></div>'
+    return f'<div class="row" style="height:auto;padding:14px"><div class="arm">{arm}</div><div class="grow"><div class="dog">{dog}</div><div class="who">{line}</div><div class="who">{extra}</div></div><div class="btn">Record who checked it</div><div class="btn">Send with a note</div><div class="btn">Leave out</div></div>'
 fl = EXTRA + head("Needs Attention","Heartland Fast CAT", chip("2 to fix before AKC results","amber")) + f"""<div style="padding:22px 40px">
-<h1 style="margin-bottom:4px">Ran without a roll call pass</h1><div class="sub" style="margin-bottom:16px">Ask the inspection committee whether each dog was checked before it ran.</div>
+<h1 style="margin-bottom:4px">Ran without a roll call pass</h1><div class="sub" style="margin-bottom:16px">Ask the inspection committee whether each dog was checked before it ran. If nobody checked it, send the run to AKC with a note saying so, or leave it out.</div>
 {fix(17,"Tango","Border Collie · Eva Torres · Test 1, Block 2","Ran 9.86 s, saved at the timer table 10:24 AM")}
 {fix(36,"Scout","Australian Shepherd · Dana Whitcomb · Test 1, Block 1","Ran 8.02 s, saved at the timer table 9:12 AM")}
 <div class="lab" style="margin-top:28px">Refunds waiting for your approval · 1</div>

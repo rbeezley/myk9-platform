@@ -545,4 +545,71 @@ describe('EntryPanel', () => {
       expect(onSave).toHaveBeenCalledWith('NQ', '', 2, 'Incorrect Call');
     });
   });
+
+  // MYK9-3761: an open panel must not save its old values over a score that arrived since.
+  describe('when the saved score changes while the panel is open', () => {
+    const scored = (time: number) =>
+      makeEntry({
+        isScored: true,
+        status: 'scored',
+        result: { time, faults: 0, qualification: 'Qualified' },
+      });
+    const panel = (entry: ScoringEntry, onSave = vi.fn()) => (
+      <EntryPanel
+        entry={entry}
+        settings={DEFAULT_SESSION_SETTINGS}
+        onSave={onSave}
+        onSaveAndNext={vi.fn()}
+        onClose={vi.fn()}
+        isSaving={false}
+      />
+    );
+
+    it('shows the newer score when nothing was typed', () => {
+      const { rerender } = render(panel(scored(20000)));
+      rerender(panel(scored(30000)));
+      expect(screen.getByRole('textbox')).toHaveValue('0:30.00');
+      expect(screen.getByRole('status')).toHaveTextContent(/changed on another device/i);
+    });
+
+    it('holds Save until the person chooses, when something was typed', async () => {
+      const user = userEvent.setup();
+      const onSave = vi.fn();
+      const { rerender } = render(panel(scored(20000), onSave));
+      await user.click(screen.getByRole('button', { name: '+' }));
+      rerender(panel(scored(30000), onSave));
+      expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+      await user.click(screen.getByRole('button', { name: 'Keep what I typed' }));
+      await user.click(screen.getByRole('button', { name: 'Save' }));
+      expect(onSave).toHaveBeenCalledWith('Q', '0:20.00', 1, undefined);
+    });
+
+    it('can take the newer score over what was typed', async () => {
+      const user = userEvent.setup();
+      const { rerender } = render(panel(scored(20000)));
+      await user.click(screen.getByRole('button', { name: '+' }));
+      rerender(panel(scored(30000)));
+      await user.click(screen.getByRole('button', { name: 'Show the newer score' }));
+      expect(screen.getByRole('textbox')).toHaveValue('0:30.00');
+      expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled();
+    });
+
+    it('says nothing when the change is the panel’s own save', async () => {
+      const user = userEvent.setup();
+      const { rerender } = render(panel(scored(20000)));
+      await user.click(screen.getByRole('button', { name: '+' }));
+      await user.click(screen.getByRole('button', { name: 'Save' }));
+      rerender(
+        panel(
+          makeEntry({
+            isScored: true,
+            status: 'scored',
+            result: { time: 20000, faults: 1, qualification: 'Qualified' },
+          })
+        )
+      );
+      expect(screen.queryByRole('status')).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled();
+    });
+  });
 });

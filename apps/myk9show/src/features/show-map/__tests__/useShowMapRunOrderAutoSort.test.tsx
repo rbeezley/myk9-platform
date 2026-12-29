@@ -15,7 +15,8 @@ import { createTestQueryClient } from '@/test/utils/testUtils';
 import { useShowMapRunOrderAutoSort } from '../useShowMapRunOrderAutoSort';
 import type { ReplicatedEntry } from '@/services/replication/ReplicatedEntriesTable';
 
-const { getEntriesByClassMock, updateEntryMock } = vi.hoisted(() => ({
+const { getEntriesByClassMock, updateEntryMock, batch } = vi.hoisted(() => ({
+  batch: { open: false },
   getEntriesByClassMock: vi.fn<(classId: string) => Promise<ReplicatedEntry[]>>(),
   updateEntryMock:
     vi.fn<(id: string, updates: Partial<ReplicatedEntry>) => Promise<string | null>>(),
@@ -25,6 +26,14 @@ vi.mock('@/services/replication/ReplicatedEntriesTable', () => ({
   replicatedEntriesTable: {
     getEntriesByClass: getEntriesByClassMock,
     updateEntry: updateEntryMock,
+    writeAsOneChange: async <R,>(run: () => Promise<R>) => {
+      batch.open = true;
+      try {
+        return await run();
+      } finally {
+        batch.open = false;
+      }
+    },
   },
 }));
 
@@ -97,5 +106,29 @@ describe('useShowMapRunOrderAutoSort — Undo handles null priors', () => {
         { id: 'b', updates: { runOrder: undefined } },
       ])
     );
+  });
+});
+
+describe('useShowMapRunOrderAutoSort — one change notice per sort (MYK9-3727)', () => {
+  it('writes every dog of a sort, and of its Undo, as one change', async () => {
+    getEntriesByClassMock.mockResolvedValue([
+      entry({ id: 'a', armband: '30', runOrder: 1 }),
+      entry({ id: 'b', armband: '20', runOrder: 2 }),
+    ]);
+    const insideBatch: boolean[] = [];
+    updateEntryMock.mockImplementation(async () => {
+      insideBatch.push(batch.open);
+      return 'mutation-id';
+    });
+    const { result } = renderHook(() => useShowMapRunOrderAutoSort({ showId: 'show-1' }), {
+      wrapper: makeWrapper(),
+    });
+
+    act(() => result.current.autoSort({ classId: 'class-1', kind: 'armband-asc' }));
+    await waitFor(() => expect(result.current.lastAutoSort).not.toBeNull());
+    await waitFor(() => expect(result.current.isAutoSorting).toBe(false));
+    act(() => result.current.undoLastAutoSort());
+
+    await waitFor(() => expect(insideBatch).toEqual([true, true, true, true]));
   });
 });

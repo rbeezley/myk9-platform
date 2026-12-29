@@ -27,6 +27,7 @@
  */
 import { databaseManager, REPLICATION_STORES, type PendingMutation } from '@myk9/replication';
 import { RINGSIDE_RPC_FUNCTION } from './ringsideEntryRpc';
+import { shareNextRead } from './shareNextRead';
 import { isDeskPaymentMutation } from '@/features/payments/deskPayments/deskPaymentIds';
 import { replicatedEntriesTable } from './ReplicatedEntriesTable';
 import type { ReplicatedEntry } from './ReplicatedEntriesTable.mapper';
@@ -266,9 +267,13 @@ const readEntryRowOnDevice: ReadEntryRow = async entryId =>
   (await replicatedEntriesTable.getReplicatedRowIncludingOtherAccounts(entryId))?.data;
 
 /** This device's whole queue and dead letters, every account, in one read. Rejects on failure. */
-export async function readDeviceUnsentWork(
-  readEntry: ReadEntryRow = readEntryRowOnDevice
-): Promise<UnsentWork> {
+export function readDeviceUnsentWork(readEntry?: ReadEntryRow): Promise<UnsentWork> {
+  return readEntry ? readUnsentWork(readEntry) : readShared();
+}
+
+const readShared = shareNextRead(() => readUnsentWork(readEntryRowOnDevice));
+
+async function readUnsentWork(readEntry: ReadEntryRow): Promise<UnsentWork> {
   const db = await databaseManager.getDatabase('MutationManager');
   const tx = db.transaction(
     [REPLICATION_STORES.PENDING_MUTATIONS, REPLICATION_STORES.FAILED_MUTATIONS],

@@ -17,7 +17,9 @@ function wrapper({ children }: { children: ReactNode }) {
 }
 
 describe('useReminderPayoutStatuses', () => {
-  beforeEach(() => vi.clearAllMocks());
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
 
   it('answers for the ids it asked about', async () => {
     read.mockResolvedValue({ data: [{ id: 'p1', status: 'held' }], error: null });
@@ -27,6 +29,22 @@ describe('useReminderPayoutStatuses', () => {
     expect(read).toHaveBeenCalledWith('id', ['p1', 'p2']);
     expect(result.current.payouts?.statuses.get('p1')).toBe('held');
     expect(result.current.payouts?.asked.has('p2')).toBe(true);
+  });
+
+  // A payout can be removed while the page stays open.
+  it('reads again every minute, like the alerts list', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      read.mockResolvedValue({ data: [], error: null });
+      renderHook(() => useReminderPayoutStatuses(['p1']), { wrapper });
+      await waitFor(() => expect(read).toHaveBeenCalledTimes(1));
+
+      await vi.advanceTimersByTimeAsync(60_000);
+
+      expect(read).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('answers unknown when the read fails', async () => {

@@ -23,7 +23,7 @@ vi.mock('@/features/payments/usePayoutApprovalActions', () => ({
 }));
 vi.mock('@/lib/networkUtils', () => ({ useOnlineStatus: () => true }));
 
-import { WaitingForYouBlock } from './WaitingForYouBlock';
+import { NOTHING_WAITING, WaitingForYouBlock } from './WaitingForYouBlock';
 
 function row(showId: string, payoutId: string): LedgerRow {
   return {
@@ -56,18 +56,23 @@ function row(showId: string, payoutId: string): LedgerRow {
   };
 }
 
-function open(payoutId: string) {
+function open(
+  payoutId: string,
+  rows: LedgerRow[] = [row('s1', 'payout-one'), row('s2', 'payout-two')]
+) {
+  const onRetry = vi.fn();
   render(
     <WaitingForYouBlock
       ledger={{
-        rows: [row('s1', 'payout-one'), row('s2', 'payout-two')],
+        rows,
         isLoading: false,
         isError: false,
-        onRetry: vi.fn(),
+        onRetry,
       }}
     />,
     { initialRoute: `/admin/payouts?payout=${payoutId}#waiting-for-you` }
   );
+  return { onRetry };
 }
 
 describe('WaitingForYouBlock reminder link', () => {
@@ -111,6 +116,31 @@ describe('WaitingForYouBlock reminder link', () => {
     open('payout-old');
 
     expect(screen.getByRole('status')).toHaveTextContent('still needs you');
+  });
+
+  // The ledger can be five minutes old while the payout read is fresh.
+  it('never says nothing is waiting beside a payout that still needs you, and rereads', () => {
+    statuses.value = new Map([['payout-new', 'awaiting_approval']]);
+    const { onRetry } = open('payout-new', []);
+
+    expect(screen.queryByText(NOTHING_WAITING)).not.toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('still needs you');
+    expect(onRetry).toHaveBeenCalledTimes(1);
+  });
+
+  it('never says nothing is waiting while the linked payout is unchecked', () => {
+    statuses.known = false;
+    open('payout-new', []);
+
+    expect(screen.queryByText(NOTHING_WAITING)).not.toBeInTheDocument();
+  });
+
+  it('says nothing is waiting once the linked payout is known to be finished', () => {
+    statuses.value = new Map([['payout-new', 'completed']]);
+    const { onRetry } = open('payout-new', []);
+
+    expect(screen.getByText(NOTHING_WAITING)).toBeInTheDocument();
+    expect(onRetry).not.toHaveBeenCalled();
   });
 
   it('says it could not check rather than guess', () => {

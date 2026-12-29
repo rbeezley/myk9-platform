@@ -32,6 +32,8 @@ export function useReminderPayoutStatuses(ids: string[]): {
     // Under the ledger's key, so an approve or a hold rereads it too.
     queryKey: [...PAYOUT_LEDGER_QUERY_KEY, 'reminders', ids],
     enabled: ids.length > 0,
+    // As often as the alerts list, so a payout removed meanwhile is noticed.
+    refetchInterval: 60_000,
     queryFn: async () => {
       const { data: rows, error: readError } = await supabase
         .from('show_payouts')

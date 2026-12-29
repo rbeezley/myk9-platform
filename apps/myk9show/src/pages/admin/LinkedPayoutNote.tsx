@@ -2,16 +2,20 @@
  * Says why the payout a reminder link named is not one of the cards below
  * (MYK9-3745).
  */
-import { useMemo } from 'react';
 import { useOnlineStatus } from '@/lib/networkUtils';
-import { payoutNotWaitingReason } from '@/features/admin-system-health/payoutReminder';
-import { useReminderPayoutStatuses } from '@/features/admin-system-health/useReminderPayouts';
+import type { ReminderPayouts } from '@/features/admin-system-health/payoutReminder';
 
-export function LinkedPayoutNote({ payoutId }: { payoutId: string }) {
+export function LinkedPayoutNote({
+  payoutId,
+  payouts,
+  finishedReason,
+}: {
+  payoutId: string;
+  payouts: ReminderPayouts;
+  /** Why the payout needs nothing more; null while it does or may. */
+  finishedReason: string | null;
+}) {
   const online = useOnlineStatus();
-  const ids = useMemo(() => [payoutId], [payoutId]);
-  const { payouts, isLoading } = useReminderPayoutStatuses(ids);
-  if (isLoading) return null;
 
   let text: string;
   if (!payouts) {
@@ -19,12 +23,8 @@ export function LinkedPayoutNote({ payoutId }: { payoutId: string }) {
       ? 'We could not check the payout from your reminder.'
       : 'Offline. The payout from your reminder cannot be checked.';
   } else {
-    const status = payouts.statuses.get(payoutId);
-    // A held or approved payout stays in the list, so missing from it is not an answer.
-    const reason =
-      status === 'held' || status === 'approved' ? null : payoutNotWaitingReason(status);
-    text = reason
-      ? `From your reminder: ${reason}`
+    text = finishedReason
+      ? `From your reminder: ${finishedReason}`
       : 'The payout from your reminder still needs you, but it is not shown below. Reload the page.';
   }
   return (

@@ -175,15 +175,13 @@ export function classifyClassWrapUpStatus(
 }
 
 /**
- * MYK9-3738: nothing left to check and post. Either no dog is expected in the class (nobody
- * entered, or all pulled or withdrawn), or it was posted and its check against the paper still
- * stands (the server clears the check when a result changes). An unread entry list is neither.
+ * MYK9-3738: nothing left to check and post. Either no accepted dog is expected in the class
+ * (`entryCount` is Finish's own tally: not pulled, withdrawn, pending or wait-listed), or it was
+ * posted and its check against the paper still stands (the server clears the check when a result
+ * changes). An unread entry list (`null`) is neither.
  */
-export function isResultsCloseoutDone(
-  cls: ShowMapClassInput,
-  entries: readonly ShowMapEntryInput[]
-): boolean {
-  if (typeof cls.entryCount === 'number' && !entries.some(isExpectedEntry)) return true;
+export function isResultsCloseoutDone(cls: ShowMapClassInput): boolean {
+  if (cls.entryCount === 0) return true;
   return Boolean(cls.resultsReleasedAt && cls.resultsVerifiedAt);
 }
 

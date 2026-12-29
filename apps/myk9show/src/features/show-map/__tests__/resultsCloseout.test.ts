@@ -57,6 +57,14 @@ describe('results check-and-post reminders (MYK9-3738)', () => {
     expect(owed({ ...completed, entryCount: 0 }, entries)).toEqual(NOTHING);
   });
 
+  it.each(['submitted', 'waitlisted'])(
+    'asks nothing of a class left with only a %s entry',
+    status => {
+      const entries = [{ id: 'e2', class_id: 'class-1', entry_status: status }];
+      expect(owed({ ...completed, entryCount: 0 }, entries)).toEqual(NOTHING);
+    }
+  );
+
   it('asks nothing of a class already checked and posted', () => {
     expect(owed({ ...completed, ...posted }, [scored])).toEqual(NOTHING);
   });

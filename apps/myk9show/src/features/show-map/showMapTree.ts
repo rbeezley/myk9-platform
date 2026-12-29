@@ -350,7 +350,7 @@ export function buildShowMapTree({
         count: classEntries.length,
         status: classifyClassStatus(cls.status),
         wrapUpStatus: classWrapUpStatusesById.get(cls.id),
-        resultsCloseoutDone: isResultsCloseoutDone(cls, classEntries),
+        resultsCloseoutDone: isResultsCloseoutDone(cls),
         progress: buildClassProgress(cls, classEntries),
         attentionCount: attentionCountForClass,
         scoreHref: getShowMapClassScoringHref(cls.id),

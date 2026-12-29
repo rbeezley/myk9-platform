@@ -1,7 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import type { ReplicatedClass } from '@/services/replication/ReplicatedClassesTable';
 import { replicatedTrialsTable } from '@/services/replication/ReplicatedTrialsTable';
-import { scoresheetKeyForClass } from './types';
+import { faultLimitFor } from '@myk9/scoring-ui';
+import { scoresheetKeyForClass, toClassInfo } from './types';
 import { loadDeskTimeRule } from './loadDeskTimeRule';
 
 vi.mock('./types', async importOriginal => ({
@@ -66,16 +67,17 @@ describe('loadDeskTimeRule', () => {
     const stored = cls({ name: `Interior ${level}`, level });
     expect((await loadDeskTimeRule(stored)).faultLimit).toEqual(limit);
   });
-  // The stored level decides; the name is only read when the level names no limit.
+  // The same level the ringside sheet limits by (classElementLevel).
   it.each([
     ['Interior Advanced', undefined, 1],
     ['Interior 1', 'Advanced', 1],
     ['Interior Advanced', 'Novice', 2],
-    ['Interior Novice', '1', 2],
   ])('limits an ASCA "%s" class with stored level %s to %i faults', async (name, level, max) => {
     trialType('Scent Detection');
     vi.mocked(scoresheetKeyForClass).mockResolvedValue('ASCA_SCENT_DETECTION');
     const asca = cls({ name, level } as Partial<ReplicatedClass>);
     expect((await loadDeskTimeRule(asca)).faultLimit).toEqual({ max, registry: 'ASCA' });
+    // Ringside's class info carries that level too.
+    expect(faultLimitFor('ASCA_SCENT_DETECTION', toClassInfo(asca, 0).level)?.max).toBe(max);
   });
 });

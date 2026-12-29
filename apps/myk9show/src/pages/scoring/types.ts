@@ -4,6 +4,7 @@
  * Adapts myK9Show's ReplicatedEntry to work with @myk9/scoring-ui hooks.
  */
 
+import { classElementLevel } from './classElementLevel';
 import type {
   BaseEntry,
   ScoreData,
@@ -307,33 +308,13 @@ export function toClassInfo(
   entryCount: number,
   judgeName?: string
 ): ClassInfo {
-  // Parse class name for element/level (e.g., "Container Novice A")
-  const parts = cls.name.split(' ');
-  let element = cls.name;
-  let level = cls.level;
-
-  // Common scent work elements
-  const elements = [
-    'Container',
-    'Interior',
-    'Exterior',
-    'Buried',
-    'Handler Discrimination',
-    'Elite',
-  ];
-  for (const el of elements) {
-    if (cls.name.includes(el)) {
-      element = el;
-      level = cls.name.replace(el, '').trim() || cls.level;
-      break;
-    }
-  }
+  const { element, level } = classElementLevel(cls);
 
   return {
     id: cls.id,
     name: cls.name,
-    ...(level || parts[1] ? { level: level || parts[1] } : {}),
-    ...(element || parts[0] ? { element: element || parts[0] } : {}),
+    ...(level ? { level } : {}),
+    ...(element ? { element } : {}),
     ...(judgeName ? { judge: judgeName } : {}),
     maxTime: formatTimeLimitFromClass(cls.timeLimitSeconds),
     entryCount,

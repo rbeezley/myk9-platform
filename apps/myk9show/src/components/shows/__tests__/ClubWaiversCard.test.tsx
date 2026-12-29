@@ -109,6 +109,24 @@ describe('ClubWaiversCard', () => {
     );
   });
 
+  // MYK9-3691: the one Save Changes must not close over a waiver that is still being typed.
+  it('holds Save Changes while a new waiver is half written', async () => {
+    render(
+      <StagedCardsHarness>
+        <ClubWaiversCard showId="show-1" />
+      </StagedCardsHarness>
+    );
+    await userEvent.click(await screen.findByRole('switch', { name: 'Require club waivers' }));
+    await userEvent.click(screen.getByRole('checkbox', { name: /Release of liability/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add a waiver' }));
+    const name = await screen.findByLabelText('Name');
+    await userEvent.type(name, 'Parking rules');
+    await userEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
+    expect(rpc).not.toHaveBeenCalledWith('set_show_waivers', expect.anything());
+    expect(rpc).not.toHaveBeenCalledWith('save_club_waiver', expect.anything());
+    expect(name).toHaveValue('Parking rules');
+  });
+
   it('turning it off clears every pick', async () => {
     library = { ...library, waivers: [row({ required_here: true })] };
     render(

@@ -15210,7 +15210,6 @@ export type Database = {
         Returns: boolean
       }
       can_manage_show: { Args: { check_show_id: string }; Returns: boolean }
-      can_manage_show_dog: { Args: { check_dog_id: string }; Returns: boolean }
       can_manage_show_lifecycle_email: {
         Args: { p_show_id: string }
         Returns: boolean
@@ -15727,6 +15726,7 @@ export type Database = {
       dog_edit_allowed: {
         Args: {
           p_co_owner_id: string
+          p_created_at: string
           p_created_by: string
           p_created_from_show_id: string
           p_dog_id: string

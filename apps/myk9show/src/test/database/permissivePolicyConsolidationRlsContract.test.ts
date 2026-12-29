@@ -255,6 +255,12 @@ const reviewedLaterPolicyDdl: Readonly<Record<string, string>> = {
     '(people: unclaimed rows only). Same policy names, same single SELECT command, same TO ' +
     'authenticated role; the INSERT policies this test pins for dogs are untouched, so the ' +
     'consolidation counts and overlap groups are unaffected.',
+  '20261230014300_myk9_3764_dog_edit_rights_end.sql':
+    'From this inventory it touches dogs (dogs_update) only. The staff arms of ' +
+    'dog_edit_allowed() had no end date; for a dog whose owner has an account they now end ' +
+    '30 days after the show, or after the dog was added. The function takes created_at, so ' +
+    'the policy is recreated to pass it. Same name, same single UPDATE policy, same ' +
+    'TO authenticated role, USING and WITH CHECK identical, so predicate only.',
 };
 
 const tableCases: TableCase[] = [

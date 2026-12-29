@@ -249,6 +249,14 @@ function isBetterRun(candidate: ReportEntry, incumbent: ReportEntry): boolean {
   return false;
 }
 
+/**
+ * Times are added as whole milliseconds: as floating-point seconds 10.10 + 10.20 and
+ * 10.00 + 10.30 differ, which ranked an exact tie as two places (MYK9-3750).
+ */
+function sumSeconds(times: readonly number[]): number {
+  return times.reduce((sum, seconds) => sum + Math.round(seconds * 1000), 0) / 1000;
+}
+
 function compareTeams<E extends string>(a: HighInTrialTeam<E>, b: HighInTrialTeam<E>): number {
   // Missing data never sorts as a good score. Coercing an unrecorded fault count to 0
   // would read as a clean run and could take the award outright, which is the same
@@ -431,7 +439,7 @@ export function buildCombinedAward<E extends string>(
         : scores.reduce((sum, score) => sum + (score.faults ?? 0), 0);
       const totalTimeSeconds = scores.some(score => score.timeSeconds == null)
         ? null
-        : scores.reduce((sum, score) => sum + (score.timeSeconds ?? 0), 0);
+        : sumSeconds(scores.map(score => score.timeSeconds ?? 0));
 
       teams.push({
         key,

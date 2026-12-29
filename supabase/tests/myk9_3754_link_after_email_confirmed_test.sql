@@ -108,4 +108,50 @@ select pg_temp.check_that('an already-confirmed account links on insert',
   (select auth_user_id = '00000000-0000-0000-0000-000037540103'
      from public.people where id = '00000000-0000-0000-0000-000037540013'));
 
+-- A person removed (deleted or merged away) while a sign-up waits is not
+-- recreated when the address is confirmed.
+insert into public.people (id, first_name, last_name, email)
+values ('00000000-0000-0000-0000-000037540021', 'Rita', 'Removed', 'myk9-3754-reused@example.test');
+select pg_temp.sign_up('00000000-0000-0000-0000-000037540121', 'myk9-3754-reused@example.test', null);
+update public.people set deleted_at = now()
+ where id = '00000000-0000-0000-0000-000037540021';
+savepoint removed;
+update auth.users set email_confirmed_at = now()
+ where id = '00000000-0000-0000-0000-000037540121';
+select pg_temp.check_that('confirming does not recreate a removed person',
+  not exists (select 1 from public.people
+               where lower(email) = 'myk9-3754-reused@example.test' and deleted_at is null)
+  and not exists (select 1 from public.exhibitor_profiles
+                   where auth_user_id = '00000000-0000-0000-0000-000037540121'));
+rollback to removed;
+
+-- An older removed person never claims a newer person's pending sign-up.
+delete from auth.users where id = '00000000-0000-0000-0000-000037540121';
+insert into public.people (id, first_name, last_name, email)
+values ('00000000-0000-0000-0000-000037540022', 'Nia', 'Newer', 'myk9-3754-reused@example.test');
+select pg_temp.sign_up('00000000-0000-0000-0000-000037540122', 'myk9-3754-reused@example.test', null);
+update public.people set deleted_at = now()
+ where id = '00000000-0000-0000-0000-000037540022';
+select pg_temp.check_that('a removed person only finds its own pending sign-up',
+  public.pending_sign_up_for_person('00000000-0000-0000-0000-000037540021') is null
+  and public.pending_sign_up_for_person('00000000-0000-0000-0000-000037540022')
+        = '00000000-0000-0000-0000-000037540122');
+
+-- A corrected address releases the old one: confirming the old address is a
+-- fresh sign-up and leaves that person alone.
+insert into public.people (id, first_name, last_name, email)
+values ('00000000-0000-0000-0000-000037540023', 'Tess', 'Typo', 'myk9-3754-typo@example.test');
+select pg_temp.sign_up('00000000-0000-0000-0000-000037540123', 'myk9-3754-typo@example.test', null);
+update public.people set email = 'myk9-3754-fixed@example.test'
+ where id = '00000000-0000-0000-0000-000037540023';
+select pg_temp.check_that('a corrected address has no pending sign-up',
+  public.pending_sign_up_for_person('00000000-0000-0000-0000-000037540023') is null);
+update auth.users set email_confirmed_at = now()
+ where id = '00000000-0000-0000-0000-000037540123';
+select pg_temp.check_that('confirming the old address leaves the corrected person alone',
+  (select auth_user_id is null from public.people
+    where id = '00000000-0000-0000-0000-000037540023')
+  and (select first_name = 'Typed' from public.people
+        where auth_user_id = '00000000-0000-0000-0000-000037540123'));
+
 rollback;

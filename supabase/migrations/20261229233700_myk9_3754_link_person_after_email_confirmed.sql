@@ -12,8 +12,12 @@
 --   * a sign-up that matches nobody creates its person at once, as before;
 --   * an admin invitation links at once, as before (see the invite trigger);
 --   * when a person is linked, the name and phone already on file are kept;
+--   * which person the sign-up is waiting for is recorded
+--     (private.pending_person_links), so a person deleted or merged away in the
+--     meantime is not recreated by the confirmation, and a removed person never
+--     claims somebody else's pending sign-up;
 --   * until then, the site-admin status read, invite, password reset and
---     permanent delete still find the pending sign-up by email
+--     permanent delete still find the pending sign-up
 --     (pending_sign_up_for_person).
 --
 -- This rests on the hosted project requiring email confirmation: with it off,
@@ -28,6 +32,17 @@
 -- =============================================================================
 
 begin;
+
+-- One row per sign-up that is waiting for confirmation. person_id has no foreign
+-- key on purpose: the row must outlive a hard-deleted person, or confirming
+-- would recreate them.
+create table if not exists private.pending_person_links (
+  auth_user_id uuid primary key references auth.users (id) on delete cascade,
+  person_id    uuid not null,
+  created_at   timestamptz not null default now()
+);
+alter table private.pending_person_links enable row level security;
+revoke all on table private.pending_person_links from public, anon, authenticated;
 
 create or replace function private.link_person_to_auth_user(
   p_auth_user_id    uuid,
@@ -44,6 +59,7 @@ DECLARE
   existing_person_id UUID;
   new_person_id      UUID;
   exhibitor_role_id  UUID;
+  awaited_person_id  UUID;
 BEGIN
   SELECT id INTO exhibitor_role_id
     FROM public.roles
@@ -60,6 +76,28 @@ BEGIN
   -- address. Until then nothing is created (the address is unique on people);
   -- the confirmation trigger below finishes the job.
   IF existing_person_id IS NOT NULL AND NOT p_email_confirmed THEN
+    INSERT INTO private.pending_person_links (auth_user_id, person_id)
+    VALUES (p_auth_user_id, existing_person_id)
+    ON CONFLICT (auth_user_id) DO UPDATE SET person_id = excluded.person_id;
+    RETURN;
+  END IF;
+
+  DELETE FROM private.pending_person_links
+   WHERE auth_user_id = p_auth_user_id
+   RETURNING person_id INTO awaited_person_id;
+
+  -- The sign-up was waiting for a person who has since been deleted or merged
+  -- away, and nobody else holds the address: create nothing. If that person is
+  -- still here under a corrected address, this is an ordinary new sign-up.
+  IF awaited_person_id IS NOT NULL
+     AND existing_person_id IS NULL
+     AND (
+       EXISTS (SELECT 1 FROM public.people
+                WHERE LOWER(email) = LOWER(p_email) AND deleted_at IS NULL)
+       OR NOT EXISTS (SELECT 1 FROM public.people
+                       WHERE id = awaited_person_id AND deleted_at IS NULL)
+     )
+  THEN
     RETURN;
   END IF;
 
@@ -237,17 +275,19 @@ set search_path to ''
 as $function$
   SELECT u.id
     FROM public.people p
-    JOIN auth.users u ON lower(u.email) = lower(p.email)
+    JOIN private.pending_person_links l
+      -- A live person is matched by the address on file, which is unique among
+      -- them. A removed one only by its own record, so that purging it can never
+      -- take a newer person's sign-up.
+      ON p.deleted_at IS NOT NULL AND l.person_id = p.id
+      OR p.deleted_at IS NULL
+    JOIN auth.users u ON u.id = l.auth_user_id AND lower(u.email) = lower(p.email)
    WHERE p.id = p_person_id
      AND p.auth_user_id IS NULL
-     -- A removed person can still be purged; a live one with the same address
-     -- owns the sign-up.
-     AND (p.deleted_at IS NULL
-          OR NOT EXISTS (SELECT 1 FROM public.people live
-                          WHERE live.deleted_at IS NULL AND lower(live.email) = lower(p.email)))
      AND u.email_confirmed_at IS NULL
-     AND u.is_anonymous IS NOT TRUE
-     AND NOT EXISTS (SELECT 1 FROM public.people linked WHERE linked.auth_user_id = u.id)
+     AND NOT EXISTS (SELECT 1 FROM public.people live
+                      WHERE live.id <> p.id AND live.deleted_at IS NULL
+                        AND lower(live.email) = lower(p.email))
    ORDER BY u.created_at DESC
    LIMIT 1;
 $function$;

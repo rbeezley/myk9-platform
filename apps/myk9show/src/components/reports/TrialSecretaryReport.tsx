@@ -43,7 +43,7 @@ export const TrialSecretaryReport: React.FC<ReportProps> = props => {
   const policy = resolveAKCTrialSecretaryReportPolicy(trial?.date, entries);
 
   return (
-    <div className="report-page">
+    <div className="report-page akc-secretary">
       <div className="report-header">
         <div className="report-logo">myK9Show</div>
         <h1 className="report-title">Report of Scent Work Trial</h1>

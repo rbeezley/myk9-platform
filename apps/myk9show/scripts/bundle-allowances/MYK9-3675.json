@@ -1,5 +1,0 @@
-{
-  "issue": "MYK9-3675",
-  "kb": 4,
-  "reason": "The Practice show label and notice, and the lookups that keep practice shows out of search. CI measured 13320.6 KB for PR 6062 against a 13319.2 KB cap."
-}

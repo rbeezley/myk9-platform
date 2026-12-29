@@ -71,7 +71,9 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 // When the sum reaches the cap, a PR folds the allowances into PRECACHE_BASE_KB (deleting the files)
 // after trying to shrink the bundle. RATCHET DOWN ONLY applies to the base, and to the allowances.
 // MYK9-3396 (2026-12-23): 12612 plus the 384.2 KB of allowances then on file. No room added.
-export const PRECACHE_BASE_KB = 12996.2;
+// MYK9-3721 (2026-12-29): the allowances reached the 400 KB cap, so they were folded in: 12996.2
+// plus the 400 KB then on file. No room added.
+export const PRECACHE_BASE_KB = 13396.2;
 export const MAX_ALLOWANCE_KB = 64;
 export const MAX_ALLOWANCE_TOTAL_KB = 400;
 export const PRECACHE_ALLOWANCE_DIR = path.join(__dirname, 'bundle-allowances');

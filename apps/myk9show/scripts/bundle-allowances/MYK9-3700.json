@@ -1,5 +1,0 @@
-{
-  "issue": "MYK9-3700",
-  "kb": 4,
-  "reason": "The Entry limits section of Edit show: judge-day, trial and class limit lists. It replaces the Waitlist page editor and the limit links. CI Build measured 13364.9 KB against the 13363.2 KB budget on 76eecc26c."
-}

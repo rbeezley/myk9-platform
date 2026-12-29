@@ -1,5 +1,0 @@
-{
-  "issue": "MYK9-3706",
-  "kb": 1,
-  "reason": "Longer plain-language sentences replacing short jargon across many screens. Measured 13385.5 KB against 13385.2 KB on this branch with main 7775ef8f6."
-}

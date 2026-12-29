@@ -1,5 +1,0 @@
-{
-  "issue": "MYK9-3677",
-  "kb": 3,
-  "reason": "The sign-out-to-use-this-code dialog and the check for whether a signed-in account can work a show load with the sign-in page, which must work offline at ringside."
-}

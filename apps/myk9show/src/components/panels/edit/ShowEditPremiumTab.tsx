@@ -10,6 +10,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
 import { OwnPremiumSwitch } from './OwnPremiumSwitch';
 import { PanelSection } from './sections/PanelSections';
+import { draftTrialJudges, useClassJudges } from './useClassJudges';
 import { usePublishedExperienceContent } from '@/features/experience/usePublishedExperienceContent';
 import { PremiumContentEditor } from '@/features/premium/PremiumContentEditor';
 import { ShowStyleControl } from '@/features/premium/stylePicker/ShowStyleControl';
@@ -107,8 +108,16 @@ export function ShowEditPremiumTab({
   const organizationChanged = Boolean(
     showOrg && savedOrganization && savedOrganization !== showOrg
   );
+  // MYK9-3721: the device's draft names class judges the show's list has not caught up with.
+  const {
+    classes: judgedClasses,
+    judges: classJudges,
+    loading: classesLoading,
+  } = useClassJudges(
+    hasShowId && publishedContent && !factsLoading && !serverFacts ? data.id : undefined
+  );
   // One flag for every read the editor's first premium is built from, so no gate misses one.
-  const draftInputsLoading = factsLoading || accent.isLoading;
+  const draftInputsLoading = factsLoading || accent.isLoading || classesLoading;
   const initialPremium = useMemo(() => {
     if (draftInputsLoading || organizationChanged) return undefined;
     if (serverFacts && publishedContent && serverFacts.org === showOrg) {
@@ -137,6 +146,7 @@ export function ShowEditPremiumTab({
       : undefined;
     const draft = buildLocalPremiumDraft(
       { ...data, style },
+      { classes: judgedClasses, judges: classJudges },
       showOrg,
       publishedContent,
       new Map((cachedAffiliations ?? []).map(judge => [judge.id, judge.affiliation])),
@@ -155,6 +165,8 @@ export function ShowEditPremiumTab({
     showId,
     queryClient,
     accent.accentColor,
+    judgedClasses,
+    classJudges,
   ]);
 
   // generate-premium reads the SAVED organization, so Regenerate waits for the save.
@@ -274,6 +286,7 @@ function currencyToNumber(value: string): number {
 
 function buildLocalPremiumDraft(
   data: ShowEditFormData & { style: PremiumStyle },
+  classRead: Pick<ReturnType<typeof useClassJudges>, 'classes' | 'judges'>,
   showOrg: 'AKC' | 'UKC' | 'ASCA' | null,
   publishedContent: ShowExperienceSnapshot | null,
   affiliationByJudgeId: ReadonlyMap<string, string | null>,
@@ -290,6 +303,7 @@ function buildLocalPremiumDraft(
   );
 
   const asca = ascaFactsFromForm(data);
+  const liveTrialIds = new Set(liveTrials.map(trial => String(trial.id)));
 
   return {
     org: showOrg,
@@ -346,17 +360,27 @@ function buildLocalPremiumDraft(
       startTime: null,
       eventNumber: trial.eventNumber ?? null,
       type: trial.trialType ?? '',
-      judges: (data.assignedJudges ?? []).map(judge => ({
+      judges: draftTrialJudges(
+        data.assignedJudges ?? [],
+        classRead.judges,
+        String(trial.id),
+        liveTrialIds
+      ).map(judge => ({
         name: judge.judgeName,
         residence: judge.residence ?? null,
         affiliation: affiliationByJudgeId.get(judge.judgeId) ?? null,
         classes: judge.classLabels ?? [],
       })),
-      classes: (trial.classes ?? []).map(cls => ({
-        element: cls.element ?? '',
-        level: cls.level ?? '',
-        section: null,
-      })),
+      // MYK9-3721: from the rows the judges' labels come from, so the two always match.
+      classes:
+        classRead.classes
+          ?.filter(cls => cls.trialId === String(trial.id) && !cls.cancelled)
+          .map(({ element, level, section, name }) => ({ element, level, section, name })) ??
+        (trial.classes ?? []).map(cls => ({
+          element: cls.element ?? '',
+          level: cls.level ?? '',
+          section: null,
+        })),
     })),
     supplemental: publishedContent.supplemental,
     narratives: publishedContent.narratives,

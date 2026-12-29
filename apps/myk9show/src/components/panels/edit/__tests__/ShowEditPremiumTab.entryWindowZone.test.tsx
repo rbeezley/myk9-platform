@@ -13,6 +13,13 @@ import type { ShowTrial } from '@/types/show-types';
 
 const editorProps = vi.hoisted(() => [] as Array<{ initialPremium?: unknown }>);
 
+// The class judges read (MYK9-3721) is the main tab test's business.
+vi.mock('@/hooks/queries/useShowTrials', () => ({
+  useShowTrials: () => ({ data: [], isSuccess: true, isLoading: false }),
+}));
+vi.mock('@/hooks/queries/useShowClassRows', () => ({
+  useShowClassRows: () => ({ data: [], isSuccess: true, isLoading: false }),
+}));
 vi.mock('@/features/premium/useReplicatedAccentColor', () => ({
   useReplicatedAccentColor: () => ({ accentColor: null, isLoading: false }),
 }));

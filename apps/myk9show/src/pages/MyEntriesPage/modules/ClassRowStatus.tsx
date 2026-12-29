@@ -48,6 +48,12 @@ function runOrderText(kind: ClassRowKind, runOrder: number | undefined): string 
     : null;
 }
 
+/**
+ * The shared state words are lower case because they are also used mid-line. Standing alone on
+ * a row beside "Pending review", they start with a capital (MYK9-3720).
+ */
+const ROW_WORD_CASE = 'inline-block first-letter:uppercase';
+
 /** Rows with a muted word and no control. */
 const PASSIVE_TEXT: Partial<Record<ClassRowKind, string>> = {
   'opens-later': CLASS_ROW_TEXT.opensLater,
@@ -99,7 +105,9 @@ export const ClassRowStatus: React.FC<ClassRowStatusProps> = ({
     <span className="myk9-entries-class-status">
       {state.kind === 'result' && renderResult()}
       {word && (
-        <span className={`font-semibold ${getStatusDescriptor('entry', word.status).colorClass}`}>
+        <span
+          className={`${ROW_WORD_CASE} font-semibold ${getStatusDescriptor('entry', word.status).colorClass}`}
+        >
           {word.text}
         </span>
       )}
@@ -123,7 +131,7 @@ export const ClassRowStatus: React.FC<ClassRowStatusProps> = ({
         the dog-level status and the row's date already say what is true. 'closed-today' is the
         trial day with the secretary owning check-in. */}
       {passiveText && !(state.kind === 'closed-today' && awaitingPlace) && (
-        <span className="text-muted-foreground">{passiveText}</span>
+        <span className={`${ROW_WORD_CASE} text-muted-foreground`}>{passiveText}</span>
       )}
       {/* Settled without a score — absent, excused, withdrawn. The existing
         ResultBadge already names each one; only a row whose outcome was
@@ -132,7 +140,7 @@ export const ClassRowStatus: React.FC<ClassRowStatusProps> = ({
         (state.outcomeStatus ? (
           <ResultBadge resultStatus={state.outcomeStatus} />
         ) : (
-          <span className="text-muted-foreground">{CLASS_ROW_TEXT.absent}</span>
+          <span className={`${ROW_WORD_CASE} text-muted-foreground`}>{CLASS_ROW_TEXT.absent}</span>
         ))}
       {/* Grouped with check-in: the posted running order is a fact about this class, shown
         beside the check-in state rather than buried under the class name. */}

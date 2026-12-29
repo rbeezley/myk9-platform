@@ -153,7 +153,7 @@ describe('EditPanelWrapper with schema', () => {
     );
     expect(screen.getByText('Unsaved changes')).toHaveClass('hidden', 'sm:inline');
     const saveButton = screen.getByRole('button', { name: 'Save Changes' });
-    expect(saveButton).toHaveClass('min-w-0', 'flex-1', 'sm:flex-none');
+    expect(saveButton).toHaveClass('flex-auto', 'sm:flex-none');
     expect(saveButton).toHaveTextContent('Save Changes');
   });
 

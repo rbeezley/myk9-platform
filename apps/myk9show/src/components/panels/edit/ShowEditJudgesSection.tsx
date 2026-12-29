@@ -22,6 +22,7 @@ import { AffiliationRoster } from './JudgeAffiliationField';
 import { AssignJudgesToClasses } from './JudgeClassAssignments';
 import { ShowEditJudgeList } from './ShowEditJudgeList';
 import { useJudgeClassCounts } from './useJudgeClassCounts';
+import { withClassJudges } from './showRoster';
 
 export function ShowEditJudgesSection({
   reached,
@@ -46,6 +47,11 @@ export function ShowEditJudgesSection({
   const availableJudges = useMemo(
     () => toListedJudges(judges, data.organization),
     [judges, data.organization]
+  );
+
+  const roster = useMemo(
+    () => withClassJudges(data.assignedJudges, classCounts, availableJudges),
+    [data.assignedJudges, classCounts, availableJudges]
   );
 
   // Assignments the list above cannot show (judge no longer qualified for this org).
@@ -133,7 +139,7 @@ export function ShowEditJudgesSection({
                   organization={data.organization}
                   judges={availableJudges}
                   unlisted={unlistedAssignedJudges}
-                  assigned={data.assignedJudges}
+                  assigned={roster}
                   classCounts={classCounts}
                   canOpenPeople={canOpenPeople}
                   onToggle={handleJudgeToggle}

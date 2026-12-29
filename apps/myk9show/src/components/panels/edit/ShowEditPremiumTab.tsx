@@ -29,6 +29,10 @@ import {
 import type { ShowEditFormData } from './ShowEditPanel.types';
 import { ShowAscaFactsCard } from './ShowAscaFactsCard';
 import { ShowEditVenueDetailsCard } from './ShowEditVenueDetailsCard';
+import { withClassJudges } from './showRoster';
+import { useJudgeClassCounts } from './useJudgeClassCounts';
+import { useJudgesWithQualifications } from '@/hooks/queries/useJudgesWithQualifications';
+import { toListedJudges } from '@/features/judges/listedJudges';
 import { ascaFactsFromForm } from './ShowEditPanel.helpers';
 import { publicVenueLines } from '../../../../../../supabase/functions/_shared/showPublicFacts.ts';
 
@@ -86,6 +90,18 @@ export function ShowEditPremiumTab({
     [handleValueChange]
   );
   const draftCache = usePremiumDraftCache();
+  // The offline draft names everyone with a class, as Judges above lists them (MYK9-3698).
+  const classCounts = useJudgeClassCounts(isActive ? showId : undefined);
+  const { data: judges } = useJudgesWithQualifications(isActive);
+  const roster = useMemo(
+    () =>
+      withClassJudges(
+        data.assignedJudges ?? [],
+        classCounts,
+        toListedJudges(judges ?? [], data.organization)
+      ),
+    [data.assignedJudges, classCounts, judges, data.organization]
+  );
   // The preview lists the same secretary and chair the published premium will (MYK9-2053).
   const { data: officials } = useShowOfficials(showId);
   const queryClient = useQueryClient();
@@ -136,7 +152,7 @@ export function ShowEditPremiumTab({
       ? queryClient.getQueryData<ShowJudgeAffiliation[]>([PREMIUM_JUDGE_AFFILIATIONS_KEY, showId])
       : undefined;
     const draft = buildLocalPremiumDraft(
-      { ...data, style },
+      { ...data, style, assignedJudges: roster },
       showOrg,
       publishedContent,
       new Map((cachedAffiliations ?? []).map(judge => [judge.id, judge.affiliation])),
@@ -155,6 +171,7 @@ export function ShowEditPremiumTab({
     showId,
     queryClient,
     accent.accentColor,
+    roster,
   ]);
 
   // generate-premium reads the SAVED organization, so Regenerate waits for the save.

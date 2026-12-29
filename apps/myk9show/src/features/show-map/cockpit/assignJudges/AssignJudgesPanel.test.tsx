@@ -188,6 +188,15 @@ describe('Assign judges panel (MYK9-3698)', () => {
     expect(within(panel).getByRole('button', { name: 'Assign judge to 1 class' })).toBeDisabled();
   });
 
+  it('writes only the classes it may, when opened with a started one already ticked', async () => {
+    const { user, panel } = open({ classIds: ['b', 'c'] });
+    await user.click(within(panel).getByRole('button', { name: /^Pat Donovan/ }));
+    await user.click(within(panel).getByRole('button', { name: 'Assign judge to 1 class' }));
+
+    await waitFor(() => expect(upsert).toHaveBeenCalledWith('show-1', 'b', 'pat', undefined));
+    expect(upsert).toHaveBeenCalledTimes(1);
+  });
+
   it('leaves out a class the secretary unticks before assigning', async () => {
     const { user, panel } = open({ classIds: ['a', 'b'] });
     await user.click(tick('Container Novice A'));

@@ -72,6 +72,7 @@ describe('loadDeskTimeRule', () => {
     ['Interior Advanced', undefined, 1],
     ['Interior 1', 'Advanced', 1],
     ['Interior Advanced', 'Novice', 2],
+    ['Interior Novice', '1', 2],
   ])('limits an ASCA "%s" class with stored level %s to %i faults', async (name, level, max) => {
     trialType('Scent Detection');
     vi.mocked(scoresheetKeyForClass).mockResolvedValue('ASCA_SCENT_DETECTION');

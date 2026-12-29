@@ -12,12 +12,12 @@ Index of all customer-facing guides and their current status. Every guide listed
 
 ## Planned Guides
 
-| Title                                               | Audience                | Status     | Priority | Notes                                                                                                                                                    |
-| --------------------------------------------------- | ----------------------- | ---------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [Secretary Guide](secretary-guide.md)               | Trial secretaries       | `verified` | high     | Text re-verified against `main` 2026-11-04; screenshots retaken 2026-12-29 (MYK9-27); draft label removed with owner approval, no non-author walkthrough |
-| [Exhibitor Guide](exhibitor-guide.md)               | Dog exhibitors          | `verified` | high     | Text re-verified against `main` 2026-10-28; screenshots retaken 2026-12-29 (MYK9-27); draft label removed with owner approval, no non-author walkthrough |
-| [Ringside Quickstart](judge-steward-quickstart.md)  | Judges, stewards        | `verified` | medium   | Text re-verified against `main` 2026-10-28; screenshots retaken 2026-12-29 (MYK9-27); draft label removed with owner approval, no non-author walkthrough |
-| [Club Admin & Treasurer Guide](club-admin-guide.md) | Club admins, treasurers | `verified` | medium   | Text re-verified against `main` 2026-10-28; screenshots retaken 2026-12-29 (MYK9-27); draft label removed with owner approval, no non-author walkthrough |
+| Title                                               | Audience                | Status     | Priority | Notes                                                                                                                                                            |
+| --------------------------------------------------- | ----------------------- | ---------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [Secretary Guide](secretary-guide.md)               | Trial secretaries       | `verified` | high     | Text re-verified against `main` 2026-11-04; screenshots retaken 2026-12-29 (MYK9-27); draft label removed with the other three guides, no non-author walkthrough |
+| [Exhibitor Guide](exhibitor-guide.md)               | Dog exhibitors          | `verified` | high     | Text re-verified against `main` 2026-10-28; screenshots retaken 2026-12-29 (MYK9-27); draft label removed with owner approval, no non-author walkthrough         |
+| [Ringside Quickstart](judge-steward-quickstart.md)  | Judges, stewards        | `verified` | medium   | Text re-verified against `main` 2026-10-28; screenshots retaken 2026-12-29 (MYK9-27); draft label removed with owner approval, no non-author walkthrough         |
+| [Club Admin & Treasurer Guide](club-admin-guide.md) | Club admins, treasurers | `verified` | medium   | Text re-verified against `main` 2026-10-28; screenshots retaken 2026-12-29 (MYK9-27); draft label removed with owner approval, no non-author walkthrough         |
 
 ## Planned Outlines (safe to draft now — gate only blocks publication with screenshots)
 

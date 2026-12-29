@@ -3,7 +3,6 @@ import {
   CURRENT_ENTRIES_LABEL,
   CURRENT_ENTRIES_QUALIFIER,
   ALL_ENTRIES_LABEL,
-  ALL_ENTRIES_SCOPE_NOTE,
   ENTRIES_LOAD_ERROR,
   PENDING_REVIEW_REASSURANCE,
 } from './myShowsCopy';
@@ -19,10 +18,6 @@ describe('myShowsCopy pinned strings', () => {
 
   it('pins the all-entries label', () => {
     expect(ALL_ENTRIES_LABEL).toBe('Class entries');
-  });
-
-  it('pins the all-entries scope note', () => {
-    expect(ALL_ENTRIES_SCOPE_NOTE).toBe('Includes past shows');
   });
 
   it('pins the offline-first entries-load error copy', () => {

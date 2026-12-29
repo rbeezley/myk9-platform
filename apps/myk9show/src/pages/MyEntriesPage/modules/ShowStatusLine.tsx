@@ -17,7 +17,7 @@ import { Fragment } from 'react';
 import { Check } from 'lucide-react';
 import { formatPaymentCents } from '@/features/payments/moneyPresentation';
 import type { MyEntry } from './my-entries-types';
-import { formatDogNamesPossessive } from './myShowHeaderFormat';
+import { formatDogEntriesSubject } from './myShowHeaderFormat';
 import { balanceDueWhereToPay } from './needsAttention';
 import { settledOrderFacts } from './settledMoneyWord';
 import type { ShowMoneyState } from './showMoneyState';
@@ -79,8 +79,8 @@ export function ShowStatusLine({
           <span>{formatPaymentCents(money.amountCents, 'USD')} in entry fees due</span>
         </p>
         <p className="myk9-entries-show-status-note">
-          {formatDogNamesPossessive(money.dueDogNames)}{' '}
-          {money.dueDogNames.length > 1 ? 'entries are' : 'entry is'} waiting on payment.{' '}
+          {formatDogEntriesSubject(money.dueDogNames)} {money.dueDogNames.length > 1 ? 'are' : 'is'}{' '}
+          waiting on payment.{' '}
           {awayFromMyShows && money.paymentHref ? (
             <Link
               to="/exhibitor/entries"

@@ -62,24 +62,16 @@ export function formatShowHeaderDateRange(showDate: Date | undefined, showEndDat
 }
 
 /**
- * "Scout's entry" / "Scout and Juni's entries" / "Scout, Juni and Willow's
- * entries" — the subject of a money strip's head line.
- *
- * Kept pure and separate from the strip because the possessive is the part
- * that reads wrong most easily, and it is worth pinning in a test.
+ * "Scout's entry" / "Scout and Juni's entries" / "Entries for Scout, Juni, Willow and 2 more dogs":
+ * the subject of a money line. A long list is capped (the seeded exhibitor has 63 dogs at one show)
+ * and leads with "Entries for", because a possessive on "1 more dog" reads badly (MYK9-3724).
  */
-export function formatDogNamesPossessive(names: string[], maxNamed = 3): string {
+export function formatDogEntriesSubject(names: string[], maxNamed = 3): string {
   const list = names.filter(name => name.trim().length > 0);
   if (list.length === 0) return '';
-  if (list.length === 1) return `${list[0]}'s`;
-  // A show entered through dozens of orders would otherwise open its strip
-  // with a paragraph of names (the seeded exhibitor has 63 at one show).
-  // Name a few, count the rest, and keep the possessive on the group.
-  if (list.length > maxNamed) {
-    const rest = list.length - maxNamed;
-    return `${list.slice(0, maxNamed).join(', ')} and ${rest} more ${rest === 1 ? "dog's" : "dogs'"}`;
-  }
-  return `${list.slice(0, -1).join(', ')} and ${list[list.length - 1]}'s`;
+  if (list.length === 1) return `${list[0]}'s entry`;
+  if (list.length > maxNamed) return `Entries for ${formatDogNameList(list, maxNamed)}`;
+  return `${formatDogNameList(list, maxNamed)}'s entries`;
 }
 
 /** The calendar date block on a collapsed show row: a month band over the day or days. */
@@ -121,8 +113,7 @@ export function formatShowDateBlock(
 
 /**
  * "Scout" / "Scout and Juni" / "Scout, Juni and Willow" / "Scout, Juni, Willow and 60 more dogs":
- * the dogs on a collapsed show row. The same cap as `formatDogNamesPossessive`, for the same
- * reason: one exhibitor can hold dozens of dogs at a show.
+ * the dogs on a collapsed show row. Capped because one exhibitor can hold dozens of dogs at a show.
  */
 export function formatDogNameList(names: string[], maxNamed = 3): string {
   const list = names.filter(name => name.trim().length > 0);

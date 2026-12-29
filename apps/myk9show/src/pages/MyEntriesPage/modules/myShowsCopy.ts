@@ -21,9 +21,6 @@ export const ALL_ENTRIES_LABEL = 'Class entries';
 export const CLASS_NOT_PUBLISHED_LABEL = 'Class not published yet';
 export const CLASS_DETAILS_UNAVAILABLE_LABEL = 'Class details unavailable';
 
-/** One-line note distinguishing the "All entries" scope from "Current entries". */
-export const ALL_ENTRIES_SCOPE_NOTE = 'Includes past shows';
-
 /**
  * Offline-first, non-blaming load-failure copy. Replaces "Failed to load your
  * entries. Please check your connection." — the product principle is that

@@ -214,6 +214,7 @@ export function useShowClassPaperwork(input: {
           results_released_at?: string | null;
           results_verified_at?: string | null;
           results_verified_by?: string | null;
+          status_source?: string | null;
         }[]
       | undefined,
     reads,

@@ -181,6 +181,19 @@ describe('useResultsTabData', () => {
     );
   });
 
+  it('leaves a hand-set class to Mark complete: the server never completes it from scores', async () => {
+    mocks.schedule = {
+      ...mocks.schedule,
+      trialClasses: { 'trial-1': [{ ...cls, status: 'In Progress' }] },
+    };
+    mocks.reportClasses = [{ ...classRow(null), status: 'in_progress', status_source: 'manual' }];
+    mocks.lifecycles = new Map([['class-1', 'complete']]);
+    render(<Probe />);
+
+    await vi.waitFor(() => expect(screen.getByTestId('state')).toHaveTextContent('ready'));
+    expect(screen.getByTestId('signable')).toHaveTextContent('class-1:false');
+  });
+
   it('treats a settled schedule with no trials as an empty show, not an unavailable read', async () => {
     mocks.schedule = { ...mocks.schedule, trials: [], trialClasses: {} };
     render(<Probe />);

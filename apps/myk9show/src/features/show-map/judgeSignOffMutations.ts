@@ -9,7 +9,6 @@
  *
  * No React here, so the Show Map executor today and the Results tab (MYK9-1031) share it.
  */
-import { isClassCompleted } from '@/features/at-show/markClassComplete';
 import { dispatchBulk } from '@/hooks/bulkDispatch';
 import { replicatedClassesTable, replicatedEntriesTable } from '@/services/replication';
 
@@ -30,7 +29,7 @@ export async function recordJudgeDaySignOff(input: {
   const classIds = [...new Set(input.classIds)];
   // Bounded: one queued write per class, never an unbounded burst (see dispatchBulk).
   const outcome = await dispatchBulk(classIds, async classId => {
-    const dependsOn = await completeFirst(classId);
+    const dependsOn = await unsentScoresBehind(classId);
     await replicatedClassesTable.setJudgeSignOff(
       classId,
       { at, by: input.recordedBy },
@@ -41,22 +40,15 @@ export async function recordJudgeDaySignOff(input: {
 }
 
 /**
- * MYK9-3728: the server signs off only a completed class, and completes one itself only once its
- * scores arrive. A class finished on this device (offline, typed from paper) is still open here, so
- * its completion is queued first, behind its own unsent scores, and the sign-off behind both. The
- * server treats the completion as already done when those scores completed the class. Callers pass
- * only classes that have run: Results offers no others.
+ * MYK9-3728: the server signs off only a completed class, and completes one itself once its scores
+ * arrive. A class finished on this device (offline, typed from paper) is still open here, so the
+ * sign-off is queued behind its unsent scores. It never writes the completion itself: the server
+ * decides that from the scores it accepts, and refuses the sign-off if one did not land.
  */
-async function completeFirst(classId: string): Promise<string[] | undefined> {
+async function unsentScoresBehind(classId: string): Promise<string[] | undefined> {
   const cls = await replicatedClassesTable.get(classId);
-  if (!cls || isClassCompleted(cls)) return undefined;
-  const scores = await replicatedEntriesTable.queuedWriteIdsForClass(classId);
-  const completion = await replicatedClassesTable.updateClass(
-    classId,
-    { classStatus: 'completed' },
-    { dependsOn: scores }
-  );
-  return completion ? [...scores, completion] : scores;
+  if (!cls || cls.classStatus === 'completed') return undefined;
+  return replicatedEntriesTable.queuedWriteIdsForClass(classId);
 }
 
 /** Undo: one class (the per-class undo) or the classes a record just wrote (its toast's Undo). */

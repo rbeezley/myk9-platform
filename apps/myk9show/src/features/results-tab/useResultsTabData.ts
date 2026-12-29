@@ -171,9 +171,16 @@ function useResultsTabRows(
     showId,
     entries as unknown as Record<string, unknown>[]
   );
+  // Not a class whose status was set by hand: the server never completes that one from its
+  // scores, so it would refuse the sign-off (MYK9-3728).
   const deviceCompletedClassIds = useMemo(
-    () => new Set([...lifecycles].filter(([, state]) => state === 'complete').map(([id]) => id)),
-    [lifecycles]
+    () =>
+      new Set(
+        (paperwork.classRows ?? [])
+          .filter(cls => cls.status_source !== 'manual' && lifecycles.get(cls.id) === 'complete')
+          .map(cls => cls.id)
+      ),
+    [lifecycles, paperwork.classRows]
   );
 
   // The scores are projected without the page's address (MYK9-2751): picking a class or changing

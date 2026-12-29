@@ -169,14 +169,17 @@ export const AppointSecretaryDialog: React.FC<AppointDialogProps> = ({
                   >
                     <span className="font-medium">{formatPersonLastFirst(person)}</span>
                     {person.email && (
-                      <span className="text-muted-foreground ml-2">{person.email}</span>
+                      <span className="text-muted-foreground ml-2 break-all">{person.email}</span>
                     )}
                   </button>
                 ))
               )}
             </div>
             {picker.people.length > 0 && picker.hint && (
-              <p className="mt-1 text-sm text-muted-foreground">{picker.hint}</p>
+              <p className="mt-1 text-sm text-muted-foreground">
+                {picker.hint}
+                {matchingSecretaries.length > 0 && ' The count leaves out current secretaries.'}
+              </p>
             )}
           </FormField>
           <div className="flex justify-end gap-2 pt-2">

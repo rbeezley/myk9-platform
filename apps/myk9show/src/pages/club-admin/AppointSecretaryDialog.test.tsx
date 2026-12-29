@@ -111,6 +111,31 @@ describe('AppointSecretaryDialog', () => {
     expect(screen.queryByText(/No people found/)).toBeNull();
   });
 
+  it('says the capped count leaves out current secretaries', async () => {
+    const many = Array.from({ length: 21 }, (_, i) => ({
+      id: `p-${i}`,
+      firstName: 'Sam',
+      lastName: `Person${i}`,
+      email: `sam${i}@example.com`,
+    })) as unknown as User[];
+    const user = userEvent.setup();
+    render(
+      <AppointSecretaryDialog
+        open
+        onClose={() => {}}
+        onAppoint={() => {}}
+        people={many}
+        appointed={[secretary('p-sec', 'Ada Lovelace', 'ada@example.com')]}
+        isSaving={false}
+      />
+    );
+
+    await user.type(screen.getByLabelText('Person'), 'example.com');
+    expect(screen.getByText(/Showing the first 20 of 21/)).toHaveTextContent(
+      'The count leaves out current secretaries.'
+    );
+  });
+
   it('suggests what to do when nobody matches', async () => {
     const user = userEvent.setup();
     render(

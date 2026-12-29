@@ -15,6 +15,14 @@ const people: User[] = [
   { id: 'p-outsider', firstName: 'Katherine', lastName: 'Johnson', email: 'kj@example.com' },
 ] as unknown as User[];
 
+const secretary = (personId: string, personName: string, personEmail: string) => ({
+  personId,
+  personName,
+  personEmail,
+  isClubMember: false,
+  membershipStatus: null,
+});
+
 describe('AppointSecretaryDialog', () => {
   it('offers people who are not club members', async () => {
     // The picker must NOT be filtered to the roster. Filtering it to members is the
@@ -26,7 +34,7 @@ describe('AppointSecretaryDialog', () => {
         onClose={() => {}}
         onAppoint={() => {}}
         people={people}
-        appointedIds={new Set()}
+        appointed={[]}
         isSaving={false}
       />
     );
@@ -42,7 +50,7 @@ describe('AppointSecretaryDialog', () => {
         onClose={() => {}}
         onAppoint={() => {}}
         people={people}
-        appointedIds={new Set()}
+        appointed={[]}
         isSaving={false}
       />
     );
@@ -50,7 +58,52 @@ describe('AppointSecretaryDialog', () => {
     expect(await screen.findByText(/Club membership is not required/i)).toBeInTheDocument();
   });
 
-  it('hides people who are already appointed', async () => {
+  it('shows a current secretary as already appointed, without letting them be picked', async () => {
+    const appointed: string[] = [];
+    const user = userEvent.setup();
+    render(
+      <AppointSecretaryDialog
+        open
+        onClose={() => {}}
+        onAppoint={personId => appointed.push(personId)}
+        people={people}
+        appointed={[secretary('p-member', 'Ada Lovelace', 'ada@example.com')]}
+        isSaving={false}
+      />
+    );
+
+    // Mixed result: one current secretary, one eligible person.
+    await user.type(screen.getByLabelText('Person'), 'example.com');
+    const row = screen.getByRole('button', { name: /Lovelace, Ada/ });
+    expect(row).toHaveTextContent('Already a show secretary');
+    expect(row).toBeDisabled();
+    expect(screen.getByRole('button', { name: /Johnson, Katherine/ })).toBeEnabled();
+
+    await user.click(row);
+    expect(screen.getByRole('button', { name: /^appoint$/i })).toBeDisabled();
+    expect(appointed).toEqual([]);
+  });
+
+  it('finds a current secretary the people directory does not hold', async () => {
+    const user = userEvent.setup();
+    render(
+      <AppointSecretaryDialog
+        open
+        onClose={() => {}}
+        onAppoint={() => {}}
+        people={[]}
+        appointed={[secretary('p-pro', 'Grace Hopper', 'grace@example.com')]}
+        isSaving={false}
+      />
+    );
+
+    await user.type(screen.getByLabelText('Person'), 'Grace Hopper');
+    expect(screen.getByRole('button', { name: /Grace Hopper/ })).toHaveTextContent(
+      'Already a show secretary'
+    );
+  });
+
+  it('suggests what to do when nobody matches', async () => {
     const user = userEvent.setup();
     render(
       <AppointSecretaryDialog
@@ -58,15 +111,17 @@ describe('AppointSecretaryDialog', () => {
         onClose={() => {}}
         onAppoint={() => {}}
         people={people}
-        appointedIds={new Set(['p-member'])}
+        appointed={[]}
         isSaving={false}
       />
     );
 
-    // Both fixtures' emails match, so only the appointed filter can hide Ada.
-    await user.type(screen.getByLabelText('Person'), 'example.com');
-    expect(await screen.findByText('Johnson, Katherine')).toBeInTheDocument();
-    expect(screen.queryByText('Lovelace, Ada')).toBeNull();
+    await user.type(screen.getByLabelText('Person'), 'zzzz');
+    expect(
+      screen.getByText(
+        'No people found. Check the email on their myK9Show account, or ask them to sign up first.'
+      )
+    ).toBeInTheDocument();
   });
 
   it('appoints the selected person', async () => {
@@ -78,7 +133,7 @@ describe('AppointSecretaryDialog', () => {
         onClose={() => {}}
         onAppoint={personId => appointed.push(personId)}
         people={people}
-        appointedIds={new Set()}
+        appointed={[]}
         isSaving={false}
       />
     );
@@ -100,7 +155,7 @@ describe('AppointSecretaryDialog before a search (MYK9-1983)', () => {
         onClose={() => {}}
         onAppoint={() => {}}
         people={people}
-        appointedIds={new Set()}
+        appointed={[]}
         isSaving={false}
       />
     );
@@ -126,7 +181,7 @@ describe('AppointSecretaryDialog title', () => {
         onClose={() => {}}
         onAppoint={() => {}}
         people={people}
-        appointedIds={new Set()}
+        appointed={[]}
         isSaving={false}
       />
     );
@@ -145,7 +200,7 @@ describe('AppointSecretaryDialog selection', () => {
         onClose={() => {}}
         onAppoint={personId => appointed.push(personId)}
         people={people}
-        appointedIds={new Set()}
+        appointed={[]}
         isSaving={false}
       />
     );

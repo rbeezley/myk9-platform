@@ -5,6 +5,9 @@
  * Appointment stopped requiring membership (20260830210000), so the picker is deliberately NOT
  * filtered to the roster: the people most likely to be appointed are the ones with no membership
  * row. Revoking, and the warnings about the last secretary, live in the row menu and above the list.
+ *
+ * INTENT: searching for a current secretary must find them and say so (MYK9-3741). Hiding them read
+ * as "they have no account", and an admin would ask them to register again.
  */
 
 import React, { useMemo, useState } from 'react';
@@ -15,14 +18,22 @@ import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { KeyRound, Search } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { User } from '@/types/user-types';
-import { filterPeoplePicker, formatPersonLastFirst } from './peoplePickerFilter';
+import type { ClubShowManager } from '@/services/database/club-memberships';
+import {
+  filterPeoplePicker,
+  formatPersonLastFirst,
+  PEOPLE_PICKER_NO_MATCHES,
+  type PeoplePickerCandidate,
+} from './peoplePickerFilter';
+
+const NO_MATCH_HELP = 'Check the email on their myK9Show account, or ask them to sign up first.';
 
 interface AppointDialogProps {
   open: boolean;
   onClose: () => void;
   onAppoint: (personId: string) => void;
   people: User[];
-  appointedIds: Set<string>;
+  appointed: ClubShowManager[];
   isSaving: boolean;
 }
 
@@ -31,25 +42,36 @@ export const AppointSecretaryDialog: React.FC<AppointDialogProps> = ({
   onClose,
   onAppoint,
   people,
-  appointedIds,
+  appointed,
   isSaving,
 }) => {
   const [search, setSearch] = useState('');
   const [selectedPersonId, setSelectedPersonId] = useState('');
 
+  const appointedIds = useMemo(() => new Set(appointed.map(m => m.personId)), [appointed]);
+
   // Deliberately NOT filtered to club members. That filter is the bug this tab exists
   // to fix: the people most likely to be appointed are the ones with no membership.
-  const picker = useMemo(
-    () =>
-      filterPeoplePicker(
-        search,
-        people.filter(p => !appointedIds.has(p.id))
-      ),
-    [people, appointedIds, search]
-  );
+  // Current secretaries stay searchable (shown, not selectable), including any the directory
+  // does not hold.
+  const candidates = useMemo<(PeoplePickerCandidate & { id: string })[]>(() => {
+    const listed = new Set(people.map(p => p.id));
+    const unlisted = appointed
+      .filter(m => !listed.has(m.personId))
+      .map(m => ({
+        id: m.personId,
+        firstName: m.personName ?? '',
+        lastName: '',
+        email: m.personEmail ?? undefined,
+      }));
+    return [...people, ...unlisted];
+  }, [people, appointed]);
+  const picker = useMemo(() => filterPeoplePicker(search, candidates), [candidates, search]);
 
   // Only a person still in the eligible results can be appointed: a new search can hide the pick.
-  const eligibleSelectedId = picker.people.some(p => p.id === selectedPersonId)
+  const eligibleSelectedId = picker.people.some(
+    p => p.id === selectedPersonId && !appointedIds.has(p.id)
+  )
     ? selectedPersonId
     : '';
 
@@ -95,25 +117,37 @@ export const AppointSecretaryDialog: React.FC<AppointDialogProps> = ({
             </div>
             <div className="max-h-40 overflow-y-auto rounded-lg border border-border bg-[color:var(--chip-stone-bg)]">
               {picker.people.length === 0 ? (
-                <p className="p-3 text-sm text-muted-foreground text-center">{picker.hint}</p>
+                <p className="p-3 text-sm text-muted-foreground text-center">
+                  {picker.hint === PEOPLE_PICKER_NO_MATCHES
+                    ? `${PEOPLE_PICKER_NO_MATCHES}. ${NO_MATCH_HELP}`
+                    : picker.hint}
+                </p>
               ) : (
-                picker.people.map(person => (
-                  <button
-                    key={person.id}
-                    onClick={() => setSelectedPersonId(person.id)}
-                    className={cn(
-                      'w-full text-left px-3 py-2 text-sm min-h-11 transition-colors',
-                      eligibleSelectedId === person.id
-                        ? 'bg-primary/10 text-primary'
-                        : 'hover:bg-card text-foreground'
-                    )}
-                  >
-                    <span className="font-medium">{formatPersonLastFirst(person)}</span>
-                    {person.email && (
-                      <span className="text-muted-foreground ml-2">{person.email}</span>
-                    )}
-                  </button>
-                ))
+                picker.people.map(person => {
+                  const isAppointed = appointedIds.has(person.id);
+                  return (
+                    <button
+                      key={person.id}
+                      type="button"
+                      disabled={isAppointed}
+                      onClick={() => setSelectedPersonId(person.id)}
+                      className={cn(
+                        'w-full text-left px-3 py-2 text-sm min-h-11 transition-colors',
+                        isAppointed
+                          ? 'text-muted-foreground cursor-default'
+                          : eligibleSelectedId === person.id
+                            ? 'bg-primary/10 text-primary'
+                            : 'hover:bg-card text-foreground'
+                      )}
+                    >
+                      <span className="font-medium">{formatPersonLastFirst(person)}</span>
+                      {person.email && (
+                        <span className="text-muted-foreground ml-2 break-all">{person.email}</span>
+                      )}
+                      {isAppointed && <span className="block">Already a show secretary</span>}
+                    </button>
+                  );
+                })
               )}
             </div>
             {picker.people.length > 0 && picker.hint && (

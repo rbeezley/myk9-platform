@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { qualifiedFaultProblem } from '@myk9/scoring-ui';
 import { ConfirmDialog } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 import { ArmbandBadge } from '@/components/common/ArmbandBadge';
@@ -112,13 +113,16 @@ export function EntryPanel({
   const reasonOptions = getReasonOptions(selectedResult);
   const needsReason = resultRequiresReason(selectedResult);
   const timeProblem = deskQualifiedTimeProblem(selectedResult, timeDigits, timeRule);
+  const faultProblem =
+    selectedResult === 'Q' ? qualifiedFaultProblem(faults, timeRule?.faultLimit) : null;
   // A time that is not readable yet is never saved as some other time (MYK9-1503).
   const timeUnresolved = isUnresolvedDuration(timeDigits, 'search');
   const timeUnreadable = displayTimeField && timeUnresolved;
   // Unreadable text in a field that is now hidden (the result changed to NQ) is
   // dropped, never saved as 0.
   const timeToSave = timeUnresolved && !displayTimeField ? '' : timeDigits;
-  const canSave = (!needsReason || reason.trim().length > 0) && !timeUnreadable && !timeProblem;
+  const canSave =
+    (!needsReason || reason.trim().length > 0) && !timeUnreadable && !timeProblem && !faultProblem;
   const normalizedReason = needsReason ? reason.trim() : undefined;
   const canClearResult = !!onClearResult && (entry.isScored || entry.result);
 
@@ -240,6 +244,11 @@ export function EntryPanel({
               +
             </Button>
           </div>
+          {faultProblem && (
+            <p role="alert" className="text-sm text-warning">
+              {faultProblem}
+            </p>
+          )}
         </div>
       )}
 

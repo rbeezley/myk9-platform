@@ -145,6 +145,14 @@ describe('Assign judges panel (MYK9-3698)', () => {
     expect(saveShow).not.toHaveBeenCalled();
   });
 
+  it('does not offer the judge who already has every ticked class', async () => {
+    const { user, panel } = open({ classIds: ['a'] });
+    expect(within(panel).queryByRole('button', { name: /^Pat Donovan/ })).toBeNull();
+
+    await user.click(tick('Buried Master'));
+    expect(within(panel).getByRole('button', { name: /^Pat Donovan/ })).toBeInTheDocument();
+  });
+
   it('can take the judge off the ticked classes', async () => {
     const { user, panel } = open({ classIds: ['a'] });
     await user.click(within(panel).getByRole('button', { name: 'No judge (remove)' }));

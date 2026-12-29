@@ -76,4 +76,20 @@ describe('a row another window saved first', () => {
 
     await vi.waitFor(() => expect(seen).toHaveBeenLastCalledWith([heritage]));
   });
+
+  it('holds no channel open for a table nobody is subscribed to', async () => {
+    const close = vi.spyOn(BroadcastChannel.prototype, 'close');
+    const post = vi.spyOn(BroadcastChannel.prototype, 'postMessage');
+    const table = new Table(`other_window_idle_${Date.now()}`);
+
+    await table.batchSet([heritage]);
+    expect(post).toHaveBeenCalledTimes(1);
+    expect(close).toHaveBeenCalledTimes(1);
+
+    const unsubscribe = table.subscribe(vi.fn());
+    expect(close).toHaveBeenCalledTimes(1);
+    unsubscribe();
+    expect(close).toHaveBeenCalledTimes(2);
+    vi.restoreAllMocks();
+  });
 });

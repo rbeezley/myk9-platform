@@ -19,7 +19,7 @@ import type { Logger } from '../dependencies';
 import { REPLICATION_STORES } from './DatabaseManager';
 import { NOTIFY_DEBOUNCE_MS } from '../constants';
 import { resolveScopeStamp, type ScopeStampDirective } from './scopeStamp';
-import { openReplicaWindowChannel, type ReplicaWindowChannel } from './replicaWindowChannel';
+import { createReplicaWindowChannel, type ReplicaWindowChannel } from './replicaWindowChannel';
 
 export interface ReplicatedTableSubscriptionOptions {
   /**
@@ -51,8 +51,7 @@ export class ReplicatedTableCacheManager<T extends { id: string }> {
     private getDb: () => Promise<IDBPDatabase>,
     private getAllData: () => Promise<ReplicatedReadResult<T>>
   ) {
-    this.windowChannel = openReplicaWindowChannel(tableName, () => {
-      if (this.listeners.size === 0) return;
+    this.windowChannel = createReplicaWindowChannel(tableName, () => {
       void this.notifyOwnWindow().catch(error => {
         this.logger.error(`[${this.tableName}] Failed to notify listeners:`, error);
       });
@@ -232,6 +231,7 @@ export class ReplicatedTableCacheManager<T extends { id: string }> {
   ): () => void {
     let isActive = true;
     this.listeners.add(callback);
+    this.windowChannel.listen();
     if (options.onError) {
       this.listenerErrorCallbacks.set(callback, options.onError);
     }
@@ -255,6 +255,7 @@ export class ReplicatedTableCacheManager<T extends { id: string }> {
       isActive = false;
       this.listeners.delete(callback);
       this.listenerErrorCallbacks.delete(callback);
+      if (this.listeners.size === 0) this.windowChannel.stop();
     };
   }
 

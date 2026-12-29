@@ -14,7 +14,7 @@ export function EmptyClassSignOutNote({ showId }: { showId: string | undefined }
   const { user, userWithRoles, hasRole, personIdentityState } = useAuthContext();
   // A code holder is anonymous and already reads by the code.
   const accountId = user && user.is_anonymous !== true ? user.id : null;
-  const { data: canWork } = useQuery({
+  const { data: canWork, isFetchedAfterMount } = useQuery({
     queryKey: [
       'account-can-work-show',
       showId,
@@ -27,10 +27,11 @@ export function EmptyClassSignOutNote({ showId }: { showId: string | undefined }
       accountCanWorkShow(showId as string, userWithRoles, hasRole, personIdentityState),
     enabled: Boolean(showId && accountId && userWithRoles),
     // The secretary may have just assigned them: ask again on each visit.
-    staleTime: 0,
+    refetchOnMount: 'always',
   });
 
-  if (!accountId || canWork !== false) return null;
+  // A remembered "no" is not offered: only this visit's answer.
+  if (!accountId || !isFetchedAfterMount || canWork !== false) return null;
   return <SignOutNote />;
 }
 

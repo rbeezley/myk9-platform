@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor } from '@/test/utils/testUtils';
+import { createTestQueryClient, render, screen, waitFor } from '@/test/utils/testUtils';
 import userEvent from '@testing-library/user-event';
 import { EmptyClassSignOutNote } from './EmptyClassSignOutNote';
 
@@ -75,6 +75,19 @@ describe('EmptyClassSignOutNote (MYK9-3717)', () => {
     canWork.mockResolvedValue(true);
     render(<EmptyClassSignOutNote showId="show-1" />);
     await waitFor(() => expect(canWork).toHaveBeenCalled());
+    expect(screen.queryByText(LINE)).not.toBeInTheDocument();
+  });
+
+  it('offers nothing on a return visit until the new check answers', async () => {
+    const queryClient = createTestQueryClient();
+    const first = render(<EmptyClassSignOutNote showId="show-1" />, { queryClient });
+    await screen.findByRole('button', BUTTON);
+    first.unmount();
+
+    // The secretary assigned them meanwhile, and the signal is slow.
+    canWork.mockReturnValue(new Promise(() => {}));
+    render(<EmptyClassSignOutNote showId="show-1" />, { queryClient });
+    await waitFor(() => expect(canWork).toHaveBeenCalledTimes(2));
     expect(screen.queryByText(LINE)).not.toBeInTheDocument();
   });
 

@@ -200,4 +200,30 @@ describe('prepareResultLabelItems', () => {
       expect(items.map(item => item.id)).toEqual(['ran', 'other']);
     });
   });
+
+  describe('entries the Results Sheet leaves out (MYK9-3737)', () => {
+    const ran = entry({ id: 'ran', armband: '100', resultText: 'Q', finalPlacement: 1 });
+    const noResult = { resultText: null, isScored: false };
+
+    it.each(['not-accepted', 'draft', 'pending-payment', 'promotion-expired', 'moved', 'pending'])(
+      'prints no label for a %s entry with no result',
+      entryStatus => {
+        const items = prepareResultLabelItems(
+          [ran, entry({ id: 'out', armband: '101', ...noResult, entryStatus })],
+          'armband',
+          ctx
+        );
+        expect(items.map(item => item.id)).toEqual(['ran']);
+      }
+    );
+
+    it('keeps the label when the judge recorded a result', () => {
+      const items = prepareResultLabelItems(
+        [ran, entry({ id: 'scored', armband: '101', entryStatus: 'not-accepted' })],
+        'armband',
+        ctx
+      );
+      expect(items.map(item => item.id)).toEqual(['ran', 'scored']);
+    });
+  });
 });

@@ -14,7 +14,7 @@ import {
 import { formatFee } from '@/utils/format';
 import { formatArmbandDisplay } from '@/utils/armbandUtils';
 import { dispositionOf } from '@/utils/effectivePaymentStatus';
-import type { PaymentStatus } from '@/types/show-registration-types';
+import { mapPaymentStatus } from '@/utils/entryManagementUtils';
 import {
   buildFormMoneyMethodBreakdown,
   buildFormMoneySummary,
@@ -281,10 +281,12 @@ const DISPOSITION_LABELS: Record<ReturnType<typeof dispositionOf>, string> = {
   unpaid: 'Unpaid',
 };
 
+// MYK9-3731: the line carries the raw database word. Card payments are stored as plain `paid`,
+// which `dispositionOf` does not know, so it is mapped first.
 function formatLineStatus(line: FinancialReportLine): string {
   const payment =
     line.paymentStatus && !line.statusUnknown
-      ? DISPOSITION_LABELS[dispositionOf(line.paymentStatus as PaymentStatus)]
+      ? DISPOSITION_LABELS[dispositionOf(mapPaymentStatus(line.paymentStatus))]
       : 'Unknown';
   if (line.countsAsEntry) return payment;
   const why =

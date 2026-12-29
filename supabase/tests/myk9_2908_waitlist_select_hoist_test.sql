@@ -185,8 +185,14 @@ AS $$
         AND (ur.expires_at IS NULL OR ur.expires_at > now())
         AND r.name = ANY (ARRAY['site_admin', 'secretary'])
     )
-    OR p_exhibitor_id IN (
-      SELECT ep.id FROM public.exhibitor_profiles ep WHERE ep.auth_user_id = (SELECT auth.uid())
+    OR (
+      p_exhibitor_id IN (
+        SELECT ep.id FROM public.exhibitor_profiles ep WHERE ep.auth_user_id = (SELECT auth.uid())
+      )
+      -- MYK9-3724: not on a deleted show (class 33) or a deleted class (35).
+      AND p_class_id NOT IN (
+        '00000000-0000-0000-0000-000000290033', '00000000-0000-0000-0000-000000290035'
+      )
     )
     OR p_class_id IN (
       SELECT c.id
@@ -245,8 +251,9 @@ BEGIN
       ('00000000-0000-0000-0000-000000290211', 'club admin pinned to draft A', ARRAY[r41, r42, r46]),
       -- secretary pinned to published P: ONLY the role join admits them, and only P's live-class rows
       ('00000000-0000-0000-0000-000000290212', 'secretary pinned to published P (role join only)', ARRAY[r41, r46]),
-      -- exhibitors read their own rows on any class, deleted or not, and nobody else's
-      ('00000000-0000-0000-0000-000000290221', 'exhibitor 1', ARRAY[r41, r42, r43, r44, r45]),
+      -- exhibitors read their own rows on any live class, and nobody else's; a deleted show (r43) or
+      -- class (r45) is left out (MYK9-3724)
+      ('00000000-0000-0000-0000-000000290221', 'exhibitor 1', ARRAY[r41, r42, r44]),
       ('00000000-0000-0000-0000-000000290222', 'exhibitor 2', ARRAY[r46])
     ) AS v(auth_id, label, expect)
   LOOP

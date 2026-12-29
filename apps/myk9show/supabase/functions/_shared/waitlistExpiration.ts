@@ -7,6 +7,7 @@ interface QueryResult<T> {
 
 interface QueryFilter<T> extends PromiseLike<QueryResult<T>> {
   eq(column: string, value: unknown): QueryFilter<T>;
+  in(column: string, value: unknown[]): QueryFilter<T>;
   overlaps(column: string, value: unknown[]): QueryFilter<T>;
   select(columns: string): QueryFilter<T>;
   maybeSingle(): PromiseLike<QueryResult<unknown>>;
@@ -80,13 +81,7 @@ export async function expireWaitlistOffer(input: {
     });
     if (linkResult !== 'expired') return linkResult;
 
-    // MYK9-3739: a declined offer's entry is 'not_accepted' (as a withdrawn one is, MYK9-3736);
-    // only an offer that ran out of time stays 'promotion-expired', which the secretary reviews.
-    const entryResult = await closePromotedEntry(
-      supabase,
-      offer.promoted_entry_id,
-      terminalStatus === 'declined' ? 'not_accepted' : 'promotion-expired'
-    );
+    const entryResult = await closePromotedEntry(supabase, offer.promoted_entry_id, terminalStatus);
     if (entryResult !== 'expired') return entryResult;
   }
 
@@ -110,13 +105,17 @@ export async function expireWaitlistOffer(input: {
 async function closePromotedEntry(
   supabase: WaitlistExpirationSupabase,
   entryId: string,
-  entryStatus: 'not_accepted' | 'promotion-expired'
+  terminalStatus: 'expired' | 'declined'
 ): Promise<'expired' | 'paid' | 'error'> {
+  // MYK9-3739: a declined offer's entry is 'not_accepted' (as a withdrawn one is, MYK9-3736);
+  // only an offer that ran out of time stays 'promotion-expired', which the secretary reviews.
+  // A decline also takes over a 'promotion-expired' entry: the expiry cron can end it first.
+  const declined = terminalStatus === 'declined';
   const { data: updatedEntries, error } = await supabase
     .from('entries')
-    .update({ entry_status: entryStatus })
+    .update({ entry_status: declined ? 'not_accepted' : 'promotion-expired' })
     .eq('id', entryId)
-    .eq('entry_status', 'pending-payment')
+    .in('entry_status', declined ? ['pending-payment', 'promotion-expired'] : ['pending-payment'])
     .eq('payment_status', 'pending')
     .select('id');
 

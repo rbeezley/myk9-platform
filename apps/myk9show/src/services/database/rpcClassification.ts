@@ -118,6 +118,7 @@ export const READ_ONLY_RPCS: ReadonlySet<string> = new Set([
   'list_open_refused_scores',
   'list_waitlist_offer_candidates',
   'manageable_show_ids',
+  'my_deleted_request_class_ids',
   'person_live_id',
   'person_merge_preview',
   'quote_class_change_fees',

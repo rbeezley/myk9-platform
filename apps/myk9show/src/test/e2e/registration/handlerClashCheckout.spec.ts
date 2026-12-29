@@ -109,6 +109,7 @@ test.describe('Online entry: handler clash -> Stripe checkout -> entry keeps the
     );
     await routeStripeReturnThroughAllowedOrigin(exhibitor, 'stripe-checkout');
 
+    let successPath = '';
     await test.step('the exhibitor picks both dogs and the same class for each', async () => {
       await expect(exhibitor.getByRole('heading', { name: 'Choose dogs to enter' })).toBeVisible({
         timeout: 20_000,
@@ -158,6 +159,7 @@ test.describe('Online entry: handler clash -> Stripe checkout -> entry keeps the
       const sessionId = new URLSearchParams(returnPath.split('?')[1]).get('session_id')!;
 
       await deliverCheckoutCompleted(sessionId);
+      successPath = returnPath;
     });
 
     await test.step('the fulfilled entries: the typed name on the second dog only', async () => {
@@ -175,6 +177,18 @@ test.describe('Online entry: handler clash -> Stripe checkout -> entry keeps the
       expect(typed!.handler_id).toBeNull();
       expect(other!.handler).not.toBe(TYPED_HANDLER);
       expect(other!.payment_status).toBe('paid');
+    });
+
+    await test.step('TEMPORARY: guide screenshot E-08', async () => {
+      await admin.from('clubs').update({ is_demo: false }).neq('id', '00000000-0000-0000-0000-000000000000');
+      await exhibitor.setViewportSize({ width: 1280, height: 800 });
+      await exhibitor.goto(successPath);
+      await expect(exhibitor.getByText(/Your Entries/)).toBeVisible({ timeout: 60_000 });
+      await exhibitor.waitForTimeout(4_000);
+      await test.info().attach('E-08', {
+        body: await exhibitor.screenshot(),
+        contentType: 'image/png',
+      });
     });
 
     await test.step("the trial's Entries list shows the typed handler on that dog", async () => {

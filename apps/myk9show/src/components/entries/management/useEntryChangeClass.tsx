@@ -92,8 +92,12 @@ export function useEntryChangeClass(
   const { data: showEntries } = useSecretaryShowEntriesQuery(showId, Boolean(moveUpAction));
   const enteredClassIds = useMemo(
     () =>
-      classIdsEnteredByDog((showEntries ?? []) as unknown as ShowMapEntryInput[], openEntry?.dogId),
-    [showEntries, openEntry?.dogId]
+      classIdsEnteredByDog(
+        (showEntries ?? []) as unknown as ShowMapEntryInput[],
+        openEntry?.dogId,
+        openEntry?.id
+      ),
+    [showEntries, openEntry?.dogId, openEntry?.id]
   );
   const { targets, capacityState, capacityIsStale } = useMoveUpTargets(
     showId,

@@ -4,7 +4,7 @@ import {
   classReEntryReason,
   getClassReEntryBlock,
   strongestClassReEntryBlock,
-  type ClassReEntryBlock,
+  type BlockingReEntry,
 } from '@/services/entryDisplay/classReEntry';
 import { dropItemsInClosedClasses, type ClosedClassDropResult } from './cartStore.classClosure';
 import type { CartItemWithDetails, DroppedCartItem } from './cartStore.types';
@@ -68,7 +68,7 @@ export async function reconcileCartItemsAgainstExistingEntries({
   // The same rule the wizard's class step reads (`getClassReEntryBlock`), so a
   // class the step offers is never one removed here. Re-entry blocking applies
   // to NEW lines only; a line whose entry awaits payment stays.
-  const blockByItemId = new Map<string, ClassReEntryBlock>();
+  const blockByItemId = new Map<string, BlockingReEntry>();
   for (const item of items) {
     if (!item.dog_id || !item.class_id) continue;
     const matches = matchesByPair.get(`${item.dog_id}:${item.class_id}`);

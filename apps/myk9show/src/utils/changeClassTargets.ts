@@ -30,11 +30,19 @@ export function isClassClosedToChange(status: string | null | undefined): boolea
   return kind === 'complete' || kind === 'muted';
 }
 
+/** Statuses whose row no longer holds the dog's slot in a class (MYK9-3749). */
+const ENDED_ENTRY_STATUSES: ReadonlySet<string> = new Set([
+  'withdrawn',
+  'scratched',
+  'promotion-expired',
+  'not_accepted',
+  'moved',
+]);
+
 /**
  * Whether an entry row still occupies its dog's slot in a class. Mirrors the
- * server's `entries_dog_class_unique_idx` predicate (not deleted, not withdrawn
- * or scratched), which is what `move_up_entry` refuses on. A `moved` row still
- * counts: moving back into it is the dialog's "Move back", not a new move.
+ * server's `entries_dog_class_unique_idx` predicate (not deleted, and not ended
+ * in one of `ENDED_ENTRY_STATUSES`), which is what `move_up_entry` refuses on.
  */
 export function entryHoldsDogInClass(entry: {
   entryStatus?: string | null | undefined;
@@ -44,7 +52,7 @@ export function entryHoldsDogInClass(entry: {
 }): boolean {
   if (entry.deletedAt ?? entry.deleted_at) return false;
   const status = entry.entryStatus ?? entry.entry_status;
-  return status !== 'withdrawn' && status !== 'scratched';
+  return !ENDED_ENTRY_STATUSES.has(status ?? '');
 }
 
 export function selectChangeClassTargets<T extends ChangeClassCandidate>(

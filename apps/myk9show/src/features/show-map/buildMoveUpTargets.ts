@@ -21,20 +21,30 @@ function readId(record: Record<string, unknown>, ...keys: string[]): string | un
   return undefined;
 }
 
-/** Classes this dog already holds a live entry in (never a valid target). */
+/**
+ * Classes this dog already holds a live entry in (never a valid target).
+ * The class `openEntryId` was moved from stays out too, because going back there
+ * is "Move back", not a new move.
+ */
 export function classIdsEnteredByDog(
   entries: readonly ShowMapEntryInput[],
-  dogId: string | undefined
+  dogId: string | undefined,
+  openEntryId?: string | undefined
 ): ReadonlySet<string> {
   const ids = new Set<string>();
   if (!dogId) return ids;
+  const open = openEntryId ? entries.find(e => readId(e, 'id') === openEntryId) : undefined;
+  const movedFromEntryId = open && readId(open, 'moved_from_entry_id', 'movedFromEntryId');
   for (const entry of entries) {
     const dog = entry.dog;
     const entryDogId =
       (dog && typeof dog === 'object' ? readId(dog as Record<string, unknown>, 'id') : undefined) ??
       readId(entry, 'dog_id', 'dogId');
     const classId = readId(entry, 'class_id', 'classId');
-    if (entryDogId === dogId && classId && entryHoldsDogInClass(entry)) ids.add(classId);
+    const isMoveBack = Boolean(movedFromEntryId) && readId(entry, 'id') === movedFromEntryId;
+    if (entryDogId === dogId && classId && (isMoveBack || entryHoldsDogInClass(entry))) {
+      ids.add(classId);
+    }
   }
   return ids;
 }

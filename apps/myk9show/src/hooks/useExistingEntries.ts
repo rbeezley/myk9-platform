@@ -6,6 +6,7 @@ import {
   classReEntryReason,
   getClassReEntryBlock,
   strongestClassReEntryBlock,
+  type BlockingReEntry,
   type ClassReEntryBlock,
 } from '@/services/entryDisplay/classReEntry';
 import {
@@ -40,7 +41,7 @@ export function useExistingEntries(showId: string) {
   // Ended rows (withdrawn, pulled, ...) by `dogId:classId`. They do not count as
   // "already entered", but the same rule that removes them from the cart keeps
   // the class step from offering them again (MYK9-982).
-  const [endedBlocks, setEndedBlocks] = useState<Map<string, ClassReEntryBlock>>(() => new Map());
+  const [endedBlocks, setEndedBlocks] = useState<Map<string, BlockingReEntry>>(() => new Map());
   // `dogId:classId` pairs the server's one-entry-per-class rule still counts (completed and moved
   // rows included), which staff cannot add over either (MYK9-3726).
   const [heldPairs, setHeldPairs] = useState<ReadonlySet<string>>(() => new Set<string>());

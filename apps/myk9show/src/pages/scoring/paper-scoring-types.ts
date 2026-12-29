@@ -74,7 +74,7 @@ export function sortByExhibitorOrder<T extends { exhibitorOrder: number }>(entri
 export interface DeskTimeRule {
   /** A timed (scent) class: the server refuses a Qualified with no time. */
   required: boolean;
-  /** Omit when the class has no one limit to compare the single time field against. */
+  /** The most the single time field may read for a Qualified; omit when there is no limit. */
   maxTimeSeconds?: number | undefined;
   /** The registry's most faults for a Qualified; omit when it has none. */
   faultLimit?: FaultLimit | undefined;

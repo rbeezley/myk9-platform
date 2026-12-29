@@ -1,13 +1,19 @@
 import { getTrialTimezone, resolveConfiguredRegistryId } from '@/features/registries';
 
 import { getAttentionActions, getDirectActionsForNode } from '../showMapActions';
+import { owesResultsCloseout } from '../showMapStatus';
 import { getShowMapNodeId } from '../showMapTree';
 import { SHOW_MAP_WRAP_UP_STATUS } from '../showMapTypes';
 import type { ShowDeskPendingSignal } from '../showDeskPendingSignals';
 import { ACTION_ATTENTION_KIND, signalAttentionKind } from './attentionKinds';
 import type { SecretaryCockpitEntryRow } from './secretaryCockpitTypes';
 import type { ShowMapAction } from '../showMapActions';
-import type { ShowMapClassInput, ShowMapTree, ShowMapTrialInput } from '../showMapTypes';
+import type {
+  ShowMapClassInput,
+  ShowMapNode,
+  ShowMapTree,
+  ShowMapTrialInput,
+} from '../showMapTypes';
 import {
   classEntriesForClass,
   hiddenEntryCount,
@@ -82,13 +88,13 @@ export function lifecycleFor(status: string | undefined): CockpitLifecycle | nul
   }
 }
 
-function closeoutFor(value: string | undefined): CockpitCloseoutState {
+function closeoutFor(node: ShowMapNode | undefined): CockpitCloseoutState {
+  const value = node?.wrapUpStatus?.value;
   if (value === SHOW_MAP_WRAP_UP_STATUS.SUBMITTED_TO_REGISTRY) return 'closed';
   if (
     value === SHOW_MAP_WRAP_UP_STATUS.NEEDS_JUDGE_SIGNATURE ||
     value === SHOW_MAP_WRAP_UP_STATUS.JUDGE_SIGN_OFF_AT_END_OF_DAY ||
-    value === SHOW_MAP_WRAP_UP_STATUS.CLASS_READY_FOR_WRAP_UP ||
-    value === SHOW_MAP_WRAP_UP_STATUS.SIGNED_BY_JUDGE
+    owesResultsCloseout(node)
   ) {
     return 'needs-closeout';
   }
@@ -238,7 +244,7 @@ export function buildSecretaryCockpitSnapshot({
       scoredCount: classItem.scoredCount ?? null,
       runListCount: classItem.runListCount ?? null,
       seatCount: classItem.seatCount ?? null,
-      closeout: closeoutFor(node?.wrapUpStatus?.value),
+      closeout: closeoutFor(node),
       wrapUpStatus: node?.wrapUpStatus?.value ?? null,
       registryId: node?.registryId ?? null,
       resultsReleasedAt: classItem.resultsReleasedAt ?? null,

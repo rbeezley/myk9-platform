@@ -194,18 +194,22 @@ describe('ShowManagementShell: Edit Show trial day buttons', () => {
     useTrialStore.setState({ trials: ROWS.map(syncable) });
   });
 
-  // MYK9-3661: the link may leave a changed form, and must not be stopped by a second prompt.
-  it('leaves a changed Edit show for Select classes after one question', async () => {
+  // MYK9-3698: the button must visibly do something, and must not cost the secretary their typing.
+  it('opens the Assign judges panel over a changed Edit show, and closes back to it', async () => {
     const { user } = renderShell();
-    await user.type(await screen.findByLabelText(/show name/i), ' changed');
+    const name = await screen.findByLabelText(/show name/i);
+    const saved = (name as HTMLInputElement).value;
+    await user.type(name, ' changed');
 
     await user.click(screen.getByRole('button', { name: 'Assign judges to classes' }));
-    await user.click(screen.getByRole('button', { name: 'Assign judges without saving' }));
 
-    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-    expect(screen.queryByText('Discard changes?')).not.toBeInTheDocument();
+    const panel = await screen.findByRole('dialog', { name: 'Assign judges' });
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
-    expect(screen.getByTestId('location')).toHaveTextContent('select=classes');
+    await user.click(within(panel).getAllByRole('button', { name: 'Close' }).at(-1)!);
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: 'Assign judges' })).not.toBeInTheDocument()
+    );
+    expect(screen.getByLabelText(/show name/i)).toHaveValue(`${saved} changed`);
   });
 
   // MYK9-3661: the move view stays inside Edit show, so going without saving must really drop them.

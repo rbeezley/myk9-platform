@@ -1,4 +1,3 @@
-import { useEffect, useRef } from 'react';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi } from 'vitest';
 import { MemoryRouter, Routes, Route, useLocation, useNavigate } from 'react-router-dom';
@@ -13,7 +12,6 @@ import type { ShowPageTabsProps } from '../showPageTabsProps';
 import { buildShowManagementTabDefs } from '@/pages/ShowDetailsPage.tabDefs';
 import type { Show } from '@/types/show-types';
 import { generatedPremium } from '@/features/premium/__tests__/fixtures/generatedPremium';
-import { requestJudgeListScroll } from '@/features/show-map/cockpit/useScrollToClassSelection';
 
 const saveHarness = vi.hoisted(() => ({
   updateShow: vi.fn(),
@@ -26,8 +24,14 @@ const saveHarness = vi.hoisted(() => ({
   payload: undefined as Record<string, unknown> | undefined,
 }));
 
-vi.mock('@/features/show-map/cockpit/useScrollToClassSelection', () => ({
-  requestJudgeListScroll: vi.fn(),
+vi.mock('@/features/show-map/cockpit/assignJudges/AssignJudgesPanel', () => ({
+  AssignJudgesPanel: ({ onClose }: { onClose: () => void }) => (
+    <div role="dialog" aria-label="Assign judges">
+      <button type="button" onClick={onClose}>
+        Close the panel
+      </button>
+    </div>
+  ),
 }));
 
 vi.mock('@/features/show-map/useShowAttention', () => ({
@@ -198,7 +202,7 @@ vi.mock('@/components/panels/edit/ShowEditPanel', () => ({
     onClose: () => void;
     onDelete?: { kind: string; targets: { id: string; name: string }[] };
     onSave?: (data: Record<string, unknown>) => Promise<void>;
-    onAssignJudges?: () => void;
+    onAssignJudges?: (ticked: never[]) => void;
   }) =>
     open ? (
       <div
@@ -222,10 +226,7 @@ vi.mock('@/components/panels/edit/ShowEditPanel', () => ({
           <button
             type="button"
             data-testid="edit-panel-assign-judges"
-            onClick={() => {
-              onClose();
-              onAssignJudges();
-            }}
+            onClick={() => onAssignJudges([])}
           >
             Assign
           </button>
@@ -1099,45 +1100,17 @@ describe('Save & Publish prints the server facts with the editor copy (MYK9-2244
   });
 });
 
-describe('Edit show: Assign judges to classes (MYK9-3661)', () => {
-  /** The Show Desk writing its `focus` from the address it last rendered, once, over the move. */
-  function StaleFocusWrite() {
-    const location = useLocation();
-    const navigate = useNavigate();
-    const done = useRef(false);
-    useEffect(() => {
-      if (done.current || !location.search.includes('select=classes')) return;
-      done.current = true;
-      navigate('/shows/show-1?focus=class-1', { replace: true });
-    }, [location.search, navigate]);
-    return null;
-  }
-
-  it('reaches Select classes even when a late Show Desk write drops it', async () => {
-    renderShell(
-      {},
-      '/shows/show-1?edit=true&editTab=judges',
-      <>
-        <LocationProbe />
-        <StaleFocusWrite />
-      </>
-    );
+describe('Edit show: Assign judges to classes (MYK9-3698)', () => {
+  it('opens the panel on top and leaves Edit show and the page where they were', async () => {
+    renderShell({}, '/shows/show-1?edit=true&editTab=judges', <LocationProbe />);
 
     fireEvent.click(await screen.findByTestId('edit-panel-assign-judges'));
 
-    await waitFor(() =>
-      expect(screen.getByTestId('probe-url')).toHaveTextContent('/shows/show-1?select=classes')
-    );
-    expect(screen.queryByTestId('edit-panel-open')).not.toBeInTheDocument();
-    // MYK9-3698: and the judge list is asked into view.
-    expect(requestJudgeListScroll).toHaveBeenCalled();
-  });
+    expect(await screen.findByRole('dialog', { name: 'Assign judges' })).toBeInTheDocument();
+    expect(screen.getByTestId('edit-panel-open')).toBeInTheDocument();
+    expect(screen.getByTestId('probe-url')).not.toHaveTextContent('select=classes');
 
-  it('moves a secretary already selecting classes by trial into the judge view', async () => {
-    renderShell({}, '/shows/show-1?select=classes&edit=true&editTab=judges', <LocationProbe />);
-
-    fireEvent.click(await screen.findByTestId('edit-panel-assign-judges'));
-
-    await waitFor(() => expect(screen.getByTestId('probe-url')).toHaveTextContent('group=judge'));
+    fireEvent.click(screen.getByRole('button', { name: 'Close the panel' }));
+    expect(screen.queryByRole('dialog', { name: 'Assign judges' })).not.toBeInTheDocument();
   });
 });

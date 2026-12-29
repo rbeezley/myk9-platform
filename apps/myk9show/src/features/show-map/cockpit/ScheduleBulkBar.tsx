@@ -1,15 +1,11 @@
 import { useMemo, useState } from 'react';
-import { Users } from 'lucide-react';
+import { UserCheck, Users } from 'lucide-react';
 
 import { ClassBulkActionsBar, type ClassBarItem } from '@/components/classes/ClassBulkActionsBar';
-import { UNASSIGNED_JUDGE_VALUE } from '@/components/classes/ClassJudgeSelect';
 import { useClassBulkActions } from '@/components/classes/useClassBulkActions';
-import type { JudgeListStatus } from '@/components/classes/useClassJudgeAssignment';
-import type { BulkJudgeClass } from '@/components/classes/useBulkJudgeAssignment';
-import { BulkBarActions, BulkBarButton } from '@/components/list-toolkit';
-import type { RowAction } from '@/components/ui/RowActionMenu';
+import { BulkBarButton } from '@/components/list-toolkit';
 
-import { isJudgeLocked, type ScheduleJudgeAssign } from './judgeView/useScheduleJudgeAssign';
+import { isJudgeLocked } from './judgeView/useScheduleJudgeAssign';
 import { BulkStewardDialog } from './BulkStewardDialog';
 import { bulkStewardTargets } from './bulkStewardModel';
 import type { ScheduleClassSelection } from './useScheduleClassSelection';
@@ -29,18 +25,14 @@ export function ScheduleBulkBar({
   model,
   classes,
   selection,
-  availableJudges,
-  judgeListStatus,
-  judge,
+  onAssignJudges,
 }: {
   showId: string;
   model: SecretaryCockpitModel;
   classes: readonly SecretaryCockpitClass[];
   selection: ScheduleClassSelection;
-  availableJudges: ReadonlyArray<{ id: string; name: string }>;
-  judgeListStatus: JudgeListStatus;
-  /** Held by the cockpit, so a retry still reads current locks after the grouping changes. */
-  judge: ScheduleJudgeAssign;
+  /** Opens the Assign judges panel with the ticked classes. */
+  onAssignJudges: (classIds: readonly string[]) => void;
 }) {
   const classesById = useMemo(
     () =>
@@ -76,63 +68,36 @@ export function ScheduleBulkBar({
     entryCount: source.entryCount ?? null,
     time: source.scheduledStart ?? null,
   }));
-  const judgeTargets: BulkJudgeClass[] = picked.map(({ source }) => ({
-    id: source.id,
-    trialId: source.trialId,
-    name: source.name,
-    locked: isJudgeLocked(source),
-  }));
-  const openCount = judgeTargets.filter(cls => !cls.locked).length;
+  const openCount = picked.filter(({ source }) => !isJudgeLocked(source)).length;
   const { targets: stewardTargets, label: stewardLabel } = bulkStewardTargets(
     picked.map(({ source }) => source)
   );
-  const busy = bulkBusy || judge.busy;
-
-  const assign = (judgeId: string) => void judge.assign(judgeTargets, judgeId);
-  const judgeActions: RowAction[] = [
-    {
-      id: 'judge:status',
-      label: judgeListStatus === 'loading' ? 'Loading judges…' : "Judges can't load right now",
-      disabled: true,
-      onSelect: () => undefined,
-      hidden: judgeListStatus === 'ready',
-    },
-    ...availableJudges.map(item => ({
-      id: `judge:${item.id}`,
-      label: item.name,
-      onSelect: () => assign(item.id),
-    })),
-    {
-      id: 'judge:unassigned',
-      label: 'Unassigned',
-      separatorBefore: availableJudges.length > 0,
-      onSelect: () => assign(UNASSIGNED_JUDGE_VALUE),
-    },
-  ];
   const judgeLabel =
-    openCount === judgeTargets.length
+    openCount === picked.length
       ? 'Assign judge'
-      : `Assign judge (${openCount} of ${judgeTargets.length})`;
+      : `Assign judge (${openCount} of ${picked.length})`;
 
   return (
     <ClassBulkActionsBar
       selectedClasses={barItems}
-      bulkBusy={busy}
+      bulkBusy={bulkBusy}
       context={{ showId }}
       trialLabel={group?.label}
       onBulkStatusChange={handleBulkStatusChange}
       onClear={selection.clear}
       extraActions={
         <>
-          <BulkBarActions
-            actions={judgeActions}
-            menuLabel={judgeLabel}
-            disabled={busy || openCount === 0}
-          />
+          <BulkBarButton
+            onClick={() => onAssignJudges(picked.map(({ source }) => source.id))}
+            icon={<UserCheck className="h-4 w-4" aria-hidden="true" />}
+            disabled={bulkBusy || openCount === 0}
+          >
+            {judgeLabel}
+          </BulkBarButton>
           <BulkBarButton
             onClick={() => setStewardOpen(true)}
             icon={<Users className="h-4 w-4" aria-hidden="true" />}
-            disabled={busy || stewardTargets.length === 0}
+            disabled={bulkBusy || stewardTargets.length === 0}
           >
             {stewardLabel}
           </BulkBarButton>

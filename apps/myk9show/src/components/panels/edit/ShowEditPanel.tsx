@@ -267,16 +267,7 @@ const ShowEditPanelSession: React.FC<
                           })
                       : undefined
                   }
-                  // Close this sheet first, then open Select classes.
-                  onAssignJudges={
-                    onAssignJudges
-                      ? () =>
-                          askToLeave('judges', () => {
-                            onClose();
-                            onAssignJudges();
-                          })
-                      : undefined
-                  }
+                  onAssignJudges={onAssignJudges}
                   onPremiumPendingChange={setPremiumPending}
                   onPremiumEditedChange={onPremiumEditedChange}
                   // Offered where the trial dialogs are: to someone who manages the show.

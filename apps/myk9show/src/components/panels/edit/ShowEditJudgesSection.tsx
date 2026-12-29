@@ -10,7 +10,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useJudgesWithQualifications } from '@/hooks/queries/useJudgesWithQualifications';
 import { useAuthContext } from '@/hooks/useAuthContext';
 import { PEOPLE_ROUTE_ROLES } from '@/routes/peopleRouteRoles';
-import { isQualifiedForOrganization, judgeDisplayName } from '@/features/judges/qualifiedJudges';
+import { toListedJudges } from '@/features/judges/listedJudges';
 import { JudgesWaitForApprovalNote } from '@/features/clubs/DirectoryWaitsForApprovalNote';
 import type { ShowJudgeAssignment } from '@/types/judge-types';
 import { useEditPanel } from './useEditPanel';
@@ -20,7 +20,7 @@ import { ShowEditAddJudgeDialog } from './ShowEditAddJudge';
 import { useShowEditJudgeCreate } from './useShowEditJudgeCreate';
 import { AffiliationRoster } from './JudgeAffiliationField';
 import { AssignJudgesToClasses } from './JudgeClassAssignments';
-import { ShowEditJudgeList, type ListedJudge } from './ShowEditJudgeList';
+import { ShowEditJudgeList } from './ShowEditJudgeList';
 import { useJudgeClassCounts } from './useJudgeClassCounts';
 
 export function ShowEditJudgesSection({
@@ -29,8 +29,8 @@ export function ShowEditJudgesSection({
 }: {
   /** True once the section has been scrolled to, so its class reads can wait until then. */
   reached: boolean;
-  /** Opens Select classes. Without it the link is not offered. */
-  onAssignJudges?: (() => void) | undefined;
+  /** Opens the Assign judges panel with the judges ticked here. Without it, no button. */
+  onAssignJudges?: ((ticked: ShowJudgeAssignment[]) => void) | undefined;
 }) {
   const { data, form } = useEditPanel<ShowEditFormData>();
   const { data: judges = [], isSuccess: judgesLoaded } = useJudgesWithQualifications();
@@ -38,31 +38,12 @@ export function ShowEditJudgesSection({
     reached && typeof data.id === 'string' && data.id.length > 0 ? data.id : undefined
   );
 
-  // Judges qualified for this show's organization. The RULE is shared with Setup →
-  // Classes (`isQualifiedForOrganization`) rather than restated here -- the two had
-  // already drifted once, and the class judge picker lost the organization test entirely. The
-  // projection differs (this section also renders each judge's qualification detail), so
-  // only the predicate is shared.
-  const availableJudges = useMemo(() => {
-    if (!data.organization) return [];
-
-    return judges
-      .filter(judge => isQualifiedForOrganization(judge, data.organization))
-      .map((judge): ListedJudge => {
-        const own = (judge.judgeQualifications || []).filter(
-          q => q.organization === data.organization && q.status === 'Active'
-        );
-        return {
-          id: judge.id,
-          name: judgeDisplayName(judge),
-          numbers: own.flatMap(q => (q.judgeNumber ? [q.judgeNumber] : [])),
-          credential: own
-            .map(q => (q.judgeNumber ? `${q.organization} #${q.judgeNumber}` : q.organization))
-            .join('; '),
-          disciplines: [...new Set(own.flatMap(q => q.showTypes ?? []))].join(', '),
-        };
-      });
-  }, [judges, data.organization]);
+  // Judges qualified for this show's organization, by the rule Setup → Classes and the Assign
+  // judges panel share.
+  const availableJudges = useMemo(
+    () => toListedJudges(judges, data.organization),
+    [judges, data.organization]
+  );
 
   // Assignments the list above cannot show (judge no longer qualified for this org).
   // They still count toward "N judge(s) assigned", so they must stay visible and removable.
@@ -133,7 +114,9 @@ export function ShowEditJudgesSection({
                     Add a new judge
                   </Button>
                 )}
-                {onAssignJudges && <AssignJudgesToClasses onAssign={onAssignJudges} />}
+                {onAssignJudges && (
+                  <AssignJudgesToClasses onAssign={() => onAssignJudges(data.assignedJudges)} />
+                )}
               </div>
             )}
             {data.organization ? (

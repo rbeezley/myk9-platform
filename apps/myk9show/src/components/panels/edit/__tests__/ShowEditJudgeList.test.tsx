@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { render, screen, userEvent } from '@/test/utils/testUtils';
 import type { ShowJudgeAssignment } from '@/types/judge-types';
-import { ShowEditJudgeList, type ListedJudge } from '../ShowEditJudgeList';
+import type { ListedJudge } from '@/features/judges/listedJudges';
+import { ShowEditJudgeList } from '../ShowEditJudgeList';
 
 vi.mock('../JudgeAffiliationField', () => ({ JudgeAffiliation: () => null }));
 

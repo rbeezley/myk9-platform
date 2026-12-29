@@ -12,6 +12,19 @@ vi.mock('@/hooks/queries/useJudgesWithQualifications', () => ({
   useJudgesWithQualifications: () => ({ data: [] }),
 }));
 
+// A trial, so Edit show offers somewhere else to go.
+vi.mock('@/hooks/queries/useShowTrials', () => ({
+  useShowTrials: () => ({
+    data: [
+      { id: 't1', show_id: 'show-1', trial_number: '1', date: '2027-11-07' },
+      { id: 't2', show_id: 'show-1', trial_number: '2', date: '2027-11-08' },
+    ],
+    isPending: false,
+    isError: false,
+    refetch: vi.fn(),
+  }),
+}));
+
 const saveWifi = vi.hoisted(() => vi.fn());
 
 // The real Wi-Fi card stands in for the cards below the form.
@@ -51,13 +64,15 @@ function renderPanel({ onSave = vi.fn() } = {}) {
         calls.push('save');
         return onSave(data);
       }}
-      onAssignJudges={() => calls.push('assign')}
+      onAssignJudges={ticked => calls.push(`assign:${ticked.length}`)}
+      onEditTrial={id => calls.push(`trial:${id}`)}
     />
   );
   return { ...utils, calls };
 }
 
 const assign = () => screen.getByRole('button', { name: 'Assign judges to classes' });
+const leave = () => screen.getAllByRole('button', { name: /Edit trial$/ })[0]!;
 const renameShow = async (user: ReturnType<typeof renderPanel>['user']) =>
   user.type(screen.getByLabelText(/show name/i), ' Classic');
 
@@ -114,31 +129,42 @@ describe('one Save Changes (MYK9-3697)', () => {
   });
 });
 
-describe('leaving Edit show to assign judges', () => {
-  it('goes straight there when nothing is unsaved', async () => {
+describe('Assign judges to classes (MYK9-3698)', () => {
+  it('asks nothing and keeps Edit show as it was, so the panel can open on top', async () => {
     const { user, calls } = renderPanel();
+    await renameShow(user);
     await user.click(assign());
     expect(screen.queryByRole('alertdialog')).toBeNull();
-    expect(calls).toEqual(['close', 'assign']);
+    expect(calls).toEqual(['assign:0']);
+    expect(screen.getByLabelText(/show name/i)).toHaveValue('Heartland Classic');
+  });
+});
+
+describe('leaving Edit show (to a trial)', () => {
+  it('goes straight there when nothing is unsaved', async () => {
+    const { user, calls } = renderPanel();
+    await user.click(leave());
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(calls).toEqual(['close', 'trial:t1']);
   });
 
   it('asks about unsaved changes, and Stay here keeps them', async () => {
     const { user, calls } = renderPanel();
     await renameShow(user);
-    await user.click(assign());
+    await user.click(leave());
     expect(screen.getByRole('alertdialog')).toHaveTextContent('Save your changes first?');
     await user.click(screen.getByRole('button', { name: 'Stay here' }));
     expect(calls).toEqual([]);
     expect(screen.getByLabelText(/show name/i)).toHaveValue('Heartland Classic');
   });
 
-  it('saves, then goes, on Save and assign judges', async () => {
+  it('saves, then goes, on Save and open trial', async () => {
     const onSave = vi.fn();
     const { user, calls } = renderPanel({ onSave });
     await renameShow(user);
-    await user.click(assign());
-    await user.click(screen.getByRole('button', { name: 'Save and assign judges' }));
-    await waitFor(() => expect(calls).toEqual(['save', 'close', 'assign']));
+    await user.click(leave());
+    await user.click(screen.getByRole('button', { name: 'Save and open trial' }));
+    await waitFor(() => expect(calls).toEqual(['save', 'close', 'trial:t1']));
     expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ name: 'Heartland Classic' }));
   });
 
@@ -146,8 +172,8 @@ describe('leaving Edit show to assign judges', () => {
     const onSave = vi.fn().mockRejectedValue(new Error('offline'));
     const { user, calls } = renderPanel({ onSave });
     await renameShow(user);
-    await user.click(assign());
-    await user.click(screen.getByRole('button', { name: 'Save and assign judges' }));
+    await user.click(leave());
+    await user.click(screen.getByRole('button', { name: 'Save and open trial' }));
     await waitFor(() => expect(onSave).toHaveBeenCalled());
     expect(calls).toEqual(['save']);
     expect(screen.getByLabelText(/show name/i)).toHaveValue('Heartland Classic');
@@ -156,17 +182,17 @@ describe('leaving Edit show to assign judges', () => {
   it('goes without saving when asked to', async () => {
     const { user, calls } = renderPanel();
     await renameShow(user);
-    await user.click(assign());
-    await user.click(screen.getByRole('button', { name: 'Assign judges without saving' }));
-    expect(calls).toEqual(['close', 'assign']);
+    await user.click(leave());
+    await user.click(screen.getByRole('button', { name: 'Open trial without saving' }));
+    expect(calls).toEqual(['close', 'trial:t1']);
   });
 
-  it('saves a card with the show, then goes, on Save and assign judges', async () => {
+  it('saves a card with the show, then goes', async () => {
     const { user, calls } = renderPanel();
     await user.type(screen.getByLabelText('Network Name'), 'ClubWiFi');
-    await user.click(assign());
-    await user.click(screen.getByRole('button', { name: 'Save and assign judges' }));
-    await waitFor(() => expect(calls).toEqual(['close', 'assign']));
+    await user.click(leave());
+    await user.click(screen.getByRole('button', { name: 'Save and open trial' }));
+    await waitFor(() => expect(calls).toEqual(['close', 'trial:t1']));
     expect(saveWifi).toHaveBeenCalledWith('ClubWiFi', '');
   });
 
@@ -175,8 +201,8 @@ describe('leaving Edit show to assign judges', () => {
     const network = screen.getByLabelText('Network Name');
     await user.type(network, 'x');
     await user.clear(network);
-    await user.click(assign());
-    expect(calls).toEqual(['close', 'assign']);
+    await user.click(leave());
+    expect(calls).toEqual(['close', 'trial:t1']);
   });
 
   it('asks before Cancel drops a card that was not saved', async () => {

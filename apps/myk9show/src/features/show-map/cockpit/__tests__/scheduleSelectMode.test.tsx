@@ -26,8 +26,13 @@ vi.mock('@/hooks/queries/useJudgesWithQualifications', () => ({
   useJudgesWithQualifications: judgesQuery,
 }));
 
-const upsertClassJudgeAssignment = vi.hoisted(() => vi.fn());
-vi.mock('@/services/database/judges', () => ({ upsertClassJudgeAssignment }));
+const panel = vi.hoisted(() => vi.fn());
+vi.mock('../assignJudges/AssignJudgesPanel', () => ({
+  AssignJudgesPanel: ({ request }: { request: unknown }) => {
+    panel(request);
+    return null;
+  },
+}));
 
 const applyManualClassStatus = vi.hoisted(() => vi.fn());
 vi.mock('@/services/show-day/classStatusMutations', () => ({ applyManualClassStatus }));
@@ -110,8 +115,7 @@ describe('Select classes on the schedule (MYK9-1324)', () => {
     Element.prototype.scrollIntoView = vi.fn();
     showQuery.mockReturnValue({ data: { id: 'show-1', organization: 'AKC' } });
     judgesQuery.mockReturnValue({ data: [JANE] });
-    upsertClassJudgeAssignment.mockReset();
-    upsertClassJudgeAssignment.mockResolvedValue(undefined);
+    panel.mockReset();
     applyManualClassStatus.mockReset();
     applyManualClassStatus.mockResolvedValue(undefined);
   });
@@ -192,37 +196,16 @@ describe('Select classes on the schedule (MYK9-1324)', () => {
     expect(tick('Exterior Novice')).toBeChecked();
   });
 
-  it('assigns a judge to every ticked class that has not started, never to a started one', async () => {
+  // What the panel then writes, and never writes, is AssignJudgesPanel.test.tsx.
+  it('opens the Assign judges panel with the ticked classes', async () => {
     const { user } = renderCockpit();
     await user.click(tick('Container Novice'));
     await user.click(tick('Interior Novice'));
     await user.click(tick('Exterior Novice'));
 
     await user.click(screen.getByRole('button', { name: 'Assign judge (2 of 3)' }));
-    await user.click(await screen.findByRole('menuitem', { name: 'Jane Judge' }));
 
-    const name = { name: 'Jane Judge', firstName: 'Jane', lastName: 'Judge' };
-    await vi.waitFor(() => expect(upsertClassJudgeAssignment).toHaveBeenCalledTimes(2));
-    expect(upsertClassJudgeAssignment).toHaveBeenCalledWith('show-1', 'class-1', 'judge-1', name);
-    expect(upsertClassJudgeAssignment).toHaveBeenCalledWith('show-1', 'class-2', 'judge-1', name);
-    expect(upsertClassJudgeAssignment).not.toHaveBeenCalledWith(
-      'show-1',
-      'class-3',
-      expect.anything(),
-      expect.anything()
-    );
-  });
-
-  it('Unassigned clears the judge on the ticked classes', async () => {
-    const { user } = renderCockpit();
-    await user.click(tick('Container Novice'));
-
-    await user.click(screen.getByRole('button', { name: 'Assign judge' }));
-    await user.click(await screen.findByRole('menuitem', { name: 'Unassigned' }));
-
-    await vi.waitFor(() =>
-      expect(upsertClassJudgeAssignment).toHaveBeenCalledWith('show-1', 'class-1', 'TBD', undefined)
-    );
+    expect(panel).toHaveBeenLastCalledWith({ classIds: ['class-1', 'class-2', 'class-3'] });
   });
 
   it('changes status on the ticked classes through the shared bulk status', async () => {

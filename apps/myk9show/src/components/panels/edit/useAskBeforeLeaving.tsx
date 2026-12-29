@@ -12,11 +12,10 @@ import {
 import type { PanelLeaveControl } from './usePanelLeaveControl';
 
 /** Where the secretary asked to go from Edit show; each words its own two buttons. */
-export type LeaveDestination = 'trial' | 'judges' | 'moveTrials';
+export type LeaveDestination = 'trial' | 'moveTrials';
 
 const BUTTONS: Record<LeaveDestination, { save: string; skip: string }> = {
   trial: { save: 'Save and open trial', skip: 'Open trial without saving' },
-  judges: { save: 'Save and assign judges', skip: 'Assign judges without saving' },
   moveTrials: { save: 'Save and move trials', skip: 'Move trials without saving' },
 };
 

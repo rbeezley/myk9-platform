@@ -5,6 +5,7 @@
  * using the EditPanel context for data and update callbacks.
  */
 
+import type { ShowJudgeAssignment } from '@/types/judge-types';
 import React, { useCallback, useEffect, useMemo } from 'react';
 import { useEditPanel } from './useEditPanel';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -50,7 +51,7 @@ interface ShowEditFormProps {
   /** Moves every trial together from the Trials & dates section (MYK9-3282). */
   onMoveAllTrials?: (() => void) | undefined;
   /** Opens Select classes from the Judges section (MYK9-3661). */
-  onAssignJudges?: (() => void) | undefined;
+  onAssignJudges?: ((ticked: ShowJudgeAssignment[]) => void) | undefined;
   /** Passed to the Premium section: true while a Regenerate is pending (MYK9-2144). */
   onPremiumPendingChange?: ((pending: boolean) => void) | undefined;
   onPremiumEditedChange?: ((edited: boolean) => void) | undefined;

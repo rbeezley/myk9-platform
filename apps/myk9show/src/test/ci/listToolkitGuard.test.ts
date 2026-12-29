@@ -56,6 +56,14 @@ const ARIA_PRESSED_DECLARED: Record<string, { count: number; reason: string }> =
     count: 2,
     reason: 'job and volunteer choice in the Assign steward dialog (MYK9-2328), not a filter',
   },
+  'features/show-map/cockpit/assignJudges/AssignJudgesChooser.tsx': {
+    count: 2,
+    reason: 'judge choice in the Assign judges panel (MYK9-3698), not a filter',
+  },
+  'features/show-map/cockpit/assignJudges/AssignJudgesPanel.tsx': {
+    count: 2,
+    reason: 'two-button All / No judge yet switch in the approved panel design (MYK9-3698)',
+  },
   'features/show-map/cockpit/CockpitScheduleRow.tsx': {
     count: 1,
     reason: 'focus toggle on a schedule row, not a filter',

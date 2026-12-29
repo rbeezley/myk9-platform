@@ -19,12 +19,14 @@ export function classElementLevel(cls: Pick<ReplicatedClass, 'name' | 'level'>):
 } {
   const parts = cls.name.split(' ');
   const element = ELEMENTS.find(el => cls.name.includes(el));
-  const named = element ? cls.name.replace(element, '').trim() : '';
+  const named = element
+    ? cls.name.replace(element, '').trim()
+    : (cls.name.match(NAME_LEVEL)?.[0] ?? '');
   const stored = cls.level;
   const agrees = !!named && (!stored || named.toLowerCase().includes(stored.toLowerCase()));
-  const fromName = named || cls.name.match(NAME_LEVEL)?.[0];
   return {
-    element: element ?? (cls.name || parts[0]),
-    level: (agrees || !LEVEL_WORD.test(stored ?? '') ? fromName || stored : stored) || parts[1],
+    // An element outside the list is the name without its level, so no header says it twice.
+    element: element ?? cls.name.replace(NAME_LEVEL, '').trim(),
+    level: (agrees || !LEVEL_WORD.test(stored ?? '') ? named || stored : stored) || parts[1],
   };
 }

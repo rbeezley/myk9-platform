@@ -82,3 +82,20 @@ the full split. The case is tidiness and fewer future bugs, not a known bug that
 ## Open questions for the reviewer
 - Does anything count `paid` as accepted (`getEntryStatusKind`) in a way that changes a total or a list?
 - Is there a writer of a retired word not listed here?
+
+## Codex challenge, 2026-12-29 (gpt-6.3-astra, read-only, c27f47d3a): NO-GO before March. Accepted.
+This supersedes the Recommendation above: no database change before March; only a test that stops new writers.
+The steps above are NOT safe as written. A later attempt must first fix:
+1. Translator: keeping the old word lets a status-only "completed"/"absent" write succeed (version bumps) and be lost.
+   Reverse move-up copies a word between rows, so keeping the source's `moved` can lose an entry. Needs a per-word mapping for insert, update and backfill, NULL included.
+2. Backfill: `completed`/`draft`/`no-status` to `confirmed`/`submitted` changes capacity (those words hold no spot);
+   leaving `absent` clears the four refund-decision fields; to `confirmed` can assign armbands and make a row email-eligible.
+3. Missed writers: `store/entry-store-helpers.ts` (defaults `draft`), `entryStore.recordResult` (`completed`), generic store updates,
+   show map undo, `move_up_entry` / `reverse_move_up_entry`, `seed-demo.sql`. Current online-paid writer is in
+   `20261204031700_myk9_2753` (`fulfill_cart_line` path); `buildEntryInsert` has no production caller.
+4. Offline: the uploader reads back only id/version, so the device learns the stored word only on a later download; not guaranteed.
+5. `paid` to `submitted` changes Show Map review actions, My Entries reassurance, raw counts and lists.
+6. Undo does not restore trigger side effects; the translator would intercept the restore.
+7. Extra proofs needed: per-word legacy write, at-capacity fixtures, refund-decision and email-lease rows, rollback with later edits.
+Trigger must sort before `auto_assign_armband_on_accept_trigger`, not only before `entries_*`.
+Smallest later step: retire `paid` alone, after telling it apart from submitted-and-paid.

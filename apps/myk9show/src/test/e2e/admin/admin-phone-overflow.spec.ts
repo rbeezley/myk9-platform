@@ -120,6 +120,24 @@ const QUEUE_TICKETS = [1, 2, 3].map(number => ({
   updated_at: '2026-12-01T12:00:00.000Z',
 }));
 
+/** True when `text` is drawn wholly inside the row's subject box (its clipping box). */
+function visibleInsideSubject(row: Element, text: string): boolean {
+  const subject = row.firstElementChild as HTMLElement;
+  const walker = document.createTreeWalker(subject, NodeFilter.SHOW_TEXT);
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    const start = node.textContent?.indexOf(text) ?? -1;
+    if (start < 0) continue;
+    const range = document.createRange();
+    range.setStart(node, start);
+    range.setEnd(node, start + text.length);
+    const box = subject.getBoundingClientRect();
+    return Array.from(range.getClientRects()).every(
+      rect => rect.bottom <= box.bottom + 1 && rect.right <= box.right + 1
+    );
+  }
+  return false;
+}
+
 test.describe('Admin Support Inbox queue fits every width', () => {
   test('similar tickets stay distinct and the access link stays inside its button', async ({
     page,
@@ -153,8 +171,12 @@ test.describe('Admin Support Inbox queue fits every width', () => {
       for (const number of [1, 2, 3]) {
         const row = page.getByRole('button', { name: new RegExp(`Closing question ${number}:`) });
         await expect(row).toBeVisible();
-        // The question number is on screen, not clipped away by the two-line clamp.
-        await expect(row.getByText(`Closing question ${number}:`)).toBeInViewport();
+        // Text clipped by the two-line clamp still counts as "in viewport", so measure
+        // where the question number is drawn against the subject's visible box.
+        expect(
+          await row.evaluate(visibleInsideSubject, `Closing question ${number}:`),
+          `question ${number} at ${viewport.width}px`
+        ).toBe(true);
       }
       await expect(
         page.locator('button[aria-current="true"]').filter({ hasText: 'Closing question' })

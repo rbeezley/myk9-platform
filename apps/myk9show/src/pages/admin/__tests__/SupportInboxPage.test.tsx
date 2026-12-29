@@ -3,6 +3,7 @@ import { screen, within } from '@/test/utils/testUtils';
 import { UrlProbe, readUrlParams } from '@/test/utils/UrlProbe';
 import { render } from '@/test/utils/testUtils';
 import SupportInboxPage from '../SupportInboxPage';
+import { SUPPORT_EMPTY_MESSAGES } from '../supportInboxViews';
 import type { SupportTicket } from '@/features/support/supportTickets';
 
 const mockMutate = vi.fn();
@@ -348,7 +349,7 @@ describe('SupportInboxPage', () => {
     expect(screen.queryByText(/^Showing/)).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Try again' })).toBeEnabled();
     expect(screen.queryByText('Ring gate is blocked')).not.toBeInTheDocument();
-    expect(screen.queryByText(/No all tickets/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(SUPPORT_EMPTY_MESSAGES.all)).not.toBeInTheDocument();
     expect(screen.queryByText('No ticket selected')).not.toBeInTheDocument();
     expect(screen.queryByText('Diagnostics')).not.toBeInTheDocument();
   });
@@ -364,7 +365,7 @@ describe('SupportInboxPage', () => {
         "We couldn't load support tickets. Ticket availability is unknown."
       );
       expect(screen.getByRole('button', { name: 'Try again' })).toBeEnabled();
-      expect(screen.queryByText(/No open tickets/i)).not.toBeInTheDocument();
+      expect(screen.queryByText(SUPPORT_EMPTY_MESSAGES.open)).not.toBeInTheDocument();
     }
   );
 
@@ -379,7 +380,7 @@ describe('SupportInboxPage', () => {
     expect(viewPicker()).toHaveTextContent('Needs my reply (—)');
     expect(screen.queryByText(/^Showing/)).not.toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-    expect(screen.queryByText(/No open tickets/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(SUPPORT_EMPTY_MESSAGES.open)).not.toBeInTheDocument();
     expect(screen.queryByText('No ticket selected')).not.toBeInTheDocument();
     expect(screen.queryByText('Ring gate is blocked')).not.toBeInTheDocument();
   });

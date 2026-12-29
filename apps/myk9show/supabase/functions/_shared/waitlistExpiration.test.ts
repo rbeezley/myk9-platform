@@ -178,6 +178,11 @@ describe('expireWaitlistOffer', () => {
     });
 
     expect(result).toBe('expired');
+    // MYK9-3739: the exhibitor gave up the spot, so nothing is left for the secretary to review.
+    expect(calls[1]).toMatchObject({
+      table: 'entries',
+      update: { entry_status: 'not_accepted' },
+    });
     expect(calls.at(-1)).toMatchObject({
       table: 'waitlist_entries',
       update: { status: 'declined', updated_at: '2026-06-21T12:00:00.000Z' },

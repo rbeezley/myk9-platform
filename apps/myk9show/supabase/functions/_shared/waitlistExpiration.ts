@@ -80,7 +80,13 @@ export async function expireWaitlistOffer(input: {
     });
     if (linkResult !== 'expired') return linkResult;
 
-    const entryResult = await expirePromotedEntry(supabase, offer.promoted_entry_id);
+    // MYK9-3739: a declined offer's entry is 'not_accepted' (as a withdrawn one is, MYK9-3736);
+    // only an offer that ran out of time stays 'promotion-expired', which the secretary reviews.
+    const entryResult = await closePromotedEntry(
+      supabase,
+      offer.promoted_entry_id,
+      terminalStatus === 'declined' ? 'not_accepted' : 'promotion-expired'
+    );
     if (entryResult !== 'expired') return entryResult;
   }
 
@@ -101,20 +107,21 @@ export async function expireWaitlistOffer(input: {
   return 'expired';
 }
 
-async function expirePromotedEntry(
+async function closePromotedEntry(
   supabase: WaitlistExpirationSupabase,
-  entryId: string
+  entryId: string,
+  entryStatus: 'not_accepted' | 'promotion-expired'
 ): Promise<'expired' | 'paid' | 'error'> {
   const { data: updatedEntries, error } = await supabase
     .from('entries')
-    .update({ entry_status: 'promotion-expired' })
+    .update({ entry_status: entryStatus })
     .eq('id', entryId)
     .eq('entry_status', 'pending-payment')
     .eq('payment_status', 'pending')
     .select('id');
 
   if (error) {
-    console.error(`Failed to expire promoted entry ${entryId}:`, error);
+    console.error(`Failed to close promoted entry ${entryId}:`, error);
     return 'error';
   }
 

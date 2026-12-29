@@ -29,6 +29,8 @@ export interface Club {
     id: string;
     name: string;
     date: string;
+    /** Last day of a multi-day show. */
+    endDate?: string;
     location: string;
     description: string;
     cancelled?: boolean;
@@ -37,6 +39,8 @@ export interface Club {
     id: string;
     name: string;
     date: string;
+    /** Last day of a multi-day show. */
+    endDate?: string;
     location: string;
     description: string;
     cancelled?: boolean;

@@ -116,11 +116,11 @@ _Step 1 — Dogs:_
 
 _Step 2 — Classes:_
 
-![E-06: Registration wizard — Step 1 (class selection after the Dogs step)](../screenshots/E-06.png)
+![E-06: Entering a show: the Classes step, after the Dogs step](../screenshots/E-06.png)
 
 4. Classes are grouped by trial, then by element, with the level in each class name. Select the class or classes you want to enter. Each class you choose reads **In your entry**.
 
-![E-07: Registration wizard — with a class selected](../screenshots/E-07.png)
+![E-07: Entering a show: the Classes step with a class selected](../screenshots/E-07.png)
 
 5. Click **Next**.
 
@@ -251,7 +251,7 @@ On the day of the trial, on My Shows, a class that is open for check-in shows a 
 
 The **Today** panel at the top of My Shows has the day check-in. Each dog with classes open has a button to check it in for all of them today, each open class (your next run included) has its own **Check in** button, and when more than one dog at a show has classes open, a **Check in all dogs at** button checks them in one after another. If only some classes go through, the panel says how many are checked in, names the classes that did not go through, and offers **Try again**, which retries only those classes.
 
-![E-14: Entry card — a class row with the Check in link and the Check in for button](../screenshots/E-14.png)
+![E-14: Entry card — a class row that is open for check-in, with its Check in link](../screenshots/E-14.png)
 
 Once you check in, the class row reads **checked in** and the dog's card shows **Checked in**. Use **Change check-in** in the row's **Options** menu to tell the secretary you are **at the gate**, have a **conflict**, or that the dog is **pulled** from that class. That last choice only tells the secretary. It does not withdraw the entry or change the fee.
 
@@ -281,7 +281,7 @@ To see the whole class, open the class from the show page's **Results** tab.
 
 After a class's results are posted and one of your dogs places, My Shows and **Your dogs today** may ask once whether to show your results publicly: **Show publicly** or **Keep private**. It asks only while you are online, only if you have not answered before, and not for a show whose club keeps results private. Your answer is your account's setting for all your dogs at every show; to change it later, go to your account. If you keep results private, other people see your dog as **Private entry** at its place on the show's **Results** tab, so the standings still add up. You, any co-owner and the dog's handler still see its name. A result appears publicly only if everyone linked to the entry and the show allow it.
 
-![E-17: Class results page — placement table with scored entries](../screenshots/E-17.png)
+![E-17: Class results page on a phone: your placement above the Entries & Results table](../screenshots/E-17.png)
 
 **Does a Q count toward my title?** A Q counts toward your AKC title if the class is at or above your current level and the secretary submits results to AKC. Title totals are tracked through AKC directly — myK9Show doesn't display cumulative title points.
 
@@ -444,15 +444,15 @@ All shots from `docs/training/screenshot-shot-list.md`. Status as of 2026-12-07 
 | E-03    | § 2     | Sign-up form                                           | captured 2026-12-29 (MYK9-27) |
 | E-04    | § 3     | My Dogs list                                           | captured 2026-12-29 (MYK9-27) |
 | E-05    | § 3     | Add Dog form                                           | captured 2026-12-29 (MYK9-27) |
-| E-06    | § 4     | Registration wizard — Step 1 (class selection)         | captured 2026-12-29 (MYK9-27) |
-| E-07    | § 4     | Registration wizard — Step 1 with class selected       | captured 2026-12-29 (MYK9-27) |
+| E-06    | § 4     | Classes step (class selection)                         | captured 2026-12-29 (MYK9-27) |
+| E-07    | § 4     | Classes step with a class selected                     | captured 2026-12-29 (MYK9-27) |
 | E-08    | § 4     | Confirmation receipt                                   | captured 2026-12-29 (MYK9-27) |
 | E-09    | § 5     | My Shows — dog lines, Pending review                   | captured 2026-12-29 (MYK9-27) |
 | E-10    | § 5     | My Shows — dog lines, Accepted                         | captured 2026-12-29 (MYK9-27) |
 | E-11    | § 5     | My Shows — opened show row, Actions menu               | captured 2026-12-29 (MYK9-27) |
 | E-12    | § 6     | Class detail — the dog's result card after the class   | captured 2026-12-29 (MYK9-27) |
 | E-13    | § 7     | Today panel on My Shows                                | captured 2026-12-29 (MYK9-27) |
-| E-14    | § 7     | Entry card — "Not Checked In" status pill              | captured 2026-12-29 (MYK9-27) |
+| E-14    | § 7     | Entry card — class open for check-in                   | captured 2026-12-29 (MYK9-27) |
 | E-15    | § 7     | Entry card — Checked In state                          | captured 2026-12-29 (MYK9-27) |
 | E-16    | § 8     | Entry card — class row with the result and Result card | captured 2026-12-29 (MYK9-27) |
 | E-17    | § 8     | Class results page                                     | captured 2026-12-29 (MYK9-27) |

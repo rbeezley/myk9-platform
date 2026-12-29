@@ -106,7 +106,7 @@ The entry list updates to show the saved result. The secretary sees it once it s
 
 ![Scoresheet — timer stopped with Resume and Reset; the time filled in and the Qualified / NQ / Absent / Excused / DQ chips ready (tablet)](../screenshots/J-05.png)
 
-![Entry list Completed tab — three entries each showing placement pill, Q badge, and time (tablet)](../screenshots/J-06.png)
+![Entry list Completed tab — three entries, each showing placement and time (tablet)](../screenshots/J-06.png)
 
 > **The timer is not the score.** Stopping the timer does not save anything. The result is only recorded when you tap **Save** and then **Confirm & Submit**.
 

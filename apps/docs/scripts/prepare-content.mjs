@@ -62,9 +62,10 @@ function transform(md) {
   if (cut !== -1) out = out.slice(0, cut);
   // Remove the leading H1 (the layout renders the title from frontmatter).
   out = out.replace(/^\s*#\s+.+\n/, '');
-  // Remove the internal metadata block + qa-draft note blockquote.
+  // Remove the internal metadata block + qa-draft note blockquote. Every other
+  // "Note" is customer text (the club-wide access warning is one) and stays.
   out = out.replace(/^\*\*(Status|Audience|Last verified|Verified by):\*\*.*\n/gim, '');
-  out = out.replace(/^>\s*\*\*Note:\*\*[\s\S]*?\n\n/m, '');
+  out = out.replace(/^>\s*\*\*Note:\*\*\s*This is a QA-draft[\s\S]*?\n\n/m, '');
   // Point images at the public screenshots / diagrams dirs.
   out = out.replace(/\.\.\/screenshots\//g, '/screenshots/');
   out = out.replace(/\.\.\/diagrams\//g, '/diagrams/');

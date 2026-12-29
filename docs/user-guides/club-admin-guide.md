@@ -271,7 +271,7 @@ The **Members** tab is one list of everyone with a part in your club: members, a
 1. In the sidebar, open **My Club**, then **Members**. Your club's page opens on its **Members** tab.
 2. The list shows each person with their type and status. Use **View** to switch between **All**, **Admins**, **Show secretaries** and **Officers**, use the **Status** filter for **Active**, **Lapsed**, **Suspended** or **Resigned**, or search by name or email.
 
-![Club Members tab — one list with role badges, the View and Status filters, and the Add menu](../screenshots/C-06.png)
+![Club Members tab — one list of members, with the View and Status filters and the Add button](../screenshots/C-06.png)
 
 **Membership requests:** exhibitors can ask to join your club from **Request additional access**. Every active club admin of your club receives an email about each request. Waiting requests appear in a card above the list under **Membership requests**, with a count. **Approve** adds the person to the member list as an active member, without show access. **Deny** declines, with an optional reason. The requester is emailed either way, and your reason is included. A denied person cannot send the same request again, but you can still add them yourself at any time.
 

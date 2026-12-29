@@ -50,7 +50,7 @@ function cleanGuide(markdown) {
   const cut = output.search(/\n#{1,3}\s+Screenshot Checklist/i);
   if (cut !== -1) output = output.slice(0, cut);
   output = output.replace(/^\*\*(Status|Audience|Last verified|Verified by):\*\*.*\n/gim, '');
-  output = output.replace(/^>\s*\*\*Note:\*\*[\s\S]*?\n\n/m, '');
+  output = output.replace(/^>\s*\*\*Note:\*\*\s*This is a QA-draft[\s\S]*?\n\n/m, '');
   return output.trim();
 }
 

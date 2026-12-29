@@ -3,7 +3,7 @@ import type { PacketArmband } from '@/features/emergency-trial-packet/armband';
 import type { ReportEntry } from '@/lib/reports/types';
 import { sortByPlacement, sortByArmband, formatReportTime } from '@/lib/reports/reportUtils';
 import { savedTimeText } from '@/lib/reports/savedTime';
-import { reportEntryOutcome } from '@/lib/reports/akcReportAccounting';
+import { isListedOnReport, reportEntryOutcome } from '@/lib/reports/akcReportAccounting';
 
 // Placements at/above this sentinel are status codes (NQ/Absent/Excused), not
 // real placements, so they must not print as a "Place: 9996" on a label.
@@ -47,22 +47,19 @@ function formatPlacement(entry: ReportEntry): string | null {
 }
 
 /**
- * MYK9-2822: a withdrawn, scratched or pulled dog never ran, so it gets no result label.
- * Dogs that ran without a placement (NQ, absent result, excused) still do. The Results Sheet
- * deliberately lists withdrawn dogs (AKC accounts for them), so only labels use this rule.
+ * A label goes to a dog the Results Sheet lists (`isListedOnReport`, so an entry nobody accepted
+ * gets none, MYK9-3737) and that ran: a withdrawn, scratched or pulled dog gets none either
+ * (MYK9-2822), although the sheet lists it because AKC accounts for it. Dogs that ran without a
+ * placement (NQ, absent result, excused) still get one.
  */
-export function entryGetsResultLabel(
-  entry: Pick<ReportEntry, 'resultText' | 'entryStatus' | 'checkInStatus' | 'finalPlacement'>
-): boolean {
+export function entryGetsResultLabel(entry: Parameters<typeof isListedOnReport>[0]): boolean {
   if (entry.checkInStatus?.trim().toLowerCase() === 'pulled') return false;
-  // MYK9-3567: one withdrawn before acceptance is `excluded` from the reports, and it never ran
-  // either, so it is judged here as the plain withdrawal it still is.
-  return reportEntryOutcome({ ...entry, leftBeforeAcceptance: false }) !== 'withdrawn';
+  return isListedOnReport(entry) && reportEntryOutcome(entry) !== 'withdrawn';
 }
 
 /**
- * Map entries to fixed-shape label items for the result-label sheet, leaving out dogs that
- * never ran (`entryGetsResultLabel`).
+ * Map entries to fixed-shape label items for the result-label sheet, leaving out the entries
+ * `entryGetsResultLabel` refuses.
  * Per-entry class/trial context is preferred (works for all-scope printing);
  * the context fallbacks cover single-class scope where entries omit it.
  */

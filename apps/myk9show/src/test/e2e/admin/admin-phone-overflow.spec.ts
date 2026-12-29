@@ -120,8 +120,12 @@ const QUEUE_TICKETS = [1, 2, 3].map(number => ({
   updated_at: '2026-12-01T12:00:00.000Z',
 }));
 
-/** True when `text` is drawn wholly inside the row's subject box (its clipping box). */
-function visibleInsideSubject(row: Element, text: string): boolean {
+/**
+ * True when both ends of `text` are what the browser actually paints there. A hit test answers for
+ * clipping, covering and off-screen positions at once, so no box arithmetic is needed.
+ */
+function paintedInSubject(row: Element, text: string): boolean {
+  row.scrollIntoView({ block: 'center' });
   const subject = row.firstElementChild as HTMLElement;
   const walker = document.createTreeWalker(subject, NodeFilter.SHOW_TEXT);
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
@@ -130,9 +134,14 @@ function visibleInsideSubject(row: Element, text: string): boolean {
     const range = document.createRange();
     range.setStart(node, start);
     range.setEnd(node, start + text.length);
-    const box = subject.getBoundingClientRect();
-    return Array.from(range.getClientRects()).every(
-      rect => rect.bottom <= box.bottom + 1 && rect.right <= box.right + 1
+    const rects = Array.from(range.getClientRects());
+    return (
+      rects.length > 0 &&
+      rects.every(rect =>
+        [rect.left + 1, rect.right - 1].every(x =>
+          subject.contains(document.elementFromPoint(x, rect.top + rect.height / 2))
+        )
+      )
     );
   }
   return false;
@@ -171,10 +180,9 @@ test.describe('Admin Support Inbox queue fits every width', () => {
       for (const number of [1, 2, 3]) {
         const row = page.getByRole('button', { name: new RegExp(`Closing question ${number}:`) });
         await expect(row).toBeVisible();
-        // Text clipped by the two-line clamp still counts as "in viewport", so measure
-        // where the question number is drawn against the subject's visible box.
+        // The question number is on screen, not clipped away by the two-line clamp.
         expect(
-          await row.evaluate(visibleInsideSubject, `Closing question ${number}:`),
+          await row.evaluate(paintedInSubject, `Closing question ${number}:`),
           `question ${number} at ${viewport.width}px`
         ).toBe(true);
       }

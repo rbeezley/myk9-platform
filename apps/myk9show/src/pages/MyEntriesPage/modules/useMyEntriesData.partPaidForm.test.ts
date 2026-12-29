@@ -1,0 +1,221 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { renderHook, waitFor } from '@testing-library/react';
+import { useMyEntriesData } from './useMyEntriesData';
+import { buildFinishPaymentHref } from '@/features/payments/finishPaymentHref';
+import { deriveShowMoneyState } from './showMoneyState';
+import { describeOrderReceiptMoney } from './orderReceiptMoney';
+import { getOrderPayAtShowPrompt } from './myEntryOrderBalance';
+import { getUserEntries } from '@/services/database/entries';
+import { applyFormBalanceRule } from '@/services/database/entries/formBalanceRule';
+import { useAuthContext } from '@/hooks/useAuthContext';
+
+vi.mock('@/services/database/entries', () => ({ getUserEntries: vi.fn() }));
+vi.mock('@/hooks/useAuthContext');
+vi.mock('@/services/AuditService', () => ({ auditService: { log: vi.fn() } }));
+vi.mock('@/services/LoggingService', () => ({
+  logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn() },
+  LoggingService: { getInstance: () => ({ error: vi.fn(), log: vi.fn(), info: vi.fn() }) },
+}));
+
+/**
+ * MYK9-3760: a part payment is recorded on the form and leaves every class `pending`, so My Shows
+ * and My Payments added up three $30 classes and told an exhibitor who had paid $60 that $90 was due.
+ * The rows go through the same rule the read applies, from the form's own columns.
+ */
+const PART_PAID = {
+  id: 'form-1',
+  confirmation_number: 'MK9-1',
+  payment_status: 'pending',
+  handler_id: 'person-1',
+  total_amount: 9000,
+  paid_amount: 60,
+  refund_amount: null,
+  card_covered_cents: 0,
+};
+
+function row(id: string, overrides: Record<string, unknown> = {}, form: object | null = PART_PAID) {
+  const built: Record<string, unknown> = {
+    id,
+    show_id: 'show-1',
+    dog_id: 'dog-1',
+    entry_status: 'confirmed',
+    payment_status: 'pending',
+    payment_method: 'online',
+    entry_fee: 30,
+    deleted_at: null,
+    registration_id: 'form-1',
+    registration: form && { ...form },
+    dog: { id: 'dog-1', name: 'Juni', call_name: 'Juni' },
+    show: { id: 'show-1', name: 'Show', start_date: '2099-11-14', end_date: '2099-11-15' },
+    class: { id: `class-${id}`, name: 'Interior Advanced', class_number: '1' },
+    ...overrides,
+  };
+  applyFormBalanceRule(built, 'person-1');
+  return built;
+}
+
+async function load(rows: Record<string, unknown>[]) {
+  vi.mocked(getUserEntries).mockResolvedValue({ source: 'confirmed', data: rows, error: null });
+  const { result } = renderHook(() =>
+    useMyEntriesData({ persistCheckInStatus: vi.fn().mockResolvedValue(undefined) })
+  );
+  await waitFor(() => expect(result.current.entries.length).toBeGreaterThan(0));
+  const { entries, balanceSummary } = result.current;
+  return {
+    entries,
+    balanceSummary,
+    show: deriveShowMoneyState(entries, new Date(), 'confirmed'),
+  };
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.mocked(useAuthContext).mockReturnValue({
+    user: { id: 'user-1' },
+    personId: 'person-1',
+    personIdentityState: 'resolved',
+  } as unknown as ReturnType<typeof useAuthContext>);
+});
+
+describe('My Shows on a part-paid form (MYK9-3760)', () => {
+  it('says $30 is due after $60 of $90, on the page, the show and the receipt', async () => {
+    const { entries, balanceSummary, show } = await load([row('a'), row('b'), row('c')]);
+
+    expect(balanceSummary.amountDueCents).toBe(3000);
+    expect(balanceSummary.onlineShowBalances[0].onlineDueCents).toBe(3000);
+    expect(show).toMatchObject({ kind: 'balance-due', amountCents: 3000 });
+    expect(describeOrderReceiptMoney(entries[0])).toBe('$30.00 due');
+    // The cart charges whole fees, so the link names one $30 class, not three.
+    const href = buildFinishPaymentHref('show-1', ['a']);
+    expect(show.paymentHref).toBe(href);
+    expect(balanceSummary.onlineShowBalances[0].paymentHref).toBe(href);
+  });
+
+  it('asks for $30, not $90, at the show when the classes are paid by check', async () => {
+    const check = { payment_method: 'check' };
+    const { entries, balanceSummary } = await load([
+      row('a', check),
+      row('b', check),
+      row('c', check),
+    ]);
+
+    expect(balanceSummary.payAtShowDueCents).toBe(3000);
+    expect(getOrderPayAtShowPrompt(entries[0])).toMatchObject({
+      text: expect.stringContaining('$30'),
+    });
+  });
+
+  it('says $40 is due once $10 of the $60 is returned', async () => {
+    const form = { ...PART_PAID, refund_amount: 10 };
+    const { balanceSummary, show } = await load(['a', 'b', 'c'].map(id => row(id, {}, form)));
+
+    expect(balanceSummary.amountDueCents).toBe(4000);
+    expect(show.amountCents).toBe(4000);
+    // No set of $30 classes is $40: no cart link, the exhibitor pays the secretary.
+    expect(show.paymentHref).toBeNull();
+    expect(balanceSummary.onlineShowBalances[0].paymentHref).toBeNull();
+  });
+
+  it('counts the money once when an earlier desk-paid class is on the same form', async () => {
+    const form = { ...PART_PAID, total_amount: 6000, paid_amount: 30 };
+    const { balanceSummary, show } = await load([
+      row('paid', { payment_status: 'paid' }, form),
+      row('added', {}, form),
+    ]);
+
+    expect(balanceSummary.amountDueCents).toBe(3000);
+    expect(show.amountCents).toBe(3000);
+    expect(show.paymentHref).toBe(buildFinishPaymentHref('show-1', ['added']));
+  });
+
+  it('takes desk money off the fees payable at the show before the online ones', async () => {
+    const { balanceSummary } = await load([
+      row('online'),
+      row('check-1', { payment_method: 'check' }),
+      row('check-2', { payment_method: 'check' }),
+    ]);
+
+    expect(balanceSummary.payAtShowDueCents).toBe(0);
+    expect(balanceSummary.onlineDueCents).toBe(3000);
+  });
+
+  it('links the classes that add up to the balance, whatever their order', async () => {
+    const form = { ...PART_PAID, total_amount: 8500, paid_amount: 55 };
+    const { show } = await load([
+      row('a', { entry_fee: 25 }, form),
+      row('b', {}, form),
+      row('c', {}, form),
+    ]);
+
+    expect(show.amountCents).toBe(3000);
+    expect(show.paymentHref).toBe(buildFinishPaymentHref('show-1', ['b']));
+  });
+
+  it('has nothing to pay when the form holds enough', async () => {
+    const form = { ...PART_PAID, paid_amount: 90 };
+    const { balanceSummary, show } = await load(['a', 'b'].map(id => row(id, {}, form)));
+
+    expect(balanceSummary.amountDueCents).toBe(0);
+    expect(balanceSummary.onlineShowBalances).toEqual([]);
+    expect(show).toMatchObject({ kind: 'settled', paymentHref: null });
+  });
+
+  it('follows a move-up to the fee it left behind', async () => {
+    const { balanceSummary, show } = await load([
+      row('a'),
+      row('b'),
+      row('source', { entry_status: 'moved' }),
+      row('moved-up', { entry_fee: 0, moved_from_entry_id: 'source' }),
+    ]);
+
+    expect(balanceSummary.amountDueCents).toBe(3000);
+    expect(show.amountCents).toBe(3000);
+    const alone = await load([
+      row('source', { entry_status: 'moved' }),
+      row('moved-up', { entry_fee: 0, moved_from_entry_id: 'source' }),
+      row('b', { entry_fee: 40 }),
+    ]);
+    expect(alone.show.paymentHref).toBe(buildFinishPaymentHref('show-1', ['source']));
+  });
+
+  it('never shows a form balance to a dog owner who did not place the form', async () => {
+    const form = { ...PART_PAID, handler_id: 'someone-else' };
+    const { balanceSummary, show } = await load([row('a', {}, form)]);
+
+    // Their own class fee, as before; nothing about what the form holds.
+    expect(balanceSummary.amountDueCents).toBe(3000);
+    expect(show.amountCents).toBe(3000);
+    const three = await load(['a', 'b', 'c'].map(id => row(id, {}, form)));
+    expect(three.balanceSummary.amountDueCents).toBe(9000);
+  });
+});
+
+describe('answers that must not change (MYK9-3760)', () => {
+  it.each([
+    ['nothing received', { ...PART_PAID, paid_amount: 0 }, {}, 9000],
+    ['refunded classes', { ...PART_PAID, total_amount: 0 }, { payment_status: 'refunded' }, 0],
+    ['waived classes', { ...PART_PAID, total_amount: 0 }, { payment_status: 'waived' }, 0],
+    [
+      'marked paid online',
+      { ...PART_PAID, payment_status: 'paid_online', paid_amount: 0 },
+      { payment_status: 'paid' },
+      0,
+    ],
+    ['no form', null, {}, 9000],
+  ])('%s', async (_label, form, overrides, expected) => {
+    const { balanceSummary, show } = await load(
+      ['a', 'b', 'c'].map(id => row(id, overrides, form))
+    );
+    expect(balanceSummary.amountDueCents).toBe(expected);
+    expect(show.amountCents).toBe(expected);
+  });
+
+  it('keeps a card-paid class out of what the rest of the form owes', async () => {
+    const form = { ...PART_PAID, total_amount: 6000, paid_amount: 0, card_covered_cents: 3000 };
+    const { balanceSummary } = await load([
+      row('card', { payment_status: 'paid', card_paid: true }, form),
+      row('added', {}, form),
+    ]);
+    expect(balanceSummary.amountDueCents).toBe(3000);
+  });
+});

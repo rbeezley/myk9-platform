@@ -28,7 +28,7 @@
  * may see the same token — the divergence this fix exists to end.
  *
  * The embed is still read for everything else it carries (`payment_status`,
- * `payment_reference`, `paid_amount`), and is the fallback for the reference
+ * `payment_reference`, the form's balance), and is the fallback for the reference
  * itself so a database that has not yet received 20260918193700 keeps printing
  * a confirmation number online exactly as it does today.
  *

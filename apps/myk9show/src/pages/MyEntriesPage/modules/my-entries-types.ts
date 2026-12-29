@@ -3,6 +3,7 @@
  * @module MyEntriesPage/types
  */
 
+import type { FormDueShare } from '@/features/payments/formDue';
 import type { PaidAs } from '@/features/payments/pullOutMoney';
 import { EntryStatus, PaymentStatus } from '@/types/show-registration-types';
 import { CheckInStatus } from '@/types/check-in-types';
@@ -111,6 +112,8 @@ export interface EntryClass {
   rawPaymentStatus?: PaymentStatus | undefined;
   /** This ROW's own raw `entries.payment_method` (DB vocabulary). */
   paymentMethod?: string | null | undefined;
+  /** Share of a part-paid form's balance (`formDueByEntryId`); absent = the row owes its fee. */
+  formDue?: FormDueShare | undefined;
   checkInStatus?: CheckInStatus | undefined;
   checkInTime?: Date | undefined;
   /** Whether this entry has been scored */

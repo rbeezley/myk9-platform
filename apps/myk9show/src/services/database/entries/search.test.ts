@@ -434,6 +434,7 @@ describe('getUserEntries account-scope read', () => {
         id: 'enrollment-1',
         payment_status: 'paid',
         confirmation_number: 'MK9-000146',
+        form_due_cents: null,
       });
     });
 
@@ -583,6 +584,37 @@ describe('getUserEntries account-scope read', () => {
     // and the add-on arriving at all is what was broken. The content-level
     // guarantees (per-class effective status, the balance) belong to the
     // fixture tests in `pages/MyEntriesPage/modules/paidEnrollmentAddOn.test.tsx`.
+  });
+
+  // MYK9-3760: the form's balance reaches only the person who placed the form, online and offline.
+  it.each(['view', 'replica'])('gives the form balance to its payer only (%s)', async path => {
+    const form = {
+      id: 'reg-1',
+      confirmation_number: 'MK9-1',
+      payment_status: 'pending',
+      payment_reference: null,
+      handler_id: 'user-1',
+      total_amount: 9000,
+      paid_amount: 60,
+      refund_amount: null,
+      card_covered_cents: 0,
+    };
+    const read = async (handlerId: string) => {
+      mockReplicatedStores();
+      const registration = { ...form, handler_id: handlerId };
+      mockSupabaseTables({
+        viewEntryRows: path === 'view' ? [{ id: 'entry-1', show_id: 'show-1', registration }] : [],
+        enrollmentRows: [registration],
+      });
+      const result = await getUserEntries('user-1');
+      return result.data[0].registration as Record<string, unknown>;
+    };
+
+    expect((await read('user-1')).form_due_cents).toBe(3000);
+    const other = await read('someone-else');
+    expect(other.form_due_cents).toBeNull();
+    expect(other).not.toHaveProperty('paid_amount');
+    expect(other).not.toHaveProperty('total_amount');
   });
 
   // An empty view may CONFIRM an empty replica; it may not CONTRADICT a full

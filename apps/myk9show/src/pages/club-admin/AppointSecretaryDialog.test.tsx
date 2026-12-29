@@ -74,7 +74,7 @@ describe('AppointSecretaryDialog', () => {
 
     // Mixed result: one current secretary, one eligible person.
     await user.type(screen.getByLabelText('Person'), 'example.com');
-    const row = screen.getByRole('button', { name: /Lovelace, Ada/ });
+    const row = screen.getByRole('button', { name: /Ada Lovelace/ });
     expect(row).toHaveTextContent('Already a show secretary');
     expect(row).toBeDisabled();
     expect(screen.getByRole('button', { name: /Johnson, Katherine/ })).toBeEnabled();
@@ -84,30 +84,14 @@ describe('AppointSecretaryDialog', () => {
     expect(appointed).toEqual([]);
   });
 
-  it('finds a current secretary the people directory does not hold', async () => {
-    const user = userEvent.setup();
-    render(
-      <AppointSecretaryDialog
-        open
-        onClose={() => {}}
-        onAppoint={() => {}}
-        people={[]}
-        appointed={[secretary('p-pro', 'Grace Hopper', 'grace@example.com')]}
-        isSaving={false}
-      />
-    );
-
-    await user.type(screen.getByLabelText('Person'), 'Grace Hopper');
-    expect(screen.getByRole('button', { name: /Hopper, Grace/ })).toHaveTextContent(
-      'Already a show secretary'
-    );
-
-    await user.clear(screen.getByLabelText('Person'));
-    await user.type(screen.getByLabelText('Person'), 'Hopper, Grace');
-    expect(screen.getByRole('button', { name: /Hopper, Grace/ })).toBeDisabled();
-  });
-
-  it('finds a current secretary by the email on their appointment', async () => {
+  // The appointment's name and email are read fresh; the saved directory can lag or lack the person.
+  it.each([
+    ['a secretary the directory lacks', 'p-pro', 'Grace Hopper', 'Hopper, Grace'],
+    ['a compound surname', 'p-pro', 'Maria De La Cruz', 'De La Cruz, Maria'],
+    ['a changed surname', 'p-member', 'Ada King', 'King, Ada'],
+    ['a new email', 'p-member', 'Ada King', 'ada@newmail.com'],
+    ['the old directory name', 'p-member', 'Ada King', 'Lovelace'],
+  ])('finds %s', async (_case, id, name, query) => {
     const user = userEvent.setup();
     render(
       <AppointSecretaryDialog
@@ -115,13 +99,16 @@ describe('AppointSecretaryDialog', () => {
         onClose={() => {}}
         onAppoint={() => {}}
         people={people}
-        appointed={[secretary('p-member', 'Ada Lovelace', 'ada@newmail.com')]}
+        appointed={[secretary(id, name, 'ada@newmail.com')]}
         isSaving={false}
       />
     );
 
-    await user.type(screen.getByLabelText('Person'), 'ada@newmail.com');
-    expect(screen.getByRole('button', { name: /Lovelace, Ada/ })).toBeDisabled();
+    await user.type(screen.getByLabelText('Person'), query);
+    const row = screen.getByRole('button', { name: new RegExp(name) });
+    expect(row).toHaveTextContent('Already a show secretary');
+    expect(row).toBeDisabled();
+    expect(screen.queryByText(/No people found/)).toBeNull();
   });
 
   it('suggests what to do when nobody matches', async () => {

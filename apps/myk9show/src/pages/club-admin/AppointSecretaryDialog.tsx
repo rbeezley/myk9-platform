@@ -22,17 +22,31 @@ import type { ClubShowManager } from '@/services/database/club-memberships';
 import {
   filterPeoplePicker,
   formatPersonLastFirst,
+  PEOPLE_PICKER_MIN_SEARCH_LENGTH,
   PEOPLE_PICKER_NO_MATCHES,
-  type PeoplePickerCandidate,
+  personMatches,
 } from './peoplePickerFilter';
 
 const NO_MATCH_HELP = 'Check the email on their myK9Show account, or ask them to sign up first.';
 
-/** The appointment list holds one name string; the picker matches and sorts on two parts. */
-function splitName(name: string) {
-  const words = name.trim().split(/\s+/);
-  const lastName = words.pop() ?? '';
-  return { firstName: words.join(' '), lastName };
+const wordsOf = (value: string) =>
+  value
+    .toLowerCase()
+    .split(/[\s,]+/)
+    .filter(Boolean);
+
+/**
+ * Whether a search names this current secretary. The appointment (read fresh, one name string) and
+ * the saved directory record are matched separately: merging them means guessing where a surname
+ * starts and which copy is current.
+ */
+function namesSecretary(search: string, secretary: ClubShowManager, listed: User | undefined) {
+  if (search.trim().length < PEOPLE_PICKER_MIN_SEARCH_LENGTH) return false;
+  const appointment = `${secretary.personName ?? ''} ${secretary.personEmail ?? ''}`.toLowerCase();
+  return (
+    wordsOf(search).every(word => appointment.includes(word)) ||
+    (!!listed && personMatches(search, listed))
+  );
 }
 
 interface AppointDialogProps {
@@ -55,34 +69,28 @@ export const AppointSecretaryDialog: React.FC<AppointDialogProps> = ({
   const [search, setSearch] = useState('');
   const [selectedPersonId, setSelectedPersonId] = useState('');
 
-  const appointedIds = useMemo(() => new Set(appointed.map(m => m.personId)), [appointed]);
-
   // Deliberately NOT filtered to club members. That filter is the bug this tab exists
   // to fix: the people most likely to be appointed are the ones with no membership.
-  // Current secretaries stay searchable (shown, not selectable), including any the directory
-  // does not hold.
-  const candidates = useMemo<(PeoplePickerCandidate & { id: string })[]>(() => {
-    const byId = new Map<string, PeoplePickerCandidate & { id: string }>(
-      people.map(p => [p.id, p])
+  const picker = useMemo(() => {
+    const appointedIds = new Set(appointed.map(m => m.personId));
+    return filterPeoplePicker(
+      search,
+      people.filter(p => !appointedIds.has(p.id))
     );
-    for (const m of appointed) {
-      const listed = byId.get(m.personId);
-      // The appointment list is read fresh, so its email wins over the saved directory's.
-      byId.set(m.personId, {
-        id: m.personId,
-        ...(listed ?? splitName(m.personName ?? '')),
-        email: m.personEmail ?? listed?.email,
-        phone: listed?.phone,
-      });
-    }
-    return [...byId.values()];
-  }, [people, appointed]);
-  const picker = useMemo(() => filterPeoplePicker(search, candidates), [candidates, search]);
+  }, [people, appointed, search]);
+
+  // Current secretaries are searchable too: shown, never selectable.
+  const matchingSecretaries = appointed.filter(m =>
+    namesSecretary(
+      search,
+      m,
+      people.find(p => p.id === m.personId)
+    )
+  );
+  const noResults = picker.people.length === 0 && matchingSecretaries.length === 0;
 
   // Only a person still in the eligible results can be appointed: a new search can hide the pick.
-  const eligibleSelectedId = picker.people.some(
-    p => p.id === selectedPersonId && !appointedIds.has(p.id)
-  )
+  const eligibleSelectedId = picker.people.some(p => p.id === selectedPersonId)
     ? selectedPersonId
     : '';
 
@@ -127,38 +135,44 @@ export const AppointSecretaryDialog: React.FC<AppointDialogProps> = ({
               />
             </div>
             <div className="max-h-40 overflow-y-auto rounded-lg border border-border bg-[color:var(--chip-stone-bg)]">
-              {picker.people.length === 0 ? (
+              {matchingSecretaries.map(secretary => (
+                <button
+                  key={secretary.personId}
+                  type="button"
+                  disabled
+                  className="w-full text-left px-3 py-2 text-sm min-h-11 text-muted-foreground cursor-default"
+                >
+                  <span className="font-medium">{secretary.personName}</span>
+                  {secretary.personEmail && (
+                    <span className="ml-2 break-all">{secretary.personEmail}</span>
+                  )}
+                  <span className="block">Already a show secretary</span>
+                </button>
+              ))}
+              {noResults ? (
                 <p className="p-3 text-sm text-muted-foreground text-center">
                   {picker.hint === PEOPLE_PICKER_NO_MATCHES
                     ? `${PEOPLE_PICKER_NO_MATCHES}. ${NO_MATCH_HELP}`
                     : picker.hint}
                 </p>
               ) : (
-                picker.people.map(person => {
-                  const isAppointed = appointedIds.has(person.id);
-                  return (
-                    <button
-                      key={person.id}
-                      type="button"
-                      disabled={isAppointed}
-                      onClick={() => setSelectedPersonId(person.id)}
-                      className={cn(
-                        'w-full text-left px-3 py-2 text-sm min-h-11 transition-colors',
-                        isAppointed
-                          ? 'text-muted-foreground cursor-default'
-                          : eligibleSelectedId === person.id
-                            ? 'bg-primary/10 text-primary'
-                            : 'hover:bg-card text-foreground'
-                      )}
-                    >
-                      <span className="font-medium">{formatPersonLastFirst(person)}</span>
-                      {person.email && (
-                        <span className="text-muted-foreground ml-2 break-all">{person.email}</span>
-                      )}
-                      {isAppointed && <span className="block">Already a show secretary</span>}
-                    </button>
-                  );
-                })
+                picker.people.map(person => (
+                  <button
+                    key={person.id}
+                    onClick={() => setSelectedPersonId(person.id)}
+                    className={cn(
+                      'w-full text-left px-3 py-2 text-sm min-h-11 transition-colors',
+                      eligibleSelectedId === person.id
+                        ? 'bg-primary/10 text-primary'
+                        : 'hover:bg-card text-foreground'
+                    )}
+                  >
+                    <span className="font-medium">{formatPersonLastFirst(person)}</span>
+                    {person.email && (
+                      <span className="text-muted-foreground ml-2">{person.email}</span>
+                    )}
+                  </button>
+                ))
               )}
             </div>
             {picker.people.length > 0 && picker.hint && (

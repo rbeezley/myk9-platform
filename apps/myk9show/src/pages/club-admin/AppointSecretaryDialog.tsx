@@ -28,6 +28,13 @@ import {
 
 const NO_MATCH_HELP = 'Check the email on their myK9Show account, or ask them to sign up first.';
 
+/** The appointment list holds one name string; the picker matches and sorts on two parts. */
+function splitName(name: string) {
+  const words = name.trim().split(/\s+/);
+  const lastName = words.pop() ?? '';
+  return { firstName: words.join(' '), lastName };
+}
+
 interface AppointDialogProps {
   open: boolean;
   onClose: () => void;
@@ -55,16 +62,20 @@ export const AppointSecretaryDialog: React.FC<AppointDialogProps> = ({
   // Current secretaries stay searchable (shown, not selectable), including any the directory
   // does not hold.
   const candidates = useMemo<(PeoplePickerCandidate & { id: string })[]>(() => {
-    const listed = new Set(people.map(p => p.id));
-    const unlisted = appointed
-      .filter(m => !listed.has(m.personId))
-      .map(m => ({
+    const byId = new Map<string, PeoplePickerCandidate & { id: string }>(
+      people.map(p => [p.id, p])
+    );
+    for (const m of appointed) {
+      const listed = byId.get(m.personId);
+      // The appointment list is read fresh, so its email wins over the saved directory's.
+      byId.set(m.personId, {
         id: m.personId,
-        firstName: m.personName ?? '',
-        lastName: '',
-        email: m.personEmail ?? undefined,
-      }));
-    return [...people, ...unlisted];
+        ...(listed ?? splitName(m.personName ?? '')),
+        email: m.personEmail ?? listed?.email,
+        phone: listed?.phone,
+      });
+    }
+    return [...byId.values()];
   }, [people, appointed]);
   const picker = useMemo(() => filterPeoplePicker(search, candidates), [candidates, search]);
 

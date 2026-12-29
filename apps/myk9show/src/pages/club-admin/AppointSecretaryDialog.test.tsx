@@ -98,9 +98,30 @@ describe('AppointSecretaryDialog', () => {
     );
 
     await user.type(screen.getByLabelText('Person'), 'Grace Hopper');
-    expect(screen.getByRole('button', { name: /Grace Hopper/ })).toHaveTextContent(
+    expect(screen.getByRole('button', { name: /Hopper, Grace/ })).toHaveTextContent(
       'Already a show secretary'
     );
+
+    await user.clear(screen.getByLabelText('Person'));
+    await user.type(screen.getByLabelText('Person'), 'Hopper, Grace');
+    expect(screen.getByRole('button', { name: /Hopper, Grace/ })).toBeDisabled();
+  });
+
+  it('finds a current secretary by the email on their appointment', async () => {
+    const user = userEvent.setup();
+    render(
+      <AppointSecretaryDialog
+        open
+        onClose={() => {}}
+        onAppoint={() => {}}
+        people={people}
+        appointed={[secretary('p-member', 'Ada Lovelace', 'ada@newmail.com')]}
+        isSaving={false}
+      />
+    );
+
+    await user.type(screen.getByLabelText('Person'), 'ada@newmail.com');
+    expect(screen.getByRole('button', { name: /Lovelace, Ada/ })).toBeDisabled();
   });
 
   it('suggests what to do when nobody matches', async () => {

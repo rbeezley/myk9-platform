@@ -20,14 +20,14 @@ def opt(name, right, cls=""):
     return f'<div class="opt {cls}">{name}<span>{right}</span></div>'
 
 def test(n, a, b, c):
-    return f'<div class="card"><div class="h">Saturday, Test {n} · $15</div><div class="sub">Pick one block. One run in this test.</div>{a}{b}{c}</div>'
+    return f'<div class="card"><div class="h">Saturday, Test {n} · $15</div><div class="sub">Optional. Pick one block, or skip.</div>{a}{b}{c}{opt("Skip this test", "No charge")}</div>'
 
 entry = EXTRA + phonebar("Pick running blocks", "Biscuit · Heartland Fast CAT") + '<div style="padding:12px 14px">' + \
   '<div class="card" style="padding:10px 14px"><div class="h">Height at the withers</div>' + opt('12" to under 18"', "Change", "on") + '</div>' + \
-  test(1, opt("Block 1 · 8:00", "12 spots left"), opt("Block 2 · 10:00", "Picked", "on"), opt("Block 3 · 1:00", "Full · join waitlist", "full")) + \
+  test(1, opt("Block 1 · 8:00", "12 spots left"), opt("Block 2 · 10:00", "Picked", "on"), opt("Block 3 · 1:00", "Full · Join waitlist", "full")) + \
   test(2, opt("Block 1 · 8:00", "14 spots left"), opt("Block 2 · 10:00", "Picked", "on"), opt("Block 3 · 1:00", "6 spots left")) + \
-  '<div class="go">Continue · 2 runs, $30</div><div class="sub" style="text-align:center;margin-top:8px">Dogs run when ready within their block. No set time for each dog.</div></div>'
-(out/"entry-blocks.html").write_text(page(entry, 390, 844))
+  '<div class="go">Continue · 2 runs, $30</div><div class="sub" style="text-align:center;margin-top:8px">A waitlist spot is not in this total. Dogs run when ready within their block.</div></div>'
+(out/"entry-blocks.html").write_text(page(entry, 390, 1010))
 
 def run(label, t, mph, pts):
     return f'<div class="card"><div style="display:flex;justify-content:space-between;align-items:center"><div class="h">{label}</div>{chip("Qualified","green")}</div><div class="nums"><div><b>{t}</b><small>seconds</small></div><div><b>{mph}</b><small>mph</small></div><div><b>{pts}</b><small>points</small></div></div></div>'
@@ -41,10 +41,11 @@ def line(k, v): return f'<div class="line">{k}<b>{v}</b></div>'
 sec = EXTRA + f"""<div class="bar"><div class="back">Show Desk</div><div class="grow"><h1>Finish</h1><div class="sub">Heartland Fast CAT · Saturday, Test 1</div></div>{chip("Due to AKC by Sat Feb 20","amber")}{chip("All tablets synced","green")}</div>
 <div style="padding:18px 32px"><div class="warn">2 runs have no roll call pass. Settle them before making the AKC file.<div class="back">Open Needs Attention</div></div>
 <div style="display:flex;gap:16px"><div class="card" style="flex:1"><div class="h" style="margin-bottom:6px">Secretary’s Report counts</div>
-{line("Entries","72")}{line("Qualified","66")}{line("Not qualified","3")}{line("Scratched or excused","2")}{line("Barred at roll call","1")}{line("AKC fee, 72 entries at $4.50","$324.00")}
-<div class="sub" style="margin-top:8px">Rosie’s refund is still waiting, so that entry still counts in the fee. It comes off once the full refund is paid.</div></div>
-<div class="card" style="flex:1"><div class="h">Send to AKC</div><div class="sub" style="margin:4px 0 14px">Two files, emailed to performanceresults@akc.org by the club.</div>
-<div class="off">Results file (66 qualified dogs)</div><div class="sub" style="margin:6px 0 14px;text-align:center">Ready after the 2 runs are settled.</div>
-<div class="back" style="justify-content:center;height:56px">Secretary’s Report counts, printable</div>
-<div class="back" style="justify-content:center;height:56px;margin-top:10px">Mark as sent to AKC</div></div></div></div>"""
-(out/"results-secretary.html").write_text(page(sec, 1180, 700))
+{line("Entries","72")}{line("Qualified","66")}{line("Not qualified","3")}{line("Scratched or excused","2")}{line("Barred at roll call","1")}{line("Current AKC fee, 72 entries at $4.50","$324.00")}{line("After Rosie’s refund is paid","$319.50")}
+<div class="sub" style="margin-top:8px">Rosie’s refund is still waiting, so the fee is not final yet.</div></div>
+<div class="card" style="flex:1"><div class="h" style="margin-bottom:10px">Send to AKC</div>
+<div class="h">1. Results file</div><div class="off" style="margin-top:6px">Download results file (66 qualified dogs)</div><div class="sub" style="margin:4px 0 14px">Ready after the 2 runs are settled.</div>
+<div class="h">2. Secretary’s Report</div><div class="back" style="justify-content:center;height:56px;margin:6px 0 14px">Print the counts to fill in AKC’s report</div>
+<div class="h">3. Email both</div><div class="sub" style="margin:4px 0 14px">The club sends them to performanceresults@akc.org.</div>
+<div class="off">Mark as sent (after 1 to 3)</div></div></div></div>"""
+(out/"results-secretary.html").write_text(page(sec, 1180, 760))

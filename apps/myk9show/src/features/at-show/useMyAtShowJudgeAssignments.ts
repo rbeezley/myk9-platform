@@ -24,6 +24,8 @@ export interface MyAtShowJudgeAssignmentsResult {
   error: Error | null;
   isLoading: boolean;
   retry: () => void;
+  /** Any assignment at this show, show-level ones (no class id) included. */
+  hasAssignments: boolean;
 }
 
 /**
@@ -33,7 +35,9 @@ export interface MyAtShowJudgeAssignmentsResult {
  * identity, so they intentionally resolve to an empty set and stay unfiltered.
  */
 export function useMyAtShowJudgeAssignments(
-  showId: string | undefined
+  showId: string | undefined,
+  /** Also look up an account that holds no judge role (MYK9-3765). */
+  { anyAccount = false }: { anyAccount?: boolean } = {}
 ): MyAtShowJudgeAssignmentsResult {
   const queryClient = useQueryClient();
   const {
@@ -44,7 +48,7 @@ export function useMyAtShowJudgeAssignments(
     personIdentityLookup,
   } = useAuthContext();
   const { status: syncStatus, syncTable } = useReplicationSync();
-  const isJudgeAccount = !user?.is_anonymous && hasRole(UserRole.JUDGE);
+  const isJudgeAccount = !user?.is_anonymous && (anyAccount || hasRole(UserRole.JUDGE));
   const passcodePersonId = deriveRingsideJudgePersonIdFromClaim(user, showId);
   const personId = isJudgeAccount
     ? (accountPersonId ?? undefined)
@@ -180,6 +184,7 @@ export function useMyAtShowJudgeAssignments(
 
   return {
     assignedClassIds,
+    hasAssignments,
     isUnknown: identityUnresolved || assignmentsUnresolved,
     error: query.error instanceof Error ? query.error : replicationError,
     isLoading: identityLoading || (isApplicable && (query.isLoading || isWaitingForFirstSync)),

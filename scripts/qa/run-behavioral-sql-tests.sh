@@ -153,6 +153,7 @@ TEST_FILES=(
   "$TEST_DIR/myk9_3535_entry_show_fixed_test.sql"
   "$TEST_DIR/myk9_3480_live_person_results_context_test.sql"
   "$TEST_DIR/myk9_3434_entrants_read_hidden_shows_test.sql"
+  "$TEST_DIR/myk9_3724_deleted_show_requests_test.sql"
   "$TEST_DIR/myk9_3436_account_only_writes_test.sql"
   "$TEST_DIR/myk9_3449_exhibitor_profile_insert_guard_test.sql"
   "$TEST_DIR/myk9_3468_retired_signup_test.sql"

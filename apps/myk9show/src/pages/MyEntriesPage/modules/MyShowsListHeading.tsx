@@ -1,5 +1,6 @@
 /**
- * The "Class entries" heading above the My Shows filters and list.
+ * The "Class entries" heading above the My Shows list, for screen readers only: on screen it sat
+ * empty above "Upcoming shows", which Version D does not draw (MYK9-3724).
  *
  * A real heading, not a styled <p>: this and "My Dogs" were the page's two
  * section labels and neither was reachable by heading navigation, so a
@@ -16,22 +17,15 @@
 
 import React from 'react';
 import { MY_SHOWS_LIST_HEADING_ID } from './dogCardAnchor';
-import { ALL_ENTRIES_LABEL, ALL_ENTRIES_SCOPE_NOTE } from './myShowsCopy';
+import { ALL_ENTRIES_LABEL } from './myShowsCopy';
 
 export const MyShowsListHeading: React.FC = () => (
   <h2
     id={MY_SHOWS_LIST_HEADING_ID}
     tabIndex={-1}
-    className="text-xs font-semibold uppercase tracking-widest text-muted-foreground flex flex-wrap items-center gap-2 focus:outline-none"
+    // Hidden from sight, and the next block keeps no gap for it (`space-y` would add one).
+    className="sr-only [&+*]:!mt-0"
   >
     {ALL_ENTRIES_LABEL}
-    {/* The count badge that used to sit here is gone. The "All" chip
-        immediately below carries it — and carries it SCOPED to the active
-        status filter, so the two disagreed on sight: this badge read 190 while
-        the chip read 187. What survives is the part the chips cannot say: the
-        unit these numbers count, and that past shows are included. */}
-    <span className="normal-case tracking-normal font-normal text-muted-foreground">
-      {ALL_ENTRIES_SCOPE_NOTE}
-    </span>
   </h2>
 );

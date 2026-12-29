@@ -21,12 +21,15 @@ export function ShowDateBlock({
     <span
       aria-hidden="true"
       data-testid="show-date-block"
-      className="flex w-16 shrink-0 flex-col overflow-hidden rounded-lg border border-border bg-card text-center"
+      className="flex min-w-20 shrink-0 flex-col overflow-hidden rounded-lg border border-border bg-card text-center"
     >
       <span className="bg-primary px-1 py-0.5 text-xs font-bold tracking-wider text-primary-foreground">
         {text.month}
       </span>
-      <span className="px-1 py-1 text-lg font-bold leading-tight text-foreground">{text.days}</span>
+      {/* Never wraps "9–10": a phone with larger text widens the block instead. */}
+      <span className="whitespace-nowrap px-1 py-1 text-lg font-bold leading-tight text-foreground">
+        {text.days}
+      </span>
     </span>
   );
 }

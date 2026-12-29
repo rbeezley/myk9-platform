@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   formatDogNameList,
-  formatDogNamesPossessive,
+  formatDogEntriesSubject,
   formatShowDateBlock,
   formatShowHeaderDateRange,
 } from './myShowHeaderFormat';
@@ -49,40 +49,28 @@ describe('formatShowHeaderDateRange', () => {
   });
 });
 
-describe('formatDogNamesPossessive', () => {
-  it('makes one name possessive', () => {
-    expect(formatDogNamesPossessive(['Scout'])).toBe("Scout's");
+describe('formatDogEntriesSubject', () => {
+  it('names up to three dogs possessively', () => {
+    expect(formatDogEntriesSubject(['Scout'])).toBe("Scout's entry");
+    expect(formatDogEntriesSubject(['Scout', 'Juni'])).toBe("Scout and Juni's entries");
+    expect(formatDogEntriesSubject(['Scout', 'Juni', 'Willow'])).toBe(
+      "Scout, Juni and Willow's entries"
+    );
   });
 
-  it('joins two names with "and"', () => {
-    expect(formatDogNamesPossessive(['Scout', 'Juni'])).toBe("Scout and Juni's");
-  });
-
-  it('comma-joins three or more', () => {
-    expect(formatDogNamesPossessive(['Scout', 'Juni', 'Willow'])).toBe("Scout, Juni and Willow's");
+  // MYK9-3724: "... and 1 more dog's entries" read awkwardly, so a long list leads with "Entries for".
+  it('says "Entries for" and counts the rest past three', () => {
+    expect(formatDogEntriesSubject(['Juni', 'Scout', 'Willow', 'Ranger'])).toBe(
+      'Entries for Juni, Scout, Willow and 1 more dog'
+    );
+    expect(formatDogEntriesSubject(['Juni', 'Scout', 'Willow', 'Load 63', 'Load 62'])).toBe(
+      'Entries for Juni, Scout, Willow and 2 more dogs'
+    );
   });
 
   it('returns an empty string when there is nothing to name', () => {
-    expect(formatDogNamesPossessive([])).toBe('');
-    expect(formatDogNamesPossessive(['  '])).toBe('');
-  });
-});
-
-describe('formatDogNamesPossessive — long lists', () => {
-  it('names three dogs and counts the rest', () => {
-    expect(formatDogNamesPossessive(['Juni', 'Scout', 'Willow', 'Load 63', 'Load 62'])).toBe(
-      "Juni, Scout, Willow and 2 more dogs'"
-    );
-  });
-
-  it('keeps the singular possessive for exactly one extra dog', () => {
-    expect(formatDogNamesPossessive(['Juni', 'Scout', 'Willow', 'Ranger'])).toBe(
-      "Juni, Scout, Willow and 1 more dog's"
-    );
-  });
-
-  it('still spells out a list of three in full', () => {
-    expect(formatDogNamesPossessive(['Juni', 'Scout', 'Willow'])).toBe("Juni, Scout and Willow's");
+    expect(formatDogEntriesSubject([])).toBe('');
+    expect(formatDogEntriesSubject(['  '])).toBe('');
   });
 });
 

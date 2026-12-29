@@ -18,7 +18,7 @@ import { AttentionOfferItem } from './AttentionOfferItem';
 import { ATTENTION_ITEM } from './attentionItemStyle';
 import { attentionOffers } from './waitlistOfferState';
 import type { MyEntry } from './my-entries-types';
-import { formatDogNamesPossessive, formatShowHeaderDateRange } from './myShowHeaderFormat';
+import { formatDogEntriesSubject, formatShowHeaderDateRange } from './myShowHeaderFormat';
 import { buildAttentionPayments, type AttentionPayment } from './needsAttention';
 import type { WaitlistActions } from './useWaitlistActions';
 
@@ -39,8 +39,7 @@ function PaymentItem({ item, first }: { item: AttentionPayment; first: boolean }
     <li data-testid="attention-payment" className={ATTENTION_ITEM}>
       <div className="min-w-0">
         <p className="font-semibold text-foreground">
-          {formatDogNamesPossessive(item.dueDogNames)} {many ? 'entries are' : 'entry is'} waiting
-          on payment
+          {formatDogEntriesSubject(item.dueDogNames)} {many ? 'are' : 'is'} waiting on payment
         </p>
         <p className="text-sm text-muted-foreground">
           {item.showName}

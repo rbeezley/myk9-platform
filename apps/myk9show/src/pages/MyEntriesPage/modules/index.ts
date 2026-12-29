@@ -28,7 +28,7 @@ export {
 // Constants & copy
 export { resolveWaitlistSurface } from './waitlistSurface';
 export type { WaitlistSurface, WaitlistSurfaceInput } from './waitlistSurface';
-export { ALL_ENTRIES_LABEL, ALL_ENTRIES_SCOPE_NOTE } from './myShowsCopy';
+export { ALL_ENTRIES_LABEL } from './myShowsCopy';
 export { MyShowsListHeading } from './MyShowsListHeading';
 export { buildScopedPaymentFacts } from './scopedPaymentFacts';
 export type { ScopedPaymentFacts, ScopedPaymentFactRow } from './scopedPaymentFacts';

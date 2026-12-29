@@ -1,7 +1,7 @@
 import { renderHook, waitFor } from '@testing-library/react';
 import React from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import type { Show } from '@/types/show-types';
 import { useLandingShowData } from '../useLandingShowData';
 
@@ -81,5 +81,17 @@ describe('useLandingShowData entry-read state', () => {
     queryState.current = { data: [{ id: 'entry-1' }], isError: false };
     rerender();
     expect(result.current.entryCount).toBe(1);
+  });
+});
+
+describe('useLandingShowData entry link', () => {
+  const wrapper = ({ children }: { children: React.ReactNode }) =>
+    React.createElement(QueryClientProvider, { client: new QueryClient() }, children);
+
+  it('keeps the dog the visitor came to enter (MYK9-3730)', () => {
+    window.history.pushState({}, '', '/shows/show-1?dogId=dog-1');
+    onTestFinished(() => window.history.pushState({}, '', '/'));
+    const { result } = renderHook(() => useLandingShowData(show, null, []), { wrapper });
+    expect(result.current.entryWizardUrl).toBe('/shows/show-1/register?dogId=dog-1');
   });
 });

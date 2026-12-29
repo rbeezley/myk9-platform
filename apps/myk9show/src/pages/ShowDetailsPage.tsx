@@ -637,7 +637,7 @@ const ShowDetailsPage: React.FC = () => {
       {paymentLinkNotice}
       {audience === 'management' ? (
         <ManagerEntryHandoff
-          showId={actualCurrentShow.id}
+          show={actualCurrentShow}
           entryDogId={entryDogId}
           canEnter={
             !activeManagementSection && actualCurrentShow.status !== 'draft' && entryStatus.canEnter

@@ -3,6 +3,7 @@
  * function confirmed. The layers above add sync, offline writes and the online-only server
  * functions; ReplicatedEntriesTable is the class callers use (MYK9-2423 split).
  */
+import { MOVE_UP_ENTRY_RPC } from './moveUpEntryRpc';
 import {
   ReplicatedTable,
   type ColdInsertGuardMode,
@@ -105,6 +106,34 @@ export abstract class ReplicatedEntriesBase extends ReplicatedTable<ReplicatedEn
       if (typeof target === 'string' && target !== '') found.classIds.add(target);
     }
     return found;
+  }
+
+  /**
+   * Class changes this device has saved and the server has not taken, refused ones included
+   * (Try again can still send them). The new class has no row here until then (MYK9-3726).
+   * Null when the queue cannot be read yet.
+   */
+  async unsentMoveUps(): Promise<Array<{
+    sourceEntryId: string;
+    targetClassId: string;
+    newEntryId: string;
+  }> | null> {
+    if (!this.entryMutationManager) return null;
+    const [pending, failed] = await Promise.all([
+      this.entryMutationManager.getPendingMutationsForTable('entries'),
+      this.entryMutationManager.getFailedMutations(),
+    ]);
+    return [...pending, ...failed].flatMap(mutation =>
+      mutation.rpc?.name === MOVE_UP_ENTRY_RPC
+        ? [
+            {
+              sourceEntryId: String(mutation.rowId),
+              targetClassId: String(mutation.rpc.args?.p_target_class_id),
+              newEntryId: String(mutation.rpc.args?.p_new_entry_id),
+            },
+          ]
+        : []
+    );
   }
 
   /**

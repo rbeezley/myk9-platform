@@ -37,6 +37,8 @@ export interface EnrichContext {
   /** MYK9-3686: a wait-list place or draw request, which holds a class without an entry. */
   isWaitingOrDrawn: (dogId: string, classId: string) => boolean;
   getReEntryBlockReason: (dogId: string, classId: string) => string | null;
+  /** MYK9-3726: what stops show staff, a row that still holds the class. */
+  getStaffBlockReason?: ((dogId: string, classId: string) => string | null) | undefined;
 }
 
 interface EnrichTrial {
@@ -75,7 +77,9 @@ export function enrichElementGroups(
       });
       // Anyone but this show's own staff cannot re-enter a class the dog withdrew from
       // (MYK9-982). `isStaff` is club-scoped, so another club's secretary stays blocked.
-      const reEntryBlock = ctx.isStaff ? null : ctx.getReEntryBlockReason(dogId, l.classId);
+      const reEntryBlock = ctx.isStaff
+        ? (ctx.getStaffBlockReason?.(dogId, l.classId) ?? null)
+        : ctx.getReEntryBlockReason(dogId, l.classId);
       return {
         ...l,
         ...(reEntryBlock !== null && { isClassClosed: true, classClosedReason: reEntryBlock }),

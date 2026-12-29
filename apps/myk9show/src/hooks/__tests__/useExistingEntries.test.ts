@@ -1,11 +1,153 @@
 import { renderHook, waitFor } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useExistingEntries } from '../useExistingEntries';
 import { createChainableQuery, mockSupabase } from '@/test/mocks/supabase';
 import { useShowRegistrationStore } from '@/store/showRegistrationStore';
 import { EntryStatus, type ShowRegistration } from '@/types/show-registration-types';
+import {
+  replicatedEntriesTable,
+  type ReplicatedEntry,
+} from '@/services/replication/ReplicatedEntriesTable';
+import { getScopeOwnership } from '@/services/replication/scopeAccountStamp';
+
+vi.mock('@/services/replication/scopeAccountStamp', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/services/replication/scopeAccountStamp')>()),
+  getScopeOwnership: vi.fn(),
+}));
+
+const deviceRow = (classId: string, extra: Partial<ReplicatedEntry> = {}) =>
+  ({
+    id: `device-${classId}`,
+    dogId: 'dog-1',
+    classId,
+    showId: 'show-offline',
+    entryStatus: EntryStatus.ACCEPTED,
+    ...extra,
+  }) as ReplicatedEntry;
+
+const offline = () =>
+  mockSupabase.from.mockReturnValue(
+    createChainableQuery({ data: null, error: { message: 'Failed to fetch' } })
+  );
 
 describe('useExistingEntries', () => {
+  beforeEach(() => {
+    vi.restoreAllMocks();
+    vi.mocked(getScopeOwnership).mockReset().mockResolvedValue('owned');
+    vi.spyOn(replicatedEntriesTable, 'getEntriesByShow').mockResolvedValue([]);
+    vi.spyOn(replicatedEntriesTable, 'unsentMoveUps').mockResolvedValue([]);
+    useShowRegistrationStore.setState({ registrations: [] });
+  });
+
+  it('with no connection, knows the classes the saved copy holds (MYK9-3726)', async () => {
+    offline();
+    vi.mocked(replicatedEntriesTable.getEntriesByShow).mockResolvedValue([
+      deviceRow('class-held'),
+      deviceRow('class-withdrawn', { entryStatus: 'withdrawn' }),
+      deviceRow('class-deleted', { deletedAt: '2026-12-29T00:00:00Z' }),
+    ]);
+    const { result } = renderHook(() => useExistingEntries('show-offline'));
+    await waitFor(() => {
+      expect(result.current.checkIfDogEnteredInClass('dog-1', 'class-held')).toBe(true);
+    });
+    expect(result.current.checkIfDogEnteredInClass('dog-1', 'class-withdrawn')).toBe(false);
+    expect(result.current.checkIfDogEnteredInClass('dog-1', 'class-deleted')).toBe(false);
+    expect(result.current.unverified).toBe(false);
+  });
+
+  it('holds a completed or moved class against staff, never a withdrawn one', async () => {
+    offline();
+    vi.mocked(replicatedEntriesTable.getEntriesByShow).mockResolvedValue([
+      deviceRow('class-done', { entryStatus: 'completed' }),
+      deviceRow('class-moved', { entryStatus: 'moved' }),
+      deviceRow('class-withdrawn', { entryStatus: 'withdrawn' }),
+    ]);
+    const { result } = renderHook(() => useExistingEntries('show-offline'));
+    await waitFor(() => {
+      expect(result.current.getStaffBlockReason('dog-1', 'class-done')).not.toBeNull();
+    });
+    expect(result.current.getStaffBlockReason('dog-1', 'class-moved')).not.toBeNull();
+    expect(result.current.getStaffBlockReason('dog-1', 'class-withdrawn')).toBeNull();
+  });
+
+  it('holds the class a saved class change is moving the dog into', async () => {
+    offline();
+    vi.mocked(replicatedEntriesTable.getEntriesByShow).mockResolvedValue([
+      deviceRow('class-old', { entryStatus: 'moved' }),
+    ]);
+    vi.mocked(replicatedEntriesTable.unsentMoveUps).mockResolvedValue([
+      { sourceEntryId: 'device-class-old', targetClassId: 'class-new', newEntryId: 'new-1' },
+    ]);
+    const { result } = renderHook(() => useExistingEntries('show-offline'));
+    await waitFor(() => {
+      expect(result.current.checkIfDogEnteredInClass('dog-1', 'class-new')).toBe(true);
+    });
+  });
+
+  it.each([
+    ['fails', () => Promise.reject(new Error('queue'))],
+    ['is not ready', () => Promise.resolve(null)],
+  ])('keeps the saved entries and still warns when the saved-change queue %s', async (_, queue) => {
+    // The server answers, but it cannot know what this device has not sent.
+    mockSupabase.from.mockReturnValue(createChainableQuery({ data: [], error: null }));
+    vi.mocked(replicatedEntriesTable.getEntriesByShow).mockResolvedValue([
+      deviceRow('class-unsent', { _syncStatus: 'pending' }),
+    ]);
+    vi.mocked(replicatedEntriesTable.unsentMoveUps).mockImplementation(queue);
+    const { result } = renderHook(() => useExistingEntries('show-offline'));
+    await waitFor(() => expect(result.current.unverified).toBe(true));
+    await waitFor(() =>
+      expect(result.current.checkIfDogEnteredInClass('dog-1', 'class-unsent')).toBe(true)
+    );
+  });
+
+  it('warns about a part copy while the server has not answered', async () => {
+    const hanging: Record<string, () => unknown> = {};
+    for (const step of ['select', 'eq', 'is', 'order']) hanging[step] = () => hanging;
+    hanging.range = () => new Promise(() => {});
+    mockSupabase.from.mockReturnValue(hanging);
+    vi.mocked(getScopeOwnership).mockResolvedValue('never-synced');
+    const { result } = renderHook(() => useExistingEntries('show-offline'));
+    await waitFor(() => expect(result.current.unverified).toBe(true));
+  });
+
+  it('says it could not check when neither copy can be read', async () => {
+    offline();
+    vi.mocked(replicatedEntriesTable.getEntriesByShow).mockRejectedValue(new Error('read'));
+    const { result } = renderHook(() => useExistingEntries('show-offline'));
+    await waitFor(() => expect(result.current.unverified).toBe(true));
+  });
+
+  it('does not call a show never downloaded here fully checked', async () => {
+    offline();
+    vi.mocked(getScopeOwnership).mockResolvedValue('never-synced');
+    const { result } = renderHook(() => useExistingEntries('show-offline'));
+    await waitFor(() => expect(result.current.unverified).toBe(true));
+  });
+
+  it("does not answer from another account's saved copy", async () => {
+    offline();
+    vi.mocked(getScopeOwnership).mockResolvedValue('foreign');
+    vi.mocked(replicatedEntriesTable.getEntriesByShow).mockResolvedValue([deviceRow('class-held')]);
+    const { result } = renderHook(() => useExistingEntries('show-offline'));
+    await waitFor(() => expect(result.current.unverified).toBe(true));
+    expect(result.current.checkIfDogEnteredInClass('dog-1', 'class-held')).toBe(false);
+  });
+
+  it('keeps an entry this device has not sent yet when the connected read succeeds', async () => {
+    mockSupabase.from.mockReturnValue(createChainableQuery({ data: [], error: null }));
+    vi.mocked(replicatedEntriesTable.getEntriesByShow).mockResolvedValue([
+      deviceRow('class-unsent', { _syncStatus: 'pending' }),
+      deviceRow('class-stale'),
+    ]);
+    const { result } = renderHook(() => useExistingEntries('show-offline'));
+    await waitFor(() => {
+      expect(result.current.checkIfDogEnteredInClass('dog-1', 'class-unsent')).toBe(true);
+    });
+    // A synced device row the connected read no longer returns is stale.
+    expect(result.current.checkIfDogEnteredInClass('dog-1', 'class-stale')).toBe(false);
+  });
+
   it('carries the handler stored on a filed entry (MYK9-3100)', async () => {
     mockSupabase.from.mockReturnValue(
       createChainableQuery({

@@ -85,7 +85,7 @@ import {
 import {
   formatDownloadFailureToast,
   hasPermanentScoreAuthorizationFailure,
-  splitPermanentScoreAuthorizationFailures,
+  splitSyncFailures,
   DOWNLOAD_SYNC_FAILURE_TOAST_ID,
   downloadFollowUpDelayMs,
 } from './replicationSyncFormatters';
@@ -945,7 +945,7 @@ export const ReplicationSyncProvider: React.FC<ReplicationSyncProviderProps> = (
       // MYK9-2479: saved desk payments are shown on their entry forms, never offered for Discard.
       const listed = withoutDeskPayments(withoutListedScores(detail));
       if (listed.mutations.length === 0) return;
-      for (const failureDetail of splitPermanentScoreAuthorizationFailures(listed)) {
+      for (const failureDetail of splitSyncFailures(listed)) {
         const ids = failureDetail.mutations.map(m => m.id).filter(Boolean);
         const isPermanentScoreAuthorizationFailure =
           hasPermanentScoreAuthorizationFailure(failureDetail);

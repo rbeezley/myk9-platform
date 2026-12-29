@@ -8,7 +8,12 @@ vi.mock('@/lib/supabase', () => ({
   supabase: {
     from: () => ({
       select: () => ({
-        eq: () => ({ is: async () => ({ data: rows.data, error: null }) }),
+        eq: () => ({
+          // The paged read: order by id, then one page.
+          is: () => ({
+            order: () => ({ range: async () => ({ data: rows.data, error: null }) }),
+          }),
+        }),
       }),
     }),
   },

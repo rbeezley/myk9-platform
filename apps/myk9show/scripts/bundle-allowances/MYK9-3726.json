@@ -1,0 +1,5 @@
+{
+  "issue": "MYK9-3726",
+  "kb": 8,
+  "reason": "Add entry reads the saved entries and queued class changes so staff cannot enter a dog twice offline, plus the plain notice for a refused duplicate. New behavior on an existing screen, nothing to remove."
+}

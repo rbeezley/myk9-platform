@@ -3,6 +3,7 @@ import { getCollection } from 'astro:content';
 import BaseLayout from '../layouts/BaseLayout.astro';
 
 const guides = (await getCollection('guides')).sort((a, b) => a.data.order - b.data.order);
+const draft = guides.some(guide => guide.data.status !== 'verified');
 
 const glyphs: Record<string, { g: string; cls: string }> = {
   'exhibitor-guide': { g: '◆', cls: '' },
@@ -17,7 +18,7 @@ function counts(body: string) {
   return { sections, shots };
 }
 ---
-<BaseLayout title="myK9Show Help">
+<BaseLayout title="myK9Show Help" draft={draft}>
   <section class="hero">
     <div class="wrap">
       <span class="eyebrow">● Everything you need, in one place</span>
@@ -33,7 +34,7 @@ function counts(body: string) {
     <div class="wrap">
       <div class="sec-head">
         <h2>Choose your guide</h2>
-        <span>Updated June 2026</span>
+        <span>Updated December 2026</span>
       </div>
       <div class="cards">
         {guides.map(guide => {

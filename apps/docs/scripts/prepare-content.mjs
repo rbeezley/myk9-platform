@@ -7,6 +7,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 // A typed module: Node (>=22.23.4, see package.json engines) strips the types as it loads it.
 import { embedGuideVideos } from './videoEmbed.mts';
+import { stripDraftNote } from '../../../scripts/lib/stripDraftNote.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(__dirname, '../../..');
@@ -64,7 +65,7 @@ function transform(md) {
   out = out.replace(/^\s*#\s+.+\n/, '');
   // Remove the internal metadata block + qa-draft note blockquote.
   out = out.replace(/^\*\*(Status|Audience|Last verified|Verified by):\*\*.*\n/gim, '');
-  out = out.replace(/^>\s*\*\*Note:\*\*[\s\S]*?\n\n/m, '');
+  out = stripDraftNote(out);
   // Point images at the public screenshots / diagrams dirs.
   out = out.replace(/\.\.\/screenshots\//g, '/screenshots/');
   out = out.replace(/\.\.\/diagrams\//g, '/diagrams/');

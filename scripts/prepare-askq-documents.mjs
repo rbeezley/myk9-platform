@@ -5,6 +5,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as prettier from 'prettier';
+import { stripDraftNote } from './lib/stripDraftNote.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(__dirname, '..');
@@ -50,7 +51,7 @@ function cleanGuide(markdown) {
   const cut = output.search(/\n#{1,3}\s+Screenshot Checklist/i);
   if (cut !== -1) output = output.slice(0, cut);
   output = output.replace(/^\*\*(Status|Audience|Last verified|Verified by):\*\*.*\n/gim, '');
-  output = output.replace(/^>\s*\*\*Note:\*\*[\s\S]*?\n\n/m, '');
+  output = stripDraftNote(output);
   return output.trim();
 }
 

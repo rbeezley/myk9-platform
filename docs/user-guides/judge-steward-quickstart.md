@@ -1,11 +1,9 @@
 # Judge and Steward Ringside Quickstart
 
-**Status:** `qa-draft`
+**Status:** `verified`
 **Audience:** Judges and ring stewards
-**Last verified:** 2026-10-28 — text checked against `main` at `0b537a807`; screenshot J-02 recaptured 2026-10-28 against `main` at `542b6fa47`, and J-04 and J-05 recaptured 2026-11-03 against `main` at `2bc5b842e` (MYK9-1677); non-author reviewer still pending
+**Last verified:** 2026-10-28 — text checked against `main` at `0b537a807`; screenshot J-02 recaptured 2026-10-28 against `main` at `542b6fa47`, and J-04 and J-05 recaptured 2026-11-03 against `main` at `2bc5b842e` (MYK9-1677); non-author reviewer still pending. Screenshots retaken 2026-12-29 from an isolated test copy of `main` at `6c50f73c`; the owner approved removing the draft label the same day (MYK9-27), without a non-author walkthrough.
 **Verified by:** text accuracy pass (documentation QA checklist, author walkthrough step list: labels, routes and flow steps checked against `apps/myk9show/src` and `packages/scoring-ui`); no browser walkthrough, screenshots re-captured 2026-10-28 from a throwaway local stack (no browser walkthrough of the text)
-
-> **Note:** This is a QA-draft guide written as a testing instrument. Screenshots (J-01…J-06) and the access-paths diagram are captured; a non-author reviewer pass is still needed — see the checklist at the end. Do not publish to customers until status is `verified`.
 
 > **For volunteers:** This page is meant to print on a single sheet. Steps only. Keep your eyes on the dog — the app stays out of your way.
 
@@ -43,7 +41,7 @@ Already looking at the show's run order? Open the Ringside menu and choose the r
 
 If your code stops working, the secretary has replaced it. Ask for the new one. Scores already on your phone are kept.
 
-![Passcode entry screen — "Email or show passcode" field with Continue button (mobile)](../screenshots/J-01.png)
+![Helping at a show? screen: a box for the 5-character code, Continue, and Sign in with your account instead (mobile)](../screenshots/J-01.png)
 
 ![Three ways into ringside. Signed in, and the show is on your account: tap Ringside in the sidebar. Signed in, with a passcode from the secretary: tap Join a show with a passcode on the sign-in page. Not signed in, with a passcode: type it and tap Continue.](../diagrams/at-show-access-paths.svg)
 
@@ -106,9 +104,9 @@ The entry list updates to show the saved result. The secretary sees it once it s
 
 ![Scoresheet — timer counting up with Stop button; Qualified / NQ / Absent / Excused / DQ chips below (tablet)](../screenshots/J-04.png)
 
-![Scoresheet — timer stopped with Resume and Reset timer; the time filled in and the Qualified / NQ / Absent / Excused / DQ chips ready (tablet)](../screenshots/J-05.png)
+![Scoresheet — timer stopped with Resume and Reset; the time filled in and the Qualified / NQ / Absent / Excused / DQ chips ready (tablet)](../screenshots/J-05.png)
 
-![Entry list Completed tab — three entries each showing placement pill, Q badge, and time (tablet)](../screenshots/J-06.png)
+![Entry list Completed tab — three entries, each showing placement and time (tablet)](../screenshots/J-06.png)
 
 > **The timer is not the score.** Stopping the timer does not save anything. The result is only recorded when you tap **Save** and then **Confirm & Submit**.
 
@@ -192,12 +190,12 @@ Find the trial secretary at the show desk. They control access codes, the run or
 
 Shots from `docs/training/screenshot-shot-list.md`. Captured 2026-06-25 against staging unless the Status cell gives a later date.
 
-| Shot ID                          | Section           | Description                    | Viewport | Status                          |
-| -------------------------------- | ----------------- | ------------------------------ | -------- | ------------------------------- |
-| J-01                             | Get into ringside | Passcode entry screen          | Mobile   | needs recapture (MYK9-3704)     |
-| J-02                             | Find your class   | Class list by trial            | Tablet   | captured 2026-12-10 (MYK9-2880) |
-| J-03                             | See the run order | Entry list in run order        | Tablet   | captured 2026-12-10 (MYK9-2880) |
-| J-04                             | Score a dog       | Scoresheet — timer running     | Tablet   | captured 2026-11-03             |
-| J-05                             | Score a dog       | Q / NQ / Absent buttons        | Tablet   | captured 2026-11-03             |
-| J-06                             | Score a dog       | Entry list with a saved result | Tablet   | captured 2026-12-10 (MYK9-2880) |
-| `at-show-access-paths` (diagram) | Get into ringside | The two ways into ringside     | —        | drawn 2026-06-25                |
+| Shot ID                          | Section           | Description                    | Viewport | Status                        |
+| -------------------------------- | ----------------- | ------------------------------ | -------- | ----------------------------- |
+| J-01                             | Get into ringside | Passcode entry screen          | Mobile   | captured 2026-12-29 (MYK9-27) |
+| J-02                             | Find your class   | Class list by trial            | Tablet   | captured 2026-12-29 (MYK9-27) |
+| J-03                             | See the run order | Entry list in run order        | Tablet   | captured 2026-12-29 (MYK9-27) |
+| J-04                             | Score a dog       | Scoresheet — timer running     | Tablet   | captured 2026-12-29 (MYK9-27) |
+| J-05                             | Score a dog       | Q / NQ / Absent buttons        | Tablet   | captured 2026-12-29 (MYK9-27) |
+| J-06                             | Score a dog       | Entry list with a saved result | Tablet   | captured 2026-12-29 (MYK9-27) |
+| `at-show-access-paths` (diagram) | Get into ringside | The two ways into ringside     | —        | drawn 2026-06-25              |

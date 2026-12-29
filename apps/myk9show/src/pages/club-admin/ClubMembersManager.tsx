@@ -296,7 +296,7 @@ export const ClubMembersManager: React.FC<ClubMembersManagerProps> = ({ clubId, 
         onClose={() => setShowAppointSecretary(false)}
         onAppoint={handleAppointSecretary}
         people={people}
-        appointedIds={showManagerIds}
+        appointed={showManagers}
         isSaving={toggleShowAccessMutation.isPending}
       />
 

@@ -31,7 +31,9 @@ describe('EditPanelFooter on a phone (MYK9-3720)', () => {
     for (const name of [/cancel/i, /next: optional details/i]) {
       const button = screen.getByRole('button', { name });
       expect(button).toHaveClass('flex-auto', 'whitespace-normal', 'h-auto', 'min-h-11');
-      expect(button).not.toHaveClass('min-w-0', 'whitespace-nowrap', 'h-11');
+      for (const stale of ['min-w-0', 'whitespace-nowrap', 'h-11']) {
+        expect(button).not.toHaveClass(stale);
+      }
     }
   });
 });

@@ -52,7 +52,7 @@ const entry = (classId: string, armband: number, runOrder: number, status?: stri
     run_order: runOrder,
     entry_status: status ?? 'accepted',
     handler: 'Jamie Walker',
-    dog: { call_name: `Dog${armband}`, breed: 'Beagle' },
+    dog: { call_name: `Dog${armband}`, breed: `Breed${armband}` },
   }) as unknown as DbEntry;
 
 const saturday = trial('trial-1', '2026-04-12', '2026000001');
@@ -130,6 +130,16 @@ describe('AKC half sheet from Sheet size', () => {
       ['4/12/2026', '2026000001', 'Interior Novice A'],
       ['4/13/2026', '2026000002', 'Buried Novice A'],
     ]);
+  });
+
+  it("keeps each dog's breed with that dog", async () => {
+    stubTemplate();
+    const rows = halfSheetClasses(form, dataset, 'run-order').flat();
+    expect(rows.map(row => [row.armNumber, row.breed])).toEqual(
+      ['2', '3', '1', '5', '7'].map(armband => [armband, `Breed${armband}`])
+    );
+    const drawn = await extractDrawnPdfText(await renderAkcHalfSheet(oneClass, 'run-order'), 0);
+    expect(drawn.filter(text => text.startsWith('Breed'))).toEqual(['Breed2', 'Breed3']);
   });
 
   it('never puts two classes on one page', async () => {

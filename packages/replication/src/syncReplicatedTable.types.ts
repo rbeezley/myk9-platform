@@ -134,13 +134,6 @@ export interface SyncReplicatedTableAdapter<TRemote, TLocal extends { id: string
    */
   dirtyRowComparePolicy?: DirtyRowComparePolicy;
 
-  /**
-   * MYK9-3796: asked only when a dirty row would be marked as a conflict. `true` leaves the
-   * question to the queued write's own upload: the row is untouched, and a server refusal
-   * re-reads it and asks then.
-   */
-  deferConflictToUpload?: (sides: { fields: string[]; local: TLocal }) => Promise<boolean>;
-
   shouldSkipRemoteRow?: (remote: TRemote, context: { local: TLocal | null }) => boolean;
   shouldCleanupStaleRows?: boolean;
   /**

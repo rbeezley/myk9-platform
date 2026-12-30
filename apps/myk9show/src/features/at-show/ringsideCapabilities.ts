@@ -26,6 +26,9 @@ import { toShowClassStatusWrite } from './ringsideClassStatusMap';
 export function buildRingsideReplication(): RingsideReplication {
   return {
     updateClassStatus: async (classId, status, additionalFields) => {
+      // MYK9-3796: offline, the queued scores complete the class without a second write.
+      if (status === 'completed' && (await replicatedClassesTable.completeByScores(classId)))
+        return;
       const { classStatus, ringPhase } = toShowClassStatusWrite(status);
       const ringPhaseTime =
         status === 'briefing'

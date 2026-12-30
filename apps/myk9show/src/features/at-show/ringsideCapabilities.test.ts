@@ -5,13 +5,14 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
-const { updateClass, getClass, getTrial } = vi.hoisted(() => ({
+const { updateClass, completeByScores, getClass, getTrial } = vi.hoisted(() => ({
+  completeByScores: vi.fn(),
   updateClass: vi.fn(),
   getClass: vi.fn(),
   getTrial: vi.fn(),
 }));
 vi.mock('@/services/replication', () => ({
-  replicatedClassesTable: { updateClass, get: getClass },
+  replicatedClassesTable: { updateClass, completeByScores, get: getClass },
   replicatedTrialsTable: { get: getTrial },
 }));
 
@@ -21,6 +22,7 @@ describe('buildRingsideReplication.updateClassStatus (MYK9-1513)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     updateClass.mockResolvedValue(undefined);
+    completeByScores.mockResolvedValue(false);
     getClass.mockResolvedValue({ id: 'c1', trialId: 't1' });
     getTrial.mockResolvedValue({ id: 't1', date: '2026-11-01', timezone: 'America/Chicago' });
   });
@@ -68,6 +70,13 @@ describe('buildRingsideReplication.updateClassStatus (MYK9-1513)', () => {
       ringPhase: null,
       ringPhaseTime: null,
     });
+  });
+
+  it('writes nothing more when the queued scores will complete the class (MYK9-3796)', async () => {
+    completeByScores.mockResolvedValue(true);
+    await buildRingsideReplication().updateClassStatus('c1', 'completed');
+    expect(completeByScores).toHaveBeenCalledWith('c1');
+    expect(updateClass).not.toHaveBeenCalled();
   });
 
   it("sets Start Time as the Expected start instant in the trial's timezone", async () => {

@@ -399,27 +399,11 @@ export function useEntryManagementActions({
         )
       );
 
-      let saved = false;
       try {
         await updateReplicatedCheckInStatus(entry.id, status);
-        saved = true;
-
-        await auditService.log({
-          action: AuditAction.UPDATE,
-          entityType: 'class_entry',
-          entityId: cls.id,
-          changes: { checkInStatus: { from: prevStatus, to: status } },
-          metadata: {
-            action: 'check_in_status_change',
-            secretaryId: user?.id,
-            entryNumber: entry.entryNumber,
-            dogName: entry.dogName,
-            className: cls.name,
-          },
-        });
       } catch (error) {
         logger.error('Failed to update check-in status:', 'pages', {}, error as Error);
-        if (!saved) toast.error(CHECK_IN_NOT_SAVED_MESSAGE);
+        toast.error(CHECK_IN_NOT_SAVED_MESSAGE);
         // Revert
         setEntries(prev =>
           prev.map(e =>
@@ -439,6 +423,26 @@ export function useEntryManagementActions({
               : e
           )
         );
+        return;
+      }
+
+      // Saved by now: a failed audit line must not put the old status back (MYK9-3792).
+      try {
+        await auditService.log({
+          action: AuditAction.UPDATE,
+          entityType: 'class_entry',
+          entityId: cls.id,
+          changes: { checkInStatus: { from: prevStatus, to: status } },
+          metadata: {
+            action: 'check_in_status_change',
+            secretaryId: user?.id,
+            entryNumber: entry.entryNumber,
+            dogName: entry.dogName,
+            className: cls.name,
+          },
+        });
+      } catch (error) {
+        logger.error('Failed to audit check-in status:', 'pages', {}, error as Error);
       }
     },
     [setEntries, user]

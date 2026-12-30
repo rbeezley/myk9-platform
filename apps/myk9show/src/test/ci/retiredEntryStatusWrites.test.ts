@@ -48,7 +48,9 @@ const REVIEWED_MIGRATIONS: readonly string[] = [
 ];
 
 const STATUS_NAMES = new Set(['entry_status', 'entryStatus']);
-const WRITE_CALLS = new Set(['updateEntryStatus', 'bulkUpdateStatus']);
+/** Any function named as writing an entry or lifecycle status, so a new wrapper is covered. */
+const WRITE_CALL =
+  /^(bulkUpdateStatus|(bulkUpdate|update|set|change)\w*(Entry|Lifecycle)Status(WithAudit)?)$/;
 
 /** The literals an expression can evaluate to. Conditions and comparisons are not values. */
 function literals(node: ts.Expression): string[] {
@@ -88,12 +90,12 @@ function writtenValues(node: ts.Node): ts.Expression[] {
   if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.EqualsToken) {
     return STATUS_NAMES.has(nameOf(node.left)) ? [node.right] : [];
   }
-  if (ts.isCallExpression(node) && WRITE_CALLS.has(nameOf(node.expression))) {
+  if (ts.isCallExpression(node) && WRITE_CALL.test(nameOf(node.expression))) {
     const [first, second] = node.arguments;
     // updateEntryStatus({ id, status }) or updateEntryStatus(id, status, reason)
     if (first && ts.isObjectLiteralExpression(first)) {
       return first.properties.flatMap(property =>
-        ts.isPropertyAssignment(property) && nameOf(property.name) === 'status'
+        ts.isPropertyAssignment(property) && /^(status|newStatus)$/.test(nameOf(property.name))
           ? [property.initializer]
           : []
       );
@@ -117,7 +119,8 @@ function countTs(source: string, fileName = 'x.tsx'): number {
 
 /** A migration to look at: it writes entries and quotes a retired word. */
 function sqlNeedsReview(source: string): boolean {
-  const sql = source.replace(/\/\*[\s\S]*?\*\/|--.*$/gm, '');
+  // Comments and identifier quoting (public."entries") are dropped before matching.
+  const sql = source.replace(/\/\*[\s\S]*?\*\/|--.*$/gm, '').replace(/"/g, '');
   const writesEntries =
     /insert\s+into\s+(public\.)?entries\b|update\s+(public\.)?entries\b|entry_status\s*:=/i;
   const quoted = [...sql.matchAll(/'([a-z-]+)'/gi)].map(match => match[1] ?? '');
@@ -141,6 +144,8 @@ describe('no new writer of a retired entry status word (MYK9-3771)', () => {
     "const row = { entryStatus: input.status ?? 'draft' };",
     "await updateEntryStatus(entry.id, 'absent', reason);",
     "await updateEntryStatus({ id, status: 'completed', userId });",
+    "await setEntryLifecycleStatus({ entryId, status: 'paid' });",
+    "await updateEntryStatusWithAudit({ id, status: 'completed', userId });",
   ])('counts the write in %s', source => {
     expect(countTs(source)).toBe(1);
   });
@@ -150,6 +155,7 @@ describe('no new writer of a retired entry status word (MYK9-3771)', () => {
     "const row = { entry_status: pay === 'paid' ? 'confirmed' : 'submitted' };",
     "const row = { entry_status: ['paid'].includes(pay) ? 'confirmed' : 'submitted' };",
     "await updateEntryStatus(entry.id, 'confirmed', 'paid');",
+    "await updateCheckInStatus(entry.id, 'checked-in');",
     'interface Row { entry_status: string | null }',
   ])('leaves %s alone', source => {
     expect(countTs(source)).toBe(0);
@@ -159,6 +165,7 @@ describe('no new writer of a retired entry status word (MYK9-3771)', () => {
     "INSERT INTO public.entries (entry_status) VALUES ('submitted'), ('paid');",
     "INSERT INTO entries (id, entry_status) SELECT id, 'draft' FROM x;",
     "v_entry_status := 'paid';",
+    'UPDATE public."entries" SET entry_status = \'paid\';',
     "UPDATE entries SET updated_at = now(), entry_status = 'completed';",
   ])('asks for a look at %s', sql => {
     expect(sqlNeedsReview(sql)).toBe(true);
@@ -172,7 +179,7 @@ describe('no new writer of a retired entry status word (MYK9-3771)', () => {
     const found: Record<string, number> = {};
     for (const file of TS_ROOTS.flatMap(root => sourceFiles(resolve(REPO, root)))) {
       const source = readFileSync(file, 'utf8');
-      if (!/entry_?status|updateEntryStatus|bulkUpdateStatus/i.test(source)) continue;
+      if (!/entry_?status|lifecyclestatus|bulkUpdateStatus/i.test(source)) continue;
       const writes = countTs(source, file);
       if (writes > 0) found[relative(REPO, file).replace(/\\/g, '/')] = writes;
     }

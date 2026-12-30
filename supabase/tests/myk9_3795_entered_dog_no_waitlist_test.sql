@@ -162,10 +162,18 @@ VALUES ('00000000-0000-0000-0000-000003795701', '00000000-0000-0000-0000-0000037
         pg_temp.exhibitor(), '00000000-0000-0000-0000-000003795403', 1, 'offered', 'online');
 SELECT pg_temp.expect('an offer keeps its own row beside its entry',
   pg_temp.verdict(3, 3), 'waitlisted');
+
+-- Dog 04: pulled from class 02 (room) and moved out of class 01 (full). Their own refusals
+-- keep their words for the exhibitor.
+SELECT pg_temp.put(4, 4, 2, 'confirmed');
+UPDATE public.entries SET check_in_status = 'pulled'
+ WHERE id = '00000000-0000-0000-0000-000003795604';
+SELECT pg_temp.put(5, 4, 1, 'moved');
 RESET ROLE;
 
 -- The exhibitor, through add_to_waitlist: refused for a full class and for one with room
--- (never "a spot opened"), while a retry on the offer still gets its row back.
+-- (never "a spot opened"); pulled and moved dogs keep their own words; a retry on the offer
+-- still gets its row back.
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000003795022', true);
 SELECT set_config('request.jwt.claims',
@@ -188,6 +196,30 @@ BEGIN
       RAISE NOTICE 'PASS the exhibitor is told the dog is entered (class %)', v_cls;
     END;
   END LOOP;
+
+  BEGIN
+    PERFORM public.add_to_waitlist(
+      '00000000-0000-0000-0000-000003795302', pg_temp.exhibitor(),
+      '00000000-0000-0000-0000-000003795404', NULL, 'online', NULL);
+    RAISE EXCEPTION 'FAIL the wait list took a pulled dog';
+  EXCEPTION WHEN insufficient_privilege THEN
+    IF SQLERRM NOT LIKE '%after the dog was withdrawn or pulled from it%' THEN
+      RAISE EXCEPTION 'FAIL pulled message: %', SQLERRM;
+    END IF;
+    RAISE NOTICE 'PASS a pulled dog keeps its own refusal';
+  END;
+
+  BEGIN
+    PERFORM public.add_to_waitlist(
+      '00000000-0000-0000-0000-000003795301', pg_temp.exhibitor(),
+      '00000000-0000-0000-0000-000003795404', NULL, 'online', NULL);
+    RAISE EXCEPTION 'FAIL the wait list took a moved dog';
+  EXCEPTION WHEN insufficient_privilege THEN
+    IF SQLERRM NOT LIKE '%after the dog was moved out of it%' THEN
+      RAISE EXCEPTION 'FAIL moved message: %', SQLERRM;
+    END IF;
+    RAISE NOTICE 'PASS a moved dog keeps its own refusal';
+  END;
 
   IF (public.add_to_waitlist(
         '00000000-0000-0000-0000-000003795303', pg_temp.exhibitor(),

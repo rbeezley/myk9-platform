@@ -10,6 +10,8 @@
 -- except withdrawn, scratched, promotion-expired and not_accepted. A moved row keeps its own
 -- earlier refusal. Each check runs AFTER the existing waiting/offered row is returned, so
 -- an offer (which writes its entry beside the 'offered' row) and a retry answer as before.
+-- An exhibitor's withdrawn, pulled, moved and declined refusals still come first, in their
+-- own words.
 --
 -- Each body is its latest definition with only the MYK9-3795 lines added:
 --   evaluate_entry_capacity  20261230051700 (MYK9-3747)
@@ -621,22 +623,6 @@ BEGIN
     RETURN new_entry;
   END IF;
 
-  -- MYK9-3795: a dog already entered in this class is not added to its wait list.
-  -- After the existing-row return above, so a retry still gets the row it holds.
-  IF EXISTS (
-    SELECT 1
-    FROM public.entries e
-    WHERE e.dog_id = p_dog_id
-      AND e.class_id = p_class_id
-      AND e.deleted_at IS NULL
-      -- entries_dog_class_unique_idx's predicate (20261230043700): the rows that hold
-      -- this dog's place in the class.
-      AND e.entry_status <> ALL (ARRAY['withdrawn'::text, 'scratched'::text, 'promotion-expired'::text, 'not_accepted'::text])
-  ) THEN
-    RAISE EXCEPTION 'This class cannot be waitlisted, because the dog is already entered in it: %', v_class_label
-      USING ERRCODE = '42501';
-  END IF;
-
   -- MYK9-2692: the entry window and online entries, as submit_show_entries checks them.
   SELECT s.entry_open_date, s.entry_close_date, s.entry_open_time, s.entry_close_time,
          s.online_entries_enabled
@@ -693,6 +679,23 @@ BEGIN
     -- MYK9-2753: the name goes on the row when it is created; a reused row keeps its own.
     v_handler_name
   );
+
+  -- MYK9-3795: a class with room answers 'available' for a dog already entered in it, so say
+  -- that instead of "a spot opened". Checked after evaluate_entry_capacity, whose withdrawn,
+  -- pulled, moved and declined refusals come first and keep their own words; a full class
+  -- refuses an entered dog there ('dog is already entered in this class', below).
+  IF v_capacity.outcome = 'available' AND EXISTS (
+    SELECT 1
+    FROM public.entries e
+    WHERE e.dog_id = p_dog_id
+      AND e.class_id = p_class_id
+      AND e.deleted_at IS NULL
+      -- entries_dog_class_unique_idx's predicate (20261230043700).
+      AND e.entry_status <> ALL (ARRAY['withdrawn'::text, 'scratched'::text, 'promotion-expired'::text, 'not_accepted'::text])
+  ) THEN
+    RAISE EXCEPTION 'This class cannot be waitlisted, because the dog is already entered in it: %', v_class_label
+      USING ERRCODE = '42501';
+  END IF;
 
   IF v_capacity.outcome = 'available' THEN
     RAISE EXCEPTION 'Good news: a spot opened in %, so it is no longer a waitlist request. Nothing was entered. Check the price and choose how to pay, or remove the class.',

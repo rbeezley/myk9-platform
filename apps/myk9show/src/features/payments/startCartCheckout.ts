@@ -34,6 +34,7 @@ import {
   waitlistRefusedMessage,
   reportCheckoutFailure,
 } from '@/pages/cartErrorCopy';
+import { retireDraftsForCheckout } from '@/features/registration/retireDraftsForCheckout';
 import { writeCartSplitCheckoutSummary } from './cartSplitCheckoutStorage';
 import { splitCartItemsByJudgeDayCapacity } from './cartCapacitySplit';
 import { cartTrialNames, describeBlockedCheckout } from './cartFullReasonCopy';
@@ -189,6 +190,12 @@ export async function startCartCheckout({
       return failed(CART_ERROR.waitlistFailed);
     }
     savedWaitlist = splitResult.waitlisted;
+    // MYK9-3795: a saved request is filed now, whatever the payment does next (cancelled,
+    // refused, a later line refused), so it leaves the saved wizard draft now. Unpaid and
+    // refused lines stay. Fire and forget: draft bookkeeping never holds up checkout.
+    if (savedWaitlist.length > 0) {
+      retireDraftsForCheckout(cart.show_id, savedWaitlist).catch(() => undefined);
+    }
 
     // MYK9-2903: a line's handler can't be used; say how to fix it. Requests saved before it
     // leave the cart as on success (a retry finds them and does not add them twice), and the

@@ -58,6 +58,7 @@ export function cardPageRefusal(refusal: CardPageRefusal): FormDueRefusal {
   const status = cardPageRefusalStatus(refusal);
   switch (refusal) {
     case 'paid':
+    case 'not_due':
       return { status, error: PAYMENT_JUST_COMPLETED_MESSAGE };
     case 'over_due':
       return { status, error: FORM_OWES_LESS_MESSAGE };

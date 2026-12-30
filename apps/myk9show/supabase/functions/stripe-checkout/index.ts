@@ -788,7 +788,7 @@ async function checkoutUnderLease(
   const holdUntilEpoch = cartSpotHoldUntilEpoch(Date.now());
   const priorSessionId: string | null = cart.stripe_checkout_session_id ?? null;
   // MYK9-3780: the Finish Payment lines' money is reserved for this page alone.
-  const cardPages = { db: supabase, sessions: stripe.checkout.sessions };
+  const cardPages = { db: supabase, sessions: stripe.checkout.sessions, ownCartId: cart_id };
   let heldCount = 0;
   let resolution: CheckoutSessionResolution<Stripe.Checkout.Session>;
   try {
@@ -885,13 +885,20 @@ async function checkoutUnderLease(
     try {
       await reserveOpenCardPage(cardPages, formDue.lines, reused.id);
     } catch (error) {
-      // Not handed out, but it stays payable where it is already open, so close it.
-      await stripe.checkout.sessions
-        .expire(reused.id)
-        .catch(err => console.error(`CRITICAL: could not expire session ${reused.id}:`, err));
       if (!(error instanceof CardPageRefusedError)) throw error;
-      const refusal = cardPageRefusal(error.refusal);
-      return corsResponse(corsHeaders, refusal.body, refusal.status);
+      // Not handed out, but it stays payable where it is already open, so close it and give
+      // back the spots it held.
+      const out = await refuseAfterRetiringSession(cardPageRefusal(error.refusal), reused.id, {
+        release: () => releasePriorSessionForClassGate(reused.id, stripe.checkout.sessions),
+        unlink: () =>
+          supabase
+            .from('entry_carts')
+            .update({ stripe_checkout_session_id: null })
+            .eq('id', cart_id)
+            .eq('stripe_checkout_session_id', reused.id),
+      });
+      if (out.diagnostic) console.error(`Card page for cart ${cart_id}: ${out.diagnostic}`);
+      return corsResponse(corsHeaders, out.body, out.status);
     }
     // The database refuses unless the cart is still the cart read above and
     // still links this page (Codex P2 on #2755).

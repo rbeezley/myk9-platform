@@ -12,6 +12,11 @@
 -- its own clock that a page is closed. The rule for what a form owes is
 -- private.enrollment_due_cents, less classes stamped paid whose order is not recorded yet
 -- (the same rule as _shared/formDueCap.ts).
+--
+-- DEPLOY ORDER: stripe-payment-link and stripe-checkout FIRST, then this migration at once.
+-- Until it is applied the new functions refuse to open a page for existing entries ("try again
+-- in a moment"), so no page can open unreserved, and the backfill at the end of this file
+-- reserves every page the old functions left open.
 
 create table public.card_page_reservations (
   page_id uuid not null,
@@ -48,6 +53,7 @@ create policy card_page_reservations_deny_all
 -- Answers {"outcome": ...}:
 --   reserved  the page may be opened (or, with p_session_id, handed out again); "classes" is
 --             how many rows it holds, all of which must still be there to be tied
+--   not_due   one of these classes is already paid, waived or refunded
 --   over_due  the form owes less than these lines, whatever else is open
 --   conflict  "session_id" can still collect this money: close it at Stripe, ask again
 --   opening   another request is opening a page for this money right now
@@ -122,7 +128,8 @@ begin
 
   -- One statement, so a payment recorded meanwhile is seen in full or not at all.
   with mine as (
-    select e.id, e.registration_id, m.amount_cents, coalesce(e.entry_fee > 0, false) as on_form
+    select e.id, e.registration_id, e.payment_status, m.amount_cents,
+           coalesce(e.entry_fee > 0, false) as on_form
     from unnest(v_roots, v_amounts) as m(id, amount_cents)
     join public.entries e on e.id = m.id
   ), other as (
@@ -148,8 +155,11 @@ begin
                       where on_form and registration_id = f.id), 0) as held
     from unnest(v_forms) as f(id)
   ), verdict as (
-    select 'over_due' as outcome, null::text as session_id, 0 as rank, null::timestamptz as at
-      from form where asked > due
+    -- Another class's balance must never pay for a class that is no longer owed.
+    select 'not_due' as outcome, null::text as session_id, -1 as rank, null::timestamptz as at
+      from mine where payment_status is distinct from 'pending'
+    union all
+    select 'over_due', null, 0, null from form where asked > due
     union all
     -- The same class first, then the oldest page on a form that cannot cover them all.
     select case when o.stripe_checkout_session_id is null then 'opening' else 'conflict' end,
@@ -182,3 +192,34 @@ comment on function public.reserve_card_page(uuid, jsonb, text) is
 
 revoke all on function public.reserve_card_page(uuid, jsonb, text) from public, anon, authenticated;
 grant execute on function public.reserve_card_page(uuid, jsonb, text) to service_role;
+
+-- Pages the old functions left open: links live 23 hours, cart pages 31 minutes. Reserving one
+-- that has closed since is harmless, because the next page asks Stripe and frees it.
+with recursive page as (
+  select l.stripe_checkout_session_id as session_id, l.created_at, u.entry_id
+    from public.entry_payment_links l, unnest(l.entry_ids) as u(entry_id)
+   where l.status = 'open' and l.created_at > pg_catalog.clock_timestamp() - interval '24 hours'
+  union
+  select c.stripe_checkout_session_id, c.updated_at, i.entry_id
+    from public.entry_carts c
+    join public.entry_cart_items i on i.cart_id = c.id
+   where c.stripe_checkout_session_id is not null and i.entry_id is not null
+     and c.status in ('active', 'expired')
+     and c.updated_at > pg_catalog.clock_timestamp() - interval '1 hour'
+), chain as (
+  select page.session_id, page.created_at, e.id, e.moved_from_entry_id, 0 as hop
+    from page join public.entries e on e.id = page.entry_id
+  union all
+  select chain.session_id, chain.created_at, e.id, e.moved_from_entry_id, chain.hop + 1
+    from chain join public.entries e on e.id = chain.moved_from_entry_id
+   where chain.hop < 16
+), root as (
+  select distinct chain.session_id, chain.created_at, e.id, e.entry_fee
+    from chain join public.entries e on e.id = chain.id
+   where chain.moved_from_entry_id is null
+)
+insert into public.card_page_reservations
+  (page_id, money_root_entry_id, amount_cents, stripe_checkout_session_id, reserved_at)
+select pg_catalog.md5(session_id)::uuid, id,
+       greatest(1, round(coalesce(entry_fee, 0) * 100))::integer, session_id, created_at
+  from root;

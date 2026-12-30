@@ -8,7 +8,7 @@
 --   B. a page counts until its payment is recorded or the function frees it, however old it is;
 --      an untied reservation lapses after two minutes.
 --   C. a form that owes for every class takes a page per class; the oldest page is named first.
---   D. a class stamped paid before its order exists is counted once.
+--   D. a class stamped paid before its order exists is counted once, and is never sold again.
 --   E. a moved class and its original are one class; a class with no form is held too.
 --   F. a reused page replaces its own reservation.
 --   G. service role only.
@@ -119,6 +119,8 @@ UPDATE public.entries SET payment_status = 'paid', payment_method = 'online',
        stripe_payment_intent_id = 'pi_12' WHERE id = pg_temp.id('eb2');
 RESET ROLE;
 UPDATE public.enrollments SET paid_amount = 0 WHERE id = pg_temp.id('f0b');
+SELECT pg_temp.expect_eq('D0 the paid class, while its form still owes for others',
+  pg_temp.ask('915', ARRAY['eb2']), 'not_due');
 SELECT pg_temp.expect_eq('D1 stamped, no order: $60 left, $30 of it held',
   pg_temp.ask('914', ARRAY['eb1']), 'reserved');
 DELETE FROM public.card_page_reservations WHERE page_id = pg_temp.id('914');

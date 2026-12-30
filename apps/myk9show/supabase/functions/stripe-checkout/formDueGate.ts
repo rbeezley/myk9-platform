@@ -21,6 +21,8 @@ export const FORM_DUE_CHECK_FAILED_MESSAGE =
 
 const PAGE_REFUSED_MESSAGES: Record<CardPageRefusal, string> = {
   paid: 'A card payment for this entry form is already processing. Give it a few seconds, then check My Shows.',
+  not_due:
+    'A class in this cart is already paid or no longer needs a payment. Remove it from this cart. Nobody has been charged.',
   over_due:
     'What your entry form owes just changed. Nobody has been charged. Reload this page and try again.',
   opening:

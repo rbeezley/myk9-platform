@@ -32,11 +32,15 @@ export interface CardPageDeps {
     retrieve(id: string, params: { expand: string[] }): PromiseLike<StripePage>;
     expire(id: string): PromiseLike<unknown>;
   };
+  /** The cart this request is checking out: its page link is the caller's to change. */
+  ownCartId?: string;
 }
 
 export type CardPageRefusal =
   /** The older page was paid (or its payment is settling) and is not recorded yet. */
   | 'paid'
+  /** A class asked for is already paid, waived or refunded. */
+  | 'not_due'
   /** The form owes less than these lines. */
   | 'over_due'
   /** Another request is opening a page for this money right now. */
@@ -56,8 +60,8 @@ export function cardPageRefusalStatus(refusal: CardPageRefusal): 409 | 503 {
   return refusal === 'unavailable' ? 503 : 409;
 }
 
-/** Each round closes one older page, so this bounds how many one request may close. */
-const MAX_ROUNDS = 12;
+/** How many older pages one request may close. */
+const MAX_CLOSED = 12;
 
 function unavailable(what: string, cause: unknown): CardPageRefusedError {
   console.error(`Card page reservation: ${what}:`, cause);
@@ -110,6 +114,14 @@ async function closeOlderPage(deps: CardPageDeps, sessionId: string): Promise<vo
     .eq('stripe_checkout_session_id', sessionId)
     .eq('status', 'open');
   if (link.error) throw unavailable(`could not close the link of ${sessionId}`, link.error);
+  // A cart whose page closed gives back the spots it held for new classes (the unlink trigger).
+  let carts = deps.db
+    .from('entry_carts')
+    .update({ stripe_checkout_session_id: null })
+    .eq('stripe_checkout_session_id', sessionId);
+  if (deps.ownCartId) carts = carts.neq('id', deps.ownCartId);
+  const unlinked = await carts;
+  if (unlinked.error) throw unavailable(`could not unlink ${sessionId}`, unlinked.error);
   const freed = await deps.db
     .from('card_page_reservations')
     .delete()
@@ -140,7 +152,7 @@ async function reserve(
   lines: readonly CardPageLine[],
   sessionId: string | null
 ): Promise<number> {
-  for (let round = 0; round < MAX_ROUNDS; round += 1) {
+  for (let closed = 0; ; closed += 1) {
     const { data, error } = await deps.db.rpc('reserve_card_page', {
       p_page_id: pageId,
       p_lines: lines.map(line => ({ entry_id: line.entryId, amount_cents: line.cents })),
@@ -149,14 +161,16 @@ async function reserve(
     if (error) throw unavailable('reserve_card_page failed', error);
     const outcome = data?.outcome;
     if (outcome === 'reserved' && typeof data.classes === 'number') return data.classes;
-    if (outcome === 'over_due' || outcome === 'opening') throw new CardPageRefusedError(outcome);
+    if (outcome === 'not_due' || outcome === 'over_due' || outcome === 'opening') {
+      throw new CardPageRefusedError(outcome);
+    }
     if (outcome !== 'conflict' || typeof data.session_id !== 'string') {
       throw unavailable('unexpected answer', data);
     }
+    if (closed === MAX_CLOSED) throw unavailable('too many open pages', `${closed} closed`);
     if (sessionId) await requireStillOpen(deps, sessionId);
     await closeOlderPage(deps, data.session_id);
   }
-  throw unavailable('too many open pages', `${MAX_ROUNDS} rounds`);
 }
 
 /**

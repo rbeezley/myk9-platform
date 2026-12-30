@@ -15,7 +15,8 @@ function world({
   reserve = [{ data: { outcome: 'reserved', classes: 1 } }],
   tie = { data: [{ page_id: 'p' }] },
   free = {},
-}: { reserve?: Answer[]; tie?: Answer; free?: Answer } = {}) {
+  unlink = {},
+}: { reserve?: Answer[]; tie?: Answer; free?: Answer; unlink?: Answer } = {}) {
   const log: string[] = [];
   const reserveArgs: Record<string, unknown>[] = [];
   const answers = [...reserve];
@@ -24,6 +25,10 @@ function world({
     const chain = {
       eq: (column: string, value: string) => {
         filters.push(column === 'page_id' ? 'page_id' : `${column}=${value}`);
+        return chain;
+      },
+      neq: (column: string, value: string) => {
+        filters.push(`${column}!=${value}`);
         return chain;
       },
       select: () => chain,
@@ -45,7 +50,11 @@ function world({
       },
       from: (table: string) => ({
         update: () =>
-          table === 'entry_payment_links' ? write('close link', {}) : write('tie', tie),
+          table === 'entry_payment_links'
+            ? write('close link', {})
+            : table === 'entry_carts'
+              ? write('unlink cart', unlink)
+              : write('tie', tie),
         delete: () => write('free', free),
       }),
     },
@@ -98,6 +107,7 @@ describe('opening a card page', () => {
       'reserve',
       'expire cs_old',
       'close link stripe_checkout_session_id=cs_old,status=open',
+      'unlink cart stripe_checkout_session_id=cs_old',
       'free stripe_checkout_session_id=cs_old',
       'reserve',
       'open',
@@ -171,6 +181,7 @@ describe('opening a card page', () => {
   });
 
   it.each([
+    ['not_due', { data: { outcome: 'not_due' } }],
     ['over_due', { data: { outcome: 'over_due' } }],
     ['opening', { data: { outcome: 'opening' } }],
     ['unavailable', { error: { message: 'connection reset' } }],
@@ -179,6 +190,32 @@ describe('opening a card page', () => {
     const w = world({ reserve: [answer] });
     expect(await refusalOf(openReservedCardPage(w.deps, lines, w.open))).toBe(refusal);
     expect(w.open).not.toHaveBeenCalled();
+  });
+
+  it("leaves the paying cart's own link alone", async () => {
+    const w = world({ reserve: [conflict, reserved] });
+    w.retrieve.mockResolvedValue({ id: 'cs_old', status: 'expired' });
+    await openReservedCardPage({ ...w.deps, ownCartId: 'cart-1' }, lines, w.open);
+    expect(w.log).toContain('unlink cart stripe_checkout_session_id=cs_old,id!=cart-1');
+  });
+
+  it('keeps the older reservation when its cart cannot be unlinked', async () => {
+    const w = world({ reserve: [conflict, reserved], unlink: { error: { message: 'down' } } });
+    w.retrieve.mockResolvedValue({ id: 'cs_old', status: 'expired' });
+    expect(await refusalOf(openReservedCardPage(w.deps, lines, w.open))).toBe('unavailable');
+    expect(w.log.some(step => step.startsWith('free'))).toBe(false);
+  });
+
+  it.each([
+    ['opens after closing twelve pages', 12, null],
+    ['gives up at a thirteenth', 13, 'unavailable'],
+  ])('%s', async (_name, pages, refusal) => {
+    const w = world({ reserve: [...Array.from({ length: pages }, () => conflict), reserved] });
+    w.retrieve.mockResolvedValue({ id: 'cs_old', status: 'open' });
+    const work = openReservedCardPage(w.deps, lines, w.open);
+    if (refusal) expect(await refusalOf(work)).toBe(refusal);
+    else await expect(work).resolves.toEqual({ id: 'cs_new' });
+    expect(w.expire).toHaveBeenCalledTimes(12);
   });
 
   it('stops when the older reservation cannot be freed', async () => {

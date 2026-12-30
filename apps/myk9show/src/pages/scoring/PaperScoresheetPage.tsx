@@ -40,7 +40,7 @@ import type { DeskTimeRule, PaperResult, PaperScoringMode } from './paper-scorin
 import { logger } from '@/services/LoggingService';
 import { useShowManageGate } from '@/pages/ShowDetailsPage.viewer';
 import { getClassBackHref, nextUnscoredAfter } from './paperScoresheetHelpers';
-import { ScoreChangedError } from './scoreStamp';
+import { ScoreRefusedError } from './scoreStamp';
 import { useDeskMaxTimeGate } from './useDeskMaxTimeGate';
 
 export function PaperScoresheetPage() {
@@ -228,7 +228,7 @@ export function PaperScoresheetPage() {
   const maxTimeGate = useDeskMaxTimeGate(classId, breadcrumb.showId, !isLoading && !error);
 
   const userId = user?.id ?? 'anonymous';
-  const scoring = usePaperScoring(entries, userId, { isOneArea });
+  const scoring = usePaperScoring(entries, userId, { isOneArea, timeRule });
   const scoringMode = scoring.mode;
   const setScoringMode = scoring.setMode;
   const sortedEntries = useMemo(() => sortByExhibitorOrder(entries), [entries]);
@@ -285,9 +285,9 @@ export function PaperScoresheetPage() {
       logger.error(`${action}:`, 'pages', { entryId }, err as Error);
       const entry = entries.find(e => e.entryId === entryId);
       const dog = entry ? `${entry.armband} ${entry.callName}` : 'this dog';
-      const changed = err instanceof ScoreChangedError;
-      if (changed) quietReloadRef.current?.(); // Cancel reopens from this list.
-      const next = changed ? err.message : 'Please try again.';
+      const refused = err instanceof ScoreRefusedError;
+      if (refused) quietReloadRef.current?.(); // Cancel reopens from this list.
+      const next = refused ? err.message : 'Please try again.';
       setSaveError(`${action} for ${dog}. ${next}`);
       return false;
     }

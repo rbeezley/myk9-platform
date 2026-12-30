@@ -76,6 +76,8 @@ export interface DeskTimeRule {
   required: boolean;
   /** The most the single time field may read for a Qualified; omit when there is no limit. */
   maxTimeSeconds?: number | undefined;
+  /** Areas 1 to 3 as the server limits them, for times a correction keeps (MYK9-3789). */
+  areaLimitSeconds?: number[] | undefined;
   /** The registry's most faults for a Qualified; omit when it has none. */
   faultLimit?: FaultLimit | undefined;
 }

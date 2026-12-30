@@ -1,5 +1,14 @@
 import type { ReplicatedEntry } from './ReplicatedEntriesTable.mapper';
 
+/** The per-area times alone, blanked. */
+export const AREA_TIME_CLEAR_FIELDS: Partial<ReplicatedEntry> = {
+  area1_time_seconds: null,
+  area2_time_seconds: null,
+  area3_time_seconds: null,
+  area4_time_seconds: null,
+  area5_time_seconds: null,
+};
+
 /**
  * The detailed scent-work scoring columns, cleared to null. Spread into EVERY
  * reset-score `updateEntry` payload so a reset doesn't leave stale per-area
@@ -12,11 +21,7 @@ import type { ReplicatedEntry } from './ReplicatedEntriesTable.mapper';
  * blank area 1 to the total, so a one-area paper save sends area 1 = the total.
  */
 export const SCORE_DETAIL_CLEAR_FIELDS: Partial<ReplicatedEntry> = {
-  area1_time_seconds: null,
-  area2_time_seconds: null,
-  area3_time_seconds: null,
-  area4_time_seconds: null,
-  area5_time_seconds: null,
+  ...AREA_TIME_CLEAR_FIELDS,
   element_time_seconds: null,
   total_correct_finds: null,
   total_incorrect_finds: null,

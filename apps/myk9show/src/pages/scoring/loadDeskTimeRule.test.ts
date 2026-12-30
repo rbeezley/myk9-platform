@@ -39,7 +39,11 @@ describe('loadDeskTimeRule', () => {
     'times a %s class',
     async type => {
       trialType(type);
-      expect(await loadDeskTimeRule(cls())).toEqual({ required: true, maxTimeSeconds: 180 });
+      expect(await loadDeskTimeRule(cls())).toEqual({
+        required: true,
+        maxTimeSeconds: 180,
+        areaLimitSeconds: [180, 180, 180],
+      });
     }
   );
 
@@ -55,6 +59,8 @@ describe('loadDeskTimeRule', () => {
     expect(await loadDeskTimeRule(cls({ areaCount: 3, timeLimitArea2Seconds: 120 }))).toEqual({
       required: true,
       maxTimeSeconds: 480,
+      // What a kept area time is held to when a correction becomes Qualified (MYK9-3789).
+      areaLimitSeconds: [180, 120, 180],
     });
   });
 
@@ -63,6 +69,7 @@ describe('loadDeskTimeRule', () => {
     expect(await loadDeskTimeRule(cls({ areaCount: 2, timeLimitSeconds: 0 }))).toEqual({
       required: true,
       maxTimeSeconds: undefined,
+      areaLimitSeconds: [0, 0, 0],
     });
   });
   // The ringside sheet's limits (MYK9-3719); the server has no fault rule.

@@ -1,3 +1,4 @@
+import { isRecoverableEntryStatus } from '@/features/payments/cartEntryStatuses';
 import { supabase } from '@/lib/supabase';
 import { logger } from '@/services/LoggingService';
 import {
@@ -6,7 +7,6 @@ import {
   strongestClassReEntryBlock,
 } from '@/services/entryDisplay/classReEntry';
 import { dropItemsInClosedClasses, type ClosedClassDropResult } from './cartStore.classClosure';
-import { RECOVERABLE_ENTRY_STATUSES } from './cartStore.recovery';
 import type { CartItemWithDetails, DroppedCartItem } from './cartStore.types';
 
 interface ExistingEntryCartMatch {
@@ -28,10 +28,7 @@ const ENTRY_NOT_AWAITING_PAYMENT_REASON = 'This entry is no longer awaiting paym
 
 /** The rows cart recovery builds a Finish Payment line from. */
 function isAwaitingPayment(entry: ExistingEntryCartMatch): boolean {
-  return (
-    entry.payment_status === 'pending' &&
-    (RECOVERABLE_ENTRY_STATUSES as readonly string[]).includes(entry.entry_status ?? '')
-  );
+  return entry.payment_status === 'pending' && isRecoverableEntryStatus(entry.entry_status);
 }
 
 /**

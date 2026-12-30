@@ -45,6 +45,8 @@ const LAST_EXISTING_MIGRATION = '20261229231700';
 const REVIEWED_MIGRATIONS: readonly string[] = [
   // `v_entry_status` there holds a payment status ('paid'), passed to the payment cascade.
   '20261229234700_myk9_3759_part_paid_refund_keeps_debt.sql',
+  // Retired words there are only read in filters; a move copies the entry's own status.
+  '20261230015300_myk9_3749_dead_entries_allow_reentry.sql',
 ];
 
 const STATUS_NAMES = new Set(['entry_status', 'entryStatus']);

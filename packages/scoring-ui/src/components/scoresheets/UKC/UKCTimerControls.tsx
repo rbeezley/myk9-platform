@@ -44,7 +44,7 @@ export const UKCTimerControls: React.FC<UKCTimerControlsProps> = ({
     if (stopwatch.isRunning) {
       return (
         <Button
-          variant="secondary"
+          variant="destructive"
           className={timerPrimaryButtonClass}
           onClick={onPauseSearch}
           data-testid="timer-pause"
@@ -56,8 +56,7 @@ export const UKCTimerControls: React.FC<UKCTimerControlsProps> = ({
     if (elementTimer.isRunning) {
       return (
         <Button
-          variant="secondary"
-          className={timerPrimaryButtonClass}
+          className={timerStartButtonClass}
           onClick={onResumeSearch}
           data-testid="timer-resume"
         >

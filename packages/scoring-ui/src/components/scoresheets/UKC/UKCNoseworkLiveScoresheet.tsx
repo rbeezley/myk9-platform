@@ -291,6 +291,7 @@ export const UKCNoseworkLiveScoresheet: React.FC<LiveScoresheetProps> = ({
           limit={
             <TimerRemainingLine
               stopwatch={maxTimeClock}
+              label={isDual ? 'Element remaining' : undefined}
               maxTimeSeconds={rules.maxTimeSeconds}
               remainingText={elapsedMs =>
                 maxTimeClock.formatTime(Math.max(0, maxTimeClock.getMaxTimeMs() - elapsedMs))
@@ -301,40 +302,35 @@ export const UKCNoseworkLiveScoresheet: React.FC<LiveScoresheetProps> = ({
           above={
             isDual && (
               <div
-                className="flex flex-col gap-1 rounded-lg bg-violet-500/10 p-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-2"
+                className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg bg-violet-500/10 p-2"
                 data-testid="element-timer-row"
               >
-                {/* Phones: two independent lines, so Finish's width never squeezes
-                    the time. From sm up both dissolve into one row. */}
-                <div className="flex items-center justify-between gap-2 sm:contents">
-                  <span className="text-sm font-medium text-violet-600">Element Time:</span>
-                  {/* Holds Finish's place while idle, so the row below never
-                      moves when the clocks start (MYK9-3611). */}
-                  <span className="flex h-11 w-20 shrink-0 sm:order-1" data-testid="finish-slot">
-                    {(stopwatch.isRunning || elementTimer.isRunning) && (
-                      <Button
-                        size="sm"
-                        variant="secondary"
-                        className="h-11 w-full"
-                        onClick={handleFinish}
-                      >
-                        Finish
-                      </Button>
-                    )}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between gap-2 sm:contents">
-                  <span
-                    className={cn(
-                      'text-xl font-bold tabular-nums',
-                      elementTimer.isRunning ? 'text-violet-600' : 'text-muted-foreground'
-                    )}
-                    data-testid="element-timer-display"
-                  >
-                    <ElementTimeValue saved={savedElement.keepSaved} clock={elementTimer} />
-                  </span>
-                </div>
-                <TimerCountdownBar stopwatch={elementTimer} className="sm:order-2" />
+                {/* One row to save height (owner, MYK9-3806). */}
+                <span className="text-sm font-medium text-violet-600">Element Time:</span>
+                <span
+                  className={cn(
+                    'flex-1 text-base font-bold tabular-nums',
+                    elementTimer.isRunning ? 'text-violet-600' : 'text-muted-foreground'
+                  )}
+                  data-testid="element-timer-display"
+                >
+                  <ElementTimeValue saved={savedElement.keepSaved} clock={elementTimer} />
+                </span>
+                {/* Holds Finish's place while idle, so the row below never
+                    moves when the clocks start (MYK9-3611). */}
+                <span className="flex h-11 w-20 shrink-0" data-testid="finish-slot">
+                  {(stopwatch.isRunning || elementTimer.isRunning) && (
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      className="h-11 w-full"
+                      onClick={handleFinish}
+                    >
+                      Finish
+                    </Button>
+                  )}
+                </span>
+                <TimerCountdownBar stopwatch={elementTimer} className="basis-full" />
               </div>
             )
           }

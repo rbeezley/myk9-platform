@@ -1,8 +1,8 @@
 /**
  * ScoresheetHeader -- the one header every scoresheet shares (MYK9-1501).
  *
- * The dog is the header: Up control, armband, then the call name with the handler
- * and then the breed under it, unlabelled (owner, MYK9-3806). Only that part is pinned. The class context (trial,
+ * The dog is the header: Up control, armband, then the call name with the breed
+ * and then the handler under it, unlabelled (owner, MYK9-3806). Only that part is pinned. The class context (trial,
  * element, level, judge) sits beneath it and scrolls with the sheet, wrapping
  * rather than truncating (MYK9-1697), so the pinned part stays well under 15%
  * of a phone screen and the timer, time, result and Save fit one screen.
@@ -58,8 +58,8 @@ export const ScoresheetHeader: React.FC<ScoresheetHeaderProps> = ({
         <div className="text-lg font-semibold leading-tight" data-testid="scoresheet-dog-name">
           {dogName}
         </div>
-        <p className="m-0 text-sm leading-tight text-muted-foreground">{handlerName}</p>
         {breed ? <p className="m-0 text-sm leading-tight text-muted-foreground">{breed}</p> : null}
+        <p className="m-0 text-sm leading-tight text-muted-foreground">{handlerName}</p>
       </div>
       {headerActions}
     </header>

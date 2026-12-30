@@ -33,10 +33,12 @@ export const TimerRemainingLine: React.FC<{
   stopwatch: StopwatchClock;
   maxTimeSeconds: number;
   remainingText: (elapsedMs: number) => string;
-}> = ({ stopwatch, maxTimeSeconds, remainingText }) => (
+  /** UKC dual mode counts down the element time, under a search time clock. */
+  label?: string;
+}> = ({ stopwatch, maxTimeSeconds, remainingText, label = 'Remaining' }) => (
   <StopwatchTime stopwatch={stopwatch}>
     {elapsedMs =>
-      elapsedMs > 0 && maxTimeSeconds > 0 ? `Remaining: ${remainingText(elapsedMs)}` : '\u00a0'
+      elapsedMs > 0 && maxTimeSeconds > 0 ? `${label}: ${remainingText(elapsedMs)}` : '\u00a0'
     }
   </StopwatchTime>
 );

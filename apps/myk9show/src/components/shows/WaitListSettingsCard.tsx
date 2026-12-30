@@ -264,9 +264,9 @@ export function WaitListSettingsCard({ showId }: WaitListSettingsCardProps) {
               {entryMethod === 'random_draw'
                 ? 'A random-draw show takes no mail-in reservation: the secretary keys mailed entries into the same draw.'
                 : strategy === 'fixed'
-                  ? 'Hold this many spots per judge day for mail-in entries. Online entries cannot use them.'
+                  ? 'Hold this many spots per judge day for mail-in entries. Each entry you add uses one; online entries cannot.'
                   : strategy === 'percentage'
-                    ? 'Hold this percentage of each judge day’s capacity for mail-in entries, rounded down. Online entries cannot use them.'
+                    ? 'Hold this percentage of each judge day’s capacity for mail-in entries, rounded down. Each entry you add uses one; online entries cannot.'
                     : 'No spots are reserved for mail-in entries.'}
             </p>
             {strategy === 'deadline' && (

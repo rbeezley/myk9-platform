@@ -60,6 +60,7 @@ const launchCriticalSqlTests = [
   'class_status_auto_derivation_test.sql',
   'myk9_3733_unpaid_offer_not_expected_test.sql',
   'myk9_3747_spot_holding_rule_test.sql',
+  'myk9_3803_mail_in_spot_test.sql',
   'myk9_3748_waitlisted_not_expected_test.sql',
   'class_actual_times_from_scoring_test.sql',
   'class_lifecycle_absent_parity_test.sql',

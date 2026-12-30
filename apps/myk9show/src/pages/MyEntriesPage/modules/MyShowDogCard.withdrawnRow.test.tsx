@@ -7,7 +7,7 @@
  * as TWO raw rows, because production emits one row per class per dog, and
  * that is the only way the dog-level fold is exercised honestly.
  */
-import { expectNoDoorOption, findClassOption } from './classDoor.testHelpers';
+import { findClassOption } from './classDoor.testHelpers';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -85,6 +85,9 @@ function rowFor(className: string): HTMLElement {
   expect(row).not.toBeNull();
   return row as HTMLElement;
 }
+
+const MENU_ONLY = ['Options for Maple, Container Novice, Sat, Oct 24'];
+const MENU_ITEMS = ['Requirements'];
 
 beforeEach(() => {
   localStorage.clear();
@@ -226,8 +229,14 @@ describe('MyShowDogCard — a withdrawn class beside a live one (MYK9-582)', () 
     expect(row).not.toHaveTextContent('Pending review');
     expect(row).not.toHaveTextContent('not accepted');
     expect(row).not.toHaveTextContent('withdrawn');
-    expect(within(row).queryByRole('button', { name: /^Check in Maple/ })).toBeNull();
-    await expectNoDoorOption(row);
+    // Every control the row has, so a new or returning action of any name fails here: no Check
+    // in button, and a menu (if any) holding nothing but the class requirements.
+    const user = userEvent.setup();
+    const buttons = within(row).queryAllByRole('button');
+    expect(buttons.map(button => button.getAttribute('aria-label'))).toEqual(MENU_ONLY);
+    await user.click(buttons[0]!);
+    await screen.findByRole('menu');
+    expect(screen.queryAllByRole('menuitem').map(item => item.textContent)).toEqual(MENU_ITEMS);
   });
 
   // The control for the two absences above: the same names are found on a live row.

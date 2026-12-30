@@ -7,6 +7,7 @@ import { createContext, useContext, type ReactNode } from 'react';
 export interface ClassFormSlots {
   judge?: ReactNode;
   ring?: ReactNode;
+  judgingTime?: ReactNode;
   timeLimit?: ReactNode;
   /** The judge picked in the form's own field, when the form owns the judge (a started class). */
   judgeId?: string;

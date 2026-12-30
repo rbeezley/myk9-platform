@@ -1,5 +1,6 @@
 import React from 'react';
 import { formatTrialLabel } from '@myk9/core';
+import { formatJudgingTime, totalJudgingSeconds } from '@/lib/reports/judgingEstimate';
 import { liveReportEntries } from '@/lib/reports/akcReportAccounting';
 import type { ReportProps } from '@/lib/reports/types';
 import { formatReportDate } from '@/lib/reports/reportUtils';
@@ -9,20 +10,6 @@ function trialHeading(trial: NonNullable<ReportProps['allTrials']>[number] | und
   if (!trial) return '';
   const label = formatTrialLabel({ name: trial.name, trialNumber: trial.trialNumber });
   return trial.date ? `${label}, ${formatReportDate(trial.date)}` : label;
-}
-
-function formatEstTime(seconds: number): string {
-  const m = Math.floor(seconds / 60);
-  const s = seconds % 60;
-  return `${m}:${String(s).padStart(2, '0')}`;
-}
-
-function formatHHMM(seconds: number): string {
-  const h = Math.floor(seconds / 3600);
-  const m = Math.floor((seconds % 3600) / 60);
-  const s = seconds % 60;
-  if (h > 0) return `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
-  return `${m}:${String(s).padStart(2, '0')}`;
 }
 
 export const JudgeEntryCounts: React.FC<ReportProps> = ({
@@ -35,7 +22,9 @@ export const JudgeEntryCounts: React.FC<ReportProps> = ({
   includeEstimatedTime,
 }) => {
   const entries = liveReportEntries(allEntries);
-  const showTime = sortOrder === 'with-time' || includeEstimatedTime === true;
+  const showTime =
+    (sortOrder === 'with-time' || includeEstimatedTime === true) &&
+    (allClasses ?? []).some(cls => cls.secondsPerDog !== undefined);
 
   const entriesByClassId = new Map<string, number>();
   for (const e of entries) {
@@ -55,10 +44,10 @@ export const JudgeEntryCounts: React.FC<ReportProps> = ({
   const judgeData = [...judgeMap.entries()].map(([judge, classes]) => {
     const rows = (classes ?? []).map(cls => {
       const count = entriesByClassId.get(cls.id) ?? 0;
-      return { cls, count, estSeconds: count * 45 };
+      return { cls, count, secondsPerDog: cls.secondsPerDog };
     });
     const judgeTotal = rows.reduce((s, r) => s + r.count, 0);
-    const judgeTimeSeconds = rows.reduce((s, r) => s + r.estSeconds, 0);
+    const judgeTimeSeconds = totalJudgingSeconds(rows);
     // One table per trial, in the host's day order, so each names its trial and day.
     const trialGroups = [...new Set([...allTrials.map(t => t.id), ...rows.map(r => r.cls.trialId)])]
       .map(trialId => ({
@@ -67,11 +56,11 @@ export const JudgeEntryCounts: React.FC<ReportProps> = ({
         rows: rows.filter(r => r.cls.trialId === trialId),
       }))
       .filter(group => group.rows.length > 0);
-    return { judge, trialGroups, judgeTotal, judgeTimeSeconds };
+    return { judge, rows, trialGroups, judgeTotal, judgeTimeSeconds };
   });
 
   const grandTotal = judgeData.reduce((s, d) => s + d.judgeTotal, 0);
-  const grandTimeSeconds = judgeData.reduce((s, d) => s + d.judgeTimeSeconds, 0);
+  const grandTimeSeconds = totalJudgingSeconds(judgeData.flatMap(d => d.rows));
 
   return (
     <div className="report-page">
@@ -108,13 +97,19 @@ export const JudgeEntryCounts: React.FC<ReportProps> = ({
                   </tr>
                 </thead>
                 <tbody>
-                  {rows.map(({ cls, count, estSeconds }) => (
+                  {rows.map(({ cls, count, secondsPerDog }) => (
                     <tr key={cls.id}>
                       <td>{cls.element}</td>
                       <td>{[cls.level, cls.nameExtra].filter(Boolean).join(' ')}</td>
                       <td>{cls.section ?? ''}</td>
                       <td>{count}</td>
-                      {showTime && <td>{formatEstTime(estSeconds)}</td>}
+                      {showTime && (
+                        <td>
+                          {secondsPerDog === undefined
+                            ? ''
+                            : formatJudgingTime(count * secondsPerDog)}
+                        </td>
+                      )}
                     </tr>
                   ))}
                 </tbody>
@@ -122,7 +117,9 @@ export const JudgeEntryCounts: React.FC<ReportProps> = ({
             ))}
             <div className="stats-element-total">
               {judge}: {judgeTotal} entries
-              {showTime ? ` — estimated ${formatHHMM(judgeTimeSeconds)}` : ''}
+              {showTime && judgeTimeSeconds !== undefined
+                ? ` — estimated ${formatJudgingTime(judgeTimeSeconds)}`
+                : ''}
             </div>
           </div>
         );
@@ -130,7 +127,9 @@ export const JudgeEntryCounts: React.FC<ReportProps> = ({
 
       <div className="stats-footer">
         Grand Total: {grandTotal} entries
-        {showTime ? ` — estimated ${formatHHMM(grandTimeSeconds)}` : ''}
+        {showTime && grandTimeSeconds !== undefined
+          ? ` — estimated ${formatJudgingTime(grandTimeSeconds)}`
+          : ''}
       </div>
     </div>
   );

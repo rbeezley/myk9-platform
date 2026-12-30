@@ -359,8 +359,7 @@ export interface ReportProps {
   showDates?: string;
   /**
    * MYK9-3065: set only when the show takes day-of entries. The Show Flyer prints a second QR code
-   * that opens the existing registration (`enterUrl`) and states the close (`closes`, already
-   * formatted in the show's zone; null when no close is set).
+   * that opens registration (`enterUrl`) and states the close (`closes`, in the show's zone).
    */
   dayOfEntry?: { enterUrl: string; closes: string | null };
   dogId?: string;
@@ -387,12 +386,13 @@ export interface ReportProps {
     section?: string | null;
     /** Words its name adds where two classes of a trial would read alike (MYK9-3768). */
     nameExtra?: string;
+    /** Judging seconds one dog takes; absent when there is no figure to print (MYK9-3769). */
+    secondsPerDog?: number | undefined;
     /**
      * `classes.status` — one of upcoming / setup / in_progress / completed / cancelled.
      * High in Trial needs it because a CANCELLED class is not an "available class" under
-     * Chapter 6 §10, and counting one as offered makes every team at that level
-     * ineligible (nobody can qualify in a class that never ran), silently suppressing an
-     * award the club should confer.
+     * Chapter 6 §10; counting one as offered makes every team at that level ineligible
+     * (nobody can qualify in a class that never ran), silently suppressing a club's award.
      */
     status?: string | null;
     judgeName?: string;

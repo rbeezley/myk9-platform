@@ -64,7 +64,6 @@ export interface ClassEditFormData extends Record<string, unknown> {
   status: ClassStatusValue;
 
   // Timing details
-  estimatedJudgingTime?: string;
 
   // Officials
   judge?: string;
@@ -102,6 +101,10 @@ export interface ClassEditFormData extends Record<string, unknown> {
   ringLoaded?: boolean;
   /** Set once the ring is changed in this session; only then is it saved. */
   ringEdited?: boolean;
+  /** MYK9-3769: see ClassJudgingTimeField. */
+  estimatedJudgingTime?: string;
+  judgingTimeLoaded?: boolean;
+  judgingTimeEdited?: boolean;
 }
 
 // Form data interface for simple TrialClass
@@ -127,4 +130,8 @@ export interface TrialClassEditFormData extends Record<string, unknown> {
   ring?: string;
   ringLoaded?: boolean;
   ringEdited?: boolean;
+  /** MYK9-3769: see ClassJudgingTimeField. */
+  estimatedJudgingTime?: string;
+  judgingTimeLoaded?: boolean;
+  judgingTimeEdited?: boolean;
 }

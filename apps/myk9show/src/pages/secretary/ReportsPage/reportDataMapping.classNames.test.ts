@@ -53,3 +53,22 @@ describe('report class names', () => {
     expect(props.flatMap(p => p.allClasses ?? []).map(c => [c.id, c.nameExtra])).toEqual(expected);
   });
 });
+
+describe('report judging time per dog (MYK9-3769)', () => {
+  const seconds = (registry_id: string, judging_seconds_per_dog: number | null) =>
+    buildTrialReportProps({
+      show,
+      trials: [{ ...trials[0]!, registry_id } as DbTrial],
+      classes: [{ ...classes[0]!, judging_seconds_per_dog } as DbClass],
+      entries: [],
+      scope: { kind: 'show', showId: 's1' },
+      sortOrder: 'trial-date',
+    })[0]!.allClasses![0]!.secondsPerDog;
+
+  it('takes the class’s own time, else AKC’s for AKC only', () => {
+    expect(seconds('AKC', 75)).toBe(75);
+    expect(seconds('AKC', null)).toBeGreaterThan(0);
+    expect(seconds('UKC', null)).toBeUndefined();
+    expect(seconds('UKC', 75)).toBe(75);
+  });
+});

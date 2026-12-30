@@ -1,3 +1,4 @@
+import { UNRESOLVED_TIE_LABEL } from '@myk9/core';
 import { cn } from '@/lib/utils';
 import { ArmbandBadge } from '@/components/common/ArmbandBadge';
 import type { ScoringEntry } from '../types';
@@ -86,7 +87,7 @@ export function ClassEntryRow({
         <div className="flex items-center gap-1.5">
           {placement && (
             <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs font-semibold text-primary">
-              {formatPlacement(placement)}
+              {entry.placementUnresolved ? UNRESOLVED_TIE_LABEL : formatPlacement(placement)}
             </span>
           )}
           {badge && (

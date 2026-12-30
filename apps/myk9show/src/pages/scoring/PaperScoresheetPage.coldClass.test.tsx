@@ -78,7 +78,11 @@ vi.mock('@/services/replication/ReplicatedTrialsTable', () => ({
   },
 }));
 vi.mock('@/services/replication/ReplicatedShowsTable', () => ({
-  replicatedShowsTable: { get: vi.fn().mockResolvedValue(null) },
+  replicatedShowsTable: {
+    get: vi.fn().mockResolvedValue(null),
+    getShowById: vi.fn().mockResolvedValue(null),
+    subscribe: vi.fn(() => () => {}),
+  },
 }));
 
 import { PaperScoresheetPage } from './PaperScoresheetPage';

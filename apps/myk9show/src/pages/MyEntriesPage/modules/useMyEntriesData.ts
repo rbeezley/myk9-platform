@@ -54,6 +54,7 @@ import {
   isOpenWaitlistOfferEntry,
   type EntryStatusKind,
 } from '@/services/entryDisplay/entryDisplaySelectors';
+import { getClassReEntryBlock } from '@/services/entryDisplay/classReEntry';
 
 interface UseMyEntriesDataReturn {
   entries: MyEntry[];
@@ -329,6 +330,7 @@ export function useMyEntriesData({
         entryStatus: mapEntryStatus(entry.entry_status as string),
         entryStatusKind,
         isOpenWaitlistOffer: isOpenWaitlistOfferEntry(rawEntryStatus),
+        isLapsedOffer: getClassReEntryBlock(rawEntryStatus) === 'lapsed',
         classId: classData?.id,
         // Money flows through even when the class join hasn't replicated yet,
         // but class-scoped actions (check-in) must not — see EntryClass.unresolved.

@@ -1,0 +1,5 @@
+{
+  "issue": "MYK9-3749",
+  "kb": 4,
+  "reason": "Re-entry rules for ended entries in the cart and class pickers. CI Build measured 13416.1 KB against the 13414.2 KB budget on f34fa12fc."
+}

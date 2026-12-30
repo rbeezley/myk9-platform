@@ -77,6 +77,10 @@ describe('joinPaperWaitlists: classes staff put on the waitlist (MYK9-3666)', ()
       'Only show secretaries may create mail-in waitlist rows',
       'was not added to the waitlist. Only a show secretary can add it.',
     ],
+    [
+      'This class cannot be waitlisted, because the dog was moved out of it. Use Move back on the new entry instead: X',
+      'was moved out of this class, so it cannot be entered in it again. Only Move back returns it.',
+    ],
     ['class class-1 not found', 'was not added to the waitlist. Use Add entry to try again.'],
   ])('after "%s", says what happened and still queues the next class', async (message, said) => {
     const logged = vi.spyOn(console, 'error').mockImplementation(() => {});

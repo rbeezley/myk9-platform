@@ -47,6 +47,8 @@ const REVIEWED_MIGRATIONS: readonly string[] = [
   '20261229234700_myk9_3759_part_paid_refund_keeps_debt.sql',
   // 'paid' there is a payment_status test and the function's return value.
   '20261230021700_myk9_3746_close_waitlist_offer_atomic.sql',
+  // Retired words there are only read in filters; a move copies the entry's own status.
+  '20261230043700_myk9_3749_dead_entries_allow_reentry.sql',
 ];
 
 const STATUS_NAMES = new Set(['entry_status', 'entryStatus']);

@@ -95,7 +95,7 @@ describe('withdrawn re-entry in the cart (MYK9-982)', () => {
     ]);
   });
 
-  it('says "Already entered" for a live paid entry, and still keeps an unpaid one', async () => {
+  it('says "Already entered" for a live paid entry, and keeps the unpaid entry\'s own line', async () => {
     seed([entryRow({ entry_status: 'confirmed', payment_status: 'paid' })]);
     await useCartStore.getState().loadActiveCart('exhibitor-1');
     expect(useCartStore.getState().droppedClosedClassItems.map(i => i.reason)).toEqual([
@@ -104,22 +104,97 @@ describe('withdrawn re-entry in the cart (MYK9-982)', () => {
 
     resetEnsureCartInFlight();
     useCartStore.getState().reset();
-    seed([entryRow({ entry_status: 'pending', payment_status: 'pending' })]);
+    seed([entryRow({ id: 'entry-1', entry_status: 'pending', payment_status: 'pending' })]);
+    holder.db.items[0]!.entry_id = 'entry-1';
     const cart = await useCartStore.getState().loadActiveCart('exhibitor-1');
     expect(cart?.items.map(item => item.id)).toEqual(['item-withdrawn', 'item-open']);
   });
 
   // Every status findRecoverableEntries treats as a payment source (all with
-  // payment_status 'pending'), plus the withdrawn row origin/main also kept.
-  it.each(['moved', 'confirmed', 'pending', 'submitted', 'pending-payment', 'withdrawn'])(
+  // payment_status 'pending').
+  it.each(['moved', 'confirmed', 'pending', 'submitted', 'pending-payment'])(
     'keeps the Finish Payment line for an unpaid %s entry',
     async status => {
-      seed([entryRow({ entry_status: status, payment_status: 'pending' })]);
+      seed([entryRow({ id: 'entry-1', entry_status: status, payment_status: 'pending' })]);
+      holder.db.items[0]!.entry_id = 'entry-1';
 
       const cart = await useCartStore.getState().loadActiveCart('exhibitor-1');
 
       expect(cart?.items.map(item => item.id)).toEqual(['item-withdrawn', 'item-open']);
       expect(useCartStore.getState().droppedClosedClassItems).toEqual([]);
+    }
+  );
+
+  // MYK9-3749: an ended row no longer stops a live one being added beside it.
+  it.each(['promotion-expired', 'not_accepted', 'moved', 'withdrawn'])(
+    'drops a saved line when a live entry sits beside an unpaid %s row',
+    async status => {
+      seed([
+        entryRow({ entry_status: status, payment_status: 'pending' }),
+        entryRow({ entry_status: 'confirmed', payment_status: 'paid' }),
+      ]);
+      await useCartStore.getState().loadActiveCart('exhibitor-1');
+      expect(useCartStore.getState().droppedClosedClassItems.map(i => i.reason)).toEqual([
+        'Already entered',
+      ]);
+    }
+  );
+
+  it('drops a saved line for a declined entry that was never paid', async () => {
+    seed([entryRow({ entry_status: 'not_accepted', payment_status: 'pending' })]);
+    await useCartStore.getState().loadActiveCart('exhibitor-1');
+    expect(useCartStore.getState().droppedClosedClassItems).toHaveLength(1);
+  });
+
+  // A Finish Payment line is judged by its own entry, not by its neighbours.
+  it('keeps the line of an unpaid moved entry beside a later paid one', async () => {
+    seed([
+      entryRow({ id: 'entry-moved', entry_status: 'moved', payment_status: 'pending' }),
+      entryRow({ id: 'entry-new', entry_status: 'confirmed', payment_status: 'paid' }),
+    ]);
+    holder.db.items[0]!.entry_id = 'entry-moved';
+    const cart = await useCartStore.getState().loadActiveCart('exhibitor-1');
+    expect(cart?.items.map(item => item.id)).toEqual(['item-withdrawn', 'item-open']);
+    expect(useCartStore.getState().droppedClosedClassItems).toEqual([]);
+  });
+
+  // A named line never borrows a neighbour's payment (MYK9-3749).
+  it.each([
+    ['withdrawn', 'pending', 'Withdrawn from this class'],
+    ['scratched', 'pending', 'Withdrawn from this class'],
+    ['confirmed', 'paid', 'Already entered'],
+    ['not_accepted', 'pending', 'This entry is no longer awaiting payment'],
+    ['promotion-expired', 'pending', 'This entry is no longer awaiting payment'],
+  ])(
+    'drops a named %s / %s line although another entry awaits payment',
+    async (status, payment, reason) => {
+      seed([
+        entryRow({ id: 'entry-named', entry_status: status, payment_status: payment }),
+        entryRow({ id: 'entry-other', entry_status: 'confirmed', payment_status: 'pending' }),
+      ]);
+      holder.db.items[0]!.entry_id = 'entry-named';
+      await useCartStore.getState().loadActiveCart('exhibitor-1');
+      expect(useCartStore.getState().droppedClosedClassItems.map(i => i.reason)).toEqual([reason]);
+    }
+  );
+
+  it('drops a named line whose entry is gone', async () => {
+    seed([]);
+    holder.db.items[0]!.entry_id = 'entry-deleted';
+    const cart = await useCartStore.getState().loadActiveCart('exhibitor-1');
+    expect(cart?.items.map(item => item.id)).toEqual(['item-open']);
+    expect(useCartStore.getState().droppedClosedClassItems.map(i => i.reason)).toEqual([
+      'This entry is no longer awaiting payment',
+    ]);
+  });
+
+  // A new line would create a second entry at checkout, so an unpaid one blocks it.
+  it.each(['pending', 'confirmed', 'moved'])(
+    'drops a new line when the dog has an unpaid %s entry there',
+    async status => {
+      seed([entryRow({ entry_status: status, payment_status: 'pending' })]);
+      const cart = await useCartStore.getState().loadActiveCart('exhibitor-1');
+      expect(cart?.items.map(item => item.id)).toEqual(['item-open']);
     }
   );
 });

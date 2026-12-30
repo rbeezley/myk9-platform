@@ -407,6 +407,17 @@ describe('a mixed entry whose payment does not start after a wait list is saved'
     expect(entry.getItems().map(item => item.class_id)).toEqual(['class-open']);
   });
 
+  it('a draft that cannot be written never stops the payment (MYK9-3795)', async () => {
+    onWaitlistSavedMock.mockImplementation(() => {
+      throw new Error('storage unavailable');
+    });
+    createEntryCheckoutSessionMock.mockResolvedValueOnce(undefined);
+
+    await expect(makeMixedEntry().submitMixed()).resolves.toEqual({ kind: 'redirecting' });
+    expect(onWaitlistSavedMock).toHaveBeenCalledTimes(1);
+    expect(createEntryCheckoutSessionMock).toHaveBeenCalledTimes(1);
+  });
+
   it('a 409 after the wait list is saved opens /cart and says the request is saved', async () => {
     const review =
       'Entry fees were updated to current show pricing. Review your entry and try again.';

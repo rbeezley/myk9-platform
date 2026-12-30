@@ -197,8 +197,15 @@ export async function startCartCheckout({
     savedWaitlist = splitResult.waitlisted;
     // MYK9-3795: a saved request is filed now, whatever the payment does next (cancelled,
     // refused, a later line refused), so the caller hears of it now and retires it from its
-    // draft. Unpaid and refused lines are not named.
-    if (savedWaitlist.length > 0) onWaitlistSaved?.(savedWaitlist);
+    // draft. Unpaid and refused lines are not named. Draft bookkeeping that fails (storage
+    // unavailable) never stops the payment for the other lines.
+    if (savedWaitlist.length > 0) {
+      try {
+        onWaitlistSaved?.(savedWaitlist);
+      } catch {
+        // The requests are saved on the server; a stale draft line is only offered again.
+      }
+    }
 
     // MYK9-2903: a line's handler can't be used; say how to fix it. Requests saved before it
     // leave the cart as on success (a retry finds them and does not add them twice), and the

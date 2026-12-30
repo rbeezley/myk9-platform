@@ -10,6 +10,11 @@ const clearCartMock = vi.hoisted(() => vi.fn().mockResolvedValue(true));
 const setErrorMock = vi.hoisted(() => vi.fn());
 const loadActiveCartMock = vi.hoisted(() => vi.fn());
 const checkoutWithWaitlistMock = vi.hoisted(() => vi.fn());
+const retireDraftsMock = vi.hoisted(() => vi.fn().mockResolvedValue(undefined));
+
+vi.mock('@/features/registration/retireDraftsForCheckout', () => ({
+  retireDraftsForCheckout: retireDraftsMock,
+}));
 
 const cartState = vi.hoisted(() => ({
   cart: {
@@ -282,6 +287,11 @@ describe('CartPage split checkout wiring', () => {
       splitCheckoutId: storedSummary.correlationId,
       expectedItemIds: ['item-open'],
     });
+    // MYK9-3795: the request filed here leaves the saved wizard draft (no wizard is open on
+    // /cart), so reopening the wizard does not offer it again.
+    expect(retireDraftsMock).toHaveBeenCalledWith('show-1', [
+      expect.objectContaining({ class_id: 'class-full', dog_id: 'dog-1' }),
+    ]);
   });
 
   it('holds checkout while capacity is refetching stale data', () => {

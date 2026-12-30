@@ -30,6 +30,7 @@ import { cartTrialLabelsById } from '@/components/cart/cartItemTrialLabel';
 import { CartSummary } from '@/components/cart/CartSummary';
 import { ContinueEntryPrompt } from '@/components/cart/ContinueEntryPrompt';
 import { startCartCheckout } from '@/features/payments/startCartCheckout';
+import { retireDraftsForCheckout } from '@/features/registration/retireDraftsForCheckout';
 import { cartTrialNames } from '@/features/payments/cartFullReasonCopy';
 import { CART_ERROR } from './cartErrorCopy';
 import { useCartPageError } from './useCartPageError';
@@ -302,6 +303,10 @@ export default function CartPage() {
       judgeNameById,
       checkoutWithWaitlist,
       removeItem,
+      // MYK9-3795: no wizard is open here, so the saved draft is pruned in storage.
+      onWaitlistSaved: saved => {
+        retireDraftsForCheckout(cart.show_id, saved).catch(() => undefined);
+      },
     });
 
     // Stripe's page is loading: the latch is deliberately left held.

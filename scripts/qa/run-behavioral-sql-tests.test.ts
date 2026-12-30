@@ -309,6 +309,7 @@ const launchCriticalSqlTests = [
   'myk9_3667_desk_waitlist_owner_link_test.sql',
   'myk9_3684_asca_runs_without_a_number_test.sql',
   'myk9_3686_asca_level_c_one_level_test.sql',
+  'myk9_3826_ukc_class_mix_test.sql',
   'myk9_1514_trials_auto_complete_stale_classes_test.sql',
   'myk9_1701_claim_push_subscription_test.sql',
   'withdraw_own_entry_test.sql',

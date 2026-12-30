@@ -37,6 +37,8 @@ export interface RawOperationalEntryInput {
    * anything.
    */
   moved_from_entry_id?: string | null | undefined;
+  /** An expired offer since replaced (`markSupersededOffers`): nothing is owed on it. */
+  superseded_offer?: true | undefined;
 }
 
 export interface OperationalClassInput {
@@ -93,6 +95,7 @@ export function classifyRawEntryAttention(
   entry: RawOperationalEntryInput,
   scope?: readonly RawOperationalEntryInput[]
 ): EntryAttentionReason[] {
+  if (entry.superseded_offer) return [];
   const moneyEntry = resolveRawMoneyEntry(entry, scope);
   const reasons = classifyEntryAttention({
     rawEntryStatus: entry.entry_status,

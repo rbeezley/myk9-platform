@@ -146,7 +146,10 @@ export function useShowDeskEntryViews(entries: readonly SecretaryEntry[]): {
 } {
   return useMemo(
     () => ({
-      showMapEntries: entries as unknown as ShowMapEntryInput[],
+      // MYK9-3791: a replaced expired offer would list the dog twice in its class.
+      showMapEntries: entries.filter(
+        entry => !entry.superseded_offer
+      ) as unknown as ShowMapEntryInput[],
       putBackEntries: new Map(
         entries.map(entry => [entry.id, mapSecretaryEntryToEntryManagementEntry(entry)])
       ),

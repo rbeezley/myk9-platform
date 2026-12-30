@@ -1,5 +1,5 @@
 /** MYK9-3447: switching to passcode access is a sign-out, so it releases push too. */
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@/test/utils/testUtils';
 
 const order = vi.hoisted(() => [] as string[]);
@@ -41,6 +41,12 @@ import { noteRingAlertsSignOut } from '@/services/notifications/ringAlertsOffNot
 import { AtShowScoresheetUnassigned } from './AtShowScoresheetUnassigned';
 
 describe('AtShowScoresheetUnassigned sign-out', () => {
+  beforeEach(() => {
+    order.length = 0;
+    info.mockClear();
+    localStorage.clear();
+  });
+
   it('releases the device push subscription before ending the session', async () => {
     render(<AtShowScoresheetUnassigned onBack={() => undefined} />);
 

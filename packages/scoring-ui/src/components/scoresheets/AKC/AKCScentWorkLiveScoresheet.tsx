@@ -22,14 +22,18 @@ import { TimerResetButton } from '../../TimerResetButton';
 import { RecordAreaTimeButton } from '../../RecordAreaTimeButton';
 import { formatScoresheetSubtitle } from '../../../utils/scoresheetSubtitle';
 import { useStopwatch } from '../../../hooks/useStopwatch';
-import { StopwatchTime } from '../../StopwatchTime';
-import { TimerClock, TimerCountdownBar, TimerWarningBanner } from '../../CountdownTimerParts';
+import {
+  TimerClock,
+  TimerCountdownBar,
+  TimerWarningBanner,
+  TimerRemainingLine,
+} from '../../CountdownTimerParts';
 import { useScoresheetScoring } from '../../../hooks/useScoresheetScoring';
 import { useScoresheetLeave } from '../../../hooks/useScoresheetLeave';
 import { useTimedArea } from '../../../hooks/useTimedArea';
 import { maxTimeForArea } from '../../../utils/buildResolvedClassRules';
 import { registerScoresheet } from '../../../utils/getScoresheetComponent';
-import { maxTimeLabel, timerLimitLine } from '../../../utils/maxTimeLabel';
+import { maxTimeLabel } from '../../../utils/maxTimeLabel';
 import { ResultChoiceChips } from '../../ResultChoiceChips';
 import { startingReasonFor } from '../../../utils/resultReasons';
 import type { LiveScoresheetProps, QualifyingResult } from '../../../types/scoreData';
@@ -180,10 +184,13 @@ export const AKCScentWorkLiveScoresheet: React.FC<LiveScoresheetProps> = ({
         <ScoresheetTimerCard
           recovery={stopwatch.recovery}
           clock={<TimerClock stopwatch={stopwatch} />}
+          centered
           limit={
-            <StopwatchTime stopwatch={stopwatch}>
-              {elapsedMs => timerLimitLine(elapsedMs, areaMaxSeconds, stopwatch.getRemainingTime())}
-            </StopwatchTime>
+            <TimerRemainingLine
+              stopwatch={stopwatch}
+              maxTimeSeconds={areaMaxSeconds}
+              remainingText={() => stopwatch.getRemainingTime()}
+            />
           }
           progress={<TimerCountdownBar stopwatch={stopwatch} />}
         >

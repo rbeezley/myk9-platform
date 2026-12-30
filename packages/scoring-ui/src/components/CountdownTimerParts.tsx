@@ -24,6 +24,23 @@ export const TimerClock: React.FC<{ stopwatch: Stopwatch }> = ({ stopwatch }) =>
   </span>
 );
 
+/**
+ * "Remaining: 2:41.20" once the clock has run. Blank before that, holding its
+ * height so Stop appears where Start was tapped (MYK9-3611). The max time itself
+ * is beside each recorded-time field (owner, MYK9-3806).
+ */
+export const TimerRemainingLine: React.FC<{
+  stopwatch: StopwatchClock;
+  maxTimeSeconds: number;
+  remainingText: (elapsedMs: number) => string;
+}> = ({ stopwatch, maxTimeSeconds, remainingText }) => (
+  <StopwatchTime stopwatch={stopwatch}>
+    {elapsedMs =>
+      elapsedMs > 0 && maxTimeSeconds > 0 ? `Remaining: ${remainingText(elapsedMs)}` : '\u00a0'
+    }
+  </StopwatchTime>
+);
+
 /** The bar under the clock that shrinks as the max time runs down. */
 export const TimerCountdownBar: React.FC<{ stopwatch: StopwatchClock; className?: string }> = ({
   stopwatch,

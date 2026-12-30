@@ -726,7 +726,8 @@ export async function clickThroughQualifiedSave(element: Element): Promise<boole
     // "Use max time" button per area; a handler timing the dog at the class
     // limit is the cheapest valid time, and the limit itself is not over it.
     for (const button of document.querySelectorAll<HTMLButtonElement>('button')) {
-      if (button.textContent?.trim() !== 'Use max time') continue;
+      const name = button.getAttribute('aria-label') ?? button.textContent?.trim();
+      if (!name?.startsWith('Use max time')) continue;
       if (maxTimeClicked.has(button) || button.disabled) continue;
       maxTimeClicked.add(button);
       button.click();

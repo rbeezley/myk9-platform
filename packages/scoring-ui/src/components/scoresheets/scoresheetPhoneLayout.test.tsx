@@ -163,7 +163,7 @@ describe('manual time field', () => {
     const input = screen.getByLabelText('Area 1 time') as HTMLInputElement;
     fireEvent.change(input, { target: { value: '1:23.45' } });
     expect(input.value).toBe('1:23.45');
-    expect(screen.getByText('Max: 3:00')).toBeInTheDocument();
+    expect(screen.getByText('Max 3:00')).toBeInTheDocument();
   });
 
   // MYK9-1503: the numeric pad is the way in; digits fill from the right and a live

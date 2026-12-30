@@ -61,7 +61,7 @@ const defaultProps = {
 };
 
 describe('AKCScentWorkLiveScoresheet', () => {
-  it('shows "Max Time: Not set" for a class with no saved max time, never 0:00', () => {
+  it('shows "Max: Not set" for a class with no saved max time, never 0:00', () => {
     render(
       <AKCScentWorkLiveScoresheet
         {...defaultProps}
@@ -69,7 +69,7 @@ describe('AKCScentWorkLiveScoresheet', () => {
       />
     );
 
-    expect(screen.getByText('Max Time: Not set')).toBeInTheDocument();
+    expect(screen.getByText('Max: Not set')).toBeInTheDocument();
     expect(screen.queryByText(/0:00$/)).not.toBeInTheDocument();
   });
 
@@ -170,7 +170,7 @@ describe('AKCScentWorkLiveScoresheet', () => {
 
   it('clears a typed time with a labelled button and shows no button when the time is empty', () => {
     render(<AKCScentWorkLiveScoresheet {...defaultProps} />);
-    const input = screen.getByLabelText(/time$/i) as HTMLInputElement;
+    const input = screen.getByLabelText('Area 1 time') as HTMLInputElement;
     expect(screen.queryByRole('button', { name: /^Clear .* time$/ })).not.toBeInTheDocument();
 
     fireEvent.change(input, { target: { value: '1:23.45' } });
@@ -232,7 +232,7 @@ describe('AKCScentWorkLiveScoresheet', () => {
     const onSubmit = vi.fn();
     render(<AKCScentWorkLiveScoresheet {...defaultProps} onSubmit={onSubmit} />);
 
-    fireEvent.change(screen.getByLabelText(/time$/i), { target: { value: '0:45.20' } });
+    fireEvent.change(screen.getByLabelText('Area 1 time'), { target: { value: '0:45.20' } });
     fireEvent.click(screen.getByTestId('result-Q'));
     fireEvent.click(screen.getByTestId('submit-btn'));
     await waitFor(() => {

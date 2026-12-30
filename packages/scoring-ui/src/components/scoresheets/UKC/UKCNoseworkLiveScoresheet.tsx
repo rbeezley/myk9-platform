@@ -19,7 +19,11 @@ import { ManualTimeField } from '../../ManualTimeField';
 import { ScoreConfirmationDialog, timeRows } from '../../ScoreConfirmationDialog';
 import { UKCTimerControls } from './UKCTimerControls';
 import { StopwatchTime, type StopwatchClock } from '../../StopwatchTime';
-import { TimerCountdownBar, TimerWarningBanner } from '../../CountdownTimerParts';
+import {
+  TimerCountdownBar,
+  TimerWarningBanner,
+  TimerRemainingLine,
+} from '../../CountdownTimerParts';
 import { ResultChoiceChips } from '../../ResultChoiceChips';
 import { TimerResetButton } from '../../TimerResetButton';
 import { formatScoresheetSubtitle } from '../../../utils/scoresheetSubtitle';
@@ -32,7 +36,7 @@ import {
 import { useScoresheetScoring } from '../../../hooks/useScoresheetScoring';
 import { useScoresheetLeave } from '../../../hooks/useScoresheetLeave';
 import { registerScoresheet } from '../../../utils/getScoresheetComponent';
-import { maxTimeLabel, timerLimitLine } from '../../../utils/maxTimeLabel';
+import { maxTimeLabel } from '../../../utils/maxTimeLabel';
 import { faultLimitFor } from '../../../utils/qualifiedCheck';
 import { startingReasonFor } from '../../../utils/resultReasons';
 import type {
@@ -283,18 +287,16 @@ export const UKCNoseworkLiveScoresheet: React.FC<LiveScoresheetProps> = ({
               <StopwatchTime stopwatch={stopwatch} />
             </span>
           }
+          centered
           limit={
-            <StopwatchTime stopwatch={maxTimeClock}>
-              {elapsedMs =>
-                timerLimitLine(
-                  elapsedMs,
-                  rules.maxTimeSeconds,
-                  maxTimeClock.formatTime(Math.max(0, maxTimeClock.getMaxTimeMs() - elapsedMs))
-                )
+            <TimerRemainingLine
+              stopwatch={maxTimeClock}
+              maxTimeSeconds={rules.maxTimeSeconds}
+              remainingText={elapsedMs =>
+                maxTimeClock.formatTime(Math.max(0, maxTimeClock.getMaxTimeMs() - elapsedMs))
               }
-            </StopwatchTime>
+            />
           }
-          // Dual counts down the ELEMENT time, so its bar lives in that row.
           progress={!isDual && <TimerCountdownBar stopwatch={stopwatch} />}
           above={
             isDual && (

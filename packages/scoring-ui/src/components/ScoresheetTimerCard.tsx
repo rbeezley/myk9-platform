@@ -10,7 +10,7 @@
  */
 
 import React, { type ReactNode } from 'react';
-import { Card } from '@myk9/ui';
+import { Card, cn } from '@myk9/ui';
 import { recoveryNotice, type TimerRecovery } from '../utils/runTimerStorage';
 
 // No `min-w-0` on either button: a label that does not fit beside its neighbour
@@ -28,6 +28,8 @@ export const timerSecondaryButtonClass =
   'ml-auto h-20 flex-none gap-2 rounded-xl px-4 text-base font-semibold';
 
 export interface ScoresheetTimerCardProps {
+  /** Scent sheets: the clock and the line under it sit in the middle. */
+  centered?: boolean;
   /** The big elapsed time. */
   clock: ReactNode;
   /** Small label above the clock ("Search Time"). */
@@ -55,6 +57,7 @@ export const ScoresheetTimerCard: React.FC<ScoresheetTimerCardProps> = ({
   progress,
   above,
   recovery,
+  centered = false,
   children,
 }) => (
   <Card
@@ -66,7 +69,14 @@ export const ScoresheetTimerCard: React.FC<ScoresheetTimerCardProps> = ({
     {/* INTENT: nothing here may wrap by content width. "Remaining: 2:54.72" is
         wider than "Max Time: 3:00", so a wrapping row moves Stop away from where
         the judge just tapped Start. Phones always stack (MYK9-3611). */}
-    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+    <div
+      className={cn(
+        'flex flex-col',
+        centered
+          ? 'items-center text-center'
+          : 'sm:flex-row sm:items-center sm:justify-between sm:gap-3'
+      )}
+    >
       <div>
         {label && (
           <div className="text-xs uppercase leading-none tracking-wider text-muted-foreground">
@@ -75,9 +85,13 @@ export const ScoresheetTimerCard: React.FC<ScoresheetTimerCardProps> = ({
         )}
         <div className="text-4xl font-bold tabular-nums leading-tight tracking-tight">{clock}</div>
       </div>
-      <div className="flex min-w-0 items-center gap-2 self-end sm:self-auto">
+      <div className={cn('flex min-w-0 items-center gap-2', !centered && 'self-end sm:self-auto')}>
         {limit && (
-          <div className="text-right text-sm tabular-nums text-muted-foreground">{limit}</div>
+          <div
+            className={cn('text-sm tabular-nums text-muted-foreground', !centered && 'text-right')}
+          >
+            {limit}
+          </div>
         )}
         {aside}
       </div>

@@ -58,7 +58,13 @@ const cls = (id: string, element: string, level: string) => ({
 });
 
 const dog = (classId: string, over: Partial<ReportEntry> = {}) =>
-  ({ id: `dog-${classId}`, classId, entryStatus: 'accepted', ...over }) as ReportEntry;
+  ({
+    id: `dog-${classId}`,
+    classId,
+    entryStatus: 'accepted',
+    resultText: 'q',
+    ...over,
+  }) as ReportEntry;
 
 const props = (entries: ReportEntry[]): ReportProps => ({
   showName: 'Fall Trial',
@@ -87,7 +93,7 @@ describe("AKC Judge's Report classes judged (MYK9-3797)", () => {
         dog('interior'),
         dog('container-adv'),
         dog('container-nov'),
-        dog('buried-master', { entryStatus: 'moved' }),
+        dog('buried-master', { entryStatus: 'moved', resultText: undefined }),
       ])
     ).toBe('Classes Judged: Container Novice, Container Advanced, Interior Novice, Detective');
   });
@@ -100,6 +106,12 @@ describe("AKC Judge's Report classes judged (MYK9-3797)", () => {
 
   it('counts a dog still waiting for its registration number', () => {
     expect(judged([dog('interior', { awaitingRegistrationNumber: true })])).toBe(
+      'Classes Judged: Interior Novice'
+    );
+  });
+
+  it('leaves out a class with no result recorded yet', () => {
+    expect(judged([dog('interior'), dog('buried-master', { resultText: undefined })])).toBe(
       'Classes Judged: Interior Novice'
     );
   });

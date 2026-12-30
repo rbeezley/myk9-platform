@@ -2,22 +2,25 @@ import React from 'react';
 import type { ReportProps } from '@/lib/reports/types';
 import { formatReportDate } from '@/lib/reports/reportUtils';
 import { judgeReportCopies } from '@/lib/reports/trialJudges';
-import {
-  didNotRun,
-  isWaitingForReview,
-  reportEntryOutcome,
-} from '@/lib/reports/akcReportAccounting';
+import { reportEntryOutcome } from '@/lib/reports/akcReportAccounting';
 import { sortClassesForCatalog } from '@/lib/reports/catalogClassOrder';
 
+/** A recorded result: the judge saw this dog. An unscored, absent or pulled dog is not. */
+const JUDGED_OUTCOMES = new Set([
+  'placed',
+  'qualified',
+  'not-qualified',
+  'excused',
+  'disqualified',
+]);
+
 /**
- * The classes a dog ran in, in AKC element and level order (MYK9-3797). A dog
+ * The classes with a scored dog, in AKC element and level order (MYK9-3797). A dog
  * awaiting its registration number counts: the judge judged it.
  */
 function classesJudged({ entries, allClasses = [] }: ReportProps): string[] {
   const ran = new Set(
-    entries
-      .filter(e => !isWaitingForReview(e) && !didNotRun(e) && reportEntryOutcome(e) !== 'excluded')
-      .map(e => e.classId)
+    entries.filter(e => JUDGED_OUTCOMES.has(reportEntryOutcome(e))).map(e => e.classId)
   );
   const judged = allClasses.filter(c => ran.has(c.id));
   return [

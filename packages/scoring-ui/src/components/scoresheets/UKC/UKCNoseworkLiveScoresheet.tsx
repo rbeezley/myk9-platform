@@ -302,15 +302,15 @@ export const UKCNoseworkLiveScoresheet: React.FC<LiveScoresheetProps> = ({
           above={
             isDual && (
               <div
-                className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg bg-violet-500/10 p-2"
+                className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border border-border p-2"
                 data-testid="element-timer-row"
               >
                 {/* One row to save height (owner, MYK9-3806). */}
-                <span className="text-sm font-medium text-violet-600">Element Time:</span>
+                <span className="text-sm font-medium text-muted-foreground">Element Time:</span>
                 <span
                   className={cn(
                     'flex-1 text-base font-bold tabular-nums',
-                    elementTimer.isRunning ? 'text-violet-600' : 'text-muted-foreground'
+                    elementTimer.isRunning ? 'text-foreground' : 'text-muted-foreground'
                   )}
                   data-testid="element-timer-display"
                 >

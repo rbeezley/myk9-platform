@@ -37,7 +37,9 @@ export function useReminderPayoutStatuses(
   const { data, error, fetchStatus, dataUpdatedAt, isLoading, refetch } = useQuery({
     // Under the ledger's key, so an approve or a hold rereads it too.
     queryKey: [...PAYOUT_LEDGER_QUERY_KEY, thisVisitOnly ? 'linked' : 'reminders', ids],
-    ...(thisVisitOnly ? { gcTime: 0, staleTime: 0 } : {}),
+    // A removed payout must not keep an old "Open this payout" from the cache.
+    refetchOnMount: 'always',
+    ...(thisVisitOnly ? { gcTime: 0 } : {}),
     enabled: ids.length > 0,
     // As often as the alerts list, so a payout removed meanwhile is noticed.
     refetchInterval: 60_000,

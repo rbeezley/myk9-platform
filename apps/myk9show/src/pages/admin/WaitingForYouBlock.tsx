@@ -44,8 +44,9 @@ export interface WaitingLedgerState {
   isError: boolean;
   /** 'paused': a refetch that could not run (offline); cached rows are a last check, not now. */
   fetchStatus?: string;
-  /** Returns the reread's promise, so a reminder link can wait for it. */
-  onRetry: () => unknown;
+  /** False while the rows are only what an earlier visit cached. */
+  isFetchedAfterMount?: boolean;
+  onRetry: () => void;
 }
 
 function PayoutPart({
@@ -107,9 +108,6 @@ export function WaitingForYouBlock({ ledger }: { ledger: WaitingLedgerState }) {
   const [searchParams] = useSearchParams();
   const queue = payoutsInApprovalQueue(ledger.rows ?? []);
   const linked = useLinkedPayout(searchParams.get(PAYOUT_PARAM), ledgerView);
-  const cardRows = linked.withheldId
-    ? ledgerView.rows?.filter(row => row.payout?.id !== linked.withheldId)
-    : ledgerView.rows;
 
   // A link from System health or the dashboard lands on the block, not the page
   // top. A linked payout that is listed scrolls to its own card instead.
@@ -148,7 +146,8 @@ export function WaitingForYouBlock({ ledger }: { ledger: WaitingLedgerState }) {
           payouts={linked.payouts}
           finishedReason={linked.finishedReason}
           checking={linked.checking}
-          onRetry={linked.retry}
+          // A failed read is asked again; an unlisted waiting payout rereads the list.
+          onRetry={linked.payouts ? ledger.onRetry : linked.retryStatus}
         />
       )}
       <Card>
@@ -161,10 +160,7 @@ export function WaitingForYouBlock({ ledger }: { ledger: WaitingLedgerState }) {
           ) : (
             <>
               <RefundRequestsSection />
-              <PayoutPart
-                ledger={{ ...ledgerView, rows: cardRows }}
-                linkedPayoutId={linked.shownId}
-              />
+              <PayoutPart ledger={ledgerView} linkedPayoutId={linked.shownId} />
             </>
           )}
         </CardContent>

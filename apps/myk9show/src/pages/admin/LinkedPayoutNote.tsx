@@ -17,7 +17,7 @@ export function LinkedPayoutNote({
   payouts: ReminderPayouts;
   /** Why the payout needs nothing more; null while it does or may. */
   finishedReason: string | null;
-  /** The read has not answered; the payout's card is withheld meanwhile. */
+  /** The list or the payout's own read has not answered yet. */
   checking: boolean;
   onRetry: () => void;
 }) {
@@ -33,10 +33,10 @@ export function LinkedPayoutNote({
   } else {
     text = finishedReason
       ? `From your reminder: ${finishedReason}`
-      : 'The payout from your reminder still needs you, but it is not shown below. Restart the app.';
+      : 'The payout from your reminder still needs you, but it is not shown below.';
   }
-  // A read that has not answered can be asked again; offline it retries itself.
-  const canRetry = online && (checking || !payouts);
+  // Offered once a read has answered badly; offline it retries itself.
+  const canRetry = online && !checking && finishedReason === null;
   return (
     <div
       role="status"

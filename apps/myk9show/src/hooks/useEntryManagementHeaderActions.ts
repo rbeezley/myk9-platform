@@ -19,6 +19,8 @@ interface UseEntryManagementHeaderActionsOptions {
   /** A show is open and no status change is in flight (the export's own gate). */
   exportEnabled: boolean;
   onExport: () => void;
+  /** The show is closed: a run-out offer asks for nothing (MYK9-3819). */
+  showClosed?: boolean;
 }
 
 /**
@@ -34,9 +36,10 @@ export function useEntryManagementHeaderActions({
   counts,
   exportEnabled,
   onExport,
+  showClosed = false,
 }: UseEntryManagementHeaderActionsOptions): number | undefined {
   const { pulls, moveUps, registrationNeeded } = counts;
-  const waiting = useWaitlistWaiting(showId, canManage);
+  const waiting = useWaitlistWaiting(showId, canManage, showClosed);
   const waitlist = waiting?.count;
   const tools = useMemo<ShowToolItem[]>(() => {
     if (!showId) return [];

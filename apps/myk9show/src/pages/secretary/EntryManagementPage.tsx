@@ -276,6 +276,7 @@ const EntryManagementPage: React.FC = () => {
     secretaryOnlyReason ?? getClosedShowEntryBlock(isShowClosed, 'add') ?? undefined;
   const waitlistCount = useEntryManagementHeaderActions({
     showId: selectedShowId || undefined,
+    showClosed: isShowClosed,
     canManage: manageScope.status === 'resolved' && manageScope.canManage,
     counts: {
       // Refunds to decide, the Show Desk pill's count (MYK9-2099), not every row the list shows.

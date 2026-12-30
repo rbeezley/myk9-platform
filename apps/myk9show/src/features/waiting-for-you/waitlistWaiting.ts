@@ -64,9 +64,15 @@ export function summarizeWaitlistWaiting(input: {
   dogNameById?: ReadonlyMap<string, string> | undefined;
   /** Waiting plus offered rows across the show's classes. */
   onWaitlist?: number;
+  /**
+   * The show is closed (`isShowClosedOut`): a run-out offer can no longer be accepted, so it asks
+   * for nothing (MYK9-3819). The Waitlist page still lists it.
+   */
+  showClosed?: boolean;
 }): WaitlistWaiting {
+  const runOut = input.showClosed ? { count: 0, rows: [] } : input.runOut;
   const byClass = new Map<string, RunOutInClass>();
-  for (const offer of input.runOut.rows) {
+  for (const offer of runOut.rows) {
     const found = byClass.get(offer.classId);
     if (found) found.count += 1;
     else {
@@ -92,7 +98,7 @@ export function summarizeWaitlistWaiting(input: {
         }))
       : [];
   return {
-    count: input.runOut.count + openSpots.length,
+    count: runOut.count + openSpots.length,
     ...(input.onWaitlist !== undefined && { onWaitlist: input.onWaitlist }),
     runOut: [...byClass.values()],
     openSpots,

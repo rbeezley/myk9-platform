@@ -4,6 +4,7 @@ import { useLocation } from 'react-router-dom';
 import { useLaptopClassLifecycles } from '@/features/placements/useLaptopClassLifecycles';
 import { useShowDeskWaiting } from '@/features/waiting-for-you/useShowDeskWaiting';
 import { getTrialTimezone } from '@/features/registries';
+import { isShowClosedOut } from '@/features/show-workbench/showCloseOutShow';
 import { formatTrialLabel } from '@/pages/secretary/WaitlistManagementPage/trialLabel';
 import { buildSecretaryCockpitSnapshot } from './cockpit/buildSecretaryCockpitSnapshot';
 import { useShowClassPaperwork } from './cockpit/useShowClassPaperwork';
@@ -58,6 +59,7 @@ export function useShowDeskSnapshot({
     showEndDate: show.endDate,
     timeZone: trials.length > 0 ? getTrialTimezone(trials[0]) : null,
     enabled: canManageShow,
+    showClosed: isShowClosedOut(show.status),
   });
   const waitlistPending = useWaitlistSpotPending(canManageShow ? waiting.waitlist : null);
   const pendingSignals = useMemo(

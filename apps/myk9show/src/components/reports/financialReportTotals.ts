@@ -13,6 +13,7 @@ import {
   type MoneyRootProblem,
 } from '@/features/financial/moneyRoot';
 import type { ReportEntry } from '@/lib/reports/types';
+import { isExpiredWaitlistOfferEntry } from '@/services/entryDisplay/entryDisplaySelectors';
 
 export { isSupersededMoveUpEntry };
 
@@ -161,7 +162,14 @@ function getEffectivePaymentStatus(entry: ReportEntry): string {
  * waitlist value), and it carries no money, so a waitlist variant of this
  * report could only ever print empty. The Waitlist Report lists who is waiting.
  */
-export function isEntryIncludedInFinancialReport(entry: Pick<ReportEntry, 'entryStatus'>): boolean {
+export function isEntryIncludedInFinancialReport(
+  entry: Pick<ReportEntry, 'entryStatus'> & { rawEntryStatus?: string | null | undefined }
+): boolean {
+  // MYK9-3819: a wait-list offer that ran out unpaid is not an entry and owes nothing until the
+  // secretary accepts it. Entry Management's enum keeps it in the review lane as `pending`, so
+  // its raw status is read there too.
+  if (isExpiredWaitlistOfferEntry(entry.entryStatus)) return false;
+  if (isExpiredWaitlistOfferEntry(entry.rawEntryStatus)) return false;
   return !EXCLUDED_CURRENT_STATUSES.has(normalize(entry.entryStatus));
 }
 

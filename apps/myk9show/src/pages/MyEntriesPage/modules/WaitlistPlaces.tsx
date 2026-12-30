@@ -34,7 +34,7 @@ const STATE_NOTE: Partial<Record<OfferDisplayState, string>> = {
   expired: 'This offer has expired.',
   declined: 'You declined this spot.',
   withdrawn: 'The club withdrew this offer. Contact the show secretary with questions.',
-  reconciled: 'Payment is being confirmed. Refresh My Shows shortly.',
+  paid: 'Your payment for this spot was received.',
 };
 
 export function WaitlistPlaces({ places, actions }: WaitlistPlacesProps) {

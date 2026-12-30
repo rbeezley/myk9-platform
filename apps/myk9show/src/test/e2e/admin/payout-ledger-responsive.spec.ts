@@ -150,6 +150,11 @@ test.describe('Payout ledger responsive row', () => {
       const overflow = await region.evaluate(el => el.scrollWidth - el.clientWidth);
       expect(overflow, `${width}px ledger scrolls sideways`).toBeLessThanOrEqual(0);
 
+      // Each show is still announced under its column name.
+      for (const show of fixtureShows) {
+        await expect(region.getByRole('cell', { name: `Show ${show.name}` })).toBeVisible();
+      }
+
       const regionBox = (await region.boundingBox())!;
       for (const row of await rows.all()) {
         const cells = row.getByRole('cell');

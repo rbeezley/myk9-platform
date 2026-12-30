@@ -1,3 +1,4 @@
+import { AKC_JUDGE_STYLES } from './akcJudgeStyles';
 import { AKC_SECRETARY_STYLES } from './akcSecretaryStyles';
 import { CATALOG_STYLES } from './catalogStyles';
 import { REPORT_STYLES } from './reportStyles';
@@ -20,6 +21,7 @@ export function renderReportToHtml(content: string): string {
   <title>Report Preview</title>
   <style>${REPORT_STYLES}</style>
   <style>${CATALOG_STYLES}</style>
+  <style>${AKC_JUDGE_STYLES}</style>
   <style>${AKC_SECRETARY_STYLES}</style>
 </head>
 <body>

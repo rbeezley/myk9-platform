@@ -57,7 +57,8 @@ describe('official forms for a two-judge trial (MYK9-3514)', () => {
     const { container } = render(
       <AKCJudgeReport {...twoJudges} entries={entries as ReportProps['entries']} />
     );
-    const [ginter, donovan, ...rest] = Array.from(
+    // Two pages a judge, as AKC's form is.
+    const [ginter, ginterPage2, donovan, donovanPage2, ...rest] = Array.from(
       container.querySelectorAll<HTMLElement>('.report-page')
     );
     expect(rest).toEqual([]);
@@ -67,6 +68,8 @@ describe('official forms for a two-judge trial (MYK9-3514)', () => {
     expect(text(ginter!)).toContain('Event Number(s):2026123401');
     expect(text(donovan!)).toContain('Pat Donovan');
     expect(text(donovan!)).toContain('Classes Judged: Container Novice');
+    expect(text(ginterPage2!)).toContain('Anthony Ginter');
+    expect(text(donovanPage2!)).toContain('Pat Donovan');
     expect(text(container)).not.toContain('Multiple judges');
   });
 
@@ -89,7 +92,10 @@ describe('official forms for a two-judge trial (MYK9-3514)', () => {
   it('leaves Event Number(s) blank on paper rather than printing the trial number', () => {
     const noNumber = { ...twoJudges, trial: { ...twoJudges.trial!, eventNumber: undefined } };
     const { container } = render(<AKCJudgeReport {...noNumber} />);
-    expect(text(container)).toContain('Event Number(s):___________');
+    const cell = Array.from(container.querySelectorAll('td')).find(
+      td => td.textContent === 'Event Number(s):'
+    );
+    expect(cell?.nextElementSibling?.textContent).toBe('');
   });
 
   it.each([

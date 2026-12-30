@@ -43,7 +43,11 @@ describe('FinishedShowsCard', () => {
     expect(removeShowFromDevice).not.toHaveBeenCalled();
     await user.click(screen.getByRole('button', { name: 'Remove from this device' }));
 
-    expect(await screen.findByText('No finished shows are saved on this device.')).toBeVisible();
+    expect(
+      await screen.findByText(
+        'No finished shows to remove yet. A closed show appears here a couple of days after it ends.'
+      )
+    ).toBeVisible();
     expect(removeShowFromDevice).toHaveBeenCalledWith('one');
   });
 

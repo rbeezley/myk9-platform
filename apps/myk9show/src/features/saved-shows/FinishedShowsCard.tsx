@@ -95,7 +95,8 @@ export function FinishedShowsCard() {
         )}
         {shows?.length === 0 && (
           <p className="text-sm text-muted-foreground">
-            No finished shows are saved on this device.
+            No finished shows to remove yet. A closed show appears here a couple of days after it
+            ends.
           </p>
         )}
         {shows && shows.length > 0 && (

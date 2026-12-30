@@ -356,6 +356,32 @@ describe('ResultCatalog on an AKC show (AKC results catalog)', () => {
     expect(screen.queryByText(/Judge.?s Signature/i)).not.toBeInTheDocument();
   });
 
+  // MYK9-3784: the AKC submission lists only classes with a dog, and so does this print.
+  it('prints no page for a class with no dog to list', () => {
+    render(
+      <ResultCatalog
+        {...akcProps}
+        allClasses={[
+          { id: 'empty', trialId: 't1', element: 'Container', level: 'Novice' },
+          ...akcProps.allClasses!,
+          { id: 'moved-only', trialId: 't1', element: 'Interior', level: 'Novice' },
+        ]}
+        entries={[...entries, dog({ id: 'm', classId: 'moved-only', entryStatus: 'moved' })]}
+      />
+    );
+    const pages = [...document.querySelectorAll('.akc-page')];
+    expect(new Set(pages.map(page => facts(page).Element))).toEqual(new Set(['Buried']));
+    expect(pages.at(-1)!.querySelector('.akc-page-number')).toHaveTextContent(
+      `Page ${pages.length} of ${pages.length}`
+    );
+  });
+
+  it('says there are no results when no class has a dog to list', () => {
+    render(<ResultCatalog {...akcProps} entries={[dog({ entryStatus: 'moved' })]} />);
+    expect(screen.getByText('No results found.')).toBeInTheDocument();
+    expect(document.querySelector('.akc-page')).toBeNull();
+  });
+
   it('keeps the legacy layout for a non-AKC trial in the same show data', () => {
     render(
       <ResultCatalog
@@ -441,7 +467,11 @@ describe('ResultCatalog on an AKC show (AKC results catalog)', () => {
     render(
       <ResultCatalog
         {...akcProps}
-        entries={[dog({ id: 'a', armband: '101', classId: 'c1' })]}
+        entries={[
+          dog({ id: 'a', armband: '101', classId: 'c1' }),
+          dog({ id: 'b', armband: '102', classId: 'c2' }),
+          dog({ id: 'c', armband: '103', classId: 'c3' }),
+        ]}
         allClasses={[
           { id: 'c3', trialId: 't1', element: 'Buried', level: 'Novice', section: 'A' },
           { id: 'c2', trialId: 't1', element: 'Container', level: 'Master' },

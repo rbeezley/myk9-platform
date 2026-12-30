@@ -132,6 +132,48 @@ describe('AKC half sheet from Sheet size', () => {
     ]);
   });
 
+  // MYK9-3767: the half sheet and the other sizes must give a judge the same list.
+  it('leaves out every dog that is not running', () => {
+    const sittingOut = [
+      { entry_status: 'withdrawn' },
+      { entry_status: 'scratched' },
+      { check_in_status: 'pulled' },
+      { result_status: 'absent' },
+      { result_status: 'withdrawn' },
+      { entry_status: 'waitlisted' },
+      { entry_status: 'pending-payment' },
+      { entry_status: 'submitted' },
+      { entry_status: 'moved' },
+      { entry_status: 'not_accepted' },
+    ].map((state, index) => ({ ...entry('class-1', 200 + index, index), ...state }));
+    const data: ReportDataSet = {
+      show,
+      pages: [
+        {
+          trial: saturday,
+          classData: containers,
+          entries: [...sittingOut, ...oneClass.pages[0]!.entries] as DbEntry[],
+        },
+      ],
+    };
+
+    expect(armbands(data, 'run-order')).toEqual([['2', '3', '1']]);
+  });
+
+  it('fills every field of a half sheet from its class and dog', () => {
+    expect(halfSheetClasses(form, oneClass, 'armband')[0]).toEqual(
+      ['1', '2', '3'].map(armband => ({
+        armNumber: armband,
+        breed: `Breed${armband}`,
+        callName: `Dog${armband}`,
+        className: 'Container Novice A',
+        date: '4/12/2026',
+        eventNumber: '2026000001',
+        timeLimits: '2 min',
+      }))
+    );
+  });
+
   it("keeps each dog's breed with that dog", async () => {
     stubTemplate();
     const rows = halfSheetClasses(form, dataset, 'run-order').flat();

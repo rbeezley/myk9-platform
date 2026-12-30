@@ -79,6 +79,8 @@ export interface EntryManagementEntry {
    * count and total here resolves it via `@/features/financial/moneyRoot`.
    */
   movedFromEntryId?: string | null | undefined;
+  /** An expired offer since replaced (MYK9-3791): history, with no status left to change. */
+  supersededOffer?: true | undefined;
   /** MYK9-1162: the server's verdict that this entry awaits a registration number. */
   awaitingRegistrationNumber?: boolean | undefined;
   /**

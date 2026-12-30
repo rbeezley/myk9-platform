@@ -78,6 +78,9 @@ export function getEligibleForBulkStatusChange(
 ): EntryManagementEntry[] {
   if (target === null) return entries;
   return entries.filter(
-    entry => !CLOSED_STATUSES.has(entry.entryStatus) && entry.entryStatus !== target
+    entry =>
+      !entry.supersededOffer &&
+      !CLOSED_STATUSES.has(entry.entryStatus) &&
+      entry.entryStatus !== target
   );
 }

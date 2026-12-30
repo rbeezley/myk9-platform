@@ -201,6 +201,7 @@ export function mapSecretaryEntryToEntryManagementEntry(
     // MYK9-3791: a replaced expired offer is history, not a decision still to make.
     entryStatus: entry.superseded_offer ? EntryStatus.REJECTED : mapEntryStatus(entry.entry_status),
     rawEntryStatus: entry.entry_status ?? null,
+    ...(entry.superseded_offer && { supersededOffer: true as const }),
     isScored: entry.is_scored ?? null,
     isInRing: entry.is_in_ring ?? null,
     resultStatus: entry.result_status ?? null,

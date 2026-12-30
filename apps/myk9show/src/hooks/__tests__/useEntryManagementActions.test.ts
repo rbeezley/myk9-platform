@@ -7,6 +7,7 @@ import type { EntryManagementEntry } from '@/types/entry-management-types';
 import { setEntryArmband } from '@/services/database/armbands';
 import { compEntry, deleteEntry, uncompEntry } from '@/services/database/entries';
 import { toast } from 'sonner';
+import { auditService } from '@/services/AuditService';
 import { updateReplicatedCheckInStatus } from '@/services/show-day/checkInStatus';
 import { fromAny } from '@total-typescript/shoehorn';
 
@@ -588,6 +589,41 @@ describe('useEntryManagementActions', () => {
     });
 
     expect(toastError).toHaveBeenCalledWith('That check-in was not saved. Try again.');
+  });
+
+  it('keeps a saved check-in on screen when the audit log fails (MYK9-3792)', async () => {
+    vi.mocked(auditService.log).mockRejectedValueOnce(new Error('audit failed'));
+    const toastError = vi.spyOn(toast, 'error');
+    toastError.mockClear();
+    const cls = {
+      id: 'class-1',
+      name: 'Novice A',
+      number: '1',
+      fee: 35,
+      status: 'entered' as const,
+      checkInStatus: 'no-status' as const,
+    };
+    const entry = { ...makeEntry(), classes: [cls] };
+    let entries: EntryManagementEntry[] = [entry];
+    const setEntries = vi.fn((update: React.SetStateAction<EntryManagementEntry[]>) => {
+      entries = typeof update === 'function' ? update(entries) : update;
+    });
+    const { result } = renderHook(() =>
+      useEntryManagementActions({
+        entries: [entry],
+        setEntries,
+        selectedShowId: 'show-1',
+        setError: vi.fn(),
+        user: { id: 'secretary-1', email: 'secretary@example.test' },
+      })
+    );
+
+    await act(async () => {
+      await result.current.handleCheckInStatusChange(entry, cls, 'checked-in');
+    });
+
+    expect(entries[0]?.classes[0]?.checkInStatus).toBe('checked-in');
+    expect(toastError).not.toHaveBeenCalled();
   });
 
   /**

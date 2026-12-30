@@ -26,7 +26,7 @@ interface EntryPanelProps {
   onClearResult?: (() => void | Promise<boolean>) | undefined;
   onClose: () => void;
   /** Told which stored score this form loaded, once, as it opens. */
-  onFormOpen?: ((entryId: string, stamp: string | undefined) => void) | undefined;
+  onFormOpen?: ((entryId: string, stamp: string | undefined, pulled?: boolean) => void) | undefined;
   /** Told when this form is closed or replaced. */
   onFormClose?: (() => void) | undefined;
   /** False when no other dog is left to score, so Save & Next would do nothing. Defaults to true. */
@@ -105,8 +105,8 @@ export function EntryPanel({
   // The parent remounts this panel per dog; a later reload must not move the loaded stamp.
   const [opened] = useState(() => entry);
   useEffect(
-    () => onFormOpen?.(opened.entryId, opened.scoreStamp),
-    [onFormOpen, opened.entryId, opened.scoreStamp]
+    () => onFormOpen?.(opened.entryId, opened.scoreStamp, opened.ribbonHeld),
+    [onFormOpen, opened.entryId, opened.scoreStamp, opened.ribbonHeld]
   );
 
   useEffect(() => () => onFormClose?.(), [onFormClose]);

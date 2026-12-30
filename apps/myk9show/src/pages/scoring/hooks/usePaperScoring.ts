@@ -7,7 +7,8 @@ import {
 } from '@/services/replication/scoreResetFields';
 import type { ReplicatedEntry } from '@/services/replication/ReplicatedEntriesTable';
 import { paperSaveDetail } from '../paperScoreDetail';
-import { ScoreChangedError, scoreStamp } from '../scoreStamp';
+import { PulledSinceOpenError, ScoreChangedError, scoreStamp } from '../scoreStamp';
+import { isRibbonHeld } from '@/features/placements/placementRule';
 import type { ScoringEntry } from '../types';
 import {
   digitsToSeconds,
@@ -101,11 +102,15 @@ export function usePaperScoring(
     setRequestedEntryId(onScreenEntryId);
   }
 
-  // The stored score each dog's open form loaded (MYK9-3761).
+  // The stored score each dog's open form loaded (MYK9-3761), and whether it showed the dog
+  // as pulled (MYK9-3786).
   const openedScores = useRef(new Map<string, string>());
-  const openScore = useCallback((entryId: string, stamp: string | undefined) => {
+  const openedPulled = useRef(new Set<string>());
+  const openScore = useCallback((entryId: string, stamp: string | undefined, pulled = false) => {
     if (stamp === undefined) openedScores.current.delete(entryId);
     else openedScores.current.set(entryId, stamp);
+    if (pulled) openedPulled.current.add(entryId);
+    else openedPulled.current.delete(entryId);
   }, []);
 
   /**
@@ -113,7 +118,11 @@ export function usePaperScoring(
    * on, so a score that arrived meanwhile is never replaced.
    */
   const writeScore = useCallback(
-    async (entryId: string, build: (current: ReplicatedEntry) => Partial<ReplicatedEntry>) => {
+    async (
+      entryId: string,
+      build: (current: ReplicatedEntry) => Partial<ReplicatedEntry>,
+      { refuseNewPull = false } = {}
+    ) => {
       const opened = openedScores.current.get(entryId);
       let written: string | undefined;
       await replicatedEntriesTable.updateEntryWith(
@@ -126,6 +135,13 @@ export function usePaperScoring(
         stored => {
           if (opened === undefined) return;
           if (!stored || scoreStamp(stored) !== opened) throw new ScoreChangedError();
+          const pulledNow = isRibbonHeld(
+            stored.checkInStatus ?? stored.check_in_status,
+            stored.entryStatus ?? stored.entry_status
+          );
+          if (refuseNewPull && pulledNow && !openedPulled.current.has(entryId)) {
+            throw new PulledSinceOpenError();
+          }
         }
       );
       // The form stays open on what it just wrote.
@@ -160,31 +176,35 @@ export function usePaperScoring(
       setIsSaving(true);
       let stayedPulled = false;
       try {
-        await writeScore(entryId, current => {
-          const checkIn = scoreSaveCheckInFields(current);
-          stayedPulled = !checkIn.check_in_status;
-          return {
-            // First, so the paper's own fields below win.
-            ...paperSaveDetail(current, {
-              result,
-              totalSeconds: seconds,
-              isOneArea,
-              areaLimits: timeRule?.areaLimitSeconds,
-            }),
-            result_status: statusValue,
-            resultStatus: statusValue,
-            disqualification_reason: resultReason,
-            search_time_seconds: seconds,
-            searchTimeSeconds: seconds,
-            total_faults: faults,
-            totalFaults: faults,
-            is_scored: true,
-            isScored: true,
-            scoring_completed_at: completedAt,
-            scoringCompletedAt: completedAt,
-            ...checkIn,
-          };
-        });
+        await writeScore(
+          entryId,
+          current => {
+            const checkIn = scoreSaveCheckInFields(current);
+            stayedPulled = !checkIn.check_in_status;
+            return {
+              // First, so the paper's own fields below win.
+              ...paperSaveDetail(current, {
+                result,
+                totalSeconds: seconds,
+                isOneArea,
+                areaLimits: timeRule?.areaLimitSeconds,
+              }),
+              result_status: statusValue,
+              resultStatus: statusValue,
+              disqualification_reason: resultReason,
+              search_time_seconds: seconds,
+              searchTimeSeconds: seconds,
+              total_faults: faults,
+              totalFaults: faults,
+              is_scored: true,
+              isScored: true,
+              scoring_completed_at: completedAt,
+              scoringCompletedAt: completedAt,
+              ...checkIn,
+            };
+          },
+          { refuseNewPull: true }
+        );
         return { stayedPulled };
       } finally {
         setIsSaving(false);

@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { loadDeskTimeRule } from './loadDeskTimeRule';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { AlertCircle } from 'lucide-react';
@@ -37,10 +37,9 @@ import { sortByExhibitorOrder } from './paper-scoring-types';
 import { cn } from '@/lib/utils';
 import type { ScoringEntry } from './types';
 import type { DeskTimeRule, PaperResult, PaperScoringMode } from './paper-scoring-types';
-import { logger } from '@/services/LoggingService';
 import { useShowManageGate } from '@/pages/ShowDetailsPage.viewer';
 import { getClassBackHref, nextUnscoredAfter } from './paperScoresheetHelpers';
-import { ScoreRefusedError } from './scoreStamp';
+import { useSaveError } from './hooks/useSaveError';
 import { useDeskMaxTimeGate } from './useDeskMaxTimeGate';
 
 export function PaperScoresheetPage() {
@@ -67,9 +66,6 @@ export function PaperScoresheetPage() {
   // A background reload that failed: the last good list (and any unsaved
   // entry) stays on screen with this note, never the error state.
   const [refreshFailed, setRefreshFailed] = useState(false);
-  // A write that failed, named by its dog, so it stays visible whichever dog
-  // is on screen (MYK9-1246). A refusal is about the open form, and goes with it (MYK9-3786).
-  const [saveError, setSaveError] = useState<{ text: string; refused: boolean } | null>(null);
   const [loadAttempt, setLoadAttempt] = useState(0);
   const retryLoad = () => setLoadAttempt(attempt => attempt + 1);
   // Counts class loads that read successfully. A save-and-next whose refresh
@@ -270,28 +266,10 @@ export function PaperScoresheetPage() {
     return fresh;
   };
 
-  // A rejected write is said in plain words, naming the dog. The page does not advance, so
-  // the panel keeps what was typed for a retry (MYK9-1246).
-  const tryWrite = async (
-    entryId: string,
-    action: string,
-    write: () => Promise<void>
-  ): Promise<boolean> => {
-    setSaveError(null);
-    try {
-      await write();
-      return true;
-    } catch (err) {
-      logger.error(`${action}:`, 'pages', { entryId }, err as Error);
-      const entry = entries.find(e => e.entryId === entryId);
-      const dog = entry ? `${entry.armband} ${entry.callName}` : 'this dog';
-      const refused = err instanceof ScoreRefusedError;
-      if (refused) quietReloadRef.current?.(); // Cancel reopens from this list.
-      const next = refused ? err.message : 'Please try again.';
-      setSaveError({ text: `${action} for ${dog}. ${next}`, refused });
-      return false;
-    }
-  };
+  // Cancel reopens from the reloaded list.
+  const { saveError, tryWrite, dismiss, closeForm } = useSaveError(entries, () =>
+    quietReloadRef.current?.()
+  );
 
   const trySave = async (
     entryId: string,
@@ -313,10 +291,6 @@ export function PaperScoresheetPage() {
     );
     return true;
   };
-
-  const closeForm = useCallback(() => {
-    setSaveError(current => (current?.refused ? null : current));
-  }, []);
 
   const handleSave = async (
     result: PaperResult,
@@ -433,8 +407,8 @@ export function PaperScoresheetPage() {
           className="mx-4 mt-2 flex items-center gap-2 rounded-lg bg-destructive px-3 py-2 text-sm font-medium text-destructive-foreground"
         >
           <AlertCircle className="h-4 w-4 shrink-0" />
-          <span>{saveError.text}</span>
-          <button type="button" onClick={() => setSaveError(null)} className="ml-auto underline">
+          <span>{saveError}</span>
+          <button type="button" onClick={dismiss} className="ml-auto underline">
             Dismiss
           </button>
         </div>

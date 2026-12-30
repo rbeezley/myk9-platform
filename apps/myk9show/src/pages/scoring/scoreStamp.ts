@@ -15,6 +15,13 @@ export class ScoreChangedError extends ScoreRefusedError {
   }
 }
 
+/** MYK9-3786: the dog was pulled or withdrawn while its form was open. */
+export class PulledSinceOpenError extends ScoreRefusedError {
+  constructor() {
+    super('It was pulled after this form opened. Press Cancel, then check it before saving.');
+  }
+}
+
 export function scoreStamp(entry: ReplicatedEntry): string {
   const row = entry as unknown as Record<string, unknown>;
   const status = entry.result_status || entry.resultStatus;

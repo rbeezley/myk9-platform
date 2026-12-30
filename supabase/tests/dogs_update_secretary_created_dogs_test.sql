@@ -319,21 +319,12 @@ $$;
 -- ---------------------------------------------------------------------------
 SELECT set_config('request.jwt.claims', '', true), set_config('request.jwt.claim.sub', '', true);
 
--- A show takes its dates from its trials. "30 days" runs on the show's own calendar (its first trial's zone). The two zones are
--- 26 hours apart, so at any hour at least one of them is on a different date from UTC.
-INSERT INTO public.shows (id, name, organization, start_date, end_date, club_id, status)
-SELECT ('00000000-0000-0000-0000-00000d0e0a' || v.n)::uuid, 'Dog Edit Show ' || v.n, 'AKC', v.ended, v.ended,
-  '00000000-0000-0000-0000-00000d0e0c01', 'published'
-FROM (
-  SELECT n, (now() AT TIME ZONE zone)::date - age AS ended
-  FROM (VALUES ('03', 'Pacific/Kiritimati', 30), ('04', 'Pacific/Kiritimati', 31),
-               ('05', 'Etc/GMT+12', 30), ('06', 'Etc/GMT+12', 31)) AS z(n, zone, age)
-) AS v;
-
-INSERT INTO public.trials (id, show_id, name, date, timezone)
-SELECT gen_random_uuid(), ('00000000-0000-0000-0000-00000d0e0a' || v.n)::uuid, 'Trial', (now() AT TIME ZONE v.zone)::date - v.age, v.zone
-FROM (VALUES ('03', 'Pacific/Kiritimati', 30), ('04', 'Pacific/Kiritimati', 31),
-             ('05', 'Etc/GMT+12', 30), ('06', 'Etc/GMT+12', 31)) AS v(n, zone, age);
+-- The show arms allow 31 days by UTC date (30 show-local days plus the evening slack).
+INSERT INTO public.shows (id, name, organization, start_date, end_date, club_id, status) VALUES
+  ('00000000-0000-0000-0000-00000d0e0a03', 'Dog Edit Show Inside', 'AKC', current_date - 31, current_date - 31,
+   '00000000-0000-0000-0000-00000d0e0c01', 'published'),
+  ('00000000-0000-0000-0000-00000d0e0a04', 'Dog Edit Show Outside', 'AKC', current_date - 32, current_date - 32,
+   '00000000-0000-0000-0000-00000d0e0c01', 'published');
 
 -- 11-14 belong to the account holder, 15-18 to a mail-in owner with no account.
 INSERT INTO public.dogs (id, call_name, breed, owner_id, created_by, created_from_show_id, created_at)
@@ -346,14 +337,18 @@ FROM (VALUES
   ('11', '02', '02', NULL, 400), ('12', '02', '02', NULL, 400),
   ('13', '02', '02', '04', 400), ('14', '02', '01', NULL, 31),
   ('15', '04', '02', NULL, 400), ('16', '04', '02', '04', 400),
-  ('17', '04', '01', NULL, 400), ('18', '02', '01', NULL, 29),
-  ('19', '02', '02', NULL, 400), ('20', '02', '02', NULL, 400)
+  ('17', '04', '01', NULL, 400), ('18', '02', '01', NULL, 29)
 ) AS v(n, owner, creator, show, age);
 
 INSERT INTO public.entries (id, dog_id, show_id)
 SELECT gen_random_uuid(), ('00000000-0000-0000-0000-00000d0e0d' || v.dog)::uuid,
   ('00000000-0000-0000-0000-00000d0e0a' || v.show)::uuid
-FROM (VALUES ('11', '03'), ('12', '04'), ('15', '04'), ('19', '05'), ('20', '06')) AS v(dog, show);
+FROM (VALUES ('11', '03'), ('12', '04'), ('15', '04')) AS v(dog, show);
+
+-- One registration on the dog still inside the window (11) and one past it (12).
+INSERT INTO public.dog_registrations (dog_id, organization, registration_number) VALUES
+  ('00000000-0000-0000-0000-00000d0e0d11', 'AKC', 'DOGEDIT11'),
+  ('00000000-0000-0000-0000-00000d0e0d12', 'AKC', 'DOGEDIT12');
 
 DO $$
 DECLARE
@@ -368,16 +363,14 @@ BEGIN
   FOR expectation IN
     SELECT ('00000000-0000-0000-0000-00000d0e0d' || v.n)::uuid AS dog_id, v.allowed, v.label
     FROM (VALUES
-      ('11', true,  'entered in a show that ended 30 days ago'),
-      ('12', false, 'entered in a show that ended 31 days ago'),
-      ('13', false, 'added from a show that ended 31 days ago'),
+      ('11', true,  'entered in a show that ended 31 days ago'),
+      ('12', false, 'entered in a show that ended 32 days ago'),
+      ('13', false, 'added from a show that ended 32 days ago'),
       ('14', false, 'added by her 31 days ago'),
       ('18', true,  'added by her 29 days ago'),
       ('15', true,  'no account: entered in an old show'),
       ('16', true,  'no account: added from an old show'),
-      ('17', true,  'no account: added by her long ago'),
-      ('19', true,  'entered 30 days ago by the calendar of a show behind UTC'),
-      ('20', false, 'entered 31 days ago by the calendar of a show behind UTC')
+      ('17', true,  'no account: added by her long ago')
     ) AS v(n, allowed, label)
   LOOP
     UPDATE public.dogs SET date_of_birth = DATE '2020-03-01' WHERE id = expectation.dog_id;
@@ -389,6 +382,31 @@ BEGIN
       RAISE EXCEPTION 'FAIL can_edit_dog() disagrees with dogs_update: %', expectation.label;
     END IF;
   END LOOP;
+
+  -- Registrations follow the dog: update and delete on both sides of the window.
+  FOR expectation IN
+    SELECT * FROM (VALUES ('DOGEDIT11', 1), ('DOGEDIT12', 0)) AS v(number, rows_allowed)
+  LOOP
+    UPDATE public.dog_registrations SET breed = 'Poodle' WHERE registration_number = expectation.number;
+    GET DIAGNOSTICS n = ROW_COUNT;
+    IF n <> expectation.rows_allowed THEN
+      RAISE EXCEPTION 'FAIL registration % UPDATE changed % row(s)', expectation.number, n;
+    END IF;
+    DELETE FROM public.dog_registrations WHERE registration_number = expectation.number;
+    GET DIAGNOSTICS n = ROW_COUNT;
+    IF n <> expectation.rows_allowed THEN
+      RAISE EXCEPTION 'FAIL registration % DELETE removed % row(s)', expectation.number, n;
+    END IF;
+  END LOOP;
+
+  -- A signed-in insert cannot date a dog in the future.
+  INSERT INTO public.dogs (id, call_name, breed, owner_id, created_at)
+  VALUES ('00000000-0000-0000-0000-00000d0e0d21', 'DogEdit Future', 'Poodle',
+          '00000000-0000-0000-0000-00000d0e0b04', now() + interval '1 year');
+  SELECT created_at INTO stamped FROM public.dogs WHERE id = '00000000-0000-0000-0000-00000d0e0d21';
+  IF stamped IS NULL OR stamped > now() THEN
+    RAISE EXCEPTION 'FAIL an API insert kept a future created_at (%)', stamped;
+  END IF;
 
   -- A mail-in dog she may still correct can be handed to an owner with an account, even
   -- though nothing keeps her right to it afterwards. The handoff is the last thing she does.

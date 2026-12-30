@@ -8,7 +8,8 @@
 --   * no account: unchanged. Nobody else can correct a mail-in dog (MYK9-1127).
 --   * account:    a show arm lasts until 30 days after that show's last day, and the
 --                 creator arm lasts 30 days from the day the dog was added.
--- "30 days after" is counted on the show's own calendar (private.show_time_zone()).
+-- The show arms compare UTC dates with one day of slack (31, not 30): US evenings are
+-- already tomorrow in UTC, and a plain date test costs nothing per entry.
 --
 -- The end date applies to the row being edited (the policy's USING), not to the row being
 -- written (WITH CHECK): staff who may still correct a mail-in dog can hand it to an owner
@@ -91,7 +92,7 @@ AS $function$
       WHERE e.dog_id = p_dog_id
         AND e.deleted_at IS NULL
         AND (NOT (SELECT ends FROM dog)
-          OR (s.end_date AT TIME ZONE 'UTC')::date >= (now() AT TIME ZONE private.show_time_zone(s.id))::date - 30)
+          OR (s.end_date AT TIME ZONE 'UTC')::date >= current_date - 31)
         AND public.can_manage_show(s.id)
     )
     -- Added from a show the caller manages.
@@ -100,7 +101,7 @@ AS $function$
       FROM public.shows s
       WHERE s.id = p_created_from_show_id
         AND (NOT (SELECT ends FROM dog)
-          OR (s.end_date AT TIME ZONE 'UTC')::date >= (now() AT TIME ZONE private.show_time_zone(s.id))::date - 30)
+          OR (s.end_date AT TIME ZONE 'UTC')::date >= current_date - 31)
         AND public.can_manage_show(s.id)
     )
     -- Added by the caller, who still holds a staff role.

@@ -260,7 +260,7 @@ Look at the address and phone on the card before you choose. If you add the same
 2. Choose **Find dog**.
 3. If the dog is already in myK9Show, you see its name. Choose **Use existing dog** and carry on with that dog.
 4. If it isn't, the rest of the registration opens. Fill it in, choose **Save and continue**, then add the dog's name, sex, date of birth and owner.
-5. If the number is missing or hard to read on the paper entry, choose **No registration number yet**. You add the dog's details without a number. At an AKC or UKC trial the entry is then held; at an ASCA trial it is not (see below).
+5. If the number is missing or hard to read on the paper entry, choose **No registration number yet**. You add the dog's details without a number. At an AKC or UKC trial the entry is then held, except in a conformation puppy class; at an ASCA trial it is not (see below).
 
 > **No registration number yet?** You can still enter the dog. As the trial secretary,
 > the entry saves and takes its place in the class, so a mail-in with a missing or
@@ -270,7 +270,7 @@ Look at the address and phone on the card before you choose. If you add the same
 > no registration number. It appears on all paperwork and at the ring like any other dog,
 > and you do not need to chase a number: ASCA only needs one to track titles.
 >
-> AKC and UKC trials hold the entry. Until the dog has a number for the trial's
+> AKC and UKC trials hold the entry, except in conformation puppy classes. Until the dog has a number for the trial's
 > registry the entry is _held_: it still counts toward the class limit, but it is left
 > off the catalog, the run sheet, the scoresheets and the before-trial packet.
 >
@@ -288,7 +288,7 @@ Look at the address and phone on the card before you choose. If you add the same
 > _See the secretary_, and it cannot be scored until the number is added.
 >
 > At an AKC or UKC show, exhibitors entering their own dogs still need the number
-> first. At an ASCA show their dog does not need an ASCA number.
+> first, except for a conformation puppy class. At an ASCA show their dog does not need an ASCA number.
 >
 > **One exception:** conformation puppy classes. AKC allows a puppy to be entered while
 > its registration is still processing, and those entries are never held.
@@ -407,7 +407,7 @@ If an email fails, a note says so, links to **See Email delivery status**, and k
 
 The **Show messages** tab of Message Center lists the show's announcements and messages. Once it has some, a **Search messages** box and a sort (**Newest first**, **Oldest first**, **Priority**, **Unread first**) sit above it, and **Unread only** narrows it to what you have not read.
 
-> **Registration number needed email.** An AKC or UKC entry saved for a dog with no registration number is held. ASCA entries are never held, so they are not on this list and need no email. To tell the exhibitor, open **Show tools → Registration number needed** and choose **Email exhibitor** on the row. The email names the dog, the show and the registry, says the entry is held, and explains how to add the number: on the dog in myK9Show, or by sending it to you. Read it, then **Send** or **Skip**; nothing goes out until you send it, and it goes in one step. If the send fails, myK9Show says so at once; press **Send reminder** on the row to try again. Once an email has been sent the button reads **Send reminder**. If the exhibitor has no email on file the row reads "No email on file. Contact by phone." and has no button. Once the number is added, no further emails go out, and a send started just after is stopped. This email is not part of the **Scheduled emails** batches: your club can turn it on or off there, but it is always sent from the list, one entry at a time.
+> **Registration number needed email.** An AKC or UKC entry saved for a dog with no registration number is held, except in a conformation puppy class. ASCA and puppy class entries are never held, so they are not on this list and need no email. To tell the exhibitor, open **Show tools → Registration number needed** and choose **Email exhibitor** on the row. The email names the dog, the show and the registry, says the entry is held, and explains how to add the number: on the dog in myK9Show, or by sending it to you. Read it, then **Send** or **Skip**; nothing goes out until you send it, and it goes in one step. If the send fails, myK9Show says so at once; press **Send reminder** on the row to try again. Once an email has been sent the button reads **Send reminder**. If the exhibitor has no email on file the row reads "No email on file. Contact by phone." and has no button. Once the number is added, no further emails go out, and a send started just after is stopped. This email is not part of the **Scheduled emails** batches: your club can turn it on or off there, but it is always sent from the list, one entry at a time.
 
 ## 10 · Payments
 

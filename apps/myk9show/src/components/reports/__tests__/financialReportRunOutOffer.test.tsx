@@ -42,7 +42,6 @@ const runOut = entry({
   callName: 'Rosie',
   entryStatus: 'promotion-expired',
   paymentStatus: PaymentStatus.PENDING,
-  paymentMethod: null,
 });
 const FORMS = [
   formRow({
@@ -114,7 +113,7 @@ describe('Financial Report: a wait-list offer that ran out', () => {
   });
 
   it('still lists one paid late, saying the offer expired', () => {
-    const paidLate = { ...runOut, paymentStatus: 'paid', paymentMethod: 'card' };
+    const paidLate: ReportEntry = { ...runOut, paymentStatus: 'paid', paymentMethod: 'card' };
     renderReport([tucker, paidLate], ['run-out']);
     const line = screen.getByRole('row', { name: /Rosie/ });
     expect(within(line).getByText('Paid · Waitlist offer expired')).toBeInTheDocument();

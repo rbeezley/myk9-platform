@@ -55,6 +55,9 @@ const REVIEWED_MIGRATIONS: readonly string[] = [
   '20261230063700_myk9_3748_waitlisted_not_expected.sql',
   // `clear_flagged_pull` writes check_in_status ('completed', 'no-status'), never entry_status.
   '20261230073700_myk9_3790_hold_ribbon_of_pulled_dog.sql',
+  // Re-created entry writers: they still write 'confirmed', 'submitted' and 'pending-payment';
+  // retired words there are payment statuses and the spot-holding filters.
+  '20261230151700_myk9_3803_mail_ins_use_held_spots.sql',
 ];
 
 const STATUS_NAMES = new Set(['entry_status', 'entryStatus']);

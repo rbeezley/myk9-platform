@@ -2,13 +2,14 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
+import { testJwt } from '@/features/step-up/stepUpTestTokens';
 import ResetPasswordPage from '@/pages/ResetPasswordPage';
 
 const mockSetPassword = vi.fn();
 const mockGetSession = vi.fn();
 const mockNavigate = vi.fn();
 
-let emitAuthChange: (event: string, session: { user: { id: string } } | null) => void;
+let emitAuthChange: (event: string, session: { access_token: string } | null) => void;
 
 vi.mock('@/lib/supabase', () => ({
   supabase: {
@@ -27,13 +28,16 @@ vi.mock('@/features/auth/verifiedPassword', async importOriginal => ({
   setVerifiedPassword: (...args: unknown[]) => mockSetPassword(...args),
 }));
 
-const sessionOf = (userId: string, token = `${userId}-token`) => ({
-  data: { session: { access_token: token, user: { id: userId } } },
-});
-const verifiedSession = sessionOf('u1');
+/** A session token; a refresh keeps `sessionId`, a new sign-in does not. */
+const tokenOf = (userId: string, sessionId = `s-${userId}`, nonce = '') =>
+  testJwt(userId, 10, nonce, 'otp', sessionId);
+const u1Token = tokenOf('u1');
+const sessionWith = (token: string) => ({ access_token: token });
+const sessionOf = (token: string) => ({ data: { session: sessionWith(token) } });
+const verifiedSession = sessionOf(u1Token);
 /** Router state as the callback page writes it. */
-const linkState = (userId = 'u1', verifiedAt = Date.now()) => ({
-  confirmedUserId: userId,
+const linkState = (verifiedSessionId = 's-u1', verifiedAt = Date.now()) => ({
+  verifiedSessionId,
   verifiedAt,
 });
 const resetPage = (state: object = linkState()) =>
@@ -64,6 +68,7 @@ describe('ResetPasswordPage', () => {
   }
 
   const expectExpired = async (name: string) => {
+    expect(await screen.findByRole('heading', { name: 'Link Expired' })).toBeVisible();
     expect(await screen.findByRole('link', { name })).toBeVisible();
     expect(screen.queryByLabelText(/password/i)).not.toBeInTheDocument();
   };
@@ -82,7 +87,22 @@ describe('ResetPasswordPage', () => {
 
   // A reload after someone else confirmed on this computer must not adopt their account.
   it('refuses to open for an account the link did not verify', async () => {
-    resetPage(linkState('other'));
+    resetPage(linkState('s-other'));
+    await expectExpired('Request new reset link');
+  });
+
+  // Signed out and back in: the old link no longer speaks for the new sign-in.
+  it('refuses to open for a later sign-in of the same account', async () => {
+    mockGetSession.mockResolvedValue(sessionOf(tokenOf('u1', 's-later')));
+    resetPage();
+    await expectExpired('Request new reset link');
+  });
+
+  it('offers a new link when the server asks to confirm again', async () => {
+    mockSetPassword.mockRejectedValue({ status: 400, code: 'reauthentication_needed' });
+    resetPage();
+    await fillAndUpdate();
+
     await expectExpired('Request new reset link');
   });
 
@@ -90,7 +110,7 @@ describe('ResetPasswordPage', () => {
     resetPage();
     await fillAndUpdate();
 
-    expect(mockSetPassword).toHaveBeenCalledWith('u1-token', 'newpassword123');
+    expect(mockSetPassword).toHaveBeenCalledWith(u1Token, 'newpassword123');
     expect(await screen.findByText('Password Updated')).toBeVisible();
   });
 
@@ -98,7 +118,7 @@ describe('ResetPasswordPage', () => {
   it('changes nothing once another account has signed in', async () => {
     resetPage();
     await screen.findByLabelText('New password');
-    mockGetSession.mockResolvedValue(sessionOf('u2'));
+    mockGetSession.mockResolvedValue(sessionOf(tokenOf('u2')));
     await fillAndUpdate();
 
     await expectExpired('Request new reset link');
@@ -107,7 +127,8 @@ describe('ResetPasswordPage', () => {
 
   // The next person must not be able to reveal what was typed.
   it.each([
-    ['another account signs in', { user: { id: 'u2' } }],
+    ['another account signs in', sessionWith(tokenOf('u2'))],
+    ['the same account signs in again', sessionWith(tokenOf('u1', 's-later'))],
     ['the account is signed out', null],
   ])('drops the form and what was typed as soon as %s', async (_when, session) => {
     resetPage();
@@ -118,12 +139,12 @@ describe('ResetPasswordPage', () => {
     await expectExpired('Request new reset link');
   });
 
-  it('keeps the form when the same account refreshes its session', async () => {
+  it('keeps the form when its session token refreshes', async () => {
     resetPage();
     const user = userEvent.setup();
     const field = await screen.findByLabelText('New password');
     await user.type(field, 'newpassword123');
-    act(() => emitAuthChange('TOKEN_REFRESHED', { user: { id: 'u1' } }));
+    act(() => emitAuthChange('TOKEN_REFRESHED', sessionWith(tokenOf('u1', 's-u1', 'new'))));
 
     expect(field).toHaveValue('newpassword123');
   });
@@ -131,7 +152,7 @@ describe('ResetPasswordPage', () => {
   it('offers a new link when the form sat too long', async () => {
     const now = Date.now();
     const clock = vi.spyOn(Date, 'now').mockReturnValue(now);
-    resetPage(linkState('u1', now));
+    resetPage(linkState('s-u1', now));
     await screen.findByLabelText('New password');
     clock.mockReturnValue(now + 16 * 60_000);
     await fillAndUpdate();
@@ -201,7 +222,7 @@ describe('ResetPasswordPage', () => {
       await user.type(screen.getByLabelText('Password'), 'a-long-password');
       await user.click(screen.getByRole('button', { name: 'Save password' }));
 
-      expect(mockSetPassword).toHaveBeenCalledWith('u1-token', 'a-long-password');
+      expect(mockSetPassword).toHaveBeenCalledWith(u1Token, 'a-long-password');
       await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('/shows/1', { replace: true }));
     });
 
@@ -209,15 +230,15 @@ describe('ResetPasswordPage', () => {
     it('does not continue into the app when the account changed during the save', async () => {
       const user = userEvent.setup();
       mockSetPassword.mockImplementation(async () => {
-        mockGetSession.mockResolvedValue(sessionOf('u2'));
-        act(() => emitAuthChange('SIGNED_IN', { user: { id: 'u2' } }));
+        mockGetSession.mockResolvedValue(sessionOf(tokenOf('u2')));
+        act(() => emitAuthChange('SIGNED_IN', sessionWith(tokenOf('u2'))));
       });
       open();
       await user.type(await screen.findByLabelText('Password'), 'a-long-password');
       await user.click(screen.getByRole('button', { name: 'Save password' }));
 
       expect(await screen.findByText(/a different account is now signed in/i)).toBeVisible();
-      expect(mockSetPassword).toHaveBeenCalledWith('u1-token', 'a-long-password');
+      expect(mockSetPassword).toHaveBeenCalledWith(u1Token, 'a-long-password');
       expect(mockNavigate).not.toHaveBeenCalled();
     });
 

@@ -1,4 +1,9 @@
-import { friendlyAuthError, MIN_PASSWORD_LENGTH, PASSWORD_TOO_SHORT } from '@/lib/authErrorCopy';
+import {
+  friendlyAuthError,
+  MIN_PASSWORD_LENGTH,
+  PASSWORD_TOO_SHORT,
+  type AuthFailure,
+} from '@/lib/authErrorCopy';
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { Lock, CheckCircle, AlertTriangle, Eye, EyeOff } from 'lucide-react';
@@ -9,21 +14,27 @@ import {
   type VerifiedLink,
 } from '@/features/auth/verifiedPassword';
 import { FieldError, fieldErrorControlProps, useSubmitFieldErrors } from '@/components/forms';
+import { tokenSessionId } from '@/features/step-up/stepUpToken';
 import { getSignInReturnTo } from './SignInPage.helpers';
 
 const PASSWORD_RULE_ID = 'password-rule';
 
 /**
- * The verified account's token, only while that account is still the one signed in. Asked
- * on opening and before saving. The save itself uses the returned token, never the shared
- * session, so a sign-in that lands after this check cannot redirect it.
+ * This page belongs to one sign-in: the one the emailed link created, named by the callback
+ * page. Not "whoever is signed in", and not a later sign-in by the same account.
  */
-async function verifiedToken(confirmedUserId: string | undefined) {
+function isLinkSession(token: string | undefined, verifiedSessionId: string | undefined) {
+  return verifiedSessionId !== undefined && tokenSessionId(token) === verifiedSessionId;
+}
+
+/**
+ * That sign-in's token while it is still the current one. The save uses the returned token,
+ * never the shared session, so a sign-in that lands after this check cannot redirect it.
+ */
+async function verifiedToken(verifiedSessionId: string | undefined) {
   const { data } = await supabase.auth.getSession();
-  const session = data.session;
-  return confirmedUserId !== undefined && session?.user.id === confirmedUserId
-    ? session.access_token
-    : null;
+  const token = data.session?.access_token;
+  return token !== undefined && isLinkSession(token, verifiedSessionId) ? token : null;
 }
 
 interface ResetPasswordPageProps {
@@ -34,10 +45,8 @@ interface ResetPasswordPageProps {
 const ResetPasswordPage = ({ newAccount = false }: ResetPasswordPageProps) => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  // The page belongs to the account the emailed link just verified, named by the callback
-  // page. It is never "whoever is signed in": another tab can swap that.
   const link = (useLocation().state ?? {}) as VerifiedLink;
-  const { confirmedUserId, verifiedAt } = link;
+  const { verifiedSessionId, verifiedAt } = link;
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [loading, setLoading] = useState(false);
@@ -46,7 +55,7 @@ const ResetPasswordPage = ({ newAccount = false }: ResetPasswordPageProps) => {
   const [otherAccount, setOtherAccount] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
-  // The verified account's own token; null when this page may not set a password.
+  // The verified sign-in's own token; null when this page may not set a password.
   const [token, setToken] = useState<string | null | undefined>(undefined);
   const errors: Record<string, string> = {};
   if (password.length < MIN_PASSWORD_LENGTH) errors['new-password'] = PASSWORD_TOO_SHORT;
@@ -55,22 +64,22 @@ const ResetPasswordPage = ({ newAccount = false }: ResetPasswordPageProps) => {
   const { shown, fail } = useSubmitFieldErrors(errors);
 
   useEffect(() => {
-    verifiedToken(confirmedUserId).then(found =>
+    verifiedToken(verifiedSessionId).then(found =>
       setToken(isLinkStillOpen({ verifiedAt }) ? found : null)
     );
-  }, [confirmedUserId, verifiedAt]);
+  }, [verifiedSessionId, verifiedAt]);
 
   // Another tab signing in or out ends this form at once, so what was typed here cannot
   // be revealed or saved by whoever is at the computer now.
   useEffect(() => {
     const { data } = supabase.auth.onAuthStateChange((_event, session) => {
-      if (session?.user.id === confirmedUserId) return;
+      if (isLinkSession(session?.access_token, verifiedSessionId)) return;
       setPassword('');
       setConfirmPassword('');
       setToken(null);
     });
     return () => data.subscription.unsubscribe();
-  }, [confirmedUserId]);
+  }, [verifiedSessionId]);
 
   if (token === undefined) {
     return (
@@ -135,21 +144,23 @@ const ResetPasswordPage = ({ newAccount = false }: ResetPasswordPageProps) => {
     setLoading(true);
     try {
       // Sat too long, or someone else signed in: a new link, not a password change.
-      if (!isLinkStillOpen(link) || (await verifiedToken(confirmedUserId)) === null) {
+      if (!isLinkStillOpen(link) || (await verifiedToken(verifiedSessionId)) === null) {
         setToken(null);
         return;
       }
       await setVerifiedPassword(token, password);
       // Another tab may have signed someone else in: never carry her into their account.
       const { data } = await supabase.auth.getSession();
-      const stillHers = data.session?.user.id === confirmedUserId;
+      const stillHers = isLinkSession(data.session?.access_token, verifiedSessionId);
       if (newAccount && stillHers) navigate(getSignInReturnTo(searchParams), { replace: true });
       else {
         setOtherAccount(data.session !== null && !stillHers);
         setSuccess(true);
       }
     } catch (err) {
-      setError(friendlyAuthError(err, 'changePassword'));
+      // Retrying cannot satisfy this; only a new link can.
+      if ((err as AuthFailure).code === 'reauthentication_needed') setToken(null);
+      else setError(friendlyAuthError(err, 'changePassword'));
     } finally {
       setLoading(false);
     }

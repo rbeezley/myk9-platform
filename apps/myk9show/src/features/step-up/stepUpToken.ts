@@ -21,6 +21,7 @@ const STEP_UP_METHODS: ReadonlySet<string> = new Set([
 
 interface TokenClaims {
   sub?: unknown;
+  session_id?: unknown;
   amr?: unknown;
 }
 
@@ -41,6 +42,12 @@ function claimsOf(token: string | null | undefined): TokenClaims | null {
 export function tokenSubject(token: string | null | undefined): string | null {
   const sub = claimsOf(token)?.sub;
   return typeof sub === 'string' ? sub : null;
+}
+
+/** Which sign-in the token belongs to: kept across refreshes, new on every sign-in. */
+export function tokenSessionId(token: string | null | undefined): string | null {
+  const id = claimsOf(token)?.session_id;
+  return typeof id === 'string' ? id : null;
 }
 
 /** True when the token holds an `amr` entry of one of `methods` inside `windowSeconds`. */

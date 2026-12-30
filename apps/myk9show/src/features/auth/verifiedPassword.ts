@@ -12,7 +12,8 @@ import type { AuthFailure } from '@/lib/authErrorCopy';
 const LINK_WINDOW_MS = 15 * 60 * 1000;
 
 export interface VerifiedLink {
-  confirmedUserId?: string | undefined;
+  /** The sign-in the link created (the token's `session_id`). */
+  verifiedSessionId?: string | undefined;
   /** `Date.now()` when the callback verified the link. */
   verifiedAt?: number | undefined;
 }

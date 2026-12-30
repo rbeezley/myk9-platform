@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { tokenSessionId } from '@/features/step-up/stepUpToken';
 import { useNavigate, useSearchParams, Link } from 'react-router-dom';
 import { AlertTriangle } from 'lucide-react';
 import { Skeleton } from '@/components/common/SkeletonLoaders';
@@ -73,8 +74,11 @@ const AuthCallbackPage = () => {
         // redirectTarget would sign them in once and strand them — they could
         // never sign in again after that session expired, despite the
         // invitation email telling them to choose a password.
-        // The password screens act only for the account this link verified.
-        const state = { confirmedUserId: data.user?.id, verifiedAt: Date.now() };
+        // The password screens act only for the sign-in this link just created.
+        const state = {
+          verifiedSessionId: tokenSessionId(data.session?.access_token) ?? undefined,
+          verifiedAt: Date.now(),
+        };
         if (params.type === 'recovery' || params.type === 'invite') {
           navigate('/reset-password', { replace: true, state });
         } else if (params.type === 'signup') {

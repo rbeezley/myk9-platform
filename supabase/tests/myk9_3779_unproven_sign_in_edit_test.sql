@@ -175,6 +175,29 @@ BEGIN
 END;
 $$;
 
+-- person_edit_allowed() is callable through the API with any arguments, so its answer must
+-- not depend on an account's state unless the arguments are the stored person row. Caller:
+-- the unapproved-club secretary, who may not edit d03 (unconfirmed, tied to nobody).
+DO $$
+DECLARE
+  me uuid := '00000000-0000-0000-0000-000037790e02';
+  other_person uuid := '00000000-0000-0000-0000-000037790d03';
+  other_account uuid := '00000000-0000-0000-0000-000037790f03';
+BEGIN
+  IF public.person_edit_allowed(other_person, other_account, me, NULL) THEN
+    RAISE EXCEPTION 'FAIL a forged creator revealed that an account is unconfirmed';
+  END IF;
+  IF public.person_edit_allowed('00000000-0000-0000-0000-000037790d02', other_account, me, NULL) THEN
+    RAISE EXCEPTION 'FAIL another account paired with the caller''s person revealed its state';
+  END IF;
+  -- Positive control: the caller's own stored row still answers yes.
+  IF NOT public.person_edit_allowed('00000000-0000-0000-0000-000037790d02',
+       '00000000-0000-0000-0000-000037790f02', me, NULL) THEN
+    RAISE EXCEPTION 'FAIL the stored row of the caller''s own mail-in was refused';
+  END IF;
+END;
+$$;
+
 -- Signed in once (confirmation not required by the project's settings) counts as proven.
 RESET ROLE;
 UPDATE auth.users SET last_sign_in_at = now() WHERE id = '00000000-0000-0000-0000-000037790f01';

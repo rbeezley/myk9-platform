@@ -41,6 +41,36 @@ REVOKE ALL ON FUNCTION private.person_sign_in_is_proven(uuid) FROM PUBLIC, anon;
 -- people_select evaluates it as the querying role.
 GRANT EXECUTE ON FUNCTION private.person_sign_in_is_proven(uuid) TO authenticated, service_role;
 
+-- person_edit_allowed() is callable through the API with any arguments. This answers true
+-- only when all four are the stored row's, so it says nothing about an account the caller
+-- pairs with something else.
+CREATE OR REPLACE FUNCTION private.person_row_sign_in_is_unproven(
+  p_person_id uuid,
+  p_auth_user_id uuid,
+  p_created_by uuid,
+  p_created_from_show_id uuid
+)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path TO ''
+AS $function$
+  SELECT EXISTS (
+    SELECT 1
+    FROM public.people p
+    WHERE p.id = p_person_id
+      AND p.auth_user_id = p_auth_user_id
+      AND p.created_by IS NOT DISTINCT FROM p_created_by
+      AND p.created_from_show_id IS NOT DISTINCT FROM p_created_from_show_id
+      AND NOT private.person_sign_in_is_proven(p.auth_user_id)
+  );
+$function$;
+
+-- Only person_edit_allowed(), which runs as the owner, calls it.
+REVOKE ALL ON FUNCTION private.person_row_sign_in_is_unproven(uuid, uuid, uuid, uuid)
+  FROM PUBLIC, anon, authenticated;
+
 CREATE OR REPLACE FUNCTION public.person_edit_allowed(
   p_person_id uuid,
   p_auth_user_id uuid,
@@ -57,7 +87,12 @@ AS $function$
     (p_auth_user_id IS NOT NULL AND p_auth_user_id = (SELECT auth.uid()))
     OR (SELECT public.is_site_admin())
     OR (
-      (p_auth_user_id IS NULL OR NOT private.person_sign_in_is_proven(p_auth_user_id))
+      (
+        p_auth_user_id IS NULL
+        OR private.person_row_sign_in_is_unproven(
+          p_person_id, p_auth_user_id, p_created_by, p_created_from_show_id
+        )
+      )
       AND (
         public.can_manage_show_person(p_person_id)
         OR (

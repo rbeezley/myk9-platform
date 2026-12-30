@@ -62,14 +62,14 @@ describe('AuthCallbackPage', () => {
     });
 
     it('carries the return target to the password screen', async () => {
-      mockVerifyOtp.mockResolvedValue({ data: { user: {} }, error: null });
+      mockVerifyOtp.mockResolvedValue({ data: { user: { id: 'u1' } }, error: null });
       renderWithRouter(
         '?token_hash=abc&type=signup&redirectTo=%2F%3Fonboarding%3Dtrue%23get-started'
       );
       await waitFor(() =>
         expect(mockNavigate).toHaveBeenCalledWith(
           '/set-password?redirectTo=%2F%3Fonboarding%3Dtrue%23get-started',
-          { replace: true, state: { confirmedUserId: undefined, verifiedAt: expect.any(Number) } }
+          { replace: true, state: { confirmedUserId: 'u1', verifiedAt: expect.any(Number) } }
         )
       );
     });

@@ -84,14 +84,15 @@ describe('ResetPasswordPage', () => {
     expect(await screen.findByText('Password Updated')).toBeVisible();
   });
 
-  // Two people on one computer: a second sign-in cannot redirect the write.
-  it('still writes to the verified account after another account signs in', async () => {
+  // Two people on one computer: whoever uses the first one's form must not change it.
+  it('changes nothing once another account has signed in', async () => {
     resetPage();
     await screen.findByLabelText('New password');
     mockGetSession.mockResolvedValue(sessionOf('u2'));
     await fillAndUpdate();
 
-    expect(mockSetPassword).toHaveBeenCalledWith('u1-token', 'newpassword123');
+    await expectExpired('Request new reset link');
+    expect(mockSetPassword).not.toHaveBeenCalled();
   });
 
   it('offers a new link when the form sat too long', async () => {
@@ -171,15 +172,18 @@ describe('ResetPasswordPage', () => {
       await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('/shows/1', { replace: true }));
     });
 
-    // Someone else signed in while she typed: do not drop her into their account.
-    it('does not continue into the app when another account is now signed in', async () => {
+    // Someone else signed in while it was saving: do not drop her into their account.
+    it('does not continue into the app when the account changed during the save', async () => {
       const user = userEvent.setup();
+      mockSetPassword.mockImplementation(async () => {
+        mockGetSession.mockResolvedValue(sessionOf('u2'));
+      });
       open();
       await user.type(await screen.findByLabelText('Password'), 'a-long-password');
-      mockGetSession.mockResolvedValue(sessionOf('u2'));
       await user.click(screen.getByRole('button', { name: 'Save password' }));
 
       expect(await screen.findByText(/a different account is now signed in/i)).toBeVisible();
+      expect(mockSetPassword).toHaveBeenCalledWith('u1-token', 'a-long-password');
       expect(mockNavigate).not.toHaveBeenCalled();
     });
 

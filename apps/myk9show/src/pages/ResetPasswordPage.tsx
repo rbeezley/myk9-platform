@@ -13,6 +13,19 @@ import { getSignInReturnTo } from './SignInPage.helpers';
 
 const PASSWORD_RULE_ID = 'password-rule';
 
+/**
+ * The verified account's token, only while that account is still the one signed in. Asked
+ * on opening and before saving. The save itself uses the returned token, never the shared
+ * session, so a sign-in that lands after this check cannot redirect it.
+ */
+async function verifiedToken(confirmedUserId: string | undefined) {
+  const { data } = await supabase.auth.getSession();
+  const session = data.session;
+  return confirmedUserId !== undefined && session?.user.id === confirmedUserId
+    ? session.access_token
+    : null;
+}
+
 interface ResetPasswordPageProps {
   /** `/set-password`: a just-confirmed sign-up choosing its first password (MYK9-3770). */
   newAccount?: boolean;
@@ -42,13 +55,9 @@ const ResetPasswordPage = ({ newAccount = false }: ResetPasswordPageProps) => {
   const { shown, fail } = useSubmitFieldErrors(errors);
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      const verified =
-        confirmedUserId !== undefined &&
-        session?.user.id === confirmedUserId &&
-        isLinkStillOpen({ verifiedAt });
-      setToken(verified ? session.access_token : null);
-    });
+    verifiedToken(confirmedUserId).then(found =>
+      setToken(isLinkStillOpen({ verifiedAt }) ? found : null)
+    );
   }, [confirmedUserId, verifiedAt]);
 
   if (token === undefined) {
@@ -111,14 +120,13 @@ const ResetPasswordPage = ({ newAccount = false }: ResetPasswordPageProps) => {
 
     if (fail()) return;
 
-    // Sat too long: the next step is a new link, not a password prompt.
-    if (!isLinkStillOpen(link)) {
-      setToken(null);
-      return;
-    }
-
     setLoading(true);
     try {
+      // Sat too long, or someone else signed in: a new link, not a password change.
+      if (!isLinkStillOpen(link) || (await verifiedToken(confirmedUserId)) === null) {
+        setToken(null);
+        return;
+      }
       await setVerifiedPassword(token, password);
       // Another tab may have signed someone else in: never carry her into their account.
       const { data } = await supabase.auth.getSession();

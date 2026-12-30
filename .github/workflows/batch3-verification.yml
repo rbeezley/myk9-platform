@@ -2,8 +2,14 @@ name: Isolated scoring and paperwork verification
 
 on:
   workflow_dispatch:
-  # Run every PR: save-path dependencies extend beyond the scoring pages.
+  # Run every PR: save-path dependencies extend beyond the scoring pages. The `proof`
+  # job is a required check on `main` (MYK9-3773), so never add a paths filter or a job
+  # `if:` here: a skipped required check counts as passed.
+  # scripts/qa/required-checks.test.ts pins this.
   pull_request:
+  # A required check must also report on a merge-queue commit (MYK9-2239).
+  merge_group:
+    types: [checks_requested]
 
 permissions:
   contents: read

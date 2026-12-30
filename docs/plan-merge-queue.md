@@ -76,7 +76,7 @@ In the `main-required-checks` ruleset (id `17085332`), add the rule **Require me
 
 Then set the repository variable **`MERGE_QUEUE_ENABLED` = `true`** (Settings → Secrets and variables → Actions → Variables), which switches on the merge-queue step of the Queue verdict job (the job itself runs on every `main` push since MYK9-2588).
 
-Required status checks stay as they are (`Quality Checks`, `Test`, `A11y smoke`, `E2E PR Smoke`, `Review gate`). Leave **Require branches to be up to date** off: the queue does that job. Bypass actors stay as they are.
+Required status checks stay as they are (`Quality Checks`, `Test`, `Build`, `A11y smoke`, `E2E PR Smoke`, `proof`, `Review gate`). Leave **Require branches to be up to date** off: the queue does that job. Bypass actors stay as they are.
 
 API form, for reference:
 

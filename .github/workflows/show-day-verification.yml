@@ -30,6 +30,8 @@ concurrency:
 
 jobs:
   proof:
+    # Not `proof`: that check name is batch3's required check on `main` (MYK9-3773).
+    name: Show-day proof
     if: github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 200

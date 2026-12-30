@@ -223,6 +223,7 @@ const launchCriticalSqlTests = [
   'myk9_3059_waitlist_limit_and_close_test.sql',
   'myk9_3355_show_total_entry_limit_test.sql',
   'myk9_3672_trial_entry_limit_test.sql',
+  'myk9_3755_fill_class_rule_fields_test.sql',
   'myk9_3368_public_show_fullness_test.sql',
   'myk9_3077_manager_waitlist_state_test.sql',
   'sign_in_email_invariant_test.sql',

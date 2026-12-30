@@ -172,11 +172,9 @@ const ResultsPage: React.FC<PageProps> = ({
             </div>
           ))}
         </dl>
-        {rows.length === 0 ? (
-          <p className="catalog-empty">No results for this class.</p>
-        ) : (
-          rows.map(entry => <DogBlock key={entry.id} entry={entry} />)
-        )}
+        {rows.map(entry => (
+          <DogBlock key={entry.id} entry={entry} />
+        ))}
       </div>
       {/* The judge initials every page of the marked catalog (AKC Ch.3 §37). */}
       <footer className="akc-foot">
@@ -198,7 +196,8 @@ const ResultsPage: React.FC<PageProps> = ({
  * The AKC results catalog (MYK9-3646), a copy of the AKC-provided layout in
  * docs/mySWT/result_catalog.png: each class starts a page, every page repeats
  * the class header and ends with the judge's initials line, and pages are
- * numbered across the whole report.
+ * numbered across the whole report. A class with no dog to list prints no page
+ * (MYK9-3784), as in the AKC XML submission.
  */
 export const AkcResultsPages: React.FC<{
   classes: AkcMarkedCatalogClassData[];
@@ -209,11 +208,20 @@ export const AkcResultsPages: React.FC<{
   const pages: Array<Pick<PageProps, 'data' | 'counts' | 'rows'>> = [];
   for (const data of classes) {
     const rows = catalogRows(data.entries);
+    if (rows.length === 0) continue;
     const counts = countCatalogClass(rows);
     // The notice prints once, on the report's first page.
     for (const pageRows of paginateAkcDogs(rows, notice !== undefined && pages.length === 0)) {
       pages.push({ data, counts, rows: pageRows });
     }
+  }
+
+  if (pages.length === 0) {
+    return (
+      <div className="report-page">
+        <p className="catalog-empty">No results found.</p>
+      </div>
+    );
   }
 
   return (

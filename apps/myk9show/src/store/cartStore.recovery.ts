@@ -1,5 +1,6 @@
 import { currentCalendarDate } from '@/features/_shared/isDayOfShowEntry';
 import { isEarlyDiscountOver } from '@/features/_shared/earlyDiscountPrice';
+import { RECOVERABLE_ENTRY_STATUSES } from '@/features/payments/cartEntryStatuses';
 import { getTrialTimezone } from '@/features/registries';
 import { supabase } from '@/lib/supabase';
 import { logger } from '@/services/LoggingService';
@@ -50,14 +51,6 @@ const firstTrialTimezone = (trials: ShowTrialZoneRow[] | null | undefined): stri
   });
   return first?.timezone ?? null;
 };
-
-export const RECOVERABLE_ENTRY_STATUSES = [
-  'pending',
-  'submitted',
-  'pending-payment',
-  'confirmed',
-  'moved',
-] as const;
 
 const parseFeeDollars = (value: number | string | null): number | null => {
   if (value == null) return null;

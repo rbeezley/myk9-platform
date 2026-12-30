@@ -113,13 +113,12 @@ describe('stripe-webhook entry_payment_request branch', () => {
     expect(source).not.toContain('await resolvePaidWaitlistOffers(paidIds, session.id)');
   });
 
-  it('fails paid expired waitlist claims closed when a replacement offer exists', () => {
-    expect(source).toContain('paidExpiredClaimHasReplacementOffer(patch.id, session.id)');
-    expect(source).toContain(".eq('promoted_entry_id', entryId)");
-    expect(source).toContain(".eq('status', 'offered')");
-    expect(source).toContain(".neq('promoted_entry_id', entryId)");
-    expect(source).toContain('left the expired entry');
-    expect(source).toContain('double-selling the spot');
+  it('leaves a paid expired waitlist claim to the one database decision', () => {
+    // MYK9-3746: the webhook never stamps an expired entry itself (behaviour: SQL test
+    // myk9_3746_revive_expired_offer_test.sql).
+    expect(source).toContain("rpc('revive_expired_waitlist_claim'");
+    expect(source).toContain('if (revived) updatedEntryIds.push(patch.id);');
+    expect(source).not.toContain(".eq('entry_status', 'promotion-expired')");
   });
 
   it('re-reads no-op patch ids so races become invalid refund candidates', () => {

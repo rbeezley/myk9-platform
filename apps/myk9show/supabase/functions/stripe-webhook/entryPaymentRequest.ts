@@ -33,7 +33,7 @@ import { paymentLinkReceiptGate, readLinkCustomerRowId } from './cartReceipts.ts
 import { loadPaymentReconciliationEntries } from './payFinishPaymentLine.ts';
 import {
   stampWithdrawalSnapshot,
-  paidExpiredClaimHasReplacementOffer,
+  reviveExpiredWaitlistClaim,
   loadEntryPaymentLineItemFees,
   rereadNoOpPatchEntries,
 } from './paidEntryHelpers.ts';
@@ -190,8 +190,13 @@ export async function handleEntryPaymentRequestCompleted(session: Stripe.Checkou
   const inactiveEntryStatusFilter = `(${[...INACTIVE_ENTRY_STATUSES].join(',')})`;
   for (const patch of result.patches) {
     if (patch.allowExpiredPromotionClaim) {
-      const collided = await paidExpiredClaimHasReplacementOffer(patch.id, session.id);
-      if (collided) continue;
+      const revived = await reviveExpiredWaitlistClaim(
+        patch.id,
+        patch.stripe_payment_intent_id,
+        session.id
+      );
+      if (revived) updatedEntryIds.push(patch.id);
+      continue;
     }
 
     const update: Record<string, unknown> = {
@@ -205,7 +210,7 @@ export async function handleEntryPaymentRequestCompleted(session: Stripe.Checkou
     ) {
       update.entry_status = patch.entry_status;
     }
-    let updateQuery = supabase
+    const { data: updatedRows, error } = await supabase
       .from('entries')
       .update(update)
       .eq('id', patch.id)
@@ -213,12 +218,9 @@ export async function handleEntryPaymentRequestCompleted(session: Stripe.Checkou
       // MYK9-3114: an entry deleted after the pre-read (its show deleted while
       // this link was open) is never stamped paid; the no-op re-read below
       // treats it as invalid and its share of the charge is refunded.
-      .is('deleted_at', null);
-    updateQuery = patch.allowExpiredPromotionClaim
-      ? updateQuery.eq('entry_status', 'promotion-expired')
-      : updateQuery.not('entry_status', 'in', inactiveEntryStatusFilter);
-
-    const { data: updatedRows, error } = await updateQuery.select('id');
+      .is('deleted_at', null)
+      .not('entry_status', 'in', inactiveEntryStatusFilter)
+      .select('id');
     if (error) {
       console.error(`Failed to mark entry ${patch.id} paid:`, error);
       await alertAdmin(

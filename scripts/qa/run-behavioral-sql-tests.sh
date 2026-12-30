@@ -261,6 +261,7 @@ TEST_FILES=(
   "$TEST_DIR/myk9_1000_count_live_waitlist_entries_test.sql"
   "$TEST_DIR/myk9_2080_count_paperwork_prints_test.sql"
   "$TEST_DIR/myk9_1001_waitlist_offer_withdrawn_test.sql"
+  "$TEST_DIR/myk9_3746_revive_expired_offer_test.sql"
   "$TEST_DIR/myk9_1002_waitlist_offer_message_deadline_test.sql"
   "$TEST_DIR/myk9_1988_waitlist_offer_refills_spot_test.sql"
   "$TEST_DIR/myk9_997_platform_income_club_funded_refunds_test.sql"

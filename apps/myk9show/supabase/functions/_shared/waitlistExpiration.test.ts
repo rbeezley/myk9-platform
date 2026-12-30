@@ -15,7 +15,7 @@ interface MockResult {
 
 interface MockCall {
   table: string;
-  action: 'select' | 'update' | null;
+  action: 'select' | 'update' | 'rpc' | null;
   select: string | null;
   update: Record<string, unknown> | null;
   filters: Array<[string, unknown]>;
@@ -31,6 +31,18 @@ function createSupabaseMock(results: MockResult[]): {
   const queue = [...results];
 
   const supabase = {
+    rpc(fn: string, args: Record<string, unknown>) {
+      calls.push({
+        table: fn,
+        action: 'rpc',
+        select: null,
+        update: args,
+        filters: [],
+        overlaps: [],
+        maybeSingle: false,
+      });
+      return Promise.resolve(queue.shift() ?? { data: 'closed', error: null });
+    },
     from(table: string) {
       const call: MockCall = {
         table,
@@ -55,10 +67,6 @@ function createSupabaseMock(results: MockResult[]): {
           return chain;
         },
         eq(column: string, value: unknown) {
-          call.filters.push([column, value]);
-          return chain;
-        },
-        in(column: string, value: unknown[]) {
           call.filters.push([column, value]);
           return chain;
         },
@@ -165,48 +173,18 @@ describe('expireWaitlistOffer', () => {
     expect(stripe.checkout.sessions.expire).not.toHaveBeenCalled();
   });
 
-  it('can preserve a user-declined terminal state while using the shared Stripe expiry sequence', async () => {
-    const { supabase, calls } = createSupabaseMock([
-      { data: [], error: null },
-      { data: [{ id: 'entry-1' }], error: null },
-      { data: null, error: null },
-    ]);
-    const stripe = createStripeMock({ status: 'open', payment_status: 'unpaid' });
+  // MYK9-3746: one database call ends the entry and the offer row (behaviour: SQL test
+  // myk9_3746_revive_expired_offer_test.sql).
+  it.each([
+    ['declined', { data: 'closed', error: null }, 'expired'],
+    ['expired', { data: 'closed', error: null }, 'expired'],
+    ['expired', { data: 'paid', error: null }, 'paid'],
+    ['expired', { data: null, error: { message: 'database unavailable' } }, 'error'],
+    ['expired', { data: null, error: null }, 'error'],
+  ] as const)('closes a %s offer in one call answering %j', async (terminalStatus, reply, want) => {
+    const { supabase, calls } = createSupabaseMock([{ data: [], error: null }, reply]);
 
     const result = await expireWaitlistOffer({
-      supabase,
-      stripe,
-      offer: { id: 'wl-1', promoted_entry_id: 'entry-1' },
-      nowIso: '2026-06-21T12:00:00.000Z',
-      terminalStatus: 'declined',
-    });
-
-    expect(result).toBe('expired');
-    // MYK9-3739: the exhibitor gave up the spot, so nothing is left for the secretary to review.
-    expect(calls[1]).toMatchObject({
-      table: 'entries',
-      update: { entry_status: 'not_accepted' },
-    });
-    expect(calls.at(-1)).toMatchObject({
-      table: 'waitlist_entries',
-      update: { status: 'declined', updated_at: '2026-06-21T12:00:00.000Z' },
-    });
-  });
-
-  // MYK9-3739: the expiry cron can end the entry 'promotion-expired' just before a decline
-  // near the deadline does. The decline must still win, or a 'declined' offer keeps a
-  // reviewable entry that a late payment can revive.
-  it.each([
-    ['declined', ['pending-payment', 'promotion-expired'], 'not_accepted'],
-    ['expired', ['pending-payment'], 'promotion-expired'],
-  ] as const)('a %s offer closes an unpaid entry in %j', async (terminalStatus, from, to) => {
-    const { supabase, calls } = createSupabaseMock([
-      { data: [], error: null },
-      { data: [{ id: 'entry-1' }], error: null },
-      { data: null, error: null },
-    ]);
-
-    await expireWaitlistOffer({
       supabase,
       stripe: null,
       offer: { id: 'wl-1', promoted_entry_id: 'entry-1' },
@@ -214,11 +192,9 @@ describe('expireWaitlistOffer', () => {
       terminalStatus,
     });
 
-    expect(calls[1]).toMatchObject({ table: 'entries', update: { entry_status: to } });
-    expect(calls[1]!.filters).toEqual([
-      ['id', 'entry-1'],
-      ['entry_status', from],
-      ['payment_status', 'pending'],
+    expect(result).toBe(want);
+    expect(calls.slice(1).map(call => [call.table, call.update])).toEqual([
+      ['close_waitlist_offer', { p_waitlist_entry_id: 'wl-1', p_terminal_status: terminalStatus }],
     ]);
   });
 
@@ -226,8 +202,7 @@ describe('expireWaitlistOffer', () => {
     const { supabase, calls } = createSupabaseMock([
       { data: [{ id: 'link-1', stripe_checkout_session_id: 'cs_1' }], error: null },
       { data: null, error: null },
-      { data: [{ id: 'entry-1' }], error: null },
-      { data: null, error: null },
+      { data: 'closed', error: null },
     ]);
     const stripe = createStripeMock({ status: 'open', payment_status: 'unpaid' });
 
@@ -247,8 +222,11 @@ describe('expireWaitlistOffer', () => {
         'update',
         { status: 'expired', updated_at: '2026-06-21T12:00:00.000Z' },
       ],
-      ['entries', 'update', { entry_status: 'promotion-expired' }],
-      ['waitlist_entries', 'update', { status: 'expired', updated_at: '2026-06-21T12:00:00.000Z' }],
+      [
+        'close_waitlist_offer',
+        'rpc',
+        { p_waitlist_entry_id: 'wl-1', p_terminal_status: 'expired' },
+      ],
     ]);
   });
 
@@ -274,8 +252,7 @@ describe('expireWaitlistOffer', () => {
     const { supabase, calls } = createSupabaseMock([
       { data: [{ id: 'link-1', stripe_checkout_session_id: 'cs_failed_async' }], error: null },
       { data: null, error: null },
-      { data: [{ id: 'entry-1' }], error: null },
-      { data: null, error: null },
+      { data: 'closed', error: null },
     ]);
     const stripe = createStripeMock({ status: 'complete', payment_status: 'unpaid' });
 
@@ -295,8 +272,11 @@ describe('expireWaitlistOffer', () => {
         'update',
         { status: 'expired', updated_at: '2026-06-21T12:00:00.000Z' },
       ],
-      ['entries', 'update', { entry_status: 'promotion-expired' }],
-      ['waitlist_entries', 'update', { status: 'expired', updated_at: '2026-06-21T12:00:00.000Z' }],
+      [
+        'close_waitlist_offer',
+        'rpc',
+        { p_waitlist_entry_id: 'wl-1', p_terminal_status: 'expired' },
+      ],
     ]);
   });
 });

@@ -7,57 +7,11 @@
  * like every other paid-got-nothing case.
  */
 import { describe, expect, it } from 'vitest';
-import { decideExpiredPromotionClaim, reconcileEntryPaymentRequest } from './entryPaymentReconcile';
+import { reconcileEntryPaymentRequest } from './entryPaymentReconcile';
 import { reconcileEntryPaymentUpdateOutcome } from './entryPaymentUpdateReconcile';
 
-describe('decideExpiredPromotionClaim', () => {
-  it('revives a claim on an offer that expired, as today', () => {
-    expect(
-      decideExpiredPromotionClaim({ linkedOfferStatus: 'expired', replacementOffer: 'none' })
-    ).toBe('revive');
-  });
-
-  it('never revives a claim on an offer the club withdrew, whatever else is true', () => {
-    for (const replacementOffer of ['none', 'exists', 'unreadable', 'not_checked'] as const) {
-      expect(
-        decideExpiredPromotionClaim({ linkedOfferStatus: 'withdrawn', replacementOffer })
-      ).toBe('offer_withdrawn');
-    }
-  });
-
-  it('keeps the old rule for a row declined before MYK9-3739 (still promotion-expired)', () => {
-    expect(
-      decideExpiredPromotionClaim({ linkedOfferStatus: 'declined', replacementOffer: 'none' })
-    ).toBe('revive');
-    expect(
-      decideExpiredPromotionClaim({ linkedOfferStatus: 'declined', replacementOffer: 'exists' })
-    ).toBe('replacement_offer');
-  });
-
-  it('keeps the existing fail-closed answers', () => {
-    expect(
-      decideExpiredPromotionClaim({ linkedOfferStatus: 'expired', replacementOffer: 'exists' })
-    ).toBe('replacement_offer');
-    expect(
-      decideExpiredPromotionClaim({ linkedOfferStatus: 'unreadable', replacementOffer: 'none' })
-    ).toBe('unverified');
-    expect(decideExpiredPromotionClaim({ linkedOfferStatus: null, replacementOffer: 'none' })).toBe(
-      'unverified'
-    );
-    expect(
-      decideExpiredPromotionClaim({ linkedOfferStatus: 'expired', replacementOffer: 'unreadable' })
-    ).toBe('unverified');
-  });
-
-  it('needs the replacement-offer check before it can revive', () => {
-    expect(
-      decideExpiredPromotionClaim({ linkedOfferStatus: 'expired', replacementOffer: 'not_checked' })
-    ).toBe('check_replacement');
-  });
-});
-
-describe('a late payment on a withdrawn or declined offer goes to the refund queue', () => {
-  // Both end the entry 'not_accepted' (MYK9-3736, MYK9-3739) and expire the payment link; a
+describe('a late payment on a withdrawn offer goes to the refund queue', () => {
+  // The withdrawal ends the entry 'not_accepted' (MYK9-3736) and expires the payment link; a
   // checkout that completes anyway finds the link 'expired', or still 'open' if it raced that step.
   it.each(['expired', 'open'])(
     'never stamps the entry and owes its fee back for approval (link %s)',

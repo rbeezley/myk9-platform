@@ -179,4 +179,43 @@ describe('ResetPasswordPage', () => {
     );
     expect(await screen.findByText(/password updated/i)).toBeInTheDocument();
   });
+
+  // MYK9-3770: the screen a just-confirmed sign-up lands on.
+  describe('new account', () => {
+    const open = () =>
+      render(
+        <MemoryRouter initialEntries={['/set-password?redirectTo=%2Fshows%2F1']}>
+          <ResetPasswordPage newAccount />
+        </MemoryRouter>
+      );
+
+    it('saves the one password field and goes on to where sign-up was headed', async () => {
+      mockGetSession.mockResolvedValue(recoverySession);
+      mockUpdateUser.mockResolvedValue({ error: null });
+      const user = userEvent.setup();
+      open();
+
+      expect(await screen.findByRole('heading', { name: 'Choose your password' })).toBeVisible();
+      expect(screen.queryByLabelText(/confirm password/i)).not.toBeInTheDocument();
+      await user.type(screen.getByLabelText('Password'), 'a-long-password');
+      await user.click(screen.getByRole('button', { name: 'Save password' }));
+
+      expect(mockUpdateUser).toHaveBeenCalledWith({ password: 'a-long-password' });
+      await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('/shows/1', { replace: true }));
+    });
+
+    // An older signed-in session must not be able to set a password without proof.
+    it('asks for a new link when the session did not just come from an email', async () => {
+      mockGetSession.mockResolvedValue({
+        data: { session: { access_token: testJwt('u1', 3600, 'link', 'otp'), user: { id: 'u1' } } },
+      });
+      open();
+
+      expect(await screen.findByRole('link', { name: 'Email me a link' })).toHaveAttribute(
+        'href',
+        '/forgot-password'
+      );
+      expect(screen.queryByLabelText('Password')).not.toBeInTheDocument();
+    });
+  });
 });

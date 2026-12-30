@@ -29,6 +29,14 @@ const AuthCallbackPage = () => {
     () => (searchParams.has('redirectTo') || searchParams.has('returnTo') ? redirectTarget : null),
     [redirectTarget, searchParams]
   );
+  // MYK9-3770: a confirmed sign-up has no password yet, so it chooses one first.
+  const setPasswordPath = useMemo(
+    () =>
+      searchParams.has('redirectTo') || searchParams.has('returnTo')
+        ? `/set-password?redirectTo=${encodeURIComponent(redirectTarget)}`
+        : '/set-password',
+    [redirectTarget, searchParams]
+  );
   const signInPath = useMemo(
     () =>
       searchParams.has('redirectTo') || searchParams.has('returnTo')
@@ -67,11 +75,13 @@ const AuthCallbackPage = () => {
         // invitation email telling them to choose a password.
         if (params.type === 'recovery' || params.type === 'invite') {
           navigate('/reset-password', { replace: true });
+        } else if (params.type === 'signup') {
+          navigate(setPasswordPath, { replace: true });
         } else {
           navigate(redirectTarget, { replace: true });
         }
       });
-  }, [params, navigate, redirectTarget]);
+  }, [params, navigate, redirectTarget, setPasswordPath]);
 
   // Handle OAuth redirect (no OTP params — session is picked up by onAuthStateChange)
   useEffect(() => {
@@ -131,6 +141,14 @@ const AuthCallbackPage = () => {
                   ? "Enter your email again and we'll send a new confirmation link."
                   : "Enter your email and we'll send you an email to set a password."}
               </p>
+              {params?.type === 'signup' && (
+                <p className="text-sm text-muted-foreground">
+                  Already confirmed but never chose a password?{' '}
+                  <Link to="/forgot-password" className="text-primary hover:underline font-medium">
+                    Get a password link
+                  </Link>
+                </p>
+              )}
             </div>
           )}
           <Link to={signInPath} className="text-primary hover:underline font-medium">

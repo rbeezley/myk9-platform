@@ -49,21 +49,25 @@ describe('AuthCallbackPage', () => {
       expect(document.querySelector('.animate-spin')).toBeNull();
     });
 
-    it('redirects to home on successful signup verification', async () => {
+    // MYK9-3770: a confirmed sign-up has no password yet.
+    it('asks a confirmed sign-up to choose a password', async () => {
       mockVerifyOtp.mockResolvedValue({ data: { user: {} }, error: null });
       renderWithRouter('?token_hash=abc&type=signup');
-      await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('/', { replace: true }));
+      await waitFor(() =>
+        expect(mockNavigate).toHaveBeenCalledWith('/set-password', { replace: true })
+      );
     });
 
-    it('returns to the onboarding form after successful signup verification', async () => {
+    it('carries the return target to the password screen', async () => {
       mockVerifyOtp.mockResolvedValue({ data: { user: {} }, error: null });
       renderWithRouter(
         '?token_hash=abc&type=signup&redirectTo=%2F%3Fonboarding%3Dtrue%23get-started'
       );
       await waitFor(() =>
-        expect(mockNavigate).toHaveBeenCalledWith('/?onboarding=true#get-started', {
-          replace: true,
-        })
+        expect(mockNavigate).toHaveBeenCalledWith(
+          '/set-password?redirectTo=%2F%3Fonboarding%3Dtrue%23get-started',
+          { replace: true }
+        )
       );
     });
 

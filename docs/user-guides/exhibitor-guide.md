@@ -56,8 +56,8 @@ If this is your first time, you'll need an account before entering a show.
 1. Choose **Sign in** at the top of the page. If you already see the sign-in screen, start there.
 2. Choose **Create account** near the top.
 3. Read the Terms of Service and Privacy Policy. If you agree, check the box.
-4. To sign up by email, scroll past Google and Apple. Enter your first and last name, an email address you can open now and a password with at least eight characters. Choose **Create account**.
-5. Open the email called _Confirm your myK9Show email_ and follow the link. If it doesn't arrive, check your spam folder and use **Resend email**.
+4. To sign up by email, scroll past Google and Apple. Enter your first and last name and an email address you can open now. Choose **Create account**. We email you a link.
+5. Open the email called _Confirm your myK9Show email_ and follow the link, then choose a password with at least eight characters. If it doesn't arrive, check your spam folder and use **Resend email**.
 6. Check your profile, add your mailing address and choose **Next**. You can [add your dog](#section-3--add-your-dog) now or later. You'll need at least one dog in your profile before you enter a show.
 
 ![E-03: Sign-up form](../screenshots/E-03.png)

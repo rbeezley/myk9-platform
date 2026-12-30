@@ -1,14 +1,23 @@
 import { PasswordChangeError } from '@/features/step-up/passwordChange';
 import { friendlyAuthError, MIN_PASSWORD_LENGTH, PASSWORD_TOO_SHORT } from '@/lib/authErrorCopy';
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Lock, CheckCircle, AlertTriangle, Eye, EyeOff } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { usePasswordChange } from '@/features/step-up/usePasswordChange';
 import { FieldError, fieldErrorControlProps, useSubmitFieldErrors } from '@/components/forms';
 import { PasswordNonceField } from '@/features/step-up/PasswordNonceField';
+import { isFreshRecoverySession } from '@/features/step-up/stepUpToken';
+import { getSignInReturnTo } from './SignInPage.helpers';
 
-const ResetPasswordPage = () => {
+interface ResetPasswordPageProps {
+  /** `/set-password`: a just-confirmed sign-up choosing its first password (MYK9-3770). */
+  newAccount?: boolean;
+}
+
+const ResetPasswordPage = ({ newAccount = false }: ResetPasswordPageProps) => {
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [loading, setLoading] = useState(false);
@@ -21,14 +30,19 @@ const ResetPasswordPage = () => {
   const passwordChange = usePasswordChange({ acceptRecoverySession: true });
   const errors: Record<string, string> = {};
   if (password.length < MIN_PASSWORD_LENGTH) errors['new-password'] = PASSWORD_TOO_SHORT;
-  else if (password !== confirmPassword) errors['confirm-password'] = 'Passwords do not match.';
+  else if (!newAccount && password !== confirmPassword)
+    errors['confirm-password'] = 'Passwords do not match.';
   const { shown, fail } = useSubmitFieldErrors(errors);
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data: { session } }) => {
-      setSessionValid(!!session);
+      // A new account has no password to confirm with, so only a just-emailed link may
+      // set one here; an older session asks for a new link instead.
+      setSessionValid(
+        newAccount ? isFreshRecoverySession(session?.access_token) : Boolean(session)
+      );
     });
-  }, []);
+  }, [newAccount]);
 
   if (sessionValid === null) {
     return (
@@ -49,10 +63,12 @@ const ResetPasswordPage = () => {
           </div>
           <h2 className="text-2xl font-bold mb-2">Link Expired</h2>
           <p className="text-muted-foreground mb-6">
-            This link has expired. Please request a new password reset.
+            {newAccount
+              ? "To choose your password, we'll email you a new link."
+              : 'This link has expired. Please request a new password reset.'}
           </p>
           <Link to="/forgot-password" className="text-primary hover:underline font-medium">
-            Request new reset link
+            {newAccount ? 'Email me a link' : 'Request new reset link'}
           </Link>
         </div>
       </div>
@@ -87,7 +103,8 @@ const ResetPasswordPage = () => {
     setLoading(true);
     try {
       await passwordChange.submit(password);
-      setSuccess(true);
+      if (newAccount) navigate(getSignInReturnTo(searchParams), { replace: true });
+      else setSuccess(true);
     } catch (err) {
       setError(
         err instanceof PasswordChangeError ? err.message : friendlyAuthError(err, 'changePassword')
@@ -108,12 +125,18 @@ const ResetPasswordPage = () => {
             myK9Show
           </Link>
         </div>
-        <h2 className="text-2xl font-bold mb-2 text-center">Choose a new password</h2>
-        <p className="text-muted-foreground text-center mb-6">Enter your new password below.</p>
+        <h2 className="text-2xl font-bold mb-2 text-center">
+          {newAccount ? 'Choose your password' : 'Choose a new password'}
+        </h2>
+        <p className="text-muted-foreground text-center mb-6">
+          {newAccount
+            ? 'Your email is confirmed. Choose a password to finish your account.'
+            : 'Enter your new password below.'}
+        </p>
         <form onSubmit={handleSubmit} noValidate>
           <div className="mb-4">
             <label className="block mb-1 font-medium" htmlFor="new-password">
-              New password
+              {newAccount ? 'Password' : 'New password'}
             </label>
             <div className="relative">
               <span className="absolute inset-y-0 left-0 flex items-center pl-3 text-gray-400">
@@ -127,49 +150,58 @@ const ResetPasswordPage = () => {
                 className="w-full p-2 pl-10 pr-10 border border-input rounded-md focus:outline-none focus:ring-2 focus:ring-ring bg-background text-foreground"
                 required
                 minLength={MIN_PASSWORD_LENGTH}
+                autoComplete="new-password"
                 {...fieldErrorControlProps('new-password', shown['new-password'])}
               />
               <button
                 type="button"
                 onClick={() => setShowPassword(prev => !prev)}
                 className="absolute inset-y-0 right-0 flex items-center pr-3 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
-                tabIndex={-1}
+                tabIndex={newAccount ? 0 : -1}
                 aria-label={showPassword ? 'Hide password' : 'Show password'}
               >
                 {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
               </button>
             </div>
             <FieldError field="new-password" message={shown['new-password']} />
+            {newAccount && (
+              <p className="mt-1 text-sm text-foreground">
+                At least {MIN_PASSWORD_LENGTH} characters
+              </p>
+            )}
           </div>
-          <div className="mb-6">
-            <label className="block mb-1 font-medium" htmlFor="confirm-password">
-              Confirm password
-            </label>
-            <div className="relative">
-              <span className="absolute inset-y-0 left-0 flex items-center pl-3 text-gray-400">
-                <Lock size={18} />
-              </span>
-              <input
-                type={showConfirmPassword ? 'text' : 'password'}
-                id="confirm-password"
-                value={confirmPassword}
-                onChange={e => setConfirmPassword(e.target.value)}
-                className="w-full p-2 pl-10 pr-10 border border-input rounded-md focus:outline-none focus:ring-2 focus:ring-ring bg-background text-foreground"
-                required
-                {...fieldErrorControlProps('confirm-password', shown['confirm-password'])}
-              />
-              <button
-                type="button"
-                onClick={() => setShowConfirmPassword(prev => !prev)}
-                className="absolute inset-y-0 right-0 flex items-center pr-3 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
-                tabIndex={-1}
-                aria-label={showConfirmPassword ? 'Hide password' : 'Show password'}
-              >
-                {showConfirmPassword ? <EyeOff size={18} /> : <Eye size={18} />}
-              </button>
+          {/* One field for a new account, as sign-up had (MYK9-1799). */}
+          {!newAccount && (
+            <div className="mb-6">
+              <label className="block mb-1 font-medium" htmlFor="confirm-password">
+                Confirm password
+              </label>
+              <div className="relative">
+                <span className="absolute inset-y-0 left-0 flex items-center pl-3 text-gray-400">
+                  <Lock size={18} />
+                </span>
+                <input
+                  type={showConfirmPassword ? 'text' : 'password'}
+                  id="confirm-password"
+                  value={confirmPassword}
+                  onChange={e => setConfirmPassword(e.target.value)}
+                  className="w-full p-2 pl-10 pr-10 border border-input rounded-md focus:outline-none focus:ring-2 focus:ring-ring bg-background text-foreground"
+                  required
+                  {...fieldErrorControlProps('confirm-password', shown['confirm-password'])}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowConfirmPassword(prev => !prev)}
+                  className="absolute inset-y-0 right-0 flex items-center pr-3 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
+                  tabIndex={-1}
+                  aria-label={showConfirmPassword ? 'Hide password' : 'Show password'}
+                >
+                  {showConfirmPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                </button>
+              </div>
+              <FieldError field="confirm-password" message={shown['confirm-password']} />
             </div>
-            <FieldError field="confirm-password" message={shown['confirm-password']} />
-          </div>
+          )}
           {passwordChange.needsCode && (
             <div className="mb-4">
               <PasswordNonceField value={passwordChange.code} onChange={passwordChange.setCode} />
@@ -181,7 +213,7 @@ const ResetPasswordPage = () => {
             disabled={loading}
             className="w-full bg-primary text-primary-foreground py-2 px-4 rounded-md hover:bg-primary/90 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
           >
-            {loading ? 'Updating...' : 'Update Password'}
+            {loading ? 'Saving...' : newAccount ? 'Save password' : 'Update Password'}
           </button>
         </form>
       </div>

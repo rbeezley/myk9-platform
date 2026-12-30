@@ -264,9 +264,8 @@ describe('AuthContext routes and auth methods', () => {
       {
         label: 'Sign Up',
         configure: (spy: ReturnType<typeof vi.fn>) => ({ signUp: spy }),
-        invoke: (auth: ReturnType<typeof useAuthContext>) =>
-          auth.signUp('new@example.com', 'password123'),
-        expected: ['new@example.com', 'password123'],
+        invoke: (auth: ReturnType<typeof useAuthContext>) => auth.signUp('new@example.com'),
+        expected: ['new@example.com'],
       },
       {
         label: 'Sign Out',

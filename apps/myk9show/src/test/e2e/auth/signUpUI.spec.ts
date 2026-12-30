@@ -57,23 +57,11 @@ test.describe('Sign-up page — initial state', () => {
   });
 });
 
-test.describe('Sign-up form — one password field', () => {
-  test('asks for the password once and lets her read back what she typed (MYK9-1799)', async ({
-    page,
-  }) => {
+test.describe('Sign-up form — no password yet', () => {
+  test('asks for no password before the email is confirmed (MYK9-3770)', async ({ page }) => {
     await gotoSignUp(page);
 
-    await expect(page.getByLabel('Confirm password')).toHaveCount(0);
-    const password = page.getByLabel('Password', { exact: true });
-    await password.fill('StrongPass99!');
-    await expect(password).toHaveAttribute('type', 'password');
-
-    await page.getByRole('button', { name: 'Show password' }).click();
-    await expect(password).toHaveAttribute('type', 'text');
-    await expect(password).toHaveValue('StrongPass99!');
-
-    await page.getByRole('button', { name: 'Hide password' }).click();
-    await expect(password).toHaveAttribute('type', 'password');
+    await expect(page.locator('input[type="password"]')).toHaveCount(0);
   });
 });
 
@@ -109,7 +97,6 @@ test.describe('Sign-up form — happy path', () => {
     await page.getByRole('textbox', { name: 'First name' }).fill('E2E');
     await page.getByRole('textbox', { name: 'Last name' }).fill('Tester');
     await page.getByRole('textbox', { name: 'Email address' }).fill(email);
-    await page.getByRole('textbox', { name: 'Password', exact: true }).fill('Wr9xK!mP2qL7');
     await page
       .getByRole('checkbox', { name: 'I agree to the Terms of Service and Privacy Policy' })
       .check();

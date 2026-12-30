@@ -5,6 +5,7 @@ import { useEffect, useState, useCallback } from 'react';
 import { AuthTimeoutError } from '@/lib/authErrorCopy';
 import { changePassword } from '@/features/step-up/passwordChange';
 import { supabase } from '../lib/supabase';
+import { throwawayPassword } from './throwawayPassword';
 import { rbacService } from '@/services/rbac/RBACService';
 import { captureAuthEmailRequestFailure } from '@/services/observability/sentry';
 import { clearAppearanceCache } from '@/context/themeClasses';
@@ -269,23 +270,22 @@ export function useAuth() {
   }, []);
 
   /**
-   * Registers a new user with email and password
+   * Registers a new user by email. The password is chosen on /set-password, after the
+   * address is confirmed (MYK9-3770).
    * @param {string} email - User's email address
-   * @param {string} password - User's password
    * @param {Object} metadata - Additional user metadata
    * @throws {AuthError} If registration fails
    */
   const signUp = useCallback(
     async (
       email: string,
-      password: string,
       metadata?: { firstName?: string; lastName?: string },
       captchaToken?: string,
       redirectTo?: string
     ) => {
       const { error } = await supabase.auth.signUp({
         email,
-        password,
+        password: throwawayPassword(),
         options: {
           data: {
             first_name: metadata?.firstName || 'First',

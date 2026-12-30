@@ -61,15 +61,18 @@ const SEVERITY_LABEL: Record<OperatorAlert['severity'], string> = {
  */
 const VISIBLE_GROUPS_CAP = 5;
 
-function useResolve(alert: OperatorAlert) {
+function useResolve(alert: OperatorAlert, linked: LinkTarget) {
   const { mutateAsync, isPending } = useResolveOperatorAlert();
   const [resolving, setResolving] = useState(false);
 
   async function handleResolve() {
     setResolving(true);
+    // Before the write: its refetch can drop the row before the call returns.
+    if (alert.id === linked.id) linked.setResolvedHereId(alert.id);
     try {
       await mutateAsync(alert.id);
     } catch (err) {
+      if (alert.id === linked.id) linked.setResolvedHereId(null);
       toast.error(friendlyDbError(err, 'Failed to resolve alert. Please try again.'));
     } finally {
       setResolving(false);
@@ -90,12 +93,14 @@ function AlertActions({
   alert,
   now,
   openRefundIds,
+  linked,
 }: {
   alert: OperatorAlert;
   now: number;
   openRefundIds: OpenRefundIds;
+  linked: LinkTarget;
 }) {
-  const { handleResolve, disabled } = useResolve(alert);
+  const { handleResolve, disabled } = useResolve(alert, linked);
   // MYK9-2538: an alert about something still live has no Resolve. It opens the
   // thing and leaves the list when the thing is settled. A live alert with
   // nothing to open keeps Resolve, so it can never be stuck on the list.
@@ -139,6 +144,7 @@ function AlertIdentity({ alert }: { alert: OperatorAlert }) {
 interface LinkTarget {
   id: string | null;
   reveal: (element: HTMLElement | null) => void;
+  setResolvedHereId: (id: string | null) => void;
 }
 
 /** Props that make one alert the place a dashboard link lands. */
@@ -176,7 +182,7 @@ function AlertRow({
       <p className="mt-1 font-medium">{alert.title}</p>
       <OperatorAlertDetail detail={alert.detail} />
       <OperatorAlertPageLine page={alert.page} now={now} />
-      <AlertActions alert={alert} now={now} openRefundIds={openRefundIds} />
+      <AlertActions alert={alert} now={now} openRefundIds={openRefundIds} linked={linked} />
     </div>
   );
 }
@@ -184,7 +190,8 @@ function AlertRow({
 /**
  * One occurrence inside an opened group. The identity line is omitted - the
  * group header already carries it - so the detail, which holds the refund or
- * session id, is what distinguishes this row from its siblings.
+ * session id, is what distinguishes this row from its siblings. The linked one
+ * repeats it: the jump can leave the header above the screen.
  */
 function OccurrenceRow({
   alert,
@@ -202,9 +209,15 @@ function OccurrenceRow({
       className={cn('border-t border-border py-2.5 pl-3', LINKED_CLASS)}
       {...linkedProps(alert.id, linked)}
     >
+      {alert.id === linked.id && (
+        <div className="mb-1">
+          <AlertIdentity alert={alert} />
+          <p className="mt-1 font-medium">{alert.title}</p>
+        </div>
+      )}
       <OperatorAlertDetail detail={alert.detail} />
       <OperatorAlertPageLine page={alert.page} now={now} />
-      <AlertActions alert={alert} now={now} openRefundIds={openRefundIds} />
+      <AlertActions alert={alert} now={now} openRefundIds={openRefundIds} linked={linked} />
     </div>
   );
 }
@@ -323,6 +336,7 @@ export function OperatorAlertsSection({
     state: linkState,
     revealSection,
     reveal,
+    setResolvedHereId,
   } = useLinkedAlert({
     alerts: data,
     groups,
@@ -338,7 +352,7 @@ export function OperatorAlertsSection({
     setShowAll(true);
   }
   const visibleGroups = showAll ? groups : groups.slice(0, VISIBLE_GROUPS_CAP);
-  const linked = { id: linkState === 'listed' ? alertId : null, reveal };
+  const linked = { id: linkState === 'listed' ? alertId : null, reveal, setResolvedHereId };
   const notice = LINK_NOTICE[linkState];
 
   return (

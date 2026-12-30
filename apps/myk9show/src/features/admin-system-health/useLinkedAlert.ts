@@ -66,9 +66,9 @@ export function useLinkedAlert({
     ? groups.findIndex(group => group.alerts.some(alert => alert.id === alertId))
     : -1;
 
-  // An alert the admin resolves while looking at it has not "already cleared".
-  const [seenId, setSeenId] = useState<string | null>(null);
-  if (alertId && groupIndex >= 0 && seenId !== alertId) setSeenId(alertId);
+  // An alert the admin resolves here has not "already cleared". Recorded from the
+  // Resolve button: a row seen on screen may have come from a stale cache.
+  const [resolvedHereId, setResolvedHereId] = useState<string | null>(null);
 
   // Once cleared it stays said: the next poll must not take the notice away.
   const [clearedId, setClearedId] = useState<string | null>(null);
@@ -81,7 +81,7 @@ export function useLinkedAlert({
     else if (alerts?.some(alert => alert.id === alertId)) state = 'waiting-for-you';
     else if (clearedId === alertId) state = 'cleared';
     // A cached list can be older than the alert: wait for the read in flight.
-    else if (alerts && !isFetching && seenId !== alertId) state = 'cleared';
+    else if (alerts && !isFetching && resolvedHereId !== alertId) state = 'cleared';
   }
   if (state === 'cleared' && clearedId !== alertId) setClearedId(alertId);
 
@@ -109,5 +109,7 @@ export function useLinkedAlert({
     /** The list itself was asked for, or is the only thing left to show. */
     revealSection: hash === `#${ALERTS_SECTION_ID}` || state === 'unknown',
     reveal,
+    /** The id being resolved from this page, or null when that failed. */
+    setResolvedHereId,
   };
 }

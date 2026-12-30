@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen } from '@/test/utils/testUtils';
+import { render, screen, within } from '@/test/utils/testUtils';
 import { OperatorAlertsSection } from './OperatorAlertsSection';
 import type { OperatorAlert } from '@/features/admin-system-health/operatorAlertsTypes';
 import { useRefundRequests } from '@/features/admin-system-health/useRefundRequests';
@@ -167,5 +167,35 @@ describe('OperatorAlertsSection opened from a dashboard link (MYK9-3743)', () =>
     rerender(<OperatorAlertsSection />);
 
     expect(scrolled).toHaveLength(1);
+  });
+
+  it('explains when the refresh drops an alert that only a cached list held', () => {
+    mockAlerts([alert('a'), alert('b')], { isFetching: true });
+    const { rerender } = open('/admin/health?alert=b');
+
+    mockAlerts([alert('a')]);
+    rerender(<OperatorAlertsSection />);
+
+    expect(screen.getByRole('status')).toHaveTextContent(CLEARED);
+  });
+
+  it('does not call an alert already cleared when the admin resolves it here', async () => {
+    mockAlerts([alert('a'), alert('b')]);
+    const { rerender, user } = open('/admin/health?alert=a');
+
+    await user.click(within(current() as HTMLElement).getByRole('button', { name: 'Resolve' }));
+    mockAlerts([alert('b')]);
+    rerender(<OperatorAlertsSection />);
+
+    expect(screen.queryByText(CLEARED)).toBeNull();
+  });
+
+  it('names the alert on a linked occurrence, not only on its group header', () => {
+    mockAlerts([alert('x', 'Repeated'), alert('y', 'Repeated')]);
+    open('/admin/health?alert=y');
+
+    expect(current()).toHaveTextContent('Repeated');
+    expect(current()).toHaveTextContent('stripe-webhook');
+    expect(current()).toHaveTextContent('Error');
   });
 });

@@ -40,7 +40,8 @@ const pickers = [
           onClose={() => {}}
           onSave={() => {}}
           people={people}
-          existingMemberIds={new Set()}
+          members={[]}
+          directoryReady
           isSaving={false}
         />
       ),
@@ -170,5 +171,104 @@ describe('Assign Officer typed name (MYK9-2045)', () => {
     await user.click(screen.getByRole('button', { name: 'Assign Officer' }));
 
     expect(onSave).toHaveBeenCalledWith({ personId: 'p-kj' }, 'president');
+  });
+});
+
+describe('Add Member with someone already a member (MYK9-3777)', () => {
+  const renderWith = (member: Partial<ClubMember>, directoryReady = true) => {
+    const onSave = vi.fn();
+    render(
+      <AddMemberDialog
+        open
+        onClose={() => {}}
+        onSave={onSave}
+        people={people}
+        directoryReady={directoryReady}
+        members={[
+          {
+            ...adaMember,
+            personName: 'Ada Lovelace',
+            personEmail: 'ada@example.com',
+            ...member,
+          },
+        ]}
+        isSaving={false}
+      />
+    );
+    return onSave;
+  };
+
+  it.each(['Love', 'Lovelace, Ada', 'ada@example.com'])(
+    'lists them as already a member for "%s", not selectable',
+    async search => {
+      const user = userEvent.setup();
+      renderWith({});
+
+      await user.type(screen.getByLabelText('Person'), search);
+
+      const row = screen.getByRole('button', { name: /Ada Lovelace/ });
+      expect(row).toHaveTextContent('Already a member');
+      expect(row).toBeDisabled();
+      expect(screen.queryByText(/No people found/)).toBeNull();
+      expect(screen.getByRole('button', { name: 'Add Member' })).toBeDisabled();
+    }
+  );
+
+  it('names the status of a membership that is not active', async () => {
+    const user = userEvent.setup();
+    renderWith({ membershipStatus: 'resigned' });
+
+    await user.type(screen.getByLabelText('Person'), 'Ada');
+
+    expect(screen.getByRole('button', { name: /Ada Lovelace/ })).toHaveTextContent(
+      'Already a member (Resigned)'
+    );
+  });
+
+  it('finds a member the directory does not list', async () => {
+    const user = userEvent.setup();
+    renderWith({ personId: 'p-gone', personName: 'Grace Hopper', personEmail: 'gh@example.com' });
+
+    await user.type(screen.getByLabelText('Person'), 'Hopper, Grace');
+
+    expect(screen.getByRole('button', { name: /Grace Hopper/ })).toBeDisabled();
+  });
+
+  it('says what to do when nobody matches', async () => {
+    const user = userEvent.setup();
+    renderWith({});
+
+    await user.type(screen.getByLabelText('Person'), 'zzz');
+
+    expect(
+      screen.getByText(
+        'No people found. Check the email on their myK9Show account and refresh the page. If they are still missing, ask them to sign up.'
+      )
+    ).toBeInTheDocument();
+  });
+
+  it('drops a pick that a new search hides', async () => {
+    const user = userEvent.setup();
+    const onSave = renderWith({});
+
+    await user.type(screen.getByLabelText('Person'), 'Ka');
+    await user.click(screen.getByText('Johnson, Katherine'));
+    expect(screen.getByRole('button', { name: 'Add Member' })).toBeEnabled();
+    await user.clear(screen.getByLabelText('Person'));
+    await user.type(screen.getByLabelText('Person'), 'Ada');
+
+    expect(screen.getByRole('button', { name: 'Add Member' })).toBeDisabled();
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
+  it('does not tell the admin to have them sign up while the directory is short', async () => {
+    const user = userEvent.setup();
+    renderWith({}, false);
+
+    await user.type(screen.getByLabelText('Person'), 'zzz');
+
+    expect(screen.getByText(/not fully loaded/)).toBeInTheDocument();
+    expect(screen.getByText(/refresh the page/)).toBeInTheDocument();
+    expect(screen.queryByText(/sign up/)).toBeNull();
   });
 });

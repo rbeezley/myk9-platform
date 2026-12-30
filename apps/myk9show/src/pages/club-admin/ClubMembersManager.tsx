@@ -41,6 +41,7 @@ interface ClubMembersManagerProps {
 export const ClubMembersManager: React.FC<ClubMembersManagerProps> = ({ clubId, clubName }) => {
   const {
     people,
+    directoryReady,
     searchQuery,
     setSearchQuery,
     showAddMember,
@@ -69,7 +70,6 @@ export const ClubMembersManager: React.FC<ClubMembersManagerProps> = ({ clubId, 
     handleRemoveOfficer,
     handleToggleShowAccess,
     handleAppointSecretary,
-    existingMemberPersonIds,
     rosterLoading,
     rosterError,
     officersUnavailable,
@@ -285,7 +285,8 @@ export const ClubMembersManager: React.FC<ClubMembersManagerProps> = ({ clubId, 
           addMemberMutation.mutate({ personId, membershipType })
         }
         people={people}
-        existingMemberIds={existingMemberPersonIds}
+        directoryReady={directoryReady}
+        members={members}
         isSaving={addMemberMutation.isPending}
       />
 
@@ -296,6 +297,7 @@ export const ClubMembersManager: React.FC<ClubMembersManagerProps> = ({ clubId, 
         onClose={() => setShowAppointSecretary(false)}
         onAppoint={handleAppointSecretary}
         people={people}
+        directoryReady={directoryReady}
         appointed={showManagers}
         isSaving={toggleShowAccessMutation.isPending}
       />

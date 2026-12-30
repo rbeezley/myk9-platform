@@ -21,6 +21,8 @@ export interface ReconcileEntryPaymentUpdateOutcomeInput {
   initialUnresolvedEntryIds?: string[];
   initialAlreadyPaidEntryIds: string[];
   initialSameIntentPaidEntryIds: string[];
+  /** MYK9-3758: never stamped, because their entry form already holds the money. */
+  overDueEntryIds?: string[];
   paymentIntentId: string | null;
   sessionAmountTotalCents: number | null;
   entryFeesById: Map<string, number>;
@@ -87,6 +89,7 @@ export function reconcileEntryPaymentUpdateOutcome(
     ...unresolvedEntryIds,
     ...alreadyPaidEntryIds,
     ...unknownNoOpEntryIds,
+    ...(input.overDueEntryIds ?? []),
   ]);
   const paidEntryIds = unique([
     ...input.plannedPatchIds.filter(id => updated.has(id)),

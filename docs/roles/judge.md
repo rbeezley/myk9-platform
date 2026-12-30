@@ -42,36 +42,30 @@ owned per the 2026-07-10 decision.
 
 ## Qualification management authorization
 
-**Owner decision, 2026-09-03 (MYK9-354):** secretaries may manage a person's
-full qualification list through the controlled save RPC,
-`public.replace_judge_qualifications(uuid, jsonb)`. This includes adding,
-changing, removing individual qualifications, and clearing the entire list
-with `[]`. Direct table DELETE remains site-admin-only.
+**Owner decision, 2026-12-29 (MYK9-3763):** a secretary of an approved club may
+**add** a qualification for any judge, and may change or remove **only the ones
+they added**. A site admin may change or remove any. This replaces the
+change/remove half of the 2026-09-03 decision (MYK9-354). Rows added before this
+rule have no recorded author, so only a site admin may change them.
 
-| Operation                                   | Ordinary account / judge role alone | Active secretary | Site admin |
-| ------------------------------------------- | ----------------------------------- | ---------------- | ---------- |
-| RPC replace, remove, clear, or restore list | Denied, including own credentials   | Allowed          | Allowed    |
-| Direct table INSERT / UPDATE                | Denied                              | Allowed          | Allowed    |
-| Direct table DELETE                         | Denied                              | Denied           | Allowed    |
+| Operation                     | Ordinary account / judge role alone | Active secretary     | Site admin |
+| ----------------------------- | ----------------------------------- | -------------------- | ---------- |
+| Add (direct INSERT or RPC)    | Denied, including own credentials   | Allowed, for anyone  | Allowed    |
+| Change (direct UPDATE or RPC) | Denied                              | Only rows they added | Allowed    |
+| Remove through the RPC        | Denied                              | Only rows they added | Allowed    |
+| Direct table DELETE           | Denied                              | Denied               | Allowed    |
 
-The distinction is intentional: the SECURITY DEFINER RPC authorizes one
-atomic full-list save. It validates every payload `person_id` against the
-target before replacing rows; a failed insert rolls the replacement back.
-Secretary removal must use that operation, not a separate direct-delete
-request or a wider DELETE policy. Direct INSERT/UPDATE rights are unchanged.
+A judge still sets the judge number on their own existing rows through
+`set_my_judge_numbers` (MYK9-970).
 
-The permission is **platform-wide**, not limited to a secretary's own club:
-the RPC uses `has_role('secretary')` without a club argument. A valid active,
-unexpired secretary grant can manage another person's qualifications, even
-without a judge assignment or shared club. This is the approved boundary for
-the shared judge directory, not self-service credential editing.
+Who added a row is kept in a private table that no signed-in account can read;
+a client asks only `added_by_me`. `replace_judge_qualifications` updates and
+removes only the rows a secretary added: any other row stays as it is, and a
+save that names one is refused.
 
-Sources: [table write policies](../../supabase/migrations/068_fix_judge_qualifications_rls.sql),
-[deployed RPC authorization](../../supabase/migrations/20260903150000_fix_judge_qualification_rpc_authorization.sql),
+Sources: the
+[rule's migration](../../supabase/migrations/20261230003700_myk9_3763_judge_qualification_ownership.sql)
 and the [behavioral SQL contract](../../supabase/tests/judge_qualification_rpc_authorization_test.sql).
-The test explicitly covers secretary replace/clear/restore, ordinary
-self-service denial, secretary direct DELETE denial, and site-admin
-RPC/direct DELETE access. No new UI or broader table grant is required.
 
 ## Post-fall
 

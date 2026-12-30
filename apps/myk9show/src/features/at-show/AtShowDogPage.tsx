@@ -7,11 +7,12 @@ import { Link, Navigate, useParams } from 'react-router-dom';
 import { ArmbandBadge } from '@/components/common/ArmbandBadge';
 import { ArrowLeft, ChevronRight, Heart } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { LoadingSkeleton } from '@/components/common/LoadingSkeleton';
 import { StatusBadge, getStatusDescriptor } from '@/components/status';
 import { cn } from '@/lib/utils';
 import { useAtShowDogFavoritesSynced } from './dogFavoritesSync';
 import { useAtShowStaffDogs } from './useAtShowStaffDogs';
-import { useIsStaffDogViewer } from './useStaffDogGate';
+import { useDogViewerKind } from './useStaffDogGate';
 import type { StaffDogClassEntry } from './staffDogIndex';
 import { atShowClassPath } from './staffDogRoutes';
 import { PartialReplicaNotice, StaleReadNotice } from './StaleReadNotice';
@@ -32,7 +33,8 @@ function resultLine(entry: StaffDogClassEntry): string | null {
 
 export const AtShowDogPage: React.FC = () => {
   const { showId, dogKey } = useParams<{ showId: string; dogKey: string }>();
-  const isStaff = useIsStaffDogViewer(showId);
+  const kind = useDogViewerKind(showId);
+  const isStaff = kind === 'staff';
   const { dogs, isLoading, isComplete, loadFailed, onRetry } = useAtShowStaffDogs(
     isStaff ? showId : undefined
   );
@@ -40,6 +42,7 @@ export const AtShowDogPage: React.FC = () => {
     isStaff ? showId : undefined
   );
 
+  if (kind === 'resolving') return <LoadingSkeleton variant="cards" count={3} />;
   if (!isStaff) return <Navigate to={`/at-show/${showId}`} replace />;
 
   const dog = dogs.find(candidate => candidate.key === dogKey);

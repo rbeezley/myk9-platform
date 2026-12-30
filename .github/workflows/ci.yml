@@ -190,6 +190,7 @@ jobs:
               packages/scoring-ui/*|\
               packages/supabase/*|\
               packages/ui/*|\
+              supabase/migrations/*|\
               .github/workflows/ci.yml)
                 run_smoke=true
                 break

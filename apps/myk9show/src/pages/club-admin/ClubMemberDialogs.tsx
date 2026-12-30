@@ -14,6 +14,7 @@ import { Plus, Shield, Search } from 'lucide-react';
 import type { User } from '@/types/user-types';
 import type { ClubMember } from '@/types/club-membership-types';
 import {
+  MEMBERSHIP_STATUS_LABELS,
   MEMBERSHIP_TYPE_LABELS,
   OFFICER_POSITION_LABELS,
   OFFICER_POSITION_ORDER,
@@ -22,7 +23,13 @@ import {
   type OfficerPosition,
   type OfficerTarget,
 } from '@/types/club-membership-types';
-import { filterPeoplePicker, formatPersonLastFirst } from './peoplePickerFilter';
+import {
+  filterPeoplePicker,
+  formatPersonLastFirst,
+  namesCurrentHolder,
+  noResultsMessage,
+} from './peoplePickerFilter';
+import { CurrentHolderRow } from './CurrentHolderRow';
 
 // --- Badge color constants ---
 
@@ -62,12 +69,22 @@ export const STATUS_BADGE_CLASSES: Record<MembershipStatus, string> = {
 
 // --- Add Member Dialog ---
 
+const memberNote = (status: MembershipStatus) =>
+  status === 'active'
+    ? 'Already a member'
+    : `Already a member (${MEMBERSHIP_STATUS_LABELS[status]})`;
+
+// INTENT: searching for a current member must find them and say so (MYK9-3777). Hiding them read
+// as "they have no account", and an admin would ask them to register again.
+
 interface AddMemberDialogProps {
   open: boolean;
   onClose: () => void;
   onSave: (personId: string, membershipType: MembershipType) => void;
   people: User[];
-  existingMemberIds: Set<string>;
+  /** False while the people directory is loading or short: a miss then proves nothing. */
+  directoryReady: boolean;
+  members: ClubMember[];
   isSaving: boolean;
 }
 
@@ -76,25 +93,37 @@ export const AddMemberDialog: React.FC<AddMemberDialogProps> = ({
   onClose,
   onSave,
   people,
-  existingMemberIds,
+  directoryReady,
+  members,
   isSaving,
 }) => {
   const [search, setSearch] = useState('');
   const [selectedPersonId, setSelectedPersonId] = useState('');
   const [membershipType, setMembershipType] = useState<MembershipType>('full');
 
-  const picker = useMemo(
-    () =>
-      filterPeoplePicker(
-        search,
-        people.filter(p => !existingMemberIds.has(p.id))
-      ),
-    [people, existingMemberIds, search]
+  const picker = useMemo(() => {
+    const memberIds = new Set(members.map(m => m.personId));
+    return filterPeoplePicker(
+      search,
+      people.filter(p => !memberIds.has(p.id))
+    );
+  }, [people, members, search]);
+
+  // Current members are searchable too: shown, never selectable.
+  const listedById = useMemo(() => new Map(people.map(p => [p.id, p])), [people]);
+  const matchingMembers = members.filter(m =>
+    namesCurrentHolder(search, m, listedById.get(m.personId))
   );
+  const noResults = picker.people.length === 0 && matchingMembers.length === 0;
+
+  // Only a person still in the eligible results can be added: a new search can hide the pick.
+  const eligibleSelectedId = picker.people.some(p => p.id === selectedPersonId)
+    ? selectedPersonId
+    : '';
 
   const handleSave = () => {
-    if (!selectedPersonId) return;
-    onSave(selectedPersonId, membershipType);
+    if (!eligibleSelectedId) return;
+    onSave(eligibleSelectedId, membershipType);
     setSelectedPersonId('');
     setMembershipType('full');
     setSearch('');
@@ -130,34 +159,50 @@ export const AddMemberDialog: React.FC<AddMemberDialogProps> = ({
                 id="member-search"
                 placeholder="Search by name or email..."
                 value={search}
-                onChange={e => setSearch(e.target.value)}
+                onChange={e => {
+                  setSearch(e.target.value);
+                  setSelectedPersonId('');
+                }}
                 className="pl-9 border-border"
               />
             </div>
             <div className="max-h-40 overflow-y-auto rounded-lg border border-border bg-[color:var(--chip-stone-bg)]">
-              {picker.people.length === 0 ? (
-                <p className="p-3 text-sm text-muted-foreground text-center">{picker.hint}</p>
+              {matchingMembers.map(member => (
+                <CurrentHolderRow
+                  key={member.id}
+                  name={member.personName}
+                  email={member.personEmail}
+                  note={memberNote(member.membershipStatus)}
+                />
+              ))}
+              {noResults ? (
+                <p className="p-3 text-sm text-muted-foreground text-center">
+                  {noResultsMessage(picker.hint, directoryReady)}
+                </p>
               ) : (
                 picker.people.map(person => (
                   <button
                     key={person.id}
                     onClick={() => setSelectedPersonId(person.id)}
                     className={`w-full text-left px-3 py-2 text-sm min-h-11 transition-colors ${
-                      selectedPersonId === person.id
+                      eligibleSelectedId === person.id
                         ? 'bg-primary/10 text-primary'
                         : 'hover:bg-card text-foreground'
                     }`}
                   >
                     <span className="font-medium">{formatPersonLastFirst(person)}</span>
                     {person.email && (
-                      <span className="text-muted-foreground ml-2">{person.email}</span>
+                      <span className="text-muted-foreground ml-2 break-all">{person.email}</span>
                     )}
                   </button>
                 ))
               )}
             </div>
             {picker.people.length > 0 && picker.hint && (
-              <p className="mt-1 text-sm text-muted-foreground">{picker.hint}</p>
+              <p className="mt-1 text-sm text-muted-foreground">
+                {picker.hint}
+                {matchingMembers.length > 0 && ' The count leaves out current members.'}
+              </p>
             )}
           </FormField>
 
@@ -184,7 +229,7 @@ export const AddMemberDialog: React.FC<AddMemberDialogProps> = ({
             <Button variant="outline" onClick={handleClose} className="border-border">
               Cancel
             </Button>
-            <Button onClick={handleSave} disabled={!selectedPersonId || isSaving}>
+            <Button onClick={handleSave} disabled={!eligibleSelectedId || isSaving}>
               {isSaving ? 'Adding...' : 'Add Member'}
             </Button>
           </div>

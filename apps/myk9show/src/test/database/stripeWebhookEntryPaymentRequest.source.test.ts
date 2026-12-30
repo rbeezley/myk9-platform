@@ -132,4 +132,16 @@ describe('stripe-webhook entry_payment_request branch', () => {
     expect(source).toContain('initialSameIntentPaidEntryIds: result.sameIntentPaidEntryIds');
     expect(source).toContain('stripe_payment_intent_id');
   });
+
+  it('checks what the entry form owes before stamping, on both card paths (MYK9-3758)', () => {
+    const link = source.indexOf('const { patches, overDueEntryIds } = await stampWithinFormDue(');
+    expect(link).toBeGreaterThan(-1);
+    expect(source.indexOf('for (const patch of split.patches) {')).toBeGreaterThan(link);
+    expect(source).not.toContain('for (const patch of result.patches)');
+
+    const finishPayment = source.slice(source.indexOf('async function payFinishPaymentLine('));
+    const check = finishPayment.indexOf('await stampWithinFormDue(');
+    expect(check).toBeGreaterThan(-1);
+    expect(finishPayment.indexOf("payment_status: 'paid',")).toBeGreaterThan(check);
+  });
 });

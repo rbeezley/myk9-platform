@@ -10,7 +10,7 @@ import { useScoringBreadcrumb } from './useScoringBreadcrumb';
 import { replicatedClassesTable } from '@/services/replication/ReplicatedClassesTable';
 import { replicatedEntriesTable } from '@/services/replication/ReplicatedEntriesTable';
 import { replicatedTrialsTable } from '@/services/replication/ReplicatedTrialsTable';
-import { loadEntriesWithDogs } from './paperScoresheetData';
+import { replicatedShowsTable } from '@/services/replication/ReplicatedShowsTable';
 import {
   hasClassesReplicaSynced,
   requireClassEntriesWhole,
@@ -18,16 +18,15 @@ import {
 } from './paperScoresheetReadiness';
 import { getClassHydrating } from '@/services/replication/hydrateClassScope';
 import { ShowEntriesNotSyncedError } from '@/services/database/entries/requireShowEntriesSynced';
-import { REFRESH_FAILED_MESSAGE, refreshEntriesAfterSave } from './paperScoresheetReload';
+import {
+  REFRESH_FAILED_MESSAGE,
+  loadPlacedEntries,
+  refreshEntriesAfterSave,
+} from './paperScoresheetReload';
 import { type ScoresheetSportType } from '@myk9/scoring-ui';
 import { useAuthContext } from '@/hooks/useAuthContext';
 import { useOptionalReplicationSync } from '@/hooks/useOptionalReplicationSync';
-import {
-  calculatePlacements,
-  mapSportType,
-  resolveSportTypeForClass,
-  toRegistryKey,
-} from './types';
+import { mapSportType, resolveSportTypeForClass, toRegistryKey } from './types';
 import { usePaperScoring } from './hooks/usePaperScoring';
 import { SessionToolbar } from './components/SessionToolbar';
 import { SplitPanelView } from './components/SplitPanelView';
@@ -155,11 +154,11 @@ export function PaperScoresheetPage() {
             return allowed;
           },
         });
-        const scoringEntries = await loadEntriesWithDogs(classId);
+        const scoringEntries = await loadPlacedEntries(classId);
         if (cancelled()) return;
         setError(null);
         setRefreshFailed(false);
-        setEntries(calculatePlacements(scoringEntries));
+        setEntries(scoringEntries);
         setFreshLoads(count => count + 1);
         setClassName(cls.name);
         const derivedSport = await resolveSportTypeForClass(cls.trialId);
@@ -201,23 +200,19 @@ export function PaperScoresheetPage() {
     // Trials too: a class whose trial has not synced yet cannot name its show,
     // and the trial landing is what lets readiness pass. Classes too: on a
     // cold device the class itself lands after mount (MYK9-1130).
-    const unsubscribeClasses = replicatedClassesTable.subscribe(onReplicaChange, {
-      emitCurrent: false,
-    });
-    const unsubscribeEntries = replicatedEntriesTable.subscribe(onReplicaChange, {
-      emitCurrent: false,
-    });
-    const unsubscribeTrials = replicatedTrialsTable.subscribe(onReplicaChange, {
-      emitCurrent: false,
-    });
+    // Shows too: Nationals, on the show, decides the ranking (MYK9-3751).
+    const unsubscribes = [
+      replicatedClassesTable,
+      replicatedEntriesTable,
+      replicatedTrialsTable,
+      replicatedShowsTable,
+    ].map(table => table.subscribe(onReplicaChange, { emitCurrent: false }));
     quietReloadRef.current = onReplicaChange;
     void load(true);
     return () => {
       disposed = true;
       quietReloadRef.current = null;
-      unsubscribeClasses();
-      unsubscribeEntries();
-      unsubscribeTrials();
+      unsubscribes.forEach(unsubscribe => unsubscribe());
     };
   }, [classId, loadAttempt]);
 

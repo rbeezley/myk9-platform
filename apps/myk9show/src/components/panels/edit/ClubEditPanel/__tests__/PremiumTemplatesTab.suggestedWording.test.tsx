@@ -48,7 +48,7 @@ describe('PremiumTemplatesTab suggested wording (MYK9-3127)', () => {
   it('fills the empty notices, hides the awards button over written text, and saves both', async () => {
     templatesRef.current = [template];
     updateMock.mockResolvedValue(undefined);
-    render(<PremiumTemplatesTab clubId="club-1" onClose={undefined} />);
+    render(<PremiumTemplatesTab clubId="club-1" />);
     fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
 
     // Awards hold the club's own text: no way to overwrite it.

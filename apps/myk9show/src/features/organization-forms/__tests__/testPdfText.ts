@@ -1,5 +1,24 @@
 import { PDFArray, PDFDict, PDFDocument, PDFName, PDFRawStream, decodePDFRawStream } from 'pdf-lib';
 
+/** A page's decoded content streams as one string; empty when the page is missing. */
+async function pageContent(pdfBytes: Uint8Array, pageIndex: number): Promise<string> {
+  const pdf = await PDFDocument.load(pdfBytes);
+  const contentsRef = pdf.getPages()[pageIndex]?.node.get(PDFName.of('Contents'));
+  const contents = contentsRef ? pdf.context.lookup(contentsRef) : undefined;
+  const streams =
+    contents instanceof PDFArray
+      ? Array.from({ length: contents.size() }, (_, i) => pdf.context.lookup(contents.get(i)))
+      : [contents];
+
+  return streams
+    .map(stream =>
+      stream instanceof PDFRawStream
+        ? Buffer.from(decodePDFRawStream(stream).decode()).toString('latin1')
+        : ''
+    )
+    .join('\n');
+}
+
 /**
  * Reads the literal strings a page's content stream actually draws with `Tj`
  * (both `(...)Tj` and hex `<...>Tj`, the two forms pdf-lib emits) — the
@@ -8,23 +27,7 @@ import { PDFArray, PDFDict, PDFDocument, PDFName, PDFRawStream, decodePDFRawStre
  * cannot see them.
  */
 export async function extractDrawnPdfText(pdfBytes: Uint8Array, pageIndex = 0): Promise<string[]> {
-  const pdf = await PDFDocument.load(pdfBytes);
-  const page = pdf.getPages()[pageIndex];
-  if (!page) return [];
-
-  const contentsRef = page.node.get(PDFName.of('Contents'));
-  const contents = contentsRef ? pdf.context.lookup(contentsRef) : undefined;
-  const streams =
-    contents instanceof PDFArray
-      ? Array.from({ length: contents.size() }, (_, i) => pdf.context.lookup(contents.get(i)))
-      : [contents];
-
-  let raw = '';
-  for (const stream of streams) {
-    if (stream instanceof PDFRawStream) {
-      raw += Buffer.from(decodePDFRawStream(stream).decode()).toString('latin1');
-    }
-  }
+  const raw = await pageContent(pdfBytes, pageIndex);
 
   const results: string[] = [];
   const literalPattern = /\(((?:\\.|[^()\\])*)\)\s*Tj/g;
@@ -43,6 +46,19 @@ export async function extractDrawnPdfText(pdfBytes: Uint8Array, pageIndex = 0): 
   }
 
   return results;
+}
+
+/** Where each string pdf-lib drew sits: its text matrix origin, in page points. */
+export async function extractDrawnPdfPositions(
+  pdfBytes: Uint8Array
+): Promise<Array<{ text: string; x: number; y: number }>> {
+  const raw = await pageContent(pdfBytes, 0);
+
+  return [...raw.matchAll(/1 0 0 1 ([\d.]+) ([\d.]+) Tm\s*<([0-9A-Fa-f]+)>\s*Tj/g)].map(match => ({
+    x: Number(match[1]),
+    y: Number(match[2]),
+    text: Buffer.from(match[3]!, 'hex').toString('latin1'),
+  }));
 }
 
 /**

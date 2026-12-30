@@ -34,7 +34,7 @@ For Richard. One real laptop, the show saved the night before, network off from 
 | 19  | Save a copy of unsent work (MYK9-3136)                           | Press the header button, open the file, confirm it lists the day's changes                                                                                                                                                                                                                    |        |
 | 20  | Unsent changes count (MYK9-3135)                                 | Note the count shown; look for any "stopped saving" message                                                                                                                                                                                                                                   |        |
 
-Also confirm: Show Desk print panel and reports show the header with no internet; the paper scoresheet does not refuse a class with "Could not verify registrations" (Save for show day does not check dogs).
+Also confirm: Show Desk print panel and reports show the header with no internet; the paper scoresheet does not refuse a class with "Could not verify registrations" (Save for show day checks that every registration is saved, MYK9-3762, but not that each dog has one for the class's registry).
 
 ## Day two, still no internet
 

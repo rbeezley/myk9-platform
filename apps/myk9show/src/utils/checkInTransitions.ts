@@ -1,5 +1,5 @@
 import type { CheckInStatus } from '@myk9/core';
-import { updateReplicatedCheckInStatus } from '@/services/show-day/checkInStatus';
+import { scoreSaveCheckInFields } from '@/services/replication/scoreResetFields';
 import { replicatedEntriesTable, type ReplicatedEntry } from '@/services/replication';
 import { logger } from '@/services/LoggingService';
 
@@ -111,14 +111,29 @@ async function runRestore(move: RingMove): Promise<void> {
   }
 }
 
+/** Reads again when the row changes under the write, so a pull that just landed is seen. */
+const COMPLETE_ATTEMPTS = 3;
+
 /**
  * Transition an entry to "completed" status after scoring.
- * Sets check-in status + ring_exit_time.
+ * Sets check-in status + ring_exit_time. A pulled dog stays pulled (MYK9-3786).
  */
 export function transitionToCompleted(entryId: string): void {
-  updateReplicatedCheckInStatus(entryId, 'completed', {
-    ring_exit_time: new Date().toISOString(),
-  }).catch(err =>
+  const ring_exit_time = new Date().toISOString();
+  const write = async (attempt: number): Promise<unknown> => {
+    try {
+      return await replicatedEntriesTable.updateEntryWith(
+        entryId,
+        row => ({ ring_exit_time, ...scoreSaveCheckInFields(row) }),
+        // With an assertion, a row that changed since `build` read it is refused.
+        () => undefined
+      );
+    } catch (err) {
+      if (attempt >= COMPLETE_ATTEMPTS) throw err;
+      return write(attempt + 1);
+    }
+  };
+  write(1).catch(err =>
     logger.error('Failed to transition entry to completed', 'scoring', {}, err as Error)
   );
 }

@@ -172,6 +172,26 @@ describe('useAtShowEntryListActions', () => {
     expect(toastError).not.toHaveBeenCalled();
   });
 
+  // MYK9-3792: a rejected action makes the screen put the old status back.
+  it.each([
+    ['handleStatusChange', 'replicated'],
+    ['handleStatusChange', 'self-checkin-rpc'],
+    ['handleMarkInRing', 'replicated'],
+    ['handleMarkCompleted', 'replicated'],
+    ['handleUndoPull', 'self-checkin-rpc'],
+  ] as const)(
+    '%s (%s) succeeds when only the refresh after the save fails',
+    async (name, writer) => {
+      refresh.mockRejectedValueOnce(new Error('offline'));
+      const { result } = render(writer);
+      await act(async () => {
+        await expect(result.current[name]('entry-uuid-13', 'checked-in')).resolves.toBeUndefined();
+      });
+      expect(refresh).toHaveBeenCalledTimes(1);
+      expect(result.current.hasError).toBe(false);
+    }
+  );
+
   it('surfaces hasError when a mutation throws', async () => {
     updateEntry.mockRejectedValueOnce(new Error('offline'));
     const { result } = render();
@@ -269,15 +289,17 @@ describe('useAtShowEntryListActions', () => {
       expect(result.current.hasError).toBe(false);
     });
 
-    it('a refresh that fails after an accepted write still raises hasError', async () => {
+    it('a refresh failure that reads like a refusal is not taken as one', async () => {
       refresh.mockRejectedValueOnce(
         new Error('Not authorized: caller does not own entry e1 or self check-in is disabled')
       );
       const { result } = render('self-checkin-rpc');
       await act(async () => {
-        await result.current.handleStatusChange('entry-uuid-9', 'checked-in').catch(() => {});
+        await expect(
+          result.current.handleStatusChange('entry-uuid-9', 'checked-in')
+        ).resolves.toBeUndefined();
       });
-      await waitFor(() => expect(result.current.hasError).toBe(true));
+      expect(result.current.hasError).toBe(false);
     });
 
     it('a staff writer that is refused still raises hasError', async () => {

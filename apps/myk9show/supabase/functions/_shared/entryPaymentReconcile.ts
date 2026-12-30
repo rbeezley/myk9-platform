@@ -95,6 +95,10 @@ export function reconcileEntryPaymentRequest(input: ReconcileInput): ReconcileRe
   // 'paid'/'expired'), a re-delivered event must not touch entries again.
   // A paid session on an expired link still runs: its money must reach the refund queue. An expired
   // wait-list offer's entry is inactive, so it is never stamped (MYK9-3746).
+  // INTENT: the entry's CURRENT status decides, not the offer's history. When the secretary has
+  // already put the dog back in (the entry is active and still unpaid), the late payment counts
+  // as paid instead of going to refund approval (owner decision 2026-12-29, MYK9-3793). If the
+  // secretary already recorded another payment, it is a duplicate and goes to refund approval.
   const paidExpiredLink = input.linkStatus === 'expired' && input.sessionPaymentStatus === 'paid';
   if (input.linkStatus !== 'open' && !paidExpiredLink) {
     return { action: 'skip', skipReason: 'link_not_open', ...empty };

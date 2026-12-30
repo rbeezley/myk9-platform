@@ -4,6 +4,7 @@
  * Adapts myK9Show's ReplicatedEntry to work with @myk9/scoring-ui hooks.
  */
 
+import { resolveClassSection } from '@/services/entryDisplay/entryDisplaySelectors';
 import { classElementLevel } from './classElementLevel';
 import type {
   BaseEntry,
@@ -22,7 +23,7 @@ import type { SecretaryEntry } from '@/services/database/entries';
 import { applyShowNationals, nationalsScoresheetKey } from './scoresheetNationals';
 import { canonicalizeTrialType } from '@/types/template.types';
 import { canPrefillSheet, toExistingScore } from './toExistingScore';
-import { scoreStamp } from './scoreStamp';
+import { pullLevel, scoreStamp } from './scoreStamp';
 import {
   isRibbonHeld,
   rankClass,
@@ -61,6 +62,8 @@ export interface ScoringEntry extends BaseEntry {
   rankInputs?: { faults: number | null; time: number | null };
   /** Pulled or withdrawn while holding a score: ranked, but not placed (MYK9-3790). */
   ribbonHeld?: boolean;
+  /** How pulled the dog was when listed (MYK9-3786); see `pullLevel`. */
+  pullLevel?: number;
   /** A ribbon tie still waiting for its coin flip: the placement is not decided. */
   placementUnresolved?: boolean;
   /** Saved score rebuilt for the scoresheet form ("Correct this score"). */
@@ -94,6 +97,8 @@ export interface ClassInfo {
   name: string;
   level?: string;
   element?: string;
+  /** 'A' or 'B', for the scoresheet's armband badge. */
+  section?: string;
   judge?: string;
   maxTime?: string; // "M:SS" format
   entryCount: number;
@@ -148,6 +153,7 @@ export function toScoringEntry(
   const tiebreak = entry.placementTiebreak ?? entry.placement_tiebreak;
   const ribbonHeld = isRibbonHeld(entry.checkInStatus, entry.entryStatus);
   const points = entry.points_earned;
+  const pulled = pullLevel(entry.checkInStatus, entry.entryStatus);
 
   // Build result object from replicated entry fields
   const result: ScoringResult | undefined = hasResult
@@ -179,6 +185,7 @@ export function toScoringEntry(
     inRing: !isScored && status === 'in-ring',
     isScored,
     ...(ribbonHeld && { ribbonHeld }),
+    pullLevel: pulled,
     exhibitorOrder: entry.runOrder || armband || index + 1,
     ...(result && { result }),
     ...(tiebreak != null && { tiebreak }),
@@ -347,12 +354,14 @@ export function toClassInfo(
   judgeName?: string
 ): ClassInfo {
   const { element, level } = classElementLevel(cls);
+  const section = resolveClassSection(cls.section);
 
   return {
     id: cls.id,
     name: cls.name,
     ...(level ? { level } : {}),
     ...(element ? { element } : {}),
+    ...(section ? { section } : {}),
     ...(judgeName ? { judge: judgeName } : {}),
     maxTime: formatTimeLimitFromClass(cls.timeLimitSeconds),
     entryCount,
@@ -583,6 +592,7 @@ export function toScoresheetEntry(
     className: classInfo.name,
     ...(classInfo.element != null && { element: classInfo.element }),
     ...(classInfo.level != null && { level: classInfo.level }),
+    ...(classInfo.section && { section: classInfo.section }),
     ...(entry.existingScore && canPrefillSheet(sheetKey) && { existingScore: entry.existingScore }),
     // Timers left on the device from before this save are stale (MYK9-2007).
     ...(entry.isScored && { hasSavedScore: true }),

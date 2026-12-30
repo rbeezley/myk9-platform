@@ -68,7 +68,7 @@ async function writeCheckInStatus(
     try {
       return await updateSelfCheckInStatus(entryId, status);
     } catch (error) {
-      // Only the write's own refusal is an answer; a refresh failure after it stays a failure.
+      // Only the write's own refusal is an answer; any other error is a failed save.
       throw isSelfCheckinRefusal(error) ? new SelfCheckinRefusedError(error) : error;
     }
   }
@@ -119,6 +119,18 @@ export function useAtShowEntryListActions(deps: UseAtShowEntryListActionsDeps): 
     }
   }, []);
 
+  // The write is stored by now: a failed re-read must not reject the mutation, or the screen
+  // puts the old status back (MYK9-3792).
+  const rereadAfterSave = useCallback(async (): Promise<void> => {
+    try {
+      await refresh();
+    } catch (error) {
+      logger.warn('[at-show] refresh after a saved change failed', 'at-show', {
+        error: String(error),
+      });
+    }
+  }, [refresh]);
+
   const handleStatusChange = useCallback<EntryListActions['handleStatusChange']>(
     async (entryId, newStatus) => {
       await runMutation(async () => {
@@ -132,10 +144,10 @@ export function useAtShowEntryListActions(deps: UseAtShowEntryListActionsDeps): 
         }
         if (version === undefined) writeVersions.current.delete(entryId);
         else writeVersions.current.set(entryId, version);
-        await refresh();
+        await rereadAfterSave();
       });
     },
-    [runMutation, refresh, writer]
+    [runMutation, rereadAfterSave, writer]
   );
   const lastWriteVersion = useCallback((entryId: string) => writeVersions.current.get(entryId), []);
 
@@ -161,30 +173,30 @@ export function useAtShowEntryListActions(deps: UseAtShowEntryListActionsDeps): 
           toast.error(CHECK_IN_NOT_SAVED_MESSAGE);
           throw error;
         }
-        await refresh();
+        await rereadAfterSave();
       });
     },
-    [writer, handleStatusChange, runMutation, refresh]
+    [writer, handleStatusChange, runMutation, rereadAfterSave]
   );
 
   const handleMarkInRing = useCallback<EntryListActions['handleMarkInRing']>(
     async entryId => {
       await runMutation(async () => {
         await writeCheckInStatus(entryId, 'in-ring', writer);
-        await refresh();
+        await rereadAfterSave();
       });
     },
-    [runMutation, refresh, writer]
+    [runMutation, rereadAfterSave, writer]
   );
 
   const handleMarkCompleted = useCallback<EntryListActions['handleMarkCompleted']>(
     async entryId => {
       await runMutation(async () => {
         await writeCheckInStatus(entryId, 'completed', writer);
-        await refresh();
+        await rereadAfterSave();
       });
     },
-    [runMutation, refresh, writer]
+    [runMutation, rereadAfterSave, writer]
   );
 
   const handleResetScore = useCallback<EntryListActions['handleResetScore']>(
@@ -192,10 +204,10 @@ export function useAtShowEntryListActions(deps: UseAtShowEntryListActionsDeps): 
       // The same clear Show Desk's Undo of Mark absent uses (clearEntryScore).
       await runMutation(async () => {
         await clearEntryScore(entryId);
-        await refresh();
+        await rereadAfterSave();
       });
     },
-    [runMutation, refresh]
+    [runMutation, rereadAfterSave]
   );
 
   return {

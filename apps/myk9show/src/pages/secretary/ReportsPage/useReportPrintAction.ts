@@ -5,7 +5,7 @@ import type { PaperworkDescriptor } from '@/features/show-map/cockpit/paperworkP
 import { recordPaperworkPrinted } from '@/features/show-map/cockpit/paperworkPrintActions';
 
 import { blockedPrintMessage, type PrintReadiness } from './reportReadinessCopy';
-import { printIframe } from './reportPreviewUtils';
+import { downloadIframePdf, printIframe } from './reportPreviewUtils';
 
 interface ReportPrintActionInput {
   reportType: string;
@@ -18,13 +18,39 @@ interface ReportPrintActionInput {
   printStatusUnavailable: boolean;
   printState: unknown;
   user: Parameters<typeof recordPaperworkPrinted>[0]['user'] | null | undefined;
+  /** What Download PDF names its file after. */
+  showName: string | null | undefined;
+  /** The picked ids, or 'all'. */
+  trialId: string;
+  classId: string;
+  layout: string;
+}
+
+const STILL_BUILDING = 'Still building the preview. It will be ready in a moment.';
+
+const NO_SHEET = 'There is no sheet yet. The preview below says why.';
+
+/**
+ * The name Download PDF saves the previewed sheet under. It carries the picked class's or trial's
+ * own id: labels repeat (two same-day trials can share a name and a number), ids do not.
+ */
+function sheetPdfFilename({ showName, trialId, classId, layout }: ReportPrintActionInput): string {
+  const picked = classId !== 'all' ? classId : trialId !== 'all' ? trialId : '';
+  const parts = ['score-sheets', showName, layout === 'full' ? '' : layout, picked.slice(0, 8)];
+  const slug = parts
+    .filter(Boolean)
+    .join(' ')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+  return `${slug}.pdf`;
 }
 
 /**
  * The Reports page's Print button (moved out of the page, MYK9-3251, unchanged). Every guard runs
  * before the browser's print dialog, and a print is offered for recording, never assumed.
  */
-export function useReportPrintAction(input: ReportPrintActionInput): () => void {
+export function useReportPrintAction(input: ReportPrintActionInput) {
   const confirmPrinted = async (descriptor: PaperworkDescriptor) => {
     if (!input.user || !input.printStatusKnown || !input.printState) {
       toast.error('Print status is unavailable. Restart the app before recording it printed.');
@@ -43,11 +69,12 @@ export function useReportPrintAction(input: ReportPrintActionInput): () => void 
     }
   };
 
-  return () => {
+  // What stops paper from leaving the app, by Print or by Download.
+  const blocked = (): boolean => {
     // MYK9-1854: an official AKC form never prints while a class has no judge.
     if (input.judgeBlock) {
       toast(input.judgeBlock);
-      return;
+      return true;
     }
     // Check the DATA before the iframe. A paused query renders an empty report
     // whose iframe body is non-empty, so printIframe() happily returns true and
@@ -57,20 +84,39 @@ export function useReportPrintAction(input: ReportPrintActionInput): () => void 
     const blockedMessage = blockedPrintMessage(input.reportType, input.printReadiness);
     if (blockedMessage) {
       toast(blockedMessage);
-      return;
+      return true;
     }
     // A linked judge day that is not in this show would print an empty catalog (MYK9-1036).
     if (input.judgeDayNotFoundMessage) {
       toast(input.judgeDayNotFoundMessage);
+      return true;
+    }
+    return false;
+  };
+
+  const handleDownload = () => {
+    if (blocked()) return;
+    const result = downloadIframePdf(input.iframeRef, sheetPdfFilename(input));
+    if (result !== 'printed') {
+      toast(result === 'no-frame' ? NO_SHEET : STILL_BUILDING);
       return;
     }
+    toast.success('PDF downloaded');
+  };
+
+  const handlePrint = () => {
+    if (blocked()) return;
     const printResult = printIframe(input.iframeRef);
     if (printResult === 'empty') {
       toast('There are no eligible entries to print for this selection.');
       return;
     }
+    if (printResult === 'no-frame') {
+      toast(NO_SHEET);
+      return;
+    }
     if (printResult === 'not-ready') {
-      toast('Still building the preview. It will be ready in a moment.');
+      toast(STILL_BUILDING);
       return;
     }
     // Offered, not demanded. window.print() reports nothing back -- not whether
@@ -103,4 +149,6 @@ export function useReportPrintAction(input: ReportPrintActionInput): () => void 
       });
     }
   };
+
+  return { handlePrint, handleDownload };
 }

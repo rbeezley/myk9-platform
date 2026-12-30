@@ -399,6 +399,7 @@ TEST_FILES=(
   "$TEST_DIR/myk9_2736_desk_no_refund_test.sql"
   "$TEST_DIR/myk9_2806_desk_refund_one_class_test.sql"
   "$TEST_DIR/myk9_3759_part_paid_refund_keeps_debt_test.sql"
+  "$TEST_DIR/myk9_3772_refund_retry_key_test.sql"
   "$TEST_DIR/myk9_3780_card_page_reservations_test.sql"
   "$TEST_DIR/myk9_2120_class_time_limit_set_at_test.sql"
   "$TEST_DIR/myk9_2378_no_duplicate_classes_in_trial_test.sql"
@@ -517,6 +518,17 @@ elif [ "${MYK9_SKIP_HARD_DELETE_CONCURRENCY:-0}" = "1" ]; then
 else
   MYK9_BEHAVIORAL_SQL_DATABASE_URL="$DATABASE_URL" \
     bash "$REPO_ROOT/scripts/qa/cart-totals-concurrency.sh"
+fi
+
+# MYK9-3772: two sessions sending one retry key for two entry forms at once; the key lock
+# makes the second wait and be refused, so the money is recorded once. Same gating as above.
+if [ "$FILTERED" = "1" ]; then
+  echo "SKIP: refund-key concurrency harness (named test files only)"
+elif [ "${MYK9_SKIP_HARD_DELETE_CONCURRENCY:-0}" = "1" ]; then
+  echo "SKIP: local refund-key concurrency harness (source-contract test mode)"
+else
+  MYK9_BEHAVIORAL_SQL_DATABASE_URL="$DATABASE_URL" \
+    bash "$REPO_ROOT/scripts/qa/refund-key-concurrency.sh"
 fi
 
 echo "BEHAVIORAL SQL TESTS PASSED (${#TEST_FILES[@]} files)"

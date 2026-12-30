@@ -1,6 +1,6 @@
 import type { RefObject } from 'react';
 import { describe, it, expect, vi } from 'vitest';
-import { printIframe, printIframeAndWait } from '../reportPreviewUtils';
+import { downloadIframePdf, printIframe, printIframeAndWait } from '../reportPreviewUtils';
 
 function iframeRef(
   innerHTML: string | null,
@@ -18,8 +18,8 @@ function iframeRef(
 }
 
 describe('printIframe', () => {
-  it("returns 'not-ready' when the ref is empty", () => {
-    expect(printIframe(iframeRef(null))).toBe('not-ready');
+  it("returns 'no-frame' when the preview has no page at all", () => {
+    expect(printIframe(iframeRef(null))).toBe('no-frame');
   });
 
   it("returns 'not-ready' and does not print when the preview body has not rendered", () => {
@@ -123,5 +123,28 @@ describe('printIframeAndWait', () => {
     window.dispatchEvent(new Event('focus'));
     window.dispatchEvent(new Event('afterprint'));
     await expect(done).resolves.toBe(true);
+  });
+});
+
+describe('downloadIframePdf (MYK9-3818)', () => {
+  it('saves the very PDF the preview frame shows, under the given name', () => {
+    const iframe = document.createElement('iframe');
+    iframe.src = 'blob:http://localhost/sheet';
+    const clicked: Array<[string, string]> = [];
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
+      this: HTMLAnchorElement
+    ) {
+      clicked.push([this.href, this.download]);
+    });
+
+    expect(downloadIframePdf({ current: iframe }, 'score-sheets.pdf')).toBe('printed');
+    expect(clicked).toEqual([['blob:http://localhost/sheet', 'score-sheets.pdf']]);
+    click.mockRestore();
+  });
+
+  it('saves nothing before the sheet is built', () => {
+    expect(downloadIframePdf({ current: document.createElement('iframe') }, 'x.pdf')).toBe(
+      'not-ready'
+    );
   });
 });

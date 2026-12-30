@@ -2,23 +2,29 @@
  * ASCA Scent Detection Live Scoresheet (Judge View)
  *
  * Touch-friendly in-ring scoresheet with stopwatch timer,
- * countdown ring, and large result chips.
+ * countdown bar, and large result chips.
  *
  * Uses useScoresheetScoring for state and useStopwatch for timer.
  * Pattern mirrors AKCScentWorkLiveScoresheet for the ASCA sport type.
  */
 
 import React, { useState, useCallback } from 'react';
-import { Button, Card, cn } from '@myk9/ui';
+import { Button, Card } from '@myk9/ui';
 import { ScoresheetShell } from '../../ScoresheetShell';
-import { ScoresheetTimerCard, timerPrimaryButtonClass } from '../../ScoresheetTimerCard';
+import {
+  ScoresheetTimerCard,
+  timerPrimaryButtonClass,
+  timerStartButtonClass,
+} from '../../ScoresheetTimerCard';
 import { ManualTimeField } from '../../ManualTimeField';
-import { FaultStepper } from '../../FaultStepper';
 import { ScoreConfirmationDialog, timeRows } from '../../ScoreConfirmationDialog';
 import { TimerResetButton } from '../../TimerResetButton';
-import { resultLabel } from '../../../utils/resultLabel';
-import { StopwatchTime } from '../../StopwatchTime';
-import { MaxTimeRing } from '../../MaxTimeRing';
+import {
+  TimerClock,
+  TimerCountdownBar,
+  TimerWarningBanner,
+  TimerRemainingLine,
+} from '../../CountdownTimerParts';
 import { formatScoresheetSubtitle } from '../../../utils/scoresheetSubtitle';
 import { useStopwatch } from '../../../hooks/useStopwatch';
 import { useScoresheetScoring } from '../../../hooks/useScoresheetScoring';
@@ -28,37 +34,11 @@ import { maxTimeForArea } from '../../../utils/buildResolvedClassRules';
 import { faultLimitFor } from '../../../utils/qualifiedCheck';
 import { RecordAreaTimeButton } from '../../RecordAreaTimeButton';
 import { registerScoresheet } from '../../../utils/getScoresheetComponent';
-import { maxTimeLabel, timerLimitLine } from '../../../utils/maxTimeLabel';
-import { DQ_ACTIVE_CLASS, DisqualifyReason } from '../../DisqualifyReason';
-import { ResultReasonSelect } from '../../ResultReasonSelect';
+import { maxTimeLabel } from '../../../utils/maxTimeLabel';
+import { ResultChoiceChips } from '../../ResultChoiceChips';
 import { startingReasonFor } from '../../../utils/resultReasons';
-import type { LiveScoresheetProps } from '../../../types/scoreData';
-import type { ExtendedResult } from '../../../types/scoreData';
+import type { LiveScoresheetProps, QualifyingResult } from '../../../types/scoreData';
 import { scoringSource, timerPersist } from '../../../utils/timerPersist';
-
-const RESULT_OPTIONS: { value: ExtendedResult; label: string; activeClass: string }[] = [
-  {
-    value: 'Q',
-    label: resultLabel('Q'),
-    activeClass: 'bg-green-600 hover:bg-green-700 border-green-600',
-  },
-  {
-    value: 'NQ',
-    label: resultLabel('NQ'),
-    activeClass: 'bg-amber-500 hover:bg-amber-600 border-amber-500',
-  },
-  {
-    value: 'ABS',
-    label: resultLabel('ABS'),
-    activeClass: 'bg-gray-500 hover:bg-gray-600 border-gray-500',
-  },
-  {
-    value: 'EX',
-    label: resultLabel('EX'),
-    activeClass: 'bg-red-600 hover:bg-red-700 border-red-600',
-  },
-  { value: 'DQ', label: resultLabel('DQ'), activeClass: DQ_ACTIVE_CLASS },
-];
 
 export const ASCAScentDetectionLiveScoresheet: React.FC<LiveScoresheetProps> = ({
   entry,
@@ -128,7 +108,7 @@ export const ASCAScentDetectionLiveScoresheet: React.FC<LiveScoresheetProps> = (
     }
   }, [stopwatch, scoring]);
 
-  const handleResultSelect = (value: ExtendedResult) => {
+  const handleResultSelect = (value: QualifyingResult) => {
     // A tap on the result already chosen keeps its reason, whether the judge or
     // the timer set it (MYK9-1011, MYK9-2008).
     if (value === scoring.qualifying) return;
@@ -148,7 +128,6 @@ export const ASCAScentDetectionLiveScoresheet: React.FC<LiveScoresheetProps> = (
 
   // Timer visuals
   const warningMessage = stopwatch.getWarningMessage();
-  const maxTimeMs = stopwatch.getMaxTimeMs();
 
   const { upButton } = useScoresheetLeave({
     scoring,
@@ -164,6 +143,7 @@ export const ASCAScentDetectionLiveScoresheet: React.FC<LiveScoresheetProps> = (
         header={{
           upButton,
           armband: entry.armband,
+          section: entry.section,
           dogName: entry.dogName,
           breed: entry.breed,
           handlerName: entry.handlerName,
@@ -186,35 +166,16 @@ export const ASCAScentDetectionLiveScoresheet: React.FC<LiveScoresheetProps> = (
       >
         <ScoresheetTimerCard
           recovery={stopwatch.recovery}
-          clock={
-            <span
-              className={cn(
-                'font-mono',
-                stopwatch.shouldShow30SecondWarning() && 'text-amber-500',
-                stopwatch.isTimeExpired() && 'text-destructive'
-              )}
-            >
-              <StopwatchTime stopwatch={stopwatch} />
-            </span>
-          }
+          clock={<TimerClock stopwatch={stopwatch} />}
+          centered
           limit={
-            <StopwatchTime stopwatch={stopwatch}>
-              {elapsedMs => timerLimitLine(elapsedMs, areaMaxSeconds, stopwatch.getRemainingTime())}
-            </StopwatchTime>
+            <TimerRemainingLine
+              stopwatch={stopwatch}
+              maxTimeSeconds={areaMaxSeconds}
+              remainingText={() => stopwatch.getRemainingTime()}
+            />
           }
-          aside={
-            maxTimeMs > 0 && (
-              <StopwatchTime stopwatch={stopwatch}>
-                {elapsedMs => (
-                  <MaxTimeRing
-                    className="flex-shrink-0"
-                    remainingMs={Math.max(0, maxTimeMs - elapsedMs)}
-                    maxTimeMs={maxTimeMs}
-                  />
-                )}
-              </StopwatchTime>
-            )
-          }
+          progress={<TimerCountdownBar stopwatch={stopwatch} />}
         >
           {stopwatch.isRunning ? (
             <Button
@@ -235,11 +196,7 @@ export const ASCAScentDetectionLiveScoresheet: React.FC<LiveScoresheetProps> = (
             </Button>
           ) : (
             <Button
-              variant={stopwatch.time > 0 ? 'secondary' : 'default'}
-              className={cn(
-                timerPrimaryButtonClass,
-                stopwatch.time === 0 && 'bg-green-600 hover:bg-green-700'
-              )}
+              className={timerStartButtonClass}
               onClick={handleStartTimer}
               data-testid={stopwatch.time > 0 ? undefined : 'timer-start'}
             >
@@ -260,18 +217,7 @@ export const ASCAScentDetectionLiveScoresheet: React.FC<LiveScoresheetProps> = (
           />
         </ScoresheetTimerCard>
 
-        {warningMessage && (
-          <div
-            className={cn(
-              'rounded-lg px-3 py-2 text-center text-sm font-medium',
-              warningMessage === 'Time Expired'
-                ? 'bg-destructive/10 text-destructive'
-                : 'bg-amber-500/10 text-amber-600'
-            )}
-          >
-            {warningMessage}
-          </div>
-        )}
+        <TimerWarningBanner message={warningMessage} />
 
         {scoring.areas.map((searchArea, index) => (
           <ManualTimeField
@@ -286,46 +232,32 @@ export const ASCAScentDetectionLiveScoresheet: React.FC<LiveScoresheetProps> = (
           />
         ))}
 
-        <Card className="space-y-2 p-3">
-          <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
-            {RESULT_OPTIONS.map(opt => (
-              <Button
-                key={opt.value}
-                variant={scoring.qualifying === opt.value ? 'default' : 'outline'}
-                className={cn('h-12', scoring.qualifying === opt.value && opt.activeClass)}
-                onClick={() => handleResultSelect(opt.value)}
-                data-testid={`result-${opt.value}`}
-              >
-                {opt.label}
-              </Button>
-            ))}
-          </div>
-
-          {scoring.qualifying === 'Q' && (
-            <FaultStepper
-              value={scoring.faultCount}
-              onChange={scoring.setFaultCount}
-              limitProblem={scoring.qualifiedFaultProblem}
-              testIds={{ decrement: 'fault-decrement', increment: 'fault-increment' }}
-            />
-          )}
-
-          {scoring.qualifying === 'DQ' && (
-            <DisqualifyReason
-              sportType="ASCA_SCENT_DETECTION"
-              reason={scoring.nonQualifyingReason}
-              onReasonChange={scoring.setNonQualifyingReason}
-            />
-          )}
-
-          {(scoring.qualifying === 'NQ' || scoring.qualifying === 'EX') && (
-            <ResultReasonSelect
-              result={scoring.qualifying}
-              sportType="ASCA_SCENT_DETECTION"
-              reason={scoring.nonQualifyingReason}
-              onReasonChange={scoring.setNonQualifyingReason}
-            />
-          )}
+        {/* Result chips, faults and any NQ, Excused or DQ reason */}
+        <Card className="p-3">
+          <ResultChoiceChips
+            selectedResult={
+              scoring.qualifying === 'Q' ||
+              scoring.qualifying === 'NQ' ||
+              scoring.qualifying === 'ABS' ||
+              scoring.qualifying === 'EX' ||
+              scoring.qualifying === 'DQ'
+                ? scoring.qualifying
+                : null
+            }
+            onResultChange={handleResultSelect}
+            faultCount={scoring.faultCount}
+            onFaultCountChange={scoring.setFaultCount}
+            // No `level`: the + counts past ASCA's limit and the sentence says why
+            // a Qualified cannot be saved (MYK9-2004).
+            faultLimitProblem={scoring.qualifiedFaultProblem}
+            nqReason={scoring.nonQualifyingReason}
+            onNQReasonChange={scoring.setNonQualifyingReason}
+            excusedReason={scoring.nonQualifyingReason}
+            onExcusedReasonChange={scoring.setNonQualifyingReason}
+            disqualifyReason={scoring.nonQualifyingReason}
+            onDisqualifyReasonChange={scoring.setNonQualifyingReason}
+            sportType="ASCA_SCENT_DETECTION"
+          />
         </Card>
       </ScoresheetShell>
 

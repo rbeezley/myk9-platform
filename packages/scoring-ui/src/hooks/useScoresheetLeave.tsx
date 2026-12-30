@@ -66,7 +66,7 @@ export function useScoresheetLeave({
   // A sheet that unmounts (saved, or replaced by an error screen) holds nothing.
   useLayoutEffect(() => () => onDirtyChange?.(false), [onDirtyChange]);
 
-  const upButton = <RingsideUpButton label={backLabel ?? 'Entries'} onClick={onBack} />;
+  const upButton = <RingsideUpButton label={backLabel ?? 'Entries'} onClick={onBack} iconOnly />;
 
   return { upButton };
 }

@@ -1,8 +1,8 @@
 /**
  * ScoresheetHeader -- the one header every scoresheet shares (MYK9-1501).
  *
- * The dog is the header: Up control, armband, call name, then breed and handler
- * on the second line. Only that part is pinned. The class context (trial,
+ * The dog is the header: Up control, armband, then the call name with the breed
+ * and then the handler under it, unlabelled (owner, MYK9-3806). Only that part is pinned. The class context (trial,
  * element, level, judge) sits beneath it and scrolls with the sheet, wrapping
  * rather than truncating (MYK9-1697), so the pinned part stays well under 15%
  * of a phone screen and the timer, time, result and Save fit one screen.
@@ -22,6 +22,8 @@ export interface ScoresheetHeaderProps {
   /** The Up control from `useScoresheetLeave`. */
   upButton: ReactNode;
   armband: number | string;
+  /** 'A' or 'B' classes: shown under the number, as on the ringside entry list. */
+  section?: string | undefined;
   dogName: string;
   breed?: string | undefined;
   handlerName: string;
@@ -35,6 +37,7 @@ export interface ScoresheetHeaderProps {
 export const ScoresheetHeader: React.FC<ScoresheetHeaderProps> = ({
   upButton,
   armband,
+  section,
   dogName,
   breed,
   handlerName,
@@ -43,34 +46,34 @@ export const ScoresheetHeader: React.FC<ScoresheetHeaderProps> = ({
   headerActions,
 }) => (
   <>
-    {/* Pinned: Up, the dog and the host actions. Breed and handler take the
-        full width on a line of their own (`order-last`, so the host actions stay
-        the header's last child) and wrap rather than truncate (MYK9-1697): at
-        375px "Handler: …" had 101px and was cut. */}
+    {/* Pinned: Up, the dog and the host actions. Name, handler and breed wrap
+        rather than truncate (MYK9-1697). */}
     <header className="sticky top-[var(--scoresheet-header-top,var(--pwa-banner-height,0px))] z-10 flex flex-wrap items-center gap-x-2 gap-y-0.5 border-b border-border bg-card/90 px-3 py-2 backdrop-blur-sm">
       {upButton}
       <OfflineScoresIndicator />
       <div
-        className="flex h-12 min-w-[3.5rem] flex-shrink-0 items-center justify-center rounded-xl bg-primary px-2.5 shadow-sm"
+        className="flex h-14 min-w-[3.5rem] flex-shrink-0 items-center justify-center rounded-xl bg-primary px-2.5 shadow-sm"
         data-testid="scoresheet-armband"
       >
-        <span className="text-xl font-bold tabular-nums text-primary-foreground">{armband}</span>
+        <span className="flex flex-col items-center font-bold leading-none text-primary-foreground">
+          <span className="text-xl leading-none tabular-nums">{armband}</span>
+          {section === 'A' || section === 'B' ? (
+            <>
+              <span className="sr-only">, Section </span>
+              <span className="mt-1 text-[13px] leading-none" data-testid="scoresheet-section">
+                {section}
+              </span>
+            </>
+          ) : null}
+        </span>
       </div>
-      <div
-        className="min-w-min flex-1 basis-28 break-words text-lg font-semibold leading-tight"
-        data-testid="scoresheet-dog-name"
-      >
-        {dogName}
+      <div className="min-w-min flex-1 basis-28 break-words leading-tight">
+        <div className="text-lg font-semibold leading-tight" data-testid="scoresheet-dog-name">
+          {dogName}
+        </div>
+        {breed ? <p className="m-0 text-sm leading-tight text-muted-foreground">{breed}</p> : null}
+        <p className="m-0 text-sm leading-tight text-muted-foreground">{handlerName}</p>
       </div>
-      <p className="order-last m-0 basis-full break-words text-sm leading-tight text-muted-foreground">
-        {breed ? (
-          <>
-            <span>{breed}</span>
-            <span aria-hidden>{' · '}</span>
-          </>
-        ) : null}
-        <span>Handler: {handlerName}</span>
-      </p>
       {headerActions}
     </header>
     {/* Class context under the pinned part, scrolling with the sheet. Inline

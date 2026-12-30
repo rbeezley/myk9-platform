@@ -16,12 +16,15 @@ import { Button, Card, cn } from '@myk9/ui';
 import { ScoresheetShell } from '../../ScoresheetShell';
 import { ScoresheetTimerCard } from '../../ScoresheetTimerCard';
 import { ManualTimeField } from '../../ManualTimeField';
-import { FaultStepper } from '../../FaultStepper';
 import { ScoreConfirmationDialog, timeRows } from '../../ScoreConfirmationDialog';
-import { resultLabel } from '../../../utils/resultLabel';
 import { UKCTimerControls } from './UKCTimerControls';
 import { StopwatchTime, type StopwatchClock } from '../../StopwatchTime';
-import { MaxTimeRing } from '../../MaxTimeRing';
+import {
+  TimerCountdownBar,
+  TimerWarningBanner,
+  TimerRemainingLine,
+} from '../../CountdownTimerParts';
+import { ResultChoiceChips } from '../../ResultChoiceChips';
 import { TimerResetButton } from '../../TimerResetButton';
 import { formatScoresheetSubtitle } from '../../../utils/scoresheetSubtitle';
 import { useStopwatch } from '../../../hooks/useStopwatch';
@@ -33,39 +36,17 @@ import {
 import { useScoresheetScoring } from '../../../hooks/useScoresheetScoring';
 import { useScoresheetLeave } from '../../../hooks/useScoresheetLeave';
 import { registerScoresheet } from '../../../utils/getScoresheetComponent';
-import { timerLimitLine } from '../../../utils/maxTimeLabel';
+import { maxTimeLabel } from '../../../utils/maxTimeLabel';
 import { faultLimitFor } from '../../../utils/qualifiedCheck';
-import { DQ_ACTIVE_CLASS, DisqualifyReason } from '../../DisqualifyReason';
-import { ResultReasonSelect } from '../../ResultReasonSelect';
 import { startingReasonFor } from '../../../utils/resultReasons';
-import type { LiveScoresheetProps, ResolvedClassRules, StopwatchReturn } from '../../../types';
-import type { ExtendedResult } from '../../../types/scoreData';
+import type {
+  LiveScoresheetProps,
+  QualifyingResult,
+  ResolvedClassRules,
+  StopwatchReturn,
+} from '../../../types';
 import { scoringSource, timerPersist } from '../../../utils/timerPersist';
 import { savedElementTimeFor } from './savedElementTime';
-
-const RESULT_OPTIONS: { value: ExtendedResult; label: string; activeClass: string }[] = [
-  {
-    value: 'Q',
-    label: resultLabel('Q'),
-    activeClass: 'bg-green-600 hover:bg-green-700 border-green-600',
-  },
-  {
-    value: 'NQ',
-    label: resultLabel('NQ'),
-    activeClass: 'bg-amber-500 hover:bg-amber-600 border-amber-500',
-  },
-  {
-    value: 'ABS',
-    label: resultLabel('ABS'),
-    activeClass: 'bg-gray-500 hover:bg-gray-600 border-gray-500',
-  },
-  {
-    value: 'EX',
-    label: resultLabel('EX'),
-    activeClass: 'bg-red-600 hover:bg-red-700 border-red-600',
-  },
-  { value: 'DQ', label: resultLabel('DQ'), activeClass: DQ_ACTIVE_CLASS },
-];
 
 /**
  * Which clock carries the max. The rulebook maximum is an ELEMENT time
@@ -221,7 +202,7 @@ export const UKCNoseworkLiveScoresheet: React.FC<LiveScoresheetProps> = ({
     }
   }, [stopwatch, scoring]);
 
-  const handleResultSelect = (value: ExtendedResult) => {
+  const handleResultSelect = (value: QualifyingResult) => {
     // A tap on the result already chosen keeps its reason, whether the judge or
     // the timer set it (MYK9-1011, MYK9-2008).
     if (value === scoring.qualifying) return;
@@ -257,28 +238,6 @@ export const UKCNoseworkLiveScoresheet: React.FC<LiveScoresheetProps> = ({
   // The clock that carries the max (see splitMaxTime).
   const maxTimeClock = isDual ? elementTimer : stopwatch;
 
-  // Remaining max time. In dual mode it counts down the ELEMENT time, so it lives in
-  // that row; pinned in the card's corner it covered the row's time and Finish button
-  // (owner, 2026-10-09).
-  const renderRing = (className: string) => {
-    if (maxTimeMs <= 0) return null;
-    // Dual counts the element clock down, single the search clock; either way
-    // only the ring follows the live paint, not this sheet.
-    return (
-      <StopwatchTime stopwatch={maxTimeClock}>
-        {elapsedMs => (
-          <MaxTimeRing
-            className={className}
-            remainingMs={Math.max(0, maxTimeClock.getMaxTimeMs() - elapsedMs)}
-            maxTimeMs={maxTimeMs}
-            testId="max-time-ring"
-            decorative
-          />
-        )}
-      </StopwatchTime>
-    );
-  };
-
   const { upButton } = useScoresheetLeave({
     scoring,
     stopwatch,
@@ -293,6 +252,7 @@ export const UKCNoseworkLiveScoresheet: React.FC<LiveScoresheetProps> = ({
         header={{
           upButton,
           armband: entry.armband,
+          section: entry.section,
           dogName: entry.dogName,
           breed: entry.breed,
           handlerName: entry.handlerName,
@@ -315,68 +275,63 @@ export const UKCNoseworkLiveScoresheet: React.FC<LiveScoresheetProps> = ({
       >
         <ScoresheetTimerCard
           recovery={stopwatch.recovery ?? elementTimer.recovery}
-          label={isDual ? 'Search Time' : 'Time'}
+          label={isDual ? 'Search Time' : undefined}
           clock={
             <span
               className={cn(
-                'font-mono',
+                'transition-colors duration-300',
                 isWarning && 'text-amber-500',
-                isExpired && 'text-destructive'
+                isExpired && 'text-red-500 animate-pulse'
               )}
               data-testid="search-timer-display"
             >
               <StopwatchTime stopwatch={stopwatch} />
             </span>
           }
+          centered
           limit={
-            <StopwatchTime stopwatch={maxTimeClock}>
-              {elapsedMs =>
-                timerLimitLine(
-                  elapsedMs,
-                  rules.maxTimeSeconds,
-                  maxTimeClock.formatTime(Math.max(0, maxTimeClock.getMaxTimeMs() - elapsedMs))
-                )
+            <TimerRemainingLine
+              stopwatch={maxTimeClock}
+              label={isDual ? 'Element remaining' : undefined}
+              maxTimeSeconds={rules.maxTimeSeconds}
+              remainingText={elapsedMs =>
+                maxTimeClock.formatTime(Math.max(0, maxTimeClock.getMaxTimeMs() - elapsedMs))
               }
-            </StopwatchTime>
+            />
           }
-          aside={!isDual && renderRing('flex-shrink-0')}
+          progress={!isDual && <TimerCountdownBar stopwatch={stopwatch} />}
           above={
             isDual && (
               <div
-                className="flex flex-col gap-1 rounded-lg bg-violet-500/10 p-2 sm:flex-row sm:items-center sm:justify-between sm:gap-2"
+                className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border border-border p-2"
                 data-testid="element-timer-row"
               >
-                {/* Phones: two independent lines, so Finish's width never squeezes
-                    the time and ring. From sm up both dissolve into one row. */}
-                <div className="flex items-center justify-between gap-2 sm:contents">
-                  <span className="text-sm font-medium text-violet-600">Element Time:</span>
-                  {/* Holds Finish's place while idle, so the row below never
-                      moves when the clocks start (MYK9-3611). */}
-                  <span className="flex h-11 w-20 shrink-0 sm:order-1" data-testid="finish-slot">
-                    {(stopwatch.isRunning || elementTimer.isRunning) && (
-                      <Button
-                        size="sm"
-                        variant="secondary"
-                        className="h-11 w-full"
-                        onClick={handleFinish}
-                      >
-                        Finish
-                      </Button>
-                    )}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between gap-2 sm:contents">
-                  <span
-                    className={cn(
-                      'font-mono text-xl font-bold',
-                      elementTimer.isRunning ? 'text-violet-600' : 'text-muted-foreground'
-                    )}
-                    data-testid="element-timer-display"
-                  >
-                    <ElementTimeValue saved={savedElement.keepSaved} clock={elementTimer} />
-                  </span>
-                  {renderRing('shrink-0 sm:order-2')}
-                </div>
+                {/* One row to save height (owner, MYK9-3806). */}
+                <span className="text-sm font-medium text-muted-foreground">Element Time:</span>
+                <span
+                  className={cn(
+                    'flex-1 text-base font-bold tabular-nums',
+                    elementTimer.isRunning ? 'text-foreground' : 'text-muted-foreground'
+                  )}
+                  data-testid="element-timer-display"
+                >
+                  <ElementTimeValue saved={savedElement.keepSaved} clock={elementTimer} />
+                </span>
+                {/* Holds Finish's place while idle, so the row below never
+                    moves when the clocks start (MYK9-3611). */}
+                <span className="flex h-11 w-20 shrink-0" data-testid="finish-slot">
+                  {(stopwatch.isRunning || elementTimer.isRunning) && (
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      className="h-11 w-full"
+                      onClick={handleFinish}
+                    >
+                      Finish
+                    </Button>
+                  )}
+                </span>
+                <TimerCountdownBar stopwatch={elementTimer} className="basis-full" />
               </div>
             )
           }
@@ -403,24 +358,13 @@ export const UKCNoseworkLiveScoresheet: React.FC<LiveScoresheetProps> = ({
           />
         </ScoresheetTimerCard>
 
-        {warningMessage && (
-          <div
-            className={cn(
-              'rounded-lg px-3 py-2 text-center text-sm font-medium',
-              warningMessage === 'Time Expired'
-                ? 'bg-destructive/10 text-destructive'
-                : 'bg-amber-500/10 text-amber-600'
-            )}
-          >
-            {warningMessage}
-          </div>
-        )}
+        <TimerWarningBanner message={warningMessage} />
 
         {/* Recorded time: the one UKC search area. Filled when the timer stops;
             editable for a hand correction. */}
         {scoring.areas[0] && (
           <ManualTimeField
-            label="Recorded time"
+            maxLabel={maxTimeLabel(rules.maxTimeSeconds)}
             inputId="ukc-recorded-time"
             testId="ukc-recorded-time"
             ariaLabel="Recorded time"
@@ -431,48 +375,34 @@ export const UKCNoseworkLiveScoresheet: React.FC<LiveScoresheetProps> = ({
           />
         )}
 
-        <Card className="space-y-2 p-3">
-          <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
-            {RESULT_OPTIONS.map(opt => (
-              <Button
-                key={opt.value}
-                variant={scoring.qualifying === opt.value ? 'default' : 'outline'}
-                className={cn('h-12', scoring.qualifying === opt.value && opt.activeClass)}
-                onClick={() => handleResultSelect(opt.value)}
-                data-testid={`result-${opt.value}`}
-              >
-                {opt.label}
-              </Button>
-            ))}
-          </div>
-
-          <FaultStepper
-            value={scoring.faultCount}
-            onChange={scoring.setFaultCount}
-            limitProblem={scoring.qualifiedFaultProblem}
-            testIds={{
+        <Card className="p-3">
+          <ResultChoiceChips
+            selectedResult={
+              scoring.qualifying === 'Q' ||
+              scoring.qualifying === 'NQ' ||
+              scoring.qualifying === 'ABS' ||
+              scoring.qualifying === 'EX' ||
+              scoring.qualifying === 'DQ'
+                ? scoring.qualifying
+                : null
+            }
+            onResultChange={handleResultSelect}
+            faultCount={scoring.faultCount}
+            onFaultCountChange={scoring.setFaultCount}
+            faultLimitProblem={scoring.qualifiedFaultProblem}
+            faultTestIds={{
               decrement: 'fault-decrease',
               increment: 'fault-increase',
               count: 'fault-count',
             }}
+            nqReason={scoring.nonQualifyingReason}
+            onNQReasonChange={scoring.setNonQualifyingReason}
+            excusedReason={scoring.nonQualifyingReason}
+            onExcusedReasonChange={scoring.setNonQualifyingReason}
+            disqualifyReason={scoring.nonQualifyingReason}
+            onDisqualifyReasonChange={scoring.setNonQualifyingReason}
+            sportType="UKC_NOSEWORK"
           />
-
-          {scoring.qualifying === 'DQ' && (
-            <DisqualifyReason
-              sportType="UKC_NOSEWORK"
-              reason={scoring.nonQualifyingReason}
-              onReasonChange={scoring.setNonQualifyingReason}
-            />
-          )}
-
-          {(scoring.qualifying === 'NQ' || scoring.qualifying === 'EX') && (
-            <ResultReasonSelect
-              result={scoring.qualifying}
-              sportType="UKC_NOSEWORK"
-              reason={scoring.nonQualifyingReason}
-              onReasonChange={scoring.setNonQualifyingReason}
-            />
-          )}
         </Card>
       </ScoresheetShell>
 

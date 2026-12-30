@@ -172,14 +172,19 @@ describe('UKC Nosework', () => {
       screen.getByText('2 faults is over the UKC limit of 1. Remove a fault, or choose NQ.')
     ).toBeInTheDocument();
     // The result is the judge's: nothing switched it to NQ.
-    expect(screen.getByTestId('result-Q').className).toMatch(/bg-green-600/);
+    expect(screen.getByTestId('result-Q').className).toMatch(/bg-primary/);
   });
 
-  it('lets an NQ carry any number of faults', () => {
+  // Owner, MYK9-3806: the stepper shows only under Qualified, as on AKC and ASCA.
+  it('lets an NQ keep any number of faults, with no stepper under NQ', () => {
     mount();
+    expect(screen.queryByTestId('fault-increase')).not.toBeInTheDocument();
+    pickQ();
+    fireEvent.click(screen.getByTestId('fault-increase'));
+    fireEvent.click(screen.getByTestId('fault-increase'));
     fireEvent.click(screen.getByTestId('result-NQ'));
-    fireEvent.click(screen.getByTestId('fault-increase'));
-    fireEvent.click(screen.getByTestId('fault-increase'));
+    expect(screen.queryByTestId('fault-increase')).not.toBeInTheDocument();
+    expect(screen.queryByText(/over the UKC limit/)).not.toBeInTheDocument();
     expect(save()).toBeEnabled();
   });
 });

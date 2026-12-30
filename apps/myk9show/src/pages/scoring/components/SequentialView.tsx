@@ -17,7 +17,8 @@ interface SequentialViewProps {
   onSave: (result: PaperResult, timeDigits: string, faults: number, reason?: string) => void;
   onSaveAndNext: (result: PaperResult, timeDigits: string, faults: number, reason?: string) => void;
   onClearResult?: (() => void | Promise<boolean>) | undefined;
-  onFormOpen?: ((entryId: string, stamp: string | undefined) => void) | undefined;
+  onFormOpen?: ((entryId: string, stamp: string | undefined, pulled?: number) => void) | undefined;
+  onFormClose?: (() => void) | undefined;
   isSaving: boolean;
   timeRule?: DeskTimeRule | undefined;
   sportType?: ScoresheetSportType | null | undefined;
@@ -32,6 +33,7 @@ export function SequentialView({
   onSaveAndNext,
   onClearResult,
   onFormOpen,
+  onFormClose,
   isSaving,
   timeRule,
   sportType,
@@ -93,6 +95,7 @@ export function SequentialView({
           onSaveAndNext={onSaveAndNext}
           onClearResult={onClearResult}
           onFormOpen={onFormOpen}
+          onFormClose={onFormClose}
           onClose={() => setDiscardCount(count => count + 1)}
           hasNext={nextUnscoredAfter(entries, currentEntry.entryId) !== null}
           isSaving={isSaving}

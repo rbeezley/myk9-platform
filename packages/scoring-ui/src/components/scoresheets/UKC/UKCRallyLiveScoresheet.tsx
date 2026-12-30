@@ -134,6 +134,7 @@ export const UKCRallyLiveScoresheet: React.FC<LiveScoresheetProps> = ({
         header={{
           upButton,
           armband: entry.armband,
+          section: entry.section,
           dogName: entry.dogName,
           breed: entry.breed,
           handlerName: entry.handlerName,

@@ -768,36 +768,45 @@ describe('ReportsPage', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Signature');
   });
 
-  it('offers the official AKC score sheet PDF when a class is selected', async () => {
+  it.each([
+    ['AKC', true],
+    ['UKC', false],
+  ])(
+    'offers the AKC half sheet in Sheet size on a %s trial: %s (MYK9-3818)',
+    async (registry, offered) => {
+      mockReportState.trialOneRegistryId = registry;
+      const user = userEvent.setup();
+
+      render(<ReportsPage />, {
+        initialRoute: '/shows/show-1/reports?report=scoresheet&trialId=trial-1&classId=class-1',
+      });
+
+      await user.click(await screen.findByRole('combobox', { name: /sheet size/i }));
+      await screen.findByRole('option', { name: /quarter sheet/i });
+      expect(Boolean(screen.queryByRole('option', { name: /AKC half sheet/i }))).toBe(offered);
+      await user.click(
+        screen.getByRole('option', { name: offered ? /AKC half sheet/i : /quarter sheet/i })
+      );
+      expect(await screen.findByRole('button', { name: 'Download PDF' })).toBeEnabled();
+      expect(screen.queryByRole('button', { name: /Download AKC Score Sheet PDF/i })).toBeNull();
+    }
+  );
+
+  it.each([
+    ['a UKC trial with All Classes', 'UKC', null, '&trialId=trial-1'],
+    ['All Trials with AKC and UKC trials', 'AKC', 'UKC', ''],
+  ])('keeps the AKC half sheet out of Sheet size: %s', async (_name, one, two, scope) => {
+    mockReportState.trialOneRegistryId = one;
+    mockReportState.trialTwoRegistryId = two;
+    const user = userEvent.setup();
+
     render(<ReportsPage />, {
-      initialRoute: '/shows/show-1/reports?report=scoresheet&trialId=trial-1&classId=class-1',
+      initialRoute: `/shows/show-1/reports?report=scoresheet${scope}`,
     });
 
-    expect(
-      await screen.findByRole('button', { name: /Download AKC Score Sheet PDF/i })
-    ).toBeEnabled();
-  });
-
-  it('does not offer the AKC score sheet PDF for a non-AKC trial', async () => {
-    mockReportState.trialOneRegistryId = 'UKC';
-
-    render(<ReportsPage />, {
-      initialRoute: '/shows/show-1/reports?report=scoresheet&trialId=trial-1&classId=class-1',
-    });
-
-    await screen.findByRole('button', { name: /print/i });
-    expect(screen.queryByRole('button', { name: /Download AKC Score Sheet PDF/i })).toBeNull();
-  });
-
-  it('does not offer the AKC score sheet PDF for a selected non-AKC trial before class selection', async () => {
-    mockReportState.trialOneRegistryId = 'UKC';
-
-    render(<ReportsPage />, {
-      initialRoute: '/shows/show-1/reports?report=scoresheet&trialId=trial-1',
-    });
-
-    await screen.findByRole('button', { name: /print/i });
-    expect(screen.queryByRole('button', { name: /Select class for official PDF/i })).toBeNull();
+    await user.click(await screen.findByRole('combobox', { name: /sheet size/i }));
+    await screen.findByRole('option', { name: /quarter sheet/i });
+    expect(screen.queryByRole('option', { name: /AKC half sheet/i })).toBeNull();
   });
 
   it('does not offer AKC official PDFs for AKC-specific trial reports on a non-AKC trial', async () => {

@@ -82,8 +82,8 @@ describe('AKC live scoresheet: per-area max time (MYK9-1098)', () => {
 
   it('labels each area with its own max', () => {
     renderSheet();
-    expect(screen.getByText('Max: 1:00')).toBeInTheDocument();
-    expect(screen.getByText('Max: 2:00')).toBeInTheDocument();
+    expect(screen.getByText('Max 1:00')).toBeInTheDocument();
+    expect(screen.getByText('Max 2:00')).toBeInTheDocument();
   });
 
   it('times area 1 against 1:00, then area 2 against 2:00 once area 1 has a time', () => {

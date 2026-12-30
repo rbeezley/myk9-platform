@@ -12,6 +12,7 @@ import {
 } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { LegacySecretaryShowRedirect } from '@/routes/showRouteRedirects';
+import '@/test/utils/pageRenderWait';
 import { PublicRoutes } from '@/routes/publicRoutes';
 import {
   SHOW_MANAGEMENT_SECTIONS,

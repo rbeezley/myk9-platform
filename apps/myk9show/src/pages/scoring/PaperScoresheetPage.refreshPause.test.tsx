@@ -91,7 +91,7 @@ const dog = (entryId: string, exhibitorOrder: number) => ({
 describe('PaperScoresheetPage — the list cannot refresh after a save', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    harness.saveEntry.mockResolvedValue(undefined);
+    harness.saveEntry.mockResolvedValue({ stayedPulled: false });
   });
 
   it.each([

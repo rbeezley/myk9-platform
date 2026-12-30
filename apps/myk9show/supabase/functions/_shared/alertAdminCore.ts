@@ -131,6 +131,8 @@ export interface RunAlertAdminDeps extends AlertDeliveryOptions {
    * includes the caller's own "no RESEND_API_KEY configured" no-op skip).
    * Resolving `{ sent: false }` says the send was skipped, so nothing went out. */
   sendEmail: () => Promise<void | { sent: boolean }>;
+  /** Stamps the stored row as emailed (MYK9-3816). Called only after a real send. */
+  markEmailed?: () => Promise<void>;
   log?: (message: string) => void;
   logError?: (message: string, err?: unknown) => void;
 }
@@ -200,6 +202,15 @@ export async function runAlertAdmin(
   } catch (err) {
     emailError = err;
     logError(`Alert email error: ${subject}`, err);
+  }
+
+  if (emailSent && insertOutcome !== 'insert_failed' && deps.markEmailed) {
+    try {
+      await deps.markEmailed();
+    } catch (err) {
+      // Worst case the fallback emails it a second time.
+      logError(`operator_alerts emailed stamp failed: ${subject}`, err);
+    }
   }
 
   return { insertOutcome, emailAttempted: true, emailError, emailSent };

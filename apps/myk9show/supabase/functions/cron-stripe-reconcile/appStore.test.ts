@@ -106,6 +106,7 @@ describe('createAppStore inside a whole run', () => {
       store: createAppStore(client),
       alert,
       email: vi.fn(async () => ({ sent: true })),
+      markEmailed: vi.fn(async () => {}),
       now: new Date('2026-11-29T03:30:00Z'),
       logger: { log: vi.fn(), error: vi.fn() },
     });

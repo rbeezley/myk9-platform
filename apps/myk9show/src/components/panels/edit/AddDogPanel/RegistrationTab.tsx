@@ -24,6 +24,7 @@ interface RegistrationTabProps {
   onIdentityEdited: () => void;
   matchShown?: boolean | undefined;
   onIdentityDraftChange: (draft: boolean) => void;
+  onIdentityDetailsShownChange: (shown: boolean) => void;
   draftBlocked: boolean;
   onOrganizationChange?: ((organization: string) => void) | undefined;
   onSaveRegistration: (registration: Registration) => void;
@@ -49,6 +50,7 @@ export const RegistrationTab: React.FC<RegistrationTabProps> = ({
   onIdentityEdited,
   matchShown,
   onIdentityDraftChange,
+  onIdentityDetailsShownChange,
   draftBlocked,
   onOrganizationChange,
   onSaveRegistration,
@@ -84,6 +86,7 @@ export const RegistrationTab: React.FC<RegistrationTabProps> = ({
             onIdentityEdited={onIdentityEdited}
             matchShown={matchShown}
             onDraftChange={onIdentityDraftChange}
+            onDetailsShownChange={onIdentityDetailsShownChange}
             draftBlocked={draftBlocked}
             onOrganizationChange={onOrganizationChange}
             onSaveRegistration={onSaveRegistration}

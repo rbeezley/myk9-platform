@@ -455,9 +455,7 @@ test("a single-registry show's report catalog holds only that registry's forms (
   expect(names, `the ${target.registry} trial report must be offered`).toContain(
     TRIAL_REPORT[target.registry]
   );
-  // Official forms sit behind "More reports": listed is not enough, she must reach it.
-  const more = page.locator('button[aria-controls="report-more-groups"]');
-  if ((await more.getAttribute('aria-expanded')) === 'false') await more.click();
+  // MYK9-3810: the registry's trial report is required, so it shows without opening anything.
   await expect(cards.filter({ hasText: TRIAL_REPORT[target.registry] })).toBeVisible();
   noteChecked(`${target.registry}-only show ${target.showId}: ${names.length} reports offered`);
   annotateBlockedWrites(ledger);

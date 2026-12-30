@@ -15,6 +15,9 @@ function Board({ now = NOW }: { now?: number }) {
 /** What operator_page_tests answers for "Last confirmed": the caller's confirmations. */
 let confirmations: Array<{ confirmed_at: string }> = [];
 
+const confirmCalls = () =>
+  mockSupabase.rpc.mock.calls.filter(([name]) => name === 'confirm_operator_page_test');
+
 beforeEach(() => {
   confirmations = [];
   mockSupabase.functions.invoke.mockReset();
@@ -106,7 +109,7 @@ describe('PhoneAlertsCard: the test button', () => {
     expect(screen.getByTestId('page-last-confirmed')).toHaveTextContent(
       'Last confirmed on a device: never'
     );
-    expect(mockSupabase.rpc).not.toHaveBeenCalled();
+    expect(confirmCalls()).toHaveLength(0);
   });
 });
 
@@ -115,7 +118,7 @@ describe('PhoneAlertsCard: opening the test alert link', () => {
     render(<Board />, { initialRoute: '/admin/health?confirmTest=test-7' });
 
     expect(await screen.findByText('Confirmed: this device gets alerts.')).toBeInTheDocument();
-    expect(mockSupabase.rpc).toHaveBeenCalledTimes(1);
+    expect(confirmCalls()).toHaveLength(1);
     expect(mockSupabase.rpc).toHaveBeenCalledWith('confirm_operator_page_test', {
       p_test_id: 'test-7',
     });
@@ -132,7 +135,7 @@ describe('PhoneAlertsCard: opening the test alert link', () => {
     expect(await screen.findByTestId('page-last-confirmed')).toHaveTextContent(
       'Last confirmed on a device: never'
     );
-    expect(mockSupabase.rpc).not.toHaveBeenCalled();
+    expect(confirmCalls()).toHaveLength(0);
   });
 
   it('says so when the confirmation is refused', async () => {
@@ -160,5 +163,31 @@ describe('PhoneAlertsCard: polling and the board clock', () => {
 
     rerender(<Board now={NOW + 60 * 60_000} />);
     expect(screen.getByTestId('page-last-confirmed')).toHaveTextContent('(1 hr ago)');
+  });
+});
+
+describe('PhoneAlertsCard: nobody has a device set up (MYK9-3816)', () => {
+  const answerCount = (count: number) =>
+    mockSupabase.rpc.mockImplementation(() => createChainableQuery({ data: count, error: null }));
+
+  it('warns without anyone pressing the test button', async () => {
+    answerCount(0);
+    render(<Board />, { initialRoute: '/admin/health' });
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'No site admin has a device set up. Urgent alerts will come by email only.'
+    );
+    expect(mockSupabase.rpc).toHaveBeenCalledWith('operator_page_device_count');
+    expect(mockSupabase.functions.invoke).not.toHaveBeenCalled();
+  });
+
+  it('says nothing when a device is set up', async () => {
+    answerCount(1);
+    render(<Board />, { initialRoute: '/admin/health' });
+
+    await waitFor(() =>
+      expect(mockSupabase.rpc).toHaveBeenCalledWith('operator_page_device_count')
+    );
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 });

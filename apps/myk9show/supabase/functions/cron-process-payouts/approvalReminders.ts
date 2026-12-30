@@ -97,6 +97,9 @@ export interface ReminderDeps {
   release(payout: WaitingPayout, stampIso: string): Promise<boolean>;
   /** Page every site admin's phone about this payout (at most once in 20 hours). */
   pagePhones(payout: WaitingPayout): Promise<ReminderPage>;
+  /** The reminder email went out, so the phone page's fallback must not send another
+   * (MYK9-3816). */
+  markPageEmailed(payout: WaitingPayout): Promise<void>;
   alertAdmin: ReminderAlert;
   siteUrl: string | undefined;
 }
@@ -191,6 +194,10 @@ export async function remindAwaitingApprovals(
       const page = await deps.pagePhones(payout);
       if (page === 'paged') outcome.paged++;
       if (page === 'error') outcome.pageFailed++;
+      // On the email alone: it can go out while the reminder's board row fails to save.
+      if (result.emailSent && (page === 'paged' || page === 'already_paged')) {
+        await deps.markPageEmailed(payout);
+      }
       if (reminderFailed(result)) {
         outcome.failed++;
         if (!(await deps.release(payout, stampIso))) {

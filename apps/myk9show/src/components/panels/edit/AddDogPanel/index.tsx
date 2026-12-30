@@ -122,6 +122,7 @@ const AddDogPanelSession: React.FC<AddDogPanelProps> = ({
   const [registrationMatch, setRegistrationMatch] = useState<Dog | null>(null);
   // Registry and number typed on that step, which the dog form does not hold until it is saved.
   const [identityDraft, setIdentityDraft] = useState(false);
+  const [identityDetailsShown, setIdentityDetailsShown] = useState(false);
   // Set when Save was refused because that draft is unsaved; cleared once it is saved or gone.
   const [draftBlocked, setDraftBlocked] = useState(false);
   const handleIdentityDraftChange = useCallback((draft: boolean) => {
@@ -388,11 +389,13 @@ const AddDogPanelSession: React.FC<AddDogPanelProps> = ({
         onTabChange: tab => setActiveTab(tab as TabValue),
         locate: locateInvalidField,
         interceptNext: tab => tab === 'registration' && !!registrationAdvanceRef.current?.(),
-        // One filled button per stage (MYK9-2993): until a registration is saved the step's own
-        // Find dog / Save and continue button is the next action, and Essential waits on its fields.
+        // One filled button per stage (MYK9-2993): the step's own Find dog until the rest of the
+        // registration shows, then Next, which saves it (MYK9-3823). Essential waits on its fields.
         nextIsPrimary: (tab, data) => {
           const form = data as DogFormData;
-          if (tab === 'registration') return !registrationMatch && form.registrations.length > 0;
+          if (tab === 'registration') {
+            return !registrationMatch && (identityDetailsShown || form.registrations.length > 0);
+          }
           // The same gate Next uses, so a refusal the schema will make never leaves it filled.
           return issuesOnTab(dogSchema, form, tab, locateInvalidField).length === 0;
         },
@@ -417,6 +420,7 @@ const AddDogPanelSession: React.FC<AddDogPanelProps> = ({
           setRegistrationMatch(null);
         }}
         onIdentityDraftChange={handleIdentityDraftChange}
+        onIdentityDetailsShownChange={setIdentityDetailsShown}
         draftBlocked={draftBlocked}
         advanceRef={registrationAdvanceRef}
         onUseExistingDog={handleUseExistingDog}

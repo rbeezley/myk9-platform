@@ -329,6 +329,47 @@ describe('runAlertAdmin', () => {
   });
 });
 
+describe('runAlertAdmin: the emailed stamp (MYK9-3816)', () => {
+  const run = async (input: {
+    sent: boolean;
+    error?: { code?: string; message: string } | null;
+  }) => {
+    const markEmailed = vi.fn(async () => {});
+    await runAlertAdmin('subject', {
+      insert: async () => ({ error: input.error ?? null }),
+      sendEmail: async () => ({ sent: input.sent }),
+      markEmailed,
+    });
+    return markEmailed;
+  };
+
+  it('stamps after a real send, on a new row and on a dedupe hit', async () => {
+    expect(await run({ sent: true })).toHaveBeenCalledTimes(1);
+    expect(
+      await run({ sent: true, error: { code: '23505', message: 'dup' } })
+    ).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not stamp a skipped send or a row that was not saved', async () => {
+    expect(await run({ sent: false })).not.toHaveBeenCalled();
+    expect(await run({ sent: true, error: { message: 'down' } })).not.toHaveBeenCalled();
+  });
+
+  it('never throws when the stamp fails', async () => {
+    const logError = vi.fn();
+    const result = await runAlertAdmin('subject', {
+      insert: async () => ({ error: null }),
+      sendEmail: async () => ({ sent: true }),
+      markEmailed: async () => {
+        throw new Error('no column');
+      },
+      logError,
+    });
+    expect(result.emailSent).toBe(true);
+    expect(logError).toHaveBeenCalled();
+  });
+});
+
 describe('sendAlertEmailWith (MYK9-2301)', () => {
   const okPost = () => vi.fn<AlertEmailDeps['post']>(async () => ({ ok: true, status: 200 }));
   const sentBody = (post: ReturnType<typeof okPost>) =>

@@ -12,7 +12,7 @@ export function uniqueRegistrationNumber(prefix = 'E2E'): string {
 
 /**
  * Add Dog opens on its Registration step (MYK9-1162): registry and number,
- * "Find dog", then the rest of the registration, "Save and continue". The panel
+ * "Find dog", then the rest of the registration, the footer's "Next". The panel
  * moves to the Essential step afterwards, so call this first.
  *
  * `scope` is the Add Dog dialog (or the page, for the standalone panel); the
@@ -35,7 +35,7 @@ export async function addFirstRegistration(
     .getByRole('listbox', { name: 'Breeds' })
     .getByRole('option', { name: 'Golden Retriever' })
     .click();
-  await scope.getByRole('button', { name: 'Save and continue' }).click();
+  await scope.getByRole('button', { name: /^Next: Essential/ }).click();
   return number;
 }
 

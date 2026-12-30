@@ -42,6 +42,28 @@ export function useLastPageConfirmation() {
   });
 }
 
+export const PAGE_DEVICE_COUNT_QUERY_KEY = [
+  'admin',
+  'system-health',
+  'operator-page-devices',
+] as const;
+
+/** MYK9-3816: how many devices an urgent alert would reach, across every site admin. */
+export function useAlertDeviceCount() {
+  return useQuery({
+    queryKey: PAGE_DEVICE_COUNT_QUERY_KEY,
+    queryFn: async (): Promise<number> => {
+      const { data, error } = await supabase.rpc('operator_page_device_count');
+      if (error) throw error;
+      // An answer that is not a number is not "zero devices".
+      if (typeof data !== 'number') throw new Error('Unreadable device count');
+      return data;
+    },
+    staleTime: 30_000,
+    refetchInterval: 60_000,
+  });
+}
+
 function readTestResult(data: unknown): TestPageResult {
   const record = (data && typeof data === 'object' ? data : {}) as Record<string, unknown>;
   const outcome = record.outcome;

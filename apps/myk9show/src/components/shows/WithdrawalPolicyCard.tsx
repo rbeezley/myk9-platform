@@ -144,8 +144,11 @@ export function WithdrawalPolicyCard({
         </CardDescription>
       </CardHeader>
       <CardContent>
-        {/* MYK9-3740: nothing typed before the policy loads could ever be saved. */}
-        <fieldset disabled={!data} className="space-y-6">
+        {/*
+          MYK9-3740: nothing typed before the policy loads could ever be saved.
+          MYK9-3757: held still while saving, or the reload would overwrite newer typing.
+        */}
+        <fieldset disabled={!data || mutation.isPending} className="space-y-6">
           {/* Refund cutoff — show scope only (MYK9-454) */}
           {isShow && (
             <div className="space-y-1">
@@ -254,10 +257,7 @@ export function WithdrawalPolicyCard({
             </p>
           )}
           {!inPanel && (
-            <Button
-              onClick={() => mutation.mutate(form)}
-              disabled={mutation.isPending || isLoading || isError || !data}
-            >
+            <Button onClick={() => mutation.mutate(form)} disabled={isLoading || isError || !data}>
               {mutation.isPending ? 'Saving…' : 'Save policy'}
             </Button>
           )}

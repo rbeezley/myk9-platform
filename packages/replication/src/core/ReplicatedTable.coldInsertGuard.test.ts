@@ -119,4 +119,12 @@ describe('ReplicatedTable cold-insert guard (MYK9-575)', () => {
     expect(result).toEqual({ written: false, reason: 'dirty-row-preserved' });
     expect(await table.get('row-dirty')).toEqual({ id: 'row-dirty', name: 'local edit' });
   });
+
+  it('leaves an account-scoped table (no guard) inserting freely', async () => {
+    table.guardMode = null;
+
+    const result = await table.set('row-1', { id: 'row-1', name: 'a' });
+
+    expect(result).toEqual({ written: true });
+  });
 });

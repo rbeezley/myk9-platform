@@ -347,9 +347,6 @@ export abstract class ReplicatedTableWrites<
     const existingRow = (await rowStore.get([this.tableName, normalizedId])) as
       ReplicatedRow<T> | undefined;
 
-    if (existingRow) {
-    }
-
     // MYK9-575: a show-scoped table refuses a single-row INSERT unless the
     // caller names its reason. Decided INSIDE this transaction, on the same
     // `existingRow` read the write uses, so no sync landing mid-call can

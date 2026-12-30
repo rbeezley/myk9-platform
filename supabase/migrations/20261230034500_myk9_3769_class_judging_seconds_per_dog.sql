@@ -5,8 +5,10 @@
 -- event's length. So the per-dog time gets its own column, in seconds. Null means "no time of its
 -- own" (AKC Scent Work then uses AKC's figure for the level).
 --
--- Staff paperwork, so only authenticated reads it. Both allowlists are restated whole, as every
--- change is: authenticated = the 20261220215700 list plus the new column; anon is unchanged.
+-- Ordinary schedule information, read like estimated_duration by signed-in users; it is not a
+-- staff secret. Public pages do not show it, so anon gets no grant. Both allowlists are restated
+-- whole, as every change is: authenticated = the 20261220215700 list plus the new column; anon
+-- is unchanged.
 
 ALTER TABLE public.classes
   ADD COLUMN judging_seconds_per_dog integer
@@ -35,7 +37,7 @@ GRANT SELECT (
   judging_seconds_per_dog
 ) ON public.classes TO authenticated;
 
--- anon's list, restated unchanged: exhibitors and the public never read the judging time.
+-- anon's list, restated unchanged.
 GRANT SELECT (
   id, trial_id, name, description, level, element, section, competition_type,
   entry_fee, max_entries, allow_waitlist, max_dogs_per_handler,

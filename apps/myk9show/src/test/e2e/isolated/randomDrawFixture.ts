@@ -64,7 +64,7 @@ export async function createDrawShow(fixture: DrawShow, name: string): Promise<v
     entry_method: 'random_draw',
     start_date: day(40),
     end_date: day(40),
-    // Open ten days already, so the draw period can end yesterday and still be 7 days long.
+    // Open ten days already, so the draw period can end two days back and still be 7 days long.
     entry_open_date: day(-10),
     entry_close_date: day(20),
     draw_close_date: null,
@@ -89,11 +89,14 @@ export async function createDrawShow(fixture: DrawShow, name: string): Promise<v
   });
 }
 
-/** Ends the draw period yesterday; entries stay open. The secretary may draw from here on. */
+/**
+ * Ends the draw period two days back; entries stay open. Two, not one: the day is UTC here and ends
+ * at 23:59 in the show's zone, so "yesterday" is still running there every evening in the US.
+ */
 export async function endDrawPeriod(showId: string): Promise<void> {
   const { error } = await getIsolatedAdminClient()
     .from('shows')
-    .update({ draw_close_date: day(-1) })
+    .update({ draw_close_date: day(-2) })
     .eq('id', showId);
   if (error) throw new Error(`Could not end the draw period: ${error.message}`);
 }

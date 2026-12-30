@@ -154,19 +154,25 @@ test('a random draw runs from entry to a saved result (MYK9-3775)', async ({ bro
     });
   });
 
-  // The drawn order is the server's; the offer and the wait list must follow it.
+  // The drawn order is the server's; the offer and the wait list must follow it exactly.
   const drawn = (await drawRequests(showId)).sort(
     (a, b) => (a.draw_position ?? 0) - (b.draw_position ?? 0)
   );
-  expect(drawn.map(r => r.status)).toEqual(['drawn_in', 'waitlisted', 'waitlisted']);
+  expect(drawn.map(r => [r.draw_position, r.status])).toEqual([
+    [1, 'drawn_in'],
+    [2, 'waitlisted'],
+    [3, 'waitlisted'],
+  ]);
   const [winner, second, third] = drawn.map(r => r.dog_id) as [string, string, string];
-  expect((await waitlist(classId)).map(row => [row.dog_id, row.status])).toEqual(
-    expect.arrayContaining([
-      [winner, 'offered'],
-      [second, 'waiting'],
-      [third, 'waiting'],
-    ])
-  );
+  const rows = await waitlist(classId);
+  expect(rows).toHaveLength(3);
+  expect(rows.filter(row => row.status === 'offered').map(row => row.dog_id)).toEqual([winner]);
+  expect(
+    rows.filter(row => row.status === 'waiting').map(row => [row.position, row.dog_id])
+  ).toEqual([
+    [1, second],
+    [2, third],
+  ]);
   expect(await liveEntries(showId)).toEqual([
     expect.objectContaining({ dog_id: winner, entry_status: 'pending-payment' }),
   ]);
@@ -184,7 +190,11 @@ test('a random draw runs from entry to a saved result (MYK9-3775)', async ({ bro
     const waiting = secretary
       .getByRole('listitem')
       .filter({ hasText: new RegExp(`${DOG_NAMES[second]}|${DOG_NAMES[third]}`) });
-    await expect(waiting).toContainText([DOG_NAMES[second] as string, DOG_NAMES[third] as string]);
+    // Each row shows its place in line, then the dog.
+    await expect(waiting).toHaveText([
+      new RegExp(`^1\\s*${DOG_NAMES[second]}`),
+      new RegExp(`^2\\s*${DOG_NAMES[third]}`),
+    ]);
   });
   await secretary.context().close();
 });

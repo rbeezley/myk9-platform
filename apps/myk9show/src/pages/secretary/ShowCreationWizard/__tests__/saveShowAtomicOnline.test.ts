@@ -55,6 +55,8 @@ vi.mock('@/lib/notifications', () => ({
 }));
 
 import { friendlySaveError } from '@/utils/friendlySaveError';
+import { fetchClassRulesForTemplate } from '@/services/sportTemplateService';
+import type { SportClassRuleRow } from '@/types/sport-template-types';
 
 // Import after mocks so the module-under-test picks them up.
 import { OfficialsNotAssignedError } from '../showSaveErrors';
@@ -97,6 +99,25 @@ const baseShow: WizardShowData = {
 
 const baseTrials: WizardTrial[] = [];
 
+const trialWithOneClass = {
+  id: 'trial-1',
+  trialDate: '2026-06-01',
+  startTimeDraft: '08:00 AM',
+  eventNumber: '',
+  trialType: 'scent_work',
+  classes: [
+    {
+      templateId: 't1',
+      customizations: {
+        className: 'Container Novice A',
+        element: 'Container',
+        level: 'Novice',
+        section: 'A',
+      },
+    },
+  ],
+} as unknown as WizardTrial;
+
 function makeQueryClient(): QueryClient {
   return {
     setQueryData: vi.fn(),
@@ -134,6 +155,25 @@ describe('saveShowAtomicOnline', () => {
       title: "Couldn't save your changes",
       description: 'Your changes are still here. Try again.',
     });
+  });
+
+  it('creates nothing when the sport rules fail to load (MYK9-3755)', async () => {
+    vi.mocked(fetchClassRulesForTemplate).mockRejectedValueOnce(new TypeError('Failed to fetch'));
+
+    const failure = await saveShowAtomicOnline({
+      show: baseShow,
+      trials: [trialWithOneClass],
+      judgeDetails: {},
+      clubs: [],
+      status: 'unpublished',
+      queryClient: makeQueryClient(),
+      triggerSync: vi.fn().mockResolvedValue(undefined),
+    }).catch((error: unknown) => error);
+
+    expect(rpcMock).not.toHaveBeenCalled();
+    expect(friendlySaveError(failure).description).toContain(
+      'rulebook settings for Container Novice A'
+    );
   });
 
   it('calls supabase.rpc with create_show_with_children and the built payload', async () => {
@@ -268,6 +308,9 @@ describe('saveShowAtomicOnline', () => {
   });
 
   it('seeds the wizard judge onto the replicated class row (MYK9-1382)', async () => {
+    vi.mocked(fetchClassRulesForTemplate).mockResolvedValueOnce([
+      { element: 'Container', level: 'Novice' } as SportClassRuleRow,
+    ]);
     rpcMock.mockResolvedValue({ error: null });
     const judgedTrial: WizardTrial = {
       id: 'wizard-trial-judged',

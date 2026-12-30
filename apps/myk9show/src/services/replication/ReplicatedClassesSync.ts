@@ -39,7 +39,6 @@ import {
 } from './hideCountsOwed';
 import type { TimeLimitRule } from './resolveClassTimeLimitRules';
 import { classToSupabaseRow } from './classToSupabaseRow';
-import { isClassBehindOwnScores } from './classBehindOwnScores';
 import {
   commitExclusion,
   excludeIds,
@@ -112,15 +111,7 @@ export abstract class ReplicatedClassesSync extends ReplicatedTable<ReplicatedCl
       toRemoteRow: cls => this.toSupabaseRow(cls),
       rebuildUpdatePayload: cls => this.rebuildUpdatePayload(cls),
       dirtyRowComparePolicy: CLASS_DIRTY_ROW_COMPARE_POLICY,
-      isSnapshotBehindDevice: sides =>
-        isClassBehindOwnScores(sides, () => this.unsentEntryIds()),
     };
-  }
-
-  /** Entries this device still has writes queued for. */
-  private async unsentEntryIds(): Promise<ReadonlySet<string>> {
-    const queued = (await this.mutationManager?.getPendingMutationsForTable('entries')) ?? [];
-    return new Set(queued.map(mutation => mutation.rowId));
   }
 
   /**

@@ -134,18 +134,6 @@ export interface SyncReplicatedTableAdapter<TRemote, TLocal extends { id: string
    */
   dirtyRowComparePolicy?: DirtyRowComparePolicy;
 
-  /**
-   * MYK9-3796: asked only when a dirty row would be marked as a conflict. `true` says the
-   * snapshot has not caught up with writes this device made to OTHER rows (the server
-   * derives this row from them), so there is nothing to ask yet: the row is left as it is
-   * and a later snapshot decides.
-   */
-  isSnapshotBehindDevice?: (sides: {
-    fields: string[];
-    local: TLocal;
-    remote: TLocal;
-  }) => Promise<boolean>;
-
   shouldSkipRemoteRow?: (remote: TRemote, context: { local: TLocal | null }) => boolean;
   shouldCleanupStaleRows?: boolean;
   /**

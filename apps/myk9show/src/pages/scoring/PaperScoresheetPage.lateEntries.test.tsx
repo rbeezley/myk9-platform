@@ -307,6 +307,7 @@ describe('PaperScoresheetPage — the selected dog leaves the class', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     replica.rows = [dog('e1', 'Willow', 1), dog('e2', 'Cooper', 2)];
+    replica.stored.clear();
     replica.synced = true;
     replica.failRead = false;
     replica.inFlight = null;

@@ -158,6 +158,47 @@ describe('reconcileEntryPaymentRequest', () => {
     expect(r.inactiveEntryIds).toEqual(['wl']);
   });
 
+  it('counts a late payment when the secretary already put the expired dog back in (MYK9-3793)', () => {
+    const r = reconcileEntryPaymentRequest({
+      ...base,
+      linkStatus: 'expired',
+      expectedEntryIds: ['wl'],
+      entries: [{ id: 'wl', payment_status: 'pending', entry_status: 'confirmed' }],
+    });
+
+    expect(r.action).toBe('apply');
+    expect(r.patches).toEqual([
+      {
+        id: 'wl',
+        payment_status: 'paid',
+        payment_method: 'online',
+        stripe_payment_intent_id: 'pi_123',
+      },
+    ]);
+    expect(r.inactiveEntryIds).toEqual([]);
+    expect(r.alreadyPaidEntryIds).toEqual([]);
+  });
+
+  it('sends a late payment to refund approval when the put-back dog was already paid another way (MYK9-3793)', () => {
+    const r = reconcileEntryPaymentRequest({
+      ...base,
+      linkStatus: 'expired',
+      expectedEntryIds: ['wl'],
+      entries: [
+        {
+          id: 'wl',
+          payment_status: 'paid',
+          entry_status: 'confirmed',
+          stripe_payment_intent_id: null,
+        },
+      ],
+    });
+
+    expect(r.action).toBe('apply');
+    expect(r.patches).toEqual([]);
+    expect(r.alreadyPaidEntryIds).toEqual(['wl']);
+  });
+
   it('skips when the session is not actually paid (async/delayed method) — never marks paid on no money', () => {
     const r = reconcileEntryPaymentRequest({ ...base, sessionPaymentStatus: 'unpaid' });
     expect(r.action).toBe('skip');

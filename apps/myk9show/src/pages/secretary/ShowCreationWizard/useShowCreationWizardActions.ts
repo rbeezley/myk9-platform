@@ -56,7 +56,8 @@ import {
   saveAndReportEntryAcceptance,
   warnEntryAcceptanceNeedsConnection,
 } from './saveWizardEntryAcceptance';
-import { buildRuleMap } from './buildRuleMap';
+import { buildRuleMap, classesThisSaveWrites } from './buildRuleMap';
+import type { SportClassRuleRow } from '@/types/sport-template-types';
 import { plannedStartTimeForSave, requireTrialDate } from './trialPlannedStartTime';
 import { createWizardClasses } from './createWizardClasses';
 import { createDraftShow, finishShowSave } from './showSaveCompletion';
@@ -229,7 +230,8 @@ export function useShowCreationWizardActions({
     async (
       showId: string,
       trialIdMap: Record<string, string>,
-      normalizedClasses: readonly NormalizedWizardClassSelection[]
+      normalizedClasses: readonly NormalizedWizardClassSelection[],
+      ruleMap: ReadonlyMap<string, SportClassRuleRow>
     ) => {
       logger.debug('createClasses called', 'wizard', { showId, trialIdMap });
 
@@ -247,8 +249,6 @@ export function useShowCreationWizardActions({
       // In add-classes mode trial.classes also holds the show's stored classes; the
       // normalizer already left those out (retained), so everything here is new.
       const classesToCreate = allClasses;
-
-      const ruleMap = await buildRuleMap(classesToCreate.map(c => c.templateId ?? ''));
 
       // Each class plus its class-level judge assignment (MYK9-479).
       await createWizardClasses(showId, classesToCreate, ruleMap);
@@ -354,6 +354,11 @@ export function useShowCreationWizardActions({
           return;
         }
 
+        // MYK9-3755: before the first write, so a class is never saved without its rule.
+        const ruleMap = await buildRuleMap(
+          classesThisSaveWrites(normalizedClasses, editMode, existingTrials)
+        );
+
         // Transform wizard data to Show format
         const wizardShow = transformWizardDataToShow(
           show,
@@ -412,7 +417,7 @@ export function useShowCreationWizardActions({
         );
 
         // Create classes using the real trial UUIDs (await for offline-first storage)
-        await createClasses(realShowId, trialIdMap, normalizedClasses);
+        await createClasses(realShowId, trialIdMap, normalizedClasses, ruleMap);
         // Same invalidation the retired Add Classes mutation did, right after the local class
         // writes (online or offline) and before anything below can fail or navigate: pages
         // that read the class caches must refetch, not wait out staleTime.

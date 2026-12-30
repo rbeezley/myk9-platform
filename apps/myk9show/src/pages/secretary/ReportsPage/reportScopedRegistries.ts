@@ -1,4 +1,5 @@
 import { getReportById, isReportOutsideRegistries } from '@/lib/reports/reportRegistry';
+import type { ReportDefinition } from '@/lib/reports/types';
 import { resolveConfiguredRegistryId, type RegistryId } from '@/features/registries';
 
 export type TrialReportOption = {
@@ -35,6 +36,21 @@ export function getScopedRegistryIds(
     ids.add(normalized);
   }
   return [...ids];
+}
+
+/**
+ * The paper layouts on offer. A layout that is one registry's own form is offered only when every
+ * trial in the selection is that registry's (MYK9-3818).
+ */
+export function offeredLayoutOptions(
+  report: ReportDefinition | undefined,
+  trials: readonly TrialReportOption[],
+  trialId: string
+) {
+  const registries = getScopedRegistryIds(trials, trialId);
+  return report?.layoutOptions?.filter(
+    option => !option.registry || registries?.every(id => id === option.registry)
+  );
 }
 
 /**

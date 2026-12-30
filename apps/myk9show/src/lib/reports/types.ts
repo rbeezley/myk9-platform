@@ -434,7 +434,7 @@ export interface ReportDefinition {
   sortOptions: ReportSortOption[];
   defaultSort: string;
   /** Ways the same sheet can be cut onto paper. The first is the default. */
-  layoutOptions?: ReportSortOption[];
+  layoutOptions?: (ReportSortOption & { registry?: RegistryId })[];
   component: React.ComponentType<ReportProps>;
   enabled: boolean;
   /**

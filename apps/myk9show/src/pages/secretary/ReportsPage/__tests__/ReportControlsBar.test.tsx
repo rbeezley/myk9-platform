@@ -98,6 +98,20 @@ describe('ReportControlsBar', () => {
     expect(onLayoutChange.mock.calls[0]?.[0]).toBe('quarter');
   });
 
+  it('offers Download PDF beside Print only when it is given (MYK9-3818)', async () => {
+    const user = userEvent.setup();
+    const onDownload = vi.fn();
+    const { rerender } = render(<ReportControlsBar {...defaultProps} />);
+    expect(screen.queryByRole('button', { name: /download pdf/i })).not.toBeInTheDocument();
+
+    rerender(<ReportControlsBar {...defaultProps} onDownload={onDownload} />);
+    await user.click(screen.getByRole('button', { name: /download pdf/i }));
+    expect(onDownload).toHaveBeenCalledOnce();
+
+    rerender(<ReportControlsBar {...defaultProps} onDownload={onDownload} printDisabled />);
+    expect(screen.getByRole('button', { name: /download pdf/i })).toBeDisabled();
+  });
+
   it('offers no sheet size on a report with one layout', () => {
     render(<ReportControlsBar {...defaultProps} layout="full" onLayoutChange={vi.fn()} />);
     expect(screen.queryByRole('combobox', { name: /sheet size/i })).not.toBeInTheDocument();

@@ -2,11 +2,12 @@ import type React from 'react';
 import { REPORT_EMPTY_ATTR } from './reportPreviewFrame';
 
 /** Why a print request did or did not reach the browser dialog. */
-export type PrintIframeResult = 'printed' | 'not-ready' | 'empty';
+export type PrintIframeResult = 'printed' | 'not-ready' | 'empty' | 'no-frame';
 
 /**
  * Triggers the browser print dialog for the contents of the given iframe.
- * `'not-ready'`: the preview has not rendered yet. `'empty'`: it rendered and
+ * `'no-frame'`: the preview shows a notice or an
+ * error where the page would be. `'not-ready'`: the preview has not rendered yet. `'empty'`: it rendered and
  * has nothing to print (every form skipped, MYK9-2738). The caller gives calm,
  * honest feedback instead of a silent no-op on tapping Print.
  */
@@ -14,7 +15,7 @@ export function printIframe(
   iframeRef: React.RefObject<HTMLIFrameElement | null>
 ): PrintIframeResult {
   const iframe = iframeRef.current;
-  if (!iframe) return 'not-ready';
+  if (!iframe) return 'no-frame';
   // MYK9-2721: whitespace is not content (a selection whose every form was skipped renders none).
   // The PDF-backed reports (check-in sheet, scoresheet) point the iframe at a
   // `blob:` object URL instead of writing markup into `contentDocument` — the
@@ -27,6 +28,26 @@ export function printIframe(
   if (!hasPdfContent && iframe.getAttribute(REPORT_EMPTY_ATTR) === 'true') return 'empty';
   if (!hasPdfContent && !hasMarkupContent) return 'not-ready';
   iframe.contentWindow?.print();
+  return 'printed';
+}
+
+/**
+ * Saves the PDF the preview frame is showing, so the download is the pages the preview and Print
+ * have (MYK9-3818). Same verdicts as `printIframe`; `'printed'` means the file was handed over.
+ */
+export function downloadIframePdf(
+  iframeRef: React.RefObject<HTMLIFrameElement | null>,
+  filename: string
+): PrintIframeResult {
+  if (!iframeRef.current) return 'no-frame';
+  const src = iframeRef.current.src;
+  if (!src.startsWith('blob:')) return 'not-ready';
+  const link = document.createElement('a');
+  link.href = src;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
   return 'printed';
 }
 

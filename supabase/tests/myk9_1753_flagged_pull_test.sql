@@ -164,6 +164,16 @@ begin
   perform pg_temp.fail_if(v_state is distinct from 'P0001',
     'Clear of a class that is not pulled raised ' || coalesce(v_state, 'nothing'));
 
+  -- MYK9-3790: a scored dog's flag clears too, and it comes back completed.
+  update public.entries set entry_status = 'confirmed', check_in_status = 'completed',
+         is_scored = true, result_status = 'nq' where id = v_mine;
+  update public.entries set check_in_status = 'pulled' where id = v_mine;
+  perform pg_temp.act_as('00000000-0000-0000-0000-000000175392');
+  v_result := public.clear_flagged_pull(v_mine);
+  reset role;
+  perform pg_temp.fail_if(v_result is distinct from 'completed',
+    'Clear of a scored dog returned ' || coalesce(v_result, 'NULL'));
+
   raise notice 'PASS clear_flagged_pull is manager-only and restores the remembered check-in';
 end;
 $$;

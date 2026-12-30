@@ -38,6 +38,7 @@ vi.mock('@/hooks/useAuthContext', () => ({
 }));
 vi.mock('./components/SessionToolbar', () => ({ SessionToolbar: () => null }));
 vi.mock('./paperScoresheetData', () => ({
+  loadUnlistedScoredEntries: vi.fn(async () => []),
   loadEntriesWithDogs: vi.fn(async () => {
     if (replica.failRead) throw new Error('IndexedDB read failed');
     return replica.rows;

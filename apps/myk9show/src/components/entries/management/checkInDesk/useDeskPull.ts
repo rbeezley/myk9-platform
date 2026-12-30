@@ -41,7 +41,8 @@ export interface DeskPullRow {
  * (scratched) and goes to refund review, the same write as Entries' Pull. It asks first
  * (`PullAtShowDialog`) and offers Undo afterwards, which puts the entry and its check-in back.
  * A pulled class can also be put back later from its status, as Entries' Accept does, unless a
- * refund has been issued or decided (`deskCanUnpull`).
+ * refund has been issued or decided (`deskCanUnpull`). A scored dog comes back `completed`, which
+ * releases its held ribbon (MYK9-3790); one that is only flagged pulled is cleared instead.
  *
  * Each confirmation holds only the entry id and reads the class live (`findRow`): if ringside
  * takes the dog or the run is scored while it is open, it closes and writes nothing.
@@ -109,6 +110,12 @@ export function useDeskPull(
     }
   };
 
+  const putBackDone = (row: DeskPullRow) => {
+    setPending(null);
+    refresh(row.entryId);
+    toast.success(`${row.dogName} is back in ${row.className}`);
+  };
+
   // Entries' Accept: back to entered, and the database restores the check-in the Pull overwrote.
   // Only for a Pull of an accepted entry; anything else (pending, waitlist, withdrawn) is put back
   // on Entries, where its own status is chosen. Reading the history needs a connection.
@@ -119,6 +126,12 @@ export function useDeskPull(
     if (!entry) return;
     setIsWorking(true);
     try {
+      // A scored dog that was only flagged: the entry is still entered, so the flag is cleared.
+      if (entry.entryStatus !== EntryStatus.SCRATCHED) {
+        await clearFlaggedPull(row.entryId);
+        putBackDone(row);
+        return;
+      }
       // Put back re-expects the dog: a closed show refuses it (MYK9-2622).
       await assertShowOpenForRestore(entry.showId, EntryStatus.ACCEPTED);
       const before = statusBeforeLatestPull(await getEntryStatusHistory(row.entryId));
@@ -132,11 +145,10 @@ export function useDeskPull(
       await changeSecretaryEntryStatus({
         entry,
         newStatus: EntryStatus.ACCEPTED,
+        ...(entry.isScored ? { priorCheckInStatus: 'completed' as const } : {}),
         ...(user?.id ? { secretaryId: user.id } : {}),
       });
-      setPending(null);
-      refresh(row.entryId);
-      toast.success(`${row.dogName} is back in ${row.className}`);
+      putBackDone(row);
     } catch (error) {
       toast.error(
         showDayErrorMessage(error, deskPullCopy.putBackFailed(row.dogName, row.className))

@@ -200,7 +200,9 @@ function scoredAfterRemovalOf(state: ClassEntryState, display: ShowMapEntryDispl
   const score = status && status !== 'pending' ? resultStatusLabel(status) : null;
   // Pulled: the plan's wording. Withdrawn: the fields do not say which came first.
   const what = state === 'pulled' ? 'Scored after being pulled' : 'Withdrawn, and holds a score';
-  return score ? `${what}: ${score}` : what;
+  if (!score) return what;
+  // MYK9-3790: the server gives a held dog no placement.
+  return status === 'qualified' ? `${what}: ${score}. Placement held.` : `${what}: ${score}`;
 }
 
 /** The run queue's view of a row: the shared run-order row (`toRunOrderRow`, MYK9-2630), so

@@ -43,6 +43,21 @@ export async function loadEntriesWithDogs(classId: string): Promise<ScoringEntry
 }
 
 /**
+ * The class's entries the sheet does not list, for ranking only (MYK9-3790). The server ranks every
+ * scored entry, so a scratched or withdrawn dog keeps its place and the dogs behind it do not move
+ * up on paper either.
+ */
+export async function loadUnlistedScoredEntries(
+  classId: string,
+  listed: readonly ScoringEntry[]
+): Promise<ScoringEntry[]> {
+  const listedIds = new Set(listed.map(entry => entry.entryId));
+  return (await replicatedEntriesTable.getEntriesByClass(classId))
+    .filter(entry => entry.isScored && !entry.deletedAt && !listedIds.has(entry.id))
+    .map((entry, index) => toScoringEntry(entry, null, index));
+}
+
+/**
  * Give every entry the armband the class page shows: its own column, else the
  * show's armband for the dog (MYK9-976). `entries.armband` is NULL on a
  * withdrawn row while the show armband survives, so reading the column alone

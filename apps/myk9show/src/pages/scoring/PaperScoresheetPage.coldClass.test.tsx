@@ -37,6 +37,7 @@ vi.mock('@/hooks/useAuthContext', () => ({
 }));
 vi.mock('./components/SessionToolbar', () => ({ SessionToolbar: () => null }));
 vi.mock('./paperScoresheetData', () => ({
+  loadUnlistedScoredEntries: vi.fn(async () => []),
   loadEntriesWithDogs: vi.fn(async () => replica.rows),
 }));
 vi.mock('@/services/replication/ReplicatedEntriesTable', () => ({

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { isTimedTrialType, rankClass, type PlacementInput } from './placementRule';
+import { isRibbonHeld, isTimedTrialType, rankClass, type PlacementInput } from './placementRule';
 
 // MYK9-3130: the same cases run through the server's recalculate_class_placements in
 // supabase/tests/myk9_3130_placement_rule_parity_test.sql, which embeds the fixture file verbatim.
@@ -13,6 +13,8 @@ interface FixtureEntry {
   time: number | null;
   tiebreak?: number;
   deleted?: boolean;
+  checkIn?: string;
+  entryStatus?: string;
 }
 interface FixtureCase {
   name: string;
@@ -33,6 +35,7 @@ function toInput(entry: FixtureEntry): PlacementInput {
     status: entry.status,
     scored: true,
     deleted: entry.deleted === true,
+    held: isRibbonHeld(entry.checkIn, entry.entryStatus),
     faults: entry.faults,
     points: entry.points ?? null,
     time: entry.time,

@@ -85,7 +85,7 @@ describe('tie entries for the coin flip', () => {
     expect(row?.tieEntries.map(item => item.entryId).sort()).toEqual(['101', '102']);
     expect(row?.phase).toBe('needs-coin-flip');
     expect(coinFlipAction(row ?? null)).toBe('record');
-    const [group] = deriveClassTies(row?.tieEntries ?? [], false);
+    const [group] = deriveClassTies(row?.tieEntries ?? [], false, true);
     expect(group?.entries.map(item => item.entryId)).toEqual(['101', '102']);
   });
 

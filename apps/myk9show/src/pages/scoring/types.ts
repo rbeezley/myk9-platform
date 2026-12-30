@@ -23,7 +23,11 @@ import { applyShowNationals, nationalsScoresheetKey } from './scoresheetNational
 import { canonicalizeTrialType } from '@/types/template.types';
 import { canPrefillSheet, toExistingScore } from './toExistingScore';
 import { scoreStamp } from './scoreStamp';
-import { rankClass, type PlacementOptions } from '@/features/placements/placementRule';
+import {
+  isRibbonHeld,
+  rankClass,
+  type PlacementOptions,
+} from '@/features/placements/placementRule';
 
 /**
  * Extended entry type for scoring UI
@@ -55,6 +59,8 @@ export interface ScoringEntry extends BaseEntry {
   points?: number;
   /** The stored faults and seconds as ranked: a missing one stays missing, never 0. */
   rankInputs?: { faults: number | null; time: number | null };
+  /** Pulled or withdrawn while holding a score: ranked, but not placed (MYK9-3790). */
+  ribbonHeld?: boolean;
   /** A ribbon tie still waiting for its coin flip: the placement is not decided. */
   placementUnresolved?: boolean;
   /** Saved score rebuilt for the scoresheet form ("Correct this score"). */
@@ -140,6 +146,7 @@ export function toScoringEntry(
   const stamp = scoreStamp(entry);
 
   const tiebreak = entry.placementTiebreak ?? entry.placement_tiebreak;
+  const ribbonHeld = isRibbonHeld(entry.checkInStatus, entry.entryStatus);
   const points = entry.points_earned;
 
   // Build result object from replicated entry fields
@@ -171,6 +178,7 @@ export function toScoringEntry(
     status: isScored ? 'scored' : status,
     inRing: !isScored && status === 'in-ring',
     isScored,
+    ...(ribbonHeld && { ribbonHeld }),
     exhibitorOrder: entry.runOrder || armband || index + 1,
     ...(result && { result }),
     ...(tiebreak != null && { tiebreak }),
@@ -247,6 +255,7 @@ export function calculatePlacements(
         id: e.entryId,
         status: e.result?.qualification === 'Qualified' ? 'qualified' : null,
         scored: e.isScored,
+        held: e.ribbonHeld === true,
         faults: e.rankInputs ? e.rankInputs.faults : (e.result?.faults ?? null),
         points: e.points ?? null,
         time: e.rankInputs ? e.rankInputs.time : e.result ? e.result.time / 1000 : null,

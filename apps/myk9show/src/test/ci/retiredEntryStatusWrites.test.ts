@@ -53,6 +53,8 @@ const REVIEWED_MIGRATIONS: readonly string[] = [
   '20261230051700_myk9_3747_spot_holding_rule.sql',
   // Retired words there are read in filters; the one write is result_status = 'absent'.
   '20261230063700_myk9_3748_waitlisted_not_expected.sql',
+  // `clear_flagged_pull` writes check_in_status ('completed', 'no-status'), never entry_status.
+  '20261230073700_myk9_3790_hold_ribbon_of_pulled_dog.sql',
 ];
 
 const STATUS_NAMES = new Set(['entry_status', 'entryStatus']);

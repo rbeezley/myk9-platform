@@ -20,6 +20,7 @@ import { isPendingEntryStatus } from '@/features/entry-operations/classEntryBrea
 import { getTrialRegistry } from '@/features/registries';
 import { classifyClassWrapUpStatus } from '@/features/show-map/showMapStatus';
 import { SHOW_MAP_WRAP_UP_STATUS } from '@/features/show-map/showMapTypes';
+import { isTimedTrialType } from '@/features/placements/placementRule';
 import { classResultsCanonicalTextFromLines } from '@/features/show-map/classResultsFingerprint';
 import { classifyJudgeDays } from '@/features/show-map/judgeDayStatus';
 import { judgeSignOffWording } from '@/features/show-map/judgeSignOff';
@@ -131,6 +132,8 @@ export interface ResultsClassRow {
    * pulled after it ran keeps its place server-side, so a coin flip group must include it (MK016).
    */
   tieEntries: readonly ResultsEntryRow[];
+  /** A dog with no time is not ranked in a timed discipline (`isTimedTrialType`). */
+  timed: boolean;
 }
 
 export interface BuildResultsClassRowsInput {
@@ -485,6 +488,7 @@ export function buildResultsClassRows(input: BuildResultsClassRowsInput): Result
       paperworkAvailable,
       entries: classEntries,
       tieEntries,
+      timed: isTimedTrialType(trial.trialType),
     };
   });
 }

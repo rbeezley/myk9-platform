@@ -39,6 +39,16 @@ const offline = (
 });
 
 describe('applyLocalPlacements (MYK9-3130)', () => {
+  it('holds the ribbon of a scored dog that was pulled (MYK9-3790)', () => {
+    const result = applyLocalPlacements(
+      [entry('a', { time: 20, checkInStatus: 'pulled' }), entry('b', { time: 40 })],
+      offline(['a'])
+    );
+    // The pulled dog owes no run, so the class is still complete on the dog that does.
+    expect(placed(result, 'a')).toEqual([null, null]);
+    expect(placed(result, 'b')).toEqual([2, null]);
+  });
+
   it('places a class holding an unsent score when there is no connection', () => {
     const result = applyLocalPlacements(
       [entry('a', { time: 40 }), entry('b', { time: 20 })],

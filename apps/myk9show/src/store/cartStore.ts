@@ -912,7 +912,7 @@ export const useCartStore = create<CartState>()(
                   };
                 }
 
-                const message = rpcError && waitlistRefusalSentence(rpcError, item.class?.name);
+                const message = rpcError && waitlistRefusalSentence(rpcError);
                 if (message) {
                   logger.warn('Waitlist refused', 'cartStore', { classId: item.class_id });
                   return {

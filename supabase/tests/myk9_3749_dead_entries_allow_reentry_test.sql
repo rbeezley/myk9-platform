@@ -1,4 +1,4 @@
--- MYK9-3749 (migration 20261230015300): an entry ended 'promotion-expired' or
+-- MYK9-3749 (migration 20261230043700): an entry ended 'promotion-expired' or
 -- 'not_accepted' no longer blocks a new entry for that dog and class; a 'moved'
 -- one still does. Staff may add it after either; an exhibitor online only after
 -- an offer ran out. Fixtures follow myk9_980_move_up_pending_and_reentry_test.sql.

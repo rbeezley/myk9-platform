@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import type { ComponentType } from 'react';
 import { ASCAScentDetectionLiveScoresheet } from './ASCA/ASCAScentDetectionLiveScoresheet';
@@ -41,20 +41,16 @@ const sheets: {
   name: string;
   Sheet: ComponentType<LiveScoresheetProps>;
   sport: 'UKC_NOSEWORK' | 'ASCA_SCENT_DETECTION';
-  /** UKC picks a reason from a dropdown; ASCA from chips, as AKC does (MYK9-3806). */
-  picker: 'select' | 'chips';
 }[] = [
   {
     name: 'UKC Nosework',
     Sheet: UKCNoseworkLiveScoresheet,
     sport: 'UKC_NOSEWORK',
-    picker: 'select',
   },
   {
     name: 'ASCA Scent Detection',
     Sheet: ASCAScentDetectionLiveScoresheet,
     sport: 'ASCA_SCENT_DETECTION',
-    picker: 'chips',
   },
 ];
 
@@ -80,17 +76,8 @@ async function submit(onSubmit: LiveScoresheetProps['onSubmit']) {
   return (onSubmit as ReturnType<typeof vi.fn>).mock.calls[0][0];
 }
 
-type Picker = 'select' | 'chips';
-type Kind = 'nq' | 'ex';
-
-/** The reasons on screen, in order. */
-function offered(picker: Picker, kind: Kind): string[] {
-  if (picker === 'select') {
-    return within(screen.getByTestId(`${kind}-reason-select`))
-      .getAllByRole('option')
-      .map(o => (o as HTMLOptionElement).value)
-      .filter(Boolean);
-  }
+/** The reason buttons on screen, in order. */
+function offered(): string[] {
   return screen
     .getAllByRole('button')
     .filter(b => b.hasAttribute('aria-pressed'))
@@ -98,30 +85,20 @@ function offered(picker: Picker, kind: Kind): string[] {
 }
 
 /** The reason shown as chosen, or '' when none is. */
-function chosen(picker: Picker, kind: Kind): string {
-  if (picker === 'select') {
-    return (screen.getByTestId(`${kind}-reason-select`) as HTMLSelectElement).value;
-  }
+function chosen(): string {
   return screen.queryByRole('button', { pressed: true })?.textContent ?? '';
 }
 
-function pick(picker: Picker, kind: Kind, reason: string) {
-  if (picker === 'select') {
-    fireEvent.change(screen.getByTestId(`${kind}-reason-select`), { target: { value: reason } });
-    return;
-  }
+function pick(reason: string) {
   fireEvent.click(screen.getByRole('button', { name: reason }));
 }
 
-describe.each(sheets)('$name: Excused reasons', ({ Sheet, sport, picker }) => {
+describe.each(sheets)('$name: Excused reasons', ({ Sheet, sport }) => {
   it("offers the registry's own Excused reasons, with none chosen", () => {
     render(<Sheet {...props()} />);
     fireEvent.click(screen.getByTestId('result-EX'));
-    expect(offered(picker, 'ex')).toEqual([...excusedReasonsFor(sport)]);
-    expect(chosen(picker, 'ex')).toBe('');
-    if (picker === 'select') {
-      expect(screen.getByRole('option', { name: 'Choose a reason' })).toBeInTheDocument();
-    }
+    expect(offered()).toEqual([...excusedReasonsFor(sport)]);
+    expect(chosen()).toBe('');
   });
 
   it('will not save an Excused until the judge picks a reason', () => {
@@ -129,14 +106,14 @@ describe.each(sheets)('$name: Excused reasons', ({ Sheet, sport, picker }) => {
     render(<Sheet {...p} />);
     fireEvent.click(screen.getByTestId('result-EX'));
     expect(screen.getByTestId('submit-btn')).toBeDisabled();
-    pick(picker, 'ex', excusedReasonsFor(sport)[0]!);
+    pick(excusedReasonsFor(sport)[0]!);
     expect(screen.getByTestId('submit-btn')).toBeEnabled();
   });
 
   it('a saved Excused reason outside the list still shows and saves', async () => {
     const p = props(savedScore('EX', 'Excused'));
     render(<Sheet {...p} />);
-    expect(chosen(picker, 'ex')).toBe('Excused');
+    expect(chosen()).toBe('Excused');
     const data = await submit(p.onSubmit);
     expect([data.resultText, data.nonQualifyingReason]).toEqual(['EX', 'Excused']);
   });
@@ -145,7 +122,7 @@ describe.each(sheets)('$name: Excused reasons', ({ Sheet, sport, picker }) => {
     const p = props();
     render(<Sheet {...p} />);
     fireEvent.click(screen.getByTestId('result-EX'));
-    pick(picker, 'ex', 'Poor Sportsmanship');
+    pick('Poor Sportsmanship');
     fireEvent.click(screen.getByTestId('result-EX'));
     const data = await submit(p.onSubmit);
     expect([data.resultText, data.nonQualifyingReason]).toEqual(['EX', 'Poor Sportsmanship']);
@@ -154,26 +131,26 @@ describe.each(sheets)('$name: Excused reasons', ({ Sheet, sport, picker }) => {
   it("offers the registry's own NQ reasons, starting on Incorrect Call", () => {
     render(<Sheet {...props()} />);
     fireEvent.click(screen.getByTestId('result-NQ'));
-    expect(offered(picker, 'nq')).toEqual(
-      nqReasonsFor(sport).map(r => nqReasonButtonLabel(sport, r))
-    );
-    expect(chosen(picker, 'nq')).toBe('Incorrect Call');
+    expect(offered()).toEqual(nqReasonsFor(sport).map(r => nqReasonButtonLabel(sport, r)));
+    expect(chosen()).toBe('Incorrect Call');
   });
 
   // The button may be shorter than the reason; the saved words never are.
   it('saves the full NQ reason, whatever the button says', async () => {
+    const [label, reason] =
+      sport === 'ASCA_SCENT_DETECTION'
+        ? ['No Point to Hide', "Couldn't Point to Hide"]
+        : ['Stopped Search', 'Handler Stopped Search'];
     const p = props();
     render(<Sheet {...p} />);
     fireEvent.click(screen.getByTestId('result-NQ'));
-    pick(picker, 'nq', picker === 'chips' ? 'No Point to Hide' : 'Missed Indication');
+    pick(label);
     const data = await submit(p.onSubmit);
-    expect(data.nonQualifyingReason).toBe(
-      picker === 'chips' ? "Couldn't Point to Hide" : 'Missed Indication'
-    );
+    expect(data.nonQualifyingReason).toBe(reason);
   });
 
   it('a saved NQ reason outside the list still shows as chosen', () => {
     render(<Sheet {...props(savedScore('NQ', 'Exceeded Max Time'))} />);
-    expect(chosen(picker, 'nq')).toBe('Exceeded Max Time');
+    expect(chosen()).toBe('Exceeded Max Time');
   });
 });

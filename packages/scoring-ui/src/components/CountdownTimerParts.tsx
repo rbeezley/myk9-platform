@@ -1,13 +1,14 @@
 /**
  * The clock, countdown bar and time warning of the scent work timer card, shared
- * by the AKC and ASCA sheets so the two cannot drift apart (MYK9-3806).
+ * by the scent work sheets so they cannot drift apart (MYK9-3806). UKC takes the
+ * bar only, and in dual mode gives it the element clock.
  */
 
 import React from 'react';
 import { cn } from '@myk9/ui';
 import type { useStopwatch } from '../hooks/useStopwatch';
 import { remainingColor } from './MaxTimeRing';
-import { StopwatchTime } from './StopwatchTime';
+import { StopwatchTime, type StopwatchClock } from './StopwatchTime';
 
 type Stopwatch = ReturnType<typeof useStopwatch>;
 
@@ -24,11 +25,17 @@ export const TimerClock: React.FC<{ stopwatch: Stopwatch }> = ({ stopwatch }) =>
 );
 
 /** The bar under the clock that shrinks as the max time runs down. */
-export const TimerCountdownBar: React.FC<{ stopwatch: Stopwatch }> = ({ stopwatch }) => {
+export const TimerCountdownBar: React.FC<{ stopwatch: StopwatchClock; className?: string }> = ({
+  stopwatch,
+  className,
+}) => {
   const maxTimeMs = stopwatch.getMaxTimeMs();
   if (!(maxTimeMs > 0)) return null;
   return (
-    <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-muted">
+    <div
+      className={cn('mt-1 h-1.5 w-full overflow-hidden rounded-full bg-muted', className)}
+      data-testid="max-time-bar"
+    >
       <StopwatchTime stopwatch={stopwatch}>
         {elapsedMs => {
           const remainingMs = Math.max(0, maxTimeMs - elapsedMs);

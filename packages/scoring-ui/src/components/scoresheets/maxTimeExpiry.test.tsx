@@ -113,14 +113,8 @@ describe.each(sheets)('$name: search-timer expiry', ({ Sheet }) => {
       });
     }
     // UKC and ASCA save an Excused only with a reason the judge picked (MYK9-2008).
-    // ASCA picks from chips, as AKC does (MYK9-3806).
-    if (code === 'EX' && Sheet === ASCAScentDetectionLiveScoresheet) {
+    if (code === 'EX' && Sheet !== AKCScentWorkLiveScoresheet) {
       fireEvent.click(screen.getByRole('button', { name: 'Poor Sportsmanship' }));
-    }
-    if (code === 'EX' && screen.queryByTestId('ex-reason-select')) {
-      fireEvent.change(screen.getByTestId('ex-reason-select'), {
-        target: { value: 'Poor Sportsmanship' },
-      });
     }
 
     act(() => timers.firstStopwatch!.onTimeExpired!('3:00.00'));
@@ -157,10 +151,7 @@ const pickOtherNq = {
   'AKC Scent Work': () => fireEvent.click(screen.getByRole('button', { name: 'Point to Hide' })),
   'ASCA Scent Detection': () =>
     fireEvent.click(screen.getByRole('button', { name: 'Stopped Working' })),
-  'UKC Nosework': () =>
-    fireEvent.change(screen.getByTestId('nq-reason-select'), {
-      target: { value: 'False Alert' },
-    }),
+  'UKC Nosework': () => fireEvent.click(screen.getByRole('button', { name: 'False Alert' })),
 } as const;
 
 describe.each(sheets)('$name: an NQ reason already set stays', ({ name, Sheet }) => {

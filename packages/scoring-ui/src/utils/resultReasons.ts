@@ -97,7 +97,7 @@ export function excusedReasonsFor(sportType?: ScoresheetSportType): readonly str
   return EXCUSED_REASONS[registryOf(sportType)];
 }
 
-// Shorter words for the ASCA buttons only, so they sit two to a row (owner,
+// Shorter words for the ASCA and UKC buttons, so they sit two to a row (owner,
 // MYK9-3806). The reason saved, read back and printed keeps the full wording.
 const ASCA_BUTTON_LABELS: Record<string, string> = {
   'Dog Eliminated in Area': 'Eliminated in Area',
@@ -108,11 +108,18 @@ const ASCA_BUTTON_LABELS: Record<string, string> = {
   'Damaged Property': 'Property Damage',
 };
 
+const UKC_BUTTON_LABELS: Record<string, string> = {
+  'Handler Stopped Search': 'Stopped Search',
+};
+
 export function nqReasonButtonLabel(
   sportType: ScoresheetSportType | undefined,
   reason: string
 ): string {
-  return registryOf(sportType) === 'ASCA' ? (ASCA_BUTTON_LABELS[reason] ?? reason) : reason;
+  const registry = registryOf(sportType);
+  const labels =
+    registry === 'ASCA' ? ASCA_BUTTON_LABELS : registry === 'UKC' ? UKC_BUTTON_LABELS : {};
+  return labels[reason] ?? reason;
 }
 
 /**

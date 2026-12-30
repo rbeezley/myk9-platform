@@ -11,7 +11,11 @@ import React, { useState } from 'react';
 import { formatTrialLabel } from '@myk9/core';
 import { Button, Card, cn } from '@myk9/ui';
 import { ScoresheetShell } from '../../ScoresheetShell';
-import { ScoresheetTimerCard, timerPrimaryButtonClass } from '../../ScoresheetTimerCard';
+import {
+  ScoresheetTimerCard,
+  timerPrimaryButtonClass,
+  timerStartButtonClass,
+} from '../../ScoresheetTimerCard';
 import { ManualTimeField } from '../../ManualTimeField';
 import { ScoreConfirmationDialog, timeRows } from '../../ScoreConfirmationDialog';
 import { TimerResetButton } from '../../TimerResetButton';
@@ -172,7 +176,7 @@ export const AKCScentWorkLiveScoresheet: React.FC<LiveScoresheetProps> = ({
           isSubmitting: scoring.isSubmitting,
         }}
       >
-        {/* Timer: neutral surface; the Start button carries the accent. */}
+        {/* Timer: neutral surface; the green Start button carries the colour. */}
         <ScoresheetTimerCard
           recovery={stopwatch.recovery}
           clock={<TimerClock stopwatch={stopwatch} />}
@@ -194,7 +198,7 @@ export const AKCScentWorkLiveScoresheet: React.FC<LiveScoresheetProps> = ({
             </Button>
           ) : (
             <Button
-              className={cn(timerPrimaryButtonClass, 'bg-primary text-primary-foreground')}
+              className={timerStartButtonClass}
               onClick={handleStartTimer}
               data-testid={stopwatch.time > 0 ? undefined : 'timer-start'}
             >

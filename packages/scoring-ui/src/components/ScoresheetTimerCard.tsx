@@ -20,6 +20,9 @@ import { recoveryNotice, type TimerRecovery } from '../utils/runTimerStorage';
 export const timerPrimaryButtonClass =
   'h-20 flex-[2] whitespace-normal rounded-xl px-2 text-2xl font-semibold leading-none shadow-sm hover:brightness-110';
 
+/** Start and Resume: green for go, against the red Stop (owner, MYK9-3806). */
+export const timerStartButtonClass = `${timerPrimaryButtonClass} bg-green-600 text-white hover:bg-green-700`;
+
 /** Secondary timer button (Reset, Finish): the smaller half of the row. */
 export const timerSecondaryButtonClass =
   'ml-auto h-20 flex-none gap-2 rounded-xl px-4 text-base font-semibold';

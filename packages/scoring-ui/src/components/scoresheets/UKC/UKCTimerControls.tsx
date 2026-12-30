@@ -6,11 +6,9 @@
  */
 
 import React from 'react';
-import { Button, cn } from '@myk9/ui';
-import { timerPrimaryButtonClass } from '../../ScoresheetTimerCard';
+import { Button } from '@myk9/ui';
+import { timerPrimaryButtonClass, timerStartButtonClass } from '../../ScoresheetTimerCard';
 import type { ElementTimerReturn, StopwatchReturn } from '../../../types';
-
-const startClass = cn(timerPrimaryButtonClass, 'bg-green-600 hover:bg-green-700');
 
 export interface UKCTimerControlsProps {
   isDual: boolean;
@@ -38,7 +36,7 @@ export const UKCTimerControls: React.FC<UKCTimerControlsProps> = ({
   if (isDual) {
     if (!isStarted) {
       return (
-        <Button className={startClass} onClick={onStart} data-testid="timer-start">
+        <Button className={timerStartButtonClass} onClick={onStart} data-testid="timer-start">
           Start
         </Button>
       );
@@ -105,13 +103,13 @@ export const UKCTimerControls: React.FC<UKCTimerControlsProps> = ({
   }
   if (stopwatch.time > 0) {
     return (
-      <Button variant="secondary" className={timerPrimaryButtonClass} onClick={stopwatch.start}>
+      <Button className={timerStartButtonClass} onClick={stopwatch.start}>
         Resume
       </Button>
     );
   }
   return (
-    <Button className={startClass} onClick={onStart} data-testid="timer-start">
+    <Button className={timerStartButtonClass} onClick={onStart} data-testid="timer-start">
       Start
     </Button>
   );

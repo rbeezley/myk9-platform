@@ -75,6 +75,7 @@ export interface ResultChoiceChipsProps {
   sportType?: ScoresheetSportType;
   level?: string;
   hideFaults?: boolean;
+  faultTestIds?: { decrement: string; increment: string; count?: string };
   /** A sheet's own over-the-limit sentence, when it counts past the limit (ASCA). */
   faultLimitProblem?: string | null;
   className?: string;
@@ -94,12 +95,15 @@ export const ResultChoiceChips: React.FC<ResultChoiceChipsProps> = ({
   sportType,
   level,
   hideFaults = false,
+  faultTestIds = { decrement: 'fault-decrement', increment: 'fault-increment' },
   faultLimitProblem,
   className,
 }) => {
   // A saved reason that is not in the list still shows as chosen (MYK9-2008).
   const withSaved = (list: readonly string[], reason?: string) =>
     reason && !list.includes(reason) ? [reason, ...list] : list;
+  // ASCA and UKC have the long NQ lists: two to a row, in shorter words.
+  const twoPerRow = sportType === 'ASCA_SCENT_DETECTION' || sportType === 'UKC_NOSEWORK';
   const nqReasons = withSaved(nqReasonsFor(sportType), nqReason);
   const excusedReasons = withSaved(excusedReasonsFor(sportType), excusedReason);
   const maxFaults = getMaxFaults(sportType, level);
@@ -138,7 +142,7 @@ export const ResultChoiceChips: React.FC<ResultChoiceChipsProps> = ({
           max={maxFaults === Infinity ? undefined : maxFaults}
           maxNote={`At maximum faults for ${level} level`}
           limitProblem={faultLimitProblem ?? faultProblem}
-          testIds={{ decrement: 'fault-decrement', increment: 'fault-increment' }}
+          testIds={faultTestIds}
         />
       )}
 
@@ -147,9 +151,7 @@ export const ResultChoiceChips: React.FC<ResultChoiceChipsProps> = ({
           <h3 className="text-base font-semibold text-center">Non-Qualifying Reason</h3>
           <div
             className={
-              sportType === 'ASCA_SCENT_DETECTION'
-                ? 'grid w-full grid-cols-2 gap-2'
-                : 'flex gap-2 justify-center flex-wrap'
+              twoPerRow ? 'grid w-full grid-cols-2 gap-2' : 'flex gap-2 justify-center flex-wrap'
             }
           >
             {nqReasons.map(reason => (
@@ -158,7 +160,7 @@ export const ResultChoiceChips: React.FC<ResultChoiceChipsProps> = ({
                 aria-pressed={nqReason === reason}
                 className={cn(
                   reasonChipBase,
-                  sportType === 'ASCA_SCENT_DETECTION' && 'px-0.5 text-[13px]',
+                  twoPerRow && 'px-0.5 text-[13px]',
                   nqReason === reason
                     ? 'bg-primary text-primary-foreground border-primary shadow-md'
                     : 'bg-muted border-border text-muted-foreground hover:bg-accent hover:border-primary hover:text-foreground'

@@ -11,7 +11,11 @@
 import React, { useState, useCallback } from 'react';
 import { Button, Card, cn } from '@myk9/ui';
 import { ScoresheetShell } from '../../ScoresheetShell';
-import { ScoresheetTimerCard, timerPrimaryButtonClass } from '../../ScoresheetTimerCard';
+import {
+  ScoresheetTimerCard,
+  timerPrimaryButtonClass,
+  timerStartButtonClass,
+} from '../../ScoresheetTimerCard';
 import { ManualTimeField } from '../../ManualTimeField';
 import { ScoreConfirmationDialog, timeRows } from '../../ScoreConfirmationDialog';
 import { TimerResetButton } from '../../TimerResetButton';
@@ -184,7 +188,7 @@ export const ASCAScentDetectionLiveScoresheet: React.FC<LiveScoresheetProps> = (
             </Button>
           ) : (
             <Button
-              className={cn(timerPrimaryButtonClass, 'bg-primary text-primary-foreground')}
+              className={timerStartButtonClass}
               onClick={handleStartTimer}
               data-testid={stopwatch.time > 0 ? undefined : 'timer-start'}
             >

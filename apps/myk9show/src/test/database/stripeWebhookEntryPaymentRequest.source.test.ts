@@ -116,7 +116,10 @@ describe('stripe-webhook entry_payment_request branch', () => {
   it('never stamps an expired wait-list entry: a late payment goes to refund approval', () => {
     // MYK9-3746 (owner, 2026-12-29).
     expect(source).not.toContain(".eq('entry_status', 'promotion-expired')");
-    expect(source).toContain(".not('entry_status', 'in', inactiveEntryStatusFilter)");
+    // Scoped to the payment update: the move-up update carries the same filter.
+    expect(source).toMatch(
+      /\.eq\('payment_status', 'pending'\)[\s\S]*?\.is\('deleted_at', null\)\s*\.not\('entry_status', 'in', inactiveEntryStatusFilter\)\s*\.select\('id'\)/
+    );
   });
 
   it('re-reads no-op patch ids so races become invalid refund candidates', () => {

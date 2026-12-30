@@ -86,7 +86,7 @@ export async function skipRegistration(user: User) {
 
 /**
  * Add Dog's first step (MYK9-1162): registry and number, "Find dog", then the rest of the
- * registration, saved as the dog's first. The panel moves on to Essential afterwards.
+ * registration. The footer's Next saves it as the dog's first and moves on to Essential.
  */
 export async function addFirstRegistration(user: User, number = 'DN12345601') {
   await chooseOption(
@@ -101,5 +101,5 @@ export async function addFirstRegistration(user: User, number = 'DN12345601') {
     target: { value: 'golden' },
   });
   fireEvent.click(screen.getByRole('option', { name: 'Golden Retriever' }));
-  await user.click(screen.getByRole('button', { name: 'Save and continue' }));
+  await user.click(screen.getByRole('button', { name: /^Next: Essential/ }));
 }

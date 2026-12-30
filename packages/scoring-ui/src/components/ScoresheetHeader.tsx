@@ -52,7 +52,7 @@ export const ScoresheetHeader: React.FC<ScoresheetHeaderProps> = ({
       {upButton}
       <OfflineScoresIndicator />
       <div
-        className="flex h-12 min-w-[3.5rem] flex-shrink-0 items-center justify-center rounded-xl bg-primary px-2.5 shadow-sm"
+        className="flex h-14 min-w-[3.5rem] flex-shrink-0 items-center justify-center rounded-xl bg-primary px-2.5 shadow-sm"
         data-testid="scoresheet-armband"
       >
         <span className="flex flex-col items-center font-bold leading-none text-primary-foreground">

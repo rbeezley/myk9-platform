@@ -4,6 +4,7 @@
  */
 import { logger } from '@myk9/core';
 import type { CheckInStatus } from '@myk9/core';
+import { databaseManager, REPLICATION_STORES } from '@myk9/replication';
 import { supabase } from '@/services/database/supabaseClient';
 import { entryChangedColumnsRow } from './ReplicatedEntriesTable.changedColumns';
 import {
@@ -163,20 +164,35 @@ export abstract class ReplicatedEntriesWrites extends ReplicatedEntriesSync {
    * builder sees the same row the write is based on, hydrated from the server
    * on a cold replica, so a decision is never made against a missing or
    * different row than the one written. Return null to skip the write.
+   *
+   * `onlyIfUnchanged`: the write rejects if the row changes after `build` could
+   * have seen it, so a decision made in `build` holds when the write lands.
    */
   async updateEntryWith(
     entryId: string,
-    build: (current: ReplicatedEntry) => Partial<ReplicatedEntry> | null
+    build: (current: ReplicatedEntry) => Partial<ReplicatedEntry> | null,
+    { onlyIfUnchanged = false } = {}
   ): Promise<string | null> {
+    // Read before the row itself: a change in between also rejects the write.
+    const version = onlyIfUnchanged ? await this.getRowVersion(entryId) : undefined;
     const entry = await this.getOrHydrateEntryForWrite(entryId);
     const updates = build(entry);
-    return updates && this.applyEntryUpdate(entryId, entry, updates);
+    return updates && this.applyEntryUpdate(entryId, entry, updates, version);
+  }
+
+  /** The device row's revision, which every local or synced change moves. */
+  private async getRowVersion(entryId: string): Promise<number | undefined> {
+    const db = await databaseManager.getDatabase(this.getTableName());
+    const key = [this.getTableName(), entryId];
+    const row = await db.get(REPLICATION_STORES.REPLICATED_TABLES, key);
+    return (row as { version?: number } | undefined)?.version;
   }
 
   private async applyEntryUpdate(
     entryId: string,
     entry: ReplicatedEntry,
-    callerUpdates: Partial<ReplicatedEntry>
+    callerUpdates: Partial<ReplicatedEntry>,
+    expectedVersion?: number
   ): Promise<string | null> {
     const updates: Partial<ReplicatedEntry> = {
       ...callerUpdates,
@@ -216,11 +232,16 @@ export abstract class ReplicatedEntriesWrites extends ReplicatedEntriesSync {
     // misconfiguration case, never production, where the provider always wires
     // it). We still update the cache so offline-cache behavior works; the scoring
     // caller separately treats `null` as a failure and surfaces it.
-    const { mutationId, result } = await this.writeAndQueue(entryId, updated, {
-      operation: 'UPDATE',
-      payload: supabaseRow,
-      rpc: rpcFields ? { name: RINGSIDE_RPC_FUNCTION, fields: rpcFields } : undefined,
-    });
+    const { mutationId, result } = await this.writeAndQueue(
+      entryId,
+      updated,
+      {
+        operation: 'UPDATE',
+        payload: supabaseRow,
+        rpc: rpcFields ? { name: RINGSIDE_RPC_FUNCTION, fields: rpcFields } : undefined,
+      },
+      { expectedVersion }
+    );
     this.reportSetResult(entryId, result);
     this._lastMutationId = mutationId;
     logger.log(`[${this.getTableName()}] Updated entry ${entryId}`);

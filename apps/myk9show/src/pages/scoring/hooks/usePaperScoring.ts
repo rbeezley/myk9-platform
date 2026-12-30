@@ -107,12 +107,16 @@ export function usePaperScoring(
     async (entryId: string, build: (current: ReplicatedEntry) => Partial<ReplicatedEntry>) => {
       const opened = openedScores.current.get(entryId);
       let written: string | undefined;
-      await replicatedEntriesTable.updateEntryWith(entryId, current => {
-        if (opened !== undefined && scoreStamp(current) !== opened) throw new ScoreChangedError();
-        const updates = build(current);
-        written = scoreStamp({ ...current, ...updates });
-        return updates;
-      });
+      await replicatedEntriesTable.updateEntryWith(
+        entryId,
+        current => {
+          if (opened !== undefined && scoreStamp(current) !== opened) throw new ScoreChangedError();
+          const updates = build(current);
+          written = scoreStamp({ ...current, ...updates });
+          return updates;
+        },
+        { onlyIfUnchanged: true }
+      );
       // The form stays open on what it just wrote.
       if (written !== undefined) openedScores.current.set(entryId, written);
     },

@@ -368,7 +368,11 @@ describe('PaperScoresheetPage — the selected dog leaves the class', () => {
       replica.rows = [{ ...dog('e2', 'Cooper', 2), scoreStamp: scoreStamp({} as never) }];
       renderPage(mode);
       expect((await screen.findAllByText('0 of 1 scored'))[0]).toBeInTheDocument();
-      replica.stored.set('e2', { id: 'e2', result_status: 'nq' });
+      // The newer score reaches both the store and the open page.
+      const newer = { id: 'e2', result_status: 'nq' };
+      replica.stored.set('e2', newer);
+      await deliver([{ ...dog('e2', 'Cooper', 2, true), scoreStamp: scoreStamp(newer as never) }]);
+      expect((await screen.findAllByText('1 of 1 scored'))[0]).toBeInTheDocument();
 
       await saveOnScreen();
 

@@ -26,6 +26,13 @@ describe('ScoresheetHeader', () => {
     expect(screen.getByText('Jordan Ellis')).toBeTruthy();
   });
 
+  it('shows the A or B section under the armband number, and nothing for a class without one', () => {
+    const { rerender } = render(<ScoresheetHeader {...header} section="B" />);
+    expect(screen.getByTestId('scoresheet-armband').textContent).toBe('1204, Section B');
+    rerender(<ScoresheetHeader {...header} section="-" />);
+    expect(screen.getByTestId('scoresheet-armband').textContent).toBe('1204');
+  });
+
   it('lets the armband badge grow with its digits', () => {
     render(<ScoresheetHeader {...header} />);
     const badge = screen.getByTestId('scoresheet-armband');

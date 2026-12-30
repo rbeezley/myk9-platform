@@ -22,6 +22,8 @@ export interface ScoresheetHeaderProps {
   /** The Up control from `useScoresheetLeave`. */
   upButton: ReactNode;
   armband: number | string;
+  /** 'A' or 'B' classes: shown under the number, as on the ringside entry list. */
+  section?: string | undefined;
   dogName: string;
   breed?: string | undefined;
   handlerName: string;
@@ -35,6 +37,7 @@ export interface ScoresheetHeaderProps {
 export const ScoresheetHeader: React.FC<ScoresheetHeaderProps> = ({
   upButton,
   armband,
+  section,
   dogName,
   breed,
   handlerName,
@@ -52,7 +55,17 @@ export const ScoresheetHeader: React.FC<ScoresheetHeaderProps> = ({
         className="flex h-12 min-w-[3.5rem] flex-shrink-0 items-center justify-center rounded-xl bg-primary px-2.5 shadow-sm"
         data-testid="scoresheet-armband"
       >
-        <span className="text-xl font-bold tabular-nums text-primary-foreground">{armband}</span>
+        <span className="flex flex-col items-center font-bold leading-none text-primary-foreground">
+          <span className="text-xl tabular-nums">{armband}</span>
+          {section === 'A' || section === 'B' ? (
+            <>
+              <span className="sr-only">, Section </span>
+              <span className="mt-0.5 text-[13px]" data-testid="scoresheet-section">
+                {section}
+              </span>
+            </>
+          ) : null}
+        </span>
       </div>
       <div className="min-w-min flex-1 basis-28 break-words leading-tight">
         <div className="text-lg font-semibold leading-tight" data-testid="scoresheet-dog-name">

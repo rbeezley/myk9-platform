@@ -154,19 +154,29 @@ SELECT pg_temp.expect_eq(pg_temp.try(format(
    ON CONFLICT (id) DO UPDATE SET entry_status = ''checked-in''', pg_temp.id('717'))),
   'ok', 'A5 upsert of a held entry');
 
--- A6: a class change from one A to the next, and back again
-SELECT set_config('request.jwt.claims', '{"role":"service_role"}', true);
+-- A6: a class change from one A to the next. The old entry cannot come back beside the new one,
+-- and moving the change back works.
+INSERT INTO public.people (id, first_name, last_name, auth_user_id)
+VALUES (pg_temp.id('012'), 'Sam', 'Secretary3826', pg_temp.id('032'));
+INSERT INTO public.user_roles (user_id, role_id, club_id, is_active, auth_user_id)
+SELECT pg_temp.id('012'), id, pg_temp.id('021'), true, pg_temp.id('032')
+FROM public.roles WHERE name = 'secretary';
 SELECT pg_temp.expect_eq(pg_temp.enter('714', '406', '301'), 'ok', 'A6 Novice A to move');
-SELECT pg_temp.expect_eq(pg_temp.try(format(
-  'UPDATE public.entries SET entry_status = ''moved'' WHERE id = %L', pg_temp.id('714'))), 'ok', 'A6 source moved');
-SELECT pg_temp.expect_eq(pg_temp.try(format(
-  'INSERT INTO public.entries (id, show_id, trial_id, class_id, dog_id, entry_status, entry_fee, moved_from_entry_id)
-   VALUES (%L, %L, %L, %L, %L, ''confirmed'', 0, %L)',
-  pg_temp.id('715'), pg_temp.id('101'), pg_temp.id('201'), pg_temp.id('303'), pg_temp.id('406'), pg_temp.id('714'))),
-  'ok', 'A6 Advanced A created by the move');
+SELECT set_config('request.jwt.claims',
+  json_build_object('sub', pg_temp.id('032'), 'role', 'authenticated')::text, true);
+SELECT set_config('request.jwt.claim.sub', pg_temp.id('032')::text, true);
+SELECT public.move_up_entry(pg_temp.id('714'), pg_temp.id('303'), pg_temp.id('715'));
 SELECT pg_temp.expect_eq(pg_temp.try(format(
   'UPDATE public.entries SET entry_status = ''confirmed'' WHERE id = %L', pg_temp.id('714'))),
-  'ok', 'A6 the move can be reversed');
+  'refused', 'A6 the old entry cannot come back on its own');
+SELECT public.reverse_move_up_entry(pg_temp.id('715'));
+SELECT pg_temp.expect_eq(
+  (SELECT entry_status || ':' || (SELECT (d.deleted_at IS NOT NULL)::text
+     FROM public.entries d WHERE d.id = pg_temp.id('715'))
+     FROM public.entries WHERE id = pg_temp.id('714')),
+  'confirmed:true', 'A6 moving the change back restores the old entry');
+SELECT set_config('request.jwt.claim.sub', '', true);
+SELECT set_config('request.jwt.claims', '{"role":"service_role"}', true);
 
 -- B1: the line goes in first, the desk enters the other section, then the exhibitor presses Pay.
 DELETE FROM public.entry_cart_items WHERE cart_id = pg_temp.id('501');
@@ -174,11 +184,11 @@ SELECT pg_temp.expect_eq(pg_temp.cart_line('501', '407', '301'), 'ok', 'B1 Novic
 SELECT pg_temp.expect_eq(pg_temp.enter('716', '407', '302'), 'ok', 'B1 the desk enters Novice B');
 SELECT public.claim_cart_checkout(pg_temp.id('501'), pg_temp.id('801'));
 SELECT pg_temp.expect_eq(
-  (SELECT string_agg(h.outcome, ',')
+  (SELECT string_agg(h.outcome || ':' || coalesce(h.denial_reason, '-'), ',')
      FROM public.entry_carts c,
           LATERAL public.hold_cart_spots(c.id, pg_temp.id('801'), now() + interval '31 minutes', c.updated_at) h
     WHERE c.id = pg_temp.id('501')),
-  'refused', 'B1 Pay refuses the saved line');
+  'refused:ukc class rules', 'B1 Pay refuses the saved line');
 
 -- C: the rule function is not callable by clients
 SELECT pg_temp.expect_eq(

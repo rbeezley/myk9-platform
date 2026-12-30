@@ -22,32 +22,10 @@ import type { ClubShowManager } from '@/services/database/club-memberships';
 import {
   filterPeoplePicker,
   formatPersonLastFirst,
-  PEOPLE_PICKER_MIN_SEARCH_LENGTH,
-  PEOPLE_PICKER_NO_MATCHES,
-  personMatches,
+  namesCurrentHolder,
+  noResultsMessage,
 } from './peoplePickerFilter';
-
-const NO_MATCH_HELP = 'Check the email on their myK9Show account, or ask them to sign up first.';
-
-const wordsOf = (value: string) =>
-  value
-    .toLowerCase()
-    .split(/[\s,]+/)
-    .filter(Boolean);
-
-/**
- * Whether a search names this current secretary. The appointment (read fresh, one name string) and
- * the saved directory record are matched separately: merging them means guessing where a surname
- * starts and which copy is current.
- */
-function namesSecretary(search: string, secretary: ClubShowManager, listed: User | undefined) {
-  if (search.trim().length < PEOPLE_PICKER_MIN_SEARCH_LENGTH) return false;
-  const appointment = `${secretary.personName ?? ''} ${secretary.personEmail ?? ''}`.toLowerCase();
-  return (
-    wordsOf(search).every(word => appointment.includes(word)) ||
-    (!!listed && personMatches(search, listed))
-  );
-}
+import { CurrentHolderRow } from './CurrentHolderRow';
 
 interface AppointDialogProps {
   open: boolean;
@@ -81,7 +59,7 @@ export const AppointSecretaryDialog: React.FC<AppointDialogProps> = ({
 
   // Current secretaries are searchable too: shown, never selectable.
   const matchingSecretaries = appointed.filter(m =>
-    namesSecretary(
+    namesCurrentHolder(
       search,
       m,
       people.find(p => p.id === m.personId)
@@ -136,24 +114,16 @@ export const AppointSecretaryDialog: React.FC<AppointDialogProps> = ({
             </div>
             <div className="max-h-40 overflow-y-auto rounded-lg border border-border bg-[color:var(--chip-stone-bg)]">
               {matchingSecretaries.map(secretary => (
-                <button
+                <CurrentHolderRow
                   key={secretary.personId}
-                  type="button"
-                  disabled
-                  className="w-full text-left px-3 py-2 text-sm min-h-11 text-muted-foreground cursor-default"
-                >
-                  <span className="font-medium">{secretary.personName}</span>
-                  {secretary.personEmail && (
-                    <span className="ml-2 break-all">{secretary.personEmail}</span>
-                  )}
-                  <span className="block">Already a show secretary</span>
-                </button>
+                  name={secretary.personName}
+                  email={secretary.personEmail}
+                  note="Already a show secretary"
+                />
               ))}
               {noResults ? (
                 <p className="p-3 text-sm text-muted-foreground text-center">
-                  {picker.hint === PEOPLE_PICKER_NO_MATCHES
-                    ? `${PEOPLE_PICKER_NO_MATCHES}. ${NO_MATCH_HELP}`
-                    : picker.hint}
+                  {noResultsMessage(picker.hint)}
                 </p>
               ) : (
                 picker.people.map(person => (

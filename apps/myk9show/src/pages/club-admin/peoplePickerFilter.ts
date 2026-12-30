@@ -62,6 +62,37 @@ export function personMatches(search: string, p: PeoplePickerCandidate): boolean
   );
 }
 
+const NO_MATCH_HELP = 'Check the email on their myK9Show account, or ask them to sign up first.';
+
+/** The empty-list message; a search that found nobody also says what to do next. */
+export function noResultsMessage(hint: string | null) {
+  return hint === PEOPLE_PICKER_NO_MATCHES ? `${hint}. ${NO_MATCH_HELP}` : hint;
+}
+
+const wordsOf = (value: string) =>
+  value
+    .toLowerCase()
+    .split(/[\s,]+/)
+    .filter(Boolean);
+
+/**
+ * Whether a search names someone who already holds the role being added. The role record (read
+ * fresh, one name string) and the saved directory record are matched separately: merging them
+ * means guessing where a surname starts and which copy is current.
+ */
+export function namesCurrentHolder(
+  search: string,
+  holder: { personName?: string | null | undefined; personEmail?: string | null | undefined },
+  listed: PeoplePickerCandidate | undefined
+) {
+  if (search.trim().length < PEOPLE_PICKER_MIN_SEARCH_LENGTH) return false;
+  const record = `${holder.personName ?? ''} ${holder.personEmail ?? ''}`.toLowerCase();
+  return (
+    wordsOf(search).every(word => record.includes(word)) ||
+    (!!listed && personMatches(search, listed))
+  );
+}
+
 export interface PeoplePickerResult<T> {
   /** The people to list, already capped. Empty until a search is long enough. */
   people: T[];

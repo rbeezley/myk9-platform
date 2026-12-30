@@ -69,7 +69,6 @@ export const ClubMembersManager: React.FC<ClubMembersManagerProps> = ({ clubId, 
     handleRemoveOfficer,
     handleToggleShowAccess,
     handleAppointSecretary,
-    existingMemberPersonIds,
     rosterLoading,
     rosterError,
     officersUnavailable,
@@ -285,7 +284,7 @@ export const ClubMembersManager: React.FC<ClubMembersManagerProps> = ({ clubId, 
           addMemberMutation.mutate({ personId, membershipType })
         }
         people={people}
-        existingMemberIds={existingMemberPersonIds}
+        members={members}
         isSaving={addMemberMutation.isPending}
       />
 

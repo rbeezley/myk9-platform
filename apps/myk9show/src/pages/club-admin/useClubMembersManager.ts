@@ -350,8 +350,6 @@ export function useClubMembersManager(clubId: string) {
     );
   };
 
-  const existingMemberPersonIds = useMemo(() => new Set(members.map(m => m.personId)), [members]);
-
   const rosterLoading =
     membersQuery.isLoading || officersQuery.isLoading || showManagersQuery.isLoading;
   // Only a failed MEMBERS load blanks the page. The other two are narrower:
@@ -425,7 +423,6 @@ export function useClubMembersManager(clubId: string) {
     handleRemoveOfficer,
     handleToggleShowAccess,
     handleAppointSecretary,
-    existingMemberPersonIds,
     rosterLoading,
     rosterError,
     officersUnavailable,

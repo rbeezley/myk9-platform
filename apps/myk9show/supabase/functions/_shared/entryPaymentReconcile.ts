@@ -47,8 +47,6 @@ export interface EntryPaymentPatch {
   entry_status?: 'confirmed';
   /** Destination row to advance when payment is stamped on its money root. */
   entryStatusEntryId?: string;
-  /** True only for a paid webhook racing a just-expired promotion offer. */
-  allowExpiredPromotionClaim?: true;
 }
 
 export interface ReconcileResult {
@@ -74,7 +72,6 @@ export interface ReconcileResult {
 
 const UNPAID = 'pending';
 const WAITLIST_PENDING = 'pending-payment';
-const WAITLIST_EXPIRED = 'promotion-expired';
 export const INACTIVE_ENTRY_STATUSES = new Set([
   'withdrawn',
   'scratched',
@@ -96,9 +93,10 @@ export function reconcileEntryPaymentRequest(input: ReconcileInput): ReconcileRe
 
   // The link row is the idempotency latch: once it leaves 'open' (we marked it
   // 'paid'/'expired'), a re-delivered event must not touch entries again.
-  const paidExpiredPromotionLink =
-    input.linkStatus === 'expired' && input.sessionPaymentStatus === 'paid';
-  if (input.linkStatus !== 'open' && !paidExpiredPromotionLink) {
+  // A paid session on an expired link still runs: its money must reach the refund queue. An expired
+  // wait-list offer's entry is inactive, so it is never stamped (MYK9-3746).
+  const paidExpiredLink = input.linkStatus === 'expired' && input.sessionPaymentStatus === 'paid';
+  if (input.linkStatus !== 'open' && !paidExpiredLink) {
     return { action: 'skip', skipReason: 'link_not_open', ...empty };
   }
   // checkout.session.completed can fire for an unpaid async method — never mark
@@ -120,24 +118,6 @@ export function reconcileEntryPaymentRequest(input: ReconcileInput): ReconcileRe
   for (const e of input.entries) {
     if (!reconciliationIds.has(e.id)) continue;
     if (blockedEntryIds.has(e.id)) continue;
-    const isExpiredPromotionClaim =
-      input.linkStatus === 'expired' &&
-      input.sessionPaymentStatus === 'paid' &&
-      e.payment_status === UNPAID &&
-      e.entry_status === WAITLIST_EXPIRED;
-
-    if (isExpiredPromotionClaim) {
-      patches.push({
-        id: e.id,
-        payment_status: 'paid',
-        payment_method: 'online',
-        stripe_payment_intent_id: input.paymentIntentId,
-        entry_status: 'confirmed',
-        allowExpiredPromotionClaim: true,
-      });
-      continue;
-    }
-
     if (INACTIVE_ENTRY_STATUSES.has(e.entry_status ?? '')) {
       inactiveEntryIds.push(e.id);
       continue;

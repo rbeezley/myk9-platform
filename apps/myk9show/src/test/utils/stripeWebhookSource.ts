@@ -20,7 +20,6 @@ export const STRIPE_WEBHOOK_EVENT_PATH_MODULES = [
   'cartFulfillmentRun.ts',
   'payFinishPaymentLine.ts',
   'entryPaymentRequest.ts',
-  'reviveExpiredClaim.ts',
   'sendEntryConfirmation.ts',
   'subscriptionEvents.ts',
 ] as const;

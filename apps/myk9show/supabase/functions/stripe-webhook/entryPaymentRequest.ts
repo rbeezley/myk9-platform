@@ -36,7 +36,6 @@ import {
   loadEntryPaymentLineItemFees,
   rereadNoOpPatchEntries,
 } from './paidEntryHelpers.ts';
-import { reviveExpiredWaitlistClaim } from './reviveExpiredClaim.ts';
 
 /**
  * Handle a secretary-initiated entry payment-link completion
@@ -189,17 +188,6 @@ export async function handleEntryPaymentRequestCompleted(session: Stripe.Checkou
   const updatedEntryIds: string[] = [];
   const inactiveEntryStatusFilter = `(${[...INACTIVE_ENTRY_STATUSES].join(',')})`;
   for (const patch of result.patches) {
-    if (patch.allowExpiredPromotionClaim) {
-      const revived = await reviveExpiredWaitlistClaim(
-        { rpc: (fn, args) => supabase.rpc(fn, args), alert: alertAdmin },
-        patch.id,
-        patch.stripe_payment_intent_id,
-        session.id
-      );
-      if (revived) updatedEntryIds.push(patch.id);
-      continue;
-    }
-
     const update: Record<string, unknown> = {
       payment_status: patch.payment_status,
       payment_method: patch.payment_method,
@@ -379,8 +367,8 @@ export async function handleEntryPaymentRequestCompleted(session: Stripe.Checkou
   // closed latch always has its order and its request; an existing
   // order is left as it is (ON CONFLICT DO NOTHING). Same-intent paid rows make
   // concurrent Stripe deliveries idempotent without closing the retry path
-  // before entries are stamped. Expired promotion claims revive only when at
-  // least one entry was actually stamped paid. Throws (5xx) when it cannot be
+  // before entries are stamped. An expired link closes only when at least one
+  // entry was actually stamped paid. Throws (5xx) when it cannot be
   // confirmed; the latch is then still open and the redelivery runs this again.
   const shouldCloseLink =
     link.status === 'open' || (link.status === 'expired' && paidIds.length > 0);

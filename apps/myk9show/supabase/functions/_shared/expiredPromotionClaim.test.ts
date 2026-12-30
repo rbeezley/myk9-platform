@@ -1,10 +1,8 @@
 // @vitest-environment node
 /**
- * MYK9-1001 (Codex round 7 on #2772, owner decision 2026-10-05): a payment that
- * settles late on an expired payment link revives the promoted entry ONLY when
- * its offer simply ran out of time. A late payment on an offer the club
- * WITHDREW goes to the refund queue (refund_requests + alert, human approval),
- * like every other paid-got-nothing case.
+ * A payment that settles late on an expired payment link never puts the entry back. Its charge
+ * goes to the refund queue (refund_requests + alert, human approval), like every other
+ * paid-got-nothing case (MYK9-1001 for withdrawn offers; MYK9-3746 for every expired one).
  */
 import { describe, expect, it } from 'vitest';
 import { reconcileEntryPaymentRequest } from './entryPaymentReconcile';

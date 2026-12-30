@@ -113,12 +113,10 @@ describe('stripe-webhook entry_payment_request branch', () => {
     expect(source).not.toContain('await resolvePaidWaitlistOffers(paidIds, session.id)');
   });
 
-  it('leaves a paid expired waitlist claim to the one database decision', () => {
-    // MYK9-3746: the webhook never stamps an expired entry itself (behaviour: SQL test
-    // myk9_3746_revive_expired_offer_test.sql).
-    expect(source).toContain("rpc('revive_expired_waitlist_claim'");
-    expect(source).toContain('if (revived) updatedEntryIds.push(patch.id);');
+  it('never stamps an expired wait-list entry: a late payment goes to refund approval', () => {
+    // MYK9-3746 (owner, 2026-12-29).
     expect(source).not.toContain(".eq('entry_status', 'promotion-expired')");
+    expect(source).toContain(".not('entry_status', 'in', inactiveEntryStatusFilter)");
   });
 
   it('re-reads no-op patch ids so races become invalid refund candidates', () => {

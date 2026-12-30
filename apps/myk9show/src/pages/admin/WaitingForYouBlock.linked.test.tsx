@@ -3,14 +3,19 @@ import { screen, waitFor, within } from '@testing-library/react';
 import { render } from '@/test/utils/testUtils';
 import type { LedgerRow } from '@/features/payments/payoutLedger';
 
-const statuses = vi.hoisted(() => ({ value: new Map<string, string>(), known: true }));
+const statuses = vi.hoisted(() => ({
+  value: new Map<string, string>(),
+  known: true,
+  loading: false,
+}));
 
 vi.mock('@/features/admin-system-health/useReminderPayouts', () => ({
   useReminderPayoutStatuses: (ids: string[]) => ({
-    payouts: statuses.known
-      ? { asked: new Set(ids), statuses: statuses.value, readAt: Date.now() }
-      : null,
-    isLoading: false,
+    payouts:
+      statuses.known && !statuses.loading
+        ? { asked: new Set(ids), statuses: statuses.value, readAt: Date.now() }
+        : null,
+    isLoading: statuses.loading,
   }),
 }));
 vi.mock('@/features/admin-system-health/useRefundRequests', () => ({
@@ -81,8 +86,12 @@ describe('WaitingForYouBlock reminder link', () => {
   const scrolled: Element[] = [];
 
   beforeEach(() => {
-    statuses.value = new Map();
+    statuses.value = new Map([
+      ['payout-one', 'awaiting_approval'],
+      ['payout-two', 'awaiting_approval'],
+    ]);
     statuses.known = true;
+    statuses.loading = false;
     scrolled.length = 0;
     Element.prototype.scrollIntoView = function (this: Element) {
       scrolled.push(this);
@@ -96,20 +105,36 @@ describe('WaitingForYouBlock reminder link', () => {
   const checked = () =>
     waitFor(() => expect(screen.queryByText(/checking the payout/i)).not.toBeInTheDocument());
 
-  // The ledger can be five minutes old, so a listed card may already be gone.
-  it('marks no card and claims nothing until the ledger has been reread', () => {
-    const { onRetry } = open(
-      'payout-two',
-      undefined,
-      vi.fn(() => new Promise(() => {}))
-    );
+  // The ledger can be five minutes old, so its card is not offered unchecked.
+  it('offers no approval for the linked payout until its status is read', () => {
+    statuses.loading = true;
+    open('payout-two');
 
-    expect(onRetry).toHaveBeenCalledTimes(1);
     expect(screen.getByRole('status')).toHaveTextContent('Checking the payout');
-    for (const card of screen.getAllByTestId('waiting-payout')) {
-      expect(card).not.toHaveAttribute('aria-current');
-    }
-    expect(screen.queryByText(/restart the app/i)).not.toBeInTheDocument();
+    expect(screen.getAllByTestId('waiting-payout')).toHaveLength(1);
+  });
+
+  it('withholds a listed card the fresh read says is gone', () => {
+    statuses.value = new Map([['payout-one', 'awaiting_approval']]);
+    const { onRetry } = open('payout-two');
+
+    expect(screen.getByRole('status')).toHaveTextContent('payout record no longer exists');
+    expect(screen.getAllByTestId('waiting-payout')).toHaveLength(1);
+    expect(onRetry).not.toHaveBeenCalled();
+  });
+
+  it('does not reread a ledger that already lists the payout', () => {
+    const { onRetry } = open('payout-two');
+
+    expect(onRetry).not.toHaveBeenCalled();
+  });
+
+  it('keeps the card when its status cannot be read', () => {
+    statuses.known = false;
+    open('payout-two');
+
+    expect(screen.getAllByTestId('waiting-payout')).toHaveLength(2);
+    expect(screen.getByRole('status')).toHaveTextContent('could not check');
   });
 
   it('marks only the payout the link names', async () => {

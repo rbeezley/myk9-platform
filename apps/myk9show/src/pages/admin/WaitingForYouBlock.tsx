@@ -107,6 +107,9 @@ export function WaitingForYouBlock({ ledger }: { ledger: WaitingLedgerState }) {
   const [searchParams] = useSearchParams();
   const queue = payoutsInApprovalQueue(ledger.rows ?? []);
   const linked = useLinkedPayout(searchParams.get(PAYOUT_PARAM), ledgerView);
+  const cardRows = linked.withheldId
+    ? ledgerView.rows?.filter(row => row.payout?.id !== linked.withheldId)
+    : ledgerView.rows;
 
   // A link from System health or the dashboard lands on the block, not the page
   // top. A linked payout that is listed scrolls to its own card instead.
@@ -144,7 +147,7 @@ export function WaitingForYouBlock({ ledger }: { ledger: WaitingLedgerState }) {
           Checking the payout from your reminder.
         </p>
       )}
-      {linked.noteId && !linked.checking && (
+      {linked.noteId && (
         <LinkedPayoutNote
           payoutId={linked.noteId}
           payouts={linked.payouts}
@@ -161,7 +164,10 @@ export function WaitingForYouBlock({ ledger }: { ledger: WaitingLedgerState }) {
           ) : (
             <>
               <RefundRequestsSection />
-              <PayoutPart ledger={ledgerView} linkedPayoutId={linked.shownId} />
+              <PayoutPart
+                ledger={{ ...ledgerView, rows: cardRows }}
+                linkedPayoutId={linked.shownId}
+              />
             </>
           )}
         </CardContent>

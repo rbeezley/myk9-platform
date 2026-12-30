@@ -24,18 +24,22 @@ export function useReminderPayouts(alerts: OperatorAlert[]): ReminderPayouts {
   return useReminderPayoutStatuses(ids).payouts;
 }
 
-export function useReminderPayoutStatuses(ids: string[]): {
+export function useReminderPayoutStatuses(
+  ids: string[],
+  /** Never answer from a cache: for a decision the admin is about to act on. */
+  { thisVisitOnly = false }: { thisVisitOnly?: boolean } = {}
+): {
   payouts: ReminderPayouts;
   isLoading: boolean;
 } {
   const online = useOnlineStatus();
   const { data, error, fetchStatus, dataUpdatedAt, isLoading } = useQuery({
     // Under the ledger's key, so an approve or a hold rereads it too.
-    queryKey: [...PAYOUT_LEDGER_QUERY_KEY, 'reminders', ids],
+    queryKey: [...PAYOUT_LEDGER_QUERY_KEY, thisVisitOnly ? 'linked' : 'reminders', ids],
+    ...(thisVisitOnly ? { gcTime: 0, staleTime: 0 } : {}),
     enabled: ids.length > 0,
     // As often as the alerts list, so a payout removed meanwhile is noticed.
     refetchInterval: 60_000,
-    refetchOnMount: 'always',
     queryFn: async () => {
       // Chunked so a long backlog fits in the URL; one failed chunk leaves every
       // payout unknown, never "gone".

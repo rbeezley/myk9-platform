@@ -1,7 +1,9 @@
 /**
- * The payout a reminder link names (MYK9-3745). One rule: it is presented only
- * from data read after the link arrived. The ledger is reread first; only then
- * is it either the listed card or a payout read on its own and explained.
+ * The payout a reminder link names (MYK9-3745). One rule: its own status, read
+ * fresh for this visit, decides what is shown. The ledger only supplies the card.
+ * Until that read answers the card is withheld, and it stays withheld when the
+ * payout needs nothing more, so no approval is offered from older data. A read
+ * that fails withholds nothing: a waiting approval is never hidden.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { LedgerRow } from '@/features/payments/payoutLedger';
@@ -21,18 +23,19 @@ interface LinkedLedger {
 }
 
 export interface LinkedPayout {
-  /** The card to mark: listed in a ledger reread since the link arrived. */
+  /** The card to mark: listed, and confirmed as still needing the admin. */
   shownId: string | null;
-  /** The reread or the payout's own read has not answered yet. */
+  /** A card to leave out: not yet checked, or finished. */
+  withheldId: string | null;
   checking: boolean;
-  /** A link whose payout is not listed, or could not be checked. */
+  /** A link with no marked card, to be explained. */
   noteId: string | null;
   payouts: ReminderPayouts;
   /** Why the noted payout needs nothing more; null while it does or may. */
   finishedReason: string | null;
 }
 
-/** A held or approved payout stays listed, so missing from the list answers nothing. */
+/** A held or approved payout stays listed and still belongs to the admin. */
 function finishedReasonOf(payouts: ReminderPayouts, payoutId: string): string | null {
   if (!payouts) return null;
   const status = payouts.statuses.get(payoutId);
@@ -41,32 +44,37 @@ function finishedReasonOf(payouts: ReminderPayouts, payoutId: string): string | 
 
 export function useLinkedPayout(linkedId: string | null, ledger: LinkedLedger): LinkedPayout {
   const { rows, isLoading, isError, fetchStatus, onRetry } = ledger;
-  const offline = fetchStatus === 'paused';
+  const ids = useMemo(() => (linkedId ? [linkedId] : []), [linkedId]);
+  const read = useReminderPayoutStatuses(ids, { thisVisitOnly: true });
+  const finishedReason = linkedId ? finishedReasonOf(read.payouts, linkedId) : null;
 
+  const listed =
+    !isLoading &&
+    !isError &&
+    payoutsInApprovalQueue(rows ?? []).some(r => r.payout.id === linkedId);
+  const stillWaiting = read.payouts !== null && finishedReason === null;
+
+  // The ledger is reread only when it lacks a payout that still needs the admin.
+  const behind = stillWaiting && !listed && !isLoading && !isError && fetchStatus !== 'paused';
   const [rereadId, setRereadId] = useState<string | null>(null);
   const startedFor = useRef<string | null>(null);
   useEffect(() => {
-    if (!linkedId || isLoading || offline || startedFor.current === linkedId) return;
+    if (!linkedId || !behind || startedFor.current === linkedId) return;
     startedFor.current = linkedId;
     // A failed reread settles too; the ledger's own error state says so.
     void Promise.resolve(onRetry()).finally(() => setRereadId(linkedId));
-  }, [linkedId, isLoading, offline, onRetry]);
+  }, [linkedId, behind, onRetry]);
 
-  const settled = linkedId !== null && (offline || isError || rereadId === linkedId);
-  const listed =
-    settled &&
-    !isError &&
-    payoutsInApprovalQueue(rows ?? []).some(row => row.payout.id === linkedId);
-  const noteId = settled && !listed ? linkedId : null;
-
-  const ids = useMemo(() => (noteId ? [noteId] : []), [noteId]);
-  const read = useReminderPayoutStatuses(ids);
+  const checking =
+    linkedId !== null && (read.isLoading || isLoading || (behind && rereadId !== linkedId));
+  const shownId = !checking && listed && stillWaiting ? linkedId : null;
 
   return {
-    shownId: listed ? linkedId : null,
-    checking: linkedId !== null && (!settled || (noteId !== null && read.isLoading)),
-    noteId,
+    shownId,
+    withheldId: read.isLoading || finishedReason !== null ? linkedId : null,
+    checking,
+    noteId: checking || shownId ? null : linkedId,
     payouts: read.payouts,
-    finishedReason: noteId ? finishedReasonOf(read.payouts, noteId) : null,
+    finishedReason,
   };
 }

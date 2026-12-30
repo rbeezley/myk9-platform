@@ -7,7 +7,6 @@ interface QueryResult<T> {
 
 interface QueryFilter<T> extends PromiseLike<QueryResult<T>> {
   eq(column: string, value: unknown): QueryFilter<T>;
-  in(column: string, value: unknown[]): QueryFilter<T>;
   overlaps(column: string, value: unknown[]): QueryFilter<T>;
   select(columns: string): QueryFilter<T>;
   maybeSingle(): PromiseLike<QueryResult<unknown>>;
@@ -20,6 +19,7 @@ interface QueryBuilder<T> {
 
 export interface WaitlistExpirationSupabase {
   from(table: string): QueryBuilder<unknown>;
+  rpc(fn: string, args: Record<string, unknown>): PromiseLike<QueryResult<unknown>>;
 }
 
 export interface WaitlistExpirationStripe {
@@ -39,11 +39,6 @@ export interface ExpiredWaitlistOffer {
 interface PaymentLinkRow {
   id: string;
   stripe_checkout_session_id: string;
-}
-
-interface EntryStatusRow {
-  entry_status: string | null;
-  payment_status: string | null;
 }
 
 export function resolveWaitlistPaymentDeadlineHours(value: unknown): number {
@@ -80,71 +75,22 @@ export async function expireWaitlistOffer(input: {
       nowIso,
     });
     if (linkResult !== 'expired') return linkResult;
-
-    const entryResult = await closePromotedEntry(supabase, offer.promoted_entry_id, terminalStatus);
-    if (entryResult !== 'expired') return entryResult;
   }
 
-  const { error } = await supabase
-    .from('waitlist_entries')
-    .update({
-      status: terminalStatus,
-      updated_at: nowIso,
-    })
-    .eq('id', offer.id)
-    .eq('status', 'offered');
+  // MYK9-3746: the entry and the offer row end in one transaction, or neither does. The entry of a
+  // declined offer is 'not_accepted' (MYK9-3739), of one that ran out of time 'promotion-expired'.
+  const { data: outcome, error } = await supabase.rpc('close_waitlist_offer', {
+    p_waitlist_entry_id: offer.id,
+    p_terminal_status: terminalStatus,
+  });
 
   if (error) {
-    console.error(`Failed to expire waitlist offer ${offer.id}:`, error);
+    console.error(`Failed to close waitlist offer ${offer.id}:`, error);
     return 'error';
   }
 
-  return 'expired';
-}
-
-async function closePromotedEntry(
-  supabase: WaitlistExpirationSupabase,
-  entryId: string,
-  terminalStatus: 'expired' | 'declined'
-): Promise<'expired' | 'paid' | 'error'> {
-  // MYK9-3739: a declined offer's entry is 'not_accepted' (as a withdrawn one is, MYK9-3736);
-  // only an offer that ran out of time stays 'promotion-expired', which the secretary reviews.
-  // A decline also takes over a 'promotion-expired' entry: the expiry cron can end it first.
-  const declined = terminalStatus === 'declined';
-  const { data: updatedEntries, error } = await supabase
-    .from('entries')
-    .update({ entry_status: declined ? 'not_accepted' : 'promotion-expired' })
-    .eq('id', entryId)
-    .in('entry_status', declined ? ['pending-payment', 'promotion-expired'] : ['pending-payment'])
-    .eq('payment_status', 'pending')
-    .select('id');
-
-  if (error) {
-    console.error(`Failed to close promoted entry ${entryId}:`, error);
-    return 'error';
-  }
-
-  if (((updatedEntries as unknown[]) ?? []).length > 0) {
-    return 'expired';
-  }
-
-  const { data: entry, error: rereadError } = await supabase
-    .from('entries')
-    .select('entry_status, payment_status')
-    .eq('id', entryId)
-    .maybeSingle();
-
-  if (rereadError) {
-    console.error(`Failed to re-read promoted entry ${entryId}:`, rereadError);
-    return 'error';
-  }
-
-  const status = entry as EntryStatusRow | null;
-  if (status?.payment_status === 'paid' || status?.entry_status === 'confirmed') {
-    return 'paid';
-  }
-
-  return 'expired';
+  if (outcome === 'paid') return 'paid';
+  return outcome === 'closed' ? 'expired' : 'error';
 }
 
 /**

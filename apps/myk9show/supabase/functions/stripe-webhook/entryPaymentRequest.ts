@@ -34,7 +34,6 @@ import { loadPaymentReconciliationEntries } from './payFinishPaymentLine.ts';
 import { addMoneyRootFees, stampWithinFormDue } from './formDuePatches.ts';
 import {
   stampWithdrawalSnapshot,
-  paidExpiredClaimHasReplacementOffer,
   loadEntryPaymentLineItemFees,
   rereadNoOpPatchEntries,
 } from './paidEntryHelpers.ts';
@@ -204,11 +203,6 @@ export async function handleEntryPaymentRequestCompleted(session: Stripe.Checkou
     },
     async split => {
       for (const patch of split.patches) {
-        if (patch.allowExpiredPromotionClaim) {
-          const collided = await paidExpiredClaimHasReplacementOffer(patch.id, session.id);
-          if (collided) continue;
-        }
-
         const update: Record<string, unknown> = {
           payment_status: patch.payment_status,
           payment_method: patch.payment_method,
@@ -220,7 +214,7 @@ export async function handleEntryPaymentRequestCompleted(session: Stripe.Checkou
         ) {
           update.entry_status = patch.entry_status;
         }
-        let updateQuery = supabase
+        const { data: updatedRows, error } = await supabase
           .from('entries')
           .update(update)
           .eq('id', patch.id)
@@ -228,12 +222,9 @@ export async function handleEntryPaymentRequestCompleted(session: Stripe.Checkou
           // MYK9-3114: an entry deleted after the pre-read (its show deleted while
           // this link was open) is never stamped paid; the no-op re-read below
           // treats it as invalid and its share of the charge is refunded.
-          .is('deleted_at', null);
-        updateQuery = patch.allowExpiredPromotionClaim
-          ? updateQuery.eq('entry_status', 'promotion-expired')
-          : updateQuery.not('entry_status', 'in', inactiveEntryStatusFilter);
-
-        const { data: updatedRows, error } = await updateQuery.select('id');
+          .is('deleted_at', null)
+          .not('entry_status', 'in', inactiveEntryStatusFilter)
+          .select('id');
         if (error) {
           console.error(`Failed to mark entry ${patch.id} paid:`, error);
           await alertAdmin(
@@ -378,8 +369,8 @@ export async function handleEntryPaymentRequestCompleted(session: Stripe.Checkou
   // closed latch always has its order and its request; an existing
   // order is left as it is (ON CONFLICT DO NOTHING). Same-intent paid rows make
   // concurrent Stripe deliveries idempotent without closing the retry path
-  // before entries are stamped. Expired promotion claims revive only when at
-  // least one entry was actually stamped paid. Throws (5xx) when it cannot be
+  // before entries are stamped. An expired link closes only when at least one
+  // entry was actually stamped paid. Throws (5xx) when it cannot be
   // confirmed; the latch is then still open and the redelivery runs this again.
   const shouldCloseLink =
     link.status === 'open' || (link.status === 'expired' && paidIds.length > 0);

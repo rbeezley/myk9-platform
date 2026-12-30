@@ -6,7 +6,10 @@
 import { SCORE_DETAIL_CLEAR_FIELDS } from '@/services/replication/scoreResetFields';
 import type { ReplicatedEntry } from '@/services/replication/ReplicatedEntriesTable';
 
-export class ScoreChangedError extends Error {
+/** A save or clear the desk refused, with words to show the secretary. */
+export class ScoreRefusedError extends Error {}
+
+export class ScoreChangedError extends ScoreRefusedError {
   constructor() {
     super('Its score changed after this form opened. Press Cancel, then check it before saving.');
   }

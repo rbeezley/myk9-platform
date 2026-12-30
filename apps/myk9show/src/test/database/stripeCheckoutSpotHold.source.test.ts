@@ -37,8 +37,14 @@ describe('stripe-checkout holds spots for the life of the Stripe page', () => {
 
   it('opens a new page only through createSessionUnderHold, with the hold expiry', () => {
     expect(compact).toContain(
-      'const created = await createSessionUnderHold( supabase, lease, holdUntilEpoch, cart.updated_at, expiresAtEpoch => stripe.checkout.sessions.create({'
+      'const created = await createSessionUnderHold( supabase, lease, holdUntilEpoch, cart.updated_at, expiresAtEpoch => openReservedCardPage(cardPages, formDue.lines, () => stripe.checkout.sessions.create({'
     );
+    // MYK9-3780: and only this one call opens an entry page, so none skips its reservation.
+    expect(
+      source.match(
+        /stripe\.checkout\.sessions\.create\(\{\s*customer: customerId,\s*line_items: lineItems/g
+      )
+    ).toHaveLength(1);
     // The page's expiry is the hold's, not a second clock.
     expect(compact).toContain('expires_at: expiresAtEpoch,');
     expect(source).not.toContain('31 * 60');

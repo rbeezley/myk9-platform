@@ -54,11 +54,16 @@ function queryBuilder(table: string) {
     builder[method] = () => builder;
   }
   builder.update = (values: unknown) => {
-    h.updates.push({ table, values });
+    if (table !== 'card_page_reservations') h.updates.push({ table, values });
     const updateBuilder: Record<string, unknown> = {};
     for (const method of ['eq', 'lt', 'select']) updateBuilder[method] = () => updateBuilder;
+    // MYK9-3780: tying the reservation to its page answers the row it wrote.
+    const answer =
+      table === 'card_page_reservations'
+        ? { data: [{ page_id: 'page' }], error: null }
+        : h.updateResult;
     updateBuilder.then = (resolve: (r: Result) => unknown, reject: (e: unknown) => unknown) =>
-      Promise.resolve(h.updateResult).then(resolve, reject);
+      Promise.resolve(answer).then(resolve, reject);
     return updateBuilder;
   };
   builder.maybeSingle = async () => result();
@@ -75,7 +80,7 @@ function queryBuilder(table: string) {
   };
   builder.lt = () => builder;
   builder.delete = () => {
-    h.lockReleases += 1;
+    if (table === 'show_money_locks') h.lockReleases += 1;
     const deleteBuilder: Record<string, unknown> = { eq: () => deleteBuilder };
     deleteBuilder.then = (resolve: (r: Result) => unknown, reject: (e: unknown) => unknown) =>
       Promise.resolve({ data: null, error: null }).then(resolve, reject);
@@ -166,7 +171,8 @@ beforeEach(() => {
       : { data: { user: null }, error: { message: 'invalid JWT' } }
   );
   h.rpc.mockImplementation(async (fn: string) => ({
-    data: fn === 'is_show_secretary',
+    data:
+      fn === 'reserve_card_page' ? { outcome: 'reserved', classes: 1 } : fn === 'is_show_secretary',
     error: null,
   }));
   h.sessionsCreate.mockResolvedValue({ id: 'cs_test_1', url: 'https://checkout.stripe.test/cs_1' });
@@ -250,7 +256,10 @@ describe('stripe-payment-link caller authentication (MYK9-1394)', () => {
   });
 
   it('lets an exhibitor with a JWT claim their own active waitlist offer', async () => {
-    h.rpc.mockResolvedValue({ data: false, error: null });
+    h.rpc.mockImplementation(async (fn: string) => ({
+      data: fn === 'reserve_card_page' ? { outcome: 'reserved', classes: 1 } : false,
+      error: null,
+    }));
     h.tableResults.set('exhibitor_profiles', () => ({ data: { id: 'exhibitor-1' }, error: null }));
     h.tableResults.set('waitlist_entries', () => ({
       data: [{ promoted_entry_id: ENTRY_ID }],
@@ -514,5 +523,57 @@ describe('stripe-payment-link charges only what the entry form still owes (MYK9-
 
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual(expect.objectContaining({ subtotal_cents: 9000 }));
+  });
+
+  // MYK9-3780: a Finish Payment page is open for the same money.
+  describe('while another card page holds the money (MYK9-3780)', () => {
+    const reserveAnswers = (...answers: unknown[]) =>
+      h.rpc.mockImplementation(async (fn: string) => ({
+        data: fn === 'reserve_card_page' ? answers.shift() : fn === 'is_show_secretary',
+        error: null,
+      }));
+
+    it('closes that page at Stripe before it makes the link', async () => {
+      threeClassForm({});
+      reserveAnswers(
+        { outcome: 'conflict', session_id: 'cs_cart' },
+        { outcome: 'reserved', classes: 1 }
+      );
+      h.sessionsRetrieve.mockResolvedValue({ id: 'cs_cart', status: 'open' });
+
+      const res = await run(allThree());
+
+      expect(res.status).toBe(200);
+      expect(h.sessionsExpire).toHaveBeenCalledWith('cs_cart');
+      expect(h.sessionsExpire.mock.invocationCallOrder[0]).toBeLessThan(
+        h.sessionsCreate.mock.invocationCallOrder[0]
+      );
+      expect(h.rpc).toHaveBeenCalledWith(
+        'reserve_card_page',
+        expect.objectContaining({
+          p_lines: [ENTRY_ID, SIBLING_ID, THIRD_ID].map(entry_id => ({
+            entry_id,
+            amount_cents: 3000,
+          })),
+        })
+      );
+    });
+
+    it('makes no link when that page was just paid', async () => {
+      threeClassForm({});
+      reserveAnswers({ outcome: 'conflict', session_id: 'cs_cart' });
+      h.sessionsRetrieve.mockResolvedValue({
+        id: 'cs_cart',
+        status: 'complete',
+        payment_status: 'paid',
+      });
+
+      const res = await run(allThree());
+
+      expect(res.status).toBe(409);
+      expect((await res.json()).error).toContain('just completed');
+      expect(h.sessionsCreate).not.toHaveBeenCalled();
+      expect(h.inserts).toEqual([]);
+    });
   });
 });

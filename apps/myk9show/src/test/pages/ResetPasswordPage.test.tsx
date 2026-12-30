@@ -204,6 +204,45 @@ describe('ResetPasswordPage', () => {
       await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('/shows/1', { replace: true }));
     });
 
+    it('keeps the password rules on screen and lets her read back what she typed', async () => {
+      mockGetSession.mockResolvedValue(recoverySession);
+      const user = userEvent.setup();
+      open();
+
+      const password = await screen.findByLabelText('Password');
+      expect(password).toHaveAttribute('autocomplete', 'new-password');
+      expect(password).toHaveAttribute('minlength', '8');
+      expect(screen.getByText('At least 8 characters')).toBeVisible();
+
+      await user.type(password, 'abc');
+      expect(password).toHaveAttribute('type', 'password');
+      await user.tab();
+      expect(screen.getByRole('button', { name: 'Show password' })).toHaveFocus();
+      await user.keyboard('{Enter}');
+      expect(password).toHaveAttribute('type', 'text');
+      expect(password).toHaveValue('abc');
+
+      await user.click(screen.getByRole('button', { name: 'Save password' }));
+      expect(await screen.findByText('Your password needs at least 8 characters.')).toBeVisible();
+      expect(mockUpdateUser).not.toHaveBeenCalled();
+    });
+
+    // Two people on one computer: the second confirmation replaces the shared session.
+    it('changes nothing when another account signed in after the form opened', async () => {
+      mockGetSession.mockResolvedValue(recoverySession);
+      const user = userEvent.setup();
+      open();
+      await user.type(await screen.findByLabelText('Password'), 'a-long-password');
+
+      mockGetSession.mockResolvedValue({
+        data: { session: { access_token: testJwt('u2', 30, 'link', 'otp'), user: { id: 'u2' } } },
+      });
+      await user.click(screen.getByRole('button', { name: 'Save password' }));
+
+      expect(await screen.findByText(/a different account is now signed in/i)).toBeVisible();
+      expect(mockUpdateUser).not.toHaveBeenCalled();
+    });
+
     // An older signed-in session must not be able to set a password without proof.
     it('asks for a new link when the session did not just come from an email', async () => {
       mockGetSession.mockResolvedValue({

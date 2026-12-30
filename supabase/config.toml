@@ -35,8 +35,14 @@ enable_signup = true
 [auth.email]
 enabled = true
 double_confirm_changes = true
-enable_confirmations = false
+# MYK9-3770: sign-up sets no password; it is chosen after the emailed link, as in production.
+enable_confirmations = true
 # MYK9-1208: a password change from a session signed in more than 24 hours ago needs the
 # nonce emailed by reauthenticate(). Hosted: Dashboard > Authentication > Providers > Email >
 # "Secure password change" (security_update_password_require_reauthentication).
 secure_password_change = true
+
+# Production sends this link from the send-auth-email hook; the local stack has no hook.
+[auth.email.template.confirmation]
+subject = "Confirm your myK9Show email"
+content_path = "./supabase/templates/confirmation.html"

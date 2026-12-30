@@ -109,11 +109,11 @@ test.describe('Sign-up form — happy path', () => {
     });
     await expect(page.getByText(email)).toBeVisible();
     await expect(
-      page.getByText('Click the link in the email to activate your account')
+      page.getByText('Click it to confirm your address and choose your password')
     ).toBeVisible();
 
-    // "Back to sign in" navigates correctly
-    await page.getByRole('link', { name: 'Back to sign in' }).click();
+    // "Sign in instead" navigates correctly
+    await page.getByRole('link', { name: 'Sign in instead' }).click();
     await expect(page).toHaveURL(/\/sign-in/);
   });
 });

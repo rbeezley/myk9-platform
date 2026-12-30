@@ -1,6 +1,6 @@
 import { PasswordChangeError } from '@/features/step-up/passwordChange';
 import { friendlyAuthError, MIN_PASSWORD_LENGTH, PASSWORD_TOO_SHORT } from '@/lib/authErrorCopy';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Lock, CheckCircle, AlertTriangle, Eye, EyeOff } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
@@ -9,6 +9,9 @@ import { FieldError, fieldErrorControlProps, useSubmitFieldErrors } from '@/comp
 import { PasswordNonceField } from '@/features/step-up/PasswordNonceField';
 import { isFreshRecoverySession } from '@/features/step-up/stepUpToken';
 import { getSignInReturnTo } from './SignInPage.helpers';
+
+const ACCOUNT_CHANGED =
+  'A different account is now signed in here, so nothing was changed. Open your email link again.';
 
 interface ResetPasswordPageProps {
   /** `/set-password`: a just-confirmed sign-up choosing its first password (MYK9-3770). */
@@ -26,6 +29,8 @@ const ResetPasswordPage = ({ newAccount = false }: ResetPasswordPageProps) => {
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [sessionValid, setSessionValid] = useState<boolean | null>(null);
+  // The account this form was opened for. Another tab can swap the shared session.
+  const openedFor = useRef<string | undefined>(undefined);
   // MYK9-1208: step-up first, but a fresh recovery-link session already proves it is you.
   const passwordChange = usePasswordChange({ acceptRecoverySession: true });
   const errors: Record<string, string> = {};
@@ -36,6 +41,7 @@ const ResetPasswordPage = ({ newAccount = false }: ResetPasswordPageProps) => {
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data: { session } }) => {
+      openedFor.current = session?.user.id;
       // A new account has no password to confirm with, so only a just-emailed link may
       // set one here; an older session asks for a new link instead.
       setSessionValid(
@@ -102,6 +108,11 @@ const ResetPasswordPage = ({ newAccount = false }: ResetPasswordPageProps) => {
 
     setLoading(true);
     try {
+      const { data } = await supabase.auth.getSession();
+      if (data.session?.user.id !== openedFor.current) {
+        setError(ACCOUNT_CHANGED);
+        return;
+      }
       await passwordChange.submit(password);
       if (newAccount) navigate(getSignInReturnTo(searchParams), { replace: true });
       else setSuccess(true);

@@ -15,6 +15,8 @@
  */
 
 import { useCallback, useRef, useState } from 'react';
+import { toast } from 'sonner';
+import { CHECK_IN_NOT_SAVED_MESSAGE } from '@/services/show-day/checkInCopy';
 import type { EntryListActions, EntryStatusCheckIn } from '@myk9/ringside';
 import type { EntryStatus } from '@myk9/core';
 import { logger } from '@/utils/logger';
@@ -120,7 +122,14 @@ export function useAtShowEntryListActions(deps: UseAtShowEntryListActionsDeps): 
   const handleStatusChange = useCallback<EntryListActions['handleStatusChange']>(
     async (entryId, newStatus) => {
       await runMutation(async () => {
-        const version = await writeCheckInStatus(entryId, newStatus, writer);
+        let version: number | undefined;
+        try {
+          version = await writeCheckInStatus(entryId, newStatus, writer);
+        } catch (error) {
+          // A refusal is an answer the caller words; anything else is a save that did not happen.
+          if (!(error instanceof SelfCheckinRefusedError)) toast.error(CHECK_IN_NOT_SAVED_MESSAGE);
+          throw error;
+        }
         if (version === undefined) writeVersions.current.delete(entryId);
         else writeVersions.current.set(entryId, version);
         await refresh();
@@ -148,7 +157,9 @@ export function useAtShowEntryListActions(deps: UseAtShowEntryListActionsDeps): 
           // The write's own answers (stale, or not allowed) are not send failures; keep the stale
           // error itself so the handler's Undo notice still recognises it.
           if (isStaleCheckIn(error)) throw error;
-          throw isSelfCheckinRefusal(error) ? new SelfCheckinRefusedError(error) : error;
+          if (isSelfCheckinRefusal(error)) throw new SelfCheckinRefusedError(error);
+          toast.error(CHECK_IN_NOT_SAVED_MESSAGE);
+          throw error;
         }
         await refresh();
       });

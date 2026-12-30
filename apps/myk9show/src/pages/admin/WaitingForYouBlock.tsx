@@ -142,16 +142,13 @@ export function WaitingForYouBlock({ ledger }: { ledger: WaitingLedgerState }) {
       <h2 id="waiting-for-you-heading" className="text-xl font-semibold">
         Waiting for you
       </h2>
-      {linked.checking && (
-        <p role="status" className="text-sm text-muted-foreground">
-          Checking the payout from your reminder.
-        </p>
-      )}
       {linked.noteId && (
         <LinkedPayoutNote
           payoutId={linked.noteId}
           payouts={linked.payouts}
           finishedReason={linked.finishedReason}
+          checking={linked.checking}
+          onRetry={linked.retry}
         />
       )}
       <Card>

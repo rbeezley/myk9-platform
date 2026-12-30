@@ -1,5 +1,6 @@
 // MYK9-3745: a reminder link names one payout; the block shows that decision or says why not.
 import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { render } from '@/test/utils/testUtils';
 import type { LedgerRow } from '@/features/payments/payoutLedger';
 
@@ -7,6 +8,7 @@ const statuses = vi.hoisted(() => ({
   value: new Map<string, string>(),
   known: true,
   loading: false,
+  retry: vi.fn(),
 }));
 
 vi.mock('@/features/admin-system-health/useReminderPayouts', () => ({
@@ -16,6 +18,7 @@ vi.mock('@/features/admin-system-health/useReminderPayouts', () => ({
         ? { asked: new Set(ids), statuses: statuses.value, readAt: Date.now() }
         : null,
     isLoading: statuses.loading,
+    retry: statuses.retry,
   }),
 }));
 vi.mock('@/features/admin-system-health/useRefundRequests', () => ({
@@ -92,6 +95,7 @@ describe('WaitingForYouBlock reminder link', () => {
     ]);
     statuses.known = true;
     statuses.loading = false;
+    statuses.retry.mockClear();
     scrolled.length = 0;
     Element.prototype.scrollIntoView = function (this: Element) {
       scrolled.push(this);
@@ -110,8 +114,18 @@ describe('WaitingForYouBlock reminder link', () => {
     statuses.loading = true;
     open('payout-two');
 
-    expect(screen.getByRole('status')).toHaveTextContent('Checking the payout');
+    expect(screen.getByRole('status')).toHaveTextContent('may be waiting for your approval');
     expect(screen.getAllByTestId('waiting-payout')).toHaveLength(1);
+  });
+
+  // A slow read must not leave the card hidden with no way forward.
+  it('offers a retry while the status read has not answered', async () => {
+    statuses.loading = true;
+    open('payout-two', []);
+
+    expect(screen.queryByText(NOTHING_WAITING)).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(statuses.retry).toHaveBeenCalledTimes(1);
   });
 
   it('withholds a listed card the fresh read says is gone', () => {
@@ -135,6 +149,7 @@ describe('WaitingForYouBlock reminder link', () => {
 
     expect(screen.getAllByTestId('waiting-payout')).toHaveLength(2);
     expect(screen.getByRole('status')).toHaveTextContent('could not check');
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
   });
 
   it('marks only the payout the link names', async () => {

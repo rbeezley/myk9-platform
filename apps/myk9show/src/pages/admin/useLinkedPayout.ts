@@ -33,6 +33,7 @@ export interface LinkedPayout {
   payouts: ReminderPayouts;
   /** Why the noted payout needs nothing more; null while it does or may. */
   finishedReason: string | null;
+  retry: () => void;
 }
 
 /** A held or approved payout stays listed and still belongs to the admin. */
@@ -73,8 +74,9 @@ export function useLinkedPayout(linkedId: string | null, ledger: LinkedLedger): 
     shownId,
     withheldId: read.isLoading || finishedReason !== null ? linkedId : null,
     checking,
-    noteId: checking || shownId ? null : linkedId,
+    noteId: shownId ? null : linkedId,
     payouts: read.payouts,
     finishedReason,
+    retry: read.retry,
   };
 }

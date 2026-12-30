@@ -31,9 +31,10 @@ export function useReminderPayoutStatuses(
 ): {
   payouts: ReminderPayouts;
   isLoading: boolean;
+  retry: () => void;
 } {
   const online = useOnlineStatus();
-  const { data, error, fetchStatus, dataUpdatedAt, isLoading } = useQuery({
+  const { data, error, fetchStatus, dataUpdatedAt, isLoading, refetch } = useQuery({
     // Under the ledger's key, so an approve or a hold rereads it too.
     queryKey: [...PAYOUT_LEDGER_QUERY_KEY, thisVisitOnly ? 'linked' : 'reminders', ids],
     ...(thisVisitOnly ? { gcTime: 0, staleTime: 0 } : {}),
@@ -64,5 +65,5 @@ export function useReminderPayoutStatuses(
       readAt: dataUpdatedAt,
     };
   }, [data, error, fetchStatus, online, dataUpdatedAt]);
-  return { payouts, isLoading };
+  return { payouts, isLoading, retry: () => void refetch() };
 }

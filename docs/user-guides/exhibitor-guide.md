@@ -81,7 +81,7 @@ Before entering a show, your dog needs a profile in your account.
 1. Go to **My Dogs** in the navigation.
 2. Open **Actions** at the top of the page and choose **Add dog**. (Before you have any dogs, the page shows an **Add Dog** button instead.) The panel opens on the **Registration** tab.
 3. Choose the **Registration Organization**, type the **Registration Number**, and click **Find dog**. If the dog is already in myK9Show, you are offered that dog instead of a second copy. If the number belongs to a dog you cannot see, you are told it is already registered to another dog. Contact the show secretary.
-4. Otherwise, fill in the **Registered Name** and **Registered Breed** (the other registration fields are optional), then click **Save and continue**.
+4. Otherwise, fill in the **Registered Name** and **Registered Breed** (the other registration fields are optional), then click **Next: Essential**.
 
 ![E-05: Add Dog panel — Registration tab with Find dog](../screenshots/E-05.png)
 

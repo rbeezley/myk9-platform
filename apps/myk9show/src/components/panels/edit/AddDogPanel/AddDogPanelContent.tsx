@@ -43,6 +43,7 @@ interface AddDogPanelContentProps {
   /** The identity being typed changed, so a "found" card for the old one is stale. */
   onIdentityEdited: () => void;
   onIdentityDraftChange: (draft: boolean) => void;
+  onIdentityDetailsShownChange: (shown: boolean) => void;
   /** Next was refused because a registration is typed but not saved. */
   draftBlocked: boolean;
   /** The footer's Next runs the Registration step's action through this (MYK9-2649). */
@@ -79,6 +80,7 @@ export const AddDogPanelContent: React.FC<AddDogPanelContentProps> = ({
   onFindDog,
   onIdentityEdited,
   onIdentityDraftChange,
+  onIdentityDetailsShownChange,
   draftBlocked,
   advanceRef,
   onUseExistingDog,
@@ -245,6 +247,7 @@ export const AddDogPanelContent: React.FC<AddDogPanelContentProps> = ({
               onIdentityEdited={onIdentityEdited}
               matchShown={registrationMatch !== null}
               onIdentityDraftChange={onIdentityDraftChange}
+              onIdentityDetailsShownChange={onIdentityDetailsShownChange}
               draftBlocked={draftBlocked}
               onOrganizationChange={setPickedOrganization}
               onSaveRegistration={handleSaveRegistration}

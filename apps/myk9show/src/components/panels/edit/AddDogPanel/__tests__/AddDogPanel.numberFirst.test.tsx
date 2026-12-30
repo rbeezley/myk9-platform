@@ -464,7 +464,7 @@ describe(
       expect(await screen.findByLabelText(/Call Name/i)).toBeInTheDocument();
     });
 
-    it('puts focus on Call Name after Save and continue, and after the skip', async () => {
+    it('puts focus on Call Name after the registration is saved, and after the skip', async () => {
       mockSupabase.rpc.mockResolvedValue({ data: false, error: null });
       const first = renderPanel(UserRole.SECRETARY);
       await addFirstRegistration(first.user);

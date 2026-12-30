@@ -43,13 +43,16 @@ interface RegistrationIdentityStepProps {
   draftBlocked: boolean;
   /** Writes the dog's first registration to the unsaved dog's form state. */
   onSaveRegistration: (registration: Registration) => void;
+  /** True while the rest of the registration is asked for: the footer's Next then saves it. */
+  onDetailsShownChange?: ((shown: boolean) => void) | undefined;
   /** The first registration is recorded: move on to the dog's own details. */
   onRegistrationSaved: () => void;
   /** Show managers only: skip the lookup and add the dog with no registration. */
   onSkip?: (() => void) | undefined;
   /**
    * The dialog footer's Next runs the step's current action through this (MYK9-2649): Find dog,
-   * or Save and continue once the details show. The function returns true when it took the click.
+   * or save the registration once the details show, where Next is the only button that moves on
+   * (MYK9-3823). The function returns true when it took the click.
    */
   advanceRef?: MutableRefObject<(() => boolean) | null> | undefined;
   /** The show's registry: the organization starts there, not on AKC (MYK9-832). */
@@ -71,6 +74,7 @@ export const RegistrationIdentityStep: React.FC<RegistrationIdentityStepProps> =
   onIdentityEdited,
   onDraftChange,
   onOrganizationChange,
+  onDetailsShownChange,
   draftBlocked,
   onSaveRegistration,
   onRegistrationSaved,
@@ -102,6 +106,10 @@ export const RegistrationIdentityStep: React.FC<RegistrationIdentityStepProps> =
   useEffect(() => {
     onOrganizationChange?.(data.organization);
   }, [data.organization, onOrganizationChange]);
+  useEffect(() => {
+    onDetailsShownChange?.(phase === 'details');
+  }, [phase, onDetailsShownChange]);
+  useEffect(() => () => onDetailsShownChange?.(false), [onDetailsShownChange]);
 
   // Filled only once there is a number to look up; before that no button here is the next action.
   const findVariant = data.registrationNumber.trim() && !matchShown ? 'default' : 'outline';
@@ -201,35 +209,28 @@ export const RegistrationIdentityStep: React.FC<RegistrationIdentityStepProps> =
           <RegistrationStatusField editor={editor} />
         </>
       ) : null}
-      <div className="flex flex-wrap items-center gap-3">
-        {phase === 'details' ? (
-          <Button
-            type="button"
-            onClick={editor.handleSubmit}
-            disabled={editor.isSaving}
-            aria-busy={editor.isSaving}
-          >
-            Save and continue
-          </Button>
-        ) : (
-          <Button
-            type="button"
-            variant={findVariant}
-            data-variant={findVariant}
-            onClick={findDog}
-            disabled={phase === 'checking'}
-            aria-busy={phase === 'checking'}
-          >
-            Find dog
-          </Button>
-        )}
-        {/* Offered in every phase: the message that refuses a half-typed registration names it. */}
-        {onSkip && (
-          <Button type="button" variant="link" size="touch" onClick={skip}>
-            No registration number yet
-          </Button>
-        )}
-      </div>
+      {(phase !== 'details' || onSkip) && (
+        <div className="flex flex-wrap items-center gap-3">
+          {phase !== 'details' && (
+            <Button
+              type="button"
+              variant={findVariant}
+              data-variant={findVariant}
+              onClick={findDog}
+              disabled={phase === 'checking'}
+              aria-busy={phase === 'checking'}
+            >
+              Find dog
+            </Button>
+          )}
+          {/* Offered in every phase: the message that refuses a half-typed registration names it. */}
+          {onSkip && (
+            <Button type="button" variant="link" size="touch" onClick={skip}>
+              No registration number yet
+            </Button>
+          )}
+        </div>
+      )}
     </div>
   );
 };

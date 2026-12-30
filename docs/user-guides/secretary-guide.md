@@ -259,7 +259,7 @@ Look at the address and phone on the card before you choose. If you add the same
 1. Choose the registry (AKC, UKC or ASCA) and type the dog's registration number.
 2. Choose **Find dog**.
 3. If the dog is already in myK9Show, you see its name. Choose **Use existing dog** and carry on with that dog.
-4. If it isn't, the rest of the registration opens. Fill it in, choose **Save and continue**, then add the dog's name, sex, date of birth and owner.
+4. If it isn't, the rest of the registration opens. Fill it in, choose **Next: Essential**, then add the dog's name, sex, date of birth and owner.
 5. If the number is missing or hard to read on the paper entry, choose **No registration number yet**. You add the dog's details without a number, and the entry is held (see below).
 
 > **No registration number yet?** You can still enter the dog. As the trial secretary,

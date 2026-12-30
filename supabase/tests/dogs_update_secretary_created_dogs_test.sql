@@ -337,7 +337,8 @@ FROM (VALUES
   ('11', '02', '02', NULL, 400), ('12', '02', '02', NULL, 400),
   ('13', '02', '02', '04', 400), ('14', '02', '01', NULL, 31),
   ('15', '04', '02', NULL, 400), ('16', '04', '02', '04', 400),
-  ('17', '04', '01', NULL, 400), ('18', '02', '01', NULL, 29)
+  ('17', '04', '01', NULL, 400), ('18', '02', '01', NULL, 29),
+  ('19', '02', '01', NULL, NULL::int), ('20', '02', '01', NULL, -365)
 ) AS v(n, owner, creator, show, age);
 
 INSERT INTO public.entries (id, dog_id, show_id)
@@ -370,7 +371,9 @@ BEGIN
       ('18', true,  'added by her 29 days ago'),
       ('15', true,  'no account: entered in an old show'),
       ('16', true,  'no account: added from an old show'),
-      ('17', true,  'no account: added by her long ago')
+      ('17', true,  'no account: added by her long ago'),
+      ('19', false, 'added by her, no creation date stored'),
+      ('20', false, 'added by her, creation date stored in the future')
     ) AS v(n, allowed, label)
   LOOP
     UPDATE public.dogs SET date_of_birth = DATE '2020-03-01' WHERE id = expectation.dog_id;

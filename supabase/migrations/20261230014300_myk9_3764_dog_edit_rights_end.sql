@@ -108,7 +108,12 @@ AS $function$
     OR (
       p_created_by IS NOT NULL
       AND p_created_by = (SELECT auth.uid())
-      AND (NOT (SELECT ends FROM dog) OR p_created_at >= now() - interval '30 days')
+      -- A missing or future created_at (the column allows both) counts as expired; a NULL
+      -- answer would read to the app as "not asked yet", which it treats as editable.
+      AND (
+        NOT (SELECT ends FROM dog)
+        OR coalesce(p_created_at BETWEEN now() - interval '30 days' AND now(), false)
+      )
       AND EXISTS (
         SELECT 1
         FROM public.user_roles ur

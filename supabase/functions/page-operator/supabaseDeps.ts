@@ -35,6 +35,8 @@ export function finishArgs(alertId: string, leaseToken: string, write: PageResul
     p_paged_at: write.paged_at ?? null,
     p_reminded_at: write.reminded_at ?? null,
     p_page_detail: write.page_detail ?? null,
+    // Sent only when set, so a database without the column still takes every other write.
+    ...(write.emailed_at ? { p_emailed_at: write.emailed_at } : {}),
   };
 }
 

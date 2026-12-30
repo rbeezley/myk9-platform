@@ -201,8 +201,8 @@ BEGIN
 
   -- Out of attempts, resolved, and too-soon rows are never due; the list is oldest first
   -- and bounded.
-  INSERT INTO public.operator_alerts (source, severity, title, urgent, page_kind, page_state, page_attempts, created_at)
-  VALUES ('myk9-2402-due', 'error', 'exhausted', true, 'dispute', 'failed', 5, '2000-01-01');
+  INSERT INTO public.operator_alerts (source, severity, title, urgent, page_kind, page_state, page_attempts, created_at, emailed_at)
+  VALUES ('myk9-2402-due', 'error', 'exhausted', true, 'dispute', 'failed', 5, '2000-01-01', now());
   INSERT INTO public.operator_alerts (source, severity, title, urgent, page_kind, page_state, created_at, resolved_at)
   VALUES ('myk9-2402-due', 'error', 'resolved', true, 'dispute', 'pending', '2000-01-01', now());
   INSERT INTO public.operator_alerts (source, severity, title, urgent, page_kind, page_state, paged_at, created_at)
@@ -225,8 +225,8 @@ BEGIN
   -- Grants: service_role only.
   IF has_function_privilege('anon', 'public.claim_operator_page(uuid, text)', 'EXECUTE')
      OR has_function_privilege('authenticated', 'public.claim_operator_page(uuid, text)', 'EXECUTE')
-     OR has_function_privilege('anon', 'public.finish_operator_page(uuid, uuid, text, timestamptz, timestamptz, jsonb)', 'EXECUTE')
-     OR has_function_privilege('authenticated', 'public.finish_operator_page(uuid, uuid, text, timestamptz, timestamptz, jsonb)', 'EXECUTE')
+     OR has_function_privilege('anon', 'public.finish_operator_page(uuid, uuid, text, timestamptz, timestamptz, jsonb, timestamptz)', 'EXECUTE')
+     OR has_function_privilege('authenticated', 'public.finish_operator_page(uuid, uuid, text, timestamptz, timestamptz, jsonb, timestamptz)', 'EXECUTE')
      OR has_function_privilege('anon', 'public.operator_pages_due(integer)', 'EXECUTE')
      OR has_function_privilege('authenticated', 'public.operator_pages_due(integer)', 'EXECUTE')
      OR has_function_privilege('anon', 'private.operator_page_is_due(public.operator_alerts, text)', 'EXECUTE')
@@ -236,7 +236,7 @@ BEGIN
     RAISE EXCEPTION 'FAIL MYK9-2402: a lease or due function is executable by a client role';
   END IF;
   IF NOT has_function_privilege('service_role', 'public.claim_operator_page(uuid, text)', 'EXECUTE')
-     OR NOT has_function_privilege('service_role', 'public.finish_operator_page(uuid, uuid, text, timestamptz, timestamptz, jsonb)', 'EXECUTE')
+     OR NOT has_function_privilege('service_role', 'public.finish_operator_page(uuid, uuid, text, timestamptz, timestamptz, jsonb, timestamptz)', 'EXECUTE')
      OR NOT has_function_privilege('service_role', 'public.operator_pages_due(integer)', 'EXECUTE') THEN
     RAISE EXCEPTION 'FAIL MYK9-2402: service_role cannot execute a lease or due function';
   END IF;

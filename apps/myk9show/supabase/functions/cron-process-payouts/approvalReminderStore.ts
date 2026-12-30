@@ -54,7 +54,7 @@ function showName(shows: DueRow['shows']): string | null {
 
 export function createReminderStore(
   supabase: SupabaseClient
-): Pick<ReminderDeps, 'listDue' | 'claim' | 'release' | 'pagePhones'> {
+): Pick<ReminderDeps, 'listDue' | 'claim' | 'release' | 'pagePhones' | 'markPageEmailed'> {
   return {
     async listDue({ cutoffIso, after, limit }) {
       let query = supabase
@@ -123,6 +123,19 @@ export function createReminderStore(
         return 'error';
       }
       return data as ReminderPage;
+    },
+
+    async markPageEmailed(payout) {
+      // The page row's key is 'payout-waiting-page-<payout>-<time>' (page_payout_waiting).
+      const { error } = await supabase
+        .from('operator_alerts')
+        .update({ emailed_at: new Date().toISOString() })
+        .eq('source', 'payout-waiting-page')
+        .like('dedupe_key', `payout-waiting-page-${payout.id}-%`)
+        .is('emailed_at', null)
+        .is('resolved_at', null);
+      // Worst case the fallback emails it a second time.
+      if (error) console.error(`Payout ${payout.id}: phone reminder not marked emailed`, error);
     },
   };
 }

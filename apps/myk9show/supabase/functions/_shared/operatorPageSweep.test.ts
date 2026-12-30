@@ -55,6 +55,17 @@ describe('runOperatorPageSweep', () => {
     expect(outcome).toEqual({ retried: 0, reminded: 1, failedCalls: 0, deferred: 0 });
   });
 
+  it('passes an email row to page-operator and counts it as neither (MYK9-3816)', async () => {
+    const callPageOperator = vi.fn(async () => ({ ok: true }));
+
+    const outcome = await runOperatorPageSweep(
+      deps({ listDue: async () => due(1, 'email'), callPageOperator })
+    );
+
+    expect(callPageOperator).toHaveBeenCalledWith('a0', 'email', expect.any(AbortSignal));
+    expect(outcome).toEqual({ retried: 0, reminded: 0, failedCalls: 0, deferred: 0 });
+  });
+
   it('keeps at most SWEEP_CONCURRENCY calls in flight', async () => {
     let inFlight = 0;
     let peak = 0;

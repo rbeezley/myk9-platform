@@ -5732,7 +5732,10 @@ export type Database = {
           created_at: string
           dedupe_key: string | null
           detail: Json | null
+          email_attempts: number
+          emailed_at: string | null
           id: string
+          last_email_attempt_at: string | null
           last_reminder_attempt_at: string | null
           page_attempts: number
           page_detail: Json | null
@@ -5756,7 +5759,10 @@ export type Database = {
           created_at?: string
           dedupe_key?: string | null
           detail?: Json | null
+          email_attempts?: number
+          emailed_at?: string | null
           id?: string
+          last_email_attempt_at?: string | null
           last_reminder_attempt_at?: string | null
           page_attempts?: number
           page_detail?: Json | null
@@ -5779,7 +5785,10 @@ export type Database = {
           created_at?: string
           dedupe_key?: string | null
           detail?: Json | null
+          email_attempts?: number
+          emailed_at?: string | null
           id?: string
+          last_email_attempt_at?: string | null
           last_reminder_attempt_at?: string | null
           page_attempts?: number
           page_detail?: Json | null
@@ -16040,6 +16049,7 @@ export type Database = {
       finish_operator_page: {
         Args: {
           p_alert_id: string
+          p_emailed_at?: string
           p_lease_token: string
           p_page_detail?: Json
           p_page_state?: string
@@ -17238,6 +17248,7 @@ export type Database = {
       }
       offer_to_volunteer: { Args: { p_show_id: string }; Returns: string }
       official_show_ids: { Args: Record<PropertyKey, never>; Returns: string[] }
+      operator_page_device_count: { Args: never; Returns: number }
       operator_page_recipients: {
         Args: Record<PropertyKey, never>
         Returns: {

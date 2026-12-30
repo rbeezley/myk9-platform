@@ -63,6 +63,8 @@ function world(rows: Row[], alertResult: (p: string) => ReminderAlertResult = ()
   /** Payout ids whose phone page the fake database queued, in order. */
   const pages: string[] = [];
   const lastPagedAt = new Map<string, number>();
+  /** Payout ids whose phone page was marked as emailed, in order. */
+  const markedEmailed: string[] = [];
   const due = (row: Row, cutoffIso: string) =>
     row.status === 'awaiting_approval' && (row.remindedAt === null || row.remindedAt < cutoffIso);
   const deps: ReminderDeps = {
@@ -101,13 +103,16 @@ function world(rows: Row[], alertResult: (p: string) => ReminderAlertResult = ()
       pages.push(row.id);
       return 'paged';
     },
+    markPageEmailed: async listed => {
+      markedEmailed.push(listed.id);
+    },
     alertAdmin: async (subject, html, opts) => {
       alerts.push({ subject, html, ...opts });
       return alertResult(opts.dedupeKey);
     },
     siteUrl: 'https://myk9show.com',
   };
-  return { deps, lists, alerts, rows, pages };
+  return { deps, lists, alerts, rows, pages, markedEmailed };
 }
 
 describe('remindAwaitingApprovals: once a day', () => {
@@ -497,5 +502,31 @@ describe('awaitingApprovalAlert', () => {
   it('names the show by id when the show name is missing', () => {
     const { subject } = awaitingApprovalAlert(payout(1, { showName: null }), undefined);
     expect(subject).toBe('Payout waiting for your approval: show-1');
+  });
+});
+
+describe('remindAwaitingApprovals: the phone page is marked emailed (MYK9-3816)', () => {
+  it('marks the page when the reminder email went out', async () => {
+    const w = world([payout(1)]);
+
+    await remindAwaitingApprovals(w.deps, NOW);
+
+    expect(w.markedEmailed).toEqual([w.rows[0]!.id]);
+  });
+
+  it('marks it when the email went out but the board row did not save', async () => {
+    const w = world([payout(1)], () => ({ ...OK, insertOutcome: 'insert_failed' }));
+
+    await remindAwaitingApprovals(w.deps, NOW);
+
+    expect(w.markedEmailed).toEqual([w.rows[0]!.id]);
+  });
+
+  it('leaves it unmarked when the email did not go out, so the fallback sends one', async () => {
+    const w = world([payout(1)], () => ({ ...OK, emailSent: false }));
+
+    await remindAwaitingApprovals(w.deps, NOW);
+
+    expect(w.markedEmailed).toEqual([]);
   });
 });

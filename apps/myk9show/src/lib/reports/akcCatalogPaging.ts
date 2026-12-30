@@ -1,5 +1,5 @@
 import type { ReportEntry } from './types';
-import { textLines } from './arialTextLines';
+import { textLines, type TextFace } from './arialTextLines';
 import { CATALOG_RESULT, resolveCatalogResult } from './catalogFields';
 import { formatReportHandlerName } from './reportUtils';
 
@@ -39,37 +39,44 @@ const DOG_HEIGHT = 112;
 const LINE_HEIGHT = 17;
 
 /**
- * The printed width of each `.akc-grid` column (catalogStyles) in CSS pixels, on
- * letter paper less its margins. A column change there changes these.
+ * The printed width of each `.akc-grid` column in CSS pixels: letter paper less
+ * its margins and the report page's print padding (reportStyles), then the
+ * column template (catalogStyles). A change to either changes these.
  */
-const COLUMN = { registeredName: 385, wide: 395, narrow: 139, call: 72, status: 275 };
+const COLUMN = { registeredName: 347, wide: 357, narrow: 139, call: 72, status: 275 };
 
-/** Font sizes `.akc-grid` prints in. */
-const TEXT = { size: 12.5 };
-const CALL = { size: 12.5, bold: true };
+/** The faces `.akc-grid` prints in. */
+const TEXT: TextFace = { size: 12.5 };
+const CALL: TextFace = { size: 12.5, bold: true };
+const STATUS: TextFace = { size: 13.5, bold: true };
+const REASON: TextFace = { size: 10 };
 
-/** The status words and, in smaller italic, their reason share one line box. */
-function statusLines(words: string, reason: string): number {
-  if (!reason) return 1;
-  return textLines(`${words}: ${reason}`, COLUMN.status, { size: 13.5 });
-}
+const fieldLines = (text: string, width: number, face: TextFace = TEXT) =>
+  textLines([[text, face]], width);
 
 function dogHeight(entry: ReportEntry): number {
   const result = resolveCatalogResult(entry);
   const reason = explainedReason(entry, result);
   const rows = [
     Math.max(
-      textLines(entry.registeredName ?? '', COLUMN.registeredName, TEXT),
-      textLines(entry.registrationNumber ?? '', COLUMN.narrow, TEXT),
-      textLines(entry.callName.toUpperCase(), COLUMN.call, CALL)
+      fieldLines(entry.registeredName ?? '', COLUMN.registeredName),
+      fieldLines(entry.registrationNumber ?? '', COLUMN.narrow),
+      fieldLines(entry.callName.toUpperCase(), COLUMN.call, CALL)
     ),
-    textLines(entry.breed, COLUMN.wide, TEXT),
+    fieldLines(entry.breed, COLUMN.wide),
     Math.max(
-      textLines(entry.ownerName ?? '', COLUMN.narrow, TEXT),
-      textLines(entry.ownerAddress ?? '', COLUMN.wide, TEXT)
+      fieldLines(entry.ownerName ?? '', COLUMN.narrow),
+      fieldLines(entry.ownerAddress ?? '', COLUMN.wide)
     ),
-    textLines(formatReportHandlerName(entry), COLUMN.narrow, TEXT),
-    statusLines(akcStatusWords(result), reason),
+    fieldLines(formatReportHandlerName(entry), COLUMN.narrow),
+    // The status words and, smaller, their reason share one line box.
+    textLines(
+      [
+        [akcStatusWords(result), STATUS],
+        [reason ? `: ${reason}` : '', REASON],
+      ],
+      COLUMN.status
+    ),
   ];
   return DOG_HEIGHT + rows.reduce((extra, count) => extra + (count - 1) * LINE_HEIGHT, 0);
 }

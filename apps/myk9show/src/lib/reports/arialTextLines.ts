@@ -30,25 +30,35 @@ export interface TextFace {
   bold?: boolean;
 }
 
-function textWidth(text: string, { size, bold }: TextFace): number {
+/** A stretch of text printed in one face. */
+export type TextRun = readonly [text: string, face: TextFace];
+
+function charWidth(char: string, { size, bold }: TextFace): number {
   const widths = bold ? BOLD : REGULAR;
-  let units = 0;
-  for (const char of text.normalize('NFD').replace(/\p{M}/gu, '')) {
-    units += widths[char.charCodeAt(0) - 32] ?? OTHER;
-  }
-  return (units * size) / 1000;
+  return ((widths[char.charCodeAt(0) - 32] ?? OTHER) * size) / 1000;
 }
 
+const sum = (widths: number[]) => widths.reduce((total, width) => total + width, 0);
+
 /**
- * Lines `text` takes in a column `width` pixels wide, breaking between words and
- * inside a word too long for a line, as `overflow-wrap: anywhere` does.
+ * Lines the runs take, set end to end, in a column `width` pixels wide, breaking
+ * between words and inside a word too long for a line, as `overflow-wrap:
+ * anywhere` does.
  */
-export function textLines(text: string, width: number, face: TextFace): number {
-  const space = textWidth(' ', face);
+export function textLines(runs: readonly TextRun[], width: number): number {
+  // Each word is its characters' widths; it may carry on from one run into the next.
+  const words: Array<{ space: number; chars: number[] }> = [{ space: 0, chars: [] }];
+  for (const [text, face] of runs) {
+    for (const char of text.normalize('NFD').replace(/\p{M}/gu, '')) {
+      if (/\s/.test(char)) words.push({ space: charWidth(' ', face), chars: [] });
+      else words.at(-1)!.chars.push(charWidth(char, face));
+    }
+  }
   let count = 1;
   let used = 0;
-  for (const word of text.split(/\s+/).filter(Boolean)) {
-    const whole = textWidth(word, face);
+  for (const { space, chars } of words) {
+    if (chars.length === 0) continue;
+    const whole = sum(chars);
     if (used > 0 && used + space + whole <= width) {
       used += space + whole;
       continue;
@@ -59,8 +69,7 @@ export function textLines(text: string, width: number, face: TextFace): number {
       used = whole;
       continue;
     }
-    for (const char of word) {
-      const next = textWidth(char, face);
+    for (const next of chars) {
       if (used > 0 && used + next > width) {
         count += 1;
         used = 0;

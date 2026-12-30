@@ -5,7 +5,6 @@
  * is the class every table extends (MYK9-2423 split from ReplicatedTable.ts).
  */
 
-import { forgetSyncScopes } from './forgetSyncScopes';
 import type { IDBPDatabase, IDBPObjectStore } from 'idb';
 import type { ReplicatedRow, SyncMetadata, CacheStats, ReplicatedReadResult } from '../types';
 import type { Logger, ReplicatedTableDependencies } from '../dependencies';
@@ -324,9 +323,9 @@ export abstract class ReplicatedTableStore<T extends { id: string }> {
     return this.cacheManager.getSyncMetadataOrThrow(scopeValue);
   }
 
-  /** Drop scopes' sync records, so their next sync fetches them whole (MYK9-3783). */
-  async forgetSyncScopes(scopeValues: Iterable<string>): Promise<void> {
-    return forgetSyncScopes(await this.init(), this.tableName, scopeValues);
+  /** For rows removed outside this table's own writes (`removeShowReplica`). */
+  async announceRemovedRows(): Promise<void> {
+    return this.notifyListeners();
   }
 
   async updateSyncMetadata(

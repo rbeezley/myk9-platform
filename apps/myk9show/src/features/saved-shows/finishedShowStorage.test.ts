@@ -6,6 +6,7 @@ import { replicatedEntriesTable } from '@/services/replication/ReplicatedEntries
 import { replicatedShowsTable } from '@/services/replication/ReplicatedShowsTable';
 import { replicatedTrialsTable } from '@/services/replication/ReplicatedTrialsTable';
 import { listFinishedShowsOnDevice, removeShowFromDevice } from './finishedShowStorage';
+import { isKeptOffDevice } from './removedShows';
 
 type Rows = Parameters<typeof replicatedShowsTable.batchSet>[0];
 
@@ -42,6 +43,7 @@ async function queueChange(rowId: string, store: string, data: object = {}) {
 
 beforeEach(async () => {
   await databaseManager.reset();
+  localStorage.clear();
   for (const table of tables) await table.clearCache();
   const db = await databaseManager.getDatabase('MutationManager');
   await db.clear(REPLICATION_STORES.PENDING_MUTATIONS);
@@ -87,5 +89,46 @@ describe('finished shows on this device', () => {
 
     await expect(removeShowFromDevice('done')).resolves.toBe('unsent');
     await expect(replicatedEntriesTable.getByShowOrThrow('done')).resolves.toHaveLength(1);
+  });
+
+  it.each([
+    ['an unsent edit with nothing queued', { isDirty: true }],
+    ['a row that exists only here', { isDirty: false, data: { _localOnly: true } }],
+  ])('removes nothing when the show holds %s', async (_label, patch) => {
+    const db = await databaseManager.getDatabase('MutationManager');
+    const store = REPLICATION_STORES.REPLICATED_TABLES;
+    const row = await db.get(store, ['entries', 'done-entry']);
+    // Another account's row: the check has to see it too.
+    await db.put(store, {
+      ...row,
+      ...patch,
+      ownerAuthUserId: 'someone-else',
+      data: { ...row.data, ...('data' in patch ? patch.data : {}) },
+    });
+
+    await expect(removeShowFromDevice('done')).resolves.toBe('unsent');
+    await expect(replicatedTrialsTable.getByShowOrThrow('done')).resolves.toHaveLength(1);
+    await expect(replicatedClassesTable.getClassesByTrial('done-trial')).resolves.toHaveLength(1);
+  });
+
+  it('keeps a show for a queued change that names no show and has no saved row', async () => {
+    await queueChange('unknown-entry', REPLICATION_STORES.PENDING_MUTATIONS);
+
+    await expect(removeShowFromDevice('done')).resolves.toBe('unsent');
+  });
+
+  it('keeps a show that was reopened after the page listed it', async () => {
+    await replicatedShowsTable.batchSet([
+      { id: 'done', name: 'Show done', status: 'published' },
+    ] as unknown as Rows);
+
+    await expect(removeShowFromDevice('done')).resolves.toBe('not-removable');
+    await expect(replicatedEntriesTable.getByShowOrThrow('done')).resolves.toHaveLength(1);
+  });
+
+  it('keeps a removed show off the device until it is downloaded again', async () => {
+    await removeShowFromDevice('done');
+    await expect(isKeptOffDevice('done')).resolves.toBe(true);
+    await expect(isKeptOffDevice('open')).resolves.toBe(false);
   });
 });

@@ -14,12 +14,15 @@ import {
 } from '@/components/ui/alert-dialog';
 import { logger } from '@/services/LoggingService';
 import { withCacheClearLock } from '@/services/cacheClearGate';
+import { UNSENT_WORK_REFRESH_EVENTS } from '@/hooks/useUnsentWork';
 import { formatDateRange } from '@/utils/date-format';
 import {
   listFinishedShowsOnDevice,
   removeShowFromDevice,
   type FinishedShow,
 } from './finishedShowStorage';
+
+const REFRESH_MS = 15_000;
 
 export function FinishedShowsCard() {
   const queryClient = useQueryClient();
@@ -40,8 +43,16 @@ export function FinishedShowsCard() {
     }
   }, []);
 
+  // Changes send while this page is open, so it looks again when the unsent count would.
   useEffect(() => {
-    void load();
+    const refresh = () => void load();
+    refresh();
+    for (const name of UNSENT_WORK_REFRESH_EVENTS) window.addEventListener(name, refresh);
+    const interval = setInterval(refresh, REFRESH_MS);
+    return () => {
+      for (const name of UNSENT_WORK_REFRESH_EVENTS) window.removeEventListener(name, refresh);
+      clearInterval(interval);
+    };
   }, [load]);
 
   const remove = async (event: MouseEvent<HTMLButtonElement>) => {
@@ -52,6 +63,9 @@ export function FinishedShowsCard() {
     try {
       const result = await withCacheClearLock(() => removeShowFromDevice(selected.id));
       if (result === null) setError('Another clear is already in progress. Try again in a moment.');
+      if (result === 'not-removable') {
+        setError(`${selected.name} has been reopened, so it stays on this device.`);
+      }
       void queryClient.invalidateQueries();
     } catch (cause) {
       logger.warn('[saved-shows] Could not remove a show from this device', 'replication', {

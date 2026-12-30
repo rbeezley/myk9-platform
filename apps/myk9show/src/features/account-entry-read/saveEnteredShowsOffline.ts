@@ -19,6 +19,7 @@ import { gatherShowStructureScopes } from '@/features/offline-readiness/showStru
 import { replicatedArmbandsTable, replicatedShowsTable } from '@/services/replication';
 import { logger } from '@/services/LoggingService';
 import { getSyncAccountId } from '@/services/replication/attendedShowsFilter';
+import { isKeptOffDevice } from '@/features/saved-shows/removedShows';
 import { takeArmbandCatchUp } from '@/services/database/entries/armbandCatchUp';
 import { hasShowEntriesSynced } from '@/services/replication/entriesShowSyncState';
 
@@ -304,7 +305,9 @@ export function saveEnteredShowsOffline(
   void (async () => {
     const fingerprints = showRowFingerprints(rows);
     const readable = readableShowIds(rows);
-    const showIds = await showsToSaveNow(accountId, picked, fingerprints, readable, Date.now());
+    const wanted: string[] = [];
+    for (const id of picked) if (!(await isKeptOffDevice(id))) wanted.push(id);
+    const showIds = await showsToSaveNow(accountId, wanted, fingerprints, readable, Date.now());
     if (showIds.length === 0) return;
     await saveShows(showIds, { save, accountId, fingerprints, readable });
     try {

@@ -1,8 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import userEvent from '@testing-library/user-event';
-import { render, screen } from '@/test/utils/testUtils';
+import { render, screen, waitFor } from '@/test/utils/testUtils';
 import { FinishedShowsCard } from './FinishedShowsCard';
 import { listFinishedShowsOnDevice, removeShowFromDevice } from './finishedShowStorage';
+
+vi.mock('@/services/cacheClearGate', () => ({
+  withCacheClearLock: (work: () => unknown) => work(),
+}));
 
 vi.mock('./finishedShowStorage', () => ({
   listFinishedShowsOnDevice: vi.fn(),
@@ -24,9 +28,12 @@ describe('FinishedShowsCard', () => {
   });
 
   it('removes a show only after the confirmation', async () => {
-    vi.mocked(listFinishedShowsOnDevice)
-      .mockResolvedValueOnce([show('one', false)])
-      .mockResolvedValue([]);
+    let saved = [show('one', false)];
+    vi.mocked(listFinishedShowsOnDevice).mockImplementation(async () => saved);
+    vi.mocked(removeShowFromDevice).mockImplementation(async () => {
+      saved = [];
+      return 'removed';
+    });
     const user = userEvent.setup();
     render(<FinishedShowsCard />);
 
@@ -38,6 +45,21 @@ describe('FinishedShowsCard', () => {
 
     expect(await screen.findByText('No finished shows are saved on this device.')).toBeVisible();
     expect(removeShowFromDevice).toHaveBeenCalledWith('one');
+  });
+
+  it('offers the show again once its changes have been sent', async () => {
+    vi.mocked(listFinishedShowsOnDevice)
+      .mockResolvedValueOnce([show('three', true)])
+      .mockResolvedValue([show('three', false)]);
+    render(<FinishedShowsCard />);
+    const button = await screen.findByRole('button', {
+      name: 'Remove Trial three from this device',
+    });
+    expect(button).toBeDisabled();
+
+    window.dispatchEvent(new CustomEvent('replication:upload-complete'));
+
+    await waitFor(() => expect(button).toBeEnabled());
   });
 
   it('does not offer to remove a show with unsent changes', async () => {

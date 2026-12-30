@@ -26,6 +26,20 @@ const state = vi.hoisted(() => ({
       is_active: false,
       suspension_date: '2026-01-05',
       suspension_reason: 'Dues',
+      added_by: 'secretary-1',
+    },
+  ] as never[],
+  others: [
+    {
+      id: 'q-9',
+      person_id: 'p1',
+      organization: 'AKC',
+      qualification_level: 'Master',
+      disciplines: [],
+      judge_number: 'J-9',
+      date_obtained: null,
+      is_active: true,
+      added_by: null,
     },
   ] as never[],
 }));
@@ -106,6 +120,21 @@ describe('JudgeQualificationPanel: the form waits for the list', () => {
         status: 'Suspended',
         date_obtained: null,
       }),
+      expect.not.objectContaining({ id: expect.anything() }),
+    ]);
+  });
+
+  it('keeps a row someone else added read-only and sends it back as keep (MYK9-3763)', async () => {
+    state.query = { data: state.others, hasList: true, isError: false, fetchStatus: 'idle' };
+    state.replace.mockResolvedValue(undefined);
+    const { user } = renderPanel();
+    expect(screen.getByDisplayValue('J-9')).toBeDisabled();
+    expect(screen.getByText(/Only the person who added this/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Add Another Qualification/ }));
+    await user.click(screen.getByRole('button', { name: /Save Changes/ }));
+
+    expect(state.replace).toHaveBeenCalledWith('p1', [
+      { id: 'q-9', person_id: 'p1', keep: true },
       expect.not.objectContaining({ id: expect.anything() }),
     ]);
   });

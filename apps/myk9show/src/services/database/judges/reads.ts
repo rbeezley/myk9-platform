@@ -15,6 +15,7 @@ import { formatDateLocal } from '@/utils/dateLocal';
 import {
   JudgeQualification,
   CreateJudgeQualificationData,
+  KeptJudgeQualification,
   ReplaceJudgeQualificationData,
   UpdateJudgeQualificationData,
   JudgeQualificationFilters,
@@ -81,7 +82,7 @@ const JUDGE_QUALIFICATIONS_SELECT = `judge_qualifications!inner(
 
 export async function replaceJudgeQualifications(
   personId: string,
-  qualifications: ReplaceJudgeQualificationData[]
+  qualifications: (ReplaceJudgeQualificationData | KeptJudgeQualification)[]
 ): Promise<void> {
   const { error } = await (
     supabase as unknown as {

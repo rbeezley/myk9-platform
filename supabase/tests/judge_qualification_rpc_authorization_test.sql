@@ -1,6 +1,7 @@
--- MYK9-354 behavioral contract: only secretaries and site admins may replace
--- judge qualifications, including clearing the full list. Direct table DELETE
--- intentionally remains site-admin-only (owner decision: docs/roles/judge.md).
+-- MYK9-354 / MYK9-3763 behavioral contract: only secretaries and site admins may
+-- replace judge qualifications. A secretary adds for anyone but changes or removes
+-- only what they added. Direct table DELETE remains site-admin-only
+-- (owner decisions: docs/roles/judge.md).
 -- An ordinary authenticated user cannot use the RPC to
 -- create or delete credential rows for their own person.
 -- All fixtures roll back.
@@ -66,6 +67,8 @@ DECLARE
     '[{"person_id":"00000000-0000-0000-0000-000000354001","organization":"MYK9-354","qualification_level":"Secretary","disciplines":["Scent Work"],"judge_number":"SECRETARY-354"}]'::jsonb;
   delete_policy text;
   ordinary_denied boolean := false;
+  refused boolean;
+  initial_id uuid;
   attempted_qualifications jsonb;
   direct_delete_count integer;
   qualification_count integer;
@@ -131,35 +134,93 @@ BEGIN
     RAISE EXCEPTION 'FAIL secretary deleted qualifications directly: % rows', direct_delete_count;
   END IF;
 
-  PERFORM public.replace_judge_qualifications(target_person_id, secretary_qualifications);
-  SELECT count(*) INTO qualification_count
+  -- MYK9-3763: the seeded row was not added by this secretary. Neither path may
+  -- change or remove it: clearing, leaving it out, editing it, or a direct UPDATE.
+  SELECT id INTO initial_id
   FROM public.judge_qualifications
-  WHERE person_id = target_person_id AND judge_number = 'SECRETARY-354';
-  IF qualification_count <> 1 THEN
-    RAISE EXCEPTION 'FAIL secretary replacement did not write qualification';
-  END IF;
-  SELECT count(*) INTO qualification_count
-  FROM public.judge_qualifications
-  WHERE person_id = target_person_id;
-  IF qualification_count <> 1 THEN
-    RAISE EXCEPTION 'FAIL secretary replacement left stale qualifications';
+  WHERE person_id = target_person_id AND judge_number = 'INITIAL-354';
+
+  FOR attempted_qualifications IN
+    SELECT payload FROM (VALUES
+      ('[]'::jsonb),
+      (secretary_qualifications),
+      (jsonb_build_array(jsonb_build_object(
+        'id', initial_id, 'person_id', target_person_id, 'organization', 'MYK9-354',
+        'qualification_level', 'Forged', 'judge_number', 'FORGED-354')))
+    ) AS attempts(payload)
+  LOOP
+    refused := false;
+    BEGIN
+      PERFORM public.replace_judge_qualifications(target_person_id, attempted_qualifications);
+    EXCEPTION WHEN OTHERS THEN
+      IF SQLERRM NOT LIKE 'Only the person who added%' THEN
+        RAISE EXCEPTION 'FAIL secretary raised unexpected error: %', SQLERRM;
+      END IF;
+      refused := true;
+    END;
+    IF NOT refused THEN
+      RAISE EXCEPTION 'FAIL secretary changed a qualification they did not add: %', attempted_qualifications;
+    END IF;
+  END LOOP;
+
+  UPDATE public.judge_qualifications SET judge_number = 'FORGED-354' WHERE id = initial_id;
+  GET DIAGNOSTICS direct_delete_count = ROW_COUNT;
+  IF direct_delete_count <> 0 THEN
+    RAISE EXCEPTION 'FAIL secretary updated directly a qualification they did not add';
   END IF;
 
-  -- The empty replacement is an authorized save, not direct DELETE access.
-  PERFORM public.replace_judge_qualifications(target_person_id, '[]'::jsonb);
+  -- Adding beside it works, and "keep" leaves it exactly as it was.
+  PERFORM public.replace_judge_qualifications(
+    target_person_id,
+    secretary_qualifications || jsonb_build_array(jsonb_build_object(
+      'id', initial_id, 'person_id', target_person_id, 'keep', true))
+  );
   SELECT count(*) INTO qualification_count
   FROM public.judge_qualifications
-  WHERE person_id = target_person_id;
-  IF qualification_count <> 0 THEN
-    RAISE EXCEPTION 'FAIL secretary RPC could not clear the full qualification list';
+  WHERE person_id = target_person_id
+    AND ((id = initial_id AND judge_number = 'INITIAL-354' AND qualification_level = 'Initial'
+          AND added_by IS NULL)
+      OR (judge_number = 'SECRETARY-354' AND added_by = secretary_auth_id));
+  IF qualification_count <> 2 THEN
+    RAISE EXCEPTION 'FAIL secretary add beside a kept row did not leave exactly the two rows';
   END IF;
 
-  PERFORM public.replace_judge_qualifications(target_person_id, secretary_qualifications);
+  -- Their own row they may change (not its author) and remove.
+  UPDATE public.judge_qualifications
+     SET qualification_level = 'Corrected', added_by = ordinary_auth_id
+   WHERE person_id = target_person_id AND added_by = secretary_auth_id;
+  GET DIAGNOSTICS direct_delete_count = ROW_COUNT;
+  IF direct_delete_count <> 1 OR NOT EXISTS (
+    SELECT 1 FROM public.judge_qualifications
+    WHERE person_id = target_person_id AND qualification_level = 'Corrected'
+      AND added_by = secretary_auth_id
+  ) THEN
+    RAISE EXCEPTION 'FAIL secretary could not correct their own qualification, or changed its author';
+  END IF;
+
+  PERFORM public.replace_judge_qualifications(
+    target_person_id,
+    jsonb_build_array(jsonb_build_object('id', initial_id, 'person_id', target_person_id, 'keep', true))
+  );
   SELECT count(*) INTO qualification_count
   FROM public.judge_qualifications
-  WHERE person_id = target_person_id AND judge_number = 'SECRETARY-354';
-  IF qualification_count <> 1 THEN
-    RAISE EXCEPTION 'FAIL secretary RPC could not restore qualifications after clearing';
+  WHERE person_id = target_person_id AND id = initial_id;
+  IF qualification_count <> 1 OR EXISTS (
+    SELECT 1 FROM public.judge_qualifications
+    WHERE person_id = target_person_id AND added_by = secretary_auth_id
+  ) THEN
+    RAISE EXCEPTION 'FAIL secretary RPC could not remove their own qualification';
+  END IF;
+
+  -- A direct insert cannot claim another author.
+  INSERT INTO public.judge_qualifications (person_id, organization, qualification_level, added_by)
+  VALUES (target_person_id, 'MYK9-354B', 'Initial', ordinary_auth_id);
+  IF NOT EXISTS (
+    SELECT 1 FROM public.judge_qualifications
+    WHERE person_id = target_person_id AND organization = 'MYK9-354B'
+      AND added_by = secretary_auth_id
+  ) THEN
+    RAISE EXCEPTION 'FAIL direct insert did not record the caller as author';
   END IF;
 
   DELETE FROM public.judge_qualifications WHERE person_id = target_person_id;
@@ -186,7 +247,7 @@ BEGIN
     RAISE EXCEPTION 'FAIL site admin could not directly delete a qualification';
   END IF;
 
-  RAISE NOTICE 'PASS MYK9-354 ordinary denial, secretary RPC replace/clear/restore, secretary direct DELETE denial, and site-admin RPC/direct DELETE access';
+  RAISE NOTICE 'PASS MYK9-354/3763 ordinary denial, secretary add and own-row change/remove only, secretary direct DELETE denial, and site-admin RPC/direct DELETE access';
 END;
 $$;
 

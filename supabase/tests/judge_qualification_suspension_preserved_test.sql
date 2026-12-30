@@ -42,6 +42,8 @@ FROM public.roles
 WHERE roles.name = 'secretary';
 
 -- Seed as the test owner. The suspended row has every column the form does not own.
+-- MYK9-3763: recorded as added by this secretary, who may then change and remove them.
+SELECT set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000239102', true);
 INSERT INTO public.judge_qualifications (
   id, person_id, organization, qualification_level, disciplines, judge_number,
   date_obtained, is_active, suspension_date, suspension_reason, approval_number,

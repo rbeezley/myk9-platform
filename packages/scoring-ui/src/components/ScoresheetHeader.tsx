@@ -1,8 +1,8 @@
 /**
  * ScoresheetHeader -- the one header every scoresheet shares (MYK9-1501).
  *
- * The dog is the header: Up control, armband, call name, then breed and handler
- * on the second line. Only that part is pinned. The class context (trial,
+ * The dog is the header: Up control, armband, then the call name with the handler
+ * and then the breed under it, unlabelled (owner, MYK9-3806). Only that part is pinned. The class context (trial,
  * element, level, judge) sits beneath it and scrolls with the sheet, wrapping
  * rather than truncating (MYK9-1697), so the pinned part stays well under 15%
  * of a phone screen and the timer, time, result and Save fit one screen.
@@ -43,10 +43,8 @@ export const ScoresheetHeader: React.FC<ScoresheetHeaderProps> = ({
   headerActions,
 }) => (
   <>
-    {/* Pinned: Up, the dog and the host actions. Breed and handler take the
-        full width on a line of their own (`order-last`, so the host actions stay
-        the header's last child) and wrap rather than truncate (MYK9-1697): at
-        375px "Handler: …" had 101px and was cut. */}
+    {/* Pinned: Up, the dog and the host actions. Name, handler and breed wrap
+        rather than truncate (MYK9-1697). */}
     <header className="sticky top-[var(--scoresheet-header-top,var(--pwa-banner-height,0px))] z-10 flex flex-wrap items-center gap-x-2 gap-y-0.5 border-b border-border bg-card/90 px-3 py-2 backdrop-blur-sm">
       {upButton}
       <OfflineScoresIndicator />
@@ -56,21 +54,13 @@ export const ScoresheetHeader: React.FC<ScoresheetHeaderProps> = ({
       >
         <span className="text-xl font-bold tabular-nums text-primary-foreground">{armband}</span>
       </div>
-      <div
-        className="min-w-min flex-1 basis-28 break-words text-lg font-semibold leading-tight"
-        data-testid="scoresheet-dog-name"
-      >
-        {dogName}
+      <div className="min-w-min flex-1 basis-28 break-words leading-tight">
+        <div className="text-lg font-semibold leading-tight" data-testid="scoresheet-dog-name">
+          {dogName}
+        </div>
+        <p className="m-0 text-sm leading-tight text-muted-foreground">{handlerName}</p>
+        {breed ? <p className="m-0 text-sm leading-tight text-muted-foreground">{breed}</p> : null}
       </div>
-      <p className="order-last m-0 basis-full break-words text-sm leading-tight text-muted-foreground">
-        {breed ? (
-          <>
-            <span>{breed}</span>
-            <span aria-hidden>{' · '}</span>
-          </>
-        ) : null}
-        <span>Handler: {handlerName}</span>
-      </p>
       {headerActions}
     </header>
     {/* Class context under the pinned part, scrolling with the sheet. Inline

@@ -71,7 +71,7 @@ describe.each(sheets)('%s: phone layout', (_name, Sheet) => {
     expect(within(header).getByTestId('scoresheet-armband').textContent).toBe('1204');
     expect(within(header).getByText('Rex')).toBeInTheDocument();
     expect(within(header).getByText('Beagle')).toBeInTheDocument();
-    expect(within(header).getByText('Handler: Jane Smith')).toBeInTheDocument();
+    expect(within(header).getByText('Jane Smith')).toBeInTheDocument();
   });
 });
 

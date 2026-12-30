@@ -23,7 +23,7 @@ describe('ScoresheetHeader', () => {
     expect(screen.getByTestId('scoresheet-armband').textContent).toBe('1204');
     expect(screen.getByText('Cooper')).toBeTruthy();
     expect(screen.getByText('Beagle')).toBeTruthy();
-    expect(screen.getByText('Handler: Jordan Ellis')).toBeTruthy();
+    expect(screen.getByText('Jordan Ellis')).toBeTruthy();
   });
 
   it('lets the armband badge grow with its digits', () => {

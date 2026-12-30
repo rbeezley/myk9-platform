@@ -87,8 +87,9 @@ insert into public.classes
   ('00000000-0000-0000-0000-000003715032', '00000000-0000-0000-0000-000003715022',
    'Handler Discrimination Advanced', 'in_progress', 'Handler Discrimination', 'Advanced', null,
    2, true, 1, '2000-01-01'),
+  -- Elite, a banded hide count: MYK9-3755 fills an empty count from a fixed rule.
   ('00000000-0000-0000-0000-000003715033', '00000000-0000-0000-0000-000003715023',
-   'Exterior Master', 'completed', 'Exterior', 'Master', 'A', null, false, 0, '2000-01-01');
+   'Exterior Elite', 'completed', 'Exterior', 'Elite', 'A', null, false, 0, '2000-01-01');
 
 \ir ../migrations/20261228213700_myk9_3715_scent_class_rules_match_rulebooks.sql
 

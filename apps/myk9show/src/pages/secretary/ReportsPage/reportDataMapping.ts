@@ -25,6 +25,7 @@ import { projectHandlerIdentity } from '@/features/registries/handlerIdentity';
 import { mapCatalogEntryFields } from '@/lib/reports/catalogFields';
 import { buildDayOfEntryFlyerFact } from './dayOfEntryFlyerFact';
 import { computeDayTrialNumber, sortTrialsInDayOrder } from './dayTrialNumber';
+import { resolveReportBreed } from './reportEntryBreed';
 import { resolveHandlerJunior } from './reportHandlerJunior';
 import { resolveReportPayer } from './reportPayer';
 import { isReportEntryHeld, omitHeldEntries } from './reportHeldEntries';
@@ -122,7 +123,7 @@ function mapReportEntry(
       final_placement: e.final_placement,
     },
     (dog?.call_name as string) ?? `Dog ${e.armband ?? '?'}`,
-    (dog?.breed as string) ?? '',
+    resolveReportBreed(dog, dogIdentity?.breed ?? null),
     handlerName,
     registrationNumber
   );

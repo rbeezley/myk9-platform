@@ -230,6 +230,8 @@ describe('cartStore.checkoutWithWaitlist names a refused handler (MYK9-2903)', (
   it.each([
     'This class cannot be entered online again after the dog was moved out of it. Ask the show secretary about moving it back',
     'This class cannot be waitlisted, because the dog was moved out of it. Use Move back on the new entry instead',
+    // MYK9-3795: a dog already entered in the class.
+    'This class cannot be waitlisted, because the dog is already entered in it',
   ])('shows "%s" with the class and trial, keeping earlier requests (MYK9-3749)', async refusal => {
     const saved = { id: 'wl-1', class_id: 'class-1', dog_id: 'dog-1', position: 1 };
     mockRpc.mockResolvedValueOnce({ data: saved, error: null }).mockResolvedValueOnce({

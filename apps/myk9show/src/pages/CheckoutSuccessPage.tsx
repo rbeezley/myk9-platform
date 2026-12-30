@@ -25,7 +25,10 @@ import {
 import { CheckoutVerificationIssueCard } from '@/features/payments/CheckoutVerificationIssueCard';
 import { overflowRefundMessage } from '@/features/payments/overflowRefundCopy';
 import { CONFIRMATION_NUMBER_LABEL } from '@/features/registration/confirmationNumberDisplay';
-import { retireDraftsForCheckout } from '@/features/registration/retireDraftsForCheckout';
+import {
+  retireDraftsForCheckout,
+  retireWaitlistDraftsForCheckout,
+} from '@/features/registration/retireDraftsForCheckout';
 import { EntryStatus } from '@/types/show-registration-types';
 import { formatCents } from '@/lib/format/cents';
 
@@ -137,6 +140,7 @@ export default function CheckoutSuccessPage() {
 
       setVerificationIssue(null);
       setIsLoading(false);
+      if (nextSplitSummary) retireWaitlistDraftsForCheckout(nextSplitSummary);
       const currentCartId = activeCartIdRef.current;
       if (!currentCartId || (result.cartId && currentCartId === result.cartId)) {
         resetCart();
@@ -216,6 +220,7 @@ export default function CheckoutSuccessPage() {
             showId: pendingSummary.showId,
           });
           setSplitSummary(pendingSummary);
+          retireWaitlistDraftsForCheckout(pendingSummary);
           resetCart();
           setIsLoading(false);
           return;

@@ -20,6 +20,7 @@ import {
   formBalanceLine,
   formMoneyCovered,
   formMoneyUnknown,
+  formPaidParts,
 } from './enrollmentPayment';
 import { EntryFormTrialClasses } from './EntryFormTrialClasses';
 import type { EntryQueueEmptyCopy } from './entryQueueEmptyState';
@@ -105,6 +106,9 @@ function paymentLabel(group: ShowRegistrationGroup): string {
       (group.attentionReasons.includes('payment_due') ? 'Payment due' : 'Not paid yet')
     );
   }
+
+  // MYK9-3800: card money and desk money on one form; the stored method names only one of them.
+  if (formPaidParts(group)) return 'Paid online and at the desk';
 
   // F18: this used to read the channel off `paymentStatus` alone, so the generic
   // database status 'paid' -- which is what a mail-in cheque carries -- rendered as

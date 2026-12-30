@@ -6,7 +6,7 @@ import {
 import { PaymentStatus } from '@/types/show-registration-types';
 import type { EntryManagementEntry } from '@/types/entry-management-types';
 import { MIN_ENTRY_AGE_MONTHS } from '@/hooks/useEntryEligibility';
-import { AMOUNT_NOT_AVAILABLE, balanceLine } from './enrollmentPayment';
+import { AMOUNT_NOT_AVAILABLE, balanceLine, formPaidParts } from './enrollmentPayment';
 import { summarizeTrialClasses } from './entryFormTrialSummary';
 import {
   projectedAttentionReasons,
@@ -86,6 +86,18 @@ const PAID_BY: Partial<Record<PaymentStatus, string>> = {
   [PaymentStatus.PAID_BY_CASH]: ' by cash',
   [PaymentStatus.PAID_ONLINE]: ' online',
 };
+
+/**
+ * "$60.00 paid by check". MYK9-3800: a form paid by card and at the desk names each part, since
+ * its status names only one method ("$90.00 paid by cash" for $60 by card and $30 in cash).
+ */
+function paidDoneLine(registration: ShowRegistrationGroup, paidDollars: number): string {
+  const parts = formPaidParts(registration);
+  if (parts) {
+    return `${dollars(paidDollars)} paid: ${dollars(parts.onlineDollars)} online, ${dollars(parts.deskDollars)} at the desk`;
+  }
+  return `${dollars(paidDollars)} paid${PAID_BY[registration.paymentStatus] ?? ''}`;
+}
 
 /** The key that makes two entries "the same dog" for the checklist (one item per dog). */
 export const entryDogKey = (entry: EntryManagementEntry) => entry.dogId || entry.dogName;
@@ -294,7 +306,7 @@ export function buildFormChecklist(
   );
   if (accepted.length > 0) done.push(`${accepted.length} accepted`);
   if (unpaid.length === 0 && !balanceDue && !money.amountUnknown && money.paidDollars > 0) {
-    done.push(`${dollars(money.paidDollars)} paid${PAID_BY[registration.paymentStatus] ?? ''}`);
+    done.push(paidDoneLine(registration, money.paidDollars));
   }
   const armbands = [
     ...new Set(

@@ -90,11 +90,20 @@ function PayoutPart({
             ? 'Offline. Showing the payouts from the last check; they may be out of date.'
             : 'Offline. No payout was waiting at the last check; that may be out of date.'}
         </p>
+        <Button variant="outline" className="min-h-11" onClick={ledger.onRetry}>
+          Try again
+        </Button>
         {waiting && <PayoutApprovalSection rows={ledger.rows} linkedPayoutId={linkedPayoutId} />}
       </div>
     );
   }
-  return <PayoutApprovalSection rows={ledger.rows} linkedPayoutId={linkedPayoutId} />;
+  return (
+    <PayoutApprovalSection
+      rows={ledger.rows}
+      linkedPayoutId={linkedPayoutId}
+      unverified={ledger.isFetchedAfterMount === false}
+    />
+  );
 }
 
 export function WaitingForYouBlock({ ledger }: { ledger: WaitingLedgerState }) {

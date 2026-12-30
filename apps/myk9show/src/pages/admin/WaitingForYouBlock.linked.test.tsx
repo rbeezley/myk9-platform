@@ -112,10 +112,14 @@ describe('WaitingForYouBlock reminder link', () => {
   it('marks no card until the ledger is read on this visit, and hides none', () => {
     open('payout-two', undefined, undefined, false);
 
-    expect(screen.getByRole('status')).toHaveTextContent('may be waiting for your approval');
+    expect(screen.getByText(/may be waiting for your approval/i)).toBeInTheDocument();
+    expect(screen.getByText(/approve and hold turn on/i)).toBeInTheDocument();
     const cards = screen.getAllByTestId('waiting-payout');
     expect(cards).toHaveLength(2);
     for (const card of cards) expect(card).not.toHaveAttribute('aria-current');
+    for (const button of screen.getAllByRole('button', { name: /^(Approve|Hold)/ })) {
+      expect(button).toBeDisabled();
+    }
   });
 
   it('keeps the card when the status read would fail', () => {

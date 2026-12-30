@@ -162,9 +162,12 @@ function WaitingPayout({
 export function PayoutApprovalSection({
   rows,
   linkedPayoutId = null,
+  unverified = false,
 }: {
   rows: LedgerRow[];
   linkedPayoutId?: string | null;
+  /** The rows are an earlier visit's: no decision until this visit's read lands. */
+  unverified?: boolean;
 }) {
   const online = useOnlineStatus();
   const approve = useApprovePayout();
@@ -230,13 +233,18 @@ export function PayoutApprovalSection({
           {OFFLINE_PAYOUT_NOTE}
         </p>
       )}
+      {online && unverified && queue.length > 0 && (
+        <p className="text-sm text-muted-foreground" role="status">
+          Reading the latest figures. Approve and Hold turn on when they arrive.
+        </p>
+      )}
       {queue.length > 0 && (
         <ul className="space-y-3" aria-label="Payouts waiting for approval">
           {queue.map(row => (
             <WaitingPayout
               key={row.showId}
               row={row}
-              busy={!online || approve.isPending || hold.isPending}
+              busy={!online || unverified || approve.isPending || hold.isPending}
               linked={row.payout.id === linkedPayoutId}
               onApprove={() => setApproving(row)}
               onHold={() => setHolding(row)}

@@ -408,8 +408,10 @@ function settledChip(classes: MyShowClass[], ctx: DogChipContext): DogChipState 
   let entryStatusKind: EntryStatusKind | undefined;
   for (const cls of classes) {
     const settledKind = settledLifecycleKind(cls) ?? cls.entryStatusKind;
-    // Beside other settled rows an expired offer folds as the decline it classifies as.
-    const kind: EntryStatusKind = settledKind === 'offer_expired' ? 'not_accepted' : settledKind;
+    // Beside other settled rows an expired offer says nothing: it is not a decline, and
+    // REJECTED would outrank what did happen (withdrawn, pulled).
+    if (settledKind === 'offer_expired') continue;
+    const kind: EntryStatusKind = settledKind;
     const status = mapEntryStatusKindToUi(kind);
     if (entryStatus === undefined) {
       entryStatus = status;

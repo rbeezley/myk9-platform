@@ -97,6 +97,17 @@ describe('deriveClassRowState — settled by lifecycle, from raw statuses', () =
   });
 
   it.each([
+    ['withdrawn', 'Withdrawn'],
+    ['scratched', 'Pulled'],
+  ])('does not call a dog declined for an expired offer beside a %s class', (raw, label) => {
+    const { dog } = buildDog([
+      classFromRawStatus('promotion-expired', { id: 'c-old', isLapsedOffer: true }),
+      classFromRawStatus(raw, { id: 'c-gone' }),
+    ]);
+    expect(deriveDogChip(dog, { isPastShow: false, isShowCancelled: false }).label).toBe(label);
+  });
+
+  it.each([
     ['confirmed', 'Accepted'],
     ['pending', 'Pending review'],
   ])('lets a %s class speak for the dog beside an expired offer', (raw, label) => {

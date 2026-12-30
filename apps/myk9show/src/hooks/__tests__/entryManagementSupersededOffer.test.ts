@@ -51,5 +51,7 @@ describe('no status change is offered on a replaced offer (MYK9-3791)', () => {
 
     expect(getEligibleForBulkStatusChange([replaced], EntryStatus.ACCEPTED)).toEqual([]);
     expect(getEligibleForBulkAction([replaced], 'approve')).toEqual([]);
+    expect(getEligibleForBulkStatusChange([replaced], EntryStatus.REJECTED)).toEqual([]);
+    expect(getEligibleForBulkAction([replaced], 'reject')).toEqual([]);
   });
 });

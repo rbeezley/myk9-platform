@@ -7,7 +7,6 @@
 -- M5 a signed-in caller cannot change the marker afterwards
 -- M6 an online wait-list row offered by the secretary uses no held spot; a mailed one does
 -- M7 the secretary's own entry through the exhibitor flow uses no held spot; one she adds does
--- M8 with online entry full and spots still held, a mailed row is offered and an online one refused
 --
 -- All fixtures roll back. Run with psql -X -v ON_ERROR_STOP=1 after migrations.
 
@@ -140,7 +139,7 @@ SELECT pg_temp.expect_eq(
     WHERE e.dog_id IN (pg_temp.id('407'), pg_temp.id('408'))),
   'false,true', 'M6 only the mailed wait-list row uses a held spot');
 
--- M7 / M8: a second trial day, so the judge starts again from four of ten held.
+-- M7: a second trial day, so the judge starts again from four of ten held.
 INSERT INTO public.trials (id, show_id, name, date, registry_id, trial_type, timezone)
 VALUES (pg_temp.id('202'), pg_temp.id('101'), 'T2', (now() AT TIME ZONE 'UTC')::date + 31, 'AKC', 'Nosework', 'UTC');
 INSERT INTO public.classes (id, trial_id, name, element, level, status, status_source, entry_fee, max_entries, allow_waitlist)
@@ -165,35 +164,5 @@ SELECT pg_temp.expect_eq(
   (SELECT string_agg(e.mail_in_spot::text, ',' ORDER BY e.dog_id) FROM public.entries e
     WHERE e.class_id = pg_temp.id('302')),
   'true,false', 'M7 only the entry the secretary adds uses a held spot');
-
--- Fill online entry: capacity 10, 3 held, so five more non-staff entries leave nothing online.
-SELECT pg_temp.as_user(pg_temp.id('012'));
-INSERT INTO public.entries (dog_id, class_id, show_id, trial_id, entry_status, entry_fee, payment_status)
-SELECT pg_temp.id('4' || lpad(n::text, 2, '0')), pg_temp.id('302'), pg_temp.id('101'), pg_temp.id('202'), 'confirmed', 30, 'pending'
-FROM generate_series(2, 6) n;
-SELECT pg_temp.as_user(pg_temp.id('014'));
-INSERT INTO public.waitlist_entries (class_id, exhibitor_id, dog_id, position, joined_via)
-SELECT pg_temp.id('302'), ep.id, pg_temp.id('407'), 1, 'online'
-FROM public.exhibitor_profiles ep WHERE ep.auth_user_id = pg_temp.id('012');
-INSERT INTO public.waitlist_entries (class_id, exhibitor_id, dog_id, position, joined_via)
-VALUES (pg_temp.id('302'), NULL, pg_temp.id('408'), 2, 'mail_in');
-
-DO $d$
-BEGIN
-  PERFORM public.promote_waitlist_entry(w.id) FROM public.waitlist_entries w
-   WHERE w.class_id = pg_temp.id('302') AND w.dog_id = pg_temp.id('407');
-  RAISE EXCEPTION 'FAIL M8a: an online row was offered into a held spot';
-EXCEPTION WHEN raise_exception THEN
-  IF SQLERRM NOT LIKE '%capacity is full%' THEN RAISE; END IF;
-  RAISE NOTICE 'PASS M8a an online row cannot take a held spot';
-END;
-$d$;
-
-SELECT public.promote_waitlist_entry(w.id) FROM public.waitlist_entries w
- WHERE w.class_id = pg_temp.id('302') AND w.dog_id = pg_temp.id('408');
-SELECT pg_temp.expect_eq(
-  (SELECT e.entry_status || '/' || e.mail_in_spot::text FROM public.entries e
-    WHERE e.class_id = pg_temp.id('302') AND e.dog_id = pg_temp.id('408')),
-  'pending-payment/true', 'M8b a mailed row takes a held spot');
 
 ROLLBACK;

@@ -13,7 +13,8 @@
 -- A wait-list promotion sets it from waitlist_entries.joined_via.
 -- Existing rows stay NULL and use no held spot (no show holds any, 2026-12-30).
 --
--- A mailed wait-list row may be offered into a held spot.
+-- A wait-list offer still reads online room, for mailed rows too, as before. Offering a
+-- mailed row into a held spot needs the Waitlist screen changed with it: MYK9-3805.
 --
 -- No client SELECT grant: only SECURITY DEFINER readers use it. Each re-created
 -- function is its latest definition with only the MYK9-3803 lines changed.
@@ -301,12 +302,7 @@ BEGIN
     FROM public.get_judge_day_capacity(v_judge_id, v_show_id, v_trial_date)
     LIMIT 1;
 
-    -- MYK9-3803: the held spots are for mailed entries, so a mailed offer may take one.
-    IF COALESCE(
-         CASE WHEN v_wl.joined_via = 'mail_in'
-              THEN v_judge_capacity.capacity - v_judge_capacity.confirmed_count
-              ELSE v_judge_capacity.available_spots
-         END, 0) <= 0 THEN
+    IF COALESCE(v_judge_capacity.available_spots, 0) <= 0 THEN
       RAISE EXCEPTION 'Judge-day capacity is full';
     END IF;
   END LOOP;
@@ -386,133 +382,6 @@ END;
 $$;
 REVOKE ALL ON FUNCTION public.promote_waitlist_entry_internal(uuid, integer) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.promote_waitlist_entry_internal(uuid, integer) TO service_role;
-
-CREATE OR REPLACE FUNCTION public.notify_mail_in_waitlist_head(p_waitlist_entry_id uuid)
-RETURNS text
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = ''
-AS $$
-DECLARE
-  v_wl public.waitlist_entries%ROWTYPE;
-  v_show_id uuid;
-  v_trial_id uuid;
-  v_club_id uuid;
-  v_trial_date date;
-  v_class_limit integer;
-  v_class_count integer;
-  v_class_name text;
-  v_dog_name text;
-  v_judge_id uuid;
-  v_available integer;
-  v_recipient record;
-  v_sent integer := 0;
-  v_marker uuid;
-BEGIN
-  -- The same lock order as waitlist promotion: row, class, judge/day.
-  PERFORM pg_advisory_xact_lock(hashtext(p_waitlist_entry_id::text));
-  SELECT * INTO v_wl FROM public.waitlist_entries
-  WHERE id = p_waitlist_entry_id FOR UPDATE;
-  IF NOT FOUND OR v_wl.status IS DISTINCT FROM 'waiting'
-     OR v_wl.joined_via IS DISTINCT FROM 'mail_in' THEN
-    RETURN 'not_eligible';
-  END IF;
-
-  PERFORM pg_advisory_xact_lock(hashtext(v_wl.class_id::text));
-  SELECT t.show_id, t.id, s.club_id, t.date, c.max_entries,
-         coalesce(nullif(btrim(c.name), ''), 'a class'),
-         coalesce(nullif(btrim(d.call_name), ''), nullif(btrim(d.name), ''), 'The next dog')
-  INTO v_show_id, v_trial_id, v_club_id, v_trial_date, v_class_limit, v_class_name, v_dog_name
-  FROM public.classes c
-  JOIN public.trials t ON t.id = c.trial_id
-  JOIN public.shows s ON s.id = t.show_id
-  LEFT JOIN public.dogs d ON d.id = v_wl.dog_id
-  WHERE c.id = v_wl.class_id
-    AND c.deleted_at IS NULL AND t.deleted_at IS NULL AND s.deleted_at IS NULL
-    AND s.waitlist_auto_offer;
-
-  IF NOT FOUND OR public.waitlist_class_trial_has_passed(v_wl.class_id) THEN
-    RETURN 'not_eligible';
-  END IF;
-  IF EXISTS (
-    SELECT 1 FROM public.waitlist_entries o
-    WHERE o.class_id = v_wl.class_id AND o.status = 'offered'
-  ) OR EXISTS (
-    SELECT 1 FROM public.waitlist_entries earlier
-    WHERE earlier.class_id = v_wl.class_id AND earlier.status = 'waiting'
-      AND (earlier.position, earlier.id) < (v_wl.position, v_wl.id)
-  ) THEN
-    RETURN 'not_eligible';
-  END IF;
-
-  IF coalesce(v_class_limit, 0) > 0 THEN
-    SELECT count(*) INTO v_class_count FROM public.entries e
-    WHERE e.class_id = v_wl.class_id
-      AND e.entry_status = ANY (public.spot_holding_entry_statuses())
-      AND e.deleted_at IS NULL;
-    v_class_count := v_class_count + public.held_spot_count(ARRAY[v_wl.class_id]);
-    IF v_class_count >= v_class_limit THEN RETURN 'no_spot'; END IF;
-  END IF;
-
-  -- MYK9-3672: a full trial, or a full show, has no spot to offer; promotion would refuse it.
-  IF public.trial_entry_total_reached(v_trial_id) OR public.show_entry_total_reached(v_show_id) THEN
-    RETURN 'no_spot';
-  END IF;
-
-  FOR v_judge_id IN
-    SELECT DISTINCT ja.person_id FROM public.judge_assignments ja
-    WHERE ja.class_id = v_wl.class_id AND ja.status = 'confirmed'
-      AND ja.person_id IS NOT NULL ORDER BY ja.person_id
-  LOOP
-    PERFORM pg_advisory_xact_lock(
-      hashtext('judgeday:' || v_judge_id::text || ':' || v_trial_date::text)
-    );
-    -- MYK9-3803: a mailed dog may take a held spot, so count what is physically free.
-    SELECT capacity - confirmed_count INTO v_available
-    FROM public.get_judge_day_capacity(v_judge_id, v_show_id, v_trial_date) LIMIT 1;
-    IF coalesce(v_available, 0) <= 0 THEN RETURN 'no_spot'; END IF;
-  END LOOP;
-
-  FOR v_recipient IN
-    WITH staff AS (
-      SELECT ur.auth_user_id, r.name AS role_name, min(ur.granted_at) AS granted_at
-      FROM public.user_roles ur
-      JOIN public.roles r ON r.id = ur.role_id
-      WHERE r.name IN ('secretary', 'club_admin')
-        AND ur.club_id = v_club_id AND ur.show_id IS NULL AND ur.is_active
-        AND (ur.expires_at IS NULL OR ur.expires_at > now())
-        AND ur.auth_user_id IS NOT NULL
-      GROUP BY ur.auth_user_id, r.name
-    )
-    SELECT staff.auth_user_id, min(staff.granted_at) AS granted_at FROM staff
-    WHERE staff.role_name = 'secretary'
-       OR NOT EXISTS (SELECT 1 FROM staff s2 WHERE s2.role_name = 'secretary')
-    GROUP BY staff.auth_user_id
-    ORDER BY min(staff.granted_at) NULLS LAST, staff.auth_user_id
-  LOOP
-    INSERT INTO private.waitlist_mail_in_head_notices (waitlist_entry_id, user_id)
-    VALUES (p_waitlist_entry_id, v_recipient.auth_user_id)
-    ON CONFLICT DO NOTHING RETURNING user_id INTO v_marker;
-    IF v_marker IS NULL THEN CONTINUE; END IF;
-
-    INSERT INTO public.notifications (user_id, type, message, deep_link_url)
-    VALUES (
-      v_recipient.auth_user_id,
-      'waitlist_mail_in_head',
-      format('A spot opened in %s. %s is next and joined by mail; offer it from the Waitlist tab.',
-             v_class_name, v_dog_name),
-      '/shows/' || v_show_id || '/entries?tab=waitlist'
-    );
-    v_sent := v_sent + 1;
-    v_marker := NULL;
-  END LOOP;
-
-  IF v_sent > 0 THEN RETURN 'sent'; END IF;
-  RETURN 'already_sent_or_no_recipient';
-END;
-$$;
-REVOKE ALL ON FUNCTION public.notify_mail_in_waitlist_head(uuid) FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.notify_mail_in_waitlist_head(uuid) TO service_role;
 
 CREATE OR REPLACE FUNCTION public.submit_show_entries(p_show_id uuid, p_registration_id uuid, p_entries jsonb, p_submission_id uuid, p_payment_method text, p_payment jsonb DEFAULT NULL::jsonb)
  RETURNS jsonb

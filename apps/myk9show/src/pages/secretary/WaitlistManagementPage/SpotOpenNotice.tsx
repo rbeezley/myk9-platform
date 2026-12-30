@@ -25,14 +25,15 @@ export function SpotOpenNotice({ spot, nextEntry, autoOffer, offline }: SpotOpen
 
   let text: string | null = null;
   if (spot.reason === 'open') {
-    const open = `${spot.spotsOpen} ${plural(spot.spotsOpen, 'spot', 'spots')} open`;
+    const count = `${spot.spotsOpen} ${plural(spot.spotsOpen, 'spot', 'spots')} open`;
+    const open = spot.mailInOnly ? `${count}, held for mail-in entries` : count;
     const joined = nextEntry?.created_at
       ? ` (joined ${formatMonthDay(new Date(nextEntry.created_at))})`
       : '';
     text = [
       held > 0 ? `${open} · ${offered}` : open,
       autoOffer === false && nextEntry
-        ? ` Next in line: ${waitlistDogName(nextEntry)}${joined}`
+        ? ` ${spot.mailInOnly ? 'Next mailed dog' : 'Next in line'}: ${waitlistDogName(nextEntry)}${joined}`
         : '',
     ]
       .filter(Boolean)

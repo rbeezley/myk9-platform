@@ -7,6 +7,7 @@ import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
 import { useOnlineStatus } from '@/lib/networkUtils';
+import { chunk, ID_CHUNK_SIZE } from '@/utils/chunkIds';
 import { PAYOUT_LEDGER_QUERY_KEY } from '@/features/payments/usePlatformPayoutLedger';
 import { payoutIdOfReminder, type ReminderPayouts } from './payoutReminder';
 import type { OperatorAlert } from './operatorAlertsTypes';
@@ -34,13 +35,21 @@ export function useReminderPayoutStatuses(ids: string[]): {
     enabled: ids.length > 0,
     // As often as the alerts list, so a payout removed meanwhile is noticed.
     refetchInterval: 60_000,
+    refetchOnMount: 'always',
     queryFn: async () => {
-      const { data: rows, error: readError } = await supabase
-        .from('show_payouts')
-        .select('id, status')
-        .in('id', ids);
-      if (readError) throw readError;
-      return { asked: ids, rows: (rows ?? []) as Array<{ id: string; status: string }> };
+      // Chunked so a long backlog fits in the URL; one failed chunk leaves every
+      // payout unknown, never "gone".
+      const pages = await Promise.all(
+        chunk(ids, ID_CHUNK_SIZE).map(async part => {
+          const { data: rows, error: readError } = await supabase
+            .from('show_payouts')
+            .select('id, status')
+            .in('id', part);
+          if (readError) throw readError;
+          return (rows ?? []) as Array<{ id: string; status: string }>;
+        })
+      );
+      return { asked: ids, rows: pages.flat() };
     },
   });
   const payouts = useMemo<ReminderPayouts>(() => {

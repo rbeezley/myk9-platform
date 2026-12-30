@@ -10,7 +10,7 @@
  * the other still lists its rows, and "Nothing is waiting for your approval."
  * shows only when BOTH were read and both are empty.
  */
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { useLocation, useSearchParams } from 'react-router-dom';
 import { AlertTriangle, CheckCircle2, WifiOff } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
@@ -31,12 +31,8 @@ import {
 import { PayoutApprovalSection } from './PayoutApprovalSection';
 import { RefundRequestsSection } from './RefundRequestsSection';
 import { LinkedPayoutNote } from './LinkedPayoutNote';
-import {
-  PAYOUT_PARAM,
-  payoutNotWaitingReason,
-  type ReminderPayouts,
-} from '@/features/admin-system-health/payoutReminder';
-import { useReminderPayoutStatuses } from '@/features/admin-system-health/useReminderPayouts';
+import { PAYOUT_PARAM } from '@/features/admin-system-health/payoutReminder';
+import { useLinkedPayout } from './useLinkedPayout';
 
 export { WAITING_FOR_YOU_HREF, WAITING_FOR_YOU_ID };
 export const NOTHING_WAITING = 'Nothing is waiting for your approval.';
@@ -48,7 +44,8 @@ export interface WaitingLedgerState {
   isError: boolean;
   /** 'paused': a refetch that could not run (offline); cached rows are a last check, not now. */
   fetchStatus?: string;
-  onRetry: () => void;
+  /** Returns the reread's promise, so a reminder link can wait for it. */
+  onRetry: () => unknown;
 }
 
 function PayoutPart({
@@ -99,16 +96,6 @@ function PayoutPart({
   return <PayoutApprovalSection rows={ledger.rows} linkedPayoutId={linkedPayoutId} />;
 }
 
-/**
- * Why a payout that is not listed needs nothing more; null while it does or may.
- * A held or approved payout stays listed, so missing from the list answers nothing.
- */
-function finishedReasonOf(payouts: ReminderPayouts, payoutId: string): string | null {
-  if (!payouts) return null;
-  const status = payouts.statuses.get(payoutId);
-  return status === 'held' || status === 'approved' ? null : payoutNotWaitingReason(status);
-}
-
 export function WaitingForYouBlock({ ledger }: { ledger: WaitingLedgerState }) {
   const refundQuery = useRefundRequests();
   // Connectivity, not only fetchStatus: a finished read stays idle after the
@@ -118,38 +105,16 @@ export function WaitingForYouBlock({ ledger }: { ledger: WaitingLedgerState }) {
   const ref = useRef<HTMLElement>(null);
   const { hash } = useLocation();
   const [searchParams] = useSearchParams();
-  const linkedPayoutId = searchParams.get(PAYOUT_PARAM);
   const queue = payoutsInApprovalQueue(ledger.rows ?? []);
-  // The list renders the ledger's queue unless the read is loading or failed.
-  const linkedShown =
-    linkedPayoutId !== null &&
-    !ledger.isLoading &&
-    !ledger.isError &&
-    queue.some(row => row.payout.id === linkedPayoutId);
-
-  // A linked payout the list does not show is read on its own.
-  const unlistedId = linkedShown || ledger.isLoading ? null : linkedPayoutId;
-  const unlistedIds = useMemo(() => (unlistedId ? [unlistedId] : []), [unlistedId]);
-  const unlisted = useReminderPayoutStatuses(unlistedIds);
-  const finishedReason = unlistedId ? finishedReasonOf(unlisted.payouts, unlistedId) : null;
-
-  // The list can be minutes old: when the payout still needs a decision, reread it once.
-  const rereadFor = useRef<string | null>(null);
-  const listIsBehind = unlistedId !== null && unlisted.payouts !== null && !finishedReason;
-  const { onRetry } = ledger;
-  useEffect(() => {
-    if (!listIsBehind || rereadFor.current === unlistedId) return;
-    rereadFor.current = unlistedId;
-    onRetry();
-  }, [listIsBehind, unlistedId, onRetry]);
+  const linked = useLinkedPayout(searchParams.get(PAYOUT_PARAM), ledgerView);
 
   // A link from System health or the dashboard lands on the block, not the page
   // top. A linked payout that is listed scrolls to its own card instead.
   useEffect(() => {
-    if (hash === `#${WAITING_FOR_YOU_ID}` && !linkedShown) {
+    if (hash === `#${WAITING_FOR_YOU_ID}` && !linked.shownId) {
       ref.current?.scrollIntoView({ block: 'start' });
     }
-  }, [hash, linkedShown]);
+  }, [hash, linked.shownId]);
 
   const payoutsKnownEmpty =
     !ledger.isLoading &&
@@ -161,7 +126,8 @@ export function WaitingForYouBlock({ ledger }: { ledger: WaitingLedgerState }) {
   const allClear =
     payoutsKnownEmpty &&
     refundQueueKnownEmpty(refundQueueState(refundQuery, online)) &&
-    (unlistedId === null || finishedReason !== null);
+    !linked.checking &&
+    (linked.noteId === null || linked.finishedReason !== null);
 
   return (
     <section
@@ -173,11 +139,16 @@ export function WaitingForYouBlock({ ledger }: { ledger: WaitingLedgerState }) {
       <h2 id="waiting-for-you-heading" className="text-xl font-semibold">
         Waiting for you
       </h2>
-      {unlistedId && !unlisted.isLoading && (
+      {linked.checking && (
+        <p role="status" className="text-sm text-muted-foreground">
+          Checking the payout from your reminder.
+        </p>
+      )}
+      {linked.noteId && !linked.checking && (
         <LinkedPayoutNote
-          payoutId={unlistedId}
-          payouts={unlisted.payouts}
-          finishedReason={finishedReason}
+          payoutId={linked.noteId}
+          payouts={linked.payouts}
+          finishedReason={linked.finishedReason}
         />
       )}
       <Card>
@@ -190,7 +161,7 @@ export function WaitingForYouBlock({ ledger }: { ledger: WaitingLedgerState }) {
           ) : (
             <>
               <RefundRequestsSection />
-              <PayoutPart ledger={ledgerView} linkedPayoutId={linkedPayoutId} />
+              <PayoutPart ledger={ledgerView} linkedPayoutId={linked.shownId} />
             </>
           )}
         </CardContent>

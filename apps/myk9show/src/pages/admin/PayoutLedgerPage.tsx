@@ -394,7 +394,7 @@ export default function PayoutLedgerPage() {
           waiting for a yes. Outside the ledger's states, like the brake: a
           failed ledger read says so inside the block and never hides refunds. */}
       <WaitingForYouBlock
-        ledger={{ rows, isLoading, isError, fetchStatus, onRetry: () => void refetch() }}
+        ledger={{ rows, isLoading, isError, fetchStatus, onRetry: () => refetch() }}
       />
 
       <section className="space-y-4">

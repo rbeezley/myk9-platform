@@ -1,5 +1,5 @@
 // MYK9-3745: a reminder link names one payout; the block shows that decision or says why not.
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import { render } from '@/test/utils/testUtils';
 import type { LedgerRow } from '@/features/payments/payoutLedger';
 
@@ -58,9 +58,9 @@ function row(showId: string, payoutId: string): LedgerRow {
 
 function open(
   payoutId: string,
-  rows: LedgerRow[] = [row('s1', 'payout-one'), row('s2', 'payout-two')]
+  rows: LedgerRow[] = [row('s1', 'payout-one'), row('s2', 'payout-two')],
+  onRetry = vi.fn()
 ) {
-  const onRetry = vi.fn();
   render(
     <WaitingForYouBlock
       ledger={{
@@ -93,59 +93,85 @@ describe('WaitingForYouBlock reminder link', () => {
     Element.prototype.scrollIntoView = original;
   });
 
-  it('marks only the payout the link names', () => {
+  const checked = () =>
+    waitFor(() => expect(screen.queryByText(/checking the payout/i)).not.toBeInTheDocument());
+
+  // The ledger can be five minutes old, so a listed card may already be gone.
+  it('marks no card and claims nothing until the ledger has been reread', () => {
+    const { onRetry } = open(
+      'payout-two',
+      undefined,
+      vi.fn(() => new Promise(() => {}))
+    );
+
+    expect(onRetry).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('status')).toHaveTextContent('Checking the payout');
+    for (const card of screen.getAllByTestId('waiting-payout')) {
+      expect(card).not.toHaveAttribute('aria-current');
+    }
+    expect(screen.queryByText(/restart the app/i)).not.toBeInTheDocument();
+  });
+
+  it('marks only the payout the link names', async () => {
     open('payout-two');
+    await checked();
 
     const [first, second] = screen.getAllByTestId('waiting-payout');
     expect(second).toHaveAttribute('aria-current', 'true');
     expect(within(second!).getByText(/from your reminder/i)).toBeInTheDocument();
     expect(first).not.toHaveAttribute('aria-current');
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
-    expect(scrolled).toEqual([second]);
+    // The block first, while checking, then the card itself.
+    expect(scrolled.at(-1)).toBe(second);
   });
 
-  it('says a removed payout has no record, and keeps the others listed', () => {
+  it('says a removed payout has no record, and keeps the others listed', async () => {
     open('payout-old');
+    await checked();
 
     expect(screen.getByRole('status')).toHaveTextContent('payout record no longer exists');
     expect(screen.getAllByTestId('waiting-payout')).toHaveLength(2);
   });
 
-  it('never calls a still-waiting payout finished', () => {
+  it('never calls a still-waiting payout finished', async () => {
     statuses.value = new Map([['payout-old', 'awaiting_approval']]);
     open('payout-old');
+    await checked();
 
     expect(screen.getByRole('status')).toHaveTextContent('still needs you');
   });
 
   // The ledger can be five minutes old while the payout read is fresh.
-  it('never says nothing is waiting beside a payout that still needs you, and rereads', () => {
+  it('never says nothing is waiting beside a payout that still needs you, and rereads', async () => {
     statuses.value = new Map([['payout-new', 'awaiting_approval']]);
     const { onRetry } = open('payout-new', []);
+    await checked();
 
     expect(screen.queryByText(NOTHING_WAITING)).not.toBeInTheDocument();
     expect(screen.getByRole('status')).toHaveTextContent('still needs you');
     expect(onRetry).toHaveBeenCalledTimes(1);
   });
 
-  it('never says nothing is waiting while the linked payout is unchecked', () => {
+  it('never says nothing is waiting while the linked payout is unchecked', async () => {
     statuses.known = false;
     open('payout-new', []);
+    await checked();
 
     expect(screen.queryByText(NOTHING_WAITING)).not.toBeInTheDocument();
   });
 
-  it('says nothing is waiting once the linked payout is known to be finished', () => {
+  it('says nothing is waiting once the linked payout is known to be finished', async () => {
     statuses.value = new Map([['payout-new', 'completed']]);
-    const { onRetry } = open('payout-new', []);
+    open('payout-new', []);
+    await checked();
 
     expect(screen.getByText(NOTHING_WAITING)).toBeInTheDocument();
-    expect(onRetry).not.toHaveBeenCalled();
   });
 
-  it('says it could not check rather than guess', () => {
+  it('says it could not check rather than guess', async () => {
     statuses.known = false;
     open('payout-old');
+    await checked();
 
     expect(screen.getByRole('status')).toHaveTextContent('could not check');
   });

@@ -64,7 +64,7 @@ export function FinishedShowsCard() {
       const result = await withCacheClearLock(() => removeShowFromDevice(selected.id));
       if (result === null) setError('Another clear is already in progress. Try again in a moment.');
       if (result === 'not-removable') {
-        setError(`${selected.name} has been reopened, so it stays on this device.`);
+        setError(`${selected.name} has changed, so it stays on this device.`);
       }
       void queryClient.invalidateQueries();
     } catch (cause) {

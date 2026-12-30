@@ -6,7 +6,6 @@ import { replicatedEntriesTable } from '@/services/replication/ReplicatedEntries
 import { replicatedShowsTable } from '@/services/replication/ReplicatedShowsTable';
 import { replicatedTrialsTable } from '@/services/replication/ReplicatedTrialsTable';
 import { listFinishedShowsOnDevice, removeShowFromDevice } from './finishedShowStorage';
-import { isKeptOffDevice } from './removedShows';
 
 type Rows = Parameters<typeof replicatedShowsTable.batchSet>[0];
 
@@ -43,7 +42,6 @@ async function queueChange(rowId: string, store: string, data: object = {}) {
 
 beforeEach(async () => {
   await databaseManager.reset();
-  localStorage.clear();
   for (const table of tables) await table.clearCache();
   const db = await databaseManager.getDatabase('MutationManager');
   await db.clear(REPLICATION_STORES.PENDING_MUTATIONS);
@@ -126,9 +124,13 @@ describe('finished shows on this device', () => {
     await expect(replicatedEntriesTable.getByShowOrThrow('done')).resolves.toHaveLength(1);
   });
 
-  it('keeps a removed show off the device until it is downloaded again', async () => {
-    await removeShowFromDevice('done');
-    await expect(isKeptOffDevice('done')).resolves.toBe(true);
-    await expect(isKeptOffDevice('open')).resolves.toBe(false);
+  it('keeps a show the automatic save would still download', async () => {
+    const yesterday = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+    await replicatedShowsTable.batchSet([
+      { id: 'done', name: 'Show done', status: 'completed', endDate: yesterday },
+    ] as unknown as Rows);
+
+    await expect(listFinishedShowsOnDevice()).resolves.toEqual([]);
+    await expect(removeShowFromDevice('done')).resolves.toBe('not-removable');
   });
 });

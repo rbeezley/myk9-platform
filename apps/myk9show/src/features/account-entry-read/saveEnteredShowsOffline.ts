@@ -19,7 +19,7 @@ import { gatherShowStructureScopes } from '@/features/offline-readiness/showStru
 import { replicatedArmbandsTable, replicatedShowsTable } from '@/services/replication';
 import { logger } from '@/services/LoggingService';
 import { getSyncAccountId } from '@/services/replication/attendedShowsFilter';
-import { isKeptOffDevice } from '@/features/saved-shows/removedShows';
+import { autoSaveCutoff } from './autoSaveCutoff';
 import { takeArmbandCatchUp } from '@/services/database/entries/armbandCatchUp';
 import { hasShowEntriesSynced } from '@/services/replication/entriesShowSyncState';
 
@@ -290,7 +290,7 @@ export function saveEnteredShowsOffline(
   rows: ReadonlyArray<Record<string, unknown>>,
   now: Date = new Date()
 ): void {
-  const cutoff = new Date(now.getTime() - 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  const cutoff = autoSaveCutoff(now);
   const accountId = getSyncAccountId();
   const picked = pickShowsToSaveOffline(rows, cutoff);
   // MYK9-3216: a read that named new shows already started an armband sync; take it now, before the
@@ -305,9 +305,7 @@ export function saveEnteredShowsOffline(
   void (async () => {
     const fingerprints = showRowFingerprints(rows);
     const readable = readableShowIds(rows);
-    const wanted: string[] = [];
-    for (const id of picked) if (!(await isKeptOffDevice(id))) wanted.push(id);
-    const showIds = await showsToSaveNow(accountId, wanted, fingerprints, readable, Date.now());
+    const showIds = await showsToSaveNow(accountId, picked, fingerprints, readable, Date.now());
     if (showIds.length === 0) return;
     await saveShows(showIds, { save, accountId, fingerprints, readable });
     try {

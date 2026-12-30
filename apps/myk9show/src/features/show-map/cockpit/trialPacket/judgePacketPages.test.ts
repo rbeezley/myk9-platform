@@ -40,7 +40,7 @@ describe('judge packet pages', () => {
         streams
           .map(shownText)
           .join(' | ')
-          .replace(/Generated .*? (?=Winter Trial)/g, 'Generated <stamp> ')
+          .replace(/Generated .*?(?= · Page)/g, 'Generated <stamp>')
       );
     }
     return { record, cancelled: packet.cancelledClassCount, empty: packet.emptyClassCount };
@@ -53,7 +53,7 @@ describe('judge packet pages', () => {
   it('never prints TBD on a class nobody judges; the line reads Judge to be announced (MYK9-2377)', async () => {
     const { record } = await recordPackets(CLASSES, ENTRIES);
     const printed = Object.values(record).flat().join(' ');
-    expect(printed).toContain('Buried Novice · Judge to be announced');
+    expect(printed).toContain('Buried Novice Trial 1 · 12/7/2026 · Judge to be announced');
     expect(printed).not.toContain('Judge: Judge');
     expect(printed).not.toMatch(/\bTBD\b/);
   });

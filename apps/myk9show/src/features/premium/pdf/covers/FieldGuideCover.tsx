@@ -19,6 +19,8 @@ const BAND_HEIGHT = 62;
 const HEAD = { fontFamily: 'National Park', fontWeight: 800 } as const;
 /** A title this long wraps to three lines and needs a shorter landscape under it. */
 const LONG_TITLE = 48;
+/** MYK9-3809: "9 & 10" wraps in the date box at full size, which pushes the cover onto a second page. */
+const dayNumberSize = (days: string) => (days.length > 5 ? 34 : 44);
 
 // ─── Field Guide ─────────────────────────────────────────────────────────────
 //
@@ -110,7 +112,14 @@ export function renderFieldGuideCover(ctx: CoverContext) {
           {date ? (
             <>
               <Text style={{ ...HEAD, fontSize: 16, color: mastText }}>{date.month}</Text>
-              <Text style={{ ...HEAD, fontSize: 44, lineHeight: 1.15, color: mastText }}>
+              <Text
+                style={{
+                  ...HEAD,
+                  fontSize: dayNumberSize(date.days),
+                  lineHeight: 1.15,
+                  color: mastText,
+                }}
+              >
                 {date.days}
               </Text>
               <Text style={{ ...HEAD, fontSize: 16, color: mastText }}>{date.year}</Text>

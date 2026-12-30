@@ -28,30 +28,12 @@ const CATALOG_ROWS_PER_PAGE = 24;
 const CHECK_IN_ROWS_PER_PAGE = 20;
 
 /**
- * Measured, not guessed. A per-dog block is `SCORE_BLOCK_HEIGHT_MM` (36mm,
- * `buildEmergencyTrialPacketPdf.ts`) and the class header above it is 1-4
- * lines (`maxDetailLinesForKind('score-recording')` caps it at 4), so the
- * table's top edge lands between y=42 (one line) and y=57 (four lines,
- * `TITLE_BASE_Y + (lines-1) * DETAIL_LINE_HEIGHT`). Against the footer at
- * y=271.4mm that is 6 blocks of headroom for a typical class (measured:
- * trial/date/ring/class/hides/distractions/judge routinely wraps to 3 lines)
- * but only 5 for a class whose identity is long enough to hit the 4-line
- * ceiling (long trial name, long class name, and a long judge name, measured
- * directly) — at 6 blocks that worst case ends at 273mm, 1.6mm past the
- * footer.
+ * A per-dog block is `SCORE_BLOCK_HEIGHT_MM` (40mm) and the class header above it ends no lower
+ * than `classHeaderMaxTableTop` (`pageHeader.ts`, 57.5mm), so five blocks end at 257.5mm, clear
+ * of the 271.4mm footer, and a sixth would not fit under the tallest header.
  *
- * The renderer draws an IDENTICAL header on every score-recording page of a
- * class — there is no compact continuation header — so a class that hits the
- * 4-line ceiling on page 1 hits it on every later page too. A first-page/
- * continuation split therefore cannot safely use a bigger number on
- * continuations: whichever page overflows, it overflows on paper a judge
- * keeps for a year. Both constants are kept (Task 6 imports both by name)
- * but hold the same worst-case-safe value.
- *
- * Exported (not just Task 6's import) so `buildEmergencyTrialPacketPdf.test.ts`
- * can assert the geometry directly — `SCORE_ROWS_FIRST_PAGE * SCORE_BLOCK_HEIGHT_MM`
- * plus the worst-case header must never exceed the footer position — rather
- * than trusting this comment to stay in sync with either module by hand.
+ * The renderer draws the same header on every page of a class, so the first and continuation
+ * pages hold the same number. `buildEmergencyTrialPacketPdf.test.ts` asserts the geometry.
  */
 export const SCORE_ROWS_FIRST_PAGE = 5;
 export const SCORE_ROWS_CONTINUATION = 5;

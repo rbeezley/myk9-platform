@@ -121,7 +121,8 @@ BEGIN
      WHERE e.deleted_at IS NULL
        AND e.dog_id IS NOT NULL
        AND NULLIF(btrim(e.armband), '') IS NULL
-       AND e.entry_status IN ('accepted', 'confirmed', 'checked-in', 'competing', 'in-ring', 'completed')
+       AND e.entry_status IN ('accepted', 'confirmed', 'move-up-requested', 'checked-in', 'at-gate',
+                              'in-ring', 'competing', 'completed')
      GROUP BY e.show_id, e.dog_id
      ORDER BY e.show_id, min(e.created_at), e.dog_id
   LOOP

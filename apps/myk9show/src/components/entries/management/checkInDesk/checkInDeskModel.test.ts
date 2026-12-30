@@ -301,3 +301,25 @@ describe('check-in filter in the address', () => {
     expect(written.get('tab')).toBe('exceptions');
   });
 });
+
+describe('a run-out offer the dog was entered again over (MYK9-3819)', () => {
+  it('lists the class once, from the new entry', () => {
+    const offer = entry('entry-offer', 'class-1', 'no-status', {
+      entryStatus: EntryStatus.REJECTED,
+      rawEntryStatus: 'promotion-expired',
+      supersededOffer: true,
+    });
+    const reEntry = entry('entry-new', 'class-1', 'no-status');
+    const [person] = buildCheckInDeskPeople([offer, reEntry], CLASSES, NOW);
+    expect(person?.classRows.map(row => row.entryId)).toEqual(['entry-new']);
+  });
+
+  it('still lists a run-out offer nobody replaced', () => {
+    const offer = entry('entry-offer', 'class-1', 'no-status', {
+      entryStatus: EntryStatus.REJECTED,
+      rawEntryStatus: 'promotion-expired',
+    });
+    const [person] = buildCheckInDeskPeople([offer], CLASSES, NOW);
+    expect(person?.classRows.map(row => row.entryId)).toEqual(['entry-offer']);
+  });
+});

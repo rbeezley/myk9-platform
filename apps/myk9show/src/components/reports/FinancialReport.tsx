@@ -3,7 +3,11 @@ import { getRegistrySportName } from '@/features/registries';
 import { formatTrialLabel } from '@myk9/core';
 import type { ReportProps } from '@/lib/reports/types';
 import { formatFinancialLineClass } from './financialReportSections';
-import { buildFinancialReportFormSections, NO_ENTRY_FORM_SECTION } from './financialReportForms';
+import {
+  buildFinancialReportFormSections,
+  moneylessRunOutOfferIds,
+  NO_ENTRY_FORM_SECTION,
+} from './financialReportForms';
 import {
   DeskPaymentsNotInTotals,
   FormFooter,
@@ -15,6 +19,7 @@ import { formatFee } from '@/utils/format';
 import { formatArmbandDisplay } from '@/utils/armbandUtils';
 import { dispositionOf } from '@/utils/effectivePaymentStatus';
 import { mapPaymentStatus } from '@/utils/entryManagementUtils';
+import { isExpiredWaitlistOfferEntry } from '@/services/entryDisplay/entryDisplaySelectors';
 import {
   buildFormMoneyMethodBreakdown,
   buildFormMoneySummary,
@@ -102,6 +107,7 @@ export const FinancialReport: React.FC<ReportProps> = ({
     classRefundEntryIds
   );
   const printed = sections.flatMap(section => section.lines);
+  const runOutOffers = moneylessRunOutOfferIds(lines);
   const fees = sumFees(printed);
   const money = buildFormMoneySummary(rows);
   const unresolved = listUnresolvedMoneyRoots(
@@ -124,7 +130,7 @@ export const FinancialReport: React.FC<ReportProps> = ({
   // deleted formless entry has no line to print, and the notice shows in the empty state too.
   const notIncluded = (
     <MoneyNotIncluded
-      formlessEntries={formlessEntryIds.length}
+      formlessEntries={formlessEntryIds.filter(id => !runOutOffers.has(id)).length}
       formlessListed={
         sections.find(section => section.key === NO_ENTRY_FORM_SECTION)?.lines.length ?? 0
       }
@@ -269,6 +275,9 @@ const NOT_COUNTED_LABELS: Record<string, string> = {
   withdrawn: 'Withdrawn',
 };
 
+/** MYK9-3819: the secretary's words for a run-out offer (MYK9-3801, owner-approved). */
+const EXPIRED_OFFER_LABEL = 'Waitlist offer expired';
+
 /**
  * Codex 4869 r2: a dog line says what happened to its fee, never how it was paid. The entry's
  * own method can disagree with the form's ledger (paid cash on a form whose entries say check);
@@ -289,7 +298,8 @@ function formatLineStatus(line: FinancialReportLine): string {
       ? DISPOSITION_LABELS[dispositionOf(mapPaymentStatus(line.paymentStatus))]
       : 'Unknown';
   if (line.countsAsEntry) return payment;
-  const why =
-    NOT_COUNTED_LABELS[line.entry.entryStatus?.trim().toLowerCase() ?? ''] ?? 'Not accepted';
+  const why = isExpiredWaitlistOfferEntry(line.entry.entryStatus)
+    ? EXPIRED_OFFER_LABEL
+    : (NOT_COUNTED_LABELS[line.entry.entryStatus?.trim().toLowerCase() ?? ''] ?? 'Not accepted');
   return `${payment} · ${why}`;
 }

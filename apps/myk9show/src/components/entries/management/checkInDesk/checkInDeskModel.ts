@@ -84,12 +84,21 @@ export function buildCheckInDeskClasses(
   });
 }
 
+/**
+ * The desk's people and their classes. A run-out wait-list offer the dog was entered again over
+ * is history, not a class to check in: listing it put the class on the card twice (MYK9-3819).
+ */
 export function buildCheckInDeskPeople(
   entries: readonly EntryManagementEntry[],
   classes: readonly PeopleRosterClassInfo[],
   currentDate: Date
 ): PeopleRosterPerson[] {
-  return buildPeopleRoster({ entries: [...entries], presence: [], classes, currentDate });
+  return buildPeopleRoster({
+    entries: entries.filter(entry => !entry.supersededOffer),
+    presence: [],
+    classes,
+    currentDate,
+  });
 }
 
 export function filterCheckInDesk(

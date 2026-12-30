@@ -6,8 +6,10 @@ import {
 } from '@/features/financial/formMoney';
 import {
   isEntryIncludedInFinancialReport,
+  isLineOnFinancialReport,
   type FinancialReportLine,
 } from './financialReportTotals';
+import { isExpiredWaitlistOfferEntry } from '@/services/entryDisplay/entryDisplaySelectors';
 import { formatFinancialLineClass, PAYER_NAME_UNAVAILABLE } from './financialReportSections';
 import { classRefundLabel } from '@/features/payments/classRefundAttribution';
 import { PaymentStatus } from '@/types/show-registration-types';
@@ -70,6 +72,23 @@ export function formClassRefundLabels(
     );
 }
 
+/**
+ * MYK9-3819: the formless entries that are wait-list offers which ran out with no money of their
+ * own. They are not entries and nothing is owed on them, so the report neither lists them under
+ * NO_ENTRY_FORM nor counts them as entries whose money is left out. One that holds money (a late
+ * card payment) still prints there.
+ */
+export function moneylessRunOutOfferIds(lines: readonly FinancialReportLine[]): Set<string> {
+  return new Set(
+    lines
+      .filter(
+        line =>
+          isExpiredWaitlistOfferEntry(line.entry.entryStatus) && !isLineOnFinancialReport(line)
+      )
+      .map(line => line.entry.id)
+  );
+}
+
 function holdsMoney(row: FormMoneyRow): boolean {
   return (
     row.deskPaidCents !== 0 ||
@@ -97,7 +116,8 @@ export function buildFinancialReportFormSections(
   formlessEntryIds: readonly string[] = [],
   classRefundEntryIds: readonly string[] = []
 ): FinancialReportFormSection[] {
-  const formless = new Set(formlessEntryIds);
+  const runOutOffers = moneylessRunOutOfferIds(lines);
+  const formless = new Set(formlessEntryIds.filter(id => !runOutOffers.has(id)));
   const classRefunded = new Set(classRefundEntryIds);
   const byEntry = indexFormMoneyByEntry([...rows]);
   const linesByRow = new Map<FormMoneyRow, FinancialReportLine[]>();

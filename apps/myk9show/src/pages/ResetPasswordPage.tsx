@@ -60,33 +60,22 @@ const ResetPasswordPage = ({ newAccount = false }: ResetPasswordPageProps) => {
     );
   }, [confirmedUserId, verifiedAt]);
 
+  // Another tab signing in or out ends this form at once, so what was typed here cannot
+  // be revealed or saved by whoever is at the computer now.
+  useEffect(() => {
+    const { data } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (session?.user.id === confirmedUserId) return;
+      setPassword('');
+      setConfirmPassword('');
+      setToken(null);
+    });
+    return () => data.subscription.unsubscribe();
+  }, [confirmedUserId]);
+
   if (token === undefined) {
     return (
       <div className="flex items-center justify-center min-h-screen bg-background">
         <p className="text-muted-foreground">Loading...</p>
-      </div>
-    );
-  }
-
-  if (token === null) {
-    return (
-      <div className="flex flex-col items-center justify-center min-h-screen bg-background px-4">
-        <div className="bg-card p-8 rounded-2xl shadow-xl w-full max-w-md text-center">
-          <div className="flex justify-center mb-4">
-            <div className="p-3 rounded-full bg-destructive/10 border border-destructive/20">
-              <AlertTriangle className="h-8 w-8 text-destructive" />
-            </div>
-          </div>
-          <h2 className="text-2xl font-bold mb-2">Link Expired</h2>
-          <p className="text-muted-foreground mb-6">
-            {newAccount
-              ? "To choose your password, we'll email you a new link."
-              : 'This link has expired. Please request a new password reset.'}
-          </p>
-          <Link to="/forgot-password" className="text-primary hover:underline font-medium">
-            {newAccount ? 'Email me a link' : 'Request new reset link'}
-          </Link>
-        </div>
       </div>
     );
   }
@@ -108,6 +97,29 @@ const ResetPasswordPage = ({ newAccount = false }: ResetPasswordPageProps) => {
           </p>
           <Link to="/sign-in" className="text-primary hover:underline font-medium">
             &larr; Sign in with new password
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  if (token === null) {
+    return (
+      <div className="flex flex-col items-center justify-center min-h-screen bg-background px-4">
+        <div className="bg-card p-8 rounded-2xl shadow-xl w-full max-w-md text-center">
+          <div className="flex justify-center mb-4">
+            <div className="p-3 rounded-full bg-destructive/10 border border-destructive/20">
+              <AlertTriangle className="h-8 w-8 text-destructive" />
+            </div>
+          </div>
+          <h2 className="text-2xl font-bold mb-2">Link Expired</h2>
+          <p className="text-muted-foreground mb-6">
+            {newAccount
+              ? "To choose your password, we'll email you a new link."
+              : 'This link has expired. Please request a new password reset.'}
+          </p>
+          <Link to="/forgot-password" className="text-primary hover:underline font-medium">
+            {newAccount ? 'Email me a link' : 'Request new reset link'}
           </Link>
         </div>
       </div>

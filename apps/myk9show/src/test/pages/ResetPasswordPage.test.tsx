@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import ResetPasswordPage from '@/pages/ResetPasswordPage';
@@ -8,8 +8,18 @@ const mockSetPassword = vi.fn();
 const mockGetSession = vi.fn();
 const mockNavigate = vi.fn();
 
+let emitAuthChange: (event: string, session: { user: { id: string } } | null) => void;
+
 vi.mock('@/lib/supabase', () => ({
-  supabase: { auth: { getSession: () => mockGetSession() } },
+  supabase: {
+    auth: {
+      getSession: () => mockGetSession(),
+      onAuthStateChange: (listener: typeof emitAuthChange) => {
+        emitAuthChange = listener;
+        return { data: { subscription: { unsubscribe: vi.fn() } } };
+      },
+    },
+  },
 }));
 
 vi.mock('@/features/auth/verifiedPassword', async importOriginal => ({
@@ -95,6 +105,29 @@ describe('ResetPasswordPage', () => {
     expect(mockSetPassword).not.toHaveBeenCalled();
   });
 
+  // The next person must not be able to reveal what was typed.
+  it.each([
+    ['another account signs in', { user: { id: 'u2' } }],
+    ['the account is signed out', null],
+  ])('drops the form and what was typed as soon as %s', async (_when, session) => {
+    resetPage();
+    const user = userEvent.setup();
+    await user.type(await screen.findByLabelText('New password'), 'newpassword123');
+    act(() => emitAuthChange('SIGNED_IN', session));
+
+    await expectExpired('Request new reset link');
+  });
+
+  it('keeps the form when the same account refreshes its session', async () => {
+    resetPage();
+    const user = userEvent.setup();
+    const field = await screen.findByLabelText('New password');
+    await user.type(field, 'newpassword123');
+    act(() => emitAuthChange('TOKEN_REFRESHED', { user: { id: 'u1' } }));
+
+    expect(field).toHaveValue('newpassword123');
+  });
+
   it('offers a new link when the form sat too long', async () => {
     const now = Date.now();
     const clock = vi.spyOn(Date, 'now').mockReturnValue(now);
@@ -177,6 +210,7 @@ describe('ResetPasswordPage', () => {
       const user = userEvent.setup();
       mockSetPassword.mockImplementation(async () => {
         mockGetSession.mockResolvedValue(sessionOf('u2'));
+        act(() => emitAuthChange('SIGNED_IN', { user: { id: 'u2' } }));
       });
       open();
       await user.type(await screen.findByLabelText('Password'), 'a-long-password');

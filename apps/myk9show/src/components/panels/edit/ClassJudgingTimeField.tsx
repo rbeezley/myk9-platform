@@ -13,6 +13,8 @@ interface ClassJudgingTimeFormData extends Record<string, unknown> {
   judgingTimeEdited?: boolean;
 }
 
+const NOTE_ID = 'estimatedJudgingTime-note';
+
 /**
  * "Judging time per dog" inside Edit class (MYK9-3769), saved to
  * `classes.judging_seconds_per_dog`. The Judge's Schedule and Judge Entry Counts add up their estimates from it.
@@ -32,6 +34,8 @@ export function ClassJudgingTimeField({ compact = false }: { compact?: boolean }
       }}
       range={{ low: 1, high: classDurationMaxSeconds(data.element) }}
       {...(compact && { ariaLabel: 'Judging time per dog' })}
+      // Not FormField's `hint`: its id is the one DurationInput gives its own preview line.
+      describedBy={NOTE_ID}
       className="h-11 max-w-32 rounded-md border border-input bg-background px-3 text-center font-mono text-base"
     />
   );
@@ -42,7 +46,9 @@ export function ClassJudgingTimeField({ compact = false }: { compact?: boolean }
     return (
       <>
         {input}
-        <p className="text-xs text-muted-foreground">{hint}</p>
+        <p id={NOTE_ID} className="text-xs text-muted-foreground">
+          {hint}
+        </p>
         {error && (
           <p className="text-sm text-destructive" role="alert">
             {error}
@@ -52,13 +58,11 @@ export function ClassJudgingTimeField({ compact = false }: { compact?: boolean }
     );
   }
   return (
-    <FormField
-      label="Judging time per dog"
-      fieldId="estimatedJudgingTime"
-      error={error}
-      hint={hint}
-    >
+    <FormField label="Judging time per dog" fieldId="estimatedJudgingTime" error={error}>
       {input}
+      <p id={NOTE_ID} className="text-xs text-muted-foreground">
+        {hint}
+      </p>
     </FormField>
   );
 }

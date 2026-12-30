@@ -60,4 +60,13 @@ describe('ClassEditPanel judging time per dog', () => {
     await view.user.click(await screen.findByRole('switch', { name: 'Allow waitlist' }));
     expect(await view.save()).not.toHaveProperty('judgingSecondsPerDog');
   });
+
+  it('describes the field with the note and its own preview, each under its own id', async () => {
+    const view = renderPanel(null);
+    const input = await screen.findByLabelText('Judging time per dog');
+    await view.user.type(input, '115');
+    const described = input.getAttribute('aria-describedby')!.split(' ');
+    expect(new Set(described).size).toBe(2);
+    expect(described.map(id => document.querySelectorAll(`[id="${id}"]`).length)).toEqual([1, 1]);
+  });
 });

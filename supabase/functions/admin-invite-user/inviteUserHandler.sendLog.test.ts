@@ -142,12 +142,7 @@ function makeSupabase(opts: MockOptions = {}) {
   });
 
   return {
-    // MYK9-3754: no unconfirmed sign-up waits for these people.
-    supabase: {
-      from,
-      rpc: vi.fn(async () => ({ data: null, error: null })),
-      auth: { admin: { generateLink, getUserById } },
-    },
+    supabase: { from, auth: { admin: { generateLink, getUserById } } },
     generateLink,
     insert,
   };

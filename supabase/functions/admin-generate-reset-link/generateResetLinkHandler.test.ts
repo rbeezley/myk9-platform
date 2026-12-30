@@ -47,8 +47,6 @@ interface MockOptions {
     related_id?: string;
   } | null;
   logReadError?: unknown;
-  /** The unconfirmed sign-up found for an unlinked person (MYK9-3754). */
-  pendingSignUp?: string | null;
 }
 
 const CONFIRMED = {
@@ -118,11 +116,8 @@ function makeSupabase(opts: MockOptions = {}) {
     throw new Error(`unexpected table ${table}`);
   });
 
-  const rpc = vi.fn(async () => ({ data: opts.pendingSignUp ?? null, error: null }));
-
   return {
-    supabase: { from, rpc, auth: { admin: { generateLink, getUserById } } },
-    getUserById,
+    supabase: { from, auth: { admin: { generateLink, getUserById } } },
     generateLink,
     insert,
   };
@@ -481,26 +476,5 @@ describe('generateResetLinkHandler: the already-sent window', () => {
     await expect(invoke(supabase, deps)).rejects.toMatchObject({ status: 503 });
     expect(generateLink).not.toHaveBeenCalled();
     expect(sendEmail).not.toHaveBeenCalled();
-  });
-});
-
-describe('generateResetLinkHandler: unconfirmed sign-up not yet linked (MYK9-3754)', () => {
-  it('sends the reset to that sign-up', async () => {
-    const { supabase, generateLink, getUserById } = makeSupabase({
-      targetPerson: { auth_user_id: null },
-      pendingSignUp: 'auth-pending',
-      identityUser: {
-        id: 'auth-pending',
-        email: 'pending@example.test',
-        email_confirmed_at: null,
-      },
-    });
-    const { deps } = makeDeps();
-
-    await expect(invoke(supabase, deps)).resolves.toMatchObject({ outcome: 'sent' });
-    expect(getUserById).toHaveBeenCalledWith('auth-pending');
-    expect(generateLink).toHaveBeenCalledWith(
-      expect.objectContaining({ type: 'recovery', email: 'pending@example.test' })
-    );
   });
 });

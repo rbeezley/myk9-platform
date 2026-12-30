@@ -123,18 +123,6 @@ export async function deleteUserHandler({
     throw new HttpError(404, 'User not found');
   }
 
-  // A sign-up that has not confirmed its email is not linked to the person yet
-  // (MYK9-3754). It is still her sign-in, so it goes too; looked up before the
-  // row it is matched against is gone.
-  let authUserId: string | null = targetPerson.auth_user_id;
-  if (!authUserId) {
-    const pending = await supabase.rpc('pending_sign_up_for_person', { p_person_id: personId });
-    if (pending.error) {
-      throw new HttpError(503, 'Could not verify this account. Please try again.');
-    }
-    authUserId = pending.data as string | null;
-  }
-
   // 5. Hard-delete the people row (CASCADE handles dependent tables)
   const { error: deleteError } = await supabase.from('people').delete().eq('id', personId);
 
@@ -166,6 +154,7 @@ export async function deleteUserHandler({
   }
 
   // 6. Remove the sign-in if there is one
+  const authUserId: string | null = targetPerson.auth_user_id;
   const authError = authUserId ? await removeSignIn(supabase, authUserId) : null;
   let warning: string | undefined;
   if (authUserId && authError) {

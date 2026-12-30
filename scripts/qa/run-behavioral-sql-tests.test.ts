@@ -227,7 +227,7 @@ const launchCriticalSqlTests = [
   'myk9_3077_manager_waitlist_state_test.sql',
   'sign_in_email_invariant_test.sql',
   'myk9_710_people_identity_guard_test.sql',
-  'myk9_3754_link_after_email_confirmed_test.sql',
+  'myk9_3754_signup_keeps_person_details_test.sql',
   'myk9_711_712_status_and_signup_grants_test.sql',
   'myk9_660_667_manager_reads_catalog_writes_test.sql',
   'myk9_664_people_private_test.sql',

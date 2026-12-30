@@ -234,20 +234,14 @@ async function resolveIdentityEmail(
   // No error and no row: the person was deleted or never existed. Distinct from
   // a failed lookup; this is a definite answer, so nothing is sent.
   if (!person) return { status: 'not_found' };
-  let authUserId: string | null = person.auth_user_id;
-  if (!authUserId) {
-    // MYK9-3754: a sign-up that has not confirmed its email is not linked to the person
-    // yet, but it is still her account and must be treated as one.
-    const pending = await supabase.rpc('pending_sign_up_for_person', { p_person_id: personId });
-    if (pending.error) return { status: 'error' };
-    authUserId = pending.data as string | null;
-  }
-  if (!authUserId) {
+  if (!person.auth_user_id) {
     const rowEmail = typeof person.email === 'string' ? person.email.trim().toLowerCase() : '';
     return { status: 'none', email: rowEmail || null };
   }
 
-  const { data: authUser, error: authError } = await supabase.auth.admin.getUserById(authUserId);
+  const { data: authUser, error: authError } = await supabase.auth.admin.getUserById(
+    person.auth_user_id
+  );
   // An identity that exists but has no email cannot receive a link either —
   // that is a broken state, not an invitation opportunity.
   if (authError || !authUser?.user?.email) return { status: 'error' };

@@ -242,7 +242,7 @@ describe('Add Member with someone already a member (MYK9-3777)', () => {
 
     expect(
       screen.getByText(
-        'No people found. Check the email on their myK9Show account, or ask them to sign up first.'
+        'No people found. Check the email on their myK9Show account and refresh the page. If they are still missing, ask them to sign up.'
       )
     ).toBeInTheDocument();
   });

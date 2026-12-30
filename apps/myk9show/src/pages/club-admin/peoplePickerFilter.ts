@@ -62,13 +62,14 @@ export function personMatches(search: string, p: PeoplePickerCandidate): boolean
   );
 }
 
-const NO_MATCH_HELP = 'Check the email on their myK9Show account, or ask them to sign up first.';
+const NO_MATCH_HELP =
+  'Check the email on their myK9Show account and refresh the page. If they are still missing, ask them to sign up.';
 const NOT_LOADED_HELP =
   'The people list is not fully loaded, so they may still have an account. Wait a moment, and if they are still missing, refresh the page.';
 
 /**
  * The empty-list message; a search that found nobody also says what to do next. Only a fully
- * loaded directory can say someone has no account.
+ * loaded directory can lead to signing up, and it may predate a new account, so refresh first.
  */
 export function noResultsMessage(hint: string | null, directoryReady: boolean) {
   if (hint !== PEOPLE_PICKER_NO_MATCHES) return hint;

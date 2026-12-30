@@ -12,6 +12,7 @@ export type RowRefetchAdapter<TRemote, TLocal extends { id: string }> = Pick<
   | 'mergeDirtyRow'
   | 'rebuildUpdatePayload'
   | 'dirtyRowComparePolicy'
+  | 'isSnapshotBehindDevice'
 > &
   Required<Pick<SyncReplicatedTableAdapter<TRemote, TLocal>, 'fetchRowsById'>>;
 

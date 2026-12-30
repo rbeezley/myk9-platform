@@ -374,7 +374,7 @@ export const CLASS_DIRTY_ROW_COMPARE_POLICY: DirtyRowComparePolicy = {
   fieldGroups: [[...CLASS_JUDGE_FIELDS]],
 };
 
-function foldClassStatus(status: string): string {
+export function foldClassStatus(status: string): string {
   switch (status) {
     case 'Setup':
       return 'setup';

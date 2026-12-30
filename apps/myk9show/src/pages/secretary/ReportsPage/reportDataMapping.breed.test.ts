@@ -53,14 +53,18 @@ describe('report breed', () => {
     ).toBe('Aussie');
   });
 
-  it('uses another registration when nothing else has one', () => {
+  it("never borrows another registry's breed", () => {
     expect(
       printedBreed(null, [
         ['AKC', null],
-        ['UKC', null],
-        ['ASCA', 'Border Collie'],
+        ['UKC', 'Cur'],
       ])
-    ).toBe('Border Collie');
+    ).toBe('');
+  });
+
+  it('treats a stored "Unknown" as no breed', () => {
+    expect(printedBreed('Aussie', [['AKC', 'Unknown']])).toBe('Aussie');
+    expect(printedBreed(' unknown ', [['AKC', null]])).toBe('');
   });
 
   it('stays blank when no breed is recorded anywhere', () => {

@@ -171,6 +171,7 @@ describe('ResetPasswordPage', () => {
     });
     afterEach(() => {
       vi.useRealTimers();
+      vi.restoreAllMocks();
     });
 
     const typeBoth = async () => {
@@ -197,6 +198,36 @@ describe('ResetPasswordPage', () => {
       await user.click(screen.getAllByRole('button', { name: 'Show password' })[field]);
 
       await expectExpired('Request new reset link');
+    });
+
+    // A suspended page runs no timer, so nothing readable may be left on it.
+    const setHidden = (hidden: boolean) => {
+      vi.spyOn(document, 'visibilityState', 'get').mockReturnValue(hidden ? 'hidden' : 'visible');
+      fireEvent(document, new Event('visibilitychange'));
+    };
+
+    it('masks both fields as soon as the page is hidden, keeping what was typed', async () => {
+      resetPage();
+      const user = await typeBoth();
+      for (const eye of screen.getAllByRole('button', { name: 'Show password' }))
+        await user.click(eye);
+      setHidden(true);
+
+      for (const label of ['New password', 'Confirm password']) {
+        expect(screen.getByLabelText(label)).toHaveAttribute('type', 'password');
+        expect(screen.getByLabelText(label)).toHaveValue('newpassword123');
+      }
+    });
+
+    it('closes the form as soon as a page hidden past the window is shown again', async () => {
+      resetPage();
+      await typeBoth();
+      setHidden(true);
+      vi.setSystemTime(Date.now() + 16 * 60_000);
+      // No timer has run: the return itself must close it.
+      act(() => setHidden(false));
+
+      expect(screen.getByRole('heading', { name: 'Link Expired' })).toBeVisible();
     });
 
     it('empties the fields but lets a save already under way report itself', async () => {

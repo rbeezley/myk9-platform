@@ -70,12 +70,15 @@ const ResetPasswordPage = ({ newAccount = false }: ResetPasswordPageProps) => {
     );
   }, [verifiedSessionId, verifiedAt]);
 
-  const dropTyped = useCallback(() => {
-    setPassword('');
-    setConfirmPassword('');
+  const maskTyped = useCallback(() => {
     setShowPassword(false);
     setShowConfirmPassword(false);
   }, []);
+  const dropTyped = useCallback(() => {
+    setPassword('');
+    setConfirmPassword('');
+    maskTyped();
+  }, [maskTyped]);
 
   // MYK9-3785: past the window, what was typed cannot be revealed or saved. A save already
   // under way reports its own result, so the form closes only once none is.
@@ -91,6 +94,17 @@ const ResetPasswordPage = ({ newAccount = false }: ResetPasswordPageProps) => {
     const timer = window.setInterval(closeIfExpired, EXPIRY_CHECK_MS);
     return () => window.clearInterval(timer);
   }, [closeIfExpired]);
+
+  // A hidden or sleeping page may run no timer: leave nothing readable on it, and check
+  // the clock the moment it is back.
+  useEffect(() => {
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'hidden') maskTyped();
+      else closeIfExpired();
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => document.removeEventListener('visibilitychange', onVisibilityChange);
+  }, [closeIfExpired, maskTyped]);
 
   // Another tab signing in or out ends this form at once, so what was typed here cannot
   // be revealed or saved by whoever is at the computer now.

@@ -41,6 +41,7 @@ const pickers = [
           onSave={() => {}}
           people={people}
           members={[]}
+          directoryReady
           isSaving={false}
         />
       ),
@@ -174,13 +175,15 @@ describe('Assign Officer typed name (MYK9-2045)', () => {
 });
 
 describe('Add Member with someone already a member (MYK9-3777)', () => {
-  const renderWith = (member: Partial<ClubMember>, onSave = vi.fn()) => {
+  const renderWith = (member: Partial<ClubMember>, directoryReady = true) => {
+    const onSave = vi.fn();
     render(
       <AddMemberDialog
         open
         onClose={() => {}}
         onSave={onSave}
         people={people}
+        directoryReady={directoryReady}
         members={[
           {
             ...adaMember,
@@ -256,5 +259,15 @@ describe('Add Member with someone already a member (MYK9-3777)', () => {
 
     expect(screen.getByRole('button', { name: 'Add Member' })).toBeDisabled();
     expect(onSave).not.toHaveBeenCalled();
+  });
+
+  it('does not tell the admin to have them sign up while the directory is short', async () => {
+    const user = userEvent.setup();
+    renderWith({}, false);
+
+    await user.type(screen.getByLabelText('Person'), 'zzz');
+
+    expect(screen.getByText(/not fully loaded/)).toBeInTheDocument();
+    expect(screen.queryByText(/sign up/)).toBeNull();
   });
 });

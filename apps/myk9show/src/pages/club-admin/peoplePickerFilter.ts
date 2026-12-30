@@ -63,10 +63,16 @@ export function personMatches(search: string, p: PeoplePickerCandidate): boolean
 }
 
 const NO_MATCH_HELP = 'Check the email on their myK9Show account, or ask them to sign up first.';
+const NOT_LOADED_HELP =
+  'The people list is not fully loaded, so they may still have an account. Try again in a moment.';
 
-/** The empty-list message; a search that found nobody also says what to do next. */
-export function noResultsMessage(hint: string | null) {
-  return hint === PEOPLE_PICKER_NO_MATCHES ? `${hint}. ${NO_MATCH_HELP}` : hint;
+/**
+ * The empty-list message; a search that found nobody also says what to do next. Only a fully
+ * loaded directory can say someone has no account.
+ */
+export function noResultsMessage(hint: string | null, directoryReady: boolean) {
+  if (hint !== PEOPLE_PICKER_NO_MATCHES) return hint;
+  return `${hint}. ${directoryReady ? NO_MATCH_HELP : NOT_LOADED_HELP}`;
 }
 
 const wordsOf = (value: string) =>

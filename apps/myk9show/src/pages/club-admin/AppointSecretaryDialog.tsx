@@ -32,6 +32,8 @@ interface AppointDialogProps {
   onClose: () => void;
   onAppoint: (personId: string) => void;
   people: User[];
+  /** False while the people directory is loading or short: a miss then proves nothing. */
+  directoryReady: boolean;
   appointed: ClubShowManager[];
   isSaving: boolean;
 }
@@ -41,6 +43,7 @@ export const AppointSecretaryDialog: React.FC<AppointDialogProps> = ({
   onClose,
   onAppoint,
   people,
+  directoryReady,
   appointed,
   isSaving,
 }) => {
@@ -58,12 +61,9 @@ export const AppointSecretaryDialog: React.FC<AppointDialogProps> = ({
   }, [people, appointed, search]);
 
   // Current secretaries are searchable too: shown, never selectable.
+  const listedById = useMemo(() => new Map(people.map(p => [p.id, p])), [people]);
   const matchingSecretaries = appointed.filter(m =>
-    namesCurrentHolder(
-      search,
-      m,
-      people.find(p => p.id === m.personId)
-    )
+    namesCurrentHolder(search, m, listedById.get(m.personId))
   );
   const noResults = picker.people.length === 0 && matchingSecretaries.length === 0;
 
@@ -123,7 +123,7 @@ export const AppointSecretaryDialog: React.FC<AppointDialogProps> = ({
               ))}
               {noResults ? (
                 <p className="p-3 text-sm text-muted-foreground text-center">
-                  {noResultsMessage(picker.hint)}
+                  {noResultsMessage(picker.hint, directoryReady)}
                 </p>
               ) : (
                 picker.people.map(person => (

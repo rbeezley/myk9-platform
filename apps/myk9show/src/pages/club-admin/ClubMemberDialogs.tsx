@@ -82,6 +82,8 @@ interface AddMemberDialogProps {
   onClose: () => void;
   onSave: (personId: string, membershipType: MembershipType) => void;
   people: User[];
+  /** False while the people directory is loading or short: a miss then proves nothing. */
+  directoryReady: boolean;
   members: ClubMember[];
   isSaving: boolean;
 }
@@ -91,6 +93,7 @@ export const AddMemberDialog: React.FC<AddMemberDialogProps> = ({
   onClose,
   onSave,
   people,
+  directoryReady,
   members,
   isSaving,
 }) => {
@@ -107,12 +110,9 @@ export const AddMemberDialog: React.FC<AddMemberDialogProps> = ({
   }, [people, members, search]);
 
   // Current members are searchable too: shown, never selectable.
+  const listedById = useMemo(() => new Map(people.map(p => [p.id, p])), [people]);
   const matchingMembers = members.filter(m =>
-    namesCurrentHolder(
-      search,
-      m,
-      people.find(p => p.id === m.personId)
-    )
+    namesCurrentHolder(search, m, listedById.get(m.personId))
   );
   const noResults = picker.people.length === 0 && matchingMembers.length === 0;
 
@@ -177,7 +177,7 @@ export const AddMemberDialog: React.FC<AddMemberDialogProps> = ({
               ))}
               {noResults ? (
                 <p className="p-3 text-sm text-muted-foreground text-center">
-                  {noResultsMessage(picker.hint)}
+                  {noResultsMessage(picker.hint, directoryReady)}
                 </p>
               ) : (
                 picker.people.map(person => (

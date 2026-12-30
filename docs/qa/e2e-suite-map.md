@@ -555,9 +555,9 @@ labelling, Distance/miles, remembered Anywhere, and no automatic geolocation pro
 
 ## Candidate Delete
 
-| Spec                                                          | Review Question                                                           |
-| ------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| `apps/myk9show/src/test/e2e/show-details-performance.spec.ts` | Keep only if it has a maintained performance threshold.                   |
+| Spec                                                          | Review Question                                         |
+| ------------------------------------------------------------- | ------------------------------------------------------- |
+| `apps/myk9show/src/test/e2e/show-details-performance.spec.ts` | Keep only if it has a maintained performance threshold. |
 
 Suite-map reconciliation on 2026-08-02 removed the stale admin
 templateManagement entry: the file no longer exists and its maintained

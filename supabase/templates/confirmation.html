@@ -4,5 +4,7 @@
 {{ if and .RedirectTo (ne .RedirectTo .SiteURL) (ne .RedirectTo (printf "%s/" .SiteURL)) }}
 <p><a href="{{ .RedirectTo }}&token_hash={{ .TokenHash }}&type=signup">Confirm Email</a></p>
 {{ else }}
-<p><a href="{{ .SiteURL }}/auth/callback?token_hash={{ .TokenHash }}&type=signup">Confirm Email</a></p>
+<p>
+  <a href="{{ .SiteURL }}/auth/callback?token_hash={{ .TokenHash }}&type=signup">Confirm Email</a>
+</p>
 {{ end }}

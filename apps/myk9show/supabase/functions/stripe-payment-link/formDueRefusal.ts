@@ -12,6 +12,8 @@ import {
 } from '../_shared/formDueCap.ts';
 import { cardPageRefusalStatus, type CardPageRefusal } from '../_shared/cardPageReservation.ts';
 
+export const NOT_AWAITING_PAYMENT_MESSAGE =
+  'One or more entries are already paid or not awaiting payment';
 export const FORM_OWES_NOTHING_MESSAGE =
   'This entry form already has enough money recorded to cover these classes.';
 export const FORM_OWES_LESS_MESSAGE =
@@ -57,8 +59,9 @@ export async function refuseLinkOverFormDue(
 export function cardPageRefusal(refusal: CardPageRefusal): FormDueRefusal {
   const status = cardPageRefusalStatus(refusal);
   switch (refusal) {
-    case 'paid':
     case 'not_due':
+      return { status, error: NOT_AWAITING_PAYMENT_MESSAGE };
+    case 'paid':
       return { status, error: PAYMENT_JUST_COMPLETED_MESSAGE };
     case 'over_due':
       return { status, error: FORM_OWES_LESS_MESSAGE };

@@ -193,19 +193,18 @@ comment on function public.reserve_card_page(uuid, jsonb, text) is
 revoke all on function public.reserve_card_page(uuid, jsonb, text) from public, anon, authenticated;
 grant execute on function public.reserve_card_page(uuid, jsonb, text) to service_role;
 
--- Pages the old functions left open: links live 23 hours, cart pages 31 minutes. Reserving one
--- that has closed since is harmless, because the next page asks Stripe and frees it.
+-- Pages the old functions left open. Every page the database still names is reserved, whatever
+-- its cart's or link's state or age: a cleared cart keeps a payable page. Nothing here guesses
+-- which have closed, because the next page asks Stripe and frees those that have.
 with recursive page as (
   select l.stripe_checkout_session_id as session_id, l.created_at, u.entry_id
     from public.entry_payment_links l, unnest(l.entry_ids) as u(entry_id)
-   where l.status = 'open' and l.created_at > pg_catalog.clock_timestamp() - interval '24 hours'
+   where l.status = 'open'
   union
   select c.stripe_checkout_session_id, c.updated_at, i.entry_id
     from public.entry_carts c
     join public.entry_cart_items i on i.cart_id = c.id
    where c.stripe_checkout_session_id is not null and i.entry_id is not null
-     and c.status in ('active', 'expired')
-     and c.updated_at > pg_catalog.clock_timestamp() - interval '1 hour'
 ), chain as (
   select page.session_id, page.created_at, e.id, e.moved_from_entry_id, 0 as hop
     from page join public.entries e on e.id = page.entry_id

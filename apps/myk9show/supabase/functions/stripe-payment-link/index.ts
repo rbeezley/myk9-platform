@@ -20,7 +20,11 @@ import {
 import { INACTIVE_ENTRY_STATUSES } from '../_shared/entryPaymentReconcile.ts';
 import { markPriorLinkExpired, PRIOR_LINK_NOT_CLOSED_MESSAGE } from './priorLinkExpiry.ts';
 import { withShowLinkLock } from './showLinkLock.ts';
-import { cardPageRefusal, refuseLinkOverFormDue } from './formDueRefusal.ts';
+import {
+  cardPageRefusal,
+  NOT_AWAITING_PAYMENT_MESSAGE,
+  refuseLinkOverFormDue,
+} from './formDueRefusal.ts';
 import { CardPageRefusedError, openReservedCardPage } from '../_shared/cardPageReservation.ts';
 import { getOrCreateStripeCustomer } from '../_shared/stripeCustomer.ts';
 import {
@@ -331,11 +335,7 @@ Deno.serve(async req => {
     // column default), so this one predicate covers both (Task 1 finding).
     const alreadyPaid = entries.filter(e => e.payment_status !== 'pending');
     if (alreadyPaid.length > 0) {
-      return corsResponse(
-        corsHeaders,
-        { error: 'One or more entries are already paid or not awaiting payment' },
-        422
-      );
+      return corsResponse(corsHeaders, { error: NOT_AWAITING_PAYMENT_MESSAGE }, 422);
     }
 
     // Don't collect money for an entry that isn't in the show (withdrawn,

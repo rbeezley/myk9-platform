@@ -32,11 +32,9 @@ const PAGE_REFUSED_MESSAGES: Record<CardPageRefusal, string> = {
 };
 
 /** MYK9-3780: the answer when a Finish Payment page may not be opened. */
-export function cardPageRefusal(refusal: CardPageRefusal): {
-  status: 409 | 503;
-  body: { error: string };
-} {
+export function cardPageRefusal(refusal: CardPageRefusal): WaiverRefusal {
   return {
+    kind: 'refuse',
     status: cardPageRefusalStatus(refusal),
     body: { error: PAGE_REFUSED_MESSAGES[refusal] },
   };

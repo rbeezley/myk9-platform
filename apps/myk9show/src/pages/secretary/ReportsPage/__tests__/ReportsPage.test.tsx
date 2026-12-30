@@ -1308,4 +1308,22 @@ describe('ReportsPage one-trial forms (MYK9-3808)', () => {
     await open('trial-secretary-report');
     expect(screen.getByTestId('report-preview')).toHaveAttribute('data-trial-id', 'trial-2');
   });
+
+  it('drops a picked trial when the next form belongs to another registry', async () => {
+    mockReportState.trialOneRegistryId = 'UKC';
+    mockReportState.trialTwoRegistryId = 'ASCA';
+    render(<ReportsPage />, {
+      initialRoute: '/shows/show-1/reports?report=ukc-nosework-judges-book-element&trialId=trial-1',
+    });
+    expect(trial()).toHaveTextContent('Trial 1');
+
+    // Collapsed under More reports, so open it before looking for the card.
+    if (!card('asca-scent-detection-score-sheet')) {
+      await userEvent.click(screen.getByRole('button', { name: /more reports/i }));
+    }
+    await open('asca-scent-detection-score-sheet');
+
+    expect(trial()).toHaveTextContent('Trial 2');
+    expect(await screen.findByRole('button', { name: /Download ASCA Score Sheet/i })).toBeEnabled();
+  });
 });

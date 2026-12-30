@@ -119,6 +119,9 @@ describe.each(sheets)('$name: Excused reasons', ({ Sheet, sport, picker }) => {
     fireEvent.click(screen.getByTestId('result-EX'));
     expect(offered(picker, 'ex')).toEqual([...excusedReasonsFor(sport)]);
     expect(chosen(picker, 'ex')).toBe('');
+    if (picker === 'select') {
+      expect(screen.getByRole('option', { name: 'Choose a reason' })).toBeInTheDocument();
+    }
   });
 
   it('will not save an Excused until the judge picks a reason', () => {

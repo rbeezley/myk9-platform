@@ -18,6 +18,7 @@ import { ScoresheetTimerCard } from '../../ScoresheetTimerCard';
 import { ManualTimeField } from '../../ManualTimeField';
 import { FaultStepper } from '../../FaultStepper';
 import { ScoreConfirmationDialog, timeRows } from '../../ScoreConfirmationDialog';
+import { resultRowsClass, resultSpanClass } from '../../../utils/resultRows';
 import { resultLabel } from '../../../utils/resultLabel';
 import { UKCTimerControls } from './UKCTimerControls';
 import { StopwatchTime, type StopwatchClock } from '../../StopwatchTime';
@@ -432,12 +433,16 @@ export const UKCNoseworkLiveScoresheet: React.FC<LiveScoresheetProps> = ({
         )}
 
         <Card className="space-y-2 p-3">
-          <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
+          <div className={resultRowsClass}>
             {RESULT_OPTIONS.map(opt => (
               <Button
                 key={opt.value}
                 variant={scoring.qualifying === opt.value ? 'default' : 'outline'}
-                className={cn('h-12', scoring.qualifying === opt.value && opt.activeClass)}
+                className={cn(
+                  'h-12',
+                  resultSpanClass(opt.value),
+                  scoring.qualifying === opt.value && opt.activeClass
+                )}
                 onClick={() => handleResultSelect(opt.value)}
                 data-testid={`result-${opt.value}`}
               >

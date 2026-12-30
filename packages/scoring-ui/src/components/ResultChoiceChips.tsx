@@ -5,6 +5,7 @@ import type { QualifyingResult, ScoresheetSportType } from '../types/scoreData';
 import { DQ_ACTIVE_CLASS, DisqualifyReason } from './DisqualifyReason';
 import { FaultStepper } from './FaultStepper';
 import { resultLabel } from '../utils/resultLabel';
+import { resultRowsClass, resultSpanClass } from '../utils/resultRows';
 import { excusedReasonsFor, nqReasonButtonLabel, nqReasonsFor } from '../utils/resultReasons';
 import { faultLimitFor, qualifiedFaultProblem } from '../utils/qualifiedCheck';
 
@@ -107,13 +108,17 @@ export const ResultChoiceChips: React.FC<ResultChoiceChipsProps> = ({
 
   return (
     <div className={cn('space-y-2', className)}>
-      <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-5">
+      <div className={resultRowsClass}>
         {RESULT_OPTIONS.map(opt => {
           const isActive = selectedResult === opt.value;
           return (
             <button
               key={opt.value}
-              className={cn(chipBase, isActive ? opt.activeClass : chipInactive)}
+              className={cn(
+                chipBase,
+                resultSpanClass(opt.value),
+                isActive ? opt.activeClass : chipInactive
+              )}
               onClick={() => {
                 haptic.medium();
                 onResultChange(opt.value);

@@ -32,7 +32,7 @@ export function countQueuedWaitlistEntries(entries: readonly WaitlistStatusLike[
 
 /**
  * The `entries.entry_status` values that hold a seat in a class: the app's copy
- * of the database's one rule, `private.spot_holding_entry_statuses()`
+ * of the database's one rule, `public.spot_holding_entry_statuses()`
  * (MYK9-3747). `classEntryAvailabilityParity.test.ts` fails when they differ.
  * The Waitlist tab compares this count with `max_entries` to decide whether a
  * promote can succeed, so it must ask the question the server will ask.

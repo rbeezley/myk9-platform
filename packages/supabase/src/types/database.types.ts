@@ -18486,6 +18486,7 @@ export type Database = {
           name: string
         }[]
       }
+      spot_holding_entry_statuses: { Args: never; Returns: string[] }
       stamp_show_refund_entries: {
         Args: { p_entry_ids: string[]; p_notes: string }
         Returns: number

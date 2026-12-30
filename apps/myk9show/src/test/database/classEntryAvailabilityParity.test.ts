@@ -6,7 +6,7 @@
  *     submit's decision) and `get_judge_day_capacity_live`;
  *   - what "this class has started" means: `submit_show_entries`.
  *
- * Which statuses hold a spot is one rule, private.spot_holding_entry_statuses()
+ * Which statuses hold a spot is one rule, public.spot_holding_entry_statuses()
  * (MYK9-3747): every capacity reader calls it, and the app's set equals it.
  *
  * Each function is read from the LATEST migration that defines it, so a later
@@ -42,14 +42,14 @@ function latestDefinition(fn: string, schema = 'public'): { file: string; body: 
   throw new Error(`no migration defines ${schema}.${fn}`);
 }
 
-const RULE_CALL = 'private.spot_holding_entry_statuses()';
+const RULE_CALL = 'public.spot_holding_entry_statuses()';
 
 /** How many times a body asks the one rule which statuses hold a spot. */
 const ruleCalls = (body: string) => body.split(`= ANY (${RULE_CALL})`).length - 1;
 
 /** The statuses the rule returns, sorted, from its latest definition. */
 const spotHoldingStatuses = () =>
-  [...latestDefinition('spot_holding_entry_statuses', 'private').body.matchAll(/'([^']+)'/g)]
+  [...latestDefinition('spot_holding_entry_statuses').body.matchAll(/'([^']+)'/g)]
     .map(match => match[1]!)
     .sort();
 
@@ -102,7 +102,7 @@ describe('class_entry_availability parity', () => {
   });
 
   it('spells the spot-holding list in no migration after the rule', () => {
-    const rule = latestDefinition('spot_holding_entry_statuses', 'private').file;
+    const rule = latestDefinition('spot_holding_entry_statuses').file;
     const copies = migrationFiles().filter(
       name =>
         name > rule &&

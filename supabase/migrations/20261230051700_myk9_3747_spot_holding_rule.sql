@@ -1,7 +1,7 @@
 -- =============================================================================
 -- MYK9-3747: one rule for which entries hold a spot in a class.
 --
--- private.spot_holding_entry_statuses() is the list. Every capacity reader and
+-- public.spot_holding_entry_statuses() is the list. Every capacity reader and
 -- judge_day_summary ask it instead of spelling their own copy. The app's same
 -- list is SEAT_HOLDING_ENTRY_STATUSES (utils/waitlistCountSelectors.ts), pinned
 -- by test/database/spotHoldingStatuses.source.test.ts.
@@ -19,7 +19,7 @@
 
 SET lock_timeout = '5s';
 
-CREATE OR REPLACE FUNCTION private.spot_holding_entry_statuses()
+CREATE OR REPLACE FUNCTION public.spot_holding_entry_statuses()
 RETURNS text[]
 LANGUAGE sql
 IMMUTABLE
@@ -36,9 +36,11 @@ AS $$
   ]::text[]
 $$;
 
--- authenticated reads judge_day_summary, which is security_invoker.
-REVOKE ALL ON FUNCTION private.spot_holding_entry_statuses() FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION private.spot_holding_entry_statuses() TO authenticated, service_role;
+-- In public, not private: judge_day_summary and the two total helpers run as
+-- their caller (SECURITY INVOKER), and no client or service role has USAGE on
+-- private, so a direct call of a helper would fail there.
+REVOKE ALL ON FUNCTION public.spot_holding_entry_statuses() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.spot_holding_entry_statuses() TO authenticated, service_role;
 
 CREATE OR REPLACE FUNCTION public.class_entry_availability(
   p_class_ids uuid[],
@@ -81,7 +83,7 @@ AS $$
         SELECT COUNT(*)::integer
         FROM public.entries e
         WHERE e.class_id = r.id
-          AND e.entry_status = ANY (private.spot_holding_entry_statuses())
+          AND e.entry_status = ANY (public.spot_holding_entry_statuses())
           AND e.deleted_at IS NULL
       )
       -- MYK9-1012: a spot a cart holds at Pay is taken until the hold ends.
@@ -294,7 +296,7 @@ BEGIN
   INTO v_class_count
   FROM public.entries e
   WHERE e.class_id = p_class_id
-    AND e.entry_status = ANY (private.spot_holding_entry_statuses())
+    AND e.entry_status = ANY (public.spot_holding_entry_statuses())
     AND e.deleted_at IS NULL;
 
   -- MYK9-1012: a spot a cart holds at Pay is taken until the hold ends. The
@@ -562,7 +564,7 @@ BEGIN
   IF coalesce(v_class_limit, 0) > 0 THEN
     SELECT count(*) INTO v_class_count FROM public.entries e
     WHERE e.class_id = v_wl.class_id
-      AND e.entry_status = ANY (private.spot_holding_entry_statuses())
+      AND e.entry_status = ANY (public.spot_holding_entry_statuses())
       AND e.deleted_at IS NULL;
     v_class_count := v_class_count + public.held_spot_count(ARRAY[v_wl.class_id]);
     IF v_class_count >= v_class_limit THEN RETURN 'no_spot'; END IF;
@@ -657,7 +659,7 @@ AS $$
           SELECT COUNT(*)::integer
           FROM public.entries e
           WHERE e.class_id = ANY (ARRAY(SELECT sc.id FROM show_classes sc))
-            AND e.entry_status = ANY (private.spot_holding_entry_statuses())
+            AND e.entry_status = ANY (public.spot_holding_entry_statuses())
             AND e.deleted_at IS NULL
         )
       - CASE
@@ -701,7 +703,7 @@ AS $$
           SELECT COUNT(*)::integer
           FROM public.entries e
           WHERE e.class_id = ANY (ARRAY(SELECT tc.id FROM trial_classes tc))
-            AND e.entry_status = ANY (private.spot_holding_entry_statuses())
+            AND e.entry_status = ANY (public.spot_holding_entry_statuses())
             AND e.deleted_at IS NULL
         )
       - CASE
@@ -804,7 +806,7 @@ BEGIN
   INTO v_confirmed
   FROM public.entries e
   WHERE e.class_id = ANY(v_class_ids)
-    AND e.entry_status = ANY (private.spot_holding_entry_statuses())
+    AND e.entry_status = ANY (public.spot_holding_entry_statuses())
     AND e.deleted_at IS NULL;
 
   -- MYK9-1012: a spot a cart holds at Pay is taken until the hold ends.
@@ -904,7 +906,7 @@ BEGIN
     INTO v_class_entry_count
     FROM entries e
     WHERE e.class_id = v_wl.class_id
-      AND e.entry_status = ANY (private.spot_holding_entry_statuses())
+      AND e.entry_status = ANY (public.spot_holding_entry_statuses())
       AND e.deleted_at IS NULL;
 
     -- MYK9-1012: a spot a cart holds at Pay is taken until the hold ends.
@@ -1045,7 +1047,7 @@ BEGIN
   INTO v_confirmed_count
   FROM public.entries e
   WHERE e.class_id = p_class_id
-    AND e.entry_status = ANY (private.spot_holding_entry_statuses())
+    AND e.entry_status = ANY (public.spot_holding_entry_statuses())
     AND e.deleted_at IS NULL;
 
   SELECT COUNT(*)
@@ -1089,7 +1091,7 @@ BEGIN
      OR NEW.deleted_at IS NOT NULL
      -- The statuses that hold a spot (the one rule, MYK9-3747).
      OR NEW.entry_status IS NULL
-     OR NOT (NEW.entry_status = ANY (private.spot_holding_entry_statuses()))
+     OR NOT (NEW.entry_status = ANY (public.spot_holding_entry_statuses()))
   THEN
     RETURN NEW;
   END IF;
@@ -1123,7 +1125,7 @@ SELECT ja.show_id,
     array_agg(DISTINCT c.id) AS class_ids,
     array_agg(DISTINCT c.name) AS class_names,
     count(DISTINCT e.id) FILTER (
-      WHERE e.entry_status = ANY (private.spot_holding_entry_statuses()) AND e.deleted_at IS NULL
+      WHERE e.entry_status = ANY (public.spot_holding_entry_statuses()) AND e.deleted_at IS NULL
     ) + public.manager_held_spot_count(ja.show_id, array_agg(DISTINCT c.id)) AS confirmed_count,
     count(DISTINCT we.id) FILTER (WHERE we.status = 'waiting'::text) AS waitlist_count
 FROM public.judge_assignments ja

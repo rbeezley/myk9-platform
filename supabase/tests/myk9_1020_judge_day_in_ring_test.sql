@@ -16,7 +16,7 @@ BEGIN
     'submitted', 'paid', 'confirmed', 'checked-in', 'competing',
     'in-ring', 'pending-payment'
   ] LOOP
-    IF NOT v_status = ANY (private.spot_holding_entry_statuses()) THEN
+    IF NOT v_status = ANY (public.spot_holding_entry_statuses()) THEN
       RAISE EXCEPTION 'the spot-holding rule misses capacity status %', v_status;
     END IF;
   END LOOP;

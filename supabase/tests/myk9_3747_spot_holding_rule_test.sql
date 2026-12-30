@@ -36,7 +36,7 @@ BEGIN
   SELECT count(*) INTO v_readers
   FROM pg_proc p
   WHERE p.pronamespace IN ('public'::regnamespace, 'private'::regnamespace)
-    AND p.prosrc LIKE '%private.spot_holding_entry_statuses()%';
+    AND p.prosrc LIKE '%public.spot_holding_entry_statuses()%';
   IF v_readers IS DISTINCT FROM 9 THEN
     RAISE EXCEPTION '1 FAIL: expected 9 functions to ask the rule, got %', v_readers;
   END IF;
@@ -60,14 +60,20 @@ BEGIN
   RAISE NOTICE '2 PASS: held spots counted';
 
   -- 3. The view's caller may run the rule.
-  IF NOT has_function_privilege('authenticated', 'private.spot_holding_entry_statuses()', 'EXECUTE')
-     OR has_function_privilege('anon', 'private.spot_holding_entry_statuses()', 'EXECUTE') THEN
+  IF NOT has_function_privilege('authenticated', 'public.spot_holding_entry_statuses()', 'EXECUTE')
+     OR has_function_privilege('anon', 'public.spot_holding_entry_statuses()', 'EXECUTE') THEN
     RAISE EXCEPTION '3 FAIL: rule grants are wrong';
   END IF;
 END $$;
 
 SET LOCAL ROLE authenticated;
 SELECT count(*) FROM public.judge_day_summary;
+RESET ROLE;
+
+-- The total helpers are SECURITY INVOKER and granted to service_role: a direct call must work.
+SET LOCAL ROLE service_role;
+SELECT public.show_entry_total_remaining(gen_random_uuid(), NULL, true);
+SELECT public.trial_entry_total_remaining(gen_random_uuid(), NULL, true);
 RESET ROLE;
 
 ROLLBACK;

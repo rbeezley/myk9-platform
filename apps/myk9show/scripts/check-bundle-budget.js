@@ -295,6 +295,7 @@ export const PDF_CHUNK_POLICY = {
     /^akcScentWorkCertificationPage$/, // certification page builder, shared by Reports and the after-show packet
     /^akcScentWorkEntryForm$/, // AKC entry form builder, shared by Reports and the premium's entry form (MYK9-1952); both reach it only through lazy PDF chunks
     /^officialPdfDownload$/, // Reports page official PDFs, dynamic
+    /^akcScentWorkScoreSheet$/, // AKC half sheet drawing (MYK9-3818), dynamic from akcHalfSheet
     /^ascaScentDetectionTrialForms$/, // drawn ASCA forms (MYK9-3683), dynamic from officialPdfReports
     /^winAnsiText$/, // text encoder shared by the drawn forms and the AcroForm filler
   ],

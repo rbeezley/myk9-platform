@@ -8,20 +8,6 @@ vi.mock('sonner', () => ({ toast: Object.assign(vi.fn(), { success: vi.fn(), err
 
 type Input = Parameters<typeof useReportPrintAction>[0];
 
-const trial = (number: string, date: string) => ({
-  id: `trial-${number}`,
-  name: '',
-  trial_number: number,
-  date,
-});
-
-const containers = {
-  name: 'Container Novice A',
-  element: 'Container',
-  level: 'Novice',
-  section: 'A',
-};
-
 function sheetFrame(): HTMLIFrameElement {
   const iframe = document.createElement('iframe');
   iframe.src = 'blob:http://localhost/sheet';
@@ -42,8 +28,8 @@ const actions = (overrides: Partial<Input>) =>
       printState: null,
       user: null,
       showName: 'Spring Trial',
-      trial: undefined,
-      classData: undefined,
+      trialId: 'all',
+      classId: 'all',
       layout: 'full',
       ...overrides,
     })
@@ -66,15 +52,20 @@ describe('useReportPrintAction Download PDF (MYK9-3818)', () => {
     vi.restoreAllMocks();
   });
 
-  it('names the file after the show, trial, class and size, so two trials never collide', () => {
-    actions({ trial: trial('1', '2026-04-12'), classData: containers }).handleDownload();
-    actions({ trial: trial('2', '2026-04-13'), classData: containers }).handleDownload();
-    actions({ trial: trial('2', '2026-04-13'), layout: 'akc-half' }).handleDownload();
+  // Two same-day trials can share a name and a number, so only the id can tell them apart.
+  it('names the file after the show, the size and the picked trial or class', () => {
+    actions({}).handleDownload();
+    actions({ trialId: '1111aaaa-0000' }).handleDownload();
+    actions({ trialId: '2222bbbb-0000' }).handleDownload();
+    actions({ trialId: '2222bbbb-0000', classId: '3333cccc-0000' }).handleDownload();
+    actions({ trialId: '2222bbbb-0000', layout: 'akc-half' }).handleDownload();
 
     expect(names).toEqual([
-      'score-sheets-spring-trial-1-4-12-2026-container-novice-a.pdf',
-      'score-sheets-spring-trial-2-4-13-2026-container-novice-a.pdf',
-      'score-sheets-spring-trial-2-4-13-2026-akc-half.pdf',
+      'score-sheets-spring-trial.pdf',
+      'score-sheets-spring-trial-1111aaaa.pdf',
+      'score-sheets-spring-trial-2222bbbb.pdf',
+      'score-sheets-spring-trial-3333cccc.pdf',
+      'score-sheets-spring-trial-akc-half-2222bbbb.pdf',
     ]);
   });
 

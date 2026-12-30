@@ -1,9 +1,5 @@
 import { isFormPdf } from '@/features/offline-readiness/formTemplateCache';
-import {
-  buildAKCScentWorkScoreSheetHeader,
-  buildAKCScentWorkScoreSheetPdfBytes,
-  type ScoreSheetValues,
-} from '@/features/organization-forms/akcScentWorkScoreSheet';
+import type { ScoreSheetValues } from '@/features/organization-forms/akcScentWorkScoreSheet';
 import { getOrganizationFormTemplateUrl } from '@/features/organization-forms/organizationFormTemplates';
 // The same `lib` -> `pages` dependency `toScoresheetModel.ts` already carries.
 import { buildClassReportProps } from '@/pages/secretary/ReportsPage/reportDataMapping';
@@ -21,16 +17,27 @@ export async function renderAkcHalfSheet(
   dataset: ReportDataSet,
   sortOrder: string
 ): Promise<Uint8Array> {
-  return buildAKCScentWorkScoreSheetPdfBytes({
-    classes: halfSheetClasses(dataset, sortOrder),
+  const form = await loadForm();
+  return form.buildAKCScentWorkScoreSheetPdfBytes({
+    classes: halfSheetClasses(form, dataset, sortOrder),
     templateBytes: await readTemplate(),
   });
 }
 
+/** The form drawer carries pdf-lib, so it loads only when a half sheet is asked for. */
+const loadForm = () => import('@/features/organization-forms/akcScentWorkScoreSheet');
+
+type Form = Awaited<ReturnType<typeof loadForm>>;
+type Header = ReturnType<Form['buildAKCScentWorkScoreSheetHeader']>;
+
 /** One list of half-sheet values per class that has a dog to run. */
-export function halfSheetClasses(dataset: ReportDataSet, sortOrder: string): ScoreSheetValues[][] {
+export function halfSheetClasses(
+  form: Form,
+  dataset: ReportDataSet,
+  sortOrder: string
+): ScoreSheetValues[][] {
   const runners = new Map<string, ScoreSheetValues[]>();
-  const headers = new Map<string, ReturnType<typeof buildAKCScentWorkScoreSheetHeader>>();
+  const headers = new Map<string, Header>();
 
   for (const page of toScoresheetModel(dataset, sortOrder).pages) {
     if (page.kind !== 'score-recording') continue;
@@ -38,7 +45,7 @@ export function halfSheetClasses(dataset: ReportDataSet, sortOrder: string): Sco
       const classId = entry.classId ?? '';
       let header = headers.get(classId);
       if (!header) {
-        header = classHeader(dataset, classId, sortOrder);
+        header = form.buildAKCScentWorkScoreSheetHeader(classProps(dataset, classId, sortOrder));
         headers.set(classId, header);
         runners.set(classId, []);
       }
@@ -54,7 +61,7 @@ export function halfSheetClasses(dataset: ReportDataSet, sortOrder: string): Sco
   return [...runners.values()];
 }
 
-function classHeader(dataset: ReportDataSet, classId: string, sortOrder: string) {
+function classProps(dataset: ReportDataSet, classId: string, sortOrder: string) {
   const source = dataset.pages.find(page => page.classData?.id === classId);
   const props =
     source?.classData &&
@@ -67,7 +74,7 @@ function classHeader(dataset: ReportDataSet, classId: string, sortOrder: string)
       sortOrder,
     });
   if (!props) throw new Error('A class on the score sheet could not be read.');
-  return buildAKCScentWorkScoreSheetHeader(props);
+  return props;
 }
 
 async function readTemplate(): Promise<Uint8Array> {

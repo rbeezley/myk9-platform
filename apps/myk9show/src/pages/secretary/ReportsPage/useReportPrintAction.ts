@@ -3,11 +3,9 @@ import { toast } from 'sonner';
 
 import type { PaperworkDescriptor } from '@/features/show-map/cockpit/paperworkPrintState';
 import { recordPaperworkPrinted } from '@/features/show-map/cockpit/paperworkPrintActions';
-import { formatClassLabel } from '@/lib/utils';
 
 import { blockedPrintMessage, type PrintReadiness } from './reportReadinessCopy';
 import { downloadIframePdf, printIframe } from './reportPreviewUtils';
-import { formatTrialOptionLabel } from './trialOptionLabel';
 
 interface ReportPrintActionInput {
   reportType: string;
@@ -22,9 +20,9 @@ interface ReportPrintActionInput {
   user: Parameters<typeof recordPaperworkPrinted>[0]['user'] | null | undefined;
   /** What Download PDF names its file after. */
   showName: string | null | undefined;
-  /** The picked trial and class; absent for All Trials and All Classes. */
-  trial: Parameters<typeof formatTrialOptionLabel>[0] | undefined;
-  classData: { name: string; element: string; level: string; section: string } | undefined;
+  /** The picked ids, or 'all'. */
+  trialId: string;
+  classId: string;
   layout: string;
 }
 
@@ -32,16 +30,13 @@ const STILL_BUILDING = 'Still building the preview. It will be ready in a moment
 
 const NO_SHEET = 'There is no sheet yet. The preview below says why.';
 
-/** The name Download PDF saves the previewed sheet under. */
-function sheetPdfFilename({ showName, trial, classData, layout }: ReportPrintActionInput): string {
-  const parts = [
-    'score-sheets',
-    showName,
-    trial && formatTrialOptionLabel(trial),
-    classData &&
-      formatClassLabel(classData.element, classData.level, classData.name, classData.section),
-    layout === 'full' ? '' : layout,
-  ];
+/**
+ * The name Download PDF saves the previewed sheet under. It carries the picked class's or trial's
+ * own id: labels repeat (two same-day trials can share a name and a number), ids do not.
+ */
+function sheetPdfFilename({ showName, trialId, classId, layout }: ReportPrintActionInput): string {
+  const picked = classId !== 'all' ? classId : trialId !== 'all' ? trialId : '';
+  const parts = ['score-sheets', showName, layout === 'full' ? '' : layout, picked.slice(0, 8)];
   const slug = parts
     .filter(Boolean)
     .join(' ')

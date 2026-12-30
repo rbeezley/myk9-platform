@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { DbClass, DbEntry, DbTrial } from '@/types/database-mappings';
 import type { Show } from '@/types/show-types';
 import { extractDrawnPdfText } from '@/features/organization-forms/__tests__/testPdfText';
+import * as form from '@/features/organization-forms/akcScentWorkScoreSheet';
 import { HALF_SHEET_NOT_SAVED, halfSheetClasses, renderAkcHalfSheet } from './akcHalfSheet';
 import { toScoresheetModel } from './toScoresheetModel';
 import type { ReportDataSet } from './types';
@@ -96,7 +97,7 @@ function stubTemplate() {
 }
 
 const armbands = (data: ReportDataSet, sortOrder: string) =>
-  halfSheetClasses(data, sortOrder).map(rows => rows.map(row => row.armNumber));
+  halfSheetClasses(form, data, sortOrder).map(rows => rows.map(row => row.armNumber));
 
 describe('AKC half sheet from Sheet size', () => {
   afterEach(() => {
@@ -123,7 +124,7 @@ describe('AKC half sheet from Sheet size', () => {
   });
 
   it('gives each class its own trial date, event number and class name', () => {
-    const headers = halfSheetClasses(dataset, 'run-order').map(rows => rows[0]);
+    const headers = halfSheetClasses(form, dataset, 'run-order').map(rows => rows[0]);
     expect(headers.map(row => [row?.date, row?.eventNumber, row?.className])).toEqual([
       ['4/12/2026', '2026000001', 'Container Novice A'],
       ['4/12/2026', '2026000001', 'Interior Novice A'],

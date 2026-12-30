@@ -64,7 +64,7 @@ test('canonical queue positions and state-only controls agree across roles (MYK9
         result_status: 'qualified',
         search_time_seconds: 61.23,
       },
-      exhibitor: /qualified|completed|done/i,
+      exhibitor: /scored/i, // results not posted yet, so no Q (MYK9-2709)
     },
   ];
   try {

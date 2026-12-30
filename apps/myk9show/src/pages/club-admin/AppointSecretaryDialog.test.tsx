@@ -30,7 +30,6 @@ describe('AppointSecretaryDialog', () => {
     const user = userEvent.setup();
     render(
       <AppointSecretaryDialog
-        directoryReady
         open
         onClose={() => {}}
         onAppoint={() => {}}
@@ -47,7 +46,6 @@ describe('AppointSecretaryDialog', () => {
   it('says membership is not required', async () => {
     render(
       <AppointSecretaryDialog
-        directoryReady
         open
         onClose={() => {}}
         onAppoint={() => {}}
@@ -65,7 +63,6 @@ describe('AppointSecretaryDialog', () => {
     const user = userEvent.setup();
     render(
       <AppointSecretaryDialog
-        directoryReady
         open
         onClose={() => {}}
         onAppoint={personId => appointed.push(personId)}
@@ -101,7 +98,6 @@ describe('AppointSecretaryDialog', () => {
     const user = userEvent.setup();
     render(
       <AppointSecretaryDialog
-        directoryReady
         open
         onClose={() => {}}
         onAppoint={() => {}}
@@ -128,7 +124,6 @@ describe('AppointSecretaryDialog', () => {
     const user = userEvent.setup();
     render(
       <AppointSecretaryDialog
-        directoryReady
         open
         onClose={() => {}}
         onAppoint={() => {}}
@@ -151,7 +146,6 @@ describe('AppointSecretaryDialog', () => {
     const user = userEvent.setup();
     render(
       <AppointSecretaryDialog
-        directoryReady
         open
         onClose={() => {}}
         onAppoint={() => {}}
@@ -164,7 +158,7 @@ describe('AppointSecretaryDialog', () => {
     await user.type(screen.getByLabelText('Person'), 'zzzz');
     expect(
       screen.getByText(
-        'No people found. Check the email on their myK9Show account, or ask them to sign up first.'
+        'No people found. Check the email on their myK9Show account and refresh the page. If they are still missing, ask them to sign up.'
       )
     ).toBeInTheDocument();
   });
@@ -174,7 +168,6 @@ describe('AppointSecretaryDialog', () => {
     const user = userEvent.setup();
     render(
       <AppointSecretaryDialog
-        directoryReady
         open
         onClose={() => {}}
         onAppoint={personId => appointed.push(personId)}
@@ -197,7 +190,6 @@ describe('AppointSecretaryDialog before a search (MYK9-1983)', () => {
     const user = userEvent.setup();
     render(
       <AppointSecretaryDialog
-        directoryReady
         open
         onClose={() => {}}
         onAppoint={() => {}}
@@ -224,7 +216,6 @@ describe('AppointSecretaryDialog title', () => {
   it('is titled "Appoint show secretary"', () => {
     render(
       <AppointSecretaryDialog
-        directoryReady
         open
         onClose={() => {}}
         onAppoint={() => {}}
@@ -244,7 +235,6 @@ describe('AppointSecretaryDialog selection', () => {
     const user = userEvent.setup();
     render(
       <AppointSecretaryDialog
-        directoryReady
         open
         onClose={() => {}}
         onAppoint={personId => appointed.push(personId)}

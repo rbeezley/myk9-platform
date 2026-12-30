@@ -35,7 +35,7 @@ import { useClubMembershipRequests } from './useClubMembershipRequests';
 
 export function useClubMembersManager(clubId: string) {
   const queryClient = useQueryClient();
-  const { people, loadUsers, isLoading: peopleLoading, directoryIncomplete } = useUserStore();
+  const { people, loadUsers, isLoading: peopleLoading } = useUserStore();
 
   // URL-backed so a refresh or shared link keeps the same result set (docs/plan-list-toolkit.md).
   const [searchParams, setSearchParams] = useSearchParams();
@@ -375,7 +375,6 @@ export function useClubMembersManager(clubId: string) {
 
   return {
     people,
-    directoryReady: !peopleLoading && !directoryIncomplete,
     searchQuery,
     setSearchQuery,
     showAddMember,

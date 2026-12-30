@@ -1,4 +1,4 @@
--- MYK9-3746 (migration 20261229234700): a late payment revives an expired wait-list offer only
+-- MYK9-3746 (migration 20261230021700): a late payment revives an expired wait-list offer only
 -- while the spot is still free, decided by revive_expired_waitlist_claim.
 --
 --   R1  Offer ran out, spot free: entry confirmed + paid, offer row 'accepted'.

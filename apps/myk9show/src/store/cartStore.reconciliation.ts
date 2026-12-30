@@ -5,7 +5,6 @@ import {
   getClassReEntryBlock,
   strongestClassReEntryBlock,
 } from '@/services/entryDisplay/classReEntry';
-import { entryHoldsDogInClass } from '@/utils/changeClassTargets';
 import { dropItemsInClosedClasses, type ClosedClassDropResult } from './cartStore.classClosure';
 import { RECOVERABLE_ENTRY_STATUSES } from './cartStore.recovery';
 import type { CartItemWithDetails, DroppedCartItem } from './cartStore.types';
@@ -49,21 +48,11 @@ function dropReasonForNamedLine(entry: ExistingEntryCartMatch | undefined): stri
 }
 
 /**
- * A new line names no entry, so the dog's rows in the class decide. Live rows
- * come first, ended ones only with none: a row awaiting payment keeps the line.
- * Otherwise the re-entry rule the wizard's class step reads, so a class the step
- * offers is never one removed here.
+ * A new line names no entry and would create one at checkout, so no unpaid row
+ * excuses it. It follows the re-entry rule the wizard's class step reads, so a
+ * class the step offers is never one removed here.
  */
 function dropReasonForNewLine(matches: readonly ExistingEntryCartMatch[]): string | null {
-  const live = matches.filter(entryHoldsDogInClass);
-  const awaiting = (live.length ? live : matches).some(
-    entry =>
-      entry.payment_status === 'pending' &&
-      entry.entry_status !== 'not_accepted' &&
-      entry.entry_status !== 'promotion-expired'
-  );
-  if (awaiting) return null;
-
   const block = strongestClassReEntryBlock(
     matches.map(entry => getClassReEntryBlock(entry.entry_status, entry.check_in_status))
   );

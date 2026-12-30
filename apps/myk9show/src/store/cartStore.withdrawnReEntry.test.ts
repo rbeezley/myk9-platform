@@ -95,7 +95,7 @@ describe('withdrawn re-entry in the cart (MYK9-982)', () => {
     ]);
   });
 
-  it('says "Already entered" for a live paid entry, and still keeps an unpaid one', async () => {
+  it('says "Already entered" for a live paid entry, and keeps the unpaid entry\'s own line', async () => {
     seed([entryRow({ entry_status: 'confirmed', payment_status: 'paid' })]);
     await useCartStore.getState().loadActiveCart('exhibitor-1');
     expect(useCartStore.getState().droppedClosedClassItems.map(i => i.reason)).toEqual([
@@ -104,17 +104,19 @@ describe('withdrawn re-entry in the cart (MYK9-982)', () => {
 
     resetEnsureCartInFlight();
     useCartStore.getState().reset();
-    seed([entryRow({ entry_status: 'pending', payment_status: 'pending' })]);
+    seed([entryRow({ id: 'entry-1', entry_status: 'pending', payment_status: 'pending' })]);
+    holder.db.items[0]!.entry_id = 'entry-1';
     const cart = await useCartStore.getState().loadActiveCart('exhibitor-1');
     expect(cart?.items.map(item => item.id)).toEqual(['item-withdrawn', 'item-open']);
   });
 
   // Every status findRecoverableEntries treats as a payment source (all with
-  // payment_status 'pending'), plus the withdrawn row origin/main also kept.
-  it.each(['moved', 'confirmed', 'pending', 'submitted', 'pending-payment', 'withdrawn'])(
+  // payment_status 'pending').
+  it.each(['moved', 'confirmed', 'pending', 'submitted', 'pending-payment'])(
     'keeps the Finish Payment line for an unpaid %s entry',
     async status => {
-      seed([entryRow({ entry_status: status, payment_status: 'pending' })]);
+      seed([entryRow({ id: 'entry-1', entry_status: status, payment_status: 'pending' })]);
+      holder.db.items[0]!.entry_id = 'entry-1';
 
       const cart = await useCartStore.getState().loadActiveCart('exhibitor-1');
 
@@ -185,4 +187,14 @@ describe('withdrawn re-entry in the cart (MYK9-982)', () => {
       'This entry is no longer awaiting payment',
     ]);
   });
+
+  // A new line would create a second entry at checkout, so an unpaid one blocks it.
+  it.each(['pending', 'confirmed', 'moved'])(
+    'drops a new line when the dog has an unpaid %s entry there',
+    async status => {
+      seed([entryRow({ entry_status: status, payment_status: 'pending' })]);
+      const cart = await useCartStore.getState().loadActiveCart('exhibitor-1');
+      expect(cart?.items.map(item => item.id)).toEqual(['item-open']);
+    }
+  );
 });

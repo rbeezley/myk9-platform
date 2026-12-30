@@ -183,6 +183,9 @@ const hydratedItem = {
   handler: null,
 };
 
+// A recovered line carries the entry it pays.
+const recoveredItem = { ...hydratedItem, entry_id: 'entry-1' };
+
 const paidEntryCartItem = {
   ...hydratedItem,
   id: 'item-paid',
@@ -376,7 +379,7 @@ describe('cartStore payment recovery', () => {
 
           if (call.table === 'entry_cart_items') {
             itemLoadCount += 1;
-            return { data: itemLoadCount === 1 ? [] : [hydratedItem], error: null };
+            return { data: itemLoadCount === 1 ? [] : [recoveredItem], error: null };
           }
 
           if (call.table === 'exhibitor_profiles') {
@@ -399,6 +402,7 @@ describe('cartStore payment recovery', () => {
                   jump_height: '16',
                   special_requests: null,
                   payment_status: 'pending',
+                  entry_status: 'confirmed',
                 },
               ],
               error: null,
@@ -555,13 +559,15 @@ describe('cartStore payment recovery', () => {
           }
 
           if (call.table === 'entry_cart_items') {
-            return { data: [pendingEntryCartItem], error: null };
+            return { data: [{ ...pendingEntryCartItem, entry_id: 'entry-pending' }], error: null };
           }
 
           if (call.table === 'entries') {
             return {
               data: [
                 {
+                  id: 'entry-pending',
+                  entry_status: 'pending',
                   dog_id: 'dog-pending',
                   class_id: 'class-pending',
                   payment_status: 'pending',
@@ -629,7 +635,7 @@ describe('cartStore payment recovery', () => {
 
           if (call.table === 'entry_cart_items') {
             itemLoadCount += 1;
-            return { data: itemLoadCount === 1 ? [] : [hydratedItem], error: null };
+            return { data: itemLoadCount === 1 ? [] : [recoveredItem], error: null };
           }
 
           if (call.table === 'exhibitor_profiles') {
@@ -652,6 +658,7 @@ describe('cartStore payment recovery', () => {
                   jump_height: '16',
                   special_requests: null,
                   payment_status: 'pending',
+                  entry_status: 'confirmed',
                 },
               ],
               error: null,

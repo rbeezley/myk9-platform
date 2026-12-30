@@ -74,6 +74,8 @@ export interface ResultChoiceChipsProps {
   sportType?: ScoresheetSportType;
   level?: string;
   hideFaults?: boolean;
+  /** A sheet's own over-the-limit sentence, when it counts past the limit (ASCA). */
+  faultLimitProblem?: string | null;
   className?: string;
 }
 
@@ -91,10 +93,14 @@ export const ResultChoiceChips: React.FC<ResultChoiceChipsProps> = ({
   sportType,
   level,
   hideFaults = false,
+  faultLimitProblem,
   className,
 }) => {
-  const nqReasons = nqReasonsFor(sportType);
-  const excusedReasons = excusedReasonsFor(sportType);
+  // A saved reason that is not in the list still shows as chosen (MYK9-2008).
+  const withSaved = (list: readonly string[], reason?: string) =>
+    reason && !list.includes(reason) ? [reason, ...list] : list;
+  const nqReasons = withSaved(nqReasonsFor(sportType), nqReason);
+  const excusedReasons = withSaved(excusedReasonsFor(sportType), excusedReason);
   const maxFaults = getMaxFaults(sportType, level);
   // The counter counts past the limit; the sentence says why a Qualified cannot be saved.
   const faultProblem = qualifiedFaultProblem(faultCount, faultLimitFor(sportType, level));
@@ -126,7 +132,8 @@ export const ResultChoiceChips: React.FC<ResultChoiceChipsProps> = ({
           onChange={onFaultCountChange}
           max={maxFaults === Infinity ? undefined : maxFaults}
           maxNote={`At maximum faults for ${level} level`}
-          limitProblem={faultProblem}
+          limitProblem={faultLimitProblem ?? faultProblem}
+          testIds={{ decrement: 'fault-decrement', increment: 'fault-increment' }}
         />
       )}
 
@@ -137,6 +144,7 @@ export const ResultChoiceChips: React.FC<ResultChoiceChipsProps> = ({
             {nqReasons.map(reason => (
               <button
                 key={reason}
+                aria-pressed={nqReason === reason}
                 className={cn(
                   reasonChipBase,
                   nqReason === reason
@@ -162,6 +170,7 @@ export const ResultChoiceChips: React.FC<ResultChoiceChipsProps> = ({
             {excusedReasons.map(reason => (
               <button
                 key={reason}
+                aria-pressed={excusedReason === reason}
                 className={cn(
                   reasonChipBase,
                   excusedReason === reason

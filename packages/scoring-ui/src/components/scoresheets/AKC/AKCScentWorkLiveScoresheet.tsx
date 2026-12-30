@@ -2,7 +2,7 @@
  * AKC Scent Work Live Scoresheet (Judge View)
  *
  * Touch-friendly in-ring scoresheet with stopwatch timer,
- * countdown ring, and large result chips.
+ * countdown bar, and large result chips.
  *
  * Uses useScoresheetScoring for state and useStopwatch for timer.
  */
@@ -19,7 +19,7 @@ import { RecordAreaTimeButton } from '../../RecordAreaTimeButton';
 import { formatScoresheetSubtitle } from '../../../utils/scoresheetSubtitle';
 import { useStopwatch } from '../../../hooks/useStopwatch';
 import { StopwatchTime } from '../../StopwatchTime';
-import { remainingColor } from '../../MaxTimeRing';
+import { TimerClock, TimerCountdownBar, TimerWarningBanner } from '../../CountdownTimerParts';
 import { useScoresheetScoring } from '../../../hooks/useScoresheetScoring';
 import { useScoresheetLeave } from '../../../hooks/useScoresheetLeave';
 import { useTimedArea } from '../../../hooks/useTimedArea';
@@ -136,7 +136,6 @@ export const AKCScentWorkLiveScoresheet: React.FC<LiveScoresheetProps> = ({
 
   // Timer visuals
   const warningMessage = stopwatch.getWarningMessage();
-  const maxTimeMs = stopwatch.getMaxTimeMs();
 
   const headerTitle = buildHeaderTitle(classInfo);
 
@@ -176,42 +175,13 @@ export const AKCScentWorkLiveScoresheet: React.FC<LiveScoresheetProps> = ({
         {/* Timer: neutral surface; the Start button carries the accent. */}
         <ScoresheetTimerCard
           recovery={stopwatch.recovery}
-          clock={
-            <span
-              className={cn(
-                'transition-colors duration-300',
-                stopwatch.shouldShow30SecondWarning() && 'text-amber-500',
-                stopwatch.isTimeExpired() && 'text-red-500 animate-pulse'
-              )}
-            >
-              <StopwatchTime stopwatch={stopwatch} />
-            </span>
-          }
+          clock={<TimerClock stopwatch={stopwatch} />}
           limit={
             <StopwatchTime stopwatch={stopwatch}>
               {elapsedMs => timerLimitLine(elapsedMs, areaMaxSeconds, stopwatch.getRemainingTime())}
             </StopwatchTime>
           }
-          progress={
-            maxTimeMs > 0 && (
-              <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-muted">
-                <StopwatchTime stopwatch={stopwatch}>
-                  {elapsedMs => {
-                    const remainingMs = Math.max(0, maxTimeMs - elapsedMs);
-                    return (
-                      <div
-                        className="h-full rounded-full transition-all duration-300 ease-linear"
-                        style={{
-                          width: `${(remainingMs / maxTimeMs) * 100}%`,
-                          backgroundColor: remainingColor(remainingMs),
-                        }}
-                      />
-                    );
-                  }}
-                </StopwatchTime>
-              </div>
-            )
-          }
+          progress={<TimerCountdownBar stopwatch={stopwatch} />}
         >
           {stopwatch.isRunning ? (
             <Button
@@ -245,19 +215,7 @@ export const AKCScentWorkLiveScoresheet: React.FC<LiveScoresheetProps> = ({
           />
         </ScoresheetTimerCard>
 
-        {/* Warning */}
-        {warningMessage && (
-          <div
-            className={cn(
-              'rounded-lg border px-3 py-2 text-center text-sm font-semibold',
-              warningMessage === 'Time Expired'
-                ? 'border-red-500 bg-red-500/10 text-red-600'
-                : 'border-amber-400 bg-amber-400/10 text-amber-500'
-            )}
-          >
-            {warningMessage}
-          </div>
-        )}
+        <TimerWarningBanner message={warningMessage} />
 
         {/* Typed time, one row per area: the manual path stays one tap away. */}
         {scoring.areas.map((searchArea, index) => (

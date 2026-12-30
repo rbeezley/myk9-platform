@@ -11,7 +11,7 @@ export interface ResultReasonSelectProps {
 }
 
 /**
- * The NQ or Excused reason picker on the UKC and ASCA sheets (MYK9-2008). A
+ * The NQ or Excused reason picker on the UKC sheets (MYK9-2008). A
  * reason that is not in the registry's list (a saved score, an older device) is
  * still shown as chosen, so opening the picker never swaps it for the first entry.
  */

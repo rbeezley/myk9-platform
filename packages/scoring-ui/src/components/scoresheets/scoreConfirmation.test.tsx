@@ -181,8 +181,11 @@ describe.each(sports)('$name: Score Confirmation read-back', sport => {
   if (sport.excusedReason) {
     it('shows the Excused reason, in words', () => {
       openConfirmation(sport, 'EX');
-      if (sport.name === 'ASCA Scent Detection' || sport.name === 'UKC Nosework') {
-        // UKC and ASCA start an Excused with no reason chosen (MYK9-2008).
+      // UKC and ASCA start an Excused with no reason chosen (MYK9-2008).
+      if (sport.name === 'ASCA Scent Detection') {
+        fireEvent.click(screen.getByRole('button', { name: 'Poor Sportsmanship' }));
+      }
+      if (sport.name === 'UKC Nosework') {
         fireEvent.change(screen.getByTestId('ex-reason-select'), {
           target: { value: 'Poor Sportsmanship' },
         });

@@ -33,6 +33,7 @@ import { usePanelValidationNavigation } from './usePanelValidationNavigation';
 import { ClubNumbersCard } from './ClubEditPanel/ClubNumbersCard';
 import type { ClubNumbersDraft } from './ClubEditPanel/useClubNumbersDraft';
 import { useClubPanelSave } from './ClubEditPanel/useClubPanelSave';
+import { useClubSectionDrafts, type ClubSectionDrafts } from './ClubEditPanel/useClubSectionDrafts';
 import { usePhotoPick } from '@/hooks/usePhotoPick';
 
 const VenueProfilesSection = onDemandOnline('VenueProfilesSection', () =>
@@ -42,16 +43,16 @@ const VenueProfilesSection = onDemandOnline('VenueProfilesSection', () =>
 /** Venues lead when they are what was asked for, so nobody scrolls past the templates. */
 function PremiumTabSections({
   clubId,
-  onClose,
   venuesFirst,
+  drafts,
 }: {
   clubId: string;
-  onClose: (() => void) | undefined;
   venuesFirst: boolean;
+  drafts: ClubSectionDrafts;
 }) {
   const sections = [
-    <PremiumTemplatesTab key="templates" clubId={clubId} onClose={onClose} />,
-    <VenueProfilesSection key="venues" clubId={clubId} />,
+    <PremiumTemplatesTab key="templates" clubId={clubId} onDirtyChange={drafts.setTemplate} />,
+    <VenueProfilesSection key="venues" clubId={clubId} onDirtyChange={drafts.setVenue} />,
   ];
   return <>{venuesFirst ? sections.reverse() : sections}</>;
 }
@@ -77,13 +78,18 @@ interface ClubEditPanelProps {
 const ClubEditForm: React.FC<{
   clubId: string;
   mode: 'create' | 'edit';
-  onClose?: () => void;
   activeTab: ClubTabValue;
   onTabChange: (tab: ClubTabValue) => void;
   numbers: ClubNumbersDraft;
   openOnVenues: boolean;
-}> = ({ clubId, mode, onClose, activeTab, onTabChange, numbers, openOnVenues }) => {
+  drafts: ClubSectionDrafts;
+}> = ({ clubId, mode, activeTab, onTabChange, numbers, openOnVenues, drafts }) => {
   const { data, form, requestTab } = useEditPanel<ClubEditFormData>();
+
+  // MYK9-3740: a visited section stays mounted so its own unsaved typing survives a tab change.
+  // Premium waits for its first visit so opening the panel does not download it.
+  const [premiumVisited, setPremiumVisited] = useState(activeTab === 'premium');
+  if (activeTab === 'premium' && !premiumVisited) setPremiumVisited(true);
 
   // Photo dialog state
   const [isPhotoModalOpen, setIsPhotoModalOpen] = useState(false);
@@ -180,6 +186,7 @@ const ClubEditForm: React.FC<{
         {/* Basic Information Tab */}
         <TabsContent
           value="basic"
+          keepMounted
           className="space-y-6 animate-in slide-in-from-bottom-2 duration-300 ease-out"
         >
           <Card className="transition-all duration-200 hover:shadow-md hover:shadow-primary/5">
@@ -278,7 +285,9 @@ const ClubEditForm: React.FC<{
             least of all mid-wizard, where the club exists only to hang a show
             on (MYK9-454).
           */}
-          {mode === 'edit' && <WithdrawalPolicyCard scope="club" entityId={clubId} />}
+          {mode === 'edit' && (
+            <WithdrawalPolicyCard scope="club" entityId={clubId} onDirtyChange={drafts.setPolicy} />
+          )}
         </TabsContent>
 
         {/* Contact Information Tab */}
@@ -292,6 +301,7 @@ const ClubEditForm: React.FC<{
         {/* Premium Templates Tab */}
         <TabsContent
           value="premium"
+          keepMounted={premiumVisited}
           className="animate-in slide-in-from-bottom-2 duration-300 ease-out"
         >
           {mode === 'create' ? (
@@ -301,7 +311,7 @@ const ClubEditForm: React.FC<{
               it has been created.
             </p>
           ) : (
-            <PremiumTabSections clubId={clubId} onClose={onClose} venuesFirst={openOnVenues} />
+            <PremiumTabSections clubId={clubId} venuesFirst={openOnVenues} drafts={drafts} />
           )}
         </TabsContent>
       </Tabs>
@@ -371,6 +381,8 @@ const ClubEditPanelSession: React.FC<ClubEditPanelProps> = ({
     setActiveTab,
   });
 
+  const drafts = useClubSectionDrafts();
+
   return (
     <EditPanelWrapper<ClubEditFormData>
       open={open}
@@ -388,7 +400,8 @@ const ClubEditPanelSession: React.FC<ClubEditPanelProps> = ({
       onDataChange={handleDataChange}
       enableAutoSave={enableAutoSave}
       forceHasChanges={numbers.dirty}
-      hasUntrackedInput={numbers.dirty}
+      hasUntrackedInput={numbers.dirty || drafts.any}
+      {...(drafts.saveBlockedReason && { saveBlockedReason: drafts.saveBlockedReason })}
       saveLabel={mode === 'create' ? 'Add Club' : 'Save Changes'}
       cancelLabel="Cancel"
       onDelete={mode === 'edit' ? onDelete : undefined}
@@ -408,11 +421,11 @@ const ClubEditPanelSession: React.FC<ClubEditPanelProps> = ({
       <ClubEditForm
         clubId={clubId}
         mode={mode}
-        onClose={onClose}
         activeTab={activeTab}
         onTabChange={setActiveTab}
         numbers={numbers}
         openOnVenues={openOnVenues}
+        drafts={drafts}
       />
     </EditPanelWrapper>
   );

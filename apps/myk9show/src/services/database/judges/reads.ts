@@ -166,7 +166,7 @@ export async function getJudgeQualificationsByJudgeId(
   judgeId: string,
   filters?: JudgeQualificationFilters
 ): Promise<JudgeQualification[]> {
-  let query = qualificationsTable().select('*').eq('person_id', judgeId);
+  let query = qualificationsTable().select('*, added_by_me').eq('person_id', judgeId);
 
   // Apply filters
   if (filters?.organization) {

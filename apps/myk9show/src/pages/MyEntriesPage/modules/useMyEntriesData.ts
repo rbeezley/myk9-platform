@@ -39,6 +39,7 @@ import {
   type EntryBalanceRawRow,
   type EntryBalanceSummary,
 } from '@/features/payments/entryBalanceSummary';
+import { formDueByEntryId, type FormDueShare } from '@/features/payments/formDue';
 import { isShowClosedOut } from '@/features/show-workbench/showCloseOutShow';
 import { resolveTrialTimezone, type EntryRowTrial } from './entryRowTrial';
 import { getEntryWindowTimezone } from '@/utils/entryWindowDate';
@@ -128,6 +129,8 @@ type OwnEntryResultRow = Record<string, unknown> & {
   deleted_at?: string | null;
   refund_amount?: number | null;
   refunded_at?: string | null;
+  /** Not a column: the row's share of a part-paid form's balance (MYK9-3760). */
+  form_due?: FormDueShare | undefined;
   /** Present on BOTH read paths (USER_ENTRIES_SELECT and the replication mapper). */
   show_id?: string | null;
 };
@@ -355,6 +358,7 @@ export function useMyEntriesData({
         paymentStatus: rowPaymentStatus,
         rawPaymentStatus: rawEntryPaymentStatus,
         paymentMethod: rowPaymentMethod,
+        formDue: entry.form_due,
         // Read the persisted check-in status instead of hardcoding undefined,
         // or the card always shows "Not Checked In" even after a check-in.
         checkInStatus: normalizeCheckInStatus(entry.check_in_status),
@@ -503,20 +507,23 @@ export function useMyEntriesData({
       }
 
       const allRows = data as OwnEntryResultRow[];
+      const balanceSources = allRows.map(row =>
+        mapEntryRowToBalanceSource(row as EntryBalanceRawRow)
+      );
+      const formDues = formDueByEntryId(balanceSources);
       const rawRows = allRows.filter(shouldRenderOwnEntry);
-      const userEntries = groupEntriesByOrder(rawRows.map(entry => transformEntry(entry)));
+      const userEntries = groupEntriesByOrder(
+        rawRows.map(entry =>
+          transformEntry({ ...entry, form_due: formDues.get(entry.id as string) })
+        )
+      );
       setEntries(userEntries);
       setSource(rowSource);
       // Money math runs on the same raw, ungrouped rows My Payments uses —
       // see the `balanceSummary` doc comment above — and through the same one
       // gate, so an unconfirmed read yields `kind: 'unknown'` here exactly as
       // it does on My Payments.
-      setBalanceSummary(
-        summarizeEntryBalancesFromSource(
-          allRows.map(row => mapEntryRowToBalanceSource(row as EntryBalanceRawRow)),
-          rowSource
-        )
-      );
+      setBalanceSummary(summarizeEntryBalancesFromSource(balanceSources, rowSource));
       loadedIdentityRef.current = identity;
       setIsError(false);
       recordOutcomeRef.current(rowSource);

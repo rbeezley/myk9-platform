@@ -14,6 +14,7 @@ import type { Club } from '@/types/club-types';
 import type { JudgeDetailsMap, ShowStatus } from './show-creation-wizard-types';
 import { buildCreateShowPayload } from './buildCreateShowPayload';
 import { buildRuleMap } from './buildRuleMap';
+import { normalizeWizardClassSelections } from './classConfigurationValidation';
 import { formatClubAddress } from '@/utils/clubAddress';
 import { resolvePremiumStyle } from '@/types/premium-types';
 import { friendlyDbError } from '@/utils/friendlyDbError';
@@ -57,7 +58,7 @@ export async function saveShowAtomicOnline(
 ): Promise<SaveShowAtomicOnlineResult> {
   const { show, trials, trialView, judgeDetails, clubs, status, queryClient, triggerSync } = args;
 
-  const ruleMap = await buildRuleMap(trials.flatMap(t => t.classes.map(c => c.templateId)));
+  const ruleMap = await buildRuleMap(normalizeWizardClassSelections(show.organization, trials));
 
   const { rpcInput, localEntities, showId } = buildCreateShowPayload(
     show,

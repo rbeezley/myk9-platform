@@ -46,6 +46,8 @@ export interface ShowMapNode {
   count?: number | undefined;
   status?: ShowMapDisplayStatus | undefined;
   wrapUpStatus?: ShowMapDisplayStatus | undefined;
+  /** MYK9-3738: class nodes only; see `isResultsCloseoutDone`. */
+  resultsCloseoutDone?: boolean | undefined;
   checkInStatus?: ShowMapDisplayStatus | undefined;
   progress?: ShowMapProgress | undefined;
   attentionCount?: number | undefined;
@@ -139,6 +141,8 @@ export interface ShowMapClassInput {
   judgeSignedOffAt?: string | null | undefined;
   /** `classes.results_released_at`: when the class was posted (MYK9-2763). */
   resultsReleasedAt?: string | null | undefined;
+  /** `classes.results_verified_at`: the check against the paper; the server clears it on a change. */
+  resultsVerifiedAt?: string | null | undefined;
   /** `classes.scores_on_paper` (MYK9-1969): true = paper, false = phone, null = follows the show. */
   scoresOnPaper?: boolean | null | undefined;
   time?: string | undefined;

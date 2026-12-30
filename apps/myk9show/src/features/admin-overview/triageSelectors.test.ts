@@ -412,7 +412,7 @@ describe('deriveTriage alert targets', () => {
     const items = deriveTriage([], [refundAlert()], NOW, {
       openRefundIds: { ids: new Set<string>(), readAt: NOW },
     });
-    expect(targetOf(items, 'alert:refund-alert')).toBe('/admin/health');
+    expect(targetOf(items, 'alert:refund-alert')).toBe('/admin/health?alert=refund-alert');
   });
 
   it('opens the block for a payout approval reminder', () => {
@@ -460,6 +460,6 @@ describe('deriveTriage alert targets', () => {
     const items = deriveTriage([], [alert()], NOW, {
       openRefundIds: { ids: new Set(['rr-1']), readAt: NOW },
     });
-    expect(targetOf(items, 'alert:a1')).toBe('/admin/health');
+    expect(targetOf(items, 'alert:a1')).toBe('/admin/health?alert=a1');
   });
 });

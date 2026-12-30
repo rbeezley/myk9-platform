@@ -217,8 +217,7 @@ describe('cleanServerVersions (MYK9-1633)', () => {
       't',
       { log: () => {}, warn: () => {}, error: () => {} } as never,
       () => Promise.reject(new Error('IndexedDB unavailable')),
-      () => {},
-      async () => 0
+      () => {}
     );
 
     await expect(batch.cleanServerVersions(['e1'])).resolves.toEqual(new Map());

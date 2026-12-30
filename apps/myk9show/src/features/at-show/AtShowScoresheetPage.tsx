@@ -43,6 +43,7 @@ import { CANCELLED_CLASS_MESSAGE } from './cancelledClassGuard';
 import { HeldEntryNotice } from './HeldEntryNotice';
 import { ScoreSubmitErrorBanner } from './ScoreSubmitErrorBanner';
 import { useRingsideEffectiveRole } from './useRingsideEffectiveRole';
+import { UserRole } from '@/types/auth-types';
 import { useJudgeAssignedToClass } from './useJudgeAssignedToClass';
 import { AtShowScoresheetIdentityUnavailable } from './AtShowScoresheetIdentityUnavailable';
 import { AtShowScoresheetUnassigned } from './AtShowScoresheetUnassigned';
@@ -84,7 +85,8 @@ export const AtShowScoresheetPage: React.FC = () => {
   // model gives stewards `canScore: false`. Derive the effective ringside role
   // the same way the EntryList shims do — account RBAC, overridden by a Phase 1c
   // show-scoped passcode grant.
-  const { hasPermission, showRole } = useRingsideEffectiveRole(showId);
+  const { hasPermission, showRole, isManager, holdsJudgeRole, resolving } =
+    useRingsideEffectiveRole(showId);
   const { user } = useAuthContext();
   const isAnonymous = user?.is_anonymous === true;
   // MYK9-82: `ringside_update_entry()` authorizes a signed-in judge ACCOUNT only
@@ -96,11 +98,30 @@ export const AtShowScoresheetPage: React.FC = () => {
   // Called unconditionally (hooks can't follow the early return below); it
   // self-resolves 'not-applicable' for every session this doesn't concern
   // (anonymous passcode sessions, manager accounts, stewards, exhibitors).
-  const assignmentCheck = useJudgeAssignedToClass({ showRole, isAnonymous, classId });
+  // A judge account that does not manage THIS show is checked, whatever it holds elsewhere.
+  const assignmentCheck = useJudgeAssignedToClass({
+    showRole: !isManager && holdsJudgeRole ? UserRole.JUDGE : showRole,
+    isAnonymous,
+    classId,
+  });
 
   // Gate BEFORE mounting the scoring engine: an unauthorized role must never run
   // `useAtShowScoresheet` (whose Start marks the dog in-ring via `transitionToInRing`),
   // so the denial blocks every side effect, not just the final submit.
+  if (resolving || assignmentCheck.status === 'checking') {
+    return <AtShowScoresheetSkeleton />;
+  }
+
+  if (assignmentCheck.status === 'identity-unavailable') {
+    return (
+      <AtShowScoresheetIdentityUnavailable onRetry={assignmentCheck.retry} onBack={handleBack} />
+    );
+  }
+
+  if (assignmentCheck.status === 'unassigned') {
+    return <AtShowScoresheetUnassigned onBack={handleBack} />;
+  }
+
   if (!hasPermission('canScore')) {
     return (
       <main className="ringside-root container max-w-2xl mx-auto px-4 py-6">
@@ -115,20 +136,6 @@ export const AtShowScoresheetPage: React.FC = () => {
         </div>
       </main>
     );
-  }
-
-  if (assignmentCheck.status === 'checking') {
-    return <AtShowScoresheetSkeleton />;
-  }
-
-  if (assignmentCheck.status === 'identity-unavailable') {
-    return (
-      <AtShowScoresheetIdentityUnavailable onRetry={assignmentCheck.retry} onBack={handleBack} />
-    );
-  }
-
-  if (assignmentCheck.status === 'unassigned') {
-    return <AtShowScoresheetUnassigned onBack={handleBack} />;
   }
 
   return (

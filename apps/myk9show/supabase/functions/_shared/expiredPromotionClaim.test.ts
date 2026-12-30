@@ -25,7 +25,7 @@ describe('decideExpiredPromotionClaim', () => {
     }
   });
 
-  it("leaves an exhibitor's decline exactly as today (revives unless a replacement offer exists)", () => {
+  it('keeps the old rule for a row declined before MYK9-3739 (still promotion-expired)', () => {
     expect(
       decideExpiredPromotionClaim({ linkedOfferStatus: 'declined', replacementOffer: 'none' })
     ).toBe('revive');
@@ -56,8 +56,8 @@ describe('decideExpiredPromotionClaim', () => {
   });
 });
 
-describe('a late payment on a withdrawn offer goes to the refund queue', () => {
-  // The withdrawal ends the entry 'not_accepted' (MYK9-3736) and expires the payment link; a
+describe('a late payment on a withdrawn or declined offer goes to the refund queue', () => {
+  // Both end the entry 'not_accepted' (MYK9-3736, MYK9-3739) and expire the payment link; a
   // checkout that completes anyway finds the link 'expired', or still 'open' if it raced that step.
   it.each(['expired', 'open'])(
     'never stamps the entry and owes its fee back for approval (link %s)',

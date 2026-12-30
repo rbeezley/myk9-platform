@@ -3,7 +3,11 @@ import type { ReactNode } from 'react';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createTestQueryClient } from '@/test/utils/testUtils';
-import { replicatedShowsTable, replicatedTrialsTable } from '@/services/replication';
+import {
+  replicatedDogRegistrationsTable,
+  replicatedShowsTable,
+  replicatedTrialsTable,
+} from '@/services/replication';
 import { storeShowForms } from './officialFormStore';
 import { useOfflineReadiness } from './useOfflineReadiness';
 
@@ -42,6 +46,11 @@ const { tables, rbacCache, syncSpy, refreshSpy, authState, replicationState } = 
       signedInAs: 'user-1' as string | null,
       rows: [] as Array<{ id: string }>,
       pendingDeleteIds: new Set<string>(),
+    },
+    registrations: {
+      meta: null as unknown,
+      rows: [] as Array<{ id: string }>,
+      stampedBy: 'user-1',
     },
     shows: { row: null as { id: string; clubId?: string } | null },
     judgeAssignments: {
@@ -99,6 +108,19 @@ vi.mock('@/services/replication', () => ({
     getEntriesByShow: vi.fn(async () => tables.entries.rows),
     updateSyncMetadata: vi.fn(async () => {}),
     pendingDeletes: { coveredIds: vi.fn(async () => tables.entries.pendingDeleteIds) },
+  },
+  replicatedDogRegistrationsTable: {
+    sync: vi.fn(async () => ({ success: true })),
+    getSyncMetadata: vi.fn(async () =>
+      tables.registrations.meta
+        ? {
+            ...(tables.registrations.meta as object),
+            syncedByAuthUserId: tables.registrations.stampedBy,
+          }
+        : null
+    ),
+    getCurrentAuthUserId: vi.fn(async () => 'user-1'),
+    getAllOrThrow: vi.fn(async () => tables.registrations.rows),
   },
   replicatedShowsTable: {
     getShowById: vi.fn(async () => tables.shows.row),
@@ -188,6 +210,8 @@ function primeAllSignals() {
   tables.classes.rowsByTrial.set('trial-2', rows(1));
   tables.entries.meta = meta(5_000, 3);
   tables.entries.rows = rows(3) as Array<{ id: string }>;
+  tables.registrations.meta = meta(6_000, 2);
+  tables.registrations.rows = rows(2);
 }
 
 describe('useOfflineReadiness', () => {
@@ -208,6 +232,9 @@ describe('useOfflineReadiness', () => {
     tables.entries.rows = [];
     tables.entries.pendingDeleteIds = new Set();
     tables.shows.row = null;
+    tables.registrations.meta = null;
+    tables.registrations.rows = [];
+    tables.registrations.stampedBy = 'user-1';
     tables.judgeAssignments.rows = [];
     tables.judgeAssignments.meta = null;
     tables.judgeAssignments.readFails = false;
@@ -231,6 +258,44 @@ describe('useOfflineReadiness', () => {
       expect(result.current.readiness?.ready).toBe(true);
     });
     expect(result.current.readiness?.asOf).toBe(1_000);
+  });
+
+  // MYK9-3762: the paper scoresheet refuses a class offline without these.
+  it.each([
+    ['never downloaded', null, 0],
+    ['only partly saved', meta(6_000, 2), 1],
+  ])('is not ready when the dog registrations were %s', async (_name, saved, count) => {
+    primeAllSignals();
+    tables.registrations.meta = saved;
+    tables.registrations.rows = rows(count);
+
+    const { result } = renderHook(() => useOfflineReadiness('show-1'));
+
+    await waitFor(() => {
+      expect(result.current.readiness?.missing).toEqual(['dog registrations']);
+    });
+  });
+
+  it("is not ready on another account's dog registrations", async () => {
+    primeAllSignals();
+    tables.registrations.stampedBy = 'user-other';
+
+    const { result } = renderHook(() => useOfflineReadiness('show-1'));
+
+    await waitFor(() => {
+      expect(result.current.readiness?.missing).toEqual(['dog registrations']);
+    });
+  });
+
+  it('downloads every dog registration when saving for show day', async () => {
+    primeAllSignals();
+    const { result } = renderHook(() => useOfflineReadiness('show-1'));
+
+    await act(() => result.current.prime());
+
+    expect(replicatedDogRegistrationsTable.sync).toHaveBeenCalledWith(undefined, {
+      forceFullSync: true,
+    });
   });
 
   it('is not ready for a show manager until the official forms are stored (MYK9-3534)', async () => {

@@ -305,10 +305,16 @@ export interface CartLineNames {
   class?: { name?: string | null } | null;
 }
 
-/** `hold_cart_spots`' reason for a line ASCA's Level C rule keeps out (MYK9-3686). */
-const ASCA_LEVEL_C_REASON = 'asca level c';
-const ASCA_LEVEL_C_RULE =
-  'ASCA does not allow a Level C class with another level in the same trial';
+/** `hold_cart_spots`' reasons for a line a sport's class rules keep out, and each rule in words. */
+const CLASS_RULES: Readonly<Record<string, string>> = {
+  // MYK9-3686
+  'asca level c': 'ASCA does not allow a Level C class with another level in the same trial',
+  // MYK9-3826
+  'ukc class rules': 'UKC does not allow some A and B section classes together in the same trial',
+};
+
+const classRuleOf = (line: RefusedCartLine): string | undefined =>
+  CLASS_RULES[line.denial_reason ?? ''];
 
 /**
  * What the exhibitor reads when Pay refuses a line. It names the
@@ -330,8 +336,9 @@ export function describeRefusedLines(
 
   if (named.length === 1) {
     const { dog, cls, line } = named[0]!;
-    if (line.denial_reason === ASCA_LEVEL_C_REASON) {
-      return `${ASCA_LEVEL_C_RULE}, so ${dog} can't be entered in ${cls} and nothing was charged. Remove ${dog} from ${cls} to continue.`;
+    const rule = classRuleOf(line);
+    if (rule) {
+      return `${rule}, so ${dog} can't be entered in ${cls} and nothing was charged. Remove ${dog} from ${cls} to continue.`;
     }
     if (line.denial_reason) {
       return `${capitalize(dog)} can't be entered in ${cls} online, so nothing was charged. Remove ${dog} from ${cls} to continue.`;
@@ -343,14 +350,15 @@ export function describeRefusedLines(
 
   const listOf = (some: typeof named) => some.map(({ dog, cls }) => `${dog} in ${cls}`).join(', ');
   const full = named.filter(({ line }) => !line.denial_reason);
-  const asca = named.filter(({ line }) => line.denial_reason === ASCA_LEVEL_C_REASON);
-  const other = named.filter(
-    ({ line }) => line.denial_reason && line.denial_reason !== ASCA_LEVEL_C_REASON
-  );
+  const ruled = Object.values(CLASS_RULES).map(rule => {
+    const out = named.filter(({ line }) => classRuleOf(line) === rule);
+    return out.length > 0 ? `${rule}, which rules out ${listOf(out)}.` : '';
+  });
+  const other = named.filter(({ line }) => line.denial_reason && !classRuleOf(line));
   if (full.length < named.length) {
     return [
       full.length > 0 ? `Spots just filled for ${listOf(full)}.` : '',
-      asca.length > 0 ? `${ASCA_LEVEL_C_RULE}, which rules out ${listOf(asca)}.` : '',
+      ...ruled,
       other.length > 0 ? `These can't be entered online: ${listOf(other)}.` : '',
       full.some(({ line }) => line.allow_waitlist)
         ? 'Nothing was charged. Your entry shows which can join a wait list; remove the others to continue.'

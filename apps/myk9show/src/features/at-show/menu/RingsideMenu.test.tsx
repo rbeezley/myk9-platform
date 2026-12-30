@@ -2,6 +2,7 @@ import { Settings } from 'lucide-react';
 import { Routes, Route, useLocation } from 'react-router-dom';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor, within } from '@/test/utils/testUtils';
+import { ScopeType, UserRole } from '@/types/auth-types';
 import { useNotificationStore } from '@/store/notificationStore';
 import { useAskQPanelStore } from '@/store/useAskQPanelStore';
 import { useRingsideReturnStore } from './ringsideReturnStore';
@@ -11,6 +12,7 @@ const mocks = vi.hoisted(() => ({
     hasRole: (_role: unknown): boolean => false,
     userWithRoles: null as unknown,
     isAdmin: false,
+    isSecretary: false,
     user: { id: 'u1', is_anonymous: false } as { id: string; is_anonymous: boolean } | null,
     signOut: vi.fn(),
     getUserRoles: (): string[] => [],
@@ -99,6 +101,7 @@ describe('RingsideMenu', () => {
     mocks.auth.hasRole = () => false;
     mocks.auth.userWithRoles = null;
     mocks.auth.isAdmin = false;
+    mocks.auth.isSecretary = false;
     mocks.auth.user = { id: 'u1', is_anonymous: false };
     mocks.auth.signOut.mockReset();
     unsent.scores = 0;
@@ -163,12 +166,19 @@ describe('RingsideMenu', () => {
       expect(useRingsideReturnStore.getState().target).toBeNull();
     });
 
-    it("goes to the show for staff of the show's club", async () => {
-      mocks.auth.isAdmin = true;
+    // A club grant, not site admin: proves the menu hands the show's own club to the gate.
+    it.each([
+      ['club-1', 'Back to Show', '/shows/show-1'],
+      ['club-2', 'Back to Ringside', '/at-show'],
+    ])('for a secretary of %s offers %s', async (clubId, name, path) => {
+      mocks.auth.isSecretary = true;
+      mocks.auth.userWithRoles = {
+        scopes: [{ scopeType: ScopeType.CLUB, scopeId: clubId, roleId: UserRole.SECRETARY }],
+      };
       const { user } = renderOn('entries');
       const nav = await openMenu(user);
-      await user.click(within(nav).getByRole('button', { name: 'Back to Show' }));
-      await waitFor(() => expect(screen.getByTestId('location').textContent).toBe('/shows/show-1'));
+      await user.click(await within(nav).findByRole('button', { name }));
+      await waitFor(() => expect(screen.getByTestId('location').textContent).toBe(path));
     });
   });
 

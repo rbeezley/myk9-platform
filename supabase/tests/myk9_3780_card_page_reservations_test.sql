@@ -139,6 +139,12 @@ SELECT pg_temp.expect_eq('E2 its original is the same class',
 SELECT pg_temp.expect_eq('E3 a class with no form', pg_temp.ask('931', ARRAY['e01'], 'cs_31'), 'reserved');
 SELECT pg_temp.expect_eq('E4 is held as well', pg_temp.ask('932', ARRAY['e01']), 'conflict cs_31');
 
+SELECT pg_temp.expect_eq('E5 the answer counts classes: three entries, two of them one class',
+  (public.reserve_card_page(pg_temp.id('941'), jsonb_build_array(
+     jsonb_build_object('entry_id', pg_temp.id('eb1'), 'amount_cents', 3000),
+     jsonb_build_object('entry_id', pg_temp.id('eb3'), 'amount_cents', 1500),
+     jsonb_build_object('entry_id', pg_temp.id('eb9'), 'amount_cents', 1500)), 'cs_21') ->> 'classes'), '2');
+
 -- F.
 SELECT pg_temp.expect_eq('F1 a reused page does not conflict with itself',
   pg_temp.ask('933', ARRAY['e01'], 'cs_31'), 'reserved');

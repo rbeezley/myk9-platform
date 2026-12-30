@@ -18,7 +18,10 @@ interface StripePage {
   id: string;
   status: string | null;
   payment_status?: string | null;
-  payment_intent?: string | { status?: string | null } | null;
+  payment_intent?:
+    | string
+    | { status?: string | null; latest_charge?: string | { refunded?: boolean } | null }
+    | null;
 }
 
 export interface CardPageDeps {
@@ -61,7 +64,7 @@ function unavailable(what: string, cause: unknown): CardPageRefusedError {
   return new CardPageRefusedError('unavailable');
 }
 
-/** `closed` once Stripe can take no payment on the page. */
+/** `closed` once Stripe can take no payment on the page, or gave all of it back. */
 async function closeAtStripe(
   sessions: CardPageDeps['sessions'],
   sessionId: string
@@ -69,16 +72,20 @@ async function closeAtStripe(
   for (let attempt = 0; attempt < 2; attempt += 1) {
     let page: StripePage;
     try {
-      page = await sessions.retrieve(sessionId, { expand: ['payment_intent'] });
+      page = await sessions.retrieve(sessionId, { expand: ['payment_intent.latest_charge'] });
     } catch (error) {
       if (errorCode(error) === 'resource_missing') return 'closed';
       throw unavailable(`could not read page ${sessionId}`, error);
     }
     if (page.status === 'expired') return 'closed';
     if (page.status === 'complete') {
-      const intent = typeof page.payment_intent === 'object' ? page.payment_intent?.status : null;
+      const intent = typeof page.payment_intent === 'object' ? page.payment_intent : null;
+      // A payment the webhook could not record is refunded by hand in Stripe, which leaves no
+      // order or refund request here. Without this the class could never be paid by card again.
+      const charge = intent?.latest_charge;
+      if (typeof charge === 'object' && charge?.refunded === true) return 'closed';
       // Complete but unpaid is a delayed method: it still counts until the bank refuses it.
-      const failed = intent === 'canceled' || intent === 'requires_payment_method';
+      const failed = intent?.status === 'canceled' || intent?.status === 'requires_payment_method';
       return page.payment_status !== 'paid' && failed ? 'closed' : 'paid';
     }
     if (page.status !== 'open') break;
@@ -110,12 +117,29 @@ async function closeOlderPage(deps: CardPageDeps, sessionId: string): Promise<vo
   if (freed.error) throw unavailable(`could not free ${sessionId}`, freed.error);
 }
 
+/**
+ * A page being handed out again may have been closed by a newer one since the caller read it.
+ * Checked before it closes anything and again once it holds the money: a newer page closes this
+ * one before it reserves, so a dead page can neither close its successor nor be handed out.
+ */
+async function requireStillOpen(deps: CardPageDeps, sessionId: string): Promise<void> {
+  let page: StripePage;
+  try {
+    page = await deps.sessions.retrieve(sessionId, { expand: [] });
+  } catch (error) {
+    throw unavailable(`could not read page ${sessionId}`, error);
+  }
+  if (page.status === 'open') return;
+  throw new CardPageRefusedError(page.status === 'complete' ? 'paid' : 'opening');
+}
+
+/** Answers how many classes were reserved. */
 async function reserve(
   deps: CardPageDeps,
   pageId: string,
   lines: readonly CardPageLine[],
   sessionId: string | null
-): Promise<void> {
+): Promise<number> {
   for (let round = 0; round < MAX_ROUNDS; round += 1) {
     const { data, error } = await deps.db.rpc('reserve_card_page', {
       p_page_id: pageId,
@@ -124,11 +148,12 @@ async function reserve(
     });
     if (error) throw unavailable('reserve_card_page failed', error);
     const outcome = data?.outcome;
-    if (outcome === 'reserved') return;
+    if (outcome === 'reserved' && typeof data.classes === 'number') return data.classes;
     if (outcome === 'over_due' || outcome === 'opening') throw new CardPageRefusedError(outcome);
     if (outcome !== 'conflict' || typeof data.session_id !== 'string') {
       throw unavailable('unexpected answer', data);
     }
+    if (sessionId) await requireStillOpen(deps, sessionId);
     await closeOlderPage(deps, data.session_id);
   }
   throw unavailable('too many open pages', `${MAX_ROUNDS} rounds`);
@@ -145,7 +170,7 @@ export async function openReservedCardPage<T extends { id: string }>(
 ): Promise<T> {
   if (lines.length === 0) return open();
   const pageId = crypto.randomUUID();
-  await reserve(deps, pageId, lines, null);
+  const classes = await reserve(deps, pageId, lines, null);
 
   let page: T;
   try {
@@ -161,8 +186,9 @@ export async function openReservedCardPage<T extends { id: string }>(
     .update({ stripe_checkout_session_id: page.id })
     .eq('page_id', pageId)
     .select('page_id');
-  if (tied.error || !tied.data?.length) {
-    // Untied, the page is not counted, so its URL must never leave this function.
+  if (tied.error || tied.data?.length !== classes) {
+    // The page is not counted for every class (another request may have dropped some of its
+    // lapsed rows), so its URL must never leave this function.
     try {
       await deps.sessions.expire(page.id);
     } catch (error) {
@@ -179,5 +205,7 @@ export async function reserveOpenCardPage(
   lines: readonly CardPageLine[],
   sessionId: string
 ): Promise<void> {
-  if (lines.length > 0) await reserve(deps, crypto.randomUUID(), lines, sessionId);
+  if (lines.length === 0) return;
+  await reserve(deps, crypto.randomUUID(), lines, sessionId);
+  await requireStillOpen(deps, sessionId);
 }

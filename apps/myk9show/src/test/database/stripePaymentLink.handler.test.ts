@@ -171,7 +171,8 @@ beforeEach(() => {
       : { data: { user: null }, error: { message: 'invalid JWT' } }
   );
   h.rpc.mockImplementation(async (fn: string) => ({
-    data: fn === 'reserve_card_page' ? { outcome: 'reserved' } : fn === 'is_show_secretary',
+    data:
+      fn === 'reserve_card_page' ? { outcome: 'reserved', classes: 1 } : fn === 'is_show_secretary',
     error: null,
   }));
   h.sessionsCreate.mockResolvedValue({ id: 'cs_test_1', url: 'https://checkout.stripe.test/cs_1' });
@@ -256,7 +257,7 @@ describe('stripe-payment-link caller authentication (MYK9-1394)', () => {
 
   it('lets an exhibitor with a JWT claim their own active waitlist offer', async () => {
     h.rpc.mockImplementation(async (fn: string) => ({
-      data: fn === 'reserve_card_page' ? { outcome: 'reserved' } : false,
+      data: fn === 'reserve_card_page' ? { outcome: 'reserved', classes: 1 } : false,
       error: null,
     }));
     h.tableResults.set('exhibitor_profiles', () => ({ data: { id: 'exhibitor-1' }, error: null }));
@@ -534,7 +535,10 @@ describe('stripe-payment-link charges only what the entry form still owes (MYK9-
 
     it('closes that page at Stripe before it makes the link', async () => {
       threeClassForm({});
-      reserveAnswers({ outcome: 'conflict', session_id: 'cs_cart' }, { outcome: 'reserved' });
+      reserveAnswers(
+        { outcome: 'conflict', session_id: 'cs_cart' },
+        { outcome: 'reserved', classes: 1 }
+      );
       h.sessionsRetrieve.mockResolvedValue({ id: 'cs_cart', status: 'open' });
 
       const res = await run(allThree());

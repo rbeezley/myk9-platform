@@ -6,7 +6,7 @@
 --   * the page's payment was recorded (its stripe_orders or refund_requests row exists), or
 --   * the edge function saw Stripe answer that the page can no longer be paid, and deleted it, or
 --   * the page never got a Stripe id within two minutes. Its URL was never handed out: the
---     function hands one out only after writing the id onto a reservation that still exists.
+--     function hands one out only after writing the id onto every row it reserved.
 --
 -- The caller closes a conflicting page at Stripe and asks again; the database never decides on
 -- its own clock that a page is closed. The rule for what a form owes is
@@ -46,7 +46,8 @@ create policy card_page_reservations_deny_all
 -- p_lines: [{"entry_id": uuid, "amount_cents": int}], service fee excluded.
 -- p_session_id: set when the page already exists (a cart page being reused).
 -- Answers {"outcome": ...}:
---   reserved  the page may be opened (or, with p_session_id, handed out again)
+--   reserved  the page may be opened (or, with p_session_id, handed out again); "classes" is
+--             how many rows it holds, all of which must still be there to be tied
 --   over_due  the form owes less than these lines, whatever else is open
 --   conflict  "session_id" can still collect this money: close it at Stripe, ask again
 --   opening   another request is opening a page for this money right now
@@ -171,7 +172,8 @@ begin
     (page_id, money_root_entry_id, amount_cents, stripe_checkout_session_id)
   select p_page_id, m.id, m.amount_cents, p_session_id
     from unnest(v_roots, v_amounts) as m(id, amount_cents);
-  return '{"outcome": "reserved"}'::jsonb;
+  return pg_catalog.jsonb_build_object(
+    'outcome', 'reserved', 'classes', pg_catalog.cardinality(v_roots));
 end;
 $$;
 

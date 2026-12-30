@@ -12,7 +12,7 @@ type Answer = { data?: unknown; error?: unknown };
 
 /** Records what the module asks, in order; each answer is set per test. */
 function world({
-  reserve = [{ data: { outcome: 'reserved' } }],
+  reserve = [{ data: { outcome: 'reserved', classes: 1 } }],
   tie = { data: [{ page_id: 'p' }] },
   free = {},
 }: { reserve?: Answer[]; tie?: Answer; free?: Answer } = {}) {
@@ -58,7 +58,7 @@ function world({
   return { deps, log, retrieve, expire, open, reserveArgs };
 }
 const conflict: Answer = { data: { outcome: 'conflict', session_id: 'cs_old' } };
-const reserved: Answer = { data: { outcome: 'reserved' } };
+const reserved: Answer = { data: { outcome: 'reserved', classes: 1 } };
 const refusalOf = async (work: Promise<unknown>) => {
   const error = await work.then(
     () => null,
@@ -131,6 +131,18 @@ describe('opening a card page', () => {
     expect(w.open).toHaveBeenCalledOnce();
   });
 
+  it('replaces a paid page once its payment was refunded in full', async () => {
+    const w = world({ reserve: [conflict, reserved] });
+    w.retrieve.mockResolvedValue({
+      id: 'cs_old',
+      status: 'complete',
+      payment_status: 'paid',
+      payment_intent: { status: 'succeeded', latest_charge: { refunded: true } },
+    });
+    await openReservedCardPage(w.deps, lines, w.open);
+    expect(w.open).toHaveBeenCalledOnce();
+  });
+
   it.each([
     ['paid', { payment_status: 'paid', payment_intent: { status: 'succeeded' } }],
     ['still settling', { payment_status: 'unpaid', payment_intent: { status: 'processing' } }],
@@ -176,6 +188,12 @@ describe('opening a card page', () => {
     expect(w.open).not.toHaveBeenCalled();
   });
 
+  it('closes its own page when another request dropped part of its reservation', async () => {
+    const w = world({ reserve: [{ data: { outcome: 'reserved', classes: 2 } }] });
+    expect(await refusalOf(openReservedCardPage(w.deps, lines, w.open))).toBe('unavailable');
+    expect(w.expire).toHaveBeenCalledWith('cs_new');
+  });
+
   it('gives the money back when Stripe opens no page', async () => {
     const w = world();
     w.open.mockRejectedValue(new Error('stripe down'));
@@ -200,5 +218,21 @@ describe('handing out a page that is already open', () => {
     await reserveOpenCardPage(w.deps, lines, 'cs_mine');
     expect(w.reserveArgs.map(args => args.p_session_id)).toEqual(['cs_mine', 'cs_mine']);
     expect(w.expire).toHaveBeenCalledWith('cs_old');
+  });
+
+  it('does not close the newer page that already closed this one', async () => {
+    const w = world({ reserve: [conflict, reserved] });
+    w.retrieve.mockResolvedValue({ id: 'cs_mine', status: 'expired' });
+    expect(await refusalOf(reserveOpenCardPage(w.deps, lines, 'cs_mine'))).toBe('opening');
+    expect(w.expire).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['opening', 'expired'],
+    ['paid', 'complete'],
+  ])('is refused as %s when the page is %s by the time it holds the money', async (why, status) => {
+    const w = world();
+    w.retrieve.mockResolvedValue({ id: 'cs_mine', status });
+    expect(await refusalOf(reserveOpenCardPage(w.deps, lines, 'cs_mine'))).toBe(why);
   });
 });

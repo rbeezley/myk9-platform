@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { render, screen } from '@/test/utils/testUtils';
+import { render, screen, within } from '@/test/utils/testUtils';
 import { AKCJudgeReport } from '../AKCJudgeReport';
 import type { ReportEntry, ReportProps } from '@/lib/reports/types';
 
@@ -16,19 +16,22 @@ const baseProps: ReportProps = {
 };
 
 describe('AKCJudgeReport', () => {
+  // Page 2 repeats the judge and date, so these look at page 1 alone.
+  const firstPage = () => {
+    const { container } = render(<AKCJudgeReport {...baseProps} />);
+    return within(container.querySelector<HTMLElement>('.report-page')!);
+  };
+
   it('renders report title', () => {
-    render(<AKCJudgeReport {...baseProps} />);
-    expect(screen.getAllByText(/Judge.s Report/i)[0]).toBeInTheDocument();
+    expect(firstPage().getByText(/Judge.s Report/i)).toBeInTheDocument();
   });
 
   it('renders judge name in header', () => {
-    render(<AKCJudgeReport {...baseProps} />);
-    expect(screen.getAllByText(/Dr. Jane Smith/i)[0]).toBeInTheDocument();
+    expect(firstPage().getByText(/Dr. Jane Smith/i)).toBeInTheDocument();
   });
 
   it('renders trial date in header', () => {
-    render(<AKCJudgeReport {...baseProps} />);
-    expect(screen.getAllByText(/4\/12\/2026/)[0]).toBeInTheDocument();
+    expect(firstPage().getByText(/4\/12\/2026/)).toBeInTheDocument();
   });
 
   it('renders show name when provided', () => {
@@ -78,6 +81,21 @@ describe("AKC Judge's Report follows AKC's form (MYK9-3799)", () => {
     for (const wording of [/90 days/, /aggression/i, /misconduct/i, /judging there again/i]) {
       expect(page).not.toMatch(wording);
     }
+  });
+
+  it('puts Yes and No on the six questions AKC gives them to', () => {
+    const { container } = render(<AKCJudgeReport {...baseProps} />);
+    const answered = [...container.querySelectorAll('.form-question')]
+      .filter(question => /☐ Yes\s+☐ No/.test(question.textContent ?? ''))
+      .map(question => question.querySelector('strong')?.textContent?.slice(0, 30));
+    expect(answered).toEqual([
+      'Were there any reportable prob',
+      'Was the site adequate for the ',
+      'Did the club provide you with ',
+      'Did the club provide adequate ',
+      'Were there dedicated spectator',
+      'Was the event committee presen',
+    ]);
   });
 
   it('offers Me, Club and N/A for each of the four materials', () => {

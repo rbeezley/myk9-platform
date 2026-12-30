@@ -25,7 +25,7 @@ export function LinkedPayoutNote({
   } else {
     text = finishedReason
       ? `From your reminder: ${finishedReason}`
-      : 'The payout from your reminder still needs you, but it is not shown below. Reload the page.';
+      : 'The payout from your reminder still needs you, but it is not shown below. Restart the app.';
   }
   return (
     <p role="status" className="rounded-xl border border-border bg-muted p-3 text-sm">

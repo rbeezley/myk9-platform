@@ -36,6 +36,17 @@ export function getClassReEntryBlock(
     : 'unavailable';
 }
 
+/**
+ * A wait-list offer that ran out and that the secretary still has to decide on: not one a
+ * newer entry replaced (MYK9-3791).
+ */
+export function isExpiredOfferInReview(entry: {
+  rawEntryStatus?: string | null | undefined;
+  supersededOffer?: boolean | undefined;
+}): boolean {
+  return !entry.supersededOffer && getClassReEntryBlock(entry.rawEntryStatus) === 'lapsed';
+}
+
 /** A live entry outranks a withdrawn one: the dog was re-added by hand. */
 export function strongestClassReEntryBlock(
   blocks: Iterable<ClassReEntryBlock>

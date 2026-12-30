@@ -30,8 +30,8 @@ import type { ClassRowKind } from './myShowDogState';
  *  - `result`, `absent`, `not-run` — the class already happened (or is on
  *    record as not having run). There is nothing left to leave.
  *  - `in-ring` — the dog is running it right now.
- *  - `withdrawn`, `scratched`, `moved`, `not-accepted` — the row is already
- *    settled off the running order.
+ *  - `withdrawn`, `scratched`, `moved`, `not-accepted`, `offer-expired` — the row is
+ *    already settled off the running order.
  *
  * `pulled` is deliberately NOT here, which round 1 corrected. It is a
  * `check_in_status`, not a lifecycle state: the entry is still entered, the
@@ -51,6 +51,7 @@ const NOT_LEAVEABLE: ReadonlySet<ClassRowKind> = new Set<ClassRowKind>([
   'scratched',
   'moved',
   'not-accepted',
+  'offer-expired',
 ]);
 
 /** True when this row's KIND may offer "Pull or withdraw…". */

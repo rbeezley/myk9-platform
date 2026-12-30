@@ -14,6 +14,7 @@ import {
   getEntryRegistrationRowId,
   type ShowRegistrationGroup,
 } from './showRegistrationProjection';
+import { isExpiredOfferInReview } from '@/services/entryDisplay/classReEntry';
 import { getRegistrationReviewLabel } from './reviewStateLabels';
 import {
   AMOUNT_NOT_AVAILABLE,
@@ -164,6 +165,12 @@ function ReviewLabel({ group }: { group: ShowRegistrationGroup }) {
   );
 }
 
+/** MYK9-3801: says why a form in review holds an entry nobody paid for in time. */
+function ExpiredOfferMarker({ group }: { group: ShowRegistrationGroup }) {
+  if (!group.entries.some(isExpiredOfferInReview)) return null;
+  return <p className="text-xs font-semibold text-warning">Wait-list offer expired</p>;
+}
+
 /**
  * The row's next action as a real control. The row itself stays a `listitem`
  * whose click is a mouse convenience — making the row a `button` would strip
@@ -289,7 +296,7 @@ export function EntryRegistrationQueue({
                 key={group.groupKey}
                 role="listitem"
                 aria-current={focused ? 'true' : undefined}
-                aria-label={`${group.exhibitorName}, ${group.entryCount} ${group.entryCount === 1 ? 'Entry' : 'Entries'}, ${reviewLabel(group)}${group.exhibitorNote ? ', note from exhibitor' : ''}, ${group.recommendedAction.label}`}
+                aria-label={`${group.exhibitorName}, ${group.entryCount} ${group.entryCount === 1 ? 'Entry' : 'Entries'}, ${reviewLabel(group)}${group.entries.some(isExpiredOfferInReview) ? ', wait-list offer expired' : ''}${group.exhibitorNote ? ', note from exhibitor' : ''}, ${group.recommendedAction.label}`}
                 className={cn(
                   'group cursor-pointer items-center border-b px-3 outline-none transition-colors last:border-b-0 hover:bg-muted/40 focus-within:ring-2 focus-within:ring-inset focus-within:ring-ring',
                   compact
@@ -342,6 +349,7 @@ export function EntryRegistrationQueue({
 
                     <div data-testid="entry-review-cell" className="text-sm">
                       <ReviewLabel group={group} />
+                      <ExpiredOfferMarker group={group} />
                       <p
                         className={cn(
                           'text-xs text-muted-foreground',
@@ -400,6 +408,7 @@ export function EntryRegistrationQueue({
 
                     <div data-testid="entry-review-cell" className="min-w-0 text-sm">
                       <ReviewLabel group={group} />
+                      <ExpiredOfferMarker group={group} />
                       <p
                         className={cn(
                           'text-xs text-muted-foreground',

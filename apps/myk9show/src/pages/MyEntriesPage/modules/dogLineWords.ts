@@ -53,6 +53,7 @@ export function dogLineClassWord(cls: MyShowClass, isPastShow = false): string |
   const settled = settledLifecycleKind(cls);
   if (settled === 'absent') return 'absent';
   if (settled === 'not_accepted') return STATE_WORDS['not-accepted']?.text;
+  if (settled === 'offer_expired') return STATE_WORDS['offer-expired']?.text;
   if (settled) return STATE_WORDS[settled]?.text;
   if (cls.checkInStatus === 'pulled') return STATE_WORDS.pulled?.text;
   // Before the broader predicates: an open offer needs payment, and a change request waits on

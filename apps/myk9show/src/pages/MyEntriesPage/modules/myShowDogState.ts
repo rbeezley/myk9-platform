@@ -59,6 +59,7 @@ export type ClassRowKind =
   | 'scratched'
   | 'moved'
   | 'not-accepted'
+  | 'offer-expired'
   | 'checked-in'
   | 'check-in-available'
   | 'opens-later'
@@ -89,6 +90,7 @@ const SETTLED_ROW_KINDS: Readonly<Record<SettledLifecycleKind, ClassRowKind>> = 
   absent: 'absent',
   moved: 'moved',
   not_accepted: 'not-accepted',
+  offer_expired: 'offer-expired',
 };
 
 /** The row kind for a class the show will never put in the ring, or `undefined`. */
@@ -187,6 +189,8 @@ export function deriveClassRowState(cls: MyShowClass, ctx: DayCheckInContext): C
 
 /** The exhibitor wording for `pending-payment` (`entryPresentation.ts`), for an offer with no wait-list card. */
 export const OFFER_PAYMENT_NEEDED_LABEL = 'Payment needed';
+/** A dog whose only entry was a wait-list offer that ran out (MYK9-3801). */
+const OFFER_EXPIRED_LABEL = 'Offer expired';
 
 export type DogChipKind =
   | 'cancelled'
@@ -313,21 +317,50 @@ export function deriveDogChip(dog: MyShowDog, ctx: DogChipContext): DogChipState
   // day-of value means the entry was accepted.
   // Only a PENDING projection came from the stale day-of value; any other status
   // (move-up-requested, waitlist, ...) is the dog's own and stays as it is.
-  const staleRing = dog.entryStatusKind === 'in_ring';
+  const spoken = statusBesideExpiredOffers(dog, live);
+  const staleRing = spoken.entryStatusKind === 'in_ring';
   const own = staleRing
     ? {
         entryStatus:
-          dog.entryStatus && dog.entryStatus !== EntryStatus.PENDING
-            ? dog.entryStatus
+          spoken.entryStatus && spoken.entryStatus !== EntryStatus.PENDING
+            ? spoken.entryStatus
             : EntryStatus.ACCEPTED,
         entryStatusKind: undefined,
       }
-    : { entryStatus: dog.entryStatus, entryStatusKind: dog.entryStatusKind };
+    : spoken;
   return {
     kind: 'status',
     label: entryStatusLabel(own, ctx),
     status: getStatusBadgeValue(own.entryStatus ?? EntryStatus.PENDING, own.entryStatusKind),
   };
+}
+
+/**
+ * The dog's status, folded again from its live rows when it also holds an expired offer: that
+ * row is PENDING for the secretary's sake and would put "Pending review" over an accepted dog.
+ */
+function statusBesideExpiredOffers(
+  dog: MyShowDog,
+  live: MyShowClass[]
+): Pick<MyShowDog, 'entryStatus' | 'entryStatusKind'> {
+  const [first, ...rest] = live.filter(
+    (cls): cls is MyShowClass & { entryStatus: EntryStatus } => cls.entryStatus !== undefined
+  );
+  if (!first || !dog.classes.some(cls => settledLifecycleKind(cls) === 'offer_expired')) {
+    return { entryStatus: dog.entryStatus, entryStatusKind: dog.entryStatusKind };
+  }
+  return rest.reduce<{ entryStatus: EntryStatus; entryStatusKind: EntryStatusKind | undefined }>(
+    (fold, cls) => ({
+      entryStatusKind: dominantStatusKind(
+        fold.entryStatus,
+        fold.entryStatusKind,
+        cls.entryStatus,
+        cls.entryStatusKind
+      ),
+      entryStatus: dominantStatus(fold.entryStatus, cls.entryStatus),
+    }),
+    { entryStatus: first.entryStatus, entryStatusKind: first.entryStatusKind }
+  );
 }
 
 /**
@@ -368,10 +401,15 @@ function withdrawnChip(ctx: DogChipContext): DogChipState {
  * same precedence the grouping uses, so it names what happened to the classes.
  */
 function settledChip(classes: MyShowClass[], ctx: DogChipContext): DogChipState {
+  if (classes.every(cls => settledLifecycleKind(cls) === 'offer_expired')) {
+    return { kind: 'status', label: OFFER_EXPIRED_LABEL, status: 'not_accepted' };
+  }
   let entryStatus: EntryStatus | undefined;
   let entryStatusKind: EntryStatusKind | undefined;
   for (const cls of classes) {
-    const kind: EntryStatusKind = settledLifecycleKind(cls) ?? cls.entryStatusKind;
+    const settledKind = settledLifecycleKind(cls) ?? cls.entryStatusKind;
+    // Beside other settled rows an expired offer folds as the decline it classifies as.
+    const kind: EntryStatusKind = settledKind === 'offer_expired' ? 'not_accepted' : settledKind;
     const status = mapEntryStatusKindToUi(kind);
     if (entryStatus === undefined) {
       entryStatus = status;

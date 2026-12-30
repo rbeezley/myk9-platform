@@ -80,15 +80,42 @@ describe('deriveClassRowState — settled by lifecycle, from raw statuses', () =
     expect(stateOfRaw('absent')).toBe('absent');
   });
 
-  // Owner decision (2026-06-18): promotion-expired stays in the review lane. It
-  // classifies as `not_accepted`, so only the PENDING projection beside that
-  // kind keeps this row live.
-  it('leaves a promotion-expired row live, not declined', () => {
+  // MYK9-3801: an offer that ran out is not an entry. The secretary's review lane still holds
+  // it; the exhibitor's row says it expired. Kind `not_accepted` beside a PENDING projection
+  // is that row's mark.
+  it('reads a promotion-expired row as an expired offer', () => {
     expect(classFromRawStatus('promotion-expired').entryStatusKind).toBe('not_accepted');
-    expect(stateOfRaw('promotion-expired')).not.toBe('not-accepted');
+    expect(stateOfRaw('promotion-expired')).toBe('offer-expired');
+    expect(stateOfRaw('promotion-expired', { isLapsedOffer: true })).toBe('offer-expired');
   });
 
-  // The promotion-expired escape hatch must not swallow a genuine decline,
+  it('names a dog whose only entry was the offer as Offer expired', () => {
+    const { dog } = buildDog([classFromRawStatus('promotion-expired', { isLapsedOffer: true })]);
+    expect(deriveDogChip(dog, { isPastShow: false, isShowCancelled: false }).label).toBe(
+      'Offer expired'
+    );
+  });
+
+  it.each([
+    ['confirmed', 'Accepted'],
+    ['pending', 'Pending review'],
+  ])('lets a %s class speak for the dog beside an expired offer', (raw, label) => {
+    const statusOf = (rawStatus: string) => ({
+      entryStatus: mapEntryStatus(rawStatus),
+      entryStatusKind: getEntryStatusKindForDisplay(rawStatus, null),
+    });
+    // The order row carries the expired offer's PENDING, which outranks an accepted sibling.
+    const { dog } = buildDog(
+      [
+        classFromRawStatus('promotion-expired', { id: 'c-old', isLapsedOffer: true }),
+        classFromRawStatus(raw, { id: 'c-live' }),
+      ],
+      statusOf('promotion-expired')
+    );
+    expect(deriveDogChip(dog, { isPastShow: false, isShowCancelled: false }).label).toBe(label);
+  });
+
+  // The expired-offer mark must not swallow a genuine decline,
   // whose UI enum is REJECTED, nor the absent row that also projects to PENDING.
   it('still declines a real not_accepted row', () => {
     expect(stateOfRaw('not_accepted')).toBe('not-accepted');

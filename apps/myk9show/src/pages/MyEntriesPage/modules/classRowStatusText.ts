@@ -37,6 +37,8 @@ export const STATE_WORDS: Partial<Record<ClassRowKind, { text: string; status: s
   // A move-up's source row went somewhere; it was not pulled.
   moved: { text: 'moved', status: 'moved' },
   'not-accepted': { text: 'not accepted', status: 'not_accepted' },
+  // MYK9-3801: a wait-list offer that ran out unpaid.
+  'offer-expired': { text: 'offer expired', status: 'not_accepted' },
   'checked-in': { text: CHECK_IN_STATE_WORDS['checked-in'], status: 'checked-in' },
 };
 
@@ -49,6 +51,7 @@ export const CLASS_ROW_TEXT = {
   dayUnknown: 'trial date not loaded yet, check-in unavailable',
   notRun: 'not run',
   absent: 'absent',
+  offerExpired: 'Not paid in time, so not entered',
 } as const;
 
 /**

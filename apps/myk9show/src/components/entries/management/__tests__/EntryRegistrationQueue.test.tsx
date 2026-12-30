@@ -619,3 +619,32 @@ describe('EntryRegistrationQueue empty state', () => {
     expect(screen.getByText('No entry forms match this search or filter.')).toBeInTheDocument();
   });
 });
+
+describe('EntryRegistrationQueue expired wait-list offer', () => {
+  it.each([
+    ['promotion-expired', true],
+    ['submitted', false],
+  ])('a %s entry: the row says the offer expired is %s', (rawEntryStatus, said) => {
+    render(
+      <EntryRegistrationQueue
+        groups={groupEntriesByShowRegistration([
+          { ...entry('entry-1', 'registration-1', 'Alice Martin'), rawEntryStatus },
+        ])}
+        focusedKey={null}
+        selectedKeys={new Set()}
+        allSelected={false}
+        partiallySelected={false}
+        onFocus={vi.fn()}
+        onToggle={vi.fn()}
+        onToggleAll={vi.fn()}
+        rangeStart={1}
+        rangeEnd={1}
+        total={1}
+        pageIndex={0}
+        pageCount={1}
+        onPageChange={vi.fn()}
+      />
+    );
+    expect(screen.queryByText('Wait-list offer expired') !== null).toBe(said);
+  });
+});

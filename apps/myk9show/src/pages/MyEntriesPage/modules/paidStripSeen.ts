@@ -73,7 +73,9 @@ const PAST_DECISION_KINDS: ReadonlySet<EntryStatusKind> = new Set([
   'absent',
   // Removed rows (incl. a cancelled show, whose kind is forced to withdrawn
   // while entryStatus stays PENDING): nothing left for the secretary to decide.
-  // Not 'not_accepted': promotion-expired classifies there but stays PENDING.
+  // 'not_accepted' beside PENDING is a wait-list offer that ran out (MYK9-3801): the
+  // exhibitor is not told the club will review it.
+  'not_accepted',
   'withdrawn',
   'scratched',
 ]);
@@ -88,9 +90,9 @@ const AWAITING_STATUSES: ReadonlySet<EntryStatus> = new Set([
 /**
  * Whether an entry row still waits on the secretary's decision.
  *
- * `entryStatus` is `mapEntryStatus(raw entry_status)`, which keeps `paid` and
- * `promotion-expired` PENDING (payment is not acceptance); the display kind
- * alone would call a freshly paid entry accepted. The kind is read only to
+ * `entryStatus` is `mapEntryStatus(raw entry_status)`, which keeps `paid` PENDING
+ * (payment is not acceptance); the display kind alone would call a freshly paid
+ * entry accepted. The kind is read only to
  * rule out day-of progress, which `mapEntryStatus` also buckets as PENDING
  * (`checked-in`, or a `check_in_status` of in-ring).
  */

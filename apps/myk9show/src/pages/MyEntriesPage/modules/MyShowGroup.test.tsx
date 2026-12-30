@@ -378,7 +378,7 @@ describe('paid confirmation', () => {
   // keeps awaiting the secretary (payment is not acceptance).
   it.each([
     ['paid', true],
-    ['promotion-expired', true],
+    ['promotion-expired', false],
     ['pending', true],
     ['waitlist', true],
     ['move-up-requested', true],

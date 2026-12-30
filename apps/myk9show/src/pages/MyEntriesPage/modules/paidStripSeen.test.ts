@@ -619,7 +619,7 @@ describe('isAwaitingSecretaryDecision (real raw statuses)', () => {
     expect(isAwaitingSecretaryDecision(mapEntryStatus('pending'), 'scratched')).toBe(false);
   });
 
-  it.each(['pending', 'submitted', 'paid', 'promotion-expired', 'waitlist', 'move-up-requested'])(
+  it.each(['pending', 'submitted', 'paid', 'waitlist', 'move-up-requested'])(
     'counts %s as awaiting',
     raw => {
       expect(classify(raw)).toBe(true);
@@ -635,6 +635,8 @@ describe('isAwaitingSecretaryDecision (real raw statuses)', () => {
     'withdrawn',
     'not_accepted',
     'scratched',
+    // MYK9-3801: kept PENDING for the secretary, but the exhibitor is not told it is in review.
+    'promotion-expired',
   ])('does not count %s as awaiting', raw => {
     expect(classify(raw)).toBe(false);
   });

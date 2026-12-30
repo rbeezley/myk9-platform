@@ -67,10 +67,7 @@ const RAW_WORDING = new Map<string, VoicedWording>([
         line: 'Needs review',
         hint: 'Waitlist promotion expired. Confirm or release the spot',
       },
-      exhibitor: {
-        line: 'Payment window expired',
-        hint: 'Contact the show secretary to re-enter',
-      },
+      exhibitor: { line: 'Offer expired', hint: 'Not paid in time, so not entered' },
     },
   ],
   [

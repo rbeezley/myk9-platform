@@ -213,14 +213,15 @@ describe('MyShowDogCard — a withdrawn class beside a live one (MYK9-582)', () 
     expect(row).not.toHaveTextContent('withdrawn');
   });
 
-  // Owner decision: promotion-expired stays in the review lane. It classifies
-  // as `not_accepted`, so a predicate reading the kind alone would decline it.
-  it('leaves a promotion-expired row live rather than declining it', () => {
-    renderRows([mapleRow('maple-promo', 'Container Novice', 'promotion-expired')]);
+  // MYK9-3801: the offer ran out unpaid, so the dog is not in the class.
+  it('says an expired offer expired, and offers nothing on it', () => {
+    renderRows([mapleRow('maple-promo', 'Container Novice', 'promotion-expired'), liveRow()]);
 
     const row = rowFor('Container Novice');
+    expect(row).toHaveTextContent('offer expired');
+    expect(row).toHaveTextContent('Not paid in time, so not entered');
+    expect(row).not.toHaveTextContent('Pending review');
     expect(row).not.toHaveTextContent('not accepted');
-    expect(row).not.toHaveTextContent('withdrawn');
   });
 
   // A terminal `entry_status='absent'` row projects onto the PENDING UI enum,

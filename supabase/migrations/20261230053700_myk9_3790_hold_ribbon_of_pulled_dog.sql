@@ -242,33 +242,6 @@ CREATE TRIGGER trg_zz_entries_unplaced_clears_tie_marker
         ))
   EXECUTE FUNCTION private.entries_unplaced_clears_tie_marker();
 
--- A reopened class clears placements, which a held dog has none of, so its
--- marker is dropped here; the next recalculation writes it again.
-CREATE OR REPLACE FUNCTION private.classes_reopened_clears_held_tie_marker()
-RETURNS trigger
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = ''
-AS $$
-BEGIN
-  UPDATE public.entries
-     SET placement_tie = NULL
-   WHERE class_id = NEW.id
-     AND placement_tie IS NOT NULL
-     AND final_placement IS NULL;
-  RETURN NEW;
-END;
-$$;
-
-REVOKE ALL ON FUNCTION private.classes_reopened_clears_held_tie_marker() FROM PUBLIC, anon, authenticated;
-
-DROP TRIGGER IF EXISTS trg_classes_reopened_clears_held_tie_marker ON public.classes;
-CREATE TRIGGER trg_classes_reopened_clears_held_tie_marker
-  AFTER UPDATE OF status ON public.classes
-  FOR EACH ROW
-  WHEN (OLD.status = 'completed' AND NEW.status IS DISTINCT FROM 'completed')
-  EXECUTE FUNCTION private.classes_reopened_clears_held_tie_marker();
-
 -- Rows placed before this rule: exactly what the next recalculation would write.
 UPDATE public.entries
    SET final_placement = NULL

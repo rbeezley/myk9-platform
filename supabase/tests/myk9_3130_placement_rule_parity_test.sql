@@ -162,11 +162,15 @@ begin
     raise exception 'FAIL MYK9-3790 held tie: got %', v_places;
   end if;
 
-  -- A reopened class places nobody, so the held dog owes no flip.
-  update public.classes set status = 'in_progress' where id = v_class;
-  if exists (select 1 from public.entries where id = v_first and placement_tie is not null) then
-    raise exception 'FAIL MYK9-3790 reopen: the held dog kept its tie marker';
+  -- Reopened and completed again by hand: only the class row is written, so the tie must
+  -- still be whole, held dog included.
+  update public.classes set status = 'in_progress', status_source = 'manual' where id = v_class;
+  update public.classes set status = 'completed' where id = v_class;
+  if (select count(*) from public.entries
+       where class_id = v_class and placement_tie = 'unresolved') <> 2 then
+    raise exception 'FAIL MYK9-3790 recomplete: the tie lost a dog';
   end if;
+  update public.classes set status_source = 'derived' where id = v_class;
 
   -- Completed by hand with a dog still to run: the class rollup does not rank it,
   -- so pulling and putting back rank it themselves.

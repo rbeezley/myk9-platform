@@ -79,6 +79,12 @@ SELECT '00000000-0000-0000-0000-000003749011', roles.id, '00000000-0000-0000-000
        true, '00000000-0000-0000-0000-000003749021'
 FROM public.roles WHERE roles.name = 'club_admin';
 
+-- The same person is also the club's secretary, for the secretary's wait list path.
+INSERT INTO public.user_roles (user_id, role_id, club_id, is_active, auth_user_id)
+SELECT '00000000-0000-0000-0000-000003749011', roles.id, '00000000-0000-0000-0000-000003749001',
+       true, '00000000-0000-0000-0000-000003749021'
+FROM public.roles WHERE roles.name = 'secretary';
+
 DO $$
 BEGIN
   IF (SELECT count(*) FROM public.exhibitor_profiles
@@ -143,9 +149,13 @@ SELECT pg_temp.put(4, 1, 4, 'confirmed');
 SELECT pg_temp.expect('exhibitor may re-enter after an offer ran out',
   pg_temp.verdict(1, 'self_service'), 'available');
 SELECT pg_temp.expect('exhibitor may not re-enter a declined entry',
-  pg_temp.verdict(2, 'self_service'), 'denied: dog entry in this class was declined or moved');
+  pg_temp.verdict(2, 'self_service'), 'denied: dog entry in this class was declined');
 SELECT pg_temp.expect('exhibitor may not re-enter after a move',
-  pg_temp.verdict(3, 'self_service'), 'denied: dog entry in this class was declined or moved');
+  pg_temp.verdict(3, 'self_service'), 'denied: dog was moved out of this class');
+SELECT pg_temp.expect('staff may not enter or waitlist a moved dog',
+  pg_temp.verdict(3, 'organizer'), 'denied: dog was moved out of this class');
+SELECT pg_temp.expect('the show desk override does not either',
+  pg_temp.verdict(3, 'show_desk'), 'denied: dog was moved out of this class');
 SELECT pg_temp.expect('staff may re-enter a declined entry', pg_temp.verdict(2, 'organizer'), 'available');
 
 -- A stale selection that asks for the wait list is told why, not "class is full".
@@ -163,10 +173,30 @@ BEGIN
     '00000000-0000-0000-0000-000003749401', NULL, NULL, 'online');
   RAISE EXCEPTION 'FAIL the waitlist took a declined entry';
 EXCEPTION WHEN insufficient_privilege THEN
-  IF SQLERRM NOT LIKE '%after the entry was declined or moved%' THEN
+  IF SQLERRM NOT LIKE '%after the entry was declined%' THEN
     RAISE EXCEPTION 'FAIL waitlist message: %', SQLERRM;
   END IF;
   RAISE NOTICE 'PASS the waitlist says why';
+END $$;
+RESET ROLE;
+
+-- The secretary cannot waitlist a moved dog (class 03): the pair could never
+-- become an entry.
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000003749021', true);
+SELECT set_config('request.jwt.claims',
+  '{"sub":"00000000-0000-0000-0000-000003749021","role":"authenticated","app_metadata":{}}', true);
+DO $$
+BEGIN
+  PERFORM public.add_to_waitlist(
+    '00000000-0000-0000-0000-000003749303', NULL,
+    '00000000-0000-0000-0000-000003749401', NULL, 'mail_in', NULL);
+  RAISE EXCEPTION 'FAIL the waitlist took a moved dog from the secretary';
+EXCEPTION WHEN insufficient_privilege THEN
+  IF SQLERRM NOT LIKE '%moved out of this class%' THEN
+    RAISE EXCEPTION 'FAIL secretary waitlist message: %', SQLERRM;
+  END IF;
+  RAISE NOTICE 'PASS the secretary cannot waitlist a moved dog';
 END $$;
 RESET ROLE;
 SET LOCAL ROLE service_role;

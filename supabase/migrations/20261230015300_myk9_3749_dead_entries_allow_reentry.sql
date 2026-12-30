@@ -518,9 +518,28 @@ BEGIN
     RETURN;
   END IF;
 
+  -- MYK9-3749 (owner, 2026-12-30): a moved entry still holds its class for everyone
+  -- (Move back returns the dog), so nobody can enter or waitlist the pair again.
+  IF EXISTS (
+       SELECT 1
+       FROM public.entries e
+       WHERE e.dog_id = p_dog_id
+         AND e.class_id = p_class_id
+         AND e.deleted_at IS NULL
+         AND e.entry_status = 'moved'
+     ) THEN
+    outcome := 'denied';
+    waitlist_entry_id := NULL;
+    waitlist_position := NULL;
+    capacity_override := false;
+    denial_reason := 'dog was moved out of this class';
+    RETURN NEXT;
+    RETURN;
+  END IF;
+
   -- MYK9-3749 (owner, 2026-12-29): an exhibitor may re-enter a class online after
-  -- an offer ran out ('promotion-expired'), but not after the entry was declined or
-  -- the dog was moved out. The unique index no longer refuses these, so this does.
+  -- an offer ran out ('promotion-expired'), but not after the entry was declined.
+  -- The unique index no longer refuses a declined one, so this does.
   -- No pending-payment exemption: a declined entry is normally unpaid.
   IF p_submission_source = 'self_service'
      AND NOT COALESCE(p_allow_override, false)
@@ -530,13 +549,13 @@ BEGIN
        WHERE e.dog_id = p_dog_id
          AND e.class_id = p_class_id
          AND e.deleted_at IS NULL
-         AND e.entry_status = ANY (ARRAY['not_accepted', 'moved'])
+         AND e.entry_status = 'not_accepted'
      ) THEN
     outcome := 'denied';
     waitlist_entry_id := NULL;
     waitlist_position := NULL;
     capacity_override := false;
-    denial_reason := 'dog entry in this class was declined or moved';
+    denial_reason := 'dog entry in this class was declined';
     RETURN NEXT;
     RETURN;
   END IF;
@@ -1357,6 +1376,18 @@ BEGIN
       RETURN new_entry;
     END IF;
 
+    IF EXISTS (
+      SELECT 1
+      FROM public.entries e
+      WHERE e.dog_id = p_dog_id
+        AND e.class_id = p_class_id
+        AND e.deleted_at IS NULL
+        AND e.entry_status = 'moved'
+    ) THEN
+      RAISE EXCEPTION 'This dog was moved out of this class, so it cannot be waitlisted for it. Use Move back on the new entry instead: %', v_class_label
+        USING ERRCODE = '42501';
+    END IF;
+
     v_waitlist_state := public.show_waitlist_state(v_show_id);
     IF v_waitlist_state = 'full' THEN
       RAISE EXCEPTION 'The waitlist is full. Raise the waitlist size in Waitlist settings to add this dog: %', v_class_label
@@ -1496,8 +1527,11 @@ BEGIN
     IF v_capacity.denial_reason = 'dog was withdrawn or pulled from this class' THEN
       RAISE EXCEPTION 'This class cannot be entered online again after the dog was withdrawn or pulled from it. Contact the show secretary: %', v_class_label
         USING ERRCODE = '42501';
-    ELSIF v_capacity.denial_reason = 'dog entry in this class was declined or moved' THEN
-      RAISE EXCEPTION 'This class cannot be entered online again after the entry was declined or moved. Contact the show secretary: %', v_class_label
+    ELSIF v_capacity.denial_reason = 'dog entry in this class was declined' THEN
+      RAISE EXCEPTION 'This class cannot be entered online again after the entry was declined. Contact the show secretary: %', v_class_label
+        USING ERRCODE = '42501';
+    ELSIF v_capacity.denial_reason = 'dog was moved out of this class' THEN
+      RAISE EXCEPTION 'This dog was moved out of this class, so it cannot be entered in it again. Ask the show secretary about moving it back: %', v_class_label
         USING ERRCODE = '42501';
     ELSIF v_capacity.denial_reason = 'wait list is full' THEN
       RAISE EXCEPTION 'The waitlist for this show is full: %', v_class_label

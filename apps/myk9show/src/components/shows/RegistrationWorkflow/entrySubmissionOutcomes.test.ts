@@ -107,12 +107,18 @@ describe('entry submission outcome helpers', () => {
 });
 
 describe('declined or moved entry (MYK9-3749)', () => {
+  const messageFor = (denialReason: string) =>
+    getEntrySubmissionDenialMessage({
+      outcome: 'denied',
+      denialReason,
+    } as Parameters<typeof getEntrySubmissionDenialMessage>[0]);
+
   it('sends the exhibitor to the secretary', () => {
-    expect(
-      getEntrySubmissionDenialMessage({
-        outcome: 'denied',
-        denialReason: 'dog entry in this class was declined or moved',
-      } as Parameters<typeof getEntrySubmissionDenialMessage>[0])
-    ).toBe('cannot be entered in this class online again. The show secretary can add it.');
+    expect(messageFor('dog entry in this class was declined')).toBe(
+      'cannot be entered in this class online again. The show secretary can add it.'
+    );
+    expect(messageFor('dog was moved out of this class')).toBe(
+      'was moved out of this class, so it cannot be entered in it again. Ask the show secretary about moving it back.'
+    );
   });
 });

@@ -56,7 +56,7 @@ describe('AuthCallbackPage', () => {
       await waitFor(() =>
         expect(mockNavigate).toHaveBeenCalledWith('/set-password', {
           replace: true,
-          state: { confirmedUserId: 'u1' },
+          state: { confirmedUserId: 'u1', verifiedAt: expect.any(Number) },
         })
       );
     });
@@ -69,7 +69,7 @@ describe('AuthCallbackPage', () => {
       await waitFor(() =>
         expect(mockNavigate).toHaveBeenCalledWith(
           '/set-password?redirectTo=%2F%3Fonboarding%3Dtrue%23get-started',
-          { replace: true, state: { confirmedUserId: undefined } }
+          { replace: true, state: { confirmedUserId: undefined, verifiedAt: expect.any(Number) } }
         )
       );
     });
@@ -80,7 +80,7 @@ describe('AuthCallbackPage', () => {
       await waitFor(() =>
         expect(mockNavigate).toHaveBeenCalledWith('/reset-password', {
           replace: true,
-          state: { confirmedUserId: 'u1' },
+          state: { confirmedUserId: 'u1', verifiedAt: expect.any(Number) },
         })
       );
     });
@@ -96,7 +96,7 @@ describe('AuthCallbackPage', () => {
       await waitFor(() =>
         expect(mockNavigate).toHaveBeenCalledWith('/reset-password', {
           replace: true,
-          state: { confirmedUserId: 'u1' },
+          state: { confirmedUserId: 'u1', verifiedAt: expect.any(Number) },
         })
       );
     });

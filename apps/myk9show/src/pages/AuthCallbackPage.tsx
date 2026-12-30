@@ -74,7 +74,7 @@ const AuthCallbackPage = () => {
         // never sign in again after that session expired, despite the
         // invitation email telling them to choose a password.
         // The password screens act only for the account this link verified.
-        const state = { confirmedUserId: data.user?.id };
+        const state = { confirmedUserId: data.user?.id, verifiedAt: Date.now() };
         if (params.type === 'recovery' || params.type === 'invite') {
           navigate('/reset-password', { replace: true, state });
         } else if (params.type === 'signup') {

@@ -1,27 +1,15 @@
-import type { Session } from '@supabase/supabase-js';
-import { PasswordChangeError } from '@/features/step-up/passwordChange';
 import { friendlyAuthError, MIN_PASSWORD_LENGTH, PASSWORD_TOO_SHORT } from '@/lib/authErrorCopy';
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { Lock, CheckCircle, AlertTriangle, Eye, EyeOff } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
-import { usePasswordChange } from '@/features/step-up/usePasswordChange';
+import {
+  isLinkStillOpen,
+  setVerifiedPassword,
+  type VerifiedLink,
+} from '@/features/auth/verifiedPassword';
 import { FieldError, fieldErrorControlProps, useSubmitFieldErrors } from '@/components/forms';
-import { PasswordNonceField } from '@/features/step-up/PasswordNonceField';
-import { isFreshRecoverySession } from '@/features/step-up/stepUpToken';
 import { getSignInReturnTo } from './SignInPage.helpers';
-
-/**
- * Asked on opening and again on saving: the session must be the verified account's and
- * still fresh from its email. Anything else needs a new link.
- */
-function mayChoosePassword(session: Session | null, confirmedUserId: string | undefined) {
-  return (
-    confirmedUserId !== undefined &&
-    session?.user.id === confirmedUserId &&
-    isFreshRecoverySession(session.access_token)
-  );
-}
 
 const PASSWORD_RULE_ID = 'password-rule';
 
@@ -35,8 +23,8 @@ const ResetPasswordPage = ({ newAccount = false }: ResetPasswordPageProps) => {
   const [searchParams] = useSearchParams();
   // The page belongs to the account the emailed link just verified, named by the callback
   // page. It is never "whoever is signed in": another tab can swap that.
-  const confirmedUserId = (useLocation().state as { confirmedUserId?: string } | null)
-    ?.confirmedUserId;
+  const link = (useLocation().state ?? {}) as VerifiedLink;
+  const { confirmedUserId, verifiedAt } = link;
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [loading, setLoading] = useState(false);
@@ -44,9 +32,8 @@ const ResetPasswordPage = ({ newAccount = false }: ResetPasswordPageProps) => {
   const [success, setSuccess] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
-  const [sessionValid, setSessionValid] = useState<boolean | null>(null);
-  // MYK9-1208: step-up first, but a fresh recovery-link session already proves it is you.
-  const passwordChange = usePasswordChange({ acceptRecoverySession: true });
+  // The verified account's own token; null when this page may not set a password.
+  const [token, setToken] = useState<string | null | undefined>(undefined);
   const errors: Record<string, string> = {};
   if (password.length < MIN_PASSWORD_LENGTH) errors['new-password'] = PASSWORD_TOO_SHORT;
   else if (!newAccount && password !== confirmPassword)
@@ -55,11 +42,15 @@ const ResetPasswordPage = ({ newAccount = false }: ResetPasswordPageProps) => {
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data: { session } }) => {
-      setSessionValid(mayChoosePassword(session, confirmedUserId));
+      const verified =
+        confirmedUserId !== undefined &&
+        session?.user.id === confirmedUserId &&
+        isLinkStillOpen({ verifiedAt });
+      setToken(verified ? session.access_token : null);
     });
-  }, [confirmedUserId]);
+  }, [confirmedUserId, verifiedAt]);
 
-  if (sessionValid === null) {
+  if (token === undefined) {
     return (
       <div className="flex items-center justify-center min-h-screen bg-background">
         <p className="text-muted-foreground">Loading...</p>
@@ -67,7 +58,7 @@ const ResetPasswordPage = ({ newAccount = false }: ResetPasswordPageProps) => {
     );
   }
 
-  if (!sessionValid) {
+  if (token === null) {
     return (
       <div className="flex flex-col items-center justify-center min-h-screen bg-background px-4">
         <div className="bg-card p-8 rounded-2xl shadow-xl w-full max-w-md text-center">
@@ -115,20 +106,19 @@ const ResetPasswordPage = ({ newAccount = false }: ResetPasswordPageProps) => {
 
     if (fail()) return;
 
+    // Sat too long: the next step is a new link, not a password prompt.
+    if (!isLinkStillOpen(link)) {
+      setToken(null);
+      return;
+    }
+
     setLoading(true);
     try {
-      const { data } = await supabase.auth.getSession();
-      if (!mayChoosePassword(data.session, confirmedUserId)) {
-        setSessionValid(false);
-        return;
-      }
-      await passwordChange.submit(password);
+      await setVerifiedPassword(token, password);
       if (newAccount) navigate(getSignInReturnTo(searchParams), { replace: true });
       else setSuccess(true);
     } catch (err) {
-      setError(
-        err instanceof PasswordChangeError ? err.message : friendlyAuthError(err, 'changePassword')
-      );
+      setError(friendlyAuthError(err, 'changePassword'));
     } finally {
       setLoading(false);
     }
@@ -224,11 +214,6 @@ const ResetPasswordPage = ({ newAccount = false }: ResetPasswordPageProps) => {
                 </button>
               </div>
               <FieldError field="confirm-password" message={shown['confirm-password']} />
-            </div>
-          )}
-          {passwordChange.needsCode && (
-            <div className="mb-4">
-              <PasswordNonceField value={passwordChange.code} onChange={passwordChange.setCode} />
             </div>
           )}
           {error && <div className="text-destructive mb-4 text-center">{error}</div>}

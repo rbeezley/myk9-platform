@@ -57,19 +57,6 @@ describe('changePassword (MYK9-1208)', () => {
     expect(mockSupabase.auth.updateUser).toHaveBeenCalledWith({ password: 'new-password-1' });
   });
 
-  it('a recovery-link session can reset a forgotten password on the reset page only', async () => {
-    sessionWith(testJwt(USER, 120, 'recovery', 'recovery'));
-    await changePassword('new-password-1', { acceptRecoverySession: true });
-    expect(useStepUpStore.getState().promptId).toBe(0);
-    expect(mockSupabase.auth.updateUser).toHaveBeenCalledTimes(1);
-
-    // The same session on the account page still has to confirm.
-    const change = changePassword('new-password-2');
-    await vi.waitFor(() => expect(useStepUpStore.getState().account).not.toBeNull());
-    settleStepUp(null);
-    await expect(change).rejects.toThrow(PASSWORD_STEP_UP_CANCELLED);
-  });
-
   it('when GoTrue wants the emailed code, sends it, then retries with the nonce', async () => {
     sessionWith(testJwt(USER, 10, 'fresh'));
     mockSupabase.auth.updateUser.mockResolvedValueOnce({

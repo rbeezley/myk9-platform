@@ -90,22 +90,6 @@ export function isWithinServerStepUpWindow(
 }
 
 /**
- * The reset-password page only: a session minted by a recovery link (or an emailed code or
- * magic link) proves control of the account's email, which is the whole point of a reset.
- * It gets 15 minutes, so someone reading the email and choosing a password is not asked for
- * the password they forgot.
- */
-const RECOVERY_METHODS: ReadonlySet<string> = new Set(['recovery', 'otp', 'magiclink']);
-const RECOVERY_WINDOW_SECONDS = 15 * 60;
-
-export function isFreshRecoverySession(
-  token: string | null | undefined,
-  nowSeconds: number = Math.floor(Date.now() / 1000)
-): boolean {
-  return hasFreshMethod(token, RECOVERY_METHODS, RECOVERY_WINDOW_SECONDS, nowSeconds);
-}
-
-/**
  * The held session token, when it can answer a refusal without a prompt: a different token
  * from the refused one, for the same account, and freshly re-authenticated.
  */

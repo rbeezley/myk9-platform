@@ -184,8 +184,11 @@ const LEDGER_COLUMNS = [
   ['status', 'Status'],
 ] as const;
 
+/* MYK9-3753: the row stacks until the ledger card itself is wide enough for all
+   seven columns (their minimum widths add up to 56rem). A viewport breakpoint
+   cannot tell, because the sidebar takes part of a tablet's width. */
 const LEDGER_GRID_COLUMNS =
-  'md:grid-cols-[minmax(8rem,1.2fr)_minmax(10rem,1.5fr)_minmax(7rem,1fr)_minmax(5rem,.8fr)_minmax(7rem,1fr)_minmax(7rem,1fr)_minmax(11rem,1.5fr)]';
+  '[@container(min-width:56rem)]:grid-cols-[minmax(8rem,1.2fr)_minmax(10rem,1.5fr)_minmax(7rem,1fr)_minmax(5rem,.8fr)_minmax(7rem,1fr)_minmax(8rem,1fr)_minmax(11rem,1.5fr)]';
 
 function ledgerValueId(showId: string, column: string): string {
   return `payout-${showId}-${column}`;
@@ -208,9 +211,12 @@ function LedgerCell({
     <div
       role="cell"
       aria-labelledby={`payout-column-${column} ${valueId}`}
-      className={`min-w-0 p-3 md:px-2 md:py-3 ${className ?? ''}`}
+      className={`min-w-0 p-3 [@container(min-width:56rem)]:px-2 [@container(min-width:56rem)]:py-3 ${className ?? ''}`}
     >
-      <span aria-hidden="true" className="mb-1 block text-sm text-muted-foreground md:hidden">
+      <span
+        aria-hidden="true"
+        className="mb-1 block text-sm text-muted-foreground [@container(min-width:56rem)]:hidden"
+      >
         {label}
       </span>
       <span id={valueId}>{children}</span>
@@ -224,7 +230,7 @@ function PayoutLedgerRow({ row, today }: { row: LedgerRow; today: string }) {
     <div
       role="row"
       data-testid="payout-ledger-row"
-      className={`grid gap-x-3 rounded-xl border bg-card shadow-sm ${LEDGER_GRID_COLUMNS} md:items-center md:gap-0 md:rounded-none md:border-0 md:border-b md:bg-transparent md:shadow-none`}
+      className={`grid gap-x-3 rounded-xl border bg-card shadow-sm ${LEDGER_GRID_COLUMNS} [@container(min-width:56rem)]:items-center [@container(min-width:56rem)]:gap-0 [@container(min-width:56rem)]:rounded-none [@container(min-width:56rem)]:border-0 [@container(min-width:56rem)]:border-b [@container(min-width:56rem)]:bg-transparent [@container(min-width:56rem)]:shadow-none`}
     >
       <LedgerCell showId={row.showId} column="club" className="font-medium text-foreground">
         {row.clubName ?? <span className="text-muted-foreground">Unknown club</span>}
@@ -246,20 +252,24 @@ function PayoutLedgerRow({ row, today }: { row: LedgerRow; today: string }) {
           </Link>
         )}
       </LedgerCell>
-      <LedgerCell showId={row.showId} column="collected" className="tabular-nums md:text-right">
+      <LedgerCell
+        showId={row.showId}
+        column="collected"
+        className="tabular-nums [@container(min-width:56rem)]:text-right"
+      >
         {formatCents(row.onlineCollectedCents)}
       </LedgerCell>
       <LedgerCell
         showId={row.showId}
         column="refunds"
-        className="tabular-nums text-muted-foreground md:text-right"
+        className="tabular-nums text-muted-foreground [@container(min-width:56rem)]:text-right"
       >
         {formatDeductionCents(row.refundedCents)}
       </LedgerCell>
       <LedgerCell
         showId={row.showId}
         column="net-owed"
-        className="font-medium tabular-nums md:text-right"
+        className="font-medium tabular-nums [@container(min-width:56rem)]:text-right"
       >
         {formatCents(row.netOwedCents)}
         {row.netOwedSource === 'transfer' && (
@@ -268,7 +278,11 @@ function PayoutLedgerRow({ row, today }: { row: LedgerRow; today: string }) {
           </span>
         )}
       </LedgerCell>
-      <LedgerCell showId={row.showId} column="settle-date" className="tabular-nums">
+      <LedgerCell
+        showId={row.showId}
+        column="settle-date"
+        className="tabular-nums whitespace-nowrap"
+      >
         {row.settleDate ?? <span className="text-muted-foreground">{settleDateLabel(row)}</span>}
       </LedgerCell>
       <LedgerCell showId={row.showId} column="status" className="min-w-0">
@@ -321,7 +335,7 @@ export function LedgerTable({
   return (
     <Card>
       <CardContent
-        className="overflow-x-auto p-0"
+        className="overflow-x-auto p-0 [container-type:inline-size]"
         role="region"
         aria-label="Payout ledger"
         tabIndex={0}
@@ -333,20 +347,26 @@ export function LedgerTable({
           className="w-full min-w-0 text-sm"
         >
           <div role="rowgroup" className="border-b border-border">
-            <div role="row" className={`grid ${LEDGER_GRID_COLUMNS} sr-only md:not-sr-only`}>
+            <div
+              role="row"
+              className={`grid ${LEDGER_GRID_COLUMNS} sr-only [@container(min-width:56rem)]:not-sr-only`}
+            >
               {LEDGER_COLUMNS.map(([column, label]) => (
                 <div
                   key={column}
                   role="columnheader"
                   id={`payout-column-${column}`}
-                  className="p-3 text-left font-medium text-muted-foreground md:px-2 md:py-3"
+                  className="p-3 text-left font-medium text-muted-foreground [@container(min-width:56rem)]:px-2 [@container(min-width:56rem)]:py-3"
                 >
                   {label}
                 </div>
               ))}
             </div>
           </div>
-          <div role="rowgroup" className="space-y-3 p-3 md:space-y-0 md:p-0">
+          <div
+            role="rowgroup"
+            className="space-y-3 p-3 [@container(min-width:56rem)]:space-y-0 [@container(min-width:56rem)]:p-0"
+          >
             {rows.map(row => (
               <PayoutLedgerRow key={row.showId} row={row} today={today} />
             ))}

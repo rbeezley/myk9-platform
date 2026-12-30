@@ -1,4 +1,7 @@
-import { fetchClassRulesForTemplate } from '@/services/sportTemplateService';
+import {
+  fetchAllSportTemplatesWithRules,
+  fetchClassRulesForTemplate,
+} from '@/services/sportTemplateService';
 import { useTemplateStore } from '@/store/templateStore';
 import { logger } from '@/services/LoggingService';
 import { FriendlySaveError } from '@/utils/friendlySaveError';
@@ -9,23 +12,6 @@ export type RuleLookupClass = Pick<
   NormalizedWizardClassSelection,
   'templateId' | 'className' | 'triple'
 >;
-
-/**
- * The rules saved on this device with the class templates (MYK9-3755), for a save made when
- * the server cannot be reached. A template built into the app (non-UUID id, used when the
- * templates never loaded) has none of its own, so it borrows the official template's.
- */
-function deviceRules(templateId: string): SportClassRuleRow[] {
-  const { templates, getTemplate } = useTemplateStore.getState();
-  const own = getTemplate(templateId);
-  if (!own) return [];
-  if (own.ruleRows?.length) return own.ruleRows;
-  const official = templates.find(
-    t =>
-      t.organization === own.organization && t.trialType === own.trialType && !!t.ruleRows?.length
-  );
-  return official?.ruleRows ?? [];
-}
 
 /**
  * The classes a save writes: every new one for a new show or add-classes; in the other edit
@@ -51,7 +37,53 @@ async function rulesForTemplate(templateId: string): Promise<SportClassRuleRow[]
       error: err instanceof Error ? err.message : String(err),
     });
   }
-  return deviceRules(templateId);
+  // The rules saved on this device with the template, for a save made without the server.
+  return useTemplateStore.getState().getTemplate(templateId)?.ruleRows ?? [];
+}
+
+interface OfficialRules {
+  organization: string;
+  rules: readonly SportClassRuleRow[];
+}
+
+const deviceOfficialRules = (): OfficialRules[] =>
+  useTemplateStore
+    .getState()
+    .templates.map(t => ({ organization: t.organization, rules: t.ruleRows ?? [] }));
+
+async function serverOfficialRules(): Promise<OfficialRules[]> {
+  try {
+    const rows = await fetchAllSportTemplatesWithRules();
+    return rows.map(row => ({ organization: row.organization, rules: row.sport_class_rules }));
+  } catch (err) {
+    logger.warn('Failed to fetch sport templates', 'wizard', {
+      error: err instanceof Error ? err.message : String(err),
+    });
+    return [];
+  }
+}
+
+const ruleKey = ({ templateId, triple }: RuleLookupClass) =>
+  `${templateId ?? ''}|${triple.element}|${triple.level}`;
+
+/**
+ * For classes whose template id leads nowhere (a show cloned before the templates loaded
+ * holds an empty one; the built-in fallback template has no rules): find the rule by the
+ * class's registry, element and level.
+ */
+function fillByIdentity(
+  ruleMap: Map<string, SportClassRuleRow>,
+  classes: readonly RuleLookupClass[],
+  official: readonly OfficialRules[]
+): void {
+  for (const c of classes) {
+    if (ruleMap.has(ruleKey(c))) continue;
+    const rule = official
+      .filter(o => o.organization === c.triple.registryId)
+      .flatMap(o => o.rules)
+      .find(r => r.element === c.triple.element && (r.level ?? '') === c.triple.level);
+    if (rule) ruleMap.set(ruleKey(c), rule);
+  }
 }
 
 /**
@@ -76,9 +108,12 @@ export async function buildRuleMap(
     })
   );
 
-  const missing = classes.filter(
-    c => !ruleMap.has(`${c.templateId}|${c.triple.element}|${c.triple.level}`)
-  );
+  fillByIdentity(ruleMap, classes, deviceOfficialRules());
+  if (classes.some(c => !ruleMap.has(ruleKey(c)))) {
+    fillByIdentity(ruleMap, classes, await serverOfficialRules());
+  }
+
+  const missing = classes.filter(c => !ruleMap.has(ruleKey(c)));
   if (missing.length > 0) {
     const others = missing.length > 1 ? ` and ${missing.length - 1} more` : '';
     throw new FriendlySaveError(

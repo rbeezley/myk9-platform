@@ -40,7 +40,7 @@ describe('buildRuleMap (MYK9-3755)', () => {
     expect(rules.get('official|Interior|Excellent')).toBe(interior);
   });
 
-  it('lends the official rules to the built-in fallback template', async () => {
+  it('finds the rule by class identity for the built-in fallback template', async () => {
     vi.mocked(fetchClassRulesForTemplate).mockResolvedValue([]);
     useTemplateStore.setState({
       templates: [template('built-in'), template('official', [interior])],
@@ -49,6 +49,14 @@ describe('buildRuleMap (MYK9-3755)', () => {
     const rules = await buildRuleMap([{ ...interiorClass, templateId: 'built-in' }]);
 
     expect(rules.get('built-in|Interior|Excellent')).toBe(interior);
+  });
+
+  it('finds the rule for a clone that holds no template id', async () => {
+    useTemplateStore.setState({ templates: [template('official', [interior])] });
+
+    const rules = await buildRuleMap([{ ...interiorClass, templateId: '' }]);
+
+    expect(rules.get('|Interior|Excellent')).toBe(interior);
   });
 
   it('refuses a class the loaded rules do not cover', async () => {

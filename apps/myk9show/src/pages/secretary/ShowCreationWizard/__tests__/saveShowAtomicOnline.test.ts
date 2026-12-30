@@ -23,6 +23,7 @@ vi.mock('@/services/replication/ReplicatedClassesTable', () => ({
 
 vi.mock('@/services/sportTemplateService', () => ({
   fetchClassRulesForTemplate: vi.fn().mockResolvedValue([]),
+  fetchAllSportTemplatesWithRules: vi.fn().mockResolvedValue([]),
 }));
 
 const addShowLegacyMock = vi.fn();
@@ -55,7 +56,10 @@ vi.mock('@/lib/notifications', () => ({
 }));
 
 import { friendlySaveError } from '@/utils/friendlySaveError';
-import { fetchClassRulesForTemplate } from '@/services/sportTemplateService';
+import {
+  fetchAllSportTemplatesWithRules,
+  fetchClassRulesForTemplate,
+} from '@/services/sportTemplateService';
 import type { SportClassRuleRow } from '@/types/sport-template-types';
 
 // Import after mocks so the module-under-test picks them up.
@@ -173,6 +177,35 @@ describe('saveShowAtomicOnline', () => {
     expect(rpcMock).not.toHaveBeenCalled();
     expect(friendlySaveError(failure).description).toContain(
       'rulebook settings for Container Novice A'
+    );
+  });
+
+  it('writes the rule for a cloned class that carries no template id (MYK9-3755)', async () => {
+    rpcMock.mockResolvedValue({ error: null });
+    vi.mocked(fetchAllSportTemplatesWithRules).mockResolvedValueOnce([
+      {
+        organization: 'AKC',
+        sport_class_rules: [{ element: 'Container', level: 'Novice', area_count: 2 }],
+      },
+    ] as never);
+    const cloned = {
+      ...trialWithOneClass,
+      classes: trialWithOneClass.classes.map(c => ({ ...c, templateId: '' })),
+    };
+
+    await saveShowAtomicOnline({
+      show: baseShow,
+      trials: [cloned],
+      judgeDetails: {},
+      clubs: [],
+      status: 'unpublished',
+      queryClient: makeQueryClient(),
+      triggerSync: vi.fn().mockResolvedValue(undefined),
+    });
+
+    expect(rpcMock).toHaveBeenCalledWith(
+      'create_show_with_children',
+      expect.objectContaining({ p_classes: [expect.objectContaining({ num_areas: 2 })] })
     );
   });
 

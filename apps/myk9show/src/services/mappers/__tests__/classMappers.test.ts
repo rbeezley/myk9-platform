@@ -137,6 +137,29 @@ describe('mapReplicatedClassToDbRow — hides and distractions (MYK9-2108)', () 
   });
 });
 
+describe('mapClassInputToUpdate judging time (MYK9-3769)', () => {
+  it('writes judging_seconds_per_dog, including a clear', () => {
+    expect(mapClassInputToUpdate({ judgingSecondsPerDog: 75 }).judging_seconds_per_dog).toBe(75);
+    expect(
+      mapClassInputToUpdate({ judgingSecondsPerDog: null }).judging_seconds_per_dog
+    ).toBeNull();
+    expect(mapClassInputToUpdate({})).not.toHaveProperty('judging_seconds_per_dog');
+  });
+});
+
+describe('judging time from the replica (MYK9-3769)', () => {
+  const row = (judgingSecondsPerDog: number | null | undefined) =>
+    mapReplicatedClassToDbRow({ id: 'c1', judgingSecondsPerDog } as unknown as Parameters<
+      typeof mapReplicatedClassToDbRow
+    >[0]);
+
+  it('carries a stored or blank time, and stays absent for a row synced before the column', () => {
+    expect(row(75).judging_seconds_per_dog).toBe(75);
+    expect(row(null).judging_seconds_per_dog).toBeNull();
+    expect(row(undefined)).not.toHaveProperty('judging_seconds_per_dog');
+  });
+});
+
 // MYK9-3756: the edit panel hands back '' for a class with no level (AKC Detective). The rule
 // lookups match NULL, so '' cuts the class loose from its rulebook rule.
 describe('mapClassInputToUpdate — a class with no level', () => {

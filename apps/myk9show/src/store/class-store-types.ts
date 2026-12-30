@@ -60,6 +60,8 @@ export interface ClassInput {
   allowsWaitlist?: boolean | null | undefined;
   /** MYK9-3294: `classes.ring`; blank or null clears it. */
   ring?: string | null | undefined;
+  /** `classes.judging_seconds_per_dog`: the class's own judging time (MYK9-3769). */
+  judgingSecondsPerDog?: number | null | undefined;
   requiresJumpHeight?: boolean | undefined;
   customFields?: Record<string, string> | undefined;
   // Scent work specific fields

@@ -167,7 +167,8 @@ const CLASS_COLUMN_SELECT = `id,
       reopened_after_closeout_at,
       revised_expected_start,
       judge_signed_off_at,
-      ring`;
+      ring,
+      judging_seconds_per_dog`;
 
 /** The granted columns, for the contract test that pins them against the SQL allowlist. */
 export const CLASS_COLUMNS = CLASS_COLUMN_SELECT.split(',').map(column => column.trim());
@@ -214,12 +215,35 @@ export const CLASS_AUTHENTICATED_COLUMNS = CLASS_AUTHENTICATED_COLUMN_SELECT.spl
  */
 export const CLASS_OFFICIAL_ONLY_COLUMNS = ['num_hides'] as const;
 
+/**
+ * A live token, not `hasAuthenticatedSession()`: that also accepts a saved identity after a failed
+ * refresh, and PostgREST refuses the signed-in columns without the token.
+ */
+async function hasLiveAccountSession(): Promise<boolean> {
+  const {
+    data: { session },
+  } = await supabase.auth.getSession();
+  return Boolean(session?.user && !session.user.is_anonymous);
+}
+
+/**
+ * What a fallback reader asks for, so an empty replica answers a signed-in user with what the
+ * replica would have held (MYK9-3794). Typed as the public list: a union of the two collapses
+ * the row type to `ParserError`, and the mappers read the extra columns only when they are there.
+ */
+function fallbackClassColumns(live: boolean): typeof CLASS_COLUMN_SELECT {
+  return live
+    ? (CLASS_AUTHENTICATED_COLUMN_SELECT as string as typeof CLASS_COLUMN_SELECT)
+    : CLASS_COLUMN_SELECT;
+}
+
 async function postgrestGetAllClasses() {
+  const columns = fallbackClassColumns(await hasLiveAccountSession());
   const { data, error } = await supabase
     .from('classes')
     .select(
       `
-      ${CLASS_COLUMN_SELECT},
+      ${columns},
       trial:trials (
         id,
         name,
@@ -248,17 +272,15 @@ async function postgrestGetAllClasses() {
 async function postgrestGetClassById(
   id: string
 ): Promise<ReadResult<Record<string, unknown> | null>> {
-  const {
-    data: { session },
-  } = await supabase.auth.getSession();
+  const live = await hasLiveAccountSession();
+  const columns = fallbackClassColumns(live);
 
-  const { data, error } =
-    session?.user && !session.user.is_anonymous
-      ? await supabase
-          .from('classes')
-          .select(
-            `
-          ${CLASS_COLUMN_SELECT},
+  const { data, error } = live
+    ? await supabase
+        .from('classes')
+        .select(
+          `
+          ${columns},
           trial:trials (
             id,
             name,
@@ -273,15 +295,15 @@ async function postgrestGetClassById(
             class_id
           )
           `
-          )
-          .eq('id', id)
-          .is('deleted_at', null)
-          .maybeSingle()
-      : await supabase
-          .from('classes')
-          .select(
-            `
-          ${CLASS_COLUMN_SELECT},
+        )
+        .eq('id', id)
+        .is('deleted_at', null)
+        .maybeSingle()
+    : await supabase
+        .from('classes')
+        .select(
+          `
+          ${columns},
           trial:trials (
             id,
             name,
@@ -292,21 +314,22 @@ async function postgrestGetClassById(
             max_entries_per_handler
           )
           `
-          )
-          .eq('id', id)
-          .is('deleted_at', null)
-          .maybeSingle();
+        )
+        .eq('id', id)
+        .is('deleted_at', null)
+        .maybeSingle();
 
   if (error) throw createDatabaseError(error, 'class', 'select_by_id');
   return { data: (data as Record<string, unknown> | null) ?? null, error: null };
 }
 
 async function postgrestGetClassesByTrialId(trialId: string) {
+  const columns = fallbackClassColumns(await hasLiveAccountSession());
   const { data, error } = await supabase
     .from('classes')
     .select(
       `
-      ${CLASS_COLUMN_SELECT},
+      ${columns},
       judge_assignments!judge_assignments_class_id_fkey (
         id,
         person_id,

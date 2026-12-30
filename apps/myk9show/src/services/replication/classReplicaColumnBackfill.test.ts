@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { CLASS_AUTHENTICATED_COLUMNS } from '@/services/database/classes/reads';
 import { CLASS_REPLICA_COLUMNS_VERSION, classColumnsBackfill } from './classReplicaColumnBackfill';
 
 function memoryStorage(initial: Record<string, string> = {}) {
@@ -42,5 +43,15 @@ describe('classColumnsBackfill (MYK9-3294)', () => {
   it('treats an unreadable marker as owed', () => {
     vi.stubGlobal('localStorage', memoryStorage({ 'myk9:classReplicaColumns': '{oops' }));
     expect(classColumnsBackfill.owed('')).toBe(true);
+  });
+});
+
+// MYK9-3769: a column added without a version bump stays missing on devices for up to 24 hours.
+describe('CLASS_REPLICA_COLUMNS_VERSION', () => {
+  it('is bumped with the class columns: update both together', () => {
+    expect([CLASS_REPLICA_COLUMNS_VERSION, CLASS_AUTHENTICATED_COLUMNS.length]).toEqual([
+      '20261230034500-judging-time',
+      64,
+    ]);
   });
 });

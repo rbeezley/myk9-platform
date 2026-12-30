@@ -8,6 +8,7 @@ const FIELD_LOCATION: Record<string, ReturnType<typeof at>> = {
   status: at('showday', 'trialStatus'),
   judgeId: at('showday', 'judgeId'),
   ring: at('showday', 'classRing'),
+  estimatedJudgingTime: at('showday', 'estimatedJudgingTime'),
   maxEntries: at('entries', 'maxEntries'),
   allowsWaitlist: at('entries', 'allowsWaitlist'),
   entryFee: at('entries', 'classEntryFee'),

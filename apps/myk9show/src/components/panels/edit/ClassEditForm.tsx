@@ -11,8 +11,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { DurationInput } from '@myk9/scoring-ui';
-import { classDurationMaxSeconds } from '@/lib/validation';
 import { Clock, UserCheck, ClipboardList, Settings } from 'lucide-react';
 import { useShowStore } from '@/store/showStore';
 import { useUserStore } from '@/store/userStore';
@@ -24,6 +22,7 @@ import { NoJudgesNotice } from '@/components/shows/NoJudgesNotice';
 import { ClassWaitlistFields } from './ClassWaitlistFields';
 import { ClassEntryFeeField } from './ClassEntryFeeField';
 import { ClassRingField } from './ClassRingField';
+import { ClassJudgingTimeField } from './ClassJudgingTimeField';
 import { ClassTimeLimitButton } from './ClassTimeLimitButton';
 import { ClassLiveSettingsCard } from './ClassLiveSettingsCard';
 import { useLiveJudgeSync } from './useLiveJudgeSync';
@@ -63,36 +62,6 @@ function RequirementField({
         readOnly={hasRule && !autoFillMeta.isJudgeSettable}
       />
     </div>
-  );
-}
-
-/** A class duration (m:ss) typed through the one shared time field (MYK9-1503). */
-function ClassDurationField({
-  id,
-  label,
-  value,
-  onChange,
-  maxSeconds,
-  error,
-}: {
-  id: string;
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-  maxSeconds: number;
-  error?: string | undefined;
-}) {
-  return (
-    <FormField label={label} fieldId={id} error={error}>
-      <DurationInput
-        kind="max"
-        id={id}
-        value={value}
-        onChange={onChange}
-        range={{ low: 1, high: maxSeconds }}
-        className="h-11 max-w-32 rounded-md border border-input bg-background px-3 text-center font-mono text-base"
-      />
-    </FormField>
   );
 }
 
@@ -264,16 +233,7 @@ export const ClassEditForm: React.FC<{
             </CardHeader>
             <CardContent className="space-y-4">
               <ClassRingField />
-              <div className="space-y-2">
-                <ClassDurationField
-                  id="estimatedJudgingTime"
-                  label="Estimated Judging Time"
-                  value={data.estimatedJudgingTime || ''}
-                  onChange={value => form?.setValue('estimatedJudgingTime', value)}
-                  maxSeconds={classDurationMaxSeconds(data.element)}
-                  error={form?.getError('estimatedJudgingTime')}
-                />
-              </div>
+              <ClassJudgingTimeField />
               <ClassTimeLimitButton classId={classId} />
             </CardContent>
           </Card>

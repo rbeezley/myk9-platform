@@ -386,6 +386,7 @@ const launchCriticalSqlTests = [
   'myk9_2736_desk_no_refund_test.sql',
   'myk9_2806_desk_refund_one_class_test.sql',
   'myk9_3759_part_paid_refund_keeps_debt_test.sql',
+  'myk9_3780_card_page_reservations_test.sql',
   'myk9_2120_class_time_limit_set_at_test.sql',
   'myk9_2378_no_duplicate_classes_in_trial_test.sql',
   'myk9_2608_missing_expiry_notice_test.sql',

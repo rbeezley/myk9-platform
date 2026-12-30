@@ -4,7 +4,6 @@ import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   enrollmentDueCents,
-  lessOpenLinks,
   linesOverFormDue,
   loadFormDues,
   type FormDueClient,
@@ -19,8 +18,8 @@ import {
 } from '../stripe-checkout/formDueGate';
 import {
   FORM_DUE_UNREADABLE_MESSAGE,
-  OPEN_LINK_COVERS_FORM_MESSAGE,
-  OPEN_LINK_LEAVES_LESS_MESSAGE,
+  FORM_OWES_LESS_MESSAGE,
+  FORM_OWES_NOTHING_MESSAGE,
   refuseLinkOverFormDue,
 } from '../stripe-payment-link/formDueRefusal';
 import { addMoneyRootFees, stampWithinFormDue } from '../stripe-webhook/formDuePatches';
@@ -221,51 +220,22 @@ describe('fitting card lines to the balance', () => {
 });
 
 describe('payment links', () => {
-  const openLink = (...ids: string[]) => ({ entry_ids: ids });
-  it('do not count an open link for a class the desk has since settled', async () => {
-    const d = await dues(
-      [entry('a', { payment_status: 'paid' }), entry('b')],
-      [form({ total_amount: 6000, paid_amount: 30 })],
-      ['b']
+  const refuse = (paid_amount: number, ...ids: string[]) =>
+    refuseLinkOverFormDue(
+      client(three, [form({ paid_amount })]),
+      ids.map(id => line(id))
     );
-    expect(lessOpenLinks(d, ['a']).dueCentsByFormId.get('form')).toBe(3000);
+
+  it('are refused past what the form owes, and made up to it', async () => {
+    expect(await refuse(60, 'a', 'b')).toEqual({ status: 409, error: FORM_OWES_LESS_MESSAGE });
+    expect(await refuse(90, 'a')).toEqual({ status: 409, error: FORM_OWES_NOTHING_MESSAGE });
+    expect(await refuse(60, 'b')).toBeNull();
   });
 
-  const refuse = (
-    { links = [], ...over }: Partial<Fake> & { links?: { entry_ids: string[] }[] },
-    ...lines: ReturnType<typeof line>[]
-  ) =>
-    refuseLinkOverFormDue(fake({ entries: three, forms: [form()], ...over }), lines, async () => ({
-      data: links,
-      error: null,
-    }));
-
-  it('refuses a second link once the first covers the balance', async () => {
-    const forms = [form({ paid_amount: 60 })];
-    expect(await refuse({ forms, links: [openLink('a')] }, line('b'))).toEqual({
-      status: 409,
-      error: OPEN_LINK_COVERS_FORM_MESSAGE,
-    });
-    expect(await refuse({ forms }, line('b'))).toBeNull();
-  });
-
-  it('says when the open link leaves some of the balance: $50 owed, $30 open, $30 class', async () => {
+  it('are not made when the balance cannot be read', async () => {
     expect(
-      await refuse({ forms: [form({ paid_amount: 40 })], links: [openLink('a')] }, line('b'))
-    ).toEqual({ status: 409, error: OPEN_LINK_LEAVES_LESS_MESSAGE });
-  });
-
-  it('still makes one link per class on a form that holds nothing', async () => {
-    expect(await refuse({ links: [openLink('a', 'b')] }, line('c'))).toBeNull();
-  });
-
-  it('makes no link when the balance or the open links cannot be read', async () => {
-    const refusal = { status: 503, error: FORM_DUE_UNREADABLE_MESSAGE };
-    expect(await refuse({ failOn: 'enrollments' }, line('a'))).toEqual(refusal);
-    const unread = async () => ({ data: null, error: { message: 'timeout' } });
-    expect(await refuseLinkOverFormDue(client(three, [form()]), [line('a')], unread)).toEqual(
-      refusal
-    );
+      await refuseLinkOverFormDue(client(three, [form()], 'enrollments'), [line('a')])
+    ).toEqual({ status: 503, error: FORM_DUE_UNREADABLE_MESSAGE });
   });
 });
 
@@ -295,7 +265,10 @@ describe('Finish Payment carts', () => {
   });
 
   it('takes the one class that settles it', async () => {
-    expect(await decide(held(60), items.slice(0, 1))).toEqual({ kind: 'allow' });
+    expect(await decide(held(60), items.slice(0, 1))).toEqual({
+      kind: 'allow',
+      lines: [line('a')],
+    });
   });
 
   it('says so when the form is already covered', async () => {
@@ -304,7 +277,7 @@ describe('Finish Payment carts', () => {
 
   it('never caps a new class', async () => {
     const fresh = [{ ...items[0], entry_id: null }];
-    expect(await decide(held(90), fresh)).toEqual({ kind: 'allow' });
+    expect(await decide(held(90), fresh)).toEqual({ kind: 'allow', lines: [] });
   });
 
   it("never tells one exhibitor what another dog's entry form owes", async () => {

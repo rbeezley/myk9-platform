@@ -10,6 +10,7 @@
 /** Stripe ledger, payouts, refunds, checkout and cart state. Excluded unless --include-money. */
 export const MONEY_TABLES: ReadonlySet<string> = new Set(
   [
+    'card_page_reservations',
     'cart_checkout_leases',
     'cart_fulfillment_lines',
     'cart_fulfillments',

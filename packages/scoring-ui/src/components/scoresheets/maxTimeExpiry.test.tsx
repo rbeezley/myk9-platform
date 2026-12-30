@@ -156,7 +156,7 @@ describe.each(sheets)('$name: search-timer expiry', ({ Sheet }) => {
 const pickOtherNq = {
   'AKC Scent Work': () => fireEvent.click(screen.getByRole('button', { name: 'Point to Hide' })),
   'ASCA Scent Detection': () =>
-    fireEvent.click(screen.getByRole('button', { name: 'Dog Stopped Working' })),
+    fireEvent.click(screen.getByRole('button', { name: 'Stopped Working' })),
   'UKC Nosework': () =>
     fireEvent.change(screen.getByTestId('nq-reason-select'), {
       target: { value: 'False Alert' },

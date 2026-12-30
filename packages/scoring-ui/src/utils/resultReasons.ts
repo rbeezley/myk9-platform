@@ -97,6 +97,24 @@ export function excusedReasonsFor(sportType?: ScoresheetSportType): readonly str
   return EXCUSED_REASONS[registryOf(sportType)];
 }
 
+// Shorter words for the ASCA buttons only, so they sit two to a row (owner,
+// MYK9-3806). The reason saved, read back and printed keeps the full wording.
+const ASCA_BUTTON_LABELS: Record<string, string> = {
+  'Dog Eliminated in Area': 'Eliminated in Area',
+  'Dog Stopped Working': 'Stopped Working',
+  "Couldn't Point to Hide": 'Point to Hide',
+  'Destroyed Containers': 'Broke Containers',
+  'Excessive Disturbance': 'Disturbance',
+  'Damaged Property': 'Property Damage',
+};
+
+export function nqReasonButtonLabel(
+  sportType: ScoresheetSportType | undefined,
+  reason: string
+): string {
+  return registryOf(sportType) === 'ASCA' ? (ASCA_BUTTON_LABELS[reason] ?? reason) : reason;
+}
+
 /**
  * The reason a result starts with when the judge taps it. "Incorrect Call" stays
  * chosen in advance for an NQ (owner decision, plan-judge-at-the-ring.md). A tap

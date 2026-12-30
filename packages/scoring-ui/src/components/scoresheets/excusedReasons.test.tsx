@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { ComponentType } from 'react';
 import { ASCAScentDetectionLiveScoresheet } from './ASCA/ASCAScentDetectionLiveScoresheet';
 import { UKCNoseworkLiveScoresheet } from './UKC/UKCNoseworkLiveScoresheet';
-import { excusedReasonsFor, nqReasonsFor } from '../../utils/resultReasons';
+import { excusedReasonsFor, nqReasonButtonLabel, nqReasonsFor } from '../../utils/resultReasons';
 import type { LiveScoresheetProps } from '../../types';
 import type { ScoreData } from '../../types/scoreData';
 
@@ -151,8 +151,22 @@ describe.each(sheets)('$name: Excused reasons', ({ Sheet, sport, picker }) => {
   it("offers the registry's own NQ reasons, starting on Incorrect Call", () => {
     render(<Sheet {...props()} />);
     fireEvent.click(screen.getByTestId('result-NQ'));
-    expect(offered(picker, 'nq')).toEqual([...nqReasonsFor(sport)]);
+    expect(offered(picker, 'nq')).toEqual(
+      nqReasonsFor(sport).map(r => nqReasonButtonLabel(sport, r))
+    );
     expect(chosen(picker, 'nq')).toBe('Incorrect Call');
+  });
+
+  // The button may be shorter than the reason; the saved words never are.
+  it('saves the full NQ reason, whatever the button says', async () => {
+    const p = props();
+    render(<Sheet {...p} />);
+    fireEvent.click(screen.getByTestId('result-NQ'));
+    pick(picker, 'nq', picker === 'chips' ? 'Point to Hide' : 'Missed Indication');
+    const data = await submit(p.onSubmit);
+    expect(data.nonQualifyingReason).toBe(
+      picker === 'chips' ? "Couldn't Point to Hide" : 'Missed Indication'
+    );
   });
 
   it('a saved NQ reason outside the list still shows as chosen', () => {

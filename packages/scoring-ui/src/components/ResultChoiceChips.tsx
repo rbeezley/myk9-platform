@@ -5,7 +5,7 @@ import type { QualifyingResult, ScoresheetSportType } from '../types/scoreData';
 import { DQ_ACTIVE_CLASS, DisqualifyReason } from './DisqualifyReason';
 import { FaultStepper } from './FaultStepper';
 import { resultLabel } from '../utils/resultLabel';
-import { excusedReasonsFor, nqReasonsFor } from '../utils/resultReasons';
+import { excusedReasonsFor, nqReasonButtonLabel, nqReasonsFor } from '../utils/resultReasons';
 import { faultLimitFor, qualifiedFaultProblem } from '../utils/qualifiedCheck';
 
 // Each option carries its own label colour beside its own fill. A blanket
@@ -140,13 +140,20 @@ export const ResultChoiceChips: React.FC<ResultChoiceChipsProps> = ({
       {selectedResult === 'NQ' && onNQReasonChange && (
         <div className="flex flex-col items-center gap-2 py-1">
           <h3 className="text-base font-semibold text-center">Non-Qualifying Reason</h3>
-          <div className="flex gap-2 justify-center flex-wrap">
+          <div
+            className={
+              sportType === 'ASCA_SCENT_DETECTION'
+                ? 'grid w-full grid-cols-2 gap-2'
+                : 'flex gap-2 justify-center flex-wrap'
+            }
+          >
             {nqReasons.map(reason => (
               <button
                 key={reason}
                 aria-pressed={nqReason === reason}
                 className={cn(
                   reasonChipBase,
+                  sportType === 'ASCA_SCENT_DETECTION' && 'px-0.5 text-[13px] min-[390px]:text-sm',
                   nqReason === reason
                     ? 'bg-primary text-primary-foreground border-primary shadow-md'
                     : 'bg-muted border-border text-muted-foreground hover:bg-accent hover:border-primary hover:text-foreground'
@@ -156,7 +163,7 @@ export const ResultChoiceChips: React.FC<ResultChoiceChipsProps> = ({
                   onNQReasonChange(reason);
                 }}
               >
-                {reason}
+                {nqReasonButtonLabel(sportType, reason)}
               </button>
             ))}
           </div>

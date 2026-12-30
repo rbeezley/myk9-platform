@@ -356,6 +356,7 @@ DECLARE
   secretary uuid := '00000000-0000-0000-0000-00000d0e0101';
   expectation record;
   stamped timestamptz;
+  original timestamptz;
   n integer;
 BEGIN
   SET LOCAL ROLE authenticated;
@@ -424,16 +425,18 @@ BEGIN
   END IF;
   UPDATE public.dogs SET date_of_birth = DATE '2020-03-02' WHERE id = '00000000-0000-0000-0000-00000d0e0d17';
   GET DIAGNOSTICS n = ROW_COUNT;
-  IF n <> 0 OR public.can_edit_dog('00000000-0000-0000-0000-00000d0e0d17') THEN
+  IF n <> 0 OR public.can_edit_dog('00000000-0000-0000-0000-00000d0e0d17') IS DISTINCT FROM false THEN
     RAISE EXCEPTION 'FAIL she could still edit the dog after handing it off (% rows)', n;
   END IF;
 
   -- She cannot restart the creator arm's clock while it is still open.
+  SELECT created_at INTO original FROM public.dogs WHERE id = '00000000-0000-0000-0000-00000d0e0d18';
   UPDATE public.dogs SET created_at = now() + interval '1 year'
   WHERE id = '00000000-0000-0000-0000-00000d0e0d18';
+  GET DIAGNOSTICS n = ROW_COUNT;
   SELECT created_at INTO stamped FROM public.dogs WHERE id = '00000000-0000-0000-0000-00000d0e0d18';
-  IF stamped > now() - interval '28 days' THEN
-    RAISE EXCEPTION 'FAIL created_at was moved by an API write (now %)', stamped;
+  IF n <> 1 OR original IS NULL OR stamped IS DISTINCT FROM original THEN
+    RAISE EXCEPTION 'FAIL created_at after an API write: % row(s), % became %', n, original, stamped;
   END IF;
 
   RESET ROLE;

@@ -28,12 +28,14 @@ import { CONFIRMATION_NUMBER_LABEL } from '@/features/registration/confirmationN
 import { retireDraftsForCheckout } from '@/features/registration/retireDraftsForCheckout';
 import { EntryStatus } from '@/types/show-registration-types';
 import { formatCents } from '@/lib/format/cents';
+import { checkoutClassLine } from '@/features/payments/checkoutClassLine';
 
 interface EntryDetails {
   id: string;
   dog_name: string;
   class_name: string;
   class_level: string | null;
+  trial_date: string | null;
   // Armband is claimed at registration (per dog, per show), so it is usually
   // already known here. Null only when the claim failed or hasn't run yet.
   armband_number: string | null;
@@ -156,7 +158,7 @@ export default function CheckoutSuccessPage() {
                   dog_id,
                   class_id,
                   dogs:dog_id (name, call_name),
-                  classes:class_id (name, level)
+                  classes:class_id (name, level, trials:trials!classes_trial_id_fkey (date))
                 `
               )
               .in('id', entryIds);
@@ -171,6 +173,7 @@ export default function CheckoutSuccessPage() {
                     'Unknown',
                   class_name: (e.classes as { name: string })?.name || 'Unknown',
                   class_level: (e.classes as { level?: string })?.level || null,
+                  trial_date: (e.classes as { trials?: { date?: string } })?.trials?.date ?? null,
                   armband_number: (e.armband as string | null) ?? null,
                   entry_status: (e.entry_status as string | null) ?? null,
                 }))
@@ -548,10 +551,7 @@ export default function CheckoutSuccessPage() {
                     >
                       <div>
                         <p className="font-medium">{entry.dog_name}</p>
-                        <p className="text-sm text-muted-foreground">
-                          {entry.class_name}
-                          {entry.class_level && ` - ${entry.class_level}`}
-                        </p>
+                        <p className="text-sm text-muted-foreground">{checkoutClassLine(entry)}</p>
                       </div>
                       <div className="flex items-center gap-2">
                         {entry.armband_number && (

@@ -40,7 +40,7 @@ vi.mock('@/hooks/useAuthContext', () => ({
   useAuthContext: () => ({ user: { is_anonymous: false } }),
 }));
 
-import { useMaxTimeGate } from './useMaxTimeGate';
+import { runningDogClassIds, useMaxTimeGate } from './useMaxTimeGate';
 
 const judgeSet = { min: 60, max: 180, forElement: 'Interior', forLevel: 'Excellent' };
 const fixed = { fixed: 120, forElement: 'Container', forLevel: 'Novice' };
@@ -243,5 +243,54 @@ describe('useMaxTimeGate (MYK9-1099)', () => {
 
     await waitFor(() => expect(result.current.needsMaxTime).toBe(false));
     expect(result.current.gateEntryClick()).toBe(false);
+  });
+});
+
+describe('useMaxTimeGate: a combined list (MYK9-3798)', () => {
+  const gate = (dogClassIds: string[]) =>
+    renderHook(() =>
+      useMaxTimeGate({
+        classIds: ['a', 'b'],
+        dogClassIds,
+        ready: true,
+        canSetMaxTime: true,
+        showRole: undefined,
+        setMaxTimeDialogOpen: vi.fn(),
+        setMaxTimeRequiredWarning: vi.fn(),
+      })
+    );
+
+  beforeEach(() => {
+    replica.rows.clear();
+    replica.listeners.clear();
+    assignment.status = 'not-applicable';
+  });
+
+  it('does not ask for a section with no dogs', async () => {
+    seed('a', { timeLimitSeconds: 120 });
+    seed('b');
+    const { result } = gate(['a']);
+    await waitFor(() => expect(result.current.classes).toHaveLength(2));
+    expect(result.current.needsMaxTime).toBe(false);
+  });
+
+  it('asks for a section with dogs, and for both when neither has any', async () => {
+    seed('a', { timeLimitSeconds: 120 });
+    seed('b');
+    for (const dogClassIds of [['b'], []]) {
+      const { result } = gate(dogClassIds);
+      await waitFor(() => expect(result.current.needsMaxTime).toBe(true));
+    }
+  });
+});
+
+describe('runningDogClassIds (MYK9-3798)', () => {
+  it('leaves out a section whose only dog is not running', () => {
+    const entries = [
+      { id: 1, classId: 'a' },
+      { id: 2, classId: 'b' },
+    ];
+    expect(runningDogClassIds(entries, { '1': 'pending', '2': 'not_running' })).toEqual(['a']);
+    expect(runningDogClassIds(entries, undefined)).toEqual(['a', 'b']);
   });
 });

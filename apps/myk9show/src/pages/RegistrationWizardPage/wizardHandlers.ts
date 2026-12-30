@@ -92,6 +92,7 @@ export function createWizardHandlers(state: RegistrationWizardState) {
     setCreatedEntryOutcomes,
     paymentDetailsRef,
     setStaffChargesJuniorFee,
+    setReceivedMethod,
     juniorHandlerDogIds,
     setJuniorHandlerDogs,
     setIsSubmitting,
@@ -369,6 +370,7 @@ export function createWizardHandlers(state: RegistrationWizardState) {
       setEntryStatus(EntryStatus.PENDING);
       paymentDetailsRef.current = {};
       setStaffChargesJuniorFee(false);
+      setReceivedMethod(undefined);
       setAgreedToEntryAgreement(false);
       const dogStep = currentWorkflowConfig.steps.indexOf('dog-selection');
       setCurrentStep(dogStep >= 0 ? dogStep : 0);
@@ -461,6 +463,7 @@ export function createWizardHandlers(state: RegistrationWizardState) {
   const handlePaymentDetailsChange = (details: PaymentDetails) => {
     paymentDetailsRef.current = details;
     setStaffChargesJuniorFee(details.chargeJuniorFee === true);
+    setReceivedMethod(details.receivedMethod);
   };
 
   const handlePaymentStatusChange = (regId: string, status: PaymentStatus) => {

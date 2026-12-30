@@ -140,7 +140,15 @@ export function deriveShowMoneyState(
     ? 'pay-at-show'
     : 'settled';
 
-  return { kind, amountCents: 0, dueDogNames: [], paymentHref: null, dueOrderIds: [] };
+  // MYK9-3798: what is still to be handed over at the show, so the line can name it.
+  const atShowCents = orders.reduce((sum, order) => sum + payAtShowCentsOf(order), 0);
+
+  return { kind, amountCents: atShowCents, dueDogNames: [], paymentHref: null, dueOrderIds: [] };
+}
+
+function payAtShowCentsOf(order: MyEntry): number {
+  if (getOrderPayAtShowPrompt(order).kind !== 'pay-at-show') return 0;
+  return order.balance?.payAtShowDueCents ?? Math.round(order.totalFee * 100);
 }
 
 /**

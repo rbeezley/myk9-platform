@@ -1,6 +1,7 @@
 import { judgeNameOrUnsetLabel, judgeSortValue } from '@/utils/classJudgeDisplay';
 import React from 'react';
-import { getRegistrySportName } from '@/features/registries';
+import { deriveRegistryId, getRegistrySportName } from '@/features/registries';
+import { sortClassesForCatalog } from '@/lib/reports/catalogClassOrder';
 import { formatTrialLabel } from '@myk9/core';
 import { buildFullClassLabel } from '@/features/_shared/classLabel';
 import type { ReportProps } from '@/lib/reports/types';
@@ -28,7 +29,9 @@ export const JudgesSchedule: React.FC<ReportProps> = ({
     ? `${organization} ${getRegistrySportName(organization)}`
     : getRegistrySportName(organization);
 
-  function sortClasses(classes: typeof allClasses): typeof allClasses {
+  function sortClasses(unordered: typeof allClasses): typeof allClasses {
+    // MYK9-3798: the rulebook's class order, not the order the rows were read in.
+    const classes = sortClassesForCatalog(unordered, allTrials, deriveRegistryId(organization));
     if (sortOrder === 'judge-name') {
       return [...classes].sort((a, b) => {
         const nameA = judgeSortValue(a.judgeName);
@@ -42,7 +45,11 @@ export const JudgesSchedule: React.FC<ReportProps> = ({
     return classes;
   }
 
-  const showTime = allClasses.some(c => c.secondsPerDog !== undefined);
+  // MYK9-3798 (owner, 2026-12-30): once the show has entries, a class with no dog is left off.
+  // Before then every class prints, so the schedule still says who judges what.
+  const hasEntries = entriesPerClass.size > 0;
+  const scheduled = hasEntries ? allClasses.filter(c => entriesPerClass.has(c.id)) : allClasses;
+  const showTime = scheduled.some(c => c.secondsPerDog !== undefined);
 
   return (
     <div className="report-page">
@@ -53,7 +60,8 @@ export const JudgesSchedule: React.FC<ReportProps> = ({
       </div>
 
       {allTrials.map(trial => {
-        const trialClasses = sortClasses(allClasses.filter(c => c.trialId === trial.id));
+        const trialClasses = sortClasses(scheduled.filter(c => c.trialId === trial.id));
+        if (hasEntries && trialClasses.length === 0) return null;
         return (
           <div key={trial.id} className="catalog-trial-section">
             <h2 className="catalog-trial-header">

@@ -150,7 +150,7 @@ describe('balance due', () => {
     renderRows(rows);
 
     expect(screen.queryByText('Paid')).not.toBeInTheDocument();
-    expect(screen.queryByText('Pay at show')).not.toBeInTheDocument();
+    expect(screen.queryByText(/at show$/)).not.toBeInTheDocument();
   });
 
   // Codex, PR 5549: Needs your attention quotes the balance from every order of the show, so the
@@ -213,7 +213,8 @@ describe('pay at show', () => {
       }),
     ]);
 
-    expect(screen.getByText('Pay at show')).toBeInTheDocument();
+    // MYK9-3798: the amount still to bring is named.
+    expect(screen.getByText(/^Pay \$\d+\.00 at show$/)).toBeInTheDocument();
     expect(screen.queryByText(/waiting on payment/)).not.toBeInTheDocument();
     expect(
       screen.queryByRole('link', { name: /^(Pay \$|Finish paying$)/ })

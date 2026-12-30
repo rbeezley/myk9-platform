@@ -98,7 +98,7 @@ describe('JudgesSchedule', () => {
   });
 
   it('shows judge name per class', () => {
-    render(<JudgesSchedule {...baseProps} />);
+    render(<JudgesSchedule {...baseProps} entries={[]} />);
     expect(screen.getByText('Dr. Jane Smith')).toBeInTheDocument();
     expect(screen.getByText('Alice Brown')).toBeInTheDocument();
   });
@@ -107,6 +107,7 @@ describe('JudgesSchedule', () => {
     render(
       <JudgesSchedule
         {...baseProps}
+        entries={[]}
         allClasses={[
           { id: 'c3', trialId: 't1', element: 'Exterior', level: 'Novice', judgeName: 'TBD' },
           { id: 'c4', trialId: 't1', element: 'Vehicle', level: 'Novice', judgeName: '' },
@@ -118,7 +119,7 @@ describe('JudgesSchedule', () => {
   });
 
   it('sorts classes by judge name when sortOrder=judge-name', () => {
-    render(<JudgesSchedule {...baseProps} sortOrder="judge-name" />);
+    render(<JudgesSchedule {...baseProps} entries={[]} sortOrder="judge-name" />);
     const rows = screen.getAllByRole('row');
     // Alice Brown (A) should appear before Dr. Jane Smith (D)
     expect(rows[1]).toHaveTextContent('Alice Brown');
@@ -129,6 +130,7 @@ describe('JudgesSchedule', () => {
     render(
       <JudgesSchedule
         {...baseProps}
+        entries={[]}
         sortOrder="judge-name"
         allClasses={[
           { id: 'c3', trialId: 't1', element: 'Exterior', level: 'Novice', judgeName: 'TBD' },
@@ -149,6 +151,7 @@ describe('JudgesSchedule', () => {
     render(
       <JudgesSchedule
         {...baseProps}
+        entries={[]}
         allClasses={[
           { ...base, id: 'a', level: 'Novice', section: 'A' },
           { ...base, id: 'b', level: 'Novice', section: 'B' },
@@ -167,6 +170,38 @@ describe('JudgesSchedule', () => {
       'Interior Advanced',
       'Interior Advanced Preliminary',
     ]);
+  });
+
+  it("lists classes in the rulebook's order, not the order they were read (MYK9-3798)", () => {
+    const base = { trialId: 't1', judgeName: 'Alice Brown' };
+    render(
+      <JudgesSchedule
+        {...baseProps}
+        entries={[]}
+        allClasses={[
+          { ...base, id: 'a', element: 'Exterior', level: 'Novice' },
+          { ...base, id: 'b', element: 'Container', level: 'Master' },
+          { ...base, id: 'c', element: 'Container', level: 'Novice' },
+        ]}
+      />
+    );
+    const names = screen
+      .getAllByRole('row')
+      .slice(1)
+      .map(row => row.querySelector('td')?.textContent);
+    expect(names).toEqual(['Container Novice', 'Container Master', 'Exterior Novice']);
+  });
+
+  it('leaves off a class with no dog once the show has entries (MYK9-3798)', () => {
+    render(<JudgesSchedule {...baseProps} />);
+    expect(screen.getByText('Buried Novice')).toBeInTheDocument();
+    expect(screen.queryByText('Container Novice')).not.toBeInTheDocument();
+  });
+
+  it('lists every class before the show has any entry (MYK9-3798)', () => {
+    render(<JudgesSchedule {...baseProps} entries={[]} />);
+    expect(screen.getByText('Buried Novice')).toBeInTheDocument();
+    expect(screen.getByText('Container Novice')).toBeInTheDocument();
   });
 
   it("titles a UKC show with UKC's own sport name", () => {

@@ -192,7 +192,7 @@ describe('deriveShowMoneyState', () => {
     );
 
     expect(state.kind).toBe('pay-at-show');
-    expect(state.amountCents).toBe(0);
+    expect(state.amountCents).toBe(4500);
     expect(state.paymentHref).toBeNull();
   });
 

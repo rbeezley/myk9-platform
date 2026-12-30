@@ -20,6 +20,14 @@ function recordsReceivedMoney(paymentMethod: PaymentMethod | undefined): boolean
   return paymentMethod === 'secretary_paid' || paymentMethod === 'group_payment';
 }
 
+/** The method the payment summary states: received money is unchosen until cash or check is. */
+export function summaryPaymentMethod(
+  paymentMethod: PaymentMethod | '',
+  receivedMethod: PaymentDetails['receivedMethod']
+): PaymentMethod | '' {
+  return paymentMethod === 'secretary_paid' && !receivedMethod ? '' : paymentMethod;
+}
+
 /**
  * The cash/check method the secretary chose for money already received, or `null` for any
  * other payment method.

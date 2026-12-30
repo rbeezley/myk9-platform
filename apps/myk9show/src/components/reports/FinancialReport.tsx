@@ -23,6 +23,7 @@ import { isExpiredWaitlistOfferEntry } from '@/services/entryDisplay/entryDispla
 import {
   buildFormMoneyMethodBreakdown,
   buildFormMoneySummary,
+  type FormMoneyRow,
   type FormMoneySummary,
 } from '@/features/financial/formMoney';
 // MYK9-2710: a dog's line lists its run and its fee; the money (collected, refunded,
@@ -183,7 +184,7 @@ export const FinancialReport: React.FC<ReportProps> = ({
             {section.payer}
             {section.confirmationNumber && ` · Confirmation number ${section.confirmationNumber}`}
           </div>
-          {section.lines.length > 0 && <FeeLinesTable lines={section.lines} />}
+          {section.lines.length > 0 && <FeeLinesTable lines={section.lines} row={section.row} />}
           {section.row && section.footer && (
             <FormFooter
               payer={section.payer}
@@ -200,7 +201,7 @@ export const FinancialReport: React.FC<ReportProps> = ({
   );
 };
 
-function FeeLinesTable({ lines }: { lines: FinancialReportLine[] }) {
+function FeeLinesTable({ lines, row }: { lines: FinancialReportLine[]; row: FormMoneyRow | null }) {
   return (
     <table className="report-table">
       <thead>
@@ -228,7 +229,7 @@ function FeeLinesTable({ lines }: { lines: FinancialReportLine[] }) {
                 : '—'}
             </td>
             <td>{formatFinancialLineClass(line.entry)}</td>
-            <td>{formatLineStatus(line)}</td>
+            <td>{formatLineStatus(line, row)}</td>
             <td>{formatFee(line.gross)}</td>
             <td>{line.discount > 0 ? formatFee(line.discount) : '—'}</td>
           </tr>
@@ -290,13 +291,41 @@ const DISPOSITION_LABELS: Record<ReturnType<typeof dispositionOf>, string> = {
   unpaid: 'Unpaid',
 };
 
+/** MYK9-3824 (owner's wording): an open class on a form holding desk money it cannot place. */
+const FORM_OWES_LABEL = 'Form owes';
+
+/**
+ * MYK9-3824: desk money is kept on the entry form, never per class. The server stamps a desk
+ * class `paid` only when the form's money covered the whole form, so a class still `paid` under
+ * a form a later class reopened was paid, and reads Paid. An open class on a form that holds desk
+ * money reads "Form owes": a part payment re-stamps every desk class open, so which of them the
+ * money paid is not known, and Unpaid could ask for money already in. Card money is placed per
+ * class (`card_paid`), so card money alone leaves an open class Unpaid. Label only: the money is
+ * the form footer's.
+ */
+function lineDisposition(
+  line: FinancialReportLine,
+  row: FormMoneyRow | null
+): ReturnType<typeof dispositionOf> | typeof FORM_OWES_LABEL {
+  const disposition = dispositionOf(mapPaymentStatus(line.paymentStatus));
+  if (disposition !== 'unpaid') return disposition;
+  if (line.ownPaymentStatus && dispositionOf(mapPaymentStatus(line.ownPaymentStatus)) === 'paid') {
+    return 'paid';
+  }
+  const deskHeld = row
+    ? row.deskPaidCents - row.deskRefundedCents > 0 || row.markedPaidOnline
+    : false;
+  return deskHeld ? FORM_OWES_LABEL : 'unpaid';
+}
+
 // MYK9-3731: the line carries the raw database word. Card payments are stored as plain `paid`,
 // which `dispositionOf` does not know, so it is mapped first.
-function formatLineStatus(line: FinancialReportLine): string {
-  const payment =
-    line.paymentStatus && !line.statusUnknown
-      ? DISPOSITION_LABELS[dispositionOf(mapPaymentStatus(line.paymentStatus))]
-      : 'Unknown';
+function formatLineStatus(line: FinancialReportLine, row: FormMoneyRow | null): string {
+  let payment = 'Unknown';
+  if (line.paymentStatus && !line.statusUnknown) {
+    const disposition = lineDisposition(line, row);
+    payment = disposition === FORM_OWES_LABEL ? disposition : DISPOSITION_LABELS[disposition];
+  }
   if (line.countsAsEntry) return payment;
   const why = isExpiredWaitlistOfferEntry(line.entry.entryStatus)
     ? EXPIRED_OFFER_LABEL

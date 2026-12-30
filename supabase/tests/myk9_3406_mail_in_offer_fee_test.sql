@@ -158,7 +158,10 @@ SELECT pg_temp.expect_eq(
     WHERE w.dog_id = pg_temp.id('401') AND w.class_id = pg_temp.id('301')),
   'offered/pending-payment', 'F2 a part payment leaves the offer open');
 
--- F3: "Paid in full" by check covers the rest.
+-- F3: "Paid in full" by check covers the rest. Nora's dog 401 already has armband 102 here
+-- (MYK9-3834: the entry confirmed from inside the payment trigger must carry it).
+INSERT INTO public.armbands (show_id, dog_id, armband_number, assigned_at, is_available)
+VALUES (pg_temp.id('101'), pg_temp.id('401'), '102', now(), false);
 SELECT public.record_enrollment_payment(
   pg_temp.owner_form(pg_temp.id('101'), pg_temp.id('015')), 'payment', NULL, 'check', NULL, '1002');
 SELECT pg_temp.expect_eq(
@@ -166,6 +169,9 @@ SELECT pg_temp.expect_eq(
      JOIN public.entries e ON e.id = w.promoted_entry_id
     WHERE w.dog_id = pg_temp.id('401') AND w.class_id = pg_temp.id('301')),
   'accepted/confirmed/paid', 'F3a the paid check confirms the entry and accepts the offer');
+SELECT pg_temp.expect_eq(
+  (SELECT e.armband FROM public.entries e WHERE e.id = pg_temp.offer_entry(pg_temp.id('401'), pg_temp.id('301'))),
+  '102', 'F3c the confirmed offer entry carries the dog''s show armband');
 SELECT pg_temp.expect_eq(
   (SELECT en.paid_amount::numeric(10,2) || '/' || en.payment_status FROM public.enrollments en
     WHERE en.id = pg_temp.owner_form(pg_temp.id('101'), pg_temp.id('015'))),
@@ -235,6 +241,11 @@ SELECT pg_temp.expect_eq(
      JOIN public.entries e ON e.id = w.promoted_entry_id
     WHERE w.dog_id = pg_temp.id('402') AND w.class_id = pg_temp.id('303')),
   'accepted/confirmed/paid', 'F8 money the form already holds settles the offer, and it is accepted');
+SELECT pg_temp.expect_eq(
+  (SELECT (e.armband = a.armband_number)::text FROM public.entries e
+     JOIN public.armbands a ON a.show_id = e.show_id AND a.dog_id = e.dog_id
+    WHERE e.id = pg_temp.offer_entry(pg_temp.id('402'), pg_temp.id('303'))),
+  'true', 'F8b a dog with no number yet is given one as its offer is accepted');
 
 -- F9: Nora's dog 404 (on her form) is offered class 304, she sends a $10 check, the secretary
 -- hands it back, then withdraws the offer.

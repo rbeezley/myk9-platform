@@ -60,6 +60,9 @@ const REVIEWED_MIGRATIONS: readonly string[] = [
   '20261230151700_myk9_3803_mail_ins_use_held_spots.sql',
   // Re-creates the 3759 desk money core: `v_entry_status` still holds a payment status.
   '20261230211300_myk9_3772_refund_retry_key.sql',
+  // Re-creates the armband trigger: retired words there are read in the re-acceptance list and
+  // the backfill's filter; nothing writes entry_status.
+  '20261230234300_myk9_3834_offer_entry_armband.sql',
 ];
 
 const STATUS_NAMES = new Set(['entry_status', 'entryStatus']);

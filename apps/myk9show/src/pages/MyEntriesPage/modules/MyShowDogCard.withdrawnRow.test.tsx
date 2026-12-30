@@ -7,7 +7,7 @@
  * as TWO raw rows, because production emits one row per class per dog, and
  * that is the only way the dog-level fold is exercised honestly.
  */
-import { findClassOption } from './classDoor.testHelpers';
+import { expectNoDoorOption, findClassOption } from './classDoor.testHelpers';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -226,13 +226,24 @@ describe('MyShowDogCard — a withdrawn class beside a live one (MYK9-582)', () 
     expect(row).not.toHaveTextContent('Pending review');
     expect(row).not.toHaveTextContent('not accepted');
     expect(row).not.toHaveTextContent('withdrawn');
+    expect(within(row).queryByRole('button', { name: /^Check in Maple/ })).toBeNull();
+    await expectNoDoorOption(row);
+  });
+
+  // The control for the two absences above: the same names are found on a live row.
+  it('control — an accepted row offers both Check in and the leave option', async () => {
+    renderRows([mapleRow('maple-in', 'Container Novice', 'confirmed')]);
+
+    const row = rowFor('Container Novice');
+    expect(within(row).getByRole('button', { name: /^Check in Maple/ })).toBeInTheDocument();
     const user = userEvent.setup();
-    const options = within(row).queryByRole('button', { name: /^Options for / });
-    if (options) {
-      await user.click(options);
-      await screen.findByRole('menu');
-    }
-    expect(screen.queryByRole('menuitem', { name: /withdraw|pull|check-in/i })).toBeNull();
+    expect(
+      await findClassOption(
+        user,
+        within(row).getByRole('button', { name: /^Options for / }),
+        /^Change or leave this class/
+      )
+    ).toBeInTheDocument();
   });
 
   // A terminal `entry_status='absent'` row projects onto the PENDING UI enum,

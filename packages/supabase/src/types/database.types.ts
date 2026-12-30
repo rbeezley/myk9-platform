@@ -3061,6 +3061,7 @@ export type Database = {
           left_before_acceptance: boolean
           license_key: string | null
           local_id: string | null
+          mail_in_spot: boolean | null
           move_up_requested: boolean | null
           moved_from_entry_id: string | null
           no_finish_count: number | null
@@ -3180,6 +3181,7 @@ export type Database = {
           left_before_acceptance?: boolean
           license_key?: string | null
           local_id?: string | null
+          mail_in_spot?: boolean | null
           move_up_requested?: boolean | null
           moved_from_entry_id?: string | null
           no_finish_count?: number | null
@@ -3298,6 +3300,7 @@ export type Database = {
           left_before_acceptance?: boolean
           license_key?: string | null
           local_id?: string | null
+          mail_in_spot?: boolean | null
           move_up_requested?: boolean | null
           moved_from_entry_id?: string | null
           no_finish_count?: number | null

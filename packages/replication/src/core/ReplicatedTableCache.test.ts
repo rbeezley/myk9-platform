@@ -283,68 +283,6 @@ describe('ReplicatedTableCacheManager', () => {
     });
   });
 
-  describe('evictLRU', () => {
-    it('should not evict when already under target size', async () => {
-      await insertRow('1', { id: '1', name: 'Rex' });
-
-      const evicted = await cacheManager.evictLRU(1024 * 1024); // 1MB target
-
-      expect(evicted).toBe(0);
-    });
-
-    it('should evict rows to reach target size', async () => {
-      // Insert many rows with old access times
-      const oldTime = Date.now() - 60000; // 60 seconds ago (past grace period)
-      for (let i = 0; i < 20; i++) {
-        await insertRow(
-          `${i}`,
-          { id: `${i}`, name: `Dog ${i}` },
-          {
-            lastAccessedAt: oldTime - i * 1000,
-            accessCount: 1,
-          }
-        );
-      }
-
-      // Target: very small, should force eviction
-      const evicted = await cacheManager.evictLRU(1);
-
-      expect(evicted).toBeGreaterThan(0);
-    });
-
-    it('should not evict dirty rows', async () => {
-      const oldTime = Date.now() - 60000;
-      await insertRow(
-        '1',
-        { id: '1', name: 'Rex' },
-        {
-          isDirty: true,
-          syncStatus: 'pending',
-          lastAccessedAt: oldTime,
-        }
-      );
-
-      const evicted = await cacheManager.evictLRU(1);
-
-      expect(evicted).toBe(0);
-    });
-
-    it('should not evict recently accessed rows (grace period)', async () => {
-      // Insert with very recent access
-      await insertRow(
-        '1',
-        { id: '1', name: 'Rex' },
-        {
-          lastAccessedAt: Date.now(),
-        }
-      );
-
-      const evicted = await cacheManager.evictLRU(1);
-
-      expect(evicted).toBe(0);
-    });
-  });
-
   describe('getSyncMetadata / updateSyncMetadata', () => {
     it('should return falsy when no metadata exists', async () => {
       const metadata = await cacheManager.getSyncMetadata();

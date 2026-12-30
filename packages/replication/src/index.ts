@@ -102,20 +102,14 @@ export {
 export { ReplicatedTableBatchManager } from './core/ReplicatedTableBatch';
 export { ReplicatedTable } from './core/ReplicatedTable';
 export { promptTokenOf, type ConflictPromptToken } from './core/commitConflictChoice';
-export {
-  ShowScopedColdInsertError,
-  composeRetrySetOptions,
-  isColdInsertAllowed,
-  QUOTA_EVICTION_RETRY_REASON,
-} from './core/coldInsertGuard';
+export { ShowScopedColdInsertError, isColdInsertAllowed } from './core/coldInsertGuard';
 export type {
   ColdInsertGuardMode,
   ReplicatedSetOptions,
   ReplicatedSetResult,
   ReplicatedSetSkipReason,
 } from './core/coldInsertGuard';
-export { isQuotaExceededError, withQuotaEviction, setEvictionPlanner } from './quota-eviction';
-export type { EvictionPlanner, EvictionRank } from './quota-eviction';
+export { isQuotaExceededError } from './quota-eviction';
 export {
   syncReplicatedTable,
   configureConflictSurfacing,

@@ -30,8 +30,7 @@ describe('ReplicatedTableBatchManager', () => {
       tableName,
       { log: vi.fn(), warn: vi.fn(), error: vi.fn() },
       async () => db,
-      notifyListeners as () => void,
-      async () => 0
+      notifyListeners as () => void
     );
   });
 
@@ -63,7 +62,6 @@ describe('ReplicatedTableBatchManager', () => {
             return db;
           },
           notifyListeners as () => void,
-          async () => 0,
           id => !refused.has(id)
         );
         const items = [

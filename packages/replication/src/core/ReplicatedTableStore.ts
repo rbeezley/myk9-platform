@@ -1,6 +1,6 @@
 /**
  * The replicated table's storage layer: its IndexedDB rows, the per-account view of them,
- * cache and quota management, listeners and sync metadata. The layers above add the
+ * cache management, listeners and sync metadata. The layers above add the
  * mutation-queue link, writes and conflict reconcile; ReplicatedTable adds the reads and
  * is the class every table extends (MYK9-2423 split from ReplicatedTable.ts).
  */
@@ -22,10 +22,7 @@ import { RowLockRegistry } from './RowLockRegistry';
 import type { ScopeStampDirective } from './scopeStamp';
 import { readRowsReadonly } from './readRowsReadonly';
 import { type ColdInsertGuardMode } from './coldInsertGuard';
-import { evictCleanCacheRows } from '../quota-eviction';
 
-/** Share of the droppable rows a write that overflowed the storage quota frees. */
-const QUOTA_EVICTION_FRACTION = 0.3;
 export abstract class ReplicatedTableStore<T extends { id: string }> {
   /** Every read with its local-read status; ReplicatedTable implements it (the cache manager reads through it). */
   abstract getAllWithStatus(licenseKey?: string): Promise<ReplicatedReadResult<T>>;
@@ -66,7 +63,6 @@ export abstract class ReplicatedTableStore<T extends { id: string }> {
       this.logger,
       () => this.init(),
       () => this.notifyListeners(),
-      () => this.relieveQuota(),
       id => this.acceptsRemoteRow(id)
     );
 
@@ -234,7 +230,7 @@ export abstract class ReplicatedTableStore<T extends { id: string }> {
       return null;
     }
 
-    // Update access tracking for LRU+LFU eviction. This is best-effort
+    // Update access tracking. This is best-effort
     // metadata: a read must never fail (or emit an unhandled rejection)
     // because the access-stats write hit a full storage quota. Swallow any
     // write error and return the row we already read.
@@ -312,26 +308,6 @@ export abstract class ReplicatedTableStore<T extends { id: string }> {
 
   async getCacheStats(): Promise<CacheStats> {
     return this.cacheManager.getCacheStats();
-  }
-
-  async evictLRU(targetSizeBytes: number): Promise<number> {
-    return this.cacheManager.evictLRU(targetSizeBytes);
-  }
-
-  /**
-   * Free local cache space when a write overflows the storage quota. Across
-   * every table, in the app planner's order, so ended shows go before anything
-   * else and a child row goes before the parent that says which show it is in.
-   * Dirty rows and `keepId` (the row being written) are never dropped.
-   */
-  async relieveQuota(keepId?: string): Promise<number> {
-    const evicted = await evictCleanCacheRows(
-      await this.init(),
-      keepId === undefined ? undefined : [this.tableName, keepId],
-      QUOTA_EVICTION_FRACTION
-    );
-    if (evicted > 0) this.notifyListeners();
-    return evicted;
   }
 
   async getSyncMetadata(scopeValue?: string): Promise<SyncMetadata | null> {

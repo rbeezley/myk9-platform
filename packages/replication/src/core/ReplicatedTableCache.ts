@@ -2,7 +2,6 @@
  * ReplicatedTableCache - Cache Management for Replicated Tables
  *
  * Responsibilities:
- * - LRU/LFU cache eviction
  * - Cache statistics and monitoring
  * - Subscription/listener management with debouncing
  */
@@ -37,7 +36,7 @@ export interface ReplicatedTableSubscriptionOptions {
 
 /**
  * Cache manager for a replicated table
- * Handles capacity eviction, stats, and subscriptions; rows never expire by age
+ * Handles stats and subscriptions; rows are never evicted
  */
 export class ReplicatedTableCacheManager<T extends { id: string }> {
   private listeners: Set<(data: T[]) => void> = new Set();
@@ -119,91 +118,6 @@ export class ReplicatedTableCacheManager<T extends { id: string }> {
       newestAccess: accessTimes.length > 0 ? Math.max(...accessTimes) : 0,
       dirtyCount,
     };
-  }
-
-  // ========================================
-  // LRU/LFU EVICTION
-  // ========================================
-
-  /**
-   * Evict least recently used rows down to an absolute byte target.
-   */
-  async evictLRU(targetSizeBytes: number): Promise<number> {
-    return this.evictToTarget(() => targetSizeBytes);
-  }
-
-  /**
-   * Shared eviction core: load the table once, derive the byte target from the
-   * measured current size, then evict LRU/LFU-ranked rows until at/under target.
-   * Dirty and recently-touched rows are always protected.
-   */
-  private async evictToTarget(deriveTarget: (currentSize: number) => number): Promise<number> {
-    const db = await this.getDb();
-    const tx = db.transaction(REPLICATION_STORES.REPLICATED_TABLES, 'readwrite');
-    const index = tx.store.index('tableName');
-
-    const rows = (await index.getAll(this.tableName)) as ReplicatedRow<T>[];
-
-    let currentSize = rows.reduce((sum, row) => sum + this.estimateRowSize(row), 0);
-    const targetSizeBytes = deriveTarget(currentSize);
-
-    if (currentSize <= targetSizeBytes) {
-      this.logger.log(
-        `[${this.tableName}] Cache size ${(currentSize / 1024 / 1024).toFixed(2)} MB already under target`
-      );
-      return 0;
-    }
-
-    this.logger.log(
-      `[${this.tableName}] LRU eviction: Current ${(currentSize / 1024 / 1024).toFixed(2)} MB, Target ${(targetSizeBytes / 1024 / 1024).toFixed(2)} MB`
-    );
-
-    const RECENT_EDIT_PROTECTION_MS = 5 * 60 * 1000;
-    const EVICTION_GRACE_PERIOD_MS = 30 * 1000;
-    const now = Date.now();
-
-    // Filter evictable rows
-    const evictableRows = rows
-      .filter(row => {
-        if (row.isDirty) return false;
-        if (row.lastModifiedAt && now - row.lastModifiedAt < RECENT_EDIT_PROTECTION_MS)
-          return false;
-        if (now - row.lastAccessedAt < EVICTION_GRACE_PERIOD_MS) return false;
-        return true;
-      })
-      .sort((a, b) => {
-        // Hybrid LFU+LRU scoring
-        const accessCountA = a.accessCount || 1;
-        const accessCountB = b.accessCount || 1;
-        const recencyA = a.lastAccessedAt / 1000;
-        const recencyB = b.lastAccessedAt / 1000;
-        const scoreA = accessCountA * 0.7 + recencyA * 0.3;
-        const scoreB = accessCountB * 0.7 + recencyB * 0.3;
-        return scoreA - scoreB;
-      });
-
-    let evictedCount = 0;
-
-    for (const row of evictableRows) {
-      if (currentSize <= targetSizeBytes) break;
-
-      const rowSize = this.estimateRowSize(row);
-      await tx.store.delete([row.tableName, row.id]);
-      currentSize -= rowSize;
-      evictedCount++;
-    }
-
-    await tx.done;
-
-    this.logger.log(
-      `[${this.tableName}] LRU eviction complete: ${evictedCount} rows evicted, new size ${(currentSize / 1024 / 1024).toFixed(2)} MB`
-    );
-
-    void this.notifyListeners().catch(error => {
-      this.logger.error(`[${this.tableName}] Failed to notify listeners after eviction:`, error);
-    });
-
-    return evictedCount;
   }
 
   // ========================================

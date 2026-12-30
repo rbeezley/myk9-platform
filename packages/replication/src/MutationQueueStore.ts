@@ -16,7 +16,6 @@ import {
   stripQueuedFields,
 } from './mutation-queue-rewrite';
 import { abortableWait } from './abortable';
-import { evictCleanCacheRows, withQuotaEviction } from './quota-eviction';
 import { type PendingMutation, type ReplicatedRow } from './types';
 
 export class MutationQueueStore {
@@ -161,15 +160,7 @@ export class MutationQueueStore {
   async queueMutation(...args: Parameters<MutationQueueStore['buildMutation']>): Promise<string> {
     const db = await databaseManager.getDatabase('MutationManager');
     const mutation = await this.buildMutation(...args);
-    // Wrap the durable queue write so storage-quota pressure evicts CLEAN cache
-    // rows and retries once, rather than throwing raw QuotaExceededError and
-    // dropping the score (audit M2). Dirty/unsynced rows and other mutations are
-    // never touched by the evictor.
-    await withQuotaEviction(
-      () => putStampingCurrentServerVersion(db, mutation),
-      () => evictCleanCacheRows(db),
-      this.logger
-    );
+    await putStampingCurrentServerVersion(db, mutation);
     this.logger.log(
       `[MutationManager] Queued ${mutation.operation} for ${mutation.tableName}/${mutation.rowId}`
     );

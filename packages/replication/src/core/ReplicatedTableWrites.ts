@@ -7,22 +7,19 @@ import type { ReplicatedRow, PendingMutation } from '../types';
 import { databaseManager, REPLICATION_STORES } from './DatabaseManager';
 import { buildReplicatedRowForSet } from './ReplicatedTableRowState';
 import { isConflictSurfacingEnabled } from '../conflictConfig';
-import { withQuotaEviction } from '../quota-eviction';
 import { putRowAndMutation, type QueuedWrite } from './putRowAndMutation';
 import { conflictPromptFor } from './commitConflictChoice';
 import { writeAndQueue, type WriteAndQueueResult } from './writeAndQueue';
 import { changedColumnsPayload, type ChangedColumnsInput } from './changedColumns';
 import {
-  composeRetrySetOptions,
   isColdInsertAllowed,
   type ReplicatedSetOptions,
   type ReplicatedSetResult,
 } from './coldInsertGuard';
 import { ReplicatedTableQueueLink } from './ReplicatedTableQueueLink';
 
-/** What one {@link ReplicatedTable.set} call learns across its retried attempts. */
+/** What one {@link ReplicatedTable.set} call learns from its write. */
 interface SetAttempt {
-  rowExisted: boolean;
   /** The row's local revision after the write that landed. */
   revision?: number;
 }
@@ -278,16 +275,7 @@ export abstract class ReplicatedTableWrites<
     });
   }
 
-  /**
-   * One logical row write, wrapped so a storage-quota abort triggers eviction
-   * + one retry rather than escaping as an unhandled "AbortError:
-   * QuotaExceededError". The cold-insert decision (MYK9-575) belongs to the
-   * LOGICAL write, not each attempt: `relieveQuota()` evicts CLEAN rows, so the
-   * retry of a legitimate UPDATE can find its own row gone and would otherwise
-   * be refused as an INSERT. `attempt.rowExisted`, recorded inside the first
-   * transaction, carries that fact into the retry. `queued` rides in the same
-   * transaction as the row.
-   */
+  /** One row write; `queued` rides in the same transaction as the row. */
   private async persistRow(
     id: string,
     data: T,
@@ -297,29 +285,22 @@ export abstract class ReplicatedTableWrites<
     options?: ReplicatedSetOptions,
     queued?: QueuedWrite
   ): Promise<{ result: ReplicatedSetResult; revision: number | undefined }> {
-    const attempt: SetAttempt = { rowExisted: false };
+    const attempt: SetAttempt = {};
     // A queued edit's row belongs to the account its mutation was stamped with,
     // not whoever is signed in when the row is written: another tab can switch
     // accounts in between, and the edit's upload is held for its author
     // (MYK9-2168, Codex round 2).
     const ownerAuthUserId = await this.rowOwnerFor(queued?.mutation.authUserId);
-    const result = await withQuotaEviction(
-      () =>
-        this.setOnce(
-          id,
-          data,
-          isDirty,
-          expectedVersion,
-          incomingServerVersion,
-          composeRetrySetOptions(options, attempt.rowExisted),
-          attempt,
-          ownerAuthUserId,
-          queued
-        ),
-      // Never the row being written: evicting it would drop its Discard snapshot
-      // (baseData, baseServerVersion) and OCC token (MYK9-1471, Codex rounds 4-5).
-      () => this.relieveQuota(String(id)),
-      this.logger
+    const result = await this.setOnce(
+      id,
+      data,
+      isDirty,
+      expectedVersion,
+      incomingServerVersion,
+      options,
+      attempt,
+      ownerAuthUserId,
+      queued
     );
     return { result, revision: attempt.revision };
   }
@@ -332,7 +313,7 @@ export abstract class ReplicatedTableWrites<
     return revision;
   }
 
-  /** Single attempt of {@link set}; opens its own transaction so it is safe to retry. */
+  /** The write behind {@link set}, in one transaction. */
   private async setOnce(
     id: string,
     data: T,
@@ -367,7 +348,6 @@ export abstract class ReplicatedTableWrites<
       ReplicatedRow<T> | undefined;
 
     if (existingRow) {
-      if (attempt) attempt.rowExisted = true;
     }
 
     // MYK9-575: a show-scoped table refuses a single-row INSERT unless the

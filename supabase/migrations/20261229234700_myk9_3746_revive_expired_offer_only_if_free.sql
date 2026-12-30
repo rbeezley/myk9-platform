@@ -121,6 +121,11 @@ BEGIN
   WHERE we.id = v_offer.id
   FOR UPDATE;
 
+  -- The offer may have been deleted or re-pointed while this waited for the locks.
+  IF NOT FOUND OR v_offer.promoted_entry_id IS DISTINCT FROM p_entry_id THEN
+    RETURN 'offer_not_found';
+  END IF;
+
   -- Only an offer that ran out of time may come back. 'offered' is an expiry that stopped after
   -- the entry and before the offer row. A withdrawn (MYK9-1001) or declined (MYK9-3739) offer
   -- never does.

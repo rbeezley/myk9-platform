@@ -80,7 +80,7 @@ INSERT INTO public.classes (id, trial_id, name, status, status_source, max_entri
 SELECT pg_temp.fid((300 + n)::text), pg_temp.fid('201'), 'Class ' || n,
        CASE WHEN n = 6 THEN 'completed' ELSE 'upcoming' END, 'manual',
        CASE WHEN n = 3 THEN 0 ELSE 1 END, true
-FROM generate_series(1, 9) AS n;
+FROM generate_series(1, 10) AS n;
 
 INSERT INTO public.dogs (id, call_name, breed, owner_id)
 SELECT pg_temp.fid((400 + n)::text), 'Dog' || (400 + n), 'Beagle', pg_temp.fid('011')
@@ -107,6 +107,19 @@ CROSS JOIN (VALUES (1, 'expired'), (2, 'expired'), (3, 'expired'), (4, 'withdraw
                    (5, 'expired'), (6, 'expired'), (7, 'offered'), (8, 'declined')) AS v(n, status)
 WHERE ep.auth_user_id = pg_temp.fid('021');
 
+-- 610 is dog 408's expired claim on class 310.
+INSERT INTO public.entries (id, dog_id, class_id, show_id, trial_id, entry_status, payment_status)
+VALUES (pg_temp.fid('610'), pg_temp.fid('408'), pg_temp.fid('310'), pg_temp.fid('101'),
+        pg_temp.fid('201'), 'promotion-expired', 'pending');
+INSERT INTO public.waitlist_entries (
+  id, class_id, exhibitor_id, dog_id, position, status, joined_via,
+  offered_at, offer_expires_at, promoted_entry_id
+)
+SELECT pg_temp.fid('510'), pg_temp.fid('310'), ep.id, pg_temp.fid('408'), 1, 'expired', 'online',
+       now() - interval '3 days', now() - interval '1 day', pg_temp.fid('610')
+FROM public.exhibitor_profiles ep
+WHERE ep.auth_user_id = pg_temp.fid('021');
+
 -- 302: a replacement dog took the only spot and paid. 303: another offer is open (no limit).
 -- 305: dog 405 entered the class again. Today's unique index refuses that second row; the
 -- re-entry change will exempt 'promotion-expired', so the index is dropped here (rolled back).
@@ -118,8 +131,25 @@ VALUES
    pg_temp.fid('201'), 'confirmed', 'paid'),
   (pg_temp.fid('703'), pg_temp.fid('409'), pg_temp.fid('303'), pg_temp.fid('101'),
    pg_temp.fid('201'), 'pending-payment', 'pending'),
+  (pg_temp.fid('710'), pg_temp.fid('409'), pg_temp.fid('310'), pg_temp.fid('101'),
+   pg_temp.fid('201'), 'pending-payment', 'pending'),
   (pg_temp.fid('705'), pg_temp.fid('405'), pg_temp.fid('305'), pg_temp.fid('101'),
    pg_temp.fid('201'), 'confirmed', 'paid');
+
+-- The replacements came from the wait list: 302's has paid ('accepted'), 303's and 310's offers
+-- are still open. 310 has a limit of one, so its open offer holds the only spot.
+RESET ROLE;
+INSERT INTO public.waitlist_entries (
+  id, class_id, exhibitor_id, dog_id, position, status, joined_via,
+  offered_at, offer_expires_at, promoted_entry_id
+)
+SELECT pg_temp.fid((500 + v.n)::text), pg_temp.fid(v.class), ep.id, pg_temp.fid('409'), 2, v.status,
+       'online', now() - interval '1 hour', now() + interval '1 day', pg_temp.fid((700 + v.m)::text)
+FROM public.exhibitor_profiles ep
+CROSS JOIN (VALUES (12, '302', 'accepted', 2), (13, '303', 'offered', 3),
+                   (20, '310', 'offered', 10)) AS v(n, class, status, m)
+WHERE ep.auth_user_id = pg_temp.fid('021');
+SET LOCAL ROLE service_role;
 
 SELECT pg_temp.expect_eq(public.revive_expired_waitlist_claim(pg_temp.fid('601'), 'pi_1'),
   'revived', 'R1 free spot revives');
@@ -140,10 +170,12 @@ SELECT pg_temp.expect_eq(
   'promotion-expired/pending', 'R2 entry untouched');
 SELECT pg_temp.expect_eq(
   (SELECT count(*)::text FROM public.waitlist_entries WHERE class_id = pg_temp.fid('302')),
-  '1', 'R2 no wait-list row added');
+  '2', 'R2 no wait-list row added');
 
 SELECT pg_temp.expect_eq(public.revive_expired_waitlist_claim(pg_temp.fid('603'), 'pi_3'),
   'revived', 'R3 no limit, another offer open');
+SELECT pg_temp.expect_eq(public.revive_expired_waitlist_claim(pg_temp.fid('610'), 'pi_10'),
+  'spot_filled', 'R2 an open offer holds the only spot');
 SELECT pg_temp.expect_eq(public.revive_expired_waitlist_claim(pg_temp.fid('604'), 'pi_4'),
   'offer_withdrawn', 'R4 withdrawn');
 SELECT pg_temp.expect_eq(public.revive_expired_waitlist_claim(pg_temp.fid('608'), 'pi_8'),

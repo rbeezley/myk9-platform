@@ -22,7 +22,6 @@ import type { SecretaryEntry } from '@/services/database/entries';
 import { applyShowNationals, nationalsScoresheetKey } from './scoresheetNationals';
 import { canonicalizeTrialType } from '@/types/template.types';
 import { canPrefillSheet, toExistingScore } from './toExistingScore';
-import { scoreStamp } from './scoreStamp';
 import { rankClass, type PlacementOptions } from '@/features/placements/placementRule';
 
 /**
@@ -55,8 +54,6 @@ export interface ScoringEntry extends BaseEntry {
   points?: number;
   /** The stored faults and seconds as ranked: a missing one stays missing, never 0. */
   rankInputs?: { faults: number | null; time: number | null };
-  /** `scoreStamp` of the row: changes whenever the saved score does. */
-  scoreStamp?: string;
   /** A ribbon tie still waiting for its coin flip: the placement is not decided. */
   placementUnresolved?: boolean;
   /** Saved score rebuilt for the scoresheet form ("Correct this score"). */
@@ -178,7 +175,6 @@ export function toScoringEntry(
       faults: entry.total_faults ?? entry.totalFaults ?? null,
       time: entry.search_time_seconds ?? entry.searchTimeSeconds ?? null,
     },
-    scoreStamp: scoreStamp(entry),
     ...(existingScore && { existingScore }),
     // Note: section is optional and not available on ReplicatedEntry
     // It would need to be passed from class data if needed

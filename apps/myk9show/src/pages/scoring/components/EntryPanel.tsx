@@ -15,7 +15,7 @@ import {
   type PaperResult,
   type SessionSettings,
 } from '../paper-scoring-types';
-import { useScoreForm, type OwnWrites } from '../hooks/useScoreForm';
+import { formatMsAsMSSCC } from '@/lib/format/searchTime';
 
 interface EntryPanelProps {
   entry: ScoringEntry;
@@ -28,8 +28,6 @@ interface EntryPanelProps {
   /** False when no other dog is left to score, so Save & Next would do nothing. Defaults to true. */
   hasNext?: boolean | undefined;
   isSaving: boolean;
-  /** The page's own writes, so a form never takes its own save for someone else's. */
-  writes?: OwnWrites | undefined;
   /** The class's time rule; a Q that breaks it cannot be saved. Omit when unknown. */
   timeRule?: DeskTimeRule | undefined;
   /** Registry of the class, for the DQ help text. Omit when unknown. */
@@ -43,6 +41,28 @@ const RESULT_BUTTONS: { code: PaperResult; label: string; description: string }[
   { code: 'EX', label: 'EX', description: 'Excused' },
   { code: 'DQ', label: 'DQ', description: 'Disqualified' },
 ];
+
+const RESULT_TO_PAPER_RESULT: Record<string, PaperResult> = {
+  Qualified: 'Q',
+  'Not Qualified': 'NQ',
+  Absent: 'ABS',
+  Excused: 'EX',
+  Disqualified: 'DQ',
+  Withdrawn: 'EX',
+};
+
+function secondsToTimeValue(milliseconds: number | undefined): string {
+  if (!milliseconds || milliseconds <= 0) return '';
+  return formatMsAsMSSCC(milliseconds);
+}
+
+function initialResultForEntry(entry: ScoringEntry, settings: SessionSettings): PaperResult | null {
+  const savedResult = entry.result?.qualification
+    ? RESULT_TO_PAPER_RESULT[entry.result.qualification]
+    : undefined;
+  if (savedResult) return savedResult;
+  return settings.preFill === 'none' ? null : settings.preFill;
+}
 
 /** True when selecting this result should immediately auto-save (no time needed) */
 function shouldAutoSave(result: PaperResult, settings: SessionSettings): boolean {
@@ -65,17 +85,21 @@ export function EntryPanel({
   onClose,
   hasNext = true,
   isSaving,
-  writes,
   timeRule,
   sportType,
 }: EntryPanelProps) {
   const [isClearConfirmOpen, setIsClearConfirmOpen] = useState(false);
-  const form = useScoreForm(entry, settings, writes);
-  const { result: selectedResult, timeDigits, faults, reason } = form;
+  const [selectedResult, setSelectedResult] = useState<PaperResult | null>(() =>
+    initialResultForEntry(entry, settings)
+  );
+  const [timeDigits, setTimeDigits] = useState(() => secondsToTimeValue(entry.result?.time));
+  const [faults, setFaults] = useState(() => entry.result?.faults ?? 0);
+  const [reason, setReason] = useState(() => entry.result?.reason ?? '');
 
   const handleResultClick = (result: PaperResult) => {
-    form.set(result === selectedResult ? { result } : { result, reason: '' });
-    if (shouldAutoSave(result, settings) && !form.conflict) {
+    if (result !== selectedResult) setReason('');
+    setSelectedResult(result);
+    if (shouldAutoSave(result, settings)) {
       onSave(result, '', 0);
     }
   };
@@ -98,24 +122,17 @@ export function EntryPanel({
   // dropped, never saved as 0.
   const timeToSave = timeUnresolved && !displayTimeField ? '' : timeDigits;
   const canSave =
-    !form.conflict &&
-    (!needsReason || reason.trim().length > 0) &&
-    !timeUnreadable &&
-    !timeProblem &&
-    !faultProblem;
+    (!needsReason || reason.trim().length > 0) && !timeUnreadable && !timeProblem && !faultProblem;
   const normalizedReason = needsReason ? reason.trim() : undefined;
   const canClearResult = !!onClearResult && (entry.isScored || entry.result);
 
   const handleClearResult = async () => {
     setIsClearConfirmOpen(false);
-    if (form.conflict) return;
     if ((await onClearResult?.()) === false) return;
-    form.set({
-      result: settings.preFill === 'none' ? null : settings.preFill,
-      timeDigits: '',
-      faults: 0,
-      reason: '',
-    });
+    setSelectedResult(settings.preFill === 'none' ? null : settings.preFill);
+    setTimeDigits('');
+    setFaults(0);
+    setReason('');
   };
 
   return (
@@ -128,28 +145,6 @@ export function EntryPanel({
           <div className="text-sm text-muted-foreground">{entry.handler}</div>
         </div>
       </div>
-
-      {form.conflict ? (
-        <div role="alert" className="space-y-2 rounded-lg border-2 border-warning p-3 text-sm">
-          <p className="font-medium">
-            This dog&apos;s score changed on another device while you were typing.
-          </p>
-          <div className="flex flex-wrap gap-2">
-            <Button size="sm" onClick={form.takeSaved}>
-              Show the newer score
-            </Button>
-            <Button size="sm" variant="outline" onClick={form.keepTyped}>
-              Keep what I typed
-            </Button>
-          </div>
-        </div>
-      ) : (
-        form.reloadedNotice && (
-          <p role="status" className="text-sm text-warning">
-            This dog&apos;s score changed on another device. Showing the newer score.
-          </p>
-        )
-      )}
 
       <div className="space-y-1">
         <div className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">
@@ -213,8 +208,8 @@ export function EntryPanel({
             kind="search"
             id="time-input"
             value={timeDigits}
-            onChange={value => form.set({ timeDigits: value })}
-            onCancel={() => form.set({ timeDigits: '' })}
+            onChange={setTimeDigits}
+            onCancel={() => setTimeDigits('')}
             autoFocus
             describedBy={timeProblem ? 'time-input-problem' : undefined}
             className={cn(
@@ -239,13 +234,13 @@ export function EntryPanel({
             <Button
               variant="outline"
               size="icon"
-              onClick={() => form.set({ faults: Math.max(0, faults - 1) })}
+              onClick={() => setFaults(f => Math.max(0, f - 1))}
               disabled={faults === 0}
             >
               −
             </Button>
             <span className="w-8 text-center font-semibold text-lg">{faults}</span>
-            <Button variant="outline" size="icon" onClick={() => form.set({ faults: faults + 1 })}>
+            <Button variant="outline" size="icon" onClick={() => setFaults(f => f + 1)}>
               +
             </Button>
           </div>
@@ -272,7 +267,7 @@ export function EntryPanel({
             id="dq-reason"
             type="text"
             value={reason}
-            onChange={event => form.set({ reason: event.target.value })}
+            onChange={event => setReason(event.target.value)}
             maxLength={500}
             placeholder="Briefly describe what happened"
             className="h-11 w-full rounded-lg border-2 border-border bg-background px-3 text-sm font-medium focus:border-primary focus:outline-none"
@@ -291,7 +286,7 @@ export function EntryPanel({
           <select
             id="reason-select"
             value={reason}
-            onChange={event => form.set({ reason: event.target.value })}
+            onChange={event => setReason(event.target.value)}
             className="h-11 w-full rounded-lg border-2 border-border bg-background px-3 text-sm font-medium focus:border-primary focus:outline-none"
           >
             <option value="">Select reason...</option>
@@ -331,7 +326,7 @@ export function EntryPanel({
           variant="outline"
           size="sm"
           onClick={() => setIsClearConfirmOpen(true)}
-          disabled={isSaving || form.conflict}
+          disabled={isSaving}
           className="border-destructive/40 text-destructive hover:bg-destructive/10"
         >
           Clear result

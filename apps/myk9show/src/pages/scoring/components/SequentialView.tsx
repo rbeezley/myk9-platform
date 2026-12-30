@@ -7,7 +7,6 @@ import { sortByExhibitorOrder } from '../paper-scoring-types';
 import { nextUnscoredAfter } from '../paperScoresheetHelpers';
 import type { ScoresheetSportType } from '@myk9/scoring-ui';
 import type { ScoringEntry } from '../types';
-import type { OwnWrites } from '../hooks/useScoreForm';
 import type { DeskTimeRule, PaperResult, SessionSettings } from '../paper-scoring-types';
 
 interface SequentialViewProps {
@@ -19,7 +18,6 @@ interface SequentialViewProps {
   onSaveAndNext: (result: PaperResult, timeDigits: string, faults: number, reason?: string) => void;
   onClearResult?: (() => void | Promise<boolean>) | undefined;
   isSaving: boolean;
-  writes?: OwnWrites | undefined;
   timeRule?: DeskTimeRule | undefined;
   sportType?: ScoresheetSportType | null | undefined;
 }
@@ -33,7 +31,6 @@ export function SequentialView({
   onSaveAndNext,
   onClearResult,
   isSaving,
-  writes,
   timeRule,
   sportType,
 }: SequentialViewProps) {
@@ -96,7 +93,6 @@ export function SequentialView({
           onClose={() => setDiscardCount(count => count + 1)}
           hasNext={nextUnscoredAfter(entries, currentEntry.entryId) !== null}
           isSaving={isSaving}
-          writes={writes}
           timeRule={timeRule}
           sportType={sportType}
         />

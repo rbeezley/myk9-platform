@@ -13,7 +13,6 @@
 
 import { supabase } from '@/lib/supabase';
 import { pruneWizardDraftsForFiledEntries } from '@/hooks/pruneWizardDraftsForFiledEntries';
-import type { CartSplitCheckoutSummary } from '@/features/payments/cartSplitCheckoutStorage';
 
 export interface FiledEntryRow {
   dog_id?: string | null;
@@ -35,16 +34,4 @@ export async function retireDraftsForCheckout(
   if (!userId) return;
 
   pruneWizardDraftsForFiledEntries({ showId, userId, filed });
-}
-
-/**
- * MYK9-3795: wait-list lines are filed at the Pay tap (`startCartCheckout`), not by the payment,
- * so the paid rows the success page reads never name them. Without this the saved draft kept
- * them, and the next visit to the wizard offered them again as new picks. Fire and forget, like
- * the paid lines: draft bookkeeping never holds up or breaks the confirmation.
- */
-export function retireWaitlistDraftsForCheckout(
-  summary: Pick<CartSplitCheckoutSummary, 'showId' | 'waitlistEntries'>
-): void {
-  retireDraftsForCheckout(summary.showId, summary.waitlistEntries).catch(() => undefined);
 }

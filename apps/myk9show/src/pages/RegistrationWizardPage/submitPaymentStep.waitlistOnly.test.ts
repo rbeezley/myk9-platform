@@ -98,6 +98,25 @@ describe('submitPaymentStep: Join waitlist (MYK9-2685)', () => {
     expect(ctx.discardDraftsWithoutFinalSave).not.toHaveBeenCalled();
   });
 
+  // MYK9-3795: wait-list requests are filed when Pay is tapped, before Stripe. The mounted
+  // wizard retires exactly those lines through its own draft mechanism, so neither a cancelled
+  // payment nor a later autosave brings them back; the unpaid lines stay.
+  it('retires each saved wait-list line through the wizard draft as soon as it is saved', async () => {
+    submitRegistrationCartCheckoutMock.mockResolvedValue({ kind: 'redirecting' });
+    const { ctx } = makeContextAndOrder({ paymentMethod: 'credit_card' });
+
+    await submitPaymentStep(ctx);
+    const { onWaitlistSaved } = (await startCheckoutArgs()) as {
+      onWaitlistSaved: (saved: { dog_id: string; class_id: string }[]) => void;
+    };
+    onWaitlistSaved([{ dog_id: 'dog-1', class_id: 'class-full' }]);
+
+    expect(ctx.discardDraftsWithoutFinalSave).toHaveBeenCalledTimes(1);
+    expect(ctx.discardDraftsWithoutFinalSave).toHaveBeenCalledWith([
+      { dogId: 'dog-1', classId: 'class-full' },
+    ]);
+  });
+
   it('keeps a staff entry on the entry RPC with its method', async () => {
     submitShowRegistrationMock.mockResolvedValue({ aborted: true });
     const { ctx } = waitlistContext({ currentWorkflowMode: 'secretary_new' });

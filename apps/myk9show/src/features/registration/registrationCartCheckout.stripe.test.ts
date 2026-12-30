@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const createEntryCheckoutSessionMock = vi.hoisted(() => vi.fn());
 const fetchCartCapacityMock = vi.hoisted(() => vi.fn());
-const retireDraftsMock = vi.hoisted(() => vi.fn());
+const onWaitlistSavedMock = vi.hoisted(() => vi.fn());
 
 vi.mock('@/lib/stripe', async () => ({
   ...(await vi.importActual<typeof import('@/lib/stripe')>('@/lib/stripe')),
@@ -15,9 +15,6 @@ vi.mock('@/lib/stripe', async () => ({
 }));
 vi.mock('@/hooks/queries/useCartCapacity', () => ({
   fetchCartCapacity: fetchCartCapacityMock,
-}));
-vi.mock('@/features/registration/retireDraftsForCheckout', () => ({
-  retireDraftsForCheckout: retireDraftsMock,
 }));
 vi.mock('@/services/LoggingService', () => ({
   logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn() },
@@ -329,6 +326,7 @@ describe('a mixed entry whose payment does not start after a wait list is saved'
           checkoutWithWaitlist,
           removeItem,
           nothingPayableExpected,
+          onWaitlistSaved: onWaitlistSavedMock,
         })
       ),
     };
@@ -354,7 +352,7 @@ describe('a mixed entry whose payment does not start after a wait list is saved'
 
   beforeEach(() => {
     sessionStorage.clear();
-    retireDraftsMock.mockReset().mockResolvedValue(undefined);
+    onWaitlistSavedMock.mockReset();
     createEntryCheckoutSessionMock.mockReset();
     fetchCartCapacityMock.mockReset().mockResolvedValue({
       judgeDays: [],
@@ -384,12 +382,12 @@ describe('a mixed entry whose payment does not start after a wait list is saved'
       expectedItemIds: [expect.any(String)],
     });
     expect(entry.getItems()).toEqual([]);
-    // MYK9-3795: the saved request leaves the saved draft at once, whatever the payment does,
-    // or a later visit offers it again as a new pick.
-    expect(retireDraftsMock).toHaveBeenCalledWith('show-1', [
+    // MYK9-3795: the caller hears about the saved request at once, whatever the payment does,
+    // so it can retire it from the draft; the unpaid line is not named.
+    expect(onWaitlistSavedMock).toHaveBeenCalledTimes(1);
+    expect(onWaitlistSavedMock).toHaveBeenCalledWith([
       expect.objectContaining({ class_id: 'class-full', dog_id: 'dog-1' }),
     ]);
-    expect(retireDraftsMock).toHaveBeenCalledTimes(1);
 
     createEntryCheckoutSessionMock.mockResolvedValueOnce(undefined);
     await expect(entry.submitMixed()).resolves.toEqual({ kind: 'redirecting' });

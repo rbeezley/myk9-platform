@@ -7,12 +7,6 @@ import { STORAGE_KEYS } from '@/constants/storageKeys';
 const verifyCheckoutSessionMock = vi.hoisted(() => vi.fn());
 const resetCartMock = vi.hoisted(() => vi.fn());
 const entriesRows = vi.hoisted(() => ({ value: [] as unknown[] }));
-const pruneDraftsMock = vi.hoisted(() => vi.fn());
-const getSessionMock = vi.hoisted(() => vi.fn());
-
-vi.mock('@/hooks/pruneWizardDraftsForFiledEntries', () => ({
-  pruneWizardDraftsForFiledEntries: pruneDraftsMock,
-}));
 
 vi.mock('@/lib/stripe', () => ({
   verifyCheckoutSession: verifyCheckoutSessionMock,
@@ -35,7 +29,7 @@ vi.mock('@/lib/supabase', () => {
     supabase: {
       from: vi.fn(() => builder),
       auth: {
-        getSession: getSessionMock,
+        getSession: vi.fn().mockResolvedValue({ data: { session: null } }),
         onAuthStateChange: vi.fn(() => ({
           data: { subscription: { unsubscribe: vi.fn() } },
         })),
@@ -51,7 +45,6 @@ describe('CheckoutSuccessPage split checkout summary', () => {
     vi.clearAllMocks();
     sessionStorage.clear();
     entriesRows.value = [];
-    getSessionMock.mockResolvedValue({ data: { session: null } });
   });
 
   it('uses a skeleton, not a spinner, while payment verification is pending', () => {
@@ -234,103 +227,5 @@ describe('CheckoutSuccessPage split checkout summary', () => {
     expect(screen.queryByText(/Entry Summary:/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/Old Full Class #9/i)).not.toBeInTheDocument();
     expect(sessionStorage.getItem(STORAGE_KEYS.CART_SPLIT_CHECKOUT)).toContain('split-stale');
-  });
-
-  // MYK9-3795: wait-list lines are filed at the Pay tap, so the saved wizard draft must drop
-  // them once the exhibitor is back, or the wizard offers them again as new picks.
-  const waitlistSummary = (correlationId: string, confirmedEntryCount: number) =>
-    JSON.stringify({
-      correlationId,
-      showId: 'show-1',
-      confirmedEntryCount,
-      waitlistEntries: [
-        {
-          id: 'wait-1',
-          class_id: 'class-full',
-          dog_id: 'dog-1',
-          exhibitor_id: 'exhibitor-1',
-          handler_id: null,
-          position: 2,
-          status: 'waiting',
-          className: 'Full Class',
-        },
-      ],
-    });
-
-  it('retires the wait-listed lines from the saved draft after a mixed card checkout', async () => {
-    getSessionMock.mockResolvedValue({ data: { session: { user: { id: 'auth-user-1' } } } });
-    sessionStorage.setItem(STORAGE_KEYS.CART_SPLIT_CHECKOUT, waitlistSummary('split-mixed', 1));
-    verifyCheckoutSessionMock.mockResolvedValue({
-      success: true,
-      orderId: 'order-1',
-      showId: 'show-1',
-      showName: 'Summer Show',
-      totalAmountCents: 2500,
-      entryIds: ['entry-1'],
-      confirmationNumber: 'pi_mixed',
-    });
-    entriesRows.value = [
-      {
-        id: 'entry-1',
-        armband: '101',
-        dog_id: 'dog-2',
-        class_id: 'class-open',
-        dogs: { name: 'Scout', call_name: 'Scout' },
-        classes: { name: 'Open Class', level: 'Novice' },
-      },
-    ];
-
-    render(<CheckoutSuccessPage />, {
-      initialRoute: '/checkout/success?session_id=cs_test_mixed&split=split-mixed',
-    });
-
-    await waitFor(() =>
-      expect(pruneDraftsMock).toHaveBeenCalledWith({
-        showId: 'show-1',
-        userId: 'auth-user-1',
-        filed: [{ dogId: 'dog-1', classId: 'class-full' }],
-      })
-    );
-    await waitFor(() =>
-      expect(pruneDraftsMock).toHaveBeenCalledWith({
-        showId: 'show-1',
-        userId: 'auth-user-1',
-        filed: [{ dogId: 'dog-2', classId: 'class-open' }],
-      })
-    );
-  });
-
-  it('retires the wait-listed lines from the saved draft when nothing was left to pay', async () => {
-    getSessionMock.mockResolvedValue({ data: { session: { user: { id: 'auth-user-1' } } } });
-    sessionStorage.setItem(STORAGE_KEYS.CART_SPLIT_CHECKOUT, waitlistSummary('split-only', 0));
-
-    render(<CheckoutSuccessPage />, {
-      initialRoute: '/checkout/success?waitlist=1&split=split-only',
-    });
-
-    await waitFor(() => expect(screen.getByText('Added to Waitlist')).toBeInTheDocument());
-    await waitFor(() =>
-      expect(pruneDraftsMock).toHaveBeenCalledWith({
-        showId: 'show-1',
-        userId: 'auth-user-1',
-        filed: [{ dogId: 'dog-1', classId: 'class-full' }],
-      })
-    );
-  });
-
-  it('leaves the saved draft alone when the split summary belongs to another checkout', async () => {
-    getSessionMock.mockResolvedValue({ data: { session: { user: { id: 'auth-user-1' } } } });
-    sessionStorage.setItem(STORAGE_KEYS.CART_SPLIT_CHECKOUT, waitlistSummary('split-old', 0));
-
-    render(<CheckoutSuccessPage />, {
-      initialRoute: '/checkout/success?waitlist=1&split=split-other',
-    });
-
-    await waitFor(() =>
-      expect(
-        screen.getByRole('heading', { name: 'Waitlist Confirmation Unavailable' })
-      ).toBeInTheDocument()
-    );
-    expect(pruneDraftsMock).not.toHaveBeenCalled();
   });
 });

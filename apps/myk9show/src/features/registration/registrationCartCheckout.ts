@@ -218,6 +218,8 @@ interface WizardCardCheckoutParams {
   removeItem: StartCartCheckoutInput['removeItem'];
   /** MYK9-2685: a "Join waitlist" press; a now-payable line stops before anything is filed. */
   nothingPayableExpected?: boolean | undefined;
+  /** MYK9-3795: the wait-list requests saved before payment, for the wizard's draft. */
+  onWaitlistSaved?: StartCartCheckoutInput['onWaitlistSaved'];
 }
 
 /**
@@ -233,6 +235,7 @@ export async function startWizardCardCheckout({
   checkoutWithWaitlist,
   removeItem,
   nothingPayableExpected = false,
+  onWaitlistSaved,
 }: WizardCardCheckoutParams): Promise<CartCheckoutOutcome> {
   const cart = getCart();
   // The fill opened this show's cart; anything else on the store now is not it.
@@ -254,6 +257,7 @@ export async function startWizardCardCheckout({
     checkoutWithWaitlist,
     removeItem,
     nothingPayableExpected,
+    onWaitlistSaved,
   });
 }
 

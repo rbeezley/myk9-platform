@@ -7,9 +7,9 @@
 | myK9Show | `myk9-platform-myk9show`        | `apps/myk9show` | myk9-platform-myk9show.vercel.app |
 | Guides   | `myk9-platform-myk9show-guides` | `apps/docs`     | help.myk9show.com                 |
 
-myK9Show and the guides deploy from `rbeezley/myk9-platform`. During pre-launch, myK9Show `main` Git auto-deploy is enabled so merges update `myk9show.com`; PR preview deployments remain enabled. The launch-ready path promotes exact validated SHAs through protected `staging-release` and `guides-release` refs and releases production only through the explicit [`Release Production`](../../.github/workflows/deploy-production.yml) workflow. See [`ci-vercel-deploys.md`](../operations/ci-vercel-deploys.md). (Ringside scoring lives inside myK9Show at `/at-show`; the former standalone `apps/myk9q` app — and its `myk9-platform-myk9q` Vercel project — have been removed.)
+myK9Show and the guides deploy from `rbeezley/myk9-platform`. Nothing deploys on merge: Git deploys are off, and myK9Show ships only when someone runs the **Deploy myK9Show** workflow. The launch-ready path promotes exact validated SHAs through protected `staging-release` and `guides-release` refs and releases production only through the explicit [`Release Production`](../../.github/workflows/deploy-production.yml) workflow. See [`ci-vercel-deploys.md`](../operations/ci-vercel-deploys.md). (Ringside scoring lives inside myK9Show at `/at-show`; the former standalone `apps/myk9q` app — and its `myk9-platform-myk9q` Vercel project — have been removed.)
 
-For Hobby-tier preview quota controls, keep Vercel preview checks non-required in GitHub and verify monorepo skip-unaffected project behavior for both projects. See [`vercel-preview-quota.md`](../operations/vercel-preview-quota.md).
+For preview deployment limits and controls, keep Vercel preview checks non-required in GitHub and verify monorepo skip-unaffected project behavior for both projects. See [`vercel-preview-quota.md`](../operations/vercel-preview-quota.md).
 
 **Note:** The standalone `my-k9-q-react` Vercel project (legacy separate repo) remains untouched and serves production at myk9q.com.
 

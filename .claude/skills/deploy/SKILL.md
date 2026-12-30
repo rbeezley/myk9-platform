@@ -94,12 +94,13 @@ _Moved here from the shared rulebook (MYK9-1790), which keeps a summary. Equally
 - **Dormant until MYK9-44:** the CI-gated path in `deploy-staging.yml` / `deploy-production.yml`. `STAGING_RELEASE_ENABLED` is unset, so every run is skipped and the `staging-release` / `guides-release` refs are frozen far behind `main`. Do not reason from it, fix it, or gate on it until that issue is In Progress; it is sequenced with the Stripe live cutover (MYK9-11). Runbook: `docs/operations/ci-vercel-deploys.md`.
 - **Legacy production myK9Qv3:** myk9q.com (separate repo, untouched)
 
-### Vercel Hobby quota / preview deploy discipline
+### Vercel Pro limits / preview deploy discipline
 
-Vercel projects here share a Hobby account's 100-a-day deployment limit. Neither myK9Show nor the guides project (`apps/docs`) builds from Git any more: the guides publish only when someone runs `gh workflow run deploy-guides.yml`. A production deploy that fails with `api-deployments-free-per-day` is the quota, not the code. Follow [`docs/operations/vercel-preview-quota.md`](docs/operations/vercel-preview-quota.md) for the full runbook.
+The Vercel team is on Pro (since 2026-12-30). Its projects share [Vercel's limits](https://vercel.com/docs/limits): 6,000 deployments a day, 450 an hour and 120 per five minutes. Neither myK9Show nor the guides project (`apps/docs`) builds from Git any more: the guides publish only when someone runs `gh workflow run deploy-guides.yml`. A production deploy that fails with an `api-deployments-` error (for example `api-deployments-paid-per-day`) is a rate limit, not the code. Follow [`docs/operations/vercel-preview-quota.md`](docs/operations/vercel-preview-quota.md) for the full runbook.
 
 - Before pushing a PR branch, batch local fixes and run local checks first; avoid micro-pushes.
 - PRs no longer get Vercel preview contexts; one that appears is not in the `main-required-checks` ruleset, so it never blocks, and say which check you ignored.
+- Leave **Pause production deployments** off in Spend Management. A team budget with it on pauses every project on the team, which would also take myk9q.com offline ([Spend Management](https://vercel.com/docs/spend-management)).
 - Confirm with the user before changing Vercel project settings.
 
 ## Lessons

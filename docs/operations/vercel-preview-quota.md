@@ -6,7 +6,15 @@
 
 > **Status:** Repo-side policy is in place. Vercel dashboard verification is still required because the current connector can read basic project metadata but cannot read or update the monorepo skip-unaffected setting.
 
-The Vercel Hobby tier has a daily deployment-created limit. This monorepo can spend that quota quickly because each PR push may create previews for more than one connected Vercel project. The target behavior is:
+The Vercel team moved from Hobby (100 deployments a day) to Pro on 2026-12-30. [Vercel's limits](https://vercel.com/docs/limits) for Pro are:
+
+- 6,000 deployments created per day (`api-deployments-paid-per-day`).
+- 450 per hour (`api-deployments-paid-per-hour`).
+- 120 per five minutes (`api-deployments-flood-pro`).
+
+**Leave Pause production deployments off** in [Spend Management](https://vercel.com/docs/spend-management) (Settings → Billing → Spend Management). A team budget with it on pauses the production deployment of every project on the team, which would also take myk9q.com offline, and each project has to be resumed by hand. A budget's notifications work without it.
+
+The incidents below happened under the Hobby limit. A monorepo can still create many deployments, because each PR push may create previews for more than one connected Vercel project, so the target behavior is unchanged:
 
 - GitHub CI is the merge gate.
 - Vercel previews are review aids, not required checks.
@@ -82,7 +90,7 @@ gh workflow run deploy-guides.yml -f ref=<sha>     # a specific commit or branch
 
 It builds in Actions and uploads with `vercel deploy --prebuilt --prod`, the same pattern as [`deploy-myk9show.yml`](../../.github/workflows/deploy-myk9show.yml). There are no guides PR previews any more. To check a guides change before publishing, build locally with `pnpm --filter @myk9/docs build`. The dormant `guides-release` branch tracking (MYK9-44) no longer deploys anything either, because Git deploys are off. When MYK9-44 is picked up, the guides release should go through this workflow.
 
-**A red "Deployment rate limited" status on a PR is the quota, not a leak.** While the day's quota is spent, Vercel can post that failure (`targetUrl` ending `?upgradeToPro=build-rate-limit`) before it checks whether the project builds at all, and nothing is built.
+**A red "Deployment rate limited" status on a PR is the quota, not a leak.** While a limit is spent, Vercel can post that failure (`targetUrl` ending `?upgradeToPro=build-rate-limit`) before it checks whether the project builds at all, and nothing is built.
 
 ## 2. Keep Vercel previews non-required
 
@@ -93,7 +101,7 @@ GitHub branch protection should continue to use GitHub CI as the required gate. 
 - `A11y smoke`
 - `E2E PR Smoke`
 
-No Vercel status context is required. If a Vercel preview fails only because the Hobby quota is exhausted, treat it as an availability/quota condition, not a code blocker. Merge can proceed once the required GitHub checks are green and the change has been reviewed.
+No Vercel status context is required. If a Vercel preview fails only because a deployment rate limit is reached, treat it as an availability/quota condition, not a code blocker. Merge can proceed once the required GitHub checks are green and the change has been reviewed.
 
 ## 3. Reduce push churn
 

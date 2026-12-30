@@ -16,6 +16,7 @@ interface SplitPanelViewProps {
   onSave: (result: PaperResult, timeDigits: string, faults: number, reason?: string) => void;
   onSaveAndNext: (result: PaperResult, timeDigits: string, faults: number, reason?: string) => void;
   onClearResult?: (() => void | Promise<boolean>) | undefined;
+  onFormOpen?: ((entryId: string, stamp: string | undefined) => void) | undefined;
   isSaving: boolean;
   timeRule?: DeskTimeRule | undefined;
   sportType?: ScoresheetSportType | null | undefined;
@@ -29,6 +30,7 @@ export function SplitPanelView({
   onSave,
   onSaveAndNext,
   onClearResult,
+  onFormOpen,
   isSaving,
   timeRule,
   sportType,
@@ -59,6 +61,7 @@ export function SplitPanelView({
             onSave={onSave}
             onSaveAndNext={onSaveAndNext}
             onClearResult={onClearResult}
+            onFormOpen={onFormOpen}
             onClose={() => onSelectEntry(null)}
             hasNext={nextUnscoredAfter(entries, selectedEntry.entryId) !== null}
             isSaving={isSaving}

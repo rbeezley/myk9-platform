@@ -40,6 +40,7 @@ import type { DeskTimeRule, PaperResult, PaperScoringMode } from './paper-scorin
 import { logger } from '@/services/LoggingService';
 import { useShowManageGate } from '@/pages/ShowDetailsPage.viewer';
 import { getClassBackHref, nextUnscoredAfter } from './paperScoresheetHelpers';
+import { ScoreChangedError } from './scoreStamp';
 import { useDeskMaxTimeGate } from './useDeskMaxTimeGate';
 
 export function PaperScoresheetPage() {
@@ -269,9 +270,8 @@ export function PaperScoresheetPage() {
     return fresh;
   };
 
-  // A rejected write is said out loud in plain words, naming the dog, never left as an
-  // unhandled rejection. On a failed save the page neither reloads nor
-  // advances, so the panel keeps what was typed for a retry (MYK9-1246).
+  // A rejected write is said in plain words, naming the dog. The page does not advance, so
+  // the panel keeps what was typed for a retry (MYK9-1246).
   const tryWrite = async (
     entryId: string,
     action: string,
@@ -285,7 +285,10 @@ export function PaperScoresheetPage() {
       logger.error(`${action}:`, 'pages', { entryId }, err as Error);
       const entry = entries.find(e => e.entryId === entryId);
       const dog = entry ? `${entry.armband} ${entry.callName}` : 'this dog';
-      setSaveError(`${action} for ${dog}. Please try again.`);
+      const changed = err instanceof ScoreChangedError;
+      if (changed) quietReloadRef.current?.(); // Cancel reopens from this list.
+      const next = changed ? err.message : 'Please try again.';
+      setSaveError(`${action} for ${dog}. ${next}`);
       return false;
     }
   };
@@ -466,6 +469,7 @@ export function PaperScoresheetPage() {
             onSave={handleSave}
             onSaveAndNext={handleSaveAndNext}
             onClearResult={handleClearResult}
+            onFormOpen={scoring.openScore}
             isSaving={scoring.isSaving}
             timeRule={timeRule}
             sportType={sportKey}
@@ -481,6 +485,7 @@ export function PaperScoresheetPage() {
             onSave={handleSave}
             onSaveAndNext={handleSaveAndNext}
             onClearResult={handleClearResult}
+            onFormOpen={scoring.openScore}
             isSaving={scoring.isSaving}
             timeRule={timeRule}
             sportType={sportKey}

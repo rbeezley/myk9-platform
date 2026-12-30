@@ -45,6 +45,23 @@ describe('deriveClassTies', () => {
     expect(groups.every(group => !group.byPoints)).toBe(true);
   });
 
+  // MYK9-3790: a held dog carries no placement, but the tie is still for the place it ran to.
+  it.each([
+    ['the first dog of the tie is held', [null, 2]],
+    ['the whole tie is held', [null, null]],
+  ])('keeps the rank when %s', (_, [first, second]) => {
+    const groups = deriveClassTies(
+      [
+        dog('w1', { placement: 1, timeSeconds: 20 }),
+        unresolved('a2', { placement: first ?? null }),
+        unresolved('a3', { placement: second ?? null }),
+        dog('n4', { qualified: false, faults: 0, timeSeconds: 1 }),
+      ],
+      false
+    );
+    expect(groups.map(group => group.rank)).toEqual([2]);
+  });
+
   it('at an ordinary show, same faults and time with different points is ONE group', () => {
     const groups = deriveClassTies(
       [

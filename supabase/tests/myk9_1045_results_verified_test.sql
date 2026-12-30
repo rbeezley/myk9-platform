@@ -16,9 +16,9 @@
 --   5. the show's secretary marks a class with the fingerprint of its current
 --      results: stamped with the time, the caller's auth uid and the
 --      fingerprint; a replay keeps the first stamp and returns the version;
---   6. a pull of a placed dog re-ranks the completed class THROUGH
---      recalculate_class_placements, and a direct recompute too: identical
---      results write no placement and leave the check set;
+--   6. a pull of a placed dog holds its ribbon (MYK9-3790), which clears the
+--      check; direct recomputes of unchanged results write no placement, and
+--      putting the dog back restores the ribbon;
 --   7. a recompute over tied results always gives the same placements, and a
 --      nationals class still ranks by most points, then fastest time;
 --   8. soft-deleting an entry without a result leaves the check set;
@@ -388,6 +388,7 @@ DO $$
 DECLARE
   v_before text := pg_temp.placements('00000000-0000-0000-0000-000001045042');
   v_status text;
+  v_held text;
 BEGIN
   IF v_before !~ '104521=1@.*104522=2@.*104523=3@' THEN
     RAISE EXCEPTION 'FAIL setup: class 42 placements are %', v_before;
@@ -401,28 +402,41 @@ BEGIN
   IF v_status IS DISTINCT FROM 'completed' THEN
     RAISE EXCEPTION 'FAIL setup: the pull moved class 42 to %', v_status;
   END IF;
-  IF NOT pg_temp.verified('00000000-0000-0000-0000-000001045042') THEN
-    RAISE EXCEPTION 'FAIL a pull with unchanged results cleared the check';
+  -- MYK9-3790: the pulled dog's ribbon is held, so the posted results changed
+  -- and the check is cleared. The dogs behind do not move.
+  IF pg_temp.placements('00000000-0000-0000-0000-000001045042') !~ '104523=-@' THEN
+    RAISE EXCEPTION 'FAIL the pulled dog kept its ribbon: %',
+      pg_temp.placements('00000000-0000-0000-0000-000001045042');
   END IF;
+  IF pg_temp.verified('00000000-0000-0000-0000-000001045042') THEN
+    RAISE EXCEPTION 'FAIL a pull that held a ribbon left the check set';
+  END IF;
+  v_held := pg_temp.placements('00000000-0000-0000-0000-000001045042');
 
   PERFORM public.recalculate_class_placements(ARRAY['00000000-0000-0000-0000-000001045042'::uuid], false);
   PERFORM public.recalculate_class_placements(ARRAY['00000000-0000-0000-0000-000001045042'::uuid], false);
 
   -- The pulled dog's own row was written by the pull; the others must keep
   -- their versions, which proves the recompute wrote no placement.
-  IF regexp_replace(pg_temp.placements('00000000-0000-0000-0000-000001045042'), '104523=[^,]*', '')
-     IS DISTINCT FROM regexp_replace(v_before, '104523=[^,]*', '') THEN
+  IF pg_temp.placements('00000000-0000-0000-0000-000001045042') IS DISTINCT FROM v_held
+     OR regexp_replace(v_held, '104523=[^,]*', '')
+          IS DISTINCT FROM regexp_replace(v_before, '104523=[^,]*', '') THEN
     RAISE EXCEPTION 'FAIL a recompute over unchanged results rewrote placements: % -> %',
       v_before, pg_temp.placements('00000000-0000-0000-0000-000001045042');
   END IF;
+
+  -- Put back: the ribbon returns. The secretary checks again for the sections below.
+  UPDATE public.entries SET check_in_status = 'checked-in'
+  WHERE id = '00000000-0000-0000-0000-000000104523';
   IF pg_temp.placements('00000000-0000-0000-0000-000001045042') !~ '104523=3@' THEN
-    RAISE EXCEPTION 'FAIL the pulled dog lost its placement: %',
+    RAISE EXCEPTION 'FAIL the dog put back did not get its ribbon: %',
       pg_temp.placements('00000000-0000-0000-0000-000001045042');
   END IF;
-  IF NOT pg_temp.verified('00000000-0000-0000-0000-000001045042') THEN
-    RAISE EXCEPTION 'FAIL a recompute with identical results cleared the check';
-  END IF;
-  RAISE NOTICE 'PASS 6 a pull and two direct recomputes with identical results write no placement and keep the check';
+  PERFORM pg_temp.act_as('00000000-0000-0000-0000-000000104511');
+  PERFORM public.mark_class_results_verified(
+    '00000000-0000-0000-0000-000001045042',
+    pg_temp.fp('00000000-0000-0000-0000-000001045042'), now());
+  RAISE NOTICE 'PASS 6 a pull holds the ribbon and clears the check, direct recomputes write nothing, put back restores it';
 END;
 $$;
 

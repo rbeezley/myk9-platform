@@ -116,6 +116,25 @@ describe('Show Desk puts a pulled dog back from the class table (MYK9-2038)', ()
     expect(h.getEntryStatusHistory).toHaveBeenCalledWith('e-1');
   });
 
+  // MYK9-3790: a scored, flagged dog can be put back, so no lock note sits beside the button.
+  it('shows no locked note where Put back works', () => {
+    const source = pulledEntry({
+      entryStatus: EntryStatus.ACCEPTED,
+      isScored: true,
+      classes: [{ ...pulledEntry().classes![0]!, status: 'entered' }],
+    });
+    render(
+      <ClassEntriesTable
+        entries={[{ ...row, lockedReason: 'Scored, so the status is locked' }]}
+        className="Container Novice A"
+        canChangeCheckIn
+        putBackEntries={new Map([[source.id, source]])}
+      />
+    );
+    expect(screen.getByRole('button', { name: 'Put Moss back in this class' })).toBeInTheDocument();
+    expect(screen.queryByText('Scored, so the status is locked')).not.toBeInTheDocument();
+  });
+
   it.each([
     ['a refund was decided', pulledEntry({ refundDecision: 'denied' }), PUT_BACK_SETTLED_REASON],
     ['a refund was issued', pulledEntry({ refundAmount: 25 }), PUT_BACK_SETTLED_REASON],

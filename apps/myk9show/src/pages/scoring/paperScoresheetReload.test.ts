@@ -2,7 +2,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const load = vi.hoisted(() => vi.fn());
 const show = vi.hoisted(() => vi.fn(async (): Promise<unknown> => ({ isNationals: false })));
-vi.mock('./paperScoresheetData', () => ({ loadEntriesWithDogs: load }));
+vi.mock('./paperScoresheetData', () => ({
+  loadUnlistedScoredEntries: vi.fn(async () => []),
+  loadEntriesWithDogs: load,
+}));
 vi.mock('@/services/replication/ReplicatedClassesTable', () => ({
   replicatedClassesTable: { getClassById: async () => ({ trialId: 't1' }) },
 }));

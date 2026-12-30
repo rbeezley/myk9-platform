@@ -149,6 +149,8 @@ describe('deskCanUnpull (MYK9-1749, any day per MYK9-2038)', () => {
     expect(real.putBackReason).toBeNull();
     const flagged = rowsOf([{ ...entry('e1', 'class-1', 'pulled'), isScored: true }])[0]!;
     expect(flagged.deskCanUnpull).toBe(true);
+    // No "scored, so the status is locked" beside a button that works (MYK9-3790).
+    expect(flagged.lockedReason).toBeNull();
   });
 
   // Owner decision 2026-11-14 (MYK9-2038): Put back is not limited to the trial's day.

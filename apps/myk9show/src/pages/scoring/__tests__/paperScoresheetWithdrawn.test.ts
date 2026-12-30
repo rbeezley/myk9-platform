@@ -1,22 +1,30 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
-const { mockGetClassById, mockGetEntriesByClass, mockDogGet, mockGetArmbandsByShow } = vi.hoisted(
-  () => ({
-    mockGetClassById: vi.fn(),
-    mockGetEntriesByClass: vi.fn(),
-    mockDogGet: vi.fn(),
-    mockGetArmbandsByShow: vi.fn(),
-  })
-);
+const {
+  mockGetClassById,
+  mockGetEntriesByClass,
+  mockDogGet,
+  mockGetArmbandsByShow,
+  mockGetTrialById,
+} = vi.hoisted(() => ({
+  mockGetClassById: vi.fn(),
+  mockGetEntriesByClass: vi.fn(),
+  mockDogGet: vi.fn(),
+  mockGetArmbandsByShow: vi.fn(),
+  mockGetTrialById: vi.fn(),
+}));
 
 vi.mock('@/services/replication/ReplicatedClassesTable', () => ({
   replicatedClassesTable: { getClassById: mockGetClassById },
 }));
 vi.mock('@/services/replication/ReplicatedTrialsTable', () => ({
-  replicatedTrialsTable: { getTrialById: vi.fn() },
+  replicatedTrialsTable: { getTrialById: mockGetTrialById },
 }));
 vi.mock('@/services/replication/ReplicatedEntriesTable', () => ({
   replicatedEntriesTable: { getEntriesByClass: mockGetEntriesByClass },
+}));
+vi.mock('@/services/replication/ReplicatedShowsTable', () => ({
+  replicatedShowsTable: { getShowById: async () => ({ isNationals: false }) },
 }));
 vi.mock('@/services/replication/ReplicatedDogsTable', () => ({
   replicatedDogsTable: { get: mockDogGet },
@@ -25,10 +33,14 @@ vi.mock('@/services/replication/ReplicatedArmbandsTable', () => ({
   replicatedArmbandsTable: { getByShow: mockGetArmbandsByShow },
 }));
 vi.mock('@/services/database/dogs/reads', () => ({
-  loadDogRegistrations: vi.fn(),
+  loadDogRegistrations: vi.fn(async () => ({
+    byDog: new Map(),
+    registrationsReadComplete: true,
+  })),
 }));
 
 import { loadEntriesWithDogs } from '../paperScoresheetData';
+import { loadPlacedEntries } from '../paperScoresheetReload';
 
 /**
  * MYK9-976: Heartland Scent Work Classic, Trial 1 Exterior Excellent. One
@@ -105,5 +117,24 @@ describe('paper scoring list for a class with withdrawn entries (MYK9-976)', () 
     ]);
 
     expect((await loadEntriesWithDogs('class-1')).map(e => e.entryId)).toEqual(['juni']);
+  });
+});
+
+// MYK9-3790: a dog scratched after it ran keeps its place, so nobody moves up on paper.
+describe('paper placements behind a scratched, scored dog', () => {
+  it('leaves the dog behind in 2nd and keeps the scratched dog off the sheet', async () => {
+    const run = { isScored: true, resultStatus: 'qualified', totalFaults: 0 };
+    mockGetEntriesByClass.mockResolvedValue([
+      { ...maple, ...run, entryStatus: 'scratched', searchTimeSeconds: 10 },
+      { ...juni, ...run, entryStatus: 'confirmed', searchTimeSeconds: 20 },
+    ]);
+    mockGetArmbandsByShow.mockResolvedValue(showArmbands);
+    mockDogGet.mockResolvedValue(null);
+    mockGetClassById.mockResolvedValue({ id: 'class-1', trialId: 'trial-1' });
+    mockGetTrialById.mockResolvedValue({ showId: SHOW_ID, trialType: 'Scent Work' });
+
+    const entries = await loadPlacedEntries('class-1');
+
+    expect(entries.map(e => [e.entryId, e.placement])).toEqual([['juni', 2]]);
   });
 });

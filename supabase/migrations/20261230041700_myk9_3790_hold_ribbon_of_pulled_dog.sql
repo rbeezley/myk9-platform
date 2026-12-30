@@ -4,7 +4,7 @@
 -- dog keeps its place in the ranking, so the dogs behind it do not move up, but
 -- final_placement is NULL while it is pulled or withdrawn. Putting it back
 -- changes check_in_status / entry_status, which already re-runs the ranking
--- (entries_refresh_class_scoring_state), so no trigger changes here.
+-- (entries_refresh_class_scoring_state).
 --
 -- recalculate_class_placements is 20261114231900 with the `held` column.
 
@@ -181,6 +181,72 @@ COMMENT ON FUNCTION public.clear_flagged_pull(uuid) IS
 
 REVOKE ALL ON FUNCTION public.clear_flagged_pull(uuid) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.clear_flagged_pull(uuid) TO authenticated;
+
+-- A ribbon can also be held where no recalculation runs: a class completed by
+-- hand with a dog still to run, or with none expected. So the pull itself takes
+-- the placement off. Named to run before trg_zz_entries_unplaced_clears_tie_marker.
+CREATE OR REPLACE FUNCTION private.entries_held_dog_unplaced()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = ''
+AS $$
+BEGIN
+  NEW.final_placement := NULL;
+  RETURN NEW;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION private.entries_held_dog_unplaced() FROM PUBLIC, anon, authenticated;
+
+DROP TRIGGER IF EXISTS trg_entries_held_dog_unplaced ON public.entries;
+CREATE TRIGGER trg_entries_held_dog_unplaced
+  BEFORE INSERT OR UPDATE ON public.entries
+  FOR EACH ROW
+  WHEN (NEW.final_placement IS NOT NULL
+        AND (NEW.check_in_status = 'pulled' OR NEW.entry_status IN ('scratched', 'withdrawn')))
+  EXECUTE FUNCTION private.entries_held_dog_unplaced();
+
+-- A held dog has no placement and can still be in an unresolved tie: the coin
+-- flip takes every dog of the tie (set_class_tie_order, MK016). Everything else
+-- that loses its placement loses the marker, as before.
+DROP TRIGGER IF EXISTS trg_zz_entries_unplaced_clears_tie_marker ON public.entries;
+CREATE TRIGGER trg_zz_entries_unplaced_clears_tie_marker
+  BEFORE UPDATE ON public.entries
+  FOR EACH ROW
+  WHEN (NEW.final_placement IS NULL AND NEW.placement_tie IS NOT NULL
+        AND NOT coalesce(
+          NEW.deleted_at IS NULL
+            AND (NEW.check_in_status = 'pulled' OR NEW.entry_status IN ('scratched', 'withdrawn')),
+          false
+        ))
+  EXECUTE FUNCTION private.entries_unplaced_clears_tie_marker();
+
+-- A reopened class clears placements, which a held dog has none of, so its
+-- marker is dropped here; the next recalculation writes it again.
+CREATE OR REPLACE FUNCTION private.classes_reopened_clears_held_tie_marker()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+BEGIN
+  UPDATE public.entries
+     SET placement_tie = NULL
+   WHERE class_id = NEW.id
+     AND placement_tie IS NOT NULL
+     AND final_placement IS NULL;
+  RETURN NEW;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION private.classes_reopened_clears_held_tie_marker() FROM PUBLIC, anon, authenticated;
+
+DROP TRIGGER IF EXISTS trg_classes_reopened_clears_held_tie_marker ON public.classes;
+CREATE TRIGGER trg_classes_reopened_clears_held_tie_marker
+  AFTER UPDATE OF status ON public.classes
+  FOR EACH ROW
+  WHEN (OLD.status = 'completed' AND NEW.status IS DISTINCT FROM 'completed')
+  EXECUTE FUNCTION private.classes_reopened_clears_held_tie_marker();
 
 -- Rows placed before this rule: exactly what the next recalculation would write.
 UPDATE public.entries

@@ -72,6 +72,27 @@ function toTieEntry(entry: ResultsEntryRow): ClassTieEntry {
   };
 }
 
+/**
+ * The place a group's dogs share by score: one more than the eligible dogs strictly ahead of them.
+ * Needed when a dog of the tie has its ribbon held (MYK9-3790) and so carries no placement.
+ */
+function competitionRank(
+  entries: readonly ResultsEntryRow[],
+  member: ResultsEntryRow,
+  isNationals: boolean
+): number {
+  const ahead = entries.filter(other => {
+    if (!isRankEligible(other)) return false;
+    const score = isNationals
+      ? (member.pointsEarned ?? 0) - (other.pointsEarned ?? 0)
+      : (other.faults ?? 0) - (member.faults ?? 0);
+    if (score !== 0) return score < 0;
+    if (member.timeSeconds === null || !other.timeSeconds) return false;
+    return other.timeSeconds < member.timeSeconds;
+  });
+  return ahead.length + 1;
+}
+
 /** Groups the matching rank-eligible entries on the key the show ranks by, finishing order first. */
 function groupTies(
   entries: readonly ResultsEntryRow[],
@@ -96,7 +117,10 @@ function groupTies(
       .map(entry => entry.placement)
       .filter((place): place is number => place !== null);
     groups.push({
-      rank: placements.length > 0 ? Math.min(...placements) : 0,
+      rank:
+        placements.length === members.length
+          ? Math.min(...placements)
+          : competitionRank(entries, members[0]!, isNationals),
       byPoints: isNationals,
       recorded,
       entries: members

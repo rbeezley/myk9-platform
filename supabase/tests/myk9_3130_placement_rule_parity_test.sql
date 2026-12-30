@@ -20,6 +20,7 @@ insert into public.shows (id, name, organization, start_date, end_date, club_id,
    '00000000-0000-0000-3130-000000000001', 'published');
 
 alter table public.entries disable trigger trg_entries_require_dog_registration;
+alter table public.entries disable trigger trg_entries_block_score_when_awaiting_registration;
 
 do $$
 declare
@@ -151,8 +152,40 @@ begin
     raise exception 'FAIL MYK9-3790 put back: expected 1,2, got %', v_places;
   end if;
   raise notice 'PASS a pulled, scored dog holds its ribbon and gets it back';
+
+  -- An exact tie: the held dog stays in it, or the coin flip could not be recorded.
+  update public.entries set search_time_seconds = 10 where id = v_second;
+  update public.entries set check_in_status = 'pulled' where id = v_first;
+  select string_agg(coalesce(final_placement::text, '-') || ':' || coalesce(placement_tie, '-'), ',' order by id)
+    into v_places from public.entries where class_id = v_class;
+  if v_places !~ '^-:unresolved,[12]:unresolved$' then
+    raise exception 'FAIL MYK9-3790 held tie: got %', v_places;
+  end if;
+
+  -- A reopened class places nobody, so the held dog owes no flip.
+  update public.classes set status = 'in_progress' where id = v_class;
+  if exists (select 1 from public.entries where id = v_first and placement_tie is not null) then
+    raise exception 'FAIL MYK9-3790 reopen: the held dog kept its tie marker';
+  end if;
+
+  -- Completed by hand with a dog still to run: no recalculation, the pull alone holds the ribbon.
+  update public.entries set check_in_status = 'completed', search_time_seconds = 20 where id = v_second;
+  update public.entries set check_in_status = 'completed' where id = v_first;
+  insert into public.dogs (id, name, call_name, breed)
+    values ('00000000-0000-0000-3139-000000000023', 'MYK9-3790 Dog 3', 'Dog', 'Beagle');
+  insert into public.entries (dog_id, class_id, show_id, trial_id, entry_status, armband, run_order)
+    values ('00000000-0000-0000-3139-000000000023', v_class,
+            '00000000-0000-0000-3130-000000000002', v_trial, 'confirmed', '3793', 3);
+  update public.classes set status = 'completed', status_source = 'manual' where id = v_class;
+  update public.entries set final_placement = 1 where id = v_first;
+  update public.entries set check_in_status = 'pulled' where id = v_first;
+  if exists (select 1 from public.entries where id = v_first and final_placement is not null) then
+    raise exception 'FAIL MYK9-3790 manual class: the pulled dog kept its ribbon';
+  end if;
+  raise notice 'PASS a held dog stays in its tie and never keeps a ribbon';
 end $$;
 
 alter table public.entries enable trigger trg_entries_require_dog_registration;
+alter table public.entries enable trigger trg_entries_block_score_when_awaiting_registration;
 
 rollback;

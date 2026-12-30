@@ -1,4 +1,4 @@
-import { loadEntriesWithDogs } from './paperScoresheetData';
+import { loadEntriesWithDogs, loadUnlistedScoredEntries } from './paperScoresheetData';
 import { calculatePlacements, type ScoringEntry } from './types';
 import { isTimedTrialType, type PlacementOptions } from '@/features/placements/placementRule';
 import { replicatedClassesTable } from '@/services/replication/ReplicatedClassesTable';
@@ -24,7 +24,12 @@ async function loadPlacementOptions(classId: string): Promise<PlacementOptions |
 /** The class's run list with its placements worked out. */
 export async function loadPlacedEntries(classId: string): Promise<ScoringEntry[]> {
   const entries = await loadEntriesWithDogs(classId);
-  return calculatePlacements(entries, await loadPlacementOptions(classId));
+  const unlisted = await loadUnlistedScoredEntries(classId, entries);
+  const placed = calculatePlacements(
+    [...entries, ...unlisted],
+    await loadPlacementOptions(classId)
+  );
+  return placed.slice(0, entries.length);
 }
 
 /**

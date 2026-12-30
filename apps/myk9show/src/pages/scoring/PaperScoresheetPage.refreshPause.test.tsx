@@ -39,7 +39,10 @@ vi.mock('./hooks/usePaperScoring', () => ({
     isSaving: false,
   }),
 }));
-vi.mock('./paperScoresheetData', () => ({ loadEntriesWithDogs: harness.load }));
+vi.mock('./paperScoresheetData', () => ({
+  loadUnlistedScoredEntries: vi.fn(async () => []),
+  loadEntriesWithDogs: harness.load,
+}));
 vi.mock('@/services/replication/ReplicatedClassesTable', () => ({
   replicatedClassesTable: {
     getClassById: vi

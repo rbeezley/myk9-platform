@@ -375,7 +375,9 @@ function buildClassRows(
         deskStatusEditable,
         dayLabel,
         isToday,
-        lockedReason: deskLockedReason(entry, current, deskStatusEditable),
+        lockedReason: unpull.canUnpull
+          ? null
+          : deskLockedReason(entry, current, deskStatusEditable),
         deskCanUnpull: unpull.canUnpull,
         putBackReason: unpull.blockedReason,
         sourceEntry: entry,

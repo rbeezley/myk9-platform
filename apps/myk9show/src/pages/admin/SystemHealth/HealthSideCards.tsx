@@ -29,8 +29,8 @@ export function CoverageCard({
       {runtimeUnprovableChecks.map(({ check, coverage }) => (
         <p key={check.key} className="mt-2 text-sm leading-relaxed text-muted-foreground">
           {coverage
-            ? `${coverage.label} — this run did not collect enough evidence to confirm success.`
-            : `${check.label} — this page does not have enough evidence to confirm success.`}
+            ? `${coverage.label}: this run did not collect enough evidence to confirm success.`
+            : `${check.label}: this page does not have enough evidence to confirm success.`}
         </p>
       ))}
 
@@ -48,7 +48,7 @@ export function CoverageCard({
                     : 'bg-muted-foreground'
               )}
             />
-            {surface.label} — {surface.detail}
+            {surface.label}: {surface.detail}
           </li>
         ))}
       </ul>

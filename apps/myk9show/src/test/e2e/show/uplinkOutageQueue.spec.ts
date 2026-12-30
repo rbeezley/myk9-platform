@@ -305,13 +305,17 @@ async function restoreTrial3Judges(snapshot: Awaited<ReturnType<typeof snapshotT
 }
 
 async function assignJudge(page: Page) {
+  // The bulk bar's button opens the Assign judges panel with the ticked classes (MYK9-3698).
   await page.getByRole('button', { name: /^Assign judge/ }).click();
-  const judges = page
-    .getByRole('menuitem')
-    .filter({ hasNotText: /Unassigned|Loading|can't load/i });
-  await expect(judges.first()).toBeVisible({ timeout: 15_000 });
-  const name = (await judges.first().innerText()).trim();
-  await judges.first().click();
+  const panel = page.getByRole('dialog', { name: 'Assign judges' });
+  const judge = panel.getByRole('button', { name: /entries/ }).first();
+  await expect(judge).toBeVisible({ timeout: 15_000 });
+  const name = (await judge.locator('span').first().innerText()).trim();
+  await judge.click();
+  await panel.getByRole('button', { name: 'Assign judge to 2 classes' }).click();
+  // The ticks clear once both writes are queued.
+  await expect(panel.getByRole('button', { name: 'Tick classes to assign' })).toBeVisible();
+  await panel.getByRole('button', { name: 'Close', exact: true }).click();
   return name;
 }
 

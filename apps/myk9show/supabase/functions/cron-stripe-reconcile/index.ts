@@ -19,7 +19,7 @@ import { runWithBestEffortCronCheckIn } from '../_shared/sentryCronCheckIn.ts';
 import { createSentryCronClient } from '../_shared/sentryCronClient.ts';
 import { stripeKeyMode } from '../_shared/stripeMode.ts';
 import { createAppStore } from './appStore.ts';
-import { MONITOR_SLUG, runReconcile } from './reconcileRun.ts';
+import { ALERT_SOURCE, MONITOR_SLUG, runReconcile } from './reconcileRun.ts';
 import { createStripeReader } from './stripeReader.ts';
 import { secretMatches } from '../_shared/http/secretMatches.ts';
 

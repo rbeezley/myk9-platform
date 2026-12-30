@@ -194,6 +194,10 @@ export async function remindAwaitingApprovals(
       const page = await deps.pagePhones(payout);
       if (page === 'paged') outcome.paged++;
       if (page === 'error') outcome.pageFailed++;
+      // On the email alone: it can go out while the reminder's board row fails to save.
+      if (result.emailSent && (page === 'paged' || page === 'already_paged')) {
+        await deps.markPageEmailed(payout);
+      }
       if (reminderFailed(result)) {
         outcome.failed++;
         if (!(await deps.release(payout, stampIso))) {
@@ -201,7 +205,6 @@ export async function remindAwaitingApprovals(
         }
       } else {
         outcome.reminded++;
-        if (page === 'paged' || page === 'already_paged') await deps.markPageEmailed(payout);
       }
     }
     if (due.length < limits.batchSize) return outcome;

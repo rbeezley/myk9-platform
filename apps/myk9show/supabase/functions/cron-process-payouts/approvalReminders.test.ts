@@ -514,6 +514,14 @@ describe('remindAwaitingApprovals: the phone page is marked emailed (MYK9-3816)'
     expect(w.markedEmailed).toEqual([w.rows[0]!.id]);
   });
 
+  it('marks it when the email went out but the board row did not save', async () => {
+    const w = world([payout(1)], () => ({ ...OK, insertOutcome: 'insert_failed' }));
+
+    await remindAwaitingApprovals(w.deps, NOW);
+
+    expect(w.markedEmailed).toEqual([w.rows[0]!.id]);
+  });
+
   it('leaves it unmarked when the email did not go out, so the fallback sends one', async () => {
     const w = world([payout(1)], () => ({ ...OK, emailSent: false }));
 

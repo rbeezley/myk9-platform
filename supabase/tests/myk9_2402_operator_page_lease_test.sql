@@ -201,8 +201,8 @@ BEGIN
 
   -- Out of attempts, resolved, and too-soon rows are never due; the list is oldest first
   -- and bounded.
-  INSERT INTO public.operator_alerts (source, severity, title, urgent, page_kind, page_state, page_attempts, created_at)
-  VALUES ('myk9-2402-due', 'error', 'exhausted', true, 'dispute', 'failed', 5, '2000-01-01');
+  INSERT INTO public.operator_alerts (source, severity, title, urgent, page_kind, page_state, page_attempts, created_at, emailed_at)
+  VALUES ('myk9-2402-due', 'error', 'exhausted', true, 'dispute', 'failed', 5, '2000-01-01', now());
   INSERT INTO public.operator_alerts (source, severity, title, urgent, page_kind, page_state, created_at, resolved_at)
   VALUES ('myk9-2402-due', 'error', 'resolved', true, 'dispute', 'pending', '2000-01-01', now());
   INSERT INTO public.operator_alerts (source, severity, title, urgent, page_kind, page_state, paged_at, created_at)

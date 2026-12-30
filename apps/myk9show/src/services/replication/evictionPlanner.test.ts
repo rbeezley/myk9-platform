@@ -76,8 +76,24 @@ describe('planShowEviction', () => {
 
   it('gives up ended shows first, then dogs no current show uses', () => {
     const result = ranks();
-    for (const id of ['old', 't-old', 'c-old', 'e-old', 'a-old']) expect(result[id], id).toBe(0);
-    expect(result['dog-old']).toBe(1);
-    expect(result['r-old']).toBe(1);
+    expect(['e-old', 'a-old', 'c-old', 't-old', 'old'].map(id => result[id])).toEqual([
+      0, 0, 1, 2, 3,
+    ]);
+    expect(result['dog-old']).toBe(4);
+    expect(result['r-old']).toBe(4);
+  });
+
+  it('can still place every ended row after any number of earlier passes', () => {
+    let left = rows;
+    for (;;) {
+      const rank = planShowEviction(left);
+      const next = left
+        .filter(r => rank(r) !== null)
+        .sort((a, b) => (rank(a) as number) - (rank(b) as number))[0];
+      if (!next) break;
+      left = left.filter(r => r !== next);
+    }
+    const gone = rows.filter(r => !left.includes(r)).map(r => r.id);
+    expect(gone.sort()).toEqual(['a-old', 'c-old', 'dog-old', 'e-old', 'old', 'r-old', 't-old']);
   });
 });

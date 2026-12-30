@@ -7,10 +7,8 @@
  * whose name is `AbortError` and whose message is `QuotaExceededError` — i.e.
  * the "AbortError: QuotaExceededError" seen in production telemetry.
  *
- * The replication cache already has working LRU/LFU eviction
- * (`ReplicatedTableCache.evictLRU`) that protects dirty/unsynced rows, but
- * nothing ever triggered it. These helpers wire eviction to the moment quota
- * pressure actually manifests: a failed write.
+ * These helpers wire eviction to the moment quota pressure actually manifests:
+ * a failed write. Dirty/unsynced rows are never dropped.
  */
 import type { IDBPDatabase } from 'idb';
 import { REPLICATION_STORES } from './core/DatabaseManager';
@@ -122,7 +120,8 @@ export async function withQuotaEviction<R>(
  */
 export async function evictCleanCacheRows(
   db: IDBPDatabase,
-  keep?: readonly [tableName: string, id: string]
+  keep?: readonly [tableName: string, id: string],
+  fraction = 0.1
 ): Promise<number> {
   try {
     // Scan and delete in ONE read-write transaction: a concurrent write that
@@ -144,9 +143,9 @@ export async function evictCleanCacheRows(
       .sort((a, b) => a.rank - b.rank || (a.row.lastAccessedAt ?? 0) - (b.row.lastAccessedAt ?? 0))
       .map(c => c.row);
 
-    // Free ~10% of clean rows (at least one) — enough to relieve pressure
-    // without nuking the whole cache. Key is [tableName, id] (top-level).
-    const toEvict = clean.length === 0 ? 0 : Math.max(1, Math.floor(clean.length * 0.1));
+    // Free a share of the droppable rows (at least one) — enough to relieve
+    // pressure without nuking the whole cache. Key is [tableName, id] (top-level).
+    const toEvict = clean.length === 0 ? 0 : Math.max(1, Math.floor(clean.length * fraction));
     const deletes = clean.slice(0, toEvict).map(row => tx.store.delete([row.tableName, row.id]));
     await Promise.all(deletes);
     await tx.done;

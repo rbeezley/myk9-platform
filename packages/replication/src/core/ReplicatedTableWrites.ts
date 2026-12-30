@@ -7,7 +7,7 @@ import type { ReplicatedRow, PendingMutation } from '../types';
 import { databaseManager, REPLICATION_STORES } from './DatabaseManager';
 import { buildReplicatedRowForSet } from './ReplicatedTableRowState';
 import { isConflictSurfacingEnabled } from '../conflictConfig';
-import { evictCleanCacheRows, withQuotaEviction } from '../quota-eviction';
+import { withQuotaEviction } from '../quota-eviction';
 import { putRowAndMutation, type QueuedWrite } from './putRowAndMutation';
 import { conflictPromptFor } from './commitConflictChoice';
 import { writeAndQueue, type WriteAndQueueResult } from './writeAndQueue';
@@ -316,16 +316,9 @@ export abstract class ReplicatedTableWrites<
           ownerAuthUserId,
           queued
         ),
-      // The mutation lands in the same transaction, so a full disk is relieved the
-      // way the queue store relieves it: this table first, then clean rows of any
-      // table (Codex round 3, MYK9-1471).
-      async () => {
-        // Never the row being written: evicting it would drop its Discard snapshot
-        // (baseData, baseServerVersion) and OCC token (Codex rounds 4-5).
-        const evicted = await this.relieveQuota(queued ? String(id) : undefined);
-        if (evicted > 0 || !queued) return evicted;
-        return evictCleanCacheRows(await this.init(), [this.tableName, String(id)]);
-      },
+      // Never the row being written: evicting it would drop its Discard snapshot
+      // (baseData, baseServerVersion) and OCC token (MYK9-1471, Codex rounds 4-5).
+      () => this.relieveQuota(String(id)),
       this.logger
     );
     return { result, revision: attempt.revision };

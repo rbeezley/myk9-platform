@@ -17,7 +17,6 @@ import type {
 } from '../types';
 import type { Logger } from '../dependencies';
 import { REPLICATION_STORES } from './DatabaseManager';
-import { planEviction } from '../quota-eviction';
 import { NOTIFY_DEBOUNCE_MS } from '../constants';
 import { createNoticeHold, type NoticeHold } from './noticeHold';
 import { resolveScopeStamp, type ScopeStampDirective } from './scopeStamp';
@@ -134,38 +133,16 @@ export class ReplicatedTableCacheManager<T extends { id: string }> {
   }
 
   /**
-   * Evict the oldest/least-used rows until only `retainFraction` of this
-   * table's current footprint remains (e.g. 0.7 sheds the oldest ~30%).
-   *
-   * Single table scan — unlike `estimateTotalSize()` followed by
-   * `evictLRU(size * fraction)`, which scans the table twice. This matters
-   * because eviction runs precisely when storage is under quota pressure.
-   *
-   * SCOPE: this table only. All replicated tables share one object store and
-   * the browser quota is global, so this frees space within the overflowing
-   * table but does not reclaim another table's evictable rows.
-   */
-  async evictRetainingFraction(retainFraction: number, keepId?: string): Promise<number> {
-    return this.evictToTarget(currentSize => Math.floor(currentSize * retainFraction), keepId);
-  }
-
-  /**
    * Shared eviction core: load the table once, derive the byte target from the
    * measured current size, then evict LRU/LFU-ranked rows until at/under target.
    * Dirty and recently-touched rows are always protected.
    */
-  private async evictToTarget(
-    deriveTarget: (currentSize: number) => number,
-    /** A row the caller is writing: never evicted (MYK9-1471). */
-    keepId?: string
-  ): Promise<number> {
+  private async evictToTarget(deriveTarget: (currentSize: number) => number): Promise<number> {
     const db = await this.getDb();
     const tx = db.transaction(REPLICATION_STORES.REPLICATED_TABLES, 'readwrite');
-    // Every table's rows: what may be dropped depends on the shows and entries
-    // stored beside this table's own.
-    const all = (await tx.store.getAll()) as ReplicatedRow<unknown>[];
-    const rank = planEviction(all);
-    const rows = all.filter(row => row.tableName === this.tableName) as ReplicatedRow<T>[];
+    const index = tx.store.index('tableName');
+
+    const rows = (await index.getAll(this.tableName)) as ReplicatedRow<T>[];
 
     let currentSize = rows.reduce((sum, row) => sum + this.estimateRowSize(row), 0);
     const targetSizeBytes = deriveTarget(currentSize);
@@ -189,15 +166,12 @@ export class ReplicatedTableCacheManager<T extends { id: string }> {
     const evictableRows = rows
       .filter(row => {
         if (row.isDirty) return false;
-        if (keepId !== undefined && row.id === keepId) return false;
         if (row.lastModifiedAt && now - row.lastModifiedAt < RECENT_EDIT_PROTECTION_MS)
           return false;
         if (now - row.lastAccessedAt < EVICTION_GRACE_PERIOD_MS) return false;
-        return rank(row) !== null;
+        return true;
       })
       .sort((a, b) => {
-        const byRank = (rank(a) ?? 0) - (rank(b) ?? 0);
-        if (byRank !== 0) return byRank;
         // Hybrid LFU+LRU scoring
         const accessCountA = a.accessCount || 1;
         const accessCountB = b.accessCount || 1;

@@ -10,8 +10,13 @@
  */
 import { setEvictionPlanner, type EvictionPlanner } from '@myk9/replication';
 
-const ENDED_SHOW = 0;
-const UNUSED_DOG = 1;
+// An ended show goes leaves first: a row is placed by the class, trial and show
+// above it, so a parent dropped early would leave its children "unknown", and kept.
+const ENDED_ROW = 0;
+const ENDED_CLASS = 1;
+const ENDED_TRIAL = 2;
+const ENDED_SHOW = 3;
+const UNUSED_DOG = 4;
 
 interface LinkedData {
   showId?: string | null;
@@ -64,13 +69,15 @@ export const planShowEviction: EvictionPlanner = rows => {
       case 'dog_registrations':
         return d.dogId && !dogsInUse.has(d.dogId) ? UNUSED_DOG : null;
       case 'trials':
+        return isEnded(showOf(d)) ? ENDED_TRIAL : null;
       case 'classes':
+        return isEnded(showOf(d)) ? ENDED_CLASS : null;
       case 'entries':
       case 'armbands':
       case 'judge_assignments':
       case 'waitlist_entries':
       case 'paperwork_prints':
-        return isEnded(showOf(d)) ? ENDED_SHOW : null;
+        return isEnded(showOf(d)) ? ENDED_ROW : null;
       default:
         return null;
     }

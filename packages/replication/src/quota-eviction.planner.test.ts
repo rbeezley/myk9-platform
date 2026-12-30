@@ -1,8 +1,7 @@
-import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
+import { describe, it, expect, afterEach, beforeEach } from 'vitest';
 import type { IDBPDatabase } from 'idb';
 import { evictCleanCacheRows, setEvictionPlanner } from './quota-eviction';
 import { DatabaseManager, REPLICATION_STORES } from './core/DatabaseManager';
-import { ReplicatedTableCacheManager } from './core/ReplicatedTableCache';
 
 const STORE = REPLICATION_STORES.REPLICATED_TABLES;
 
@@ -52,18 +51,12 @@ describe('quota eviction follows the planner', () => {
     expect(await ids()).toEqual(['kept']);
   });
 
-  it('holds for the writing table too, and leaves other tables alone', async () => {
-    await put('entries', 'kept', null, 0);
-    await put('entries', 'over', 0, 1000);
-    await put('dogs', 'spare', 0, 0);
-    const cache = new ReplicatedTableCacheManager<{ id: string }>(
-      'entries',
-      { log: vi.fn(), warn: vi.fn(), error: vi.fn() },
-      async () => db,
-      async () => ({ ok: true, rows: [], error: null })
-    );
+  it('keeps the row being written and takes the share it is asked for', async () => {
+    await put('entries', 'writing', 0, 0);
+    await put('dogs', 'a', 0, 1);
+    await put('dogs', 'b', 0, 2);
 
-    expect(await cache.evictRetainingFraction(0)).toBe(1);
-    expect(await ids()).toEqual(['kept', 'spare']);
+    expect(await evictCleanCacheRows(db, ['entries', 'writing'], 1)).toBe(2);
+    expect(await ids()).toEqual(['writing']);
   });
 });

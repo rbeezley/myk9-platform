@@ -22,12 +22,10 @@ import { RowLockRegistry } from './RowLockRegistry';
 import type { ScopeStampDirective } from './scopeStamp';
 import { readRowsReadonly } from './readRowsReadonly';
 import { type ColdInsertGuardMode } from './coldInsertGuard';
+import { evictCleanCacheRows } from '../quota-eviction';
 
-/**
- * Fraction of a table's current footprint to retain when relieving storage
- * quota pressure — evict roughly the remaining 30% (oldest/least-used first).
- */
-const QUOTA_EVICTION_RETAIN_FRACTION = 0.7;
+/** Share of the droppable rows a write that overflowed the storage quota frees. */
+const QUOTA_EVICTION_FRACTION = 0.3;
 export abstract class ReplicatedTableStore<T extends { id: string }> {
   /** Every read with its local-read status; ReplicatedTable implements it (the cache manager reads through it). */
   abstract getAllWithStatus(licenseKey?: string): Promise<ReplicatedReadResult<T>>;
@@ -321,20 +319,19 @@ export abstract class ReplicatedTableStore<T extends { id: string }> {
   }
 
   /**
-   * Free local cache space in response to storage-quota pressure by evicting
-   * the oldest/least-used ~30% of this table's footprint. Dirty/unsynced and
-   * recently-touched rows are always protected (see {@link evictLRU}), so this
-   * never drops pending offline mutations. Returns the number of rows evicted.
-   *
-   * SCOPE: per-table. All replicated tables share one IndexedDB object store
-   * and the browser quota is global, so this reclaims space within the table
-   * whose write overflowed — the common case, since bulk sync overflows on the
-   * large table that grew. A genuine cross-table overflow (this table has no
-   * evictable rows while another holds gigabytes of garbage) won't recover
-   * here; that would need a store-wide evictor — tracked as a follow-up.
+   * Free local cache space when a write overflows the storage quota. Across
+   * every table, in the app planner's order, so ended shows go before anything
+   * else and a child row goes before the parent that says which show it is in.
+   * Dirty rows and `keepId` (the row being written) are never dropped.
    */
   async relieveQuota(keepId?: string): Promise<number> {
-    return this.cacheManager.evictRetainingFraction(QUOTA_EVICTION_RETAIN_FRACTION, keepId);
+    const evicted = await evictCleanCacheRows(
+      await this.init(),
+      keepId === undefined ? undefined : [this.tableName, keepId],
+      QUOTA_EVICTION_FRACTION
+    );
+    if (evicted > 0) this.notifyListeners();
+    return evicted;
   }
 
   async getSyncMetadata(scopeValue?: string): Promise<SyncMetadata | null> {

@@ -27,6 +27,7 @@ export const READ_ONLY_RPCS: ReadonlySet<string> = new Set([
   'can_change_dog_owner',
   'can_read_dog_directory',
   'has_role',
+  'operator_page_device_count',
   'can_edit_dog',
   'can_edit_person',
   'class_entry_availability',

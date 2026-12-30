@@ -97,6 +97,9 @@ export interface ReminderDeps {
   release(payout: WaitingPayout, stampIso: string): Promise<boolean>;
   /** Page every site admin's phone about this payout (at most once in 20 hours). */
   pagePhones(payout: WaitingPayout): Promise<ReminderPage>;
+  /** The reminder email went out, so the phone page's fallback must not send another
+   * (MYK9-3816). */
+  markPageEmailed(payout: WaitingPayout): Promise<void>;
   alertAdmin: ReminderAlert;
   siteUrl: string | undefined;
 }
@@ -198,6 +201,7 @@ export async function remindAwaitingApprovals(
         }
       } else {
         outcome.reminded++;
+        if (page === 'paged' || page === 'already_paged') await deps.markPageEmailed(payout);
       }
     }
     if (due.length < limits.batchSize) return outcome;

@@ -14,7 +14,7 @@ import 'jsr:@supabase/functions-js/edge-runtime.d.ts';
 import Stripe from 'npm:stripe@17.7.0';
 import * as Sentry from 'npm:@sentry/deno@10.62.0';
 import { createClient } from 'npm:@supabase/supabase-js@2.49.1';
-import { alertAdmin, sendAlertEmail } from '../_shared/alertAdmin.ts';
+import { alertAdmin, markAlertEmailed, sendAlertEmail } from '../_shared/alertAdmin.ts';
 import { runWithBestEffortCronCheckIn } from '../_shared/sentryCronCheckIn.ts';
 import { createSentryCronClient } from '../_shared/sentryCronClient.ts';
 import { stripeKeyMode } from '../_shared/stripeMode.ts';
@@ -58,6 +58,7 @@ Deno.serve(async req => {
       store: createAppStore(supabase),
       alert: (subject, html, options) => alertAdmin(subject, html, options),
       email: (subject, html) => sendAlertEmail(subject, html),
+      markEmailed: dedupeKey => markAlertEmailed({ source: ALERT_SOURCE, dedupeKey }),
       now: new Date(),
     });
 

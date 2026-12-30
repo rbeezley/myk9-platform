@@ -3,7 +3,8 @@
 //
 // Every run, public.operator_pages_due() lists the due work, oldest first, at most
 // DUE_LIMIT rows: a page retry (pending or failed, or paged with a device still owed a
-// retry, under five attempts) or the one reminder (paged 30 minutes ago, not reminded).
+// retry, under five attempts), the one reminder (paged 30 minutes ago, not reminded) or
+// the fallback email for an alert no phone received (MYK9-3816).
 // The due rule lives in SQL (private.operator_page_is_due), so settled rows never fill the
 // batch, and rows another worker holds a live lease on are left out.
 //
@@ -18,7 +19,7 @@ export const DUE_LIMIT = 50;
 export const SWEEP_CONCURRENCY = 5;
 export const SWEEP_BUDGET_MS = 40_000;
 
-export type PageSweepMode = 'page' | 'reminder';
+export type PageSweepMode = 'page' | 'reminder' | 'email';
 
 export interface DuePage {
   alert_id: string;
@@ -93,7 +94,7 @@ async function sweep(
         const { ok, reminded } = await deps.callPageOperator(id, mode, signal);
         if (mode === 'page') outcome.retried += 1;
         // Only a reminder the worker confirmed (a device accepted it, lease held).
-        else if (reminded === true) outcome.reminded += 1;
+        else if (mode === 'reminder' && reminded === true) outcome.reminded += 1;
         if (!ok) outcome.failedCalls += 1;
       } catch (err) {
         if (signal.aborted) {

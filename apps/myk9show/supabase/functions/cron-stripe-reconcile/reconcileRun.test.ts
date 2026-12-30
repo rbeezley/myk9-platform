@@ -89,6 +89,7 @@ function deps(
     stripe: createStripeReader(stripeClient(), false),
     mode: 'test',
     email: vi.fn(async () => ({ sent: true })),
+    markEmailed: vi.fn(async () => {}),
     now: NOW,
     logger: quiet,
     ...over,
@@ -278,6 +279,21 @@ describe('runReconcile', () => {
     expect(subject).toBe("Stripe check: 3 records differ from the app's records");
     for (const pi of ['pi_1', 'pi_2', 'pi_3']) expect(html).toContain(pi);
     expect(html.match(/Found by the nightly Stripe check/g)).toHaveLength(1);
+  });
+
+  it('marks only the urgent row emailed, and only after the summary went out (MYK9-3816)', async () => {
+    const run = async (sent: boolean) => {
+      const { store: s } = store([]);
+      const alert = vi.fn<ReconcileAlert>(async () => ({ insertOutcome: 'inserted' as const }));
+      const markEmailed = vi.fn(async () => {});
+      const email = vi.fn(async () => ({ sent }));
+      await runReconcile(deps({ store: s, alert, email, markEmailed }));
+      return { alert, markEmailed };
+    };
+
+    const ok = await run(true);
+    expect(ok.markEmailed.mock.calls).toEqual([[ok.alert.mock.calls[0]![2].dedupeKey]]);
+    expect((await run(false)).markEmailed).not.toHaveBeenCalled();
   });
 
   it('leaves out of the email a difference already open, and keeps one whose row was not saved', async () => {

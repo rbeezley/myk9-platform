@@ -53,6 +53,9 @@ const FAILED = {
   refetch: vi.fn(),
 } as unknown as SnapshotsResult;
 
+const confirmCalls = () =>
+  mockSupabase.rpc.mock.calls.filter(([name]) => name === 'confirm_operator_page_test');
+
 beforeEach(() => {
   mockedSnapshots.mockReset();
   vi.mocked(useOperatorAlerts).mockReturnValue({
@@ -92,7 +95,7 @@ describe('SystemHealthPage: confirmTest on a cold open', () => {
     expect(
       screen.getByText('This test alert could not be confirmed. Send a new one.')
     ).toBeInTheDocument();
-    expect(mockSupabase.rpc).toHaveBeenCalledTimes(1);
+    expect(confirmCalls()).toHaveLength(1);
   });
 
   it('keeps a confirmation on screen when the board lands on its error layout', async () => {
@@ -107,7 +110,7 @@ describe('SystemHealthPage: confirmTest on a cold open', () => {
     rerender(<SystemHealthPage />);
 
     expect(screen.getByText('Confirmed: this device gets alerts.')).toBeInTheDocument();
-    expect(mockSupabase.rpc).toHaveBeenCalledTimes(1);
+    expect(confirmCalls()).toHaveLength(1);
     expect(mockSupabase.rpc).toHaveBeenCalledWith('confirm_operator_page_test', {
       p_test_id: 'test-9',
     });

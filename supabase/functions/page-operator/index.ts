@@ -4,8 +4,8 @@
 // Callers:
 //   - trg_notify_operator_page (AFTER INSERT of an open urgent row), by net.http_post with
 //     the push webhook secret, body { alert_id, mode: 'page' };
-//   - cron-health-check, same secret, for each row operator_pages_due() lists (a retry or
-//     the one reminder), body { alert_id, mode: 'page' | 'reminder' };
+//   - cron-health-check, same secret, for each row operator_pages_due() lists (a retry,
+//     the one reminder, or the fallback email), body { alert_id, mode: 'page' | 'reminder' | 'email' };
 //   - the /admin/health "Send a test alert to my phone" button, with the caller's session,
 //     body { mode: 'test' }.
 // Deployed with --no-verify-jwt: the handler authenticates each caller itself.
@@ -17,6 +17,7 @@ import webpush from 'npm:web-push@3.6.7';
 import { MYK9SHOW_ORIGINS } from '../_shared/http/cors.ts';
 import { handle } from '../_shared/http/handler.ts';
 import { sendGuardedNotification } from '../_shared/pushSend.ts';
+import { sendResendEmailWithRetry } from '../_shared/resendEmail.ts';
 import { handlePageOperator } from './pageOperator.ts';
 import { createDatabaseDeps, hashEndpoint } from './supabaseDeps.ts';
 
@@ -41,6 +42,28 @@ handle<unknown>({ auth: 'none', origins: MYK9SHOW_ORIGINS }, async ({ req, body,
         );
       },
       hashEndpoint,
+      siteUrl: Deno.env.get('SITE_URL') ?? 'https://myk9show.com',
+      sendEmail: async email => {
+        const apiKey = Deno.env.get('RESEND_API_KEY');
+        if (!apiKey) return false;
+        const response = await sendResendEmailWithRetry({
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${apiKey}`,
+            'Idempotency-Key': email.idempotencyKey,
+          },
+          body: JSON.stringify({
+            from: 'myK9Show <notifications@myk9show.com>',
+            // The same inbox alertAdmin writes to.
+            to: Deno.env.get('PLATFORM_ALERT_EMAIL') ?? 'richardbeezley1@gmail.com',
+            subject: email.subject,
+            html: email.html,
+          }),
+        });
+        if (!response.ok) throw new Error(`Alert fallback email failed (${response.status})`);
+        return true;
+      },
       now: () => new Date(),
       log: console.log,
     }

@@ -45,6 +45,8 @@ const LAST_EXISTING_MIGRATION = '20261229231700';
 const REVIEWED_MIGRATIONS: readonly string[] = [
   // `v_entry_status` there holds a payment status ('paid'), passed to the payment cascade.
   '20261229234700_myk9_3759_part_paid_refund_keeps_debt.sql',
+  // 'paid' there is a payment_status test and the function's return value.
+  '20261230021700_myk9_3746_close_waitlist_offer_atomic.sql',
 ];
 
 const STATUS_NAMES = new Set(['entry_status', 'entryStatus']);

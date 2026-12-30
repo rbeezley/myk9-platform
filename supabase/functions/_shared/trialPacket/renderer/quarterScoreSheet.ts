@@ -5,7 +5,7 @@
 import { formatPacketArmband } from './armband.ts';
 import type { PacketPdfDocument } from './buildEmergencyTrialPacketPdf.ts';
 import { formatPacketDateText } from './packetDateText.ts';
-import { fitTextToWidth } from './pdfText.ts';
+import { fitFontSize, fitTextToWidth } from './pdfText.ts';
 import { judgeDetailLine } from './printedClassHeader.ts';
 import { resolveScoresheetConfig, type ScoresheetRegistryConfig } from './scoresheetConfig.ts';
 import type { EmergencyPacketEntry, EmergencyPacketPage } from './types.ts';
@@ -20,26 +20,38 @@ const WIDTH_MM = QUARTER_WIDTH_MM - 2 * MARGIN_MM;
 const LEFT_COLUMN_MM = 42;
 const COLUMN_GAP_MM = 2;
 
-const TITLE_HEIGHT_MM = 7;
+const TITLE_HEIGHT_MM = 4.5;
 /** The app's name, where the reference prints its logo. */
 const BRAND_WIDTH_MM = 25;
 const DOG_HEIGHT_MM = 21;
-const CLASS_HEIGHT_MM = 25;
+const CLASS_HEIGHT_MM = 27.5;
 const RESULTS_HEIGHT_MM = 43;
 const REASONS_HEIGHT_MM = 26;
 const QUALIFIED_HEIGHT_MM = 13;
 const BLOCK_GAP_MM = 1.2;
 const LINE_MM = 3.9;
+/** The class line, the largest thing in the class block (MYK9-3822). */
+const CLASS_MAX_PT = 13;
+const CLASS_MIN_PT = 9;
+const CLASS_BASELINE_MM = 5.5;
+const AFTER_CLASS_MM = 4.5;
 
 /**
- * A box for each area the class searches, plus Total. A one-area class has one time to write, so
- * it gets one box (owner, 2026-12-27).
+ * A time for each area the class searches, each written on underlines as minutes, seconds and
+ * hundredths. No total: the app adds the areas (MYK9-3821).
  */
-const MAX_TIME_BOXES = 5;
-const TIME_GAP_MM = 1;
-/** Where the printed `:` and `.` sit, from the box's left edge, after its label. */
-const COLON_OFFSET_MM = 22;
-const POINT_OFFSET_MM = 36;
+const MAX_TIME_ROWS = 5;
+/** Fewer areas than this keep this row height rather than stretching. */
+const MIN_TIME_ROW_SLOTS = 3;
+/** Under each underline, for its MM, SS or TT label. */
+const TIME_LABEL_MM = 3;
+const TIME_AREA_LABEL_MM = 12;
+const TIME_SEGMENTS = [
+  { label: 'MM', width: 10 },
+  { label: 'SS', width: 11.5 },
+  { label: 'TT', width: 11.5 },
+] as const;
+const TIME_MARK_GAP_MM = 3;
 
 function box(doc: PacketPdfDocument, x: number, y: number, w: number, h: number): void {
   doc.setDrawColor(60, 60, 60);
@@ -89,46 +101,53 @@ function renderClass(doc: PacketPdfDocument, page: EmergencyPacketPage, x: numbe
   ]
     .filter(Boolean)
     .join('    ');
-  const lines: Array<[string, 'normal' | 'bold']> = [
-    [
-      [formatPacketDateText(context.trialDate), context.trialLabel].filter(Boolean).join('   '),
-      'normal',
-    ],
-    [[context.ringLabel, context.classLabel].filter(Boolean).join('   '), 'bold'],
-    [judgeDetailLine(context.judgeName) ?? '', 'normal'],
+  doc.setFont('helvetica', 'bold');
+  const classLine = context.classLabel ?? '';
+  fitFontSize(doc, classLine, width, CLASS_MAX_PT, CLASS_MIN_PT);
+  doc.text(fitTextToWidth(doc, classLine, width), x + 2, y + CLASS_BASELINE_MM);
+  const lines = [
+    [formatPacketDateText(context.trialDate), context.trialLabel, context.ringLabel]
+      .filter(Boolean)
+      .join('   '),
+    judgeDetailLine(context.judgeName) ?? '',
   ];
-  if (hides) lines.push([hides, 'normal']);
-  lines.forEach(([line, style], index) => {
-    text(doc, line, x + 2, y + 4.5 + index * LINE_MM, 9, width, style);
+  if (hides) lines.push(hides);
+  const firstY = y + CLASS_BASELINE_MM + AFTER_CLASS_MM;
+  lines.forEach((line, index) => {
+    text(doc, line, x + 2, firstY + index * LINE_MM, 9, width);
   });
   if (!context.timeLimitLabel) return;
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(9);
   const limits = doc.splitTextToSize(context.timeLimitLabel, width).slice(0, 2);
-  doc.text(limits, x + 2, y + 4.5 + lines.length * LINE_MM);
+  doc.text(limits, x + 2, firstY + lines.length * LINE_MM);
 }
 
 function renderTimes(doc: PacketPdfDocument, areaCount: number, x: number, y: number) {
-  const width = WIDTH_MM - LEFT_COLUMN_MM - COLUMN_GAP_MM;
-  const oneArea = areaCount <= 1;
-  const count = Math.min(MAX_TIME_BOXES, areaCount);
+  const count = Math.min(MAX_TIME_ROWS, Math.max(1, areaCount));
   const labels = Array.from({ length: count }, (_, index) => `Time ${index + 1}`);
   // Areas beyond what the column holds are named rather than silently dropped.
   if (areaCount > count) labels[count - 1] = `+${areaCount - count + 1}`;
-  labels.push('Total');
-  if (oneArea) labels.splice(0, labels.length, 'Time');
-  // Three areas and a Total fill the column; fewer boxes keep that size rather than stretching.
-  const rows = Math.max(4, labels.length);
-  const height = oneArea
-    ? QUALIFIED_HEIGHT_MM
-    : (RESULTS_HEIGHT_MM - TIME_GAP_MM * (rows - 1)) / rows;
+  if (areaCount <= 1) labels[0] = 'Time';
+  const rowHeight = RESULTS_HEIGHT_MM / Math.max(MIN_TIME_ROW_SLOTS, count);
   labels.forEach((label, index) => {
-    const top = y + index * (height + TIME_GAP_MM);
-    box(doc, x, top, width, height);
-    text(doc, label, x + 1, top + 3, 7, 12);
-    doc.setFontSize(14);
-    doc.text(':', x + COLON_OFFSET_MM, top + height - 2.5, { align: 'center' });
-    doc.text('.', x + POINT_OFFSET_MM, top + height - 2.5, { align: 'center' });
+    const lineY = y + (index + 1) * rowHeight - TIME_LABEL_MM;
+    text(doc, label, x, lineY - 0.5, 7, TIME_AREA_LABEL_MM - 1);
+    let segmentX = x + TIME_AREA_LABEL_MM;
+    TIME_SEGMENTS.forEach((segment, segmentIndex) => {
+      doc.setDrawColor(60, 60, 60);
+      doc.line(segmentX, lineY, segmentX + segment.width, lineY);
+      text(doc, segment.label, segmentX, lineY + 2.5, 6.5, segment.width);
+      segmentX += segment.width;
+      if (segmentIndex < TIME_SEGMENTS.length - 1) {
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(14);
+        doc.text(segmentIndex === 0 ? ':' : '.', segmentX + TIME_MARK_GAP_MM / 2, lineY - 1, {
+          align: 'center',
+        });
+        segmentX += TIME_MARK_GAP_MM;
+      }
+    });
   });
 }
 
@@ -189,12 +208,10 @@ function renderQuarter(
   doc.setTextColor(20, 20, 20);
   doc.setLineWidth(0.25);
   let y = top;
-  text(doc, 'myK9Show', x + 1, y + 5, 12, BRAND_WIDTH_MM - 2, 'bold');
-  const titleX = x + BRAND_WIDTH_MM;
-  const titleWidth = WIDTH_MM - BRAND_WIDTH_MM;
-  box(doc, titleX, y, titleWidth, TITLE_HEIGHT_MM);
-  doc.setFontSize(11);
-  doc.text(`${config.orgTitle} Scoresheet`, titleX + titleWidth / 2, y + 5, { align: 'center' });
+  text(doc, 'myK9Show', x + 1, y + 3.5, 9, BRAND_WIDTH_MM - 2, 'bold');
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8);
+  doc.text(`${config.orgTitle} Scoresheet`, x + WIDTH_MM - 1, y + 3.5, { align: 'right' });
   y += TITLE_HEIGHT_MM + BLOCK_GAP_MM;
   renderDog(doc, entry, x, y);
   y += DOG_HEIGHT_MM + BLOCK_GAP_MM;

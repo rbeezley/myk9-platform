@@ -63,12 +63,15 @@ const scorePages = (dogs: number, scoreSheetLayout?: 'quarter') =>
 function draw(dogs: number, numAreas = 3) {
   const texts: string[] = [];
   const rects: Array<{ x: number; y: number; w: number; h: number }> = [];
+  const lines: Array<{ x1: number; y1: number; x2: number }> = [];
+  const sizes = new Map<string, number>();
   class Recorder extends jsPDF {
     constructor(options: ConstructorParameters<typeof jsPDF>[0]) {
       super(options);
       const text = this.text.bind(this);
       this.text = ((value: string | string[], ...rest: [number, number]) => {
         texts.push(...[value].flat());
+        for (const item of [value].flat()) sizes.set(item, this.getFontSize());
         return text(value, ...rest);
       }) as typeof this.text;
       const rect = this.rect.bind(this);
@@ -76,6 +79,11 @@ function draw(dogs: number, numAreas = 3) {
         rects.push({ x, y, w, h });
         return rect(x, y, w, h);
       }) as typeof this.rect;
+      const line = this.line.bind(this);
+      this.line = ((x1: number, y1: number, x2: number, y2: number) => {
+        lines.push({ x1, y1, x2 });
+        return line(x1, y1, x2, y2);
+      }) as typeof this.line;
     }
   }
   const model = buildEmergencyPacketModel(input(dogs, numAreas), {
@@ -86,7 +94,7 @@ function draw(dogs: number, numAreas = 3) {
     { ...model, pages: model.pages.filter(page => page.kind === 'score-recording') },
     Recorder as never
   );
-  return { texts, rects };
+  return { texts, rects, lines, sizes };
 }
 
 describe('quarter score sheet (MYK9-3648)', () => {
@@ -96,30 +104,46 @@ describe('quarter score sheet (MYK9-3648)', () => {
     expect(scorePages(9).some(page => page.layout)).toBe(false);
   });
 
-  it('prints every dog once with its armband, registration and time boxes', () => {
+  it('prints every dog once with its armband, registration and times, and no total', () => {
     const { texts } = draw(5);
     for (let index = 1; index <= 5; index += 1) {
       expect(texts.filter(value => value === `DOG${index}`)).toHaveLength(1);
       expect(texts).toContain(String(100 + index));
       expect(texts).toContain(`SR0000000${index}`);
     }
-    for (const label of ['Time 1', 'Time 2', 'Time 3', 'Total']) {
+    for (const label of ['Time 1', 'Time 2', 'Time 3']) {
       expect(texts.filter(value => value === label)).toHaveLength(5);
     }
+    expect(texts).not.toContain('Total');
     expect(texts).not.toContain('Page 1 of 2');
   });
 
-  it('prints one time box for a one-area class', () => {
+  it('writes each time on underlines, not in a box', () => {
+    const one = draw(1, 1);
+    const three = draw(1, 3);
+    // Three underlines (MM, SS, TT) per area; more areas add no boxes (MYK9-3821).
+    expect(three.lines.length - one.lines.length).toBe(6);
+    expect(three.rects).toHaveLength(one.rects.length);
+  });
+
+  it('makes the class bigger than the form name (MYK9-3822)', () => {
+    const { sizes } = draw(1);
+    expect(sizes.get('Interior Master')).toBeGreaterThan(
+      sizes.get('AKC Scent Work Scoresheet') ?? Number.MAX_VALUE
+    );
+  });
+
+  it('prints one time for a one-area class', () => {
     const { texts } = draw(1, 1);
     expect(texts.filter(value => value === 'Time')).toHaveLength(1);
     expect(texts).not.toContain('Time 1');
     expect(texts).not.toContain('Total');
   });
 
-  it('prints a time box for each area of a two-area class, and no third', () => {
+  it('prints a time for each area of a two-area class, and no third', () => {
     const { texts } = draw(1, 2);
     expect(texts.filter(value => /^Time \d$/.test(value))).toEqual(['Time 1', 'Time 2']);
-    expect(texts).toContain('Total');
+    expect(texts).not.toContain('Total');
   });
 
   it('names areas beyond the boxes it can hold rather than dropping them', () => {

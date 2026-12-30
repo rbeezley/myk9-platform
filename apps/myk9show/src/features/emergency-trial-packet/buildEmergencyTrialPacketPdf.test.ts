@@ -11,15 +11,15 @@ import jsPDF from 'jspdf';
 import {
   buildEmergencyTrialPacketPdf as buildEmergencyTrialPacketPdfWithCtor,
   CHECK_IN_COLUMNS,
-  DETAIL_LINE_HEIGHT,
+  classHeaderMaxTableTop,
   layoutDetailLines,
   maxDetailLinesForKind,
   MAX_EMERGENCY_PACKET_BYTES,
   MIN_BLOCK_MARGIN_MM,
   PAGE_FOOTER_Y_MM,
   SCORE_BLOCK_HEIGHT_MM,
-  TIME_BOX_HEIGHT_MM,
-  TITLE_BASE_Y,
+  TIME_LINE_Y_MM,
+  TIME_WRITE_HEIGHT_MM,
   type JsPdfConstructor,
 } from './buildEmergencyTrialPacketPdf';
 // Exercise the APP binding, so these tests cover the same path the product
@@ -357,8 +357,46 @@ function blockRects(numAreas: number): Array<{ x: number; y: number; w: number; 
     .map(rect => ({ ...rect, y: rect.y - blockTop }));
 }
 
-function timeBoxes(numAreas: number) {
-  return blockRects(numAreas).filter(rect => rect.h === TIME_BOX_HEIGHT_MM);
+/** The time underlines drawn inside one dog's block, `y` relative to the block's top. */
+function timeLines(numAreas: number): Array<{ x1: number; x2: number; y: number }> {
+  const lines: Array<{ x1: number; x2: number; y: number }> = [];
+  let blockTop: number | undefined;
+  const input: EmergencyPacketInput = structuredClone(fixture) as EmergencyPacketInput;
+  input.trials = [input.trials[0]];
+  input.classes = [{ ...input.classes[0], numAreas }];
+  input.entries = [reportEntry('e1', 'c1', 't1', 101)];
+  const model = buildEmergencyPacketModel(input);
+  const page = model.pages.find(candidate => candidate.kind === 'score-recording');
+  if (!page) throw new Error('timeLines: no score-recording page was produced');
+
+  const RecordingJsPdf = function (options: ConstructorParameters<typeof jsPDF>[0]) {
+    const real = new jsPDF(options);
+    const originalRect = real.rect.bind(real);
+    (real as unknown as { rect: typeof real.rect }).rect = ((
+      x: number,
+      y: number,
+      w: number,
+      h: number,
+      style?: string
+    ) => {
+      if (x === 14 && w > 100) blockTop ??= y;
+      return originalRect(x, y, w, h, style);
+    }) as typeof real.rect;
+    const originalLine = real.line.bind(real);
+    (real as unknown as { line: typeof real.line }).line = ((
+      x1: number,
+      y1: number,
+      x2: number,
+      y2: number
+    ) => {
+      if (blockTop !== undefined) lines.push({ x1, x2, y: y1 - blockTop });
+      return originalLine(x1, y1, x2, y2);
+    }) as typeof real.line;
+    return real;
+  } as unknown as JsPdfConstructor;
+
+  buildEmergencyTrialPacketPdfWithCtor({ ...model, pages: [page] }, RecordingJsPdf);
+  return lines;
 }
 
 function checkInColumnGeometry() {
@@ -552,12 +590,12 @@ describe('buildEmergencyTrialPacketPdf', () => {
       expect(lines.some(line => line.endsWith('...'))).toBe(true);
     });
 
-    it('gives the catalog exactly one line and the writable pages four', () => {
+    it('gives the catalog exactly one line and the other plain pages four', () => {
       // The catalog's 24-row batch already ends at 267mm against a 271.4mm
       // footer, so a second line overlaps it. Pin the mapping, not the comment.
       expect(maxDetailLinesForKind('catalog')).toBe(1);
-      expect(maxDetailLinesForKind('check-in')).toBe(4);
-      expect(maxDetailLinesForKind('score-recording')).toBe(4);
+      expect(maxDetailLinesForKind('certification')).toBe(4);
+      expect(maxDetailLinesForKind('transcription')).toBe(4);
     });
 
     it('holds a catalog header to one line, whatever the trial is called', () => {
@@ -723,11 +761,12 @@ describe('scoresheet per-dog block', () => {
     expect(texts).not.toContain('A2');
   });
 
-  it('prints per-area rows plus a total on every dog block for a multi-area class', () => {
+  it('prints every area on every dog block and no total (MYK9-3821)', () => {
     const { texts } = renderPageOfKind('score-recording', {}, { numAreas: 3 });
-    for (const label of ['A1', 'A2', 'A3', 'Total']) {
+    for (const label of ['A1', 'A2', 'A3']) {
       expect(texts.filter(text => text === label)).toHaveLength(2);
     }
+    expect(texts).not.toContain('Total');
   });
 
   /**
@@ -750,43 +789,43 @@ describe('scoresheet per-dog block', () => {
     }
     // ...and the ones that don't fit are named, not silently dropped.
     expect(texts.filter(text => text === '+3')).toHaveLength(2);
-    expect(texts.filter(text => text === 'Total')).toHaveLength(2);
+    expect(texts).not.toContain('Total');
     expect(texts).not.toContain('A4');
   });
 
   it.each([
-    // One area: minutes narrower than the two-digit seconds and hundredths.
     { numAreas: 1, widths: [10, 14, 14] },
-    // Two areas and the total each hold a whole time at about full size.
-    { numAreas: 2, widths: [37.3, 37.3, 37.3] },
-    // Three areas and the total share the row.
-    { numAreas: 3, widths: [27.5, 27.5, 27.5, 27.5] },
+    // Two areas each get a whole time at full size.
+    { numAreas: 2, widths: [8.7, 12.2, 12.2] },
+    // Three areas share the width the total used to take.
+    { numAreas: 3, widths: [7.8, 10.9, 10.9] },
   ])(
-    'puts the $numAreas-area write-in boxes on one row at the bottom left, under the dog',
+    'writes a $numAreas-area time on underlines, not in boxes, at the bottom left',
     ({ numAreas, widths }) => {
-      const boxes = timeBoxes(numAreas);
+      const lines = timeLines(numAreas);
 
-      expect(boxes.map(box => Math.round(box.w * 10) / 10)).toEqual(widths);
-      expect(new Set(boxes.map(box => box.y)).size).toBe(1);
-      expect(boxes[0]?.x).toBe(16);
-      for (const box of boxes) {
-        // Below the identity lines, left of the NQ column.
-        expect(box.y).toBeGreaterThan(SCORE_BLOCK_HEIGHT_MM / 2);
-        expect(box.x + box.w).toBeLessThanOrEqual(134);
-        expect(box.h).toBeGreaterThanOrEqual(11);
-      }
+      expect(lines).toHaveLength(3 * numAreas);
+      expect(lines.slice(0, 3).map(line => Math.round((line.x2 - line.x1) * 10) / 10)).toEqual(
+        widths
+      );
+      expect(new Set(lines.map(line => Math.round(line.y * 10)))).toEqual(
+        new Set([TIME_LINE_Y_MM * 10])
+      );
+      expect(lines[0]?.x1).toBe(16);
+      for (const line of lines) expect(line.x2).toBeLessThanOrEqual(134);
+      // No box is left around any time: the only boxes are the three fault tallies.
+      expect(blockRects(numAreas)).toHaveLength(3);
+      // At least as much writing height as the 11mm boxes this replaced.
+      expect(TIME_WRITE_HEIGHT_MM).toBeGreaterThanOrEqual(11);
     }
   );
 
   it.each([1, 2, 3, 6])(
-    'keeps every other box clear of the %i-area time row and its labels',
+    'keeps the fault tallies clear of the %i-area time row and its labels',
     numAreas => {
-      const rects = blockRects(numAreas);
-      const timeRow = rects.filter(rect => rect.h === TIME_BOX_HEIGHT_MM);
-      // The labels sit in the 3mm above the boxes.
-      const rowTop = Math.min(...timeRow.map(rect => rect.y)) - 3;
-      const rowRight = Math.max(...timeRow.map(rect => rect.x + rect.w));
-      const tallies = rects.filter(rect => rect.h < TIME_BOX_HEIGHT_MM);
+      const rowTop = TIME_LINE_Y_MM - TIME_WRITE_HEIGHT_MM;
+      const rowRight = Math.max(...timeLines(numAreas).map(line => line.x2));
+      const tallies = blockRects(numAreas);
 
       expect(tallies).toHaveLength(3);
       for (const tally of tallies) {
@@ -798,8 +837,8 @@ describe('scoresheet per-dog block', () => {
   it.each([
     // One area: one time, separated between its MM, SS and TT boxes.
     [1, 1],
-    // Three areas: every area box and the total carries its own separators.
-    [3, 4],
+    // Three areas: every area carries its own separators.
+    [3, 3],
   ])('prints the time separators on every dog block for a %i-area class', (numAreas, times) => {
     const { texts } = renderPageOfKind('score-recording', {}, { numAreas });
     const dogs = 2;
@@ -1143,20 +1182,144 @@ describe('scoresheet per-dog block', () => {
    * HERE instead of on a printed page.
    */
   it('keeps score rows, block height, and the worst-case header inside the footer', () => {
-    const worstCaseHeaderLines = maxDetailLinesForKind('score-recording');
-    const worstCaseTableTopY = TITLE_BASE_Y + (worstCaseHeaderLines - 1) * DETAIL_LINE_HEIGHT;
+    // Text above the footer needs about 3mm for its own height.
+    const limit = PAGE_FOOTER_Y_MM - 3;
+    expect(
+      classHeaderMaxTableTop + SCORE_ROWS_FIRST_PAGE * SCORE_BLOCK_HEIGHT_MM
+    ).toBeLessThanOrEqual(limit);
+    expect(
+      classHeaderMaxTableTop + SCORE_ROWS_CONTINUATION * SCORE_BLOCK_HEIGHT_MM
+    ).toBeLessThanOrEqual(limit);
+    // Check-in: a header row and twenty dogs, 10mm each.
+    expect(classHeaderMaxTableTop + 21 * 10).toBeLessThanOrEqual(limit);
+    // Prove the guard is sensitive: one more score block overflows.
+    expect(
+      classHeaderMaxTableTop + (SCORE_ROWS_CONTINUATION + 1) * SCORE_BLOCK_HEIGHT_MM
+    ).toBeGreaterThan(limit);
+  });
+});
 
-    const firstPageBottomY = worstCaseTableTopY + SCORE_ROWS_FIRST_PAGE * SCORE_BLOCK_HEIGHT_MM;
-    const continuationBottomY =
-      worstCaseTableTopY + SCORE_ROWS_CONTINUATION * SCORE_BLOCK_HEIGHT_MM;
+describe('class page header and footer (MYK9-3820, MYK9-3822)', () => {
+  interface Drawn {
+    text: string;
+    x: number;
+    y: number;
+    size: number;
+    width: number;
+  }
 
-    expect(firstPageBottomY).toBeLessThanOrEqual(PAGE_FOOTER_Y_MM);
-    expect(continuationBottomY).toBeLessThanOrEqual(PAGE_FOOTER_Y_MM);
+  /** Every string on one page, with where and how large it was drawn. */
+  function drawPage(
+    kind: EmergencyPacketPageKind,
+    classOverrides: Partial<EmergencyPacketClass> = {},
+    showName = 'Prairie Fall Trial'
+  ): { drawn: Drawn[]; tableTop: number | undefined } {
+    const input: EmergencyPacketInput = structuredClone(fixture) as EmergencyPacketInput;
+    input.show.name = showName;
+    input.trials = [input.trials[0]];
+    input.classes = [{ ...input.classes[0], ...classOverrides }];
+    input.entries = [reportEntry('e1', 'c1', 't1', 101)];
+    const model = buildEmergencyPacketModel(input);
+    const page = model.pages.find(candidate => candidate.kind === kind);
+    if (!page) throw new Error(`drawPage: no '${kind}' page`);
+    const drawn: Drawn[] = [];
+    let tableTop: number | undefined;
+    const RecordingJsPdf = function (options: ConstructorParameters<typeof jsPDF>[0]) {
+      const real = new jsPDF(options);
+      const originalText = real.text.bind(real);
+      (real as unknown as { text: typeof real.text }).text = ((
+        value: string | string[],
+        x: number,
+        y: number,
+        opts?: Parameters<typeof real.text>[3]
+      ) => {
+        for (const text of [value].flat()) {
+          drawn.push({ text, x, y, size: real.getFontSize(), width: real.getTextWidth(text) });
+        }
+        return originalText(value, x, y, opts);
+      }) as typeof real.text;
+      const originalRect = real.rect.bind(real);
+      (real as unknown as { rect: typeof real.rect }).rect = ((
+        x: number,
+        y: number,
+        w: number,
+        h: number,
+        style?: string
+      ) => {
+        if (x === 14 && w > 100) tableTop ??= y;
+        return originalRect(x, y, w, h, style);
+      }) as typeof real.rect;
+      return real;
+    } as unknown as JsPdfConstructor;
+    buildEmergencyTrialPacketPdfWithCtor(
+      { ...model, pages: [{ ...page, pageNumber: 1 }] },
+      RecordingJsPdf
+    );
+    return { drawn, tableTop };
+  }
 
-    // Prove the guard is actually sensitive to the risk it exists for: one
-    // more row than SCORE_ROWS_CONTINUATION, at the worst-case header, must
-    // overflow — this is the exact 1.6mm this task's measurement found.
-    const oneRowMore = worstCaseTableTopY + (SCORE_ROWS_CONTINUATION + 1) * SCORE_BLOCK_HEIGHT_MM;
-    expect(oneRowMore).toBeGreaterThan(PAGE_FOOTER_Y_MM);
+  it.each(['score-recording', 'check-in'] as const)(
+    'makes the class the largest text on the %s page, with trial and judge next',
+    kind => {
+      const { drawn } = drawPage(kind);
+      const classLine = drawn.find(
+        item => item.y === 19 && item.text.includes('Container Novice A')
+      );
+      const trialLine = drawn.find(item => item.text.includes('Judge: Judge One'));
+      const formName = drawn.find(item => /Scoresheet|Check-in/.test(item.text));
+      const sizes = drawn.map(item => item.size);
+
+      expect(classLine?.size).toBe(Math.max(...sizes));
+      expect(sizes.filter(size => size === classLine?.size)).toHaveLength(1);
+      expect(trialLine?.text).toContain('Saturday');
+      expect(trialLine?.size).toBe(13);
+      expect(formName?.size).toBe(8);
+    }
+  );
+
+  it.each(['score-recording', 'check-in', 'certification', 'catalog'] as const)(
+    'prints the generation time in the %s footer and not above the title',
+    kind => {
+      const { drawn } = drawPage(kind);
+      const generated = drawn.filter(item => item.text.startsWith('Generated '));
+
+      expect(generated).toHaveLength(1);
+      expect(generated[0]?.y).toBe(PAGE_FOOTER_Y_MM);
+      expect(generated[0]?.text).toMatch(/ · Page 1 of 1$/);
+    }
+  );
+
+  it('keeps long show, class and judge names clear of each other and of the table', () => {
+    const { drawn, tableTop } = drawPage(
+      'score-recording',
+      {
+        element: 'Interior and Exterior Combined Championship',
+        level: 'Advanced Qualifying Round',
+        judgeName: 'Alexandra Bartholomew Featherstonehaugh-Willoughby of Stratford',
+        ringLabel: 'Ring 1',
+        numAreas: 3,
+        timeLimitArea2Seconds: 120,
+        timeLimitArea3Seconds: 90,
+        numHides: 4,
+        distractionCount: 2,
+      },
+      'The Greater Prairie Regional Kennel and Obedience Club Annual Autumn Scent Work Weekend'
+    );
+    const header = drawn.filter(item => item.y < (tableTop ?? 0));
+    const [generated] = drawn.filter(item => item.text.startsWith('Generated '));
+    const footer = drawn.filter(item => item.y > PAGE_FOOTER_Y_MM - 4 && item !== generated);
+    const label = footer.find(item => item.y === PAGE_FOOTER_Y_MM);
+
+    expect(tableTop).toBeLessThanOrEqual(classHeaderMaxTableTop);
+    for (const item of header.filter(candidate => candidate.x === 14)) {
+      expect(item.x + item.width).toBeLessThanOrEqual(201.9);
+    }
+    expect((label?.x ?? 0) + (label?.width ?? 0)).toBeLessThan(
+      (generated?.x ?? 0) - (generated?.width ?? 0)
+    );
+    // The show name is cut before the ring and class are.
+    const printed = footer.map(item => item.text).join(' ');
+    expect(printed).toContain('Ring 1');
+    expect(printed).toContain('Advanced Qualifying Round');
   });
 });

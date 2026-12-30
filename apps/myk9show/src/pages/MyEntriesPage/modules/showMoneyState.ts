@@ -118,13 +118,16 @@ export function deriveShowMoneyState(
     const paymentEntryIds = dueOrders.flatMap(
       order => order.balance?.paymentEntryIds ?? order.balance?.dueEntryIds ?? []
     );
+    // One link for the whole amount or none: an order no cart can settle exactly (MYK9-3760) sends
+    // the exhibitor to the secretary, never to a cart for less than the figure beside it.
+    const noCart = dueOrders.some(order => order.balance?.paymentEntryIds?.length === 0);
     const showId = dueOrders[0].showId;
     return {
       kind: isPast ? 'unresolved' : 'balance-due',
       amountCents,
       dueDogNames: [...new Set(dueOrders.flatMap(dueDogNamesOf))],
       paymentHref:
-        isPast || !showId || paymentEntryIds.length === 0
+        isPast || noCart || !showId || paymentEntryIds.length === 0
           ? null
           : buildFinishPaymentHref(showId, paymentEntryIds),
       dueOrderIds: dueOrders.map(order => order.id),

@@ -32,6 +32,7 @@ import {
   act,
   createTestQueryClient,
 } from '@/test/utils/testUtils';
+import { stubScope } from './testing/showAccountRoleStub';
 import { UserRole } from '@/types/auth-types';
 import { ReplicationSyncTestProvider } from '@/test/utils/ReplicationSyncTestProvider';
 import type { ReplicationSyncContextValue } from '@/context/ReplicationSyncContext';
@@ -48,6 +49,7 @@ let mockPersonId: string | undefined = 'judge-1';
 // MYK9-82: whether the Supabase session is anonymous (a passcode guest). A
 // signed-in account is the default; the anonymous-exempt test flips this.
 let mockIsAnonymous = false;
+vi.mock('./useShowAccountRole', () => import('./testing/showAccountRoleStub'));
 vi.mock('@/hooks/useAuthContext', async importOriginal => {
   const actual = await importOriginal<typeof import('@/hooks/useAuthContext')>();
   return {
@@ -975,6 +977,21 @@ describe('AtShowScoresheetPage (Phase 1h live scoresheet)', () => {
       // No optimistic score, no in-ring transition — same structural guarantee
       // as the canScore gate: a denied session runs none of the scoring flow.
       expect(transitionToInRing).not.toHaveBeenCalled();
+    });
+
+    it('checks a judge who is only secretary of another club (MYK9-3765)', async () => {
+      mockRoles = [UserRole.SECRETARY, UserRole.JUDGE];
+      stubScope.managesShow = false;
+      judgeAssignmentsGetAll.mockResolvedValue([
+        { id: 'a1', personId: 'judge-1', classId: 'some-other-class', status: 'confirmed' },
+      ]);
+      renderPage();
+
+      expect(
+        await screen.findByText("You're not assigned to judge this class")
+      ).toBeInTheDocument();
+      expect(screen.queryByTestId('live-scoresheet')).not.toBeInTheDocument();
+      stubScope.managesShow = true;
     });
 
     it('signs out (local scope), clears the grant, then routes to the guest passcode form', async () => {

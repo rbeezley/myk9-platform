@@ -22,6 +22,7 @@ let mockPersonId: string | undefined = 'judge-1';
 // MYK9-82: whether the Supabase session is anonymous (a passcode guest). A
 // signed-in account is the default; the anonymous-exempt test flips this.
 let mockIsAnonymous = false;
+vi.mock('./useShowAccountRole', () => import('./testing/showAccountRoleStub'));
 vi.mock('@/hooks/useAuthContext', async importOriginal => {
   const actual = await importOriginal<typeof import('@/hooks/useAuthContext')>();
   return {

@@ -18,6 +18,8 @@ const source = [
   '../../../supabase/functions/_shared/clubPayoutsGate.ts',
   // MYK9-2451: the money-lock refusal.
   '../../../supabase/functions/stripe-payment-link/showLinkLock.ts',
+  // MYK9-3758: the entry form's balance refusals.
+  '../../../supabase/functions/stripe-payment-link/formDueRefusal.ts',
 ]
   .map(path => readFileSync(resolve(__dirname, path), 'utf8'))
   .join('\n');

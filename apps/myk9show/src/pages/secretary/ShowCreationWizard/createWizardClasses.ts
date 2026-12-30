@@ -38,9 +38,9 @@ export async function createWizardClasses(
 ): Promise<void> {
   await Promise.all(
     classes.map(async classData => {
-      const rule = classData.templateId
-        ? ruleMap.get(`${classData.templateId}|${classData.element ?? ''}|${classData.level ?? ''}`)
-        : undefined;
+      const rule = ruleMap.get(
+        `${classData.templateId ?? ''}|${classData.element ?? ''}|${classData.level ?? ''}`
+      );
       const replicated = classDataToReplicatedClass(classData, rule);
       await writers.createClass(replicated);
       if (classData.judgeId) {

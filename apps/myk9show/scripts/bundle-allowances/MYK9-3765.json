@@ -1,0 +1,5 @@
+{
+  "issue": "MYK9-3765",
+  "kb": 2,
+  "reason": "Ringside works out the role at the show being viewed. CI Build measured 13414.7 KB against the 13414.2 KB budget on ed0baaf8b."
+}

@@ -11,6 +11,7 @@ import {
   registrationToDbRow,
   rowToRegistration,
 } from '../dogRegistrationRows';
+import { getTableOwnership } from '../scopeAccountStamp';
 import { installRegistrationsServer, newServer, serverRow } from './dogRegistrationFixtures';
 
 vi.mock('@myk9/core', () => ({
@@ -122,6 +123,76 @@ describe('registrations changes pass', () => {
     } finally {
       configureConflictSurfacing(false);
     }
+  });
+});
+
+// MYK9-3762: the rows survive sign-out, so the copy remembers who downloaded it.
+describe('registrations account stamp', () => {
+  const signIn = (userId: string) =>
+    vi.spyOn(table, 'getCurrentAuthUserId').mockResolvedValue(userId);
+  const serve = () => {
+    const server = newServer({ changePages: [[serverRow()]], idPages: [[{ id: 'reg-1' }]] });
+    installRegistrationsServer(server);
+    return server;
+  };
+  const since = (server: ReturnType<typeof serve>) =>
+    server.calls.find(c => c.method === 'gt')?.args[1];
+
+  it('re-downloads everything for another account, then stamps it', async () => {
+    signIn('exhibitor');
+    serve();
+    await table.sync();
+    expect(await getTableOwnership(table)).toBe('owned');
+
+    signIn('secretary');
+    expect(await getTableOwnership(table)).toBe('foreign');
+    const server = serve();
+    await table.sync();
+
+    expect(since(server)).toBe(new Date(0).toISOString());
+    expect(await getTableOwnership(table)).toBe('owned');
+  });
+
+  const expectedRows = async () => (await table.getSyncMetadata())?.expectedRemoteRows;
+
+  it("never gives a new account the last account's server count", async () => {
+    signIn('exhibitor');
+    serve().remoteCount = 1;
+    await table.sync();
+    expect(await expectedRows()).toBe(1);
+
+    signIn('secretary');
+    serve();
+    await table.sync();
+
+    // The secretary's count could not be read: unknown, so the badge is not ready.
+    expect(await expectedRows()).toBeUndefined();
+    // "Save for show day" forces a full pass, which counts again.
+    serve().remoteCount = 5;
+    await table.sync(undefined, { forceFullSync: true });
+    expect(await expectedRows()).toBe(5);
+  });
+
+  it('records nothing for an account that changed while the pass ran', async () => {
+    // The pass starts as one account and ends as another.
+    signIn('secretary').mockResolvedValueOnce('exhibitor');
+    serve().remoteCount = 1;
+
+    await table.sync();
+
+    expect(await expectedRows()).toBeUndefined();
+    expect((await table.getSyncMetadata())?.syncedByAuthUserId).toBeUndefined();
+  });
+
+  it('stays incremental for the same account', async () => {
+    signIn('secretary');
+    serve();
+    await table.sync();
+    const server = serve();
+
+    await table.sync();
+
+    expect(since(server)).not.toBe(new Date(0).toISOString());
   });
 });
 

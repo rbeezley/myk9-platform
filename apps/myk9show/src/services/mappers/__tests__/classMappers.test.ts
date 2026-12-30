@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
+  classToFormData,
+  formDataToClass,
+  formDataToTrialClass,
+  trialClassToFormData,
+} from '@/components/panels/edit/ClassEditPanel.helpers';
+import type { ClassInput } from '@/store/classStore';
+import {
   mapClassInputToUpdate,
   mapDatabaseToClass,
   mapReplicatedClassToDbRow,
@@ -150,5 +157,23 @@ describe('judging time from the replica (MYK9-3769)', () => {
     expect(row(75).judging_seconds_per_dog).toBe(75);
     expect(row(null).judging_seconds_per_dog).toBeNull();
     expect(row(undefined)).not.toHaveProperty('judging_seconds_per_dog');
+  });
+});
+
+// MYK9-3756: the edit panel hands back '' for a class with no level (AKC Detective). The rule
+// lookups match NULL, so '' cuts the class loose from its rulebook rule.
+describe('mapClassInputToUpdate — a class with no level', () => {
+  it('writes NULL for the level the Detective edit panel returns', () => {
+    const saved = formDataToTrialClass(
+      trialClassToFormData({ element: 'Detective', level: undefined })
+    );
+    expect(mapClassInputToUpdate(saved as Partial<ClassInput>).level).toBeNull();
+
+    const full = formDataToClass(classToFormData({ element: 'Detective', level: '' }));
+    expect(mapClassInputToUpdate(full as Partial<ClassInput>).level).toBeNull();
+  });
+
+  it('keeps a real level', () => {
+    expect(mapClassInputToUpdate({ level: 'Master' }).level).toBe('Master');
   });
 });

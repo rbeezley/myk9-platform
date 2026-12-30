@@ -28,6 +28,7 @@ import { describeAlertDetail } from '@/features/admin-system-health/alertDetailT
 import { unresolvedAlerts } from '@/features/admin-system-health/operatorAlertsSelectors';
 import { alertOpener, type OpenRefundIds } from '@/features/admin-system-health/alertDestination';
 import { getHealthCheckRemediation } from '@/features/admin-system-health/systemHealthSelectors';
+import { healthAlertHref } from '@/features/admin-system-health/useLinkedAlert';
 import type { HealthCheck } from '@/features/admin-system-health/systemHealthTypes';
 import type { OperatorAlert } from '@/features/admin-system-health/operatorAlertsTypes';
 import type { SupportTicket } from '@/features/support/supportTickets';
@@ -211,7 +212,10 @@ export function deriveTriage(
       title: alert.title,
       detail: summarizeAlertDetail(alert.detail),
       openedAt: alert.createdAt,
-      action: opener ?? { label: 'Open system health', target: routeTarget('/admin/health') },
+      action: opener ?? {
+        label: 'Open system health',
+        target: routeTarget(healthAlertHref(alert.id)),
+      },
     });
   }
 

@@ -211,9 +211,7 @@ export function buildCreateShowPayload(
   );
 
   const classPayloads: ClassRpcPayload[] = allClassData.map(cls => {
-    const rule = cls.templateId
-      ? ruleMap.get(`${cls.templateId}|${cls.element ?? ''}|${cls.level ?? ''}`)
-      : undefined;
+    const rule = ruleMap.get(`${cls.templateId ?? ''}|${cls.element ?? ''}|${cls.level ?? ''}`);
     return {
       id: cls.id || crypto.randomUUID(),
       trial_id: cls.trialId,

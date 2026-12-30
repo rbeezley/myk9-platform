@@ -21,6 +21,8 @@ export interface JudgeQualification {
   suspension_date?: string;
   suspension_reason?: string;
   notes?: string | undefined;
+  /** Computed by the database: the signed-in account added this row (MYK9-3763). */
+  added_by_me?: boolean;
   created_at: string;
   updated_at: string;
 }

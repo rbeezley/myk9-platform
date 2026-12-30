@@ -9,6 +9,7 @@ import { ArmbandBadge } from '@/components/common/ArmbandBadge';
 import { Link, Navigate, useParams } from 'react-router-dom';
 import { ArrowLeft, Heart } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { LoadingSkeleton } from '@/components/common/LoadingSkeleton';
 import { getStatusDescriptor } from '@/components/status';
 import { formatRunQueueState, runQueueStateNote, stateForClaim } from '@myk9/ringside/run-queue';
 import { cn } from '@/lib/utils';
@@ -102,6 +103,7 @@ export const AtShowDogsPage: React.FC = () => {
   );
 
   // Staff and exhibitors only: an unresolved role goes back to the class picker.
+  if (kind === 'resolving') return <LoadingSkeleton variant="cards" count={3} />;
   if (!kind) return <Navigate to={`/at-show/${showId}`} replace />;
 
   const selectTab = (next: StaffDogTab) => {

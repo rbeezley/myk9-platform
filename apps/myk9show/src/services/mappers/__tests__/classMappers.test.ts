@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
+  classToFormData,
+  formDataToClass,
+  formDataToTrialClass,
+  trialClassToFormData,
+} from '@/components/panels/edit/ClassEditPanel.helpers';
+import type { ClassInput } from '@/store/classStore';
+import {
+  mapClassInputToUpdate,
   mapDatabaseToClass,
   mapReplicatedClassToDbRow,
   type DbClassWithRelations,
@@ -126,5 +134,23 @@ describe('mapReplicatedClassToDbRow — hides and distractions (MYK9-2108)', () 
 
     expect(row.num_hides).toBeNull();
     expect(row.distraction_count).toBeNull();
+  });
+});
+
+// MYK9-3756: the edit panel hands back '' for a class with no level (AKC Detective). The rule
+// lookups match NULL, so '' cuts the class loose from its rulebook rule.
+describe('mapClassInputToUpdate — a class with no level', () => {
+  it('writes NULL for the level the Detective edit panel returns', () => {
+    const saved = formDataToTrialClass(
+      trialClassToFormData({ element: 'Detective', level: undefined })
+    );
+    expect(mapClassInputToUpdate(saved as Partial<ClassInput>).level).toBeNull();
+
+    const full = formDataToClass(classToFormData({ element: 'Detective', level: '' }));
+    expect(mapClassInputToUpdate(full as Partial<ClassInput>).level).toBeNull();
+  });
+
+  it('keeps a real level', () => {
+    expect(mapClassInputToUpdate({ level: 'Master' }).level).toBe('Master');
   });
 });

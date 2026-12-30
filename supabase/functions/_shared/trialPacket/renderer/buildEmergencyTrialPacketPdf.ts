@@ -1,11 +1,18 @@
-import { armbandSortKey, compareArmbands, formatPacketArmband } from './armband.ts';
-import { formatEmergencyPacketPageLabel } from './emergencyTrialPacket.ts';
+import { formatPacketArmband } from './armband.ts';
 import { formatPacketTrialLabel } from './packetClassOrder.ts';
 import { formatPacketDateText } from './packetDateText.ts';
-import { fitTextToWidth } from './pdfText.ts';
-import { judgeDetailLine } from './printedClassHeader.ts';
+import {
+  addPageFrame,
+  addTitle,
+  formatGeneratedAt,
+  LEFT,
+  PAGE_WIDTH,
+  RIGHT,
+} from './pageHeader.ts';
+import { fitFontSize, fitTextToWidth } from './pdfText.ts';
 import { renderQuarterScoreSheets } from './quarterScoreSheet.ts';
 import { resolveScoresheetConfig, type ScoresheetRegistryConfig } from './scoresheetConfig.ts';
+import { renderTimeRow } from './timeRow.ts';
 import type { EmergencyPacketEntry, EmergencyPacketModel, EmergencyPacketPage } from './types.ts';
 
 /**
@@ -65,196 +72,15 @@ type jsPDF = PacketPdfDocument;
 
 export const MAX_EMERGENCY_PACKET_BYTES = 20 * 1024 * 1024;
 
-const PAGE_WIDTH = 215.9;
-const PAGE_HEIGHT = 279.4;
-const LEFT = 14;
-const RIGHT = PAGE_WIDTH - 14;
-/**
- * Every page's footer (page label, "Page N of M") is fixed here regardless
- * of kind. Exported so pagination's row-count arithmetic — rows x
- * `SCORE_BLOCK_HEIGHT_MM` plus the worst-case header — can be checked
- * against the SAME number the footer is actually drawn at, instead of a
- * copied literal that can silently drift from it.
- */
-export const PAGE_FOOTER_Y_MM = PAGE_HEIGHT - 8;
-
-function formatGeneratedAt(value: string): string {
-  const date = new Date(value);
-  return Number.isNaN(date.getTime())
-    ? value
-    : date.toLocaleString('en-US', { timeZoneName: 'short' });
-}
-
-function addPageFrame(doc: jsPDF, page: EmergencyPacketPage, totalPages: number): void {
-  // Empty when the model was built with `snapshotMarker: false` (the Reports
-  // path) — draw nothing at all rather than an empty red banner.
-  if (page.marker) {
-    doc.setTextColor(153, 27, 27);
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(10);
-    doc.text(page.marker, LEFT, 11);
-  }
-
-  doc.setTextColor(25, 25, 25);
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(8);
-  doc.text(`Generated ${formatGeneratedAt(page.generatedAt)}`, RIGHT, 11, { align: 'right' });
-  doc.setDrawColor(100, 100, 100);
-  doc.line(LEFT, 15, RIGHT, 15);
-
-  doc.setFontSize(8);
-  doc.text(
-    fitTextToWidth(
-      doc,
-      // Only the date is reformatted; a show or class name is printed as written.
-      formatEmergencyPacketPageLabel({
-        ...page,
-        context: { ...page.context, trialDate: formatPacketDateText(page.context.trialDate) },
-      }),
-      150
-    ),
-    LEFT,
-    PAGE_FOOTER_Y_MM
-  );
-  doc.text(`Page ${page.pageNumber} of ${totalPages}`, RIGHT, PAGE_FOOTER_Y_MM, { align: 'right' });
-}
-
-/**
- * Exported alongside `DETAIL_LINE_HEIGHT` so a test can derive the
- * worst-case header's top-of-table y the same way `addTitle` does:
- * `TITLE_BASE_Y + (maxDetailLinesForKind(kind) - 1) * DETAIL_LINE_HEIGHT`.
- */
-export const TITLE_BASE_Y = 42;
-export const DETAIL_LINE_HEIGHT = 5;
-/**
- * Row batching is fixed in the MODEL, so it cannot react to a taller header —
- * every extra header line eats the table's space. The ceiling is therefore per
- * page kind, set by how much slack that kind's batch leaves:
- *
- *   catalog        24 rows + header row = 225mm, ending at 267mm. A SECOND line
- *                  would end at 272mm and overlap the 271.4mm footer, so this
- *                  kind gets exactly one line. It carries no time limit, so
- *                  nothing safety-critical is at stake in the truncation.
- *   check-in       `renderCheckIn` uses a 10mm row height (not the 9mm
- *                  `renderTable` default): 20 rows + header row = 210mm;
- *                  worst-case header (4 lines, y=57) ends at 267mm, only
- *                  4.4mm clear of the 271.4mm footer — thin, not ample.
- *   score          5 blocks x 36mm = 180mm; worst-case header (4 lines, y=57)
- *                  ends at 237mm, 34.4mm clear of the 271.4mm footer. A 6th
- *                  block would end at 273mm — 1.6mm PAST the footer — which
- *                  is why `SCORE_ROWS_FIRST_PAGE`/`SCORE_ROWS_CONTINUATION`
- *                  in `emergencyTrialPacket.ts` are both 5, not 5-then-6.
- *                  See `scoreRowsFitFooter` in
- *                  `buildEmergencyTrialPacketPdf.test.ts` for the guard.
- *
- * If a batch size changes, re-derive these.
- */
-const MAX_DETAIL_LINES = 4;
 /** Cover trial-name lines; four end at 265mm, clear of the 271.4mm footer. */
 const MAX_COVER_TRIAL_LINES = 4;
-const CATALOG_MAX_DETAIL_LINES = 1;
-
-/** Exported so the per-kind ceiling is pinned by a test, not just a comment. */
-export function maxDetailLinesForKind(kind: EmergencyPacketPage['kind']): number {
-  return kind === 'catalog' ? CATALOG_MAX_DETAIL_LINES : MAX_DETAIL_LINES;
-}
-
-/**
- * Lay out the context line under the page title.
- *
- * The time limit is the one item here a judge cannot reconstruct from the rest
- * of the page, so it gets its own line and is never the thing that gets cut.
- * Identity (trial, date, ring, class, judge) is what gets truncated when a
- * pathological class or judge name would otherwise push the table off the page.
- */
-export function layoutDetailLines(
-  doc: jsPDF,
-  identityParts: Array<string | undefined>,
-  timeLimitLabel: string | undefined,
-  maxLines: number = MAX_DETAIL_LINES
-): string[] {
-  const width = RIGHT - LEFT;
-  const limitLines = timeLimitLabel
-    ? (doc.splitTextToSize(timeLimitLabel, width) as string[]).slice(0, 2)
-    : [];
-  const identity = identityParts.filter(Boolean).join(' · ');
-  let identityLines = doc.splitTextToSize(identity, width) as string[];
-
-  const identityBudget = Math.max(1, maxLines - limitLines.length);
-  if (identityLines.length > identityBudget) {
-    identityLines = identityLines.slice(0, identityBudget);
-    const last = identityBudget - 1;
-    // `fitTextToWidth` marks truncation with '...'; match the rest of the file.
-    identityLines[last] = fitTextToWidth(doc, `${identityLines[last]}...`, width);
-  }
-
-  return [...identityLines, ...limitLines];
-}
-
-/**
- * The min/max armband on THIS page, not the whole class — the spec requires
- * a continuation page to be identifiable by armband range and class once
- * it's separated from the rest of the packet (a page is a physical sheet of
- * paper; it does not carry the other pages' context with it). Folded into
- * the same `details` array `layoutDetailLines` already wraps and truncates,
- * rather than a dedicated line, so it stays inside the existing
- * `MAX_DETAIL_LINES` ceiling the row-count arithmetic depends on.
- */
-function formatArmbandRange(entries: readonly EmergencyPacketEntry[]): string | undefined {
-  // Only ASSIGNED armbands can identify a page, so drop the ones with no
-  // sortable number -- a page of nothing but unassigned dogs gets no range
-  // line at all, which is honest (it cannot be identified by armband) rather
-  // than a confident falsehood on paper a judge keeps for a year.
-  //
-  // The endpoints print their LABELS, not their sort keys, so a page running
-  // 12 through 12A reads "Armbands 12-12A" and matches the rows below it.
-  // Printing the key would silently drop the suffix and make the header
-  // disagree with its own page (MYK9-243).
-  const sortable = entries
-    .filter(entryItem => armbandSortKey(entryItem.armband) !== null)
-    .sort((a, b) => compareArmbands(a.armband, b.armband));
-  if (sortable.length === 0) return undefined;
-  const min = formatPacketArmband(sortable[0].armband);
-  const max = formatPacketArmband(sortable[sortable.length - 1].armband);
-  return min === max ? `Armband ${min}` : `Armbands ${min}–${max}`;
-}
-
-function addTitle(doc: jsPDF, page: EmergencyPacketPage): number {
-  doc.setTextColor(20, 20, 20);
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(17);
-  doc.text(page.title, LEFT, 27);
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(9);
-  // Hides and distractions belong to the SCOREsheet specifically (the spec's
-  // "Scoresheet" section names them alongside element/level/section/judge),
-  // not every page kind that shares this class header — check-in and catalog
-  // don't gain them. Null means "not configured" and prints nothing at all,
-  // never a confident "Hides: 0".
-  const isScoreRecording = page.kind === 'score-recording';
-  const details = [
-    page.context.trialLabel,
-    formatPacketDateText(page.context.trialDate),
-    page.context.ringLabel,
-    page.context.classLabel,
-    isScoreRecording ? formatArmbandRange(page.entries) : undefined,
-    isScoreRecording && page.context.numHides != null
-      ? `Hides: ${page.context.numHides}`
-      : undefined,
-    isScoreRecording && page.context.distractionCount != null
-      ? `Distractions: ${page.context.distractionCount}`
-      : undefined,
-    judgeDetailLine(page.context.judgeName),
-  ];
-  const detailLines = layoutDetailLines(
-    doc,
-    details,
-    page.context.timeLimitLabel,
-    maxDetailLinesForKind(page.kind)
-  );
-  doc.text(detailLines, LEFT, 34);
-  return TITLE_BASE_Y + (detailLines.length - 1) * DETAIL_LINE_HEIGHT;
-}
+export {
+  classHeaderMaxTableTop,
+  layoutDetailLines,
+  maxDetailLinesForKind,
+  PAGE_FOOTER_Y_MM,
+} from './pageHeader.ts';
+export { TIME_LINE_Y_MM, TIME_WRITE_HEIGHT_MM } from './timeRow.ts';
 
 function renderCover(doc: jsPDF, model: EmergencyPacketModel, page: EmergencyPacketPage): void {
   let y = 40;
@@ -428,16 +254,6 @@ const CHECK_IN_ARMBAND_FONT_PT = 18;
 /** Smallest a long armband may shrink to: the body size this sheet used before. */
 const CHECK_IN_ARMBAND_MIN_PT = 7;
 
-function fitArmbandFontSize(doc: jsPDF, text: string, budget: number): number {
-  doc.setFont('helvetica', 'bold');
-  let pt = CHECK_IN_ARMBAND_FONT_PT;
-  for (; pt > CHECK_IN_ARMBAND_MIN_PT; pt -= 1) {
-    doc.setFontSize(pt);
-    if (doc.getTextWidth(text) <= budget) break;
-  }
-  return pt;
-}
-
 /**
  * Widths here are sized to the widest HEADER, not the widest expected data —
  * the non-obvious constraint the next editor needs to know before "fixing"
@@ -566,7 +382,13 @@ function renderCheckIn(doc: jsPDF, page: EmergencyPacketPage): void {
       const cellText = checkInCellValue(entry, column.key);
       if (isArmband) {
         doc.setFont('helvetica', 'bold');
-        doc.setFontSize(fitArmbandFontSize(doc, cellText, column.width - 3));
+        fitFontSize(
+          doc,
+          cellText,
+          column.width - 3,
+          CHECK_IN_ARMBAND_FONT_PT,
+          CHECK_IN_ARMBAND_MIN_PT
+        );
       } else {
         doc.setFont('helvetica', 'normal');
         doc.setFontSize(CHECK_IN_FONT_PT);
@@ -592,7 +414,7 @@ export const SCORE_BLOCK_HEIGHT_MM = 40;
 
 /**
  * Minimum headroom a per-dog block must keep below `SCORE_BLOCK_HEIGHT_MM`.
- * The time row ends at 38.5mm and the reason lists at 37mm regardless of area
+ * The time underlines sit at 38.5mm and the reason lists end at 37mm regardless of area
  * count, a 1.5mm margin.
  * A registry config gaining a sixth NQ or EX reason, or a font-metric shift,
  * is the realistic way this gets eaten — see the "trips the guard" test in
@@ -620,28 +442,11 @@ const SCORE_REGIONS = {
   faults: { x: 96, width: 38 },
   nq: { x: 134, width: 34 },
   ex: { x: 168, width: 33.9 },
-  time: { x: 14, width: 120 },
 } as const;
 
 /** Sized for a judge reading the box at arm's length on a clipboard. */
 const TALLY_BOX_SIZE_MM = 4.5;
 const REASON_ROW_HEIGHT_MM = 6;
-/** Time boxes a judge writes into by hand (MYK9-3647), from the block's top. */
-const TIME_LABEL_BASELINE_MM = 26.5;
-const TIME_BOX_TOP_MM = 27.5;
-export const TIME_BOX_HEIGHT_MM = 11;
-const TIME_BOX_GAP_MM = 2;
-/**
- * Sized by handwritten digits: minutes are almost always one (two fit in a
- * pinch), seconds and hundredths are always two.
- */
-const MINUTES_WIDTH_MM = 10;
-const TWO_DIGIT_WIDTH_MM = 14;
-/** A whole `M:SS.TT` written in one box. */
-const WHOLE_TIME_WIDTH_MM = MINUTES_WIDTH_MM + 2 * TWO_DIGIT_WIDTH_MM;
-/** Gap between the single-area MM, SS and TT boxes, wide enough for `:` or `.`. */
-const TIME_SEPARATOR_GAP_MM = 4;
-const TIME_SEPARATOR_PT = 16;
 const SCORE_TEXT_PT = 9;
 const REASON_TEXT_PT = 8;
 
@@ -737,69 +542,6 @@ function renderReasonsRegion(doc: jsPDF, config: ScoresheetRegistryConfig, y0: n
   renderReasonColumn(doc, SCORE_REGIONS.ex, 'EX', config.exReasons, y0);
 }
 
-/**
- * The most boxes the time row holds before each gets too narrow to write a
- * time in. `MAX_AREAS` (`emergencyTrialPacket.ts`) is 10 and deliberately NOT
- * lowered to match: the header names every area's limit as wrapping text,
- * while these are fixed boxes, so they clamp independently here.
- */
-const TIME_REGION_MAX_BOXES = 5;
-
-/**
- * One row of write-in boxes: `MM : SS . TT` for a single-area class, one box
- * per area plus `Total` otherwise, each with the same `:` and `.` printed
- * inside so a written time reads one way only. `areaCount` is the SAME clamp
- * `formatClassTimeLimits` uses (`resolveAreaCount`), reused via
- * `page.context.areaCount` rather than recomputed here.
- *
- * Every dog's block relabels its own boxes, so a page separated from the
- * packet still tells an `A2` box from a `Total` box on any row. Areas beyond
- * what the row holds collapse into one visible "+N" box rather than being
- * silently dropped.
- */
-function renderTimeRegion(doc: jsPDF, areaCount: number, y0: number): void {
-  const region = SCORE_REGIONS.time;
-  let labels =
-    areaCount <= 1
-      ? ['MM', 'SS', 'TT']
-      : [...Array.from({ length: areaCount }, (_, index) => `A${index + 1}`), 'Total'];
-  if (labels.length > TIME_REGION_MAX_BOXES) {
-    const shownAreas = labels.slice(0, TIME_REGION_MAX_BOXES - 2);
-    const hiddenCount = labels.length - 1 - shownAreas.length;
-    labels = [...shownAreas, `+${hiddenCount}`, 'Total'];
-  }
-  const splitTime = areaCount <= 1;
-  const gap = splitTime ? TIME_SEPARATOR_GAP_MM : TIME_BOX_GAP_MM;
-  // Whole-time boxes shrink only when the row cannot hold them all.
-  const shared = (region.width - 4 - gap * (labels.length - 1)) / labels.length;
-  const wholeWidth = Math.min(WHOLE_TIME_WIDTH_MM, shared);
-  const splitWidths = [MINUTES_WIDTH_MM, TWO_DIGIT_WIDTH_MM, TWO_DIGIT_WIDTH_MM];
-  const separatorY = y0 + TIME_BOX_TOP_MM + TIME_BOX_HEIGHT_MM - 3.5;
-  const printSeparator = (mark: string, x: number) => {
-    doc.setFontSize(TIME_SEPARATOR_PT);
-    doc.text(mark, x, separatorY, { align: 'center' });
-    doc.setFontSize(REASON_TEXT_PT);
-  };
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(REASON_TEXT_PT);
-  let x = region.x + 2;
-  labels.forEach((label, index) => {
-    const width = (splitTime ? splitWidths[index] : undefined) ?? wholeWidth;
-    doc.text(label, x, y0 + TIME_LABEL_BASELINE_MM);
-    doc.setDrawColor(90, 90, 90);
-    doc.rect(x, y0 + TIME_BOX_TOP_MM, width, TIME_BOX_HEIGHT_MM);
-    if (splitTime) {
-      if (index > 0) printSeparator(index === 1 ? ':' : '.', x - gap / 2);
-    } else {
-      // At the digit boundaries of `M:SS.TT`, scaled with the box.
-      const scale = width / WHOLE_TIME_WIDTH_MM;
-      printSeparator(':', x + MINUTES_WIDTH_MM * scale);
-      printSeparator('.', x + (MINUTES_WIDTH_MM + TWO_DIGIT_WIDTH_MM) * scale);
-    }
-    x += width + gap;
-  });
-}
-
 const NO_RUNNING_DOGS_MESSAGE = 'No dogs are running in this class yet.';
 
 function renderScoreRecording(doc: jsPDF, page: EmergencyPacketPage): void {
@@ -824,7 +566,7 @@ function renderScoreRecording(doc: jsPDF, page: EmergencyPacketPage): void {
     renderResultRegion(doc, config, y);
     renderFaultsRegion(doc, config, areaCount, y);
     renderReasonsRegion(doc, config, y);
-    renderTimeRegion(doc, areaCount, y);
+    renderTimeRow(doc, areaCount, y);
     y += SCORE_BLOCK_HEIGHT_MM;
   }
 }
@@ -877,7 +619,7 @@ function renderTranscription(doc: jsPDF, page: EmergencyPacketPage): void {
   doc.setFontSize(10);
   const steps = [
     'Gather every check-in, running-order, score, certification, correction, and incident page.',
-    'Use the generation time and page footers to separate this snapshot from older copies.',
+    'Use the generation time in each page footer to separate this snapshot from older copies.',
     'In myK9, apply pulls, class changes, absences, and class-order changes before entering scores.',
     'Enter each score from the paper. A second person should read back armband, result, time, faults, and placement.',
     'Compare class totals and judge/secretary certifications against the system before posting or submitting results.',

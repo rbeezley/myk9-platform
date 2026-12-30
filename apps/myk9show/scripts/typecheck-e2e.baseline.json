@@ -1,25 +1,5 @@
 [
   {
-    "file": "src/test/e2e/show-details-issue.spec.ts",
-    "code": "TS2322",
-    "message": "Type 'Locator' is not assignable to type 'null'."
-  },
-  {
-    "file": "src/test/e2e/show-details-issue.spec.ts",
-    "code": "TS2322",
-    "message": "Type 'Locator' is not assignable to type 'null'."
-  },
-  {
-    "file": "src/test/e2e/show-details-issue.spec.ts",
-    "code": "TS2339",
-    "message": "Property 'click' does not exist on type 'never'."
-  },
-  {
-    "file": "src/test/e2e/show-details-issue.spec.ts",
-    "code": "TS2339",
-    "message": "Property 'getAttribute' does not exist on type 'never'."
-  },
-  {
     "file": "src/test/e2e/show-details-performance.spec.ts",
     "code": "TS2339",
     "message": "Property 'navigationStart' does not exist on type 'PerformanceNavigationTiming'."

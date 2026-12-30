@@ -48,6 +48,7 @@ BEGIN
     ('app_signed_out_presence','','','SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER,MAINTAIN'),
     ('armbands','SELECT,INSERT,UPDATE,DELETE','SELECT','SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER,MAINTAIN'),
     ('calendar_feed_tokens','SELECT','','SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER,MAINTAIN'),
+    ('card_page_reservations','','','SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER,MAINTAIN'),
     ('cart_checkout_leases','','','SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER,MAINTAIN'),
     ('cart_fulfillment_lines','','','SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER,MAINTAIN'),
     ('cart_fulfillments','','','SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER,MAINTAIN'),
@@ -280,7 +281,7 @@ BEGIN
     AND c.relkind = 'r'
     AND c.relname NOT IN (
       'access_request_email_jobs','achievements','activity_log','allergies','analytics_events','announcement_reads',
-      'announcements','app_presence','app_signed_out_presence','armbands','askq_unanswered_questions','calendar_feed_tokens','cart_checkout_leases','cart_fulfillment_lines','cart_fulfillments','cart_spot_holds',
+      'announcements','app_presence','app_signed_out_presence','armbands','askq_unanswered_questions','calendar_feed_tokens','card_page_reservations','cart_checkout_leases','cart_fulfillment_lines','cart_fulfillments','cart_spot_holds',
       'chatbot_feedback','chatbot_query_log',
       'class_judge_departures','class_visibility_overrides','classes','club_access_requests','club_committee_members','club_members','club_membership_requests',
       'club_officers','club_premium_templates','club_venue_profiles','club_registry_numbers','club_stripe_accounts','clubs','dog_favorites',

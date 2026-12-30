@@ -8,6 +8,7 @@ const mockGetSession = vi.fn();
 const mockOnAuthStateChange = vi.fn();
 const mockNavigate = vi.fn();
 
+import { testJwt } from '@/features/step-up/stepUpTestTokens';
 vi.mock('@/lib/supabase', () => ({
   supabase: {
     auth: {
@@ -49,29 +50,48 @@ describe('AuthCallbackPage', () => {
       expect(document.querySelector('.animate-spin')).toBeNull();
     });
 
-    it('redirects to home on successful signup verification', async () => {
-      mockVerifyOtp.mockResolvedValue({ data: { user: {} }, error: null });
+    // MYK9-3770: a confirmed sign-up has no password yet.
+    it('asks a confirmed sign-up to choose a password', async () => {
+      mockVerifyOtp.mockResolvedValue({
+        data: { session: { access_token: testJwt('u1', 0) } },
+        error: null,
+      });
       renderWithRouter('?token_hash=abc&type=signup');
-      await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('/', { replace: true }));
-    });
-
-    it('returns to the onboarding form after successful signup verification', async () => {
-      mockVerifyOtp.mockResolvedValue({ data: { user: {} }, error: null });
-      renderWithRouter(
-        '?token_hash=abc&type=signup&redirectTo=%2F%3Fonboarding%3Dtrue%23get-started'
-      );
       await waitFor(() =>
-        expect(mockNavigate).toHaveBeenCalledWith('/?onboarding=true#get-started', {
+        expect(mockNavigate).toHaveBeenCalledWith('/set-password', {
           replace: true,
+          state: { verifiedSessionId: 's-u1', verifiedAt: expect.any(Number) },
         })
       );
     });
 
+    it('carries the return target to the password screen', async () => {
+      mockVerifyOtp.mockResolvedValue({
+        data: { session: { access_token: testJwt('u1', 0) } },
+        error: null,
+      });
+      renderWithRouter(
+        '?token_hash=abc&type=signup&redirectTo=%2F%3Fonboarding%3Dtrue%23get-started'
+      );
+      await waitFor(() =>
+        expect(mockNavigate).toHaveBeenCalledWith(
+          '/set-password?redirectTo=%2F%3Fonboarding%3Dtrue%23get-started',
+          { replace: true, state: { verifiedSessionId: 's-u1', verifiedAt: expect.any(Number) } }
+        )
+      );
+    });
+
     it('redirects to reset-password on successful recovery verification', async () => {
-      mockVerifyOtp.mockResolvedValue({ data: { user: {} }, error: null });
+      mockVerifyOtp.mockResolvedValue({
+        data: { session: { access_token: testJwt('u1', 0) } },
+        error: null,
+      });
       renderWithRouter('?token_hash=abc&type=recovery');
       await waitFor(() =>
-        expect(mockNavigate).toHaveBeenCalledWith('/reset-password', { replace: true })
+        expect(mockNavigate).toHaveBeenCalledWith('/reset-password', {
+          replace: true,
+          state: { verifiedSessionId: 's-u1', verifiedAt: expect.any(Number) },
+        })
       );
     });
 
@@ -81,10 +101,16 @@ describe('AuthCallbackPage', () => {
       // default target would sign them in once and strand them after that
       // session expired — while the invitation email told them to choose a
       // password. A returnTo is supplied here to prove it does NOT win.
-      mockVerifyOtp.mockResolvedValue({ data: { user: {} }, error: null });
+      mockVerifyOtp.mockResolvedValue({
+        data: { session: { access_token: testJwt('u1', 0) } },
+        error: null,
+      });
       renderWithRouter('?token_hash=abc&type=invite&returnTo=%2Fadmin%2Fusers');
       await waitFor(() =>
-        expect(mockNavigate).toHaveBeenCalledWith('/reset-password', { replace: true })
+        expect(mockNavigate).toHaveBeenCalledWith('/reset-password', {
+          replace: true,
+          state: { verifiedSessionId: 's-u1', verifiedAt: expect.any(Number) },
+        })
       );
     });
 

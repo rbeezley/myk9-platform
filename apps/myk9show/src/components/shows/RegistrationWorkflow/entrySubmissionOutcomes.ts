@@ -41,6 +41,10 @@ export const WAITLIST_UNCONFIRMED_REASON = 'desk waitlist join unconfirmed';
 /** MYK9-980: the server's copy of the class step's re-entry rule (MYK9-982). */
 const WITHDRAWN_FROM_CLASS_DENIAL_REASON = 'dog was withdrawn or pulled from this class';
 
+/** MYK9-3749: declined or moved out, which only the secretary can undo. */
+const DECLINED_DENIAL_REASON = 'dog entry in this class was declined';
+export const MOVED_DENIAL_REASON = 'dog was moved out of this class';
+
 /** The sentence after "Dog — Class:" for a denied selection. */
 export function getEntrySubmissionDenialMessage(outcome: EntrySubmissionOutcome): string {
   if (outcome.denialReason === CROSS_EXHIBITOR_WAITLIST_REASON) {
@@ -48,6 +52,13 @@ export function getEntrySubmissionDenialMessage(outcome: EntrySubmissionOutcome)
   }
   if (outcome.denialReason === WITHDRAWN_FROM_CLASS_DENIAL_REASON) {
     return 'was withdrawn or pulled from this class, so it cannot be entered online again. The show secretary can add it.';
+  }
+
+  if (outcome.denialReason === DECLINED_DENIAL_REASON) {
+    return 'cannot be entered in this class online again. The show secretary can add it.';
+  }
+  if (outcome.denialReason === MOVED_DENIAL_REASON) {
+    return 'was moved out of this class, so it cannot be entered in it again. Only Move back returns it.';
   }
 
   if (outcome.denialReason === WAITLIST_FULL_DENIAL_REASON) {

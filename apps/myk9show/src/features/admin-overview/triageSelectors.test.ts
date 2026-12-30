@@ -412,7 +412,7 @@ describe('deriveTriage alert targets', () => {
     const items = deriveTriage([], [refundAlert()], NOW, {
       openRefundIds: { ids: new Set<string>(), readAt: NOW },
     });
-    expect(targetOf(items, 'alert:refund-alert')).toBe('/admin/health');
+    expect(targetOf(items, 'alert:refund-alert')).toBe('/admin/health?alert=refund-alert');
   });
 
   it('opens the block for a payout approval reminder', () => {
@@ -428,7 +428,32 @@ describe('deriveTriage alert targets', () => {
       ],
       NOW
     );
-    expect(targetOf(items, 'alert:reminder')).toBe('/admin/payouts#waiting-for-you');
+    expect(targetOf(items, 'alert:reminder')).toBe('/admin/payouts?payout=p1#waiting-for-you');
+  });
+
+  // MYK9-3745: two reminders with one show name, one of them for a removed payout.
+  it('sends each reminder to its own payout and explains the one with no record', () => {
+    const reminder = (payoutId: string) =>
+      alert({
+        id: payoutId,
+        source: 'cron-process-payouts',
+        title: 'Payout waiting for your approval: Spring Show',
+        dedupeKey: `payout-awaiting-approval-${payoutId}`,
+        createdAt: new Date(NOW - 60_000).toISOString(),
+      });
+    const items = deriveTriage([], [reminder('live'), reminder('gone')], NOW, {
+      reminderPayouts: {
+        asked: new Set(['live', 'gone']),
+        statuses: new Map([['live', 'awaiting_approval']]),
+        readAt: NOW,
+      },
+    });
+
+    expect(targetOf(items, 'alert:live')).toBe('/admin/payouts?payout=live#waiting-for-you');
+    expect(targetOf(items, 'alert:gone')).toBe('/admin/health?alert=gone');
+    expect(items.find(i => i.id === 'alert:gone')?.detail).toBe(
+      'This payout record no longer exists, so there is nothing to approve for it. Resolve it on System health.'
+    );
   });
 
   it("opens the club's Payments tab for a payouts-off alert, from detail or from the key", () => {
@@ -460,6 +485,6 @@ describe('deriveTriage alert targets', () => {
     const items = deriveTriage([], [alert()], NOW, {
       openRefundIds: { ids: new Set(['rr-1']), readAt: NOW },
     });
-    expect(targetOf(items, 'alert:a1')).toBe('/admin/health');
+    expect(targetOf(items, 'alert:a1')).toBe('/admin/health?alert=a1');
   });
 });

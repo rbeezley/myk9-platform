@@ -16,7 +16,11 @@
 import type { ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 import type { CheckStatus } from '@/features/admin-system-health/systemHealthTypes';
-import type { CheckRun, CheckSummary } from '@/features/admin-system-health/checkHistorySelectors';
+import type {
+  CheckFilter,
+  CheckRun,
+  CheckSummary,
+} from '@/features/admin-system-health/checkHistorySelectors';
 
 /** Semantic colour per state. Amber covers both "unprovable" and "degraded". */
 const STATUS_DOT: Record<CheckStatus, string> = {
@@ -75,13 +79,24 @@ export function CountChip({
   label,
   value,
   status,
+  onSelect,
 }: {
   label: string;
   value: number;
   status: CheckStatus;
+  onSelect?: () => void;
 }) {
+  const Tag = onSelect ? 'button' : 'div';
   return (
-    <div className={cn('min-w-[78px] rounded-md px-3 py-2 text-center', STATUS_TINT[status])}>
+    <Tag
+      {...(onSelect && { type: 'button' as const, onClick: onSelect })}
+      className={cn(
+        'min-w-[78px] rounded-md px-3 py-2 text-center',
+        onSelect &&
+          'hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+        STATUS_TINT[status]
+      )}
+    >
       <div className={cn('font-mono text-2xl font-semibold tabular-nums', STATUS_TEXT[status])}>
         {value}
       </div>
@@ -89,7 +104,7 @@ export function CountChip({
           tints computed to 3.7-3.9:1 in dark mode (AA needs 4.5); the status
           colours measure 5.3:1+ on their tints in both modes. */}
       <div className={cn('mt-0.5 text-xs', STATUS_TEXT[status])}>{label}</div>
-    </div>
+    </Tag>
   );
 }
 
@@ -187,12 +202,34 @@ export function BoardError({ message, onRetry }: { message: string; onRetry: () 
  * before that happens, so the only job left here is the narrowest phones, where
  * even 250px is more than the card has — there the third chip drops down
  * instead of pushing the card into horizontal overflow. */
-export function VerdictChips({ summary }: { summary: CheckSummary }) {
+export function VerdictChips({
+  summary,
+  onSelect,
+}: {
+  summary: CheckSummary;
+  /** Jump to the checks in one bucket. */
+  onSelect: (filter: CheckFilter) => void;
+}) {
   return (
     <div data-testid="health-verdict-chips" className="flex flex-wrap gap-2">
-      <CountChip label="failing" value={summary.failing} status="fail" />
-      <CountChip label="unverified" value={summary.unverified} status="warn" />
-      <CountChip label="passing" value={summary.passing} status="ok" />
+      <CountChip
+        label="failing"
+        value={summary.failing}
+        status="fail"
+        onSelect={() => onSelect('fail')}
+      />
+      <CountChip
+        label="unverified"
+        value={summary.unverified}
+        status="warn"
+        onSelect={() => onSelect('warn')}
+      />
+      <CountChip
+        label="passing"
+        value={summary.passing}
+        status="ok"
+        onSelect={() => onSelect('ok')}
+      />
     </div>
   );
 }

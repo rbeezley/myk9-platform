@@ -40,6 +40,9 @@ vi.mock('@/utils/logger', () => ({
   logger: { warn: vi.fn(), error: vi.fn(), log: vi.fn() },
 }));
 
+const toastError = vi.fn<(message: string) => void>();
+vi.mock('sonner', () => ({ toast: { error: (message: string) => toastError(message) } }));
+
 import { SelfCheckinRefusedError } from './entryStatusAccess';
 import { useAtShowEntryListActions } from './useAtShowEntryListActions';
 import type { CheckInWriter } from '@/services/show-day/checkInStatus';
@@ -144,6 +147,29 @@ describe('useAtShowEntryListActions', () => {
         check_in_status: 'checked-in',
       })
     );
+  });
+
+  // MYK9-3778: a check-in that could not be written flips back, so it has to say why.
+  it.each(['replicated', 'self-checkin-rpc'] as const)(
+    'says a check-in was not saved when the %s write fails',
+    async writer => {
+      const write = writer === 'replicated' ? updateEntry : updateSelfCheckInStatus;
+      write.mockRejectedValueOnce(new Error('QuotaExceededError'));
+      const { result } = render(writer);
+      await act(async () => {
+        await result.current.handleStatusChange('entry-uuid-11', 'checked-in').catch(() => {});
+      });
+      expect(toastError).toHaveBeenCalledWith('That check-in was not saved. Try again.');
+    }
+  );
+
+  it('does not say "not saved" when only the refresh after a saved check-in fails', async () => {
+    refresh.mockRejectedValueOnce(new Error('offline'));
+    const { result } = render();
+    await act(async () => {
+      await result.current.handleStatusChange('entry-uuid-12', 'checked-in').catch(() => {});
+    });
+    expect(toastError).not.toHaveBeenCalled();
   });
 
   it('surfaces hasError when a mutation throws', async () => {

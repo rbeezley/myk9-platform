@@ -88,6 +88,11 @@ describe('myK9Show brand assets', () => {
     expect(statSync(join(appRoot, 'public/logo.webp')).size).toBeGreaterThan(1_000);
   });
 
+  it('keeps the full-size logos no screen shows out of the first download', () => {
+    const viteConfig = readFileSync(join(appRoot, 'vite.config.ts'), 'utf8');
+    expect(viteConfig).toMatch(/globIgnores:\s*\[[^\]]*'logo\.png'[^\]]*'logo\.webp'/);
+  });
+
   it('encodes the transparent WebP losslessly to avoid dark-mode edge fringing', () => {
     const webp = readFileSync(join(appRoot, 'public/logo.webp'));
 

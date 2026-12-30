@@ -39,6 +39,12 @@ vi.mock('@/services/replication/ReplicatedEntriesTable', () => ({
     getSyncMetadata: vi.fn(async () => ({ totalRows: 1, syncedByAuthUserId: 'user-test' })),
     subscribe: vi.fn(() => () => undefined),
     updateEntry: replica.updateEntry,
+    // The write is built on the stored row; the spy records what would be written.
+    updateEntryWith: async (id: string, build: (row: object) => object) =>
+      replica.updateEntry(
+        id,
+        build((replica.rows as { id: string }[]).find(row => row.id === id) ?? { id })
+      ),
     whenShowSyncSettles: vi.fn(() => null),
   },
 }));

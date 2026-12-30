@@ -90,38 +90,15 @@ describe('SignUpPage', () => {
     expect(mockSignInWithGoogle).toHaveBeenCalledWith(undefined);
   });
 
-  describe('one password field (MYK9-1799, owner decision 2026-11-09)', () => {
-    it('has one password field and no confirm field', () => {
-      render(
-        <MemoryRouter>
-          <SignUpPage />
-        </MemoryRouter>
-      );
-
-      expect(document.querySelectorAll('input[autocomplete="new-password"]')).toHaveLength(1);
-      expect(screen.queryByLabelText(/confirm password/i)).not.toBeInTheDocument();
-    });
-
-    it('lets her read back what she typed, from the keyboard too', async () => {
-      const user = userEvent.setup();
-      render(
-        <MemoryRouter>
-          <SignUpPage />
-        </MemoryRouter>
-      );
-      const password = screen.getByLabelText(/^password$/i);
-
-      await user.type(password, 'abc');
-      expect(password).toHaveAttribute('type', 'password');
-
-      // Reachable by Tab: with no confirm field this toggle is the only check on a typo.
-      await user.tab();
-      expect(screen.getByRole('button', { name: 'Show password' })).toHaveFocus();
-      await user.keyboard('{Enter}');
-
-      expect(password).toHaveAttribute('type', 'text');
-      expect(password).toHaveValue('abc');
-    });
+  // MYK9-3770: nobody sets a password before proving the address.
+  it('asks for no password and says when it is chosen', () => {
+    render(
+      <MemoryRouter>
+        <SignUpPage />
+      </MemoryRouter>
+    );
+    expect(document.querySelector('input[type="password"]')).toBeNull();
+    expect(screen.getByText(/After you click it, you choose your password/)).toBeInTheDocument();
   });
 
   it('puts the agreement above Google and Apple, and says what is missing', () => {
@@ -136,7 +113,7 @@ describe('SignUpPage', () => {
     expect(screen.getByText(/check this box first/i)).toBeInTheDocument();
     expect(google).toBeDisabled();
     expect(screen.getByTestId('signup-missing')).toHaveTextContent(
-      'tick the agreement box at the top, enter your first and last name, enter your email address, choose a password of at least 8 characters'
+      'tick the agreement box at the top, enter your first and last name, enter your email address'
     );
     fireEvent.click(box);
     expect(google).toBeEnabled();
@@ -286,19 +263,18 @@ describe('SignUpPage', () => {
       await user.type(screen.getByLabelText(/first name/i), 'Pat');
       await user.type(screen.getByLabelText(/last name/i), 'Morgan');
       await user.type(screen.getByLabelText(/email address/i), 'pat@example.com');
-      await user.type(screen.getByLabelText(/^password$/i), 'password123');
       await user.click(screen.getByLabelText(/i agree to the/i));
       await user.click(screen.getByRole('button', { name: /create account/i }));
 
-      expect(mockSignUp).toHaveBeenCalledWith('pat@example.com', 'password123', {
+      expect(mockSignUp).toHaveBeenCalledWith('pat@example.com', {
         firstName: 'Pat',
         lastName: 'Morgan',
       });
     });
   });
 
-  describe('plain errors and one password rule (MYK9-1815)', () => {
-    async function fillAndSubmit(password: string) {
+  describe('plain errors (MYK9-1815)', () => {
+    async function fillAndSubmit() {
       const user = userEvent.setup();
       render(
         <MemoryRouter>
@@ -308,23 +284,9 @@ describe('SignUpPage', () => {
       await user.type(screen.getByLabelText(/first name/i), 'Pat');
       await user.type(screen.getByLabelText(/last name/i), 'Morgan');
       await user.type(screen.getByLabelText(/email address/i), 'pat@example.com');
-      await user.type(screen.getByLabelText(/^password$/i), password);
       await user.click(screen.getByLabelText(/i agree to the/i));
       fireEvent.submit(screen.getByRole('button', { name: /create account/i }).closest('form')!);
     }
-
-    it('asks for 8 characters, the same rule as the reset and account pages', async () => {
-      await fillAndSubmit('1234567');
-
-      expect(
-        await screen.findByText('Your password needs at least 8 characters.')
-      ).toBeInTheDocument();
-      expect(mockSignUp).not.toHaveBeenCalled();
-      expect(screen.getByLabelText(/^password$/i)).toHaveAttribute('minlength', '8');
-      expect(screen.getByLabelText(/^password$/i)).toHaveAttribute('placeholder', 'Password');
-      // The rule is body text that stays on screen, not a placeholder that vanishes.
-      expect(screen.getByText('At least 8 characters')).toBeVisible();
-    });
 
     it('an email that already has an account is explained in plain words', async () => {
       mockSignUp.mockRejectedValue(
@@ -333,7 +295,7 @@ describe('SignUpPage', () => {
           status: 422,
         })
       );
-      await fillAndSubmit('password123');
+      await fillAndSubmit();
 
       expect(
         await screen.findByText(
@@ -345,7 +307,7 @@ describe('SignUpPage', () => {
 
     it('an error it does not know shows the fallback, never the raw text', async () => {
       mockSignUp.mockRejectedValue(new Error('Database error saving new user'));
-      await fillAndSubmit('password123');
+      await fillAndSubmit();
 
       expect(
         await screen.findByText('We could not create your account. Please try again.')
@@ -368,13 +330,11 @@ describe('SignUpPage', () => {
     await user.type(screen.getByLabelText(/first name/i), 'Pat');
     await user.type(screen.getByLabelText(/last name/i), 'Morgan');
     await user.type(screen.getByLabelText(/email address/i), 'pat@example.com');
-    await user.type(screen.getByLabelText(/^password$/i), 'password123');
     await user.click(screen.getByLabelText(/i agree to the/i));
     await user.click(screen.getByRole('button', { name: /create account/i }));
 
     expect(mockSignUp).toHaveBeenCalledWith(
       'pat@example.com',
-      'password123',
       { firstName: 'Pat', lastName: 'Morgan' },
       undefined,
       '/?onboarding=true#get-started'
@@ -402,7 +362,6 @@ describe('SignUpPage', () => {
     await user.type(screen.getByLabelText(/first name/i), 'Pat');
     await user.type(screen.getByLabelText(/last name/i), 'Morgan');
     await user.type(screen.getByLabelText(/email address/i), 'pat@example.com');
-    await user.type(screen.getByLabelText(/^password$/i), 'password123');
     await user.click(screen.getByLabelText(/i agree to the/i));
     expect(screen.getByRole('button', { name: /create account/i })).toBeDisabled();
 
@@ -411,7 +370,6 @@ describe('SignUpPage', () => {
 
     expect(mockSignUp).toHaveBeenCalledWith(
       'pat@example.com',
-      'password123',
       {
         firstName: 'Pat',
         lastName: 'Morgan',
@@ -434,7 +392,6 @@ describe('SignUpPage', () => {
     await user.type(screen.getByLabelText(/first name/i), 'Pat');
     await user.type(screen.getByLabelText(/last name/i), 'Morgan');
     await user.type(screen.getByLabelText(/email address/i), 'pat@example.com');
-    await user.type(screen.getByLabelText(/^password$/i), 'password123');
     await user.click(screen.getByLabelText(/i agree to the/i));
     await user.click(screen.getByRole('button', { name: 'Complete security check' }));
     const form = screen.getByRole('button', { name: /create account/i }).closest('form');
@@ -458,7 +415,6 @@ describe('SignUpPage', () => {
       await user.type(screen.getByLabelText(/first name/i), 'Pat');
       await user.type(screen.getByLabelText(/last name/i), 'Morgan');
       await user.type(screen.getByLabelText(/email address/i), 'pat@example.com');
-      await user.type(screen.getByLabelText(/^password$/i), 'password123');
       await user.click(screen.getByLabelText(/i agree to the/i));
       await user.click(screen.getByRole('button', { name: /create account/i }));
 
@@ -519,7 +475,6 @@ describe('SignUpPage', () => {
       await user.type(screen.getByLabelText(/first name/i), 'Pat');
       await user.type(screen.getByLabelText(/last name/i), 'Morgan');
       await user.type(screen.getByLabelText(/email address/i), 'pat@example.com');
-      await user.type(screen.getByLabelText(/^password$/i), 'password123');
       await user.click(screen.getByLabelText(/i agree to the/i));
       await user.click(screen.getByRole('button', { name: 'Complete security check' }));
       await user.click(screen.getByRole('button', { name: /create account/i }));

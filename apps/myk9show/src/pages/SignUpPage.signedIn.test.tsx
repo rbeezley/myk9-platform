@@ -41,7 +41,7 @@ describe('SignUpPage when already signed in (MYK9-1280)', () => {
     render(<SignUp />, { initialRoute: '/sign-up' });
 
     expect(screen.queryByText('You are signed in')).not.toBeInTheDocument();
-    expect(document.querySelector('input[type="password"]')).not.toBeNull();
+    expect(document.querySelector('input[type="email"]')).not.toBeNull();
     // MYK9-1278: exhibitor access needs no approval, so nothing here says "request".
     expect(screen.queryByText(/request access/i)).not.toBeInTheDocument();
     // MYK9-2048: sign-up asks for no role.

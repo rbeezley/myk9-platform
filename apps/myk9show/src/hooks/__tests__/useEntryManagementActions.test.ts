@@ -6,6 +6,7 @@ import { EntryStatus, PaymentStatus } from '@/types/show-registration-types';
 import type { EntryManagementEntry } from '@/types/entry-management-types';
 import { setEntryArmband } from '@/services/database/armbands';
 import { compEntry, deleteEntry, uncompEntry } from '@/services/database/entries';
+import { toast } from 'sonner';
 import { updateReplicatedCheckInStatus } from '@/services/show-day/checkInStatus';
 import { fromAny } from '@total-typescript/shoehorn';
 
@@ -560,6 +561,35 @@ describe('useEntryManagementActions', () => {
 
     expect(updateReplicatedCheckInStatus).toHaveBeenCalledWith('entry-1', 'checked-in');
   });
+  it('says a check-in was not saved when the write fails (MYK9-3778)', async () => {
+    vi.mocked(updateReplicatedCheckInStatus).mockRejectedValueOnce(new Error('QuotaExceededError'));
+    const toastError = vi.spyOn(toast, 'error');
+    const cls = {
+      id: 'class-1',
+      name: 'Novice A',
+      number: '1',
+      fee: 35,
+      status: 'entered' as const,
+      checkInStatus: 'no-status' as const,
+    };
+    const entry = { ...makeEntry(), classes: [cls] };
+    const { result } = renderHook(() =>
+      useEntryManagementActions({
+        entries: [entry],
+        setEntries: vi.fn(),
+        selectedShowId: 'show-1',
+        setError: vi.fn(),
+        user: { id: 'secretary-1', email: 'secretary@example.test' },
+      })
+    );
+
+    await act(async () => {
+      await result.current.handleCheckInStatusChange(entry, cls, 'checked-in');
+    });
+
+    expect(toastError).toHaveBeenCalledWith('That check-in was not saved. Try again.');
+  });
+
   /**
    * MYK9-639. A move-up creates the destination money-neutral and leaves every
    * cent on the superseded source. A comp clicked on the destination must land

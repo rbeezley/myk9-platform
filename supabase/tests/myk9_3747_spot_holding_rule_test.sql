@@ -1,4 +1,4 @@
--- Behavioral test for 20261229231700_myk9_3747_spot_holding_rule.sql.
+-- Behavioral test for 20261230051700_myk9_3747_spot_holding_rule.sql.
 --
 -- One rule says which entry statuses hold a spot. No function or view spells the list itself,
 -- the two copies that had drifted now count a waiting class change and a wait-listed entry, and

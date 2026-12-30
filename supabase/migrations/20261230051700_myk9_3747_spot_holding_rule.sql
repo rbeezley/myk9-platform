@@ -9,8 +9,9 @@
 -- Two copies had drifted and change behaviour here:
 --   check_class_availability now counts 'move-up-requested';
 --   the capacity_override stamp now covers 'move-up-requested' and 'waitlisted'.
--- Every other body is its latest definition (md5-checked against prod
--- 2026-12-29) with only the list replaced. CREATE OR REPLACE keeps each ACL.
+-- Every other body is its latest definition with only the list replaced
+-- (evaluate_entry_capacity from 20261230043700, MYK9-3749; the rest
+-- md5-checked against prod 2026-12-29). Each ACL is restated unchanged.
 --
 -- A constant IMMUTABLE function is folded at plan time, so the readers keep
 -- their plans.
@@ -234,12 +235,57 @@ BEGIN
          AND e.class_id = p_class_id
          AND e.deleted_at IS NULL
          AND e.payment_status = 'pending'
+         -- MYK9-3749: an expired or declined row stays unpaid but holds no line, and
+         -- can now sit beside a withdrawn one.
+         AND e.entry_status <> ALL (ARRAY['promotion-expired', 'not_accepted'])
      ) THEN
     outcome := 'denied';
     waitlist_entry_id := NULL;
     waitlist_position := NULL;
     capacity_override := false;
     denial_reason := 'dog was withdrawn or pulled from this class';
+    RETURN NEXT;
+    RETURN;
+  END IF;
+
+  -- MYK9-3749 (owner, 2026-12-30): a moved entry still holds its class for everyone
+  -- (Move back returns the dog), so nobody can enter or waitlist the pair again.
+  IF EXISTS (
+       SELECT 1
+       FROM public.entries e
+       WHERE e.dog_id = p_dog_id
+         AND e.class_id = p_class_id
+         AND e.deleted_at IS NULL
+         AND e.entry_status = 'moved'
+     ) THEN
+    outcome := 'denied';
+    waitlist_entry_id := NULL;
+    waitlist_position := NULL;
+    capacity_override := false;
+    denial_reason := 'dog was moved out of this class';
+    RETURN NEXT;
+    RETURN;
+  END IF;
+
+  -- MYK9-3749 (owner, 2026-12-29): an exhibitor may re-enter a class online after
+  -- an offer ran out ('promotion-expired'), but not after the entry was declined.
+  -- The unique index no longer refuses a declined one, so this does.
+  -- No pending-payment exemption: a declined entry is normally unpaid.
+  IF p_submission_source = 'self_service'
+     AND NOT COALESCE(p_allow_override, false)
+     AND EXISTS (
+       SELECT 1
+       FROM public.entries e
+       WHERE e.dog_id = p_dog_id
+         AND e.class_id = p_class_id
+         AND e.deleted_at IS NULL
+         AND e.entry_status = 'not_accepted'
+     ) THEN
+    outcome := 'denied';
+    waitlist_entry_id := NULL;
+    waitlist_position := NULL;
+    capacity_override := false;
+    denial_reason := 'dog entry in this class was declined';
     RETURN NEXT;
     RETURN;
   END IF;

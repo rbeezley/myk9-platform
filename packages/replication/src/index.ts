@@ -110,8 +110,6 @@ export type {
   ReplicatedSetSkipReason,
 } from './core/coldInsertGuard';
 export { isQuotaExceededError } from './quota-eviction';
-export { removeShowReplica } from './core/removeShowReplica';
-export type { ShowReplicaRemovalResult } from './core/removeShowReplica';
 export {
   syncReplicatedTable,
   configureConflictSurfacing,

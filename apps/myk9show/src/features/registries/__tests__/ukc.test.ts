@@ -28,7 +28,9 @@ describe('UKC registry — identity & legal', () => {
   it('exhibitor agreement is the UKC waiver with the Nosework rule-set + host-club indemnity', () => {
     expect(ukc.exhibitorAgreement).toBe(UKC_EXHIBITOR_AGREEMENT);
     expect(UKC_EXHIBITOR_AGREEMENT.split('\n\n')).toHaveLength(3);
-    expect(UKC_EXHIBITOR_AGREEMENT).toMatch(/indemnify and hold UKC, the host club, event volunteers/);
+    expect(UKC_EXHIBITOR_AGREEMENT).toMatch(
+      /indemnify and hold UKC, the host club, event volunteers/
+    );
     expect(UKC_EXHIBITOR_AGREEMENT).toMatch(/Official UKC Rules and Regulations for Nosework/);
   });
 

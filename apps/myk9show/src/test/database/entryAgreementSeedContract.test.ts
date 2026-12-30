@@ -12,12 +12,19 @@ const sql = readdirSync(migrationsDir)
   .map(file => readFileSync(resolve(migrationsDir, file), 'utf8'))
   .join('\n');
 
+// One match per seed statement, ending at the `);` or `ON CONFLICT` that closes it, so a registry
+// id elsewhere in a later migration cannot stand in for a missing row.
+const seeds = sql.match(
+  /INSERT INTO (?:public\.)?organization_agreements\b[\s\S]*?(?:'\);|\$agreement\$\)\s*ON CONFLICT[^;]*;)/g
+);
+
 describe('entry agreement seeds', () => {
   it('seeds a row for every registry a show can be created for', () => {
     for (const id of listRegistries()) {
-      expect(sql, id).toMatch(
-        new RegExp(`organization_agreements[\\s\\S]{0,200}?VALUES[\\s\\S]*?\\(\\s*'${id}',`)
-      );
+      expect(
+        seeds?.some(seed => new RegExp(`\\(\\s*'${id}',`).test(seed)),
+        id
+      ).toBe(true);
     }
   });
 

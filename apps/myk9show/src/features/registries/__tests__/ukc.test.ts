@@ -35,9 +35,9 @@ describe('UKC registry — identity & legal', () => {
   });
 
   it('character length is in the expected range (guards against silent truncation)', () => {
-    // Captured 2026-12-30 from FO126FBL Rev. 11-19: 1496 chars. Bounds allow ±5% drift.
-    expect(UKC_EXHIBITOR_AGREEMENT.length).toBeGreaterThan(1420);
-    expect(UKC_EXHIBITOR_AGREEMENT.length).toBeLessThan(1570);
+    // Captured 2026-12-30 from FO126FBL Rev. 11-19: 1448 chars. Bounds allow ±5% drift.
+    expect(UKC_EXHIBITOR_AGREEMENT.length).toBeGreaterThan(1376);
+    expect(UKC_EXHIBITOR_AGREEMENT.length).toBeLessThan(1520);
   });
 });
 

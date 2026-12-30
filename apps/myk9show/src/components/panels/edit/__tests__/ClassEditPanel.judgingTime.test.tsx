@@ -11,7 +11,7 @@ vi.mock('@/hooks/useClassRequirements', () => ({
   useClassRequirements: () => ({ autoFill: undefined }),
 }));
 
-function renderPanel(estimatedDuration: number | null) {
+function renderPanel(judgingSecondsPerDog: number | null) {
   const onSave = vi.fn().mockResolvedValue(undefined);
   const view = render(
     <ClassEditPanel
@@ -28,7 +28,7 @@ function renderPanel(estimatedDuration: number | null) {
           judgeName: 'Jane Judge',
           status: 'Upcoming',
           allowsWaitlist: false,
-          estimatedDuration,
+          judgingSecondsPerDog,
         } as unknown as Partial<ClassData>
       }
       onSave={onSave}
@@ -46,18 +46,18 @@ describe('ClassEditPanel judging time per dog', () => {
   it('saves a typed time in seconds', async () => {
     const view = renderPanel(null);
     await view.user.type(await screen.findByLabelText('Judging time per dog'), '115');
-    expect(await view.save()).toEqual(expect.objectContaining({ estimatedDuration: 75 }));
+    expect(await view.save()).toEqual(expect.objectContaining({ judgingSecondsPerDog: 75 }));
   });
 
   it('clears the stored time when the box is emptied', async () => {
     const view = renderPanel(75);
     await view.user.clear(await screen.findByLabelText('Judging time per dog'));
-    expect(await view.save()).toEqual(expect.objectContaining({ estimatedDuration: null }));
+    expect(await view.save()).toEqual(expect.objectContaining({ judgingSecondsPerDog: null }));
   });
 
   it('leaves it out of a save that did not change it', async () => {
     const view = renderPanel(75);
     await view.user.click(await screen.findByRole('switch', { name: 'Allow waitlist' }));
-    expect(await view.save()).not.toHaveProperty('estimatedDuration');
+    expect(await view.save()).not.toHaveProperty('judgingSecondsPerDog');
   });
 });

@@ -45,6 +45,7 @@ describe('judgingSecondsPerDog (MYK9-3769)', () => {
 
   it('has no figure for an AKC class that is not Scent Work', () => {
     expect(akc('', '')).toBeUndefined();
+    expect(akc('Rally', 'Novice')).toBeUndefined();
   });
 });
 

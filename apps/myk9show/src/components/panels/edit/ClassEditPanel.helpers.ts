@@ -105,10 +105,10 @@ export function ringPatch(formData: {
  * `estimatedJudgingTime` is the text form a hand-built source may carry instead.
  */
 function judgingTimeFields(source: {
-  estimatedDuration?: number | null | undefined;
+  judgingSecondsPerDog?: number | null | undefined;
   estimatedJudgingTime?: string | undefined;
 }) {
-  const seconds = source.estimatedDuration;
+  const seconds = source.judgingSecondsPerDog;
   return {
     judgingTimeLoaded: seconds !== undefined || 'estimatedJudgingTime' in source,
     estimatedJudgingTime: seconds
@@ -121,10 +121,10 @@ function judgingTimeFields(source: {
 function judgingTimePatch(formData: {
   estimatedJudgingTime?: string | undefined;
   judgingTimeEdited?: boolean | undefined;
-}): { estimatedDuration?: number | null } {
+}): { judgingSecondsPerDog?: number | null } {
   if (!formData.judgingTimeEdited) return {};
   const parsed = parseDuration(formData.estimatedJudgingTime ?? '', 'max');
-  return { estimatedDuration: parsed.ok && parsed.seconds > 0 ? parsed.seconds : null };
+  return { judgingSecondsPerDog: parsed.ok && parsed.seconds > 0 ? parsed.seconds : null };
 }
 
 /** The fee, only when it was changed in this session. 0 (an emptied field) clears it. */

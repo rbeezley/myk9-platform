@@ -49,7 +49,7 @@ const baseProps: ReportProps = {
     {
       id: 'c1',
       trialId: 't1',
-      secondsPerDog: 45,
+      secondsPerDog: 100,
       element: 'Buried',
       level: 'Novice',
       judgeName: 'Dr. Jane Smith',
@@ -57,7 +57,7 @@ const baseProps: ReportProps = {
     {
       id: 'c2',
       trialId: 't1',
-      secondsPerDog: 45,
+      secondsPerDog: 130,
       element: 'Container',
       level: 'Novice',
       judgeName: 'Alice Brown',
@@ -85,16 +85,16 @@ describe('JudgesSchedule', () => {
     expect(cells.some(c => c.textContent === '2')).toBe(true);
   });
 
-  it('shows estimated time — 2 entries × 45s = 1:30', () => {
+  it('multiplies the entries by the class’s own time per dog', () => {
     render(<JudgesSchedule {...baseProps} />);
-    expect(screen.getByText('1:30')).toBeInTheDocument();
+    expect(screen.getByText('3:20')).toBeInTheDocument(); // 2 × 100s
   });
 
   it('drops the Est. Time column when no class has a time per dog (MYK9-3769)', () => {
     const classes = baseProps.allClasses!.map(cls => ({ ...cls, secondsPerDog: undefined }));
     render(<JudgesSchedule {...baseProps} allClasses={classes} />);
     expect(screen.queryByText('Est. Time')).not.toBeInTheDocument();
-    expect(screen.queryByText('1:30')).not.toBeInTheDocument();
+    expect(screen.queryByText('3:20')).not.toBeInTheDocument();
   });
 
   it('shows judge name per class', () => {

@@ -14,8 +14,8 @@ interface ClassJudgingTimeFormData extends Record<string, unknown> {
 }
 
 /**
- * "Judging time per dog" inside Edit class (MYK9-3769), saved to `classes.estimated_duration` in
- * seconds. The Judge's Schedule and Judge Entry Counts add up their estimates from it.
+ * "Judging time per dog" inside Edit class (MYK9-3769), saved to
+ * `classes.judging_seconds_per_dog`. The Judge's Schedule and Judge Entry Counts add up their estimates from it.
  */
 export function ClassJudgingTimeField({ compact = false }: { compact?: boolean }) {
   const { data, form } = useEditPanel<ClassJudgingTimeFormData>();

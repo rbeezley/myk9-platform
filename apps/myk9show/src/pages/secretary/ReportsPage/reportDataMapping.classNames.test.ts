@@ -55,11 +55,11 @@ describe('report class names', () => {
 });
 
 describe('report judging time per dog (MYK9-3769)', () => {
-  const seconds = (registry_id: string, estimated_duration: number | null) =>
+  const seconds = (registry_id: string, judging_seconds_per_dog: number | null) =>
     buildTrialReportProps({
       show,
       trials: [{ ...trials[0]!, registry_id } as DbTrial],
-      classes: [{ ...classes[0]!, estimated_duration } as DbClass],
+      classes: [{ ...classes[0]!, judging_seconds_per_dog } as DbClass],
       entries: [],
       scope: { kind: 'show', showId: 's1' },
       sortOrder: 'trial-date',

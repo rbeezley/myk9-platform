@@ -63,7 +63,7 @@ const baseProps: ReportProps = {
     {
       id: 'c1',
       trialId: 't1',
-      secondsPerDog: 45,
+      secondsPerDog: 100,
       element: 'Container',
       level: 'Novice',
       judgeName: 'Dr. Smith',
@@ -71,7 +71,7 @@ const baseProps: ReportProps = {
     {
       id: 'c2',
       trialId: 't1',
-      secondsPerDog: 45,
+      secondsPerDog: 130,
       element: 'Interior',
       level: 'Advanced',
       judgeName: 'Alice Brown',
@@ -79,7 +79,7 @@ const baseProps: ReportProps = {
     {
       id: 'c3',
       trialId: 't1',
-      secondsPerDog: 45,
+      secondsPerDog: 70,
       element: 'Buried',
       level: 'Novice',
       judgeName: 'Dr. Smith',
@@ -124,8 +124,12 @@ describe('JudgeEntryCounts', () => {
     render(<JudgeEntryCounts {...baseProps} sortOrder="with-time" />);
     const headers = screen.getAllByText('Est. Time');
     expect(headers.length).toBeGreaterThan(0);
-    // 2 entries × 45s = 90s = 1:30
-    expect(screen.getByText('1:30')).toBeInTheDocument();
+    // 2 × 100s, 1 × 130s, then each judge's total and the grand total.
+    expect(screen.getByText('3:20')).toBeInTheDocument();
+    expect(screen.getByText('2:10')).toBeInTheDocument();
+    expect(screen.getByText(/Dr\. Smith: 2 entries — estimated 3:20/)).toBeInTheDocument();
+    expect(screen.getByText(/Alice Brown: 1 entries — estimated 2:10/)).toBeInTheDocument();
+    expect(screen.getByText(/Grand Total: 3 entries — estimated 5:30/)).toBeInTheDocument();
   });
 
   it('shows estimated time column when includeEstimatedTime=true', () => {

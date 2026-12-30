@@ -92,7 +92,7 @@ describe('ClassEditPanel: time limits belong to MaxTimeDialog', () => {
     await changeEstimate(view, '430');
     await waitFor(() => expect(view.onSave).toHaveBeenCalled());
     const patch = view.onSave.mock.calls[0]![0] as Record<string, unknown>;
-    expect(patch).toEqual(expect.objectContaining({ estimatedDuration: 270 }));
+    expect(patch).toEqual(expect.objectContaining({ judgingSecondsPerDog: 270 }));
     for (const key of ['timeLimit1', 'timeLimit2', 'timeLimit3']) {
       expect(patch).not.toHaveProperty(key);
     }

@@ -29,8 +29,8 @@ export function toTrialDetailClass(classData: SyncableClassData, entries: number
     // MYK9-3294: carried so Edit class can show and keep the posted ring.
     ...(classData.ring !== undefined && { ring: classData.ring }),
     // MYK9-3769: and the judging time.
-    ...(classData.estimatedDuration !== undefined && {
-      estimatedDuration: classData.estimatedDuration,
+    ...(classData.judgingSecondsPerDog !== undefined && {
+      judgingSecondsPerDog: classData.judgingSecondsPerDog,
     }),
   };
 }

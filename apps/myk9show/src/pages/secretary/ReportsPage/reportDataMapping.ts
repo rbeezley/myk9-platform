@@ -240,7 +240,7 @@ function reportNameExtras(classes: DbClass[] | null | undefined): Map<string, st
 
 function reportSecondsPerDog(cls: DbClass, trials: DbTrial[] | null | undefined) {
   return judgingSecondsPerDog({
-    classSeconds: cls.estimated_duration,
+    classSeconds: cls.judging_seconds_per_dog,
     registryId: getTrialRegistry((trials ?? []).find(trial => trial.id === cls.trial_id)).id,
     element: cls.element ?? '',
     level: cls.level ?? '',

@@ -97,7 +97,7 @@ describe('ClassEditPanel with Show Desk class settings', () => {
 
     await waitFor(() => expect(onSave).toHaveBeenCalled());
     const patch = onSave.mock.calls[0]![0] as Record<string, unknown>;
-    expect(patch).toEqual(expect.objectContaining({ estimatedDuration: 270 }));
+    expect(patch).toEqual(expect.objectContaining({ judgingSecondsPerDog: 270 }));
     for (const key of ['status', 'judge', 'judgeId', 'judgeName']) {
       expect(patch).not.toHaveProperty(key);
     }

@@ -42,14 +42,14 @@ describe('toTrialDetailClass judge name', () => {
 
 // MYK9-3769: a field the projection drops never reaches Edit class, which then hides it.
 describe('toTrialDetailClass judging time', () => {
-  const project = (estimatedDuration: number | null) =>
+  const project = (judgingSecondsPerDog: number | null) =>
     toTrialDetailClass(
-      { id: 'c1', estimatedDuration } as unknown as Parameters<typeof toTrialDetailClass>[0],
+      { id: 'c1', judgingSecondsPerDog } as unknown as Parameters<typeof toTrialDetailClass>[0],
       0
     );
 
   it('carries a stored time and a blank one', () => {
-    expect(project(75).estimatedDuration).toBe(75);
-    expect(project(null).estimatedDuration).toBeNull();
+    expect(project(75).judgingSecondsPerDog).toBe(75);
+    expect(project(null).judgingSecondsPerDog).toBeNull();
   });
 });

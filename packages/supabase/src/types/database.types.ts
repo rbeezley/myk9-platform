@@ -1325,6 +1325,7 @@ export type Database = {
           judge_signed_off_at: string | null
           judge_signed_off_by: string | null
           jump_heights: string[] | null
+          judging_seconds_per_dog: number | null
           level: string | null
           max_dogs_per_handler: number | null
           max_entries: number | null
@@ -1394,6 +1395,7 @@ export type Database = {
           judge_signed_off_at?: string | null
           judge_signed_off_by?: string | null
           jump_heights?: string[] | null
+          judging_seconds_per_dog?: number | null
           level?: string | null
           max_dogs_per_handler?: number | null
           max_entries?: number | null
@@ -1462,6 +1464,7 @@ export type Database = {
           judge_signed_off_at?: string | null
           judge_signed_off_by?: string | null
           jump_heights?: string[] | null
+          judging_seconds_per_dog?: number | null
           level?: string | null
           max_dogs_per_handler?: number | null
           max_entries?: number | null

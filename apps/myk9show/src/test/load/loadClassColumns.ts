@@ -78,4 +78,5 @@ export const LOAD_CLASS_AUTHENTICATED_COLUMN_SELECT = `${HARNESS_CLASS_COLUMN_SE
       ring_phase_time,
       status_before_close,
       scores_on_paper,
-      time_limit_set_at`;
+      time_limit_set_at,
+      judging_seconds_per_dog`;

@@ -23,12 +23,18 @@ export function useShowDeskWaiting(input: {
   timeZone?: string | null | undefined;
   /** The viewer manages the show; otherwise nothing is read. */
   enabled: boolean;
+  /** The show is closed: a run-out offer asks for nothing (MYK9-3819). */
+  showClosed?: boolean;
 }): ShowDeskWaitingInput {
-  const { showId, entries, showEndDate, timeZone, enabled } = input;
+  const { showId, entries, showEndDate, timeZone, enabled, showClosed = false } = input;
   const list = useMemo(() => (entries ? [...entries.values()] : []), [entries]);
   // The roster waits for the show's entries (MYK9-2975): the pills need them first anyway.
   const held = useRegistrationNeededEntries(showId, list, { rosterEnabled: entries !== undefined });
-  const { waiting: waitlist, loading: waitlistLoading } = useWaitlistWaitingState(showId, enabled);
+  const { waiting: waitlist, loading: waitlistLoading } = useWaitlistWaitingState(
+    showId,
+    enabled,
+    showClosed
+  );
   // The Pulls menu count is this same call over the same entries (MYK9-2099).
   const refunds = useMemo(() => findEntryRefundsToDecide(list), [list]);
   // Saved decisions not read: the count could include a refund already denied, so no pill claims

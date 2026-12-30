@@ -235,6 +235,8 @@ Once the secretary has set the order and the trial day has arrived, your dog sho
 
 ## Section 7 — Check In on Show Day
 
+Signing out stops ring alerts on that phone or computer until you sign in again. Closing the app does not stop them.
+
 Check your dog in so the secretary and stewards know you're at the show.
 
 **Today on My Shows:**

@@ -17,6 +17,7 @@ import { AccountAccessRolesCard } from '@/pages/AccountAccessRolesCard';
 import { describeUserRoleBadges } from '@/pages/AccountPage.roleBadges';
 import { deleteUser } from '@/services/database/users/reads';
 import { revokeSelfAuthIdentity } from '@/services/auth/revokeSelfAuthIdentity';
+import { markRingAlertsTold } from '@/services/notifications/ringAlertsOffNotice';
 import { getUserFriendlyError } from '@/utils/errorMessages';
 import { Award } from 'lucide-react';
 import { SubscriptionManager } from '@/components/subscription/SubscriptionManager';
@@ -358,6 +359,8 @@ export function DeleteSection() {
       // Await so a sign-out failure (network/auth outage) surfaces here
       // instead of vanishing as a detached rejection. The account row is
       // already tombstoned, so the message must not claim the delete failed.
+      // MYK9-3817: there is no signing back in, so say nothing about alerts.
+      markRingAlertsTold();
       await signOut();
     } catch {
       setError(

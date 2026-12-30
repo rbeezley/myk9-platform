@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { render, screen, within } from '@/test/utils/testUtils';
 import userEvent from '@testing-library/user-event';
 
+import { AFTER_SHOW_REPORTS } from '@/features/show-map/cockpit/trialPacket/afterShowReports';
 import { reportRegistry } from '@/lib/reports/reportRegistry';
 import type { ShowTimePhase } from '@/lib/reports/reportPhaseOrder';
 import { buildClassPaperworkMap } from '@/features/show-map/cockpit/buildClassPaperworkMap';
@@ -68,18 +69,20 @@ describe('ReportPicker (MYK9-3251)', () => {
       'keeps the same group order for a %s show',
       phase => {
         renderPicker({ showPhase: phase });
-        expect(headings()).toEqual(['Before', 'During', 'Results', 'Financials']);
+        expect(headings()).toEqual(['Before', 'During', 'Results', 'After the show', 'Financials']);
       }
     );
 
     it.each([
       ['before', 'Before'],
       ['during', 'During'],
-      ['after', 'Results'],
-    ] as const)('marks only the group for a %s show as Now', (phase, group) => {
+      ['after', 'Results', 'After the show'],
+    ] as const)('marks only the groups for a %s show as Now', (phase, ...groups) => {
       renderPicker({ showPhase: phase });
-      expect(screen.getAllByText('Now')).toHaveLength(1);
-      expect(within(screen.getByRole('region', { name: group })).getByText('Now')).toBeVisible();
+      expect(screen.getAllByText('Now')).toHaveLength(groups.length);
+      for (const group of groups) {
+        expect(within(screen.getByRole('region', { name: group })).getByText('Now')).toBeVisible();
+      }
     });
 
     it('marks nothing as Now when the show phase is unknown', () => {
@@ -101,7 +104,19 @@ describe('ReportPicker (MYK9-3251)', () => {
         'show-flyer',
       ]);
       expect(idsIn('During')).toEqual(['check-in-sheet', 'scoresheet']);
-      expect(idsIn('Results')).toEqual(['results-sheet', 'result-labels', 'high-in-trial']);
+      expect(idsIn('Results')).toEqual([
+        'results-sheet',
+        'result-labels',
+        'result-catalog',
+        'high-in-trial',
+      ]);
+      expect(idsIn('After the show')).toEqual([
+        'trial-secretary-certification',
+        'trial-secretary-report',
+        'judges-certification',
+        'trial-chairman-report',
+        'akc-judge-report',
+      ]);
       expect(idsIn('Financials')).toEqual(['financial-report']);
     });
 
@@ -116,10 +131,23 @@ describe('ReportPicker (MYK9-3251)', () => {
     });
   });
 
+  describe('required reports (MYK9-3810)', () => {
+    it.each(Object.entries(AFTER_SHOW_REPORTS))(
+      'keeps every report a %s show must produce out of More reports',
+      (registry, { reports, forms }) => {
+        renderPicker({ trials: withRegistry(registry) });
+        for (const id of [...reports, ...forms]) {
+          expect(card(id), id).not.toBeNull();
+          expect(card(id).closest('#report-more-groups'), id).toBeNull();
+        }
+      }
+    );
+  });
+
   describe('More reports', () => {
-    it('counts the 32 other eligible AKC reports minus the ten shown: 18 for an AKC show', () => {
+    it('counts only the optional reports and blank forms: 12 for an AKC show', () => {
       renderPicker();
-      expect(moreButton()).toHaveAccessibleName('More reports & AKC forms (18)');
+      expect(moreButton()).toHaveAccessibleName('More reports & AKC forms (12)');
       expect(moreButton()).toHaveAttribute('aria-expanded', 'false');
       expect(card('ribbon-counts').closest('#report-more-groups')).toHaveClass('hidden');
     });
@@ -201,7 +229,7 @@ describe('ReportPicker (MYK9-3251)', () => {
       expect(cardIds().filter(id => id === 'ukc-nosework-entry-form')).toHaveLength(1);
       expect(cardIds()).not.toContain('asca-scent-detection-entry-form');
       // Not counted, not a favorite here, not a search hit.
-      expect(moreButton()).toHaveAccessibleName('More reports & AKC forms (18)');
+      expect(moreButton()).toHaveAccessibleName('More reports & AKC forms (12)');
       expect(screen.getByRole('button', { name: 'My favorites (0)' })).toBeInTheDocument();
       await userEvent.type(search(), 'UKC Nosework');
       expect(screen.queryAllByTestId('report-card')).toHaveLength(0);

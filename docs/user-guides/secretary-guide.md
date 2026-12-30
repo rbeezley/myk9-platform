@@ -689,7 +689,7 @@ To keep a whole show's results private, turn on **Keep this show's results priva
 
 ## 25 · Registry reports
 
-**Reports**, filtered to your registry. The Financial Report and High in Trial are in the everyday list, under **Financials** and **Results**. The others are under **More reports**. The main ones:
+**Reports**, filtered to your registry. The reports your registry needs after the show are in the main list, under **Results** and **After the show**, and the Financial Report is under **Financials**. Optional reports and blank forms are under **More reports**. The main ones:
 
 | Registry | Reports                                                                                                                                                                |
 | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -724,9 +724,9 @@ To check your count, set your cash box against **Cash**, your cheques against **
 
 ### Reports to keep or post after a show
 
-On **Reports**, the **Results** group lists the reports you will reach for once classes are scored, and the others are under **More reports**. Which of them you keep, post or send is up to your club and your registry. These are the usual ones:
+On **Reports**, the **Results** and **After the show** groups list the reports you will reach for once classes are scored. Which of them you keep, post or send is up to your club and your registry. These are the usual ones:
 
-- **Results Sheet** and **Result Catalog** (under **More reports**): the results, to post at the show or send to exhibitors (cards 22 and 23).
+- **Results Sheet** and **Result Catalog**: the results, to post at the show or send to exhibitors (cards 22 and 23).
 - **High in Trial**, if your registry has one (card 27).
 - _Your registry's own trial reports_, from the table above, for your registry. Card 24 covers sending results to the registry.
 - **Financial Report**: for your club's own records.

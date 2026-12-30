@@ -49,7 +49,10 @@ describe('paginateAkcDogs', () => {
   // Printed columns are narrowed by the report page's print padding: these two
   // fit 385px and 395px, but the columns are 347px and 357px.
   it.each([
-    ['registered name', { registeredName: 'GCHG CH Windsong Meadows Northern Lights Over The Ridge' }],
+    [
+      'registered name',
+      { registeredName: 'GCHG CH Windsong Meadows Northern Lights Over The Ridge' },
+    ],
     ['address', { ownerAddress: '12345 North Old Whispering Pines Road, Saint Charles, MO 63301' }],
   ])('counts the second line of a long %s', (_field, over) => {
     expect(sizes(many(6, over))).toEqual([5, 1]);

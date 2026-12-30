@@ -217,6 +217,7 @@ describe('single-show restore model', () => {
       'entry_carts',
       'entry_cart_items',
       'cart_spot_holds',
+      'card_page_reservations',
       'cart_checkout_leases',
     ])
       expect(isMoneyTable(`public.${t}`), t).toBe(true);

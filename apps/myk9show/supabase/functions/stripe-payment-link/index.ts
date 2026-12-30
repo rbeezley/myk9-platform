@@ -20,7 +20,8 @@ import {
 import { INACTIVE_ENTRY_STATUSES } from '../_shared/entryPaymentReconcile.ts';
 import { markPriorLinkExpired, PRIOR_LINK_NOT_CLOSED_MESSAGE } from './priorLinkExpiry.ts';
 import { withShowLinkLock } from './showLinkLock.ts';
-import { refuseLinkOverFormDue } from './formDueRefusal.ts';
+import { cardPageRefusal, refuseLinkOverFormDue } from './formDueRefusal.ts';
+import { CardPageRefusedError, openReservedCardPage } from '../_shared/cardPageReservation.ts';
 import { getOrCreateStripeCustomer } from '../_shared/stripeCustomer.ts';
 import {
   CLAIMANT_UNRESOLVED_MESSAGE,
@@ -564,18 +565,11 @@ Deno.serve(async req => {
 
       // MYK9-3758: after the replaced links are closed, so a refusal leaves none of them
       // payable for money the form already holds.
-      const overDue = await refuseLinkOverFormDue(
-        supabase,
-        linkEntries.map(e => ({ entryId: e.entryId, cents: e.authoritativeFeeCents })),
-        () =>
-          supabase
-            .from('entry_payment_links')
-            .select('entry_ids')
-            .eq('show_id', show.id)
-            .eq('status', 'open')
-            // An older row's Stripe page has expired and can collect nothing.
-            .gt('created_at', new Date(Date.now() - LINK_LIFETIME_SECONDS * 1000).toISOString())
-      );
+      const cardLines = linkEntries.map(e => ({
+        entryId: e.entryId,
+        cents: e.authoritativeFeeCents,
+      }));
+      const overDue = await refuseLinkOverFormDue(supabase, cardLines);
       if (overDue) return corsResponse(corsHeaders, { error: overDue.error }, overDue.status);
 
       const sessionParams = buildEntryPaymentLinkSession({
@@ -588,9 +582,22 @@ Deno.serve(async req => {
         ...claimFields,
       });
 
-      const session = await stripe.checkout.sessions.create(
-        sessionParams as unknown as Stripe.Checkout.SessionCreateParams
-      );
+      // MYK9-3780: a link or Finish Payment page that already holds this money is closed first.
+      let session: Stripe.Checkout.Session;
+      try {
+        session = await openReservedCardPage(
+          { db: supabase, sessions: stripe.checkout.sessions },
+          cardLines,
+          () =>
+            stripe.checkout.sessions.create(
+              sessionParams as unknown as Stripe.Checkout.SessionCreateParams
+            )
+        );
+      } catch (err) {
+        if (!(err instanceof CardPageRefusedError)) throw err;
+        const refusal = cardPageRefusal(err.refusal);
+        return corsResponse(corsHeaders, { error: refusal.error }, refusal.status);
+      }
 
       const amountCents = linkEntries.reduce((s, e) => s + e.authoritativeFeeCents, 0);
       const { error: insertError } = await supabase.from('entry_payment_links').insert({

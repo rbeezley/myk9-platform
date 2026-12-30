@@ -167,24 +167,6 @@ export async function loadFormDues(
   };
 }
 
-/** The same dues less what other open payment links on those forms can still collect. */
-export function lessOpenLinks(dues: FormDues, openLinkEntryIds: readonly string[]): FormDues {
-  const rows = new Map(dues.formEntries.map(entry => [entry.id, entry]));
-  const roots = new Map<string, FormEntryRow>();
-  for (const id of openLinkEntryIds) {
-    const root = rootOf(id, rows);
-    if (root?.payment_status === 'pending') roots.set(root.id, root);
-  }
-  const dueCentsByFormId = new Map(dues.dueCentsByFormId);
-  for (const root of roots.values()) {
-    const formId = root.registration_id;
-    if (!formId) continue;
-    const left = (dueCentsByFormId.get(formId) ?? 0) - (frozenEntryFeeCents(root) ?? 0);
-    dueCentsByFormId.set(formId, Math.max(0, left));
-  }
-  return { ...dues, dueCentsByFormId };
-}
-
 export interface CardLine {
   entryId: string;
   /** What this line charges, service fee excluded. */

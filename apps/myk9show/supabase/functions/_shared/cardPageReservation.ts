@@ -1,0 +1,183 @@
+// MYK9-3780: one card page at a time can collect the same money.
+//
+// Before a Stripe page opens for entries that already exist, reserve_card_page (migration
+// 20261230023300) reserves what it will collect. When an older page holds that money the
+// newest page wins: the older one is closed at Stripe first, and only Stripe's own answer
+// frees its reservation. A paid page is never replaced.
+// Deno-free so it runs under vitest.
+
+import { errorCode } from './priorCheckoutSession.ts';
+
+export interface CardPageLine {
+  entryId: string;
+  /** What this line charges, service fee excluded. */
+  cents: number;
+}
+
+interface StripePage {
+  id: string;
+  status: string | null;
+  payment_status?: string | null;
+  payment_intent?: string | { status?: string | null } | null;
+}
+
+export interface CardPageDeps {
+  /** Service-role supabase client. */
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- structural slice of supabase-js
+  db: any;
+  sessions: {
+    retrieve(id: string, params: { expand: string[] }): PromiseLike<StripePage>;
+    expire(id: string): PromiseLike<unknown>;
+  };
+}
+
+export type CardPageRefusal =
+  /** The older page was paid (or its payment is settling) and is not recorded yet. */
+  | 'paid'
+  /** The form owes less than these lines. */
+  | 'over_due'
+  /** Another request is opening a page for this money right now. */
+  | 'opening'
+  /** Stripe or the database did not answer. */
+  | 'unavailable';
+
+/** No page was opened, or the one opened was closed again: nobody can be charged. */
+export class CardPageRefusedError extends Error {
+  constructor(readonly refusal: CardPageRefusal) {
+    super(`card page refused: ${refusal}`);
+    this.name = 'CardPageRefusedError';
+  }
+}
+
+export function cardPageRefusalStatus(refusal: CardPageRefusal): 409 | 503 {
+  return refusal === 'unavailable' ? 503 : 409;
+}
+
+/** Each round closes one older page, so this bounds how many one request may close. */
+const MAX_ROUNDS = 12;
+
+function unavailable(what: string, cause: unknown): CardPageRefusedError {
+  console.error(`Card page reservation: ${what}:`, cause);
+  return new CardPageRefusedError('unavailable');
+}
+
+/** `closed` once Stripe can take no payment on the page. */
+async function closeAtStripe(
+  sessions: CardPageDeps['sessions'],
+  sessionId: string
+): Promise<'closed' | 'paid'> {
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    let page: StripePage;
+    try {
+      page = await sessions.retrieve(sessionId, { expand: ['payment_intent'] });
+    } catch (error) {
+      if (errorCode(error) === 'resource_missing') return 'closed';
+      throw unavailable(`could not read page ${sessionId}`, error);
+    }
+    if (page.status === 'expired') return 'closed';
+    if (page.status === 'complete') {
+      const intent = typeof page.payment_intent === 'object' ? page.payment_intent?.status : null;
+      // Complete but unpaid is a delayed method: it still counts until the bank refuses it.
+      const failed = intent === 'canceled' || intent === 'requires_payment_method';
+      return page.payment_status !== 'paid' && failed ? 'closed' : 'paid';
+    }
+    if (page.status !== 'open') break;
+    try {
+      await sessions.expire(sessionId);
+      return 'closed';
+    } catch (error) {
+      // Paid or expired since the read: look once more.
+      console.log(`Could not expire page ${sessionId}, reading it again:`, error);
+    }
+  }
+  throw unavailable(`page ${sessionId} would not close`, 'still open');
+}
+
+async function closeOlderPage(deps: CardPageDeps, sessionId: string): Promise<void> {
+  if ((await closeAtStripe(deps.sessions, sessionId)) === 'paid') {
+    throw new CardPageRefusedError('paid');
+  }
+  const link = await deps.db
+    .from('entry_payment_links')
+    .update({ status: 'expired', updated_at: new Date().toISOString() })
+    .eq('stripe_checkout_session_id', sessionId)
+    .eq('status', 'open');
+  if (link.error) throw unavailable(`could not close the link of ${sessionId}`, link.error);
+  const freed = await deps.db
+    .from('card_page_reservations')
+    .delete()
+    .eq('stripe_checkout_session_id', sessionId);
+  if (freed.error) throw unavailable(`could not free ${sessionId}`, freed.error);
+}
+
+async function reserve(
+  deps: CardPageDeps,
+  pageId: string,
+  lines: readonly CardPageLine[],
+  sessionId: string | null
+): Promise<void> {
+  for (let round = 0; round < MAX_ROUNDS; round += 1) {
+    const { data, error } = await deps.db.rpc('reserve_card_page', {
+      p_page_id: pageId,
+      p_lines: lines.map(line => ({ entry_id: line.entryId, amount_cents: line.cents })),
+      p_session_id: sessionId,
+    });
+    if (error) throw unavailable('reserve_card_page failed', error);
+    const outcome = data?.outcome;
+    if (outcome === 'reserved') return;
+    if (outcome === 'over_due' || outcome === 'opening') throw new CardPageRefusedError(outcome);
+    if (outcome !== 'conflict' || typeof data.session_id !== 'string') {
+      throw unavailable('unexpected answer', data);
+    }
+    await closeOlderPage(deps, data.session_id);
+  }
+  throw unavailable('too many open pages', `${MAX_ROUNDS} rounds`);
+}
+
+/**
+ * Reserves the lines, opens the page, and ties the reservation to it. Throws
+ * CardPageRefusedError when the page may not be opened; no lines means nothing to reserve.
+ */
+export async function openReservedCardPage<T extends { id: string }>(
+  deps: CardPageDeps,
+  lines: readonly CardPageLine[],
+  open: () => Promise<T>
+): Promise<T> {
+  if (lines.length === 0) return open();
+  const pageId = crypto.randomUUID();
+  await reserve(deps, pageId, lines, null);
+
+  let page: T;
+  try {
+    page = await open();
+  } catch (error) {
+    // Best effort: an untied reservation lapses by itself in two minutes.
+    await deps.db.from('card_page_reservations').delete().eq('page_id', pageId);
+    throw error;
+  }
+
+  const tied = await deps.db
+    .from('card_page_reservations')
+    .update({ stripe_checkout_session_id: page.id })
+    .eq('page_id', pageId)
+    .select('page_id');
+  if (tied.error || !tied.data?.length) {
+    // Untied, the page is not counted, so its URL must never leave this function.
+    try {
+      await deps.sessions.expire(page.id);
+    } catch (error) {
+      console.error(`CRITICAL: could not expire unreserved page ${page.id}:`, error);
+    }
+    throw unavailable(`could not tie ${page.id}`, tied.error ?? 'reservation lapsed');
+  }
+  return page;
+}
+
+/** Before handing out a page that is already open: it must hold its money, too. */
+export async function reserveOpenCardPage(
+  deps: CardPageDeps,
+  lines: readonly CardPageLine[],
+  sessionId: string
+): Promise<void> {
+  if (lines.length > 0) await reserve(deps, crypto.randomUUID(), lines, sessionId);
+}

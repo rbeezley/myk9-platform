@@ -49,7 +49,14 @@ const text = (html: HTMLElement) => html.textContent ?? '';
 
 describe('official forms for a two-judge trial (MYK9-3514)', () => {
   it("prints one Judge's Report per judge, with that judge's classes and the event number", () => {
-    const { container } = render(<AKCJudgeReport {...twoJudges} />);
+    const entries = ['a', 'b'].map(classId => ({
+      id: `dog-${classId}`,
+      classId,
+      resultText: 'q',
+    }));
+    const { container } = render(
+      <AKCJudgeReport {...twoJudges} entries={entries as ReportProps['entries']} />
+    );
     const [ginter, donovan, ...rest] = Array.from(
       container.querySelectorAll<HTMLElement>('.report-page')
     );

@@ -25,7 +25,6 @@ const WHO_RUNS = [
   'result-catalog',
   'result-labels',
   'steward-report',
-  'akc-judge-report',
   'ukc-nosework-judges-book-element',
   'ukc-nosework-judges-book-handler-discrimination',
   'ukc-nosework-trial-score-sheet',
@@ -33,6 +32,8 @@ const WHO_RUNS = [
   'asca-scent-detection-score-sheet',
 ];
 const KEEPS_HELD = [
+  // Lists no dogs; a held dog's class was still judged (MYK9-3797).
+  'akc-judge-report',
   'financial-report',
   'show-entry-counts',
   'trial-entry-counts',

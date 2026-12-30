@@ -2,11 +2,37 @@ import React from 'react';
 import type { ReportProps } from '@/lib/reports/types';
 import { formatReportDate } from '@/lib/reports/reportUtils';
 import { judgeReportCopies } from '@/lib/reports/trialJudges';
+import { reportEntryOutcome } from '@/lib/reports/akcReportAccounting';
+import { sortClassesForCatalog } from '@/lib/reports/catalogClassOrder';
 
-const JudgeReportPage: React.FC<ReportProps> = ({ showName, clubName, trial, allClasses = [] }) => {
+/** A recorded result: the judge saw this dog. An unscored, absent or pulled dog is not. */
+const JUDGED_OUTCOMES = new Set([
+  'placed',
+  'qualified',
+  'not-qualified',
+  'excused',
+  'disqualified',
+]);
+
+/**
+ * The classes with a scored dog, in AKC element and level order (MYK9-3797). A dog
+ * awaiting its registration number counts: the judge judged it.
+ */
+function classesJudged({ entries, allClasses = [] }: ReportProps): string[] {
+  const ran = new Set(
+    entries.filter(e => JUDGED_OUTCOMES.has(reportEntryOutcome(e))).map(e => e.classId)
+  );
+  const judged = allClasses.filter(c => ran.has(c.id));
+  return [
+    ...new Set(sortClassesForCatalog(judged, [], 'AKC').map(c => `${c.element} ${c.level}`.trim())),
+  ];
+}
+
+const JudgeReportPage: React.FC<ReportProps> = props => {
+  const { showName, clubName, trial } = props;
   const trialDate = trial?.date ? formatReportDate(trial.date) : '___________';
   const judgeName = trial?.judgeName || '___________';
-  const judgedElements = [...new Set(allClasses.map(c => `${c.element} ${c.level}`.trim()))];
+  const judgedElements = classesJudged(props);
 
   return (
     <div className="report-page">
@@ -65,7 +91,7 @@ const JudgeReportPage: React.FC<ReportProps> = ({ showName, clubName, trial, all
       </table>
 
       {judgedElements.length > 0 && (
-        <div className="form-section">
+        <div className="form-section" data-testid="classes-judged">
           <span className="form-label">Classes Judged:</span>{' '}
           <span className="form-value">{judgedElements.join(', ')}</span>
         </div>

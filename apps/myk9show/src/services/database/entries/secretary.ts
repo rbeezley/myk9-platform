@@ -13,6 +13,8 @@ import {
 import { getReplicatedSecretaryEntriesForShow } from './secretaryReadReplication';
 import type { EntryStatus } from '@/types/entry-lifecycle';
 import type { PendingEntry, SecretaryStatusEntrySeed } from './secretaryTypes';
+import { expiredOfferDogIds, markSupersededOffers } from '@/services/entryDisplay/supersededOffer';
+import { readAllEntryPages, type KeysetPageQuery } from './entryPagedRead';
 import { postgrestGetSecretaryEntriesForShow } from './secretaryPostgrest';
 import type { EntryStatusCheckInContext } from './statusCheckIn';
 import { buildReplicatedEntryStatusUpdate } from './entryStatusUpdate';
@@ -49,7 +51,7 @@ export const getPendingEntries = async (showIdFilter?: string): Promise<PendingE
   let query = supabase
     .from('entries')
     .select(
-      'id, show_id, submitted_at, entry_status, check_in_status, dogs(call_name), people(first_name, last_name), classes(name), shows(name)'
+      'id, show_id, dog_id, class_id, created_at, submitted_at, entry_status, check_in_status, dogs(call_name), people(first_name, last_name), classes(name), shows(name)'
     )
     .or('entry_status.is.null,entry_status.not.in.(confirmed,waitlisted,withdrawn)')
     // MYK9-1408: soft_delete_entry leaves entry_status untouched, so a removed
@@ -70,10 +72,39 @@ export const getPendingEntries = async (showIdFilter?: string): Promise<PendingE
     throw createDatabaseError(error, 'entries', 'get_pending_entries');
   }
 
-  return (data ?? []).map(toPendingEntry).filter(isRawEntryInEntryManagementPendingBucket);
+  const rows = data ?? [];
+  return markSupersededOffers(rows, await readOfferSiblings(rows))
+    .filter(row => !row.superseded_offer)
+    .map(toPendingEntry)
+    .filter(isRawEntryInEntryManagementPendingBucket);
 };
 
+/**
+ * Every entry that could have replaced an expired offer in `rows`. Read apart because the pending
+ * read leaves out accepted entries, which are the usual replacement.
+ */
+async function readOfferSiblings(rows: Parameters<typeof expiredOfferDogIds>[0]) {
+  const dogIds = expiredOfferDogIds(rows);
+  if (dogIds.length === 0) return [];
+  const siblings = await readAllEntryPages(
+    () =>
+      supabase
+        .from('entries')
+        .select('id, dog_id, class_id, entry_status, created_at')
+        .in('dog_id', dogIds)
+        .is('deleted_at', null) as unknown as KeysetPageQuery,
+    'get_pending_entries'
+  );
+  return siblings as unknown as Parameters<typeof markSupersededOffers>[0];
+}
+
+/** The show's entries for the secretary, with each replaced expired offer marked (MYK9-3791). */
 export const getEntriesForShow = async (showId: string) => {
+  const result = await readEntriesForShow(showId);
+  return result.data ? { ...result, data: markSupersededOffers(result.data) } : result;
+};
+
+const readEntriesForShow = async (showId: string) => {
   const startTime = Date.now();
 
   try {

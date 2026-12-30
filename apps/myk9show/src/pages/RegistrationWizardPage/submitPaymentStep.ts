@@ -316,6 +316,12 @@ export async function submitPaymentStep(submitted: SubmitPaymentStepContext): Pr
               checkoutWithWaitlist: ctx.cart.checkoutWithWaitlist,
               removeItem: ctx.cart.removeItem,
               nothingPayableExpected: waitlistJoin,
+              // MYK9-3795: filed at Pay, so out of the draft now, through the wizard's own
+              // draft so a later autosave cannot write them back. Unpaid lines stay.
+              onWaitlistSaved: saved =>
+                ctx.discardDraftsWithoutFinalSave(
+                  saved.map(row => ({ dogId: row.dog_id, classId: row.class_id }))
+                ),
             }),
           navigate: path => ctx.navigate(path),
         },

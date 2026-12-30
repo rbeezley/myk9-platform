@@ -7,6 +7,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const createEntryCheckoutSessionMock = vi.hoisted(() => vi.fn());
 const fetchCartCapacityMock = vi.hoisted(() => vi.fn());
+const onWaitlistSavedMock = vi.hoisted(() => vi.fn());
 
 vi.mock('@/lib/stripe', async () => ({
   ...(await vi.importActual<typeof import('@/lib/stripe')>('@/lib/stripe')),
@@ -325,6 +326,7 @@ describe('a mixed entry whose payment does not start after a wait list is saved'
           checkoutWithWaitlist,
           removeItem,
           nothingPayableExpected,
+          onWaitlistSaved: onWaitlistSavedMock,
         })
       ),
     };
@@ -350,6 +352,7 @@ describe('a mixed entry whose payment does not start after a wait list is saved'
 
   beforeEach(() => {
     sessionStorage.clear();
+    onWaitlistSavedMock.mockReset();
     createEntryCheckoutSessionMock.mockReset();
     fetchCartCapacityMock.mockReset().mockResolvedValue({
       judgeDays: [],
@@ -379,6 +382,12 @@ describe('a mixed entry whose payment does not start after a wait list is saved'
       expectedItemIds: [expect.any(String)],
     });
     expect(entry.getItems()).toEqual([]);
+    // MYK9-3795: the caller hears about the saved request at once, whatever the payment does,
+    // so it can retire it from the draft; the unpaid line is not named.
+    expect(onWaitlistSavedMock).toHaveBeenCalledTimes(1);
+    expect(onWaitlistSavedMock).toHaveBeenCalledWith([
+      expect.objectContaining({ class_id: 'class-full', dog_id: 'dog-1' }),
+    ]);
 
     createEntryCheckoutSessionMock.mockResolvedValueOnce(undefined);
     await expect(entry.submitMixed()).resolves.toEqual({ kind: 'redirecting' });
@@ -396,6 +405,17 @@ describe('a mixed entry whose payment does not start after a wait list is saved'
     });
     // Only the open class is left to pay for.
     expect(entry.getItems().map(item => item.class_id)).toEqual(['class-open']);
+  });
+
+  it('a draft that cannot be written never stops the payment (MYK9-3795)', async () => {
+    onWaitlistSavedMock.mockImplementation(() => {
+      throw new Error('storage unavailable');
+    });
+    createEntryCheckoutSessionMock.mockResolvedValueOnce(undefined);
+
+    await expect(makeMixedEntry().submitMixed()).resolves.toEqual({ kind: 'redirecting' });
+    expect(onWaitlistSavedMock).toHaveBeenCalledTimes(1);
+    expect(createEntryCheckoutSessionMock).toHaveBeenCalledTimes(1);
   });
 
   it('a 409 after the wait list is saved opens /cart and says the request is saved', async () => {

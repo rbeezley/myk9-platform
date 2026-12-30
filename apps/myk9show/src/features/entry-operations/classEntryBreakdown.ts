@@ -21,6 +21,7 @@ interface EntryRowLike {
   class_id?: unknown;
   entry_status?: unknown;
   deleted_at?: unknown;
+  superseded_offer?: unknown;
 }
 
 const ENTERED_KINDS: ReadonlySet<EntryStatusKind> = new Set<EntryStatusKind>([
@@ -38,7 +39,13 @@ export function buildClassEntryBreakdowns(
 ): Map<string, ClassEntryBreakdown> {
   const result = new Map<string, ClassEntryBreakdown>();
   for (const entry of entries) {
-    if (entry.deleted_at || typeof entry.class_id !== 'string' || !entry.class_id) continue;
+    if (
+      entry.deleted_at ||
+      entry.superseded_offer ||
+      typeof entry.class_id !== 'string' ||
+      !entry.class_id
+    )
+      continue;
     const raw = typeof entry.entry_status === 'string' ? entry.entry_status : null;
     const kind = getEntryStatusKind(raw);
     const isPending = isPendingEntryStatus(raw);

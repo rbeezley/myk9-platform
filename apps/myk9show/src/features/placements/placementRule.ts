@@ -1,6 +1,6 @@
 /**
  * MYK9-3130: the placement rule, run on the device. This is a port of the server's
- * `recalculate_class_placements` (latest definition 20261230053700), so a laptop with no internet
+ * `recalculate_class_placements` (latest definition 20261230073700), so a laptop with no internet
  * ranks a class the way the server will when it reconnects. The server stays the final word;
  * `supabase/tests/fixtures/placement-rule/cases.json` runs through both and CI fails if they
  * disagree (placementRuleParity.test.ts and supabase/tests/myk9_3130_placement_rule_parity_test.sql).

@@ -12,6 +12,7 @@
  * the spot is unconfirmed: it may be saved, so it is never said to be missing.
  */
 import {
+  ALREADY_ENTERED_DENIAL_REASON,
   ALREADY_WAITLISTED_REASON,
   MOVED_DENIAL_REASON,
   NOT_WAITLISTED_REASON,
@@ -31,6 +32,7 @@ function refusalReason(message: string | undefined): string {
   if (message?.startsWith('The waitlist has closed')) return WAITLIST_CLOSED_DENIAL_REASON;
   if (message?.startsWith('Only show secretaries')) return WAITLIST_SECRETARY_ONLY_REASON;
   if (message?.includes('the dog was moved out of it')) return MOVED_DENIAL_REASON;
+  if (message?.includes('the dog is already entered in it')) return ALREADY_ENTERED_DENIAL_REASON;
   return NOT_WAITLISTED_REASON;
 }
 

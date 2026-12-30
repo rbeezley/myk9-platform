@@ -19,6 +19,7 @@ import { gatherShowStructureScopes } from '@/features/offline-readiness/showStru
 import { replicatedArmbandsTable, replicatedShowsTable } from '@/services/replication';
 import { logger } from '@/services/LoggingService';
 import { getSyncAccountId } from '@/services/replication/attendedShowsFilter';
+import { autoSaveCutoff } from './autoSaveCutoff';
 import { takeArmbandCatchUp } from '@/services/database/entries/armbandCatchUp';
 import { hasShowEntriesSynced } from '@/services/replication/entriesShowSyncState';
 
@@ -289,7 +290,7 @@ export function saveEnteredShowsOffline(
   rows: ReadonlyArray<Record<string, unknown>>,
   now: Date = new Date()
 ): void {
-  const cutoff = new Date(now.getTime() - 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  const cutoff = autoSaveCutoff(now);
   const accountId = getSyncAccountId();
   const picked = pickShowsToSaveOffline(rows, cutoff);
   // MYK9-3216: a read that named new shows already started an armband sync; take it now, before the

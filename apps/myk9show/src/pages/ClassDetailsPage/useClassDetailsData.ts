@@ -270,7 +270,8 @@ export function useClassDetailsData() {
   const staffClassEntries = useMemo(
     () =>
       (staffShowEntries.data ?? [])
-        .filter(entry => entry.class_id === classId)
+        // MYK9-3791: the raw row carries no mark, so a replaced expired offer stops here.
+        .filter(entry => entry.class_id === classId && !entry.superseded_offer)
         .map(secretaryEntryToRawRow),
     [classId, staffShowEntries.data]
   );

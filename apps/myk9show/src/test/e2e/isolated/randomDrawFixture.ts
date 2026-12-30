@@ -131,8 +131,10 @@ export async function waitlist(classId: string) {
 }
 
 /**
- * Takes the show out of every later spec's way. Soft delete: the draw leaves rows (run, entries,
- * forms) that have no delete path, and a deleted show is hidden from every list.
+ * Takes the show out of every later spec's way. The entries are deleted outright: a soft-deleted
+ * entry of a soft-deleted show still lists in the exhibitor's offline My Shows, which failed
+ * `offline-cold-boot.spec.ts` when it ran next. The show itself is soft-deleted, because the draw
+ * leaves rows (run, forms) that have no delete path, and a deleted show is hidden from every list.
  */
 export async function removeDrawShow({ showId, classId }: DrawShow): Promise<void> {
   if (!showId) return;
@@ -141,7 +143,7 @@ export async function removeDrawShow({ showId, classId }: DrawShow): Promise<voi
   const results = [
     await client.from('waitlist_entries').delete().eq('class_id', classId),
     await client.from('entry_draw_requests').delete().eq('show_id', showId),
-    await client.from('entries').update({ deleted_at }).eq('show_id', showId),
+    await client.from('entries').delete().eq('show_id', showId),
     await client.from('shows').update({ deleted_at }).eq('id', showId),
   ];
   const failed = results.find(result => result.error);

@@ -83,6 +83,11 @@ async function runBulkAndClear(
   }
 }
 
+/** A replaced expired offer is history: any status but its own would claim the class twice. */
+function canChangeStatus(entry: EntryManagementEntry, handlers: EntryActionHandlers): boolean {
+  return Boolean(handlers.onStatusChange) && !entry.supersededOffer;
+}
+
 /**
  * Entry Management's shared action catalog. Ports `bulkActionEligibility.ts`'s
  * predicates into `applicableWhen`/`bulk.applicableWhen` (that module's exports
@@ -108,7 +113,7 @@ export const entryActions: ReadonlyArray<EntryActionDefinition> = [
     icon: <CheckCircle2 className="h-4 w-4" />,
     statusTarget: EntryStatus.ACCEPTED,
     applicableWhen: (entry, handlers) =>
-      Boolean(handlers.onStatusChange) && entry.entryStatus !== EntryStatus.ACCEPTED,
+      canChangeStatus(entry, handlers) && entry.entryStatus !== EntryStatus.ACCEPTED,
     blockedReason: (_entry, handlers) =>
       getClosedShowStatusBlock(handlers.isShowClosed, EntryStatus.ACCEPTED),
     run: (entry, handlers) => handlers.onStatusChange?.(entry.id, EntryStatus.ACCEPTED),
@@ -138,7 +143,7 @@ export const entryActions: ReadonlyArray<EntryActionDefinition> = [
     sectionLabel: 'Entry',
     icon: <Ticket className="h-4 w-4" />,
     applicableWhen: (entry, handlers) =>
-      Boolean(handlers.onStatusChange) && canMoveToWaitlist(entry.entryStatus),
+      canChangeStatus(entry, handlers) && canMoveToWaitlist(entry.entryStatus),
     run: (entry, handlers) => handlers.onStatusChange?.(entry.id, EntryStatus.WAITLIST),
   },
   {
@@ -148,7 +153,7 @@ export const entryActions: ReadonlyArray<EntryActionDefinition> = [
     icon: <Undo2 className="h-4 w-4" />,
     statusTarget: EntryStatus.PENDING,
     applicableWhen: (entry, handlers) =>
-      Boolean(handlers.onStatusChange) && entry.entryStatus !== EntryStatus.PENDING,
+      canChangeStatus(entry, handlers) && entry.entryStatus !== EntryStatus.PENDING,
     blockedReason: (_entry, handlers) =>
       getClosedShowStatusBlock(handlers.isShowClosed, EntryStatus.PENDING),
     run: (entry, handlers) => handlers.onStatusChange?.(entry.id, EntryStatus.PENDING),
@@ -159,7 +164,7 @@ export const entryActions: ReadonlyArray<EntryActionDefinition> = [
     sectionLabel: 'Entry',
     icon: <XCircle className="h-4 w-4" />,
     statusTarget: EntryStatus.SCRATCHED,
-    applicableWhen: (entry, handlers) => Boolean(handlers.onStatusChange) && canPullEntry(entry),
+    applicableWhen: (entry, handlers) => canChangeStatus(entry, handlers) && canPullEntry(entry),
     run: (entry, handlers) => handlers.onStatusChange?.(entry.id, EntryStatus.SCRATCHED),
   },
   {
@@ -218,7 +223,7 @@ export const entryActions: ReadonlyArray<EntryActionDefinition> = [
     statusTarget: EntryStatus.REJECTED,
     variant: 'destructive',
     applicableWhen: (entry, handlers) =>
-      Boolean(handlers.onStatusChange) && entry.entryStatus !== EntryStatus.REJECTED,
+      canChangeStatus(entry, handlers) && entry.entryStatus !== EntryStatus.REJECTED,
     run: (entry, handlers) => handlers.onStatusChange?.(entry.id, EntryStatus.REJECTED),
     bulk: {
       applicableWhen: entry => getEligibleForBulkAction([entry], 'reject').length === 1,

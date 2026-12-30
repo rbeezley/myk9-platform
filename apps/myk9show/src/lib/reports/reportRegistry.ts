@@ -573,7 +573,6 @@ export const reportRegistry: ReportDefinition[] = [
   },
   {
     id: 'akc-judge-report',
-    excludesHeldEntries: true,
     name: "AKC Judge's Report",
     phase: 'after',
     scopes: ['trial'],

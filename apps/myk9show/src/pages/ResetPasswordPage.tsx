@@ -30,6 +30,7 @@ const ResetPasswordPage = ({ newAccount = false }: ResetPasswordPageProps) => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState(false);
+  const [otherAccount, setOtherAccount] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   // The verified account's own token; null when this page may not set a password.
@@ -91,7 +92,11 @@ const ResetPasswordPage = ({ newAccount = false }: ResetPasswordPageProps) => {
             </div>
           </div>
           <h2 className="text-2xl font-bold mb-2">Password Updated</h2>
-          <p className="text-muted-foreground mb-6">Your password has been updated successfully.</p>
+          <p className="text-muted-foreground mb-6">
+            {otherAccount
+              ? 'Your password is saved. A different account is now signed in on this computer, so sign out of it before you sign in.'
+              : 'Your password has been updated successfully.'}
+          </p>
           <Link to="/sign-in" className="text-primary hover:underline font-medium">
             &larr; Sign in with new password
           </Link>
@@ -115,8 +120,14 @@ const ResetPasswordPage = ({ newAccount = false }: ResetPasswordPageProps) => {
     setLoading(true);
     try {
       await setVerifiedPassword(token, password);
-      if (newAccount) navigate(getSignInReturnTo(searchParams), { replace: true });
-      else setSuccess(true);
+      // Another tab may have signed someone else in: never carry her into their account.
+      const { data } = await supabase.auth.getSession();
+      const stillHers = data.session?.user.id === confirmedUserId;
+      if (newAccount && stillHers) navigate(getSignInReturnTo(searchParams), { replace: true });
+      else {
+        setOtherAccount(data.session !== null && !stillHers);
+        setSuccess(true);
+      }
     } catch (err) {
       setError(friendlyAuthError(err, 'changePassword'));
     } finally {

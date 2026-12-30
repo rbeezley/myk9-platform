@@ -114,6 +114,7 @@ describe('ResetPasswordPage', () => {
     await user.type(screen.getByLabelText('Confirm password'), 'different123');
     await user.click(screen.getByRole('button', { name: 'Update Password' }));
     expect(await screen.findByText('Passwords do not match.')).toBeVisible();
+    expect(screen.getByLabelText('Confirm password')).toHaveAttribute('aria-invalid', 'true');
     expect(mockSetPassword).not.toHaveBeenCalled();
   });
 
@@ -127,6 +128,7 @@ describe('ResetPasswordPage', () => {
     expect(field).toHaveAttribute('aria-invalid', 'true');
     expect(field).toHaveAttribute('aria-describedby', 'new-password-error');
     expect(field).toHaveFocus();
+    expect(screen.queryByText(/must be at least 8 characters\./i)).not.toBeInTheDocument();
     expect(mockSetPassword).not.toHaveBeenCalled();
 
     await user.type(field, 'password123');
@@ -167,6 +169,18 @@ describe('ResetPasswordPage', () => {
 
       expect(mockSetPassword).toHaveBeenCalledWith('u1-token', 'a-long-password');
       await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('/shows/1', { replace: true }));
+    });
+
+    // Someone else signed in while she typed: do not drop her into their account.
+    it('does not continue into the app when another account is now signed in', async () => {
+      const user = userEvent.setup();
+      open();
+      await user.type(await screen.findByLabelText('Password'), 'a-long-password');
+      mockGetSession.mockResolvedValue(sessionOf('u2'));
+      await user.click(screen.getByRole('button', { name: 'Save password' }));
+
+      expect(await screen.findByText(/a different account is now signed in/i)).toBeVisible();
+      expect(mockNavigate).not.toHaveBeenCalled();
     });
 
     it('keeps the password rules on screen and lets her read back what she typed', async () => {

@@ -88,4 +88,10 @@ describe('classDataToReplicatedClass', () => {
     expect(result.level).toBeUndefined();
     expect(classToSupabaseRow(result).level).toBeNull();
   });
+
+  // A copy already on a device with a blank level syncs as no level too.
+  it('syncs a blank level as NULL', () => {
+    const stored = { ...classDataToReplicatedClass(baseClassData), level: '' };
+    expect(classToSupabaseRow(stored).level).toBeNull();
+  });
 });

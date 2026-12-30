@@ -64,7 +64,7 @@ A judge still sets the judge number on their own existing rows through
 every row they did not add that way, or the save is refused.
 
 Sources: the
-[rule's migration](../../supabase/migrations/20261229234700_myk9_3763_judge_qualification_ownership.sql)
+[rule's migration](../../supabase/migrations/20261230003700_myk9_3763_judge_qualification_ownership.sql)
 and the [behavioral SQL contract](../../supabase/tests/judge_qualification_rpc_authorization_test.sql).
 
 ## Post-fall

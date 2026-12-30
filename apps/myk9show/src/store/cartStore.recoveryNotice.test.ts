@@ -17,6 +17,7 @@ interface EntryRow {
   dog_id: string;
   class_id: string;
   payment_status: string;
+  entry_status: string;
 }
 interface ItemRow {
   id: string;
@@ -185,7 +186,13 @@ const RETRY_MESSAGE =
   'We could not check the entries in your payment link. Please restart the app to try again.';
 
 function entry(id: string, payment_status = 'pending'): EntryRow {
-  return { id, dog_id: 'dog-1', class_id: `class-${id}`, payment_status };
+  return {
+    id,
+    dog_id: 'dog-1',
+    class_id: `class-${id}`,
+    payment_status,
+    entry_status: 'confirmed',
+  };
 }
 function line(entryId: string): ItemRow {
   return {

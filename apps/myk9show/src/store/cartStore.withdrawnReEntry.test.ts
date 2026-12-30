@@ -155,4 +155,34 @@ describe('withdrawn re-entry in the cart (MYK9-982)', () => {
     expect(cart?.items.map(item => item.id)).toEqual(['item-withdrawn', 'item-open']);
     expect(useCartStore.getState().droppedClosedClassItems).toEqual([]);
   });
+
+  // A named line never borrows a neighbour's payment (MYK9-3749).
+  it.each([
+    ['withdrawn', 'pending', 'Withdrawn from this class'],
+    ['scratched', 'pending', 'Withdrawn from this class'],
+    ['confirmed', 'paid', 'Already entered'],
+    ['not_accepted', 'pending', 'This entry is no longer awaiting payment'],
+    ['promotion-expired', 'pending', 'This entry is no longer awaiting payment'],
+  ])(
+    'drops a named %s / %s line although another entry awaits payment',
+    async (status, payment, reason) => {
+      seed([
+        entryRow({ id: 'entry-named', entry_status: status, payment_status: payment }),
+        entryRow({ id: 'entry-other', entry_status: 'confirmed', payment_status: 'pending' }),
+      ]);
+      holder.db.items[0]!.entry_id = 'entry-named';
+      await useCartStore.getState().loadActiveCart('exhibitor-1');
+      expect(useCartStore.getState().droppedClosedClassItems.map(i => i.reason)).toEqual([reason]);
+    }
+  );
+
+  it('drops a named line whose entry is gone', async () => {
+    seed([]);
+    holder.db.items[0]!.entry_id = 'entry-deleted';
+    const cart = await useCartStore.getState().loadActiveCart('exhibitor-1');
+    expect(cart?.items.map(item => item.id)).toEqual(['item-open']);
+    expect(useCartStore.getState().droppedClosedClassItems.map(i => i.reason)).toEqual([
+      'This entry is no longer awaiting payment',
+    ]);
+  });
 });

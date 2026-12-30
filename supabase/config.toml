@@ -42,7 +42,11 @@ enable_confirmations = true
 # "Secure password change" (security_update_password_require_reauthentication).
 secure_password_change = true
 
-# Production sends this link from the send-auth-email hook; the local stack has no hook.
+# Production sends these links from the send-auth-email hook; the local stack has no hook.
 [auth.email.template.confirmation]
 subject = "Confirm your myK9Show email"
 content_path = "./supabase/templates/confirmation.html"
+
+[auth.email.template.recovery]
+subject = "Reset your myK9Show password"
+content_path = "./supabase/templates/recovery.html"

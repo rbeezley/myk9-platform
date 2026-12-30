@@ -42,6 +42,9 @@ vi.mock('react-router-dom', async () => {
   return { ...actual, useNavigate: () => mockNavigate };
 });
 
+// Where the callback page sends a verified link.
+const fromEmailLink = { pathname: '/reset-password', state: { confirmedUserId: 'u1' } };
+
 describe('ResetPasswordPage', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -51,7 +54,7 @@ describe('ResetPasswordPage', () => {
   it('shows expired message when no active session', async () => {
     mockGetSession.mockResolvedValue({ data: { session: null } });
     render(
-      <MemoryRouter>
+      <MemoryRouter initialEntries={[fromEmailLink]}>
         <ResetPasswordPage />
       </MemoryRouter>
     );
@@ -61,7 +64,7 @@ describe('ResetPasswordPage', () => {
   it('shows password form when session exists', async () => {
     mockGetSession.mockResolvedValue(recoverySession);
     render(
-      <MemoryRouter>
+      <MemoryRouter initialEntries={[fromEmailLink]}>
         <ResetPasswordPage />
       </MemoryRouter>
     );
@@ -71,7 +74,7 @@ describe('ResetPasswordPage', () => {
   it('validates passwords match', async () => {
     mockGetSession.mockResolvedValue(recoverySession);
     render(
-      <MemoryRouter>
+      <MemoryRouter initialEntries={[fromEmailLink]}>
         <ResetPasswordPage />
       </MemoryRouter>
     );
@@ -90,7 +93,7 @@ describe('ResetPasswordPage', () => {
   it('puts a callout under the new password when it is too short, focused', async () => {
     mockGetSession.mockResolvedValue(recoverySession);
     render(
-      <MemoryRouter>
+      <MemoryRouter initialEntries={[fromEmailLink]}>
         <ResetPasswordPage />
       </MemoryRouter>
     );
@@ -117,7 +120,7 @@ describe('ResetPasswordPage', () => {
     mockGetSession.mockResolvedValue(recoverySession);
     mockUpdateUser.mockResolvedValue({ error: null });
     render(
-      <MemoryRouter>
+      <MemoryRouter initialEntries={[fromEmailLink]}>
         <ResetPasswordPage />
       </MemoryRouter>
     );
@@ -136,7 +139,7 @@ describe('ResetPasswordPage', () => {
 
   async function submitNewPassword() {
     render(
-      <MemoryRouter>
+      <MemoryRouter initialEntries={[fromEmailLink]}>
         <ResetPasswordPage />
       </MemoryRouter>
     );
@@ -148,14 +151,34 @@ describe('ResetPasswordPage', () => {
     return user;
   }
 
-  it('an old signed-in session must confirm first: nothing changes without it', async () => {
+  // MYK9-1208: an older session changes nothing. It is sent for a new link instead.
+  it('an old signed-in session cannot change the password here', async () => {
     mockGetSession.mockResolvedValue({
       data: { session: { access_token: testJwt('u1', 7_200, 'old'), user: { id: 'u1' } } },
     });
-    await submitNewPassword();
+    render(
+      <MemoryRouter initialEntries={[fromEmailLink]}>
+        <ResetPasswordPage />
+      </MemoryRouter>
+    );
 
-    expect(await screen.findByText(/your password was not changed/i)).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: 'Request new reset link' })).toBeVisible();
+    expect(screen.queryByLabelText(/new password/i)).not.toBeInTheDocument();
     expect(mockUpdateUser).not.toHaveBeenCalled();
+  });
+
+  // A reload after someone else confirmed on this computer must not adopt their account.
+  it('refuses to open for an account the reset link did not verify', async () => {
+    mockGetSession.mockResolvedValue(recoverySession);
+    render(
+      <MemoryRouter
+        initialEntries={[{ pathname: '/reset-password', state: { confirmedUserId: 'other' } }]}
+      >
+        <ResetPasswordPage />
+      </MemoryRouter>
+    );
+
+    expect(await screen.findByRole('link', { name: 'Request new reset link' })).toBeVisible();
   });
 
   it('when GoTrue asks for the emailed code, shows a code field and sends it as the nonce', async () => {
@@ -221,6 +244,7 @@ describe('ResetPasswordPage', () => {
       expect(password).toHaveAttribute('autocomplete', 'new-password');
       expect(password).toHaveAttribute('minlength', '8');
       expect(screen.getByText('At least 8 characters')).toBeVisible();
+      expect(password).toHaveAccessibleDescription('At least 8 characters');
 
       await user.type(password, 'abc');
       expect(password).toHaveAttribute('type', 'password');

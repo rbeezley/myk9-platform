@@ -1,7 +1,7 @@
 import type { Session } from '@supabase/supabase-js';
 import { PasswordChangeError } from '@/features/step-up/passwordChange';
 import { friendlyAuthError, MIN_PASSWORD_LENGTH, PASSWORD_TOO_SHORT } from '@/lib/authErrorCopy';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { Lock, CheckCircle, AlertTriangle, Eye, EyeOff } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
@@ -11,20 +11,19 @@ import { PasswordNonceField } from '@/features/step-up/PasswordNonceField';
 import { isFreshRecoverySession } from '@/features/step-up/stepUpToken';
 import { getSignInReturnTo } from './SignInPage.helpers';
 
-const ACCOUNT_CHANGED =
-  'A different account is now signed in here, so nothing was changed. Open your email link again.';
-
 /**
- * A new account has no password to step up with, so both on opening and on saving, the
- * session must be the verified account's and still fresh from its email.
+ * Asked on opening and again on saving: the session must be the verified account's and
+ * still fresh from its email. Anything else needs a new link.
  */
-function mayChooseFirstPassword(session: Session | null, confirmedUserId: string | undefined) {
+function mayChoosePassword(session: Session | null, confirmedUserId: string | undefined) {
   return (
     confirmedUserId !== undefined &&
     session?.user.id === confirmedUserId &&
     isFreshRecoverySession(session.access_token)
   );
 }
+
+const PASSWORD_RULE_ID = 'password-rule';
 
 interface ResetPasswordPageProps {
   /** `/set-password`: a just-confirmed sign-up choosing its first password (MYK9-3770). */
@@ -34,8 +33,8 @@ interface ResetPasswordPageProps {
 const ResetPasswordPage = ({ newAccount = false }: ResetPasswordPageProps) => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  // `/set-password` belongs to the account the email link just verified, named by the
-  // callback page. It is never "whoever is signed in": another tab can swap that.
+  // The page belongs to the account the emailed link just verified, named by the callback
+  // page. It is never "whoever is signed in": another tab can swap that.
   const confirmedUserId = (useLocation().state as { confirmedUserId?: string } | null)
     ?.confirmedUserId;
   const [password, setPassword] = useState('');
@@ -46,8 +45,6 @@ const ResetPasswordPage = ({ newAccount = false }: ResetPasswordPageProps) => {
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [sessionValid, setSessionValid] = useState<boolean | null>(null);
-  // `/reset-password`: the account signed in when the form opened.
-  const openedFor = useRef<string | undefined>(undefined);
   // MYK9-1208: step-up first, but a fresh recovery-link session already proves it is you.
   const passwordChange = usePasswordChange({ acceptRecoverySession: true });
   const errors: Record<string, string> = {};
@@ -58,12 +55,9 @@ const ResetPasswordPage = ({ newAccount = false }: ResetPasswordPageProps) => {
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data: { session } }) => {
-      openedFor.current = session?.user.id;
-      setSessionValid(
-        newAccount ? mayChooseFirstPassword(session, confirmedUserId) : Boolean(session)
-      );
+      setSessionValid(mayChoosePassword(session, confirmedUserId));
     });
-  }, [newAccount, confirmedUserId]);
+  }, [confirmedUserId]);
 
   if (sessionValid === null) {
     return (
@@ -124,12 +118,8 @@ const ResetPasswordPage = ({ newAccount = false }: ResetPasswordPageProps) => {
     setLoading(true);
     try {
       const { data } = await supabase.auth.getSession();
-      if (newAccount && !mayChooseFirstPassword(data.session, confirmedUserId)) {
+      if (!mayChoosePassword(data.session, confirmedUserId)) {
         setSessionValid(false);
-        return;
-      }
-      if (!newAccount && data.session?.user.id !== openedFor.current) {
-        setError(ACCOUNT_CHANGED);
         return;
       }
       await passwordChange.submit(password);
@@ -181,7 +171,11 @@ const ResetPasswordPage = ({ newAccount = false }: ResetPasswordPageProps) => {
                 required
                 minLength={MIN_PASSWORD_LENGTH}
                 autoComplete="new-password"
-                {...fieldErrorControlProps('new-password', shown['new-password'])}
+                {...fieldErrorControlProps(
+                  'new-password',
+                  shown['new-password'],
+                  newAccount ? PASSWORD_RULE_ID : undefined
+                )}
               />
               <button
                 type="button"
@@ -195,7 +189,7 @@ const ResetPasswordPage = ({ newAccount = false }: ResetPasswordPageProps) => {
             </div>
             <FieldError field="new-password" message={shown['new-password']} />
             {newAccount && (
-              <p className="mt-1 text-sm text-foreground">
+              <p id={PASSWORD_RULE_ID} className="mt-1 text-sm text-foreground">
                 At least {MIN_PASSWORD_LENGTH} characters
               </p>
             )}

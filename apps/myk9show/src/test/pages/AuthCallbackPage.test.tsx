@@ -75,10 +75,13 @@ describe('AuthCallbackPage', () => {
     });
 
     it('redirects to reset-password on successful recovery verification', async () => {
-      mockVerifyOtp.mockResolvedValue({ data: { user: {} }, error: null });
+      mockVerifyOtp.mockResolvedValue({ data: { user: { id: 'u1' } }, error: null });
       renderWithRouter('?token_hash=abc&type=recovery');
       await waitFor(() =>
-        expect(mockNavigate).toHaveBeenCalledWith('/reset-password', { replace: true })
+        expect(mockNavigate).toHaveBeenCalledWith('/reset-password', {
+          replace: true,
+          state: { confirmedUserId: 'u1' },
+        })
       );
     });
 
@@ -88,10 +91,13 @@ describe('AuthCallbackPage', () => {
       // default target would sign them in once and strand them after that
       // session expired — while the invitation email told them to choose a
       // password. A returnTo is supplied here to prove it does NOT win.
-      mockVerifyOtp.mockResolvedValue({ data: { user: {} }, error: null });
+      mockVerifyOtp.mockResolvedValue({ data: { user: { id: 'u1' } }, error: null });
       renderWithRouter('?token_hash=abc&type=invite&returnTo=%2Fadmin%2Fusers');
       await waitFor(() =>
-        expect(mockNavigate).toHaveBeenCalledWith('/reset-password', { replace: true })
+        expect(mockNavigate).toHaveBeenCalledWith('/reset-password', {
+          replace: true,
+          state: { confirmedUserId: 'u1' },
+        })
       );
     });
 

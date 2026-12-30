@@ -73,13 +73,12 @@ const AuthCallbackPage = () => {
         // redirectTarget would sign them in once and strand them — they could
         // never sign in again after that session expired, despite the
         // invitation email telling them to choose a password.
+        // The password screens act only for the account this link verified.
+        const state = { confirmedUserId: data.user?.id };
         if (params.type === 'recovery' || params.type === 'invite') {
-          navigate('/reset-password', { replace: true });
+          navigate('/reset-password', { replace: true, state });
         } else if (params.type === 'signup') {
-          navigate(setPasswordPath, {
-            replace: true,
-            state: { confirmedUserId: data.user?.id },
-          });
+          navigate(setPasswordPath, { replace: true, state });
         } else {
           navigate(redirectTarget, { replace: true });
         }

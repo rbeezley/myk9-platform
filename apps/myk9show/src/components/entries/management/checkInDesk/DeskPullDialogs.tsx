@@ -26,7 +26,11 @@ export function DeskPullDialogs({ pull }: { pull: ReturnType<typeof useDeskPull>
             if (!open) pull.cancel();
           }}
           title={`Put ${pull.unpullRow.dogName} back in ${pull.unpullRow.className}?`}
-          description={`The pull is undone, ${pull.unpullRow.dogName} is entered again, and the check-in goes back to what it was before the pull.`}
+          description={
+            pull.unpullRow.sourceEntry?.isScored
+              ? `The pull is undone and the score is kept. ${pull.unpullRow.dogName} gets any ribbon it earned.`
+              : `The pull is undone, ${pull.unpullRow.dogName} is entered again, and the check-in goes back to what it was before the pull.`
+          }
           confirmLabel="Put back"
           onConfirm={() => void pull.confirmUnpull()}
         />

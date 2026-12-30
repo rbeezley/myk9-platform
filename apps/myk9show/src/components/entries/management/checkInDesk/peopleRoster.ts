@@ -69,9 +69,9 @@ export interface PeopleRosterClassRow {
   isToday: boolean;
   /** Why a locked row is locked, when its badge does not already say. */
   lockedReason: string | null;
-  /** A real Pull the desk may put back, on any day (MYK9-2038): unscored, no refund issued or decided. */
+  /** A Pull (or a scored dog's flag) the desk may put back, on any day (MYK9-2038, MYK9-3790). */
   deskCanUnpull: boolean;
-  /** Why a real Pull cannot be put back (scored, refund decided); null when offered or no Pull. */
+  /** Why a real Pull cannot be put back (refund decided); null when offered or no Pull. */
   putBackReason: string | null;
   sourceEntry: EntryManagementEntry;
   sourceClass: EntryClass;

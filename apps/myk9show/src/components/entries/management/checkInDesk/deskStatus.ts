@@ -71,23 +71,25 @@ export function statusBeforeLatestPull(
 /** Why a real Pull cannot be put back, in the words a secretary reads (MYK9-2038). */
 export const PUT_BACK_SETTLED_REASON =
   'A refund was issued or decided, so this pull is not put back here. See Entries.';
-export const PUT_BACK_SCORED_REASON = 'This dog has a score, so it cannot be put back.';
 export const PUT_BACK_OFFLINE_REASON = 'Put back needs a connection.';
 
 /**
  * The one rule both desks read (owner, MYK9-2038, replacing MYK9-1749's today-only rule): a real
- * Pull (pulled and scratched) is put back on ANY day, while the run is unscored and no refund has
- * been issued or decided. `blockedReason` says why a real Pull is locked; it is null otherwise.
+ * Pull (pulled and scratched) is put back on ANY day, while no refund has been issued or decided.
+ * A scored dog is put back too (owner, MYK9-3790): that is what releases its held ribbon, so a
+ * scored dog that is only flagged pulled is offered Put back as well. `blockedReason` says why a
+ * real Pull is locked; it is null otherwise.
  */
 export function deskUnpullState(
   entry: EntryManagementEntry,
   cls: EntryClass
 ): { canUnpull: boolean; settled: boolean; blockedReason: string | null } {
-  const realPull =
-    (cls.checkInStatus ?? 'no-status') === 'pulled' && entry.entryStatus === EntryStatus.SCRATCHED;
-  if (!realPull) return { canUnpull: false, settled: false, blockedReason: null };
-  if (entry.isScored) {
-    return { canUnpull: false, settled: false, blockedReason: PUT_BACK_SCORED_REASON };
+  const pulled = (cls.checkInStatus ?? 'no-status') === 'pulled';
+  const realPull = pulled && entry.entryStatus === EntryStatus.SCRATCHED;
+  if (!realPull) {
+    const scoredFlag =
+      pulled && entry.isScored === true && entry.entryStatus === EntryStatus.ACCEPTED;
+    return { canUnpull: scoredFlag, settled: false, blockedReason: null };
   }
   const settled = pullRefundSettled(entry);
   return {

@@ -3,7 +3,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   PUT_BACK_OFFLINE_REASON,
-  PUT_BACK_SCORED_REASON,
   PUT_BACK_SETTLED_REASON,
 } from '@/components/entries/management/checkInDesk/deskStatus';
 import { render } from '@/test/utils/testUtils';
@@ -120,11 +119,22 @@ describe('Show Desk puts a pulled dog back from the class table (MYK9-2038)', ()
   it.each([
     ['a refund was decided', pulledEntry({ refundDecision: 'denied' }), PUT_BACK_SETTLED_REASON],
     ['a refund was issued', pulledEntry({ refundAmount: 25 }), PUT_BACK_SETTLED_REASON],
-    ['the dog has a score', pulledEntry({ isScored: true }), PUT_BACK_SCORED_REASON],
   ])('offers no Put back when %s, and says why', (_, source, reason) => {
     renderTable(source);
     expect(screen.queryByRole('button', { name: /Put Moss back/ })).toBeNull();
     expect(screen.getByText(reason)).toBeInTheDocument();
+  });
+
+  it('puts a scored dog back as completed, which releases its ribbon (MYK9-3790)', async () => {
+    const source = pulledEntry({ isScored: true });
+    const { user } = renderTable(source);
+    await user.click(screen.getByRole('button', { name: 'Put Moss back in this class' }));
+    await user.click(await screen.findByRole('button', { name: 'Put back' }));
+    await waitFor(() =>
+      expect(h.changeSecretaryEntryStatus).toHaveBeenCalledWith(
+        expect.objectContaining({ entry: source, priorCheckInStatus: 'completed' })
+      )
+    );
   });
 
   it('disables Put back offline and says it needs a connection', () => {

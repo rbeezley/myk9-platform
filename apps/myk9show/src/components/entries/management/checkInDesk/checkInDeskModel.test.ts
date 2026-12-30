@@ -11,7 +11,6 @@ import {
 import type { PeopleRosterClassInfo } from './peopleRoster';
 import {
   PUT_BACK_OFFLINE_REASON,
-  PUT_BACK_SCORED_REASON,
   PUT_BACK_SETTLED_REASON,
   deskPutBackReason,
   statusBeforeLatestPull,
@@ -140,11 +139,16 @@ describe('deskCanUnpull (MYK9-1749, any day per MYK9-2038)', () => {
     expect(row!.statusLabel).toBe('Pulled · refund decided, see Entries');
   });
 
-  it('never offers it for a flag-only pull or a scored run, and says why for a scored one', () => {
+  it('never offers it for an unscored flag-only pull', () => {
     expect(rowsOf([entry('e1', 'class-1', 'pulled')])[0]!.deskCanUnpull).toBe(false);
-    const scored = rowsOf([pulled({ isScored: true })])[0]!;
-    expect(scored.deskCanUnpull).toBe(false);
-    expect(scored.putBackReason).toBe(PUT_BACK_SCORED_REASON);
+  });
+
+  it('offers it for a scored dog, pulled or only flagged (MYK9-3790)', () => {
+    const real = rowsOf([pulled({ isScored: true })])[0]!;
+    expect(real.deskCanUnpull).toBe(true);
+    expect(real.putBackReason).toBeNull();
+    const flagged = rowsOf([{ ...entry('e1', 'class-1', 'pulled'), isScored: true }])[0]!;
+    expect(flagged.deskCanUnpull).toBe(true);
   });
 
   // Owner decision 2026-11-14 (MYK9-2038): Put back is not limited to the trial's day.

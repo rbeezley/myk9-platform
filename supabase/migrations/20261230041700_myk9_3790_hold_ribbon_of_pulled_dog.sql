@@ -121,6 +121,67 @@ $$;
 REVOKE ALL ON FUNCTION public.recalculate_class_placements(uuid[], boolean) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.recalculate_class_placements(uuid[], boolean) TO service_role;
 
+-- MYK9-3790: a manager may now clear the flag on a SCORED dog too: that is what
+-- releases its held ribbon. A scored dog comes back `completed`, whatever the
+-- flag overwrote. Otherwise 20261107224700.
+CREATE OR REPLACE FUNCTION public.clear_flagged_pull(p_entry_id uuid)
+RETURNS text
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  v_club_id uuid;
+  v_status text;
+BEGIN
+  SELECT s.club_id
+    INTO v_club_id
+    FROM public.entries e
+    JOIN public.shows s ON s.id = e.show_id
+   WHERE e.id = p_entry_id;
+
+  IF v_club_id IS NULL
+     OR NOT (
+       public.is_site_admin()
+       OR public.is_trial_secretary(v_club_id)
+       OR public.is_club_admin(v_club_id)
+     ) THEN
+    RAISE EXCEPTION 'Not authorized to clear a pull on entry %', p_entry_id
+      USING errcode = '42501';
+  END IF;
+
+  UPDATE public.entries e
+     SET check_in_status = CASE
+           WHEN e.is_scored THEN 'completed'
+           WHEN e.check_in_status_before_pull IN ('at-gate', 'come-to-gate', 'in-ring')
+             THEN 'checked-in'
+           WHEN e.check_in_status_before_pull IS NULL
+             OR e.check_in_status_before_pull = 'pulled'
+             THEN 'no-status'
+           ELSE e.check_in_status_before_pull
+         END,
+         updated_at = now()
+   WHERE e.id = p_entry_id
+     AND e.check_in_status = 'pulled'
+     AND e.entry_status IS DISTINCT FROM 'scratched'
+     AND e.deleted_at IS NULL
+  RETURNING e.check_in_status INTO v_status;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Entry % is no longer flagged pulled', p_entry_id
+      USING errcode = 'P0001';
+  END IF;
+
+  RETURN v_status;
+END;
+$$;
+
+COMMENT ON FUNCTION public.clear_flagged_pull(uuid) IS
+  'MYK9-1753: a show manager clears a still-entered pulled flag back to the check-in it overwrote (ring states as checked-in; nothing remembered = no-status; a scored dog = completed, MYK9-3790). Returns the restored status.';
+
+REVOKE ALL ON FUNCTION public.clear_flagged_pull(uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.clear_flagged_pull(uuid) TO authenticated;
+
 -- Rows placed before this rule: exactly what the next recalculation would write.
 UPDATE public.entries
    SET final_placement = NULL

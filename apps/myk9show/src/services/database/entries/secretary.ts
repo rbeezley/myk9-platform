@@ -13,7 +13,7 @@ import {
 import { getReplicatedSecretaryEntriesForShow } from './secretaryReadReplication';
 import type { EntryStatus } from '@/types/entry-lifecycle';
 import type { PendingEntry, SecretaryStatusEntrySeed } from './secretaryTypes';
-import { markSupersededOffers } from '@/features/_shared/supersededOffer';
+import { expiredOfferDogIds, markSupersededOffers } from '@/services/entryDisplay/supersededOffer';
 import { readAllEntryPages, type KeysetPageQuery } from './entryPagedRead';
 import { postgrestGetSecretaryEntriesForShow } from './secretaryPostgrest';
 import type { EntryStatusCheckInContext } from './statusCheckIn';
@@ -83,14 +83,8 @@ export const getPendingEntries = async (showIdFilter?: string): Promise<PendingE
  * Every entry that could have replaced an expired offer in `rows`. Read apart because the pending
  * read leaves out accepted entries, which are the usual replacement.
  */
-async function readOfferSiblings(rows: { entry_status: unknown; dog_id: string | null }[]) {
-  const dogIds = [
-    ...new Set(
-      rows.flatMap(row =>
-        row.entry_status === 'promotion-expired' && row.dog_id ? [row.dog_id] : []
-      )
-    ),
-  ];
+async function readOfferSiblings(rows: Parameters<typeof expiredOfferDogIds>[0]) {
+  const dogIds = expiredOfferDogIds(rows);
   if (dogIds.length === 0) return [];
   const siblings = await readAllEntryPages(
     () =>

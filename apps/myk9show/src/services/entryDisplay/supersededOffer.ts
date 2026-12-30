@@ -30,6 +30,19 @@ const pairOf = (row: OfferRow) =>
 
 const createdMs = (row: OfferRow) => Date.parse(row.created_at ?? '');
 
+/** The dogs with an expired offer in `rows`, for a caller that has to read the other entries. */
+export function expiredOfferDogIds(
+  rows: readonly { entry_status?: unknown; dog_id?: string | null | undefined }[]
+): string[] {
+  return [
+    ...new Set(
+      rows.flatMap(row =>
+        row.entry_status === 'promotion-expired' && row.dog_id ? [row.dog_id] : []
+      )
+    ),
+  ];
+}
+
 /** Another row replaced `offer`: it holds the class now, or was made after the offer. */
 function replaces(other: OfferRow, offer: OfferRow): boolean {
   if (other.id === offer.id || other.deleted_at) return false;

@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 
-import { markSupersededOffers, type OfferRows } from '@/features/_shared/supersededOffer';
+import { markSupersededOffers, type OfferRows } from '@/services/entryDisplay/supersededOffer';
 import { buildClassEntryBreakdowns } from '@/features/entry-operations/classEntryBreakdown';
 import { useShowClassRows } from '@/hooks/queries/useShowClassRows';
 import { getEntriesByShowFromReplication } from '@/services/database/entries';

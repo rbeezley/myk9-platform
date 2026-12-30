@@ -129,6 +129,33 @@ describe('reconcileEntryPaymentUpdateOutcome', () => {
  * These fixtures under-collect so the cap binds, which is the only place a
  * dropped floor or flat component would change the number.
  */
+describe('entries their form already holds the money for (MYK9-3758)', () => {
+  it('queues their fees for refund and keeps the paid one', () => {
+    const result = reconcileEntryPaymentUpdateOutcome({
+      plannedPatchIds: ['a'],
+      updatedEntryIds: ['a'],
+      rereadNoOpEntries: [],
+      initialMissingEntryIds: [],
+      initialInactiveEntryIds: [],
+      initialAlreadyPaidEntryIds: [],
+      initialSameIntentPaidEntryIds: [],
+      overDueEntryIds: ['b', 'c'],
+      paymentIntentId: 'pi_123',
+      sessionAmountTotalCents: 9630,
+      platformFeeRates: { percent: 7, flatCents: 0, minCents: 0 },
+      entryFeesById: new Map(['a', 'b', 'c'].map(id => [id, 3000])),
+    });
+
+    expect(result.paidEntryIds).toEqual(['a']);
+    expect(result.invalidEntryIds).toEqual(['b', 'c']);
+    expect(result.refundDecision).toEqual({
+      action: 'refund',
+      amountCents: 6000,
+      reason: 'partial_invalid_entries',
+    });
+  });
+});
+
 describe('reconcileEntryPaymentUpdateOutcome forwards the STAMPED rates into the cap', () => {
   const withdrawnNoOp = {
     id: 'withdrawn',

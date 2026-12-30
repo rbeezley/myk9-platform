@@ -442,3 +442,77 @@ describe('stripe-payment-link unexpected errors (MYK9-2448, MP-20)', () => {
     });
   });
 });
+
+// MYK9-3758: money already held on the entry form is never charged again.
+describe('stripe-payment-link charges only what the entry form still owes (MYK9-3758)', () => {
+  const FORM_ID = '55555555-5555-4555-8555-555555555555';
+  const SIBLING_ID = '66666666-6666-4666-8666-666666666666';
+  const THIRD_ID = '77777777-7777-4777-8777-777777777777';
+
+  /** Three $30 classes on one form ($90), all still reading `pending`. */
+  function threeClassForm(form: Record<string, unknown>) {
+    const priced = (h.tableResults.get('entries')!().data as Record<string, unknown>[])[0];
+    const entries = [ENTRY_ID, SIBLING_ID, THIRD_ID].map(id => ({
+      ...priced,
+      id,
+      registration_id: FORM_ID,
+      moved_from_entry_id: null,
+      stripe_payment_intent_id: null,
+      card_paid: false,
+      refund_amount: null,
+      deleted_at: null,
+    }));
+    h.tableResults.set('entries', () => ({ data: entries, error: null }));
+    h.tableResults.set('enrollments', () => ({
+      data: [
+        {
+          id: FORM_ID,
+          total_amount: 9000,
+          paid_amount: 0,
+          refund_amount: null,
+          card_covered_cents: 0,
+          entries,
+          ...form,
+        },
+      ],
+      error: null,
+    }));
+  }
+
+  const allThree = () =>
+    new Request('https://example.supabase.co/functions/v1/stripe-payment-link', {
+      method: 'POST',
+      headers: {
+        origin: ORIGIN,
+        'content-type': 'application/json',
+        Authorization: `Bearer ${SECRETARY_TOKEN}`,
+      },
+      body: JSON.stringify({
+        entry_ids: [ENTRY_ID, SIBLING_ID, THIRD_ID],
+        success_url: `${ORIGIN}/pay/success`,
+        cancel_url: `${ORIGIN}/pay/cancel`,
+      }),
+    });
+
+  it('never charges $90 for a $90 form that already holds $60', async () => {
+    threeClassForm({ paid_amount: 60 });
+
+    const res = await run(allThree());
+
+    expect(h.sessionsCreate).not.toHaveBeenCalled();
+    expect(h.inserts).toEqual([]);
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({
+      error: 'This entry form already has money recorded and owes less than these class fees.',
+    });
+  });
+
+  it('charges the $90 when the form holds nothing (positive control)', async () => {
+    threeClassForm({});
+
+    const res = await run(allThree());
+
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual(expect.objectContaining({ subtotal_cents: 9000 }));
+  });
+});

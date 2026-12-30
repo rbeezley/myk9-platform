@@ -8,6 +8,13 @@
 -- M6 an online wait-list row offered by the secretary uses no held spot; a mailed one does
 -- M7 the secretary's own entry through the exhibitor flow uses no held spot; one she adds does
 --
+-- MYK9-3805 (migration 20261230193700), on a day where only held spots are left:
+-- H1 while online room is left, a mailed dog behind an online dog is not announced
+-- H2 the online dog first in line cannot be offered
+-- H3 the automatic offer tells the secretary about the first mailed dog behind it
+-- H4 the mailed dog can be offered, and uses a held spot
+-- H5 with the judge's day full, a mailed dog is refused and not announced
+--
 -- All fixtures roll back. Run with psql -X -v ON_ERROR_STOP=1 after migrations.
 
 BEGIN;
@@ -80,11 +87,11 @@ VALUES (pg_temp.id('015'), pg_temp.id('101'), pg_temp.id('201'), pg_temp.id('301
 
 INSERT INTO public.dogs (id, name, call_name, breed, status, owner_id)
 SELECT pg_temp.id('4' || lpad(n::text, 2, '0')), 'MYK9-3803 Dog ' || n, 'D' || n, 'Beagle', 'active', pg_temp.id('011')
-FROM generate_series(1, 9) n;
+FROM generate_series(1, 20) n;
 
 INSERT INTO public.dog_registrations (dog_id, organization, registration_number, is_primary)
-SELECT pg_temp.id('4' || lpad(n::text, 2, '0')), 'AKC', 'SR3803000' || n, true
-FROM generate_series(1, 9) n;
+SELECT pg_temp.id('4' || lpad(n::text, 2, '0')), 'AKC', 'SR380300' || lpad(n::text, 2, '0'), true
+FROM generate_series(1, 20) n;
 
 CREATE FUNCTION pg_temp.enter(p_n text) RETURNS void LANGUAGE sql AS $f$
   INSERT INTO public.entries (dog_id, class_id, show_id, trial_id, entry_status, entry_fee, payment_status)
@@ -164,5 +171,77 @@ SELECT pg_temp.expect_eq(
   (SELECT string_agg(e.mail_in_spot::text, ',' ORDER BY e.dog_id) FROM public.entries e
     WHERE e.class_id = pg_temp.id('302')),
   'true,false', 'M7 only the entry the secretary adds uses a held spot');
+
+-- MYK9-3805: a third trial day. Six entries by the exhibitor fill all the online room,
+-- leaving the four held spots.
+INSERT INTO public.trials (id, show_id, name, date, registry_id, trial_type, timezone)
+VALUES (pg_temp.id('203'), pg_temp.id('101'), 'T3', (now() AT TIME ZONE 'UTC')::date + 32, 'AKC', 'Nosework', 'UTC');
+INSERT INTO public.classes (id, trial_id, name, element, level, status, status_source, entry_fee, max_entries, allow_waitlist)
+VALUES (pg_temp.id('303'), pg_temp.id('203'), 'Interior Novice C', 'Interior', 'Novice', 'upcoming', 'manual', 30, 50, true);
+INSERT INTO public.judge_assignments (person_id, show_id, trial_id, class_id, status, confirmed_at)
+VALUES (pg_temp.id('015'), pg_temp.id('101'), pg_temp.id('203'), pg_temp.id('303'), 'confirmed', now());
+
+CREATE FUNCTION pg_temp.enter_t3(p_from int, p_to int) RETURNS void LANGUAGE sql AS $f$
+  INSERT INTO public.entries (dog_id, class_id, show_id, trial_id, entry_status, entry_fee, payment_status)
+  SELECT pg_temp.id('4' || lpad(n::text, 2, '0')), pg_temp.id('303'), pg_temp.id('101'), pg_temp.id('203'),
+         'confirmed', 30, 'pending'
+  FROM generate_series(p_from, p_to) n;
+$f$;
+
+CREATE FUNCTION pg_temp.row_of(p_n text) RETURNS uuid LANGUAGE sql AS $f$
+  SELECT w.id FROM public.waitlist_entries w
+   WHERE w.class_id = pg_temp.id('303') AND w.dog_id = pg_temp.id('4' || p_n)
+$f$;
+
+CREATE FUNCTION pg_temp.offer_refusal(p_n text) RETURNS text LANGUAGE plpgsql AS $f$
+BEGIN
+  PERFORM public.promote_waitlist_entry(pg_temp.row_of(p_n));
+  RETURN 'offered';
+EXCEPTION WHEN raise_exception THEN
+  RETURN SQLERRM;
+END;
+$f$;
+
+CREATE FUNCTION pg_temp.head_notices() RETURNS text LANGUAGE sql AS $f$
+  SELECT count(*)::text FROM private.waitlist_mail_in_head_notices n
+   WHERE n.waitlist_entry_id = pg_temp.row_of('17')
+$f$;
+
+SELECT pg_temp.as_user(pg_temp.id('012'));
+SELECT pg_temp.enter_t3(10, 14);
+
+INSERT INTO public.waitlist_entries (class_id, exhibitor_id, dog_id, position, joined_via)
+SELECT pg_temp.id('303'), ep.id, pg_temp.id('416'), 1, 'online'
+FROM public.exhibitor_profiles ep WHERE ep.auth_user_id = pg_temp.id('012');
+INSERT INTO public.waitlist_entries (class_id, exhibitor_id, dog_id, position, joined_via)
+VALUES (pg_temp.id('303'), NULL, pg_temp.id('417'), 2, 'mail_in');
+
+SELECT pg_temp.expect_eq(public.notify_mail_in_waitlist_head(pg_temp.row_of('17')),
+  'not_eligible', 'H1 the online dog ahead can still take the last online spot');
+
+SELECT pg_temp.enter_t3(15, 15);
+SELECT pg_temp.as_user(pg_temp.id('014'));
+SELECT pg_temp.expect_eq(pg_temp.offer_refusal('16'),
+  'Judge-day capacity is full', 'H2 the online dog cannot take a held spot');
+
+SELECT pg_temp.expect_eq(
+  coalesce(public.promote_waitlist_entry_from_cron(pg_temp.row_of('16'))::text, 'none')
+    || ' ' || pg_temp.head_notices(),
+  'none 1', 'H3 no automatic offer, and the secretary is told about the mailed dog');
+
+-- H5 first, while the mailed dog is still waiting: six entries fill a day limited to six.
+UPDATE public.judge_assignments SET day_capacity_override = 6 WHERE class_id = pg_temp.id('303');
+SELECT pg_temp.expect_eq(
+  pg_temp.offer_refusal('17') || ' ' || public.notify_mail_in_waitlist_head(pg_temp.row_of('17')),
+  'Judge-day capacity is full no_spot', 'H5 a full day has no spot for a mailed dog either');
+UPDATE public.judge_assignments SET day_capacity_override = NULL WHERE class_id = pg_temp.id('303');
+
+SELECT pg_temp.expect_eq(pg_temp.offer_refusal('17'), 'offered', 'H4 the mailed dog is offered');
+SELECT pg_temp.expect_eq(
+  (SELECT e.mail_in_spot::text FROM public.entries e WHERE e.dog_id = pg_temp.id('417'))
+    || ' ' || (SELECT c.available_spots || '/' || c.mail_in_reserved
+                 FROM public.get_judge_day_capacity_live(
+                   pg_temp.id('015'), pg_temp.id('101'), (now() AT TIME ZONE 'UTC')::date + 32) c),
+  'true 0/3', 'H4 and uses a held spot');
 
 ROLLBACK;

@@ -1,0 +1,49 @@
+import { describe, expect, it, vi } from 'vitest';
+import { fireEvent, render, screen } from '@/test/utils/testUtils';
+import { DEFAULT_SESSION_SETTINGS } from '../paper-scoring-types';
+import type { ScoringEntry } from '../types';
+import { EntryPanel } from './EntryPanel';
+
+const scored = {
+  entryId: 'e1',
+  callName: 'Willow',
+  handler: 'Pat Handler',
+  armband: 101,
+  isScored: true,
+  result: { qualification: 'Qualified', time: 42310, faults: 0 },
+} as ScoringEntry;
+
+function renderPanel(onDraftChange: (entry: ScoringEntry | null) => void) {
+  render(
+    <EntryPanel
+      entry={scored}
+      settings={DEFAULT_SESSION_SETTINGS}
+      onSave={vi.fn()}
+      onSaveAndNext={vi.fn()}
+      onClose={vi.fn()}
+      onDraftChange={onDraftChange}
+      isSaving={false}
+    />
+  );
+}
+
+/** MYK9-3833: only something typed keeps a dog that left the class on screen. */
+describe('EntryPanel — unsaved input', () => {
+  it('reports nothing for a saved score that was only looked at', () => {
+    const onDraftChange = vi.fn();
+    renderPanel(onDraftChange);
+    const time = screen.getByLabelText(/search time/i);
+    fireEvent.focus(time);
+    fireEvent.blur(time);
+
+    expect(onDraftChange).not.toHaveBeenCalledWith(scored);
+  });
+
+  it('reports the dog once its time is changed', () => {
+    const onDraftChange = vi.fn();
+    renderPanel(onDraftChange);
+    fireEvent.change(screen.getByLabelText(/search time/i), { target: { value: '5000' } });
+
+    expect(onDraftChange).toHaveBeenLastCalledWith(scored);
+  });
+});

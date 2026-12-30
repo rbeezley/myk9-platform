@@ -31,6 +31,13 @@ export class PulledSinceOpenError extends ScoreRefusedError {
   }
 }
 
+/** MYK9-3833: moved or removed from the class, without being pulled, while its form was open. */
+export class LeftClassError extends ScoreRefusedError {
+  constructor() {
+    super('It left this class after this form opened. Press Cancel, then check the run list.');
+  }
+}
+
 export function scoreStamp(entry: ReplicatedEntry): string {
   const row = entry as unknown as Record<string, unknown>;
   const status = entry.result_status || entry.resultStatus;

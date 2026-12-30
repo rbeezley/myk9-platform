@@ -16,6 +16,7 @@ import {
   type SessionSettings,
 } from '../paper-scoring-types';
 import { formatMsAsMSSCC } from '@/lib/format/searchTime';
+import { useReportDraft } from '../hooks/useReportDraft';
 
 interface EntryPanelProps {
   entry: ScoringEntry;
@@ -29,6 +30,8 @@ interface EntryPanelProps {
   onFormOpen?: ((entryId: string, stamp: string | undefined, pulled?: number) => void) | undefined;
   /** Told when this form is closed or replaced. */
   onFormClose?: (() => void) | undefined;
+  /** Told the dog while the form holds something not saved, else null (MYK9-3833). */
+  onDraftChange?: ((entry: ScoringEntry | null) => void) | undefined;
   /** False when no other dog is left to score, so Save & Next would do nothing. Defaults to true. */
   hasNext?: boolean | undefined;
   isSaving: boolean;
@@ -80,6 +83,20 @@ function showTimeField(result: PaperResult | null, settings: SessionSettings): b
   return settings.timeRecordMode === 'all-runs';
 }
 
+/** Whether the form holds something the entry it shows does not (MYK9-3833). */
+function differsFromSaved(
+  entry: ScoringEntry,
+  settings: SessionSettings,
+  form: { result: PaperResult | null; time: string; faults: number; reason: string }
+): boolean {
+  return (
+    form.result !== initialResultForEntry(entry, settings) ||
+    form.time !== secondsToTimeValue(entry.result?.time) ||
+    form.faults !== (entry.result?.faults ?? 0) ||
+    form.reason !== (entry.result?.reason ?? '')
+  );
+}
+
 export function EntryPanel({
   entry,
   settings,
@@ -89,6 +106,7 @@ export function EntryPanel({
   onClose,
   onFormOpen,
   onFormClose,
+  onDraftChange,
   hasNext = true,
   isSaving,
   timeRule,
@@ -110,6 +128,12 @@ export function EntryPanel({
   );
 
   useEffect(() => () => onFormClose?.(), [onFormClose]);
+
+  useReportDraft(
+    entry,
+    differsFromSaved(entry, settings, { result: selectedResult, time: timeDigits, faults, reason }),
+    onDraftChange
+  );
 
   const handleResultClick = (result: PaperResult) => {
     if (result !== selectedResult) setReason('');

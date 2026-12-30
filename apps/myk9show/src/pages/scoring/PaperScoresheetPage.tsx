@@ -41,6 +41,11 @@ import { useShowManageGate } from '@/pages/ShowDetailsPage.viewer';
 import { getClassBackHref, nextUnscoredAfter } from './paperScoresheetHelpers';
 import { useSaveError } from './hooks/useSaveError';
 import { useDeskMaxTimeGate } from './useDeskMaxTimeGate';
+import { usePaperLiveSync } from './hooks/usePaperLiveSync';
+import { useHeldDraft } from './hooks/useHeldDraft';
+import { useUnsentEntries } from './hooks/useUnsentEntries';
+import { UnsentScoresNote } from './components/UnsentScoresNote';
+import { SaveErrorBanner } from './components/SaveErrorBanner';
 
 export function PaperScoresheetPage() {
   const { classId } = useParams<{ classId: string }>();
@@ -223,11 +228,15 @@ export function PaperScoresheetPage() {
   // MYK9-2700: a judge-set class with no max time asks for it before the first score.
   const maxTimeGate = useDeskMaxTimeGate(classId, breadcrumb.showId, !isLoading && !error);
 
+  usePaperLiveSync(breadcrumb.showId);
+  const { listed, setDraft } = useHeldDraft(entries);
+  const { unsent, unsentIds, hasRefused } = useUnsentEntries(listed);
+
   const userId = user?.id ?? 'anonymous';
-  const scoring = usePaperScoring(entries, userId, { isOneArea, timeRule });
+  const scoring = usePaperScoring(listed, userId, { isOneArea, timeRule });
   const scoringMode = scoring.mode;
   const setScoringMode = scoring.setMode;
-  const sortedEntries = useMemo(() => sortByExhibitorOrder(entries), [entries]);
+  const sortedEntries = useMemo(() => sortByExhibitorOrder(listed), [listed]);
   // The one dog on screen: the card in card mode, the open panel's dog in list
   // mode. Every save and clear writes to exactly this dog (MYK9-1130).
   const onScreenEntryId = scoring.onScreenEntryId;
@@ -267,7 +276,7 @@ export function PaperScoresheetPage() {
   };
 
   // Cancel reopens from the reloaded list.
-  const { saveError, tryWrite, dismiss, closeForm } = useSaveError(entries, () =>
+  const { saveError, tryWrite, dismiss, closeForm } = useSaveError(listed, () =>
     quietReloadRef.current?.()
   );
 
@@ -283,7 +292,7 @@ export function PaperScoresheetPage() {
       ({ stayedPulled } = await scoring.saveEntry(entryId, result, timeDigits, faults, reason));
     });
     if (!saved) return false;
-    const entry = entries.find(e => e.entryId === entryId);
+    const entry = listed.find(e => e.entryId === entryId);
     toast.success(
       stayedPulled && entry
         ? `Saved. ${entry.armband} ${entry.callName} is still pulled, so it gets no ribbon.`
@@ -401,18 +410,9 @@ export function PaperScoresheetPage() {
 
       <SessionToolbar settings={scoring.sessionSettings} onChange={scoring.setSessionSettings} />
 
-      {saveError && (
-        <div
-          role="alert"
-          className="mx-4 mt-2 flex items-center gap-2 rounded-lg bg-destructive px-3 py-2 text-sm font-medium text-destructive-foreground"
-        >
-          <AlertCircle className="h-4 w-4 shrink-0" />
-          <span>{saveError}</span>
-          <button type="button" onClick={dismiss} className="ml-auto underline">
-            Dismiss
-          </button>
-        </div>
-      )}
+      <SaveErrorBanner message={saveError} onDismiss={dismiss} />
+
+      <UnsentScoresNote showId={breadcrumb.showId} unsent={unsent} hasRefused={hasRefused} />
 
       {refreshFailed && (
         <p role="status" className="px-4 pt-2 text-sm text-muted-foreground">
@@ -442,13 +442,15 @@ export function PaperScoresheetPage() {
             )}
             <Button onClick={maxTimeGate.reopen}>Set max time</Button>
           </div>
-        ) : entries.length === 0 ? (
+        ) : listed.length === 0 ? (
           <p className="py-12 text-center text-muted-foreground">
             No dogs are on this class’s run list.
           </p>
         ) : scoring.mode === 'split' ? (
           <SplitPanelView
-            entries={entries}
+            entries={listed}
+            unsentIds={unsentIds}
+            onDraftChange={setDraft}
             settings={scoring.sessionSettings}
             selectedEntryId={onScreenEntryId}
             onSelectEntry={scoring.selectEntry}
@@ -463,7 +465,8 @@ export function PaperScoresheetPage() {
           />
         ) : (
           <SequentialView
-            entries={entries}
+            entries={listed}
+            onDraftChange={setDraft}
             currentIndex={sequentialIndex}
             settings={scoring.sessionSettings}
             onNavigate={index => {

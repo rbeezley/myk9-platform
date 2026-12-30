@@ -18,6 +18,9 @@ interface SplitPanelViewProps {
   onClearResult?: (() => void | Promise<boolean>) | undefined;
   onFormOpen?: ((entryId: string, stamp: string | undefined, pulled?: number) => void) | undefined;
   onFormClose?: (() => void) | undefined;
+  onDraftChange?: ((entry: ScoringEntry | null) => void) | undefined;
+  /** Dogs whose score has not reached the server. */
+  unsentIds?: ReadonlySet<string> | undefined;
   isSaving: boolean;
   timeRule?: DeskTimeRule | undefined;
   sportType?: ScoresheetSportType | null | undefined;
@@ -33,6 +36,8 @@ export function SplitPanelView({
   onClearResult,
   onFormOpen,
   onFormClose,
+  onDraftChange,
+  unsentIds,
   isSaving,
   timeRule,
   sportType,
@@ -50,6 +55,7 @@ export function SplitPanelView({
             entry={entry}
             isActive={entry.entryId === selectedEntryId}
             showPlacement={allEntriesScored}
+            notSent={unsentIds?.has(entry.entryId)}
             onClick={() => onSelectEntry(entry.entryId)}
           />
         ))}
@@ -65,6 +71,7 @@ export function SplitPanelView({
             onClearResult={onClearResult}
             onFormOpen={onFormOpen}
             onFormClose={onFormClose}
+            onDraftChange={onDraftChange}
             onClose={() => onSelectEntry(null)}
             hasNext={nextUnscoredAfter(entries, selectedEntry.entryId) !== null}
             isSaving={isSaving}

@@ -1,6 +1,5 @@
 // Helpers shared by the paid-cart and payment-link paths: withdrawal snapshot,
 // waitlist offers, recovered links and line-item fees (MYK9-2423 split from index.ts).
-import { decideExpiredPromotionClaim } from '../_shared/entryPaymentReconcile.ts';
 import { alertAdmin } from '../_shared/alertAdmin.ts';
 import { loadEntryPaymentLineItemFeesFromStripe } from '../_shared/entryPaymentLineItems.ts';
 import {
@@ -50,103 +49,6 @@ export async function stampWithdrawalSnapshot(entryIds: string[], showId: string
   } catch (e) {
     console.error('withdrawal snapshot stamp threw (non-fatal):', e);
   }
-}
-
-export async function paidExpiredClaimHasReplacementOffer(
-  entryId: string,
-  sessionId: string
-): Promise<boolean> {
-  // Whether this claim may revive is decided in ONE place
-  // (decideExpiredPromotionClaim); this function only reads what it needs.
-  const { data: linkedOffer, error: linkedOfferError } = await supabase
-    .from('waitlist_entries')
-    .select('id, class_id, status, promoted_entry_id')
-    .eq('promoted_entry_id', entryId)
-    .maybeSingle();
-
-  const linkedOfferStatus = linkedOfferError
-    ? 'unreadable'
-    : ((linkedOffer?.status as string | null | undefined) ?? null);
-  const first = decideExpiredPromotionClaim({ linkedOfferStatus, replacementOffer: 'not_checked' });
-
-  if (first === 'unverified') {
-    console.error(
-      `Paid expired waitlist claim ${entryId} has no resolvable waitlist row:`,
-      linkedOfferError
-    );
-    await alertAdmin(
-      'Paid expired waitlist claim could not be verified',
-      `<p>Session <code>${sessionId}</code> paid expired promotion entry
-       <code>${entryId}</code>, but the linked waitlist row could not be loaded.
-       The webhook left the entry unpaid so the charge can be refunded.</p>
-       ${linkedOfferError ? `<pre>${linkedOfferError.message}</pre>` : ''}`,
-      { source: 'stripe-webhook', dedupeKey: `expired-claim-unverified-${entryId}` }
-    );
-    return true;
-  }
-
-  if (first === 'offer_withdrawn') {
-    // MYK9-1001 (owner decision 2026-10-05): the club withdrew this offer, so a
-    // payment that settled late never confirms the entry. It stays
-    // promotion-expired and the charge goes to the refund queue for approval.
-    console.error(`Paid expired waitlist claim ${entryId} is for an offer the club withdrew`);
-    await alertAdmin(
-      'Late payment on a withdrawn waitlist offer',
-      `<p>Session <code>${sessionId}</code> paid promotion entry <code>${entryId}</code>
-       after the club withdrew its waitlist offer. The webhook left the entry
-       unpaid and the charge goes to the refund queue for approval.</p>`,
-      { source: 'stripe-webhook', dedupeKey: `expired-claim-withdrawn-${entryId}` }
-    );
-    return true;
-  }
-
-  const { data: replacementOffer, error: replacementError } = await supabase
-    .from('waitlist_entries')
-    .select('id, promoted_entry_id')
-    .eq('class_id', linkedOffer!.class_id)
-    .eq('status', 'offered')
-    .neq('promoted_entry_id', entryId)
-    .limit(1)
-    .maybeSingle();
-
-  const second = decideExpiredPromotionClaim({
-    linkedOfferStatus,
-    replacementOffer: replacementError ? 'unreadable' : replacementOffer ? 'exists' : 'none',
-  });
-
-  if (second === 'unverified') {
-    console.error(
-      `Could not check replacement waitlist offers before reviving ${entryId}:`,
-      replacementError
-    );
-    await alertAdmin(
-      'Paid expired waitlist claim collision check failed',
-      `<p>Session <code>${sessionId}</code> paid expired promotion entry
-       <code>${entryId}</code>, but checking for a replacement offer failed.
-       The webhook left the entry unpaid so the charge can be refunded.</p>
-       <pre>${replacementError?.message ?? ''}</pre>`,
-      { source: 'stripe-webhook', dedupeKey: `expired-claim-collision-check-failed-${entryId}` }
-    );
-    return true;
-  }
-
-  if (second === 'replacement_offer') {
-    console.error(
-      `Paid expired waitlist claim ${entryId} collided with replacement waitlist offer ${replacementOffer!.id}`
-    );
-    await alertAdmin(
-      'Paid expired waitlist claim collided with a replacement offer',
-      `<p>Session <code>${sessionId}</code> paid expired promotion entry
-       <code>${entryId}</code>, but waitlist offer <code>${replacementOffer!.id}</code>
-       is already active for the same class. The webhook left the expired entry
-       unpaid so the charge can be refunded instead of double-selling the spot.</p>`,
-      { source: 'stripe-webhook', dedupeKey: `expired-claim-collision-${entryId}` }
-    );
-    return true;
-  }
-
-  // Only an explicit 'revive' stamps the entry; anything else leaves it for the refund queue.
-  return second !== 'revive';
 }
 
 /**

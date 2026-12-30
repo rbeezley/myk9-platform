@@ -145,7 +145,7 @@ describe('reconcileEntryPaymentRequest', () => {
     expect(r.patches).toHaveLength(0);
   });
 
-  it('revives a paid waitlist promotion that races the expiry cron latch', () => {
+  it('never revives an expired promotion: its paid claim is an inactive entry (MYK9-3746)', () => {
     const r = reconcileEntryPaymentRequest({
       ...base,
       linkStatus: 'expired',
@@ -154,17 +154,8 @@ describe('reconcileEntryPaymentRequest', () => {
     });
 
     expect(r.action).toBe('apply');
-    expect(r.inactiveEntryIds).toEqual([]);
-    expect(r.patches).toEqual([
-      {
-        id: 'wl',
-        payment_status: 'paid',
-        payment_method: 'online',
-        stripe_payment_intent_id: 'pi_123',
-        entry_status: 'confirmed',
-        allowExpiredPromotionClaim: true,
-      },
-    ]);
+    expect(r.patches).toEqual([]);
+    expect(r.inactiveEntryIds).toEqual(['wl']);
   });
 
   it('skips when the session is not actually paid (async/delayed method) — never marks paid on no money', () => {

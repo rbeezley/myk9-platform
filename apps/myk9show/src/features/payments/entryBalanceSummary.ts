@@ -9,6 +9,15 @@ import { getTrialTimezone } from '@/features/registries';
 import { getEntryWindowTimezone, type EntryWindowTrial } from '@/utils/entryWindowDate';
 import { DEFAULT_SHOW_TIMEZONE, toEntryCloseDay, toEntryCloseTime } from './entryCloseDeadline';
 import { getEntryPaymentPrompt } from './entryPaymentPrompt';
+import { isRecoverableEntryStatus } from './cartEntryStatuses';
+import { isOpenWaitlistOfferEntry } from '@/services/entryDisplay/entryDisplaySelectors';
+import {
+  feeCents,
+  formDueByEntryId,
+  isBalanceEligibleEntry,
+  normalizeOrphanedMoveUpEntries,
+  type FormDueShare,
+} from './formDue';
 // The gate is a PURE predicate, so it is imported from its own module rather
 // than the `entries` barrel: a unit test that mocks the barrel's data-access
 // functions must not thereby stub out the rule that withholds money.
@@ -16,7 +25,7 @@ import {
   isMoneyConfirmed,
   type UserEntriesSource,
 } from '@/services/database/entries/userEntriesRead';
-import { buildMoneyAttribution, withResolvedMoneyRoots } from '@/features/financial/moneyRoot';
+import { withResolvedMoneyRoots } from '@/features/financial/moneyRoot';
 
 export interface EntryBalanceClassSource {
   id: string;
@@ -55,6 +64,16 @@ export interface EntryBalanceSource {
   paymentMethod?: string | null | undefined;
   /** Fee in dollars, matching My Entries' loaded entry model. */
   totalFee: number;
+  /** The entry form (`enrollments` row) this entry is on. */
+  formId?: string | null | undefined;
+  /** What that form still owes; null or absent when this viewer did not place it (MYK9-3760). */
+  formDueCents?: number | null | undefined;
+  /** The online cart would take this row (`cartTakesRow`). Read only for a part-paid form. */
+  cartTakes?: boolean | undefined;
+  /** An open wait-list offer, which My Shows keeps on a card of its own. */
+  isOpenOffer?: boolean | undefined;
+  /** This row's share of a part-paid form's balance (`formDueByEntryId`); absent = its own fee. */
+  formDue?: FormDueShare | undefined;
   deletedAt?: string | null | undefined;
   showDeletedAt?: string | null | undefined;
   movedFromEntryId?: string | null | undefined;
@@ -86,7 +105,8 @@ export interface EntryBalanceShowSummary {
   /** Entry-row ids used to match the balance back to the visible dog/class cards. */
   displayEntryIds?: string[] | undefined;
   entryIds: string[];
-  paymentHref: string;
+  /** Cart link, or null when no set of classes adds up to the balance (pay the secretary). */
+  paymentHref: string | null;
 }
 
 export type EntryBalanceSummaryKind = 'known' | 'unknown';
@@ -155,8 +175,13 @@ export type EntryBalanceRawRow = Record<string, unknown> & {
     entry_close_time?: string | null;
     trials?: EntryWindowTrial[] | null;
   } | null;
+  registration_id?: string | null;
   registration?: {
     payment_status?: string | null;
+    /** `applyFormBalanceRule`: the form's balance, for the person who placed it only. */
+    form_due_cents?: number | null;
+    /** `applyFormBalanceRule`: the viewer placed the form AND owns or co-owns this dog. */
+    payer_owns_dog?: boolean;
   } | null;
   trial?: { timezone?: string | null } | null;
   class?: { trial?: { timezone?: string | null } | null } | null;
@@ -197,6 +222,15 @@ function rowTrialZones(row: EntryBalanceRawRow): string[] | undefined {
   return zone ? [zone] : undefined;
 }
 
+/** The rows `findRecoverableEntries` (cartStore.recovery) returns. */
+function cartTakesRow(row: EntryBalanceRawRow): boolean {
+  return (
+    row.payment_status === 'pending' &&
+    isRecoverableEntryStatus(row.entry_status) &&
+    row.registration?.payer_owns_dog === true
+  );
+}
+
 export function mapEntryRowToBalanceSource(row: EntryBalanceRawRow): EntryBalanceSource {
   const show = row.show;
   // The ORDER's status may not mask this ENTRY's (MYK9-495): `enrollments` is
@@ -231,6 +265,10 @@ export function mapEntryRowToBalanceSource(row: EntryBalanceRawRow): EntryBalanc
     paymentStatus,
     paymentMethod: row.payment_method ?? null,
     totalFee: row.entry_fee ?? 0,
+    cartTakes: cartTakesRow(row),
+    isOpenOffer: isOpenWaitlistOfferEntry(row.entry_status),
+    formId: row.registration_id ?? null,
+    formDueCents: row.registration?.form_due_cents ?? null,
     deletedAt: row.deleted_at ?? null,
     showDeletedAt: show?.deleted_at ?? null,
     movedFromEntryId: row.moved_from_entry_id ?? null,
@@ -263,25 +301,6 @@ function isPastShowEntry(entry: EntryBalanceSource, now: Date): boolean {
 export function isCurrentSummaryEntry(entry: EntryBalanceSource, now: Date): boolean {
   if (isPastShowEntry(entry, now)) return false;
   return isBalanceEligibleEntry(entry);
-}
-
-/**
- * A show date limits the current-entry view, not whether an unpaid balance
- * exists. Past unpaid entries remain debt until they are paid or otherwise
- * settled; dropping them made both exhibitor money surfaces claim "paid in
- * full" after the show ended.
- */
-function isBalanceEligibleEntry(entry: EntryBalanceSource): boolean {
-  return (
-    entry.entryStatus === EntryStatus.ACCEPTED ||
-    entry.entryStatus === EntryStatus.COMPLETED ||
-    entry.entryStatus === EntryStatus.MOVE_UP_REQUESTED ||
-    entry.entryStatus === EntryStatus.PENDING
-  );
-}
-
-function feeCents(feeDollars: number): number {
-  return Math.max(0, Math.round(feeDollars * 100));
 }
 
 function entryIdsForPayment(entry: EntryBalanceSource): string[] {
@@ -322,6 +341,7 @@ export function summarizeEntryBalances(
   ];
 
   const showBalances = new Map<string, Omit<EntryBalanceShowSummary, 'paymentHref'>>();
+  const noCartShowIds = new Set<string>();
   let currentFeesCents = 0;
   let amountDueCents = 0;
   let onlineDueCents = 0;
@@ -342,14 +362,15 @@ export function summarizeEntryBalances(
     });
     if (prompt.kind === 'none') continue;
 
-    amountDueCents += cents;
+    const dueCents = entry.formDue?.dueCents ?? cents;
+    amountDueCents += dueCents;
 
     if (prompt.kind === 'pay-at-show') {
-      payAtShowDueCents += cents;
+      payAtShowDueCents += dueCents;
       continue;
     }
 
-    onlineDueCents += cents;
+    onlineDueCents += dueCents;
     const showId = entry.showId;
     if (!showId) continue;
 
@@ -366,8 +387,8 @@ export function summarizeEntryBalances(
       displayEntryIds: [],
       entryIds: [],
     };
-    existing.amountDueCents += cents;
-    existing.onlineDueCents += cents;
+    existing.amountDueCents += dueCents;
+    existing.onlineDueCents += dueCents;
     // Every row for a show shares one close day, but rows can reach here from
     // paths that resolved the show join and paths that did not. First known
     // day wins so one relation-less row cannot erase a deadline the others
@@ -379,17 +400,23 @@ export function summarizeEntryBalances(
     existing.isPastShow = (existing.isPastShow ?? false) && isPastShowEntry(entry, now);
     existing.displayEntryIds = existing.displayEntryIds ?? [];
     existing.displayEntryIds.push(...entryIdsForDisplay(entry));
-    existing.entryIds.push(...entryIdsForPayment(entry));
+    if (entry.formDue?.noCart) noCartShowIds.add(showId);
+    else if (dueCents > 0) existing.entryIds.push(...entryIdsForPayment(entry));
     showBalances.set(showId, existing);
   }
 
   const onlineShowBalances = [...showBalances.values()]
-    .map(show => ({
-      ...show,
-      displayEntryIds: [...new Set(show.displayEntryIds)],
-      entryIds: [...new Set(show.entryIds)],
-      paymentHref: buildFinishPaymentHref(show.showId, [...new Set(show.entryIds)]),
-    }))
+    // A form whose own money covers its pending classes has nothing to pay.
+    .filter(show => show.onlineDueCents > 0)
+    .map(show => {
+      const entryIds = noCartShowIds.has(show.showId) ? [] : [...new Set(show.entryIds)];
+      return {
+        ...show,
+        displayEntryIds: [...new Set(show.displayEntryIds)],
+        entryIds,
+        paymentHref: entryIds.length > 0 ? buildFinishPaymentHref(show.showId, entryIds) : null,
+      };
+    })
     .sort((a, b) => a.showName.localeCompare(b.showName));
 
   return {
@@ -404,26 +431,6 @@ export function summarizeEntryBalances(
 }
 
 /**
- * A removed move-up destination leaves its source row marked `moved` even
- * though that source is the only remaining money row. Treat that orphan as
- * current so its fee remains visible; valid move-up chains still resolve to
- * the live destination and never enter this set.
- */
-export function normalizeOrphanedMoveUpEntries(
-  entries: EntryBalanceSource[]
-): EntryBalanceSource[] {
-  const orphanedIds = new Set(
-    buildMoneyAttribution(entries.filter(entry => !entry.deletedAt))
-      .unresolved.filter(issue => issue.problem === 'orphaned-supersession')
-      .map(issue => issue.entryId)
-  );
-  if (orphanedIds.size === 0) return entries;
-  return entries.map(entry =>
-    orphanedIds.has(entry.id) ? { ...entry, entryStatus: EntryStatus.ACCEPTED } : entry
-  );
-}
-
-/**
  * The account-level entry point: summarize these rows, or refuse to, from the
  * one rule. Every `getUserEntries` consumer that renders money calls THIS, not
  * `summarizeEntryBalances` — see `isMoneyConfirmed`.
@@ -434,7 +441,11 @@ export function summarizeEntryBalancesFromSource(
   now: Date = new Date()
 ): EntryBalanceSummary {
   if (!isMoneyConfirmed(source)) return UNKNOWN_ENTRY_BALANCE_SUMMARY;
-  const normalizedEntries = normalizeOrphanedMoveUpEntries(entries);
+  const formDues = formDueByEntryId(entries);
+  const normalizedEntries = normalizeOrphanedMoveUpEntries(entries).map(entry => ({
+    ...entry,
+    formDue: formDues.get(entry.id),
+  }));
   const rootedEntries = withResolvedMoneyRoots(
     normalizedEntries,
     (entry, root) => ({

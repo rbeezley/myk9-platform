@@ -402,13 +402,13 @@ describe('a score on a dog pulled or withdrawn while the judge scored it (MYK9-2
 
   it('flags a pulled dog that holds a score, with the score', () => {
     expect(flag({ check_in_status: 'pulled', is_scored: true, result_status: 'qualified' })).toBe(
-      'Scored after being pulled: Q'
+      'Scored after being pulled: Q. Ribbon held.'
     );
   });
 
   it('flags a withdrawn dog that holds a score', () => {
     expect(flag({ entry_status: 'withdrawn', is_scored: true, result_status: 'qualified' })).toBe(
-      'Withdrawn, and holds a score: Q'
+      'Withdrawn, and holds a score: Q. Ribbon held.'
     );
   });
 

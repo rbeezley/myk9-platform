@@ -1,6 +1,6 @@
 /**
  * MYK9-3130: the placement rule, run on the device. This is a port of the server's
- * `recalculate_class_placements` (latest definition 20261114231900), so a laptop with no internet
+ * `recalculate_class_placements` (latest definition 20261230041700), so a laptop with no internet
  * ranks a class the way the server will when it reconnects. The server stays the final word;
  * `supabase/tests/fixtures/placement-rule/cases.json` runs through both and CI fails if they
  * disagree (placementRuleParity.test.ts and supabase/tests/myk9_3130_placement_rule_parity_test.sql).
@@ -16,6 +16,8 @@ export interface PlacementInput {
   status: string | null;
   scored: boolean | null;
   deleted?: boolean;
+  /** Pulled or withdrawn while holding a score (`isRibbonHeld`): ranked, but not placed. */
+  held?: boolean;
   faults: number | null;
   points: number | null;
   /** Seconds. */
@@ -52,6 +54,17 @@ const TIMED_TRIAL_TOKENS: ReadonlySet<string> = new Set([
 export function isTimedTrialType(trialType: string | null | undefined): boolean {
   if (!trialType) return false;
   return TIMED_TRIAL_TOKENS.has(trialType.toLowerCase().replace(/[^a-z0-9]/g, ''));
+}
+
+/**
+ * MYK9-3790: a dog pulled or withdrawn after it was scored keeps its place in the order, so the
+ * dogs behind do not move up, but gets no placement until it is put back.
+ */
+export function isRibbonHeld(
+  checkInStatus: string | null | undefined,
+  entryStatus: string | null | undefined
+): boolean {
+  return checkInStatus === 'pulled' || entryStatus === 'scratched' || entryStatus === 'withdrawn';
 }
 
 /** Last place in the ribbons; a tie within it is settled by a coin flip. */
@@ -107,8 +120,9 @@ function compareRows(a: Keyed, b: Keyed): number {
 
 /**
  * Placements for one class. Every input gets an answer: a dog that is not ranked (absent,
- * excused, not qualified, withdrawn, deleted, a Qualified with no time in a timed class) is
- * `{ placement: null, tie: null }`.
+ * excused, not qualified, deleted, a Qualified with no time in a timed class) is
+ * `{ placement: null, tie: null }`. A `held` dog is ranked and keeps its tie mark, with a null
+ * placement.
  *
  * A tie is dogs with the same points or faults AND the same time. Within 1st-4th the tied dogs
  * are placed one after another in the recorded coin flip order and marked `unresolved` until
@@ -159,7 +173,11 @@ export function rankClass(
         else if (unresolved) tie = 'unresolved';
       }
       result.set(keyed.entry.id, {
-        placement: competitionRank <= RIBBON_PLACES ? rowPlace : competitionRank,
+        placement: keyed.entry.held
+          ? null
+          : competitionRank <= RIBBON_PLACES
+            ? rowPlace
+            : competitionRank,
         tie,
       });
     });

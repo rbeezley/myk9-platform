@@ -36,6 +36,15 @@ function makeEntry(
 }
 
 describe('calculatePlacements', () => {
+  it('leaves a held dog unplaced and does not move the dogs behind it up (MYK9-3790)', () => {
+    const result = calculatePlacements([
+      makeEntry('e1', { ribbonHeld: true }, { time: 5 }),
+      makeEntry('e2', {}, { time: 60 }),
+    ]);
+    expect(result.find(e => e.entryId === 'e1')?.placement).toBeUndefined();
+    expect(result.find(e => e.entryId === 'e2')?.placement).toBe(2);
+  });
+
   it('returns an empty array for empty input', () => {
     expect(calculatePlacements([])).toEqual([]);
   });

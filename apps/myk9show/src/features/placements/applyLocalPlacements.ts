@@ -9,7 +9,7 @@
  * that its placements are cleared.
  */
 import { isAccountedFor, isExpectedEntry } from '@/features/_shared/entryAccounting';
-import { rankClass, type PlacementInput } from './placementRule';
+import { isRibbonHeld, rankClass, type PlacementInput } from './placementRule';
 import {
   type ClassSnapshot,
   type LocalPlacementState,
@@ -81,6 +81,7 @@ function toInput(entry: OverlayEntry): PlacementInput {
     id: entry.id,
     status: entry.resultStatus ?? null,
     scored: entry.isScored ?? null,
+    held: isRibbonHeld(entry.checkInStatus, entry.entryStatus),
     faults: entry.faults,
     points: entry.points,
     time: entry.time,

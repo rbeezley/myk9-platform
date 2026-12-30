@@ -1,6 +1,6 @@
 -- MYK9-3130: the placement rule the device runs when offline agrees with the server.
 --
--- Behavioral test for recalculate_class_placements (20261114231900), run only in CI
+-- Behavioral test for recalculate_class_placements (20261230041700), run only in CI
 -- (scripts/qa/run-behavioral-sql-tests.sh). The device's port is rankClass in
 -- apps/myk9show/src/features/placements/placementRule.ts; its test
 -- (placementRuleParity.test.ts) runs the same cases and fails when the fixture embedded below
@@ -23,7 +23,7 @@ alter table public.entries disable trigger trg_entries_require_dog_registration;
 
 do $$
 declare
-  v_cases jsonb := $fx${"_about":"MYK9-3130. One placement rule, two implementations: the device's rankClass (apps/myk9show/src/features/placements/placementRule.ts, run by placementRuleParity.test.ts) and the server's recalculate_class_placements (supabase/tests/myk9_3130_placement_rule_parity_test.sql, which embeds this file verbatim; placementRuleParity.test.ts fails when the two copies differ). Edit a case here and paste the file into the SQL test. Keys must be in ascending order: the rule's last sort key is the entry id, and the SQL test gives entry ids in file order. status is entries.result_status; time is seconds, null for none; tiebreak is the recorded coin flip order (1 won). expected is [placement, tie] per key.","cases":[{"name":"fewest faults first, then the fastest time; absent, excused, withdrawn and deleted dogs are unplaced","timed":true,"nationals":false,"entries":[{"key":"a","status":"qualified","faults":1,"time":12},{"key":"b","status":"qualified","faults":0,"time":90},{"key":"c","status":"qualified","faults":1,"time":11},{"key":"d","status":"excused","faults":0,"time":0},{"key":"e","status":"absent","faults":0,"time":0},{"key":"f","status":"withdrawn","faults":0,"time":0},{"key":"g","status":"qualified","faults":0,"time":5,"deleted":true},{"key":"h","status":"nq","faults":0,"time":5}],"expected":{"a":[3,null],"b":[1,null],"c":[2,null],"d":[null,null],"e":[null,null],"f":[null,null],"g":[null,null],"h":[null,null]}},{"name":"a timed class never ranks a Qualified with no time; an untimed one does","timed":true,"nationals":false,"entries":[{"key":"a","status":"qualified","faults":0,"time":0},{"key":"b","status":"qualified","faults":0,"time":30},{"key":"c","status":"qualified","faults":0,"time":null}],"expected":{"a":[null,null],"b":[1,null],"c":[null,null]}},{"name":"an untimed class (Obedience, Rally) ranks a Qualified with no time","timed":false,"nationals":false,"entries":[{"key":"a","status":"qualified","faults":2,"time":null},{"key":"b","status":"qualified","faults":0,"time":0},{"key":"c","status":"qualified","faults":1,"time":null}],"expected":{"a":[3,null],"b":[1,null],"c":[2,null]}},{"name":"a Qualified at exactly the time limit ranks by its time like any other","timed":true,"nationals":false,"entries":[{"key":"a","status":"qualified","faults":0,"time":180},{"key":"b","status":"qualified","faults":0,"time":179.99},{"key":"c","status":"qualified","faults":0,"time":180.01}],"expected":{"a":[2,null],"b":[1,null],"c":[3,null]}},{"name":"an exact tie for 1st with no coin flip is placed in order and marked unresolved","timed":true,"nationals":false,"entries":[{"key":"a","status":"qualified","faults":0,"time":20},{"key":"b","status":"qualified","faults":0,"time":20},{"key":"c","status":"qualified","faults":0,"time":30}],"expected":{"a":[1,"unresolved"],"b":[2,"unresolved"],"c":[3,null]}},{"name":"a recorded coin flip orders the tied dogs and clears the marker","timed":true,"nationals":false,"entries":[{"key":"a","status":"qualified","faults":0,"time":20,"tiebreak":2},{"key":"b","status":"qualified","faults":0,"time":20,"tiebreak":1},{"key":"c","status":"qualified","faults":0,"time":30}],"expected":{"a":[2,null],"b":[1,null],"c":[3,null]}},{"name":"a flip that covers only some of the tied dogs, or repeats a number, is still unresolved","timed":true,"nationals":false,"entries":[{"key":"a","status":"qualified","faults":0,"time":20,"tiebreak":1},{"key":"b","status":"qualified","faults":0,"time":20},{"key":"c","status":"qualified","faults":1,"time":10,"tiebreak":1},{"key":"d","status":"qualified","faults":1,"time":10,"tiebreak":1}],"expected":{"a":[1,"unresolved"],"b":[2,"unresolved"],"c":[3,"unresolved"],"d":[4,"unresolved"]}},{"name":"three dogs tied across 4th take 3rd, 4th and 5th by the flip order","timed":true,"nationals":false,"entries":[{"key":"a","status":"qualified","faults":0,"time":10},{"key":"b","status":"qualified","faults":0,"time":20},{"key":"c","status":"qualified","faults":0,"time":30,"tiebreak":3},{"key":"d","status":"qualified","faults":0,"time":30,"tiebreak":1},{"key":"e","status":"qualified","faults":0,"time":30,"tiebreak":2},{"key":"f","status":"qualified","faults":0,"time":40}],"expected":{"a":[1,null],"b":[2,null],"c":[5,null],"d":[3,null],"e":[4,null],"f":[6,null]}},{"name":"dogs tied below 4th share the rank and the next dog skips","timed":true,"nationals":false,"entries":[{"key":"a","status":"qualified","faults":0,"time":10},{"key":"b","status":"qualified","faults":0,"time":20},{"key":"c","status":"qualified","faults":0,"time":30},{"key":"d","status":"qualified","faults":0,"time":40},{"key":"e","status":"qualified","faults":0,"time":50},{"key":"f","status":"qualified","faults":0,"time":50},{"key":"g","status":"qualified","faults":0,"time":60}],"expected":{"a":[1,null],"b":[2,null],"c":[3,null],"d":[4,null],"e":[5,"shared"],"f":[5,"shared"],"g":[7,null]}},{"name":"at nationals the most points rank first, then the fastest time, and faults are ignored","timed":true,"nationals":true,"entries":[{"key":"a","status":"qualified","faults":0,"points":10,"time":30},{"key":"b","status":"qualified","faults":3,"points":12,"time":50},{"key":"c","status":"qualified","faults":0,"points":10,"time":20},{"key":"d","status":"qualified","faults":0,"points":null,"time":5}],"expected":{"a":[3,null],"b":[1,null],"c":[2,null],"d":[4,null]}}]}$fx$::jsonb -> 'cases';
+  v_cases jsonb := $fx${"_about":"MYK9-3130. One placement rule, two implementations: the device's rankClass (apps/myk9show/src/features/placements/placementRule.ts, run by placementRuleParity.test.ts) and the server's recalculate_class_placements (supabase/tests/myk9_3130_placement_rule_parity_test.sql, which embeds this file verbatim; placementRuleParity.test.ts fails when the two copies differ). Edit a case here and paste the file into the SQL test. Keys must be in ascending order: the rule's last sort key is the entry id, and the SQL test gives entry ids in file order. status is entries.result_status; time is seconds, null for none; tiebreak is the recorded coin flip order (1 won); checkIn and entryStatus are set only on a pulled or withdrawn dog. expected is [placement, tie] per key.","cases":[{"name":"fewest faults first, then the fastest time; absent, excused, withdrawn and deleted dogs are unplaced","timed":true,"nationals":false,"entries":[{"key":"a","status":"qualified","faults":1,"time":12},{"key":"b","status":"qualified","faults":0,"time":90},{"key":"c","status":"qualified","faults":1,"time":11},{"key":"d","status":"excused","faults":0,"time":0},{"key":"e","status":"absent","faults":0,"time":0},{"key":"f","status":"withdrawn","faults":0,"time":0},{"key":"g","status":"qualified","faults":0,"time":5,"deleted":true},{"key":"h","status":"nq","faults":0,"time":5}],"expected":{"a":[3,null],"b":[1,null],"c":[2,null],"d":[null,null],"e":[null,null],"f":[null,null],"g":[null,null],"h":[null,null]}},{"name":"a timed class never ranks a Qualified with no time; an untimed one does","timed":true,"nationals":false,"entries":[{"key":"a","status":"qualified","faults":0,"time":0},{"key":"b","status":"qualified","faults":0,"time":30},{"key":"c","status":"qualified","faults":0,"time":null}],"expected":{"a":[null,null],"b":[1,null],"c":[null,null]}},{"name":"an untimed class (Obedience, Rally) ranks a Qualified with no time","timed":false,"nationals":false,"entries":[{"key":"a","status":"qualified","faults":2,"time":null},{"key":"b","status":"qualified","faults":0,"time":0},{"key":"c","status":"qualified","faults":1,"time":null}],"expected":{"a":[3,null],"b":[1,null],"c":[2,null]}},{"name":"a Qualified at exactly the time limit ranks by its time like any other","timed":true,"nationals":false,"entries":[{"key":"a","status":"qualified","faults":0,"time":180},{"key":"b","status":"qualified","faults":0,"time":179.99},{"key":"c","status":"qualified","faults":0,"time":180.01}],"expected":{"a":[2,null],"b":[1,null],"c":[3,null]}},{"name":"an exact tie for 1st with no coin flip is placed in order and marked unresolved","timed":true,"nationals":false,"entries":[{"key":"a","status":"qualified","faults":0,"time":20},{"key":"b","status":"qualified","faults":0,"time":20},{"key":"c","status":"qualified","faults":0,"time":30}],"expected":{"a":[1,"unresolved"],"b":[2,"unresolved"],"c":[3,null]}},{"name":"a recorded coin flip orders the tied dogs and clears the marker","timed":true,"nationals":false,"entries":[{"key":"a","status":"qualified","faults":0,"time":20,"tiebreak":2},{"key":"b","status":"qualified","faults":0,"time":20,"tiebreak":1},{"key":"c","status":"qualified","faults":0,"time":30}],"expected":{"a":[2,null],"b":[1,null],"c":[3,null]}},{"name":"a flip that covers only some of the tied dogs, or repeats a number, is still unresolved","timed":true,"nationals":false,"entries":[{"key":"a","status":"qualified","faults":0,"time":20,"tiebreak":1},{"key":"b","status":"qualified","faults":0,"time":20},{"key":"c","status":"qualified","faults":1,"time":10,"tiebreak":1},{"key":"d","status":"qualified","faults":1,"time":10,"tiebreak":1}],"expected":{"a":[1,"unresolved"],"b":[2,"unresolved"],"c":[3,"unresolved"],"d":[4,"unresolved"]}},{"name":"three dogs tied across 4th take 3rd, 4th and 5th by the flip order","timed":true,"nationals":false,"entries":[{"key":"a","status":"qualified","faults":0,"time":10},{"key":"b","status":"qualified","faults":0,"time":20},{"key":"c","status":"qualified","faults":0,"time":30,"tiebreak":3},{"key":"d","status":"qualified","faults":0,"time":30,"tiebreak":1},{"key":"e","status":"qualified","faults":0,"time":30,"tiebreak":2},{"key":"f","status":"qualified","faults":0,"time":40}],"expected":{"a":[1,null],"b":[2,null],"c":[5,null],"d":[3,null],"e":[4,null],"f":[6,null]}},{"name":"dogs tied below 4th share the rank and the next dog skips","timed":true,"nationals":false,"entries":[{"key":"a","status":"qualified","faults":0,"time":10},{"key":"b","status":"qualified","faults":0,"time":20},{"key":"c","status":"qualified","faults":0,"time":30},{"key":"d","status":"qualified","faults":0,"time":40},{"key":"e","status":"qualified","faults":0,"time":50},{"key":"f","status":"qualified","faults":0,"time":50},{"key":"g","status":"qualified","faults":0,"time":60}],"expected":{"a":[1,null],"b":[2,null],"c":[3,null],"d":[4,null],"e":[5,"shared"],"f":[5,"shared"],"g":[7,null]}},{"name":"at nationals the most points rank first, then the fastest time, and faults are ignored","timed":true,"nationals":true,"entries":[{"key":"a","status":"qualified","faults":0,"points":10,"time":30},{"key":"b","status":"qualified","faults":3,"points":12,"time":50},{"key":"c","status":"qualified","faults":0,"points":10,"time":20},{"key":"d","status":"qualified","faults":0,"points":null,"time":5}],"expected":{"a":[3,null],"b":[1,null],"c":[2,null],"d":[4,null]}},{"name":"a pulled or withdrawn dog that holds a score keeps its place but gets no placement","timed":true,"nationals":false,"entries":[{"key":"a","status":"qualified","faults":0,"time":10,"checkIn":"pulled"},{"key":"b","status":"qualified","faults":0,"time":20},{"key":"c","status":"qualified","faults":0,"time":30,"entryStatus":"scratched"},{"key":"d","status":"qualified","faults":0,"time":40},{"key":"e","status":"qualified","faults":0,"time":50,"entryStatus":"withdrawn"}],"expected":{"a":[null,null],"b":[2,null],"c":[null,null],"d":[4,null],"e":[null,null]}},{"name":"a held dog still counts in a tie, so its coin flip can be recorded","timed":true,"nationals":false,"entries":[{"key":"a","status":"qualified","faults":0,"time":10,"checkIn":"pulled"},{"key":"b","status":"qualified","faults":0,"time":10}],"expected":{"a":[null,"unresolved"],"b":[2,"unresolved"]}}]}$fx$::jsonb -> 'cases';
   v_case jsonb;
   v_entry jsonb;
   v_n integer := 0;
@@ -59,8 +59,8 @@ begin
       insert into public.entries (id, dog_id, class_id, show_id, trial_id, entry_status, armband, run_order,
                                   check_in_status, is_scored, result_status, total_faults, points_earned,
                                   search_time_seconds, deleted_at)
-      values (v_id, v_dog, v_class, '00000000-0000-0000-3130-000000000002', v_trial, 'confirmed',
-              (v_n * 100 + v_i)::text, v_i, 'completed', true, v_entry ->> 'status',
+      values (v_id, v_dog, v_class, '00000000-0000-0000-3130-000000000002', v_trial, coalesce(v_entry ->> 'entryStatus', 'confirmed'),
+              (v_n * 100 + v_i)::text, v_i, coalesce(v_entry ->> 'checkIn', 'completed'), true, v_entry ->> 'status',
               (v_entry ->> 'faults')::integer, (v_entry ->> 'points')::integer,
               (v_entry ->> 'time')::numeric,
               case when coalesce((v_entry ->> 'deleted')::boolean, false) then now() end);
@@ -100,6 +100,57 @@ begin
     end loop;
   end loop;
   raise notice 'PASS the server ranks all % dogs of % cases as the shared placement fixture says', v_checked, v_n;
+end $$;
+
+-- MYK9-3790: pulling a scored dog holds its ribbon and putting it back releases it, through the
+-- entries trigger alone (no direct recalculate call), and the dog behind never moves.
+do $$
+declare
+  v_trial uuid := '00000000-0000-0000-3139-000000000001';
+  v_class uuid := '00000000-0000-0000-3139-000000000002';
+  v_first uuid := '00000000-0000-0000-3139-000000000011';
+  v_second uuid := '00000000-0000-0000-3139-000000000012';
+  v_id uuid;
+  v_i integer := 0;
+
+  v_places text;
+begin
+  insert into public.trials (id, show_id, name, date, registry_id, trial_type) values
+    (v_trial, '00000000-0000-0000-3130-000000000002', 'MYK9-3790 Trial', current_date, 'AKC', 'Scent Work');
+  insert into public.classes (id, trial_id, name, status, element, level, section) values
+    (v_class, v_trial, 'MYK9-3790 Class', 'in_progress', 'Container', 'Novice', 'A');
+  foreach v_id in array array[v_first, v_second]
+  loop
+    v_i := v_i + 1;
+    insert into public.dogs (id, name, call_name, breed)
+      values (('00000000-0000-0000-3139-00000000002' || v_i)::uuid, 'MYK9-3790 Dog ' || v_i, 'Dog', 'Beagle');
+    insert into public.entries (id, dog_id, class_id, show_id, trial_id, entry_status, armband, run_order,
+                                check_in_status, is_scored, result_status, total_faults, search_time_seconds)
+    values (v_id, ('00000000-0000-0000-3139-00000000002' || v_i)::uuid, v_class,
+            '00000000-0000-0000-3130-000000000002', v_trial, 'confirmed', (3790 + v_i)::text, v_i,
+            'completed', true, 'qualified', 0, 10 * v_i);
+  end loop;
+
+  select string_agg(coalesce(final_placement::text, '-'), ',' order by id) into v_places
+    from public.entries where class_id = v_class;
+  if v_places is distinct from '1,2' then
+    raise exception 'FAIL MYK9-3790 setup: expected 1,2, got %', v_places;
+  end if;
+
+  update public.entries set check_in_status = 'pulled' where id = v_first;
+  select string_agg(coalesce(final_placement::text, '-'), ',' order by id) into v_places
+    from public.entries where class_id = v_class;
+  if v_places is distinct from '-,2' then
+    raise exception 'FAIL MYK9-3790 pull: expected -,2, got %', v_places;
+  end if;
+
+  update public.entries set check_in_status = 'completed' where id = v_first;
+  select string_agg(coalesce(final_placement::text, '-'), ',' order by id) into v_places
+    from public.entries where class_id = v_class;
+  if v_places is distinct from '1,2' then
+    raise exception 'FAIL MYK9-3790 put back: expected 1,2, got %', v_places;
+  end if;
+  raise notice 'PASS a pulled, scored dog holds its ribbon and gets it back';
 end $$;
 
 alter table public.entries enable trigger trg_entries_require_dog_registration;

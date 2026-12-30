@@ -2,6 +2,7 @@ import { screen, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import '@/test/utils/pageRenderWait';
 import { PublicRoutes } from '@/routes/publicRoutes';
 import { SecretaryRoutes } from '@/routes/secretaryRoutes';
 import { render } from '@/test/utils/testUtils';

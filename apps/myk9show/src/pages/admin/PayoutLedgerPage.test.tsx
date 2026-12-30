@@ -36,6 +36,7 @@ const ledgerState: {
   fetchStatus: 'idle',
 };
 vi.mock('@/features/payments/usePlatformPayoutLedger', () => ({
+  PAYOUT_LEDGER_QUERY_KEY: ['admin', 'payout-ledger'],
   usePlatformPayoutLedger: () => ({
     // The hook returns { rows }; `data: undefined` still has to be
     // representable, so the wrapper is built conditionally.

@@ -37,6 +37,12 @@ export interface ReplicatedSetOptions {
    * show-scoped table; the string is the reason and is logged.
    */
   allowColdInsert?: string;
+  /**
+   * Called with the stored row's data (undefined when there is none) inside the
+   * write transaction. Throwing rejects the write: no row is stored and no
+   * mutation queued, so a decision made on the row holds when it lands.
+   */
+  assertStored?: (stored: unknown) => void;
 }
 
 export class ShowScopedColdInsertError extends Error {

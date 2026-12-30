@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { qualifiedFaultProblem } from '@myk9/scoring-ui';
 import { ConfirmDialog } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
@@ -25,6 +25,8 @@ interface EntryPanelProps {
   /** Resolves false when the clear failed, so the panel keeps showing the saved score. */
   onClearResult?: (() => void | Promise<boolean>) | undefined;
   onClose: () => void;
+  /** Told which stored score this form loaded, once, as it opens. */
+  onFormOpen?: ((entryId: string, stamp: string | undefined) => void) | undefined;
   /** False when no other dog is left to score, so Save & Next would do nothing. Defaults to true. */
   hasNext?: boolean | undefined;
   isSaving: boolean;
@@ -83,6 +85,7 @@ export function EntryPanel({
   onSaveAndNext,
   onClearResult,
   onClose,
+  onFormOpen,
   hasNext = true,
   isSaving,
   timeRule,
@@ -95,6 +98,13 @@ export function EntryPanel({
   const [timeDigits, setTimeDigits] = useState(() => secondsToTimeValue(entry.result?.time));
   const [faults, setFaults] = useState(() => entry.result?.faults ?? 0);
   const [reason, setReason] = useState(() => entry.result?.reason ?? '');
+
+  // The parent remounts this panel per dog; a later reload must not move the loaded stamp.
+  const [opened] = useState(() => entry);
+  useEffect(
+    () => onFormOpen?.(opened.entryId, opened.scoreStamp),
+    [onFormOpen, opened.entryId, opened.scoreStamp]
+  );
 
   const handleResultClick = (result: PaperResult) => {
     if (result !== selectedResult) setReason('');

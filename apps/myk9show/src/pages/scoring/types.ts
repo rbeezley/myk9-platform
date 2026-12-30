@@ -22,6 +22,7 @@ import type { SecretaryEntry } from '@/services/database/entries';
 import { applyShowNationals, nationalsScoresheetKey } from './scoresheetNationals';
 import { canonicalizeTrialType } from '@/types/template.types';
 import { canPrefillSheet, toExistingScore } from './toExistingScore';
+import { scoreStamp } from './scoreStamp';
 import { rankClass, type PlacementOptions } from '@/features/placements/placementRule';
 
 /**
@@ -58,6 +59,8 @@ export interface ScoringEntry extends BaseEntry {
   placementUnresolved?: boolean;
   /** Saved score rebuilt for the scoresheet form ("Correct this score"). */
   existingScore?: ScoreData;
+  /** The stored score as a paper form opens it: see `scoreStamp`. */
+  scoreStamp?: string;
 
   // For combined A/B class views
   section?: 'A' | 'B';
@@ -134,6 +137,7 @@ export function toScoringEntry(
   const isScored = status === 'scored' || hasResult;
 
   const existingScore = toExistingScore(entry);
+  const stamp = scoreStamp(entry);
 
   const tiebreak = entry.placementTiebreak ?? entry.placement_tiebreak;
   const points = entry.points_earned;
@@ -176,6 +180,7 @@ export function toScoringEntry(
       time: entry.search_time_seconds ?? entry.searchTimeSeconds ?? null,
     },
     ...(existingScore && { existingScore }),
+    scoreStamp: stamp,
     // Note: section is optional and not available on ReplicatedEntry
     // It would need to be passed from class data if needed
   };

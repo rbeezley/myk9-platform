@@ -1,0 +1,5 @@
+{
+  "issue": "MYK9-3784",
+  "kb": 1,
+  "reason": "The AKC results catalog needs its own no-results message for a show where no class has a dog to list. CI Build measured the precache 0.2 KB over budget on this PR."
+}

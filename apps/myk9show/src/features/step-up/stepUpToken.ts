@@ -21,6 +21,7 @@ const STEP_UP_METHODS: ReadonlySet<string> = new Set([
 
 interface TokenClaims {
   sub?: unknown;
+  session_id?: unknown;
   amr?: unknown;
 }
 
@@ -41,6 +42,12 @@ function claimsOf(token: string | null | undefined): TokenClaims | null {
 export function tokenSubject(token: string | null | undefined): string | null {
   const sub = claimsOf(token)?.sub;
   return typeof sub === 'string' ? sub : null;
+}
+
+/** Which sign-in the token belongs to: kept across refreshes, new on every sign-in. */
+export function tokenSessionId(token: string | null | undefined): string | null {
+  const id = claimsOf(token)?.session_id;
+  return typeof id === 'string' ? id : null;
 }
 
 /** True when the token holds an `amr` entry of one of `methods` inside `windowSeconds`. */
@@ -87,22 +94,6 @@ export function isWithinServerStepUpWindow(
   nowSeconds: number = Math.floor(Date.now() / 1000)
 ): boolean {
   return hasFreshMethod(token, STEP_UP_METHODS, SERVER_WINDOW_SECONDS, nowSeconds);
-}
-
-/**
- * The reset-password page only: a session minted by a recovery link (or an emailed code or
- * magic link) proves control of the account's email, which is the whole point of a reset.
- * It gets 15 minutes, so someone reading the email and choosing a password is not asked for
- * the password they forgot.
- */
-const RECOVERY_METHODS: ReadonlySet<string> = new Set(['recovery', 'otp', 'magiclink']);
-const RECOVERY_WINDOW_SECONDS = 15 * 60;
-
-export function isFreshRecoverySession(
-  token: string | null | undefined,
-  nowSeconds: number = Math.floor(Date.now() / 1000)
-): boolean {
-  return hasFreshMethod(token, RECOVERY_METHODS, RECOVERY_WINDOW_SECONDS, nowSeconds);
 }
 
 /**

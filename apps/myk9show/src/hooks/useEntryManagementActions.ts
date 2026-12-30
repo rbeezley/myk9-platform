@@ -14,6 +14,7 @@ import {
   executeStatusChange,
 } from '@/services/database/entries';
 import { updateReplicatedCheckInStatus } from '@/services/show-day/checkInStatus';
+import { CHECK_IN_NOT_SAVED_MESSAGE } from '@/services/show-day/checkInCopy';
 import { optimisticPulledBy } from '@/utils/optimisticPulledBy';
 import { getEligibleForBulkStatusChange } from '@/components/entries/management/bulkActionEligibility';
 import { useBulkDispatch } from '@/hooks/useBulkDispatch';
@@ -398,8 +399,10 @@ export function useEntryManagementActions({
         )
       );
 
+      let saved = false;
       try {
         await updateReplicatedCheckInStatus(entry.id, status);
+        saved = true;
 
         await auditService.log({
           action: AuditAction.UPDATE,
@@ -416,6 +419,7 @@ export function useEntryManagementActions({
         });
       } catch (error) {
         logger.error('Failed to update check-in status:', 'pages', {}, error as Error);
+        if (!saved) toast.error(CHECK_IN_NOT_SAVED_MESSAGE);
         // Revert
         setEntries(prev =>
           prev.map(e =>

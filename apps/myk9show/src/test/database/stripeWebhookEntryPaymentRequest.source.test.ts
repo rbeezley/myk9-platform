@@ -113,13 +113,13 @@ describe('stripe-webhook entry_payment_request branch', () => {
     expect(source).not.toContain('await resolvePaidWaitlistOffers(paidIds, session.id)');
   });
 
-  it('fails paid expired waitlist claims closed when a replacement offer exists', () => {
-    expect(source).toContain('paidExpiredClaimHasReplacementOffer(patch.id, session.id)');
-    expect(source).toContain(".eq('promoted_entry_id', entryId)");
-    expect(source).toContain(".eq('status', 'offered')");
-    expect(source).toContain(".neq('promoted_entry_id', entryId)");
-    expect(source).toContain('left the expired entry');
-    expect(source).toContain('double-selling the spot');
+  it('never stamps an expired wait-list entry: a late payment goes to refund approval', () => {
+    // MYK9-3746 (owner, 2026-12-29).
+    expect(source).not.toContain(".eq('entry_status', 'promotion-expired')");
+    // Scoped to the payment update: the move-up update carries the same filter.
+    expect(source).toMatch(
+      /\.eq\('payment_status', 'pending'\)[\s\S]*?\.is\('deleted_at', null\)\s*\.not\('entry_status', 'in', inactiveEntryStatusFilter\)\s*\.select\('id'\)/
+    );
   });
 
   it('re-reads no-op patch ids so races become invalid refund candidates', () => {

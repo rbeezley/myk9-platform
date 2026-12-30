@@ -129,13 +129,14 @@ describe('useAuth', () => {
       const { result } = renderHook(() => useAuth());
 
       await act(async () => {
-        await result.current.signUp('test@example.com', 'password123', undefined, 'captcha-token');
+        await result.current.signUp('test@example.com', undefined, 'captcha-token');
       });
 
       expect(mockSupabase.auth.signUp).toHaveBeenCalledWith(
         expect.objectContaining({
           email: 'test@example.com',
-          password: 'password123',
+          // MYK9-3770: a throwaway; the person chooses theirs after confirming.
+          password: expect.stringMatching(/^Aa1![0-9a-f-]{36}$/),
           options: expect.objectContaining({ captchaToken: 'captcha-token' }),
         })
       );
@@ -147,7 +148,6 @@ describe('useAuth', () => {
       await act(async () => {
         await result.current.signUp(
           'test@example.com',
-          'password123',
           undefined,
           undefined,
           '/?onboarding=true#get-started'
@@ -177,7 +177,7 @@ describe('useAuth', () => {
 
       await expect(async () => {
         await act(async () => {
-          await result.current.signUp('test@example.com', 'weak');
+          await result.current.signUp('test@example.com');
         });
       }).rejects.toThrow('Email rate limit exceeded');
 
@@ -191,7 +191,7 @@ describe('useAuth', () => {
 
       await expect(async () => {
         await act(async () => {
-          await result.current.signUp('test@example.com', 'password123');
+          await result.current.signUp('test@example.com');
         });
       }).rejects.toThrow('Network error');
     });
@@ -209,7 +209,7 @@ describe('useAuth', () => {
       const { result } = renderHook(() => useAuth());
 
       await act(async () => {
-        await result.current.signUp('test@example.com', 'password123', {
+        await result.current.signUp('test@example.com', {
           firstName: 'Test',
           lastName: 'User',
         });

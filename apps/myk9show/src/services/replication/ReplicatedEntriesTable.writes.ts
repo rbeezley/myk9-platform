@@ -163,20 +163,36 @@ export abstract class ReplicatedEntriesWrites extends ReplicatedEntriesSync {
    * builder sees the same row the write is based on, hydrated from the server
    * on a cold replica, so a decision is never made against a missing or
    * different row than the one written. Return null to skip the write.
+   *
+   * With `assertStored`, the write lands only on the exact row it was built
+   * from: inside the write transaction the caller's assertion runs first, then
+   * any other change to the row rejects too. A rejection writes and queues
+   * nothing.
    */
   async updateEntryWith(
     entryId: string,
-    build: (current: ReplicatedEntry) => Partial<ReplicatedEntry> | null
+    build: (current: ReplicatedEntry) => Partial<ReplicatedEntry> | null,
+    assertStored?: (stored: ReplicatedEntry | undefined) => void
   ): Promise<string | null> {
     const entry = await this.getOrHydrateEntryForWrite(entryId);
     const updates = build(entry);
-    return updates && this.applyEntryUpdate(entryId, entry, updates);
+    const readRow = assertStored && JSON.stringify(entry);
+    const unchanged =
+      assertStored &&
+      ((stored: ReplicatedEntry | undefined) => {
+        assertStored(stored);
+        if (JSON.stringify(stored) !== readRow) {
+          throw new Error(`Entry ${entryId} changed while it was being saved`);
+        }
+      });
+    return updates && this.applyEntryUpdate(entryId, entry, updates, unchanged);
   }
 
   private async applyEntryUpdate(
     entryId: string,
     entry: ReplicatedEntry,
-    callerUpdates: Partial<ReplicatedEntry>
+    callerUpdates: Partial<ReplicatedEntry>,
+    assertStored?: (stored: ReplicatedEntry | undefined) => void
   ): Promise<string | null> {
     const updates: Partial<ReplicatedEntry> = {
       ...callerUpdates,
@@ -216,11 +232,18 @@ export abstract class ReplicatedEntriesWrites extends ReplicatedEntriesSync {
     // misconfiguration case, never production, where the provider always wires
     // it). We still update the cache so offline-cache behavior works; the scoring
     // caller separately treats `null` as a failure and surfaces it.
-    const { mutationId, result } = await this.writeAndQueue(entryId, updated, {
-      operation: 'UPDATE',
-      payload: supabaseRow,
-      rpc: rpcFields ? { name: RINGSIDE_RPC_FUNCTION, fields: rpcFields } : undefined,
-    });
+    const { mutationId, result } = await this.writeAndQueue(
+      entryId,
+      updated,
+      {
+        operation: 'UPDATE',
+        payload: supabaseRow,
+        rpc: rpcFields ? { name: RINGSIDE_RPC_FUNCTION, fields: rpcFields } : undefined,
+      },
+      assertStored && {
+        options: { assertStored: stored => assertStored(stored as ReplicatedEntry | undefined) },
+      }
+    );
     this.reportSetResult(entryId, result);
     this._lastMutationId = mutationId;
     logger.log(`[${this.getTableName()}] Updated entry ${entryId}`);

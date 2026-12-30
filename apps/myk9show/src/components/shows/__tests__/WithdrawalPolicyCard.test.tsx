@@ -273,6 +273,27 @@ describe('WithdrawalPolicyCard', () => {
     });
   });
 
+  // MYK9-3757: a successful save reloads the policy over the form, so anything typed
+  // while it was running would vanish. The fields are held still until it ends.
+  it('holds the fields still while a slow save runs', async () => {
+    let finish = () => {};
+    mockUpdateEq.mockReturnValue(
+      new Promise(resolve => (finish = () => resolve({ data: null, error: null })))
+    );
+    mockSingle.mockResolvedValue({ data: clubRow(), error: null });
+    render(<WithdrawalPolicyCard scope="club" entityId="club-9" />);
+    const notes = screen.getByLabelText(/notes/i);
+    await waitFor(() => expect(notes).toBeEnabled());
+
+    fireEvent.change(notes, { target: { value: 'No refunds after closing.' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save policy' }));
+
+    await waitFor(() => expect(notes).toBeDisabled());
+    expect(screen.getByLabelText('Amount kept (USD)')).toBeDisabled();
+    finish();
+    await waitFor(() => expect(notes).toBeEnabled());
+  });
+
   // MYK9-3680: "10" saved and "10.00" reloaded are one fee, so Edit show must not ask.
   it('stops counting as unsaved once "10" is saved', async () => {
     render(

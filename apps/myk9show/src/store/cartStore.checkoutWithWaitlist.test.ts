@@ -227,6 +227,33 @@ describe('cartStore.checkoutWithWaitlist names a refused handler (MYK9-2903)', (
     });
   });
 
+  it('names the class the server will not take again, keeping earlier requests (MYK9-3749)', async () => {
+    const saved = { id: 'wl-1', class_id: 'class-1', dog_id: 'dog-1', position: 1 };
+    mockRpc.mockResolvedValueOnce({ data: saved, error: null }).mockResolvedValueOnce({
+      data: null,
+      error: {
+        code: '42501',
+        message:
+          'This class cannot be entered online again after the dog was moved out of it. Ask the show secretary about moving it back: Novice Container (Trial 1)',
+        hint: null,
+        details: null,
+      },
+    });
+    seedCart([
+      { ...line('item-a', 'class-1', 'person-owner', null), class: { name: 'Novice A' } },
+      { ...line('item-b', 'class-2', 'person-owner', null), class: { name: 'Novice Container' } },
+    ] as unknown as ReturnType<typeof line>[]);
+
+    const result = await useCartStore
+      .getState()
+      .checkoutWithWaitlist('exhibitor-1', new Set(['item-a', 'item-b']));
+
+    expect(result?.waitlistRefused?.savedItemIds).toEqual(['item-a']);
+    expect(waitlistRefusedMessage(result!.waitlistRefused!.message, ['Novice A'])).toBe(
+      'Your waitlist request for Novice A is saved. Novice Container cannot be entered online again after the dog was moved out of it. Ask the show secretary about moving it back. Nothing was charged.'
+    );
+  });
+
   it('also returns the staff wording when the waitlist is full (MYK9-3059)', async () => {
     mockRpc.mockResolvedValue({
       data: null,

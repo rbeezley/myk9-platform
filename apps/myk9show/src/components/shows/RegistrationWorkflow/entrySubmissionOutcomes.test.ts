@@ -118,7 +118,7 @@ describe('declined or moved entry (MYK9-3749)', () => {
       'cannot be entered in this class online again. The show secretary can add it.'
     );
     expect(messageFor('dog was moved out of this class')).toBe(
-      'was moved out of this class, so it cannot be entered in it again. Ask the show secretary about moving it back.'
+      'was moved out of this class, so it cannot be entered in it again. Only Move back returns it.'
     );
   });
 });

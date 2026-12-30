@@ -1384,7 +1384,7 @@ BEGIN
         AND e.deleted_at IS NULL
         AND e.entry_status = 'moved'
     ) THEN
-      RAISE EXCEPTION 'This dog was moved out of this class, so it cannot be waitlisted for it. Use Move back on the new entry instead: %', v_class_label
+      RAISE EXCEPTION 'This class cannot be waitlisted, because the dog was moved out of it. Use Move back on the new entry instead: %', v_class_label
         USING ERRCODE = '42501';
     END IF;
 
@@ -1531,7 +1531,7 @@ BEGIN
       RAISE EXCEPTION 'This class cannot be entered online again after the entry was declined. Contact the show secretary: %', v_class_label
         USING ERRCODE = '42501';
     ELSIF v_capacity.denial_reason = 'dog was moved out of this class' THEN
-      RAISE EXCEPTION 'This dog was moved out of this class, so it cannot be entered in it again. Ask the show secretary about moving it back: %', v_class_label
+      RAISE EXCEPTION 'This class cannot be entered online again after the dog was moved out of it. Ask the show secretary about moving it back: %', v_class_label
         USING ERRCODE = '42501';
     ELSIF v_capacity.denial_reason = 'wait list is full' THEN
       RAISE EXCEPTION 'The waitlist for this show is full: %', v_class_label

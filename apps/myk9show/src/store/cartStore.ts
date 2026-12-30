@@ -8,10 +8,6 @@
  */
 
 import { queryClient } from '@/lib/queryClient';
-import {
-  ENTRIES_CLOSED_MESSAGE,
-  isEntryPeriodClosedRefusal,
-} from '@/features/registration/entrySubmitErrorCopy';
 import { MY_WAITLIST_KEY } from '@/hooks/queries/useMyWaitlistEntries';
 import { create } from 'zustand';
 import { devtools, persist } from 'zustand/middleware';
@@ -47,6 +43,7 @@ import {
   type SettleCartLines,
 } from './cartStore.paymentLink';
 import { settleCartLines } from './cartStore.reconciliation';
+import { waitlistRefusalSentence } from './cartWaitlistRefusal';
 import {
   ensureCartOnce,
   isActiveCartUniqueViolation,
@@ -915,18 +912,9 @@ export const useCartStore = create<CartState>()(
                   };
                 }
 
-                const entriesClosed = isEntryPeriodClosedRefusal(rpcError?.code, rpcError?.message);
-                if (
-                  rpcError &&
-                  (entriesClosed ||
-                    /^The waitlist (for this show )?(is full|has closed)/.test(
-                      rpcError.message ?? ''
-                    ))
-                ) {
-                  // MYK9-3059: the waitlist filled or closed part-way through this checkout.
-                  // MYK9-3415: or entries closed while the exhibitor was on Payment.
+                const message = rpcError && waitlistRefusalSentence(rpcError, item.class?.name);
+                if (message) {
                   logger.warn('Waitlist refused', 'cartStore', { classId: item.class_id });
-                  const message = entriesClosed ? ENTRIES_CLOSED_MESSAGE : rpcError.message;
                   return {
                     confirmed,
                     waitlisted,

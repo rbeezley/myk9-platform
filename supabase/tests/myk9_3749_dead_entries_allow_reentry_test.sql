@@ -132,12 +132,12 @@ EXCEPTION WHEN unique_violation THEN
   RETURN 'unique_violation';
 END;
 $$;
-CREATE FUNCTION pg_temp.verdict(cls int, source text) RETURNS text
+CREATE FUNCTION pg_temp.verdict(cls int, source text, override boolean DEFAULT false) RETURNS text
 LANGUAGE sql AS $$
   SELECT outcome || coalesce(': ' || denial_reason, '')
   FROM public.evaluate_entry_capacity(
     ('00000000-0000-0000-0000-0000037493' || lpad(cls::text, 2, '0'))::uuid,
-    '00000000-0000-0000-0000-000003749401', NULL, NULL, source, false, NULL);
+    '00000000-0000-0000-0000-000003749401', NULL, NULL, source, override, NULL);
 $$;
 
 SELECT pg_temp.put(1, 1, 1, 'promotion-expired');
@@ -155,7 +155,7 @@ SELECT pg_temp.expect('exhibitor may not re-enter after a move',
 SELECT pg_temp.expect('staff may not enter or waitlist a moved dog',
   pg_temp.verdict(3, 'organizer'), 'denied: dog was moved out of this class');
 SELECT pg_temp.expect('the show desk override does not either',
-  pg_temp.verdict(3, 'show_desk'), 'denied: dog was moved out of this class');
+  pg_temp.verdict(3, 'show_desk', true), 'denied: dog was moved out of this class');
 SELECT pg_temp.expect('staff may re-enter a declined entry', pg_temp.verdict(2, 'organizer'), 'available');
 
 -- A stale selection that asks for the wait list is told why, not "class is full".
@@ -193,7 +193,7 @@ BEGIN
     '00000000-0000-0000-0000-000003749401', NULL, 'mail_in', NULL);
   RAISE EXCEPTION 'FAIL the waitlist took a moved dog from the secretary';
 EXCEPTION WHEN insufficient_privilege THEN
-  IF SQLERRM NOT LIKE '%moved out of this class%' THEN
+  IF SQLERRM NOT LIKE '%the dog was moved out of it%' THEN
     RAISE EXCEPTION 'FAIL secretary waitlist message: %', SQLERRM;
   END IF;
   RAISE NOTICE 'PASS the secretary cannot waitlist a moved dog';

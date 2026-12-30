@@ -41,7 +41,6 @@ export interface AuthContextType {
   signIn: (email: string, password: string, captchaToken?: string) => Promise<void>;
   signUp: (
     email: string,
-    password: string,
     metadata?: { firstName?: string; lastName?: string },
     captchaToken?: string,
     redirectTo?: string

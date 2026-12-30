@@ -1,3 +1,4 @@
+import { buildClassDisambiguator } from '@/features/_shared/classLabel';
 import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { CLASS_STATUS } from '@myk9/core';
@@ -98,9 +99,12 @@ export function useShowDeskData(showId: string | undefined) {
     () =>
       associatedTrials.flatMap(trial => {
         const classes: SyncableTrialClass[] = trialClasses[trial.id] || [];
+        // Words the stored name adds where two classes would read alike, e.g. Preliminary
+        // (MYK9-3768): every Show Desk label is built from this `name`.
+        const nameExtra = buildClassDisambiguator(classes);
         return classes.map(cls => ({
           id: cls.id,
-          name: `${cls.element} ${cls.level}`,
+          name: [`${cls.element} ${cls.level}`, nameExtra(cls)].filter(Boolean).join(' '),
           element: cls.element,
           level: cls.level,
           section: cls.section || '',
@@ -108,6 +112,7 @@ export function useShowDeskData(showId: string | undefined) {
           judgeId: cls.judgeId || undefined,
           judgeSignedOffAt: cls.judgeSignedOffAt ?? null,
           resultsReleasedAt: cls.resultsReleasedAt ?? null,
+          resultsVerifiedAt: cls.resultsVerifiedAt ?? null,
           scoresOnPaper: cls.scoresOnPaper ?? null,
           trialId: trial.id,
           time: cls.startTime || '',

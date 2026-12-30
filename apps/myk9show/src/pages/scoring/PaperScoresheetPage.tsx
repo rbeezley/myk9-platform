@@ -10,7 +10,7 @@ import { useScoringBreadcrumb } from './useScoringBreadcrumb';
 import { replicatedClassesTable } from '@/services/replication/ReplicatedClassesTable';
 import { replicatedEntriesTable } from '@/services/replication/ReplicatedEntriesTable';
 import { replicatedTrialsTable } from '@/services/replication/ReplicatedTrialsTable';
-import { loadEntriesWithDogs } from './paperScoresheetData';
+import { replicatedShowsTable } from '@/services/replication/ReplicatedShowsTable';
 import {
   hasClassesReplicaSynced,
   requireClassEntriesWhole,
@@ -18,16 +18,15 @@ import {
 } from './paperScoresheetReadiness';
 import { getClassHydrating } from '@/services/replication/hydrateClassScope';
 import { ShowEntriesNotSyncedError } from '@/services/database/entries/requireShowEntriesSynced';
-import { REFRESH_FAILED_MESSAGE, refreshEntriesAfterSave } from './paperScoresheetReload';
+import {
+  REFRESH_FAILED_MESSAGE,
+  loadPlacedEntries,
+  refreshEntriesAfterSave,
+} from './paperScoresheetReload';
 import { type ScoresheetSportType } from '@myk9/scoring-ui';
 import { useAuthContext } from '@/hooks/useAuthContext';
 import { useOptionalReplicationSync } from '@/hooks/useOptionalReplicationSync';
-import {
-  calculatePlacements,
-  mapSportType,
-  resolveSportTypeForClass,
-  toRegistryKey,
-} from './types';
+import { mapSportType, resolveSportTypeForClass, toRegistryKey } from './types';
 import { usePaperScoring } from './hooks/usePaperScoring';
 import { SessionToolbar } from './components/SessionToolbar';
 import { SplitPanelView } from './components/SplitPanelView';
@@ -41,6 +40,7 @@ import type { DeskTimeRule, PaperResult, PaperScoringMode } from './paper-scorin
 import { logger } from '@/services/LoggingService';
 import { useShowManageGate } from '@/pages/ShowDetailsPage.viewer';
 import { getClassBackHref, nextUnscoredAfter } from './paperScoresheetHelpers';
+import { ScoreRefusedError } from './scoreStamp';
 import { useDeskMaxTimeGate } from './useDeskMaxTimeGate';
 
 export function PaperScoresheetPage() {
@@ -155,11 +155,11 @@ export function PaperScoresheetPage() {
             return allowed;
           },
         });
-        const scoringEntries = await loadEntriesWithDogs(classId);
+        const scoringEntries = await loadPlacedEntries(classId);
         if (cancelled()) return;
         setError(null);
         setRefreshFailed(false);
-        setEntries(calculatePlacements(scoringEntries));
+        setEntries(scoringEntries);
         setFreshLoads(count => count + 1);
         setClassName(cls.name);
         const derivedSport = await resolveSportTypeForClass(cls.trialId);
@@ -201,23 +201,19 @@ export function PaperScoresheetPage() {
     // Trials too: a class whose trial has not synced yet cannot name its show,
     // and the trial landing is what lets readiness pass. Classes too: on a
     // cold device the class itself lands after mount (MYK9-1130).
-    const unsubscribeClasses = replicatedClassesTable.subscribe(onReplicaChange, {
-      emitCurrent: false,
-    });
-    const unsubscribeEntries = replicatedEntriesTable.subscribe(onReplicaChange, {
-      emitCurrent: false,
-    });
-    const unsubscribeTrials = replicatedTrialsTable.subscribe(onReplicaChange, {
-      emitCurrent: false,
-    });
+    // Shows too: Nationals, on the show, decides the ranking (MYK9-3751).
+    const unsubscribes = [
+      replicatedClassesTable,
+      replicatedEntriesTable,
+      replicatedTrialsTable,
+      replicatedShowsTable,
+    ].map(table => table.subscribe(onReplicaChange, { emitCurrent: false }));
     quietReloadRef.current = onReplicaChange;
     void load(true);
     return () => {
       disposed = true;
       quietReloadRef.current = null;
-      unsubscribeClasses();
-      unsubscribeEntries();
-      unsubscribeTrials();
+      unsubscribes.forEach(unsubscribe => unsubscribe());
     };
   }, [classId, loadAttempt]);
 
@@ -232,7 +228,7 @@ export function PaperScoresheetPage() {
   const maxTimeGate = useDeskMaxTimeGate(classId, breadcrumb.showId, !isLoading && !error);
 
   const userId = user?.id ?? 'anonymous';
-  const scoring = usePaperScoring(entries, userId, { isOneArea });
+  const scoring = usePaperScoring(entries, userId, { isOneArea, timeRule });
   const scoringMode = scoring.mode;
   const setScoringMode = scoring.setMode;
   const sortedEntries = useMemo(() => sortByExhibitorOrder(entries), [entries]);
@@ -274,9 +270,8 @@ export function PaperScoresheetPage() {
     return fresh;
   };
 
-  // A rejected write is said out loud in plain words, naming the dog, never left as an
-  // unhandled rejection. On a failed save the page neither reloads nor
-  // advances, so the panel keeps what was typed for a retry (MYK9-1246).
+  // A rejected write is said in plain words, naming the dog. The page does not advance, so
+  // the panel keeps what was typed for a retry (MYK9-1246).
   const tryWrite = async (
     entryId: string,
     action: string,
@@ -290,7 +285,10 @@ export function PaperScoresheetPage() {
       logger.error(`${action}:`, 'pages', { entryId }, err as Error);
       const entry = entries.find(e => e.entryId === entryId);
       const dog = entry ? `${entry.armband} ${entry.callName}` : 'this dog';
-      setSaveError(`${action} for ${dog}. Please try again.`);
+      const refused = err instanceof ScoreRefusedError;
+      if (refused) quietReloadRef.current?.(); // Cancel reopens from this list.
+      const next = refused ? err.message : 'Please try again.';
+      setSaveError(`${action} for ${dog}. ${next}`);
       return false;
     }
   };
@@ -471,6 +469,7 @@ export function PaperScoresheetPage() {
             onSave={handleSave}
             onSaveAndNext={handleSaveAndNext}
             onClearResult={handleClearResult}
+            onFormOpen={scoring.openScore}
             isSaving={scoring.isSaving}
             timeRule={timeRule}
             sportType={sportKey}
@@ -486,6 +485,7 @@ export function PaperScoresheetPage() {
             onSave={handleSave}
             onSaveAndNext={handleSaveAndNext}
             onClearResult={handleClearResult}
+            onFormOpen={scoring.openScore}
             isSaving={scoring.isSaving}
             timeRule={timeRule}
             sportType={sportKey}

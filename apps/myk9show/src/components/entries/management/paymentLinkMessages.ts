@@ -20,6 +20,14 @@ export const PAYMENT_LINK_SERVER_MESSAGES: Record<string, string> = {
   // MYK9-2451: another link request, a refund or the payout run holds the show's money lock.
   'Another payment task for this show is running. Try again in a moment.':
     'Someone else is working on payments for this show right now, so no link was made. No one was charged. Wait a moment and try again.',
+  // MYK9-3758: a link never collects money the entry form already holds.
+  'This entry form already has enough money recorded to cover these classes.':
+    'The money recorded on this entry form already covers what it owes, so no link was made. No one was charged. Check the payments on the entry form.',
+  'This entry form already has money recorded and owes less than these class fees.':
+    'This entry form already has money recorded and owes less than this class fee, so no link was made. No one was charged. Take the rest by cash or check and record it on the entry form.',
+  // MYK9-3780: the exhibitor pressed Pay, or another link was asked for, at the same moment.
+  'Another payment page is being opened for this entry form. Try again in a moment.':
+    'Someone is opening a payment page for this entry form right now, so no link was made. No one was charged. Wait a moment and try again.',
   // MYK9-1976: the payment page never cuts the refund policy, so a policy too long for it
   // refuses the link. The server's sentence already tells the secretary what to change.
   // MYK9-2939: Stripe's page takes at most 99 entries and the service fee.

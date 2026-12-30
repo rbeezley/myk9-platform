@@ -42,6 +42,12 @@ import {
   releasePriorSessionForClassGate,
 } from '../_shared/cartClassGate.ts';
 import { decideCartWaivers, refuseAfterRetiringSession } from './waiverGate.ts';
+import { cardPageRefusal, decideCartFormDue } from './formDueGate.ts';
+import {
+  CardPageRefusedError,
+  openReservedCardPage,
+  reserveOpenCardPage,
+} from '../_shared/cardPageReservation.ts';
 import {
   CART_CHANGED_MESSAGE,
   CART_HOLD_UNAVAILABLE_MESSAGE,
@@ -687,6 +693,27 @@ async function checkoutUnderLease(
     return corsResponse(corsHeaders, healResponse.body, healResponse.status);
   }
 
+  // MYK9-3758: Finish Payment lines never collect more than the entry form still owes.
+  const formDue = await decideCartFormDue(supabase, {
+    items: pricingItems,
+    centsByItemId: authoritativeByItem,
+    storedEntries: storedJunior,
+  });
+  if (formDue.kind === 'refuse') {
+    const priorSessionId = cart.stripe_checkout_session_id ?? null;
+    const out = await refuseAfterRetiringSession(formDue, priorSessionId, {
+      release: () => releasePriorSessionForClassGate(priorSessionId, stripe.checkout.sessions),
+      unlink: () =>
+        supabase
+          .from('entry_carts')
+          .update({ stripe_checkout_session_id: null })
+          .eq('id', cart_id)
+          .eq('stripe_checkout_session_id', priorSessionId),
+    });
+    if (out.diagnostic) console.error(`Entry form check for cart ${cart_id}: ${out.diagnostic}`);
+    return corsResponse(corsHeaders, out.body, out.status);
+  }
+
   // Build line items for Stripe. The amount is the AUTHORITATIVE price (the drift
   // gate above already proved every stored line equals it), never a client value.
   // MYK9-2036: each line also carries its cart item id and the entry details that
@@ -760,6 +787,8 @@ async function checkoutUnderLease(
   // All of it under this request's lease on the cart.
   const holdUntilEpoch = cartSpotHoldUntilEpoch(Date.now());
   const priorSessionId: string | null = cart.stripe_checkout_session_id ?? null;
+  // MYK9-3780: the Finish Payment lines' money is reserved for this page alone.
+  const cardPages = { db: supabase, sessions: stripe.checkout.sessions, ownCartId: cart_id };
   let heldCount = 0;
   let resolution: CheckoutSessionResolution<Stripe.Checkout.Session>;
   try {
@@ -777,35 +806,37 @@ async function checkoutUnderLease(
           holdUntilEpoch,
           cart.updated_at,
           expiresAtEpoch =>
-            stripe.checkout.sessions.create({
-              customer: customerId,
-              line_items: lineItems,
-              mode: 'payment',
-              // INTENT: card-only is deliberate (money-path contract in
-              // moneyPathCloseout.source.test.ts). Asynchronous methods (ACH,
-              // Klarna, ...) complete Checkout with payment_status 'unpaid' and
-              // settle later, which decideFreshSessionGate refuses. Apple Pay and
-              // Google Pay ride on 'card' in hosted Checkout, so this pin does
-              // NOT exclude wallets — do not remove it to "enable" them.
-              payment_method_types: ['card'],
-              expires_at: expiresAtEpoch,
-              success_url: successUrl,
-              cancel_url: cancelUrl,
-              metadata: {
-                cart_id: cart_id,
-                type: 'entry',
-                ...stampPlatformFeeRates(platformFeeRates),
-                // MYK9-2036: the webhook verifies a versioned session from its line items.
-                ...cartSessionSnapshotMetadata(),
-              },
-              payment_intent_data: {
-                statement_descriptor_suffix: formatStatementDescriptorSuffix(showFees.name),
+            openReservedCardPage(cardPages, formDue.lines, () =>
+              stripe.checkout.sessions.create({
+                customer: customerId,
+                line_items: lineItems,
+                mode: 'payment',
+                // INTENT: card-only is deliberate (money-path contract in
+                // moneyPathCloseout.source.test.ts). Asynchronous methods (ACH,
+                // Klarna, ...) complete Checkout with payment_status 'unpaid' and
+                // settle later, which decideFreshSessionGate refuses. Apple Pay and
+                // Google Pay ride on 'card' in hosted Checkout, so this pin does
+                // NOT exclude wallets — do not remove it to "enable" them.
+                payment_method_types: ['card'],
+                expires_at: expiresAtEpoch,
+                success_url: successUrl,
+                cancel_url: cancelUrl,
                 metadata: {
                   cart_id: cart_id,
                   type: 'entry',
+                  ...stampPlatformFeeRates(platformFeeRates),
+                  // MYK9-2036: the webhook verifies a versioned session from its line items.
+                  ...cartSessionSnapshotMetadata(),
                 },
-              },
-            })
+                payment_intent_data: {
+                  statement_descriptor_suffix: formatStatementDescriptorSuffix(showFees.name),
+                  metadata: {
+                    cart_id: cart_id,
+                    type: 'entry',
+                  },
+                },
+              })
+            )
         );
         heldCount = created.heldCount;
         return created.session;
@@ -828,6 +859,11 @@ async function checkoutUnderLease(
       console.error(`Could not hold spots for cart ${cart_id}: ${error.message}`);
       return corsResponse(corsHeaders, { error: CART_HOLD_UNAVAILABLE_MESSAGE }, 503);
     }
+    if (error instanceof CardPageRefusedError) {
+      console.log(`Cart ${cart_id}: page not opened (${error.refusal})`);
+      const refusal = cardPageRefusal(error.refusal);
+      return corsResponse(corsHeaders, refusal.body, refusal.status);
+    }
     throw error;
   }
 
@@ -846,6 +882,24 @@ async function checkoutUnderLease(
     // existed has none, and a line added since would have none.
     const reused = resolution.session;
     const reusedExpiresAtEpoch = reused.expires_at ?? holdUntilEpoch;
+    try {
+      await reserveOpenCardPage(cardPages, formDue.lines, reused.id);
+    } catch (error) {
+      if (!(error instanceof CardPageRefusedError)) throw error;
+      // Not handed out, but it stays payable where it is already open, so close it and give
+      // back the spots it held.
+      const out = await refuseAfterRetiringSession(cardPageRefusal(error.refusal), reused.id, {
+        release: () => releasePriorSessionForClassGate(reused.id, stripe.checkout.sessions),
+        unlink: () =>
+          supabase
+            .from('entry_carts')
+            .update({ stripe_checkout_session_id: null })
+            .eq('id', cart_id)
+            .eq('stripe_checkout_session_id', reused.id),
+      });
+      if (out.diagnostic) console.error(`Card page for cart ${cart_id}: ${out.diagnostic}`);
+      return corsResponse(corsHeaders, out.body, out.status);
+    }
     // The database refuses unless the cart is still the cart read above and
     // still links this page (Codex P2 on #2755).
     const hold = await holdCartSpots(

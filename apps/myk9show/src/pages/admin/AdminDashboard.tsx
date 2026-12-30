@@ -43,6 +43,7 @@ import {
   statusLabel,
 } from '@/features/admin-system-health/checkHistorySelectors';
 import { unresolvedAlerts } from '@/features/admin-system-health/operatorAlertsSelectors';
+import { ALERTS_SECTION_ID } from '@/features/admin-system-health/useLinkedAlert';
 import { useSupportTickets } from '@/features/support/useSupportTickets';
 import { useAdminRoleRequests } from '@/features/admin-overview/useAdminRoleRequests';
 import { useAdminOverview } from '@/features/admin-overview/useAdminOverview';
@@ -50,6 +51,7 @@ import { useSentryDashboardMetrics } from '@/features/admin-overview/useSentryDa
 import { getSentryMetricTileState } from '@/features/admin-overview/sentryDashboardMetrics';
 import { useOpenRefundIds } from '@/features/admin-system-health/useOpenRefundIds';
 import { deriveTriage, type TriageCategory } from '@/features/admin-overview/triageSelectors';
+import { useReminderPayouts } from '@/features/admin-system-health/useReminderPayouts';
 import { BoardCard, BoardSkeleton, Eyebrow, StatusDot } from './SystemHealth/HealthBoardPrimitives';
 import { NeedsALookSection } from './AdminDashboard/NeedsALookSection';
 
@@ -115,6 +117,9 @@ function cannotVerifyNote(n: number): string {
   return `; ${n} ${n === 1 ? 'check cannot' : 'checks cannot'} be verified from here`;
 }
 
+const PHONE_SHORTCUT =
+  'max-md:h-auto max-md:min-h-14 max-md:flex-col max-md:gap-1 max-md:whitespace-normal max-md:px-1 max-md:py-2 max-md:text-center max-md:text-xs';
+
 const TRIAGE_FILTERS: readonly (TriageCategory | 'all')[] = [
   'all',
   'money',
@@ -153,6 +158,7 @@ export default function AdminDashboard() {
   const checkFraction = useMemo(() => summarizeCheckFraction(checks), [checks]);
   const effective = deriveEffectiveStatus(latest, now);
   const openAlerts = useMemo(() => unresolvedAlerts(alerts.data ?? []), [alerts.data]);
+  const reminderPayouts = useReminderPayouts(openAlerts);
 
   // A failed source is UNKNOWN, not empty. `?? []` above is a rendering
   // convenience; without these flags the queue would iterate the empty array and
@@ -174,6 +180,7 @@ export default function AdminDashboard() {
         ticketsUnavailable,
         roleRequestsUnavailable,
         openRefundIds,
+        reminderPayouts,
         ...(tickets ? { tickets } : {}),
         ...(roleRequests ? { roleRequests } : {}),
         healthMissing: !healthUnavailable && effective.isEmpty,
@@ -189,6 +196,7 @@ export default function AdminDashboard() {
       ticketsUnavailable,
       roleRequestsUnavailable,
       openRefundIds,
+      reminderPayouts,
       tickets,
       roleRequests,
       effective.isEmpty,
@@ -228,22 +236,23 @@ export default function AdminDashboard() {
             subtitle="Platform oversight. All times are Eastern."
             className="text-[25px] tracking-[-0.018em]"
           />
-          <div className="flex flex-wrap gap-2">
-            <Button variant="outline" asChild>
+          {/* One row on phones: stacked, these pushed the first thing to do off screen. */}
+          <div className="grid grid-cols-3 gap-2 md:flex md:flex-wrap">
+            <Button variant="outline" asChild className={PHONE_SHORTCUT}>
               <Link to="/admin/users">
-                <Users className="mr-2 h-4 w-4" />
+                <Users className="h-4 w-4 md:mr-2" />
                 Manage users
               </Link>
             </Button>
-            <Button variant="outline" asChild>
+            <Button variant="outline" asChild className={PHONE_SHORTCUT}>
               <Link to="/admin/support?status=waiting">
-                <LifeBuoy className="mr-2 h-4 w-4" />
-                Waiting tickets
+                <LifeBuoy className="h-4 w-4 md:mr-2" />
+                Waiting on their reply
               </Link>
             </Button>
-            <Button asChild>
+            <Button asChild className={PHONE_SHORTCUT}>
               <Link to="/admin/permissions">
-                <Settings className="mr-2 h-4 w-4" />
+                <Settings className="h-4 w-4 md:mr-2" />
                 Permissions
               </Link>
             </Button>
@@ -287,7 +296,7 @@ export default function AdminDashboard() {
                       ? 'nothing unresolved'
                       : 'all open alerts, warnings included'
                 }
-                href="/admin/health"
+                href={`/admin/health#${ALERTS_SECTION_ID}`}
               />
               {/* Live shows and Entries today live in "Today at a glance" only —
                   rendering the same number twice on one screen is the duplication

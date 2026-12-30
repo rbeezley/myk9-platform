@@ -1,0 +1,5 @@
+{
+  "issue": "MYK9-3760",
+  "kb": 3,
+  "reason": "The part-paid form balance (what the form owes, the viewer check, the classes a payment link may carry) loads with My Shows and My Payments, which must work offline; measured 1.1 KB over."
+}

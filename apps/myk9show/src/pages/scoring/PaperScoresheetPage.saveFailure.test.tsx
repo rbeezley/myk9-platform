@@ -39,6 +39,12 @@ vi.mock('@/services/replication/ReplicatedEntriesTable', () => ({
     getSyncMetadata: vi.fn(async () => ({ totalRows: 1, syncedByAuthUserId: 'user-test' })),
     subscribe: vi.fn(() => () => undefined),
     updateEntry: replica.updateEntry,
+    // The write is built on the stored row; the spy records what would be written.
+    updateEntryWith: async (id: string, build: (row: object) => object) =>
+      replica.updateEntry(
+        id,
+        build((replica.rows as { id: string }[]).find(row => row.id === id) ?? { id })
+      ),
     whenShowSyncSettles: vi.fn(() => null),
   },
 }));
@@ -57,7 +63,11 @@ vi.mock('@/services/replication/ReplicatedTrialsTable', () => ({
   },
 }));
 vi.mock('@/services/replication/ReplicatedShowsTable', () => ({
-  replicatedShowsTable: { get: vi.fn().mockResolvedValue(null) },
+  replicatedShowsTable: {
+    get: vi.fn().mockResolvedValue(null),
+    getShowById: vi.fn().mockResolvedValue(null),
+    subscribe: vi.fn(() => () => {}),
+  },
 }));
 
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
@@ -104,6 +114,18 @@ describe('PaperScoresheetPage — saving (MYK9-1246)', () => {
 
   it('saves the only entry in a class with its result, time and faults, and keeps the dog on screen', async () => {
     replica.rows = [dog('e1', 'Willow', 1)];
+    // The list read after a save holds the saved row, as the replica does.
+    replica.updateEntry.mockImplementation(async () => {
+      replica.rows = [
+        {
+          ...dog('e1', 'Willow', 1),
+          isScored: true,
+          status: 'scored',
+          result: { time: 62030, faults: 1, qualification: 'Qualified' },
+        },
+      ];
+      return 'mutation-1';
+    });
     renderPage();
     await enterQualifiedRun();
     await userEvent.click(screen.getByRole('button', { name: /^save$/i }));

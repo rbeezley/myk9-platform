@@ -1,15 +1,16 @@
+import { isRecoverableEntryStatus } from '@/features/payments/cartEntryStatuses';
 import { supabase } from '@/lib/supabase';
 import { logger } from '@/services/LoggingService';
 import {
   classReEntryReason,
   getClassReEntryBlock,
   strongestClassReEntryBlock,
-  type ClassReEntryBlock,
 } from '@/services/entryDisplay/classReEntry';
 import { dropItemsInClosedClasses, type ClosedClassDropResult } from './cartStore.classClosure';
 import type { CartItemWithDetails, DroppedCartItem } from './cartStore.types';
 
 interface ExistingEntryCartMatch {
+  id: string;
   dog_id: string | null;
   class_id: string | null;
   payment_status: string | null;
@@ -21,6 +22,38 @@ interface ReconcileCartItemsParams {
   cartId: string;
   showId: string;
   items: CartItemWithDetails[];
+}
+
+const ENTRY_NOT_AWAITING_PAYMENT_REASON = 'This entry is no longer awaiting payment';
+
+/** The rows cart recovery builds a Finish Payment line from. */
+function isAwaitingPayment(entry: ExistingEntryCartMatch): boolean {
+  return entry.payment_status === 'pending' && isRecoverableEntryStatus(entry.entry_status);
+}
+
+/**
+ * A Finish Payment line names its entry: that entry alone decides, whatever else
+ * the dog has in the class, because the payment is applied to it and nothing else.
+ */
+function dropReasonForNamedLine(entry: ExistingEntryCartMatch | undefined): string | null {
+  if (entry && isAwaitingPayment(entry)) return null;
+
+  const block = entry && getClassReEntryBlock(entry.entry_status, entry.check_in_status);
+  return block === 'entered' || block === 'withdrawn'
+    ? classReEntryReason(block)
+    : ENTRY_NOT_AWAITING_PAYMENT_REASON;
+}
+
+/**
+ * A new line names no entry and would create one at checkout, so no unpaid row
+ * excuses it. It follows the re-entry rule the wizard's class step reads, so a
+ * class the step offers is never one removed here.
+ */
+function dropReasonForNewLine(matches: readonly ExistingEntryCartMatch[]): string | null {
+  const block = strongestClassReEntryBlock(
+    matches.map(entry => getClassReEntryBlock(entry.entry_status, entry.check_in_status))
+  );
+  return block && classReEntryReason(block);
 }
 
 export async function reconcileCartItemsAgainstExistingEntries({
@@ -35,7 +68,7 @@ export async function reconcileCartItemsAgainstExistingEntries({
 
   const { data, error } = await supabase
     .from('entries')
-    .select('dog_id, class_id, payment_status, entry_status, check_in_status')
+    .select('id, dog_id, class_id, payment_status, entry_status, check_in_status')
     .eq('show_id', showId)
     .is('deleted_at', null)
     .in('dog_id', dogIds)
@@ -63,28 +96,16 @@ export async function reconcileCartItemsAgainstExistingEntries({
     }
   }
 
-  if (matchesByPair.size === 0) return { items, dropped: [] };
-
-  // The same rule the wizard's class step reads (`getClassReEntryBlock`), so a
-  // class the step offers is never one removed here. Re-entry blocking applies
-  // to NEW lines only; a line whose entry awaits payment stays.
-  const blockByItemId = new Map<string, ClassReEntryBlock>();
+  const reasonByItemId = new Map<string, string>();
   for (const item of items) {
     if (!item.dog_id || !item.class_id) continue;
-    const matches = matchesByPair.get(`${item.dog_id}:${item.class_id}`);
-    if (!matches) continue;
-    // A pending-payment entry is the money-bearing row of a Finish Payment
-    // line (a moved-up source included, see RECOVERABLE_ENTRY_STATUSES). That
-    // keep rule is independent of re-entry classification.
-    if (matches.some(entry => entry.payment_status === 'pending')) continue;
-
-    const strongest = strongestClassReEntryBlock(
-      matches.map(entry => getClassReEntryBlock(entry.entry_status, entry.check_in_status))
-    );
-    if (!strongest) continue;
-    blockByItemId.set(item.id, strongest);
+    const matches = matchesByPair.get(`${item.dog_id}:${item.class_id}`) ?? [];
+    const reason = item.entry_id
+      ? dropReasonForNamedLine(matches.find(entry => entry.id === item.entry_id))
+      : dropReasonForNewLine(matches);
+    if (reason) reasonByItemId.set(item.id, reason);
   }
-  const staleItemIds = [...blockByItemId.keys()];
+  const staleItemIds = [...reasonByItemId.keys()];
 
   if (staleItemIds.length === 0) return { items, dropped: [] };
 
@@ -114,13 +135,13 @@ export async function reconcileCartItemsAgainstExistingEntries({
   const reconciledItems = items.filter(item => !staleItemIds.includes(item.id));
 
   const dropped: DroppedCartItem[] = items
-    .filter(item => blockByItemId.has(item.id))
+    .filter(item => reasonByItemId.has(item.id))
     .map(item => ({
       cartId,
       itemId: item.id,
       dogName: item.dog?.call_name || item.dog?.name || null,
       className: item.class?.name ?? null,
-      reason: classReEntryReason(blockByItemId.get(item.id)!),
+      reason: reasonByItemId.get(item.id)!,
     }));
 
   return { items: reconciledItems, dropped };

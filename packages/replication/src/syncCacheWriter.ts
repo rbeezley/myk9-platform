@@ -12,8 +12,8 @@ import type { DeleteRowsIfCleanResult } from './core/deleteRowsIfClean';
  * immediately before opening their IndexedDB transaction, so a response that
  * arrives after a cancel can never delete cached show-day data.
  *
- * Out of scope on purpose: user-initiated deletes (mutations, discard/revert,
- * quota eviction) are not sync-path and must never wait on a pass's signal.
+ * Out of scope on purpose: user-initiated deletes (mutations, discard/revert)
+ * are not sync-path and must never wait on a pass's signal.
  */
 export class SyncCacheWriter<
   T extends { id: string } = { id: string },

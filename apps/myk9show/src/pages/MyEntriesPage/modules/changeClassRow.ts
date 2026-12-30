@@ -84,6 +84,16 @@ export interface ChangeClassOption {
 }
 
 /**
+ * The classes the dog's rows keep out of the change list. An offer that ran out
+ * holds nothing (MYK9-3749), as `request_own_entry_class_change` reads it.
+ */
+export function classIdsHeldForChange(
+  classes: readonly { classId?: string | undefined; isLapsedOffer?: boolean | undefined }[]
+): ReadonlySet<string> {
+  return new Set(classes.flatMap(cls => (cls.classId && !cls.isLapsedOffer ? [cls.classId] : [])));
+}
+
+/**
  * The classes this entry could ask for: every other class of the show that the
  * dog is not already in and that has not started, finished or been cancelled. A
  * full class stays in the list, marked, and cannot be picked.

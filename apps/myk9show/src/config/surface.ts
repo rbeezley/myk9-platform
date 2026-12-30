@@ -27,6 +27,7 @@ export const WIZARD_SURFACE_PATHS = [
   '/login',
   '/forgot-password',
   '/reset-password',
+  '/set-password',
   '/auth/callback',
   '/account',
   '/help/credentials',

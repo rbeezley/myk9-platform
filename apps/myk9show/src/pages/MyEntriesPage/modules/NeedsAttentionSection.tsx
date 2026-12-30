@@ -46,8 +46,8 @@ function PaymentItem({ item, first }: { item: AttentionPayment; first: boolean }
           {dates ? ` · ${dates}` : ''}
         </p>
         <p className="text-sm text-foreground">
-          {formatPaymentCents(item.amountCents, 'USD')} in entry fees due. Plus an online service
-          fee, shown at payment.
+          {formatPaymentCents(item.amountCents, 'USD')} in entry fees due.
+          {item.paymentHref && ' Plus an online service fee, shown at payment.'}
         </p>
       </div>
       {item.paymentHref ? (

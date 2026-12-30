@@ -27,7 +27,12 @@ import {
 import { describeAlertDetail } from '@/features/admin-system-health/alertDetailText';
 import { unresolvedAlerts } from '@/features/admin-system-health/operatorAlertsSelectors';
 import { alertOpener, type OpenRefundIds } from '@/features/admin-system-health/alertDestination';
+import {
+  staleReminderReason,
+  type ReminderPayouts,
+} from '@/features/admin-system-health/payoutReminder';
 import { getHealthCheckRemediation } from '@/features/admin-system-health/systemHealthSelectors';
+import { healthAlertHref } from '@/features/admin-system-health/useLinkedAlert';
 import type { HealthCheck } from '@/features/admin-system-health/systemHealthTypes';
 import type { OperatorAlert } from '@/features/admin-system-health/operatorAlertsTypes';
 import type { SupportTicket } from '@/features/support/supportTickets';
@@ -122,6 +127,8 @@ export interface TriageSources {
    * keeps the System health target, where it can be resolved.
    */
   openRefundIds?: OpenRefundIds;
+  /** The payouts the reminders are about; absent when they were not read. */
+  reminderPayouts?: ReminderPayouts;
 }
 
 const ROLE_REQUEST_ROLE_LABEL: Record<RoleRequest['requestedRole'], string> = {
@@ -202,16 +209,21 @@ export function deriveTriage(
     });
   }
 
+  const reminderPayouts = sources.reminderPayouts ?? null;
   for (const alert of unresolvedAlerts(alerts)) {
-    const opener = alertOpener(alert, sources.openRefundIds ?? null);
+    const opener = alertOpener(alert, sources.openRefundIds ?? null, reminderPayouts);
+    const stale = staleReminderReason(alert, reminderPayouts);
     items.push({
       id: `alert:${alert.id}`,
       severity: ALERT_SEVERITY[alert.severity] ?? 'Medium',
       category: categorize(`${alert.source} ${alert.title}`),
       title: alert.title,
-      detail: summarizeAlertDetail(alert.detail),
+      detail: stale ? `${stale} Resolve it on System health.` : summarizeAlertDetail(alert.detail),
       openedAt: alert.createdAt,
-      action: opener ?? { label: 'Open system health', target: routeTarget('/admin/health') },
+      action: opener ?? {
+        label: 'Open system health',
+        target: routeTarget(healthAlertHref(alert.id)),
+      },
     });
   }
 

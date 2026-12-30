@@ -9,12 +9,17 @@
  */
 import { getEntryStatusKind, isActiveSubmittedEntryStatus } from './entryDisplaySelectors';
 
-/** `entered`: a live entry. `withdrawn`: withdrawn or pulled. `unavailable`: any other ended row. */
-export type ClassReEntryBlock = 'entered' | 'withdrawn' | 'unavailable';
+/**
+ * `entered`: a live entry. `withdrawn`: withdrawn or pulled. `unavailable`: any other ended row.
+ * `lapsed`: an offer that ran out, which blocks nothing (MYK9-3749, owner 2026-12-29).
+ */
+export type ClassReEntryBlock = 'entered' | 'withdrawn' | 'unavailable' | 'lapsed';
+/** The verdicts that block, and so have a sentence. */
+export type BlockingReEntry = Exclude<ClassReEntryBlock, 'lapsed'>;
 
 export const WITHDRAWN_FROM_CLASS_REASON = 'Withdrawn from this class';
 
-const BLOCK_PRECEDENCE: readonly ClassReEntryBlock[] = ['entered', 'withdrawn', 'unavailable'];
+const BLOCK_PRECEDENCE: readonly BlockingReEntry[] = ['entered', 'withdrawn', 'unavailable'];
 
 /** Classify one non-deleted entry row against re-entry into its class. */
 export function getClassReEntryBlock(
@@ -25,6 +30,7 @@ export function getClassReEntryBlock(
   if (checkInStatus === 'pulled' || kind === 'withdrawn' || kind === 'scratched') {
     return 'withdrawn';
   }
+  if (entryStatus === 'promotion-expired') return 'lapsed';
   return isActiveSubmittedEntryStatus(entryStatus ?? 'submitted', checkInStatus)
     ? 'entered'
     : 'unavailable';
@@ -33,13 +39,13 @@ export function getClassReEntryBlock(
 /** A live entry outranks a withdrawn one: the dog was re-added by hand. */
 export function strongestClassReEntryBlock(
   blocks: Iterable<ClassReEntryBlock>
-): ClassReEntryBlock | null {
+): BlockingReEntry | null {
   const seen = new Set(blocks);
   return BLOCK_PRECEDENCE.find(block => seen.has(block)) ?? null;
 }
 
 /** The exhibitor-facing sentence for a block that is not a live entry. */
-export function classReEntryReason(block: ClassReEntryBlock): string {
+export function classReEntryReason(block: BlockingReEntry): string {
   switch (block) {
     case 'withdrawn':
       return WITHDRAWN_FROM_CLASS_REASON;

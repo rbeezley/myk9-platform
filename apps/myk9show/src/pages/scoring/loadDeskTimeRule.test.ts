@@ -39,7 +39,11 @@ describe('loadDeskTimeRule', () => {
     'times a %s class',
     async type => {
       trialType(type);
-      expect(await loadDeskTimeRule(cls())).toEqual({ required: true, maxTimeSeconds: 180 });
+      expect(await loadDeskTimeRule(cls())).toEqual({
+        required: true,
+        maxTimeSeconds: 180,
+        areaLimitSeconds: [180, 180, 180],
+      });
     }
   );
 
@@ -48,11 +52,24 @@ describe('loadDeskTimeRule', () => {
     expect((await loadDeskTimeRule(cls())).required).toBe(false);
   });
 
-  it('compares the one time field against no limit in a multi-area class', async () => {
+  // The desk form has one total-time field: the most it can be is every area's limit
+  // added together (MYK9-3752).
+  it('limits a multi-area class to its area limits added together', async () => {
     trialType('Scent Work');
-    expect(await loadDeskTimeRule(cls({ areaCount: 2 }))).toEqual({
+    expect(await loadDeskTimeRule(cls({ areaCount: 3, timeLimitArea2Seconds: 120 }))).toEqual({
+      required: true,
+      maxTimeSeconds: 480,
+      // What a kept area time is held to when a correction becomes Qualified (MYK9-3789).
+      areaLimitSeconds: [180, 120, 180],
+    });
+  });
+
+  it('applies no limit in a multi-area class with no saved max time', async () => {
+    trialType('Scent Work');
+    expect(await loadDeskTimeRule(cls({ areaCount: 2, timeLimitSeconds: 0 }))).toEqual({
       required: true,
       maxTimeSeconds: undefined,
+      areaLimitSeconds: [0, 0, 0],
     });
   });
   // The ringside sheet's limits (MYK9-3719); the server has no fault rule.

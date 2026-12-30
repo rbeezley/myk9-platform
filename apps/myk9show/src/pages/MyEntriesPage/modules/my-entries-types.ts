@@ -3,6 +3,7 @@
  * @module MyEntriesPage/types
  */
 
+import type { FormDueShare } from '@/features/payments/formDue';
 import type { PaidAs } from '@/features/payments/pullOutMoney';
 import { EntryStatus, PaymentStatus } from '@/types/show-registration-types';
 import { CheckInStatus } from '@/types/check-in-types';
@@ -47,6 +48,8 @@ export interface EntryClass {
    * (`hideOffersShownOnWaitlistCards`, MYK9-2811).
    */
   isOpenWaitlistOffer?: boolean | undefined;
+  /** The row of a wait-list offer that ran out: it no longer holds the class (MYK9-3749). */
+  isLapsedOffer?: boolean | undefined;
   name: string;
   number: string;
   fee: number;
@@ -111,6 +114,8 @@ export interface EntryClass {
   rawPaymentStatus?: PaymentStatus | undefined;
   /** This ROW's own raw `entries.payment_method` (DB vocabulary). */
   paymentMethod?: string | null | undefined;
+  /** Share of a part-paid form's balance (`formDueByEntryId`); absent = the row owes its fee. */
+  formDue?: FormDueShare | undefined;
   checkInStatus?: CheckInStatus | undefined;
   checkInTime?: Date | undefined;
   /** Whether this entry has been scored */

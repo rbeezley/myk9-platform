@@ -11,7 +11,8 @@ export function classDataToReplicatedClass(
     id: classData.id || crypto.randomUUID(),
     trialId: classData.trialId,
     name: classData.className || classData.trial || 'Class',
-    level: classData.level,
+    // MYK9-3756: the device's own copy must match its rule before the first sync.
+    level: classData.level || undefined,
     element: classData.element,
     section: classData.section,
     // MYK9-1931: only a fee chosen for this class; empty charges the show's fee.

@@ -20,6 +20,12 @@ import {
 import { INACTIVE_ENTRY_STATUSES } from '../_shared/entryPaymentReconcile.ts';
 import { markPriorLinkExpired, PRIOR_LINK_NOT_CLOSED_MESSAGE } from './priorLinkExpiry.ts';
 import { withShowLinkLock } from './showLinkLock.ts';
+import {
+  cardPageRefusal,
+  NOT_AWAITING_PAYMENT_MESSAGE,
+  refuseLinkOverFormDue,
+} from './formDueRefusal.ts';
+import { CardPageRefusedError, openReservedCardPage } from '../_shared/cardPageReservation.ts';
 import { getOrCreateStripeCustomer } from '../_shared/stripeCustomer.ts';
 import {
   CLAIMANT_UNRESOLVED_MESSAGE,
@@ -329,11 +335,7 @@ Deno.serve(async req => {
     // column default), so this one predicate covers both (Task 1 finding).
     const alreadyPaid = entries.filter(e => e.payment_status !== 'pending');
     if (alreadyPaid.length > 0) {
-      return corsResponse(
-        corsHeaders,
-        { error: 'One or more entries are already paid or not awaiting payment' },
-        422
-      );
+      return corsResponse(corsHeaders, { error: NOT_AWAITING_PAYMENT_MESSAGE }, 422);
     }
 
     // Don't collect money for an entry that isn't in the show (withdrawn,
@@ -561,6 +563,15 @@ Deno.serve(async req => {
         }
       }
 
+      // MYK9-3758: after the replaced links are closed, so a refusal leaves none of them
+      // payable for money the form already holds.
+      const cardLines = linkEntries.map(e => ({
+        entryId: e.entryId,
+        cents: e.authoritativeFeeCents,
+      }));
+      const overDue = await refuseLinkOverFormDue(supabase, cardLines);
+      if (overDue) return corsResponse(corsHeaders, { error: overDue.error }, overDue.status);
+
       const sessionParams = buildEntryPaymentLinkSession({
         entries: linkEntries,
         platformFeeRates,
@@ -571,9 +582,22 @@ Deno.serve(async req => {
         ...claimFields,
       });
 
-      const session = await stripe.checkout.sessions.create(
-        sessionParams as unknown as Stripe.Checkout.SessionCreateParams
-      );
+      // MYK9-3780: a link or Finish Payment page that already holds this money is closed first.
+      let session: Stripe.Checkout.Session;
+      try {
+        session = await openReservedCardPage(
+          { db: supabase, sessions: stripe.checkout.sessions },
+          cardLines,
+          () =>
+            stripe.checkout.sessions.create(
+              sessionParams as unknown as Stripe.Checkout.SessionCreateParams
+            )
+        );
+      } catch (err) {
+        if (!(err instanceof CardPageRefusedError)) throw err;
+        const refusal = cardPageRefusal(err.refusal);
+        return corsResponse(corsHeaders, { error: refusal.error }, refusal.status);
+      }
 
       const amountCents = linkEntries.reduce((s, e) => s + e.authoritativeFeeCents, 0);
       const { error: insertError } = await supabase.from('entry_payment_links').insert({

@@ -13,6 +13,7 @@
  */
 import {
   ALREADY_WAITLISTED_REASON,
+  MOVED_DENIAL_REASON,
   NOT_WAITLISTED_REASON,
   WAITLIST_CLOSED_DENIAL_REASON,
   WAITLIST_FULL_DENIAL_REASON,
@@ -29,6 +30,7 @@ function refusalReason(message: string | undefined): string {
   if (message?.startsWith('The waitlist is full')) return WAITLIST_FULL_DENIAL_REASON;
   if (message?.startsWith('The waitlist has closed')) return WAITLIST_CLOSED_DENIAL_REASON;
   if (message?.startsWith('Only show secretaries')) return WAITLIST_SECRETARY_ONLY_REASON;
+  if (message?.includes('the dog was moved out of it')) return MOVED_DENIAL_REASON;
   return NOT_WAITLISTED_REASON;
 }
 

@@ -7,6 +7,7 @@ import type { StaffDog } from './staffDogIndex';
 const mocks = vi.hoisted(() => ({
   role: 'admin' as string | null,
   rehydrated: null as string | null,
+  resolving: false,
   dogs: [] as StaffDog[],
   toggle: vi.fn(),
   favorites: new Set<string>(),
@@ -20,7 +21,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('./useRingsideEffectiveRole', () => ({
-  useRingsideEffectiveRole: () => ({ ringsideRole: mocks.role }),
+  useRingsideEffectiveRole: () => ({ ringsideRole: mocks.role, resolving: mocks.resolving }),
 }));
 vi.mock('./useRehydrateRingsideGrant', () => ({
   useRehydrateRingsideGrant: () => mocks.rehydrated,
@@ -86,6 +87,7 @@ function renderRoutes(path: string) {
 beforeEach(() => {
   mocks.role = 'admin';
   mocks.rehydrated = null;
+  mocks.resolving = false;
   mocks.favorites = new Set();
   mocks.toggle.mockReset();
   mocks.loadFailed = false;
@@ -134,6 +136,15 @@ describe('AtShowDogsPage', () => {
     expect(screen.queryByText('Zip')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Remove Bo from favorites/ }));
     expect(mocks.toggle).toHaveBeenCalledWith('3');
+  });
+
+  it('waits, without redirecting, while the role is still being worked out (MYK9-3765)', () => {
+    mocks.role = null;
+    mocks.resolving = true;
+    renderRoutes('/at-show/s1/dogs');
+    expect(screen.queryByText('class picker')).not.toBeInTheDocument();
+    expect(screen.getByRole('status', { name: /loading content/i })).toBeInTheDocument();
+    expect(screen.queryByTestId('at-show-dogs')).not.toBeInTheDocument();
   });
 
   it('sends an unresolved role back to the class picker', () => {

@@ -152,3 +152,29 @@ describe('the first-day label count, from the real paperwork map', () => {
     expect(text.linkLabel).toBeUndefined();
   });
 });
+
+describe('changed-since-printed class names (MYK9-3768)', () => {
+  const stale = [{ reportId: 'check-in-sheet', state: 'stale' }];
+  const interior = { trialId: 'trial-1', element: 'Interior' };
+
+  it('names the section and the Preliminary class', () => {
+    const rows = [
+      { ...interior, id: 'a', name: 'Interior Novice A', level: 'Novice', section: 'A' },
+      { ...interior, id: 'b', name: 'Interior Novice B', level: 'Novice', section: 'B' },
+      { ...interior, id: 'c', name: 'Interior Advanced', level: 'Advanced' },
+      { ...interior, id: 'd', name: 'Interior Advanced Preliminary', level: 'Advanced' },
+    ];
+    const rolled = rollUpFirstDayPaperwork({
+      trials,
+      classes: rows,
+      byClassId: new Map(rows.map(row => [row.id, stale])) as never,
+      available: true,
+    });
+    expect(rolled.changedClasses.map(cls => cls.name)).toEqual([
+      'Interior Novice A',
+      'Interior Novice B',
+      'Interior Advanced',
+      'Interior Advanced Preliminary',
+    ]);
+  });
+});

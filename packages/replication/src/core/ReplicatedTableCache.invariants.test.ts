@@ -1,5 +1,4 @@
-import { describe, expect, it, beforeEach, afterEach, beforeAll, afterAll, vi } from 'vitest';
-import { ReplicatedTableCacheManager } from './ReplicatedTableCache';
+import { describe, expect, it, beforeEach, afterEach, beforeAll, afterAll } from 'vitest';
 import { DatabaseManager, REPLICATION_STORES } from './DatabaseManager';
 import type { IDBPDatabase } from 'idb';
 import type { ReplicatedRow } from '../types';
@@ -24,7 +23,6 @@ interface TestEntity {
 describe('ReplicatedTableCache invariants', () => {
   let dbManager: DatabaseManager;
   let db: IDBPDatabase;
-  let cacheManager: ReplicatedTableCacheManager<TestEntity>;
   let tableName: string;
 
   // getAllData helper — same pattern as the existing test suite
@@ -64,13 +62,6 @@ describe('ReplicatedTableCache invariants', () => {
     tableName = 'inv_' + Date.now() + '_' + Math.random().toString(36).slice(2);
     dbManager = new DatabaseManager({}, 'test-inv-db-' + Date.now(), 5);
     db = await dbManager.getDatabase(tableName);
-
-    cacheManager = new ReplicatedTableCacheManager<TestEntity>(
-      tableName,
-      { log: vi.fn(), warn: vi.fn(), error: vi.fn() },
-      async () => db,
-      async () => ({ ok: true, rows: await getAllData(), error: null })
-    );
   });
 
   afterEach(async () => {
@@ -117,41 +108,5 @@ describe('ReplicatedTableCache invariants', () => {
     // A subsequent read must return the updated value, not a stale cache entry.
     const after = await getAllData();
     expect(after[0]!.name).toBe('Buddy');
-  });
-
-  it('evicts or bounds memory when N rows exceed the cache size limit', async () => {
-    // FINDING: ReplicatedTableCache has no automatic size cap.
-    // batchSet / batchSetChunked write unconditionally to IDB with no eviction trigger.
-    // evictLRU() is a manual/maintenance method that must be called explicitly.
-    //
-    // This test documents the actual (unbounded) behavior: inserting N rows succeeds without
-    // any automatic eviction, then demonstrates that calling evictLRU() successfully bounds
-    // the footprint. Severity: MEDIUM (see finding EVICT-UNBOUNDED in phase-2-cache.md).
-
-    const oldTime = Date.now() - 120_000; // 2 min ago — past grace period + recent-edit window
-
-    // Insert 30 rows with stale access times (evictable)
-    for (let i = 0; i < 30; i++) {
-      await insertRow(
-        `${i}`,
-        { id: `${i}`, name: `Dog ${i}` },
-        {
-          lastAccessedAt: oldTime - i * 1000,
-          accessCount: 1,
-        }
-      );
-    }
-
-    // Verify all 30 rows are in IDB — no automatic eviction fired
-    const beforeEvict = await getAllData();
-    expect(beforeEvict).toHaveLength(30);
-
-    // Now manually trigger eviction with a tiny target to force eviction
-    const evicted = await cacheManager.evictLRU(1);
-
-    // After eviction, the row count must be less than 30 (footprint is bounded)
-    expect(evicted).toBeGreaterThan(0);
-    const afterEvict = await getAllData();
-    expect(afterEvict.length).toBeLessThan(30);
   });
 });

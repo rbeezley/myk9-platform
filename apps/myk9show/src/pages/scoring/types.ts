@@ -22,6 +22,8 @@ import type { SecretaryEntry } from '@/services/database/entries';
 import { applyShowNationals, nationalsScoresheetKey } from './scoresheetNationals';
 import { canonicalizeTrialType } from '@/types/template.types';
 import { canPrefillSheet, toExistingScore } from './toExistingScore';
+import { scoreStamp } from './scoreStamp';
+import { rankClass, type PlacementOptions } from '@/features/placements/placementRule';
 
 /**
  * Extended entry type for scoring UI
@@ -48,8 +50,17 @@ export interface ScoringEntry extends BaseEntry {
   // Optional scoring result
   placement?: number;
   result?: ScoringResult;
+  /** The recorded coin flip order (1 = won), and Nationals points: both rank the class. */
+  tiebreak?: number;
+  points?: number;
+  /** The stored faults and seconds as ranked: a missing one stays missing, never 0. */
+  rankInputs?: { faults: number | null; time: number | null };
+  /** A ribbon tie still waiting for its coin flip: the placement is not decided. */
+  placementUnresolved?: boolean;
   /** Saved score rebuilt for the scoresheet form ("Correct this score"). */
   existingScore?: ScoreData;
+  /** The stored score as a paper form opens it: see `scoreStamp`. */
+  scoreStamp?: string;
 
   // For combined A/B class views
   section?: 'A' | 'B';
@@ -126,6 +137,10 @@ export function toScoringEntry(
   const isScored = status === 'scored' || hasResult;
 
   const existingScore = toExistingScore(entry);
+  const stamp = scoreStamp(entry);
+
+  const tiebreak = entry.placementTiebreak ?? entry.placement_tiebreak;
+  const points = entry.points_earned;
 
   // Build result object from replicated entry fields
   const result: ScoringResult | undefined = hasResult
@@ -158,7 +173,14 @@ export function toScoringEntry(
     isScored,
     exhibitorOrder: entry.runOrder || armband || index + 1,
     ...(result && { result }),
+    ...(tiebreak != null && { tiebreak }),
+    ...(points != null && { points }),
+    rankInputs: {
+      faults: entry.total_faults ?? entry.totalFaults ?? null,
+      time: entry.search_time_seconds ?? entry.searchTimeSeconds ?? null,
+    },
     ...(existingScore && { existingScore }),
+    scoreStamp: stamp,
     // Note: section is optional and not available on ReplicatedEntry
     // It would need to be passed from class data if needed
   };
@@ -209,32 +231,39 @@ export function secretaryEntryToScoringEntry(entry: SecretaryEntry, index: numbe
 }
 
 /**
- * Calculate placements for scored entries.
- * Qualified dogs ranked by: fewest faults first, then fastest time.
- * NQ/Absent/Excused/Disqualified entries get no placement.
+ * The class's placements by the shared rule (`rankClass`, the offline port of the
+ * server's), so the paper sheet ranks, ties and breaks ties as every other screen does
+ * (MYK9-3751).
  */
-export function calculatePlacements(entries: ScoringEntry[]): ScoringEntry[] {
-  const qualified = entries
-    .filter(e => e.isScored && e.result?.qualification === 'Qualified' && e.result.time > 0)
-    .sort((a, b) => {
-      const faultsA = a.result?.faults ?? 0;
-      const faultsB = b.result?.faults ?? 0;
-      if (faultsA !== faultsB) return faultsA - faultsB;
-      return (a.result?.time ?? Infinity) - (b.result?.time ?? Infinity);
-    });
-
-  // Assign placements
-  const placementMap = new Map<string, number>();
-  qualified.forEach((entry, index) => {
-    placementMap.set(entry.entryId, index + 1);
-  });
+export function calculatePlacements(
+  entries: ScoringEntry[],
+  /** Null when the ranking rule cannot be read: no dog is placed. */
+  options: PlacementOptions | null = { isNationals: false, timed: true }
+): ScoringEntry[] {
+  const ranked =
+    options &&
+    rankClass(
+      entries.map(e => ({
+        id: e.entryId,
+        status: e.result?.qualification === 'Qualified' ? 'qualified' : null,
+        scored: e.isScored,
+        faults: e.rankInputs ? e.rankInputs.faults : (e.result?.faults ?? null),
+        points: e.points ?? null,
+        time: e.rankInputs ? e.rankInputs.time : e.result ? e.result.time / 1000 : null,
+        tiebreak: e.tiebreak ?? null,
+      })),
+      options
+    );
 
   return entries.map(entry => {
-    const placement = placementMap.get(entry.entryId);
-    if (placement) return { ...entry, placement };
-    if (entry.placement === undefined) return entry;
-    const { placement: _stripped, ...rest } = entry;
-    return rest;
+    const { placement: _placement, placementUnresolved: _unresolved, ...rest } = entry;
+    const placed = ranked?.get(entry.entryId);
+    if (!placed?.placement) return rest;
+    return {
+      ...rest,
+      placement: placed.placement,
+      ...(placed.tie === 'unresolved' && { placementUnresolved: true }),
+    };
   });
 }
 

@@ -18,11 +18,11 @@
 import { EntryStatus, PaymentStatus } from '@/types/show-registration-types';
 import {
   isCurrentSummaryEntry,
-  normalizeOrphanedMoveUpEntries,
   summarizeEntryBalances,
   UNKNOWN_ENTRY_BALANCE_SUMMARY,
   type EntryBalanceSource,
 } from '@/features/payments/entryBalanceSummary';
+import { normalizeOrphanedMoveUpEntries } from '@/features/payments/formDue';
 import { buildMoneyAttribution, withResolvedMoneyRoots } from '@/features/financial/moneyRoot';
 import {
   getEntryPaymentPrompt,
@@ -82,6 +82,7 @@ function toBalanceSources(classes: EntryClass[], ctx: OrderBalanceContext): Entr
     // to the order context when the row never carried the field at all.
     paymentMethod: cls.paymentMethod !== undefined ? cls.paymentMethod : ctx.paymentMethod,
     totalFee: cls.fee,
+    formDue: cls.formDue,
   }));
 }
 

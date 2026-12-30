@@ -10,6 +10,8 @@ import type { ScoringEntry } from './types';
  * looked again when the show's entries arrived. The local replica here is a
  * stand-in whose rows, sync metadata and change listeners the test controls.
  */
+import { scoreStamp } from './scoreStamp';
+
 const replica = vi.hoisted(() => ({
   rows: [] as unknown[],
   synced: false,
@@ -17,6 +19,7 @@ const replica = vi.hoisted(() => ({
   listeners: new Set<() => void>(),
   sync: vi.fn(),
   updateEntry: vi.fn(),
+  stored: new Map<string, object>(),
   inFlight: null as Promise<void> | null,
   trialPresent: true,
   trialListeners: new Set<() => void>(),
@@ -52,6 +55,19 @@ vi.mock('@/services/replication/ReplicatedEntriesTable', () => ({
       return () => replica.listeners.delete(listener);
     }),
     updateEntry: replica.updateEntry,
+    // The write is built on the stored row; the spy records what would be written.
+    updateEntryWith: async (
+      id: string,
+      build: (row: object) => object,
+      assertStored?: (stored: object) => void
+    ) => {
+      // The listed rows are scoring entries, so the stored rows are kept here.
+      const stored = replica.stored.get(id) ?? { id };
+      const updates = build(stored);
+      assertStored?.(stored);
+      await replica.updateEntry(id, updates);
+      replica.stored.set(id, { id, ...replica.stored.get(id), ...updates });
+    },
     whenShowSyncSettles: vi.fn(() => replica.inFlight),
   },
 }));
@@ -79,7 +95,11 @@ vi.mock('@/services/replication/ReplicatedTrialsTable', () => ({
   },
 }));
 vi.mock('@/services/replication/ReplicatedShowsTable', () => ({
-  replicatedShowsTable: { get: vi.fn().mockResolvedValue(null) },
+  replicatedShowsTable: {
+    get: vi.fn().mockResolvedValue(null),
+    getShowById: vi.fn().mockResolvedValue(null),
+    subscribe: vi.fn(() => () => {}),
+  },
 }));
 
 import { PaperScoresheetPage } from './PaperScoresheetPage';
@@ -121,6 +141,7 @@ describe('PaperScoresheetPage — entries that reach the replica after mount (MY
   beforeEach(() => {
     vi.clearAllMocks();
     replica.rows = [];
+    replica.stored.clear();
     replica.synced = false;
     replica.failRead = false;
     replica.inFlight = null;
@@ -346,6 +367,49 @@ describe('PaperScoresheetPage — the selected dog leaves the class', () => {
     expect(replica.updateEntry).toHaveBeenNthCalledWith(1, 'e2', expect.anything());
     expect(replica.updateEntry).toHaveBeenNthCalledWith(2, 'e2', expect.anything());
   });
+
+  it.each(['sequential', 'split'] as const)(
+    'refuses to save over a score that arrived after the form opened (%s, MYK9-3761)',
+    async mode => {
+      replica.rows = [{ ...dog('e2', 'Cooper', 2), scoreStamp: scoreStamp({} as never) }];
+      renderPage(mode);
+      expect((await screen.findAllByText('0 of 1 scored'))[0]).toBeInTheDocument();
+      // The newer score reaches both the store and the open page.
+      const newer = { id: 'e2', result_status: 'nq' };
+      replica.stored.set('e2', newer);
+      await deliver([{ ...dog('e2', 'Cooper', 2, true), scoreStamp: scoreStamp(newer as never) }]);
+      expect((await screen.findAllByText('1 of 1 scored'))[0]).toBeInTheDocument();
+
+      await saveOnScreen();
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        'Cooper. Its score changed after this form opened.'
+      );
+      expect(replica.updateEntry).not.toHaveBeenCalled();
+    }
+  );
+
+  it.each(['sequential', 'split'] as const)(
+    'reloads after refusing a score the page missed, so Cancel reopens it (%s, MYK9-3761)',
+    async mode => {
+      replica.rows = [{ ...dog('e2', 'Cooper', 2), scoreStamp: scoreStamp({} as never) }];
+      renderPage(mode);
+      expect((await screen.findAllByText('0 of 1 scored'))[0]).toBeInTheDocument();
+      // No listener is told: only the refusal can bring the page up to date.
+      const newer = { id: 'e2', result_status: 'nq' };
+      replica.stored.set('e2', newer);
+      replica.rows = [{ ...dog('e2', 'Cooper', 2, true), scoreStamp: scoreStamp(newer as never) }];
+
+      await saveOnScreen();
+      expect((await screen.findAllByText('1 of 1 scored'))[0]).toBeInTheDocument();
+      expect(replica.updateEntry).not.toHaveBeenCalled();
+
+      fireEvent.click(screen.getByRole('button', { name: /^Cancel$/ }));
+      if (mode === 'split') fireEvent.click(screen.getByText('Cooper'));
+      await saveOnScreen();
+      await waitFor(() => expect(replica.updateEntry).toHaveBeenCalledTimes(1));
+    }
+  );
 
   it.each(['sequential', 'split'] as const)(
     'an earlier dog arriving mid-entry leaves the opened dog and its unsaved input alone (%s)',

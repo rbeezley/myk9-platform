@@ -14,6 +14,7 @@
  * @module MyEntriesPage/modules/MyShowDogCard
  */
 
+import { classIdsHeldForChange } from './changeClassRow';
 import React from 'react';
 import { ArmbandBadge } from '@/components/common/ArmbandBadge';
 import { ClipboardCheck } from 'lucide-react';
@@ -109,10 +110,7 @@ const MyShowDogCardComponent: React.FC<MyShowDogCardProps> = ({
     isShowCancelled,
   });
   const { targets, classes, label, confirmation } = todayCheckIn(dog, checkInContext, allOrders);
-  const dogClassIds = React.useMemo(
-    () => new Set(dog.classes.flatMap(cls => (cls.classId ? [cls.classId] : []))),
-    [dog.classes]
-  );
+  const dogClassIds = React.useMemo(() => classIdsHeldForChange(dog.classes), [dog.classes]);
 
   return (
     <div className="myk9-entries-dog-card">

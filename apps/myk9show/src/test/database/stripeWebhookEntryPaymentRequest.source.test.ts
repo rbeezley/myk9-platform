@@ -113,13 +113,13 @@ describe('stripe-webhook entry_payment_request branch', () => {
     expect(source).not.toContain('await resolvePaidWaitlistOffers(paidIds, session.id)');
   });
 
-  it('fails paid expired waitlist claims closed when a replacement offer exists', () => {
-    expect(source).toContain('paidExpiredClaimHasReplacementOffer(patch.id, session.id)');
-    expect(source).toContain(".eq('promoted_entry_id', entryId)");
-    expect(source).toContain(".eq('status', 'offered')");
-    expect(source).toContain(".neq('promoted_entry_id', entryId)");
-    expect(source).toContain('left the expired entry');
-    expect(source).toContain('double-selling the spot');
+  it('never stamps an expired wait-list entry: a late payment goes to refund approval', () => {
+    // MYK9-3746 (owner, 2026-12-29).
+    expect(source).not.toContain(".eq('entry_status', 'promotion-expired')");
+    // Scoped to the payment update: the move-up update carries the same filter.
+    expect(source).toMatch(
+      /\.eq\('payment_status', 'pending'\)[\s\S]*?\.is\('deleted_at', null\)\s*\.not\('entry_status', 'in', inactiveEntryStatusFilter\)\s*\.select\('id'\)/
+    );
   });
 
   it('re-reads no-op patch ids so races become invalid refund candidates', () => {
@@ -134,5 +134,17 @@ describe('stripe-webhook entry_payment_request branch', () => {
   it('classifies same-intent paid rows as idempotent success instead of refund candidates', () => {
     expect(source).toContain('initialSameIntentPaidEntryIds: result.sameIntentPaidEntryIds');
     expect(source).toContain('stripe_payment_intent_id');
+  });
+
+  it('checks what the entry form owes before stamping, on both card paths (MYK9-3758)', () => {
+    const link = source.indexOf('const { patches, overDueEntryIds } = await stampWithinFormDue(');
+    expect(link).toBeGreaterThan(-1);
+    expect(source.indexOf('for (const patch of split.patches) {')).toBeGreaterThan(link);
+    expect(source).not.toContain('for (const patch of result.patches)');
+
+    const finishPayment = source.slice(source.indexOf('async function payFinishPaymentLine('));
+    const check = finishPayment.indexOf('await stampWithinFormDue(');
+    expect(check).toBeGreaterThan(-1);
+    expect(finishPayment.indexOf("payment_status: 'paid',")).toBeGreaterThan(check);
   });
 });

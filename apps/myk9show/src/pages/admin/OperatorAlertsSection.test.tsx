@@ -15,6 +15,11 @@ vi.mock('@/features/admin-system-health/useOperatorAlerts', () => ({
   OPERATOR_ALERTS_QUERY_KEY: ['admin', 'system-health', 'operator-alerts'],
 }));
 
+const reminderPayouts = vi.hoisted(() => ({ value: null as unknown }));
+vi.mock('@/features/admin-system-health/useReminderPayouts', () => ({
+  useReminderPayouts: () => reminderPayouts.value,
+}));
+
 vi.mock('@/features/admin-system-health/useRefundRequests', () => ({
   useRefundRequests: vi.fn(),
 }));
@@ -77,6 +82,7 @@ describe('OperatorAlertsSection', () => {
   const mutateAsync = vi.fn().mockResolvedValue(undefined);
 
   beforeEach(() => {
+    reminderPayouts.value = null;
     mockedUseOperatorAlerts.mockReset();
     mockedUseResolveOperatorAlert.mockReset();
     mutateAsync.mockClear();
@@ -352,10 +358,31 @@ describe('OperatorAlertsSection', () => {
       render(<OperatorAlertsSection />);
 
       expect(screen.queryByRole('button', { name: /^resolve$/i })).not.toBeInTheDocument();
-      expect(screen.getByRole('link', { name: 'Open Waiting for you' })).toHaveAttribute(
+      expect(screen.getByRole('link', { name: 'Open this payout' })).toHaveAttribute(
         'href',
-        '/admin/payouts#waiting-for-you'
+        '/admin/payouts?payout=p1#waiting-for-you'
       );
+    });
+
+    it('explains a reminder whose payout is gone and offers Resolve', () => {
+      reminderPayouts.value = { asked: new Set(['p1']), statuses: new Map(), readAt: Date.now() };
+      mockedUseOperatorAlerts.mockReturnValue(
+        queryState({
+          data: [
+            alert({
+              source: 'cron-process-payouts',
+              title: 'Payout waiting for your approval: Spring Show',
+              dedupeKey: 'payout-awaiting-approval-p1',
+            }),
+          ],
+        })
+      );
+
+      render(<OperatorAlertsSection />);
+
+      expect(screen.getByText(/payout record no longer exists/i)).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /^resolve$/i })).toBeInTheDocument();
+      expect(screen.queryByRole('link', { name: 'Open this payout' })).not.toBeInTheDocument();
     });
 
     it('opens the club Payments tab for a live payouts-off alert', () => {

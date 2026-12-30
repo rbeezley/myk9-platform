@@ -199,6 +199,7 @@ const REGRESSION_SPECS = [
   // Admin-authed for the same reason. Fixture-backed reads, so it measures a
   // constant string rather than staging's live verdict: ~15s for five cases.
   '**/admin/health-verdict-responsive.spec.ts',
+  '**/admin/health-alert-handoff.spec.ts',
   // Admin-authed for the same reason (Nightly supplies E2E_ADMIN_*, PR smoke
   // does not). MYK9-591: asserts the Theme Mode card's computed border-color
   // in a real browser (jsdom cannot compute Tailwind styles). Mutates and
@@ -297,6 +298,8 @@ const REGRESSION_SPECS = [
   // project is chromium, and the dogs, entries and the show's close date and switch are restored
   // in afterAll.
   '**/exhibitor/classChangeRequestWalk.spec.ts',
+  // MYK9-3775: scent work random draw from entry to saved result (also in PR_SMOKE_SPECS).
+  '**/isolated/randomDrawJourney.spec.ts',
 ];
 
 // PR Smoke: stable specs — connectivity, secretary regression proof, the
@@ -393,6 +396,9 @@ const PR_SMOKE_SPECS = [
   '**/offlineSecretaryReload.spec.ts',
   // MYK9-1772: judge setup cheat sheet keeps its quarter inch inset under Margins: Default and None. Hermetic.
   '**/setupCheatSheet-print-inset.spec.ts',
+  // MYK9-3775: the random draw from entry to saved result, so a draw, entry or wait-list change
+  // cannot merge without it. Writes to a disposable show on this job's own local target.
+  '**/isolated/randomDrawJourney.spec.ts',
 ];
 
 /**

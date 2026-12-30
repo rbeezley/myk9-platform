@@ -49,6 +49,10 @@ $function$;
 
 REVOKE ALL ON FUNCTION private.dogs_guard_created_at() FROM PUBLIC, anon, authenticated;
 
+-- Dates stored before the triggers existed: a future one would restart the window on the day
+-- it arrived. Cleared, so it reads as expired (production has none).
+UPDATE public.dogs SET created_at = NULL WHERE created_at > now();
+
 DROP TRIGGER IF EXISTS trg_00_guard_created_at_insert ON public.dogs;
 CREATE TRIGGER trg_00_guard_created_at_insert
   BEFORE INSERT ON public.dogs

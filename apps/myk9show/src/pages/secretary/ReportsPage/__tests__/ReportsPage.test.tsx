@@ -1211,3 +1211,83 @@ describe('resolveInitialReportScope', () => {
     });
   });
 });
+
+describe('ReportsPage one-trial forms (MYK9-3808)', () => {
+  beforeEach(() => {
+    resetMockState();
+  });
+
+  const trial = () => screen.getByRole('combobox', { name: 'Trial' });
+  const ascaRoute = '/shows/show-1/reports?report=asca-scent-detection-trial-report';
+  const download = () => screen.findByRole('button', { name: /Download ASCA Trial Report PDF/i });
+
+  it('takes the only trial that fits the form, so Download is ready', async () => {
+    mockReportState.trialOneRegistryId = 'ASCA';
+    mockReportState.trialTwoRegistryId = 'AKC';
+    render(<ReportsPage />, { initialRoute: ascaRoute });
+
+    expect(trial()).toHaveTextContent('Trial 1');
+    expect(await download()).toBeEnabled();
+    await userEvent.click(trial());
+    expect(screen.queryByRole('option', { name: 'All Trials' })).toBeNull();
+    expect(screen.getAllByRole('option')).toHaveLength(1);
+  });
+
+  it('asks for a trial when several fit, and offers no All Trials', async () => {
+    mockReportState.trialOneRegistryId = 'ASCA';
+    mockReportState.trialTwoRegistryId = 'ASCA';
+    render(<ReportsPage />, { initialRoute: ascaRoute });
+
+    expect(trial()).toHaveTextContent('Pick a trial');
+    expect(await download()).toBeDisabled();
+    await userEvent.click(trial());
+    expect(screen.queryByRole('option', { name: 'All Trials' })).toBeNull();
+    expect(screen.getAllByRole('option')).toHaveLength(2);
+  });
+
+  it('does not leave a whole-show report limited to the trial picked for a form', async () => {
+    mockReportState.trialOneRegistryId = 'ASCA';
+    mockReportState.trialTwoRegistryId = 'ASCA';
+    render(<ReportsPage />, { initialRoute: `${ascaRoute}&trialId=trial-2` });
+    expect(trial()).toHaveTextContent('Trial 2');
+
+    const card = screen
+      .getAllByTestId('report-card')
+      .find(c => c.getAttribute('data-report-id') === 'show-catalog')!;
+    await userEvent.click(within(card).getAllByRole('button')[0]!);
+
+    expect(trial()).toHaveTextContent('All Trials');
+    expect(screen.getByTestId('report-preview')).toHaveAttribute('data-trial-id', 'all');
+  });
+
+  it('keeps a UKC Trial Report button, asking for a trial, when several fit', async () => {
+    mockReportState.trialOneRegistryId = 'UKC';
+    mockReportState.trialTwoRegistryId = 'UKC';
+    render(<ReportsPage />, {
+      initialRoute: '/shows/show-1/reports?report=ukc-nosework-trial-report',
+    });
+
+    expect(
+      await screen.findByRole('button', { name: /Download UKC Trial Report PDF/i })
+    ).toBeDisabled();
+    expect(screen.getByText('Pick a trial above to enable this.')).toBeInTheDocument();
+  });
+
+  it('drops the only trial, once a class was picked under it, on the way out', async () => {
+    mockReportState.trialTwoRegistryId = 'UKC';
+    render(<ReportsPage />, {
+      initialRoute: '/shows/show-1/reports?report=akc-scent-work-transfer-form',
+    });
+    expect(trial()).toHaveTextContent('Trial 1');
+    await userEvent.click(screen.getByRole('combobox', { name: 'Class' }));
+    await userEvent.click(await screen.findByRole('option', { name: /Buried/ }));
+
+    const card = screen
+      .getAllByTestId('report-card')
+      .find(c => c.getAttribute('data-report-id') === 'check-in-sheet')!;
+    await userEvent.click(within(card).getAllByRole('button')[0]!);
+
+    expect(trial()).toHaveTextContent('All Trials');
+    expect(screen.getByTestId('report-preview')).toHaveAttribute('data-class-id', 'all');
+  });
+});

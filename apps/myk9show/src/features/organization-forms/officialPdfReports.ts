@@ -182,7 +182,8 @@ export function getOfficialPdfReportConfig(
     case 'trial-secretary-report':
       return isUKCTrial(props) ? UKC_TRIAL_REPORT_CONFIG : AKC_TRIAL_SECRETARY_CONFIG;
     case 'ukc-nosework-trial-report':
-      return isUKCTrial(props) ? UKC_TRIAL_REPORT_CONFIG : null;
+      // MYK9-3808: with no trial picked yet the form still has its button, which asks for one.
+      return !props || isUKCTrial(props) ? UKC_TRIAL_REPORT_CONFIG : null;
     case 'asca-scent-detection-entry-form':
       return ASCA_ENTRY_FORM_CONFIG;
     case 'asca-scent-detection-trial-report':

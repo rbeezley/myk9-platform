@@ -13,6 +13,8 @@ import { SelectedReportHeader } from './SelectedReportHeader';
 import { requestedReportParam, useFinancialView } from './useFinancialView';
 import { useReportFavorites } from './useReportFavorites';
 import { useReportPane } from './useReportPane';
+import { useReportTrialPick } from './useReportTrialPick';
+import { reportScopeHandlers } from './reportScopeHandlers';
 import { useReportPrintAction } from './useReportPrintAction';
 import { describePrintScope } from './printScope';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
@@ -66,9 +68,15 @@ export default function ReportsPage() {
   const [reportType, setReportType] = useState(() =>
     resolveInitialReportId(requestedReportParam(searchParams))
   );
-  const [trialId, setTrialId] = useState<string>(initialScope.trialId);
   const [classId, setClassId] = useState<string>(initialScope.classId);
   const [dogId, setDogId] = useState<string>(initialScope.dogId);
+  const report = getReportById(reportType);
+  const trialPick = useReportTrialPick(initialScope.trialId, report);
+  const { trialId } = trialPick;
+  const effectiveScope = useMemo<ReportScope>(
+    () => resolveReportScope({ showId: showId ?? '', trialId, classId }),
+    [showId, trialId, classId]
+  );
   const { financialView, setFinancialView, financialsTrialId, setFinancialsTrialId, ...financial } =
     useFinancialView(searchParams);
   const isTrialFeesView = reportType === 'financial-report' && financialView === 'trial';
@@ -83,11 +91,6 @@ export default function ReportsPage() {
     reportId: reportType,
   });
   const [armbandDescriptor, setArmbandDescriptor] = useState<PaperworkDescriptor | null>(null);
-  const effectiveScope = useMemo<ReportScope>(
-    () => resolveReportScope({ showId: showId ?? '', trialId, classId }),
-    [showId, trialId, classId]
-  );
-  const report = getReportById(reportType);
   const [sortOrder, setSortOrder] = useState(report?.defaultSort ?? 'run-order');
   const [layout, setLayout] = useState('full');
   const iframeRef = useRef<HTMLIFrameElement>(null);
@@ -104,7 +107,7 @@ export default function ReportsPage() {
       const scope = resolveInitialReportScope(linkParams);
       setReportType(requested.id);
       setSortOrder(requested.defaultSort ?? 'run-order');
-      setTrialId(scope.trialId);
+      trialPick.pick(scope.trialId, requested);
       setClassId(scope.classId);
       setDogId(scope.dogId);
       financial.followLink(linkParams);
@@ -172,6 +175,7 @@ export default function ReportsPage() {
   const showTimePhase = resolveShowTimePhase(currentShow, new Date(), showTimeZone);
 
   const { trialOptions, classOptions } = useReportScopeOptions(resolvedTrials, classes);
+  const trialChoice = trialPick.offer(report, trialOptions);
 
   // MYK9-1036: one judge's day of the Result Catalog, a filter over this show-wide read.
   const judgeDay = useJudgeDayReportScope({
@@ -186,37 +190,21 @@ export default function ReportsPage() {
     showId,
     report?.supportsDogFilter ?? false
   );
-  const handleReportTypeChange = (value: string) => {
-    setReportType(value);
-    const newReport = getReportById(value);
-    setSortOrder(newReport?.defaultSort ?? 'run-order');
-    if (!newReport?.scopes.includes(effectiveScope.kind)) {
-      if (effectiveScope.kind === 'class' && newReport?.scopes.includes('trial')) {
-        setClassId('all');
-      } else {
-        setTrialId('all');
-        setClassId('all');
-      }
-    }
-    setDogId('all');
-  };
-
-  const handleTrialChange = (value: string) => {
-    judgeDay.clear();
-    setTrialId(value);
-    setDogId('all');
-    setClassId('all');
-  };
-
-  const handleClassChange = (value: string) => {
-    judgeDay.clear();
-    setClassId(value);
-  };
+  const { handleReportTypeChange, handleTrialChange, handleClassChange } = reportScopeHandlers({
+    trialPick,
+    scopeKind: effectiveScope.kind,
+    report,
+    clearJudgeDay: judgeDay.clear,
+    setReportType,
+    setSortOrder,
+    setClassId,
+    setDogId,
+  });
 
   // A judge's day spans trials, so it reads the whole show: it replaces the trial and class picks.
   const handleJudgeDayChange = (key: string) => {
     judgeDay.control?.onChange(key);
-    setTrialId('all');
+    trialPick.pick('all', report);
     setClassId('all');
   };
 
@@ -362,7 +350,7 @@ export default function ReportsPage() {
         <div ref={reportListRef} className={cn(pane.showing === 'report' && 'hidden lg:block')}>
           <ReportPicker
             reportType={reportType}
-            trialId={trialId}
+            trialId={trialPick.pickedTrialId}
             trials={trialOptions}
             showPhase={showTimePhase}
             printChips={printChips}
@@ -434,6 +422,8 @@ export default function ReportsPage() {
                 dogId={dogId}
                 sortOrder={sortOrder}
                 trials={trialOptions}
+                trialChoices={trialChoice.options}
+                offersAllTrials={trialChoice.offersAll}
                 classes={classOptions}
                 dogs={dogOptions}
                 dogsUnavailable={dogOptionsUnavailable}

@@ -3,6 +3,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
 import { firstScorableEntryId, resolveOnScreenEntryId, usePaperScoring } from './usePaperScoring';
 import type { ScoringEntry } from '../types';
+import type { PaperResult } from '../paper-scoring-types';
 import { SCORE_DETAIL_CLEAR_FIELDS } from '@/services/replication/scoreResetFields';
 import { ScoreChangedError, scoreStamp } from '../scoreStamp';
 
@@ -220,7 +221,12 @@ describe('usePaperScoring', () => {
   describe('a correction of a scored run keeps its detail (MYK9-3789)', () => {
     const DETAIL_KEYS = Object.keys(SCORE_DETAIL_CLEAR_FIELDS);
 
-    async function correct(timeDigits: string, isOneArea = false) {
+    async function correct(
+      timeDigits: string,
+      isOneArea = false,
+      result: PaperResult = 'NQ',
+      row: Record<string, unknown> = {}
+    ) {
       const { replicatedEntriesTable } =
         await import('@/services/replication/ReplicatedEntriesTable');
       const table = replicatedEntriesTable as unknown as {
@@ -234,9 +240,13 @@ describe('usePaperScoring', () => {
         area1_time_seconds: 40,
         area2_time_seconds: 43.45,
         total_correct_finds: 3,
+        ...row,
       });
-      const { result } = renderHook(() => usePaperScoring(entries, 'user-1', { isOneArea }));
-      await act(() => result.current.saveEntry('e3', 'NQ', timeDigits, 1));
+      const timeRule = { required: true, areaLimitSeconds: [60, 42, 60] };
+      const { result: hook } = renderHook(() =>
+        usePaperScoring(entries, 'user-1', { isOneArea, timeRule })
+      );
+      await act(() => hook.current.saveEntry('e3', result, timeDigits, 1));
       return table.updateEntry.mock.calls[0]![1] as Record<string, unknown>;
     }
 
@@ -256,6 +266,26 @@ describe('usePaperScoring', () => {
         'area5_time_seconds',
       ]);
       expect(payload).toMatchObject({ area1_time_seconds: null, search_time_seconds: 90 });
+    });
+
+    it('clears everything when the correction is Absent', async () => {
+      const payload = await correct('', false, 'ABS');
+      expect(payload).toMatchObject(SCORE_DETAIL_CLEAR_FIELDS as Record<string, unknown>);
+    });
+
+    it('refuses a Qualified over a kept area time, and writes nothing', async () => {
+      await expect(correct('12345', false, 'Q', { result_status: 'nq' })).rejects.toThrow(
+        /Area 2 time 0:43\.45 is over the 0:42(\.00)? limit/
+      );
+      const { replicatedEntriesTable } =
+        await import('@/services/replication/ReplicatedEntriesTable');
+      expect(replicatedEntriesTable.updateEntry).not.toHaveBeenCalled();
+    });
+
+    it('does not re-check a run that was already Qualified', async () => {
+      await expect(correct('12345', false, 'Q')).resolves.toMatchObject({
+        result_status: 'qualified',
+      });
     });
 
     it('still sends area 1 as the total on a one-area class', async () => {

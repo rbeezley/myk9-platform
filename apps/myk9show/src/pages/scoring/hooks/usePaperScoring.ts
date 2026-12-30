@@ -13,6 +13,7 @@ import {
   modeStorageKey,
   DEFAULT_SESSION_SETTINGS,
   sortByExhibitorOrder,
+  type DeskTimeRule,
 } from '../paper-scoring-types';
 import { mapQualificationToResultStatus } from '@/utils/scoringMappings';
 import type { PaperResult, PaperScoringMode, SessionSettings } from '../paper-scoring-types';
@@ -67,12 +68,13 @@ export function resolveOnScreenEntryId(
 export interface PaperScoringOptions {
   /** The class has one search area: `(num_areas ?? 1) <= 1`, as the server reads it. */
   isOneArea?: boolean;
+  timeRule?: DeskTimeRule | undefined;
 }
 
 export function usePaperScoring(
   entries: ScoringEntry[],
   userId: string,
-  { isOneArea = false }: PaperScoringOptions = {}
+  { isOneArea = false, timeRule }: PaperScoringOptions = {}
 ) {
   const [requestedEntryId, setRequestedEntryId] = useState<RequestedEntry>(undefined);
   const [sessionSettings, setSessionSettingsState] =
@@ -153,7 +155,7 @@ export function usePaperScoring(
       try {
         await writeScore(entryId, current => ({
           // First, so the paper's own fields below win.
-          ...paperSaveDetail(current, seconds),
+          ...paperSaveDetail(current, result, seconds, timeRule?.areaLimitSeconds),
           // MYK9-2111: a one-area class has one time, so area 1 is the total.
           // The server trigger rewrites a blank area 1 to the total on a
           // Qualified result; sending it here keeps the payload equal to the
@@ -177,7 +179,7 @@ export function usePaperScoring(
         setIsSaving(false);
       }
     },
-    [isOneArea, writeScore]
+    [isOneArea, timeRule, writeScore]
   );
 
   const saveEntry = useCallback(

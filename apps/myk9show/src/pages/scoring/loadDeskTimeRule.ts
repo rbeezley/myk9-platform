@@ -29,6 +29,11 @@ export async function loadDeskTimeRule(cls: ReplicatedClass): Promise<DeskTimeRu
   return {
     required: isTimedTrialType(trial?.trialType),
     maxTimeSeconds: rules.areaCount > 1 ? allAreasSeconds(rules) : rules.maxTimeSeconds,
+    // Only a multi-area class keeps separate area times; an untimed one is not checked.
+    areaLimitSeconds:
+      isTimedTrialType(trial?.trialType) && rules.areaCount > 1
+        ? rules.storedAreaMaxTimeSeconds
+        : undefined,
     // The same level the ringside sheet limits by.
     faultLimit: faultLimitFor(sheet ?? undefined, classElementLevel(cls).level),
   };

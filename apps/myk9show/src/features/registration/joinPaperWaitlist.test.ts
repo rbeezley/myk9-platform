@@ -81,6 +81,10 @@ describe('joinPaperWaitlists: classes staff put on the waitlist (MYK9-3666)', ()
       'This class cannot be waitlisted, because the dog was moved out of it. Use Move back on the new entry instead: X',
       'was moved out of this class, so it cannot be entered in it again. Only Move back returns it.',
     ],
+    [
+      'This class cannot be waitlisted, because the dog is already entered in it: X',
+      'is already entered in this class, so it was not added to the waitlist.',
+    ],
     ['class class-1 not found', 'was not added to the waitlist. Use Add entry to try again.'],
   ])('after "%s", says what happened and still queues the next class', async (message, said) => {
     const logged = vi.spyOn(console, 'error').mockImplementation(() => {});

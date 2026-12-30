@@ -89,6 +89,11 @@ export interface StartCartCheckoutInput {
    * before anything is filed (`spotOpened`), so a wait-list request never becomes a charge.
    */
   nothingPayableExpected?: boolean | undefined;
+  /**
+   * MYK9-3795: called once with the wait-list requests this call saved, as soon as they are
+   * saved and before payment is asked for. The wizard retires them from its draft.
+   */
+  onWaitlistSaved?: ((saved: WaitlistEntryResult[]) => void) | undefined;
 }
 
 /** "Good news: a spot opened in Novice Container. ..." Same words as `add_to_waitlist`. */
@@ -126,6 +131,7 @@ export async function startCartCheckout({
   checkoutWithWaitlist,
   removeItem,
   nothingPayableExpected = false,
+  onWaitlistSaved,
 }: StartCartCheckoutInput): Promise<CartCheckoutOutcome> {
   // A Stripe session is cart-wide. Skip the capacity read only when every line
   // is an already-submitted entry; a mixed cart stays fail closed so a new line
@@ -189,6 +195,17 @@ export async function startCartCheckout({
       return failed(CART_ERROR.waitlistFailed);
     }
     savedWaitlist = splitResult.waitlisted;
+    // MYK9-3795: a saved request is filed now, whatever the payment does next (cancelled,
+    // refused, a later line refused), so the caller hears of it now and retires it from its
+    // draft. Unpaid and refused lines are not named. Draft bookkeeping that fails (storage
+    // unavailable) never stops the payment for the other lines.
+    if (savedWaitlist.length > 0) {
+      try {
+        onWaitlistSaved?.(savedWaitlist);
+      } catch {
+        // The requests are saved on the server; a stale draft line is only offered again.
+      }
+    }
 
     // MYK9-2903: a line's handler can't be used; say how to fix it. Requests saved before it
     // leave the cart as on success (a retry finds them and does not add them twice), and the

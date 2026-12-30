@@ -122,3 +122,14 @@ describe('declined or moved entry (MYK9-3749)', () => {
     );
   });
 });
+
+describe('dog already entered in the class (MYK9-3795)', () => {
+  it('says the dog is entered, not that the class is full', () => {
+    expect(
+      getEntrySubmissionDenialMessage({
+        outcome: 'denied',
+        denialReason: 'dog is already entered in this class',
+      } as Parameters<typeof getEntrySubmissionDenialMessage>[0])
+    ).toBe('is already entered in this class, so it was not added to the waitlist.');
+  });
+});

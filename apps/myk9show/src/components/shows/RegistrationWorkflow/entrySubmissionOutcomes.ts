@@ -44,6 +44,8 @@ const WITHDRAWN_FROM_CLASS_DENIAL_REASON = 'dog was withdrawn or pulled from thi
 /** MYK9-3749: declined or moved out, which only the secretary can undo. */
 const DECLINED_DENIAL_REASON = 'dog entry in this class was declined';
 export const MOVED_DENIAL_REASON = 'dog was moved out of this class';
+/** MYK9-3795: an entered dog is never put on the same class's wait list as well. */
+export const ALREADY_ENTERED_DENIAL_REASON = 'dog is already entered in this class';
 
 /** The sentence after "Dog — Class:" for a denied selection. */
 export function getEntrySubmissionDenialMessage(outcome: EntrySubmissionOutcome): string {
@@ -59,6 +61,10 @@ export function getEntrySubmissionDenialMessage(outcome: EntrySubmissionOutcome)
   }
   if (outcome.denialReason === MOVED_DENIAL_REASON) {
     return 'was moved out of this class, so it cannot be entered in it again. Only Move back returns it.';
+  }
+
+  if (outcome.denialReason === ALREADY_ENTERED_DENIAL_REASON) {
+    return 'is already entered in this class, so it was not added to the waitlist.';
   }
 
   if (outcome.denialReason === WAITLIST_FULL_DENIAL_REASON) {

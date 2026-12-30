@@ -65,7 +65,19 @@ export function hasStoredAccount(): boolean {
  * MYK9-3817: a subscription can outlive alerts that are off (claim failed, or
  * switched off for the account), so the switch's own setting is asked too.
  */
-const alertsSwitchedOn = (): boolean => useNotificationStore.getState().preferences.pushEnabled;
+function alertsSwitchedOn(): boolean {
+  try {
+    // Read from storage: another open tab may have switched alerts since this one loaded.
+    const saved = JSON.parse(
+      window.localStorage.getItem('myk9-notification-preferences') ?? 'null'
+    );
+    const value: unknown = saved?.state?.preferences?.pushEnabled;
+    if (typeof value === 'boolean') return value;
+  } catch {
+    // Unreadable storage: this tab's copy is the best there is.
+  }
+  return useNotificationStore.getState().preferences.pushEnabled;
+}
 
 /** Whether ring alerts can reach this device now. Never throws. */
 export async function isDevicePushOn(): Promise<boolean> {

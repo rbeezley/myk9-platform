@@ -83,6 +83,15 @@ describe('releaseDevicePush', () => {
     expect(push.unsubscribeFromPush).toHaveBeenCalled();
   });
 
+  it('reads the setting another tab just saved, not this tab’s copy (MYK9-3817)', async () => {
+    useNotificationStore.getState().updatePreferences({ pushEnabled: false });
+    localStorage.setItem(
+      'myk9-notification-preferences',
+      JSON.stringify({ state: { preferences: { pushEnabled: true } } })
+    );
+    await expect(isDevicePushOn()).resolves.toBe(true);
+  });
+
   it('finishes when the row delete never answers', async () => {
     vi.useFakeTimers();
     try {

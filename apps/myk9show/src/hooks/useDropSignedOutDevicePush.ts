@@ -11,6 +11,20 @@ import {
   ringAlertsWillStopText,
 } from '@/services/notifications/ringAlertsOffNotice';
 
+/**
+ * MYK9-3817: says once that a sign-out the person chose stopped ring alerts, unless the
+ * warning already did. Nothing while still signed in: that sign-out failed.
+ */
+export function sayRingAlertsStopped(): void {
+  if (readRingAlertsOff() !== 'tell' || hasStoredAccount()) return;
+  clearRingAlertsOff();
+  notifications.info(ringAlertsWillStopText(), {
+    id: RING_ALERTS_STOPPED_TOAST_ID,
+    duration: Infinity,
+    action: { label: 'OK', onClick: () => undefined },
+  });
+}
+
 /** MYK9-3447: retries on start an unsubscribe that sign-out could not finish. */
 export function useDropSignedOutDevicePush(): void {
   useEffect(() => {
@@ -21,14 +35,7 @@ export function useDropSignedOutDevicePush(): void {
   useEffect(() => {
     // A tick later: the toaster mounts after this hook and would miss it.
     const timer = window.setTimeout(() => {
-      // A sign-out that failed leaves them signed in, and there is nothing to say.
-      if (readRingAlertsOff() !== 'tell' || hasStoredAccount()) return;
-      clearRingAlertsOff();
-      notifications.info(ringAlertsWillStopText(), {
-        id: RING_ALERTS_STOPPED_TOAST_ID,
-        duration: Infinity,
-        action: { label: 'OK', onClick: () => undefined },
-      });
+      sayRingAlertsStopped();
     }, 0);
     return () => window.clearTimeout(timer);
   }, []);

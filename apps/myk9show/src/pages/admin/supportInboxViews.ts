@@ -4,7 +4,11 @@
  * picker shows "—" instead of a "0" that would read as an empty inbox.
  */
 import type { ListView } from '@/components/list-toolkit';
-import type { SupportTicket, SupportTicketStatus } from '@/features/support/supportTickets';
+import {
+  SUPPORT_TICKET_STATUS_LABELS,
+  type SupportTicket,
+  type SupportTicketStatus,
+} from '@/features/support/supportTickets';
 
 export type SupportTicketFilter = SupportTicketStatus | 'all' | 'mock-test';
 
@@ -18,11 +22,17 @@ export const SUPPORT_FILTERS: readonly SupportTicketFilter[] = [
 export const DEFAULT_SUPPORT_FILTER: SupportTicketFilter = 'open';
 
 export const SUPPORT_STATUS_LABELS: Record<SupportTicketFilter, string> = {
-  open: 'Open',
-  waiting: 'Waiting',
-  resolved: 'Resolved',
+  ...SUPPORT_TICKET_STATUS_LABELS,
   all: 'All',
   'mock-test': 'Mock test',
+};
+
+export const SUPPORT_EMPTY_MESSAGES: Record<SupportTicketFilter, string> = {
+  open: 'No tickets need your reply',
+  waiting: 'No tickets are waiting on their reply',
+  resolved: 'No resolved tickets',
+  all: 'No tickets',
+  'mock-test': 'No mock test tickets',
 };
 
 export const SUPPORT_TICKET_NOUN = ['ticket', 'tickets'] as const;

@@ -441,6 +441,7 @@ export const AtShowEntryListPage: React.FC = () => {
             menu: classActions => (
               <RingsideMenu
                 showId={showId}
+                screen="entries"
                 classActions={classActions}
                 snapshot={{
                   kind: 'entries',

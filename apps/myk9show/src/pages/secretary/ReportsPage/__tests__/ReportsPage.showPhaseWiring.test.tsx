@@ -282,7 +282,7 @@ describe('ReportsPage shows the report phases as visible sections', () => {
     const headings = within(picker)
       .getAllByRole('heading', { level: 2 })
       .map(heading => heading.textContent ?? '');
-    expect(headings).toEqual(['Before', 'During', 'Results', 'Financials']);
+    expect(headings).toEqual(['Before', 'During', 'Results', 'After the show', 'Financials']);
     expect(within(picker).getAllByText('Now')).toHaveLength(1);
     const during = within(picker).getByRole('region', { name: 'During' });
     expect(within(during).getByText('Now')).toBeInTheDocument();

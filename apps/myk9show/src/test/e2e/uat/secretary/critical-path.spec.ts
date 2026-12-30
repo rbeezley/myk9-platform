@@ -192,7 +192,7 @@ test.describe('Phase 1 UAT - Secretary critical path', () => {
 
     await expect(page.getByRole('heading', { name: 'Reports' })).toBeVisible({ timeout: 15000 });
 
-    for (const label of ['Before', 'During', 'Results', 'Financials']) {
+    for (const label of ['Before', 'During', 'Results', 'After the show', 'Financials']) {
       await expect(page.getByRole('region', { name: label, exact: true })).toBeVisible();
     }
 

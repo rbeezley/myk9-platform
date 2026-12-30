@@ -99,9 +99,11 @@ export function useWaitlistViewChoice(showId: string): { offered: boolean; waiti
 export function useWaitlistWaiting(
   showId: string | null | undefined,
   /** Only a viewer who manages the show reads it. */
-  manages = true
+  manages = true,
+  /** The show is closed: a run-out offer asks for nothing (MYK9-3819). */
+  showClosed = false
 ): WaitlistWaiting | null {
-  return useWaitlistWaitingState(showId, manages).waiting;
+  return useWaitlistWaitingState(showId, manages, showClosed).waiting;
 }
 
 /**
@@ -111,7 +113,9 @@ export function useWaitlistWaiting(
 export function useWaitlistWaitingState(
   showId: string | null | undefined,
   /** Only a viewer who manages the show reads it. */
-  manages = true
+  manages = true,
+  /** The show is closed: a run-out offer asks for nothing (MYK9-3819). */
+  showClosed = false
 ): { waiting: WaitlistWaiting | null; loading: boolean } {
   const queryClient = useQueryClient();
   const enabled = Boolean(showId) && manages;
@@ -191,8 +195,18 @@ export function useWaitlistWaitingState(
         (total, cls) => total + (cls.waitlist_count ?? 0) + (cls.offered_count ?? 0),
         0
       ),
+      showClosed,
     });
-  }, [enabled, read.data, spots, spotsWaitForAPerson, settingRead, readCurrent, dogNames.data]);
+  }, [
+    enabled,
+    read.data,
+    spots,
+    spotsWaitForAPerson,
+    settingRead,
+    readCurrent,
+    dogNames.data,
+    showClosed,
+  ]);
   const loading = enabled && (read.isLoading || settingsRead.isLoading || judgeDayRead.isLoading);
   return { waiting, loading };
 }

@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/button';
 import { formatCheckedAgo } from '@/features/admin-system-health/systemHealthSelectors';
 import { testPageMessage } from '@/features/admin-system-health/operatorPageSelectors';
 import {
+  useAlertDeviceCount,
   useLastPageConfirmation,
   useSendTestPage,
   type TestConfirmationState,
@@ -37,6 +38,25 @@ function LastConfirmed({ now }: { now: number }) {
             minute: '2-digit',
           })} (${formatCheckedAgo(data, now)})`
         : 'Last confirmed on a device: never'}
+    </p>
+  );
+}
+
+/** MYK9-3816: shown without anyone pressing the test button. */
+function NoDeviceWarning() {
+  const { data, error } = useAlertDeviceCount();
+  if (error) {
+    return (
+      <p className="mt-2 text-sm text-warning">Could not check whether a device gets alerts.</p>
+    );
+  }
+  if (data !== 0) return null;
+  return (
+    <p role="alert" className="mt-2 text-sm font-medium text-warning">
+      No site admin has a device set up. Urgent alerts will come by email only.{' '}
+      <Link to="/account?section=notifications" className="underline">
+        Turn on alerts
+      </Link>
     </p>
   );
 }
@@ -82,6 +102,8 @@ export function PhoneAlertsCard({
           This test alert could not be confirmed. Send a new one.
         </p>
       )}
+
+      <NoDeviceWarning />
 
       <LastConfirmed now={now} />
 

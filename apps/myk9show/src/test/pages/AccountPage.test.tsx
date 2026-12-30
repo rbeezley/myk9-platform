@@ -459,6 +459,8 @@ describe('AccountPage', () => {
     await waitFor(() => expect(mockDeleteUser).toHaveBeenCalledWith('p-1'));
     await waitFor(() => expect(mockRevokeSelfAuthIdentity).toHaveBeenCalledOnce());
     await waitFor(() => expect(mockSignOut).toHaveBeenCalled());
+    // MYK9-3817: nothing later promises ring alerts to a deleted account.
+    expect(localStorage.getItem('myk9-ring-alerts-off')).toBe('told');
 
     expect(mockDeleteUser.mock.invocationCallOrder[0]).toBeLessThan(
       mockRevokeSelfAuthIdentity.mock.invocationCallOrder[0]

@@ -137,6 +137,7 @@ export async function restoreDevicePush(
   if (optedIn === undefined) return 'retry';
   if (!(await isStillWanted(userId))) return 'settled';
   if (optedIn === false) {
+    useNotificationStore.getState().updatePreferences({ pushEnabled: false });
     dismissRestorePushNotice();
     return 'settled';
   }

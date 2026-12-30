@@ -67,6 +67,9 @@ interface ReportControlsBarProps {
   layout?: string | undefined;
   onLayoutChange?: ((value: string) => void) | undefined;
   trials: TrialReportOption[];
+  /** MYK9-3808: the trials the picker lists, when fewer than `trials`; see resolveTrialChoice. */
+  trialChoices?: TrialReportOption[] | undefined;
+  offersAllTrials?: boolean | undefined;
   classes: Array<{
     id: string;
     name: string;
@@ -108,6 +111,8 @@ export function ReportControlsBar({
   layout,
   onLayoutChange,
   trials,
+  trialChoices = trials,
+  offersAllTrials = true,
   classes,
   dogs,
   dogsUnavailable = false,
@@ -137,13 +142,9 @@ export function ReportControlsBar({
   // label resolved against the FULL list so a human name always shows. (Matches the
   // SimpleClassSelector / MessageShowComposer convention of passing explicit
   // SelectValue children.)
-  const selectedTrialLabel =
-    trialId === 'all'
-      ? 'All Trials'
-      : (() => {
-          const trial = trials.find(t => t.id === trialId);
-          return trial ? formatTrialOptionLabel(trial) : 'All Trials';
-        })();
+  const noTrialLabel = offersAllTrials ? 'All Trials' : 'Pick a trial';
+  const selectedTrial = trials.find(t => t.id === trialId);
+  const selectedTrialLabel = selectedTrial ? formatTrialOptionLabel(selectedTrial) : noTrialLabel;
   const selectedClassLabel =
     classId === 'all'
       ? 'All Classes'
@@ -178,13 +179,17 @@ export function ReportControlsBar({
           <label htmlFor="trial-select" className="text-xs font-medium text-muted-foreground">
             Trial
           </label>
-          <Select value={trialId} onValueChange={onTrialChange}>
+          <Select
+            value={trialId}
+            onValueChange={onTrialChange}
+            disabled={!offersAllTrials && trialChoices.length === 0}
+          >
             <SelectTrigger id="trial-select" className={cn(REPORT_TRIGGER, 'sm:min-w-[160px]')}>
-              <SelectValue placeholder="All Trials">{selectedTrialLabel}</SelectValue>
+              <SelectValue placeholder={noTrialLabel}>{selectedTrialLabel}</SelectValue>
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">All Trials</SelectItem>
-              {trials.map(trial => (
+              {offersAllTrials && <SelectItem value="all">All Trials</SelectItem>}
+              {trialChoices.map(trial => (
                 <SelectItem key={trial.id} value={trial.id}>
                   {formatTrialOptionLabel(trial)}
                 </SelectItem>

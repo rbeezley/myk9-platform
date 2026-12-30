@@ -18,6 +18,7 @@ import {
   deleteDevicePushRow,
   dropSignedOutDevicePush,
 } from '@/services/notifications/releaseDevicePush';
+import { sayRingAlertsStopped } from '@/hooks/useDropSignedOutDevicePush';
 import { useRingsideGrantStore } from '@/store/ringsideGrantStore';
 import { useNavigate } from 'react-router-dom';
 
@@ -60,6 +61,8 @@ export function AtShowScoresheetUnassigned({ onBack }: { onBack: () => void }) {
     await replicatedClassesTable.clearCachedHideCounts();
     useRingsideGrantStore.getState().clearGrant();
     navigate('/at-show?passcode=1');
+    // MYK9-3817: no reload here, so the page load that would say it never happens.
+    sayRingAlertsStopped();
   }, [navigate]);
 
   // MYK9-2013: this is a sign-out like any other, so unsent scores (and the venue lockout)

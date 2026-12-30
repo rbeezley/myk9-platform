@@ -129,6 +129,14 @@ export function isOpenWaitlistOfferEntry(raw: string | null | undefined): boolea
 }
 
 /**
+ * A wait-list offer that ran out unpaid (`promotion-expired`): not an entry, and nothing is owed on
+ * it until the secretary accepts it (MYK9-3819). Takes the raw `entries.entry_status`.
+ */
+export function isExpiredWaitlistOfferEntry(raw: string | null | undefined): boolean {
+  return raw?.trim().toLowerCase() === 'promotion-expired';
+}
+
+/**
  * Terminal "removal" kinds: the entry will never produce a normal run result, so
  * its removal label must WIN over any pending/result/"Upcoming" label. `moved`
  * and `absent` are deliberately excluded (a move-up source stays visible beside

@@ -4,6 +4,8 @@
 // Three modes:
 //   page      the insert trigger, or cron-health-check retrying a row that is still due.
 //   reminder  cron-health-check, once, 30 minutes after paged_at.
+//   email     cron-health-check, when no phone received the alert and nobody has been
+//             emailed about it (MYK9-3816).
 //   test      a site admin's "Send a test alert to my phone": the caller's devices only.
 // page and reminder authenticate with the push webhook secret (the trigger reads it from
 // Vault as push_webhook_secret); test authenticates with the caller's own session.
@@ -18,6 +20,7 @@
 
 import { HttpError } from '../_shared/http/responses.ts';
 import { timingSafeEqual } from '../_shared/timingSafeEqual.ts';
+import { buildFallbackEmail, type AlertFallbackEmail } from './fallbackEmail.ts';
 import { buildPagePayload } from './pageMessage.ts';
 import {
   countOutcomes,
@@ -40,7 +43,7 @@ import {
 
 export type { Subscription } from './sendPool.ts';
 
-export type PageMode = 'page' | 'reminder';
+export type PageMode = 'page' | 'reminder' | 'email';
 
 /** A row page-operator holds the lease on, as claim_operator_page returns it. */
 export interface ClaimedAlert {
@@ -62,6 +65,7 @@ export interface PageResultWrite {
   paged_at?: string;
   reminded_at?: string;
   page_detail?: PageDetail;
+  emailed_at?: string;
 }
 
 export interface PageOperatorDeps extends SendPoolDeps {
@@ -79,6 +83,10 @@ export interface PageOperatorDeps extends SendPoolDeps {
   insertTest: (userId: string) => Promise<string>;
   saveTest: (id: string, counts: { accepted: number; failed: number }) => Promise<void>;
   hashEndpoint: (endpoint: string) => Promise<string>;
+  /** The fallback email to the platform alert inbox (MYK9-3816). False: nothing was sent.
+   * May throw when the provider refuses it. */
+  sendEmail: (email: AlertFallbackEmail) => Promise<boolean>;
+  siteUrl: string;
   log?: (message: string) => void;
 }
 
@@ -92,6 +100,7 @@ export type PageOperatorResult =
   | { mode: 'page'; state: PageState; attempts: number; counts: PageCounts; written: boolean }
   /** reminded: reminded_at was stamped (a device accepted, and the lease still held). */
   | { mode: 'reminder'; counts: PageCounts; reminded: boolean }
+  | { mode: 'email'; emailed: boolean }
   | { mode: 'test'; outcome: 'sent' | 'no_device' | 'failed'; sent: number; devices: number };
 
 interface Audience {
@@ -293,6 +302,31 @@ async function runReminder(deps: PageOperatorDeps, alertId: string): Promise<Pag
   return { mode: 'reminder', counts, reminded: written };
 }
 
+/** MYK9-3816: no phone received this urgent alert, so email it. Carries only what a push
+ * may carry. A send that fails releases the lease; the due rule retries it. */
+async function runEmail(deps: PageOperatorDeps, alertId: string): Promise<PageOperatorResult> {
+  const alert = await deps.claimPage(alertId, 'email');
+  if (!alert) return { mode: 'email', skipped: 'not_due' };
+  let emailed = false;
+  try {
+    const showName = alert.page_show_id ? await deps.showName(alert.page_show_id) : null;
+    emailed = await deps.sendEmail(
+      buildFallbackEmail({
+        id: alert.id,
+        kind: alert.page_kind,
+        showName,
+        siteUrl: deps.siteUrl,
+      })
+    );
+  } catch (err) {
+    await finishQuietly(deps, alert, {});
+    throw err;
+  }
+  await finish(deps, alert, emailed ? { emailed_at: deps.now().toISOString() } : {});
+  deps.log?.(`page-operator: alert ${alert.id} fallback email ${emailed ? 'sent' : 'not sent'}`);
+  return { mode: 'email', emailed };
+}
+
 async function runTest(deps: PageOperatorDeps, token: string): Promise<PageOperatorResult> {
   const userId = await deps.verifyUser(token);
   if (!userId) throw new HttpError(401, 'Unauthorized');
@@ -336,6 +370,7 @@ export async function handlePageOperator(
     if (!alertId) throw new HttpError(400, 'alert_id is required');
     if (mode === undefined || mode === 'page') return await runPage(deps, alertId);
     if (mode === 'reminder') return await runReminder(deps, alertId);
+    if (mode === 'email') return await runEmail(deps, alertId);
     throw new HttpError(400, 'Unknown mode');
   }
 

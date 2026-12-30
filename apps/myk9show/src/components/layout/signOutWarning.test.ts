@@ -42,6 +42,17 @@ describe('resolveSignOutWarning (MYK9-2013)', () => {
     expect(warning).toEqual({ mode: 'unsent', unsent: null });
   });
 
+  it('carries ring alerts into the warning only when they are on (MYK9-3817)', async () => {
+    const base = { isOffline: true, roles: [], read: async () => work(0) };
+    expect(await resolveSignOutWarning({ ...base, alerts: async () => true })).toMatchObject({
+      mode: 'offline',
+      alertsOn: true,
+    });
+    expect(await resolveSignOutWarning({ ...base, alerts: async () => false })).not.toHaveProperty(
+      'alertsOn'
+    );
+  });
+
   it('reads the counts from the unsent-work source', async () => {
     expect(await readSignOutUnsent(async () => work(3, 1))).toEqual({
       scores: 3,

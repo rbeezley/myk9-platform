@@ -2,6 +2,7 @@ import { Settings } from 'lucide-react';
 import { Routes, Route, useLocation } from 'react-router-dom';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor, within } from '@/test/utils/testUtils';
+import { ScopeType, UserRole } from '@/types/auth-types';
 import { useNotificationStore } from '@/store/notificationStore';
 import { useAskQPanelStore } from '@/store/useAskQPanelStore';
 import { useRingsideReturnStore } from './ringsideReturnStore';
@@ -10,6 +11,8 @@ const mocks = vi.hoisted(() => ({
   auth: {
     hasRole: (_role: unknown): boolean => false,
     userWithRoles: null as unknown,
+    isAdmin: false,
+    isSecretary: false,
     user: { id: 'u1', is_anonymous: false } as { id: string; is_anonymous: boolean } | null,
     signOut: vi.fn(),
     getUserRoles: (): string[] => [],
@@ -97,6 +100,8 @@ describe('RingsideMenu', () => {
   beforeEach(() => {
     mocks.auth.hasRole = () => false;
     mocks.auth.userWithRoles = null;
+    mocks.auth.isAdmin = false;
+    mocks.auth.isSecretary = false;
     mocks.auth.user = { id: 'u1', is_anonymous: false };
     mocks.auth.signOut.mockReset();
     unsent.scores = 0;
@@ -108,6 +113,73 @@ describe('RingsideMenu', () => {
     useRingsideReturnStore.getState().clear();
     useNotificationStore.setState({ isCenterOpen: false });
     useAskQPanelStore.getState().close();
+  });
+
+  // MYK9-3807: the header's ways back, repeated in the menu.
+  describe('ways back', () => {
+    function renderOn(screenName?: 'classes' | 'entries') {
+      return render(
+        <>
+          <Routes>
+            <Route
+              path="*"
+              element={<RingsideMenu showId="show-1" {...(screenName && { screen: screenName })} />}
+            />
+          </Routes>
+          <LocationProbe />
+        </>,
+        { initialRoute: '/at-show/show-1/class/class-1' }
+      );
+    }
+    const backRows = (nav: HTMLElement) =>
+      within(nav)
+        .queryAllByRole('button', { name: /^Back to / })
+        .map(row => row.textContent);
+
+    it('offers Classes and Ringside on an entry list to someone without the show desk', async () => {
+      const { user } = renderOn('entries');
+      const nav = await openMenu(user);
+      expect(backRows(nav)).toEqual(['Back to Classes', 'Back to Ringside']);
+    });
+
+    it('offers only the way out on the class list', async () => {
+      const { user } = renderOn('classes');
+      const nav = await openMenu(user);
+      expect(backRows(nav)).toEqual(['Back to Ringside']);
+    });
+
+    it('offers none on any other screen', async () => {
+      const { user } = renderOn();
+      const nav = await openMenu(user);
+      expect(backRows(nav)).toEqual([]);
+    });
+
+    it.each([
+      ['Back to Classes', '/at-show/show-1'],
+      ['Back to Ringside', '/at-show'],
+    ])('%s works offline and leaves no return bar', async (name, path) => {
+      mocks.online = false;
+      const { user } = renderOn('entries');
+      const nav = await openMenu(user);
+      await user.click(within(nav).getByRole('button', { name }));
+      await waitFor(() => expect(screen.getByTestId('location').textContent).toBe(path));
+      expect(useRingsideReturnStore.getState().target).toBeNull();
+    });
+
+    // A club grant, not site admin: proves the menu hands the show's own club to the gate.
+    it.each([
+      ['club-1', 'Back to Show', '/shows/show-1'],
+      ['club-2', 'Back to Ringside', '/at-show'],
+    ])('for a secretary of %s offers %s', async (clubId, name, path) => {
+      mocks.auth.isSecretary = true;
+      mocks.auth.userWithRoles = {
+        scopes: [{ scopeType: ScopeType.CLUB, scopeId: clubId, roleId: UserRole.SECRETARY }],
+      };
+      const { user } = renderOn('entries');
+      const nav = await openMenu(user);
+      await user.click(await within(nav).findByRole('button', { name }));
+      await waitFor(() => expect(screen.getByTestId('location').textContent).toBe(path));
+    });
   });
 
   it('has a 48px menu button', () => {

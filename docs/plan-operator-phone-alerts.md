@@ -143,3 +143,14 @@ Recommendation: build steps 1, 2 and 4 first, as one PR with one migration. Step
   - "device", not "phone".
 
   No third round: the implementing PRs get the full code gate.
+
+## Email when no phone receives it (MYK9-3816)
+
+Signing out removes a device (MYK9-3447), so an urgent alert can have nobody to page.
+
+- `operator_alerts.emailed_at` records that someone was emailed. The writers stamp it after a real send (`alertAdmin` for urgent rows, the nightly Stripe check's summary, the payout reminder).
+- page-operator's `email` mode sends to `PLATFORM_ALERT_EMAIL` when the row is open, not emailed, at least 3 minutes old, and `no_device` or out of page attempts. Kind, verified show name and a `/admin/health` link only. Same lease and sweep as pages; 5 tries, 10 minutes apart.
+- A `no_device` row is paged again once a site admin has a device set up.
+- `/admin/health` warns when `operator_page_device_count()` is 0.
+- Testing: `fallbackEmail.test.ts`, `myk9_3816_operator_alert_email_test.sql`, `PhoneAlertsCard.test.tsx`.
+- Deploy order: migration, then `page-operator`, then `cron-health-check`, `cron-process-payouts`, `cron-stripe-reconcile`, `stripe-webhook`, then the app.

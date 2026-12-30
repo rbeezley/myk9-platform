@@ -34,16 +34,13 @@ const registration: Registration = {
 };
 
 describe('registration form, in-memory save contract (unsaved dog)', () => {
-  it('explains that title abbreviations belong to this organization’s registered name', () => {
+  it('says titles may be part of this registered name, tied to the input', () => {
     render(<RegistrationFormInline initialData={registration} onSave={vi.fn()} onDone={vi.fn()} />);
 
     const name = screen.getByRole('textbox', { name: /Registered Name/ });
     expect(name).toHaveAttribute('aria-describedby', 'registeredName-hint');
     expect(document.getElementById('registeredName-hint')).toHaveTextContent(
-      'title abbreviations you want shown for this organization'
-    );
-    expect(document.getElementById('registeredName-hint')).toHaveTextContent(
-      'Other registrations, the Call Name, and Title Progress stay separate.'
+      'As it appears on the registration. You can include titles, like GCH or SWN.'
     );
   });
 

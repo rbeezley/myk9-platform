@@ -89,7 +89,6 @@ export const RegistrationNameField: React.FC<EditorProps> = ({
     required
     error={form.getError('registeredName')}
     hint={registrationNameHint}
-    hintClassName="text-base"
   >
     <Input
       id="registeredName"

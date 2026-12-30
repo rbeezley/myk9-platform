@@ -43,6 +43,7 @@ function renderTab(formOverrides: Partial<DogFormData> = {}, onSkip?: () => void
         onRemoveRegistration={vi.fn()}
         onEditRegistration={vi.fn()}
         onAddRegistration={vi.fn()}
+        onIdentityDetailsShownChange={vi.fn()}
         onFindDog={vi.fn().mockResolvedValue({ kind: 'free' })}
         onIdentityEdited={vi.fn()}
         onIdentityDraftChange={vi.fn()}

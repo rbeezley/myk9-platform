@@ -1,4 +1,5 @@
 import type { ReportEntry } from './types';
+import { textLines, type TextFace } from './arialTextLines';
 import { CATALOG_RESULT, resolveCatalogResult } from './catalogFields';
 import { formatReportHandlerName } from './reportUtils';
 
@@ -6,7 +7,7 @@ import { formatReportHandlerName } from './reportUtils';
  * MYK9-3646: which dogs fit on each page of the AKC results catalog. Every page
  * carries the judge's initials line, so a logical page must never spill onto a
  * second sheet. The report is static markup with nothing to measure, so each
- * dog's height is estimated from how its text wraps, on the generous side.
+ * dog's height is worked out from how its text wraps in the printed columns.
  */
 
 const STATUS_WORDS: Readonly<Record<string, string>> = {
@@ -37,42 +38,45 @@ const NOTICE_HEIGHT = 60;
 const DOG_HEIGHT = 112;
 const LINE_HEIGHT = 17;
 
-/** Characters that fit each column, counted narrow so that wide text still fits. */
-const CHARS = { registeredName: 38, wide: 40, person: 15, number: 15, call: 7, status: 40 };
+/**
+ * The printed width of each `.akc-grid` column in CSS pixels: letter paper less
+ * its margins and the report page's print padding (reportStyles), then the
+ * column template (catalogStyles). A change to either changes these.
+ */
+const COLUMN = { registeredName: 347, wide: 357, narrow: 139, call: 72, status: 275 };
 
-/** Lines a text takes in a column `width` characters wide, breaking between words. */
-function lines(text: string, width: number): number {
-  let count = 1;
-  let used = 0;
-  for (const word of text.split(/\s+/).filter(Boolean)) {
-    const next = used === 0 ? word.length : used + 1 + word.length;
-    if (next <= width) {
-      used = next;
-      continue;
-    }
-    if (used > 0) count += 1;
-    count += Math.ceil(word.length / width) - 1;
-    used = word.length % width || width;
-  }
-  return count;
-}
+/** The faces `.akc-grid` prints in. */
+const TEXT: TextFace = { size: 12.5 };
+const CALL: TextFace = { size: 12.5, bold: true };
+const STATUS: TextFace = { size: 13.5, bold: true };
+const REASON: TextFace = { size: 10 };
+
+const fieldLines = (text: string, width: number, face: TextFace = TEXT) =>
+  textLines([[text, face]], width);
 
 function dogHeight(entry: ReportEntry): number {
   const result = resolveCatalogResult(entry);
   const reason = explainedReason(entry, result);
   const rows = [
     Math.max(
-      lines(entry.registeredName ?? '', CHARS.registeredName),
-      lines(entry.registrationNumber ?? '', CHARS.number),
-      lines(entry.callName, CHARS.call)
+      fieldLines(entry.registeredName ?? '', COLUMN.registeredName),
+      fieldLines(entry.registrationNumber ?? '', COLUMN.narrow),
+      fieldLines(entry.callName.toUpperCase(), COLUMN.call, CALL)
     ),
-    lines(entry.breed, CHARS.wide),
+    fieldLines(entry.breed, COLUMN.wide),
     Math.max(
-      lines(entry.ownerName ?? '', CHARS.person),
-      lines(entry.ownerAddress ?? '', CHARS.wide)
+      fieldLines(entry.ownerName ?? '', COLUMN.narrow),
+      fieldLines(entry.ownerAddress ?? '', COLUMN.wide)
     ),
-    lines(formatReportHandlerName(entry), CHARS.person),
-    lines(reason ? `${akcStatusWords(result)}: ${reason}` : '', CHARS.status),
+    fieldLines(formatReportHandlerName(entry), COLUMN.narrow),
+    // The status words and, smaller, their reason share one line box.
+    textLines(
+      [
+        [akcStatusWords(result), STATUS],
+        [reason ? `: ${reason}` : '', REASON],
+      ],
+      COLUMN.status
+    ),
   ];
   return DOG_HEIGHT + rows.reduce((extra, count) => extra + (count - 1) * LINE_HEIGHT, 0);
 }

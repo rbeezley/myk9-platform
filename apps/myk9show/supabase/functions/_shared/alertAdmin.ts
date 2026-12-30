@@ -75,7 +75,7 @@ async function insertOperatorAlert(
   subject: string,
   html: string,
   opts: AlertAdminOptions
-): Promise<InsertResultLike> {
+): Promise<InsertResultLike & { id?: string }> {
   if (!supabase) {
     return {
       error: {
@@ -88,8 +88,9 @@ async function insertOperatorAlert(
   const { data, error } = await supabase
     .from('operator_alerts')
     .insert(buildAlertRow(subject, html, opts))
-    .select('resolved_at');
+    .select('id, resolved_at');
   return {
+    id: (data?.[0] as { id?: string } | undefined)?.id,
     error: error ? { code: (error as { code?: string }).code, message: error.message } : null,
     storedResolved: (data ?? []).some(row => row.resolved_at != null),
   };
@@ -146,6 +147,25 @@ export async function resolveOperatorAlerts(
   }
 }
 
+/**
+ * MYK9-3816: record that an urgent alert was emailed, so page-operator does not email it
+ * again when no phone receives it. Matches the open row by id, or by source and dedupe key.
+ */
+export async function markAlertEmailed(
+  row: { id: string } | { source: string; dedupeKey: string }
+): Promise<void> {
+  if (!supabase) return;
+  const update = supabase
+    .from('operator_alerts')
+    .update({ emailed_at: new Date().toISOString() })
+    .is('emailed_at', null)
+    .is('resolved_at', null);
+  const { error } = await ('id' in row
+    ? update.eq('id', row.id)
+    : update.eq('source', row.source).eq('dedupe_key', row.dedupeKey));
+  if (error) throw new Error(error.message);
+}
+
 const emailDeps: AlertEmailDeps = {
   apiKey: resendApiKey,
   to: alertEmail,
@@ -168,8 +188,28 @@ export async function alertAdmin(
   html: string,
   opts: AlertAdminOptions = {}
 ): Promise<RunAlertAdminResult> {
+  let insertedId: string | undefined;
   return await runAlertAdmin(subject, {
-    insert: () => insertOperatorAlert(subject, html, opts),
+    insert: async () => {
+      const result = await insertOperatorAlert(subject, html, opts);
+      insertedId = result.id;
+      return result;
+    },
+    // Only an urgent row has a phone page to fall back from. A dedupe hit stored nothing,
+    // so the open row is found by its key.
+    ...(opts.urgent === true
+      ? {
+          markEmailed: async () => {
+            if (insertedId) await markAlertEmailed({ id: insertedId });
+            else if (opts.dedupeKey) {
+              await markAlertEmailed({
+                source: opts.source ?? 'unspecified',
+                dedupeKey: opts.dedupeKey,
+              });
+            }
+          },
+        }
+      : {}),
     sendEmail: () => sendAlertEmail(subject, html, opts.subjectPrefix),
     skipEmailOnDuplicate: opts.skipEmailOnDuplicate,
     skipEmail: opts.skipEmail,

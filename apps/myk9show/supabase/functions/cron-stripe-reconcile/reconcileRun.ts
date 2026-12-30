@@ -59,7 +59,7 @@ export type ReconcileAlert = (
 ) => Promise<{ insertOutcome: InsertOutcome }>;
 
 /** One operator email with no alert row (alertAdmin's sendAlertEmail). May throw. */
-export type ReconcileEmail = (subject: string, html: string) => Promise<unknown>;
+export type ReconcileEmail = (subject: string, html: string) => Promise<{ sent: boolean }>;
 
 export interface ReconcileDeps {
   /** Null when STRIPE_SECRET_KEY is missing or not a live or test key. */
@@ -84,6 +84,8 @@ export interface ReconcileDeps {
   >;
   alert: ReconcileAlert;
   email: ReconcileEmail;
+  /** Records that the night's urgent alert was emailed (MYK9-3816). */
+  markEmailed: (dedupeKey: string) => Promise<void>;
   now: Date;
   logger?: Pick<Console, 'log' | 'error'>;
 }
@@ -247,6 +249,7 @@ export async function runReconcile(deps: ReconcileDeps): Promise<ReconcileResult
     // marked urgent until one is newly stored; the rest are email and board only, so a
     // first night with many differences does not buzz once per row.
     let paged = false;
+    let pagedKey: string | null = null;
     // MYK9-2850: rows are stored without email; the night's new differences share one email.
     // A dedupe hit (open from an earlier night) is not new; a row that failed to save is
     // still emailed, marked as not saved, so the email is its only record.
@@ -262,14 +265,18 @@ export async function runReconcile(deps: ReconcileDeps): Promise<ReconcileResult
       };
       const page = paged ? {} : { urgent: true as const, pageKind: 'money_mismatch' as const };
       const saved = await raise(deps.alert, logger, subject, html, { ...base, ...page });
-      if (saved === 'inserted') paged = true;
+      if (saved === 'inserted' && !paged) {
+        paged = true;
+        pagedKey = dedupeKey;
+      }
       if (!saved) alertsNotSaved++;
       if (saved !== 'deduped') toEmail.push({ difference, saved: saved === 'inserted' });
     }
     const digest = differenceDigest(toEmail, deps.mode);
     if (digest) {
       try {
-        await deps.email(digest.subject, digest.html);
+        const { sent } = await deps.email(digest.subject, digest.html);
+        if (pagedKey && sent) await deps.markEmailed(pagedKey);
       } catch (error) {
         // The rows are on System Health; a failed email is logged, as alertAdmin does.
         logger.error('Stripe reconciliation summary email failed:', message(error));

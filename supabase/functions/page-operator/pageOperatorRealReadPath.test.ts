@@ -41,6 +41,8 @@ function setup(subscriptions: unknown[]) {
     now: () => new Date('2026-11-29T12:00:00.000Z'),
     hashEndpoint,
     send,
+    siteUrl: 'https://myk9show.com',
+    sendEmail: async () => false,
     log,
   };
   const run = () =>

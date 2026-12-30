@@ -1,6 +1,7 @@
 /**
  * MYK9-2649: the dialog footer's Next on the Registration step does what the step's own button
- * does (Find dog, then Save and continue), so an enabled Next never answers with a scolding.
+ * does (Find dog, then save the registration), so an enabled Next never answers with a scolding.
+ * Once the registration fields show, Next is the only button that moves on (MYK9-3823).
  */
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, screen, waitFor } from '@testing-library/react';
@@ -108,6 +109,8 @@ describe(
         expect(await screen.findByLabelText(/Registered Name/i)).toBeInTheDocument();
         expect(registryCalls()).toHaveLength(1);
         expect(screen.queryByText(REFUSAL)).toBeNull();
+        expect(screen.queryByRole('button', { name: 'Save and continue' })).toBeNull();
+        expect(footerNext()).toHaveAttribute('data-variant', 'default');
 
         await user.type(screen.getByLabelText(/Registered Name/i), 'Mailbox Special Delivery');
         fireEvent.change(screen.getByPlaceholderText(/search breeds/i), {

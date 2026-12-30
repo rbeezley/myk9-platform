@@ -39,6 +39,12 @@ export interface FinancialReportLine {
    */
   paymentStatus: string;
   /**
+   * MYK9-3824: the money root's OWN `payment_status`, before the entry form's status is weighed.
+   * The server stamps a desk class `paid` only when its form's money covered the whole form, so a
+   * class still reading `paid` under a form a later class reopened was paid. Report label only.
+   */
+  ownPaymentStatus: string;
+  /**
    * False for a pulled, withdrawn or not-accepted entry. Its money stays in the
    * totals (the secretary counts the cash box against this report), but the dog
    * is not an entry, so it adds nothing to `count` (MYK9-2708).
@@ -274,6 +280,7 @@ export function buildFinancialReportLine(
     netRetained,
     paymentLabel: getFinancialPaymentLabel(moneyRoot),
     paymentStatus: getEffectivePaymentStatus(moneyRoot),
+    ownPaymentStatus: normalize(moneyRoot.paymentStatus),
     countsAsEntry: isEntryIncludedInFinancialReport(entry),
     statusUnknown: Boolean(moneyRoot.enrollmentReadFailed) && !moneyRoot.comped,
     hasOwnMoney:

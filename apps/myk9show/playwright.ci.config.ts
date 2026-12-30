@@ -202,6 +202,8 @@ const REGRESSION_SPECS = [
   '**/admin/health-alert-handoff.spec.ts',
   // MYK9-3802: admin-authed, fixture-backed reads; presses no Approve, Hold or Resolve.
   '**/admin/payout-reminder-handoff.spec.ts',
+  // MYK9-3753: the ledger's Status column must not hide off-screen on a tablet.
+  '**/admin/payout-ledger-responsive.spec.ts',
   // Admin-authed for the same reason (Nightly supplies E2E_ADMIN_*, PR smoke
   // does not). MYK9-591: asserts the Theme Mode card's computed border-color
   // in a real browser (jsdom cannot compute Tailwind styles). Mutates and

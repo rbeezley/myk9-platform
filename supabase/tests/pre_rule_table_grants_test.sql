@@ -379,7 +379,8 @@ BEGIN
       -- authenticated 60 -> 61: scores_on_paper (20261114205300, MYK9-1969); anon stays 51.
       -- authenticated 61 -> 62: time_limit_set_at (20261117083700, MYK9-2120); anon stays 51.
       -- authenticated 62 -> 63: ring (20261220215700, MYK9-3294).
-      ('classes','authenticated',63),
+      -- 63 -> 64: judging_seconds_per_dog (20261230034500, MYK9-3769).
+      ('classes','authenticated',64),
       ('entries','anon',0),
       -- 54 became 55 when entries.withdrawal_reason_code was added and granted
       -- to authenticated (20260917214300, MYK9-632). anon stays 0: the same

@@ -385,6 +385,8 @@ export interface ReportProps {
     element: string;
     level: string;
     section?: string | null;
+    /** Words its name adds where two classes of a trial would read alike (MYK9-3768). */
+    nameExtra?: string;
     /**
      * `classes.status` — one of upcoming / setup / in_progress / completed / cancelled.
      * High in Trial needs it because a CANCELLED class is not an "available class" under
@@ -403,9 +405,8 @@ export interface ReportProps {
   }>;
   includeEstimatedTime?: boolean;
   /**
-   * MYK9-1009: false when the owner address / date of birth read for the AKC marked
-   * catalog did not complete. Absent means complete. The catalog then prints a notice
-   * at the top rather than leaving blank cells that read as "no data".
+   * MYK9-1009: false when the owner address / date of birth read for the AKC marked catalog did
+   * not complete (absent means complete). The catalog then prints a notice, not blank cells.
    */
   catalogProfilesReadComplete?: boolean;
 }

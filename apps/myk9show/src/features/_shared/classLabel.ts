@@ -213,6 +213,18 @@ export function buildClassDisambiguatorsByGroup<T extends ClassIdentity>(
 }
 
 /**
+ * The words each class needs beyond its element, level and section, by class id, judged within its
+ * own trial (MYK9-3768). Build it over every class of the show, so a report narrowed to one judge
+ * or one class still names a class the way the whole trial does.
+ */
+export function classNameExtrasById(
+  classes: readonly (ClassIdentity & { id: string; trialId: string })[]
+): Map<string, string> {
+  const disambiguatorFor = buildClassDisambiguatorsByGroup(classes, cls => cls.trialId);
+  return new Map(classes.map(cls => [cls.id, disambiguatorFor(cls.trialId)(cls)]));
+}
+
+/**
  * The full exhibitor-facing label for a class OUTSIDE its element's own
  * grouping — "Vehicle Novice B", not just "Novice B" — composed from
  * element + level + section rather than trusted from the stored name/

@@ -23,6 +23,8 @@ const classifiedProductionResendWriters = {
   // MYK9-2885: the notice that two records were merged goes to the person's own addresses.
   'supabase/functions/admin-merge-people/index.ts': 'platform-account',
   'supabase/functions/_shared/trialPacket/email.ts': 'show-owned',
+  // MYK9-3816: an urgent alert no phone received goes to the platform alert inbox.
+  'supabase/functions/page-operator/index.ts': 'platform-operator',
   'supabase/functions/push-trigger-support-message/index.ts': 'platform-support',
   'supabase/functions/push-trigger-waitlist/index.ts': 'show-owned',
   'supabase/functions/send-access-request-emails/worker.ts': 'platform-account',

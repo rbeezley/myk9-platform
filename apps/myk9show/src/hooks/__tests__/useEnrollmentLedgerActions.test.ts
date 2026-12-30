@@ -392,7 +392,7 @@ describe('useEnrollmentLedgerActions', () => {
     await failRecord(raw, 'unconfirmed');
 
     expect(mocks.toastError).toHaveBeenCalledWith(
-      "This payment may already be saved with the earlier date or check number. Check the entry's payments before saving again."
+      "This may already be saved with the earlier date, check number or note. Check the entry's payments before saving again."
     );
     expect(logSpy).toHaveBeenCalledWith(
       'Error recording enrollment payment:',

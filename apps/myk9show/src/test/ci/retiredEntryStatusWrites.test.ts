@@ -60,6 +60,8 @@ const REVIEWED_MIGRATIONS: readonly string[] = [
   '20261230151700_myk9_3803_mail_ins_use_held_spots.sql',
   // Re-creates the 3759 desk money core: `v_entry_status` still holds a payment status.
   '20261230211300_myk9_3772_refund_retry_key.sql',
+  // Re-creates it again (Codex PR 6231): the same `v_entry_status`.
+  '20261230234100_myk9_3772_refund_retry_notes.sql',
 ];
 
 const STATUS_NAMES = new Set(['entry_status', 'entryStatus']);

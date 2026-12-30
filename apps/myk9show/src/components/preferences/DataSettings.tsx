@@ -1,7 +1,7 @@
 /**
  * Data Settings Component
  *
- * Saved-data management for staff (hidden from exhibitor-only accounts by AccountPage).
+ * Saved-data management (finished shows, drafts and settings) for staff (hidden from exhibitor-only accounts by AccountPage).
  * myK9Show saves show data on the device automatically; there are no knobs to configure.
  */
 
@@ -9,7 +9,7 @@ import { useState, type MouseEvent } from 'react';
 import { HardDrive } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { databaseManager, REPLICATION_STORES } from '@myk9/replication';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import {
   AlertDialog,
@@ -21,11 +21,11 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import { Label } from '@/components/ui/label';
 import { useOfflineScoringStore } from '@/store/offlineScoringStore';
 import { withCacheClearLock } from '@/services/cacheClearGate';
 import { decideClearCache } from './clearCacheGuard';
 import { UnsentCopyPanel } from '@/features/unsent-copy/UnsentCopyPanel';
+import { FinishedShowsCard } from '@/features/saved-shows/FinishedShowsCard';
 
 const CACHE_KEYS_TO_CLEAR = [
   'myk9-cart-storage',
@@ -123,25 +123,29 @@ export function DataSettings() {
 
   return (
     <div className="space-y-6">
+      <FinishedShowsCard />
+
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <HardDrive className="h-5 w-5" />
-            Storage on this device
+            Drafts and settings
           </CardTitle>
-          <CardDescription>Manage the show data saved on this device</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
-          <div className="flex items-center justify-between gap-4">
-            <div className="space-y-0.5">
-              <Label className="font-medium">Clear saved data</Label>
-              <div className="text-sm text-muted-foreground">
-                Removes disposable data saved on this device. The app will start again. Your account
-                settings and login are preserved.
-              </div>
-            </div>
-            <Button variant="outline" size="lg" onClick={handleClearCache} disabled={isChecking}>
-              {isChecking ? 'Checking…' : 'Clear saved data'}
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-sm text-muted-foreground">
+              Removes unfinished entries, drafts, armband data and notification settings from this
+              device, then restarts the app. Saved shows stay.
+            </p>
+            <Button
+              variant="outline"
+              size="lg"
+              className="shrink-0"
+              onClick={handleClearCache}
+              disabled={isChecking}
+            >
+              {isChecking ? 'Checking…' : 'Clear drafts and settings'}
             </Button>
           </div>
           {pendingCount > 0 && (
@@ -149,7 +153,7 @@ export function DataSettings() {
               {pendingCount === 1
                 ? 'You have 1 change that has not been sent yet.'
                 : `You have ${pendingCount} changes that have not been sent yet.`}{' '}
-              Connect to the internet and wait before clearing saved data.
+              Connect to the internet and wait before clearing drafts and settings.
             </p>
           )}
           {checkError && (
@@ -168,17 +172,17 @@ export function DataSettings() {
       <AlertDialog open={isConfirmOpen} onOpenChange={setIsConfirmOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Clear saved data?</AlertDialogTitle>
+            <AlertDialogTitle>Clear drafts and settings?</AlertDialogTitle>
             <AlertDialogDescription>
-              This removes saved show data, your unfinished entries, drafts, armband data, and
-              notification preferences from this device. Your account settings, login, and changes
-              not yet sent are not removed.
+              This removes your unfinished entries, drafts, armband data and notification settings
+              from this device. Saved shows, your account settings, login, and changes not yet sent
+              are not removed.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Keep saved data</AlertDialogCancel>
+            <AlertDialogCancel>Keep them</AlertDialogCancel>
             <AlertDialogAction onClick={handleConfirmClearCache} disabled={isChecking}>
-              {isChecking ? 'Checking…' : 'Clear saved data'}
+              {isChecking ? 'Checking…' : 'Clear drafts and settings'}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

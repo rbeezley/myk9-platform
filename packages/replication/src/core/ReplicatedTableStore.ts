@@ -323,6 +323,11 @@ export abstract class ReplicatedTableStore<T extends { id: string }> {
     return this.cacheManager.getSyncMetadataOrThrow(scopeValue);
   }
 
+  /** For rows removed outside this table's own writes (`removeShowReplica`). */
+  async announceRemovedRows(): Promise<void> {
+    return this.notifyListeners();
+  }
+
   async updateSyncMetadata(
     updates: Partial<SyncMetadata>,
     options?: {

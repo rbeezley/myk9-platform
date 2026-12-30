@@ -8,6 +8,7 @@ const { mockCount, mockGetState } = vi.hoisted(() => ({
 }));
 
 vi.mock('@/features/unsent-copy/UnsentCopyPanel', () => ({ UnsentCopyPanel: () => null }));
+vi.mock('@/features/saved-shows/FinishedShowsCard', () => ({ FinishedShowsCard: () => null }));
 
 vi.mock('@myk9/replication', async importOriginal => {
   const actual = await importOriginal<typeof import('@myk9/replication')>();
@@ -50,9 +51,9 @@ describe('DataSettings cache clear', () => {
     mockGetState.mockReturnValue({ syncQueue: [] });
   });
 
-  it('renders clear saved data button', () => {
+  it('renders the clear drafts and settings button', () => {
     renderSettings();
-    expect(screen.getByRole('button', { name: /clear saved data/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /clear drafts and settings/i })).toBeInTheDocument();
   });
 
   it('shows the offline-first note', () => {
@@ -65,7 +66,7 @@ describe('DataSettings cache clear', () => {
     mockGetState.mockReturnValue({ syncQueue: [{ id: 'score-1' }] });
     const { user, clearSpy } = renderSettings();
 
-    await user.click(screen.getByRole('button', { name: /clear saved data/i }));
+    await user.click(screen.getByRole('button', { name: /clear drafts and settings/i }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
       '3 changes that have not been sent yet'
@@ -77,10 +78,12 @@ describe('DataSettings cache clear', () => {
 
   it('opens a descriptive confirmation when queues are empty', async () => {
     const { user } = renderSettings();
-    await user.click(screen.getByRole('button', { name: /^clear saved data$/i }));
+    await user.click(screen.getByRole('button', { name: /^clear drafts and settings$/i }));
 
-    expect(await screen.findByRole('alertdialog')).toHaveTextContent(/saved show data/i);
-    expect(screen.getByRole('button', { name: /keep saved data/i })).toBeInTheDocument();
+    expect(await screen.findByRole('alertdialog')).toHaveTextContent(
+      /saved shows, your account settings/i
+    );
+    expect(screen.getByRole('button', { name: /keep them/i })).toBeInTheDocument();
   });
 
   it('clears only known disposable storage and preserves replication data', async () => {
@@ -92,8 +95,8 @@ describe('DataSettings cache clear', () => {
     const queryClient = createTestQueryClient();
     const clearSpy = vi.spyOn(queryClient, 'clear');
     const { user } = render(<DataSettings />, { queryClient });
-    await user.click(screen.getByRole('button', { name: /clear saved data/i }));
-    await user.click(await screen.findByRole('button', { name: /^clear saved data$/i }));
+    await user.click(screen.getByRole('button', { name: /clear drafts and settings/i }));
+    await user.click(await screen.findByRole('button', { name: /^clear drafts and settings$/i }));
 
     expect(localStorage.getItem('myK9Q_settings')).toBe('{"theme":"dark"}');
     expect(localStorage.getItem('sb-abc123-auth-token')).toBe('{"access_token":"abc"}');
@@ -109,8 +112,8 @@ describe('DataSettings cache clear', () => {
     mockCount.mockResolvedValueOnce(0).mockResolvedValueOnce(1);
     const { user, clearSpy } = renderSettings();
 
-    await user.click(screen.getByRole('button', { name: /^clear saved data$/i }));
-    await user.click(await screen.findByRole('button', { name: /^clear saved data$/i }));
+    await user.click(screen.getByRole('button', { name: /^clear drafts and settings$/i }));
+    await user.click(await screen.findByRole('button', { name: /^clear drafts and settings$/i }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
       '1 change that has not been sent yet'

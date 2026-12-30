@@ -7,7 +7,7 @@ import { expandReportPhases } from '../helpers/reportPhases';
  *
  * Strategy:
  *   - Sign in as the secretary fixture, land on /secretary/reports.
- *   - Verify the everyday groups render (Before / During / Results /
+ *   - Verify the main groups render (Before / During / Results / After the show /
  *     Financials; MYK9-3251 replaced the four show-phase sections), and that
  *     the rest stay reachable under "More reports & AKC forms". None is gated
  *     by show status.

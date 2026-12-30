@@ -24,6 +24,7 @@ import {
   replicatedTrialsTable,
 } from '@/services/replication';
 
+vi.mock('./useShowAccountRole', () => import('./testing/showAccountRoleStub'));
 vi.mock('@/services/replication', () => ({
   replicatedArmbandsTable: {
     getByShow: vi.fn(async () => []),

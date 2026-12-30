@@ -171,8 +171,10 @@ export const mapClassInputToUpdate = (updates: Partial<ClassInput>): DbClassUpda
   if (updates.className !== undefined) {
     updateData.name = updates.className;
   }
+  // MYK9-3756: a level-less class (AKC Detective) is NULL, never ''. Its rulebook rule is looked
+  // up with a NULL-safe match, which '' misses.
   if (updates.level !== undefined) {
-    updateData.level = updates.level;
+    updateData.level = updates.level || null;
   }
   if (updates.status !== undefined) {
     // Map UI status (title case) to DB status (lowercase with underscores)

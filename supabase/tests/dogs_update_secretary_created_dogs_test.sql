@@ -7,6 +7,9 @@
 -- with no tie to her shows stays read-only to her even though dogs_select lets her read it
 -- (MYK9-854). can_edit_dog(), the UI's question, must agree with the policy cell for cell.
 --
+-- MYK9-3764 (last section): once the owner has an account, the staff arms end 30 days after
+-- the show (or after the dog was added); a dog with no account holder keeps them.
+--
 -- Every denial is paired with a positive control on the same caller, and the untied dog's
 -- denial is paired with proof she can READ it, so a policy that denied everything (or a
 -- fixture she could not see) fails this test rather than passing it.
@@ -167,7 +170,7 @@ BEGIN
   EXCEPTION WHEN insufficient_privilege THEN NULL;
   END;
   BEGIN
-    PERFORM public.dog_edit_allowed(untied, NULL, NULL, NULL, NULL);
+    PERFORM public.dog_edit_allowed(untied, NULL, NULL, NULL, NULL, NULL, true);
     RAISE EXCEPTION 'FAIL anon executed dog_edit_allowed()';
   EXCEPTION WHEN insufficient_privilege THEN NULL;
   END;
@@ -306,6 +309,139 @@ BEGIN
   RAISE NOTICE 'PASS MYK9-1158: a non-owner who may edit an account holder''s dog cannot re-own '
     'it; a mail-in dog''s owner can be corrected and handed to an account holder, after which '
     'it is frozen; the owner changes her own; can_change_dog_owner() agrees; anon refused';
+END;
+$$;
+
+-- ---------------------------------------------------------------------------
+-- MYK9-3764: a club's right to edit ends. Owner has an account: a show arm lasts 30 days
+-- past the show's last day, the creator arm 30 days from the day the dog was added. No
+-- account: unchanged. can_edit_dog() and dog_registrations must agree.
+-- ---------------------------------------------------------------------------
+SELECT set_config('request.jwt.claims', '', true), set_config('request.jwt.claim.sub', '', true);
+
+-- The show arms allow 31 days by UTC date (30 show-local days plus the evening slack).
+INSERT INTO public.shows (id, name, organization, start_date, end_date, club_id, status) VALUES
+  ('00000000-0000-0000-0000-00000d0e0a03', 'Dog Edit Show Inside', 'AKC', current_date - 31, current_date - 31,
+   '00000000-0000-0000-0000-00000d0e0c01', 'published'),
+  ('00000000-0000-0000-0000-00000d0e0a04', 'Dog Edit Show Outside', 'AKC', current_date - 32, current_date - 32,
+   '00000000-0000-0000-0000-00000d0e0c01', 'published');
+
+-- 11-14 belong to the account holder, 15-18 to a mail-in owner with no account.
+INSERT INTO public.dogs (id, call_name, breed, owner_id, created_by, created_from_show_id, created_at)
+SELECT ('00000000-0000-0000-0000-00000d0e0d' || v.n)::uuid, 'DogEdit ' || v.n, 'Poodle',
+  ('00000000-0000-0000-0000-00000d0e0b' || v.owner)::uuid,
+  ('00000000-0000-0000-0000-00000d0e01' || v.creator)::uuid,
+  ('00000000-0000-0000-0000-00000d0e0a' || v.show)::uuid,
+  now() - make_interval(days => v.age)
+FROM (VALUES
+  ('11', '02', '02', NULL, 400), ('12', '02', '02', NULL, 400),
+  ('13', '02', '02', '04', 400), ('14', '02', '01', NULL, 31),
+  ('15', '04', '02', NULL, 400), ('16', '04', '02', '04', 400),
+  ('17', '04', '01', NULL, 400), ('18', '02', '01', NULL, 29),
+  ('19', '02', '01', NULL, NULL::int), ('20', '02', '01', NULL, -365)
+) AS v(n, owner, creator, show, age);
+
+INSERT INTO public.entries (id, dog_id, show_id)
+SELECT gen_random_uuid(), ('00000000-0000-0000-0000-00000d0e0d' || v.dog)::uuid,
+  ('00000000-0000-0000-0000-00000d0e0a' || v.show)::uuid
+FROM (VALUES ('11', '03'), ('12', '04'), ('15', '04')) AS v(dog, show);
+
+-- One registration on the dog still inside the window (11) and one past it (12).
+INSERT INTO public.dog_registrations (dog_id, organization, registration_number) VALUES
+  ('00000000-0000-0000-0000-00000d0e0d11', 'AKC', 'DOGEDIT11'),
+  ('00000000-0000-0000-0000-00000d0e0d12', 'AKC', 'DOGEDIT12');
+
+DO $$
+DECLARE
+  secretary uuid := '00000000-0000-0000-0000-00000d0e0101';
+  expectation record;
+  stamped timestamptz;
+  original timestamptz;
+  n integer;
+BEGIN
+  SET LOCAL ROLE authenticated;
+  PERFORM set_config('request.jwt.claims', jsonb_build_object('sub', secretary, 'role', 'authenticated')::text, true);
+
+  FOR expectation IN
+    SELECT ('00000000-0000-0000-0000-00000d0e0d' || v.n)::uuid AS dog_id, v.allowed, v.label
+    FROM (VALUES
+      ('11', true,  'entered in a show that ended 31 days ago'),
+      ('12', false, 'entered in a show that ended 32 days ago'),
+      ('13', false, 'added from a show that ended 32 days ago'),
+      ('14', false, 'added by her 31 days ago'),
+      ('18', true,  'added by her 29 days ago'),
+      ('15', true,  'no account: entered in an old show'),
+      ('16', true,  'no account: added from an old show'),
+      ('17', true,  'no account: added by her long ago'),
+      ('19', false, 'added by her, no creation date stored'),
+      ('20', false, 'added by her, creation date stored in the future')
+    ) AS v(n, allowed, label)
+  LOOP
+    UPDATE public.dogs SET date_of_birth = DATE '2020-03-01' WHERE id = expectation.dog_id;
+    GET DIAGNOSTICS n = ROW_COUNT;
+    IF (n = 1) IS DISTINCT FROM expectation.allowed THEN
+      RAISE EXCEPTION 'FAIL dog %: UPDATE changed % row(s)', expectation.label, n;
+    END IF;
+    IF public.can_edit_dog(expectation.dog_id) IS DISTINCT FROM expectation.allowed THEN
+      RAISE EXCEPTION 'FAIL can_edit_dog() disagrees with dogs_update: %', expectation.label;
+    END IF;
+  END LOOP;
+
+  -- Registrations follow the dog: update and delete on both sides of the window.
+  FOR expectation IN
+    SELECT * FROM (VALUES ('DOGEDIT11', 1), ('DOGEDIT12', 0)) AS v(number, rows_allowed)
+  LOOP
+    UPDATE public.dog_registrations SET breed = 'Poodle' WHERE registration_number = expectation.number;
+    GET DIAGNOSTICS n = ROW_COUNT;
+    IF n <> expectation.rows_allowed THEN
+      RAISE EXCEPTION 'FAIL registration % UPDATE changed % row(s)', expectation.number, n;
+    END IF;
+    DELETE FROM public.dog_registrations WHERE registration_number = expectation.number;
+    GET DIAGNOSTICS n = ROW_COUNT;
+    IF n <> expectation.rows_allowed THEN
+      RAISE EXCEPTION 'FAIL registration % DELETE removed % row(s)', expectation.number, n;
+    END IF;
+  END LOOP;
+
+  -- A signed-in insert cannot date a dog in the future.
+  INSERT INTO public.dogs (id, call_name, breed, owner_id, created_at)
+  VALUES ('00000000-0000-0000-0000-00000d0e0d21', 'DogEdit Future', 'Poodle',
+          '00000000-0000-0000-0000-00000d0e0b04', now() + interval '1 year');
+  SELECT created_at INTO stamped FROM public.dogs WHERE id = '00000000-0000-0000-0000-00000d0e0d21';
+  IF stamped IS NULL OR stamped > now() THEN
+    RAISE EXCEPTION 'FAIL an API insert kept a future created_at (%)', stamped;
+  END IF;
+
+  -- A mail-in dog she may still correct can be handed to an owner with an account, even
+  -- though nothing keeps her right to it afterwards. The handoff is the last thing she does.
+  IF public.can_change_dog_owner('00000000-0000-0000-0000-00000d0e0d17') IS DISTINCT FROM true THEN
+    RAISE EXCEPTION 'FAIL can_change_dog_owner() refuses the handoff of an old mail-in dog';
+  END IF;
+  UPDATE public.dogs SET owner_id = '00000000-0000-0000-0000-00000d0e0b02'
+  WHERE id = '00000000-0000-0000-0000-00000d0e0d17';
+  GET DIAGNOSTICS n = ROW_COUNT;
+  IF n <> 1 THEN
+    RAISE EXCEPTION 'FAIL the handoff of an old mail-in dog changed % rows', n;
+  END IF;
+  UPDATE public.dogs SET date_of_birth = DATE '2020-03-02' WHERE id = '00000000-0000-0000-0000-00000d0e0d17';
+  GET DIAGNOSTICS n = ROW_COUNT;
+  IF n <> 0 OR public.can_edit_dog('00000000-0000-0000-0000-00000d0e0d17') IS DISTINCT FROM false THEN
+    RAISE EXCEPTION 'FAIL she could still edit the dog after handing it off (% rows)', n;
+  END IF;
+
+  -- She cannot restart the creator arm's clock while it is still open.
+  SELECT created_at INTO original FROM public.dogs WHERE id = '00000000-0000-0000-0000-00000d0e0d18';
+  UPDATE public.dogs SET created_at = now() + interval '1 year'
+  WHERE id = '00000000-0000-0000-0000-00000d0e0d18';
+  GET DIAGNOSTICS n = ROW_COUNT;
+  SELECT created_at INTO stamped FROM public.dogs WHERE id = '00000000-0000-0000-0000-00000d0e0d18';
+  IF n <> 1 OR original IS NULL OR stamped IS DISTINCT FROM original THEN
+    RAISE EXCEPTION 'FAIL created_at after an API write: % row(s), % became %', n, original, stamped;
+  END IF;
+
+  RESET ROLE;
+  RAISE NOTICE 'PASS MYK9-3764: a club''s edit right over an account holder''s dog ends; '
+    'a dog with no account holder keeps it';
 END;
 $$;
 

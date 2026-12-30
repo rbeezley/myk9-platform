@@ -123,6 +123,31 @@ describe('JudgesSchedule', () => {
     expect(rows[4]).toHaveTextContent('Vehicle');
   });
 
+  it('tells apart the A and B sections and a Preliminary class (MYK9-3768)', () => {
+    const base = { trialId: 't1', element: 'Interior', judgeName: 'Alice Brown' };
+    render(
+      <JudgesSchedule
+        {...baseProps}
+        allClasses={[
+          { ...base, id: 'a', level: 'Novice', section: 'A' },
+          { ...base, id: 'b', level: 'Novice', section: 'B' },
+          { ...base, id: 'c', level: 'Advanced' },
+          { ...base, id: 'd', level: 'Advanced', nameExtra: 'Preliminary' },
+        ]}
+      />
+    );
+    const names = screen
+      .getAllByRole('row')
+      .slice(1)
+      .map(row => row.querySelector('td')?.textContent);
+    expect(names).toEqual([
+      'Interior Novice A',
+      'Interior Novice B',
+      'Interior Advanced',
+      'Interior Advanced Preliminary',
+    ]);
+  });
+
   it("titles a UKC show with UKC's own sport name", () => {
     render(<JudgesSchedule {...baseProps} organization="UKC" />);
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(

@@ -5,6 +5,9 @@
  * Appointment stopped requiring membership (20260830210000), so the picker is deliberately NOT
  * filtered to the roster: the people most likely to be appointed are the ones with no membership
  * row. Revoking, and the warnings about the last secretary, live in the row menu and above the list.
+ *
+ * INTENT: searching for a current secretary must find them and say so (MYK9-3741). Hiding them read
+ * as "they have no account", and an admin would ask them to register again.
  */
 
 import React, { useMemo, useState } from 'react';
@@ -15,14 +18,23 @@ import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { KeyRound, Search } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { User } from '@/types/user-types';
-import { filterPeoplePicker, formatPersonLastFirst } from './peoplePickerFilter';
+import type { ClubShowManager } from '@/services/database/club-memberships';
+import {
+  filterPeoplePicker,
+  formatPersonLastFirst,
+  namesCurrentHolder,
+  noResultsMessage,
+} from './peoplePickerFilter';
+import { CurrentHolderRow } from './CurrentHolderRow';
 
 interface AppointDialogProps {
   open: boolean;
   onClose: () => void;
   onAppoint: (personId: string) => void;
   people: User[];
-  appointedIds: Set<string>;
+  /** False while the people directory is loading or short: a miss then proves nothing. */
+  directoryReady: boolean;
+  appointed: ClubShowManager[];
   isSaving: boolean;
 }
 
@@ -31,7 +43,8 @@ export const AppointSecretaryDialog: React.FC<AppointDialogProps> = ({
   onClose,
   onAppoint,
   people,
-  appointedIds,
+  directoryReady,
+  appointed,
   isSaving,
 }) => {
   const [search, setSearch] = useState('');
@@ -39,14 +52,20 @@ export const AppointSecretaryDialog: React.FC<AppointDialogProps> = ({
 
   // Deliberately NOT filtered to club members. That filter is the bug this tab exists
   // to fix: the people most likely to be appointed are the ones with no membership.
-  const picker = useMemo(
-    () =>
-      filterPeoplePicker(
-        search,
-        people.filter(p => !appointedIds.has(p.id))
-      ),
-    [people, appointedIds, search]
+  const picker = useMemo(() => {
+    const appointedIds = new Set(appointed.map(m => m.personId));
+    return filterPeoplePicker(
+      search,
+      people.filter(p => !appointedIds.has(p.id))
+    );
+  }, [people, appointed, search]);
+
+  // Current secretaries are searchable too: shown, never selectable.
+  const listedById = useMemo(() => new Map(people.map(p => [p.id, p])), [people]);
+  const matchingSecretaries = appointed.filter(m =>
+    namesCurrentHolder(search, m, listedById.get(m.personId))
   );
+  const noResults = picker.people.length === 0 && matchingSecretaries.length === 0;
 
   // Only a person still in the eligible results can be appointed: a new search can hide the pick.
   const eligibleSelectedId = picker.people.some(p => p.id === selectedPersonId)
@@ -94,8 +113,18 @@ export const AppointSecretaryDialog: React.FC<AppointDialogProps> = ({
               />
             </div>
             <div className="max-h-40 overflow-y-auto rounded-lg border border-border bg-[color:var(--chip-stone-bg)]">
-              {picker.people.length === 0 ? (
-                <p className="p-3 text-sm text-muted-foreground text-center">{picker.hint}</p>
+              {matchingSecretaries.map(secretary => (
+                <CurrentHolderRow
+                  key={secretary.personId}
+                  name={secretary.personName}
+                  email={secretary.personEmail}
+                  note="Already a show secretary"
+                />
+              ))}
+              {noResults ? (
+                <p className="p-3 text-sm text-muted-foreground text-center">
+                  {noResultsMessage(picker.hint, directoryReady)}
+                </p>
               ) : (
                 picker.people.map(person => (
                   <button
@@ -110,14 +139,17 @@ export const AppointSecretaryDialog: React.FC<AppointDialogProps> = ({
                   >
                     <span className="font-medium">{formatPersonLastFirst(person)}</span>
                     {person.email && (
-                      <span className="text-muted-foreground ml-2">{person.email}</span>
+                      <span className="text-muted-foreground ml-2 break-all">{person.email}</span>
                     )}
                   </button>
                 ))
               )}
             </div>
             {picker.people.length > 0 && picker.hint && (
-              <p className="mt-1 text-sm text-muted-foreground">{picker.hint}</p>
+              <p className="mt-1 text-sm text-muted-foreground">
+                {picker.hint}
+                {matchingSecretaries.length > 0 && ' The count leaves out current secretaries.'}
+              </p>
             )}
           </FormField>
           <div className="flex justify-end gap-2 pt-2">

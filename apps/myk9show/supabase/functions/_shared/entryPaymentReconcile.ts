@@ -198,8 +198,10 @@ export function reconcileEntryPaymentRequest(input: ReconcileInput): ReconcileRe
  *   unverified         a lookup failed or found nothing: refund, as today
  *   check_replacement  read the replacement offer, then ask again
  *
- * An exhibitor's 'declined' offer is NOT treated like a withdrawal: it keeps
- * today's behaviour (revive unless a replacement offer exists).
+ * A declined offer's entry is 'not_accepted' (MYK9-3739; owner decision
+ * 2026-12-29), so its late payment never asks here: it is an inactive entry
+ * and goes to the refund queue. Only rows declined before that change are
+ * still 'promotion-expired' (revive unless a replacement offer exists).
  */
 export type ExpiredPromotionClaimDecision =
   'revive' | 'offer_withdrawn' | 'replacement_offer' | 'unverified' | 'check_replacement';

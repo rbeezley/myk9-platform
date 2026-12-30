@@ -17,6 +17,12 @@ export interface CreatedSupportTicket {
 }
 
 export type SupportTicketStatus = 'open' | 'waiting' | 'resolved';
+/** MYK9-3501: the status as the site admin reads it, in words that say who is waiting on whom. */
+export const SUPPORT_TICKET_STATUS_LABELS: Record<SupportTicketStatus, string> = {
+  open: 'Needs my reply',
+  waiting: 'Waiting on their reply',
+  resolved: 'Resolved',
+};
 
 export interface SupportTicket {
   id: string;

@@ -2,6 +2,7 @@ import { judgeNameOrUnsetLabel, judgeSortValue } from '@/utils/classJudgeDisplay
 import React from 'react';
 import { getRegistrySportName } from '@/features/registries';
 import { formatTrialLabel } from '@myk9/core';
+import { buildFullClassLabel } from '@/features/_shared/classLabel';
 import type { ReportProps } from '@/lib/reports/types';
 import { liveReportEntries } from '@/lib/reports/akcReportAccounting';
 import { formatReportDate } from '@/lib/reports/reportUtils';
@@ -79,7 +80,7 @@ export const JudgesSchedule: React.FC<ReportProps> = ({
                   const count = entriesPerClass.get(cls.id) ?? 0;
                   return (
                     <tr key={cls.id}>
-                      <td>{`${cls.element} ${cls.level}`.trim()}</td>
+                      <td>{buildFullClassLabel(cls, cls.nameExtra ?? '', undefined)}</td>
                       <td>{judgeNameOrUnsetLabel(cls.judgeName)}</td>
                       <td>{count}</td>
                       <td>{formatEstimatedTime(count)}</td>

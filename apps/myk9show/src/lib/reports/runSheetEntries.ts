@@ -43,3 +43,9 @@ export function isOmittedFromCatalog(entry: RunSheetEntryInput): boolean {
 export function notRunningStatusLabel(entry: RunSheetEntryInput): string | null {
   return stateOf(entry).notRunningLabel;
 }
+
+/** True for a dog the judge's Score Sheet lists, on every copy of it (MYK9-3767). */
+export function isEntryOnScoreSheet(entry: RunSheetEntryInput): boolean {
+  const state = stateOf(entry);
+  return state.listed && state.notRunningLabel === null;
+}

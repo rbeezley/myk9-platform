@@ -51,7 +51,7 @@ export interface SyncReplicatedTableAdapter<TRemote, TLocal extends { id: string
   changeProbeCoversMoreThanRead?(): boolean | Promise<boolean>;
   /**
    * Return the server-side row count visible to this sync scope. This count is
-   * persisted separately from the local cache count so quota eviction cannot
+   * persisted separately from the local cache count so lost local rows cannot
    * make a partial replica appear complete.
    */
   /**

@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { classDataToReplicatedClass } from '../classDataToReplicatedClass';
+import { classToSupabaseRow } from '@/services/replication/classToSupabaseRow';
 import type { ClassData } from '@/components/classes/types/classTypes';
 import type { SportClassRuleRow } from '@/types/sport-template-types';
 
@@ -75,5 +76,22 @@ describe('classDataToReplicatedClass', () => {
       timeLimitSeconds: 180,
       hideCount: 2,
     });
+  });
+
+  // MYK9-3756: the wizard hands a level-less class (AKC Detective) an empty string.
+  it('stores no level, not a blank one, for a level-less class', () => {
+    const result = classDataToReplicatedClass({
+      ...baseClassData,
+      element: 'Detective',
+      level: '',
+    });
+    expect(result.level).toBeUndefined();
+    expect(classToSupabaseRow(result).level).toBeNull();
+  });
+
+  // A copy already on a device with a blank level syncs as no level too.
+  it('syncs a blank level as NULL', () => {
+    const stored = { ...classDataToReplicatedClass(baseClassData), level: '' };
+    expect(classToSupabaseRow(stored).level).toBeNull();
   });
 });

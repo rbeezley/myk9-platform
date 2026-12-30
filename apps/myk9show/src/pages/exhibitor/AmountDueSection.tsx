@@ -245,7 +245,11 @@ export function AmountDueSection({
             <p className="max-w-xs text-sm text-muted-foreground">
               Please contact the club to settle this outstanding balance.
             </p>
-          ) : singleOnlineShowBalance && singleOnlineButtonLabel ? (
+          ) : singleOnlineShowBalance && !singleOnlineShowBalance.paymentHref ? (
+            <p className="max-w-xs text-sm text-muted-foreground">
+              Contact the show secretary to pay.
+            </p>
+          ) : singleOnlineShowBalance?.paymentHref && singleOnlineButtonLabel ? (
             <Button asChild size="touch" className="w-full shrink-0 sm:w-auto">
               <Link to={singleOnlineShowBalance.paymentHref}>
                 <CreditCard className="h-4 w-4" aria-hidden="true" />
@@ -296,6 +300,11 @@ export function AmountDueSection({
                 </span>
                 {show.isPastShow ? (
                   <span className="text-sm text-muted-foreground">Contact the club to settle</span>
+                ) : !show.paymentHref ? (
+                  <span className="text-sm text-muted-foreground">
+                    {formatPaymentCents(show.onlineDueCents, 'usd')} due. Contact the show secretary
+                    to pay.
+                  </span>
                 ) : (
                   <Button asChild variant="outline" size="touch">
                     <Link to={show.paymentHref}>

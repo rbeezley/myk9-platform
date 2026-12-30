@@ -248,6 +248,17 @@ describe('Wait-list offers: pay and decline in Needs your attention (MYK9-3294)'
     expect(startPayment.mutate).not.toHaveBeenCalled();
   });
 
+  // MYK9-3782: an offer row is accepted only once its payment landed, so nothing is pending.
+  it('says the payment was received for an accepted offer, not that it is being confirmed', () => {
+    renderSection({ entries: [{ ...ACTIVE_OFFER, status: 'accepted' }] });
+
+    const place = screen.getByRole('region', { name: /waitlist offer for scout/i });
+    expect(place).toHaveTextContent('Your payment for this spot was received.');
+    expect(place).not.toHaveTextContent(/being confirmed|refresh/i);
+    expect(screen.queryByRole('button', { name: /Review price and pay/ })).not.toBeInTheDocument();
+    expect(screen.queryByTestId('needs-attention')).not.toBeInTheDocument();
+  });
+
   it('lists an expiring online offer ahead of a mail-in offer, whatever the mail-in row carries', () => {
     renderSection({
       entries: [

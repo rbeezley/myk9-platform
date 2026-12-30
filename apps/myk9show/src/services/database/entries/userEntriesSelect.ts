@@ -44,7 +44,11 @@ const USER_ENTRIES_SELECT_BASE = `
         confirmation_number,
         payment_status,
         payment_reference,
-        paid_amount
+        handler_id,
+        total_amount,
+        paid_amount,
+        refund_amount,
+        card_covered_cents
       ),
       dog:dog_id (
         id,

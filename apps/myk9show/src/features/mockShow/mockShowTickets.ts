@@ -15,7 +15,7 @@ export type MockNoteTarget =
 /** Task number 0 is "Asking for your club"; tasks 1 to 12 keep their numbers, so earlier tickets are still found. */
 export const CLUB_REQUEST_TASK = 0;
 
-const SUBJECT_PREFIX = 'Mock test · ';
+export const MOCK_TEST_SUBJECT_PREFIX = 'Mock test · ';
 const SUBJECT_LIMIT = 200;
 
 function clip(subject: string): string {
@@ -29,17 +29,19 @@ export function mockMarkFor(target: MockNoteTarget): SupportMockTestMark {
 /** "Mock test · Task 3: Key in the mail-in entries" */
 export function buildMockTestSubject(target: MockNoteTarget, body: string): string {
   if (target.part === 'task' && target.number === CLUB_REQUEST_TASK) {
-    return clip(`${SUBJECT_PREFIX}Asking for your club`);
+    return clip(`${MOCK_TEST_SUBJECT_PREFIX}Asking for your club`);
   }
   if (target.part === 'task') {
     const task = MOCK_SHOW_TASKS.find(item => item.number === target.number);
-    return clip(`${SUBJECT_PREFIX}Task ${target.number}: ${task?.name ?? 'Unknown task'}`);
+    return clip(
+      `${MOCK_TEST_SUBJECT_PREFIX}Task ${target.number}: ${task?.name ?? 'Unknown task'}`
+    );
   }
   if (target.part === 'closing') {
     const question = MOCK_SHOW_CLOSING_QUESTIONS[target.number - 1] ?? 'Unknown question';
-    return clip(`${SUBJECT_PREFIX}Closing question ${target.number}: ${question}`);
+    return clip(`${MOCK_TEST_SUBJECT_PREFIX}Closing question ${target.number}: ${question}`);
   }
-  return clip(`${SUBJECT_PREFIX}Note: ${buildTicketSubject(body)}`);
+  return clip(`${MOCK_TEST_SUBJECT_PREFIX}Note: ${buildTicketSubject(body)}`);
 }
 
 export function isMockTestTicket(ticket: SupportTicket): boolean {

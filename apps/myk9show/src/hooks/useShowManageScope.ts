@@ -74,7 +74,11 @@ export interface ShowManageScope {
  *   known (e.g. a class page whose parent trial has not resolved); that reads as
  *   `resolving` for a viewer who could otherwise manage it.
  */
-export function useShowManageScope(showId: string | undefined): ShowManageScope {
+export function useShowManageScope(
+  showId: string | undefined,
+  /** Also name the owning club for a viewer who cannot manage, e.g. a steward (MYK9-3765). */
+  { alsoResolveClub = false }: { alsoResolveClub?: boolean } = {}
+): ShowManageScope {
   const { hasRole, userWithRoles } = useAuthContext();
   // Derived from `hasRole`, not read off the context, so this hook has ONE
   // source of role truth. AuthContext defines both as exactly these calls
@@ -93,7 +97,8 @@ export function useShowManageScope(showId: string | undefined): ShowManageScope 
   const couldManageSomeShow = isAdmin || isSecretary || hasRole(UserRole.CLUB_ADMIN);
   // Only viewers who could possibly manage a show need the ownership read.
   // `useShowQuery` no-ops on an empty id, which keeps this hook unconditional.
-  const needsShowRead = couldManageSomeShow && !isAdmin && !!showId && !storedShow;
+  const needsShowRead =
+    (couldManageSomeShow || alsoResolveClub) && !isAdmin && !!showId && !storedShow;
   const {
     data: queriedShow,
     isLoading: queriedShowLoading,
@@ -114,7 +119,7 @@ export function useShowManageScope(showId: string | undefined): ShowManageScope 
     }
 
     // (2) No club-staff role anywhere: a permanent, immediate no.
-    if (!couldManageSomeShow) {
+    if (!couldManageSomeShow && !alsoResolveClub) {
       return {
         status: 'resolved',
         canManage: false,
@@ -185,6 +190,7 @@ export function useShowManageScope(showId: string | undefined): ShowManageScope 
     hasRole,
     userWithRoles,
     couldManageSomeShow,
+    alsoResolveClub,
     storedShow,
     queriedShow,
     queriedShowLoading,

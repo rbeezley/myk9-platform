@@ -15,8 +15,15 @@ vi.mock('@/services/replication/ReplicatedEntriesTable', () => {
     updateEntryWith: vi.fn(),
   };
   table.updateEntryWith.mockImplementation(
-    (id: string, build: (row: Record<string, unknown>) => Record<string, unknown>) =>
-      table.updateEntry(id, build(table.currentRow(id)))
+    async (
+      id: string,
+      build: (row: Record<string, unknown>) => Record<string, unknown>,
+      assertStored?: (stored: unknown) => void
+    ) => {
+      const updates = build(table.currentRow(id));
+      assertStored?.(table.currentRow(id));
+      return table.updateEntry(id, updates);
+    }
   );
   return { replicatedEntriesTable: table };
 });

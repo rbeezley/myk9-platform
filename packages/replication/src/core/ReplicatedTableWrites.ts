@@ -377,6 +377,8 @@ export abstract class ReplicatedTableWrites<
       if (attempt) attempt.rowExisted = true;
     }
 
+    options?.assertStored?.(existingRow?.data);
+
     // MYK9-575: a show-scoped table refuses a single-row INSERT unless the
     // caller names its reason. Decided INSIDE this transaction, on the same
     // `existingRow` read the write uses, so no sync landing mid-call can

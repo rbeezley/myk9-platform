@@ -56,9 +56,15 @@ vi.mock('@/services/replication/ReplicatedEntriesTable', () => ({
     }),
     updateEntry: replica.updateEntry,
     // The write is built on the stored row; the spy records what would be written.
-    updateEntryWith: async (id: string, build: (row: object) => object) => {
+    updateEntryWith: async (
+      id: string,
+      build: (row: object) => object,
+      assertStored?: (stored: object) => void
+    ) => {
       // The listed rows are scoring entries, so the stored rows are kept here.
-      const updates = build(replica.stored.get(id) ?? { id });
+      const stored = replica.stored.get(id) ?? { id };
+      const updates = build(stored);
+      assertStored?.(stored);
       await replica.updateEntry(id, updates);
       replica.stored.set(id, { id, ...replica.stored.get(id), ...updates });
     },
@@ -380,6 +386,28 @@ describe('PaperScoresheetPage — the selected dog leaves the class', () => {
         'Cooper. Its score changed after this form opened.'
       );
       expect(replica.updateEntry).not.toHaveBeenCalled();
+    }
+  );
+
+  it.each(['sequential', 'split'] as const)(
+    'reloads after refusing a score the page missed, so Cancel reopens it (%s, MYK9-3761)',
+    async mode => {
+      replica.rows = [{ ...dog('e2', 'Cooper', 2), scoreStamp: scoreStamp({} as never) }];
+      renderPage(mode);
+      expect((await screen.findAllByText('0 of 1 scored'))[0]).toBeInTheDocument();
+      // No listener is told: only the refusal can bring the page up to date.
+      const newer = { id: 'e2', result_status: 'nq' };
+      replica.stored.set('e2', newer);
+      replica.rows = [{ ...dog('e2', 'Cooper', 2, true), scoreStamp: scoreStamp(newer as never) }];
+
+      await saveOnScreen();
+      expect((await screen.findAllByText('1 of 1 scored'))[0]).toBeInTheDocument();
+      expect(replica.updateEntry).not.toHaveBeenCalled();
+
+      fireEvent.click(screen.getByRole('button', { name: /^Cancel$/ }));
+      if (mode === 'split') fireEvent.click(screen.getByText('Cooper'));
+      await saveOnScreen();
+      await waitFor(() => expect(replica.updateEntry).toHaveBeenCalledTimes(1));
     }
   );
 

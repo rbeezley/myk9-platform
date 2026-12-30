@@ -170,8 +170,10 @@ export async function handleOccRejection(ctx: OccRejectionContext): Promise<numb
     // Re-fetch that one row: a stale token alone rebases the write for its next
     // retry; a same-field change marks the row for the user. Only after the
     // backoff is persisted, so the rebase is not overwritten by this put.
-    // RPC deltas (ringside scoring) keep their existing path: the cap above.
-    if (stillQueued.rpc === undefined && stillQueued.operation === 'UPDATE') {
+    // RPC deltas (ringside scoring) keep their existing path: the cap above. A class RPC is
+    // re-read too (MYK9-3796): a refusal is when its collision gets judged.
+    const judgedByRefetch = stillQueued.rpc === undefined || error.tableName === 'classes';
+    if (judgedByRefetch && stillQueued.operation === 'UPDATE') {
       requestRowRefetch?.(error.tableName, error.rowId);
     }
   }

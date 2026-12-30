@@ -14,6 +14,9 @@ import {
 import { logger } from '@myk9/core';
 import { affectsClassEnrichment, invalidateClassEnrichment } from './classEnrichmentCache';
 import { clearHideCountsOwed } from './hideCountsOwed';
+import type { RowRefetchAdapter } from '@myk9/replication';
+import type { EnrichedClassRow } from './replicatedClassRow';
+import { entryWritesToFollow, isJudgedAtUpload } from './classCompletionUpload';
 import { buildRingsideClassRpc, RINGSIDE_CLASS_RPC_KEYS } from './ringsideClassRpc';
 import {
   SET_CLASS_JUDGE_RPC,
@@ -30,7 +33,6 @@ import { TIME_LIMIT_KEYS, type ReplicatedClass } from './replicatedClassRow';
 
 export { CLASS_DIRTY_ROW_COMPARE_POLICY, rowToClass } from './replicatedClassRow';
 export type { ReplicatedClass } from './replicatedClassRow';
-
 export class ReplicatedClassesTable extends ReplicatedClassesSync {
   /** Most recent mutation ID from a create/update operation */
   private _lastMutationId: string | null = null;
@@ -180,6 +182,14 @@ export class ReplicatedClassesTable extends ReplicatedClassesSync {
     }
   }
 
+  protected override getRowRefetchAdapter(): RowRefetchAdapter<EnrichedClassRow, ReplicatedClass> {
+    return {
+      ...super.getRowRefetchAdapter(),
+      deferConflictToUpload: async ({ fields, local }) =>
+        this.pickQueue ? isJudgedAtUpload(this.pickQueue, local.id, fields) : false,
+    };
+  }
+
   /**
    * Update class (marks as dirty for sync)
    * @returns mutation ID if queued, null if no MutationManager
@@ -208,6 +218,12 @@ export class ReplicatedClassesTable extends ReplicatedClassesSync {
     // A ringside-only write (status / start time / max time) goes through
     // ringside_update_class, which admits the class's judge; classes_update RLS
     // would deny it (MYK9-1096, MYK9-1086). Anything else stays direct.
+    // MYK9-3796: a completion uploads after this class's scores.
+    const dependsOn =
+      updates.classStatus === 'completed' && this.pickQueue
+        ? await entryWritesToFollow(this.pickQueue, classId)
+        : [];
+
     const { mutationId } = await this.writeAndQueueUpdate(
       classId,
       {
@@ -220,7 +236,10 @@ export class ReplicatedClassesTable extends ReplicatedClassesSync {
         // payload carrying every column buildRingsideClassRpc routes on.
         keyColumns: RINGSIDE_CLASS_RPC_KEYS,
       },
-      { rpc: payload => buildRingsideClassRpc(Object.keys(updates), payload) ?? undefined }
+      {
+        dependsOn: dependsOn.length > 0 ? dependsOn : undefined,
+        rpc: payload => buildRingsideClassRpc(Object.keys(updates), payload) ?? undefined,
+      }
     );
     if (affectsClassEnrichment(updates)) invalidateClassEnrichment();
     this._lastMutationId = mutationId;

@@ -22,6 +22,8 @@ export interface DirtyRemoteRowOutcome {
  * - A collision the table's compare policy reads as the same outcome (MYK9-1104)
  *   is no collision: the server's spelling or stamp is adopted, the write rebases.
  * - A snapshot at the base's own server version raises nothing (MYK9-3634).
+ * - A collision the adapter leaves to the queued write's upload raises nothing
+ *   yet (MYK9-3796).
  * - A write of this device that is in flight counts as part of the base when
  *   the snapshot is that write landing (MYK9-1221, `resolveInFlightMergeBase`).
  * - Anything else reconciles: server fields the client never touched merge in,
@@ -32,7 +34,7 @@ export async function reconcileDirtyRemoteRow<TRemote, TLocal extends { id: stri
   table: ReplicatedTable<TLocal>,
   adapter: Pick<
     SyncReplicatedTableAdapter<TRemote, TLocal>,
-    'mergeDirtyRow' | 'rebuildUpdatePayload' | 'dirtyRowComparePolicy'
+    'mergeDirtyRow' | 'rebuildUpdatePayload' | 'dirtyRowComparePolicy' | 'deferConflictToUpload'
   >,
   params: {
     id: string;
@@ -67,6 +69,8 @@ export async function reconcileDirtyRemoteRow<TRemote, TLocal extends { id: stri
     comparePolicy: adapter.dirtyRowComparePolicy,
   });
   if (detection.hasConflict) {
+    const sides = { fields: detection.fields, local: existing.data };
+    if (await adapter.deferConflictToUpload?.(sides)) return { conflict: false, changed: false };
     const snapshot: ReplicationConflictSnapshot<TLocal> = {
       tableName: table.getTableName(),
       rowId: id,

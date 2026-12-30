@@ -361,33 +361,11 @@ const CLASS_JUDGE_FIELDS: ReadonlySet<string> = new Set([
 const notServerChangedJudge = (field: string, value: unknown): unknown =>
   CLASS_JUDGE_FIELDS.has(field) ? undefined : value;
 
-/**
- * MYK9-3796: the server moves an unstarted class to `in_progress` (`derived`) as the first
- * score lands, and a pull there collided with the judge's queued "Mark class complete". That
- * is scoring progress, not a person's choice, so the device's completion stands, as it already
- * does for a class that was in progress when the device last saw it. A status a person set
- * (`manual`) still asks, and so does a class the server says was reopened after completing.
- */
-const completionOutranksScoringProgress: DirtyRowComparePolicy['resolveCollision'] = (
-  field,
-  { base, local, remote }
-) => {
-  const status = (row: Record<string, unknown>) => foldClassStatus(String(row.classStatus ?? ''));
-  return field === 'classStatus' &&
-    status(local) === 'completed' &&
-    status(remote) === 'in_progress' &&
-    remote.statusSource === 'derived' &&
-    (remote.reopenedAfterCloseoutAt ?? null) === (base.reopenedAfterCloseoutAt ?? null)
-    ? 'device'
-    : undefined;
-};
-
 export const CLASS_DIRTY_ROW_COMPARE_POLICY: DirtyRowComparePolicy = {
   normalizeValue: (field, value) =>
     field === 'classStatus' && typeof value === 'string' ? foldClassStatus(value) : value,
   normalizeRemoteComparison: notServerChangedJudge,
   serverWinsFields: ['actual_end_time'],
-  resolveCollision: completionOutranksScoringProgress,
   // MYK9-2346: a trigger stamps `time_limit_set_at`; `updateTimeLimits` clears it locally while
   // the upload never carries it, so base, local and remote all differ mid-edit. Staleness, not
   // a collision: always taken from the server.

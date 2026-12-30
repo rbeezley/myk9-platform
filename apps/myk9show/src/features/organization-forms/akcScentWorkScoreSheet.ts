@@ -1,15 +1,11 @@
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from 'pdf-lib';
 import { formatClassLabel } from '@/lib/utils';
-import {
-  formatReportDate,
-  formatTimeLimit,
-  sortByArmband,
-  sortByRunOrder,
-} from '@/lib/reports/reportUtils';
-import { isEntryOnScoreSheet } from '@/lib/reports/runSheetEntries';
+import { formatReportDate, formatTimeLimit } from '@/lib/reports/reportUtils';
 import type { ReportProps } from '@/lib/reports/types';
 import { trialEventNumber } from './reportValueHelpers';
 import { toWinAnsiSafeText } from './winAnsiText';
+
+const NO_RUNNERS_TEXT = 'No dogs in this selection are running, so there is no score sheet.';
 
 export interface ScoreSheetValues {
   armNumber: string;
@@ -48,51 +44,49 @@ const RIGHT_SLOT: DrawSlot = {
   armNumber: { x: 618, y: 537, maxWidth: 53 },
 };
 
-export function buildAKCScentWorkScoreSheetFilename(props: ReportProps): string {
-  const eventToken = sanitizeFilenameToken(
-    trialEventNumber(props) ?? props.trial?.trialNumber ?? 'trial'
-  );
-  const classToken = sanitizeFilenameToken(scoreSheetClassName(props) || 'class');
-  return `akc-score-sheets-${eventToken}-${classToken}.pdf`;
-}
-
-export function buildAKCScentWorkScoreSheetValues(props: ReportProps): ScoreSheetValues[] {
-  // MYK9-3767: the same dogs as the printed score sheet.
-  const runners = props.entries.filter(isEntryOnScoreSheet);
-  const sortedEntries =
-    props.sortOrder === 'armband' ? sortByArmband(runners) : sortByRunOrder(runners);
-  const shared = {
+/** The values every half sheet of one class shares. */
+export function buildAKCScentWorkScoreSheetHeader(
+  props: ReportProps
+): Pick<ScoreSheetValues, 'className' | 'date' | 'eventNumber' | 'timeLimits'> {
+  return {
     className: scoreSheetClassName(props),
     date: props.trial?.date ? formatReportDate(props.trial.date) : '',
     eventNumber: trialEventNumber(props) ?? '',
     timeLimits: scoreSheetTimeLimits(props),
   };
-
-  return sortedEntries.map(entry => ({
-    ...shared,
-    armNumber: entry.armband ? String(entry.armband) : '',
-    breed: entry.breed,
-    callName: entry.callName,
-  }));
 }
 
+/**
+ * Two dogs to a page, in the order given; a page never holds two classes (MYK9-3818). With no dog
+ * at all the one page says why, as the full-width score sheet does.
+ */
 export async function buildAKCScentWorkScoreSheetPdfBytes(input: {
-  props: ReportProps;
+  classes: ReadonlyArray<ReadonlyArray<ScoreSheetValues>>;
   templateBytes: Uint8Array;
 }): Promise<Uint8Array> {
-  const sourcePdf = await PDFDocument.load(input.templateBytes);
   const outputPdf = await PDFDocument.create();
   const font = await outputPdf.embedFont(StandardFonts.Helvetica);
-  const values = buildAKCScentWorkScoreSheetValues(input.props);
 
-  for (let index = 0; index < Math.max(1, values.length); index += 2) {
-    const [templatePage] = await outputPdf.copyPages(sourcePdf, [0]);
-    if (!templatePage) {
-      throw new Error('Unable to load AKC Scent Work score sheet template page.');
-    }
-    outputPdf.addPage(templatePage);
-    await drawScoreSheetSlot(templatePage, font, LEFT_SLOT, values[index]);
-    await drawScoreSheetSlot(templatePage, font, RIGHT_SLOT, values[index + 1]);
+  const sheets = input.classes.flatMap(values =>
+    Array.from({ length: Math.ceil(values.length / 2) }, (_, page) =>
+      values.slice(page * 2, page * 2 + 2)
+    )
+  );
+  // One embedded copy of the form, drawn on every page: a copied page per sheet would carry its
+  // own pictures, and one `copyPages` call asked for the same page twice returns one shared page.
+  const [form] = sheets.length > 0 ? await outputPdf.embedPdf(input.templateBytes, [0]) : [];
+
+  for (const [left, right] of sheets) {
+    if (!form) throw new Error('Unable to load AKC Scent Work score sheet template page.');
+    const page = outputPdf.addPage([form.width, form.height]);
+    page.drawPage(form);
+    await drawScoreSheetSlot(page, font, LEFT_SLOT, left);
+    await drawScoreSheetSlot(page, font, RIGHT_SLOT, right);
+  }
+
+  if (outputPdf.getPageCount() === 0) {
+    const page = outputPdf.addPage([792, 612]);
+    page.drawText(NO_RUNNERS_TEXT, { x: 72, y: 540, size: 12, font });
   }
 
   return outputPdf.save();
@@ -170,13 +164,4 @@ function shiftSlot(slot: DrawSlot, xOffset: number): DrawSlot {
       },
     ])
   ) as unknown as DrawSlot;
-}
-
-function sanitizeFilenameToken(value: string): string {
-  return (
-    value
-      .trim()
-      .replace(/[^A-Za-z0-9_-]+/g, '-')
-      .replace(/^-+|-+$/g, '') || 'sheet'
-  );
 }

@@ -6,61 +6,34 @@ import { PDFDocument } from 'pdf-lib';
 import { fromPartial } from '@total-typescript/shoehorn';
 import type { ReportProps } from '@/lib/reports/types';
 import {
-  buildAKCScentWorkScoreSheetFilename,
+  buildAKCScentWorkScoreSheetHeader,
   buildAKCScentWorkScoreSheetPdfBytes,
-  buildAKCScentWorkScoreSheetValues,
+  type ScoreSheetValues,
 } from '../akcScentWorkScoreSheet';
 import { extractDrawnPdfPositions, extractDrawnPdfText } from './testPdfText';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../../../../../..');
 
-const baseProps: ReportProps = fromPartial({
-  showId: 'show-1',
-  showName: 'Spring Scent Trial',
-  trial: {
-    date: '2026-04-12',
-    eventNumber: '2026123401',
-    registryId: 'AKC',
-    trialNumber: '1',
-    judgeName: 'Test Judge',
-  },
-  classData: {
-    element: 'Buried',
-    level: 'Novice',
-    section: '',
-    timeLimitSeconds: 120,
-    timeLimitArea2Seconds: null,
-    timeLimitArea3Seconds: null,
-    areaCount: 1,
-  },
-  entries: [
-    {
-      id: 'entry-1',
-      armband: '102',
-      runOrder: 2,
-      callName: 'Star',
-      breed: 'Golden Retriever',
-      handler: 'Sarah Johnson',
+const header = buildAKCScentWorkScoreSheetHeader(
+  fromPartial<ReportProps>({
+    trial: { date: '2026-04-12', eventNumber: '2026123401', registryId: 'AKC' },
+    classData: {
+      element: 'Buried',
+      level: 'Novice',
+      section: '',
+      timeLimitSeconds: 120,
+      timeLimitArea2Seconds: null,
+      timeLimitArea3Seconds: null,
+      areaCount: 1,
     },
-    {
-      id: 'entry-2',
-      armband: '101',
-      runOrder: 1,
-      callName: 'Rocket',
-      breed: 'Beagle',
-      handler: 'Jamie Walker',
-    },
-    {
-      id: 'entry-3',
-      armband: '103',
-      runOrder: 3,
-      callName: 'Dash',
-      breed: 'Border Collie',
-      handler: 'Alex Lee',
-    },
-  ],
-  sortOrder: 'run-order',
-});
+  })
+);
+
+const dogs: ScoreSheetValues[] = [
+  { ...header, armNumber: '101', breed: 'Beagle', callName: 'Rocket' },
+  { ...header, armNumber: '102', breed: 'Golden Retriever', callName: 'Star' },
+  { ...header, armNumber: '103', breed: 'Border Collie', callName: 'Dash' },
+];
 
 async function readScoreSheetTemplate(): Promise<Uint8Array> {
   const buffer = await readFile(resolve(repoRoot, 'docs/AKC-forms/SW-Scoresheet.pdf'));
@@ -68,69 +41,18 @@ async function readScoreSheetTemplate(): Promise<Uint8Array> {
 }
 
 describe('AKC Scent Work score sheet PDF', () => {
-  // MYK9-3767: the download and the printed score sheet must give a judge the same list.
-  it('lists only the dogs the printed score sheet runs', () => {
-    const sittingOut = [
-      { entryStatus: 'withdrawn' },
-      { entryStatus: 'scratched' },
-      { checkInStatus: 'pulled' },
-      { resultText: 'absent' },
-      { resultText: 'withdrawn' },
-      { entryStatus: 'waitlisted' },
-      { entryStatus: 'pending-payment' },
-      { entryStatus: 'submitted' },
-      { entryStatus: 'moved' },
-      { entryStatus: 'not_accepted' },
-    ].map((state, index) => ({
-      ...baseProps.entries[0]!,
-      id: `out-${index}`,
-      armband: String(200 + index),
-      ...state,
-    }));
-
-    const values = buildAKCScentWorkScoreSheetValues({
-      ...baseProps,
-      entries: [...sittingOut, ...baseProps.entries],
-    });
-
-    expect(values.map(value => value.armNumber)).toEqual(['101', '102', '103']);
-  });
-
   it('builds the header values used on each half-sheet', () => {
-    expect(buildAKCScentWorkScoreSheetValues(baseProps)).toEqual([
-      {
-        armNumber: '101',
-        breed: 'Beagle',
-        callName: 'Rocket',
-        className: 'Buried Novice',
-        date: '4/12/2026',
-        eventNumber: '2026123401',
-        timeLimits: '2 min',
-      },
-      {
-        armNumber: '102',
-        breed: 'Golden Retriever',
-        callName: 'Star',
-        className: 'Buried Novice',
-        date: '4/12/2026',
-        eventNumber: '2026123401',
-        timeLimits: '2 min',
-      },
-      {
-        armNumber: '103',
-        breed: 'Border Collie',
-        callName: 'Dash',
-        className: 'Buried Novice',
-        date: '4/12/2026',
-        eventNumber: '2026123401',
-        timeLimits: '2 min',
-      },
-    ]);
+    expect(header).toEqual({
+      className: 'Buried Novice',
+      date: '4/12/2026',
+      eventNumber: '2026123401',
+      timeLimits: '2 min',
+    });
   });
 
   it('uses one landscape page for every two entries', async () => {
     const bytes = await buildAKCScentWorkScoreSheetPdfBytes({
-      props: baseProps,
+      classes: [dogs],
       templateBytes: await readScoreSheetTemplate(),
     });
     const pdf = await PDFDocument.load(bytes);
@@ -145,7 +67,7 @@ describe('AKC Scent Work score sheet PDF', () => {
   // from the template (`pdftotext -bbox`), with the value 2-3 pt above each line.
   it('draws every value on its own blank, on both halves', async () => {
     const bytes = await buildAKCScentWorkScoreSheetPdfBytes({
-      props: baseProps,
+      classes: [dogs],
       templateBytes: await readScoreSheetTemplate(),
     });
 
@@ -167,20 +89,9 @@ describe('AKC Scent Work score sheet PDF', () => {
     ]);
   });
 
-  it('includes the event and class in the generated filename', () => {
-    expect(buildAKCScentWorkScoreSheetFilename(baseProps)).toBe(
-      'akc-score-sheets-2026123401-Buried-Novice.pdf'
-    );
-  });
-
   it('does not throw when a handler/call name has a non-WinAnsi character (MYK9-846)', async () => {
-    const propsWithBadChar: ReportProps = fromPartial({
-      ...baseProps,
-      entries: [{ ...baseProps.entries[0], callName: 'Łukasz 😀' }],
-    });
-
     const bytes = await buildAKCScentWorkScoreSheetPdfBytes({
-      props: propsWithBadChar,
+      classes: [[{ ...dogs[0]!, callName: 'Łukasz 😀' }]],
       templateBytes: await readScoreSheetTemplate(),
     });
 

@@ -40,6 +40,10 @@ async function renderPacketPages(
   kind: 'check-in' | 'score-recording',
   layout?: string
 ): Promise<Uint8Array> {
+  if (layout === 'akc-half') {
+    const { renderAkcHalfSheet } = await import('./akcHalfSheet');
+    return renderAkcHalfSheet(dataset, sortOrder);
+  }
   const { renderEmergencyTrialPacketPdf } =
     await import('@/features/emergency-trial-packet/renderPacketPdf');
   const scoreSheetLayout = layout === 'quarter' ? layout : undefined;
@@ -98,6 +102,7 @@ export const reportRegistry: ReportDefinition[] = [
     layoutOptions: [
       { value: 'full', label: 'Full width (5 dogs)' },
       { value: 'quarter', label: 'Quarter sheet (4 dogs)' },
+      { value: 'akc-half', label: 'AKC half sheet (2 dogs)', registry: 'AKC' },
     ],
     buildPdf: (dataset, sortOrder, layout) =>
       renderPacketPages(dataset, sortOrder, 'score-recording', layout),

@@ -494,7 +494,11 @@ A single dog's label (a lost label, or a late entry) is quicker from **Show Desk
 
 > **Watch:** [How to print check-in sheets and scoresheets (1 min 40 s)](https://youtu.be/oE4_EAOAz14) Scoresheets are the second half.
 
-**Reports → Score Sheet.** Each dog gets its own scoresheet, titled for the trial's registry.
+**Reports → Score Sheet.** Each dog gets its own scoresheet, titled for the trial's registry. Pick a trial (or **All Trials**), a class (or **All Classes**), a **Sheet size** and a **Sort**, then **Print** or **Download PDF**. There are three sizes:
+
+- **Full width (5 dogs)**: five dogs to a page.
+- **Quarter sheet (4 dogs)**: four dogs to a page, to cut into quarters.
+- **AKC half sheet (2 dogs)**: AKC's own score sheet form, two dogs to a page. It is offered when every trial you picked is an AKC Scent Work trial. To have it offline, use **Save for show day** first.
 
 > Your registry may have its own named version — **UKC Nosework Trial Score Sheet**, **ASCA Scent Detection Score Sheet**. Pick the one matching the trial's registry.
 

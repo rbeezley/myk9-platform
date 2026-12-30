@@ -18,10 +18,6 @@ import {
   buildAKCScentWorkEntryFormValues,
 } from '@/features/organization-forms/akcScentWorkEntryForm';
 import {
-  buildAKCScentWorkScoreSheetFilename,
-  buildAKCScentWorkScoreSheetPdfBytes,
-} from '@/features/organization-forms/akcScentWorkScoreSheet';
-import {
   buildAKCScentWorkTransferFormFilename,
   buildAKCScentWorkTransferFormValues,
 } from '@/features/organization-forms/akcScentWorkTransferForm';
@@ -99,7 +95,6 @@ function isUKCRegistry(props: ReportProps | null | undefined): boolean {
  * underneath, in a sentence.
  */
 const NEEDS_TRIAL = 'Pick a trial above to enable this.';
-const NEEDS_CLASS = 'Pick a trial and a class above to enable this.';
 const NEEDS_DOG_AND_CLASS = 'Pick a trial, a class, and a dog above to enable this.';
 const SECRETARY_UNREAD = 'The show Secretary could not be read. Restart the app to try again.';
 const SECRETARY_OFFLINE = 'You are offline. Reconnect to read the show Secretary.';
@@ -127,7 +122,6 @@ export function useAKCOfficialPdfAction({
   const [isDownloadingOfficialPdf, setIsDownloadingOfficialPdf] = useState(false);
   const isAKCEntryFormReport = reportType === 'akc-scent-work-entry-form';
   const isAKCTransferFormReport = reportType === 'akc-scent-work-transfer-form';
-  const isAKCScoreSheetReport = reportType === 'scoresheet';
   const isAKCCertificationPageReport = reportType === 'judges-certification';
   const isUKCEntryFormReport = reportType === 'ukc-nosework-entry-form';
   const isUKCChangeEntryFormReport = reportType === 'ukc-nosework-change-entry-form';
@@ -377,36 +371,6 @@ export function useAKCOfficialPdfAction({
     showName,
   ]);
 
-  const handleOfficialScoreSheetPdfDownload = useCallback(async () => {
-    if (trialId === 'all' || classId === 'all') {
-      toast.error('Select a trial and class before downloading the official score sheet PDF');
-      return;
-    }
-    if (!officialClassPdfProps) {
-      toast.error('The class data is still loading. Try again in a moment.');
-      return;
-    }
-
-    setIsDownloadingOfficialPdf(true);
-    try {
-      const response = await fetch(getOrganizationFormTemplateUrl('akc-scent-work-score-sheet'));
-      if (!response.ok) {
-        throw new Error('Unable to load AKC Scent Work score sheet template.');
-      }
-
-      const bytes = await buildAKCScentWorkScoreSheetPdfBytes({
-        props: officialClassPdfProps,
-        templateBytes: new Uint8Array(await response.arrayBuffer()),
-      });
-      downloadPdfBytes(bytes, buildAKCScentWorkScoreSheetFilename(officialClassPdfProps));
-      toast.success('Official PDF downloaded');
-    } catch (error) {
-      reportOfficialPdfDownloadFailed(error, 'AKC score sheet');
-    } finally {
-      setIsDownloadingOfficialPdf(false);
-    }
-  }, [classId, officialClassPdfProps, trialId]);
-
   const handleOfficialTransferPdfDownload = useCallback(async () => {
     if (trialId === 'all' || classId === 'all' || dogId === 'all') {
       toast.error('Select a trial, class, and dog before downloading the transfer form PDF');
@@ -594,8 +558,6 @@ export function useAKCOfficialPdfAction({
         : officialPdfProps?.trial
           ? officialPdfConfigRegistry === getTrialRegistry(officialPdfProps.trial).id
           : false;
-  const canShowScoreSheetAction =
-    isAKCScoreSheetReport && selectedTrialAllowsAKCAction && selectedClassAllowsAKCAction;
   const canShowTransferFormAction =
     isAKCTransferFormReport && selectedTrialAllowsAKCAction && selectedClassAllowsAKCAction;
   const canShowUKCEntryFormAction = isUKCEntryFormReport && selectedTrialAllowsUKCAction;
@@ -676,22 +638,6 @@ export function useAKCOfficialPdfAction({
       label: dogId === 'all' ? 'Download AKC Entry Form Packet' : 'Download AKC Entry Form PDF',
       missingFieldLabels: officialEntryPdfMissingFieldLabels,
       onClick: handleOfficialEntryPdfDownload,
-    };
-  }
-
-  if (canShowScoreSheetAction) {
-    return {
-      disabled:
-        !isDataReady ||
-        !hasShow ||
-        trialId === 'all' ||
-        classId === 'all' ||
-        !officialClassPdfProps,
-      isLoading: isDownloadingOfficialPdf,
-      label: 'Download AKC Score Sheet PDF',
-      disabledReason: trialId === 'all' || classId === 'all' ? NEEDS_CLASS : undefined,
-      missingFieldLabels: [],
-      onClick: handleOfficialScoreSheetPdfDownload,
     };
   }
 

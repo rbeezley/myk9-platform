@@ -10,7 +10,11 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { getReportById } from '@/lib/reports/reportRegistry';
 import { cn, formatClassLabel } from '@/lib/utils';
 import { AlertTriangle, Download } from 'lucide-react';
-import { FOREIGN_REPORT_NOTICE_ID, type TrialReportOption } from './reportScopedRegistries';
+import {
+  FOREIGN_REPORT_NOTICE_ID,
+  offeredLayoutOptions,
+  type TrialReportOption,
+} from './reportScopedRegistries';
 import type { JudgeDayControl } from './useJudgeDayReportScope';
 import { formatTrialOptionLabel } from './trialOptionLabel';
 
@@ -91,6 +95,8 @@ interface ReportControlsBarProps {
   onDogChange: (value: string) => void;
   onSortChange: (value: string) => void;
   onPrint: () => void;
+  /** Given only for a report that saves the sheet its preview shows. */
+  onDownload?: (() => void) | undefined;
   /** The report is for a registry outside this scope: nothing may be printed. */
   printDisabled?: boolean;
   /** The notice that says why Print is off. The foreign-report notice unless told otherwise. */
@@ -121,6 +127,7 @@ export function ReportControlsBar({
   onDogChange,
   onSortChange,
   onPrint,
+  onDownload,
   printDisabled = false,
   printNoticeId = FOREIGN_REPORT_NOTICE_ID,
   officialPdfAction,
@@ -166,7 +173,7 @@ export function ReportControlsBar({
   const selectedSortLabel =
     selectedReport?.sortOptions.find(opt => opt.value === sortOrder)?.label ?? 'Sort by';
 
-  const layoutOptions = selectedReport?.layoutOptions;
+  const layoutOptions = offeredLayoutOptions(selectedReport, trials, trialId);
   const selectedLayoutLabel = (
     layoutOptions?.find(opt => opt.value === layout) ?? layoutOptions?.[0]
   )?.label;
@@ -335,6 +342,19 @@ export function ReportControlsBar({
             className="w-full sm:w-auto"
           >
             Print
+          </Button>
+        )}
+        {onDownload && (
+          <Button
+            type="button"
+            variant="outline"
+            onClick={onDownload}
+            disabled={printDisabled}
+            aria-describedby={printDisabled ? printNoticeId : undefined}
+            className="w-full sm:w-auto"
+          >
+            <Download className="h-4 w-4" aria-hidden="true" />
+            Download PDF
           </Button>
         )}
         {officialPdfAction && (

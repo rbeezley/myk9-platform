@@ -46,7 +46,7 @@ import { useHostedReportData } from './useHostedReportData';
 import { resolvePrintReadiness } from './reportReadinessCopy';
 import { ReportPrintStatus } from './ReportPrintStatus';
 import { TrialFinancialsCard } from './TrialFinancialsCard';
-import { isReportForeignToScope } from './reportScopedRegistries';
+import { isReportForeignToScope, offeredLayoutOptions } from './reportScopedRegistries';
 import { officialFormJudgeBlock } from './reportJudgeGate';
 
 // Exported for unit testing; they live in initialReport.ts.
@@ -251,7 +251,17 @@ export default function ReportsPage() {
     classId
   );
 
-  const handlePrint = useReportPrintAction({
+  // A layout the selection does not offer (another registry's trial) falls back to the default.
+  const sheetLayout = offeredLayoutOptions(report, trialOptions, trialId)?.some(
+    option => option.value === layout
+  )
+    ? layout
+    : 'full';
+
+  const { handlePrint, handleDownload } = useReportPrintAction({
+    showName: show?.name,
+    className: classOptions.find(option => option.id === classId)?.name,
+    layout: sheetLayout,
     reportType,
     judgeBlock,
     printReadiness,
@@ -432,9 +442,10 @@ export default function ReportsPage() {
                 onClassChange={handleClassChange}
                 onDogChange={setDogId}
                 onSortChange={setSortOrder}
-                layout={layout}
+                layout={sheetLayout}
                 onLayoutChange={setLayout}
                 onPrint={handlePrint}
+                onDownload={report?.layoutOptions ? handleDownload : undefined}
                 printDisabled={noticeId !== undefined}
                 printNoticeId={noticeId}
                 officialPdfAction={officialPdfAction}
@@ -460,7 +471,7 @@ export default function ReportsPage() {
                 classId={classId}
                 dogId={dogId}
                 sortOrder={sortOrder}
-                layout={layout}
+                layout={sheetLayout}
                 isLoading={isLoading}
                 isError={isError}
                 dataState={dataState}

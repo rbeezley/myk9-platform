@@ -30,6 +30,25 @@ export function printIframe(
   return 'printed';
 }
 
+/**
+ * Saves the PDF the preview frame is showing, so the download is the pages the preview and Print
+ * have (MYK9-3818). Same verdicts as `printIframe`; `'printed'` means the file was handed over.
+ */
+export function downloadIframePdf(
+  iframeRef: React.RefObject<HTMLIFrameElement | null>,
+  filename: string
+): PrintIframeResult {
+  const src = iframeRef.current?.src;
+  if (!src?.startsWith('blob:')) return 'not-ready';
+  const link = document.createElement('a');
+  link.href = src;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  return 'printed';
+}
+
 /** A print() call that takes this long blocked on the dialog, so its return means it closed. */
 const BLOCKING_PRINT_MS = 250;
 

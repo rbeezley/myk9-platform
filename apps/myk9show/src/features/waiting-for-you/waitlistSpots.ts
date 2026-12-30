@@ -50,8 +50,13 @@ export interface ClassSpotState {
   spotsOpen: number;
   /** Dogs waiting, in join order. */
   queued: WaitlistSpotEntry[];
-  /** The first queued dog with no open offer; null when none. */
+  /**
+   * The first queued dog with no open offer who can take the spot; null when none. When only
+   * spots held for mail-ins are left, that is the first mailed dog, whoever is ahead of it.
+   */
   nextInLine: WaitlistSpotEntry | null;
+  /** The judge's day has no online room, so only a mailed dog can be offered (MYK9-3805). */
+  mailInOnly: boolean;
   openOffers: WaitlistSpotEntry[];
   /** Names the limit in the way, in the secretary's words; null when `open` or nobody waits. */
   explanation: string | null;
@@ -94,6 +99,11 @@ function byJoinOrder(a: WaitlistSpotEntry, b: WaitlistSpotEntry): number {
  * `get_show_judge_day_capacity_for_manager`, which wraps `get_judge_day_capacity_live`); it is
  * never recomputed from entries here. `judgeDays: null` means that answer is not loaded.
  *
+ * Judge-day room depends on the dog (MYK9-3805, the rule `promote_waitlist_entry_internal`
+ * applies): an online dog needs online room, a mailed dog only needs the day not to be full, so
+ * it may take a spot held for mail-ins. When the day has no online room, the first mailed dog is
+ * next in line and online dogs ahead keep their places (owner decision, 2026-12-30).
+ *
  * An offer holds its seat from the moment it is made: it creates a pending-payment entry that the
  * server counts toward both limits (`promote_waitlist_entry_internal`), so `seatHoldingCount` and
  * the judge-day figures already include open offers. They are not subtracted again; an offer only
@@ -119,23 +129,29 @@ export function findOpenWaitlistSpots(input: {
     if (queued.length === 0 && openOffers.length === 0) continue;
 
     const offeredDogs = new Set(openOffers.map(offer => offer.dogId));
-    const nextInLine = queued.find(entry => !offeredDogs.has(entry.dogId)) ?? null;
+    const unoffered = queued.filter(entry => !offeredDogs.has(entry.dogId));
+    const classJudgeDays = (input.judgeDays ?? []).filter(day => day.classIds.includes(cls.id));
+    const onlineFull = classJudgeDays.some(day => day.availableSpots <= 0);
+    const mailed = onlineFull ? unoffered.find(entry => entry.joinedVia === 'mail_in') : undefined;
+    const nextInLine = mailed ?? unoffered[0] ?? null;
+    const dayRoom = (day: JudgeDayCapacity) =>
+      mailed ? day.capacity - day.confirmedCount : day.availableSpots;
     const base = {
       classId: cls.id,
       className: cls.name,
       trialId: cls.trialId ?? null,
       queued,
       nextInLine,
+      mailInOnly: Boolean(mailed),
       openOffers,
     };
 
     const classRoom = cls.maxEntries
       ? Math.max(0, cls.maxEntries - cls.seatHoldingCount)
       : Number.POSITIVE_INFINITY;
-    const classJudgeDays = (input.judgeDays ?? []).filter(day => day.classIds.includes(cls.id));
-    const fullDay = classJudgeDays.find(day => day.availableSpots <= 0);
+    const fullDay = classJudgeDays.find(day => dayRoom(day) <= 0);
     const judgeRoom = classJudgeDays.length
-      ? Math.min(...classJudgeDays.map(day => Math.max(0, day.availableSpots)))
+      ? Math.min(...classJudgeDays.map(day => Math.max(0, dayRoom(day))))
       : Number.POSITIVE_INFINITY;
 
     const trialLimited = Boolean(cls.trialMaxEntries && cls.trialId);
@@ -155,7 +171,7 @@ export function findOpenWaitlistSpots(input: {
       ? cls.maxEntries - cls.seatHoldingCount
       : Number.POSITIVE_INFINITY;
     const rawJudgeRoom = classJudgeDays.length
-      ? Math.min(...classJudgeDays.map(day => day.availableSpots))
+      ? Math.min(...classJudgeDays.map(dayRoom))
       : Number.POSITIVE_INFINITY;
     const offersHoldTheSpots =
       held > 0 &&

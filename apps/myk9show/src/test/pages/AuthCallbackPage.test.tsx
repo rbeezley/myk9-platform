@@ -51,10 +51,13 @@ describe('AuthCallbackPage', () => {
 
     // MYK9-3770: a confirmed sign-up has no password yet.
     it('asks a confirmed sign-up to choose a password', async () => {
-      mockVerifyOtp.mockResolvedValue({ data: { user: {} }, error: null });
+      mockVerifyOtp.mockResolvedValue({ data: { user: { id: 'u1' } }, error: null });
       renderWithRouter('?token_hash=abc&type=signup');
       await waitFor(() =>
-        expect(mockNavigate).toHaveBeenCalledWith('/set-password', { replace: true })
+        expect(mockNavigate).toHaveBeenCalledWith('/set-password', {
+          replace: true,
+          state: { confirmedUserId: 'u1' },
+        })
       );
     });
 
@@ -66,7 +69,7 @@ describe('AuthCallbackPage', () => {
       await waitFor(() =>
         expect(mockNavigate).toHaveBeenCalledWith(
           '/set-password?redirectTo=%2F%3Fonboarding%3Dtrue%23get-started',
-          { replace: true }
+          { replace: true, state: { confirmedUserId: undefined } }
         )
       );
     });

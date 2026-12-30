@@ -121,7 +121,7 @@ Each phase (1a and 1b included) is its own PR on one surface branch (not money, 
   - Exhibitor Details shows the service-fee line, "How our fees work" and the facts only `TrialsTab` shows today, and none of the publish cards; secretary Details still shows the publish cards.
   - `?tab=overview`, `?tab=trials` and `?tab=classes` land on Details (`?tab=classes` on its `#classes` section); See classes and "View all classes" land on `#classes`.
   - Each trial in Details opens its trial page.
-  - Update `ShowExhibitorView.test`, `ShowDetailTabs.test`, `ShowDetailsPage.tabDefs.test`, `ShowDetailsPage.test` and `show-details-issue.spec`, each in the phase that changes what it asserts.
+  - Update `ShowExhibitorView.test`, `ShowDetailTabs.test`, `ShowDetailsPage.tabDefs.test` and `ShowDetailsPage.test`, each in the phase that changes what it asserts.
 - **Shuffled runs:** `pnpm vitest run --sequence.shuffle` once on the app suite before pushing.
 - **Browser walk** (`playwright-cli`, own session, writes refused): Mary Smith, the secretary and a signed-out visitor, at 1440 and 375 px, on the same show. Check every fact in the reachability list, the Enter button above the fold on a phone, and an offline reload of the exhibitor's My Entries.
 - **Not covered by tests, so walked:** the service-fee line live rate (`usePlatformFeeRatesQuery`) rendering on Details.

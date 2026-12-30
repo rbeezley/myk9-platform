@@ -182,9 +182,17 @@ describe('ResetPasswordPage', () => {
 
   // MYK9-3770: the screen a just-confirmed sign-up lands on.
   describe('new account', () => {
-    const open = () =>
+    const open = (confirmedUserId: string | undefined = 'u1') =>
       render(
-        <MemoryRouter initialEntries={['/set-password?redirectTo=%2Fshows%2F1']}>
+        <MemoryRouter
+          initialEntries={[
+            {
+              pathname: '/set-password',
+              search: '?redirectTo=%2Fshows%2F1',
+              state: { confirmedUserId },
+            },
+          ]}
+        >
           <ResetPasswordPage newAccount />
         </MemoryRouter>
       );
@@ -221,6 +229,8 @@ describe('ResetPasswordPage', () => {
       await user.keyboard('{Enter}');
       expect(password).toHaveAttribute('type', 'text');
       expect(password).toHaveValue('abc');
+      await user.click(screen.getByRole('button', { name: 'Hide password' }));
+      expect(password).toHaveAttribute('type', 'password');
 
       await user.click(screen.getByRole('button', { name: 'Save password' }));
       expect(await screen.findByText('Your password needs at least 8 characters.')).toBeVisible();
@@ -239,7 +249,31 @@ describe('ResetPasswordPage', () => {
       });
       await user.click(screen.getByRole('button', { name: 'Save password' }));
 
-      expect(await screen.findByText(/a different account is now signed in/i)).toBeVisible();
+      expect(await screen.findByRole('link', { name: 'Email me a link' })).toBeVisible();
+      expect(mockUpdateUser).not.toHaveBeenCalled();
+    });
+
+    // A reload after the second confirmation must not adopt the other account.
+    it('refuses to open for an account the link did not confirm', async () => {
+      mockGetSession.mockResolvedValue(recoverySession);
+      open('someone-else');
+
+      expect(await screen.findByRole('link', { name: 'Email me a link' })).toBeVisible();
+      expect(screen.queryByLabelText('Password')).not.toBeInTheDocument();
+    });
+
+    it('offers a new link, not a password prompt, when the form sat too long', async () => {
+      mockGetSession.mockResolvedValue(recoverySession);
+      const user = userEvent.setup();
+      open();
+      await user.type(await screen.findByLabelText('Password'), 'a-long-password');
+
+      mockGetSession.mockResolvedValue({
+        data: { session: { access_token: testJwt('u1', 3600, 'link', 'otp'), user: { id: 'u1' } } },
+      });
+      await user.click(screen.getByRole('button', { name: 'Save password' }));
+
+      expect(await screen.findByRole('link', { name: 'Email me a link' })).toBeVisible();
       expect(mockUpdateUser).not.toHaveBeenCalled();
     });
 

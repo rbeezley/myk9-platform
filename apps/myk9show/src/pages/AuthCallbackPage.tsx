@@ -63,7 +63,7 @@ const AuthCallbackPage = () => {
 
     supabase.auth
       .verifyOtp({ token_hash: params.tokenHash, type: params.type })
-      .then(({ error: verifyError }) => {
+      .then(({ data, error: verifyError }) => {
         if (verifyError) {
           setError(EXPIRED_LINK_MESSAGE);
           return;
@@ -76,7 +76,10 @@ const AuthCallbackPage = () => {
         if (params.type === 'recovery' || params.type === 'invite') {
           navigate('/reset-password', { replace: true });
         } else if (params.type === 'signup') {
-          navigate(setPasswordPath, { replace: true });
+          navigate(setPasswordPath, {
+            replace: true,
+            state: { confirmedUserId: data.user?.id },
+          });
         } else {
           navigate(redirectTarget, { replace: true });
         }

@@ -153,6 +153,37 @@ describe('registrations account stamp', () => {
     expect(await getTableOwnership(table)).toBe('owned');
   });
 
+  const expectedRows = async () => (await table.getSyncMetadata())?.expectedRemoteRows;
+
+  it("never gives a new account the last account's server count", async () => {
+    signIn('exhibitor');
+    serve().remoteCount = 1;
+    await table.sync();
+    expect(await expectedRows()).toBe(1);
+
+    signIn('secretary');
+    serve();
+    await table.sync();
+
+    // The secretary's count could not be read: unknown, so the badge is not ready.
+    expect(await expectedRows()).toBeUndefined();
+    // "Save for show day" forces a full pass, which counts again.
+    serve().remoteCount = 5;
+    await table.sync(undefined, { forceFullSync: true });
+    expect(await expectedRows()).toBe(5);
+  });
+
+  it('records nothing for an account that changed while the pass ran', async () => {
+    // The pass starts as one account and ends as another.
+    signIn('secretary').mockResolvedValueOnce('exhibitor');
+    serve().remoteCount = 1;
+
+    await table.sync();
+
+    expect(await expectedRows()).toBeUndefined();
+    expect((await table.getSyncMetadata())?.syncedByAuthUserId).toBeUndefined();
+  });
+
   it('stays incremental for the same account', async () => {
     signIn('secretary');
     serve();

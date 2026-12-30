@@ -31,8 +31,8 @@ import {
 import { logger } from '@myk9/core';
 import { countRemoteRegistrations } from './registrationsRemoteCount';
 import {
-  registrationsDownloadAccount,
-  stampRegistrationsDownload,
+  beginRegistrationsDownload,
+  finishRegistrationsDownload,
 } from './registrationsAccountStamp';
 import { idScanEpoch, idScanKey, markIdScanCompleted, shouldRunIdScan } from './idScanCadence';
 import { getSyncErrorMessage, isAbortSyncError } from './syncErrorUtils';
@@ -165,7 +165,7 @@ export class ReplicatedDogRegistrationsTable extends ReplicatedTable<ReplicatedD
     const fence = this.deletionFence.open();
     const downloaded = new Set<string>();
     try {
-      const account = await registrationsDownloadAccount(this);
+      const account = await beginRegistrationsDownload(this);
       const adapter: SyncReplicatedTableAdapter<DogRegistrationRow, ReplicatedDogRegistration> = {
         ...this.getRowRefetchAdapter(),
         getRemoteRowCount: countRemoteRegistrations,
@@ -193,12 +193,12 @@ export class ReplicatedDogRegistrationsTable extends ReplicatedTable<ReplicatedD
         }
       );
 
+      await finishRegistrationsDownload(this, account, result);
       if (!result.success && result.error && !isAbortSyncError(result.error)) {
         logger.error(`[${this.getTableName()}] Sync failed:`, result.error);
         return { ...result, error: getSyncErrorMessage(result.error) };
       }
       if (!result.success) return result;
-      await stampRegistrationsDownload(this, account, result);
       const cache = new SyncCacheWriter(this, options?.signal);
       await this.markServerBacked(downloaded);
 

@@ -172,6 +172,15 @@ begin
   end if;
   update public.classes set status_source = 'derived' where id = v_class;
 
+  -- Reopened by scoring (the other dog's score is reset): the held dog is in no tie any more.
+  update public.entries set is_scored = false, result_status = 'pending', search_time_seconds = 0
+   where id = v_second;
+  if exists (select 1 from public.entries where class_id = v_class and placement_tie is not null) then
+    raise exception 'FAIL MYK9-3790 score reset: a dog kept its tie marker';
+  end if;
+  update public.entries set is_scored = true, result_status = 'qualified', search_time_seconds = 10
+   where id = v_second;
+
   -- Completed by hand with a dog still to run: the class rollup does not rank it,
   -- so pulling and putting back rank it themselves.
   update public.entries set check_in_status = 'completed', search_time_seconds = 20 where id = v_second;

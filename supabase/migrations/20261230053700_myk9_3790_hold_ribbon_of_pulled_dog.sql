@@ -242,6 +242,37 @@ CREATE TRIGGER trg_zz_entries_unplaced_clears_tie_marker
         ))
   EXECUTE FUNCTION private.entries_unplaced_clears_tie_marker();
 
+-- When scoring reopens a class (a late entry, a reset score) the rollup clears
+-- placements, which takes the marker off every dog except a held one, so it is
+-- dropped here and the next recalculation writes it again. A secretary's own
+-- reopen (status_source 'manual') writes no entry, so every marker stays.
+CREATE OR REPLACE FUNCTION private.classes_reopened_by_scoring_clears_held_tie()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+BEGIN
+  UPDATE public.entries
+     SET placement_tie = NULL
+   WHERE class_id = NEW.id
+     AND placement_tie IS NOT NULL
+     AND final_placement IS NULL;
+  RETURN NEW;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION private.classes_reopened_by_scoring_clears_held_tie() FROM PUBLIC, anon, authenticated;
+
+DROP TRIGGER IF EXISTS trg_classes_reopened_by_scoring_clears_held_tie ON public.classes;
+CREATE TRIGGER trg_classes_reopened_by_scoring_clears_held_tie
+  AFTER UPDATE OF status ON public.classes
+  FOR EACH ROW
+  WHEN (OLD.status = 'completed'
+        AND NEW.status IS DISTINCT FROM 'completed'
+        AND NEW.status_source IS DISTINCT FROM 'manual')
+  EXECUTE FUNCTION private.classes_reopened_by_scoring_clears_held_tie();
+
 -- Rows placed before this rule: exactly what the next recalculation would write.
 UPDATE public.entries
    SET final_placement = NULL

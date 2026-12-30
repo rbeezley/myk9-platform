@@ -256,17 +256,18 @@ SELECT pg_temp.expect_eq(
 -- Fixture rows seeded directly; the pre-draw admission trigger (20261215031700) would refuse them.
 SELECT set_config('myk9.entry_draw_running', 'on', true);
 INSERT INTO public.entries (id, dog_id, class_id, show_id, trial_id, entry_status)
-VALUES (pg_temp.id('703'), pg_temp.id('402'), pg_temp.id('301'), pg_temp.id('101'), pg_temp.id('201'), 'promotion-expired'),
+VALUES (pg_temp.id('703'), pg_temp.id('402'), pg_temp.id('301'), pg_temp.id('101'), pg_temp.id('201'), 'confirmed'),
        (pg_temp.id('704'), pg_temp.id('405'), pg_temp.id('301'), pg_temp.id('101'), pg_temp.id('201'), 'not_accepted');
 SELECT set_config('myk9.entry_draw_running', '', true);
 SELECT pg_temp.expect_sqlstate(
   format('SELECT public.request_entry_draw(%L, %L, %L, NULL, NULL, ''mail_in'')',
          pg_temp.id('301'), current_setting('myk9.pa')::uuid, pg_temp.id('402')),
-  '23505', 'I9d a promotion-expired entry still blocks a draw request');
-SELECT pg_temp.expect_sqlstate(
-  format('SELECT public.request_entry_draw(%L, %L, %L, NULL, NULL, ''mail_in'')',
-         pg_temp.id('301'), current_setting('myk9.pa')::uuid, pg_temp.id('405')),
-  '23505', 'I9e a not_accepted entry still blocks a draw request');
+  '23505', 'I9d a live entry blocks a draw request');
+-- MYK9-3749: a declined entry no longer holds the class, so the secretary may key it again.
+SELECT pg_temp.expect_eq(
+  (SELECT status FROM public.request_entry_draw(
+     pg_temp.id('301'), current_setting('myk9.pa')::uuid, pg_temp.id('405'), NULL, NULL, 'mail_in')),
+  'requested', 'I9e a not_accepted entry does not block a mailed draw request');
 
 -- I10
 SET LOCAL ROLE authenticated;

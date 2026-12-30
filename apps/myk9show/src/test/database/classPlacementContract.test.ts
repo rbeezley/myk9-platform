@@ -125,7 +125,7 @@ describe('placement ranking — recalculate_class_placements (latest definition)
     // rather than deleting it, and re-check every assertion below against the
     // new body. Silently leaving it behind is how a contract goes vacuous.
     expect(latestRankingMigrationFile).toBe(
-      '20261230041700_myk9_3790_hold_ribbon_of_pulled_dog.sql'
+      '20261230053700_myk9_3790_hold_ribbon_of_pulled_dog.sql'
     );
   });
 

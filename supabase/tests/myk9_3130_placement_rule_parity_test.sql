@@ -1,6 +1,6 @@
 -- MYK9-3130: the placement rule the device runs when offline agrees with the server.
 --
--- Behavioral test for recalculate_class_placements (20261230041700), run only in CI
+-- Behavioral test for recalculate_class_placements (20261230053700), run only in CI
 -- (scripts/qa/run-behavioral-sql-tests.sh). The device's port is rankClass in
 -- apps/myk9show/src/features/placements/placementRule.ts; its test
 -- (placementRuleParity.test.ts) runs the same cases and fails when the fixture embedded below

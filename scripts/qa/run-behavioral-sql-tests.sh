@@ -277,6 +277,7 @@ TEST_FILES=(
   "$TEST_DIR/myk9_3567_left_before_acceptance_test.sql"
   "$TEST_DIR/myk9_1911_self_checkin_expected_status_test.sql"
   "$TEST_DIR/myk9_980_move_up_pending_and_reentry_test.sql"
+  "$TEST_DIR/myk9_3749_dead_entries_allow_reentry_test.sql"
   "$TEST_DIR/myk9_1265_change_class_check_in_test.sql"
   "$TEST_DIR/myk9_964_replayable_cart_fulfillment_test.sql"
   "$TEST_DIR/myk9_2672_online_entry_handler_name_test.sql"

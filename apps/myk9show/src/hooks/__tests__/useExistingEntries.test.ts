@@ -55,19 +55,22 @@ describe('useExistingEntries', () => {
     expect(result.current.unverified).toBe(false);
   });
 
-  it('holds a completed or moved class against staff, never a withdrawn one', async () => {
+  it('holds a live class against staff, never an ended one (MYK9-3749)', async () => {
     offline();
+    const ended = ['withdrawn', 'not_accepted', 'promotion-expired'];
     vi.mocked(replicatedEntriesTable.getEntriesByShow).mockResolvedValue([
       deviceRow('class-done', { entryStatus: 'completed' }),
       deviceRow('class-moved', { entryStatus: 'moved' }),
-      deviceRow('class-withdrawn', { entryStatus: 'withdrawn' }),
+      ...ended.map(entryStatus => deviceRow(`class-${entryStatus}`, { entryStatus })),
     ]);
     const { result } = renderHook(() => useExistingEntries('show-offline'));
     await waitFor(() => {
       expect(result.current.getStaffBlockReason('dog-1', 'class-done')).not.toBeNull();
     });
     expect(result.current.getStaffBlockReason('dog-1', 'class-moved')).not.toBeNull();
-    expect(result.current.getStaffBlockReason('dog-1', 'class-withdrawn')).toBeNull();
+    for (const status of ended) {
+      expect(result.current.getStaffBlockReason('dog-1', `class-${status}`)).toBeNull();
+    }
   });
 
   it('holds the class a saved class change is moving the dog into', async () => {

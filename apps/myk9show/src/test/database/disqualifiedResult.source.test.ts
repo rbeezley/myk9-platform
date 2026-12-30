@@ -129,7 +129,7 @@ describe('server rules that treat excused as accounted-for also cover disqualifi
     expect(ranker.body).not.toContain('disqualified');
     // Not re-created by the DQ migration; the latest definition is the MYK9-3790
     // held ribbon (after MYK9-2005's time check), which keeps the qualified-only filter.
-    expect(ranker.file).toBe('20261230041700_myk9_3790_hold_ribbon_of_pulled_dog.sql');
+    expect(ranker.file).toBe('20261230053700_myk9_3790_hold_ribbon_of_pulled_dog.sql');
   });
 
   it('a DQ blocks dog deletion like any other recorded result', () => {

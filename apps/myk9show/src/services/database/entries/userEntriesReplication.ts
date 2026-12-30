@@ -38,7 +38,11 @@ export async function buildReplicatedUserEntryRows(
       confirmation_number: string;
       payment_status: string;
       payment_reference: string | null;
+      handler_id: string | null;
+      total_amount: number | null;
       paid_amount: number | null;
+      refund_amount: number | null;
+      card_covered_cents: number | null;
     }
   >();
   // Offline there is nothing to ask: the read layer would spend its whole retry wait on a request
@@ -58,7 +62,9 @@ export async function buildReplicatedUserEntryRows(
       const { data: enrollments } = await withTimeout(
         supabase
           .from('enrollments')
-          .select('id, confirmation_number, payment_status, payment_reference, paid_amount')
+          .select(
+            'id, confirmation_number, payment_status, payment_reference, handler_id, total_amount, paid_amount, refund_amount, card_covered_cents'
+          )
           .in('id', enrollmentIds as string[])
           .abortSignal(timeoutSignal(DEFAULT_TIMEOUT_MS)),
         DEFAULT_TIMEOUT_MS,

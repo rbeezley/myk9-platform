@@ -19,7 +19,10 @@ const replica: { id: string }[] = [];
 const createWizardClassesMock = vi.hoisted(() => vi.fn());
 
 vi.mock('../createWizardClasses', () => ({ createWizardClasses: createWizardClassesMock }));
-vi.mock('../buildRuleMap', () => ({ buildRuleMap: vi.fn().mockResolvedValue(new Map()) }));
+vi.mock('../buildRuleMap', async importOriginal => ({
+  ...(await importOriginal<typeof import('../buildRuleMap')>()),
+  buildRuleMap: vi.fn().mockResolvedValue(new Map()),
+}));
 vi.mock('../saveWizardShowJudges', () => ({
   saveWizardShowJudges: vi.fn().mockResolvedValue(true),
   wizardEditJudgeBaseline: () => [],

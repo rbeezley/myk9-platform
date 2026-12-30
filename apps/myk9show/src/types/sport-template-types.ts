@@ -211,6 +211,8 @@ export function mapSportTemplateToClassTemplate(
 
     fieldSpecifications: [],
     classDefinitions,
+    // MYK9-3755: kept with the template so a save can copy rules without the server.
+    ruleRows: rules,
     validationRules: [],
 
     defaults: {

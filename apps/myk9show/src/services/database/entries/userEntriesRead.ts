@@ -30,6 +30,7 @@ import { buildMapFromArray } from '../_shared/maps';
 import { withTimeout, DEFAULT_TIMEOUT_MS } from '@myk9/core';
 import { buildReplicatedUserEntryRows } from './userEntriesReplication';
 import { serverUnreachable } from '../registrations/serverUnreachable';
+import { applyFormBalanceRule } from './formBalanceRule';
 import { applyOrderReferenceRule } from './orderReferenceRule';
 import { buildOwnEntryPrefilter } from './userEntriesOwnerScope';
 import { buildUserEntriesSelect } from './userEntriesSelect';
@@ -80,7 +81,7 @@ export function isMoneyConfirmed(source: UserEntriesSource): boolean {
 const USER_ENTRIES_PAGE_SIZE = 1000;
 const USER_ENTRIES_MAX_PAGES = 100;
 
-async function postgrestGetUserEntries() {
+async function postgrestGetUserEntries(viewerPersonId: string) {
   const rows: Record<string, unknown>[] = [];
   // Local to THIS read, never module state: a flag at module scope would leak
   // one page's schema verdict into every later read (and into the next test in
@@ -181,7 +182,10 @@ async function postgrestGetUserEntries() {
     const pageRows = (data || []) as unknown as Record<string, unknown>[];
     // One rule, both paths: the view's own column decides the order reference,
     // the embed only backs it up. See applyOrderReferenceRule.
-    for (const row of pageRows) applyOrderReferenceRule(row);
+    for (const row of pageRows) {
+      applyOrderReferenceRule(row);
+      applyFormBalanceRule(row, viewerPersonId);
+    }
     rows.push(...pageRows);
     if (pageRows.length < USER_ENTRIES_PAGE_SIZE) {
       return { data: rows, error: null, moveUpLinkUnavailable };
@@ -313,7 +317,7 @@ export const getUserEntries = async (userId: string): Promise<UserEntriesResult>
     // sits on its loading skeleton the whole time (MYK9-3206).
     if (serverUnreachable(null)) throw new Error('Failed to fetch');
     const result = await withTimeout(
-      postgrestGetUserEntries(),
+      postgrestGetUserEntries(userId),
       USER_ENTRIES_VIEW_TIMEOUT_MS,
       'My Entries account read'
     );
@@ -406,12 +410,14 @@ async function readReplicaUserEntryRows(
     const ownedDogIds = selectOwnedDogIds(dogs, userId);
     const filtered = filterOwnReplicaEntries(allEntries, ownedDogIds, userId);
 
-    return await buildReplicatedUserEntryRows(filtered, {
+    const rows = await buildReplicatedUserEntryRows(filtered, {
       dogsMap,
       classesMap,
       showsMap,
       trialsMap,
     });
+    for (const row of rows.data) applyFormBalanceRule(row, userId);
+    return rows;
   } catch {
     return null;
   }

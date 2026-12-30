@@ -27,6 +27,10 @@ export const FULL_CHOICE_REASON =
 export const FULL_CHOICE_PAYMENT_REASON =
   'A class you picked has filled or changed. Go back to Classes to choose what to do with it.';
 
+/** MYK9-3827: an entry is never taken without an agreement to accept. */
+export const AGREEMENT_MISSING_REASON =
+  'The entry agreement for this show is not set up yet, so we cannot take this entry. Please contact myK9Show support.';
+
 const CHECKING_CLASSES_REASON = 'Checking class availability. Please wait, then try again.';
 
 export interface ProceedGatingContext {
@@ -57,10 +61,11 @@ export interface ProceedGatingContext {
   needsAgreement: boolean;
   /**
    * An agreement may apply but the query FAILED, so we do not know whether one
-   * is required. Distinct from "resolved to no row", which means this
-   * organization simply has no agreement and nothing should block.
+   * is required. Distinct from `agreementMissing`, where the read succeeded.
    */
   agreementUnavailable: boolean;
+  /** MYK9-3827: the read answered and this registry has no agreement, so there is nothing to sign. */
+  agreementMissing: boolean;
   /** An agreement may apply and is still fetching — the checkbox is a skeleton. */
   agreementLoadingNow: boolean;
   agreedToEntryAgreement: boolean;
@@ -189,6 +194,7 @@ export function proceedBlockedReason(ctx: ProceedGatingContext): string | null {
       if (ctx.agreementLoadingNow) {
         return 'Loading the entry agreement. It will appear here in a moment.';
       }
+      if (ctx.agreementMissing) return AGREEMENT_MISSING_REASON;
       if (ctx.needsAgreement && !ctx.agreedToEntryAgreement) {
         return 'Please review and agree to the entry agreement to continue.';
       }
@@ -214,7 +220,7 @@ export interface AgreementGateInput {
 /**
  * What the entry agreement query means for the Payment step. Answered, for THIS registry, is the
  * only state that lets anything through: a paused or failed query is "unavailable" (blocks), and
- * only an answered `null` means "no agreement configured". Offline, the hook answers from the
+ * an answered `null` is "no agreement configured", which blocks too (MYK9-3827). Offline, the hook answers from the
  * device copy (MYK9-3137), so this is also the gate a late entry at the table must pass.
  */
 export function deriveAgreementGate(input: AgreementGateInput) {
@@ -224,5 +230,6 @@ export function deriveAgreementGate(input: AgreementGateInput) {
   // Order matters: an answer wins, then work in progress, then unknown.
   const loadingNow = applies && !answered && (input.isLoading || input.isFetching);
   const unavailable = applies && !answered && !loadingNow;
-  return { required, loadingNow, unavailable };
+  const missing = answered && !input.hasAgreement;
+  return { required, loadingNow, unavailable, missing };
 }

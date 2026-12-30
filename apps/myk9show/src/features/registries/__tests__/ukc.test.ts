@@ -28,14 +28,14 @@ describe('UKC registry — identity & legal', () => {
   it('exhibitor agreement is the UKC waiver with the Nosework rule-set + host-club indemnity', () => {
     expect(ukc.exhibitorAgreement).toBe(UKC_EXHIBITOR_AGREEMENT);
     expect(UKC_EXHIBITOR_AGREEMENT.split('\n\n')).toHaveLength(3);
-    expect(UKC_EXHIBITOR_AGREEMENT).toMatch(/indemnify and hold UKC, the host club/);
-    expect(UKC_EXHIBITOR_AGREEMENT).toMatch(/Official UKC Rules and Regulations \(Nosework\)/);
+    expect(UKC_EXHIBITOR_AGREEMENT).toMatch(/indemnify and hold UKC, the host club, event volunteers/);
+    expect(UKC_EXHIBITOR_AGREEMENT).toMatch(/Official UKC Rules and Regulations for Nosework/);
   });
 
   it('character length is in the expected range (guards against silent truncation)', () => {
-    // Captured 2026-06-30: 1379 chars. Bounds allow ±5% drift before failing.
-    expect(UKC_EXHIBITOR_AGREEMENT.length).toBeGreaterThan(1310);
-    expect(UKC_EXHIBITOR_AGREEMENT.length).toBeLessThan(1448);
+    // Captured 2026-12-30 from FO126FBL Rev. 11-19: 1496 chars. Bounds allow ±5% drift.
+    expect(UKC_EXHIBITOR_AGREEMENT.length).toBeGreaterThan(1420);
+    expect(UKC_EXHIBITOR_AGREEMENT.length).toBeLessThan(1570);
   });
 });
 

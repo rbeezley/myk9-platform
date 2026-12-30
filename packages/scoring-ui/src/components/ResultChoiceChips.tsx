@@ -153,7 +153,7 @@ export const ResultChoiceChips: React.FC<ResultChoiceChipsProps> = ({
                 aria-pressed={nqReason === reason}
                 className={cn(
                   reasonChipBase,
-                  sportType === 'ASCA_SCENT_DETECTION' && 'px-0.5 text-[13px] min-[390px]:text-sm',
+                  sportType === 'ASCA_SCENT_DETECTION' && 'px-0.5 text-[13px]',
                   nqReason === reason
                     ? 'bg-primary text-primary-foreground border-primary shadow-md'
                     : 'bg-muted border-border text-muted-foreground hover:bg-accent hover:border-primary hover:text-foreground'

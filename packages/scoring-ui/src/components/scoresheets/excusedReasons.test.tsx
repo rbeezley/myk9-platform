@@ -162,7 +162,7 @@ describe.each(sheets)('$name: Excused reasons', ({ Sheet, sport, picker }) => {
     const p = props();
     render(<Sheet {...p} />);
     fireEvent.click(screen.getByTestId('result-NQ'));
-    pick(picker, 'nq', picker === 'chips' ? 'Point to Hide' : 'Missed Indication');
+    pick(picker, 'nq', picker === 'chips' ? 'No Point to Hide' : 'Missed Indication');
     const data = await submit(p.onSubmit);
     expect(data.nonQualifyingReason).toBe(
       picker === 'chips' ? "Couldn't Point to Hide" : 'Missed Indication'

@@ -102,8 +102,8 @@ export function excusedReasonsFor(sportType?: ScoresheetSportType): readonly str
 const ASCA_BUTTON_LABELS: Record<string, string> = {
   'Dog Eliminated in Area': 'Eliminated in Area',
   'Dog Stopped Working': 'Stopped Working',
-  "Couldn't Point to Hide": 'Point to Hide',
-  'Destroyed Containers': 'Broke Containers',
+  "Couldn't Point to Hide": 'No Point to Hide',
+  'Destroyed Containers': 'Damaged Containers',
   'Excessive Disturbance': 'Disturbance',
   'Damaged Property': 'Property Damage',
 };

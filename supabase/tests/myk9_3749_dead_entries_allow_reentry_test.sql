@@ -158,6 +158,13 @@ SELECT pg_temp.expect('the show desk override does not either',
   pg_temp.verdict(3, 'show_desk', true), 'denied: dog was moved out of this class');
 SELECT pg_temp.expect('staff may re-enter a declined entry', pg_temp.verdict(2, 'organizer'), 'available');
 
+-- An expired offer is still unpaid; it must not excuse a later withdrawal (class 05).
+SELECT pg_temp.put(5, 1, 5, 'promotion-expired');
+SELECT pg_temp.put(6, 1, 5, 'withdrawn');
+UPDATE public.entries SET payment_status = 'paid' WHERE id = '00000000-0000-0000-0000-000003749606';
+SELECT pg_temp.expect('an expired offer does not excuse a withdrawal',
+  pg_temp.verdict(5, 'self_service'), 'denied: dog was withdrawn or pulled from this class');
+
 -- A stale selection that asks for the wait list is told why, not "class is full".
 RESET ROLE;
 SET LOCAL ROLE authenticated;

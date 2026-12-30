@@ -508,6 +508,9 @@ BEGIN
          AND e.class_id = p_class_id
          AND e.deleted_at IS NULL
          AND e.payment_status = 'pending'
+         -- MYK9-3749: an expired or declined row stays unpaid but holds no line, and
+         -- can now sit beside a withdrawn one.
+         AND e.entry_status <> ALL (ARRAY['promotion-expired', 'not_accepted'])
      ) THEN
     outcome := 'denied';
     waitlist_entry_id := NULL;

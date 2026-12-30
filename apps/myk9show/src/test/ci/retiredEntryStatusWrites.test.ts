@@ -58,6 +58,8 @@ const REVIEWED_MIGRATIONS: readonly string[] = [
   // Re-created entry writers: they still write 'confirmed', 'submitted' and 'pending-payment';
   // retired words there are payment statuses and the spot-holding filters.
   '20261230151700_myk9_3803_mail_ins_use_held_spots.sql',
+  // Re-creates the 3759 desk money core: `v_entry_status` still holds a payment status.
+  '20261230211300_myk9_3772_refund_retry_key.sql',
 ];
 
 const STATUS_NAMES = new Set(['entry_status', 'entryStatus']);

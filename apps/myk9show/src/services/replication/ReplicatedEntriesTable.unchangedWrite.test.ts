@@ -68,6 +68,15 @@ describe('updateEntryWith assertStored', () => {
     expect(await manager.getPendingCount()).toBe(0);
   });
 
+  it('rejects a write over a check-in that changed meanwhile, though the score did not', async () => {
+    interrupt(() => table.set('entry-1', { ...seed, check_in_status: 'at-gate' }));
+
+    await expect(save()).rejects.toThrow('changed while it was being saved');
+
+    expect((await table.get('entry-1'))?.check_in_status).toBe('at-gate');
+    expect(await manager.getPendingCount()).toBe(0);
+  });
+
   it('rejects a write whose row has gone, and queues nothing', async () => {
     interrupt(() => table.clearCache());
 

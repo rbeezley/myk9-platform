@@ -164,8 +164,10 @@ export abstract class ReplicatedEntriesWrites extends ReplicatedEntriesSync {
    * on a cold replica, so a decision is never made against a missing or
    * different row than the one written. Return null to skip the write.
    *
-   * `assertStored` sees the row as it is inside the write transaction; throwing
-   * there writes and queues nothing.
+   * With `assertStored`, the write lands only on the exact row it was built
+   * from: inside the write transaction the caller's assertion runs first, then
+   * any other change to the row rejects too. A rejection writes and queues
+   * nothing.
    */
   async updateEntryWith(
     entryId: string,
@@ -174,7 +176,16 @@ export abstract class ReplicatedEntriesWrites extends ReplicatedEntriesSync {
   ): Promise<string | null> {
     const entry = await this.getOrHydrateEntryForWrite(entryId);
     const updates = build(entry);
-    return updates && this.applyEntryUpdate(entryId, entry, updates, assertStored);
+    const readRow = assertStored && JSON.stringify(entry);
+    const unchanged =
+      assertStored &&
+      ((stored: ReplicatedEntry | undefined) => {
+        assertStored(stored);
+        if (JSON.stringify(stored) !== readRow) {
+          throw new Error(`Entry ${entryId} changed while it was being saved`);
+        }
+      });
+    return updates && this.applyEntryUpdate(entryId, entry, updates, unchanged);
   }
 
   private async applyEntryUpdate(

@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
+import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 
 /**
@@ -11,12 +12,15 @@ import { describe, expect, it } from 'vitest';
  * To fix a failure: write the lifecycle word (`submitted`, `confirmed`, ...) and record the other
  * fact where it lives (`payment_status`, `check_in_status`, `is_scored`, `result_status`).
  *
- * Catches a literal in the value being written. A word passed through a variable or mapper is not
- * seen. A migration that only restates an existing writer goes in `RESTATED_WRITERS`.
+ * TypeScript is read as a syntax tree: a literal in the value given to entry status. A word held in
+ * a constant or returned by a function is not seen. SQL is not parsed: a new migration that writes
+ * entries and quotes a retired word anywhere must be looked at and listed in REVIEWED_MIGRATIONS.
  */
 const REPO = resolve(__dirname, '../../../../..');
 
-const RETIRED = 'no-status|draft|paid|checked-in|at-gate|in-ring|competing|completed|absent';
+const RETIRED = new Set(
+  'no-status draft paid checked-in at-gate in-ring competing completed absent'.split(' ')
+);
 
 const TS_ROOTS = [
   'apps/myk9show/src',
@@ -25,82 +29,100 @@ const TS_ROOTS = [
   'packages',
 ];
 
-/** Migrations up to this one are applied history. */
-const LAST_EXISTING_MIGRATION = '20261229231700';
-
-/** Later migrations that copy an existing writer unchanged. */
-const RESTATED_WRITERS: readonly string[] = [];
-
-/** Writers that predate the guard. Lower a count when one goes; never add an entry. */
+/** Writers that predate the guard. Lower a count when one goes; never add a real writer. */
 const EXISTING_TS_WRITES: Record<string, number> = {
   // A check-in word in a UI field that happens to be named entryStatus.
-  'apps/myk9show/src/components/entries/EntryStatusStepper.tsx': 1,
-  'apps/myk9show/src/components/entries/management/checkInDesk/peopleRoster.ts': 1,
   'apps/myk9show/src/hooks/queries/useShowDayData.ts': 1,
   // Real writers.
   'apps/myk9show/src/services/mappers/scoringMappers.ts': 1,
   'apps/myk9show/supabase/functions/_shared/entryFromCartItem.ts': 1,
 };
 
-/** `entry_status` given a value, up to the end of that value (which may be a ternary). */
-const TS_VALUE =
-  /\b(?:entry_status|entryStatus)['"]?\??\s*(?::|=(?!=))([^,;{}()]*(?:\([^()]*\)[^,;{}()]*)*)/g;
-/** updateEntryStatus(id, 'completed'), bulkUpdateStatus(ids, 'absent') */
-const TS_CALL = /\b(?:updateEntryStatus|bulkUpdateStatus)\([^()]*,([^()]*)\)/g;
+/** Migrations up to this one are applied history. */
+const LAST_EXISTING_MIGRATION = '20261229231700';
 
-const RETIRED_LITERAL = new RegExp(`['"\`](?:${RETIRED})['"\`]`, 'i');
-/** A word that is only compared against is read, not written. */
-const COMPARISON = /(?:[!=]==?|<>|!=|=)\s*['"`][\w-]+['"`]|\bin\s*\([^()]*\)/gi;
+/** Later migrations checked by hand: their retired word is not written to entry_status. */
+const REVIEWED_MIGRATIONS: readonly string[] = [
+  // `v_entry_status` there holds a payment status ('paid'), passed to the payment cascade.
+  '20261229234700_myk9_3759_part_paid_refund_keeps_debt.sql',
+];
 
-const writesRetired = (value: string): boolean =>
-  RETIRED_LITERAL.test(value.replace(COMPARISON, ''));
+const STATUS_NAMES = new Set(['entry_status', 'entryStatus']);
+const WRITE_CALLS = new Set(['updateEntryStatus', 'bulkUpdateStatus']);
 
-const countTs = (source: string): number =>
-  [TS_VALUE, TS_CALL]
-    .flatMap(pattern => [...source.matchAll(pattern)])
-    .filter(match => writesRetired(match[1] ?? '')).length;
-
-/** Splits on commas outside brackets and quotes; stops at the bracket that closes the list. */
-function splitList(source: string): string[] {
-  const parts = [''];
-  let depth = 0;
-  let quoted = false;
-  for (const char of source) {
-    if (char === "'") quoted = !quoted;
-    if (!quoted && char === '(') depth += 1;
-    if (!quoted && char === ')' && depth-- === 0) break;
-    if (!quoted && depth === 0 && char === ',') parts.push('');
-    else parts[parts.length - 1] += char;
+/** The literals an expression can evaluate to. Conditions and comparisons are not values. */
+function literals(node: ts.Expression): string[] {
+  if (ts.isStringLiteralLike(node)) return [node.text];
+  if (ts.isConditionalExpression(node)) {
+    return [...literals(node.whenTrue), ...literals(node.whenFalse)];
   }
-  return parts.map(part => part.trim());
-}
-
-/** Every expression a migration writes into `entries.entry_status`. */
-function sqlValues(sql: string): string[] {
-  const values: string[] = [];
-  const inserts = /insert\s+into\s+(?:public\.)?entries\s*\(([^()]*)\)\s*values\s*\(/gi;
-  for (const match of sql.matchAll(inserts)) {
-    const column = splitList(match[1] ?? '').indexOf('entry_status');
-    const row = splitList(sql.slice(match.index + match[0].length));
-    if (column >= 0) values.push(row[column] ?? '');
+  if (ts.isParenthesizedExpression(node) || ts.isAsExpression(node)) {
+    return literals(node.expression);
   }
-  const updates = /update\s+(?:public\.)?entries\b[^;]*?\bset\b([^;]*)/gi;
-  for (const match of sql.matchAll(updates)) {
-    const set = (match[1] ?? '').split(/\b(?:where|from|returning)\b(?![^()]*\))/i)[0] ?? '';
-    for (const assignment of splitList(set)) {
-      const value = /^entry_status\s*=([\s\S]*)$/i.exec(assignment)?.[1];
-      if (value) values.push(value);
+  if (ts.isSatisfiesExpression(node)) return literals(node.expression);
+  if (ts.isBinaryExpression(node)) {
+    const operator = node.operatorToken.kind;
+    if (operator === ts.SyntaxKind.AmpersandAmpersandToken) return literals(node.right);
+    if (
+      operator === ts.SyntaxKind.BarBarToken ||
+      operator === ts.SyntaxKind.QuestionQuestionToken
+    ) {
+      return [...literals(node.left), ...literals(node.right)];
     }
   }
-  // NEW.entry_status := ..., v_entry_status := ...
-  for (const match of sql.matchAll(/\bentry_status\s*:=([^;]*)/gi)) values.push(match[1] ?? '');
-  return values;
+  return [];
 }
 
-const countSql = (sql: string): number => sqlValues(sql).filter(writesRetired).length;
+const nameOf = (node: ts.Node): string =>
+  ts.isPropertyAccessExpression(node)
+    ? node.name.text
+    : ts.isIdentifier(node) || ts.isStringLiteralLike(node)
+      ? node.text
+      : '';
 
-const stripComments = (source: string): string =>
-  source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*(\/\/|--).*$/gm, '');
+/** The expressions this node writes into an entry status. */
+function writtenValues(node: ts.Node): ts.Expression[] {
+  if (ts.isPropertyAssignment(node) || ts.isVariableDeclaration(node)) {
+    return STATUS_NAMES.has(nameOf(node.name)) && node.initializer ? [node.initializer] : [];
+  }
+  if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.EqualsToken) {
+    return STATUS_NAMES.has(nameOf(node.left)) ? [node.right] : [];
+  }
+  if (ts.isCallExpression(node) && WRITE_CALLS.has(nameOf(node.expression))) {
+    const [first, second] = node.arguments;
+    // updateEntryStatus({ id, status }) or updateEntryStatus(id, status, reason)
+    if (first && ts.isObjectLiteralExpression(first)) {
+      return first.properties.flatMap(property =>
+        ts.isPropertyAssignment(property) && nameOf(property.name) === 'status'
+          ? [property.initializer]
+          : []
+      );
+    }
+    return second ? [second] : [];
+  }
+  return [];
+}
+
+function countTs(source: string, fileName = 'x.tsx'): number {
+  let writes = 0;
+  const visit = (node: ts.Node): void => {
+    writes += writtenValues(node).filter(value =>
+      literals(value).some(word => RETIRED.has(word))
+    ).length;
+    ts.forEachChild(node, visit);
+  };
+  visit(ts.createSourceFile(fileName, source, ts.ScriptTarget.Latest, true));
+  return writes;
+}
+
+/** A migration to look at: it writes entries and quotes a retired word. */
+function sqlNeedsReview(source: string): boolean {
+  const sql = source.replace(/\/\*[\s\S]*?\*\/|--.*$/gm, '');
+  const writesEntries =
+    /insert\s+into\s+(public\.)?entries\b|update\s+(public\.)?entries\b|entry_status\s*:=/i;
+  const quoted = [...sql.matchAll(/'([a-z-]+)'/gi)].map(match => match[1] ?? '');
+  return writesEntries.test(sql) && quoted.some(word => RETIRED.has(word));
+}
 
 function sourceFiles(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap(item => {
@@ -112,55 +134,57 @@ function sourceFiles(dir: string): string[] {
 }
 
 describe('no new writer of a retired entry status word (MYK9-3771)', () => {
-  it('catches a write and leaves a comparison alone', () => {
-    expect(countTs("const row = { entry_status: 'paid' };")).toBe(1);
-    expect(countTs("entry.entryStatus = 'completed';")).toBe(1);
-    expect(countTs("await updateEntryStatus(entry.id, 'absent');")).toBe(1);
-    expect(countTs("if (entry.entry_status === 'paid') return;")).toBe(0);
-    expect(countTs("const row = { entry_status: 'confirmed' };")).toBe(0);
-    expect(countSql("UPDATE entries SET entry_status = 'paid';")).toBe(1);
-    expect(countSql("NEW.entry_status := 'no-status';")).toBe(1);
-    expect(countSql("WHERE entry_status = 'paid'")).toBe(0);
+  it.each([
+    "const row = { entry_status: 'paid' };",
+    "entry.entryStatus = 'completed';",
+    "const row = { entry_status: isPaid ? 'paid' : 'submitted' };",
+    "const row = { entryStatus: input.status ?? 'draft' };",
+    "await updateEntryStatus(entry.id, 'absent', reason);",
+    "await updateEntryStatus({ id, status: 'completed', userId });",
+  ])('counts the write in %s', source => {
+    expect(countTs(source)).toBe(1);
   });
 
-  it('catches a conditional value, a positional insert and a later SET column', () => {
-    expect(countTs("const row = { entry_status: isPaid ? 'paid' : 'submitted' };")).toBe(1);
-    expect(
-      countTs("const row = {\n  entryStatus: done\n    ? 'completed'\n    : 'confirmed',\n};")
-    ).toBe(1);
-    expect(
-      countTs("const row = { entry_status: pay === 'paid' ? 'confirmed' : 'submitted' };")
-    ).toBe(0);
-    expect(
-      countSql("INSERT INTO public.entries (dog_id, entry_status) VALUES (f(a, b), 'paid');")
-    ).toBe(1);
-    expect(
-      countSql("INSERT INTO entries (entry_status, payment_status) VALUES ('submitted', 'paid');")
-    ).toBe(0);
-    expect(
-      countSql(
-        "UPDATE entries SET updated_at = now(), entry_status = CASE WHEN x = 'paid' THEN 'completed' END WHERE id = 1;"
-      )
-    ).toBe(1);
-    expect(
-      countSql("UPDATE entries SET payment_status = 'paid' WHERE entry_status = 'paid';")
-    ).toBe(0);
+  it.each([
+    "if (entry.entry_status === 'paid') return;",
+    "const row = { entry_status: pay === 'paid' ? 'confirmed' : 'submitted' };",
+    "const row = { entry_status: ['paid'].includes(pay) ? 'confirmed' : 'submitted' };",
+    "await updateEntryStatus(entry.id, 'confirmed', 'paid');",
+    'interface Row { entry_status: string | null }',
+  ])('leaves %s alone', source => {
+    expect(countTs(source)).toBe(0);
+  });
+
+  it.each([
+    "INSERT INTO public.entries (entry_status) VALUES ('submitted'), ('paid');",
+    "INSERT INTO entries (id, entry_status) SELECT id, 'draft' FROM x;",
+    "v_entry_status := 'paid';",
+    "UPDATE entries SET updated_at = now(), entry_status = 'completed';",
+  ])('asks for a look at %s', sql => {
+    expect(sqlNeedsReview(sql)).toBe(true);
+  });
+
+  it('ignores a migration that only reads entries', () => {
+    expect(sqlNeedsReview("SELECT 1 FROM entries WHERE entry_status = 'paid';")).toBe(false);
   });
 
   it('app, package and function code adds none', () => {
     const found: Record<string, number> = {};
     for (const file of TS_ROOTS.flatMap(root => sourceFiles(resolve(REPO, root)))) {
-      const writes = countTs(stripComments(readFileSync(file, 'utf8')));
+      const source = readFileSync(file, 'utf8');
+      if (!/entry_?status|updateEntryStatus|bulkUpdateStatus/i.test(source)) continue;
+      const writes = countTs(source, file);
       if (writes > 0) found[relative(REPO, file).replace(/\\/g, '/')] = writes;
     }
     expect(found).toEqual(EXISTING_TS_WRITES);
   });
 
-  it('new migrations add none', () => {
+  it('new migrations add none without a look', () => {
     const dir = resolve(REPO, 'supabase/migrations');
-    const offenders = readdirSync(dir)
+    const flagged = readdirSync(dir)
       .filter(name => /^\d{14}_.*\.sql$/.test(name) && name.slice(0, 14) > LAST_EXISTING_MIGRATION)
-      .filter(name => countSql(stripComments(readFileSync(join(dir, name), 'utf8'))) > 0);
-    expect(offenders).toEqual(RESTATED_WRITERS);
+      .filter(name => !REVIEWED_MIGRATIONS.includes(name))
+      .filter(name => sqlNeedsReview(readFileSync(join(dir, name), 'utf8')));
+    expect(flagged).toEqual([]);
   });
 });

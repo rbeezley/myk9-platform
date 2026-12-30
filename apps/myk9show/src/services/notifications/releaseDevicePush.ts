@@ -14,6 +14,7 @@ import {
 import { deriveDefaultAuthStorageKey } from '@/services/database/persistedAuthUserId';
 import { supabase } from '@/services/database/supabaseClient';
 import { useNotificationStore } from '@/store/notificationStore';
+import { noteRingAlertsEnded, noteRingAlertsSignOut } from './ringAlertsOffNotice';
 
 /** Sign-out must not hang on a dead network or a stuck push service. */
 export const PUSH_RELEASE_STEP_TIMEOUT_MS = 3_000;
@@ -48,7 +49,7 @@ async function deviceEndpoint(): Promise<string | undefined> {
  * it cannot refresh), and so does unreadable storage: a doubt never switches off
  * a signed-in user's alerts.
  */
-function hasStoredAccount(): boolean {
+export function hasStoredAccount(): boolean {
   try {
     const key = deriveDefaultAuthStorageKey(import.meta.env.VITE_SUPABASE_URL || '');
     const raw = window.localStorage.getItem(key);
@@ -60,10 +61,17 @@ function hasStoredAccount(): boolean {
   }
 }
 
+/** Whether ring alerts can reach this device now. Never throws. */
+export async function isDevicePushOn(): Promise<boolean> {
+  return !!(await deviceEndpoint());
+}
+
 /** Call before the sign-out, while the session can still delete the row. Never throws. */
 export async function deleteDevicePushRow(): Promise<void> {
   const endpoint = await deviceEndpoint();
   if (!endpoint) return;
+  // MYK9-3817: recorded before the session goes, so it is not read as an expired one.
+  noteRingAlertsSignOut();
   await bounded(() => supabase.from('push_subscriptions').delete().eq('endpoint', endpoint));
 }
 
@@ -82,6 +90,7 @@ async function releaseBrowserPush(): Promise<void> {
   if (!(await deviceEndpoint())) return;
   // Asked again: someone may have signed in while the browser was answering.
   if (hasStoredAccount()) return;
+  noteRingAlertsEnded();
   await bounded(unsubscribeFromPush);
   // Again: a push can land while the browser is still subscribed.
   if (!hasStoredAccount()) await closeShownNotices();

@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useAuthContext } from '@/hooks/useAuthContext';
 import { restoreDevicePush } from '@/services/notifications/restoreDevicePush';
 import { dismissRestorePushNotice } from '@/services/notifications/restorePushNotice';
+import { clearRingAlertsOff } from '@/services/notifications/ringAlertsOffNotice';
 
 const SETTINGS_PATH = '/account?section=notifications';
 
@@ -20,6 +21,8 @@ export function useRestoreDevicePush(): void {
 
   useEffect(() => {
     if (!userId) return;
+    // Signed in again: the sign-in page has nothing left to say (MYK9-3817).
+    clearRingAlertsOff();
     let active = true;
     let settled = false;
     let running = false;

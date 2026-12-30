@@ -11,6 +11,7 @@ import {
   type SignOutUnsent,
   type SignOutWarningContext,
 } from './signOutGuard';
+import { isDevicePushOn } from '@/services/notifications/releaseDevicePush';
 
 /** This device's unsent work for the guard; null when it could not be read. */
 export async function readSignOutUnsent(
@@ -35,12 +36,15 @@ export async function resolveSignOutWarning({
   isOffline,
   roles,
   read,
+  alerts = isDevicePushOn,
 }: {
   isOffline: boolean;
   roles: readonly string[];
   read?: () => Promise<UnsentWork>;
+  alerts?: () => Promise<boolean>;
 }): Promise<SignOutWarningContext | null> {
   const unsent = await readSignOutUnsent(read);
   const mode = getSignOutGuardMode({ isOffline, roles, unsent });
-  return mode === 'none' ? null : { mode, unsent };
+  if (mode === 'none') return null;
+  return { mode, unsent, ...((await alerts()) ? { alertsOn: true } : {}) };
 }

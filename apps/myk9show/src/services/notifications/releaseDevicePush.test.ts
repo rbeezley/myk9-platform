@@ -19,6 +19,7 @@ import {
   deleteDevicePushRow,
   dropSignedOutDevicePush,
 } from './releaseDevicePush';
+import { readRingAlertsOff } from './ringAlertsOffNotice';
 
 const ENDPOINT = 'https://push.example.test/this-device';
 
@@ -50,6 +51,24 @@ describe('releaseDevicePush', () => {
     });
     push.unsubscribeFromPush.mockReset().mockResolvedValue(true);
     return () => vi.unstubAllGlobals();
+  });
+
+  it('records an expired sign-in when alerts were on (MYK9-3817)', async () => {
+    await dropSignedOutDevicePush();
+    expect(readRingAlertsOff()).toBe('ended');
+  });
+
+  it('leaves a sign-out the person chose as theirs', async () => {
+    await deleteDevicePushRow();
+    await dropSignedOutDevicePush();
+    expect(readRingAlertsOff()).toBe('tell');
+  });
+
+  it('records nothing when alerts were off', async () => {
+    push.lookupExistingSubscription.mockResolvedValue({ status: 'none' });
+    await deleteDevicePushRow();
+    await dropSignedOutDevicePush();
+    expect(readRingAlertsOff()).toBeNull();
   });
 
   it('finishes when the row delete never answers', async () => {

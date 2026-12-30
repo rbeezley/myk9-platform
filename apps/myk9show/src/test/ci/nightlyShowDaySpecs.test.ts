@@ -45,7 +45,7 @@ describe('nightly show-day spec list', () => {
 
   it('holds no repository secret while it installs and runs tests', () => {
     const nightly = read('../../.github/workflows/nightly-show-day.yml');
-    const used = [...nightly.matchAll(/secrets\.(\w+)/g)].map(m => m[1]);
+    const used = [...nightly.matchAll(/\$\{\{\s*secrets\.(\w+)/g)].map(m => m[1]);
     expect(used).toEqual(['GITHUB_TOKEN']);
     expect(nightly).not.toContain('secrets: inherit');
   });

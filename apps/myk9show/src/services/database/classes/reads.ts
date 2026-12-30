@@ -167,7 +167,8 @@ const CLASS_COLUMN_SELECT = `id,
       reopened_after_closeout_at,
       revised_expected_start,
       judge_signed_off_at,
-      ring`;
+      ring,
+      judging_seconds_per_dog`;
 
 /** The granted columns, for the contract test that pins them against the SQL allowlist. */
 export const CLASS_COLUMNS = CLASS_COLUMN_SELECT.split(',').map(column => column.trim());
@@ -201,8 +202,7 @@ export const CLASS_AUTHENTICATED_COLUMN_SELECT = `${CLASS_COLUMN_SELECT},
       ring_phase_time,
       status_before_close,
       scores_on_paper,
-      time_limit_set_at,
-      judging_seconds_per_dog`;
+      time_limit_set_at`;
 
 /** Pinned by the contract test against the SQL grant. */
 export const CLASS_AUTHENTICATED_COLUMNS = CLASS_AUTHENTICATED_COLUMN_SELECT.split(',').map(
@@ -215,24 +215,12 @@ export const CLASS_AUTHENTICATED_COLUMNS = CLASS_AUTHENTICATED_COLUMN_SELECT.spl
  */
 export const CLASS_OFFICIAL_ONLY_COLUMNS = ['num_hides'] as const;
 
-/**
- * The columns a fallback reader asks for, so an empty replica answers a signed-in user with what
- * the replica would have held (MYK9-3769). Typed as the public list: a union of the two collapses
- * the row type to `ParserError`, and the mappers read the extra columns only when they are there.
- */
-async function fallbackClassColumns(): Promise<typeof CLASS_COLUMN_SELECT> {
-  return (await hasAuthenticatedSession())
-    ? (CLASS_AUTHENTICATED_COLUMN_SELECT as string as typeof CLASS_COLUMN_SELECT)
-    : CLASS_COLUMN_SELECT;
-}
-
 async function postgrestGetAllClasses() {
-  const columns = await fallbackClassColumns();
   const { data, error } = await supabase
     .from('classes')
     .select(
       `
-      ${columns},
+      ${CLASS_COLUMN_SELECT},
       trial:trials (
         id,
         name,
@@ -261,14 +249,17 @@ async function postgrestGetAllClasses() {
 async function postgrestGetClassById(
   id: string
 ): Promise<ReadResult<Record<string, unknown> | null>> {
+  const {
+    data: { session },
+  } = await supabase.auth.getSession();
+
   const { data, error } =
-    // The same test the other fallbacks use, so all three agree on who is signed in.
-    (await hasAuthenticatedSession())
+    session?.user && !session.user.is_anonymous
       ? await supabase
           .from('classes')
           .select(
             `
-          ${CLASS_AUTHENTICATED_COLUMN_SELECT as string as typeof CLASS_COLUMN_SELECT},
+          ${CLASS_COLUMN_SELECT},
           trial:trials (
             id,
             name,
@@ -312,12 +303,11 @@ async function postgrestGetClassById(
 }
 
 async function postgrestGetClassesByTrialId(trialId: string) {
-  const columns = await fallbackClassColumns();
   const { data, error } = await supabase
     .from('classes')
     .select(
       `
-      ${columns},
+      ${CLASS_COLUMN_SELECT},
       judge_assignments!judge_assignments_class_id_fkey (
         id,
         person_id,

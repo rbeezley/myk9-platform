@@ -5,10 +5,10 @@
 -- event's length. So the per-dog time gets its own column, in seconds. Null means "no time of its
 -- own" (AKC Scent Work then uses AKC's figure for the level).
 --
--- Ordinary schedule information, read like estimated_duration by signed-in users; it is not a
--- staff secret. Public pages do not show it, so anon gets no grant. Both allowlists are restated
--- whole, as every change is: authenticated = the 20261220215700 list plus the new column; anon
--- is unchanged.
+-- Ordinary schedule information, readable by everyone like estimated_duration; it is not a
+-- secret. anon reads it too so every class reader, signed in or not, asks for one column set:
+-- a saved time cannot go missing because a reader guessed wrong about the session. Both
+-- allowlists are restated whole, as every change is: the 20261220215700 lists plus the column.
 
 ALTER TABLE public.classes
   ADD COLUMN judging_seconds_per_dog integer
@@ -37,7 +37,7 @@ GRANT SELECT (
   judging_seconds_per_dog
 ) ON public.classes TO authenticated;
 
--- anon's list, restated unchanged.
+-- anon's list, the same way.
 GRANT SELECT (
   id, trial_id, name, description, level, element, section, competition_type,
   entry_fee, max_entries, allow_waitlist, max_dogs_per_handler,
@@ -50,7 +50,8 @@ GRANT SELECT (
   timer_mode, distraction_count, is_results_reviewed,
   time_limit_area2_seconds, time_limit_area3_seconds, display_order,
   results_released_by, version, status_source, reopened_after_closeout_at,
-  revised_expected_start, judge_signed_off_at, ring
+  revised_expected_start, judge_signed_off_at, ring,
+  judging_seconds_per_dog
 ) ON public.classes TO anon;
 
 -- The cold-device class bundle returns exactly the authenticated class select

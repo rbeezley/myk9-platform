@@ -66,7 +66,8 @@ const HARNESS_CLASS_COLUMN_SELECT = `id,
       reopened_after_closeout_at,
       revised_expected_start,
       judge_signed_off_at,
-      ring`;
+      ring,
+      judging_seconds_per_dog`;
 
 export const LOAD_CLASS_AUTHENTICATED_COLUMN_SELECT = `${HARNESS_CLASS_COLUMN_SELECT},
       has_blank,
@@ -78,5 +79,4 @@ export const LOAD_CLASS_AUTHENTICATED_COLUMN_SELECT = `${HARNESS_CLASS_COLUMN_SE
       ring_phase_time,
       status_before_close,
       scores_on_paper,
-      time_limit_set_at,
-      judging_seconds_per_dog`;
+      time_limit_set_at`;

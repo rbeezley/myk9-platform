@@ -73,13 +73,15 @@ export const EXCLUDED_ENTRY_STATUSES: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * A wait-list spot offered and not paid for, open or expired (MYK9-3733). It is
- * not a dog of the class yet: the judge's list leaves it out and the class does not wait for it.
- * Recording the payment moves it to `confirmed`. The server's class rollup spells the same words.
+ * Holding or waiting for a wait-list spot, not yet in the class (MYK9-3733, MYK9-3748): an offer
+ * not paid for, open or expired, or a wait-listed entry nobody has accepted. The judge's list
+ * leaves it out and the class does not wait for it. Accepting it moves it to `confirmed`. The
+ * server's class rollup spells the same words.
  */
-export const UNPAID_OFFER_STATUSES: ReadonlySet<string> = new Set([
+export const NOT_YET_IN_CLASS_STATUSES: ReadonlySet<string> = new Set([
   'pending-payment',
   'promotion-expired',
+  'waitlisted',
 ]);
 
 /**

@@ -80,7 +80,7 @@ describe('server rules that treat excused as accounted-for also cover disqualifi
     // Redefined by MYK9-1230 (manual classes are placed), then MYK9-2770, which reads the one SQL
     // statement of "accounted for" (private.entry_is_accounted, whose set names disqualified).
     // MYK9-3341 writes that helper's body inline here, so it is not called once per row.
-    expect(fn.file).toBe('20261229184500_myk9_3733_unpaid_offer_not_expected.sql');
+    expect(fn.file).toBe('20261230063700_myk9_3748_waitlisted_not_expected.sql');
     expect(fn.body).toMatch(
       /lower\(btrim\(coalesce\(result_status, ''\)\)\)\s+IN \('absent', 'excused', 'disqualified', 'withdrawn'\)/
     );
@@ -96,7 +96,7 @@ describe('server rules that treat excused as accounted-for also cover disqualifi
 
   it('handle_entry_scoring_state_change does not reopen a class for a DQ', () => {
     const fn = definitions.get('handle_entry_scoring_state_change')!;
-    expect(fn.file).toBe('20261229184500_myk9_3733_unpaid_offer_not_expected.sql');
+    expect(fn.file).toBe('20261230063700_myk9_3748_waitlisted_not_expected.sql');
     // Reopens only on accounted -> owed a run, by the shared rule (MYK9-2770).
     expect(fn.body).toContain('AND private.entry_is_accounted(OLD.is_scored, OLD.result_status)');
     expect(fn.body).toContain(

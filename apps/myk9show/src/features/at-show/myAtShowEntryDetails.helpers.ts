@@ -13,7 +13,7 @@ import { formatRingLabel } from '@/utils/ringLabel';
 import type { CheckInStatus } from '@myk9/core';
 import {
   isAwaitingApproval,
-  isUnpaidOffer,
+  isNotYetInClass,
   isExpectedEntry,
   isNonRunningEntry,
   isPulledEntry,
@@ -316,7 +316,7 @@ export function buildMyAtShowEntryDetails(
       ...(!pulled && !entry.isScored && isSettledEntry(entry) ? { isSettled: true } : {}),
       ...(isAwaitingApproval(entry) ? { awaitingApproval: true } : {}),
       // An unpaid offer (MYK9-3733) still reads as awaiting approval to its exhibitor.
-      ...((!isExpectedEntry(entry) && !isUnpaidOffer(entry)) || isNonRunningEntry(entry)
+      ...((!isExpectedEntry(entry) && !isNotYetInClass(entry)) || isNonRunningEntry(entry)
         ? { notRunning: true }
         : {}),
       resultStatus: hasVisibleResult ? status : null,

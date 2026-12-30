@@ -199,14 +199,18 @@ describe('entry accounting — one rule across the whole status grid (MYK9-645)'
     expect(isAwaitingApproval({ entryStatus: '' })).toBe(false);
   });
 
-  // MYK9-3733 (owner, 2026-12-29): an unpaid wait-list offer is left off until it is paid, so
+  // MYK9-3733, MYK9-3748: an unpaid offer or wait-listed entry is left off until accepted, so
   // unlike other Pending rows it is not counted. It still reads as awaiting approval.
-  it('does not count an unpaid wait-list offer, open or expired', () => {
-    const offers = ['pending-payment', 'promotion-expired'].map(
+  it('does not count an unpaid offer or a wait-listed entry', () => {
+    const offers = ['pending-payment', 'promotion-expired', 'waitlisted'].map(
       (entryStatus, index) =>
         ({ id: `o${index}`, entryStatus }) as EntryAccountingFields & { id: string }
     );
-    expect(Object.values(classifyEntries(offers))).toEqual(['not_running', 'not_running']);
+    expect(Object.values(classifyEntries(offers))).toEqual([
+      'not_running',
+      'not_running',
+      'not_running',
+    ]);
     expect(countEntryAccounting(offers).expected).toBe(0);
     expect(offers.filter(isAwaitingApproval)).toEqual(offers);
     expect(offers.filter(isRunnableEntry)).toEqual([]);

@@ -466,6 +466,7 @@ describe('usePaperScoring', () => {
     };
     table.currentRow.mockReturnValueOnce({ check_in_status: 'pulled' });
     const { result } = renderHook(() => usePaperScoring(entries, 'user-1'));
+    act(() => result.current.openScore('e1', scoreStamp({} as never), 1));
 
     let outcome: { stayedPulled: boolean } | undefined;
     await act(async () => {

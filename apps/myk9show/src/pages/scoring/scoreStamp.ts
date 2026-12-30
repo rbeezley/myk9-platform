@@ -15,6 +15,15 @@ export class ScoreChangedError extends ScoreRefusedError {
   }
 }
 
+/** How pulled a dog is: 0 not, 1 flagged at check-in, 2 scratched or withdrawn (MYK9-3786). */
+export function pullLevel(
+  checkInStatus: string | null | undefined,
+  entryStatus: string | null | undefined
+): 0 | 1 | 2 {
+  if (entryStatus === 'scratched' || entryStatus === 'withdrawn') return 2;
+  return checkInStatus === 'pulled' ? 1 : 0;
+}
+
 /** MYK9-3786: the dog was pulled or withdrawn while its form was open. */
 export class PulledSinceOpenError extends ScoreRefusedError {
   constructor() {

@@ -17,7 +17,7 @@ interface SequentialViewProps {
   onSave: (result: PaperResult, timeDigits: string, faults: number, reason?: string) => void;
   onSaveAndNext: (result: PaperResult, timeDigits: string, faults: number, reason?: string) => void;
   onClearResult?: (() => void | Promise<boolean>) | undefined;
-  onFormOpen?: ((entryId: string, stamp: string | undefined, pulled?: boolean) => void) | undefined;
+  onFormOpen?: ((entryId: string, stamp: string | undefined, pulled?: number) => void) | undefined;
   onFormClose?: (() => void) | undefined;
   isSaving: boolean;
   timeRule?: DeskTimeRule | undefined;

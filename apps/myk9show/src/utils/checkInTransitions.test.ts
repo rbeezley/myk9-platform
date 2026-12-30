@@ -73,8 +73,23 @@ describe('checkInTransitions', () => {
 
     transitionToCompleted('entry-1');
 
-    expect(update).toHaveBeenCalledExactlyOnceWith('entry-1', expect.any(Function));
+    expect(update).toHaveBeenCalledExactlyOnceWith(
+      'entry-1',
+      expect.any(Function),
+      expect.any(Function)
+    );
     expect(update.mock.calls[0]?.[1](row as never)).toEqual(expected);
+  });
+
+  // MYK9-3786: a pull that lands between the read and the write is not overwritten.
+  it('reads the row again when it changed while completing', async () => {
+    const update = vi.mocked(replicatedEntriesTable.updateEntryWith);
+    update.mockRejectedValueOnce(new Error('Entry entry-1 changed while it was being saved'));
+
+    transitionToCompleted('entry-1');
+
+    await vi.waitFor(() => expect(update).toHaveBeenCalledTimes(2));
+    expect(update).toHaveBeenLastCalledWith('entry-1', expect.any(Function), expect.any(Function));
   });
 
   // MYK9-1762: leaving the sheet without a score puts the dog back.

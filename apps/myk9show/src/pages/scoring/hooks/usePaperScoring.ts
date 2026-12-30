@@ -7,8 +7,7 @@ import {
 } from '@/services/replication/scoreResetFields';
 import type { ReplicatedEntry } from '@/services/replication/ReplicatedEntriesTable';
 import { paperSaveDetail } from '../paperScoreDetail';
-import { PulledSinceOpenError, ScoreChangedError, scoreStamp } from '../scoreStamp';
-import { isRibbonHeld } from '@/features/placements/placementRule';
+import { PulledSinceOpenError, ScoreChangedError, pullLevel, scoreStamp } from '../scoreStamp';
 import type { ScoringEntry } from '../types';
 import {
   digitsToSeconds,
@@ -102,15 +101,14 @@ export function usePaperScoring(
     setRequestedEntryId(onScreenEntryId);
   }
 
-  // The stored score each dog's open form loaded (MYK9-3761), and whether it showed the dog
-  // as pulled (MYK9-3786).
+  // The stored score each dog's open form loaded (MYK9-3761), and how pulled it showed the
+  // dog (MYK9-3786).
   const openedScores = useRef(new Map<string, string>());
-  const openedPulled = useRef(new Set<string>());
-  const openScore = useCallback((entryId: string, stamp: string | undefined, pulled = false) => {
+  const openedPulls = useRef(new Map<string, number>());
+  const openScore = useCallback((entryId: string, stamp: string | undefined, pulled = 0) => {
     if (stamp === undefined) openedScores.current.delete(entryId);
     else openedScores.current.set(entryId, stamp);
-    if (pulled) openedPulled.current.add(entryId);
-    else openedPulled.current.delete(entryId);
+    openedPulls.current.set(entryId, pulled);
   }, []);
 
   /**
@@ -135,11 +133,11 @@ export function usePaperScoring(
         stored => {
           if (opened === undefined) return;
           if (!stored || scoreStamp(stored) !== opened) throw new ScoreChangedError();
-          const pulledNow = isRibbonHeld(
+          const pulledNow = pullLevel(
             stored.checkInStatus ?? stored.check_in_status,
             stored.entryStatus ?? stored.entry_status
           );
-          if (refuseNewPull && pulledNow && !openedPulled.current.has(entryId)) {
+          if (refuseNewPull && pulledNow > (openedPulls.current.get(entryId) ?? 0)) {
             throw new PulledSinceOpenError();
           }
         }

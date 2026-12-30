@@ -430,9 +430,25 @@ describe('PaperScoresheetPage — the selected dog leaves the class', () => {
     expect(replica.updateEntry).not.toHaveBeenCalled();
   });
 
+  it('refuses when a flagged pull became a secretary Pull after the form opened (MYK9-3786)', async () => {
+    replica.rows = [
+      { ...dog('e2', 'Cooper', 2), scoreStamp: scoreStamp({} as never), pullLevel: 1 },
+    ];
+    renderPage();
+    await screen.findByRole('button', { name: /^Q$/ });
+    replica.stored.set('e2', { id: 'e2', check_in_status: 'pulled', entryStatus: 'scratched' });
+
+    await saveOnScreen();
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('It was pulled after this form');
+    expect(replica.updateEntry).not.toHaveBeenCalled();
+  });
+
   it('says a dog that was already pulled stays pulled when its score saves (MYK9-3786)', async () => {
     const success = vi.spyOn(toast, 'success');
-    replica.rows = [{ ...dog('e2', 'Cooper', 2), ribbonHeld: true }];
+    replica.rows = [
+      { ...dog('e2', 'Cooper', 2), scoreStamp: scoreStamp({} as never), pullLevel: 1 },
+    ];
     replica.stored.set('e2', { id: 'e2', check_in_status: 'pulled' });
     renderPage();
     expect((await screen.findAllByText('0 of 1 scored'))[0]).toBeInTheDocument();

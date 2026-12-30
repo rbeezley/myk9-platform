@@ -16,8 +16,9 @@
 --   J. "Payment Due" never takes a key;
 --   K. a refund with no key still records every time (unchanged);
 --   L. no client role reads or writes the key table, and RLS is on;
---   M. the core locks the key before reading it (two forms, or a payment and a refund, sent at
---      once with one key would otherwise each take only their own form's lock).
+--   M. the core locks the KEY (not the form) before reading it. Two forms, or a payment and a
+--      refund, sent at once with one key would otherwise each take only their own form's lock.
+--      The two-session proof is scripts/qa/refund-key-concurrency.sh; this is its static half.
 --
 -- Run with psql -X -v ON_ERROR_STOP=1 against a migrated database; fixtures roll back.
 
@@ -221,7 +222,7 @@ INSERT INTO t3772 SELECT 'L2 RLS is on for the key table',
 
 -- M. The lock is taken before the key tables are read (source order in the installed body).
 INSERT INTO t3772 SELECT 'M the core locks the key before reading it',
-  (SELECT (strpos(src, 'pg_advisory_xact_lock') > 0
+  (SELECT (strpos(src, 'pg_advisory_xact_lock(pg_catalog.hashtextextended(''myk9.client_payment_id:'' || p_client_payment_id::text') > 0
            AND strpos(src, 'pg_advisory_xact_lock') < strpos(src, 'FROM public.show_payments sp')
            AND strpos(src, 'pg_advisory_xact_lock') < strpos(src, 'FROM private.enrollment_refund_keys'))::text
      FROM (SELECT p.prosrc AS src FROM pg_proc p

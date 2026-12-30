@@ -519,4 +519,15 @@ else
     bash "$REPO_ROOT/scripts/qa/cart-totals-concurrency.sh"
 fi
 
+# MYK9-3772: two sessions sending one retry key for two entry forms at once; the key lock
+# makes the second wait and be refused, so the money is recorded once. Same gating as above.
+if [ "$FILTERED" = "1" ]; then
+  echo "SKIP: refund-key concurrency harness (named test files only)"
+elif [ "${MYK9_SKIP_HARD_DELETE_CONCURRENCY:-0}" = "1" ]; then
+  echo "SKIP: local refund-key concurrency harness (source-contract test mode)"
+else
+  MYK9_BEHAVIORAL_SQL_DATABASE_URL="$DATABASE_URL" \
+    bash "$REPO_ROOT/scripts/qa/refund-key-concurrency.sh"
+fi
+
 echo "BEHAVIORAL SQL TESTS PASSED (${#TEST_FILES[@]} files)"

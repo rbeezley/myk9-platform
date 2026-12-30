@@ -578,6 +578,9 @@ describe('behavioral SQL test harness', () => {
     expect(result.stdout).toContain(
       'SKIP: cart-totals concurrency harness (named test files only)'
     );
+    expect(result.stdout).toContain(
+      'SKIP: refund-key concurrency harness (named test files only)'
+    );
   });
 
   it.each([

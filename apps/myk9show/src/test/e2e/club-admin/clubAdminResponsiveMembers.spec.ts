@@ -88,6 +88,24 @@ test.describe('Club-admin responsive Members', () => {
       await page.getByRole('menuitem', { name: 'Add member', exact: true }).click();
       await expect(page.getByRole('dialog', { name: 'Add Member' })).toBeVisible();
       await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+
+      // MYK9-3741: a current secretary is found and labelled, not reported as missing.
+      await page.getByRole('button', { name: 'Add', exact: true }).click();
+      await page.getByRole('menuitem', { name: 'Appoint show secretary' }).click();
+      const appoint = page.getByRole('dialog', { name: 'Appoint show secretary' });
+      await appoint.getByLabel('Person').fill('Jordan Ellis');
+      const appointedRow = appoint.getByRole('button', { name: /Already a show secretary/ });
+      await expect(appointedRow).toBeDisabled();
+      await expect(appoint.getByRole('button', { name: 'Appoint', exact: true })).toBeDisabled();
+      await testInfo.attach('appoint-current-secretary', {
+        body: await page.screenshot({ path: testInfo.outputPath('appoint-existing.png') }),
+        contentType: 'image/png',
+      });
+      await appoint.getByLabel('Person').fill('zzzz-no-such-person');
+      await expect(appoint.getByText(/No people found\. Check the email/)).toBeVisible();
+      await page.screenshot({ path: testInfo.outputPath('appoint-none.png') });
+      await appoint.getByRole('button', { name: 'Cancel', exact: true }).click();
+
       await table.evaluate(el => {
         el.parentElement!.scrollLeft = 0;
       });

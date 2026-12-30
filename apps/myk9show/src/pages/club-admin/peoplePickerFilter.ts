@@ -48,6 +48,20 @@ export function comparePeopleLastFirst(
   );
 }
 
+/** Whether a search (any case) names this person by name, email or phone. */
+export function personMatches(search: string, p: PeoplePickerCandidate): boolean {
+  const query = search.trim().toLowerCase();
+  // A phone matches on its digits, so "555-0142" finds "(555) 0142", but only from three digits
+  // on: two typed digits would match half the directory.
+  const queryDigits = digitsOf(query);
+  return (
+    `${p.firstName} ${p.lastName}`.toLowerCase().includes(query) ||
+    `${p.lastName}, ${p.firstName}`.toLowerCase().includes(query) ||
+    !!p.email?.toLowerCase().includes(query) ||
+    (queryDigits.length >= 3 && digitsOf(p.phone ?? '').includes(queryDigits))
+  );
+}
+
 export interface PeoplePickerResult<T> {
   /** The people to list, already capped. Empty until a search is long enough. */
   people: T[];
@@ -67,18 +81,7 @@ export function filterPeoplePicker<T extends PeoplePickerCandidate>(
     return { people: [], hint: PEOPLE_PICKER_PROMPT };
   }
 
-  // A phone matches on its digits, so "555-0142" finds "(555) 0142", but only from three digits
-  // on: two typed digits would match half the directory.
-  const queryDigits = digitsOf(query);
-  const matches = candidates
-    .filter(
-      p =>
-        `${p.firstName} ${p.lastName}`.toLowerCase().includes(query) ||
-        `${p.lastName}, ${p.firstName}`.toLowerCase().includes(query) ||
-        p.email?.toLowerCase().includes(query) ||
-        (queryDigits.length >= 3 && digitsOf(p.phone ?? '').includes(queryDigits))
-    )
-    .sort(comparePeopleLastFirst);
+  const matches = candidates.filter(p => personMatches(query, p)).sort(comparePeopleLastFirst);
   if (matches.length === 0) return { people: [], hint: PEOPLE_PICKER_NO_MATCHES };
 
   const hint =

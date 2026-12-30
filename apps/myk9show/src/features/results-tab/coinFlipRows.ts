@@ -9,6 +9,7 @@
  * nationals or faults otherwise, then time), so a group sent to `set_class_tie_order` is the
  * server's own tie group and not a partial one (MK016).
  */
+import { rankClass, type PlacementOptions } from '@/features/placements/placementRule';
 import type { ResultsClassRow, ResultsEntryRow } from './buildResultsClassRows';
 
 /** One dog in a tie group. */
@@ -73,32 +74,32 @@ function toTieEntry(entry: ResultsEntryRow): ClassTieEntry {
 }
 
 /**
- * The place a group's dogs share by score: one more than the eligible dogs strictly ahead of them.
- * Needed when a dog of the tie has its ribbon held (MYK9-3790) and so carries no placement.
+ * Each dog's place by the shared placement rule, held ribbons ignored: a tie is for the place it
+ * ran to even when one of its dogs is pulled and carries no stored placement (MYK9-3790).
  */
-function competitionRank(
-  entries: readonly ResultsEntryRow[],
-  member: ResultsEntryRow,
-  isNationals: boolean
-): number {
-  const ahead = entries.filter(other => {
-    if (!isRankEligible(other)) return false;
-    const score = isNationals
-      ? (member.pointsEarned ?? 0) - (other.pointsEarned ?? 0)
-      : (other.faults ?? 0) - (member.faults ?? 0);
-    if (score !== 0) return score < 0;
-    if (member.timeSeconds === null || !other.timeSeconds) return false;
-    return other.timeSeconds < member.timeSeconds;
-  });
-  return ahead.length + 1;
+function ranToPlaces(entries: readonly ResultsEntryRow[], options: PlacementOptions) {
+  return rankClass(
+    entries.map(entry => ({
+      id: entry.entryId,
+      status: entry.qualified ? 'qualified' : null,
+      scored: entry.scored,
+      faults: entry.faults,
+      points: entry.pointsEarned,
+      time: entry.timeSeconds,
+      tiebreak: entry.placementTiebreak,
+    })),
+    options
+  );
 }
 
 /** Groups the matching rank-eligible entries on the key the show ranks by, finishing order first. */
 function groupTies(
   entries: readonly ResultsEntryRow[],
-  isNationals: boolean,
+  options: PlacementOptions,
   recorded: boolean
 ): ClassTieGroup[] {
+  const { isNationals } = options;
+  const places = ranToPlaces(entries, options);
   const byKey = new Map<string, ResultsEntryRow[]>();
   for (const entry of entries) {
     const matches = recorded ? isRecorded(entry) : entry.placementTie === 'unresolved';
@@ -113,14 +114,11 @@ function groupTies(
   for (const members of byKey.values()) {
     // A recorded order is one tie of at least two dogs; anything less is a stale lone value.
     if (recorded && members.length < 2) continue;
-    const placements = members
-      .map(entry => entry.placement)
+    const ranToPlace = members
+      .map(entry => places.get(entry.entryId)?.placement ?? null)
       .filter((place): place is number => place !== null);
     groups.push({
-      rank:
-        placements.length === members.length
-          ? Math.min(...placements)
-          : competitionRank(entries, members[0]!, isNationals),
+      rank: ranToPlace.length > 0 ? Math.min(...ranToPlace) : 0,
       byPoints: isNationals,
       recorded,
       entries: members
@@ -138,17 +136,19 @@ function groupTies(
 /**
  * The class's ribbon ties, in finishing order: the unresolved ones awaiting a flip, then the ones
  * whose flip is already recorded (so a wrong winner can be corrected). A group's rank is the place
- * its dogs share (the best placement any of them currently holds). A tie below 4th is `shared`,
+ * its dogs share (the best place any of them ran to). A tie below 4th is `shared`,
  * never `unresolved`, and carries no recorded order, so it is never offered.
  */
 export function deriveClassTies(
   entries: readonly ResultsEntryRow[],
-  isNationals: boolean | null
+  isNationals: boolean | null,
+  timed: boolean
 ): ClassTieGroup[] {
   // Until the show row says which key it ranks by, no group is offered rather than a group on the
   // wrong key.
   if (isNationals === null) return [];
-  return [...groupTies(entries, isNationals, false), ...groupTies(entries, isNationals, true)].sort(
+  const options = { isNationals, timed };
+  return [...groupTies(entries, options, false), ...groupTies(entries, options, true)].sort(
     (a, b) => a.rank - b.rank
   );
 }

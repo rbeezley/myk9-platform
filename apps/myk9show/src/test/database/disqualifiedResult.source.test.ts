@@ -127,9 +127,9 @@ describe('server rules that treat excused as accounted-for also cover disqualifi
     const ranker = definitions.get('recalculate_class_placements')!;
     expect(ranker.body).toContain("e2.result_status = 'qualified'");
     expect(ranker.body).not.toContain('disqualified');
-    // Not re-created by the DQ migration; the latest definition is the MYK9-2005
-    // time check (after MYK9-1473's coin flip), which keeps the qualified-only filter.
-    expect(ranker.file).toBe('20261114231900_myk9_2005_qualified_needs_a_valid_time.sql');
+    // Not re-created by the DQ migration; the latest definition is the MYK9-3790
+    // held ribbon (after MYK9-2005's time check), which keeps the qualified-only filter.
+    expect(ranker.file).toBe('20261230041700_myk9_3790_hold_ribbon_of_pulled_dog.sql');
   });
 
   it('a DQ blocks dog deletion like any other recorded result', () => {

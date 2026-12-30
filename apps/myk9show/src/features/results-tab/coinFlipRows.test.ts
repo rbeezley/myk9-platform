@@ -36,7 +36,8 @@ describe('deriveClassTies', () => {
         unresolved('b4', { placement: 4, faults: 1, timeSeconds: 50 }),
         dog('c5', { placement: 5, faults: 2 }),
       ],
-      false
+      false,
+      true
     );
     expect(groups.map(group => [group.rank, group.entries.map(e => e.entryId)])).toEqual([
       [1, ['a1', 'a2']],
@@ -57,7 +58,8 @@ describe('deriveClassTies', () => {
         unresolved('a3', { placement: second ?? null }),
         dog('n4', { qualified: false, faults: 0, timeSeconds: 1 }),
       ],
-      false
+      false,
+      true
     );
     expect(groups.map(group => group.rank)).toEqual([2]);
   });
@@ -68,7 +70,8 @@ describe('deriveClassTies', () => {
         unresolved('a1', { placement: 1, pointsEarned: 90 }),
         unresolved('a2', { placement: 2, pointsEarned: 75 }),
       ],
-      false
+      false,
+      true
     );
     expect(groups).toHaveLength(1);
     expect(groups[0]?.entries).toHaveLength(2);
@@ -80,6 +83,7 @@ describe('deriveClassTies', () => {
         unresolved('a1', { placement: 1, pointsEarned: 90, faults: 0 }),
         unresolved('a2', { placement: 2, pointsEarned: 90, faults: 2 }),
       ],
+      true,
       true
     );
     expect(groups).toHaveLength(1);
@@ -94,6 +98,7 @@ describe('deriveClassTies', () => {
         unresolved('b3', { placement: 3, pointsEarned: 80 }),
         unresolved('b4', { placement: 4, pointsEarned: 80 }),
       ],
+      true,
       true
     );
     expect(groups.map(group => group.rank)).toEqual([1, 3]);
@@ -108,7 +113,8 @@ describe('deriveClassTies', () => {
         unresolved('t4', { placement: 4 }),
         unresolved('t5', { placement: 5 }),
       ],
-      false
+      false,
+      true
     );
     expect(groups).toHaveLength(1);
     expect(groups[0]).toMatchObject({ rank: 3 });
@@ -123,7 +129,8 @@ describe('deriveClassTies', () => {
         unresolved('nq', { qualified: false, resultLabel: 'NQ' }),
         unresolved('open', { scored: false }),
       ],
-      false
+      false,
+      true
     );
     expect(groups).toEqual([]);
   });
@@ -135,7 +142,8 @@ describe('deriveClassTies', () => {
         unresolved('a2', { placement: 2, timeSeconds: null }),
         unresolved('b3', { placement: 3, timeSeconds: 0 }),
       ],
-      false
+      false,
+      true
     );
     expect(groups.map(group => group.entries.map(e => e.entryId))).toEqual([['a1', 'a2'], ['b3']]);
   });
@@ -143,7 +151,7 @@ describe('deriveClassTies', () => {
 
 describe('deriveClassTies before the show row is read', () => {
   it('offers no group while the ranking key is unknown', () => {
-    expect(deriveClassTies([unresolved('a1', { placement: 1 })], null)).toEqual([]);
+    expect(deriveClassTies([unresolved('a1', { placement: 1 })], null, true)).toEqual([]);
   });
 });
 
@@ -167,7 +175,7 @@ describe('recorded flips', () => {
     ];
     expect(hasUnresolvedTie(entries)).toBe(false);
     expect(hasRecordedTie(entries)).toBe(true);
-    const groups = deriveClassTies(entries, false);
+    const groups = deriveClassTies(entries, false, true);
     expect(groups).toHaveLength(1);
     expect(groups[0]).toMatchObject({ rank: 1, recorded: true });
     expect(groups[0]?.entries.map(e => e.entryId)).toEqual(['a2', 'a1']);
@@ -181,7 +189,8 @@ describe('recorded flips', () => {
         unresolved('b3', { placement: 3, faults: 1 }),
         unresolved('b4', { placement: 4, faults: 1 }),
       ],
-      false
+      false,
+      true
     );
     expect(groups.map(g => [g.rank, g.recorded])).toEqual([
       [1, true],

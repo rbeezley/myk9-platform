@@ -111,10 +111,9 @@ const keyedCte = rankingBody.slice(
   rankingBody.indexOf('WITH keyed AS ('),
   rankingBody.indexOf('ranked AS (')
 );
-const eligibility = keyedCte.slice(
-  keyedCte.indexOf('coalesce('),
-  keyedCte.indexOf(') AS eligible')
-);
+// The coalesce that closes on `AS eligible`, not the `held` one before it (MYK9-3790).
+const eligibleEnd = keyedCte.indexOf(') AS eligible');
+const eligibility = keyedCte.slice(keyedCte.lastIndexOf('coalesce(', eligibleEnd), eligibleEnd);
 const orderBy = rankingBody.slice(
   rankingBody.indexOf('ORDER BY'),
   rankingBody.indexOf(')', rankingBody.indexOf('k.id ASC'))
@@ -126,7 +125,7 @@ describe('placement ranking — recalculate_class_placements (latest definition)
     // rather than deleting it, and re-check every assertion below against the
     // new body. Silently leaving it behind is how a contract goes vacuous.
     expect(latestRankingMigrationFile).toBe(
-      '20261114231900_myk9_2005_qualified_needs_a_valid_time.sql'
+      '20261230041700_myk9_3790_hold_ribbon_of_pulled_dog.sql'
     );
   });
 
@@ -140,6 +139,14 @@ describe('placement ranking — recalculate_class_placements (latest definition)
     // Ineligible rows get the CASE's implicit NULL, never a ROW_NUMBER().
     expect(rankingBody).toMatch(/CASE WHEN k\.eligible THEN\s+ROW_NUMBER\(\) OVER \(/);
     expect(rankingBody).toContain('PARTITION BY k.eligible');
+  });
+
+  it('gives a pulled or withdrawn dog no placement but keeps it in the order (MYK9-3790)', () => {
+    expect(keyedCte).toContain(
+      "e2.check_in_status = 'pulled' OR e2.entry_status IN ('scratched', 'withdrawn')"
+    );
+    expect(rankingBody).toMatch(/CASE\s+WHEN r\.held THEN NULL/);
+    expect(eligibility).not.toContain('pulled');
   });
 
   it('excludes SOFT-DELETED entries from the ranking', () => {
@@ -205,8 +212,8 @@ describe('placement ranking — recalculate_class_placements (latest definition)
       'WINDOW tie_group AS (PARTITION BY k.eligible, k.points_key, k.faults_key, k.time_key)'
     );
     expect(rankingBody).toMatch(/RANK\(\) OVER \(\s+PARTITION BY k\.eligible/);
-    expect(rankingBody).toContain(
-      'CASE WHEN r.competition_rank <= 4 THEN r.row_place ELSE r.competition_rank END AS placement'
+    expect(rankingBody).toMatch(
+      /WHEN r\.competition_rank <= 4 THEN r\.row_place\s+ELSE r\.competition_rank\s+END AS placement/
     );
     expect(rankingBody).toContain("WHEN r.competition_rank > 4 THEN 'shared'");
     expect(rankingBody).toContain('r.tiebreaks_set < r.tie_size');

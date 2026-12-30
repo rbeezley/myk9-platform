@@ -168,7 +168,8 @@ begin
     raise exception 'FAIL MYK9-3790 reopen: the held dog kept its tie marker';
   end if;
 
-  -- Completed by hand with a dog still to run: no recalculation, the pull alone holds the ribbon.
+  -- Completed by hand with a dog still to run: the class rollup does not rank it,
+  -- so pulling and putting back rank it themselves.
   update public.entries set check_in_status = 'completed', search_time_seconds = 20 where id = v_second;
   update public.entries set check_in_status = 'completed' where id = v_first;
   insert into public.dogs (id, name, call_name, breed)
@@ -177,10 +178,15 @@ begin
     values ('00000000-0000-0000-3139-000000000023', v_class,
             '00000000-0000-0000-3130-000000000002', v_trial, 'confirmed', '3793', 3);
   update public.classes set status = 'completed', status_source = 'manual' where id = v_class;
-  update public.entries set final_placement = 1 where id = v_first;
   update public.entries set check_in_status = 'pulled' where id = v_first;
   if exists (select 1 from public.entries where id = v_first and final_placement is not null) then
     raise exception 'FAIL MYK9-3790 manual class: the pulled dog kept its ribbon';
+  end if;
+  update public.entries set check_in_status = 'completed' where id = v_first;
+  select string_agg(coalesce(final_placement::text, '-'), ',' order by id) into v_places
+    from public.entries where class_id = v_class and is_scored;
+  if v_places is distinct from '1,2' then
+    raise exception 'FAIL MYK9-3790 manual class put back: expected 1,2, got %', v_places;
   end if;
   raise notice 'PASS a held dog stays in its tie and never keeps a ribbon';
 end $$;

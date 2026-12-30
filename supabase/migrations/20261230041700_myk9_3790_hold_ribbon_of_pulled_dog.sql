@@ -182,29 +182,50 @@ COMMENT ON FUNCTION public.clear_flagged_pull(uuid) IS
 REVOKE ALL ON FUNCTION public.clear_flagged_pull(uuid) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.clear_flagged_pull(uuid) TO authenticated;
 
--- A ribbon can also be held where no recalculation runs: a class completed by
--- hand with a dog still to run, or with none expected. So the pull itself takes
--- the placement off. Named to run before trg_zz_entries_unplaced_clears_tie_marker.
-CREATE OR REPLACE FUNCTION private.entries_held_dog_unplaced()
+-- refresh_class_scoring_state does not rank a class the secretary completed by
+-- hand while a dog is still to run, so pulling or putting back a scored dog
+-- ranks it here. The recalculation stays the only writer of placements, in both
+-- directions.
+CREATE OR REPLACE FUNCTION private.entries_rank_on_held_change()
 RETURNS trigger
 LANGUAGE plpgsql
+SECURITY DEFINER
 SET search_path = ''
 AS $$
 BEGIN
-  NEW.final_placement := NULL;
+  -- Only a class that is completed or already shows placements: an unfinished
+  -- class is placed when it completes.
+  IF EXISTS (
+    SELECT 1 FROM public.classes c WHERE c.id = NEW.class_id AND c.status = 'completed'
+  ) OR EXISTS (
+    SELECT 1 FROM public.entries e
+     WHERE e.class_id = NEW.class_id AND e.final_placement IS NOT NULL
+  ) THEN
+    PERFORM public.recalculate_class_placements(
+      ARRAY[NEW.class_id],
+      coalesce((SELECT s.is_nationals
+                  FROM public.classes c
+                  JOIN public.trials t ON t.id = c.trial_id
+                  JOIN public.shows s ON s.id = t.show_id
+                 WHERE c.id = NEW.class_id), false)
+    );
+  END IF;
   RETURN NEW;
 END;
 $$;
 
-REVOKE ALL ON FUNCTION private.entries_held_dog_unplaced() FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION private.entries_rank_on_held_change() FROM PUBLIC, anon, authenticated;
 
-DROP TRIGGER IF EXISTS trg_entries_held_dog_unplaced ON public.entries;
-CREATE TRIGGER trg_entries_held_dog_unplaced
-  BEFORE INSERT OR UPDATE ON public.entries
+DROP TRIGGER IF EXISTS trg_entries_rank_on_held_change ON public.entries;
+CREATE TRIGGER trg_entries_rank_on_held_change
+  AFTER UPDATE OF check_in_status, entry_status ON public.entries
   FOR EACH ROW
-  WHEN (NEW.final_placement IS NOT NULL
-        AND (NEW.check_in_status = 'pulled' OR NEW.entry_status IN ('scratched', 'withdrawn')))
-  EXECUTE FUNCTION private.entries_held_dog_unplaced();
+  WHEN (NEW.is_scored IS TRUE
+        AND NEW.class_id IS NOT NULL
+        AND coalesce(OLD.check_in_status = 'pulled' OR OLD.entry_status IN ('scratched', 'withdrawn'), false)
+            IS DISTINCT FROM
+            coalesce(NEW.check_in_status = 'pulled' OR NEW.entry_status IN ('scratched', 'withdrawn'), false))
+  EXECUTE FUNCTION private.entries_rank_on_held_change();
 
 -- A held dog has no placement and can still be in an unresolved tie: the coin
 -- flip takes every dog of the tie (set_class_tie_order, MK016). Everything else

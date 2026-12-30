@@ -413,6 +413,12 @@ BEGIN
   END IF;
   v_held := pg_temp.placements('00000000-0000-0000-0000-000001045042');
 
+  -- Checked again with the ribbon held, so the recomputes have a stamp to keep.
+  PERFORM pg_temp.act_as('00000000-0000-0000-0000-000000104511');
+  PERFORM public.mark_class_results_verified(
+    '00000000-0000-0000-0000-000001045042',
+    pg_temp.fp('00000000-0000-0000-0000-000001045042'), now());
+
   PERFORM public.recalculate_class_placements(ARRAY['00000000-0000-0000-0000-000001045042'::uuid], false);
   PERFORM public.recalculate_class_placements(ARRAY['00000000-0000-0000-0000-000001045042'::uuid], false);
 
@@ -423,6 +429,9 @@ BEGIN
           IS DISTINCT FROM regexp_replace(v_before, '104523=[^,]*', '') THEN
     RAISE EXCEPTION 'FAIL a recompute over unchanged results rewrote placements: % -> %',
       v_before, pg_temp.placements('00000000-0000-0000-0000-000001045042');
+  END IF;
+  IF NOT pg_temp.verified('00000000-0000-0000-0000-000001045042') THEN
+    RAISE EXCEPTION 'FAIL a recompute with identical results cleared the check';
   END IF;
 
   -- Put back: the ribbon returns. The secretary checks again for the sections below.

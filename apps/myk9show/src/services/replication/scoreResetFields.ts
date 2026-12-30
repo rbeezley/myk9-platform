@@ -48,3 +48,15 @@ export function scoreResetCheckInFields(
   if (status !== 'completed') return {};
   return { checkInStatus: 'checked-in', check_in_status: 'checked-in' };
 }
+
+/**
+ * The check-in columns a saved score writes. A pull always stays (MYK9-2010, MYK9-3786): the
+ * score saves beside it, and the held ribbon waits for Put back (MYK9-3790). Call it inside
+ * `updateEntryWith`, so it reads the row the write is based on.
+ */
+export function scoreSaveCheckInFields(
+  current: Pick<ReplicatedEntry, 'checkInStatus' | 'check_in_status'>
+): Partial<ReplicatedEntry> {
+  if ((current.checkInStatus ?? current.check_in_status) === 'pulled') return {};
+  return { checkInStatus: 'completed', check_in_status: 'completed' };
+}

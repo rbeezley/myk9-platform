@@ -1,5 +1,6 @@
 import { Routes, Route } from 'react-router-dom';
 import { onlineManager } from '@tanstack/react-query';
+import { toast } from 'sonner';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor } from '@/test/utils/testUtils';
 import type { ScoringEntry } from './types';
@@ -406,11 +407,29 @@ describe('PaperScoresheetPage — the selected dog leaves the class', () => {
       expect(replica.updateEntry).not.toHaveBeenCalled();
 
       fireEvent.click(screen.getByRole('button', { name: /^Cancel$/ }));
+      // MYK9-3786: the warning goes with the form it was about.
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
       if (mode === 'split') fireEvent.click(screen.getByText('Cooper'));
       await saveOnScreen();
       await waitFor(() => expect(replica.updateEntry).toHaveBeenCalledTimes(1));
     }
   );
+
+  it('says a pulled dog stayed pulled when its score saves (MYK9-3786)', async () => {
+    const success = vi.spyOn(toast, 'success');
+    replica.rows = [dog('e2', 'Cooper', 2)];
+    replica.stored.set('e2', { id: 'e2', check_in_status: 'pulled' });
+    renderPage();
+    expect((await screen.findAllByText('0 of 1 scored'))[0]).toBeInTheDocument();
+
+    await saveOnScreen();
+
+    await waitFor(() =>
+      expect(success).toHaveBeenCalledWith(
+        'Saved. 102 Cooper is still pulled, so it gets no ribbon.'
+      )
+    );
+  });
 
   it.each(['sequential', 'split'] as const)(
     'an earlier dog arriving mid-entry leaves the opened dog and its unsaved input alone (%s)',

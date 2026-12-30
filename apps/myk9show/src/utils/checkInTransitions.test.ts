@@ -5,12 +5,7 @@ import {
   transitionToCompleted,
   transitionToInRing,
 } from './checkInTransitions';
-import { updateReplicatedCheckInStatus } from '@/services/show-day/checkInStatus';
 import { replicatedEntriesTable } from '@/services/replication';
-
-vi.mock('@/services/show-day/checkInStatus', () => ({
-  updateReplicatedCheckInStatus: vi.fn().mockResolvedValue(undefined),
-}));
 
 vi.mock('@/services/replication', () => ({
   replicatedEntriesTable: { get: vi.fn(), updateEntryWith: vi.fn().mockResolvedValue('m1') },
@@ -18,7 +13,6 @@ vi.mock('@/services/replication', () => ({
 
 describe('checkInTransitions', () => {
   beforeEach(() => {
-    vi.mocked(updateReplicatedCheckInStatus).mockClear();
     vi.mocked(replicatedEntriesTable.get).mockReset();
     vi.mocked(replicatedEntriesTable.updateEntryWith).mockReset().mockResolvedValue('m1');
   });
@@ -63,12 +57,24 @@ describe('checkInTransitions', () => {
     }
   );
 
-  it('moves scored entries to completed through the replicated helper', () => {
+  it.each([
+    [
+      { checkInStatus: 'in-ring' },
+      {
+        checkInStatus: 'completed',
+        check_in_status: 'completed',
+        ring_exit_time: expect.any(String),
+      },
+    ],
+    // MYK9-3786: a rescore never takes a pull off.
+    [{ checkInStatus: 'pulled' }, { ring_exit_time: expect.any(String) }],
+  ])('writes a scored %j as %j', (row, expected) => {
+    const update = buildStartFor(row);
+
     transitionToCompleted('entry-1');
 
-    expect(updateReplicatedCheckInStatus).toHaveBeenCalledWith('entry-1', 'completed', {
-      ring_exit_time: expect.any(String),
-    });
+    expect(update).toHaveBeenCalledExactlyOnceWith('entry-1', expect.any(Function));
+    expect(update.mock.calls[0]?.[1](row as never)).toEqual(expected);
   });
 
   // MYK9-1762: leaving the sheet without a score puts the dog back.

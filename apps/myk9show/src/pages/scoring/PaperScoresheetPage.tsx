@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useRef } from 'react';
+import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { loadDeskTimeRule } from './loadDeskTimeRule';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { AlertCircle } from 'lucide-react';
@@ -68,8 +68,8 @@ export function PaperScoresheetPage() {
   // entry) stays on screen with this note, never the error state.
   const [refreshFailed, setRefreshFailed] = useState(false);
   // A write that failed, named by its dog, so it stays visible whichever dog
-  // is on screen (MYK9-1246).
-  const [saveError, setSaveError] = useState<string | null>(null);
+  // is on screen (MYK9-1246). A refusal is about the open form, and goes with it (MYK9-3786).
+  const [saveError, setSaveError] = useState<{ text: string; refused: boolean } | null>(null);
   const [loadAttempt, setLoadAttempt] = useState(0);
   const retryLoad = () => setLoadAttempt(attempt => attempt + 1);
   // Counts class loads that read successfully. A save-and-next whose refresh
@@ -288,21 +288,35 @@ export function PaperScoresheetPage() {
       const refused = err instanceof ScoreRefusedError;
       if (refused) quietReloadRef.current?.(); // Cancel reopens from this list.
       const next = refused ? err.message : 'Please try again.';
-      setSaveError(`${action} for ${dog}. ${next}`);
+      setSaveError({ text: `${action} for ${dog}. ${next}`, refused });
       return false;
     }
   };
 
-  const trySave = (
+  const trySave = async (
     entryId: string,
     result: PaperResult,
     timeDigits: string,
     faults: number,
     reason?: string
-  ) =>
-    tryWrite(entryId, 'Score not saved', () =>
-      scoring.saveEntry(entryId, result, timeDigits, faults, reason)
+  ) => {
+    let stayedPulled = false;
+    const saved = await tryWrite(entryId, 'Score not saved', async () => {
+      ({ stayedPulled } = await scoring.saveEntry(entryId, result, timeDigits, faults, reason));
+    });
+    if (!saved) return false;
+    const entry = entries.find(e => e.entryId === entryId);
+    toast.success(
+      stayedPulled && entry
+        ? `Saved. ${entry.armband} ${entry.callName} is still pulled, so it gets no ribbon.`
+        : 'Saved'
     );
+    return true;
+  };
+
+  const closeForm = useCallback(() => {
+    setSaveError(current => (current?.refused ? null : current));
+  }, []);
 
   const handleSave = async (
     result: PaperResult,
@@ -313,7 +327,6 @@ export function PaperScoresheetPage() {
     const entryId = onScreenEntryId;
     if (!entryId) return;
     if (!(await trySave(entryId, result, timeDigits, faults, reason))) return;
-    toast.success('Saved');
     await reloadEntries();
   };
 
@@ -326,7 +339,6 @@ export function PaperScoresheetPage() {
     const currentEntryId = onScreenEntryId;
     if (!currentEntryId) return;
     if (!(await trySave(currentEntryId, result, timeDigits, faults, reason))) return;
-    toast.success('Saved');
     const fresh = await reloadEntries();
     if (!fresh) {
       pendingAdvanceRef.current = { from: currentEntryId, afterLoad: freshLoads };
@@ -421,7 +433,7 @@ export function PaperScoresheetPage() {
           className="mx-4 mt-2 flex items-center gap-2 rounded-lg bg-destructive px-3 py-2 text-sm font-medium text-destructive-foreground"
         >
           <AlertCircle className="h-4 w-4 shrink-0" />
-          <span>{saveError}</span>
+          <span>{saveError.text}</span>
           <button type="button" onClick={() => setSaveError(null)} className="ml-auto underline">
             Dismiss
           </button>
@@ -470,6 +482,7 @@ export function PaperScoresheetPage() {
             onSaveAndNext={handleSaveAndNext}
             onClearResult={handleClearResult}
             onFormOpen={scoring.openScore}
+            onFormClose={closeForm}
             isSaving={scoring.isSaving}
             timeRule={timeRule}
             sportType={sportKey}
@@ -486,6 +499,7 @@ export function PaperScoresheetPage() {
             onSaveAndNext={handleSaveAndNext}
             onClearResult={handleClearResult}
             onFormOpen={scoring.openScore}
+            onFormClose={closeForm}
             isSaving={scoring.isSaving}
             timeRule={timeRule}
             sportType={sportKey}

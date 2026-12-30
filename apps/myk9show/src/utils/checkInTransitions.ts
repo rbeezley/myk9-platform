@@ -1,5 +1,5 @@
 import type { CheckInStatus } from '@myk9/core';
-import { updateReplicatedCheckInStatus } from '@/services/show-day/checkInStatus';
+import { scoreSaveCheckInFields } from '@/services/replication/scoreResetFields';
 import { replicatedEntriesTable, type ReplicatedEntry } from '@/services/replication';
 import { logger } from '@/services/LoggingService';
 
@@ -113,12 +113,13 @@ async function runRestore(move: RingMove): Promise<void> {
 
 /**
  * Transition an entry to "completed" status after scoring.
- * Sets check-in status + ring_exit_time.
+ * Sets check-in status + ring_exit_time. A pulled dog stays pulled (MYK9-3786).
  */
 export function transitionToCompleted(entryId: string): void {
-  updateReplicatedCheckInStatus(entryId, 'completed', {
-    ring_exit_time: new Date().toISOString(),
-  }).catch(err =>
-    logger.error('Failed to transition entry to completed', 'scoring', {}, err as Error)
-  );
+  const ring_exit_time = new Date().toISOString();
+  replicatedEntriesTable
+    .updateEntryWith(entryId, row => ({ ring_exit_time, ...scoreSaveCheckInFields(row) }))
+    .catch(err =>
+      logger.error('Failed to transition entry to completed', 'scoring', {}, err as Error)
+    );
 }

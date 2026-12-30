@@ -456,6 +456,32 @@ describe('usePaperScoring', () => {
     );
   });
 
+  // MYK9-3786: a pull always stays; the score saves beside it and the ribbon waits for Put back.
+  it('saves the score of a pulled dog without taking the pull off', async () => {
+    const { replicatedEntriesTable } =
+      await import('@/services/replication/ReplicatedEntriesTable');
+    const table = replicatedEntriesTable as unknown as {
+      currentRow: ReturnType<typeof vi.fn>;
+      updateEntry: ReturnType<typeof vi.fn>;
+    };
+    table.currentRow.mockReturnValueOnce({ check_in_status: 'pulled' });
+    const { result } = renderHook(() => usePaperScoring(entries, 'user-1'));
+
+    let outcome: { stayedPulled: boolean } | undefined;
+    await act(async () => {
+      outcome = await result.current.saveEntry('e1', 'Q', '12345', 0);
+    });
+
+    expect(table.updateEntry).toHaveBeenCalledWith(
+      'e1',
+      expect.objectContaining({ is_scored: true })
+    );
+    const updates = table.updateEntry.mock.calls[0]![1];
+    expect(updates).not.toHaveProperty('check_in_status');
+    expect(updates).not.toHaveProperty('checkInStatus');
+    expect(outcome).toEqual({ stayedPulled: true });
+  });
+
   // MYK9-3761: a paper form only writes over the score it opened.
   describe('a score that changed after the form opened', () => {
     const opened = { result_status: 'qualified', search_time_seconds: 40, total_faults: 0 };

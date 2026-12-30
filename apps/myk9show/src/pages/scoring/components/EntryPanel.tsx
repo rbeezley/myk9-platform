@@ -27,6 +27,8 @@ interface EntryPanelProps {
   onClose: () => void;
   /** Told which stored score this form loaded, once, as it opens. */
   onFormOpen?: ((entryId: string, stamp: string | undefined) => void) | undefined;
+  /** Told when this form is closed or replaced. */
+  onFormClose?: (() => void) | undefined;
   /** False when no other dog is left to score, so Save & Next would do nothing. Defaults to true. */
   hasNext?: boolean | undefined;
   isSaving: boolean;
@@ -86,6 +88,7 @@ export function EntryPanel({
   onClearResult,
   onClose,
   onFormOpen,
+  onFormClose,
   hasNext = true,
   isSaving,
   timeRule,
@@ -105,6 +108,8 @@ export function EntryPanel({
     () => onFormOpen?.(opened.entryId, opened.scoreStamp),
     [onFormOpen, opened.entryId, opened.scoreStamp]
   );
+
+  useEffect(() => () => onFormClose?.(), [onFormClose]);
 
   const handleResultClick = (result: PaperResult) => {
     if (result !== selectedResult) setReason('');

@@ -3,6 +3,7 @@ import { replicatedEntriesTable } from '@/services/replication/ReplicatedEntries
 import {
   SCORE_DETAIL_CLEAR_FIELDS,
   scoreResetCheckInFields,
+  scoreSaveCheckInFields,
 } from '@/services/replication/scoreResetFields';
 import type { ReplicatedEntry } from '@/services/replication/ReplicatedEntriesTable';
 import { paperSaveDetail } from '../paperScoreDetail';
@@ -63,6 +64,11 @@ export function resolveOnScreenEntryId(
   }
   if (requested === null && mode === 'split') return null;
   return firstScorableEntryId(sorted);
+}
+
+export interface SaveOutcome {
+  /** The dog was pulled, and the save left it pulled (MYK9-3786). */
+  stayedPulled: boolean;
 }
 
 export interface PaperScoringOptions {
@@ -145,36 +151,41 @@ export function usePaperScoring(
       timeDigits: string,
       faults: number,
       reason?: string
-    ) => {
+    ): Promise<SaveOutcome> => {
       const seconds = digitsToSeconds(timeDigits);
       const statusValue = mapQualificationToResultStatus(result);
       const resultReason =
         result === 'NQ' || result === 'EX' || result === 'DQ' ? reason?.trim() || null : null;
       const completedAt = new Date().toISOString();
       setIsSaving(true);
+      let stayedPulled = false;
       try {
-        await writeScore(entryId, current => ({
-          // First, so the paper's own fields below win.
-          ...paperSaveDetail(current, {
-            result,
-            totalSeconds: seconds,
-            isOneArea,
-            areaLimits: timeRule?.areaLimitSeconds,
-          }),
-          result_status: statusValue,
-          resultStatus: statusValue,
-          disqualification_reason: resultReason,
-          search_time_seconds: seconds,
-          searchTimeSeconds: seconds,
-          total_faults: faults,
-          totalFaults: faults,
-          is_scored: true,
-          isScored: true,
-          scoring_completed_at: completedAt,
-          scoringCompletedAt: completedAt,
-          checkInStatus: 'completed',
-          check_in_status: 'completed',
-        }));
+        await writeScore(entryId, current => {
+          const checkIn = scoreSaveCheckInFields(current);
+          stayedPulled = !checkIn.check_in_status;
+          return {
+            // First, so the paper's own fields below win.
+            ...paperSaveDetail(current, {
+              result,
+              totalSeconds: seconds,
+              isOneArea,
+              areaLimits: timeRule?.areaLimitSeconds,
+            }),
+            result_status: statusValue,
+            resultStatus: statusValue,
+            disqualification_reason: resultReason,
+            search_time_seconds: seconds,
+            searchTimeSeconds: seconds,
+            total_faults: faults,
+            totalFaults: faults,
+            is_scored: true,
+            isScored: true,
+            scoring_completed_at: completedAt,
+            scoringCompletedAt: completedAt,
+            ...checkIn,
+          };
+        });
+        return { stayedPulled };
       } finally {
         setIsSaving(false);
       }
@@ -190,9 +201,10 @@ export function usePaperScoring(
       faults: number,
       reason?: string
     ) => {
-      await performSave(entryId, result, timeDigits, faults, reason);
+      const outcome = await performSave(entryId, result, timeDigits, faults, reason);
       // The saved dog stays on screen, showing its result.
       setRequestedEntryId(entryId);
+      return outcome;
     },
     [performSave]
   );

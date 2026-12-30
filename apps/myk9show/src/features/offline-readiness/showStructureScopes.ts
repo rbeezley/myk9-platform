@@ -1,11 +1,13 @@
 import { countCoveredRows, countServerBackedRows } from '@myk9/replication';
 import {
   replicatedClassesTable,
+  replicatedDogRegistrationsTable,
   replicatedJudgeAssignmentsTable,
   replicatedShowsTable,
   replicatedTrialsTable,
 } from '@/services/replication';
 import { readJudgeAssignmentsOrThrow } from '@/services/database/judges/assignmentReads';
+import { getTableOwnership } from '@/services/replication/scopeAccountStamp';
 import type { ScopeReadiness } from './computeOfflineReadiness';
 
 export interface ScopedMeta {
@@ -91,8 +93,8 @@ export async function gatherShowStructureScopes(showId: string): Promise<ShowStr
   };
 }
 
-/** The judge-assignments table (global scope) holds every row the server expects. */
-export function isJudgeAssignmentsTableHydrated(
+/** A table synced whole (global scope) holds every row the server expects. */
+export function isWholeTableHydrated(
   meta: ScopedMeta | null,
   rows: Parameters<typeof countServerBackedRows>[0] | null
 ): boolean {
@@ -101,6 +103,25 @@ export function isJudgeAssignmentsTableHydrated(
     meta?.expectedRemoteRows !== undefined &&
     countServerBackedRows(rows) >= meta.expectedRemoteRows
   );
+}
+
+/**
+ * Every dog registration this account can read is on this device (MYK9-3762):
+ * the paper scoresheet refuses a class offline when it cannot prove a breed.
+ * Another account's copy does not count. A failed device read is not hydrated. The watermark is the newest row's edit
+ * time, not when it was saved, so it never dates the badge.
+ */
+export async function readDogRegistrationsScope(): Promise<ScopeReadiness> {
+  const [meta, rows, ownership] = await Promise.all([
+    replicatedDogRegistrationsTable.getSyncMetadata() as Promise<ScopedMeta | null>,
+    replicatedDogRegistrationsTable.getAllOrThrow().catch(() => null),
+    getTableOwnership(replicatedDogRegistrationsTable),
+  ]);
+  return {
+    label: 'dog registrations',
+    hydrated: ownership === 'owned' && isWholeTableHydrated(meta, rows),
+    lastSyncAt: null,
+  };
 }
 
 export interface ShowStructureCoverage {
@@ -126,6 +147,6 @@ export async function showStructureCoverage(showId: string): Promise<ShowStructu
     show: structure.show.hydrated,
     trials: structure.trials.hydrated,
     classes: structure.classes.hydrated,
-    assignments: isJudgeAssignmentsTableHydrated(assignmentsMeta, assignmentRows),
+    assignments: isWholeTableHydrated(assignmentsMeta, assignmentRows),
   };
 }

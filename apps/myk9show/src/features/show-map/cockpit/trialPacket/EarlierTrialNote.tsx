@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 
+import { markSupersededOffers, type OfferRows } from '@/features/_shared/supersededOffer';
 import { buildClassEntryBreakdowns } from '@/features/entry-operations/classEntryBreakdown';
 import { useShowClassRows } from '@/hooks/queries/useShowClassRows';
 import { getEntriesByShowFromReplication } from '@/services/database/entries';
@@ -40,9 +41,9 @@ export function EarlierTrialNote({
   const counts = useMemo(() => {
     if (!entries.data) return undefined;
     return new Map(
-      [...buildClassEntryBreakdowns(entries.data)].map(
-        ([classId, count]) => [classId, count.entered + count.pending] as const
-      )
+      [
+        ...buildClassEntryBreakdowns(markSupersededOffers(entries.data as unknown as OfferRows)),
+      ].map(([classId, count]) => [classId, count.entered + count.pending] as const)
     );
   }, [entries.data]);
   const earlier = allClasses.data

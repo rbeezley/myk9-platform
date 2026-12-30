@@ -89,3 +89,56 @@ describe('getPendingEntries excludes soft-deleted entries (MYK9-1408)', () => {
     expect(query.eq).toHaveBeenCalledWith('show_id', 'show-1');
   });
 });
+
+describe('getPendingEntries leaves out a replaced expired offer (MYK9-3791)', () => {
+  const EXPIRED_ROW = {
+    ...SUBMITTED_ROW,
+    id: 'entry-old',
+    dog_id: 'dog-1',
+    class_id: 'class-1',
+    entry_status: 'promotion-expired',
+    created_at: '2026-10-20T10:00:00.000Z',
+  };
+
+  function mockReads(siblings: unknown[]) {
+    mockPendingEntriesRead([EXPIRED_ROW]);
+    const pendingQuery = mocks.supabaseFrom();
+    const siblingQuery = {
+      select: vi.fn(() => siblingQuery),
+      in: vi.fn(() => siblingQuery),
+      is: vi.fn(() => siblingQuery),
+      order: vi.fn(() => siblingQuery),
+      range: vi.fn(() => Promise.resolve({ data: siblings, error: null })),
+    };
+    mocks.supabaseFrom.mockReset();
+    mocks.supabaseFrom.mockReturnValueOnce(pendingQuery).mockReturnValueOnce(siblingQuery);
+    return siblingQuery;
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('drops it when the dog holds the class again, whatever the new status', async () => {
+    const siblingQuery = mockReads([
+      {
+        id: 'entry-new',
+        dog_id: 'dog-1',
+        class_id: 'class-1',
+        entry_status: 'confirmed',
+        created_at: '2026-10-21T10:00:00.000Z',
+      },
+    ]);
+
+    await expect(getPendingEntries()).resolves.toEqual([]);
+    expect(siblingQuery.in).toHaveBeenCalledWith('dog_id', ['dog-1']);
+  });
+
+  it('keeps it when nothing has replaced it', async () => {
+    mockReads([]);
+
+    const result = await getPendingEntries();
+
+    expect(result.map(entry => entry.id)).toEqual(['entry-old']);
+  });
+});

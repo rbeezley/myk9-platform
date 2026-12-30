@@ -61,6 +61,8 @@ export interface SecretaryEntry {
   withdrawal_reason_code?: string | null;
   /** MYK9-3567: it was withdrawn or pulled before anyone accepted it (server-stamped). */
   left_before_acceptance?: boolean | null;
+  /** Read-time mark (`markSupersededOffers`), never stored: an expired offer since replaced. */
+  superseded_offer?: true;
   withdrawn_at?: string | null;
   payment_method: string | null;
   refund_amount: number | null;

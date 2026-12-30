@@ -18,6 +18,7 @@ import type {
   EntryStats,
 } from '@/types/entry-management-types';
 import type { SecretaryEntry } from '@/services/database/entries';
+import { EntryStatus } from '@/types/show-registration-types';
 import {
   getEntryPaidAmount,
   mapEntryStatus,
@@ -197,7 +198,8 @@ export function mapSecretaryEntryToEntryManagementEntry(
     movedFromEntryId: entry.moved_from_entry_id ?? null,
     ...(entry.awaiting_registration_number === true && { awaitingRegistrationNumber: true }),
     ...(entry.saved_on_device_only === true && { savedOnDeviceOnly: true }),
-    entryStatus: mapEntryStatus(entry.entry_status),
+    // MYK9-3791: a replaced expired offer is history, not a decision still to make.
+    entryStatus: entry.superseded_offer ? EntryStatus.REJECTED : mapEntryStatus(entry.entry_status),
     rawEntryStatus: entry.entry_status ?? null,
     isScored: entry.is_scored ?? null,
     isInRing: entry.is_in_ring ?? null,

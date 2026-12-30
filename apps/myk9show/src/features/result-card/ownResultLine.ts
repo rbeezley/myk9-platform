@@ -65,7 +65,8 @@ export function formatOwnResultLine(input: OwnResultLineInput): OwnResultLine | 
   });
   const parts = [STATUS_WORDS[status] ?? resultStatusLabel(status)];
   const seconds = input.searchTimeSeconds;
-  if (typeof seconds === 'number' && Number.isFinite(seconds) && seconds >= 0) {
+  // MYK9-3798: a zero is a run with no time (an absent dog), never a time.
+  if (typeof seconds === 'number' && Number.isFinite(seconds) && seconds > 0) {
     parts.push(formatResultTime(seconds));
   }
   if (release.placement != null) {

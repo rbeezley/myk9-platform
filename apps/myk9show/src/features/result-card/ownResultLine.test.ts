@@ -92,6 +92,18 @@ describe('formatOwnResultLine', () => {
 });
 
 describe('formatOwnResultLine: absent and withdrawn', () => {
+  it('prints no time for a run saved with none, such as an absent dog (MYK9-3798)', () => {
+    const line = formatOwnResultLine({
+      resultStatus: 'absent',
+      searchTimeSeconds: 0,
+      finalPlacement: null,
+      resultsReleasedAt: null,
+      judgeSignedOffAt: null,
+      ranCount: null,
+    });
+    expect(line?.text).not.toContain('0:00');
+  });
+
   it('keeps the badge abbreviations so a scored WD never reads as a withdrawn entry', () => {
     expect(
       formatOwnResultLine({

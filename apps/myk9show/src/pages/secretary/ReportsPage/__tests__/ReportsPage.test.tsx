@@ -1290,4 +1290,22 @@ describe('ReportsPage one-trial forms (MYK9-3808)', () => {
     expect(trial()).toHaveTextContent('All Trials');
     expect(screen.getByTestId('report-preview')).toHaveAttribute('data-class-id', 'all');
   });
+
+  const card = (id: string) =>
+    screen.queryAllByTestId('report-card').find(c => c.getAttribute('data-report-id') === id);
+  const open = async (id: string) => {
+    await userEvent.click(within(card(id)!).getAllByRole('button')[0]!);
+  };
+
+  it("keeps the other registries' reports listed after a trial is picked for a form", async () => {
+    mockReportState.trialOneRegistryId = 'UKC';
+    mockReportState.trialTwoRegistryId = 'AKC';
+    render(<ReportsPage />, {
+      initialRoute: '/shows/show-1/reports?report=ukc-nosework-judges-book-element&trialId=trial-1',
+    });
+
+    expect(card('trial-secretary-report')).toBeDefined();
+    await open('trial-secretary-report');
+    expect(screen.getByTestId('report-preview')).toHaveAttribute('data-trial-id', 'trial-2');
+  });
 });

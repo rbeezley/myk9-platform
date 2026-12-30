@@ -57,6 +57,15 @@ describe('resolveTrialChoice (MYK9-3808)', () => {
     }
   );
 
+  it.each([[[]], [[trial('t1', 'AKC')]]])(
+    'offers no All Trials, and nothing to pick, when no trial fits a one-trial form',
+    trials => {
+      expect(
+        resolveTrialChoice(getReportById('asca-scent-detection-trial-report'), trials, 'all')
+      ).toEqual({ trialId: 'all', options: [], offersAll: false });
+    }
+  );
+
   it('keeps an explicit pick, even a trial of another registry', () => {
     const mixed = [trial('t1', 'ASCA'), trial('t2', 'AKC')];
     const choice = resolveTrialChoice(

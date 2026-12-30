@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { ReportDefinition } from '@/lib/reports/types';
 import { reportRequiresOneTrial, resolveTrialChoice, type TrialChoice } from './reportTrialChoice';
-import type { TrialReportOption } from './reportScopedRegistries';
+import { isReportForeignToScope, type TrialReportOption } from './reportScopedRegistries';
 
 /**
  * The page's trial pick. `trialId` is what the report is built for and `pickedTrialId` is what the
@@ -24,6 +24,8 @@ export function useReportTrialPick(
   return {
     trialId,
     pickedTrialId,
+    /** The pick that narrows the report list: a form's trial never hides another registry's. */
+    listTrialId: madeForForm ? 'all' : pickedTrialId,
     pick,
     /** A class chosen under the only trial makes that trial part of the pick. */
     keep: () => {
@@ -32,8 +34,16 @@ export function useReportTrialPick(
       setMadeForForm(true);
     },
     /** Moving to `next`: true when the pick was dropped, so the class goes with it. */
-    leaveFor: (next: ReportDefinition | undefined): boolean => {
-      if (!madeForForm || pickedTrialId === 'all' || reportRequiresOneTrial(next)) return false;
+    leaveFor: (next: ReportDefinition | undefined, trials: TrialReportOption[]): boolean => {
+      if (!madeForForm || pickedTrialId === 'all') return false;
+      // The next one-trial form keeps the pick, unless it is for another registry.
+      if (
+        next &&
+        reportRequiresOneTrial(next) &&
+        !isReportForeignToScope(next.id, trials, pickedTrialId)
+      ) {
+        return false;
+      }
       setPicked('all');
       setMadeForForm(false);
       return true;

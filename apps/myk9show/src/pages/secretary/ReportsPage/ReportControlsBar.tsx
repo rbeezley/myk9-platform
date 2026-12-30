@@ -179,7 +179,11 @@ export function ReportControlsBar({
           <label htmlFor="trial-select" className="text-xs font-medium text-muted-foreground">
             Trial
           </label>
-          <Select value={trialId} onValueChange={onTrialChange}>
+          <Select
+            value={trialId}
+            onValueChange={onTrialChange}
+            disabled={!offersAllTrials && trialChoices.length === 0}
+          >
             <SelectTrigger id="trial-select" className={cn(REPORT_TRIGGER, 'sm:min-w-[160px]')}>
               <SelectValue placeholder={noTrialLabel}>{selectedTrialLabel}</SelectValue>
             </SelectTrigger>

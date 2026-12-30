@@ -194,6 +194,7 @@ export default function ReportsPage() {
     trialPick,
     scopeKind: effectiveScope.kind,
     report,
+    trials: trialOptions,
     clearJudgeDay: judgeDay.clear,
     setReportType,
     setSortOrder,
@@ -350,7 +351,7 @@ export default function ReportsPage() {
         <div ref={reportListRef} className={cn(pane.showing === 'report' && 'hidden lg:block')}>
           <ReportPicker
             reportType={reportType}
-            trialId={trialPick.pickedTrialId}
+            trialId={trialPick.listTrialId}
             trials={trialOptions}
             showPhase={showTimePhase}
             printChips={printChips}

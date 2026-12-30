@@ -1,5 +1,6 @@
 import { getReportById } from '@/lib/reports/reportRegistry';
 import type { ReportDefinition, ReportScope } from '@/lib/reports/types';
+import type { TrialReportOption } from './reportScopedRegistries';
 import type { useReportTrialPick } from './useReportTrialPick';
 
 /** What picking a report, a trial or a class does to the rest of the page's scope. */
@@ -7,6 +8,7 @@ export function reportScopeHandlers({
   trialPick,
   scopeKind,
   report,
+  trials,
   clearJudgeDay,
   setReportType,
   setSortOrder,
@@ -16,6 +18,7 @@ export function reportScopeHandlers({
   trialPick: ReturnType<typeof useReportTrialPick>;
   scopeKind: ReportScope['kind'];
   report: ReportDefinition | undefined;
+  trials: TrialReportOption[];
   clearJudgeDay: () => void;
   setReportType: (value: string) => void;
   setSortOrder: (value: string) => void;
@@ -27,7 +30,7 @@ export function reportScopeHandlers({
       setReportType(value);
       const newReport = getReportById(value);
       setSortOrder(newReport?.defaultSort ?? 'run-order');
-      const dropped = trialPick.leaveFor(newReport);
+      const dropped = trialPick.leaveFor(newReport, trials);
       const unsupported = !newReport?.scopes.includes(scopeKind);
       const keepsTrial = scopeKind === 'class' && newReport?.scopes.includes('trial');
       if (!dropped && unsupported && !keepsTrial) trialPick.pick('all', newReport);

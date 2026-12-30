@@ -44,7 +44,6 @@ export function resolveTrialChoice(
 
   // An unreadable registry never hides a trial.
   const fitting = trials.filter(trial => !isReportForeignToScope(report.id, trials, trial.id));
-  // No trial fits: a deep-linked foreign form, which the page already explains.
   const only = fitting.length === 1 ? fitting[0] : undefined;
   if (only) {
     return {
@@ -53,6 +52,6 @@ export function resolveTrialChoice(
       offersAll: false,
     };
   }
-  if (!requiresOne || fitting.length === 0) return unchanged;
+  if (!requiresOne) return unchanged;
   return { trialId: pickedTrialId, options: fitting, offersAll: false };
 }

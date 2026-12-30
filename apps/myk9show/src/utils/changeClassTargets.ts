@@ -36,7 +36,6 @@ const ENDED_ENTRY_STATUSES: ReadonlySet<string> = new Set([
   'scratched',
   'promotion-expired',
   'not_accepted',
-  'moved',
 ]);
 
 /**

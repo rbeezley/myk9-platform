@@ -57,15 +57,17 @@ describe('useExistingEntries', () => {
 
   it('holds a live class against staff, never an ended one (MYK9-3749)', async () => {
     offline();
-    const ended = ['withdrawn', 'moved', 'not_accepted', 'promotion-expired'];
+    const ended = ['withdrawn', 'not_accepted', 'promotion-expired'];
     vi.mocked(replicatedEntriesTable.getEntriesByShow).mockResolvedValue([
       deviceRow('class-done', { entryStatus: 'completed' }),
+      deviceRow('class-moved', { entryStatus: 'moved' }),
       ...ended.map(entryStatus => deviceRow(`class-${entryStatus}`, { entryStatus })),
     ]);
     const { result } = renderHook(() => useExistingEntries('show-offline'));
     await waitFor(() => {
       expect(result.current.getStaffBlockReason('dog-1', 'class-done')).not.toBeNull();
     });
+    expect(result.current.getStaffBlockReason('dog-1', 'class-moved')).not.toBeNull();
     for (const status of ended) {
       expect(result.current.getStaffBlockReason('dog-1', `class-${status}`)).toBeNull();
     }

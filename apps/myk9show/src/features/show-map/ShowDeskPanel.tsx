@@ -159,8 +159,8 @@ export default function ShowDeskPanel({
     ? tree.nodesById[moveUpAction.nodeId]?.entryDisplay?.dogId
     : undefined;
   const enteredClassIds = useMemo(
-    () => classIdsEnteredByDog(entries, moveUpDogId, moveUpAction?.nodeId.replace(/^entry:/, '')),
-    [entries, moveUpDogId, moveUpAction?.nodeId]
+    () => classIdsEnteredByDog(entries, moveUpDogId),
+    [entries, moveUpDogId]
   );
   const {
     targets: moveUpTargets,

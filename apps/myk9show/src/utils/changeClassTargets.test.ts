@@ -40,7 +40,7 @@ describe('selectChangeClassTargets', () => {
 describe('entryHoldsDogInClass', () => {
   it('mirrors the server index: deleted and ended rows free the class', () => {
     expect(entryHoldsDogInClass({ entry_status: 'confirmed' })).toBe(true);
-    expect(entryHoldsDogInClass({ entryStatus: 'moved' })).toBe(false);
+    expect(entryHoldsDogInClass({ entryStatus: 'moved' })).toBe(true);
     expect(entryHoldsDogInClass({ entry_status: 'not_accepted' })).toBe(false);
     expect(entryHoldsDogInClass({ entry_status: 'promotion-expired' })).toBe(false);
     expect(entryHoldsDogInClass({ entry_status: 'withdrawn' })).toBe(false);

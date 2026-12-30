@@ -1,7 +1,7 @@
--- MYK9-3749 (migration 20261230015300): an entry ended 'promotion-expired',
--- 'not_accepted' or 'moved' no longer blocks a new entry for that dog and class.
--- Staff may add it after any of the three; an exhibitor online only after an
--- offer ran out. Fixtures follow myk9_980_move_up_pending_and_reentry_test.sql.
+-- MYK9-3749 (migration 20261230015300): an entry ended 'promotion-expired' or
+-- 'not_accepted' no longer blocks a new entry for that dog and class; a 'moved'
+-- one still does. Staff may add it after either; an exhibitor online only after
+-- an offer ran out. Fixtures follow myk9_980_move_up_pending_and_reentry_test.sql.
 --
 -- Run with psql -X -v ON_ERROR_STOP=1 after migrations. All fixtures roll back.
 
@@ -147,7 +147,6 @@ SELECT pg_temp.expect('exhibitor may not re-enter a declined entry',
 SELECT pg_temp.expect('exhibitor may not re-enter after a move',
   pg_temp.verdict(3, 'self_service'), 'denied: dog entry in this class was declined or moved');
 SELECT pg_temp.expect('staff may re-enter a declined entry', pg_temp.verdict(2, 'organizer'), 'available');
-SELECT pg_temp.expect('staff may re-enter after a move', pg_temp.verdict(3, 'organizer'), 'available');
 
 -- A stale selection that asks for the wait list is told why, not "class is full".
 RESET ROLE;
@@ -172,51 +171,11 @@ END $$;
 RESET ROLE;
 SET LOCAL ROLE service_role;
 
--- The index: the three dead rows free the class, a live one still does not.
+-- The index: the two dead rows free the class; a moved or live one does not.
 SELECT pg_temp.expect('new entry beside promotion-expired', pg_temp.try_put(11, 1, 1, 'confirmed'), 'ok');
 SELECT pg_temp.expect('new entry beside not_accepted', pg_temp.try_put(12, 1, 2, 'confirmed'), 'ok');
-SELECT pg_temp.expect('new entry beside moved', pg_temp.try_put(13, 1, 3, 'confirmed'), 'ok');
+SELECT pg_temp.expect('a moved row still holds its class', pg_temp.try_put(13, 1, 3, 'confirmed'), 'unique_violation');
 SELECT pg_temp.expect('a second live entry is still refused',
   pg_temp.try_put(14, 1, 4, 'confirmed'), 'unique_violation');
-
--- Dog 02 moves from class 05 to class 06, then on to 07.
-SELECT pg_temp.put(21, 2, 5, 'confirmed');
-RESET ROLE;
-
-SET LOCAL ROLE authenticated;
-SELECT set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000003749021', true);
-SELECT set_config('request.jwt.claims',
-  '{"sub":"00000000-0000-0000-0000-000003749021","role":"authenticated","app_metadata":{}}', true);
-
-CREATE FUNCTION pg_temp.try(statement text) RETURNS text
-LANGUAGE plpgsql AS $$
-BEGIN
-  EXECUTE statement;
-  RETURN 'ok';
-EXCEPTION WHEN invalid_parameter_value THEN
-  RETURN SQLERRM;
-END;
-$$;
-
-SELECT pg_temp.expect('move 05 to 06', pg_temp.try($q$
-  SELECT public.move_up_entry('00000000-0000-0000-0000-000003749621',
-    '00000000-0000-0000-0000-000003749306', '00000000-0000-0000-0000-000003749622')
-$q$), 'ok');
-SELECT pg_temp.expect('changing back to the class it came from points at Move back', pg_temp.try($q$
-  SELECT public.move_up_entry('00000000-0000-0000-0000-000003749622',
-    '00000000-0000-0000-0000-000003749305', '00000000-0000-0000-0000-000003749623')
-$q$), 'This dog was moved here from that class. Use Move back instead.');
-RESET ROLE;
-
--- The dog is entered in class 05 again, so the earlier move cannot be undone.
-SET LOCAL ROLE service_role;
-SELECT pg_temp.expect('new entry in the class the dog left', pg_temp.try_put(24, 2, 5, 'confirmed'), 'ok');
-RESET ROLE;
-
-SET LOCAL ROLE authenticated;
-SELECT pg_temp.expect('move back is refused in plain words', pg_temp.try($q$
-  SELECT public.reverse_move_up_entry('00000000-0000-0000-0000-000003749622')
-$q$), 'This dog has a newer entry in the original class, so it cannot be moved back.');
-RESET ROLE;
 
 ROLLBACK;

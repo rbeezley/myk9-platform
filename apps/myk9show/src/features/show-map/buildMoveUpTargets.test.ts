@@ -140,29 +140,6 @@ describe('classIdsEnteredByDog', () => {
     expect([...classIdsEnteredByDog(rows, 'dog-1')].sort()).toEqual(['c1', 'c3']);
   });
 
-  it('counts a moved entry only when it is the one Move back would restore (MYK9-3749)', () => {
-    const chain = [
-      { id: 'm1', class_id: 'c6', dog_id: 'dog-1', entry_status: 'moved' },
-      {
-        id: 'm2',
-        class_id: 'c7',
-        dog_id: 'dog-1',
-        entry_status: 'moved',
-        moved_from_entry_id: 'm1',
-      },
-      {
-        id: 'm3',
-        class_id: 'c8',
-        dog_id: 'dog-1',
-        entry_status: 'confirmed',
-        moved_from_entry_id: 'm2',
-      },
-    ];
-    expect([...classIdsEnteredByDog(chain, 'dog-1')]).toEqual(['c8']);
-    // Open m3: its Move back goes to c7. c6 is a fresh move again.
-    expect([...classIdsEnteredByDog(chain, 'dog-1', 'm3')].sort()).toEqual(['c7', 'c8']);
-  });
-
   it('is empty when the dog is unknown', () => {
     expect(classIdsEnteredByDog(rows, undefined).size).toBe(0);
   });

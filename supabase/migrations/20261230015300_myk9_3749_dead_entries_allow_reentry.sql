@@ -1,17 +1,18 @@
 -- MYK9-3749: a dog can be entered in a class again after its earlier entry ended
--- 'promotion-expired' (offer ran out), 'not_accepted' (declined) or 'moved'.
+-- 'promotion-expired' (offer ran out) or 'not_accepted' (declined).
 --
 -- entries_dog_class_unique_idx exempted only 'withdrawn' and 'scratched', so those
--- three dead rows blocked a new entry, for staff too. Who may add it again
--- (owner, 2026-12-29): staff after any of the three; an exhibitor online only after
--- an offer ran out. The functions below mirror that. Each body is the latest
--- definition with only the MYK9-3749 lines changed; grants are unchanged.
+-- dead rows blocked a new entry, for staff too. Who may add it again (owner,
+-- 2026-12-29): staff after either; an exhibitor online only after an offer ran
+-- out. A 'moved' row still holds its class (owner, 2026-12-30): Move back returns
+-- the dog. Each body is the latest definition with only the MYK9-3749 lines
+-- changed; grants are unchanged.
 
 DROP INDEX public.entries_dog_class_unique_idx;
 CREATE UNIQUE INDEX entries_dog_class_unique_idx
   ON public.entries (dog_id, class_id)
   WHERE deleted_at IS NULL
-    AND entry_status <> ALL (ARRAY['withdrawn'::text, 'scratched'::text, 'promotion-expired'::text, 'not_accepted'::text, 'moved'::text]);
+    AND entry_status <> ALL (ARRAY['withdrawn'::text, 'scratched'::text, 'promotion-expired'::text, 'not_accepted'::text]);
 
 CREATE OR REPLACE FUNCTION public.move_up_entry(p_entry_id uuid, p_target_class_id uuid, p_new_entry_id uuid, p_reason text DEFAULT NULL::text)
  RETURNS uuid
@@ -173,23 +174,9 @@ BEGIN
       -- COALESCE here would be STRICTER than the index: a NULL entry_status is
       -- excluded from the index entirely, so the INSERT would have succeeded
       -- while this refused it in words.
-      AND e.entry_status <> ALL (ARRAY['withdrawn'::text, 'scratched'::text, 'promotion-expired'::text, 'not_accepted'::text, 'moved'::text])
+      AND e.entry_status <> ALL (ARRAY['withdrawn'::text, 'scratched'::text, 'promotion-expired'::text, 'not_accepted'::text])
   ) THEN
     RAISE EXCEPTION 'This dog is already entered in that class.' USING ERRCODE = '22023';
-  END IF;
-
-  -- MYK9-3749: a 'moved' row no longer holds the class, but the one this entry
-  -- came from is undone with Move back, which restores it and its payment.
-  IF EXISTS (
-    SELECT 1
-    FROM public.entries e
-    WHERE e.id = v_source.moved_from_entry_id
-      AND e.class_id = p_target_class_id
-      AND e.deleted_at IS NULL
-      AND e.entry_status = 'moved'
-  ) THEN
-    RAISE EXCEPTION 'This dog was moved here from that class. Use Move back instead.'
-      USING ERRCODE = '22023';
   END IF;
 
   SELECT c.trial_id IS NOT DISTINCT FROM v_target_trial_id
@@ -383,21 +370,6 @@ BEGIN
   IF v_source.show_id IS DISTINCT FROM v_dest.show_id
      OR NOT public.can_manage_show(v_source.show_id) THEN
     RAISE EXCEPTION 'The original entry is no longer there to restore.'
-      USING ERRCODE = '22023';
-  END IF;
-
-  -- MYK9-3749: the dog may have been entered in the original class again since
-  -- the move. Say so here instead of failing on entries_dog_class_unique_idx.
-  IF EXISTS (
-    SELECT 1
-    FROM public.entries e
-    WHERE e.dog_id = v_source.dog_id
-      AND e.class_id = v_source.class_id
-      AND e.id <> v_source.id
-      AND e.deleted_at IS NULL
-      AND e.entry_status <> ALL (ARRAY['withdrawn'::text, 'scratched'::text, 'promotion-expired'::text, 'not_accepted'::text, 'moved'::text])
-  ) THEN
-    RAISE EXCEPTION 'This dog has a newer entry in the original class, so it cannot be moved back.'
       USING ERRCODE = '22023';
   END IF;
 
@@ -1232,7 +1204,7 @@ BEGIN
       -- an exhibitor also stays out after a declined or moved entry.
       AND e.entry_status <> ALL (
         CASE WHEN v_is_manager
-          THEN ARRAY['withdrawn', 'scratched', 'promotion-expired', 'not_accepted', 'moved']
+          THEN ARRAY['withdrawn', 'scratched', 'promotion-expired', 'not_accepted']
           ELSE ARRAY['withdrawn', 'scratched', 'promotion-expired']
         END
       )

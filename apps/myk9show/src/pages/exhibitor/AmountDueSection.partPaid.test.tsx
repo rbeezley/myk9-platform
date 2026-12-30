@@ -14,7 +14,7 @@ function renderCard(dueByShow: Record<string, number>) {
       id: `${name}-${id}`,
       show_id: name,
       registration_id: `form-${name}`,
-      registration: { payment_status: 'pending', form_due_cents: due },
+      registration: { payment_status: 'pending', form_due_cents: due, payer_owns_dog: true },
       entry_fee: 30,
       payment_status: 'pending',
       payment_method: 'online',

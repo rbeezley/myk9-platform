@@ -9,6 +9,8 @@ import { getTrialTimezone } from '@/features/registries';
 import { getEntryWindowTimezone, type EntryWindowTrial } from '@/utils/entryWindowDate';
 import { DEFAULT_SHOW_TIMEZONE, toEntryCloseDay, toEntryCloseTime } from './entryCloseDeadline';
 import { getEntryPaymentPrompt } from './entryPaymentPrompt';
+import { isRecoverableEntryStatus } from './cartEntryStatuses';
+import { isOpenWaitlistOfferEntry } from '@/services/entryDisplay/entryDisplaySelectors';
 import {
   feeCents,
   formDueByEntryId,
@@ -66,8 +68,8 @@ export interface EntryBalanceSource {
   formId?: string | null | undefined;
   /** What that form still owes; null or absent when this viewer did not place it (MYK9-3760). */
   formDueCents?: number | null | undefined;
-  /** This row's own status is unpaid, before its form's status is folded in. */
-  ownUnpaid?: boolean | undefined;
+  /** The online cart would take this row (`cartTakesRow`). Read only for a part-paid form. */
+  cartTakes?: boolean | undefined;
   /** This row's share of a part-paid form's balance (`formDueByEntryId`); absent = its own fee. */
   formDue?: FormDueShare | undefined;
   deletedAt?: string | null | undefined;
@@ -176,6 +178,8 @@ export type EntryBalanceRawRow = Record<string, unknown> & {
     payment_status?: string | null;
     /** `applyFormBalanceRule`: the form's balance, for the person who placed it only. */
     form_due_cents?: number | null;
+    /** `applyFormBalanceRule`: the viewer placed the form AND owns or co-owns this dog. */
+    payer_owns_dog?: boolean;
   } | null;
   trial?: { timezone?: string | null } | null;
   class?: { trial?: { timezone?: string | null } | null } | null;
@@ -216,6 +220,19 @@ function rowTrialZones(row: EntryBalanceRawRow): string[] | undefined {
   return zone ? [zone] : undefined;
 }
 
+/**
+ * The rows `findRecoverableEntries` (cartStore.recovery) returns, less an open wait-list offer: a
+ * mail-in offer is paid to the club, and an online one has its own payment button.
+ */
+function cartTakesRow(row: EntryBalanceRawRow): boolean {
+  return (
+    row.payment_status === 'pending' &&
+    isRecoverableEntryStatus(row.entry_status) &&
+    !isOpenWaitlistOfferEntry(row.entry_status) &&
+    row.registration?.payer_owns_dog === true
+  );
+}
+
 export function mapEntryRowToBalanceSource(row: EntryBalanceRawRow): EntryBalanceSource {
   const show = row.show;
   // The ORDER's status may not mask this ENTRY's (MYK9-495): `enrollments` is
@@ -250,7 +267,7 @@ export function mapEntryRowToBalanceSource(row: EntryBalanceRawRow): EntryBalanc
     paymentStatus,
     paymentMethod: row.payment_method ?? null,
     totalFee: row.entry_fee ?? 0,
-    ownUnpaid: row.payment_status == null || row.payment_status === 'pending',
+    cartTakes: cartTakesRow(row),
     formId: row.registration_id ?? null,
     formDueCents: row.registration?.form_due_cents ?? null,
     deletedAt: row.deleted_at ?? null,
@@ -384,9 +401,8 @@ export function summarizeEntryBalances(
     existing.isPastShow = (existing.isPastShow ?? false) && isPastShowEntry(entry, now);
     existing.displayEntryIds = existing.displayEntryIds ?? [];
     existing.displayEntryIds.push(...entryIdsForDisplay(entry));
-    const cart = entry.formDue?.cart ?? 'pay';
-    if (cart === 'pay') existing.entryIds.push(...entryIdsForPayment(entry));
-    if (cart === 'refuse') noCartShowIds.add(showId);
+    if (entry.formDue?.noCart) noCartShowIds.add(showId);
+    else if (dueCents > 0) existing.entryIds.push(...entryIdsForPayment(entry));
     showBalances.set(showId, existing);
   }
 

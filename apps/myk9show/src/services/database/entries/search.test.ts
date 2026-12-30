@@ -435,6 +435,7 @@ describe('getUserEntries account-scope read', () => {
         payment_status: 'paid',
         confirmation_number: 'MK9-000146',
         form_due_cents: null,
+        payer_owns_dog: false,
       });
     });
 

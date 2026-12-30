@@ -54,23 +54,26 @@ export function normalizeOrphanedMoveUpEntries(
 
 /** A row's part in settling a part-paid form. */
 export interface FormDueShare {
-  /** What this row adds to the balance. */
+  /** What this row adds to the balance. When a cart can settle it, whole fees: a row is in or out. */
   dueCents: number;
   /**
    * The online cart charges whole class fees and the server refuses a charge above what the form
-   * owes (MYK9-3758), so a cart is offered only when some unpaid classes add up to exactly the
-   * balance: `pay` rows go in it, `skip` rows do not. `refuse`: no such set exists ($20 due, $30
-   * classes), and the exhibitor pays the secretary.
+   * owes (MYK9-3758). True when no classes the cart takes add up to exactly the balance ($20 due,
+   * $30 classes), so the exhibitor pays the secretary.
    */
-  cart: 'pay' | 'skip' | 'refuse';
+  noCart: boolean;
 }
 
 interface OwingRow {
   id: string;
   cents: number;
-  /** The row itself is unpaid, not only its form: the cart takes no other kind. */
-  unpaid: boolean;
+  cartTakes: boolean;
 }
+
+const totalCents = (rows: OwingRow[]) => rows.reduce((sum, row) => sum + row.cents, 0);
+
+const byMembership = (ids: Set<string>) => (a: OwingRow, b: OwingRow) =>
+  Number(ids.has(b.id)) - Number(ids.has(a.id));
 
 /** Ids of rows whose fees add up to exactly `target`, or null when no set does. */
 function rowsAddingUpTo(target: number, rows: OwingRow[]): Set<string> | null {
@@ -93,7 +96,8 @@ function rowsAddingUpTo(target: number, rows: OwingRow[]): Set<string> | null {
  * Pass every row of the read: one form can span several My Shows cards, and the shares add up to
  * the form's balance only when they are worked out once, together. A share is a way to add up, not
  * a claim about which class is paid. Desk money comes off the fees payable at the show first, then
- * off the online ones.
+ * off the online ones. The online debt sits on the very rows the cart is given, so a card never
+ * shows a debt whose link is on another card.
  */
 export function formDueByEntryId(entries: EntryBalanceSource[]): Map<string, FormDueShare> {
   const rooted = withResolvedMoneyRoots(
@@ -103,7 +107,7 @@ export function formDueByEntryId(entries: EntryBalanceSource[]): Map<string, For
       paymentStatus: root.paymentStatus,
       paymentMethod: root.paymentMethod,
       totalFee: root.totalFee,
-      ownUnpaid: root.ownUnpaid,
+      cartTakes: root.cartTakes,
       formId: root.formId,
       formDueCents: root.formDueCents,
     }),
@@ -129,33 +133,32 @@ export function formDueByEntryId(entries: EntryBalanceSource[]): Map<string, For
     bucket.push({
       id: entry.id,
       cents: feeCents(entry.totalFee),
-      unpaid: entry.ownUnpaid === true,
+      cartTakes: entry.cartTakes === true,
     });
     forms.set(entry.formId, form);
   }
 
   const shares = new Map<string, FormDueShare>();
   for (const { dueCents, atShow, online } of forms.values()) {
-    const rows = [...atShow, ...online];
-    let covered = rows.reduce((sum, row) => sum + row.cents, 0) - dueCents;
-    if (covered <= 0) continue;
+    const onlineCents = totalCents(online);
+    if (dueCents >= totalCents(atShow) + onlineCents) continue;
 
-    const onlineDue = Math.min(
-      dueCents,
-      online.reduce((sum, row) => sum + row.cents, 0)
-    );
+    const onlineDue = Math.min(dueCents, onlineCents);
     const cart = rowsAddingUpTo(
       onlineDue,
-      online.filter(row => row.unpaid)
+      online.filter(row => row.cartTakes)
     );
-    for (const row of rows) {
-      const applied = Math.min(covered, row.cents);
-      covered -= applied;
-      shares.set(row.id, {
-        dueCents: row.cents - applied,
-        cart: cart === null ? 'refuse' : cart.has(row.id) ? 'pay' : 'skip',
-      });
-    }
+    const share = (rows: OwingRow[], due: number) => {
+      let left = due;
+      for (const row of rows) {
+        const rowDue = Math.min(left, row.cents);
+        left -= rowDue;
+        shares.set(row.id, { dueCents: rowDue, noCart: cart === null });
+      }
+    };
+    share(atShow, dueCents - onlineDue);
+    // The cart's rows first: they take the whole online balance and the rest owe nothing.
+    share(cart ? [...online].sort(byMembership(cart)) : online, onlineDue);
   }
   return shares;
 }

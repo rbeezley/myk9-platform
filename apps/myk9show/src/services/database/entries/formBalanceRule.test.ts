@@ -55,7 +55,20 @@ describe('applyFormBalanceRule (MYK9-3760)', () => {
       payment_status: 'pending',
       payment_reference: null,
       form_due_cents: null,
+      payer_owns_dog: false,
     });
+  });
+
+  it.each([
+    ['owner', { owner_id: 'payer' }, 'payer', true],
+    ['co-owner', { owner_id: 'x', co_owner_id: 'payer' }, 'payer', true],
+    ['handler of another dog', { owner_id: 'x', co_owner_id: null }, 'payer', false],
+    ['owner who did not place the form', { owner_id: 'x' }, 'x', false],
+    ['dog not in the read', null, 'payer', false],
+  ])('says whether the payer owns the dog: %s', (_label, dog, viewer, expected) => {
+    const row: Record<string, unknown> = { id: 'entry-1', dog, registration: { ...form } };
+    applyFormBalanceRule(row, viewer);
+    expect(row.registration).toMatchObject({ payer_owns_dog: expected });
   });
 
   it('leaves an entry whose form this viewer cannot read alone', () => {

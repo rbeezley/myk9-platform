@@ -45,7 +45,7 @@ function row(id: string, overrides: Record<string, unknown> = {}, form: object |
     deleted_at: null,
     registration_id: 'form-1',
     registration: form && { ...form },
-    dog: { id: 'dog-1', name: 'Juni', call_name: 'Juni' },
+    dog: { id: 'dog-1', name: 'Juni', call_name: 'Juni', owner_id: 'person-1' },
     show: { id: 'show-1', name: 'Show', start_date: '2099-11-14', end_date: '2099-11-15' },
     class: { id: `class-${id}`, name: 'Interior Advanced', class_number: '1' },
     ...overrides,
@@ -149,6 +149,56 @@ describe('My Shows on a part-paid form (MYK9-3760)', () => {
 
     expect(show.amountCents).toBe(3000);
     expect(show.paymentHref).toBe(buildFinishPaymentHref('show-1', ['b']));
+  });
+
+  it.each([
+    ['checked in', { entry_status: 'checked-in' }],
+    ['completed', { entry_status: 'completed' }],
+    ['asked to move up', { entry_status: 'move-up-requested' }],
+    ['without its own payment status', { payment_status: null }],
+    ['a dog someone else owns', { dog: { id: 'dog-2', name: 'Rex', owner_id: 'person-2' } }],
+  ])('links a class the cart takes, not one that is %s', async (_label, overrides) => {
+    const { balanceSummary, show } = await load([
+      row('a', overrides),
+      row('b', overrides),
+      row('c'),
+    ]);
+
+    expect(balanceSummary.amountDueCents).toBe(3000);
+    expect(show.paymentHref).toBe(buildFinishPaymentHref('show-1', ['c']));
+
+    const none = await load([row('a', overrides), row('b', overrides), row('c', overrides)]);
+    expect(none.show).toMatchObject({ amountCents: 3000, paymentHref: null });
+  });
+
+  it.each([
+    ['first', ['offer', 'b']],
+    ['last', ['b', 'offer']],
+  ])('puts the debt on the linked class when a wait-list offer is read %s', async (_l, ids) => {
+    const form = { ...PART_PAID, total_amount: 6000, paid_amount: 30 };
+    const { entries, balanceSummary, show } = await load(
+      ids.map(id => row(id, id === 'offer' ? { entry_status: 'pending-payment' } : {}, form))
+    );
+
+    // The offer is its own card, so the two pages agree only if debt and link share a row.
+    expect(entries).toHaveLength(2);
+    const href = buildFinishPaymentHref('show-1', ['b']);
+    expect(show).toMatchObject({ amountCents: 3000, paymentHref: href });
+    expect(balanceSummary.onlineShowBalances[0]).toMatchObject({
+      onlineDueCents: 3000,
+      paymentHref: href,
+    });
+  });
+
+  it('never links a wait-list offer to settle a part-paid form', async () => {
+    const form = { ...PART_PAID, total_amount: 7000, paid_amount: 40 };
+    const { balanceSummary, show } = await load([
+      row('b', { entry_fee: 40 }, form),
+      row('offer', { entry_status: 'pending-payment' }, form),
+    ]);
+
+    expect(show).toMatchObject({ amountCents: 3000, paymentHref: null });
+    expect(balanceSummary.onlineShowBalances[0].paymentHref).toBeNull();
   });
 
   it('has nothing to pay when the form holds enough', async () => {

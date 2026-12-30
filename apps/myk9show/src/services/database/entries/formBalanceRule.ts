@@ -9,7 +9,8 @@
  * A form's money belongs to whoever placed it (`enrollments.handler_id`). A dog owner whose dog is
  * on someone else's form may still read the row (a secretary who also shows, for one), so the check
  * is made here on both read paths: anyone else gets `form_due_cents: null`, and the raw amounts
- * never leave this function.
+ * never leave this function. `payer_owns_dog` goes with it, because the online cart takes only the
+ * payer's own dogs.
  *
  * @module services/database/entries/formBalanceRule
  */
@@ -32,8 +33,12 @@ export function applyFormBalanceRule(row: Record<string, unknown>, viewerPersonI
     payerId === viewerPersonId && totalCents != null
       ? Number(totalCents) - (centsOf(paid) - centsOf(refunded)) - Number(cardCents ?? 0)
       : NaN;
+  const dog = row['dog'] as { owner_id?: unknown; co_owner_id?: unknown } | null | undefined;
   row['registration'] = {
     ...registration,
     form_due_cents: Number.isFinite(due) ? Math.max(0, due) : null,
+    payer_owns_dog:
+      payerId === viewerPersonId &&
+      (dog?.owner_id === viewerPersonId || dog?.co_owner_id === viewerPersonId),
   };
 }

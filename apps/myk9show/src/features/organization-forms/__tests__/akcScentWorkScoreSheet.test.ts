@@ -10,7 +10,7 @@ import {
   buildAKCScentWorkScoreSheetPdfBytes,
   buildAKCScentWorkScoreSheetValues,
 } from '../akcScentWorkScoreSheet';
-import { extractDrawnPdfText } from './testPdfText';
+import { extractDrawnPdfPositions, extractDrawnPdfText } from './testPdfText';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../../../../../..');
 
@@ -68,6 +68,34 @@ async function readScoreSheetTemplate(): Promise<Uint8Array> {
 }
 
 describe('AKC Scent Work score sheet PDF', () => {
+  // MYK9-3767: the download and the printed score sheet must give a judge the same list.
+  it('lists only the dogs the printed score sheet runs', () => {
+    const sittingOut = [
+      { entryStatus: 'withdrawn' },
+      { entryStatus: 'scratched' },
+      { checkInStatus: 'pulled' },
+      { resultText: 'absent' },
+      { resultText: 'withdrawn' },
+      { entryStatus: 'waitlisted' },
+      { entryStatus: 'pending-payment' },
+      { entryStatus: 'submitted' },
+      { entryStatus: 'moved' },
+      { entryStatus: 'not_accepted' },
+    ].map((state, index) => ({
+      ...baseProps.entries[0]!,
+      id: `out-${index}`,
+      armband: String(200 + index),
+      ...state,
+    }));
+
+    const values = buildAKCScentWorkScoreSheetValues({
+      ...baseProps,
+      entries: [...sittingOut, ...baseProps.entries],
+    });
+
+    expect(values.map(value => value.armNumber)).toEqual(['101', '102', '103']);
+  });
+
   it('builds the header values used on each half-sheet', () => {
     expect(buildAKCScentWorkScoreSheetValues(baseProps)).toEqual([
       {
@@ -111,6 +139,32 @@ describe('AKC Scent Work score sheet PDF', () => {
     expect(pages).toHaveLength(2);
     expect(pages[0]?.getWidth()).toBe(792);
     expect(pages[0]?.getHeight()).toBe(612);
+  });
+
+  // MYK9-3776: positions of the blanks printed on docs/AKC-forms/SW-Scoresheet.pdf, measured
+  // from the template (`pdftotext -bbox`), with the value 2-3 pt above each line.
+  it('draws every value on its own blank, on both halves', async () => {
+    const bytes = await buildAKCScentWorkScoreSheetPdfBytes({
+      props: baseProps,
+      templateBytes: await readScoreSheetTemplate(),
+    });
+
+    expect(await extractDrawnPdfPositions(bytes)).toEqual([
+      { text: '4/12/2026', x: 70, y: 559 },
+      { text: '2026123401', x: 224, y: 559 },
+      { text: 'Buried Novice', x: 69, y: 537 },
+      { text: '101', x: 298, y: 537 },
+      { text: 'Rocket', x: 91, y: 515 },
+      { text: 'Beagle', x: 259, y: 515 },
+      { text: '2 min', x: 158, y: 467 },
+      { text: '4/12/2026', x: 457, y: 559 },
+      { text: '2026123401', x: 611, y: 559 },
+      { text: 'Buried Novice', x: 456, y: 537 },
+      { text: '102', x: 618, y: 537 },
+      { text: 'Star', x: 478, y: 515 },
+      { text: 'Golden Retriever', x: 646, y: 515 },
+      { text: '2 min', x: 545, y: 467 },
+    ]);
   });
 
   it('includes the event and class in the generated filename', () => {

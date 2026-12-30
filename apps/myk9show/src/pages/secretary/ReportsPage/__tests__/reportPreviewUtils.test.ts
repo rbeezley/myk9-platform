@@ -18,8 +18,8 @@ function iframeRef(
 }
 
 describe('printIframe', () => {
-  it("returns 'not-ready' when the ref is empty", () => {
-    expect(printIframe(iframeRef(null))).toBe('not-ready');
+  it("returns 'no-frame' when the preview has no page at all", () => {
+    expect(printIframe(iframeRef(null))).toBe('no-frame');
   });
 
   it("returns 'not-ready' and does not print when the preview body has not rendered", () => {

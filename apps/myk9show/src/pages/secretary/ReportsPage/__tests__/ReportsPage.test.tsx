@@ -788,6 +788,23 @@ describe('ReportsPage', () => {
     }
   );
 
+  it.each([
+    ['a UKC trial with All Classes', 'UKC', null, '&trialId=trial-1'],
+    ['All Trials with AKC and UKC trials', 'AKC', 'UKC', ''],
+  ])('keeps the AKC half sheet out of Sheet size: %s', async (_name, one, two, scope) => {
+    mockReportState.trialOneRegistryId = one;
+    mockReportState.trialTwoRegistryId = two;
+    const user = userEvent.setup();
+
+    render(<ReportsPage />, {
+      initialRoute: `/shows/show-1/reports?report=scoresheet${scope}`,
+    });
+
+    await user.click(await screen.findByRole('combobox', { name: /sheet size/i }));
+    await screen.findByRole('option', { name: /quarter sheet/i });
+    expect(screen.queryByRole('option', { name: /AKC half sheet/i })).toBeNull();
+  });
+
   it('does not offer AKC official PDFs for AKC-specific trial reports on a non-AKC trial', async () => {
     mockReportState.trialOneRegistryId = 'UKC';
 

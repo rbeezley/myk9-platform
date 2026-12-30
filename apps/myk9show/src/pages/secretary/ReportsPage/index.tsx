@@ -260,7 +260,8 @@ export default function ReportsPage() {
 
   const { handlePrint, handleDownload } = useReportPrintAction({
     showName: show?.name,
-    className: classOptions.find(option => option.id === classId)?.name,
+    trial: trialOptions.find(option => option.id === trialId),
+    classData: classOptions.find(option => option.id === classId),
     layout: sheetLayout,
     reportType,
     judgeBlock,

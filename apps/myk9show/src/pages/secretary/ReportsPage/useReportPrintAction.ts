@@ -3,9 +3,11 @@ import { toast } from 'sonner';
 
 import type { PaperworkDescriptor } from '@/features/show-map/cockpit/paperworkPrintState';
 import { recordPaperworkPrinted } from '@/features/show-map/cockpit/paperworkPrintActions';
+import { formatClassLabel } from '@/lib/utils';
 
 import { blockedPrintMessage, type PrintReadiness } from './reportReadinessCopy';
 import { downloadIframePdf, printIframe } from './reportPreviewUtils';
+import { formatTrialOptionLabel } from './trialOptionLabel';
 
 interface ReportPrintActionInput {
   reportType: string;
@@ -20,19 +22,26 @@ interface ReportPrintActionInput {
   user: Parameters<typeof recordPaperworkPrinted>[0]['user'] | null | undefined;
   /** What Download PDF names its file after. */
   showName: string | null | undefined;
-  className: string | null | undefined;
+  /** The picked trial and class; absent for All Trials and All Classes. */
+  trial: Parameters<typeof formatTrialOptionLabel>[0] | undefined;
+  classData: { name: string; element: string; level: string; section: string } | undefined;
   layout: string;
 }
 
 const STILL_BUILDING = 'Still building the preview. It will be ready in a moment.';
 
+const NO_SHEET = 'There is no sheet yet. The preview below says why.';
+
 /** The name Download PDF saves the previewed sheet under. */
-function sheetPdfFilename(
-  showName: string | null | undefined,
-  className: string | null | undefined,
-  layout: string
-): string {
-  const parts = ['score-sheets', showName, className, layout === 'full' ? '' : layout];
+function sheetPdfFilename({ showName, trial, classData, layout }: ReportPrintActionInput): string {
+  const parts = [
+    'score-sheets',
+    showName,
+    trial && formatTrialOptionLabel(trial),
+    classData &&
+      formatClassLabel(classData.element, classData.level, classData.name, classData.section),
+    layout === 'full' ? '' : layout,
+  ];
   const slug = parts
     .filter(Boolean)
     .join(' ')
@@ -92,9 +101,9 @@ export function useReportPrintAction(input: ReportPrintActionInput) {
 
   const handleDownload = () => {
     if (blocked()) return;
-    const filename = sheetPdfFilename(input.showName, input.className, input.layout);
-    if (downloadIframePdf(input.iframeRef, filename) !== 'printed') {
-      toast(STILL_BUILDING);
+    const result = downloadIframePdf(input.iframeRef, sheetPdfFilename(input));
+    if (result !== 'printed') {
+      toast(result === 'no-frame' ? NO_SHEET : STILL_BUILDING);
       return;
     }
     toast.success('PDF downloaded');
@@ -105,6 +114,10 @@ export function useReportPrintAction(input: ReportPrintActionInput) {
     const printResult = printIframe(input.iframeRef);
     if (printResult === 'empty') {
       toast('There are no eligible entries to print for this selection.');
+      return;
+    }
+    if (printResult === 'no-frame') {
+      toast(NO_SHEET);
       return;
     }
     if (printResult === 'not-ready') {

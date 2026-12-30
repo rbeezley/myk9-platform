@@ -52,14 +52,14 @@ export function normalizeOrphanedMoveUpEntries(
   );
 }
 
-/** A row's part in settling a part-paid form. */
+/** A row's part in settling its form. */
 export interface FormDueShare {
   /** What this row adds to the balance. When a cart can settle it, whole fees: a row is in or out. */
   dueCents: number;
   /**
    * The online cart charges whole class fees and the server refuses a charge above what the form
    * owes (MYK9-3758). True when no classes the cart takes add up to exactly the balance ($20 due,
-   * $30 classes), so the exhibitor pays the secretary.
+   * $30 classes), and for a mail-in offer, so the exhibitor pays the secretary.
    */
   noCart: boolean;
 }
@@ -102,10 +102,11 @@ function spread(
 }
 
 /**
- * Share what the ordinary classes owe. Desk money comes off the fees payable at the show first.
- * The online debt sits on the very rows the cart is given.
+ * Share what the ordinary classes owe, when it is less than their fees. Desk money comes off the
+ * fees payable at the show first. The online debt sits on the very rows the cart is given.
  */
 function shareClasses(shares: Map<string, FormDueShare>, rows: OwingRow[], due: number): void {
+  if (due >= totalCents(rows)) return;
   const online = rows.filter(row => !row.atShow);
   const onlineDue = Math.min(due, totalCents(online));
   const cart = rowsAddingUpTo(
@@ -121,18 +122,17 @@ function shareClasses(shares: Map<string, FormDueShare>, rows: OwingRow[], due: 
 }
 
 /**
- * Each row's share of what its form still owes, for the forms that owe LESS than their pending
- * fees. Rows of any other form (nothing received, or a balance this viewer may not see) are absent
- * and keep their own fee.
+ * Each row's share of what its form still owes. A class is absent, and keeps its own fee, unless its
+ * form owes LESS than the pending fees (nothing received, or a balance this viewer may not see).
  *
  * Pass every row of the read, or the shares will not add up to the form's balance. A share is a way
  * to add up, not a claim about which class is paid.
  *
  * An open wait-list offer on a form is always a mail-in one: `promote_waitlist_entry` puts only
  * those on a form, and checkout gives an online offer its form when it is paid. It is paid to the
- * club, so it never goes in a cart, and My Shows keeps it on a card of its own, often hidden behind
- * its wait-list place. So money received settles the ordinary classes first, and what the offer
- * still owes stays on the offer.
+ * club, so it never goes in a cart, whatever else the form owes. My Shows keeps it on a card of its
+ * own, often hidden behind its wait-list place, so money received settles the ordinary classes
+ * first, and what the offer still owes stays on the offer.
  */
 export function formDueByEntryId(entries: EntryBalanceSource[]): Map<string, FormDueShare> {
   const rooted = withResolvedMoneyRoots(
@@ -151,7 +151,7 @@ export function formDueByEntryId(entries: EntryBalanceSource[]): Map<string, For
 
   const forms = new Map<string, { dueCents: number; offers: OwingRow[]; classes: OwingRow[] }>();
   for (const entry of rooted) {
-    if (!entry.formId || entry.formDueCents == null) continue;
+    if (!entry.formId) continue;
     if (entry.moneyRootUnresolved || entry.deletedAt || !isBalanceEligibleEntry(entry)) continue;
     const prompt = getEntryPaymentPrompt({
       paymentMethod: entry.paymentMethod,
@@ -160,7 +160,8 @@ export function formDueByEntryId(entries: EntryBalanceSource[]): Map<string, For
     });
     if (prompt.kind === 'none') continue;
     const form = forms.get(entry.formId) ?? {
-      dueCents: entry.formDueCents,
+      // A balance this viewer may not see caps nothing.
+      dueCents: entry.formDueCents ?? Infinity,
       offers: [],
       classes: [],
     };
@@ -175,9 +176,7 @@ export function formDueByEntryId(entries: EntryBalanceSource[]): Map<string, For
 
   const shares = new Map<string, FormDueShare>();
   for (const { dueCents, offers, classes } of forms.values()) {
-    const offerCents = totalCents(offers);
-    if (dueCents >= offerCents + totalCents(classes)) continue;
-    const offersDue = Math.min(dueCents, offerCents);
+    const offersDue = Math.min(dueCents, totalCents(offers));
     spread(shares, offers, offersDue, offersDue > 0);
     shareClasses(shares, classes, dueCents - offersDue);
   }

@@ -232,6 +232,26 @@ describe('My Shows on a part-paid form (MYK9-3760)', () => {
       });
     });
 
+    it.each([
+      ['a paid class', { payment_status: 'paid' }, { total_amount: 7000, paid_amount: 40 }, 3000],
+      ['an unpaid class', {}, { total_amount: 7000, paid_amount: 0 }, 7000],
+      ['a form someone else placed', {}, { handler_id: 'someone-else' }, 7000],
+    ])('links no cart for a whole offer beside %s', async (_label, cls, amounts, expected) => {
+      const form = { ...PART_PAID, ...amounts };
+      const { entries, balanceSummary, show } = await load([
+        row('b', { entry_fee: 40, ...cls }, form),
+        row('offer', offer, form),
+      ]);
+
+      expect(balanceSummary.amountDueCents).toBe(expected);
+      expect(balanceSummary.onlineShowBalances[0].paymentHref).toBeNull();
+      expect(show).toMatchObject({ amountCents: expected, paymentHref: null });
+      // An unpaid class keeps its own link where the offer is on its wait-list card.
+      expect(besideCard(entries).paymentHref).toBe(
+        expected === 7000 ? buildFinishPaymentHref('show-1', ['b']) : null
+      );
+    });
+
     it('counts only what is left of the offer when the money reaches it', async () => {
       const form = { ...PART_PAID, total_amount: 7000, paid_amount: 50 };
       const { balanceSummary, show } = await load(rows(['offer', 'b'], 40, form));

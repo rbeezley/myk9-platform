@@ -1,0 +1,5 @@
+{
+  "issue": "MYK9-3761",
+  "kb": 4,
+  "reason": "The paper scoresheet refuses to save over a changed score: the score stamp and the checked write ship with the scoring page. About 2 KB over on CI."
+}

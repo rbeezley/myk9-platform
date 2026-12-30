@@ -195,7 +195,9 @@ grant execute on function public.reserve_card_page(uuid, jsonb, text) to service
 
 -- Pages the old functions left open. Every page the database still names is reserved, whatever
 -- its cart's or link's state or age: a cleared cart keeps a payable page. Nothing here guesses
--- which have closed, because the next page asks Stripe and frees those that have.
+-- which have closed, because the next page asks Stripe and frees those that have. What each one
+-- charges is not known here (a moved class can cost more than its original), so it holds its
+-- whole form: the next page on that form closes it, even when the balance would cover both.
 with recursive page as (
   select l.stripe_checkout_session_id as session_id, l.created_at, u.entry_id
     from public.entry_payment_links l, unnest(l.entry_ids) as u(entry_id)
@@ -213,12 +215,10 @@ with recursive page as (
     from chain join public.entries e on e.id = chain.moved_from_entry_id
    where chain.hop < 16
 ), root as (
-  select distinct chain.session_id, chain.created_at, e.id, e.entry_fee
-    from chain join public.entries e on e.id = chain.id
-   where chain.moved_from_entry_id is null
+  select distinct session_id, created_at, id from chain where moved_from_entry_id is null
 )
 insert into public.card_page_reservations
   (page_id, money_root_entry_id, amount_cents, stripe_checkout_session_id, reserved_at)
 select pg_catalog.md5(session_id)::uuid, id,
-       greatest(1, round(coalesce(entry_fee, 0) * 100))::integer, session_id, created_at
+       2147483647, session_id, created_at
   from root;

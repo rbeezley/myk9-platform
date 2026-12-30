@@ -784,6 +784,10 @@ describe('ReportsPage', () => {
       await user.click(await screen.findByRole('combobox', { name: /sheet size/i }));
       await screen.findByRole('option', { name: /quarter sheet/i });
       expect(Boolean(screen.queryByRole('option', { name: /AKC half sheet/i }))).toBe(offered);
+      await user.click(
+        screen.getByRole('option', { name: offered ? /AKC half sheet/i : /quarter sheet/i })
+      );
+      expect(await screen.findByRole('button', { name: 'Download PDF' })).toBeEnabled();
       expect(screen.queryByRole('button', { name: /Download AKC Score Sheet PDF/i })).toBeNull();
     }
   );

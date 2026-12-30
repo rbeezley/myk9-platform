@@ -55,6 +55,25 @@ INSERT INTO public.judge_qualifications (
 VALUES (
   '00000000-0000-0000-0000-000000354001', 'MYK9-354', 'Initial', ARRAY['Scent Work'], 'INITIAL-354'
 );
+-- Stands in for another account committing a row while a save is running: on request, the
+-- save's UPDATE inserts one as the site admin. Rolled back with everything else.
+CREATE FUNCTION public.myk9_3763_concurrent_add() RETURNS trigger LANGUAGE plpgsql AS $f$
+DECLARE
+  caller text := current_setting('request.jwt.claim.sub', true);
+BEGIN
+  IF current_setting('myk9.concurrent_add', true) = 'on' THEN
+    PERFORM set_config('myk9.concurrent_add', 'off', true);
+    PERFORM set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000354103', true);
+    INSERT INTO public.judge_qualifications (person_id, organization, qualification_level)
+    VALUES (NEW.person_id, 'MYK9-354C', 'Concurrent');
+    PERFORM set_config('request.jwt.claim.sub', caller, true);
+  END IF;
+  RETURN NEW;
+END;
+$f$;
+CREATE TRIGGER myk9_3763_concurrent_add AFTER UPDATE ON public.judge_qualifications
+  FOR EACH ROW EXECUTE FUNCTION public.myk9_3763_concurrent_add();
+
 SET LOCAL ROLE authenticated;
 
 DO $$
@@ -69,6 +88,7 @@ DECLARE
   ordinary_denied boolean := false;
   refused boolean;
   initial_id uuid;
+  concurrent_id uuid;
   attempted_qualifications jsonb;
   direct_delete_count integer;
   qualification_count integer;
@@ -169,6 +189,26 @@ BEGIN
     RAISE EXCEPTION 'FAIL secretary updated directly a qualification they did not add';
   END IF;
 
+  -- One "keep" entry does not cover a second entry for the same row.
+  refused := false;
+  BEGIN
+    PERFORM public.replace_judge_qualifications(target_person_id, jsonb_build_array(
+      jsonb_build_object('id', initial_id, 'person_id', target_person_id, 'keep', true),
+      jsonb_build_object('id', initial_id, 'person_id', target_person_id,
+        'organization', 'MYK9-354', 'qualification_level', 'Forged')));
+  EXCEPTION WHEN OTHERS THEN
+    IF SQLERRM <> 'Qualification id is listed more than once' THEN
+      RAISE EXCEPTION 'FAIL duplicate id raised unexpected error: %', SQLERRM;
+    END IF;
+    refused := true;
+  END;
+  IF NOT refused OR NOT EXISTS (
+    SELECT 1 FROM public.judge_qualifications
+    WHERE id = initial_id AND qualification_level = 'Initial'
+  ) THEN
+    RAISE EXCEPTION 'FAIL duplicate id changed a row the secretary did not add';
+  END IF;
+
   -- Adding beside it works, and "keep" leaves it exactly as it was.
   PERFORM public.replace_judge_qualifications(
     target_person_id,
@@ -198,9 +238,30 @@ BEGIN
     RAISE EXCEPTION 'FAIL secretary could not correct their own qualification, or changed its author';
   END IF;
 
+  -- A row another account adds during the save (after the check) is not deleted by it.
+  PERFORM set_config('myk9.concurrent_add', 'on', true);
   PERFORM public.replace_judge_qualifications(
     target_person_id,
-    jsonb_build_array(jsonb_build_object('id', initial_id, 'person_id', target_person_id, 'keep', true))
+    (SELECT jsonb_agg(CASE WHEN jq.id = initial_id
+        THEN jsonb_build_object('id', jq.id, 'person_id', jq.person_id, 'keep', true)
+        ELSE to_jsonb(jq) END)
+     FROM public.judge_qualifications AS jq WHERE jq.person_id = target_person_id)
+  );
+  IF NOT EXISTS (
+    SELECT 1 FROM public.judge_qualifications
+    WHERE person_id = target_person_id AND organization = 'MYK9-354C'
+      AND added_by = admin_auth_id
+  ) THEN
+    RAISE EXCEPTION 'FAIL a save deleted a row another account added while it ran';
+  END IF;
+  SELECT id INTO concurrent_id FROM public.judge_qualifications
+  WHERE person_id = target_person_id AND organization = 'MYK9-354C';
+
+  PERFORM public.replace_judge_qualifications(
+    target_person_id,
+    jsonb_build_array(
+      jsonb_build_object('id', initial_id, 'person_id', target_person_id, 'keep', true),
+      jsonb_build_object('id', concurrent_id, 'person_id', target_person_id, 'keep', true))
   );
   SELECT count(*) INTO qualification_count
   FROM public.judge_qualifications

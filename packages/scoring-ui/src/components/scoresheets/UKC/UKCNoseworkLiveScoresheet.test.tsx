@@ -121,21 +121,21 @@ describe('UKCNoseworkLiveScoresheet', () => {
     expect(screen.queryByTestId('element-timer-row')).not.toBeInTheDocument();
   });
 
-  // MYK9-1086 (owner): pinned in the card corner, the ring covered the element row's time
-  // and Finish button. Dual mode carries it inside that row; single mode sits beside the
-  // limit line in the timer card (MYK9-1501), never over the clock.
-  it('places the max-time ring in the element row in dual mode and in the timer card otherwise', () => {
+  // MYK9-1086 (owner): pinned in the card corner, the old ring covered the element row's time
+  // and Finish button. Dual mode carries the countdown inside that row; single mode puts it
+  // under the clock in the timer card (MYK9-1501, now a bar: MYK9-3806).
+  it('places the max-time bar in the element row in dual mode and in the timer card otherwise', () => {
     const { unmount } = render(<UKCNoseworkLiveScoresheet {...defaultProps} rules={dualRules} />);
-    const dualRings = screen.getAllByTestId('max-time-ring');
-    expect(dualRings).toHaveLength(1);
-    expect(screen.getByTestId('element-timer-row')).toContainElement(dualRings[0]!);
+    const dualBars = screen.getAllByTestId('max-time-bar');
+    expect(dualBars).toHaveLength(1);
+    expect(screen.getByTestId('element-timer-row')).toContainElement(dualBars[0]!);
     unmount();
 
     render(<UKCNoseworkLiveScoresheet {...defaultProps} rules={singleRules} />);
-    const singleRings = screen.getAllByTestId('max-time-ring');
-    expect(singleRings).toHaveLength(1);
-    expect(screen.getByTestId('scoresheet-timer-card')).toContainElement(singleRings[0]!);
-    expect(singleRings[0]!.getAttribute('class')).not.toContain('absolute');
+    const singleBars = screen.getAllByTestId('max-time-bar');
+    expect(singleBars).toHaveLength(1);
+    expect(screen.getByTestId('scoresheet-timer-card')).toContainElement(singleBars[0]!);
+    expect(singleBars[0]!.getAttribute('class')).not.toContain('absolute');
   });
 
   it('dual timer: both search and element timer render when rules.timerMode is dual', () => {

@@ -4,6 +4,7 @@
  * Adapts myK9Show's ReplicatedEntry to work with @myk9/scoring-ui hooks.
  */
 
+import { resolveClassSection } from '@/services/entryDisplay/entryDisplaySelectors';
 import { classElementLevel } from './classElementLevel';
 import type {
   BaseEntry,
@@ -96,6 +97,8 @@ export interface ClassInfo {
   name: string;
   level?: string;
   element?: string;
+  /** 'A' or 'B', for the scoresheet's armband badge. */
+  section?: string;
   judge?: string;
   maxTime?: string; // "M:SS" format
   entryCount: number;
@@ -351,12 +354,14 @@ export function toClassInfo(
   judgeName?: string
 ): ClassInfo {
   const { element, level } = classElementLevel(cls);
+  const section = resolveClassSection(cls.section);
 
   return {
     id: cls.id,
     name: cls.name,
     ...(level ? { level } : {}),
     ...(element ? { element } : {}),
+    ...(section ? { section } : {}),
     ...(judgeName ? { judge: judgeName } : {}),
     maxTime: formatTimeLimitFromClass(cls.timeLimitSeconds),
     entryCount,
@@ -587,6 +592,7 @@ export function toScoresheetEntry(
     className: classInfo.name,
     ...(classInfo.element != null && { element: classInfo.element }),
     ...(classInfo.level != null && { level: classInfo.level }),
+    ...(classInfo.section && { section: classInfo.section }),
     ...(entry.existingScore && canPrefillSheet(sheetKey) && { existingScore: entry.existingScore }),
     // Timers left on the device from before this save are stale (MYK9-2007).
     ...(entry.isScored && { hasSavedScore: true }),

@@ -113,10 +113,8 @@ describe.each(sheets)('$name: search-timer expiry', ({ Sheet }) => {
       });
     }
     // UKC and ASCA save an Excused only with a reason the judge picked (MYK9-2008).
-    if (code === 'EX' && screen.queryByTestId('ex-reason-select')) {
-      fireEvent.change(screen.getByTestId('ex-reason-select'), {
-        target: { value: 'Poor Sportsmanship' },
-      });
+    if (code === 'EX' && Sheet !== AKCScentWorkLiveScoresheet) {
+      fireEvent.click(screen.getByRole('button', { name: 'Poor Sportsmanship' }));
     }
 
     act(() => timers.firstStopwatch!.onTimeExpired!('3:00.00'));
@@ -152,13 +150,8 @@ describe.each(sheets)('$name: search-timer expiry', ({ Sheet }) => {
 const pickOtherNq = {
   'AKC Scent Work': () => fireEvent.click(screen.getByRole('button', { name: 'Point to Hide' })),
   'ASCA Scent Detection': () =>
-    fireEvent.change(screen.getByTestId('nq-reason-select'), {
-      target: { value: 'Dog Stopped Working' },
-    }),
-  'UKC Nosework': () =>
-    fireEvent.change(screen.getByTestId('nq-reason-select'), {
-      target: { value: 'False Alert' },
-    }),
+    fireEvent.click(screen.getByRole('button', { name: 'Stopped Working' })),
+  'UKC Nosework': () => fireEvent.click(screen.getByRole('button', { name: 'False Alert' })),
 } as const;
 
 describe.each(sheets)('$name: an NQ reason already set stays', ({ name, Sheet }) => {

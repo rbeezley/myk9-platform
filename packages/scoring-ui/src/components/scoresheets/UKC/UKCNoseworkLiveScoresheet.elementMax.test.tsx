@@ -78,7 +78,10 @@ describe('UKC dual-timer max time is the element time (MYK9-1093)', () => {
     advance(7500);
 
     // Element time hit 0:10 while search time read ~0:03.
-    expect(screen.getByTestId('nq-reason-select')).toHaveValue('Max Time');
+    expect(screen.getByRole('button', { name: 'Max Time' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
     expect(screen.getByTestId('ukc-recorded-time')).toHaveValue('0:03.00');
     expect(screen.queryByTestId('timer-resume')).not.toBeInTheDocument();
   });
@@ -88,7 +91,10 @@ describe('UKC dual-timer max time is the element time (MYK9-1093)', () => {
     fireEvent.click(screen.getByTestId('timer-start'));
     advance(12_000);
 
-    expect(screen.getByTestId('nq-reason-select')).toHaveValue('Max Time');
+    expect(screen.getByRole('button', { name: 'Max Time' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
     expect(screen.getByTestId('ukc-recorded-time')).toHaveValue('0:10.00');
   });
 
@@ -97,7 +103,10 @@ describe('UKC dual-timer max time is the element time (MYK9-1093)', () => {
     fireEvent.click(screen.getByTestId('timer-start'));
     advance(10_500);
 
-    expect(screen.getByTestId('nq-reason-select')).toHaveValue('Max Time');
+    expect(screen.getByRole('button', { name: 'Max Time' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
     expect(screen.getByTestId('ukc-recorded-time')).toHaveValue('0:10.00');
   });
 
@@ -133,7 +142,10 @@ describe('UKC dual-timer max time is the element time (MYK9-1093)', () => {
     passTimeWithoutTicks(20_000);
     advance(100);
 
-    expect(screen.getByTestId('nq-reason-select')).toHaveValue('Max Time');
+    expect(screen.getByRole('button', { name: 'Max Time' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
     expect(screen.getByTestId('ukc-recorded-time')).toHaveValue('0:10.00');
   });
 
@@ -144,7 +156,10 @@ describe('UKC dual-timer max time is the element time (MYK9-1093)', () => {
     passTimeWithoutTicks(150); // past 0:10, no tick yet
     fireEvent.click(screen.getByRole('button', { name: /^finish$/i }));
 
-    expect(screen.getByTestId('nq-reason-select')).toHaveValue('Max Time');
+    expect(screen.getByRole('button', { name: 'Max Time' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
     expect(screen.getByTestId('ukc-recorded-time')).toHaveValue('0:10.00');
   });
 
@@ -181,6 +196,6 @@ describe('UKC dual-timer max time is the element time (MYK9-1093)', () => {
     fireEvent.click(screen.getByRole('button', { name: /^finish$/i }));
 
     expect(screen.getByTestId('ukc-recorded-time')).toHaveValue('0:04.00');
-    expect(screen.queryByTestId('nq-reason-select')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Max Time' })).not.toBeInTheDocument();
   });
 });

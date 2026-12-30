@@ -18,6 +18,7 @@ import { ScoreConfirmationDialog } from '../../ScoreConfirmationDialog';
 import { StopwatchTime } from '../../StopwatchTime';
 import { MaxTimeRing } from '../../MaxTimeRing';
 import { formatScoresheetSubtitle } from '../../../utils/scoresheetSubtitle';
+import { resultRowsClass, resultSpanClass } from '../../../utils/resultRows';
 import { useStopwatch } from '../../../hooks/useStopwatch';
 import { useScoresheetScoring } from '../../../hooks/useScoresheetScoring';
 import { useScoresheetLeave } from '../../../hooks/useScoresheetLeave';
@@ -193,6 +194,7 @@ export const AKCNationalsLiveScoresheet: React.FC<LiveScoresheetProps> = ({
         header={{
           upButton,
           armband: entry.armband,
+          section: entry.section,
           dogName: entry.dogName,
           breed: entry.breed,
           handlerName: entry.handlerName,
@@ -434,12 +436,16 @@ export const AKCNationalsLiveScoresheet: React.FC<LiveScoresheetProps> = ({
         <Card className="space-y-2 p-3">
           <div className="space-y-1">
             <div className="text-sm font-medium text-muted-foreground">Qualifying Result</div>
-            <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
+            <div className={resultRowsClass}>
               {QUALIFYING_OPTIONS.map(opt => (
                 <Button
                   key={opt.value}
                   variant={scoring.qualifying === opt.value ? 'default' : 'outline'}
-                  className={cn('h-12', scoring.qualifying === opt.value && opt.activeClass)}
+                  className={cn(
+                    'h-12',
+                    resultSpanClass(opt.value),
+                    scoring.qualifying === opt.value && opt.activeClass
+                  )}
                   onClick={() => handleResultSelect(opt.value)}
                   data-testid={`result-${opt.value}`}
                 >

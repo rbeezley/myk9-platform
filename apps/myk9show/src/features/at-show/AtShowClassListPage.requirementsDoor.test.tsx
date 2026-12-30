@@ -11,6 +11,7 @@ import { fireEvent, render, screen, within } from '@/test/utils/testUtils';
 import { ReplicationSyncTestProvider } from '@/test/utils/ReplicationSyncTestProvider';
 import type { ReplicationSyncContextValue } from '@/context/ReplicationSyncContext';
 
+vi.mock('./useShowAccountRole', () => import('./testing/showAccountRoleStub'));
 vi.mock('@/services/replication', () => ({
   replicatedArmbandsTable: {
     getByShow: vi.fn(async () => []),

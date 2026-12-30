@@ -14,6 +14,7 @@ import { renderHook } from '@testing-library/react';
 import { UserRole } from '@/types/auth-types';
 
 let mockRoles: UserRole[] = [];
+vi.mock('./useShowAccountRole', () => import('./testing/showAccountRoleStub'));
 vi.mock('@/hooks/useAuthContext', async importOriginal => {
   const actual = await importOriginal<typeof import('@/hooks/useAuthContext')>();
   return {

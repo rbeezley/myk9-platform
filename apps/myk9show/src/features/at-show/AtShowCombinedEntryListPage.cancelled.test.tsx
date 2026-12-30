@@ -19,6 +19,7 @@ import {
 } from '@/services/replication';
 
 const { toastInfo } = vi.hoisted(() => ({ toastInfo: vi.fn() }));
+vi.mock('./useShowAccountRole', () => import('./testing/showAccountRoleStub'));
 vi.mock('sonner', async importOriginal => ({
   ...(await importOriginal<typeof import('sonner')>()),
   toast: Object.assign(vi.fn(), {

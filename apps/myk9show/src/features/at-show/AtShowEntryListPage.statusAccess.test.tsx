@@ -27,6 +27,7 @@ const viewer = vi.hoisted(() => ({
   claim: 'live' as 'live' | null,
 }));
 
+vi.mock('./useShowAccountRole', () => import('./testing/showAccountRoleStub'));
 vi.mock('@/hooks/queries/useMyEntryQueuePlaces', () => ({
   useMyEntryQueuePlaces: () =>
     new Map(viewer.claim ? [['c', { place: 3, claimState: viewer.claim }]] : []),

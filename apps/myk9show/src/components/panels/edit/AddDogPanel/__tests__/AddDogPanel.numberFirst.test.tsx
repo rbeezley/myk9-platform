@@ -370,7 +370,7 @@ describe(
 
         expect(
           await screen.findByText(/Save this registration before adding the dog/)
-        ).toBeInTheDocument();
+        ).toHaveTextContent('Choose "Next: Essential"');
         expect(screen.getByRole('tab', { name: /Registration/ })).toHaveAttribute(
           'aria-selected',
           'true'

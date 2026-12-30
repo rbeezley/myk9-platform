@@ -190,8 +190,8 @@ export const RegistrationIdentityStep: React.FC<RegistrationIdentityStepProps> =
       {draftBlocked && (
         <p role="alert" className="text-sm text-destructive">
           {onSkip
-            ? 'Save this registration before adding the dog, or choose "No registration number yet".'
-            : 'Save this registration before adding the dog.'}
+            ? 'Save this registration before adding the dog. Choose "Next: Essential", or "No registration number yet".'
+            : 'Save this registration before adding the dog. Choose "Next: Essential".'}
         </p>
       )}
 

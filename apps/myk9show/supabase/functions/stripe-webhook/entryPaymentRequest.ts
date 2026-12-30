@@ -33,10 +33,10 @@ import { paymentLinkReceiptGate, readLinkCustomerRowId } from './cartReceipts.ts
 import { loadPaymentReconciliationEntries } from './payFinishPaymentLine.ts';
 import {
   stampWithdrawalSnapshot,
-  reviveExpiredWaitlistClaim,
   loadEntryPaymentLineItemFees,
   rereadNoOpPatchEntries,
 } from './paidEntryHelpers.ts';
+import { reviveExpiredWaitlistClaim } from './reviveExpiredClaim.ts';
 
 /**
  * Handle a secretary-initiated entry payment-link completion
@@ -191,6 +191,7 @@ export async function handleEntryPaymentRequestCompleted(session: Stripe.Checkou
   for (const patch of result.patches) {
     if (patch.allowExpiredPromotionClaim) {
       const revived = await reviveExpiredWaitlistClaim(
+        { rpc: (fn, args) => supabase.rpc(fn, args), alert: alertAdmin },
         patch.id,
         patch.stripe_payment_intent_id,
         session.id

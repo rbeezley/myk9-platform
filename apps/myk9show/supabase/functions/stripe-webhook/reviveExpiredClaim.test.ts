@@ -2,24 +2,24 @@
 // MYK9-3746: the database decides a late payment on an expired offer. Anything but
 // 'revived', a failed call included, must leave the charge for the refund queue.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { reviveExpiredWaitlistClaim } from './paidEntryHelpers';
+import { reviveExpiredWaitlistClaim } from './reviveExpiredClaim';
 
-const mocks = vi.hoisted(() => ({ rpc: vi.fn(), alertAdmin: vi.fn() }));
-vi.mock('./webhookContext.ts', () => ({ stripe: {}, supabase: { rpc: mocks.rpc } }));
-vi.mock('../_shared/alertAdmin.ts', () => ({ alertAdmin: mocks.alertAdmin }));
+const deps = { rpc: vi.fn(), alert: vi.fn() };
 
 describe('reviveExpiredWaitlistClaim', () => {
-  beforeEach(() => vi.clearAllMocks());
+  beforeEach(() => {
+    vi.resetAllMocks();
+  });
 
   it('reports a revived entry without alerting', async () => {
-    mocks.rpc.mockResolvedValue({ data: 'revived', error: null });
+    deps.rpc.mockResolvedValue({ data: 'revived', error: null });
 
-    await expect(reviveExpiredWaitlistClaim('entry-1', 'pi_1', 'cs_1')).resolves.toBe(true);
-    expect(mocks.rpc).toHaveBeenCalledWith('revive_expired_waitlist_claim', {
+    await expect(reviveExpiredWaitlistClaim(deps, 'entry-1', 'pi_1', 'cs_1')).resolves.toBe(true);
+    expect(deps.rpc).toHaveBeenCalledWith('revive_expired_waitlist_claim', {
       p_entry_id: 'entry-1',
       p_payment_intent_id: 'pi_1',
     });
-    expect(mocks.alertAdmin).not.toHaveBeenCalled();
+    expect(deps.alert).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -27,9 +27,9 @@ describe('reviveExpiredWaitlistClaim', () => {
     ['a failed call', { data: null, error: { message: 'connection reset' } }],
     ['no answer', { data: null, error: null }],
   ])('leaves the entry unrevived and alerts on %s', async (_label, reply) => {
-    mocks.rpc.mockResolvedValue(reply);
+    deps.rpc.mockResolvedValue(reply);
 
-    await expect(reviveExpiredWaitlistClaim('entry-1', 'pi_1', 'cs_1')).resolves.toBe(false);
-    expect(mocks.alertAdmin).toHaveBeenCalledTimes(1);
+    await expect(reviveExpiredWaitlistClaim(deps, 'entry-1', 'pi_1', 'cs_1')).resolves.toBe(false);
+    expect(deps.alert).toHaveBeenCalledTimes(1);
   });
 });

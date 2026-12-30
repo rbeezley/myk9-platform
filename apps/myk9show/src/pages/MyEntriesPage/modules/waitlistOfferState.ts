@@ -11,12 +11,13 @@ import { formatEntryDate } from '@/lib/format/dates';
 import type { WaitListEntry } from '@/types/waitlist-types';
 
 export type OfferDisplayState =
-  'waiting' | 'offered' | 'checking' | 'expired' | 'declined' | 'withdrawn' | 'reconciled';
+  'waiting' | 'offered' | 'checking' | 'expired' | 'declined' | 'withdrawn' | 'paid';
 
 export function getOfferDisplayState(entry: WaitListEntry, now: Date): OfferDisplayState {
   if (entry.status === 'declined') return 'declined';
   if (entry.status === 'withdrawn') return 'withdrawn';
-  if (entry.status === 'accepted') return 'reconciled';
+  // Only a payment that landed (card webhook, or a recorded mail-in payment) accepts an offer.
+  if (entry.status === 'accepted') return 'paid';
   if (entry.status === 'expired') return 'expired';
   if (entry.status !== 'offered') return 'waiting';
   // Mail-in offers keep their stored timestamp but the expiry job never closes them.

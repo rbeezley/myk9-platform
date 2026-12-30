@@ -27,15 +27,17 @@ describe('countShowReview', () => {
   });
 
   // Codex, PR 5555: payment is not acceptance. A raw `paid` row is kind `accepted` but still
-  // waits on the secretary, as do promotion-expired and move-up-requested rows.
-  it('keeps paid, promotion-expired and move-up-requested rows in pending review', () => {
-    expect(
-      count(
-        rowFrom('paid', 'paid'),
-        rowFrom('pe', 'promotion-expired'),
-        rowFrom('mu', 'move-up-requested')
-      )
-    ).toEqual({ accepted: 0, pendingReview: 3 });
+  // waits on the secretary, as do move-up-requested rows.
+  // An expired wait-list offer is not pending for the exhibitor (MYK9-3801).
+  it('keeps paid and move-up-requested rows in pending review', () => {
+    expect(count(rowFrom('paid', 'paid'), rowFrom('mu', 'move-up-requested'))).toEqual({
+      accepted: 0,
+      pendingReview: 2,
+    });
+  });
+
+  it('counts an expired wait-list offer as neither accepted nor pending review', () => {
+    expect(count(rowFrom('pe', 'promotion-expired'))).toEqual({ accepted: 0, pendingReview: 0 });
   });
 
   it('leaves out waitlist places, removed rows and a class pulled on the day', () => {

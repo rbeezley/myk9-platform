@@ -8,7 +8,10 @@ import { screen, within } from '@testing-library/react';
 import { render } from '@/test/utils/testUtils';
 import { EntryStatus } from '@/types/show-registration-types';
 import { EntryFormChecklist } from '../EntryFormChecklist';
-import type { FormChecklist } from '../formChecklist';
+import { buildFormChecklist, type FormChecklist } from '../formChecklist';
+import { groupEntriesByShowRegistration } from '../showRegistrationProjection';
+import { PaymentStatus } from '@/types/show-registration-types';
+import type { EntryManagementEntry } from '@/types/entry-management-types';
 
 const payment = {
   openFullPayment: vi.fn(),
@@ -111,5 +114,49 @@ describe('EntryFormChecklist review scope', () => {
       />
     );
     expect(screen.getByText('Payment for this form (not one dog or trial)')).toBeInTheDocument();
+  });
+});
+
+describe('buildFormChecklist expired wait-list offer (MYK9-3801)', () => {
+  const noteFor = (rawEntryStatus: string, extra: Partial<EntryManagementEntry> = {}) => {
+    const [group] = groupEntriesByShowRegistration([
+      {
+        id: 'e1',
+        registrationId: 'r1',
+        showId: 'show-1',
+        dogId: 'dog-1',
+        dogName: 'Ash',
+        ownerName: 'Pat Sample',
+        classes: [],
+        totalFee: 25,
+        paidAmount: 0,
+        entryStatus: EntryStatus.PENDING,
+        paymentStatus: PaymentStatus.PENDING,
+        submittedAt: new Date('2026-07-12T13:42:00Z'),
+        lastUpdated: new Date('2026-07-12T13:42:00Z'),
+        rawEntryStatus,
+        ...extra,
+      } as unknown as EntryManagementEntry,
+    ]);
+    const item = buildFormChecklist(group!, { paidDollars: 0, remainingDollars: 0 }).items.find(
+      candidate => candidate.kind === 'review'
+    );
+    return item?.kind === 'review' ? item.entries[0]?.note : undefined;
+  };
+
+  it('says the offer expired unpaid and what Accept does', () => {
+    expect(noteFor('promotion-expired')).toBe(
+      'Waitlist offer expired unpaid. Accept enters the dog anyway.'
+    );
+  });
+
+  it('does not say unpaid over an entry that was paid', () => {
+    expect(noteFor('promotion-expired', { paymentStatus: PaymentStatus.PAID_BY_CASH })).toBe(
+      'Waitlist offer expired. Accept enters the dog anyway.'
+    );
+  });
+
+  it('says nothing under an ordinary entry', () => {
+    expect(noteFor('submitted')).toBeUndefined();
   });
 });

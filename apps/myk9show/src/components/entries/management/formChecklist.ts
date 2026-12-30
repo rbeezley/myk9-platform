@@ -6,6 +6,7 @@ import {
 import { PaymentStatus } from '@/types/show-registration-types';
 import type { EntryManagementEntry } from '@/types/entry-management-types';
 import { MIN_ENTRY_AGE_MONTHS } from '@/hooks/useEntryEligibility';
+import { isExpiredOfferInReview } from '@/services/entryDisplay/classReEntry';
 import { AMOUNT_NOT_AVAILABLE, balanceLine, formPaidParts } from './enrollmentPayment';
 import { summarizeTrialClasses } from './entryFormTrialSummary';
 import {
@@ -19,6 +20,8 @@ export interface ReviewEntryLine {
   dogName: string;
   /** "Sat, Nov 9 · Trial 1 · Interior Advanced"; empty when the entry carries no class. */
   where: string;
+  /** MYK9-3801: said under an entry whose wait-list offer ran out. */
+  note?: string;
 }
 
 /** One open item on the entry form's "To finish this form" list. */
@@ -122,7 +125,10 @@ function reviewEntryLine(entry: EntryManagementEntry): ReviewEntryLine {
   const where = summarizeTrialClasses([entry], 4)
     .lines.map(line => [line.label, line.classes.join(', ')].filter(Boolean).join(' · '))
     .join('; ');
-  return { id: entry.id, dogName: entry.dogName, where };
+  const line = { id: entry.id, dogName: entry.dogName, where };
+  if (!isExpiredOfferInReview(entry)) return line;
+  const unpaid = entry.paymentStatus === PaymentStatus.PENDING ? ' unpaid' : '';
+  return { ...line, note: `Waitlist offer expired${unpaid}. Accept enters the dog anyway.` };
 }
 
 const dogNames = (entries: readonly EntryManagementEntry[]) =>

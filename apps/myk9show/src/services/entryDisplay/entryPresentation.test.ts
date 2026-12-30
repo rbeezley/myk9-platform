@@ -36,8 +36,8 @@ describe('deriveEntryPresentation — context-aware wording', () => {
     expect(sec.statusLine).toBe('Needs review');
     expect(sec.actionHint).toBe('Waitlist promotion expired. Confirm or release the spot');
     const exh = present('promotion-expired', exhibitor);
-    expect(exh.statusLine).toBe('Payment window expired');
-    expect(exh.actionHint).toBe('Contact the show secretary to re-enter');
+    expect(exh.statusLine).toBe('Offer expired');
+    expect(exh.actionHint).toBe('Not paid in time, so not entered');
   });
 
   it('renders a retired scratch-request value without crashing or borrowing wording (MYK9-719)', () => {

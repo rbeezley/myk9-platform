@@ -57,6 +57,35 @@ describe('buildDogLine', () => {
     expect(line.status).toBe('Accepted');
   });
 
+  it('marks an expired wait-list offer beside a class still pending (MYK9-3801)', () => {
+    const line = buildDogLine(
+      dogWith(
+        [
+          makeClass({
+            id: 'a',
+            classId: 'ca',
+            name: 'Buried Novice A',
+            entryStatus: EntryStatus.PENDING,
+            entryStatusKind: 'not_accepted',
+            isLapsedOffer: true,
+          }),
+          makeClass({
+            id: 'b',
+            classId: 'cb',
+            name: 'Exterior Novice A',
+            entryStatus: EntryStatus.PENDING,
+            entryStatusKind: 'pending',
+          }),
+        ],
+        EntryStatus.PENDING
+      ),
+      false
+    );
+    expect(dogLineClassText(line)).toBe(
+      'Buried Novice A (offer expired), Exterior Novice A (pending review)'
+    );
+  });
+
   it('names the class that differs, in the words the class rows use', () => {
     const line = buildDogLine(
       dogWith([

@@ -178,6 +178,9 @@ export function EntryFormChecklist({
                             {line.where && (
                               <span className="text-muted-foreground"> · {line.where}</span>
                             )}
+                            {line.note && (
+                              <span className="block font-semibold text-warning">{line.note}</span>
+                            )}
                           </li>
                         ))}
                       </ul>

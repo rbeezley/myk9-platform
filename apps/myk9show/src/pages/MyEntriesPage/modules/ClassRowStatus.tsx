@@ -117,6 +117,9 @@ export const ClassRowStatus: React.FC<ClassRowStatusProps> = ({
       {waitlisted && !word && state.kind !== 'result' && (
         <span className="font-semibold text-foreground">Waitlisted</span>
       )}
+      {state.kind === 'offer-expired' && (
+        <span className="block text-sm text-muted-foreground">{CLASS_ROW_TEXT.offerExpired}</span>
+      )}
       {waitlistNothingDue && (
         <span className="block text-sm text-muted-foreground">{WAITLIST_NOTHING_DUE}</span>
       )}

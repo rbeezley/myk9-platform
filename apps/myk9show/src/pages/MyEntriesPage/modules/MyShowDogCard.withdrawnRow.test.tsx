@@ -86,6 +86,9 @@ function rowFor(className: string): HTMLElement {
   return row as HTMLElement;
 }
 
+const MENU_ONLY = ['Options for Maple, Container Novice, Sat, Oct 24'];
+const MENU_ITEMS = ['Requirements'];
+
 beforeEach(() => {
   localStorage.clear();
 });
@@ -213,14 +216,43 @@ describe('MyShowDogCard — a withdrawn class beside a live one (MYK9-582)', () 
     expect(row).not.toHaveTextContent('withdrawn');
   });
 
-  // Owner decision: promotion-expired stays in the review lane. It classifies
-  // as `not_accepted`, so a predicate reading the kind alone would decline it.
-  it('leaves a promotion-expired row live rather than declining it', () => {
-    renderRows([mapleRow('maple-promo', 'Container Novice', 'promotion-expired')]);
+  // MYK9-3801: the offer ran out unpaid, so the dog is not in the class.
+  it('says an expired offer expired, and offers nothing on it', async () => {
+    renderRows([
+      mapleRow('maple-promo', 'Container Novice', 'promotion-expired', { isLapsedOffer: true }),
+      liveRow(),
+    ]);
 
     const row = rowFor('Container Novice');
+    expect(row).toHaveTextContent('offer expired');
+    expect(row).toHaveTextContent('Not paid in time, so not entered');
+    expect(row).not.toHaveTextContent('Pending review');
     expect(row).not.toHaveTextContent('not accepted');
     expect(row).not.toHaveTextContent('withdrawn');
+    // Every control the row has, so a new or returning action of any name fails here: no Check
+    // in button, and a menu (if any) holding nothing but the class requirements.
+    const user = userEvent.setup();
+    const buttons = within(row).queryAllByRole('button');
+    expect(buttons.map(button => button.getAttribute('aria-label'))).toEqual(MENU_ONLY);
+    await user.click(buttons[0]!);
+    await screen.findByRole('menu');
+    expect(screen.queryAllByRole('menuitem').map(item => item.textContent)).toEqual(MENU_ITEMS);
+  });
+
+  // The control for the two absences above: the same names are found on a live row.
+  it('control — an accepted row offers both Check in and the leave option', async () => {
+    renderRows([mapleRow('maple-in', 'Container Novice', 'confirmed')]);
+
+    const row = rowFor('Container Novice');
+    expect(within(row).getByRole('button', { name: /^Check in Maple/ })).toBeInTheDocument();
+    const user = userEvent.setup();
+    expect(
+      await findClassOption(
+        user,
+        within(row).getByRole('button', { name: /^Options for / }),
+        /^Change or leave this class/
+      )
+    ).toBeInTheDocument();
   });
 
   // A terminal `entry_status='absent'` row projects onto the PENDING UI enum,

@@ -58,6 +58,10 @@ function createSupabaseMock(results: MockResult[]): {
           call.filters.push([column, value]);
           return chain;
         },
+        in(column: string, value: unknown[]) {
+          call.filters.push([column, value]);
+          return chain;
+        },
         overlaps(column: string, value: unknown[]) {
           call.overlaps.push([column, value]);
           return chain;
@@ -178,10 +182,44 @@ describe('expireWaitlistOffer', () => {
     });
 
     expect(result).toBe('expired');
+    // MYK9-3739: the exhibitor gave up the spot, so nothing is left for the secretary to review.
+    expect(calls[1]).toMatchObject({
+      table: 'entries',
+      update: { entry_status: 'not_accepted' },
+    });
     expect(calls.at(-1)).toMatchObject({
       table: 'waitlist_entries',
       update: { status: 'declined', updated_at: '2026-06-21T12:00:00.000Z' },
     });
+  });
+
+  // MYK9-3739: the expiry cron can end the entry 'promotion-expired' just before a decline
+  // near the deadline does. The decline must still win, or a 'declined' offer keeps a
+  // reviewable entry that a late payment can revive.
+  it.each([
+    ['declined', ['pending-payment', 'promotion-expired'], 'not_accepted'],
+    ['expired', ['pending-payment'], 'promotion-expired'],
+  ] as const)('a %s offer closes an unpaid entry in %j', async (terminalStatus, from, to) => {
+    const { supabase, calls } = createSupabaseMock([
+      { data: [], error: null },
+      { data: [{ id: 'entry-1' }], error: null },
+      { data: null, error: null },
+    ]);
+
+    await expireWaitlistOffer({
+      supabase,
+      stripe: null,
+      offer: { id: 'wl-1', promoted_entry_id: 'entry-1' },
+      nowIso: '2026-06-21T12:00:00.000Z',
+      terminalStatus,
+    });
+
+    expect(calls[1]).toMatchObject({ table: 'entries', update: { entry_status: to } });
+    expect(calls[1]!.filters).toEqual([
+      ['id', 'entry-1'],
+      ['entry_status', from],
+      ['payment_status', 'pending'],
+    ]);
   });
 
   it('expires the Stripe link, promoted entry, and waitlist offer in order', async () => {

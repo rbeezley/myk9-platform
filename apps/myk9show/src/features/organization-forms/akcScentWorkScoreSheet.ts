@@ -6,6 +6,7 @@ import {
   sortByArmband,
   sortByRunOrder,
 } from '@/lib/reports/reportUtils';
+import { isEntryOnScoreSheet } from '@/lib/reports/runSheetEntries';
 import type { ReportProps } from '@/lib/reports/types';
 import { trialEventNumber } from './reportValueHelpers';
 import { toWinAnsiSafeText } from './winAnsiText';
@@ -30,17 +31,22 @@ interface DrawSlot {
   timeLimits: { x: number; y: number; maxWidth: number };
 }
 
+// Each value sits just above its blank on the template (MYK9-3776). The two halves are not an
+// exact shift of each other: "Arm#:" sits further left on the right half.
 const LEFT_SLOT: DrawSlot = {
-  date: { x: 70, y: 535, maxWidth: 86 },
-  eventNumber: { x: 224, y: 535, maxWidth: 114 },
-  className: { x: 69, y: 508, maxWidth: 155 },
-  armNumber: { x: 296, y: 508, maxWidth: 55 },
-  callName: { x: 91, y: 484, maxWidth: 145 },
-  breed: { x: 257, y: 484, maxWidth: 83 },
-  timeLimits: { x: 158, y: 390, maxWidth: 148 },
+  date: { x: 70, y: 559, maxWidth: 79 },
+  eventNumber: { x: 224, y: 559, maxWidth: 114 },
+  className: { x: 69, y: 537, maxWidth: 115 },
+  armNumber: { x: 298, y: 537, maxWidth: 53 },
+  callName: { x: 91, y: 515, maxWidth: 119 },
+  breed: { x: 259, y: 515, maxWidth: 100 },
+  timeLimits: { x: 158, y: 467, maxWidth: 144 },
 };
 
-const RIGHT_SLOT: DrawSlot = shiftSlot(LEFT_SLOT, 396);
+const RIGHT_SLOT: DrawSlot = {
+  ...shiftSlot(LEFT_SLOT, 387),
+  armNumber: { x: 618, y: 537, maxWidth: 53 },
+};
 
 export function buildAKCScentWorkScoreSheetFilename(props: ReportProps): string {
   const eventToken = sanitizeFilenameToken(
@@ -51,8 +57,10 @@ export function buildAKCScentWorkScoreSheetFilename(props: ReportProps): string 
 }
 
 export function buildAKCScentWorkScoreSheetValues(props: ReportProps): ScoreSheetValues[] {
+  // MYK9-3767: the same dogs as the printed score sheet.
+  const runners = props.entries.filter(isEntryOnScoreSheet);
   const sortedEntries =
-    props.sortOrder === 'armband' ? sortByArmband(props.entries) : sortByRunOrder(props.entries);
+    props.sortOrder === 'armband' ? sortByArmband(runners) : sortByRunOrder(runners);
   const shared = {
     className: scoreSheetClassName(props),
     date: props.trial?.date ? formatReportDate(props.trial.date) : '',

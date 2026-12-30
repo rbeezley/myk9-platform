@@ -33,6 +33,14 @@ describe('ClassEntryRow', () => {
     expect(screen.getByText('Smith')).toBeInTheDocument();
   });
 
+  // MYK9-3751: an exact tie with no coin flip never reads as 1st or 2nd.
+  it('shows an unresolved tie in place of the placement', () => {
+    const entry = makeEntry({ placement: 2, placementUnresolved: true });
+    render(<ClassEntryRow entry={entry} isActive={false} showPlacement onClick={vi.fn()} />);
+    expect(screen.getByText('Tied · coin flip needed')).toBeInTheDocument();
+    expect(screen.queryByText('2nd')).not.toBeInTheDocument();
+  });
+
   it('calls onClick when clicked', async () => {
     const onClick = vi.fn();
     render(<ClassEntryRow entry={makeEntry()} isActive={false} onClick={onClick} />);

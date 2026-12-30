@@ -56,7 +56,7 @@ describe('PremiumTemplatesTab hotels', () => {
   it('edits a stored hotel, adds one, and saves the list', async () => {
     templatesRef.current = [template];
     updateMock.mockResolvedValue(undefined);
-    render(<PremiumTemplatesTab clubId="club-1" onClose={undefined} />);
+    render(<PremiumTemplatesTab clubId="club-1" />);
 
     fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
     expect(screen.getByLabelText('Hotel 1 name')).toHaveValue('Lakeside Inn');
@@ -85,7 +85,7 @@ describe('PremiumTemplatesTab hotels', () => {
   it('removes one hotel and keeps the rest in order', async () => {
     templatesRef.current = [template];
     updateMock.mockResolvedValue(undefined);
-    render(<PremiumTemplatesTab clubId="club-1" onClose={undefined} />);
+    render(<PremiumTemplatesTab clubId="club-1" />);
 
     fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
     fireEvent.click(screen.getByRole('button', { name: /Remove hotel 1/ }));
@@ -105,7 +105,7 @@ describe('PremiumTemplatesTab hotels', () => {
   it('saves an empty list when every hotel is removed', async () => {
     templatesRef.current = [template];
     updateMock.mockResolvedValue(undefined);
-    render(<PremiumTemplatesTab clubId="club-1" onClose={undefined} />);
+    render(<PremiumTemplatesTab clubId="club-1" />);
 
     fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
     fireEvent.click(screen.getByRole('button', { name: /Remove hotel 2/ }));
@@ -133,7 +133,7 @@ describe('PremiumTemplatesTab hotels', () => {
       },
     ];
     updateMock.mockResolvedValue(undefined);
-    render(<PremiumTemplatesTab clubId="club-1" onClose={undefined} />);
+    render(<PremiumTemplatesTab clubId="club-1" />);
 
     fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
     expect(screen.getByLabelText('Hotel 1 address')).toHaveValue('');
@@ -154,7 +154,7 @@ describe('PremiumTemplatesTab hotels', () => {
 
   it('creates a template with a hotel and drops a hotel left blank', async () => {
     createMock.mockResolvedValue(undefined);
-    render(<PremiumTemplatesTab clubId="club-1" onClose={undefined} />);
+    render(<PremiumTemplatesTab clubId="club-1" />);
 
     fireEvent.click(screen.getByRole('button', { name: /New Template/ }));
     // The template name is the first field; its label is not tied to the input.
@@ -179,7 +179,7 @@ describe('PremiumTemplatesTab hotels', () => {
   it('saves the limited-mobility and RV notes entered on the template', async () => {
     templatesRef.current = [template];
     updateMock.mockResolvedValue(undefined);
-    render(<PremiumTemplatesTab clubId="club-1" onClose={undefined} />);
+    render(<PremiumTemplatesTab clubId="club-1" />);
 
     fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
     type('Limited mobility access (ASCA)', 'Gravel lot, 200 ft to the ring');

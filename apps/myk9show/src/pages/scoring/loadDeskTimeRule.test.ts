@@ -48,9 +48,19 @@ describe('loadDeskTimeRule', () => {
     expect((await loadDeskTimeRule(cls())).required).toBe(false);
   });
 
-  it('compares the one time field against no limit in a multi-area class', async () => {
+  // The desk form has one total-time field: the most it can be is every area's limit
+  // added together (MYK9-3752).
+  it('limits a multi-area class to its area limits added together', async () => {
     trialType('Scent Work');
-    expect(await loadDeskTimeRule(cls({ areaCount: 2 }))).toEqual({
+    expect(await loadDeskTimeRule(cls({ areaCount: 3, timeLimitArea2Seconds: 120 }))).toEqual({
+      required: true,
+      maxTimeSeconds: 480,
+    });
+  });
+
+  it('applies no limit in a multi-area class with no saved max time', async () => {
+    trialType('Scent Work');
+    expect(await loadDeskTimeRule(cls({ areaCount: 2, timeLimitSeconds: 0 }))).toEqual({
       required: true,
       maxTimeSeconds: undefined,
     });

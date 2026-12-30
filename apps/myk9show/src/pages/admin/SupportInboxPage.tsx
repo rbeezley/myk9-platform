@@ -18,11 +18,13 @@ import type { SupportTicket, SupportTicketStatus } from '@/features/support/supp
 import { ListResultLine, ListViewTabs } from '@/components/list-toolkit';
 import { useListUrlParams } from '@/hooks/useListUrlParams';
 import { buildSupportInvestigationModel } from './supportDiagnosticActions';
+import { SupportTicketListRow } from './SupportTicketListRow';
 import { TicketAccountSummary } from './TicketAccountSummary';
 import {
   buildSupportViews,
   DEFAULT_SUPPORT_FILTER,
   filterTickets,
+  SUPPORT_EMPTY_MESSAGES,
   SUPPORT_FILTERS,
   SUPPORT_STATUS_LABELS as STATUS_LABELS,
   SUPPORT_TICKET_NOUN,
@@ -118,7 +120,7 @@ export default function SupportInboxPage() {
         </Alert>
       ) : (
         <div className="grid min-h-[640px] grid-cols-1 gap-4 lg:grid-cols-[360px_minmax(0,1fr)]">
-          <aside className="rounded-md border border-border bg-card">
+          <aside className="min-w-0 rounded-md border border-border bg-card">
             <div className="border-b border-border px-4 py-3">
               <h3 className="text-sm font-semibold">Tickets</h3>
             </div>
@@ -133,47 +135,25 @@ export default function SupportInboxPage() {
               ) : filteredTickets.length === 0 ? (
                 <div className="p-8 text-center">
                   <LifeBuoy className="mx-auto mb-3 h-8 w-8 text-muted-foreground" />
-                  <p className="text-sm font-medium">
-                    No {STATUS_LABELS[filter].toLowerCase()} tickets
-                  </p>
+                  <p className="text-sm font-medium">{SUPPORT_EMPTY_MESSAGES[filter]}</p>
                   <p className="mt-1 text-xs text-muted-foreground">
                     New support requests will appear here.
                   </p>
                 </div>
               ) : (
                 filteredTickets.map(ticket => (
-                  <button
+                  <SupportTicketListRow
                     key={ticket.id}
-                    type="button"
-                    onClick={() => selectTicket(ticket.id)}
-                    className={`block w-full px-4 py-3 text-left transition-colors hover:bg-muted/70 ${
-                      selectedTicket?.id === ticket.id ? 'bg-muted' : ''
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="line-clamp-1 text-sm font-semibold">{ticket.subject}</span>
-                      {ticket.isShowDayPriority && (
-                        <span className="shrink-0 rounded-full bg-destructive/10 px-2 py-0.5 text-xs font-semibold text-destructive">
-                          Show day
-                        </span>
-                      )}
-                      {ticket.diagnostics?.kind === 'mock-test' && (
-                        <span className="shrink-0 rounded-full bg-primary/10 px-2 py-0.5 text-xs font-semibold text-primary">
-                          Mock test
-                        </span>
-                      )}
-                    </div>
-                    <div className="mt-1 flex items-center justify-between gap-2 text-xs text-muted-foreground">
-                      <span>{formatShortDate(ticket.createdAt)}</span>
-                      <span className="capitalize">{ticket.status}</span>
-                    </div>
-                  </button>
+                    ticket={ticket}
+                    selected={selectedTicket?.id === ticket.id}
+                    onSelect={selectTicket}
+                  />
                 ))
               )}
             </div>
           </aside>
 
-          <section className="rounded-md border border-border bg-card p-5">
+          <section className="min-w-0 rounded-md border border-border bg-card p-5">
             {!selectedTicket && !tickets.isLoading && (
               <div className="flex h-full min-h-[360px] items-center justify-center text-center">
                 <div>
@@ -292,8 +272,8 @@ function TicketOwner({ ticket }: { ticket: SupportTicket }) {
 
 function StatusBadge({ status }: { status: SupportTicketStatus }) {
   return (
-    <span className="inline-flex rounded-full border border-border bg-muted px-2.5 py-1 text-xs font-medium capitalize text-muted-foreground">
-      {status}
+    <span className="inline-flex rounded-full border border-border bg-muted px-2.5 py-1 text-xs font-medium text-muted-foreground">
+      {STATUS_LABELS[status]}
     </span>
   );
 }
@@ -405,12 +385,12 @@ function InvestigationActions({
           <Button
             key={action.id}
             variant="outline"
-            className="min-h-11 w-full justify-start"
+            className="h-auto min-h-11 w-full flex-col items-start justify-start gap-0.5 whitespace-normal py-2 text-left [overflow-wrap:anywhere]"
             asChild
           >
             <Link to={action.href} aria-label={action.label}>
               {action.label}
-              <span className="ml-2 truncate text-xs font-normal text-muted-foreground">
+              <span className="text-xs font-normal text-muted-foreground">
                 {action.description}
               </span>
             </Link>

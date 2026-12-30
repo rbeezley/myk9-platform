@@ -111,7 +111,7 @@ export const JudgeEntryCounts: React.FC<ReportProps> = ({
                   {rows.map(({ cls, count, estSeconds }) => (
                     <tr key={cls.id}>
                       <td>{cls.element}</td>
-                      <td>{cls.level}</td>
+                      <td>{[cls.level, cls.nameExtra].filter(Boolean).join(' ')}</td>
                       <td>{cls.section ?? ''}</td>
                       <td>{count}</td>
                       {showTime && <td>{formatEstTime(estSeconds)}</td>}

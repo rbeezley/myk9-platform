@@ -156,6 +156,16 @@ const reminderLinks = (page: Page) => page.getByRole('link', { name: 'Open this 
 const approveButtons = (page: Page) => page.getByRole('button', { name: /^Approve up to / });
 const holdButtons = (page: Page) => page.getByRole('button', { name: 'Hold', exact: true });
 
+/** Both payouts' Approve and Hold, each one; a button that vanished fails too. */
+async function expectDecisions(page: Page, state: 'enabled' | 'disabled') {
+  for (const buttons of [approveButtons(page), holdButtons(page)]) {
+    await expect(buttons).toHaveCount(WAITING.length);
+    for (const index of WAITING.keys()) {
+      await expect(buttons.nth(index)).toBeEnabled({ enabled: state === 'enabled' });
+    }
+  }
+}
+
 /** The marked card is this payout's, and it is the only one marked. */
 async function expectMarked(page: Page, payoutId: string, account: string) {
   await expect(page).toHaveURL(new RegExp(`/admin/payouts\\?payout=${payoutId}#waiting-for-you$`));
@@ -202,35 +212,21 @@ test.describe('Payout reminder handoff', () => {
     await signInAsAdmin(page, '/admin/dashboard');
 
     await reminderLinks(page).first().click();
-    await expect(approveButtons(page)).toHaveCount(2);
-    for (const button of await approveButtons(page).all()) await expect(button).toBeEnabled();
+    await expectDecisions(page, 'enabled');
     await page.goBack();
 
     // A second visit shows the last visit's cards while it reads again.
     reads.ledger = 'held';
     await reminderLinks(page).nth(1).click();
     await expect(page.getByText('Approve and Hold turn on when they arrive.')).toBeVisible();
-    await expect(approveButtons(page)).toHaveCount(2);
-    await expect(holdButtons(page)).toHaveCount(2);
-    for (const button of [
-      ...(await approveButtons(page).all()),
-      ...(await holdButtons(page).all()),
-    ]) {
-      await expect(button).toBeDisabled();
-    }
+    await expectDecisions(page, 'disabled');
 
     reads.release();
-    await expect(approveButtons(page).first()).toBeEnabled();
-    await expect(holdButtons(page).first()).toBeEnabled();
+    await expectDecisions(page, 'enabled');
 
     await context.setOffline(true);
     await expect(page.getByText(/they may be out of date/)).toBeVisible();
-    for (const button of [
-      ...(await approveButtons(page).all()),
-      ...(await holdButtons(page).all()),
-    ]) {
-      await expect(button).toBeDisabled();
-    }
+    await expectDecisions(page, 'disabled');
     await context.setOffline(false);
   });
 

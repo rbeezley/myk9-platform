@@ -7,7 +7,7 @@
 # the KEY (pg_advisory_xact_lock) before reading either table. The order is forced:
 #   A: BEGIN; a $10 cash payment on form X with key K; holds its transaction open.
 #   B: a $10 cash refund on form Y with the same key K.
-# B must wait on a lock while A is open, and after A commits B must be refused
+# A watches B: B must wait on a lock while A is open, and after A commits B must be refused
 # ("already used for a different refund"): one payment row, no refund key, form Y untouched.
 # A lock taken on anything but the key lets B through at once, and this harness fails.
 # Local loopback migrated database only.
@@ -132,9 +132,21 @@ PGAPPNAME="$app_a" psql "$DATABASE_URL" -X -At -v ON_ERROR_STOP=1 >"$scratch_dir
 BEGIN;
 SELECT private.record_enrollment_payment_core('$form_x', 'payment', 10, 'cash', NULL, NULL, NULL,
                                               '$key') IS NOT NULL;
-SELECT pg_catalog.pg_sleep(0.1) FROM generate_series(1, 100)
- WHERE NOT EXISTS (SELECT 1 FROM pg_catalog.pg_stat_activity
-                    WHERE application_name = '$app_b' AND wait_event_type = 'Lock');
+-- A itself watches for B (a fresh stats snapshot every 0.1 s, at most 10 s), says whether B
+-- was waiting on a lock while A held the key, and commits at once.
+DO \$\$
+BEGIN
+  FOR i IN 1..100 LOOP
+    PERFORM pg_catalog.pg_stat_clear_snapshot();
+    IF EXISTS (SELECT 1 FROM pg_catalog.pg_stat_activity
+                WHERE application_name = '$app_b' AND wait_event_type = 'Lock') THEN
+      RAISE NOTICE 'B_WAITED_ON_LOCK';
+      RETURN;
+    END IF;
+    PERFORM pg_catalog.pg_sleep(0.1);
+  END LOOP;
+END
+\$\$;
 COMMIT;
 SQL
 pid_a=$!
@@ -151,19 +163,19 @@ SELECT private.record_enrollment_payment_core('$form_y', 'refund', 10, 'cash', N
 SQL
 pid_b=$!
 
-if wait_for "$app_b" 'active:Lock'; then
-  echo "PASS: B waits on the key lock while A is open"
-else
-  echo "FAIL: B did not wait on a lock while A held the key ($(session_state "$app_b"))." >&2
-  fail=1
-fi
-
 status_a=0
 wait "$pid_a" || status_a=$?
 pid_a=""
 status_b=0
 wait "$pid_b" || status_b=$?
 pid_b=""
+
+if grep -q 'B_WAITED_ON_LOCK' "$scratch_dir/a.out"; then
+  echo "PASS: B waited on the key lock while A was open"
+else
+  echo "FAIL: B did not wait on a lock while A held the key." >&2
+  fail=1
+fi
 
 if [ "$status_a" = "0" ]; then
   echo "PASS: A recorded the payment"

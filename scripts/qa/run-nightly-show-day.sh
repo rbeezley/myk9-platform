@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# MYK9-3774: the offline, sync and reconnect specs that Nightly Show-Day Tests runs.
+# MYK9-3774: the offline, sync, reconnect and random draw specs that Nightly Show-Day Tests runs.
 # Data and behavior specs only: a layout or screen-text spec does not belong in this list.
 # Each entry must also be in REGRESSION_SPECS (playwright.ci.config.ts).
 set -euo pipefail
@@ -19,6 +19,7 @@ SPECS=(
   src/test/e2e/offline-cold-boot-dogs.spec.ts
   src/test/e2e/offline-armband-labels.spec.ts
   src/test/e2e/myEntriesArmbandSync.spec.ts
+  src/test/e2e/isolated/randomDrawJourney.spec.ts
 )
 
 repo_root="$(git rev-parse --show-toplevel)"

@@ -171,7 +171,7 @@ describe('PaperScoresheetPage — other devices (MYK9-3833)', () => {
     renderPage();
     expect((await screen.findAllByText('0 of 2 scored'))[0]).toBeInTheDocument();
 
-    expect(live.show).toHaveBeenCalledWith('show-1');
+    expect(live.show).toHaveBeenLastCalledWith('show-1');
     const asked = dispatch.mock.calls
       .map(([event]) => event as CustomEvent)
       .find(event => event.type === 'replication:sync-requested');
@@ -181,8 +181,8 @@ describe('PaperScoresheetPage — other devices (MYK9-3833)', () => {
   it.each([
     ['split', 'scratched', 'It was pulled after this form opened.'],
     ['sequential', 'scratched', 'It was pulled after this form opened.'],
-    ['split', 'moved', 'It left this class after this form opened.'],
-    ['sequential', 'moved', 'It left this class after this form opened.'],
+    ['split', 'moved', 'It is no longer on this run list.'],
+    ['sequential', 'moved', 'It is no longer on this run list.'],
   ] as const)(
     'keeps a dog with a typed score on screen when it leaves the class (%s, %s)',
     async (mode, entryStatus, warning) => {
@@ -201,6 +201,52 @@ describe('PaperScoresheetPage — other devices (MYK9-3833)', () => {
       await waitFor(() => expect(screen.queryByText('Cooper')).not.toBeInTheDocument());
     }
   );
+
+  it.each(['split', 'sequential'] as const)(
+    'does not count a held dog in the class (%s)',
+    async mode => {
+      await startScoringCooper(mode);
+      await deliver([dog('e1', 'Willow', 1, true)]);
+
+      expect((await screen.findAllByText('1 of 1 scored')).length).toBe(mode === 'split' ? 1 : 2);
+      expect(screen.queryByText('1 of 2 scored')).not.toBeInTheDocument();
+    }
+  );
+
+  it.each(['split', 'sequential'] as const)(
+    'refuses a save for a dog now held for a registration number (%s)',
+    async mode => {
+      await startScoringCooper(mode);
+      replica.stored.set('e2', { id: 'e2', awaitingRegistrationNumber: true });
+
+      fireEvent.click(screen.getByRole('button', { name: /^Save$/ }));
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        'It is no longer on this run list'
+      );
+      expect(replica.updateEntry).not.toHaveBeenCalled();
+    }
+  );
+
+  it('does not let a late deep link take over a form with something typed', async () => {
+    replica.rows = [dog('e1', 'Willow', 1), cooper()];
+    render(
+      <Routes>
+        <Route path="/scoring/classes/:classId/entries" element={<PaperScoresheetPage />} />
+      </Routes>,
+      { initialRoute: '/scoring/classes/class-1/entries?mode=split&entryId=e3' }
+    );
+    fireEvent.click(await screen.findByRole('button', { name: /Cooper/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /^Q$/ }));
+
+    await deliver([dog('e1', 'Willow', 1), cooper(), dog('e3', 'Juniper', 3)]);
+
+    expect(await screen.findByRole('button', { name: /Juniper/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Q$/ })).toHaveAttribute('data-selected', 'true');
+    fireEvent.click(screen.getByRole('button', { name: /^Save$/ }));
+    await waitFor(() => expect(replica.updateEntry).toHaveBeenCalledTimes(1));
+    expect(replica.updateEntry).toHaveBeenCalledWith('e2', expect.anything());
+  });
 
   it('names a saved score that has not reached the server', async () => {
     live.unsent = [{ entryId: 'e2', state: 'waiting' }];

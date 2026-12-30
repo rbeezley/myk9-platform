@@ -20,6 +20,8 @@ interface SequentialViewProps {
   onFormOpen?: ((entryId: string, stamp: string | undefined, pulled?: number) => void) | undefined;
   onFormClose?: (() => void) | undefined;
   onDraftChange?: ((entry: ScoringEntry | null) => void) | undefined;
+  /** A dog listed only for its unsaved input: not part of the class's progress. */
+  heldEntryId?: string | undefined;
   isSaving: boolean;
   timeRule?: DeskTimeRule | undefined;
   sportType?: ScoresheetSportType | null | undefined;
@@ -36,6 +38,7 @@ export function SequentialView({
   onFormOpen,
   onFormClose,
   onDraftChange,
+  heldEntryId,
   isSaving,
   timeRule,
   sportType,
@@ -44,8 +47,9 @@ export function SequentialView({
   const [discardCount, setDiscardCount] = useState(0);
   const sorted = useMemo(() => sortByExhibitorOrder(entries), [entries]);
   const currentEntry = sorted[currentIndex] ?? null;
-  const scoredCount = useMemo(() => sorted.filter(e => e.isScored).length, [sorted]);
-  const pct = sorted.length > 0 ? (scoredCount / sorted.length) * 100 : 0;
+  const inClass = sorted.filter(e => e.entryId !== heldEntryId);
+  const scoredCount = inClass.filter(e => e.isScored).length;
+  const pct = inClass.length > 0 ? (scoredCount / inClass.length) * 100 : 0;
 
   if (!currentEntry) return null;
 
@@ -54,7 +58,7 @@ export function SequentialView({
       <div className="space-y-2">
         <div className="flex items-center justify-between text-sm">
           <span className="text-muted-foreground">
-            {scoredCount} of {sorted.length} scored
+            {scoredCount} of {inClass.length} scored
           </span>
           <div className="flex items-center gap-1">
             <Button

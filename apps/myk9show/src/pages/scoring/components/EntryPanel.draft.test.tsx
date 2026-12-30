@@ -14,9 +14,9 @@ const scored = {
 } as ScoringEntry;
 
 function renderPanel(onDraftChange: (entry: ScoringEntry | null) => void) {
-  render(
+  const panel = (entry: ScoringEntry) => (
     <EntryPanel
-      entry={scored}
+      entry={entry}
       settings={DEFAULT_SESSION_SETTINGS}
       onSave={vi.fn()}
       onSaveAndNext={vi.fn()}
@@ -25,6 +25,8 @@ function renderPanel(onDraftChange: (entry: ScoringEntry | null) => void) {
       isSaving={false}
     />
   );
+  const { rerender } = render(panel(scored));
+  return (entry: ScoringEntry) => rerender(panel(entry));
 }
 
 /** MYK9-3833: only something typed keeps a dog that left the class on screen. */
@@ -45,5 +47,14 @@ describe('EntryPanel — unsaved input', () => {
     fireEvent.change(screen.getByLabelText(/search time/i), { target: { value: '5000' } });
 
     expect(onDraftChange).toHaveBeenLastCalledWith(scored);
+  });
+
+  it('reports nothing when another device rescores the dog under an untouched form', () => {
+    const onDraftChange = vi.fn();
+    const rerender = renderPanel(onDraftChange);
+    const rescored = { ...scored, result: { qualification: 'Not Qualified', time: 0, faults: 0 } };
+    rerender(rescored as ScoringEntry);
+
+    expect(onDraftChange).not.toHaveBeenCalledWith(rescored);
   });
 });

@@ -7,7 +7,7 @@ import {
 } from '@/services/replication/scoreResetFields';
 import type { ReplicatedEntry } from '@/services/replication/ReplicatedEntriesTable';
 import { paperSaveDetail } from '../paperScoreDetail';
-import { isOnClassRunList } from '@/features/_shared/entryAccounting';
+import { isOnPaperScoresheet } from '../scoresheetEligibility';
 import {
   LeftClassError,
   PulledSinceOpenError,
@@ -147,7 +147,7 @@ export function usePaperScoring(
           if (refuseNewPull && pulledNow > (openedPulls.current.get(entryId) ?? 0)) {
             throw new PulledSinceOpenError();
           }
-          if (refuseNewPull && !isOnClassRunList(stored)) throw new LeftClassError();
+          if (!isOnPaperScoresheet(stored)) throw new LeftClassError();
         }
       );
       // The form stays open on what it just wrote.

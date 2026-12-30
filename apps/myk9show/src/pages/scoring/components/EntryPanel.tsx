@@ -83,17 +83,31 @@ function showTimeField(result: PaperResult | null, settings: SessionSettings): b
   return settings.timeRecordMode === 'all-runs';
 }
 
-/** Whether the form holds something the entry it shows does not (MYK9-3833). */
-function differsFromSaved(
-  entry: ScoringEntry,
-  settings: SessionSettings,
-  form: { result: PaperResult | null; time: string; faults: number; reason: string }
-): boolean {
+interface FormValues {
+  result: PaperResult | null;
+  time: string;
+  faults: number;
+  reason: string;
+}
+
+function formValues(entry: ScoringEntry, settings: SessionSettings): FormValues {
+  return {
+    result: initialResultForEntry(entry, settings),
+    time: secondsToTimeValue(entry.result?.time),
+    faults: entry.result?.faults ?? 0,
+    reason: entry.result?.reason ?? '',
+  };
+}
+
+/** `0:42.31` and the typed `4231` are one time. */
+const timeKey = (time: string) => time.replace(/\D/g, '').replace(/^0+/, '');
+
+function sameValues(a: FormValues, b: FormValues): boolean {
   return (
-    form.result !== initialResultForEntry(entry, settings) ||
-    form.time !== secondsToTimeValue(entry.result?.time) ||
-    form.faults !== (entry.result?.faults ?? 0) ||
-    form.reason !== (entry.result?.reason ?? '')
+    a.result === b.result &&
+    timeKey(a.time) === timeKey(b.time) &&
+    a.faults === b.faults &&
+    a.reason === b.reason
   );
 }
 
@@ -122,6 +136,7 @@ export function EntryPanel({
 
   // The parent remounts this panel per dog; a later reload must not move the loaded stamp.
   const [opened] = useState(() => entry);
+  const [loaded] = useState(() => formValues(entry, settings));
   useEffect(
     () => onFormOpen?.(opened.entryId, opened.scoreStamp, opened.pullLevel),
     [onFormOpen, opened.entryId, opened.scoreStamp, opened.pullLevel]
@@ -129,9 +144,12 @@ export function EntryPanel({
 
   useEffect(() => () => onFormClose?.(), [onFormClose]);
 
+  // Typed over what the form loaded, and not what is stored now: another device's score under
+  // an untouched form is not a draft, and neither is what Save just stored (MYK9-3833).
+  const typed = { result: selectedResult, time: timeDigits, faults, reason };
   useReportDraft(
     entry,
-    differsFromSaved(entry, settings, { result: selectedResult, time: timeDigits, faults, reason }),
+    !sameValues(typed, loaded) && !sameValues(typed, formValues(entry, settings)),
     onDraftChange
   );
 

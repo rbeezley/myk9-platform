@@ -19,6 +19,8 @@ interface SplitPanelViewProps {
   onFormOpen?: ((entryId: string, stamp: string | undefined, pulled?: number) => void) | undefined;
   onFormClose?: (() => void) | undefined;
   onDraftChange?: ((entry: ScoringEntry | null) => void) | undefined;
+  /** A dog listed only for its unsaved input: not part of the class's progress. */
+  heldEntryId?: string | undefined;
   /** Dogs whose score has not reached the server. */
   unsentIds?: ReadonlySet<string> | undefined;
   isSaving: boolean;
@@ -37,6 +39,7 @@ export function SplitPanelView({
   onFormOpen,
   onFormClose,
   onDraftChange,
+  heldEntryId,
   unsentIds,
   isSaving,
   timeRule,
@@ -44,7 +47,8 @@ export function SplitPanelView({
 }: SplitPanelViewProps) {
   const sorted = useMemo(() => sortByExhibitorOrder(entries), [entries]);
   const selectedEntry = sorted.find(e => e.entryId === selectedEntryId) ?? null;
-  const allEntriesScored = sorted.length > 0 && sorted.every(entry => entry.isScored);
+  const inClass = sorted.filter(entry => entry.entryId !== heldEntryId);
+  const allEntriesScored = inClass.length > 0 && inClass.every(entry => entry.isScored);
 
   return (
     <div className="flex gap-4 h-full">

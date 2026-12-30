@@ -7,12 +7,7 @@ import type { ScoringEntry } from '../types';
  */
 export function useHeldDraft(entries: ScoringEntry[]) {
   const [draft, setDraft] = useState<ScoringEntry | null>(null);
-  const listed = useMemo(
-    () =>
-      draft && !entries.some(entry => entry.entryId === draft.entryId)
-        ? [...entries, draft]
-        : entries,
-    [entries, draft]
-  );
-  return { listed, setDraft };
+  const held = draft && !entries.some(entry => entry.entryId === draft.entryId) ? draft : null;
+  const listed = useMemo(() => (held ? [...entries, held] : entries), [entries, held]);
+  return { listed, draft, setDraft, heldEntryId: held?.entryId };
 }

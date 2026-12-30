@@ -31,10 +31,10 @@ export class PulledSinceOpenError extends ScoreRefusedError {
   }
 }
 
-/** MYK9-3833: moved or removed from the class, without being pulled, while its form was open. */
+/** MYK9-3833: no longer on the scoresheet's list, though not newly pulled. */
 export class LeftClassError extends ScoreRefusedError {
   constructor() {
-    super('It left this class after this form opened. Press Cancel, then check the run list.');
+    super('It is no longer on this run list. Press Cancel, then check the run list.');
   }
 }
 

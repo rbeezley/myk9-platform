@@ -6,7 +6,8 @@
 --   A. a $10 CASH refund sent twice with one key: $10 returned, one -10 ledger row, one key;
 --   B. the same for a CHECK refund;
 --   C. the same for "Other" (no desk method): $10 returned, no ledger row, one key;
---   D. the retry's answer is the form as it stands (status, money, its classes);
+--   D. the retry's answer is the form as it stands, after a payment recorded since the refund
+--      (status, money, its classes), and the retry writes nothing;
 --   E. the same key with a different amount is refused and nothing moves;
 --   F. the same key with a different method (cash to check, check to Other) is refused;
 --   G. the same key on another form is refused, and that form is untouched;
@@ -14,7 +15,9 @@
 --   I. a payment's key sent with a refund, and a refund's key sent with a payment, are refused;
 --   J. "Payment Due" never takes a key;
 --   K. a refund with no key still records every time (unchanged);
---   L. no client role reads or writes the key table, and RLS is on.
+--   L. no client role reads or writes the key table, and RLS is on;
+--   M. the core locks the key before reading it (two forms, or a payment and a refund, sent at
+--      once with one key would otherwise each take only their own form's lock).
 --
 -- Run with psql -X -v ON_ERROR_STOP=1 against a migrated database; fixtures roll back.
 
@@ -41,7 +44,7 @@ SELECT '00000000-0000-0000-0000-000003772051', id, '00000000-0000-0000-0000-0000
 
 -- Form X is ...3772f0X, its payer ...3772b0X, its classes ...3772e<X><n>.
 CREATE TEMP TABLE t3772_forms (f text) ON COMMIT DROP;
-INSERT INTO t3772_forms VALUES ('a'), ('b'), ('c'), ('d'), ('e'), ('f'), ('1'), ('2');
+INSERT INTO t3772_forms VALUES ('a'), ('b'), ('c'), ('d'), ('e'), ('f'), ('1'), ('2'), ('3');
 GRANT SELECT ON t3772_forms TO authenticated;
 INSERT INTO public.people (id, first_name, last_name)
 SELECT ('00000000-0000-0000-0000-000003772b0' || f)::uuid, 'Payer', f FROM t3772_forms;
@@ -122,12 +125,15 @@ SELECT pg_temp.act3772('c', 'refund', 10, NULL, '3');
 INSERT INTO t3772 SELECT 'C Other refund sent twice is recorded once', pg_temp.form3772('c'),
   'paid=60.00 returned=10.00 status=pending refunds=none keys=1';
 
--- D.
-INSERT INTO t3772 SELECT 'D the retry answers with the form as it stands',
+-- D. $10 returned (key 7), then $40 paid, which settles the form; then the refund is resent.
+SELECT pg_temp.act3772('3', 'refund', 10, 'cash', '7');
+SELECT pg_temp.act3772('3', 'payment', 40, 'check');
+INSERT INTO t3772 SELECT 'D1 the retry answers with the form as it stands now',
   (SELECT format('%s/%s/%s/%s', r->>'payment_status', r->>'paid_amount', r->>'refund_amount',
-                 (SELECT string_agg(x->>'payment_status', ',') FROM jsonb_array_elements(r->'entries') x))
-     FROM (SELECT pg_temp.act3772('a', 'refund', 10, 'cash', '1') AS r) q),
-  'pending/60.00/10.00/pending,pending,pending';
+                 (SELECT string_agg(x->>'payment_status', ',' ORDER BY x->>'id')
+                    FROM jsonb_array_elements(r->'entries') x))
+     FROM (SELECT pg_temp.act3772('3', 'refund', 10, 'cash', '7') AS r) q),
+  'paid_by_check/100.00/10.00/paid,paid,paid';
 
 -- E.
 INSERT INTO t3772 SELECT 'E1 the same key with another amount is refused',
@@ -197,6 +203,8 @@ INSERT INTO t3772 SELECT 'H3 nothing moved on form e', pg_temp.form3772('e'),
   'paid=60.00 returned=10.00 status=pending refunds=cash:-10.00 keys=1';
 INSERT INTO t3772 SELECT 'I3 nothing moved on form f', pg_temp.form3772('f'),
   'paid=70.00 returned=0.00 status=pending refunds=none keys=0';
+INSERT INTO t3772 SELECT 'D2 the retry wrote nothing on form 3', pg_temp.form3772('3'),
+  'paid=100.00 returned=10.00 status=paid_by_check refunds=cash:-10.00 keys=1';
 INSERT INTO t3772 SELECT 'J2 nothing moved on form 1', pg_temp.form3772('1'),
   'paid=60.00 returned=0.00 status=pending refunds=none keys=0';
 
@@ -209,6 +217,15 @@ INSERT INTO t3772 SELECT 'L1 no client role touches the key table',
 INSERT INTO t3772 SELECT 'L2 RLS is on for the key table',
   (SELECT relrowsecurity::text FROM pg_class
     WHERE oid = 'private.enrollment_refund_keys'::regclass),
+  'true';
+
+-- M. The lock is taken before the key tables are read (source order in the installed body).
+INSERT INTO t3772 SELECT 'M the core locks the key before reading it',
+  (SELECT (strpos(src, 'pg_advisory_xact_lock') > 0
+           AND strpos(src, 'pg_advisory_xact_lock') < strpos(src, 'FROM public.show_payments sp')
+           AND strpos(src, 'pg_advisory_xact_lock') < strpos(src, 'FROM private.enrollment_refund_keys'))::text
+     FROM (SELECT p.prosrc AS src FROM pg_proc p
+            WHERE p.oid = 'private.record_enrollment_payment_core(uuid, text, numeric, text, date, text, text, uuid, uuid)'::regprocedure) q),
   'true';
 
 DO $$

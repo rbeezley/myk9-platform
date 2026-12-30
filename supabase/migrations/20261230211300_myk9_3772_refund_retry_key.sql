@@ -16,7 +16,9 @@
 --      answers from the form as it stands and writes nothing. The same key with any of those
 --      different, or a key a payment used, is refused (22023). A changed received date is
 --      refused with the MYK9-1936 wording the app already reads as "may already be saved".
---      A payment's key may not be one a refund used. A reversal never takes a key.
+--      A payment's key may not be one a refund used. A reversal never takes a key. The key is
+--      locked for the transaction (pg_advisory_xact_lock) before either table is read, so one
+--      key sent at once for two forms, or as a payment and a refund, is recorded at most once.
 --
 -- WHAT DOES NOT. Payments, "Payment Due", the part-paid rule (MYK9-3759), one-class refunds
 -- (record_entry_desk_refund sends no key), public.record_enrollment_payment (it already passes
@@ -139,6 +141,11 @@ BEGIN
     IF p_kind = 'reversal' THEN
       RAISE EXCEPTION 'client_payment_id is not accepted for a reversal' USING ERRCODE = '22023';
     END IF;
+    -- MYK9-3772 (Codex 6219 r1): the enrollment lock above serializes one key on ONE form. The
+    -- same key sent at once for two forms, or as a payment and a refund, takes different
+    -- enrollment locks and lives in two tables, so lock the key itself before reading either:
+    -- the second call then sees the first one's row and is refused.
+    PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('myk9.client_payment_id:' || p_client_payment_id::text, 0));
     SELECT * INTO v_existing FROM public.show_payments sp
      WHERE sp.client_payment_id = p_client_payment_id;
     v_payment_found := FOUND;

@@ -1,6 +1,7 @@
+import { describe, expect, it } from 'vitest';
 import { render, screen } from '@/test/utils/testUtils';
 import { AKCJudgeReport } from '../AKCJudgeReport';
-import type { ReportProps } from '@/lib/reports/types';
+import type { ReportEntry, ReportProps } from '@/lib/reports/types';
 
 const baseProps: ReportProps = {
   showName: 'Spring Scent Trial 2026',
@@ -44,5 +45,66 @@ describe('AKCJudgeReport', () => {
   it('renders a signature line', () => {
     render(<AKCJudgeReport {...baseProps} />);
     expect(screen.getByText(/Judge.s Signature/i)).toBeInTheDocument();
+  });
+});
+
+const cls = (id: string, element: string, level: string) => ({
+  id,
+  trialId: 't1',
+  element,
+  level,
+  status: 'completed',
+  judgeName: 'Pat Donovan',
+});
+
+const dog = (classId: string, over: Partial<ReportEntry> = {}) =>
+  ({ id: `dog-${classId}`, classId, entryStatus: 'accepted', ...over }) as ReportEntry;
+
+const props = (entries: ReportEntry[]): ReportProps => ({
+  showName: 'Fall Trial',
+  sortOrder: '',
+  entries,
+  trial: { date: '2026-12-06', trialNumber: '1', registryId: 'AKC', judgeName: 'Pat Donovan' },
+  allClasses: [
+    cls('detective', 'Detective', ''),
+    cls('buried-master', 'Buried', 'Master'),
+    cls('interior', 'Interior', 'Novice'),
+    cls('container-adv', 'Container', 'Advanced'),
+    cls('container-nov', 'Container', 'Novice'),
+  ],
+});
+
+const judged = (entries: ReportEntry[]) =>
+  render(<AKCJudgeReport {...props(entries)} />).container.querySelector(
+    '[data-testid="classes-judged"]'
+  )?.textContent;
+
+describe("AKC Judge's Report classes judged (MYK9-3797)", () => {
+  it('lists only classes a dog ran in, in element and level order', () => {
+    expect(
+      judged([
+        dog('detective'),
+        dog('interior'),
+        dog('container-adv'),
+        dog('container-nov'),
+        dog('buried-master', { entryStatus: 'moved' }),
+      ])
+    ).toBe('Classes Judged: Container Novice, Container Advanced, Interior Novice, Detective');
+  });
+
+  it('leaves out a class whose only dog never ran', () => {
+    expect(judged([dog('interior'), dog('buried-master', { checkInStatus: 'pulled' })])).toBe(
+      'Classes Judged: Interior Novice'
+    );
+  });
+
+  it('counts a dog still waiting for its registration number', () => {
+    expect(judged([dog('interior', { awaitingRegistrationNumber: true })])).toBe(
+      'Classes Judged: Interior Novice'
+    );
+  });
+
+  it('prints no list when no dog ran', () => {
+    expect(judged([])).toBeUndefined();
   });
 });

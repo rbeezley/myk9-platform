@@ -6,8 +6,14 @@ Until real users are onboarded, myK9Show deploys on demand. Since 2026-09-23
 `apps/myk9show/vercel.json` sets `git.deploymentEnabled: false`, so Vercel's Git
 integration builds neither `main` nor pull-request branches for the app: merging
 changes nothing live, and there are no app preview URLs (use `pnpm dev:show`).
-About 26 merges a day had been spending the Hobby deployment quota, and a Pro
-month billed build-minute overage.
+About 26 merges a day had been spending the Hobby plan's deployment quota, and an
+earlier Pro month billed build-minute overage.
+
+The team has been on Pro again since 2026-12-30:
+[6,000 deployments a day](https://vercel.com/docs/limits), 450 an hour and 120 per
+five minutes. Leave **Pause production deployments** off in Spend Management: a
+team budget with it on would also take myk9q.com offline. Deploying is still on
+demand only; the higher limit does not change that.
 
 Production moves only when someone runs
 [`deploy-myk9show.yml`](../../.github/workflows/deploy-myk9show.yml) (Actions tab →

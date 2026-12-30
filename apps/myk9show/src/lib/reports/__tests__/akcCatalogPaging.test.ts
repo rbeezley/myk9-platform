@@ -26,6 +26,26 @@ describe('paginateAkcDogs', () => {
     expect(sizes(many(12))).toEqual([6, 6]);
   });
 
+  // MYK9-3812: ordinary names of about 20 characters and a full mailing address
+  // print on one line each, so six dogs still fit.
+  it('puts six dogs on a page with ordinary long names and addresses', () => {
+    const ordinary = many(12, {
+      callName: 'Darby',
+      registrationNumber: 'RN22226105',
+      registeredName: "Silverdal's All That Bling @ Wil-Mar",
+      breed: 'German Shorthaired Pointer',
+      ownerName: 'Christine Richardson',
+      handler: 'Jennifer Montgomery',
+      ownerAddress: '995 Stonecastle Drive, St. Paul, Missouri 63366',
+    });
+    expect(sizes(ordinary)).toEqual([6, 6]);
+  });
+
+  it('counts wide lettering as the second line it prints on', () => {
+    const wide = many(6, { ownerName: 'WILHELMINA WOODWARDSON' });
+    expect(sizes(wide)).toEqual([5, 1]);
+  });
+
   it('puts fewer on a page when names and addresses wrap', () => {
     const long = many(8, {
       registeredName: 'GCH CH Fernhollow Freedom Song Of The Northern Lights Over Maplebrook',

@@ -1,4 +1,5 @@
 import type { ReportEntry } from './types';
+import { textLines } from './arialTextLines';
 import { CATALOG_RESULT, resolveCatalogResult } from './catalogFields';
 import { formatReportHandlerName } from './reportUtils';
 
@@ -6,7 +7,7 @@ import { formatReportHandlerName } from './reportUtils';
  * MYK9-3646: which dogs fit on each page of the AKC results catalog. Every page
  * carries the judge's initials line, so a logical page must never spill onto a
  * second sheet. The report is static markup with nothing to measure, so each
- * dog's height is estimated from how its text wraps, on the generous side.
+ * dog's height is worked out from how its text wraps in the printed columns.
  */
 
 const STATUS_WORDS: Readonly<Record<string, string>> = {
@@ -37,24 +38,20 @@ const NOTICE_HEIGHT = 60;
 const DOG_HEIGHT = 112;
 const LINE_HEIGHT = 17;
 
-/** Characters that fit each column, counted narrow so that wide text still fits. */
-const CHARS = { registeredName: 38, wide: 40, person: 15, number: 15, call: 7, status: 40 };
+/**
+ * The printed width of each `.akc-grid` column (catalogStyles) in CSS pixels, on
+ * letter paper less its margins. A column change there changes these.
+ */
+const COLUMN = { registeredName: 385, wide: 395, narrow: 139, call: 72, status: 275 };
 
-/** Lines a text takes in a column `width` characters wide, breaking between words. */
-function lines(text: string, width: number): number {
-  let count = 1;
-  let used = 0;
-  for (const word of text.split(/\s+/).filter(Boolean)) {
-    const next = used === 0 ? word.length : used + 1 + word.length;
-    if (next <= width) {
-      used = next;
-      continue;
-    }
-    if (used > 0) count += 1;
-    count += Math.ceil(word.length / width) - 1;
-    used = word.length % width || width;
-  }
-  return count;
+/** Font sizes `.akc-grid` prints in. */
+const TEXT = { size: 12.5 };
+const CALL = { size: 12.5, bold: true };
+
+/** The status words and, in smaller italic, their reason share one line box. */
+function statusLines(words: string, reason: string): number {
+  if (!reason) return 1;
+  return textLines(`${words}: ${reason}`, COLUMN.status, { size: 13.5 });
 }
 
 function dogHeight(entry: ReportEntry): number {
@@ -62,17 +59,17 @@ function dogHeight(entry: ReportEntry): number {
   const reason = explainedReason(entry, result);
   const rows = [
     Math.max(
-      lines(entry.registeredName ?? '', CHARS.registeredName),
-      lines(entry.registrationNumber ?? '', CHARS.number),
-      lines(entry.callName, CHARS.call)
+      textLines(entry.registeredName ?? '', COLUMN.registeredName, TEXT),
+      textLines(entry.registrationNumber ?? '', COLUMN.narrow, TEXT),
+      textLines(entry.callName.toUpperCase(), COLUMN.call, CALL)
     ),
-    lines(entry.breed, CHARS.wide),
+    textLines(entry.breed, COLUMN.wide, TEXT),
     Math.max(
-      lines(entry.ownerName ?? '', CHARS.person),
-      lines(entry.ownerAddress ?? '', CHARS.wide)
+      textLines(entry.ownerName ?? '', COLUMN.narrow, TEXT),
+      textLines(entry.ownerAddress ?? '', COLUMN.wide, TEXT)
     ),
-    lines(formatReportHandlerName(entry), CHARS.person),
-    lines(reason ? `${akcStatusWords(result)}: ${reason}` : '', CHARS.status),
+    textLines(formatReportHandlerName(entry), COLUMN.narrow, TEXT),
+    statusLines(akcStatusWords(result), reason),
   ];
   return DOG_HEIGHT + rows.reduce((extra, count) => extra + (count - 1) * LINE_HEIGHT, 0);
 }

@@ -9,7 +9,7 @@
 
 import React, { useState } from 'react';
 import { formatTrialLabel } from '@myk9/core';
-import { Button, Card, cn } from '@myk9/ui';
+import { Button, Card } from '@myk9/ui';
 import { ScoresheetShell } from '../../ScoresheetShell';
 import {
   ScoresheetTimerCard,

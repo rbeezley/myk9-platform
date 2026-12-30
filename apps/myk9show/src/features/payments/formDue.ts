@@ -67,13 +67,11 @@ export interface FormDueShare {
 interface OwingRow {
   id: string;
   cents: number;
+  atShow: boolean;
   cartTakes: boolean;
 }
 
 const totalCents = (rows: OwingRow[]) => rows.reduce((sum, row) => sum + row.cents, 0);
-
-const byMembership = (ids: Set<string>) => (a: OwingRow, b: OwingRow) =>
-  Number(ids.has(b.id)) - Number(ids.has(a.id));
 
 /** Ids of rows whose fees add up to exactly `target`, or null when no set does. */
 function rowsAddingUpTo(target: number, rows: OwingRow[]): Set<string> | null {
@@ -89,15 +87,47 @@ function rowsAddingUpTo(target: number, rows: OwingRow[]): Set<string> | null {
 }
 
 /**
+ * Share `due` among `rows` when it is less than their fees. Desk money comes off the fees payable
+ * at the show first. The online debt sits on the very rows the cart is given.
+ */
+function addShares(shares: Map<string, FormDueShare>, rows: OwingRow[], due: number): void {
+  if (due >= totalCents(rows)) return;
+  const online = rows.filter(row => !row.atShow);
+  const onlineDue = Math.min(due, totalCents(online));
+  const cart = rowsAddingUpTo(
+    onlineDue,
+    online.filter(row => row.cartTakes)
+  );
+  const inCart = online.filter(row => cart?.has(row.id));
+  const notInCart = online.filter(row => !cart?.has(row.id));
+
+  const spread = (group: OwingRow[], groupDue: number) => {
+    let left = groupDue;
+    for (const row of group) {
+      const rowDue = Math.min(left, row.cents);
+      left -= rowDue;
+      shares.set(row.id, { dueCents: rowDue, noCart: cart === null });
+    }
+  };
+  spread([...inCart, ...notInCart], onlineDue);
+  spread(
+    rows.filter(row => row.atShow),
+    due - onlineDue
+  );
+}
+
+/**
  * Each row's share of what its form still owes, for the forms that owe LESS than their pending
  * fees. Rows of any other form (nothing received, or a balance this viewer may not see) are absent
  * and keep their own fee.
  *
- * Pass every row of the read: one form can span several My Shows cards, and the shares add up to
- * the form's balance only when they are worked out once, together. A share is a way to add up, not
- * a claim about which class is paid. Desk money comes off the fees payable at the show first, then
- * off the online ones. The online debt sits on the very rows the cart is given, so a card never
- * shows a debt whose link is on another card.
+ * Pass every row of the read, or the shares will not add up to the form's balance. A share is a way
+ * to add up, not a claim about which class is paid.
+ *
+ * An open wait-list offer is the one row of a form with a My Shows card of its own, often hidden
+ * behind the wait-list place that has its own way to pay. So money received settles the ordinary
+ * classes first: what is left is the offer's, on the offer, and it reads as it does on a form with
+ * nothing paid. It only takes a share once the money received reaches the offer itself.
  */
 export function formDueByEntryId(entries: EntryBalanceSource[]): Map<string, FormDueShare> {
   const rooted = withResolvedMoneyRoots(
@@ -114,7 +144,7 @@ export function formDueByEntryId(entries: EntryBalanceSource[]): Map<string, For
     root => !root.deletedAt
   );
 
-  const forms = new Map<string, { dueCents: number; atShow: OwingRow[]; online: OwingRow[] }>();
+  const forms = new Map<string, { dueCents: number; offers: OwingRow[]; classes: OwingRow[] }>();
   for (const entry of rooted) {
     if (!entry.formId || entry.formDueCents == null) continue;
     if (entry.moneyRootUnresolved || entry.deletedAt || !isBalanceEligibleEntry(entry)) continue;
@@ -126,39 +156,23 @@ export function formDueByEntryId(entries: EntryBalanceSource[]): Map<string, For
     if (prompt.kind === 'none') continue;
     const form = forms.get(entry.formId) ?? {
       dueCents: entry.formDueCents,
-      atShow: [],
-      online: [],
+      offers: [],
+      classes: [],
     };
-    const bucket = prompt.kind === 'pay-at-show' ? form.atShow : form.online;
-    bucket.push({
+    (entry.isOpenOffer ? form.offers : form.classes).push({
       id: entry.id,
       cents: feeCents(entry.totalFee),
+      atShow: prompt.kind === 'pay-at-show',
       cartTakes: entry.cartTakes === true,
     });
     forms.set(entry.formId, form);
   }
 
   const shares = new Map<string, FormDueShare>();
-  for (const { dueCents, atShow, online } of forms.values()) {
-    const onlineCents = totalCents(online);
-    if (dueCents >= totalCents(atShow) + onlineCents) continue;
-
-    const onlineDue = Math.min(dueCents, onlineCents);
-    const cart = rowsAddingUpTo(
-      onlineDue,
-      online.filter(row => row.cartTakes)
-    );
-    const share = (rows: OwingRow[], due: number) => {
-      let left = due;
-      for (const row of rows) {
-        const rowDue = Math.min(left, row.cents);
-        left -= rowDue;
-        shares.set(row.id, { dueCents: rowDue, noCart: cart === null });
-      }
-    };
-    share(atShow, dueCents - onlineDue);
-    // The cart's rows first: they take the whole online balance and the rest owe nothing.
-    share(cart ? [...online].sort(byMembership(cart)) : online, onlineDue);
+  for (const { dueCents, offers, classes } of forms.values()) {
+    const offersDue = Math.min(dueCents, totalCents(offers));
+    addShares(shares, offers, offersDue);
+    addShares(shares, classes, dueCents - offersDue);
   }
   return shares;
 }

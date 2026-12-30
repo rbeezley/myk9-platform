@@ -5,6 +5,7 @@ import { buildFinishPaymentHref } from '@/features/payments/finishPaymentHref';
 import { deriveShowMoneyState } from './showMoneyState';
 import { describeOrderReceiptMoney } from './orderReceiptMoney';
 import { getOrderPayAtShowPrompt } from './myEntryOrderBalance';
+import { hideOffersShownOnWaitlistCards } from './ownEntryVisibility';
 import { getUserEntries } from '@/services/database/entries';
 import { applyFormBalanceRule } from '@/services/database/entries/formBalanceRule';
 import { useAuthContext } from '@/hooks/useAuthContext';
@@ -171,34 +172,55 @@ describe('My Shows on a part-paid form (MYK9-3760)', () => {
     expect(none.show).toMatchObject({ amountCents: 3000, paymentHref: null });
   });
 
-  it.each([
-    ['first', ['offer', 'b']],
-    ['last', ['b', 'offer']],
-  ])('puts the debt on the linked class when a wait-list offer is read %s', async (_l, ids) => {
-    const form = { ...PART_PAID, total_amount: 6000, paid_amount: 30 };
-    const { entries, balanceSummary, show } = await load(
-      ids.map(id => row(id, id === 'offer' ? { entry_status: 'pending-payment' } : {}, form))
+  describe('with an open wait-list offer on the form', () => {
+    const offer = { entry_status: 'pending-payment' };
+    const rows = (ids: string[], fee: number, form: object) =>
+      ids.map(id => row(id, id === 'offer' ? offer : { entry_fee: fee }, form));
+    /** What My Shows says once the wait-list card stands in for the offer. */
+    const besideCard = (entries: Parameters<typeof deriveShowMoneyState>[0]) =>
+      deriveShowMoneyState(
+        hideOffersShownOnWaitlistCards(entries, [{ promotedEntryId: 'offer' }]),
+        new Date(),
+        'confirmed'
+      );
+
+    it.each([[['offer', 'b']], [['b', 'offer']]])(
+      'leaves the offer owing its own fee once the class is paid (%s)',
+      async ids => {
+        const form = { ...PART_PAID, total_amount: 7000, paid_amount: 40 };
+        const { entries, balanceSummary, show } = await load(rows(ids, 40, form));
+
+        expect(balanceSummary.amountDueCents).toBe(3000);
+        const href = buildFinishPaymentHref('show-1', ['offer']);
+        expect(show).toMatchObject({ amountCents: 3000, paymentHref: href });
+        expect(balanceSummary.onlineShowBalances[0].paymentHref).toBe(href);
+        // The $40 class is covered; the $30 is the offer's, on its wait-list card.
+        expect(besideCard(entries)).toMatchObject({ kind: 'settled', amountCents: 0 });
+      }
     );
 
-    // The offer is its own card, so the two pages agree only if debt and link share a row.
-    expect(entries).toHaveLength(2);
-    const href = buildFinishPaymentHref('show-1', ['b']);
-    expect(show).toMatchObject({ amountCents: 3000, paymentHref: href });
-    expect(balanceSummary.onlineShowBalances[0]).toMatchObject({
-      onlineDueCents: 3000,
-      paymentHref: href,
+    it.each([[['offer', 'b']], [['b', 'offer']]])(
+      'keeps the rest of the class on the class, not the hidden offer (%s)',
+      async ids => {
+        const form = { ...PART_PAID, total_amount: 7000, paid_amount: 10 };
+        const { entries, balanceSummary } = await load(rows(ids, 40, form));
+
+        expect(balanceSummary.amountDueCents).toBe(6000);
+        expect(besideCard(entries)).toMatchObject({
+          kind: 'balance-due',
+          amountCents: 3000,
+          paymentHref: null,
+        });
+      }
+    );
+
+    it('counts only what is left of the offer when the money reaches it', async () => {
+      const form = { ...PART_PAID, total_amount: 7000, paid_amount: 50 };
+      const { balanceSummary, show } = await load(rows(['offer', 'b'], 40, form));
+
+      expect(balanceSummary.amountDueCents).toBe(2000);
+      expect(show).toMatchObject({ amountCents: 2000, paymentHref: null });
     });
-  });
-
-  it('never links a wait-list offer to settle a part-paid form', async () => {
-    const form = { ...PART_PAID, total_amount: 7000, paid_amount: 40 };
-    const { balanceSummary, show } = await load([
-      row('b', { entry_fee: 40 }, form),
-      row('offer', { entry_status: 'pending-payment' }, form),
-    ]);
-
-    expect(show).toMatchObject({ amountCents: 3000, paymentHref: null });
-    expect(balanceSummary.onlineShowBalances[0].paymentHref).toBeNull();
   });
 
   it('has nothing to pay when the form holds enough', async () => {

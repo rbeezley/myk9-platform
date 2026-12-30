@@ -70,6 +70,8 @@ export interface EntryBalanceSource {
   formDueCents?: number | null | undefined;
   /** The online cart would take this row (`cartTakesRow`). Read only for a part-paid form. */
   cartTakes?: boolean | undefined;
+  /** An open wait-list offer, which My Shows keeps on a card of its own. */
+  isOpenOffer?: boolean | undefined;
   /** This row's share of a part-paid form's balance (`formDueByEntryId`); absent = its own fee. */
   formDue?: FormDueShare | undefined;
   deletedAt?: string | null | undefined;
@@ -220,15 +222,11 @@ function rowTrialZones(row: EntryBalanceRawRow): string[] | undefined {
   return zone ? [zone] : undefined;
 }
 
-/**
- * The rows `findRecoverableEntries` (cartStore.recovery) returns, less an open wait-list offer: a
- * mail-in offer is paid to the club, and an online one has its own payment button.
- */
+/** The rows `findRecoverableEntries` (cartStore.recovery) returns. */
 function cartTakesRow(row: EntryBalanceRawRow): boolean {
   return (
     row.payment_status === 'pending' &&
     isRecoverableEntryStatus(row.entry_status) &&
-    !isOpenWaitlistOfferEntry(row.entry_status) &&
     row.registration?.payer_owns_dog === true
   );
 }
@@ -268,6 +266,7 @@ export function mapEntryRowToBalanceSource(row: EntryBalanceRawRow): EntryBalanc
     paymentMethod: row.payment_method ?? null,
     totalFee: row.entry_fee ?? 0,
     cartTakes: cartTakesRow(row),
+    isOpenOffer: isOpenWaitlistOfferEntry(row.entry_status),
     formId: row.registration_id ?? null,
     formDueCents: row.registration?.form_due_cents ?? null,
     deletedAt: row.deleted_at ?? null,

@@ -17,6 +17,7 @@ import type {
 } from '../types';
 import type { Logger } from '../dependencies';
 import { REPLICATION_STORES } from './DatabaseManager';
+import { planEviction } from '../quota-eviction';
 import { NOTIFY_DEBOUNCE_MS } from '../constants';
 import { createNoticeHold, type NoticeHold } from './noticeHold';
 import { resolveScopeStamp, type ScopeStampDirective } from './scopeStamp';
@@ -160,9 +161,11 @@ export class ReplicatedTableCacheManager<T extends { id: string }> {
   ): Promise<number> {
     const db = await this.getDb();
     const tx = db.transaction(REPLICATION_STORES.REPLICATED_TABLES, 'readwrite');
-    const index = tx.store.index('tableName');
-
-    const rows = (await index.getAll(this.tableName)) as ReplicatedRow<T>[];
+    // Every table's rows: what may be dropped depends on the shows and entries
+    // stored beside this table's own.
+    const all = (await tx.store.getAll()) as ReplicatedRow<unknown>[];
+    const rank = planEviction(all);
+    const rows = all.filter(row => row.tableName === this.tableName) as ReplicatedRow<T>[];
 
     let currentSize = rows.reduce((sum, row) => sum + this.estimateRowSize(row), 0);
     const targetSizeBytes = deriveTarget(currentSize);
@@ -190,9 +193,11 @@ export class ReplicatedTableCacheManager<T extends { id: string }> {
         if (row.lastModifiedAt && now - row.lastModifiedAt < RECENT_EDIT_PROTECTION_MS)
           return false;
         if (now - row.lastAccessedAt < EVICTION_GRACE_PERIOD_MS) return false;
-        return true;
+        return rank(row) !== null;
       })
       .sort((a, b) => {
+        const byRank = (rank(a) ?? 0) - (rank(b) ?? 0);
+        if (byRank !== 0) return byRank;
         // Hybrid LFU+LRU scoring
         const accessCountA = a.accessCount || 1;
         const accessCountB = b.accessCount || 1;

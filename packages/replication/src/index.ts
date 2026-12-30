@@ -114,7 +114,8 @@ export type {
   ReplicatedSetResult,
   ReplicatedSetSkipReason,
 } from './core/coldInsertGuard';
-export { isQuotaExceededError, withQuotaEviction } from './quota-eviction';
+export { isQuotaExceededError, withQuotaEviction, setEvictionPlanner } from './quota-eviction';
+export type { EvictionPlanner, EvictionRank } from './quota-eviction';
 export {
   syncReplicatedTable,
   configureConflictSurfacing,

@@ -13,6 +13,7 @@
 
 import { requestScheduler } from '@/services/database/requestScheduler';
 import { adoptHeldRingsideScoresForLiveClaim } from '@/services/replication/heldRingsideScores';
+import '@/services/replication/evictionPlanner';
 import React, { useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useNetworkStatus } from '@/hooks/useNetworkStatus';

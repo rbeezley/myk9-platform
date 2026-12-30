@@ -17,6 +17,28 @@ import { REPLICATION_STORES } from './core/DatabaseManager';
 import type { Logger } from './dependencies';
 import type { ReplicatedRow } from './types';
 
+/** How soon a clean row may be given up: lower goes first, null is never given up. */
+export type EvictionRank = (row: ReplicatedRow<unknown>) => number | null;
+
+/**
+ * The app's answer to what a full disk may drop (rows of a show still to
+ * be run must stay on the device). It reads every stored row, inside
+ * the eviction's own transaction, so it must not await.
+ */
+export type EvictionPlanner = (rows: readonly ReplicatedRow<unknown>[]) => EvictionRank;
+
+const EVERY_ROW_ALIKE: EvictionPlanner = () => () => 0;
+let planner: EvictionPlanner = EVERY_ROW_ALIKE;
+
+/** Register the app's planner; `null` restores the default (every clean row is alike). */
+export function setEvictionPlanner(next: EvictionPlanner | null): void {
+  planner = next ?? EVERY_ROW_ALIKE;
+}
+
+export function planEviction(rows: readonly ReplicatedRow<unknown>[]): EvictionRank {
+  return planner(rows);
+}
+
 /**
  * Detect a storage-quota-exhausted error across browser quirks.
  *
@@ -89,8 +111,9 @@ export async function withQuotaEviction<R>(
 }
 
 /**
- * Free space by deleting the least-recently-accessed CLEAN cache rows from the
- * replicated-tables store, across every table. The eviction callback when a
+ * Free space by deleting CLEAN cache rows from the replicated-tables store,
+ * across every table, in the planner's order and least-recently-accessed first
+ * within it. A row the planner keeps is never deleted. The eviction callback when a
  * mutation write hits storage quota (MutationQueueStore), and the fallback when
  * an atomic row+mutation write finds nothing clean in its own table (MYK9-1471). Dirty/unsynced rows are never deleted, so an offline
  * score can make room without losing other unsynced data. Best-effort:
@@ -107,6 +130,7 @@ export async function evictCleanCacheRows(
     // deleted after it stopped being clean (Codex round 4, MYK9-1471).
     const tx = db.transaction(REPLICATION_STORES.REPLICATED_TABLES, 'readwrite');
     const all = (await tx.store.getAll()) as ReplicatedRow<unknown>[];
+    const rank = planEviction(all);
     const clean = all
       .filter(
         row =>
@@ -115,7 +139,10 @@ export async function evictCleanCacheRows(
           typeof row.id === 'string' &&
           !(keep && row.tableName === keep[0] && row.id === keep[1])
       )
-      .sort((a, b) => (a.lastAccessedAt ?? 0) - (b.lastAccessedAt ?? 0));
+      .map(row => ({ row, rank: rank(row) }))
+      .filter((c): c is { row: ReplicatedRow<unknown>; rank: number } => c.rank !== null)
+      .sort((a, b) => a.rank - b.rank || (a.row.lastAccessedAt ?? 0) - (b.row.lastAccessedAt ?? 0))
+      .map(c => c.row);
 
     // Free ~10% of clean rows (at least one) — enough to relieve pressure
     // without nuking the whole cache. Key is [tableName, id] (top-level).

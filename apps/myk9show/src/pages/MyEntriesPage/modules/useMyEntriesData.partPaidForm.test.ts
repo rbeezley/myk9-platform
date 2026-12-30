@@ -172,7 +172,7 @@ describe('My Shows on a part-paid form (MYK9-3760)', () => {
     expect(none.show).toMatchObject({ amountCents: 3000, paymentHref: null });
   });
 
-  describe('with an open wait-list offer on the form', () => {
+  describe('with an open mail-in wait-list offer on the form', () => {
     const offer = { entry_status: 'pending-payment' };
     const rows = (ids: string[], fee: number, form: object) =>
       ids.map(id => row(id, id === 'offer' ? offer : { entry_fee: fee }, form));
@@ -191,9 +191,9 @@ describe('My Shows on a part-paid form (MYK9-3760)', () => {
         const { entries, balanceSummary, show } = await load(rows(ids, 40, form));
 
         expect(balanceSummary.amountDueCents).toBe(3000);
-        const href = buildFinishPaymentHref('show-1', ['offer']);
-        expect(show).toMatchObject({ amountCents: 3000, paymentHref: href });
-        expect(balanceSummary.onlineShowBalances[0].paymentHref).toBe(href);
+        // Paid to the club, never through the cart.
+        expect(show).toMatchObject({ amountCents: 3000, paymentHref: null });
+        expect(balanceSummary.onlineShowBalances[0].paymentHref).toBeNull();
         // The $40 class is covered; the $30 is the offer's, on its wait-list card.
         expect(besideCard(entries)).toMatchObject({ kind: 'settled', amountCents: 0 });
       }
@@ -213,6 +213,24 @@ describe('My Shows on a part-paid form (MYK9-3760)', () => {
         });
       }
     );
+
+    it('links no cart for two offers, or for a class left beside an offer', async () => {
+      const form = { ...PART_PAID, total_amount: 10000, paid_amount: 40 };
+      const second = row('offer-2', offer, form);
+      const offers = await load([...rows(['offer', 'b'], 40, form), second]);
+      expect(offers.balanceSummary.amountDueCents).toBe(6000);
+      expect(offers.balanceSummary.onlineShowBalances[0].paymentHref).toBeNull();
+
+      const paidOne = { ...PART_PAID, total_amount: 11000, paid_amount: 40 };
+      const beside = await load(rows(['a', 'b', 'offer'], 40, paidOne));
+      expect(beside.balanceSummary.amountDueCents).toBe(7000);
+      expect(beside.balanceSummary.onlineShowBalances[0].paymentHref).toBeNull();
+      // The class's own card still takes its $40 online; the offer is on its wait-list card.
+      expect(besideCard(beside.entries)).toMatchObject({
+        amountCents: 4000,
+        paymentHref: buildFinishPaymentHref('show-1', ['a']),
+      });
+    });
 
     it('counts only what is left of the offer when the money reaches it', async () => {
       const form = { ...PART_PAID, total_amount: 7000, paid_amount: 50 };

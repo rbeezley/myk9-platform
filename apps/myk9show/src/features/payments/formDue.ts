@@ -86,12 +86,26 @@ function rowsAddingUpTo(target: number, rows: OwingRow[]): Set<string> | null {
   return ids ? new Set(ids) : null;
 }
 
+/** Put `due` on `rows` in order, each up to its own fee. */
+function spread(
+  shares: Map<string, FormDueShare>,
+  rows: OwingRow[],
+  due: number,
+  noCart: boolean
+): void {
+  let left = due;
+  for (const row of rows) {
+    const dueCents = Math.min(left, row.cents);
+    left -= dueCents;
+    shares.set(row.id, { dueCents, noCart });
+  }
+}
+
 /**
- * Share `due` among `rows` when it is less than their fees. Desk money comes off the fees payable
- * at the show first. The online debt sits on the very rows the cart is given.
+ * Share what the ordinary classes owe. Desk money comes off the fees payable at the show first.
+ * The online debt sits on the very rows the cart is given.
  */
-function addShares(shares: Map<string, FormDueShare>, rows: OwingRow[], due: number): void {
-  if (due >= totalCents(rows)) return;
+function shareClasses(shares: Map<string, FormDueShare>, rows: OwingRow[], due: number): void {
   const online = rows.filter(row => !row.atShow);
   const onlineDue = Math.min(due, totalCents(online));
   const cart = rowsAddingUpTo(
@@ -100,20 +114,10 @@ function addShares(shares: Map<string, FormDueShare>, rows: OwingRow[], due: num
   );
   const inCart = online.filter(row => cart?.has(row.id));
   const notInCart = online.filter(row => !cart?.has(row.id));
+  spread(shares, [...inCart, ...notInCart], onlineDue, cart === null);
 
-  const spread = (group: OwingRow[], groupDue: number) => {
-    let left = groupDue;
-    for (const row of group) {
-      const rowDue = Math.min(left, row.cents);
-      left -= rowDue;
-      shares.set(row.id, { dueCents: rowDue, noCart: cart === null });
-    }
-  };
-  spread([...inCart, ...notInCart], onlineDue);
-  spread(
-    rows.filter(row => row.atShow),
-    due - onlineDue
-  );
+  const atShow = rows.filter(row => row.atShow);
+  spread(shares, atShow, due - onlineDue, cart === null);
 }
 
 /**
@@ -124,10 +128,11 @@ function addShares(shares: Map<string, FormDueShare>, rows: OwingRow[], due: num
  * Pass every row of the read, or the shares will not add up to the form's balance. A share is a way
  * to add up, not a claim about which class is paid.
  *
- * An open wait-list offer is the one row of a form with a My Shows card of its own, often hidden
- * behind the wait-list place that has its own way to pay. So money received settles the ordinary
- * classes first: what is left is the offer's, on the offer, and it reads as it does on a form with
- * nothing paid. It only takes a share once the money received reaches the offer itself.
+ * An open wait-list offer on a form is always a mail-in one: `promote_waitlist_entry` puts only
+ * those on a form, and checkout gives an online offer its form when it is paid. It is paid to the
+ * club, so it never goes in a cart, and My Shows keeps it on a card of its own, often hidden behind
+ * its wait-list place. So money received settles the ordinary classes first, and what the offer
+ * still owes stays on the offer.
  */
 export function formDueByEntryId(entries: EntryBalanceSource[]): Map<string, FormDueShare> {
   const rooted = withResolvedMoneyRoots(
@@ -170,9 +175,11 @@ export function formDueByEntryId(entries: EntryBalanceSource[]): Map<string, For
 
   const shares = new Map<string, FormDueShare>();
   for (const { dueCents, offers, classes } of forms.values()) {
-    const offersDue = Math.min(dueCents, totalCents(offers));
-    addShares(shares, offers, offersDue);
-    addShares(shares, classes, dueCents - offersDue);
+    const offerCents = totalCents(offers);
+    if (dueCents >= offerCents + totalCents(classes)) continue;
+    const offersDue = Math.min(dueCents, offerCents);
+    spread(shares, offers, offersDue, offersDue > 0);
+    shareClasses(shares, classes, dueCents - offersDue);
   }
   return shares;
 }

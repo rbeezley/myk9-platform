@@ -11,6 +11,7 @@
 
 import { PracticeShowNotice } from '@/components/shows/PracticeShow';
 import { useState } from 'react';
+import { summaryPaymentMethod } from '@/features/registration/secretaryReceivedPayment';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, HelpCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -95,6 +96,7 @@ function RegistrationWizardContent({ onStartAnother }: { onStartAnother: () => v
     staffCardRequest,
     entryWindowTimezoneState,
     paymentDetailsRef,
+    receivedMethod,
     paymentResolution,
     canDeclareJuniorHandler,
     juniorHandlerDogIds,
@@ -246,7 +248,11 @@ function RegistrationWizardContent({ onStartAnother }: { onStartAnother: () => v
         staffWorkflow={isStaff}
         {...(isPaymentStep
           ? {
-              paymentMethod: paymentResolution.effectivePaymentMethod,
+              // MYK9-3798: the mail-in default is "received"; say so only once cash or check is picked.
+              paymentMethod: summaryPaymentMethod(
+                paymentResolution.effectivePaymentMethod,
+                receivedMethod
+              ),
               feeCalculation: liveFeeCalculation,
               onRemoveLine: removeLine,
               removingLineKey,

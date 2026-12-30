@@ -4,6 +4,7 @@ import { supabase } from '@/lib/supabase';
 import { logger } from '@/services/LoggingService';
 import {
   classReEntryReason,
+  HOLDS_CLASS_REASON,
   getClassReEntryBlock,
   strongestClassReEntryBlock,
   type BlockingReEntry,
@@ -217,7 +218,7 @@ export function useExistingEntries(showId: string) {
   /** For show staff, who may re-add a withdrawn dog: only a row that still holds the class. */
   const getStaffBlockReason = (dogId: string, classId: string): string | null => {
     if (checkIfDogEnteredInClass(dogId, classId)) return null;
-    return heldPairs.has(`${dogId}:${classId}`) ? classReEntryReason('unavailable') : null;
+    return heldPairs.has(`${dogId}:${classId}`) ? HOLDS_CLASS_REASON : null;
   };
 
   const getEntriesForDog = (dogId: string): ExistingEntry[] => {

@@ -245,3 +245,41 @@ describe('useMaxTimeGate (MYK9-1099)', () => {
     expect(result.current.gateEntryClick()).toBe(false);
   });
 });
+
+describe('useMaxTimeGate: a combined list (MYK9-3798)', () => {
+  const gate = (dogClassIds: string[]) =>
+    renderHook(() =>
+      useMaxTimeGate({
+        classIds: ['a', 'b'],
+        dogClassIds,
+        ready: true,
+        canSetMaxTime: true,
+        showRole: undefined,
+        setMaxTimeDialogOpen: vi.fn(),
+        setMaxTimeRequiredWarning: vi.fn(),
+      })
+    );
+
+  beforeEach(() => {
+    replica.rows.clear();
+    replica.listeners.clear();
+    assignment.status = 'not-applicable';
+  });
+
+  it('does not ask for a section with no dogs', async () => {
+    seed('a', { timeLimitSeconds: 120 });
+    seed('b');
+    const { result } = gate(['a']);
+    await waitFor(() => expect(result.current.classes).toHaveLength(2));
+    expect(result.current.needsMaxTime).toBe(false);
+  });
+
+  it('asks for a section with dogs, and for both when neither has any', async () => {
+    seed('a', { timeLimitSeconds: 120 });
+    seed('b');
+    for (const dogClassIds of [['b'], []]) {
+      const { result } = gate(dogClassIds);
+      await waitFor(() => expect(result.current.needsMaxTime).toBe(true));
+    }
+  });
+});

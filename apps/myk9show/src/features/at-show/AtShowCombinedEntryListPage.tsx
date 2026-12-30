@@ -221,6 +221,7 @@ export const AtShowCombinedEntryListPage: React.FC = () => {
   // MYK9-1099: a judge-set class with no max time asks for it before the first dog.
   const { gateEntryClick: maxTimeGateEntryClick } = useMaxTimeGate({
     classIds: [classIdA, classIdB].filter((id): id is string => !!id),
+    dogClassIds: entries.map(entry => entry.classId),
     ready: uiState.hasCompletedInitialLoad,
     canSetMaxTime: hasPermission('canManageClasses'),
     showRole,

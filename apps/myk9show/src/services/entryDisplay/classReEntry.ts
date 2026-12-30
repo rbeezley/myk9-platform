@@ -18,6 +18,10 @@ export type ClassReEntryBlock = 'entered' | 'withdrawn' | 'unavailable' | 'lapse
 export type BlockingReEntry = Exclude<ClassReEntryBlock, 'lapsed'>;
 
 export const WITHDRAWN_FROM_CLASS_REASON = 'Withdrawn from this class';
+/** MYK9-3798: a declined or moved-out class. Only the secretary can change that. */
+const NOT_OPEN_ONLINE_REASON = 'Cannot be entered online again. Ask the show secretary.';
+/** What staff read for a row that still holds the class: they are the ones who can act. */
+export const HOLDS_CLASS_REASON = 'This dog already has an entry in this class';
 
 const BLOCK_PRECEDENCE: readonly BlockingReEntry[] = ['entered', 'withdrawn', 'unavailable'];
 
@@ -52,6 +56,6 @@ export function classReEntryReason(block: BlockingReEntry): string {
     case 'entered':
       return 'Already entered';
     case 'unavailable':
-      return 'This dog already has an entry in this class';
+      return NOT_OPEN_ONLINE_REASON;
   }
 }

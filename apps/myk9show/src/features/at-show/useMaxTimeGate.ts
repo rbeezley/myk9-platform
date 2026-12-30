@@ -27,6 +27,11 @@ import { useJudgeAssignedToClass } from './useJudgeAssignedToClass';
 interface UseMaxTimeGateOptions {
   /** The class, or both classes of a combined A/B list (one judge). */
   classIds: string[];
+  /**
+   * The class of each dog on the list. In a combined A/B list a section with no dogs is not
+   * asked about (MYK9-3798); with no dogs at all, every class is.
+   */
+  dogClassIds?: ReadonlyArray<string | null | undefined>;
   /** Wait for the list's first load before prompting. */
   ready: boolean;
   /** The caller's ringside permission to set the max time (judge or admin). */
@@ -48,6 +53,7 @@ function needsJudgeSetTime(cls: ReplicatedClass): boolean {
 
 export function useMaxTimeGate({
   classIds,
+  dogClassIds,
   ready,
   canSetMaxTime,
   showRole,
@@ -57,7 +63,11 @@ export function useMaxTimeGate({
   // Read from the start (not after the list loads) and on every replica change:
   // a save to either section, a synced rule or a completed status all change it.
   const classes = useLiveClasses(classIds);
-  const needsMaxTime = (classes ?? []).some(needsJudgeSetTime);
+  const withDogs = new Set(dogClassIds);
+  const hasDogs = (classes ?? []).some(cls => withDogs.has(cls.id));
+  const needsMaxTime = (classes ?? []).some(
+    cls => needsJudgeSetTime(cls) && (!hasDogs || withDogs.has(cls.id))
+  );
 
   const { user } = useAuthContext();
   const assignment = useJudgeAssignedToClass({

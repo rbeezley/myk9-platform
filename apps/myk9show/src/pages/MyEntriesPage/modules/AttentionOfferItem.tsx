@@ -133,7 +133,7 @@ export function AttentionOfferItem({
         open={confirmOpen}
         onOpenChange={setConfirmOpen}
         title="Give up this spot?"
-        description={`Your spot in ${entry.className} will be offered to the next person on the waitlist. You cannot get it back.`}
+        description={`Your spot in ${entry.className}${day ? ` on ${day}` : ''} will be offered to the next person on the waitlist. You cannot get it back.`}
         confirmLabel="Give up spot"
         cancelLabel="Keep my spot"
         destructive

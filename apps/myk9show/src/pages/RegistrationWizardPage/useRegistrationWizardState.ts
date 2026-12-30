@@ -358,6 +358,8 @@ export function useRegistrationWizardState() {
   // MYK9-2931/2934: the staff "charge junior handler fee" tick, mirrored out of the ref so the
   // entries panel and the card total price it as submit will.
   const [staffChargesJuniorFee, setStaffChargesJuniorFee] = useState(false);
+  // MYK9-3798: the cash or check picked, so the summary never says money came in before it was.
+  const [receivedMethod, setReceivedMethod] = useState<PaymentDetails['receivedMethod']>();
   // MYK9-2931: the staff card entry just filed, for the receipt's card panel to take payment for.
   const [staffCardRequest, setStaffCardRequest] = useState<StaffCardRequest | null>(null);
   // MYK9-2149: what a form that held money still owes after submit (the receipt says so).
@@ -887,6 +889,8 @@ export function useRegistrationWizardState() {
     setCreatedEntryOutcomes,
     paymentDetailsRef,
     setStaffChargesJuniorFee,
+    receivedMethod,
+    setReceivedMethod,
     staffCardRequest,
     setStaffCardRequest,
     drawFiled,

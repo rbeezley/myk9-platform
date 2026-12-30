@@ -238,7 +238,7 @@ describe('My Shows money under an UNCONFIRMED account read (MYK9-629 AC1)', () =
     expect(screen.queryByRole('link', { name: /^(Pay \$|Finish paying)/ })).not.toBeInTheDocument();
     // No meta word that states a payment state either.
     expect(screen.queryByText('Paid')).not.toBeInTheDocument();
-    expect(screen.queryByText('Pay at show')).not.toBeInTheDocument();
+    expect(screen.queryByText(/at show$/)).not.toBeInTheDocument();
 
     // The notice says why, in the exhibitor's terms.
     expect(screen.getByText(/couldn't reach myK9Show to confirm them/i)).toBeInTheDocument();

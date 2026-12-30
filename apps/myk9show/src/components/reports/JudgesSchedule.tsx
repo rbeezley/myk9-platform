@@ -1,6 +1,7 @@
 import { judgeNameOrUnsetLabel, judgeSortValue } from '@/utils/classJudgeDisplay';
 import React from 'react';
-import { getRegistrySportName } from '@/features/registries';
+import { deriveRegistryId, getRegistrySportName } from '@/features/registries';
+import { sortClassesForCatalog } from '@/lib/reports/catalogClassOrder';
 import { formatTrialLabel } from '@myk9/core';
 import { buildFullClassLabel } from '@/features/_shared/classLabel';
 import type { ReportProps } from '@/lib/reports/types';
@@ -28,7 +29,9 @@ export const JudgesSchedule: React.FC<ReportProps> = ({
     ? `${organization} ${getRegistrySportName(organization)}`
     : getRegistrySportName(organization);
 
-  function sortClasses(classes: typeof allClasses): typeof allClasses {
+  function sortClasses(unordered: typeof allClasses): typeof allClasses {
+    // MYK9-3798: the rulebook's class order, not the order the rows were read in.
+    const classes = sortClassesForCatalog(unordered, allTrials, deriveRegistryId(organization));
     if (sortOrder === 'judge-name') {
       return [...classes].sort((a, b) => {
         const nameA = judgeSortValue(a.judgeName);

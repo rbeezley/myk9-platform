@@ -169,6 +169,25 @@ describe('JudgesSchedule', () => {
     ]);
   });
 
+  it("lists classes in the rulebook's order, not the order they were read (MYK9-3798)", () => {
+    const base = { trialId: 't1', judgeName: 'Alice Brown' };
+    render(
+      <JudgesSchedule
+        {...baseProps}
+        allClasses={[
+          { ...base, id: 'a', element: 'Exterior', level: 'Novice' },
+          { ...base, id: 'b', element: 'Container', level: 'Master' },
+          { ...base, id: 'c', element: 'Container', level: 'Novice' },
+        ]}
+      />
+    );
+    const names = screen
+      .getAllByRole('row')
+      .slice(1)
+      .map(row => row.querySelector('td')?.textContent);
+    expect(names).toEqual(['Container Novice', 'Container Master', 'Exterior Novice']);
+  });
+
   it("titles a UKC show with UKC's own sport name", () => {
     render(<JudgesSchedule {...baseProps} organization="UKC" />);
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(

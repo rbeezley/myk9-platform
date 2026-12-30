@@ -14,6 +14,9 @@ import {
   ownClassLimit,
 } from './wizardLimits';
 
+const entryCount = (count: number | null | undefined): string =>
+  `${count} ${count === 1 ? 'entry' : 'entries'}`;
+
 interface ReviewLimitsProps {
   trials: WizardState['trials'];
   judgeDetails: WizardState['judgeDetails'];
@@ -80,7 +83,7 @@ export const ReviewLimits: React.FC<ReviewLimitsProps> = ({
                     <li key={judgeDayKey(day.judgeId, day.date)}>
                       {judgeDetails[day.judgeId]?.name || 'Judge'},{' '}
                       {format(parseISO(day.date), 'EEE MMM d')}:{' '}
-                      {judgeDayLimits?.[judgeDayKey(day.judgeId, day.date)]} entries
+                      {entryCount(judgeDayLimits?.[judgeDayKey(day.judgeId, day.date)])}
                     </li>
                   ))}
                 </ul>
@@ -93,7 +96,7 @@ export const ReviewLimits: React.FC<ReviewLimitsProps> = ({
                   {trialLines.map(trial => (
                     <li key={trial.id}>
                       {trialView.effectiveNamesByTrialId.get(trial.id) ?? 'Trial'}:{' '}
-                      {trial.entryLimit} entries
+                      {entryCount(trial.entryLimit)}
                     </li>
                   ))}
                 </ul>
@@ -105,7 +108,7 @@ export const ReviewLimits: React.FC<ReviewLimitsProps> = ({
                 <ul className="mt-1 space-y-1">
                   {classLines.map(line => (
                     <li key={line.key}>
-                      {line.text}: {line.limit} entries
+                      {line.text}: {entryCount(line.limit)}
                     </li>
                   ))}
                 </ul>

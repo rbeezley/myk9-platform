@@ -1,6 +1,6 @@
 /**
  * One status line per show card (MYK9-3294, phase 2): "Paid · 2 accepted · 1 pending review",
- * "Waiting on payment · $60.00 in entry fees due", "Pay at show", then the show's one entry
+ * "Waiting on payment · $60.00 in entry fees due", "Pay $60.00 at show", then the show's one entry
  * window line ("Change entries through Jan 28, 2027" or "Entries closed").
  *
  * It replaces the money word in the header meta and the tinted balance strip (owner decision
@@ -101,7 +101,7 @@ export function ShowStatusLine({
     money.kind === 'settled'
       ? settledFacts(orders, isPastShow)
       : money.kind === 'pay-at-show'
-        ? ['Pay at show']
+        ? [`Pay ${formatPaymentCents(money.amountCents, 'USD')} at show`]
         : [];
   if (facts.length === 0 && !entryWindowText) return null;
 

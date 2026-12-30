@@ -5,6 +5,7 @@ import {
   hasStoredAccount,
 } from '@/services/notifications/releaseDevicePush';
 import {
+  RING_ALERTS_STOPPED_TOAST_ID,
   clearRingAlertsOff,
   readRingAlertsOff,
   ringAlertsWillStopText,
@@ -24,7 +25,7 @@ export function useDropSignedOutDevicePush(): void {
       if (readRingAlertsOff() !== 'tell' || hasStoredAccount()) return;
       clearRingAlertsOff();
       notifications.info(ringAlertsWillStopText(), {
-        id: 'ring-alerts-stopped',
+        id: RING_ALERTS_STOPPED_TOAST_ID,
         duration: Infinity,
         action: { label: 'OK', onClick: () => undefined },
       });

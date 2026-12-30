@@ -8,7 +8,9 @@ import {
 } from './ringAlertsOffNotice';
 
 describe('ringAlertsOffNotice (MYK9-3817)', () => {
-  beforeEach(() => localStorage.clear());
+  beforeEach(() => {
+    localStorage.clear();
+  });
 
   it('records a sign-out to be told, which the later release does not overwrite', () => {
     noteRingAlertsSignOut();

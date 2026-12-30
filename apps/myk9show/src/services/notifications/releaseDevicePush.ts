@@ -61,9 +61,15 @@ export function hasStoredAccount(): boolean {
   }
 }
 
+/**
+ * MYK9-3817: a subscription can outlive alerts that are off (claim failed, or
+ * switched off for the account), so the switch's own setting is asked too.
+ */
+const alertsSwitchedOn = (): boolean => useNotificationStore.getState().preferences.pushEnabled;
+
 /** Whether ring alerts can reach this device now. Never throws. */
 export async function isDevicePushOn(): Promise<boolean> {
-  return !!(await deviceEndpoint());
+  return alertsSwitchedOn() && !!(await deviceEndpoint());
 }
 
 /** Call before the sign-out, while the session can still delete the row. Never throws. */
@@ -71,7 +77,7 @@ export async function deleteDevicePushRow(): Promise<void> {
   const endpoint = await deviceEndpoint();
   if (!endpoint) return;
   // MYK9-3817: recorded before the session goes, so it is not read as an expired one.
-  noteRingAlertsSignOut();
+  if (alertsSwitchedOn()) noteRingAlertsSignOut();
   await bounded(() => supabase.from('push_subscriptions').delete().eq('endpoint', endpoint));
 }
 
@@ -90,7 +96,7 @@ async function releaseBrowserPush(): Promise<void> {
   if (!(await deviceEndpoint())) return;
   // Asked again: someone may have signed in while the browser was answering.
   if (hasStoredAccount()) return;
-  noteRingAlertsEnded();
+  if (alertsSwitchedOn()) noteRingAlertsEnded();
   await bounded(unsubscribeFromPush);
   // Again: a push can land while the browser is still subscribed.
   if (!hasStoredAccount()) await closeShownNotices();

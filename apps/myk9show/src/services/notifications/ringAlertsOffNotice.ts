@@ -10,6 +10,8 @@ export type RingAlertsOff = 'tell' | 'told' | 'ended';
 
 const RING_ALERTS_OFF_STORAGE_KEY = 'myk9-ring-alerts-off';
 
+export const RING_ALERTS_STOPPED_TOAST_ID = 'ring-alerts-stopped';
+
 const listeners = new Set<() => void>();
 
 export function readRingAlertsOff(): RingAlertsOff | null {

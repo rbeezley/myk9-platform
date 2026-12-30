@@ -13,11 +13,13 @@ vi.mock('@myk9/notifications', async importOriginal => ({
 }));
 vi.mock('@/services/database/supabaseClient', () => ({ supabase: { from: rows.from } }));
 
+import { useNotificationStore } from '@/store/notificationStore';
 import { deriveDefaultAuthStorageKey } from '@/services/database/persistedAuthUserId';
 import {
   PUSH_RELEASE_STEP_TIMEOUT_MS,
   deleteDevicePushRow,
   dropSignedOutDevicePush,
+  isDevicePushOn,
 } from './releaseDevicePush';
 import { readRingAlertsOff } from './ringAlertsOffNotice';
 
@@ -35,6 +37,7 @@ const notice = { close: vi.fn() };
 describe('releaseDevicePush', () => {
   beforeEach(() => {
     localStorage.clear();
+    useNotificationStore.getState().updatePreferences({ pushEnabled: true });
     notice.close.mockReset();
     vi.stubGlobal('navigator', {
       serviceWorker: {
@@ -69,6 +72,15 @@ describe('releaseDevicePush', () => {
     await deleteDevicePushRow();
     await dropSignedOutDevicePush();
     expect(readRingAlertsOff()).toBeNull();
+  });
+
+  it('says nothing when a subscription is left but alerts were off (MYK9-3817)', async () => {
+    useNotificationStore.getState().updatePreferences({ pushEnabled: false });
+    await expect(isDevicePushOn()).resolves.toBe(false);
+    await deleteDevicePushRow();
+    await dropSignedOutDevicePush();
+    expect(readRingAlertsOff()).toBeNull();
+    expect(push.unsubscribeFromPush).toHaveBeenCalled();
   });
 
   it('finishes when the row delete never answers', async () => {

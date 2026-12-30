@@ -1,9 +1,13 @@
 import { useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { notifications } from '@/lib/notifications';
 import { useAuthContext } from '@/hooks/useAuthContext';
 import { restoreDevicePush } from '@/services/notifications/restoreDevicePush';
 import { dismissRestorePushNotice } from '@/services/notifications/restorePushNotice';
-import { clearRingAlertsOff } from '@/services/notifications/ringAlertsOffNotice';
+import {
+  RING_ALERTS_STOPPED_TOAST_ID,
+  clearRingAlertsOff,
+} from '@/services/notifications/ringAlertsOffNotice';
 
 const SETTINGS_PATH = '/account?section=notifications';
 
@@ -23,6 +27,7 @@ export function useRestoreDevicePush(): void {
     if (!userId) return;
     // Signed in again: the sign-in page has nothing left to say (MYK9-3817).
     clearRingAlertsOff();
+    notifications.dismissById(RING_ALERTS_STOPPED_TOAST_ID);
     let active = true;
     let settled = false;
     let running = false;

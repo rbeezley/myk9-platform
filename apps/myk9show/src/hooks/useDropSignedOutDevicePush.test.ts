@@ -21,7 +21,9 @@ describe('useDropSignedOutDevicePush sign-out message (MYK9-3817)', () => {
     info.mockClear();
     vi.useFakeTimers();
   });
-  afterEach(() => vi.useRealTimers());
+  afterEach(() => {
+    vi.useRealTimers();
+  });
 
   it('says once, after the reload, that ring alerts stop', () => {
     noteRingAlertsSignOut();

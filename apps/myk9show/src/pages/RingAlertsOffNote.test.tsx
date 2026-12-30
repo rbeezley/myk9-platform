@@ -8,7 +8,9 @@ import {
 import { RingAlertsOffNote } from './RingAlertsOffNote';
 
 describe('RingAlertsOffNote (MYK9-3817)', () => {
-  beforeEach(() => localStorage.clear());
+  beforeEach(() => {
+    localStorage.clear();
+  });
 
   it('appears when the sign-in ends while the page is open', () => {
     render(<RingAlertsOffNote />);

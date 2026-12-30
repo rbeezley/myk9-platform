@@ -7,6 +7,7 @@
  */
 import type { LucideIcon } from 'lucide-react';
 import {
+  ArrowLeft,
   BarChart3,
   Bell,
   Dog,
@@ -18,6 +19,8 @@ import {
   Medal,
   Settings,
 } from 'lucide-react';
+import { resolveClassListRoute } from '../atShowScoresheetRoutes';
+import type { ClassListUp } from '../useClassListUp';
 import { atShowSetupSheetPath } from '../setupSheetRegistries';
 import { ringsideMenuExtensions } from './ringsideMenuExtensions';
 
@@ -42,7 +45,13 @@ export interface RingsideMenuContext {
    * and the viewer is not exhibitor-only (MYK9-1078).
    */
   hasSetupSheet?: boolean;
+  /** The list the menu was opened on; absent elsewhere, so no way back is listed. */
+  screen?: RingsideMenuScreen;
+  /** The class list's Up destination (`useClassListUp`), used on both lists. */
+  showUp?: ClassListUp;
 }
+
+export type RingsideMenuScreen = 'classes' | 'entries';
 
 export type RingsideMenuAction = 'announcements' | 'askq' | 'show-info' | 'enter-code' | 'sign-out';
 
@@ -50,8 +59,10 @@ export interface RingsideMenuItem {
   id: string;
   label: string;
   icon: LucideIcon;
-  /** Route to open; the Up control's rule: a destination, never a second way out. */
+  /** Route to open. */
   href?: string;
+  /** A way back up (MYK9-3807): same as the header button, so no return bar. */
+  isUp?: boolean;
   /** Route prefix the return bar stays visible under (see ringsideReturnStore). */
   returnScope?: string;
   action?: RingsideMenuAction;
@@ -90,6 +101,27 @@ export function buildRingsideMenuItems(
   const { showId } = context;
   const showScope = showId ? `/shows/${showId}` : null;
   const items: Array<RingsideMenuItem | null> = [
+    // MYK9-3807 (owner 2026-12-30): the header's Up buttons stay; these repeat them.
+    showId && context.screen === 'entries'
+      ? {
+          id: 'back-to-classes',
+          label: 'Back to Classes',
+          icon: ArrowLeft,
+          href: resolveClassListRoute(showId),
+          isUp: true,
+          requiresConnection: false,
+        }
+      : null,
+    context.screen && context.showUp
+      ? {
+          id: 'back-to-show',
+          label: `Back to ${context.showUp.label}`,
+          icon: ArrowLeft,
+          href: context.showUp.to,
+          isUp: true,
+          requiresConnection: false,
+        }
+      : null,
     // MYK9-1697 (D2): the class list's two stacked buttons moved here. Both
     // pages live under /at-show and own their way back, like the leaderboard.
     showId && context.canFindDogs

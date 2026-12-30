@@ -2,10 +2,11 @@
  * The ringside menu (MYK9-1508): v3's hamburger, on the class list and entry
  * list only. Every item links to an existing surface; none is rebuilt here.
  *
- * INTENT: this is a way to somewhere, never a way out. The Up control
- * (MYK9-1500) stays the only exit from ringside; destinations return the user
- * to the ringside screen they came from (RingsideReturnBar), and the Message
- * Center and AskQ open over the screen without leaving it.
+ * INTENT: the header's Up control (MYK9-1500) is always visible; on the two lists
+ * the menu repeats it, and the way back to Classes, and adds no other way out
+ * (MYK9-3807, owner 2026-12-30). Other destinations return the user to the
+ * ringside screen they came from (RingsideReturnBar), and the Message Center and
+ * AskQ open over the screen without leaving it.
  */
 import { useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
@@ -35,7 +36,9 @@ import {
   buildRingsideMenuItems,
   itemNeedsConnection,
   type RingsideMenuItem,
+  type RingsideMenuScreen,
 } from './ringsideMenuItems';
+import { useClassListUp } from '../useClassListUp';
 import { useRingsideReturnStore, type RingsideListSnapshot } from './ringsideReturnStore';
 import { RingsideShowInfo } from './RingsideShowInfo';
 import { useRestoreRingsideScroll } from './useRingsideListSnapshot';
@@ -47,6 +50,7 @@ export function RingsideMenu({
   showId,
   snapshot,
   classActions = [],
+  screen,
 }: {
   showId: string | undefined;
   snapshot?: RingsideListSnapshot;
@@ -55,6 +59,8 @@ export function RingsideMenu({
    * "This class". The entry list has this one menu; it no longer draws a ⋮.
    */
   classActions?: readonly ClassMenuAction[];
+  /** Which list this is, for the ways back (MYK9-3807). */
+  screen?: RingsideMenuScreen;
 }) {
   const navigate = useNavigate();
   const location = useLocation();
@@ -85,6 +91,8 @@ export function RingsideMenu({
   const showHasSetupSheet = useShowHasSetupSheet(showId);
   const hasSetupSheet = !isExhibitorOnlyForAtShow(hasRole) && showHasSetupSheet;
 
+  const showUp = useClassListUp(showId, showQuery.data?.clubId ?? undefined);
+
   const unread = useRingsideUnreadCount();
   const unreadBadge = unread > 9 ? '9+' : String(unread);
 
@@ -97,6 +105,8 @@ export function RingsideMenu({
     isStaff: dogViewerKind === 'staff',
     canFindDogs: dogViewerKind === 'staff' || dogViewerKind === 'exhibitor',
     hasSetupSheet,
+    showUp,
+    ...(screen && { screen }),
   });
 
   // A slide-out closes before the next overlay or navigation begins.
@@ -124,11 +134,13 @@ export function RingsideMenu({
     }
     if (item.href) {
       const href = item.href;
-      setReturn({
-        returnTo: `${location.pathname}${location.search}`,
-        scope: item.returnScope ?? href.split('?')[0] ?? href,
-        ...(snapshot && { state: { ringsideList: snapshot, scrollY: window.scrollY } }),
-      });
+      if (!item.isUp) {
+        setReturn({
+          returnTo: `${location.pathname}${location.search}`,
+          scope: item.returnScope ?? href.split('?')[0] ?? href,
+          ...(snapshot && { state: { ringsideList: snapshot, scrollY: window.scrollY } }),
+        });
+      }
       closeThen(() => navigate(href));
       return;
     }

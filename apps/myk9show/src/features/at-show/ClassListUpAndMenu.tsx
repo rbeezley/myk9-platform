@@ -18,7 +18,7 @@ export function ClassListUpAndMenu({
 }) {
   return (
     <div className={'flex items-center justify-start gap-2'}>
-      <RingsideMenu showId={showId} {...(snapshot && { snapshot })} />
+      <RingsideMenu showId={showId} screen="classes" {...(snapshot && { snapshot })} />
       <ClassListUpButton showId={showId} clubId={clubId} />
     </div>
   );

@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
   auth: {
     hasRole: (_role: unknown): boolean => false,
     userWithRoles: null as unknown,
+    isAdmin: false,
     user: { id: 'u1', is_anonymous: false } as { id: string; is_anonymous: boolean } | null,
     signOut: vi.fn(),
     getUserRoles: (): string[] => [],
@@ -97,6 +98,7 @@ describe('RingsideMenu', () => {
   beforeEach(() => {
     mocks.auth.hasRole = () => false;
     mocks.auth.userWithRoles = null;
+    mocks.auth.isAdmin = false;
     mocks.auth.user = { id: 'u1', is_anonymous: false };
     mocks.auth.signOut.mockReset();
     unsent.scores = 0;
@@ -108,6 +110,66 @@ describe('RingsideMenu', () => {
     useRingsideReturnStore.getState().clear();
     useNotificationStore.setState({ isCenterOpen: false });
     useAskQPanelStore.getState().close();
+  });
+
+  // MYK9-3807: the header's ways back, repeated in the menu.
+  describe('ways back', () => {
+    function renderOn(screenName?: 'classes' | 'entries') {
+      return render(
+        <>
+          <Routes>
+            <Route
+              path="*"
+              element={<RingsideMenu showId="show-1" {...(screenName && { screen: screenName })} />}
+            />
+          </Routes>
+          <LocationProbe />
+        </>,
+        { initialRoute: '/at-show/show-1/class/class-1' }
+      );
+    }
+    const backRows = (nav: HTMLElement) =>
+      within(nav)
+        .queryAllByRole('button', { name: /^Back to / })
+        .map(row => row.textContent);
+
+    it('offers Classes and Ringside on an entry list to someone without the show desk', async () => {
+      const { user } = renderOn('entries');
+      const nav = await openMenu(user);
+      expect(backRows(nav)).toEqual(['Back to Classes', 'Back to Ringside']);
+    });
+
+    it('offers only the way out on the class list', async () => {
+      const { user } = renderOn('classes');
+      const nav = await openMenu(user);
+      expect(backRows(nav)).toEqual(['Back to Ringside']);
+    });
+
+    it('offers none on any other screen', async () => {
+      const { user } = renderOn();
+      const nav = await openMenu(user);
+      expect(backRows(nav)).toEqual([]);
+    });
+
+    it.each([
+      ['Back to Classes', '/at-show/show-1'],
+      ['Back to Ringside', '/at-show'],
+    ])('%s works offline and leaves no return bar', async (name, path) => {
+      mocks.online = false;
+      const { user } = renderOn('entries');
+      const nav = await openMenu(user);
+      await user.click(within(nav).getByRole('button', { name }));
+      await waitFor(() => expect(screen.getByTestId('location').textContent).toBe(path));
+      expect(useRingsideReturnStore.getState().target).toBeNull();
+    });
+
+    it("goes to the show for staff of the show's club", async () => {
+      mocks.auth.isAdmin = true;
+      const { user } = renderOn('entries');
+      const nav = await openMenu(user);
+      await user.click(within(nav).getByRole('button', { name: 'Back to Show' }));
+      await waitFor(() => expect(screen.getByTestId('location').textContent).toBe('/shows/show-1'));
+    });
   });
 
   it('has a 48px menu button', () => {

@@ -2,6 +2,13 @@ name: Isolated show-day verification
 
 on:
   workflow_dispatch:
+  # Nightly Show-Day Tests (MYK9-3774) calls the proof every night.
+  workflow_call:
+    inputs:
+      grep-invert:
+        description: Tests to leave out, by title or tag.
+        type: string
+        default: ''
   pull_request:
     paths:
       - '.github/workflows/show-day-verification.yml'
@@ -32,7 +39,7 @@ jobs:
   proof:
     # Not `proof`: that check name is batch3's required check on `main` (MYK9-3773).
     name: Show-day proof
-    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 200
     env:
@@ -93,9 +100,10 @@ jobs:
         run: pnpm exec tsc --noEmit -p tsconfig.show-day.json
       - name: Offline conflict choices, queue matrix and natural offline expiry
         working-directory: apps/myk9show
-        run: pnpm exec playwright test --config=playwright.show-day.config.ts --workers=1 --retries=0 --fail-on-flaky-tests
+        run: pnpm exec playwright test --config=playwright.show-day.config.ts --workers=1 --retries=0 --fail-on-flaky-tests ${GREP_INVERT:+--grep-invert="$GREP_INVERT"}
         env:
           CI: 'true'
+          GREP_INVERT: ${{ inputs.grep-invert }}
       - name: Verify reports contain no credentials
         id: verify-artifacts
         if: always()

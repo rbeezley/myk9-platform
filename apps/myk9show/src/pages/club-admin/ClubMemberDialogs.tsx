@@ -82,6 +82,8 @@ interface AddMemberDialogProps {
   onClose: () => void;
   onSave: (personId: string, membershipType: MembershipType) => void;
   people: User[];
+  /** False while the people directory is loading or short: a miss then proves nothing. */
+  directoryReady: boolean;
   members: ClubMember[];
   isSaving: boolean;
 }
@@ -91,6 +93,7 @@ export const AddMemberDialog: React.FC<AddMemberDialogProps> = ({
   onClose,
   onSave,
   people,
+  directoryReady,
   members,
   isSaving,
 }) => {
@@ -174,7 +177,7 @@ export const AddMemberDialog: React.FC<AddMemberDialogProps> = ({
               ))}
               {noResults ? (
                 <p className="p-3 text-sm text-muted-foreground text-center">
-                  {noResultsMessage(picker.hint)}
+                  {noResultsMessage(picker.hint, directoryReady)}
                 </p>
               ) : (
                 picker.people.map(person => (

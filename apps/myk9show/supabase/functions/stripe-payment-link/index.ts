@@ -20,6 +20,7 @@ import {
 import { INACTIVE_ENTRY_STATUSES } from '../_shared/entryPaymentReconcile.ts';
 import { markPriorLinkExpired, PRIOR_LINK_NOT_CLOSED_MESSAGE } from './priorLinkExpiry.ts';
 import { withShowLinkLock } from './showLinkLock.ts';
+import { refuseLinkOverFormDue } from './formDueRefusal.ts';
 import { getOrCreateStripeCustomer } from '../_shared/stripeCustomer.ts';
 import {
   CLAIMANT_UNRESOLVED_MESSAGE,
@@ -560,6 +561,22 @@ Deno.serve(async req => {
           return corsResponse(corsHeaders, { error: PRIOR_LINK_NOT_CLOSED_MESSAGE }, 500);
         }
       }
+
+      // MYK9-3758: after the replaced links are closed, so a refusal leaves none of them
+      // payable for money the form already holds.
+      const overDue = await refuseLinkOverFormDue(
+        supabase,
+        linkEntries.map(e => ({ entryId: e.entryId, cents: e.authoritativeFeeCents })),
+        () =>
+          supabase
+            .from('entry_payment_links')
+            .select('entry_ids')
+            .eq('show_id', show.id)
+            .eq('status', 'open')
+            // An older row's Stripe page has expired and can collect nothing.
+            .gt('created_at', new Date(Date.now() - LINK_LIFETIME_SECONDS * 1000).toISOString())
+      );
+      if (overDue) return corsResponse(corsHeaders, { error: overDue.error }, overDue.status);
 
       const sessionParams = buildEntryPaymentLinkSession({
         entries: linkEntries,

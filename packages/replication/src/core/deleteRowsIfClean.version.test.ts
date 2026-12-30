@@ -11,8 +11,7 @@ beforeEach(async () => {
     'trials',
     { log: vi.fn(), warn: vi.fn(), error: vi.fn() },
     async () => db,
-    vi.fn(),
-    async () => 0
+    vi.fn()
   );
 });
 afterEach(async () => {

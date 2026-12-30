@@ -32,6 +32,7 @@ import {
 
 // Replication is the single host singleton the shim + adapters + actions all
 // reach for. Mock the whole module so every table is a vi.fn() bag.
+vi.mock('./useShowAccountRole', () => import('./testing/showAccountRoleStub'));
 vi.mock('@/services/replication', () => ({
   replicatedArmbandsTable: {
     getByShow: vi.fn(async () => []),

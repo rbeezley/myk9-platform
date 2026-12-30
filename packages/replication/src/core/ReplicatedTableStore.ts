@@ -1,6 +1,6 @@
 /**
  * The replicated table's storage layer: its IndexedDB rows, the per-account view of them,
- * cache and quota management, listeners and sync metadata. The layers above add the
+ * cache management, listeners and sync metadata. The layers above add the
  * mutation-queue link, writes and conflict reconcile; ReplicatedTable adds the reads and
  * is the class every table extends (MYK9-2423 split from ReplicatedTable.ts).
  */
@@ -23,11 +23,6 @@ import type { ScopeStampDirective } from './scopeStamp';
 import { readRowsReadonly } from './readRowsReadonly';
 import { type ColdInsertGuardMode } from './coldInsertGuard';
 
-/**
- * Fraction of a table's current footprint to retain when relieving storage
- * quota pressure — evict roughly the remaining 30% (oldest/least-used first).
- */
-const QUOTA_EVICTION_RETAIN_FRACTION = 0.7;
 export abstract class ReplicatedTableStore<T extends { id: string }> {
   /** Every read with its local-read status; ReplicatedTable implements it (the cache manager reads through it). */
   abstract getAllWithStatus(licenseKey?: string): Promise<ReplicatedReadResult<T>>;
@@ -68,7 +63,6 @@ export abstract class ReplicatedTableStore<T extends { id: string }> {
       this.logger,
       () => this.init(),
       () => this.notifyListeners(),
-      () => this.relieveQuota(),
       id => this.acceptsRemoteRow(id)
     );
 
@@ -236,7 +230,7 @@ export abstract class ReplicatedTableStore<T extends { id: string }> {
       return null;
     }
 
-    // Update access tracking for LRU+LFU eviction. This is best-effort
+    // Update access tracking. This is best-effort
     // metadata: a read must never fail (or emit an unhandled rejection)
     // because the access-stats write hit a full storage quota. Swallow any
     // write error and return the row we already read.
@@ -314,27 +308,6 @@ export abstract class ReplicatedTableStore<T extends { id: string }> {
 
   async getCacheStats(): Promise<CacheStats> {
     return this.cacheManager.getCacheStats();
-  }
-
-  async evictLRU(targetSizeBytes: number): Promise<number> {
-    return this.cacheManager.evictLRU(targetSizeBytes);
-  }
-
-  /**
-   * Free local cache space in response to storage-quota pressure by evicting
-   * the oldest/least-used ~30% of this table's footprint. Dirty/unsynced and
-   * recently-touched rows are always protected (see {@link evictLRU}), so this
-   * never drops pending offline mutations. Returns the number of rows evicted.
-   *
-   * SCOPE: per-table. All replicated tables share one IndexedDB object store
-   * and the browser quota is global, so this reclaims space within the table
-   * whose write overflowed — the common case, since bulk sync overflows on the
-   * large table that grew. A genuine cross-table overflow (this table has no
-   * evictable rows while another holds gigabytes of garbage) won't recover
-   * here; that would need a store-wide evictor — tracked as a follow-up.
-   */
-  async relieveQuota(keepId?: string): Promise<number> {
-    return this.cacheManager.evictRetainingFraction(QUOTA_EVICTION_RETAIN_FRACTION, keepId);
   }
 
   async getSyncMetadata(scopeValue?: string): Promise<SyncMetadata | null> {

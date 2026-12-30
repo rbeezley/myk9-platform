@@ -1,3 +1,4 @@
+import type { SportClassRuleRow } from './sport-template-types';
 // Comprehensive template system types supporting multiple organizations and show types
 import { TemplateFieldConfiguration } from './field-definition-types';
 
@@ -358,6 +359,9 @@ export interface ClassTemplate {
   createdAt: Date;
   updatedBy?: string | undefined;
   updatedAt?: Date | undefined;
+
+  /** The sport_class_rules rows behind `classDefinitions`, saved on the device (MYK9-3755). */
+  ruleRows?: SportClassRuleRow[] | undefined;
 }
 
 // Created class instance (from template)

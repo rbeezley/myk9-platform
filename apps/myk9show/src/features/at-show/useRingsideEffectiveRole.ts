@@ -3,8 +3,8 @@
  * this account hold on this show, and what may it do?"
  *
  * Collapses the role + permission derivation that every `/at-show` host shim
- * needs into one hook: account RBAC → primary `ShowRole` → ringside's 4-role
- * enum, with a Phase 1c show-scoped passcode grant (`useRingsideGrantRole`)
+ * needs into one hook: the account's role AT THIS SHOW (`useShowAccountRole`)
+ * → ringside's 4-role enum, with a Phase 1c show-scoped passcode grant (`useRingsideGrantRole`)
  * taking precedence over the RBAC mapping (Locked Decision #8). It then derives
  * the ringside permission bag from the resolved role and exposes a
  * `hasPermission` checker.
@@ -21,14 +21,19 @@ import type {
   UserRole as RingsideRole,
   UserPermissions as RingsidePermissions,
 } from '@myk9/ringside';
-import { useAuthContext, getPrimaryRole } from '@/hooks/useAuthContext';
 import type { UserRole as ShowRole } from '@/types/auth-types';
 import { resolveRingsideAccess } from './ringsideAuthAdapter';
 import { useRingsideGrantRole } from './useRingsideGrantRole';
+import { useShowAccountRole } from './useShowAccountRole';
 
 export interface RingsideEffectiveRole {
-  /** Account RBAC primary role — drives the RBAC mapping + the grant fallback. */
+  /** The account's role at this show — drives the RBAC mapping + the grant fallback. */
   showRole: ShowRole;
+  /** Manages this show by account (grant-independent). */
+  isManager: boolean;
+  holdsJudgeRole: boolean;
+  /** Not answered yet: the role and permissions above are withheld. */
+  resolving: boolean;
   /** Phase 1c show-scoped passcode grant role, or null when none applies. */
   grantRole: RingsideRole | null;
   /** Resolved ringside role: the grant wins when present, else the RBAC mapping. */
@@ -40,21 +45,31 @@ export interface RingsideEffectiveRole {
 }
 
 export function useRingsideEffectiveRole(showId: string | undefined): RingsideEffectiveRole {
-  const { getUserRoles } = useAuthContext();
-
-  const showRole = useMemo(() => getPrimaryRole(getUserRoles()), [getUserRoles]);
+  const { showRole, isManager, holdsJudgeRole, resolving } = useShowAccountRole(showId);
   const grantRole = useRingsideGrantRole(showId);
+  // No staff controls on a provisional answer; a passcode grant is already certain.
+  const held = resolving && !grantRole;
 
   // Precedence + permission derivation lives in `resolveRingsideAccess`; the hook only adds React memoization + the
   // `hasPermission` checker.
   const { role: ringsideRole, permissions } = useMemo(
-    () => resolveRingsideAccess({ showRole, grantRole }),
-    [showRole, grantRole]
+    () =>
+      held ? { role: null, permissions: null } : resolveRingsideAccess({ showRole, grantRole }),
+    [held, showRole, grantRole]
   );
   const hasPermission = useCallback(
     (permission: keyof RingsidePermissions) => permissions?.[permission] ?? false,
     [permissions]
   );
 
-  return { showRole, grantRole, ringsideRole, permissions, hasPermission };
+  return {
+    showRole,
+    isManager,
+    holdsJudgeRole,
+    resolving: held,
+    grantRole,
+    ringsideRole,
+    permissions,
+    hasPermission,
+  };
 }

@@ -28,7 +28,7 @@ interface UseMaxTimeGateOptions {
   /** The class, or both classes of a combined A/B list (one judge). */
   classIds: string[];
   /**
-   * The class of each dog on the list. In a combined A/B list a section with no dogs is not
+   * The class of each running dog on the list. In a combined A/B list a section with no dogs is not
    * asked about (MYK9-3798); with no dogs at all, every class is.
    */
   dogClassIds?: ReadonlyArray<string | null | undefined>;
@@ -49,6 +49,19 @@ function needsJudgeSetTime(cls: ReplicatedClass): boolean {
   if (cls.timeLimitSeconds || status === 'completed' || status === 'cancelled') return false;
   const rule = cls.timeLimitRule;
   return isRuleCurrent(rule, cls) && !rule.fixed && !!rule.min && !!rule.max;
+}
+
+/**
+ * The class of each dog still to run. A withdrawn, pulled or moved dog stays on the list, so
+ * its row alone must not make its section ask for a time.
+ */
+export function runningDogClassIds(
+  entries: ReadonlyArray<{ id: string | number; classId?: string | number | null }>,
+  classification: Readonly<Record<string, string>> | undefined
+): string[] {
+  return entries
+    .filter(entry => classification?.[String(entry.id)] !== 'not_running')
+    .flatMap(entry => (entry.classId == null ? [] : [String(entry.classId)]));
 }
 
 export function useMaxTimeGate({

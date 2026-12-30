@@ -61,7 +61,7 @@ import { createAtShowDataDependencies } from './atShowDataAdapter';
 import { useAtShowEntryListActions } from './useAtShowEntryListActions';
 import { useAtShowEntryListUiState } from './useAtShowEntryListUiState';
 import { useAtShowEntryListHandlers } from './useAtShowEntryListHandlers';
-import { useMaxTimeGate } from './useMaxTimeGate';
+import { runningDogClassIds, useMaxTimeGate } from './useMaxTimeGate';
 import { useRulebookFixedTime } from './slots/maxTimeRule';
 import { atShowLayoutSlots } from './slots/atShowLayoutSlots';
 import { atShowDialogSlots } from './slots/atShowDialogSlots';
@@ -221,7 +221,7 @@ export const AtShowCombinedEntryListPage: React.FC = () => {
   // MYK9-1099: a judge-set class with no max time asks for it before the first dog.
   const { gateEntryClick: maxTimeGateEntryClick } = useMaxTimeGate({
     classIds: [classIdA, classIdB].filter((id): id is string => !!id),
-    dogClassIds: entries.map(entry => entry.classId),
+    dogClassIds: runningDogClassIds(entries, classInfo?.entryClassification),
     ready: uiState.hasCompletedInitialLoad,
     canSetMaxTime: hasPermission('canManageClasses'),
     showRole,

@@ -40,7 +40,7 @@ vi.mock('@/hooks/useAuthContext', () => ({
   useAuthContext: () => ({ user: { is_anonymous: false } }),
 }));
 
-import { useMaxTimeGate } from './useMaxTimeGate';
+import { runningDogClassIds, useMaxTimeGate } from './useMaxTimeGate';
 
 const judgeSet = { min: 60, max: 180, forElement: 'Interior', forLevel: 'Excellent' };
 const fixed = { fixed: 120, forElement: 'Container', forLevel: 'Novice' };
@@ -281,5 +281,16 @@ describe('useMaxTimeGate: a combined list (MYK9-3798)', () => {
       const { result } = gate(dogClassIds);
       await waitFor(() => expect(result.current.needsMaxTime).toBe(true));
     }
+  });
+});
+
+describe('runningDogClassIds (MYK9-3798)', () => {
+  it('leaves out a section whose only dog is not running', () => {
+    const entries = [
+      { id: 1, classId: 'a' },
+      { id: 2, classId: 'b' },
+    ];
+    expect(runningDogClassIds(entries, { '1': 'pending', '2': 'not_running' })).toEqual(['a']);
+    expect(runningDogClassIds(entries, undefined)).toEqual(['a', 'b']);
   });
 });

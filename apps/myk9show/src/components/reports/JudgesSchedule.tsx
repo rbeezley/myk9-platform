@@ -45,7 +45,11 @@ export const JudgesSchedule: React.FC<ReportProps> = ({
     return classes;
   }
 
-  const showTime = allClasses.some(c => c.secondsPerDog !== undefined);
+  // MYK9-3798 (owner, 2026-12-30): once the show has entries, a class with no dog is left off.
+  // Before then every class prints, so the schedule still says who judges what.
+  const hasEntries = entriesPerClass.size > 0;
+  const scheduled = hasEntries ? allClasses.filter(c => entriesPerClass.has(c.id)) : allClasses;
+  const showTime = scheduled.some(c => c.secondsPerDog !== undefined);
 
   return (
     <div className="report-page">
@@ -56,7 +60,8 @@ export const JudgesSchedule: React.FC<ReportProps> = ({
       </div>
 
       {allTrials.map(trial => {
-        const trialClasses = sortClasses(allClasses.filter(c => c.trialId === trial.id));
+        const trialClasses = sortClasses(scheduled.filter(c => c.trialId === trial.id));
+        if (hasEntries && trialClasses.length === 0) return null;
         return (
           <div key={trial.id} className="catalog-trial-section">
             <h2 className="catalog-trial-header">

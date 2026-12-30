@@ -78,9 +78,9 @@ export function PaperScoresheetPage() {
   const pendingAdvanceRef = useRef<{ from: string; afterLoad: number } | null>(null);
   // The current load effect's quiet reload, for signals outside the replicas.
   const quietReloadRef = useRef<(() => void) | null>(null);
-  // From the replica load: the breadcrumb reads once, so it misses a late trial (MYK9-3833).
-  const [loadedShowId, setLoadedShowId] = useState<string>();
-  const showId = loadedShowId ?? breadcrumb.showId;
+  // This class's show, from its replica load, which follows a late trial (MYK9-3833).
+  const [loadedShow, setLoadedShow] = useState<{ classId: string; showId: string }>();
+  const showId = loadedShow && loadedShow.classId === classId ? loadedShow.showId : undefined;
   const classesSyncStatus = useOptionalReplicationSync()?.status.tablesStatus.classes;
 
   useEffect(() => {
@@ -88,10 +88,8 @@ export function PaperScoresheetPage() {
     // may write (MYK9-774).
     let disposed = false;
     let latest = 0;
-    // The page's own load may be waiting on the cold sync, which writes rows
-    // (notifying) BEFORE it records the scope as synced. A reload on that
-    // notification would read "not synced" and overrule it, so a change during
-    // that load is replayed once it finishes instead.
+    // The cold sync writes rows (notifying) BEFORE it records the scope as synced, and a
+    // reload then would overrule the page's own load: replay the change after it instead.
     let refreshing = false;
     let changedWhileRefreshing = false;
     // A class not yet on a cold device: its arrival is a replica change, so the
@@ -111,10 +109,8 @@ export function PaperScoresheetPage() {
         setError(null);
         setRefreshFailed(false);
       }
-      // Only the page's own load and Try again may replace a scoresheet with an
-      // error; a background reload that fails keeps what is shown (MYK9-1130).
-      // An error screen has no list or draft to protect, so a background
-      // reload's newer answer replaces it.
+      // Only the page's own load and Try again may replace a scoresheet with an error
+      // (MYK9-1130). An error screen has nothing to protect, so a newer answer replaces it.
       const fail = (message: string) => {
         if (refresh) setError(message);
         else {
@@ -158,7 +154,9 @@ export function PaperScoresheetPage() {
               return allowed;
             },
           },
-          setLoadedShowId
+          id => {
+            if (!cancelled()) setLoadedShow({ classId: classId!, showId: id });
+          }
         );
         const scoringEntries = await loadPlacedEntries(classId);
         if (cancelled()) return;
@@ -314,9 +312,10 @@ export function PaperScoresheetPage() {
     reason?: string
   ) => {
     const entryId = onScreenEntryId;
-    if (!entryId) return;
-    if (!(await trySave(entryId, result, timeDigits, faults, reason))) return;
+    if (!entryId) return false;
+    if (!(await trySave(entryId, result, timeDigits, faults, reason))) return false;
     await reloadEntries();
+    return true;
   };
 
   const handleSaveAndNext = async (
@@ -326,15 +325,16 @@ export function PaperScoresheetPage() {
     reason?: string
   ) => {
     const currentEntryId = onScreenEntryId;
-    if (!currentEntryId) return;
-    if (!(await trySave(currentEntryId, result, timeDigits, faults, reason))) return;
+    if (!currentEntryId) return false;
+    if (!(await trySave(currentEntryId, result, timeDigits, faults, reason))) return false;
     const fresh = await reloadEntries();
     if (!fresh) {
       pendingAdvanceRef.current = { from: currentEntryId, afterLoad: freshLoads };
-      return;
+      return true;
     }
     // With no dog left to score, the saved dog stays on screen.
     scoring.selectEntry(nextUnscoredAfter(fresh, currentEntryId) ?? currentEntryId);
+    return true;
   };
 
   const handleClearResult = async (): Promise<boolean> => {

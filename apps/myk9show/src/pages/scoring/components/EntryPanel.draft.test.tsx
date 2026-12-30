@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen } from '@/test/utils/testUtils';
+import { fireEvent, render, screen, waitFor } from '@/test/utils/testUtils';
 import { DEFAULT_SESSION_SETTINGS } from '../paper-scoring-types';
 import type { ScoringEntry } from '../types';
 import { EntryPanel } from './EntryPanel';
@@ -39,6 +39,18 @@ describe('EntryPanel — unsaved input', () => {
     fireEvent.blur(time);
 
     expect(onDraftChange).not.toHaveBeenCalledWith(scored);
+  });
+
+  it('counts a change back to the first values after a correction was saved', async () => {
+    const onDraftChange = vi.fn();
+    renderPanel(onDraftChange);
+    fireEvent.change(screen.getByLabelText(/search time/i), { target: { value: '5000' } });
+    fireEvent.click(screen.getByRole('button', { name: /^save$/i }));
+    await waitFor(() => expect(onDraftChange).toHaveBeenLastCalledWith(null));
+
+    fireEvent.change(screen.getByLabelText(/search time/i), { target: { value: '4231' } });
+
+    expect(onDraftChange).toHaveBeenLastCalledWith(scored);
   });
 
   it('reports the dog once its time is changed', () => {

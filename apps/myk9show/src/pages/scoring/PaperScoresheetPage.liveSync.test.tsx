@@ -166,6 +166,20 @@ describe('PaperScoresheetPage — other devices (MYK9-3833)', () => {
     fireEvent.click(await screen.findByRole('button', { name: /^Q$/ }));
   }
 
+  it('registers the show once a late trial names it', async () => {
+    replica.trialPresent = false;
+    renderPage();
+    await screen.findByText(/not finished loading on this device/);
+    expect(live.show).not.toHaveBeenCalledWith('show-1');
+
+    replica.trialPresent = true;
+    await act(async () => {
+      for (const listener of [...replica.trialListeners]) listener();
+    });
+
+    await waitFor(() => expect(live.show).toHaveBeenLastCalledWith('show-1'));
+  });
+
   it('keeps the show’s entries arriving while the page is open', async () => {
     const dispatch = vi.spyOn(window, 'dispatchEvent');
     renderPage();

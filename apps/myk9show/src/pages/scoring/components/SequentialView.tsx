@@ -2,20 +2,20 @@ import { useMemo, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { EntryPanel } from './EntryPanel';
+import { EntryPanel, type SaveHandler } from './EntryPanel';
 import { sortByExhibitorOrder } from '../paper-scoring-types';
 import { nextUnscoredAfter } from '../paperScoresheetHelpers';
 import type { ScoresheetSportType } from '@myk9/scoring-ui';
 import type { ScoringEntry } from '../types';
-import type { DeskTimeRule, PaperResult, SessionSettings } from '../paper-scoring-types';
+import type { DeskTimeRule, SessionSettings } from '../paper-scoring-types';
 
 interface SequentialViewProps {
   entries: ScoringEntry[];
   currentIndex: number;
   settings: SessionSettings;
   onNavigate: (index: number) => void;
-  onSave: (result: PaperResult, timeDigits: string, faults: number, reason?: string) => void;
-  onSaveAndNext: (result: PaperResult, timeDigits: string, faults: number, reason?: string) => void;
+  onSave: SaveHandler;
+  onSaveAndNext: SaveHandler;
   onClearResult?: (() => void | Promise<boolean>) | undefined;
   onFormOpen?: ((entryId: string, stamp: string | undefined, pulled?: number) => void) | undefined;
   onFormClose?: (() => void) | undefined;

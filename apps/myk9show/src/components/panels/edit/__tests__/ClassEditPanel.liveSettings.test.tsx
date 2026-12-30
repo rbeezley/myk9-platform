@@ -90,14 +90,14 @@ describe('ClassEditPanel with Show Desk class settings', () => {
   it('saves only what this form changed: not the status or judge it opened with', async () => {
     const { user, onSave } = renderPanel(<span>Settings</span>);
     await user.click(await screen.findByRole('tab', { name: /Timing/ }));
-    const limit = screen.getByLabelText('Estimated Judging Time');
+    const limit = screen.getByLabelText('Judging time per dog');
     await user.clear(limit);
     await user.type(limit, '430');
     await user.click(screen.getByRole('button', { name: 'Save changes' }));
 
     await waitFor(() => expect(onSave).toHaveBeenCalled());
     const patch = onSave.mock.calls[0]![0] as Record<string, unknown>;
-    expect(patch).toEqual(expect.objectContaining({ estimatedJudgingTime: '4:30' }));
+    expect(patch).toEqual(expect.objectContaining({ judgingSecondsPerDog: 270 }));
     for (const key of ['status', 'judge', 'judgeId', 'judgeName']) {
       expect(patch).not.toHaveProperty(key);
     }
@@ -106,7 +106,7 @@ describe('ClassEditPanel with Show Desk class settings', () => {
   it('still writes status and judge when opened without the settings', async () => {
     const { user, onSave } = renderPanel();
     await user.click(await screen.findByRole('tab', { name: /Timing/ }));
-    const limit = screen.getByLabelText('Estimated Judging Time');
+    const limit = screen.getByLabelText('Judging time per dog');
     await user.clear(limit);
     await user.type(limit, '430');
     await user.click(screen.getByRole('button', { name: 'Save changes' }));

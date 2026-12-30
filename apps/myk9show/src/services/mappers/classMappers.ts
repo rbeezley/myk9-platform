@@ -198,6 +198,10 @@ export const mapClassInputToUpdate = (updates: Partial<ClassInput>): DbClassUpda
   if (updates.allowsWaitlist !== undefined) {
     updateData.allow_waitlist = updates.allowsWaitlist;
   }
+  // MYK9-3769: seconds a dog; null clears the class's own time.
+  if (updates.judgingSecondsPerDog !== undefined) {
+    updateData.judging_seconds_per_dog = updates.judgingSecondsPerDog;
+  }
   // MYK9-3294: blank clears the posted ring.
   if (updates.ring !== undefined) {
     updateData.ring = updates.ring?.trim() || null;
@@ -262,6 +266,7 @@ export const mapDatabaseToClass = (dbClass: DbClassWithRelations): SyncableClass
     revisedExpectedStart: dbClass.revised_expected_start ?? null,
     // undefined = the read did not carry the ring; null = not posted (MYK9-3294).
     ring: dbClass.ring,
+    judgingSecondsPerDog: dbClass.judging_seconds_per_dog,
     scoresOnPaper: dbClass.scores_on_paper ?? null,
     timeLimitSeconds: dbClass.time_limit_seconds ?? null,
     timeLimitArea2Seconds: dbClass.time_limit_area2_seconds ?? null,
@@ -547,6 +552,10 @@ export const mapReplicatedClassToDbRow = (
     // MYK9-3294: a row synced before the ring column existed has no ring; keep it absent so the
     // editor hides the field instead of offering "not posted" as fact.
     ...(cls.ring !== undefined ? { ring: cls.ring } : {}),
+    // MYK9-3769: absent the same way, so Edit class hides a time it has not read.
+    ...(cls.judgingSecondsPerDog !== undefined
+      ? { judging_seconds_per_dog: cls.judgingSecondsPerDog }
+      : {}),
     deleted_at: null,
   };
 

@@ -13,7 +13,7 @@
 const STORAGE_KEY = 'myk9:classReplicaColumns';
 
 /** Bump when a new class column must reach rows cached before it existed. */
-export const CLASS_REPLICA_COLUMNS_VERSION = '20261220215700-ring';
+export const CLASS_REPLICA_COLUMNS_VERSION = '20261230034500-judging-time';
 
 interface Marker {
   version: string;

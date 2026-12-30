@@ -49,6 +49,8 @@ const REVIEWED_MIGRATIONS: readonly string[] = [
   '20261230021700_myk9_3746_close_waitlist_offer_atomic.sql',
   // Retired words there are only read in filters; a move copies the entry's own status.
   '20261230043700_myk9_3749_dead_entries_allow_reentry.sql',
+  // Retired words there are the spot-holding list and copied filters; nothing new writes one.
+  '20261230051700_myk9_3747_spot_holding_rule.sql',
   // `clear_flagged_pull` writes check_in_status ('completed', 'no-status'), never entry_status.
   '20261230053700_myk9_3790_hold_ribbon_of_pulled_dog.sql',
 ];

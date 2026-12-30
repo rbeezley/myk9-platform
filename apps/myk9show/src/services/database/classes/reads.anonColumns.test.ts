@@ -55,6 +55,10 @@ function grantedAnonColumns(): string[] {
 }
 
 describe('anon column allowlist on public.classes', () => {
+  it('reads a saved judging time on the public fallback reads too (MYK9-3769)', () => {
+    expect(CLASS_COLUMNS).toContain('judging_seconds_per_dog');
+  });
+
   it('withholds the hide secrets from the client select', () => {
     for (const column of CLASS_HIDE_SECRET_COLUMNS) {
       expect(

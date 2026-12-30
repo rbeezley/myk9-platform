@@ -3,6 +3,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
 import { firstScorableEntryId, resolveOnScreenEntryId, usePaperScoring } from './usePaperScoring';
 import type { ScoringEntry } from '../types';
+import { SCORE_DETAIL_CLEAR_FIELDS } from '@/services/replication/scoreResetFields';
 import { ScoreChangedError, scoreStamp } from '../scoreStamp';
 
 // Mock the replicated table
@@ -55,9 +56,14 @@ const entries: ScoringEntry[] = [
 ];
 
 describe('usePaperScoring', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     vi.clearAllMocks();
     localStorage.clear();
+    const { replicatedEntriesTable } =
+      await import('@/services/replication/ReplicatedEntriesTable');
+    // A test's stored row must not reach the next one under a shuffled order.
+    const table = replicatedEntriesTable as unknown as { currentRow: ReturnType<typeof vi.fn> };
+    table.currentRow.mockReturnValue({});
   });
 
   it('opens on the first scorable dog', () => {
@@ -186,7 +192,7 @@ describe('usePaperScoring', () => {
     );
   });
 
-  it('saveEntry over a phone-scored row clears its area and element times (MYK9-2084)', async () => {
+  it('saveEntry over an unscored row clears any leftover detail (MYK9-2084)', async () => {
     const { replicatedEntriesTable } =
       await import('@/services/replication/ReplicatedEntriesTable');
     const { result } = renderHook(() => usePaperScoring(entries, 'user-1'));
@@ -209,6 +215,52 @@ describe('usePaperScoring', () => {
         total_faults: 2,
       })
     );
+  });
+
+  describe('a correction of a scored run keeps its detail (MYK9-3789)', () => {
+    const DETAIL_KEYS = Object.keys(SCORE_DETAIL_CLEAR_FIELDS);
+
+    async function correct(timeDigits: string, isOneArea = false) {
+      const { replicatedEntriesTable } =
+        await import('@/services/replication/ReplicatedEntriesTable');
+      const table = replicatedEntriesTable as unknown as {
+        currentRow: ReturnType<typeof vi.fn>;
+        updateEntry: ReturnType<typeof vi.fn>;
+      };
+      table.currentRow.mockReturnValue({
+        is_scored: true,
+        result_status: 'qualified',
+        search_time_seconds: 83.45,
+        area1_time_seconds: 40,
+        area2_time_seconds: 43.45,
+        total_correct_finds: 3,
+      });
+      const { result } = renderHook(() => usePaperScoring(entries, 'user-1', { isOneArea }));
+      await act(() => result.current.saveEntry('e3', 'NQ', timeDigits, 1));
+      return table.updateEntry.mock.calls[0]![1] as Record<string, unknown>;
+    }
+
+    it('writes no detail column when the total is unchanged', async () => {
+      const payload = await correct('12345');
+      expect(DETAIL_KEYS.filter(key => key in payload)).toEqual([]);
+      expect(payload).toMatchObject({ result_status: 'nq', total_faults: 1 });
+    });
+
+    it('clears only the area times when the total changes', async () => {
+      const payload = await correct('13000');
+      expect(DETAIL_KEYS.filter(key => key in payload)).toEqual([
+        'area1_time_seconds',
+        'area2_time_seconds',
+        'area3_time_seconds',
+        'area4_time_seconds',
+        'area5_time_seconds',
+      ]);
+      expect(payload).toMatchObject({ area1_time_seconds: null, search_time_seconds: 90 });
+    });
+
+    it('still sends area 1 as the total on a one-area class', async () => {
+      expect(await correct('13000', true)).toMatchObject({ area1_time_seconds: 90 });
+    });
   });
 
   describe('area 1 on a one-area class (MYK9-2111)', () => {

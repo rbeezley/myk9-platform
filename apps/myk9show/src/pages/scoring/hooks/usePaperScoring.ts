@@ -5,6 +5,7 @@ import {
   scoreResetCheckInFields,
 } from '@/services/replication/scoreResetFields';
 import type { ReplicatedEntry } from '@/services/replication/ReplicatedEntriesTable';
+import { paperSaveDetail } from '../paperScoreDetail';
 import { ScoreChangedError, scoreStamp } from '../scoreStamp';
 import type { ScoringEntry } from '../types';
 import {
@@ -150,10 +151,9 @@ export function usePaperScoring(
       const completedAt = new Date().toISOString();
       setIsSaving(true);
       try {
-        await writeScore(entryId, () => ({
-          // A paper score replaces a phone score whole (MYK9-2084): clear the
-          // area/element detail first so the paper's own fields below win.
-          ...SCORE_DETAIL_CLEAR_FIELDS,
+        await writeScore(entryId, current => ({
+          // First, so the paper's own fields below win.
+          ...paperSaveDetail(current, seconds),
           // MYK9-2111: a one-area class has one time, so area 1 is the total.
           // The server trigger rewrites a blank area 1 to the total on a
           // Qualified result; sending it here keeps the payload equal to the

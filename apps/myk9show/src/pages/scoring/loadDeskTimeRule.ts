@@ -19,7 +19,8 @@ function allAreasSeconds(rules: ResolvedClassRules): number | undefined {
  * as the server reads it (private.trial_type_is_timed), and the limit from the same rules
  * the ringside sheet runs. A multi-area class is limited to its area limits added together
  * (MYK9-3752): the desk form has one total-time field, and the server checks only area times,
- * which a paper save clears. One area over with the total under cannot be seen from a total.
+ * which a paper save leaves blank unless a correction keeps them (MYK9-3789). One area over
+ * with the total under cannot be seen from a total.
  */
 export async function loadDeskTimeRule(cls: ReplicatedClass): Promise<DeskTimeRule> {
   const trial = cls.trialId ? await replicatedTrialsTable.getTrialById(cls.trialId) : null;

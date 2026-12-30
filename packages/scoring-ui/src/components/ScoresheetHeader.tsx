@@ -56,11 +56,11 @@ export const ScoresheetHeader: React.FC<ScoresheetHeaderProps> = ({
         data-testid="scoresheet-armband"
       >
         <span className="flex flex-col items-center font-bold leading-none text-primary-foreground">
-          <span className="text-xl tabular-nums">{armband}</span>
+          <span className="text-xl leading-none tabular-nums">{armband}</span>
           {section === 'A' || section === 'B' ? (
             <>
               <span className="sr-only">, Section </span>
-              <span className="mt-0.5 text-[13px]" data-testid="scoresheet-section">
+              <span className="mt-1 text-[13px] leading-none" data-testid="scoresheet-section">
                 {section}
               </span>
             </>

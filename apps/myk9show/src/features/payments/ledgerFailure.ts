@@ -10,7 +10,7 @@ export const NOT_AUTHORIZED_CODE = '42501';
 const LEDGER_NOT_AUTHORIZED = 'You do not have permission to record payments for this entry.';
 // Anything else, including a lost connection after the server saved it. A retry
 // of the same payment from its dialog carries the same id and is recorded once
-// (MYK9-1936); a refund carries no id, so the secretary still checks first.
+// (MYK9-1936), and so does a refund (MYK9-3772).
 const LEDGER_UNCONFIRMED =
   "We could not confirm this was saved. Check the entry's payments: if it is not there, try again.";
 

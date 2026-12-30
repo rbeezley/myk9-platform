@@ -31,6 +31,8 @@ export interface ShowPaymentLedgerRow {
  *   of a save whose answer was lost does not record the payment twice.
  * - `refund`: money handed back. `method: null` means it went back some other
  *   way (Stripe, other), which the enrollment records and the ledger does not.
+ *   `clientPaymentId` is the refund's own id (MYK9-3772), with the same rule as a
+ *   payment's: a resend of a refund whose answer was lost is recorded once.
  * - `reversal`: "Payment Due", nothing was received after all.
  */
 export type EnrollmentLedgerAction =
@@ -48,12 +50,19 @@ export type EnrollmentLedgerAction =
       amount: number;
       receivedOn: string;
       notes: string | null;
+      clientPaymentId: string;
     }
   | { kind: 'reversal' };
 
 /** A payment as the secretary typed it, before it is given its own id. */
 export type LedgerPaymentDetails = Omit<
   Extract<EnrollmentLedgerAction, { kind: 'payment' }>,
+  'clientPaymentId'
+>;
+
+/** A refund as the secretary typed it, before it is given its own id (MYK9-3772). */
+export type LedgerRefundDetails = Omit<
+  Extract<EnrollmentLedgerAction, { kind: 'refund' }>,
   'clientPaymentId'
 >;
 
@@ -113,6 +122,7 @@ export function ledgerActionRpcArgs(
         p_method: action.method,
         p_received_on: action.receivedOn,
         p_note: action.notes,
+        p_client_payment_id: action.clientPaymentId,
       };
     case 'reversal':
       return { p_enrollment_id: enrollmentId, p_kind: 'reversal' };

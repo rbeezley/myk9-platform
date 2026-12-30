@@ -11,6 +11,7 @@ import { PaymentStatus } from '@/types/show-registration-types';
 import type { EnrollmentCardProps } from './EnrollmentCard.types';
 import { useEnrollmentDialogControls } from './useEnrollmentDialogControls';
 import { useLedgerDialogSave } from './useLedgerDialogSave';
+import { usePaymentAttemptId } from './usePaymentAttemptId';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -78,6 +79,8 @@ export const EnrollmentCard: React.FC<EnrollmentCardProps> = ({
   const [expanded, setExpanded] = useState(true);
   const [refundDialog, setRefundDialog] = useState<RefundDialog>(EMPTY_REFUND_DIALOG);
   const refundSave = useLedgerDialogSave();
+  // MYK9-3772: a resent refund keeps its id, so a lost answer does not record it twice.
+  const refundAttempt = usePaymentAttemptId();
   // Standalone fallback: unused when the parent passes `dialogControls`. Called
   // unconditionally on purpose (hook rules); do not make it conditional.
   const ownControls = useEnrollmentDialogControls(group, paymentLedger);
@@ -137,6 +140,7 @@ export const EnrollmentCard: React.FC<EnrollmentCardProps> = ({
 
   const openRefundDialog = (isPartial: boolean) => {
     refundSave.reset();
+    refundAttempt.clear();
     setRefundDialog({
       ...EMPTY_REFUND_DIALOG,
       open: true,
@@ -163,10 +167,14 @@ export const EnrollmentCard: React.FC<EnrollmentCardProps> = ({
       today
     );
     if (amountUnknown || !result || !enrollmentId) return;
+    const action = refundAttempt.withId(enrollmentId, result);
     // MYK9-2156: closes only once the write succeeds; a failure keeps what was typed.
     void refundSave.save(
-      () => paymentLedger.record(enrollmentId, result),
-      () => setRefundDialog(EMPTY_REFUND_DIALOG)
+      () => paymentLedger.record(enrollmentId, action),
+      () => {
+        refundAttempt.clear();
+        setRefundDialog(EMPTY_REFUND_DIALOG);
+      }
     );
   };
 

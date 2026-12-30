@@ -170,6 +170,7 @@ describe('useEnrollmentLedgerActions', () => {
       amount: 10,
       receivedOn: '2026-09-17',
       notes: null,
+      clientPaymentId: '3f6c2b1a-9d8e-4c7b-a5f4-1e2d3c4b5a69',
     };
     let refundOutcome = '';
     let reversalOutcome = '';

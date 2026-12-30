@@ -5,51 +5,80 @@
 -- for the account that added it, or a site admin. Rows that predate this have no recorded
 -- author, so only a site admin may change them. A judge's own number stays with
 -- set_my_judge_numbers (MYK9-970).
+--
+-- Authorship lives in a private table: judge_qualifications is readable by every signed-in
+-- account, which must not learn who added a row. A client asks only "did I add this?".
 
-ALTER TABLE public.judge_qualifications ADD COLUMN IF NOT EXISTS added_by uuid;
+CREATE TABLE IF NOT EXISTS private.judge_qualification_authors (
+  qualification_id uuid PRIMARY KEY
+    REFERENCES public.judge_qualifications (id) ON DELETE CASCADE,
+  auth_user_id uuid NOT NULL
+);
 
-COMMENT ON COLUMN public.judge_qualifications.added_by IS
-  'auth.users id of the account that added the row. Set by trigger; no client may choose or change it. NULL: only a site admin may change the row (MYK9-3763).';
+COMMENT ON TABLE private.judge_qualification_authors IS
+  'Which sign-in added each judge qualification (MYK9-3763). Written by trigger only. No row: only a site admin may change that qualification.';
 
-CREATE OR REPLACE FUNCTION public.set_judge_qualification_added_by()
+REVOKE ALL ON private.judge_qualification_authors FROM PUBLIC, anon, authenticated;
+GRANT ALL ON private.judge_qualification_authors TO service_role;
+ALTER TABLE private.judge_qualification_authors ENABLE ROW LEVEL SECURITY;
+
+CREATE OR REPLACE FUNCTION private.record_judge_qualification_author()
 RETURNS trigger
 LANGUAGE plpgsql
+SECURITY DEFINER
 SET search_path = ''
 AS $$
 BEGIN
-  IF TG_OP = 'INSERT' THEN
-    NEW.added_by := auth.uid();
-  ELSE
-    NEW.added_by := OLD.added_by;
+  IF auth.uid() IS NOT NULL THEN
+    INSERT INTO private.judge_qualification_authors (qualification_id, auth_user_id)
+    VALUES (NEW.id, auth.uid());
   END IF;
-  RETURN NEW;
+  RETURN NULL;
 END;
 $$;
 
-REVOKE ALL ON FUNCTION public.set_judge_qualification_added_by() FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION private.record_judge_qualification_author() FROM PUBLIC, anon, authenticated;
 
-DROP TRIGGER IF EXISTS judge_qualifications_set_added_by ON public.judge_qualifications;
-CREATE TRIGGER judge_qualifications_set_added_by
-  BEFORE INSERT OR UPDATE ON public.judge_qualifications
-  FOR EACH ROW EXECUTE FUNCTION public.set_judge_qualification_added_by();
+DROP TRIGGER IF EXISTS judge_qualifications_record_author ON public.judge_qualifications;
+CREATE TRIGGER judge_qualifications_record_author
+  AFTER INSERT ON public.judge_qualifications
+  FOR EACH ROW EXECUTE FUNCTION private.record_judge_qualification_author();
+
+-- Also a PostgREST computed column: select=*,added_by_me.
+CREATE OR REPLACE FUNCTION public.added_by_me(q public.judge_qualifications)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+  SELECT EXISTS (
+    SELECT 1
+    FROM private.judge_qualification_authors AS a
+    WHERE a.qualification_id = q.id
+      AND a.auth_user_id = auth.uid()
+  );
+$$;
+
+REVOKE ALL ON FUNCTION public.added_by_me(public.judge_qualifications) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.added_by_me(public.judge_qualifications) TO authenticated, service_role;
 
 DROP POLICY IF EXISTS judge_qualifications_update ON public.judge_qualifications;
 CREATE POLICY judge_qualifications_update ON public.judge_qualifications
   FOR UPDATE TO authenticated
   USING (
     public.has_role('site_admin')
-    OR (public.has_role('secretary') AND added_by = (SELECT auth.uid()))
+    OR (public.has_role('secretary') AND public.added_by_me(judge_qualifications))
   )
   WITH CHECK (
     public.has_role('site_admin')
-    OR (public.has_role('secretary') AND added_by = (SELECT auth.uid()))
+    OR (public.has_role('secretary') AND public.added_by_me(judge_qualifications))
   );
 
--- Same body as 20261128033300 (MYK9-2393) with these changes: a payload row marked "keep" is
--- left exactly as it is; an id may appear only once; and a caller who is not a site admin must
--- keep every row they did not add. The check refuses rather than silently skipping, so no edit
--- is lost unannounced. The UPDATE and DELETE carry the ownership condition themselves, so a row
--- another account commits while a save runs is left alone.
+-- Same body as 20261128033300 (MYK9-2393) plus ownership: for a caller who is not a site
+-- admin, the UPDATE and DELETE touch only rows that caller added. Other rows stay as they are
+-- whether or not the payload knows about them, so a stale list cannot remove or block on
+-- them. A payload that names someone else's row is refused, so no edit is silently dropped.
 CREATE OR REPLACE FUNCTION public.replace_judge_qualifications(
   p_person_id uuid,
   p_qualifications jsonb
@@ -91,26 +120,12 @@ BEGIN
     RAISE EXCEPTION 'Qualification id does not belong to target person';
   END IF;
 
-  IF EXISTS (
-    SELECT 1
-    FROM jsonb_to_recordset(COALESCE(p_qualifications, '[]'::jsonb)) AS q(id uuid)
-    WHERE q.id IS NOT NULL
-    GROUP BY q.id
-    HAVING count(*) > 1
-  ) THEN
-    RAISE EXCEPTION 'Qualification id is listed more than once';
-  END IF;
-
   IF NOT v_site_admin AND EXISTS (
     SELECT 1
     FROM public.judge_qualifications AS jq
-    WHERE jq.person_id = p_person_id
-      AND jq.added_by IS DISTINCT FROM auth.uid()
-      AND NOT EXISTS (
-        SELECT 1
-        FROM jsonb_to_recordset(COALESCE(p_qualifications, '[]'::jsonb)) AS q(id uuid, keep boolean)
-        WHERE q.id = jq.id AND q.keep IS TRUE
-      )
+    JOIN jsonb_to_recordset(COALESCE(p_qualifications, '[]'::jsonb)) AS q(id uuid)
+      ON q.id = jq.id
+    WHERE NOT public.added_by_me(jq)
   ) THEN
     RAISE EXCEPTION 'Only the person who added a qualification, or a site admin, can change or remove it';
   END IF;
@@ -146,18 +161,16 @@ BEGIN
     date_obtained date,
     expiration_date date,
     is_active boolean,
-    status text,
-    keep boolean
+    status text
   )
   WHERE q.id IS NOT NULL
-    AND q.keep IS NOT TRUE
     AND jq.id = q.id
     AND jq.person_id = p_person_id
-    AND (v_site_admin OR jq.added_by = auth.uid());
+    AND (v_site_admin OR public.added_by_me(jq));
 
   DELETE FROM public.judge_qualifications AS jq
   WHERE jq.person_id = p_person_id
-    AND (v_site_admin OR jq.added_by = auth.uid())
+    AND (v_site_admin OR public.added_by_me(jq))
     AND NOT EXISTS (
       SELECT 1
       FROM jsonb_to_recordset(COALESCE(p_qualifications, '[]'::jsonb)) AS q(id uuid)
@@ -206,9 +219,4 @@ REVOKE EXECUTE ON FUNCTION public.replace_judge_qualifications(uuid, jsonb) FROM
 GRANT EXECUTE ON FUNCTION public.replace_judge_qualifications(uuid, jsonb) TO authenticated;
 
 COMMENT ON FUNCTION public.replace_judge_qualifications(uuid, jsonb) IS
-  'Saves a person''s judge qualification list: updates rows by id (form-owned columns only), inserts rows without an id, deletes rows absent from the payload. A row sent with "keep": true is not touched. Secretaries and site admins only; a secretary must keep every row they did not add (MYK9-354, MYK9-2393, MYK9-3763).';
-
--- MYK9-2883: every column naming a person or sign-in has a merge rule. The right to change a
--- row belongs to the sign-in that added it, so a person merge leaves it alone.
-INSERT INTO private.person_merge_column_map (table_name, column_name, refers_to, rule, note) VALUES
-  ('judge_qualifications', 'added_by', 'sign_in', 'stays', 'who added it (MYK9-3763)');
+  'Saves a person''s judge qualification list: updates rows by id (form-owned columns only), inserts rows without an id, deletes rows absent from the payload. Secretaries and site admins only. For a secretary it updates and deletes only rows they added: others are left alone, and naming one is refused (MYK9-354, MYK9-2393, MYK9-3763).';

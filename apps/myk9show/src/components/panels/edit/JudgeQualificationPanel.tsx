@@ -52,16 +52,11 @@ export const JudgeQualificationPanel: React.FC<JudgeQualificationPanelProps> = (
   const listLoaded = readState === 'ready';
 
   // MYK9-3763: a secretary changes or removes only what they added; a site admin, anything.
-  // The server refuses the rest; this keeps those rows read-only and sent back as "keep".
+  // The server enforces it; this keeps the other rows read-only and out of the save.
   const lockedIds = useMemo(() => {
     if (hasRole(UserRole.SITE_ADMIN)) return new Set<string>();
-    return new Set(
-      dbQualifications
-        // undefined: the database has no such column yet, so nothing to enforce.
-        .filter(q => q.added_by !== undefined && q.added_by !== currentUser?.id)
-        .map(q => q.id)
-    );
-  }, [dbQualifications, hasRole, currentUser?.id]);
+    return new Set(dbQualifications.filter(q => q.added_by_me === false).map(q => q.id));
+  }, [dbQualifications, hasRole]);
 
   // Map DB-shaped data to UI-shaped data for form editing.
   const fetchedQualifications = useMemo(
@@ -148,11 +143,9 @@ export const JudgeQualificationPanel: React.FC<JudgeQualificationPanelProps> = (
 
       await replaceJudgeQualifications(
         userId,
-        qualifications.map(qual =>
-          qual.id && lockedIds.has(qual.id)
-            ? { id: qual.id, person_id: userId, keep: true as const }
-            : mapUiToDbQualification(qual, userId)
-        )
+        qualifications
+          .filter(qual => !qual.id || !lockedIds.has(qual.id))
+          .map(qual => mapUiToDbQualification(qual, userId))
       );
 
       // Invalidate caches so the store and queries pick up the new data

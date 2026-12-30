@@ -55,24 +55,14 @@ INSERT INTO public.judge_qualifications (
 VALUES (
   '00000000-0000-0000-0000-000000354001', 'MYK9-354', 'Initial', ARRAY['Scent Work'], 'INITIAL-354'
 );
--- Stands in for another account committing a row while a save is running: on request, the
--- save's UPDATE inserts one as the site admin. Rolled back with everything else.
-CREATE FUNCTION public.myk9_3763_concurrent_add() RETURNS trigger LANGUAGE plpgsql AS $f$
-DECLARE
-  caller text := current_setting('request.jwt.claim.sub', true);
+-- Who added a row is not readable by a signed-in account.
+DO $$
 BEGIN
-  IF current_setting('myk9.concurrent_add', true) = 'on' THEN
-    PERFORM set_config('myk9.concurrent_add', 'off', true);
-    PERFORM set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000354103', true);
-    INSERT INTO public.judge_qualifications (person_id, organization, qualification_level)
-    VALUES (NEW.person_id, 'MYK9-354C', 'Concurrent');
-    PERFORM set_config('request.jwt.claim.sub', caller, true);
+  IF has_table_privilege('authenticated', 'private.judge_qualification_authors', 'SELECT') THEN
+    RAISE EXCEPTION 'FAIL authorship is readable by authenticated';
   END IF;
-  RETURN NEW;
 END;
-$f$;
-CREATE TRIGGER myk9_3763_concurrent_add AFTER UPDATE ON public.judge_qualifications
-  FOR EACH ROW EXECUTE FUNCTION public.myk9_3763_concurrent_add();
+$$;
 
 SET LOCAL ROLE authenticated;
 
@@ -88,7 +78,6 @@ DECLARE
   ordinary_denied boolean := false;
   refused boolean;
   initial_id uuid;
-  concurrent_id uuid;
   attempted_qualifications jsonb;
   direct_delete_count integer;
   qualification_count integer;
@@ -154,34 +143,26 @@ BEGIN
     RAISE EXCEPTION 'FAIL secretary deleted qualifications directly: % rows', direct_delete_count;
   END IF;
 
-  -- MYK9-3763: the seeded row was not added by this secretary. Neither path may
-  -- change or remove it: clearing, leaving it out, editing it, or a direct UPDATE.
+  -- MYK9-3763: the seeded row was not added by this secretary. No path may change or
+  -- remove it, and saving a list that leaves it out does not remove it.
   SELECT id INTO initial_id
   FROM public.judge_qualifications
   WHERE person_id = target_person_id AND judge_number = 'INITIAL-354';
 
-  FOR attempted_qualifications IN
-    SELECT payload FROM (VALUES
-      ('[]'::jsonb),
-      (secretary_qualifications),
-      (jsonb_build_array(jsonb_build_object(
-        'id', initial_id, 'person_id', target_person_id, 'organization', 'MYK9-354',
-        'qualification_level', 'Forged', 'judge_number', 'FORGED-354')))
-    ) AS attempts(payload)
-  LOOP
-    refused := false;
-    BEGIN
-      PERFORM public.replace_judge_qualifications(target_person_id, attempted_qualifications);
-    EXCEPTION WHEN OTHERS THEN
-      IF SQLERRM NOT LIKE 'Only the person who added%' THEN
-        RAISE EXCEPTION 'FAIL secretary raised unexpected error: %', SQLERRM;
-      END IF;
-      refused := true;
-    END;
-    IF NOT refused THEN
-      RAISE EXCEPTION 'FAIL secretary changed a qualification they did not add: %', attempted_qualifications;
+  refused := false;
+  BEGIN
+    PERFORM public.replace_judge_qualifications(target_person_id, jsonb_build_array(
+      jsonb_build_object('id', initial_id, 'person_id', target_person_id,
+        'organization', 'MYK9-354', 'qualification_level', 'Forged', 'judge_number', 'FORGED-354')));
+  EXCEPTION WHEN OTHERS THEN
+    IF SQLERRM NOT LIKE 'Only the person who added%' THEN
+      RAISE EXCEPTION 'FAIL secretary raised unexpected error: %', SQLERRM;
     END IF;
-  END LOOP;
+    refused := true;
+  END;
+  IF NOT refused THEN
+    RAISE EXCEPTION 'FAIL secretary edit of a row they did not add was accepted';
+  END IF;
 
   UPDATE public.judge_qualifications SET judge_number = 'FORGED-354' WHERE id = initial_id;
   GET DIAGNOSTICS direct_delete_count = ROW_COUNT;
@@ -189,99 +170,35 @@ BEGIN
     RAISE EXCEPTION 'FAIL secretary updated directly a qualification they did not add';
   END IF;
 
-  -- One "keep" entry does not cover a second entry for the same row.
-  refused := false;
-  BEGIN
-    PERFORM public.replace_judge_qualifications(target_person_id, jsonb_build_array(
-      jsonb_build_object('id', initial_id, 'person_id', target_person_id, 'keep', true),
-      jsonb_build_object('id', initial_id, 'person_id', target_person_id,
-        'organization', 'MYK9-354', 'qualification_level', 'Forged')));
-  EXCEPTION WHEN OTHERS THEN
-    IF SQLERRM <> 'Qualification id is listed more than once' THEN
-      RAISE EXCEPTION 'FAIL duplicate id raised unexpected error: %', SQLERRM;
-    END IF;
-    refused := true;
-  END;
-  IF NOT refused OR NOT EXISTS (
-    SELECT 1 FROM public.judge_qualifications
-    WHERE id = initial_id AND qualification_level = 'Initial'
-  ) THEN
-    RAISE EXCEPTION 'FAIL duplicate id changed a row the secretary did not add';
-  END IF;
-
-  -- Adding beside it works, and "keep" leaves it exactly as it was.
-  PERFORM public.replace_judge_qualifications(
-    target_person_id,
-    secretary_qualifications || jsonb_build_array(jsonb_build_object(
-      'id', initial_id, 'person_id', target_person_id, 'keep', true))
-  );
+  PERFORM public.replace_judge_qualifications(target_person_id, secretary_qualifications);
   SELECT count(*) INTO qualification_count
-  FROM public.judge_qualifications
-  WHERE person_id = target_person_id
-    AND ((id = initial_id AND judge_number = 'INITIAL-354' AND qualification_level = 'Initial'
-          AND added_by IS NULL)
-      OR (judge_number = 'SECRETARY-354' AND added_by = secretary_auth_id));
+  FROM public.judge_qualifications AS jq
+  WHERE jq.person_id = target_person_id
+    AND ((jq.id = initial_id AND jq.judge_number = 'INITIAL-354'
+          AND jq.qualification_level = 'Initial' AND NOT public.added_by_me(jq))
+      OR (jq.judge_number = 'SECRETARY-354' AND public.added_by_me(jq)));
   IF qualification_count <> 2 THEN
-    RAISE EXCEPTION 'FAIL secretary add beside a kept row did not leave exactly the two rows';
+    RAISE EXCEPTION 'FAIL secretary save did not add one row beside the untouched one';
   END IF;
 
-  -- Their own row they may change (not its author) and remove.
-  UPDATE public.judge_qualifications
-     SET qualification_level = 'Corrected', added_by = ordinary_auth_id
-   WHERE person_id = target_person_id AND added_by = secretary_auth_id;
+  -- Their own row they may change and remove; removing everything leaves the other row.
+  UPDATE public.judge_qualifications AS jq
+     SET qualification_level = 'Corrected'
+   WHERE jq.person_id = target_person_id AND public.added_by_me(jq);
   GET DIAGNOSTICS direct_delete_count = ROW_COUNT;
-  IF direct_delete_count <> 1 OR NOT EXISTS (
-    SELECT 1 FROM public.judge_qualifications
-    WHERE person_id = target_person_id AND qualification_level = 'Corrected'
-      AND added_by = secretary_auth_id
-  ) THEN
-    RAISE EXCEPTION 'FAIL secretary could not correct their own qualification, or changed its author';
+  IF direct_delete_count <> 1 THEN
+    RAISE EXCEPTION 'FAIL secretary could not correct their own qualification';
   END IF;
 
-  -- A row another account adds during the save (after the check) is not deleted by it.
-  PERFORM set_config('myk9.concurrent_add', 'on', true);
-  PERFORM public.replace_judge_qualifications(
-    target_person_id,
-    (SELECT jsonb_agg(CASE WHEN jq.id = initial_id
-        THEN jsonb_build_object('id', jq.id, 'person_id', jq.person_id, 'keep', true)
-        ELSE to_jsonb(jq) END)
-     FROM public.judge_qualifications AS jq WHERE jq.person_id = target_person_id)
-  );
-  IF NOT EXISTS (
-    SELECT 1 FROM public.judge_qualifications
-    WHERE person_id = target_person_id AND organization = 'MYK9-354C'
-      AND added_by = admin_auth_id
-  ) THEN
-    RAISE EXCEPTION 'FAIL a save deleted a row another account added while it ran';
-  END IF;
-  SELECT id INTO concurrent_id FROM public.judge_qualifications
-  WHERE person_id = target_person_id AND organization = 'MYK9-354C';
-
-  PERFORM public.replace_judge_qualifications(
-    target_person_id,
-    jsonb_build_array(
-      jsonb_build_object('id', initial_id, 'person_id', target_person_id, 'keep', true),
-      jsonb_build_object('id', concurrent_id, 'person_id', target_person_id, 'keep', true))
-  );
+  PERFORM public.replace_judge_qualifications(target_person_id, '[]'::jsonb);
   SELECT count(*) INTO qualification_count
   FROM public.judge_qualifications
-  WHERE person_id = target_person_id AND id = initial_id;
-  IF qualification_count <> 1 OR EXISTS (
+  WHERE person_id = target_person_id;
+  IF qualification_count <> 1 OR NOT EXISTS (
     SELECT 1 FROM public.judge_qualifications
-    WHERE person_id = target_person_id AND added_by = secretary_auth_id
+    WHERE id = initial_id AND judge_number = 'INITIAL-354'
   ) THEN
-    RAISE EXCEPTION 'FAIL secretary RPC could not remove their own qualification';
-  END IF;
-
-  -- A direct insert cannot claim another author.
-  INSERT INTO public.judge_qualifications (person_id, organization, qualification_level, added_by)
-  VALUES (target_person_id, 'MYK9-354B', 'Initial', ordinary_auth_id);
-  IF NOT EXISTS (
-    SELECT 1 FROM public.judge_qualifications
-    WHERE person_id = target_person_id AND organization = 'MYK9-354B'
-      AND added_by = secretary_auth_id
-  ) THEN
-    RAISE EXCEPTION 'FAIL direct insert did not record the caller as author';
+    RAISE EXCEPTION 'FAIL clearing did not remove exactly the secretary''s own row';
   END IF;
 
   DELETE FROM public.judge_qualifications WHERE person_id = target_person_id;

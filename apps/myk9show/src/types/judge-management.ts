@@ -21,8 +21,8 @@ export interface JudgeQualification {
   suspension_date?: string;
   suspension_reason?: string;
   notes?: string | undefined;
-  /** auth.users id of whoever added the row (MYK9-3763). */
-  added_by?: string | null;
+  /** Computed by the database: the signed-in account added this row (MYK9-3763). */
+  added_by_me?: boolean;
   created_at: string;
   updated_at: string;
 }
@@ -82,13 +82,6 @@ export interface CreateJudgeQualificationData {
 }
 
 /** One row of the panel's whole-list save (`replace_judge_qualifications`), not a table insert. */
-/** A row the caller may not change: sent only so the save leaves it as it is (MYK9-3763). */
-export interface KeptJudgeQualification {
-  id: string;
-  person_id: string;
-  keep: true;
-}
-
 export interface ReplaceJudgeQualificationData extends CreateJudgeQualificationData {
   /** Present for an existing row so a save updates it in place (MYK9-2393). */
   id?: string;

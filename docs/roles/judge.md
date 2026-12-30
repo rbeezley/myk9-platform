@@ -58,10 +58,10 @@ rule have no recorded author, so only a site admin may change them.
 A judge still sets the judge number on their own existing rows through
 `set_my_judge_numbers` (MYK9-970).
 
-`added_by` is set by a trigger and no client can choose or change it.
-`replace_judge_qualifications` takes the whole list; a row sent as
-`{ id, person_id, keep: true }` is left untouched, and a secretary must send
-every row they did not add that way, or the save is refused.
+Who added a row is kept in a private table that no signed-in account can read;
+a client asks only `added_by_me`. `replace_judge_qualifications` updates and
+removes only the rows a secretary added: any other row stays as it is, and a
+save that names one is refused.
 
 Sources: the
 [rule's migration](../../supabase/migrations/20261230003700_myk9_3763_judge_qualification_ownership.sql)

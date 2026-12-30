@@ -26,7 +26,7 @@ const state = vi.hoisted(() => ({
       is_active: false,
       suspension_date: '2026-01-05',
       suspension_reason: 'Dues',
-      added_by: 'secretary-1',
+      added_by_me: true,
     },
   ] as never[],
   others: [
@@ -39,7 +39,7 @@ const state = vi.hoisted(() => ({
       judge_number: 'J-9',
       date_obtained: null,
       is_active: true,
-      added_by: null,
+      added_by_me: false,
     },
   ] as never[],
 }));
@@ -124,7 +124,7 @@ describe('JudgeQualificationPanel: the form waits for the list', () => {
     ]);
   });
 
-  it('keeps a row someone else added read-only and sends it back as keep (MYK9-3763)', async () => {
+  it('keeps a row someone else added read-only and leaves it out of the save (MYK9-3763)', async () => {
     state.query = { data: state.others, hasList: true, isError: false, fetchStatus: 'idle' };
     state.replace.mockResolvedValue(undefined);
     const { user } = renderPanel();
@@ -134,7 +134,6 @@ describe('JudgeQualificationPanel: the form waits for the list', () => {
     await user.click(screen.getByRole('button', { name: /Save Changes/ }));
 
     expect(state.replace).toHaveBeenCalledWith('p1', [
-      { id: 'q-9', person_id: 'p1', keep: true },
       expect.not.objectContaining({ id: expect.anything() }),
     ]);
   });

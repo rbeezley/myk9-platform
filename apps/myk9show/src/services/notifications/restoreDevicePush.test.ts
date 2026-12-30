@@ -15,7 +15,10 @@ const push = vi.hoisted(() => ({
   unsubscribeFromPush: vi.fn(),
 }));
 const toast = vi.hoisted(() => ({ warning: vi.fn(), dismissById: vi.fn() }));
-const store = vi.hoisted(() => ({ updatePreferences: vi.fn() }));
+const store = vi.hoisted(() => ({
+  updatePreferences: vi.fn(),
+  preferences: { pushEnabled: true },
+}));
 const rpc = vi.hoisted(() => vi.fn());
 
 vi.mock('@myk9/notifications', async importOriginal => ({
@@ -231,6 +234,8 @@ describe('restoreDevicePush', () => {
 
     expect(push.subscribeToPush).not.toHaveBeenCalled();
     expect(toast.warning).not.toHaveBeenCalled();
+    // MYK9-3817: so a later sign-out does not say alerts are about to stop.
+    expect(store.updatePreferences).toHaveBeenCalledWith({ pushEnabled: false });
   });
 
   it('says once that notifications are blocked, then stops', async () => {

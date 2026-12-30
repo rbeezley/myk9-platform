@@ -13,12 +13,15 @@ vi.mock('@myk9/notifications', async importOriginal => ({
 }));
 vi.mock('@/services/database/supabaseClient', () => ({ supabase: { from: rows.from } }));
 
+import { useNotificationStore } from '@/store/notificationStore';
 import { deriveDefaultAuthStorageKey } from '@/services/database/persistedAuthUserId';
 import {
   PUSH_RELEASE_STEP_TIMEOUT_MS,
   deleteDevicePushRow,
   dropSignedOutDevicePush,
+  isDevicePushOn,
 } from './releaseDevicePush';
+import { readRingAlertsOff } from './ringAlertsOffNotice';
 
 const ENDPOINT = 'https://push.example.test/this-device';
 
@@ -34,6 +37,7 @@ const notice = { close: vi.fn() };
 describe('releaseDevicePush', () => {
   beforeEach(() => {
     localStorage.clear();
+    useNotificationStore.getState().updatePreferences({ pushEnabled: true });
     notice.close.mockReset();
     vi.stubGlobal('navigator', {
       serviceWorker: {
@@ -50,6 +54,42 @@ describe('releaseDevicePush', () => {
     });
     push.unsubscribeFromPush.mockReset().mockResolvedValue(true);
     return () => vi.unstubAllGlobals();
+  });
+
+  it('records an expired sign-in when alerts were on (MYK9-3817)', async () => {
+    await dropSignedOutDevicePush();
+    expect(readRingAlertsOff()).toBe('ended');
+  });
+
+  it('leaves a sign-out the person chose as theirs', async () => {
+    await deleteDevicePushRow();
+    await dropSignedOutDevicePush();
+    expect(readRingAlertsOff()).toBe('tell');
+  });
+
+  it('records nothing when alerts were off', async () => {
+    push.lookupExistingSubscription.mockResolvedValue({ status: 'none' });
+    await deleteDevicePushRow();
+    await dropSignedOutDevicePush();
+    expect(readRingAlertsOff()).toBeNull();
+  });
+
+  it('says nothing when a subscription is left but alerts were off (MYK9-3817)', async () => {
+    useNotificationStore.getState().updatePreferences({ pushEnabled: false });
+    await expect(isDevicePushOn()).resolves.toBe(false);
+    await deleteDevicePushRow();
+    await dropSignedOutDevicePush();
+    expect(readRingAlertsOff()).toBeNull();
+    expect(push.unsubscribeFromPush).toHaveBeenCalled();
+  });
+
+  it('reads the setting another tab just saved, not this tab’s copy (MYK9-3817)', async () => {
+    useNotificationStore.getState().updatePreferences({ pushEnabled: false });
+    localStorage.setItem(
+      'myk9-notification-preferences',
+      JSON.stringify({ state: { preferences: { pushEnabled: true } } })
+    );
+    await expect(isDevicePushOn()).resolves.toBe(true);
   });
 
   it('finishes when the row delete never answers', async () => {

@@ -13,6 +13,10 @@ import {
   unsentTotal,
   type SignOutWarningContext,
 } from '@/components/layout/signOutGuard';
+import {
+  markRingAlertsTold,
+  ringAlertsWillStopText,
+} from '@/services/notifications/ringAlertsOffNotice';
 
 interface SignOutWarningDialogProps {
   /** Null renders nothing — the dialog only exists while a guarded sign-out is pending. */
@@ -29,7 +33,7 @@ interface SignOutWarningDialogProps {
 export function SignOutWarningDialog({ context, onCancel, onConfirm }: SignOutWarningDialogProps) {
   if (!context) return null;
 
-  const { mode, unsent } = context;
+  const { mode, unsent, alertsOn } = context;
   const isOffline = mode === 'offline';
   const unsentLabel = unsent !== null && unsentTotal(unsent) > 0 ? unsentPhrase(unsent) : null;
   const title = unsentLabel
@@ -50,6 +54,7 @@ export function SignOutWarningDialog({ context, onCancel, onConfirm }: SignOutWa
       : mode === 'staff-online'
         ? 'If you lose internet at the show site, you cannot sign back in until it returns. Stay signed in unless this is a shared device.'
         : null,
+    alertsOn ? ringAlertsWillStopText() : null,
   ].filter((line): line is string => line !== null);
 
   return (
@@ -63,7 +68,10 @@ export function SignOutWarningDialog({ context, onCancel, onConfirm }: SignOutWa
           <AlertDialogCancel onClick={onCancel}>Stay signed in</AlertDialogCancel>
           <AlertDialogAction
             className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-            onClick={onConfirm}
+            onClick={() => {
+              if (alertsOn) markRingAlertsTold();
+              onConfirm();
+            }}
           >
             Sign out anyway
           </AlertDialogAction>

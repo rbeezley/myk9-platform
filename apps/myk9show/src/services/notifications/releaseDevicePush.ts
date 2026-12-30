@@ -14,6 +14,7 @@ import {
 import { deriveDefaultAuthStorageKey } from '@/services/database/persistedAuthUserId';
 import { supabase } from '@/services/database/supabaseClient';
 import { useNotificationStore } from '@/store/notificationStore';
+import { noteRingAlertsEnded, noteRingAlertsSignOut } from './ringAlertsOffNotice';
 
 /** Sign-out must not hang on a dead network or a stuck push service. */
 export const PUSH_RELEASE_STEP_TIMEOUT_MS = 3_000;
@@ -48,7 +49,7 @@ async function deviceEndpoint(): Promise<string | undefined> {
  * it cannot refresh), and so does unreadable storage: a doubt never switches off
  * a signed-in user's alerts.
  */
-function hasStoredAccount(): boolean {
+export function hasStoredAccount(): boolean {
   try {
     const key = deriveDefaultAuthStorageKey(import.meta.env.VITE_SUPABASE_URL || '');
     const raw = window.localStorage.getItem(key);
@@ -60,10 +61,35 @@ function hasStoredAccount(): boolean {
   }
 }
 
+/**
+ * MYK9-3817: a subscription can outlive alerts that are off (claim failed, or
+ * switched off for the account), so the switch's own setting is asked too.
+ */
+function alertsSwitchedOn(): boolean {
+  try {
+    // Read from storage: another open tab may have switched alerts since this one loaded.
+    const saved = JSON.parse(
+      window.localStorage.getItem('myk9-notification-preferences') ?? 'null'
+    );
+    const value: unknown = saved?.state?.preferences?.pushEnabled;
+    if (typeof value === 'boolean') return value;
+  } catch {
+    // Unreadable storage: this tab's copy is the best there is.
+  }
+  return useNotificationStore.getState().preferences.pushEnabled;
+}
+
+/** Whether ring alerts can reach this device now. Never throws. */
+export async function isDevicePushOn(): Promise<boolean> {
+  return alertsSwitchedOn() && !!(await deviceEndpoint());
+}
+
 /** Call before the sign-out, while the session can still delete the row. Never throws. */
 export async function deleteDevicePushRow(): Promise<void> {
   const endpoint = await deviceEndpoint();
   if (!endpoint) return;
+  // MYK9-3817: recorded before the session goes, so it is not read as an expired one.
+  if (alertsSwitchedOn()) noteRingAlertsSignOut();
   await bounded(() => supabase.from('push_subscriptions').delete().eq('endpoint', endpoint));
 }
 
@@ -82,6 +108,7 @@ async function releaseBrowserPush(): Promise<void> {
   if (!(await deviceEndpoint())) return;
   // Asked again: someone may have signed in while the browser was answering.
   if (hasStoredAccount()) return;
+  if (alertsSwitchedOn()) noteRingAlertsEnded();
   await bounded(unsubscribeFromPush);
   // Again: a push can land while the browser is still subscribed.
   if (!hasStoredAccount()) await closeShownNotices();

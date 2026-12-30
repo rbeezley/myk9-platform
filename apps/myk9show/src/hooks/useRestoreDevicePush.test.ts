@@ -4,12 +4,14 @@ import { renderHook, waitFor } from '@testing-library/react';
 const auth = vi.hoisted(() => ({ user: null as { id: string; is_anonymous?: boolean } | null }));
 const restore = vi.hoisted(() => vi.fn());
 const dismiss = vi.hoisted(() => vi.fn());
+const dismissById = vi.hoisted(() => vi.fn());
 
 const navigate = vi.hoisted(() => vi.fn());
 vi.mock('react-router-dom', async importOriginal => ({
   ...(await importOriginal<typeof import('react-router-dom')>()),
   useNavigate: () => navigate,
 }));
+vi.mock('@/lib/notifications', () => ({ notifications: { dismissById } }));
 vi.mock('@/hooks/useAuthContext', () => ({ useAuthContext: () => auth }));
 vi.mock('@/services/notifications/restoreDevicePush', () => ({
   restoreDevicePush: restore,
@@ -39,6 +41,13 @@ describe('useRestoreDevicePush', () => {
     rerender();
 
     expect(dismiss).toHaveBeenCalled();
+  });
+
+  it('takes down the "alerts will stop" message once they sign in (MYK9-3817)', () => {
+    auth.user = { id: 'user-a' };
+    renderHook(() => useRestoreDevicePush());
+
+    expect(dismissById).toHaveBeenCalledWith('ring-alerts-stopped');
   });
 
   it('skips a ringside passcode session', () => {

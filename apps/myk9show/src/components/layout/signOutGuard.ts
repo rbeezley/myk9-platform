@@ -28,6 +28,8 @@ export interface SignOutUnsent {
 export interface SignOutWarningContext {
   mode: Exclude<SignOutGuardMode, 'none'>;
   unsent: SignOutUnsent | null;
+  /** MYK9-3817: ring alerts are on for this device, so signing out stops them. */
+  alertsOn?: boolean;
 }
 
 /** Roles whose holders plausibly run a device at a connectivity-poor venue. */

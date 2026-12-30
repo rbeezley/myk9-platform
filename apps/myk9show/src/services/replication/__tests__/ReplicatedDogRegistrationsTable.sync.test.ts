@@ -11,6 +11,7 @@ import {
   registrationToDbRow,
   rowToRegistration,
 } from '../dogRegistrationRows';
+import { getTableOwnership } from '../scopeAccountStamp';
 import { installRegistrationsServer, newServer, serverRow } from './dogRegistrationFixtures';
 
 vi.mock('@myk9/core', () => ({
@@ -122,6 +123,45 @@ describe('registrations changes pass', () => {
     } finally {
       configureConflictSurfacing(false);
     }
+  });
+});
+
+// MYK9-3762: the rows survive sign-out, so the copy remembers who downloaded it.
+describe('registrations account stamp', () => {
+  const signIn = (userId: string) =>
+    vi.spyOn(table, 'getCurrentAuthUserId').mockResolvedValue(userId);
+  const serve = () => {
+    const server = newServer({ changePages: [[serverRow()]], idPages: [[{ id: 'reg-1' }]] });
+    installRegistrationsServer(server);
+    return server;
+  };
+  const since = (server: ReturnType<typeof serve>) =>
+    server.calls.find(c => c.method === 'gt')?.args[1];
+
+  it('re-downloads everything for another account, then stamps it', async () => {
+    signIn('exhibitor');
+    serve();
+    await table.sync();
+    expect(await getTableOwnership(table)).toBe('owned');
+
+    signIn('secretary');
+    expect(await getTableOwnership(table)).toBe('foreign');
+    const server = serve();
+    await table.sync();
+
+    expect(since(server)).toBe(new Date(0).toISOString());
+    expect(await getTableOwnership(table)).toBe('owned');
+  });
+
+  it('stays incremental for the same account', async () => {
+    signIn('secretary');
+    serve();
+    await table.sync();
+    const server = serve();
+
+    await table.sync();
+
+    expect(since(server)).not.toBe(new Date(0).toISOString());
   });
 });
 

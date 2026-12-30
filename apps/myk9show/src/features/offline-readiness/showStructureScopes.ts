@@ -7,6 +7,7 @@ import {
   replicatedTrialsTable,
 } from '@/services/replication';
 import { readJudgeAssignmentsOrThrow } from '@/services/database/judges/assignmentReads';
+import { getTableOwnership } from '@/services/replication/scopeAccountStamp';
 import type { ScopeReadiness } from './computeOfflineReadiness';
 
 export interface ScopedMeta {
@@ -107,17 +108,18 @@ export function isWholeTableHydrated(
 /**
  * Every dog registration this account can read is on this device (MYK9-3762):
  * the paper scoresheet refuses a class offline when it cannot prove a breed.
- * A failed device read is not hydrated. The watermark is the newest row's edit
+ * Another account's copy does not count. A failed device read is not hydrated. The watermark is the newest row's edit
  * time, not when it was saved, so it never dates the badge.
  */
 export async function readDogRegistrationsScope(): Promise<ScopeReadiness> {
-  const [meta, rows] = await Promise.all([
+  const [meta, rows, ownership] = await Promise.all([
     replicatedDogRegistrationsTable.getSyncMetadata() as Promise<ScopedMeta | null>,
     replicatedDogRegistrationsTable.getAllOrThrow().catch(() => null),
+    getTableOwnership(replicatedDogRegistrationsTable),
   ]);
   return {
     label: 'dog registrations',
-    hydrated: isWholeTableHydrated(meta, rows),
+    hydrated: ownership === 'owned' && isWholeTableHydrated(meta, rows),
     lastSyncAt: null,
   };
 }

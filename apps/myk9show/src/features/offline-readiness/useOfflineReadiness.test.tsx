@@ -47,7 +47,11 @@ const { tables, rbacCache, syncSpy, refreshSpy, authState, replicationState } = 
       rows: [] as Array<{ id: string }>,
       pendingDeleteIds: new Set<string>(),
     },
-    registrations: { meta: null as unknown, rows: [] as Array<{ id: string }> },
+    registrations: {
+      meta: null as unknown,
+      rows: [] as Array<{ id: string }>,
+      stampedBy: 'user-1',
+    },
     shows: { row: null as { id: string; clubId?: string } | null },
     judgeAssignments: {
       rows: [] as Array<{ id: string }>,
@@ -107,7 +111,15 @@ vi.mock('@/services/replication', () => ({
   },
   replicatedDogRegistrationsTable: {
     sync: vi.fn(async () => ({ success: true })),
-    getSyncMetadata: vi.fn(async () => tables.registrations.meta),
+    getSyncMetadata: vi.fn(async () =>
+      tables.registrations.meta
+        ? {
+            ...(tables.registrations.meta as object),
+            syncedByAuthUserId: tables.registrations.stampedBy,
+          }
+        : null
+    ),
+    getCurrentAuthUserId: vi.fn(async () => 'user-1'),
     getAllOrThrow: vi.fn(async () => tables.registrations.rows),
   },
   replicatedShowsTable: {
@@ -222,6 +234,7 @@ describe('useOfflineReadiness', () => {
     tables.shows.row = null;
     tables.registrations.meta = null;
     tables.registrations.rows = [];
+    tables.registrations.stampedBy = 'user-1';
     tables.judgeAssignments.rows = [];
     tables.judgeAssignments.meta = null;
     tables.judgeAssignments.readFails = false;
@@ -255,6 +268,17 @@ describe('useOfflineReadiness', () => {
     primeAllSignals();
     tables.registrations.meta = saved;
     tables.registrations.rows = rows(count);
+
+    const { result } = renderHook(() => useOfflineReadiness('show-1'));
+
+    await waitFor(() => {
+      expect(result.current.readiness?.missing).toEqual(['dog registrations']);
+    });
+  });
+
+  it("is not ready on another account's dog registrations", async () => {
+    primeAllSignals();
+    tables.registrations.stampedBy = 'user-other';
 
     const { result } = renderHook(() => useOfflineReadiness('show-1'));
 

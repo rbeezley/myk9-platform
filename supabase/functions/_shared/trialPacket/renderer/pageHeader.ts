@@ -38,6 +38,8 @@ export function formatGeneratedAt(value: string): string {
       day: 'numeric',
       hour: 'numeric',
       minute: '2-digit',
+      // Two copies built in the same minute must still be told apart.
+      second: '2-digit',
       timeZoneName: 'short',
     })
     .replace(/\s/g, ' ');

@@ -1285,7 +1285,8 @@ describe('class page header and footer (MYK9-3820, MYK9-3822)', () => {
 
       expect(generated).toHaveLength(1);
       expect(generated[0]?.y).toBe(PAGE_FOOTER_Y_MM);
-      expect(generated[0]?.text).toMatch(/ · Page 1 of 1$/);
+      // To the second: a corrected copy built the same minute must not look like the old one.
+      expect(generated[0]?.text).toMatch(/ \d+:\d{2}:\d{2} [AP]M .* · Page 1 of 1$/);
     }
   );
 

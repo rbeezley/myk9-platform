@@ -40,7 +40,7 @@ describe('judge packet pages', () => {
         streams
           .map(shownText)
           .join(' | ')
-          .replace(/Generated .*? (?=Winter Trial)/g, 'Generated <stamp> ')
+          .replace(/Generated .*?(?= · Page)/g, 'Generated <stamp>')
       );
     }
     return { record, cancelled: packet.cancelledClassCount, empty: packet.emptyClassCount };

@@ -1,3 +1,4 @@
+import { classNameExtrasById } from '@/features/_shared/classLabel';
 import { isResultFinal } from '@myk9/core';
 import { mapDbEntryToReportEntry, resolveReportHandlerName } from '@/lib/reports/reportUtils';
 import { resolveClassSection } from '@/services/entryDisplay/entryDisplaySelectors';
@@ -222,6 +223,19 @@ export function mapReportTrialFields(
   };
 }
 
+function reportNameExtras(classes: DbClass[] | null | undefined): Map<string, string> {
+  return classNameExtrasById(
+    (classes ?? []).map(c => ({
+      id: c.id,
+      trialId: c.trial_id ?? '',
+      name: c.name,
+      element: c.element,
+      level: c.level,
+      section: resolveClassSection(c.section),
+    }))
+  );
+}
+
 function showLocationFact(show: Show): Pick<ReportProps, 'showLocation'> {
   const line = formatVenueAddress([show.venueName, show.city, show.state]);
   const showLocation = line || show.location;
@@ -247,12 +261,14 @@ export function buildTrialReportProps(input: {
       ? allShowTrials
       : allShowTrials.filter(trial => trial.id === scope.trialId);
 
+  const nameExtras = reportNameExtras(classes);
   const allClasses = (classes ?? []).map(c => ({
     id: c.id,
     trialId: c.trial_id ?? '',
     element: c.element ?? '',
     level: c.level ?? '',
     section: resolveClassSection(c.section),
+    nameExtra: nameExtras.get(c.id) ?? '',
     // Carried for High in Trial, which must not count a cancelled class as offered.
     status: c.status ?? null,
     judgeName: resolveClassJudgeName(c, show.assignedJudges ?? []),
@@ -403,12 +419,14 @@ export function buildShowReportProps({
       ),
     }));
 
+  const nameExtras = reportNameExtras(classes);
   const allClasses = filteredClasses.map(c => ({
     id: c.id,
     trialId: c.trial_id ?? '',
     element: c.element ?? '',
     level: c.level ?? '',
-    section: c.section ?? '',
+    section: resolveClassSection(c.section),
+    nameExtra: nameExtras.get(c.id) ?? '',
     status: c.status ?? null,
     judgeName: resolveClassJudgeName(c, show.assignedJudges ?? []),
     // The AKC marked catalog prints each class's maximum time (MYK9-1009).

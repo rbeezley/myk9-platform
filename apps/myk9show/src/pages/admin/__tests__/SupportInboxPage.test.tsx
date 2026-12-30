@@ -1,8 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { screen } from '@/test/utils/testUtils';
+import { screen, within } from '@/test/utils/testUtils';
 import { UrlProbe, readUrlParams } from '@/test/utils/UrlProbe';
 import { render } from '@/test/utils/testUtils';
 import SupportInboxPage from '../SupportInboxPage';
+import { SUPPORT_EMPTY_MESSAGES } from '../supportInboxViews';
 import type { SupportTicket } from '@/features/support/supportTickets';
 
 const mockMutate = vi.fn();
@@ -159,7 +160,7 @@ describe('SupportInboxPage', () => {
     hookState.tickets = [makeTicket({ isShowDayPriority: true })];
     render(<SupportInboxPage />, { initialRoute: '/admin/support?status=all&ticketId=ticket-1' });
 
-    for (const name of [/^Open$/, /^Waiting$/, /^Resolved$/]) {
+    for (const name of [/^Needs my reply$/, /^Waiting on their reply$/, /^Resolved$/]) {
       expect(screen.getByRole('button', { name })).toHaveClass('min-h-11');
     }
     expect(screen.getByRole('button', { name: /copy/i })).toHaveClass('min-h-11');
@@ -169,7 +170,7 @@ describe('SupportInboxPage', () => {
     expect(screen.getByText('Show day')).toHaveClass('text-xs');
   });
 
-  it('defaults to Open, counts every status, and says what it is showing', () => {
+  it('defaults to Needs my reply, counts every status, and says what it is showing', () => {
     hookState.tickets = [
       makeTicket({ id: 't-open-1' }),
       makeTicket({ id: 't-open-2', subject: 'Second open' }),
@@ -179,7 +180,7 @@ describe('SupportInboxPage', () => {
 
     render(<SupportInboxPage />, { initialRoute: '/admin/support' });
 
-    expect(viewPicker()).toHaveTextContent('Open (2)');
+    expect(viewPicker()).toHaveTextContent('Needs my reply (2)');
     expect(screen.getByText('Showing 2 of 4 tickets.')).toBeInTheDocument();
     expect(screen.getByText('Second open')).toBeInTheDocument();
     expect(screen.queryByText('Waiting one')).not.toBeInTheDocument();
@@ -195,13 +196,13 @@ describe('SupportInboxPage', () => {
     const { unmount } = render(<SupportInboxPage />, {
       initialRoute: '/admin/support?status=waiting',
     });
-    expect(viewPicker()).toHaveTextContent('Waiting (1)');
+    expect(viewPicker()).toHaveTextContent('Waiting on their reply (1)');
     expect(screen.getAllByText('Waiting one').length).toBeGreaterThan(0);
     expect(screen.queryByText('Open one')).not.toBeInTheDocument();
     unmount();
 
     render(<SupportInboxPage />, { initialRoute: '/admin/support?status=bogus' });
-    expect(viewPicker()).toHaveTextContent('Open (1)');
+    expect(viewPicker()).toHaveTextContent('Needs my reply (1)');
   });
 
   it('writes the picked view to the URL, drops the ticket, and keeps unrelated params', async () => {
@@ -218,7 +219,7 @@ describe('SupportInboxPage', () => {
     );
 
     await user.click(viewPicker());
-    await user.click(await screen.findByRole('option', { name: 'Waiting (1)' }));
+    await user.click(await screen.findByRole('option', { name: 'Waiting on their reply (1)' }));
 
     const params = readUrlParams(screen.getByTestId('url-search').textContent);
     expect(params.get('status')).toBe('waiting');
@@ -228,7 +229,7 @@ describe('SupportInboxPage', () => {
 
     // Back to the default view clears the param instead of writing status=open.
     await user.click(viewPicker());
-    await user.click(await screen.findByRole('option', { name: 'Open (1)' }));
+    await user.click(await screen.findByRole('option', { name: 'Needs my reply (1)' }));
     const back = readUrlParams(screen.getByTestId('url-search').textContent);
     expect(back.get('status')).toBeNull();
     expect(back.get('tab')).toBe('keep');
@@ -348,7 +349,7 @@ describe('SupportInboxPage', () => {
     expect(screen.queryByText(/^Showing/)).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Try again' })).toBeEnabled();
     expect(screen.queryByText('Ring gate is blocked')).not.toBeInTheDocument();
-    expect(screen.queryByText(/No all tickets/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(SUPPORT_EMPTY_MESSAGES.all)).not.toBeInTheDocument();
     expect(screen.queryByText('No ticket selected')).not.toBeInTheDocument();
     expect(screen.queryByText('Diagnostics')).not.toBeInTheDocument();
   });
@@ -364,7 +365,7 @@ describe('SupportInboxPage', () => {
         "We couldn't load support tickets. Ticket availability is unknown."
       );
       expect(screen.getByRole('button', { name: 'Try again' })).toBeEnabled();
-      expect(screen.queryByText(/No open tickets/i)).not.toBeInTheDocument();
+      expect(screen.queryByText(SUPPORT_EMPTY_MESSAGES.open)).not.toBeInTheDocument();
     }
   );
 
@@ -376,10 +377,10 @@ describe('SupportInboxPage', () => {
     render(<SupportInboxPage />, { initialRoute: '/admin/support' });
 
     expect(screen.getByRole('status')).toHaveTextContent('Loading support tickets');
-    expect(viewPicker()).toHaveTextContent('Open (—)');
+    expect(viewPicker()).toHaveTextContent('Needs my reply (—)');
     expect(screen.queryByText(/^Showing/)).not.toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-    expect(screen.queryByText(/No open tickets/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(SUPPORT_EMPTY_MESSAGES.open)).not.toBeInTheDocument();
     expect(screen.queryByText('No ticket selected')).not.toBeInTheDocument();
     expect(screen.queryByText('Ring gate is blocked')).not.toBeInTheDocument();
   });
@@ -418,8 +419,8 @@ describe('SupportInboxPage', () => {
     rerender(<SupportInboxPage />);
 
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-    expect(viewPicker()).toHaveTextContent('Open (0)');
-    expect(screen.getByText('No open tickets')).toBeInTheDocument();
+    expect(viewPicker()).toHaveTextContent('Needs my reply (0)');
+    expect(screen.getByText('No tickets need your reply')).toBeInTheDocument();
     expect(screen.getByText('No ticket selected')).toBeInTheDocument();
   });
 
@@ -431,5 +432,43 @@ describe('SupportInboxPage', () => {
     render(<SupportInboxPage />, { initialRoute: '/admin/support' });
 
     expect(screen.getByRole('button', { name: 'Trying again…' })).toBeDisabled();
+  });
+});
+
+describe('SupportInboxPage queue rows (MYK9-3744)', () => {
+  const question = (id: string, text: string) =>
+    makeTicket({
+      id,
+      subject: `Mock test · Closing question ${text}`,
+      isShowDayPriority: false,
+      diagnostics: { ...makeTicket().diagnostics, kind: 'mock-test' },
+    });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    hookState.isLoading = false;
+    hookState.error = null;
+    hookState.tickets = [question('ticket-1', '1'), question('ticket-2', '2')];
+  });
+
+  it('shows the part of a mock-test subject that differs, keeping the full name accessible', () => {
+    render(<SupportInboxPage />, { initialRoute: '/admin/support?ticketId=ticket-2' });
+
+    const row = screen.getByRole('button', { name: /Mock test ·\s*Closing question 2/ });
+    expect(row).toHaveAttribute('aria-current', 'true');
+    expect(within(row).getByText('Closing question 2')).toBeInTheDocument();
+    expect(within(row).getByText('Needs my reply')).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: /Mock test ·\s*Closing question 1/ })
+    ).not.toHaveAttribute('aria-current');
+  });
+
+  it('names who is waiting on whom on the status buttons and the empty queue', () => {
+    hookState.tickets = [makeTicket({ status: 'resolved' })];
+    render(<SupportInboxPage />, { initialRoute: '/admin/support?ticketId=ticket-1' });
+
+    expect(screen.getByText('No tickets need your reply')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Needs my reply' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Waiting on their reply' })).toBeInTheDocument();
   });
 });

@@ -1,5 +1,6 @@
 import { getTrialTimezone } from '@/features/registries';
 
+import { buildCockpitClassLabelResolver } from './secretaryCockpitClassLabel';
 import type { SecretaryCockpitPaperwork } from './secretaryCockpitTypes';
 import { orderTrials, trialLabelOf, type OrderableTrial } from './trialStanding';
 
@@ -27,10 +28,19 @@ export interface PaperworkClass {
   name?: string | null | undefined;
   element?: string | null | undefined;
   level?: string | null | undefined;
+  section?: string | null | undefined;
   judgeName?: string | null | undefined;
   /** The class status as stored: a cancelled class never prints, so it is not measured. */
   status?: string | null | undefined;
 }
+
+const toLabelledClass = (cls: PaperworkClass) => ({
+  trialId: cls.trialId ?? '',
+  name: cls.name ?? '',
+  element: cls.element ?? '',
+  level: cls.level ?? '',
+  section: cls.section ?? '',
+});
 
 export type PaperworkRows = ReadonlyMap<string, readonly SecretaryCockpitPaperwork[]>;
 
@@ -87,11 +97,6 @@ export const readOrderable = (trial: PaperworkTrial): OrderableTrial => ({
   name: trial.name,
 });
 
-export function classDisplayName(cls: PaperworkClass): string {
-  const composed = [cls.element, cls.level].filter(Boolean).join(' ');
-  return composed || cls.name || 'A class';
-}
-
 /**
  * Rolls the per-class paperwork map up to what the night before needs: the first trial's sheets and
  * the first day's labels. Later trials print after move-ups, so they are not measured. Unknown wins
@@ -122,6 +127,8 @@ export function rollUpFirstDayPaperwork(input: {
   const labelsChanged = new Set<string>();
   const judges = new Set<string>();
   const changedClasses = new Map<string, string>();
+  // The Show Desk schedule's own label, so the note names a class as the row below it does.
+  const classLabel = buildCockpitClassLabelResolver(input.classes.map(toLabelledClass));
   let labelDoorClassId: string | null = null;
   for (const classItem of input.classes) {
     if (!classItem.trialId || !firstDayTrials.has(classItem.trialId)) continue;
@@ -153,7 +160,7 @@ export function rollUpFirstDayPaperwork(input: {
       judges.add((classItem.judgeName ?? '').trim().toLowerCase());
       if (row.state === 'stale') {
         sheetsChanged += 1;
-        changedClasses.set(classItem.id, classDisplayName(classItem));
+        changedClasses.set(classItem.id, classLabel(toLabelledClass(classItem)));
       } else {
         sheetsNotPrinted += 1;
       }

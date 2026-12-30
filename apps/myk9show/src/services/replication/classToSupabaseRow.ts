@@ -42,7 +42,8 @@ export function classToSupabaseRow(cls: ReplicatedClass): Record<string, unknown
     max_entries: cls.maxEntries ?? null,
     allow_waitlist: cls.allowsWaitlist ?? null,
     max_dogs_per_handler: cls.maxDogsPerHandler ?? null,
-    level: cls.level ?? null,
+    // MYK9-3756: blank means no level (AKC Detective); the rule lookups match NULL, not ''.
+    level: cls.level || null,
     breed_restrictions: cls.breedRestrictions ?? null,
     age_min: cls.ageMin ?? null,
     age_max: cls.ageMax ?? null,

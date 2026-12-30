@@ -1,6 +1,7 @@
 import { renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { rollUpFirstDayPaperwork } from '@/features/show-map/cockpit/firstTrialPaperwork';
 import { useShowDeskData } from '../useShowDeskData';
 
 // MYK9-3254 (Codex round 8): sent results decide which classes still need closing out, so the
@@ -9,6 +10,8 @@ import { useShowDeskData } from '../useShowDeskData';
 const settled = { isSuccess: true, isRefetchError: false, fetchStatus: 'idle' };
 const harness = vi.hoisted(() => ({
   submissions: {} as Record<string, unknown>,
+  trials: [] as unknown[],
+  trialClasses: {} as Record<string, unknown[]>,
   online: true,
 }));
 
@@ -18,8 +21,8 @@ vi.mock('@/hooks/useFastShowDetails', () => ({
 }));
 vi.mock('../useShowDeskScheduleRead', () => ({
   useShowDeskScheduleRead: () => ({
-    trials: [],
-    trialClasses: [],
+    trials: harness.trials,
+    trialClasses: harness.trialClasses,
     hasConfirmedSnapshot: true,
     readFailed: false,
     readPending: false,
@@ -118,5 +121,34 @@ describe('useShowDeskData result submissions (MYK9-3254)', () => {
       readsStale: true,
       resultsHistoryUnread: true,
     });
+  });
+});
+
+describe('useShowDeskData class names (MYK9-3768)', () => {
+  it('keeps "Preliminary" through to the changed-since-printed note', () => {
+    const interior = { element: 'Interior', level: 'Advanced', section: '' };
+    harness.submissions = { data: [], isFetching: false, isError: false, ...settled };
+    harness.trials = [{ id: 't1', showId: 'show-1', trialDate: '2026-12-05' }];
+    harness.trialClasses = {
+      t1: [
+        { ...interior, id: 'plain', name: 'Interior Advanced' },
+        { ...interior, id: 'prelim', name: 'Interior Advanced Preliminary' },
+      ],
+    };
+    const { showClasses } = renderHook(() => useShowDeskData('show-1')).result.current;
+    harness.trials = [];
+    harness.trialClasses = {};
+
+    const stale = [{ reportId: 'check-in-sheet', state: 'stale' }];
+    const rolled = rollUpFirstDayPaperwork({
+      trials: [{ id: 't1', trialDate: '2026-12-05' }],
+      classes: showClasses,
+      byClassId: new Map(showClasses.map(cls => [cls.id, stale])) as never,
+      available: true,
+    });
+    expect(rolled.changedClasses.map(cls => cls.name)).toEqual([
+      'Interior Advanced',
+      'Interior Advanced Preliminary',
+    ]);
   });
 });

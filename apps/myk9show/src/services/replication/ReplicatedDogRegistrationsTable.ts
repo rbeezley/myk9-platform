@@ -30,6 +30,10 @@ import {
 } from '@myk9/replication';
 import { logger } from '@myk9/core';
 import { countRemoteRegistrations } from './registrationsRemoteCount';
+import {
+  beginRegistrationsDownload,
+  finishRegistrationsDownload,
+} from './registrationsAccountStamp';
 import { idScanEpoch, idScanKey, markIdScanCompleted, shouldRunIdScan } from './idScanCadence';
 import { getSyncErrorMessage, isAbortSyncError } from './syncErrorUtils';
 import { replicatedDogsTable } from './ReplicatedDogsTable';
@@ -161,6 +165,7 @@ export class ReplicatedDogRegistrationsTable extends ReplicatedTable<ReplicatedD
     const fence = this.deletionFence.open();
     const downloaded = new Set<string>();
     try {
+      const account = await beginRegistrationsDownload(this);
       const adapter: SyncReplicatedTableAdapter<DogRegistrationRow, ReplicatedDogRegistration> = {
         ...this.getRowRefetchAdapter(),
         getRemoteRowCount: countRemoteRegistrations,
@@ -183,10 +188,12 @@ export class ReplicatedDogRegistrationsTable extends ReplicatedTable<ReplicatedD
           ...(options?.signal ? { signal: options.signal } : {}),
           ...(options?.changeProbe ? { changeProbe: options.changeProbe } : {}),
           // MYK9-3411: a widened read (directory access opened) changes no timestamps.
-          ...(options?.forceFullSync ? { forceFullSync: true } : {}),
+          // MYK9-3762: so does another account's copy on a shared device.
+          ...(options?.forceFullSync || account.needsFullDownload ? { forceFullSync: true } : {}),
         }
       );
 
+      await finishRegistrationsDownload(this, account, result);
       if (!result.success && result.error && !isAbortSyncError(result.error)) {
         logger.error(`[${this.getTableName()}] Sync failed:`, result.error);
         return { ...result, error: getSyncErrorMessage(result.error) };

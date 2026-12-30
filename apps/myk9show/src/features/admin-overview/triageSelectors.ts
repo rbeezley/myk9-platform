@@ -32,6 +32,7 @@ import {
   type ReminderPayouts,
 } from '@/features/admin-system-health/payoutReminder';
 import { getHealthCheckRemediation } from '@/features/admin-system-health/systemHealthSelectors';
+import { healthAlertHref } from '@/features/admin-system-health/useLinkedAlert';
 import type { HealthCheck } from '@/features/admin-system-health/systemHealthTypes';
 import type { OperatorAlert } from '@/features/admin-system-health/operatorAlertsTypes';
 import type { SupportTicket } from '@/features/support/supportTickets';
@@ -219,7 +220,10 @@ export function deriveTriage(
       title: alert.title,
       detail: stale ? `${stale} Resolve it on System health.` : summarizeAlertDetail(alert.detail),
       openedAt: alert.createdAt,
-      action: opener ?? { label: 'Open system health', target: routeTarget('/admin/health') },
+      action: opener ?? {
+        label: 'Open system health',
+        target: routeTarget(healthAlertHref(alert.id)),
+      },
     });
   }
 

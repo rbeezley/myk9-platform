@@ -2,9 +2,10 @@
 /**
  * Arms GitHub auto-merge on an everyday PR (MYK9-3173, owner 2026-12-17).
  *
- * `main` already requires Quality Checks, Test, A11y smoke, E2E PR Smoke and
- * Review gate, and the repo allows auto-merge, so a PR armed here merges the
- * moment the review gate and CI are green on its CURRENT head (a new push moves
+ * `main` already requires Quality Checks, Test, Build, A11y smoke, E2E PR Smoke,
+ * proof (scoring and paperwork) and Review gate, and the repo allows auto-merge,
+ * so a PR armed here merges the moment the review gate and CI are green on its
+ * CURRENT head (a new push moves
  * the head, the gate goes red, and the PR waits again). This script only decides
  * WHICH PRs may be armed; it never merges anything itself.
  *

@@ -77,6 +77,7 @@ export function replicatedToTrialClass(replicated: ReplicatedClass): SyncableTri
     runOrder: replicated.classOrder,
     reopenedAfterCloseoutAt: replicated.reopenedAfterCloseoutAt ?? null,
     resultsReleasedAt: replicated.resultsReleasedAt ?? null,
+    resultsVerifiedAt: replicated.resultsVerifiedAt ?? null,
     judgeSignedOffAt: replicated.judgeSignedOffAt ?? null,
     judgeSignedOffBy: replicated.judgeSignedOffBy ?? null,
     scoresOnPaper: replicated.scoresOnPaper ?? null,

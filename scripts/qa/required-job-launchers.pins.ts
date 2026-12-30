@@ -217,7 +217,8 @@ export const PINNED_SCRIPTS: readonly PinnedScript[] = [
   {
     pkgDir: '.',
     script: 'qa:ci-concurrency:test',
-    command: 'vitest run scripts/qa/ci-concurrency.test.ts scripts/qa/ci-tree-verdict.test.ts',
+    command:
+      'vitest run scripts/qa/ci-concurrency.test.ts scripts/qa/ci-tree-verdict.test.ts scripts/qa/required-checks.test.ts',
   },
   {
     pkgDir: '.',

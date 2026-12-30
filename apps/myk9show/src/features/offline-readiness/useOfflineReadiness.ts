@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { useQueryClient } from '@tanstack/react-query';
 import { countCoveredRows } from '@myk9/replication';
 import {
+  replicatedDogRegistrationsTable,
   replicatedEntriesTable,
   replicatedJudgeAssignmentsTable,
   replicatedShowsTable,
@@ -29,7 +30,8 @@ import {
 import { hasShowForms, SHOW_FORMS_STORED_EVENT, storeShowForms } from './officialFormStore';
 import {
   gatherShowStructureScopes,
-  isJudgeAssignmentsTableHydrated,
+  isWholeTableHydrated,
+  readDogRegistrationsScope,
   toScope,
   type ScopedMeta,
 } from './showStructureScopes';
@@ -74,9 +76,10 @@ async function gatherReadiness(
 
   // The async helper goes last: if an earlier read throws while this array is
   // built, it never starts, so no rejection is left unhandled.
-  const [entriesMeta, entryRows, structure] = await Promise.all([
+  const [entriesMeta, entryRows, registrations, structure] = await Promise.all([
     readOwnEntriesMeta(showId),
     replicatedEntriesTable.getEntriesByShow(showId),
+    readDogRegistrationsScope(),
     gatherShowStructureScopes(showId),
   ]);
   // Read after the rows, so a delete landing in between is still counted once.
@@ -87,6 +90,7 @@ async function gatherReadiness(
     structure.trials,
     toScope('entries', entriesMeta, countCoveredRows(entryRows, entryDeletes)),
     structure.classes,
+    registrations,
   ];
 
   // A judge's at-show surface is driven by useMyAtShowJudgeAssignments; with
@@ -122,7 +126,7 @@ async function gatherReadiness(
       hydrated:
         readable &&
         Boolean(judge.personId) &&
-        isJudgeAssignmentsTableHydrated(assignmentsMeta, assignmentRows),
+        isWholeTableHydrated(assignmentsMeta, assignmentRows),
       lastSyncAt: null,
     });
   }
@@ -253,6 +257,8 @@ export function useOfflineReadiness(showId: string | undefined) {
         // Shows sync is club-scoped; the unscoped sync is what the background
         // provider runs and it carries the show row.
         replicatedShowsTable.sync('', { forceFullSync: true }),
+        // MYK9-3762: unscoped, like the background pass.
+        replicatedDogRegistrationsTable.sync(undefined, { forceFullSync: true }),
         // Judges' at-show view is empty without their assignments cached.
         judgeAssignmentsRequired ? replicatedJudgeAssignmentsTable.sync(showId) : Promise.resolve(),
         refreshPermissions?.(),

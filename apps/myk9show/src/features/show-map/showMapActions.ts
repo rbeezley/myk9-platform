@@ -1,6 +1,7 @@
 import { judgeSignOffActionsForClassNode } from './judgeSignOffActions';
 import { getPaperScoringEntryHref } from '@/pages/scoring/scoringRoutes';
 import { getClassAttention } from './attention';
+import { owesResultsCloseout } from './showMapStatus';
 import { getCockpitSubmitResultsHref, getShowDeskClassHref } from './cockpit/cockpitRoutes';
 import {
   getShowMapReportHref,
@@ -164,10 +165,7 @@ function wrapUpActionsForNode(node: ShowMapNode, tree: ShowMapTree): ShowMapActi
       return judgeSignOffActionsForClassNode(node, tree);
     }
 
-    if (
-      node.wrapUpStatus?.value === SHOW_MAP_WRAP_UP_STATUS.CLASS_READY_FOR_WRAP_UP ||
-      node.wrapUpStatus?.value === SHOW_MAP_WRAP_UP_STATUS.SIGNED_BY_JUDGE
-    ) {
+    if (owesResultsCloseout(node)) {
       return [
         {
           id: 'review-results',

@@ -40,6 +40,7 @@ function splitByDate(list: readonly ClubShowListItem[], now: Date) {
       id: show.id,
       name: show.name,
       date: show.startDate,
+      endDate: show.endDate,
       location: show.location,
       description: show.events?.join(', ') || '',
       cancelled: show.status === 'cancelled',

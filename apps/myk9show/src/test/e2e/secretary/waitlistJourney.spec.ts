@@ -137,7 +137,8 @@ test.describe('Wait list: join -> offer -> decline -> expire -> mail-in head', (
 
       const willow = await rowFor(admin, DOGS.willow);
       expect(willow.status).toBe('declined');
-      expect(await entryStatus(admin, willow.promoted_entry_id!)).toBe('promotion-expired');
+      // Nothing left for the secretary to review (MYK9-3739).
+      expect(await entryStatus(admin, willow.promoted_entry_id!)).toBe('not_accepted');
     });
 
     await test.step('the cron offers the freed spot to the next online dog', async () => {
@@ -264,7 +265,12 @@ test.describe('Wait list: join -> offer -> pay -> confirmed entry', () => {
     });
 
     await test.step('My Shows shows the claimed spot, with nothing left to pay', async () => {
-      await expectOnMyShows(exhibitor, 'Willow', 'Payment is being confirmed', willow.id);
+      await expectOnMyShows(
+        exhibitor,
+        'Willow',
+        'Your payment for this spot was received',
+        willow.id
+      );
       const card = offerCard(exhibitor, 'Willow');
       await expect(offerPayButton(exhibitor, 'Willow')).toHaveCount(0);
       await expect(card).not.toContainText('Spot offered');

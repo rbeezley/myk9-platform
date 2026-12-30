@@ -42,6 +42,12 @@ import {
   useOperatorAlerts,
   useResolveOperatorAlert,
 } from '@/features/admin-system-health/useOperatorAlerts';
+import {
+  ALERTS_SECTION_ID,
+  useLinkedAlert,
+  type LinkedAlertState,
+  type RevealLog,
+} from '@/features/admin-system-health/useLinkedAlert';
 import type { OperatorAlert } from '@/features/admin-system-health/operatorAlertsTypes';
 import { OperatorAlertDetail } from './OperatorAlertDetail';
 import { OperatorAlertPageLine } from './SystemHealth/OperatorAlertPageLine';
@@ -63,15 +69,18 @@ const NO_ALERTS: OperatorAlert[] = [];
  */
 const VISIBLE_GROUPS_CAP = 5;
 
-function useResolve(alert: OperatorAlert) {
+function useResolve(alert: OperatorAlert, linked: LinkTarget) {
   const { mutateAsync, isPending } = useResolveOperatorAlert();
   const [resolving, setResolving] = useState(false);
 
   async function handleResolve() {
     setResolving(true);
+    // Before the write: its refetch can drop the row before the call returns.
+    if (alert.id === linked.id) linked.setResolvedHereId(alert.id);
     try {
       await mutateAsync(alert.id);
     } catch (err) {
+      if (alert.id === linked.id) linked.setResolvedHereId(null);
       toast.error(friendlyDbError(err, 'Failed to resolve alert. Please try again.'));
     } finally {
       setResolving(false);
@@ -93,13 +102,15 @@ function AlertActions({
   now,
   openRefundIds,
   reminderPayouts,
+  linked,
 }: {
   alert: OperatorAlert;
   now: number;
   openRefundIds: OpenRefundIds;
   reminderPayouts: ReminderPayouts;
+  linked: LinkTarget;
 }) {
-  const { handleResolve, disabled } = useResolve(alert);
+  const { handleResolve, disabled } = useResolve(alert, linked);
   // MYK9-2538: an alert about something still live has no Resolve. It opens the
   // thing and leaves the list when the thing is settled. A live alert with
   // nothing to open keeps Resolve, so it can never be stuck on the list.
@@ -144,20 +155,45 @@ function AlertIdentity({ alert }: { alert: OperatorAlert }) {
   );
 }
 
+interface LinkTarget {
+  id: string | null;
+  reveal: (element: HTMLElement | null) => void;
+  setResolvedHereId: (id: string | null) => void;
+}
+
+/** Props that make one alert the place a dashboard link lands. */
+function linkedProps(alertId: string, linked: LinkTarget) {
+  if (alertId !== linked.id) return {};
+  return { ref: linked.reveal, tabIndex: -1, 'aria-current': true as const };
+}
+
+const LINKED_CLASS =
+  'scroll-mt-20 focus:outline-none aria-[current=true]:rounded-[9px] aria-[current=true]:bg-muted aria-[current=true]:px-2 aria-[current=true]:ring-2 aria-[current=true]:ring-ring';
+
+const LINK_NOTICE: Partial<Record<LinkedAlertState, string>> = {
+  cleared: 'The alert you opened has already been cleared.',
+  'waiting-for-you': 'The alert you opened is a refund listed under Waiting for you.',
+};
+
 /** A type that occurred once: no occurrence count or grouping expander. */
 function AlertRow({
   alert,
   now,
   openRefundIds,
   reminderPayouts,
+  linked,
 }: {
   alert: OperatorAlert;
   now: number;
   openRefundIds: OpenRefundIds;
   reminderPayouts: ReminderPayouts;
+  linked: LinkTarget;
 }) {
   return (
-    <div className="border-b border-border py-3 last:border-b-0">
+    <div
+      className={cn('border-b border-border py-3 last:border-b-0', LINKED_CLASS)}
+      {...linkedProps(alert.id, linked)}
+    >
       <AlertIdentity alert={alert} />
       <p className="mt-1 font-medium">{alert.title}</p>
       <OperatorAlertDetail detail={alert.detail} />
@@ -167,6 +203,7 @@ function AlertRow({
         now={now}
         openRefundIds={openRefundIds}
         reminderPayouts={reminderPayouts}
+        linked={linked}
       />
     </div>
   );
@@ -175,21 +212,33 @@ function AlertRow({
 /**
  * One occurrence inside an opened group. The identity line is omitted - the
  * group header already carries it - so the detail, which holds the refund or
- * session id, is what distinguishes this row from its siblings.
+ * session id, is what distinguishes this row from its siblings. The linked one
+ * repeats it: the jump can leave the header above the screen.
  */
 function OccurrenceRow({
   alert,
   now,
   openRefundIds,
   reminderPayouts,
+  linked,
 }: {
   alert: OperatorAlert;
   now: number;
   openRefundIds: OpenRefundIds;
   reminderPayouts: ReminderPayouts;
+  linked: LinkTarget;
 }) {
   return (
-    <div className="border-t border-border py-2.5 pl-3">
+    <div
+      className={cn('border-t border-border py-2.5 pl-3', LINKED_CLASS)}
+      {...linkedProps(alert.id, linked)}
+    >
+      {alert.id === linked.id && (
+        <div className="mb-1">
+          <AlertIdentity alert={alert} />
+          <p className="mt-1 font-medium">{alert.title}</p>
+        </div>
+      )}
       <OperatorAlertDetail detail={alert.detail} />
       <OperatorAlertPageLine page={alert.page} now={now} />
       <AlertActions
@@ -197,6 +246,7 @@ function OccurrenceRow({
         now={now}
         openRefundIds={openRefundIds}
         reminderPayouts={reminderPayouts}
+        linked={linked}
       />
     </div>
   );
@@ -213,13 +263,23 @@ function AlertGroupRow({
   now,
   openRefundIds,
   reminderPayouts,
+  linked,
 }: {
   group: AlertGroup;
   now: number;
   openRefundIds: OpenRefundIds;
   reminderPayouts: ReminderPayouts;
+  linked: LinkTarget;
 }) {
-  const [isOpen, setIsOpen] = useState(false);
+  const holdsLinked = group.alerts.some(alert => alert.id === linked.id);
+  const linkedId = linked.id;
+  const [isOpen, setIsOpen] = useState(holdsLinked);
+  // The link can resolve after the group is already on screen.
+  const [openedFor, setOpenedFor] = useState(holdsLinked ? linkedId : null);
+  if (holdsLinked && openedFor !== linkedId) {
+    setOpenedFor(linkedId);
+    setIsOpen(true);
+  }
   const count = group.alerts.length;
   const panelId = `alert-group-${group.key.replace(/[^a-zA-Z0-9]+/g, '-')}`;
   const newest = group.alerts[0];
@@ -262,6 +322,7 @@ function AlertGroupRow({
               now={now}
               openRefundIds={openRefundIds}
               reminderPayouts={reminderPayouts}
+              linked={linked}
             />
           ))}
         </div>
@@ -270,8 +331,14 @@ function AlertGroupRow({
   );
 }
 
-export function OperatorAlertsSection() {
-  const { data, isLoading, error } = useOperatorAlerts();
+export function OperatorAlertsSection({
+  revealLog,
+  pageSettled = true,
+}: {
+  revealLog?: RevealLog | undefined;
+  pageSettled?: boolean | undefined;
+} = {}) {
+  const { data, isLoading, isFetching, error } = useOperatorAlerts();
   // Ticks like the main board's clock: frozen-at-mount ages read "10 min ago"
   // an hour later, silently wrong next to rows that do advance.
   const [now, setNow] = useState(() => Date.now());
@@ -296,68 +363,111 @@ export function OperatorAlertsSection() {
     () => groups.reduce((total, group) => total + group.alerts.length, 0),
     [groups]
   );
+  // Destructured: passing one member to `ref=` must not make the lint read the rest as refs.
+  const {
+    alertId,
+    groupIndex,
+    state: linkState,
+    revealSection,
+    reveal,
+    setResolvedHereId,
+  } = useLinkedAlert({
+    alerts: data,
+    groups,
+    isFetching,
+    isError: Boolean(error),
+    isLoading,
+    revealLog,
+    pageSettled,
+  });
+  const [shownFor, setShownFor] = useState<string | null>(null);
+  if (groupIndex >= VISIBLE_GROUPS_CAP && shownFor !== alertId) {
+    setShownFor(alertId);
+    setShowAll(true);
+  }
   const visibleGroups = showAll ? groups : groups.slice(0, VISIBLE_GROUPS_CAP);
+  const linked = { id: linkState === 'listed' ? alertId : null, reveal, setResolvedHereId };
+  const notice = LINK_NOTICE[linkState];
 
   return (
-    <BoardCard>
-      <Eyebrow>Unresolved alerts</Eyebrow>
-      {!isLoading && !error && leftOut > 0 && (
-        <p className="mt-1 text-xs text-muted-foreground" data-testid="alerts-count-line">
-          {unresolvedNotCounting(listedCount, leftOut)}.
-        </p>
-      )}
-      <div className="mt-2">
-        {isLoading ? (
-          <div role="status" aria-label="Loading unresolved alerts" className="space-y-2">
-            <Skeleton className="h-12 rounded-md" />
-            <Skeleton className="h-12 rounded-md" />
-          </div>
-        ) : error ? (
-          <Alert variant="destructive" className="bg-destructive/10">
-            <AlertTriangle className="h-5 w-5" aria-hidden="true" />
-            <AlertTitle>Couldn&rsquo;t load alerts</AlertTitle>
-            <AlertDescription>
-              The alerts read failed. Confirm you have site-admin access and try again.
-            </AlertDescription>
-          </Alert>
-        ) : groups.length > 0 ? (
-          <div>
-            {visibleGroups.map(group =>
-              group.alerts.length === 1 ? (
-                <AlertRow
-                  key={group.key}
-                  alert={group.alerts[0]}
-                  now={now}
-                  openRefundIds={openRefundIds}
-                  reminderPayouts={reminderPayouts}
-                />
-              ) : (
-                <AlertGroupRow
-                  key={group.key}
-                  group={group}
-                  now={now}
-                  openRefundIds={openRefundIds}
-                  reminderPayouts={reminderPayouts}
-                />
-              )
-            )}
-            {groups.length > VISIBLE_GROUPS_CAP && (
-              <Button
-                variant="ghost"
-                className="mt-2 w-full"
-                onClick={() => setShowAll(current => !current)}
-              >
-                {showAll ? 'Show fewer' : `Show all ${groups.length} alert types`}
-              </Button>
-            )}
-          </div>
-        ) : (
-          <p className="flex items-center gap-2 py-6 text-center text-sm text-muted-foreground">
-            <CheckCircle2 className="h-4 w-4 text-success" aria-hidden="true" />
-            No unresolved alerts.
+    <div
+      id={ALERTS_SECTION_ID}
+      ref={revealSection ? reveal : undefined}
+      tabIndex={-1}
+      className="scroll-mt-20 focus:outline-none"
+    >
+      <BoardCard>
+        <Eyebrow as="h2">Unresolved alerts</Eyebrow>
+        {notice && (
+          <p
+            ref={reveal}
+            tabIndex={-1}
+            role="status"
+            className="mt-2 scroll-mt-20 rounded-[9px] bg-muted px-3 py-2 text-sm text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            {notice}
           </p>
         )}
-      </div>
-    </BoardCard>
+        {!isLoading && !error && leftOut > 0 && (
+          <p className="mt-1 text-xs text-muted-foreground" data-testid="alerts-count-line">
+            {unresolvedNotCounting(listedCount, leftOut)}.
+          </p>
+        )}
+        <div className="mt-2">
+          {isLoading ? (
+            <div role="status" aria-label="Loading unresolved alerts" className="space-y-2">
+              <Skeleton className="h-12 rounded-md" />
+              <Skeleton className="h-12 rounded-md" />
+            </div>
+          ) : error ? (
+            <Alert variant="destructive" className="bg-destructive/10">
+              <AlertTriangle className="h-5 w-5" aria-hidden="true" />
+              <AlertTitle>Couldn&rsquo;t load alerts</AlertTitle>
+              <AlertDescription>
+                The alerts read failed. Confirm you have site-admin access and try again.
+              </AlertDescription>
+            </Alert>
+          ) : groups.length > 0 ? (
+            <div>
+              {visibleGroups.map(group =>
+                group.alerts.length === 1 ? (
+                  <AlertRow
+                    key={group.key}
+                    alert={group.alerts[0]}
+                    now={now}
+                    openRefundIds={openRefundIds}
+                    reminderPayouts={reminderPayouts}
+                    linked={linked}
+                  />
+                ) : (
+                  <AlertGroupRow
+                    key={group.key}
+                    group={group}
+                    now={now}
+                    openRefundIds={openRefundIds}
+                    reminderPayouts={reminderPayouts}
+                    linked={linked}
+                  />
+                )
+              )}
+              {groups.length > VISIBLE_GROUPS_CAP && (
+                <Button
+                  variant="ghost"
+                  className="mt-2 w-full"
+                  onClick={() => setShowAll(current => !current)}
+                >
+                  {showAll ? 'Show fewer' : `Show all ${groups.length} alert types`}
+                </Button>
+              )}
+            </div>
+          ) : (
+            <p className="flex items-center gap-2 py-6 text-center text-sm text-muted-foreground">
+              <CheckCircle2 className="h-4 w-4 text-success" aria-hidden="true" />
+              No unresolved alerts.
+            </p>
+          )}
+        </div>
+      </BoardCard>
+    </div>
   );
 }

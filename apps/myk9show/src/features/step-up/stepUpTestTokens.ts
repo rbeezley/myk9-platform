@@ -7,11 +7,13 @@ export function testJwt(
   sub: string,
   amrAgeSeconds: number | null,
   nonce = '',
-  method = 'password'
+  method = 'password',
+  sessionId = `s-${sub}`
 ): string {
   const now = Math.floor(Date.now() / 1000);
   const claims = {
     sub,
+    session_id: sessionId,
     role: 'authenticated',
     ...(amrAgeSeconds === null ? {} : { amr: [{ method, timestamp: now - amrAgeSeconds }] }),
     nonce,

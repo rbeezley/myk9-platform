@@ -108,6 +108,14 @@ export const router = createBrowserRouter(
           }
         />
         <Route
+          path="/set-password"
+          element={
+            <Suspense fallback={<PageLoadingFallback />}>
+              <ResetPasswordPage newAccount />
+            </Suspense>
+          }
+        />
+        <Route
           path="/onboarding"
           element={
             <Suspense fallback={<PageLoadingFallback />}>

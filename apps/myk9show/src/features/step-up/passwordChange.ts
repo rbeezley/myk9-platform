@@ -5,8 +5,8 @@
  * a session older than 24 hours must present a nonce emailed by `reauthenticate()`. This is
  * the client's defense in depth on top of it: before `updateUser({ password })` the session
  * must have confirmed the password (or an emailed code) in the last few minutes, through the
- * same prompt refunds and role changes use. The reset-password page also accepts a fresh
- * recovery-link session, so a forgotten password can still be reset.
+ * same prompt refunds and role changes use. The emailed-link screens do not come through
+ * here: they write with the verified account's token (features/auth/verifiedPassword).
  *
  * If GoTrue still asks for reauthentication, a code is emailed and the caller shows a code
  * field; the change is retried with `updateUser({ password, nonce })`.
@@ -14,7 +14,7 @@
 import { friendlyAuthError } from '@/lib/authErrorCopy';
 import { supabase } from '@/services/database/supabaseClient';
 import { requestStepUp } from './stepUpStore';
-import { isFreshRecoverySession, isFreshlyReauthenticated } from './stepUpToken';
+import { isFreshlyReauthenticated } from './stepUpToken';
 
 export const PASSWORD_STEP_UP_CANCELLED =
   'Your password was not changed. Confirm it is you to change it.';
@@ -35,8 +35,6 @@ export class PasswordNonceRequired extends PasswordChangeError {
 }
 
 interface ChangePasswordOptions {
-  /** The reset-password page: a fresh recovery-link session is confirmation enough. */
-  acceptRecoverySession?: boolean;
   /** The code from the reauthentication email, when GoTrue asked for one. */
   nonce?: string;
 }
@@ -50,14 +48,12 @@ function needsReauthentication(error: { code?: string | undefined; message?: str
 
 export async function changePassword(
   newPassword: string,
-  { acceptRecoverySession = false, nonce }: ChangePasswordOptions = {}
+  { nonce }: ChangePasswordOptions = {}
 ): Promise<void> {
   if (!nonce) {
     const { data } = await supabase.auth.getSession();
     const token = data.session?.access_token ?? null;
-    const fresh =
-      isFreshlyReauthenticated(token) || (acceptRecoverySession && isFreshRecoverySession(token));
-    if (!fresh && !(await requestStepUp(token)))
+    if (!isFreshlyReauthenticated(token) && !(await requestStepUp(token)))
       throw new PasswordChangeError(PASSWORD_STEP_UP_CANCELLED);
   }
 

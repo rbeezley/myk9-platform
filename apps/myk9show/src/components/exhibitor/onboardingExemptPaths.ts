@@ -7,6 +7,7 @@ const ONBOARDING_EXEMPT_PATHS = [
   '/sign-up',
   '/forgot-password',
   '/reset-password',
+  '/set-password',
   '/auth/callback',
   '/terms',
   '/privacy',

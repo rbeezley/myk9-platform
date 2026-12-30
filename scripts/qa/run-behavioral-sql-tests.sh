@@ -235,6 +235,7 @@ TEST_FILES=(
   "$TEST_DIR/sign_in_email_invariant_test.sql"
   "$TEST_DIR/myk9_710_people_identity_guard_test.sql"
   "$TEST_DIR/myk9_3754_signup_keeps_person_details_test.sql"
+  "$TEST_DIR/myk9_3770_password_after_confirm_test.sql"
   "$TEST_DIR/myk9_711_712_status_and_signup_grants_test.sql"
   "$TEST_DIR/myk9_660_667_manager_reads_catalog_writes_test.sql"
   "$TEST_DIR/myk9_664_people_private_test.sql"

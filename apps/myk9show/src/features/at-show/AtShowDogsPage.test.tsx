@@ -143,6 +143,8 @@ describe('AtShowDogsPage', () => {
     mocks.resolving = true;
     renderRoutes('/at-show/s1/dogs');
     expect(screen.queryByText('class picker')).not.toBeInTheDocument();
+    expect(screen.getByRole('status', { name: /loading content/i })).toBeInTheDocument();
+    expect(screen.queryByTestId('at-show-dogs')).not.toBeInTheDocument();
   });
 
   it('sends an unresolved role back to the class picker', () => {

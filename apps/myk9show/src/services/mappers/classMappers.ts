@@ -196,6 +196,10 @@ export const mapClassInputToUpdate = (updates: Partial<ClassInput>): DbClassUpda
   if (updates.allowsWaitlist !== undefined) {
     updateData.allow_waitlist = updates.allowsWaitlist;
   }
+  // MYK9-3769: seconds a dog; null clears the class's own time.
+  if (updates.estimatedDuration !== undefined) {
+    updateData.estimated_duration = updates.estimatedDuration;
+  }
   // MYK9-3294: blank clears the posted ring.
   if (updates.ring !== undefined) {
     updateData.ring = updates.ring?.trim() || null;
@@ -260,6 +264,7 @@ export const mapDatabaseToClass = (dbClass: DbClassWithRelations): SyncableClass
     revisedExpectedStart: dbClass.revised_expected_start ?? null,
     // undefined = the read did not carry the ring; null = not posted (MYK9-3294).
     ring: dbClass.ring,
+    estimatedDuration: dbClass.estimated_duration,
     scoresOnPaper: dbClass.scores_on_paper ?? null,
     timeLimitSeconds: dbClass.time_limit_seconds ?? null,
     timeLimitArea2Seconds: dbClass.time_limit_area2_seconds ?? null,

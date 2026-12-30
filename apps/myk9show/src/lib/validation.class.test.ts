@@ -33,13 +33,13 @@ describe('classSchemas.full durations', () => {
 
   it.each(['abc', '4:3x', '4:75', '4:30.5'])('refuses unreadable %j', value => {
     expect(messages({ estimatedJudgingTime: value })).toEqual([
-      'Please enter the estimated judging time as minutes and seconds, like 4:30',
+      'Please enter the judging time as minutes and seconds, like 4:30',
     ]);
   });
 
   it('refuses a readable time outside the range, per field', () => {
     expect(messages({ estimatedJudgingTime: '10:00' })).toEqual([
-      'The estimated judging time must be between 0:01 and 9:59',
+      'The judging time must be between 0:01 and 9:59',
     ]);
   });
 
@@ -50,10 +50,15 @@ describe('classSchemas.full durations', () => {
     );
   });
 
+  it('refuses the same on the form Edit class opens with (MYK9-3769)', () => {
+    const simple = { ...base, entries: 0, estimatedJudgingTime: '10:00' };
+    expect(classSchemas.simple.safeParse(simple).success).toBe(false);
+  });
+
   it('lets Detective run to 15:00 and no further', () => {
     expect(check({ element: 'Detective', estimatedJudgingTime: '15:00' }).success).toBe(true);
     expect(messages({ element: 'Detective', estimatedJudgingTime: '15:01' })).toEqual([
-      'The estimated judging time must be between 0:01 and 15:00',
+      'The judging time must be between 0:01 and 15:00',
     ]);
   });
 });

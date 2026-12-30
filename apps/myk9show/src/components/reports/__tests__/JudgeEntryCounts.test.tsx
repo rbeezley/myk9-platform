@@ -60,9 +60,30 @@ const baseProps: ReportProps = {
     },
   ],
   allClasses: [
-    { id: 'c1', trialId: 't1', element: 'Container', level: 'Novice', judgeName: 'Dr. Smith' },
-    { id: 'c2', trialId: 't1', element: 'Interior', level: 'Advanced', judgeName: 'Alice Brown' },
-    { id: 'c3', trialId: 't1', element: 'Buried', level: 'Novice', judgeName: 'Dr. Smith' },
+    {
+      id: 'c1',
+      trialId: 't1',
+      secondsPerDog: 45,
+      element: 'Container',
+      level: 'Novice',
+      judgeName: 'Dr. Smith',
+    },
+    {
+      id: 'c2',
+      trialId: 't1',
+      secondsPerDog: 45,
+      element: 'Interior',
+      level: 'Advanced',
+      judgeName: 'Alice Brown',
+    },
+    {
+      id: 'c3',
+      trialId: 't1',
+      secondsPerDog: 45,
+      element: 'Buried',
+      level: 'Novice',
+      judgeName: 'Dr. Smith',
+    },
   ],
 };
 

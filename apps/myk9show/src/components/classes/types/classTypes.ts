@@ -9,6 +9,8 @@ export interface ClassData {
   revisedExpectedStart?: string | null | undefined;
   /** `classes.ring` (MYK9-3294): where the class runs ("Ring 2", "Gym"); null until posted. */
   ring?: string | null | undefined;
+  /** `classes.estimated_duration`: the class's own judging time, seconds a dog (MYK9-3769). */
+  estimatedDuration?: number | null | undefined;
   /** `classes.scores_on_paper` (MYK9-1969): true = judged on paper, null = follows the show. */
   scoresOnPaper?: boolean | null | undefined;
   /** `classes.time_limit_seconds` and the area 2/3 limits; unset until the judge sets them. */

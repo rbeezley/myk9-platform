@@ -90,6 +90,8 @@ export interface TrialClass {
    * undefined = the source did not load it (the editor then shows no ring field).
    */
   ring?: string | null | undefined;
+  /** `classes.estimated_duration`: the class's own judging time, seconds a dog (MYK9-3769). */
+  estimatedDuration?: number | null | undefined;
   /** The class's run-order position (`classes.class_order`), shown on Setup → Classes. */
   runOrder?: number | undefined;
   // Optional fields for enhanced class cards

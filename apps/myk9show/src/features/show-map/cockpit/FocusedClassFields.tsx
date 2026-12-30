@@ -205,6 +205,7 @@ export function FocusedClassFields({
             </Field>
           )}
           {slots.timeLimit && <Field label="Time limit">{slots.timeLimit}</Field>}
+          {slots.judgingTime && <Field label="Judging time per dog">{slots.judgingTime}</Field>}
         </dl>
         {judgeExtras && <div className="mt-3 space-y-2">{judgeExtras}</div>}
       </ClassLiveSettingsCard>

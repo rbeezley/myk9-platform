@@ -1,4 +1,6 @@
 import { classNameExtrasById } from '@/features/_shared/classLabel';
+import { getTrialRegistry } from '@/features/registries';
+import { judgingSecondsPerDog } from '@/lib/reports/judgingEstimate';
 import { isResultFinal } from '@myk9/core';
 import { mapDbEntryToReportEntry, resolveReportHandlerName } from '@/lib/reports/reportUtils';
 import { resolveClassSection } from '@/services/entryDisplay/entryDisplaySelectors';
@@ -236,6 +238,15 @@ function reportNameExtras(classes: DbClass[] | null | undefined): Map<string, st
   );
 }
 
+function reportSecondsPerDog(cls: DbClass, trials: DbTrial[] | null | undefined) {
+  return judgingSecondsPerDog({
+    classSeconds: cls.estimated_duration,
+    registryId: getTrialRegistry((trials ?? []).find(trial => trial.id === cls.trial_id)).id,
+    element: cls.element ?? '',
+    level: cls.level ?? '',
+  });
+}
+
 function showLocationFact(show: Show): Pick<ReportProps, 'showLocation'> {
   const line = formatVenueAddress([show.venueName, show.city, show.state]);
   const showLocation = line || show.location;
@@ -269,6 +280,7 @@ export function buildTrialReportProps(input: {
     level: c.level ?? '',
     section: resolveClassSection(c.section),
     nameExtra: nameExtras.get(c.id) ?? '',
+    secondsPerDog: reportSecondsPerDog(c, trials),
     // Carried for High in Trial, which must not count a cancelled class as offered.
     status: c.status ?? null,
     judgeName: resolveClassJudgeName(c, show.assignedJudges ?? []),
@@ -427,6 +439,7 @@ export function buildShowReportProps({
     level: c.level ?? '',
     section: resolveClassSection(c.section),
     nameExtra: nameExtras.get(c.id) ?? '',
+    secondsPerDog: reportSecondsPerDog(c, trials),
     status: c.status ?? null,
     judgeName: resolveClassJudgeName(c, show.assignedJudges ?? []),
     // The AKC marked catalog prints each class's maximum time (MYK9-1009).

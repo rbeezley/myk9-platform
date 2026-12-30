@@ -69,7 +69,7 @@ function renderPanel(initial: Partial<ClassData>) {
 
 async function changeEstimate(view: ReturnType<typeof renderPanel>, value: string) {
   await view.user.click(await screen.findByRole('tab', { name: /Timing/ }));
-  const estimate = screen.getByLabelText('Estimated Judging Time');
+  const estimate = screen.getByLabelText('Judging time per dog');
   await view.user.clear(estimate);
   await view.user.type(estimate, value);
   await view.user.click(screen.getByRole('button', { name: 'Save changes' }));
@@ -83,7 +83,7 @@ describe('ClassEditPanel: time limits belong to MaxTimeDialog', () => {
   it('offers no time limit field, so a rulebook-fixed limit cannot be changed here', async () => {
     const view = renderPanel(fullClass());
     await view.user.click(await screen.findByRole('tab', { name: /Timing/ }));
-    expect(screen.getByLabelText('Estimated Judging Time')).toBeInTheDocument();
+    expect(screen.getByLabelText('Judging time per dog')).toBeInTheDocument();
     expect(screen.queryByLabelText(/Time Limit/i)).not.toBeInTheDocument();
   });
 
@@ -92,7 +92,7 @@ describe('ClassEditPanel: time limits belong to MaxTimeDialog', () => {
     await changeEstimate(view, '430');
     await waitFor(() => expect(view.onSave).toHaveBeenCalled());
     const patch = view.onSave.mock.calls[0]![0] as Record<string, unknown>;
-    expect(patch).toEqual(expect.objectContaining({ estimatedJudgingTime: '4:30' }));
+    expect(patch).toEqual(expect.objectContaining({ estimatedDuration: 270 }));
     for (const key of ['timeLimit1', 'timeLimit2', 'timeLimit3']) {
       expect(patch).not.toHaveProperty(key);
     }

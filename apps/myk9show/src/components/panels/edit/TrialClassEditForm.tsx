@@ -21,6 +21,7 @@ import { useLiveJudgeSync } from './useLiveJudgeSync';
 import { ClassWaitlistFields } from './ClassWaitlistFields';
 import { ClassEntryFeeField } from './ClassEntryFeeField';
 import { ClassRingField } from './ClassRingField';
+import { ClassJudgingTimeField } from './ClassJudgingTimeField';
 import { ClassTimeLimitButton } from './ClassTimeLimitButton';
 import { ClassFormSlotsContext } from './classFormSlots';
 import { NoJudgesNotice } from '@/components/shows/NoJudgesNotice';
@@ -177,6 +178,7 @@ export const TrialClassEditForm: React.FC<{
               judge: judgeField(<span className="sr-only">Judge</span>),
               ...(!liveJudge && { judgeId: data.judgeId }),
               ring: data.ringLoaded ? <ClassRingField compact /> : null,
+              judgingTime: data.judgingTimeLoaded ? <ClassJudgingTimeField compact /> : null,
               timeLimit: classId ? <ClassTimeLimitButton classId={classId} labelled /> : null,
             }}
           >
@@ -211,6 +213,7 @@ export const TrialClassEditForm: React.FC<{
                   </FormField>
                 </div>
                 <ClassRingField />
+                <ClassJudgingTimeField />
                 <ClassTimeLimitButton classId={classId} />
               </CardContent>
             </Card>

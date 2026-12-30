@@ -46,8 +46,22 @@ const baseProps: ReportProps = {
   ],
   allTrials: [{ id: 't1', date: '2026-04-12', name: 'Trial 1', trialNumber: 'Trial 1' }],
   allClasses: [
-    { id: 'c1', trialId: 't1', element: 'Buried', level: 'Novice', judgeName: 'Dr. Jane Smith' },
-    { id: 'c2', trialId: 't1', element: 'Container', level: 'Novice', judgeName: 'Alice Brown' },
+    {
+      id: 'c1',
+      trialId: 't1',
+      secondsPerDog: 45,
+      element: 'Buried',
+      level: 'Novice',
+      judgeName: 'Dr. Jane Smith',
+    },
+    {
+      id: 'c2',
+      trialId: 't1',
+      secondsPerDog: 45,
+      element: 'Container',
+      level: 'Novice',
+      judgeName: 'Alice Brown',
+    },
   ],
 };
 
@@ -74,6 +88,13 @@ describe('JudgesSchedule', () => {
   it('shows estimated time — 2 entries × 45s = 1:30', () => {
     render(<JudgesSchedule {...baseProps} />);
     expect(screen.getByText('1:30')).toBeInTheDocument();
+  });
+
+  it('drops the Est. Time column when no class has a time per dog (MYK9-3769)', () => {
+    const classes = baseProps.allClasses!.map(cls => ({ ...cls, secondsPerDog: undefined }));
+    render(<JudgesSchedule {...baseProps} allClasses={classes} />);
+    expect(screen.queryByText('Est. Time')).not.toBeInTheDocument();
+    expect(screen.queryByText('1:30')).not.toBeInTheDocument();
   });
 
   it('shows judge name per class', () => {

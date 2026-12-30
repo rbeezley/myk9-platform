@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  mapClassInputToUpdate,
   mapDatabaseToClass,
   mapReplicatedClassToDbRow,
   type DbClassWithRelations,
@@ -126,5 +127,13 @@ describe('mapReplicatedClassToDbRow — hides and distractions (MYK9-2108)', () 
 
     expect(row.num_hides).toBeNull();
     expect(row.distraction_count).toBeNull();
+  });
+});
+
+describe('mapClassInputToUpdate judging time (MYK9-3769)', () => {
+  it('writes estimated_duration, including a clear', () => {
+    expect(mapClassInputToUpdate({ estimatedDuration: 75 }).estimated_duration).toBe(75);
+    expect(mapClassInputToUpdate({ estimatedDuration: null }).estimated_duration).toBeNull();
+    expect(mapClassInputToUpdate({})).not.toHaveProperty('estimated_duration');
   });
 });

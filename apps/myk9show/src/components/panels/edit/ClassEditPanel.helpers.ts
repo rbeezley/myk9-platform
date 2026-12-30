@@ -1,3 +1,4 @@
+import { formatDuration, parseDuration } from '@myk9/core';
 import type { ClassData } from '@/components/classes/types/classTypes';
 import type { TrialClass } from '@/components/trials/types/trial.types';
 import type {
@@ -15,7 +16,6 @@ export const classToFormData = (classItem: Partial<ClassData>): ClassEditFormDat
     status:
       (classItem.status as 'Upcoming' | 'In Progress' | 'Completed' | 'Cancelled' | 'Scheduled') ||
       'Scheduled',
-    estimatedJudgingTime: classItem.estimatedJudgingTime || '',
     judge:
       classItem.judge ||
       ((classItem as unknown as Record<string, unknown>).judgeName as string) ||
@@ -35,6 +35,7 @@ export const classToFormData = (classItem: Partial<ClassData>): ClassEditFormDat
     editedCapacity: [],
     ...entryFeeFormFields(classItem),
     ...ringFormFields(classItem),
+    ...judgingTimeFields(classItem),
   };
 };
 
@@ -46,9 +47,6 @@ export const formDataToClass = (formData: ClassEditFormData): Partial<ClassData>
   level: formData.level,
   section: formData.section,
   status: formData.status,
-  ...(formData.estimatedJudgingTime !== undefined && {
-    estimatedJudgingTime: formData.estimatedJudgingTime,
-  }),
   ...(formData.judge !== undefined && { judge: formData.judge }),
   ...(formData.judgeId !== undefined && { judgeId: formData.judgeId }),
   ...(formData.gateSteward !== undefined && { gateSteward: formData.gateSteward }),
@@ -63,6 +61,7 @@ export const formDataToClass = (formData: ClassEditFormData): Partial<ClassData>
   ...editedCapacityPatch(formData),
   ...entryFeePatch(formData),
   ...ringPatch(formData),
+  ...judgingTimePatch(formData),
 });
 
 type EntryFeeSource = { entryFee?: number | undefined };
@@ -99,6 +98,33 @@ export function ringPatch(formData: {
   ringEdited?: boolean | undefined;
 }): { ring?: string | null } {
   return formData.ringEdited ? { ring: formData.ring?.trim() || null } : {};
+}
+
+/**
+ * The class's own judging time per dog (MYK9-3769), seconds on the row and m:ss in the field.
+ * `estimatedJudgingTime` is the text form a hand-built source may carry instead.
+ */
+function judgingTimeFields(source: {
+  estimatedDuration?: number | null | undefined;
+  estimatedJudgingTime?: string | undefined;
+}) {
+  const seconds = source.estimatedDuration;
+  return {
+    judgingTimeLoaded: seconds !== undefined || 'estimatedJudgingTime' in source,
+    estimatedJudgingTime: seconds
+      ? formatDuration(seconds, 'max')
+      : (source.estimatedJudgingTime ?? ''),
+  };
+}
+
+/** The judging time, only when it was changed in this session. Blank clears it. */
+function judgingTimePatch(formData: {
+  estimatedJudgingTime?: string | undefined;
+  judgingTimeEdited?: boolean | undefined;
+}): { estimatedDuration?: number | null } {
+  if (!formData.judgingTimeEdited) return {};
+  const parsed = parseDuration(formData.estimatedJudgingTime ?? '', 'max');
+  return { estimatedDuration: parsed.ok && parsed.seconds > 0 ? parsed.seconds : null };
 }
 
 /** The fee, only when it was changed in this session. 0 (an emptied field) clears it. */
@@ -169,6 +195,7 @@ export const trialClassToFormData = (trialClass: Partial<TrialClass>): TrialClas
     editedCapacity: [],
     ...entryFeeFormFields(trialClass),
     ...ringFormFields(trialClass),
+    ...judgingTimeFields(trialClass),
   };
 };
 
@@ -185,6 +212,7 @@ export const formDataToTrialClass = (formData: TrialClassEditFormData): Partial<
   ...editedCapacityPatch(formData),
   ...entryFeePatch(formData),
   ...ringPatch(formData),
+  ...judgingTimePatch(formData),
 });
 
 /**

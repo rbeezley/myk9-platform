@@ -323,7 +323,7 @@ export function classDurationMaxSeconds(element: string | undefined): number {
   return element === 'Detective' ? 15 * 60 : 9 * 60 + 59;
 }
 
-const CLASS_DURATIONS = [['estimatedJudgingTime', 'The estimated judging time']] as const;
+const CLASS_DURATIONS = [['estimatedJudgingTime', 'The judging time']] as const;
 
 /** A readable class duration outside the editor's range is refused, not saved (MYK9-1503). */
 function classDurationRangeIssues(
@@ -360,6 +360,13 @@ const classRingFields = {
   ringEdited: z.boolean().optional(),
 };
 
+/** MYK9-3769: the class's own judging time per dog. */
+const classJudgingTimeFields = {
+  estimatedJudgingTime: durationField('the judging time'),
+  judgingTimeLoaded: z.boolean().optional(),
+  judgingTimeEdited: z.boolean().optional(),
+};
+
 export const classSchemas = {
   /** Full mode — ClassData editing (element/level read-only but required) */
   full: z
@@ -368,7 +375,6 @@ export const classSchemas = {
       level: z.string().min(1, 'Please enter a level'),
       section: requiredString,
       status: z.string().min(1, 'Please select a status'),
-      estimatedJudgingTime: durationField('the estimated judging time'),
       judge: commonValidations.optionalString,
       judgeId: commonValidations.optionalString,
       gateSteward: commonValidations.optionalString,
@@ -391,6 +397,7 @@ export const classSchemas = {
       editedCapacity: z.array(z.enum(['maxEntries', 'allowsWaitlist'])).optional(),
       ...classEntryFeeFields,
       ...classRingFields,
+      ...classJudgingTimeFields,
     })
     .superRefine((data, ctx) => {
       for (const issue of classDurationRangeIssues(data))
@@ -398,25 +405,31 @@ export const classSchemas = {
     }),
 
   /** Simple mode — TrialClass editing */
-  simple: z.object({
-    element: requiredString,
-    level: requiredString,
-    section: requiredString,
-    judgeId: commonValidations.optionalString,
-    judgeName: commonValidations.optionalString,
-    status: z.string().min(1, 'Please select a status'),
-    entries: z.number(),
-    maxEntries: z
-      .number()
-      .int('Enter a whole number, or leave blank for no limit')
-      .min(1, 'The entry limit must be at least 1, or leave blank for no limit')
-      .nullable()
-      .optional(),
-    allowsWaitlist: z.boolean().nullable().optional(),
-    editedCapacity: z.array(z.enum(['maxEntries', 'allowsWaitlist'])).optional(),
-    ...classEntryFeeFields,
-    ...classRingFields,
-  }),
+  simple: z
+    .object({
+      element: requiredString,
+      level: requiredString,
+      section: requiredString,
+      judgeId: commonValidations.optionalString,
+      judgeName: commonValidations.optionalString,
+      status: z.string().min(1, 'Please select a status'),
+      entries: z.number(),
+      maxEntries: z
+        .number()
+        .int('Enter a whole number, or leave blank for no limit')
+        .min(1, 'The entry limit must be at least 1, or leave blank for no limit')
+        .nullable()
+        .optional(),
+      allowsWaitlist: z.boolean().nullable().optional(),
+      editedCapacity: z.array(z.enum(['maxEntries', 'allowsWaitlist'])).optional(),
+      ...classEntryFeeFields,
+      ...classRingFields,
+      ...classJudgingTimeFields,
+    })
+    .superRefine((data, ctx) => {
+      for (const issue of classDurationRangeIssues(data))
+        ctx.addIssue({ code: 'custom', ...issue });
+    }),
 };
 
 // Export types for TypeScript

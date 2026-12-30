@@ -21,7 +21,6 @@ import { INACTIVE_ENTRY_STATUSES } from '../_shared/entryPaymentReconcile.ts';
 import { markPriorLinkExpired, PRIOR_LINK_NOT_CLOSED_MESSAGE } from './priorLinkExpiry.ts';
 import { withShowLinkLock } from './showLinkLock.ts';
 import { refuseLinkOverFormDue } from './formDueRefusal.ts';
-import { LINK_LIFETIME_SECONDS } from '../_shared/openCardPages.ts';
 import { getOrCreateStripeCustomer } from '../_shared/stripeCustomer.ts';
 import {
   CLAIMANT_UNRESOLVED_MESSAGE,
@@ -50,6 +49,12 @@ const stripe = new Stripe(stripeSecret, {
 // Fails closed at boot on a key whose mode is unknown (MYK9-2187).
 const stripeLivemode = requireStripeLivemode(stripeSecret);
 
+// Stripe Checkout Sessions live at most 24h (min 30 min). A secretary's "pay
+// within N days" intent is tracked by the entry's own deadline, NOT the link —
+// an expired link is re-requested (Task 4 Step 5). 23h stays safely under the
+// cap (an exact 24h computed before the network hop can be rejected, same
+// lesson as the 30-min floor in stripe-checkout).
+const LINK_LIFETIME_SECONDS = 23 * 60 * 60;
 const PAYMENT_LINK_NOT_CREATED_MESSAGE = 'Could not create the payment link. Please try again.';
 // MYK9-2939: written out (not built from MAX_ENTRIES_PER_PAYMENT_LINK) so the dialog's message
 // map, pinned to this source, keeps matching.
@@ -561,8 +566,15 @@ Deno.serve(async req => {
       // payable for money the form already holds.
       const overDue = await refuseLinkOverFormDue(
         supabase,
-        show.id,
-        linkEntries.map(e => ({ entryId: e.entryId, cents: e.authoritativeFeeCents }))
+        linkEntries.map(e => ({ entryId: e.entryId, cents: e.authoritativeFeeCents })),
+        () =>
+          supabase
+            .from('entry_payment_links')
+            .select('entry_ids')
+            .eq('show_id', show.id)
+            .eq('status', 'open')
+            // An older row's Stripe page has expired and can collect nothing.
+            .gt('created_at', new Date(Date.now() - LINK_LIFETIME_SECONDS * 1000).toISOString())
       );
       if (overDue) return corsResponse(corsHeaders, { error: overDue.error }, overDue.status);
 

@@ -37,11 +37,16 @@ interface FormRow {
   paid_amount: number | string | null;
   refund_amount: number | string | null;
   card_covered_cents: number | null;
+  entries: FormEntryRow[] | null;
 }
 
 const ENTRY_COLUMNS =
   'id, registration_id, moved_from_entry_id, entry_fee, payment_status, stripe_payment_intent_id, card_paid, refund_amount, deleted_at';
-const FORM_COLUMNS = 'id, total_amount, paid_amount, refund_amount, card_covered_cents';
+/**
+ * A form and its entries come back from ONE statement. An order commits card_covered_cents and
+ * entries.card_paid together, so two reads could straddle it and count its money twice or never.
+ */
+const FORM_COLUMNS = `id, total_amount, paid_amount, refund_amount, card_covered_cents, entries!entries_registration_id_fkey(${ENTRY_COLUMNS})`;
 
 /** Same cap as the move-up chain walks elsewhere (moneyRoot.ts MONEY_ROOT_MAX_DEPTH). */
 const MAX_ROOT_HOPS = 16;
@@ -72,7 +77,7 @@ export interface FormDues {
 export type FormDuesResult = { ok: true; dues: FormDues } | { ok: false; message: string };
 
 /** private.enrollment_due_cents, unclamped: negative when the form holds more than it owes. */
-export function enrollmentDueCents(form: Omit<FormRow, 'id'>): number {
+export function enrollmentDueCents(form: Omit<FormRow, 'id' | 'entries'>): number {
   const deskNet = Number(form.paid_amount ?? 0) - Number(form.refund_amount ?? 0);
   return (form.total_amount ?? 0) - Math.round(deskNet * 100) - (form.card_covered_cents ?? 0);
 }
@@ -142,17 +147,15 @@ export async function loadFormDues(
     };
   }
 
-  const [forms, onForms] = await Promise.all([
-    client.from('enrollments').select(FORM_COLUMNS).in('id', formIds),
-    client.from('entries').select(ENTRY_COLUMNS).in('registration_id', formIds),
-  ]);
-  const error = forms.error ?? onForms.error;
+  const { data, error } = await client.from('enrollments').select(FORM_COLUMNS).in('id', formIds);
   if (error) return { ok: false, message: error.message };
 
-  const formEntries = (onForms.data ?? []) as FormEntryRow[];
-  for (const form of (forms.data ?? []) as FormRow[]) {
-    const stampedCents = formEntries
-      .filter(entry => entry.registration_id === form.id && isStampedWithoutOrder(entry))
+  const formEntries: FormEntryRow[] = [];
+  for (const form of (data ?? []) as FormRow[]) {
+    const onForm = form.entries ?? [];
+    formEntries.push(...onForm);
+    const stampedCents = onForm
+      .filter(isStampedWithoutOrder)
       .reduce((sum, entry) => sum + (frozenEntryFeeCents(entry) ?? 0), 0);
     dueCentsByFormId.set(form.id, Math.max(0, enrollmentDueCents(form) - stampedCents));
   }
@@ -164,21 +167,13 @@ export async function loadFormDues(
   };
 }
 
-/**
- * The same dues less what other open card pages on those forms can still collect. The lines
- * being bought are left out: a second page for the same class is settled by its own guards.
- */
-export function lessOpenPages(
-  dues: FormDues,
-  openEntryIds: readonly string[],
-  lines: readonly CardLine[]
-): FormDues {
+/** The same dues less what other open payment links on those forms can still collect. */
+export function lessOpenLinks(dues: FormDues, openLinkEntryIds: readonly string[]): FormDues {
   const rows = new Map(dues.formEntries.map(entry => [entry.id, entry]));
-  const buying = new Set(lines.map(line => rootOf(line.entryId, rows)?.id));
   const roots = new Map<string, FormEntryRow>();
-  for (const id of openEntryIds) {
+  for (const id of openLinkEntryIds) {
     const root = rootOf(id, rows);
-    if (root?.payment_status === 'pending' && !buying.has(root.id)) roots.set(root.id, root);
+    if (root?.payment_status === 'pending') roots.set(root.id, root);
   }
   const dueCentsByFormId = new Map(dues.dueCentsByFormId);
   for (const root of roots.values()) {

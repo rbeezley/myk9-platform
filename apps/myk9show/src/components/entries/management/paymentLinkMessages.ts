@@ -25,10 +25,10 @@ export const PAYMENT_LINK_SERVER_MESSAGES: Record<string, string> = {
     'The money recorded on this entry form already covers what it owes, so no link was made. No one was charged. Check the payments on the entry form.',
   'This entry form already has money recorded and owes less than these class fees.':
     'This entry form already has money recorded and owes less than this class fee, so no link was made. No one was charged. Take the rest by cash or check and record it on the entry form.',
-  'A card payment already open for another class covers everything this entry form still owes.':
-    'A payment link or checkout page already open for another class covers everything this entry form still owes, so no link was made. No one was charged. Ask the exhibitor to finish that payment.',
-  'A card payment already open for another class leaves less than these class fees still to pay on this entry form.':
-    'A payment link or checkout page already open for another class covers part of what this entry form owes, and what is left is less than this class fee. No link was made and no one was charged. Take the rest by cash or check and record it on the entry form.',
+  'An open payment link for another class covers everything this entry form still owes.':
+    'A payment link you already made for another class covers everything this entry form still owes, so no new link was made. No one was charged. Ask the exhibitor to pay that link.',
+  'An open payment link for another class leaves less than these class fees still to pay on this entry form.':
+    'A payment link you already made for another class covers part of what this entry form owes, and what is left is less than this class fee. No link was made and no one was charged. Take the rest by cash or check and record it on the entry form.',
   // MYK9-1976: the payment page never cuts the refund policy, so a policy too long for it
   // refuses the link. The server's sentence already tells the secretary what to change.
   // MYK9-2939: Stripe's page takes at most 99 entries and the service fee.

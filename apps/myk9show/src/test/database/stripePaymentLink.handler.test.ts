@@ -452,19 +452,17 @@ describe('stripe-payment-link charges only what the entry form still owes (MYK9-
   /** Three $30 classes on one form ($90), all still reading `pending`. */
   function threeClassForm(form: Record<string, unknown>) {
     const priced = (h.tableResults.get('entries')!().data as Record<string, unknown>[])[0];
-    h.tableResults.set('entries', () => ({
-      data: [ENTRY_ID, SIBLING_ID, THIRD_ID].map(id => ({
-        ...priced,
-        id,
-        registration_id: FORM_ID,
-        moved_from_entry_id: null,
-        stripe_payment_intent_id: null,
-        card_paid: false,
-        refund_amount: null,
-        deleted_at: null,
-      })),
-      error: null,
+    const entries = [ENTRY_ID, SIBLING_ID, THIRD_ID].map(id => ({
+      ...priced,
+      id,
+      registration_id: FORM_ID,
+      moved_from_entry_id: null,
+      stripe_payment_intent_id: null,
+      card_paid: false,
+      refund_amount: null,
+      deleted_at: null,
     }));
+    h.tableResults.set('entries', () => ({ data: entries, error: null }));
     h.tableResults.set('enrollments', () => ({
       data: [
         {
@@ -473,6 +471,7 @@ describe('stripe-payment-link charges only what the entry form still owes (MYK9-
           paid_amount: 0,
           refund_amount: null,
           card_covered_cents: 0,
+          entries,
           ...form,
         },
       ],

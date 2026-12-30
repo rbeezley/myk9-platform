@@ -690,7 +690,6 @@ async function checkoutUnderLease(
 
   // MYK9-3758: Finish Payment lines never collect more than the entry form still owes.
   const formDue = await decideCartFormDue(supabase, {
-    showId: cart.show_id,
     items: pricingItems,
     centsByItemId: authoritativeByItem,
     storedEntries: storedJunior,

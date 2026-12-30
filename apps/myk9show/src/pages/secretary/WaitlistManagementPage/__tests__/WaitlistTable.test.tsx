@@ -1,3 +1,4 @@
+import userEvent from '@testing-library/user-event';
 import { render, screen } from '@/test/utils/testUtils';
 import { findOpenWaitlistSpots, toSpotClass } from '@/features/waiting-for-you';
 import type { JudgeDayCapacity } from '@/types/waitlist-types';
@@ -340,5 +341,42 @@ describe('WaitlistTable', () => {
       action: 'remove',
       entry: mockEntries[0],
     });
+  });
+});
+
+describe('WaitlistTable when only held mail-in spots are left (MYK9-3805)', () => {
+  const entries: WaitlistEntry[] = [
+    { ...mockEntries[0]!, joined_via: 'online' },
+    { ...mockEntries[1]!, joined_via: 'mail_in' },
+  ];
+  const spot = findOpenWaitlistSpots({
+    classes: [toSpotClass(mockClassWithSpots)],
+    waitlist: entries.map(toSpotEntry),
+    judgeDays: [{ ...openDay, mailInReserved: 2, availableSpots: 0 }],
+    trialSpotsLeft: null,
+  }).classes[0]!;
+
+  it('puts Offer spot on the mailed dog and says why', () => {
+    render(
+      <WaitlistTable
+        {...defaultProps}
+        entries={entries}
+        spot={spot}
+        nextEntry={entries[1]!}
+        autoOffer={false}
+      />
+    );
+    expect(screen.getByRole('button', { name: 'Offer spot to Bella' })).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent(
+      '2 spots open, held for mail-in entries. Next mailed dog: Bella'
+    );
+  });
+
+  it('gives an online dog no offer in its menu', async () => {
+    const user = userEvent.setup();
+    render(<WaitlistTable {...defaultProps} entries={entries} spot={spot} autoOffer />);
+    await user.click(more('Rexy'));
+    await screen.findByRole('menuitem', { name: 'Remove from waitlist' });
+    expect(screen.queryByRole('menuitem', { name: /Offer spot/ })).not.toBeInTheDocument();
   });
 });

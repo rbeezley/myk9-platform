@@ -318,6 +318,48 @@ describe('findOpenWaitlistSpots', () => {
   });
 });
 
+describe('findOpenWaitlistSpots when only spots held for mail-ins are left (MYK9-3805)', () => {
+  // 10 allowed, 6 entered, 4 held: no online room, room for mailed dogs.
+  const heldDay = day({ confirmedCount: 6, mailInReserved: 4, availableSpots: 0 });
+  const online = wl('w1', { joinedVia: 'online' });
+  const mailed = wl('w2', { joinedVia: 'mail_in' });
+  const find = (waitlist: WaitlistSpotEntry[], judgeDay = heldDay) =>
+    findOpenWaitlistSpots({
+      classes: [cls()],
+      waitlist,
+      judgeDays: [judgeDay],
+      trialSpotsLeft: null,
+    }).classes[0]!;
+
+  it('names the first mailed dog, passing over an online dog ahead', () => {
+    const state = find([online, mailed, wl('w3', { joinedVia: 'mail_in' })]);
+    expect(state).toMatchObject({ reason: 'open', spotsOpen: 4, mailInOnly: true });
+    expect(state.nextInLine?.id).toBe('w2');
+  });
+
+  it('keeps line order while online room is left', () => {
+    const state = find([online, mailed], day({ confirmedCount: 5, availableSpots: 1 }));
+    expect(state).toMatchObject({ reason: 'open', spotsOpen: 1, mailInOnly: false });
+    expect(state.nextInLine?.id).toBe('w1');
+  });
+
+  it('stays full when nobody mailed is waiting', () => {
+    expect(find([online])).toMatchObject({ reason: 'judge-day-full', mailInOnly: false });
+  });
+
+  it('has no spot for a mailed dog once the day itself is full', () => {
+    expect(find([online, mailed], day({ confirmedCount: 10, availableSpots: 0 })).reason).toBe(
+      'judge-day-full'
+    );
+  });
+
+  it('knows when open offers hold the last held spots', () => {
+    const offered = wl('w0', { status: 'offered', joinedVia: 'mail_in' });
+    const state = find([offered, mailed], day({ confirmedCount: 10, availableSpots: 0 }));
+    expect(state.reason).toBe('offers-cover-spots');
+  });
+});
+
 describe('findOpenWaitlistSpots with a trial limit (MYK9-3672)', () => {
   const spotClass = (id: string, seatHoldingCount: number): WaitlistSpotClass => ({
     id,

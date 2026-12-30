@@ -77,6 +77,8 @@ export function WaitlistTable({
   // Offer only where a spot is open (class and judge's day have room) and the setting is read.
   const canOffer = spot?.reason === 'open' && autoOffer !== null;
   const recommendedId = canOffer && autoOffer === false ? nextEntry?.id : undefined;
+  // Only held mail-in spots are left: an online dog cannot take one (MYK9-3805).
+  const canTake = (entry: WaitlistEntry) => !spot?.mailInOnly || entry.joined_via === 'mail_in';
   const offer = (entry: WaitlistEntry) => onSetActionDialog({ open: true, action: 'offer', entry });
   const trial = selectedClass.trial;
 
@@ -177,7 +179,7 @@ export function WaitlistTable({
                     </Button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end">
-                    {canOffer && !recommended && (
+                    {canOffer && canTake(entry) && !recommended && (
                       <DropdownMenuItem
                         className="min-h-11"
                         disabled={offline || closedBlock !== null}

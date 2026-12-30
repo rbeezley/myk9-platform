@@ -164,6 +164,7 @@ TEST_FILES=(
   "$TEST_DIR/dogs_update_secretary_created_dogs_test.sql"
   "$TEST_DIR/people_update_secretary_created_people_test.sql"
   "$TEST_DIR/myk9_3437_account_holder_record_test.sql"
+  "$TEST_DIR/myk9_3779_unproven_sign_in_edit_test.sql"
   "$TEST_DIR/myk9_3442_show_presence_channel_test.sql"
   "$TEST_DIR/office_admin_rls_test.sql"
   "$TEST_DIR/one_registry_per_show_test.sql"

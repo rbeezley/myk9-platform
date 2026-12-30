@@ -408,6 +408,40 @@ describe('§8 — ranking and ties', () => {
   });
 });
 
+describe('§8 — an exact tie on time (MYK9-3750)', () => {
+  it('ties two teams whose totals are equal to the hundredth, whatever times add up to them', () => {
+    // As floating point, 10.1 + 10.2 is 20.299999999999997 and 10 + 10.3 is 20.3.
+    const model = buildHighInTrial({
+      classes: [cls('Container', 'Novice'), cls('Interior', 'Novice')],
+      entries: [
+        ...qualifyingTeam({
+          dogId: 'dog-1',
+          armband: '101',
+          callName: 'Ranger',
+          level: 'Novice',
+          elements: ['Container', 'Interior'],
+          faults: [0, 0],
+          times: [10.1, 10.2],
+        }),
+        ...qualifyingTeam({
+          dogId: 'dog-2',
+          armband: '102',
+          callName: 'Scout',
+          level: 'Novice',
+          elements: ['Container', 'Interior'],
+          faults: [0, 0],
+          times: [10, 10.3],
+        }),
+      ],
+    });
+
+    expect(model.levels[0]!.teams.map(team => [team.callName, team.rank, team.tiedCount])).toEqual([
+      ['Ranger', 1, 2],
+      ['Scout', 1, 2],
+    ]);
+  });
+});
+
 describe('provisional results', () => {
   const CLASSES = [cls('Container', 'Novice'), cls('Interior', 'Novice')];
 

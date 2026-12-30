@@ -10,7 +10,7 @@ import {
 import type { ClubShow } from './types';
 import { getShowStatus } from './utils';
 import { ShowCardTitleRow } from './ShowCardTitleRow';
-import { formatShortCalendarDate } from '@/lib/format/dates';
+import { formatShowDateRange } from '@/lib/format/dates';
 
 interface PastShowsTabProps {
   shows: ClubShow[];
@@ -76,10 +76,10 @@ export const PastShowsTab: React.FC<PastShowsTabProps> = ({ shows, onViewShowDet
                   </DropdownMenuContent>
                 </DropdownMenu>
               </ShowCardTitleRow>
-              <div className="flex items-center gap-3 text-sm text-muted-foreground mb-3">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground mb-3">
                 <div className="flex items-center gap-1">
                   <Calendar className="w-3 h-3" />
-                  {formatShortCalendarDate(show.date)}
+                  {formatShowDateRange(show.date, show.endDate)}
                 </div>
                 <div className="flex items-center gap-1">
                   <MapPin className="w-3 h-3" />

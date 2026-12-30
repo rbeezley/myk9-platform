@@ -1,4 +1,5 @@
 import { judgeSignOffWording } from './judgeSignOff';
+import { owesResultsCloseout } from './showMapStatus';
 import { SHOW_MAP_WRAP_UP_STATUS } from './showMapTypes';
 import type { ShowMapTree } from './showMapTypes';
 import type { EntryLike } from './attention';
@@ -217,10 +218,7 @@ export function computeShowDeskPendingSignals({
     });
   }
 
-  const pendingCloseout = countClassesByWrapUpValue(tree, [
-    SHOW_MAP_WRAP_UP_STATUS.CLASS_READY_FOR_WRAP_UP,
-    SHOW_MAP_WRAP_UP_STATUS.SIGNED_BY_JUDGE,
-  ]);
+  const pendingCloseout = Object.values(tree.nodesById).filter(owesResultsCloseout).length;
   if (pendingCloseout > 0) {
     signals.push({
       id: 'results-pending-closeout',

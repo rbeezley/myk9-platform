@@ -345,7 +345,14 @@ function PlatformFeeCard() {
 }
 
 export default function PayoutLedgerPage() {
-  const { data: ledger, isLoading, isError, fetchStatus, refetch } = usePlatformPayoutLedger();
+  const {
+    data: ledger,
+    isLoading,
+    isError,
+    fetchStatus,
+    refetch,
+    isFetchedAfterMount,
+  } = usePlatformPayoutLedger();
   const rows = ledger?.rows;
 
   /* Same query key as PlatformIncomeCard above, so this shares that card's
@@ -394,7 +401,14 @@ export default function PayoutLedgerPage() {
           waiting for a yes. Outside the ledger's states, like the brake: a
           failed ledger read says so inside the block and never hides refunds. */}
       <WaitingForYouBlock
-        ledger={{ rows, isLoading, isError, fetchStatus, onRetry: () => void refetch() }}
+        ledger={{
+          rows,
+          isLoading,
+          isError,
+          fetchStatus,
+          isFetchedAfterMount,
+          onRetry: () => void refetch(),
+        }}
       />
 
       <section className="space-y-4">

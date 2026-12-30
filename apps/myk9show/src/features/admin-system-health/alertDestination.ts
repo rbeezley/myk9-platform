@@ -12,12 +12,16 @@
  */
 import { routeTarget, type RemediationTarget } from './remediationTarget';
 import { WAITING_FOR_YOU_HREF } from './waitingForYouLink';
+import {
+  isPayoutReminderAlert,
+  payoutIdOfReminder,
+  payoutReminderHref,
+  staleReminderReason,
+  type ReminderPayouts,
+} from './payoutReminder';
 import type { OperatorAlert } from './operatorAlertsTypes';
 
 const REFUND_KEY_PREFIX = 'refund-request-';
-// cron-process-payouts/approvalReminders.ts: awaitingApprovalDedupeKey().
-const PAYOUT_REMINDER_SOURCE = 'cron-process-payouts';
-const PAYOUT_REMINDER_KEY_PREFIX = 'payout-awaiting-approval-';
 // stripe-webhook/payoutsDisabledNotice.ts: payoutsTurnedOffKeyPrefix(clubId).
 const PAYOUTS_OFF_SOURCE = 'stripe-webhook';
 const PAYOUTS_OFF_KEY = /^payouts-turned-off-(.+?)-evt_/;
@@ -51,13 +55,6 @@ export function refundRequestIdOf(alert: OperatorAlert): string | null {
   return null;
 }
 
-export function isPayoutReminderAlert(alert: OperatorAlert): boolean {
-  return (
-    alert.source === PAYOUT_REMINDER_SOURCE &&
-    (alert.dedupeKey?.startsWith(PAYOUT_REMINDER_KEY_PREFIX) ?? false)
-  );
-}
-
 /** The club a "Stripe turned off payouts" alert is about, or null. */
 export function payoutsOffClubIdOf(alert: OperatorAlert): string | null {
   const subject = alert.detail?.live_subject;
@@ -80,11 +77,13 @@ function isRefundKnownGone(alert: OperatorAlert, refundId: string, open: OpenRef
  * The thing this alert is about, or null for an alert that has no thing to
  * open (it keeps the target it has today). `openRefundIds` is only read for a
  * refund alert: one whose request is known to be gone from the queue has
- * nothing left to open, so it is not sent to the block.
+ * nothing left to open, so it is not sent to the block. A payout reminder opens
+ * its own payout, and nothing once that payout is known to need no approval.
  */
 export function alertOpener(
   alert: OperatorAlert,
-  openRefundIds: OpenRefundIds
+  openRefundIds: OpenRefundIds,
+  reminderPayouts: ReminderPayouts = null
 ): AlertOpener | null {
   const refundId = refundRequestIdOf(alert);
   if (refundId) {
@@ -92,7 +91,10 @@ export function alertOpener(
     return { label: 'Open Waiting for you', target: routeTarget(WAITING_FOR_YOU_HREF) };
   }
   if (isPayoutReminderAlert(alert)) {
-    return { label: 'Open Waiting for you', target: routeTarget(WAITING_FOR_YOU_HREF) };
+    if (staleReminderReason(alert, reminderPayouts)) return null;
+    const payoutId = payoutIdOfReminder(alert);
+    const href = payoutId ? payoutReminderHref(payoutId) : WAITING_FOR_YOU_HREF;
+    return { label: 'Open this payout', target: routeTarget(href) };
   }
   const clubId = payoutsOffClubIdOf(alert);
   if (clubId) {
@@ -109,14 +111,19 @@ export function alertOpener(
  * queue, and while the queue is unknown (`openRefundIds` null) or has not been read since the
  * alert was written: offering Resolve on an alert about money we cannot see is
  * the wrong default. One whose request is known to be gone is a stale record
- * and keeps Resolve. The refund branch decides first so a refund alert marked
+ * and keeps Resolve. A payout reminder is live until its payout is known to need
+ * no approval. The refund branch decides first so a refund alert marked
  * `lifecycle: 'live'` still agrees with `alertOpener`.
  */
-export function isLiveAlert(alert: OperatorAlert, openRefundIds: OpenRefundIds): boolean {
+export function isLiveAlert(
+  alert: OperatorAlert,
+  openRefundIds: OpenRefundIds,
+  reminderPayouts: ReminderPayouts = null
+): boolean {
   const refundId = refundRequestIdOf(alert);
   if (refundId) return !isRefundKnownGone(alert, refundId, openRefundIds);
-  if (alert.detail?.lifecycle === 'live') return true;
-  return isPayoutReminderAlert(alert);
+  if (isPayoutReminderAlert(alert)) return !staleReminderReason(alert, reminderPayouts);
+  return alert.detail?.lifecycle === 'live';
 }
 
 /**

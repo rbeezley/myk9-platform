@@ -207,6 +207,8 @@ export interface PayoutLedgerResult {
 export function usePlatformPayoutLedger() {
   return useQuery({
     queryKey: PAYOUT_LEDGER_QUERY_KEY,
+    // Approve and Hold are offered from these rows, so every visit reads again.
+    refetchOnMount: 'always',
     queryFn: async (): Promise<PayoutLedgerResult> => {
       // Paginate: PostgREST caps a single response at 1000 rows. An unpaginated
       // read would silently understate collected/refunded/net once online

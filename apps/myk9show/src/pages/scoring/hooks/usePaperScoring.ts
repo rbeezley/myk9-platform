@@ -1,9 +1,11 @@
-import { useState, useCallback, useMemo } from 'react';
+import { useState, useCallback, useMemo, useRef } from 'react';
 import { replicatedEntriesTable } from '@/services/replication/ReplicatedEntriesTable';
 import {
   SCORE_DETAIL_CLEAR_FIELDS,
   scoreResetCheckInFields,
 } from '@/services/replication/scoreResetFields';
+import type { ReplicatedEntry } from '@/services/replication/ReplicatedEntriesTable';
+import { ScoreChangedError, scoreStamp } from '../scoreStamp';
 import type { ScoringEntry } from '../types';
 import {
   digitsToSeconds,
@@ -90,6 +92,33 @@ export function usePaperScoring(
     setRequestedEntryId(onScreenEntryId);
   }
 
+  // The stored score each dog's open form loaded (MYK9-3761).
+  const openedScores = useRef(new Map<string, string>());
+  const openScore = useCallback((entryId: string, stamp: string | undefined) => {
+    if (stamp === undefined) openedScores.current.delete(entryId);
+    else openedScores.current.set(entryId, stamp);
+  }, []);
+
+  /**
+   * Writes a score only over the one the form opened: compared on the row the write is based
+   * on, so a score that arrived meanwhile is never replaced.
+   */
+  const writeScore = useCallback(
+    async (entryId: string, build: (current: ReplicatedEntry) => Partial<ReplicatedEntry>) => {
+      const opened = openedScores.current.get(entryId);
+      let written: string | undefined;
+      await replicatedEntriesTable.updateEntryWith(entryId, current => {
+        if (opened !== undefined && scoreStamp(current) !== opened) throw new ScoreChangedError();
+        const updates = build(current);
+        written = scoreStamp({ ...current, ...updates });
+        return updates;
+      });
+      // The form stays open on what it just wrote.
+      if (written !== undefined) openedScores.current.set(entryId, written);
+    },
+    []
+  );
+
   const selectEntry = useCallback((entryId: string | null) => {
     setRequestedEntryId(entryId);
   }, []);
@@ -115,7 +144,7 @@ export function usePaperScoring(
       const completedAt = new Date().toISOString();
       setIsSaving(true);
       try {
-        await replicatedEntriesTable.updateEntry(entryId, {
+        await writeScore(entryId, () => ({
           // A paper score replaces a phone score whole (MYK9-2084): clear the
           // area/element detail first so the paper's own fields below win.
           ...SCORE_DETAIL_CLEAR_FIELDS,
@@ -137,12 +166,12 @@ export function usePaperScoring(
           scoringCompletedAt: completedAt,
           checkInStatus: 'completed',
           check_in_status: 'completed',
-        });
+        }));
       } finally {
         setIsSaving(false);
       }
     },
-    [isOneArea]
+    [isOneArea, writeScore]
   );
 
   const saveEntry = useCallback(
@@ -160,31 +189,34 @@ export function usePaperScoring(
     [performSave]
   );
 
-  const clearEntry = useCallback(async (entryId: string) => {
-    setIsSaving(true);
-    try {
-      await replicatedEntriesTable.updateEntryWith(entryId, current => ({
-        result_status: 'pending',
-        resultStatus: 'pending',
-        is_scored: false,
-        isScored: false,
-        search_time_seconds: 0,
-        searchTimeSeconds: 0,
-        total_faults: 0,
-        totalFaults: 0,
-        finalPlacement: null,
-        scoringCompletedAt: null,
-        scoring_completed_at: null,
-        disqualification_reason: null,
-        ...SCORE_DETAIL_CLEAR_FIELDS,
-        ...scoreResetCheckInFields(current),
-      }));
-      // The cleared dog stays on screen.
-      setRequestedEntryId(entryId);
-    } finally {
-      setIsSaving(false);
-    }
-  }, []);
+  const clearEntry = useCallback(
+    async (entryId: string) => {
+      setIsSaving(true);
+      try {
+        await writeScore(entryId, current => ({
+          result_status: 'pending',
+          resultStatus: 'pending',
+          is_scored: false,
+          isScored: false,
+          search_time_seconds: 0,
+          searchTimeSeconds: 0,
+          total_faults: 0,
+          totalFaults: 0,
+          finalPlacement: null,
+          scoringCompletedAt: null,
+          scoring_completed_at: null,
+          disqualification_reason: null,
+          ...SCORE_DETAIL_CLEAR_FIELDS,
+          ...scoreResetCheckInFields(current),
+        }));
+        // The cleared dog stays on screen.
+        setRequestedEntryId(entryId);
+      } finally {
+        setIsSaving(false);
+      }
+    },
+    [writeScore]
+  );
 
   const setSessionSettings = useCallback((patch: Partial<SessionSettings>) => {
     setSessionSettingsState(prev => ({ ...prev, ...patch }));
@@ -204,6 +236,7 @@ export function usePaperScoring(
     mode,
     isSaving,
     selectEntry,
+    openScore,
     nextUnscored,
     saveEntry,
     clearEntry,

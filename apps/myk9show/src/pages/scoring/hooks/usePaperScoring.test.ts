@@ -3,6 +3,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
 import { firstScorableEntryId, resolveOnScreenEntryId, usePaperScoring } from './usePaperScoring';
 import type { ScoringEntry } from '../types';
+import { ScoreChangedError, scoreStamp } from '../scoreStamp';
 
 // Mock the replicated table
 // `currentRow` is the row `updateEntryWith` hands its builder (the hydrated row
@@ -19,6 +20,8 @@ vi.mock('@/services/replication/ReplicatedEntriesTable', () => {
   );
   return { replicatedEntriesTable: table };
 });
+
+type PaperScoring = ReturnType<typeof usePaperScoring>;
 
 function makeEntry(overrides: Partial<ScoringEntry> = {}): ScoringEntry {
   return {
@@ -350,5 +353,43 @@ describe('usePaperScoring', () => {
         check_in_status: 'checked-in',
       })
     );
+  });
+
+  // MYK9-3761: a paper form only writes over the score it opened.
+  describe('a score that changed after the form opened', () => {
+    const opened = { result_status: 'qualified', search_time_seconds: 40, total_faults: 0 };
+    const corrected = { ...opened, search_time_seconds: 41 };
+
+    async function openOn(row: Record<string, unknown>) {
+      const { replicatedEntriesTable } =
+        await import('@/services/replication/ReplicatedEntriesTable');
+      const table = replicatedEntriesTable as unknown as {
+        currentRow: ReturnType<typeof vi.fn>;
+        updateEntry: ReturnType<typeof vi.fn>;
+      };
+      table.currentRow.mockReturnValue(row);
+      const { result } = renderHook(() => usePaperScoring(entries, 'user-1'));
+      act(() => result.current.openScore('e1', scoreStamp(opened as never)));
+      return { result, table };
+    }
+
+    it.each([
+      ['save', (r: PaperScoring) => r.saveEntry('e1', 'NQ', '', 0, 'Incorrect Call')],
+      ['clear', (r: PaperScoring) => r.clearEntry('e1')],
+    ])('refuses the %s and writes nothing', async (_, write) => {
+      const { result, table } = await openOn(corrected);
+      await act(async () => {
+        await expect(write(result.current)).rejects.toThrow(ScoreChangedError);
+      });
+      expect(table.updateEntry).not.toHaveBeenCalled();
+    });
+
+    it('saves over an unchanged score, then over its own save', async () => {
+      const { result, table } = await openOn(opened);
+      await act(() => result.current.saveEntry('e1', 'Q', '12345', 0));
+      table.currentRow.mockReturnValue({ ...opened, ...table.updateEntry.mock.calls[0]![1] });
+      await act(() => result.current.saveEntry('e1', 'Q', '12346', 0));
+      expect(table.updateEntry).toHaveBeenCalledTimes(2);
+    });
   });
 });

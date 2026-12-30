@@ -40,6 +40,7 @@ import type { DeskTimeRule, PaperResult, PaperScoringMode } from './paper-scorin
 import { logger } from '@/services/LoggingService';
 import { useShowManageGate } from '@/pages/ShowDetailsPage.viewer';
 import { getClassBackHref, nextUnscoredAfter } from './paperScoresheetHelpers';
+import { ScoreChangedError } from './scoreStamp';
 import { useDeskMaxTimeGate } from './useDeskMaxTimeGate';
 
 export function PaperScoresheetPage() {
@@ -285,7 +286,8 @@ export function PaperScoresheetPage() {
       logger.error(`${action}:`, 'pages', { entryId }, err as Error);
       const entry = entries.find(e => e.entryId === entryId);
       const dog = entry ? `${entry.armband} ${entry.callName}` : 'this dog';
-      setSaveError(`${action} for ${dog}. Please try again.`);
+      const next = err instanceof ScoreChangedError ? err.message : 'Please try again.';
+      setSaveError(`${action} for ${dog}. ${next}`);
       return false;
     }
   };
@@ -466,6 +468,7 @@ export function PaperScoresheetPage() {
             onSave={handleSave}
             onSaveAndNext={handleSaveAndNext}
             onClearResult={handleClearResult}
+            onFormOpen={scoring.openScore}
             isSaving={scoring.isSaving}
             timeRule={timeRule}
             sportType={sportKey}
@@ -481,6 +484,7 @@ export function PaperScoresheetPage() {
             onSave={handleSave}
             onSaveAndNext={handleSaveAndNext}
             onClearResult={handleClearResult}
+            onFormOpen={scoring.openScore}
             isSaving={scoring.isSaving}
             timeRule={timeRule}
             sportType={sportKey}

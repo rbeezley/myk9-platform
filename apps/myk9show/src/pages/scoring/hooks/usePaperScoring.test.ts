@@ -288,8 +288,20 @@ describe('usePaperScoring', () => {
       });
     });
 
-    it('still sends area 1 as the total on a one-area class', async () => {
+    it('sends area 1 as the new total on a one-area class', async () => {
       expect(await correct('13000', true)).toMatchObject({ area1_time_seconds: 90 });
+    });
+
+    // A class cut from two areas to one: area 1 must not become the total beside area 2.
+    it('keeps a dropped area breakdown when the total is unchanged on a one-area class', async () => {
+      const payload = await correct('12345', true);
+      expect(DETAIL_KEYS.filter(key => key in payload)).toEqual([]);
+    });
+
+    it('holds a dropped area time to its limit on a one-area class', async () => {
+      await expect(correct('12345', true, 'Q', { result_status: 'nq' })).rejects.toThrow(
+        /Area 2 time/
+      );
     });
   });
 

@@ -155,12 +155,12 @@ export function usePaperScoring(
       try {
         await writeScore(entryId, current => ({
           // First, so the paper's own fields below win.
-          ...paperSaveDetail(current, result, seconds, timeRule?.areaLimitSeconds),
-          // MYK9-2111: a one-area class has one time, so area 1 is the total.
-          // The server trigger rewrites a blank area 1 to the total on a
-          // Qualified result; sending it here keeps the payload equal to the
-          // stored row, so a replayed save is seen as already applied.
-          ...(isOneArea ? { area1_time_seconds: seconds } : {}),
+          ...paperSaveDetail(current, {
+            result,
+            totalSeconds: seconds,
+            isOneArea,
+            areaLimits: timeRule?.areaLimitSeconds,
+          }),
           result_status: statusValue,
           resultStatus: statusValue,
           disqualification_reason: resultReason,

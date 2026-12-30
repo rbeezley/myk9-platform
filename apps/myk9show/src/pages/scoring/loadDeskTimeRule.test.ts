@@ -39,7 +39,11 @@ describe('loadDeskTimeRule', () => {
     'times a %s class',
     async type => {
       trialType(type);
-      expect(await loadDeskTimeRule(cls())).toEqual({ required: true, maxTimeSeconds: 180 });
+      expect(await loadDeskTimeRule(cls())).toEqual({
+        required: true,
+        maxTimeSeconds: 180,
+        areaLimitSeconds: [180, 180, 180],
+      });
     }
   );
 

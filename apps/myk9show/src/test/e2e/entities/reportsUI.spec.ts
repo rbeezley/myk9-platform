@@ -47,7 +47,7 @@ test.describe('Reports UI — secretary', () => {
     // because a grouping map that omits a bucket silently hides every report in
     // it — that is how Financial Report and the four entry-counts reports
     // disappeared for weeks under the old category headings.
-    for (const label of ['Before', 'During', 'Results', 'Financials']) {
+    for (const label of ['Before', 'During', 'Results', 'After the show', 'Financials']) {
       await expect(page.getByRole('region', { name: label, exact: true })).toBeVisible();
     }
 

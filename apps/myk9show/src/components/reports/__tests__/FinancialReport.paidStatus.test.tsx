@@ -255,7 +255,18 @@ describe('FinancialReport lines on a form that still owes (MYK9-3824)', () => {
       { cardCollectedCents: 3000, cardHeldCents: 3000 },
     ],
     ['desk money all handed back', 'Unpaid', { deskPaidCents: 3000, deskRefundedCents: 3000 }],
-    ['marked paid online, amount not recorded', 'Form owes', { markedPaidOnline: true }],
+    // The read gives a paid_online form nothing outstanding; the line must not say it owes.
+    [
+      'marked paid online, amount not recorded',
+      'Unpaid',
+      { paymentStatus: 'paid_online', markedPaidOnline: true, outstandingCents: 0 },
+    ],
+    // A footer with nothing outstanding never sits beside "Form owes".
+    [
+      'desk money in and nothing outstanding',
+      'Unpaid',
+      { deskPaidCents: 3000, outstandingCents: 0 },
+    ],
   ])('an open class on a form with %s reads %s', (_name, status, money) => {
     const row = formRow({
       formId: 'form-ann',

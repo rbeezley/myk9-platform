@@ -300,8 +300,10 @@ const FORM_OWES_LABEL = 'Form owes';
  * a form a later class reopened was paid, and reads Paid. An open class on a form that holds desk
  * money reads "Form owes": a part payment re-stamps every desk class open, so which of them the
  * money paid is not known, and Unpaid could ask for money already in. Card money is placed per
- * class (`card_paid`), so card money alone leaves an open class Unpaid. Label only: the money is
- * the form footer's.
+ * class (`card_paid`), so card money alone leaves an open class Unpaid. "Form owes" also needs the
+ * form's footer to show money owed (Codex 6223 r1): a form marked "Paid in Full: Online" holds no
+ * recorded amount and the read gives it nothing outstanding, so its open class keeps Unpaid, as
+ * before. Label only: the money is the form footer's.
  */
 function lineDisposition(
   line: FinancialReportLine,
@@ -312,10 +314,9 @@ function lineDisposition(
   if (line.ownPaymentStatus && dispositionOf(mapPaymentStatus(line.ownPaymentStatus)) === 'paid') {
     return 'paid';
   }
-  const deskHeld = row
-    ? row.deskPaidCents - row.deskRefundedCents > 0 || row.markedPaidOnline
-    : false;
-  return deskHeld ? FORM_OWES_LABEL : 'unpaid';
+  const formOwesWithDeskMoney =
+    row !== null && row.outstandingCents > 0 && row.deskPaidCents - row.deskRefundedCents > 0;
+  return formOwesWithDeskMoney ? FORM_OWES_LABEL : 'unpaid';
 }
 
 // MYK9-3731: the line carries the raw database word. Card payments are stored as plain `paid`,

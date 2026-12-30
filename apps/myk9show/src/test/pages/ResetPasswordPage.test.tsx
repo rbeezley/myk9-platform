@@ -1,5 +1,5 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { testJwt } from '@/features/step-up/stepUpTestTokens';
@@ -151,15 +151,82 @@ describe('ResetPasswordPage', () => {
 
   it('offers a new link when the form sat too long', async () => {
     const now = Date.now();
-    const clock = vi.spyOn(Date, 'now').mockReturnValue(now);
     resetPage(linkState('s-u1', now));
-    await screen.findByLabelText('New password');
-    clock.mockReturnValue(now + 16 * 60_000);
-    await fillAndUpdate();
+    const user = userEvent.setup();
+    await user.type(await screen.findByLabelText('New password'), 'newpassword123');
+    await user.type(screen.getByLabelText('Confirm password'), 'newpassword123');
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(now + 16 * 60_000);
+    // Synchronous, so it is the save's own check that answers, not the timer.
+    fireEvent.click(screen.getByRole('button', { name: 'Update Password' }));
 
     await expectExpired('Request new reset link');
     expect(mockSetPassword).not.toHaveBeenCalled();
     clock.mockRestore();
+  });
+
+  // MYK9-3785: nothing left typed past the window can be revealed or saved.
+  describe('left open past the link window', () => {
+    beforeEach(() => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    const typeBoth = async () => {
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+      await user.type(await screen.findByLabelText('New password'), 'newpassword123');
+      await user.type(screen.getByLabelText('Confirm password'), 'newpassword123');
+      return user;
+    };
+    const passTheWindow = () => act(() => vi.advanceTimersByTimeAsync(15 * 60_000 + 1_000));
+
+    it('closes the form on its own', async () => {
+      resetPage();
+      await typeBoth();
+      await passTheWindow();
+
+      await expectExpired('Request new reset link');
+    });
+
+    // A sleeping computer stops timers, so the eye button checks the clock itself.
+    it.each([0, 1])('will not reveal field %i once the window has passed', async field => {
+      resetPage();
+      const user = await typeBoth();
+      vi.setSystemTime(Date.now() + 16 * 60_000);
+      await user.click(screen.getAllByRole('button', { name: 'Show password' })[field]);
+
+      await expectExpired('Request new reset link');
+    });
+
+    it('empties the fields but lets a save already under way report itself', async () => {
+      let finish = () => {};
+      mockSetPassword.mockReturnValue(new Promise<void>(resolve => (finish = resolve)));
+      resetPage();
+      const user = await typeBoth();
+      await user.click(screen.getByRole('button', { name: 'Update Password' }));
+      await passTheWindow();
+
+      expect(screen.getByLabelText('New password')).toHaveValue('');
+      expect(screen.getByLabelText('Confirm password')).toHaveValue('');
+      await act(async () => finish());
+      expect(await screen.findByText('Password Updated')).toBeVisible();
+    });
+
+    it('closes the form if that save then fails', async () => {
+      let refuse = () => {};
+      mockSetPassword.mockReturnValue(
+        new Promise<void>((_resolve, reject) => (refuse = () => reject({ status: 0 })))
+      );
+      resetPage();
+      const user = await typeBoth();
+      await user.click(screen.getByRole('button', { name: 'Update Password' }));
+      await passTheWindow();
+      await act(async () => refuse());
+      await act(() => vi.advanceTimersByTimeAsync(1_000));
+
+      await expectExpired('Request new reset link');
+    });
   });
 
   it('does not save mismatched or short passwords', async () => {

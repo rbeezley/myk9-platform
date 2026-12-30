@@ -316,3 +316,21 @@ export function formBalanceLine(group: FormMoneyGroup): string | null {
   if (Math.round(due * 100) <= 0) return null;
   return balanceLine(receivedDollars(group), due);
 }
+
+/**
+ * MYK9-3800: the parts of a form paid two ways, card money online AND desk money (cash or check
+ * the secretary recorded), e.g. $60 online and $30 at the desk. Its status and stored method name
+ * only one of the two, so a surface that names a single method for the whole amount misstates
+ * where the money came from. Null when the money came one way, or the payment record did not load.
+ */
+export function formPaidParts(
+  group: FormMoneyGroup
+): { onlineDollars: number; deskDollars: number } | null {
+  if (formMoneyUnknown(group) || group.enrollmentId == null || group.totalAmountUnit !== 'cents') {
+    return null;
+  }
+  const onlineDollars = group.cardCoveredAmount;
+  const deskDollars = netReceivedDollars(group);
+  if (Math.round(onlineDollars * 100) <= 0 || Math.round(deskDollars * 100) <= 0) return null;
+  return { onlineDollars, deskDollars };
+}

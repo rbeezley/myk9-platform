@@ -434,16 +434,16 @@ describe('SystemHealthPage', () => {
     // start (MYK9-2845), so only an unreadable record reaches this wording.
     expect(screen.getAllByText(/cannot confirm the payout run started/i)).toHaveLength(1);
     expect(
-      screen.getByText(/Background schedules — scheduled web requests are sent/i)
+      screen.getByText(/Background schedules: scheduled web requests are sent/i)
     ).toBeInTheDocument();
     expect(
-      screen.getByText(/Sign-in email failures — delivery failures raise alerts/i)
+      screen.getByText(/Sign-in email failures: delivery failures raise alerts/i)
     ).toBeInTheDocument();
-    expect(screen.getByText(/Other email delivery — no check/i)).toBeInTheDocument();
+    expect(screen.getByText(/Other email delivery: no check/i)).toBeInTheDocument();
     expect(
-      screen.getByText(/Sync backlog — waiting changes stay on each device; no central check/i)
+      screen.getByText(/Sync backlog: waiting changes stay on each device; no central check/i)
     ).toBeInTheDocument();
-    expect(screen.getByText(/Site uptime — no outside availability check/i)).toBeInTheDocument();
+    expect(screen.getByText(/Site uptime: no outside availability check/i)).toBeInTheDocument();
     expect(screen.getByText(/3 of 17 surfaces unmonitored/i)).toBeInTheDocument();
   });
 
@@ -465,7 +465,7 @@ describe('SystemHealthPage', () => {
     render(<SystemHealthPage />);
 
     expect(
-      screen.getByText(/Health probe — this page does not have enough evidence to confirm success/i)
+      screen.getByText(/Health probe: this page does not have enough evidence to confirm success/i)
     ).toBeInTheDocument();
     expect(screen.queryByText(/scheduled request was sent/i)).not.toBeInTheDocument();
   });
@@ -489,7 +489,7 @@ describe('SystemHealthPage', () => {
 
     expect(
       screen.getByText(
-        /Public access grants — this run did not collect enough evidence to confirm success/i
+        /Public access grants: this run did not collect enough evidence to confirm success/i
       )
     ).toBeInTheDocument();
     expect(screen.getByText(/3 of 17 surfaces unmonitored/i)).toBeInTheDocument();

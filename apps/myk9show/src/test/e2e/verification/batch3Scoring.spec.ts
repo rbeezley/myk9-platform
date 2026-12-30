@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator, type TestInfo } from '@playwright/test';
 import { disposableClass as scenario, registerDisposableProofHooks } from './disposableClass';
 import {
   evidence,
@@ -12,6 +12,15 @@ import {
   setState,
   settledValue,
 } from './showDayProof.helpers';
+
+/** The table can re-render between the assertions and the shot, detaching the element. */
+async function attachElement(info: TestInfo, name: string, element: Locator) {
+  let body: Buffer | undefined;
+  await expect(async () => {
+    body = await element.screenshot({ timeout: 5_000 });
+  }).toPass({ timeout: 15_000 });
+  await info.attach(name, { body, contentType: 'image/png' });
+}
 
 registerDisposableProofHooks();
 
@@ -171,10 +180,7 @@ test('manual class placements agree on Show Desk, in Fix and in the report previ
         index === 0 ? '2' : index === 1 ? '1' : '—'
       );
     }
-    await info.attach(`check-scores-${f.classId}`, {
-      body: await table.screenshot(),
-      contentType: 'image/png',
-    });
+    await attachElement(info, `check-scores-${f.classId}`, table);
     await scores.getByRole('link', { name: 'Fix score for Willow', exact: true }).click();
     await expect(page.getByRole('button', { name: /Willow/ })).toContainText('2nd');
     await expect(page.getByRole('button', { name: /Cooper/ })).toContainText('1st');
@@ -212,10 +218,7 @@ test('manual class placements agree on Show Desk, in Fix and in the report previ
       previewOrder: order,
       nonLocalSockets: secretary.nonLocalSocketUrls,
     });
-    await info.attach(`print-preview-${f.classId}`, {
-      body: await reportTable.screenshot(),
-      contentType: 'image/png',
-    });
+    await attachElement(info, `print-preview-${f.classId}`, reportTable);
     await secretary.context.close();
   }
 });

@@ -31,10 +31,6 @@ import {
   formatCheckedAgo,
 } from '@/features/admin-system-health/systemHealthSelectors';
 import {
-  coverageForCheck,
-  HEALTH_COVERAGE_SURFACES,
-} from '@/features/admin-system-health/healthCoverage';
-import {
   buildCheckHistories,
   filterChecks,
   summarizeChecks,
@@ -50,6 +46,7 @@ import {
   withoutCountedRefundAlerts,
 } from '@/features/admin-system-health/alertDestination';
 import { useOpenRefundIds } from '@/features/admin-system-health/useOpenRefundIds';
+import { ALERTS_SECTION_ID, revealElement } from '@/features/admin-system-health/useLinkedAlert';
 import { cn } from '@/lib/utils';
 import { useListUrlParams } from '@/hooks/useListUrlParams';
 import { ListResultLine, ListViewTabs, type ListView } from '@/components/list-toolkit';
@@ -58,9 +55,9 @@ import {
   BoardCard,
   BoardError,
   BoardSkeleton,
-  Eyebrow,
   VerdictChips,
 } from './SystemHealth/HealthBoardPrimitives';
+import { CoverageCard, EnvironmentCard } from './SystemHealth/HealthSideCards';
 import { HealthCheckRow } from './SystemHealth/HealthCheckRow';
 import { IncidentNoticeCard } from './SystemHealth/IncidentNoticeCard';
 import { PhoneAlertsCard } from './SystemHealth/PhoneAlertsCard';
@@ -70,6 +67,7 @@ import { WaitingForApprovalCard } from './SystemHealth/WaitingForApprovalCard';
 
 const CHECK_FILTERS: readonly CheckFilter[] = ['all', 'fail', 'warn', 'ok'];
 const CHECK_NOUN = ['check', 'checks'] as const;
+const CHECKS_SECTION_ID = 'health-checks';
 
 /** The `daily-health-check` pg_cron entry: `0 7 * * *`, i.e. 07:00 UTC. */
 const SCHEDULE_UTC_HOUR = 7;
@@ -186,108 +184,18 @@ function FreshnessBand({
 }
 
 /** Shown in the loading, error and loaded states: none of these depends on the health read. */
-function OperatorCards(props: ComponentProps<typeof PhoneAlertsCard>) {
+function OperatorCards({
+  revealLog,
+  pageSettled,
+  ...props
+}: ComponentProps<typeof PhoneAlertsCard> & ComponentProps<typeof OperatorAlertsSection>) {
   return (
     <>
-      <OperatorAlertsSection />
+      <OperatorAlertsSection revealLog={revealLog} pageSettled={pageSettled} />
       <PhoneAlertsCard {...props} />
       <WaitingForApprovalCard />
       <IncidentNoticeCard />
     </>
-  );
-}
-
-function CoverageCard({
-  unprovableChecks,
-}: {
-  unprovableChecks: Array<{ key: string; label: string }>;
-}) {
-  const unmonitoredCount = HEALTH_COVERAGE_SURFACES.filter(
-    surface => surface.verificationLevel === 'none'
-  ).length;
-  const visibleSurfaces = HEALTH_COVERAGE_SURFACES.filter(
-    surface => surface.verificationLevel !== 'full' || !surface.checkKey
-  );
-  const runtimeUnprovableChecks = unprovableChecks
-    .map(check => ({ check, coverage: coverageForCheck(check.key) }))
-    .filter(({ coverage }) => !coverage || coverage.verificationLevel === 'full');
-
-  return (
-    <BoardCard>
-      <Eyebrow>Coverage</Eyebrow>
-      <p className="mt-2 text-sm text-foreground">What the platform can and can&apos;t prove.</p>
-
-      {runtimeUnprovableChecks.map(({ check, coverage }) => (
-        <p key={check.key} className="mt-2 text-sm leading-relaxed text-muted-foreground">
-          {coverage
-            ? `${coverage.label} — this run did not collect enough evidence to confirm success.`
-            : `${check.label} — this page does not have enough evidence to confirm success.`}
-        </p>
-      ))}
-
-      <ul className="mt-3 space-y-1">
-        {visibleSurfaces.map(surface => (
-          <li key={surface.label} className="text-sm text-muted-foreground">
-            <span
-              aria-hidden
-              className={cn(
-                'mr-1.5 inline-block size-[6px] rounded-full align-middle',
-                surface.verificationLevel === 'full'
-                  ? 'bg-success'
-                  : surface.verificationLevel === 'dispatch-only'
-                    ? 'bg-warning'
-                    : 'bg-muted-foreground'
-              )}
-            />
-            {surface.label} — {surface.detail}
-          </li>
-        ))}
-      </ul>
-
-      <p className="mt-3 border-t border-border pt-2.5 font-mono text-sm text-muted-foreground">
-        {unmonitoredCount} of {HEALTH_COVERAGE_SURFACES.length} surfaces unmonitored
-      </p>
-    </BoardCard>
-  );
-}
-
-/**
- * The migrations check reports "latest <version> (N applied)". Environment wants
- * the version alone — echoing the whole detail string would print the same
- * sentence twice on one screen, in two places that could later drift apart.
- */
-function migrationVersion(detail: string | null): string | null {
-  if (!detail) return null;
-  return /latest (\S+)/.exec(detail)?.[1] ?? null;
-}
-
-function EnvironmentCard({
-  source,
-  migrationsDetail,
-}: {
-  source: string;
-  migrationsDetail: string | null;
-}) {
-  const version = migrationVersion(migrationsDetail);
-  const displaySource = source.startsWith('cron-health-check:manual:')
-    ? 'cron-health-check (Run now)'
-    : source;
-  return (
-    <BoardCard>
-      <Eyebrow>Environment</Eyebrow>
-      <dl className="mt-2 space-y-2 text-xs">
-        <div className="flex justify-between gap-3">
-          <dt className="text-muted-foreground">Written by</dt>
-          <dd className="font-mono text-foreground">{displaySource || 'unknown'}</dd>
-        </div>
-        {version && (
-          <div className="flex justify-between gap-3">
-            <dt className="text-muted-foreground">Migration</dt>
-            <dd className="break-all font-mono text-foreground">{version}</dd>
-          </div>
-        )}
-      </dl>
-    </BoardCard>
   );
 }
 
@@ -301,6 +209,7 @@ export default function SystemHealthPage() {
   const runHealthCheck = useRunSystemHealthCheck();
   // Above the layout branches: a cold open from a test alert's link keeps its result.
   const testConfirmation = useConfirmTestFromLink();
+  const [revealLog] = useState(() => new Set<string>());
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const clock = window.setInterval(() => setNow(Date.now()), 60_000);
@@ -310,6 +219,10 @@ export default function SystemHealthPage() {
   const filter = readOneOf('status', CHECK_FILTERS) ?? 'all';
   const setFilter = (next: CheckFilter) => patch({ status: next === 'all' ? null : next });
   const [openKey, setOpenKey] = useState<string | null>(null);
+  const showChecks = (next: CheckFilter) => {
+    setFilter(next);
+    revealElement(document.getElementById(CHECKS_SECTION_ID));
+  };
 
   const snapshots = useMemo(() => data?.history ?? [], [data]);
   const checks = useMemo(() => buildCheckHistories(snapshots, undefined, now), [snapshots, now]);
@@ -325,6 +238,13 @@ export default function SystemHealthPage() {
     [summary]
   );
 
+  const operatorProps = {
+    now,
+    confirmation: testConfirmation,
+    revealLog,
+    pageSettled: !isLoading,
+  };
+
   if (isLoading) {
     return (
       <PageShell>
@@ -333,7 +253,7 @@ export default function SystemHealthPage() {
           {/* OperatorAlertsSection has its own query/loading/error states and
               must not disappear behind a snapshots-query outage (money-path
               alerts are unrelated to the daily health-job pipeline). */}
-          <OperatorCards now={now} confirmation={testConfirmation} />
+          <OperatorCards {...operatorProps} />
         </div>
       </PageShell>
     );
@@ -351,7 +271,7 @@ export default function SystemHealthPage() {
             }
             onRetry={() => void refetch()}
           />
-          <OperatorCards now={now} confirmation={testConfirmation} />
+          <OperatorCards {...operatorProps} />
         </div>
       </PageShell>
     );
@@ -442,8 +362,17 @@ export default function SystemHealthPage() {
               >
                 {explanation}
               </p>
+              {(alertSummary?.unresolved ?? 0) > 0 && (
+                <button
+                  type="button"
+                  onClick={() => revealElement(document.getElementById(ALERTS_SECTION_ID))}
+                  className="mt-2 inline-flex min-h-11 items-center text-sm font-medium text-foreground underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  Go to unresolved alerts
+                </button>
+              )}
             </div>
-            {!effective.isEmpty && <VerdictChips summary={summary} />}
+            {!effective.isEmpty && <VerdictChips summary={summary} onSelect={showChecks} />}
           </div>
         </BoardCard>
 
@@ -458,14 +387,16 @@ export default function SystemHealthPage() {
           onRunNow={() => void runHealthCheck.mutateAsync()}
         />
 
-        <ActiveUsersCard />
-
         <div className="grid grid-cols-1 items-start gap-[18px] lg:grid-cols-[minmax(0,1fr)_340px]">
           {/* min-w-0: a grid item defaults to min-width:auto, so without this the
               track refuses to shrink below the widest row and the checks list
               overflows its column — clipping the status badge clean off the page
               rather than truncating the detail text. */}
-          <div className="flex min-w-0 flex-col gap-3">
+          <div
+            id={CHECKS_SECTION_ID}
+            tabIndex={-1}
+            className="flex min-w-0 scroll-mt-20 flex-col gap-3 focus:outline-none"
+          >
             <ListViewTabs
               label="Filter checks by status"
               views={views}
@@ -519,12 +450,16 @@ export default function SystemHealthPage() {
           </div>
 
           <aside className="flex flex-col gap-[18px]">
-            <OperatorCards now={now} confirmation={testConfirmation} />
+            <OperatorCards {...operatorProps} />
             <QuerySpeedCard />
             <CoverageCard unprovableChecks={unprovableChecks} />
             <EnvironmentCard source={latest?.source ?? ''} migrationsDetail={migrationsDetail} />
           </aside>
         </div>
+
+        {/* Below the grid: the chart is history, and it loads late, so above the
+            checks and alerts it pushed them down after the page had settled. */}
+        <ActiveUsersCard />
       </div>
     </PageShell>
   );

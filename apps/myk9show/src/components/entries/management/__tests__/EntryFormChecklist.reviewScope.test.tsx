@@ -146,13 +146,13 @@ describe('buildFormChecklist expired wait-list offer (MYK9-3801)', () => {
 
   it('says the offer expired unpaid and what Accept does', () => {
     expect(noteFor('promotion-expired')).toBe(
-      'Wait-list offer expired unpaid. Accept enters the dog anyway.'
+      'Waitlist offer expired unpaid. Accept enters the dog anyway.'
     );
   });
 
   it('does not say unpaid over an entry that was paid', () => {
     expect(noteFor('promotion-expired', { paymentStatus: PaymentStatus.PAID_BY_CASH })).toBe(
-      'Wait-list offer expired. Accept enters the dog anyway.'
+      'Waitlist offer expired. Accept enters the dog anyway.'
     );
   });
 

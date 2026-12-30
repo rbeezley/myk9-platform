@@ -645,6 +645,6 @@ describe('EntryRegistrationQueue expired wait-list offer', () => {
         onPageChange={vi.fn()}
       />
     );
-    expect(screen.queryByText('Wait-list offer expired') !== null).toBe(said);
+    expect(screen.queryByText('Waitlist offer expired') !== null).toBe(said);
   });
 });

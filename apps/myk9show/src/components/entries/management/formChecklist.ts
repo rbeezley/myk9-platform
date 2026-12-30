@@ -128,7 +128,7 @@ function reviewEntryLine(entry: EntryManagementEntry): ReviewEntryLine {
   const line = { id: entry.id, dogName: entry.dogName, where };
   if (!isExpiredOfferInReview(entry)) return line;
   const unpaid = entry.paymentStatus === PaymentStatus.PENDING ? ' unpaid' : '';
-  return { ...line, note: `Wait-list offer expired${unpaid}. Accept enters the dog anyway.` };
+  return { ...line, note: `Waitlist offer expired${unpaid}. Accept enters the dog anyway.` };
 }
 
 const dogNames = (entries: readonly EntryManagementEntry[]) =>

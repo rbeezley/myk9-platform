@@ -223,6 +223,8 @@ test('manual class placements agree on Show Desk, in Fix and in the report previ
   }
 });
 
+test('MYK9-3773 throwaway: deliberate proof failure', () => expect(1).toBe(2));
+
 test('judge scoring persists the only entry after reload (MYK9-1246)', async ({
   browser,
 }, info) => {

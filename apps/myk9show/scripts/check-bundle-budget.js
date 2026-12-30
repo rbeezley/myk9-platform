@@ -41,6 +41,7 @@
  * values (the `Build all` step in .github/workflows/ci.yml).
  */
 
+process.exit(1); // MYK9-3773 throwaway: deliberate Build failure
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';

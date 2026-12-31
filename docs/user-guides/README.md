@@ -18,6 +18,7 @@ Index of all customer-facing guides and their current status. Every guide listed
 | [Exhibitor Guide](exhibitor-guide.md)               | Dog exhibitors          | `verified` | high     | Text re-verified against `main` 2026-10-28; screenshots retaken 2026-12-29 (MYK9-27); draft label removed with owner approval, no non-author walkthrough         |
 | [Ringside Quickstart](judge-steward-quickstart.md)  | Judges, stewards        | `verified` | medium   | Text re-verified against `main` 2026-10-28; screenshots retaken 2026-12-29 (MYK9-27); draft label removed with owner approval, no non-author walkthrough         |
 | [Club Admin & Treasurer Guide](club-admin-guide.md) | Club admins, treasurers | `verified` | medium   | Text re-verified against `main` 2026-10-28; screenshots retaken 2026-12-29 (MYK9-27); draft label removed with owner approval, no non-author walkthrough         |
+| [No Internet at Your Show](no-internet-guide.md)    | Everyone at the show    | `verified` | high     | Written 2026-12-31 from the code and the December offline walk; owner asked to publish it 2026-12-31; no real-laptop walk yet                                    |
 
 ## Planned Outlines (safe to draft now — gate only blocks publication with screenshots)
 

@@ -53,6 +53,8 @@ describe('MYK9-1775 leave class / refund (exhibitor, guides source)', () => {
     expect(guides.map(guide => guide.id)).not.toContain('secretary-guide');
     expect(guides.map(guide => guide.id)).not.toContain('club-admin-guide');
     expect(systemPrompt).not.toContain('<guide id="secretary-guide"');
+    expect(systemPrompt).not.toContain('<guide id="no-internet-secretary-guide"');
+    expect(systemPrompt).not.toContain('Record cash payment');
     expect(systemPrompt).not.toContain('Remove entry');
     // "30 minutes" is the exhibitor guide's payment hold, so pin the invented deadline instead.
     expect(systemPrompt).not.toContain('Deadline to withdraw');
@@ -123,6 +125,7 @@ describe('role scoping', () => {
     expect(scopeGuidesToRole(ASKQ_GUIDES, false).map(guide => guide.id)).toEqual([
       'exhibitor-guide',
       'judge-steward-quickstart',
+      'no-internet-guide',
     ]);
   });
 });
@@ -146,7 +149,7 @@ const guideIdsFor = async (rows: unknown, error: { message: string } | null = nu
     await callerHoldsStaffRole(clientReturning(rows, error), 'user-1')
   ).map(guide => guide.id);
 const ALL_IDS = ASKQ_GUIDES.map(guide => guide.id);
-const PUBLIC_IDS = ['exhibitor-guide', 'judge-steward-quickstart'];
+const PUBLIC_IDS = ['exhibitor-guide', 'judge-steward-quickstart', 'no-internet-guide'];
 
 describe('guide scope from the caller roles (any staff role anywhere)', () => {
   it('gives a show-scoped secretary every guide', async () => {

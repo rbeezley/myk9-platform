@@ -245,6 +245,8 @@ On show day, a green **Today** panel appears near the top of My Shows. It only s
 
 Without a signal, the panel says it is offline and the time it last updated. A call saved before you lost signal turns grey and starts with that time, with a reminder that it may be out of date. Ask the gate steward, or check again when you have signal.
 
+Poor signal at the site? See [what you will and will not see](https://help.myk9show.com/guides/no-internet-guide#exhibitors).
+
 ![E-13: My Shows on a phone, with the green Today panel at the top: the next scheduled class names the dog, class, start time, armband, running order and judge, then the check-in button for that class](../screenshots/E-13.png)
 
 Tap **Open Ringside** to open that show in Ringside. With two shows, each show has its own button.

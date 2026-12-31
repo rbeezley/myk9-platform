@@ -36,6 +36,7 @@ import { isOwnAddressNeeded } from '@/features/registration/ownAddressNeeded';
 import { deriveRegistryId } from '@/features/registries';
 import { clubWaiverSigner, useWizardClubWaivers } from '@/features/waivers/useWizardClubWaivers';
 import { useRecordAcceptances } from '@/features/entryAgreement/useRecordAcceptances';
+import { useAgreementTick } from '@/features/entryAgreement/useAgreementTick';
 import { useWizardFollowClub } from '@/features/club-follows/useWizardFollowClub';
 import { useShowStore } from '@/store/showStore';
 import { useCartStore } from '@/store/cartStore';
@@ -369,7 +370,6 @@ export function useRegistrationWizardState() {
   const [drawFiled, setDrawFiled] = useState<HandledDraftClass[] | null>(null);
   const releaseLeaveGuard = useCreatedInSession()?.markFiled ?? noop;
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [agreedToEntryAgreement, setAgreedToEntryAgreement] = useState(false);
   const submittingRef = useRef(false);
   const mountedRef = useRef(true);
   const hasAutoSelectedDogs = useRef(false);
@@ -592,6 +592,11 @@ export function useRegistrationWizardState() {
     isPlaceholderData: agreementIsPlaceholder,
   } = useOrganizationAgreement(currentShow?.organization ?? '');
   const {
+    agreed: agreedToEntryAgreement,
+    acceptance: agreementAcceptance,
+    setAgreed: setAgreedToEntryAgreement,
+  } = useAgreementTick(showId, entryAgreement?.agreement_text);
+  const {
     required: agreementRequired,
     loadingNow: agreementLoadingNow,
     unavailable: agreementUnavailable,
@@ -728,8 +733,8 @@ export function useRegistrationWizardState() {
   const recordAcceptances = useRecordAcceptances({
     showId,
     dogIds: enteredDogIds,
-    agreementText: agreementRequired ? entryAgreement?.agreement_text : undefined,
-    agreed: agreedToEntryAgreement,
+    acceptance: agreementRequired ? agreementAcceptance : undefined,
+    dogs,
     staff: currentWorkflowMode !== 'exhibitor',
     canFileOffline: currentWorkflowMode !== 'exhibitor' && !drawEntry,
     recordWaivers: clubWaivers.record,

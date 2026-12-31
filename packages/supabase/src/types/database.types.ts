@@ -3573,6 +3573,8 @@ export type Database = {
       }
       entry_agreement_acceptances: {
         Row: {
+          acceptance_id: string
+          accepted_at: string
           agreement_text: string
           created_at: string
           dog_id: string
@@ -3585,6 +3587,8 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          acceptance_id: string
+          accepted_at: string
           agreement_text: string
           created_at?: string
           dog_id: string
@@ -3596,6 +3600,8 @@ export type Database = {
           signer_person_id?: string | null
         }
         Update: {
+          acceptance_id?: string
+          accepted_at?: string
           agreement_text?: string
           created_at?: string
           dog_id?: string
@@ -17678,10 +17684,13 @@ export type Database = {
       }
       record_entry_agreement: {
         Args: {
+          p_acceptance_id: string
+          p_accepted_at?: string
           p_agreement_text: string
           p_dog_ids: string[]
           p_method: string
           p_show_id: string
+          p_signer_person_ids?: string[]
         }
         Returns: number
       }

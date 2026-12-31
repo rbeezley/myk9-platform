@@ -107,52 +107,61 @@ SELECT pg_temp.expect_eq(
   has_table_privilege('authenticated', 'public.entry_agreement_acceptances', 'INSERT,UPDATE,DELETE')::text,
   'false', 'A1b authenticated cannot write the table directly');
 SELECT pg_temp.expect_eq(
-  (has_function_privilege('anon', 'public.record_entry_agreement(uuid, uuid[], text, text)', 'EXECUTE')
+  (has_function_privilege('anon', 'public.record_entry_agreement(uuid, uuid, uuid[], text, text, uuid[], timestamptz)', 'EXECUTE')
    OR has_function_privilege('anon', 'public.get_show_entry_agreements(uuid, uuid[])', 'EXECUTE'))::text,
   'false', 'A1c anon cannot execute the functions');
 
 SET LOCAL ROLE authenticated;
 
--- A2
+-- A2 (the first argument is the acceptance id the app picks when the box is ticked)
 SELECT pg_temp.as_user('012');
 SELECT pg_temp.expect_eq(
-  public.record_entry_agreement(pg_temp.id('101'), ARRAY[pg_temp.id('401')], 'online', 'Wording one.')::text,
+  public.record_entry_agreement(pg_temp.id('901'), pg_temp.id('101'), ARRAY[pg_temp.id('401')], 'online', 'Wording one.')::text,
   '1', 'A2a the owner accepts the current wording');
 SELECT pg_temp.expect_eq(
-  public.record_entry_agreement(pg_temp.id('101'), ARRAY[pg_temp.id('401')], 'online', 'Wording one.')::text,
-  '0', 'A2b a retry adds no row');
-RESET ROLE;
-ALTER TABLE public.entry_agreement_acceptances DISABLE TRIGGER entry_agreement_acceptances_immutable;
-UPDATE public.entry_agreement_acceptances SET created_at = created_at - interval '1 hour'
-WHERE show_id = pg_temp.id('101');
-ALTER TABLE public.entry_agreement_acceptances ENABLE TRIGGER entry_agreement_acceptances_immutable;
-SET LOCAL ROLE authenticated;
+  public.record_entry_agreement(pg_temp.id('901'), pg_temp.id('101'), ARRAY[pg_temp.id('401')], 'online', 'Wording one.')::text,
+  '0', 'A2b a retry of the same acceptance adds no row');
 SELECT pg_temp.expect_eq(
-  public.record_entry_agreement(pg_temp.id('101'), ARRAY[pg_temp.id('401')], 'online', 'Wording one.')::text,
-  '1', 'A2b2 a later entry is a new acceptance with its own time');
+  public.record_entry_agreement(pg_temp.id('902'), pg_temp.id('101'), ARRAY[pg_temp.id('401')], 'online', 'Wording one.')::text,
+  '1', 'A2b2 a new tick straight after is a new record');
 SELECT pg_temp.expect_sqlstate(
-  format($q$SELECT public.record_entry_agreement(%L, ARRAY[%L]::uuid[], 'online', 'Old wording.')$q$,
-         pg_temp.id('101'), pg_temp.id('401')),
+  format($q$SELECT public.record_entry_agreement(%L, %L, ARRAY[%L]::uuid[], 'online', 'Old wording.')$q$,
+         pg_temp.id('903'), pg_temp.id('101'), pg_temp.id('401')),
   '55000', 'A2c wording that is not current is refused');
 SELECT pg_temp.expect_sqlstate(
-  format($q$SELECT public.record_entry_agreement(%L, ARRAY[%L]::uuid[], 'online', 'Wording one.')$q$,
-         pg_temp.id('101'), pg_temp.id('403')),
+  format($q$SELECT public.record_entry_agreement(%L, %L, ARRAY[%L]::uuid[], 'online', 'Wording one.')$q$,
+         pg_temp.id('904'), pg_temp.id('101'), pg_temp.id('403')),
   '42501', 'A2d another person''s dog is refused');
 SELECT pg_temp.as_user('016');
 SELECT pg_temp.expect_eq(
-  public.record_entry_agreement(pg_temp.id('101'), ARRAY[pg_temp.id('401')], 'online', 'Wording one.')::text,
+  public.record_entry_agreement(pg_temp.id('905'), pg_temp.id('101'), ARRAY[pg_temp.id('401')], 'online', 'Wording one.')::text,
   '1', 'A2e a co-owner may accept');
 
 -- A3
 SELECT pg_temp.as_user('012');
 SELECT pg_temp.expect_sqlstate(
-  format($q$SELECT public.record_entry_agreement(%L, ARRAY[%L]::uuid[], 'paper', NULL)$q$,
-         pg_temp.id('101'), pg_temp.id('401')),
+  format($q$SELECT public.record_entry_agreement(%L, %L, ARRAY[%L]::uuid[], 'paper', NULL)$q$,
+         pg_temp.id('906'), pg_temp.id('101'), pg_temp.id('401')),
   '42501', 'A3a an exhibitor cannot record a paper form');
+-- A secretary of a club myK9Show has not approved cannot name a stranger's dog (MYK9-3411).
+RESET ROLE;
+UPDATE public.clubs SET authorized_at = NULL WHERE id = pg_temp.id('021');
+SET LOCAL ROLE authenticated;
 SELECT pg_temp.as_user('014');
+SELECT pg_temp.expect_sqlstate(
+  format($q$SELECT public.record_entry_agreement(%L, %L, ARRAY[%L]::uuid[], 'paper', NULL)$q$,
+         pg_temp.id('907'), pg_temp.id('101'), pg_temp.id('403')),
+  '42501', 'A3b a dog the caller cannot see is refused');
+RESET ROLE;
+UPDATE public.clubs SET authorized_at = now() WHERE id = pg_temp.id('021');
+SET LOCAL ROLE authenticated;
+SELECT pg_temp.as_user('014');
+-- The signer is the one the desk had when it confirmed, even though the dog has since changed hands.
 SELECT pg_temp.expect_eq(
-  public.record_entry_agreement(pg_temp.id('101'), ARRAY[pg_temp.id('403')], 'paper', NULL)::text,
-  '1', 'A3b the secretary records a signed paper form');
+  public.record_entry_agreement(
+    pg_temp.id('908'), pg_temp.id('101'), ARRAY[pg_temp.id('403')], 'paper', 'Wording one.',
+    ARRAY[pg_temp.id('015')], '2026-01-05 15:00:00+00')::text,
+  '1', 'A3c the secretary records a signed paper form');
 
 -- A4
 SELECT pg_temp.as_user('012');
@@ -167,8 +176,12 @@ SELECT pg_temp.as_user('014');
 SELECT pg_temp.expect_eq(
   (SELECT concat_ws('|', method, agreement_text, signer_name, recorded_by_name)
    FROM public.get_show_entry_agreements(pg_temp.id('101'), ARRAY[pg_temp.id('403')])),
-  'paper|Wording one.|Jo Other3832|Sam Secretary3832',
-  'A4b the secretary reads the paper record with the wording kept');
+  'paper|Wording one.|Cory CoOwner3832|Sam Secretary3832',
+  'A4b the secretary reads the paper record with the signer and wording captured');
+SELECT pg_temp.expect_eq(
+  (SELECT (accepted_at = '2026-01-05 15:00:00+00')::text
+   FROM public.get_show_entry_agreements(pg_temp.id('101'), ARRAY[pg_temp.id('403')])),
+  'true', 'A4b2 a paper record keeps the time it was confirmed');
 SELECT pg_temp.expect_eq(
   (SELECT count(*)::text FROM public.get_show_entry_agreements(pg_temp.id('101'), ARRAY[pg_temp.id('401')])),
   '3', 'A4c every online acceptance is listed');

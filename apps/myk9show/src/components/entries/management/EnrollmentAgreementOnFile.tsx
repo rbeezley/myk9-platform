@@ -93,12 +93,15 @@ export function EnrollmentAgreementOnFile({
         <p className="text-sm text-warning">No record for {namesForWaiver(missing)}.</p>
       )}
       <Dialog open={!!viewing} onOpenChange={open => !open && setViewing(null)}>
-        <DialogContent className="max-h-[85vh] overflow-y-auto">
+        <DialogContent className="flex max-h-[85vh] flex-col">
           <DialogHeader>
             <DialogTitle>{viewing?.organization} entry agreement</DialogTitle>
             <DialogDescription>{viewing ? agreementLine(viewing) : ''}</DialogDescription>
           </DialogHeader>
-          <div className="whitespace-pre-wrap rounded-md border bg-muted/30 p-3 text-sm">
+          <div
+            tabIndex={0}
+            className="min-h-0 overflow-y-auto whitespace-pre-wrap rounded-md border bg-muted/30 p-3 text-sm"
+          >
             {viewing?.agreementText}
           </div>
           <DialogFooter>

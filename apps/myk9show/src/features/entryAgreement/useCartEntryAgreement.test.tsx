@@ -57,6 +57,8 @@ describe('useCartEntryAgreement (MYK9-3832)', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Pay' }));
     expect(screen.getByRole('status')).toHaveTextContent('go on');
     expect(mocks.record).toHaveBeenCalledWith({
+      acceptanceId: expect.any(String),
+      acceptedAt: expect.any(String),
       showId: 'show-1',
       dogIds: ['dog-1'],
       method: 'online',

@@ -9,7 +9,10 @@ import {
   RECORD_ENTRY_AGREEMENT_RPC,
   RECORD_WAIVER_ACCEPTANCES_RPC,
 } from '@/services/replication/paperWaiverRpc';
-import { entryAgreementRpcArgs } from '@/features/entryAgreement/entryAgreementRecord';
+import {
+  entryAgreementRpcArgs,
+  type EntryAgreementRecord,
+} from '@/features/entryAgreement/entryAgreementRecord';
 import { generateUUID } from '@/utils/idUtils';
 import { paperWaiverRpcArgs } from './clubWaivers';
 
@@ -18,8 +21,10 @@ export interface PaperWaiverFiling {
   waiverVersionIds: readonly string[];
   /** Who signed the paper waivers; set whenever there are versions. */
   signerPersonId?: string | undefined;
-  /** MYK9-3832: the entry agreement wording on screen, when its record also has to wait. */
-  entryAgreementText?: string | undefined;
+  /** MYK9-3832: the entry agreement as confirmed, when its record also has to wait. */
+  entryAgreement?:
+    | Pick<EntryAgreementRecord, 'acceptanceId' | 'agreementText' | 'acceptedAt' | 'signers'>
+    | undefined;
 }
 
 /**
@@ -35,18 +40,18 @@ export async function queuePaperWaivers(input: {
   dependsOn: readonly string[];
 }): Promise<string[]> {
   const mutationIds: string[] = [];
-  const { signerPersonId, entryAgreementText } = input.filing;
+  const { signerPersonId, entryAgreement } = input.filing;
   const dependsOn = input.dependsOn.length > 0 ? [...input.dependsOn] : undefined;
-  if (entryAgreementText) {
+  if (entryAgreement) {
     await mutationManager.queueMutation(
       'entry_agreement_acceptances',
       'INSERT',
       generateUUID(),
       entryAgreementRpcArgs({
+        ...entryAgreement,
         showId: input.showId,
         dogIds: input.dogIds,
         method: 'paper',
-        agreementText: entryAgreementText,
       }),
       dependsOn,
       undefined,

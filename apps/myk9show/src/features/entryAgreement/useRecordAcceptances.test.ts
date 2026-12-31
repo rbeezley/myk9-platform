@@ -26,8 +26,12 @@ import {
 const base = {
   showId: 'show-1',
   dogIds: ['dog-1'],
-  agreementText: 'Wording.',
-  agreed: true,
+  acceptance: {
+    acceptanceId: 'tick-1',
+    agreementText: 'Wording.',
+    acceptedAt: '2027-01-05T15:00:00Z',
+  },
+  dogs: [{ id: 'dog-1', ownerId: 'owner-1' }],
   staff: false,
   canFileOffline: false,
   recordWaivers: async () => undefined,
@@ -45,10 +49,12 @@ describe('useRecordAcceptances (MYK9-3832)', () => {
   it('records the exhibitor’s own acceptance with the wording shown', async () => {
     await expect(record()).resolves.toBeUndefined();
     expect(mocks.rpc).toHaveBeenCalledWith('record_entry_agreement', {
+      p_acceptance_id: 'tick-1',
       p_show_id: 'show-1',
       p_dog_ids: ['dog-1'],
       p_method: 'online',
       p_agreement_text: 'Wording.',
+      p_accepted_at: '2027-01-05T15:00:00Z',
     });
   });
 
@@ -56,13 +62,12 @@ describe('useRecordAcceptances (MYK9-3832)', () => {
     await record({ staff: true, canFileOffline: true });
     expect(mocks.rpc).toHaveBeenCalledWith(
       'record_entry_agreement',
-      expect.objectContaining({ p_method: 'paper' })
+      expect.objectContaining({ p_method: 'paper', p_signer_person_ids: ['owner-1'] })
     );
   });
 
   it('files nothing when the show has no agreement or it is not ticked', async () => {
-    await record({ agreementText: undefined });
-    await record({ agreed: false });
+    await record({ acceptance: undefined });
     expect(mocks.rpc).not.toHaveBeenCalled();
   });
 
@@ -83,7 +88,7 @@ describe('useRecordAcceptances (MYK9-3832)', () => {
     mocks.outOfReach.mockReturnValue(true);
     await expect(record({ staff: true, canFileOffline: true })).resolves.toEqual({
       waiverVersionIds: [],
-      entryAgreementText: 'Wording.',
+      entryAgreement: { ...base.acceptance, signers: { 'dog-1': 'owner-1' } },
     });
     expect(mocks.rpc).not.toHaveBeenCalled();
   });
@@ -91,7 +96,7 @@ describe('useRecordAcceptances (MYK9-3832)', () => {
   it('queues when the connection drops mid-call', async () => {
     mocks.rpc.mockResolvedValue({ error: { message: 'Failed to fetch' }, status: 0 });
     await expect(record({ staff: true, canFileOffline: true })).resolves.toMatchObject({
-      entryAgreementText: 'Wording.',
+      entryAgreement: { acceptanceId: 'tick-1' },
     });
   });
 
@@ -106,7 +111,7 @@ describe('useRecordAcceptances (MYK9-3832)', () => {
     const waivers = { waiverVersionIds: ['v-1'], signerPersonId: 'owner-1' };
     await expect(
       record({ staff: true, canFileOffline: true, recordWaivers: async () => waivers })
-    ).resolves.toEqual({ ...waivers, entryAgreementText: 'Wording.' });
+    ).resolves.toMatchObject({ ...waivers, entryAgreement: base.acceptance });
   });
 
   it('records nothing when a waiver refuses first', async () => {

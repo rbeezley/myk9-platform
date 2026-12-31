@@ -1,9 +1,10 @@
-import { useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { EntryAgreementSection } from '@/components/shows/RegistrationWorkflow/PaymentStep/EntryAgreementSection';
 import { useOrganizationAgreement } from '@/hooks/queries/useOrganizationAgreement';
 import { AGREEMENT_MISSING_REASON } from '@/pages/RegistrationWizardPage/proceedGating';
 import { PlainEntryError } from '@/features/registration/entrySubmitErrorCopy';
 import { recordEntryAgreement } from './entryAgreementRecord';
+import { useAgreementTick } from './useAgreementTick';
 
 export const CART_AGREEMENT_UNTICKED_MESSAGE =
   'Please review and agree to the entry agreement before paying.';
@@ -27,9 +28,7 @@ export function useCartEntryAgreement(
   ];
   const asks = !!organization && dogIds.length > 0;
   const { data, isSuccess, isPlaceholderData } = useOrganizationAgreement(asks ? organization : '');
-  // A tick belongs to the show it was given for.
-  const [agreedShowId, setAgreedShowId] = useState<string | null>(null);
-  const agreed = !!showId && agreedShowId === showId;
+  const { agreed, acceptance, setAgreed } = useAgreementTick(showId, data?.agreement_text);
 
   const record = async (): Promise<string | null> => {
     if (!asks || !showId) return null;
@@ -37,13 +36,15 @@ export function useCartEntryAgreement(
       return 'The entry agreement has not loaded yet, so nothing was charged. Try again in a moment.';
     }
     if (!data) return AGREEMENT_MISSING_REASON;
-    if (!agreed) return CART_AGREEMENT_UNTICKED_MESSAGE;
+    if (!acceptance) return CART_AGREEMENT_UNTICKED_MESSAGE;
     try {
       await recordEntryAgreement({
+        acceptanceId: acceptance.acceptanceId,
+        agreementText: acceptance.agreementText,
+        acceptedAt: acceptance.acceptedAt,
         showId,
         dogIds,
         method: 'online',
-        agreementText: data.agreement_text,
       });
     } catch (error) {
       if (error instanceof PlainEntryError) return error.message;
@@ -54,11 +55,7 @@ export function useCartEntryAgreement(
 
   return {
     section: asks ? (
-      <EntryAgreementSection
-        organization={organization}
-        agreed={agreed}
-        onAgree={next => setAgreedShowId(next && showId ? showId : null)}
-      />
+      <EntryAgreementSection organization={organization} agreed={agreed} onAgree={setAgreed} />
     ) : null,
     record,
   };

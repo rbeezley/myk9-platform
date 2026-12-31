@@ -7,6 +7,13 @@ vi.mock('@/services/replication/sharedMutationManager', () => ({
 
 import { queuePaperWaivers } from './queuePaperWaivers';
 
+const signed = {
+  acceptanceId: 'tick-1',
+  agreementText: 'Wording.',
+  acceptedAt: '2027-01-05T15:00:00Z',
+  signers: { 'dog-1': 'owner-1' },
+};
+
 beforeEach(() => {
   queueMutation
     .mockReset()
@@ -19,7 +26,7 @@ describe('queuePaperWaivers: the signed entry form (MYK9-3832)', () => {
     const ids = await queuePaperWaivers({
       showId: 'show-1',
       dogIds: ['dog-1'],
-      filing: { waiverVersionIds: [], entryAgreementText: 'Wording.' },
+      filing: { waiverVersionIds: [], entryAgreement: signed },
       dependsOn: ['dog-write'],
     });
     expect(ids).toEqual([]);
@@ -29,10 +36,13 @@ describe('queuePaperWaivers: the signed entry form (MYK9-3832)', () => {
       'INSERT',
       expect.any(String),
       {
+        p_acceptance_id: 'tick-1',
         p_show_id: 'show-1',
         p_dog_ids: ['dog-1'],
         p_method: 'paper',
         p_agreement_text: 'Wording.',
+        p_signer_person_ids: ['owner-1'],
+        p_accepted_at: '2027-01-05T15:00:00Z',
       },
       ['dog-write'],
       undefined,
@@ -50,7 +60,7 @@ describe('queuePaperWaivers: the signed entry form (MYK9-3832)', () => {
       filing: {
         waiverVersionIds: ['v-1'],
         signerPersonId: 'owner-1',
-        entryAgreementText: 'Wording.',
+        entryAgreement: signed,
       },
       dependsOn: [],
     });

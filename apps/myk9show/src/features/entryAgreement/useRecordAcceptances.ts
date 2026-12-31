@@ -3,15 +3,20 @@ import { onlineManager } from '@tanstack/react-query';
 import { hasUnsentDog, serverOutOfReach } from '@/features/registration/entrySaveTarget';
 import type { PaperWaiverFiling } from '@/features/waivers/queuePaperWaivers';
 import { deviceIsOffline } from '@/features/waivers/knownShowWaivers';
-import { AgreementUnreachableError, recordEntryAgreement } from './entryAgreementRecord';
+import {
+  AgreementUnreachableError,
+  recordEntryAgreement,
+  type AgreementAcceptance,
+} from './entryAgreementRecord';
 
 interface Args {
   showId: string | undefined;
   /** The dogs with a class in this entry. */
   dogIds: readonly string[];
-  /** The wording on screen; undefined when the show has no registry to agree to. */
-  agreementText: string | undefined;
-  agreed: boolean;
+  /** Her tick; undefined when it is not ticked or the show has no registry to agree to. */
+  acceptance: AgreementAcceptance | undefined;
+  /** Each dog's owner on file here, who signed the paper form staff hold. */
+  dogs: readonly { id: string; ownerId?: string | null | undefined }[];
   /** Staff keying an entry confirm a signed paper form. */
   staff: boolean;
   /** This entry can be saved on the device, so its record can wait there too. */
@@ -27,18 +32,31 @@ interface Args {
 export function useRecordAcceptances({
   showId,
   dogIds,
-  agreementText,
-  agreed,
+  acceptance,
+  dogs,
   staff,
   canFileOffline,
   recordWaivers,
 }: Args): () => Promise<PaperWaiverFiling | undefined> {
   return useCallback(async () => {
     const waivers = await recordWaivers();
-    if (!showId || !agreementText || !agreed || dogIds.length === 0) return waivers;
+    if (!showId || !acceptance || dogIds.length === 0) return waivers;
+    const signers = staff
+      ? Object.fromEntries(
+          dogs.flatMap(dog =>
+            dog.ownerId && dogIds.includes(dog.id) ? [[dog.id, dog.ownerId] as const] : []
+          )
+        )
+      : undefined;
+    const signed = {
+      acceptanceId: acceptance.acceptanceId,
+      agreementText: acceptance.agreementText,
+      acceptedAt: acceptance.acceptedAt,
+      signers,
+    };
     const queued = (): PaperWaiverFiling => ({
       ...(waivers ?? { waiverVersionIds: [] }),
-      entryAgreementText: agreementText,
+      entryAgreement: signed,
     });
     if (
       canFileOffline &&
@@ -51,15 +69,15 @@ export function useRecordAcceptances({
     }
     try {
       await recordEntryAgreement({
+        ...signed,
         showId,
         dogIds,
         method: staff ? 'paper' : 'online',
-        agreementText,
       });
     } catch (error) {
       if (canFileOffline && error instanceof AgreementUnreachableError) return queued();
       throw error;
     }
     return waivers;
-  }, [showId, dogIds, agreementText, agreed, staff, canFileOffline, recordWaivers]);
+  }, [showId, dogIds, acceptance, dogs, staff, canFileOffline, recordWaivers]);
 }

@@ -60,7 +60,7 @@ export function waiverRequiredMessage(
 }
 
 /** Names wait-list requests saved before a refusal, which have left the cart. */
-function withSavedWaitlistRequests(
+export function withSavedWaitlistRequests(
   refused: string,
   savedClassNames: readonly (string | null | undefined)[]
 ): string {

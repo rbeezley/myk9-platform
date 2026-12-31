@@ -234,7 +234,10 @@ export function calculateTotalFees(
   // MYK9-879: dogs whose handler the exhibitor declared a junior. One declaration
   // per dog covers every class that dog is entered in, the same grain the cart
   // and checkout use, so this preview is the amount checkout charges.
-  juniorHandlerDogIds: ReadonlySet<string> = new Set()
+  juniorHandlerDogIds: ReadonlySet<string> = new Set(),
+  // MYK9-3891: this entry's own lines crowded out by its other lines, as `${dogId}:${classId}`.
+  // A wait-list request for this dog only; another dog may be entered in the same class.
+  waitlistLineKeys: ReadonlySet<string> = new Set()
 ): FeeCalculationResult {
   let subtotal = 0;
   const breakdown: FeeBreakdownItem[] = [];
@@ -247,7 +250,9 @@ export function calculateTotalFees(
       const dogClasses = dogSelections.selectedClasses.map(sc => {
         const classData = classes.find(c => c.id === sc.classId);
         const waitlistChosen = !isPayableLine(sc);
-        const isWaitlist = nonPayableClassIds.has(sc.classId) || waitlistChosen;
+        const queuedBehindOwnEntry = waitlistLineKeys.has(`${dogId}:${sc.classId}`);
+        const isWaitlist =
+          nonPayableClassIds.has(sc.classId) || waitlistChosen || queuedBehindOwnEntry;
         return {
           classId: sc.classId,
           className: classData?.className || 'Unknown Class',
@@ -256,6 +261,7 @@ export function calculateTotalFees(
             : getShowEntryFee(show, classData?.entryFee, undefined, juniorHandlerDogIds.has(dogId)),
           ...(isWaitlist ? { isWaitlist: true } : {}),
           ...(waitlistChosen ? { waitlistChosen } : {}),
+          ...(queuedBehindOwnEntry ? { queuedBehindOwnEntry } : {}),
         };
       });
 

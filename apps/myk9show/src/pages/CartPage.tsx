@@ -43,6 +43,7 @@ import {
   PaymentLinkNotice,
 } from '@/components/cart/ClosedClassRemovedNotice';
 import { paymentLinkKey } from '@/store/cartStore.paymentLink';
+import { describeSavedWaitlist } from '@/features/registration/registrationCartCheckout';
 import {
   areAllCartItemsRecovered,
   buildCartFulfillmentView,
@@ -64,6 +65,7 @@ export default function CartPage() {
   const loadInitiated = useCartStore(state => state.loadInitiated);
   const { error, setError } = useCartPageError();
   const removeItem = useCartStore(state => state.removeItem);
+  const addItem = useCartStore(state => state.addItem);
   const clearCart = useCartStore(state => state.clearCart);
   const loadActiveCart = useCartStore(state => state.loadActiveCart);
   const checkoutWithWaitlist = useCartStore(state => state.checkoutWithWaitlist);
@@ -314,6 +316,7 @@ export default function CartPage() {
       judgeNameById,
       checkoutWithWaitlist,
       removeItem,
+      addItem,
       // MYK9-3795: no wizard is open here, so the saved draft is pruned in storage.
       onWaitlistSaved: saved => {
         retireDraftsForCheckout(cart.show_id, saved).catch(() => undefined);
@@ -353,7 +356,11 @@ export default function CartPage() {
       await refetchCapacity();
     }
 
-    setError(outcome.message);
+    // MYK9-3891: requests saved before payment stopped are named, as the wizard names them.
+    const saved = outcome.kind === 'failed' ? (outcome.savedWaitlist ?? []) : [];
+    setError(
+      saved.length > 0 ? `${describeSavedWaitlist(saved)} ${outcome.message}` : outcome.message
+    );
     stopCheckingOut();
   };
 

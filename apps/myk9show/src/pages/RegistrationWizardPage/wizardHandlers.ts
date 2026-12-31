@@ -246,8 +246,8 @@ export function createWizardHandlers(state: RegistrationWizardState) {
             abandonCart,
             // Read at checkout time, after the fill, not from this render.
             getCart: () => useCartStore.getState().cart,
-            checkoutWithWaitlist: (exhibitorId, ids) =>
-              useCartStore.getState().checkoutWithWaitlist(exhibitorId, ids),
+            checkoutWithWaitlist: (exhibitorId, ids, lines) =>
+              useCartStore.getState().checkoutWithWaitlist(exhibitorId, ids, lines),
             removeItem: itemId => useCartStore.getState().removeItem(itemId),
           },
           submitRegistration,

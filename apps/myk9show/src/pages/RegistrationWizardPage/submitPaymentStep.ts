@@ -315,6 +315,7 @@ export async function submitPaymentStep(submitted: SubmitPaymentStepContext): Pr
               filled,
               checkoutWithWaitlist: ctx.cart.checkoutWithWaitlist,
               removeItem: ctx.cart.removeItem,
+              addItem: ctx.cart.addItem,
               nothingPayableExpected: waitlistJoin,
               // MYK9-3795: filed at Pay, so out of the draft now, through the wizard's own
               // draft so a later autosave cannot write them back. Unpaid lines stay.

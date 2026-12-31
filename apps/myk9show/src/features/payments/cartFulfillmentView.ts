@@ -137,7 +137,10 @@ export function buildCartFulfillmentView(
   for (const item of items) {
     if (blockedItemIds.has(item.id)) {
       fulfillmentByItemId[item.id] = 'blocked';
-    } else if (decision.waitlistItemIds.has(item.id)) {
+    } else if (
+      decision.waitlistItemIds.has(item.id) ||
+      decision.deferredWaitlistItemIds.has(item.id)
+    ) {
       fulfillmentByItemId[item.id] = 'waitlist';
       waitlistItems.push(item);
     } else {

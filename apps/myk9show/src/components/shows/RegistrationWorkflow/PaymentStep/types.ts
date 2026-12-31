@@ -58,6 +58,8 @@ export interface PaymentStepProps {
   waitlistClassIds?: ReadonlySet<string> | undefined;
   /** Selected classes that are full and cannot accept a wait-list request. */
   blockedClassIds?: ReadonlySet<string> | undefined;
+  /** MYK9-3891: this entry's lines that its other lines crowd out, one sentence each. */
+  ownEntryCrowdingNotices?: readonly CrowdedLineNotice[] | undefined;
   /**
    * MYK9-2685: the exhibitor's selection is wait-list requests only. Nothing is
    * due and the submit needs no payment method, so no method is asked for.
@@ -72,6 +74,13 @@ export interface PaymentStepProps {
   juniorDeclaration?: JuniorHandlerDeclaration | undefined;
 }
 
+/** MYK9-3891: one crowded line's sentence; a `blocked` line must be removed before Submit. */
+export interface CrowdedLineNotice {
+  lineKey: string;
+  text: string;
+  blocked: boolean;
+}
+
 /** A single class entry within a dog's fee breakdown. */
 export interface FeeBreakdownClass {
   classId: string;
@@ -81,6 +90,8 @@ export interface FeeBreakdownClass {
   isWaitlist?: boolean | undefined;
   /** True when staff put this line on the waitlist (MYK9-3666). Never set for a draw request. */
   waitlistChosen?: boolean | undefined;
+  /** MYK9-3891: this dog's line is a wait-list request because this entry's other lines take the spots. */
+  queuedBehindOwnEntry?: boolean | undefined;
 }
 
 /** A single dog's fee breakdown. */

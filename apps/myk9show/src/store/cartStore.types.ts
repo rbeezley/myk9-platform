@@ -157,6 +157,8 @@ export interface WaitlistEntryResult {
 /** MYK9-2903: add_to_waitlist's HINT when a line's handler record was merged out of sight. */
 export const HANDLER_UNAVAILABLE_HINT = 'handler_unavailable';
 export const WAIVER_REQUIRED_HINT = 'waiver_required';
+/** `add_to_waitlist`'s HINT when the class has room after all (MYK9-2685). */
+export const WAITLIST_SPOT_OPENED_HINT = 'waitlist_spot_opened';
 
 // Result of a checkout that may include waitlisted entries
 export interface CheckoutResult {
@@ -183,6 +185,17 @@ export interface CheckoutResult {
    * sentence, written for the exhibitor; `savedItemIds` are the lines saved before it.
    */
   waitlistRefused?: { message: string; savedItemIds: string[] };
+  /**
+   * MYK9-3891: `add_to_waitlist` found room in the line's class (HINT `waitlist_spot_opened`), so
+   * nothing was filed for it. Stops like `handlerUnavailable`.
+   */
+  spotOpened?: { itemId: string; savedItemIds: string[] };
+  /**
+   * MYK9-3891: filing failed for a reason with no worded refusal (an unrecognized error) after
+   * earlier lines were saved. Those saves stand and are reported, never dropped; when nothing
+   * was saved the whole call returns null instead.
+   */
+  failedAfterSaved?: { savedItemIds: string[] };
 }
 
 /**
@@ -283,7 +296,12 @@ export interface CartState {
    */
   checkoutWithWaitlist: (
     exhibitorId: string,
-    waitlistCartItemIds: Set<string>
+    waitlistCartItemIds: Set<string>,
+    /**
+     * MYK9-3891: the lines to walk, in order; the cart's own lines when omitted. Deferred
+     * wait-list lines have already left the cart when they are filed.
+     */
+    lines?: readonly CartItemWithDetails[]
   ) => Promise<CheckoutResult | null>;
 
   // Computed getters

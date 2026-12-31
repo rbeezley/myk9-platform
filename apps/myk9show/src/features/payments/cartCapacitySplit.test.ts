@@ -55,11 +55,11 @@ function judgeDay(availableSpots: number, classIds: string[]): JudgeDayCapacity 
 }
 
 describe('splitCartItemsByJudgeDayCapacity', () => {
-  // MYK9-3355 (Codex round 3): a wait-list request is filed before Pay holds the earlier lines,
-  // so since MYK9-2685 the server refuses a request for a day that still has a spot. A line
-  // crowded out by earlier lines is blocked, not wait-listed; only a day full before the cart
-  // wait-lists.
-  it('consumes judge-day spots with the cart, blocking the line the cart crowds out', () => {
+  // MYK9-3355 (Codex round 3): a wait-list request filed before Pay holds the earlier lines is
+  // refused by the server ("a spot opened") while the day still has a spot. MYK9-3891 (owner,
+  // "Show it before they pay"): such a line is a DEFERRED wait-list request, filed after the
+  // hold; only a day full before the cart wait-lists at once. Without a wait list, blocked.
+  it('consumes judge-day spots with the cart, deferring the line the cart crowds out', () => {
     const result = split(
       [item('first', 'class-a'), item('second', 'class-b')],
       [judgeDay(1, ['class-a', 'class-b'])]
@@ -67,8 +67,19 @@ describe('splitCartItemsByJudgeDayCapacity', () => {
 
     expect(result.confirmedItemIds).toEqual(new Set(['first']));
     expect(result.waitlistItemIds).toEqual(new Set());
-    expect(result.blockedItems.map(line => line.id)).toEqual(['second']);
+    expect(result.deferredWaitlistItemIds).toEqual(new Set(['second']));
+    expect(result.blockedItems).toEqual([]);
     expect(result.fullReasonByItemId.get('second')?.takenByCart).toBe(true);
+  });
+
+  it('blocks the line the cart crowds out when its class takes no wait list', () => {
+    const result = split(
+      [item('first', 'class-a'), item('second', 'class-b', false)],
+      [judgeDay(1, ['class-a', 'class-b'])]
+    );
+
+    expect(result.deferredWaitlistItemIds).toEqual(new Set());
+    expect(result.blockedItems.map(line => line.id)).toEqual(['second']);
   });
 
   it('wait-lists a line whose judge day was full before the cart', () => {
@@ -174,6 +185,7 @@ describe('splitCartItemsByJudgeDayCapacity per judge day (MYK9-753)', () => {
     });
   });
 
+  // MYK9-3891: two dogs, one spot. The second is a wait-list request, filed after Pay's hold.
   it('counts cart lines against a class limit, and says the class is what is full', () => {
     const result = split(
       [item('first', 'buried'), item('second', 'buried')],
@@ -182,13 +194,15 @@ describe('splitCartItemsByJudgeDayCapacity per judge day (MYK9-753)', () => {
     );
 
     expect(result.confirmedItemIds).toEqual(new Set(['first']));
-    expect(result.blockedItems.map(line => line.id)).toEqual(['second']);
+    expect(result.deferredWaitlistItemIds).toEqual(new Set(['second']));
+    expect(result.blockedItems).toEqual([]);
     expect(result.fullReasonByItemId.get('second')).toEqual({ kind: 'class', takenByCart: true });
   });
 
   // Codex round 3: two dogs share the last class spot and the last show spot. The second is
-  // crowded out by the cart on both limits, so it is blocked, never wait-listed.
-  it('blocks the line crowded out of the last class and show spot', () => {
+  // crowded out by the cart on both limits: never an immediate wait-list request (MYK9-3891: a
+  // deferred one).
+  it('defers the line crowded out of the last class and show spot', () => {
     const result = splitCartItemsByJudgeDayCapacity(
       [item('first', 'buried'), item('second', 'buried')],
       [],
@@ -199,6 +213,7 @@ describe('splitCartItemsByJudgeDayCapacity per judge day (MYK9-753)', () => {
 
     expect(result.confirmedItemIds).toEqual(new Set(['first']));
     expect(result.waitlistItemIds).toEqual(new Set());
+    expect(result.deferredWaitlistItemIds).toEqual(new Set(['second']));
     expect(result.fullReasonByItemId.get('second')).toEqual({ kind: 'class', takenByCart: true });
   });
 });
@@ -226,9 +241,10 @@ describe('splitCartItemsByJudgeDayCapacity show total (MYK9-3355)', () => {
     expect(result.fullReasonByItemId.get('second')).toEqual({ kind: 'show', spotsLeft: 0 });
   });
 
-  // Codex round 2: a wait-list request is filed before Pay holds the payable lines, so while the
-  // show still has a spot the server refuses it ("a spot opened"). Past the last spots, block.
-  it('blocks, never wait-lists, the lines past the show budget while it still has a spot', () => {
+  // Codex round 2: a wait-list request filed before Pay holds the payable lines is refused while
+  // the show still has a spot ("a spot opened"). MYK9-3891: past the last spots, a class with a
+  // wait list defers its request until after the hold; one without is blocked.
+  it('defers or blocks, never wait-lists at once, the lines past the show budget', () => {
     const result = splitCartItemsByJudgeDayCapacity(
       lines,
       [],
@@ -239,7 +255,8 @@ describe('splitCartItemsByJudgeDayCapacity show total (MYK9-3355)', () => {
 
     expect(result.confirmedItemIds).toEqual(new Set(['first']));
     expect(result.waitlistItemIds).toEqual(new Set());
-    expect(result.blockedItems.map(line => line.id)).toEqual(['second', 'third']);
+    expect(result.deferredWaitlistItemIds).toEqual(new Set(['second']));
+    expect(result.blockedItems.map(line => line.id)).toEqual(['third']);
     expect(result.fullReasonByItemId.get('second')).toEqual({
       kind: 'show',
       spotsLeft: 1,

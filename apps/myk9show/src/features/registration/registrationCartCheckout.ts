@@ -216,6 +216,8 @@ interface WizardCardCheckoutParams {
   filled: readonly Pick<NewCartItem, 'dogId' | 'classId'>[];
   checkoutWithWaitlist: StartCartCheckoutInput['checkoutWithWaitlist'];
   removeItem: StartCartCheckoutInput['removeItem'];
+  /** MYK9-3891: puts back a crowded-out line whose wait-list request was not saved. */
+  addItem?: StartCartCheckoutInput['addItem'];
   /** MYK9-2685: a "Join waitlist" press; a now-payable line stops before anything is filed. */
   nothingPayableExpected?: boolean | undefined;
   /** MYK9-3795: the wait-list requests saved before payment, for the wizard's draft. */
@@ -234,6 +236,7 @@ export async function startWizardCardCheckout({
   filled,
   checkoutWithWaitlist,
   removeItem,
+  addItem,
   nothingPayableExpected = false,
   onWaitlistSaved,
 }: WizardCardCheckoutParams): Promise<CartCheckoutOutcome> {
@@ -251,14 +254,27 @@ export async function startWizardCardCheckout({
   }
   return startCartCheckout({
     cart,
-    items: cart.items,
+    // MYK9-3891: in the order she chose them, the order the review step split them in, so the
+    // dog the review showed as paid for is the one checkout pays for.
+    items: inChosenOrder(cart.items, filled),
     exhibitorProfileId,
     readCapacity: () => fetchCartCapacity(cart.show_id).catch(() => null),
     checkoutWithWaitlist,
     removeItem,
+    addItem,
     nothingPayableExpected,
     onWaitlistSaved,
   });
+}
+
+/** The cart's lines ordered as `chosen` lists them; `sameLines` has already matched the two. */
+function inChosenOrder<T extends Pick<CartItemWithDetails, 'dog_id' | 'class_id'>>(
+  cartLines: readonly T[],
+  chosen: readonly Pick<NewCartItem, 'dogId' | 'classId'>[]
+): T[] {
+  const rank = new Map(chosen.map((line, index) => [`${line.dogId}|${line.classId}`, index]));
+  const at = (line: T) => rank.get(`${line.dog_id}|${line.class_id}`) ?? chosen.length;
+  return [...cartLines].sort((a, b) => at(a) - at(b));
 }
 
 /** True when the cart holds exactly the chosen dog-and-class lines, no more and no fewer. */

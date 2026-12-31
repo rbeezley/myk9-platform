@@ -12,6 +12,7 @@ import { PaymentStep } from './PaymentStep';
 import type { WizardClubWaivers } from '@/features/waivers/useWizardClubWaivers';
 import type { WizardFollowClub } from '@/features/club-follows/useWizardFollowClub';
 import type { JuniorHandlerDeclaration } from './PaymentStep/JuniorHandlerDeclaration';
+import type { CrowdedLineNotice } from './PaymentStep/types';
 import { ConfirmationStep } from './ConfirmationStep';
 import { SearchErrorBoundary, PaymentErrorBoundary } from '@/components/common/ErrorBoundary';
 import { useShowStore } from '@/store/showStore';
@@ -82,6 +83,7 @@ interface WorkflowStepContentProps {
   onRetryAvailability?: (() => void) | undefined;
   waitlistClassIds?: ReadonlySet<string> | undefined;
   blockedClassIds?: ReadonlySet<string> | undefined;
+  ownEntryCrowdingNotices?: readonly CrowdedLineNotice[] | undefined;
   /** MYK9-2685: every selected class is a waitlist request; nothing is due. */
   waitlistOnly?: boolean | undefined;
   /** MYK9-3045: a random-draw show; the Payment step asks for places in the draw. */
@@ -143,6 +145,7 @@ export function WorkflowStepContent({
   onRetryAvailability,
   waitlistClassIds = new Set(),
   blockedClassIds = new Set(),
+  ownEntryCrowdingNotices,
   waitlistOnly = false,
   drawEntry = false,
   armbandAssignments,
@@ -425,6 +428,7 @@ export function WorkflowStepContent({
             onRetryAvailability={onRetryAvailability}
             waitlistClassIds={waitlistClassIds}
             blockedClassIds={blockedClassIds}
+            ownEntryCrowdingNotices={ownEntryCrowdingNotices}
             waitlistOnly={waitlistOnly}
             drawEntry={drawEntry}
           />

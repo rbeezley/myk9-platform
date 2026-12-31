@@ -315,4 +315,29 @@ describe('cartStore.checkoutWithWaitlist names a refused handler (MYK9-2903)', (
 
     expect(result).toBeNull();
   });
+
+  // MYK9-3891, Codex round 2 on #6284: a request saved before an unworded failure stands and is
+  // returned, so the caller retires it and never puts its line back in the cart.
+  it('an unworded failure after a saved request returns the saved one', async () => {
+    const saved = { id: 'wl-1', class_id: 'class-1', dog_id: 'dog-1', position: 1 };
+    mockRpc.mockResolvedValueOnce({ data: saved, error: null }).mockResolvedValueOnce({
+      data: null,
+      error: { code: 'P0001', message: 'boom', hint: null, details: null },
+    });
+    const items = [
+      { ...line('item-a', 'class-1', 'person-owner', null), class: { name: 'Novice A' } },
+      { ...line('item-b', 'class-2', 'person-owner', null), class: { name: 'Novice B' } },
+    ];
+    seedCart(items as unknown as ReturnType<typeof line>[]);
+
+    const result = await useCartStore
+      .getState()
+      .checkoutWithWaitlist('exhibitor-1', new Set(['item-a', 'item-b']));
+
+    expect(result).toEqual({
+      confirmed: [],
+      waitlisted: [{ ...saved, className: 'Novice A' }],
+      failedAfterSaved: { savedItemIds: ['item-a'] },
+    });
+  });
 });

@@ -24,6 +24,7 @@ describe('per-source prompts hold only their own source', () => {
     expect(exhibitor.guides.map(guide => guide.id)).toEqual([
       'exhibitor-guide',
       'judge-steward-quickstart',
+      'no-internet-guide',
     ]);
     expect(exhibitor.systemPrompt).toContain('SUPPORT_ANSWER');
     expect(exhibitor.systemPrompt).not.toContain('<selected_rulebook');

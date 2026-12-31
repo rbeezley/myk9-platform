@@ -115,7 +115,7 @@ What to print is on [Laura's sheet](show-weekend-secretary-sheet.md); how the pa
 results are typed back in is in [`emergency-trial-packet.md`](emergency-trial-packet.md). Before typing
 paper scores, reconnect the scoring devices and let them send, so nothing is entered twice.
 
-No-internet venue: [the night-before list](../user-guides/secretary-guide.md#the-night-before-a-show-with-no-internet)
+No-internet venue: [the night-before list](../user-guides/no-internet-guide.md#secretary-before-you-leave-home)
 and the [device walk](../reference/offline-show-day-walk.md) (not yet done). Includes saving a copy of
 unsent work.
 

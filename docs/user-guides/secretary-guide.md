@@ -432,18 +432,7 @@ In the week before the show (from seven days out to the day before), **Show Desk
 
 **Save an offline copy on the device you will use.** From 14 days before the show until its last day ends, opening the show with the internet on saves it to that device by itself: the show and your permissions, so it keeps working with no internet. Open it on the device you will use. If you want the copy earlier, press **Save for show day**, at the top of the show page beside the show's name. From three days before the show, a device with no copy shows an amber "Offline copy: not saved on this device" with that button. A copy saved days ago does not include changes made since, so open the show again with the internet on the night before. Once saved and nothing is waiting, the header reads just **Saved**; press it to see "Saved on this device" and when it was saved.
 
-### The night before a show with no internet
-
-Do these on the one laptop you will use at the show, with the internet still on.
-
-1. Sign in and open the show. Wait until the header reads "Saved". If it shows **Save for show day** instead, press it.
-2. Use an ordinary browser window, not a private one, and use the same browser and the same laptop all weekend. The copy lives in that browser. Your sign-in lasts seven days on the laptop, so you stay signed in on day two.
-3. Open **Show Desk**, **Entry Forms**, the reports you expect to use, and **Add entry** once, so each has loaded.
-4. Print what you can on paper before you leave: check-in sheets, score sheets, the catalog, the judge's schedule and armband labels.
-5. Cash and check payments can be recorded with no internet, if you may record payments. Choose one while adding an entry (Cash received, Check received or Paid by a club or group), or use **Record cash payment**, **Record check payment** or **Record part payment** on an entry form. Either way it is saved on the laptop and goes up when you reconnect, so do not record it again. If one cannot be sent, its entry form says so. A card cannot be taken with no internet.
-6. An entry can be taken at the table with **Add entry**. It waits on the laptop and goes up when you reconnect. If your show requires club waivers, open **Add entry** for the show once while online so the laptop has learned that. Then tick the paper waivers as usual: they are saved with the entry. If the laptop never learned it, the entry may save and then be refused when it goes up.
-7. Expect these to wait for a connection: posting results to exhibitors, messages to exhibitors, and offering a waitlist spot.
-8. At the end of each day, if the show header shows a button to save a copy of unsent work, press it and keep the file. When you reconnect, leave the laptop open until it reads "Saved".
+No internet at the show? Read [No Internet at Your Show](https://help.myk9show.com/guides/no-internet-guide) before you leave home: how to run the day, what works, and what exhibitors will see.
 
 ## 11 · Set the run order
 

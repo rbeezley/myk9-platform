@@ -40,6 +40,8 @@ interface ListFilterMenuProps {
   triggerRef?: Ref<HTMLButtonElement>;
   /** Below `md`, open as a bottom sheet instead of a popover (Find Shows, MYK9-1490). */
   sheetOnPhone?: boolean;
+  /** Draw the `F` keycap beside the button. The shortcut works either way (MYK9-3879). */
+  showShortcutKey?: boolean;
 }
 
 const PHONE_QUERY = '(max-width: 767px)';
@@ -115,6 +117,7 @@ export function ListFilterMenu({
   className,
   triggerRef,
   sheetOnPhone = false,
+  showShortcutKey = true,
 }: ListFilterMenuProps) {
   const [open, setOpen] = useState(false);
   // `F` goes through the app's one shortcut hook, so it is ignored while typing in a field or while
@@ -165,7 +168,7 @@ export function ListFilterMenu({
   );
   // Beside the button, not inside it: visible text inside a labelled control must be part of its
   // name (axe label-content-name-mismatch); `aria-keyshortcuts` tells assistive tech instead.
-  const shortcutHint = (
+  const shortcutHint = showShortcutKey && (
     <kbd
       aria-hidden="true"
       className="hidden rounded border border-border px-1 text-xs text-muted-foreground lg:inline"

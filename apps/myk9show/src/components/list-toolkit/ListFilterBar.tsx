@@ -177,7 +177,12 @@ export function ListFilterBar({
           size="sm"
           className={compact ? 'min-w-0 flex-1' : 'w-full sm:w-72 lg:w-80'}
         />
-        <ListFilterMenu fields={optionFields} triggerRef={filterButtonRef} sheetOnPhone />
+        <ListFilterMenu
+          fields={optionFields}
+          triggerRef={filterButtonRef}
+          sheetOnPhone
+          showShortcutKey={false}
+        />
         {fields.map(field =>
           field.kind === 'dateRange' ? <DateRangeControl key={field.key} field={field} /> : null
         )}

@@ -194,6 +194,16 @@ describe('ListFilterBar layout="panel"', () => {
     );
   }
 
+  it('keeps the F shortcut but draws no key badge on Find Shows (MYK9-3879)', () => {
+    const { container } = renderPanel([roleField(null)]);
+
+    expect(screen.getByRole('button', { name: 'Filter' })).toHaveAttribute(
+      'aria-keyshortcuts',
+      'F'
+    );
+    expect(container.querySelector('kbd')).toBeNull();
+  });
+
   it('shows search and a Filter button instead of a select per field', () => {
     renderPanel([roleField(null)]);
 

@@ -1,4 +1,5 @@
 import { Search } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { ListEmptyState } from '@/components/list-toolkit';
 import { ADD_YOUR_CLUB, CREATE_ACCOUNT } from '@/components/landing/lifecycle/landingCtas';
@@ -13,13 +14,14 @@ const SHOWS_EMPTY_OWN_TAB = 'No shows here yet.';
 // Nothing upcoming, but past shows exist (MYK9-1283).
 const PAST_TITLE = 'No upcoming shows';
 // Signed out: the homepage's "Find a show" lands here, so it must offer a next step.
-const SHOWS_EMPTY_GUEST = 'Shows appear here as clubs publish them.';
+const SHOWS_EMPTY_GUEST =
+  'Clubs post upcoming shows here. Sign in or create a free account to get ready to enter.';
 
 /**
  * The empty Browse Shows list (MYK9-1152). A filtered list keeps the shared "No shows match"
- * state. A signed-out visitor, who arrives from the homepage's "Find a show", gets the
- * homepage's own next steps: a free account (exhibitors) or adding their club. Labels come
- * from the landing CTA constants so both pages say the same thing.
+ * state. A signed-out visitor, who arrives from the homepage's "Find a show", is most likely an
+ * exhibitor (MYK9-3876): create an account or sign in, with "Add your club" as a quiet line below.
+ * Labels come from the landing CTA constants so both pages say the same thing.
  */
 export function ShowsEmptyState({
   filtered,
@@ -65,15 +67,26 @@ export function ShowsEmptyState({
     );
   }
   return (
-    <ListEmptyState
-      icon={Search}
-      noun={SHOW_NOUN}
-      filtered={false}
-      onShowAll={onShowAll}
-      description={pastDescription ?? SHOWS_EMPTY_GUEST}
-      {...(pastDescription ? { title: PAST_TITLE } : {})}
-      action={{ label: CREATE_ACCOUNT.label, href: CREATE_ACCOUNT.to }}
-      secondaryAction={{ label: ADD_YOUR_CLUB.label, href: `/${ADD_YOUR_CLUB.href}` }}
-    />
+    <>
+      <ListEmptyState
+        icon={Search}
+        noun={SHOW_NOUN}
+        filtered={false}
+        onShowAll={onShowAll}
+        description={pastDescription ?? SHOWS_EMPTY_GUEST}
+        {...(pastDescription ? { title: PAST_TITLE } : {})}
+        action={{ label: CREATE_ACCOUNT.label, href: CREATE_ACCOUNT.to }}
+        secondaryAction={{ label: 'Sign in', href: '/sign-in' }}
+      />
+      <p className="-mt-6 pb-4 text-center text-sm text-muted-foreground">
+        Run a club?{' '}
+        <Link
+          to={`/${ADD_YOUR_CLUB.href}`}
+          className="inline-flex min-h-11 items-center font-medium text-foreground underline"
+        >
+          {ADD_YOUR_CLUB.label}
+        </Link>
+      </p>
+    </>
   );
 }

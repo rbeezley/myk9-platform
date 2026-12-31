@@ -897,9 +897,23 @@ recorded.
       require Stripe review — start this days ahead).
 - [ ] **3.2** Create the two live webhook endpoints at
       `https://sojmvhhwsjxmfistvzbe.supabase.co/functions/v1/stripe-webhook`:
-      account-scoped (`checkout.session.completed`, `customer.subscription.*`, `invoice.*`,
-      `charge.refunded`) and connected-accounts-scoped (`account.updated`,
-      `account.application.deauthorized`). Each has its own `whsec_…` secret.
+      account-scoped and connected-accounts-scoped, with exactly these events. Each has its own
+      `whsec_…` secret. Give both the same API version as the sandbox endpoints (`2020-03-02` on
+      2026-12-30).
+
+      Account-scoped:
+      <!-- stripe-events:account -->
+      `checkout.session.completed`, `checkout.session.async_payment_succeeded`,
+      `checkout.session.async_payment_failed`, `customer.subscription.created`,
+      `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.paid`,
+      `invoice.payment_failed`, `charge.refunded`, `refund.failed`, `refund.updated`,
+      `charge.dispute.created`
+      <!-- /stripe-events -->
+
+      Connected-accounts-scoped:
+      <!-- stripe-events:connect -->
+      `account.updated`, `account.application.deauthorized`
+      <!-- /stripe-events -->
 - [ ] **3.2a** **Payout freeze and drain gate (MYK9-2305; owner decision 2026-11-20: checklist
       only, no cross-mode detection code).** The payout run lists Stripe transfers in the
       current key's mode only, so an empty list under a new key reads as "nothing sent". The

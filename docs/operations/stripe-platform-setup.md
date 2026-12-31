@@ -144,13 +144,19 @@ inherits from the live account's platform).
 
 - **Destination 1 — scope "Your account"** (created 2026-06-09), URL
   `https://sojmvhhwsjxmfistvzbe.supabase.co/functions/v1/stripe-webhook`, events:
+  <!-- stripe-events:account -->
   - `checkout.session.completed`
+  - `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`
   - `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`
   - `invoice.paid`, `invoice.payment_failed`
-  - `charge.refunded`
+  - `charge.refunded`, `refund.failed`, `refund.updated`
+  - `charge.dispute.created`
+  <!-- /stripe-events -->
   - Its signing secret → `STRIPE_WEBHOOK_SECRET`.
 - **Destination 2 — scope "Connected accounts"** (create during Phase 3, same URL), events:
+  <!-- stripe-events:connect -->
   - `account.updated`, `account.application.deauthorized`
+  <!-- /stripe-events -->
   - Its signing secret → `STRIPE_CONNECT_WEBHOOK_SECRET` (function support lands in Phase 3).
 
 ### 4. Set the secrets

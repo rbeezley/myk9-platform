@@ -144,6 +144,11 @@ export const features = {
   // false = always read the view, the pre-MYK9-3264 behaviour.
   replicationEntryResultsDelta: true,
 
+  // MYK9-3862: after a live signal the "You're up" alert monitor reads only the entries that
+  // changed (`entry_results_delta`), not every entry of each named class. Whole classes are still
+  // read on resume, rejoin, any doubt and every 5 minutes. KILL SWITCH: false = whole classes.
+  notificationChangesOnly: true,
+
   // One "what changed?" request per sync pass (MYK9-3017, docs/plan-one-request-sync.md). Before
   // an untargeted pass downloads, one `replication_changes_since` RPC asks, per table, whether a
   // row the caller can read moved after the table's watermark; a table whose last read has settled

@@ -1,5 +1,6 @@
 import { supabase } from '@/lib/supabase';
 import type { NotificationWatchSet } from '@/hooks/notificationWatchSet';
+import { fetchServerMark, type ReadMarks } from '@/hooks/notificationChangesRead';
 
 // MYK9-1306: the snapshot is read over PostgREST only. The local replica is not
 // read because nothing tells the monitor that a show's replica is whole and fresh
@@ -21,7 +22,7 @@ export async function fetchClassRowsById(classIds: string[]): Promise<unknown[]>
 
 const ENTRY_SNAPSHOT_COLUMNS = `id, dog_id, class_id, show_id, check_in_status, armband, is_scored, result_status,
          dog_call_name, run_order, entry_status, is_in_ring, deleted_at,
-         awaiting_registration_number`;
+         awaiting_registration_number, updated_at`;
 
 /** Postgres "undefined column": the view predates a column this read names. */
 const UNDEFINED_COLUMN = '42703';
@@ -106,18 +107,26 @@ export async function fetchWatchedClassIds(
 export async function fetchNotificationSnapshot(
   showIds: string[],
   watch: NotificationWatchSet
-): Promise<{ entries: unknown[]; classes: unknown[] }> {
-  const classIds = await fetchWatchedClassIds(showIds, watch);
-  if (classIds.length === 0) return { entries: [], classes: [] };
-  return fetchClassSnapshot(classIds);
+): Promise<{ entries: unknown[]; classes: unknown[] } & ReadMarks> {
+  // MYK9-3862: the marks are asked before the rows, so nothing that moves during the read is
+  // skipped later.
+  const [marks, classIds] = await Promise.all([
+    Promise.all(showIds.map(async showId => [showId, await fetchServerMark(showId)] as const)),
+    fetchWatchedClassIds(showIds, watch),
+  ]);
+  const since = Object.fromEntries(marks.filter(([, mark]) => mark)) as Record<string, string>;
+  if (classIds.length === 0) return { entries: [], classes: [], since };
+  return { ...(await fetchClassSnapshot(classIds)), since };
 }
 
 /** MYK9-3205: the snapshot of only the named classes (their rows and every entry in them). */
 export async function fetchClassSnapshot(
   classIds: string[]
-): Promise<{ entries: unknown[]; classes: unknown[] }> {
+): Promise<{ entries: unknown[]; classes: unknown[] } & ReadMarks> {
   const classes = await fetchClassRowsById(classIds);
   if (classes.length === 0) return { entries: [], classes };
   const found = classes.map(row => (row as { id: string }).id);
-  return { entries: await fetchEntryRowsByClass(found), classes };
+  const entries = await fetchEntryRowsByClass(found);
+  const now = Date.now();
+  return { entries, classes, readAt: Object.fromEntries(found.map(id => [id, now])) };
 }

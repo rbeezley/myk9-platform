@@ -5,11 +5,22 @@ import { useNotificationStore } from '@/store/notificationStore';
 import { useNotificationDelivery } from '@/hooks/useNotificationDelivery';
 import { useShowChannelsLive } from '@/hooks/useShowChannelsLive';
 import {
+  fetchClassRowsById,
   fetchClassSnapshot,
   fetchNotificationSnapshot,
   fetchWatchedClassIds,
 } from '@/hooks/notificationSnapshotSources';
-import { mergeClassSnapshot, mergeShowSnapshot } from '@/hooks/notificationSnapshotMerge';
+import {
+  mergeClassRows,
+  mergeClassSnapshot,
+  mergeShowSnapshot,
+} from '@/hooks/notificationSnapshotMerge';
+import {
+  mergeEntryChanges,
+  readEntryChanges,
+  type EntryChanges,
+  type ReadMarks,
+} from '@/hooks/notificationChangesRead';
 import { useShowDayData } from '@/hooks/queries/useShowDayData';
 import { useShowStore } from '@/store/showStore';
 import { useDogsByOwnerQuery } from '@/hooks/queries/useDogsDatabase';
@@ -72,7 +83,7 @@ interface ClassRow {
   } | null;
 }
 
-interface NotificationSnapshot {
+interface NotificationSnapshot extends ReadMarks {
   entries: unknown[];
   classes: unknown[];
   /** When the request that produced this snapshot STARTED (MYK9-742). */
@@ -500,6 +511,8 @@ export function useNotificationMonitor(): void {
     let fullPending = false;
     const showsPending = new Set<string>();
     const classesPending = new Map<string, Set<string>>();
+    // Of those, the classes an entries signal named (MYK9-3862).
+    const entrySignalled = new Set<string>();
     // Classes the monitor does not hold, named by an entries signal: whether one now holds a watched
     // dog is asked once per debounced read, not once per signal (MYK9-3267).
     const unknownPending = new Map<string, Set<string>>();
@@ -507,11 +520,14 @@ export function useNotificationMonitor(): void {
     const readNarrow = async (
       base: NotificationSnapshot,
       shows: Set<string>,
-      classes: Map<string, Set<string>>
+      classes: Map<string, Set<string>>,
+      signalled: ReadonlySet<string>
     ): Promise<NotificationSnapshot> => {
       type Read = Awaited<ReturnType<typeof fetchNotificationSnapshot>>;
       const showReads = new Map<string, Read>();
       const classReads: Array<{ showId: string; ids: Set<string>; fresh: Read }> = [];
+      const changeReads: Array<{ showId: string; changes: EntryChanges; classRows: unknown[] }> =
+        [];
       const readShow = async (showId: string) => {
         showReads.set(showId, await fetchNotificationSnapshot([showId], watchSetRef.current));
       };
@@ -520,7 +536,15 @@ export function useNotificationMonitor(): void {
         ...[...classes]
           .filter(([showId]) => !shows.has(showId))
           .map(async ([showId, ids]) => {
-            classReads.push({ showId, ids, fresh: await fetchClassSnapshot([...ids]) });
+            // MYK9-3862: only what changed where that is enough, the rest whole.
+            const changes = await readEntryChanges(base, showId, ids, signalled);
+            const whole = new Set([...ids].filter(id => !changes.classIds.has(id)));
+            const [classRows, fresh] = await Promise.all([
+              changes.classIds.size > 0 ? fetchClassRowsById([...changes.classIds]) : [],
+              whole.size > 0 ? fetchClassSnapshot([...whole]) : null,
+            ]);
+            if (changes.classIds.size > 0) changeReads.push({ showId, changes, classRows });
+            if (fresh) classReads.push({ showId, ids: whole, fresh });
           }),
       ]);
       // Fold every read into the newest snapshot, not the one this read began from: a full
@@ -531,6 +555,12 @@ export function useNotificationMonitor(): void {
         let next: NotificationSnapshot = latestSnapshotRef.current ?? base;
         for (const [showId, fresh] of showReads) next = mergeShowSnapshot(next, fresh, showId);
         const failed = new Set<string>();
+        for (const { showId, changes, classRows } of changeReads) {
+          if (showReads.has(showId)) continue;
+          const merged = mergeClassRows(next, classRows, changes.classIds, showId);
+          if (merged) next = mergeEntryChanges(merged, changes.rows, showId);
+          else failed.add(showId);
+        }
         for (const { showId, ids, fresh } of classReads) {
           if (showReads.has(showId)) continue;
           const merged = mergeClassSnapshot(next, fresh, ids, showId);
@@ -562,6 +592,8 @@ export function useNotificationMonitor(): void {
       const shows = new Set(showsPending);
       const classes = new Map(classesPending);
       const unknown = new Map(unknownPending);
+      const signalled = new Set(entrySignalled);
+      entrySignalled.clear();
       fullPending = false;
       showsPending.clear();
       classesPending.clear();
@@ -584,7 +616,7 @@ export function useNotificationMonitor(): void {
           if (result.isError) fullPending = true;
           if (!disposed && result.data && !result.isError) processSnapshot(result.data);
         } else if (shows.size > 0 || classes.size > 0) {
-          const next = await readNarrow(base, shows, classes);
+          const next = await readNarrow(base, shows, classes, signalled);
           if (!disposed) {
             // Keep the query cache as new as the monitor, so a cached older snapshot can never
             // be handed back (a returning show key, a failed refetch).
@@ -655,7 +687,10 @@ export function useNotificationMonitor(): void {
         if (named.length === 0 && unknownIds.length === 0) return;
         if (named.length > 0) {
           const ids = classesPending.get(showId) ?? new Set<string>();
-          for (const classId of named) ids.add(classId);
+          for (const classId of named) {
+            ids.add(classId);
+            if (signal.table === 'entries') entrySignalled.add(classId);
+          }
           classesPending.set(showId, ids);
         }
       }

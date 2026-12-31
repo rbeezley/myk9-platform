@@ -70,7 +70,7 @@ describe('watched-class snapshot (MYK9-3267)', () => {
   });
 
   it('reads nothing for a user who watches nothing', async () => {
-    expect(await fetchNotificationSnapshot(['s1'], watch([]))).toEqual({
+    expect(await fetchNotificationSnapshot(['s1'], watch([]))).toMatchObject({
       entries: [],
       classes: [],
     });
@@ -84,7 +84,10 @@ describe('watched-class snapshot (MYK9-3267)', () => {
       { data: [{ id: 'e1', class_id: 'c1' }], error: null }
     );
     const snapshot = await fetchNotificationSnapshot(['s1'], watch(['d1']));
-    expect(snapshot).toEqual({ classes: [{ id: 'c1' }], entries: [{ id: 'e1', class_id: 'c1' }] });
+    expect(snapshot).toMatchObject({
+      classes: [{ id: 'c1' }],
+      entries: [{ id: 'e1', class_id: 'c1' }],
+    });
     expect(db.calls[1].filters).toEqual([['in', 'id', ['c1']]]);
     expect(db.calls[2].filters).toEqual([['in', 'class_id', ['c1']]]);
   });

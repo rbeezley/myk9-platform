@@ -2,7 +2,7 @@
 
 > **Status:** Active
 
-Awaiting the owner's approval. No product code is written yet.
+Approved by the owner 2026-12-31.
 
 ## Problem
 
@@ -43,7 +43,8 @@ than the person chose. It cannot come for a result, a class or a dog the person 
 
 1. `notificationSnapshotSources.ts`: the full read also selects `updated_at`; add
    `fetchEntryChanges(showId, since)` over `readEntriesDeltaPage`.
-2. Per show, `since` is the newest `updated_at` held, less the replica's 30-second overlap
+2. Per show, `since` starts at the server's clock before the whole read and moves to the newest
+   change applied, less the replica's 30-second overlap
    (`REPLICATION_INCREMENTAL_BUFFER_MS_HIGH_CHURN`). Server timestamps only, never the phone clock.
 3. A pure merge in `notificationSnapshotMerge.ts`: replace rows by id, add rows entering a watched
    class, drop rows that moved out. A row in a class not held goes through today's "does it now hold
@@ -68,10 +69,23 @@ than the person chose. It cannot come for a result, a class or a dog the person 
   server changes produce the same notifications with the flag on and off.
 - Signal loss: channel drop and rejoin, background and resume, a failed changes call.
 - Existing monitor suites stay green; shuffled run of related tests.
-- Local stack timing of the changes call against the class read for a 60-dog class, before the PR.
-  If it is not clearly cheaper, stop and report.
-- Two-browser walk: a score on one, the alert on the other.
+- Local stack timing of the changes call against the class read (done, above).
 - Independent review (Codex).
+
+## Measured before building
+
+Local stack with the load fixture, through PostgREST, median of 60 calls:
+
+| Request                       | Time     | Size       |
+| ----------------------------- | -------- | ---------- |
+| Whole read, 1 class (66 dogs) | 37-40 ms | 32 KB      |
+| Whole read, 8 classes         | 49-52 ms | 250 KB     |
+| Changes call, 1 to 8 rows     | 8 ms     | 3 to 25 KB |
+
+A changes call that returns most of a show costs as much as a whole read and is far larger, so a
+page of 200 rows or more is discarded and the named classes are read whole. The first mark is
+therefore the server's clock before the whole read (`entry_results_changed_since`), not the newest
+row held.
 
 ## Expected gain and release
 

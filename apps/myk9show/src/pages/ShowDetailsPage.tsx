@@ -640,12 +640,11 @@ const ShowDetailsPage: React.FC = () => {
           showId={actualCurrentShow.id}
           entryDogId={entryDogId}
           canEnter={handoffEntryAnswer({
-            blocked: !!activeManagementSection || actualCurrentShow.status === 'draft',
+            managementPage: !!activeManagementSection,
+            showPending: isFromCache && !refreshFailed,
+            draft: actualCurrentShow.status === 'draft',
             canEnter: entryStatus.canEnter,
-            settling:
-              (isFromCache && !refreshFailed) ||
-              entryDataState === 'loading' ||
-              exhibitorEntryDataState === 'loading',
+            entriesPending: entryDataState === 'loading' || exhibitorEntryDataState === 'loading',
           })}
         >
           <ShowManagementShell

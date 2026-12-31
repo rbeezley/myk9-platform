@@ -121,12 +121,25 @@ describe('ManagerEntryHandoff (MYK9-3730)', () => {
 });
 
 describe('handoffEntryAnswer', () => {
+  const settled = {
+    managementPage: false,
+    showPending: false,
+    draft: false,
+    canEnter: true,
+    entriesPending: false,
+  };
+
   it.each([
-    [{ blocked: false, canEnter: true, settling: true }, true],
-    [{ blocked: false, canEnter: false, settling: true }, null],
-    [{ blocked: false, canEnter: false, settling: false }, false],
-    [{ blocked: true, canEnter: true, settling: true }, false],
-  ])('answers %o with %s', (input, answer) => {
-    expect(handoffEntryAnswer(input)).toBe(answer);
+    ['a settled open show', {}, true],
+    ['a management page asked for by link', { managementPage: true, showPending: true }, false],
+    ['a cached draft not yet refreshed', { showPending: true, draft: true }, null],
+    ['a cached open show not yet refreshed', { showPending: true }, null],
+    ['a cached closed show not yet refreshed', { showPending: true, canEnter: false }, null],
+    ['a settled draft', { draft: true }, false],
+    ['a no while entries load', { canEnter: false, entriesPending: true }, null],
+    ['a yes while entries load', { entriesPending: true }, true],
+    ['a settled no', { canEnter: false }, false],
+  ])('answers %s', (_what, change, answer) => {
+    expect(handoffEntryAnswer({ ...settled, ...change })).toBe(answer);
   });
 });

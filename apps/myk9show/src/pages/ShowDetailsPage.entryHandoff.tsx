@@ -11,22 +11,30 @@ const ANSWER_WAIT_MS = 10_000;
 
 /**
  * Whether the show will take this entry: yes, no, or `null` for not known yet.
- * A "no" read while the show or the viewer's entries are still loading is not an
- * answer: it can turn into a yes a moment later.
+ * Nothing read from a cached show is an answer: its draft status or entry window
+ * may have changed. A "no" read while the viewer's entries load can still turn
+ * into a yes.
  */
 export function handoffEntryAnswer({
-  blocked,
+  managementPage,
+  showPending,
+  draft,
   canEnter,
-  settling,
+  entriesPending,
 }: {
-  /** A draft show, or a management page was asked for by URL. */
-  blocked: boolean;
+  /** A management page was asked for by URL. */
+  managementPage: boolean;
+  /** The show on screen is a cached copy still being refreshed. */
+  showPending: boolean;
+  draft: boolean;
   canEnter: boolean;
-  settling: boolean;
+  entriesPending: boolean;
 }): boolean | null {
-  if (blocked) return false;
+  if (managementPage) return false;
+  if (showPending) return null;
+  if (draft) return false;
   if (canEnter) return true;
-  return settling ? null : false;
+  return entriesPending ? null : false;
 }
 
 interface ManagerEntryHandoffProps {

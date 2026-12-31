@@ -22,13 +22,13 @@ Three things follow:
 | Weak signal, or signal in some spots only | Put the judges' devices and the secretary's laptop on one phone hotspot that has signal.                                                              |
 | No signal at all                          | Run the show from one laptop. Judges score on paper, and the secretary types the results in. Placements, results sheets and labels are ready on site. |
 
-Results the secretary types into the laptop can be placed and printed right away, with no internet. An exact tie waits for the internet, because the coin flip does.
+Results the secretary types into the laptop can be placed and printed right away, with no internet. An exact tie waits for the internet, because the coin flip does. **Post and print results** needs the internet, so print from **Reports → Results Sheet**. The sheet reads Preliminary until the class is posted.
 
 A judge can also score on a phone with no signal, but those scores stay on that phone until it finds signal. The laptop cannot place or print those results until then.
 
 ---
 
-## What works on the secretary's laptop
+## Secretary: what works on your laptop
 
 | Works with no internet                                       | Waits for the internet              |
 | ------------------------------------------------------------ | ----------------------------------- |
@@ -71,25 +71,25 @@ The [Ringside Quickstart](https://help.myk9show.com/guides/judge-steward-guide#w
 
 ---
 
-## On show day
+## Secretary: on show day
 
 - Call dogs to the gate out loud. **Come to gate** reaches a handler only when both phones have internet.
 - Check in exhibitors at the desk. A check-in made on an exhibitor's phone may not reach you.
 - Add late entries with **Add entry**, then write them on the judge's sheet.
-- Take cash or check. Do not record the same payment twice; it is sent when you reconnect.
+- Take cash or check, if you may record payments. Record it while adding the entry, or with **Record cash payment**, **Record check payment** or **Record part payment** on an entry form. It is sent when you reconnect, so do not record it again. If one cannot be sent, its entry form says so.
 - Post paper results where exhibitors can read them.
 - At the end of each day, if the header shows a button to save a copy of unsent work, press it and keep the file.
 
 ---
 
-## After you reconnect
+## Secretary: after you reconnect
 
 1. Open myK9Show on every device that was used, including judges' phones. Leave each open until nothing is waiting.
 2. On the laptop, wait until the header reads "Saved".
 3. Check a few things: a check-in, a late entry, one class's scores.
 4. Post results: open each class on **Show Desk** and choose **Post and print results**. Exhibitors see nothing until you do.
 
-If you have no way to get the laptop online at the site, post when you get home. If someone else has signal, they can post from their own device once the scores have been sent from yours.
+If you cannot get the laptop online at the site, post when you get home. Results typed on the laptop have to be sent from it before anyone can post them.
 
 ---
 

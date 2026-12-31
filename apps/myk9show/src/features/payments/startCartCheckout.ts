@@ -295,6 +295,19 @@ export async function startCartCheckout({
       );
     }
 
+    // MYK9-3891: filing failed without a worded refusal after some requests were saved.
+    if (splitResult.failedAfterSaved) {
+      for (const itemId of splitResult.failedAfterSaved.savedItemIds) {
+        if (!(await removeItem(itemId))) return failed(WAITLIST_SAVED_REFRESH_FAILED_MESSAGE);
+      }
+      return failed(
+        withSavedWaitlistRequests(
+          CART_ERROR.waitlistFailed,
+          splitResult.waitlisted.map(entry => entry.className)
+        )
+      );
+    }
+
     // MYK9-3059: the show's waitlist filled or closed part-way; same handling, server's words.
     if (splitResult.waitlistRefused) {
       const { message, savedItemIds } = splitResult.waitlistRefused;
@@ -364,7 +377,9 @@ export async function startCartCheckout({
       if (saved.length > 0) {
         savedWaitlist = [...savedWaitlist, ...saved];
         try {
-          onWaitlistSaved?.(saved);
+          // Every request saved so far, not only this batch: the wizard's draft keeps one
+          // handled set, and a batch alone would let an autosave write the first one back.
+          onWaitlistSaved?.(savedWaitlist);
         } catch {
           // As above: the requests are saved on the server.
         }

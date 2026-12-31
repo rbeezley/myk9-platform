@@ -963,7 +963,10 @@ export const useCartStore = create<CartState>()(
             const message = error instanceof Error ? error.message : 'Checkout failed';
             write({ error: message });
             logger.error('checkoutWithWaitlist failed', 'cartStore', {}, ensureError(error));
-            return null;
+            // Requests saved before the failure are filed; the caller must hear of them.
+            return savedItemIds.length > 0
+              ? { confirmed, waitlisted, failedAfterSaved: { savedItemIds: [...savedItemIds] } }
+              : null;
           } finally {
             // New places must show at once, not when the cached wait-list read goes stale.
             if (savedItemIds.length > 0) {

@@ -196,4 +196,102 @@ describe('two dogs, one spot, card (MYK9-3891)', () => {
     expect(checkoutWithWaitlist).not.toHaveBeenCalled();
     expect(createEntryCheckoutSessionMock).not.toHaveBeenCalled();
   });
+
+  // Codex round 2 on #6284: Biscuit's class was full before Pay, so its request is filed first;
+  // Pepper's is filed after the hold. The draft hears of both together, not Pepper alone.
+  it('reports every saved request, not only the deferred batch, to the draft', async () => {
+    const biscuit: CartItemWithDetails = {
+      ...line('biscuit', 'Biscuit'),
+      class_id: 'buried-novice',
+      class: { id: 'buried-novice', name: 'Buried Novice', level: null, trial_id: 't1' },
+    };
+    const biscuitSaved = {
+      id: 'w0',
+      position: 3,
+      className: 'Buried Novice',
+      dog_id: 'dog-biscuit',
+      class_id: 'buried-novice',
+    } as WaitlistEntryResult;
+    const pepperSaved = {
+      id: 'w1',
+      position: 1,
+      className: 'Exterior Excellent',
+      dog_id: 'dog-pepper',
+      class_id: 'exterior-excellent',
+    } as WaitlistEntryResult;
+    const onWaitlistSaved = vi.fn();
+    const outcome = await startCartCheckout({
+      cart: { id: 'cart-1', show_id: 'show-1', show: undefined },
+      items: [biscuit, bandit, pepper],
+      exhibitorProfileId: 'exhibitor-1',
+      readCapacity: async () => ({
+        judgeDays: [],
+        classSpots: [
+          { classId: 'exterior-excellent', availableSpots: 1 },
+          { classId: 'buried-novice', availableSpots: 0 },
+        ],
+        showSpots: null,
+        trialSpots: [],
+        waitlistClassIds: ['exterior-excellent', 'buried-novice'],
+      }),
+      checkoutWithWaitlist: vi.fn(async (_exhibitor: string, ids: Set<string>) =>
+        ids.has('pepper')
+          ? { confirmed: [], waitlisted: [pepperSaved] }
+          : { confirmed: ['exterior-excellent'], waitlisted: [biscuitSaved] }
+      ),
+      removeItem: vi.fn(async () => true),
+      addItem: vi.fn(async () => true),
+      onWaitlistSaved,
+    });
+
+    expect(outcome).toEqual({ kind: 'redirecting' });
+    expect(onWaitlistSaved).toHaveBeenLastCalledWith([biscuitSaved, pepperSaved]);
+  });
+
+  // Codex round 2 on #6284: three dogs, one spot. Pepper's request saves, Scout's fails with an
+  // error the app has no words for. Pepper's stands (reported, not put back); only Scout returns.
+  it('keeps a request saved before a later one fails, and puts back only the unsaved line', async () => {
+    const scout = line('scout', 'Scout');
+    const pepperSaved = {
+      id: 'w1',
+      position: 1,
+      className: 'Exterior Excellent',
+      dog_id: 'dog-pepper',
+      class_id: 'exterior-excellent',
+    } as WaitlistEntryResult;
+    const addItem = vi.fn(async () => true);
+    const onWaitlistSaved = vi.fn();
+    const outcome = await startCartCheckout({
+      cart: { id: 'cart-1', show_id: 'show-1', show: undefined },
+      items: [bandit, pepper, scout],
+      exhibitorProfileId: 'exhibitor-1',
+      readCapacity: async () => ({
+        judgeDays: [],
+        classSpots: [{ classId: 'exterior-excellent', availableSpots: 1 }],
+        showSpots: null,
+        trialSpots: [],
+        waitlistClassIds: ['exterior-excellent'],
+      }),
+      checkoutWithWaitlist: vi.fn(async (_exhibitor: string, ids: Set<string>) =>
+        ids.has('pepper')
+          ? {
+              confirmed: [],
+              waitlisted: [pepperSaved],
+              failedAfterSaved: { savedItemIds: ['pepper'] },
+            }
+          : { confirmed: ['exterior-excellent'], waitlisted: [] }
+      ),
+      removeItem: vi.fn(async () => true),
+      addItem,
+      onWaitlistSaved,
+    });
+
+    expect(outcome).toMatchObject({
+      kind: 'failed',
+      message: expect.stringContaining("Scout's waitlist request for Exterior Excellent"),
+    });
+    expect(onWaitlistSaved).toHaveBeenCalledWith([pepperSaved]);
+    expect(addItem).toHaveBeenCalledTimes(1);
+    expect(addItem).toHaveBeenCalledWith(expect.objectContaining({ dogId: 'dog-scout' }));
+  });
 });

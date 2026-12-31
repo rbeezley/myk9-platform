@@ -190,6 +190,12 @@ export interface CheckoutResult {
    * nothing was filed for it. Stops like `handlerUnavailable`.
    */
   spotOpened?: { itemId: string; savedItemIds: string[] };
+  /**
+   * MYK9-3891: filing failed for a reason with no worded refusal (an unrecognized error) after
+   * earlier lines were saved. Those saves stand and are reported, never dropped; when nothing
+   * was saved the whole call returns null instead.
+   */
+  failedAfterSaved?: { savedItemIds: string[] };
 }
 
 /**

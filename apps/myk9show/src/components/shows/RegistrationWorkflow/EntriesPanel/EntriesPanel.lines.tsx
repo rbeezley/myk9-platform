@@ -59,9 +59,7 @@ export const EntriesPanelLines: React.FC<EntriesPanelLinesProps> = ({
                   )}
                   {line.label}
                   {capacityReady && isWaitlist && (
-                    <span className="ml-2 whitespace-nowrap font-medium text-warning">
-                      (Waitlist request)
-                    </span>
+                    <span className="block font-medium text-warning">(Waitlist request)</span>
                   )}
                 </span>
                 <span className="flex shrink-0 items-center gap-1">

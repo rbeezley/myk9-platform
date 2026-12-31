@@ -233,11 +233,14 @@ export const EntriesPanel: React.FC<EntriesPanelProps> = ({
           <div
             id="entries-panel-details-list"
             data-testid="entries-panel-details-list"
-            className="max-h-[65vh] space-y-4 overflow-y-auto border-b border-border px-4 py-3"
+            // A short (landscape) screen leaves less than 65vh above the bar's own buttons.
+            className="max-h-[max(8rem,min(65vh,calc(100dvh-16rem)))] space-y-4 overflow-y-auto border-b border-border px-4 py-3"
           >
             {/* A long list scrolls in its own box, so every fee line and the total are in
                 view as soon as the drawer opens (MYK9-3886). */}
-            <div className="max-h-[18vh] overflow-y-auto">{lines}</div>
+            <div className="max-h-[18vh] overflow-y-auto [@media(max-height:500px)]:max-h-12">
+              {lines}
+            </div>
             {totalsBlock}
           </div>
         )}

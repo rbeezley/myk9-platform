@@ -157,7 +157,9 @@ export const EntriesPanelTotals: React.FC<EntriesPanelTotalsProps> = ({
             />
           )}
           <Separator />
-          <div className="flex items-baseline justify-between gap-2 text-lg font-semibold">
+          {/* MYK9-3886: in the phone drawer the total holds its place at the bottom edge, so a
+              short (landscape) screen still shows it. `-bottom-3` covers the drawer's padding. */}
+          <div className="flex items-baseline justify-between gap-2 text-lg font-semibold max-lg:sticky max-lg:-bottom-3 max-lg:bg-card max-lg:py-1">
             {/* MYK9-1966: with the form's money chosen nothing may be owed, so the row names the fees. */}
             <span>{totals?.isFormMoney ? 'Total entry fees' : 'Total due'}</span>
             <span className="tabular-nums">{amountDue}</span>

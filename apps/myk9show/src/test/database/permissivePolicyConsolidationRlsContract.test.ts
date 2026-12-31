@@ -262,6 +262,13 @@ const reviewedLaterPolicyDdl: Readonly<Record<string, string>> = {
     'the policy is recreated to pass it. Same name, same single UPDATE policy, same ' +
     'TO authenticated role; USING applies the end date to the stored row and WITH CHECK ' +
     'does not apply it to the new one. Predicate only.',
+  '20261230232300_myk9_3779_unproven_sign_in_stays_editable.sql':
+    'MYK9-3779. From this inventory it touches people (people_select) only. The staff creator ' +
+    'read-back arm applied to people with no sign-in; it now also covers a person whose account ' +
+    'has neither confirmed its email nor signed in, so an unconfirmed sign-up does not hide the ' +
+    'person from the staff member who added them. Same policy name, same single SELECT command, ' +
+    'same TO authenticated role; no INSERT or UPDATE policy changes, so the consolidation counts ' +
+    'and overlap groups are unaffected.',
 };
 
 const tableCases: TableCase[] = [

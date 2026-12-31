@@ -42,24 +42,24 @@ export function usePendingLinkSignOut() {
         // Asked of storage first, which answers at once, so the app leaves the screen now.
         if (tokenSessionId(readPersistedAccessToken()) === record.sessionId) setEnding(true);
         const held = await heldSession(record.sessionId);
-        // Unreadable is not "gone": keep the record until the sign-in can be read.
-        if (held === 'unreadable') return;
-        if (held === 'link') {
-          setEnding(true);
-          let withdrawn = false;
-          const stillWanted = async () => {
-            const wanted = (await heldSession(record.sessionId)) === 'link';
-            withdrawn = !wanted;
-            return wanted;
-          };
-          await signOut(record.screen, { thisDeviceOnly: true, stillWanted });
-          // Signed out, the page is reloading: stay covered until it does.
-          if (withdrawn) setEnding(false);
-        } else {
-          // Another sign-in has replaced the link's: it is not this record's to end.
+        if (held !== 'link') {
           setEnding(false);
+          // Another sign-in has replaced the link's: not this record's to end. Unreadable
+          // is not "gone", so that record stays until the sign-in can be read.
+          if (held === 'other') clearPendingLink(record.sessionId);
+          return;
         }
-        clearPendingLink(record.sessionId);
+        setEnding(true);
+        let withdrawn = false;
+        const stillWanted = async () => {
+          const wanted = (await heldSession(record.sessionId)) === 'link';
+          withdrawn = !wanted;
+          return wanted;
+        };
+        await signOut(record.screen, { thisDeviceOnly: true, stillWanted });
+        // Withdrawn: the next check reads again. Signed out: stay covered until the reload.
+        if (withdrawn) setEnding(false);
+        else clearPendingLink(record.sessionId);
       } catch (error) {
         logger.error('Sign-out after an expired link failed', 'auth', {}, ensureError(error));
       } finally {

@@ -1099,8 +1099,9 @@ describe('ReportsPage one-trial forms (MYK9-3808)', () => {
     expect(trial()).toHaveTextContent('Trial 1');
     expect(await download()).toBeEnabled();
     await userEvent.click(trial());
+    // The list opens after the click resolves, so wait for it before counting.
+    expect(await screen.findAllByRole('option')).toHaveLength(1);
     expect(screen.queryByRole('option', { name: 'All Trials' })).toBeNull();
-    expect(screen.getAllByRole('option')).toHaveLength(1);
   });
 
   it('asks for a trial when several fit, and offers no All Trials', async () => {
@@ -1111,8 +1112,9 @@ describe('ReportsPage one-trial forms (MYK9-3808)', () => {
     expect(trial()).toHaveTextContent('Pick a trial');
     expect(await download()).toBeDisabled();
     await userEvent.click(trial());
+    // The list opens after the click resolves, so wait for it before counting.
+    expect(await screen.findAllByRole('option')).toHaveLength(2);
     expect(screen.queryByRole('option', { name: 'All Trials' })).toBeNull();
-    expect(screen.getAllByRole('option')).toHaveLength(2);
   });
 
   it('does not leave a whole-show report limited to the trial picked for a form', async () => {

@@ -64,6 +64,7 @@ const launchCriticalSqlTests = [
   'myk9_3803_mail_in_spot_test.sql',
   'myk9_3748_waitlisted_not_expected_test.sql',
   'class_actual_times_from_scoring_test.sql',
+  'myk9_3858_late_class_start_push_test.sql',
   'class_lifecycle_absent_parity_test.sql',
   'checkout_confirmation_on_insert_test.sql',
   'club_access_request_approval_test.sql',

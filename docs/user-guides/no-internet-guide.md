@@ -47,7 +47,7 @@ Changes made on an offline laptop do not reach judges' or stewards' devices. Tha
 Do these on the laptop you will use at the show, with the internet on.
 
 1. Sign in and open the show. Wait until the header reads "Saved". If it shows **Save for show day** instead, press it.
-2. Use an ordinary browser window, not a private one. Use the same browser and the same laptop all weekend, and do not clear its history or data. The copy lives in that browser.
+2. Use the installed myK9Show app or an ordinary browser window, not a private one. Pick one now and use it all weekend on the same laptop. On an iPad, iPhone or Mac Safari, the installed app keeps its own copy, so sign in and save the show inside the app. Do not clear browser history or site data.
 3. Stay signed in. Your sign-in lasts seven days on the laptop.
 4. Open **Show Desk**, **Entry Forms**, the reports you expect to use and **Add entry** once, so each has loaded. If your show requires club waivers, this is how the laptop learns it.
 5. Set the run order and make any last changes, so judges' devices receive them.

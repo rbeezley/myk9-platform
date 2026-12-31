@@ -31,6 +31,23 @@ describe('ReportBrand (MYK9-3830)', () => {
     expect(renderReportToHtml('')).toContain('.report-brand-mark');
   });
 
+  it('is taken out of the flow in every header that holds it, so no page grows', () => {
+    const headers = new Set(
+      readdirSync(reportsDir)
+        .filter(name => name.endsWith('.tsx'))
+        .flatMap(name => [
+          ...readFileSync(join(reportsDir, name), 'utf8').matchAll(
+            /className="([\w-]+)">\s*<ReportBrand \/>/g
+          ),
+        ])
+        .map(match => match[1])
+    );
+    expect(headers).toContain('akc-head');
+    const doc = renderReportToHtml('');
+    const positioned = doc.match(/([^{}]*\.report-brand)\s*\{[^}]*position:\s*absolute/)?.[1];
+    for (const header of headers) expect(positioned).toContain(`.${header} .report-brand`);
+  });
+
   it('is the only place a report writes the name as a heading', () => {
     const handWritten = readdirSync(reportsDir)
       .filter(name => name.endsWith('.tsx') && name !== 'ReportBrand.tsx')

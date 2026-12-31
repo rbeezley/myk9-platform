@@ -23,7 +23,8 @@ export const REPORT_BRAND_STYLES = `
   print-color-adjust: exact;
 }
 
-.report-header .report-brand {
+.report-header .report-brand,
+.akc-head .report-brand {
   position: absolute;
   left: 0;
   top: 0;

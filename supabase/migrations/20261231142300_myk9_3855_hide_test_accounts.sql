@@ -29,6 +29,8 @@ $$;
 CREATE OR REPLACE FUNCTION private.people_mark_test_account()
 RETURNS trigger
 LANGUAGE plpgsql
+-- DEFINER: inserting roles (service_role, auth admin) have no USAGE on private.
+SECURITY DEFINER
 SET search_path = ''
 AS $$
 BEGIN

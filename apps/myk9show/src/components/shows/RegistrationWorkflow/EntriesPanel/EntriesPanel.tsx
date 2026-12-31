@@ -76,9 +76,6 @@ export interface EntriesPanelProps {
 /** The phone bar's disclosure is the itemized review on the payment step (MYK9-3176). */
 const detailsLabel = (isPayment: boolean): string => (isPayment ? 'Review and pay' : 'Details');
 
-const resolveDetailsOpen = (toggled: boolean | null, isPayment: boolean): boolean =>
-  toggled ?? isPayment;
-
 export const EntriesPanel: React.FC<EntriesPanelProps> = ({
   groups,
   variant = 'default',
@@ -116,17 +113,16 @@ export const EntriesPanel: React.FC<EntriesPanelProps> = ({
   const liveRates = usePlatformFeeRates();
   const resolvedRates = rates ?? liveRates;
   const isPayment = variant === 'payment' && !!feeCalculation;
-  // On the payment step the itemized list is the review, so it opens on arrival (MYK9-3176).
-  // Null until the exhibitor toggles it: until then the step decides.
-  const [detailsToggled, setDetailsToggled] = useState<boolean | null>(null);
-  // One panel stays mounted across the wizard steps, so a toggle made on one kind of step
-  // is dropped when the kind changes and each arrival starts from its default.
-  const [toggledOnPayment, setToggledOnPayment] = useState(isPayment);
-  if (toggledOnPayment !== isPayment) {
-    setToggledOnPayment(isPayment);
-    setDetailsToggled(null);
+  // Closed on arrival at every step: open, it covered the payment choices and the
+  // entry agreement on a phone (MYK9-3886). The bar already names the total.
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  // One panel stays mounted across the wizard steps, so a list opened on one kind of step
+  // is closed again when the kind changes.
+  const [openedOnPayment, setOpenedOnPayment] = useState(isPayment);
+  if (openedOnPayment !== isPayment) {
+    setOpenedOnPayment(isPayment);
+    setDetailsOpen(false);
   }
-  const detailsOpen = resolveDetailsOpen(detailsToggled, isPayment);
   const totals = isPayment
     ? computePaymentTotals({
         paymentMethod,
@@ -237,10 +233,12 @@ export const EntriesPanel: React.FC<EntriesPanelProps> = ({
           <div
             id="entries-panel-details-list"
             data-testid="entries-panel-details-list"
-            className="max-h-[45vh] space-y-4 overflow-y-auto border-b border-border px-4 py-3"
+            className="flex max-h-[60vh] flex-col gap-4 overflow-y-auto border-b border-border px-4 py-3"
           >
-            {lines}
-            {totalsBlock}
+            {/* The classes scroll and the money stays put, so no fee line is cut off at the
+                bar's edge (MYK9-3886). A very short screen scrolls the whole drawer. */}
+            <div className="min-h-20 overflow-y-auto">{lines}</div>
+            <div className="shrink-0">{totalsBlock}</div>
           </div>
         )}
         {/* No vertical padding on a phone: the 44px Details button already sets
@@ -279,7 +277,7 @@ export const EntriesPanel: React.FC<EntriesPanelProps> = ({
             data-testid="entries-panel-details"
             aria-expanded={detailsOpen}
             aria-controls="entries-panel-details-list"
-            onClick={() => setDetailsToggled(!detailsOpen)}
+            onClick={() => setDetailsOpen(!detailsOpen)}
             className="ml-auto gap-1 px-2 text-sm"
           >
             {detailsLabel(isPayment)}

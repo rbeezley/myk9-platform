@@ -24,6 +24,7 @@ import { logger } from '@/services/LoggingService';
 import { isRawEntryInEntryManagementPendingBucket } from '@/utils/entryCountSelectors';
 import { SECRETARY_ENTRIES_READ_ERROR } from './secretaryReadErrors';
 import { hydrateSecretaryEntriesForShow } from './secretaryReadHydration';
+import { readServerEntriesWhileSaving } from './secretaryServerFirst';
 import { hasUnsavedLocalEntryWrites } from '@/services/replication/entriesShowSyncState';
 import { verifySecretaryEmptyShow } from './secretaryEmptyProof';
 export type { PendingEntry, SecretaryEntry, SecretaryStatusEntrySeed } from './secretaryTypes';
@@ -98,14 +99,28 @@ async function readOfferSiblings(rows: Parameters<typeof expiredOfferDogIds>[0])
   return siblings as unknown as Parameters<typeof markSupersededOffers>[0];
 }
 
+export interface ShowEntriesReadOptions {
+  /**
+   * For a screen that can read again (MYK9-3860): on a device that has not saved the show yet,
+   * answer with the server's rows at once and call this when the device copy lands. Without it
+   * the read waits for the device copy, as reports and one-off reads should.
+   */
+  onDeviceCopySaved?: () => void;
+}
+
 /** The show's entries for the secretary, with each replaced expired offer marked (MYK9-3791). */
-export const getEntriesForShow = async (showId: string) => {
-  const result = await readEntriesForShow(showId);
+export const getEntriesForShow = async (showId: string, options: ShowEntriesReadOptions = {}) => {
+  const result = await readEntriesForShow(showId, options);
   return result.data ? { ...result, data: markSupersededOffers(result.data) } : result;
 };
 
-const readEntriesForShow = async (showId: string) => {
+const readEntriesForShow = async (showId: string, options: ShowEntriesReadOptions) => {
   const startTime = Date.now();
+
+  if (options.onDeviceCopySaved) {
+    const early = await readServerEntriesWhileSaving(showId, startTime, options.onDeviceCopySaved);
+    if (early) return { data: early, error: null };
+  }
 
   try {
     const result = await getReplicatedSecretaryEntriesForShow(showId);

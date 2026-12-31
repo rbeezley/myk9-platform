@@ -1,7 +1,7 @@
 // React Query hooks for database entry operations
 // Entry Store Integration - React Query Implementation
 import { useReconcileLocalPlacements } from '@/features/placements/useReconcileLocalPlacements';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { EntryStatus } from '@/types/entry-lifecycle';
 import {
   getEntriesByShow,
@@ -61,10 +61,17 @@ export const useSecretaryShowEntriesQuery = (
 ) => {
   useRefreshShowEntriesOnOpen(showId, enabled);
   useReconcileLocalPlacements(showId, enabled);
+  const queryClient = useQueryClient();
   return useQuery<SecretaryEntry[]>({
     queryKey: queryKeys.showEntries(showId),
     queryFn: async () => {
-      const { data, error } = await getEntriesForShow(showId);
+      const { data, error } = await getEntriesForShow(showId, {
+        onDeviceCopySaved: () =>
+          void queryClient.invalidateQueries({
+            queryKey: queryKeys.showEntries(showId),
+            exact: true,
+          }),
+      });
       if (error) throw error;
       // The service normalizes both replication and PostgREST rows to the
       // SecretaryEntry contract; Supabase's nested relation inference cannot

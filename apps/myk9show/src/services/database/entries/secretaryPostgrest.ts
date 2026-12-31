@@ -50,6 +50,8 @@ const SECRETARY_ENTRIES_BASE_SELECT = `
         card_paid,
         refunded_at,
         stripe_payment_intent_id,
+        comped,
+        comped_reason,
         registration_id,
         handler_person:handler_id (
           id,

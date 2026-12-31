@@ -41,6 +41,8 @@ describe('payout mismatch summaries', () => {
       'priorTransfer.id': 'tr_example',
       'dollars(priorTransfer.amount)': existingAmount,
       'dollars(finalAmountCents)': recalculatedAmount,
+      'escapeHtml(show.name)': 'Fall Trial',
+      'seeInAdmin(siteUrl, rowId)': '<p><a href="/admin/payouts">See this payout in admin</a>.</p>',
     };
     const message = template!.replace(/\$\{([^}]+)\}/g, (_, expression: string) => {
       expect(

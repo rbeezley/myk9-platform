@@ -181,7 +181,7 @@ begin
   -- MYK9-3866: an entry with no linked handler counts the dog's owner.
   insert into public.people (id, first_name, last_name, email)
   values (owner_only, 'MYK9-3866', 'Owner', 'myk9-3866-owner@example.test');
-  update public.dogs set owner_id = owner_only where id = dogs[2];
+  update public.dogs set owner_id = owner_only where call_name = 'MYK9-3023 Dog 2';
   update public.entries set handler_id = null where dog_id = dogs[2];
   -- MYK9-3866: upcoming shows list without any presence; ended, draft and practice-club shows do not.
   insert into public.clubs (id, name, is_demo) values (practice_club, 'MYK9-3866 Practice Club', true);

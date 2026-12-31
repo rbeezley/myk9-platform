@@ -71,6 +71,20 @@ describe('applyFormBalanceRule (MYK9-3760)', () => {
     expect(row.registration).toMatchObject({ payer_owns_dog: expected });
   });
 
+  it.each([
+    ['handles it, form hidden', { handler_id: 'x' }, null, true],
+    ['handles it, form readable', { handler_id: 'x', dog: { owner_id: 'y' } }, form, true],
+    ['handles and owns it', { handler_id: 'x', dog: { owner_id: 'x' } }, null, false],
+    ['handles and co-owns it', { handler_id: 'x', dog: { co_owner_id: 'x' } }, null, false],
+    ['is not its handler, so must own it', { handler_id: 'y' }, null, false],
+    ['placed the form', { handler_id: 'x' }, { ...form, handler_id: 'x' }, false],
+    ['handles it, on no form', { handler_id: 'x', registration_id: null }, null, false],
+  ])('says whose debt the row is: viewer %s', (_label, fields, registration, expected) => {
+    const row: Record<string, unknown> = { registration_id: 'form-1', ...fields, registration };
+    applyFormBalanceRule(row, 'x');
+    expect(row.owed_by_other).toBe(expected);
+  });
+
   it('leaves an entry whose form this viewer cannot read alone', () => {
     const row: Record<string, unknown> = { id: 'entry-1', registration: null };
     applyFormBalanceRule(row, 'payer');

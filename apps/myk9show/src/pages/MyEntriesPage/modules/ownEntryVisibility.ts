@@ -51,9 +51,17 @@ export function hideOffersShownOnWaitlistCards(
   return visible.length === entries.length ? entries : visible;
 }
 
-/** True when any of these orders holds an open wait-list offer, which is unpaid whatever its balance says (MYK9-2816). */
+/**
+ * An open wait-list offer THIS viewer has to pay for. Every "Payment needed" asks here: a person who
+ * only handles the dog, on a form someone else placed, sees the offer but owes nothing (MYK9-3760).
+ */
+export function isOfferToPay(cls: EntryClass): boolean {
+  return Boolean(cls.isOpenWaitlistOffer) && !cls.formDue?.owedByOther;
+}
+
+/** True when any of these orders holds an offer to pay, which is unpaid whatever its balance says (MYK9-2816). */
 export function hasOpenWaitlistOffer(orders: MyEntry[]): boolean {
-  return orders.some(order => order.classes.some(cls => cls.isOpenWaitlistOffer));
+  return orders.some(order => order.classes.some(isOfferToPay));
 }
 
 /**

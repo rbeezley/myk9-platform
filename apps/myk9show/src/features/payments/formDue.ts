@@ -62,6 +62,8 @@ export interface FormDueShare {
    * $30 classes), and for a mail-in offer, so the exhibitor pays the secretary.
    */
   noCart: boolean;
+  /** Not this viewer's debt at all (`EntryBalanceSource.owedByOther`): count nothing for the row. */
+  owedByOther?: true;
 }
 
 interface OwingRow {
@@ -145,13 +147,19 @@ export function formDueByEntryId(entries: EntryBalanceSource[]): Map<string, For
       cartTakes: root.cartTakes,
       formId: root.formId,
       formDueCents: root.formDueCents,
+      owedByOther: root.owedByOther,
     }),
     root => !root.deletedAt
   );
 
+  const shares = new Map<string, FormDueShare>();
   const forms = new Map<string, { dueCents: number; offers: OwingRow[]; classes: OwingRow[] }>();
   for (const entry of rooted) {
     if (!entry.formId) continue;
+    if (entry.owedByOther) {
+      shares.set(entry.id, { dueCents: 0, noCart: false, owedByOther: true });
+      continue;
+    }
     if (entry.moneyRootUnresolved || entry.deletedAt || !isBalanceEligibleEntry(entry)) continue;
     const prompt = getEntryPaymentPrompt({
       paymentMethod: entry.paymentMethod,
@@ -160,7 +168,7 @@ export function formDueByEntryId(entries: EntryBalanceSource[]): Map<string, For
     });
     if (prompt.kind === 'none') continue;
     const form = forms.get(entry.formId) ?? {
-      // A balance this viewer may not see caps nothing.
+      // A dog owner on someone else's form may not see its balance, so their class fee stands.
       dueCents: entry.formDueCents ?? Infinity,
       offers: [],
       classes: [],
@@ -174,7 +182,6 @@ export function formDueByEntryId(entries: EntryBalanceSource[]): Map<string, For
     forms.set(entry.formId, form);
   }
 
-  const shares = new Map<string, FormDueShare>();
   for (const { dueCents, offers, classes } of forms.values()) {
     const offersDue = Math.min(dueCents, totalCents(offers));
     spread(shares, offers, offersDue, offersDue > 0);

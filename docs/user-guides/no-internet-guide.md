@@ -111,7 +111,7 @@ If you have no way to get the laptop online at the site, post when you get home.
 
 ### When the show is back online
 
-Alerts about your turn can arrive late. Check the time, and ignore one for a dog that has already run.
+Some alerts, such as Class Starting, can arrive late. Check the time, and ignore one for a class or a dog that has already run.
 
 ---
 

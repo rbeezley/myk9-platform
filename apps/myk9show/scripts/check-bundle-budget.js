@@ -297,6 +297,8 @@ export const PDF_CHUNK_POLICY = {
     /^officialPdfDownload$/, // Reports page official PDFs, dynamic
     /^akcScentWorkScoreSheet$/, // AKC half sheet drawing (MYK9-3818), dynamic from akcHalfSheet
     /^ascaScentDetectionTrialForms$/, // drawn ASCA forms (MYK9-3683), dynamic from officialPdfReports
+    /^drawnForm$/, // page drawing shared by the drawn ASCA and UKC forms, reached only through them
+    /^ukcNosework(JudgesBook|ScoreSheet)$/, // drawn UKC forms (MYK9-3829), dynamic from officialPdfReports
     /^winAnsiText$/, // text encoder shared by the drawn forms and the AcroForm filler
   ],
   // Known route-level static imports that are still open. RATCHET DOWN ONLY.

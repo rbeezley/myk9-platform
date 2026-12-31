@@ -4,7 +4,7 @@ import { useNavigate, useSearchParams, Link } from 'react-router-dom';
 import { useAuthContext } from '@/hooks/useAuthContext';
 import { useShowQuery } from '@/hooks/queries/useShowsDatabase';
 import {
-  buildSignUpPathForRedirect,
+  getAccountLinkPaths,
   getShowEntryRedirectShowId,
   getSignInReturnTo,
   isSignedIn,
@@ -119,13 +119,7 @@ const SmartSignInPage: React.FC<SmartSignInPageProps> = ({ passcodeOnly = false 
   const codeOnly = passcodeOnly || replacedAtRingside;
   const validCredential = codeOnly ? kind === 'passcode' : kind === 'email' || kind === 'passcode';
   const canContinue = validCredential;
-  const signUpPath = useMemo(
-    () =>
-      searchParams.has('redirectTo') || searchParams.has('returnTo')
-        ? buildSignUpPathForRedirect(signInReturnTo)
-        : '/sign-up',
-    [searchParams, signInReturnTo]
-  );
+  const signUpPath = useMemo(() => getAccountLinkPaths(searchParams).signUp, [searchParams]);
   const entryShowId = useMemo(() => getShowEntryRedirectShowId(signInReturnTo), [signInReturnTo]);
   const { data: entryShow } = useShowQuery(entryShowId ?? '');
   const heading = resolveSignInHeading({

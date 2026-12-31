@@ -9,9 +9,11 @@ vi.mock('@/hooks/useTheme', () => ({
   useTheme: () => ({ theme: 'light', toggleTheme: vi.fn() }),
 }));
 
+const authMock = vi.hoisted(() => ({ signedOut: false }));
+
 vi.mock('@/hooks/useAuthContext', () => ({
   useAuthContext: () => ({
-    user: { id: 'user-1', email: 'jane@example.com' },
+    user: authMock.signedOut ? null : { id: 'user-1', email: 'jane@example.com' },
     hasRole: () => false,
   }),
 }));
@@ -192,5 +194,39 @@ describe('AppHeader keyboard shortcut registration (task 3.1)', () => {
 
     const lastCall = vi.mocked(useKeyboardShortcuts).mock.calls.at(-1);
     expect(lastCall![0]).toEqual([]);
+  });
+});
+
+describe('AppHeader signed-out account links (MYK9-3890)', () => {
+  beforeEach(() => {
+    authMock.signedOut = true;
+    return () => {
+      authMock.signedOut = false;
+    };
+  });
+
+  const hrefOf = (name: string) => screen.getByRole('link', { name }).getAttribute('href');
+
+  it.each([
+    '/sign-in?redirectTo=%2Fshows%2Fshow-1%2Fregister',
+    '/sign-up?returnTo=%2Fshows%2Fshow-1%2Fregister',
+  ])('keeps the show the visitor was entering (%s)', initialRoute => {
+    render(<AppHeader />, { initialRoute });
+
+    expect(hrefOf('Create account')).toBe('/sign-up?returnTo=%2Fshows%2Fshow-1%2Fregister');
+    expect(hrefOf('Sign In')).toBe('/sign-in?redirectTo=%2Fshows%2Fshow-1%2Fregister');
+  });
+
+  it('adds no return address where there is none', () => {
+    render(<AppHeader />, { initialRoute: '/sign-in' });
+
+    expect(hrefOf('Create account')).toBe('/sign-up');
+    expect(hrefOf('Sign In')).toBe('/sign-in');
+  });
+
+  it('drops an off-site return address', () => {
+    render(<AppHeader />, { initialRoute: '/sign-in?redirectTo=https%3A%2F%2Fevil.example%2Fx' });
+
+    expect(hrefOf('Create account')).toBe('/sign-up?returnTo=%2F');
   });
 });

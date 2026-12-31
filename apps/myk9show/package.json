@@ -195,7 +195,7 @@
     "eslint-plugin-react-hooks": "^7.0.1",
     "eslint-plugin-react-refresh": "^0.5.8",
     "fake-indexeddb": "^6.2.9",
-    "glob": "^14.0.9",
+    "glob": "^15.0.14",
     "globals": "^17.15.0",
     "jsdom": "^27.4.0",
     "pdfjs-dist": "^6.5.438",

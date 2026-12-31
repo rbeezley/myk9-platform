@@ -1,7 +1,10 @@
 import type { PendingMutation } from '@myk9/replication';
 import { PUBLISH_GATE_MESSAGES } from '@/features/payments/onlineEntryGate';
 import { UPDATE_ENTRY_HANDLER_RPC } from '@/services/replication/entryHandlerRpc';
-import { RECORD_WAIVER_ACCEPTANCES_RPC } from '@/services/replication/paperWaiverRpc';
+import {
+  RECORD_ENTRY_AGREEMENT_RPC,
+  RECORD_WAIVER_ACCEPTANCES_RPC,
+} from '@/services/replication/paperWaiverRpc';
 import { MOVE_UP_ENTRY_RPC } from '@/services/replication/moveUpEntryRpc';
 
 export interface SyncFailedEventDetail {
@@ -183,6 +186,13 @@ export function formatSyncFailureToast(detail: SyncFailedEventDetail): string {
     return count > 1
       ? `We couldn't record ${count} paper waivers, so the entries waiting on them have not been sent and are still saved on this device. Try again, or discard all ${count} waivers to send those entries without them. An entry is still refused if the show needs a waiver it is missing.`
       : "We couldn't record a paper waiver, so the entries waiting on it have not been sent and are still saved on this device. Try again, or discard the waiver to send them without it. An entry is still refused if the show needs that waiver.";
+  }
+  // MYK9-3832: the entries do not wait on this record.
+  if (
+    detail.mutations.length > 0 &&
+    detail.mutations.every(m => m.rpc?.name === RECORD_ENTRY_AGREEMENT_RPC)
+  ) {
+    return "We couldn't record that the signed entry form was confirmed. The entries themselves are not held back. Try again, or discard to leave them without that record.";
   }
   if (detail.count === 1 && first) {
     return `We couldn't ${actionLabel(first.operation)} this ${objectLabel(first.tableName)}. Try again or discard this change.`;

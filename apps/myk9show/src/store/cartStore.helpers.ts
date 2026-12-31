@@ -149,4 +149,4 @@ export const CART_ITEM_SELECT =
   '*, dog:dogs(id, name, call_name, registrations:dog_registrations(id, created_at, breed)), class:classes(id, name, level, trial_id), handler:people(id, first_name, last_name)';
 
 export const CART_SHOW_SELECT =
-  '*, show:shows(id, name, start_date, entry_close_date, entry_close_time, trials(id, name, trial_number, date, timezone))';
+  '*, show:shows(id, name, organization, start_date, entry_close_date, entry_close_time, trials(id, name, trial_number, date, timezone))';

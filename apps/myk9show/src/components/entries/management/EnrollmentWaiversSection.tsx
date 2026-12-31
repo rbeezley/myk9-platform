@@ -30,23 +30,28 @@ import {
   type EntryDog,
 } from '@/features/waivers/acceptancesOnFile';
 import { showWaiversQueryOptions } from '@/features/waivers/showWaiversQuery';
-
-/** Not the secretary (42501), or the read is not live yet (PGRST202): show nothing. */
-function refusedHere(error: unknown): boolean {
-  const code = !!error && typeof error === 'object' ? (error as { code?: unknown }).code : null;
-  return code === '42501' || code === 'PGRST202';
-}
+import { EnrollmentAgreementOnFile } from './EnrollmentAgreementOnFile';
+import { refusedHere } from '@/features/entryAgreement/agreementsOnFile';
 
 export const ACCEPTED_TEXT_OFFLINE =
   'Opening the accepted text needs a connection. It will show here once you are back online.';
 
-export function EnrollmentWaiversSection({
-  showId,
-  dogs,
-}: {
+interface Props {
   showId: string | undefined;
   dogs: readonly EntryDog[];
-}) {
+}
+
+/** What was signed for this entry: the registry's entry agreement, then the club waivers. */
+export function EnrollmentWaiversSection(props: Props) {
+  return (
+    <>
+      <EnrollmentAgreementOnFile {...props} />
+      <ClubWaiversOnFile {...props} />
+    </>
+  );
+}
+
+function ClubWaiversOnFile({ showId, dogs }: Props) {
   const [viewing, setViewing] = useState<AcceptanceGroup | null>(null);
   const dogIds = useMemo(() => dogs.map(dog => dog.dogId), [dogs]);
   const acceptances = useQuery({

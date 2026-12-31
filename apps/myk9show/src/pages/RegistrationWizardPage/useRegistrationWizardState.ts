@@ -35,6 +35,8 @@ import { useIsOnline } from '@/hooks/useNetworkStatus';
 import { isOwnAddressNeeded } from '@/features/registration/ownAddressNeeded';
 import { deriveRegistryId } from '@/features/registries';
 import { clubWaiverSigner, useWizardClubWaivers } from '@/features/waivers/useWizardClubWaivers';
+import { useRecordAcceptances } from '@/features/entryAgreement/useRecordAcceptances';
+import { useAgreementTick } from '@/features/entryAgreement/useAgreementTick';
 import { useWizardFollowClub } from '@/features/club-follows/useWizardFollowClub';
 import { useShowStore } from '@/store/showStore';
 import { useCartStore } from '@/store/cartStore';
@@ -368,7 +370,6 @@ export function useRegistrationWizardState() {
   const [drawFiled, setDrawFiled] = useState<HandledDraftClass[] | null>(null);
   const releaseLeaveGuard = useCreatedInSession()?.markFiled ?? noop;
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [agreedToEntryAgreement, setAgreedToEntryAgreement] = useState(false);
   const submittingRef = useRef(false);
   const mountedRef = useRef(true);
   const hasAutoSelectedDogs = useRef(false);
@@ -723,6 +724,20 @@ export function useRegistrationWizardState() {
     // Staff keying an entry hold the owner's signed paper copy (MYK9-3064 part 3b).
     ...clubWaiverSigner(currentWorkflowMode, dogs, enteredDogIds),
   });
+  const {
+    agreed: agreedToEntryAgreement,
+    acceptance: agreementAcceptance,
+    setAgreed: setAgreedToEntryAgreement,
+  } = useAgreementTick(showId, entryAgreement?.agreement_text, enteredDogIds);
+  // MYK9-3832: the waivers and the entry agreement are recorded together at Submit.
+  const recordAcceptances = useRecordAcceptances({
+    showId,
+    dogIds: enteredDogIds,
+    acceptance: agreementRequired ? agreementAcceptance : undefined,
+    staff: currentWorkflowMode !== 'exhibitor',
+    canFileOffline: currentWorkflowMode !== 'exhibitor' && !drawEntry,
+    recordWaivers: clubWaivers.record,
+  });
   const followClub = useWizardFollowClub({
     clubId: currentShow?.clubId,
     showId,
@@ -823,6 +838,7 @@ export function useRegistrationWizardState() {
     // Stores / data
     dogs,
     clubWaivers,
+    recordAcceptances,
     followClub,
     dogsLoading,
     dogsReady,

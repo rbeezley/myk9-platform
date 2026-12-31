@@ -55,6 +55,7 @@ export const WRITE_RPCS: ReadonlySet<string> = new Set([
   'record_enrollment_payment',
   'record_entry_form_payment',
   'record_entry_desk_refund',
+  'record_entry_agreement',
   'record_waiver_acceptances',
   'refresh_class_scoring_state_authorized',
   'regenerate_judge_passcode',

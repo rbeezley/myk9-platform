@@ -102,6 +102,8 @@ export interface CartWithDetails extends EntryCart {
     | {
         id: string;
         name: string;
+        /** MYK9-3832: the registry whose entry agreement /cart asks her to accept. */
+        organization?: string | null | undefined;
         start_date: string;
         entry_close_date: string;
         entry_close_time?: string | null | undefined;

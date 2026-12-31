@@ -100,6 +100,7 @@ export const READ_ONLY_RPCS: ReadonlySet<string> = new Set([
   'get_show_officials',
   'get_show_trial_capacity_for_manager',
   'get_show_waitlist_state_for_manager',
+  'get_show_entry_agreements',
   'get_show_waiver_acceptances',
   'get_show_waivers',
   'get_shows_class_hide_counts',

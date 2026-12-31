@@ -3574,6 +3574,49 @@ export type Database = {
           },
         ]
       }
+      entry_agreement_acceptances: {
+        Row: {
+          acceptance_id: string
+          accepted_at: string
+          agreement_text: string
+          created_at: string
+          dog_id: string
+          id: string
+          method: string
+          organization: string
+          recorded_by: string
+          show_id: string
+          signer_person_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          acceptance_id: string
+          accepted_at: string
+          agreement_text: string
+          created_at?: string
+          dog_id: string
+          id?: string
+          method: string
+          organization: string
+          recorded_by: string
+          show_id: string
+          signer_person_id?: string | null
+        }
+        Update: {
+          acceptance_id?: string
+          accepted_at?: string
+          agreement_text?: string
+          created_at?: string
+          dog_id?: string
+          id?: string
+          method?: string
+          organization?: string
+          recorded_by?: string
+          show_id?: string
+          signer_person_id?: string | null
+        }
+        Relationships: []
+      }
       entry_cart_items: {
         Row: {
           cart_id: string
@@ -16833,6 +16876,19 @@ export type Database = {
           waitlist_taken: number
         }[]
       }
+      get_show_entry_agreements: {
+        Args: { p_dog_ids: string[]; p_show_id: string }
+        Returns: {
+          acceptance_id: string
+          accepted_at: string
+          agreement_text: string
+          dog_id: string
+          method: string
+          organization: string
+          recorded_by_name: string
+          signer_name: string
+        }[]
+      }
       get_show_waiver_acceptances: {
         Args: { p_dog_ids: string[]; p_show_id: string }
         Returns: {
@@ -17630,6 +17686,17 @@ export type Database = {
           p_event_id: string
         }
         Returns: boolean
+      }
+      record_entry_agreement: {
+        Args: {
+          p_acceptance_id: string
+          p_accepted_at?: string
+          p_agreement_text: string
+          p_dog_ids: string[]
+          p_method: string
+          p_show_id: string
+        }
+        Returns: number
       }
       record_waiver_acceptances: {
         Args: {

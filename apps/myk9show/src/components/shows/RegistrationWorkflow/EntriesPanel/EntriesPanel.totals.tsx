@@ -4,7 +4,7 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
 import { formatCartCurrency, type PlatformFeeRates } from '@/store/cartStore.helpers';
-import { PlatformFeeSplitLines } from '@/features/payments/PlatformFeeSplitLines';
+import { PlatformFeeNotes, PlatformFeeSplitLines } from '@/features/payments/PlatformFeeSplitLines';
 import { getPaymentMethodLabel } from '../PaymentStep/utils';
 import { availabilityPlaceholder } from '../PaymentStep/types';
 import type { PaymentMethod } from '@/types/show-registration-types';
@@ -88,7 +88,9 @@ export const EntriesPanelTotals: React.FC<EntriesPanelTotalsProps> = ({
   });
 
   return (
-    <div className="space-y-2">
+    // `contents` below lg: the phone drawer is then the total row's containing block, so the
+    // row can pin to the drawer's bottom edge from anywhere in the list (MYK9-3886).
+    <div className="space-y-2 max-lg:contents">
       <Separator />
       <p className="text-sm text-muted-foreground">
         {classCount} class{classCount === 1 ? '' : 'es'}
@@ -150,14 +152,22 @@ export const EntriesPanelTotals: React.FC<EntriesPanelTotalsProps> = ({
             </div>
           )}
           {totals?.isPayableCard && (
-            <PlatformFeeSplitLines subtotalCents={totals.entryFeeCents} rates={payment.rates} />
+            <PlatformFeeSplitLines
+              subtotalCents={totals.entryFeeCents}
+              rates={payment.rates}
+              showNotes={false}
+            />
           )}
           <Separator />
-          <div className="flex items-baseline justify-between gap-2 text-lg font-semibold">
+          {/* `-bottom-3` covers the drawer's padding. */}
+          <div className="flex items-baseline justify-between gap-2 text-lg font-semibold max-lg:sticky max-lg:-bottom-3 max-lg:bg-card max-lg:py-1">
             {/* MYK9-1966: with the form's money chosen nothing may be owed, so the row names the fees. */}
             <span>{totals?.isFormMoney ? 'Total entry fees' : 'Total due'}</span>
             <span className="tabular-nums">{amountDue}</span>
           </div>
+          {totals?.isPayableCard && (
+            <PlatformFeeNotes subtotalCents={totals.entryFeeCents} rates={payment.rates} />
+          )}
           {totals?.requiresPaymentMethod && (
             <Alert>
               <Info className="h-4 w-4" />

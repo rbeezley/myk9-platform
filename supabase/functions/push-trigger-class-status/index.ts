@@ -10,11 +10,7 @@ import {
   sendWebPushBatch,
 } from '../_shared/pushFanout.ts';
 import { requirePushWebhookSecret } from '../_shared/pushWebhookAuth.ts';
-import {
-  fetchClassStartSavedAt,
-  isStaleRingAlert,
-  RING_ALERT_TTL_SECONDS,
-} from '../_shared/ringAlertFreshness.ts';
+import { RING_ALERT_TTL_SECONDS } from '../_shared/ringAlertFreshness.ts';
 
 interface WebhookPayload {
   type: 'UPDATE';
@@ -42,11 +38,6 @@ handle<WebhookPayload>(
     // Only fire when status transitions to 'in_progress'
     if (payload.record.status !== 'in_progress' || payload.old_record.status === 'in_progress') {
       return { status: 'no_action' };
-    }
-
-    // MYK9-3856: a start saved while the device was offline is history by the time it uploads.
-    if (isStaleRingAlert(await fetchClassStartSavedAt(supabase, payload.record.id))) {
-      return { status: 'stale_class_start' };
     }
 
     // Resolve owner, co-owner, and handler accounts for active entries in this class.

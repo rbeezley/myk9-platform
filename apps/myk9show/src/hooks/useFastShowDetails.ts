@@ -54,6 +54,11 @@ interface FastShowDetailsResult {
   refreshFailed: boolean;
   refetch: () => void;
   isFromCache: boolean;
+  /**
+   * A read of the show is in flight: what is on screen (placeholder or a stale
+   * cached copy) may be about to change. False when the read is paused offline.
+   */
+  isRefreshing: boolean;
   loadTime: number;
   hasData: boolean;
 }
@@ -164,6 +169,7 @@ export function useFastShowDetails(explicitShowId?: string): FastShowDetailsResu
       refreshFailed: false,
       refetch: () => void guestQuery.refetch(),
       isFromCache: false,
+      isRefreshing: guestQuery.fetchStatus === 'fetching',
       loadTime,
       hasData: !!show,
     };
@@ -190,6 +196,7 @@ export function useFastShowDetails(explicitShowId?: string): FastShowDetailsResu
       (isNetworkError || fetchStatus === 'paused' || !onlineManager.isOnline()) && !!show,
     refetch,
     isFromCache,
+    isRefreshing: fetchStatus === 'fetching',
     loadTime,
     hasData: !!show,
   };

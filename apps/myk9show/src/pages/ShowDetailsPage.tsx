@@ -110,6 +110,7 @@ const ShowDetailsPage: React.FC = () => {
     isOffline: fastOffline,
     refetch: refetchShow,
     isFromCache,
+    isRefreshing,
     refreshFailed,
   } = useFastShowDetails(id);
 
@@ -641,7 +642,7 @@ const ShowDetailsPage: React.FC = () => {
           entryDogId={entryDogId}
           canEnter={handoffEntryAnswer({
             managementPage: !!activeManagementSection,
-            showPending: isFromCache && !refreshFailed,
+            showPending: isRefreshing,
             draft: actualCurrentShow.status === 'draft',
             canEnter: entryStatus.canEnter,
             entriesPending: entryDataState === 'loading' || exhibitorEntryDataState === 'loading',

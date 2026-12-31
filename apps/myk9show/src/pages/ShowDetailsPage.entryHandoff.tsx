@@ -11,8 +11,8 @@ const ANSWER_WAIT_MS = 10_000;
 
 /**
  * Whether the show will take this entry: yes, no, or `null` for not known yet.
- * Nothing read from a cached show is an answer: its draft status or entry window
- * may have changed. A "no" read while the viewer's entries load can still turn
+ * Nothing read while the show is being fetched is an answer: its draft status or
+ * entry window may be about to change. A "no" read while the viewer's entries load can still turn
  * into a yes.
  */
 export function handoffEntryAnswer({
@@ -24,7 +24,7 @@ export function handoffEntryAnswer({
 }: {
   /** A management page was asked for by URL. */
   managementPage: boolean;
-  /** The show on screen is a cached copy still being refreshed. */
+  /** The show is being read; the copy on screen may be about to change. */
   showPending: boolean;
   draft: boolean;
   canEnter: boolean;

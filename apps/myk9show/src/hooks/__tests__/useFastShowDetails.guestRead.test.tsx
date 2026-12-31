@@ -196,6 +196,24 @@ describe('useFastShowDetails for a signed-in secretary (MYK9-779)', () => {
     expect(getPublicShowById).not.toHaveBeenCalled();
   });
 
+  // MYK9-3730: a copy past its stale time is shown while it is read again. Callers
+  // that decide something from it must be able to tell it is not the answer yet.
+  it('says a stale cached show is being read again', async () => {
+    auth.value = { user: { id: 'sec-1', is_anonymous: false }, loading: false };
+    queryClient.setQueryData(
+      ['shows', 'detail', PUBLISHED_ID],
+      storeShow(PUBLISHED_ID, 'Cached Open', 'draft'),
+      { updatedAt: Date.now() - 3 * 60 * 1000 }
+    );
+    getShowById.mockReturnValue(new Promise(() => {}));
+
+    const { result } = renderHook(() => useFastShowDetails(PUBLISHED_ID), { wrapper });
+
+    expect(result.current.show?.name).toBe('Cached Open');
+    expect(result.current.isFromCache).toBe(false);
+    expect(result.current.isRefreshing).toBe(true);
+  });
+
   it("resolves the secretary's draft from the replica-first read", async () => {
     auth.value = { user: { id: 'user-1', is_anonymous: false }, loading: false };
     replica.shows = [];

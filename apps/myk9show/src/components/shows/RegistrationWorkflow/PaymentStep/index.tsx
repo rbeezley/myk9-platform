@@ -15,6 +15,7 @@ import { ClubWaiversSection } from './ClubWaiversSection';
 import { StaffSpotsCheckAlert } from './StaffSpotsCheckAlert';
 import { FollowClubOption } from '@/features/club-follows/FollowClubOption';
 import { ExhibitorNoteField } from '@/features/exhibitor-notes/ExhibitorNoteField';
+import { DogAlertSection } from '@/features/dog-alert/DogAlertSection';
 import type { PaymentStepProps } from './types';
 import { formHoldsBannerLabel } from '@/features/registration/deskFormDue';
 
@@ -55,6 +56,7 @@ export const PaymentStep: React.FC<PaymentStepProps> = ({
   drawEntry = false,
   paymentResolution,
   juniorDeclaration,
+  classSelections = [],
 }) => {
   const { dogs } = useDogStoreCompat();
   // Resolved here, from the same hook the wizard's Next gate and the class step
@@ -299,6 +301,8 @@ export const PaymentStep: React.FC<PaymentStepProps> = ({
           organization={show?.organization}
         />
       )}
+
+      <DogAlertSection classSelections={classSelections} />
 
       {/* Entry Agreement */}
       {show?.organization && (

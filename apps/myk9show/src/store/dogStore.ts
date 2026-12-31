@@ -21,6 +21,7 @@ export interface DogInput {
   ownerId: string;
   ownerName?: string | undefined;
   microchipNumber?: string | undefined;
+  alertBehavior?: string | undefined;
   imageUrl?: string | undefined;
   spayedNeutered?: boolean | undefined;
   status?: DogStatus | undefined;

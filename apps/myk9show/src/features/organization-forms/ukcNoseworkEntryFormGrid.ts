@@ -90,6 +90,8 @@ export interface EntryFormGridMark {
   y: number;
   text: string;
   size: number;
+  /** Shrink the text until it fits this width. */
+  maxWidth?: number;
 }
 
 /**
@@ -247,4 +249,25 @@ export function computeUKCEntryFormPhoneMarks(
     { x: PHONE_AREA_CODE_X, y: lineBaseline(PHONE_LINE_BAND), text: areaCode, size: 7 },
     { x: PHONE_EXCHANGE_X, y: lineBaseline(PHONE_LINE_BAND), text: exchange, size: 7 },
   ];
+}
+
+// The "Master/Elite Final Response:" line, read from the template with `pdftotext -bbox`.
+const ALERT_LINE = { x: 176, yMaxTop: 125.195, width: 560 };
+const ALERT_LEVELS = new Set(['master', 'elite']);
+
+/**
+ * MYK9-3828: the dog's alert on the form's own line, only when the dog is still
+ * entered in a Master or Elite class. A blank value leaves the line to be handwritten.
+ */
+export function computeUKCEntryFormAlertMarks(
+  dog: Pick<EntryFormDog, 'entries' | 'alertBehavior'>
+): EntryFormGridMark[] {
+  const text = dog.alertBehavior?.replace(/\s+/g, ' ').trim();
+  if (!text) return [];
+  const asked = dog.entries
+    .filter(isActiveGridEntry)
+    .some(entry => ALERT_LEVELS.has(normalizeGridKey(entry.level)));
+  if (!asked) return [];
+  const y = PAGE_HEIGHT - ALERT_LINE.yMaxTop + 2.5;
+  return [{ x: ALERT_LINE.x, y, text, size: 10, maxWidth: ALERT_LINE.width }];
 }

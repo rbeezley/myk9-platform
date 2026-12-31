@@ -18,6 +18,7 @@ export const dogFormSchema = z.object({
   weight: z.string(),
   height: z.string(),
   microchip: z.string(),
+  alertBehavior: z.string().max(200, 'Keep the alert under 200 characters').optional(),
   imageUrl: z.string().optional(),
   pendingPhoto: z.custom<DogFormData['pendingPhoto']>().optional(),
   ownerId: z.string(),
@@ -49,6 +50,8 @@ export const dogToFormData = (dog: Partial<DogType>): DogFormData => {
     registrations: (dog.registrations as Registration[]) || [],
     healthRecords: dog.healthRecords || {},
     spayedNeutered: dog.spayedNeutered ?? false,
+    // MYK9-3828: stays absent when this device has no alert, so saving another field never clears it.
+    ...(dog.alertBehavior !== undefined ? { alertBehavior: dog.alertBehavior } : {}),
     ...(dog.unregisteredBreed !== undefined ? { unregisteredBreed: dog.unregisteredBreed } : {}),
   };
 };
@@ -79,6 +82,7 @@ export const formDataToDog = (formData: DogFormData): Partial<DogType> => {
     registrations: formData.registrations,
     healthRecords: formData.healthRecords,
     spayedNeutered: formData.spayedNeutered,
+    ...(formData.alertBehavior !== undefined ? { alertBehavior: formData.alertBehavior } : {}),
     ...(formData.unregisteredBreed !== undefined
       ? { unregisteredBreed: formData.unregisteredBreed.trim() }
       : {}),

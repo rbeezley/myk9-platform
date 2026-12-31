@@ -35,6 +35,8 @@ import {
  * Combines entry data with related dog data and result info
  */
 export interface ScoringEntry extends BaseEntry {
+  /** MYK9-3828: how the dog alerts, for the judge. */
+  alertBehavior?: string | undefined;
   // Core identifiers (string IDs from database)
   entryId: string;
   classId: string;
@@ -173,6 +175,7 @@ export function toScoringEntry(
     entryId: entry.id,
     classId: entry.classId || '',
     dogId: entry.dogId || '',
+    alertBehavior: entry.dogAlertBehavior || dog?.alertBehavior || undefined,
 
     // Display fields
     callName: dog?.callName || dog?.name || entry.dogCallName || entry.dog_call_name || 'Unknown',
@@ -589,6 +592,7 @@ export function toScoresheetEntry(
     dogName: entry.callName,
     ...(entry.breed && { breed: entry.breed }),
     handlerName: entry.handler,
+    ...(entry.alertBehavior && { alertBehavior: entry.alertBehavior }),
     className: classInfo.name,
     ...(classInfo.element != null && { element: classInfo.element }),
     ...(classInfo.level != null && { level: classInfo.level }),

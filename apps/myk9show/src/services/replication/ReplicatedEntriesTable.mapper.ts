@@ -223,6 +223,8 @@ export interface ReplicatedEntry {
   finalPlacement?: string | null | undefined;
   dogCallName?: string | undefined;
   dogBreed?: string | undefined;
+  /** MYK9-3828: dogs.alert_behavior, masked to staff and the entry's own people by the view. */
+  dogAlertBehavior?: string | undefined;
   handlerName?: string | undefined;
   armbandNumber?: string | undefined;
 
@@ -560,6 +562,7 @@ export function rowToEntry(row: EntryRow): ReplicatedEntry {
     finalPlacement: dbRow.final_placement != null ? String(dbRow.final_placement) : undefined,
     dogCallName: dog?.call_name ?? (dbRow.dog_call_name as string | undefined) ?? undefined,
     dogBreed: dog?.breed ?? (dbRow.dog_breed as string | undefined) ?? undefined,
+    dogAlertBehavior: (dbRow.dog_alert_behavior as string | null) ?? undefined,
     handlerName: row.handler ?? undefined,
     armbandNumber: row.armband ?? undefined,
 

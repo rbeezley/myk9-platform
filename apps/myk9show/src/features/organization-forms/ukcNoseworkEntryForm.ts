@@ -5,6 +5,7 @@ import type { PdfFormFillValues } from './pdfForm';
 import { fillPdfForm } from './pdfForm';
 import { UKC_NOSEWORK_ENTRY_FORM_FIELDS } from './ukcNoseworkEntryFormFields';
 import {
+  computeUKCEntryFormAlertMarks,
   computeUKCEntryFormDobMarks,
   computeUKCEntryFormGridMarks,
   computeUKCEntryFormPhoneMarks,
@@ -136,6 +137,8 @@ async function fillAndMarkPage(
       ...computeUKCEntryFormGridMarks({ entries }, input.trials),
       ...computeUKCEntryFormDobMarks(input.dog.dateOfBirth),
       ...computeUKCEntryFormPhoneMarks(input.dog.owner.phone),
+      // The whole entry list, not this page's batch: the line repeats on every page.
+      ...computeUKCEntryFormAlertMarks(input.dog),
     ];
     await drawMarks(page, font, marks);
   }
@@ -169,7 +172,10 @@ export async function buildUKCNoseworkEntryFormPacketPdfBytes(input: {
 async function drawMarks(page: PDFPage, font: PDFFont, marks: EntryFormGridMark[]): Promise<void> {
   for (const mark of marks) {
     const text = await toWinAnsiSafeText(mark.text);
-    page.drawText(text, { x: mark.x, y: mark.y, size: mark.size, font });
+    const size = mark.maxWidth
+      ? Math.min(mark.size, (mark.size * mark.maxWidth) / font.widthOfTextAtSize(text, mark.size))
+      : mark.size;
+    page.drawText(text, { x: mark.x, y: mark.y, size, font });
   }
 }
 

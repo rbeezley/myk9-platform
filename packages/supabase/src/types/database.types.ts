@@ -2494,6 +2494,7 @@ export type Database = {
       }
       dogs: {
         Row: {
+          alert_behavior: string | null
           breed: string
           breeder_id: string | null
           call_name: string
@@ -2523,6 +2524,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          alert_behavior?: string | null
           breed: string
           breeder_id?: string | null
           call_name: string
@@ -2551,6 +2553,7 @@ export type Database = {
           weight?: string | null
         }
         Update: {
+          alert_behavior?: string | null
           breed?: string
           breeder_id?: string | null
           call_name?: string
@@ -13604,6 +13607,7 @@ export type Database = {
           deleted_by: string | null
           discount_amount: number | null
           disqualification_reason: string | null
+          dog_alert_behavior: string | null
           dog_breed: string | null
           dog_call_name: string | null
           dog_id: string | null
@@ -13931,6 +13935,7 @@ export type Database = {
           deleted_by: string | null
           discount_amount: number | null
           disqualification_reason: string | null
+          dog_alert_behavior: string | null
           dog_breed: string | null
           dog_call_name: string | null
           dog_id: string | null

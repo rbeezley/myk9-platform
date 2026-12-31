@@ -92,6 +92,7 @@ export interface DogFormData extends Record<string, unknown> {
   weight: string;
   height: string;
   microchip: string;
+  alertBehavior?: string | undefined;
   imageUrl?: string;
   /** Chosen but not yet uploaded. */
   pendingPhoto?: PendingPhoto | null;

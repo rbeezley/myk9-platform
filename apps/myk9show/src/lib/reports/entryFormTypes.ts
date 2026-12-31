@@ -86,6 +86,8 @@ export interface EntryFormPerson {
 
 /** One dog's complete data for a single entry form page */
 export interface EntryFormDog {
+  /** MYK9-3828: how the dog alerts; printed on the UKC form's Master/Elite line. */
+  alertBehavior?: string | null;
   dogId: string;
   callName: string;
   breed: string;

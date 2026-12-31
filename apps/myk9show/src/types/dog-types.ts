@@ -190,6 +190,7 @@ export interface Dog {
   microchip?: string | undefined;
   spayedNeutered?: boolean | undefined;
   microchipNumber?: string | undefined; // Alternative naming
+  alertBehavior?: string | undefined; // MYK9-3828: how the dog alerts
   deletedAt?: string | undefined;
   deletedBy?: string | undefined;
 
@@ -264,6 +265,7 @@ export interface DogInput {
   height?: number | null | undefined;
   ownerId: string;
   ownerName?: string | undefined;
+  alertBehavior?: string | undefined;
   microchipNumber?: string | undefined;
   imageUrl?: string | undefined;
   spayedNeutered?: boolean | undefined;

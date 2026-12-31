@@ -40,6 +40,8 @@ export interface ScoresheetEntry {
   /** Shown under the call name on the dog card (MYK9-1086). */
   breed?: string;
   handlerName: string;
+  /** The handler's description of the dog's alert (MYK9-3828). */
+  alertBehavior?: string;
   className: string;
   element?: string;
   level?: string;

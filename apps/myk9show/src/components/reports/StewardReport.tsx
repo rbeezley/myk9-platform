@@ -3,6 +3,7 @@ import { formatTrialLabel } from '@myk9/core';
 import type { ReportProps } from '@/lib/reports/types';
 import { formatReportDate } from '@/lib/reports/reportUtils';
 import type { RingRole } from '@/types/volunteer';
+import { ReportBrand } from './ReportBrand';
 
 const ROLE_COLUMNS: { key: RingRole; label: string }[] = [
   { key: 'Table Steward', label: 'Table Steward' },
@@ -26,7 +27,7 @@ export const StewardReport: React.FC<ReportProps> = ({
   return (
     <div className="report-page">
       <div className="report-header">
-        <div className="report-logo">myK9Show</div>
+        <ReportBrand />
         <h1 className="report-title">Steward Report</h1>
         {displayName && <p className="report-subtitle">{displayName}</p>}
         {trialLabel && (

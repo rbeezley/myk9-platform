@@ -3,6 +3,7 @@ import { getRegistrySportName } from '@/features/registries';
 import { formatTrialLabel } from '@myk9/core';
 import type { ReportProps, ReportWaitlistRow } from '@/lib/reports/types';
 import { formatReportDate } from '@/lib/reports/reportUtils';
+import { ReportBrand } from './ReportBrand';
 
 /**
  * MYK9-717: the waitlist is `waitlist_entries`, resolved by the host into
@@ -24,7 +25,7 @@ export const WaitlistReport: React.FC<ReportProps> = ({
 
   const header = (
     <div className="report-header">
-      <div className="report-logo">myK9Show</div>
+      <ReportBrand />
       <h1 className="report-title">{orgTitle} Waitlist</h1>
       {showName && <p className="report-subtitle">{showName}</p>}
     </div>

@@ -3,6 +3,7 @@ import { getRegistrySportName } from '@/features/registries';
 import { liveReportEntries } from '@/lib/reports/akcReportAccounting';
 import type { ReportProps } from '@/lib/reports/types';
 import { countUniqueDogs } from '@/lib/reports/countUniqueDogs';
+import { ReportBrand } from './ReportBrand';
 
 type ClassGroup = { level: string; section: string; count: number };
 
@@ -35,7 +36,7 @@ export const ShowEntryCounts: React.FC<ReportProps> = ({
   return (
     <div className="report-page">
       <div className="report-header">
-        <div className="report-logo">myK9Show</div>
+        <ReportBrand />
         <h1 className="report-title">{orgTitle} Entry Counts</h1>
         {showName && <p className="report-subtitle">{showName}</p>}
         {showDates && <p className="report-subtitle">{showDates}</p>}

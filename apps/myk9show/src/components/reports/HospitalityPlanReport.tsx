@@ -3,6 +3,7 @@ import { formatTrialLabel } from '@myk9/core';
 import type { ReportProps } from '@/lib/reports/types';
 import { formatReportDate } from '@/lib/reports/reportUtils';
 import { lunchRoleLabel } from '@/features/lunch-orders/lunchOrders';
+import { ReportBrand } from './ReportBrand';
 
 // Print size: the shared report table is 8pt, too small for a sheet handed to a hospitality
 // person, so this report sets its own 10pt+ sizes.
@@ -12,7 +13,7 @@ const HEAD = { fontSize: '13.5px' } as const;
 function Header({ showName }: { showName?: string | undefined }) {
   return (
     <div className="report-header">
-      <div className="report-logo">myK9Show</div>
+      <ReportBrand />
       <h1 className="report-title">Hospitality plan</h1>
       {showName && <p className="report-subtitle">{showName}</p>}
     </div>

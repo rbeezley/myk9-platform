@@ -7,6 +7,7 @@ import { buildHighCombinedDivision } from '@/lib/reports/highCombinedDivision';
 import { buildHighInTrial } from '@/lib/reports/highInTrial';
 import type { HighInTrialExclusion, HighInTrialLevel } from '@/lib/reports/highInTrial';
 import { TrialInfoBox } from './TrialInfoBox';
+import { ReportBrand } from './ReportBrand';
 
 /**
  * AKC Scent Work High in Trial — Regulations Chapter 6 §8 / §10.
@@ -210,7 +211,7 @@ export const HighInTrialReport: React.FC<ReportProps> = ({
   return (
     <div className="report-page">
       <div className="report-header">
-        <span className="report-logo">myK9Show</span>
+        <ReportBrand />
         <h1 className="report-title">{orgTitle} High in Trial</h1>
         {showName && <p className="report-subtitle">{showName}</p>}
       </div>

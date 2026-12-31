@@ -12,6 +12,7 @@ import {
 import { liveReportEntries } from '@/lib/reports/akcReportAccounting';
 import { buildFullClassLabel } from '@/features/_shared/classLabel';
 import { formatArmbandDisplay } from '@/utils/armbandUtils';
+import { ReportBrand } from './ReportBrand';
 
 const formatCatalogClass = (entry: ReportEntry): string =>
   entry.classElement || entry.classLevel
@@ -63,7 +64,7 @@ export const ShowCatalog: React.FC<ReportProps> = ({
   return (
     <div className="report-page">
       <div className="report-header">
-        <div className="report-logo">myK9Show</div>
+        <ReportBrand />
         <h1 className="report-title">{orgTitle} Show Catalog</h1>
         {showName && <p className="report-subtitle">{showName}</p>}
         {showDates && <p className="report-subtitle">{showDates}</p>}

@@ -8,6 +8,7 @@ import type { ReportProps } from '@/lib/reports/types';
 import { formatJudgingTime } from '@/lib/reports/judgingEstimate';
 import { liveReportEntries } from '@/lib/reports/akcReportAccounting';
 import { formatReportDate } from '@/lib/reports/reportUtils';
+import { ReportBrand } from './ReportBrand';
 
 export const JudgesSchedule: React.FC<ReportProps> = ({
   showName,
@@ -54,7 +55,7 @@ export const JudgesSchedule: React.FC<ReportProps> = ({
   return (
     <div className="report-page">
       <div className="report-header">
-        <div className="report-logo">myK9Show</div>
+        <ReportBrand />
         <h1 className="report-title">{orgTitle} Show Judging Schedule</h1>
         {showName && <p className="report-subtitle">{showName}</p>}
       </div>

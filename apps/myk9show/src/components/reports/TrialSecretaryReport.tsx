@@ -8,6 +8,7 @@ import {
   entriesAtClosing,
   resolveAKCTrialSecretaryReportPolicy,
 } from '@/features/organization-forms/akcTrialSecretaryReportPolicy';
+import { ReportBrand } from './ReportBrand';
 
 const YesNo: React.FC = () => (
   <span style={{ whiteSpace: 'nowrap', marginRight: '8px' }}>
@@ -45,7 +46,7 @@ export const TrialSecretaryReport: React.FC<ReportProps> = props => {
   return (
     <div className="report-page akc-secretary">
       <div className="report-header">
-        <div className="report-logo">myK9Show</div>
+        <ReportBrand />
         <h1 className="report-title">Report of Scent Work Trial</h1>
         <p className="report-subtitle">AKC Trial Secretary Report</p>
       </div>

@@ -161,7 +161,6 @@ describe('REPORT_STYLES', () => {
   it('contains report-header and report-logo styles', () => {
     expect(REPORT_STYLES).toContain('.report-header');
     expect(REPORT_STYLES).toContain('.report-logo');
-    expect(REPORT_STYLES).toContain('#14b8a6');
   });
 
   it('contains report-table styles with 11px font', () => {
@@ -186,9 +185,12 @@ describe('REPORT_STYLES', () => {
     expect(REPORT_STYLES).toContain('14px');
   });
 
-  it('contains qualified-text with teal color', () => {
-    expect(REPORT_STYLES).toContain('.qualified-text');
-    expect(REPORT_STYLES).toContain('#14b8a6');
+  it('contains qualified-text in black', () => {
+    expect(REPORT_STYLES).toMatch(/\.qualified-text\s*\{[^}]*color:\s*#000/);
+  });
+
+  it('carries none of the old green (MYK9-3830)', () => {
+    expect(renderReportToHtml('')).not.toMatch(/#(14b8a6|f0fdfa|e0f2f0)/i);
   });
 
   it('contains nq-text with red color', () => {

@@ -188,6 +188,7 @@ begin
   insert into public.shows (id, name, organization, start_date, end_date, club_id, status)
   values (gen_random_uuid(), 'MYK9-3866 Ended', 'AKC', current_date - 10, current_date - 9, club, 'published'),
          (gen_random_uuid(), 'MYK9-3866 Draft', 'AKC', current_date + 10, current_date + 10, club, 'draft'),
+         (gen_random_uuid(), 'MYK9-3866 Completed', 'AKC', current_date + 10, current_date + 10, club, 'completed'),
          (gen_random_uuid(), 'MYK9-3866 Practice', 'AKC', current_date + 10, current_date + 10, practice_club, 'published');
   delete from public.presence_show_samples;
   summary := public.get_presence_summary(30);
@@ -196,7 +197,7 @@ begin
     raise exception 'FAIL: upcoming show should count h1, h5 and the unhandled dog''s owner: %', summary -> 'upcoming';
   end if;
   if exists (select 1 from jsonb_array_elements(summary -> 'upcoming') x
-             where x ->> 'name' in ('MYK9-3866 Ended', 'MYK9-3866 Draft', 'MYK9-3866 Practice', 'MYK9-3023 Deleted Show')) then
+             where x ->> 'name' in ('MYK9-3866 Ended', 'MYK9-3866 Draft', 'MYK9-3866 Completed', 'MYK9-3866 Practice', 'MYK9-3023 Deleted Show')) then
     raise exception 'FAIL: upcoming lists a show it should not: %', summary -> 'upcoming';
   end if;
   raise notice 'PASS: upcoming shows with people entered';

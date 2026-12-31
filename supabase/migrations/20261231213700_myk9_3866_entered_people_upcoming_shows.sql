@@ -5,7 +5,7 @@
 --      (owner-approved 2026-12-31). The app counts the same way for a show's Details page
 --      (apps/myk9show/src/features/_shared/showTotals.ts).
 --   2. get_presence_summary() gains 'upcoming': shows that have not ended, not draft,
---      cancelled or a practice club's, soonest first, with the people entered, before
+--      cancelled, completed or a practice club's, soonest first, with the people entered, before
 --      anyone has been online for them. 'shows' keeps its meaning.
 
 begin;
@@ -105,10 +105,11 @@ begin
           cross join lateral private.show_entry_window(
             sh.id, sh.entry_open_date, sh.entry_open_time, sh.entry_close_date, sh.entry_close_time) w
           where sh.deleted_at is null
-            and coalesce(sh.status, '') not in ('draft', 'cancelled')
+            and coalesce(sh.status, '') not in ('draft', 'cancelled', 'completed')
             and not c.is_demo
+            -- "Today" is the show's own calendar day (w.tz), as the show-completion rule reads it.
             and (coalesce(sh.end_date, sh.start_date) at time zone 'UTC')::date
-                >= (pg_catalog.now() at time zone 'America/Chicago')::date
+                >= (pg_catalog.now() at time zone w.tz)::date
           order by sh.start_date, sh.name
           limit 20
         ) u

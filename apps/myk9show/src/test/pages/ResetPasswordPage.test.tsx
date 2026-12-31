@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { testJwt } from '@/features/step-up/stepUpTestTokens';
 import ResetPasswordPage from '@/pages/ResetPasswordPage';
+import { readPendingLink, startPendingLink } from '@/features/auth/pendingLinkSignIn';
 
 const mockSetPassword = vi.fn();
 const mockGetSession = vi.fn();
@@ -57,6 +58,8 @@ describe('ResetPasswordPage', () => {
     vi.clearAllMocks();
     mockGetSession.mockResolvedValue(verifiedSession);
     mockSetPassword.mockResolvedValue(undefined);
+    // As the callback page leaves it: a link sign-in with no password yet.
+    startPendingLink({ sessionId: 's-u1', verifiedAt: Date.now(), screen: '/reset-password' });
   });
 
   async function fillAndUpdate(password = 'newpassword123') {
@@ -104,6 +107,7 @@ describe('ResetPasswordPage', () => {
     await fillAndUpdate();
 
     await expectExpired('Request new reset link');
+    expect(readPendingLink()?.verifiedAt).toBe(0);
   });
 
   it('saves with the verified account token and says so', async () => {
@@ -112,6 +116,22 @@ describe('ResetPasswordPage', () => {
 
     expect(mockSetPassword).toHaveBeenCalledWith(u1Token, 'newpassword123');
     expect(await screen.findByText('Password Updated')).toBeVisible();
+    expect(readPendingLink()).toBeNull();
+  });
+
+  // MYK9-3840: the sign-out waits for a save under way, and resumes if it fails.
+  it('holds the sign-out off only while the save is under way', async () => {
+    let refuse = () => {};
+    mockSetPassword.mockReturnValue(
+      new Promise<void>((_resolve, reject) => (refuse = () => reject({ status: 0 })))
+    );
+    resetPage();
+    await fillAndUpdate();
+    expect(readPendingLink()?.savingUntil).toBeGreaterThan(Date.now());
+
+    await act(async () => refuse());
+    expect(readPendingLink()).not.toBeNull();
+    expect(readPendingLink()?.savingUntil).toBeUndefined();
   });
 
   // Two people on one computer: whoever uses the first one's form must not change it.

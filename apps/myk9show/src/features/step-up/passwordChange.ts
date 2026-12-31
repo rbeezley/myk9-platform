@@ -11,10 +11,11 @@
  * If GoTrue still asks for reauthentication, a code is emailed and the caller shows a code
  * field; the change is retried with `updateUser({ password, nonce })`.
  */
+import { clearPendingLink } from '@/features/auth/pendingLinkSignIn';
 import { friendlyAuthError } from '@/lib/authErrorCopy';
 import { supabase } from '@/services/database/supabaseClient';
 import { requestStepUp } from './stepUpStore';
-import { isFreshlyReauthenticated } from './stepUpToken';
+import { isFreshlyReauthenticated, tokenSessionId } from './stepUpToken';
 
 export const PASSWORD_STEP_UP_CANCELLED =
   'Your password was not changed. Confirm it is you to change it.';
@@ -50,8 +51,10 @@ export async function changePassword(
   newPassword: string,
   { nonce }: ChangePasswordOptions = {}
 ): Promise<void> {
+  // Read first: the link record to settle afterwards is this sign-in's, not a later tab's.
+  const { data } = await supabase.auth.getSession();
+  const sessionId = tokenSessionId(data.session?.access_token);
   if (!nonce) {
-    const { data } = await supabase.auth.getSession();
     const token = data.session?.access_token ?? null;
     if (!isFreshlyReauthenticated(token) && !(await requestStepUp(token)))
       throw new PasswordChangeError(PASSWORD_STEP_UP_CANCELLED);
@@ -61,7 +64,11 @@ export async function changePassword(
     password: newPassword,
     ...(nonce ? { nonce: nonce.replace(/\s+/g, '') } : {}),
   });
-  if (!error) return;
+  if (!error) {
+    // MYK9-3840: a password set here also settles an emailed link's sign-in.
+    if (sessionId) clearPendingLink(sessionId);
+    return;
+  }
   if (!nonce && needsReauthentication(error)) {
     const { error: sendError } = await supabase.auth.reauthenticate();
     if (sendError) throw new PasswordChangeError(friendlyAuthError(sendError, 'changePassword'));

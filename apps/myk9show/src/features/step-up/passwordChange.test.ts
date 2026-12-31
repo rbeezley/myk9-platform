@@ -8,6 +8,7 @@ import {
 } from './passwordChange';
 import { registerStepUpHost, resetStepUpStore, settleStepUp, useStepUpStore } from './stepUpStore';
 import { testJwt } from './stepUpTestTokens';
+import { readPendingLink, startPendingLink } from '@/features/auth/pendingLinkSignIn';
 
 const USER = 'auth-user-1';
 
@@ -121,5 +122,24 @@ describe('changePassword (MYK9-1208)', () => {
     await expect(changePassword('new-password-1')).rejects.toThrow(
       'Too many tries. Wait a minute, then try again.'
     );
+  });
+});
+
+// MYK9-3840: a password saved here settles this sign-in's link, never another tab's.
+describe('changePassword and a recorded link sign-in', () => {
+  it.each([
+    ['its own', 's-mine', null],
+    ["another sign-in's", 's-other', 's-other'],
+  ])('leaves what is right of %s record', async (_whose, recorded, left) => {
+    mockSupabase.auth.getSession.mockResolvedValue({
+      data: { session: { access_token: testJwt('u1', 10, '', 'otp', 's-mine') } },
+      error: null,
+    });
+    mockSupabase.auth.updateUser.mockResolvedValue({ data: {}, error: null });
+    startPendingLink({ sessionId: recorded, verifiedAt: Date.now(), screen: '/reset-password' });
+
+    await changePassword('a-long-password', { nonce: '123456' });
+
+    expect(readPendingLink()?.sessionId ?? null).toBe(left);
   });
 });

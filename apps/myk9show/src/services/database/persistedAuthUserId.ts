@@ -53,6 +53,24 @@ export function readPersistedAuthUserId(
 }
 
 /**
+ * The persisted session's access token, however long expired. For telling WHICH sign-in is
+ * stored when auth-js cannot say (MYK9-3836), never for a request or for authorization.
+ */
+export function readPersistedAccessToken(
+  storage?: ReadableStorage,
+  storageKey?: string
+): string | undefined {
+  try {
+    const key = storageKey ?? deriveDefaultAuthStorageKey(import.meta.env.VITE_SUPABASE_URL || '');
+    const raw = (storage ?? browserStorage())?.getItem(key);
+    const token = raw ? (JSON.parse(raw) as { access_token?: unknown }).access_token : undefined;
+    return typeof token === 'string' ? token : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
  * Whether the persisted session is for `authUserId` AND that user is anonymous
  * (a passcode session), for the queue's anonymous-owner stamp (MYK9-1205). False
  * on any doubt: an unreadable store, another account's session, a missing flag.

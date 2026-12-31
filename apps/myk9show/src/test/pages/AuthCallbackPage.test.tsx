@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor, act } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import AuthCallbackPage from '@/pages/AuthCallbackPage';
+import { readPendingLink } from '@/features/auth/pendingLinkSignIn';
 
 const mockVerifyOtp = vi.fn();
 const mockGetSession = vi.fn();
@@ -36,6 +37,7 @@ describe('AuthCallbackPage', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     window.sessionStorage.clear();
+    window.localStorage.clear();
     mockGetSession.mockResolvedValue({ data: { session: null }, error: null });
     mockOnAuthStateChange.mockReturnValue({
       data: { subscription: { unsubscribe: vi.fn() } },
@@ -43,6 +45,23 @@ describe('AuthCallbackPage', () => {
   });
 
   describe('OTP verification flow', () => {
+    // MYK9-3840: a link that signs in before a password exists is recorded, to be ended later.
+    it.each([
+      ['recovery', '/reset-password'],
+      ['invite', '/reset-password'],
+      ['signup', '/set-password'],
+      ['magiclink', undefined],
+    ])('records what a %s link signed in', async (type, screenPath) => {
+      mockVerifyOtp.mockResolvedValue({
+        data: { session: { access_token: testJwt('u1', 0) } },
+        error: null,
+      });
+      renderWithRouter(`?token_hash=abc&type=${type}`);
+      await waitFor(() => expect(mockNavigate).toHaveBeenCalled());
+      expect(readPendingLink()?.screen).toBe(screenPath);
+      expect(readPendingLink()?.sessionId).toBe(screenPath && 's-u1');
+    });
+
     it('shows loading state during verification', () => {
       mockVerifyOtp.mockReturnValue(new Promise(() => {}));
       renderWithRouter('?token_hash=abc&type=signup');

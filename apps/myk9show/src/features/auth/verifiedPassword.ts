@@ -7,9 +7,12 @@
  * password change) still apply.
  */
 import type { AuthFailure } from '@/lib/authErrorCopy';
+import { timeoutSignal } from '@/lib/abortSignals';
 
 /** How long after its link a screen stays usable, measured on this device's clock only. */
 const LINK_WINDOW_MS = 15 * 60 * 1000;
+/** A save that never answers would hold the end-of-window sign-out off (MYK9-3836). */
+export const SAVE_TIMEOUT_MS = 30_000;
 
 export interface VerifiedLink {
   /** The sign-in the link created (the token's `session_id`). */
@@ -37,6 +40,7 @@ export async function setVerifiedPassword(accessToken: string, password: string)
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({ password }),
+      signal: timeoutSignal(SAVE_TIMEOUT_MS),
     });
   } catch {
     // Status 0 is how authErrorCopy recognises "no connection".

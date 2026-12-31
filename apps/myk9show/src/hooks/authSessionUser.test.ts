@@ -1,3 +1,5 @@
+import { testJwt } from '@/features/step-up/stepUpTestTokens';
+import { clearPendingLink, startPendingLink } from '@/features/auth/pendingLinkSignIn';
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import type { Session } from '@supabase/supabase-js';
 import { deriveDefaultAuthStorageKey } from '@/services/database/persistedAuthUserId';
@@ -156,5 +158,53 @@ describe('resolveSessionUser', () => {
 
   it('is null when nothing is persisted', () => {
     expect(resolveSessionUser('INITIAL_SESSION', null)).toBeNull();
+  });
+});
+
+// MYK9-3836: an offline reopen must not show an account whose unused link has run out.
+describe('readPersistedAuthUser and a run-out link sign-in', () => {
+  const key = 'sb-test-auth-token';
+  const now = Math.floor(Date.now() / 1000);
+  const storage = {
+    getItem: () =>
+      JSON.stringify({
+        access_token: testJwt('u1', 0, '', 'otp', 's-link'),
+        refresh_token: 'r',
+        expires_at: now - 60,
+        user: { id: 'u1' },
+      }),
+  };
+  const link = (sessionId: string, minutesAgo: number) =>
+    startPendingLink({
+      sessionId,
+      verifiedAt: Date.now() - minutesAgo * 60_000,
+      screen: '/reset-password',
+    });
+  afterEach(() => {
+    clearPendingLink();
+  });
+
+  // A live answer from auth-js must not show it either, while sign-out is still running.
+  it('is nobody for a live session once the link has run out', () => {
+    link('s-link', 16);
+    const session = {
+      access_token: testJwt('u1', 0, '', 'otp', 's-link'),
+      user: { id: 'u1' },
+    } as unknown as Session;
+    expect(resolveSessionUser('INITIAL_SESSION', session)).toBeNull();
+    expect(resolveGetSessionUser(session, null)).toBeNull();
+  });
+
+  it('is nobody once the link has run out', () => {
+    link('s-link', 16);
+    expect(readPersistedAuthUser(storage, key)).toBeNull();
+  });
+
+  it.each([
+    ['the link is still open', 's-link', 1],
+    ['the record is for another sign-in', 's-other', 16],
+  ])('is the stored user while %s', (_when, sessionId, minutesAgo) => {
+    link(sessionId, minutesAgo);
+    expect(readPersistedAuthUser(storage, key)?.id).toBe('u1');
   });
 });

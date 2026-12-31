@@ -153,8 +153,8 @@ export function useAuth() {
       supabase.auth
         .getSession()
         .then(({ data: { session } }) => {
-          if (!session?.user) return;
-          setUser(prev => (prev?.id === session.user.id ? prev : session.user));
+          const user = session && resolveSessionUser('GET_SESSION', session);
+          if (user) setUser(prev => (prev?.id === user.id ? prev : user));
         })
         .catch(() => undefined);
     };
@@ -411,6 +411,7 @@ export function useAuth() {
   const signOut = useCallback(async (returnTo?: string, options?: SignOutOptions) => {
     // MYK9-3447: first, because deleting this device's row needs the session.
     await deleteDevicePushRow();
+    if (options?.stillWanted && !(await options.stillWanted())) return;
     // The default scope is global: it also ends this account's sessions on other devices.
     const { error: firstError } = options?.thisDeviceOnly
       ? await supabase.auth.signOut({ scope: 'local' })
@@ -431,8 +432,7 @@ export function useAuth() {
     await replicatedClassesTable.clearCachedHideCounts();
     // Awaited here too: the navigation below can beat the SIGNED_OUT listener.
     await clearShowDraft();
-    // Appearance cache holds the signed-out user's per-user preferences;
-    // clear it so the next user on this browser doesn't inherit them.
+    // The next user on this browser must not inherit this one's preferences.
     clearAppearanceCache();
     // Before the navigation: the unload may beat the hook's own effects.
     clearAllRbacWarmTokens();

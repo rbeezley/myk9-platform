@@ -10,9 +10,16 @@ import { Lock, CheckCircle, AlertTriangle, Eye, EyeOff } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import {
   isLinkStillOpen,
+  SAVE_TIMEOUT_MS,
   setVerifiedPassword,
   type VerifiedLink,
 } from '@/features/auth/verifiedPassword';
+import {
+  clearPendingLink,
+  expirePendingLink,
+  holdPendingLink,
+  releasePendingLink,
+} from '@/features/auth/pendingLinkSignIn';
 import { FieldError, fieldErrorControlProps, useSubmitFieldErrors } from '@/components/forms';
 import { tokenSessionId } from '@/features/step-up/stepUpToken';
 import { getSignInReturnTo } from './SignInPage.helpers';
@@ -184,7 +191,9 @@ const ResetPasswordPage = ({ newAccount = false }: ResetPasswordPageProps) => {
         setToken(null);
         return;
       }
+      holdPendingLink(verifiedSessionId, SAVE_TIMEOUT_MS);
       await setVerifiedPassword(token, password);
+      clearPendingLink(verifiedSessionId);
       // Another tab may have signed someone else in: never carry her into their account.
       const { data } = await supabase.auth.getSession();
       const stillHers = isLinkSession(data.session?.access_token, verifiedSessionId);
@@ -195,9 +204,13 @@ const ResetPasswordPage = ({ newAccount = false }: ResetPasswordPageProps) => {
       }
     } catch (err) {
       // Retrying cannot satisfy this; only a new link can.
-      if ((err as AuthFailure).code === 'reauthentication_needed') setToken(null);
-      else setError(friendlyAuthError(err, 'changePassword'));
+      if ((err as AuthFailure).code === 'reauthentication_needed') {
+        expirePendingLink(verifiedSessionId);
+        setToken(null);
+      } else setError(friendlyAuthError(err, 'changePassword'));
     } finally {
+      // After success the record is gone and this does nothing.
+      releasePendingLink(verifiedSessionId);
       setLoading(false);
     }
   };

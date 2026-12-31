@@ -8,6 +8,8 @@ import type {
 export interface SignOutOptions {
   /** Keep this account signed in on its other devices. */
   thisDeviceOnly?: boolean;
+  /** Asked after the push cleanup: false leaves whoever signed in meanwhile alone. */
+  stillWanted?: () => Promise<boolean>;
 }
 
 export type PersonIdentityState = 'unresolved' | 'resolved' | 'missing';

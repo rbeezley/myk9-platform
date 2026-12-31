@@ -9,6 +9,7 @@ import { isServerReachableNow } from '@/lib/serverReachability';
 import { replicatedEntriesTable } from '@/services/replication/ReplicatedEntriesTable';
 import { hasUnsavedLocalEntryWrites } from '@/services/replication/entriesShowSyncState';
 import { getScopeOwnership } from '@/services/replication/scopeAccountStamp';
+import { markSupersededOffers } from '@/services/entryDisplay/supersededOffer';
 import { postgrestGetSecretaryEntriesForShow } from './secretaryPostgrest';
 import type { SecretaryEntry } from './secretaryTypes';
 
@@ -31,5 +32,6 @@ export async function readFirstOpenEntries(showId: string): Promise<SecretaryEnt
   if (await hasUnsavedLocalEntryWrites(showId)) {
     throw new Error('This device has an unsaved entry change the preview may not include');
   }
-  return data.length > 0 ? data : null;
+  // Marked as the normal read marks them, so a replaced offer is not listed twice.
+  return data.length > 0 ? markSupersededOffers(data) : null;
 }

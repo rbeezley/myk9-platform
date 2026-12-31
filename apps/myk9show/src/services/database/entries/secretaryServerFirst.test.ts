@@ -59,4 +59,16 @@ describe('readFirstOpenEntries (MYK9-3860)', () => {
     await expect(readFirstOpenEntries('show-1')).resolves.toBeNull();
     expect(h.serverRead).not.toHaveBeenCalled();
   });
+
+  it('marks a replaced expired offer, as the normal read does', async () => {
+    h.serverRead.mockResolvedValue({
+      data: [
+        { id: 'offer', dog_id: 'dog-1', class_id: 'class-1', entry_status: 'promotion-expired' },
+        { id: 'entry', dog_id: 'dog-1', class_id: 'class-1', entry_status: 'confirmed' },
+      ],
+      error: null,
+    });
+    const rows = await readFirstOpenEntries('show-1');
+    expect(rows?.[0]).toMatchObject({ id: 'offer', superseded_offer: true });
+  });
 });

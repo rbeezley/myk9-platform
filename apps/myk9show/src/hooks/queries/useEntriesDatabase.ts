@@ -66,7 +66,7 @@ export const useSecretaryShowEntriesQuery = (
   // show's key, so the writes that refresh or patch the entries reach it too.
   const queryClient = useQueryClient();
   const firstOpen = useQuery({
-    queryKey: [...queryKeys.showEntries(showId), 'first-open'],
+    queryKey: queryKeys.showEntriesFirstOpen(showId),
     queryFn: () => readFirstOpenEntries(showId),
     enabled:
       Boolean(showId) &&

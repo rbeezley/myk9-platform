@@ -45,12 +45,13 @@ export const dogToFormData = (dog: Partial<DogType>): DogFormData => {
     weight: dog.weight || dog.measurements?.weight?.toString() || '',
     height: dog.height || dog.measurements?.height?.toString() || '',
     microchip: dog.microchip || dog.microchipNumber || '',
-    alertBehavior: dog.alertBehavior || '',
     imageUrl: dog.imageUrl || '',
     ownerId: dog.ownerId || '',
     registrations: (dog.registrations as Registration[]) || [],
     healthRecords: dog.healthRecords || {},
     spayedNeutered: dog.spayedNeutered ?? false,
+    // MYK9-3828: stays absent when this device has no alert, so saving another field never clears it.
+    ...(dog.alertBehavior !== undefined ? { alertBehavior: dog.alertBehavior } : {}),
     ...(dog.unregisteredBreed !== undefined ? { unregisteredBreed: dog.unregisteredBreed } : {}),
   };
 };
@@ -76,12 +77,12 @@ export const formDataToDog = (formData: DogFormData): Partial<DogType> => {
     },
     microchip: formData.microchip,
     microchipNumber: formData.microchip, // Keep both for compatibility
-    alertBehavior: formData.alertBehavior,
     imageUrl: formData.imageUrl,
     ownerId: formData.ownerId,
     registrations: formData.registrations,
     healthRecords: formData.healthRecords,
     spayedNeutered: formData.spayedNeutered,
+    ...(formData.alertBehavior !== undefined ? { alertBehavior: formData.alertBehavior } : {}),
     ...(formData.unregisteredBreed !== undefined
       ? { unregisteredBreed: formData.unregisteredBreed.trim() }
       : {}),

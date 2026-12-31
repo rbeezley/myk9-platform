@@ -94,6 +94,23 @@ export interface UseEntryFormDataResult {
   readiness: ReadinessQuery;
 }
 
+/**
+ * MYK9-3828: `alert_behavior` arrives with migration 20261231031700. A database without it
+ * answers 42703, and the form then prints without the alert instead of failing.
+ */
+async function fetchFormDogs(dogIds: string[]) {
+  const withAlert = await supabase
+    .from('dogs')
+    .select('id, call_name, sex, date_of_birth, owner_id, breeder_id, alert_behavior')
+    .in('id', dogIds);
+  if (withAlert.error?.code !== '42703') return withAlert;
+  const without = await supabase
+    .from('dogs')
+    .select('id, call_name, sex, date_of_birth, owner_id, breeder_id')
+    .in('id', dogIds);
+  return { ...without, data: without.data?.map(d => ({ ...d, alert_behavior: null })) ?? null };
+}
+
 async function fetchEntryFormData(
   showId: string,
   trialId?: string,
@@ -218,10 +235,7 @@ async function fetchEntryFormData(
   // 4. Fetch dogs, registrations, pedigree in parallel
   const [{ data: dogsRaw, error: dogsError }, { data: regsRaw }, { data: pedigreeRaw }] =
     await Promise.all([
-      supabase
-        .from('dogs')
-        .select('id, call_name, sex, date_of_birth, owner_id, breeder_id, alert_behavior')
-        .in('id', dogIds),
+      fetchFormDogs(dogIds),
       supabase
         .from('dog_registrations')
         // `id` and `created_at` are the resolver's tiebreak fields: a dog may hold

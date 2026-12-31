@@ -74,7 +74,6 @@ export const ENTRY_VIEW_MAPPER_COLUMNS = [
   'final_placement',
   'dog_call_name',
   'dog_breed',
-  'dog_alert_behavior',
   'area1_time_seconds',
   'area2_time_seconds',
   'area3_time_seconds',
@@ -146,8 +145,14 @@ export const ENTRY_MAPPER_COLUMNS_ON_NEITHER_VIEW = [
  * "Flagged as pulled.") until the next sync overwrites it. Add it to the mapper columns above
  * once the migration is applied everywhere. MYK9-2786's `is_finished` (migration 20261205211300) is
  * here for the same reason: a cold-hydrated row reads as not finished until the next sync.
+ * `dog_alert_behavior` (MYK9-3828, migration 20261231031700) too: a cold-hydrated row has no
+ * alert until the next sync.
  */
-export const ENTRY_MAPPER_COLUMNS_NOT_COLD_READ = ['check_in_pulled_by', 'is_finished'] as const;
+export const ENTRY_MAPPER_COLUMNS_NOT_COLD_READ = [
+  'check_in_pulled_by',
+  'is_finished',
+  'dog_alert_behavior',
+] as const;
 
 /**
  * Whole-entry cold reads (write hydration, withdraw read, post-withdrawal

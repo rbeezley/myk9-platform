@@ -112,7 +112,8 @@ export const mapDogInputToInsert = (input: DogInput): DbDogInsert => {
     height: measurementForWrite(input.height),
     owner_id: input.ownerId,
     microchip_number: input.microchipNumber || null,
-    alert_behavior: input.alertBehavior?.trim() || null,
+    // MYK9-3828: named only when given, so an insert works before the column exists.
+    ...(input.alertBehavior?.trim() && { alert_behavior: input.alertBehavior.trim() }),
     image_url: input.imageUrl || null,
     call_name: callName,
     spayed_neutered: input.spayedNeutered ?? null,

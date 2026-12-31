@@ -41,6 +41,16 @@ describe('DogAlertSection (MYK9-3828)', () => {
     );
   });
 
+  it('lets go of a saved draft so a later synced value shows', async () => {
+    render(<DogAlertSection classSelections={selections} />);
+    const box = screen.getByLabelText('How Rex alerts');
+    fireEvent.change(box, { target: { value: 'Barks' } });
+    fireEvent.blur(box);
+
+    // The mocked store still holds 'Sits', standing in for a value synced after the save.
+    await waitFor(() => expect(box).toHaveValue('Sits'));
+  });
+
   it('writes nothing when nothing changed', () => {
     render(<DogAlertSection classSelections={selections} />);
     fireEvent.blur(screen.getByLabelText('How Rex alerts'));

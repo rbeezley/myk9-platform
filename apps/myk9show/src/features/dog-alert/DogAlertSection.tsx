@@ -65,10 +65,15 @@ function DogAlertField({
   const id = `dog-alert-${dogId}`;
 
   const save = async () => {
-    if (draft === null || draft.trim() === saved) return;
+    if (draft === null) return;
+    const typed = draft;
+    // Once stored, let go of the draft so a later sync shows. Newer typing is kept.
+    const release = () => setDraft(current => (current === typed ? null : current));
+    if (typed.trim() === saved) return release();
     setFailed(false);
     try {
-      if ((await onSave(draft.trim())) === null) setFailed(true);
+      if ((await onSave(typed.trim())) === null) setFailed(true);
+      else release();
     } catch {
       setFailed(true);
     }

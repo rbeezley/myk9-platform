@@ -6,6 +6,8 @@ import { onlineManager } from '@tanstack/react-query';
 import { ACCEPTED_TEXT_OFFLINE, EnrollmentWaiversSection } from './EnrollmentWaiversSection';
 
 const rpc = vi.hoisted(() => vi.fn());
+// MYK9-3832: the entry agreement beside the waivers has its own test.
+vi.mock('./EnrollmentAgreementOnFile', () => ({ EnrollmentAgreementOnFile: () => null }));
 vi.mock('@/lib/supabase', () => ({
   supabase: {
     rpc,

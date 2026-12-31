@@ -35,6 +35,7 @@ import { useIsOnline } from '@/hooks/useNetworkStatus';
 import { isOwnAddressNeeded } from '@/features/registration/ownAddressNeeded';
 import { deriveRegistryId } from '@/features/registries';
 import { clubWaiverSigner, useWizardClubWaivers } from '@/features/waivers/useWizardClubWaivers';
+import { useRecordAcceptances } from '@/features/entryAgreement/useRecordAcceptances';
 import { useWizardFollowClub } from '@/features/club-follows/useWizardFollowClub';
 import { useShowStore } from '@/store/showStore';
 import { useCartStore } from '@/store/cartStore';
@@ -723,6 +724,16 @@ export function useRegistrationWizardState() {
     // Staff keying an entry hold the owner's signed paper copy (MYK9-3064 part 3b).
     ...clubWaiverSigner(currentWorkflowMode, dogs, enteredDogIds),
   });
+  // MYK9-3832: the waivers and the entry agreement are recorded together at Submit.
+  const recordAcceptances = useRecordAcceptances({
+    showId,
+    dogIds: enteredDogIds,
+    agreementText: agreementRequired ? entryAgreement?.agreement_text : undefined,
+    agreed: agreedToEntryAgreement,
+    staff: currentWorkflowMode !== 'exhibitor',
+    canFileOffline: currentWorkflowMode !== 'exhibitor' && !drawEntry,
+    recordWaivers: clubWaivers.record,
+  });
   const followClub = useWizardFollowClub({
     clubId: currentShow?.clubId,
     showId,
@@ -823,6 +834,7 @@ export function useRegistrationWizardState() {
     // Stores / data
     dogs,
     clubWaivers,
+    recordAcceptances,
     followClub,
     dogsLoading,
     dogsReady,

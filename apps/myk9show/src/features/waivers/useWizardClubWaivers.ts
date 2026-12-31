@@ -250,7 +250,9 @@ export function useWizardClubWaivers({
       throw new PlainEntryError(WAIVER_CHECK_OFFLINE_MESSAGE);
     }
     // Paper: every version ticked, for the owner shown (Next is off otherwise); checked again here.
-    const paperFiling = (versions: readonly ShowWaiver[]): PaperWaiverFiling => {
+    const paperFiling = (
+      versions: readonly ShowWaiver[]
+    ): PaperWaiverFiling & { signerPersonId: string } => {
       if (!signerPersonId) throw new PlainEntryError(PAPER_WAIVERS_OWNER_UNKNOWN_REASON);
       if (!versions.every(waiver => tickedVersionIds.includes(waiver.versionId))) {
         throw new PlainEntryError(PAPER_WAIVERS_UNTICKED_REASON);

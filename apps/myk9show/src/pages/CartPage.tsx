@@ -30,6 +30,7 @@ import { cartTrialLabelsById } from '@/components/cart/cartItemTrialLabel';
 import { CartSummary } from '@/components/cart/CartSummary';
 import { ContinueEntryPrompt } from '@/components/cart/ContinueEntryPrompt';
 import { startCartCheckout } from '@/features/payments/startCartCheckout';
+import { useCartEntryAgreement } from '@/features/entryAgreement/useCartEntryAgreement';
 import { retireDraftsForCheckout } from '@/features/registration/retireDraftsForCheckout';
 import { cartTrialNames } from '@/features/payments/cartFullReasonCopy';
 import { CART_ERROR } from './cartErrorCopy';
@@ -78,6 +79,8 @@ export default function CartPage() {
     error: capacityError,
     refetch: refetchCapacity,
   } = useCartCapacity(cart?.show_id);
+
+  const entryAgreement = useCartEntryAgreement(cart?.show_id, cart?.show?.organization, items);
 
   const [removingItemId, setRemovingItemId] = useState<string | null>(null);
   const [removalAnnouncement, setRemovalAnnouncement] = useState('');
@@ -285,6 +288,14 @@ export default function CartPage() {
     checkoutInFlightRef.current = true;
     setIsCheckingOut(true);
     setError(null);
+
+    // MYK9-3832: recorded before anything is filed or paid.
+    const agreementStop = await entryAgreement.record();
+    if (agreementStop) {
+      setError(agreementStop);
+      stopCheckingOut();
+      return;
+    }
 
     // MYK9-1964: the same checks and session creation the wizard's card Pay
     // runs. The submit-time capacity re-check reads through this page's query
@@ -555,6 +566,7 @@ export default function CartPage() {
                 trialLabel={trialLabelById.get(item.class?.trial_id ?? '')}
               />
             ))}
+            {entryAgreement.section}
           </div>
 
           {/* Order Summary */}

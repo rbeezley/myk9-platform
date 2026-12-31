@@ -70,7 +70,6 @@ describe('reason lists per registry', () => {
     '%s lists the words the timer writes, so a timed-out NQ shows as chosen',
     sport => {
       expect(nqReasonsFor(sport)).toContain('Max Time');
-      expect(nqReasonsFor(sport)).toContain(startingReasonFor(sport, 'NQ'));
     }
   );
 
@@ -80,9 +79,9 @@ describe('reason lists per registry', () => {
 });
 
 describe('the reason a result starts with', () => {
-  it('NQ starts with Incorrect Call on every registry, UKC included', () => {
+  it('NQ starts with no reason on every registry, so the judge picks (MYK9-3838)', () => {
     for (const sport of ['AKC_SCENT_WORK', 'UKC_NOSEWORK', 'ASCA_SCENT_DETECTION'] as const) {
-      expect(startingReasonFor(sport, 'NQ')).toBe('Incorrect Call');
+      expect(startingReasonFor(sport, 'NQ')).toBe('');
     }
   });
 

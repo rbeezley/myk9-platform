@@ -37,6 +37,7 @@ async function openFromSave(result: 'Q' | 'NQ') {
   render(<AKCScentWorkLiveScoresheet {...props} onSubmit={onSubmit} />);
   if (result === 'Q') fireEvent.click(screen.getByRole('button', { name: /use max time/i }));
   fireEvent.click(screen.getByTestId(`result-${result}`));
+  if (result === 'NQ') fireEvent.click(screen.getByRole('button', { name: 'Incorrect Call' }));
   const save = screen.getByTestId('submit-btn');
   save.focus();
   await user.keyboard('{Enter}');

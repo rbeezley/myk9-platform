@@ -100,6 +100,7 @@ describe('a saved score retires its timer (MYK9-2007)', () => {
     );
     fireEvent.change(screen.getByLabelText('Area 1 time'), { target: { value: '0:42.00' } });
     fireEvent.click(screen.getByTestId('result-NQ'));
+    fireEvent.click(screen.getByRole('button', { name: 'Incorrect Call' }));
     fireEvent.click(screen.getByTestId('submit-btn'));
     fireEvent.click(await screen.findByTestId('confirm-submit-btn'));
     await waitFor(() => expect(onSubmit).toHaveBeenCalled());

@@ -260,6 +260,7 @@ test.describe('At-show judge scoring authorization', () => {
     await expect(page.getByRole('button', { name: /^Save$/ })).toBeVisible({ timeout: 20_000 });
 
     await page.getByTestId('result-NQ').click();
+    await page.getByRole('button', { name: 'Incorrect Call' }).click();
     await page.getByRole('button', { name: /^Save$/ }).click();
     await page.getByRole('button', { name: /Confirm & Submit/i }).click();
     await expect(page).toHaveURL(new RegExp(escapeRegExp(CLASS_PATH)), { timeout: 15_000 });
@@ -299,6 +300,7 @@ test.describe('At-show judge scoring authorization', () => {
     await page.evaluate(() => window.dispatchEvent(new Event('offline')));
 
     await page.getByTestId('result-NQ').click();
+    await page.getByRole('button', { name: 'Incorrect Call' }).click();
     await page.getByRole('button', { name: /^Save$/ }).click();
     await page.getByRole('button', { name: /Confirm & Submit/i }).click();
 

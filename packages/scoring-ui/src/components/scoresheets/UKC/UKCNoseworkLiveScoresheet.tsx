@@ -120,6 +120,7 @@ export const UKCNoseworkLiveScoresheet: React.FC<LiveScoresheetProps> = ({
     recordFinds: false,
     qualifiedRules: { faultLimit: faultLimitFor('UKC_NOSEWORK', classInfo.level) },
     excusedReasonRequired: true,
+    nqReasonRequired: true,
   });
 
   const { maxTimeMs, searchMaxTime, elementMaxTimeMs } = splitMaxTime(isDual, rules, maxTimeStr);
@@ -268,6 +269,7 @@ export const UKCNoseworkLiveScoresheet: React.FC<LiveScoresheetProps> = ({
             !scoring.qualifying ||
             scoring.disqualifyReasonMissing ||
             scoring.excusedReasonMissing ||
+            scoring.nqReasonMissing ||
             scoring.hasUnresolvedTime ||
             scoring.qualifiedBlocked,
           isSubmitting: scoring.isSubmitting,

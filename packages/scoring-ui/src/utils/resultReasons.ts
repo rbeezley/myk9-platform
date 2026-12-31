@@ -123,15 +123,14 @@ export function nqReasonButtonLabel(
 }
 
 /**
- * The reason a result starts with when the judge taps it. "Incorrect Call" stays
- * chosen in advance for an NQ (owner decision, plan-judge-at-the-ring.md). A tap
- * on the result already chosen must not call this: the reason it has stays.
+ * The reason a result starts with when the judge taps it. An NQ starts with none,
+ * so a reason nobody chose is never recorded (owner, MYK9-3838). A tap on the
+ * result already chosen must not call this: the reason it has stays.
  */
 export function startingReasonFor(
   sportType: ScoresheetSportType | undefined,
   result: ExtendedResult
 ): string {
-  if (result === 'NQ') return 'Incorrect Call';
   if (result === 'ABS') return 'Absent';
   if (result === 'EX') return EXCUSED_DEFAULT[registryOf(sportType)];
   return '';

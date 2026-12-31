@@ -97,6 +97,7 @@ describe('AKC single area', () => {
     mount();
     fireEvent.click(screen.getByTestId(`result-${result}`));
     expect(screen.queryByText(Q_NEEDS_TIME)).not.toBeInTheDocument();
+    if (result === 'NQ') fireEvent.click(screen.getByRole('button', { name: 'Incorrect Call' }));
     if (result !== 'DQ') expect(save()).toBeEnabled();
   });
 
@@ -185,6 +186,7 @@ describe('UKC Nosework', () => {
     fireEvent.click(screen.getByTestId('result-NQ'));
     expect(screen.queryByTestId('fault-increase')).not.toBeInTheDocument();
     expect(screen.queryByText(/over the UKC limit/)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Incorrect Call' }));
     expect(save()).toBeEnabled();
   });
 });

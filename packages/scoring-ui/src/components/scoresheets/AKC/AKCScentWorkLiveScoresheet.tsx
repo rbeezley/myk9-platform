@@ -78,6 +78,7 @@ export const AKCScentWorkLiveScoresheet: React.FC<LiveScoresheetProps> = ({
     // MYK9-1767: no found/correct control on this sheet, so record no finds.
     recordFinds: false,
     qualifiedRules: {},
+    nqReasonRequired: true,
   });
 
   // Each area runs against its own max time (MYK9-1098).
@@ -176,6 +177,7 @@ export const AKCScentWorkLiveScoresheet: React.FC<LiveScoresheetProps> = ({
             scoring.isSubmitting ||
             !scoring.qualifying ||
             scoring.disqualifyReasonMissing ||
+            scoring.nqReasonMissing ||
             scoring.hasUnresolvedTime ||
             scoring.qualifiedBlocked,
           isSubmitting: scoring.isSubmitting,

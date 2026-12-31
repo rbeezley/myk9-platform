@@ -50,6 +50,7 @@ async function goOnline(device: Device) {
 async function scoreOffline(page: Page, result: 'Q' | 'NQ', classUrl: RegExp) {
   if (result === 'Q') await fillEveryAreaTime(page);
   await page.getByTestId(`result-${result}`).click();
+  if (result === 'NQ') await page.getByRole('button', { name: 'Incorrect Call' }).click();
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await page.getByRole('button', { name: /Confirm & Submit/i }).click();
   await expect(page).toHaveURL(classUrl, { timeout: 15_000 });

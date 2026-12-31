@@ -128,11 +128,11 @@ describe.each(sheets)('$name: Excused reasons', ({ Sheet, sport }) => {
     expect([data.resultText, data.nonQualifyingReason]).toEqual(['EX', 'Poor Sportsmanship']);
   });
 
-  it("offers the registry's own NQ reasons, starting on Incorrect Call", () => {
+  it("offers the registry's own NQ reasons, with none chosen", () => {
     render(<Sheet {...props()} />);
     fireEvent.click(screen.getByTestId('result-NQ'));
     expect(offered()).toEqual(nqReasonsFor(sport).map(r => nqReasonButtonLabel(sport, r)));
-    expect(chosen()).toBe('Incorrect Call');
+    expect(chosen()).toBe('');
   });
 
   // The button may be shorter than the reason; the saved words never are.

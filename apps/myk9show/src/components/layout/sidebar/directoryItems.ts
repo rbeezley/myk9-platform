@@ -1,7 +1,7 @@
 /**
  * The sidebar's directory items: Shows, Dogs, People and Clubs, one item each (MYK9-3561; they
- * replaced the single Browse item and its tabs). An exhibitor-only account has none: My Shows and
- * My Dogs are its own two items (owner decision 2026-10-27, MYK9-1287).
+ * replaced the single Browse item and its tabs). An exhibitor-only account has none: My Shows, My
+ * Dogs and Find Shows are its own items (owner decisions 2026-10-27 and 2026-12-31).
  */
 
 import { Building2, Calendar, Dog, Users } from 'lucide-react';
@@ -13,7 +13,7 @@ export function hasAnyRole(roles: readonly UserRole[], required: readonly UserRo
   return required.some(role => roles.includes(role));
 }
 
-/** An exhibitor who holds none of the staff roles: the simplified sidebar, My Shows and My Dogs. */
+/** An exhibitor who holds none of the staff roles: the simplified sidebar. */
 export function isExhibitorOnlyRoles(roles: readonly UserRole[]): boolean {
   return (
     hasAnyRole(roles, [UserRole.EXHIBITOR]) &&

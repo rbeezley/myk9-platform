@@ -29,6 +29,7 @@ import {
   Landmark,
   Wallet,
   Radio,
+  Search,
   Activity,
   LifeBuoy,
   Flag,
@@ -136,8 +137,8 @@ export function buildUnifiedSidebarConfig(
 
   if (isExhibitorOnly) {
     // Plain rail items (owner decision 2026-10-27, MYK9-1287): My Shows and My Dogs are
-    // separate pages (no directory items). Finding a show is a button on the My Shows list,
-    // not a rail item.
+    // separate pages (no directory items). Find Shows is a rail item too (owner, 2026-12-31,
+    // MYK9-3875), so a new exhibitor can look for a show without opening My Shows first.
     groups.push({
       title: '',
       items: [
@@ -148,6 +149,7 @@ export function buildUnifiedSidebarConfig(
           description: 'Your entries, dogs, and upcoming shows',
         },
         { title: 'My Dogs', href: '/dogs', icon: Heart },
+        { title: 'Find Shows', href: '/shows', icon: Search },
       ],
     });
     groups.push({

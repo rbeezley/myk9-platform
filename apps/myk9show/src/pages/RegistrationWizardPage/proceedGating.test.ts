@@ -7,6 +7,7 @@ import {
   handlerClashIsBlocking,
   PAYMENT_METHOD_SETTLING_REASON,
   proceedBlockedReason,
+  SIGNED_FORM_UNTICKED_REASON,
   type ProceedGatingContext,
 } from './proceedGating';
 
@@ -369,6 +370,19 @@ describe('club waivers on Payment (MYK9-3064)', () => {
         })
       )
     ).toBe('Please review and agree to the entry agreement to continue.');
+  });
+
+  it('tells a secretary to check the signed form and tick (MYK9-3844)', () => {
+    expect(
+      proceedBlockedReason(
+        ctx({
+          stepId: 'payment',
+          needsAgreement: true,
+          agreedToEntryAgreement: false,
+          agreementOnBehalf: true,
+        })
+      )
+    ).toBe(SIGNED_FORM_UNTICKED_REASON);
   });
 
   it('no waiver reason, no block', () => {

@@ -416,7 +416,6 @@ export function WorkflowStepContent({
             onAgreementChange={onAgreementChange}
             clubWaivers={clubWaivers}
             followClub={followClub}
-            preTickAgreement={currentWorkflowMode !== 'exhibitor'}
             staffWorkflow={currentWorkflowMode !== 'exhibitor'}
             formHeldCents={desk?.formHeldCents ?? null}
             juniorDeclaration={juniorDeclaration}

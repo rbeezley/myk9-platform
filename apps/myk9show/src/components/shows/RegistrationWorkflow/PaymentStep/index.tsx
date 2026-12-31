@@ -42,7 +42,6 @@ export const PaymentStep: React.FC<PaymentStepProps> = ({
   agreedToEntryAgreement = false,
   clubWaivers,
   followClub,
-  preTickAgreement = false,
   staffWorkflow = false,
   formHeldCents = null,
   showId,
@@ -311,7 +310,6 @@ export const PaymentStep: React.FC<PaymentStepProps> = ({
           agreed={agreed}
           onAgree={handleAgree}
           isOnBehalf={isOnBehalf}
-          preTick={preTickAgreement}
         />
       )}
 

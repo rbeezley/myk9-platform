@@ -729,7 +729,6 @@ export function useRegistrationWizardState() {
     acceptance: agreementAcceptance,
     setAgreed: setAgreedToEntryAgreement,
   } = useAgreementTick(showId, entryAgreement?.agreement_text, enteredDogIds);
-  // MYK9-3832: the waivers and the entry agreement are recorded together at Submit.
   const recordAcceptances = useRecordAcceptances({
     showId,
     dogIds: enteredDogIds,
@@ -795,6 +794,7 @@ export function useRegistrationWizardState() {
     agreementMissing,
     agreementLoadingNow,
     agreedToEntryAgreement,
+    agreementOnBehalf: currentWorkflowMode !== 'exhibitor',
     capacityReady,
     entryWindowTimezoneReady,
     entryWindowTimezoneUnavailable,

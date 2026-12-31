@@ -31,6 +31,10 @@ export const FULL_CHOICE_PAYMENT_REASON =
 export const AGREEMENT_MISSING_REASON =
   'The entry agreement for this show is not set up yet, so we cannot take this entry. Please contact myK9Show support.';
 
+/** MYK9-3844: the secretary confirms the signed paper form by ticking; it is never ticked for them. */
+export const SIGNED_FORM_UNTICKED_REASON =
+  'Check that the entry form is signed, then tick the entry agreement box to continue.';
+
 const CHECKING_CLASSES_REASON = 'Checking class availability. Please wait, then try again.';
 
 export interface ProceedGatingContext {
@@ -69,6 +73,8 @@ export interface ProceedGatingContext {
   /** An agreement may apply and is still fetching — the checkbox is a skeleton. */
   agreementLoadingNow: boolean;
   agreedToEntryAgreement: boolean;
+  /** MYK9-3844: staff are keying an exhibitor's paper form. */
+  agreementOnBehalf?: boolean | undefined;
   capacityReady: boolean;
   /**
    * False while the show's entry-window timezone is still being read from the
@@ -196,7 +202,9 @@ export function proceedBlockedReason(ctx: ProceedGatingContext): string | null {
       }
       if (ctx.agreementMissing) return AGREEMENT_MISSING_REASON;
       if (ctx.needsAgreement && !ctx.agreedToEntryAgreement) {
-        return 'Please review and agree to the entry agreement to continue.';
+        return ctx.agreementOnBehalf
+          ? SIGNED_FORM_UNTICKED_REASON
+          : 'Please review and agree to the entry agreement to continue.';
       }
       if (ctx.waiversBlockedReason) return ctx.waiversBlockedReason;
       return null;

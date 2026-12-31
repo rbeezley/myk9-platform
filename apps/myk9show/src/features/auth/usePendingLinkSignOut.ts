@@ -36,8 +36,9 @@ export function usePendingLinkSignOut() {
       busy.current = true;
       try {
         // Another sign-in has replaced the link's: it is not this record's to end.
-        if (await holdsSession(record.sessionId))
-          await signOut(record.screen, { thisDeviceOnly: true });
+        const stillWanted = () => holdsSession(record.sessionId);
+        if (await stillWanted())
+          await signOut(record.screen, { thisDeviceOnly: true, stillWanted });
         clearPendingLink(record.sessionId);
       } catch (error) {
         logger.error('Sign-out after an expired link failed', 'auth', {}, ensureError(error));

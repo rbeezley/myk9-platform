@@ -27,6 +27,7 @@ import { isAuthRetryableFetchError } from '@supabase/supabase-js';
 import type { AuthChangeEvent, Session, User } from '@supabase/supabase-js';
 import { OFFLINE_SESSION_CACHE_TTL_MS } from '@/context/offlineSessionCacheTtl';
 import { hasUnexpiredRbacCache } from '@/context/rbacPermissionsCache';
+import { isRunOutLinkToken } from '@/features/auth/pendingLinkSignIn';
 import { deriveDefaultAuthStorageKey } from '@/services/database/persistedAuthUserId';
 
 /** The user in the persisted auth-js session, or null when there is no usable session. */
@@ -41,6 +42,7 @@ export function readPersistedAuthUser(
     const raw = storage?.getItem(key);
     if (!raw) return null;
     const stored = JSON.parse(raw) as {
+      access_token?: unknown;
       refresh_token?: unknown;
       expires_at?: unknown;
       user?: Partial<User> | null;
@@ -52,6 +54,8 @@ export function readPersistedAuthUser(
     if (!hasRefreshToken || !user || typeof user.id !== 'string' || !user.id) return null;
     const inServerWindow = Date.now() < expiresAtMs + OFFLINE_SESSION_CACHE_TTL_MS;
     if (!inServerWindow && !hasUnexpiredRbacCache(user.id)) return null;
+    // MYK9-3836: an emailed link that ran out unused is being signed out; never show it.
+    if (isRunOutLinkToken(stored.access_token)) return null;
     return user as User;
   } catch {
     return null;

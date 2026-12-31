@@ -48,7 +48,10 @@ describe('usePendingLinkSignOut', () => {
 
   const expectSignedOutOnce = () => {
     expect(mockSignOut).toHaveBeenCalledTimes(1);
-    expect(mockSignOut).toHaveBeenCalledWith('/reset-password', { thisDeviceOnly: true });
+    expect(mockSignOut).toHaveBeenCalledWith('/reset-password', {
+      thisDeviceOnly: true,
+      stillWanted: expect.any(Function),
+    });
     expect(readPendingLink()).toBeNull();
   };
 
@@ -114,6 +117,36 @@ describe('usePendingLinkSignOut', () => {
     renderHook(usePendingLinkSignOut);
     await tick(0);
     expectSignedOutOnce();
+  });
+
+  // Signing out waits on push cleanup first; a link verified in that wait must survive.
+  it('withdraws the sign-out if another sign-in has arrived by then', async () => {
+    let wanted: boolean | undefined;
+    mockSignOut.mockImplementation(
+      async (_to, options: { stillWanted: () => Promise<boolean> }) => {
+        mockGetSession.mockResolvedValue(sessionOf('s-later'));
+        wanted = await options.stillWanted();
+      }
+    );
+    start(16);
+    renderHook(usePendingLinkSignOut);
+    await tick(0);
+    expect(wanted).toBe(false);
+  });
+
+  // Private or locked-down browsers: auth-js keeps the sign-in in memory, so the record must too.
+  it('still signs out when the browser refuses storage', async () => {
+    const refuse = () => {
+      throw new DOMException('denied', 'SecurityError');
+    };
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(refuse);
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(refuse);
+    vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(refuse);
+    start(16);
+    renderHook(usePendingLinkSignOut);
+    await tick(0);
+    expectSignedOutOnce();
+    vi.restoreAllMocks();
   });
 
   it('tries again when the sign-out fails', async () => {

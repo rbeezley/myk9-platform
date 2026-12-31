@@ -3,7 +3,7 @@ import { renderHook, waitFor } from '@testing-library/react';
 import { QueryClientProvider } from '@tanstack/react-query';
 import React from 'react';
 import { createTestQueryClient } from '@/test/utils/testUtils';
-import { useUKCTrialReportContext } from '../useUKCTrialReportContext';
+import { useUKCJudgeNumbers, useUKCTrialReportContext } from '../useUKCTrialReportContext';
 
 const fromMock = vi.fn();
 const rpcMock = vi.fn();
@@ -172,6 +172,47 @@ describe('useUKCTrialReportContext', () => {
 
     await waitFor(() => expect(result.current.isError).toBe(true));
     expect(result.current.data).toBeUndefined();
+  });
+
+  it('reads UKC judge numbers by name, leaving out a name two numbers answer to', async () => {
+    const qualifications = tableStub({
+      data: [
+        { person_id: 'j1', judge_number: '9876' },
+        { person_id: 'j2', judge_number: '1111' },
+        { person_id: 'j3', judge_number: '2222' },
+      ],
+    });
+    fromMock.mockImplementation(() => qualifications);
+    const judges = [
+      { judgeId: 'j1', judgeName: 'Jamie Judge' },
+      { judgeId: 'j2', judgeName: 'Pat Twin' },
+      { judgeId: 'j3', judgeName: 'Pat Twin' },
+    ];
+
+    const { result } = renderHook(() => useUKCJudgeNumbers(judges, true), {
+      wrapper: createWrapper(),
+    });
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(qualifications.eq).toHaveBeenCalledWith('organization', 'UKC');
+    expect(result.current.data).toEqual({ 'Jamie Judge': '9876' });
+  });
+
+  it('reads no officials for a form that prints none (MYK9-3829)', async () => {
+    fromMock.mockImplementation((table: string) => {
+      if (table === 'shows') {
+        return tableStub({ data: { city: null, state: null, club_id: null } });
+      }
+      throw new Error(`Unexpected table: ${table}`);
+    });
+
+    const { result } = renderHook(
+      () => useUKCTrialReportContext('show-1', true, { withOfficials: false }),
+      { wrapper: createWrapper() }
+    );
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(rpcMock).not.toHaveBeenCalled();
   });
 
   it('picks the same official every time when a show names more than one per role', async () => {

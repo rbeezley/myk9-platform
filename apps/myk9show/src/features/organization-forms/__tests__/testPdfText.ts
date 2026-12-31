@@ -50,9 +50,10 @@ export async function extractDrawnPdfText(pdfBytes: Uint8Array, pageIndex = 0): 
 
 /** Where each string pdf-lib drew sits: its text matrix origin, in page points. */
 export async function extractDrawnPdfPositions(
-  pdfBytes: Uint8Array
+  pdfBytes: Uint8Array,
+  pageIndex = 0
 ): Promise<Array<{ text: string; x: number; y: number }>> {
-  const raw = await pageContent(pdfBytes, 0);
+  const raw = await pageContent(pdfBytes, pageIndex);
 
   return [...raw.matchAll(/1 0 0 1 ([\d.]+) ([\d.]+) Tm\s*<([0-9A-Fa-f]+)>\s*Tj/g)].map(match => ({
     x: Number(match[1]),

@@ -649,9 +649,9 @@ describe('ReportPreview', () => {
     it('says a static registry form has no fillable fields, not that it arrives filled in (MYK9-828)', () => {
       render(
         <ReportPreview
-          reportType="ukc-nosework-judges-book-element"
+          reportType="asca-scent-detection-score-sheet"
           show={show}
-          trials={ukcTrials}
+          trials={ukcTrials.map(trial => ({ ...trial, registry_id: 'ASCA' }))}
           classes={classes}
           entries={entries}
           trialId="trial-1"

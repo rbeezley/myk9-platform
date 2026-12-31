@@ -35,15 +35,6 @@ describe('official PDF downloads', () => {
     );
   });
 
-  it('returns static official template bytes without filling the PDF', async () => {
-    const config = getOfficialPdfReportConfig('ukc-nosework-judges-book-element', reportProps);
-
-    const bytes = config ? await buildOfficialPdfBytes(config, reportProps) : new Uint8Array();
-
-    expect(Array.from(bytes)).toEqual([1, 2, 3]);
-    expect(fillPdfForm).not.toHaveBeenCalled();
-  });
-
   it('returns ASCA static official template bytes without filling the PDF', async () => {
     const config = getOfficialPdfReportConfig('asca-scent-detection-score-sheet', {
       ...reportProps,

@@ -1,7 +1,10 @@
 import { useMemo } from 'react';
 
 import { useTrialOfficials } from '@/hooks/queries/useTrialOfficials';
-import { useUKCTrialReportContext } from '@/hooks/queries/useUKCTrialReportContext';
+import {
+  useUKCJudgeNumbers,
+  useUKCTrialReportContext,
+} from '@/hooks/queries/useUKCTrialReportContext';
 import {
   buildClassReportProps,
   buildShowWideReportProps,
@@ -12,7 +15,13 @@ import { isShowWideOfficialPdfReport } from '@/features/organization-forms/offic
 import { resolveConfiguredRegistryId } from '@/features/registries';
 import { useAKCOfficialPdfAction } from './useAKCOfficialPdfAction';
 
-const UKC_TRIAL_REPORT_TYPES = new Set(['ukc-nosework-trial-report', 'trial-secretary-report']);
+// The UKC forms that print the officials, and those that print the club and judge numbers.
+const UKC_OFFICIALS_REPORT_TYPES = new Set(['ukc-nosework-trial-report', 'trial-secretary-report']);
+const UKC_JUDGE_FORM_TYPES = new Set([
+  'ukc-nosework-judges-book-element',
+  'ukc-nosework-judges-book-handler-discrimination',
+  'ukc-nosework-trial-score-sheet',
+]);
 
 // The non-UKC forms that print the named officials (MYK9-1386, MYK9-3683).
 // 'trial-secretary-report' also serves UKC, which reads them through the UKC context above.
@@ -56,10 +65,14 @@ export function useOfficialReportDownload(input: {
     return resolveConfiguredRegistryId(trial?.registry_id) === 'UKC';
   }, [trials, trialId]);
 
+  const printsUKCOfficials = UKC_OFFICIALS_REPORT_TYPES.has(reportType) && selectedTrialIsUKC;
+  const isUKCJudgeForm = UKC_JUDGE_FORM_TYPES.has(reportType) && selectedTrialIsUKC;
   const ukcTrialReportContextQuery = useUKCTrialReportContext(
     show?.id,
-    UKC_TRIAL_REPORT_TYPES.has(reportType) && selectedTrialIsUKC
+    printsUKCOfficials || isUKCJudgeForm,
+    { withOfficials: printsUKCOfficials }
   );
+  const ukcJudgeNumbersQuery = useUKCJudgeNumbers(show?.assignedJudges, isUKCJudgeForm);
 
   const officialsQuery = useTrialOfficials(
     show?.id,
@@ -98,6 +111,7 @@ export function useOfficialReportDownload(input: {
       ...props,
       ukcTrialReportContext: ukcTrialReportContextQuery.data ?? null,
       officials: officialsQuery.data ?? null,
+      ...(ukcJudgeNumbersQuery.data ? { ukcJudgeNumbers: ukcJudgeNumbersQuery.data } : {}),
     };
   }, [
     show,
@@ -109,6 +123,7 @@ export function useOfficialReportDownload(input: {
     omitHeldEntries,
     ukcTrialReportContextQuery.data,
     officialsQuery.data,
+    ukcJudgeNumbersQuery.data,
     reportType,
   ]);
 
@@ -138,9 +153,8 @@ export function useOfficialReportDownload(input: {
     officialPdfProps,
     officialClassPdfProps,
     ukcTrialReportContextLoading:
-      UKC_TRIAL_REPORT_TYPES.has(reportType) &&
-      selectedTrialIsUKC &&
-      ukcTrialReportContextQuery.isFetching,
+      ((printsUKCOfficials || isUKCJudgeForm) && ukcTrialReportContextQuery.isFetching) ||
+      (isUKCJudgeForm && ukcJudgeNumbersQuery.isFetching),
     // MYK9-3513: isFetching, so a re-read after an officials save is not downloaded over.
     officialsLoading: officialsQuery.isFetching,
   });

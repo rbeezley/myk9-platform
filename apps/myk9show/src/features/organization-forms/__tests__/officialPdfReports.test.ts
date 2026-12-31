@@ -96,18 +96,18 @@ describe('getOfficialPdfReportConfig', () => {
     );
   });
 
-  it('maps UKC static packet report ids to their official PDFs', () => {
-    const staticReports = [
+  it('draws the UKC judge’s books and score sheet onto their templates (MYK9-3829)', () => {
+    const drawnReports = [
       'ukc-nosework-judges-book-element',
       'ukc-nosework-judges-book-handler-discrimination',
       'ukc-nosework-trial-score-sheet',
     ] as const;
 
-    for (const reportId of staticReports) {
+    for (const reportId of drawnReports) {
       const config = getOfficialPdfReportConfig(reportId, reportProps);
 
       expect(config?.templateId).toBe(reportId);
-      expect(config?.downloadMode).toBe('static');
+      expect(config?.draw).toBeTypeOf('function');
     }
   });
 
@@ -186,9 +186,9 @@ describe('buildOfficialPdfFilename', () => {
 
 describe('isStaticOfficialPdfReport', () => {
   it('is true for the templates with no AcroForm fields at all (MYK9-828)', () => {
-    expect(isStaticOfficialPdfReport('ukc-nosework-judges-book-element')).toBe(true);
-    expect(isStaticOfficialPdfReport('ukc-nosework-judges-book-handler-discrimination')).toBe(true);
-    expect(isStaticOfficialPdfReport('ukc-nosework-trial-score-sheet')).toBe(true);
+    expect(isStaticOfficialPdfReport('asca-scent-detection-entry-form')).toBe(true);
+    expect(isStaticOfficialPdfReport('asca-scent-detection-score-sheet')).toBe(true);
+    expect(isStaticOfficialPdfReport('ukc-nosework-judges-book-element')).toBe(false);
   });
 
   it('is false for a report that actually fills its fields', () => {

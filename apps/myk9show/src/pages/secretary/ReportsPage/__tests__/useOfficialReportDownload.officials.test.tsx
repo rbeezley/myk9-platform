@@ -15,6 +15,7 @@ vi.mock('@/hooks/queries/useTrialOfficials', () => ({
 const ukcRead = vi.fn(() => ({ data: undefined, isFetching: false }));
 vi.mock('@/hooks/queries/useUKCTrialReportContext', () => ({
   useUKCTrialReportContext: () => ukcRead(),
+  useUKCJudgeNumbers: () => ({ data: undefined, isFetching: false }),
 }));
 vi.mock('../useAKCOfficialPdfAction', () => ({
   useAKCOfficialPdfAction: (input: unknown) => {

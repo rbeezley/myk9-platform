@@ -6,6 +6,7 @@ import { cn } from '@/lib/utils';
 import type { FullClassChoice } from '@/types/show-registration-types';
 import { FullClassChoiceField } from './FullClassChoiceField';
 import type { PlacedJudge } from '@/features/_shared/judgePlacement';
+import type { WaitlistPlace } from './ClassSelectionStep.types';
 
 // ─── Waitlist Badge ─────────────────────────────────────────────────────────────
 
@@ -34,6 +35,8 @@ interface ClassRowProps {
   displayLabel: string;
   isSelected: boolean;
   isAlreadyEntered: boolean;
+  /** MYK9-3889: the dog's own place on this class's wait list. */
+  waitlistPlace?: WaitlistPlace | undefined;
   isFull?: boolean | undefined;
   waitlistCount?: number | undefined;
   allowsWaitlist?: boolean | undefined;
@@ -60,6 +63,7 @@ export const ClassRow: React.FC<ClassRowProps> = ({
   displayLabel,
   isSelected,
   isAlreadyEntered,
+  waitlistPlace,
   isFull,
   waitlistCount,
   allowsWaitlist = true,
@@ -84,6 +88,11 @@ export const ClassRow: React.FC<ClassRowProps> = ({
   const isWaitlistRequest = onFullClassChoice
     ? fullClassChoice === 'waitlist'
     : isOpenFull && allowsWaitlist;
+  // An offer writes its entry at once, so an offered class is "entered" too; say the offer.
+  const isOffered = waitlistPlace?.status === 'offered';
+  const place = isAlreadyEntered && !isOffered ? undefined : waitlistPlace;
+  // An exhibitor already on the list has nothing to ask for; staff may still give the dog a spot.
+  const waitsAlready = Boolean(place) && !onFullClassChoice;
   const isCartPending = Boolean(cartBlockedReason);
   const isChecked = isSelected || isAlreadyEntered;
   const descriptionId = `chip-reason-${classId}`;
@@ -91,6 +100,7 @@ export const ClassRow: React.FC<ClassRowProps> = ({
   // "Enter <dog> in <element> <level>".
   const feeId = `chip-fee-${classId}`;
   const judgeId = `chip-judge-${classId}`;
+  const placeId = `chip-place-${classId}`;
   // A started class outranks a full one: it takes nothing at all, so offering a
   // waitlist or another day would be wrong, not merely redundant.
   // A blocked cart outranks both: nothing here is actionable while the cart is
@@ -101,10 +111,10 @@ export const ClassRow: React.FC<ClassRowProps> = ({
       ? classClosedReason
       : conflictReason
         ? conflictReason
-        : isFull && !isAlreadyEntered
+        : isFull && !isAlreadyEntered && !waitsAlready
           ? fullReason
           : null;
-  const describedBy = [feeId, judge && judgeId, description && descriptionId]
+  const describedBy = [feeId, judge && judgeId, description && descriptionId, place && placeId]
     .filter(Boolean)
     .join(' ');
 
@@ -125,6 +135,8 @@ export const ClassRow: React.FC<ClassRowProps> = ({
             isCartPending ||
             isAlreadyEntered ||
             isConflicting ||
+            // A full class would only answer with the place it already gave (MYK9-3889).
+            (waitsAlready && isFull && !isSelected) ||
             // The same holds for a registration or owner-address block that
             // appeared after the class went in (MYK9-1010, Codex round 2).
             (isRegistrationBlocked && !isSelected) ||
@@ -175,18 +187,27 @@ export const ClassRow: React.FC<ClassRowProps> = ({
         {isAvailabilityUnknown && !isClassClosed && !isAlreadyEntered && (
           <AvailabilityUnknownBadge />
         )}
-        {isOpenFull && allowsWaitlist && !onFullClassChoice && (
+        {isOpenFull && allowsWaitlist && !onFullClassChoice && !place && (
           <WaitlistBadge waitlistCount={waitlistCount} />
         )}
-        {isOpenFull && (!allowsWaitlist || onFullClassChoice) && (
+        {isOpenFull && (onFullClassChoice || (!allowsWaitlist && !place)) && (
           <Badge variant="destructive" className="h-5 text-xs">
             {allowsWaitlist && waitlistCount ? `Full (${waitlistCount} waiting)` : 'Full'}
           </Badge>
         )}
-        {isAlreadyEntered && (
+        {isAlreadyEntered && !isOffered && (
           <Badge variant="secondary" className="h-5 gap-1 text-xs text-success">
             <CheckCircle2 className="h-3 w-3" />
             Already entered
+          </Badge>
+        )}
+        {place && (
+          <Badge id={placeId} variant="secondary" className="h-5 text-xs text-foreground">
+            {place.status === 'offered'
+              ? 'Waitlist spot offered'
+              : place.position
+                ? `#${place.position} on the waitlist`
+                : 'On the waitlist'}
           </Badge>
         )}
         {isSelected && !isAlreadyEntered && (

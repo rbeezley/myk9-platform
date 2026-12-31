@@ -54,6 +54,12 @@ describe('TrialFullNote (MYK9-3672)', () => {
     expect(note(groups)).toBe('Saturday Trial 1 is full. Contact the show secretary.');
   });
 
+  it('does not invite an exhibitor to a waitlist the dog is already on (MYK9-3889)', () => {
+    const waitlistPlace = { status: 'waiting' as const, position: 2 };
+    const groups = groupsOf({ allowsWaitlist: true, waitlistPlace }, { allowsWaitlist: false });
+    expect(note(groups)).toBe('Saturday Trial 1 is full. Contact the show secretary.');
+  });
+
   it('gives the secretary contact when there is no waitlist', () => {
     expect(note(groupsOf({ allowsWaitlist: false }), { contact: 'sec@example.com' })).toBe(
       'Saturday Trial 1 is full. Contact the show secretary at sec@example.com.'

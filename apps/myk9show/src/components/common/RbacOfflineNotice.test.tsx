@@ -49,7 +49,7 @@ describe('RbacOfflineNotice', () => {
         vi.runAllTimers();
       });
 
-      expect(screen.getByText(/changes are saved on this device/i)).toBeInTheDocument();
+      expect(screen.getByText(/work saved on this device will be sent/i)).toBeInTheDocument();
       expect(toastDismiss).toHaveBeenCalledWith('network-offline');
     } finally {
       vi.useRealTimers();
@@ -61,7 +61,7 @@ describe('RbacOfflineNotice', () => {
 
     render(<RbacOfflineNotice />);
 
-    expect(screen.queryByText(/changes are saved on this device/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/work saved on this device will be sent/i)).not.toBeInTheDocument();
     expect(toastDismiss).not.toHaveBeenCalled();
   });
 
@@ -79,7 +79,7 @@ describe('RbacOfflineNotice', () => {
       );
       expect(screen.getByText(/checked again when the device is back online/i)).toBeInTheDocument();
       expect(screen.queryByText(/using your saved permissions/i)).not.toBeInTheDocument();
-      expect(screen.getByText(/changes are saved on this device/i)).toBeInTheDocument();
+      expect(screen.getByText(/work saved on this device will be sent/i)).toBeInTheDocument();
     });
 
     it('online: does not claim a check is happening now', () => {
@@ -91,7 +91,7 @@ describe('RbacOfflineNotice', () => {
       expect(screen.getByText(/checked again shortly/i)).toBeInTheDocument();
       expect(screen.queryByText(/being checked now|checking now/i)).not.toBeInTheDocument();
       expect(screen.queryByText(/using your saved permissions/i)).not.toBeInTheDocument();
-      expect(screen.queryByText(/changes are saved on this device/i)).not.toBeInTheDocument();
+      expect(screen.queryByText(/work saved on this device will be sent/i)).not.toBeInTheDocument();
     });
   });
 

@@ -96,7 +96,9 @@ describe('Today check-in row (MYK9-3433)', () => {
     expect(screen.getByRole('button', { name: /Check in Juni/ })).toBeDisabled();
     expect(screen.getByRole('button', { name: /Check in all dogs/ })).toBeDisabled();
     expect(
-      screen.getByText("Ranger's and Juni's check-in needs a signal. Nothing has been sent.")
+      screen.getByText(
+        "Ranger's and Juni's check-in needs a signal. Nothing has been sent. Try again when you're connected, or check in at the desk."
+      )
     ).toBeInTheDocument();
     expect(screen.getByText('Willow checked in')).toBeInTheDocument();
   });

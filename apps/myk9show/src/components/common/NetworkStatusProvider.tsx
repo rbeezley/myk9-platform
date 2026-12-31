@@ -28,8 +28,12 @@ export const NetworkStatusProvider: React.FC<NetworkStatusProviderProps> = ({ ch
   // Fires on mount when the app starts offline and on each online -> offline
   // transition; re-renders while offline do not change `isOnline`, so no repeat.
   // The fixed id also collapses a StrictMode double-run into one toast.
+  // MYK9-3884: the notice goes as soon as the signal returns, not when its timer ends.
   useEffect(() => {
-    if (isOnline) return;
+    if (isOnline) {
+      toast.dismiss(OFFLINE_TOAST_ID);
+      return;
+    }
     toast(OFFLINE_SAVED_MESSAGE, {
       id: OFFLINE_TOAST_ID,
       duration: OFFLINE_TOAST_MS,

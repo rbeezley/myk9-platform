@@ -2,7 +2,7 @@
 import { act, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const toastMock = vi.hoisted(() => vi.fn());
+const toastMock = vi.hoisted(() => Object.assign(vi.fn(), { dismiss: vi.fn() }));
 vi.mock('sonner', () => ({ toast: toastMock }));
 
 import { NetworkStatusProvider } from './NetworkStatusProvider';
@@ -20,6 +20,7 @@ function fire(event: 'online' | 'offline') {
 describe('NetworkStatusProvider offline toast', () => {
   beforeEach(() => {
     toastMock.mockClear();
+    toastMock.dismiss.mockClear();
   });
   afterEach(() => {
     setOnline(true);
@@ -51,6 +52,20 @@ describe('NetworkStatusProvider offline toast', () => {
 
     fire('online');
     expect(toastMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('takes the offline toast down when the signal returns (MYK9-3884)', () => {
+    setOnline(false);
+    render(
+      <NetworkStatusProvider>
+        <div>child</div>
+      </NetworkStatusProvider>
+    );
+    toastMock.dismiss.mockClear();
+
+    setOnline(true);
+    fire('online');
+    expect(toastMock.dismiss).toHaveBeenCalledWith('network-offline');
   });
 
   it('shows the toast when the app starts offline, and draws no persistent card', () => {

@@ -159,7 +159,7 @@ test('captures the ring scene on the judge’s phone', async ({ page, context })
   await shoot('classes', { card, row: card.getByRole('button').first() });
 
   // Line 2: the signal drops. At phone width the header shows an amber no-signal icon and a
-  // message says the changes are saved on this device. (From 640px up the header
+  // message says work saved on this device is sent later. (From 640px up the header
   // prints "Offline · scores saved on this device"; on a phone that sentence is behind a tap
   // on the icon, in a popover that runs off the right edge of a 390px screen.)
   await card.getByRole('button').first().click();
@@ -168,7 +168,7 @@ test('captures the ring scene on the judge’s phone', async ({ page, context })
   await page.waitForTimeout(2500);
   await setSignal(false);
   await expect(button('Offline').first()).toBeVisible();
-  const offlineMessage = page.getByText("You're offline. Changes are saved on this device");
+  const offlineMessage = page.getByText("You're offline. Work saved on this device");
   await expect(offlineMessage.first()).toBeVisible();
   await page.waitForTimeout(800);
   await shoot('offline', { status: [offlineMessage, 300, 60] });

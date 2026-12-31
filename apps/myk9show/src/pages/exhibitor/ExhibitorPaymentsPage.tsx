@@ -66,16 +66,17 @@ import {
 } from '@/features/payments/paymentYearFilter';
 import { PaymentsSummary } from './PaymentsSummaryCard';
 
+/** A deleted or unlinked show has no name the exhibitor can read; the date and
+ * receipt column carry the rest (MYK9-3870). */
+const NO_SHOW_NAME = 'Show not available';
+
 function PaymentRow({ row }: { row: PaymentDisplayRow }) {
-  const showName = row.showName ?? 'Historical payment';
+  const showName = row.showName ?? NO_SHOW_NAME;
   const dateLabel = formatPaymentDate(row.date);
   return (
     <TableRow>
       <TableCell className="whitespace-nowrap tabular-nums">{dateLabel}</TableCell>
-      <TableCell
-        className="max-w-[16rem] truncate font-medium"
-        title={row.showName ? showName : 'This historical payment has no recoverable show link.'}
-      >
+      <TableCell className="max-w-[16rem] truncate font-medium" title={showName}>
         {showName}
       </TableCell>
       {/* Wraps, never truncates: a refund's description is the only place
@@ -110,7 +111,7 @@ function PaymentRow({ row }: { row: PaymentDisplayRow }) {
  * screen-reader-only dt elements, so each value keeps its name.
  */
 function PaymentCard({ row }: { row: PaymentDisplayRow }) {
-  const showName = row.showName ?? 'Historical payment';
+  const showName = row.showName ?? NO_SHOW_NAME;
   const dateLabel = formatPaymentDate(row.date);
   const amountLabel = formatPaymentCents(row.amountCents, row.currency);
   // The divider is a full-strength border, not border/60: at 60% it measured

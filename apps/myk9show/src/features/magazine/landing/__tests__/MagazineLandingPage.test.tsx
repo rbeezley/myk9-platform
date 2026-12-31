@@ -7,7 +7,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { screen, within } from '@testing-library/react';
 import { render } from '@/test/utils/testUtils';
-import { scrollHeroEnterAway } from '@/test/utils/scrollHeroEnterAway';
+import { expectEnterLinks, scrollHeroEnterAway } from '@/test/utils/scrollHeroEnterAway';
 import { MagazineLandingPage } from '../MagazineLandingPage';
 import type { MagazineLandingData } from '../types';
 import { mockViewportWidth } from '@/test/utils/mockViewportWidth';
@@ -91,7 +91,7 @@ describe('MagazineLandingPage — entry CTA count (MYK9-633)', () => {
       />
     );
 
-    expect(screen.getAllByRole('link', { name: /enter the trial/i })).toHaveLength(1);
+    expectEnterLinks({ name: /enter the trial/i, href: baseData.entryWizardUrl, count: 1 });
   });
 
   it('adds the bottom bar, same name and href, once the hero button scrolls away', () => {
@@ -107,17 +107,13 @@ describe('MagazineLandingPage — entry CTA count (MYK9-633)', () => {
       />
     );
 
+    // The hero's button, the strip's, and the bar's.
+    expectEnterLinks({ name: /enter the trial/i, href: baseData.entryWizardUrl, count: 3 });
     const bar = screen.getByRole('region', { name: /enter the trial/i });
-    // The hero's button, the strip's, and the bar's: one name, one copy, one destination.
-    const links = screen.getAllByRole('link', { name: /enter the trial/i });
-    expect(links).toHaveLength(3);
-    expect(links).toContain(within(bar).getByRole('link', { name: /enter the trial/i }));
-    expect(new Set(links.map(link => link.textContent?.trim().toLowerCase())).size).toBe(1);
-    for (const link of links) {
-      expect(link).toHaveAttribute('href', baseData.entryWizardUrl);
-    }
-    // No differently named link to the same place slipped in beside them.
-    expect(document.querySelectorAll(`a[href="${baseData.entryWizardUrl}"]`)).toHaveLength(3);
+    expect(within(bar).getByRole('link', { name: /enter the trial/i })).toHaveAttribute(
+      'href',
+      baseData.entryWizardUrl
+    );
   });
 });
 

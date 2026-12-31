@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, screen, within } from '@testing-library/react';
 import { render } from '@/test/utils/testUtils';
-import { scrollHeroEnterAway } from '@/test/utils/scrollHeroEnterAway';
+import { expectEnterLinks, scrollHeroEnterAway } from '@/test/utils/scrollHeroEnterAway';
 import { HeadlineLandingPage } from '../HeadlineLandingPage';
 import { mockViewportWidth } from '@/test/utils/mockViewportWidth';
 import { PendingEntryCopyProvider } from '@/features/_shared/landing/PendingEntryCopyContext';
@@ -356,7 +356,7 @@ describe('HeadlineLandingPage — entry CTA count (MYK9-633)', () => {
     mockViewportWidth(375);
     render(<HeadlineLandingPage show={null} trial={null} allTrials={[]} />);
 
-    expect(screen.getAllByRole('link', { name: /enter this show/i })).toHaveLength(1);
+    expectEnterLinks({ name: /enter this show/i, href: '/shows/show-1/register', count: 1 });
   });
 
   it('adds the bottom bar, same name and href, once the hero button scrolls away', () => {
@@ -364,17 +364,18 @@ describe('HeadlineLandingPage — entry CTA count (MYK9-633)', () => {
     scrollHeroEnterAway('.hd-hero__enter');
     render(<HeadlineLandingPage show={null} trial={null} allTrials={[]} />);
 
+    // The hero's button, the strip's, and the bar's.
+    expectEnterLinks({
+      name: /enter this show/i,
+      href: '/shows/show-1/register',
+      count: 3,
+      ignoreCase: true,
+    });
     const bar = screen.getByRole('region', { name: /enter this show/i });
-    // The hero's button, the strip's, and the bar's: one name, one copy, one destination.
-    const links = screen.getAllByRole('link', { name: /enter this show/i });
-    expect(links).toHaveLength(3);
-    expect(links).toContain(within(bar).getByRole('link', { name: /enter this show/i }));
-    expect(new Set(links.map(link => link.textContent?.trim().toLowerCase())).size).toBe(1);
-    for (const link of links) {
-      expect(link).toHaveAttribute('href', '/shows/show-1/register');
-    }
-    // No differently named link to the same place slipped in beside them.
-    expect(document.querySelectorAll('a[href="/shows/show-1/register"]')).toHaveLength(3);
+    expect(within(bar).getByRole('link', { name: /enter this show/i })).toHaveAttribute(
+      'href',
+      '/shows/show-1/register'
+    );
   });
 });
 

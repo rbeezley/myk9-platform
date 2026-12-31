@@ -8,7 +8,7 @@ import { formatReportTime } from '@/lib/reports/reportUtils';
 import type { ReportEntry, ReportProps } from '@/lib/reports/types';
 import { chunk } from '@/utils/chunkIds';
 
-import { drawFormPages, type Mark, type Span } from './drawnForm';
+import { drawFormPages, type FormPage, type Mark, type Span } from './drawnForm';
 import { formattedTrialDate } from './reportValueHelpers';
 import {
   armbandText,
@@ -20,6 +20,7 @@ import {
   ukcElement,
   ukcLevel,
   ukcSection,
+  ukcTrialOfDay,
   type Box,
   type UKCElement,
   type UKCLevel,
@@ -168,24 +169,57 @@ function rowMarks(layout: Layout, entry: ReportEntry, index: number): Mark[] {
   }));
 }
 
-/** The excused and disqualified dogs' reasons, or where to find them when the line is too short. */
-function reasonText(rows: ReportEntry[]): string {
-  const withReason = rows.filter(entry => {
+/** Characters the reason line holds at the smallest print size, wide letters included. */
+const REASON_LINE = 100;
+const WRAP_AT = 110;
+const LINES_PER_PAGE = 28;
+
+/** "#12 reason" for each excused or disqualified dog; the book must carry every word. */
+function reasonsFor(rows: ReportEntry[]): string[] {
+  return rows.flatMap(entry => {
     const outcome = reportEntryOutcome(entry);
-    return (outcome === 'excused' || outcome === 'disqualified') && entry.resultReason?.trim();
+    const reason = entry.resultReason?.trim();
+    return (outcome === 'excused' || outcome === 'disqualified') && reason
+      ? [`#${armbandText(entry)} ${reason.replace(/\s+/g, ' ')}`]
+      : [];
   });
-  const full = withReason
-    .map(entry => `#${armbandText(entry)} ${entry.resultReason!.trim()}`)
-    .join('; ');
-  // About what the line holds at the smallest print size.
-  if (full.length <= 130) return full;
-  return `See score sheets for ${withReason.map(e => `#${armbandText(e)}`).join(', ')}`;
+}
+
+function wrap(text: string): string[] {
+  const lines: string[] = [];
+  let rest = text;
+  while (rest.length > WRAP_AT) {
+    const space = rest.lastIndexOf(' ', WRAP_AT);
+    const end = space > 0 ? space : WRAP_AT;
+    lines.push(rest.slice(0, end));
+    rest = rest.slice(end).trimStart();
+  }
+  return [...lines, rest];
+}
+
+/** Plain pages under the book page whose reason line could not hold them. */
+function reasonPages(props: ReportProps, first: ReportEntry, reasons: string[]): FormPage[] {
+  const heading = [
+    "UKC Nosework Judge's Book: reasons for excusal or disqualification",
+    [props.clubName, formattedTrialDate(props)].filter(Boolean).join(', '),
+    [
+      [first.classElement, first.classLevel, first.classSection].filter(Boolean).join(' '),
+      classJudge(props, first.classId).name,
+    ]
+      .filter(Boolean)
+      .join(', Judge: '),
+  ];
+  return chunk(reasons.flatMap(wrap), LINES_PER_PAGE).map(lines => ({
+    plain: [...heading, '', ...lines, '', "Judge's signature ______________________________"].map(
+      (text, i) => ({ text, span: [36, 756] as const, baseline: 48 + i * 16 })
+    ),
+  }));
 }
 
 function headerMarks(layout: Layout, props: ReportProps, first?: ReportEntry): Mark[] {
   const judge = classJudge(props, first?.classId);
-  const dayTrialNumber = props.trial?.dayTrialNumber ?? 1;
-  const trialBox = layout.trial[dayTrialNumber - 1];
+  const trialOfDay = ukcTrialOfDay(props);
+  const trialBox = trialOfDay ? layout.trial[trialOfDay - 1] : undefined;
   const element = first && ukcElement(first);
   const level = first && ukcLevel(first);
   const section = first && ukcSection(first);
@@ -205,7 +239,7 @@ function headerMarks(layout: Layout, props: ReportProps, first?: ReportEntry): M
   ];
 }
 
-function bookPages(props: ReportProps, kind: UKCJudgesBookKind): Mark[][] {
+function bookPages(props: ReportProps, kind: UKCJudgesBookKind): FormPage[] {
   const layout = LAYOUTS[kind];
   const wantsHd = kind === 'handler-discrimination';
   const lists = ukcClassLists(
@@ -219,14 +253,20 @@ function bookPages(props: ReportProps, kind: UKCJudgesBookKind): Mark[][] {
 
   return lists.flatMap(list => {
     const pages = chunk(list, ROWS_PER_PAGE);
-    return pages.map((rows, pageIndex) => [
-      ...headerMarks(layout, props, list[0]),
-      at(layout.dogsEntered, String(list.length)),
-      at(layout.page, String(pageIndex + 1)),
-      at(layout.pageCount, String(pages.length)),
-      at(layout.reason, reasonText(rows)),
-      ...rows.flatMap((entry, i) => rowMarks(layout, entry, i)),
-    ]);
+    return pages.flatMap((rows, pageIndex): FormPage[] => {
+      const reasons = reasonsFor(rows);
+      const line = reasons.join('; ');
+      const fits = line.length <= REASON_LINE;
+      const book = [
+        ...headerMarks(layout, props, list[0]),
+        at(layout.dogsEntered, String(list.length)),
+        at(layout.page, String(pageIndex + 1)),
+        at(layout.pageCount, String(pages.length)),
+        at(layout.reason, fits ? line : 'See the reasons page that follows'),
+        ...rows.flatMap((entry, i) => rowMarks(layout, entry, i)),
+      ];
+      return fits ? [book] : [book, ...reasonPages(props, list[0]!, reasons)];
+    });
   });
 }
 

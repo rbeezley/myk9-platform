@@ -3,7 +3,7 @@ import { renderHook, waitFor } from '@testing-library/react';
 import { QueryClientProvider } from '@tanstack/react-query';
 import React from 'react';
 import { createTestQueryClient } from '@/test/utils/testUtils';
-import { useUKCTrialReportContext } from '../useUKCTrialReportContext';
+import { useUKCJudgeNumbers, useUKCTrialReportContext } from '../useUKCTrialReportContext';
 
 const fromMock = vi.fn();
 const rpcMock = vi.fn();
@@ -182,28 +182,37 @@ describe('useUKCTrialReportContext', () => {
         { person_id: 'j3', judge_number: '2222' },
       ],
     });
-    fromMock.mockImplementation((table: string) => {
-      if (table === 'shows') {
-        return tableStub({ data: { city: null, state: null, club_id: null } });
-      }
-      if (table === 'judge_qualifications') return qualifications;
-      if (table === 'people') return tableStub({ data: [] });
-      throw new Error(`Unexpected table: ${table}`);
-    });
-    rpcMock.mockResolvedValue({ data: [], error: null });
+    fromMock.mockImplementation(() => qualifications);
     const judges = [
       { judgeId: 'j1', judgeName: 'Jamie Judge' },
       { judgeId: 'j2', judgeName: 'Pat Twin' },
       { judgeId: 'j3', judgeName: 'Pat Twin' },
     ];
 
-    const { result } = renderHook(() => useUKCTrialReportContext('show-1', true, judges), {
+    const { result } = renderHook(() => useUKCJudgeNumbers(judges, true), {
       wrapper: createWrapper(),
     });
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(qualifications.eq).toHaveBeenCalledWith('organization', 'UKC');
-    expect(result.current.data?.judgeNumbers).toEqual({ 'Jamie Judge': '9876' });
+    expect(result.current.data).toEqual({ 'Jamie Judge': '9876' });
+  });
+
+  it('reads no officials for a form that prints none (MYK9-3829)', async () => {
+    fromMock.mockImplementation((table: string) => {
+      if (table === 'shows') {
+        return tableStub({ data: { city: null, state: null, club_id: null } });
+      }
+      throw new Error(`Unexpected table: ${table}`);
+    });
+
+    const { result } = renderHook(
+      () => useUKCTrialReportContext('show-1', true, { withOfficials: false }),
+      { wrapper: createWrapper() }
+    );
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(rpcMock).not.toHaveBeenCalled();
   });
 
   it('picks the same official every time when a show names more than one per role', async () => {

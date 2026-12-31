@@ -268,8 +268,6 @@ export interface UKCTrialReportContext {
   venueCity: string | null;
   venueState: string | null;
   clubNumber: string | null;
-  /** MYK9-3829: UKC judge numbers by judge name, for the judge's books and score sheets. */
-  judgeNumbers?: Record<string, string>;
   chairperson: UKCTrialReportOfficial | null;
   secretary: UKCTrialReportOfficial | null;
 }
@@ -309,6 +307,8 @@ export interface ReportProps {
      * has only one trial (MYK9-827).
      */
     dayTrialNumber?: number;
+    /** MYK9-3829: true when no other trial of the show shares this calendar day. */
+    soleTrialOfDay?: boolean;
   };
   classData?: {
     element: string;
@@ -355,6 +355,8 @@ export interface ReportProps {
   ukcTrialReportContext?: UKCTrialReportContext | null;
   /** See `TrialOfficials` — populated only for the AKC Trial Chair's / Secretary's reports. */
   officials?: TrialOfficials | null;
+  /** MYK9-3829: UKC judge numbers by judge name, for the judge's books and score sheets. */
+  ukcJudgeNumbers?: Record<string, string>;
   organization?: string;
   activityType?: string;
   clubName?: string;

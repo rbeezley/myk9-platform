@@ -82,6 +82,11 @@ export function ukcClassLists(entries: ReportEntry[]): ReportEntry[][] {
     .map(list => sortByRunOrder(list));
 }
 
+/** 1 for the day's only trial; blank when two trials' order cannot be told (MYK9-827). */
+export function ukcTrialOfDay(props: ReportProps): number | undefined {
+  return props.trial?.dayTrialNumber ?? (props.trial?.soleTrialOfDay ? 1 : undefined);
+}
+
 /** The class's judge and UKC judge number; blank rather than guessed. */
 export function classJudge(
   props: ReportProps,
@@ -89,5 +94,5 @@ export function classJudge(
 ): { name: string; number: string } {
   const assigned = classId ? props.allClasses?.find(c => c.id === classId)?.judgeName : undefined;
   const name = assigned && !isUnsetJudgeName(assigned) ? assigned.trim() : '';
-  return { name, number: props.ukcTrialReportContext?.judgeNumbers?.[name] ?? '' };
+  return { name, number: props.ukcJudgeNumbers?.[name] ?? '' };
 }

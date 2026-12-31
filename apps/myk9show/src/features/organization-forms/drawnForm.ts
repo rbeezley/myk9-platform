@@ -32,18 +32,23 @@ async function drawMark(page: PDFPage, font: PDFFont, mark: Mark): Promise<void>
   page.drawText(text, { x, y: page.getHeight() - mark.baseline, size, font, color: rgb(0, 0, 0) });
 }
 
+/** A page of the form (marks on the template), or a plain continuation page of the same size. */
+export type FormPage = Mark[] | { plain: Mark[] };
+
 export async function drawFormPages(
   templateBytes: Uint8Array,
-  marks: Mark[][]
+  pages: FormPage[]
 ): Promise<Uint8Array> {
   const source = await PDFDocument.load(templateBytes);
   const output = await PDFDocument.create();
   const font = await output.embedFont(StandardFonts.Helvetica);
 
-  for (const pageMarks of marks) {
-    const [page] = await output.copyPages(source, [0]);
-    if (!page) throw new Error('Unable to load the form template page.');
-    output.addPage(page);
+  for (const formPage of pages) {
+    const [copy] = await output.copyPages(source, [0]);
+    if (!copy) throw new Error('Unable to load the form template page.');
+    const plain = !Array.isArray(formPage);
+    const page = output.addPage(plain ? [copy.getWidth(), copy.getHeight()] : copy);
+    const pageMarks = plain ? formPage.plain : formPage;
     for (const mark of pageMarks) await drawMark(page, font, mark);
   }
 

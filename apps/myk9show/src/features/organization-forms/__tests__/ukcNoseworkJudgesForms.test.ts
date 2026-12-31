@@ -72,11 +72,11 @@ function props(entries: ReportEntry[]): ReportProps {
         judgeName: 'Robin Ref',
       },
     ],
+    ukcJudgeNumbers: { 'Jamie Judge': 'J-55' },
     ukcTrialReportContext: {
       venueCity: null,
       venueState: null,
       clubNumber: 'UKC-777',
-      judgeNumbers: { 'Jamie Judge': 'J-55' },
       chairperson: null,
       secretary: null,
     },
@@ -151,14 +151,14 @@ describe("UKC judge's books", () => {
     );
   });
 
-  it('points to the score sheets when the reasons are too long for the line', async () => {
+  it('carries long reasons in full on a following page', async () => {
     const excused = (armband: string) =>
       entry({
         id: armband,
         armband,
         isScored: true,
         resultText: 'excused',
-        resultReason: 'x'.repeat(80),
+        resultReason: `${'long reason '.repeat(12)}end of ${armband}`,
       });
 
     const pdf = await buildUKCNoseworkJudgesBookPdf(
@@ -167,7 +167,23 @@ describe("UKC judge's books", () => {
       'element'
     );
 
-    expect(await drawn(pdf)).toContain('See score sheets for #101, #102');
+    expect(await pageCount(pdf)).toBe(2);
+    expect(await drawn(pdf)).toContain('See the reasons page that follows');
+    const reasons = (await drawn(pdf, 1)).join(' ');
+    expect(reasons).toContain('end of 101');
+    expect(reasons).toContain('end of 102');
+  });
+
+  it('leaves the trial number blank when two same-day trials cannot be ordered', async () => {
+    const unordered = props([entry()]);
+    const pdf = await buildUKCNoseworkJudgesBookPdf(
+      await element(),
+      { ...unordered, trial: { ...unordered.trial!, dayTrialNumber: undefined } },
+      'element'
+    );
+
+    // Containers, Novice and Section A only.
+    expect((await drawn(pdf)).filter(t => t === 'X')).toHaveLength(3);
   });
 
   it('gives each class division its own page and continues past fourteen dogs', async () => {
@@ -222,7 +238,8 @@ describe('UKC trial score sheet', () => {
     const pdf = await buildUKCNoseworkScoreSheetPdf(
       await scoreSheet(),
       props([
-        entry({ ...scored, searchTimeSeconds: 45.5 }),
+        entry(),
+        entry({ ...scored, id: 'done', armband: '103', runOrder: 3, searchTimeSeconds: 45.5 }),
         entry({ id: 'e2', armband: '102', runOrder: 2, checkInStatus: 'pulled' }),
         entry({ ...hd, id: 'h1', armband: '401' }),
       ])
@@ -233,7 +250,7 @@ describe('UKC trial score sheet', () => {
     expect(first).toEqual(
       expect.arrayContaining(['01', '09', '27', '101', '3', 'Bluestem Night Star', 'J-55'])
     );
-    expect(first).not.toContain('00:45.50');
+    expect(await drawn(pdf, 1)).not.toContain('103');
     // Class, Section A, Novice, Element, Containers.
     expect(first.filter(t => t === 'X')).toHaveLength(5);
     // Handler Discrimination, Section A, Excellent.

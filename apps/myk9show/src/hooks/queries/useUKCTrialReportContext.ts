@@ -47,12 +47,12 @@ async function readJudgeNumbers(judges: readonly ReportJudge[]): Promise<Record<
 
 async function fetchUKCTrialReportContext(
   showId: string,
-  judges: readonly ReportJudge[]
+  withOfficials: boolean
 ): Promise<UKCTrialReportContext> {
-  const [showRead, officialsRead, judgeNumbers] = await Promise.all([
+  const [showRead, officialsRead] = await Promise.all([
     supabase.from('shows').select('city, state, club_id').eq('id', showId).maybeSingle(),
-    supabase.rpc('get_show_officials', { p_show_id: showId }),
-    judges.length > 0 ? readJudgeNumbers(judges) : undefined,
+    // Officials' addresses and phones are read only for the form that prints them.
+    withOfficials ? supabase.rpc('get_show_officials', { p_show_id: showId }) : null,
   ]);
   // MYK9-828 review: supabase-js reports a network/RLS/RPC failure as
   // `{error}`, not a throw. Left unchecked, a transient failure resolves as a
@@ -61,7 +61,7 @@ async function fetchUKCTrialReportContext(
   // minutes — the exact "valid, empty form read as fact" failure
   // `useEntryFormData`'s `throwIfUnread` exists to prevent.
   if (showRead.error) throw showRead.error;
-  if (officialsRead.error) throw officialsRead.error;
+  if (officialsRead?.error) throw officialsRead.error;
 
   const clubId = (showRead.data as { club_id: string | null } | null)?.club_id ?? null;
   let clubNumber: string | null = null;
@@ -77,13 +77,14 @@ async function fetchUKCTrialReportContext(
     clubNumber = (clubRead.data as { number: string } | null)?.number ?? null;
   }
 
-  const officials = await resolveTrialOfficials(officialsRead.data);
+  const officials = officialsRead
+    ? await resolveTrialOfficials(officialsRead.data)
+    : { chairperson: null, secretary: null };
 
   return {
     venueCity: (showRead.data as { city: string | null } | null)?.city ?? null,
     venueState: (showRead.data as { state: string | null } | null)?.state ?? null,
     clubNumber,
-    ...(judgeNumbers ? { judgeNumbers } : {}),
     ...officials,
   };
 }
@@ -91,16 +92,27 @@ async function fetchUKCTrialReportContext(
 export function useUKCTrialReportContext(
   showId: string | undefined,
   enabled: boolean,
-  judges: readonly ReportJudge[] = []
+  { withOfficials = true }: { withOfficials?: boolean } = {}
 ): UseQueryResult<UKCTrialReportContext> {
   return useQuery({
-    queryKey: [
-      ...queryKeys.showOfficialsReports(showId ?? ''),
-      'ukc',
-      judges.map(judge => judge.judgeId).sort(),
-    ],
-    queryFn: () => fetchUKCTrialReportContext(showId!, judges),
+    queryKey: [...queryKeys.showOfficialsReports(showId ?? ''), 'ukc', withOfficials],
+    queryFn: () => fetchUKCTrialReportContext(showId!, withOfficials),
     enabled: Boolean(showId) && enabled,
+    ...cacheStrategies.moderate,
+  });
+}
+
+/** Read on its own, so a failure here never blanks what another form reads (MYK9-3829). */
+export function useUKCJudgeNumbers(
+  judges: readonly ReportJudge[] | undefined,
+  enabled: boolean
+): UseQueryResult<Record<string, string>> {
+  const wanted = judges ?? [];
+  return useQuery({
+    // Keyed by name too: the numbers are returned by name.
+    queryKey: ['ukc-judge-numbers', wanted.map(j => [j.judgeId, j.judgeName])],
+    queryFn: () => readJudgeNumbers(wanted),
+    enabled: enabled && wanted.length > 0,
     ...cacheStrategies.moderate,
   });
 }

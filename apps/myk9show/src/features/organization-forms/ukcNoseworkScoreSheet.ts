@@ -2,7 +2,7 @@
  * MYK9-3829: UKC's Judge's Trial Score Sheet, one page per dog still to run in each class, with
  * the header and the dog drawn on. Everything the judge records during the run stays blank.
  */
-import { isLiveEntry, reportEntryOutcome } from '@/lib/reports/akcReportAccounting';
+import { isRunnableEntry } from '@/features/_shared/entryAccounting';
 import type { ReportEntry, ReportProps } from '@/lib/reports/types';
 
 import { drawFormPages, type Mark } from './drawnForm';
@@ -12,6 +12,7 @@ import {
   dogName,
   isOnUKCForm,
   tick,
+  ukcTrialOfDay,
   ukcClassLists,
   ukcElement,
   ukcLevel,
@@ -98,7 +99,7 @@ function sheetMarks(props: ReportProps, entry?: ReportEntry): Mark[] {
     { text: props.clubName ?? '', span: [77, 452], baseline: 101 },
     { text: props.ukcTrialReportContext?.clubNumber ?? '', span: [491, 576], baseline: 101 },
     ...dateMarks(props.trial?.date),
-    { text: String(props.trial?.dayTrialNumber ?? 1), span: [136, 218], baseline: 119 },
+    { text: String(ukcTrialOfDay(props) ?? ''), span: [136, 218], baseline: 119 },
     { text: judge.name, span: [64, 402], baseline: 712 },
     { text: judge.number, span: [446, 563], baseline: 712 },
     ...(entry ? entryMarks(props, entry) : []),
@@ -111,7 +112,14 @@ export function buildUKCNoseworkScoreSheetPdf(
 ): Promise<Uint8Array> {
   const entries = ukcClassLists(
     props.entries.filter(
-      entry => isOnUKCForm(entry) && isLiveEntry(entry) && reportEntryOutcome(entry) !== 'absent'
+      entry =>
+        isOnUKCForm(entry) &&
+        isRunnableEntry({
+          entryStatus: entry.entryStatus,
+          checkInStatus: entry.checkInStatus ?? undefined,
+          isScored: entry.isScored,
+          resultStatus: entry.resultText ?? undefined,
+        })
     )
   ).flat();
   // Nobody left to run: one blank sheet under the trial's heading.

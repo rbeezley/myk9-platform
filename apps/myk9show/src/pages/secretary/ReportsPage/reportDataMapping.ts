@@ -306,6 +306,9 @@ export function buildTrialReportProps(input: {
         ...mapReportTrialFields(trial),
         judgeName: resolveTrialJudgeName(trialClasses, show.assignedJudges ?? []),
         ...(dayTrialNumber !== undefined ? { dayTrialNumber } : {}),
+        ...(allShowTrials.filter(t => t.date === trial.date).length === 1
+          ? { soleTrialOfDay: true }
+          : {}),
       },
       allClasses: allClasses.filter(c => c.trialId === trial.id),
       entries: omitHeldEntries(enriched, input.omitHeldEntries),

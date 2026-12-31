@@ -55,7 +55,9 @@ describe('queued write age header', () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(SAVED_AT + 2 * 60 * 60 * 1000);
   });
-  afterEach(() => vi.useRealTimers());
+  afterEach(() => {
+    vi.useRealTimers();
+  });
 
   it.each<[string, Partial<PendingMutation>]>([
     ['a table update (secretary hand start)', {}],

@@ -115,7 +115,7 @@ If you cannot get the laptop online at the site, post when you get home. Results
 
 ### When the show is back online
 
-Some alerts, such as Class Starting, can arrive late. Check the time, and ignore one for a class or a dog that has already run.
+An alert can occasionally arrive late. Check the time, and ignore one for a class or a dog that has already run.
 
 ---
 

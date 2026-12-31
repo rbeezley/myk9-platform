@@ -122,11 +122,13 @@ describe('EntriesPanel fee lines (MYK9-3108)', () => {
     expect(amountOn(aside, 'Total due')).toBe(money(entryFeeCents + feeCents));
   });
 
-  it('shows the same two lines in the phone bar details', async () => {
+  it('shows the same two lines in the phone bar details', () => {
     renderCardPayment();
     const bar = within(screen.getByTestId('entries-panel-bar'));
-    // MYK9-3176: on the payment step the itemized review is open on arrival, and named for what it is.
+    // MYK9-3886: closed on arrival, so it covers neither the payment choices nor the agreement.
+    expect(screen.queryByTestId('entries-panel-details-list')).not.toBeInTheDocument();
     expect(bar.getByTestId('entries-panel-details')).toHaveTextContent('Review and pay');
+    fireEvent.click(bar.getByTestId('entries-panel-details'));
     const details = within(screen.getByTestId('entries-panel-details-list'));
 
     expect(amountOn(details, 'myK9Show fee')).toBe(money(split.platformShareCents));
@@ -137,7 +139,7 @@ describe('EntriesPanel fee lines (MYK9-3108)', () => {
     );
   });
 
-  it('keeps a toggle on the step kind it was made on (MYK9-3176)', () => {
+  it('keeps a toggle on the step kind it was made on (MYK9-3176, MYK9-3886)', () => {
     const { rerender } = render(panelFor('default'));
     const bar = () => within(screen.getByTestId('entries-panel-bar'));
     const toggle = () => bar().getByTestId('entries-panel-details');
@@ -149,24 +151,17 @@ describe('EntriesPanel fee lines (MYK9-3108)', () => {
     fireEvent.click(toggle());
     expect(listShown()).toBe(false);
 
-    // A toggle made on an earlier step does not collapse the review on arrival.
-    rerender(panelFor('payment'));
-    expect(listShown()).toBe(true);
-
-    // Collapse on payment, go Back, return: open again on arrival.
+    // MYK9-3886: opened on an earlier step, the drawer is still closed on arrival at payment.
     fireEvent.click(toggle());
-    expect(listShown()).toBe(false);
-    rerender(panelFor('default'));
-    expect(listShown()).toBe(false);
     rerender(panelFor('payment'));
-    expect(listShown()).toBe(true);
+    expect(listShown()).toBe(false);
 
-    // Opened on an earlier step, then on to Payment and Back: the drawer does not stay stuck open.
-    rerender(panelFor('default'));
+    // Opened on payment, go Back, return: closed again each time.
     fireEvent.click(toggle());
     expect(listShown()).toBe(true);
-    rerender(panelFor('payment'));
     rerender(panelFor('default'));
+    expect(listShown()).toBe(false);
+    rerender(panelFor('payment'));
     expect(listShown()).toBe(false);
   });
 });

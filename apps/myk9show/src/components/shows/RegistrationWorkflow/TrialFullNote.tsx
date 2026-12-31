@@ -28,12 +28,17 @@ export function TrialFullNote({
   secretaryContact,
 }: TrialFullNoteProps) {
   // Only classes this dog could still act on: the note must not promise a waitlist whose class has
-  // started, was cancelled, or already has the dog.
+  // started, was cancelled, or already has the dog. An exhibitor already on a class's wait list
+  // has nothing to join there either (MYK9-3889).
   const levels = groups
     .flatMap(group => group.levels)
     .filter(
       level =>
-        level.isTrialFull && !level.isClassClosed && !level.isCancelled && !level.isAlreadyEntered
+        level.isTrialFull &&
+        !level.isClassClosed &&
+        !level.isCancelled &&
+        !level.isAlreadyEntered &&
+        (forStaff || !level.waitlistPlace)
     );
   if (levels.length === 0) return null;
   const onDevice = levels.some(level => level.isCountedOnDevice);

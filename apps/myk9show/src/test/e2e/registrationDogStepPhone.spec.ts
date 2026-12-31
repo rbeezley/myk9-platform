@@ -32,17 +32,47 @@ test.describe('registration dog step shows the first dog above the footer', () =
       await expect(page.getByText('Step 1 of 4', { exact: true })).toBeVisible();
       await expect(page.getByTestId('wizard-step-circle-0')).toHaveCount(0);
 
-      // Search and Add a dog share a row, and Add a dog keeps a 44px target.
+      // MYK9-3871: on a phone Add a dog sits under the search box; wider, they share a row.
       const search = page.getByRole('textbox', { name: 'Search dogs by call name' });
       const add = page.getByRole('button', { name: 'Add a dog' });
       const searchBox = await search.boundingBox();
       const addBox = await add.boundingBox();
       expect(searchBox).not.toBeNull();
       expect(addBox).not.toBeNull();
-      expect(
-        Math.abs(searchBox!.y + searchBox!.height / 2 - (addBox!.y + addBox!.height / 2))
-      ).toBeLessThan(8);
+      if (viewport.width < 640) {
+        expect(addBox!.y).toBeGreaterThanOrEqual(searchBox!.y + searchBox!.height);
+      } else {
+        expect(
+          Math.abs(searchBox!.y + searchBox!.height / 2 - (addBox!.y + addBox!.height / 2))
+        ).toBeLessThan(8);
+      }
       expect(addBox!.height).toBeGreaterThanOrEqual(43.5);
+
+      // The whole placeholder is readable inside the search box's padding.
+      const spare = await search.evaluate((input: HTMLInputElement) => {
+        const style = getComputedStyle(input);
+        const context = document.createElement('canvas').getContext('2d')!;
+        context.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+        const room =
+          input.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+        return room - context.measureText(input.placeholder).width;
+      });
+      expect(spare, 'the search placeholder is not truncated').toBeGreaterThanOrEqual(0);
+
+      // Each dog checkbox answers a tap anywhere in a 44px square around its tick.
+      const checkbox = firstDog.getByRole('checkbox');
+      const missed = await checkbox.evaluate(el => {
+        const box = el.getBoundingClientRect();
+        const x = box.x + box.width / 2;
+        const y = box.y + box.height / 2;
+        return [
+          [-21, -21],
+          [21, -21],
+          [-21, 21],
+          [21, 21],
+        ].filter(([dx, dy]) => !el.contains(document.elementFromPoint(x + dx!, y + dy!))).length;
+      });
+      expect(missed, 'corners of the 44px square that miss the checkbox').toBe(0);
 
       // The first dog is fully on screen and, below lg, clear of the fixed summary bar.
       const dogBox = await firstDog.boundingBox();

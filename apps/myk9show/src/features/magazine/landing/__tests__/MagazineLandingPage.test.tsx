@@ -5,8 +5,9 @@
  * a mobile-only sticky bottom bar reusing the same copy — below 640px.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import { render } from '@/test/utils/testUtils';
+import { expectEnterLinks, scrollHeroEnterAway } from '@/test/utils/scrollHeroEnterAway';
 import { MagazineLandingPage } from '../MagazineLandingPage';
 import type { MagazineLandingData } from '../types';
 import { mockViewportWidth } from '@/test/utils/mockViewportWidth';
@@ -56,6 +57,10 @@ vi.mock('../useMagazineLandingData', () => ({
 
 describe('MagazineLandingPage — entry CTA count (MYK9-633)', () => {
   afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  afterEach(() => {
     mockViewportWidth(1280);
   });
 
@@ -74,9 +79,9 @@ describe('MagazineLandingPage — entry CTA count (MYK9-633)', () => {
     expect(container.querySelectorAll(`a[href="${baseData.entryWizardUrl}"]`)).toHaveLength(1);
   });
 
-  it('renders exactly two entry CTAs (header + sticky bar) at 375px', () => {
+  it('offers only the hero button at the top of a 375px page (MYK9-3869)', () => {
     mockViewportWidth(375);
-    const { container } = render(
+    render(
       <MagazineLandingPage
         show={{ id: 'show-1', name: baseData.showName } as never}
         trial={null}
@@ -86,12 +91,13 @@ describe('MagazineLandingPage — entry CTA count (MYK9-633)', () => {
       />
     );
 
-    expect(container.querySelectorAll(`a[href="${baseData.entryWizardUrl}"]`)).toHaveLength(2);
+    expectEnterLinks({ name: /enter the trial/i, href: baseData.entryWizardUrl, count: 1 });
   });
 
-  it('uses identical accessible name for the header and mobile sticky CTAs', () => {
+  it('adds the bottom bar, same name and href, once the hero button scrolls away', () => {
     mockViewportWidth(375);
-    const { container } = render(
+    scrollHeroEnterAway('.mz-enter');
+    render(
       <MagazineLandingPage
         show={{ id: 'show-1', name: baseData.showName } as never}
         trial={null}
@@ -101,12 +107,13 @@ describe('MagazineLandingPage — entry CTA count (MYK9-633)', () => {
       />
     );
 
-    const links = screen.getAllByRole('link', { name: /enter the trial/i });
-    expect(links).toHaveLength(2);
-    for (const link of links) {
-      expect(link).toHaveAttribute('href', baseData.entryWizardUrl);
-    }
-    expect(container.querySelectorAll(`a[href="${baseData.entryWizardUrl}"]`)).toHaveLength(2);
+    // The hero's button, the strip's, and the bar's.
+    expectEnterLinks({ name: /enter the trial/i, href: baseData.entryWizardUrl, count: 3 });
+    const bar = screen.getByRole('region', { name: /enter the trial/i });
+    expect(within(bar).getByRole('link', { name: /enter the trial/i })).toHaveAttribute(
+      'href',
+      baseData.entryWizardUrl
+    );
   });
 });
 

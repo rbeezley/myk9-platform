@@ -68,6 +68,7 @@ describe('StickyEntryCtaBar', () => {
       <StickyEntryCtaBar
         entryWizardUrl="/shows/show-1/register"
         canShowEntryCta
+        heroCtaScrolledAway
         surface={SURFACE}
       />
     );
@@ -86,6 +87,7 @@ describe('StickyEntryCtaBar', () => {
       <StickyEntryCtaBar
         entryWizardUrl="/shows/show-1/register"
         canShowEntryCta
+        heroCtaScrolledAway
         surface={SURFACE}
       />
     );
@@ -108,6 +110,7 @@ describe('StickyEntryCtaBar', () => {
       <StickyEntryCtaBar
         entryWizardUrl="/shows/show-1/register"
         canShowEntryCta
+        heroCtaScrolledAway
         surface={SURFACE}
       />
     );
@@ -128,6 +131,7 @@ describe('StickyEntryCtaBar', () => {
       <StickyEntryCtaBar
         entryWizardUrl="/shows/show-1/register"
         canShowEntryCta
+        heroCtaScrolledAway
         surface={SURFACE}
       />
     );
@@ -148,6 +152,7 @@ describe('StickyEntryCtaBar', () => {
       <StickyEntryCtaBar
         entryWizardUrl="/shows/show-1/register"
         canShowEntryCta
+        heroCtaScrolledAway
         surface={SURFACE}
       />
     );
@@ -163,6 +168,7 @@ describe('StickyEntryCtaBar', () => {
       <StickyEntryCtaBar
         entryWizardUrl="/shows/show-1/register"
         canShowEntryCta
+        heroCtaScrolledAway
         surface={SURFACE}
       />
     );
@@ -177,11 +183,28 @@ describe('StickyEntryCtaBar', () => {
       <StickyEntryCtaBar
         entryWizardUrl="/shows/show-1/register"
         canShowEntryCta={false}
+        heroCtaScrolledAway
         surface={SURFACE}
       />
     );
 
     expect(screen.queryByRole('region', { name: /enter this show/i })).not.toBeInTheDocument();
+  });
+
+  it("stays out of the way while the page's own Enter button is still on screen (MYK9-3869)", () => {
+    stubHeight(65);
+    mockViewportWidth(375);
+    const { container } = render(
+      <StickyEntryCtaBar
+        entryWizardUrl="/shows/show-1/register"
+        canShowEntryCta
+        heroCtaScrolledAway={false}
+        surface={SURFACE}
+      />
+    );
+
+    expect(screen.queryByRole('region', { name: /enter this show/i })).not.toBeInTheDocument();
+    expect(container.querySelector('[aria-hidden="true"]')).toBeNull();
   });
 
   describe('accessible name (MYK9-633 round 2)', () => {
@@ -192,6 +215,7 @@ describe('StickyEntryCtaBar', () => {
         <StickyEntryCtaBar
           entryWizardUrl="/shows/show-1/register"
           canShowEntryCta
+          heroCtaScrolledAway
           surface={SURFACE}
           label="ENTER →"
         />
@@ -211,6 +235,7 @@ describe('StickyEntryCtaBar', () => {
         <StickyEntryCtaBar
           entryWizardUrl="/shows/show-1/register"
           canShowEntryCta
+          heroCtaScrolledAway
           surface={SURFACE}
           label="ENTER →"
           ariaLabel="Enter show"

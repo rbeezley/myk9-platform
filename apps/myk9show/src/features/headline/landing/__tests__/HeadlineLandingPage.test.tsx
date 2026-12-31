@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, screen, within } from '@testing-library/react';
 import { render } from '@/test/utils/testUtils';
+import { expectEnterLinks, scrollHeroEnterAway } from '@/test/utils/scrollHeroEnterAway';
 import { HeadlineLandingPage } from '../HeadlineLandingPage';
 import { mockViewportWidth } from '@/test/utils/mockViewportWidth';
 import { PendingEntryCopyProvider } from '@/features/_shared/landing/PendingEntryCopyContext';
@@ -337,6 +338,10 @@ describe('HeadlineLandingPage', () => {
 
 describe('HeadlineLandingPage — entry CTA count (MYK9-633)', () => {
   afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  afterEach(() => {
     mockViewportWidth(1280);
   });
 
@@ -347,22 +352,30 @@ describe('HeadlineLandingPage — entry CTA count (MYK9-633)', () => {
     expect(screen.getAllByRole('link', { name: /enter this show/i })).toHaveLength(1);
   });
 
-  it('renders exactly two entry CTAs (hero + sticky bar) at 375px', () => {
+  it('offers only the hero button at the top of a 375px page (MYK9-3869)', () => {
     mockViewportWidth(375);
     render(<HeadlineLandingPage show={null} trial={null} allTrials={[]} />);
 
-    expect(screen.getAllByRole('link', { name: /enter this show/i })).toHaveLength(2);
+    expectEnterLinks({ name: /enter this show/i, href: '/shows/show-1/register', count: 1 });
   });
 
-  it('uses identical copy and href for the hero and mobile sticky CTAs', () => {
+  it('adds the bottom bar, same name and href, once the hero button scrolls away', () => {
     mockViewportWidth(375);
+    scrollHeroEnterAway('.hd-hero__enter');
     render(<HeadlineLandingPage show={null} trial={null} allTrials={[]} />);
 
-    const links = screen.getAllByRole('link', { name: /enter this show/i });
-    expect(links).toHaveLength(2);
-    for (const link of links) {
-      expect(link).toHaveAttribute('href', '/shows/show-1/register');
-    }
+    // The hero's button, the strip's, and the bar's.
+    expectEnterLinks({
+      name: /enter this show/i,
+      href: '/shows/show-1/register',
+      count: 3,
+      ignoreCase: true,
+    });
+    const bar = screen.getByRole('region', { name: /enter this show/i });
+    expect(within(bar).getByRole('link', { name: /enter this show/i })).toHaveAttribute(
+      'href',
+      '/shows/show-1/register'
+    );
   });
 });
 

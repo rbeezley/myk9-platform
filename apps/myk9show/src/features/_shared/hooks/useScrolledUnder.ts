@@ -17,13 +17,19 @@ export function useScrolledUnder<T extends HTMLElement>(rewatch: unknown) {
       const bar = barRef.current;
       if (!target || !bar) return;
       const box = target.getBoundingClientRect();
+      // Nothing to judge while the target has no box (the page is still hidden or unlaid-out).
+      if (box.height === 0) return;
       const barBox = bar.getBoundingClientRect();
       // A bar placed below its target (Banner) is compared where it sticks, not where it sits in
       // the page, or the target would read as covered before anyone had scrolled.
       const stickyTop = parseFloat(getComputedStyle(bar).top);
+      // A bar hidden at this width (the phone strips) has an empty box: compare where it would
+      // stick, under the app header, instead of at the very top of the window.
       const line = Number.isNaN(stickyTop)
         ? barBox.bottom
-        : Math.min(barBox.bottom, stickyTop + barBox.height);
+        : barBox.height === 0
+          ? stickyTop
+          : Math.min(barBox.bottom, stickyTop + barBox.height);
       setUnder(box.top + box.height / 2 < line);
     };
     check();

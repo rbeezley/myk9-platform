@@ -5,8 +5,8 @@ import { useListAndDrawHolds } from './useListAndDrawHolds';
 
 vi.mock('@/lib/supabase', () => ({ supabase: { from: vi.fn() } }));
 
-const rows: Record<string, { dog_id: string; class_id: string }[]> = {
-  waitlist_entries: [{ dog_id: 'rex', class_id: 'open' }],
+const rows: Record<string, Record<string, unknown>[]> = {
+  waitlist_entries: [{ dog_id: 'rex', class_id: 'open', status: 'waiting', position: 2 }],
   entry_draw_requests: [{ dog_id: 'rex', class_id: 'novice' }],
 };
 
@@ -33,9 +33,15 @@ describe('useListAndDrawHolds (MYK9-3686)', () => {
   it('reports waiting, offered and requested classes of the picked dogs', async () => {
     answer(null);
     const { result } = renderHook(() => useListAndDrawHolds(['rex']));
-    await waitFor(() => expect(result.current('rex', 'open')).toBe(true));
-    expect(result.current('rex', 'novice')).toBe(true);
-    expect(result.current('rex', 'other')).toBe(false);
+    await waitFor(() => expect(result.current.isWaitingOrDrawn('rex', 'open')).toBe(true));
+    expect(result.current.isWaitingOrDrawn('rex', 'novice')).toBe(true);
+    expect(result.current.isWaitingOrDrawn('rex', 'other')).toBe(false);
+    // MYK9-3889: a wait-list row carries its place; a draw request has none.
+    expect(result.current.getWaitlistPlace('rex', 'open')).toEqual({
+      status: 'waiting',
+      position: 2,
+    });
+    expect(result.current.getWaitlistPlace('rex', 'novice')).toBeUndefined();
     expect(reads).toContainEqual(['waitlist_entries', 'status', ['waiting', 'offered']]);
     expect(reads).toContainEqual(['entry_draw_requests', 'status', 'requested']);
   });
@@ -44,6 +50,6 @@ describe('useListAndDrawHolds (MYK9-3686)', () => {
     answer(new Error('offline'));
     const { result } = renderHook(() => useListAndDrawHolds(['rex']));
     await waitFor(() => expect(reads).toHaveLength(4));
-    expect(result.current('rex', 'open')).toBe(false);
+    expect(result.current.isWaitingOrDrawn('rex', 'open')).toBe(false);
   });
 });

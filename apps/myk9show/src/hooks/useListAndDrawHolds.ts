@@ -1,13 +1,22 @@
 import { useCallback, useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { logger } from '@/services/LoggingService';
+import type { WaitlistPlace } from '@/components/shows/RegistrationWorkflow/ClassSelectionStep.types';
+
+interface Holds {
+  held: ReadonlySet<string>;
+  places: ReadonlyMap<string, WaitlistPlace>;
+}
+
+const NO_HOLDS: Holds = { held: new Set(), places: new Map() };
 
 /**
  * The classes these dogs hold without an entry: a waiting or offered wait-list place, or a
- * random-draw request. Online-only: with no answer this reports none, and the server still refuses.
+ * random-draw request, and the wait-list place itself (MYK9-3889). Online-only: with no answer this
+ * reports none, and the server still refuses.
  */
 export function useListAndDrawHolds(dogIds: readonly string[]) {
-  const [held, setHeld] = useState<ReadonlySet<string>>(() => new Set());
+  const [holds, setHolds] = useState<Holds>(NO_HOLDS);
   const dogKey = dogIds.join(',');
 
   useEffect(() => {
@@ -16,14 +25,14 @@ export function useListAndDrawHolds(dogIds: readonly string[]) {
     const load = async () => {
       const ids = dogKey ? dogKey.split(',') : [];
       if (ids.length === 0) {
-        setHeld(new Set());
+        setHolds(NO_HOLDS);
         return;
       }
       try {
         const [waiting, drawn] = await Promise.all([
           supabase
             .from('waitlist_entries')
-            .select('dog_id, class_id')
+            .select('dog_id, class_id, status, position')
             .in('dog_id', ids)
             .in('status', ['waiting', 'offered']),
           supabase
@@ -35,13 +44,19 @@ export function useListAndDrawHolds(dogIds: readonly string[]) {
         const error = waiting.error ?? drawn.error;
         if (error) throw error;
         if (!isActive) return;
-        setHeld(
-          new Set(
-            [...(waiting.data ?? []), ...(drawn.data ?? [])].map(
-              row => `${row.dog_id}:${row.class_id}`
-            )
-          )
-        );
+        const key = (row: { dog_id: string; class_id: string }) => `${row.dog_id}:${row.class_id}`;
+        setHolds({
+          held: new Set([...(waiting.data ?? []), ...(drawn.data ?? [])].map(key)),
+          places: new Map(
+            (waiting.data ?? []).map(row => [
+              key(row),
+              {
+                status: row.status === 'offered' ? 'offered' : 'waiting',
+                position: row.position,
+              },
+            ])
+          ),
+        });
       } catch (error) {
         if (!isActive) return;
         logger.warn(
@@ -50,7 +65,7 @@ export function useListAndDrawHolds(dogIds: readonly string[]) {
           { dogIds: ids },
           error as Error
         );
-        setHeld(new Set());
+        setHolds(NO_HOLDS);
       }
     };
 
@@ -61,5 +76,13 @@ export function useListAndDrawHolds(dogIds: readonly string[]) {
     };
   }, [dogKey]);
 
-  return useCallback((dogId: string, classId: string) => held.has(`${dogId}:${classId}`), [held]);
+  const isWaitingOrDrawn = useCallback(
+    (dogId: string, classId: string) => holds.held.has(`${dogId}:${classId}`),
+    [holds]
+  );
+  const getWaitlistPlace = useCallback(
+    (dogId: string, classId: string) => holds.places.get(`${dogId}:${classId}`),
+    [holds]
+  );
+  return { isWaitingOrDrawn, getWaitlistPlace };
 }

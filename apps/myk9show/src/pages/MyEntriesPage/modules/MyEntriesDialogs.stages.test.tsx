@@ -100,12 +100,35 @@ describe('ReceiptEntryDialog — the orders list stage (task 4.1)', () => {
     // zone (CI runs in UTC; this Mac in Chicago). Expect what the row's own
     // formatter renders, not a hard-coded day.
     const submitted = formatShortCalendarDate(orders[0].submittedAt);
-    expect(rows[0]).toHaveTextContent(
-      `Juni, Willow · Exterior Excellent, Interior Advanced, Container Novice A · entered ${submitted}`
-    );
-    expect(rows[1]).toHaveTextContent(
-      `Scout · Container Novice A, Interior Novice B · entered ${submitted}`
-    );
+    // MYK9-3880: each class also carries its day and trial, and says which
+    // dog runs it when the order has more than one.
+    // Each row is pinned twice and whole: every visible part in order, and the
+    // accessible name, so no part can drop out of either unnoticed.
+    const expected = [
+      {
+        dogs: 'Juni, Willow',
+        lines: [
+          'Juni: Exterior Excellent · Sat, Oct 24 · Trial 1',
+          'Willow: Interior Advanced · Sat, Oct 24 · Trial 1',
+          'Willow: Container Novice A · Sat, Oct 24 · Trial 2',
+        ],
+      },
+      {
+        dogs: 'Scout',
+        lines: [
+          'Container Novice A · Sat, Oct 24 · Trial 1',
+          'Interior Novice B · Sun, Oct 25 · Trial 3',
+        ],
+      },
+    ];
+    expected.forEach(({ dogs, lines }, index) => {
+      const button = within(rows[index]).getByRole('button');
+      const visible = Array.from(button.children, part => part.textContent);
+      expect(visible).toEqual([dogs, ...lines, `entered ${submitted}`, 'Paid']);
+      expect(button).toHaveAccessibleName(
+        `Receipt for ${dogs} · ${lines.join('; ')} · entered ${submitted}, Paid`
+      );
+    });
     expect(screen.queryByText(/HSC-100/)).not.toBeInTheDocument();
     // Money in words, no chip: exhibitor-money-on-exception.
     // MYK9-3307: the row states money in words only; the order total it used

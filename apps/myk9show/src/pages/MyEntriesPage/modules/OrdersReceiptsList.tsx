@@ -30,6 +30,7 @@ import type { EntryReceiptOrder } from '@/features/payments/entryReceiptOrder';
 import { formatPaymentCents, formatPaymentDate } from '@/features/payments/moneyPresentation';
 import { formatShortCalendarDate } from '@/lib/format/dates';
 import { PaymentStatus } from '@/types/show-registration-types';
+import { orderChoiceLabels } from './orderChoiceLabel';
 import { describeOrderReceiptMoney } from './orderReceiptMoney';
 import type { ShowMoneyKind } from './showMoneyState';
 import type { MyEntry } from './my-entries-types';
@@ -52,11 +53,6 @@ function formatOrderAmount(order: EntryReceiptOrder): string {
 
 export type OrdersPickerMode = 'receipt' | 'edit';
 
-/** Every dog the order covers, in card order. */
-function orderDogNames(order: MyEntry): string[] {
-  return order.dogs.length > 0 ? order.dogs.map(dog => dog.dogName) : [order.dogName];
-}
-
 /** The refund note for an order that carries one, else null. */
 function describeOrderRefund(order: MyEntry): string | null {
   const amount = order.refundAmount ?? 0;
@@ -66,19 +62,6 @@ function describeOrderRefund(order: MyEntry): string | null {
   return order.paymentStatus === PaymentStatus.PARTIAL_REFUND
     ? `Partial refund of ${money} on ${on}`
     : `Refunded ${money} on ${on}`;
-}
-
-/**
- * Every class the order covers, by name, deduplicated and in card order.
- *
- * MYK9-631 AC4: this is what replaced the 8-hex `order.id.slice(0, 8)`
- * fragment that used to label these rows. On the seeded exhibitor 63 of 65
- * rows read `A1090000` — a column that disambiguated nothing and that no
- * exhibitor could be expected to recognise. Dog names plus class names plus
- * the date are what the exhibitor actually chose between.
- */
-function orderClassNames(order: MyEntry): string[] {
-  return [...new Set(order.classes.map(classEntry => classEntry.name).filter(Boolean))];
 }
 
 export interface OrdersReceiptsListProps {
@@ -100,61 +83,55 @@ export const OrdersReceiptsList: React.FC<OrdersReceiptsListProps> = ({
   mode,
   moneyKind = 'unknown',
   onSelect,
-}) => (
-  <ul className="space-y-2">
-    {orders.map(order => {
-      const dogs = orderDogNames(order).join(', ');
-      const classNames = orderClassNames(order).join(', ');
-      const submitted = formatShortCalendarDate(order.submittedAt);
-      // `Juni · Interior Advanced, Exterior Excellent · entered Sep 16`. The
-      // class list is dropped when the order carries none (a replication
-      // window) rather than leaving a stranded separator.
-      const rowLabel = [dogs, classNames, `entered ${submitted}`].filter(Boolean).join(' · ');
-      const statesMoney = mode === 'receipt' && moneyKind !== 'unknown';
-      // MYK9-3307: money in words only. No figure: the order total counted
-      // classes nobody owes or paid, and the receipt this row opens states
-      // the amounts in full.
-      const money = statesMoney ? describeOrderReceiptMoney(order) : null;
-      const refund = statesMoney ? describeOrderRefund(order) : null;
-      return (
-        <li key={order.id}>
-          <Button
-            type="button"
-            variant="outline"
-            // The money words sit on their own line under the label: beside it,
-            // "$25.00 paid · $30.00 to pay at the show" squeezed the label to
-            // an ellipsis on a phone and could overflow the button.
-            className={
-              money
-                ? 'h-auto min-h-11 w-full flex-col items-start gap-0.5 py-2 text-left whitespace-normal'
-                : 'min-h-11 w-full justify-between gap-3 text-left'
-            }
-            // AC4 covers the screen-reader name too: the fragment was read
-            // aloud AHEAD of the dog.
-            aria-label={
-              mode === 'receipt'
-                ? money
-                  ? `Receipt for ${rowLabel}, ${money}`
-                  : `Receipt for ${rowLabel}`
-                : `Change ${rowLabel}`
-            }
-            onClick={() => onSelect(order)}
-          >
-            {/* `truncate` hides the tail, and the tail is where two orders
-                placed the same day for the same dog differ. The full string is
-                in the accessible name; `title` puts it within reach of a
-                sighted mouse user too. */}
-            <span className="w-full min-w-0 truncate" title={rowLabel}>
-              {rowLabel}
-            </span>
-            {money && <span className="text-sm font-normal text-muted-foreground">{money}</span>}
-          </Button>
-          {refund && <p className="px-3 pt-1 text-sm text-muted-foreground">{refund}</p>}
-        </li>
-      );
-    })}
-  </ul>
-);
+}) => {
+  const labels = orderChoiceLabels(orders);
+  return (
+    <ul className="space-y-2">
+      {orders.map((order, index) => {
+        const { dogs, classLines, entered, name } = labels[index];
+        const statesMoney = mode === 'receipt' && moneyKind !== 'unknown';
+        // MYK9-3307: money in words only. No figure: the order total counted
+        // classes nobody owes or paid, and the receipt this row opens states
+        // the amounts in full.
+        const money = statesMoney ? describeOrderReceiptMoney(order) : null;
+        const refund = statesMoney ? describeOrderRefund(order) : null;
+        return (
+          <li key={order.id}>
+            <Button
+              type="button"
+              variant="outline"
+              // Every part wraps on its own line: a truncated label hid the
+              // trial, the one thing that told two orders apart (MYK9-3880).
+              className="h-auto min-h-11 w-full flex-col items-start gap-0.5 py-2 text-left whitespace-normal break-words"
+              // AC4 covers the screen-reader name too: the fragment was read
+              // aloud AHEAD of the dog.
+              aria-label={
+                mode === 'receipt'
+                  ? money
+                    ? `Receipt for ${name}, ${money}`
+                    : `Receipt for ${name}`
+                  : `Change ${name}`
+              }
+              onClick={() => onSelect(order)}
+            >
+              <span className="w-full font-medium">{dogs}</span>
+              {classLines.map(line => (
+                <span key={line} className="w-full font-normal">
+                  {line}
+                </span>
+              ))}
+              <span className="w-full text-sm font-normal text-muted-foreground first-letter:uppercase">
+                {entered}
+              </span>
+              {money && <span className="text-sm font-normal text-muted-foreground">{money}</span>}
+            </Button>
+            {refund && <p className="px-3 pt-1 text-sm text-muted-foreground">{refund}</p>}
+          </li>
+        );
+      })}
+    </ul>
+  );
+};
 
 export interface OrdersPickerDialogProps {
   open: boolean;
@@ -189,7 +166,7 @@ export const OrdersPickerDialog: React.FC<OrdersPickerDialogProps> = ({
       </DialogHeader>
       {/* A show entered through dozens of orders (the seeded exhibitor has 63
           at one show) must scroll inside the dialog, not past its bottom edge. */}
-      <div className="max-h-[60vh] overflow-y-auto pr-1">
+      <div className="max-h-[60vh] overflow-y-auto p-1">
         <OrdersReceiptsList orders={orders} mode={mode} moneyKind={moneyKind} onSelect={onSelect} />
       </div>
       <div className="flex justify-end">

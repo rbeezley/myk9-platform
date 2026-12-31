@@ -217,6 +217,8 @@ export function FieldGuideLandingPage({
       <StickyEntryCtaBar
         entryWizardUrl={data.entryWizardUrl}
         canShowEntryCta={canEnterOnline}
+        // The hero's Enter button is hidden on phones, so there is nothing to wait for.
+        heroCtaScrolledAway
         label="Enter this show"
         surface={{
           background: '#fffdf7',

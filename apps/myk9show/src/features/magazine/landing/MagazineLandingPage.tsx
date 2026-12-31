@@ -233,6 +233,7 @@ export function MagazineLandingPage({
       <StickyEntryCtaBar
         entryWizardUrl={data.entryWizardUrl}
         canShowEntryCta={canEnterOnline}
+        heroCtaScrolledAway={enterScrolledAway}
         label="Enter the trial"
         surface={{
           background: 'var(--mz-ink)',

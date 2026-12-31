@@ -66,6 +66,12 @@ export interface RegistrationClassSource {
   entryFee?: number | undefined;
 }
 
+/** MYK9-3889: the dog's live wait-list row for a class. */
+export interface WaitlistPlace {
+  status: 'waiting' | 'offered';
+  position: number | null;
+}
+
 export interface LevelInfo {
   classId: string;
   /** Source class name retained for conservative eligibility checks. */
@@ -80,6 +86,8 @@ export interface LevelInfo {
   fee?: number | undefined;
   isSelected: boolean;
   isAlreadyEntered: boolean;
+  /** MYK9-3889: absent when the dog is not on this class's wait list, or that was not read. */
+  waitlistPlace?: WaitlistPlace | undefined;
   requiresJumpHeight?: boolean | undefined;
   /** MYK9-3686: why this class cannot go with one the dog already holds in this trial. */
   conflictReason?: string | undefined;

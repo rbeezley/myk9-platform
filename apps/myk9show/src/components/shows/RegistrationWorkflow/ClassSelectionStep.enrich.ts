@@ -8,7 +8,7 @@ import type { ClassSelectionData } from '@/types/show-registration-types';
 import type { Dog } from '@/types/dog-types';
 import type { ClassAvailability } from '@/hooks/useClassAvailability';
 import { resolveConfiguredRegistryId } from '@/features/registries';
-import type { ElementGroup } from './ClassSelectionStep.types';
+import type { ElementGroup, WaitlistPlace } from './ClassSelectionStep.types';
 import { isClassSelected } from './ClassSelectionStep.helpers';
 import {
   getFullClassChoice,
@@ -37,6 +37,8 @@ export interface EnrichContext {
   /** MYK9-3686: a wait-list place or draw request, which holds a class without an entry. */
   isWaitingOrDrawn: (dogId: string, classId: string) => boolean;
   getReEntryBlockReason: (dogId: string, classId: string) => string | null;
+  /** MYK9-3889: where the dog stands on this class's wait list. */
+  getWaitlistPlace?: ((dogId: string, classId: string) => WaitlistPlace | undefined) | undefined;
   /** MYK9-3726: what stops show staff, a row that still holds the class. */
   getStaffBlockReason?: ((dogId: string, classId: string) => string | null) | undefined;
 }
@@ -85,6 +87,7 @@ export function enrichElementGroups(
         ...(reEntryBlock !== null && { isClassClosed: true, classClosedReason: reEntryBlock }),
         isSelected: isClassSelected(dogId, l.classId, ctx.cartItems, ctx.classSelections),
         isAlreadyEntered: !!ctx.getExistingEntry(dogId, l.classId),
+        waitlistPlace: ctx.getWaitlistPlace?.(dogId, l.classId),
         ...prerequisiteLevelFields(prerequisite, addressPrerequisite),
         fullClassChoice: getFullClassChoice(ctx.classSelections, dogId, l.classId),
         isAvailabilityUnknown:

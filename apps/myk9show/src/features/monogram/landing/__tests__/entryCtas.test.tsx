@@ -173,6 +173,7 @@ describe('Monogram entry CTAs', () => {
       mockViewport(false);
       render(
         <FinalCtaBand
+          heroCtaScrolledAway
           entryWizardUrl="/shows/show-1/register"
           entryCloseDate={null}
           timezone="America/Chicago"
@@ -186,6 +187,7 @@ describe('Monogram entry CTAs', () => {
       mockViewport(true);
       render(
         <FinalCtaBand
+          heroCtaScrolledAway
           entryWizardUrl="/shows/show-1/register"
           entryCloseDate={null}
           timezone="America/Chicago"
@@ -202,6 +204,7 @@ describe('Monogram entry CTAs', () => {
       render(
         <PendingEntryCopyProvider value={NO_CLASSES_COPY}>
           <FinalCtaBand
+            heroCtaScrolledAway
             entryWizardUrl="/shows/show-1/register"
             entryCloseDate={null}
             timezone="America/Chicago"
@@ -217,6 +220,7 @@ describe('Monogram entry CTAs', () => {
       mockViewport(true);
       render(
         <FinalCtaBand
+          heroCtaScrolledAway
           entryWizardUrl="/shows/show-1/register"
           entryCloseDate="2020-01-01"
           timezone="America/Chicago"
@@ -243,6 +247,7 @@ describe('Monogram entry CTAs', () => {
 
       const { unmount } = render(
         <FinalCtaBand
+          heroCtaScrolledAway
           entryWizardUrl="/shows/show-1/register"
           entryCloseDate={null}
           timezone="America/Chicago"
@@ -262,6 +267,7 @@ describe('Monogram entry CTAs', () => {
       mockViewport(false);
       render(
         <FinalCtaBand
+          heroCtaScrolledAway
           entryWizardUrl="/shows/show-1/register"
           entryCloseDate={null}
           timezone="America/Chicago"

@@ -398,6 +398,8 @@ const PR_SMOKE_SPECS = [
   '**/chunkLoadRecoveryServiceWorker.spec.ts',
   // MYK9-3134: offline reload of the paper scoresheet and late-entry pages through the real service worker. Hermetic.
   '**/offlineSecretaryReload.spec.ts',
+  // MYK9-3852: a first visit that loses signal before any reload still opens new screens. Hermetic.
+  '**/offlineFirstVisit.spec.ts',
   // MYK9-1772: judge setup cheat sheet keeps its quarter inch inset under Margins: Default and None. Hermetic.
   '**/setupCheatSheet-print-inset.spec.ts',
   // MYK9-3775: the random draw from entry to saved result, so a draw, entry or wait-list change

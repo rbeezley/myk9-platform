@@ -90,7 +90,7 @@ describe('MYK9-631 AC4 — the orders chooser names dogs and classes, never an i
 
     // Positive control on the SAME collector: the row rendered, and it is
     // named the way MYK9-631 specifies.
-    expect(readableText()).toMatch(/Juni · Interior Advanced, Exterior Excellent · entered/);
+    expect(readableText()).toMatch(/Juni · Interior Advanced; Exterior Excellent · entered/);
     expect(readableText()).not.toMatch(ID_FRAGMENT);
   });
 

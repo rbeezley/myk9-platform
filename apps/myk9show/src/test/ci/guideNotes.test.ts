@@ -26,11 +26,17 @@ describe('customer guide notes', () => {
     expect(stripDraftNote(stripDraftNote(guide))).toContain('Show access is club-wide');
   });
 
-  it.each(ASKQ_GUIDES.map(guide => [guide.id, guide.content] as const))(
+  // One guide file can be published as more than one AskQ entry (the no-internet guide splits
+  // off its secretary sections), so the notes of a file are checked across all of its entries.
+  const publishedByFile = new Map<string, string>();
+  for (const { id, content } of ASKQ_GUIDES) {
+    const file = id === 'no-internet-secretary-guide' ? 'no-internet-guide' : id;
+    publishedByFile.set(file, `${publishedByFile.get(file) ?? ''}\n${content}`);
+  }
+
+  it.each([...publishedByFile])(
     '%s keeps every customer note in the published text',
-    (id, published) => {
-      // The secretary sections of the no-internet guide are a second entry over the same file.
-      const file = id.replace('no-internet-secretary-guide', 'no-internet-guide');
+    (file, published) => {
       const source = readFileSync(resolve(root, 'docs/user-guides', `${file}.md`), 'utf8');
       const notes = (source.match(/^> \*\*Note:\*\*.*$/gm) ?? []).filter(
         note => !note.includes('This is a QA-draft')

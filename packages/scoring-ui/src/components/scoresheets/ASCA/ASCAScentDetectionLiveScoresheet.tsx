@@ -63,6 +63,7 @@ export const ASCAScentDetectionLiveScoresheet: React.FC<LiveScoresheetProps> = (
     recordFinds: false,
     qualifiedRules: { faultLimit: faultLimitFor('ASCA_SCENT_DETECTION', classInfo.level) },
     excusedReasonRequired: true,
+    nqReasonRequired: true,
   });
 
   // Each area runs against its own max time, as on the AKC sheet (MYK9-1103).
@@ -159,6 +160,7 @@ export const ASCAScentDetectionLiveScoresheet: React.FC<LiveScoresheetProps> = (
             !scoring.qualifying ||
             scoring.disqualifyReasonMissing ||
             scoring.excusedReasonMissing ||
+            scoring.nqReasonMissing ||
             scoring.hasUnresolvedTime ||
             scoring.qualifiedBlocked,
           isSubmitting: scoring.isSubmitting,

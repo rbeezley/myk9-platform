@@ -56,6 +56,8 @@ export interface ScoresheetScoringConfig {
     | undefined;
   /** UKC and ASCA (MYK9-2008): an Excused saves only with a reason the judge chose. */
   excusedReasonRequired?: boolean;
+  /** Sheets with NQ reason buttons (MYK9-3838): an NQ saves only with one chosen. */
+  nqReasonRequired?: boolean;
 }
 
 export interface ValidationResult {
@@ -79,6 +81,8 @@ export interface ScoresheetScoringReturn {
   disqualifyReasonMissing: boolean;
   /** An Excused with no reason where the sheet requires one (UKC, ASCA). */
   excusedReasonMissing: boolean;
+  /** An NQ with no reason where the sheet requires one (scent work). */
+  nqReasonMissing: boolean;
   setNonQualifyingReason: (value: string) => void;
   faultCount: number;
   setFaultCount: (value: number) => void;
@@ -171,6 +175,7 @@ export function useScoresheetScoring(config: ScoresheetScoringConfig): Scoreshee
     qualifiedRules,
     timerKey,
     excusedReasonRequired = false,
+    nqReasonRequired = false,
   } = config;
 
   const [areas, setAreas] = useState<AreaScore[]>(() =>
@@ -192,6 +197,7 @@ export function useScoresheetScoring(config: ScoresheetScoringConfig): Scoreshee
   const disqualifyReasonMissing = qualifying === 'DQ' && !nonQualifyingReason.trim();
   const excusedReasonMissing =
     excusedReasonRequired && qualifying === 'EX' && !nonQualifyingReason.trim();
+  const nqReasonMissing = nqReasonRequired && qualifying === 'NQ' && !nonQualifyingReason.trim();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   // React state updates after the current event. A ref closes the gap where a
@@ -373,6 +379,10 @@ export function useScoresheetScoring(config: ScoresheetScoringConfig): Scoreshee
       errors.push('An excusal needs a reason');
     }
 
+    if (nqReasonMissing) {
+      errors.push('An NQ needs a reason');
+    }
+
     qualifiedTimeProblemList.forEach(problem => {
       if (problem) errors.push(problem);
     });
@@ -403,6 +413,7 @@ export function useScoresheetScoring(config: ScoresheetScoringConfig): Scoreshee
     qualifying,
     disqualifyReasonMissing,
     excusedReasonMissing,
+    nqReasonMissing,
     areas,
     rules.maxTimeSeconds,
     calculateTotalTime,
@@ -456,6 +467,7 @@ export function useScoresheetScoring(config: ScoresheetScoringConfig): Scoreshee
     nonQualifyingReason,
     disqualifyReasonMissing,
     excusedReasonMissing,
+    nqReasonMissing,
     applyMaxTimeNQ,
     setNonQualifyingReason,
     faultCount,

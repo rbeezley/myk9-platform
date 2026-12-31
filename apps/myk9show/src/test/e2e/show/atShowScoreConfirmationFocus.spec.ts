@@ -117,6 +117,7 @@ test.describe('Score Confirmation keyboard focus (MYK9-3613)', () => {
       await expect(saveButton(page)).toBeVisible({ timeout: 20_000 });
       if (result === 'Q') await fillEveryAreaTime(page);
       await page.getByTestId(`result-${result}`).click();
+      if (result === 'NQ') await page.getByRole('button', { name: 'Incorrect Call' }).click();
       await expect(saveButton(page)).toBeEnabled();
 
       const dialog = await openReadBack(page);

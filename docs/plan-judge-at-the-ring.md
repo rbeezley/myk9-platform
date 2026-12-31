@@ -75,7 +75,7 @@ Smaller wording, counting and dead-control fixes are in MYK9-2018.
 
 1. **A Qualified needs a time.** Refuse a Qualified with no time, and refuse a time over the limit. **A Qualified at exactly max time is allowed.** Owner: "if an exhibitor forgets to say finish they still Q but with max time. If there is a timer malfunction the exhibitor can choose to re-run or Q with max time."
 2. **UKC and ASCA fault limits: refuse the save and say why.** The app does not change the result by itself.
-3. **NQ and Excused reasons: keep the default and make it safe.**
+3. **NQ and Excused reasons: keep the default and make it safe.** (NQ default dropped 2026-12-30, MYK9-3838: no reason is chosen in advance.)
 4. **After Save, go back to the entry list by itself.** The app never suggests the next dog. Owner: "dogs often do not come in the ring in the run order because there are multiple rings going on at the same time. most judges judge whoever comes in the ring so trying to automate the next dog is fruitless."
 5. **A check-in change never holds or discards a score.** The score always wins and the judge is never asked.
 6. **One "Scores not sent" list on the judge's device, and the counts never lie.** The secretary seeing refusals on Show Desk is filed for after launch (MYK9-2017).
@@ -94,7 +94,7 @@ Smaller wording, counting and dead-control fixes are in MYK9-2018.
 
 ### Reasons (MYK9-2008)
 
-- "Incorrect Call" stays chosen in advance.
+- An NQ starts with no reason chosen, and waits for one before it saves (MYK9-3838, replacing the earlier "Incorrect Call" default).
 - A reason already set, by the timer or the judge, is never replaced unless she taps another.
 - The read-back shows the reason in large type.
 - UKC and ASCA get their own Excused reasons from their rulebooks.

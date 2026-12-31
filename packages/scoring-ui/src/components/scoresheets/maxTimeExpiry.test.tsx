@@ -190,12 +190,25 @@ describe.each(sheets)('$name: an NQ reason already set stays', ({ name, Sheet })
     expect([data.resultText, data.nonQualifyingReason]).toEqual(['NQ', otherReason]);
   });
 
-  it('a first tap on NQ starts with Incorrect Call', async () => {
+  // MYK9-3838: no reason is chosen for the judge, and an NQ waits for one.
+  it('a first tap on NQ chooses no reason and will not save until one is picked', async () => {
     const p = props();
     render(<Sheet {...p} />);
     fireEvent.click(screen.getByTestId('result-NQ'));
+    expect(screen.queryByRole('button', { pressed: true })).toBeNull();
+    expect(screen.getByTestId('submit-btn')).toBeDisabled();
+    pickOtherNq[name as keyof typeof pickOtherNq]();
     const data = await confirmedSubmit(p.onSubmit as ReturnType<typeof vi.fn>);
-    expect(data.nonQualifyingReason).toBe('Incorrect Call');
+    expect([data.resultText, data.nonQualifyingReason]).toEqual(['NQ', otherReason]);
+  });
+
+  it('the timer running out after a bare NQ tap records Max Time', async () => {
+    const p = props();
+    render(<Sheet {...p} />);
+    fireEvent.click(screen.getByTestId('result-NQ'));
+    act(() => timers.firstStopwatch!.onTimeExpired!('3:00.00'));
+    const data = await confirmedSubmit(p.onSubmit as ReturnType<typeof vi.fn>);
+    expect(data.nonQualifyingReason).toBe('Max Time');
   });
 });
 

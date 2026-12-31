@@ -183,6 +183,7 @@ test.describe('At-show multi-device offline conflict', () => {
 async function scoreOffline(device: Page, result: 'Q' | 'NQ') {
   if (result === 'Q') await fillEveryAreaTime(device);
   await device.getByTestId(`result-${result}`).click();
+  if (result === 'NQ') await device.getByRole('button', { name: 'Incorrect Call' }).click();
   await device.getByRole('button', { name: /^Save$/ }).click();
   await device.getByRole('button', { name: /Confirm & Submit/i }).click();
   await expect(device).toHaveURL(new RegExp(escapeRegExp(CLASS_PATH)), { timeout: 15_000 });

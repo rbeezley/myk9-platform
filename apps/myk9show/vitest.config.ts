@@ -134,6 +134,7 @@ export default defineConfig({
       '../../supabase/functions/_shared/fanoutCoverage.test.ts',
       '../../supabase/functions/_shared/fanoutErrors.test.ts',
       '../../supabase/functions/_shared/pushFanout.test.ts',
+      '../../supabase/functions/_shared/ringAlertFreshness.test.ts',
       // MYK9-2602: the push-endpoint allowlist, its one send choke point, and the sender wiring.
       '../../supabase/functions/_shared/pushEndpointAllowlist.test.ts',
       '../../supabase/functions/_shared/pushSend.test.ts',

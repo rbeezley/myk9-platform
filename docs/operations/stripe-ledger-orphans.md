@@ -27,6 +27,17 @@ here, which is why the row is recorded as detached for good rather than restored
 `20260915191700` (MYK9-527) is what stops a reseed making more of these silently; this one
 was a reviewed operator step, which is the only way new rows should ever arrive.
 
+### Read on 2026-12-31
+
+The query under "Pruning" now returns **one row, $64.20**: the 23 counted above are no longer
+there (not investigated here). The row is `cf499cee-9a34-41d4-aa5d-71e2ac78f3a5`
+(`pi_3Urr1VAIej2Q9UtX3jeQRnC8`,
+`cs_test_b04xbxp2KUfymBUUxtXO8qZ26LLLNZUPieFKVhonlS6xn6SEHa9b6GwiHn`, `succeeded`, test mode,
+created 2026-12-29). It pointed at show `dededede-…011` and checkout-created enrollment
+`757843c8-c6fc-4c6c-8c68-08f37e6d3ab2`. Both scope columns were nulled by hand on 2026-12-31,
+with Richard's approval, so a load rehearsal could reseed (MYK9-3608, where the deleted
+entries and enrollment are recorded).
+
 ## The decision: keep them
 
 They are **accepted and kept deliberately**, not scheduled for deletion.

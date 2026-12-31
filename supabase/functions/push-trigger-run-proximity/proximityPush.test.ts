@@ -2,6 +2,7 @@
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2.49.1';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { RING_ALERT_TTL_SECONDS } from '../_shared/ringAlertFreshness.ts';
 import { createProximityPushPort } from './proximityPush.ts';
 import type { ProximityRecipient } from './runProximity.ts';
 
@@ -56,6 +57,9 @@ describe('createProximityPushPort', () => {
 
     expect(reads).toEqual([['u1', 'u2']]);
     expect(webpush.sendNotification).toHaveBeenCalledTimes(3);
+    expect(webpush.sendNotification.mock.calls[0][2]).toMatchObject({
+      TTL: RING_ALERT_TTL_SECONDS,
+    });
     const [, body] = webpush.sendNotification.mock.calls[0];
     expect(JSON.parse(body)).toMatchObject({
       type: 'your_turn',

@@ -117,6 +117,23 @@ describe('sendWebPushBatch', () => {
     expect(result).toEqual({ sent: 3, failed: 0, expired: 0, skipped: 0, truncated: 0 });
   });
 
+  // MYK9-3856: a ring alert the push service cannot deliver soon is not worth delivering later.
+  it('passes a TTL to the push service only when the caller sets one', async () => {
+    const { client } = fakeSupabase();
+    const webpush = { sendNotification: vi.fn().mockResolvedValue({}) };
+    vi.spyOn(console, 'log').mockImplementation(() => undefined);
+
+    await sendWebPushBatch(webpush, client, [sub('u1', 'phone')], 'p', {
+      label: 't',
+      ttlSeconds: 300,
+    });
+
+    expect(webpush.sendNotification).toHaveBeenCalledWith(expect.anything(), 'p', {
+      timeout: PUSH_SEND_TIMEOUT_MS,
+      TTL: 300,
+    });
+  });
+
   it('makes no request to a non-push host, counts it failed, keeps the row and logs the host only', async () => {
     const { client, deletes } = fakeSupabase();
     const webpush = { sendNotification: vi.fn().mockResolvedValue({}) };

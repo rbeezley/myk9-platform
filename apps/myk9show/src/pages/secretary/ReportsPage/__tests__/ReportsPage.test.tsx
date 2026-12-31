@@ -257,6 +257,13 @@ function resetMockState() {
   toastSpy.called.mockClear();
 }
 
+// For the loops that mount a report twelve times or so. A role query over the
+// whole page checks all ~90 buttons (about 250ms a call), which timed them out
+// on CI; inside the controls bar it checks only a few.
+function reportControls() {
+  return within(screen.getByLabelText('Report controls'));
+}
+
 describe('ReportsPage', () => {
   beforeEach(() => {
     resetMockState();
@@ -797,7 +804,9 @@ describe('ReportsPage', () => {
         initialRoute: `/shows/show-1/reports?report=${staticReport.reportId}&trialId=trial-1`,
       });
 
-      expect(await screen.findByRole('button', { name: staticReport.label })).toBeEnabled();
+      expect(
+        await reportControls().findByRole('button', { name: staticReport.label })
+      ).toBeEnabled();
       unmount();
     }
 
@@ -811,7 +820,7 @@ describe('ReportsPage', () => {
       // Print is hidden for download-only registry forms, so it cannot be
       // the settle point here. The preview always mounts.
       await screen.findByTestId('report-preview');
-      expect(screen.queryByRole('button', { name: staticReport.label })).toBeNull();
+      expect(reportControls().queryByRole('button', { name: staticReport.label })).toBeNull();
       unmount();
     }
   });
@@ -851,7 +860,7 @@ describe('ReportsPage', () => {
         initialRoute: `/shows/show-1/reports?report=${ascaReport.reportId}&trialId=trial-1`,
       });
 
-      expect(await screen.findByRole('button', { name: ascaReport.label })).toBeEnabled();
+      expect(await reportControls().findByRole('button', { name: ascaReport.label })).toBeEnabled();
       unmount();
     }
 
@@ -865,7 +874,7 @@ describe('ReportsPage', () => {
       // Print is hidden for download-only registry forms, so it cannot be
       // the settle point here. The preview always mounts.
       await screen.findByTestId('report-preview');
-      expect(screen.queryByRole('button', { name: ascaReport.label })).toBeNull();
+      expect(reportControls().queryByRole('button', { name: ascaReport.label })).toBeNull();
       unmount();
     }
   });
@@ -1099,8 +1108,9 @@ describe('ReportsPage one-trial forms (MYK9-3808)', () => {
     expect(trial()).toHaveTextContent('Trial 1');
     expect(await download()).toBeEnabled();
     await userEvent.click(trial());
+    // The list opens after the click resolves, so wait for it before counting.
+    expect(await screen.findAllByRole('option')).toHaveLength(1);
     expect(screen.queryByRole('option', { name: 'All Trials' })).toBeNull();
-    expect(screen.getAllByRole('option')).toHaveLength(1);
   });
 
   it('asks for a trial when several fit, and offers no All Trials', async () => {
@@ -1111,8 +1121,9 @@ describe('ReportsPage one-trial forms (MYK9-3808)', () => {
     expect(trial()).toHaveTextContent('Pick a trial');
     expect(await download()).toBeDisabled();
     await userEvent.click(trial());
+    // The list opens after the click resolves, so wait for it before counting.
+    expect(await screen.findAllByRole('option')).toHaveLength(2);
     expect(screen.queryByRole('option', { name: 'All Trials' })).toBeNull();
-    expect(screen.getAllByRole('option')).toHaveLength(2);
   });
 
   it('does not leave a whole-show report limited to the trial picked for a form', async () => {

@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo } from 'react';
 import { useParams, useNavigate, useSearchParams, useMatch, useLocation } from 'react-router-dom';
 import { readEntryDogId, withEntryDogContext } from '@/features/registration/entryDogContext';
-import { handoffEntryAnswer, ManagerEntryHandoff } from './ShowDetailsPage.entryHandoff';
+import { ManagerEnterDogButton } from './ShowDetailsPage.enterDogButton';
 import { type PrimaryTabDef } from '@/components/common/PrimaryTabs';
 import { useUrlTab } from '@/hooks/useUrlTab';
 import { useEnsureShowLoaded } from '@/hooks/useEnsureShowLoaded';
@@ -110,7 +110,6 @@ const ShowDetailsPage: React.FC = () => {
     isOffline: fastOffline,
     refetch: refetchShow,
     isFromCache,
-    isRefreshing,
     refreshFailed,
   } = useFastShowDetails(id);
 
@@ -637,17 +636,14 @@ const ShowDetailsPage: React.FC = () => {
       {notManagerNotice}
       {paymentLinkNotice}
       {audience === 'management' ? (
-        <ManagerEntryHandoff
-          showId={actualCurrentShow.id}
-          entryDogId={entryDogId}
-          canEnter={handoffEntryAnswer({
-            managementPage: !!activeManagementSection,
-            showPending: isRefreshing,
-            draft: actualCurrentShow.status === 'draft',
-            canEnter: entryStatus.canEnter,
-            entriesPending: entryDataState === 'loading' || exhibitorEntryDataState === 'loading',
-          })}
-        >
+        <>
+          {!activeManagementSection && (
+            <ManagerEnterDogButton
+              showId={actualCurrentShow.id}
+              entryDogId={entryDogId}
+              canEnter={actualCurrentShow.status !== 'draft' && entryStatus.canEnter}
+            />
+          )}
           <ShowManagementShell
             heroViewer={heroViewerFromUser(user)}
             show={actualCurrentShow}
@@ -660,7 +656,7 @@ const ShowDetailsPage: React.FC = () => {
             entryDataState={entryDataState}
             onRetryEntryData={() => void refetchSecretaryEntries()}
           />
-        </ManagerEntryHandoff>
+        </>
       ) : (
         <ShowExhibitorView
           heroViewer={heroViewerFromUser(user)}

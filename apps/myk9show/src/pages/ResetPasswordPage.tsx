@@ -14,6 +14,7 @@ import {
   type VerifiedLink,
 } from '@/features/auth/verifiedPassword';
 import { useAuthContext } from '@/hooks/useAuthContext';
+import { readPersistedAccessToken } from '@/services/database/persistedAuthUserId';
 import { logger } from '@/services/LoggingService';
 import { ensureError } from '@myk9/core';
 import { FieldError, fieldErrorControlProps, useSubmitFieldErrors } from '@/components/forms';
@@ -39,6 +40,16 @@ async function verifiedToken(verifiedSessionId: string | undefined) {
   const { data } = await supabase.auth.getSession();
   const token = data.session?.access_token;
   return token !== undefined && isLinkSession(token, verifiedSessionId) ? token : null;
+}
+
+/**
+ * Whether this device still holds that sign-in. Offline past the token's expiry, auth-js
+ * answers null while the sign-in stays stored and usable, so read the stored one too.
+ */
+async function holdsLinkSession(verifiedSessionId: string | undefined) {
+  const { data } = await supabase.auth.getSession();
+  const token = data.session?.access_token ?? readPersistedAccessToken();
+  return isLinkSession(token, verifiedSessionId);
 }
 
 interface ResetPasswordPageProps {
@@ -84,8 +95,8 @@ const ResetPasswordPage = ({ newAccount = false }: ResetPasswordPageProps) => {
   // The reload lands here without link state, which reads "Link Expired".
   useEffect(() => {
     if (!ranOut || saved.current) return;
-    verifiedToken(verifiedSessionId)
-      .then(found => (found === null ? undefined : signOut(pathname, { thisDeviceOnly: true })))
+    holdsLinkSession(verifiedSessionId)
+      .then(held => (held ? signOut(pathname, { thisDeviceOnly: true }) : undefined))
       .catch(error =>
         logger.error('Sign-out after an expired link failed', 'auth', {}, ensureError(error))
       );
@@ -219,6 +230,8 @@ const ResetPasswordPage = ({ newAccount = false }: ResetPasswordPageProps) => {
       else {
         setOtherAccount(data.session !== null && !stillHers);
         setSuccess(true);
+        // Forget the link: a reload or Back must not time out a sign-in that finished.
+        navigate(pathname, { replace: true, state: null });
       }
     } catch (err) {
       // The server's own "too long ago": retrying cannot satisfy it, only a new link can.

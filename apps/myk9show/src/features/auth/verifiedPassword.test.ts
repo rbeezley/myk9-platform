@@ -18,6 +18,8 @@ describe('setVerifiedPassword', () => {
         method: 'PUT',
         headers: expect.objectContaining({ Authorization: 'Bearer verified-token' }),
         body: JSON.stringify({ password: 'a-long-password' }),
+        // A save that never answers would hold off the sign-out at the end of the window.
+        signal: expect.any(AbortSignal),
       })
     );
   });

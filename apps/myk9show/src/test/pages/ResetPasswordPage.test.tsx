@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { testJwt } from '@/features/step-up/stepUpTestTokens';
 import ResetPasswordPage from '@/pages/ResetPasswordPage';
+import { deriveDefaultAuthStorageKey } from '@/services/database/persistedAuthUserId';
 
 const mockSetPassword = vi.fn();
 const mockGetSession = vi.fn();
@@ -134,12 +135,42 @@ describe('ResetPasswordPage', () => {
     await expectSignedOut();
   });
 
+  // Woken offline past the token's expiry, auth-js answers null but keeps the sign-in stored.
+  describe('when only the stored sign-in can be read', () => {
+    const storageKey = deriveDefaultAuthStorageKey(import.meta.env.VITE_SUPABASE_URL || '');
+    const ranOut = () => linkState('s-u1', Date.now() - 16 * 60_000);
+    beforeEach(() => {
+      mockGetSession.mockResolvedValue({ data: { session: null } });
+    });
+    afterEach(() => {
+      window.localStorage.removeItem(storageKey);
+    });
+    const store = (token: string) =>
+      window.localStorage.setItem(storageKey, JSON.stringify({ access_token: token }));
+
+    it('still signs the link sign-in out', async () => {
+      store(u1Token);
+      resetPage(ranOut());
+      await expectExpired('Request new reset link');
+      await expectSignedOut();
+    });
+
+    it('leaves a different stored sign-in alone', async () => {
+      store(tokenOf('u2'));
+      resetPage(ranOut());
+      await expectExpired('Request new reset link');
+      expect(mockSignOut).not.toHaveBeenCalled();
+    });
+  });
+
   it('saves with the verified account token and says so', async () => {
     resetPage();
     await fillAndUpdate();
 
     expect(mockSetPassword).toHaveBeenCalledWith(u1Token, 'newpassword123');
     expect(await screen.findByText('Password Updated')).toBeVisible();
+    // A reload or Back must not find the link again and time out a finished sign-in.
+    expect(mockNavigate).toHaveBeenCalledWith('/reset-password', { replace: true, state: null });
   });
 
   // Two people on one computer: whoever uses the first one's form must not change it.
@@ -399,7 +430,8 @@ describe('ResetPasswordPage', () => {
 
       expect(await screen.findByText(/a different account is now signed in/i)).toBeVisible();
       expect(mockSetPassword).toHaveBeenCalledWith(u1Token, 'a-long-password');
-      expect(mockNavigate).not.toHaveBeenCalled();
+      // Only the link state is dropped; she is not sent on into the app.
+      expect(mockNavigate.mock.calls).toEqual([['/set-password', { replace: true, state: null }]]);
     });
 
     it('keeps the password rules on screen and lets her read back what she typed', async () => {

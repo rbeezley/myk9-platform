@@ -355,7 +355,7 @@ describe('a dog the viewer only handles, on someone else’s form (MYK9-3865)', 
       onlineShowBalances: [],
     });
     expect(show).toMatchObject({ kind: 'settled', amountCents: 0, paymentHref: null });
-    expect(describeOrderReceiptMoney(entries[0])).not.toMatch(/^Paid|\$/);
+    expect(describeOrderReceiptMoney(entries[0])).toBe('Nothing due now');
   });
 
   it('follows a move-up of that dog', async () => {

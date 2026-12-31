@@ -17,8 +17,8 @@ import {
  * server's version by itself.
  *
  * Cadence relied on: the provider's back-online handler (ReplicationSyncProvider, "Back online -
- * triggering sync"), which starts a full sync pass as soon as the browser reports the network is
- * back. The test only calls `context.setOffline(false)`, which is the browser's own `online`
+ * triggering sync"), which starts a full sync pass and then the open show's scoped entries and
+ * classes pass once the browser reports the network is back (MYK9-3841). The test only calls `context.setOffline(false)`, which is the browser's own `online`
  * event; it never dispatches `online` or `visibilitychange`, which would start the pass itself.
  * The wait is that handler's immediate start, a 60 s margin for the pass to finish and, as the
  * outer bound, the 60 s offline fallback poll (the poll is not what this proves).

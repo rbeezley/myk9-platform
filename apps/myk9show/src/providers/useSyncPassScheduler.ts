@@ -6,6 +6,26 @@ import { getMountedShowTargets } from './showScopeTargets';
 import { nextPollDelayMs, onCadenceChange } from './syncCadence';
 import { queueTarget } from './scopedReadLedger';
 
+type TriggerSyncRef = MutableRefObject<
+  ((targets?: UploadSyncTarget[]) => Promise<void>) | undefined
+>;
+
+/**
+ * One untargeted pass, then the scoped entries and classes of each show a surface has mounted
+ * (MYK9-1923): the untargeted pass has no show scope, so it never refreshes them itself. The
+ * scoped request rides the same trigger, so while the full pass is in flight the provider
+ * coalesces it and runs it right after.
+ */
+export function runPassWithMountedShows(triggerSyncRef: TriggerSyncRef): void {
+  void triggerSyncRef.current?.();
+  void getMountedShowTargets()
+    .then(targets => {
+      if (targets.length) return triggerSyncRef.current?.(targets);
+      return undefined;
+    })
+    .catch(error => logger.warn('Mounted show sync failed', 'replication', { error }));
+}
+
 /**
  * Wires the triggers that start an UNTARGETED full sync pass: the background
  * poll, the tab becoming visible, and `replication:sync-requested`.
@@ -19,27 +39,11 @@ import { queueTarget } from './scopedReadLedger';
  * visibility catch-up). Explicit and scoped passes neither read nor write the
  * scheduler's clock; an explicit full pass already in flight is coalesced by the
  * provider's own in-flight guard.
- *
- * Every untargeted pass also syncs the scoped entries and classes of each show a
- * surface has mounted (MYK9-1923): the pass itself runs with no show scope, so it
- * would never refresh them. The scoped request rides the same trigger, so while
- * the full pass is in flight the provider coalesces it and runs it right after.
  */
-export function useSyncPassScheduler(
-  autoSync: boolean,
-  triggerSyncRef: MutableRefObject<((targets?: UploadSyncTarget[]) => Promise<void>) | undefined>
-): void {
+export function useSyncPassScheduler(autoSync: boolean, triggerSyncRef: TriggerSyncRef): void {
   useEffect(() => {
     const scheduler = createSyncPassScheduler({
-      run: () => {
-        void triggerSyncRef.current?.();
-        void getMountedShowTargets()
-          .then(targets => {
-            if (targets.length) return triggerSyncRef.current?.(targets);
-            return undefined;
-          })
-          .catch(error => logger.warn('Mounted show sync failed', 'replication', { error }));
-      },
+      run: () => runPassWithMountedShows(triggerSyncRef),
       canRun: () => document.visibilityState !== 'hidden',
     });
     // Keeps data fresh and recovers from any failed startup sync. A re-armed

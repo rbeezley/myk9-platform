@@ -210,6 +210,7 @@ export function MonogramLandingPage({
         entryWindow={data.entryWindow}
         timezone={data.timezone}
         canEnterOnline={canEnterOnline}
+        heroCtaScrolledAway={enterScrolledAway}
       />
     </div>
   );

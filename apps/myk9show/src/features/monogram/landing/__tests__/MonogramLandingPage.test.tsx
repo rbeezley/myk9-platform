@@ -13,8 +13,9 @@
  * `main`, green (1 desktop / 2 mobile) after.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import { render } from '@/test/utils/testUtils';
+import { scrollHeroEnterAway } from '@/test/utils/scrollHeroEnterAway';
 import { MonogramLandingPage } from '../MonogramLandingPage';
 import type { MonogramLandingData } from '../types';
 
@@ -81,6 +82,10 @@ function mockViewport(matches: boolean) {
 
 describe('MonogramLandingPage — entry CTA count (MYK9-565)', () => {
   afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  afterEach(() => {
     mockViewport(false);
   });
 
@@ -99,7 +104,7 @@ describe('MonogramLandingPage — entry CTA count (MYK9-565)', () => {
     expect(screen.getAllByRole('link', { name: /enter this show/i })).toHaveLength(1);
   });
 
-  it('renders exactly two entry CTAs (header + sticky bar) at 375px', () => {
+  it('offers only the hero button at the top of a 375px page (MYK9-3869)', () => {
     mockViewport(true);
     render(
       <MonogramLandingPage
@@ -111,11 +116,12 @@ describe('MonogramLandingPage — entry CTA count (MYK9-565)', () => {
       />
     );
 
-    expect(screen.getAllByRole('link', { name: /enter this show/i })).toHaveLength(2);
+    expect(screen.getAllByRole('link', { name: /enter this show/i })).toHaveLength(1);
   });
 
-  it('uses identical copy for the header and mobile sticky CTAs', () => {
+  it('adds the bottom bar, same name and href, once the hero button scrolls away', () => {
     mockViewport(true);
+    scrollHeroEnterAway('.mg-hero__enter');
     render(
       <MonogramLandingPage
         show={{ id: 'show-1', name: baseData.showName } as never}
@@ -126,12 +132,9 @@ describe('MonogramLandingPage — entry CTA count (MYK9-565)', () => {
       />
     );
 
-    const links = screen.getAllByRole('link', { name: /enter this show/i });
-    const labels = links.map(link => link.textContent?.trim());
-    expect(new Set(labels).size).toBe(1);
-    for (const link of links) {
-      expect(link).toHaveAttribute('href', '/shows/show-1/register');
-    }
+    const bar = screen.getByRole('region', { name: /enter this show/i });
+    const link = within(bar).getByRole('link', { name: /enter this show/i });
+    expect(link).toHaveAttribute('href', '/shows/show-1/register');
   });
 });
 

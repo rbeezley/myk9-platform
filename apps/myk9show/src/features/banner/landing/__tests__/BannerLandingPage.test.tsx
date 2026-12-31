@@ -10,8 +10,9 @@
  * position).
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import { render } from '@/test/utils/testUtils';
+import { scrollHeroEnterAway } from '@/test/utils/scrollHeroEnterAway';
 import { BannerLandingPage } from '../BannerLandingPage';
 import { deriveBannerBrandColors } from '../../hooks/useBannerBrandColor';
 import { bannerColors } from '../../tokens';
@@ -71,6 +72,10 @@ vi.mock('../useBannerLandingData', () => ({
 
 describe('BannerLandingPage — entry CTA count (MYK9-633)', () => {
   afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  afterEach(() => {
     mockViewportWidth(1280);
   });
 
@@ -89,7 +94,7 @@ describe('BannerLandingPage — entry CTA count (MYK9-633)', () => {
     expect(screen.getAllByRole('link', { name: /enter this show/i })).toHaveLength(1);
   });
 
-  it('renders exactly two entry CTAs (header + sticky bar) at 375px', () => {
+  it('offers only the hero button at the top of a 375px page (MYK9-3869)', () => {
     mockViewportWidth(375);
     render(
       <BannerLandingPage
@@ -101,11 +106,12 @@ describe('BannerLandingPage — entry CTA count (MYK9-633)', () => {
       />
     );
 
-    expect(screen.getAllByRole('link', { name: /enter this show/i })).toHaveLength(2);
+    expect(screen.getAllByRole('link', { name: /enter this show/i })).toHaveLength(1);
   });
 
-  it('uses identical copy and href for the header and mobile sticky CTAs', () => {
+  it('adds the bottom bar, same name and href, once the hero button scrolls away', () => {
     mockViewportWidth(375);
+    scrollHeroEnterAway('.bn-mast__enter');
     render(
       <BannerLandingPage
         show={{ id: 'show-1', name: baseData.showName } as never}
@@ -116,11 +122,9 @@ describe('BannerLandingPage — entry CTA count (MYK9-633)', () => {
       />
     );
 
-    const links = screen.getAllByRole('link', { name: /enter this show/i });
-    expect(links).toHaveLength(2);
-    for (const link of links) {
-      expect(link).toHaveAttribute('href', baseData.entryWizardUrl);
-    }
+    const bar = screen.getByRole('region', { name: /enter this show/i });
+    const link = within(bar).getByRole('link', { name: /enter this show/i });
+    expect(link).toHaveAttribute('href', baseData.entryWizardUrl);
   });
 });
 

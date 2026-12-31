@@ -218,6 +218,7 @@ export function GazetteLandingPage({
       <StickyEntryCtaBar
         entryWizardUrl={data.entryWizardUrl}
         canShowEntryCta={canEnterOnline}
+        heroCtaScrolledAway={enterScrolledAway}
         label="Enter This Show"
         surface={{
           background: 'var(--gz-deep)',

@@ -229,6 +229,7 @@ export function BannerLandingPage({
       <StickyEntryCtaBar
         entryWizardUrl={data.entryWizardUrl}
         canShowEntryCta={canEnterOnline}
+        heroCtaScrolledAway={enterScrolledAway}
         surface={{
           background: bannerColors.ink,
           buttonBackground: bannerColors.paper,

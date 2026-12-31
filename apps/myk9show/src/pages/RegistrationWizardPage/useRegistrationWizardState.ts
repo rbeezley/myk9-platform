@@ -90,6 +90,8 @@ import { useEntryWindowTimezone } from '@/hooks/useEntryWindowTimezone';
 import { useClassAvailability } from '@/hooks/useClassAvailability';
 import { useOrganizationAgreement } from '@/hooks/queries/useOrganizationAgreement';
 import { getRegistrationCapacityState, isStaffWaitlistOnly } from './registrationCapacity';
+import { useOwnEntryCrowding } from './useOwnEntryCrowding';
+import { crowdedLineNotices } from './ownEntryCrowding';
 import { useShowEntryMethod } from '@/features/registration/useShowEntryMethod';
 import { useDrawPeriodGate } from '@/features/registration/useDrawPeriodGate';
 
@@ -466,10 +468,16 @@ export function useRegistrationWizardState() {
       getRegistrationCapacityState(classSelections, availabilityClasses, selectedDogIds, drawEntry),
     [classSelections, availabilityClasses, selectedDogIds, drawEntry]
   );
+  // MYK9-3891: lines of this entry that its other lines crowd out, read before Submit.
+  const ownEntryCrowding = useOwnEntryCrowding(showId, classSelections, selectedDogIds, {
+    enabled: capacityCheckEnabled && !drawEntry,
+    onPaymentStep: currentStepId === 'payment',
+    refetchClassAvailability,
+  });
   const { capacityReady, capacityUnavailable } = resolveRegistrationCapacityGate({
     enabled: capacityCheckEnabled,
-    isLoading: capacityLoading,
-    error: capacityError,
+    isLoading: capacityLoading || ownEntryCrowding.isLoading,
+    error: capacityError ?? ownEntryCrowding.error,
     unknownClassCount: registrationCapacity.unknownClassIds.size,
   });
 
@@ -639,7 +647,8 @@ export function useRegistrationWizardState() {
           : capacityReady
             ? registrationCapacity.waitlistClassIds
             : new Set(),
-        juniorHandlerDogIds
+        juniorHandlerDogIds,
+        capacityReady && !drawEntry ? ownEntryCrowding.waitlistLineKeys : undefined
       ),
     [
       drawEntry,
@@ -653,6 +662,7 @@ export function useRegistrationWizardState() {
       capacityReady,
       registrationCapacity.waitlistClassIds,
       juniorHandlerDogIds,
+      ownEntryCrowding.waitlistLineKeys,
     ]
   );
   const liveTotalFees = liveFeeCalculation.total;
@@ -798,7 +808,7 @@ export function useRegistrationWizardState() {
     capacityReady,
     entryWindowTimezoneReady,
     entryWindowTimezoneUnavailable,
-    blockedClassCount: registrationCapacity.blockedClassIds.size,
+    blockedClassCount: registrationCapacity.blockedClassIds.size + ownEntryCrowding.blockedCount,
     capacityUnavailable,
     waiversBlockedReason: clubWaivers.blockedReason,
   });
@@ -951,9 +961,12 @@ export function useRegistrationWizardState() {
     capacityReady,
     capacityError: exposedCapacityError,
     capacityUnavailable,
-    refetchClassAvailability,
+    refetchClassAvailability: ownEntryCrowding.refetchAll,
     waitlistClassIds: registrationCapacity.waitlistClassIds,
     blockedClassIds: registrationCapacity.blockedClassIds,
+    ownEntryCrowdingNotices: capacityReady
+      ? crowdedLineNotices(ownEntryCrowding.lines, dogs, classes)
+      : [],
     // MYK9-2673: an exhibitor's classes are all full; MYK9-3666: staff chose the waitlist for all.
     waitlistOnly:
       currentWorkflowMode === 'exhibitor'

@@ -26,7 +26,11 @@ import type {
   WaitlistEntryResult,
   CheckoutResult,
 } from './cartStore.types';
-import { HANDLER_UNAVAILABLE_HINT, WAIVER_REQUIRED_HINT } from './cartStore.types';
+import {
+  HANDLER_UNAVAILABLE_HINT,
+  WAITLIST_SPOT_OPENED_HINT,
+  WAIVER_REQUIRED_HINT,
+} from './cartStore.types';
 
 import {
   CART_EXPIRATION_MINUTES,
@@ -852,7 +856,8 @@ export const useCartStore = create<CartState>()(
         // Checkout routing overflow cart items to waitlist RPC
         checkoutWithWaitlist: async (
           exhibitorId: string,
-          waitlistCartItemIds: Set<string>
+          waitlistCartItemIds: Set<string>,
+          lines?: readonly CartItemWithDetails[]
         ): Promise<CheckoutResult | null> => {
           const guard = captureCartWriteGuard();
           const write = guardedSet<CartState>(set, guard);
@@ -867,7 +872,7 @@ export const useCartStore = create<CartState>()(
           const savedItemIds: string[] = [];
 
           try {
-            for (const item of cart.items) {
+            for (const item of lines ?? cart.items) {
               if (!item.class_id || !item.dog_id) continue;
 
               if (waitlistCartItemIds.has(item.id)) {
@@ -909,6 +914,15 @@ export const useCartStore = create<CartState>()(
                     confirmed,
                     waitlisted,
                     waiverRequired: { message: rpcError.message, savedItemIds },
+                  };
+                }
+
+                if (rpcError?.hint === WAITLIST_SPOT_OPENED_HINT) {
+                  // MYK9-3891: the class has room after all; nothing was filed for this line.
+                  return {
+                    confirmed,
+                    waitlisted,
+                    spotOpened: { itemId: item.id, savedItemIds },
                   };
                 }
 

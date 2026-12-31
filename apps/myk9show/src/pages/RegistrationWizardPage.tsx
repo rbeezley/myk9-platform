@@ -109,6 +109,7 @@ function RegistrationWizardContent({ onStartAnother }: { onStartAnother: () => v
     waitlistClassIds,
     noEntryFeeClassIds,
     blockedClassIds,
+    ownEntryCrowdingNotices,
     waitlistOnly,
     drawEntry,
     drawFiled,
@@ -454,6 +455,7 @@ function RegistrationWizardContent({ onStartAnother }: { onStartAnother: () => v
                 onRetryAvailability={refetchClassAvailability}
                 waitlistClassIds={waitlistClassIds}
                 blockedClassIds={blockedClassIds}
+                ownEntryCrowdingNotices={ownEntryCrowdingNotices}
                 waitlistOnly={waitlistOnly || drawEntry}
                 drawEntry={drawEntry}
                 armbandAssignments={armbandAssignments}

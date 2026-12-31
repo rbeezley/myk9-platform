@@ -263,7 +263,11 @@ describe('CartPage split checkout wiring', () => {
     await user.click(screen.getByRole('button', { name: 'Checkout' }));
 
     await waitFor(() =>
-      expect(checkoutWithWaitlistMock).toHaveBeenCalledWith('exhibitor-1', new Set(['item-full']))
+      expect(checkoutWithWaitlistMock).toHaveBeenCalledWith(
+        'exhibitor-1',
+        new Set(['item-full']),
+        expect.any(Array)
+      )
     );
     await waitFor(() => expect(removeItemMock).toHaveBeenCalledWith('item-full'));
     await waitFor(() =>
@@ -326,7 +330,11 @@ describe('CartPage split checkout wiring', () => {
     await user.click(screen.getByRole('button', { name: 'Checkout' }));
 
     await waitFor(() =>
-      expect(checkoutWithWaitlistMock).toHaveBeenCalledWith('exhibitor-1', new Set(['item-full']))
+      expect(checkoutWithWaitlistMock).toHaveBeenCalledWith(
+        'exhibitor-1',
+        new Set(['item-full']),
+        expect.any(Array)
+      )
     );
     expect(createEntryCheckoutSessionMock).not.toHaveBeenCalled();
     const storedSummary = JSON.parse(
@@ -507,15 +515,113 @@ describe('CartPage split checkout wiring', () => {
     await user.click(screen.getByRole('button', { name: 'Checkout' }));
 
     await waitFor(() =>
-      expect(checkoutWithWaitlistMock).toHaveBeenCalledWith('exhibitor-1', new Set(['item-full']))
+      expect(checkoutWithWaitlistMock).toHaveBeenCalledWith(
+        'exhibitor-1',
+        new Set(['item-full']),
+        expect.any(Array)
+      )
     );
     expect(setErrorMock).not.toHaveBeenCalledWith(expect.stringContaining('Remove it'));
   });
 
-  // MYK9-3355: the last spot goes to the earlier line; the later one is crowded out by this cart,
-  // not by a full day, so it is blocked (a wait-list request would be refused while the spot is
-  // still open, MYK9-2685) and checkout waits until it is removed.
-  it('spends remaining judge-day capacity on earlier cart items, then blocks the line crowded out', async () => {
+  // MYK9-3891 (owner, "Show it before they pay"): the last spot goes to the earlier line, and the
+  // later one, crowded out by this cart of a class with a wait list, is a wait-list request. It is
+  // filed only after Pay holds the earlier line's spot (before that the server still sees room,
+  // MYK9-2685), and before the redirect to Stripe.
+  it('spends the last judge-day spot on the earlier line, then files the later one after the hold', async () => {
+    judgeDayCapacityState.judgeDays = [
+      {
+        judgeId: 'judge-1',
+        judgeName: 'Judge Judy',
+        showDate: '2026-09-01',
+        capacity: 10,
+        confirmedCount: 9,
+        waitlistCount: 1,
+        mailInReserved: 0,
+        availableSpots: 1,
+        classIds: ['class-open', 'class-full'],
+        classNames: ['Open Class', 'Full Class'],
+      },
+    ];
+    const order: string[] = [];
+    checkoutWithWaitlistMock.mockImplementation(async (_id: string, ids: Set<string>) => {
+      order.push(ids.size === 0 ? 'file-none' : `file-${[...ids].join(',')}`);
+      return ids.has('item-full')
+        ? { confirmed: [], waitlisted: [{ id: 'wait-9', position: 1, className: 'Full Class' }] }
+        : { confirmed: ['class-open'], waitlisted: [] };
+    });
+    createEntryCheckoutSessionMock.mockImplementation(
+      async (_cartId: string, options: { beforeRedirect?: () => Promise<boolean> }) => {
+        order.push('hold');
+        return options.beforeRedirect ? options.beforeRedirect() : true;
+      }
+    );
+
+    const { user } = render(<CartPage />, { initialRoute: '/cart' });
+
+    await user.click(screen.getByRole('button', { name: 'Checkout' }));
+
+    await waitFor(() => expect(order).toEqual(['file-none', 'hold', 'file-item-full']));
+    expect(removeItemMock).toHaveBeenCalledWith('item-full');
+    expect(createEntryCheckoutSessionMock).toHaveBeenCalledWith(
+      'cart-1',
+      expect.objectContaining({
+        expectedItemIds: ['item-open'],
+        splitCheckoutId: expect.any(String),
+      })
+    );
+    expect(checkoutWithWaitlistMock).toHaveBeenLastCalledWith(
+      'exhibitor-1',
+      new Set(['item-full']),
+      [expect.objectContaining({ id: 'item-full' })]
+    );
+    expect(setErrorMock).not.toHaveBeenCalledWith(expect.any(String));
+    expect(
+      JSON.parse(sessionStorage.getItem(STORAGE_KEYS.CART_SPLIT_CHECKOUT) ?? '{}')
+    ).toMatchObject({
+      confirmedEntryCount: 1,
+      waitlistEntries: [{ id: 'wait-9', className: 'Full Class' }],
+    });
+  });
+
+  it("stops before Stripe when the later line's wait-list request is not saved", async () => {
+    judgeDayCapacityState.judgeDays = [
+      {
+        judgeId: 'judge-1',
+        judgeName: 'Judge Judy',
+        showDate: '2026-09-01',
+        capacity: 10,
+        confirmedCount: 9,
+        waitlistCount: 1,
+        mailInReserved: 0,
+        availableSpots: 1,
+        classIds: ['class-open', 'class-full'],
+        classNames: ['Open Class', 'Full Class'],
+      },
+    ];
+    checkoutWithWaitlistMock.mockImplementation(async (_id: string, ids: Set<string>) =>
+      ids.has('item-full')
+        ? { confirmed: [], waitlisted: [], spotOpened: { itemId: 'item-full', savedItemIds: [] } }
+        : { confirmed: ['class-open'], waitlisted: [] }
+    );
+    createEntryCheckoutSessionMock.mockImplementation(
+      async (_cartId: string, options: { beforeRedirect?: () => Promise<boolean> }) =>
+        options.beforeRedirect ? options.beforeRedirect() : true
+    );
+
+    const { user } = render(<CartPage />, { initialRoute: '/cart' });
+
+    await user.click(screen.getByRole('button', { name: 'Checkout' }));
+
+    await waitFor(() =>
+      expect(setErrorMock).toHaveBeenCalledWith(
+        "Good news: a spot opened in Full Class, so your dog's entry is no longer a waitlist request. Payment did not start and nothing was charged. Check the total, then pay again."
+      )
+    );
+  });
+
+  it('blocks the line crowded out of a class that takes no wait list', async () => {
+    judgeDayCapacityState.waitlistClassIds = ['class-open'];
     judgeDayCapacityState.judgeDays = [
       {
         judgeId: 'judge-1',
@@ -569,7 +675,11 @@ describe('CartPage split checkout wiring', () => {
     await user.click(screen.getByRole('button', { name: 'Checkout' }));
 
     await waitFor(() =>
-      expect(checkoutWithWaitlistMock).toHaveBeenCalledWith('exhibitor-1', new Set())
+      expect(checkoutWithWaitlistMock).toHaveBeenCalledWith(
+        'exhibitor-1',
+        new Set(),
+        expect.any(Array)
+      )
     );
     expect(createEntryCheckoutSessionMock).toHaveBeenCalledWith('cart-1', {
       showId: 'show-1',

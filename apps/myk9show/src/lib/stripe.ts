@@ -147,8 +147,13 @@ export async function createEntryCheckoutSession(
      * (409, cart changed) when the cart's rows are not exactly these.
      */
     expectedItemIds?: readonly string[];
+    /**
+     * MYK9-3891: runs after the page is opened (its spots held) and before the redirect. False
+     * stops the redirect; the page and its hold are left to the caller's cleanup or to lapse.
+     */
+    beforeRedirect?: () => Promise<boolean>;
   }
-): Promise<void> {
+): Promise<boolean> {
   if (!cartId) {
     throw new Error('Cart ID is required');
   }
@@ -240,8 +245,11 @@ export async function createEntryCheckoutSession(
   // the round trip so a return from an expired page can say the hold ended.
   rememberCheckoutHold(data.sessionId, data.holdExpiresAt);
 
+  if (options?.beforeRedirect && !(await options.beforeRedirect())) return false;
+
   // Redirect to Stripe Checkout
   window.location.href = data.url;
+  return true;
 }
 
 /**

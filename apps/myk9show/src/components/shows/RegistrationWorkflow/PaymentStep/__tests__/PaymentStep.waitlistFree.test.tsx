@@ -132,3 +132,27 @@ describe('PaymentStep: the failed spots check', () => {
     }
   );
 });
+
+// MYK9-3891 (owner, "Show it before they pay"): two of one exhibitor's dogs, one spot left.
+describe('PaymentStep — a dog crowded out by this entry (MYK9-3891)', () => {
+  const pepperWaits = {
+    lineKey: 'pepper:ext',
+    blocked: false,
+    text: 'Pepper in Exterior Excellent: your other entries take the last spots, so this is a waitlist request. No payment is due for it now.',
+  };
+
+  it('names the dog whose entry is a wait-list request, and says joining is free', () => {
+    render(<PaymentStepHarness {...baseProps} ownEntryCrowdingNotices={[pepperWaits]} />);
+    expect(screen.getByTestId('own-entry-crowding')).toHaveAttribute('role', 'status');
+    expect(screen.getByText(pepperWaits.text)).toBeInTheDocument();
+    expect(screen.getByText(/joining a waitlist is free/i)).toBeInTheDocument();
+  });
+
+  it('names the dog that must be removed when the class takes no wait list', () => {
+    const notice = { ...pepperWaits, blocked: true, text: 'Pepper in Exterior Excellent: remove.' };
+    render(<PaymentStepHarness {...baseProps} ownEntryCrowdingNotices={[notice]} />);
+    expect(screen.getByTestId('own-entry-crowding')).toHaveAttribute('role', 'alert');
+    expect(screen.getByText(notice.text)).toBeInTheDocument();
+    expect(screen.queryByText(/joining a waitlist is free/i)).not.toBeInTheDocument();
+  });
+});

@@ -30,7 +30,8 @@ export interface CartTrialCapacity {
  * total entry limit (MYK9-3355; `spotsLeft` is the show's spots left when the cart was read).
  *
  * `takenByCart`: the limit still had spots when the cart was read, and earlier lines in this
- * cart take them. Such a line is never a wait-list request (see the split below).
+ * cart take them. Such a line is a deferred wait-list request when its class takes one (see the
+ * split below), and blocked otherwise.
  */
 export type CartFullReason = (
   | { kind: 'class' }
@@ -42,6 +43,11 @@ export type CartFullReason = (
 export interface CartCapacitySplitDecision {
   confirmedItemIds: Set<string>;
   waitlistItemIds: Set<string>;
+  /**
+   * MYK9-3891: lines that earlier lines in this cart crowd out of a class that takes a wait list.
+   * They are wait-list requests, filed only AFTER Pay holds the payable lines' spots.
+   */
+  deferredWaitlistItemIds: Set<string>;
   blockedItems: CartItemWithDetails[];
   /** For every wait-list or blocked line: what is full. */
   fullReasonByItemId: Map<string, CartFullReason>;
@@ -67,11 +73,13 @@ export interface CartCapacitySplitDecision {
  * (null = no limit). It is one budget shared by every line, like a judge's day.
  * MYK9-3672: `trialSpots` is the same for each trial with its own limit.
  *
- * Only a limit that was ALREADY full when the cart was read sends a line to a
- * wait list. Wait-list requests are filed before Pay holds the payable lines, so
- * a limit that earlier lines in this cart use up still has room on the server,
- * which would refuse the request as "a spot opened". Such a line is blocked
- * with `takenByCart`, whatever the limit (class, judge's day, trial or show).
+ * A limit that was ALREADY full when the cart was read sends a line to `waitlistItemIds`,
+ * filed before Pay. A limit that earlier lines in this cart use up still has room on the
+ * server until Pay holds those lines, and the server would refuse a request filed before then
+ * as "a spot opened". MYK9-3891 (owner, 2026-12-31: "Show it before they pay"): such a line
+ * still becomes a wait-list request when its class takes one, in `deferredWaitlistItemIds`,
+ * filed after the hold. Without a wait list it is blocked with `takenByCart`, whatever the
+ * limit (class, judge's day, trial or show).
  *
  * A class missing from the set is "no", so a denied class never becomes a
  * wait-list request.
@@ -103,6 +111,7 @@ export function splitCartItemsByJudgeDayCapacity(
 
   const confirmedItemIds = new Set<string>();
   const waitlistItemIds = new Set<string>();
+  const deferredWaitlistItemIds = new Set<string>();
   const blockedItems: CartItemWithDetails[] = [];
   const fullReasonByItemId = new Map<string, CartFullReason>();
 
@@ -152,10 +161,12 @@ export function splitCartItemsByJudgeDayCapacity(
       );
       const reason: CartFullReason = fullAtStart ?? { ...exhausted, takenByCart: true };
       fullReasonByItemId.set(item.id, reason);
-      if (!fullAtStart || !takesWaitlist.has(classId)) {
+      if (!takesWaitlist.has(classId)) {
         blockedItems.push(item);
-      } else {
+      } else if (fullAtStart) {
         waitlistItemIds.add(item.id);
+      } else {
+        deferredWaitlistItemIds.add(item.id);
       }
       continue;
     }
@@ -170,7 +181,13 @@ export function splitCartItemsByJudgeDayCapacity(
     }
   }
 
-  return { confirmedItemIds, waitlistItemIds, blockedItems, fullReasonByItemId };
+  return {
+    confirmedItemIds,
+    waitlistItemIds,
+    deferredWaitlistItemIds,
+    blockedItems,
+    fullReasonByItemId,
+  };
 }
 
 /** The first limit with no spot left, in the server's order: class, judge's day, trial, show. */

@@ -72,7 +72,9 @@ export function useEntriesPanelGroups({
   return useMemo(() => {
     const waitlisted = new Set(
       feeCalculation.breakdown.flatMap(dog =>
-        dog.classes.filter(cls => cls.waitlistChosen).map(cls => `${dog.dogId}:${cls.classId}`)
+        dog.classes
+          .filter(cls => cls.waitlistChosen || cls.queuedBehindOwnEntry)
+          .map(cls => `${dog.dogId}:${cls.classId}`)
       )
     );
     return groupCartByDogAndDay(

@@ -18,6 +18,7 @@ import { ExhibitorNoteField } from '@/features/exhibitor-notes/ExhibitorNoteFiel
 import { DogAlertSection } from '@/features/dog-alert/DogAlertSection';
 import type { PaymentStepProps } from './types';
 import { formHoldsBannerLabel } from '@/features/registration/deskFormDue';
+import { OwnEntryCrowdingAlert } from './OwnEntryCrowdingAlert';
 
 /**
  * Top-level PaymentStep component that composes the sub-components for
@@ -51,6 +52,7 @@ export const PaymentStep: React.FC<PaymentStepProps> = ({
   onRetryAvailability,
   waitlistClassIds = new Set(),
   blockedClassIds = new Set(),
+  ownEntryCrowdingNotices = [],
   waitlistOnly = false,
   drawEntry = false,
   paymentResolution,
@@ -211,16 +213,21 @@ export const PaymentStep: React.FC<PaymentStepProps> = ({
         </Alert>
       )}
 
-      {capacityReady && waitlistClassIds.size > 0 && (
-        <Alert>
-          <Info className="h-4 w-4" />
-          <AlertDescription>
-            Good news: joining a waitlist is free. You&rsquo;re never charged just for joining, so
-            the waitlist classes in your selection cost nothing today. If a spot opens, we&rsquo;ll
-            let you know, and you pay only if you decide to claim it.
-          </AlertDescription>
-        </Alert>
+      {capacityReady && ownEntryCrowdingNotices.length > 0 && (
+        <OwnEntryCrowdingAlert notices={ownEntryCrowdingNotices} />
       )}
+
+      {capacityReady &&
+        (waitlistClassIds.size > 0 || ownEntryCrowdingNotices.some(notice => !notice.blocked)) && (
+          <Alert>
+            <Info className="h-4 w-4" />
+            <AlertDescription>
+              Good news: joining a waitlist is free. You&rsquo;re never charged just for joining, so
+              the waitlist classes in your selection cost nothing today. If a spot opens,
+              we&rsquo;ll let you know, and you pay only if you decide to claim it.
+            </AlertDescription>
+          </Alert>
+        )}
 
       {/* All-waitlist too: Submit is held while a waitlist choice cannot be confirmed. */}
       {staffWorkflow && !drawEntry && showId && <StaffSpotsCheckAlert showId={showId} />}

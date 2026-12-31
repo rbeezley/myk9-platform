@@ -14,7 +14,11 @@
  *      wait list stops checkout with the reason;
  *   3. full classes that take a wait list are committed to it and their lines
  *      leave the cart; nothing left to pay goes to the success page;
- *   4. `createEntryCheckoutSession`, which redirects to Stripe.
+ *   4. `createEntryCheckoutSession`, which holds the payable lines' spots and
+ *      redirects to Stripe. MYK9-3891: a line that earlier lines in this cart
+ *      crowd out of a class with a wait list leaves the cart before it and is
+ *      filed as a wait-list request after the hold, before the redirect; if it
+ *      is not saved, the redirect does not happen.
  *
  * The caller owns its own in-flight latch and what it shows; this returns what
  * happened and never touches the caller's UI state.
@@ -38,6 +42,7 @@ import { writeCartSplitCheckoutSummary } from './cartSplitCheckoutStorage';
 import { splitCartItemsByJudgeDayCapacity } from './cartCapacitySplit';
 import { cartTrialNames, describeBlockedCheckout } from './cartFullReasonCopy';
 import { areAllCartItemsRecovered } from './cartFulfillmentView';
+import { deferredWaitlistRefusal } from './deferredWaitlist';
 import type { CartCapacityFacts } from './cartCapacityFromJudgeDays';
 
 export const CAPACITY_UNCONFIRMED_MESSAGE =
@@ -81,7 +86,8 @@ export interface StartCartCheckoutInput {
   judgeNameById?: ReadonlyMap<string, string>;
   checkoutWithWaitlist: (
     exhibitorId: string,
-    waitlistCartItemIds: Set<string>
+    waitlistCartItemIds: Set<string>,
+    lines?: readonly CartItemWithDetails[]
   ) => Promise<CheckoutResult | null>;
   removeItem: (itemId: string) => Promise<boolean>;
   /**
@@ -164,6 +170,8 @@ export async function startCartCheckout({
       fresh?.trialSpots ?? []
     );
     const blockedItems = splitDecision.blockedItems;
+    const deferredIds = splitDecision.deferredWaitlistItemIds;
+    const deferredItems = items.filter(item => deferredIds.has(item.id));
 
     if (blockedItems.length > 0) {
       return failed(
@@ -177,7 +185,9 @@ export async function startCartCheckout({
     }
 
     if (nothingPayableExpected) {
-      const nowPayable = items.filter(item => !splitDecision.waitlistItemIds.has(item.id));
+      const nowPayable = items.filter(
+        item => !splitDecision.waitlistItemIds.has(item.id) && !deferredIds.has(item.id)
+      );
       if (nowPayable.length > 0) {
         return {
           kind: 'spotOpened',
@@ -188,7 +198,8 @@ export async function startCartCheckout({
 
     const splitResult = await checkoutWithWaitlist(
       exhibitorProfileId,
-      splitDecision.waitlistItemIds
+      splitDecision.waitlistItemIds,
+      items.filter(item => !deferredIds.has(item.id))
     );
 
     if (!splitResult) {
@@ -256,18 +267,27 @@ export async function startCartCheckout({
         return failed(WAITLIST_SAVED_REFRESH_FAILED_MESSAGE);
       }
     }
+    // MYK9-3891: Pay opens a page for exactly the lines left in the cart, so a deferred request
+    // leaves it before the page is asked for, and is filed once the page holds the other spots.
+    for (const item of deferredItems) {
+      if (!(await removeItem(item.id))) return failed(CART_ERROR.checkoutFailed);
+    }
 
     const splitCheckoutId =
-      splitResult.waitlisted.length > 0 ? createSplitCheckoutCorrelationId() : null;
-
-    if (splitCheckoutId) {
+      splitResult.waitlisted.length > 0 || deferredItems.length > 0
+        ? createSplitCheckoutCorrelationId()
+        : null;
+    const writeSplitSummary = (waitlistEntries: WaitlistEntryResult[]) => {
+      if (!splitCheckoutId) return;
       writeCartSplitCheckoutSummary({
         correlationId: splitCheckoutId,
         showId: cart.show_id,
         confirmedEntryCount: splitResult.confirmed.length,
-        waitlistEntries: splitResult.waitlisted,
+        waitlistEntries,
       });
-    }
+    };
+
+    if (deferredItems.length === 0) writeSplitSummary(splitResult.waitlisted);
 
     if (splitResult.confirmed.length === 0) {
       return {
@@ -281,13 +301,42 @@ export async function startCartCheckout({
     // Redirects to Stripe Checkout for the remaining confirmed entries. The
     // lines on screen less those just moved to a wait list are the cart Pay
     // agreed to; the server refuses a cart that is not exactly them (MYK9-2340).
-    await createEntryCheckoutSession(cart.id, {
+    const deferred: { refusal: string | null } = { refusal: null };
+    const fileDeferredWaitlist = async (): Promise<boolean> => {
+      const deferredResult = await checkoutWithWaitlist(
+        exhibitorProfileId,
+        deferredIds,
+        deferredItems
+      );
+      const saved = deferredResult?.waitlisted ?? [];
+      if (saved.length > 0) {
+        savedWaitlist = [...savedWaitlist, ...saved];
+        try {
+          onWaitlistSaved?.(saved);
+        } catch {
+          // As above: the requests are saved on the server.
+        }
+      }
+      deferred.refusal = deferredWaitlistRefusal(deferredResult, deferredItems);
+      if (deferred.refusal) return false;
+      writeSplitSummary(savedWaitlist);
+      return true;
+    };
+
+    const redirected = await createEntryCheckoutSession(cart.id, {
       showId: cart.show_id,
       expectedItemIds: items
-        .filter(item => !splitDecision.waitlistItemIds.has(item.id))
+        .filter(item => !splitDecision.waitlistItemIds.has(item.id) && !deferredIds.has(item.id))
         .map(item => item.id),
       ...(splitCheckoutId ? { splitCheckoutId } : {}),
+      ...(deferredItems.length > 0 ? { beforeRedirect: fileDeferredWaitlist } : {}),
     });
+    if (redirected === false) {
+      const message = deferred.refusal ?? CART_ERROR.checkoutFailed;
+      return savedWaitlist.length > 0
+        ? { kind: 'failed', message, status: null, savedWaitlist }
+        : failed(message);
+    }
     return { kind: 'redirecting' };
   } catch (err) {
     // Say what the server said when it wrote it for the exhibitor: it tells

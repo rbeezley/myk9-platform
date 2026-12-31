@@ -27,6 +27,7 @@ import {
   settleFoundTransfer,
   stripeAccountIdOf,
 } from './payoutReconcile.ts';
+import { seeInAdmin } from './payoutCopy.ts';
 import { handleTransferError } from './payoutTransferError.ts';
 import type { EligibleShow, HeldMoneyLock, PayoutSummary, ProcessShowDeps } from './payoutTypes.ts';
 
@@ -184,14 +185,13 @@ async function payShow(
     summary.mode_mismatch++;
     await alertAdmin(
       `Payout skipped for Stripe mode mismatch: ${show.name}`,
-      `<p>Show <code>${show.id}</code> has payable online money, but club
-       <code>${show.club_id}</code> only has a ${
-         mismatchedAccount.livemode ? 'live' : 'test'
-       } Stripe account row while cron is running with a ${
-         stripeLivemode ? 'live' : 'test'
-       } key.</p>
-       <p>No transfer was attempted. Recovery: complete Connect onboarding in the
-       matching Stripe mode or rotate the function secret back to the intended mode.</p>`,
+      `<p><strong>${escapeHtml(show.name)}</strong> (show <code>${show.id}</code>) has money to
+       pay out, but the club’s Stripe account was set up in
+       ${mismatchedAccount.livemode ? 'live' : 'test'} mode and payouts are running in
+       ${stripeLivemode ? 'live' : 'test'} mode. No money moved.</p>
+       <p>Ask the club to connect Stripe again on
+       <a href="${escapeHtml(clubPaymentsUrl(siteUrl, show.club_id))}">their Payments tab</a>.
+       If the server is the one in the wrong mode, ask a developer to change its Stripe key.</p>`,
       { dedupeKey: `payout-mode-mismatch-${show.id}` }
     );
     return;
@@ -271,10 +271,12 @@ async function payShow(
       console.error(`Payout claim failed for show ${show.id}; nothing sent`);
       await alertAdmin(
         `Payout could not be checked: ${show.name}`,
-        `<p>The payout run could not record or claim the ${dollars(amountCents)} payout for
-         <strong>${escapeHtml(show.name)}</strong> (show <code>${show.id}</code>). Nothing was sent.</p>
-         <p>The next run tries again. If this repeats, check that claim_show_payout_for_send
-         exists in the database and read the cron-process-payouts logs.</p>`,
+        `<p>The payout run could not set up the ${dollars(amountCents)} payout for
+         <strong>${escapeHtml(show.name)}</strong> (show <code>${show.id}</code>).
+         Nothing was sent.</p>
+         <p>The next run tries again. If this repeats, ask a developer to check the payout run’s
+         logs and that its database function claim_show_payout_for_send exists.</p>
+         ${seeInAdmin(siteUrl)}`,
         { dedupeKey: `payout-claim-error-${show.id}` }
       );
       return;
@@ -393,12 +395,15 @@ async function payShow(
         // review). Reconciling silently would hide the discrepancy.
         await alertAdmin(
           `Reconciled payout amount mismatch: ${show.name}`,
-          `<p>Show <code>${show.id}</code> was reconciled to existing transfer
-           <code>${priorTransfer.id}</code> for ${dollars(priorTransfer.amount)}, but
-           today's recompute from entries says ${dollars(finalAmountCents)} is owed.</p>
-           <p>Most likely a refund landed after the original transfer was sent. If the
-           club was overpaid, recover the difference with a transfer reversal from the
-           Stripe dashboard (Connect → Transfers → ${priorTransfer.id} → Reverse).</p>`,
+          `<p>The money already went out: Stripe sent ${dollars(priorTransfer.amount)}
+           (transfer <code>${priorTransfer.id}</code>) for
+           <strong>${escapeHtml(show.name)}</strong> (show <code>${show.id}</code>), but its
+           entries now add up to ${dollars(finalAmountCents)}. The payout is recorded as sent
+           and nothing new was sent.</p>
+           <p>Most likely a refund was made after the money went out. If the club was overpaid,
+           take the difference back in the Stripe dashboard (Connect → Transfers →
+           ${priorTransfer.id} → Reverse).</p>
+           ${seeInAdmin(siteUrl, rowId)}`,
           {
             dedupeKey: `payout-reconcile-mismatch-${show.id}`,
             // MYK9-1960: Stripe and the app's record disagree; page the phones.
@@ -451,7 +456,7 @@ async function payShow(
     if (doneError) {
       // Money moved but the record still says 'processing', which keeps refunds
       // blocked; the stale check records it from Stripe within a day.
-      await reportReconcileError(deps, summary, show, sent, doneError.message, true);
+      await reportReconcileError(deps, summary, show, sent, doneError.message, true, rowId);
     } else {
       summary.completed++;
       console.log(`Paid out ${dollars(finalAmountCents)} for show ${show.id} (${transfer.id})`);
@@ -467,7 +472,7 @@ async function payShow(
     const reason = err instanceof Error ? err.message : 'Unknown error';
     if (unrecorded) {
       // The transfer went out and recording it threw: the row stays 'processing'.
-      await reportReconcileError(deps, summary, show, unrecorded, reason, true);
+      await reportReconcileError(deps, summary, show, unrecorded, reason, true, rowId!);
       return;
     }
     if (sentTransferId) {

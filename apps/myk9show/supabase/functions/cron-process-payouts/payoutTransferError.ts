@@ -39,7 +39,7 @@ export async function handleTransferError(
     // first answer for ~24h if anything did). The stale check lists the show's
     // transfers before it ever fails the row, so a transfer Stripe accepted is
     // recorded, and only a show with none gets a new row and a new request.
-    await reportUncertainTransfer(deps, summary, show, amountCents, reason);
+    await reportUncertainTransfer(deps, summary, show, amountCents, reason, rowId);
     return;
   }
 

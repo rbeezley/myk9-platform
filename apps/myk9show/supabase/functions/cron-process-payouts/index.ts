@@ -156,7 +156,7 @@ async function runPayouts(): Promise<Response> {
     approval_reminder_page_errors: 0,
   };
 
-  if ((await refuseUnknownKeyMode({ alertAdmin }, stripeMode)) || !stripeSecret) {
+  if ((await refuseUnknownKeyMode({ alertAdmin, siteUrl }, stripeMode)) || !stripeSecret) {
     return Response.json({ error: 'Stripe key mode unknown', ...summary }, { status: 500 });
   }
 

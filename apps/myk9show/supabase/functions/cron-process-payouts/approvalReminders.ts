@@ -33,6 +33,7 @@
 // Free of Deno and database imports; approvalReminderStore.ts is the database side.
 
 import { escapeHtml, formatDollars } from '../_shared/clubMoneyEmails.ts';
+import { payoutsPageLink } from './payoutCopy.ts';
 import { alertWasEmailed, type RunAlertAdminResult } from '../_shared/alertAdminCore.ts';
 
 /** Under a day, so a nightly run that starts a little earlier than yesterday's
@@ -118,12 +119,6 @@ export interface ReminderOutcome {
   deferred: boolean;
 }
 
-function payoutsLink(siteUrl: string | undefined): string {
-  if (!siteUrl) return 'on the Payouts page in admin';
-  const url = `${siteUrl.replace(/\/+$/, '')}/admin/payouts`;
-  return `on the <a href="${escapeHtml(url)}">Payouts page</a>`;
-}
-
 export function awaitingApprovalAlert(
   payout: WaitingPayout,
   siteUrl: string | undefined
@@ -137,8 +132,8 @@ export function awaitingApprovalAlert(
       <strong>${escapeHtml(show)}</strong> (show <code>${escapeHtml(payout.showId)}</code>,
       payout <code>${escapeHtml(payout.id)}</code>) is waiting for your approval. Nothing is
       sent to the club until you approve it.</p>
-      <p>Approve or hold it ${payoutsLink(siteUrl)}. This reminder comes once a day until you
-      do. The amount follows any refunds and is worked out again when the payout is sent.</p>`,
+      <p>${payoutsPageLink(siteUrl, payout.id, 'Approve or hold it on the Payouts page')}.
+      This reminder comes once a day until you do. The amount follows any refunds and is worked out again when the payout is sent.</p>`,
   };
 }
 
@@ -230,7 +225,7 @@ export async function reportReminderFailures(
     outcome.failed > 0
       ? `<p>${outcome.failed} ${noun} for payouts waiting for approval could not be sent this run.
          A reminder counts as not sent when its alert could not be saved or its email failed or
-         was skipped, for example when RESEND_API_KEY is not set.</p>`
+         was skipped, for example when the server’s email key is not set.</p>`
       : '';
   const pages =
     outcome.pageFailed > 0
@@ -241,9 +236,9 @@ export async function reportReminderFailures(
   await deps.alertAdmin(
     'Payout approval reminders could not be sent',
     `${what}${count}${pages}
-     <p>Nothing was paid: those payouts still wait for approval. Check them
-     ${payoutsLink(deps.siteUrl)}. The next run tries the reminders again; if this repeats,
-     read the cron-process-payouts logs.</p>`,
+     <p>No money moved: those payouts still wait for approval. Check them on the
+     ${payoutsPageLink(deps.siteUrl, null, 'Payouts page')}. The next run tries the reminders
+     again; if this repeats, ask a developer to check the payout run’s logs.</p>`,
     { dedupeKey: 'payout-approval-reminders-failed', severity: 'error' }
   );
 }

@@ -36,23 +36,40 @@ export function payoutRetryNote(
       : `<p>This will retry tomorrow. ${FIRST_PAYOUT_WAITS}</p>`;
   }
   const reconcile =
-    'checks Stripe for an existing transfer for this show (transfer_group) and reconciles instead of paying twice.';
+    'checks Stripe for money already sent for this show, so the club is not paid twice.';
   return brakeOn
     ? `<p>${WAITS_AGAIN} Before any send, the run ${reconcile}</p>`
     : `<p>Before re-sending, the next run ${reconcile} ${FIRST_PAYOUT_WAITS}</p>`;
 }
 
 /**
- * What the operator does about a transfer Stripe refused (MYK9-3839). The link
- * is the app's `payoutReminderHref` (MYK9-3745); a test holds the two together.
+ * A link to the admin Payouts page, on one payout when its record is known. That
+ * address is the app's `payoutReminderHref` (MYK9-3745); a test holds the two together.
+ */
+export function payoutsPageLink(
+  siteUrl: string | undefined,
+  payoutId: string | null,
+  text: string
+): string {
+  const query = payoutId ? `?payout=${encodeURIComponent(payoutId)}#waiting-for-you` : '';
+  const url = `${(siteUrl || DEFAULT_SITE_URL).replace(/\/+$/, '')}/admin/payouts${query}`;
+  return `<a href="${escapeHtml(url)}">${text}</a>`;
+}
+
+/** The closing line of an alert: where to look in admin. */
+export function seeInAdmin(siteUrl: string | undefined, payoutId: string | null = null): string {
+  const text = payoutId ? 'See this payout in admin' : 'Open the Payouts page in admin';
+  return `<p>${payoutsPageLink(siteUrl, payoutId, text)}.</p>`;
+}
+
+/**
+ * What the operator does about a transfer Stripe refused (MYK9-3839).
  */
 export function payoutFailureLookNote(
   siteUrl: string | undefined,
   payoutId: string | null
 ): string {
   const what = payoutId ? 'See this payout’s status' : 'Open the Payouts page';
-  const query = payoutId ? `?payout=${encodeURIComponent(payoutId)}#waiting-for-you` : '';
-  const url = `${(siteUrl || DEFAULT_SITE_URL).replace(/\/+$/, '')}/admin/payouts${query}`;
-  return `<p>A failure like this usually needs a person to look. <a
-    href="${escapeHtml(url)}">${what} in admin</a>, then check the club’s account in the Stripe dashboard.</p>`;
+  const link = payoutsPageLink(siteUrl, payoutId, `${what} in admin`);
+  return `<p>A failure like this usually needs a person to look. ${link}, then check the club’s account in the Stripe dashboard.</p>`;
 }

@@ -2,11 +2,12 @@
 // writes (MYK9-2183). Every club- or Stripe-supplied value is HTML-escaped.
 
 import { escapeHtml, formatDollars } from '../_shared/clubMoneyEmails.ts';
+import { seeInAdmin } from './payoutCopy.ts';
 import type { StripeKeyMode } from '../_shared/stripeMode.ts';
 import type { EligibleShow, PayoutSummary, ProcessShowDeps } from './payoutTypes.ts';
 
 export type ShowRef = Pick<EligibleShow, 'id' | 'name' | 'club_id'>;
-type AlertDeps = Pick<ProcessShowDeps, 'alertAdmin'>;
+type AlertDeps = Pick<ProcessShowDeps, 'alertAdmin'> & Partial<Pick<ProcessShowDeps, 'siteUrl'>>;
 
 export interface FoundTransfer {
   id: string;
@@ -64,7 +65,8 @@ export async function alertReconciled(
   show: ShowRef,
   transfer: FoundTransfer,
   ledgerCents: number | null,
-  facts: string[]
+  facts: string[],
+  payoutId: string
 ) {
   const amountDiffers = ledgerCents !== null && ledgerCents !== transfer.amount;
   const ledger = amountDiffers
@@ -81,7 +83,8 @@ export async function alertReconciled(
      now recorded as sent and nothing new was queued or sent.</p>${ledger}
      ${facts.map(fact => `<p>${fact}</p>`).join('')}
      <p>Check the transfer in the Stripe dashboard. If a refund was issued after it was sent,
-     the club was overpaid: recover the difference with a transfer reversal.</p>`,
+     the club was overpaid: recover the difference with a transfer reversal.</p>
+     ${seeInAdmin(deps.siteUrl, payoutId)}`,
     discrepancy
       ? {
           dedupeKey: `payout-reconciled-${show.id}`,
@@ -97,11 +100,12 @@ export async function alertReconciled(
 /** Where refunds stand for a show whose payout the run could not settle. */
 function refundsLine(refunds: 'blocked' | 'open'): string {
   return refunds === 'blocked'
-    ? `<p>The payout is marked processing, so refunds are blocked for this show. A payout held
-       this way is checked with Stripe again once it has been processing for a day.</p>`
-    : `<p><strong>Refunds are NOT blocked for this show.</strong> The payout record could not be
-       marked processing. Fix it by hand now: set the show_payouts row to processing, and refund
-       nothing against this show until Stripe confirms whether the club was paid.</p>`;
+    ? `<p>The payout shows as being sent, so refunds are blocked for this show until Stripe
+       answers. The run asks again once it has been that way for a day.</p>`
+    : `<p><strong>Refunds are NOT blocked for this show.</strong> The app could not mark the
+       payout as being sent. Refund nothing for this show until the Stripe dashboard shows
+       whether the club was paid. No admin page can block the refunds, so ask a developer to
+       mark this payout as processing.</p>`;
 }
 
 /** `refunds` is set when the row was (or could not be) held as processing. */
@@ -121,7 +125,9 @@ export async function reportLookupError(
      queued or sent this run.</p>
      <pre>${escapeHtml(message)}</pre>
      ${refunds ? refundsLine(refunds) : ''}
-     <p>The next run asks again. If this repeats, check the Stripe status page and key.</p>`,
+     <p>The next run asks again. If this repeats, check status.stripe.com, then ask a developer
+     to check the server’s Stripe key.</p>
+     ${seeInAdmin(deps.siteUrl)}`,
     { dedupeKey: `payout-transfer-lookup-error-${show.id}`, severity: 'error' }
   );
 }
@@ -135,12 +141,13 @@ export async function refuseUnknownKeyMode(deps: AlertDeps, mode: StripeKeyMode)
   console.error('Payout run stopped: STRIPE_SECRET_KEY is neither a live nor a test key');
   await deps.alertAdmin(
     'Payout run stopped: Stripe key mode unknown',
-    `<p>The payout run's STRIPE_SECRET_KEY is missing, empty, or does not start with sk_live_,
-     rk_live_, sk_test_ or rk_test_, so the run cannot tell whether it is in live or test mode. Nothing was checked,
-     queued or sent, and payouts already processing stay processing, so refunds stay blocked
-     for those shows.</p>
-     <p>Set the secret to the intended live or test key
-     (<code>supabase secrets set STRIPE_SECRET_KEY=...</code>); the next run goes ahead.</p>`,
+    `<p>The payout run stopped: the Stripe key on the server is missing or wrong, so the run
+     cannot tell whether it is in live or test mode. No money moved and nothing was checked or
+     queued. Refunds stay blocked for any show whose payout is being sent.</p>
+     <p>Ask a developer to fix the key; the next run goes ahead.</p>
+     ${seeInAdmin(deps.siteUrl)}
+     <p>For the developer: set STRIPE_SECRET_KEY to the intended live or test key (it starts
+     with sk_live_, rk_live_, sk_test_ or rk_test_).</p>`,
     { dedupeKey: 'payout-key-mode-unknown', severity: 'error' }
   );
   return true;
@@ -156,23 +163,27 @@ export async function reportReconcileError(
   show: ShowRef,
   transfer: FoundTransfer,
   message: string,
-  refundsBlocked: boolean
+  refundsBlocked: boolean,
+  payoutId: string
 ) {
   summary.reconciliation_errors++;
   console.error(`Payout for show ${show.id} sent as ${transfer.id} but not recorded: ${message}`);
   const refunds = refundsBlocked
-    ? `<p>The payout is marked processing, so refunds are blocked for this show, and a later
-       run records the transfer from Stripe once it has been processing for a day. Nothing will
-       be sent again: the run checks Stripe first.</p>`
-    : `<p><strong>Refunds are NOT blocked for this show.</strong> The payout record could not be
-       marked processing either. Fix it by hand now: mark the show_payouts row completed with
-       this transfer id and amount, and refund nothing against this show until it is.</p>`;
+    ? `<p>The payout shows as being sent, so refunds are blocked for this show. A later run
+       records the transfer from Stripe once it has been that way for a day. Nothing will be
+       sent twice.</p>`
+    : `<p><strong>Refunds are NOT blocked for this show.</strong> The app could not mark the
+       payout as being sent either. Refund nothing for this show until its payout shows as
+       paid. No admin page can record it, so ask a developer to mark this payout completed with
+       the transfer and amount above.</p>`;
   await deps.alertAdmin(
     `Payout sent but not recorded: ${show.name}`,
-    `<p>Stripe has ${transferLine(transfer)} for <strong>${escapeHtml(show.name)}</strong>
-     (show <code>${show.id}</code>), but the payout record could not be updated:</p>
+    `<p>The money went out: Stripe has ${transferLine(transfer)} for
+     <strong>${escapeHtml(show.name)}</strong> (show <code>${show.id}</code>), but the app could
+     not save that on the payout:</p>
      <pre>${escapeHtml(message)}</pre>
-     ${refunds}`,
+     ${refunds}
+     ${seeInAdmin(deps.siteUrl, payoutId)}`,
     { dedupeKey: `payout-reconcile-error-${show.id}`, severity: 'error' }
   );
 }
@@ -193,7 +204,9 @@ export async function reportLedgerWriteError(
      <strong>${escapeHtml(show.name)}</strong> (show <code>${show.id}</code>) while it was
      trying to ${escapeHtml(step)}. No money moved in this step.</p>
      <pre>${escapeHtml(message)}</pre>
-     <p>The next run tries again. If this repeats, read the cron-process-payouts logs.</p>`,
+     <p>The next run tries again. If this repeats, ask a developer to check the payout run’s
+     logs.</p>
+     ${seeInAdmin(deps.siteUrl)}`,
     { dedupeKey: `payout-ledger-write-${show.id}`, severity: 'error' }
   );
 }
@@ -212,13 +225,16 @@ export async function reportClubReadError(
 ) {
   summary.club_read_errors++;
   console.error(`Payout ${table} read failed for show ${show.id}; nothing queued: ${message}`);
+  const what = table === 'clubs' ? 'club' : 'club’s Stripe account';
   await deps.alertAdmin(
     `Payout could not be checked: ${show.name}`,
-    `<p>The payout run could not read ${table} for
+    `<p>The payout run could not look up the ${what} for
      <strong>${escapeHtml(show.name)}</strong> (show <code>${show.id}</code>), so nothing was
      recorded, sent or emailed to the club this run.</p>
      <pre>${escapeHtml(message)}</pre>
-     <p>The next run tries again. If this repeats, read the cron-process-payouts logs.</p>`,
+     <p>The next run tries again. If this repeats, ask a developer to check the payout run’s
+     logs.</p>
+     ${seeInAdmin(deps.siteUrl)}`,
     { dedupeKey: `payout-club-read-error-${show.id}`, severity: 'error' }
   );
 }
@@ -229,7 +245,8 @@ export async function reportUncertainTransfer(
   summary: PayoutSummary,
   show: ShowRef,
   amountCents: number,
-  message: string
+  message: string,
+  payoutId: string | null
 ) {
   summary.uncertain_transfers++;
   console.error(`Transfer outcome unknown for show ${show.id}: ${message}`);
@@ -239,9 +256,10 @@ export async function reportUncertainTransfer(
      <strong>${escapeHtml(show.name)}</strong> (show <code>${show.id}</code>) got no clear
      answer from Stripe, so the money may or may not have gone out:</p>
      <pre>${escapeHtml(message)}</pre>
-     <p>The payout stays processing, so refunds stay blocked. Once it has been processing for a
-     day, the next run checks Stripe: a transfer Stripe has is recorded as sent, and only if
-     there is none is the payout failed and asked for again. Nothing is sent twice.</p>`,
+     <p>The payout shows as being sent, so refunds stay blocked. You do not need to do anything
+     yet: after a day the run checks Stripe. If Stripe sent it, it is recorded as paid;
+     otherwise it is marked failed and queued again. Nothing is sent twice.</p>
+     ${seeInAdmin(deps.siteUrl, payoutId)}`,
     { dedupeKey: `payout-outcome-unknown-${show.id}`, severity: 'warn' }
   );
 }

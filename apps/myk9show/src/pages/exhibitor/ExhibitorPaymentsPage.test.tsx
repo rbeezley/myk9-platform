@@ -165,10 +165,11 @@ describe('ExhibitorPaymentsPage', () => {
     expect(screen.getByRole('link', { name: 'Contact support' })).toBeInTheDocument();
   });
 
-  it('gives an unlinked historical payment a clear limitation and support path', () => {
+  it('gives a payment with no readable show a plain fallback and support path', () => {
     state.data = [{ ...payment, status: 'succeeded', showId: null, showName: null, entryIds: [] }];
     render(<ExhibitorPaymentsPage />);
-    expect(screen.getAllByText('Historical payment').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Show not available').length).toBeGreaterThan(0);
+    expect(screen.queryByText('Historical payment')).not.toBeInTheDocument();
     expect(screen.getByText('Historical receipt unavailable')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Contact support' })).toHaveAttribute(
       'href',

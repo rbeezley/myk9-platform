@@ -114,7 +114,7 @@ describe('processShow: nothing sends without approval', () => {
     await world.go();
     const body = world.alertAdmin.mock.calls[0]?.[1] as string;
     expect(body).toContain('&lt;a href=');
-    expect(body).not.toContain('<a href=');
+    expect(body).not.toContain('<a href="https://evil.test');
   });
 
   it('an amount above the approval after the claim goes back for approval, not to Stripe', async () => {
@@ -161,9 +161,7 @@ describe('failure notices tell the truth in both brake modes', () => {
   it('brake off keeps the automatic-retry wording', () => {
     expect(payoutRetryNote('balance_delay', false)).toContain('retries automatically');
     expect(payoutRetryNote('transfer_failed', false)).toContain('will retry tomorrow');
-    expect(payoutRetryNote('stale_processing', false)).toContain(
-      'reconciles instead of paying twice'
-    );
+    expect(payoutRetryNote('stale_processing', false)).toContain('so the club is not paid twice');
   });
 
   // MYK9-1959: with the brake off a first live payout's retry waits for approval,

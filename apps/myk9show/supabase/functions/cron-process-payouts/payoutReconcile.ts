@@ -10,8 +10,8 @@
 // "no money moved".
 
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2.49.1';
-import { formatDollars } from '../_shared/clubMoneyEmails.ts';
-import { payoutRetryNote } from './payoutCopy.ts';
+import { escapeHtml, formatDollars } from '../_shared/clubMoneyEmails.ts';
+import { payoutRetryNote, seeInAdmin } from './payoutCopy.ts';
 import {
   alertReconciled,
   reportLedgerWriteError,
@@ -192,12 +192,12 @@ export async function settleFoundTransfer(
   if (record.error) {
     const blocked =
       found.fromStatus === 'failed' ? await holdAsProcessing(supabase, found.rowId) : true;
-    await reportReconcileError(deps, summary, show, transfer, record.error, blocked);
+    await reportReconcileError(deps, summary, show, transfer, record.error, blocked, found.rowId);
     return false;
   }
   const facts = transferFacts(transfer, liveCount, record.destination);
   if (found.alwaysAlert || facts.length > 0) {
-    await alertReconciled(deps, show, transfer, found.ledgerCents, facts);
+    await alertReconciled(deps, show, transfer, found.ledgerCents, facts, found.rowId);
   }
   return true;
 }
@@ -340,10 +340,12 @@ export async function recoverStaleProcessing(
       console.error(`Stale processing payout ${row.id} (show ${row.show_id}) failed for retry`);
       await deps.alertAdmin(
         'Stale payout recovered for retry',
-        `<p>Payout row ${row.id} for show ${row.show_id} (${formatDollars(row.amount_cents)}) was
-         stuck in 'processing' and Stripe has no transfer for this show, so it was failed for
-         retry.</p>
-         ${payoutRetryNote('stale_processing', deps.brakeOn)}`,
+        `<p>The ${formatDollars(row.amount_cents)} payout for
+         <strong>${escapeHtml(show.name)}</strong> (show <code>${row.show_id}</code>) was left
+         showing as being sent, but Stripe has no transfer for this show, so no money moved. It
+         is marked failed so it can be queued again.</p>
+         ${payoutRetryNote('stale_processing', deps.brakeOn)}
+         ${seeInAdmin(deps.siteUrl, row.id)}`,
         { dedupeKey: `payout-stale-recovered-${row.id}` }
       );
     } finally {

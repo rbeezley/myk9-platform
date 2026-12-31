@@ -53,6 +53,12 @@ function listLength(value: unknown): number {
   return Array.isArray(value) ? value.length : 0;
 }
 
+/** The payout mismatch sentence as written today (MYK9-3845), and as older alerts stored it. */
+const MISMATCH_SENTENCES = [
+  /^The money already went out: Stripe sent (\$[\d,]+\.\d{2}) \(transfer tr_\w+\s?\) for .+? \(show [\da-f-]{36}\s?\), but its entries now add up to (\$[\d,]+\.\d{2})\./i,
+  /^Show [\da-f-]{36} was reconciled to existing transfer tr_\w+ for (\$[\d,]+\.\d{2}), but today's recompute from entries says (\$[\d,]+\.\d{2}) is owed\./i,
+];
+
 /**
  * Existing alerts store the payout writer's HTML, not structured amounts.
  * Recognize only its complete sentence; never infer amounts from arbitrary
@@ -62,9 +68,7 @@ function htmlSentence(value: unknown): string | null {
   if (typeof value !== 'string') return null;
   const text = toPlainText(value);
   if (!text) return null;
-  const mismatch = text.match(
-    /^Show [\da-f-]{36} was reconciled to existing transfer tr_\w+ for (\$[\d,]+\.\d{2}), but today's recompute from entries says (\$[\d,]+\.\d{2}) is owed\./i
-  );
+  const mismatch = MISMATCH_SENTENCES.map(sentence => text.match(sentence)).find(Boolean);
   if (mismatch) {
     return `Existing payout: ${mismatch[1]}. Recalculated amount owed: ${mismatch[2]}. Review this payout before resolving.`;
   }

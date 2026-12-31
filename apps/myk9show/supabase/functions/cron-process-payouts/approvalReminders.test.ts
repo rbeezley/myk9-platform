@@ -494,7 +494,9 @@ describe('awaitingApprovalAlert', () => {
     );
     expect(subject).toBe('Payout waiting for your approval: Show 1');
     expect(html).toContain('$100.01');
-    expect(html).toContain('href="https://myk9show.com/admin/payouts"');
+    expect(html).toContain(
+      `href="https://myk9show.com/admin/payouts?payout=${payout(1).id}#waiting-for-you"`
+    );
     expect(html).not.toMatch(/since/i);
     expect(html).not.toContain('2026-11-20');
   });

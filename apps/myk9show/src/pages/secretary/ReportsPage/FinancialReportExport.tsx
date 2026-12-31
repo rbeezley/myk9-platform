@@ -47,7 +47,12 @@ export function FinancialReportExport({
     ready &&
     formMoney !== undefined &&
     !formMoney.isError &&
-    !formMoney.isLoading;
+    !formMoney.isLoading &&
+    // A file cannot carry the report's "decisions did not load" warning, so it is not written.
+    refundsWaiting !== undefined &&
+    !refundsWaiting.isError &&
+    !refundsWaiting.isLoading &&
+    (refundsWaiting.data?.unknown ?? 0) === 0;
 
   const handleExport = (columns: readonly string[]) => {
     if (!report || !show || !formMoney) return;
@@ -62,7 +67,8 @@ export function FinancialReportExport({
     const rows = buildFinancialReportCsvRows(
       props.entries ?? [],
       formMoney.data,
-      refundsWaiting?.data
+      refundsWaiting?.data,
+      props.allTrials
     );
     exportRowsCsv(
       'financial-report',

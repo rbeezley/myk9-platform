@@ -160,14 +160,22 @@ describe('Financial Report: refunds waiting for a decision', () => {
 
 describe('Financial Report CSV', () => {
   it('lists the dogs the report prints, with trial, status and the money root', () => {
-    const rows = buildFinancialReportCsvRows(entries, read, waiting);
+    const rows = buildFinancialReportCsvRows(entries, read, waiting, [
+      trial('t1', '1', '2026-04-12'),
+      trial('t2', '2', '2026-04-13'),
+    ]);
 
     expect(rows.map(row => [row.Dog, row.Trial, row['Entry Fee'], row['Payment Status']])).toEqual([
-      ['Tucker', '1', '30.00', 'Paid'],
-      ['Fern', '1', '30.00', 'Free'],
+      ['Tucker', expect.stringContaining('1 · '), '30.00', 'Paid'],
+      ['Fern', expect.stringContaining('1 · '), '30.00', 'Free'],
       // The moved-up run carries the fee and status of the entry that was paid.
-      ['Moose', '2', '35.00', 'Paid'],
-      ['PayPal', '2', '30.00', 'Paid · Withdrawn: Judge change · Refund waiting for a decision'],
+      ['Moose', expect.stringContaining('2 · '), '35.00', 'Paid'],
+      [
+        'PayPal',
+        expect.stringContaining('2 · '),
+        '30.00',
+        'Paid · Withdrawn: Judge change · Refund waiting for a decision',
+      ],
     ]);
     expect(rows[1]).toMatchObject({
       Owner: 'Gina Jones',

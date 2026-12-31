@@ -1,7 +1,8 @@
 import { formatTrialLabel } from '@myk9/core';
+import { formatTrialOptionLabel } from '@/lib/reports/trialOptionLabel';
 import type { FormMoneyRead } from '@/features/financial/formMoneyRead';
 import type { RefundsWaiting } from '@/features/waiting-for-you/refundsToDecide';
-import type { ReportEntry } from '@/lib/reports/types';
+import type { ReportEntry, ReportProps } from '@/lib/reports/types';
 import { buildFinancialReportModel, formatLineStatus } from './financialReportModel';
 import { formatFinancialLineClass } from './financialReportSections';
 
@@ -24,8 +25,20 @@ export type FinancialExportColumn = (typeof FINANCIAL_EXPORT_COLUMNS)[number];
 export function buildFinancialReportCsvRows(
   entries: ReportEntry[],
   read: FormMoneyRead,
-  waiting: RefundsWaiting | undefined
+  waiting: RefundsWaiting | undefined,
+  trials: ReportProps['allTrials']
 ): Array<Record<FinancialExportColumn, string>> {
+  // Dated like Fees by trial: two days can each have a "Trial 1".
+  const datedLabels = new Map(
+    (trials ?? []).map(trial => [
+      trial.id,
+      formatTrialOptionLabel({
+        name: trial.name ?? '',
+        trial_number: trial.trialNumber,
+        date: trial.date,
+      }),
+    ])
+  );
   const { sections } = buildFinancialReportModel(entries, read);
   return sections.flatMap(section =>
     section.lines.map(line => {
@@ -36,9 +49,10 @@ export function buildFinancialReportCsvRows(
         Owner: entry.ownerName || 'Unknown',
         Handler: entry.handler || '',
         Trial:
-          entry.trialName || entry.trialNumber
+          datedLabels.get(entry.trialId ?? '') ??
+          (entry.trialName || entry.trialNumber
             ? formatTrialLabel({ name: entry.trialName, trialNumber: entry.trialNumber })
-            : '',
+            : ''),
         Class: formatFinancialLineClass(entry),
         'Entry Fee': line.gross.toFixed(2),
         Discount: line.discount.toFixed(2),

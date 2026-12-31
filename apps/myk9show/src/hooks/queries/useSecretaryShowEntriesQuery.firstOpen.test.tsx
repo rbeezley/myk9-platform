@@ -16,8 +16,7 @@ vi.mock('@/features/placements/useReconcileLocalPlacements', () => ({
 
 import { useSecretaryShowEntriesQuery } from './useEntriesDatabase';
 
-const render = () => {
-  const client = new QueryClient();
+const render = (client = new QueryClient()) => {
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={client}>{children}</QueryClientProvider>
   );
@@ -57,5 +56,22 @@ describe('useSecretaryShowEntriesQuery on a first open (MYK9-3860)', () => {
     await waitFor(() => expect(result.current.data).toEqual([{ id: 'from-server' }]), {
       timeout: 4000,
     });
+  });
+
+  // Part-way through the save the preview has nothing new to say; dropping it would swap the
+  // screen back to a skeleton and close whatever the secretary had opened.
+  it('keeps the preview on screen when a later preview read has nothing', async () => {
+    read.getEntriesForShow.mockReturnValue(new Promise(() => {}));
+    read.firstOpen.mockResolvedValueOnce([{ id: 'from-server' }]).mockResolvedValue(null);
+    const client = new QueryClient();
+    const { result } = render(client);
+    await waitFor(() => expect(result.current.data).toEqual([{ id: 'from-server' }]));
+
+    await client.refetchQueries({ queryKey: ['shows', 'show-1', 'entries', 'first-open'] });
+    // React Query tells its subscribers on the next tick.
+    await new Promise(resolve => setTimeout(resolve, 20));
+
+    expect(read.firstOpen).toHaveBeenCalledTimes(2);
+    expect(result.current.data).toEqual([{ id: 'from-server' }]);
   });
 });

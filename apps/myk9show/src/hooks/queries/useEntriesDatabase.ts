@@ -67,7 +67,12 @@ export const useSecretaryShowEntriesQuery = (
   const queryClient = useQueryClient();
   const firstOpen = useQuery({
     queryKey: queryKeys.showEntriesFirstOpen(showId),
-    queryFn: () => readFirstOpenEntries(showId),
+    // A later read with nothing to preview keeps what is on screen: dropping it mid-save put the
+    // skeleton back and closed whatever the secretary had open.
+    queryFn: async () =>
+      (await readFirstOpenEntries(showId)) ??
+      queryClient.getQueryData<SecretaryEntry[]>(queryKeys.showEntriesFirstOpen(showId)) ??
+      null,
     enabled:
       Boolean(showId) &&
       enabled &&

@@ -10,6 +10,7 @@ import {
 import { formatReportDate } from '@/lib/reports/reportUtils';
 import type { ReportEntry, ReportProps } from '@/lib/reports/types';
 import { judgeNameOrUnsetLabel } from '@/utils/classJudgeDisplay';
+import { ReportBrand } from './ReportBrand';
 
 const PLACE_LABELS = ['1st', '2nd', '3rd', '4th'] as const;
 
@@ -83,7 +84,7 @@ export const RibbonCountsReport: React.FC<ReportProps> = ({
   return (
     <div className="report-page">
       <div className="report-header">
-        <div className="report-logo">myK9Show</div>
+        <ReportBrand />
         <h1 className="report-title">{orgTitle} Ribbon Counts</h1>
         {showName && <p className="report-subtitle">{showName}</p>}
         {trial && (

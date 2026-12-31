@@ -13,6 +13,7 @@ import { formatArmbandDisplay } from '@/utils/armbandUtils';
 import { savedTimeText as sharedSavedTimeText } from '@/lib/reports/savedTime';
 import { listedReportEntries, tallyReportEntries } from '@/lib/reports/akcReportAccounting';
 import { TrialInfoBox } from './TrialInfoBox';
+import { ReportBrand } from './ReportBrand';
 
 const savedTimeText = (seconds: number | null | undefined): string =>
   sharedSavedTimeText(seconds, formatReportTime);
@@ -38,7 +39,7 @@ export const ResultsSheet: React.FC<ReportProps> = ({
   return (
     <div className="report-page">
       <div className="report-header">
-        <span className="report-logo">myK9Show</span>
+        <ReportBrand />
         <h1 className="report-title">
           {orgTitle} {classData?.resultsFinal ? 'Results' : 'Preliminary Results'}
         </h1>

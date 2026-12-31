@@ -8,6 +8,7 @@ import {
   checkMp04SourceGate,
   checkRunbookCoverage,
   checkStripePlatformRunbook,
+  checkWebhookEventDocs,
 } from './phase-3-stripe-cutover';
 
 const STRIPE_CUSTOMER = 'apps/myk9show/supabase/functions/_shared/stripeCustomer.ts';
@@ -18,6 +19,27 @@ const PAYOUT_GUARD = 'apps/myk9show/supabase/functions/cron-process-payouts/proc
 const PAYOUT_GUARD_SOURCE =
   'find(row => row.livemode === stripeLivemode); if (!account && mismatchedAccount) { summary.mode_mismatch++; }';
 const PAYOUT_COUNTER_ONLY = 'const summary = { mode_mismatch: 0 };';
+
+const WEBHOOK_SOURCE = `// STRIPE_CONNECT_WEBHOOK_SECRET
+async function handleEvent(event) {
+  switch (event.type) {
+    case 'charge.refunded':
+    case 'account.updated':
+    case 'account.application.deauthorized':
+      break;
+    default:
+  }
+}`;
+
+const eventBlocks = (account: string): string =>
+  [
+    '<!-- stripe-events:account -->',
+    account,
+    '<!-- /stripe-events -->',
+    '<!-- stripe-events:connect -->',
+    '`account.updated`, `account.application.deauthorized`',
+    '<!-- /stripe-events -->',
+  ].join('\n');
 
 function makeRoot(): string {
   const root = mkdtempSync(path.join(tmpdir(), 'myk9-phase3-'));
@@ -61,7 +83,7 @@ function writeCompleteRoot(root: string): void {
   writeFileSync(path.join(root, PAYOUT_GUARD), PAYOUT_GUARD_SOURCE);
   writeFileSync(
     path.join(root, 'apps/myk9show/supabase/functions/stripe-webhook/index.ts'),
-    'STRIPE_CONNECT_WEBHOOK_SECRET account.updated account.application.deauthorized'
+    WEBHOOK_SOURCE
   );
   writeFileSync(
     path.join(root, 'apps/myk9show/supabase/functions/_shared/connectAccountMapper.ts'),
@@ -87,6 +109,7 @@ function writeCompleteRoot(root: string): void {
       'PAYOUT_CRON_SECRET',
       'delete from public.stripe_customers',
       'delete from public.club_stripe_accounts',
+      eventBlocks('`charge.refunded`'),
     ].join('\n')
   );
   writeFileSync(
@@ -98,6 +121,7 @@ function writeCompleteRoot(root: string): void {
       'STRIPE_WEBHOOK_SECRET=whsec_',
       'STRIPE_CONNECT_WEBHOOK_SECRET=whsec_',
       'low-value entry payment + refund',
+      eventBlocks('`charge.refunded`'),
     ].join('\n')
   );
 }
@@ -180,6 +204,29 @@ describe('phase 3 stripe cutover preflight', () => {
       key: 'mp04_mode_scoping_source_gate',
       status: 'fail',
       detail: `missing: row.livemode === stripeLivemode in ${PAYOUT_GUARD}, summary.mode_mismatch++ in ${PAYOUT_GUARD}`,
+    });
+  });
+
+  it('lists every handled webhook event in both docs of this repository', () => {
+    expect(checkWebhookEventDocs(path.resolve(__dirname, '../..'))).toMatchObject({
+      status: 'ok',
+    });
+  });
+
+  it('names the doc and the event when a list and the code differ', () => {
+    const root = makeRoot();
+    writeCompleteRoot(root);
+    writeFileSync(
+      path.join(root, 'docs/operations/stripe-platform-setup.md'),
+      eventBlocks('`refund.failed`')
+    );
+
+    expect(checkWebhookEventDocs(root)).toEqual({
+      key: 'webhook_event_docs',
+      status: 'fail',
+      detail:
+        'docs/operations/stripe-platform-setup.md account list is missing charge.refunded; ' +
+        'docs/operations/stripe-platform-setup.md account list has unhandled refund.failed',
     });
   });
 

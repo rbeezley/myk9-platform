@@ -18,7 +18,7 @@ export interface ClubMoneyEmail {
 
 export type SendEmail = (to: string, subject: string, html: string) => Promise<void>;
 
-const DEFAULT_SITE_URL = 'https://myk9show.com';
+export const DEFAULT_SITE_URL = 'https://myk9show.com';
 
 export function escapeHtml(value: string): string {
   return value

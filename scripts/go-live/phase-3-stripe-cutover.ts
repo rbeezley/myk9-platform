@@ -30,6 +30,7 @@ export function buildPhase3Checks(rootDir: string): Phase3Check[] {
     checkRunbookCoverage(rootDir),
     checkStripePlatformRunbook(rootDir),
     checkConnectWebhookSource(rootDir),
+    checkWebhookEventDocs(rootDir),
   ];
 }
 
@@ -169,6 +170,53 @@ export function checkConnectWebhookSource(rootDir: string): Phase3Check {
       missing.length === 0
         ? 'connected-account webhook source markers are present'
         : `missing: ${missing.join(', ')}`,
+  };
+}
+
+const EVENT_DOCS = [
+  'docs/operations/go-live-runbook.md',
+  'docs/operations/stripe-platform-setup.md',
+] as const;
+
+// Delivered by the connected-accounts endpoint; every other handled event belongs to the account one.
+const CONNECT_EVENTS: readonly string[] = ['account.updated', 'account.application.deauthorized'];
+
+/**
+ * Stripe only sends what an endpoint subscribes to, so each doc's event lists must equal the
+ * events `stripe-webhook` handles (MYK9-3837). The lists sit between `stripe-events` comments.
+ */
+export function checkWebhookEventDocs(rootDir: string): Phase3Check {
+  const source = readOptional(path.join(rootDir, FUNCTIONS_DIR, 'stripe-webhook/index.ts'));
+  const dispatch = /function handleEvent\([\s\S]*?\n\s*default:/.exec(source)?.[0] ?? '';
+  const handled = [...dispatch.matchAll(/case\s+['"]([^'"]+)['"]/g)].map(match => match[1] ?? '');
+
+  const problems =
+    handled.length === 0 ? ['no handled events found in stripe-webhook/index.ts'] : [];
+  for (const doc of EVENT_DOCS) {
+    const text = readOptional(path.join(rootDir, doc));
+    for (const scope of ['account', 'connect'] as const) {
+      const block = new RegExp(
+        `<!-- stripe-events:${scope} -->([\\s\\S]*?)<!-- /stripe-events -->`
+      ).exec(text)?.[1];
+      const listed = [...(block ?? '').matchAll(/`([^`]+)`/g)].map(match => match[1] ?? '');
+      const expected = handled.filter(
+        event => CONNECT_EVENTS.includes(event) === (scope === 'connect')
+      );
+      const missing = expected.filter(event => !listed.includes(event));
+      const extra = listed.filter(event => !expected.includes(event));
+      if (missing.length > 0)
+        problems.push(`${doc} ${scope} list is missing ${missing.join(', ')}`);
+      if (extra.length > 0) {
+        problems.push(`${doc} ${scope} list has unhandled ${extra.join(', ')}`);
+      }
+    }
+  }
+
+  return {
+    key: 'webhook_event_docs',
+    status: problems.length === 0 ? 'ok' : 'fail',
+    detail:
+      problems.length === 0 ? 'both docs list every handled webhook event' : problems.join('; '),
   };
 }
 

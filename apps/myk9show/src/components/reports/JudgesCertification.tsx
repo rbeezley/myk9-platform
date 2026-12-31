@@ -4,6 +4,7 @@ import type { ReportProps } from '@/lib/reports/types';
 import { isQualifyingReportEntry } from '@/lib/reports/akcReportAccounting';
 import { formatReportDate } from '@/lib/reports/reportUtils';
 import { classesByJudge } from '@/lib/reports/trialJudges';
+import { ReportBrand } from './ReportBrand';
 
 const BLANK_JUDGE = '___________';
 
@@ -65,7 +66,7 @@ const JudgeCertificationPage: React.FC<{
   return (
     <div className="report-page">
       <div className="report-header">
-        <div className="report-logo">myK9Show</div>
+        <ReportBrand />
         <h1 className="report-title">Scent Work Judge&apos;s Certification</h1>
         {(clubName ?? showName) && <p className="report-subtitle">{clubName ?? showName}</p>}
         {trial && (

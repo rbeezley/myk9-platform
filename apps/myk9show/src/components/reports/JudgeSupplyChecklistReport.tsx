@@ -1,6 +1,7 @@
 import React from 'react';
 import type { ReportProps } from '@/lib/reports/types';
 import { judgeKey, type ReportJudgeSupplyRow } from '@/features/judge-supplies/types';
+import { ReportBrand } from './ReportBrand';
 
 type ShowJudgeSupplyRow = ReportJudgeSupplyRow;
 
@@ -77,7 +78,7 @@ export const JudgeSupplyChecklistReport: React.FC<ReportProps> = ({
     return (
       <div className="report-page">
         <div className="report-header">
-          <div className="report-logo">myK9Show</div>
+          <ReportBrand />
           <h1 className="report-title">Judge Supply Checklists</h1>
           {showName && <p className="report-subtitle">{showName}</p>}
         </div>
@@ -99,7 +100,7 @@ export const JudgeSupplyChecklistReport: React.FC<ReportProps> = ({
           data-testid={`supply-page-${page.judgeKey}`}
         >
           <div className="report-header">
-            <div className="report-logo">myK9Show</div>
+            <ReportBrand />
             <h1 className="report-title">Judge Supply Checklist</h1>
             {showName && <p className="report-subtitle">{showName}</p>}
           </div>

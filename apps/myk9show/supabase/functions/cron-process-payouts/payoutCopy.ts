@@ -1,6 +1,8 @@
 // Operator-alert wording the payout run shares (MYK9-2170), kept apart from
 // the flow so processShow and the Stripe reconciliation both use one copy.
 
+import { DEFAULT_SITE_URL, escapeHtml } from '../_shared/clubMoneyEmails.ts';
+
 const WAITS_AGAIN =
   'The next run recalculates this payout and it waits for approval again; nothing is sent until a site admin approves it.';
 
@@ -29,15 +31,28 @@ export function payoutRetryNote(
       : `<p>${delay} Tomorrow’s run retries automatically. ${FIRST_PAYOUT_WAITS}</p>`;
   }
   if (kind === 'transfer_failed') {
-    const look =
-      'A non-balance failure usually needs a look: check the show_payouts row and the Stripe dashboard.';
     return brakeOn
-      ? `<p>${WAITS_AGAIN} ${look}</p>`
-      : `<p>This will retry tomorrow, but a non-balance failure usually needs a look: check the show_payouts row and the Stripe dashboard. ${FIRST_PAYOUT_WAITS}</p>`;
+      ? `<p>${WAITS_AGAIN}</p>`
+      : `<p>This will retry tomorrow. ${FIRST_PAYOUT_WAITS}</p>`;
   }
   const reconcile =
     'checks Stripe for an existing transfer for this show (transfer_group) and reconciles instead of paying twice.';
   return brakeOn
     ? `<p>${WAITS_AGAIN} Before any send, the run ${reconcile}</p>`
     : `<p>Before re-sending, the next run ${reconcile} ${FIRST_PAYOUT_WAITS}</p>`;
+}
+
+/**
+ * What the operator does about a transfer Stripe refused (MYK9-3839). The link
+ * is the app's `payoutReminderHref` (MYK9-3745); a test holds the two together.
+ */
+export function payoutFailureLookNote(
+  siteUrl: string | undefined,
+  payoutId: string | null
+): string {
+  const what = payoutId ? 'See this payout’s status' : 'Open the Payouts page';
+  const query = payoutId ? `?payout=${encodeURIComponent(payoutId)}#waiting-for-you` : '';
+  const url = `${(siteUrl || DEFAULT_SITE_URL).replace(/\/+$/, '')}/admin/payouts${query}`;
+  return `<p>A failure like this usually needs a person to look. <a
+    href="${escapeHtml(url)}">${what} in admin</a>, then check the club’s account in the Stripe dashboard.</p>`;
 }

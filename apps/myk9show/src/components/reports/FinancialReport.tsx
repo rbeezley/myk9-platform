@@ -32,6 +32,7 @@ import {
 // outstanding, net) is the entry form's, read once from the server by
 // `financial_report_forms` and printed in each form's footer and the summary.
 import { listUnresolvedMoneyRoots, type FinancialReportLine } from './financialReportTotals';
+import { ReportBrand } from './ReportBrand';
 
 export const REFUNDS_WAITING_NOT_LOADED =
   'Refund decisions did not load, so refunds waiting for a decision may be missing. Reconnect and open the report again.';
@@ -55,7 +56,7 @@ export const FinancialReport: React.FC<ReportProps> = ({
 
   const header = (
     <div className="report-header">
-      <div className="report-logo">myK9Show</div>
+      <ReportBrand />
       <h1 className="report-title">{orgTitle} Financial Report</h1>
       {showName && <p className="report-subtitle">{showName}</p>}
       {showDates && <p className="report-subtitle">{showDates}</p>}

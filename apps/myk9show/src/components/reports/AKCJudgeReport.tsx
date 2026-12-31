@@ -4,6 +4,7 @@ import { formatReportDate } from '@/lib/reports/reportUtils';
 import { judgeReportCopies } from '@/lib/reports/trialJudges';
 import { reportEntryOutcome } from '@/lib/reports/akcReportAccounting';
 import { sortClassesForCatalog } from '@/lib/reports/catalogClassOrder';
+import { ReportBrand } from './ReportBrand';
 
 /** A recorded result: the judge saw this dog. An unscored, absent or pulled dog is not. */
 const JUDGED_OUTCOMES = new Set([
@@ -107,7 +108,7 @@ const JudgeReportPage: React.FC<ReportProps> = props => {
     <>
       <div className="report-page akc-judge">
         <div className="report-header">
-          <div className="report-logo">myK9Show</div>
+          <ReportBrand />
           <h1 className="report-title">AKC Scent Work Trial</h1>
           <p className="report-subtitle">Judge&apos;s Report</p>
         </div>

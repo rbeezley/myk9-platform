@@ -1,6 +1,6 @@
 /**
- * Says why the payout a reminder link named is not one of the cards below
- * (MYK9-3745).
+ * Says why the payout a link named (a reminder or a failure email) is not one of
+ * the cards below (MYK9-3745).
  */
 import { Button } from '@/components/ui/button';
 import { useOnlineStatus } from '@/lib/networkUtils';
@@ -25,15 +25,15 @@ export function LinkedPayoutNote({
 
   let text: string;
   if (checking) {
-    text = 'Checking the payout from your reminder. It may be waiting for your approval.';
+    text = 'Checking the linked payout. It may be waiting for your approval.';
   } else if (!payouts) {
     text = online
-      ? 'We could not check the payout from your reminder. It may be waiting for your approval.'
-      : 'Offline. The payout from your reminder cannot be checked. It may be waiting for your approval.';
+      ? 'We could not check the linked payout. It may be waiting for your approval.'
+      : 'Offline. The linked payout cannot be checked. It may be waiting for your approval.';
   } else {
     text = finishedReason
-      ? `From your reminder: ${finishedReason}`
-      : 'The payout from your reminder still needs you, but it is not shown below.';
+      ? `Linked payout: ${finishedReason}`
+      : 'The linked payout still needs you, but it is not shown below.';
   }
   // Offered once a read has answered badly; offline it retries itself.
   const canRetry = online && !checking && finishedReason === null;

@@ -28,6 +28,7 @@ import {
   type WatchableEntryRow,
   type WatcherRow,
 } from './runProximity.ts';
+import { fetchRingMarkSavedAt, isStaleRingAlert } from '../_shared/ringAlertFreshness.ts';
 import {
   decideChannels,
   dispatchProximityAlerts,
@@ -68,6 +69,11 @@ handle<WebhookPayload>(
     // guard, not just a noise guard.
     if (!shouldAlertOnTransition(body.record, body.old_record)) {
       return { status: 'no_action' };
+    }
+
+    // MYK9-3856: a mark saved while the device was offline is history by now. No push, no SMS.
+    if (isStaleRingAlert(await fetchRingMarkSavedAt(supabase, body.record.id))) {
+      return { status: 'stale_ring_mark' };
     }
 
     const classId = body.record.class_id;

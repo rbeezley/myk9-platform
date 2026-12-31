@@ -59,7 +59,7 @@ export interface WebPushSender {
   sendNotification(
     subscription: { endpoint: string; keys: { p256dh: string; auth: string } },
     payload: string,
-    options?: { timeout?: number }
+    options?: { timeout?: number; TTL?: number }
   ): Promise<unknown>;
 }
 
@@ -132,6 +132,7 @@ export async function sendWebPushBatch(
     deadlineMs = PUSH_SEND_DEADLINE_MS,
     now = Date.now,
     onOutcome,
+    ttlSeconds,
   }: {
     label: string;
     quiet?: boolean;
@@ -140,6 +141,8 @@ export async function sendWebPushBatch(
     now?: () => number;
     /** Called once per subscription, for callers that account per person. */
     onOutcome?: (userId: string, outcome: PushDeviceOutcome) => void;
+    /** How long the push service may hold the message; omitted = its default (weeks). */
+    ttlSeconds?: number;
   }
 ): Promise<PushBatchResult> {
   const payloadFor = typeof payload === 'function' ? payload : () => payload;
@@ -168,7 +171,10 @@ export async function sendWebPushBatch(
           webpush,
           { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },
           body,
-          { timeout: PUSH_SEND_TIMEOUT_MS }
+          {
+            timeout: PUSH_SEND_TIMEOUT_MS,
+            ...(ttlSeconds === undefined ? {} : { TTL: ttlSeconds }),
+          }
         );
         result.sent++;
         onOutcome?.(sub.user_id, 'sent');

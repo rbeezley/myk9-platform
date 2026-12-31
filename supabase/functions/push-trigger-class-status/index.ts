@@ -10,6 +10,11 @@ import {
   sendWebPushBatch,
 } from '../_shared/pushFanout.ts';
 import { requirePushWebhookSecret } from '../_shared/pushWebhookAuth.ts';
+import {
+  fetchFirstScoreSavedAt,
+  isStaleRingAlert,
+  RING_ALERT_TTL_SECONDS,
+} from '../_shared/ringAlertFreshness.ts';
 
 interface WebhookPayload {
   type: 'UPDATE';
@@ -37,6 +42,11 @@ handle<WebhookPayload>(
     // Only fire when status transitions to 'in_progress'
     if (payload.record.status !== 'in_progress' || payload.old_record.status === 'in_progress') {
       return { status: 'no_action' };
+    }
+
+    // MYK9-3856: scores uploaded after an offline spell start the class long after it ran.
+    if (isStaleRingAlert(await fetchFirstScoreSavedAt(supabase, payload.record.id))) {
+      return { status: 'stale_class_start' };
     }
 
     // Resolve owner, co-owner, and handler accounts for active entries in this class.
@@ -88,6 +98,7 @@ handle<WebhookPayload>(
     });
     const outcome = await sendWebPushBatch(webpush, supabase, subscriptions, pushPayload, {
       label: 'push-trigger-class-status',
+      ttlSeconds: RING_ALERT_TTL_SECONDS,
     });
 
     if (isTruncatedPushBatch(outcome, subscriptions.length)) {

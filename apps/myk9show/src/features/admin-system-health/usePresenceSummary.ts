@@ -21,7 +21,18 @@ export interface PresenceShow {
   entered_people: number;
 }
 
+/** MYK9-3866: a show that has not ended, whether or not anyone has been online for it. */
+export interface UpcomingShow {
+  show_id: string;
+  name: string;
+  start_date: string;
+  entries_closed: boolean;
+  entered_people: number;
+}
+
 export interface PresenceSummary {
+  /** Absent until the database has the MYK9-3866 function. */
+  upcoming?: UpcomingShow[] | undefined;
   active_now: number;
   days: PresenceDay[];
   shows: PresenceShow[];
@@ -35,6 +46,7 @@ export function parsePresenceSummary(raw: unknown): PresenceSummary {
     active_now: typeof r.active_now === 'number' ? r.active_now : 0,
     days: Array.isArray(r.days) ? r.days : [],
     shows: Array.isArray(r.shows) ? r.shows : [],
+    upcoming: Array.isArray(r.upcoming) ? r.upcoming : undefined,
   };
 }
 

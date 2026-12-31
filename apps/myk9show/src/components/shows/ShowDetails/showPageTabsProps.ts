@@ -1,4 +1,5 @@
 import type { PrimaryTabDef } from '@/components/common/PrimaryTabs';
+import type { ShowTotals } from '@/features/_shared/showTotals';
 import type { ClassInfo } from '@/components/shows/tabs/classInfo';
 import type { TrialStats } from '@/components/shows/tabs/trialStats';
 import type { Show } from '@/types/show-types';
@@ -31,4 +32,6 @@ export interface ShowPageTabsProps {
   exhibitorEntryDataState?: SubmittedEntryReadState;
   /** Manager Details tab only: the catalog entry count, `null` while unavailable (no false zero). */
   managerEntryCount?: number | null;
+  /** MYK9-3866: entries, dogs and people for the Details page; null while entries are unread. */
+  managerShowTotals?: ShowTotals | null;
 }

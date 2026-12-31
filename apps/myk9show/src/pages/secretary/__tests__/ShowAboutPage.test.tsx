@@ -67,6 +67,7 @@ beforeEach(() => {
     canManageShow: true,
     judges: [{ judgeId: 'j-1', judgeName: 'Pat Donovan', assignedClasses: [{}, {}, {}] }],
     managerEntryCount: 12,
+    managerShowTotals: { entries: 12, dogs: 7, people: 5 },
   };
   harness.wifi = {
     data: { venueWifiNetwork: 'ExpoGuest', venueWifiPassword: 'dogs1234' },

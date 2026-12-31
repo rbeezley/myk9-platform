@@ -27,6 +27,8 @@ declare
   h3 uuid := gen_random_uuid();
   h4 uuid := gen_random_uuid();
   h5 uuid := gen_random_uuid();
+  owner_only uuid := gen_random_uuid();
+  practice_club uuid := gen_random_uuid();
   base timestamptz := ((date_trunc('day', now() at time zone 'America/Chicago') - interval '1 day' + interval '12 hours') at time zone 'America/Chicago');
 begin
   insert into auth.users (id) values (u1), (u2), (u3);
@@ -175,6 +177,29 @@ begin
     raise exception 'FAIL: entered_people must count distinct handlers with eligible entries only (expected 2)';
   end if;
   raise notice 'PASS: admin summary: daily peaks, show ranking, deleted show hidden, entered people';
+
+  -- MYK9-3866: an entry with no linked handler counts the dog's owner.
+  insert into public.people (id, first_name, last_name, email)
+  values (owner_only, 'MYK9-3866', 'Owner', 'myk9-3866-owner@example.test');
+  update public.dogs set owner_id = owner_only where id = dogs[2];
+  update public.entries set handler_id = null where dog_id = dogs[2];
+  -- MYK9-3866: upcoming shows list without any presence; ended, draft and practice-club shows do not.
+  insert into public.clubs (id, name, is_demo) values (practice_club, 'MYK9-3866 Practice Club', true);
+  insert into public.shows (id, name, organization, start_date, end_date, club_id, status)
+  values (gen_random_uuid(), 'MYK9-3866 Ended', 'AKC', current_date - 10, current_date - 9, club, 'published'),
+         (gen_random_uuid(), 'MYK9-3866 Draft', 'AKC', current_date + 10, current_date + 10, club, 'draft'),
+         (gen_random_uuid(), 'MYK9-3866 Practice', 'AKC', current_date + 10, current_date + 10, practice_club, 'published');
+  delete from public.presence_show_samples;
+  summary := public.get_presence_summary(30);
+  if (select (x ->> 'entered_people')::integer from jsonb_array_elements(summary -> 'upcoming') x
+      where x ->> 'show_id' = live_show::text) is distinct from 3 then
+    raise exception 'FAIL: upcoming show should count h1, h5 and the unhandled dog''s owner: %', summary -> 'upcoming';
+  end if;
+  if exists (select 1 from jsonb_array_elements(summary -> 'upcoming') x
+             where x ->> 'name' in ('MYK9-3866 Ended', 'MYK9-3866 Draft', 'MYK9-3866 Practice', 'MYK9-3023 Deleted Show')) then
+    raise exception 'FAIL: upcoming lists a show it should not: %', summary -> 'upcoming';
+  end if;
+  raise notice 'PASS: upcoming shows with people entered';
 
   -- A non-admin is refused.
   create or replace function public.is_site_admin() returns boolean language sql as 'select false';

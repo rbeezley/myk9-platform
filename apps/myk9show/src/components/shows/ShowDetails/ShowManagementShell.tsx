@@ -1,4 +1,5 @@
 import { getPublishRequirementsHref } from '@/features/publishing/publishAttention';
+import type { ShowTotals } from '@/features/_shared/showTotals';
 import { Suspense, lazy, useMemo, useState, useEffect } from 'react';
 import { Outlet, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
@@ -79,6 +80,7 @@ export interface ShowManagementShellProps {
   /** From the fast-loader; gates the delete dialog (null on a list-fallback load). */
   showId: string | null;
   catalogEntryCount: number;
+  showTotals?: ShowTotals | undefined;
   canonicalShowHref: string;
   activeManagementSection: string | undefined;
   /** The fully-built tab data, handed to every tab page through the outlet. */
@@ -149,6 +151,7 @@ function AuthorizedShowManagementShell({
   show,
   showId,
   catalogEntryCount,
+  showTotals,
   canonicalShowHref,
   activeManagementSection,
   tabs,
@@ -293,9 +296,10 @@ function AuthorizedShowManagementShell({
   const openPublishing = (anchor: string) =>
     navigate(`${canonicalShowHref}/about#${anchor}`, { replace: true });
   const detailsEntryCount = entryDataUnavailable ? null : catalogEntryCount;
+  const detailsTotals = entryDataUnavailable ? null : (showTotals ?? null);
   const outletContext = useMemo(
-    () => ({ ...tabs, managerEntryCount: detailsEntryCount }),
-    [tabs, detailsEntryCount]
+    () => ({ ...tabs, managerEntryCount: detailsEntryCount, managerShowTotals: detailsTotals }),
+    [tabs, detailsEntryCount, detailsTotals]
   );
 
   return (

@@ -1,4 +1,5 @@
 import { ExternalLink, MapPin, Wifi } from 'lucide-react';
+import { formatShowTotals, type ShowTotals } from '@/features/_shared/showTotals';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useShowVenueWifi } from '@/hooks/queries/useShowVenueWifi';
 import { formatFee } from '@/utils/format';
@@ -69,7 +70,7 @@ function isBlank(value: string | number | null | undefined): boolean {
  * how exhibitors may pay. The venue is NOT repeated here (it is in Venue & Wi-Fi). A payment
  * method whose value is not known yet (a partial or stale read) claims nothing.
  */
-export function ShowAboutEntries({ show, entryCount }: { show: Show; entryCount: number | null }) {
+export function ShowAboutEntries({ show, totals }: { show: Show; totals: ShowTotals | null }) {
   const close = entryCloseLabel(useLandingEntryWindow(show));
   const dayOfFee = printableDayOfFee(show.dayOfShowFee);
   const methods = [
@@ -77,16 +78,11 @@ export function ShowAboutEntries({ show, entryCount }: { show: Show; entryCount:
     show.acceptCheckPayments && 'Check',
     show.acceptCashPayments && 'Cash',
   ].filter((method): method is string => typeof method === 'string');
-  const count =
-    entryCount === null
-      ? 'Entry count unavailable'
-      : `${entryCount} ${entryCount === 1 ? 'entry' : 'entries'}`;
   return (
     <section aria-label="Entries and fees" className="space-y-1 p-4">
       <h3 className={DETAILS_SUBHEADING}>Entries &amp; fees</h3>
-      <p className="text-sm">
-        {count} · {close ? close.sentence : 'No closing date set'}
-      </p>
+      <p className="text-sm">{totals ? formatShowTotals(totals) : 'Entry count unavailable'}</p>
+      <p className="text-sm">{close ? close.sentence : 'No closing date set'}</p>
       <p className="text-sm">
         {isBlank(show.preEntryFee)
           ? 'No entry fee set yet'

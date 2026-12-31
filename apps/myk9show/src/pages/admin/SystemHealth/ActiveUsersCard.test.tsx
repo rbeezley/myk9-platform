@@ -34,6 +34,27 @@ describe('ActiveUsersCard', () => {
     expect(screen.getByText(/No show has recorded activity yet/)).toBeInTheDocument();
   });
 
+  it('lists upcoming shows with people entered, without opening the lists', () => {
+    state.value.data = {
+      active_now: 0,
+      days: [],
+      shows: [],
+      upcoming: [
+        {
+          show_id: 'u1',
+          name: 'March Trial',
+          start_date: '2027-03-13',
+          entries_closed: true,
+          entered_people: 51,
+        },
+      ],
+    };
+    render(<ActiveUsersCard />);
+    expect(screen.getByText('March Trial')).toBeInTheDocument();
+    expect(screen.getByText('51 people')).toBeInTheDocument();
+    expect(screen.getByText(/Sat, Mar 13 · entries closed/)).toBeInTheDocument();
+  });
+
   it('says the read failed rather than showing zero online', () => {
     state.value = { isLoading: false, error: new Error('boom'), refetch: vi.fn() };
     render(<ActiveUsersCard />);

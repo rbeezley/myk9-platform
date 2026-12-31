@@ -30,8 +30,8 @@ function names(orders: MyEntry[], mode: OrdersPickerMode): string[] {
 describe('OrdersReceiptsList: same dog, same class', () => {
   it.each(['edit', 'receipt'] as const)('names the trial and its date (%s)', mode => {
     const orders = toOrders([
-      willow('a', '2026-09-12T15:00:00Z'),
-      willow('b', '2026-09-12T15:00:00Z', { trialName: 'Trial 2', trialNumber: 'Trial 2' }),
+      willow('a', '2026-09-12T15:00:00'),
+      willow('b', '2026-09-12T15:00:00', { trialName: 'Trial 2', trialNumber: 'Trial 2' }),
     ]);
     render(<OrdersReceiptsList orders={orders} mode={mode} onSelect={vi.fn()} />);
 
@@ -45,17 +45,17 @@ describe('OrdersReceiptsList: same dog, same class', () => {
 
   it('adds the time when two orders match on everything else', () => {
     const [first, second] = names(
-      toOrders([willow('a', '2026-09-12T15:00:00Z'), willow('b', '2026-09-12T18:30:00Z')]),
+      toOrders([willow('a', '2026-09-12T15:00:00'), willow('b', '2026-09-12T18:30:00')]),
       'edit'
     );
 
     expect(first).not.toBe(second);
-    expect(first).toMatch(/entered Sep 12, 2026, \d{1,2}:00 (AM|PM)/);
+    expect(first).toMatch(/entered Sep 12, 2026, 3:00 PM/);
   });
 
   it('numbers orders that even the time cannot tell apart', () => {
     const [first, second] = names(
-      toOrders([willow('a', '2026-09-12T15:00:00Z'), willow('b', '2026-09-12T15:00:00Z')]),
+      toOrders([willow('a', '2026-09-12T15:00:00'), willow('b', '2026-09-12T15:00:00')]),
       'receipt'
     );
 
@@ -65,7 +65,7 @@ describe('OrdersReceiptsList: same dog, same class', () => {
 
   it('says which dog runs which class when an order has two dogs', () => {
     const [order] = toOrders([
-      willow('a', '2026-09-12T15:00:00Z'),
+      willow('a', '2026-09-12T15:00:00'),
       makeRow({
         id: 'r',
         registrationId: 'reg-a',

@@ -110,8 +110,25 @@ describe('ReceiptEntryDialog — the orders list stage (task 4.1)', () => {
       )
     );
     expect(within(rows[1]).getByRole('button')).toHaveAccessibleName(
-      new RegExp(`^Receipt for Scout · Container Novice A · .* entered ${submitted}`)
+      new RegExp(
+        `^Receipt for Scout · Container Novice A · Sat, Oct 24 · Trial 1; ` +
+          `Interior Novice B · Sun, Oct 25 · Trial 3 · entered ${submitted}`
+      )
     );
+    // The same lines are on screen, not only in the accessible name.
+    for (const line of [
+      'Juni: Exterior Excellent · Sat, Oct 24 · Trial 1',
+      'Willow: Interior Advanced · Sat, Oct 24 · Trial 1',
+      'Willow: Container Novice A · Sat, Oct 24 · Trial 2',
+    ]) {
+      expect(within(rows[0]).getByText(line)).toBeInTheDocument();
+    }
+    for (const line of [
+      'Container Novice A · Sat, Oct 24 · Trial 1',
+      'Interior Novice B · Sun, Oct 25 · Trial 3',
+    ]) {
+      expect(within(rows[1]).getByText(line)).toBeInTheDocument();
+    }
     expect(screen.queryByText(/HSC-100/)).not.toBeInTheDocument();
     // Money in words, no chip: exhibitor-money-on-exception.
     // MYK9-3307: the row states money in words only; the order total it used

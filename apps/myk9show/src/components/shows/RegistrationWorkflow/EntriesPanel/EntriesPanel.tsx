@@ -157,14 +157,17 @@ export const EntriesPanel: React.FC<EntriesPanelProps> = ({
   const { requestRemove, dialog: removeConfirmDialog } = useRemoveLineConfirm(groups, onRemoveLine);
   // The shell is the scrollport; it pads its scroll-padding-bottom by this bar (MYK9-1138).
   const { setBarHeight } = useRegistrationShellChrome();
-  // An unpinned bar covers nothing, so the shell must not pad for it (MYK9-3885).
+  // An unpinned bar covers nothing, so the shell must not pad for it (MYK9-3885). The height is
+  // held here because a bar that re-pins without resizing reports nothing new.
   const [footerRef, unpinned] = useUnpinWhenTooTall();
+  const [barHeight, setMeasuredBarHeight] = useState(0);
   const actionBarRef = useRegisterActionBar<HTMLDivElement>({
-    onHeightChange: height => setBarHeight(unpinned ? 0 : height),
+    onHeightChange: setMeasuredBarHeight,
   });
   useEffect(() => {
-    if (unpinned) setBarHeight(0);
-  }, [unpinned, setBarHeight]);
+    setBarHeight(unpinned ? 0 : barHeight);
+  }, [unpinned, barHeight, setBarHeight]);
+  useEffect(() => () => setBarHeight(0), [setBarHeight]);
   const showRemove = isPayment && !!onRemoveLine;
 
   const lines = (

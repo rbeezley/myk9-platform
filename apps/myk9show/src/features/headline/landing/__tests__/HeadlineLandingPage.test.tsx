@@ -164,16 +164,18 @@ describe('HeadlineLandingPage', () => {
   });
 
   it('titles the judges section by what the data says', () => {
-    const { unmount } = render(<HeadlineLandingPage show={null} trial={null} allTrials={[]} />);
-    expect(screen.getByRole('heading', { name: 'The bench is set.' })).toBeTruthy();
-    expect(screen.queryByText('Judges to be announced.')).toBeNull();
-    unmount();
-
-    landingDataState.judges = [];
     render(<HeadlineLandingPage show={null} trial={null} allTrials={[]} />);
-    expect(screen.getByRole('heading', { name: 'Judges to be announced.' })).toBeTruthy();
-    expect(screen.queryByText('The bench is set.')).toBeNull();
-    expect(screen.queryByText('Judges to be announced')).toBeNull();
+    expect(screen.getByRole('heading', { name: 'The bench is set.' })).toBeTruthy();
+  });
+
+  // MYK9-3874: the class list above already says "Judge to be announced".
+  it('drops the judges section and its link when nobody is assigned, and renumbers', () => {
+    landingDataState.judges = [];
+    const { container } = render(<HeadlineLandingPage show={null} trial={null} allTrials={[]} />);
+    expect(screen.queryByText(/judges to be announced/i)).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Judges' })).toBeNull();
+    expect(container.querySelector('#judges')).toBeNull();
+    expect(container.querySelector('#particulars .hd-folio')).toHaveTextContent('§ 01');
   });
 
   it('states the entry limit in plain words', () => {

@@ -65,6 +65,14 @@ function joinOrFallback(items: string[], fallback: string): string {
   return present.length > 0 ? present.join(' · ') : fallback;
 }
 
+/**
+ * MYK9-3874: the panel is for named judges only. With none assigned the class list above already
+ * says "Judge to be announced", and a loading or failed read claims nothing.
+ */
+function hasJudgePanel(data: HeritageLandingData): boolean {
+  return (data.judgesState ?? 'ready') === 'ready' && data.judges.length > 0;
+}
+
 function HeadlineNav({
   data,
   canEnterOnline,
@@ -92,7 +100,7 @@ function HeadlineNav({
         <div className="hd-nav-inner">
           <div className="hd-nav-links">
             <a href="#particulars">Details</a>
-            <a href="#judges">Judges</a>
+            {hasJudgePanel(data) && <a href="#judges">Judges</a>}
             <a href="#roster">Entry status</a>
             <a href="#schedule">Schedule</a>
           </div>
@@ -117,48 +125,39 @@ function HeadlineNav({
 }
 
 function Judges({ data }: { data: HeritageLandingData }) {
-  // A loading or failed judge read is not "no judges": show nothing rather than the placeholder.
-  if ((data.judgesState ?? 'ready') !== 'ready') return null;
+  if (!hasJudgePanel(data)) return null;
   const judges = data.judges;
 
   return (
     <section className="hd-section" id="judges">
       <SectionHead
         index={1}
-        kicker={judges.length > 0 ? 'Approved judging panel' : 'Judging panel'}
-        title={
-          judges.length === 0
-            ? 'Judges to be announced.'
-            : (data.judgesComplete ?? true)
-              ? 'The bench is set.'
-              : 'Some judges to be announced.'
-        }
+        kicker="Approved judging panel"
+        title={(data.judgesComplete ?? true) ? 'The bench is set.' : 'Some judges to be announced.'}
       />
-      {judges.length > 0 && (
-        <div className="hd-judges">
-          {judges.map(judge => (
-            <div className="hd-judge" key={judge.id}>
-              <div className="role">{joinOrFallback(judge.trials, 'Trials to be announced')}</div>
-              <h3 className="name">{judge.name}</h3>
-              <div className="city">{judge.city ?? 'Assignment details will be posted here'}</div>
-              {judge.elements.length > 0 && (
-                <div className="panel">
-                  <span className="panel-label">Element panel</span>
-                  {judge.elements.join(', ')}
-                </div>
-              )}
-            </div>
-          ))}
-        </div>
-      )}
+      <div className="hd-judges">
+        {judges.map(judge => (
+          <div className="hd-judge" key={judge.id}>
+            <div className="role">{joinOrFallback(judge.trials, 'Trials to be announced')}</div>
+            <h3 className="name">{judge.name}</h3>
+            <div className="city">{judge.city ?? 'Assignment details will be posted here'}</div>
+            {judge.elements.length > 0 && (
+              <div className="panel">
+                <span className="panel-label">Element panel</span>
+                {judge.elements.join(', ')}
+              </div>
+            )}
+          </div>
+        ))}
+      </div>
     </section>
   );
 }
 
-function Particulars({ data }: { data: HeritageLandingData }) {
+function Particulars({ data, index }: { data: HeritageLandingData; index: number }) {
   return (
     <section className="hd-section" id="particulars">
-      <SectionHead index={2} kicker="Before you enter" title="Entry details.">
+      <SectionHead index={index} kicker="Before you enter" title="Entry details.">
         <p className="hd-prose">{data.welcomeText ?? data.showSubtitle}</p>
       </SectionHead>
       <div
@@ -235,16 +234,18 @@ function Roster({
   data,
   canEnterOnline,
   entryClosed,
+  index,
 }: {
   data: HeritageLandingData;
   canEnterOnline: boolean;
   entryClosed: boolean;
+  index: number;
 }) {
   const hasLimit = typeof data.entryLimit === 'number' && data.entryLimit > 0;
   const pct = entryCapacityPercent(data.entryCount, data.entryLimit);
   return (
     <section className="hd-section" id="roster">
-      <SectionHead index={3} kicker="Live status" title="Entry status at a glance." />
+      <SectionHead index={index} kicker="Live status" title="Entry status at a glance." />
       <div className="hd-twocol">
         <div
           className="hd-capacity in"
@@ -361,6 +362,8 @@ export function HeadlineLandingPage({
     under: enterScrolledAway,
   } = useScrolledUnder<HTMLAnchorElement>(canEnterOnline);
   const hero = heroFacts(show, data, buildOfferedClasses(show));
+  // Section numbers close up when there is no judge panel.
+  const first = hasJudgePanel(data) ? 2 : 1;
   const accent = clubTheme(show?.accentColor, headlineColors.accent, headlineColors.paper);
   const themeVars = {
     '--hd-accent': accent.ink,
@@ -410,12 +413,17 @@ export function HeadlineLandingPage({
         />
         <OfferedClassesSection show={show} className="hd-section" title="Trials and judges" />
         <Judges data={data} />
-        <Particulars data={data} />
+        <Particulars data={data} index={first} />
         <WithdrawalPolicySection showId={show?.id} className="hd-section" />
         <ScoutingStatementSection statement={data.scoutingStatement} className="hd-section" />
-        <Roster data={data} canEnterOnline={canEnterOnline} entryClosed={entryClosed} />
-        <ScheduleAndPlan data={data} />
-        <Officers data={data} />
+        <Roster
+          data={data}
+          canEnterOnline={canEnterOnline}
+          entryClosed={entryClosed}
+          index={first + 1}
+        />
+        <ScheduleAndPlan data={data} index={first + 2} />
+        <Officers data={data} index={first + 3} />
         <FinalCta data={data} canEnterOnline={canEnterOnline} entryClosed={entryClosed} />
       </main>
       <Footer data={data} />

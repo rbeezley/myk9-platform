@@ -257,11 +257,11 @@ function resetMockState() {
   toastSpy.called.mockClear();
 }
 
-// For the loops that mount a report twelve times or so. A role query checks the
-// visibility and name of all ~90 buttons (about 250ms a call), which timed them
-// out on CI. The visible label finds the same button.
-async function findButtonByLabel(label: RegExp) {
-  return (await screen.findByText(label)).closest('button');
+// For the loops that mount a report twelve times or so. A role query over the
+// whole page checks all ~90 buttons (about 250ms a call), which timed them out
+// on CI; inside the controls bar it checks only a few.
+function reportControls() {
+  return within(screen.getByLabelText('Report controls'));
 }
 
 describe('ReportsPage', () => {
@@ -804,7 +804,9 @@ describe('ReportsPage', () => {
         initialRoute: `/shows/show-1/reports?report=${staticReport.reportId}&trialId=trial-1`,
       });
 
-      expect(await findButtonByLabel(staticReport.label)).toBeEnabled();
+      expect(
+        await reportControls().findByRole('button', { name: staticReport.label })
+      ).toBeEnabled();
       unmount();
     }
 
@@ -818,7 +820,7 @@ describe('ReportsPage', () => {
       // Print is hidden for download-only registry forms, so it cannot be
       // the settle point here. The preview always mounts.
       await screen.findByTestId('report-preview');
-      expect(screen.queryByText(staticReport.label)).toBeNull();
+      expect(reportControls().queryByRole('button', { name: staticReport.label })).toBeNull();
       unmount();
     }
   });
@@ -858,7 +860,7 @@ describe('ReportsPage', () => {
         initialRoute: `/shows/show-1/reports?report=${ascaReport.reportId}&trialId=trial-1`,
       });
 
-      expect(await findButtonByLabel(ascaReport.label)).toBeEnabled();
+      expect(await reportControls().findByRole('button', { name: ascaReport.label })).toBeEnabled();
       unmount();
     }
 
@@ -872,7 +874,7 @@ describe('ReportsPage', () => {
       // Print is hidden for download-only registry forms, so it cannot be
       // the settle point here. The preview always mounts.
       await screen.findByTestId('report-preview');
-      expect(screen.queryByText(ascaReport.label)).toBeNull();
+      expect(reportControls().queryByRole('button', { name: ascaReport.label })).toBeNull();
       unmount();
     }
   });

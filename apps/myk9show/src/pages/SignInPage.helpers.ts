@@ -42,6 +42,18 @@ export function buildSignUpPathForRedirect(target: string): string {
   return `/sign-up?${params.toString()}`;
 }
 
+/**
+ * The sign-up and sign-in links that keep the address a visitor was sent to sign in for. The
+ * header and the sign-in card both use this, so one cannot forget the show (MYK9-3890).
+ */
+export function getAccountLinkPaths(searchParams: URLSearchParams) {
+  if (!searchParams.has('redirectTo') && !searchParams.has('returnTo')) {
+    return { signUp: '/sign-up', signIn: '/sign-in' };
+  }
+  const target = getSignInReturnTo(searchParams);
+  return { signUp: buildSignUpPathForRedirect(target), signIn: buildSignInPathForRedirect(target) };
+}
+
 export function persistSignInRedirect(target: string): void {
   const normalized = normalizeSignInRedirect(target);
   if (!normalized) return;

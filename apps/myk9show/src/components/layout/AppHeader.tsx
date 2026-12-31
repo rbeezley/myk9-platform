@@ -20,6 +20,7 @@ import { AddEntryShowPicker } from '@/features/actions/AddEntryShowPicker';
 import { useAskQPanelStore } from '@/store/useAskQPanelStore';
 import { useAppShellMobileNav } from './useAppShellMobileNav';
 import { useIsGuestLanding } from './useIsGuestLanding';
+import { getAccountLinkPaths } from '@/pages/SignInPage.helpers';
 
 const MOBILE_SIDEBAR_QUERY = '(max-width: 767px)';
 
@@ -64,6 +65,9 @@ const AppHeader: React.FC = () => {
   // standalone ringside). Suppress this global app bar so it doesn't eat
   // vertical space above the ringside page's own header.
   const isAtShow = location.pathname === '/at-show' || location.pathname.startsWith('/at-show/');
+  // On the sign-in and sign-up pages the header links keep the address the visitor came from.
+  const isAuthPage = /^\/sign-(in|up)\/?$/i.test(location.pathname);
+  const accountLinks = getAccountLinkPaths(new URLSearchParams(isAuthPage ? location.search : ''));
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
   // "⌘K" on a Mac, "Ctrl K" elsewhere (MYK9-2755).
   const launcherHint = useMemo(() => shortcutHint(LAUNCHER_KEYS), []);
@@ -260,13 +264,13 @@ const AppHeader: React.FC = () => {
                     and `text-foreground`; whichever won was down to stylesheet
                     order, not intent. `ghost` states it once. */}
                 <Button asChild variant="ghost" size="touch">
-                  <Link to="/sign-in">Sign In</Link>
+                  <Link to={accountLinks.signIn}>Sign In</Link>
                 </Button>
                 {/* MYK9-1857: "Create account" is wider than the old "Sign Up" and squeezed the
                     wordmark at phone widths (header-wordmark-fits). Phones reach account
                     creation from the Sign In page, which links to it. */}
                 <Button asChild size="touch" className="hidden sm:inline-flex">
-                  <Link to="/sign-up">Create account</Link>
+                  <Link to={accountLinks.signUp}>Create account</Link>
                 </Button>
               </>
             )}

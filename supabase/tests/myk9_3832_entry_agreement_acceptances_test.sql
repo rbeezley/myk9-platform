@@ -6,7 +6,7 @@
 --     accept
 -- A3  paper: an exhibitor cannot record one (42501); the secretary's row carries the owner as signer and the
 --     secretary as recorder, and never reads as online
--- A4  reads: the exhibitor is refused; the secretary gets the wording kept, even after the agreement is edited
+-- A4  reads: the exhibitor is refused; a hidden signer is not named and a write cannot probe the directory; the secretary gets the wording kept, even after the agreement is edited
 -- A5  a row never changes except its signer (a person merge)
 --
 -- All fixtures roll back. Run with psql -X -v ON_ERROR_STOP=1 after migrations.
@@ -183,6 +183,17 @@ SELECT pg_temp.expect_eq(
   (SELECT concat_ws('|', count(*)::text, count(signer_name)::text)
    FROM public.get_show_entry_agreements(pg_temp.id('101'), ARRAY[pg_temp.id('401')])),
   '3|0', 'A4d a hidden signer is not named');
+-- Nor can a write probe the directory: ids that do not exist are accepted like any other, and the table holds
+-- only what was sent.
+SELECT pg_temp.expect_eq(
+  public.record_entry_agreement(
+    pg_temp.id('909'), pg_temp.id('101'), ARRAY[pg_temp.id('499')], 'paper', 'Wording two.',
+    ARRAY[pg_temp.id('099')])::text,
+  '1', 'A4e an unknown dog and signer are not told apart from real ones');
+SELECT pg_temp.expect_eq(
+  (SELECT (signer_person_id = pg_temp.id('099'))::text FROM public.entry_agreement_acceptances
+   WHERE acceptance_id = pg_temp.id('909')),
+  'true', 'A4f a direct read returns only the id the caller sent');
 RESET ROLE;
 UPDATE public.clubs SET authorized_at = now() WHERE id = pg_temp.id('021');
 
@@ -196,6 +207,6 @@ UPDATE public.entry_agreement_acceptances SET signer_person_id = pg_temp.id('015
 SELECT pg_temp.expect_eq(
   (SELECT count(*)::text FROM public.entry_agreement_acceptances
    WHERE show_id = pg_temp.id('101') AND signer_person_id = pg_temp.id('015')),
-  '4', 'A5b only the signer may move');
+  '5', 'A5b only the signer may move');
 
 ROLLBACK;

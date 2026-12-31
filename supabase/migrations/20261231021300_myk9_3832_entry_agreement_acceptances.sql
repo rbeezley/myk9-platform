@@ -11,9 +11,10 @@
 --   paper   show staff keyed a signed paper form and confirmed it; signer is the dog's owner as the desk had it
 --           when she confirmed, recorded_by the staff sign-in. It never says the exhibitor ticked online.
 --
--- Writing a row reveals nothing: a paper signer is only what the desk sent, never looked up from the dog. Names
--- are read by get_show_entry_agreements, which runs as the caller, so people_select decides what she sees
--- (MYK9-3411). No copy of the directory rules lives here.
+-- A paper write looks nothing up about a dog or a person: it stores the ids the desk sent and reads none back, so
+-- it cannot be used to probe the directory (MYK9-3411). Names are read by get_show_entry_agreements, which runs
+-- as the caller, so people_select decides what she sees. An id the directory hides, or one that no longer
+-- exists, simply has no name. No copy of the directory rules lives here.
 --
 -- acceptance_id is chosen by the app when the box is ticked and reused by every retry and offline upload, so a
 -- retry adds nothing and a new tick is a new record. accepted_at is when it was ticked (paper: the desk's clock,
@@ -169,9 +170,6 @@ BEGIN
        ) THEN
       RAISE EXCEPTION 'Only show staff can record a signed paper form.' USING ERRCODE = '42501';
     END IF;
-    IF EXISTS (SELECT 1 FROM unnest(v_dogs) AS x WHERE NOT EXISTS (SELECT 1 FROM public.dogs d WHERE d.id = x)) THEN
-      RAISE EXCEPTION 'dog not found' USING ERRCODE = '22023';
-    END IF;
     v_text := COALESCE(v_text, v_current);
     IF v_text IS NULL THEN
       RAISE EXCEPTION 'No entry agreement is set up for %.', v_organization USING ERRCODE = '22023';
@@ -181,10 +179,7 @@ BEGIN
   INSERT INTO public.entry_agreement_acceptances
     (acceptance_id, show_id, dog_id, organization, agreement_text, signer_person_id, method, recorded_by, accepted_at)
   SELECT p_acceptance_id, p_show_id, w.dog, v_organization, v_text,
-         CASE WHEN p_method = 'online' THEN v_caller_person_id ELSE (
-           SELECT p.id FROM public.people p
-           WHERE p.id = private.person_merge_resolve(w.signer) AND p.deleted_at IS NULL
-         ) END,
+         CASE WHEN p_method = 'online' THEN v_caller_person_id ELSE w.signer END,
          p_method, auth.uid(),
          CASE WHEN p_method = 'online' THEN clock_timestamp()
               ELSE LEAST(COALESCE(p_accepted_at, clock_timestamp()), clock_timestamp()) END

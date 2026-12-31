@@ -3,11 +3,22 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEntriesPersonId } from '@/hooks/useEntriesPersonId';
 import { getUserEntries } from '@/services/database/entries';
 import { replicatedClassesTable, replicatedEntriesTable } from '@/services/replication';
+import type { ReplicatedEntry } from '@/services/replication/ReplicatedEntriesTable.mapper';
+import type { ReplicatedClass } from '@/services/replication/replicatedClassRow';
 import { NO_OWN_RESULTS, type OwnShowResult } from './myAtShowEntryDetails.helpers';
+import { ownClassesSignature, ownEntriesSignature } from './myShowResultSignals';
+
+type OwnResultsData = {
+  results: ReadonlyMap<string, OwnShowResult>;
+  serverConfirmed: boolean;
+  classIds: ReadonlySet<string>;
+  ranClassIds: ReadonlySet<string>;
+};
 
 type OwnRow = {
   id?: string;
   show_id?: string | null;
+  class_id?: string | null;
   is_scored?: boolean | null;
   result_status?: string | null;
   search_time_seconds?: number | null;
@@ -40,13 +51,55 @@ export function useMyShowResultsRead(showId: string | undefined): {
   const queryClient = useQueryClient();
   const queryKey = useMemo(() => ['at-show', 'my-results', personId, showId], [personId, showId]);
 
-  // Re-read when a judge's score lands (entries) or a secretary releases or
-  // unreleases a class (classes), so the row follows both.
+  // Re-read when a judge's score lands (entries) or a secretary releases or unreleases a class
+  // (classes), so the row follows both. Only for a change to this person's own rows: every
+  // emission carries the whole table, and most are other people's dogs (MYK9-3861).
   useEffect(() => {
     if (!showId || !personId) return;
     const refresh = () => void queryClient.invalidateQueries({ queryKey });
-    const unsubscribeEntries = replicatedEntriesTable.subscribe(refresh);
-    const unsubscribeClasses = replicatedClassesTable.subscribe(refresh, { emitCurrent: false });
+    // An answer already cached was read before this mount; the replica may have moved since.
+    const wasCached = queryClient.getQueryData(queryKey) !== undefined;
+    let entries: ReplicatedEntry[] | null = null;
+    let classes: ReplicatedClass[] | null = null;
+    // No server answer to hold on to (the read failed, or fell back to the replica): any signal
+    // is worth another try.
+    const unanswered = () => {
+      const state = queryClient.getQueryState<OwnResultsData>(queryKey);
+      return state?.status === 'error' || state?.data?.serverConfirmed === false;
+    };
+
+    const onRows = (changed: (scope: Parameters<typeof ownEntriesSignature>[1]) => boolean) => {
+      const data = queryClient.getQueryData<OwnResultsData>(queryKey);
+      if (unanswered()) return refresh();
+      const scope = {
+        showId,
+        personId,
+        entryIds: new Set(data?.results.keys()),
+        classIds: data?.classIds ?? new Set<string>(),
+        ranClassIds: data?.ranClassIds ?? new Set<string>(),
+      };
+      if (changed(scope)) refresh();
+    };
+
+    const unsubscribeEntries = replicatedEntriesTable.subscribe(next => {
+      const previous = entries;
+      entries = next;
+      if (previous === null) {
+        if (wasCached || unanswered()) refresh();
+        return;
+      }
+      onRows(scope => ownEntriesSignature(previous, scope) !== ownEntriesSignature(next, scope));
+    });
+    const unsubscribeClasses = replicatedClassesTable.subscribe(next => {
+      const previous = classes;
+      classes = next;
+      if (previous === null) return;
+      onRows(
+        scope =>
+          ownClassesSignature(previous, entries ?? [], scope) !==
+          ownClassesSignature(next, entries ?? [], scope)
+      );
+    });
     return () => {
       unsubscribeEntries();
       unsubscribeClasses();
@@ -55,17 +108,18 @@ export function useMyShowResultsRead(showId: string | undefined): {
 
   const { data, isPending, isError } = useQuery({
     queryKey,
-    queryFn: async (): Promise<{
-      results: ReadonlyMap<string, OwnShowResult>;
-      serverConfirmed: boolean;
-    }> => {
+    queryFn: async (): Promise<OwnResultsData> => {
       const { data: rows, error, source } = await getUserEntries(personId as string);
       if (error) throw error;
       const serverConfirmed =
         source === 'confirmed' || source === 'confirmed-move-up-link-unavailable';
       const results = new Map<string, OwnShowResult>();
+      const classIds = new Set<string>();
+      const ranClassIds = new Set<string>();
       for (const row of (rows ?? []) as OwnRow[]) {
         if (!row.id || row.show_id !== showId) continue;
+        if (row.class_id) classIds.add(row.class_id);
+        if (row.class_id && row.is_scored === true) ranClassIds.add(row.class_id);
         results.set(row.id, {
           isScored: row.is_scored === true,
           resultStatus: row.result_status ?? null,
@@ -81,7 +135,7 @@ export function useMyShowResultsRead(showId: string | undefined): {
           dogCoOwnerId: row.dog?.co_owner_id,
         });
       }
-      return { results, serverConfirmed };
+      return { results, serverConfirmed, classIds, ranClassIds };
     },
     enabled: !!personId && !!showId,
     retry: 1,

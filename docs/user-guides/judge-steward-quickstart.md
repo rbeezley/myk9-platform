@@ -139,7 +139,7 @@ Right after you save, tap **Correct** on the **Saved:** line to reopen the sheet
 
 > **Watch before show day:** [How to score with no signal (1 min 23 s)](https://youtu.be/ObID-sB29v4) The video needs an internet connection. Scoring at the ring does not.
 
-Show venues often have weak or no internet. The app is built for it. Open your class while you still have internet, before the first dog.
+Show venues often have weak or no internet. The app is built for it. Open your class while you still have internet, before the first dog. Scores on your device reach the secretary only over the internet. See [No Internet at Your Show](https://help.myk9show.com/guides/no-internet-guide).
 
 - Scoring and viewing the run order **keep working offline**.
 - When the internet drops, a short message says you're offline, and that your changes are saved on this device and will be sent when you are back online.

@@ -54,6 +54,13 @@ const META = {
     icon: 'gavel',
     order: 4,
   },
+  'no-internet-guide': {
+    title: 'No internet at your show',
+    role: 'For everyone at the show',
+    blurb: 'What works with no signal, how to run the day, and what exhibitors will see.',
+    icon: 'wifi-off',
+    order: 5,
+  },
 };
 
 function transform(md) {

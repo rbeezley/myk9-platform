@@ -152,6 +152,8 @@ export const ANON_COLUMN_ALLOWLIST: Readonly<Record<string, readonly string[]>> 
     'judge_signed_off_at',
     // MYK9-3294: the posted ring ("Ring 2") is shown on the public class pages.
     'ring',
+    // MYK9-3769: the secretary's judging time per dog, ordinary schedule information.
+    'judging_seconds_per_dog',
   ],
   judge_assignments: [
     'id',

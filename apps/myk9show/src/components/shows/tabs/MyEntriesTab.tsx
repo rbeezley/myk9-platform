@@ -82,8 +82,11 @@ export function MyEntriesTab({
       <ShowDogEntries
         showId={showId}
         notice={<WaitlistNotice showId={showId} holdsSpot={holdsWaitlistSpot} />}
-        // The whole row, so no field the day view can change is left out of the list.
-        pageRevision={JSON.stringify(allEntries)}
+        // The whole row, so no field the day view can change is left out of the list. Not dogs
+        // ahead: the account read does not hold it (MYK9-3861).
+        pageRevision={JSON.stringify(allEntries, (key, value: unknown) =>
+          key === 'dogsAhead' ? undefined : value
+        )}
         byDay={renderActions => (
           <WhereToBe entries={scheduleEntries} showId={showId} renderActions={renderActions} />
         )}

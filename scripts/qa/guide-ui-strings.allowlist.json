@@ -1255,6 +1255,12 @@
         "text": "Limits (optional",
         "why": "not-yet-walked"
       }
+    ],
+    "docs/user-guides/no-internet-guide.md": [
+      {
+        "text": "Offline ready",
+        "why": "unreachable"
+      }
     ]
   }
 }

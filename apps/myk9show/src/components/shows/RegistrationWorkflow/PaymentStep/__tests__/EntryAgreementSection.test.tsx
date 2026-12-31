@@ -167,11 +167,9 @@ describe('EntryAgreementSection', () => {
     expect(screen.getByText(/could not load the .* entry agreement/i)).toBeInTheDocument();
   });
 
-  // Resolved with no row means this organization has no agreement configured —
-  // a configuration fact, not a failure. Rendering nothing is correct, and the
-  // wizard's gate does not ask for a tick in this state. Only 'AKC' is seeded,
-  // so treating this as an error blocked every UKC and ASCA show permanently.
-  it('renders nothing when the organization has no agreement configured', () => {
+  // MYK9-3827: rendering nothing here let UKC entries through with nothing to
+  // accept. It is not a load failure, so it must not claim one.
+  it('says the agreement is not set up when the organization has no row', () => {
     mockHook.mockReturnValue({
       data: null,
       isLoading: false,
@@ -181,9 +179,9 @@ describe('EntryAgreementSection', () => {
       isPlaceholderData: false,
       refetch: vi.fn(),
     });
-    const { container } = render(<EntryAgreementSection {...baseProps} />);
+    render(<EntryAgreementSection {...baseProps} />);
 
-    expect(container).toBeEmptyDOMElement();
+    expect(screen.getByText(/entry agreement is not set up yet/i)).toBeInTheDocument();
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
     expect(screen.queryByText(/could not load/i)).not.toBeInTheDocument();
   });

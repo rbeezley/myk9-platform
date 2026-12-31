@@ -63,10 +63,16 @@ export const EntryAgreementSection = ({
     );
   }
 
-  // Answered, with no row: this organization has no agreement configured, so
-  // there is nothing to present and nothing to agree to. Rendering nothing is
-  // correct here — the gate does not ask for a tick in this state.
-  if (!data) return null;
+  // MYK9-3827: answered, with no row. Never skip the step silently; the gate blocks too.
+  if (!data) {
+    return (
+      <DelightfulError
+        variant="inline"
+        message={`The ${organization} entry agreement is not set up yet, so this entry cannot be taken. Please contact myK9Show support.`}
+        reset={refetch}
+      />
+    );
+  }
 
   return (
     <div className="space-y-3">

@@ -43,12 +43,9 @@ async function isRealAccountSession(): Promise<boolean> {
 export const useOrganizationAgreement = (organization: string, enabled = true) => {
   return useQuery({
     queryKey: queryKeys.organizationAgreement(organization),
-    // maybeSingle, not single. Only 'AKC' is seeded (migration 122), so for a
-    // UKC or ASCA show `.single()` threw PGRST116 — "no rows" arrived as a
-    // QUERY FAILURE, indistinguishable from the network being down. The entry
-    // step then blocked forever behind a Retry that re-threw every time.
-    // A missing row is now `null`: there is no agreement to present, which is a
-    // configuration fact, not an error.
+    // maybeSingle, not single: `.single()` threw PGRST116 on "no rows", which
+    // was indistinguishable from the network being down. A missing row is
+    // `null`, a configuration fact the Payment step reports as such (MYK9-3827).
     queryFn: async (): Promise<OrganizationAgreement | null> => {
       if (typeof navigator !== 'undefined' && navigator.onLine === false) {
         const saved = readSavedEntryAgreement(organization);

@@ -30,6 +30,7 @@ function ctx(overrides: Partial<ProceedGatingContext>): ProceedGatingContext {
     blockedClassCount: 0,
     capacityUnavailable: false,
     agreementUnavailable: false,
+    agreementMissing: false,
     agreementLoadingNow: false,
     ...overrides,
   };

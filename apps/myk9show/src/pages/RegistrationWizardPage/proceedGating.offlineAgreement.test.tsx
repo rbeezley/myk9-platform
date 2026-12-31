@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useOrganizationAgreement } from '@/hooks/queries/useOrganizationAgreement';
 import { saveEntryAgreement } from '@/features/registration/savedEntryAgreement';
 import {
+  AGREEMENT_MISSING_REASON,
   deriveAgreementGate,
   proceedBlockedReason,
   type ProceedGatingContext,
@@ -56,6 +57,7 @@ const paymentContext = (
   blockedClassCount: 0,
   capacityUnavailable: false,
   agreementUnavailable: gate.unavailable,
+  agreementMissing: gate.missing,
   agreementLoadingNow: gate.loadingNow,
 });
 
@@ -105,13 +107,20 @@ describe('late entry Payment step with no internet', () => {
     expect(serverCalls.count).toBe(0);
   });
 
-  it('lets a registry with no agreement through only when that answer was saved', async () => {
+  it('blocks a registry whose saved answer is that it has no agreement (MYK9-3827)', async () => {
     saveEntryAgreement('ASCA', null);
     const { result } = renderHook(() => useGate('ASCA'), { wrapper });
 
     await waitFor(() =>
-      expect(result.current).toEqual({ required: false, loadingNow: false, unavailable: false })
+      expect(result.current).toEqual({
+        required: false,
+        loadingNow: false,
+        unavailable: false,
+        missing: true,
+      })
     );
-    expect(proceedBlockedReason(paymentContext(result.current, false))).toBeNull();
+    expect(proceedBlockedReason(paymentContext(result.current, true))).toBe(
+      AGREEMENT_MISSING_REASON
+    );
   });
 });

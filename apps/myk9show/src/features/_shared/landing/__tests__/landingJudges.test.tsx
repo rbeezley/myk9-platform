@@ -172,19 +172,21 @@ describe.each(STYLES)('%s landing judges (MYK9-985)', (_style, Page) => {
   });
 });
 
-describe('Headline placeholder', () => {
+describe('Headline with nobody assigned (MYK9-3874)', () => {
   beforeEach(() => {
     mockRpc.mockReset();
     mockViewportWidth(1280);
   });
 
-  it('is shown only when the show has no confirmed assignments', async () => {
+  it('shows no judging panel once the read answers with none', async () => {
     mockRpc.mockResolvedValue({ data: [], error: null });
-    render(<HeadlineLandingPage show={show} trial={trial1} allTrials={[trial1, trial2]} />);
-    await waitFor(() =>
-      expect(screen.getByRole('heading', { name: 'Judges to be announced.' })).toBeTruthy()
+    const { container } = render(
+      <HeadlineLandingPage show={show} trial={trial1} allTrials={[trial1, trial2]} />
     );
-    expect(screen.queryByText('The bench is set.')).toBeNull();
+    await waitFor(() => expect(mockRpc).toHaveBeenCalled());
+    await new Promise(resolve => setTimeout(resolve, 50));
+    expect(screen.queryByText(/Judges to be announced/i)).toBeNull();
+    expect(container.querySelector('#judges')).toBeNull();
   });
 });
 

@@ -7,10 +7,10 @@ import { SectionHead } from './HeadlineLandingPrimitives';
 import { entryMomentLabel, formatDateRange } from './headlineLandingDates';
 import { LateEntryContact } from '@/features/_shared/landing/LateEntryContact';
 
-export function ScheduleAndPlan({ data }: { data: HeritageLandingData }) {
+export function ScheduleAndPlan({ data, index }: { data: HeritageLandingData; index: number }) {
   const cards = [
-    ...data.accommodations.map((item, index) => ({
-      num: item.type ?? `Hotel · ${String(index + 1).padStart(2, '0')}`,
+    ...data.accommodations.map((item, position) => ({
+      num: item.type ?? `Hotel · ${String(position + 1).padStart(2, '0')}`,
       title: item.name,
       meta: [item.address, item.phone].filter(Boolean).join(' · '),
       info: item.url ?? 'More details will be posted by the club.',
@@ -45,7 +45,7 @@ export function ScheduleAndPlan({ data }: { data: HeritageLandingData }) {
 
   return (
     <section className="hd-section" id="schedule">
-      <SectionHead index={4} kicker="Schedule · Lodging · Venue" title="Plan the trip.">
+      <SectionHead index={index} kicker="Schedule · Lodging · Venue" title="Plan the trip.">
         <p className="hd-prose">
           {data.houseRulesNotes ??
             'Show hours, travel planning, hospitality, awards, and venue notes are collected here for a fast pre-entry scan.'}
@@ -65,7 +65,7 @@ export function ScheduleAndPlan({ data }: { data: HeritageLandingData }) {
   );
 }
 
-export function Officers({ data }: { data: HeritageLandingData }) {
+export function Officers({ data, index }: { data: HeritageLandingData; index: number }) {
   const officers = [
     ...data.officers,
     data.secretaryName ? { title: 'Trial Secretary', name: data.secretaryName } : null,
@@ -75,7 +75,7 @@ export function Officers({ data }: { data: HeritageLandingData }) {
 
   return (
     <section className="hd-section" id="who">
-      <SectionHead index={5} kicker="Officers · Trial committee" title="Who's running this." />
+      <SectionHead index={index} kicker="Officers · Trial committee" title="Who's running this." />
       <div className="hd-officers">
         {officers.map(officer => (
           <div className="o" key={`${officer.title}-${officer.name}`}>

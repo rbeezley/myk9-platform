@@ -126,10 +126,11 @@ export async function payFinishPaymentLine(
     await alertAdmin(
       'Paid entry fee could not be recorded',
       `<p>Entry <code>${moneyRoot.id}</code> was paid ${(line.line_amount_cents / 100).toFixed(2)} USD
-       (session <code>${ctx.sessionId}</code>) but its entry_fee could not be recorded:</p>
+       (checkout <code>${ctx.sessionId}</code>), but the app could not save the fee on it:</p>
        <pre>${feeRecord.error.message}</pre>
-       <p>Until it is set, the entry's refundable amount reads as zero. Recovery: set
-       entry_fee to ${(line.line_amount_cents / 100).toFixed(2)} on that entry.</p>`,
+       <p>The money was received. Until the fee is saved, the app shows nothing to refund on this
+       entry. Ask a developer to set the entry's fee to
+       ${(line.line_amount_cents / 100).toFixed(2)}.</p>`,
       { source: 'stripe-webhook', dedupeKey: `entry-fee-record-failed-${moneyRoot.id}` }
     );
   }

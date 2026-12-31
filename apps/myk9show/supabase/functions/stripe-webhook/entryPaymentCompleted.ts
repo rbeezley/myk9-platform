@@ -233,8 +233,9 @@ export async function handleEntryPaymentCompleted(
       `<p>Checkout session <code>${session.id}</code> was PAID, but the authoritative
        fee data needed to verify the amount could not be loaded, so no entries were
        created and Stripe will not retry. The cart is untouched.</p>
-       <p>Recovery: check the function logs; if this was a transient database error,
-       re-send the event from the Stripe dashboard (Developers → Events → Resend).</p>`,
+       <p>The money was taken. Send the payment notice again from the Stripe dashboard
+       (Developers → Events → Resend). If this alert comes back, ask a developer to check the
+       payment webhook's logs.</p>`,
       { source: 'stripe-webhook', dedupeKey: `checkout-verify-failed-${session.id}` }
     );
     return;
@@ -404,8 +405,9 @@ export async function handleEntryPaymentCompleted(
       `<p>Checkout session <code>${session.id}</code> was PAID for cart <code>${cartId}</code>,
        but Stripe reported no payment intent, so nothing could be recorded against it. No
        entries were created and the cart is untouched.</p>
-       <p>Look the session up in the Stripe dashboard, then re-send the event (Developers →
-       Events → Resend) once its payment intent is visible.</p>`,
+       <p>Look this checkout up in the Stripe dashboard to see whether money was taken, then ask
+       a developer to finish it. Sending the notice again will not help, because it carries no
+       payment.</p>`,
       { source: 'stripe-webhook', dedupeKey: `paid-checkout-no-intent-${session.id}` }
     );
     return;

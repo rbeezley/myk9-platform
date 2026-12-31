@@ -3,6 +3,7 @@
 import Stripe from 'npm:stripe@17.7.0';
 import { extractPaymentIntentId } from '../_shared/entryFromCartItem.ts';
 import { alertAdmin } from '../_shared/alertAdmin.ts';
+import { ADMIN_PAYOUTS_LINK_HTML, unmarkedRefundStepsHtml } from '../_shared/refundAlertCopy.ts';
 import { refundIsClubFunded, refundKindFromMetadata } from '../_shared/orderSnapshot.ts';
 import {
   allRefundsAppOriginated,
@@ -53,13 +54,12 @@ export async function handleChargeRefunded(charge: Stripe.Charge, eventId: strin
     // cumulative `amount_refunded` is the unsound shortcut this rework removed.
     await alertAdmin(
       'Refund list unavailable — order ledger NOT updated',
-      `<p>Charge <code>${charge.id}</code> reported
-       ${((charge.amount_refunded ?? 0) / 100).toFixed(2)} USD refunded, but its
-       individual refunds could not be retrieved from Stripe, so nothing was
-       written to <code>stripe_order_refunds</code>.</p>
-       <p>The order still reports the full amount as collected; the drift stays
-       visible. Stripe will redeliver this event, which self-corrects once the
-       list call succeeds.</p>`,
+      `<p>Stripe shows ${((charge.amount_refunded ?? 0) / 100).toFixed(2)} USD refunded on charge
+       <code>${charge.id}</code>, but the app could not get the list of refunds, so it has NOT
+       recorded what this notice reports. The order's totals may be too high.</p>
+       <p>Stripe will not send this notice again by itself. Send it again from the Stripe
+       dashboard (Developers → Events → Resend), then check that the order shows the refund. If it
+       does not, ask a developer.</p>`,
       { source: 'stripe-webhook', dedupeKey: `refund-list-failed-${charge.id}` }
     );
     return;
@@ -199,14 +199,14 @@ export async function handleChargeRefunded(charge: Stripe.Charge, eventId: strin
   // (Codex round-4 P2). The end-date+3-day payout delay is the window to act.
   await alertAdmin(
     'Dashboard refund needs reconciling before payout',
-    `<p>A refund for payment intent <code>${paymentIntentId}</code> (order
-     <code>${data[0].id}</code>) was issued from the Stripe dashboard, not the app.</p>
-     <p><strong>The payout calculation will NOT see this refund</strong> — entry-level
-     refund columns were not updated. Before the show's payout runs (end date + 3
-     days), either re-issue the refund through the app's entry refund dialog (then
-     refund the duplicate in Stripe), or set <code>refund_amount</code> on the affected
-     entries. The runbook's "Never refund from the Stripe dashboard" section covers
-     this.</p>`,
+    `<p>A refund was made from the Stripe dashboard, not from the app (payment
+     <code>${paymentIntentId}</code>, order <code>${data[0].id}</code>).</p>
+     <p><strong>The club's payout will NOT take this refund off</strong>, because the entries
+     were not marked refunded. <strong>Do not refund it again</strong>, or the exhibitor may be
+     paid twice. Before the show's payout is sent (its end date plus 3 days), ask a developer to
+     mark the affected entries refunded. Check the ${ADMIN_PAYOUTS_LINK_HTML} for the payout.</p>
+     <p>For the developer: set <code>refund_amount</code> on those entries. See the runbook's
+     "Never refund from the Stripe dashboard" section.</p>`,
     { source: 'stripe-webhook', dedupeKey: `dashboard-refund-reconcile-${paymentIntentId}` }
   );
 }
@@ -284,13 +284,13 @@ async function alertIfShowRefundEntriesUnstamped(charge: Stripe.Charge, showId: 
   );
   await alertAdmin(
     'Show refund entries not stamped — payout may overpay',
-    `<p>A make-whole refund for show <code>${showId}</code> (intent <code>${paymentIntentId}</code>)
-     was issued, but ${unstampedEntryCount} entr${unstampedEntryCount === 1 ? 'y is' : 'ies are'}
-     still missing a <code>refund_amount</code> stamp.</p>
-     <p>The payout calculation will NOT deduct ${unstampedEntryCount === 1 ? 'this entry' : 'these entries'}'
-     fee${unstampedEntryCount === 1 ? '' : 's'} from the club's payout unless stamped before the
-     show's payout runs. Re-run the show refund (it reuses the existing Stripe refund — no double
-     refund) or stamp the entries manually.</p>`,
+    `<p>A refund was created in Stripe for show <code>${showId}</code> (payment
+     <code>${paymentIntentId}</code>), but ${unstampedEntryCount} entr${unstampedEntryCount === 1 ? 'y is' : 'ies are'}
+     not marked refunded in the app.</p>
+     <p>Until ${unstampedEntryCount === 1 ? 'it is' : 'they are'} marked, the club's payout will NOT take
+     ${unstampedEntryCount === 1 ? 'that fee' : 'those fees'} off, so act before the payout is sent.
+     ${unmarkedRefundStepsHtml('ask a developer to mark the entries refunded. Do not run the show refund again to fix this: it acts on every payment in the show.')}
+     Check the ${ADMIN_PAYOUTS_LINK_HTML}.</p>`,
     { source: 'stripe-webhook', dedupeKey: `show-refund-unstamped-${paymentIntentId}` }
   );
 }

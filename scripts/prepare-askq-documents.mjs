@@ -29,8 +29,18 @@ const guides = [
   [
     'no-internet-guide',
     'No Internet at Your Show',
-    'Secretaries, judges, stewards and exhibitors',
+    'Judges, stewards and exhibitors',
     'no-internet-guide.md',
+    heading => !heading.startsWith('Secretary:'),
+  ],
+  // The secretary sections are management steps, so they are a guide of their own that
+  // only staff are given (guideScope.ts, MYK9-1775).
+  [
+    'no-internet-secretary-guide',
+    'No Internet at Your Show: Secretaries',
+    'Trial secretaries',
+    'no-internet-guide.md',
+    heading => heading.startsWith('Secretary:'),
   ],
 ];
 
@@ -61,9 +71,19 @@ function cleanGuide(markdown) {
   return output.trim();
 }
 
-async function readGuide([id, title, audience, file]) {
-  const content = await readFile(join(repoRoot, 'docs/user-guides', file), 'utf8');
-  return { id, title, audience, content: cleanGuide(content) };
+// Keeps the `## ` sections whose heading passes; the text above the first one is offered
+// under the empty heading.
+function keepSections(markdown, keep) {
+  return markdown
+    .split(/^(?=## )/m)
+    .filter(section => keep(/^## (.*)/.exec(section)?.[1] ?? ''))
+    .join('')
+    .trim();
+}
+
+async function readGuide([id, title, audience, file, keep]) {
+  const content = cleanGuide(await readFile(join(repoRoot, 'docs/user-guides', file), 'utf8'));
+  return { id, title, audience, content: keep ? keepSections(content, keep) : content };
 }
 
 async function readRulebook([id, organizationCode, sportCode, title, file]) {

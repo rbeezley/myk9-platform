@@ -22,7 +22,7 @@ Three things follow:
 | Weak signal, or signal in some spots only | Put the judges' devices and the secretary's laptop on one phone hotspot that has signal.                                                              |
 | No signal at all                          | Run the show from one laptop. Judges score on paper, and the secretary types the results in. Placements, results sheets and labels are ready on site. |
 
-Results the secretary types into the laptop can be placed and printed right away, with no internet. An exact tie waits for the internet, because the coin flip does. **Post and print results** needs the internet, so print from **Reports → Results Sheet**. The sheet reads Preliminary until the class is posted.
+Results the secretary types into the laptop can be placed and printed right away, with no internet. An exact tie waits for the internet, because the coin flip does.
 
 A judge can also score on a phone with no signal, but those scores stay on that phone until it finds signal. The laptop cannot place or print those results until then.
 
@@ -39,6 +39,10 @@ A judge can also score on a phone with no signal, but those scores stay on that 
 | Print catalog, check-in sheets, score sheets, armband labels | Take a card payment                 |
 | Add an entry, with cash or check                             | Put a pulled dog back               |
 | Change a dog's class or handler, or a class's judge          | Change judge limits                 |
+
+**Post and print results** needs the internet, so print from **Reports → Results Sheet**. The sheet reads Preliminary until the class is posted and the judge has initialed it.
+
+A dog you move to another class does not show in that class until you reconnect. Write it onto the paper sheet by hand, and keep the paper score to type in then.
 
 Changes made on an offline laptop do not reach judges' or stewards' devices. That includes the run order, late entries and class changes, so hand them a new paper sheet.
 

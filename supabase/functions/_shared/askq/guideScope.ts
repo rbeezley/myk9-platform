@@ -3,10 +3,11 @@ import { applyActiveRoleValidity, isCurrentRole } from '../roleValidity.ts';
 
 // MYK9-1775: the secretary and club-admin guides document management actions
 // (Remove entry, refunds, approvals) that an exhibitor must never be offered as
-// their own. Callers without a staff role get the exhibitor and judge/steward guides only.
+// their own. Callers without a staff role get every guide not listed here.
 export const MANAGEMENT_GUIDE_IDS: ReadonlySet<string> = new Set([
   'secretary-guide',
   'club-admin-guide',
+  'no-internet-secretary-guide',
 ]);
 
 // Owner decision (2026-11-08): any active staff role at any scope (global,

@@ -53,6 +53,8 @@ describe('MYK9-1775 leave class / refund (exhibitor, guides source)', () => {
     expect(guides.map(guide => guide.id)).not.toContain('secretary-guide');
     expect(guides.map(guide => guide.id)).not.toContain('club-admin-guide');
     expect(systemPrompt).not.toContain('<guide id="secretary-guide"');
+    expect(systemPrompt).not.toContain('<guide id="no-internet-secretary-guide"');
+    expect(systemPrompt).not.toContain('Record cash payment');
     expect(systemPrompt).not.toContain('Remove entry');
     // "30 minutes" is the exhibitor guide's payment hold, so pin the invented deadline instead.
     expect(systemPrompt).not.toContain('Deadline to withdraw');

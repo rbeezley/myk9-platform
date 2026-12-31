@@ -29,7 +29,9 @@ describe('customer guide notes', () => {
   it.each(ASKQ_GUIDES.map(guide => [guide.id, guide.content] as const))(
     '%s keeps every customer note in the published text',
     (id, published) => {
-      const source = readFileSync(resolve(root, 'docs/user-guides', `${id}.md`), 'utf8');
+      // The secretary sections of the no-internet guide are a second entry over the same file.
+      const file = id.replace('no-internet-secretary-guide', 'no-internet-guide');
+      const source = readFileSync(resolve(root, 'docs/user-guides', `${file}.md`), 'utf8');
       const notes = (source.match(/^> \*\*Note:\*\*.*$/gm) ?? []).filter(
         note => !note.includes('This is a QA-draft')
       );

@@ -20,6 +20,8 @@ interface ClassEntryRowProps {
   entry: ScoringEntry;
   isActive: boolean;
   showPlacement?: boolean;
+  /** Its score is saved on this device and not on the server (MYK9-3833). */
+  notSent?: boolean | undefined;
   onClick: () => void;
 }
 
@@ -62,6 +64,7 @@ export function ClassEntryRow({
   entry,
   isActive,
   showPlacement = false,
+  notSent = false,
   onClick,
 }: ClassEntryRowProps) {
   const badge = entry.result ? RESULT_BADGE[entry.result.qualification] : undefined;
@@ -96,6 +99,7 @@ export function ClassEntryRow({
             </span>
           )}
         </div>
+        {notSent && <span className="text-xs font-semibold text-warning">Not sent yet</span>}
         {resultDetails && (
           <span className="max-w-44 truncate text-xs text-muted-foreground">{resultDetails}</span>
         )}

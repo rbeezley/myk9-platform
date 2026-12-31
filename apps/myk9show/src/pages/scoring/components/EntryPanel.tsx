@@ -16,12 +16,22 @@ import {
   type SessionSettings,
 } from '../paper-scoring-types';
 import { formatMsAsMSSCC } from '@/lib/format/searchTime';
+import { useReportDraft } from '../hooks/useReportDraft';
+import { useUnsavedEdits } from '../hooks/useUnsavedEdits';
+
+/** Resolves false when the write was refused, so the entry stays unsaved. */
+export type SaveHandler = (
+  result: PaperResult,
+  timeDigits: string,
+  faults: number,
+  reason?: string
+) => void | Promise<boolean>;
 
 interface EntryPanelProps {
   entry: ScoringEntry;
   settings: SessionSettings;
-  onSave: (result: PaperResult, timeDigits: string, faults: number, reason?: string) => void;
-  onSaveAndNext: (result: PaperResult, timeDigits: string, faults: number, reason?: string) => void;
+  onSave: SaveHandler;
+  onSaveAndNext: SaveHandler;
   /** Resolves false when the clear failed, so the panel keeps showing the saved score. */
   onClearResult?: (() => void | Promise<boolean>) | undefined;
   onClose: () => void;
@@ -29,6 +39,8 @@ interface EntryPanelProps {
   onFormOpen?: ((entryId: string, stamp: string | undefined, pulled?: number) => void) | undefined;
   /** Told when this form is closed or replaced. */
   onFormClose?: (() => void) | undefined;
+  /** Told the dog while the form holds something not saved, else null (MYK9-3833). */
+  onDraftChange?: ((entry: ScoringEntry | null) => void) | undefined;
   /** False when no other dog is left to score, so Save & Next would do nothing. Defaults to true. */
   hasNext?: boolean | undefined;
   isSaving: boolean;
@@ -89,6 +101,7 @@ export function EntryPanel({
   onClose,
   onFormOpen,
   onFormClose,
+  onDraftChange,
   hasNext = true,
   isSaving,
   timeRule,
@@ -111,11 +124,16 @@ export function EntryPanel({
 
   useEffect(() => () => onFormClose?.(), [onFormClose]);
 
+  // Something entered that no Save or Clear has stored yet (MYK9-3833).
+  const { edited, edit, settle } = useUnsavedEdits();
+  useReportDraft(entry, edited, onDraftChange);
+
   const handleResultClick = (result: PaperResult) => {
     if (result !== selectedResult) setReason('');
     setSelectedResult(result);
+    edit();
     if (shouldAutoSave(result, settings)) {
-      onSave(result, '', 0);
+      void settle(() => onSave(result, '', 0));
     }
   };
 
@@ -144,6 +162,7 @@ export function EntryPanel({
   const handleClearResult = async () => {
     setIsClearConfirmOpen(false);
     if ((await onClearResult?.()) === false) return;
+    void settle(() => undefined);
     setSelectedResult(settings.preFill === 'none' ? null : settings.preFill);
     setTimeDigits('');
     setFaults(0);
@@ -223,8 +242,14 @@ export function EntryPanel({
             kind="search"
             id="time-input"
             value={timeDigits}
-            onChange={setTimeDigits}
-            onCancel={() => setTimeDigits('')}
+            onChange={value => {
+              setTimeDigits(value);
+              edit();
+            }}
+            onCancel={() => {
+              setTimeDigits('');
+              edit();
+            }}
             autoFocus
             describedBy={timeProblem ? 'time-input-problem' : undefined}
             className={cn(
@@ -249,13 +274,23 @@ export function EntryPanel({
             <Button
               variant="outline"
               size="icon"
-              onClick={() => setFaults(f => Math.max(0, f - 1))}
+              onClick={() => {
+                setFaults(f => Math.max(0, f - 1));
+                edit();
+              }}
               disabled={faults === 0}
             >
               −
             </Button>
             <span className="w-8 text-center font-semibold text-lg">{faults}</span>
-            <Button variant="outline" size="icon" onClick={() => setFaults(f => f + 1)}>
+            <Button
+              variant="outline"
+              size="icon"
+              onClick={() => {
+                setFaults(f => f + 1);
+                edit();
+              }}
+            >
               +
             </Button>
           </div>
@@ -282,7 +317,10 @@ export function EntryPanel({
             id="dq-reason"
             type="text"
             value={reason}
-            onChange={event => setReason(event.target.value)}
+            onChange={event => {
+              setReason(event.target.value);
+              edit();
+            }}
             maxLength={500}
             placeholder="Briefly describe what happened"
             className="h-11 w-full rounded-lg border-2 border-border bg-background px-3 text-sm font-medium focus:border-primary focus:outline-none"
@@ -301,7 +339,10 @@ export function EntryPanel({
           <select
             id="reason-select"
             value={reason}
-            onChange={event => setReason(event.target.value)}
+            onChange={event => {
+              setReason(event.target.value);
+              edit();
+            }}
             className="h-11 w-full rounded-lg border-2 border-border bg-background px-3 text-sm font-medium focus:border-primary focus:outline-none"
           >
             <option value="">Select reason...</option>
@@ -319,7 +360,9 @@ export function EntryPanel({
           <Button
             variant={hasNext ? 'secondary' : 'default'}
             className="flex-1"
-            onClick={() => onSave(selectedResult!, timeToSave, faults, normalizedReason)}
+            onClick={() =>
+              void settle(() => onSave(selectedResult!, timeToSave, faults, normalizedReason))
+            }
             disabled={isSaving || !canSave}
           >
             {isSaving && !hasNext ? 'Saving...' : 'Save'}
@@ -327,7 +370,11 @@ export function EntryPanel({
           {hasNext && (
             <Button
               className="flex-1"
-              onClick={() => onSaveAndNext(selectedResult!, timeToSave, faults, normalizedReason)}
+              onClick={() =>
+                void settle(() =>
+                  onSaveAndNext(selectedResult!, timeToSave, faults, normalizedReason)
+                )
+              }
               disabled={isSaving || !canSave}
             >
               {isSaving ? 'Saving...' : 'Save & Next'}

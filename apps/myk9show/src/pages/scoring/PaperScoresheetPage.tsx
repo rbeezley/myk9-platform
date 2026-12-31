@@ -41,6 +41,11 @@ import { useShowManageGate } from '@/pages/ShowDetailsPage.viewer';
 import { getClassBackHref, nextUnscoredAfter } from './paperScoresheetHelpers';
 import { useSaveError } from './hooks/useSaveError';
 import { useDeskMaxTimeGate } from './useDeskMaxTimeGate';
+import { usePaperLiveSync } from './hooks/usePaperLiveSync';
+import { useHeldDraft } from './hooks/useHeldDraft';
+import { useUnsentEntries } from './hooks/useUnsentEntries';
+import { UnsentScoresNote } from './components/UnsentScoresNote';
+import { SaveErrorBanner } from './components/SaveErrorBanner';
 
 export function PaperScoresheetPage() {
   const { classId } = useParams<{ classId: string }>();
@@ -63,19 +68,19 @@ export function PaperScoresheetPage() {
   const [sportKey, setSportKey] = useState<ScoresheetSportType | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  // A background reload that failed: the last good list (and any unsaved
-  // entry) stays on screen with this note, never the error state.
+  // A failed background reload keeps the last list and unsaved entry, with this note.
   const [refreshFailed, setRefreshFailed] = useState(false);
   const [loadAttempt, setLoadAttempt] = useState(0);
   const retryLoad = () => setLoadAttempt(attempt => attempt + 1);
-  // Counts class loads that read successfully. A save-and-next whose refresh
-  // failed records the dog it left and the count it was waiting past; the next
-  // successful load completes the advance, however the page was opened
-  // (MYK9-774).
+  // Counts successful class loads. A save-and-next whose refresh failed records the dog
+  // it left and this count; the next successful load completes the advance (MYK9-774).
   const [freshLoads, setFreshLoads] = useState(0);
   const pendingAdvanceRef = useRef<{ from: string; afterLoad: number } | null>(null);
   // The current load effect's quiet reload, for signals outside the replicas.
   const quietReloadRef = useRef<(() => void) | null>(null);
+  // This class's show, from its replica load, which follows a late trial (MYK9-3833).
+  const [loadedShow, setLoadedShow] = useState<{ classId: string; showId: string }>();
+  const showId = loadedShow && loadedShow.classId === classId ? loadedShow.showId : undefined;
   const classesSyncStatus = useOptionalReplicationSync()?.status.tablesStatus.classes;
 
   useEffect(() => {
@@ -83,10 +88,8 @@ export function PaperScoresheetPage() {
     // may write (MYK9-774).
     let disposed = false;
     let latest = 0;
-    // The page's own load may be waiting on the cold sync, which writes rows
-    // (notifying) BEFORE it records the scope as synced. A reload on that
-    // notification would read "not synced" and overrule it, so a change during
-    // that load is replayed once it finishes instead.
+    // The cold sync writes rows (notifying) BEFORE it records the scope as synced, and a
+    // reload then would overrule the page's own load: replay the change after it instead.
     let refreshing = false;
     let changedWhileRefreshing = false;
     // A class not yet on a cold device: its arrival is a replica change, so the
@@ -106,10 +109,8 @@ export function PaperScoresheetPage() {
         setError(null);
         setRefreshFailed(false);
       }
-      // Only the page's own load and Try again may replace a scoresheet with an
-      // error; a background reload that fails keeps what is shown (MYK9-1130).
-      // An error screen has no list or draft to protect, so a background
-      // reload's newer answer replaces it.
+      // Only the page's own load and Try again may replace a scoresheet with an error
+      // (MYK9-1130). An error screen has nothing to protect, so a newer answer replaces it.
       const fail = (message: string) => {
         if (refresh) setError(message);
         else {
@@ -144,13 +145,19 @@ export function PaperScoresheetPage() {
         // An empty read is only "no dogs" once the show's entries have synced
         // here; before that it is "not loaded yet" (MYK9-1130). The arrival
         // allowance is spent only once the show can be named.
-        await requireClassEntriesWhole(cls.trialId, {
-          refresh: () => {
-            const allowed = refresh || awaitingClass;
-            awaitingClass = false;
-            return allowed;
+        await requireClassEntriesWhole(
+          cls.trialId,
+          {
+            refresh: () => {
+              const allowed = refresh || awaitingClass;
+              awaitingClass = false;
+              return allowed;
+            },
           },
-        });
+          id => {
+            if (!cancelled()) setLoadedShow({ classId: classId!, showId: id });
+          }
+        );
         const scoringEntries = await loadPlacedEntries(classId);
         if (cancelled()) return;
         setError(null);
@@ -223,11 +230,15 @@ export function PaperScoresheetPage() {
   // MYK9-2700: a judge-set class with no max time asks for it before the first score.
   const maxTimeGate = useDeskMaxTimeGate(classId, breadcrumb.showId, !isLoading && !error);
 
+  usePaperLiveSync(showId);
+  const { listed, draft, setDraft, heldEntryId } = useHeldDraft(entries);
+  const { unsent, unsentIds, hasRefused } = useUnsentEntries(listed);
+
   const userId = user?.id ?? 'anonymous';
-  const scoring = usePaperScoring(entries, userId, { isOneArea, timeRule });
+  const scoring = usePaperScoring(listed, userId, { isOneArea, timeRule });
   const scoringMode = scoring.mode;
   const setScoringMode = scoring.setMode;
-  const sortedEntries = useMemo(() => sortByExhibitorOrder(entries), [entries]);
+  const sortedEntries = useMemo(() => sortByExhibitorOrder(listed), [listed]);
   // The one dog on screen: the card in card mode, the open panel's dog in list
   // mode. Every save and clear writes to exactly this dog (MYK9-1130).
   const onScreenEntryId = scoring.onScreenEntryId;
@@ -245,9 +256,11 @@ export function PaperScoresheetPage() {
   useEffect(() => {
     if (!requestedEntryId || appliedRequestRef.current === requestedEntryId) return;
     if (!entries.some(entry => entry.entryId === requestedEntryId)) return;
-    scoring.selectEntry(requestedEntryId);
     appliedRequestRef.current = requestedEntryId;
-  }, [entries, requestedEntryId, scoring]);
+    // Arriving late, it does not take over a form with something typed (MYK9-3833).
+    if (draft && draft.entryId !== requestedEntryId) return;
+    scoring.selectEntry(requestedEntryId);
+  }, [draft, entries, requestedEntryId, scoring]);
 
   useEffect(() => {
     const pending = pendingAdvanceRef.current;
@@ -267,7 +280,7 @@ export function PaperScoresheetPage() {
   };
 
   // Cancel reopens from the reloaded list.
-  const { saveError, tryWrite, dismiss, closeForm } = useSaveError(entries, () =>
+  const { saveError, tryWrite, dismiss, closeForm } = useSaveError(listed, () =>
     quietReloadRef.current?.()
   );
 
@@ -283,7 +296,7 @@ export function PaperScoresheetPage() {
       ({ stayedPulled } = await scoring.saveEntry(entryId, result, timeDigits, faults, reason));
     });
     if (!saved) return false;
-    const entry = entries.find(e => e.entryId === entryId);
+    const entry = listed.find(e => e.entryId === entryId);
     toast.success(
       stayedPulled && entry
         ? `Saved. ${entry.armband} ${entry.callName} is still pulled, so it gets no ribbon.`
@@ -299,9 +312,10 @@ export function PaperScoresheetPage() {
     reason?: string
   ) => {
     const entryId = onScreenEntryId;
-    if (!entryId) return;
-    if (!(await trySave(entryId, result, timeDigits, faults, reason))) return;
+    if (!entryId) return false;
+    if (!(await trySave(entryId, result, timeDigits, faults, reason))) return false;
     await reloadEntries();
+    return true;
   };
 
   const handleSaveAndNext = async (
@@ -311,15 +325,16 @@ export function PaperScoresheetPage() {
     reason?: string
   ) => {
     const currentEntryId = onScreenEntryId;
-    if (!currentEntryId) return;
-    if (!(await trySave(currentEntryId, result, timeDigits, faults, reason))) return;
+    if (!currentEntryId) return false;
+    if (!(await trySave(currentEntryId, result, timeDigits, faults, reason))) return false;
     const fresh = await reloadEntries();
     if (!fresh) {
       pendingAdvanceRef.current = { from: currentEntryId, afterLoad: freshLoads };
-      return;
+      return true;
     }
     // With no dog left to score, the saved dog stays on screen.
     scoring.selectEntry(nextUnscoredAfter(fresh, currentEntryId) ?? currentEntryId);
+    return true;
   };
 
   const handleClearResult = async (): Promise<boolean> => {
@@ -401,18 +416,9 @@ export function PaperScoresheetPage() {
 
       <SessionToolbar settings={scoring.sessionSettings} onChange={scoring.setSessionSettings} />
 
-      {saveError && (
-        <div
-          role="alert"
-          className="mx-4 mt-2 flex items-center gap-2 rounded-lg bg-destructive px-3 py-2 text-sm font-medium text-destructive-foreground"
-        >
-          <AlertCircle className="h-4 w-4 shrink-0" />
-          <span>{saveError}</span>
-          <button type="button" onClick={dismiss} className="ml-auto underline">
-            Dismiss
-          </button>
-        </div>
-      )}
+      <SaveErrorBanner message={saveError} onDismiss={dismiss} />
+
+      <UnsentScoresNote showId={showId} unsent={unsent} hasRefused={hasRefused} />
 
       {refreshFailed && (
         <p role="status" className="px-4 pt-2 text-sm text-muted-foreground">
@@ -442,13 +448,16 @@ export function PaperScoresheetPage() {
             )}
             <Button onClick={maxTimeGate.reopen}>Set max time</Button>
           </div>
-        ) : entries.length === 0 ? (
+        ) : listed.length === 0 ? (
           <p className="py-12 text-center text-muted-foreground">
             No dogs are on this class’s run list.
           </p>
         ) : scoring.mode === 'split' ? (
           <SplitPanelView
-            entries={entries}
+            entries={listed}
+            heldEntryId={heldEntryId}
+            unsentIds={unsentIds}
+            onDraftChange={setDraft}
             settings={scoring.sessionSettings}
             selectedEntryId={onScreenEntryId}
             onSelectEntry={scoring.selectEntry}
@@ -463,7 +472,9 @@ export function PaperScoresheetPage() {
           />
         ) : (
           <SequentialView
-            entries={entries}
+            entries={listed}
+            heldEntryId={heldEntryId}
+            onDraftChange={setDraft}
             currentIndex={sequentialIndex}
             settings={scoring.sessionSettings}
             onNavigate={index => {

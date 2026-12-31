@@ -306,6 +306,7 @@ describe('PaperScoresheetPage — entries that reach the replica after mount (MY
 describe('PaperScoresheetPage — the selected dog leaves the class', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    replica.stored.clear();
     replica.rows = [dog('e1', 'Willow', 1), dog('e2', 'Cooper', 2)];
     replica.stored.clear();
     replica.synced = true;

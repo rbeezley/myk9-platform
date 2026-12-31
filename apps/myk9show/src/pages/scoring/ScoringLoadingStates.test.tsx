@@ -15,6 +15,7 @@ vi.mock('@/services/replication/hydrateClassScope', async () => {
     }),
   };
 });
+vi.mock('./hooks/usePaperLiveSync', () => ({ usePaperLiveSync: () => undefined }));
 vi.mock('./useDeskMaxTimeGate', () => ({
   useDeskMaxTimeGate: () => ({ blocking: false, dialog: null, reopen: () => undefined }),
 }));

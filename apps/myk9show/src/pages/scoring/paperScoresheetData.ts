@@ -2,11 +2,10 @@ import { replicatedEntriesTable } from '@/services/replication/ReplicatedEntries
 import { replicatedClassesTable } from '@/services/replication/ReplicatedClassesTable';
 import { replicatedDogsTable } from '@/services/replication/ReplicatedDogsTable';
 import { replicatedArmbandsTable } from '@/services/replication/ReplicatedArmbandsTable';
-import { isOnClassRunList } from '@/features/_shared/entryAccounting';
+import { isOnPaperScoresheet } from './scoresheetEligibility';
 import { buildShowArmbandMaps, resolveEntryArmband } from '@/features/_shared/entryArmband';
 import { replicatedTrialsTable } from '@/services/replication/ReplicatedTrialsTable';
 import {
-  isHeldEntry,
   resolveDogIdentityForOrganization,
   type DogRegistrationLike,
 } from '@/features/dogs/identity';
@@ -24,7 +23,7 @@ export async function loadEntriesWithDogs(classId: string): Promise<ScoringEntry
   // scoresheet (MYK9-1162), and it leaves BEFORE the breed check below: a held
   // dog has no registration to read a breed from, and must not fail the class.
   const classEntries = (await replicatedEntriesTable.getEntriesByClass(classId)).filter(
-    entry => isOnClassRunList(entry) && !isHeldEntry(entry)
+    isOnPaperScoresheet
   );
   const rawEntries = await withShowArmbands(classEntries);
   const uniqueDogIds = [...new Set(rawEntries.map(e => e.dogId).filter(Boolean))] as string[];

@@ -31,6 +31,13 @@ export class PulledSinceOpenError extends ScoreRefusedError {
   }
 }
 
+/** MYK9-3833: no longer on the scoresheet's list, though not newly pulled. */
+export class LeftClassError extends ScoreRefusedError {
+  constructor() {
+    super('It is no longer on this run list. Press Cancel, then check the run list.');
+  }
+}
+
 export function scoreStamp(entry: ReplicatedEntry): string {
   const row = entry as unknown as Record<string, unknown>;
   const status = entry.result_status || entry.resultStatus;

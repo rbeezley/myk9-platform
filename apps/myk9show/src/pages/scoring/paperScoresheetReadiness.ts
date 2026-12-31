@@ -23,12 +23,15 @@ import {
  */
 export async function requireClassEntriesWhole(
   trialId: string | undefined,
-  { refresh }: { refresh: boolean | (() => boolean) }
+  { refresh }: { refresh: boolean | (() => boolean) },
+  /** Told the show as soon as the trial names it, synced or not. */
+  onShow?: (showId: string) => void
 ): Promise<void> {
   const trial = trialId ? await replicatedTrialsTable.getTrialById(trialId) : null;
   const showId = trial?.showId;
   // A class whose trial is not on this device cannot name the show to check.
   if (!showId) throw new ShowEntriesNotSyncedError();
+  onShow?.(showId);
   // A function is asked only once the show is known, so a caller can spend a
   // one-time sync allowance only on a load that can use it.
   if (typeof refresh === 'function' ? refresh() : refresh) await requireShowEntriesSynced(showId);

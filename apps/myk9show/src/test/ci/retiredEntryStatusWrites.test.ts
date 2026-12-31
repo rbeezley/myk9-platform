@@ -63,6 +63,9 @@ const REVIEWED_MIGRATIONS: readonly string[] = [
   // Retired words there are check_in_status reads and one check_in_status write; the move-back
   // restores the entry's own status or 'confirmed'.
   '20261230214700_myk9_3826_ukc_class_mix.sql',
+  // Re-creates the armband trigger: retired words there are read in the re-acceptance list and
+  // the backfill's filter; nothing writes entry_status.
+  '20261230234300_myk9_3834_offer_entry_armband.sql',
 ];
 
 const STATUS_NAMES = new Set(['entry_status', 'entryStatus']);

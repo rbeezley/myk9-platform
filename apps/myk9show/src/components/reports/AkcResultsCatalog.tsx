@@ -13,6 +13,7 @@ import { akcStatusWords, explainedReason, paginateAkcDogs } from '@/lib/reports/
 import { formatReportHandlerName, formatReportTime } from '@/lib/reports/reportUtils';
 import { formatArmbandDisplay } from '@/utils/armbandUtils';
 import { savedTimeText } from '@/lib/reports/savedTime';
+import { ReportBrand } from './ReportBrand';
 
 export interface AkcMarkedCatalogClassData {
   id: string;
@@ -144,7 +145,7 @@ const ResultsPage: React.FC<PageProps> = ({
         </p>
       ) : null}
       <header className="akc-head">
-        <div className="report-logo">myK9Show</div>
+        <ReportBrand />
         <h1>{title}</h1>
       </header>
       <div className="akc-club">

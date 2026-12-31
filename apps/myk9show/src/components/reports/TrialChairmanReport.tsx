@@ -3,6 +3,7 @@ import { formatTrialLabel } from '@myk9/core';
 import type { ReportProps } from '@/lib/reports/types';
 import { formatReportDate } from '@/lib/reports/reportUtils';
 import { trialJudgeNames } from '@/lib/reports/trialJudges';
+import { ReportBrand } from './ReportBrand';
 
 export const TrialChairmanReport: React.FC<ReportProps> = props => {
   const { showName, clubName, trial, officials } = props;
@@ -13,7 +14,7 @@ export const TrialChairmanReport: React.FC<ReportProps> = props => {
   return (
     <div className="report-page">
       <div className="report-header">
-        <div className="report-logo">myK9Show</div>
+        <ReportBrand />
         <h1 className="report-title">AKC Scent Work Trial Chair&apos;s Report</h1>
         <p style={{ fontSize: '9px', marginTop: '4px' }}>
           This form is to be completed by the club chair once all trials are complete. Submit to AKC

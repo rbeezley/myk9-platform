@@ -3,7 +3,8 @@
  *
  * These styles are inlined because dynamically-written iframes cannot load
  * external stylesheets. Based on myK9Q's print-reports.css, adapted for
- * myK9Show branding (teal #14b8a6 accent, no CSS custom-property tokens).
+ * myK9Show branding (terracotta #c96442 accent, no CSS custom-property tokens).
+ * The header brand itself is styled in reportBrandStyles.ts.
  */
 export const REPORT_STYLES = `
 @page {
@@ -48,7 +49,6 @@ body {
   top: 0;
   font-size: 16px;
   font-weight: bold;
-  color: #14b8a6;
 }
 
 .report-title {
@@ -157,7 +157,7 @@ body {
 /* ─── Result status ───────────────────────────────────────────────────── */
 
 .qualified-text {
-  color: #14b8a6;
+  color: #000;
   font-weight: bold;
 }
 
@@ -286,13 +286,6 @@ body {
   margin-bottom: 32px;
 }
 
-.flyer-brand-name {
-  font-size: 22px;
-  font-weight: bold;
-  color: #14b8a6;
-  letter-spacing: -0.5px;
-}
-
 .flyer-brand-tagline {
   font-size: 12px;
   color: #666;
@@ -350,7 +343,7 @@ body {
   font-size: 42px;
   font-weight: bold;
   letter-spacing: 8px;
-  color: #14b8a6;
+  color: #000;
   margin-bottom: 10px;
 }
 
@@ -421,12 +414,12 @@ body {
 .flyer-guide-section-title {
   font-size: 14px;
   font-weight: bold;
-  color: #14b8a6;
+  color: #c96442;
   text-transform: uppercase;
   letter-spacing: 0.5px;
   margin: 0 0 10px 0;
   padding-bottom: 4px;
-  border-bottom: 1px solid #e0f2f0;
+  border-bottom: 1px solid #ddd;
 }
 
 .flyer-guide-list {
@@ -459,7 +452,7 @@ body {
   flex-shrink: 0;
   width: 22px;
   height: 22px;
-  background: #14b8a6;
+  background: #c96442;
   color: #fff;
   border-radius: 50%;
   display: inline-flex;
@@ -485,12 +478,6 @@ body {
   .report-page {
     padding: 0.2in;
     max-width: none;
-  }
-
-  .qualified-text {
-    color: #14b8a6;
-    -webkit-print-color-adjust: exact;
-    print-color-adjust: exact;
   }
 
   .nq-text {
@@ -523,25 +510,19 @@ body {
   }
 
   .flyer-passcode-value {
-    color: #14b8a6;
-    -webkit-print-color-adjust: exact;
-    print-color-adjust: exact;
-  }
-
-  .flyer-brand-name {
-    color: #14b8a6;
+    color: #000;
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
   }
 
   .flyer-guide-section-title {
-    color: #14b8a6;
+    color: #c96442;
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
   }
 
   .flyer-guide-steps li::before {
-    background: #14b8a6;
+    background: #c96442;
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
   }
@@ -578,7 +559,7 @@ body {
 .catalog-trial-header {
   font-size: 14px;
   font-weight: bold;
-  border-bottom: 2px solid #14b8a6;
+  border-bottom: 2px solid #c96442;
   margin-bottom: 8px;
   padding-bottom: 4px;
 }
@@ -590,7 +571,7 @@ body {
 .catalog-class-header {
   font-size: 13px;
   font-weight: bold;
-  background: #f0fdfa;
+  background: #f0f0f0;
   padding: 4px 8px;
   margin-bottom: 6px;
 }
@@ -725,10 +706,10 @@ body {
 .stats-section-header {
   font-size: 14px;
   font-weight: bold;
-  background: #f0fdfa;
+  background: #f0f0f0;
   padding: 4px 8px;
   margin-bottom: 6px;
-  border-left: 3px solid #14b8a6;
+  border-left: 3px solid #c96442;
 }
 
 .stats-element-total {

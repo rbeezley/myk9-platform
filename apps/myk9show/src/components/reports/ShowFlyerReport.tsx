@@ -2,6 +2,7 @@ import React from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import type { ReportProps } from '@/lib/reports/types';
 import { getAtShowUrl } from '@/utils/passcodes';
+import { ReportBrand } from './ReportBrand';
 
 // ─── Page 1: QR code + passcode ───────────────────────────────────────────
 
@@ -20,7 +21,7 @@ function FlyerPage1({ showName, clubName, showDates, exhibitorCode, dayOfEntry }
   return (
     <div className="flyer-page">
       <div className="flyer-brand">
-        <div className="flyer-brand-name">myK9Show</div>
+        <ReportBrand size="flyer" />
         <div className="flyer-brand-tagline">Powered by myK9Show</div>
       </div>
 
@@ -85,7 +86,7 @@ function FlyerPage2({ hasCode }: { hasCode: boolean }) {
   return (
     <div className="flyer-page">
       <div className="flyer-brand">
-        <div className="flyer-brand-name">myK9Show</div>
+        <ReportBrand size="flyer" />
       </div>
 
       <h2 className="flyer-guide-heading">Getting Started at the Show</h2>

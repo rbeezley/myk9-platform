@@ -2,6 +2,7 @@ import React from 'react';
 import { getRegistrySportName } from '@/features/registries';
 import { liveReportEntries } from '@/lib/reports/akcReportAccounting';
 import type { ReportProps } from '@/lib/reports/types';
+import { ReportBrand } from './ReportBrand';
 
 export const BreedEntryCounts: React.FC<ReportProps> = ({
   showName,
@@ -27,7 +28,7 @@ export const BreedEntryCounts: React.FC<ReportProps> = ({
   return (
     <div className="report-page">
       <div className="report-header">
-        <div className="report-logo">myK9Show</div>
+        <ReportBrand />
         <h1 className="report-title">{orgTitle}</h1>
         {showName && <p className="report-subtitle">{showName}</p>}
         {showDates && <p className="report-subtitle">{showDates}</p>}

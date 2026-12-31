@@ -17,6 +17,7 @@ import { sortClassesForCatalog } from '@/lib/reports/catalogClassOrder';
 import { savedTimeText } from '@/lib/reports/savedTime';
 import { catalogRows, countCatalogClass, formatCatalogDate } from '@/lib/reports/catalogFields';
 import { AkcResultsPages } from './AkcResultsCatalog';
+import { ReportBrand } from './ReportBrand';
 
 function trialHeading(
   trial: { name?: string | undefined; trialNumber: string; date: string } | undefined
@@ -152,7 +153,7 @@ export const ResultCatalog: React.FC<ReportProps> = ({
   return (
     <div className="report-page">
       <div className="report-header">
-        <div className="report-logo">myK9Show</div>
+        <ReportBrand />
         <h1 className="report-title">{orgTitle} Show Results</h1>
         {showName && <p className="report-subtitle">{showName}</p>}
         {showDates && <p className="report-subtitle">{showDates}</p>}

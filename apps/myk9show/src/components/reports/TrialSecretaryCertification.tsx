@@ -3,6 +3,7 @@ import { formatTrialLabel } from '@myk9/core';
 import type { ReportProps } from '@/lib/reports/types';
 import { formatReportDate } from '@/lib/reports/reportUtils';
 import { tallyReportEntries } from '@/lib/reports/akcReportAccounting';
+import { ReportBrand } from './ReportBrand';
 
 export const TrialSecretaryCertification: React.FC<ReportProps> = ({
   showName,
@@ -23,7 +24,7 @@ export const TrialSecretaryCertification: React.FC<ReportProps> = ({
   return (
     <div className="report-page">
       <div className="report-header">
-        <div className="report-logo">myK9Show</div>
+        <ReportBrand />
         <h1 className="report-title">Scent Work Secretary's Certification</h1>
         <p className="report-subtitle">{clubName ?? showName}</p>
       </div>

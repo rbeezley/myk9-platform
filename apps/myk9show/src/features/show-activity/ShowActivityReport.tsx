@@ -9,6 +9,7 @@ import {
   visibleActivity,
 } from './describe';
 import { SHOW_ACTIVITY_LIMIT, type ShowActivityRow } from './types';
+import { ReportBrand } from '@/components/reports/ReportBrand';
 
 /**
  * MYK9-1948: what happened on the show, newest first. It only reads: the host resolves the
@@ -35,7 +36,7 @@ export const ShowActivityReport: React.FC<ShowActivityReportProps> = ({
 }) => {
   const header = (
     <div className="report-header">
-      <div className="report-logo">myK9Show</div>
+      <ReportBrand />
       <h1 className="report-title">Show Activity</h1>
       {showName && <p className="report-subtitle">{showName}</p>}
     </div>

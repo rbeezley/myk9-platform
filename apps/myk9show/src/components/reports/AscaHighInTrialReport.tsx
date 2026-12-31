@@ -5,6 +5,7 @@ import type { AscaHitIneligibleTeam } from '@/lib/reports/ascaHighInTrial';
 import { formatArmbandDisplay } from '@/utils/armbandUtils';
 import { LevelSection } from './HighInTrialReport';
 import { TrialInfoBox } from './TrialInfoBox';
+import { ReportBrand } from './ReportBrand';
 
 /**
  * ASCA Scent Detection High in Trial, Program Rules §1.10. The rules live in
@@ -77,7 +78,7 @@ export const AscaHighInTrialReport: React.FC<ReportProps> = ({
   return (
     <div className="report-page">
       <div className="report-header">
-        <span className="report-logo">myK9Show</span>
+        <ReportBrand />
         <h1 className="report-title">ASCA High in Trial</h1>
         {showName && <p className="report-subtitle">{showName}</p>}
       </div>

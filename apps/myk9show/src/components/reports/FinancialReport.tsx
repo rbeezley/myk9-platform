@@ -34,6 +34,7 @@ import {
   listUnresolvedMoneyRoots,
   type FinancialReportLine,
 } from './financialReportTotals';
+import { ReportBrand } from './ReportBrand';
 
 export const FORM_DETAILS_NOT_LOADED =
   'Some entry forms did not load, so their dogs show an Unknown status and Free entries may be short. The money totals are not affected. Restart the app to try again.';
@@ -70,7 +71,7 @@ export const FinancialReport: React.FC<ReportProps> = ({
 
   const header = (
     <div className="report-header">
-      <div className="report-logo">myK9Show</div>
+      <ReportBrand />
       <h1 className="report-title">{orgTitle} Financial Report</h1>
       {showName && <p className="report-subtitle">{showName}</p>}
       {showDates && <p className="report-subtitle">{showDates}</p>}

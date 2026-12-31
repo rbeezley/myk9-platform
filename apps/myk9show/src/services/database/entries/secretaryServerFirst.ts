@@ -10,7 +10,6 @@ import { DEFAULT_TIMEOUT_MS, withTimeout } from '@myk9/core';
 import { logger } from '@/services/LoggingService';
 import { isServerReachableNow } from '@/lib/serverReachability';
 import { replicatedEntriesTable } from '@/services/replication/ReplicatedEntriesTable';
-import { hasShowEntriesSynced } from '@/services/replication/entriesShowSyncState';
 import { getScopeOwnership } from '@/services/replication/scopeAccountStamp';
 import { postgrestGetSecretaryEntriesForShow } from './secretaryPostgrest';
 import { hydrateSecretaryEntriesForShow } from './secretaryReadHydration';
@@ -22,9 +21,9 @@ const saving = new Map<string, Promise<void>>();
 function saveToDevice(showId: string, startTime: number, onSaved: () => void): void {
   if (saving.has(showId)) return;
   const save = (async () => {
-    await hydrateSecretaryEntriesForShow(showId, startTime);
-    // A failed save stays quiet: telling the screen to read again would just repeat it.
-    if (await hasShowEntriesSynced(showId)) onSaved();
+    // `null`: the entries, their trials or their classes did not all land. The server rows on
+    // screen are then better than a re-read of a part-saved show, so stay quiet.
+    if (await hydrateSecretaryEntriesForShow(showId, startTime)) onSaved();
   })()
     .catch((error: unknown) => {
       logger.warn('Saving show entries to this device failed', 'database', { showId, error });

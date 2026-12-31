@@ -4,7 +4,6 @@ const h = vi.hoisted(() => ({
   ownership: vi.fn(),
   rows: vi.fn(),
   pending: vi.fn(),
-  synced: vi.fn(),
   serverRead: vi.fn(),
   hydrate: vi.fn(),
   reachable: vi.fn(),
@@ -14,7 +13,6 @@ vi.mock('@/services/replication/scopeAccountStamp', () => ({ getScopeOwnership: 
 vi.mock('@/services/replication/ReplicatedEntriesTable', () => ({
   replicatedEntriesTable: { getEntriesByShow: h.rows, hasPendingWritesForShow: h.pending },
 }));
-vi.mock('@/services/replication/entriesShowSyncState', () => ({ hasShowEntriesSynced: h.synced }));
 vi.mock('@/lib/serverReachability', () => ({ isServerReachableNow: h.reachable }));
 vi.mock('./secretaryPostgrest', () => ({ postgrestGetSecretaryEntriesForShow: h.serverRead }));
 vi.mock('./secretaryReadHydration', () => ({ hydrateSecretaryEntriesForShow: h.hydrate }));
@@ -33,7 +31,6 @@ beforeEach(() => {
   h.ownership.mockResolvedValue('never-synced');
   h.rows.mockResolvedValue([]);
   h.pending.mockResolvedValue(false);
-  h.synced.mockResolvedValue(true);
   h.serverRead.mockResolvedValue({ data: ROWS, error: null });
   h.hydrate.mockResolvedValue(ROWS);
   h.reachable.mockReturnValue(true);
@@ -42,7 +39,7 @@ beforeEach(() => {
 describe('readServerEntriesWhileSaving (MYK9-3860)', () => {
   it('answers with the server rows without waiting for the save, then says it landed', async () => {
     let finishSave!: () => void;
-    h.hydrate.mockReturnValue(new Promise<void>(resolve => (finishSave = resolve)));
+    h.hydrate.mockReturnValue(new Promise(resolve => (finishSave = () => resolve(ROWS))));
     const onSaved = vi.fn();
     const showId = nextShow();
 
@@ -55,10 +52,10 @@ describe('readServerEntriesWhileSaving (MYK9-3860)', () => {
   });
 
   it('stays quiet when the save fails, so the screen does not read in a loop', async () => {
-    h.synced.mockResolvedValue(false);
+    h.hydrate.mockResolvedValue(null);
     const onSaved = vi.fn();
     await read(nextShow(), onSaved);
-    await vi.waitFor(() => expect(h.synced).toHaveBeenCalled());
+    await vi.waitFor(() => expect(h.hydrate).toHaveBeenCalled());
     expect(onSaved).not.toHaveBeenCalled();
   });
 

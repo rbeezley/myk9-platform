@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { queryKeys } from '@/lib/queryClient';
 import type { ReportAsyncData } from '@/lib/reports/types';
 import { readinessOf, type ReadinessQuery } from '@/hooks/queries/reportReadiness';
 import type { FormMoneyRead } from './formMoneyRead';
+import { useRefetchOnChange } from './useRefetchOnChange';
 import { fetchFinancialReportForms, MoneyLinksRefusedError } from './financialReportForms';
 
 /** Placeholder while nothing was read; `isLoading` or `isError` always says so. */
@@ -48,14 +49,8 @@ export function useFormMoneyReport(
 
   const { data, isLoading, refetch } = query;
 
-  // The entry lines refreshed: read the money again so the two match. Skips the first render,
-  // which the mount read already covers.
-  const lastSource = useRef(sourceKey);
-  useEffect(() => {
-    if (lastSource.current === sourceKey) return;
-    lastSource.current = sourceKey;
-    if (active) void refetch();
-  }, [active, sourceKey, refetch]);
+  // The entry lines refreshed: read the money again so the two match.
+  useRefetchOnChange(sourceKey, active, refetch);
 
   const failed = query.isError || query.fetchStatus === 'paused';
   // A refresh in flight holds Print: the answer on screen may be older than the lines.

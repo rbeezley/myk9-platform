@@ -1,9 +1,9 @@
 import { formatTrialLabel } from '@myk9/core';
-import { formatReportDate } from '@/lib/reports/reportUtils';
+import { formatReportDate } from './reportUtils';
 
 /**
- * One trial's label wherever Reports offers a trial: the report's trial selector and the Trial
- * financials card (MYK9-1320). The date tells apart trials that share a name on different days.
+ * One trial's label wherever Reports offers a trial: the report's trial selector and the
+ * Financial Report's Fees by trial table (MYK9-3831). The date tells apart trials that share a name on different days.
  */
 export function formatTrialOptionLabel(trial: {
   name: string;

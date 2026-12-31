@@ -204,7 +204,7 @@ export const queryKeys = {
   /** MYK9-3064: the club waivers a show requires (current versions). */
   showWaivers: (showId: string) => ['shows', showId, 'waivers'] as const,
   showEntries: (showId: string) => ['shows', showId, 'entries'] as const,
-  showFinancialSummary: (showId: string) => ['shows', showId, 'financial-summary'] as const,
+  showRefundsWaiting: (showId: string) => ['shows', showId, 'refunds-waiting'] as const,
   /** Under `show(id)`, so every waitlist mutation's show invalidation refreshes it (MYK9-717). */
   /** MYK9-1948: the Show activity timeline (show_activity_timeline). */
   showActivityTimeline: (showId: string) => ['shows', showId, 'activity-timeline'] as const,

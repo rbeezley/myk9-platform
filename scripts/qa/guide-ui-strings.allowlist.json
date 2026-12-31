@@ -692,6 +692,18 @@
     ],
     "docs/user-guides/secretary-guide.md": [
       {
+        "text": "Refunds waiting for a decision",
+        "why": "not-yet-walked"
+      },
+      {
+        "text": "Fees by trial",
+        "why": "not-yet-walked"
+      },
+      {
+        "text": "Export CSV",
+        "why": "not-yet-walked"
+      },
+      {
         "text": "Dark mode",
         "why": "other-role"
       },

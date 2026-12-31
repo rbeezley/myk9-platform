@@ -3,11 +3,14 @@ import { getRegistrySportName } from '@/features/registries';
 import { formatTrialLabel } from '@myk9/core';
 import type { ReportProps } from '@/lib/reports/types';
 import { formatFinancialLineClass } from './financialReportSections';
+import { moneylessRunOutOfferIds, NO_ENTRY_FORM_SECTION } from './financialReportForms';
 import {
-  buildFinancialReportFormSections,
-  moneylessRunOutOfferIds,
-  NO_ENTRY_FORM_SECTION,
-} from './financialReportForms';
+  buildFinancialReportModel,
+  formatLineStatus,
+  sumFees,
+  sumRefundsWaiting,
+  type FeeTotals,
+} from './financialReportModel';
 import {
   DeskPaymentsNotInTotals,
   FormFooter,
@@ -17,9 +20,8 @@ import {
 } from './FinancialReportMoney';
 import { formatFee } from '@/utils/format';
 import { formatArmbandDisplay } from '@/utils/armbandUtils';
-import { dispositionOf } from '@/utils/effectivePaymentStatus';
-import { mapPaymentStatus } from '@/utils/entryManagementUtils';
-import { isExpiredWaitlistOfferEntry } from '@/services/entryDisplay/entryDisplaySelectors';
+import { formatTrialOptionLabel } from '@/lib/reports/trialOptionLabel';
+import type { RefundsWaiting } from '@/features/waiting-for-you/refundsToDecide';
 import {
   buildFormMoneyMethodBreakdown,
   buildFormMoneySummary,
@@ -29,33 +31,14 @@ import {
 // MYK9-2710: a dog's line lists its run and its fee; the money (collected, refunded,
 // outstanding, net) is the entry form's, read once from the server by
 // `financial_report_forms` and printed in each form's footer and the summary.
-import {
-  buildFinancialReportLines,
-  listUnresolvedMoneyRoots,
-  type FinancialReportLine,
-} from './financialReportTotals';
+import { listUnresolvedMoneyRoots, type FinancialReportLine } from './financialReportTotals';
 import { ReportBrand } from './ReportBrand';
+
+export const REFUNDS_WAITING_NOT_LOADED =
+  'Refund decisions did not load, so refunds waiting for a decision may be missing. Reconnect and open the report again.';
 
 export const FORM_DETAILS_NOT_LOADED =
   'Some entry forms did not load, so their dogs show an Unknown status and Free entries may be short. The money totals are not affected. Restart the app to try again.';
-
-interface FeeTotals {
-  count: number;
-  gross: number;
-  discount: number;
-  waived: number;
-}
-
-function sumFees(lines: readonly FinancialReportLine[]): FeeTotals {
-  const totals: FeeTotals = { count: 0, gross: 0, discount: 0, waived: 0 };
-  for (const line of lines) {
-    if (line.countsAsEntry) totals.count += 1;
-    totals.gross += line.gross;
-    totals.discount += line.discount;
-    totals.waived += line.waived;
-  }
-  return totals;
-}
 
 export const FinancialReport: React.FC<ReportProps> = ({
   showName,
@@ -64,6 +47,8 @@ export const FinancialReport: React.FC<ReportProps> = ({
   entries,
   formMoney,
   deskPaymentsOnDevice,
+  refundsWaiting,
+  allTrials,
 }) => {
   const orgTitle = organization
     ? `${organization} ${getRegistrySportName(organization)}`
@@ -80,7 +65,7 @@ export const FinancialReport: React.FC<ReportProps> = ({
   );
   const deskPayments = <DeskPaymentsNotInTotals tally={deskPaymentsOnDevice} />;
 
-  if (formMoney?.isLoading) {
+  if (formMoney?.isLoading || refundsWaiting?.isLoading) {
     return (
       <div className="report-page">
         {header}
@@ -100,15 +85,15 @@ export const FinancialReport: React.FC<ReportProps> = ({
     );
   }
 
-  const { rows, serviceFeeRefundedCents, formlessEntryIds, classRefundEntryIds } = formMoney.data;
-  const { lines, attribution } = buildFinancialReportLines(entries);
-  const sections = buildFinancialReportFormSections(
-    lines,
-    rows,
-    formlessEntryIds,
-    classRefundEntryIds
+  const { rows, serviceFeeRefundedCents, formlessEntryIds } = formMoney.data;
+  const { lines, attribution, sections, printed } = buildFinancialReportModel(
+    entries,
+    formMoney.data
   );
-  const printed = sections.flatMap(section => section.lines);
+  const waiting = refundsWaiting?.data;
+  const waitingAmount = sumRefundsWaiting(lines, waiting);
+  // MYK9-3831: a list that could not be read is not the same as nothing waiting.
+  const waitingUnknown = Boolean(refundsWaiting?.isError) || (waiting?.unknown ?? 0) > 0;
   const runOutOffers = moneylessRunOutOfferIds(lines);
   const fees = sumFees(printed);
   const money = buildFormMoneySummary(rows);
@@ -175,7 +160,17 @@ export const FinancialReport: React.FC<ReportProps> = ({
 
       {notIncluded}
 
-      <FinancialSummaryTable fees={fees} money={money} />
+      {waitingUnknown && (
+        <p role="status" className="report-warning">
+          {REFUNDS_WAITING_NOT_LOADED}
+        </p>
+      )}
+
+      <FinancialSummaryTable fees={fees} money={money} waitingAmount={waitingAmount} />
+
+      {allTrials && allTrials.length > 1 && (
+        <FeesByTrialTable trials={allTrials} lines={printed} total={fees} />
+      )}
 
       <MethodBreakdownTable rows={buildFormMoneyMethodBreakdown(rows)} />
 
@@ -185,7 +180,9 @@ export const FinancialReport: React.FC<ReportProps> = ({
             {section.payer}
             {section.confirmationNumber && ` · Confirmation number ${section.confirmationNumber}`}
           </div>
-          {section.lines.length > 0 && <FeeLinesTable lines={section.lines} row={section.row} />}
+          {section.lines.length > 0 && (
+            <FeeLinesTable lines={section.lines} row={section.row} waiting={waiting} />
+          )}
           {section.row && section.footer && (
             <FormFooter
               payer={section.payer}
@@ -202,7 +199,15 @@ export const FinancialReport: React.FC<ReportProps> = ({
   );
 };
 
-function FeeLinesTable({ lines, row }: { lines: FinancialReportLine[]; row: FormMoneyRow | null }) {
+function FeeLinesTable({
+  lines,
+  row,
+  waiting,
+}: {
+  lines: FinancialReportLine[];
+  row: FormMoneyRow | null;
+  waiting: RefundsWaiting | undefined;
+}) {
   return (
     <table className="report-table">
       <thead>
@@ -230,7 +235,7 @@ function FeeLinesTable({ lines, row }: { lines: FinancialReportLine[]; row: Form
                 : '—'}
             </td>
             <td>{formatFinancialLineClass(line.entry)}</td>
-            <td>{formatLineStatus(line, row)}</td>
+            <td>{formatLineStatus(line, row, waiting)}</td>
             <td>{formatFee(line.gross)}</td>
             <td>{line.discount > 0 ? formatFee(line.discount) : '—'}</td>
           </tr>
@@ -240,7 +245,15 @@ function FeeLinesTable({ lines, row }: { lines: FinancialReportLine[]; row: Form
   );
 }
 
-function FinancialSummaryTable({ fees, money }: { fees: FeeTotals; money: FormMoneySummary }) {
+function FinancialSummaryTable({
+  fees,
+  money,
+  waitingAmount,
+}: {
+  fees: FeeTotals;
+  money: FormMoneySummary;
+  waitingAmount: number;
+}) {
   return (
     <table className="report-table">
       <thead>
@@ -253,6 +266,7 @@ function FinancialSummaryTable({ fees, money }: { fees: FeeTotals; money: FormMo
           <th>Refunded</th>
           <th>Outstanding</th>
           <th>Net Retained</th>
+          {waitingAmount > 0 && <th>Refunds waiting for a decision</th>}
         </tr>
       </thead>
       <tbody>
@@ -265,72 +279,65 @@ function FinancialSummaryTable({ fees, money }: { fees: FeeTotals; money: FormMo
           <td>{formatFee(money.refunded)}</td>
           <td>{formatFee(money.outstanding)}</td>
           <td>{formatFee(money.net)}</td>
+          {/* Beside Net Retained, not taken from it, until the CPA answers (MYK9-3831). */}
+          {waitingAmount > 0 && <td>{formatFee(waitingAmount)}</td>}
         </tr>
       </tbody>
     </table>
   );
 }
 
-// MYK9-2708: a line that is not an entry says why.
-const NOT_COUNTED_LABELS: Record<string, string> = {
-  scratched: 'Pulled',
-  withdrawn: 'Withdrawn',
-};
-
-/** MYK9-3819: the secretary's words for a run-out offer (MYK9-3801, owner-approved). */
-const EXPIRED_OFFER_LABEL = 'Waitlist offer expired';
-
-/**
- * Codex 4869 r2: a dog line says what happened to its fee, never how it was paid. The entry's
- * own method can disagree with the form's ledger (paid cash on a form whose entries say check);
- * the method belongs to the form footer and the breakdown, which read the ledger.
- */
-const DISPOSITION_LABELS: Record<ReturnType<typeof dispositionOf>, string> = {
-  paid: 'Paid',
-  refunded: 'Refunded',
-  waived: 'Free',
-  unpaid: 'Unpaid',
-};
-
-/** MYK9-3824 (owner's wording): an open class on a form holding desk money it cannot place. */
-const FORM_OWES_LABEL = 'Form owes';
-
-/**
- * MYK9-3824: desk money is kept on the entry form, never per class. The server stamps a desk
- * class `paid` only when the form's money covered the whole form, so a class still `paid` under
- * a form a later class reopened was paid, and reads Paid. An open class on a form that holds desk
- * money reads "Form owes": a part payment re-stamps every desk class open, so which of them the
- * money paid is not known, and Unpaid could ask for money already in. Card money is placed per
- * class (`card_paid`), so card money alone leaves an open class Unpaid. "Form owes" also needs the
- * form's footer to show money owed (Codex 6223 r1): a form marked "Paid in Full: Online" holds no
- * recorded amount and the read gives it nothing outstanding, so its open class keeps Unpaid, as
- * before. Label only: the money is the form footer's.
- */
-function lineDisposition(
-  line: FinancialReportLine,
-  row: FormMoneyRow | null
-): ReturnType<typeof dispositionOf> | typeof FORM_OWES_LABEL {
-  const disposition = dispositionOf(mapPaymentStatus(line.paymentStatus));
-  if (disposition !== 'unpaid') return disposition;
-  if (line.ownPaymentStatus && dispositionOf(mapPaymentStatus(line.ownPaymentStatus)) === 'paid') {
-    return 'paid';
-  }
-  const formOwesWithDeskMoney =
-    row !== null && row.outstandingCents > 0 && row.deskPaidCents - row.deskRefundedCents > 0;
-  return formOwesWithDeskMoney ? FORM_OWES_LABEL : 'unpaid';
-}
-
-// MYK9-3731: the line carries the raw database word. Card payments are stored as plain `paid`,
-// which `dispositionOf` does not know, so it is mapped first.
-function formatLineStatus(line: FinancialReportLine, row: FormMoneyRow | null): string {
-  let payment = 'Unknown';
-  if (line.paymentStatus && !line.statusUnknown) {
-    const disposition = lineDisposition(line, row);
-    payment = disposition === FORM_OWES_LABEL ? disposition : DISPOSITION_LABELS[disposition];
-  }
-  if (line.countsAsEntry) return payment;
-  const why = isExpiredWaitlistOfferEntry(line.entry.entryStatus)
-    ? EXPIRED_OFFER_LABEL
-    : (NOT_COUNTED_LABELS[line.entry.entryStatus?.trim().toLowerCase() ?? ''] ?? 'Not accepted');
-  return `${payment} · ${why}`;
+/** MYK9-3831: the report's own fees and counts, split by trial. Money is kept per form. */
+function FeesByTrialTable({
+  trials,
+  lines,
+  total,
+}: {
+  trials: NonNullable<ReportProps['allTrials']>;
+  lines: FinancialReportLine[];
+  total: FeeTotals;
+}) {
+  const known = new Set(trials.map(trial => trial.id));
+  const groups = trials.map(trial => ({
+    key: trial.id,
+    label: formatTrialOptionLabel({
+      name: trial.name ?? '',
+      trial_number: trial.trialNumber,
+      date: trial.date,
+    }),
+    lines: lines.filter(line => line.entry.trialId === trial.id),
+  }));
+  const rest = lines.filter(line => !known.has(line.entry.trialId ?? ''));
+  if (rest.length > 0) groups.push({ key: 'none', label: 'Trial not recorded', lines: rest });
+  const rows = [
+    ...groups.map(group => ({ key: group.key, label: group.label, fees: sumFees(group.lines) })),
+    { key: 'total', label: 'Total', fees: total },
+  ];
+  return (
+    <div className="catalog-exhibitor-group">
+      <div className="catalog-exhibitor-header">Fees by trial</div>
+      <table className="report-table">
+        <thead>
+          <tr>
+            <th>Trial</th>
+            <th>Entries</th>
+            <th>Gross Fees</th>
+            <th>Discounts</th>
+            <th>Free entries</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map(({ key, label, fees }) => (
+            <tr key={key}>
+              <td>{label}</td>
+              <td>{fees.count}</td>
+              <td>{formatFee(fees.gross)}</td>
+              <td>{formatFee(fees.discount)}</td>
+              <td>{formatFee(fees.waived)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
 }

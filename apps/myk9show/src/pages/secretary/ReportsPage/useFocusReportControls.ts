@@ -6,7 +6,7 @@ import { useCallback, useEffect, useRef, type RefObject } from 'react';
  * controls pages away. One Print button stays where it is; instead, selecting a report
  * (and arriving on a deep link that names one) moves focus to the controls region and
  * scrolls it into view, instantly when the user prefers reduced motion. When the controls are
- * hidden (the Financial Report's Trial entries and fees view), focus goes to `fallbackRef`, the
+ * hidden (the before-trial packet view), focus goes to `fallbackRef`, the
  * visible selected-report region, since a browser cannot focus or scroll to a hidden element.
  */
 export function useFocusReportControls(opts: {

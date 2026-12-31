@@ -10,6 +10,7 @@ import type { Show } from '@/types/show-types';
 import type { DogRegistrationLike, MappedDogRegistrationLike } from '@/features/dogs/identity';
 import type { HospitalityPlanDay } from '@/features/lunch-orders/hospitalityPlan';
 import type { FormMoneyRead } from '@/features/financial/formMoneyRead';
+import type { RefundsWaiting } from '@/features/waiting-for-you/refundsToDecide';
 import type { DeskPaymentTally } from '@/features/payments/deskPayments/deskPaymentTally';
 import type { RegistryId } from '@/features/registries';
 import type { ProjectedEntryHandler } from '@/services/database/entries/entryHandlerProjection';
@@ -67,6 +68,7 @@ export interface ReportEntry {
   discountAmount?: number;
   refundAmount?: number;
   comped?: boolean;
+  compedReason?: string;
   /**
    * MYK9-639: set on the DESTINATION of a move-up, pointing at the entry whose
    * money this run's dollars come from. Every money aggregation resolves it via
@@ -354,6 +356,8 @@ export interface ReportProps {
    * server, so not in the Financial Report's totals. Resolved by the host from the device.
    */
   deskPaymentsOnDevice?: DeskPaymentTally;
+  /** MYK9-3831: refunds waiting for a decision, resolved by the host. */
+  refundsWaiting?: ReportAsyncData<RefundsWaiting>;
   /** See `UKCTrialReportContext` — populated only for the UKC Trial Report. */
   ukcTrialReportContext?: UKCTrialReportContext | null;
   /** See `TrialOfficials` — populated only for the AKC Trial Chair's / Secretary's reports. */

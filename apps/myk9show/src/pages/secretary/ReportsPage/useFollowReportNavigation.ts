@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { getReportById } from '@/lib/reports/reportRegistry';
-import { requestedReportParam } from './useFinancialView';
+import { requestedReportParam } from './initialReport';
 
 const EDIT_PANEL_PARAMS = ['edit', 'editTab', 'editFocus'];
 

@@ -101,6 +101,46 @@ export function isDeskPaidUnrefunded(entry: EntryManagementEntry): boolean {
   return entry.cardPaid !== true;
 }
 
+export interface RefundWaiting {
+  reasonCode: string | null;
+}
+
+export interface RefundsWaiting {
+  byEntryId: ReadonlyMap<string, RefundWaiting>;
+  /** Pulls and withdrawals whose saved decision was not read, so they are not counted. */
+  unknown: number;
+}
+
+/**
+ * MYK9-3831: the Financial Report's refunds waiting for a decision. The Pulls list's own rule,
+ * over its own rows: a pull or a coded withdrawal, paid by card or at the desk, with no refund
+ * and no "No refund" recorded. A `withdrawn` row with no reason code stays out
+ * (docs/INTENT.md), and so does a no-show.
+ */
+export function findExhibitorRefundsWaiting(
+  entries: readonly EntryManagementEntry[]
+): RefundsWaiting {
+  const byEntryId = new Map<string, RefundWaiting>();
+  let unknown = 0;
+  for (const entry of entries) {
+    const input = entryRefundInput(entry);
+    const kind = classifyEntryRemoval({
+      entryStatus: input.entry_status,
+      withdrawalReasonCode: input.withdrawal_reason_code,
+    });
+    if (kind !== 'pulled' && kind !== 'withdrawn') continue;
+    const deskPaid = isDeskPaidUnrefunded(entry);
+    if (entry.refundDecisionUnknown) {
+      if (deskPaid || refundDecisionUnknownRemoval(input)) unknown += 1;
+    } else if (deskPaid || refundToDecideRemoval(input)) {
+      byEntryId.set(entry.id, {
+        reasonCode: kind === 'withdrawn' ? (entry.withdrawalReasonCode ?? null) : null,
+      });
+    }
+  }
+  return { byEntryId, unknown };
+}
+
 /**
  * A row of the Entries "Pulls" list (MYK9-2099): every pull and withdrawal an exhibitor left,
  * decided or not, and every other removal (a secretary removal, a no-show) while its refund is

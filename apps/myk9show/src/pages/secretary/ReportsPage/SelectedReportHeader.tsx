@@ -2,21 +2,16 @@ import { Link } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
-import { cn } from '@/lib/utils';
 import type { ReportDefinition } from '@/lib/reports/types';
 import { getShowHomeHref } from '@/features/show-map/cockpit/cockpitRoutes';
 
 import { REPORT_WHY, REPORTS_ALSO_ON_SHOW_DESK, reportCardName } from './reportCardCopy';
 
-export type FinancialView = 'show' | 'trial';
-
 interface SelectedReportHeaderProps {
   report: ReportDefinition | undefined;
   showId: string | undefined;
-  /** The scope Print and Download act on; omitted while the trial entries view is shown. */
+  /** The scope Print and Download act on. */
   scopeParts?: string[] | undefined;
-  financialView: FinancialView;
-  onFinancialViewChange: (view: FinancialView) => void;
   /** Phone only: back to the list, at the same spot and search. */
   onChangeReport?: (() => void) | undefined;
 }
@@ -29,12 +24,9 @@ export function SelectedReportHeader({
   report,
   showId,
   scopeParts,
-  financialView,
-  onFinancialViewChange,
   onChangeReport,
 }: SelectedReportHeaderProps) {
   if (!report) return null;
-  const isFinancial = report.id === 'financial-report';
   return (
     <div className="mb-3 space-y-2" data-testid="selected-report-header">
       {onChangeReport && (
@@ -63,31 +55,6 @@ export function SelectedReportHeader({
           </>
         )}
       </p>
-      {isFinancial && (
-        <div className="flex flex-wrap gap-2" role="group" aria-label="Financial view">
-          {(
-            [
-              ['show', 'Financial Report'],
-              ['trial', 'Trial entries and fees'],
-            ] as const
-          ).map(([view, label]) => (
-            <button
-              key={view}
-              type="button"
-              aria-pressed={financialView === view}
-              onClick={() => onFinancialViewChange(view)}
-              className={cn(
-                'inline-flex min-h-11 items-center rounded-full border px-4 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                financialView === view
-                  ? 'border-primary/30 bg-primary/10 text-primary'
-                  : 'text-muted-foreground hover:text-foreground'
-              )}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-      )}
       {scopeParts && scopeParts.length > 0 && !report.pdfOnly && (
         <p className="text-sm" data-testid="report-print-scope">
           <span className="font-semibold">Will print (matches the preview):</span>{' '}

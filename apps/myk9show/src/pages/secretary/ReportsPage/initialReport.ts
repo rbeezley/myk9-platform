@@ -1,5 +1,4 @@
 import { getReportById } from '@/lib/reports/reportRegistry';
-import { nonEmptyParam } from './useFinancialView';
 
 const DEFAULT_REPORT_ID = 'check-in-sheet';
 
@@ -22,4 +21,19 @@ export function resolveInitialReportScope(params: URLSearchParams): InitialRepor
     classId: nonEmptyParam(params, 'classId') ?? 'all',
     dogId: nonEmptyParam(params, 'dogId') ?? 'all',
   };
+}
+
+export function nonEmptyParam(params: URLSearchParams, key: string): string | undefined {
+  const value = params.get(key)?.trim();
+  return value ? value : undefined;
+}
+
+/**
+ * The report a Reports address asks for. An old Trial financials link (`financialsTrial`) with
+ * no `report` opens the Financial Report, which now holds those figures (MYK9-3831).
+ */
+export function requestedReportParam(params: URLSearchParams): string | null {
+  return (
+    params.get('report') ?? (nonEmptyParam(params, 'financialsTrial') ? 'financial-report' : null)
+  );
 }

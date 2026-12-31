@@ -148,7 +148,7 @@ export function ReportPreview({
   // MYK9-280: resolved by the page, where the providers live, because the
   // report components are rendered into a detached tree by renderToStaticMarkup.
   const { entryFormData, judgeSupplies, waitlist, hospitalityPlan, formMoney, officials } = hosted;
-  const { deskPaymentsOnDevice } = hosted;
+  const { deskPaymentsOnDevice, refundsWaiting } = hosted;
   const { hostedState, exhibitorPasscode } = hosted;
   // MYK9-721: an online refetch means the rows on screen are being replaced.
   // The frame stays mounted (so it keeps its ref and scroll) but hidden, so the
@@ -190,6 +190,7 @@ export function ReportPreview({
         ...(hospitalityPlan ? { hospitalityPlan } : {}),
         ...(formMoney ? { formMoney } : {}),
         ...(deskPaymentsOnDevice ? { deskPaymentsOnDevice } : {}),
+        ...(refundsWaiting ? { refundsWaiting } : {}),
         ...(exhibitorPasscode ? { exhibitorPasscode } : {}),
         ...(catalogProfilesReadComplete ? {} : { catalogProfilesReadComplete: false }),
       });
@@ -291,6 +292,7 @@ export function ReportPreview({
     hospitalityPlan,
     formMoney,
     deskPaymentsOnDevice,
+    refundsWaiting,
     exhibitorPasscode,
     officials,
     hostedState,

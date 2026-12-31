@@ -24,9 +24,8 @@ const CHIP_TEXT: Record<ReportPrintChip['tone'], string> = {
   neutral: 'text-muted-foreground',
 };
 
-/** A second view lives inside this report's panel; the row says so, so it can be found. */
+/** More lives inside this report's panel than its name says; the row says so. */
 const ROW_HINT: Record<string, string> = {
-  'financial-report': 'Also: Trial entries and fees',
   [BEFORE_TRIAL_PACKET_REPORT_ID]:
     'Judge, check-in and score sheets by trial. Your emergency backup',
 };

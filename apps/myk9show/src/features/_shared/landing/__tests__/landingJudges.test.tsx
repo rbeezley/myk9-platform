@@ -172,24 +172,6 @@ describe.each(STYLES)('%s landing judges (MYK9-985)', (_style, Page) => {
   });
 });
 
-describe('Headline with nobody assigned (MYK9-3874)', () => {
-  beforeEach(() => {
-    mockRpc.mockReset();
-    mockViewportWidth(1280);
-  });
-
-  it('shows no judging panel once the read answers with none', async () => {
-    mockRpc.mockResolvedValue({ data: [], error: null });
-    const { container } = render(
-      <HeadlineLandingPage show={show} trial={trial1} allTrials={[trial1, trial2]} />
-    );
-    await waitFor(() => expect(mockRpc).toHaveBeenCalled());
-    await new Promise(resolve => setTimeout(resolve, 50));
-    expect(screen.queryByText(/Judges to be announced/i)).toBeNull();
-    expect(container.querySelector('#judges')).toBeNull();
-  });
-});
-
 // MYK9-3431: class by class, the same answer the secretary's Details tab gives.
 const classShow = {
   ...show,
@@ -242,5 +224,25 @@ describe.each(STYLES)('%s landing judges by class (MYK9-3431)', (_style, Page) =
         'Judge to be announced',
       ])
     );
+  });
+});
+
+describe('Headline with nobody assigned (MYK9-3874)', () => {
+  beforeEach(() => {
+    mockRpc.mockReset();
+    mockViewportWidth(1280);
+  });
+
+  it('shows no judging panel once the read answers with none', async () => {
+    mockRpc.mockResolvedValue({ data: [], error: null });
+    const { container } = render(
+      <HeadlineLandingPage show={classShow} trial={trial1} allTrials={[trial1, trial2]} />
+    );
+    // The class list says this only after the read has answered.
+    await waitFor(() =>
+      expect(screen.getAllByText('Judge to be announced').length).toBeGreaterThan(0)
+    );
+    expect(screen.queryByText(/Judges to be announced/i)).toBeNull();
+    expect(container.querySelector('#judges')).toBeNull();
   });
 });

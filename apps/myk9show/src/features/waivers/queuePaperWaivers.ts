@@ -11,7 +11,7 @@ import {
 } from '@/services/replication/paperWaiverRpc';
 import {
   entryAgreementRpcArgs,
-  type EntryAgreementRecord,
+  type AgreementAcceptance,
 } from '@/features/entryAgreement/entryAgreementRecord';
 import { generateUUID } from '@/utils/idUtils';
 import { paperWaiverRpcArgs } from './clubWaivers';
@@ -22,9 +22,7 @@ export interface PaperWaiverFiling {
   /** Who signed the paper waivers; set whenever there are versions. */
   signerPersonId?: string | undefined;
   /** MYK9-3832: the entry agreement as confirmed, when its record also has to wait. */
-  entryAgreement?:
-    | Pick<EntryAgreementRecord, 'acceptanceId' | 'agreementText' | 'acceptedAt' | 'signers'>
-    | undefined;
+  entryAgreement?: AgreementAcceptance | undefined;
 }
 
 /**

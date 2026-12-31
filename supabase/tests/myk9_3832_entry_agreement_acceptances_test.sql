@@ -143,18 +143,6 @@ SELECT pg_temp.expect_sqlstate(
   format($q$SELECT public.record_entry_agreement(%L, %L, ARRAY[%L]::uuid[], 'paper', NULL)$q$,
          pg_temp.id('906'), pg_temp.id('101'), pg_temp.id('401')),
   '42501', 'A3a an exhibitor cannot record a paper form');
--- A secretary of a club myK9Show has not approved cannot name a stranger's dog (MYK9-3411).
-RESET ROLE;
-UPDATE public.clubs SET authorized_at = NULL WHERE id = pg_temp.id('021');
-SET LOCAL ROLE authenticated;
-SELECT pg_temp.as_user('014');
-SELECT pg_temp.expect_sqlstate(
-  format($q$SELECT public.record_entry_agreement(%L, %L, ARRAY[%L]::uuid[], 'paper', NULL)$q$,
-         pg_temp.id('907'), pg_temp.id('101'), pg_temp.id('403')),
-  '42501', 'A3b a dog the caller cannot see is refused');
-RESET ROLE;
-UPDATE public.clubs SET authorized_at = now() WHERE id = pg_temp.id('021');
-SET LOCAL ROLE authenticated;
 SELECT pg_temp.as_user('014');
 -- The signer is the one the desk had when it confirmed, even though the dog has since changed hands.
 SELECT pg_temp.expect_eq(
@@ -185,6 +173,18 @@ SELECT pg_temp.expect_eq(
 SELECT pg_temp.expect_eq(
   (SELECT count(*)::text FROM public.get_show_entry_agreements(pg_temp.id('101'), ARRAY[pg_temp.id('401')])),
   '3', 'A4c every online acceptance is listed');
+
+-- A secretary of a club myK9Show has not approved learns no name the directory hides (MYK9-3411).
+RESET ROLE;
+UPDATE public.clubs SET authorized_at = NULL WHERE id = pg_temp.id('021');
+SET LOCAL ROLE authenticated;
+SELECT pg_temp.as_user('014');
+SELECT pg_temp.expect_eq(
+  (SELECT concat_ws('|', count(*)::text, count(signer_name)::text)
+   FROM public.get_show_entry_agreements(pg_temp.id('101'), ARRAY[pg_temp.id('401')])),
+  '3|0', 'A4d a hidden signer is not named');
+RESET ROLE;
+UPDATE public.clubs SET authorized_at = now() WHERE id = pg_temp.id('021');
 
 -- A5
 RESET ROLE;

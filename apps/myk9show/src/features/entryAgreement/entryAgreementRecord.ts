@@ -32,14 +32,14 @@ export interface AgreementAcceptance {
   /** The wording that was on screen when it was ticked. */
   agreementText: string;
   acceptedAt: string;
+  /** Paper only: each dog's owner as staff had it when they confirmed the form. */
+  signers?: Readonly<Record<string, string>> | undefined;
 }
 
 export interface EntryAgreementRecord extends AgreementAcceptance {
   showId: string;
   dogIds: readonly string[];
   method: AcceptanceMethod;
-  /** Paper only: each dog's owner as staff had it when they confirmed the form. */
-  signers?: Readonly<Record<string, string>> | undefined;
 }
 
 export function entryAgreementRpcArgs(input: EntryAgreementRecord) {

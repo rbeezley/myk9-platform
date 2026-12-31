@@ -15,8 +15,6 @@ interface Args {
   dogIds: readonly string[];
   /** Her tick; undefined when it is not ticked or the show has no registry to agree to. */
   acceptance: AgreementAcceptance | undefined;
-  /** Each dog's owner on file here, who signed the paper form staff hold. */
-  dogs: readonly { id: string; ownerId?: string | null | undefined }[];
   /** Staff keying an entry confirm a signed paper form. */
   staff: boolean;
   /** This entry can be saved on the device, so its record can wait there too. */
@@ -33,7 +31,6 @@ export function useRecordAcceptances({
   showId,
   dogIds,
   acceptance,
-  dogs,
   staff,
   canFileOffline,
   recordWaivers,
@@ -41,18 +38,11 @@ export function useRecordAcceptances({
   return useCallback(async () => {
     const waivers = await recordWaivers();
     if (!showId || !acceptance || dogIds.length === 0) return waivers;
-    const signers = staff
-      ? Object.fromEntries(
-          dogs.flatMap(dog =>
-            dog.ownerId && dogIds.includes(dog.id) ? [[dog.id, dog.ownerId] as const] : []
-          )
-        )
-      : undefined;
     const signed = {
       acceptanceId: acceptance.acceptanceId,
       agreementText: acceptance.agreementText,
       acceptedAt: acceptance.acceptedAt,
-      signers,
+      signers: acceptance.signers,
     };
     const queued = (): PaperWaiverFiling => ({
       ...(waivers ?? { waiverVersionIds: [] }),
@@ -79,5 +69,5 @@ export function useRecordAcceptances({
       throw error;
     }
     return waivers;
-  }, [showId, dogIds, acceptance, dogs, staff, canFileOffline, recordWaivers]);
+  }, [showId, dogIds, acceptance, staff, canFileOffline, recordWaivers]);
 }

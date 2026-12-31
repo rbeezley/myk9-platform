@@ -29,4 +29,16 @@ describe('useAgreementTick (MYK9-3832)', () => {
     act(() => result.current.setAgreed(true));
     expect(result.current.acceptance?.acceptanceId).not.toBe(first);
   });
+
+  it('empties the box when a dog changes owner after staff confirmed the form', () => {
+    const { result, rerender } = renderHook(
+      ({ owner }) => useAgreementTick('show-1', 'Wording one.', { 'dog-1': owner }),
+      { initialProps: { owner: 'owner-1' } }
+    );
+    act(() => result.current.setAgreed(true));
+    expect(result.current.acceptance?.signers).toEqual({ 'dog-1': 'owner-1' });
+
+    rerender({ owner: 'owner-2' });
+    expect(result.current.acceptance).toBeUndefined();
+  });
 });

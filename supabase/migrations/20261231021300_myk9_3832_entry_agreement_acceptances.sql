@@ -9,9 +9,11 @@
 --
 --   online  the exhibitor ticked it signed in as the dog's owner or co-owner; the wording must be the current one.
 --   paper   show staff keyed a signed paper form and confirmed it; signer is the dog's owner as the desk had it
---           when she confirmed, recorded_by the staff sign-in. It never says the exhibitor ticked online. Staff can
---           only name a dog they can already see (the arms of dogs_select, MYK9-3411), so a record never
---           reveals an owner the directory hides.
+--           when she confirmed, recorded_by the staff sign-in. It never says the exhibitor ticked online.
+--
+-- Writing a row reveals nothing: a paper signer is only what the desk sent, never looked up from the dog. Names
+-- are read by get_show_entry_agreements, which runs as the caller, so people_select decides what she sees
+-- (MYK9-3411). No copy of the directory rules lives here.
 --
 -- acceptance_id is chosen by the app when the box is ticked and reused by every retry and offline upload, so a
 -- retry adds nothing and a new tick is a new record. accepted_at is when it was ticked (paper: the desk's clock,
@@ -115,8 +117,6 @@ DECLARE
   -- The wording she was shown. Staff keying a paper form may send none; the current wording is kept then.
   v_text text := NULLIF(p_agreement_text, '');
   v_caller_person_id uuid;
-  v_directory boolean;
-  v_staff boolean;
   v_bad uuid;
   v_count integer;
 BEGIN
@@ -169,22 +169,8 @@ BEGIN
        ) THEN
       RAISE EXCEPTION 'Only show staff can record a signed paper form.' USING ERRCODE = '42501';
     END IF;
-    v_directory := public.can_read_dog_directory();
-    v_staff := public.holds_staff_role();
-    IF EXISTS (
-         SELECT 1 FROM unnest(v_dogs) AS x
-         WHERE NOT EXISTS (
-                 SELECT 1 FROM public.dogs d
-                 WHERE d.id = x
-                   AND (
-                     v_directory
-                     OR v_caller_person_id IN (d.owner_id, d.co_owner_id)
-                     OR (v_staff AND d.created_by = auth.uid())
-                     OR d.id IN (SELECT public.get_my_handled_dog_ids())
-                   )
-               )
-       ) THEN
-      RAISE EXCEPTION 'dog not found' USING ERRCODE = '42501';
+    IF EXISTS (SELECT 1 FROM unnest(v_dogs) AS x WHERE NOT EXISTS (SELECT 1 FROM public.dogs d WHERE d.id = x)) THEN
+      RAISE EXCEPTION 'dog not found' USING ERRCODE = '22023';
     END IF;
     v_text := COALESCE(v_text, v_current);
     IF v_text IS NULL THEN
@@ -195,12 +181,9 @@ BEGIN
   INSERT INTO public.entry_agreement_acceptances
     (acceptance_id, show_id, dog_id, organization, agreement_text, signer_person_id, method, recorded_by, accepted_at)
   SELECT p_acceptance_id, p_show_id, w.dog, v_organization, v_text,
-         -- A signer the caller cannot see, or one who is gone, is left blank rather than refused.
          CASE WHEN p_method = 'online' THEN v_caller_person_id ELSE (
            SELECT p.id FROM public.people p
            WHERE p.id = private.person_merge_resolve(w.signer) AND p.deleted_at IS NULL
-             AND (v_directory OR p.auth_user_id = auth.uid()
-                  OR (v_staff AND p.auth_user_id IS NULL AND p.created_by = auth.uid()))
          ) END,
          p_method, auth.uid(),
          CASE WHEN p_method = 'online' THEN clock_timestamp()
@@ -235,7 +218,8 @@ RETURNS TABLE (
 )
 LANGUAGE plpgsql
 STABLE
-SECURITY DEFINER
+-- As the caller: the table's secretary policy and people_select both apply.
+SECURITY INVOKER
 SET search_path = ''
 AS $$
 BEGIN

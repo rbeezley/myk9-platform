@@ -1,3 +1,4 @@
+import { entryResultsLine } from '@/features/show-map/classResultsFingerprint';
 import { createDatabaseError } from '@/services/database/databaseError';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -420,5 +421,34 @@ describe('postgrestGetSecretaryEntriesForShow', () => {
       withdrawn_at: '2026-06-18T11:00:00Z',
       withdrawal_reason_code: 'in_season',
     });
+  });
+
+  // MYK9-3860: Finish > Results posts a class only when every row carries its results line.
+  it('selects every fingerprint column and carries the results line on each row', async () => {
+    const scored = {
+      id: 'entry-1',
+      show_id: 'show-1',
+      is_scored: true,
+      result_status: 'qualified',
+      search_time_seconds: 41.5,
+      area1_time_seconds: 41.5,
+      total_correct_finds: 3,
+      total_incorrect_finds: 0,
+      total_faults: 1,
+      no_finish_count: 0,
+      total_score: 99,
+      points_earned: 5,
+      final_placement: 2,
+    };
+    const { viewSelects } = fakeSecretaryDb({ view: () => ({ data: [scored], error: null }) });
+
+    const { data } = await postgrestGetSecretaryEntriesForShow('show-1', Date.now(), 'test');
+
+    expect(columnsOf(viewSelects[0]!)).toEqual(
+      expect.arrayContaining(
+        [1, 2, 3, 4, 5].map(area => `area${area}_time_seconds`).concat(Object.keys(scored))
+      )
+    );
+    expect(data[0]!.results_line).toBe(entryResultsLine(scored));
   });
 });

@@ -3,6 +3,8 @@ import { stampServerHeldFlags } from './serverHeldFlags';
 import { isPlacementTieSchemaUnavailable } from '@/features/payments/pullRefundSchemaCompatibility';
 import { projectPostgrestEntryHandlerIdentity } from './entryHandlerReadBoundary';
 import { readAllEntryPages, type KeysetPageQuery } from './entryPagedRead';
+import { rowToEntry, type EntryRow } from '@/services/replication/ReplicatedEntriesTable.mapper';
+import { replicatedEntryResultsLine } from '@/services/replication/replicatedEntryResultsLine';
 import type { SecretaryEntry } from './secretaryTypes';
 
 export interface SecretaryPullMetadata {
@@ -35,6 +37,15 @@ const SECRETARY_ENTRIES_BASE_SELECT = `
         result_status,
         search_time_seconds,
         element_time_seconds,
+        area1_time_seconds,
+        area2_time_seconds,
+        area3_time_seconds,
+        area4_time_seconds,
+        area5_time_seconds,
+        total_correct_finds,
+        total_incorrect_finds,
+        no_finish_count,
+        total_score,
         total_faults,
         final_placement,
         points_earned,
@@ -50,6 +61,8 @@ const SECRETARY_ENTRIES_BASE_SELECT = `
         card_paid,
         refunded_at,
         stripe_payment_intent_id,
+        comped,
+        comped_reason,
         registration_id,
         handler_person:handler_id (
           id,
@@ -187,6 +200,9 @@ export async function postgrestGetSecretaryEntriesForShow(
     const entry = row as unknown as SecretaryEntry;
     return {
       ...entry,
+      // MYK9-3860: Finish > Results skips a class whose rows carry no results line. Built
+      // exactly as the device copy builds it, so both reads hash to the same fingerprint.
+      results_line: replicatedEntryResultsLine(rowToEntry(row as unknown as EntryRow)),
       handler_identity: projectPostgrestEntryHandlerIdentity(
         row as unknown as Record<string, unknown>
       ),

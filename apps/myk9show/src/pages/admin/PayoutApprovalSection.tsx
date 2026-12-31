@@ -81,8 +81,7 @@ function WaitingPayout({
     >
       {linked && (
         <p className="text-sm font-medium text-primary">
-          The payout from your reminder{' '}
-          <span className="font-mono text-xs">({payout.id.slice(0, 8)})</span>
+          The linked payout <span className="font-mono text-xs">({payout.id.slice(0, 8)})</span>
         </p>
       )}
       <div className="flex flex-wrap items-center justify-between gap-2">

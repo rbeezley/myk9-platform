@@ -9,7 +9,7 @@ import {
   notifyClubOfTransferFailure,
 } from '../_shared/payoutClubNotices.ts';
 import { transferFailureOutcome } from '../_shared/payoutFailureOwner.ts';
-import { payoutRetryNote } from './payoutCopy.ts';
+import { payoutFailureLookNote, payoutRetryNote } from './payoutCopy.ts';
 import { reportLedgerWriteError, reportUncertainTransfer, type ShowRef } from './payoutAlerts.ts';
 import type { PayoutSummary, ProcessShowDeps } from './payoutTypes.ts';
 
@@ -27,7 +27,7 @@ export async function handleTransferError(
   summary: PayoutSummary,
   { show, err, rowId, amountCents, club }: TransferErrorContext
 ): Promise<void> {
-  const { supabase, alertAdmin } = deps;
+  const { supabase, alertAdmin, siteUrl } = deps;
   const reason = err instanceof Error ? err.message : 'Unknown Stripe error';
   const benign = /insufficient.*balance|balance.*insufficient/i.test(reason);
   // MYK9-1986: whose failure this is; only the club's own emails the club, once per episode.
@@ -74,7 +74,8 @@ export async function handleTransferError(
     benign ? `Payout deferred (benign): ${show.name}` : `Payout FAILED: ${show.name}`,
     `<p>Transfer of ${formatDollars(amountCents)} for <strong>${escapeHtml(show.name)}</strong> failed:</p>
        <pre>${escapeHtml(reason)}</pre>
-       ${payoutRetryNote(benign ? 'balance_delay' : 'transfer_failed', deps.brakeOn)}`,
+       ${payoutRetryNote(benign ? 'balance_delay' : 'transfer_failed', deps.brakeOn)}
+       ${benign ? '' : payoutFailureLookNote(siteUrl, rowId)}`,
     benign
       ? { dedupeKey: `payout-insufficient-balance-${show.id}` }
       : // MYK9-1960: a real failure pages the phones; the benign balance delay does not.

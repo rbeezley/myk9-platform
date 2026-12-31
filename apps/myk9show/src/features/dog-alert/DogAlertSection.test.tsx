@@ -66,6 +66,19 @@ describe('DogAlertSection (MYK9-3828)', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('not saved');
   });
 
+  it('drops the error when the saved value is put back', async () => {
+    updateDog.mockResolvedValue(null);
+    render(<DogAlertSection classSelections={selections} />);
+    const box = screen.getByLabelText('How Rex alerts');
+    fireEvent.change(box, { target: { value: 'Barks' } });
+    fireEvent.blur(box);
+    await screen.findByRole('alert');
+
+    fireEvent.change(box, { target: { value: 'Sits' } });
+    fireEvent.blur(box);
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
   it('is read only for someone who cannot edit the dog', () => {
     canEdit.mockReturnValue(false);
     render(<DogAlertSection classSelections={selections} />);

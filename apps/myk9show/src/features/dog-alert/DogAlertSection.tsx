@@ -59,23 +59,22 @@ function DogAlertField({
   onSave: (value: string) => Promise<unknown>;
 }) {
   const canEdit = useCanEditDog(dogId, false);
-  // null until typed in, so a value arriving from sync still shows.
-  const [draft, setDraft] = useState<string | null>(null);
-  const [failed, setFailed] = useState(false);
+  // What is typed but not yet stored, with its save error. One value, so an error can never
+  // outlive its draft. null until typed in, so a value arriving from sync still shows.
+  const [edit, setEdit] = useState<{ text: string; failed: boolean } | null>(null);
   const id = `dog-alert-${dogId}`;
 
   const save = async () => {
-    if (draft === null) return;
-    const typed = draft;
-    // Once stored, let go of the draft so a later sync shows. Newer typing is kept.
-    const release = () => setDraft(current => (current === typed ? null : current));
-    if (typed.trim() === saved) return release();
-    setFailed(false);
+    if (edit === null) return;
+    const { text } = edit;
+    // Only this text is settled: newer typing made during the save is left alone.
+    const settle = (failed: boolean) =>
+      setEdit(current => (current?.text === text ? (failed ? { text, failed } : null) : current));
+    if (text.trim() === saved) return settle(false);
     try {
-      if ((await onSave(typed.trim())) === null) setFailed(true);
-      else release();
+      settle((await onSave(text.trim())) === null);
     } catch {
-      setFailed(true);
+      settle(true);
     }
   };
 
@@ -84,11 +83,11 @@ function DogAlertField({
       <Label htmlFor={id}>How {dogName} alerts</Label>
       <Input
         id={id}
-        value={draft ?? saved}
+        value={edit?.text ?? saved}
         maxLength={200}
         disabled={!canEdit}
         placeholder="For example: sits and stares at the source"
-        onChange={event => setDraft(event.target.value)}
+        onChange={event => setEdit({ text: event.target.value, failed: false })}
         onBlur={() => void save()}
       />
       {!canEdit && (
@@ -96,7 +95,7 @@ function DogAlertField({
           You can&apos;t change this dog&apos;s details.
         </p>
       )}
-      {failed && (
+      {edit?.failed && (
         <p role="alert" className="text-sm text-destructive">
           The alert was not saved. Your entry is not affected.
         </p>

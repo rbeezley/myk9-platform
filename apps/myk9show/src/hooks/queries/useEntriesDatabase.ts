@@ -11,6 +11,7 @@ import {
   getEntriesForShow,
   searchEntries,
 } from '@/services/database/entries';
+import { readFirstOpenEntries } from '@/services/database/entries/secretaryServerFirst';
 import type { SecretaryEntry } from '@/services/database/entries';
 import { queryKeys, cacheStrategies } from '@/lib/queryClient';
 import { useAuthContext } from '@/hooks/useAuthContext';
@@ -61,17 +62,25 @@ export const useSecretaryShowEntriesQuery = (
 ) => {
   useRefreshShowEntriesOnOpen(showId, enabled);
   useReconcileLocalPlacements(showId, enabled);
+  // MYK9-3860: what to show while a first-time device is still saving the show. A child of the
+  // show's key, so the writes that refresh or patch the entries reach it too.
   const queryClient = useQueryClient();
+  const firstOpen = useQuery({
+    queryKey: [...queryKeys.showEntries(showId), 'first-open'],
+    queryFn: () => readFirstOpenEntries(showId),
+    enabled:
+      Boolean(showId) &&
+      enabled &&
+      queryClient.getQueryData(queryKeys.showEntries(showId)) === undefined,
+    // A check-in made meanwhile is refused until it has uploaded (about a second), so ask again.
+    retry: 5,
+    retryDelay: 1000,
+    gcTime: 0,
+  });
   return useQuery<SecretaryEntry[]>({
     queryKey: queryKeys.showEntries(showId),
     queryFn: async () => {
-      const { data, error } = await getEntriesForShow(showId, {
-        onDeviceCopySaved: () =>
-          void queryClient.invalidateQueries({
-            queryKey: queryKeys.showEntries(showId),
-            exact: true,
-          }),
-      });
+      const { data, error } = await getEntriesForShow(showId);
       if (error) throw error;
       // The service normalizes both replication and PostgREST rows to the
       // SecretaryEntry contract; Supabase's nested relation inference cannot
@@ -80,6 +89,7 @@ export const useSecretaryShowEntriesQuery = (
     },
     enabled: Boolean(showId) && enabled,
     ...cacheStrategies.dynamic,
+    ...(firstOpen.data && { placeholderData: firstOpen.data }),
     // The service reads the local replica first, so run it offline instead of
     // pausing (MYK9-955): an offline cold reload of the show home then has its
     // counts. A cold replica still needs the network and reports an error.

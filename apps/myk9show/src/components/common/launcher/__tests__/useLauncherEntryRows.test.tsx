@@ -105,7 +105,7 @@ describe('the launcher offers a dog’s entry in the open show (MYK9-2876)', () 
     await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
     await waitFor(() => expect(result.current.location.pathname).toBe('/shows/show-1/entries'));
     expect(result.current.location.search).toBe('?entry=e1');
-    expect(read.getEntriesForShow).toHaveBeenCalledWith('show-1', expect.any(Object));
+    expect(read.getEntriesForShow).toHaveBeenCalledWith('show-1');
   });
 
   it('reports incomplete until the roster loads, so an empty list is never read as "no match"', async () => {
@@ -125,9 +125,7 @@ describe('the launcher offers a dog’s entry in the open show (MYK9-2876)', () 
       wrapper: wrapperAt('/shows/show-1'),
     });
     // The initial loading render is also 'incomplete': wait for the read to have failed first.
-    await waitFor(() =>
-      expect(read.getEntriesForShow).toHaveBeenCalledWith('show-1', expect.any(Object))
-    );
+    await waitFor(() => expect(read.getEntriesForShow).toHaveBeenCalledWith('show-1'));
     await act(async () => {
       await new Promise(resolve => setTimeout(resolve, 0));
     });

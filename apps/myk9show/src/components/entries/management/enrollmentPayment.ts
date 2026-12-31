@@ -1,8 +1,8 @@
 import { PaymentStatus } from '@/types/show-registration-types';
 import type {
-  EnrollmentLedgerAction,
   LedgerMethod,
   LedgerPaymentDetails,
+  LedgerRefundDetails,
 } from '@/features/payments/showPaymentLedger';
 import type { EnrollmentGroup } from '@/utils/enrollmentGrouping';
 import { formatFeeDollars } from '@/features/_shared/juniorFeeLimit';
@@ -163,7 +163,7 @@ export function resolveRefund(
   method: RefundDialog['method'],
   notes: string,
   receivedOn: string
-): Extract<EnrollmentLedgerAction, { kind: 'refund' }> | null {
+): LedgerRefundDetails | null {
   const amount = parseFloat(amountStr);
   if (isNaN(amount) || amount <= 0) return null;
   if (Math.round(amount * 100) > Math.round(paidDollars * 100)) return null;

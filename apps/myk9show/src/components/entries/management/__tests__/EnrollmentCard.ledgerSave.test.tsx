@@ -385,3 +385,70 @@ describe('every payment carries its own id, kept for a retry (MYK9-1936)', () =>
     expect(sentPaymentId(record, 1)).not.toBe(sentPaymentId(record, 0));
   });
 });
+
+/** The refund id the `call`th ledger write carried (MYK9-3772). */
+function sentRefundId(record: ReturnType<typeof vi.fn<LedgerRecord>>, call: number) {
+  const action = record.mock.calls[call]?.[1];
+  return action?.kind === 'refund' ? action.clientPaymentId : undefined;
+}
+
+async function retryRefund(record: ReturnType<typeof vi.fn<LedgerRecord>>) {
+  fireEvent.click(screen.getByRole('button', { name: 'Record money returned' }));
+  await waitFor(() =>
+    expect(screen.getByRole('button', { name: 'Record money returned' })).toBeEnabled()
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Record money returned' }));
+  await waitFor(() => expect(record).toHaveBeenCalledTimes(2));
+}
+
+describe('every refund carries its own id, kept for a retry (MYK9-3772)', () => {
+  it('a retry of the same unconfirmed refund sends the same id', async () => {
+    const record = vi
+      .fn<LedgerRecord>()
+      .mockResolvedValueOnce('unconfirmed')
+      .mockResolvedValueOnce('saved');
+    openPartialRefund(record);
+    await retryRefund(record);
+
+    const first = sentRefundId(record, 0);
+    expect(first).toMatch(/^[0-9a-f-]{36}$/);
+    expect(sentRefundId(record, 1)).toBe(first);
+  });
+
+  it('a changed amount after an unconfirmed save is a new refund with a new id', async () => {
+    const record = vi
+      .fn<LedgerRecord>()
+      .mockResolvedValueOnce('unconfirmed')
+      .mockResolvedValueOnce('saved');
+    openPartialRefund(record);
+    fireEvent.click(screen.getByRole('button', { name: 'Record money returned' }));
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Record money returned' })).toBeEnabled()
+    );
+    fireEvent.change(screen.getByLabelText(/Amount returned/i), { target: { value: '15' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Record money returned' }));
+    await waitFor(() => expect(record).toHaveBeenCalledTimes(2));
+
+    expect(sentRefundId(record, 0)).toBeDefined();
+    expect(sentRefundId(record, 1)).toBeDefined();
+    expect(sentRefundId(record, 1)).not.toBe(sentRefundId(record, 0));
+  });
+
+  it('the next refund after a confirmed save gets a new id', async () => {
+    const record = vi.fn<LedgerRecord>().mockResolvedValue('saved');
+    openPartialRefund(record);
+    fireEvent.click(screen.getByRole('button', { name: 'Record money returned' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+
+    // The same amount again is a second refund, not a retry.
+    fireEvent.click(screen.getByRole('button', { name: 'Change payment' }));
+    fireEvent.click(screen.getByText('Record part of the money returned'));
+    fireEvent.change(screen.getByLabelText(/Amount returned/i), { target: { value: '20' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Record money returned' }));
+    await waitFor(() => expect(record).toHaveBeenCalledTimes(2));
+
+    expect(sentRefundId(record, 0)).toBeDefined();
+    expect(sentRefundId(record, 1)).toBeDefined();
+    expect(sentRefundId(record, 1)).not.toBe(sentRefundId(record, 0));
+  });
+});

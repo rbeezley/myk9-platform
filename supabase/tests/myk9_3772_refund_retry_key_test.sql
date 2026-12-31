@@ -1,5 +1,6 @@
 -- MYK9-3772: money returned on an entry form is recorded once, however often it is sent.
--- Behavioural contract for 20261230211300_myk9_3772_refund_retry_key.sql.
+-- Behavioural contract for 20261230211300_myk9_3772_refund_retry_key.sql and
+-- 20261230234100_myk9_3772_refund_retry_notes.sql (cases N and O).
 --
 -- Every form below has three $30 classes and $60 paid by check; every desk action goes through
 -- the public RPC as the club's secretary. Asserts:
@@ -16,6 +17,9 @@
 --   J. "Payment Due" never takes a key;
 --   K. a refund with no key still records every time (unchanged);
 --   L. no client role reads or writes the key table, and RLS is on;
+--   N. (Codex PR 6231) a check refund resent with a changed check number or note is refused
+--      with the MYK9-1936 wording and writes nothing; resent as first typed it answers;
+--   O. the same for an "Other" refund's note;
 --   M. the core locks the KEY (not the form) before reading it. Two forms, or a payment and a
 --      refund, sent at once with one key would otherwise each take only their own form's lock.
 --      The two-session proof is scripts/qa/refund-key-concurrency.sh; this is its static half.
@@ -45,7 +49,7 @@ SELECT '00000000-0000-0000-0000-000003772051', id, '00000000-0000-0000-0000-0000
 
 -- Form X is ...3772f0X, its payer ...3772b0X, its classes ...3772e<X><n>.
 CREATE TEMP TABLE t3772_forms (f text) ON COMMIT DROP;
-INSERT INTO t3772_forms VALUES ('a'), ('b'), ('c'), ('d'), ('e'), ('f'), ('1'), ('2'), ('3');
+INSERT INTO t3772_forms VALUES ('a'), ('b'), ('c'), ('d'), ('e'), ('f'), ('1'), ('2'), ('3'), ('4'), ('5');
 GRANT SELECT ON t3772_forms TO authenticated;
 INSERT INTO public.people (id, first_name, last_name)
 SELECT ('00000000-0000-0000-0000-000003772b0' || f)::uuid, 'Payer', f FROM t3772_forms;
@@ -104,6 +108,21 @@ EXCEPTION WHEN invalid_parameter_value THEN
 END;
 $$;
 GRANT EXECUTE ON FUNCTION pg_temp.try3772(text, text, numeric, text, text, date) TO authenticated;
+
+-- A refund with a check number and a note; the refusal's text, or 'recorded'.
+CREATE OR REPLACE FUNCTION pg_temp.note3772(p_f text, p_method text, p_key text,
+                                            p_reference text, p_note text) RETURNS text
+LANGUAGE plpgsql AS $$
+BEGIN
+  PERFORM public.record_enrollment_payment(
+    ('00000000-0000-0000-0000-000003772f0' || p_f)::uuid, 'refund', 10, p_method, NULL,
+    p_reference, p_note, ('00000000-0000-0000-0000-000003772c0' || p_key)::uuid);
+  RETURN 'recorded';
+EXCEPTION WHEN invalid_parameter_value THEN
+  RETURN regexp_replace(SQLERRM, '[0-9a-f-]{36}', '<key>');
+END;
+$$;
+GRANT EXECUTE ON FUNCTION pg_temp.note3772(text, text, text, text, text) TO authenticated;
 
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000003772151', true);
@@ -189,6 +208,25 @@ SELECT pg_temp.act3772('2', 'refund', 10, 'cash');
 INSERT INTO t3772 SELECT 'K a refund with no key records every time', pg_temp.form3772('2'),
   'paid=60.00 returned=20.00 status=pending refunds=cash:-10.00,cash:-10.00 keys=0';
 
+-- N. Check 1001 returned (key 8), the answer lost; resent with the check number corrected.
+INSERT INTO t3772 SELECT 'N1 the first check refund records',
+  pg_temp.note3772('4', 'check', '8', '1001', 'Handed back at the desk'), 'recorded';
+INSERT INTO t3772 SELECT 'N2 a changed check number is refused as maybe saved',
+  pg_temp.note3772('4', 'check', '8', '1010', 'Handed back at the desk'),
+  'client_payment_id <key> was already saved with a different received date or reference';
+INSERT INTO t3772 SELECT 'N3 a changed note is refused as maybe saved',
+  pg_temp.note3772('4', 'check', '8', '1001', 'Mailed to the exhibitor'),
+  'client_payment_id <key> was already saved with a different received date or reference';
+INSERT INTO t3772 SELECT 'N4 resent as first typed (spaces trimmed) answers without a write',
+  pg_temp.note3772('4', 'check', '8', ' 1001 ', 'Handed back at the desk '), 'recorded';
+
+-- O. An Other refund (key 9) with a note, resent with the note changed.
+INSERT INTO t3772 SELECT 'O1 the first Other refund records',
+  pg_temp.note3772('5', NULL, '9', NULL, 'Returned by Venmo'), 'recorded';
+INSERT INTO t3772 SELECT 'O2 a changed note on an Other refund is refused as maybe saved',
+  pg_temp.note3772('5', NULL, '9', NULL, 'Returned by Zelle'),
+  'client_payment_id <key> was already saved with a different received date or reference';
+
 RESET ROLE;
 
 -- Nothing moved on the refused calls.
@@ -208,6 +246,16 @@ INSERT INTO t3772 SELECT 'D2 the retry wrote nothing on form 3', pg_temp.form377
   'paid=100.00 returned=10.00 status=paid_by_check refunds=cash:-10.00 keys=1';
 INSERT INTO t3772 SELECT 'J2 nothing moved on form 1', pg_temp.form3772('1'),
   'paid=60.00 returned=0.00 status=pending refunds=none keys=0';
+
+INSERT INTO t3772 SELECT 'N5 nothing moved on form 4, and the first check number stands',
+  pg_temp.form3772('4') || ' ref=' || (SELECT string_agg(sp.reference || '/' || sp.note, ',')
+    FROM public.show_payments sp
+   WHERE sp.enrollment_id = '00000000-0000-0000-0000-000003772f04'::uuid AND sp.kind = 'refund'),
+  'paid=60.00 returned=10.00 status=pending refunds=check:-10.00 keys=1 ref=1001/Handed back at the desk';
+INSERT INTO t3772 SELECT 'O3 nothing moved on form 5, and the first note stands',
+  pg_temp.form3772('5') || ' note=' || (SELECT refund_notes FROM public.enrollments
+   WHERE id = '00000000-0000-0000-0000-000003772f05'),
+  'paid=60.00 returned=10.00 status=pending refunds=none keys=1 note=Returned by Venmo';
 
 -- L.
 INSERT INTO t3772 SELECT 'L1 no client role touches the key table',

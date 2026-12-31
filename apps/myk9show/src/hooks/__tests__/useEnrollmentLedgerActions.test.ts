@@ -170,6 +170,7 @@ describe('useEnrollmentLedgerActions', () => {
       amount: 10,
       receivedOn: '2026-09-17',
       notes: null,
+      clientPaymentId: '3f6c2b1a-9d8e-4c7b-a5f4-1e2d3c4b5a69',
     };
     let refundOutcome = '';
     let reversalOutcome = '';
@@ -391,7 +392,7 @@ describe('useEnrollmentLedgerActions', () => {
     await failRecord(raw, 'unconfirmed');
 
     expect(mocks.toastError).toHaveBeenCalledWith(
-      "This payment may already be saved with the earlier date or check number. Check the entry's payments before saving again."
+      "This may already be saved with the earlier date, check number or note. Check the entry's payments before saving again."
     );
     expect(logSpy).toHaveBeenCalledWith(
       'Error recording enrollment payment:',

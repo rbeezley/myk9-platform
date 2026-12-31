@@ -1,7 +1,7 @@
 import { useCallback, useRef } from 'react';
 import type {
-  EnrollmentLedgerAction,
   LedgerPaymentDetails,
+  LedgerRefundDetails,
 } from '@/features/payments/showPaymentLedger';
 
 /**
@@ -11,22 +11,25 @@ import type {
  * (MYK9-2156 keeps what she typed), so a retry after a lost answer is not
  * recorded twice. A changed amount or method is a different payment and gets a
  * new id; so does the next payment once a save is confirmed (`clear`) or a
- * dialog opens fresh.
+ * dialog opens fresh. MYK9-3772: a refund (cash, check or Other) follows the
+ * same rule.
  */
 export function usePaymentAttemptId() {
   const attempt = useRef<{ key: string; id: string } | null>(null);
 
   const withId = useCallback(
-    (
+    <T extends LedgerPaymentDetails | LedgerRefundDetails>(
       enrollmentId: string,
-      payment: LedgerPaymentDetails
-    ): Extract<EnrollmentLedgerAction, { kind: 'payment' }> => {
-      // The server refuses one id reused for another enrollment, method or amount.
-      const key = `${enrollmentId}|${payment.method}|${payment.amount ?? 'balance'}`;
+      details: T
+    ): T & { clientPaymentId: string } => {
+      // The server refuses one id reused for another enrollment, method or amount. The received
+      // date is left out on purpose: a resend on another day must keep the id, so the server
+      // answers "may already be saved" instead of recording it again.
+      const key = `${enrollmentId}|${details.kind}|${details.method ?? 'other'}|${details.amount ?? 'balance'}`;
       if (attempt.current?.key !== key) {
         attempt.current = { key, id: crypto.randomUUID() };
       }
-      return { ...payment, clientPaymentId: attempt.current.id };
+      return { ...details, clientPaymentId: attempt.current.id };
     },
     []
   );

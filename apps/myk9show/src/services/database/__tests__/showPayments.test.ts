@@ -74,13 +74,14 @@ describe('record_enrollment_payment arguments (MYK9-677)', () => {
     );
   });
 
-  it('sends a refund with its method (NULL = not desk money) and notes', async () => {
+  it('sends a refund with its method (NULL = not desk money), notes and its own id', async () => {
     await recordEnrollmentPayment('enr-1', {
       kind: 'refund',
       method: null,
       amount: 20,
       receivedOn: '2026-09-17',
       notes: 'Card (manual)',
+      clientPaymentId: '8b1f3c2e-6d4a-4f0b-9e7c-2a5d1c3b4e6f',
     });
 
     expect(mocks.rpc).toHaveBeenCalledWith('record_enrollment_payment', {
@@ -90,6 +91,7 @@ describe('record_enrollment_payment arguments (MYK9-677)', () => {
       p_method: null,
       p_received_on: '2026-09-17',
       p_note: 'Card (manual)',
+      p_client_payment_id: '8b1f3c2e-6d4a-4f0b-9e7c-2a5d1c3b4e6f',
     });
   });
 

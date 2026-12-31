@@ -70,6 +70,8 @@ than the person chose. It cannot come for a result, a class or a dog the person 
 - Signal loss: channel drop and rejoin, background and resume, a failed changes call.
 - Existing monitor suites stay green; shuffled run of related tests.
 - Local stack timing of the changes call against the class read (done, above).
+- Real-browser walk on a local stack: change the ring order, see the alert, and see that only the
+  changes call was made.
 - Independent review (Codex).
 
 ## Measured before building

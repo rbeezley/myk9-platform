@@ -28,7 +28,7 @@ export function useCartEntryAgreement(
   ];
   const asks = !!organization && dogIds.length > 0;
   const { data, isSuccess, isPlaceholderData } = useOrganizationAgreement(asks ? organization : '');
-  const { agreed, acceptance, setAgreed } = useAgreementTick(showId, data?.agreement_text);
+  const { agreed, acceptance, setAgreed } = useAgreementTick(showId, data?.agreement_text, dogIds);
 
   const record = async (): Promise<string | null> => {
     if (!asks || !showId) return null;

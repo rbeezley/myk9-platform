@@ -37,6 +37,11 @@ const cartActionsMock = vi.hoisted(() => ({
   abandonCart: vi.fn(),
 }));
 
+// MYK9-3832: a tick is given for wording on screen, so the entry needs an agreement to tick.
+vi.mock('@/hooks/queries/useOrganizationAgreement', () => {
+  const agreement = { data: { agreement_text: 'Wording.' }, isSuccess: true };
+  return { useOrganizationAgreement: () => agreement };
+});
 vi.mock('react-router-dom', async () => {
   const actual = await vi.importActual<typeof import('react-router-dom')>('react-router-dom');
   return {

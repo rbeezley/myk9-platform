@@ -4,7 +4,7 @@ import { useAgreementTick } from './useAgreementTick';
 
 describe('useAgreementTick (MYK9-3832)', () => {
   const tick = () =>
-    renderHook(({ wording }) => useAgreementTick('show-1', wording), {
+    renderHook(({ wording }) => useAgreementTick('show-1', wording, ['dog-1']), {
       initialProps: { wording: 'Wording one.' },
     });
 
@@ -28,5 +28,18 @@ describe('useAgreementTick (MYK9-3832)', () => {
     act(() => result.current.setAgreed(false));
     act(() => result.current.setAgreed(true));
     expect(result.current.acceptance?.acceptanceId).not.toBe(first);
+  });
+
+  it('empties the box when a dog is added after the tick, and keeps it when one is removed', () => {
+    const { result, rerender } = renderHook(
+      ({ dogs }) => useAgreementTick('show-1', 'Wording one.', dogs),
+      { initialProps: { dogs: ['dog-1', 'dog-2'] } }
+    );
+    act(() => result.current.setAgreed(true));
+
+    rerender({ dogs: ['dog-1'] });
+    expect(result.current.agreed).toBe(true);
+    rerender({ dogs: ['dog-1', 'dog-3'] });
+    expect(result.current.agreed).toBe(false);
   });
 });

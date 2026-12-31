@@ -1,6 +1,8 @@
 import { expect, test } from '@playwright/test';
 import { signInAsExhibitor } from './helpers/testUsers';
 import { LIVE_REGISTRATION_SHOW_ID } from './uat/shared/seededShows';
+import { preventSharedEntryWrites } from './registration/mockEntryCart';
+import { applyRegistrationClock, SEEDED_SEARCH_DOGS } from './registration/seedRoster';
 
 /**
  * MYK9-3871: on a phone, a trial header with classes picked keeps its name, type and judge at full
@@ -11,37 +13,30 @@ test.describe('registration class step on a phone', () => {
 
   test('phone-375x812', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 812 });
+    await applyRegistrationClock(page);
+    await preventSharedEntryWrites(page, {});
     const registrationPath = `/shows/${LIVE_REGISTRATION_SHOW_ID}/register`;
     await signInAsExhibitor(page, registrationPath);
     await page.goto(registrationPath, { waitUntil: 'domcontentloaded' });
 
-    await page
-      .getByRole('checkbox', { name: /^Select / })
-      .first()
-      .click({ timeout: 30_000 });
+    const { callName } = SEEDED_SEARCH_DOGS.willow;
+    await page.getByRole('checkbox', { name: `Select ${callName}` }).click({ timeout: 30_000 });
     await page.getByRole('button', { name: 'Next' }).click();
 
-    const classBox = page.getByRole('checkbox', { name: /^Enter /, disabled: false });
-    await expect(classBox.first()).toBeVisible({ timeout: 30_000 });
-    const row = page.locator('.myk9-level-chip', {
-      has: page.getByRole('checkbox', { name: 'Enter Acorn in Buried Master' }),
+    const open = page.getByRole('checkbox', {
+      name: new RegExp(`^Enter ${callName} in `),
+      disabled: false,
     });
+    await expect(open.first()).toBeVisible({ timeout: 30_000 });
+    const row = page.locator('.myk9-level-chip').filter({ has: open }).first();
     const rowBox = await row.boundingBox();
     expect(rowBox).not.toBeNull();
     expect(rowBox!.height, 'the class row is the tap target').toBeGreaterThanOrEqual(43.5);
-    // A tap on the far end of the row, well away from the tick, picks the class. A draft left
-    // by an earlier run may already hold it, so untick it first.
-    const tick = row.getByRole('checkbox');
-    const farEnd = { position: { x: rowBox!.width - 8, y: rowBox!.height / 2 } };
-    await expect(tick).toBeEnabled();
-    if (await tick.isChecked()) {
-      await row.click(farEnd);
-      await expect(tick).not.toBeChecked();
-    }
-    await row.click(farEnd);
-    await expect(tick).toBeChecked();
+    // A tap on the far end of the row, well away from the tick, picks the class.
+    await row.click({ position: { x: rowBox!.width - 8, y: rowBox!.height / 2 } });
+    await expect(row.getByRole('checkbox')).toBeChecked();
 
-    const count = page.getByText(/^\d+ class(es)? picked$/).first();
+    const count = page.getByText(/^\d+ class(es)? picked$/);
     await expect(count).toBeVisible();
     const header = page.locator('button[aria-expanded]').filter({ has: count });
     const dayBox = await header.getByTestId('trial-day-label').boundingBox();

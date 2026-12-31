@@ -87,7 +87,9 @@ function DogAlertField({
         onBlur={() => void save()}
       />
       {!canEdit && (
-        <p className="text-sm text-muted-foreground">You can&apos;t change this dog&apos;s details.</p>
+        <p className="text-sm text-muted-foreground">
+          You can&apos;t change this dog&apos;s details.
+        </p>
       )}
       {failed && (
         <p role="alert" className="text-sm text-destructive">

@@ -88,7 +88,9 @@ export const ClassRow: React.FC<ClassRowProps> = ({
   const isWaitlistRequest = onFullClassChoice
     ? fullClassChoice === 'waitlist'
     : isOpenFull && allowsWaitlist;
-  const place = isAlreadyEntered ? undefined : waitlistPlace;
+  // An offer writes its entry at once, so an offered class is "entered" too; say the offer.
+  const isOffered = waitlistPlace?.status === 'offered';
+  const place = isAlreadyEntered && !isOffered ? undefined : waitlistPlace;
   // An exhibitor already on the list has nothing to ask for; staff may still give the dog a spot.
   const waitsAlready = Boolean(place) && !onFullClassChoice;
   const isCartPending = Boolean(cartBlockedReason);
@@ -193,7 +195,7 @@ export const ClassRow: React.FC<ClassRowProps> = ({
             {allowsWaitlist && waitlistCount ? `Full (${waitlistCount} waiting)` : 'Full'}
           </Badge>
         )}
-        {isAlreadyEntered && (
+        {isAlreadyEntered && !isOffered && (
           <Badge variant="secondary" className="h-5 gap-1 text-xs text-success">
             <CheckCircle2 className="h-3 w-3" />
             Already entered

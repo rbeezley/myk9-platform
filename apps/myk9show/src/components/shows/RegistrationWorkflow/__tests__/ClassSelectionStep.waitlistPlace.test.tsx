@@ -53,6 +53,24 @@ describe('ElementCard — a class the dog already waits for (MYK9-3889)', () => 
     expect(screen.getByText('Waitlist spot offered')).toBeInTheDocument();
   });
 
+  // The offer writes a pending-payment entry, so the class also reads as entered.
+  it('says a spot is offered once the offer has its entry', () => {
+    renderCard({
+      ...waiting,
+      isAlreadyEntered: true,
+      waitlistPlace: { status: 'offered', position: 1 },
+    });
+    expect(screen.getByText('Waitlist spot offered')).toBeInTheDocument();
+    expect(screen.queryByText('Already entered')).not.toBeInTheDocument();
+    expect(screen.getByRole('checkbox')).toHaveAttribute('aria-disabled', 'true');
+  });
+
+  it('says only Already entered beside a leftover waiting row', () => {
+    renderCard({ ...waiting, isAlreadyEntered: true });
+    expect(screen.getByText('Already entered')).toBeInTheDocument();
+    expect(screen.queryByText('#2 on the waitlist')).not.toBeInTheDocument();
+  });
+
   it('can still be unticked when it is already in the cart', () => {
     renderCard({ ...waiting, isSelected: true });
     expect(screen.getByRole('checkbox')).not.toHaveAttribute('aria-disabled', 'true');

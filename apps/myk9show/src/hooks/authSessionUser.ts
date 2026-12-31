@@ -67,6 +67,11 @@ export function isBrowserOffline(): boolean {
   return typeof navigator !== 'undefined' && navigator.onLine === false;
 }
 
+/** A live session's user, unless it is an unused link that ran out and is being signed out. */
+function usableUser(session: Session): User | null {
+  return isRunOutLinkToken(session.access_token) ? null : session.user;
+}
+
 /**
  * The user an auth notification stands for. A session wins; SIGNED_OUT is the only definitive
  * "nobody"; any other null is "not resolved yet" and keeps the persisted user (see above).
@@ -75,7 +80,7 @@ export function resolveSessionUser(
   event: AuthChangeEvent | 'GET_SESSION',
   session: Session | null
 ): User | null {
-  if (session?.user) return session.user;
+  if (session?.user) return usableUser(session);
   if (event === 'SIGNED_OUT') return null;
   return readPersistedAuthUser();
 }
@@ -94,7 +99,7 @@ export function isNetworkClassAuthError(error: unknown): boolean {
  * auth error (anything else) is a real null.
  */
 export function resolveGetSessionUser(session: Session | null, error: unknown): User | null {
-  if (session?.user) return session.user;
+  if (session?.user) return usableUser(session);
   if (error && !isNetworkClassAuthError(error)) return null;
   return resolveSessionUser('GET_SESSION', null);
 }

@@ -182,6 +182,17 @@ describe('readPersistedAuthUser and a run-out link sign-in', () => {
     });
   afterEach(() => clearPendingLink());
 
+  // A live answer from auth-js must not show it either, while sign-out is still running.
+  it('is nobody for a live session once the link has run out', () => {
+    link('s-link', 16);
+    const session = {
+      access_token: testJwt('u1', 0, '', 'otp', 's-link'),
+      user: { id: 'u1' },
+    } as unknown as Session;
+    expect(resolveSessionUser('INITIAL_SESSION', session)).toBeNull();
+    expect(resolveGetSessionUser(session, null)).toBeNull();
+  });
+
   it('is nobody once the link has run out', () => {
     link('s-link', 16);
     expect(readPersistedAuthUser(storage, key)).toBeNull();

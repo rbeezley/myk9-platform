@@ -136,17 +136,23 @@ describe('usePendingLinkSignOut', () => {
 
   // Private or locked-down browsers: auth-js keeps the sign-in in memory, so the record must too.
   it('still signs out when the browser refuses storage', async () => {
-    const refuse = () => {
-      throw new DOMException('denied', 'SecurityError');
-    };
-    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(refuse);
-    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(refuse);
-    vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(refuse);
-    start(16);
-    renderHook(usePendingLinkSignOut);
-    await tick(0);
-    expectSignedOutOnce();
-    vi.restoreAllMocks();
+    // The setup's stand-in storage is made of mocks, so they are what has to refuse.
+    const calls = (['getItem', 'setItem', 'removeItem'] as const).map(name => {
+      const mock = vi.mocked(window.localStorage[name]);
+      const original = mock.getMockImplementation();
+      mock.mockImplementation(() => {
+        throw new DOMException('denied', 'SecurityError');
+      });
+      return () => mock.mockImplementation(original as never);
+    });
+    try {
+      start(16);
+      renderHook(usePendingLinkSignOut);
+      await tick(0);
+      expectSignedOutOnce();
+    } finally {
+      calls.forEach(restore => restore());
+    }
   });
 
   it('tries again when the sign-out fails', async () => {

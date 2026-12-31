@@ -153,8 +153,8 @@ export function useAuth() {
       supabase.auth
         .getSession()
         .then(({ data: { session } }) => {
-          if (!session?.user) return;
-          setUser(prev => (prev?.id === session.user.id ? prev : session.user));
+          const user = session && resolveSessionUser('GET_SESSION', session);
+          if (user) setUser(prev => (prev?.id === user.id ? prev : user));
         })
         .catch(() => undefined);
     };

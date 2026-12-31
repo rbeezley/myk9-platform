@@ -3,7 +3,7 @@
 import Stripe from 'npm:stripe@17.7.0';
 import { extractPaymentIntentId } from '../_shared/entryFromCartItem.ts';
 import { alertAdmin } from '../_shared/alertAdmin.ts';
-import { ADMIN_PAYOUTS_LINK_HTML } from '../_shared/refundAlertCopy.ts';
+import { ADMIN_PAYOUTS_LINK_HTML, unmarkedRefundStepsHtml } from '../_shared/refundAlertCopy.ts';
 import { refundIsClubFunded, refundKindFromMetadata } from '../_shared/orderSnapshot.ts';
 import {
   allRefundsAppOriginated,
@@ -56,7 +56,7 @@ export async function handleChargeRefunded(charge: Stripe.Charge, eventId: strin
       'Refund list unavailable — order ledger NOT updated',
       `<p>Stripe shows ${((charge.amount_refunded ?? 0) / 100).toFixed(2)} USD refunded on charge
        <code>${charge.id}</code>, but the app could not get the list of refunds, so it has NOT
-       recorded them. The order still shows the full amount as collected.</p>
+       recorded what this notice reports. The order's totals may be too high.</p>
        <p>Stripe will not send this notice again by itself. Send it again from the Stripe
        dashboard (Developers → Events → Resend), then check that the order shows the refund. If it
        does not, ask a developer.</p>`,
@@ -284,13 +284,13 @@ async function alertIfShowRefundEntriesUnstamped(charge: Stripe.Charge, showId: 
   );
   await alertAdmin(
     'Show refund entries not stamped — payout may overpay',
-    `<p>A refund was sent to Stripe for show <code>${showId}</code> (payment
+    `<p>A refund was created in Stripe for show <code>${showId}</code> (payment
      <code>${paymentIntentId}</code>), but ${unstampedEntryCount} entr${unstampedEntryCount === 1 ? 'y is' : 'ies are'}
-     not marked refunded in the app. Check in the Stripe dashboard that the refund went through.</p>
+     not marked refunded in the app.</p>
      <p>Until ${unstampedEntryCount === 1 ? 'it is' : 'they are'} marked, the club's payout will NOT take
-     ${unstampedEntryCount === 1 ? 'that fee' : 'those fees'} off. Before the payout is sent, run
-     the show refund again (it reuses the refund Stripe already has, so nobody is paid twice), or
-     ask a developer to mark the entries refunded. Check the ${ADMIN_PAYOUTS_LINK_HTML}.</p>`,
+     ${unstampedEntryCount === 1 ? 'that fee' : 'those fees'} off, so act before the payout is sent.
+     ${unmarkedRefundStepsHtml('run the show refund again (it reuses the refund Stripe already has, so nobody is paid twice), or ask a developer to mark the entries refunded.')}
+     Check the ${ADMIN_PAYOUTS_LINK_HTML}.</p>`,
     { source: 'stripe-webhook', dedupeKey: `show-refund-unstamped-${paymentIntentId}` }
   );
 }

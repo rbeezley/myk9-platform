@@ -25,6 +25,7 @@ import { decideRefundStampGuard, entryHasRefundStamp } from '../_shared/entryRef
 import { stepUpRefusal } from '../_shared/stepUpReauth.ts';
 import { corsHeaders as buildCorsHeaders, MYK9SHOW_ORIGINS } from '../_shared/http/cors.ts';
 import { corsResponse, readJsonBody } from '../_shared/http/requestHelpers.ts';
+import { unmarkedRefundStepsHtml } from '../_shared/refundAlertCopy.ts';
 
 const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
 const supabaseServiceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
@@ -378,12 +379,10 @@ Deno.serve(async req => {
         await alertAdmin(
           'Refund issued but not recorded — payout will overpay',
           `<p>Stripe refund <code>${refund.id}</code> (${(refund.amount / 100).toFixed(2)} USD)
-           was issued for entry <code>${entry_id}</code>, but stamping the entry failed:</p>
+           was created for entry <code>${entry_id}</code>, but stamping the entry failed:</p>
            <pre>${failureDetail}</pre>
-           <p>The refund was sent to Stripe; check there that it went through. Until the entry
-           is marked refunded, the club's payout will NOT take it off. Press refund again on the
-           entries page (it reuses the refund Stripe already has, so nobody is paid twice). If
-           that fails, ask a developer to mark the entry refunded.</p>`,
+           <p>Until the entry is marked refunded, the club's payout will NOT take this refund off.
+           ${unmarkedRefundStepsHtml('press refund again on the entries page (it reuses the refund Stripe already has, so nobody is paid twice), or ask a developer to mark the entry refunded.')}</p>`,
           { source: 'stripe-refund-entry', dedupeKey: `entry-refund-not-recorded-${entry_id}` }
         );
         return corsResponse(

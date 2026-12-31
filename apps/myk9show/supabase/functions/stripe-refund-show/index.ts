@@ -14,6 +14,7 @@ import { acquireShowMoneyLock } from '../_shared/showMoneyLock.ts';
 import { stepUpRefusal } from '../_shared/stepUpReauth.ts';
 import { corsHeaders as buildCorsHeaders, MYK9SHOW_ORIGINS } from '../_shared/http/cors.ts';
 import { corsResponse, readJsonBody } from '../_shared/http/requestHelpers.ts';
+import { unmarkedRefundStepsHtml } from '../_shared/refundAlertCopy.ts';
 
 const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
 const supabaseServiceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
@@ -218,18 +219,16 @@ async function refundIntent(
       // cron overpays the club. Alert; a re-run reuses the refund (no double
       // refund) and re-stamps atomically.
       console.error(
-        `CRITICAL: show refund for intent ${intentId} succeeded but stamping failed:`,
+        `CRITICAL: show refund for intent ${intentId} was created but stamping failed:`,
         stampError
       );
       await alertAdmin(
         'Show refund issued but entries were not recorded — payout may overpay',
         `<p>An entry-fee refund for show <code>${showId}</code> (intent <code>${intentId}</code>)
-         succeeded, but stamping its ${group.entryIds.length} entr${group.entryIds.length === 1 ? 'y' : 'ies'} failed:</p>
+         was created in Stripe, but stamping its ${group.entryIds.length} entr${group.entryIds.length === 1 ? 'y' : 'ies'} failed:</p>
          <pre>${stampError.message}</pre>
-         <p>The refund was sent to Stripe; check there that it went through. The club's payout
-         will NOT take it off until the entries are marked refunded. Run the show refund again (it
-         reuses the refund Stripe already has, so nobody is paid twice). If that fails, ask a
-         developer to mark the entries refunded.</p>`,
+         <p>Until the entries are marked refunded, the club's payout will NOT take this refund off.
+         ${unmarkedRefundStepsHtml('run the show refund again (it reuses the refund Stripe already has, so nobody is paid twice), or ask a developer to mark the entries refunded.')}</p>`,
         {
           source: 'stripe-refund-show',
           dedupeKey: `show-refund-stamp-failed-${intentId}`,

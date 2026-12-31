@@ -23,6 +23,14 @@ export const REFUND_APPROVAL_PLACE_HTML = `<a href="${DEFAULT_SITE_URL}/admin/pa
 /** The admin Payouts page, for an alert about money a club is paid. */
 export const ADMIN_PAYOUTS_LINK_HTML = `<a href="${DEFAULT_SITE_URL}/admin/payouts">Payouts page in admin</a>`;
 
+/**
+ * For a refund Stripe holds whose entries are not marked refunded. These paths
+ * have not checked the refund's status, so nothing is marked until it succeeded.
+ */
+export function unmarkedRefundStepsHtml(markStep: string): string {
+  return `Check the refund's status in the Stripe dashboard first. Once it shows succeeded, ${markStep} While it is pending, wait. If it failed or was canceled, mark nothing refunded and ask a developer.`;
+}
+
 /** Said when only a developer can queue the refund: no admin page does it. */
 const NEEDS_DEVELOPER = 'No admin page can queue it, so ask a developer to.';
 

@@ -12,9 +12,6 @@ import { resetQuickCreateMocks } from '@/test/quickCreate/quickCreateFlowMocks';
 import { chooseOption, dialogs, panel } from '@/test/quickCreate/quickCreateFlowKit';
 import { StepDogs } from '../StepDogs';
 
-vi.mock('@/hooks/usePeopleQuery', () => ({
-  usePeopleQuery: () => ({ data: [], isLoading: false }),
-}));
 vi.mock(
   '@/hooks/useDogStoreCompat',
   async () => (await import('@/test/quickCreate/quickCreateFlowMocks')).dogStoreModule

@@ -16,7 +16,6 @@ import { describe, expect, it } from 'vitest';
  * only the display formatter `.toLocaleDateString(` is forbidden here.
  */
 const MIGRATED_FILES = [
-  'components/shows/ShowInfoCard.tsx',
   'components/clubs/ClubDetails/UpcomingShowsTab.tsx',
   'components/clubs/ClubDetails/PastShowsTab.tsx',
   'components/shows/tabs/classInfo.ts',

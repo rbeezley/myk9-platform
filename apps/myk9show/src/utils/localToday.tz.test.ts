@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { calculateMailInReserved } from './waitlistCapacity';
 import { addClassesFromTemplateHelper } from '@/hooks/classStoreCompatHelpers';
 import { useClassStore } from '@/store/classStore';
 import { calculateTrainingStatistics } from '@/services/mappers/trainingMappers';
@@ -26,12 +25,6 @@ describe('client "today" is the local calendar day, not the UTC date', () => {
   const generated = [
     { className: 'A', classNumber: 1, element: 'Container' },
   ] as unknown as GeneratedClass[];
-
-  it('waitlist release does not fire the evening before the release date', () => {
-    const base = { capacity: 100, strategy: 'fixed', value: 20, autoRelease: true };
-    expect(calculateMailInReserved({ ...base, releaseDate: '2026-11-10' })).toBe(20);
-    expect(calculateMailInReserved({ ...base, releaseDate: '2026-11-09' })).toBe(0);
-  });
 
   it('template classes written by the compat helper carry the local day', async () => {
     const seen: ClassInput[] = [];

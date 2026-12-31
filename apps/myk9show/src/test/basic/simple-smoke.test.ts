@@ -191,14 +191,6 @@ describe('Application Smoke Tests', () => {
     expect(regTypes.PaymentStatus).toBeDefined();
   });
 
-  it('should validate handler validation utilities', async () => {
-    // Test handler validation
-    const { validateHandlerEligibility } = await import('../../lib/handlerValidation');
-
-    expect(validateHandlerEligibility).toBeDefined();
-    expect(typeof validateHandlerEligibility).toBe('function');
-  });
-
   it('should pass production polish feature validation', async () => {
     // Validate that all production polish features are properly exported
 

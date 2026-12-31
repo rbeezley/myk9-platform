@@ -36,9 +36,6 @@ vi.mock('@/components/panels/edit', async importOriginal => ({
   ),
 }));
 vi.mock('@/hooks/useRBAC', () => ({ useRBAC: () => ({ hasPermission: () => false }) }));
-vi.mock('@/hooks/usePeopleQuery', () => ({
-  usePeopleQuery: () => ({ data: [], isLoading: false }),
-}));
 vi.mock('@/services/database/users', async importOriginal => ({
   ...(await importOriginal<typeof import('@/services/database/users')>()),
   ...(await import('@/test/quickCreate/quickCreateFlowMocks')).usersModule,

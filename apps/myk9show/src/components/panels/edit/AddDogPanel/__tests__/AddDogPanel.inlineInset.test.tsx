@@ -19,9 +19,6 @@ import { CreatePersonForm } from '@/components/shows/RegistrationWorkflow/Create
 import { AddDogPanel } from '../index';
 
 vi.mock('@/hooks/useRBAC', () => ({ useRBAC: () => ({ hasPermission: () => false }) }));
-vi.mock('@/hooks/usePeopleQuery', () => ({
-  usePeopleQuery: () => ({ data: [], isLoading: false }),
-}));
 vi.mock(
   '@/hooks/useDogStoreCompat',
   async () => (await import('@/test/quickCreate/quickCreateFlowMocks')).dogStoreModule

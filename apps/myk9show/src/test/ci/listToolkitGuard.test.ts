@@ -111,7 +111,6 @@ const ARIA_PRESSED_DECLARED: Record<string, { count: number; reason: string }> =
     count: 2,
     reason: 'refund/denied decision, not a filter',
   },
-  'components/announcements/CreateAnnouncementDialog.tsx': { count: 1, reason: 'form toggle' },
   'features/support/SupportTicketThread.tsx': {
     count: 2,
     reason:

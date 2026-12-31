@@ -59,10 +59,6 @@ vi.mock('@/components/announcements/AnnouncementItem', () => ({
   ),
 }));
 
-vi.mock('@/components/announcements/CreateAnnouncementDialog', () => ({
-  CreateAnnouncementDialog: () => <div data-testid="create-announcement-dialog" />,
-}));
-
 function renderCenter() {
   return render(<NotificationCenter />);
 }

@@ -34,7 +34,6 @@ const EXISTING_TS_WRITES: Record<string, number> = {
   // A check-in word in a UI field that happens to be named entryStatus.
   'apps/myk9show/src/hooks/queries/useShowDayData.ts': 1,
   // Real writers.
-  'apps/myk9show/src/services/mappers/scoringMappers.ts': 1,
   'apps/myk9show/supabase/functions/_shared/entryFromCartItem.ts': 1,
 };
 

@@ -19,7 +19,6 @@ import { replicatedToShow } from '@/store/showStore';
 import type { ReplicatedShow } from '@/services/replication';
 import { getEntryStatus } from '@/utils/entryStatusUtils';
 import { ShowCardHorizontal } from '../ShowCardHorizontal';
-import { ShowCardVertical } from '@/components/shows/ShowCardVertical';
 import { buildMonthTiles } from '../monthScrubber.helpers';
 import { deriveShowMarkerStatus } from '@/features/maps/markerStatus';
 import { useBrowseShowsFilters } from '@/hooks/useBrowseShowsFilters';
@@ -73,18 +72,18 @@ describe('a windowless show on Browse Shows (MYK9-649)', () => {
     });
   });
 
-  it.each([
-    ['horizontal card', (show: Show) => <ShowCardHorizontal show={show} />],
-    ['vertical card', (show: Show) => <ShowCardVertical show={show} />],
-  ])('the %s says the status is unavailable and never that entries open', (_name, card) => {
-    const { container } = render(<MemoryRouter>{card(windowlessShow())}</MemoryRouter>);
+  it.each([['horizontal card', (show: Show) => <ShowCardHorizontal show={show} />]])(
+    'the %s says the status is unavailable and never that entries open',
+    (_name, card) => {
+      const { container } = render(<MemoryRouter>{card(windowlessShow())}</MemoryRouter>);
 
-    expect(screen.getByText('Entry status unavailable')).toBeInTheDocument();
-    expect(container.textContent ?? '').not.toMatch(OPEN_WORDING);
-    // The calendar-clock icon is the "opens on a date" glyph; a window nobody
-    // set must not wear it.
-    expect(container.querySelector('.lucide-calendar-clock')).toBeNull();
-  });
+      expect(screen.getByText('Entry status unavailable')).toBeInTheDocument();
+      expect(container.textContent ?? '').not.toMatch(OPEN_WORDING);
+      // The calendar-clock icon is the "opens on a date" glyph; a window nobody
+      // set must not wear it.
+      expect(container.querySelector('.lucide-calendar-clock')).toBeNull();
+    }
+  );
 
   it('gets a muted month-scrubber dot, not an open one', () => {
     const show = windowlessShow();

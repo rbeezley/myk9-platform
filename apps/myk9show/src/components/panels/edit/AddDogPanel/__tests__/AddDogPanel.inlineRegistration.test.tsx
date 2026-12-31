@@ -20,9 +20,6 @@ import {
   JOURNEY_TIMEOUT_MS,
 } from '@/test/quickCreate/quickCreateFlowKit';
 
-vi.mock('@/hooks/usePeopleQuery', () => ({
-  usePeopleQuery: () => ({ data: [], isLoading: false }),
-}));
 vi.mock(
   '@/hooks/useDogStoreCompat',
   async () => (await import('@/test/quickCreate/quickCreateFlowMocks')).dogStoreModule

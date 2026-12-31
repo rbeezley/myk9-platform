@@ -14,9 +14,6 @@ import { resetQuickCreateMocks, quickCreateMocks } from '@/test/quickCreate/quic
 
 let storeDogs: Dog[] = [];
 
-vi.mock('@/hooks/usePeopleQuery', () => ({
-  usePeopleQuery: () => ({ data: [], isLoading: false }),
-}));
 vi.mock('@/hooks/useDogStoreCompat', () => ({
   useDogStoreCompat: () => ({
     addDog: quickCreateMocks.addDog,

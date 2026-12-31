@@ -22,10 +22,6 @@ vi.mock('@/hooks/queries/useEntriesDatabase', () => ({
   useDogBlockingEntryCountQuery: () => ({ data: 0 }),
 }));
 
-vi.mock('@/hooks/usePeopleQuery', () => ({
-  usePeopleQuery: () => ({ data: [], isLoading: false }),
-}));
-
 const dog: Dog = {
   id: 'dog-1',
   name: 'Juniper',

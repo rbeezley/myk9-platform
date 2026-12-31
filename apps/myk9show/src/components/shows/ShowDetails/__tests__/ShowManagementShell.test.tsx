@@ -131,7 +131,6 @@ vi.mock('@/components/common/DetailHero', () => ({
     </div>
   ),
 }));
-vi.mock('@/components/shows/ShowDateBlock', () => ({ ShowDateBlock: () => null }));
 vi.mock('@/components/shows/overview/QuickInfoCards', () => ({ QuickInfoCards: () => null }));
 vi.mock('@/components/shows/ShowStatusPill', () => ({
   ShowStatusPill: ({ clubId }: { clubId?: string }) => (

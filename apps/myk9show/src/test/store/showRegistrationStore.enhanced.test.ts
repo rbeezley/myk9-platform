@@ -6,7 +6,6 @@ import {
   Handler,
   ArmbandAssignment,
 } from '../../types/show-registration-types';
-import { needsMigration, migrateRegistration } from '../../lib/registrationMigration';
 
 describe('Enhanced ShowRegistrationStore', () => {
   beforeEach(() => {
@@ -180,46 +179,6 @@ describe('Enhanced ShowRegistrationStore', () => {
       expect(history).toHaveLength(1);
       expect(history[0].changeType).toBe('payment_status');
       expect(history[0].notes).toBe('Reference: CHK-12345');
-    });
-  });
-
-  describe('Migration', () => {
-    it('should detect registrations needing migration', () => {
-      const oldRegistration = {
-        id: 'reg-old',
-        showId: 'show-123',
-        userId: 'user-456',
-        status: 'draft',
-        paymentStatus: 'paid', // Legacy status
-        entries: [],
-      };
-
-      expect(needsMigration(oldRegistration)).toBe(true);
-    });
-
-    it('should migrate legacy registrations', () => {
-      const oldRegistration = {
-        id: 'reg-old',
-        showId: 'show-123',
-        userId: 'user-456',
-        status: 'confirmed',
-        paymentStatus: 'paid',
-        entries: [
-          {
-            id: 'entry-1',
-            dogId: 'dog-123',
-            handlerName: 'John Doe',
-          },
-        ],
-      };
-
-      const migrated = migrateRegistration(oldRegistration);
-
-      expect(migrated.paymentStatus).toBe(PaymentStatus.PAID_ONLINE);
-      expect(migrated.entryStatus).toBe(EntryStatus.PENDING);
-      expect(migrated.statusHistory).toEqual([]);
-      expect(migrated.createdByUserId).toBe('user-456');
-      expect(migrated.entries[0].isHandlerValidated).toBe(false);
     });
   });
 });

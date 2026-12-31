@@ -84,7 +84,6 @@ vi.mock('@/components/common/PageShell', () => ({
 }));
 vi.mock('@/components/common/PageHeader', () => ({ PageHeader: () => null }));
 vi.mock('@/components/common/DetailHero', () => ({ DetailHero: () => null }));
-vi.mock('@/components/shows/ShowDateBlock', () => ({ ShowDateBlock: () => null }));
 vi.mock('@/components/shows/overview/QuickInfoCards', () => ({ QuickInfoCards: () => null }));
 vi.mock('@/components/shows/ShowStatusPill', () => ({ ShowStatusPill: () => null }));
 vi.mock('@/features/show-presence/ShowPresenceStack', () => ({ ShowPresenceStack: () => null }));

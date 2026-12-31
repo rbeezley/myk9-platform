@@ -179,7 +179,10 @@ export function mapCatalogEntryFields(
   const owner = e.dog?.owner;
   const ownerName = formatOwnerName(owner);
   const ownerAddress = formatOwnerAddress(owner);
+  // The dog row wins when this device has it: the entry's copy goes stale after a dog edit.
+  const alert = e.dog ? e.dog.alert_behavior : e.dog_alert_behavior;
   return {
+    ...(alert ? { alertBehavior: alert } : {}),
     ...(registeredName ? { registeredName } : {}),
     ...(e.dog?.date_of_birth ? { dateOfBirth: e.dog.date_of_birth } : {}),
     ...(e.dog?.sex ? { sex: e.dog.sex } : {}),

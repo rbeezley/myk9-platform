@@ -14,22 +14,70 @@ export interface Mark {
   text: string;
   span: Span;
   baseline: number;
+  /** A second line for text too long for the first at full size (MYK9-3849). */
+  overflow?: { span: Span; baseline: number };
+}
+
+const FULL_SIZE = 9;
+const SMALLEST_SIZE = 5;
+
+const widthOf = ([left, right]: Span) => right - left - 4;
+
+/** The longest start of `text` that fits `width`; `atWords` ends it at a space when there is one. */
+function fittingStart(
+  text: string,
+  font: PDFFont,
+  size: number,
+  width: number,
+  atWords = false
+): string {
+  let end = text.length;
+  while (end > 1 && font.widthOfTextAtSize(text.slice(0, end), size) > width) end -= 1;
+  const space = atWords && end < text.length ? text.lastIndexOf(' ', end) : -1;
+  return text.slice(0, space > 0 ? space : end);
 }
 
 async function drawMark(page: PDFPage, font: PDFFont, mark: Mark): Promise<void> {
-  let text = (await toWinAnsiSafeText(mark.text)).trim();
+  const text = (await toWinAnsiSafeText(mark.text)).trim();
   if (!text) return;
 
-  const [left, right] = mark.span;
-  const width = right - left - 4;
-  let size = 9;
-  while (size > 5 && font.widthOfTextAtSize(text, size) > width) size -= 0.5;
-  while (text.length > 1 && font.widthOfTextAtSize(text, size) > width) text = text.slice(0, -1);
+  const { span, baseline, overflow } = mark;
+  const fits = (size: number) => {
+    if (!overflow) return font.widthOfTextAtSize(text, size) <= widthOf(span);
+    const rest = text.slice(fittingStart(text, font, size, widthOf(span), true).length).trim();
+    return font.widthOfTextAtSize(rest, size) <= widthOf(overflow.span);
+  };
 
+  let size = FULL_SIZE;
+  while (size > SMALLEST_SIZE && !fits(size)) size -= 0.5;
+
+  const first = fittingStart(text, font, size, widthOf(span), Boolean(overflow));
+  drawLine(page, font, size, first, span, baseline);
+  if (!overflow) return;
+  const rest = text.slice(first.length).trim();
+  if (!rest) return;
+  drawLine(
+    page,
+    font,
+    size,
+    fittingStart(rest, font, size, widthOf(overflow.span)),
+    overflow.span,
+    overflow.baseline
+  );
+}
+
+function drawLine(
+  page: PDFPage,
+  font: PDFFont,
+  size: number,
+  text: string,
+  [left, right]: Span,
+  baseline: number
+): void {
   // Ticks sit in the middle of their box; everything else starts at the cell's left edge.
   const x =
     text === 'X' ? left + (right - left - font.widthOfTextAtSize(text, size)) / 2 : left + 2;
-  page.drawText(text, { x, y: page.getHeight() - mark.baseline, size, font, color: rgb(0, 0, 0) });
+  page.drawText(text, { x, y: page.getHeight() - baseline, size, font, color: rgb(0, 0, 0) });
 }
 
 /** A page of the form (marks on the template), or a plain continuation page of the same size. */

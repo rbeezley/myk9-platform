@@ -257,3 +257,36 @@ describe('UKC trial score sheet', () => {
     expect((await drawn(pdf, 1)).filter(t => t === 'X')).toHaveLength(3);
   });
 });
+
+describe("UKC trial score sheet: the dog's alert", () => {
+  const master = (alertBehavior: string | undefined, level = 'Master') =>
+    props([entry({ classLevel: level, ...(alertBehavior ? { alertBehavior } : {}) })]);
+  const marks = async (input: ReportProps) =>
+    extractDrawnPdfPositions(await buildUKCNoseworkScoreSheetPdf(await scoreSheet(), input));
+  /** Marks on the alert's two lines, which sit between the dog's name and the class boxes. */
+  const onAlertLines = async (input: ReportProps) =>
+    (await marks(input)).filter(mark => mark.y > 615 && mark.y < 640);
+
+  it.each(['Master', 'Elite'])('prints the alert on a %s sheet', async level => {
+    const drawnLines = await onAlertLines(master('Paws at the hide', level));
+    expect(drawnLines.map(mark => mark.text)).toEqual(['Paws at the hide']);
+  });
+
+  it('leaves the line blank below Master and for a dog with no alert', async () => {
+    expect(await onAlertLines(master('Paws at the hide', 'Superior'))).toEqual([]);
+    expect(await onAlertLines(master(undefined))).toEqual([]);
+  });
+
+  it('carries a long alert onto a second line in full', async () => {
+    const alert =
+      'Freezes with nose on source and then looks back over the left shoulder at the handler. '
+        .repeat(3)
+        .slice(0, 200)
+        .trim();
+
+    const drawnLines = await onAlertLines(master(alert));
+
+    expect(drawnLines).toHaveLength(2);
+    expect(drawnLines.map(mark => mark.text).join(' ')).toBe(alert);
+  });
+});

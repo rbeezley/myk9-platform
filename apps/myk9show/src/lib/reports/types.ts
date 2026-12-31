@@ -114,15 +114,9 @@ export interface ReportEntry {
   ownerName?: string | null;
   /** The owner's mailing address as one printable line. */
   ownerAddress?: string | null;
-  /**
-   * True when the owner row WAS read and has no address parts. Distinct from an
-   * unread owner (no flag), which the report-level notice covers instead.
-   */
+  /** Owner row read but no address parts; an unread owner has no flag (the report notice). */
   ownerAddressMissing?: boolean;
-  /**
-   * True only when the entry names a handler who is not the owner. The catalog
-   * prints a handler only then, as the AKC marked catalog requires.
-   */
+  /** The entry names a handler other than the owner; the AKC catalog prints one only then. */
   handlerDiffersFromOwner?: boolean;
   /**
    * MYK9-1162: true when the entry awaits a registration number (`awaiting_registration_number`,
@@ -135,6 +129,8 @@ export interface ReportEntry {
   leftBeforeAcceptance?: boolean;
   /** `entries.disqualification_reason`: the judge's note on an excused / DQ'd dog. */
   resultReason?: string | null;
+  /** MYK9-3849: `dogs.alert_behavior`, printed on the UKC Master/Elite score sheet. */
+  alertBehavior?: string;
 }
 
 /**
@@ -144,7 +140,10 @@ export interface ReportEntry {
 export type ReportDbEntry = DbEntry & {
   /** MYK9-3683: set by the online fallback read, which carries no results. */
   online_read?: boolean;
+  /** The entry's own copy of the dog's alert, for a device without the dog row (MYK9-3849). */
+  dog_alert_behavior?: string | null;
   dog?: {
+    alert_behavior?: string | null;
     id?: string;
     call_name?: string | null;
     breed?: string | null;

@@ -167,61 +167,19 @@ describe('usePendingLinkSignOut', () => {
     expect(readPendingLink()).toBeNull();
   });
   // MYK9-3848: a new link opened after an old one ran out must get to verify first.
-  describe('when the app loads on the link callback', () => {
-    beforeEach(() => {
-      window.history.replaceState({}, '', '/auth/callback?token_hash=new&type=recovery');
-    });
-    afterEach(() => {
-      window.history.replaceState({}, '', '/');
-    });
-
-    it('stands back while the new link is verified, and leaves its sign-in alone', async () => {
+  it('leaves the link callback alone, and acts as soon as the page moves off it', async () => {
+    window.history.replaceState({}, '', '/auth/callback?token_hash=new&type=recovery');
+    try {
       start(16);
       renderHook(usePendingLinkSignOut);
-      await tick(10_000);
-      expect(mockSignOut).not.toHaveBeenCalled();
-
-      mockGetSession.mockResolvedValue(sessionOf('s-new'));
-      startPendingLink({
-        sessionId: 's-new',
-        verifiedAt: Date.now(),
-        screen: '/reset-password',
-      });
-      window.history.replaceState({}, '', '/reset-password');
       await tick(60_000);
       expect(mockSignOut).not.toHaveBeenCalled();
-      expect(readPendingLink()?.sessionId).toBe('s-new');
-    });
 
-    it('still ends the old sign-in when the link fails and the page stays there', async () => {
-      start(16);
-      renderHook(usePendingLinkSignOut);
-      await tick(29_000);
-      expect(mockSignOut).not.toHaveBeenCalled();
-
-      await tick(1_000);
-      expectSignedOutOnce();
-    });
-
-    it('ends the old sign-in without taking them off the screen they chose', async () => {
-      start(16);
-      renderHook(usePendingLinkSignOut);
-      await tick(5_000);
-      window.history.replaceState({}, '', '/sign-up?resend=1');
+      window.history.replaceState({}, '', '/reset-password');
       await tick();
-      expect(mockSignOut).toHaveBeenCalledWith('/sign-up?resend=1', {
-        thisDeviceOnly: true,
-        stillWanted: expect.any(Function),
-      });
-      expect(readPendingLink()).toBeNull();
-    });
-
-    it('still returns to the password screen when the new link itself runs out', async () => {
-      renderHook(usePendingLinkSignOut);
-      start();
-      window.history.replaceState({}, '', '/dogs');
-      await tick(16 * 60_000);
       expectSignedOutOnce();
-    });
+    } finally {
+      window.history.replaceState({}, '', '/');
+    }
   });
 });

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { tokenSessionId } from '@/features/step-up/stepUpToken';
-import { startPendingLink } from '@/features/auth/pendingLinkSignIn';
+import { readPendingLink, startPendingLink } from '@/features/auth/pendingLinkSignIn';
+import { isLinkStillOpen } from '@/features/auth/verifiedPassword';
 import { useNavigate, useSearchParams, Link } from 'react-router-dom';
 import { AlertTriangle } from 'lucide-react';
 import { Skeleton } from '@/components/common/SkeletonLoaders';
@@ -67,6 +68,13 @@ const AuthCallbackPage = () => {
       .verifyOtp({ token_hash: params.tokenHash, type: params.type })
       .then(({ data, error: verifyError }) => {
         if (verifyError) {
+          // MYK9-3848: an earlier link that ran out unused is still to be signed out, and
+          // the sign-out waits while this route is showing. Go to its screen, which says so.
+          const earlier = readPendingLink();
+          if (earlier && !isLinkStillOpen(earlier)) {
+            navigate(earlier.screen, { replace: true });
+            return;
+          }
           setError(EXPIRED_LINK_MESSAGE);
           return;
         }

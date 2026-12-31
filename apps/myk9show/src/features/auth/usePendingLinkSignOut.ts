@@ -6,12 +6,9 @@ import { logger } from '@/services/LoggingService';
 import { readPersistedAccessToken } from '@/services/database/persistedAuthUserId';
 import { tokenSessionId } from '@/features/step-up/stepUpToken';
 import { clearPendingLink, readPendingLink } from './pendingLinkSignIn';
-import { isLinkStillOpen, SAVE_TIMEOUT_MS } from './verifiedPassword';
+import { isLinkStillOpen } from './verifiedPassword';
 
 const CHECK_MS = 1000;
-
-const LINK_CALLBACK = '/auth/callback';
-const onLinkCallback = () => window.location.pathname === LINK_CALLBACK;
 
 /**
  * Whether this device still holds that sign-in. Offline past the token's expiry, auth-js
@@ -30,26 +27,21 @@ async function holdsSession(sessionId: string) {
 export function usePendingLinkSignOut() {
   const { signOut } = useAuthContext();
   const busy = useRef(false);
-  // MYK9-3848: an app load on the callback is someone opening a new link.
-  const load = useRef({ at: Date.now(), newLink: onLinkCallback() });
 
   useEffect(() => {
     const check = async () => {
       const record = readPendingLink();
       if (busy.current || !record || isLinkStillOpen(record)) return;
       if (record.savingUntil !== undefined && Date.now() < record.savingUntil) return;
-      // Let that link verify and replace this one first. Bounded, because a link that
-      // fails leaves the page where it is.
-      const { at, newLink } = load.current;
-      if (onLinkCallback() && Math.abs(Date.now() - at) < SAVE_TIMEOUT_MS) return;
-      // It failed and they moved on: end the old sign-in where they chose to go.
-      const movedOn = newLink && !onLinkCallback() && !isLinkStillOpen(record, at);
-      const returnTo = movedOn ? window.location.pathname + window.location.search : record.screen;
+      // MYK9-3848: a new link is verified here and replaces this one. Signing out now would
+      // take the page away first; AuthCallbackPage leaves this route if the link fails.
+      if (window.location.pathname === '/auth/callback') return;
       busy.current = true;
       try {
         // Another sign-in has replaced the link's: it is not this record's to end.
         const stillWanted = () => holdsSession(record.sessionId);
-        if (await stillWanted()) await signOut(returnTo, { thisDeviceOnly: true, stillWanted });
+        if (await stillWanted())
+          await signOut(record.screen, { thisDeviceOnly: true, stillWanted });
         clearPendingLink(record.sessionId);
       } catch (error) {
         logger.error('Sign-out after an expired link failed', 'auth', {}, ensureError(error));

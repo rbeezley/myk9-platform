@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor, act } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import AuthCallbackPage from '@/pages/AuthCallbackPage';
-import { readPendingLink } from '@/features/auth/pendingLinkSignIn';
+import { readPendingLink, startPendingLink } from '@/features/auth/pendingLinkSignIn';
 
 const mockVerifyOtp = vi.fn();
 const mockGetSession = vi.fn();
@@ -60,6 +60,24 @@ describe('AuthCallbackPage', () => {
       await waitFor(() => expect(mockNavigate).toHaveBeenCalled());
       expect(readPendingLink()?.screen).toBe(screenPath);
       expect(readPendingLink()?.sessionId).toBe(screenPath && 's-u1');
+    });
+
+    // MYK9-3848: the callback holds the run-out sign-out off, so a failed link hands it back.
+    it('leaves for the old password screen when a new link fails after one ran out', async () => {
+      startPendingLink({ sessionId: 's-old', verifiedAt: 0, screen: '/set-password' });
+      mockVerifyOtp.mockResolvedValue({ data: {}, error: { message: 'expired' } });
+      renderWithRouter('?token_hash=abc&type=recovery');
+      await waitFor(() =>
+        expect(mockNavigate).toHaveBeenCalledWith('/set-password', { replace: true })
+      );
+    });
+
+    it('stays on the failed link while an earlier one is still open', async () => {
+      startPendingLink({ sessionId: 's-old', verifiedAt: Date.now(), screen: '/set-password' });
+      mockVerifyOtp.mockResolvedValue({ data: {}, error: { message: 'expired' } });
+      renderWithRouter('?token_hash=abc&type=recovery');
+      expect(await screen.findByText(/link may have expired/i)).toBeInTheDocument();
+      expect(mockNavigate).not.toHaveBeenCalled();
     });
 
     it('shows loading state during verification', () => {

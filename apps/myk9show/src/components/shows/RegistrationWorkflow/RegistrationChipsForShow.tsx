@@ -35,7 +35,9 @@ export const RegistrationChipsForShow: React.FC<RegistrationChipsForShowProps> =
         <Badge
           data-registration-role="used"
           variant="outline"
-          className="max-w-full whitespace-normal break-words border-primary bg-primary/10 text-xs font-semibold text-foreground"
+          // MYK9-3871: on a phone the number and the marker do not fit one line. Each wraps
+          // as a whole piece inside a rounded box, never as two lines inside an oval.
+          className="max-w-full flex-wrap gap-x-1.5 whitespace-normal break-words rounded-md border-primary bg-primary/10 text-xs font-semibold text-foreground"
         >
           {registrationLabel(forShow.used)}
           {/* Without a separator the accessible name runs the number into the
@@ -45,7 +47,7 @@ export const RegistrationChipsForShow: React.FC<RegistrationChipsForShowProps> =
             is a primary tint, and muted-foreground on it in dark mode sits at
             4.78:1 on a plain dog card, 4.45:1 on a selected one: the one
             muted caption in the wizard under AA (MYK9-782). */}
-          <span className="ml-1.5 font-normal text-foreground">{USED_FOR_THIS_SHOW}</span>
+          <span className="font-normal text-foreground">{USED_FOR_THIS_SHOW}</span>
         </Badge>
       )}
       {forShow.others.map(reg => (

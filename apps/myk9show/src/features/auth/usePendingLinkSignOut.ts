@@ -6,9 +6,18 @@ import { logger } from '@/services/LoggingService';
 import { readPersistedAccessToken } from '@/services/database/persistedAuthUserId';
 import { tokenSessionId } from '@/features/step-up/stepUpToken';
 import { clearPendingLink, readPendingLink } from './pendingLinkSignIn';
-import { isLinkStillOpen } from './verifiedPassword';
+import { isLinkStillOpen, SAVE_TIMEOUT_MS } from './verifiedPassword';
 
 const CHECK_MS = 1000;
+
+/**
+ * MYK9-3848: a new link opened in this browser loads here and must be verified before the
+ * old one is ended, or ending it takes the page away first. Bounded from the app's load,
+ * because a link that fails leaves the page where it is.
+ */
+const isVerifyingLink = (loadedAt: number) =>
+  window.location.pathname === '/auth/callback' &&
+  Math.abs(Date.now() - loadedAt) < SAVE_TIMEOUT_MS;
 
 /**
  * Whether this device still holds that sign-in. Offline past the token's expiry, auth-js
@@ -27,12 +36,14 @@ async function holdsSession(sessionId: string) {
 export function usePendingLinkSignOut() {
   const { signOut } = useAuthContext();
   const busy = useRef(false);
+  const loadedAt = useRef(Date.now());
 
   useEffect(() => {
     const check = async () => {
       const record = readPendingLink();
       if (busy.current || !record || isLinkStillOpen(record)) return;
       if (record.savingUntil !== undefined && Date.now() < record.savingUntil) return;
+      if (isVerifyingLink(loadedAt.current)) return;
       busy.current = true;
       try {
         // Another sign-in has replaced the link's: it is not this record's to end.

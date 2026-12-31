@@ -300,6 +300,90 @@ describe('My Shows on a part-paid form (MYK9-3760)', () => {
   });
 });
 
+describe('a dog the viewer only handles, on someone else’s form (MYK9-3865)', () => {
+  const THEIRS = { id: 'form-2', confirmation_number: 'MK9-2', payment_status: 'pending' };
+  /** `enrollments` is hidden from anyone but its placer and staff, and so is the dog. */
+  const handled = (
+    id: string,
+    overrides: Record<string, unknown> = {},
+    form: object | null = null
+  ) =>
+    row(
+      id,
+      {
+        registration_id: 'form-2',
+        handler_id: 'person-1',
+        dog_id: 'dog-2',
+        dog: null,
+        ...overrides,
+      },
+      form
+    );
+  const own = () => ['a', 'b', 'c'].map(id => row(id, { handler_id: 'person-1' }));
+
+  it.each([
+    ['hidden from them', null, null],
+    [
+      'readable, because they are also staff',
+      { ...THEIRS, handler_id: 'person-2', total_amount: 3000 },
+      { id: 'dog-2', name: 'Cooper', owner_id: 'person-2' },
+    ],
+  ])('adds nothing to their own balance or link when the form is %s', async (_label, form, dog) => {
+    const { balanceSummary, show } = await load([handled('cooper', { dog }, form), ...own()]);
+    const alone = await load(own());
+
+    expect(balanceSummary).toEqual(alone.balanceSummary);
+    expect(balanceSummary.amountDueCents).toBe(3000);
+    expect(balanceSummary.onlineShowBalances[0].displayEntryIds).toEqual(['a', 'b', 'c']);
+    const href = buildFinishPaymentHref('show-1', ['a']);
+    expect(balanceSummary.onlineShowBalances[0].paymentHref).toBe(href);
+    expect(show).toMatchObject({ amountCents: 3000, dueDogNames: ['Juni'], paymentHref: href });
+  });
+
+  it.each([
+    ['online', {}],
+    ['by check', { payment_method: 'check' }],
+    ['as an open wait-list offer', { entry_status: 'pending-payment' }],
+  ])('asks nothing of them when it is all they have, payable %s', async (_label, overrides) => {
+    const { entries, balanceSummary, show } = await load([handled('cooper', overrides)]);
+
+    expect(balanceSummary).toMatchObject({
+      kind: 'known',
+      amountDueCents: 0,
+      currentFeesCents: 0,
+      payAtShowDueCents: 0,
+      onlineShowBalances: [],
+    });
+    expect(show).toMatchObject({ kind: 'settled', amountCents: 0, paymentHref: null });
+    expect(describeOrderReceiptMoney(entries[0])).not.toMatch(/^Paid|\$/);
+  });
+
+  it('follows a move-up of that dog', async () => {
+    const { balanceSummary, show } = await load([
+      handled('source', { entry_status: 'moved' }),
+      handled('moved-up', { entry_fee: 0, moved_from_entry_id: 'source' }),
+    ]);
+    expect(balanceSummary.amountDueCents).toBe(0);
+    expect(show).toMatchObject({ kind: 'settled', amountCents: 0 });
+  });
+
+  it.each([
+    ['they own the dog', { dog: { id: 'dog-2', name: 'Rex', owner_id: 'person-1' } }],
+    ['they co-own the dog', { dog: { id: 'dog-2', name: 'Rex', co_owner_id: 'person-1' } }],
+    ['the entry is on no form', { registration_id: null }],
+  ])('still shows the class fee when %s', async (_label, overrides) => {
+    const { balanceSummary, show } = await load([handled('rex', overrides)]);
+    expect(balanceSummary.amountDueCents).toBe(3000);
+    expect(show.amountCents).toBe(3000);
+  });
+
+  it('still asks the person who placed the form for a dog they do not own', async () => {
+    const form = { ...PART_PAID, paid_amount: 0, total_amount: 3000 };
+    const { balanceSummary } = await load([row('a', { handler_id: 'person-1', dog: null }, form)]);
+    expect(balanceSummary.amountDueCents).toBe(3000);
+  });
+});
+
 describe('answers that must not change (MYK9-3760)', () => {
   it.each([
     ['nothing received', { ...PART_PAID, paid_amount: 0 }, {}, 9000],

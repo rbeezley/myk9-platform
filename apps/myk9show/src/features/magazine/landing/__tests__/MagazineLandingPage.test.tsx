@@ -108,8 +108,16 @@ describe('MagazineLandingPage — entry CTA count (MYK9-633)', () => {
     );
 
     const bar = screen.getByRole('region', { name: /enter the trial/i });
-    const link = within(bar).getByRole('link', { name: /enter the trial/i });
-    expect(link).toHaveAttribute('href', baseData.entryWizardUrl);
+    // The hero's button, the strip's, and the bar's: one name, one copy, one destination.
+    const links = screen.getAllByRole('link', { name: /enter the trial/i });
+    expect(links).toHaveLength(3);
+    expect(links).toContain(within(bar).getByRole('link', { name: /enter the trial/i }));
+    expect(new Set(links.map(link => link.textContent?.trim().toLowerCase())).size).toBe(1);
+    for (const link of links) {
+      expect(link).toHaveAttribute('href', baseData.entryWizardUrl);
+    }
+    // No differently named link to the same place slipped in beside them.
+    expect(document.querySelectorAll(`a[href="${baseData.entryWizardUrl}"]`)).toHaveLength(3);
   });
 });
 

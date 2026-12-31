@@ -365,8 +365,16 @@ describe('HeadlineLandingPage — entry CTA count (MYK9-633)', () => {
     render(<HeadlineLandingPage show={null} trial={null} allTrials={[]} />);
 
     const bar = screen.getByRole('region', { name: /enter this show/i });
-    const link = within(bar).getByRole('link', { name: /enter this show/i });
-    expect(link).toHaveAttribute('href', '/shows/show-1/register');
+    // The hero's button, the strip's, and the bar's: one name, one copy, one destination.
+    const links = screen.getAllByRole('link', { name: /enter this show/i });
+    expect(links).toHaveLength(3);
+    expect(links).toContain(within(bar).getByRole('link', { name: /enter this show/i }));
+    expect(new Set(links.map(link => link.textContent?.trim().toLowerCase())).size).toBe(1);
+    for (const link of links) {
+      expect(link).toHaveAttribute('href', '/shows/show-1/register');
+    }
+    // No differently named link to the same place slipped in beside them.
+    expect(document.querySelectorAll('a[href="/shows/show-1/register"]')).toHaveLength(3);
   });
 });
 

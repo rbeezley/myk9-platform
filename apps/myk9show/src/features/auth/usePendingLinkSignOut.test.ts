@@ -14,12 +14,14 @@ import { usePendingLinkSignOut } from './usePendingLinkSignOut';
 
 const mockGetSession = vi.fn();
 const mockSignOut = vi.fn();
+const mockReload = vi.fn();
+let mockUser: { id: string } | null = null;
 
 vi.mock('@/lib/supabase', () => ({
   supabase: { auth: { getSession: () => mockGetSession() } },
 }));
 vi.mock('@/hooks/useAuthContext', () => ({
-  useAuthContext: () => ({ signOut: mockSignOut }),
+  useAuthContext: () => ({ user: mockUser, signOut: mockSignOut }),
 }));
 
 const tokenOf = (sessionId: string) => testJwt('u1', 10, '', 'otp', sessionId);
@@ -33,17 +35,32 @@ const start = (minutesAgo = 0) =>
     verifiedAt: Date.now() - minutesAgo * 60_000,
     screen: '/reset-password',
   });
+const realLocation = window.location;
 const tick = (ms = 1_000) => act(() => vi.advanceTimersByTimeAsync(ms));
 
 describe('usePendingLinkSignOut', () => {
   beforeEach(() => {
     vi.useFakeTimers();
     window.localStorage.clear();
+    mockUser = null;
+    mockReload.mockReset();
+    vi.stubGlobal(
+      'location',
+      new Proxy(
+        {},
+        {
+          get: (_target, prop) =>
+            prop === 'reload' ? mockReload : Reflect.get(realLocation, prop),
+        }
+      )
+    );
     mockGetSession.mockReset().mockResolvedValue(sessionOf('s-link'));
     mockSignOut.mockReset().mockResolvedValue(undefined);
   });
   afterEach(() => {
     vi.useRealTimers();
+    vi.unstubAllGlobals();
+    window.history.pushState({}, '', '/');
   });
 
   const expectSignedOutOnce = () => {
@@ -103,6 +120,44 @@ describe('usePendingLinkSignOut', () => {
     mockGetSession.mockResolvedValue(sessionOf('s-link'));
     await tick();
     expectSignedOutOnce();
+  });
+
+  // MYK9-3843: offline, signing out takes half a minute; a reload hides the account at once.
+  it.each([
+    ['the stored sign-in is the run-out one', 's-link'],
+    ['storage cannot be read', undefined],
+  ])('reloads first while the account is shown and %s', async (_when, stored) => {
+    mockUser = { id: 'u1' };
+    if (stored) {
+      window.localStorage.setItem(storageKey, JSON.stringify({ access_token: tokenOf(stored) }));
+    }
+    mockGetSession.mockReturnValue(new Promise(() => {}));
+    start(16);
+    renderHook(usePendingLinkSignOut);
+    await tick(0);
+    expect(mockReload).toHaveBeenCalled();
+    expect(readPendingLink()).not.toBeNull();
+  });
+
+  it('does not reload when the account shown belongs to another sign-in', async () => {
+    mockUser = { id: 'u2' };
+    window.localStorage.setItem(storageKey, JSON.stringify({ access_token: tokenOf('s-later') }));
+    mockGetSession.mockResolvedValue(sessionOf('s-later'));
+    start(16);
+    renderHook(usePendingLinkSignOut);
+    await tick();
+    expect(mockReload).not.toHaveBeenCalled();
+    expect(mockSignOut).not.toHaveBeenCalled();
+  });
+
+  // Signing out would leave the page and throw the newly opened link away.
+  it('stands back while a new link is being verified', async () => {
+    window.history.pushState({}, '', '/auth/callback?token_hash=abc');
+    start(16);
+    renderHook(usePendingLinkSignOut);
+    await tick();
+    expect(mockSignOut).not.toHaveBeenCalled();
+    expect(readPendingLink()).not.toBeNull();
   });
 
   it('does nothing once a password was saved, in this tab or another', async () => {

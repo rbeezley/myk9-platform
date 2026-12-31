@@ -4,7 +4,7 @@ import {
   PASSWORD_TOO_SHORT,
   type AuthFailure,
 } from '@/lib/authErrorCopy';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { Lock, CheckCircle, AlertTriangle, Eye, EyeOff } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
@@ -13,6 +13,9 @@ import {
   setVerifiedPassword,
   type VerifiedLink,
 } from '@/features/auth/verifiedPassword';
+import { useAuthContext } from '@/hooks/useAuthContext';
+import { logger } from '@/services/LoggingService';
+import { ensureError } from '@myk9/core';
 import { FieldError, fieldErrorControlProps, useSubmitFieldErrors } from '@/components/forms';
 import { tokenSessionId } from '@/features/step-up/stepUpToken';
 import { getSignInReturnTo } from './SignInPage.helpers';
@@ -45,8 +48,10 @@ interface ResetPasswordPageProps {
 
 const ResetPasswordPage = ({ newAccount = false }: ResetPasswordPageProps) => {
   const navigate = useNavigate();
+  const { pathname, state } = useLocation();
+  const { signOut } = useAuthContext();
   const [searchParams] = useSearchParams();
-  const link = (useLocation().state ?? {}) as VerifiedLink;
+  const link = (state ?? {}) as VerifiedLink;
   const { verifiedSessionId, verifiedAt } = link;
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -58,6 +63,8 @@ const ResetPasswordPage = ({ newAccount = false }: ResetPasswordPageProps) => {
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   // The verified sign-in's own token; null when this page may not set a password.
   const [token, setToken] = useState<string | null | undefined>(undefined);
+  const [ranOut, setRanOut] = useState(false);
+  const saved = useRef(false);
   const errors: Record<string, string> = {};
   if (password.length < MIN_PASSWORD_LENGTH) errors['new-password'] = PASSWORD_TOO_SHORT;
   else if (!newAccount && password !== confirmPassword)
@@ -65,10 +72,24 @@ const ResetPasswordPage = ({ newAccount = false }: ResetPasswordPageProps) => {
   const { shown, fail } = useSubmitFieldErrors(errors);
 
   useEffect(() => {
-    verifiedToken(verifiedSessionId).then(found =>
-      setToken(isLinkStillOpen({ verifiedAt }) ? found : null)
-    );
+    verifiedToken(verifiedSessionId).then(found => {
+      const open = isLinkStillOpen({ verifiedAt });
+      setToken(open ? found : null);
+      if (!open) setRanOut(true);
+    });
   }, [verifiedSessionId, verifiedAt]);
+
+  // MYK9-3836: time ran out before a password was saved, so the link's sign-in ends too, or
+  // the next person at this computer has the account. Only that sign-in, only on this device.
+  // The reload lands here without link state, which reads "Link Expired".
+  useEffect(() => {
+    if (!ranOut || saved.current) return;
+    verifiedToken(verifiedSessionId)
+      .then(found => (found === null ? undefined : signOut(pathname, { thisDeviceOnly: true })))
+      .catch(error =>
+        logger.error('Sign-out after an expired link failed', 'auth', {}, ensureError(error))
+      );
+  }, [ranOut, verifiedSessionId, signOut, pathname]);
 
   const maskTyped = useCallback(() => {
     setShowPassword(false);
@@ -85,7 +106,10 @@ const ResetPasswordPage = ({ newAccount = false }: ResetPasswordPageProps) => {
   const closeIfExpired = useCallback(() => {
     if (isLinkStillOpen({ verifiedAt })) return false;
     dropTyped();
-    if (!loading) setToken(null);
+    if (!loading) {
+      setToken(null);
+      setRanOut(true);
+    }
     return true;
   }, [verifiedAt, loading, dropTyped]);
 
@@ -180,11 +204,14 @@ const ResetPasswordPage = ({ newAccount = false }: ResetPasswordPageProps) => {
     setLoading(true);
     try {
       // Sat too long, or someone else signed in: a new link, not a password change.
-      if (!isLinkStillOpen(link) || (await verifiedToken(verifiedSessionId)) === null) {
+      const open = isLinkStillOpen(link);
+      if (!open || (await verifiedToken(verifiedSessionId)) === null) {
         setToken(null);
+        if (!open) setRanOut(true);
         return;
       }
       await setVerifiedPassword(token, password);
+      saved.current = true;
       // Another tab may have signed someone else in: never carry her into their account.
       const { data } = await supabase.auth.getSession();
       const stillHers = isLinkSession(data.session?.access_token, verifiedSessionId);
@@ -194,9 +221,11 @@ const ResetPasswordPage = ({ newAccount = false }: ResetPasswordPageProps) => {
         setSuccess(true);
       }
     } catch (err) {
-      // Retrying cannot satisfy this; only a new link can.
-      if ((err as AuthFailure).code === 'reauthentication_needed') setToken(null);
-      else setError(friendlyAuthError(err, 'changePassword'));
+      // The server's own "too long ago": retrying cannot satisfy it, only a new link can.
+      if ((err as AuthFailure).code === 'reauthentication_needed') {
+        setToken(null);
+        setRanOut(true);
+      } else setError(friendlyAuthError(err, 'changePassword'));
     } finally {
       setLoading(false);
     }

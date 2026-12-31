@@ -8,6 +8,7 @@ import ResetPasswordPage from '@/pages/ResetPasswordPage';
 const mockSetPassword = vi.fn();
 const mockGetSession = vi.fn();
 const mockNavigate = vi.fn();
+const mockSignOut = vi.fn();
 
 let emitAuthChange: (event: string, session: { access_token: string } | null) => void;
 
@@ -21,6 +22,10 @@ vi.mock('@/lib/supabase', () => ({
       },
     },
   },
+}));
+
+vi.mock('@/hooks/useAuthContext', () => ({
+  useAuthContext: () => ({ signOut: mockSignOut }),
 }));
 
 vi.mock('@/features/auth/verifiedPassword', async importOriginal => ({
@@ -57,7 +62,15 @@ describe('ResetPasswordPage', () => {
     vi.clearAllMocks();
     mockGetSession.mockResolvedValue(verifiedSession);
     mockSetPassword.mockResolvedValue(undefined);
+    mockSignOut.mockResolvedValue(undefined);
   });
+
+  // MYK9-3836: time running out ends the emailed link's sign-in, on this device only.
+  const expectSignedOut = (path = '/reset-password') =>
+    waitFor(() => {
+      expect(mockSignOut).toHaveBeenCalledTimes(1);
+      expect(mockSignOut).toHaveBeenCalledWith(path, { thisDeviceOnly: true });
+    });
 
   async function fillAndUpdate(password = 'newpassword123') {
     const user = userEvent.setup();
@@ -89,6 +102,20 @@ describe('ResetPasswordPage', () => {
   it('refuses to open for an account the link did not verify', async () => {
     resetPage(linkState('s-other'));
     await expectExpired('Request new reset link');
+    expect(mockSignOut).not.toHaveBeenCalled();
+  });
+
+  it('does not sign out another sign-in when an old link has run out', async () => {
+    mockGetSession.mockResolvedValue(sessionOf(tokenOf('u2')));
+    resetPage(linkState('s-u1', Date.now() - 16 * 60_000));
+    await expectExpired('Request new reset link');
+    expect(mockSignOut).not.toHaveBeenCalled();
+  });
+
+  it('signs out when opened after the window has passed', async () => {
+    resetPage(linkState('s-u1', Date.now() - 16 * 60_000));
+    await expectExpired('Request new reset link');
+    await expectSignedOut();
   });
 
   // Signed out and back in: the old link no longer speaks for the new sign-in.
@@ -104,6 +131,7 @@ describe('ResetPasswordPage', () => {
     await fillAndUpdate();
 
     await expectExpired('Request new reset link');
+    await expectSignedOut();
   });
 
   it('saves with the verified account token and says so', async () => {
@@ -160,6 +188,7 @@ describe('ResetPasswordPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Update Password' }));
 
     await expectExpired('Request new reset link');
+    await expectSignedOut();
     expect(mockSetPassword).not.toHaveBeenCalled();
     clock.mockRestore();
   });
@@ -182,12 +211,24 @@ describe('ResetPasswordPage', () => {
     };
     const passTheWindow = () => act(() => vi.advanceTimersByTimeAsync(15 * 60_000 + 1_000));
 
+    it('stays signed in when the password was saved in time', async () => {
+      resetPage();
+      const user = await typeBoth();
+      await user.click(screen.getByRole('button', { name: 'Update Password' }));
+      await screen.findByText('Password Updated');
+      await passTheWindow();
+
+      expect(screen.getByText('Password Updated')).toBeVisible();
+      expect(mockSignOut).not.toHaveBeenCalled();
+    });
+
     it('closes the form on its own', async () => {
       resetPage();
       await typeBoth();
       await passTheWindow();
 
       await expectExpired('Request new reset link');
+      await expectSignedOut();
     });
 
     // A sleeping computer stops timers, so the eye button checks the clock itself.
@@ -198,6 +239,7 @@ describe('ResetPasswordPage', () => {
       await user.click(screen.getAllByRole('button', { name: 'Show password' })[field]);
 
       await expectExpired('Request new reset link');
+      await expectSignedOut();
     });
 
     // A suspended page runs no timer, so nothing readable may be left on it.
@@ -228,6 +270,7 @@ describe('ResetPasswordPage', () => {
       act(() => setHidden(false));
 
       expect(screen.getByRole('heading', { name: 'Link Expired' })).toBeVisible();
+      await expectSignedOut();
     });
 
     it('empties the fields but lets a save already under way report itself', async () => {
@@ -240,8 +283,11 @@ describe('ResetPasswordPage', () => {
 
       expect(screen.getByLabelText('New password')).toHaveValue('');
       expect(screen.getByLabelText('Confirm password')).toHaveValue('');
+      expect(mockSignOut).not.toHaveBeenCalled();
       await act(async () => finish());
       expect(await screen.findByText('Password Updated')).toBeVisible();
+      await act(() => vi.advanceTimersByTimeAsync(2_000));
+      expect(mockSignOut).not.toHaveBeenCalled();
     });
 
     it('closes the form if that save then fails', async () => {
@@ -257,6 +303,7 @@ describe('ResetPasswordPage', () => {
       await act(() => vi.advanceTimersByTimeAsync(1_000));
 
       await expectExpired('Request new reset link');
+      await expectSignedOut();
     });
   });
 
@@ -310,6 +357,21 @@ describe('ResetPasswordPage', () => {
           <ResetPasswordPage newAccount />
         </MemoryRouter>
       );
+
+    it('signs out back to its own screen when its window has passed', async () => {
+      render(
+        <MemoryRouter
+          initialEntries={[
+            { pathname: '/set-password', state: linkState('s-u1', Date.now() - 16 * 60_000) },
+          ]}
+        >
+          <ResetPasswordPage newAccount />
+        </MemoryRouter>
+      );
+
+      expect(await screen.findByRole('link', { name: 'Email me a link' })).toBeVisible();
+      await expectSignedOut('/set-password');
+    });
 
     it('saves the one password field and goes on to where sign-up was headed', async () => {
       const user = userEvent.setup();

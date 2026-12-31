@@ -67,6 +67,7 @@ TEST_FILES=(
   "$TEST_DIR/myk9_3803_mail_in_spot_test.sql"
   "$TEST_DIR/myk9_3748_waitlisted_not_expected_test.sql"
   "$TEST_DIR/class_actual_times_from_scoring_test.sql"
+  "$TEST_DIR/myk9_3858_late_class_start_push_test.sql"
   "$TEST_DIR/class_lifecycle_absent_parity_test.sql"
   "$TEST_DIR/checkout_confirmation_on_insert_test.sql"
   "$TEST_DIR/club_access_request_approval_test.sql"

@@ -11,6 +11,7 @@ import {
   parseContainmentRetryAfterMs,
 } from './mutation-occ';
 import { TIMEOUT_PRESETS, withHttpStatus, withTimeout } from './mutation-utils';
+import { withQueuedAge } from './mutation-queued-age';
 import type { PendingMutation } from './types';
 
 const POSTGRES_UNIQUE_VIOLATION = '23505';
@@ -107,7 +108,7 @@ export async function executeMutation(
           error,
           status,
         } = await withTimeout(
-          supabase.rpc(mutation.rpc.name, mutation.rpc.args ?? data),
+          withQueuedAge(supabase.rpc(mutation.rpc.name, mutation.rpc.args ?? data), mutation),
           TIMEOUT_PRESETS.standard,
           `${tableName} rpc ${mutation.rpc.name}`,
           signal
@@ -139,7 +140,10 @@ export async function executeMutation(
         error,
         status,
       } = await withTimeout(
-        supabase.from(tableName).insert(withoutRetiredColumns(tableName, data)).select('id'),
+        withQueuedAge(
+          supabase.from(tableName).insert(withoutRetiredColumns(tableName, data)).select('id'),
+          mutation
+        ),
         TIMEOUT_PRESETS.standard,
         `${tableName} insert`,
         signal
@@ -175,9 +179,12 @@ export async function executeMutation(
           error,
           status,
         } = await withTimeout(
-          supabase.rpc(
-            mutation.rpc.name,
-            mutation.rpc.args ?? defaultRpcArgs(mutation, mutation.rpc)
+          withQueuedAge(
+            supabase.rpc(
+              mutation.rpc.name,
+              mutation.rpc.args ?? defaultRpcArgs(mutation, mutation.rpc)
+            ),
+            mutation
           ),
           TIMEOUT_PRESETS.standard,
           `${tableName} rpc ${mutation.rpc.name}`,
@@ -245,7 +252,7 @@ export async function executeMutation(
         error,
         status,
       } = await withTimeout(
-        updateQuery.select('id, version'),
+        withQueuedAge(updateQuery.select('id, version'), mutation),
         TIMEOUT_PRESETS.standard,
         `${tableName} update`,
         signal
@@ -284,7 +291,10 @@ export async function executeMutation(
         error,
         status,
       } = await withTimeout(
-        supabase.from(tableName).delete().eq('id', mutation.rowId).select('id'),
+        withQueuedAge(
+          supabase.from(tableName).delete().eq('id', mutation.rowId).select('id'),
+          mutation
+        ),
         TIMEOUT_PRESETS.standard,
         `${tableName} delete`,
         signal

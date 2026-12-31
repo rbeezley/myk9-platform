@@ -6,6 +6,7 @@ import { STORAGE_KEYS } from '@/constants/storageKeys';
 const navigateMock = vi.hoisted(() => vi.fn());
 const createEntryCheckoutSessionMock = vi.hoisted(() => vi.fn().mockResolvedValue(undefined));
 const removeItemMock = vi.hoisted(() => vi.fn().mockResolvedValue(true));
+const addItemMock = vi.hoisted(() => vi.fn().mockResolvedValue(true));
 const clearCartMock = vi.hoisted(() => vi.fn().mockResolvedValue(true));
 const setErrorMock = vi.hoisted(() => vi.fn());
 const loadActiveCartMock = vi.hoisted(() => vi.fn());
@@ -134,6 +135,7 @@ vi.mock('@/store/cartStore', () => ({
       cart: cartState.cart,
       error: cartState.error,
       removeItem: removeItemMock,
+      addItem: addItemMock,
       clearCart: clearCartMock,
       setError: setErrorMock,
       loadActiveCart: loadActiveCartMock,
@@ -547,7 +549,18 @@ describe('CartPage split checkout wiring', () => {
     checkoutWithWaitlistMock.mockImplementation(async (_id: string, ids: Set<string>) => {
       order.push(ids.size === 0 ? 'file-none' : `file-${[...ids].join(',')}`);
       return ids.has('item-full')
-        ? { confirmed: [], waitlisted: [{ id: 'wait-9', position: 1, className: 'Full Class' }] }
+        ? {
+            confirmed: [],
+            waitlisted: [
+              {
+                id: 'wait-9',
+                position: 1,
+                className: 'Full Class',
+                dog_id: 'dog-1',
+                class_id: 'class-full',
+              },
+            ],
+          }
         : { confirmed: ['class-open'], waitlisted: [] };
     });
     createEntryCheckoutSessionMock.mockImplementation(
@@ -617,6 +630,10 @@ describe('CartPage split checkout wiring', () => {
       expect(setErrorMock).toHaveBeenCalledWith(
         "Good news: a spot opened in Full Class, so your dog's entry is no longer a waitlist request. Payment did not start and nothing was charged. Check the total, then pay again."
       )
+    );
+    // The line is back in the cart for the retry (Codex round 1 on #6284).
+    expect(addItemMock).toHaveBeenCalledWith(
+      expect.objectContaining({ dogId: 'dog-1', classId: 'class-full', entryFeeCents: 2500 })
     );
   });
 

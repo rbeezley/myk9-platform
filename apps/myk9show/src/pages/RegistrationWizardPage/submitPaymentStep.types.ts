@@ -1,6 +1,7 @@
 /** Input types for `submitPaymentStep`, kept apart so that module stays under the line cap. */
 
 import type {
+  CartItemWithDetails,
   CartWithDetails,
   CheckoutResult,
   EnsureCartResult,
@@ -17,7 +18,9 @@ export interface PaymentStepCartDeps {
   getCart: () => CartWithDetails | null;
   checkoutWithWaitlist: (
     exhibitorId: string,
-    waitlistCartItemIds: Set<string>
+    waitlistCartItemIds: Set<string>,
+    /** MYK9-3891: the lines to walk; deferred wait-list lines have already left the cart. */
+    lines?: readonly CartItemWithDetails[]
   ) => Promise<CheckoutResult | null>;
   removeItem: (itemId: string) => Promise<boolean>;
 }

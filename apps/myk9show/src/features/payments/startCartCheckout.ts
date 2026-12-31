@@ -28,6 +28,7 @@ import type {
   CartItemWithDetails,
   CartWithDetails,
   CheckoutResult,
+  NewCartItem,
   WaitlistEntryResult,
 } from '@/store/cartStore';
 import { CheckoutSessionError, createEntryCheckoutSession } from '@/lib/stripe';
@@ -36,13 +37,19 @@ import {
   handlerUnavailableMessage,
   waiverRequiredMessage,
   waitlistRefusedMessage,
+  withSavedWaitlistRequests,
   reportCheckoutFailure,
 } from '@/pages/cartErrorCopy';
 import { writeCartSplitCheckoutSummary } from './cartSplitCheckoutStorage';
 import { splitCartItemsByJudgeDayCapacity } from './cartCapacitySplit';
 import { cartTrialNames, describeBlockedCheckout } from './cartFullReasonCopy';
 import { areAllCartItemsRecovered } from './cartFulfillmentView';
-import { deferredWaitlistRefusal } from './deferredWaitlist';
+import {
+  deferredWaitlistRefusal,
+  savedDeferredItemIds,
+  toNewCartItem,
+  unrestoredLinesSentence,
+} from './deferredWaitlist';
 import type { CartCapacityFacts } from './cartCapacityFromJudgeDays';
 
 export const CAPACITY_UNCONFIRMED_MESSAGE =
@@ -91,6 +98,11 @@ export interface StartCartCheckoutInput {
   ) => Promise<CheckoutResult | null>;
   removeItem: (itemId: string) => Promise<boolean>;
   /**
+   * MYK9-3891: puts a crowded-out line back in the cart when payment does not go ahead and its
+   * wait-list request was not saved, so a retry still has it. Omitted: the line is only named.
+   */
+  addItem?: ((item: NewCartItem) => Promise<boolean>) | undefined;
+  /**
    * MYK9-2685: a "Join waitlist" press. A line the fresh read finds payable stops checkout
    * before anything is filed (`spotOpened`), so a wait-list request never becomes a charge.
    */
@@ -136,6 +148,7 @@ export async function startCartCheckout({
   judgeNameById,
   checkoutWithWaitlist,
   removeItem,
+  addItem,
   nothingPayableExpected = false,
   onWaitlistSaved,
 }: StartCartCheckoutInput): Promise<CartCheckoutOutcome> {
@@ -145,6 +158,26 @@ export async function startCartCheckout({
   const onlyRecoveredItems = areAllCartItemsRecovered(items);
   // Wait-list requests this call saved; a later failure must not hide them.
   let savedWaitlist: WaitlistEntryResult[] = [];
+  // MYK9-3891: crowded-out lines taken out of the cart before Pay, and those whose request saved.
+  let removedDeferred: CartItemWithDetails[] = [];
+  let savedDeferredIds = new Set<string>();
+  /** Puts back every removed line whose request was not saved; a sentence when one could not be. */
+  const restoreUnsavedDeferred = async (): Promise<string | null> => {
+    const unsaved = removedDeferred.filter(item => !savedDeferredIds.has(item.id));
+    removedDeferred = [];
+    const lost: CartItemWithDetails[] = [];
+    for (const item of unsaved) {
+      if (!addItem || !(await addItem(toNewCartItem(item)))) lost.push(item);
+    }
+    return unrestoredLinesSentence(lost);
+  };
+  const failedAfterDeferred = async (message: string, status: number | null = null) => {
+    const lost = await restoreUnsavedDeferred();
+    const full = lost ? `${message} ${lost}` : message;
+    return savedWaitlist.length > 0
+      ? ({ kind: 'failed', message: full, status, savedWaitlist } as const)
+      : failed(full, status);
+  };
 
   try {
     // Re-check capacity at submit rather than trusting a render-time snapshot.
@@ -247,6 +280,21 @@ export async function startCartCheckout({
       );
     }
 
+    // MYK9-3891: a class had room after all, so its request was not filed. Same handling.
+    if (splitResult.spotOpened) {
+      const { itemId, savedItemIds } = splitResult.spotOpened;
+      for (const savedId of savedItemIds) {
+        if (!(await removeItem(savedId))) return failed(WAITLIST_SAVED_REFRESH_FAILED_MESSAGE);
+      }
+      const opened = items.find(item => item.id === itemId);
+      return failed(
+        withSavedWaitlistRequests(
+          describeOpenedSpots([opened?.class?.name ?? '']),
+          splitResult.waitlisted.map(entry => entry.className)
+        )
+      );
+    }
+
     // MYK9-3059: the show's waitlist filled or closed part-way; same handling, server's words.
     if (splitResult.waitlistRefused) {
       const { message, savedItemIds } = splitResult.waitlistRefused;
@@ -270,7 +318,10 @@ export async function startCartCheckout({
     // MYK9-3891: Pay opens a page for exactly the lines left in the cart, so a deferred request
     // leaves it before the page is asked for, and is filed once the page holds the other spots.
     for (const item of deferredItems) {
-      if (!(await removeItem(item.id))) return failed(CART_ERROR.checkoutFailed);
+      if (!(await removeItem(item.id))) {
+        return failedAfterDeferred(CART_ERROR.checkoutFailed);
+      }
+      removedDeferred.push(item);
     }
 
     const splitCheckoutId =
@@ -309,6 +360,7 @@ export async function startCartCheckout({
         deferredItems
       );
       const saved = deferredResult?.waitlisted ?? [];
+      savedDeferredIds = savedDeferredItemIds(deferredItems, saved);
       if (saved.length > 0) {
         savedWaitlist = [...savedWaitlist, ...saved];
         try {
@@ -332,10 +384,7 @@ export async function startCartCheckout({
       ...(deferredItems.length > 0 ? { beforeRedirect: fileDeferredWaitlist } : {}),
     });
     if (redirected === false) {
-      const message = deferred.refusal ?? CART_ERROR.checkoutFailed;
-      return savedWaitlist.length > 0
-        ? { kind: 'failed', message, status: null, savedWaitlist }
-        : failed(message);
+      return failedAfterDeferred(deferred.refusal ?? CART_ERROR.checkoutFailed);
     }
     return { kind: 'redirecting' };
   } catch (err) {
@@ -343,9 +392,6 @@ export async function startCartCheckout({
     // failures they can act on (fees were re-priced, review and retry) from
     // ones they cannot (the club has no payout account).
     const status = err instanceof CheckoutSessionError ? err.status : null;
-    const message = reportCheckoutFailure(err, cart.id);
-    return savedWaitlist.length > 0
-      ? { kind: 'failed', message, status, savedWaitlist }
-      : failed(message, status);
+    return failedAfterDeferred(reportCheckoutFailure(err, cart.id), status);
   }
 }

@@ -208,6 +208,38 @@ describe('startWizardCardCheckout', () => {
     expect(createEntryCheckoutSessionMock).not.toHaveBeenCalled();
   });
 
+  // MYK9-3891, Codex round 1 on #6284: two dogs, one spot. The review step pays for the dog
+  // chosen first; the server may hand the cart back in another order, and checkout follows the
+  // chosen order, so the same dog is paid for and the other is the wait-list request.
+  it('splits in the order the dogs were chosen, not the order the cart came back in', async () => {
+    const cart = cartFor('show-1');
+    const first = { ...cart.items[0], id: 'item-a', dog_id: 'dog-a' } as CartItemWithDetails;
+    const second = { ...cart.items[0], id: 'item-b', dog_id: 'dog-b' } as CartItemWithDetails;
+    fetchCartCapacityMock.mockResolvedValue({
+      judgeDays: [],
+      classSpots: [{ classId: 'class-1', availableSpots: 1 }],
+      waitlistClassIds: ['class-1'],
+    });
+    createEntryCheckoutSessionMock.mockResolvedValue(false);
+
+    await startWizardCardCheckout({
+      showId: 'show-1',
+      exhibitorProfileId: 'profile-1',
+      getCart: () => ({ ...cart, items: [second, first] }),
+      filled: [
+        { dogId: 'dog-a', classId: 'class-1' },
+        { dogId: 'dog-b', classId: 'class-1' },
+      ],
+      checkoutWithWaitlist: vi.fn().mockResolvedValue({ confirmed: ['class-1'], waitlisted: [] }),
+      removeItem: vi.fn().mockResolvedValue(true),
+    });
+
+    expect(createEntryCheckoutSessionMock).toHaveBeenCalledWith(
+      'cart-1',
+      expect.objectContaining({ expectedItemIds: ['item-a'] })
+    );
+  });
+
   // MYK9-2340, Codex round 1 on #4972: each add settles on the server's lines,
   // so a line another window added reaches the store. Stripe opens only for the
   // lines the wizard filled; anything else is reviewed on /cart (409).

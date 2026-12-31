@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { CartItemWithDetails, CheckoutResult } from '@/store/cartStore';
+import type { CartItemWithDetails, CheckoutResult, WaitlistEntryResult } from '@/store/cartStore';
 
 const createEntryCheckoutSessionMock = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/stripe', async importOriginal => ({
@@ -34,6 +34,7 @@ const pepper = line('pepper', 'Pepper');
 function run(filed: (ids: Set<string>) => CheckoutResult | null, takesWaitlist = true) {
   const checkoutWithWaitlist = vi.fn(async (_exhibitor: string, ids: Set<string>) => filed(ids));
   const removeItem = vi.fn(async () => true);
+  const addItem = vi.fn(async () => true);
   const onWaitlistSaved = vi.fn();
   const outcome = startCartCheckout({
     cart: { id: 'cart-1', show_id: 'show-1', show: undefined },
@@ -48,9 +49,10 @@ function run(filed: (ids: Set<string>) => CheckoutResult | null, takesWaitlist =
     }),
     checkoutWithWaitlist,
     removeItem,
+    addItem,
     onWaitlistSaved,
   });
-  return { outcome, checkoutWithWaitlist, removeItem, onWaitlistSaved };
+  return { outcome, checkoutWithWaitlist, removeItem, addItem, onWaitlistSaved };
 }
 
 describe('two dogs, one spot, card (MYK9-3891)', () => {
@@ -63,7 +65,13 @@ describe('two dogs, one spot, card (MYK9-3891)', () => {
   });
 
   it('pays for the first dog and files the second as a wait-list request after the hold', async () => {
-    const saved = { id: 'w1', position: 1, className: 'Exterior Excellent' };
+    const saved = {
+      id: 'w1',
+      position: 1,
+      className: 'Exterior Excellent',
+      dog_id: 'dog-pepper',
+      class_id: 'exterior-excellent',
+    } as WaitlistEntryResult;
     const { outcome, checkoutWithWaitlist, removeItem, onWaitlistSaved } = run(ids =>
       ids.has('pepper')
         ? { confirmed: [], waitlisted: [saved] }
@@ -87,6 +95,66 @@ describe('two dogs, one spot, card (MYK9-3891)', () => {
       checkoutWithWaitlist.mock.invocationCallOrder[1]
     );
     expect(onWaitlistSaved).toHaveBeenCalledWith([saved]);
+  });
+
+  // Codex round 1 on #6284: an adapter that drops the lines answers "nothing refused, nothing
+  // saved". Pepper is never paid around: no redirect, and Pepper goes back in the cart.
+  it('does not go to Stripe when the request comes back unsaved, and puts the line back', async () => {
+    const { outcome, addItem } = run(ids =>
+      ids.has('pepper')
+        ? { confirmed: [], waitlisted: [] }
+        : { confirmed: ['exterior-excellent'], waitlisted: [] }
+    );
+
+    await expect(outcome).resolves.toMatchObject({
+      kind: 'failed',
+      message: expect.stringContaining("Pepper's waitlist request for Exterior Excellent"),
+    });
+    expect(addItem).toHaveBeenCalledWith(
+      expect.objectContaining({ dogId: 'dog-pepper', classId: 'exterior-excellent' })
+    );
+  });
+
+  it('puts the line back when the payment page cannot be opened', async () => {
+    createEntryCheckoutSessionMock.mockRejectedValue(new Error('network'));
+    const { outcome, addItem, checkoutWithWaitlist } = run(() => ({
+      confirmed: ['exterior-excellent'],
+      waitlisted: [],
+    }));
+
+    await expect(outcome).resolves.toMatchObject({ kind: 'failed' });
+    expect(checkoutWithWaitlist).toHaveBeenCalledTimes(1);
+    expect(addItem).toHaveBeenCalledWith(expect.objectContaining({ dogId: 'dog-pepper' }));
+  });
+
+  // Codex round 1 on #6284: a class full at the read can open before its request is filed.
+  it('stops when a class opens while its wait-list request is filed before Pay', async () => {
+    createEntryCheckoutSessionMock.mockClear();
+    const checkoutWithWaitlist = vi.fn(async () => ({
+      confirmed: [],
+      waitlisted: [],
+      spotOpened: { itemId: 'pepper', savedItemIds: [] },
+    }));
+    const outcome = await startCartCheckout({
+      cart: { id: 'cart-1', show_id: 'show-1', show: undefined },
+      items: [pepper],
+      exhibitorProfileId: 'exhibitor-1',
+      readCapacity: async () => ({
+        judgeDays: [],
+        classSpots: [{ classId: 'exterior-excellent', availableSpots: 0 }],
+        showSpots: null,
+        trialSpots: [],
+        waitlistClassIds: ['exterior-excellent'],
+      }),
+      checkoutWithWaitlist,
+      removeItem: vi.fn(async () => true),
+    });
+
+    expect(outcome).toMatchObject({
+      kind: 'failed',
+      message: expect.stringContaining('Good news: a spot opened in Exterior Excellent'),
+    });
+    expect(createEntryCheckoutSessionMock).not.toHaveBeenCalled();
   });
 
   it('does not go to Stripe when the server will not take the request, and says why', async () => {

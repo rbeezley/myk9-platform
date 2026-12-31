@@ -189,20 +189,54 @@ describe('EntryAgreementSection', () => {
 
 // MYK9-3844: the tick is saved as the secretary's confirmation of the signed form, so it is
 // never made for them.
-describe('EntryAgreementSection on-behalf (MYK9-3844)', () => {
-  it('leaves the box unticked until the secretary ticks it', () => {
+describe('EntryAgreementSection never ticks by itself (MYK9-3844)', () => {
+  const loaded = {
+    data: { organization: 'AKC', agreement_text: 'I certify...' },
+    isLoading: false,
+    isFetching: false,
+    isError: false,
+    isSuccess: true,
+    isPlaceholderData: false,
+    refetch: vi.fn(),
+  };
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockHook.mockReturnValue(loaded);
+  });
+
+  it.each([
+    ['a secretary keying a paper form', true],
+    ['an exhibitor', false],
+  ])('records nothing for %s until the box is ticked', (_who, isOnBehalf) => {
+    const onAgree = vi.fn();
+    render(<EntryAgreementSection {...baseProps} onAgree={onAgree} isOnBehalf={isOnBehalf} />);
+    expect(screen.getByRole('checkbox')).not.toBeChecked();
+    expect(onAgree).not.toHaveBeenCalled();
+  });
+
+  it('records nothing while the agreement is loading, or when it arrives', () => {
     mockHook.mockReturnValue({
-      data: { organization: 'AKC', agreement_text: 'I certify...' },
-      isLoading: false,
-      isFetching: false,
-      isError: false,
-      isSuccess: true,
-      isPlaceholderData: false,
-      refetch: vi.fn(),
+      ...loaded,
+      data: undefined,
+      isLoading: true,
+      isFetching: true,
+      isSuccess: false,
     });
     const onAgree = vi.fn();
-    render(<EntryAgreementSection {...baseProps} onAgree={onAgree} isOnBehalf />);
-    expect(screen.getByRole('checkbox')).not.toBeChecked();
+    const { rerender } = render(
+      <EntryAgreementSection {...baseProps} onAgree={onAgree} isOnBehalf />
+    );
+    mockHook.mockReturnValue(loaded);
+    rerender(<EntryAgreementSection {...baseProps} onAgree={onAgree} isOnBehalf />);
+    expect(onAgree).not.toHaveBeenCalled();
+  });
+
+  it('does not tick again after the box is unticked', () => {
+    const onAgree = vi.fn();
+    const { rerender } = render(
+      <EntryAgreementSection {...baseProps} agreed onAgree={onAgree} isOnBehalf />
+    );
+    rerender(<EntryAgreementSection {...baseProps} agreed={false} onAgree={onAgree} isOnBehalf />);
     expect(onAgree).not.toHaveBeenCalled();
   });
 });

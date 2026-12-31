@@ -104,6 +104,12 @@ registerRoute(
 // Activate the new SW immediately when the page asks (prompt-then-skip-waiting pattern).
 installSkipWaitingHandler(self);
 
+// A first visit loads before any worker exists, so that page is served by none until it reloads: a
+// screen it had not opened yet failed with no signal although its file was already on the device
+// (MYK9-3852). Claiming on activation puts the open page under the worker as soon as the download
+// ends. An update still waits for "Update the app": claiming never makes a new worker activate.
+self.addEventListener('activate', event => event.waitUntil(self.clients.claim()));
+
 // Handle push notifications when app is in background
 self.addEventListener('push', (event: PushEvent) => {
   if (!event.data) return;

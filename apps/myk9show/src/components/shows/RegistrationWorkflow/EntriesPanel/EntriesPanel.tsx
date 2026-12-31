@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ChevronDown, ClipboardList } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -19,6 +19,7 @@ import {
 import { EntriesPanelLines } from './EntriesPanel.lines';
 import { useRemoveLineConfirm } from './EntriesPanel.removeConfirm';
 import { EntriesPanelTotals } from './EntriesPanel.totals';
+import { useUnpinWhenTooTall } from './useUnpinWhenTooTall';
 
 /** CSS variable the shell pads the content with so the bar covers nothing. */
 
@@ -156,7 +157,14 @@ export const EntriesPanel: React.FC<EntriesPanelProps> = ({
   const { requestRemove, dialog: removeConfirmDialog } = useRemoveLineConfirm(groups, onRemoveLine);
   // The shell is the scrollport; it pads its scroll-padding-bottom by this bar (MYK9-1138).
   const { setBarHeight } = useRegistrationShellChrome();
-  const actionBarRef = useRegisterActionBar<HTMLDivElement>({ onHeightChange: setBarHeight });
+  // An unpinned bar covers nothing, so the shell must not pad for it (MYK9-3885).
+  const [footerRef, unpinned] = useUnpinWhenTooTall();
+  const actionBarRef = useRegisterActionBar<HTMLDivElement>({
+    onHeightChange: height => setBarHeight(unpinned ? 0 : height),
+  });
+  useEffect(() => {
+    if (unpinned) setBarHeight(0);
+  }, [unpinned, setBarHeight]);
   const showRemove = isPayment && !!onRemoveLine;
 
   const lines = (
@@ -227,7 +235,10 @@ export const EntriesPanel: React.FC<EntriesPanelProps> = ({
         ref={actionBarRef}
         data-testid="entries-panel-bar"
         aria-label="Your entry"
-        className="sticky bottom-0 z-40 border-t border-border bg-card/95 backdrop-blur lg:hidden"
+        className={cn(
+          'z-40 border-t border-border bg-card/95 backdrop-blur lg:hidden',
+          !unpinned && 'sticky bottom-0'
+        )}
       >
         {detailsOpen && (
           <div
@@ -245,52 +256,54 @@ export const EntriesPanel: React.FC<EntriesPanelProps> = ({
             {totalsBlock}
           </div>
         )}
-        {/* No vertical padding on a phone: the 44px Details button already sets
+        <div ref={footerRef}>
+          {/* No vertical padding on a phone: the 44px Details button already sets
             the row height, and every pixel here is taken from the step (MYK9-622). */}
-        <div className="flex min-h-11 flex-wrap items-center gap-x-2 px-4 sm:py-1.5">
-          <ClipboardList className="h-4 w-4 shrink-0 text-muted-foreground" />
-          <span
-            data-testid="entries-panel-total"
-            className="min-w-0 flex-1 basis-36 text-sm font-medium"
-          >
-            <span className={cn('break-words', isPayment && 'block')}>
-              {classCount} {isPayment ? '' : 'new '}class{classCount === 1 ? '' : 'es'} ·{' '}
-              <span className="tabular-nums">{headline}</span>
-            </span>
-            {/* Before payment it finishes the sentence; on payment it gets its own line,
+          <div className="flex min-h-11 flex-wrap items-center gap-x-2 px-4 sm:py-1.5">
+            <ClipboardList className="h-4 w-4 shrink-0 text-muted-foreground" />
+            <span
+              data-testid="entries-panel-total"
+              className="min-w-0 flex-1 basis-36 text-sm font-medium"
+            >
+              <span className={cn('break-words', isPayment && 'block')}>
+                {classCount} {isPayment ? '' : 'new '}class{classCount === 1 ? '' : 'es'} ·{' '}
+                <span className="tabular-nums">{headline}</span>
+              </span>
+              {/* Before payment it finishes the sentence; on payment it gets its own line,
                 so a narrow phone can never clip the label beside Details. */}
-            {amountNote && (
-              <>
-                {' '}
-                <span
-                  data-testid="entries-panel-amount-note"
-                  className={cn(
-                    'break-words text-xs font-normal text-muted-foreground',
-                    isPayment ? 'block' : 'lowercase'
-                  )}
-                >
-                  {amountNote}
-                </span>
-              </>
-            )}
-          </span>
-          <Button
-            type="button"
-            variant="ghost"
-            size="touch"
-            data-testid="entries-panel-details"
-            aria-expanded={detailsOpen}
-            aria-controls="entries-panel-details-list"
-            onClick={() => setDetailsOpen(!detailsOpen)}
-            className="ml-auto gap-1 px-2 text-sm"
-          >
-            {detailsLabel(isPayment)}
-            <ChevronDown
-              className={cn('h-4 w-4 transition-transform', detailsOpen && 'rotate-180')}
-            />
-          </Button>
+              {amountNote && (
+                <>
+                  {' '}
+                  <span
+                    data-testid="entries-panel-amount-note"
+                    className={cn(
+                      'break-words text-xs font-normal text-muted-foreground',
+                      isPayment ? 'block' : 'lowercase'
+                    )}
+                  >
+                    {amountNote}
+                  </span>
+                </>
+              )}
+            </span>
+            <Button
+              type="button"
+              variant="ghost"
+              size="touch"
+              data-testid="entries-panel-details"
+              aria-expanded={detailsOpen}
+              aria-controls="entries-panel-details-list"
+              onClick={() => setDetailsOpen(!detailsOpen)}
+              className="ml-auto h-auto max-w-full gap-1 whitespace-normal px-2 text-sm"
+            >
+              {detailsLabel(isPayment)}
+              <ChevronDown
+                className={cn('h-4 w-4 transition-transform', detailsOpen && 'rotate-180')}
+              />
+            </Button>
+          </div>
+          {navigation && <div className="px-4 pb-3 max-[359px]:px-2">{navigation}</div>}
         </div>
-        {navigation && <div className="px-4 pb-3 max-[359px]:px-2">{navigation}</div>}
       </div>
 
       {/* Once per panel: the line list above is rendered twice (aside + bar). */}

@@ -112,15 +112,20 @@ describe('useMyShowResults (MYK9-1026)', () => {
   });
 
   it('re-reads when a class is released or unreleased (classes table changes)', async () => {
-    getUserEntries.mockResolvedValue({ data: [], error: null, source: 'confirmed' });
+    getUserEntries.mockResolvedValue({
+      data: [{ id: 'e1', show_id: 'show-1', class_id: 'c1' }],
+      error: null,
+      source: 'confirmed',
+    });
 
-    renderHook(() => useMyShowResults('show-1'), { wrapper });
-    await waitFor(() => expect(getUserEntries).toHaveBeenCalledTimes(1));
+    const { result } = renderHook(() => useMyShowResults('show-1'), { wrapper });
+    await waitFor(() => expect(result.current.size).toBe(1));
 
     const onClassesChange = (classesSubscribe.mock.calls[0] as unknown[] | undefined)?.[0] as
-      (() => void) | undefined;
+      ((rows: unknown[]) => void) | undefined;
     expect(onClassesChange).toBeTypeOf('function');
-    onClassesChange?.();
+    onClassesChange?.([{ id: 'c1' }]);
+    onClassesChange?.([{ id: 'c1', resultsReleasedAt: '2030-01-01T00:00:00Z' }]);
 
     await waitFor(() => expect(getUserEntries).toHaveBeenCalledTimes(2));
   });

@@ -67,6 +67,7 @@ beforeEach(() => {
     canManageShow: true,
     judges: [{ judgeId: 'j-1', judgeName: 'Pat Donovan', assignedClasses: [{}, {}, {}] }],
     managerEntryCount: 12,
+    managerShowTotals: { entries: 12, dogs: 7, people: 5 },
   };
   harness.wifi = {
     data: { venueWifiNetwork: 'ExpoGuest', venueWifiPassword: 'dogs1234' },
@@ -171,7 +172,7 @@ describe('ShowAboutPage (MYK9-1683)', () => {
       'mailto:laura@example.test'
     );
     const entries = screen.getByRole('region', { name: 'Entries and fees' });
-    expect(within(entries).getByText(/12 entries/)).toBeInTheDocument();
+    expect(within(entries).getByText('12 entries · 7 dogs · 5 people')).toBeInTheDocument();
     expect(within(entries).getByText('Entry fee $25.00 · Day of show $30.00')).toBeInTheDocument();
     expect(within(entries).getByRole('list', { name: 'Payment methods' })).toHaveTextContent(
       'Cash'

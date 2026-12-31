@@ -43,7 +43,7 @@ function detailsAnchorFromHash(hash: string): string | null {
  * shortcut.
  */
 export default function ShowAboutPage() {
-  const { show, trials, classes, canManageShow, judges, managerEntryCount } =
+  const { show, trials, classes, canManageShow, judges, managerEntryCount, managerShowTotals } =
     useShowManagementOutlet();
   const { hash, navigationKey } = useDetailsAnchorNavigation();
   const anchor = detailsAnchorFromHash(hash);
@@ -113,7 +113,7 @@ export default function ShowAboutPage() {
             <ShowAboutClasses trials={trials} classes={classes} />
           </div>
           <div className={DETAILS_PANEL}>
-            <ShowAboutEntries show={show} entryCount={managerEntryCount ?? null} />
+            <ShowAboutEntries show={show} totals={managerShowTotals ?? null} />
             <ShowAboutWithdrawal showId={show.id} />
           </div>
         </div>

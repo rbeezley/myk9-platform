@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo } from 'react';
+import { countShowTotals } from '@/features/_shared/showTotals';
 import { useParams, useNavigate, useSearchParams, useMatch, useLocation } from 'react-router-dom';
 import { readEntryDogId, withEntryDogContext } from '@/features/registration/entryDogContext';
 import { ManagerEntryHandoff } from './ShowDetailsPage.entryHandoff';
@@ -192,6 +193,8 @@ const ShowDetailsPage: React.FC = () => {
     [canManageShow, secretaryEntries, showEntries]
   );
   const catalogEntryCount = countCatalogEntries(effectiveShowEntries);
+  // MYK9-3866: from the staff read, so an exhibitor's own-entries list is never totalled.
+  const showTotals = useMemo(() => countShowTotals(secretaryEntries ?? []), [secretaryEntries]);
   const canonicalShowHref = actualCurrentShow?.id ? `/shows/${actualCurrentShow.id}` : '';
   const activeManagementSection = managementSectionMatch?.params.section;
   const isManagementSection = Boolean(
@@ -648,6 +651,7 @@ const ShowDetailsPage: React.FC = () => {
             show={actualCurrentShow}
             showId={showId}
             catalogEntryCount={catalogEntryCount}
+            showTotals={showTotals}
             canonicalShowHref={canonicalShowHref}
             activeManagementSection={activeManagementSection}
             tabs={tabsProps}

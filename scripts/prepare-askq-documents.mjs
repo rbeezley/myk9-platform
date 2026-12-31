@@ -26,6 +26,12 @@ const guides = [
     'Club admins and treasurers',
     'club-admin-guide.md',
   ],
+  [
+    'no-internet-guide',
+    'No Internet at Your Show',
+    'Secretaries, judges, stewards and exhibitors',
+    'no-internet-guide.md',
+  ],
 ];
 
 const rulebooks = [

@@ -110,6 +110,12 @@ describe('guide UI strings (fixture)', () => {
     expect(guideRole('docs/user-guides/exhibitor-guide.md')).toBe('exhibitor');
     expect(guideRole('docs/user-guides/club-admin-guide.md')).toBe('club-admin');
     expect(guideRole('docs/user-guides/other.md')).toBeUndefined();
+    expect(guideRole('docs/user-guides/no-internet-guide.md')).toEqual([
+      'secretary',
+      'exhibitor',
+      'judge',
+    ]);
+    expect(renderedCorpus(json, ['secretary', 'exhibitor'])).toBe('show desk\nmy dogs');
     writeFileSync(join(dir, 'guides', 'exhibitor-guide.md'), 'Open **Show Desk**.\n');
     const forRole = (file: string) => {
       const role = guideRole(file);

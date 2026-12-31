@@ -142,7 +142,9 @@ const lineAt = (block: Block, offset: number): number => {
 };
 
 /** The role whose screens confirm a guide's quotes: a page another role walked proves nothing about it. */
-export function guideRole(guideFile: string): string | undefined {
+export function guideRole(guideFile: string): string | string[] | undefined {
+  // Written for everyone at the show, so any of their screens confirms a quote.
+  if (/no-internet-guide\.md$/.test(guideFile)) return ['secretary', 'exhibitor', 'judge'];
   if (/secretary-guide\.md$/.test(guideFile)) return 'secretary';
   if (/exhibitor-guide\.md$/.test(guideFile)) return 'exhibitor';
   if (/club-admin-guide\.md$/.test(guideFile)) return 'club-admin';
@@ -152,13 +154,14 @@ export function guideRole(guideFile: string): string | undefined {
 
 /**
  * The normalized lines of the rendered-text record, one per line (empty when there is none).
- * With `role`, only that role's screens count.
+ * With `role`, only that role's (or those roles') screens count.
  */
-export function renderedCorpus(json: string, role?: string): string {
+export function renderedCorpus(json: string, role?: string | string[]): string {
+  const roles = role === undefined ? undefined : [role].flat();
   const record = JSON.parse(json) as { screens?: { role?: string; lines?: string[] }[] };
   const lines: string[] = [];
   for (const screen of record.screens ?? []) {
-    if (role !== undefined && screen.role !== role) continue;
+    if (roles !== undefined && !roles.includes(screen.role ?? '')) continue;
     for (const line of screen.lines ?? []) {
       const n = normalize(line);
       if (n) lines.push(n);

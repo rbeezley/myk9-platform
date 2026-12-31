@@ -123,6 +123,7 @@ describe('role scoping', () => {
     expect(scopeGuidesToRole(ASKQ_GUIDES, false).map(guide => guide.id)).toEqual([
       'exhibitor-guide',
       'judge-steward-quickstart',
+      'no-internet-guide',
     ]);
   });
 });
@@ -146,7 +147,7 @@ const guideIdsFor = async (rows: unknown, error: { message: string } | null = nu
     await callerHoldsStaffRole(clientReturning(rows, error), 'user-1')
   ).map(guide => guide.id);
 const ALL_IDS = ASKQ_GUIDES.map(guide => guide.id);
-const PUBLIC_IDS = ['exhibitor-guide', 'judge-steward-quickstart'];
+const PUBLIC_IDS = ['exhibitor-guide', 'judge-steward-quickstart', 'no-internet-guide'];
 
 describe('guide scope from the caller roles (any staff role anywhere)', () => {
   it('gives a show-scoped secretary every guide', async () => {

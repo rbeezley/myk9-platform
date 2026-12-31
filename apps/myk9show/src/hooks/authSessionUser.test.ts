@@ -180,7 +180,9 @@ describe('readPersistedAuthUser and a run-out link sign-in', () => {
       verifiedAt: Date.now() - minutesAgo * 60_000,
       screen: '/reset-password',
     });
-  afterEach(() => clearPendingLink());
+  afterEach(() => {
+    clearPendingLink();
+  });
 
   // A live answer from auth-js must not show it either, while sign-out is still running.
   it('is nobody for a live session once the link has run out', () => {

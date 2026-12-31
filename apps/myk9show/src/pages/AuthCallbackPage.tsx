@@ -1,7 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { tokenSessionId } from '@/features/step-up/stepUpToken';
-import { readPendingLink, startPendingLink } from '@/features/auth/pendingLinkSignIn';
-import { isLinkStillOpen } from '@/features/auth/verifiedPassword';
+import {
+  markLinkFailed,
+  markLinkVerifying,
+  startPendingLink,
+} from '@/features/auth/pendingLinkSignIn';
 import { useNavigate, useSearchParams, Link } from 'react-router-dom';
 import { AlertTriangle } from 'lucide-react';
 import { Skeleton } from '@/components/common/SkeletonLoaders';
@@ -64,18 +67,16 @@ const AuthCallbackPage = () => {
   useEffect(() => {
     if (!params) return;
 
+    const linkRefused = () => {
+      markLinkFailed();
+      setError(EXPIRED_LINK_MESSAGE);
+    };
+    markLinkVerifying();
     supabase.auth
       .verifyOtp({ token_hash: params.tokenHash, type: params.type })
       .then(({ data, error: verifyError }) => {
         if (verifyError) {
-          // MYK9-3848: an earlier link that ran out unused is still to be signed out, and
-          // the sign-out waits while this route is showing. Go to its screen, which says so.
-          const earlier = readPendingLink();
-          if (earlier && !isLinkStillOpen(earlier)) {
-            navigate(earlier.screen, { replace: true });
-            return;
-          }
-          setError(EXPIRED_LINK_MESSAGE);
+          linkRefused();
           return;
         }
         // `invite` belongs with `recovery`, not with the general case: an
@@ -102,7 +103,8 @@ const AuthCallbackPage = () => {
         } else {
           navigate(redirectTarget, { replace: true });
         }
-      });
+      })
+      .catch(linkRefused);
   }, [params, navigate, redirectTarget, setPasswordPath]);
 
   // Handle OAuth redirect (no OTP params — session is picked up by onAuthStateChange)

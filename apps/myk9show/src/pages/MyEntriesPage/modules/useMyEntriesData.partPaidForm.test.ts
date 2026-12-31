@@ -2,6 +2,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderHook, waitFor } from '@testing-library/react';
 import { useMyEntriesData } from './useMyEntriesData';
 import { buildFinishPaymentHref } from '@/features/payments/finishPaymentHref';
+import { dogLineClassWord } from './dogLineWords';
+import { groupEntriesByShow } from './groupEntriesByShow';
+import { deriveDogChip } from './myShowDogState';
+import { settledOrderFacts } from './settledMoneyWord';
 import { deriveShowMoneyState } from './showMoneyState';
 import { describeOrderReceiptMoney } from './orderReceiptMoney';
 import { getOrderPayAtShowPrompt } from './myEntryOrderBalance';
@@ -356,6 +360,31 @@ describe('a dog the viewer only handles, on someone else’s form (MYK9-3865)', 
     });
     expect(show).toMatchObject({ kind: 'settled', amountCents: 0, paymentHref: null });
     expect(describeOrderReceiptMoney(entries[0])).toBe('Nothing due now');
+  });
+
+  it('says "Payment needed" for an offer only to the person who has to pay it', async () => {
+    const offer = { entry_status: 'pending-payment' };
+    const words = async (built: Record<string, unknown>) => {
+      const { entries } = await load([built]);
+      const dog = groupEntriesByShow(entries)[0].dogs[0];
+      const ctx = { isPastShow: false, isShowCancelled: false };
+      return [
+        ...settledOrderFacts(entries),
+        deriveDogChip(dog, ctx).label,
+        dogLineClassWord(dog.classes[0]),
+      ];
+    };
+
+    expect(await words(handled('cooper', offer))).toEqual([
+      'Nothing due now',
+      'Waitlist',
+      'waitlisted',
+    ]);
+    expect(await words(row('mine', offer))).toEqual([
+      'Payment needed',
+      'Payment needed',
+      'payment needed',
+    ]);
   });
 
   it('follows a move-up of that dog', async () => {

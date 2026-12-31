@@ -15,6 +15,7 @@ import { withResolvedMoneyRoots } from '@/features/financial/moneyRoot';
 import { PaymentStatus } from '@/types/show-registration-types';
 import type { EntryClass, MyEntry } from './my-entries-types';
 import { isLiveByLifecycle } from './myShowLifecycle';
+import { hasOpenWaitlistOffer } from './ownEntryVisibility';
 
 /** Row statuses that mean the club received this row's money. */
 const PAID_EVIDENCE: ReadonlySet<PaymentStatus> = new Set([
@@ -97,8 +98,7 @@ export function unpaidWaitlistedIds(orders: readonly MyEntry[]): Set<string> {
 }
 
 /**
- * - `payment-needed`: an open waitlist offer, unpaid whatever the balances say (MYK9-2816), unless
- *   it is someone else's to pay (`FormDueShare.owedByOther`).
+ * - `payment-needed`: an open waitlist offer, unpaid whatever the balances say (MYK9-2816).
  * - `paid`: every class has payment evidence or a waived fee, and at least one was paid.
  * - `paid-and-waitlisted`: the classes that hold a place are paid; others wait, owing nothing.
  * - `waitlisted`: classes wait on the waitlist and nothing was paid.
@@ -118,10 +118,7 @@ export type SettledMoneyWord =
  * and owes nothing until it is accepted.
  */
 export function deriveSettledMoneyWord(orders: MyEntry[]): SettledMoneyWord {
-  const offerToPay = orders.some(order =>
-    order.classes.some(cls => cls.isOpenWaitlistOffer && !cls.formDue?.owedByOther)
-  );
-  if (offerToPay) return 'payment-needed';
+  if (hasOpenWaitlistOffer(orders)) return 'payment-needed';
   const classes = resolveMoneyEvidenceClasses(orders);
   const live = classes.filter(cls => cls.deletedAt == null && isLiveByLifecycle(cls));
   const pool = live.length > 0 ? live : classes;

@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor, act } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import AuthCallbackPage from '@/pages/AuthCallbackPage';
-import { readPendingLink } from '@/features/auth/pendingLinkSignIn';
+import { readPendingLink, isVerifyingLink } from '@/features/auth/pendingLinkSignIn';
 
 const mockVerifyOtp = vi.fn();
 const mockGetSession = vi.fn();
@@ -60,6 +60,17 @@ describe('AuthCallbackPage', () => {
       await waitFor(() => expect(mockNavigate).toHaveBeenCalled());
       expect(readPendingLink()?.screen).toBe(screenPath);
       expect(readPendingLink()?.sessionId).toBe(screenPath && 's-u1');
+    });
+
+    // MYK9-3848: the run-out sign-out waits only until this verification has an answer.
+    it.each([
+      ['refuses', () => mockVerifyOtp.mockResolvedValue({ data: {}, error: { message: 'no' } })],
+      ['cannot be reached', () => mockVerifyOtp.mockRejectedValue(new Error('offline'))],
+    ])('says verification is over when the server %s', async (_what, answer) => {
+      answer();
+      renderWithRouter('?token_hash=abc&type=recovery');
+      expect(await screen.findByText(/link may have expired/i)).toBeInTheDocument();
+      expect(isVerifyingLink()).toBe(false);
     });
 
     it('shows loading state during verification', () => {

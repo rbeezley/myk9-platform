@@ -5,8 +5,8 @@ import { supabase } from '@/lib/supabase';
 import { logger } from '@/services/LoggingService';
 import { readPersistedAccessToken } from '@/services/database/persistedAuthUserId';
 import { tokenSessionId } from '@/features/step-up/stepUpToken';
-import { clearPendingLink, readPendingLink } from './pendingLinkSignIn';
-import { isLinkStillOpen } from './verifiedPassword';
+import { clearPendingLink, isVerifyingLink, readPendingLink } from './pendingLinkSignIn';
+import { isLinkStillOpen, SAVE_TIMEOUT_MS } from './verifiedPassword';
 
 const CHECK_MS = 1000;
 
@@ -27,18 +27,27 @@ async function holdsSession(sessionId: string) {
 export function usePendingLinkSignOut() {
   const { signOut } = useAuthContext();
   const busy = useRef(false);
+  const loadedAt = useRef(Date.now());
 
   useEffect(() => {
     const check = async () => {
       const record = readPendingLink();
       if (busy.current || !record || isLinkStillOpen(record)) return;
       if (record.savingUntil !== undefined && Date.now() < record.savingUntil) return;
+      // MYK9-3848: a new link is verified on the callback and replaces this one, so wait for
+      // its answer (bounded from the app's load). Signing out there reloads the same link,
+      // which keeps what it offers next.
+      const onCallback = window.location.pathname === '/auth/callback';
+      const waited = Math.abs(Date.now() - loadedAt.current);
+      if (onCallback && isVerifyingLink() && waited < SAVE_TIMEOUT_MS) return;
+      const returnTo = onCallback
+        ? window.location.pathname + window.location.search
+        : record.screen;
       busy.current = true;
       try {
         // Another sign-in has replaced the link's: it is not this record's to end.
         const stillWanted = () => holdsSession(record.sessionId);
-        if (await stillWanted())
-          await signOut(record.screen, { thisDeviceOnly: true, stillWanted });
+        if (await stillWanted()) await signOut(returnTo, { thisDeviceOnly: true, stillWanted });
         clearPendingLink(record.sessionId);
       } catch (error) {
         logger.error('Sign-out after an expired link failed', 'auth', {}, ensureError(error));

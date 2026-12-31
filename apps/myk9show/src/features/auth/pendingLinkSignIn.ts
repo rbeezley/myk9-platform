@@ -47,6 +47,17 @@ function write(record: PendingLinkSignIn | null) {
 
 export const startPendingLink = (record: PendingLinkSignIn) => write(record);
 
+// MYK9-3848: whether the link this page load opened has been refused. Links arrive as full
+// page loads, so a load on the callback counts as verifying until told otherwise.
+let linkFailed = false;
+export const markLinkVerifying = () => {
+  linkFailed = false;
+};
+export const markLinkFailed = () => {
+  linkFailed = true;
+};
+export const isVerifyingLink = () => !linkFailed;
+
 /** Change the record only while it still speaks for `sessionId`. */
 function update(sessionId: string | undefined, changes: Partial<PendingLinkSignIn>) {
   const record = readPendingLink();

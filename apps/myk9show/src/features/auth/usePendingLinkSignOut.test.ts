@@ -6,6 +6,8 @@ import {
   clearPendingLink,
   expirePendingLink,
   holdPendingLink,
+  markLinkVerifying,
+  markLinkFailed,
   readPendingLink,
   releasePendingLink,
   startPendingLink,
@@ -165,5 +167,57 @@ describe('usePendingLinkSignOut', () => {
     await tick();
     expect(mockSignOut).toHaveBeenCalledTimes(2);
     expect(readPendingLink()).toBeNull();
+  });
+  // MYK9-3848: a new link opened after an old one ran out must get to verify first.
+  describe('on the link callback', () => {
+    const callback = '/auth/callback?token_hash=new&type=signup';
+    beforeEach(() => {
+      window.history.replaceState({}, '', callback);
+      markLinkVerifying();
+    });
+    afterEach(() => {
+      window.history.replaceState({}, '', '/');
+    });
+
+    const expectSignedOutStayingOnTheLink = () => {
+      expect(mockSignOut).toHaveBeenCalledTimes(1);
+      expect(mockSignOut).toHaveBeenCalledWith(callback, {
+        thisDeviceOnly: true,
+        stillWanted: expect.any(Function),
+      });
+    };
+
+    it('waits while the new link is being verified', async () => {
+      start(16);
+      renderHook(usePendingLinkSignOut);
+      await tick(29_000);
+      expect(mockSignOut).not.toHaveBeenCalled();
+    });
+
+    it('ends the old sign-in as soon as the new link fails, keeping the failed link', async () => {
+      start(16);
+      renderHook(usePendingLinkSignOut);
+      await tick(2_000);
+      markLinkFailed();
+      await tick();
+      expectSignedOutStayingOnTheLink();
+    });
+
+    it('still ends an earlier sign-in that runs out while the failed link is showing', async () => {
+      start();
+      markLinkFailed();
+      renderHook(usePendingLinkSignOut);
+      await tick(14 * 60_000);
+      expect(mockSignOut).not.toHaveBeenCalled();
+      await tick(2 * 60_000);
+      expectSignedOutStayingOnTheLink();
+    });
+
+    it('stops waiting for a verification that never answers', async () => {
+      start(16);
+      renderHook(usePendingLinkSignOut);
+      await tick(30_000);
+      expectSignedOutStayingOnTheLink();
+    });
   });
 });

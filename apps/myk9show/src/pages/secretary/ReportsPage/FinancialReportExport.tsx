@@ -40,7 +40,11 @@ export function FinancialReportExport({
   ready,
   ...scope
 }: FinancialReportExportProps) {
-  const [dialogOpen, setDialogOpen] = useState(false);
+  // The rows are taken when Export CSV is pressed, and the dialog only picks columns from them,
+  // so a refresh that fails behind it cannot change or thin out the file.
+  const [snapshot, setSnapshot] = useState<ReturnType<typeof buildFinancialReportCsvRows> | null>(
+    null
+  );
   const { formMoney, refundsWaiting } = hosted;
   const canExport =
     Boolean(report && show) &&
@@ -54,7 +58,7 @@ export function FinancialReportExport({
     !refundsWaiting.isLoading &&
     (refundsWaiting.data?.unknown ?? 0) === 0;
 
-  const handleExport = (columns: readonly string[]) => {
+  const takeSnapshot = () => {
     if (!report || !show || !formMoney) return;
     const props = buildShowReportProps({
       report,
@@ -64,16 +68,22 @@ export function FinancialReportExport({
       classes: scope.classes ?? [],
       entries: scope.entries ?? [],
     });
-    const rows = buildFinancialReportCsvRows(
-      props.entries ?? [],
-      formMoney.data,
-      refundsWaiting?.data,
-      props.allTrials
+    setSnapshot(
+      buildFinancialReportCsvRows(
+        props.entries ?? [],
+        formMoney.data,
+        refundsWaiting?.data,
+        props.allTrials
+      )
     );
+  };
+
+  const handleExport = (columns: readonly string[]) => {
+    if (!snapshot) return;
     exportRowsCsv(
       'financial-report',
       columns,
-      rows.map(row => columns.map(column => row[column as FinancialExportColumn]))
+      snapshot.map(row => columns.map(column => row[column as FinancialExportColumn]))
     );
   };
 
@@ -84,14 +94,16 @@ export function FinancialReportExport({
         variant="outline"
         className="w-full sm:w-auto"
         disabled={!canExport}
-        onClick={() => setDialogOpen(true)}
+        onClick={takeSnapshot}
       >
         <Download className="h-4 w-4" aria-hidden="true" />
         Export CSV
       </Button>
       <ExportColumnsDialog
-        open={dialogOpen}
-        onOpenChange={setDialogOpen}
+        open={snapshot !== null}
+        onOpenChange={open => {
+          if (!open) setSnapshot(null);
+        }}
         exportId="financial-report"
         title="Export payments"
         columns={FINANCIAL_EXPORT_COLUMNS}

@@ -90,7 +90,7 @@ describe('buildRailEntries', () => {
   // The counts the rail menus and the short-screen spacing were sized against (MYK9-3561:
   // Shows, Dogs, People and Clubs are their own items). A change here is a design change.
   it.each([
-    ['exhibitor only', [UserRole.EXHIBITOR], 4],
+    ['exhibitor only', [UserRole.EXHIBITOR], 5],
     ['judge only', [UserRole.JUDGE], 4],
     ['secretary + exhibitor', [UserRole.SECRETARY, UserRole.EXHIBITOR], 7],
     ['club admin + exhibitor', [UserRole.CLUB_ADMIN, UserRole.EXHIBITOR], 5],

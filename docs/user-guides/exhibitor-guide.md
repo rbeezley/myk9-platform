@@ -23,7 +23,7 @@ After you sign in on a phone, tap the three lines at the top left to open the me
 
 > **Watch:** [Find a Show (2 min 21 s)](https://youtu.be/EC3A-p0fKKA)
 
-No account needed to browse. On myK9Show, click **Find a show**. If you are signed in, tap **Find a show** at the top of **My Shows** to get there.
+No account needed to browse. On myK9Show, click **Find a show**. If you are signed in, go to **Find Shows** in the navigation, or tap **Find a show** at the top of **My Shows**.
 
 ![E-01: Shows list — an upcoming show with an "Accepting Entries" badge](../screenshots/E-01.png)
 

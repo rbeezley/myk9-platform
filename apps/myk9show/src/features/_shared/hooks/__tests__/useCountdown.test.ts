@@ -68,10 +68,32 @@ describe('useCountdown', () => {
     expect(result.current.closed).toBe(true);
   });
 
+  it('splits the time left into days, hours, minutes and seconds', () => {
+    vi.setSystemTime(new Date('2026-08-01T00:00:00Z'));
+    const left = (2 * 86400 + 3 * 3600 + 4 * 60 + 5) * 1000;
+    const target = new Date(Date.now() + left).toISOString();
+    const { result } = renderHook(() => useCountdown(target, 'America/New_York'));
+    expect(result.current).toMatchObject({ days: 2, hours: 3, minutes: 4, seconds: 5 });
+  });
+
+  it('shows zeros once the target has passed', () => {
+    vi.setSystemTime(new Date('2026-08-01T00:00:00Z'));
+    const { result } = renderHook(() => useCountdown('2026-07-31T23:59:59Z', 'America/New_York'));
+    expect(result.current).toMatchObject({
+      days: 0,
+      hours: 0,
+      minutes: 0,
+      seconds: 0,
+      closed: true,
+      hasTarget: true,
+    });
+  });
+
   it('reports no target when entryCloseDate is null', () => {
     const { result } = renderHook(() => useCountdown(null, 'America/New_York'));
     expect(result.current.hasTarget).toBe(false);
     expect(result.current.closed).toBe(false);
+    expect(result.current.days).toBe(0);
   });
 
   it('flips to closed when the last visible open value is already 0 seconds', () => {

@@ -117,6 +117,8 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
    * Nothing renders from it, so no state is needed.
    */
   const addingItemRef = useRef<string | null>(null);
+  // MYK9-3881: the same write, as state, so Next can wait for it (below).
+  const [pickSaving, setPickSaving] = useState(false);
   const {
     registrationDogId,
     openRegistrationEditor,
@@ -445,6 +447,7 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
       removeItem,
       setAddingItem: (itemKey: string | null) => {
         addingItemRef.current = itemKey;
+        setPickSaving(itemKey !== null);
       },
       isAddInFlight: () => addingItemRef.current !== null,
       isCartReady: cartReady,
@@ -496,11 +499,13 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
     expandTrials: ids => setExpandedTrials(prev => new Set([...prev, ...ids])),
   });
 
-  const copyBusy = copy.busy;
+  // MYK9-3881: a chip ticks when the cart takes the line, but the class joins the entry only
+  // when the write returns. Pay rebuilds the cart from the entry, so Next waits for both.
+  const writesBusy = copy.busy || pickSaving;
   useEffect(() => {
-    onClassCopyBusyChange?.(copyBusy);
+    onClassCopyBusyChange?.(writesBusy);
     return () => onClassCopyBusyChange?.(false);
-  }, [copyBusy, onClassCopyBusyChange]);
+  }, [writesBusy, onClassCopyBusyChange]);
 
   if (selectedDogs.length === 0) {
     return (

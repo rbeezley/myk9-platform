@@ -19,6 +19,7 @@ import { declinedClassChangeReason } from './changeClassRow';
 import { STATE_WORDS } from './classRowStatusText';
 import { deriveDogChip } from './myShowDogState';
 import { settledLifecycleKind } from './myShowLifecycle';
+import { isOfferToPay } from './ownEntryVisibility';
 import { isAwaitingReviewClass, isWaitlistPlace } from './showReviewCounts';
 
 export interface MyShowDogLine {
@@ -58,7 +59,7 @@ export function dogLineClassWord(cls: MyShowClass, isPastShow = false): string |
   if (cls.checkInStatus === 'pulled') return STATE_WORDS.pulled?.text;
   // Before the broader predicates: an open offer needs payment, and a change request waits on
   // the secretary for a different reason than a new entry does.
-  if (cls.isOpenWaitlistOffer) return 'payment needed';
+  if (isOfferToPay(cls)) return 'payment needed';
   if (cls.entryStatus === EntryStatus.MOVE_UP_REQUESTED) return 'change requested';
   // A declined request returns the entry to accepted; the decision stays visible, as on the row.
   if (declinedClassChangeReason(cls.entryStatus, cls.specialRequests) !== null) {

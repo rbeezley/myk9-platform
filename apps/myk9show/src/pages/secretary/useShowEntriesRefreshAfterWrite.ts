@@ -25,9 +25,15 @@ export function useShowEntriesRefreshAfterWrite(
         try {
           const stored = await readStoredSecretaryRows(storedIds);
           if (stored.length > 0) {
-            queryClient.setQueryData<SecretaryEntry[]>(queryKeys.showEntries(showId), old =>
-              old ? mergeStoredSecretaryEntries(old, stored) : old
-            );
+            // The preview too (MYK9-3860): on a first open it is what the screen shows.
+            for (const queryKey of [
+              queryKeys.showEntries(showId),
+              queryKeys.showEntriesFirstOpen(showId),
+            ]) {
+              queryClient.setQueryData<SecretaryEntry[] | null>(queryKey, old =>
+                old ? mergeStoredSecretaryEntries(old, stored) : old
+              );
+            }
           }
         } catch {
           // The re-read below decides.

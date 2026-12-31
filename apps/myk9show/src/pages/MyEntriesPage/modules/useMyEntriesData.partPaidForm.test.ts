@@ -2,6 +2,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderHook, waitFor } from '@testing-library/react';
 import { useMyEntriesData } from './useMyEntriesData';
 import { buildFinishPaymentHref } from '@/features/payments/finishPaymentHref';
+import { dogLineClassWord } from './dogLineWords';
+import { groupEntriesByShow } from './groupEntriesByShow';
+import { deriveDogChip } from './myShowDogState';
+import { settledOrderFacts } from './settledMoneyWord';
 import { deriveShowMoneyState } from './showMoneyState';
 import { describeOrderReceiptMoney } from './orderReceiptMoney';
 import { getOrderPayAtShowPrompt } from './myEntryOrderBalance';
@@ -297,6 +301,115 @@ describe('My Shows on a part-paid form (MYK9-3760)', () => {
     expect(show.amountCents).toBe(3000);
     const three = await load(['a', 'b', 'c'].map(id => row(id, {}, form)));
     expect(three.balanceSummary.amountDueCents).toBe(9000);
+  });
+});
+
+describe('a dog the viewer only handles, on someone else’s form (MYK9-3865)', () => {
+  const THEIRS = { id: 'form-2', confirmation_number: 'MK9-2', payment_status: 'pending' };
+  /** `enrollments` is hidden from anyone but its placer and staff, and so is the dog. */
+  const handled = (
+    id: string,
+    overrides: Record<string, unknown> = {},
+    form: object | null = null
+  ) =>
+    row(
+      id,
+      {
+        registration_id: 'form-2',
+        handler_id: 'person-1',
+        dog_id: 'dog-2',
+        dog: null,
+        ...overrides,
+      },
+      form
+    );
+  const own = () => ['a', 'b', 'c'].map(id => row(id, { handler_id: 'person-1' }));
+
+  it.each([
+    ['hidden from them', null, null],
+    [
+      'readable, because they are also staff',
+      { ...THEIRS, handler_id: 'person-2', total_amount: 3000 },
+      { id: 'dog-2', name: 'Cooper', owner_id: 'person-2' },
+    ],
+  ])('adds nothing to their own balance or link when the form is %s', async (_label, form, dog) => {
+    const { balanceSummary, show } = await load([handled('cooper', { dog }, form), ...own()]);
+    const alone = await load(own());
+
+    expect(balanceSummary).toEqual(alone.balanceSummary);
+    expect(balanceSummary.amountDueCents).toBe(3000);
+    expect(balanceSummary.onlineShowBalances[0].displayEntryIds).toEqual(['a', 'b', 'c']);
+    const href = buildFinishPaymentHref('show-1', ['a']);
+    expect(balanceSummary.onlineShowBalances[0].paymentHref).toBe(href);
+    expect(show).toMatchObject({ amountCents: 3000, dueDogNames: ['Juni'], paymentHref: href });
+  });
+
+  it.each([
+    ['online', {}],
+    ['by check', { payment_method: 'check' }],
+    ['as an open wait-list offer', { entry_status: 'pending-payment' }],
+  ])('asks nothing of them when it is all they have, payable %s', async (_label, overrides) => {
+    const { entries, balanceSummary, show } = await load([handled('cooper', overrides)]);
+
+    expect(balanceSummary).toMatchObject({
+      kind: 'known',
+      amountDueCents: 0,
+      currentFeesCents: 0,
+      payAtShowDueCents: 0,
+      onlineShowBalances: [],
+    });
+    expect(show).toMatchObject({ kind: 'settled', amountCents: 0, paymentHref: null });
+    expect(describeOrderReceiptMoney(entries[0])).toBe('Nothing due now');
+  });
+
+  it('says "Payment needed" for an offer only to the person who has to pay it', async () => {
+    const offer = { entry_status: 'pending-payment' };
+    const words = async (built: Record<string, unknown>) => {
+      const { entries } = await load([built]);
+      const dog = groupEntriesByShow(entries)[0].dogs[0];
+      const ctx = { isPastShow: false, isShowCancelled: false };
+      return [
+        ...settledOrderFacts(entries),
+        deriveDogChip(dog, ctx).label,
+        dogLineClassWord(dog.classes[0]),
+      ];
+    };
+
+    expect(await words(handled('cooper', offer))).toEqual([
+      'Nothing due now',
+      'Waitlist',
+      'waitlisted',
+    ]);
+    expect(await words(row('mine', offer))).toEqual([
+      'Payment needed',
+      'Payment needed',
+      'payment needed',
+    ]);
+  });
+
+  it('follows a move-up of that dog', async () => {
+    const { balanceSummary, show } = await load([
+      handled('source', { entry_status: 'moved' }),
+      handled('moved-up', { entry_fee: 0, moved_from_entry_id: 'source' }),
+    ]);
+    expect(balanceSummary.amountDueCents).toBe(0);
+    expect(show).toMatchObject({ kind: 'settled', amountCents: 0 });
+  });
+
+  it.each([
+    ['they own the dog', { dog: { id: 'dog-2', name: 'Rex', owner_id: 'person-1' } }],
+    ['they co-own the dog', { dog: { id: 'dog-2', name: 'Rex', co_owner_id: 'person-1' } }],
+    ['the entry is on no form', { registration_id: null }],
+  ])('still shows the class fee when %s', async (_label, overrides) => {
+    const { balanceSummary, show } = await load([handled('rex', overrides)]);
+    expect(balanceSummary.amountDueCents).toBe(3000);
+    expect(show.amountCents).toBe(3000);
+  });
+
+  it('still asks the person who placed the form for a dog they do not own', async () => {
+    const form = { ...PART_PAID, paid_amount: 0, total_amount: 3000 };
+    const { balanceSummary } = await load([row('a', { handler_id: 'person-1', dog: null }, form)]);
+    expect(balanceSummary.amountDueCents).toBe(3000);
   });
 });
 

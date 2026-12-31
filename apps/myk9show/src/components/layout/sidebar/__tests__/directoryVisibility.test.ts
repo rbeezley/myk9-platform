@@ -31,7 +31,7 @@ describe('directory visibility', () => {
     ['judge', [UserRole.JUDGE], ['/shows', '/dogs']],
     ['club admin + exhibitor', [UserRole.CLUB_ADMIN, UserRole.EXHIBITOR], ['/shows', '/dogs']],
     ['steward', [UserRole.STEWARD], ['/shows', '/dogs']],
-    ['exhibitor only (My Shows and My Dogs instead)', [UserRole.EXHIBITOR], ['/dogs']],
+    ['exhibitor only (own items, not directories)', [UserRole.EXHIBITOR], ['/dogs', '/shows']],
     ['site admin only', [UserRole.SITE_ADMIN], []],
   ] as const)('%s sees %j', (_label, roles, expected) => {
     surface.wizard = false;

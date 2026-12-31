@@ -12,6 +12,11 @@
  * never leave this function. `payer_owns_dog` goes with it, because the online cart takes only the
  * payer's own dogs.
  *
+ * `owed_by_other` says whose debt the ROW is, because the read also returns entries this viewer only
+ * handles. On a form someone else placed, a dog's owner still sees their class fee; a person who
+ * only handles that dog owes nothing. It sits on the row, not the embed: RLS hides another person's
+ * form, so for a handler the embed is null.
+ *
  * @module services/database/entries/formBalanceRule
  */
 
@@ -19,9 +24,19 @@ const centsOf = (dollars: unknown): number => Math.round(Number(dollars ?? 0) * 
 
 export function applyFormBalanceRule(row: Record<string, unknown>, viewerPersonId: string): void {
   const embed = row['registration'];
+  const dog = row['dog'] as { owner_id?: unknown; co_owner_id?: unknown } | null | undefined;
+  const ownsDog = dog?.owner_id === viewerPersonId || dog?.co_owner_id === viewerPersonId;
+  const placedForm =
+    (embed as { handler_id?: unknown } | null | undefined)?.handler_id === viewerPersonId;
+  row['owed_by_other'] =
+    row['registration_id'] != null &&
+    row['handler_id'] === viewerPersonId &&
+    !placedForm &&
+    !ownsDog;
+
   if (!embed || typeof embed !== 'object' || Array.isArray(embed)) return;
   const {
-    handler_id: payerId,
+    handler_id: _placedBy,
     total_amount: totalCents,
     paid_amount: paid,
     refund_amount: refunded,
@@ -30,15 +45,12 @@ export function applyFormBalanceRule(row: Record<string, unknown>, viewerPersonI
   } = embed as Record<string, unknown>;
 
   const due =
-    payerId === viewerPersonId && totalCents != null
+    placedForm && totalCents != null
       ? Number(totalCents) - (centsOf(paid) - centsOf(refunded)) - Number(cardCents ?? 0)
       : NaN;
-  const dog = row['dog'] as { owner_id?: unknown; co_owner_id?: unknown } | null | undefined;
   row['registration'] = {
     ...registration,
     form_due_cents: Number.isFinite(due) ? Math.max(0, due) : null,
-    payer_owns_dog:
-      payerId === viewerPersonId &&
-      (dog?.owner_id === viewerPersonId || dog?.co_owner_id === viewerPersonId),
+    payer_owns_dog: placedForm && ownsDog,
   };
 }

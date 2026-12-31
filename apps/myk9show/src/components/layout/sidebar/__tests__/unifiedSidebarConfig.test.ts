@@ -217,7 +217,7 @@ describe('buildUnifiedSidebarConfig — Phase 1 nav pruning', () => {
   it('exhibitor-only sidebar omits the additional access path (moved to Account settings)', () => {
     const config = buildUnifiedSidebarConfig([UserRole.EXHIBITOR]);
     const allTitles = config.groups.flatMap(g => g.items.map(i => i.title));
-    expect(allTitles).toEqual(['My Shows', 'My Dogs', 'My Payments', 'Ringside']);
+    expect(allTitles).toEqual(['My Shows', 'My Dogs', 'Find Shows', 'My Payments', 'Ringside']);
     expect(allTitles).not.toContain('Request additional access');
   });
 

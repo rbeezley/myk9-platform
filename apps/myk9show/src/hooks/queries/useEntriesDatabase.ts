@@ -1,7 +1,7 @@
 // React Query hooks for database entry operations
 // Entry Store Integration - React Query Implementation
 import { useReconcileLocalPlacements } from '@/features/placements/useReconcileLocalPlacements';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { EntryStatus } from '@/types/entry-lifecycle';
 import {
   getEntriesByShow,
@@ -11,6 +11,7 @@ import {
   getEntriesForShow,
   searchEntries,
 } from '@/services/database/entries';
+import { readFirstOpenEntries } from '@/services/database/entries/secretaryServerFirst';
 import type { SecretaryEntry } from '@/services/database/entries';
 import { queryKeys, cacheStrategies } from '@/lib/queryClient';
 import { useAuthContext } from '@/hooks/useAuthContext';
@@ -61,6 +62,26 @@ export const useSecretaryShowEntriesQuery = (
 ) => {
   useRefreshShowEntriesOnOpen(showId, enabled);
   useReconcileLocalPlacements(showId, enabled);
+  // MYK9-3860: what to show while a first-time device is still saving the show. A child of the
+  // show's key, so the writes that refresh or patch the entries reach it too.
+  const queryClient = useQueryClient();
+  const firstOpen = useQuery({
+    queryKey: queryKeys.showEntriesFirstOpen(showId),
+    // A later read with nothing to preview keeps what is on screen: dropping it mid-save put the
+    // skeleton back and closed whatever the secretary had open.
+    queryFn: async () =>
+      (await readFirstOpenEntries(showId)) ??
+      queryClient.getQueryData<SecretaryEntry[]>(queryKeys.showEntriesFirstOpen(showId)) ??
+      null,
+    enabled:
+      Boolean(showId) &&
+      enabled &&
+      queryClient.getQueryData(queryKeys.showEntries(showId)) === undefined,
+    // A check-in made meanwhile is refused until it has uploaded (about a second), so ask again.
+    retry: 5,
+    retryDelay: 1000,
+    gcTime: 0,
+  });
   return useQuery<SecretaryEntry[]>({
     queryKey: queryKeys.showEntries(showId),
     queryFn: async () => {
@@ -73,6 +94,7 @@ export const useSecretaryShowEntriesQuery = (
     },
     enabled: Boolean(showId) && enabled,
     ...cacheStrategies.dynamic,
+    ...(firstOpen.data && { placeholderData: firstOpen.data }),
     // The service reads the local replica first, so run it offline instead of
     // pausing (MYK9-955): an offline cold reload of the show home then has its
     // counts. A cold replica still needs the network and reports an error.

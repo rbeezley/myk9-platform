@@ -15,12 +15,14 @@ const myDogs = () => screen.getByRole('link', { name: 'My Dogs' });
 
 // Owner decision 2026-10-27 (MYK9-1287): an exhibitor-only account has My Shows and My Dogs as two
 // plain rail items. It replaced the MYK9-1245 single "My Shows" item with a remembered tab.
+// Find Shows joined them on 2026-12-31 (MYK9-3875).
 describe('exhibitor-only rail (MYK9-1287)', () => {
-  it('lists My Shows, My Dogs, My Payments and Ringside as separate items', () => {
+  it('lists My Shows, My Dogs, Find Shows, My Payments and Ringside as separate items', () => {
     renderRail('/exhibitor/payments');
 
     expect(myShows()).toHaveAttribute('href', '/exhibitor/entries');
     expect(myDogs()).toHaveAttribute('href', '/dogs');
+    expect(screen.getByRole('link', { name: 'Find Shows' })).toHaveAttribute('href', '/shows');
     expect(screen.getByRole('link', { name: 'My Payments' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /^Ringside/ })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Shows' })).not.toBeInTheDocument();
@@ -41,6 +43,17 @@ describe('exhibitor-only rail (MYK9-1287)', () => {
     expect(myDogs()).not.toHaveAttribute('aria-current');
   });
 
+  it.each(['/shows', '/shows/show-1'])('highlights only Find Shows on %s', route => {
+    renderRail(route);
+
+    expect(screen.getByRole('link', { name: 'Find Shows' })).toHaveAttribute(
+      'aria-current',
+      'page'
+    );
+    expect(myShows()).not.toHaveAttribute('aria-current');
+    expect(myDogs()).not.toHaveAttribute('aria-current');
+  });
+
   it('highlights neither on My Payments', () => {
     renderRail('/exhibitor/payments');
 
@@ -54,6 +67,7 @@ describe('exhibitor-only rail (MYK9-1287)', () => {
 
     expect(myShows()).toHaveAttribute('href', '/exhibitor/entries');
     expect(myDogs()).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('link', { name: 'Find Shows' })).toHaveAttribute('href', '/shows');
   });
 
   it('gets no directory items', () => {

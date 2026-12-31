@@ -68,6 +68,8 @@ export interface EntryBalanceSource {
   formId?: string | null | undefined;
   /** What that form still owes; null or absent when this viewer did not place it (MYK9-3760). */
   formDueCents?: number | null | undefined;
+  /** The viewer only handles this dog, on a form someone else placed: the fee is not their debt. */
+  owedByOther?: boolean | undefined;
   /** The online cart would take this row (`cartTakesRow`). Read only for a part-paid form. */
   cartTakes?: boolean | undefined;
   /** An open wait-list offer, which My Shows keeps on a card of its own. */
@@ -176,6 +178,8 @@ export type EntryBalanceRawRow = Record<string, unknown> & {
     trials?: EntryWindowTrial[] | null;
   } | null;
   registration_id?: string | null;
+  /** `applyFormBalanceRule`: the viewer only handles this dog, on someone else's form. */
+  owed_by_other?: boolean;
   registration?: {
     payment_status?: string | null;
     /** `applyFormBalanceRule`: the form's balance, for the person who placed it only. */
@@ -269,6 +273,7 @@ export function mapEntryRowToBalanceSource(row: EntryBalanceRawRow): EntryBalanc
     isOpenOffer: isOpenWaitlistOfferEntry(row.entry_status),
     formId: row.registration_id ?? null,
     formDueCents: row.registration?.form_due_cents ?? null,
+    owedByOther: row.owed_by_other === true,
     deletedAt: row.deleted_at ?? null,
     showDeletedAt: show?.deleted_at ?? null,
     movedFromEntryId: row.moved_from_entry_id ?? null,
@@ -348,6 +353,7 @@ export function summarizeEntryBalances(
   let payAtShowDueCents = 0;
 
   for (const entry of trustworthyEntries) {
+    if (entry.formDue?.owedByOther) continue;
     if (entry.deletedAt && !entry.showDeletedAt) continue;
     const isCurrentEntry = isCurrentSummaryEntry(entry, now);
     if (!isCurrentEntry && !isBalanceEligibleEntry(entry)) continue;

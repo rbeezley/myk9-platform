@@ -14,7 +14,6 @@
  */
 import type { Browser, BrowserContext, Locator, Page } from '@playwright/test';
 import { signIn } from '../e2e/helpers/testUsers';
-import { clickClearOfStickyChrome } from '../e2e/registration/wizardChips';
 import {
   deliverCheckoutCompleted,
   assertCheckoutSessionInSandbox,
@@ -110,19 +109,28 @@ export class RushRecorder {
 }
 
 /**
+ * Clicks a checkbox only if it still reads unticked, decided and clicked in one page task. Reading
+ * the state and then clicking from the runner let a slow pick land in between, so the second click
+ * took the class back out and the ledger still claimed it (MYK9-3881).
+ */
+export function clickIfUnticked(box: Element): void {
+  const off = box.getAttribute('aria-checked') !== 'true';
+  const enabled =
+    box.getAttribute('aria-disabled') !== 'true' && !box.hasAttribute('data-disabled');
+  if (off && enabled) (box as HTMLElement).click();
+}
+
+/**
  * Ticks a Base UI checkbox and waits until it reads ticked. A one-dog account arrives with its dog
- * preselected, and a class chip is disabled while the previous pick is still being added to the
- * entry, so a click can land on a disabled chip and do nothing: it is retried until it sticks.
+ * preselected, and a click is ignored while the previous class pick is still saving, so it is
+ * retried until it sticks.
  */
 async function tick(page: Page, box: Locator): Promise<void> {
   await box.waitFor({ state: 'visible', timeout: STEP_TIMEOUT_MS });
   const deadline = Date.now() + STEP_TIMEOUT_MS;
   while ((await box.getAttribute('aria-checked')) !== 'true') {
     if (Date.now() > deadline) throw new Error('A checkbox never stayed ticked.');
-    const enabled = (await box.getAttribute('aria-disabled')) !== 'true';
-    if (enabled && (await box.getAttribute('data-disabled')) === null) {
-      await clickClearOfStickyChrome(page, box);
-    }
+    await box.evaluate(clickIfUnticked);
     await page.waitForTimeout(250);
   }
 }
@@ -159,12 +167,18 @@ async function goBackOnce(page: Page, rec: RushRecorder) {
 /** Each class pick writes the entry's cart, so each is a counted write. */
 async function pickClasses(page: Page, rec: RushRecorder, plan: RushSessionPlan) {
   for (const dog of plan.exhibitor.dogs) {
+    // The chips reuse `chip-<classId>` across dogs, so the chip is looked up inside this dog's
+    // panel, by name: after a tab switch the previous dog's panel stays visible until the next
+    // frame, and "the visible panel" then matches both (MYK9-3882). One dog has no tabs, so its
+    // panel has no name.
+    let panelName: RegExp | undefined;
     if (plan.exhibitor.dogs.length > 1) {
-      await page.getByRole('tab', { name: new RegExp(`^${dog.callName}(\\D|$)`) }).click();
+      panelName = new RegExp(`^${dog.callName}(\\D|$)`);
+      await page.getByRole('tab', { name: panelName }).click();
     }
-    // Only the chosen dog's panel is shown, and the chips reuse `chip-<classId>` across dogs, so
-    // the chip is looked up inside the one visible panel.
-    const panel = page.getByRole('tabpanel').filter({ visible: true });
+    const panel = page
+      .getByRole('tabpanel', panelName ? { name: panelName } : {})
+      .filter({ visible: true });
     for (const line of plan.lines.filter(l => l.dogId === dog.id)) {
       // A full limited class stays pickable: it files a free waitlist request.
       const id = `chip-${line.classId}`;

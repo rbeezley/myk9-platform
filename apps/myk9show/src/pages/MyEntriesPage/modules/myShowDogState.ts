@@ -23,7 +23,7 @@ import {
   trialDayState,
   type DayCheckInContext,
 } from './dayCheckIn';
-import { isOpenOfferOnly } from './ownEntryVisibility';
+import { isOfferToPay, isOpenOfferOnly } from './ownEntryVisibility';
 import type { MyShowClass, MyShowDog } from './groupEntriesByShow';
 import { getEntryStatusBadgeLabel, getStatusBadgeValue } from './myEntriesUtils';
 import { getPartiallyScoredState, isSettledWithoutScore } from './myEntriesStats.helpers';
@@ -306,9 +306,12 @@ export function deriveDogChip(dog: MyShowDog, ctx: DogChipContext): DogChipState
 
   // An open wait-list offer holds the seat at `pending-payment`: nobody is
   // reviewing it, the exhibitor owes money (MYK9-2816). Its wait-list card is
-  // not always on the page, so the chip says so itself.
+  // not always on the page, so the chip says so itself. When someone else has to
+  // pay, the dog is still waiting for its place.
   if (isOpenOfferOnly(dog.classes)) {
-    return { kind: 'status', label: OFFER_PAYMENT_NEEDED_LABEL, status: 'pending' };
+    return live.some(isOfferToPay)
+      ? { kind: 'status', label: OFFER_PAYMENT_NEEDED_LABEL, status: 'pending' }
+      : { kind: 'status', label: 'Waitlist', status: 'waitlist' };
   }
 
   // The collapsed `in_ring` kind never speaks for the dog here: a live check-in

@@ -159,12 +159,18 @@ async function goBackOnce(page: Page, rec: RushRecorder) {
 /** Each class pick writes the entry's cart, so each is a counted write. */
 async function pickClasses(page: Page, rec: RushRecorder, plan: RushSessionPlan) {
   for (const dog of plan.exhibitor.dogs) {
+    // The chips reuse `chip-<classId>` across dogs, so the chip is looked up inside this dog's
+    // panel, by name: after a tab switch the previous dog's panel stays visible until the next
+    // frame, and "the visible panel" then matches both (MYK9-3882). One dog has no tabs, so its
+    // panel has no name.
+    let panelName: RegExp | undefined;
     if (plan.exhibitor.dogs.length > 1) {
-      await page.getByRole('tab', { name: new RegExp(`^${dog.callName}(\\D|$)`) }).click();
+      panelName = new RegExp(`^${dog.callName}(\\D|$)`);
+      await page.getByRole('tab', { name: panelName }).click();
     }
-    // Only the chosen dog's panel is shown, and the chips reuse `chip-<classId>` across dogs, so
-    // the chip is looked up inside the one visible panel.
-    const panel = page.getByRole('tabpanel').filter({ visible: true });
+    const panel = page
+      .getByRole('tabpanel', panelName ? { name: panelName } : {})
+      .filter({ visible: true });
     for (const line of plan.lines.filter(l => l.dogId === dog.id)) {
       // A full limited class stays pickable: it files a free waitlist request.
       const id = `chip-${line.classId}`;

@@ -16,7 +16,7 @@ const ago = (ms: number) => new Date(NOW - ms).toISOString();
 function fakeSupabase(data: unknown, error: { message: string } | null = null) {
   const calls: unknown[][] = [];
   const query: Record<string, unknown> = {};
-  for (const name of ['select', 'eq', 'is', 'not', 'order', 'limit']) {
+  for (const name of ['select', 'eq', 'is', 'not', 'or', 'order', 'limit']) {
     query[name] = (...args: unknown[]) => {
       calls.push([name, ...args]);
       return query;
@@ -80,7 +80,8 @@ describe('fetchRingMarkSavedAt', () => {
 });
 
 describe('fetchFirstScoreSavedAt', () => {
-  it('reads the earliest score saved in the class', async () => {
+  // A pulled or withdrawn dog's old score did not start the class, so it must not age it.
+  it('reads the earliest score among the dogs that count toward the class start', async () => {
     const { client, calls } = fakeSupabase({ scoring_completed_at: ago(5000) });
 
     await expect(fetchFirstScoreSavedAt(client, 'class-1')).resolves.toBe(ago(5000));
@@ -90,6 +91,13 @@ describe('fetchFirstScoreSavedAt', () => {
       ['eq', 'class_id', 'class-1'],
       ['is', 'deleted_at', null],
       ['not', 'scoring_completed_at', 'is', null],
+      [
+        'not',
+        'entry_status',
+        'in',
+        '("scratched","withdrawn","moved","not_accepted","absent","pending-payment","promotion-expired","waitlisted")',
+      ],
+      ['or', 'check_in_status.is.null,check_in_status.neq.pulled'],
       ['order', 'scoring_completed_at', { ascending: true }],
       ['limit', 1],
     ]);

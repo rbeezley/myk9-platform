@@ -43,9 +43,14 @@ export async function fetchRingMarkSavedAt(
   return (data as { client_saved_at: string | null } | null)?.client_saved_at ?? null;
 }
 
+/** The entry statuses `refresh_class_scoring_state` leaves out of a class. */
+const NOT_EXPECTED_ENTRY_STATUSES =
+  '("scratched","withdrawn","moved","not_accepted","absent","pending-payment","promotion-expired","waitlisted")';
+
 /**
  * When the device saved the class's first score. A class goes in progress on its
- * first score, so an old one means the class started long ago.
+ * first score, so an old one means the class started long ago. Dogs that do not
+ * count toward the class (pulled, withdrawn, ...) did not start it.
  */
 export async function fetchFirstScoreSavedAt(
   supabase: SupabaseClient,
@@ -57,6 +62,8 @@ export async function fetchFirstScoreSavedAt(
     .eq('class_id', classId)
     .is('deleted_at', null)
     .not('scoring_completed_at', 'is', null)
+    .not('entry_status', 'in', NOT_EXPECTED_ENTRY_STATUSES)
+    .or('check_in_status.is.null,check_in_status.neq.pulled')
     .order('scoring_completed_at', { ascending: true })
     .limit(1)
     .maybeSingle();

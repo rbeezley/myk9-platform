@@ -3,46 +3,74 @@
  * runs, instead of after it. The save on a new device waits behind every other first download, so
  * the screen sat empty for seconds after the server had already answered.
  *
- * Only ever an answer for an EMPTY device copy: any saved row, queued write or queued delete for
- * the show means the device may be ahead of the server, and the normal read decides.
+ * Whichever can answer first does: the server's list, or the finished device copy. The server's
+ * list is used only while this device holds no unsaved write for the show.
  */
 import { DEFAULT_TIMEOUT_MS, withTimeout } from '@myk9/core';
 import { logger } from '@/services/LoggingService';
 import { isServerReachableNow } from '@/lib/serverReachability';
 import { replicatedEntriesTable } from '@/services/replication/ReplicatedEntriesTable';
+import { hasUnsavedLocalEntryWrites } from '@/services/replication/entriesShowSyncState';
 import { getScopeOwnership } from '@/services/replication/scopeAccountStamp';
 import { postgrestGetSecretaryEntriesForShow } from './secretaryPostgrest';
 import { hydrateSecretaryEntriesForShow } from './secretaryReadHydration';
 import type { SecretaryEntry } from './secretaryTypes';
 
-/** One save per show at a time, however many reads ask while it runs. */
-const saving = new Map<string, Promise<void>>();
+type Save = Promise<SecretaryEntry[] | null>;
 
-function saveToDevice(showId: string, startTime: number, onSaved: () => void): void {
-  if (saving.has(showId)) return;
-  const save = (async () => {
-    // `null`: the entries, their trials or their classes did not all land. The server rows on
-    // screen are then better than a re-read of a part-saved show, so stay quiet.
-    if (await hydrateSecretaryEntriesForShow(showId, startTime)) onSaved();
-  })()
+/** One save per show at a time, however many reads ask while it runs. */
+const saving = new Map<string, Save>();
+/** Saves that did not land, per show: a few retries, then the normal read takes over. */
+const failedSaves = new Map<string, number>();
+const MAX_SERVER_FIRST_SAVES = 3;
+
+/** Saves the show to this device; `null` when its entries, trials or classes did not all land. */
+function saveToDevice(showId: string, startTime: number): Save {
+  const running = saving.get(showId);
+  if (running) return running;
+  const save = hydrateSecretaryEntriesForShow(showId, startTime)
     .catch((error: unknown) => {
       logger.warn('Saving show entries to this device failed', 'database', { showId, error });
+      return null;
+    })
+    .then(rows => {
+      if (rows) failedSaves.delete(showId);
+      else failedSaves.set(showId, (failedSaves.get(showId) ?? 0) + 1);
+      return rows;
     })
     .finally(() => saving.delete(showId));
   saving.set(showId, save);
-}
-
-/** True only when this device holds nothing of the show: never synced, no rows, no queued work. */
-async function deviceCopyIsEmpty(showId: string): Promise<boolean> {
-  if ((await getScopeOwnership(replicatedEntriesTable, showId)) !== 'never-synced') return false;
-  const rows = await replicatedEntriesTable.getEntriesByShow(showId);
-  return rows.length === 0 && !(await replicatedEntriesTable.hasPendingWritesForShow(showId));
+  return save;
 }
 
 /**
- * The server's entries for a show this device has not saved yet, with the save started behind
- * them; `onDeviceCopySaved` runs once it lands. `null` means "read the normal way": offline, a
- * device copy that holds anything, a server answer that is empty, late or failed.
+ * A show this device has not finished saving: never synced, saving now, or a recent save failed.
+ * A part-saved show reads as `owned`, with rows that may have no trial or class names yet.
+ */
+async function isStillToSave(showId: string): Promise<boolean> {
+  // Sync metadata only, so a saved show pays nothing here.
+  const ownership = await getScopeOwnership(replicatedEntriesTable, showId);
+  if (ownership === 'never-synced') return true;
+  if (ownership !== 'owned') return false;
+  const failures = failedSaves.get(showId) ?? 0;
+  return saving.has(showId) || (failures > 0 && failures < MAX_SERVER_FIRST_SAVES);
+}
+
+async function readServer(showId: string, startTime: number): Promise<SecretaryEntry[] | null> {
+  const { data } = await withTimeout(
+    postgrestGetSecretaryEntriesForShow(showId, startTime, 'get_entries_for_show_first_open'),
+    DEFAULT_TIMEOUT_MS,
+    'First-open entries read'
+  );
+  // Checked after the answer: a write made while it was on its way must win.
+  if (data.length === 0 || (await hasUnsavedLocalEntryWrites(showId))) return null;
+  return data;
+}
+
+/**
+ * The entries of a show this device has not finished saving, with the save started behind them;
+ * `onDeviceCopySaved` runs once it lands after a server answer. `null` means "read the normal
+ * way": offline, a saved show, an unsaved write, or a server answer that is empty, late or failed.
  */
 export async function readServerEntriesWhileSaving(
   showId: string,
@@ -51,19 +79,20 @@ export async function readServerEntriesWhileSaving(
 ): Promise<SecretaryEntry[] | null> {
   if (navigator.onLine === false || !isServerReachableNow()) return null;
   try {
-    // Sync metadata only, so a saved show pays nothing here.
-    if ((await getScopeOwnership(replicatedEntriesTable, showId)) !== 'never-synced') return null;
-    const server = withTimeout(
-      postgrestGetSecretaryEntriesForShow(showId, startTime, 'get_entries_for_show_first_open'),
-      DEFAULT_TIMEOUT_MS,
-      'First-open entries read'
+    if (!(await isStillToSave(showId))) return null;
+    // The save starts beside the server read, so a slow connection does not delay it.
+    const save = saveToDevice(showId, startTime);
+    const answer = await new Promise<{ rows: SecretaryEntry[] | null; fromServer: boolean }>(
+      (resolve, reject) => {
+        // A finished save is the whole show: no reason to go on waiting for the server.
+        void save.then(rows => rows && resolve({ rows, fromServer: false }));
+        readServer(showId, startTime).then(rows => resolve({ rows, fromServer: true }), reject);
+      }
     );
-    // The save starts now, beside the read, so a slow connection does not delay it.
-    saveToDevice(showId, startTime, onDeviceCopySaved);
-    const { data } = await server;
-    // Checked after the answer: a write made while it was on its way must win.
-    if (data.length === 0 || !(await deviceCopyIsEmpty(showId))) return null;
-    return data;
+    if (answer.fromServer && answer.rows) {
+      void save.then(saved => saved && onDeviceCopySaved());
+    }
+    return answer.rows;
   } catch (error) {
     logger.warn('First-open entries read failed; reading the normal way', 'database', {
       showId,

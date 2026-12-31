@@ -19,10 +19,12 @@ vi.mock('react-router-dom', async importOriginal => ({
   // the router does (venueDisplayRoutes.ts).
   ...(await importOriginal<typeof import('react-router-dom')>()),
   useNavigate: () => navigateSpy,
-  // Not /at-show: that route is exempt for everyone (MYK9-970), which would
-  // make the anonymous exemption below untestable.
-  useLocation: () => ({ pathname: '/shows' }),
+  useLocation: () => ({ pathname }),
 }));
+
+// Not /at-show: that route is exempt for everyone (MYK9-970), which would
+// make the anonymous exemption below untestable.
+let pathname = '/shows';
 
 let authValue: {
   user: { id: string; is_anonymous?: boolean } | null;
@@ -54,6 +56,7 @@ const renderChecker = () =>
 describe('ExhibitorOnboardingChecker — anonymous exemption', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    pathname = '/shows';
     authValue = {
       user: { id: 'u1' },
       userWithRoles: { roles: ['exhibitor'] },
@@ -85,4 +88,14 @@ describe('ExhibitorOnboardingChecker — anonymous exemption', () => {
     renderChecker();
     expect(navigateSpy).not.toHaveBeenCalled();
   });
+
+  // MYK9-2028 and MYK9-3888: her own pages open with first-run set-up unfinished.
+  it.each(['/exhibitor/entries', '/exhibitor/payments', '/cart', '/messages/show-1'])(
+    'does not redirect from her own page %s',
+    ownPage => {
+      pathname = ownPage;
+      renderChecker();
+      expect(navigateSpy).not.toHaveBeenCalled();
+    }
+  );
 });

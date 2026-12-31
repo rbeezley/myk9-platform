@@ -36,13 +36,20 @@ export function isOnboardingExemptPath(pathname: string): boolean {
 }
 
 // Her own pages. MYK9-1998 owner decision: "Never block her own pages". An
-// exhibitor with unfinished first-run set-up still opens My Shows, her cart and
-// her messages; My Shows offers the set-up as a line instead (MYK9-2028).
+// exhibitor with unfinished first-run set-up still opens My Shows, My Payments
+// (MYK9-3888), her cart and her messages; My Shows offers the set-up as a line
+// instead (MYK9-2028).
 // Kept out of `isOnboardingExemptPath` and `sensitiveRoutes.ts`: the new-role
 // banner still shows for staff here, and the PWA update prompt must not change.
-const EXHIBITOR_OWN_PAGE_PATHS = ['/exhibitor/entries', '/my-entries', '/cart', '/messages'];
+const EXHIBITOR_OWN_PAGE_PATHS = [
+  '/exhibitor/entries',
+  '/exhibitor/payments',
+  '/my-entries',
+  '/cart',
+  '/messages',
+];
 
-/** True on My Shows, the cart and messages, where the onboarding redirect never fires. */
+/** True on My Shows, My Payments, the cart and messages, where the onboarding redirect never fires. */
 export function isExhibitorOwnPagePath(pathname: string): boolean {
   return EXHIBITOR_OWN_PAGE_PATHS.some(p => pathname === p || pathname.startsWith(p + '/'));
 }

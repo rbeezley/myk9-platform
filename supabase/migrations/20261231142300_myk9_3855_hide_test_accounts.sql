@@ -21,7 +21,6 @@ SET search_path = ''
 AS $$
   SELECT coalesce(
     lower(btrim(p_email)) ~ '@(myk9t\.com|example\.invalid)$'
-      OR lower(btrim(p_email)) ~ '\+myk9-[^@]*@'
       OR lower(btrim(p_email)) ~ '^(demo-handler-[0-9]+|dana\.whitcomb)@example\.com$',
     false);
 $$;
@@ -53,9 +52,13 @@ CREATE TRIGGER people_mark_test_account
   BEFORE INSERT OR UPDATE OF is_test_account ON public.people
   FOR EACH ROW EXECUTE FUNCTION private.people_mark_test_account();
 
+-- One-off: rehearsal aliases that already exist, all made before launch. Not part of the
+-- standing rule, because a real person may sign up with such an alias.
 UPDATE public.people
 SET is_test_account = true
-WHERE private.is_test_account_email(email) AND NOT is_test_account;
+WHERE NOT is_test_account
+  AND (private.is_test_account_email(email)
+       OR (lower(btrim(email)) ~ '\+myk9-[^@]*@' AND created_at < '2027-01-01'));
 
 -- True when the caller's searches should skip test records: they hold a staff role on an
 -- approved, live club that is not a practice club. Site admins and test accounts never.

@@ -22,7 +22,7 @@ INSERT INTO public.people (id, first_name, last_name, email) VALUES
   ('00000000-0000-0000-0000-000003855b03', 'MYK9-3855', 'TestSec', 'myk9-3855-testsec@myk9t.com'),
   ('00000000-0000-0000-0000-000003855b04', 'MYK9-3855', 'Real', 'myk9-3855-exhibitor@example.test'),
   ('00000000-0000-0000-0000-000003855b05', 'MYK9-3855', 'Load', 'load-exhibitor-3855@myk9t.com'),
-  ('00000000-0000-0000-0000-000003855b06', 'MYK9-3855', 'Rehearsal', 'someone+myk9-3855@example.test'),
+  ('00000000-0000-0000-0000-000003855b06', 'MYK9-3855', 'Alias', 'someone+myk9-3855@example.test'),
   ('00000000-0000-0000-0000-000003855b07', 'MYK9-3855', 'Demo', 'demo-handler-99@example.com'),
   -- A practice exhibitor typed with a made-up address stays visible.
   ('00000000-0000-0000-0000-000003855b08', 'MYK9-3855', 'Typed', 'typed@example.com');
@@ -68,7 +68,7 @@ DECLARE
 BEGIN
   SELECT string_agg(last_name, ',' ORDER BY last_name) INTO marked FROM public.people
   WHERE id::text LIKE '00000000-0000-0000-0000-000003855b%' AND is_test_account;
-  IF marked IS DISTINCT FROM 'Demo,Load,Rehearsal,TestSec' THEN
+  IF marked IS DISTINCT FROM 'Demo,Load,TestSec' THEN
     RAISE EXCEPTION 'FAIL marked on insert: %', marked;
   END IF;
 
@@ -78,15 +78,14 @@ BEGIN
   PERFORM set_config('request.jwt.claims', jsonb_build_object('sub', real_sec, 'role', 'authenticated')::text, true);
 
   SELECT count(*) INTO n FROM public.people
-  WHERE id IN ('00000000-0000-0000-0000-000003855b05', '00000000-0000-0000-0000-000003855b06',
-               '00000000-0000-0000-0000-000003855b07');
+  WHERE id IN ('00000000-0000-0000-0000-000003855b05', '00000000-0000-0000-0000-000003855b07');
   IF n <> 0 THEN RAISE EXCEPTION 'FAIL real-club secretary read % test people', n; END IF;
   SELECT count(*) INTO n FROM public.dogs WHERE id = '00000000-0000-0000-0000-000003855e05';
   IF n <> 0 THEN RAISE EXCEPTION 'FAIL real-club secretary read a test account''s dog'; END IF;
   SELECT count(*) INTO n FROM public.people
   WHERE id IN ('00000000-0000-0000-0000-000003855b01', '00000000-0000-0000-0000-000003855b04',
-               '00000000-0000-0000-0000-000003855b08');
-  IF n <> 3 THEN RAISE EXCEPTION 'FAIL real-club secretary read % of 3 real people', n; END IF;
+               '00000000-0000-0000-0000-000003855b06', '00000000-0000-0000-0000-000003855b08');
+  IF n <> 4 THEN RAISE EXCEPTION 'FAIL real-club secretary read % of 4 real people', n; END IF;
   SELECT count(*) INTO n FROM public.dogs WHERE id = '00000000-0000-0000-0000-000003855e04';
   IF n <> 1 THEN RAISE EXCEPTION 'FAIL real-club secretary cannot read a real dog'; END IF;
 
@@ -106,12 +105,20 @@ BEGIN
     PERFORM set_config('request.jwt.claim.sub', caller::text, true);
     PERFORM set_config('request.jwt.claims', jsonb_build_object('sub', caller, 'role', 'authenticated')::text, true);
     SELECT count(*) INTO n FROM public.people
-    WHERE id IN ('00000000-0000-0000-0000-000003855b05', '00000000-0000-0000-0000-000003855b06',
-                 '00000000-0000-0000-0000-000003855b07');
-    IF n <> 3 THEN RAISE EXCEPTION 'FAIL caller % read % of 3 test people', caller, n; END IF;
+    WHERE id IN ('00000000-0000-0000-0000-000003855b05', '00000000-0000-0000-0000-000003855b07');
+    IF n <> 2 THEN RAISE EXCEPTION 'FAIL caller % read % of 2 test people', caller, n; END IF;
     SELECT count(*) INTO n FROM public.dogs WHERE id = '00000000-0000-0000-0000-000003855e05';
     IF n <> 1 THEN RAISE EXCEPTION 'FAIL caller % cannot read the test dog', caller; END IF;
   END LOOP;
+
+  -- The claims are still test_sec's: a test account cannot clear its own mark.
+  UPDATE public.people SET is_test_account = false
+  WHERE id = '00000000-0000-0000-0000-000003855b03';
+  GET DIAGNOSTICS n = ROW_COUNT;
+  IF n <> 1 THEN RAISE EXCEPTION 'FAIL test_sec could not update its own row (% rows)', n; END IF;
+  SELECT count(*) INTO n FROM public.people
+  WHERE id = '00000000-0000-0000-0000-000003855b03' AND is_test_account;
+  IF n <> 1 THEN RAISE EXCEPTION 'FAIL a signed-in caller cleared the test mark'; END IF;
 
   RESET ROLE;
 END;

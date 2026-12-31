@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { asBackgroundRead, asTelemetryRead } from '../backgroundRead';
+import { asBackgroundRead, asLeadRead, asTelemetryRead } from '../backgroundRead';
 import { classifyRequest, PRIORITY_HEADER } from '../requestClass';
 
 describe('tagging a read', () => {
@@ -9,6 +9,14 @@ describe('tagging a read', () => {
     expect(builder.setHeader).toHaveBeenCalledWith(PRIORITY_HEADER, 'background');
     asTelemetryRead(builder);
     expect(builder.setHeader).toHaveBeenLastCalledWith(PRIORITY_HEADER, 'telemetry');
+  });
+
+  it('tags a lead read, and leaves the query alone when it is not one', () => {
+    const builder = { setHeader: vi.fn(() => builder) };
+    asLeadRead(builder, false);
+    expect(builder.setHeader).not.toHaveBeenCalled();
+    asLeadRead(builder);
+    expect(builder.setHeader).toHaveBeenCalledWith(PRIORITY_HEADER, 'first');
   });
 
   it('passes a builder without setHeader through untouched', () => {

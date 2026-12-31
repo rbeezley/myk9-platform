@@ -37,7 +37,6 @@ const mockDogs: Dog[] = [
 const mockUseDogsQuery = vi.fn();
 const mockUseCreateDogMutation = vi.fn();
 const mockUseDeleteDogMutation = vi.fn();
-const mockUseDogStatisticsQuery = vi.fn();
 const mockUseDogQuery = vi.fn();
 const mockUseDogsByOwnerQuery = vi.fn();
 
@@ -47,7 +46,6 @@ vi.mock('@/hooks/queries/useDogsDatabase', () => ({
   useDogsByOwnerQuery: () => mockUseDogsByOwnerQuery(),
   useCreateDogMutation: () => mockUseCreateDogMutation(),
   useDeleteDogMutation: () => mockUseDeleteDogMutation(),
-  useDogStatisticsQuery: () => mockUseDogStatisticsQuery(),
 }));
 
 // Mock the mappers
@@ -124,13 +122,6 @@ describe('dogStore (with database integration)', () => {
       isPending: false,
       error: null,
     });
-
-    mockUseDogStatisticsQuery.mockReturnValue({
-      data: null,
-      isLoading: false,
-      error: null,
-    });
-
     mockUseDogQuery.mockReturnValue({
       data: null,
       isLoading: false,

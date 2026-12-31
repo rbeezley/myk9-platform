@@ -10,6 +10,7 @@ import {
   sendWebPushBatch,
 } from '../_shared/pushFanout.ts';
 import { requirePushWebhookSecret } from '../_shared/pushWebhookAuth.ts';
+import { RING_ALERT_TTL_SECONDS } from '../_shared/ringAlertFreshness.ts';
 
 interface WebhookPayload {
   type: 'UPDATE';
@@ -88,6 +89,7 @@ handle<WebhookPayload>(
     });
     const outcome = await sendWebPushBatch(webpush, supabase, subscriptions, pushPayload, {
       label: 'push-trigger-class-status',
+      ttlSeconds: RING_ALERT_TTL_SECONDS,
     });
 
     if (isTruncatedPushBatch(outcome, subscriptions.length)) {

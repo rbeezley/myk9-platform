@@ -15,6 +15,7 @@ import {
   type WebPushSender,
 } from '../_shared/pushFanout.ts';
 import { buildProximityPayload, type ProximityRecipient } from './runProximity.ts';
+import { RING_ALERT_TTL_SECONDS } from '../_shared/ringAlertFreshness.ts';
 import type { ProximityAlertContext } from './proximitySms.ts';
 
 type LoadedSubscriptions = { ok: true; byUser: Map<string, PushSubscriptionRow[]> } | { ok: false };
@@ -70,7 +71,7 @@ export function createProximityPushPort(options: {
       supabase,
       subscriptions,
       JSON.stringify({ ...payload, actionUrl }),
-      { label: 'push-trigger-run-proximity', quiet: true }
+      { label: 'push-trigger-run-proximity', quiet: true, ttlSeconds: RING_ALERT_TTL_SECONDS }
     );
 
     if (isTruncatedPushBatch(outcome, subscriptions.length)) {

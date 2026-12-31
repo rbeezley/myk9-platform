@@ -25,37 +25,61 @@ const STATEMENTS = readdirSync(MIGRATIONS_DIR)
       .map(statement => statement.replace(/\s+/g, ' ').trim())
   );
 
+const COLUMN_GRANT = /^GRANT SELECT ?\([^)]*\) ON (?:TABLE )?(?:public\.)?(\w+) TO .*\banon\b/i;
+
 /** Columns anon holds on `table` after every migration's GRANT, REVOKE and DROP COLUMN. */
-function grantedColumns(table: string): string[] {
-  const on = `ON (?:TABLE )?(?:public\\.)?${table}`;
+function grantedColumns(table: string, statements: string[]): string[] {
+  const on = `ON (?:TABLE )?(?:public\\.)?${table}\\b`;
   const grant = new RegExp(`^GRANT SELECT ?\\(([^)]*)\\) ${on} TO .*\\banon\\b`, 'i');
   const revokeAll = new RegExp(
     `^REVOKE (?:ALL(?: PRIVILEGES)?|SELECT) ${on} FROM .*\\banon\\b`,
     'i'
   );
   const revoke = new RegExp(`^REVOKE SELECT ?\\(([^)]*)\\) ${on} FROM .*\\banon\\b`, 'i');
-  const drop = new RegExp(
+  const dropColumn = new RegExp(
     `^ALTER TABLE (?:public\\.)?${table} DROP COLUMN (?:IF EXISTS )?(\\w+)`,
     'i'
   );
+  const dropTable = new RegExp(`^DROP TABLE (?:IF EXISTS )?(?:public\\.)?${table}\\b`, 'i');
   const list = (match: RegExpMatchArray) =>
     match[1].split(',').map(column => column.trim().toLowerCase());
 
   const columns = new Set<string>();
-  for (const statement of STATEMENTS) {
+  for (const statement of statements) {
     const granted = statement.match(grant);
     const revoked = statement.match(revoke);
-    const dropped = statement.match(drop);
+    const dropped = statement.match(dropColumn);
     if (granted) list(granted).forEach(column => columns.add(column));
     if (revoked) list(revoked).forEach(column => columns.delete(column));
-    if (revokeAll.test(statement)) columns.clear();
+    if (revokeAll.test(statement) || dropTable.test(statement)) columns.clear();
     if (dropped) columns.delete(dropped[1].toLowerCase());
   }
   return [...columns].sort();
 }
 
+/** Every table anon ends up holding column grants on, found in the migrations themselves. */
+function anonColumnGrants(statements: string[]): Record<string, string[]> {
+  const tables = new Set(
+    statements.flatMap(statement => statement.match(COLUMN_GRANT)?.[1].toLowerCase() ?? [])
+  );
+  return Object.fromEntries(
+    [...tables]
+      .map(table => [table, grantedColumns(table, statements)] as const)
+      .filter(([, columns]) => columns.length > 0)
+  );
+}
+
+const ALLOWED = Object.fromEntries(
+  Object.entries(ANON_COLUMN_ALLOWLIST).map(([table, columns]) => [table, [...columns].sort()])
+);
+
 describe('anon column grants in the migrations match the health check allowlist', () => {
-  it.each(Object.entries(ANON_COLUMN_ALLOWLIST))('%s', (table, allowed) => {
-    expect(grantedColumns(table)).toEqual([...allowed].sort());
+  it('holds exactly the allowlisted tables and columns', () => {
+    expect(anonColumnGrants(STATEMENTS)).toEqual(ALLOWED);
+  });
+
+  it('notices a grant on a table the allowlist does not name', () => {
+    const grant = 'GRANT SELECT (id) ON public.dog_favorites TO anon';
+    expect(anonColumnGrants([...STATEMENTS, grant])).toHaveProperty('dog_favorites', ['id']);
   });
 });

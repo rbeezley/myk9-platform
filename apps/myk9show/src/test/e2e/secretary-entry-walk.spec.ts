@@ -246,13 +246,14 @@ test.describe('Secretary Entry Walk', () => {
     await page.getByRole('button', { name: /^Check received/ }).click();
     await page.getByLabel('Check number').fill('4417');
 
-    // MYK9-1742: the exhibitor signed the paper form, so the agreement arrives
-    // ticked for the secretary. Base UI's checkbox is a role="checkbox" span.
+    // MYK9-3844: the secretary ticks the signed-form box themselves; until then Submit waits.
     const agreement = page.getByRole('checkbox', { name: /entry agreement/i });
-    await expect(agreement).toHaveAttribute('aria-checked', 'true', { timeout: 5000 });
+    await expect(agreement).toHaveAttribute('aria-checked', 'false', { timeout: 5000 });
+    const submitEntry = page.getByRole('button', { name: /^Submit entry$/ });
+    await expect(submitEntry).toBeDisabled();
+    await agreement.click();
 
     // ── Step 4: Confirmation ──
-    const submitEntry = page.getByRole('button', { name: /^Submit entry$/ });
     await expect(submitEntry).toBeEnabled();
     await submitEntry.click();
 

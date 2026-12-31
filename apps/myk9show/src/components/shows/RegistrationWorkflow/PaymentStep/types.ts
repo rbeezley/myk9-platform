@@ -29,8 +29,6 @@ export interface PaymentStepProps {
   clubWaivers?: WizardClubWaivers | undefined;
   /** MYK9-3111: the pre-ticked "Follow this club" box. */
   followClub?: WizardFollowClub | undefined;
-  /** Staff workflow: the agreement arrives ticked (see EntryAgreementSectionProps.preTick). */
-  preTickAgreement?: boolean | undefined;
   /**
    * MYK9-2020: a secretary or club staff member keying in someone else's entry
    * (workflow mode is not `exhibitor`). Shows `StaffPaymentChoices` in place of
@@ -171,11 +169,6 @@ export interface EntryAgreementSectionProps {
   onAgree: (agreed: boolean) => void;
   /** True when a secretary/admin is entering on behalf of an exhibitor. */
   isOnBehalf?: boolean;
-  /**
-   * The staff (mail-in / late-entry) workflow, where the exhibitor signed the paper form, so the
-   * box arrives ticked (MYK9-1742). Not the role: a secretary entering their own dog signs nothing.
-   */
-  preTick?: boolean;
 }
 
 /**

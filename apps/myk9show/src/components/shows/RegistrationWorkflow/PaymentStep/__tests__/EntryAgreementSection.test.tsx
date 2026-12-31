@@ -187,11 +187,10 @@ describe('EntryAgreementSection', () => {
   });
 });
 
-// MYK9-1742: a secretary keying a mail-in form already holds the exhibitor's
-// signed agreement, so the box arrives ticked; an exhibitor ticks it themselves.
-describe('EntryAgreementSection on-behalf pre-tick (MYK9-1742)', () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
+// MYK9-3844: the tick is saved as the secretary's confirmation of the signed form, so it is
+// never made for them.
+describe('EntryAgreementSection on-behalf (MYK9-3844)', () => {
+  it('leaves the box unticked until the secretary ticks it', () => {
     mockHook.mockReturnValue({
       data: { organization: 'AKC', agreement_text: 'I certify...' },
       isLoading: false,
@@ -201,53 +200,9 @@ describe('EntryAgreementSection on-behalf pre-tick (MYK9-1742)', () => {
       isPlaceholderData: false,
       refetch: vi.fn(),
     });
-  });
-
-  it('ticks the agreement once for an on-behalf entry when it loads', () => {
-    const onAgree = vi.fn();
-    render(<EntryAgreementSection {...baseProps} onAgree={onAgree} isOnBehalf preTick />);
-    expect(onAgree).toHaveBeenCalledTimes(1);
-    expect(onAgree).toHaveBeenCalledWith(true);
-  });
-
-  it('does not tick it for an exhibitor entering their own dog', () => {
-    const onAgree = vi.fn();
-    render(<EntryAgreementSection {...baseProps} onAgree={onAgree} />);
-    expect(onAgree).not.toHaveBeenCalled();
-  });
-
-  // A secretary entering their OWN dog on the exhibitor route holds no signed
-  // paper form: the role alone must not tick a legal agreement for them.
-  it('does not tick it for a staff role outside the staff (mail-in) workflow', () => {
     const onAgree = vi.fn();
     render(<EntryAgreementSection {...baseProps} onAgree={onAgree} isOnBehalf />);
-    expect(onAgree).not.toHaveBeenCalled();
-  });
-
-  it('does not re-tick after the secretary unticks it', () => {
-    const onAgree = vi.fn();
-    const { rerender } = render(
-      <EntryAgreementSection {...baseProps} agreed onAgree={onAgree} isOnBehalf preTick />
-    );
-    onAgree.mockClear();
-    rerender(
-      <EntryAgreementSection {...baseProps} agreed={false} onAgree={onAgree} isOnBehalf preTick />
-    );
-    expect(onAgree).not.toHaveBeenCalled();
-  });
-
-  it('does not tick while the agreement is still loading', () => {
-    mockHook.mockReturnValue({
-      data: undefined,
-      isLoading: true,
-      isFetching: true,
-      isError: false,
-      isSuccess: false,
-      isPlaceholderData: false,
-      refetch: vi.fn(),
-    });
-    const onAgree = vi.fn();
-    render(<EntryAgreementSection {...baseProps} onAgree={onAgree} isOnBehalf preTick />);
+    expect(screen.getByRole('checkbox')).not.toBeChecked();
     expect(onAgree).not.toHaveBeenCalled();
   });
 });

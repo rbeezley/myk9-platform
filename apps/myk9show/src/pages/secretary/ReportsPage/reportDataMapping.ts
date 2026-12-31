@@ -25,6 +25,7 @@ import { projectHandlerIdentity } from '@/features/registries/handlerIdentity';
 import { mapCatalogEntryFields } from '@/lib/reports/catalogFields';
 import { buildDayOfEntryFlyerFact } from './dayOfEntryFlyerFact';
 import { computeDayTrialNumber, sortTrialsInDayOrder } from './dayTrialNumber';
+import { trialClassTimes } from './trialClassTimes';
 import { resolveReportBreed } from './reportEntryBreed';
 import { resolveHandlerJunior } from './reportHandlerJunior';
 import { resolveReportPayer } from './reportPayer';
@@ -304,6 +305,11 @@ export function buildTrialReportProps(input: {
       showName: show.name ?? '',
       trial: {
         ...mapReportTrialFields(trial),
+        ...trialClassTimes(
+          trial,
+          trialClasses,
+          enriched.map((entry, index) => ({ classId: trialEntries[index]!.class_id, entry }))
+        ),
         judgeName: resolveTrialJudgeName(trialClasses, show.assignedJudges ?? []),
         ...(dayTrialNumber !== undefined ? { dayTrialNumber } : {}),
         ...(allShowTrials.filter(t => t.date === trial.date).length === 1

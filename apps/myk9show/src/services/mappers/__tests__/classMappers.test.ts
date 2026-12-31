@@ -90,6 +90,19 @@ describe('mapDatabaseToClass', () => {
  * exercise this route.
  */
 describe('mapReplicatedClassToDbRow — trial-day timing', () => {
+  it('carries the class start and finish times back out (MYK9-3835)', () => {
+    const row = mapReplicatedClassToDbRow({
+      id: 'c1',
+      trialId: 't1',
+      name: 'Interior Advanced',
+      actual_start_time: '2027-01-09T15:00:00.000Z',
+      actual_end_time: '2027-01-09T16:30:00.000Z',
+    } as Parameters<typeof mapReplicatedClassToDbRow>[0]);
+
+    expect(row.actual_start_time).toBe('2027-01-09T15:00:00.000Z');
+    expect(row.actual_end_time).toBe('2027-01-09T16:30:00.000Z');
+  });
+
   it('carries the class time limits and area count back out', () => {
     const row = mapReplicatedClassToDbRow({
       id: 'c1',

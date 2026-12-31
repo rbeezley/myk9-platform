@@ -519,6 +519,9 @@ export const mapReplicatedClassToDbRow = (
       time_limit_area2_seconds: 'timeLimitArea2Seconds',
       time_limit_area3_seconds: 'timeLimitArea3Seconds',
       num_areas: 'areaCount',
+      // MYK9-3835: the UKC Trial Report's start and conclusion times come from these.
+      actual_start_time: 'actual_start_time',
+      actual_end_time: 'actual_end_time',
       status: 'classStatus',
       class_order: 'classOrder',
       display_order: 'displayOrder',

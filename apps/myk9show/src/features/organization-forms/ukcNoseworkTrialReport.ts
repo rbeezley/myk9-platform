@@ -98,9 +98,12 @@ export function buildUKCNoseworkTrialReportValues(props: ReportProps): PdfFormFi
   // as typed is correct; running it through `new Date(...)` (as an earlier
   // version of this builder did via `formatTime`) parses "9:00 AM" as Invalid
   // Date and silently blanks both fields on every real trial (MYK9-828 review).
-  const timeTrialStarted = textOrUndefined(props.trial?.actualStartTime);
+  // MYK9-3835: a time typed on the trial wins; otherwise the class times stand in.
+  const timeTrialStarted =
+    textOrUndefined(props.trial?.actualStartTime) ?? textOrUndefined(props.trial?.classStartTime);
   if (timeTrialStarted) text[UKC_NOSEWORK_TRIAL_REPORT_FIELDS.timeTrialStarted] = timeTrialStarted;
-  const conclusionOfLastClass = textOrUndefined(props.trial?.actualEndTime);
+  const conclusionOfLastClass =
+    textOrUndefined(props.trial?.actualEndTime) ?? textOrUndefined(props.trial?.classEndTime);
   if (conclusionOfLastClass) {
     text[UKC_NOSEWORK_TRIAL_REPORT_FIELDS.conclusionOfLastClass] = conclusionOfLastClass;
   }

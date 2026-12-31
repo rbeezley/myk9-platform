@@ -190,6 +190,28 @@ describe('buildUKCNoseworkTrialReportValues', () => {
     });
   });
 
+  it('falls back to the class times only when the trial has none of its own (MYK9-3835)', () => {
+    const times = (trial: Record<string, string>) => {
+      const text = buildUKCNoseworkTrialReportValues({
+        showId: 'show-1',
+        showName: 'Show',
+        trial: { date: '2027-01-09', name: 'Trial 1', trialNumber: '1', judgeName: '', ...trial },
+        entries: [],
+        sortOrder: 'armband',
+      }).text!;
+      return [
+        text[UKC_NOSEWORK_TRIAL_REPORT_FIELDS.timeTrialStarted],
+        text[UKC_NOSEWORK_TRIAL_REPORT_FIELDS.conclusionOfLastClass],
+      ];
+    };
+
+    const fromClasses = { classStartTime: '8:05 AM', classEndTime: '4:10 PM' };
+    expect(times(fromClasses)).toEqual(['8:05 AM', '4:10 PM']);
+    expect(times({ ...fromClasses, actualStartTime: '8:00 AM', actualEndTime: '4:30 PM' })).toEqual(
+      ['8:00 AM', '4:30 PM']
+    );
+  });
+
   it('omits fields that require missing source data while preserving zero totals', () => {
     const values = buildUKCNoseworkTrialReportValues({
       ...reportProps,

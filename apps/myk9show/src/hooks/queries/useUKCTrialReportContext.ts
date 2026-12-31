@@ -2,6 +2,7 @@ import { useQuery, type UseQueryResult } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
 import { cacheStrategies, queryKeys } from '@/lib/queryClient';
 import type { UKCTrialReportContext } from '@/lib/reports/types';
+import { venueCityState } from '@/lib/reports/venueCityState';
 import type { ShowJudgeAssignment } from '@/types/judge-types';
 import { resolveTrialOfficials } from './useTrialOfficials';
 
@@ -50,7 +51,7 @@ async function fetchUKCTrialReportContext(
   withOfficials: boolean
 ): Promise<UKCTrialReportContext> {
   const [showRead, officialsRead] = await Promise.all([
-    supabase.from('shows').select('city, state, club_id').eq('id', showId).maybeSingle(),
+    supabase.from('shows').select('city, state, location, club_id').eq('id', showId).maybeSingle(),
     // Officials' addresses and phones are read only for the form that prints them.
     withOfficials ? supabase.rpc('get_show_officials', { p_show_id: showId }) : null,
   ]);
@@ -81,9 +82,17 @@ async function fetchUKCTrialReportContext(
     ? await resolveTrialOfficials(officialsRead.data)
     : { chairperson: null, secretary: null };
 
+  const venue = showRead.data as {
+    city: string | null;
+    state: string | null;
+    location: string | null;
+  } | null;
+  // MYK9-3835: both from the stored columns, or both read off the Location; never one of each.
+  const cityState = venue?.city || venue?.state ? venue : venueCityState(venue?.location);
+
   return {
-    venueCity: (showRead.data as { city: string | null } | null)?.city ?? null,
-    venueState: (showRead.data as { state: string | null } | null)?.state ?? null,
+    venueCity: cityState?.city ?? null,
+    venueState: cityState?.state ?? null,
     clubNumber,
     ...officials,
   };

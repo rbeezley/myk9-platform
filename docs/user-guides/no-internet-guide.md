@@ -1,6 +1,6 @@
 # No Internet at Your Show
 
-**Status:** `draft-ready`
+**Status:** `verified`
 **Audience:** Trial secretaries, judges, stewards and exhibitors
 **Last verified:** 2026-12-31, against the code on `main` and the December offline walk on a test copy. Not yet walked on a real laptop.
 

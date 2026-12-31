@@ -153,9 +153,11 @@ function classify(
   if (level.isFull) {
     return skip(
       'full',
-      level.allowsWaitlist === false
-        ? level.fullReason || 'This class is full.'
-        : 'Full. Join the waitlist from the class list if you want a spot.'
+      level.waitlistPlace
+        ? 'Already on the waitlist.'
+        : level.allowsWaitlist === false
+          ? level.fullReason || 'This class is full.'
+          : 'Full. Join the waitlist from the class list if you want a spot.'
     );
   }
   return {

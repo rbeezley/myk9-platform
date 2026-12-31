@@ -248,6 +248,7 @@ export const ElementCard: React.FC<ElementCardProps> = ({
           displayLabel={cls.displayLabel}
           isSelected={cls.isSelected}
           isAlreadyEntered={cls.isAlreadyEntered}
+          waitlistPlace={cls.waitlistPlace}
           isFull={cls.isFull}
           waitlistCount={cls.waitlistCount}
           allowsWaitlist={cls.allowsWaitlist}

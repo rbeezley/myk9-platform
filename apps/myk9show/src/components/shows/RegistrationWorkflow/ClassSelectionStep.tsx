@@ -141,7 +141,7 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
 
   const existing = useExistingEntries(showId);
   const { existingEntries, getExistingEntry, getEntriesForDog, getReEntryBlockReason } = existing;
-  const isWaitingOrDrawn = useListAndDrawHolds(selectedDogs);
+  const listHolds = useListAndDrawHolds(selectedDogs);
   const { classes: availabilityClasses, isLoading: availabilityLoading } =
     useClassAvailability(showId);
 
@@ -455,7 +455,7 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
   };
 
   const getEnrichContext = (): EnrichContext => ({
-    isWaitingOrDrawn,
+    ...listHolds,
     availabilityOf,
     availabilityClasses: countedClasses,
     availabilityLoading: availabilityLoading || staffCountsLoading,

@@ -267,4 +267,35 @@ describe('UKCNoseworkLiveScoresheet', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Entries' }));
     expect(onBack).toHaveBeenCalled();
   });
+
+  // MYK9-3847: the app passes the level from the class name, section included
+  // ("Container Master B" reads as level "Master B").
+  it.each(['Master A', 'Master B', 'Elite A', 'Elite B', 'Master', 'Elite'])(
+    'shows the alert on a %s scoresheet',
+    level => {
+      render(
+        <UKCNoseworkLiveScoresheet
+          {...defaultProps}
+          entry={{ ...defaultEntry, alertBehavior: 'Sits and looks at me' }}
+          classInfo={{ element: 'Container', level }}
+        />
+      );
+
+      expect(screen.getByTestId('scoresheet-alert')).toHaveTextContent(
+        'Alert: Sits and looks at me'
+      );
+    }
+  );
+
+  it.each(['Novice A', 'Advanced B', 'Superior A'])('shows no alert on a %s scoresheet', level => {
+    render(
+      <UKCNoseworkLiveScoresheet
+        {...defaultProps}
+        entry={{ ...defaultEntry, alertBehavior: 'Sits and looks at me' }}
+        classInfo={{ element: 'Container', level }}
+      />
+    );
+
+    expect(screen.queryByTestId('scoresheet-alert')).not.toBeInTheDocument();
+  });
 });

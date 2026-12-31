@@ -2,6 +2,8 @@
 // class does not re-read every class of every monitored show. Completeness is never inferred
 // from a partial read: any doubt returns null and the caller reads the whole show again.
 
+import type { ReadMarks } from '@/hooks/notificationChangesRead';
+
 export interface SnapshotParts {
   entries: unknown[];
   classes: unknown[];
@@ -23,9 +25,9 @@ const entryOf = (row: unknown) => row as EntryLike;
  * not trustworthy: a requested class came back missing (deleted or moved, so its show needs a
  * full read), belongs to another show, or is not in the base (a class the monitor never saw).
  */
-export function mergeClassSnapshot<T extends SnapshotParts>(
+export function mergeClassSnapshot<T extends SnapshotParts & ReadMarks>(
   base: T,
-  fresh: SnapshotParts,
+  fresh: SnapshotParts & ReadMarks,
   requestedClassIds: ReadonlySet<string>,
   showId: string
 ): T | null {
@@ -51,13 +53,28 @@ export function mergeClassSnapshot<T extends SnapshotParts>(
       ...base.entries.filter(row => !requestedClassIds.has(entryOf(row).class_id)),
       ...fresh.entries,
     ],
+    readAt: { ...base.readAt, ...fresh.readAt },
   };
 }
 
-/** Replace everything the base holds for one show with a fresh read of that show. */
-export function mergeShowSnapshot<T extends SnapshotParts>(
+/**
+ * Replace the named classes' own rows, keeping their entries (MYK9-3862: the entries come from a
+ * changes read). Null on the same doubts as `mergeClassSnapshot`.
+ */
+export function mergeClassRows<T extends SnapshotParts>(
   base: T,
-  fresh: SnapshotParts,
+  classes: unknown[],
+  requestedClassIds: ReadonlySet<string>,
+  showId: string
+): T | null {
+  const entries = base.entries.filter(row => requestedClassIds.has(entryOf(row).class_id));
+  return mergeClassSnapshot(base, { classes, entries }, requestedClassIds, showId);
+}
+
+/** Replace everything the base holds for one show with a fresh read of that show. */
+export function mergeShowSnapshot<T extends SnapshotParts & ReadMarks>(
+  base: T,
+  fresh: SnapshotParts & ReadMarks,
   showId: string
 ): T {
   // A class that moved in from another monitored show is dropped there too, never held twice.
@@ -71,5 +88,11 @@ export function mergeShowSnapshot<T extends SnapshotParts>(
     ...base,
     classes: [...base.classes.filter(row => !dropped.has(classOf(row).id)), ...fresh.classes],
     entries: [...base.entries.filter(row => !dropped.has(entryOf(row).class_id)), ...fresh.entries],
+    // A show read without a server mark loses its old one, so it is read whole until it has one.
+    since: {
+      ...Object.fromEntries(Object.entries(base.since ?? {}).filter(([id]) => id !== showId)),
+      ...fresh.since,
+    },
+    readAt: { ...base.readAt, ...fresh.readAt },
   };
 }

@@ -304,14 +304,14 @@ describe('AppHeader: the one trigger and Ctrl K open the launcher (MYK9-2754, MY
     expect(screen.queryByText('Search...')).toBeNull();
   });
 
-  it('shows the Show tools label, the hint and the magnifier in the one trigger', () => {
+  it('shows the Show tools label and the hint in the one trigger, with no magnifier', () => {
     render(<AppHeader />, { initialRoute: SHOW_ROUTE });
 
     const trigger = screen.getByTestId('header-actions-trigger');
     expect(within(trigger).getByText('Show tools')).toBeInTheDocument();
     expect(within(trigger).getByText('search dogs, people, or pick a task')).toBeInTheDocument();
-    // The magnifier is the phone form's icon; CSS hides it from md up, where the bar is the cue.
-    expect(trigger.querySelector('svg.lucide-search')).toHaveClass('md:hidden');
+    // MYK9-3872: only the quiet trigger draws a magnifier; the word names this one.
+    expect(trigger.querySelector('svg.lucide-search')).toBeNull();
   });
 
   it('gives tablet widths a short hint and keeps the key hint for lg and up (MYK9-2995)', () => {

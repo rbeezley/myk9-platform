@@ -21,8 +21,8 @@ interface HeaderActionsProps {
  * the Actions button it replaces opened the same launcher (MYK9-2754), so they are one control.
  *
  * From `md` up it is shaped like a search field: the terracotta "Actions" label, the hint "search
- * dogs, people, or pick a task", and the Ctrl K hint. Below `md` it is the solid Actions button with
- * a magnifier, left of the bell. One DOM at every width; only CSS changes, so the brand wordmark
+ * dogs, people, or pick a task", and the Ctrl K hint. Below `md` it is a solid rounded Actions
+ * button with no magnifier (owner, 2026-12-31, MYK9-3872), left of the bell. One DOM at every width; only CSS changes, so the brand wordmark
  * keeps the room `src/test/e2e/header-wordmark-fits.spec.ts` measures at 360-414px.
  *
  * The label "Actions" (MYK9-1729), "Show tools" on a show's pages (MYK9-3056), is there only when the page has actions. With none, or with only
@@ -51,23 +51,22 @@ export function HeaderActions({ onOpen, open = false, shortcutHint }: HeaderActi
       aria-expanded={open}
       aria-keyshortcuts={isApplePlatform() ? 'Meta+K' : 'Control+K'}
       className={cn(
-        // A 14px magnifier and a tight gap keep the phone button under 80px (header-wordmark-fits).
-        // Below md it shrinks and "Show tools" wraps at large text (MYK9-3344).
+        // header-wordmark-fits holds the phone button to 80px. Below md it shrinks and "Show tools" wraps at large text (MYK9-3344).
         'relative min-h-11 min-w-[44px] gap-[2px] whitespace-normal px-[4px] py-0 text-xs leading-tight sm:min-h-11 sm:gap-1 sm:px-3 sm:text-sm [&_svg]:size-3.5 md:min-w-11 md:whitespace-nowrap md:[&_svg]:size-4',
         // The search-field shape from md up: a quiet field with an outlined label. The page keeps its
         // one filled button for the next step (MYK9-2968).
         'md:w-full md:max-w-[32rem] md:justify-start md:gap-3 md:border md:border-border md:bg-muted/50 md:py-0 md:pl-1 md:pr-2 md:text-muted-foreground md:shadow-none md:hover:bg-muted/80 md:hover:opacity-100',
+        // The phone pill: transparent top and bottom borders paint it 36px tall inside the 44px
+        // tap target (MYK9-3872).
+        hasActions &&
+          'max-md:rounded-full max-md:border-x-0 max-md:border-y-4 max-md:border-transparent max-md:bg-clip-padding max-md:px-3',
         !hasActions && 'px-[8px] md:px-2 md:pl-3'
       )}
       data-testid="header-actions-trigger"
       data-tour="show-tools"
     >
-      {/* Below 360px the word needs the room: with enlarged text the magnifier pushed it out of
-          the button once Help joined the header (MYK9-3561). */}
-      <Search
-        className={cn('h-4 w-4 shrink-0', hasActions && 'max-[359px]:hidden md:hidden')}
-        aria-hidden="true"
-      />
+      {/* Only the quiet trigger draws a magnifier: the word names the Actions button. */}
+      {!hasActions && <Search className="h-4 w-4 shrink-0" aria-hidden="true" />}
       {/* The name comes from the content, so the attention badge's words join it. The bar looks
           like a search field, so the name says "search" too (WCAG 2.5.3): one sr-only text node
           after the visible label, which is hidden from the name (two spans would join without a

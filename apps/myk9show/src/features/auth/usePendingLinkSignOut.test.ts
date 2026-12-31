@@ -203,12 +203,24 @@ describe('usePendingLinkSignOut', () => {
       expectSignedOutOnce();
     });
 
-    it('ends the old sign-in as soon as they move to another screen', async () => {
+    it('ends the old sign-in without taking them off the screen they chose', async () => {
       start(16);
       renderHook(usePendingLinkSignOut);
       await tick(5_000);
-      window.history.replaceState({}, '', '/forgot-password');
+      window.history.replaceState({}, '', '/sign-up?resend=1');
       await tick();
+      expect(mockSignOut).toHaveBeenCalledWith('/sign-up?resend=1', {
+        thisDeviceOnly: true,
+        stillWanted: expect.any(Function),
+      });
+      expect(readPendingLink()).toBeNull();
+    });
+
+    it('still returns to the password screen when the new link itself runs out', async () => {
+      renderHook(usePendingLinkSignOut);
+      start();
+      window.history.replaceState({}, '', '/dogs');
+      await tick(16 * 60_000);
       expectSignedOutOnce();
     });
   });

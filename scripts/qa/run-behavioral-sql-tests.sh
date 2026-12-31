@@ -279,6 +279,7 @@ TEST_FILES=(
   "$TEST_DIR/myk9_1753_flagged_pull_test.sql"
   "$TEST_DIR/myk9_1757_pull_source_test.sql"
   "$TEST_DIR/myk9_3567_left_before_acceptance_test.sql"
+  "$TEST_DIR/myk9_3828_dog_alert_behavior_test.sql"
   "$TEST_DIR/myk9_1911_self_checkin_expected_status_test.sql"
   "$TEST_DIR/myk9_980_move_up_pending_and_reentry_test.sql"
   "$TEST_DIR/myk9_3749_dead_entries_allow_reentry_test.sql"

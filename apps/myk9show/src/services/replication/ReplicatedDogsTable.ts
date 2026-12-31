@@ -68,6 +68,8 @@ export interface ReplicatedDog {
   weight?: string | undefined;
   color?: string | undefined;
   microchipNumber?: string | undefined;
+  /** MYK9-3828: how the dog alerts. '' means cleared on this device. */
+  alertBehavior?: string | undefined;
   isSpayedNeutered?: boolean | undefined;
   imageUrl?: string | undefined;
   status?: string | undefined;
@@ -110,6 +112,7 @@ export function rowToDog(row: DogRow): ReplicatedDog {
     weight: row.weight ?? undefined,
     color: row.color ?? undefined,
     microchipNumber: row.microchip_number ?? undefined,
+    alertBehavior: row.alert_behavior ?? undefined,
     isSpayedNeutered: row.spayed_neutered ?? undefined,
     imageUrl: row.image_url ?? undefined,
     status: row.status ?? undefined,
@@ -203,6 +206,8 @@ export class ReplicatedDogsTable extends ReplicatedTable<ReplicatedDog> {
       weight: dog.weight ?? null,
       color: dog.color ?? null,
       microchip_number: dog.microchipNumber ?? null,
+      // Omitted when this device has no value, so a row cached before the column never clears it.
+      ...(dog.alertBehavior !== undefined && { alert_behavior: dog.alertBehavior || null }),
       spayed_neutered: dog.isSpayedNeutered ?? null,
       image_url: dog.imageUrl ?? null,
       // A queued offline mutation rebuilds its payload here rather than through

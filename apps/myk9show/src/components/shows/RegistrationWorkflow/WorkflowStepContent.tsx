@@ -404,6 +404,7 @@ export function WorkflowStepContent({
           <PaymentStep
             paymentResolution={paymentResolution}
             selectedDogs={optimisticState.formData.selectedDogs}
+            classSelections={optimisticState.classSelections}
             paymentMethod={optimisticState.formData.paymentMethod || ''}
             onPaymentMethodChange={onPaymentMethodChange}
             onPaymentMethodClear={onPaymentMethodClear}

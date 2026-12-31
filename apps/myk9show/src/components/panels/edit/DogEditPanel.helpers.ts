@@ -18,6 +18,7 @@ export const dogFormSchema = z.object({
   weight: z.string(),
   height: z.string(),
   microchip: z.string(),
+  alertBehavior: z.string().max(200, 'Keep the alert under 200 characters').optional(),
   imageUrl: z.string().optional(),
   pendingPhoto: z.custom<DogFormData['pendingPhoto']>().optional(),
   ownerId: z.string(),
@@ -44,6 +45,7 @@ export const dogToFormData = (dog: Partial<DogType>): DogFormData => {
     weight: dog.weight || dog.measurements?.weight?.toString() || '',
     height: dog.height || dog.measurements?.height?.toString() || '',
     microchip: dog.microchip || dog.microchipNumber || '',
+    alertBehavior: dog.alertBehavior || '',
     imageUrl: dog.imageUrl || '',
     ownerId: dog.ownerId || '',
     registrations: (dog.registrations as Registration[]) || [],
@@ -74,6 +76,7 @@ export const formDataToDog = (formData: DogFormData): Partial<DogType> => {
     },
     microchip: formData.microchip,
     microchipNumber: formData.microchip, // Keep both for compatibility
+    alertBehavior: formData.alertBehavior,
     imageUrl: formData.imageUrl,
     ownerId: formData.ownerId,
     registrations: formData.registrations,

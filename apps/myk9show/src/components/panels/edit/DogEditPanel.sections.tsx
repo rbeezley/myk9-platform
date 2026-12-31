@@ -265,6 +265,16 @@ export const BasicInfoTab: React.FC<BasicInfoTabProps> = ({
                 />
               </FormField>
 
+              <FormField label="Alert behavior" fieldId="alertBehavior">
+                <Input
+                  id="alertBehavior"
+                  value={data.alertBehavior ?? ''}
+                  onChange={handleInputChange('alertBehavior')}
+                  maxLength={200}
+                  placeholder="For example: sits and stares at the source"
+                />
+              </FormField>
+
               <div className="flex items-center space-x-3 pt-2">
                 <input
                   type="checkbox"

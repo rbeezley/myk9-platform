@@ -27,6 +27,8 @@ export interface ScoresheetHeaderProps {
   dogName: string;
   breed?: string | undefined;
   handlerName: string;
+  /** How the dog alerts, where the rulebook has the handler declare it. */
+  alert?: string | undefined;
   /** Context lines (trial date, trial label, or the sport name), shown in one row. */
   titleLines: string[];
   /** Class line: element, level and judge. */
@@ -41,6 +43,7 @@ export const ScoresheetHeader: React.FC<ScoresheetHeaderProps> = ({
   dogName,
   breed,
   handlerName,
+  alert,
   titleLines,
   subtitle,
   headerActions,
@@ -73,6 +76,11 @@ export const ScoresheetHeader: React.FC<ScoresheetHeaderProps> = ({
         </div>
         {breed ? <p className="m-0 text-sm leading-tight text-muted-foreground">{breed}</p> : null}
         <p className="m-0 text-sm leading-tight text-muted-foreground">{handlerName}</p>
+        {alert ? (
+          <p className="m-0 text-sm font-medium leading-tight" data-testid="scoresheet-alert">
+            Alert: {alert}
+          </p>
+        ) : null}
       </div>
       {headerActions}
     </header>

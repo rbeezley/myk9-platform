@@ -1,3 +1,4 @@
+import type { ClassSelectionData } from '@/types/show-registration-types';
 import type { PaymentMethodResolution } from './usePaymentMethodResolution';
 import type { JuniorHandlerDeclaration } from './JuniorHandlerDeclaration';
 import type { PaymentMethod, PaymentDetails } from '@/types/show-registration-types';
@@ -8,6 +9,8 @@ import type { WizardFollowClub } from '@/features/club-follows/useWizardFollowCl
 /** Props for the top-level PaymentStep component. */
 export interface PaymentStepProps {
   selectedDogs: string[];
+  /** MYK9-3828: which classes are picked, so a UKC Master/Elite dog is asked for its alert. */
+  classSelections?: ClassSelectionData[] | undefined;
   paymentMethod: PaymentMethod | '';
   onPaymentMethodChange: (method: PaymentMethod) => void;
   /** Clears an invalid preselected method when no payment method remains available. */

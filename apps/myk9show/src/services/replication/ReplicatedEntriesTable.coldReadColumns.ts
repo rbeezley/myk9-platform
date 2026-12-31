@@ -74,6 +74,7 @@ export const ENTRY_VIEW_MAPPER_COLUMNS = [
   'final_placement',
   'dog_call_name',
   'dog_breed',
+  'dog_alert_behavior',
   'area1_time_seconds',
   'area2_time_seconds',
   'area3_time_seconds',

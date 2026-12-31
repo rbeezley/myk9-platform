@@ -69,6 +69,7 @@ export function convertDogToDogInput(dogData: Partial<Dog>, currentDog: Dog): Pa
   if (dogData.ownerName !== undefined) result.ownerName = dogData.ownerName;
   const microchipNumber = dogData.microchip || dogData.microchipNumber;
   if (microchipNumber !== undefined) result.microchipNumber = microchipNumber;
+  if (dogData.alertBehavior !== undefined) result.alertBehavior = dogData.alertBehavior;
   if (dogData.imageUrl !== undefined) result.imageUrl = dogData.imageUrl;
   if (dogData.registrations !== undefined) {
     result.registrations = dogData.registrations.map(reg => ({

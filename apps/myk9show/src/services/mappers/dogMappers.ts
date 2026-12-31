@@ -112,6 +112,7 @@ export const mapDogInputToInsert = (input: DogInput): DbDogInsert => {
     height: measurementForWrite(input.height),
     owner_id: input.ownerId,
     microchip_number: input.microchipNumber || null,
+    alert_behavior: input.alertBehavior?.trim() || null,
     image_url: input.imageUrl || null,
     call_name: callName,
     spayed_neutered: input.spayedNeutered ?? null,
@@ -155,6 +156,7 @@ export const mapDogInputToUpdate = (input: Partial<DogInput>): DbDogUpdate => {
   if (input.height !== undefined) update.height = measurementForWrite(input.height);
   if (input.ownerId !== undefined) update.owner_id = input.ownerId;
   if (input.microchipNumber !== undefined) update.microchip_number = input.microchipNumber || null;
+  if (input.alertBehavior !== undefined) update.alert_behavior = input.alertBehavior.trim() || null;
   if (input.imageUrl !== undefined) update.image_url = input.imageUrl || null;
   if (input.spayedNeutered !== undefined) update.spayed_neutered = input.spayedNeutered;
   // The IndexedDB half of this is the `status` branch of
@@ -190,6 +192,7 @@ export const mapReplicatedDogToDbRow = (
     weight?: string | undefined;
     color?: string | undefined;
     microchipNumber?: string | undefined;
+    alertBehavior?: string | undefined;
     isSpayedNeutered?: boolean | undefined;
     imageUrl?: string | undefined;
     status?: string | undefined;
@@ -225,6 +228,7 @@ export const mapReplicatedDogToDbRow = (
       weight: 'weight',
       color: 'color',
       microchip_number: 'microchipNumber',
+      alert_behavior: 'alertBehavior',
       spayed_neutered: 'isSpayedNeutered',
       image_url: 'imageUrl',
       status: 'status',
@@ -351,6 +355,7 @@ export const mapDatabaseToDog = (dbDog: Record<string, unknown>): Dog => {
     ...(mapDbOwner(dbDog.owner) && { owner: mapDbOwner(dbDog.owner) }),
     ...(dbDog.owner_unavailable_offline === true ? { ownerUnavailableOffline: true } : {}),
     microchipNumber: dbDog.microchip_number as string,
+    alertBehavior: (dbDog.alert_behavior as string) || undefined,
     imageUrl: (dbDog.image_url as string) || undefined,
     spayedNeutered: (dbDog.spayed_neutered as boolean) ?? undefined,
     status: (dbDog.status as string as DogStatus) || 'active',
@@ -420,6 +425,7 @@ export const mapDogInputToReplicated = (input: DogInput, id: string): Replicated
     weight: measurementForWrite(input.weight) ?? undefined,
     height: measurementForWrite(input.height) ?? undefined,
     microchipNumber: input.microchipNumber || undefined,
+    alertBehavior: input.alertBehavior?.trim() || undefined,
     imageUrl: input.imageUrl || undefined,
     isSpayedNeutered: input.spayedNeutered ?? undefined,
     // Same default as `mapDogInputToInsert`, so a dog created offline reads back
@@ -456,6 +462,8 @@ export const mapPartialDogInputToReplicated = (
   if (updates.ownerId !== undefined) partial.ownerId = updates.ownerId || undefined;
   if (updates.microchipNumber !== undefined)
     partial.microchipNumber = updates.microchipNumber || undefined;
+  // '' is the cleared value here: an omitted key would leave the server's text in place.
+  if (updates.alertBehavior !== undefined) partial.alertBehavior = updates.alertBehavior.trim();
   if (updates.imageUrl !== undefined) partial.imageUrl = updates.imageUrl || undefined;
   if (updates.spayedNeutered !== undefined) partial.isSpayedNeutered = updates.spayedNeutered;
   // Mirrors the `status` branch of `mapDogInputToUpdate`, down to keying the

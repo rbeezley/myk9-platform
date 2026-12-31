@@ -256,6 +256,8 @@ export const UKCNoseworkLiveScoresheet: React.FC<LiveScoresheetProps> = ({
           dogName: entry.dogName,
           breed: entry.breed,
           handlerName: entry.handlerName,
+          // UKC has the handler declare the alert at Master and Elite.
+          alert: /^(master|elite)$/i.test(classInfo.level.trim()) ? entry.alertBehavior : undefined,
           titleLines: ['UKC Nosework'],
           subtitle: formatScoresheetSubtitle(classInfo),
           headerActions,

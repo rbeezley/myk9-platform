@@ -220,7 +220,7 @@ async function fetchEntryFormData(
     await Promise.all([
       supabase
         .from('dogs')
-        .select('id, call_name, sex, date_of_birth, owner_id, breeder_id')
+        .select('id, call_name, sex, date_of_birth, owner_id, breeder_id, alert_behavior')
         .in('id', dogIds),
       supabase
         .from('dog_registrations')
@@ -382,6 +382,7 @@ async function fetchEntryFormData(
       breed: identity.breed ?? '',
       sex: dog.sex,
       dateOfBirth: dog.date_of_birth,
+      alertBehavior: dog.alert_behavior,
       registration: reg,
       breeder: breederName || null,
       sire: pedigree?.sire ?? null,

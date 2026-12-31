@@ -10,19 +10,26 @@
 // says how to get it INTO the queue; when money already moved, it points to
 // Resolve without refund.
 
+import { DEFAULT_SITE_URL } from './clubMoneyEmails.ts';
+
 export interface AlertCopy {
   title: string;
   html: string;
 }
 
 /** Where a queued refund is approved: the one place the alert copy names. */
-export const REFUND_APPROVAL_PLACE_HTML =
-  '<strong>Waiting for you</strong> on Payouts (/admin/payouts#waiting-for-you)';
+export const REFUND_APPROVAL_PLACE_HTML = `<a href="${DEFAULT_SITE_URL}/admin/payouts#waiting-for-you"><strong>Waiting for you</strong> on Payouts</a>`;
+
+/** The admin Payouts page, for an alert about money a club is paid. */
+export const ADMIN_PAYOUTS_LINK_HTML = `<a href="${DEFAULT_SITE_URL}/admin/payouts">Payouts page in admin</a>`;
+
+/** Said when only a developer can queue the refund: no admin page does it. */
+const NEEDS_DEVELOPER = 'No admin page can queue it, so ask a developer to.';
 
 const DO_NOT_REFUND_IN_DASHBOARD =
   'Do NOT refund it from the Stripe dashboard: a dashboard refund carries no request, so an approval could refund the same money again.';
 
-const QUEUE_IT_BY_HAND = `Once the amount is known, queue it with <code>queue_payment_link_refund</code> (service role: session, payment intent, amount, reason) so it appears under ${REFUND_APPROVAL_PLACE_HTML}, then approve it there.`;
+const QUEUE_IT_BY_HAND = `${NEEDS_DEVELOPER} Once it is queued, approve it under ${REFUND_APPROVAL_PLACE_HTML}. For the developer: once the amount is known, use <code>queue_payment_link_refund</code> (service role: session, payment intent, amount, reason).`;
 
 export function dollars(cents: number): string {
   return (cents / 100).toFixed(2);
@@ -64,8 +71,8 @@ export function queueUnconfirmedAlert(input: {
      <code>${input.kind}</code>, reason <code>${input.reason}</code>), but queueing it for
      approval could not be confirmed:</p>
      <pre>${input.message}</pre>
-     <p>The webhook answered with an error, so Stripe will redeliver the event and the
-     idempotent queue write runs again. ${DO_NOT_REFUND_IN_DASHBOARD} If this persists,
+     <p>No money has been refunded. Stripe will send the payment notice again and the app
+     will try to queue the refund again. ${DO_NOT_REFUND_IN_DASHBOARD} If this persists,
      check ${REFUND_APPROVAL_PLACE_HTML} for this
      session before doing anything else.</p>`,
   };
@@ -88,7 +95,7 @@ export function abandonedCartMissingInputsAlert(input: {
 // MYK9-964: a cart_overflow request is added to a checkout whose latch already
 // closed by calling complete_cart_fulfillment again. It keeps the order it
 // finds and inserts the request, idempotent on (session, kind).
-const QUEUE_CART_OVERFLOW_BY_HAND = `Once the amount is known, queue it with <code>complete_cart_fulfillment</code> (service role: the session, its existing <code>stripe_orders</code> row as <code>to_jsonb(o)</code>, the amount, reason <code>partial_no_service_lines</code>) so it appears under ${REFUND_APPROVAL_PLACE_HTML}, then approve it there.`;
+const QUEUE_CART_OVERFLOW_BY_HAND = `${NEEDS_DEVELOPER} Once it is queued, approve it under ${REFUND_APPROVAL_PLACE_HTML}. For the developer: once the amount is known, use <code>complete_cart_fulfillment</code> (service role: the session, its existing <code>stripe_orders</code> row as <code>to_jsonb(o)</code>, the amount, reason <code>partial_no_service_lines</code>).`;
 
 /** Unserved cart lines whose refundable amount could not be derived: nothing was queued. */
 export function overflowNeedsManualAmountAlert(input: {
@@ -147,7 +154,7 @@ export function paymentLinkNeedsManualAmountAlert(input: {
 // unfulfilled_charge request for the full charge. The builders below are the
 // summary of its awaiting-approval alert (ensureRefundRequestAlert), one per
 // reason; the missing-inputs one is raised when nothing could be queued.
-const QUEUE_UNFULFILLED_BY_HAND = `Once the payment intent and amount are known, queue it with <code>queue_unfulfilled_charge_refund</code> (service role: session, payment intent, the full amount charged, reason) so it appears under ${REFUND_APPROVAL_PLACE_HTML}, then approve it there.`;
+const QUEUE_UNFULFILLED_BY_HAND = `${NEEDS_DEVELOPER} Once it is queued, approve it under ${REFUND_APPROVAL_PLACE_HTML}. For the developer: once the payment intent and amount are known, use <code>queue_unfulfilled_charge_refund</code> (service role: session, payment intent, the full amount charged, reason).`;
 
 const QUEUED_IN_FULL = `No entries were created, so the full amount charged, service fee included, is queued under ${REFUND_APPROVAL_PLACE_HTML}.`;
 
@@ -355,7 +362,7 @@ export function duplicateSubscriptionNotQueuedAlert(
   }
 ): AlertCopy {
   const summary = `Customer <code>${input.customerId}</code> holds two live premium subscriptions. Keep <code>${input.keptSubscriptionId}</code>; the newer one, <code>${input.duplicateSubscriptionId}</code>, is the duplicate.`;
-  const queueByHand = `queue it with <code>queue_duplicate_subscription_refund</code> (service role: subscription, checkout session, payment intent, amount) so it appears under ${REFUND_APPROVAL_PLACE_HTML}, then approve it there.`;
+  const queueByHand = `ask a developer to queue it, then approve it under ${REFUND_APPROVAL_PLACE_HTML}. For the developer: use <code>queue_duplicate_subscription_refund</code> (service role: subscription, checkout session, payment intent, amount).`;
   const ids = `(session <code>${input.sessionId ?? 'unknown'}</code>, payment intent <code>${input.paymentIntentId ?? 'unknown'}</code>)`;
   if (input.reason === 'nothing_charged') {
     return {

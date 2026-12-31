@@ -380,10 +380,10 @@ Deno.serve(async req => {
           `<p>Stripe refund <code>${refund.id}</code> (${(refund.amount / 100).toFixed(2)} USD)
            was issued for entry <code>${entry_id}</code>, but stamping the entry failed:</p>
            <pre>${failureDetail}</pre>
-           <p>Until the entry's refund columns are set, the payout cron computes the
-           show's transfer WITHOUT this refund. Recovery: retry the refund from the
-           entries page (it reuses the existing Stripe refund — no double refund), or
-           stamp the entry manually.</p>`,
+           <p>The money was refunded, but until the entry is marked refunded the club's payout
+           will NOT take it off. Press refund again on the entries page (it reuses the refund
+           Stripe already made, so nobody is paid twice). If that fails, ask a developer to mark
+           the entry refunded.</p>`,
           { source: 'stripe-refund-entry', dedupeKey: `entry-refund-not-recorded-${entry_id}` }
         );
         return corsResponse(

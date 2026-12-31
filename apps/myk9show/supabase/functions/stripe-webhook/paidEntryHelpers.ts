@@ -68,12 +68,11 @@ export async function resolvePaidWaitlistOffers(entryIds: string[], sessionId: s
     console.error('Cart paid but waitlist row could not be resolved:', error);
     await alertAdmin(
       'Cart paid but waitlist offer stayed open',
-      `<p>Session <code>${sessionId}</code> paid entries
-       <code>${entryIds.join(', ')}</code>, but resolving the linked
-       <code>waitlist_entries.promoted_entry_id</code> rows failed:</p>
+      `<p>The exhibitor paid for entries <code>${entryIds.join(', ')}</code> (checkout
+       <code>${sessionId}</code>), but their wait-list offer is still marked open:</p>
        <pre>${error.message}</pre>
-       <p>Recovery: mark the matching waitlist row accepted manually so the
-       cascade does not offer the spot again.</p>`,
+       <p>Ask a developer to mark the wait-list offer accepted, so the same spot is not offered
+       to someone else.</p>`,
       { source: 'stripe-webhook', dedupeKey: `waitlist-offer-not-resolved-${sessionId}` }
     );
   }

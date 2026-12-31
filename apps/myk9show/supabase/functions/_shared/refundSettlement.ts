@@ -295,7 +295,7 @@ async function afterSettle(
        <p>${
          reopened
            ? `The customer was NOT paid. The request is back under ${REFUND_APPROVAL_PLACE_HTML}; approving it again issues a new refund.`
-           : `The request reads <code>${row.request_status}</code> from its other attempts.`
+           : `Its other attempts leave the request as <code>${row.request_status}</code>.`
        }</p>`,
       {
         source: SOURCE,
@@ -335,11 +335,12 @@ async function afterSettle(
     if (error) {
       await deps.alertAdmin(
         'Approved refund not recorded on the order',
-        `<p>Refund <code>${refund.id}</code> (payment intent <code>${s.paymentIntentId}</code>)
-         could not be written to <code>stripe_order_refunds</code>:</p>
+        `<p>The money was refunded (refund <code>${refund.id}</code>, payment
+         <code>${s.paymentIntentId}</code>), but the app could not record it on the order:</p>
          <pre>${error.message}</pre>
-         <p>The charge.refunded webhook books it again; if the order still reads as
-         collected in full, set <code>make_whole_refunded_cents</code> by hand.</p>`,
+         <p>Stripe's refund notice records it again. If the order still shows the full amount as
+         collected, ask a developer to record the refund.</p>
+         <p>For the developer: <code>make_whole_refunded_cents</code> on the order.</p>`,
         { source: SOURCE, dedupeKey: `approved-refund-ledger-${refund.id}` }
       );
     }

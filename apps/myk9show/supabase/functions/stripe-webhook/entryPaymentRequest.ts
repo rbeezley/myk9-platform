@@ -8,6 +8,7 @@ import {
 } from '../_shared/entryPaymentReconcile.ts';
 import { reconcileEntryPaymentUpdateOutcome } from '../_shared/entryPaymentUpdateReconcile.ts';
 import { alertAdmin } from '../_shared/alertAdmin.ts';
+import { ADMIN_PAYOUTS_LINK_HTML } from '../_shared/refundAlertCopy.ts';
 import { recordChargedFeesForStamped } from '../_shared/entryFeeRecord.ts';
 import { decodeStampedPlatformFeeRates } from '../_shared/platformFee.ts';
 import { resolveAcceptedEntrySnapshot } from '../_shared/orderSnapshot.ts';
@@ -229,10 +230,10 @@ export async function handleEntryPaymentRequestCompleted(session: Stripe.Checkou
           console.error(`Failed to mark entry ${patch.id} paid:`, error);
           await alertAdmin(
             'Payment link paid but an entry could not be stamped',
-            `<p>Session <code>${session.id}</code> was PAID but stamping entry
-         <code>${patch.id}</code> failed:</p><pre>${error.message}</pre>
-         <p>Until it is stamped paid+online, cron-process-payouts will NOT pay the
-         club for it. Recovery: stamp the entry manually.</p>`,
+            `<p>The exhibitor paid (checkout <code>${session.id}</code>), but the app could not
+         mark entry <code>${patch.id}</code> as paid:</p><pre>${error.message}</pre>
+         <p>Until it is marked, the club will NOT be paid for it. Ask a developer to mark the
+         entry paid online, then check the ${ADMIN_PAYOUTS_LINK_HTML}.</p>`,
             { source: 'stripe-webhook', dedupeKey: `payment-link-stamp-failed-${patch.id}` }
           );
         }
@@ -295,9 +296,10 @@ export async function handleEntryPaymentRequestCompleted(session: Stripe.Checkou
       await alertAdmin(
         'Paid entry fee could not be recorded',
         `<p>Entry <code>${stampedId}</code> was paid ${(chargedCents / 100).toFixed(2)} USD
-         (session <code>${session.id}</code>) but its entry_fee could not be recorded:</p>
+         (checkout <code>${session.id}</code>), but the app could not save the fee on it:</p>
          <pre>${error.message}</pre>
-         <p>Recovery: set entry_fee to ${(chargedCents / 100).toFixed(2)} on that entry.</p>`,
+         <p>The money was received. Ask a developer to set the entry's fee to
+         ${(chargedCents / 100).toFixed(2)}.</p>`,
         { source: 'stripe-webhook', dedupeKey: `entry-fee-record-failed-${stampedId}` }
       );
     }
@@ -352,9 +354,11 @@ export async function handleEntryPaymentRequestCompleted(session: Stripe.Checkou
       `<p>Session <code>${session.id}</code> was PAID, but Stripe reported no
        line-item fee for accepted entries
        <code>${linkFeeSplit.missingFeeEntryIds.join(', ')}</code>.</p>
-       <p><code>entry_subtotal_cents</code> / <code>platform_fee_cents</code> were
-       left NULL rather than estimated, so this order reports as
-       rate-unverifiable in reconciliation until the values are set by hand.</p>`,
+       <p>The money was received. The app left the order's fee breakdown blank rather than
+       guess it, so the order cannot be checked against the service-fee rate until a developer
+       fills it in.</p>
+       <p>For the developer: <code>entry_subtotal_cents</code> and
+       <code>platform_fee_cents</code>.</p>`,
       { source: 'stripe-webhook', dedupeKey: `payment-link-fee-unverifiable-${session.id}` }
     );
   }

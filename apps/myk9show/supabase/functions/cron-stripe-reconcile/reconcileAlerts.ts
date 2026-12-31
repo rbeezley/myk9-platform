@@ -2,6 +2,7 @@
 // One alert row per difference, keyed `stripe-reconcile-<kind>-<id>`, so a difference that
 // lasts several nights keeps one open row. The night's new differences share one email
 // (MYK9-2850): differenceDigest.
+import { DEFAULT_SITE_URL } from '../_shared/clubMoneyEmails.ts';
 import { usd } from './compare.ts';
 import type { Difference, DifferenceSide } from './reconcileTypes.ts';
 
@@ -37,12 +38,17 @@ function differenceBody(difference: Difference): string {
   );
 }
 
+/** First in the email (MYK9-3846): an open difference is not emailed a second time. */
+const SENT_ONCE =
+  '<p><strong>This is the only email about this.</strong> Its alert stays open on ' +
+  `<a href="${DEFAULT_SITE_URL}/admin/health">System Health</a>, with no further email, while ` +
+  'the difference remains.</p>';
+
 function footer(mode: string): string {
   return (
     `<p>Found by the nightly Stripe check (${escapeHtml(mode)} mode). Nothing was changed, ` +
-    'refunded or sent. Compare both records and correct the one that is wrong. Each ' +
-    'difference has its own alert on System Health; it stays open, with no further email, ' +
-    'while the difference remains. Closing an alert before the record is corrected brings ' +
+    'refunded or sent. Compare both records and correct the one that is wrong; if it is the ' +
+    'app’s record, ask a developer. Closing an alert before the record is corrected brings ' +
     'it back the next night.</p>'
   );
 }
@@ -77,6 +83,11 @@ function entryBody({ difference, saved }: DigestEntry): string {
   return differenceBody(difference) + (saved ? '' : NOT_SAVED);
 }
 
+/** Only when every row was saved: an unsaved difference is emailed again tomorrow. */
+function opening(entries: DigestEntry[]): string {
+  return entries.every(e => e.saved) ? SENT_ONCE : '';
+}
+
 /**
  * One email for the night's new differences (MYK9-2850), listing every one. One difference
  * reads as its own alert did; several are numbered under one subject.
@@ -87,12 +98,13 @@ export function differenceDigest(entries: DigestEntry[], mode: string) {
     const only = entries[0]!;
     return {
       subject: differenceSubject(only.difference),
-      html: entryBody(only) + footer(mode),
+      html: opening(entries) + entryBody(only) + footer(mode),
     };
   }
   return {
     subject: `Stripe check: ${entries.length} records differ from the app's records`,
     html:
+      opening(entries) +
       `<p>The nightly Stripe check found ${entries.length} new differences.</p>` +
       `<ol>${entries.map(e => `<li>${entryBody(e)}</li>`).join('')}</ol>` +
       footer(mode),

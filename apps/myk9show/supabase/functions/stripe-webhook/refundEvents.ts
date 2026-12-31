@@ -42,12 +42,11 @@ async function bookSucceededRefund(refund: Stripe.Refund) {
   if (rows?.length === 0) {
     await alertAdmin(
       'Succeeded refund arrived before its order — awaiting attachment',
-      `<p>Refund <code>${refund.id}</code> for payment intent
-       <code>${paymentIntentId}</code> succeeded before its
-       <code>stripe_orders</code> row existed. The refund fact is retained and
-       will attach automatically when the order is inserted.</p>
-       <p>If the order never appears, investigate the checkout webhook for this
-       payment intent; the retained refund currently contributes to no order.</p>`,
+      `<p>Stripe refunded money (refund <code>${refund.id}</code>, payment
+       <code>${paymentIntentId}</code>) before the app had saved the order. The refund is kept
+       and will attach to the order when it arrives.</p>
+       <p>You do not need to do anything yet. If the order never appears, ask a developer to
+       look into this payment.</p>`,
       {
         source: 'stripe-webhook',
         dedupeKey: `refund-awaiting-order-${refund.id}`,
@@ -101,9 +100,8 @@ export async function handleTerminalRefund(
 
   const paymentIntentId = extractPaymentIntentId(refund.payment_intent);
   let ledgerNote =
-    '<p>The order ledger could NOT be corrected automatically: this refund carries no ' +
-    'payment intent, so the reversal had nothing to key on. Clear the order refund ' +
-    'columns by hand.</p>';
+    '<p>The app could not correct the order automatically, because this refund names no ' +
+    'payment. Ask a developer to remove the refund from the order.</p>';
   // True once the order ledger is known to be right for this refund.
   let ledgerSettled = false;
 
@@ -120,25 +118,22 @@ export async function handleTerminalRefund(
       const rows = (data ?? []) as Array<{ order_id: string; reversed: boolean }>;
       const changed = rows.filter(r => r.reversed).length;
       if (rows.length === 0) {
-        ledgerNote = `<p>The order ledger was NOT corrected: no <code>stripe_orders</code> row
-           matched payment intent <code>${paymentIntentId}</code>. Nothing was booked
-           against an order, so nothing needed reversing — but verify by hand.</p>`;
+        ledgerNote = `<p>No order in the app matches payment <code>${paymentIntentId}</code>,
+           so there was nothing to correct. Check the payment in Stripe.</p>`;
       } else if (changed === 0) {
         ledgerSettled = true;
-        ledgerNote = `<p>The order ledger was already corrected for this refund (idempotent
-           redelivery) — no change made.</p>`;
+        ledgerNote = `<p>The order was already corrected for this refund. No change made.</p>`;
       } else {
         ledgerSettled = true;
-        ledgerNote = `<p>The order ledger HAS been corrected automatically: this refund's
-           ${(refund.amount / 100).toFixed(2)} USD was reversed out of ${changed}
-           <code>stripe_orders</code> row(s) and the refunded status re-derived, so
-           reconciliation no longer subtracts money the customer never received.</p>`;
+        ledgerNote = `<p>The app has already corrected the order: the
+           ${(refund.amount / 100).toFixed(2)} USD the customer never received is no longer
+           counted as refunded.</p>`;
       }
     } catch (err) {
       console.error(`Could not reverse failed refund ${refund.id} on the order ledger:`, err);
-      ledgerNote = `<p>The order ledger could NOT be corrected automatically
+      ledgerNote = `<p>The app could not correct the order automatically
          (<code>${err instanceof Error ? err.message : String(err)}</code>). The order still
-         records a refund the customer never received — clear its refund columns by hand.</p>`;
+         shows a refund the customer never received. Ask a developer to remove it.</p>`;
     }
   }
 
@@ -259,14 +254,13 @@ export async function recordOrderRefundCents(
     console.error(`Could not record refund ${refund.refundId} for ${paymentIntentId}:`, error);
     await alertAdmin(
       'Refund not recorded on the order — reconciliation understated',
-      `<p>Refund <code>${refund.refundId}</code> for payment intent
-       <code>${paymentIntentId}</code> (${(amountCents / 100).toFixed(2)} USD,
-       kind <code>${refund.kind}</code>) could not be written to
-       <code>stripe_order_refunds</code>:</p>
+      `<p>${(amountCents / 100).toFixed(2)} USD was refunded (refund <code>${refund.refundId}</code>,
+       payment <code>${paymentIntentId}</code>, kind <code>${refund.kind}</code>), but the app could
+       not record it on the order:</p>
        <pre>${error.message}</pre>
-       <p>The order was deliberately NOT marked refunded, so reconciliation still
-       reports it as collected and the drift stays visible. Until the refund
-       columns are set by hand, this order overstates collections.</p>`,
+       <p>The order still shows that money as collected, so totals are too high until it is
+       recorded. Ask a developer to record the refund.</p>
+       <p>For the developer: the <code>stripe_order_refunds</code> write failed.</p>`,
       {
         source: 'stripe-webhook',
         dedupeKey: `refund-write-failed-${refund.refundId}`,

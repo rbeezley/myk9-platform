@@ -107,10 +107,11 @@ export function buildUnmatchedRefundAlert(
     severity: 'warn',
     title: `Unmatched refund for payment intent ${paymentIntentId} — no order found`,
     html: `<p>Stripe shows $${dollars} refunded (payment <code>${paymentIntentId}</code>, charge
-     <code>${chargeId}</code>), but no order in the app matches it. The app changed nothing.</p>
+     <code>${chargeId}</code>), but no order in the app matches it yet.</p>
      <p>Look the payment up in the Stripe dashboard. It may belong to another Stripe account or to
      test mode, or be older than the app's records. If it is a myK9Show payment, ask a developer
-     to record the refund.</p>`,
+     why its order is missing. Do not have the refund entered again: the app may already be
+     holding it to attach when the order arrives.</p>`,
     dedupeKey: eventId,
     detail: { paymentIntentId, chargeId, refundedAmountCents },
   };

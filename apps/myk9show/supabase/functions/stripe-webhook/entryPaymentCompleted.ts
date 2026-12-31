@@ -405,8 +405,9 @@ export async function handleEntryPaymentCompleted(
       `<p>Checkout session <code>${session.id}</code> was PAID for cart <code>${cartId}</code>,
        but Stripe reported no payment intent, so nothing could be recorded against it. No
        entries were created and the cart is untouched.</p>
-       <p>Look this checkout up in the Stripe dashboard. Once it shows a payment, send the
-       notice again (Developers → Events → Resend).</p>`,
+       <p>Look this checkout up in the Stripe dashboard to see whether money was taken, then ask
+       a developer to finish it. Sending the notice again will not help, because it carries no
+       payment.</p>`,
       { source: 'stripe-webhook', dedupeKey: `paid-checkout-no-intent-${session.id}` }
     );
     return;

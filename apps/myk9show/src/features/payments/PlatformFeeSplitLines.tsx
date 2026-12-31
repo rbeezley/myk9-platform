@@ -33,12 +33,61 @@ interface PlatformFeeSplitLinesProps {
   rates: PlatformFeeRates;
   /** The wizard explains each line; the cart stays concise and links to /fees. */
   showExplanation?: boolean;
+  /** False when the caller places `PlatformFeeNotes` itself. */
+  showNotes?: boolean;
+}
+
+/**
+ * What the two lines mean, and the refund rule. Separate so the wizard can print them under
+ * the total, which then stays in view on a phone (MYK9-3886).
+ */
+export function PlatformFeeNotes({
+  subtotalCents,
+  rates,
+  showExplanation = true,
+}: Omit<PlatformFeeSplitLinesProps, 'showNotes'>) {
+  const split = splitPlatformFee(subtotalCents, rates);
+  if (split.feeCents <= 0) return null;
+
+  return (
+    <div className="space-y-1">
+      {/* Never says "on an order this small": the flag measures the
+          arithmetic, not the size, and below ~3% it binds at every size. */}
+      {split.cardProcessingCoversWholeFee && (
+        <p className="text-xs text-muted-foreground">{CARD_PROCESSING_TAKES_WHOLE_FEE_NOTE}</p>
+      )}
+      {showExplanation && (
+        <p className="text-xs text-muted-foreground">
+          {/* When capped, the amount is NOT the standard rate (the note above
+              says why), so the rate is named only when it is the rate charged. */}
+          {split.cardProcessingCoversWholeFee
+            ? 'Card processing pays for taking your card.'
+            : `Card processing pays for taking your card, at Stripe’s standard rate (${formatCardRateLabel()}).`}{' '}
+          The myK9Show fee is what myK9Show keeps. The club receives 100% of the entry fees.
+        </p>
+      )}
+      {/* MYK9-3179 (C16): the refund rule at body size, not fine print. */}
+      <p className="text-sm text-foreground">
+        A refund returns entry fees, not these two fees, except in the cases explained in{' '}
+        <Link
+          to="/fees"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="underline hover:text-foreground"
+        >
+          How our fees work
+        </Link>
+        .
+      </p>
+    </div>
+  );
 }
 
 export function PlatformFeeSplitLines({
   subtotalCents,
   rates,
   showExplanation = true,
+  showNotes = true,
 }: PlatformFeeSplitLinesProps) {
   const headingId = useId();
   const split = splitPlatformFee(subtotalCents, rates);
@@ -63,36 +112,13 @@ export function PlatformFeeSplitLines({
         </div>
       </div>
 
-      <div className="space-y-1">
-        {/* Never says "on an order this small": the flag measures the
-            arithmetic, not the size, and below ~3% it binds at every size. */}
-        {split.cardProcessingCoversWholeFee && (
-          <p className="text-xs text-muted-foreground">{CARD_PROCESSING_TAKES_WHOLE_FEE_NOTE}</p>
-        )}
-        {showExplanation && (
-          <p className="text-xs text-muted-foreground">
-            {/* When capped, the amount is NOT the standard rate (the note above
-                says why), so the rate is named only when it is the rate charged. */}
-            {split.cardProcessingCoversWholeFee
-              ? 'Card processing pays for taking your card.'
-              : `Card processing pays for taking your card, at Stripe’s standard rate (${formatCardRateLabel()}).`}{' '}
-            The myK9Show fee is what myK9Show keeps. The club receives 100% of the entry fees.
-          </p>
-        )}
-        {/* MYK9-3179 (C16): the refund rule at body size, not fine print. */}
-        <p className="text-sm text-foreground">
-          A refund returns entry fees, not these two fees, except in the cases explained in{' '}
-          <Link
-            to="/fees"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="underline hover:text-foreground"
-          >
-            How our fees work
-          </Link>
-          .
-        </p>
-      </div>
+      {showNotes && (
+        <PlatformFeeNotes
+          subtotalCents={subtotalCents}
+          rates={rates}
+          showExplanation={showExplanation}
+        />
+      )}
     </div>
   );
 }

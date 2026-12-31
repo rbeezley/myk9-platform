@@ -4,7 +4,7 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
 import { formatCartCurrency, type PlatformFeeRates } from '@/store/cartStore.helpers';
-import { PlatformFeeSplitLines } from '@/features/payments/PlatformFeeSplitLines';
+import { PlatformFeeNotes, PlatformFeeSplitLines } from '@/features/payments/PlatformFeeSplitLines';
 import { getPaymentMethodLabel } from '../PaymentStep/utils';
 import { availabilityPlaceholder } from '../PaymentStep/types';
 import type { PaymentMethod } from '@/types/show-registration-types';
@@ -150,7 +150,11 @@ export const EntriesPanelTotals: React.FC<EntriesPanelTotalsProps> = ({
             </div>
           )}
           {totals?.isPayableCard && (
-            <PlatformFeeSplitLines subtotalCents={totals.entryFeeCents} rates={payment.rates} />
+            <PlatformFeeSplitLines
+              subtotalCents={totals.entryFeeCents}
+              rates={payment.rates}
+              showNotes={false}
+            />
           )}
           <Separator />
           <div className="flex items-baseline justify-between gap-2 text-lg font-semibold">
@@ -158,6 +162,9 @@ export const EntriesPanelTotals: React.FC<EntriesPanelTotalsProps> = ({
             <span>{totals?.isFormMoney ? 'Total entry fees' : 'Total due'}</span>
             <span className="tabular-nums">{amountDue}</span>
           </div>
+          {totals?.isPayableCard && (
+            <PlatformFeeNotes subtotalCents={totals.entryFeeCents} rates={payment.rates} />
+          )}
           {totals?.requiresPaymentMethod && (
             <Alert>
               <Info className="h-4 w-4" />

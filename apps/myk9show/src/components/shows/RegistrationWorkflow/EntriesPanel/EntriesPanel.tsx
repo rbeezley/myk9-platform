@@ -233,12 +233,12 @@ export const EntriesPanel: React.FC<EntriesPanelProps> = ({
           <div
             id="entries-panel-details-list"
             data-testid="entries-panel-details-list"
-            className="flex max-h-[60vh] flex-col gap-4 overflow-y-auto border-b border-border px-4 py-3"
+            className="max-h-[65vh] space-y-4 overflow-y-auto border-b border-border px-4 py-3"
           >
-            {/* The classes scroll and the money stays put, so no fee line is cut off at the
-                bar's edge (MYK9-3886). A very short screen scrolls the whole drawer. */}
-            <div className="min-h-20 overflow-y-auto">{lines}</div>
-            <div className="shrink-0">{totalsBlock}</div>
+            {/* A long list scrolls in its own box, so every fee line and the total are in
+                view as soon as the drawer opens (MYK9-3886). */}
+            <div className="max-h-[18vh] overflow-y-auto">{lines}</div>
+            {totalsBlock}
           </div>
         )}
         {/* No vertical padding on a phone: the 44px Details button already sets

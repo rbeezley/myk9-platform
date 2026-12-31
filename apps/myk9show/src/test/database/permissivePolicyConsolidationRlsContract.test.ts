@@ -269,6 +269,12 @@ const reviewedLaterPolicyDdl: Readonly<Record<string, string>> = {
     'person from the staff member who added them. Same policy name, same single SELECT command, ' +
     'same TO authenticated role; no INSERT or UPDATE policy changes, so the consolidation counts ' +
     'and overlap groups are unaffected.',
+  '20261231142300_myk9_3855_hide_test_accounts.sql':
+    'MYK9-3855. From this inventory it touches dogs (dogs_select) and people (people_select). ' +
+    'The directory arm of each now also skips test accounts and their dogs for staff of a real ' +
+    'club. Same policy names, same single SELECT command, same TO authenticated role; narrowing ' +
+    'only, and no INSERT/UPDATE/DELETE policy is touched, so the consolidation counts this test ' +
+    'pins are unaffected.',
 };
 
 const tableCases: TableCase[] = [

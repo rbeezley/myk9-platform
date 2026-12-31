@@ -246,17 +246,18 @@ export const DogSelectionStep: React.FC<DogSelectionStepProps> = ({
       <div className="space-y-4">
         <h3 className="text-lg font-semibold">Choose dogs to enter</h3>
 
-        {/* Search and Add a dog share one row (MYK9-2990): stacked they pushed the first dog
-            under the fixed summary bar on a phone. */}
+        {/* Search and Add a dog share one row where both fit (MYK9-2990). On a phone the button
+            left the search box too narrow for its placeholder, so they stack (MYK9-3871); the
+            first dog must still clear the fixed summary bar. */}
         <div className="space-y-1">
-          <div className="flex items-center gap-2">
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
             <SearchBar
               value={searchQuery}
               onChange={setSearchQuery}
               placeholder="Search dogs"
               aria-label="Search dogs by call name"
               size="sm"
-              className="min-w-0 flex-1"
+              className="min-w-0 sm:flex-1"
             />
             <Button
               type="button"
@@ -300,11 +301,10 @@ export const DogSelectionStep: React.FC<DogSelectionStepProps> = ({
                 >
                   <CardContent className="p-0">
                     <div className="flex items-start space-x-3">
-                      {/* The 44px touch floor belongs to this WRAPPER, never to
-                      the checkbox's painted box: sizing the control itself gave
-                      a 44px square around a 16px tick (MYK9-485). The whole
-                      Card also toggles selection, so this hit area is a second
-                      one, not the only one. */}
+                      {/* The 44px floor never sizes the checkbox's painted box: that gave
+                      a 44px square around a 16px tick (MYK9-485). The box is 20px on a
+                      phone, and its ::after stretches the control's own hit area to
+                      44px (MYK9-3871). The whole Card also toggles selection. */}
                       <span className="flex min-h-11 min-w-11 shrink-0 items-center justify-center">
                         <Checkbox
                           aria-label={`Select ${getDogDisplayName(dog)}`}
@@ -317,6 +317,7 @@ export const DogSelectionStep: React.FC<DogSelectionStepProps> = ({
                           }
                           onCheckedChange={() => handleDogToggle(dog.id)}
                           onClick={e => e.stopPropagation()}
+                          className="relative h-5 w-5 after:absolute after:-inset-[13px] sm:h-4 sm:w-4 sm:after:-inset-[15px]"
                         />
                       </span>
 

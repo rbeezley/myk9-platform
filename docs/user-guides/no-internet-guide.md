@@ -22,7 +22,9 @@ Three things follow:
 | Weak signal, or signal in some spots only | Put the judges' devices and the secretary's laptop on one phone hotspot that has signal.                                                              |
 | No signal at all                          | Run the show from one laptop. Judges score on paper, and the secretary types the results in. Placements, results sheets and labels are ready on site. |
 
-With no signal, a judge can still score on a phone, but the scores stay on that phone until it finds signal. The laptop cannot place the class or print its results until then.
+Results the secretary types into the laptop can be placed and printed right away, with no internet. An exact tie waits for the internet, because the coin flip does.
+
+A judge can also score on a phone with no signal, but those scores stay on that phone until it finds signal. The laptop cannot place or print those results until then.
 
 ---
 

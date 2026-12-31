@@ -88,7 +88,9 @@ export const EntriesPanelTotals: React.FC<EntriesPanelTotalsProps> = ({
   });
 
   return (
-    <div className="space-y-2">
+    // `contents` below lg: the phone drawer is then the total row's containing block, so the
+    // row can pin to the drawer's bottom edge from anywhere in the list (MYK9-3886).
+    <div className="space-y-2 max-lg:contents">
       <Separator />
       <p className="text-sm text-muted-foreground">
         {classCount} class{classCount === 1 ? '' : 'es'}
@@ -157,8 +159,7 @@ export const EntriesPanelTotals: React.FC<EntriesPanelTotalsProps> = ({
             />
           )}
           <Separator />
-          {/* MYK9-3886: in the phone drawer the total holds its place at the bottom edge, so a
-              short (landscape) screen still shows it. `-bottom-3` covers the drawer's padding. */}
+          {/* `-bottom-3` covers the drawer's padding. */}
           <div className="flex items-baseline justify-between gap-2 text-lg font-semibold max-lg:sticky max-lg:-bottom-3 max-lg:bg-card max-lg:py-1">
             {/* MYK9-1966: with the form's money chosen nothing may be owed, so the row names the fees. */}
             <span>{totals?.isFormMoney ? 'Total entry fees' : 'Total due'}</span>

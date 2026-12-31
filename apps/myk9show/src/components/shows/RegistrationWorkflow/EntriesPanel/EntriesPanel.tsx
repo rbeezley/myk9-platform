@@ -236,9 +236,10 @@ export const EntriesPanel: React.FC<EntriesPanelProps> = ({
             // A short (landscape) screen leaves less than 65vh above the bar's own buttons.
             className="max-h-[max(8rem,min(65vh,calc(100dvh-16rem)))] space-y-4 overflow-y-auto border-b border-border px-4 py-3"
           >
-            {/* A long list scrolls in its own box, so every fee line and the total are in
-                view as soon as the drawer opens (MYK9-3886). */}
-            <div className="max-h-[18vh] overflow-y-auto [@media(max-height:500px)]:max-h-12">
+            {/* On a tall screen a long list scrolls in its own box, so the fee lines are in view
+                as the drawer opens. A short screen scrolls the drawer as one, under the pinned
+                total, so no row is squeezed (MYK9-3886). */}
+            <div className="[@media(min-height:501px)]:max-h-[18vh] [@media(min-height:501px)]:overflow-y-auto">
               {lines}
             </div>
             {totalsBlock}

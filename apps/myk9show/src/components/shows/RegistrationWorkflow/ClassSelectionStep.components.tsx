@@ -140,9 +140,9 @@ export const TrialSection: React.FC<TrialSectionProps> = ({
         type="button"
         onClick={onToggle}
         aria-expanded={isExpanded}
-        className="-mx-1 flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 rounded-sm px-1 pb-2 transition-colors hover:bg-muted/30"
+        className="-mx-1 flex min-h-11 w-full cursor-pointer flex-wrap items-center justify-between gap-x-2 gap-y-0.5 rounded-sm px-1 pb-2 transition-colors hover:bg-muted/30 sm:flex-nowrap"
       >
-        <div className="flex min-w-0 items-start gap-2 text-left">
+        <div className="flex min-w-0 flex-1 items-start gap-2 text-left">
           <ChevronRight
             className={cn(
               'mt-1 h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-200',
@@ -169,7 +169,9 @@ export const TrialSection: React.FC<TrialSectionProps> = ({
           </div>
         </div>
         {selectedCount > 0 && (
-          <span className="whitespace-nowrap text-sm font-medium text-primary">
+          // MYK9-3871: beside the trial this squeezed the type pill and judge line on a phone,
+          // so there it takes its own line, under the text (pl-6 clears the chevron).
+          <span className="basis-full whitespace-nowrap pl-6 text-left text-sm font-medium text-primary sm:basis-auto sm:pl-0">
             {selectedCount} {selectedCount === 1 ? 'class' : 'classes'} picked
           </span>
         )}

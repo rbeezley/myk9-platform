@@ -24,6 +24,7 @@ import {
   type NamedShowSource,
 } from './ringsideEntryResolver';
 import { hasRingsideAccountShowAccess } from './ringsideAccountAccess';
+import { ringsideShowRef } from './ringsideShowRef';
 
 export interface RingsideEntryShows {
   liveShows: RingsideShowRef[];
@@ -85,18 +86,7 @@ export function useRingsideEntryShows(): RingsideEntryShows {
     // The same store lookup supplies each show's venue, city, state and dates
     // for the detail line (MYK9-2994); a show the store lacks keeps just its name.
     const showById = new Map(shows.map(s => [s.id, s]));
-    const enrich = (ref: RingsideShowRef): RingsideShowRef => {
-      const known = showById.get(ref.showId);
-      return {
-        ...ref,
-        showName: ref.showName ?? known?.name ?? null,
-        venueName: known?.venueName ?? null,
-        city: known?.city ?? null,
-        state: known?.state ?? null,
-        startDate: known?.startDate ?? null,
-        endDate: known?.endDate ?? null,
-      };
-    };
+    const enrich = (ref: RingsideShowRef) => ringsideShowRef(ref, showById.get(ref.showId));
 
     return {
       liveShows: resolved.liveShows.map(enrich),

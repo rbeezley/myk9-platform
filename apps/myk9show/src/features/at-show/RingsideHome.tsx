@@ -23,6 +23,8 @@ interface RingsideHomeProps {
   identity: RingsideEntryShows['identity'];
   /** An anonymous passcode session: its show is not in these lists, so never say there is none. */
   passcodeSession: boolean;
+  /** The show that passcode was for, so they can reopen it with no signal (MYK9-3853). */
+  passcodeShow?: RingsideShowRef | undefined;
   /** Reveal the passcode entry flow (reuses SmartSignInPage in the parent). */
   onEnterPasscode: () => void;
 }
@@ -103,9 +105,10 @@ export function RingsideHome({
   upcomingShows,
   identity,
   passcodeSession,
+  passcodeShow,
   onEnterPasscode,
 }: RingsideHomeProps) {
-  const hasShows = liveShows.length > 0 || upcomingShows.length > 0;
+  const hasShows = liveShows.length > 0 || upcomingShows.length > 0 || Boolean(passcodeShow);
   const notice = identityNotice(identity);
   // With a notice up, or on a passcode session, "nothing is running" would be a claim
   // nobody checked.
@@ -128,6 +131,12 @@ export function RingsideHome({
           <h1 className="text-2xl font-bold text-foreground">Ringside</h1>
           {subtitle && <p className="mt-1 text-muted-foreground">{subtitle}</p>}
         </div>
+
+        {passcodeShow && (
+          <div className="mb-6">
+            <ShowCard show={passcodeShow} />
+          </div>
+        )}
 
         {liveShows.length > 0 && (
           <section className="mb-6" aria-labelledby="ringside-live-heading">

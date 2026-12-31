@@ -170,6 +170,17 @@ export function deriveRingsideRoleFromClaim(
 }
 
 /**
+ * The show a passcode session was opened for, or null. Used to lead the person back to it
+ * (MYK9-3853). It admits nobody: `AtShowAccessGate` and the server still decide.
+ */
+export function deriveRingsideShowIdFromClaim(
+  user: Pick<User, 'is_anonymous' | 'app_metadata'> | null | undefined
+): string | null {
+  const showId = (user?.app_metadata as { show_id?: unknown } | undefined)?.show_id;
+  return typeof showId === 'string' && deriveRingsideRoleFromClaim(user, showId) ? showId : null;
+}
+
+/**
  * MYK9-1951: the judge a per-judge passcode belongs to. `validate-passcode` stamps
  * `ringside_person_id` into the anonymous session's claim only for a judge code; admin and
  * steward codes carry none (an empty value counts as none). Pure derivation, like the role.

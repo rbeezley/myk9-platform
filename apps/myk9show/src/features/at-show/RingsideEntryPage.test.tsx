@@ -371,4 +371,37 @@ describe('RingsideEntryPage', () => {
     expect(screen.queryByText('IN THE RING: show-9')).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Heartland/ })).toBeInTheDocument();
   });
+
+  // MYK9-3853: offline reopen. A card, not an auto-jump, so the show's Up button can't loop.
+  it('offers a passcode session its own show', () => {
+    mockAuth.mockReturnValue({
+      user: {
+        id: 'anon',
+        is_anonymous: true,
+        app_metadata: { kind: 'ringside_passcode', show_id: 'show-1', ringside_role: 'steward' },
+      },
+      loading: false,
+      hasRole: () => false,
+    } as never);
+    // Offline the account lists can stay loading for good.
+    mockShows.mockReturnValue({ ...NO_SHOWS, isLoading: true });
+    renderPage();
+    expect(screen.getByRole('link', { name: /your assigned show/i })).toHaveAttribute(
+      'href',
+      '/at-show/show-1'
+    );
+    expect(screen.getByRole('button', { name: /enter a show passcode/i })).toBeInTheDocument();
+    expect(screen.queryByText(/you need a connection/i)).not.toBeInTheDocument();
+  });
+
+  it('offers no show to an anonymous session without a passcode claim', () => {
+    mockAuth.mockReturnValue({
+      user: { id: 'anon', is_anonymous: true, app_metadata: {} },
+      loading: false,
+      hasRole: () => false,
+    } as never);
+    renderPage();
+    expect(screen.queryByRole('link', { name: /show/i })).not.toBeInTheDocument();
+    expect(screen.getByText(/you need a connection/i)).toBeInTheDocument();
+  });
 });

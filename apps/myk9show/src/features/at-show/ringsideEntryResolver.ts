@@ -64,7 +64,7 @@ export interface RingsideShowRef {
   showName: string | null;
   phase: 'live' | 'upcoming';
   /**
-   * Where and when, filled by `useRingsideEntryShows` from the show store's
+   * Where and when, filled by `ringsideShowRef` from the show store's
    * separate venue/city/state/date fields (MYK9-2994). Absent for a show the
    * store does not hold; the home then renders the name alone.
    */

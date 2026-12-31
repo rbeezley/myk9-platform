@@ -7,7 +7,7 @@ import { UserRole } from '@/types/auth-types';
 import { router } from '@/router';
 
 type MockAuth = {
-  user: { id: string; is_anonymous?: boolean } | null;
+  user: { id: string; is_anonymous?: boolean; app_metadata?: Record<string, unknown> } | null;
   loading: boolean;
   rbacLoading: boolean;
   userWithRoles: { roles: UserRole[] } | null;
@@ -76,6 +76,22 @@ describe('AppEntryRedirect', () => {
     };
     renderEntry();
     expect(await screen.findByTestId('where')).toHaveTextContent('/sign-in?redirectTo=%2Fapp');
+  });
+
+  // MYK9-3853: the installed app has no address bar, so /app is the only way back.
+  it('sends a passcode session straight back to its show', async () => {
+    mockAuth = {
+      user: {
+        id: 'anon',
+        is_anonymous: true,
+        app_metadata: { kind: 'ringside_passcode', show_id: 'show-1', ringside_role: 'judge' },
+      },
+      loading: false,
+      rbacLoading: false,
+      userWithRoles: { roles: [] },
+    };
+    renderEntry();
+    expect(await screen.findByTestId('where')).toHaveTextContent('/at-show/show-1');
   });
 
   it('is registered in the app router', () => {

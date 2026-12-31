@@ -87,6 +87,8 @@ export const mapReplicatedEntryToDbRow = (
       is_finished: 'isFinished',
       // MYK9-3567: withdrawn or pulled before anyone accepted it.
       left_before_acceptance: 'leftBeforeAcceptance',
+      // MYK9-3849: the view's copy of the dog's alert, printed on the UKC score sheet.
+      dog_alert_behavior: 'dogAlertBehavior',
     }),
     check_in_status: entry.checkInStatus ?? entry.check_in_status ?? null,
     discount_amount: entry.discountAmount ?? entry.discount_amount ?? null,
@@ -150,6 +152,7 @@ export const mapReplicatedDogToEntryRow = (dog: ReplicatedDog): Record<string, u
     name: 'name',
     call_name: 'callName',
     breed: 'breed',
+    alert_behavior: 'alertBehavior',
   }),
   owner: dog.ownerId
     ? {

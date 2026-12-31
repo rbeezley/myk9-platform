@@ -77,6 +77,18 @@ function dateMarks(date: string | undefined): Mark[] {
   ];
 }
 
+// "Master/Elite Final Response": its own line, then the space beside the note under it.
+const ALERT_LINE: Mark['span'] = [148, 576];
+const ALERT_SECOND_LINE: NonNullable<Mark['overflow']> = { span: [220, 576], baseline: 167 };
+
+/** MYK9-3849: the dog's alert, which UKC requires on a Master or Elite sheet. */
+function alertMarks(entry: ReportEntry): Mark[] {
+  const level = ukcLevel(entry);
+  const text = entry.alertBehavior?.replace(/\s+/g, ' ').trim();
+  if (!text || (level !== 'master' && level !== 'elite')) return [];
+  return [{ text, span: ALERT_LINE, baseline: 155, overflow: ALERT_SECOND_LINE }];
+}
+
 function entryMarks(props: ReportProps, entry: ReportEntry): Mark[] {
   const seconds = props.allClasses?.find(c => c.id === entry.classId)?.timeLimitSeconds;
   return [
@@ -89,6 +101,7 @@ function entryMarks(props: ReportProps, entry: ReportEntry): Mark[] {
     { text: dogName(entry), span: [87, 323], baseline: 137 },
     { text: entry.registrationNumber ?? '', span: [405, 476], baseline: 137 },
     { text: entry.breed, span: [505, 576], baseline: 137 },
+    ...alertMarks(entry),
     ...classBoxes(entry).map(tick),
   ];
 }

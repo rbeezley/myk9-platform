@@ -3,6 +3,7 @@
  * before the show has downloaded matches one printed after. Results and money reports still refuse
  * these rows (`online_read`): they carry no results and no left-before-acceptance flag.
  */
+import { logger } from '@/services/LoggingService';
 import { supabase } from '../supabaseClient';
 import { backfillMissingArmbands } from './armbandBackfill';
 import { readAllEntryPages, type KeysetPageQuery } from './entryPagedRead';
@@ -47,6 +48,28 @@ async function withServerArmbands<
   });
 }
 
+/**
+ * MYK9-3849: each dog's alert, for the UKC score sheet. Fails soft (a database without migration
+ * 20261231031700 answers 42703): the sheet's line is then left to be written by hand.
+ */
+async function loadDogAlerts(dogIds: string[]): Promise<Map<string, string>> {
+  const alerts = new Map<string, string>();
+  for (let start = 0; start < dogIds.length; start += 100) {
+    const { data, error } = await supabase
+      .from('dogs')
+      .select('id, alert_behavior')
+      .in('id', dogIds.slice(start, start + 100));
+    if (error) {
+      logger.warn(`[entries] could not read dog alerts for an online report: ${error.message}`);
+      break;
+    }
+    for (const dog of data ?? []) {
+      if (dog.alert_behavior) alerts.set(dog.id, dog.alert_behavior);
+    }
+  }
+  return alerts;
+}
+
 /** Marks and completes a report's online read. */
 export async function asOnlineReportRead<
   R extends {
@@ -60,17 +83,25 @@ export async function asOnlineReportRead<
       result.data.map(row => row.show_id).filter((id): id is string => typeof id === 'string')
     ),
   ];
-  const [rows, notRunning] = await Promise.all([
+  const dogIds = [
+    ...new Set(
+      result.data.map(row => row.dog_id).filter((id): id is string => typeof id === 'string')
+    ),
+  ];
+  const [rows, notRunning, alerts] = await Promise.all([
     // The device's copy first, as every other read does, then the server for what it lacks.
     backfillMissingArmbands(result.data).then(filled => withServerArmbands(filled, showIds)),
     loadNotRunningResults(showIds),
+    loadDogAlerts(dogIds),
   ]);
   return {
     ...result,
     data: rows.map(row => {
       const resultStatus = notRunning.get(String(row.id));
+      const alert = alerts.get(String(row.dog_id));
       return {
         ...row,
+        ...(alert ? { dog_alert_behavior: alert } : {}),
         ...(resultStatus ? { result_status: resultStatus } : {}),
         online_read: true,
       };

@@ -179,7 +179,11 @@ export function mapCatalogEntryFields(
   const owner = e.dog?.owner;
   const ownerName = formatOwnerName(owner);
   const ownerAddress = formatOwnerAddress(owner);
+  // The saved dog row wins (the entry's copy goes stale after a dog edit), null included: that is a
+  // cleared alert. `undefined` means no dog row, only what report hydration built around the id.
+  const alert = e.dog?.alert_behavior !== undefined ? e.dog.alert_behavior : e.dog_alert_behavior;
   return {
+    ...(alert ? { alertBehavior: alert } : {}),
     ...(registeredName ? { registeredName } : {}),
     ...(e.dog?.date_of_birth ? { dateOfBirth: e.dog.date_of_birth } : {}),
     ...(e.dog?.sex ? { sex: e.dog.sex } : {}),

@@ -47,6 +47,28 @@ describe('useUKCTrialReportContext', () => {
     expect(fromMock).not.toHaveBeenCalled();
   });
 
+  it.each([
+    [
+      { city: null, state: null, location: 'Expo Hall\n1 Main St, Topeka, KS 66601' },
+      'Topeka',
+      'KS',
+    ],
+    [{ city: 'Lawrence', state: null, location: '1 Main St, Topeka, KS' }, 'Lawrence', null],
+    [{ city: null, state: null, location: 'Expo Hall' }, null, null],
+  ])(
+    'reads city and state off the Location when the show has neither (MYK9-3835): %j',
+    async (show, city, state) => {
+      fromMock.mockImplementation(() => tableStub({ data: { ...show, club_id: null } }));
+      const { result } = renderHook(
+        () => useUKCTrialReportContext('show-1', true, { withOfficials: false }),
+        { wrapper: createWrapper() }
+      );
+
+      await waitFor(() => expect(result.current.isSuccess).toBe(true));
+      expect(result.current.data).toMatchObject({ venueCity: city, venueState: state });
+    }
+  );
+
   it('assembles venue location, club number, and both officials from real rows', async () => {
     const registryStub = tableStub({ data: { number: 'UKC-4821' } });
     fromMock.mockImplementation((table: string) => {

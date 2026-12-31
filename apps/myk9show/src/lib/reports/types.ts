@@ -301,6 +301,9 @@ export interface ReportProps {
     plannedStartTime?: string;
     /** `trials.actual_end_time` — same shape as `actualStartTime`. */
     actualEndTime?: string;
+    /** MYK9-3835: from the class times, already formatted in the trial's zone. */
+    classStartTime?: string;
+    classEndTime?: string;
     /**
      * This trial's 1-based ordinal among trials sharing its calendar day in
      * this show, ordered by `trials.display_order`. Undefined when the day

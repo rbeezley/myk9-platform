@@ -90,7 +90,7 @@ import {
   downloadFollowUpDelayMs,
 } from './replicationSyncFormatters';
 import { markOnline } from './syncCadence';
-import { useSyncPassScheduler } from './useSyncPassScheduler';
+import { runPassWithMountedShows, useSyncPassScheduler } from './useSyncPassScheduler';
 import { createPostUploadPass } from './postUploadPass';
 import { noteScopedRead, queueTarget, unreadTargets } from './scopedReadLedger';
 import { useDiscardRevertCacheSync } from './useDiscardRevertCacheSync';
@@ -769,8 +769,9 @@ export const ReplicationSyncProvider: React.FC<ReplicationSyncProviderProps> = (
         // MYK9-1301: events may have been missed while offline, so the next pass counts.
         markRealtimeReconnected();
         logger.info('Back online - triggering sync', 'replication');
+        // MYK9-3841: the open show too; changes made while offline broadcast to nobody.
         return scheduleReconnectSync(
-          () => void triggerSyncRef.current?.(),
+          () => runPassWithMountedShows(triggerSyncRef),
           () => mutationManager.getPendingCount()
         );
       }

@@ -135,6 +135,7 @@ vi.mock(import('@myk9/replication'), async importOriginal => {
 });
 
 import { ReplicationSyncProvider } from './../ReplicationSyncProvider';
+import { registerMountedShow, resetMountedShows } from '@/providers/showScopeTargets';
 
 function tree(isOnline: boolean, autoSync = false) {
   return (
@@ -154,6 +155,7 @@ describe('ReplicationSyncProvider: reconnect marks the remote count due', () => 
     getPendingCount.mockResolvedValue(0);
     uploadPendingMutations.mockResolvedValue([]);
     window.localStorage.clear();
+    resetMountedShows();
   });
 
   it('marks a reconnect on offline to online, once, and not on mount', async () => {
@@ -194,6 +196,14 @@ describe('ReplicationSyncProvider: reconnect marks the remote count due', () => 
       await new Promise(resolve => setTimeout(resolve, 20));
     });
   }
+
+  // MYK9-3841: the untargeted pass downloads no show's entries, and a change made while the
+  // device was away sends no broadcast it can still hear.
+  it('downloads the open show entries again after reconnecting', async () => {
+    registerMountedShow('show-1');
+    await reconnectAuthenticated(1);
+    expect(hoisted.syncSpies.entries).toHaveBeenCalledWith('show-1', expect.anything());
+  });
 
   it('uploads queued scores as soon as the device is back online', async () => {
     await reconnectAuthenticated(1);

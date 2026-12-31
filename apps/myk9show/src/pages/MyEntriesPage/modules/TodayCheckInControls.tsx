@@ -199,7 +199,7 @@ export function DayCheckInActions({
       {!isOnline && waiting.length > 0 && (
         <p className="text-sm font-semibold text-foreground">
           {joinNames(waiting.map(dog => `${dog.dogName}'s`))} check-in needs a signal. Nothing has
-          been sent.
+          been sent. Try again when you're connected, or check in at the desk.
         </p>
       )}
       {open.length > 1 && (

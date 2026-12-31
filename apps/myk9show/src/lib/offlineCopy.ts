@@ -16,8 +16,11 @@ export const COULD_NOT_REACH_MYK9SHOW = 'We could not reach myK9Show.';
 /** Tail of every "saved offline" sentence: where the change is and when it leaves. */
 export const SENT_WHEN_ONLINE = 'will be sent when you are back online';
 
-/** Shown to a person on this device while offline, and by the offline toast. */
-export const OFFLINE_SAVED_MESSAGE = `You're offline. Changes are saved on this device and ${SENT_WHEN_ONLINE}.`;
+/**
+ * Shown to a person on this device while offline, and by the offline toast. It reaches every role,
+ * so it promises only what was saved here: exhibitor self check-in is online only (MYK9-3884).
+ */
+export const OFFLINE_SAVED_MESSAGE = `You're offline. Work saved on this device ${SENT_WHEN_ONLINE}. Checking in your own dog needs a signal.`;
 
 /** The conflict toast (ReplicationSyncProvider) and the Verify blocked reason name the same buttons. */
 export const CONFLICT_TOAST_TITLE = 'This was changed somewhere else at the same time';

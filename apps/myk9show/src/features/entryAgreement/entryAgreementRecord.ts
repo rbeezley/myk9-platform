@@ -32,8 +32,6 @@ export interface AgreementAcceptance {
   /** The wording that was on screen when it was ticked. */
   agreementText: string;
   acceptedAt: string;
-  /** Paper only: each dog's owner as staff had it when they confirmed the form. */
-  signers?: Readonly<Record<string, string>> | undefined;
 }
 
 export interface EntryAgreementRecord extends AgreementAcceptance {
@@ -43,15 +41,12 @@ export interface EntryAgreementRecord extends AgreementAcceptance {
 }
 
 export function entryAgreementRpcArgs(input: EntryAgreementRecord) {
-  const { signers } = input;
   return {
     p_acceptance_id: input.acceptanceId,
     p_show_id: input.showId,
     p_dog_ids: [...input.dogIds],
     p_method: input.method,
     p_agreement_text: input.agreementText,
-    // In the order of the dogs: a reconciled dog's new id keeps its place.
-    ...(signers ? { p_signer_person_ids: input.dogIds.map(id => signers[id] ?? null) } : {}),
     p_accepted_at: input.acceptedAt,
   };
 }

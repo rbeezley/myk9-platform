@@ -37,7 +37,6 @@ import { deriveRegistryId } from '@/features/registries';
 import { clubWaiverSigner, useWizardClubWaivers } from '@/features/waivers/useWizardClubWaivers';
 import { useRecordAcceptances } from '@/features/entryAgreement/useRecordAcceptances';
 import { useAgreementTick } from '@/features/entryAgreement/useAgreementTick';
-import { paperSigners } from '@/features/entryAgreement/paperSigners';
 import { useWizardFollowClub } from '@/features/club-follows/useWizardFollowClub';
 import { useShowStore } from '@/store/showStore';
 import { useCartStore } from '@/store/cartStore';
@@ -725,16 +724,11 @@ export function useRegistrationWizardState() {
     // Staff keying an entry hold the owner's signed paper copy (MYK9-3064 part 3b).
     ...clubWaiverSigner(currentWorkflowMode, dogs, enteredDogIds),
   });
-  // MYK9-3832: staff confirm the signed form of these owners; a change empties the box.
-  const agreementSigners = useMemo(
-    () => (currentWorkflowMode === 'exhibitor' ? undefined : paperSigners(dogs, enteredDogIds)),
-    [currentWorkflowMode, dogs, enteredDogIds]
-  );
   const {
     agreed: agreedToEntryAgreement,
     acceptance: agreementAcceptance,
     setAgreed: setAgreedToEntryAgreement,
-  } = useAgreementTick(showId, entryAgreement?.agreement_text, agreementSigners);
+  } = useAgreementTick(showId, entryAgreement?.agreement_text);
   // MYK9-3832: the waivers and the entry agreement are recorded together at Submit.
   const recordAcceptances = useRecordAcceptances({
     showId,

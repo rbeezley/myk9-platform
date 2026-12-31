@@ -11,7 +11,6 @@ const signed = {
   acceptanceId: 'tick-1',
   agreementText: 'Wording.',
   acceptedAt: '2027-01-05T15:00:00Z',
-  signers: { 'dog-1': 'owner-1' },
 };
 
 beforeEach(() => {
@@ -41,7 +40,6 @@ describe('queuePaperWaivers: the signed entry form (MYK9-3832)', () => {
         p_dog_ids: ['dog-1'],
         p_method: 'paper',
         p_agreement_text: 'Wording.',
-        p_signer_person_ids: ['owner-1'],
         p_accepted_at: '2027-01-05T15:00:00Z',
       },
       ['dog-write'],

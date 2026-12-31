@@ -107,7 +107,7 @@ SELECT pg_temp.expect_eq(
   has_table_privilege('authenticated', 'public.entry_agreement_acceptances', 'INSERT,UPDATE,DELETE')::text,
   'false', 'A1b authenticated cannot write the table directly');
 SELECT pg_temp.expect_eq(
-  (has_function_privilege('anon', 'public.record_entry_agreement(uuid, uuid, uuid[], text, text, uuid[], timestamptz)', 'EXECUTE')
+  (has_function_privilege('anon', 'public.record_entry_agreement(uuid, uuid, uuid[], text, text, timestamptz)', 'EXECUTE')
    OR has_function_privilege('anon', 'public.get_show_entry_agreements(uuid, uuid[])', 'EXECUTE'))::text,
   'false', 'A1c anon cannot execute the functions');
 
@@ -144,11 +144,10 @@ SELECT pg_temp.expect_sqlstate(
          pg_temp.id('906'), pg_temp.id('101'), pg_temp.id('401')),
   '42501', 'A3a an exhibitor cannot record a paper form');
 SELECT pg_temp.as_user('014');
--- The signer is the one the desk had when it confirmed, even though the dog has since changed hands.
 SELECT pg_temp.expect_eq(
   public.record_entry_agreement(
     pg_temp.id('908'), pg_temp.id('101'), ARRAY[pg_temp.id('403')], 'paper', 'Wording one.',
-    ARRAY[pg_temp.id('015')], '2026-01-05 15:00:00+00')::text,
+    '2026-01-05 15:00:00+00')::text,
   '1', 'A3c the secretary records a signed paper form');
 
 -- A4
@@ -164,8 +163,8 @@ SELECT pg_temp.as_user('014');
 SELECT pg_temp.expect_eq(
   (SELECT concat_ws('|', method, agreement_text, signer_name, recorded_by_name)
    FROM public.get_show_entry_agreements(pg_temp.id('101'), ARRAY[pg_temp.id('403')])),
-  'paper|Wording one.|Cory CoOwner3832|Sam Secretary3832',
-  'A4b the secretary reads the paper record with the signer and wording captured');
+  'paper|Wording one.|Sam Secretary3832',
+  'A4b the secretary reads the paper record: who confirmed it, no signer, the wording kept');
 SELECT pg_temp.expect_eq(
   (SELECT (accepted_at = '2026-01-05 15:00:00+00')::text
    FROM public.get_show_entry_agreements(pg_temp.id('101'), ARRAY[pg_temp.id('403')])),
@@ -183,17 +182,15 @@ SELECT pg_temp.expect_eq(
   (SELECT concat_ws('|', count(*)::text, count(signer_name)::text)
    FROM public.get_show_entry_agreements(pg_temp.id('101'), ARRAY[pg_temp.id('401')])),
   '3|0', 'A4d a hidden signer is not named');
--- Nor can a write probe the directory: ids that do not exist are accepted like any other, and the table holds
--- only what was sent.
+-- Nor can a write probe the directory: a dog id that does not exist is accepted like any other.
 SELECT pg_temp.expect_eq(
   public.record_entry_agreement(
-    pg_temp.id('909'), pg_temp.id('101'), ARRAY[pg_temp.id('499')], 'paper', 'Wording two.',
-    ARRAY[pg_temp.id('099')])::text,
-  '1', 'A4e an unknown dog and signer are not told apart from real ones');
+    pg_temp.id('909'), pg_temp.id('101'), ARRAY[pg_temp.id('499')], 'paper', 'Wording two.')::text,
+  '1', 'A4e an unknown dog is not told apart from a real one');
 SELECT pg_temp.expect_eq(
-  (SELECT (signer_person_id = pg_temp.id('099'))::text FROM public.entry_agreement_acceptances
-   WHERE acceptance_id = pg_temp.id('909')),
-  'true', 'A4f a direct read returns only the id the caller sent');
+  (SELECT count(signer_person_id)::text FROM public.entry_agreement_acceptances
+   WHERE show_id = pg_temp.id('101') AND method = 'paper'),
+  '0', 'A4f a paper record names no person');
 RESET ROLE;
 UPDATE public.clubs SET authorized_at = now() WHERE id = pg_temp.id('021');
 
@@ -203,10 +200,11 @@ SELECT pg_temp.expect_sqlstate(
   format($q$UPDATE public.entry_agreement_acceptances SET agreement_text = 'x' WHERE show_id = %L$q$,
          pg_temp.id('101')),
   '55000', 'A5a the wording never changes');
-UPDATE public.entry_agreement_acceptances SET signer_person_id = pg_temp.id('015') WHERE show_id = pg_temp.id('101');
+UPDATE public.entry_agreement_acceptances SET signer_person_id = pg_temp.id('015')
+WHERE show_id = pg_temp.id('101') AND method = 'online';
 SELECT pg_temp.expect_eq(
   (SELECT count(*)::text FROM public.entry_agreement_acceptances
    WHERE show_id = pg_temp.id('101') AND signer_person_id = pg_temp.id('015')),
-  '5', 'A5b only the signer may move');
+  '3', 'A5b only the signer may move');
 
 ROLLBACK;

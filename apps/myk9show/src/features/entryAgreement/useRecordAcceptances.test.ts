@@ -35,7 +35,6 @@ const base = {
   canFileOffline: false,
   recordWaivers: async () => undefined,
 };
-const confirmed = { ...base.acceptance, signers: { 'dog-1': 'owner-1' } };
 const record = (over: Partial<Parameters<typeof useRecordAcceptances>[0]> = {}) =>
   renderHook(() => useRecordAcceptances({ ...base, ...over })).result.current();
 
@@ -59,10 +58,10 @@ describe('useRecordAcceptances (MYK9-3832)', () => {
   });
 
   it('records a staff entry as a signed paper form, never as online', async () => {
-    await record({ staff: true, canFileOffline: true, acceptance: confirmed });
+    await record({ staff: true, canFileOffline: true, acceptance: base.acceptance });
     expect(mocks.rpc).toHaveBeenCalledWith(
       'record_entry_agreement',
-      expect.objectContaining({ p_method: 'paper', p_signer_person_ids: ['owner-1'] })
+      expect.objectContaining({ p_method: 'paper' })
     );
   });
 
@@ -87,10 +86,10 @@ describe('useRecordAcceptances (MYK9-3832)', () => {
   it('hands the desk a filing to queue when the server cannot be reached', async () => {
     mocks.outOfReach.mockReturnValue(true);
     await expect(
-      record({ staff: true, canFileOffline: true, acceptance: confirmed })
+      record({ staff: true, canFileOffline: true, acceptance: base.acceptance })
     ).resolves.toEqual({
       waiverVersionIds: [],
-      entryAgreement: confirmed,
+      entryAgreement: base.acceptance,
     });
     expect(mocks.rpc).not.toHaveBeenCalled();
   });

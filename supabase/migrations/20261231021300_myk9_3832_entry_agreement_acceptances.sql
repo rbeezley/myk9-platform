@@ -8,13 +8,11 @@
 -- Every row keeps the full wording, so a later edit of organization_agreements never changes what was accepted.
 --
 --   online  the exhibitor ticked it signed in as the dog's owner or co-owner; the wording must be the current one.
---   paper   show staff keyed a signed paper form and confirmed it; signer is the dog's owner as the desk had it
---           when she confirmed, recorded_by the staff sign-in. It never says the exhibitor ticked online.
+--   paper   show staff keyed a signed paper form and confirmed it; recorded_by is the staff sign-in. No signer is
+--           stored: the signature is on the paper form, and the record never says the exhibitor ticked online. So a
+--           paper write looks nothing up about a dog or a person and cannot probe the directory (MYK9-3411).
 --
--- A paper write looks nothing up about a dog or a person: it stores the ids the desk sent and reads none back, so
--- it cannot be used to probe the directory (MYK9-3411). Names are read by get_show_entry_agreements, which runs
--- as the caller, so people_select decides what she sees. An id the directory hides, or one that no longer
--- exists, simply has no name. No copy of the directory rules lives here.
+-- Names are read by get_show_entry_agreements, which runs as the caller, so people_select decides what she sees.
 --
 -- acceptance_id is chosen by the app when the box is ticked and reused by every retry and offline upload, so a
 -- retry adds nothing and a new tick is a new record. accepted_at is when it was ticked (paper: the desk's clock,
@@ -27,7 +25,7 @@
 -- dogs would block deleting any dog that was ever entered.
 --
 -- Behavioral test: supabase/tests/myk9_3832_entry_agreement_acceptances_test.sql.
--- Rollback: DROP FUNCTION public.record_entry_agreement(uuid, uuid, uuid[], text, text, uuid[], timestamptz),
+-- Rollback: DROP FUNCTION public.record_entry_agreement(uuid, uuid, uuid[], text, text, timestamptz),
 -- public.get_show_entry_agreements(uuid, uuid[]); DROP TABLE public.entry_agreement_acceptances;
 -- DROP FUNCTION private.entry_agreement_acceptances_immutable();
 -- DELETE FROM private.person_merge_column_map WHERE table_name = 'entry_agreement_acceptances';
@@ -50,8 +48,8 @@ CREATE TABLE public.entry_agreement_acceptances (
   created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
   CONSTRAINT entry_agreement_acceptances_once UNIQUE (acceptance_id, dog_id),
   CONSTRAINT entry_agreement_acceptances_method_check CHECK (method IN ('online', 'paper')),
-  -- A dog with no owner on file can still be entered from its paper form; an online tick always has a signer.
-  CONSTRAINT entry_agreement_acceptances_online_signer_check CHECK (method <> 'online' OR signer_person_id IS NOT NULL)
+  -- An online tick has its signer; a paper form's signature is on the paper.
+  CONSTRAINT entry_agreement_acceptances_signer_check CHECK ((method = 'online') = (signer_person_id IS NOT NULL))
 );
 CREATE INDEX entry_agreement_acceptances_show_dog_idx ON public.entry_agreement_acceptances (show_id, dog_id);
 CREATE INDEX entry_agreement_acceptances_signer_idx ON public.entry_agreement_acceptances (signer_person_id)
@@ -101,8 +99,6 @@ CREATE FUNCTION public.record_entry_agreement(
   p_dog_ids uuid[],
   p_method text,
   p_agreement_text text,
-  -- Paper only: who signed for each dog, in the order of p_dog_ids.
-  p_signer_person_ids uuid[] DEFAULT NULL,
   p_accepted_at timestamptz DEFAULT NULL
 )
 RETURNS integer
@@ -178,25 +174,20 @@ BEGIN
 
   INSERT INTO public.entry_agreement_acceptances
     (acceptance_id, show_id, dog_id, organization, agreement_text, signer_person_id, method, recorded_by, accepted_at)
-  SELECT p_acceptance_id, p_show_id, w.dog, v_organization, v_text,
-         CASE WHEN p_method = 'online' THEN v_caller_person_id ELSE w.signer END,
+  SELECT p_acceptance_id, p_show_id, x, v_organization, v_text,
+         CASE WHEN p_method = 'online' THEN v_caller_person_id END,
          p_method, auth.uid(),
          CASE WHEN p_method = 'online' THEN clock_timestamp()
               ELSE LEAST(COALESCE(p_accepted_at, clock_timestamp()), clock_timestamp()) END
-  FROM (
-    SELECT DISTINCT ON (t.dog) t.dog, t.signer
-    FROM unnest(p_dog_ids, p_signer_person_ids) AS t(dog, signer)
-    WHERE t.dog IS NOT NULL
-    ORDER BY t.dog
-  ) AS w
+  FROM unnest(v_dogs) AS x
   ON CONFLICT (acceptance_id, dog_id) DO NOTHING;
   GET DIAGNOSTICS v_count = ROW_COUNT;
   RETURN v_count;
 END;
 $$;
-REVOKE ALL ON FUNCTION public.record_entry_agreement(uuid, uuid, uuid[], text, text, uuid[], timestamptz)
+REVOKE ALL ON FUNCTION public.record_entry_agreement(uuid, uuid, uuid[], text, text, timestamptz)
   FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION public.record_entry_agreement(uuid, uuid, uuid[], text, text, uuid[], timestamptz)
+GRANT EXECUTE ON FUNCTION public.record_entry_agreement(uuid, uuid, uuid[], text, text, timestamptz)
   TO authenticated, service_role;
 
 -- The secretary's read, for the dogs of one entry form. Same permission as club waiver acceptances.

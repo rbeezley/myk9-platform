@@ -17690,7 +17690,6 @@ export type Database = {
           p_dog_ids: string[]
           p_method: string
           p_show_id: string
-          p_signer_person_ids?: string[]
         }
         Returns: number
       }

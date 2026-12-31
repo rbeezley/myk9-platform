@@ -50,8 +50,7 @@ export function agreementLine(row: EntryAgreementRow): string {
     return `Agreed online by ${row.signerName ?? 'the exhibitor'}, ${when}.`;
   }
   const by = row.recordedByName ? ` by ${row.recordedByName}` : '';
-  const signer = row.signerName ? ` Exhibitor: ${row.signerName}.` : '';
-  return `Signed paper form confirmed${by}, ${when}.${signer}`;
+  return `Signed paper form confirmed${by}, ${when}.`;
 }
 
 export function dogsWithoutRecord(

@@ -42,7 +42,6 @@ export function useRecordAcceptances({
       acceptanceId: acceptance.acceptanceId,
       agreementText: acceptance.agreementText,
       acceptedAt: acceptance.acceptedAt,
-      signers: acceptance.signers,
     };
     const queued = (): PaperWaiverFiling => ({
       ...(waivers ?? { waiverVersionIds: [] }),

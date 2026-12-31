@@ -14,7 +14,6 @@
  */
 import type { Browser, BrowserContext, Locator, Page } from '@playwright/test';
 import { signIn } from '../e2e/helpers/testUsers';
-import { clickClearOfStickyChrome } from '../e2e/registration/wizardChips';
 import {
   deliverCheckoutCompleted,
   assertCheckoutSessionInSandbox,
@@ -110,19 +109,28 @@ export class RushRecorder {
 }
 
 /**
+ * Clicks a checkbox only if it still reads unticked, decided and clicked in one page task. Reading
+ * the state and then clicking from the runner let a slow pick land in between, so the second click
+ * took the class back out and the ledger still claimed it (MYK9-3881).
+ */
+export function clickIfUnticked(box: Element): void {
+  const off = box.getAttribute('aria-checked') !== 'true';
+  const enabled =
+    box.getAttribute('aria-disabled') !== 'true' && !box.hasAttribute('data-disabled');
+  if (off && enabled) (box as HTMLElement).click();
+}
+
+/**
  * Ticks a Base UI checkbox and waits until it reads ticked. A one-dog account arrives with its dog
- * preselected, and a class chip is disabled while the previous pick is still being added to the
- * entry, so a click can land on a disabled chip and do nothing: it is retried until it sticks.
+ * preselected, and a click is ignored while the previous class pick is still saving, so it is
+ * retried until it sticks.
  */
 async function tick(page: Page, box: Locator): Promise<void> {
   await box.waitFor({ state: 'visible', timeout: STEP_TIMEOUT_MS });
   const deadline = Date.now() + STEP_TIMEOUT_MS;
   while ((await box.getAttribute('aria-checked')) !== 'true') {
     if (Date.now() > deadline) throw new Error('A checkbox never stayed ticked.');
-    const enabled = (await box.getAttribute('aria-disabled')) !== 'true';
-    if (enabled && (await box.getAttribute('data-disabled')) === null) {
-      await clickClearOfStickyChrome(page, box);
-    }
+    await box.evaluate(clickIfUnticked);
     await page.waitForTimeout(250);
   }
 }

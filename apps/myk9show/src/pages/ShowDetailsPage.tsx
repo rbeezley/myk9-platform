@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo } from 'react';
 import { useParams, useNavigate, useSearchParams, useMatch, useLocation } from 'react-router-dom';
 import { readEntryDogId, withEntryDogContext } from '@/features/registration/entryDogContext';
-import { ManagerEntryHandoff } from './ShowDetailsPage.entryHandoff';
+import { handoffEntryAnswer, ManagerEntryHandoff } from './ShowDetailsPage.entryHandoff';
 import { type PrimaryTabDef } from '@/components/common/PrimaryTabs';
 import { useUrlTab } from '@/hooks/useUrlTab';
 import { useEnsureShowLoaded } from '@/hooks/useEnsureShowLoaded';
@@ -639,9 +639,14 @@ const ShowDetailsPage: React.FC = () => {
         <ManagerEntryHandoff
           showId={actualCurrentShow.id}
           entryDogId={entryDogId}
-          canEnter={
-            !activeManagementSection && actualCurrentShow.status !== 'draft' && entryStatus.canEnter
-          }
+          canEnter={handoffEntryAnswer({
+            blocked: !!activeManagementSection || actualCurrentShow.status === 'draft',
+            canEnter: entryStatus.canEnter,
+            settling:
+              (isFromCache && !refreshFailed) ||
+              entryDataState === 'loading' ||
+              exhibitorEntryDataState === 'loading',
+          })}
         >
           <ShowManagementShell
             heroViewer={heroViewerFromUser(user)}

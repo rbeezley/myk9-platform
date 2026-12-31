@@ -1,16 +1,39 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Navigate } from 'react-router-dom';
 import { LoadingSkeleton } from '@/components/common/LoadingSkeleton';
 import { PageShell } from '@/components/common/PageShell';
 import { useViewerPersonId } from '@/components/dogs/DogDetailsMain/useDogViewerRelationship';
 import { withEntryDogContext } from '@/features/registration/entryDogContext';
-import { useDogStoreCompat } from '@/hooks/useDogStoreCompat';
+import { useDogWithQuery } from '@/hooks/useDogStoreCompat';
+
+/** Longest a manager is held on the loading placeholder before Show Desk is shown. */
+const ANSWER_WAIT_MS = 10_000;
+
+/**
+ * Whether the show will take this entry: yes, no, or `null` for not known yet.
+ * A "no" read while the show or the viewer's entries are still loading is not an
+ * answer: it can turn into a yes a moment later.
+ */
+export function handoffEntryAnswer({
+  blocked,
+  canEnter,
+  settling,
+}: {
+  /** A draft show, or a management page was asked for by URL. */
+  blocked: boolean;
+  canEnter: boolean;
+  settling: boolean;
+}): boolean | null {
+  if (blocked) return false;
+  if (canEnter) return true;
+  return settling ? null : false;
+}
 
 interface ManagerEntryHandoffProps {
   showId: string;
   entryDogId: string | null;
-  /** The signed-in show page would offer "Enter this show", and no management page was asked for. */
-  canEnter: boolean;
+  /** The signed-in show page would offer "Enter this show". `null` until that is known. */
+  canEnter: boolean | null;
   /** The manager surface, shown whenever there is no entry to hand off to. */
   children: React.ReactNode;
 }
@@ -21,18 +44,19 @@ interface ManagerEntryHandoffProps {
  * on Show Desk, where "Add entry" takes it.
  *
  * It stands for pressing the signed-in page's "Enter this show", so it uses that
- * button's rule and leaves full classes and payments to the entry steps. It
- * decides once, on arrival: Show Desk, once shown, is never pulled away.
+ * button's rule and leaves full classes and payments to the entry steps. It waits
+ * behind a placeholder until the answers are in, then decides once: Show Desk,
+ * once shown, is never pulled away.
  */
 export function ManagerEntryHandoff(props: ManagerEntryHandoffProps) {
   return <ArrivalHandoff key={props.showId} {...props} />;
 }
 
 function ArrivalHandoff({ showId, entryDogId, canEnter, children }: ManagerEntryHandoffProps) {
-  const [dogOnArrival] = useState(() => (canEnter ? entryDogId : null));
+  const [dogOnArrival] = useState(() => entryDogId);
   if (!dogOnArrival) return <>{children}</>;
   return (
-    <OwnDogHandoff showId={showId} entryDogId={dogOnArrival}>
+    <OwnDogHandoff showId={showId} entryDogId={dogOnArrival} canEnter={canEnter}>
       {children}
     </OwnDogHandoff>
   );
@@ -41,34 +65,36 @@ function ArrivalHandoff({ showId, entryDogId, canEnter, children }: ManagerEntry
 function OwnDogHandoff({
   showId,
   entryDogId,
+  canEnter,
   children,
-}: {
-  showId: string;
-  entryDogId: string;
-  children: React.ReactNode;
-}) {
-  const { dogs, isReady, rosterError } = useDogStoreCompat();
+}: ManagerEntryHandoffProps & { entryDogId: string }) {
+  // The one dog, not the whole roster: the same read the dog page shows it from.
+  const { dog, isLoading: dogLoading } = useDogWithQuery(entryDogId);
   const viewerPersonId = useViewerPersonId();
   const [stayed, setStayed] = useState(false);
 
+  useEffect(() => {
+    const timer = setTimeout(() => setStayed(true), ANSWER_WAIT_MS);
+    return () => clearTimeout(timer);
+  }, []);
+
   if (stayed) return <>{children}</>;
 
-  if (!isReady && !rosterError) {
+  const isOwnDog =
+    dogLoading || !viewerPersonId
+      ? null
+      : dog?.ownerId === viewerPersonId || dog?.coOwnerId === viewerPersonId;
+
+  if (canEnter === false || isOwnDog === false) {
+    setStayed(true);
+    return <>{children}</>;
+  }
+  if (canEnter === null || isOwnDog === null) {
     return (
       <PageShell>
         <LoadingSkeleton variant="cards" heading="Loading show" />
       </PageShell>
     );
-  }
-
-  const dog = dogs.find(candidate => candidate.id === entryDogId);
-  const isOwnDog =
-    !!viewerPersonId &&
-    !!dog &&
-    (dog.ownerId === viewerPersonId || dog.coOwnerId === viewerPersonId);
-  if (!isOwnDog) {
-    setStayed(true);
-    return <>{children}</>;
   }
 
   return <Navigate to={withEntryDogContext(`/shows/${showId}/register`, entryDogId)} replace />;

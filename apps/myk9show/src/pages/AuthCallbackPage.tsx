@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { tokenSessionId } from '@/features/step-up/stepUpToken';
+import { startPendingLink } from '@/features/auth/pendingLinkSignIn';
 import { useNavigate, useSearchParams, Link } from 'react-router-dom';
 import { AlertTriangle } from 'lucide-react';
 import { Skeleton } from '@/components/common/SkeletonLoaders';
@@ -79,6 +80,13 @@ const AuthCallbackPage = () => {
           verifiedSessionId: tokenSessionId(data.session?.access_token) ?? undefined,
           verifiedAt: Date.now(),
         };
+        // Recorded outside any screen, so leaving the password screen does not keep it
+        // signed in past its window (MYK9-3840).
+        const { verifiedSessionId: sessionId, verifiedAt } = state;
+        if (sessionId && params.type !== 'magiclink') {
+          const screen = params.type === 'signup' ? '/set-password' : '/reset-password';
+          startPendingLink({ sessionId, verifiedAt, screen });
+        }
         if (params.type === 'recovery' || params.type === 'invite') {
           navigate('/reset-password', { replace: true, state });
         } else if (params.type === 'signup') {

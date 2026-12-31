@@ -11,6 +11,7 @@
  * If GoTrue still asks for reauthentication, a code is emailed and the caller shows a code
  * field; the change is retried with `updateUser({ password, nonce })`.
  */
+import { clearPendingLink } from '@/features/auth/pendingLinkSignIn';
 import { friendlyAuthError } from '@/lib/authErrorCopy';
 import { supabase } from '@/services/database/supabaseClient';
 import { requestStepUp } from './stepUpStore';
@@ -61,7 +62,11 @@ export async function changePassword(
     password: newPassword,
     ...(nonce ? { nonce: nonce.replace(/\s+/g, '') } : {}),
   });
-  if (!error) return;
+  if (!error) {
+    // MYK9-3840: a password set here also settles an emailed link's sign-in.
+    clearPendingLink();
+    return;
+  }
   if (!nonce && needsReauthentication(error)) {
     const { error: sendError } = await supabase.auth.reauthenticate();
     if (sendError) throw new PasswordChangeError(friendlyAuthError(sendError, 'changePassword'));

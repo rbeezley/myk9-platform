@@ -4,6 +4,7 @@ import {
 } from '@/hooks/useSyncAccountRegistration';
 import { useDropSignedOutDevicePush } from '@/hooks/useDropSignedOutDevicePush';
 import { useRestoreDevicePush } from '@/hooks/useRestoreDevicePush';
+import { usePendingLinkSignOut } from '@/features/auth/usePendingLinkSignOut';
 import React from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import { isVenueDisplayPath } from '@/utils/venueDisplayRoutes';
@@ -125,6 +126,11 @@ function AppHeartbeatInitializer() {
   return null;
 }
 
+function PendingLinkSignOutInitializer() {
+  usePendingLinkSignOut();
+  return null;
+}
+
 function ThemeSyncInitializer() {
   useThemeSyncOnReconnect();
   return null;
@@ -166,6 +172,7 @@ function App() {
           <DirectoryAccessReconciler />
           <PeopleContactCleanupInitializer />
           <DevicePushInitializer />
+          <PendingLinkSignOutInitializer />
           <AnnouncementSubscriptionInitializer />
           <MessageSubscriptionInitializer />
           <NotificationMonitorInitializer />

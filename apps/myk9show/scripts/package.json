@@ -3,9 +3,6 @@
   "version": "1.0.0",
   "type": "module",
   "description": "Utility scripts for myK9Show",
-  "scripts": {
-    "create-profiles": "node create-test-profiles.js"
-  },
   "dependencies": {
     "@supabase/supabase-js": "^2.93.3",
     "dotenv": "^16.4.5"

@@ -15,7 +15,7 @@ import {
   LOOKS_FULL_ON_DEVICE,
   type AvailabilityLookup,
 } from './ClassSelectionStep.fullChoice';
-import { withAscaLevelCConflicts } from './ClassSelectionStep.levelConflict';
+import { withClassMixConflicts } from './ClassSelectionStep.levelConflict';
 import { buildFullChipReason, filledByThisEntryReason } from './ClassSelectionStep.fullReason';
 import { getRegistrationPrerequisite } from './registrationPrerequisite';
 import { isOwnDog } from '@/features/registration/ownAddressNeeded';
@@ -116,7 +116,7 @@ export function enrichElementGroups(
       };
     }),
   }));
-  return withAscaLevelCConflicts(trial.registryId, enriched, classId =>
+  return withClassMixConflicts(trial.registryId, enriched, classId =>
     ctx.isWaitingOrDrawn(dogId, classId)
   );
 }

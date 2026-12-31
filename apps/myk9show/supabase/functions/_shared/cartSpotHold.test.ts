@@ -337,6 +337,13 @@ describe('describeRefusedLines: which dog, which class, nothing charged', () => 
     );
   });
 
+  it('says the UKC rule for a UKC class refusal (MYK9-3826)', () => {
+    const ukc: RefusedCartLine = { ...zivaFull, denial_reason: 'ukc class rules' };
+    expect(describeRefusedLines([ukc], items)).toBe(
+      "UKC does not allow some A and B section classes together in the same trial, so Ziva can't be entered in Novice Container and nothing was charged. Remove Ziva from Novice Container to continue."
+    );
+  });
+
   it('still reads when the names are missing', () => {
     expect(describeRefusedLines([zivaFull], [])).toBe(
       'The class just filled, so nothing was charged. Remove your dog from the class to continue.'

@@ -41,7 +41,10 @@ export class MoveUpRpcError extends Error {
 interface PostgrestLikeError {
   code?: string | undefined;
   message?: string | undefined;
+  hint?: string | undefined;
 }
+
+const CLASS_MIX_HINTS: ReadonlySet<string> = new Set(['asca_level_c', 'ukc_class_mix']);
 
 /**
  * Turn a PostgREST/Postgres error into something a secretary can act on.
@@ -71,6 +74,10 @@ export function classifyMoveUpRpcError(error: unknown, fallback: string): MoveUp
     );
   }
   if (code === '22023') {
+    return new MoveUpRpcError('refused', message || fallback);
+  }
+  // MYK9-3826: the class-combination triggers (ASCA, UKC) refuse in words written for a person.
+  if (code === '23514' && CLASS_MIX_HINTS.has(candidate.hint ?? '')) {
     return new MoveUpRpcError('refused', message || fallback);
   }
   if (code === '23505') {

@@ -4,7 +4,7 @@ import {
   PASSWORD_TOO_SHORT,
   type AuthFailure,
 } from '@/lib/authErrorCopy';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { Lock, CheckCircle, AlertTriangle, Eye, EyeOff } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
@@ -18,6 +18,7 @@ import { tokenSessionId } from '@/features/step-up/stepUpToken';
 import { getSignInReturnTo } from './SignInPage.helpers';
 
 const PASSWORD_RULE_ID = 'password-rule';
+const EXPIRY_CHECK_MS = 1000;
 
 /**
  * This page belongs to one sign-in: the one the emailed link created, named by the callback
@@ -69,17 +70,52 @@ const ResetPasswordPage = ({ newAccount = false }: ResetPasswordPageProps) => {
     );
   }, [verifiedSessionId, verifiedAt]);
 
+  const maskTyped = useCallback(() => {
+    setShowPassword(false);
+    setShowConfirmPassword(false);
+  }, []);
+  const dropTyped = useCallback(() => {
+    setPassword('');
+    setConfirmPassword('');
+    maskTyped();
+  }, [maskTyped]);
+
+  // MYK9-3785: past the window, what was typed cannot be revealed or saved. A save already
+  // under way reports its own result, so the form closes only once none is.
+  const closeIfExpired = useCallback(() => {
+    if (isLinkStillOpen({ verifiedAt })) return false;
+    dropTyped();
+    if (!loading) setToken(null);
+    return true;
+  }, [verifiedAt, loading, dropTyped]);
+
+  // An interval against the clock: one long timeout can run late after the computer sleeps.
+  useEffect(() => {
+    const timer = window.setInterval(closeIfExpired, EXPIRY_CHECK_MS);
+    return () => window.clearInterval(timer);
+  }, [closeIfExpired]);
+
+  // A hidden or sleeping page may run no timer: leave nothing readable on it, and check
+  // the clock the moment it is back.
+  useEffect(() => {
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'hidden') maskTyped();
+      else closeIfExpired();
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => document.removeEventListener('visibilitychange', onVisibilityChange);
+  }, [closeIfExpired, maskTyped]);
+
   // Another tab signing in or out ends this form at once, so what was typed here cannot
   // be revealed or saved by whoever is at the computer now.
   useEffect(() => {
     const { data } = supabase.auth.onAuthStateChange((_event, session) => {
       if (isLinkSession(session?.access_token, verifiedSessionId)) return;
-      setPassword('');
-      setConfirmPassword('');
+      dropTyped();
       setToken(null);
     });
     return () => data.subscription.unsubscribe();
-  }, [verifiedSessionId]);
+  }, [verifiedSessionId, dropTyped]);
 
   if (token === undefined) {
     return (
@@ -211,7 +247,9 @@ const ResetPasswordPage = ({ newAccount = false }: ResetPasswordPageProps) => {
               />
               <button
                 type="button"
-                onClick={() => setShowPassword(prev => !prev)}
+                onClick={() => {
+                  if (!closeIfExpired()) setShowPassword(prev => !prev);
+                }}
                 className="absolute inset-y-0 right-0 flex items-center pr-3 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
                 tabIndex={newAccount ? 0 : -1}
                 aria-label={showPassword ? 'Hide password' : 'Show password'}
@@ -247,7 +285,9 @@ const ResetPasswordPage = ({ newAccount = false }: ResetPasswordPageProps) => {
                 />
                 <button
                   type="button"
-                  onClick={() => setShowConfirmPassword(prev => !prev)}
+                  onClick={() => {
+                    if (!closeIfExpired()) setShowConfirmPassword(prev => !prev);
+                  }}
                   className="absolute inset-y-0 right-0 flex items-center pr-3 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
                   tabIndex={-1}
                   aria-label={showConfirmPassword ? 'Hide password' : 'Show password'}

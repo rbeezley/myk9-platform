@@ -594,6 +594,7 @@ export function useRegistrationWizardState() {
     required: agreementRequired,
     loadingNow: agreementLoadingNow,
     unavailable: agreementUnavailable,
+    missing: agreementMissing,
   } = deriveAgreementGate({
     organization: currentShow?.organization,
     hasAgreement: !!entryAgreement,
@@ -776,6 +777,7 @@ export function useRegistrationWizardState() {
     ),
     needsAgreement: agreementRequired,
     agreementUnavailable,
+    agreementMissing,
     agreementLoadingNow,
     agreedToEntryAgreement,
     capacityReady,

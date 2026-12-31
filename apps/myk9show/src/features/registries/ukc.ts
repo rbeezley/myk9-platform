@@ -3,13 +3,13 @@ import type { ClassVariant, ElementSpec, LevelSpec, Registry, RegistrySport } fr
 /**
  * UKC Nosework registry config (Phase 3 of the multi-registry plan). Structure + legal text
  * from the scoping doc: docs/design_handoff_heritage/Multi-Registry Scoping.md §8 and §11.1
- * (sourced from the 2020 rulebook, 2021 trial manual, and the Official UKC Performance Entry
- * Form). Any change to legal text MUST update the snapshot test and be reviewed by a human.
+ * (structure from the 2020 rulebook and 2021 trial manual; waiver from the UKC Nosework Trial
+ * Entry Form, FO126FBL Rev. 11-19). Any change to legal text MUST update the snapshot test and be reviewed by a human.
  */
 
 const UKC_WAIVER_PARA_1 = `All events are held under the Official Rules and Regulations of the United Kennel Club. Absolutely no alcoholic beverages, illegal drugs or firearms will be allowed on the grounds or in the buildings on the day of a UKC Licensed event. UKC, its agents and employees, and the host club assume no responsibility for any loss, damage, or injury sustained by spectators or by exhibitors and handlers, or to any of their dogs or property, and further assume no responsibility for injury to children not under the control of their parents or guardians. UKC and the host club are not responsible for loss, accidents or theft.`;
 
-const UKC_WAIVER_PARA_2 = `By signing this form, I hereby agree to waive any claim, action, or lawsuit and further agree to indemnify and hold UKC, the host club and any approved UKC Judge harmless from any claims, actions or lawsuits resulting from my participation in this event, and any action, decision or judgment made by any UKC or host club representative or approved Judge under the official UKC Rules and Regulations governing this event. I acknowledge that the current Official UKC Rules and Regulations (Nosework) have been made available to me, and that I am familiar with their contents. My signature indicates that I understand and agree to the above and to abide by all of the current Official UKC Rules and Regulations.`;
+const UKC_WAIVER_PARA_2 = `By signing this form, I hereby agree to waive any claim, action, or lawsuit, and further agree to indemnify and hold UKC, the host club, event volunteers, and any approved UKC Judge and/or certifying official harmless from any claims, actions or lawsuits resulting from my participation in this event, and any action, decision or judgment made by any UKC or host club representative or approved Judge/Certifying Official under the official UKC Rules and Regulations governing this event. I acknowledge that the current Official UKC Rules and Regulations for Nosework have been made available to me, and that I am familiar with their contents. My signature indicates that I understand and agree to the above and to abide by all of the current Official UKC Rules and Regulations.`;
 
 const UKC_WAIVER_PARA_3 = `I have read and agree to the waiver on this form.`;
 

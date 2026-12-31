@@ -4,7 +4,7 @@ import {
 } from '@/hooks/useSyncAccountRegistration';
 import { useDropSignedOutDevicePush } from '@/hooks/useDropSignedOutDevicePush';
 import { useRestoreDevicePush } from '@/hooks/useRestoreDevicePush';
-import { usePendingLinkSignOut } from '@/features/auth/usePendingLinkSignOut';
+import { PendingLinkSignOutGate } from '@/features/auth/PendingLinkSignOutGate';
 import React from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import { isVenueDisplayPath } from '@/utils/venueDisplayRoutes';
@@ -126,11 +126,6 @@ function AppHeartbeatInitializer() {
   return null;
 }
 
-function PendingLinkSignOutInitializer() {
-  usePendingLinkSignOut();
-  return null;
-}
-
 function ThemeSyncInitializer() {
   useThemeSyncOnReconnect();
   return null;
@@ -172,7 +167,6 @@ function App() {
           <DirectoryAccessReconciler />
           <PeopleContactCleanupInitializer />
           <DevicePushInitializer />
-          <PendingLinkSignOutInitializer />
           <AnnouncementSubscriptionInitializer />
           <MessageSubscriptionInitializer />
           <NotificationMonitorInitializer />
@@ -180,64 +174,66 @@ function App() {
           <ThemeSyncInitializer />
           <SyncAccountInitializer />
           <AppHeartbeatInitializer />
-          <AudioSettingsProvider>
-            <UnsavedChangesRouteGuardProvider>
-              <ExhibitorOnboardingChecker>
-                <ErrorBoundary
-                  level="page"
-                  context="Application"
-                  fallback={({ error, resetErrorBoundary }) => (
-                    <ErrorFallback error={error} resetErrorBoundary={resetErrorBoundary} />
-                  )}
-                >
-                  <AppShellMobileNavProvider>
-                    <div className="min-h-screen transition-colors duration-300 bg-background text-foreground">
-                      {/* Background score reporting renders nothing and keeps
+          <PendingLinkSignOutGate>
+            <AudioSettingsProvider>
+              <UnsavedChangesRouteGuardProvider>
+                <ExhibitorOnboardingChecker>
+                  <ErrorBoundary
+                    level="page"
+                    context="Application"
+                    fallback={({ error, resetErrorBoundary }) => (
+                      <ErrorFallback error={error} resetErrorBoundary={resetErrorBoundary} />
+                    )}
+                  >
+                    <AppShellMobileNavProvider>
+                      <div className="min-h-screen transition-colors duration-300 bg-background text-foreground">
+                        {/* Background score reporting renders nothing and keeps
                             running on every route. */}
-                      <ScoreReporters />
-                      {/* Toast hosts stay mounted on every route, so their dismiss
+                        <ScoreReporters />
+                        {/* Toast hosts stay mounted on every route, so their dismiss
                             timers and page-change cleanup keep running. On a venue
                             display they are hidden: a toast raised there expires
                             unseen instead of replaying on the next personal page,
                             and a notice that waits on a choice is still there
                             afterwards (MYK9-3303). */}
-                      <div hidden={isVenueDisplay || undefined} data-testid="app-toast-hosts">
-                        <AppToaster />
-                        <ToastContainer />
-                      </div>
-                      {isVenueDisplay ? (
-                        // A venue display is a public screen: only the board, never
-                        // the header, account, notifications or prompts of whoever
-                        // is signed in on the device driving it (MYK9-3303).
-                        <Outlet />
-                      ) : (
-                        <>
-                          {/* Outside the first-download gate: a download that cannot finish
+                        <div hidden={isVenueDisplay || undefined} data-testid="app-toast-hosts">
+                          <AppToaster />
+                          <ToastContainer />
+                        </div>
+                        {isVenueDisplay ? (
+                          // A venue display is a public screen: only the board, never
+                          // the header, account, notifications or prompts of whoever
+                          // is signed in on the device driving it (MYK9-3303).
+                          <Outlet />
+                        ) : (
+                          <>
+                            {/* Outside the first-download gate: a download that cannot finish
                               during an outage is exactly when this must show. */}
-                          <IncidentNotice />
-                          <FirstDownloadGate>
-                            <PWAInstallBanner />
-                            <RbacOfflineNotice />
-                            <AppHeader />
-                            <StaleSchemaBanner />
-                            <RingsideReturnBar />
-                            <DeferredMessageCenter />
-                            <ScoresNotSentNotice />
-                            <StepUpReauthHost />
-                            <Outlet />
-                            {/* After the page, not before: the notice sits in flow at the
+                            <IncidentNotice />
+                            <FirstDownloadGate>
+                              <PWAInstallBanner />
+                              <RbacOfflineNotice />
+                              <AppHeader />
+                              <StaleSchemaBanner />
+                              <RingsideReturnBar />
+                              <DeferredMessageCenter />
+                              <ScoresNotSentNotice />
+                              <StepUpReauthHost />
+                              <Outlet />
+                              {/* After the page, not before: the notice sits in flow at the
                                 end of the document so it reserves its own room there and
                                 never covers a page's last control (MYK9-1131). */}
-                            <NewRoleStepBanner />
-                          </FirstDownloadGate>
-                        </>
-                      )}
-                    </div>
-                  </AppShellMobileNavProvider>
-                </ErrorBoundary>
-              </ExhibitorOnboardingChecker>
-            </UnsavedChangesRouteGuardProvider>
-          </AudioSettingsProvider>
+                              <NewRoleStepBanner />
+                            </FirstDownloadGate>
+                          </>
+                        )}
+                      </div>
+                    </AppShellMobileNavProvider>
+                  </ErrorBoundary>
+                </ExhibitorOnboardingChecker>
+              </UnsavedChangesRouteGuardProvider>
+            </AudioSettingsProvider>
+          </PendingLinkSignOutGate>
         </AuthProvider>
       </ReplicationSyncProvider>
     </NetworkStatusProvider>

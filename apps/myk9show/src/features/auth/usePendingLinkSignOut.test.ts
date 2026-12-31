@@ -91,6 +91,20 @@ describe('usePendingLinkSignOut', () => {
     expectSignedOutOnce();
   });
 
+  // MYK9-3843: unreadable is not "someone else"; reconnecting can bring the sign-in back.
+  it('keeps the record while no sign-in can be read, and ends it once it can', async () => {
+    mockGetSession.mockResolvedValue({ data: { session: null } });
+    start(16);
+    renderHook(usePendingLinkSignOut);
+    await tick();
+    expect(mockSignOut).not.toHaveBeenCalled();
+    expect(readPendingLink()).not.toBeNull();
+
+    mockGetSession.mockResolvedValue(sessionOf('s-link'));
+    await tick();
+    expectSignedOutOnce();
+  });
+
   it('does nothing once a password was saved, in this tab or another', async () => {
     start(16);
     clearPendingLink('s-link');

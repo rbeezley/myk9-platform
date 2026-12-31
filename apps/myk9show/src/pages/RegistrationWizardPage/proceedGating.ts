@@ -9,7 +9,7 @@
 
 /** Alert on the Classes step after the last class is removed from Payment. */
 export const EMPTY_ENTRY_NOTICE = 'No classes left in this entry.';
-/** Classes footer while "Apply to all trials" or its Undo is still writing (MYK9-3092). */
+/** Classes footer while a class pick, "Apply to all trials" or its Undo is still writing (MYK9-3092, MYK9-3881). */
 export const CLASS_COPY_BUSY_REASON = 'Finishing your classes. One moment.';
 /** Classes footer while the entry cart cannot be opened (MYK9-2985). */
 export const CART_OPEN_FAILED_REASON =
@@ -56,7 +56,7 @@ export interface ProceedGatingContext {
   checkingClasses?: boolean | undefined;
   /** MYK9-3666: why this payment or a waitlist place cannot be taken without the server, or null. */
   needsServerReason?: string | null | undefined;
-  /** MYK9-3092: a class copy or its undo is mid-write; Next waits so Payment reads the settled cart. */
+  /** MYK9-3092/3881: a class pick, copy or undo is mid-write; Next waits so Payment reads the settled entry. */
   classCopyBusy?: boolean | undefined;
   totalFees: number;
   hasPaymentMethod: boolean;

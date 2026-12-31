@@ -11,7 +11,7 @@ import {
 } from '../_shared/pushFanout.ts';
 import { requirePushWebhookSecret } from '../_shared/pushWebhookAuth.ts';
 import {
-  fetchFirstScoreSavedAt,
+  fetchClassStartSavedAt,
   isStaleRingAlert,
   RING_ALERT_TTL_SECONDS,
 } from '../_shared/ringAlertFreshness.ts';
@@ -44,8 +44,8 @@ handle<WebhookPayload>(
       return { status: 'no_action' };
     }
 
-    // MYK9-3856: scores uploaded after an offline spell start the class long after it ran.
-    if (isStaleRingAlert(await fetchFirstScoreSavedAt(supabase, payload.record.id))) {
+    // MYK9-3856: a start saved while the device was offline is history by the time it uploads.
+    if (isStaleRingAlert(await fetchClassStartSavedAt(supabase, payload.record.id))) {
       return { status: 'stale_class_start' };
     }
 

@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2.49.1';
 
 import {
-  fetchFirstScoreSavedAt,
+  fetchClassStartSavedAt,
   fetchRingMarkSavedAt,
   isStaleRingAlert,
   RING_ALERT_MAX_AGE_MS,
@@ -12,20 +12,25 @@ import {
 const NOW = Date.parse('2027-03-13T15:00:00Z');
 const ago = (ms: number) => new Date(NOW - ms).toISOString();
 
-/** Records the query chain and answers it with one row. */
-function fakeSupabase(data: unknown, error: { message: string } | null = null) {
+/** Records each query chain; `classRow` answers the `classes` read, `data` any other. */
+function fakeSupabase(
+  data: unknown,
+  error: { message: string } | null = null,
+  classRow: unknown = null
+) {
   const calls: unknown[][] = [];
-  const query: Record<string, unknown> = {};
-  for (const name of ['select', 'eq', 'is', 'not', 'or', 'order', 'limit']) {
-    query[name] = (...args: unknown[]) => {
-      calls.push([name, ...args]);
-      return query;
-    };
-  }
-  query.maybeSingle = () => Promise.resolve({ data, error });
   const client = {
     from: (table: string) => {
       calls.push(['from', table]);
+      const query: Record<string, unknown> = {};
+      for (const name of ['select', 'eq', 'is', 'not', 'order', 'limit']) {
+        query[name] = (...args: unknown[]) => {
+          calls.push([name, ...args]);
+          return query;
+        };
+      }
+      const row = table === 'classes' ? classRow : data;
+      query.maybeSingle = () => Promise.resolve({ data: row, error });
       return query;
     },
   };
@@ -79,36 +84,41 @@ describe('fetchRingMarkSavedAt', () => {
   });
 });
 
-describe('fetchFirstScoreSavedAt', () => {
-  // A pulled or withdrawn dog's old score did not start the class, so it must not age it.
-  it('reads the earliest score among the dogs that count toward the class start', async () => {
+describe('fetchClassStartSavedAt', () => {
+  // The newest score, with no filter on the dog: a live start always has one saved just now.
+  it('reads the newest score saved in the class', async () => {
     const { client, calls } = fakeSupabase({ scoring_completed_at: ago(5000) });
 
-    await expect(fetchFirstScoreSavedAt(client, 'class-1')).resolves.toBe(ago(5000));
+    await expect(fetchClassStartSavedAt(client, 'class-1')).resolves.toBe(ago(5000));
     expect(calls).toEqual([
       ['from', 'entries'],
       ['select', 'scoring_completed_at'],
       ['eq', 'class_id', 'class-1'],
       ['is', 'deleted_at', null],
       ['not', 'scoring_completed_at', 'is', null],
-      [
-        'not',
-        'entry_status',
-        'in',
-        '("scratched","withdrawn","moved","not_accepted","absent","pending-payment","promotion-expired","waitlisted")',
-      ],
-      ['or', 'check_in_status.is.null,check_in_status.neq.pulled'],
-      ['order', 'scoring_completed_at', { ascending: true }],
+      ['order', 'scoring_completed_at', { ascending: false }],
       ['limit', 1],
     ]);
   });
 
-  it('answers null, so the alert still goes, when nothing is scored or the read fails', async () => {
+  // A secretary who starts a class by hand records the device's time on the class.
+  it('falls back to the start recorded on the class when nothing is scored', async () => {
+    const { client, calls } = fakeSupabase(null, null, { actual_start_time: ago(9000) });
+
+    await expect(fetchClassStartSavedAt(client, 'class-1')).resolves.toBe(ago(9000));
+    expect(calls.slice(-3)).toEqual([
+      ['from', 'classes'],
+      ['select', 'actual_start_time'],
+      ['eq', 'id', 'class-1'],
+    ]);
+  });
+
+  it('answers null, so the alert still goes, when there is no time or the reads fail', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
 
-    await expect(fetchFirstScoreSavedAt(fakeSupabase(null).client, 'c')).resolves.toBeNull();
+    await expect(fetchClassStartSavedAt(fakeSupabase(null).client, 'c')).resolves.toBeNull();
     await expect(
-      fetchFirstScoreSavedAt(fakeSupabase(null, { message: 'down' }).client, 'c')
+      fetchClassStartSavedAt(fakeSupabase(null, { message: 'down' }).client, 'c')
     ).resolves.toBeNull();
   });
 });

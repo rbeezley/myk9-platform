@@ -43,33 +43,39 @@ export async function fetchRingMarkSavedAt(
   return (data as { client_saved_at: string | null } | null)?.client_saved_at ?? null;
 }
 
-/** The entry statuses `refresh_class_scoring_state` leaves out of a class. */
-const NOT_EXPECTED_ENTRY_STATUSES =
-  '("scratched","withdrawn","moved","not_accepted","absent","pending-payment","promotion-expired","waitlisted")';
-
 /**
- * When the device saved the class's first score. A class goes in progress on its
- * first score, so an old one means the class started long ago. Dogs that do not
- * count toward the class (pulled, withdrawn, ...) did not start it.
+ * When the device saved what put the class in progress: its newest score, or, for
+ * a class started by hand before any score, the start recorded on the class. The
+ * newest score needs no filter on the dog: a live start has one saved just now.
  */
-export async function fetchFirstScoreSavedAt(
+export async function fetchClassStartSavedAt(
   supabase: SupabaseClient,
   classId: string
 ): Promise<string | null> {
-  const { data, error } = await supabase
+  const score = await supabase
     .from('entries')
     .select('scoring_completed_at')
     .eq('class_id', classId)
     .is('deleted_at', null)
     .not('scoring_completed_at', 'is', null)
-    .not('entry_status', 'in', NOT_EXPECTED_ENTRY_STATUSES)
-    .or('check_in_status.is.null,check_in_status.neq.pulled')
-    .order('scoring_completed_at', { ascending: true })
+    .order('scoring_completed_at', { ascending: false })
     .limit(1)
     .maybeSingle();
-  if (error) {
-    console.error('ringAlertFreshness: first score read failed', error.message);
+  if (score.error) {
+    console.error('ringAlertFreshness: newest score read failed', score.error.message);
     return null;
   }
-  return (data as { scoring_completed_at: string | null } | null)?.scoring_completed_at ?? null;
+  const scored = score.data as { scoring_completed_at: string | null } | null;
+  if (scored?.scoring_completed_at) return scored.scoring_completed_at;
+
+  const started = await supabase
+    .from('classes')
+    .select('actual_start_time')
+    .eq('id', classId)
+    .maybeSingle();
+  if (started.error) {
+    console.error('ringAlertFreshness: class start read failed', started.error.message);
+    return null;
+  }
+  return (started.data as { actual_start_time: string | null } | null)?.actual_start_time ?? null;
 }

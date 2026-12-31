@@ -162,9 +162,9 @@ async function advance(ms: number) {
   });
 }
 
-async function signal(table: 'entries' | 'classes') {
+async function signal(table: 'entries' | 'classes', classId = 'class-1') {
   await act(async () => {
-    changeListener?.({ table, classIds: ['class-1'] });
+    changeListener?.({ table, classIds: [classId] });
     await vi.advanceTimersByTimeAsync(500);
   });
 }
@@ -287,6 +287,53 @@ describe('useNotificationMonitor changes-only reads (MYK9-3862)', () => {
 
     expect(server.wholeReads).toEqual([['class-1']]);
     expect(types()).toContain('your_turn');
+  });
+
+  it('rereads the show after an oversized answer, then asks for changes again', async () => {
+    await mount();
+    await advance(60_000);
+    server.entries = [
+      ...server.entries,
+      ...Array.from({ length: CHANGES_PAGE_LIMIT }, (_, i) =>
+        entry({ id: `bulk-${i}`, class_id: 'class-9', updated_at: new Date().toISOString() })
+      ),
+    ];
+    // Read after the bulk change has aged out of the 30-second overlap.
+    await advance(60_000);
+    await signal('entries');
+    expect(server.wholeReads.length).toBe(1);
+    server.wholeReads.length = 0;
+    change('other', { is_in_ring: true, check_in_status: 'in-ring' });
+    await signal('entries');
+
+    expect(server.wholeReads).toEqual([]);
+    expect(types()).toContain('your_turn');
+  });
+
+  it("keeps another class's change for that class's own signal", async () => {
+    server.classes = [...server.classes, { ...(server.classes[0] as Row), id: 'class-2' }];
+    server.entries = [
+      ...server.entries,
+      entry({ id: 'mine-2', class_id: 'class-2', run_order: 2, updated_at: hourAgo() }),
+      entry({
+        id: 'other-2',
+        class_id: 'class-2',
+        dog_id: 'dog-4',
+        run_order: 1,
+        updated_at: hourAgo(),
+      }),
+    ];
+    await mount();
+    change('other-2', { is_in_ring: true, check_in_status: 'in-ring' });
+    change('other', { handler: 'x' });
+    await signal('entries');
+    expect(types()).toEqual([]);
+
+    await advance(90_000);
+    await signal('entries', 'class-2');
+
+    expect(types()).toEqual(['your_turn']);
+    expect(server.wholeReads).toEqual([]);
   });
 
   it('never asks for changes without a server time to ask from', async () => {

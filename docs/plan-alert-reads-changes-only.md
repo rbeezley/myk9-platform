@@ -46,9 +46,10 @@ than the person chose. It cannot come for a result, a class or a dog the person 
 2. Per show, `since` starts at the server's clock before the whole read and moves to the newest
    change applied, less the replica's 30-second overlap
    (`REPLICATION_INCREMENTAL_BUFFER_MS_HIGH_CHURN`). Server timestamps only, never the phone clock.
-3. A pure merge in `notificationSnapshotMerge.ts`: replace rows by id, add rows entering a watched
-   class, drop rows that moved out. A row in a class not held goes through today's "does it now hold
-   a watched dog" path.
+3. A pure merge: apply changed rows of the named classes only (replace by id, add, drop rows that
+   moved out). Another held class waits for its own signal, and the mark does not move past a
+   waiting change. An oversized answer reads the show whole, which sets a new mark. A row in a class
+   not held goes through today's "does it now hold a watched dog" path.
 4. The class row read stays as it is.
 5. Feature flag `notificationChangesOnly`, default on. Off means today's reads.
 6. New logic goes in sibling modules: the hook is already over 500 lines.

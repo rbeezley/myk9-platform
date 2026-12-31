@@ -50,6 +50,8 @@ export interface EntryChanges {
   rows: Row[];
   /** The named classes the changes are enough for. */
   classIds: Set<string>;
+  /** Too much changed to apply: read the show whole, which also sets a new mark. */
+  oversized?: boolean;
 }
 
 /**
@@ -81,7 +83,8 @@ export async function readEntryChanges(
       cursor: null,
       limit: CHANGES_PAGE_LIMIT,
     });
-    if (answer.kind !== 'rows' || answer.rows.length >= CHANGES_PAGE_LIMIT) return none;
+    if (answer.kind !== 'rows') return none;
+    if (answer.rows.length >= CHANGES_PAGE_LIMIT) return { ...none, oversized: true };
     rows = answer.rows as unknown as Row[];
   } catch {
     return none;
@@ -102,27 +105,40 @@ export async function readEntryChanges(
   };
 }
 
-/** Replace or add the changed rows of held classes, and move the show's mark forward. */
+/**
+ * Apply the changed rows of the named classes only: another held class has not had its class row
+ * reread, so its change waits for its own signal. The show's mark never moves past a change that
+ * is waiting, so the next answer holds it again.
+ */
 export function mergeEntryChanges<T extends SnapshotParts & ReadMarks>(
   base: T,
   rows: readonly unknown[],
-  showId: string
+  showId: string,
+  classIds: ReadonlySet<string>
 ): T {
   const heldClasses = new Set(base.classes.map(row => (row as { id: string }).id));
+  const waits = (classId: string | undefined) =>
+    classId !== undefined && heldClasses.has(classId) && !classIds.has(classId);
   const entries = new Map((base.entries as Row[]).map(row => [row.id, row]));
+  let newest = 0;
+  let waiting = Infinity;
   let mark = base.since?.[showId];
+  const markAt = mark ? Date.parse(mark) : 0;
   for (const row of rows as Row[]) {
     const before = entries.get(row.id);
+    const at = row.updated_at ? Date.parse(row.updated_at) : 0;
     // A whole read may have landed meanwhile: never go back in time.
-    if (before?.updated_at && row.updated_at) {
-      if (Date.parse(row.updated_at) < Date.parse(before.updated_at)) continue;
+    if (before?.updated_at && at && at < Date.parse(before.updated_at)) continue;
+    const unchanged = before !== undefined && before.updated_at === row.updated_at;
+    if (at && !unchanged && (waits(row.class_id) || waits(before?.class_id))) {
+      waiting = Math.min(waiting, at);
     }
-    if (heldClasses.has(row.class_id)) entries.set(row.id, row);
-    else entries.delete(row.id);
-    if (row.updated_at && (!mark || Date.parse(row.updated_at) > Date.parse(mark))) {
-      mark = row.updated_at;
-    }
+    if (classIds.has(row.class_id)) entries.set(row.id, row);
+    else if (before && classIds.has(before.class_id)) entries.delete(row.id);
+    newest = Math.max(newest, at);
   }
+  const nextMark = Math.min(newest, waiting);
+  if (nextMark > markAt) mark = new Date(nextMark).toISOString();
   return {
     ...base,
     entries: [...entries.values()],

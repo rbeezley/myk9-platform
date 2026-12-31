@@ -538,6 +538,7 @@ export function useNotificationMonitor(): void {
           .map(async ([showId, ids]) => {
             // MYK9-3862: only what changed where that is enough, the rest whole.
             const changes = await readEntryChanges(base, showId, ids, signalled);
+            if (changes.oversized) return readShow(showId);
             const whole = new Set([...ids].filter(id => !changes.classIds.has(id)));
             const [classRows, fresh] = await Promise.all([
               changes.classIds.size > 0 ? fetchClassRowsById([...changes.classIds]) : [],
@@ -558,7 +559,7 @@ export function useNotificationMonitor(): void {
         for (const { showId, changes, classRows } of changeReads) {
           if (showReads.has(showId)) continue;
           const merged = mergeClassRows(next, classRows, changes.classIds, showId);
-          if (merged) next = mergeEntryChanges(merged, changes.rows, showId);
+          if (merged) next = mergeEntryChanges(merged, changes.rows, showId, changes.classIds);
           else failed.add(showId);
         }
         for (const { showId, ids, fresh } of classReads) {

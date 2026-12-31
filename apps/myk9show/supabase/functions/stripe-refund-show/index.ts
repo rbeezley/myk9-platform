@@ -228,7 +228,7 @@ async function refundIntent(
          was created in Stripe, but stamping its ${group.entryIds.length} entr${group.entryIds.length === 1 ? 'y' : 'ies'} failed:</p>
          <pre>${stampError.message}</pre>
          <p>Until the entries are marked refunded, the club's payout will NOT take this refund off.
-         ${unmarkedRefundStepsHtml('run the show refund again (it reuses the refund Stripe already has, so nobody is paid twice), or ask a developer to mark the entries refunded.')}</p>`,
+         ${unmarkedRefundStepsHtml('ask a developer to mark the entries refunded. Do not run the show refund again to fix this: it acts on every payment in the show.')}</p>`,
         {
           source: 'stripe-refund-show',
           dedupeKey: `show-refund-stamp-failed-${intentId}`,

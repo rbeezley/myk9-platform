@@ -289,7 +289,7 @@ async function alertIfShowRefundEntriesUnstamped(charge: Stripe.Charge, showId: 
      not marked refunded in the app.</p>
      <p>Until ${unstampedEntryCount === 1 ? 'it is' : 'they are'} marked, the club's payout will NOT take
      ${unstampedEntryCount === 1 ? 'that fee' : 'those fees'} off, so act before the payout is sent.
-     ${unmarkedRefundStepsHtml('run the show refund again (it reuses the refund Stripe already has, so nobody is paid twice), or ask a developer to mark the entries refunded.')}
+     ${unmarkedRefundStepsHtml('ask a developer to mark the entries refunded. Do not run the show refund again to fix this: it acts on every payment in the show.')}
      Check the ${ADMIN_PAYOUTS_LINK_HTML}.</p>`,
     { source: 'stripe-webhook', dedupeKey: `show-refund-unstamped-${paymentIntentId}` }
   );

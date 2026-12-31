@@ -709,11 +709,14 @@ Each renders the registry's own instructions and layout.
 
 **Reports → Financial Report** (it is listed under **Financials**, and it covers the whole show). It tells you what was charged, what came in, what went back out and what is still owed. Print it after you have counted your own money, so you can compare the two.
 
-It has three parts, in this order:
+It has these parts:
 
-1. _Each entry form, with its dogs._ Every dog's line shows its trial, class, status, gross fee and any discount. Under the form is one line: _Collected · Refunded · Outstanding · Net_, then the ways that form paid, for example Cash or Online with the amount of each.
-2. _The summary table._ One row for the show: **Entries**, **Gross Fees**, **Discounts**, **Free entries**, **Collected**, **Refunded**, **Outstanding** and **Net Retained**.
+1. _The summary table._ One row for the show: **Entries**, **Gross Fees**, **Discounts**, **Free entries**, **Collected**, **Refunded**, **Outstanding** and **Net Retained**. When a pulled or withdrawn dog's refund is still to decide, **Refunds waiting for a decision** appears beside **Net Retained**. It is what was paid for those classes, it is still counted in Net Retained, and it is not a promise to refund that amount.
+2. **Fees by trial**, when the show has more than one trial: entries, gross fees, discounts and free entries for each. Money collected and refunded is kept per entry form, so it is not split by trial.
 3. **Payment Method Breakdown.** One row for each way people paid, with the number of entry forms and the net amount. Net means collected less refunded.
+4. _Each entry form, with its dogs._ Every dog's line shows its trial, class, status, gross fee and any discount. A line with a refund to decide says whether the dog was pulled or withdrawn, and why it was withdrawn. Under the form is one line: _Collected · Refunded · Outstanding · Net_, then the ways that form paid, for example Cash or Online with the amount of each.
+
+**Export CSV**, beside **Print**, downloads the same dog lines as a spreadsheet, with a **Trial** column. You choose the columns.
 
 The methods are:
 

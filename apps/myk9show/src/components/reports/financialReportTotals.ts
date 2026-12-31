@@ -50,6 +50,9 @@ export interface FinancialReportLine {
    * is not an entry, so it adds nothing to `count` (MYK9-2708).
    */
   countsAsEntry: boolean;
+  /** The money root is a free entry, and why, for the CSV (MYK9-3831). */
+  freeEntry: boolean;
+  freeEntryReason: string | null;
   /**
    * True when the entry's own row settles its money: paid by check, cash or
    * card, or refunded with its own Stripe refund amount. False when the status
@@ -282,6 +285,8 @@ export function buildFinancialReportLine(
     paymentStatus: getEffectivePaymentStatus(moneyRoot),
     ownPaymentStatus: normalize(moneyRoot.paymentStatus),
     countsAsEntry: isEntryIncludedInFinancialReport(entry),
+    freeEntry: entryIsWaived,
+    freeEntryReason: entryIsWaived ? (moneyRoot.compedReason ?? null) : null,
     statusUnknown: Boolean(moneyRoot.enrollmentReadFailed) && !moneyRoot.comped,
     hasOwnMoney:
       explicitRefund > 0 || OWN_PAID_STATUSES.has(getEffectivePaymentStatus(moneyRoot) ?? ''),

@@ -4,13 +4,16 @@ import { useFastShowDetails } from '@/hooks/useFastShowDetails';
 import { useReportData } from '@/hooks/queries/useReportData';
 import { getReportById, reportNeedsSavedCopy } from '@/lib/reports/reportRegistry';
 import { BEFORE_TRIAL_PACKET_REPORT_ID } from '@/lib/reports/beforeTrialPacketReport';
-import { resolveInitialReportId, resolveInitialReportScope } from './initialReport';
+import {
+  requestedReportParam,
+  resolveInitialReportId,
+  resolveInitialReportScope,
+} from './initialReport';
 import { BeforeTrialPacketCard } from './BeforeTrialPacketCard';
 import { useFollowReportNavigation } from './useFollowReportNavigation';
 import { ReportControlsBar } from './ReportControlsBar';
 import { ReportPicker } from './ReportPicker';
 import { SelectedReportHeader } from './SelectedReportHeader';
-import { requestedReportParam, useFinancialView } from './useFinancialView';
 import { useReportFavorites } from './useReportFavorites';
 import { useReportPane } from './useReportPane';
 import { useReportTrialPick } from './useReportTrialPick';
@@ -45,7 +48,7 @@ import type { DbClass, DbEntry, DbTrial } from '@/types/database-mappings';
 import { useHostedReportData } from './useHostedReportData';
 import { resolvePrintReadiness } from './reportReadinessCopy';
 import { ReportPrintStatus } from './ReportPrintStatus';
-import { TrialFinancialsCard } from './TrialFinancialsCard';
+import { FinancialReportExport } from './FinancialReportExport';
 import { isReportForeignToScope, offeredLayoutOptions } from './reportScopedRegistries';
 import { officialFormJudgeBlock } from './reportJudgeGate';
 
@@ -77,9 +80,6 @@ export default function ReportsPage() {
     () => resolveReportScope({ showId: showId ?? '', trialId, classId }),
     [showId, trialId, classId]
   );
-  const { financialView, setFinancialView, financialsTrialId, setFinancialsTrialId, ...financial } =
-    useFinancialView(searchParams);
-  const isTrialFeesView = reportType === 'financial-report' && financialView === 'trial';
   const isPacketView = reportType === BEFORE_TRIAL_PACKET_REPORT_ID;
   const { user } = useAuthContext();
   const favorites = useReportFavorites(user?.id);
@@ -110,7 +110,6 @@ export default function ReportsPage() {
       trialPick.pick(scope.trialId, requested);
       setClassId(scope.classId);
       setDogId(scope.dogId);
-      financial.followLink(linkParams);
       pane.openReport();
     },
   });
@@ -323,7 +322,6 @@ export default function ReportsPage() {
   // (Codex rounds 3-4); the Download button's own label and hint speak for it.
   const scopeParts =
     report &&
-    !isTrialFeesView &&
     !isPacketView &&
     reportType !== 'armband-labels' &&
     !isForeignReport &&
@@ -395,29 +393,17 @@ export default function ReportsPage() {
             report={report}
             showId={linkShowId}
             scopeParts={scopeParts}
-            financialView={financialView}
-            onFinancialViewChange={setFinancialView}
             onChangeReport={pane.backToList}
           />
 
-          {isTrialFeesView && (
-            <TrialFinancialsCard
-              trialId={financialsTrialId}
-              trials={trialOptions}
-              onPickTrial={setFinancialsTrialId}
-            />
-          )}
           {isPacketView && (
             <BeforeTrialPacketCard
               showId={linkShowId}
               visible={isDesktop || pane.showing === 'report'}
             />
           )}
-          {/* Hidden, not unmounted, behind the trial view: switching back keeps the built preview. */}
-          <div
-            className={cn((isTrialFeesView || isPacketView) && 'hidden')}
-            data-testid="report-workspace"
-          >
+          {/* Hidden, not unmounted, behind the packet view: switching back keeps the built preview. */}
+          <div className={cn(isPacketView && 'hidden')} data-testid="report-workspace">
             <ReportPrintStatus hasDescriptor={Boolean(paperworkDescriptor)} {...statusPanel} />
 
             <div
@@ -452,6 +438,19 @@ export default function ReportsPage() {
                 officialPdfAction={officialPdfAction}
                 judgeDay={
                   judgeDay.control && { ...judgeDay.control, onChange: handleJudgeDayChange }
+                }
+                extraAction={
+                  reportType === 'financial-report' && (
+                    <FinancialReportExport
+                      {...{ report, show, trialId, classId, dogId }}
+                      trials={trials as DbTrial[] | null | undefined}
+                      classes={previewClasses as DbClass[] | null | undefined}
+                      entries={previewEntries as DbEntry[] | null | undefined}
+                      sortOrder={sortOrder}
+                      hosted={hosted}
+                      ready={printReadiness.state === 'ready' && noticeId === undefined}
+                    />
+                  )
                 }
               />
             </div>

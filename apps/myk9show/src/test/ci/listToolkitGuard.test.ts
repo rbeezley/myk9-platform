@@ -90,10 +90,6 @@ const ARIA_PRESSED_DECLARED: Record<string, { count: number; reason: string }> =
     count: 1,
     reason: 'favorite heart on the dog page (MYK9-1509), a per-dog toggle, not a filter',
   },
-  'pages/secretary/ReportsPage/TrialFinancialsCard.tsx': {
-    count: 1,
-    reason: 'picks which trial the Trial financials card shows (MYK9-1320), not a list filter',
-  },
   'features/operational-views/EntryDisplayPresetControl.tsx': {
     count: 1,
     reason: 'display preset, not a filter',
@@ -137,10 +133,6 @@ const ARIA_PRESSED_DECLARED: Record<string, { count: number; reason: string }> =
     count: 2,
     reason:
       'per-report favorite star and the owner-approved All reports / My favorites switch (MYK9-3251); the open report row uses aria-current, not aria-pressed (MYK9-3317)',
-  },
-  'pages/secretary/ReportsPage/SelectedReportHeader.tsx': {
-    count: 1,
-    reason: 'Financial Report / Trial entries and fees view choice, not a list filter (MYK9-3251)',
   },
   'pages/admin/SystemHealth/ActiveUsersControls.tsx': {
     count: 1,

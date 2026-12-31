@@ -16,7 +16,7 @@ import {
   type TrialReportOption,
 } from './reportScopedRegistries';
 import type { JudgeDayControl } from './useJudgeDayReportScope';
-import { formatTrialOptionLabel } from './trialOptionLabel';
+import { formatTrialOptionLabel } from '@/lib/reports/trialOptionLabel';
 
 // Trial/class rows carry a non-null `name` (the canonical human label) plus
 // nullable element/level/section/trial_number columns. Build the option label
@@ -103,6 +103,8 @@ interface ReportControlsBarProps {
   printNoticeId?: string | undefined;
   officialPdfAction?: OfficialPdfAction | undefined;
   judgeDay?: JudgeDayControl | undefined;
+  /** A report's own action beside Print, e.g. the Financial Report's Export CSV. */
+  extraAction?: React.ReactNode;
 }
 
 /** The line that says why Download is off; the disabled button points at it. */
@@ -132,6 +134,7 @@ export function ReportControlsBar({
   printNoticeId = FOREIGN_REPORT_NOTICE_ID,
   officialPdfAction,
   judgeDay,
+  extraAction,
 }: ReportControlsBarProps) {
   const selectedReport = getReportById(reportType);
   const hasTrialScope = selectedReport?.scopes.includes('trial') ?? false;
@@ -357,6 +360,7 @@ export function ReportControlsBar({
             Download PDF
           </Button>
         )}
+        {extraAction}
         {officialPdfAction && (
           <Button
             type="button"

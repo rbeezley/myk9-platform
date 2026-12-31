@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatTrialOptionLabel } from '../trialOptionLabel';
+import { formatTrialOptionLabel } from '@/lib/reports/trialOptionLabel';
 
 describe('formatTrialOptionLabel', () => {
   it('prints the trial date as a US calendar date, never raw ISO', () => {

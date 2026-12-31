@@ -1,7 +1,7 @@
 import { formatClassLabel } from '@/lib/utils';
 import type { ReportDefinition } from '@/lib/reports/types';
 
-import { formatTrialOptionLabel } from './trialOptionLabel';
+import { formatTrialOptionLabel } from '@/lib/reports/trialOptionLabel';
 
 interface PrintScopeInput {
   report: Pick<ReportDefinition, 'scopes' | 'supportsDogFilter'> & { id?: string };

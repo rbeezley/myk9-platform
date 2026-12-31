@@ -50,6 +50,8 @@ import {
 import type { HospitalityPlanDay } from '@/features/lunch-orders/hospitalityPlan';
 import type { FormMoneyRead } from '@/features/financial/formMoneyRead';
 import { useFormMoneyReport } from '@/features/financial/useFormMoneyReport';
+import { useRefundsWaitingReport } from '@/features/financial/useRefundsWaitingReport';
+import type { RefundsWaiting } from '@/features/waiting-for-you/refundsToDecide';
 import {
   useShowDeskPaymentTally,
   type DeskPaymentTally,
@@ -99,6 +101,8 @@ export interface HostedReportData {
   waitlist?: ReportAsyncData<ReportWaitlistRow[]>;
   hospitalityPlan?: ReportAsyncData<HospitalityPlanDay[]>;
   formMoney?: ReportAsyncData<FormMoneyRead>;
+  /** MYK9-3831: the Financial Report's refunds waiting for a decision. */
+  refundsWaiting?: ReportAsyncData<RefundsWaiting>;
   /** MYK9-2480: the Financial Report's payments saved on this device, not in its totals. */
   deskPaymentsOnDevice?: DeskPaymentTally;
   officials?: TrialOfficials;
@@ -203,6 +207,12 @@ export function useHostedReportData({
     moneySource
   );
 
+  const refundsRead = useRefundsWaitingReport(
+    showId,
+    FORM_MONEY_REPORT_IDS.has(reportType),
+    moneySource
+  );
+
   // One trial's report: 'all' (trialId undefined) prints no officials, so it reads none.
   const needsOfficials =
     OFFICIALS_REPORT_IDS.has(reportType) && Boolean(showId) && Boolean(trialId);
@@ -226,6 +236,7 @@ export function useHostedReportData({
     ...(needsWaitlist ? [readinessOf(waitlistQuery)] : []),
     ...(needsHospitality ? [hospitalityQuery.readiness] : []),
     ...formMoneyRead.readiness,
+    ...refundsRead.readiness,
     // MYK9-1386: a failed or offline officials read prints the form's blank
     // lines (what it always did), so it settles rather than blocking Print;
     // only an in-flight read does, so the names are not printed late.
@@ -284,6 +295,7 @@ export function useHostedReportData({
   return {
     ...(entryFormData ? { entryFormData } : {}),
     ...formMoneyRead.hosted,
+    ...refundsRead.hosted,
     ...(needsDeskTally ? { deskPaymentsOnDevice: deskTally } : {}),
     ...(judgeSupplies ? { judgeSupplies } : {}),
     ...(waitlist ? { waitlist } : {}),
@@ -307,6 +319,7 @@ export function useHostedReportData({
       if (needsOfficials) void officialsQuery.refetch();
       if (needsHospitality) hospitalityQuery.refetch();
       formMoneyRead.refetch();
+      refundsRead.refetch();
       if (needsPasscode) void exhibitorPasscode.refetch();
       if (needsWaitlist) {
         void queryClient.invalidateQueries({
